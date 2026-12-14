@@ -275,8 +275,9 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
             {/* L'étape suivante, en titre (essai 263, Julien, 2026-11-16 : « on attaque l'étape suivante »). */}
             <p className="text-base font-semibold text-ink-900">{t(ETAPE_NUMERO.fr, ETAPE_NUMERO.en)}</p>
             <div className="grid gap-2 sm:grid-cols-2">
-              {(['mien', 'notre'] as const).map((r) => (
-                <Bouton key={r} type="button" variante={choisie === r ? 'principal' : 'secondaire'} aria-pressed={choisie === r} disabled={fenetreOuverte} onClick={() => repondreLigne(r)} data-testid={`ligne-numero-${r}`}>
+              {/* Les deux réponses sont des zones du CSM (`ligne-mien`, `ligne-notre`, essai 372) : leurs valeurs restent écrites ici. */}
+              {([['mien', 'ligne-numero-mien'], ['notre', 'ligne-numero-notre']] as const).map(([r, testid]) => (
+                <Bouton key={r} type="button" variante={choisie === r ? 'principal' : 'secondaire'} aria-pressed={choisie === r} disabled={fenetreOuverte} onClick={() => repondreLigne(r)} data-testid={testid}>
                   {t(QUESTION_LIGNE_NUMERO[r].fr, QUESTION_LIGNE_NUMERO[r].en)}
                 </Bouton>
               ))}

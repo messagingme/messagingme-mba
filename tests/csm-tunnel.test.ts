@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  accompagneLeTunnel, blocDesAlternatives, BLOCS_DU_TUNNEL, BOUTONS_DU_CHOIX, BOUTONS_DU_TUNNEL, corpsDuTunnel, depuisLaPersonne,
+  accompagneLeTunnel, blocDesAlternatives, BLOCS_DU_TUNNEL, BOUTONS_DU_CHOIX, BOUTONS_DU_TUNNEL, corpsDuTunnel, depuisLaPersonne, ECRAN_MAX,
   ETAPES_DU_TUNNEL, estUnGesteDuTunnel, QUESTIONS_DU_TUNNEL, TESTID_TUNNEL, ZONES_DU_TUNNEL, type EntreeLue, type EtapeAffichee,
   type QuestionDuTunnel,
 } from '../web/lib/partage/tunnel-csm';
@@ -58,10 +58,31 @@ describe('les zones de la page du numéro', () => {
     expect(TESTID_TUNNEL.reponse('compte', 'nsp')).toBe(`${TESTID_TUNNEL.question('compte')}-nsp`);
   });
 
-  it('🔴 chaque bouton des issues est porté par la page, sous la valeur que la table vise', () => {
-    for (const [cle, testid] of Object.entries(BOUTONS_DU_TUNNEL)) {
+  it('🔴 chaque bouton des issues, et chaque bloc, est porté par la page, sous la valeur que la table vise', () => {
+    for (const [cle, testid] of Object.entries({ ...BOUTONS_DU_TUNNEL, ...BLOCS_DU_TUNNEL })) {
       expect(PAGE.includes(`data-testid="${testid}"`) || PAGE.includes(`'${testid}'`), cle).toBe(true);
     }
+  });
+
+  it('🔴 la question du numéro de la ligne de crédit est une étape et des zones : ses deux réponses, son bloc, « Connecter mon numéro » (essai 372)', () => {
+    expect(ETAPES_DU_TUNNEL).toContain('ligne');
+    expect(zoneCsm('objet:tunnel:ligne-mien')).toEqual({ chemin: '/connecter-whatsapp', testid: 'ligne-numero-mien', objet: false });
+    expect(zoneCsm('objet:tunnel:ligne-notre')?.testid).toBe('ligne-numero-notre');
+    expect(zoneCsm('objet:tunnel:ligne-connecter')?.testid).toBe('carte-credit-wa-connecter-ligne');
+    expect(zoneCsm('objet:tunnel:ligne')?.testid).toBe('ligne-numero');
+    expect(estUnGeste('objet:tunnel:ligne-mien')).toBe(true);
+    expect(estUnGeste('objet:tunnel:ligne-connecter')).toBe(true);
+    expect(estUnGeste('objet:tunnel:ligne')).toBe(false);
+    // Liées ensemble, ses deux réponses entourent la question entière : le panneau ne choisit pas pour la personne.
+    expect(blocDesAlternatives(['ligne-mien', 'ligne-notre'])).toEqual({ bloc: 'ligne', rang: 0 });
+  });
+
+  it('🔴 la consigne fait nommer un bouton par son libellé exact, ne citer que l’écran, et changer une réponse par l’autre, affichée (essai 372)', () => {
+    const c = consigneDeLaConsole();
+    expect(c).toContain('se nomme par son libellé exact, entre guillemets, mot pour mot comme l’écran l’écrit');
+    expect(c).toContain('Ne citez et ne liez que ce qui se clique à l’écran : un bouton absent n’existe');
+    expect(c).toContain('**Une réponse choisie se change en cliquant une autre réponse de la même question, toujours affichée**');
+    expect(c).toContain('jamais dans le panneau une question à laquelle l’écran montre une réponse choisie.');
   });
 
   it('une zone se désigne par sa clé, dans une liste fermée ; une réponse ou un bouton est un geste, la question non', () => {
@@ -109,6 +130,28 @@ describe('l’étape que la page annonce', () => {
     // Des textes plus longs que la route ne les accepte sont bornés avant de partir, pas refusés.
     const long = etapeDuPaiement(fr, { carte: 'c'.repeat(1000), ligne: 'l'.repeat(1000) });
     expect(corpsTunnel.safeParse(corpsDuTunnel(long)).success).toBe(true);
+  });
+
+  it('🔴 ce qui se clique à l’écran passe la route, borné ; une console d’avant, sans lui, aussi ; une zone inconnue non (essai 372)', () => {
+    const v = etapeAffichee(QUESTIONS_NUMERO_INITIALES, 'fourni', fr);
+    const ecran = [
+      { zone: 'ligne-notre', libelle: 'J’ai besoin d’un numéro', choisie: true },
+      { zone: 'obtenir-numero', libelle: 'Obtenir mon numéro', choisie: false },
+    ];
+    const r = corpsTunnel.safeParse(corpsDuTunnel({ ...v, ecran }));
+    expect(r.success).toBe(true);
+    expect(r.success ? r.data.ecran : null).toEqual(ecran);
+    // Trop de zones, des libellés trop longs : bornés avant de partir, jamais refusés en silence.
+    const trop = Array.from({ length: ECRAN_MAX + 5 }, () => ({ zone: 'obtenir-numero', libelle: 'x'.repeat(500), choisie: false }));
+    expect(corpsTunnel.safeParse(corpsDuTunnel({ ...v, ecran: trop })).success).toBe(true);
+    expect(corpsTunnel.safeParse(corpsDuTunnel(v)).success).toBe(true);
+    expect(corpsTunnel.safeParse({ ...corpsDuTunnel(v), ecran: [{ zone: 'inconnue', libelle: 'x', choisie: false }] }).success).toBe(false);
+    // La question de la ligne de crédit, telle que la page l'annoncera.
+    expect(corpsTunnel.safeParse({
+      etape: 'ligne', deja: {}, boutons: [],
+      question: { texte: 'Quel numéro voulez-vous connecter ?', precision: null, reponses: [{ zone: 'ligne-mien', libelle: 'J’utilise un numéro existant' }, { zone: 'ligne-notre', libelle: 'J’ai besoin d’un numéro' }] },
+      ecran,
+    }).success).toBe(true);
   });
 
   it('la question du paiement porte ce que ses deux rangées affichent, et ses deux réponses par leur clé de zone', () => {

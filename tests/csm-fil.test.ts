@@ -261,6 +261,24 @@ describe('l’étape de la page du numéro (4.5)', () => {
     expect(t).toContain('application-oui « Oui »');
     expect(texteDuTunnel({ etape: 'issue_api', deja: {}, question: null, boutons: ['choix-apporte'] })).toContain('Boutons affichés (clés de zone) : choix-apporte');
   });
+
+  it('🔴 ce qui se clique à l’écran, son libellé exact et la réponse choisie, prime sur les boutons que le chemin peut afficher (essai 372)', () => {
+    const t = texteDuTunnel({
+      etape: 'choix:fourni', deja: {}, question: null, boutons: ['obtenir-numero', 'payer-numero', 'video-numero-fourni', 'fenetre-meta'],
+      ecran: [
+        { zone: 'ligne-mien', libelle: 'J’utilise un numéro existant', choisie: false },
+        { zone: 'ligne-notre', libelle: 'J’ai besoin d’un numéro', choisie: true },
+        { zone: 'obtenir-numero', libelle: 'Obtenir mon numéro', choisie: false },
+      ],
+    });
+    expect(t).toContain('Ce qui se clique à l’écran, de haut en bas (clé de zone, puis libellé exact) : ligne-mien « J’utilise un numéro existant »,'
+      + ' ligne-notre « J’ai besoin d’un numéro » (la réponse choisie), obtenir-numero « Obtenir mon numéro »');
+    // Les boutons possibles ne se lisent plus : c'est d'eux que venaient le « payer » fantôme et « la fenêtre de Meta ».
+    expect(t).not.toContain('payer-numero');
+    expect(t).not.toContain('fenetre-meta');
+    expect(texteDuTunnel({ etape: 'choix:fourni', deja: {}, question: null, boutons: ['payer-numero'], ecran: [] }))
+      .toContain('Ce qui se clique à l’écran, de haut en bas (clé de zone, puis libellé exact) : rien');
+  });
 });
 
 describe('l’essai : l’aperçu avant les chemins (4.5, relecture de la 4.4 f)', () => {

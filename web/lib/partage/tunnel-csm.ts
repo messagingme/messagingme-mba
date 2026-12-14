@@ -2,7 +2,7 @@
  * LA PAGE « CONNECTER WHATSAPP » ACCOMPAGNÉE PAR LE CSM (lot 4 du CSM virtuel, livraison 4.5). Décision de Julien du
  * 2026-12-10 : le CSM ne repose pas les questions du numéro dans le panneau ; la page les pose une à une, et à chaque
  * question affichée il explique dans le panneau ce qu'elle veut dire et entoure ce qu'il y a à cliquer. Partagé par la
- * page (`ParcoursNumero`, qui pose ces `data-testid` et annonce l'étape affichée), le panneau (qui la transmet) et l'API
+ * page (`QuiRegleMeta` et `ParcoursNumero`, qui posent ces `data-testid` et annoncent l'étape affichée), le panneau (qui la transmet) et l'API
  * (la route qui la reçoit, la consigne, les liens `[phrase](objet:tunnel:<clé>)` du CSM).
  *
  * 🔴 Une liste FERMÉE : un lien du CSM vers une clé absente d'ici n'entoure rien. `tests/csm-tunnel.test.ts` exige que
@@ -36,6 +36,11 @@ export const BOUTONS_DU_TUNNEL = {
   // La première question de la page, « Quelle solution pour payer vos messages Meta ? » (`QuiRegleMeta`) : ses deux cartes.
   'paiement-carte': 'carte-meta-choisir',
   'paiement-ligne': 'carte-credit-wa',
+  // La question de la ligne de crédit, « Quel numéro voulez-vous connecter ? » (`QuiRegleMeta`, essai 372 : le CSM ne
+  // pouvait pas montrer « J’utilise un numéro existant ») : ses deux réponses, et « Connecter mon numéro » sous la première.
+  'ligne-mien': 'ligne-numero-mien',
+  'ligne-notre': 'ligne-numero-notre',
+  'ligne-connecter': 'carte-credit-wa-connecter-ligne',
   'choix-fourni': 'choix-fourni',
   'choix-apporte': 'choix-apporte',
   'choix-coexistence': 'choix-coexistence',
@@ -51,10 +56,12 @@ export type BoutonDuTunnel = keyof typeof BOUTONS_DU_TUNNEL;
 
 /**
  * Les blocs qui portent plusieurs gestes au choix, hors des questions de l'arbre : la question du paiement (ses deux
- * rangées) et les cartes de l'issue de l'API. Ils se nomment et s'entourent ; ce ne sont pas des gestes.
+ * rangées), celle du numéro de la ligne de crédit et les cartes de l'issue de l'API. Ils se nomment et s'entourent ; ce
+ * ne sont pas des gestes.
  */
 export const BLOCS_DU_TUNNEL = {
   paiement: 'qui-regle-meta',
+  ligne: 'ligne-numero',
   'issue-api': 'issue-api',
 } as const;
 
@@ -76,6 +83,7 @@ export const estUnGesteDuTunnel = (cle: string): boolean =>
 const BLOC_DES_ALTERNATIVES: Readonly<Record<string, string>> = Object.fromEntries([
   ...(Object.keys(QUESTIONS_DU_TUNNEL) as QuestionDuTunnel[]).flatMap((q) => QUESTIONS_DU_TUNNEL[q].map((r) => [`${q}-${r}`, q] as const)),
   ['paiement-carte', 'paiement'], ['paiement-ligne', 'paiement'],
+  ['ligne-mien', 'ligne'], ['ligne-notre', 'ligne'],
   ['choix-fourni', 'issue-api'], ['choix-apporte', 'issue-api'], ['choix-coexistence', 'issue-api'],
 ]);
 
@@ -100,11 +108,12 @@ export function blocDesAlternatives(zones: ReadonlyArray<string | null>): { bloc
 }
 
 /**
- * Les étapes que la page annonce : celles de l'arbre des questions (`EtatQuestionsNumero.etape`,
- * `web/lib/parcours-numero.ts`), puis le chemin choisi (`choix:<mode>`) une fois une issue prise.
+ * Les étapes que la page annonce : le paiement, la question du numéro de la ligne de crédit (`ligne`, une Entreprise ou
+ * l'option payée), celles de l'arbre des questions (`EtatQuestionsNumero.etape`, `web/lib/parcours-numero.ts`), puis le
+ * chemin choisi (`choix:<mode>`) une fois une issue prise.
  */
 export const ETAPES_DU_TUNNEL = [
-  'paiement', 'compte', 'issue_api', 'application', 'numero_application', 'meme_numero', 'coexistence', 'deploiement', 'fournir',
+  'paiement', 'ligne', 'compte', 'issue_api', 'application', 'numero_application', 'meme_numero', 'coexistence', 'deploiement', 'fournir',
   'numero_api', ...MODES_NUMERO.map((m) => `choix:${m}` as const),
 ] as const;
 export type EtapeDuTunnel = (typeof ETAPES_DU_TUNNEL)[number];
@@ -118,15 +127,27 @@ export const BOUTONS_DU_CHOIX: Readonly<Record<ModeNumero, readonly BoutonDuTunn
 };
 
 /**
+ * Une zone qui se clique à l'écran, LUE À L'ÉCRAN (essai 372, Julien : « faut que les instructions soient rigoureusement
+ * identiques au format des boutons ») : sa clé, son libellé tel que l'écran l'écrit, et si c'est la réponse choisie.
+ */
+export interface ZoneALEcran { zone: string; libelle: string; choisie: boolean }
+
+/** Ce qu'une étape transmet de l'écran, au plus : plus que les zones de la liste fermée, jamais affichées ensemble. */
+export const ECRAN_MAX = 40;
+
+/**
  * L'étape affichée, telle que la page l'annonce et que le panneau la transmet : sa clé, ce que la personne a déjà
- * répondu, et la question affichée (son texte, sa précision, ses réponses avec leur clé de zone), ou les boutons de
- * l'issue. Les textes sont ceux de la page, dans la langue de la personne.
+ * répondu, et la question affichée (son texte, sa précision, ses réponses avec leur clé de zone), ou les boutons que
+ * l'issue PEUT afficher. Les textes sont ceux de la page, dans la langue de la personne. `ecran` : ce qui s'y clique
+ * vraiment, de haut en bas (essai 372 : un bouton « payer » que l'écran n'affichait pas, un autre nommé de sa clé) ;
+ * le CSM le lit à la place des boutons possibles. Facultatif : une console d'avant ne l'envoie pas.
  */
 export interface EtapeAffichee {
   etape: EtapeDuTunnel;
   deja: Readonly<Record<string, string>>;
   question: { texte: string; precision: string | null; reponses: ReadonlyArray<{ zone: string; libelle: string }> } | null;
   boutons: readonly string[];
+  ecran?: readonly ZoneALEcran[];
 }
 
 /** La page l'annonce à chaque étape (un événement de fenêtre : elle ne connaît pas le panneau). */
@@ -147,6 +168,9 @@ export function corpsDuTunnel(e: EtapeAffichee) {
       reponses: e.question.reponses.slice(0, 6).map((r) => ({ zone: r.zone, libelle: r.libelle.slice(0, 200) })),
     },
     boutons: e.boutons.slice(0, 12),
+    ...(e.ecran === undefined ? {} : {
+      ecran: e.ecran.slice(0, ECRAN_MAX).map((z) => ({ zone: z.zone, libelle: z.libelle.slice(0, 200), choisie: z.choisie })),
+    }),
   };
 }
 

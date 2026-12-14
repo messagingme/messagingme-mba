@@ -8399,6 +8399,12 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   n'est annoncée que quand ses deux rangées sont à l'écran, avec ce qu'elles affichent (`etapeDuPaiement`). Le CSM de la
   console n'a ni `start_whatsapp_connection` ni `watch_whatsapp_connection` (`NOMS_JAMAIS`) : la page branche le numéro,
   et le corps transmis s'écrit une seule fois (`corpsDuTunnel`), passé au schéma de la route pour chaque étape possible.
+  L'étape porte aussi, facultatif, `ecran` : ce qui se clique à l'écran, de haut en bas, chaque zone avec son libellé
+  exact et la réponse choisie (essai 372 : un bouton « payer » absent de l'écran décrit au client, un autre nommé d'après
+  sa clé). Le modèle le lit À LA PLACE des boutons que l'issue PEUT afficher (`texteDuTunnel`), qui ne servent plus qu'à
+  une console d'avant, et la consigne lui fait citer chaque bouton mot pour mot. La question du numéro de la ligne de
+  crédit (`QuiRegleMeta`, une Entreprise ou l'option payée) est l'étape `ligne` : ses réponses sont les zones `ligne-mien`
+  et `ligne-notre` (leur bloc `ligne`), « Connecter mon numéro » la zone `ligne-connecter`.
 - **Ce que la console annonce attend le panneau** (4.5). L'essai et l'étape du tunnel sont tenus et écoutés par le module
   du panneau (`EN_ATTENTE`), et transmis dès que le CSM ne travaille pas : à l'ouverture du panneau, ou à la fin d'une
   boucle. Un clic pendant un pas, après un remontage ou panneau fermé n'est plus perdu (un essai, dix minutes au plus).

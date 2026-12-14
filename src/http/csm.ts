@@ -6,7 +6,7 @@ import {
   accorder, ecrireEssai, ecrireMessage, ecrireTunnel, unPas, vueDeLaSeance, type DepsPasCsm, type IssueCsm,
 } from '../csm/console/pas';
 import { estNomDeSecret, VALEUR_MASQUEE } from '../mcp/outils-appels';
-import { ETAPES_DU_TUNNEL, ZONES_DU_TUNNEL } from '../../web/lib/partage/tunnel-csm';
+import { ECRAN_MAX, ETAPES_DU_TUNNEL, ZONES_DU_TUNNEL } from '../../web/lib/partage/tunnel-csm';
 import { espaceVerifie } from './scope';
 
 /**
@@ -81,11 +81,14 @@ export const corpsTunnel = z.strictObject({
     reponses: z.array(z.strictObject({ zone: zoneDuTunnel, libelle: z.string().max(200) })).min(1).max(6),
   }).nullable(),
   boutons: z.array(zoneDuTunnel).max(12),
+  // Ce qui se clique à l'écran, lu à l'écran par la console (essai 372). Facultatif : une console d'avant ne l'envoie pas.
+  ecran: z.array(z.strictObject({ zone: zoneDuTunnel, libelle: z.string().trim().min(1).max(200), choisie: z.boolean() }))
+    .max(ECRAN_MAX).optional(),
 });
 
 function etapeDuCorps(c: z.infer<typeof corpsTunnel>): EtapeTunnel {
   const deja = Object.fromEntries(Object.entries(c.deja).filter((e): e is [string, string] => typeof e[1] === 'string'));
-  return { etape: c.etape, deja, question: c.question, boutons: c.boutons };
+  return { etape: c.etape, deja, question: c.question, boutons: c.boutons, ...(c.ecran === undefined ? {} : { ecran: c.ecran }) };
 }
 
 function essaiDuCorps(c: z.infer<typeof corpsEssai>): EssaiConsole {
