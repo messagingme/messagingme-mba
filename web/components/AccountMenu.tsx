@@ -139,7 +139,7 @@ export function AccountMenu({ session, onLogout }: { session: Session; onLogout:
       </button>
 
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-[270px] overflow-hidden rounded-carte border border-ink-200 bg-white py-1 shadow-mm-md" role="menu">
+        <div className="absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-[270px] overflow-y-auto overscroll-contain rounded-carte border border-ink-200 bg-white py-1 shadow-mm-md" role="menu">
           <div className="border-b border-ink-100 px-3 py-2">
             <div className="truncate text-sm font-medium text-ink-900">{session.email}</div>
             {actuel && <div className="truncate text-xs text-ink-700" data-testid="menu-espace-actuel">{actuel.tenantName}</div>}
