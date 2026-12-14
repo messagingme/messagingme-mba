@@ -1398,9 +1398,12 @@ _JSON_
 | Field | Meaning |
 | --- | --- |
 | `id` | Meta’s ID (wamid.…), the same as returned by POST /v1/messages/whatsapp, message.received and conversation.needs_reply. |
+| `direction` | in: written by the contact. out: sent from the number, whoever wrote it (your app through the API, the team in the console, a scenario, an AI agent, Meta’s agent, or a reply typed in the number’s WhatsApp Business app). No field says who: compare id with the ones POST /v1/messages/whatsapp returned to you. |
 | `media` | A received file (image, voice note, document); null otherwise. expired: Meta no longer has it. |
 | `status` | The delivery of a SENT message, from Meta’s receipts: sent, delivered, read or failed; null for a received message, and until a receipt arrives. It never goes back. statusAt: the receipt’s time. error: a failure’s code and reason. |
 | `transcription` | A voice note’s transcription, when made: a model’s reading, not what the customer said. |
+
+A number kept in the WhatsApp Business app (coexistence): what you type there shows here with direction out, with its own id, as soon as Meta sends it to us. A media message reads as its caption, otherwise as its type in brackets ([document]), with no file to download. An edit or a deletion made later in the app does not change the recorded message. This reply hands the conversation to the team (handledBy: team): an AI agent stops answering this contact, as after a reply in the console. The first message typed in the app to an unknown number creates the contact, within your plan’s contact limit. message.received only carries what your contacts write: a message typed in the app is read here.
 
 <a id="message"></a>
 
