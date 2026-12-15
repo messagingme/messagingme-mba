@@ -391,6 +391,8 @@
   var champIndicatif = $('indicatif'), champNumero = $('numero'), champMessage = $('message'), erreur = $('erreur'), resultat = $('resultat');
   var sortieLien = $('lien'), ouvrir = $('ouvrir'), qr = $('qr'), sortieCode = $('code'), apercu = $('apercu-bulle');
   var iconeApercu = $('apercu-icone'), mention = $('mention'), telNumero = $('tel-numero'), telMessage = $('tel-message');
+  // L'heure de la barre d'état de l'iPhone : celle du visiteur.
+  $('tel-heure').textContent = new Date().toTimeString().slice(0, 5);
   var emojis = racine.querySelector('.outil-emojis');
   var champCouleur = $('qr-couleur'), blocFichier = $('qr-fichier-bloc'), champFichier = $('qr-fichier');
   var noteLogo = $('qr-note-logo'), alerteQr = $('qr-alerte'), erreurFichier = $('qr-fichier-erreur');
