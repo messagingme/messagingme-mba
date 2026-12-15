@@ -72,6 +72,24 @@ describe.skipIf(!url)('la lecture des fils par l’API (Postgres)', () => {
     expect((await depot().lister(t1, { limite: 50, avant: null, aTraiter: true })).data.map((c) => c.id)).toEqual([conv]);
   });
 
+  it('un contact qui masque son numéro (BSUID seul) : `phone` nul, et son `bsuid` pour le reconnaître', async () => {
+    const t3 = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-conv-v1-bsuid') returning id`)).rows[0]!.id;
+    try {
+      const contactId = (await pool.query<{ id: string }>(
+        `insert into contacts (tenant_id, bsuid, profile_name) values ($1, 'TR.1862640498115478', 'Ada') returning id`, [t3],
+      )).rows[0]!.id;
+      const id = (await pool.query<{ id: string }>(
+        `insert into conversations (tenant_id, wa_id, contact_id, last_message_at, last_direction, control_owner)
+         values ($1, 'TR.1862640498115478', $2, '2026-10-08T11:00:00Z', 'in', 'app_human') returning id`, [t3, contactId],
+      )).rows[0]!.id;
+      const attendu = { id: contactId, phone: null, name: 'Ada', externalId: null, bsuid: 'TR.1862640498115478' };
+      expect((await depot().lister(t3, { limite: 50, avant: null, aTraiter: false })).data[0]!.contact).toEqual(attendu);
+      expect((await depot().lire(t3, id))!.contact).toEqual(attendu);
+    } finally {
+      await pool.query('delete from tenants where id = $1', [t3]);
+    }
+  });
+
   it('🔴 un fil d’un autre espace, ou d’un contact bloqué, ne se lit pas, même par son identifiant', async () => {
     expect(await depot().lire(t1, convAutre)).toBeNull();
     expect(await depot().lire(t1, convBloquee)).toBeNull();

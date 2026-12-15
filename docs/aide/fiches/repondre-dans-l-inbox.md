@@ -149,3 +149,8 @@ bouton « Ouvrir la conversation » crée le fil et vous y emmène. Un fil ouver
 **Quand un client envoie une photo ou un fichier**, la photo s'affiche dans la conversation et un document
 se télécharge sous le nom que le client lui a donné. WhatsApp ne garde ces pièces jointes que sept jours :
 passé ce délai, la conversation indique « Fichier expiré ».
+
+**Quand un client cache son numéro**, WhatsApp ne vous le transmet pas. Sa conversation et sa fiche portent son nom
+WhatsApp et, à la place du téléphone, un identifiant WhatsApp qui commence par le code de son pays (par exemple
+« FR.1234567890 »). Vous lui répondez comme à n'importe qui, dans les 24 h qui suivent son dernier message. S'il vous
+avait déjà écrit avec son numéro visible, il peut apparaître une seconde fois, sous cet identifiant.

@@ -21,6 +21,11 @@ export interface ContactDuFil {
   phone: string | null;
   name: string | null;
   externalId: string | null;
+  /**
+   * L'identifiant WhatsApp d'un contact qui masque son numéro (BSUID, « TR.… ») : `phone` est alors nul, et c'est lui
+   * qui le reconnaît d'un appel à l'autre. Un contact au numéro visible peut aussi en porter un.
+   */
+  bsuid: string | null;
 }
 
 export interface ConversationV1 {

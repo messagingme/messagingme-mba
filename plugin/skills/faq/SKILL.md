@@ -185,6 +185,14 @@ Yes, through an action: `set_agent_action` adds it to the agent, with an instruc
 
 Oui, par une action : `set_agent_action` la pose sur l’agent, avec une consigne (quand la déclencher, quoi dire au client ensuite) et ce qu’il recueille (un numéro de contrat, une date, un motif), tout facultatif. Quand le client fait la demande, l’agent lui répond ce que prévoit la consigne et continue, et votre application reçoit le webhook agent.action, une fois par jour au plus par contact et par action. Ce type est décoché par défaut : ajoutez-le à l’adresse qui sert déjà votre application (`update_webhook_endpoint`, ou la console, Developers > Webhooks sortants), ou créez-en une (`create_webhook_endpoint`). Sans application, une automation de la console peut partir de l’action.
 
+## A contact shows no phone number.
+
+They hide their number in WhatsApp, which does not pass it on. Instead, they carry a WhatsApp ID (BSUID) that starts with their country code, for example “TR.1862640498115478”. In Claude, `list_conversations` shows it in place of the number, and `get_contact` returns it as bsuid; in the API, GET /v1/conversations returns contact.phone as null and contact.bsuid. You reply to them like anyone else, within 24 hours of their last message (`reply_in_open_window`, or POST /v1/messages/whatsapp with contactId or bsuid). If they had already written to you with their number visible, they may have a second record, under this ID.
+
+**FR · Un contact apparaît sans numéro de téléphone.**
+
+Il cache son numéro dans WhatsApp, qui ne le transmet pas. À la place, il porte un identifiant WhatsApp (BSUID) qui commence par le code de son pays, par exemple « TR.1862640498115478 ». Dans Claude, `list_conversations` le montre à la place du numéro, et `get_contact` le rend en bsuid ; dans l’API, GET /v1/conversations rend contact.phone à null et contact.bsuid. Vous lui répondez comme à n’importe qui, dans les 24 h qui suivent son dernier message (`reply_in_open_window`, ou POST /v1/messages/whatsapp avec contactId ou bsuid). S’il vous avait déjà écrit avec son numéro visible, il peut avoir une seconde fiche, sous cet identifiant.
+
 ## The verification code does not arrive.
 
 **With a number provided by Messaging Me**, the code is captured for you: it shows on the connection page, and Claude shows it too (`watch_whatsapp_connection`).

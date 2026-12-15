@@ -227,6 +227,15 @@ export const FAQ: readonly EntreeFaq[] = [
     source: 'src/agent/actions.ts ; src/mcp/outils-agent.ts (set_agent_action) ; docs/superpowers/specs/2026-10-13-actions-agent-design.md',
   },
   {
+    id: 'contact-sans-numero',
+    question: { fr: 'Un contact apparaît sans numéro de téléphone.', en: 'A contact shows no phone number.' },
+    reponse: {
+      fr: 'Il cache son numéro dans WhatsApp, qui ne le transmet pas. À la place, il porte un identifiant WhatsApp (BSUID) qui commence par le code de son pays, par exemple « TR.1862640498115478 ». Dans Claude, list_conversations le montre à la place du numéro, et get_contact le rend en bsuid ; dans l’API, GET /v1/conversations rend contact.phone à null et contact.bsuid. Vous lui répondez comme à n’importe qui, dans les 24 h qui suivent son dernier message (reply_in_open_window, ou POST /v1/messages/whatsapp avec contactId ou bsuid). S’il vous avait déjà écrit avec son numéro visible, il peut avoir une seconde fiche, sous cet identifiant.',
+      en: 'They hide their number in WhatsApp, which does not pass it on. Instead, they carry a WhatsApp ID (BSUID) that starts with their country code, for example “TR.1862640498115478”. In Claude, list_conversations shows it in place of the number, and get_contact returns it as bsuid; in the API, GET /v1/conversations returns contact.phone as null and contact.bsuid. You reply to them like anyone else, within 24 hours of their last message (reply_in_open_window, or POST /v1/messages/whatsapp with contactId or bsuid). If they had already written to you with their number visible, they may have a second record, under this ID.',
+    },
+    source: 'src/webhooks/parse.ts (expediteurDuMessage) ; src/api/conversations-v1.pg.ts (contact.bsuid) ; src/mcp/outils.ts (list_conversations, get_contact) ; docs/aide/fiches/repondre-dans-l-inbox.md (« Quand un client cache son numéro »)',
+  },
+  {
     id: 'code-de-verification',
     question: { fr: 'Le code de vérification n’arrive pas.', en: 'The verification code does not arrive.' },
     reponse: {

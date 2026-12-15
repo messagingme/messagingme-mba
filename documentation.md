@@ -2460,7 +2460,9 @@ l'envers (7 à 15 chiffres -> numéro, sinon BSUID). `contacts` porte `phone_e16
 `contacts` sans `wa_id`, et seuls `from_user_id` et `contacts[].user_id` le désignent. L'expéditeur se lit par
 `expediteurDuMessage` (`src/webhooks/parse.ts`), la seule règle des lecteurs de `messages[]` (`extractInbound`,
 `extractFlowCompletions`, `cleDeContact`) : le numéro, sinon le BSUID. Et tout envoi route son destinataire par
-`messagingTarget` (`src/meta/types.ts`) : un BSUID part en `recipient`, jamais en `to`, `sendText` compris. ⚠️
+`messagingTarget` (`src/meta/types.ts`) : un BSUID part en `recipient`, jamais en `to`, `sendText` compris. L'API des
+conversations rend `contact.bsuid` à côté de `contact.phone` (nul pour lui), sans quoi un intégrateur n'en avait que l'`id`
+de la fiche, pas l'identifiant WhatsApp. ⚠️ Les événements sortants (`contactPublic`) ne le portent pas encore (`todo.md`). ⚠️
 `webhook_events.payload` d'un entrant est le message NU, sans `metadata` ni `contacts` : le rattachement à un numéro
 est la colonne `phone_number_id`.
 

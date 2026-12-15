@@ -42,7 +42,8 @@ _JSON_
         "id": "5f0c1e2a-8b7d-4c3e-9a1f-2d6b7e8c9f01",
         "phone": "+33612345678",
         "name": "Claire",
-        "externalId": "crm-7781"
+        "externalId": "crm-7781",
+        "bsuid": null
       },
       "lastMessageAt": "2026-10-08T09:58:02.123Z",
       "lastDirection": "in",
@@ -61,6 +62,7 @@ _JSON_
 | `needsReply=true` | Only conversations “To handle”: the contact awaits an answer from the TEAM. Those your app handles (“my app answers” mode) are not there: they come through the conversation.needs_reply event. |
 | `handledBy` | Who handles the conversation: team, meta_agent (Meta’s agent), automation (a scenario, an AI agent, or your app). |
 | `windowExpiresAt` | The end of the 24-hour window opened by the contact’s last WhatsApp message; null when closed. |
+| `contact.bsuid` | The WhatsApp id of a contact who hides their number (for example TR.1862640498115478): contact.phone is then null. It is what identifies this contact from one call to the next; you reply with contactId or bsuid, as for anyone else. |
 
 <a id="lire"></a>
 
@@ -88,7 +90,8 @@ _JSON_
     "id": "5f0c1e2a-8b7d-4c3e-9a1f-2d6b7e8c9f01",
     "phone": "+33612345678",
     "name": "Claire",
-    "externalId": "crm-7781"
+    "externalId": "crm-7781",
+    "bsuid": null
   },
   "lastMessageAt": "2026-10-08T09:58:02.123Z",
   "lastDirection": "in",

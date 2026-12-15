@@ -312,7 +312,7 @@ const MESSAGE_ENVOYE: MessageEnvoye = { messageId: 'wamid.exemple-8412', convers
 /** Une conversation lue (`GET /v1/conversations/{id}`), la forme d'une ligne de la liste. */
 const CONVERSATION_LUE = {
   id: CONVERSATION_ID,
-  contact: { id: CONTACT_ID, phone: '+33612345678', name: 'Claire', externalId: 'crm-7781' },
+  contact: { id: CONTACT_ID, phone: '+33612345678', name: 'Claire', externalId: 'crm-7781', bsuid: null },
   lastMessageAt: '2026-10-08T09:58:02.123Z',
   lastDirection: 'in',
   windowExpiresAt: '2026-10-09T09:58:02.123Z',

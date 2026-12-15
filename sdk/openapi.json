@@ -131,13 +131,21 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "bsuid": {
+                                "description": "WhatsApp id of a contact who hides their number (phone is then null).",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
                               "id",
                               "phone",
                               "name",
-                              "externalId"
+                              "externalId",
+                              "bsuid"
                             ]
                           },
                           "lastMessageAt": {
@@ -335,13 +343,21 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "bsuid": {
+                          "description": "WhatsApp id of a contact who hides their number (phone is then null).",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "id",
                         "phone",
                         "name",
-                        "externalId"
+                        "externalId",
+                        "bsuid"
                       ]
                     },
                     "lastMessageAt": {

@@ -64,6 +64,11 @@ réponse part en `recipient` (`sendText`). Laissé ouvert :
   panne, seulement l'ordre de traitement non garanti pour eux.
 - **Un envoi réel en `recipient` par `sendText` (avec `recipient_type: individual`) n'a pas été essayé** : la forme
   vient de la documentation de Meta et des autres envois du client, à confirmer sur le premier contact BSUID.
+- **Les événements sortants ne portent pas le BSUID** (`contactPublic`, `src/evenements/types.ts` et
+  `src/api/openapi/evenements.ts`) : pour un contact qui masque son numéro, `phone` y est nul et seul `id` le désigne,
+  alors que `GET /v1/conversations` rend `contact.bsuid` depuis le 2026-12-15. Relecture du lot, jaune.
+- **Le SDK publié (0.3.3) ne connaît pas `contact.bsuid`** : le contrat du dépôt le porte, la prochaine version du SDK
+  l'emportera (le champ en plus ne casse rien chez qui l'installe).
 
 ## 🟡 Le lien du message rapide tracé : ce que la relecture a laissé (2026-12-15, aucun rouge)
 

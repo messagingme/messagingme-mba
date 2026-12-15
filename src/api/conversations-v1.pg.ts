@@ -28,7 +28,7 @@ const SELECT_CONVERSATIONS_SQL = `select c.id, c.control_owner, c.last_direction
        (c.archived_at is not null) as archivee,
        (c.archived_at is null and ${A_TRAITER_V1_SQL}) as a_traiter,
        ${DERNIER_ENTRANT_SQL} as dernier_entrant,
-       ct.id as contact_id, ct.phone_e164, ct.profile_name, ct.external_id
+       ct.id as contact_id, ct.phone_e164, ct.profile_name, ct.external_id, ct.bsuid
   from conversations c
   left join contacts ct on ct.id = c.contact_id`;
 
@@ -36,6 +36,7 @@ interface LigneConversation {
   id: string; control_owner: ControlOwner; last_direction: string | null; last_message_at: Date; curseur: string;
   archivee: boolean; a_traiter: boolean; dernier_entrant: Date | null;
   contact_id: string | null; phone_e164: string | null; profile_name: string | null; external_id: string | null;
+  bsuid: string | null;
 }
 
 const FENETRE_MS = 24 * 60 * 60 * 1000;
@@ -44,7 +45,7 @@ function conversationDeLigne(r: LigneConversation, maintenant: number): Conversa
   const finFenetre = r.dernier_entrant === null ? null : r.dernier_entrant.getTime() + FENETRE_MS;
   return {
     id: r.id,
-    contact: { id: r.contact_id, phone: r.phone_e164, name: r.profile_name, externalId: r.external_id },
+    contact: { id: r.contact_id, phone: r.phone_e164, name: r.profile_name, externalId: r.external_id, bsuid: r.bsuid },
     lastMessageAt: r.last_message_at.toISOString(),
     lastDirection: r.last_direction === 'in' || r.last_direction === 'out' ? r.last_direction : null,
     windowExpiresAt: finFenetre !== null && finFenetre > maintenant ? new Date(finFenetre).toISOString() : null,

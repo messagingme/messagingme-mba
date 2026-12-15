@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: 4804be
+traduit_de: 6bbd92
 ---
 # Reply to a customer in the Inbox
 
@@ -135,3 +135,8 @@ handle”, because nobody is waiting for a reply there; you find it in “All”
 **When a customer sends a photo or a file**, the photo is shown in the conversation and a document downloads under
 the name the customer gave it. WhatsApp only keeps these attachments for seven days: after that, the conversation
 says “File expired”.
+
+**When a customer hides their number**, WhatsApp does not pass it on to you. Their conversation and record show
+their WhatsApp name and, instead of the phone number, a WhatsApp ID that starts with their country code (for example
+“FR.1234567890”). You reply to them like anyone else, within 24 hours of their last message. If they had already
+written to you with their number visible, they may appear a second time, under this ID.

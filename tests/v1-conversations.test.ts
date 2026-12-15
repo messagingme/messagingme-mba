@@ -31,7 +31,7 @@ const LECTEUR = cleApiDeTest('lecteur');
 const SANS_DROIT = cleApiDeTest('envoyeur');
 
 const CONVERSATION: ConversationV1 = {
-  id: CONV, contact: { id: null, phone: '+33612345678', name: 'Claire', externalId: null }, lastMessageAt: '2026-10-08T09:58:02.123Z',
+  id: CONV, contact: { id: null, phone: '+33612345678', name: 'Claire', externalId: null, bsuid: null }, lastMessageAt: '2026-10-08T09:58:02.123Z',
   lastDirection: 'in', windowExpiresAt: null, handledBy: 'automation', needsReply: false, archived: false,
 };
 const MESSAGE: MessageV1 = {

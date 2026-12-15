@@ -1563,6 +1563,8 @@ export interface operations {
                                 phone: string | null;
                                 name: string | null;
                                 externalId: string | null;
+                                /** @description WhatsApp id of a contact who hides their number (phone is then null). */
+                                bsuid: string | null;
                             };
                             /** @description ISO 8601 date-time */
                             lastMessageAt: string;
@@ -1650,6 +1652,8 @@ export interface operations {
                             phone: string | null;
                             name: string | null;
                             externalId: string | null;
+                            /** @description WhatsApp id of a contact who hides their number (phone is then null). */
+                            bsuid: string | null;
                         };
                         /** @description ISO 8601 date-time */
                         lastMessageAt: string;

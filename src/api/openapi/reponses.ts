@@ -21,7 +21,10 @@ export const pageV1 = <T extends z.ZodType>(element: T) => z.object({ data: z.ar
 
 export const conversationV1 = z.object({
   id: z.string(),
-  contact: z.object({ id: z.string().nullable(), phone: z.string().nullable(), name: z.string().nullable(), externalId: z.string().nullable() }),
+  contact: z.object({
+    id: z.string().nullable(), phone: z.string().nullable(), name: z.string().nullable(), externalId: z.string().nullable(),
+    bsuid: z.string().nullable().describe('WhatsApp id of a contact who hides their number (phone is then null).'),
+  }),
   lastMessageAt: date,
   lastDirection: z.enum(['in', 'out']).nullable(),
   windowExpiresAt: date.nullable(),
