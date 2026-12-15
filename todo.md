@@ -1,5 +1,20 @@
 # todo.md : backlog
 
+## 🟡 Le parcours de connexion disséqué : ce que les relectures ont laissé (2026-12-15, aucun rouge)
+
+- **Le volume des étapes de la page** (`POST /embedded-signup/etape`) n'est borné que par le plafond par utilisateur
+  (300 par minute) : un admin ou un porteur du lien peut remplir le journal inaltérable de SON espace. Une retenue
+  serveur par étape et par espace suffirait si cela arrive.
+- **La liste de l'onglet « Connexions » sur 30 jours** balaie `audit_log` par son index `(at)` puis filtre l'action ; au
+  volume de `mcp.ecriture`, un 503 (délai de 20 s) reste possible. Un index partiel sur les actions du parcours règle la
+  question si on le voit.
+- **Une exception levée APRÈS la trace `numero.connecte`** dans `/embedded-signup/complete` écrit aussi
+  `numero.connexion_echouee` : rare, la frise montre alors les deux.
+- **Dans l'heure d'un échec de la fenêtre**, la suite de Claude « Reprendre la connexion » passe devant la coexistence
+  coupée par Meta et l'appel de l'application hors de sa voie (`src/mcp/connexion-numero.ts`) ; l'expiration de l'échec
+  après une heure n'est pas figée par un test.
+- **Le code capté d'un numéro fourni** n'est pas une étape de la frise (seulement visible par `watch_whatsapp_connection`).
+
 ## 🟡 Les contacts qui masquent leur numéro (BSUID) : ce que le correctif du 2026-12-15 laisse ouvert
 
 Depuis le correctif, un message sans `from` entre par son BSUID (`expediteurDuMessage`, `src/webhooks/parse.ts`) et la
