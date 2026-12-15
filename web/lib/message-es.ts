@@ -93,7 +93,8 @@ export function lireFermetureEs(origine: unknown, donnees: unknown): boolean {
  * - `erreur` : Meta a fermé sur une erreur qu'elle a nommée (`AideErreurMeta`).
  * - `annulee` : Meta a annoncé la fermeture, le client a abandonné.
  * - `contact_perdu` : rien d'annoncé. La fenêtre a pu continuer sans nous : la console propose de reprendre, et Meta,
- *   qui reconnaît ce qui est déjà fait, ne redemande que la confirmation.
+ *   qui reconnaît ce qui est déjà fait, ne redemande que la confirmation. ⚠️ Une fermeture par la croix tombe AUSSI ici
+ *   (essai 377, 2026-12-15 : Meta n'annonce rien) ; le texte de `ContactPerdu` vaut pour les deux.
  */
 export function issueSansCode(i: { erreur: string | null; fermetureAnnoncee: boolean }): 'erreur' | 'annulee' | 'contact_perdu' {
   if (i.erreur !== null) return 'erreur';

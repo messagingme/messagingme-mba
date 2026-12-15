@@ -9,7 +9,9 @@ import type { ConnexionNumero } from '@/lib/connexion-numero';
  * sans annoncer de fermeture, souvent pendant que le client la remplit encore. On ne dit plus « annulée » : on dit de la
  * terminer, puis de reprendre, et Meta, qui reconnaît ce qui est déjà fait, ne redemande que la confirmation. Avant, le
  * client finissait son parcours pour rien, puis redémarrait son navigateur (retour d'un utilisateur, 2026-12-15).
- * Partagé par les écrans qui ouvrent la fenêtre, comme `AideErreurMeta`.
+ * 🔴 LE MÊME ENCADRÉ SUIT UNE FERMETURE PAR LA CROIX (essai 377, 2026-12-15) : Meta n'annonce rien quand on ferme sa
+ * fenêtre, la page ne distingue donc pas « fermée exprès » de « contact perdu ». Le texte convient aux deux, sans
+ * supposer la fenêtre encore ouverte. Partagé par les écrans qui ouvrent la fenêtre, comme `AideErreurMeta`.
  */
 export function ContactPerdu({ connexion, avantDeReprendre }: {
   connexion: Pick<ConnexionNumero, 'contactPerdu' | 'busy' | 'reprendre'>;
@@ -21,7 +23,7 @@ export function ContactPerdu({ connexion, avantDeReprendre }: {
   return (
     <div data-testid="contact-perdu" role="status" className="mt-4 rounded-carte border border-alerte-200 bg-alerte-50 p-4 text-sm text-ink-900">
       <p className="font-semibold">
-        {t('La fenêtre de Meta ne nous a pas encore rendu la main.', 'Meta’s window has not handed back to us yet.')}
+        {t('Nous n’avons pas reçu la fin de la fenêtre de Meta.', 'We did not receive the end of Meta’s window.')}
       </p>
       <p className="mt-1 text-ink-700">
         {t(
@@ -30,7 +32,7 @@ export function ContactPerdu({ connexion, avantDeReprendre }: {
         )}
       </p>
       <p className="mt-1 text-ink-700">
-        {t('Si vous l’avez fermée vous-même, reprenez quand vous voulez.', 'If you closed it yourself, resume whenever you like.')}
+        {t('Si vous l’avez fermée, cliquez sur « Reprendre la connexion » quand vous voulez recommencer.', 'If you closed it, click “Resume the connection” whenever you want to start again.')}
       </p>
       <Bouton type="button" className="mt-3" enCours={connexion.busy} disabled={connexion.busy} onClick={() => { avantDeReprendre?.(); connexion.reprendre(); }} data-testid="reprendre-connexion">
         {t('Reprendre la connexion', 'Resume the connection')}

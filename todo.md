@@ -1225,9 +1225,6 @@ disparaissait sur un rechargement raté, liste figée sur le segment appliqué, 
 À reprendre avec le prochain lot de la connexion du numéro (la parade C est abandonnée : son lot 0, joué le
 2026-12-15, montre que Meta ne renvoie aucun code à une adresse de retour, plan du 2026-12-15).
 
-- Un refus ou une fermeture du dialogue Facebook AVANT l'écran Embedded Signup n'envoie aucun `WA_EMBEDDED_SIGNUP` : il
-  tombe en « contact perdu » au lieu d'« annulée ». Le troisième paragraphe de `ContactPerdu` le couvre, le titre
-  trompe.
 - `contactPerdu` n'est remis à zéro que par `connect` : dans `ParcoursNumero`, « Remplacer », « Abandonner » ou un
   changement de choix laissent l'encadré, et « Reprendre » rejoue les options d'avant sur un contexte changé.
 - e2e : rien sur « callback puis annonce `CANCEL` » (seul l'ordre inverse est couvert), ni sur la coexistence, la
