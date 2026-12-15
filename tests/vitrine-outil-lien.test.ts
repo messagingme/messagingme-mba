@@ -13,7 +13,10 @@ type Outils = {
   qrMatrice(texte: string, masque?: number, niveau?: 'L' | 'M' | 'Q' | 'H'): { version: number; niveau: string; masque: number; modules: boolean[][] };
   qrSvg(modules: boolean[][], options?: { couleur?: string; logo?: { trace?: string; fond?: string; image?: string } | null }): string;
   contrasteSurBlanc(hex: string): number;
-  numeroInternational(saisie: string): string | null;
+  numeroInternational(saisie: string, indicatif?: string): string | null;
+  PAYS: [string, string][];
+  paysParDefaut(langues: readonly string[], languePage: string): string;
+  drapeau(iso: string): string;
   lienWhatsApp(numero: string, message?: string): string;
   codeBulle(lien: string, libelle: string, icone: string, mention: { lien: string; texte: string }): string;
   numeroAffiche(chiffres: string): string;
@@ -150,6 +153,40 @@ describe('le numéro et le lien', () => {
   it.each(['', '12', 'bonjour', '+0 6 12 34 56 78', '+33 6 12 34 56 78 90 12 34'])('« %s » n’est pas un numéro', (s) =>
     expect(outils.numeroInternational(s)).toBeNull());
 
+  // Le sélecteur d'indicatif (2026-12-15) : l'indicatif du pays choisi se pose devant un numéro national.
+  it.each([
+    ['612345678', '33', '33612345678'],
+    ['07911 123456', '44', '447911123456'],
+    ['0151 12345678', '49', '4915112345678'],
+    ['(415) 555-0100', '1', '14155550100'],
+    // L'Italie garde son zéro, et un mobile en 39… reste national s'il est court.
+    ['06 1234 5678', '39', '390612345678'],
+    ['391 234 5678', '39', '393912345678'],
+    // Un numéro qui porte déjà son indicatif, avec ou sans +, ne prend pas celui du pays choisi.
+    ['+33 6 12 34 56 78', '44', '33612345678'],
+    ['0033 6 12 34 56 78', '1', '33612345678'],
+    ['33612345678', '33', '33612345678'],
+    ['447911123456', '44', '447911123456'],
+  ])('%s avec +%s se lit %s', (saisie, indicatif, attendu) => expect(outils.numeroInternational(saisie, indicatif)).toBe(attendu));
+
+  it('chaque pays du sélecteur a un code ISO unique et un indicatif de un à trois chiffres', () => {
+    const iso = outils.PAYS.map((p) => p[0]);
+    expect(new Set(iso).size).toBe(iso.length);
+    for (const [i, c] of outils.PAYS) { expect(i).toMatch(/^[A-Z]{2}$/); expect(c).toMatch(/^[1-9]\d{0,2}$/); }
+    expect(outils.PAYS[0]).toEqual(['FR', '33']);
+  });
+
+  it.each([
+    [['fr-BE', 'fr'], 'fr', 'BE'],
+    [['en-US'], 'en', 'US'],
+    [['fr'], 'fr', 'FR'],
+    [['en'], 'en', 'GB'],
+    [['xx-ZZ', 'de-CH'], 'fr', 'CH'],
+    [[], 'fr', 'FR'],
+  ])('les langues %j sur une page %s proposent %s', (langues, page, pays) => expect(outils.paysParDefaut(langues, page)).toBe(pays));
+
+  it('le drapeau est fait des deux lettres régionales', () => expect(outils.drapeau('FR')).toBe('🇫🇷'));
+
   it('le message part encodé, et un message vide ne laisse pas de paramètre', () => {
     expect(outils.lienWhatsApp('33612345678', 'Bonjour & merci ?')).toBe('https://wa.me/33612345678?text=Bonjour%20%26%20merci%20%3F');
     expect(outils.lienWhatsApp('33612345678', '   ')).toBe('https://wa.me/33612345678');
@@ -225,6 +262,7 @@ describe('la page de l’outil', () => {
       expect(lien?.[2]).toMatch(/Messaging Me$/);
       // La barre pose les quatre marqueurs de WhatsApp, et l'aperçu a ses deux sorties.
       expect([...html.matchAll(/data-format="([^"]+)"/g)].map((m) => m[1])).toEqual(['*', '_', '~', '```']);
+      expect(html).toMatch(/<select id="o-indicatif" data-o="indicatif"[^>]*><option value="FR" selected>🇫🇷 \+33 France<\/option><\/select>/);
       for (const o of ['tel-numero', 'tel-message', 'qr-couleur', 'qr-fichier', 'qr-fichier-bloc', 'qr-note-logo', 'qr-alerte', 'qr-fichier-erreur']) expect(html).toContain(`data-o="${o}"`);
       // Le logo WhatsApp du centre lit le symbole de la bulle : il doit être dans la page.
       expect([...html.matchAll(/name="o-logo" value="([a-z]*)"/g)].map((m) => m[1])).toEqual(['', 'whatsapp', 'image']);

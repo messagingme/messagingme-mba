@@ -283,15 +283,49 @@
 
   // ---- Le numéro et le lien ---------------------------------------------------------------------------------------
   /**
-   * Le numéro au format international, chiffres seuls, ou null s'il ne peut pas en être un. « +33 6 12… » et
-   * « 0033 6 12… » gardent leur indicatif ; « 06 12… », un seul zéro devant, se lit comme un numéro français.
+   * Les pays du sélecteur : leur code ISO (le nom vient d'`Intl.DisplayNames`, dans la langue de la page) et leur
+   * indicatif. Europe, Maghreb, Afrique francophone, outre-mer, puis les grands pays des autres continents.
    */
-  function numeroInternational(saisie) {
-    var s = String(saisie).trim(), chiffres = s.replace(/\D/g, '');
+  var PAYS = [['FR', '33'], ['BE', '32'], ['CH', '41'], ['LU', '352'], ['MC', '377'], ['DE', '49'], ['ES', '34'], ['IT', '39'],
+    ['PT', '351'], ['GB', '44'], ['IE', '353'], ['NL', '31'], ['AT', '43'], ['PL', '48'], ['RO', '40'], ['GR', '30'], ['SE', '46'],
+    ['NO', '47'], ['DK', '45'], ['FI', '358'], ['CZ', '420'], ['HU', '36'], ['BG', '359'], ['HR', '385'], ['UA', '380'],
+    ['MA', '212'], ['DZ', '213'], ['TN', '216'], ['EG', '20'], ['SN', '221'], ['CI', '225'], ['CM', '237'], ['ML', '223'],
+    ['BF', '226'], ['GA', '241'], ['CG', '242'], ['CD', '243'], ['MG', '261'], ['MU', '230'], ['NG', '234'], ['GH', '233'],
+    ['KE', '254'], ['ZA', '27'], ['RE', '262'], ['GP', '590'], ['MQ', '596'], ['GF', '594'], ['NC', '687'], ['PF', '689'],
+    ['US', '1'], ['CA', '1'], ['MX', '52'], ['BR', '55'], ['AR', '54'], ['CO', '57'], ['CL', '56'], ['PE', '51'],
+    ['AE', '971'], ['SA', '966'], ['QA', '974'], ['KW', '965'], ['IL', '972'], ['LB', '961'], ['TR', '90'], ['IN', '91'],
+    ['CN', '86'], ['JP', '81'], ['KR', '82'], ['SG', '65'], ['HK', '852'], ['TH', '66'], ['VN', '84'], ['ID', '62'],
+    ['PH', '63'], ['AU', '61'], ['NZ', '64']];
+
+  /**
+   * Le numéro au format international, chiffres seuls, ou null s'il ne peut pas en être un. « +33 6 12… » et
+   * « 0033 6 12… » gardent leur indicatif, quel que soit le pays choisi. Sinon l'`indicatif` du pays choisi (33 par
+   * défaut) se pose devant : le zéro national tombe (« 06 12… » en France), sauf en Italie où il fait partie du numéro.
+   * Un numéro qui commence déjà par l'indicatif et compte au moins neuf chiffres après lui (« 33612345678 ») est pris
+   * tel quel : un numéro national n'a jamais cette forme assez longue.
+   */
+  function numeroInternational(saisie, indicatif) {
+    var s = String(saisie).trim(), chiffres = s.replace(/\D/g, ''), code = String(indicatif || '33').replace(/\D/g, '');
     if (/^\+/.test(s)) { /* déjà international */ }
     else if (/^00/.test(chiffres)) chiffres = chiffres.slice(2);
-    else if (/^0[1-9]/.test(chiffres)) chiffres = '33' + chiffres.slice(1);
+    else if (/^0[1-9]/.test(chiffres)) chiffres = code + (code === '39' ? chiffres : chiffres.slice(1));
+    else if (!(chiffres.indexOf(code) === 0 && chiffres.length >= code.length + 9)) chiffres = code + chiffres;
     return /^[1-9]\d{7,14}$/.test(chiffres) ? chiffres : null;
+  }
+
+  /** Le drapeau d'un code ISO, en emoji (deux lettres régionales). */
+  function drapeau(iso) { return String.fromCodePoint.apply(null, iso.split('').map(function (c) { return 0x1f1e6 + c.charCodeAt(0) - 65; })); }
+
+  /**
+   * Le pays proposé d'abord : celui de la première langue du navigateur qui en nomme un de la liste (« fr-BE »), sinon
+   * celui de la page (la France en français, le Royaume-Uni en anglais).
+   */
+  function paysParDefaut(langues, languePage) {
+    for (var i = 0; i < (langues || []).length; i++) {
+      var region = (/^[a-z]{2,3}-([A-Z]{2})\b/i.exec(langues[i]) || [])[1];
+      if (region && PAYS.some(function (p) { return p[0] === region.toUpperCase(); })) return region.toUpperCase();
+    }
+    return /^en/i.test(languePage || '') ? 'GB' : 'FR';
   }
   function lienWhatsApp(numero, message) {
     var texte = String(message || '').trim();
@@ -346,14 +380,15 @@
   }
 
   var outils = { qrMatrice: qrMatrice, qrSvg: qrSvg, numeroInternational: numeroInternational, lienWhatsApp: lienWhatsApp, codeBulle: codeBulle,
-    numeroAffiche: numeroAffiche, miseEnForme: miseEnForme, contrasteSurBlanc: contrasteSurBlanc };
+    numeroAffiche: numeroAffiche, miseEnForme: miseEnForme, contrasteSurBlanc: contrasteSurBlanc, PAYS: PAYS, paysParDefaut: paysParDefaut,
+    drapeau: drapeau };
   if (typeof module === 'object' && module.exports) { module.exports = outils; return; }
 
   // ---- La page ----------------------------------------------------------------------------------------------------
   var racine = document.querySelector('[data-outil-lien]');
   if (!racine) return;
   var $ = function (nom) { return racine.querySelector('[data-o="' + nom + '"]'); };
-  var champNumero = $('numero'), champMessage = $('message'), erreur = $('erreur'), resultat = $('resultat');
+  var champIndicatif = $('indicatif'), champNumero = $('numero'), champMessage = $('message'), erreur = $('erreur'), resultat = $('resultat');
   var sortieLien = $('lien'), ouvrir = $('ouvrir'), qr = $('qr'), sortieCode = $('code'), apercu = $('apercu-bulle');
   var iconeApercu = $('apercu-icone'), mention = $('mention'), telNumero = $('tel-numero'), telMessage = $('tel-message');
   var emojis = racine.querySelector('.outil-emojis');
@@ -372,6 +407,28 @@
     return choix === 'image' && imageLogo ? { image: imageLogo } : null;
   }
   var svgCourant = '';
+
+  /**
+   * Le sélecteur d'indicatif : les pays par leur nom dans la langue de la page (`Intl.DisplayNames`), triés, et celui
+   * du navigateur choisi d'office. L'indicatif passe avant le nom : le sélecteur fermé, étroit, le montre encore. La page n'en porte qu'un, la France, pour un navigateur sans script.
+   */
+  var langue = document.documentElement.lang || 'fr';
+  var noms = typeof Intl === 'object' && Intl.DisplayNames ? new Intl.DisplayNames([langue], { type: 'region' }) : null;
+  var paysInitial = paysParDefaut(navigator.languages || [navigator.language], langue);
+  champIndicatif.innerHTML = '';
+  PAYS.map(function (p) { return { iso: p[0], code: p[1], nom: (noms && noms.of(p[0])) || p[0] }; })
+    .sort(function (a, b) { return a.nom.localeCompare(b.nom, langue); })
+    .forEach(function (p) {
+      var o = document.createElement('option');
+      o.value = p.iso;
+      o.textContent = drapeau(p.iso) + ' +' + p.code + ' ' + p.nom;
+      o.selected = p.iso === paysInitial;
+      champIndicatif.appendChild(o);
+    });
+  function indicatifChoisi() {
+    var p = PAYS.filter(function (x) { return x[0] === champIndicatif.value; })[0];
+    return p ? p[1] : '33';
+  }
 
   /**
    * Remplace la sélection du message par `avant + sélection + apres`, puis relance l'aperçu. Pour une mise en forme, le
@@ -400,7 +457,7 @@
   }
 
   function majour() {
-    var brut = champNumero.value.trim(), numero = numeroInternational(brut);
+    var brut = champNumero.value.trim(), numero = numeroInternational(brut, indicatifChoisi());
     erreur.hidden = !brut || !!numero;
     champNumero.setAttribute('aria-invalid', brut && !numero ? 'true' : 'false');
     resultat.classList.toggle('outil-attente', !numero);

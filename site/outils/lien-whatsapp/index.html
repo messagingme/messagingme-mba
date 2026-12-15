@@ -361,8 +361,11 @@
     <div class="c-form outil-form">
       <div class="c-champ large">
         <label for="o-numero">Votre numéro WhatsApp</label>
-        <input id="o-numero" data-o="numero" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="+33 6 12 34 56 78" aria-describedby="o-numero-aide">
-        <small id="o-numero-aide">Avec l’indicatif du pays. Un numéro qui commence par 0 se lit comme français.</small>
+        <div class="outil-numero">
+          <select id="o-indicatif" data-o="indicatif" aria-label="Indicatif du pays"><option value="FR" selected>🇫🇷 +33 France</option></select>
+          <input id="o-numero" data-o="numero" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="30" placeholder="6 12 34 56 78" aria-describedby="o-numero-aide">
+        </div>
+        <small id="o-numero-aide">Choisissez le pays, puis tapez le numéro. Un numéro qui commence par + garde son propre indicatif.</small>
       </div>
       <p class="c-erreur" data-o="erreur" role="alert" hidden>Ce numéro ne ressemble pas à un numéro de téléphone. Vérifiez l’indicatif.</p>
       <div class="c-champ large">
