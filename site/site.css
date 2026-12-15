@@ -2395,3 +2395,34 @@ html[data-ou="console"] .aide-une .appels .bouton-trait[data-voie="console"]{bac
 .bande-claire .outil-moins li > .ic{color:#9AA0B8}
 @media (max-width:900px){.outil{grid-template-columns:minmax(0,1fr)}.outil-form{position:static}}
 @media (max-width:560px){.outil-carte-qr{grid-template-columns:minmax(0,1fr)}.outil-qr{width:200px;margin:0 auto}.outil-duel{grid-template-columns:minmax(0,1fr)}}
+
+/* L'outil gratuit « simulateur de coûts WhatsApp » (/outils/simulateur-couts-whatsapp/, script du même nom) */
+.simu{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)}
+.simu-form{grid-template-columns:minmax(0,1fr)}
+.simu-form select{color-scheme:light;width:100%;margin:0;padding:.72em .9em;border-radius:10px;border:1px solid #FFFFFF;background:#FFFFFF;color:#0B1033;font:inherit;font-size:1rem}
+.simu-form select:focus-visible{outline:none;border-color:var(--action);box-shadow:0 0 0 3px rgb(51 171 254 / .45)}
+.simu-case{display:flex;align-items:flex-start;gap:10px;font-size:.9rem;line-height:1.45;cursor:pointer}
+.simu-case[hidden]{display:none}
+.simu-case input{margin:.2em 0 0;accent-color:var(--action)}
+.simu-ligne{display:grid;grid-template-columns:minmax(0,1.6fr) 112px 104px 104px;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.simu-entete > span:first-child{text-align:left}
+.simu-entete{padding-top:0;border-top:0;color:var(--muted);font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.simu-ligne label strong{display:block}
+.simu-ligne label small{display:block;color:var(--muted);font-size:.82rem}
+.simu-ligne input{width:100%;margin:0;padding:.55em .7em;border-radius:10px;border:1px solid #FFFFFF;background:#FFFFFF;color:#0B1033;font:inherit;text-align:right}
+.simu-ligne input:focus-visible{outline:none;border-color:var(--action);box-shadow:0 0 0 3px rgb(51 171 254 / .45)}
+.simu-ligne > span,.simu-ligne output{font-variant-numeric:tabular-nums;text-align:right}
+.simu-ligne output{font-weight:700}
+.simu-offerts{margin:4px 0 0;color:var(--muted);font-size:.85rem;text-align:right}
+.simu-total{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 16px;margin-top:14px;padding-top:16px;border-top:2px solid var(--line)}
+.simu-total strong{font-size:2rem;font-variant-numeric:tabular-nums}
+.simu-total small{grid-column:1 / -1;color:var(--muted);font-size:.85rem}
+@media (max-width:900px){.simu{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+  .simu-entete{display:none}
+  .simu-ligne{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .simu-ligne label{grid-column:1 / -1}
+  .simu-ligne input{grid-row:2;grid-column:1}
+  .simu-ligne output{grid-row:2;grid-column:2}
+  .simu-ligne > span{grid-row:3;grid-column:1 / -1;text-align:left;color:var(--muted);font-size:.85rem}
+}

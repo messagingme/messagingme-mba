@@ -247,6 +247,10 @@
 
 - [WhatsApp link generator (English)](https://app.messagingme.fr/en/tools/whatsapp-link/) : a wa.me link for a number, with a pre-filled message, its QR code (PNG or SVG) and the code of a WhatsApp chat bubble for a website. Free, no sign-up, computed in the browser.
 
+- [Simulateur de coûts WhatsApp](https://app.messagingme.fr/outils/simulateur-couts-whatsapp/) : ce que Meta facture chaque mois, selon le pays des destinataires et le volume de messages marketing, utility, d’authentification et de réponses, d’après sa grille en euros (1 000 réponses offertes par numéro).
+
+- [WhatsApp cost calculator (English)](https://app.messagingme.fr/en/tools/whatsapp-cost-calculator/) : what Meta bills each month, by recipient country and volume of marketing, utility, authentication and service messages, from its euro rate card (1,000 free replies per number).
+
 ## Centre de confiance
 
 - [Centre de confiance](https://app.messagingme.fr/confiance/) : comment Messaging Me protège les conversations WhatsApp : le chemin d’un message, qui fait quoi entre Meta, Messaging Me et le client, les certifications des fournisseurs (ISO 27001, SOC 2 Type II), le chiffrement, les accès, l’exploitation, et les documents sur demande.

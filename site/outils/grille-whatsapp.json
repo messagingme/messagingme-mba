@@ -1,0 +1,642 @@
+{
+ "enVigueurLe": "2026-10-01",
+ "marches": {
+  "AR": {
+   "pays": [
+    "AR"
+   ],
+   "prix": {
+    "marketing": 51200,
+    "utility": 21600,
+    "authentication": 21600,
+    "service": 21600
+   }
+  },
+  "BD": {
+   "pays": [
+    "BD"
+   ],
+   "prix": {
+    "marketing": 60600,
+    "utility": 3100,
+    "authentication": 3100,
+    "service": 3100,
+    "authentication_international": 79900
+   }
+  },
+  "BR": {
+   "pays": [
+    "BR"
+   ],
+   "prix": {
+    "marketing": 51800,
+    "utility": 5600,
+    "authentication": 5600,
+    "service": 5600
+   }
+  },
+  "CL": {
+   "pays": [
+    "CL"
+   ],
+   "prix": {
+    "marketing": 73600,
+    "utility": 16600,
+    "authentication": 16600,
+    "service": 16600
+   }
+  },
+  "CO": {
+   "pays": [
+    "CO"
+   ],
+   "prix": {
+    "marketing": 10400,
+    "utility": 800,
+    "authentication": 800,
+    "service": 800
+   }
+  },
+  "EG": {
+   "pays": [
+    "EG"
+   ],
+   "prix": {
+    "marketing": 53300,
+    "utility": 3000,
+    "authentication": 3000,
+    "service": 3000,
+    "authentication_international": 53800
+   }
+  },
+  "FR": {
+   "pays": [
+    "FR"
+   ],
+   "prix": {
+    "marketing": 71200,
+    "utility": 24800,
+    "authentication": 24800,
+    "service": 24800
+   }
+  },
+  "DE": {
+   "pays": [
+    "DE"
+   ],
+   "prix": {
+    "marketing": 113100,
+    "utility": 45600,
+    "authentication": 45600,
+    "service": 45600
+   }
+  },
+  "HK": {
+   "pays": [
+    "HK"
+   ],
+   "prix": {
+    "marketing": 60600,
+    "utility": 21600,
+    "authentication": 21600,
+    "service": 21600
+   }
+  },
+  "HU": {
+   "pays": [
+    "HU"
+   ],
+   "prix": {
+    "marketing": 71200,
+    "utility": 28900,
+    "authentication": 28900,
+    "service": 28900
+   }
+  },
+  "IN": {
+   "pays": [
+    "IN"
+   ],
+   "prix": {
+    "marketing": 9900,
+    "utility": 1200,
+    "authentication": 1200,
+    "service": 1200,
+    "authentication_international": 25200
+   }
+  },
+  "ID": {
+   "pays": [
+    "ID"
+   ],
+   "prix": {
+    "marketing": 34100,
+    "utility": 20800,
+    "authentication": 20800,
+    "service": 20800,
+    "authentication_international": 112900
+   }
+  },
+  "IL": {
+   "pays": [
+    "IL"
+   ],
+   "prix": {
+    "marketing": 29200,
+    "utility": 4400,
+    "authentication": 4400,
+    "service": 4400
+   }
+  },
+  "IQ": {
+   "pays": [
+    "IQ"
+   ],
+   "prix": {
+    "marketing": 28200,
+    "utility": 6500,
+    "authentication": 6500,
+    "service": 6500,
+    "authentication_international": 105500
+   }
+  },
+  "IT": {
+   "pays": [
+    "IT",
+    "VA"
+   ],
+   "prix": {
+    "marketing": 65800,
+    "utility": 24800,
+    "authentication": 24800,
+    "service": 24800
+   }
+  },
+  "KZ": {
+   "pays": [
+    "KZ"
+   ],
+   "prix": {
+    "marketing": 50000,
+    "utility": 15000,
+    "authentication": 15000,
+    "service": 15000,
+    "authentication_international": 133000
+   }
+  },
+  "KW": {
+   "pays": [
+    "KW"
+   ],
+   "prix": {
+    "marketing": 65500,
+    "utility": 36300,
+    "authentication": 36300,
+    "service": 36300,
+    "authentication_international": 98900
+   }
+  },
+  "MY": {
+   "pays": [
+    "MY"
+   ],
+   "prix": {
+    "marketing": 71200,
+    "utility": 11600,
+    "authentication": 11600,
+    "service": 11600,
+    "authentication_international": 34600
+   }
+  },
+  "MX": {
+   "pays": [
+    "MX"
+   ],
+   "prix": {
+    "marketing": 32900,
+    "utility": 7100,
+    "authentication": 7100,
+    "service": 7100
+   }
+  },
+  "MA": {
+   "pays": [
+    "EH",
+    "MA"
+   ],
+   "prix": {
+    "marketing": 34200,
+    "utility": 19000,
+    "authentication": 19000,
+    "service": 19000,
+    "authentication_international": 66900
+   }
+  },
+  "NP": {
+   "pays": [
+    "NP"
+   ],
+   "prix": {
+    "marketing": 60600,
+    "utility": 2800,
+    "authentication": 2800,
+    "service": 2800,
+    "authentication_international": 93200
+   }
+  },
+  "NL": {
+   "pays": [
+    "NL"
+   ],
+   "prix": {
+    "marketing": 132300,
+    "utility": 41400,
+    "authentication": 41400,
+    "service": 41400
+   }
+  },
+  "NG": {
+   "pays": [
+    "NG"
+   ],
+   "prix": {
+    "marketing": 42800,
+    "utility": 5600,
+    "authentication": 5600,
+    "service": 5600,
+    "authentication_international": 62200
+   }
+  },
+  "OM": {
+   "pays": [
+    "OM"
+   ],
+   "prix": {
+    "marketing": 28200,
+    "utility": 20400,
+    "authentication": 20400,
+    "service": 20400,
+    "authentication_international": 49500
+   }
+  },
+  "PK": {
+   "pays": [
+    "PK"
+   ],
+   "prix": {
+    "marketing": 39200,
+    "utility": 12500,
+    "authentication": 12500,
+    "service": 12500,
+    "authentication_international": 62200
+   }
+  },
+  "PE": {
+   "pays": [
+    "PE"
+   ],
+   "prix": {
+    "marketing": 58200,
+    "utility": 24900,
+    "authentication": 24900,
+    "service": 24900
+   }
+  },
+  "PL": {
+   "pays": [
+    "PL"
+   ],
+   "prix": {
+    "marketing": 30300,
+    "utility": 10100,
+    "authentication": 10100,
+    "service": 10100
+   }
+  },
+  "QA": {
+   "pays": [
+    "QA"
+   ],
+   "prix": {
+    "marketing": 28200,
+    "utility": 9900,
+    "authentication": 9900,
+    "service": 9900
+   }
+  },
+  "RO": {
+   "pays": [
+    "RO"
+   ],
+   "prix": {
+    "marketing": 71200,
+    "utility": 23900,
+    "authentication": 23900,
+    "service": 23900
+   }
+  },
+  "RU": {
+   "pays": [
+    "RU"
+   ],
+   "prix": {
+    "marketing": 66400,
+    "utility": 33100,
+    "authentication": 33100,
+    "service": 33100
+   }
+  },
+  "SA": {
+   "pays": [
+    "SA"
+   ],
+   "prix": {
+    "marketing": 47600,
+    "utility": 8800,
+    "authentication": 8800,
+    "service": 8800,
+    "authentication_international": 49500
+   }
+  },
+  "SG": {
+   "pays": [
+    "SG"
+   ],
+   "prix": {
+    "marketing": 60600,
+    "utility": 13300,
+    "authentication": 13300,
+    "service": 13300
+   }
+  },
+  "LK": {
+   "pays": [
+    "LK"
+   ],
+   "prix": {
+    "marketing": 60600,
+    "utility": 1700,
+    "authentication": 1700,
+    "service": 1700,
+    "authentication_international": 119800
+   }
+  },
+  "ZA": {
+   "pays": [
+    "ZA"
+   ],
+   "prix": {
+    "marketing": 31400,
+    "utility": 7900,
+    "authentication": 7900,
+    "service": 7900,
+    "authentication_international": 16600
+   }
+  },
+  "ES": {
+   "pays": [
+    "ES"
+   ],
+   "prix": {
+    "marketing": 58500,
+    "utility": 16600,
+    "authentication": 16600,
+    "service": 16600
+   }
+  },
+  "TR": {
+   "pays": [
+    "TR"
+   ],
+   "prix": {
+    "marketing": 9000,
+    "utility": 700,
+    "authentication": 700,
+    "service": 700
+   }
+  },
+  "UA": {
+   "pays": [
+    "UA"
+   ],
+   "prix": {
+    "marketing": 71200,
+    "utility": 24600,
+    "authentication": 24600,
+    "service": 24600,
+    "authentication_international": 61600
+   }
+  },
+  "AE": {
+   "pays": [
+    "AE"
+   ],
+   "prix": {
+    "marketing": 47600,
+    "utility": 13000,
+    "authentication": 13000,
+    "service": 13000,
+    "authentication_international": 42100
+   }
+  },
+  "GB": {
+   "pays": [
+    "GB",
+    "GG",
+    "IM",
+    "JE"
+   ],
+   "prix": {
+    "marketing": 52600,
+    "utility": 18200,
+    "authentication": 18200,
+    "service": 18200
+   }
+  },
+  "north_america": {
+   "pays": [
+    "CA",
+    "US"
+   ],
+   "prix": {
+    "marketing": 20700,
+    "utility": 2800,
+    "authentication": 2800,
+    "service": 2800
+   }
+  },
+  "rest_of_africa": {
+   "pays": [
+    "AO",
+    "BF",
+    "BI",
+    "BJ",
+    "BW",
+    "CG",
+    "CI",
+    "CM",
+    "DZ",
+    "ER",
+    "ET",
+    "GA",
+    "GH",
+    "GM",
+    "GW",
+    "KE",
+    "LR",
+    "LS",
+    "LY",
+    "MG",
+    "ML",
+    "MR",
+    "MW",
+    "MZ",
+    "NA",
+    "NE",
+    "RW",
+    "SD",
+    "SL",
+    "SN",
+    "SO",
+    "SS",
+    "SZ",
+    "TD",
+    "TG",
+    "TN",
+    "TZ",
+    "UG",
+    "ZM",
+    "ZW"
+   ],
+   "prix": {
+    "marketing": 18600,
+    "utility": 3300,
+    "authentication": 3300,
+    "service": 3300
+   }
+  },
+  "rest_of_asia_pacific": {
+   "pays": [
+    "AF",
+    "AU",
+    "CC",
+    "CN",
+    "CX",
+    "JP",
+    "KH",
+    "LA",
+    "MN",
+    "NZ",
+    "PG",
+    "PH",
+    "TH",
+    "TJ",
+    "TM",
+    "TW",
+    "UZ",
+    "VN"
+   ],
+   "prix": {
+    "marketing": 69700,
+    "utility": 9400,
+    "authentication": 9400,
+    "service": 9400
+   }
+  },
+  "rest_of_central_eastern_europe": {
+   "pays": [
+    "AL",
+    "AM",
+    "AZ",
+    "BG",
+    "BY",
+    "CZ",
+    "GE",
+    "GR",
+    "HR",
+    "LT",
+    "LV",
+    "MD",
+    "MK",
+    "RS",
+    "SI",
+    "SK"
+   ],
+   "prix": {
+    "marketing": 71200,
+    "utility": 17500,
+    "authentication": 17500,
+    "service": 17500
+   }
+  },
+  "rest_of_western_europe": {
+   "pays": [
+    "AT",
+    "AX",
+    "BE",
+    "CH",
+    "DK",
+    "FI",
+    "IE",
+    "NO",
+    "PT",
+    "SE",
+    "SJ"
+   ],
+   "prix": {
+    "marketing": 49000,
+    "utility": 14200,
+    "authentication": 14200,
+    "service": 14200
+   }
+  },
+  "rest_of_latin_america": {
+   "pays": [
+    "BO",
+    "CR",
+    "DO",
+    "EC",
+    "GT",
+    "HN",
+    "HT",
+    "JM",
+    "NI",
+    "PA",
+    "PR",
+    "PY",
+    "SV",
+    "UY",
+    "VE"
+   ],
+   "prix": {
+    "marketing": 61200,
+    "utility": 9400,
+    "authentication": 9400,
+    "service": 9400
+   }
+  },
+  "rest_of_middle_east": {
+   "pays": [
+    "BH",
+    "JO",
+    "LB",
+    "YE"
+   ],
+   "prix": {
+    "marketing": 32400,
+    "utility": 7500,
+    "authentication": 7500,
+    "service": 7500
+   }
+  },
+  "other": {
+   "pays": [],
+   "prix": {
+    "marketing": 50000,
+    "utility": 6400,
+    "authentication": 6400,
+    "service": 6400
+   }
+  }
+ }
+}
