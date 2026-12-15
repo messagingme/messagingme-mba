@@ -593,8 +593,6 @@ hors de la liste, le lien Calendly signalé et les titres en double, le délai v
   que Meta rapporte `failed` reste une invitation.
 - Le délai maximum (30 jours) plus la tolérance doit rester sous `NODE_EVENTS_ANONYMISATION_DAYS` (365 par défaut,
   réglable) : au-delà, la mesure de l'invitation est anonymisée avant son échéance et la relance ne part jamais.
-- Le besoin « agenda » du catalogue du CSM qui propose la relance (`src/csm/besoins/agenda.ts`, à relire par Julien) ;
-  le formulaire de la console et les décisions sur la carte Calendly sont faits (lot E, 2026-12-15).
 - Une relance par contact et par automation : un contact relancé qui n'a jamais réservé ne l'est plus par la même
   automation, même réinvité des mois plus tard. Si un client veut relancer chaque campagne, une fenêtre est à décider.
 

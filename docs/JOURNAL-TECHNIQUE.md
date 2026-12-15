@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : le besoin « agenda » du CSM propose la relance de qui n'a pas réservé (pilote Calendly, lot F)
+
+Plan `docs/superpowers/plans/2026-12-15-pilote-calendly-besoin-agenda.md`. La demande type du brief (« relancez ceux qui
+n'ont pas réservé 24 heures après le premier message ») n'était connue du CSM que par la description de
+`create_automation`. Le niveau Suivi du besoin « agenda » la porte avec Calendly : une question de découverte, la phrase de
+la solution, sa construction (délai compté depuis l'invitation envoyée et fait confirmer, scénario de relance distinct qui
+commence par un modèle) et sa limite (seules les réservations faites depuis le bouton la retiennent). Quatre ajouts relus
+et validés par Julien avant la publication. Compétence `accompagner` régénérée, plugin 0.3.131 sur ses deux manifestes
+(Claude, et l'annuaire d'OpenAI qu'un pair venait d'ajouter, que `tests/plugin.test.ts` aligne). Essai réel 381.
+
 ## 2026-12-15 : l'outil gratuit du lien reprend ce que w.app fait de mieux
 
 Demande de Julien : « qu'est-ce qu'il serait bien de choper et reproduire » de w.app (générateur de liens WhatsApp).

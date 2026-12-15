@@ -14,6 +14,9 @@ import type { Besoin } from '../types';
  * quelle : le bloc « Fonction JS » de la recette du Suivi la met en français (`CODE_DATE_LISIBLE`), et la confirmation
  * dit le jour et l'heure (demande de Julien du 2026-12-04). Un échec du bloc vide son champ : la confirmation part
  * alors sans l'heure plutôt que pas du tout.
+ * La relance de qui n'a pas réservé (pilote Calendly du CSM, la demande type du brief : « relancez ceux qui n'ont pas
+ * réservé 24 heures après le premier message ») entre au Suivi avec Calendly le 2026-12-15, après le lot E qui la met
+ * aussi dans la console ; le délai se compte depuis l'invitation envoyée, et le CSM le fait confirmer.
  */
 
 /** Ce que `get_setup_state` dit des modèles : ni `carte_meta_a_regler`, ni `credit_whatsapp_epuise`. */
@@ -37,6 +40,8 @@ export const AGENDA: Besoin = {
     'Votre outil de réservation demande-t-il le numéro de portable de vos clients ?',
     'Que doit recevoir votre client sur WhatsApp : seulement de quoi réserver, ou aussi une confirmation et un '
       + 'rappel ?',
+    'Avec Calendly : faut-il relancer ceux qui n’ont pas réservé, et au bout de combien de temps après le message qui '
+      + 'les invite ?',
     'Votre agent IA doit-il proposer les créneaux libres et réserver lui-même ? Votre outil de réservation a-t-il '
       + 'une API, avec une clé ?',
     'Sans agenda en ligne : qui confirme les demandes dans votre équipe, et en combien de temps ?',
@@ -161,7 +166,8 @@ export const AGENDA: Besoin = {
         + 'intégration, sans webhook à poser ; un autre agenda par son webhook) : le contact '
         + 'reçoit sur WhatsApp une confirmation qui dit le jour et l’heure (« lundi 7 décembre à 14 h »), puis un '
         + 'rappel la veille, à durée de validité courte pour ne jamais '
-        + 'arriver après le rendez-vous, dont le bouton « Je dois annuler » passe la conversation à votre équipe. Il '
+        + 'arriver après le rendez-vous, dont le bouton « Je dois annuler » passe la conversation à votre équipe. Avec '
+        + 'Calendly, une relance part aussi à qui n’a pas réservé dans le délai choisi après le message qui l’invite. Il '
         + 'complète le Simple sans l’exiger.',
       prerequis: [
         { quoi: 'Un numéro WhatsApp connecté et actif', verifiePar: 'get_setup_state' },
@@ -201,6 +207,8 @@ export const AGENDA: Besoin = {
         'Tant qu’un membre de votre équipe tient la conversation, ni la confirmation ni le rappel ne partent.',
         'Une annulation n’efface le rappel que si l’agenda la signale ; un report, souvent une annulation et une '
           + 'réservation qui se suivent, se relit au premier cas réel.',
+        'La relance de qui n’a pas réservé ne vit qu’avec Calendly, et ne voit que les réservations faites depuis le '
+          + 'bouton du message : un contact qui réserve autrement est relancé quand même.',
       ],
       fiche: 'recevoir-des-donnees-par-webhook',
       // Le scénario que lance chaque appel du webhook ; ce que la recette ne dit pas est dans `construction`.
@@ -213,6 +221,12 @@ export const AGENDA: Besoin = {
         'Avec Calendly, ni webhook ni cette recette : les automations de Calendly (RDV pris, déplacé, annulé) lancent les '
           + 'scénarios, le rappel est une automation « avant une date » sur la date du rendez-vous de Calendly, et la date '
           + 'en clair est déjà sur la fiche (`get_calendly_state`).',
+        'Avec Calendly, la relance de qui n’a pas réservé est une automation `calendly_sans_rdv` : le scénario et le bloc '
+          + 'qui envoient l’invitation (le bouton Calendly), un délai compté depuis l’invitation envoyée (le dire à la '
+          + 'personne, et le faire confirmer s’il change qui sera relancé), puis un scénario de relance, un autre que celui '
+          + 'de l’invitation, qui commence par un modèle. Elle ne relance que les invitations envoyées après sa création, une '
+          + 'fois par contact tant qu’il n’a pas réservé ; `get_calendly_state` dit ce qu’elle a décidé, et la carte '
+          + 'Calendly de la console aussi.',
       ],
       recette: {
         nom: 'Réservation reçue',

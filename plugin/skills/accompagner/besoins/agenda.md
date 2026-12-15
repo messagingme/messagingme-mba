@@ -16,6 +16,7 @@ Les questions de découverte :
 - Avez-vous une page de réservation, avec une adresse que l’on peut donner à vos clients ?
 - Votre outil de réservation demande-t-il le numéro de portable de vos clients ?
 - Que doit recevoir votre client sur WhatsApp : seulement de quoi réserver, ou aussi une confirmation et un rappel ?
+- Avec Calendly : faut-il relancer ceux qui n’ont pas réservé, et au bout de combien de temps après le message qui les invite ?
 - Votre agent IA doit-il proposer les créneaux libres et réserver lui-même ? Votre outil de réservation a-t-il une API, avec une clé ?
 - Sans agenda en ligne : qui confirme les demandes dans votre équipe, et en combien de temps ?
 
@@ -79,7 +80,7 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
 
 #### Niveau 3 : Suivi. Offre Pro (49 € HT par mois, essai de 14 jours)
 
-- La solution : Votre agenda prévient Messaging Me de chaque réservation et de chaque annulation (Calendly par notre intégration, sans webhook à poser ; un autre agenda par son webhook) : le contact reçoit sur WhatsApp une confirmation qui dit le jour et l’heure (« lundi 7 décembre à 14 h »), puis un rappel la veille, à durée de validité courte pour ne jamais arriver après le rendez-vous, dont le bouton « Je dois annuler » passe la conversation à votre équipe. Il complète le Simple sans l’exiger.
+- La solution : Votre agenda prévient Messaging Me de chaque réservation et de chaque annulation (Calendly par notre intégration, sans webhook à poser ; un autre agenda par son webhook) : le contact reçoit sur WhatsApp une confirmation qui dit le jour et l’heure (« lundi 7 décembre à 14 h »), puis un rappel la veille, à durée de validité courte pour ne jamais arriver après le rendez-vous, dont le bouton « Je dois annuler » passe la conversation à votre équipe. Avec Calendly, une relance part aussi à qui n’a pas réservé dans le délai choisi après le message qui l’invite. Il complète le Simple sans l’exiger.
 - Les prérequis, chacun vérifié par sa lecture :
   - Un numéro WhatsApp connecté et actif (`get_setup_state`).
   - Des modèles qui partent : ni carte à régler chez Meta, ni ligne de crédit épuisée (`get_setup_state`).
@@ -97,6 +98,7 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
   - Une réservation prise moins d’un jour avant n’a pas de rappel : une échéance déjà passée n’envoie rien.
   - Tant qu’un membre de votre équipe tient la conversation, ni la confirmation ni le rappel ne partent.
   - Une annulation n’efface le rappel que si l’agenda la signale ; un report, souvent une annulation et une réservation qui se suivent, se relit au premier cas réel.
+  - La relance de qui n’a pas réservé ne vit qu’avec Calendly, et ne voit que les réservations faites depuis le bouton du message : un contact qui réserve autrement est relancé quand même.
 - Pour le retoucher seul : la fiche d’aide « Recevoir des données par webhook » (https://app.messagingme.fr/aide/recevoir-des-donnees-par-webhook/).
 - Ce qu’il pose :
   - le champ `date_rdv`, lu par l’automation « 1 jour avant date_rdv », qui envoie le rappel.
@@ -106,6 +108,7 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
   - La recette est le scénario que lance chaque appel du webhook. « cancel » y est un exemple : la valeur qui signale une annulation se lit dans l’appel réel de l’agenda (`get_incoming_webhook`).
   - Le rappel est un second scénario, lancé par une automation « 1 jour avant » le champ « date_rdv » : le modèle « rappel_rdv » (catégorie Service, validité de 12 heures au plus), dont la variable lit « date_rdv_lisible » et dont le bouton « Je dois annuler » mène à l’équipe.
   - Avec Calendly, ni webhook ni cette recette : les automations de Calendly (RDV pris, déplacé, annulé) lancent les scénarios, le rappel est une automation « avant une date » sur la date du rendez-vous de Calendly, et la date en clair est déjà sur la fiche (`get_calendly_state`).
+  - Avec Calendly, la relance de qui n’a pas réservé est une automation `calendly_sans_rdv` : le scénario et le bloc qui envoient l’invitation (le bouton Calendly), un délai compté depuis l’invitation envoyée (le dire à la personne, et le faire confirmer s’il change qui sera relancé), puis un scénario de relance, un autre que celui de l’invitation, qui commence par un modèle. Elle ne relance que les invitations envoyées après sa création, une fois par contact tant qu’il n’a pas réservé ; `get_calendly_state` dit ce qu’elle a décidé, et la carte Calendly de la console aussi.
 - Sa recette type, pour `create_scenario` en brouillon, à adapter à l’espace :
 
 ```json
