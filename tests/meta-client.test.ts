@@ -30,6 +30,15 @@ describe('MetaClient.sendText', () => {
     expect(req.headers['Authorization']).toBe('Bearer TOK');
     expect(req.body).toMatchObject({ messaging_product: 'whatsapp', to: '33600000000', type: 'text', text: { body: 'Bonjour' } });
   });
+
+  it('🔴 BSUID (contact qui masque son numéro) -> champ `recipient`, jamais `to` : la réponse de l’Inbox, de l’API, du MCP et de l’agent IA', async () => {
+    const t = new FakeTransport([okBody('wamid.2')]);
+    await client(t).sendText('TR.1862640498115478', 'Merhaba');
+    const body = t.requests[0]!.body as Record<string, unknown>;
+    expect(body['recipient']).toBe('TR.1862640498115478');
+    expect(body).not.toHaveProperty('to');
+    expect(body).toMatchObject({ type: 'text', text: { body: 'Merhaba' } });
+  });
 });
 
 describe('MetaClient.signalerSaisie', () => {

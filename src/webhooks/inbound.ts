@@ -1,13 +1,14 @@
 /**
  * Extraction des messages entrants d'un payload webhook Meta (réponses client, taps de boutons). On lit
  * `value.metadata.phone_number_id` (pour mapper au tenant) et chaque `value.messages[]`. `from` peut manquer
- * (BSUID) : repli sur `contacts[].wa_id`.
+ * (utilisateur qui masque son numéro) : l'expéditeur se lit par `expediteurDuMessage` (numéro, sinon BSUID).
  */
 
 import { FLOW_REF_KEY } from '../meta/flow-json';
 import { estDemandeArret } from '../crm/consentement';
 import { asArray, asRecord } from './json';
 import { valeurEffective } from './change';
+import { expediteurDuMessage } from './parse';
 import { tenter } from '../lib/tenter';
 import { messageDe } from '../lib/erreur';
 import type { EntrantRattache } from './rattachement';
@@ -211,13 +212,12 @@ export function extractInbound(payload: unknown): InboundMessage[] {
       const phoneNumberId = str(asRecord(value['metadata'])['phone_number_id']);
       if (!phoneNumberId) continue;
       const contacts = asArray(value['contacts']).map(asRecord);
-      const fallbackWaId = str(contacts[0]?.['wa_id']);
       const profileName = str(asRecord(contacts[0]?.['profile'])['name']);
       const field = str(asRecord(changeRaw)['field']) ?? null; // 'messages' | 'standby' | ... (null si absent)
       for (const msgRaw of asArray(value['messages'])) {
         const msg = asRecord(msgRaw);
         const messageId = str(msg['id']);
-        const waId = str(msg['from']) ?? fallbackWaId;
+        const waId = expediteurDuMessage(msg, contacts[0]);
         if (!messageId || !waId) continue;
         const { body, buttonPayload, formulaire, reponseFormulaire, media } = contentOf(msg);
         // `timestamp` est une chaîne de secondes chez Meta. Illisible ou absent : on n'invente pas de date.
@@ -262,7 +262,6 @@ export function extractFlowCompletions(payload: unknown): FlowCompletion[] {
       const phoneNumberId = str(asRecord(value['metadata'])['phone_number_id']);
       if (!phoneNumberId) continue;
       const contacts = asArray(value['contacts']).map(asRecord);
-      const fallbackWaId = str(contacts[0]?.['wa_id']);
       for (const msgRaw of asArray(value['messages'])) {
         const msg = asRecord(msgRaw);
         if (str(msg['type']) !== 'interactive') continue;
@@ -277,7 +276,7 @@ export function extractFlowCompletions(payload: unknown): FlowCompletion[] {
         const obj = asRecord(parsed);
         const ref = str(obj[FLOW_REF_KEY]);
         if (!ref) continue;
-        const waId = str(msg['from']) ?? fallbackWaId;
+        const waId = expediteurDuMessage(msg, contacts[0]);
         if (!waId) continue;
         const values: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(obj)) if (k !== FLOW_REF_KEY) values[k] = v;

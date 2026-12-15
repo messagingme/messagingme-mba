@@ -1,5 +1,19 @@
 # todo.md : backlog
 
+## 🟡 Les contacts qui masquent leur numéro (BSUID) : ce que le correctif du 2026-12-15 laisse ouvert
+
+Depuis le correctif, un message sans `from` entre par son BSUID (`expediteurDuMessage`, `src/webhooks/parse.ts`) et la
+réponse part en `recipient` (`sendText`). Laissé ouvert :
+- **La purge RGPD de `webhook_events` ne vise pas le BSUID** (`src/crm/contact-store.pg.ts`, effacement d'un contact et
+  inventaire des présences) : elle cherche `payload->>'from'` et `recipient_id`, pas `from_user_id`. Les lignes d'une
+  personne connue par son seul BSUID ne partent qu'à la rétention.
+- **Une même personne peut avoir deux fiches** : connue par son numéro, puis écrivant sans le montrer, elle entre par son
+  BSUID dans une fiche neuve. Meta donne les deux quand il les a ; aucune fusion n'est faite.
+- **`cleDeContact` ne groupe pas les accusés ni les échos d'un contact BSUID** (`recipient_id`, `to` absents) : pas de
+  panne, seulement l'ordre de traitement non garanti pour eux.
+- **Un envoi réel en `recipient` par `sendText` (avec `recipient_type: individual`) n'a pas été essayé** : la forme
+  vient de la documentation de Meta et des autres envois du client, à confirmer sur le premier contact BSUID.
+
 ## 🟡 Le lien du message rapide tracé : ce que la relecture a laissé (2026-12-15, aucun rouge)
 
 - **La description de l'outil MCP du Performance Lab ne nomme que le RCS** (`src/mcp/outils-performance-lab.ts`, la

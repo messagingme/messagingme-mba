@@ -47,6 +47,12 @@ describe('extractFlowCompletions', () => {
     expect(r[0]!.values).not.toHaveProperty('_ref');
   });
 
+  it('formulaire rempli par un utilisateur qui masque son numéro : le BSUID du bloc contacts devient le waId', () => {
+    const r = extractFlowCompletions(nfm({ _ref: 'REF9', nom: 'Ada' }, { contacts: [{ user_id: 'TR.77', profile: { name: 'Ada' } }] }));
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ waId: 'TR.77', ref: 'REF9' });
+  });
+
   it('sans _ref -> ignoré (flow hors de notre générateur)', () => {
     expect(extractFlowCompletions(nfm({ nom: 'Marc' }, { from: '33611' }))).toHaveLength(0);
   });

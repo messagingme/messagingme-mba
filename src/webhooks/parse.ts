@@ -75,6 +75,19 @@ export function nAQueDesAccuses(payload: unknown): boolean {
 }
 
 /**
+ * L'expéditeur d'un message entrant, la SEULE règle d'identité des lecteurs de `messages[]` (`extractInbound`,
+ * `extractFlowCompletions`, `cleDeContact`) : le numéro (`from`, sinon le `wa_id` du bloc `contacts`), sinon le BSUID
+ * (`from_user_id`, sinon le `user_id` du bloc `contacts`). 🔴 Un utilisateur qui masque son numéro n'envoie QUE son
+ * BSUID : sans ce repli, son message était jeté sans une ligne de journal (espace p1xel, 2026-12-15). Le numéro prime
+ * quand Meta donne les deux, comme avant. `classifyWaId` range ensuite la valeur en numéro ou en BSUID.
+ */
+export function expediteurDuMessage(msg: unknown, contact: unknown): string | undefined {
+  const m = asRecord(msg);
+  const c = asRecord(contact);
+  return texteNonVide(m['from']) ?? texteNonVide(c['wa_id']) ?? texteNonVide(m['from_user_id']) ?? texteNonVide(c['user_id']);
+}
+
+/**
  * La clé de groupe d'un payload : `<phone_number_id>:<wa_id>`, ou `undefined` s'il n'en a pas exactement une.
  * La file des entrants est concurrente : pg-boss ne garde qu'un job en vol par groupe, ce qui préserve l'ordre
  * des messages d'un même contact (le verrou d'avance protège l'état du run, pas l'ordre des effets). Un numéro
@@ -95,13 +108,14 @@ export function cleDeContact(payload: unknown): string | undefined {
       // La forme des bascules de contrôle n'est pas documentée : on ne devine pas de qui elles parlent.
       if (change['field'] === 'messaging_handovers') { inattribuable = true; continue; }
 
-      const secours = texteNonVide(asRecord(asArray(value['contacts'])[0])['wa_id']);
+      const contact = asArray(value['contacts'])[0];
+      const secours = texteNonVide(asRecord(contact)['wa_id']);
       const ajouter = (waId: string | undefined): void => {
         if (waId === undefined) inattribuable = true;
         else cles.add(`${pnId}:${waId}`);
       };
-      // Même règle d'identité que `extractInbound` : `from`, sinon le `wa_id` du bloc `contacts`.
-      for (const m of asArray(value['messages'])) ajouter(texteNonVide(asRecord(m)['from']) ?? secours);
+      // Même règle d'identité que `extractInbound` (`expediteurDuMessage`).
+      for (const m of asArray(value['messages'])) ajouter(expediteurDuMessage(m, contact));
       for (const s of asArray(value['statuses'])) ajouter(texteNonVide(asRecord(s)['recipient_id']) ?? secours);
       // Écho d'un message sortant : le contact est le destinataire.
       for (const e of asArray(value['message_echoes'])) ajouter(texteNonVide(asRecord(e)['to']) ?? secours);

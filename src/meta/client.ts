@@ -114,7 +114,8 @@ export class MetaClient {
 
   /**
    * Un envoi `messages` à `to`, E.164 ou BSUID (routé par `messagingTarget`), qui rend l'identifiant du message.
-   * `sendText` n'y passe pas (`recipient_type` et `to` nu), ni `sendMarketing` (qui choisit son point d'entrée).
+   * `sendText` n'y passe pas (il pose `recipient_type`, routé lui aussi par `messagingTarget`), ni `sendMarketing` (qui
+   * choisit son point d'entrée).
    */
   private async envoyer(to: string, corps: Record<string, unknown>): Promise<SendResult> {
     // Un `to` ou un `recipient` glissé dans le corps ne peut pas remplacer le destinataire : il est retiré.
@@ -155,11 +156,15 @@ export class MetaClient {
     });
   }
 
+  /**
+   * Un texte libre, `to` en E.164 ou BSUID (`messagingTarget`). 🔴 Un BSUID posé dans `to` est refusé par Meta : la
+   * réponse de l'Inbox, de l'API, du MCP et de l'agent IA à un contact qui masque son numéro ne partait pas.
+   */
   async sendText(to: string, body: string): Promise<SendResult> {
     const json = await this.call('messages', {
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
-      to,
+      ...messagingTarget(to),
       type: 'text',
       text: { body },
     });

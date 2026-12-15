@@ -3,6 +3,7 @@ import { extractInbound, processInbound } from '../src/webhooks/inbound';
 import type { InboxStore, InboundMessage } from '../src/webhooks/inbound';
 import { aucuneCorrectionDuDetenteur, entrantsDe } from './webhook-fixtures';
 import { aucunStop } from './consentement';
+import { cleDeContact } from '../src/webhooks/parse';
 
 function payload(messages: unknown[], phoneNumberId = 'pn1', contacts?: unknown[]) {
   return {
@@ -15,6 +16,31 @@ describe('extractInbound', () => {
     const r = extractInbound(payload([{ id: 'wamid.1', from: '33611', type: 'text', text: { body: 'coucou' } }]));
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ phoneNumberId: 'pn1', waId: '33611', messageId: 'wamid.1', type: 'text', body: 'coucou', buttonPayload: null });
+  });
+
+  /**
+   * 🔴 Un utilisateur qui masque son numéro (nom d'utilisateur WhatsApp) : Meta omet `from` et le `wa_id` du bloc
+   * `contacts`, et ne donne que son BSUID (`from_user_id`, `contacts[].user_id`). Forme relevée en production le
+   * 2026-12-15 (espace p1xel, coexistence) : trois messages reçus, aucun enregistré, perdus sans une ligne de journal.
+   */
+  it('message sans `from` : le BSUID de `from_user_id` devient le waId', () => {
+    const r = extractInbound(payload([{ id: 'wamid.u', from_user_id: 'TR.1862640498115478', type: 'text', text: { body: 'merhaba' } }]));
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ waId: 'TR.1862640498115478', messageId: 'wamid.u', body: 'merhaba' });
+  });
+
+  it('message sans `from` ni `from_user_id` : le `user_id` du bloc contacts', () => {
+    const r = extractInbound(payload([{ id: 'wamid.u2', type: 'text', text: { body: 'x' } }], 'pn1', [{ user_id: 'US.42', profile: { name: 'Ada' } }]));
+    expect(r[0]).toMatchObject({ waId: 'US.42', profileName: 'Ada' });
+  });
+
+  it('la clé de groupe d’un message sans `from` porte le BSUID (l’ordre des messages du contact est gardé)', () => {
+    expect(cleDeContact(payload([{ id: 'wamid.u4', from_user_id: 'TR.1', type: 'text', text: { body: 'x' } }]))).toBe('pn1:TR.1');
+  });
+
+  it('le numéro prime sur le BSUID quand Meta donne les deux', () => {
+    const r = extractInbound(payload([{ id: 'wamid.u3', from: '33611', from_user_id: 'FR.9', type: 'text', text: { body: 'x' } }], 'pn1', [{ wa_id: '33611', user_id: 'FR.9' }]));
+    expect(r[0]).toMatchObject({ waId: '33611' });
   });
 
   it('un change `standby` est EXTRAIT avec son field (l’inbox doit le voir ; c’est l’avance de scénario qui filtre)', () => {
