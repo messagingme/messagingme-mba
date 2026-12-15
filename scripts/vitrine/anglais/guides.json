@@ -1000,8 +1000,8 @@
     "en": "&nbsp;€ per month, included in the Pro plan."
   },
   {
-    "fr": "Ce que ça coûte",
-    "en": "What it costs"
+    "fr": "Combien coûte l’API WhatsApp Business&nbsp;?",
+    "en": "How much does the WhatsApp Business API cost?"
   },
   {
     "fr": "La formule Free est gratuite, sans limite de durée&nbsp;: l’API, le serveur MCP et",
@@ -1128,8 +1128,8 @@
     "en": "The guides"
   },
   {
-    "fr": "L’API officielle de WhatsApp par Messaging Me, Tech Provider de Meta : API REST, SDK TypeScript, webhooks signés, serveur MCP. Gratuit pour démarrer.",
-    "en": "The official WhatsApp API by Messaging Me, a Meta Tech Provider: REST API, TypeScript SDK, signed webhooks, MCP server. Free to get started."
+    "fr": "L’API WhatsApp officielle de Meta : ce que c’est, ce qu’elle coûte, si elle existe gratuite, et votre premier envoi par l’API REST, le SDK ou le serveur MCP.",
+    "en": "The official WhatsApp API from Meta: what it is, what it costs, whether it is free, and your first send through the REST API, the SDK or the MCP server."
   },
   {
     "fr": "contrat OpenAPI",
@@ -1144,8 +1144,8 @@
     "en": "Do you need a Meta Business account?"
   },
   {
-    "fr": "API WhatsApp Business officielle · Messaging Me",
-    "en": "Official WhatsApp Business API · Messaging Me"
+    "fr": "API WhatsApp Business officielle : prix, accès et premier envoi · Messaging Me",
+    "en": "Official WhatsApp Business API: pricing, access and first send · Messaging Me"
   },
   {
     "fr": "API WhatsApp Business",
@@ -1154,5 +1154,61 @@
   {
     "contexte": "<strong>Publicité qui ouvre une conversation</strong>&nbsp;: ",
     "en": "<strong>Ad that opens a conversation</strong>: "
+  },
+  {
+    "fr": "C’est quoi l’API WhatsApp&nbsp;?",
+    "en": "What is the WhatsApp API?"
+  },
+  {
+    "fr": "L’API WhatsApp, que Meta appelle la plateforme WhatsApp Business, permet à un logiciel d’envoyer et de recevoir des messages WhatsApp depuis un numéro d’entreprise, sans téléphone. Elle sert aux notifications (commande, rendez-vous, paiement), au service client à plusieurs, aux campagnes et aux agents IA.",
+    "en": "The WhatsApp API, which Meta calls the WhatsApp Business Platform, lets software send and receive WhatsApp messages from a business number, without a phone. It powers notifications (orders, appointments, payments), customer service with several agents, campaigns and AI agents."
+  },
+  {
+    "fr": "Quelle est l’API WhatsApp officielle&nbsp;?",
+    "en": "Which WhatsApp API is the official one?"
+  },
+  {
+    "fr": "Il n’y en a qu’une, celle de Meta. On y accède de deux façons, et une troisième voie circule, qui n’est pas officielle&nbsp;:",
+    "en": "There is only one, Meta’s. You reach it in two ways, and a third route is around that is not official:"
+  },
+  {
+    "fr": "La Cloud API de Meta, en direct.",
+    "en": "Meta’s Cloud API, directly."
+  },
+  {
+    "fr": "Gratuite à brancher, mais tout reste à construire&nbsp;: application Meta, webhooks, modèles, facturation.",
+    "en": "Free to connect, but everything is left to build: Meta app, webhooks, templates, billing."
+  },
+  {
+    "fr": "Un partenaire de Meta, comme Messaging&nbsp;Me.",
+    "en": "A Meta partner, such as Messaging&nbsp;Me."
+  },
+  {
+    "fr": "La même API officielle, avec le compte, le numéro, les modèles et les webhooks déjà câblés.",
+    "en": "The same official API, with the account, the number, the templates and the webhooks already wired."
+  },
+  {
+    "fr": "Les API non officielles",
+    "en": "Unofficial APIs"
+  },
+  {
+    "fr": ", qui pilotent un compte WhatsApp ordinaire par WhatsApp Web&nbsp;: contraires aux conditions de WhatsApp, elles exposent votre numéro à un bannissement.",
+    "en": ", which drive an ordinary WhatsApp account through WhatsApp Web: they break WhatsApp’s terms and put your number at risk of a ban."
+  },
+  {
+    "fr": "Existe-t-il une API WhatsApp gratuite ?",
+    "en": "Is there a free WhatsApp API?"
+  },
+  {
+    "fr": "L’accès à l’API de Meta est gratuit, et la formule Free de Messaging Me aussi, sans limite de durée. Ce que Meta facture, ce sont les messages, selon sa grille par pays et par catégorie.",
+    "en": "Access to Meta’s API is free, and so is the Messaging Me Free plan, with no time limit. What Meta bills is the messages, according to its rates by country and category."
+  },
+  {
+    "fr": "Quelle différence entre l’API WhatsApp et l’application WhatsApp Business ?",
+    "en": "What is the difference between the WhatsApp API and the WhatsApp Business app?"
+  },
+  {
+    "fr": "L’application sert à répondre depuis un téléphone. L’API branche WhatsApp à votre logiciel : envois automatiques, plusieurs conseillers, agents IA. Avec la coexistence, un même numéro fait les deux.",
+    "en": "The app is for replying from a phone. The API connects WhatsApp to your software: automated sends, several agents, AI agents. With coexistence, one number does both."
   }
 ]
