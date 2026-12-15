@@ -436,11 +436,11 @@
       </div>
     </nav>
     <article class="aide-article">
-      <div class="aide-etape" id="etape-1"><div><h3>1. Choisir le champ JSON</h3><p>Cliquez sur le bloc, puis choisissez dans «&nbsp;Champ JSON à lire&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>Seuls les champs de type JSON sont proposés. Ils se créent dans Contenu &gt; Bibliothèque &gt; Champs.</li><li>Le bloc est grisé dans la palette tant qu'aucun appel n'est déclaré dans Tools &gt; Connecteurs API.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-extraire-du-json/etape-1.webp?v=adc78704" title="Voir la capture en grand"><img src="/img/aide/bloc-extraire-du-json/etape-1.webp?v=adc78704" alt="Étape 1 : Choisir le champ JSON" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-2"><div><h3>2. Écrire le chemin</h3><p>«&nbsp;Dans la réponse&nbsp;»&nbsp;: commande.statut, articles[0].nom pour le premier article, articles[-1].nom pour le dernier&nbsp;; vide, toute la réponse.</p><details class="aide-detail"><summary>En détail</summary><ul><li>300 caractères au plus. Une clé ne contient ni point ni crochet.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-extraire-du-json/etape-2.webp?v=e03f9971" title="Voir la capture en grand"><img src="/img/aide/bloc-extraire-du-json/etape-2.webp?v=e03f9971" alt="Étape 2 : Écrire le chemin" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-3"><div><h3>3. Choisir quoi prendre et où le ranger</h3><p>«&nbsp;Prendre&nbsp;»&nbsp;: la valeur, ou le nombre d'éléments d'une liste&nbsp;; «&nbsp;Ranger dans le champ&nbsp;» dit où.</p><details class="aide-detail"><summary>En détail</summary><ul><li>20 lignes au plus&nbsp;; «&nbsp;Ajouter une ligne&nbsp;» en ajoute une. Une ligne sans champ de destination est ignorée.</li><li>Un chemin absent, ou une valeur que le type du champ refuse (un texte dans un champ nombre), vide le champ.</li><li>Un objet ou une liste se range en JSON, vrai ou faux en true ou false.</li><li>Un champ JSON vide ou illisible vide tous les champs de destination.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-extraire-du-json/etape-3.webp?v=70134d74" title="Voir la capture en grand"><img src="/img/aide/bloc-extraire-du-json/etape-3.webp?v=70134d74" alt="Étape 3 : Choisir quoi prendre et où le ranger" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-4"><div><h3>4. Voir un exemple</h3><p>«&nbsp;Voir un exemple&nbsp;» rejoue l'Appel API du scénario avec ses valeurs d'essai&nbsp;: «&nbsp;Attacher…&nbsp;» remplit le chemin de la ligne encadrée.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Le bouton n'apparaît que si un bloc Appel API du scénario range dans ce champ&nbsp;; sinon, tapez le chemin.</li><li>Un appel autre que GET agit chez votre système&nbsp;: l'écran demande confirmation avant de le rejouer.</li><li>L'exemple ne vérifie pas le type du champ&nbsp;: il peut montrer une valeur que le champ refusera.</li><li>Une réponse de plus de 20 000 caractères ne s'affiche plus en exemple.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-extraire-du-json/etape-4.webp?v=eb709027" title="Voir la capture en grand"><img src="/img/aide/bloc-extraire-du-json/etape-4.webp?v=eb709027" alt="Étape 4 : Voir un exemple" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-5"><div><h3>5. Relier la suite</h3><p>Le bloc n'a qu'un point, en bas&nbsp;: la suite part tout de suite.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Une Condition placée après lit les valeurs extraites. Dans une campagne, placez une Attente entre l'Appel API et ce bloc, après le premier template.</li><li>Il peut suivre la sortie «&nbsp;Puis, sans attendre&nbsp;» d'un message rapide.</li><li>Relié à rien, le parcours s'arrête là.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-extraire-du-json/etape-5.webp?v=e943fbff" title="Voir la capture en grand"><img src="/img/aide/bloc-extraire-du-json/etape-5.webp?v=e943fbff" alt="Étape 5 : Relier la suite" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-1"><div><h2>1. Choisir le champ JSON</h2><p>Cliquez sur le bloc, puis choisissez dans «&nbsp;Champ JSON à lire&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>Seuls les champs de type JSON sont proposés. Ils se créent dans Contenu &gt; Bibliothèque &gt; Champs.</li><li>Le bloc est grisé dans la palette tant qu'aucun appel n'est déclaré dans Tools &gt; Connecteurs API.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-extraire-du-json/etape-1.webp?v=adc78704" title="Voir la capture en grand"><img src="/img/aide/bloc-extraire-du-json/etape-1.webp?v=adc78704" alt="Étape 1 : Choisir le champ JSON" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-2"><div><h2>2. Écrire le chemin</h2><p>«&nbsp;Dans la réponse&nbsp;»&nbsp;: commande.statut, articles[0].nom pour le premier article, articles[-1].nom pour le dernier&nbsp;; vide, toute la réponse.</p><details class="aide-detail"><summary>En détail</summary><ul><li>300 caractères au plus. Une clé ne contient ni point ni crochet.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-extraire-du-json/etape-2.webp?v=e03f9971" title="Voir la capture en grand"><img src="/img/aide/bloc-extraire-du-json/etape-2.webp?v=e03f9971" alt="Étape 2 : Écrire le chemin" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-3"><div><h2>3. Choisir quoi prendre et où le ranger</h2><p>«&nbsp;Prendre&nbsp;»&nbsp;: la valeur, ou le nombre d'éléments d'une liste&nbsp;; «&nbsp;Ranger dans le champ&nbsp;» dit où.</p><details class="aide-detail"><summary>En détail</summary><ul><li>20 lignes au plus&nbsp;; «&nbsp;Ajouter une ligne&nbsp;» en ajoute une. Une ligne sans champ de destination est ignorée.</li><li>Un chemin absent, ou une valeur que le type du champ refuse (un texte dans un champ nombre), vide le champ.</li><li>Un objet ou une liste se range en JSON, vrai ou faux en true ou false.</li><li>Un champ JSON vide ou illisible vide tous les champs de destination.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-extraire-du-json/etape-3.webp?v=70134d74" title="Voir la capture en grand"><img src="/img/aide/bloc-extraire-du-json/etape-3.webp?v=70134d74" alt="Étape 3 : Choisir quoi prendre et où le ranger" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-4"><div><h2>4. Voir un exemple</h2><p>«&nbsp;Voir un exemple&nbsp;» rejoue l'Appel API du scénario avec ses valeurs d'essai&nbsp;: «&nbsp;Attacher…&nbsp;» remplit le chemin de la ligne encadrée.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Le bouton n'apparaît que si un bloc Appel API du scénario range dans ce champ&nbsp;; sinon, tapez le chemin.</li><li>Un appel autre que GET agit chez votre système&nbsp;: l'écran demande confirmation avant de le rejouer.</li><li>L'exemple ne vérifie pas le type du champ&nbsp;: il peut montrer une valeur que le champ refusera.</li><li>Une réponse de plus de 20 000 caractères ne s'affiche plus en exemple.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-extraire-du-json/etape-4.webp?v=eb709027" title="Voir la capture en grand"><img src="/img/aide/bloc-extraire-du-json/etape-4.webp?v=eb709027" alt="Étape 4 : Voir un exemple" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-5"><div><h2>5. Relier la suite</h2><p>Le bloc n'a qu'un point, en bas&nbsp;: la suite part tout de suite.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Une Condition placée après lit les valeurs extraites. Dans une campagne, placez une Attente entre l'Appel API et ce bloc, après le premier template.</li><li>Il peut suivre la sortie «&nbsp;Puis, sans attendre&nbsp;» d'un message rapide.</li><li>Relié à rien, le parcours s'arrête là.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-extraire-du-json/etape-5.webp?v=e943fbff" title="Voir la capture en grand"><img src="/img/aide/bloc-extraire-du-json/etape-5.webp?v=e943fbff" alt="Étape 5 : Relier la suite" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/aide/bloc-appel-api/">Précédent&nbsp;: Le bloc Appel API</a>
         <a class="aide-question" href="/contact/?aide=bloc-extraire-du-json">Une question sans réponse&nbsp;? Écrivez-nous</a>
@@ -458,7 +458,7 @@
       <p class="pied-definition">Messaging Me est une plateforme WhatsApp sur l’API officielle de Meta, qui se pilote simplement depuis Claude Code, Codex ou tout autre agent IA. Partout dans le monde, les entreprises y branchent leur numéro, envoient leurs campagnes, font répondre leurs clients par un agent IA ou leur équipe, et retrouvent chaque conversation qualifiée dans leur CRM.</p>
     </div>
     <nav aria-label="Plateforme Messaging Me">
-      <h3>Plateforme Messaging&nbsp;Me</h3>
+      <h2>Plateforme Messaging&nbsp;Me</h2>
       <ul>
         <li><a href="/#fonctionnalites">Fonctionnalités</a></li>
         <li><a href="/solutions/">Solutions</a></li>
@@ -471,7 +471,7 @@
       </ul>
     </nav>
     <nav aria-label="Site institutionnel">
-      <h3>Site institutionnel</h3>
+      <h2>Site institutionnel</h2>
       <ul>
         <li><a href="https://www.messagingme.fr/">Accueil</a></li>
         <li><a href="https://www.messagingme.fr/services-messaging-me-agence-conversationelle-2/">L’histoire</a></li>
@@ -481,7 +481,7 @@
       </ul>
     </nav>
     <nav aria-label="Support">
-      <h3>Support</h3>
+      <h2>Support</h2>
       <ul>
         <li><a href="/confiance/">Centre de confiance</a></li>
         <li><a href="https://www.messagingme.fr/politique-de-confidentialite-messaging-me/">Politique de confidentialité</a></li>
@@ -492,7 +492,7 @@
       </ul>
     </nav>
     <div>
-      <h3>Contact</h3>
+      <h2>Contact</h2>
       <address>
         <strong>6, rue d’Armaillé 75017 Paris</strong>
         <span>On s’écrit&nbsp;?<br><a href="mailto:contact@messagingme.fr"><strong>contact@<wbr>messagingme.fr</strong></a></span>

@@ -422,9 +422,9 @@
       </div>
     </nav>
     <article class="aide-article">
-      <div class="aide-etape" id="etape-1"><div><h3>1. Choose the mailbox and the template</h3><p>Click the block, then "Sending mailbox" and "Template".</p><details class="aide-detail"><summary>In detail</summary><ul><li>The block is greyed out in the palette until a mailbox is connected (Tools &gt; SMTP email). The guide "Send an email from a scenario" explains how to connect it and write the templates.</li><li>The template's variables are replaced by the contact's record, in the subject as in the body.</li><li>Missing mailbox, template or recipient: the block does nothing and the journey goes on.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-envoi-de-mail/etape-1-en.webp?v=6d25fe59" title="View the screenshot full size"><img src="/img/aide/bloc-envoi-de-mail/etape-1-en.webp?v=6d25fe59" alt="Step 1: Choose the mailbox and the template" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-2"><div><h3>2. Choose the recipients</h3><p>Each line: "Fixed address", or "Variable" for a field of the record.</p><details class="aide-detail"><summary>In detail</summary><ul><li>3 recipients at most: the first in "To", the next ones blind-copied.</li><li>Next to each field, the number of records that fill it: a field empty everywhere will send nothing.</li><li>An address that gives nothing is ignored; the others go out anyway.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-envoi-de-mail/etape-2-en.webp?v=fd3afaa8" title="View the screenshot full size"><img src="/img/aide/bloc-envoi-de-mail/etape-2-en.webp?v=fd3afaa8" alt="Step 2: Choose the recipients" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-3"><div><h3>3. Connect what follows</h3><p>The block has only one dot, at the bottom: what follows goes out right away, without waiting for the email.</p><details class="aide-detail"><summary>In detail</summary><ul><li>A failure (unreachable mailbox, invalid address) is logged and does not stop the journey. Sends are counted in the Performance Lab, under My dashboards.</li><li>Exception: a contact who said STOP does not receive the email; if nothing else went out, the conversation goes to your team.</li><li>No 24-hour window: the email goes out at any time.</li><li>It can follow the "Then, without waiting" output of a quick message.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-envoi-de-mail/etape-3-en.webp?v=89f6e328" title="View the screenshot full size"><img src="/img/aide/bloc-envoi-de-mail/etape-3-en.webp?v=89f6e328" alt="Step 3: Connect what follows" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-1"><div><h2>1. Choose the mailbox and the template</h2><p>Click the block, then "Sending mailbox" and "Template".</p><details class="aide-detail"><summary>In detail</summary><ul><li>The block is greyed out in the palette until a mailbox is connected (Tools &gt; SMTP email). The guide "Send an email from a scenario" explains how to connect it and write the templates.</li><li>The template's variables are replaced by the contact's record, in the subject as in the body.</li><li>Missing mailbox, template or recipient: the block does nothing and the journey goes on.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-envoi-de-mail/etape-1-en.webp?v=6d25fe59" title="View the screenshot full size"><img src="/img/aide/bloc-envoi-de-mail/etape-1-en.webp?v=6d25fe59" alt="Step 1: Choose the mailbox and the template" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-2"><div><h2>2. Choose the recipients</h2><p>Each line: "Fixed address", or "Variable" for a field of the record.</p><details class="aide-detail"><summary>In detail</summary><ul><li>3 recipients at most: the first in "To", the next ones blind-copied.</li><li>Next to each field, the number of records that fill it: a field empty everywhere will send nothing.</li><li>An address that gives nothing is ignored; the others go out anyway.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-envoi-de-mail/etape-2-en.webp?v=fd3afaa8" title="View the screenshot full size"><img src="/img/aide/bloc-envoi-de-mail/etape-2-en.webp?v=fd3afaa8" alt="Step 2: Choose the recipients" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-3"><div><h2>3. Connect what follows</h2><p>The block has only one dot, at the bottom: what follows goes out right away, without waiting for the email.</p><details class="aide-detail"><summary>In detail</summary><ul><li>A failure (unreachable mailbox, invalid address) is logged and does not stop the journey. Sends are counted in the Performance Lab, under My dashboards.</li><li>Exception: a contact who said STOP does not receive the email; if nothing else went out, the conversation goes to your team.</li><li>No 24-hour window: the email goes out at any time.</li><li>It can follow the "Then, without waiting" output of a quick message.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-envoi-de-mail/etape-3-en.webp?v=89f6e328" title="View the screenshot full size"><img src="/img/aide/bloc-envoi-de-mail/etape-3-en.webp?v=89f6e328" alt="Step 3: Connect what follows" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/en/help/rcs-message-block/">Previous: The RCS message block</a>
         <a class="aide-suivante" href="/en/help/ai-agent-block/">Next: The AI agent block</a>
@@ -443,7 +443,7 @@
       <p class="pied-definition">Messaging Me is a WhatsApp platform on Meta’s official API, run simply from Claude Code, Codex or any other AI agent. Businesses anywhere in the world connect their number, send their campaigns, have their customers answered by an AI agent or their team, and get every qualified conversation in their CRM.</p>
     </div>
     <nav aria-label="Messaging Me platform">
-      <h3>Messaging&nbsp;Me platform</h3>
+      <h2>Messaging&nbsp;Me platform</h2>
       <ul>
         <li><a href="/en/#fonctionnalites">Features</a></li>
         <li><a href="/en/solutions/">Solutions</a></li>
@@ -456,7 +456,7 @@
       </ul>
     </nav>
     <nav aria-label="Corporate website">
-      <h3>Corporate website</h3>
+      <h2>Corporate website</h2>
       <ul>
         <li><a href="https://www.messagingme.fr/en/">Home</a></li>
         <li><a href="https://www.messagingme.fr/en/services-messaging-me-agence-conversationelle-2/">Our story</a></li>
@@ -466,7 +466,7 @@
       </ul>
     </nav>
     <nav aria-label="Support">
-      <h3>Support</h3>
+      <h2>Support</h2>
       <ul>
         <li><a href="/en/trust/">Trust center</a></li>
         <li><a href="https://www.messagingme.fr/en/politique-de-confidentialite-messaging-me/">Privacy policy</a></li>
@@ -477,7 +477,7 @@
       </ul>
     </nav>
     <div>
-      <h3>Contact</h3>
+      <h2>Contact</h2>
       <address>
         <strong>6, rue d’Armaillé 75017 Paris</strong>
         <span>Write to us<br><a href="mailto:contact@messagingme.fr"><strong>contact@<wbr>messagingme.fr</strong></a></span>

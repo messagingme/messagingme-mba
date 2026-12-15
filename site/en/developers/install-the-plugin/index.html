@@ -354,9 +354,9 @@
       <figure class="aide-video">
         <video class="f-video aide-film" src="/films/cas-onboarding-en.mp4?v=ceeffa4b" poster="/films/cas-onboarding-en.webp?v=6636ae35" width="1280" height="720" controls muted playsinline preload="none" aria-label="Install the plugin and link your workspace"></video>
       </figure>
-      <div class="aide-etape sans-capture" id="etape-1"><div><h3>1. Add the plugin</h3><div class="aide-echange"><p class="aide-vous"><span>You</span> <code>/plugin marketplace add https://github.com/messagingme/messagingme-plugin.git</code> then, separately, <code>/plugin install messagingme@messagingme</code></p><p class="aide-vous aide-codex"><span>With Codex</span> In a terminal, <code>codex plugin marketplace add https://github.com/messagingme/messagingme-plugin.git</code> then <code>codex plugin add messagingme@messagingme</code></p><p class="aide-claude"><span>Claude</span> Claude Code installs the Messaging Me plugin: its tools and its instructions. Type the two commands one after the other: pasted together, Claude Code would only run one.</p></div></div></div>
-      <div class="aide-etape sans-capture" id="etape-2"><div><h3>2. Authorize access</h3><div class="aide-echange"><p class="aide-vous"><span>You</span> <code>/mcp</code>, choose <code>plugin:messagingme:messagingme</code>, then Authenticate</p><p class="aide-vous aide-codex"><span>With Codex</span> In a terminal, <code>codex mcp login messagingme</code>. The page says “unverified”: that is expected.</p><p class="aide-claude"><span>Claude</span> A page opens in your browser: continue with Google (with no account yet, your workspace is created right then, with no form), create your workspace with your email address (we email you a link, where you name your workspace and choose a password), or sign in with your password if you already have one. Then authorize.</p></div></div></div>
-      <div class="aide-etape sans-capture" id="etape-3"><div><h3>3. Start the setup</h3><div class="aide-echange"><p class="aide-vous"><span>You</span> <code>/messagingme:demarrer</code></p><p class="aide-outils"><span>Claude calls</span> <code data-outil="get_setup_state">get_setup_state</code></p><p class="aide-claude"><span>Claude</span> Claude reads where your workspace stands and offers the next step: connect the number, build the AI agent, put the WhatsApp bubble on your site. An interrupted setup resumes where it stopped.</p></div></div></div>
+      <div class="aide-etape sans-capture" id="etape-1"><div><h2>1. Add the plugin</h2><div class="aide-echange"><p class="aide-vous"><span>You</span> <code>/plugin marketplace add https://github.com/messagingme/messagingme-plugin.git</code> then, separately, <code>/plugin install messagingme@messagingme</code></p><p class="aide-vous aide-codex"><span>With Codex</span> In a terminal, <code>codex plugin marketplace add https://github.com/messagingme/messagingme-plugin.git</code> then <code>codex plugin add messagingme@messagingme</code></p><p class="aide-claude"><span>Claude</span> Claude Code installs the Messaging Me plugin: its tools and its instructions. Type the two commands one after the other: pasted together, Claude Code would only run one.</p></div></div></div>
+      <div class="aide-etape sans-capture" id="etape-2"><div><h2>2. Authorize access</h2><div class="aide-echange"><p class="aide-vous"><span>You</span> <code>/mcp</code>, choose <code>plugin:messagingme:messagingme</code>, then Authenticate</p><p class="aide-vous aide-codex"><span>With Codex</span> In a terminal, <code>codex mcp login messagingme</code>. The page says “unverified”: that is expected.</p><p class="aide-claude"><span>Claude</span> A page opens in your browser: continue with Google (with no account yet, your workspace is created right then, with no form), create your workspace with your email address (we email you a link, where you name your workspace and choose a password), or sign in with your password if you already have one. Then authorize.</p></div></div></div>
+      <div class="aide-etape sans-capture" id="etape-3"><div><h2>3. Start the setup</h2><div class="aide-echange"><p class="aide-vous"><span>You</span> <code>/messagingme:demarrer</code></p><p class="aide-outils"><span>Claude calls</span> <code data-outil="get_setup_state">get_setup_state</code></p><p class="aide-claude"><span>Claude</span> Claude reads where your workspace stands and offers the next step: connect the number, build the AI agent, put the WhatsApp bubble on your site. An interrupted setup resumes where it stopped.</p></div></div></div>
       <div class="aide-prose" id="mettre-a-jour-le-plugin"><h2>How do I update the plugin?</h2><p>It does not update on its own. In Claude Code: /plugin, Marketplaces tab, messagingme, “Update marketplace” (or “Enable auto-update” from then on). In a terminal: claude plugin update messagingme@messagingme; on Windows, in PowerShell, type claude.cmd instead of claude (PowerShell blocks the claude.ps1 script). The new code loads in the next session, or after /reload-plugins.</p></div>
       <div class="aide-pied-page">
         <a class="aide-suivante" href="/en/developers/connect-your-number/">Next: Connect your WhatsApp number from Claude</a>
@@ -375,7 +375,7 @@
       <p class="pied-definition">Messaging Me is a WhatsApp platform on Meta’s official API, run simply from Claude Code, Codex or any other AI agent. Businesses anywhere in the world connect their number, send their campaigns, have their customers answered by an AI agent or their team, and get every qualified conversation in their CRM.</p>
     </div>
     <nav aria-label="Messaging Me platform">
-      <h3>Messaging&nbsp;Me platform</h3>
+      <h2>Messaging&nbsp;Me platform</h2>
       <ul>
         <li><a href="/en/#fonctionnalites">Features</a></li>
         <li><a href="/en/solutions/">Solutions</a></li>
@@ -388,7 +388,7 @@
       </ul>
     </nav>
     <nav aria-label="Corporate website">
-      <h3>Corporate website</h3>
+      <h2>Corporate website</h2>
       <ul>
         <li><a href="https://www.messagingme.fr/en/">Home</a></li>
         <li><a href="https://www.messagingme.fr/en/services-messaging-me-agence-conversationelle-2/">Our story</a></li>
@@ -398,7 +398,7 @@
       </ul>
     </nav>
     <nav aria-label="Support">
-      <h3>Support</h3>
+      <h2>Support</h2>
       <ul>
         <li><a href="/en/trust/">Trust center</a></li>
         <li><a href="https://www.messagingme.fr/en/politique-de-confidentialite-messaging-me/">Privacy policy</a></li>
@@ -409,7 +409,7 @@
       </ul>
     </nav>
     <div>
-      <h3>Contact</h3>
+      <h2>Contact</h2>
       <address>
         <strong>6, rue d’Armaillé 75017 Paris</strong>
         <span>Write to us<br><a href="mailto:contact@messagingme.fr"><strong>contact@<wbr>messagingme.fr</strong></a></span>

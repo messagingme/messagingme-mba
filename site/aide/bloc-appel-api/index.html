@@ -422,9 +422,9 @@
       </div>
     </nav>
     <article class="aide-article">
-      <div class="aide-etape" id="etape-1"><div><h3>1. Choisir l'appel</h3><p>Cliquez sur le bloc, puis choisissez dans «&nbsp;Quel appel&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>Le bloc est grisé dans la palette tant qu'aucun appel n'est déclaré dans Tools &gt; Connecteurs API.</li><li>Un appel utilisé par un bloc ne se supprime pas&nbsp;: retirez-le d'abord du bloc.</li><li>Chaque appel s'écrit dans le journal des appels.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-appel-api/etape-1.webp?v=5e522096" title="Voir la capture en grand"><img src="/img/aide/bloc-appel-api/etape-1.webp?v=5e522096" alt="Étape 1 : Choisir l'appel" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-2"><div><h3>2. Choisir où ranger la réponse</h3><p>«&nbsp;Où ranger la réponse&nbsp;», facultatif.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Sans champ, l'appel envoie seulement&nbsp;: la réponse n'est pas lue, et le parcours continue qu'il réussisse ou non.</li><li>Un champ ordinaire reçoit les champs de réponse déclarés sur l'appel&nbsp;; un champ JSON reçoit la réponse entière, 16 Ko au plus.</li><li>Si l'appel échoue (10 secondes sans réponse, réponse de plus de 64 Ko, système injoignable, information manquante, refus du système), le champ est vidé&nbsp;: branchez une Condition «&nbsp;ce champ est vide&nbsp;».</li><li>Un fichier reçu par un bloc Question part vers votre système par un lien valable 15 minutes.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-appel-api/etape-2.webp?v=6611e0a7" title="Voir la capture en grand"><img src="/img/aide/bloc-appel-api/etape-2.webp?v=6611e0a7" alt="Étape 2 : Choisir où ranger la réponse" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-3"><div><h3>3. Relier la suite</h3><p>Le bloc n'a qu'un point, en bas&nbsp;: la suite part tout de suite.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Une Condition placée juste après lit la réponse qui vient d'arriver, sauf dans une campagne ou derrière «&nbsp;Puis, sans attendre&nbsp;»&nbsp;: elle lit alors l'ancienne valeur. Placez une Attente entre les deux, après le premier template.</li><li>L'appel part même pour un contact qui a dit STOP.</li><li>Il peut suivre la sortie «&nbsp;Puis, sans attendre&nbsp;» d'un message rapide.</li><li>Relié à rien, le parcours s'arrête là.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-appel-api/etape-3.webp?v=75cb198b" title="Voir la capture en grand"><img src="/img/aide/bloc-appel-api/etape-3.webp?v=75cb198b" alt="Étape 3 : Relier la suite" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-1"><div><h2>1. Choisir l'appel</h2><p>Cliquez sur le bloc, puis choisissez dans «&nbsp;Quel appel&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>Le bloc est grisé dans la palette tant qu'aucun appel n'est déclaré dans Tools &gt; Connecteurs API.</li><li>Un appel utilisé par un bloc ne se supprime pas&nbsp;: retirez-le d'abord du bloc.</li><li>Chaque appel s'écrit dans le journal des appels.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-appel-api/etape-1.webp?v=5e522096" title="Voir la capture en grand"><img src="/img/aide/bloc-appel-api/etape-1.webp?v=5e522096" alt="Étape 1 : Choisir l'appel" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-2"><div><h2>2. Choisir où ranger la réponse</h2><p>«&nbsp;Où ranger la réponse&nbsp;», facultatif.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Sans champ, l'appel envoie seulement&nbsp;: la réponse n'est pas lue, et le parcours continue qu'il réussisse ou non.</li><li>Un champ ordinaire reçoit les champs de réponse déclarés sur l'appel&nbsp;; un champ JSON reçoit la réponse entière, 16 Ko au plus.</li><li>Si l'appel échoue (10 secondes sans réponse, réponse de plus de 64 Ko, système injoignable, information manquante, refus du système), le champ est vidé&nbsp;: branchez une Condition «&nbsp;ce champ est vide&nbsp;».</li><li>Un fichier reçu par un bloc Question part vers votre système par un lien valable 15 minutes.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-appel-api/etape-2.webp?v=6611e0a7" title="Voir la capture en grand"><img src="/img/aide/bloc-appel-api/etape-2.webp?v=6611e0a7" alt="Étape 2 : Choisir où ranger la réponse" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-3"><div><h2>3. Relier la suite</h2><p>Le bloc n'a qu'un point, en bas&nbsp;: la suite part tout de suite.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Une Condition placée juste après lit la réponse qui vient d'arriver, sauf dans une campagne ou derrière «&nbsp;Puis, sans attendre&nbsp;»&nbsp;: elle lit alors l'ancienne valeur. Placez une Attente entre les deux, après le premier template.</li><li>L'appel part même pour un contact qui a dit STOP.</li><li>Il peut suivre la sortie «&nbsp;Puis, sans attendre&nbsp;» d'un message rapide.</li><li>Relié à rien, le parcours s'arrête là.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-appel-api/etape-3.webp?v=75cb198b" title="Voir la capture en grand"><img src="/img/aide/bloc-appel-api/etape-3.webp?v=75cb198b" alt="Étape 3 : Relier la suite" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/aide/bloc-agent-ia/">Précédent&nbsp;: Le bloc Agent IA</a>
         <a class="aide-suivante" href="/aide/bloc-extraire-du-json/">Suivant&nbsp;: Le bloc Extraire du JSON</a>
@@ -443,7 +443,7 @@
       <p class="pied-definition">Messaging Me est une plateforme WhatsApp sur l’API officielle de Meta, qui se pilote simplement depuis Claude Code, Codex ou tout autre agent IA. Partout dans le monde, les entreprises y branchent leur numéro, envoient leurs campagnes, font répondre leurs clients par un agent IA ou leur équipe, et retrouvent chaque conversation qualifiée dans leur CRM.</p>
     </div>
     <nav aria-label="Plateforme Messaging Me">
-      <h3>Plateforme Messaging&nbsp;Me</h3>
+      <h2>Plateforme Messaging&nbsp;Me</h2>
       <ul>
         <li><a href="/#fonctionnalites">Fonctionnalités</a></li>
         <li><a href="/solutions/">Solutions</a></li>
@@ -456,7 +456,7 @@
       </ul>
     </nav>
     <nav aria-label="Site institutionnel">
-      <h3>Site institutionnel</h3>
+      <h2>Site institutionnel</h2>
       <ul>
         <li><a href="https://www.messagingme.fr/">Accueil</a></li>
         <li><a href="https://www.messagingme.fr/services-messaging-me-agence-conversationelle-2/">L’histoire</a></li>
@@ -466,7 +466,7 @@
       </ul>
     </nav>
     <nav aria-label="Support">
-      <h3>Support</h3>
+      <h2>Support</h2>
       <ul>
         <li><a href="/confiance/">Centre de confiance</a></li>
         <li><a href="https://www.messagingme.fr/politique-de-confidentialite-messaging-me/">Politique de confidentialité</a></li>
@@ -477,7 +477,7 @@
       </ul>
     </nav>
     <div>
-      <h3>Contact</h3>
+      <h2>Contact</h2>
       <address>
         <strong>6, rue d’Armaillé 75017 Paris</strong>
         <span>On s’écrit&nbsp;?<br><a href="mailto:contact@messagingme.fr"><strong>contact@<wbr>messagingme.fr</strong></a></span>

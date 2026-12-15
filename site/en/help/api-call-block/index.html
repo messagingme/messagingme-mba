@@ -422,9 +422,9 @@
       </div>
     </nav>
     <article class="aide-article">
-      <div class="aide-etape" id="etape-1"><div><h3>1. Choose the call</h3><p>Click the block, then choose in "Which call".</p><details class="aide-detail"><summary>In detail</summary><ul><li>The block is greyed out in the palette until a call is declared in Tools &gt; API connectors.</li><li>A call used by a block cannot be deleted: remove it from the block first.</li><li>Each call is written to the call log.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-appel-api/etape-1-en.webp?v=560c40ed" title="View the screenshot full size"><img src="/img/aide/bloc-appel-api/etape-1-en.webp?v=560c40ed" alt="Step 1: Choose the call" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-2"><div><h3>2. Choose where to store the answer</h3><p>"Where to store the answer", optional.</p><details class="aide-detail"><summary>In detail</summary><ul><li>Without a field, the call only sends: the answer is not read, and the journey goes on whether it succeeds or not.</li><li>An ordinary field receives the answer fields declared on the call; a JSON field receives the whole answer, 16 KB at most.</li><li>If the call fails (10 seconds without an answer, answer over 64 KB, unreachable system, missing information, refusal from the system), the field is emptied: connect a Condition "this field is empty".</li><li>A file received by a Question block goes to your system through a link valid for 15 minutes.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-appel-api/etape-2-en.webp?v=2225a551" title="View the screenshot full size"><img src="/img/aide/bloc-appel-api/etape-2-en.webp?v=2225a551" alt="Step 2: Choose where to store the answer" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-3"><div><h3>3. Connect what follows</h3><p>The block has only one dot, at the bottom: what follows goes out right away.</p><details class="aide-detail"><summary>In detail</summary><ul><li>A Condition placed right after it reads the answer that just arrived, except in a campaign or behind "Then, without waiting": it then reads the old value. Place a Wait between the two, after the first template.</li><li>The call goes out even for a contact who said STOP.</li><li>It can follow the "Then, without waiting" output of a quick message.</li><li>Connected to nothing, the journey stops there.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-appel-api/etape-3-en.webp?v=3bb6d8ee" title="View the screenshot full size"><img src="/img/aide/bloc-appel-api/etape-3-en.webp?v=3bb6d8ee" alt="Step 3: Connect what follows" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-1"><div><h2>1. Choose the call</h2><p>Click the block, then choose in "Which call".</p><details class="aide-detail"><summary>In detail</summary><ul><li>The block is greyed out in the palette until a call is declared in Tools &gt; API connectors.</li><li>A call used by a block cannot be deleted: remove it from the block first.</li><li>Each call is written to the call log.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-appel-api/etape-1-en.webp?v=560c40ed" title="View the screenshot full size"><img src="/img/aide/bloc-appel-api/etape-1-en.webp?v=560c40ed" alt="Step 1: Choose the call" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-2"><div><h2>2. Choose where to store the answer</h2><p>"Where to store the answer", optional.</p><details class="aide-detail"><summary>In detail</summary><ul><li>Without a field, the call only sends: the answer is not read, and the journey goes on whether it succeeds or not.</li><li>An ordinary field receives the answer fields declared on the call; a JSON field receives the whole answer, 16 KB at most.</li><li>If the call fails (10 seconds without an answer, answer over 64 KB, unreachable system, missing information, refusal from the system), the field is emptied: connect a Condition "this field is empty".</li><li>A file received by a Question block goes to your system through a link valid for 15 minutes.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-appel-api/etape-2-en.webp?v=2225a551" title="View the screenshot full size"><img src="/img/aide/bloc-appel-api/etape-2-en.webp?v=2225a551" alt="Step 2: Choose where to store the answer" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-3"><div><h2>3. Connect what follows</h2><p>The block has only one dot, at the bottom: what follows goes out right away.</p><details class="aide-detail"><summary>In detail</summary><ul><li>A Condition placed right after it reads the answer that just arrived, except in a campaign or behind "Then, without waiting": it then reads the old value. Place a Wait between the two, after the first template.</li><li>The call goes out even for a contact who said STOP.</li><li>It can follow the "Then, without waiting" output of a quick message.</li><li>Connected to nothing, the journey stops there.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-appel-api/etape-3-en.webp?v=3bb6d8ee" title="View the screenshot full size"><img src="/img/aide/bloc-appel-api/etape-3-en.webp?v=3bb6d8ee" alt="Step 3: Connect what follows" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/en/help/ai-agent-block/">Previous: The AI agent block</a>
         <a class="aide-suivante" href="/en/help/extract-from-json-block/">Next: The Extract from JSON block</a>
@@ -443,7 +443,7 @@
       <p class="pied-definition">Messaging Me is a WhatsApp platform on Meta’s official API, run simply from Claude Code, Codex or any other AI agent. Businesses anywhere in the world connect their number, send their campaigns, have their customers answered by an AI agent or their team, and get every qualified conversation in their CRM.</p>
     </div>
     <nav aria-label="Messaging Me platform">
-      <h3>Messaging&nbsp;Me platform</h3>
+      <h2>Messaging&nbsp;Me platform</h2>
       <ul>
         <li><a href="/en/#fonctionnalites">Features</a></li>
         <li><a href="/en/solutions/">Solutions</a></li>
@@ -456,7 +456,7 @@
       </ul>
     </nav>
     <nav aria-label="Corporate website">
-      <h3>Corporate website</h3>
+      <h2>Corporate website</h2>
       <ul>
         <li><a href="https://www.messagingme.fr/en/">Home</a></li>
         <li><a href="https://www.messagingme.fr/en/services-messaging-me-agence-conversationelle-2/">Our story</a></li>
@@ -466,7 +466,7 @@
       </ul>
     </nav>
     <nav aria-label="Support">
-      <h3>Support</h3>
+      <h2>Support</h2>
       <ul>
         <li><a href="/en/trust/">Trust center</a></li>
         <li><a href="https://www.messagingme.fr/en/politique-de-confidentialite-messaging-me/">Privacy policy</a></li>
@@ -477,7 +477,7 @@
       </ul>
     </nav>
     <div>
-      <h3>Contact</h3>
+      <h2>Contact</h2>
       <address>
         <strong>6, rue d’Armaillé 75017 Paris</strong>
         <span>Write to us<br><a href="mailto:contact@messagingme.fr"><strong>contact@<wbr>messagingme.fr</strong></a></span>

@@ -429,10 +429,10 @@
       </div>
     </nav>
     <article class="aide-article">
-      <div class="aide-etape" id="etape-1"><div><h3>1. Créer l'adresse</h3><p>Dans Developers &gt; Webhooks sortants, collez l'adresse que votre outil vous donne pour recevoir (chez Make «&nbsp;Custom webhook&nbsp;», chez n8n le nœud Webhook, chez Zapier «&nbsp;Catch Hook&nbsp;»), une description si vous voulez, cochez les événements, puis «&nbsp;Créer l'adresse&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>Les événements&nbsp;: message reçu, livré, lu ou en échec, lien cliqué, désabonnement, conversation analysée, risque de désengagement, validation d'un modèle, action d'un agent IA.</li><li>Les accusés de livraison sont décochés par défaut&nbsp;: une campagne en produit jusqu'à trois par destinataire.</li><li>L'offre limite le nombre d'adresses actives&nbsp;: 5 avec la formule Pro, sans limite avec l'offre Entreprise.</li></ul></details></div><a class="aide-capture" href="/img/aide/envoyer-les-evenements-a-votre-outil/etape-1.webp?v=bccae51d" title="Voir la capture en grand"><img src="/img/aide/envoyer-les-evenements-a-votre-outil/etape-1.webp?v=bccae51d" alt="Étape 1 : Créer l'adresse" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-2"><div><h3>2. Garder le secret</h3><p>Le secret de signature s'affiche une seule fois&nbsp;: copiez-le, puis «&nbsp;J'ai copié le secret&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>Il sert à votre application à vérifier que l'envoi vient bien de nous (format Standard Webhooks, décrit dans Developers &gt; Documentation API). Make, n8n et Zapier n'en ont pas besoin pour recevoir.</li><li>«&nbsp;Renouveler le secret&nbsp;» en donne un nouveau&nbsp;; l'ancien signe encore 24 heures, le temps de mettre à jour.</li></ul></details></div><a class="aide-capture" href="/img/aide/envoyer-les-evenements-a-votre-outil/etape-2.webp?v=d8cfce36" title="Voir la capture en grand"><img src="/img/aide/envoyer-les-evenements-a-votre-outil/etape-2.webp?v=d8cfce36" alt="Étape 2 : Garder le secret" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-3"><div><h3>3. Envoyer un essai</h3><p>«&nbsp;Envoyer un essai&nbsp;» part tout de suite et dit ce que votre outil a répondu.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Chez Make, n8n ou Zapier, l'essai sert aussi à leur montrer la forme des données, pour les relier dans la suite de votre scénario.</li></ul></details></div><a class="aide-capture" href="/img/aide/envoyer-les-evenements-a-votre-outil/etape-3.webp?v=ffe8a022" title="Voir la capture en grand"><img src="/img/aide/envoyer-les-evenements-a-votre-outil/etape-3.webp?v=ffe8a022" alt="Étape 3 : Envoyer un essai" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-4"><div><h3>4. Suivre les envois</h3><p>«&nbsp;Journal&nbsp;» liste chaque envoi&nbsp;: l'événement, son statut, ses tentatives, le corps envoyé et la dernière réponse. «&nbsp;Rejouer&nbsp;» relance un envoi, «&nbsp;Rejouer les échecs depuis&nbsp;» un lot.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Une adresse qui ne répond pas en 10 secondes est réessayée pendant 24 heures&nbsp;; un même événement garde son identifiant, pour que votre outil puisse ignorer un doublon.</li><li>«&nbsp;Mettre en pause&nbsp;» arrête les envois sans rien supprimer&nbsp;; «&nbsp;Supprimer l'adresse&nbsp;» efface aussi son journal.</li></ul></details></div><a class="aide-capture" href="/img/aide/envoyer-les-evenements-a-votre-outil/etape-4.webp?v=143222d4" title="Voir la capture en grand"><img src="/img/aide/envoyer-les-evenements-a-votre-outil/etape-4.webp?v=143222d4" alt="Étape 4 : Suivre les envois" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-1"><div><h2>1. Créer l'adresse</h2><p>Dans Developers &gt; Webhooks sortants, collez l'adresse que votre outil vous donne pour recevoir (chez Make «&nbsp;Custom webhook&nbsp;», chez n8n le nœud Webhook, chez Zapier «&nbsp;Catch Hook&nbsp;»), une description si vous voulez, cochez les événements, puis «&nbsp;Créer l'adresse&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>Les événements&nbsp;: message reçu, livré, lu ou en échec, lien cliqué, désabonnement, conversation analysée, risque de désengagement, validation d'un modèle, action d'un agent IA.</li><li>Les accusés de livraison sont décochés par défaut&nbsp;: une campagne en produit jusqu'à trois par destinataire.</li><li>L'offre limite le nombre d'adresses actives&nbsp;: 5 avec la formule Pro, sans limite avec l'offre Entreprise.</li></ul></details></div><a class="aide-capture" href="/img/aide/envoyer-les-evenements-a-votre-outil/etape-1.webp?v=bccae51d" title="Voir la capture en grand"><img src="/img/aide/envoyer-les-evenements-a-votre-outil/etape-1.webp?v=bccae51d" alt="Étape 1 : Créer l'adresse" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-2"><div><h2>2. Garder le secret</h2><p>Le secret de signature s'affiche une seule fois&nbsp;: copiez-le, puis «&nbsp;J'ai copié le secret&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>Il sert à votre application à vérifier que l'envoi vient bien de nous (format Standard Webhooks, décrit dans Developers &gt; Documentation API). Make, n8n et Zapier n'en ont pas besoin pour recevoir.</li><li>«&nbsp;Renouveler le secret&nbsp;» en donne un nouveau&nbsp;; l'ancien signe encore 24 heures, le temps de mettre à jour.</li></ul></details></div><a class="aide-capture" href="/img/aide/envoyer-les-evenements-a-votre-outil/etape-2.webp?v=d8cfce36" title="Voir la capture en grand"><img src="/img/aide/envoyer-les-evenements-a-votre-outil/etape-2.webp?v=d8cfce36" alt="Étape 2 : Garder le secret" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-3"><div><h2>3. Envoyer un essai</h2><p>«&nbsp;Envoyer un essai&nbsp;» part tout de suite et dit ce que votre outil a répondu.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Chez Make, n8n ou Zapier, l'essai sert aussi à leur montrer la forme des données, pour les relier dans la suite de votre scénario.</li></ul></details></div><a class="aide-capture" href="/img/aide/envoyer-les-evenements-a-votre-outil/etape-3.webp?v=ffe8a022" title="Voir la capture en grand"><img src="/img/aide/envoyer-les-evenements-a-votre-outil/etape-3.webp?v=ffe8a022" alt="Étape 3 : Envoyer un essai" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-4"><div><h2>4. Suivre les envois</h2><p>«&nbsp;Journal&nbsp;» liste chaque envoi&nbsp;: l'événement, son statut, ses tentatives, le corps envoyé et la dernière réponse. «&nbsp;Rejouer&nbsp;» relance un envoi, «&nbsp;Rejouer les échecs depuis&nbsp;» un lot.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Une adresse qui ne répond pas en 10 secondes est réessayée pendant 24 heures&nbsp;; un même événement garde son identifiant, pour que votre outil puisse ignorer un doublon.</li><li>«&nbsp;Mettre en pause&nbsp;» arrête les envois sans rien supprimer&nbsp;; «&nbsp;Supprimer l'adresse&nbsp;» efface aussi son journal.</li></ul></details></div><a class="aide-capture" href="/img/aide/envoyer-les-evenements-a-votre-outil/etape-4.webp?v=143222d4" title="Voir la capture en grand"><img src="/img/aide/envoyer-les-evenements-a-votre-outil/etape-4.webp?v=143222d4" alt="Étape 4 : Suivre les envois" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/aide/recevoir-des-donnees-par-webhook/">Précédent&nbsp;: Recevoir des données par webhook</a>
         <a class="aide-suivante" href="/aide/repartir-les-conversations-en-groupes/">Suivant&nbsp;: Répartir les conversations en groupes</a>
@@ -451,7 +451,7 @@
       <p class="pied-definition">Messaging Me est une plateforme WhatsApp sur l’API officielle de Meta, qui se pilote simplement depuis Claude Code, Codex ou tout autre agent IA. Partout dans le monde, les entreprises y branchent leur numéro, envoient leurs campagnes, font répondre leurs clients par un agent IA ou leur équipe, et retrouvent chaque conversation qualifiée dans leur CRM.</p>
     </div>
     <nav aria-label="Plateforme Messaging Me">
-      <h3>Plateforme Messaging&nbsp;Me</h3>
+      <h2>Plateforme Messaging&nbsp;Me</h2>
       <ul>
         <li><a href="/#fonctionnalites">Fonctionnalités</a></li>
         <li><a href="/solutions/">Solutions</a></li>
@@ -464,7 +464,7 @@
       </ul>
     </nav>
     <nav aria-label="Site institutionnel">
-      <h3>Site institutionnel</h3>
+      <h2>Site institutionnel</h2>
       <ul>
         <li><a href="https://www.messagingme.fr/">Accueil</a></li>
         <li><a href="https://www.messagingme.fr/services-messaging-me-agence-conversationelle-2/">L’histoire</a></li>
@@ -474,7 +474,7 @@
       </ul>
     </nav>
     <nav aria-label="Support">
-      <h3>Support</h3>
+      <h2>Support</h2>
       <ul>
         <li><a href="/confiance/">Centre de confiance</a></li>
         <li><a href="https://www.messagingme.fr/politique-de-confidentialite-messaging-me/">Politique de confidentialité</a></li>
@@ -485,7 +485,7 @@
       </ul>
     </nav>
     <div>
-      <h3>Contact</h3>
+      <h2>Contact</h2>
       <address>
         <strong>6, rue d’Armaillé 75017 Paris</strong>
         <span>On s’écrit&nbsp;?<br><a href="mailto:contact@messagingme.fr"><strong>contact@<wbr>messagingme.fr</strong></a></span>

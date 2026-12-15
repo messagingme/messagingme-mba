@@ -173,7 +173,7 @@ function corps(p: PageAide, langue: Langue): string {
         ? `<details class="aide-detail"><summary>${T[langue].detail}</summary>${s.detail.map((b) => bloc(b, langue)).join('')}</details>`
         : '';
       // Une étape d'une seule voie (2026-11-16) : la variante console a son ancre et sa capture (`-console`).
-      return `      <div class="aide-etape${image === '' ? ' sans-capture' : ''}" id="etape-${s.numero}${s.voie === 'console' ? '-console' : ''}"${s.voie ? ` data-voie="${s.voie}"` : ''}><div><h3>${s.numero}. ${enLigne(s.titre, langue)}</h3><p>${enLigne(s.tete, langue)}</p>${detail}</div>${image}</div>`;
+      return `      <div class="aide-etape${image === '' ? ' sans-capture' : ''}" id="etape-${s.numero}${s.voie === 'console' ? '-console' : ''}"${s.voie ? ` data-voie="${s.voie}"` : ''}><div><h2>${s.numero}. ${enLigne(s.titre, langue)}</h2><p>${enLigne(s.tete, langue)}</p>${detail}</div>${image}</div>`;
     }
     if (s.type === 'encadre') return `      <div class="aide-encadre"><strong>${T[langue].bonASavoir}</strong> ${enLigne(s.texte, langue)}</div>`;
     return `      <div class="aide-prose">${s.titre === null ? '' : `<h2>${enLigne(s.titre, langue)}</h2>`}${s.blocs.map((b) => bloc(b, langue)).join('')}</div>`;
@@ -620,7 +620,7 @@ function pageClaude(p: PageClaude, langue: Langue): { chemin: string; contenu: s
   const etapes = p.etapes.map((e, n) => {
     const outils = e.outils.length === 0 ? ''
       : `<p class="aide-outils"><span>${TC[langue].appelle}</span> ${e.outils.map((o) => `<code data-outil="${o}">${o}</code>`).join(', ')}</p>`;
-    return `      <div class="aide-etape sans-capture" id="etape-${n + 1}"><div><h3>${n + 1}. ${enLigne(e.titre[langue], langue)}</h3>`
+    return `      <div class="aide-etape sans-capture" id="etape-${n + 1}"><div><h2>${n + 1}. ${enLigne(e.titre[langue], langue)}</h2>`
       + `<div class="aide-echange"><p class="aide-vous"><span>${TC[langue].vous}</span> ${dire(e.dire[langue], langue)}</p>`
       + (e.codex ? `<p class="aide-vous aide-codex"><span>${TC[langue].codex}</span> ${dire(e.codex[langue], langue)}</p>` : '')
       + outils
@@ -826,7 +826,7 @@ function pageSource(pages: PageAide[], s: PageSource, langue: Langue): { chemin:
     }
     return `<p><a href="${l.href[langue]}">${texte(l.libelle[langue], langue)}</a></p>`;
   };
-  const sections = s.sections.map((x, i) => `      <div class="aide-etape sans-capture" id="etape-${i + 1}"><div><h3>${i + 1}. ${texte(x.titre[langue], langue)}</h3>`
+  const sections = s.sections.map((x, i) => `      <div class="aide-etape sans-capture" id="etape-${i + 1}"><div><h2>${i + 1}. ${texte(x.titre[langue], langue)}</h2>`
     + x.textes.map((t) => `<p>${cite(t)}</p>`).join('')
     + (x.etapes ? `<ol>${x.etapes.map((e) => `<li>${cite(e)}</li>`).join('')}</ol>` : '')
     + (x.lien ? lien(x.lien) : '')

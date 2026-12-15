@@ -132,6 +132,21 @@ describe('les titres des pages', () => {
     });
     expect(longs).toEqual([]);
   });
+
+  it('aucune page ne saute un niveau de titre : la première est un h1, et chacune ne descend que d’un niveau à la fois', () => {
+    // Le pied de page compris : un h3 sous un h1 gêne les lecteurs d'écran et la lecture de la structure par les moteurs.
+    const sauts = PAGES.flatMap((p) => {
+      const html = lire(p).replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|template)\b[\s\S]*?<\/\1>/g, '');
+      let precedent = 0;
+      return [...html.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/g)].flatMap((m) => {
+        const niveau = Number(m[1]);
+        const saut = niveau > precedent + 1 ? [`${p} : h${precedent} puis h${niveau} « ${plat(m[2]!).slice(0, 40)} »`] : [];
+        precedent = niveau;
+        return saut;
+      });
+    });
+    expect(sauts).toEqual([]);
+  });
 });
 
 describe('les descriptions des pages', () => {

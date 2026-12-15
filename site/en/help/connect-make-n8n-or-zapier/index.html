@@ -422,9 +422,9 @@
       </div>
     </nav>
     <article class="aide-article">
-      <div class="aide-etape sans-capture" id="etape-1"><div><h3>1. Receive: your tool sends us data</h3><p>A form filled in, a quote signed, an order: your tool creates or updates the contact, and can launch a scenario.</p><details class="aide-detail"><summary>In detail</summary><ul><li><strong>The simplest, an incoming webhook</strong>: Tools &gt; Webhooks gives you an address, to paste into Make's HTTP module, n8n's HTTP Request node or Zapier's "Webhooks by Zapier" action (POST, JSON body). See "Receive data by webhook".</li><li><strong>To go further, our API</strong>: with a key (Developers &gt; API keys), your tool's HTTP module can also send a WhatsApp template or read a contact. The key goes in the Authorization header (Bearer); the calls are described in Developers &gt; API documentation.</li></ul></details></div></div>
-      <div class="aide-etape sans-capture" id="etape-2"><div><h3>2. Send, continuously: every event goes to your tool</h3><p>Message received, link clicked, opt-out, conversation analyzed: each ticked event goes out, for the whole workspace, with no scenario to build.</p><details class="aide-detail"><summary>In detail</summary><ul><li>Your tool gives you a receiving address (Make "Custom webhook", n8n the Webhook node, Zapier "Catch Hook"): paste it in Developers &gt; Outgoing webhooks. See "Send events to your tool".</li></ul></details></div></div>
-      <div class="aide-etape sans-capture" id="etape-3"><div><h3>3. Send, at a precise point: a scenario pushes to your tool</h3><p>Only when a journey goes through that point, with only the data you choose, for example a customer's answers to your questions.</p><details class="aide-detail"><summary>In detail</summary><ul><li>Declare your tool's receiving address as a system in Tools &gt; API connectors (see "Connect an API connector"): the base address is the start of the address (https://hook.eu1.make.com), the authentication "none", and the call a POST whose path is the end of the address (/abc123…), with in its body the contact fields to send.</li><li>Then place an API call block in the scenario, where you want it (see "The API call block"). For your tool to send an answer back to the block, end its scenario with a response (in Make, the "Webhook response" module).</li></ul></details></div></div>
+      <div class="aide-etape sans-capture" id="etape-1"><div><h2>1. Receive: your tool sends us data</h2><p>A form filled in, a quote signed, an order: your tool creates or updates the contact, and can launch a scenario.</p><details class="aide-detail"><summary>In detail</summary><ul><li><strong>The simplest, an incoming webhook</strong>: Tools &gt; Webhooks gives you an address, to paste into Make's HTTP module, n8n's HTTP Request node or Zapier's "Webhooks by Zapier" action (POST, JSON body). See "Receive data by webhook".</li><li><strong>To go further, our API</strong>: with a key (Developers &gt; API keys), your tool's HTTP module can also send a WhatsApp template or read a contact. The key goes in the Authorization header (Bearer); the calls are described in Developers &gt; API documentation.</li></ul></details></div></div>
+      <div class="aide-etape sans-capture" id="etape-2"><div><h2>2. Send, continuously: every event goes to your tool</h2><p>Message received, link clicked, opt-out, conversation analyzed: each ticked event goes out, for the whole workspace, with no scenario to build.</p><details class="aide-detail"><summary>In detail</summary><ul><li>Your tool gives you a receiving address (Make "Custom webhook", n8n the Webhook node, Zapier "Catch Hook"): paste it in Developers &gt; Outgoing webhooks. See "Send events to your tool".</li></ul></details></div></div>
+      <div class="aide-etape sans-capture" id="etape-3"><div><h2>3. Send, at a precise point: a scenario pushes to your tool</h2><p>Only when a journey goes through that point, with only the data you choose, for example a customer's answers to your questions.</p><details class="aide-detail"><summary>In detail</summary><ul><li>Declare your tool's receiving address as a system in Tools &gt; API connectors (see "Connect an API connector"): the base address is the start of the address (https://hook.eu1.make.com), the authentication "none", and the call a POST whose path is the end of the address (/abc123…), with in its body the contact fields to send.</li><li>Then place an API call block in the scenario, where you want it (see "The API call block"). For your tool to send an answer back to the block, end its scenario with a response (in Make, the "Webhook response" module).</li></ul></details></div></div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/en/help/ai-agent-model-credit-and-guardrails/">Previous: An AI agent’s model, credit and guardrails</a>
         <a class="aide-suivante" href="/en/help/receive-data-by-webhook/">Next: Receive data by webhook</a>
@@ -443,7 +443,7 @@
       <p class="pied-definition">Messaging Me is a WhatsApp platform on Meta’s official API, run simply from Claude Code, Codex or any other AI agent. Businesses anywhere in the world connect their number, send their campaigns, have their customers answered by an AI agent or their team, and get every qualified conversation in their CRM.</p>
     </div>
     <nav aria-label="Messaging Me platform">
-      <h3>Messaging&nbsp;Me platform</h3>
+      <h2>Messaging&nbsp;Me platform</h2>
       <ul>
         <li><a href="/en/#fonctionnalites">Features</a></li>
         <li><a href="/en/solutions/">Solutions</a></li>
@@ -456,7 +456,7 @@
       </ul>
     </nav>
     <nav aria-label="Corporate website">
-      <h3>Corporate website</h3>
+      <h2>Corporate website</h2>
       <ul>
         <li><a href="https://www.messagingme.fr/en/">Home</a></li>
         <li><a href="https://www.messagingme.fr/en/services-messaging-me-agence-conversationelle-2/">Our story</a></li>
@@ -466,7 +466,7 @@
       </ul>
     </nav>
     <nav aria-label="Support">
-      <h3>Support</h3>
+      <h2>Support</h2>
       <ul>
         <li><a href="/en/trust/">Trust center</a></li>
         <li><a href="https://www.messagingme.fr/en/politique-de-confidentialite-messaging-me/">Privacy policy</a></li>
@@ -477,7 +477,7 @@
       </ul>
     </nav>
     <div>
-      <h3>Contact</h3>
+      <h2>Contact</h2>
       <address>
         <strong>6, rue d’Armaillé 75017 Paris</strong>
         <span>Write to us<br><a href="mailto:contact@messagingme.fr"><strong>contact@<wbr>messagingme.fr</strong></a></span>

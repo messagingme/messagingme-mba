@@ -436,11 +436,11 @@
       </div>
     </nav>
     <article class="aide-article">
-      <div class="aide-etape" id="etape-1"><div><h3>1. Choisir le champ à transformer</h3><p>Cliquez sur le bloc, puis choisissez dans «&nbsp;Champ à transformer&nbsp;»&nbsp;: un champ du contact, ou «&nbsp;Maintenant&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>«&nbsp;Maintenant&nbsp;» donne la date et l'heure du passage à l'heure UTC, par exemple 2026-11-17T09:30:00.000Z.</li><li>La valeur arrive toujours en texte&nbsp;: un champ vide donne un texte vide.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-1.webp?v=8285de3b" title="Voir la capture en grand"><img src="/img/aide/bloc-fonction-js/etape-1.webp?v=8285de3b" alt="Étape 1 : Choisir le champ à transformer" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-2"><div><h3>2. Écrire la transformation</h3><p>Seulement l'intérieur de la fonction&nbsp;: la valeur arrive dans valeur, et return rend le résultat.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Sans return, le résultat est vide.</li><li>4 000 caractères au plus. La fonction a 200 ms et 8 Mo pour tourner, et aucun accès au réseau.</li><li>Un objet ou une liste rendu devient du JSON&nbsp;; le reste, du texte.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-2.webp?v=964ce4ec" title="Voir la capture en grand"><img src="/img/aide/bloc-fonction-js/etape-2.webp?v=964ce4ec" alt="Étape 2 : Écrire la transformation" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-3"><div><h3>3. L'essayer</h3><p>Tapez une valeur dans «&nbsp;Essayer avec cette valeur&nbsp;», puis «&nbsp;Essayer&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>L'essai tourne avec les mêmes limites que le scénario.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-3.webp?v=bca80fc4" title="Voir la capture en grand"><img src="/img/aide/bloc-fonction-js/etape-3.webp?v=bca80fc4" alt="Étape 3 : L'essayer" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-4"><div><h3>4. Choisir où ranger le résultat</h3><p>«&nbsp;Où ranger le résultat&nbsp;»&nbsp;: un champ existant, ou «&nbsp;Nouveau champ&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>Un nouveau champ est créé en texte&nbsp;; son type se change dans Contenu &gt; Bibliothèque &gt; Champs, sauf en JSON.</li><li>Si la fonction échoue (erreur, délai, mémoire, code trop long), le champ est vidé et le parcours continue&nbsp;: branchez une Condition «&nbsp;ce champ est vide&nbsp;».</li><li>Vers un champ JSON, le résultat doit être un JSON valide de 16 Ko au plus, sinon le champ est vidé.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-4.webp?v=b02e25df" title="Voir la capture en grand"><img src="/img/aide/bloc-fonction-js/etape-4.webp?v=b02e25df" alt="Étape 4 : Choisir où ranger le résultat" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-5"><div><h3>5. Relier la suite</h3><p>Le bloc n'a qu'un point, en bas&nbsp;: la suite part tout de suite.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Une Condition placée après lit le résultat, sauf dans une campagne ou derrière «&nbsp;Puis, sans attendre&nbsp;»&nbsp;: elle lit alors l'ancienne valeur.</li><li>Il peut suivre la sortie «&nbsp;Puis, sans attendre&nbsp;» d'un message rapide.</li><li>Relié à rien, le parcours s'arrête là.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-5.webp?v=f69629a2" title="Voir la capture en grand"><img src="/img/aide/bloc-fonction-js/etape-5.webp?v=f69629a2" alt="Étape 5 : Relier la suite" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-1"><div><h2>1. Choisir le champ à transformer</h2><p>Cliquez sur le bloc, puis choisissez dans «&nbsp;Champ à transformer&nbsp;»&nbsp;: un champ du contact, ou «&nbsp;Maintenant&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>«&nbsp;Maintenant&nbsp;» donne la date et l'heure du passage à l'heure UTC, par exemple 2026-11-17T09:30:00.000Z.</li><li>La valeur arrive toujours en texte&nbsp;: un champ vide donne un texte vide.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-1.webp?v=8285de3b" title="Voir la capture en grand"><img src="/img/aide/bloc-fonction-js/etape-1.webp?v=8285de3b" alt="Étape 1 : Choisir le champ à transformer" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-2"><div><h2>2. Écrire la transformation</h2><p>Seulement l'intérieur de la fonction&nbsp;: la valeur arrive dans valeur, et return rend le résultat.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Sans return, le résultat est vide.</li><li>4 000 caractères au plus. La fonction a 200 ms et 8 Mo pour tourner, et aucun accès au réseau.</li><li>Un objet ou une liste rendu devient du JSON&nbsp;; le reste, du texte.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-2.webp?v=964ce4ec" title="Voir la capture en grand"><img src="/img/aide/bloc-fonction-js/etape-2.webp?v=964ce4ec" alt="Étape 2 : Écrire la transformation" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-3"><div><h2>3. L'essayer</h2><p>Tapez une valeur dans «&nbsp;Essayer avec cette valeur&nbsp;», puis «&nbsp;Essayer&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>L'essai tourne avec les mêmes limites que le scénario.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-3.webp?v=bca80fc4" title="Voir la capture en grand"><img src="/img/aide/bloc-fonction-js/etape-3.webp?v=bca80fc4" alt="Étape 3 : L'essayer" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-4"><div><h2>4. Choisir où ranger le résultat</h2><p>«&nbsp;Où ranger le résultat&nbsp;»&nbsp;: un champ existant, ou «&nbsp;Nouveau champ&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><ul><li>Un nouveau champ est créé en texte&nbsp;; son type se change dans Contenu &gt; Bibliothèque &gt; Champs, sauf en JSON.</li><li>Si la fonction échoue (erreur, délai, mémoire, code trop long), le champ est vidé et le parcours continue&nbsp;: branchez une Condition «&nbsp;ce champ est vide&nbsp;».</li><li>Vers un champ JSON, le résultat doit être un JSON valide de 16 Ko au plus, sinon le champ est vidé.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-4.webp?v=b02e25df" title="Voir la capture en grand"><img src="/img/aide/bloc-fonction-js/etape-4.webp?v=b02e25df" alt="Étape 4 : Choisir où ranger le résultat" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-5"><div><h2>5. Relier la suite</h2><p>Le bloc n'a qu'un point, en bas&nbsp;: la suite part tout de suite.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Une Condition placée après lit le résultat, sauf dans une campagne ou derrière «&nbsp;Puis, sans attendre&nbsp;»&nbsp;: elle lit alors l'ancienne valeur.</li><li>Il peut suivre la sortie «&nbsp;Puis, sans attendre&nbsp;» d'un message rapide.</li><li>Relié à rien, le parcours s'arrête là.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-5.webp?v=f69629a2" title="Voir la capture en grand"><img src="/img/aide/bloc-fonction-js/etape-5.webp?v=f69629a2" alt="Étape 5 : Relier la suite" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/aide/bloc-aller-a/">Précédent&nbsp;: Le bloc Aller à</a>
         <a class="aide-suivante" href="/aide/bloc-message-rcs/">Suivant&nbsp;: Le bloc Message RCS</a>
@@ -459,7 +459,7 @@
       <p class="pied-definition">Messaging Me est une plateforme WhatsApp sur l’API officielle de Meta, qui se pilote simplement depuis Claude Code, Codex ou tout autre agent IA. Partout dans le monde, les entreprises y branchent leur numéro, envoient leurs campagnes, font répondre leurs clients par un agent IA ou leur équipe, et retrouvent chaque conversation qualifiée dans leur CRM.</p>
     </div>
     <nav aria-label="Plateforme Messaging Me">
-      <h3>Plateforme Messaging&nbsp;Me</h3>
+      <h2>Plateforme Messaging&nbsp;Me</h2>
       <ul>
         <li><a href="/#fonctionnalites">Fonctionnalités</a></li>
         <li><a href="/solutions/">Solutions</a></li>
@@ -472,7 +472,7 @@
       </ul>
     </nav>
     <nav aria-label="Site institutionnel">
-      <h3>Site institutionnel</h3>
+      <h2>Site institutionnel</h2>
       <ul>
         <li><a href="https://www.messagingme.fr/">Accueil</a></li>
         <li><a href="https://www.messagingme.fr/services-messaging-me-agence-conversationelle-2/">L’histoire</a></li>
@@ -482,7 +482,7 @@
       </ul>
     </nav>
     <nav aria-label="Support">
-      <h3>Support</h3>
+      <h2>Support</h2>
       <ul>
         <li><a href="/confiance/">Centre de confiance</a></li>
         <li><a href="https://www.messagingme.fr/politique-de-confidentialite-messaging-me/">Politique de confidentialité</a></li>
@@ -493,7 +493,7 @@
       </ul>
     </nav>
     <div>
-      <h3>Contact</h3>
+      <h2>Contact</h2>
       <address>
         <strong>6, rue d’Armaillé 75017 Paris</strong>
         <span>On s’écrit&nbsp;?<br><a href="mailto:contact@messagingme.fr"><strong>contact@<wbr>messagingme.fr</strong></a></span>

@@ -90,8 +90,10 @@ export function profondeurTunnel(questions: readonly Question[]): number {
  * plus bas, la question répondue reste affichée, sa réponse en évidence (Julien, 2026-10-30 : « on garde le carré
  * sélectionné et on passe à la question suivante plus bas »), et une autre réponse cliquée change le chemin ; l'offre
  * choisie (`data-offre`) ne laisse que ses boutons, et un lien d'issue (`data-vers-chemin`) en montre une autre.
+ * `niveau` est celui du titre des cartes : le niveau qui suit le titre de la section qui porte le tunnel (h2 sous le h1
+ * de « Démarrer » et du guide, h3 sous le h2 de `sectionTunnel`), sans quoi la page saute un niveau de titre.
  */
-export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'guide' = 'demarrer'): string[] {
+export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'guide' = 'demarrer', niveau: 2 | 3 = 2): string[] {
   const n = TEXTES_TUNNEL[langue];
   const a = n.appels;
   // Le guide du centre d'aide (lot 4a) ne garde que l'arbre atteint depuis « Qui paie vos messages à Meta ? ».
@@ -122,7 +124,7 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
   const assistant = (cle: Assistant) => `<span class="bt-ide">${logo(cle)}${ASSISTANTS[cle]}</span>`;
   const voie = (v: Voie, r: Reponse) => [
     '                <section class="bt-voie">',
-    `                  <h4>${v.court ? `<span class="bt-titre-long">${v.titre}</span><span class="bt-titre-court">${v.court}${v.courtPrecision ? `<small>${v.courtPrecision}</small>` : ''}</span>` : v.titre}</h4>`,
+    `                  <h${niveau}>${v.court ? `<span class="bt-titre-long">${v.titre}</span><span class="bt-titre-court">${v.court}${v.courtPrecision ? `<small>${v.courtPrecision}</small>` : ''}</span>` : v.titre}</h${niveau}>`,
     ...(v.prix ? [`                  <p class="bt-tarif"><strong>${v.prix}</strong>${v.unite ? `<span>${v.unite}</span>` : ''}</p>`] : []),
     // Le badge sous le prix (Julien, 2026-11-13) : le titre de la carte reste aligné sur ses voisines.
     ...(v.badge ? [`                  <p class="bt-badge">${v.badge}</p>`] : []),
@@ -323,7 +325,7 @@ export function sectionTunnel(langue: Langue, origine: Origine, classe = 'f-bloc
     `  <section class="${classe}" id="numero">`,
     '    <div class="cadre">',
     ...(langue === 'fr' ? tete.map(insecables) : tete),
-    ...tunnel(langue, origine),
+    ...tunnel(langue, origine, 'demarrer', 3),
     '    </div>',
     '  </section>',
   ];

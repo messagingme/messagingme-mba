@@ -442,7 +442,7 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .heberge svg{width:16px;height:16px;fill:#fff}
 .pied-accroche{margin:14px 0 0;max-width:19em;color:#fff;font-size:.95rem;line-height:1.5}
 .pied-definition{margin:12px 0 0;max-width:26em;color:#C9CEEA;font-size:.85rem;line-height:1.55}
-.pied h3{margin:0 0 18px;color:#fff;font-size:1rem;font-weight:700}
+.pied h2{margin:0 0 18px;color:#fff;font-size:1rem;font-weight:700}
 .pied ul{list-style:none;margin:0;padding:0;display:grid;gap:12px;font-size:.93rem}
 /* « Gérer les cookies » : un bouton qui a l'air d'un lien du pied. Caché sans script (sans script, rien ne se charge). */
 .pied-cookies{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:color .15s}
@@ -942,11 +942,11 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 [data-question="offre"] .bt-badge,.bt-question.repondue .bt-voie-choix:has([aria-pressed="true"]) .bt-badge{background:#E6F8EE;color:#0E7A3C}
 [data-question="offre"] .bt-badge{margin:12px 0 0;text-align:center;white-space:nowrap}
 /* Le nom de la formule en pastille de couleur (Julien, 2026-11-13 : « faut que ça pète ») : une couleur par formule. */
-[data-question="offre"] .bt-voie h4{display:inline-block;margin:0 0 12px;padding:5px 14px;border-radius:999px;background:#0B0E24;color:#fff;font-size:.82rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
-[data-question="offre"] .bt-voie-choix:nth-child(1) .bt-voie h4{background:#5B6178}
-[data-question="offre"] .bt-voie-choix:nth-child(2) .bt-voie h4{background:#1677E6}
-[data-question="offre"] .bt-voie-choix:nth-child(3) .bt-voie h4{background:#12A150}
-[data-question="offre"] .bt-voie-choix:nth-child(4) .bt-voie h4{background:#0B0E24}
+[data-question="offre"] .bt-voie :is(h2,h3){display:inline-block;margin:0 0 12px;padding:5px 14px;border-radius:999px;background:#0B0E24;color:#fff;font-size:.82rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+[data-question="offre"] .bt-voie-choix:nth-child(1) .bt-voie :is(h2,h3){background:#5B6178}
+[data-question="offre"] .bt-voie-choix:nth-child(2) .bt-voie :is(h2,h3){background:#1677E6}
+[data-question="offre"] .bt-voie-choix:nth-child(3) .bt-voie :is(h2,h3){background:#12A150}
+[data-question="offre"] .bt-voie-choix:nth-child(4) .bt-voie :is(h2,h3){background:#0B0E24}
 @media (max-width:520px){
   [data-question="offre"]:is(:not(.repondue),.rouverte) .bt-tarif{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px}
   [data-question="offre"]:is(:not(.repondue),.rouverte) .bt-tarif strong{display:inline;font-size:1.55rem}
@@ -972,7 +972,7 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 /* Une carte grisée (le Crédit WhatsApp, pas encore en vente en ligne) ne se choisit pas, son bouton non plus, et elle dit
    pourquoi pour la formule choisie plus haut (`data-pour`). */
 .js .bt-voie-choix.bt-voie-grisee{cursor:default}
-.bt-voie-grisee .bt-voie :is(h4,ul){opacity:.6}
+.bt-voie-grisee .bt-voie :is(h2,h3,ul){opacity:.6}
 .bt-voie-choix.bt-voie-grisee:hover .bt-voie{border-color:var(--line)}
 .bt-question .bt-voie-grisee .bouton-trait:disabled,.bt-question .bt-voie-grisee .bouton-trait:disabled:hover{opacity:.45;cursor:not-allowed;border-color:var(--line);background:transparent;color:var(--ink)}
 .bt-grisee{margin:12px 0 0;color:var(--ink);font-size:.95rem;font-weight:600}
@@ -1008,7 +1008,7 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .bt-question .bt-reponses .bouton-trait:hover{background:#F3F5FA;border-color:#F3F5FA;color:#0B0E24}
 .bt-question .bt-reponses .bouton-trait[aria-pressed="true"]{background:#fff;border-color:#fff;color:#0B0E24}
 .bt-question .bt-voie-choix.bt-voie-grisee .bt-voie,.bt-question .bt-voie-choix.bt-voie-grisee:hover .bt-voie,.js .bt-guide[data-offre="free"] .bt-voie-choix:has(> [data-pour="free"]) .bt-voie,.js .bt-guide[data-offre="free"] .bt-voie-choix:has(> [data-pour="free"]):hover .bt-voie{background:rgb(255 255 255 / .03);border:1px dashed rgb(255 255 255 / .25);color:rgb(255 255 255 / .42);transform:none;box-shadow:none}
-.bt-question .bt-voie-choix.bt-voie-grisee .bt-voie :is(h4,ul,li),.js .bt-guide[data-offre="free"] .bt-voie-choix:has(> [data-pour="free"]) .bt-voie :is(h4,ul,li){color:rgb(255 255 255 / .42);opacity:1}
+.bt-question .bt-voie-choix.bt-voie-grisee .bt-voie :is(h2,h3,ul,li),.js .bt-guide[data-offre="free"] .bt-voie-choix:has(> [data-pour="free"]) .bt-voie :is(h2,h3,ul,li){color:rgb(255 255 255 / .42);opacity:1}
 .bt-question .bt-voie-choix.bt-voie-grisee .bt-voie .ic,.js .bt-guide[data-offre="free"] .bt-voie-choix:has(> [data-pour="free"]) .bt-voie .ic{opacity:.35;filter:grayscale(1)}
 .bt-question .bt-voie-choix.bt-voie-grisee .bt-grisee,.js .bt-guide[data-offre="free"] .bt-voie-choix:has(> [data-pour="free"]) .bt-grisee{color:rgb(255 255 255 / .8)}
 /* Au téléphone, avant le choix, une carte à titre court ne dit que lui ; le détail vient une fois choisie (2026-11-14). */
@@ -1155,7 +1155,7 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
   .bt-chemin > p,.bt-chemin .bt-demande,.bt-chemin .bt-etapes-fin p,.bt-question .bt-note-reponse,.bt-question .bt-aide{max-width:860px}
 }
 .bt-voie{height:100%;padding:22px;border:1px solid rgb(255 255 255 / .16);border-radius:16px;background:rgb(255 255 255 / .04)}
-.bt-voie h4{margin:0 0 10px;font-size:1rem}
+.bt-voie :is(h2,h3){margin:0 0 10px;font-size:1rem}
 .bt-voie ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .bt-voie li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;color:var(--muted);font-size:.95rem}
 .bt-voie li .ic{margin-top:3px}
@@ -2002,7 +2002,7 @@ html[data-ou="console"] .aide-une .appels .bouton-trait[data-voie="console"]{bac
 .aide-etape{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;align-items:start;padding:22px 0;border-top:1px solid var(--line)}
 .aide-etape:first-child,.aide-video+.aide-etape{border-top:0}
 .aide-etape.sans-capture{grid-template-columns:minmax(0,1fr)}
-.aide-etape h3{margin:0 0 8px;font-size:1.15rem}
+.aide-etape h2{margin:0 0 8px;font-size:1.15rem}
 .aide-etape p{margin:0 0 8px;line-height:1.6}
 .aide-etape img{display:block;width:100%;height:auto;max-height:380px;object-fit:contain;border-radius:12px;box-shadow:0 12px 30px var(--ombre)}
 .aide-capture{display:block;border-radius:12px;cursor:zoom-in}

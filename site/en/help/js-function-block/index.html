@@ -436,11 +436,11 @@
       </div>
     </nav>
     <article class="aide-article">
-      <div class="aide-etape" id="etape-1"><div><h3>1. Choose the field to transform</h3><p>Click the block, then choose in "Field to transform": a contact field, or "Now".</p><details class="aide-detail"><summary>In detail</summary><ul><li>"Now" gives the date and time of passage in UTC time, for example 2026-11-17T09:30:00.000Z.</li><li>The value always arrives as text: an empty field gives an empty text.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-1-en.webp?v=dccf34c4" title="View the screenshot full size"><img src="/img/aide/bloc-fonction-js/etape-1-en.webp?v=dccf34c4" alt="Step 1: Choose the field to transform" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-2"><div><h3>2. Write the transformation</h3><p>Only the inside of the function: the value arrives in valeur, and return gives the result.</p><details class="aide-detail"><summary>In detail</summary><ul><li>Without return, the result is empty.</li><li>4,000 characters at most. The function has 200 ms and 8 MB to run, and no network access.</li><li>An object or a list returned becomes JSON; anything else, text.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-2-en.webp?v=ca52c601" title="View the screenshot full size"><img src="/img/aide/bloc-fonction-js/etape-2-en.webp?v=ca52c601" alt="Step 2: Write the transformation" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-3"><div><h3>3. Try it</h3><p>Type a value in "Try with this value", then "Try".</p><details class="aide-detail"><summary>In detail</summary><ul><li>The try runs with the same limits as the scenario.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-3-en.webp?v=0015a463" title="View the screenshot full size"><img src="/img/aide/bloc-fonction-js/etape-3-en.webp?v=0015a463" alt="Step 3: Try it" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-4"><div><h3>4. Choose where to store the result</h3><p>"Where to store the result": an existing field, or "New field".</p><details class="aide-detail"><summary>In detail</summary><ul><li>A new field is created as text; its type is changed in Content &gt; Library &gt; Fields, except to JSON.</li><li>If the function fails (error, time, memory, code too long), the field is emptied and the journey goes on: connect a Condition "this field is empty".</li><li>To a JSON field, the result must be valid JSON of 16 KB at most, otherwise the field is emptied.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-4-en.webp?v=8bc2eb5b" title="View the screenshot full size"><img src="/img/aide/bloc-fonction-js/etape-4-en.webp?v=8bc2eb5b" alt="Step 4: Choose where to store the result" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-5"><div><h3>5. Connect what follows</h3><p>The block has only one dot, at the bottom: what follows goes out right away.</p><details class="aide-detail"><summary>In detail</summary><ul><li>A Condition placed after it reads the result, except in a campaign or behind "Then, without waiting": it then reads the old value.</li><li>It can follow the "Then, without waiting" output of a quick message.</li><li>Connected to nothing, the journey stops there.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-5-en.webp?v=70c28c67" title="View the screenshot full size"><img src="/img/aide/bloc-fonction-js/etape-5-en.webp?v=70c28c67" alt="Step 5: Connect what follows" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-1"><div><h2>1. Choose the field to transform</h2><p>Click the block, then choose in "Field to transform": a contact field, or "Now".</p><details class="aide-detail"><summary>In detail</summary><ul><li>"Now" gives the date and time of passage in UTC time, for example 2026-11-17T09:30:00.000Z.</li><li>The value always arrives as text: an empty field gives an empty text.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-1-en.webp?v=dccf34c4" title="View the screenshot full size"><img src="/img/aide/bloc-fonction-js/etape-1-en.webp?v=dccf34c4" alt="Step 1: Choose the field to transform" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-2"><div><h2>2. Write the transformation</h2><p>Only the inside of the function: the value arrives in valeur, and return gives the result.</p><details class="aide-detail"><summary>In detail</summary><ul><li>Without return, the result is empty.</li><li>4,000 characters at most. The function has 200 ms and 8 MB to run, and no network access.</li><li>An object or a list returned becomes JSON; anything else, text.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-2-en.webp?v=ca52c601" title="View the screenshot full size"><img src="/img/aide/bloc-fonction-js/etape-2-en.webp?v=ca52c601" alt="Step 2: Write the transformation" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-3"><div><h2>3. Try it</h2><p>Type a value in "Try with this value", then "Try".</p><details class="aide-detail"><summary>In detail</summary><ul><li>The try runs with the same limits as the scenario.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-3-en.webp?v=0015a463" title="View the screenshot full size"><img src="/img/aide/bloc-fonction-js/etape-3-en.webp?v=0015a463" alt="Step 3: Try it" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-4"><div><h2>4. Choose where to store the result</h2><p>"Where to store the result": an existing field, or "New field".</p><details class="aide-detail"><summary>In detail</summary><ul><li>A new field is created as text; its type is changed in Content &gt; Library &gt; Fields, except to JSON.</li><li>If the function fails (error, time, memory, code too long), the field is emptied and the journey goes on: connect a Condition "this field is empty".</li><li>To a JSON field, the result must be valid JSON of 16 KB at most, otherwise the field is emptied.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-4-en.webp?v=8bc2eb5b" title="View the screenshot full size"><img src="/img/aide/bloc-fonction-js/etape-4-en.webp?v=8bc2eb5b" alt="Step 4: Choose where to store the result" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-5"><div><h2>5. Connect what follows</h2><p>The block has only one dot, at the bottom: what follows goes out right away.</p><details class="aide-detail"><summary>In detail</summary><ul><li>A Condition placed after it reads the result, except in a campaign or behind "Then, without waiting": it then reads the old value.</li><li>It can follow the "Then, without waiting" output of a quick message.</li><li>Connected to nothing, the journey stops there.</li></ul></details></div><a class="aide-capture" href="/img/aide/bloc-fonction-js/etape-5-en.webp?v=70c28c67" title="View the screenshot full size"><img src="/img/aide/bloc-fonction-js/etape-5-en.webp?v=70c28c67" alt="Step 5: Connect what follows" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/en/help/go-to-block/">Previous: The Go to block</a>
         <a class="aide-suivante" href="/en/help/rcs-message-block/">Next: The RCS message block</a>
@@ -459,7 +459,7 @@
       <p class="pied-definition">Messaging Me is a WhatsApp platform on Meta’s official API, run simply from Claude Code, Codex or any other AI agent. Businesses anywhere in the world connect their number, send their campaigns, have their customers answered by an AI agent or their team, and get every qualified conversation in their CRM.</p>
     </div>
     <nav aria-label="Messaging Me platform">
-      <h3>Messaging&nbsp;Me platform</h3>
+      <h2>Messaging&nbsp;Me platform</h2>
       <ul>
         <li><a href="/en/#fonctionnalites">Features</a></li>
         <li><a href="/en/solutions/">Solutions</a></li>
@@ -472,7 +472,7 @@
       </ul>
     </nav>
     <nav aria-label="Corporate website">
-      <h3>Corporate website</h3>
+      <h2>Corporate website</h2>
       <ul>
         <li><a href="https://www.messagingme.fr/en/">Home</a></li>
         <li><a href="https://www.messagingme.fr/en/services-messaging-me-agence-conversationelle-2/">Our story</a></li>
@@ -482,7 +482,7 @@
       </ul>
     </nav>
     <nav aria-label="Support">
-      <h3>Support</h3>
+      <h2>Support</h2>
       <ul>
         <li><a href="/en/trust/">Trust center</a></li>
         <li><a href="https://www.messagingme.fr/en/politique-de-confidentialite-messaging-me/">Privacy policy</a></li>
@@ -493,7 +493,7 @@
       </ul>
     </nav>
     <div>
-      <h3>Contact</h3>
+      <h2>Contact</h2>
       <address>
         <strong>6, rue d’Armaillé 75017 Paris</strong>
         <span>Write to us<br><a href="mailto:contact@messagingme.fr"><strong>contact@<wbr>messagingme.fr</strong></a></span>

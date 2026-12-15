@@ -264,7 +264,8 @@ describe('le tunnel du numéro WhatsApp', () => {
     }
     for (const p of PAGES) {
       const html = lire(fichierDe(p.adresse));
-      expect(html, p.adresse).toMatch(/<h4>Pro<\/h4>\s*<p class="bt-tarif">[\s\S]*?<\/p>\s*<p class="bt-badge">/);
+      // Le titre de la carte suit le niveau de sa section (h2 sous un h1, h3 sous un h2) : `tunnel`, paramètre `niveau`.
+      expect(html, p.adresse).toMatch(/<h([23])>Pro<\/h\1>\s*<p class="bt-tarif">[\s\S]*?<\/p>\s*<p class="bt-badge">/);
     }
   });
 

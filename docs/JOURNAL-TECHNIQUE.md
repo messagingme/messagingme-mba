@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : la vitrine ne saute plus de niveau de titre
+
+L'audit OpenSEO signalait « Heading levels skip » sur 300 adresses (variantes `?ou=`, `?aide=`, `?demo=` comprises), et la
+mesure sur `site/` en trouvait 135 pages sur 224, toutes par trois gabarits : les étapes des fiches d'aide et des pages
+développeurs en h3 directement sous le h1 (106 pages), les titres de colonne du pied de page en h3 sur une page sans h2
+(21), et les cartes du tunnel (Free, Pro…) en h4 sous un h1 ou un h2 (8). Les étapes passent en h2 (`aide.ts`), les
+colonnes du pied en h2 (`pied.fr.html`, `pied.en.html`), et les cartes prennent le niveau qui suit leur section
+(`tunnel(…, niveau)` : h2 sous le h1 de « Démarrer » et du guide, h3 sous le h2 de `sectionTunnel`). Le CSS suit sans
+changer l'apparence : `.pied h2`, `.aide-etape h2`, `.bt-voie :is(h2,h3)` (même spécificité qu'avant), styles calculés
+comparés à la production sur `/demarrer/`, `/solutions/shopify/` et `/aide/bloc-action/`, identiques. `site.css` est servi
+en `max-age=0`, donc le CSS et le balisage changent ensemble. `tests/vitrine-seo.test.ts` refuse désormais tout saut de
+niveau dans une page de `site/`, pied compris (vérifié dans les deux sens : rouge sur `/contact/`, h1 puis h3).
+
 ## 2026-12-15 : les titres de la vitrine tiennent en 60 caractères
 
 L'audit OpenSEO de `app.messagingme.fr` signalait 57 pages dont le `<title>` passait 60 caractères (Google le coupe dans

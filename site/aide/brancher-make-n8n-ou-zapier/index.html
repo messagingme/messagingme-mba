@@ -422,9 +422,9 @@
       </div>
     </nav>
     <article class="aide-article">
-      <div class="aide-etape sans-capture" id="etape-1"><div><h3>1. Recevoir&nbsp;: votre outil nous envoie des données</h3><p>Un formulaire rempli, un devis signé, une commande&nbsp;: votre outil crée ou met à jour le contact, et peut lancer un scénario.</p><details class="aide-detail"><summary>En détail</summary><ul><li><strong>Le plus simple, un webhook entrant</strong>&nbsp;: Tools &gt; Webhooks vous donne une adresse, à coller dans le module HTTP de Make, le nœud HTTP Request de n8n ou l'action «&nbsp;Webhooks by Zapier&nbsp;» (POST, corps JSON). Voir «&nbsp;Recevoir des données par webhook&nbsp;».</li><li><strong>Pour aller plus loin, notre API</strong>&nbsp;: avec une clé (Developers &gt; Clés d'API), le module HTTP de votre outil peut aussi envoyer un modèle WhatsApp ou lire un contact. La clé se pose dans l'en-tête Authorization (Bearer)&nbsp;; les appels sont décrits dans Developers &gt; Documentation API.</li></ul></details></div></div>
-      <div class="aide-etape sans-capture" id="etape-2"><div><h3>2. Envoyer, en continu&nbsp;: tous les événements partent vers votre outil</h3><p>Message reçu, lien cliqué, désabonnement, conversation analysée&nbsp;: chaque événement coché part, pour tout l'espace, sans scénario à construire.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Votre outil vous donne une adresse de réception (Make «&nbsp;Custom webhook&nbsp;», n8n le nœud Webhook, Zapier «&nbsp;Catch Hook&nbsp;»)&nbsp;: collez-la dans Developers &gt; Webhooks sortants. Voir «&nbsp;Envoyer les événements à votre outil&nbsp;».</li></ul></details></div></div>
-      <div class="aide-etape sans-capture" id="etape-3"><div><h3>3. Envoyer, à un moment précis&nbsp;: un scénario pousse vers votre outil</h3><p>Seulement quand un parcours passe à cet endroit, avec les seules données que vous choisissez, par exemple les réponses d'un client à vos questions.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Déclarez l'adresse de réception de votre outil comme un système dans Tools &gt; Connecteurs API (voir «&nbsp;Brancher un connecteur API&nbsp;»)&nbsp;: l'adresse de base est le début de l'adresse (https://hook.eu1.make.com), l'authentification «&nbsp;aucune&nbsp;», et l'appel un POST dont le chemin est la fin de l'adresse (/abc123…), avec dans son corps les champs du contact à envoyer.</li><li>Puis placez un bloc Appel API dans le scénario, à l'endroit voulu (voir «&nbsp;Le bloc Appel API&nbsp;»). Pour que votre outil renvoie une réponse au bloc, terminez son scénario par une réponse (chez Make, le module «&nbsp;Webhook response&nbsp;»).</li></ul></details></div></div>
+      <div class="aide-etape sans-capture" id="etape-1"><div><h2>1. Recevoir&nbsp;: votre outil nous envoie des données</h2><p>Un formulaire rempli, un devis signé, une commande&nbsp;: votre outil crée ou met à jour le contact, et peut lancer un scénario.</p><details class="aide-detail"><summary>En détail</summary><ul><li><strong>Le plus simple, un webhook entrant</strong>&nbsp;: Tools &gt; Webhooks vous donne une adresse, à coller dans le module HTTP de Make, le nœud HTTP Request de n8n ou l'action «&nbsp;Webhooks by Zapier&nbsp;» (POST, corps JSON). Voir «&nbsp;Recevoir des données par webhook&nbsp;».</li><li><strong>Pour aller plus loin, notre API</strong>&nbsp;: avec une clé (Developers &gt; Clés d'API), le module HTTP de votre outil peut aussi envoyer un modèle WhatsApp ou lire un contact. La clé se pose dans l'en-tête Authorization (Bearer)&nbsp;; les appels sont décrits dans Developers &gt; Documentation API.</li></ul></details></div></div>
+      <div class="aide-etape sans-capture" id="etape-2"><div><h2>2. Envoyer, en continu&nbsp;: tous les événements partent vers votre outil</h2><p>Message reçu, lien cliqué, désabonnement, conversation analysée&nbsp;: chaque événement coché part, pour tout l'espace, sans scénario à construire.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Votre outil vous donne une adresse de réception (Make «&nbsp;Custom webhook&nbsp;», n8n le nœud Webhook, Zapier «&nbsp;Catch Hook&nbsp;»)&nbsp;: collez-la dans Developers &gt; Webhooks sortants. Voir «&nbsp;Envoyer les événements à votre outil&nbsp;».</li></ul></details></div></div>
+      <div class="aide-etape sans-capture" id="etape-3"><div><h2>3. Envoyer, à un moment précis&nbsp;: un scénario pousse vers votre outil</h2><p>Seulement quand un parcours passe à cet endroit, avec les seules données que vous choisissez, par exemple les réponses d'un client à vos questions.</p><details class="aide-detail"><summary>En détail</summary><ul><li>Déclarez l'adresse de réception de votre outil comme un système dans Tools &gt; Connecteurs API (voir «&nbsp;Brancher un connecteur API&nbsp;»)&nbsp;: l'adresse de base est le début de l'adresse (https://hook.eu1.make.com), l'authentification «&nbsp;aucune&nbsp;», et l'appel un POST dont le chemin est la fin de l'adresse (/abc123…), avec dans son corps les champs du contact à envoyer.</li><li>Puis placez un bloc Appel API dans le scénario, à l'endroit voulu (voir «&nbsp;Le bloc Appel API&nbsp;»). Pour que votre outil renvoie une réponse au bloc, terminez son scénario par une réponse (chez Make, le module «&nbsp;Webhook response&nbsp;»).</li></ul></details></div></div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/aide/agent-ia-modele-credit-garde-fous/">Précédent&nbsp;: Le modèle, le crédit et les garde-fous d'un agent IA</a>
         <a class="aide-suivante" href="/aide/recevoir-des-donnees-par-webhook/">Suivant&nbsp;: Recevoir des données par webhook</a>
@@ -443,7 +443,7 @@
       <p class="pied-definition">Messaging Me est une plateforme WhatsApp sur l’API officielle de Meta, qui se pilote simplement depuis Claude Code, Codex ou tout autre agent IA. Partout dans le monde, les entreprises y branchent leur numéro, envoient leurs campagnes, font répondre leurs clients par un agent IA ou leur équipe, et retrouvent chaque conversation qualifiée dans leur CRM.</p>
     </div>
     <nav aria-label="Plateforme Messaging Me">
-      <h3>Plateforme Messaging&nbsp;Me</h3>
+      <h2>Plateforme Messaging&nbsp;Me</h2>
       <ul>
         <li><a href="/#fonctionnalites">Fonctionnalités</a></li>
         <li><a href="/solutions/">Solutions</a></li>
@@ -456,7 +456,7 @@
       </ul>
     </nav>
     <nav aria-label="Site institutionnel">
-      <h3>Site institutionnel</h3>
+      <h2>Site institutionnel</h2>
       <ul>
         <li><a href="https://www.messagingme.fr/">Accueil</a></li>
         <li><a href="https://www.messagingme.fr/services-messaging-me-agence-conversationelle-2/">L’histoire</a></li>
@@ -466,7 +466,7 @@
       </ul>
     </nav>
     <nav aria-label="Support">
-      <h3>Support</h3>
+      <h2>Support</h2>
       <ul>
         <li><a href="/confiance/">Centre de confiance</a></li>
         <li><a href="https://www.messagingme.fr/politique-de-confidentialite-messaging-me/">Politique de confidentialité</a></li>
@@ -477,7 +477,7 @@
       </ul>
     </nav>
     <div>
-      <h3>Contact</h3>
+      <h2>Contact</h2>
       <address>
         <strong>6, rue d’Armaillé 75017 Paris</strong>
         <span>On s’écrit&nbsp;?<br><a href="mailto:contact@messagingme.fr"><strong>contact@<wbr>messagingme.fr</strong></a></span>
