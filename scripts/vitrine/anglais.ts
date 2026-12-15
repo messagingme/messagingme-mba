@@ -74,6 +74,8 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/coexistence-whatsapp/': '/en/whatsapp-coexistence/',
   // Le guide MCP WhatsApp (2026-12-15, recherche de mots-clés OpenSEO : « mcp whatsapp »).
   '/mcp-whatsapp/': '/en/whatsapp-mcp/',
+  // Le guide Chatbot WhatsApp (2026-12-15, même recherche : « bot whatsapp », « chatbot whatsapp »).
+  '/chatbot-whatsapp/': '/en/whatsapp-chatbot/',
   // La page produit de l'API (lot 3) : dans Ressources, juste après la documentation développeurs.
   '/api-whatsapp-business/': '/en/whatsapp-business-api/',
   // Le centre d'aide : ses deux langues viennent des fiches et de leur version anglaise (npm run vitrine:aide).

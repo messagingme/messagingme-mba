@@ -235,6 +235,10 @@
 
 - [WhatsApp MCP (English)](https://app.messagingme.fr/en/whatsapp-mcp/) : the Messaging Me MCP server on the official WhatsApp API, to build scenarios, AI agents and campaigns from Claude Code, Codex, ChatGPT or Cursor, how it differs from an MCP on a personal account, setup and price.
 
+- [Chatbot WhatsApp](https://app.messagingme.fr/chatbot-whatsapp/) : bot à scénario ou agent IA, les briques d’un bon bot WhatsApp, le construire depuis Claude Code ou Codex, les garde-fous de l’agent IA et ce que ça coûte.
+
+- [WhatsApp chatbot (English)](https://app.messagingme.fr/en/whatsapp-chatbot/) : scenario bot or AI agent, the building blocks of a good WhatsApp bot, building it from Claude Code or Codex, the AI agent’s guardrails and what it costs.
+
 ## Centre de confiance
 
 - [Centre de confiance](https://app.messagingme.fr/confiance/) : comment Messaging Me protège les conversations WhatsApp : le chemin d’un message, qui fait quoi entre Meta, Messaging Me et le client, les certifications des fournisseurs (ISO 27001, SOC 2 Type II), le chiffrement, les accès, l’exploitation, et les documents sur demande.

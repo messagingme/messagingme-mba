@@ -254,10 +254,11 @@ Le reste de ses prérogatives n'est toujours pas décidé.
 
 ✅ **La vitrine a ses guides** (2026-11-24) : Ressources › Guides, un sous-menu à deux groupes, « Guides d'intégration »
 (Salesforce, HubSpot, toutes les intégrations, développeurs) et « Tout comprendre : WhatsApp, RCS et SMS », puis « Tous
-les guides » vers le hub `app.messagingme.fr/guides/`. Quatre articles : le comparatif RCS, SMS ou WhatsApp
-(`/comparatif-rcs-sms-whatsapp/`), l'opt-in (`/opt-in-whatsapp/`), la coexistence (`/coexistence-whatsapp/`) et le MCP
+les guides » vers le hub `app.messagingme.fr/guides/`. Cinq articles : le comparatif RCS, SMS ou WhatsApp
+(`/comparatif-rcs-sms-whatsapp/`), l'opt-in (`/opt-in-whatsapp/`), la coexistence (`/coexistence-whatsapp/`), le MCP
 WhatsApp (`/mcp-whatsapp/`, depuis le 2026-12-15 : construire scénarios, agents IA et campagnes depuis Claude, Codex ou
-ChatGPT, sur l'API officielle). Un guide
+ChatGPT, sur l'API officielle) et le chatbot WhatsApp (`/chatbot-whatsapp/`, le même jour : bot à scénario ou agent IA).
+Un guide
 explique et aide à choisir ; le pas-à-pas reste dans la fiche d'aide, vers laquelle il renvoie. Dans Ressources aussi,
 sous la documentation développeurs, la page « API WhatsApp Business » (`/api-whatsapp-business/`) : l'API officielle,
 ses trois branchements, ce que coûtent l'abonnement et les messages. Chaque page a sa jumelle anglaise.
