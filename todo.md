@@ -49,6 +49,17 @@ l'Inbox. Tant que ce n'est pas fait, une démo ne montre pas l'e-mail dans l'Inb
   (la doc de Resend le réserve aux comptes Free) ; chaque processus (API, workers) a son propre repos, donc une panne peut
   sonner une fois par processus.
 
+## 🟡 La garde des routes au corps élargi (relecture du lot « Villes » de /ops, 2026-12-15)
+
+- **Une garde en `preHandler` arrive APRÈS la lecture du corps** : Fastify lit et analyse le corps d'un appel anonyme
+  avant son 401, jusqu'à la limite de la route. Les routes qui élargissent cette limite : les médias (`src/http/media.ts`,
+  24 Mo), les fichiers de l'agent de Meta (`src/http/mba.ts`, 28 Mo), les Flows (`src/http/flows.ts`, 7 Mo), l'import et
+  son aperçu (`src/http/import.ts`, 8 et 2 Mo), le document de la connaissance (`src/http/agent-knowledge.ts`), la pièce
+  de l'assistant (`src/http/agent-setup.ts`) et le visuel d'une pub (`src/http/pubs.ts`). Les passer en `onRequest`
+  comme `PUT /ops/pages`, sans perdre l'étape d'espace ni les plafonds de débit qui suivent la garde ; le test qui
+  tranche est un appel anonyme au corps plus gros que la limite (401 si la garde passe avant, 413 sinon), vérifié par
+  mutation.
+
 ## 🟡 Les échos de l'application WhatsApp Business (coexistence) : ce que le lot du 2026-12-14 laisse ouvert
 
 `src/webhooks/echos-coexistence.ts` inscrit depuis le 2026-12-14 ce que le marchand tape dans son application. Restent :
