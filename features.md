@@ -3258,7 +3258,10 @@ scénario, comment importer des contacts.
   administrateur rouvre la fenêtre de Meta et y choisit le même compte et le même numéro ; Messaging Me reçoit une
   autorisation neuve (la carte le confirme), rien n'est effacé et le numéro reste branché (un autre numéro est refusé : un espace en pilote un seul). C'est
   le recours d'un espace relié avant la v4 de l'inscription, dont l'autorisation dure 60 jours (celle des espaces
-  reliés depuis n'expire pas), et de tout espace dont les envois s'arrêtent sur une erreur d'autorisation.
+  reliés depuis n'expire pas), et de tout espace dont les envois s'arrêtent sur une erreur d'autorisation. Pour un
+  numéro gardé dans l'application WhatsApp Business (2026-12-15), c'est la fenêtre qui garde l'application qui se
+  rouvre, et le numéro y reste ; renouveler ne fait plus oublier à Messaging Me que le numéro est dans l'application
+  quand Meta ne le redit pas.
 - ✅ **« Déconnecter le numéro »** (2026-10-10) : à côté de « Renouveler la connexion Meta », un administrateur retire
   pour de bon le numéro de l'espace, pour en connecter un autre. Une fenêtre dit d'abord ce qui part : les
   conversations de l'espace, effacées définitivement avec leurs messages (RCS compris) et leur analyse ; les campagnes

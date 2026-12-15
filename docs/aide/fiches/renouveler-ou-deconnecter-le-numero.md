@@ -1,7 +1,7 @@
 ---
 ecran: accueil
 source_section: Accueil (1re entrée du menu)
-source_empreinte: 30d6bd
+source_empreinte: fd2547
 ---
 # Renouveler la connexion Meta, ou déconnecter le numéro
 
@@ -11,7 +11,8 @@ expirée sans rien perdre, le second retire le numéro de l'espace, définitivem
 **Renouveler la connexion Meta.** Si vos envois s'arrêtent sur une erreur d'autorisation, un administrateur clique
 « Renouveler la connexion Meta » au bas de la carte du numéro : la fenêtre de Meta se rouvre, vous y choisissez le même
 compte et le même numéro, et Messaging Me reçoit une autorisation neuve (la carte le confirme). Rien n'est effacé, le
-numéro reste branché.
+numéro reste branché. Si vous gardez votre numéro dans l'application WhatsApp Business, la fenêtre qui se rouvre est
+celle qui garde l'application : votre numéro y reste.
 
 **Déconnecter le numéro.** Pour remplacer le numéro de l'espace par un autre, un administrateur clique « Déconnecter
 le numéro », à côté de « Renouveler la connexion Meta ». La fenêtre dit ce qui part, et il faut retaper le numéro pour

@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : le renouvellement en production, et le plugin 0.3.130 publié un jour après son annonce
+
+Le correctif du renouvellement (`e20d4ff8c`, entrée « renouveler la connexion Meta n'efface plus la coexistence ») est en
+production par le run 49544438247, sans migration : santé vérifiée, image construite sur `e20d4ff8c`. Un seul déploiement
+devait emporter ce correctif et le lot de la connexion (`42075e3c7`), dont le run attendait son approbation ; il avait été
+approuvé entre-temps, donc deux déploiements, l'un après l'autre. La CI de la console de `e20d4ff8c` est d'abord tombée
+sur l'e2e connue de la suggestion d'adresse (`todo.md`), sans lien avec le correctif, passée à la relance de son job.
+
+Correction de l'entrée du 2026-12-14 sur les textes des échos, qui écrit « c1162ddb4, plugin 0.3.130 » : la 0.3.130
+n'était PAS publiée. La CI de `c1162ddb4` est tombée sur `securite` (les exceptions d'audit expirées, que l'`overrides`
+limité à next de `83ce98a38` a remplacées ensuite) ; le script qui devait publier le plugin après une CI verte a donc
+abandonné, et plus rien ne portait le geste. Les installations sont restées sur la 0.3.129, dont la FAQ disait encore
+que ce qu'on tape dans l'application « n'apparaît pas encore dans Messaging Me ». Publiée le 2026-12-15 (run
+49568854724) : `c1162ddb4` était le seul commit à toucher `plugin/` depuis la 0.3.129, et l'étiquette `v0.3.130` du dépôt
+du plugin porte la phrase corrigée.
+
 ## 2026-12-15 : banc d'une journée de campagne, de la console et du plafond du worker
 
 Pour rendre la « ville Scaleway » plus juste, et garder des mesures auxquelles comparer un incident. Banc jetable à

@@ -5289,7 +5289,9 @@ l'écran et en Telegram, boucle de purge bornée. Restent :
   `agents-connaissance.spec.ts` « une adresse déjà saisie n'est JAMAIS écrasée ») : la CI front de `d8cf836d` est
   tombée dessus au passage et à sa nouvelle tentative, puis est passée à la relance ; la mesure locale donne 1 échec sur 40 (4 sur 40 le 2026-09-22, avant la garde du
   focus). La saisie se colle DERRIÈRE la suggestion. Code et test identiques depuis `4220dc42`, vert : défaut antérieur,
-  à corriger dans le composant, jamais en affaiblissant le test.
+  à corriger dans le composant, jamais en affaiblissant le test. Revenue le 2026-12-15 sur `e20d4ff8c`, qui ne touche
+  pas cet écran (run 49537748741, job web (1/2)) : deux échecs, nouvelle tentative comprise, même signature (le champ
+  valait `https://ganprevoyance.frhttps://autre-site.fr/page`), puis passée à la relance du seul job.
 - 🔴 **Julien : restreindre chaque code promo Stripe à ses produits** (décidé le 2026-10-07 : le code reste ouvert
   aux codes, sur la recharge comme sur le Pro). Le compte Stripe est partagé avec d'autres activités, et la recharge
   crédite le montant AVANT remise : un code sans restriction de produit donne du crédit gratuit, et le Pro gratuit.
