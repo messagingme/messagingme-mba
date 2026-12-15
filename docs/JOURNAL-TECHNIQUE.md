@@ -5,6 +5,70 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : banc d'une journée de campagne, de la console et du plafond du worker
+
+Pour rendre la « ville Scaleway » plus juste, et garder des mesures auxquelles comparer un incident. Banc jetable à
+Amsterdam, données synthétiques, `DRY_RUN`. Un faux modèle sur la machine des workers répond comme le Gateway (environ 3 s)
+et comme Anthropic pour l'analyse (environ 2,6 s). Les espaces sont en Entreprise. Base DB-DEV-M comme la production,
+puis DB-PRO2-XXS pour la dernière partie. Les workers tournent sur DEV1-M, avec le réglage de production sauf mention.
+
+**Une journée de campagne** (agent IA en répondeur, 10 % de réponses, campagnes de 600 destinataires à 80/min) :
+
+| Campagnes lancées ensemble | Envois | Débit global | Durée d'une campagne | Attente de `campaign-run` p95 |
+|---|---|---|---|---|
+| 6 | 3 600, 0 échec | 8,0/s | 448 s (idéal 450) | 0 s |
+| 12 | 7 200, 0 échec | 8,0/s | 775 à 808 s | 568 s |
+| 24 | 14 400, 0 échec | 8,0/s | 928 à 1 703 s | 1 431 s |
+
+- Le débit de la plateforme plafonne à 6 campagnes × leur rythme (8 envois/s ici) : c'est la constante de `campaign-run`
+  (6 à la fois), pas la machine. Au-delà, une campagne attend son tour, par tranches de 2 min.
+- Les accusés attendent 15 s en médiane et 28 à 30 s au p95 à tous les paliers. C'est le relevé de 30 s d'une file vide,
+  pas une charge.
+- Les entrants (`webhook`) n'attendent jamais. Les tours d'agent ne font aucune file : 2 534 tours, durée p50 3,2 s,
+  p95 7,4 s. Réception p95 74 à 87 ms, 0 erreur.
+- Analyse des conversations : 1 377 analyses en environ une heure, durée p95 5,5 s. À la fin, 17 402 conversations
+  attendaient encore leur balayage. L'analyse suit une journée de campagnes avec des heures de retard, sans rien bloquer.
+- Base pendant la journée : processeur moyen 40 %, max 74 %. Les sessions des workers attendent surtout l'écriture du
+  journal (`WALWrite`, `WalSync`).
+
+**Le plafond du worker sur DB-DEV-M** (accusés de 40 à 64 numéros à 80 messages/min, 2 entrants/s, objectif p95 120 s) :
+ni 16 ni 32 accusés à la fois ne tiennent 40 numéros. Le débit soutenu reste à 84 à 90 accusés/s (pointe 100 à 113), quel
+que soit le réglage. Dès 48 numéros, la réception de l'API refuse : 4 713 refus à 48 numéros, 17 347 à 64, p95 8 s.
+C'est la base qui limite, plus le worker (entrée du 2026-12-09 : 126/s tenus à 32 numéros).
+
+**Le même plafond sur DB-PRO2-XXS** :
+
+| Accusés à la fois | 32 numéros | 48 numéros | 64 numéros |
+|---|---|---|---|
+| 8 | tenu, p95 28 s, 111/s | tenu, p95 28 s, 173/s | tenu, p95 75 s, 176/s |
+| 16 | tenu, p95 29 s, 98/s | tenu, p95 29 s, 146/s | tenu, p95 22 s, 210/s (pointe 227) |
+
+Aucun palier n'a cassé, et la réception n'a rien refusé (p95 45 à 102 ms). Monter la base double le plafond. Avec 16 à la
+fois, 64 numéros à plein débit passent sans retard au-delà du relevé de 30 s. Le processeur du worker monte à 100 % par
+moments (moyenne 48 %) : il deviendrait la limite suivante.
+
+**La console** (API à 0,56 processeur et pool de 20 comme la production, DB-DEV-M, aucune campagne en même temps) :
+
+- Un écran ouvert seul : Accueil p95 779 ms. Les plus lentes sont `stats` (778 ms), `stats/templates` (684 ms) et
+  `stats/cost` (576 ms) ; les deux dernières appellent Meta, ici avec de fausses clés. Contacts filtrés p95 73 ms,
+  Inbox p95 141 ms (`conversations/counts`), export 78 ms.
+- Deux écrans par minute et par personne : jusqu'à 40 personnes, l'écran entier reste sous 1 s au p95 ; 80 personnes,
+  p95 1,7 s ; 160 personnes, p95 21 s, avec une copie de 1,12 processeur.
+- Une copie de l'API deux ou quatre fois plus grosse ne change rien : 80 personnes p95 1,3 s (1,12) et 4,8 s (2,24).
+  C'est la base qui limite : son processeur touche 98 %.
+- Les 429 à 160 personnes viennent du banc : 8 personnes partageaient chaque compte, donc le plafond de 300 requêtes/min
+  par utilisateur.
+- Déploiement en plein trafic (10 personnes) : la nouvelle copie répond en 24 s, le trafic bascule, l'ancienne s'arrête
+  30 s plus tard. 0 erreur, p95 jamais au-dessus de 712 ms. Le basculement était fait par le banc, pas par le routeur
+  de Scaleway.
+
+Ce que ça change pour la riposte : devant des accusés en retard ou des refus à la réception, monter la base passe avant
+toucher au worker ; une campagne qui « traîne » au-delà de 6 en même temps est la file `campaign-run`, pas une panne ;
+une console lente se règle par la base, pas par une copie plus grosse. Restent à mesurer : une machine de workers plus
+grosse, et les appels à HubSpot et Dynamics.
+
+Ressources supprimées et vérifiées par l'API ; coût environ 1,2 € HT. Relevés dans `docs/prive/bancs/2026-12-15-campagne/`.
+
 ## 2026-12-15 : la vitrine ne saute plus de niveau de titre
 
 L'audit OpenSEO signalait « Heading levels skip » sur 300 adresses (variantes `?ou=`, `?aide=`, `?demo=` comprises), et la
