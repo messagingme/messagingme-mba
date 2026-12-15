@@ -78,6 +78,8 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/chatbot-whatsapp/': '/en/whatsapp-chatbot/',
   // La page produit de l'API (lot 3) : dans Ressources, juste après la documentation développeurs.
   '/api-whatsapp-business/': '/en/whatsapp-business-api/',
+  // Les outils gratuits (2026-12-15) : lien wa.me, QR code et bulle, calculés dans le navigateur.
+  '/outils/lien-whatsapp/': '/en/tools/whatsapp-link/',
   // Le centre d'aide : ses deux langues viennent des fiches et de leur version anglaise (npm run vitrine:aide).
   ...jumellesAide(),
 };
