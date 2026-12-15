@@ -5,6 +5,24 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : le clic sur le bouton de lien d'un message rapide se compte dans Mes tableaux
+
+Demande de Julien : sur un bloc « message rapide » à bouton de lien, Mes tableaux ne proposait aucune mesure de clic. En
+WhatsApp, le bouton partait avec l'adresse saisie (`sendCtaUrl`), donc aucun clic ne remontait. En RCS, il passait déjà par
+`/r/`, mais `liensRcsDesNoeuds` ne lisait que les blocs `rcs_message`. Désormais, l'envoi WhatsApp fait passer l'adresse
+par `TraceurLiensRcs.tracerAdresse`, avec le jeton du contact. Le câblage ne monte qu'une instance de ce traceur, partagée
+avec le RCS : la même adresse prend donc le même code (`allocateRcs`). Les mesures lisent le lien sous `lien:0`, et la
+console le nomme par `lienTexte`.
+
+Trois exclusions, communes à l'envoi et à la mesure : une adresse saisie avec une variable, une page Calendly, une
+adresse non traçable. L'exécuteur pose `sansVariable` sur l'adresse SAISIE, avant de la remplir : une adresse remplie par
+un champ ne peut pas atteindre le traceur, ce qui ferait de notre domaine un redirecteur ouvert. Une page Calendly reçoit
+la marque de sa fiche AVANT le traçage, et reste hors redirection.
+
+Neuf mutations ont été vérifiées dans les deux sens. Une relecture indépendante n'a trouvé aucun rouge ; ses jaunes sont
+au `todo.md`. Déployé sans migration sur `47f4a39ab`, run 49568145324, révision relue dans `mba-worker`. L'essai réel
+au téléphone reste à faire.
+
 ## 2026-12-15 : le renouvellement en production, et le plugin 0.3.130 publié un jour après son annonce
 
 Le correctif du renouvellement (`e20d4ff8c`, entrée « renouveler la connexion Meta n'efface plus la coexistence ») est en
