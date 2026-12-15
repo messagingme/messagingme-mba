@@ -26,8 +26,9 @@ describe.skipIf(!url)('la dernière fenêtre de Meta sans retour', () => {
   const ligne = async (t: string, minutes: number, action: string) => {
     await pool.query(
       `insert into audit_log (tenant_id, action, target_kind, target_id, canal, at)
-       values ($1, $2, 'tenant', $1, 'console', now() - make_interval(mins => $3))`,
-      [t, action, minutes],
+       values ($1, $2, 'tenant', $4, 'console', now() - make_interval(mins => $3))`,
+      // L'identifiant deux fois : la même variable ne peut pas être à la fois un uuid et un texte (42P08 en CI).
+      [t, action, minutes, t],
     );
   };
 
