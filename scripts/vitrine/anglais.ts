@@ -28,6 +28,7 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/fonctionnalites/conversations-en-actions/': '/en/features/conversations-into-actions/',
   '/fonctionnalites/publicites-click-to-whatsapp/': '/en/features/click-to-whatsapp-ads/',
   '/fonctionnalites/pilotage-des-couts/': '/en/features/cost-control/',
+  '/fonctionnalites/inbox-partagee/': '/en/features/shared-inbox/',
   '/solutions/': '/en/solutions/',
   '/tarifs/': '/en/pricing/',
   // Le tunnel du numéro WhatsApp (2026-10-30) : ses deux langues viennent de `tunnel-textes.ts` (npm run vitrine:cas).

@@ -1,5 +1,13 @@
 # todo.md : backlog
 
+## 🟡 L'e-mail dans l'Inbox, en réception : promis par la vitrine (2026-12-15)
+
+La page `/fonctionnalites/inbox-partagee/` (et sa jumelle anglaise) présente l'Inbox comme recevant WhatsApp, RCS ET
+l'e-mail, dans un seul fil par client (décision de Julien : « on anticipe le fait qu'on intègre en A/R le mail »).
+Aujourd'hui l'e-mail ne fait que partir d'un bloc de scénario (`features.md`, § E-mail) : ni réception, ni réponse depuis
+l'Inbox. À construire : recevoir les réponses d'une boîte connectée, les rattacher au fil du contact, y répondre depuis
+l'Inbox. Tant que ce n'est pas fait, une démo ne montre pas l'e-mail dans l'Inbox.
+
 ## 🟡 La coupure d'une coexistence par Meta : ce que le lot du 2026-12-15 laisse ouvert
 
 `src/webhooks/coupures-coexistence.ts` délie et prévient depuis le 2026-12-15. Relecture du lot, jaunes laissés :
