@@ -21,7 +21,8 @@ sans `from` ni `contacts[].wa_id`, sans une ligne de journal. Mesuré sur la fen
   message du même expéditeur masqué est entré par le chemin normal et a créé sa fiche (BSUID, nom de profil).
 - **Rejeu** des 3 messages de p1xel par le vrai code (fiche, message, puis date d'origine remise pour la fenêtre de
   24 h), jamais par la file `webhook`, dont les automations (`new_contact`, mots-clés) ignorent le drapeau « déjà vu »
-  et enverraient des jours plus tard. Les 9 de l'autre espace attendent la décision de Julien.
+  et enverraient des jours plus tard. Puis, sur l'accord de Julien, les 9 de l'autre espace (2 expéditeurs, 2 fiches
+  créées, dates d'origine).
 - **Tests** : vus rouges sans le correctif (message absent, `to` au lieu de `recipient`), verts avec ; une relecture
   indépendante, aucun rouge ; auto-attaque sans trouvaille. Ce qui reste ouvert est au `todo.md`.
 
