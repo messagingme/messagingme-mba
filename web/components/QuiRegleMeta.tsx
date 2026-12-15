@@ -2,6 +2,7 @@
 
 import { ValidationConnexion, VALIDATION_BOUTON } from '@/components/ValidationConnexion';
 import { AideErreurMeta } from '@/components/AideErreurMeta';
+import { ContactPerdu } from '@/components/ContactPerdu';
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Bouton, classesBouton } from '@/components/Bouton';
@@ -580,6 +581,7 @@ function BoutonParLaLigne({ tenantId, api, surConnexion, surOccupe }: {
       {connexion.peutEtreBloquee && <p className="text-xs text-ink-500">{t(FENETRE_BLOQUEE.fr, FENETRE_BLOQUEE.en)}</p>}
       {connexion.error && <p className="text-sm text-danger" data-testid="carte-credit-wa-connecter-ligne-erreur">{connexion.error}</p>}
       <AideErreurMeta code={connexion.erreurMeta} />
+      <ContactPerdu connexion={connexion} />
     </div>
   );
 }

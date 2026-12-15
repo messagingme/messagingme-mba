@@ -2,6 +2,7 @@
 
 import { ValidationConnexion, VALIDATION_BOUTON } from '@/components/ValidationConnexion';
 import { AideErreurMeta } from '@/components/AideErreurMeta';
+import { ContactPerdu } from '@/components/ContactPerdu';
 import { useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
@@ -261,9 +262,13 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
    */
   const dernierRecuLe = useRef<string | null>(null);
   const codeAvantOuverture = useRef<string | null>(null);
-  const ouvrir = () => {
+  // Le code affiché avant l'ouverture n'est plus le bon : le prochain qui arrive le remplace. Aussi avant « Reprendre ».
+  const oublierCode = () => {
     codeAvantOuverture.current = dernierRecuLe.current;
     setCode(null);
+  };
+  const ouvrir = () => {
+    oublierCode();
     void connexion.connect(ligne ? { parLaLigne: true } : {});
   };
 
@@ -728,6 +733,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       {(erreur ?? connexion.error) && <p data-testid="erreur-connexion" className="mt-4 rounded-controle bg-danger-50 px-3 py-2 text-xs text-danger-700">{erreur ?? connexion.error}</p>}
       <ValidationConnexion visible={connexion.validation} />
       <AideErreurMeta code={connexion.erreurMeta} />
+      <ContactPerdu connexion={connexion} avantDeReprendre={oublierCode} />
     </>
   );
 }

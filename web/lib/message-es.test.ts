@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lireErreurEs, lireMessageEs, retenirMessageEs } from './message-es';
+import { issueSansCode, lireErreurEs, lireFermetureEs, lireMessageEs, retenirMessageEs } from './message-es';
 
 const FB = 'https://www.facebook.com';
 const msg = (event: string, data: Record<string, unknown>) => JSON.stringify({ type: 'WA_EMBEDDED_SIGNUP', event, data });
@@ -67,5 +67,31 @@ describe('lireErreurEs : l’erreur que la fenêtre de Meta rend en se fermant (
     expect(lireErreurEs(FB, msg('FINISH', { error_id: '2388386', waba_id: 'w1' }))).toBeNull();
     expect(lireErreurEs(FB, msg('CANCEL', { error_id: 'pas un code' }))).toBeNull();
     expect(lireErreurEs(FB, '{pas du json')).toBeNull();
+  });
+});
+
+describe('lireFermetureEs : Meta annonce que la fenêtre se ferme (CANCEL)', () => {
+  it('🔴 une fermeture, avec ou sans erreur, en texte ou en objet', () => {
+    expect(lireFermetureEs(FB, msg('CANCEL', { current_step: 'PHONE_NUMBER_SETUP' }))).toBe(true);
+    expect(lireFermetureEs(FB, msg('CANCEL', { error_id: '2388386' }))).toBe(true);
+    expect(lireFermetureEs('https://business.facebook.com', { type: 'WA_EMBEDDED_SIGNUP', event: 'CANCEL' })).toBe(true);
+  });
+
+  it('🔴 une autre origine, un autre événement, un autre type, du JSON illisible : non', () => {
+    expect(lireFermetureEs('https://evilfacebook.com', msg('CANCEL', {}))).toBe(false);
+    expect(lireFermetureEs(FB, msg('FINISH', { waba_id: 'w1' }))).toBe(false);
+    expect(lireFermetureEs(FB, JSON.stringify({ type: 'AUTRE', event: 'CANCEL' }))).toBe(false);
+    expect(lireFermetureEs(FB, '{pas du json')).toBe(false);
+  });
+});
+
+describe('issueSansCode : ce que la console dit quand la fenêtre rend sans code', () => {
+  it('🔴 Meta n’a rien annoncé : le contact est perdu (la fenêtre a pu continuer sans la console), jamais « annulée »', () => {
+    expect(issueSansCode({ erreur: null, fermetureAnnoncee: false })).toBe('contact_perdu');
+  });
+
+  it('Meta a annoncé une fermeture : annulée ; avec une erreur : l’erreur', () => {
+    expect(issueSansCode({ erreur: null, fermetureAnnoncee: true })).toBe('annulee');
+    expect(issueSansCode({ erreur: '2388386', fermetureAnnoncee: true })).toBe('erreur');
   });
 });

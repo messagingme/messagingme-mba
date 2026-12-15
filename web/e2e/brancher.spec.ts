@@ -306,6 +306,36 @@ test('🔴 la fenêtre de Meta fermée sur l’erreur #2388386 : la page dit la 
   await expect(aide.locator('li')).toHaveCount(3);
 });
 
+// Le SDK rend une réponse vide sans que Meta annonce de fermeture (le lien coupé par une page de Meta, 2026-12-15), puis,
+// à la seconde ouverture, le code.
+const SDK_CONTACT_PERDU = 'window.__ouvertures=0;window.FB={init:function(){},login:function(cb,o){window.__ouvertures++;window.__optionsFb=o;var n=window.__ouvertures;setTimeout(function(){cb(n===1?{}:{authResponse:{code:"code-e2e"}})},10)}};';
+const SDK_ANNULE = 'window.FB={init:function(){},login:function(cb){window.dispatchEvent(new MessageEvent("message",{origin:"https://www.facebook.com",data:JSON.stringify({type:"WA_EMBEDDED_SIGNUP",event:"CANCEL",data:{current_step:"PHONE_NUMBER_SETUP"}})}));setTimeout(function(){cb({})},50)}};';
+
+test('🔴 la fenêtre de Meta rend sans code et sans annonce : la page dit de reprendre, jamais « annulée », et Reprendre finit la connexion', async ({ page }) => {
+  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_CONTACT_PERDU }));
+  const s = await simuler(page);
+  await page.goto(`/brancher#${jeton('fourni')}`);
+  await page.getByTestId('obtenir-numero').click();
+  await page.getByTestId('ouvrir-fenetre-meta').click();
+  await expect(page.getByTestId('contact-perdu')).toContainText('Reprendre la connexion', { timeout: 10_000 });
+  await expect(page.getByTestId('erreur-connexion')).toHaveCount(0);
+  await page.getByTestId('reprendre-connexion').click();
+  await expect.poll(() => s.fins.length, { timeout: 15_000 }).toBe(1);
+  expect(s.fins[0]).toEqual({ code: 'code-e2e' });
+  await expect(page.getByTestId('contact-perdu')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __ouvertures: number }).__ouvertures)).toBe(2);
+});
+
+test('la fenêtre de Meta fermée par le client (Meta l’annonce) : « annulée », sans proposer de reprendre', async ({ page }) => {
+  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_ANNULE }));
+  await simuler(page);
+  await page.goto(`/brancher#${jeton('fourni')}`);
+  await page.getByTestId('obtenir-numero').click();
+  await page.getByTestId('ouvrir-fenetre-meta').click();
+  await expect(page.getByTestId('erreur-connexion')).toContainText('annulée', { timeout: 10_000 });
+  await expect(page.getByTestId('contact-perdu')).toHaveCount(0);
+});
+
 test('🔴 la fenêtre de Meta fermée sur un succès : la page dit la validation de la connexion le temps que le serveur finisse', async ({ page }) => {
   await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_QUI_RETIENT }));
   const s = await simuler(page);

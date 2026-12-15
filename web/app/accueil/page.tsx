@@ -3,6 +3,7 @@
 import { ValidationConnexion } from '@/components/ValidationConnexion';
 import { ETAPES_CHEZ_META, META_N_A_PAS_TOUT_ACCEPTE } from '@/lib/partage/gestes-numero';
 import { AideErreurMeta } from '@/components/AideErreurMeta';
+import { ContactPerdu } from '@/components/ContactPerdu';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
@@ -1198,6 +1199,7 @@ function ConnexionMetaDuNumero({ connexion, tenantId, est360, onDeconnecte }: {
       {connexion.error && <p data-testid="renouveler-erreur" className="mt-2 rounded-controle bg-danger-50 px-3 py-2 text-xs text-danger-700">{connexion.error}</p>}
       <ValidationConnexion visible={connexion.validation} />
       <AideErreurMeta code={connexion.erreurMeta} />
+      <ContactPerdu connexion={connexion} />
       {confirmer && (
         <ConfirmationDeconnexion
           tenantId={tenantId}

@@ -1185,6 +1185,18 @@ disparaissait sur un rechargement raté, liste figée sur le segment appliqué, 
 - **Outils Claude** : lister les segments et cibler par un segment dans `find_contacts` et `prepare_campaign` (les quatre
   routes sont en `aFaire('B10')` dans `tests/parite/adresses.ts`).
 
+## 🟡 La fenêtre de Meta qui perd le contact (« Reprendre la connexion ») : la relecture (2026-12-15, aucun rouge)
+
+À reprendre avec C (la fenêtre ouverte par nous, retour sur notre domaine), qui retouche les mêmes fichiers.
+
+- Un refus ou une fermeture du dialogue Facebook AVANT l'écran Embedded Signup n'envoie aucun `WA_EMBEDDED_SIGNUP` : il
+  tombe en « contact perdu » au lieu d'« annulée ». Le troisième paragraphe de `ContactPerdu` le couvre, le titre
+  trompe.
+- `contactPerdu` n'est remis à zéro que par `connect` : dans `ParcoursNumero`, « Remplacer », « Abandonner » ou un
+  changement de choix laissent l'encadré, et « Reprendre » rejoue les options d'avant sur un contexte changé.
+- e2e : rien sur « callback puis annonce `CANCEL` » (seul l'ordre inverse est couvert), ni sur la coexistence, la
+  fenêtre du partenaire, l'Accueil et `QuiRegleMeta`.
+
 ## Les jaunes de la relecture de « A cliqué sur le lien » (2026-12-01)
 
 Aucun rouge n'est resté : les trois trouvés ont été corrigés dans le lot (l'analyse de fenêtre qui croyait qu'un clic

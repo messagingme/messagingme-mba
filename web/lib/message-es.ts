@@ -67,6 +67,40 @@ export function lireErreurEs(origine: unknown, donnees: unknown): ErreurEs | nul
 }
 
 /**
+ * META ANNONCE QUE SA FENÊTRE SE FERME (`CANCEL`), avec ou sans erreur. Sans cette annonce, une réponse de `FB.login`
+ * sans code ne veut pas dire « annulée » : voir `issueSansCode`. Ne lève jamais (données arbitraires).
+ */
+export function lireFermetureEs(origine: unknown, donnees: unknown): boolean {
+  if (typeof origine !== 'string' || !FB_ORIGIN.test(origine)) return false;
+  let d: unknown;
+  try {
+    d = typeof donnees === 'string' ? JSON.parse(donnees) : donnees;
+  } catch {
+    return false;
+  }
+  if (typeof d !== 'object' || d === null) return false;
+  const brut = d as { type?: unknown; event?: unknown };
+  return brut.type === 'WA_EMBEDDED_SIGNUP' && brut.event === 'CANCEL';
+}
+
+/**
+ * 🔴 CE QUE VEUT DIRE UNE RÉPONSE SANS CODE (2026-12-15, retour d'un utilisateur de Claude Code). Le SDK de Facebook
+ * rend sa réponse dès qu'il voit la fenêtre fermée (`_popupMonitor`). Or une page de Meta servie avec
+ * `cross-origin-opener-policy: same-origin-allow-popups` coupe le lien entre la fenêtre et la page qui l'a ouverte, et la
+ * page la voit alors « fermée » alors qu'elle est encore ouverte (mesuré dans Chromium sur `business.facebook.com`) : le
+ * SDK rend une réponse vide, le client finit son parcours, et ni le code ni les identifiants n'ont plus de chemin vers
+ * nous. Il disait « annulée » et le client recommençait après avoir redémarré son navigateur.
+ * - `erreur` : Meta a fermé sur une erreur qu'elle a nommée (`AideErreurMeta`).
+ * - `annulee` : Meta a annoncé la fermeture, le client a abandonné.
+ * - `contact_perdu` : rien d'annoncé. La fenêtre a pu continuer sans nous : la console propose de reprendre, et Meta,
+ *   qui reconnaît ce qui est déjà fait, ne redemande que la confirmation.
+ */
+export function issueSansCode(i: { erreur: string | null; fermetureAnnoncee: boolean }): 'erreur' | 'annulee' | 'contact_perdu' {
+  if (i.erreur !== null) return 'erreur';
+  return i.fermetureAnnoncee ? 'annulee' : 'contact_perdu';
+}
+
+/**
  * Ce que l'écoute garde quand un nouveau message arrive : le dernier, SAUF un compte seul qui écraserait le couple
  * compte et numéro déjà capturé pour le même compte. Le chemin avec numéro reste ainsi exact, quoi que la fenêtre
  * envoie après sa fin.

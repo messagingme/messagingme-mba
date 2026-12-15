@@ -5,7 +5,7 @@ import type { EsConfig } from '@/lib/api';
 import type { ApiConnexionNumero } from '@/lib/api/connexion-numero';
 import { ouvrirFenetreMeta, prechargerFbSdk } from '@/lib/fb-sdk';
 import { DELAI_FENETRE_BLOQUEE_MS, optionsFenetreMeta } from '@/lib/fenetre-meta';
-import { lireErreurEs, lireMessageEs, retenirMessageEs, type MessageEs } from '@/lib/message-es';
+import { issueSansCode, lireErreurEs, lireFermetureEs, lireMessageEs, retenirMessageEs, type MessageEs } from '@/lib/message-es';
 import { useT } from '@/lib/i18n';
 
 /**
@@ -42,6 +42,14 @@ export interface ConnexionNumero {
    * 2026-11-16 : « la fenêtre précédente est restée super longtemps »).
    */
   validation: boolean;
+  /**
+   * La fenêtre a rendu sans code et sans que Meta annonce de fermeture (`issueSansCode`) : elle a pu perdre le contact
+   * avec la page et continuer sans elle. La page dit de la terminer puis de reprendre (`ContactPerdu`), au lieu de
+   * « annulée » (retour d'un utilisateur de Claude Code, 2026-12-15).
+   */
+  contactPerdu: boolean;
+  /** Rouvre la fenêtre de Meta avec les options de la dernière ouverture (coexistence, fenêtre du partenaire). */
+  reprendre(): void;
   /**
    * Ouvre la fenêtre de Meta. `coexistence` : le numéro reste dans l'application WhatsApp Business (plan 2026-10-24,
    * `optionsFenetreMeta`) ; `parLaLigne` : la fenêtre du partenaire (lot E du Crédit WhatsApp), avec l'identifiant de sa
@@ -82,6 +90,11 @@ export function useConnexionNumero(
   const [validation, setValidation] = useState(false);
   // L'erreur annoncée par la fenêtre à sa fermeture : elle arrive par postMessage, avant le callback de FB.login.
   const erreurRef = useRef<string | null>(null);
+  // Meta a annoncé la fermeture de sa fenêtre (`CANCEL`) : sans cette annonce, une réponse sans code est un contact perdu.
+  const fermetureRef = useRef(false);
+  const [contactPerdu, setContactPerdu] = useState(false);
+  // Les options de la dernière ouverture, que « Reprendre » rejoue.
+  const optionsRef = useRef<{ coexistence?: boolean; parLaLigne?: boolean }>({});
   // waba_id / phone_number_id arrivent par postMessage, PAS par le callback FB.login -> stash dans une ref. Le
   // compte peut arriver SEUL : la fenêtre finie sans numéro (lot 3b, `lireMessageEs`).
   const idsRef = useRef<MessageEs | undefined>(undefined);
@@ -131,6 +144,7 @@ export function useConnexionNumero(
       // en chaîne OU en nombre (Meta n'est pas constant) -> plus de « popup n'a rien renvoyé » à tort.
       const erreurLue = lireErreurEs(e.origin, e.data);
       if (erreurLue) erreurRef.current = erreurLue.code;
+      if (lireFermetureEs(e.origin, e.data)) fermetureRef.current = true;
       const lu = lireMessageEs(e.origin, e.data);
       if (!lu) return;
       idsRef.current = retenirMessageEs(idsRef.current, lu);
@@ -150,10 +164,13 @@ export function useConnexionNumero(
       setError(t('La connexion sans carte chez Meta n’est pas encore ouverte : rechargez la page.', 'Connecting without a card at Meta is not open yet: reload the page.'));
       return;
     }
+    optionsRef.current = o;
     setBusy(true);
     setError(null);
     setErreurMeta(null);
+    setContactPerdu(false);
     erreurRef.current = null;
+    fermetureRef.current = false;
     idsRef.current = undefined;
     try {
       await ouvrirFenetreMeta(cfg.appId, cfg.graphVersion, t, () => window.FB!.login(
@@ -162,9 +179,11 @@ export function useConnexionNumero(
             try {
               const code = resp?.authResponse?.code;
               if (typeof code !== 'string' || code === '') {
-                // La fermeture d'une erreur arrive un peu après le callback : on lui laisse une seconde.
-                const erreurLue = await waitFor(() => erreurRef.current ?? undefined, 1000);
-                setErreurMeta(erreurLue ?? null);
+                // L'annonce de la fermeture (et son erreur) arrive un peu après le callback : on lui laisse une seconde.
+                await waitFor(() => (erreurRef.current !== null || fermetureRef.current ? true : undefined), 1000);
+                const issue = issueSansCode({ erreur: erreurRef.current, fermetureAnnoncee: fermetureRef.current });
+                if (issue === 'contact_perdu') { setContactPerdu(true); return; }
+                setErreurMeta(erreurRef.current);
                 setError(t('Connexion Meta annulée ou refusée.', 'Meta connection cancelled or denied.'));
                 return;
               }
@@ -197,5 +216,7 @@ export function useConnexionNumero(
     }
   }
 
-  return { cfg, busy, peutEtreBloquee, error, erreurMeta, validation, connect };
+  const reprendre = () => { void connect(optionsRef.current); };
+
+  return { cfg, busy, peutEtreBloquee, error, erreurMeta, validation, contactPerdu, reprendre, connect };
 }
