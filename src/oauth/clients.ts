@@ -42,6 +42,29 @@ export const CLIENTS_OAUTH: readonly ClientOauth[] = [
   },
 ];
 
+/**
+ * Les domaines d'OpenAI : ChatGPT et Codex s'y présentent, par la fiche d'identité de leur `client_id` ou par leur adresse
+ * de retour. Un client d'OpenAI reçoit le catalogue sans vente (`src/mcp/vente.ts`). Se faire passer pour lui ne fait que
+ * se retirer des outils : rien à prouver de plus.
+ */
+const DOMAINES_OPENAI = ['openai.com', 'chatgpt.com'] as const;
+
+/**
+ * Le client d'une autorisation est-il ChatGPT ou Codex ? L'hôte de sa fiche ou de son retour (domaine ou sous-domaine), ou
+ * le nom qu'il a déclaré en s'enregistrant : Codex en ligne de commande s'enregistre avec un retour en boucle locale.
+ */
+export function estClientOpenai(client: { id: string; hote: string | null; nom?: string | null }): boolean {
+  const deDomaine = (hote: string): boolean => DOMAINES_OPENAI.some((d) => hote === d || hote.endsWith(`.${d}`));
+  if (client.hote !== null && deDomaine(client.hote.toLowerCase())) return true;
+  if (client.nom != null && /\b(chatgpt|codex|openai)\b/i.test(client.nom)) return true;
+  if (!client.id.startsWith('https://')) return false;
+  try {
+    return deDomaine(new URL(client.id).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 /** Le client ÉPINGLÉ de cet identifiant, ou `null` : égalité exacte, aucune normalisation. */
 export function clientConnu(id: string): ClientOauth | null {
   return CLIENTS_OAUTH.find((c) => c.id === id) ?? null;

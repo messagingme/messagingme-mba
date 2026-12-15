@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { estClientOpenai } from '../oauth/clients';
 import type { PreHandler } from '../auth/middleware';
 import { traiterMessage, erreurDeParsing, lotRefuse, VERSION_PROTOCOLE, type ContexteMcp } from '../mcp/serveur';
 import { OUTILS, type DepsMcp } from '../mcp/outils';
@@ -55,7 +56,11 @@ export function registerMcp(app: FastifyInstance, deps: DepsMcp, prehandlers: Pr
     // 🔴 Les appels MCP d'un espace partagent un seul budget de connexions (`src/db/budget-requete.ts`, incident 18) :
     // Claude lance plusieurs outils en parallèle, et un budget par appel laissait une session prendre tout le pool.
     rattacherAuBudgetDeLEspace(tenantId);
-    const ctx: ContexteMcp = { tenantId, scopes: req.apiScopes ?? [], personne: req.apiPersonne ?? null, acces: cleIdDe(req) };
+    const client = req.apiClientOauth ?? null;
+    const ctx: ContexteMcp = {
+      tenantId, scopes: req.apiScopes ?? [], personne: req.apiPersonne ?? null, acces: cleIdDe(req),
+      sansVente: client !== null && estClientOpenai(client),
+    };
 
     // Un message par requête, donc une unité : c'est le refus du lot JSON-RPC, plus bas, qui rend ce compte honnête.
     if (!await compterOuRefuser(usage, req, reply, 'mcp.call')) return reply;

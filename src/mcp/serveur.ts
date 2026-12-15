@@ -7,6 +7,7 @@ import { FiltreContactInvalide } from '../crm/contact-filters';
 import { BlocsMcp, type CodeRefus, type PrecisionsRefus } from './saisie';
 import { adresseEcran } from './ecran';
 import { tenter } from '../lib/tenter';
+import { refusSansVente, sansLienDeVente, varianteSansVente } from './vente';
 
 /**
  * Le transport MCP : du JSON-RPC 2.0 sur un seul POST, sans état.
@@ -66,6 +67,12 @@ export interface ContexteMcp {
    * mêmes outils sur le même chemin, au nom de l'admin dont la séance est ouverte (`acces` vaut alors `csm:<séance>`).
    */
   via?: 'mcp' | 'csm';
+  /**
+   * Un client d'OpenAI (ChatGPT, Codex, `estClientOpenai`) : le catalogue sans vente (`src/mcp/vente.ts`), sans les outils
+   * qui vendent, avec la page des tarifs à la place de l'Offre de la console. Absent : le catalogue entier (Claude, une clé,
+   * le CSM de la console).
+   */
+  sansVente?: boolean;
 }
 
 function ok(id: string | number, result: unknown): ReponseRpc {
@@ -80,8 +87,10 @@ function ko(id: string | number, code: number, message: string): ReponseRpc {
  * que la spécification 2025-06-18 le lit en premier, l'annotation n'étant que son repli. La description et le schéma
  * sont ceux de l'instance quand l'outil les ajuste (`selonInstance`).
  */
-function descriptionOutil(o: OutilMcp, deps: DepsMcp): Record<string, unknown> {
-  const { description, entree } = o.selonInstance?.(deps) ?? o;
+function descriptionOutil(o: OutilMcp, deps: DepsMcp, sansVente: boolean): Record<string, unknown> {
+  const brut = o.selonInstance?.(deps) ?? o;
+  // Sans vente (un client d'OpenAI) : les modes payants de la connexion du numéro ne s'annoncent pas (`src/mcp/vente.ts`).
+  const { description, entree } = sansVente ? varianteSansVente(o.nom, brut) : brut;
   // `additionalProperties: false` pour TOUT outil : `tools/call` refuse une clé hors schéma (`refusDesClesInconnues`),
   // et une borne appliquée s'annonce.
   // `destructiveHint: false` DIT sur chaque lecture : l'annuaire de plugins d'OpenAI exige les trois indices en booléens
@@ -115,6 +124,11 @@ export function refusDesClesInconnues(
  * résultat avec `isError: true` (« lis pourquoi et change de plan »).
  */
 export async function traiterMessage(deps: DepsMcp, ctx: ContexteMcp, message: unknown): Promise<ReponseRpc> {
+  const reponse = await traiterMessageBrut(deps, ctx, message);
+  return ctx.sansVente === true ? sansLienDeVente(reponse) : reponse;
+}
+
+async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unknown): Promise<ReponseRpc> {
   if (typeof message !== 'object' || message === null || Array.isArray(message)) {
     return ko(0, ERREUR.REQUETE_INVALIDE, 'message JSON-RPC attendu');
   }
@@ -146,7 +160,7 @@ export async function traiterMessage(deps: DepsMcp, ctx: ContexteMcp, message: u
     case 'tools/list':
       // Un outil hors des scopes de la clé n'est même pas listé, ni un outil qui exige une personne derrière une clé :
       // la liste dit exactement ce que cet appel permet.
-      return ok(id, { tools: outilsPour(ctx).map((o) => descriptionOutil(o, deps)) });
+      return ok(id, { tools: outilsPour(ctx).map((o) => descriptionOutil(o, deps, ctx.sansVente === true)) });
     case 'tools/call': {
       const params = (m.params ?? {}) as { name?: unknown; arguments?: unknown };
       const nom = typeof params.name === 'string' ? params.name : '';
@@ -164,9 +178,12 @@ export async function traiterMessage(deps: DepsMcp, ctx: ContexteMcp, message: u
       // APRÈS le `then` : il attrape aussi une exception du formateur (une date illisible), que le second argument de
       // `then` laisserait passer (jaune 7 de la relecture de la livraison A).
       // Le lot 6 (B2b) y ajoute la suite du numéro à la fin prévue du Pro, sur le même modèle.
+      // Sans vente (un client d'OpenAI) : le rappel du numéro dit de régler dans la console, et la suite du numéro à la fin
+      // du Pro, qui est un choix payant, n'est pas rappelée.
+      const sansVente = ctx.sansVente === true;
       const rappels = (await Promise.all([
-        deps.numero.abonnement(ctx.tenantId).then(rappelDeLAbonnement).catch(() => null),
-        deps.numero.suiteDuPro(ctx.tenantId).then(rappelDeLaSuiteDuPro).catch(() => null),
+        deps.numero.abonnement(ctx.tenantId).then((a) => rappelDeLAbonnement(a, sansVente)).catch(() => null),
+        sansVente ? null : deps.numero.suiteDuPro(ctx.tenantId).then(rappelDeLaSuiteDuPro).catch(() => null),
       ])).filter((r): r is string => r !== null);
       const blocsRappels = rappels.map((r) => ({ type: 'text', text: r }));
       const blocs = (texte: string) => [{ type: 'text', text: texte }, ...blocsRappels];
@@ -179,6 +196,9 @@ export async function traiterMessage(deps: DepsMcp, ctx: ContexteMcp, message: u
         const r = corpsRefusFonction(outil.fonction);
         return refuser(r.error, 'plan_required', { cause: r.code, action: r.upgradeUrl });
       }
+      // Sans vente (un client d'OpenAI) : un mode qui ouvrirait une page de paiement est refusé, avant tout.
+      const refusVente = sansVente ? refusSansVente(outil.nom, args) : null;
+      if (refusVente !== null) return refuser(refusVente, 'unsupported');
       // La filière application (2026-10-22) : un outil qui n'y a pas de sens reste listé, et refuse en proposant l'API.
       const sansObjet = sansObjetSurApplication(outil.nom);
       if (sansObjet !== undefined && (await deps.application.filiere(ctx.tenantId)) === 'application') {

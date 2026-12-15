@@ -13,6 +13,8 @@ import { commandeLue, monterReprise, page } from './reprise-faux';
 import { nomsConnusDuCsm } from './csm-noms';
 import { CATALOGUE } from '../src/csm/catalogue';
 import { metadonneesServeur } from '../src/oauth/metadonnees';
+import { OUTILS_QUI_VENDENT } from '../src/mcp/vente';
+import { SKILLS_HORS_OPENAI } from '../scripts/plugin/zip-openai';
 
 /**
  * LE PLUGIN CLAUDE CODE (lot 10), tel qu'il part dans `messagingme/messagingme-plugin` : ce dossier est copié tel
@@ -271,7 +273,7 @@ describe('l’annuaire de plugins d’OpenAI (ChatGPT, Codex) : `.codex-plugin/p
       displayName: string; shortDescription: string; longDescription: string; capabilities: string[]; defaultPrompt: string[];
     };
     extensions: { 'com.openai': {
-      onboardingSkill: string; review: { test_cases: { positive: Cas[]; negative: Cas[] } };
+      onboardingSkill?: string; review: { commerce: boolean; commerce_description: string; test_cases: { positive: Cas[]; negative: Cas[] } };
       publication: { translations: Record<string, { subtitle: string; description: string }> };
     } };
   }>('.codex-plugin/plugin.json');
@@ -298,7 +300,6 @@ describe('l’annuaire de plugins d’OpenAI (ChatGPT, Codex) : `.codex-plugin/p
     expect(i.termsOfServiceURL).toBe(claude().termsOfServiceUrl);
     for (const c of ['websiteURL', 'supportURL', 'privacyPolicyURL', 'termsOfServiceURL']) expect(i[c], c).toMatch(/^https:\/\/[a-z.]+\//);
     for (const c of ['logo', 'logoDark', 'composerIcon', 'composerIconDark']) expect(existsSync(resolve(PLUGIN, i[c]!)), c).toBe(true);
-    expect(existsSync(resolve(PLUGIN, codex().extensions['com.openai'].onboardingSkill))).toBe(true);
     for (const [langue, t] of Object.entries(codex().extensions['com.openai'].publication.translations)) {
       expect(n(t.subtitle), langue).toBeLessThanOrEqual(30);
       expect(t.subtitle, langue).not.toContain('\n');
@@ -318,6 +319,28 @@ describe('l’annuaire de plugins d’OpenAI (ChatGPT, Codex) : `.codex-plugin/p
     for (const c of negative) expect(c.description.length, c.prompt).toBeGreaterThan(40);
     // Les accès des relecteurs passent par le formulaire du portail, jamais par le paquet (refusés à l'envoi).
     expect(JSON.stringify(codex())).not.toMatch(/test_credentials|reviewer_instructions/);
+  });
+
+  it('🔴 rien ne se vend chez OpenAI : les skills du ZIP ne nomment aucun outil qui vend ni aucun prix, et le manifeste le déclare', () => {
+    // Règle 5.1 de l'annuaire d'OpenAI (plan 2026-12-15-openai-sans-vente) : le serveur retire ces outils aux clients d'OpenAI
+    // (`src/mcp/vente.ts`), le ZIP retire les skills qui affichent les offres (`scripts/plugin/zip-openai.ts`).
+    const livrees = SKILLS.filter((s) => !(SKILLS_HORS_OPENAI as readonly string[]).includes(s.nom));
+    expect(livrees.length).toBeGreaterThan(0);
+    for (const s of SKILLS_HORS_OPENAI) expect(SKILLS.map((x) => x.nom), s).toContain(s);
+    const fichiers = (dossier: string): string[] => readdirSync(dossier, { withFileTypes: true })
+      .flatMap((e) => (e.isDirectory() ? fichiers(resolve(dossier, e.name)) : [resolve(dossier, e.name)]));
+    for (const s of livrees) {
+      for (const f of fichiers(resolve(PLUGIN, 'skills', s.nom))) {
+        const texte = readFileSync(f, 'utf8');
+        for (const outil of OUTILS_QUI_VENDENT) expect(texte, `${s.nom} nomme ${outil}`).not.toContain(outil);
+        expect(texte, `${s.nom} : un prix`).not.toMatch(/€|\d\s?EUR\b/);
+      }
+    }
+    // La skill d'accueil, si elle revient, doit être livrée.
+    const accueil = codex().extensions['com.openai'].onboardingSkill;
+    if (accueil !== undefined) expect(livrees.map((s) => `./skills/${s.nom}/SKILL.md`)).toContain(accueil);
+    expect(codex().extensions['com.openai'].review.commerce).toBe(false);
+    expect(codex().extensions['com.openai'].review.commerce_description).toMatch(/sells nothing/);
   });
 
   it('le paquet reste éligible : aucun crochet ni application, des skills aux noms et descriptions dans les bornes', () => {

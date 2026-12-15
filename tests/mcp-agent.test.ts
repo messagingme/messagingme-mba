@@ -119,7 +119,7 @@ class FaussesCles implements ApiKeyLookup {
 /** Trois jetons : l'admin de t1 en lecture et écriture, le même en lecture seule, et l'admin d'un autre espace. */
 class FauxJetons implements AccesOauthLookup {
   async resoudreAcces(empreinte: string): Promise<AccesOauthResolu | null> {
-    const base = { autorisationId: 'a1', userId: PERSONNE, valide: true, tenantStatus: 'active', horsOffre: null };
+    const base = { autorisationId: 'a1', userId: PERSONNE, valide: true, tenantStatus: 'active', horsOffre: null, client: { id: 'https://claude.ai/oauth/claude-code-client-metadata', hote: null, nom: null } };
     if (empreinte === JETON.empreinte) return { ...base, tenantId: 't1', scopes: ['mcp:read', 'mcp:write'] };
     if (empreinte === JETON_LECTURE.empreinte) return { ...base, tenantId: 't1', scopes: ['mcp:read'] };
     if (empreinte === JETON_T2.empreinte) return { ...base, tenantId: 't2', scopes: ['mcp:read', 'mcp:write'] };

@@ -1,4 +1,5 @@
 import { ficheOutilMcp, MAX_MESSAGES_MCP as LIMITE_MESSAGES_MCP, type ScopeMcp } from '../../web/lib/partage/catalogue-mcp';
+import { OUTILS_DE_VENTE } from './vente';
 import type { ConversationSummary, ConversationMessage, ListConversationsOptions, ControlOwner } from '../inbox/store.pg';
 import { RECHERCHE_CONVERSATIONS_MAX } from '../inbox/store.pg';
 import type { InboxDep } from '../http/inbox';
@@ -1741,8 +1742,10 @@ export const OUTILS: OutilMcp[] = [
  * quand il n'en a pas (une clé d'API). `tools/list` et `tools/call` passent par ici tous les deux : un outil écarté
  * n'est pas listé, et son appel est refusé comme celui d'un outil qui n'existe pas.
  */
-export function outilsPour(ctx: { scopes: readonly string[]; personne: PersonneMcp | null }): OutilMcp[] {
-  return OUTILS.filter((o) => ctx.scopes.includes(o.scope) && (o.exigePersonne !== true || ctx.personne != null));
+export function outilsPour(ctx: { scopes: readonly string[]; personne: PersonneMcp | null; sansVente?: boolean }): OutilMcp[] {
+  return OUTILS.filter((o) => ctx.scopes.includes(o.scope) && (o.exigePersonne !== true || ctx.personne != null)
+    // Un client d'OpenAI ne voit pas les outils qui vendent (`src/mcp/vente.ts`).
+    && !(ctx.sansVente === true && OUTILS_DE_VENTE.has(o.nom)));
 }
 
 /**

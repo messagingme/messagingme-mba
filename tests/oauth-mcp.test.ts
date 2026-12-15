@@ -12,6 +12,7 @@ import { contactsV1Muets } from './aide/contacts-v1';
 import { jamaisDesabonne } from './consentement';
 import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpPublicitesInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpEtiquettesInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { filiereApiSeule, aucunPremierMessage } from './gardes';
+import { OUTILS_DE_VENTE } from '../src/mcp/vente';
 
 /**
  * `/mcp` ET L'OAUTH (tâche 5 du plan `2026-10-03-oauth-mcp.md`).
@@ -28,6 +29,8 @@ const API = 'api.exemple.test';
 const CLE = cleApiDeTest('oauth_mcp');
 const JETON = nouveauJeton(PREFIXE_ACCES);
 const JETON_SUSPENDU = nouveauJeton(PREFIXE_ACCES);
+/** Un jeton de ChatGPT : sa fiche d'identité et son retour chez OpenAI (plan 2026-12-15-openai-sans-vente). */
+const JETON_OPENAI = nouveauJeton(PREFIXE_ACCES);
 
 class FaussesCles implements ApiKeyLookup {
   async findActiveByHash(hash: string) {
@@ -38,9 +41,10 @@ class FaussesCles implements ApiKeyLookup {
 
 class FauxJetons implements AccesOauthLookup {
   async resoudreAcces(empreinte: string): Promise<AccesOauthResolu | null> {
-    const base = { autorisationId: 'a1', tenantId: 't1', userId: 'u-admin', scopes: ['mcp:read', 'mcp:write'], valide: true, horsOffre: null };
+    const base = { autorisationId: 'a1', tenantId: 't1', userId: 'u-admin', scopes: ['mcp:read', 'mcp:write'], valide: true, horsOffre: null, client: { id: 'https://claude.ai/oauth/claude-code-client-metadata', hote: null, nom: null } };
     if (empreinte === JETON.empreinte) return { ...base, tenantStatus: 'active' };
     if (empreinte === JETON_SUSPENDU.empreinte) return { ...base, tenantStatus: 'locked' };
+    if (empreinte === JETON_OPENAI.empreinte) return { ...base, tenantStatus: 'active', client: { id: 'https://chatgpt.com/oauth/client-metadata', hote: 'chatgpt.com', nom: 'ChatGPT' } };
     return null;
   }
 }
@@ -226,5 +230,31 @@ describe('la trace d’une écriture faite par /mcp (lot 1 du CSM virtuel, B0c)'
       { userId: null, detail: { via: 'mcp', par: 'cle_api', acces: 'k1', ecran: '/inbox?c=cv1' } },
     ]);
     await server.close();
+  });
+});
+
+describe('le catalogue sans vente des clients d’OpenAI, de la garde jusqu’à tools/list (plan 2026-12-15-openai-sans-vente)', () => {
+  const lister = async (bearer: string): Promise<string[]> => {
+    const { server } = monter();
+    const res = await server.inject({ method: 'POST', url: '/mcp', headers: entetes(API, bearer), payload: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
+    await server.close();
+    return res.json<{ result: { tools: Array<{ name: string }> } }>().result.tools.map((t) => t.name);
+  };
+
+  it('un jeton de ChatGPT ne voit aucun outil de vente ; celui de Claude Code, le même catalogue qu’avant', async () => {
+    const claude = await lister(JETON.brut);
+    const chatgpt = await lister(JETON_OPENAI.brut);
+    expect(claude).toContain('subscribe_pro');
+    expect(chatgpt).not.toContain('subscribe_pro');
+    expect(chatgpt).not.toContain('buy_credit');
+    expect(chatgpt.length).toBeGreaterThan(0);
+    expect(claude.filter((n) => !chatgpt.includes(n)).sort()).toEqual([...OUTILS_DE_VENTE].sort());
+  });
+
+  it('ni appelable : un outil de vente appelé par ChatGPT est « inconnu », comme un outil hors de ses droits', async () => {
+    const { server } = monter();
+    const res = await server.inject({ method: 'POST', url: '/mcp', headers: entetes(API, JETON_OPENAI.brut), payload: appeler('subscribe_pro', {}) });
+    await server.close();
+    expect(res.json<{ error?: { message: string } }>().error?.message).toMatch(/outil inconnu/);
   });
 });

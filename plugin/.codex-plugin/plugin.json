@@ -41,8 +41,9 @@
   },
   "extensions": {
     "com.openai": {
-      "onboardingSkill": "./skills/demarrer/SKILL.md",
       "review": {
+        "commerce": false,
+        "commerce_description": "Messaging Me is a paid service. In ChatGPT and Codex the plugin sells nothing: it does not offer plans, credits or upgrades and opens no payment page. Users sign in to their existing Messaging Me workspace and use what their plan includes; when a feature needs another plan, the plugin says so and links to the public pricing page. Plans and credit are managed in the Messaging Me console.",
         "test_cases": {
           "positive": [
             {

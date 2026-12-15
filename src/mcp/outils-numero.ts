@@ -44,20 +44,22 @@ const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() 
  * Le rappel que porte chaque réponse d'outil MCP de l'espace (lot 4) : en retard, la date de la coupure ; suspendu, la
  * coupure et, si le numéro est gardé, sa libération. Rien dans les autres états. `src/mcp/serveur.ts` l'ajoute.
  */
-export function rappelDeLAbonnement(a: EtatDeLEspace | null): string | null {
+export function rappelDeLAbonnement(a: EtatDeLEspace | null, sansVente = false): string | null {
   if (a === null) return null;
+  // Sans vente (un client d'OpenAI, `src/mcp/vente.ts`) : le règlement se fait dans la console, sans outil ni lien.
+  const regler = sansVente ? 'Le règlement se fait dans la console Messaging Me.' : 'resubscribe_number donne le lien pour régler.';
   if (a.etat === 'en_retard') {
     // Sans date de coupure, rien ne sera coupé (un autre numéro que le numéro fourni envoie) : aucune date inventée.
     return a.coupureLe === null
-      ? 'Rappel : le renouvellement de l’abonnement du numéro WhatsApp fourni a échoué. resubscribe_number donne le lien pour régler.'
+      ? `Rappel : le renouvellement de l’abonnement du numéro WhatsApp fourni a échoué. ${regler}`
       : `Rappel : le renouvellement de l’abonnement du numéro WhatsApp a échoué. Sans paiement, ses envois seront coupés le ${jour(a.coupureLe)}. `
-        + 'resubscribe_number donne le lien pour régler.';
+        + regler;
   }
   if (a.etat === 'suspendu') {
     return a.finiLe !== null
       ? `Les envois du numéro WhatsApp sont coupés : son abonnement est terminé. Sans réabonnement, le numéro sera libéré le ${jour(a.liberationLe)}. `
-        + 'resubscribe_number donne le lien pour se réabonner au même numéro.'
-      : 'Les envois du numéro WhatsApp sont coupés : son abonnement est impayé. resubscribe_number donne le lien pour régler.';
+        + (sansVente ? 'Le réabonnement au même numéro se fait dans la console Messaging Me.' : 'resubscribe_number donne le lien pour se réabonner au même numéro.')
+      : `Les envois du numéro WhatsApp sont coupés : son abonnement est impayé. ${regler}`;
   }
   return null;
 }

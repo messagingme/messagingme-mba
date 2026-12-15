@@ -24,6 +24,12 @@ export interface AccesOauth {
    * relu ici à chaque appel, jamais figé dans le jeton : un admin rétrogradé perd l'accès à l'appel suivant.
    */
   valide: boolean;
+  /**
+   * Le client de l'autorisation : son `client_id` (l'adresse de sa fiche d'identité, `mcl_…` pour un client enregistré,
+   * ou l'un des deux de Claude), l'hôte de son adresse de retour et son nom déclaré (`null` pour Claude et Claude Code). `/mcp` en déduit
+   * le catalogue sans vente des clients d'OpenAI (`estClientOpenai`, plan 2026-12-15-openai-sans-vente).
+   */
+  client: { id: string; hote: string | null; nom: string | null };
 }
 
 /**
@@ -257,9 +263,10 @@ export class PgOauthStore {
   async resoudreAcces(empreinte: string): Promise<AccesOauth | null> {
     const res = await this.pool.query<{
       id: string; tenant_id: string; user_id: string; scopes: string[]; tenant_status: string; valide: boolean;
+      client_id: string; client_hote: string | null; client_nom: string | null;
     }>(
       `with a as (
-         select a.id, a.tenant_id, a.user_id, a.scopes, t.status as tenant_status, a.dernier_usage_le,
+         select a.id, a.tenant_id, a.user_id, a.scopes, t.status as tenant_status, a.dernier_usage_le, a.client_id, a.client_hote, a.client_nom,
                 coalesce(a.revoque_le is null and a.acces_expire_le > now()
                          and u.disabled_at is null and not u.invitation_en_attente and ${roleAdminEffectifSql('u')}, false) as valide
            from oauth_autorisations a
@@ -272,14 +279,14 @@ export class PgOauthStore {
           where o.id = a.id and a.valide
             and (a.dernier_usage_le is null or a.dernier_usage_le < now() - interval '1 minute')
        )
-       select id, tenant_id, user_id, scopes, tenant_status, valide from a`,
+       select id, tenant_id, user_id, scopes, tenant_status, valide, client_id, client_hote, client_nom from a`,
       [empreinte],
     );
     const r = res.rows[0];
     if (!r) return null;
     return {
       autorisationId: r.id, tenantId: r.tenant_id, userId: r.user_id, scopes: r.scopes, tenantStatus: r.tenant_status,
-      valide: r.valide,
+      valide: r.valide, client: { id: r.client_id, hote: r.client_hote, nom: r.client_nom },
     };
   }
 

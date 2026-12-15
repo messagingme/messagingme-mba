@@ -120,7 +120,7 @@ class FauxMagasin {
   async resoudreAcces(empreinte: string): Promise<AccesOauthResolu | null> {
     const a = [...this.lignes.values()].find((l) => l.acces === empreinte);
     if (!a) return null;
-    return { autorisationId: a.id, tenantId: a.tenantId, userId: a.userId, scopes: a.scopes, tenantStatus: 'active', valide: !a.revoque && this.admin(a), horsOffre: null };
+    return { autorisationId: a.id, tenantId: a.tenantId, userId: a.userId, scopes: a.scopes, tenantStatus: 'active', valide: !a.revoque && this.admin(a), horsOffre: null, client: { id: 'https://claude.ai/oauth/claude-code-client-metadata', hote: null, nom: null } };
   }
   async revoquerParJeton(empreinte: string): Promise<boolean> {
     const a = [...this.lignes.values()].find((l) => !l.revoque && (l.acces === empreinte || l.refresh === empreinte));

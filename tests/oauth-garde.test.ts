@@ -37,7 +37,7 @@ class FauxJetons implements AccesOauthLookup {
   ajouter(empreinte: string, a: Partial<AccesOauthResolu> = {}): this {
     this.parEmpreinte.set(empreinte, {
       autorisationId: 'a1', tenantId: 't1', userId: 'u-admin', scopes: ['mcp:read', 'mcp:write'], tenantStatus: 'active', valide: true,
-      horsOffre: null,
+      horsOffre: null, client: { id: 'https://claude.ai/oauth/claude-code-client-metadata', hote: null, nom: null },
       ...a,
     });
     return this;

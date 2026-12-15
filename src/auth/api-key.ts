@@ -45,6 +45,8 @@ declare module 'fastify' {
      * `admin`. L'autorisation rattache ce qu'un outil crée d'accès durable (lot D de l'audit, migration 0282).
      */
     apiPersonne?: { userId: string; autorisationId: string } | null;
+    /** Le client OAuth du jeton (`client_id` et hôte de retour) ; `null` derrière une clé. `/mcp` en tire `sansVente`. */
+    apiClientOauth?: { id: string; hote: string | null; nom: string | null } | null;
   }
 }
 
@@ -55,6 +57,7 @@ interface Porteur {
   readonly scopes: string[];
   readonly acces: { type: 'cle' | 'oauth'; id: string };
   readonly personne: { userId: string; autorisationId: string } | null;
+  readonly client: { id: string; hote: string | null; nom: string | null } | null;
   /** La personne d'un jeton au-delà de l'offre (lot 6, B2a) ; toujours `null` pour une clé, qui n'a pas de personne. */
   readonly horsOffre: HorsOffreMembre | null;
 }
@@ -121,12 +124,12 @@ export function makeRequireApiKey(
       if (!a?.valide) return null;
       return {
         tenantId: a.tenantId, tenantStatus: a.tenantStatus, scopes: a.scopes, acces: { type: 'oauth', id: a.autorisationId },
-        personne: { userId: a.userId, autorisationId: a.autorisationId }, horsOffre: a.horsOffre,
+        personne: { userId: a.userId, autorisationId: a.autorisationId }, client: a.client, horsOffre: a.horsOffre,
       };
     }
     const k = await store.findActiveByHash(empreinte);
     if (!k) return null;
-    return { tenantId: k.tenantId, tenantStatus: k.tenantStatus, scopes: k.scopes, acces: { type: 'cle', id: k.id }, personne: null, horsOffre: null };
+    return { tenantId: k.tenantId, tenantStatus: k.tenantStatus, scopes: k.scopes, acces: { type: 'cle', id: k.id }, personne: null, client: null, horsOffre: null };
   };
   return async function requireApiKey(req: FastifyRequest, reply: FastifyReply): Promise<void> {
     const header = req.headers.authorization;
@@ -210,6 +213,7 @@ export function makeRequireApiKey(
     req.apiScopes = found.scopes;
     req.apiAcces = found.acces;
     req.apiPersonne = found.personne;
+    req.apiClientOauth = found.client;
   };
 }
 

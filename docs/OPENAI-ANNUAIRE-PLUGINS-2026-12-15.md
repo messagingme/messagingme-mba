@@ -15,6 +15,7 @@ L'annuaire d'OpenAI est commun à ChatGPT et à Codex. On y soumet un ZIP du plu
 | L'OAuth annoncé à OpenAI (`extensions["com.openai"].auth` : `oauth`, les deux adresses, `client.mode: "cimd"`) | `plugin/.mcp.json` | `tests/plugin.test.ts`, dérivé de `metadonneesServeur` |
 | L'icône sombre (le bleu nuit de l'icône disparaît sur le fond sombre de ChatGPT) | `plugin/icon-dark.svg` | idem |
 | La route de vérification du domaine | `GET /.well-known/openai-apps-challenge` (`src/server.ts`), jeton dans `OPENAI_APPS_CHALLENGE` | `tests/openai-apps-challenge.test.ts`, auto-attaque (`OUVERTES`) |
+| Le catalogue sans vente des clients d'OpenAI (section 2) | `src/mcp/vente.ts`, `estClientOpenai` | `tests/mcp-sans-vente.test.ts`, `tests/oauth-mcp.test.ts`, `tests/plugin.test.ts` |
 | `destructiveHint: false` dit sur chaque lecture (les trois indices en booléens explicites, exigés sur chaque outil) | `src/mcp/serveur.ts` (`descriptionOutil`) | `tests/mcp-repertoire.test.ts`, par le vrai `tools/list` |
 
 Choix de format : le format **Codex** (`.codex-plugin/plugin.json` qui pointe `./skills/` et `./.mcp.json`), et non le
@@ -42,20 +43,26 @@ Notre serveur, tel qu'il est, enfreint cette règle :
 
 Le scan du portail importe TOUS les outils annoncés par le serveur, avec leurs descriptions : un relecteur les voit.
 
-**Trois voies, à trancher par Julien avant d'envoyer en relecture :**
+**Décision de Julien du 2026-12-15 : dans ChatGPT et Codex, le plugin ne vend rien, pour tout le monde** (relecteurs et
+utilisateurs : il n'y a pas de version « propre » pour la relecture). Messaging Me reste payant et le dit ; l'abonnement
+et le crédit se prennent dans la console. Ce qui le tient (plan `docs/superpowers/plans/2026-12-15-openai-sans-vente.md`) :
 
-1. **Une liste d'outils propre aux clients d'OpenAI** (recommandé) : le serveur sait quel client OAuth l'appelle
-   (l'autorisation garde son `client_id`, l'adresse de la fiche d'identité de ChatGPT ou de Codex). Pour ces clients,
-   `tools/list` retire les outils d'achat, et un refus d'offre renvoie vers la page d'information des offres, jamais
-   vers un paiement. Les skills livrées à OpenAI n'affichent plus de prix. C'est un changement du chemin MCP de
-   production : lot à part, revue du diff.
-2. **Retirer l'achat du MCP pour tout le monde** : plus simple, mais Claude Code y perd la prise du Pro sans quitter
-   le terminal.
-3. **Envoyer tel quel** et déclarer `review.commerce: true` : rejet très probable, et une seule relecture active à la
-   fois par plugin.
+- le serveur reconnaît un client d'OpenAI par l'autorisation OAuth (sa fiche d'identité ou son adresse de retour chez
+  `openai.com` ou `chatgpt.com`, ou son nom déclaré « ChatGPT », « Codex » ou « OpenAI », `estClientOpenai`) et ne lui liste ni n'exécute les outils de vente
+  (`src/mcp/vente.ts` : ceux qui vendent, plus `get_plan`, `get_billing`, `get_number_subscription`, qui affichent les
+  offres et les factures) ;
+- dans ses réponses, l'adresse de l'Offre de la console (où l'on paie) devient la page publique des tarifs ; les rappels
+  du numéro disent de régler dans la console ;
+- la connexion du numéro ne propose pas le numéro fourni, payant (`start_whatsapp_connection`,
+  `watch_whatsapp_connection`) : la personne branche le sien, ou prend un numéro fourni dans la console ;
+- le ZIP ne porte pas les skills qui affichent les offres (`demarrer`, `mise-en-service`, `faq`, `accompagner`) ;
+- le manifeste le déclare (`review.commerce: false`, avec sa description).
 
-En attendant, tout ce qui ne déclenche pas de relecture peut avancer (section 5, gestes 1 à 6) : le portail donne ses
-propres constats automatiques, qui confirmeront ou non ce point.
+Claude, Claude Code, la console et l'API ne changent pas (tests : le catalogue de Claude est celui d'avant).
+
+**À vérifier au branchement dans le portail (section 6, geste 5)** : l'autorisation qu'OpenAI crée doit être reconnue.
+Claude relit en base son `client_id` et son `client_hote` ; si OpenAI se présente par un autre domaine, l'ajouter à
+`DOMAINES_OPENAI` (`src/oauth/clients.ts`) et redéployer avant la relecture.
 
 ## 3. La fiche (textes du portail)
 
@@ -76,7 +83,7 @@ Le texte qui fait foi est dans `plugin/.codex-plugin/plugin.json` ; le portail l
   la fiche de Claude, un test les garde égales ; toutes rendent 200 le 2026-12-15).
 - **Invites de départ** : « What is left to set up in my Messaging Me workspace? », « Which of my WhatsApp conversations
   are waiting for a reply? », « How did my last WhatsApp campaign perform? ».
-- **Skill d'accueil** (`onboardingSkill`) : `skills/demarrer/SKILL.md`.
+- **Skill d'accueil** : aucune. `demarrer` affiche les offres et ne part pas chez OpenAI (section 2).
 
 ## 4. Les cas de test
 
@@ -140,7 +147,8 @@ OpenAI, c'est prudent (ChatGPT demandera confirmation pour poser une étiquette)
    (sa récupération par notre serveur peut buter sur un pare-feu, comme celle de claude.ai le 2026-10-03), repli :
    `client.mode: "dcr"` et `registrationUrl: "https://api.messagingme.app/oauth/register"` dans `plugin/.mcp.json`,
    nouveau ZIP.
-6. **Trancher la règle 5.1** (section 2), avant toute relecture.
+6. **La règle 5.1** : tranchée et livrée (section 2). Avant la relecture, Claude vérifie en base que la connexion du
+   portail est reconnue comme un client d'OpenAI.
 7. **Le compte de démonstration** (fait le 2026-12-15) : `julien+openai@messagingme.fr`, avec mot de passe, seul
    administrateur de l'espace « Demo OpenAI », double authentification non exigée. La connexion passe par la page
    d'autorisation, « Already have a password account? Sign in », sans code par e-mail ni SMS (un compte sans facteur
@@ -160,13 +168,17 @@ OpenAI, c'est prudent (ChatGPT demandera confirmation pour poser une étiquette)
   indisponibles dans ChatGPT jusqu'à leur approbation (le portail rescanne chaque jour).
 - Les skills parlent de `/mcp` et de Claude Code à côté de la commande de Codex ; dans ChatGPT, l'autorisation passe par
   la fenêtre de connexion du plugin.
+- `regles-whatsapp` et `shopify` nomment `get_plan`, masqué chez OpenAI : l'outil y est seulement absent. Des
+  descriptions d'outils nomment aussi `buy_credit` ou `subscribe_pro` (« recharge it, buy_credit ») : ils n'existent pas
+  pour ChatGPT, qui le dira.
 
 ## 8. Construire le ZIP
 
-Depuis le dépôt, sur ce qui est commité (le contenu de `plugin/` sans `.claude-plugin/`, propre à Claude Code) :
+Depuis le dépôt, sur ce qui est poussé (le `plugin/` sans `.claude-plugin/` ni les skills qui affichent les offres,
+`SKILLS_HORS_OPENAI`) :
 
 ```bash
-git archive --format=zip -o messagingme-openai-<version>.zip origin/main:plugin -- . ":(exclude).claude-plugin"
+npx tsx scripts/plugin/zip-openai.ts origin/main docs/prive/openai/messagingme-openai-<version>.zip
 ```
 
 Le plugin est à la racine de l'archive, comme l'exige le portail. Chaque nouvel envoi demande une version neuve (les
