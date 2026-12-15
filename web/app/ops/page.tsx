@@ -184,7 +184,8 @@ export default function OpsPage() {
 
   return (
     <main className="min-h-screen bg-surface-subtle px-4 py-8 sm:px-6">
-      <div className="mx-auto w-full max-w-liste space-y-5">
+      {/* Pleine largeur, à dessein : la console d'exploitation est un poste de travail (tableaux, villes en cadre), pas une page de lecture. */}
+      <div className="mx-auto w-full space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <TitrePage>{t("Console d’exploitation", 'Operations console')}</TitrePage>
