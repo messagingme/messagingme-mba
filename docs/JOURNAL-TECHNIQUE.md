@@ -20,8 +20,13 @@ un champ ne peut pas atteindre le traceur, ce qui ferait de notre domaine un red
 la marque de sa fiche AVANT le traçage, et reste hors redirection.
 
 Neuf mutations ont été vérifiées dans les deux sens. Une relecture indépendante n'a trouvé aucun rouge ; ses jaunes sont
-au `todo.md`. Déployé sans migration sur `47f4a39ab`, run 49568145324, révision relue dans `mba-worker`. L'essai réel
-au téléphone reste à faire.
+au `todo.md`. Déployé sans migration sur `47f4a39ab`, run 49568145324, révision relue dans `mba-worker`.
+
+L'essai réel est passé le même jour, dans la SANDBOX, avec le scénario « Essai lien du message rapide tracé
+(2026-12-15) » envoyé au numéro d'essai. Le modèle a été lu, puis la réponse « Je confirme » a été tapée. Le message
+rapide est parti, et un clic sur son bouton a été compté dans `get_scenario_stats` (`url_click`, `lien:0`, 1). Le
+second message rapide, qui n'a jamais été envoyé, affiche aussi 1, parce qu'il mène à la même adresse : c'est la
+maille par adresse annoncée.
 
 ## 2026-12-15 : le renouvellement en production, et le plugin 0.3.130 publié un jour après son annonce
 
