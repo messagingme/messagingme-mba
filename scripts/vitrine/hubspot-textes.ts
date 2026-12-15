@@ -67,4 +67,23 @@ export const KLAVIYO_SOLUTION = {
   },
 } as const;
 
-export const SOLUTIONS_CRM = [HUBSPOT_SOLUTION, SALESFORCE_SOLUTION, DYNAMICS_SOLUTION, KLAVIYO_SOLUTION] as const;
+// La page WooCommerce et PrestaShop (2026-12-15, recherche de mots-clés OpenSEO) : écrite à la main comme les pages CRM,
+// rangée ici pour entrer dans le menu Solutions › Intégrations, le carrefour des solutions et llms.txt. PrestaShop y est
+// annoncé « bientôt » tant que son connecteur n'existe pas (décision de Julien, 2026-12-15).
+export const WOOCOMMERCE_PRESTASHOP_SOLUTION = {
+  icone: 'i-cart',
+  fr: {
+    adresse: '/solutions/woocommerce-prestashop/',
+    titre: 'WooCommerce et PrestaShop',
+    menu: 'Commandes et expéditions sur WhatsApp',
+    description: 'Vos clients WooCommerce reçoivent sur WhatsApp la confirmation de leur commande et son expédition, et peuvent y répondre. PrestaShop arrive bientôt.',
+  },
+  en: {
+    adresse: '/en/solutions/woocommerce-prestashop/',
+    titre: 'WooCommerce and PrestaShop',
+    menu: 'Orders and shipping on WhatsApp',
+    description: 'Your WooCommerce customers get their order confirmation and its shipping notice on WhatsApp, and can reply there. PrestaShop is coming soon.',
+  },
+} as const;
+
+export const SOLUTIONS_CRM = [HUBSPOT_SOLUTION, SALESFORCE_SOLUTION, DYNAMICS_SOLUTION, KLAVIYO_SOLUTION, WOOCOMMERCE_PRESTASHOP_SOLUTION] as const;

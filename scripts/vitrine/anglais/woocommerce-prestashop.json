@@ -1,0 +1,146 @@
+[
+  {
+    "fr": "WhatsApp pour WooCommerce et PrestaShop · Messaging Me",
+    "en": "WhatsApp for WooCommerce and PrestaShop · Messaging Me"
+  },
+  {
+    "fr": "Branchez WooCommerce à WhatsApp, PrestaShop bientôt : confirmation de commande, avis d’expédition et historique des achats, sur l’API officielle de Meta.",
+    "en": "Connect WooCommerce to WhatsApp, PrestaShop soon: order confirmation, shipping notice and purchase history, on Meta’s official API."
+  },
+  {
+    "fr": "WhatsApp pour WooCommerce et PrestaShop&nbsp;: vos commandes suivies là où vos clients lisent.",
+    "en": "WhatsApp for WooCommerce and PrestaShop: your orders followed where your customers read."
+  },
+  {
+    "fr": "Branchez votre boutique WooCommerce en quelques minutes, PrestaShop arrive bientôt. Vos clients reçoivent la confirmation de leur commande et son expédition sur WhatsApp, et quand ils répondent, votre équipe ou un agent IA leur répond.",
+    "en": "Connect your WooCommerce store in a few minutes, PrestaShop is coming soon. Your customers get their order confirmation and its shipping notice on WhatsApp, and when they reply, your team or an AI agent answers."
+  },
+  {
+    "fr": "Démarrer l’essai gratuit",
+    "en": "Start the free trial"
+  },
+  {
+    "fr": "Ce que vos clients reçoivent",
+    "en": "What your customers receive"
+  },
+  {
+    "fr": "Commande payée.",
+    "en": "Order paid."
+  },
+  {
+    "fr": "La confirmation part dès que la commande est payée.",
+    "en": "The confirmation goes out as soon as the order is paid."
+  },
+  {
+    "fr": "Commande expédiée.",
+    "en": "Order shipped."
+  },
+  {
+    "fr": "L’avis part quand la commande est expédiée (« Terminée » dans WooCommerce).",
+    "en": "The notice goes out when the order ships (“Completed” in WooCommerce)."
+  },
+  {
+    "fr": "Une conversation, pas un message en l’air.",
+    "en": "A conversation, not a message into the void."
+  },
+  {
+    "fr": "Le client répond sur WhatsApp, et la suite se règle&nbsp;: un scénario, un agent IA ou votre équipe dans l’Inbox.",
+    "en": "The customer replies on WhatsApp, and the rest is handled: a scenario, an AI agent or your team in the Inbox."
+  },
+  {
+    "fr": "Chaque message est validé par Meta avant de partir. Son texte et la suite de son scénario se modifient dans la console.",
+    "en": "Every message is approved by Meta before it goes out. Its text and the rest of its scenario can be edited in the console."
+  },
+  {
+    "fr": "Vos clients, selon ce qu’ils achètent",
+    "en": "Your customers, by what they buy"
+  },
+  {
+    "fr": "Importez l’historique des commandes de votre boutique dans vos contacts.",
+    "en": "Import your store’s order history into your contacts."
+  },
+  {
+    "fr": "Ciblez vos clients selon leurs achats pour vos campagnes WhatsApp, avec leur consentement.",
+    "en": "Target your customers by their purchases for your WhatsApp campaigns, with their consent."
+  },
+  {
+    "fr": "Pilotez tout depuis la console, ou en le demandant à Claude Code ou Codex par le",
+    "en": "Run everything from the console, or by asking Claude Code or Codex through the"
+  },
+  {
+    "fr": "Comment ça se branche",
+    "en": "How it connects"
+  },
+  {
+    "fr": "Tapez l’adresse de votre boutique, puis approuvez Messaging&nbsp;Me dans votre WordPress, en administrateur&nbsp;: aucune extension à installer, aucune clé à copier.",
+    "en": "Type your store’s address, then approve Messaging&nbsp;Me in your WordPress, as an administrator: no plugin to install, no key to copy."
+  },
+  {
+    "fr": "Le pas-à-pas",
+    "en": "The step-by-step"
+  },
+  {
+    "fr": "Votre boutique se branchera depuis la même page de la console, avec les mêmes messages.",
+    "en": "Your store will connect from the same console page, with the same messages."
+  },
+  {
+    "fr": "Ensuite&nbsp;: attestez le consentement de vos clients, puis allumez chaque message une fois validé par Meta.",
+    "en": "Then: confirm your customers’ consent, then turn on each message once Meta has approved it."
+  },
+  {
+    "fr": "L’intégration demande la formule Pro, avec 14&nbsp;jours d’essai gratuit. Meta facture chaque message de commande dans sa catégorie utilitaire, selon sa grille.",
+    "en": "The integration requires the Pro plan, with a 14-day free trial. Meta bills each order message in its utility category, according to its rates."
+  },
+  {
+    "fr": "Comment envoyer une confirmation de commande WooCommerce sur WhatsApp ?",
+    "en": "How do you send a WooCommerce order confirmation on WhatsApp?"
+  },
+  {
+    "fr": "Branchez votre boutique dans la console, attestez le consentement de vos clients, puis allumez le message « Commande payée » une fois validé par Meta. Chaque commande payée déclenche son envoi.",
+    "en": "Connect your store in the console, confirm your customers’ consent, then turn on the “Order paid” message once Meta has approved it. Every paid order triggers it."
+  },
+  {
+    "fr": "Faut-il installer une extension sur WordPress ?",
+    "en": "Do you need to install a WordPress plugin?"
+  },
+  {
+    "fr": "Non. Vous tapez l’adresse de votre boutique, puis vous approuvez Messaging Me dans votre WordPress, en administrateur. Aucune clé à copier.",
+    "en": "No. You type your store’s address, then approve Messaging Me in your WordPress, as an administrator. No key to copy."
+  },
+  {
+    "fr": "Ça marche aussi avec PrestaShop ?",
+    "en": "Does it work with PrestaShop too?"
+  },
+  {
+    "fr": "Bientôt. Le connecteur PrestaShop arrive : votre boutique se branchera depuis la même page de la console, avec les mêmes messages de commande et d’expédition.",
+    "en": "Soon. The PrestaShop connector is coming: your store will connect from the same console page, with the same order and shipping messages."
+  },
+  {
+    "fr": "Mes clients doivent-ils avoir accepté de recevoir des WhatsApp ?",
+    "en": "Must my customers have agreed to receive WhatsApp messages?"
+  },
+  {
+    "fr": "Oui. Avant le premier envoi, vous attestez que vos clients ont accepté vos messages WhatsApp, et chaque STOP est respecté.",
+    "en": "Yes. Before the first send, you confirm that your customers agreed to your WhatsApp messages, and every STOP is respected."
+  },
+  {
+    "fr": "Combien ça coûte ?",
+    "en": "How much does it cost?"
+  },
+  {
+    "fr": "L’intégration demande la formule Pro, avec 14 jours d’essai gratuit. Meta facture ensuite chaque message de commande dans sa catégorie utilitaire, selon sa grille.",
+    "en": "The integration requires the Pro plan, with a 14-day free trial. Meta then bills each order message in its utility category, according to its rates."
+  },
+  {
+    "fr": "Toutes les solutions",
+    "en": "All solutions"
+  },
+  {
+    "fr": "WooCommerce et PrestaShop",
+    "en": "WooCommerce and PrestaShop"
+  },
+  {
+    "fr": "PrestaShop, bientôt.",
+    "en": "PrestaShop, soon."
+  }
+]
