@@ -37,7 +37,7 @@ Shopify account"), and say plainly when you are waiting for them.
   Business app and connects the SAME number through Meta (say "keep your WhatsApp Business app", never the word
   coexistence, even when a tool result uses it): `start_whatsapp_connection` with mode `coexistence`, then
   `watch_whatsapp_connection` in the same mode; Meta's window creates the Meta Business account, the conversations
-  stay, and what they type in the app does not show in Messaging Me yet. Or another number through Meta.
+  stay, and what they type in the app also shows in Messaging Me. Or another number through Meta.
   `set_shopify_message` refuses them on such a number.
 - Node.js must be installed (`node --version`). On Windows, call the CLI with `npx.cmd`, not `npx`: PowerShell blocks
   `npx` by its execution policy. Without Node.js, say why it is needed (it runs Shopify's own tool that creates the

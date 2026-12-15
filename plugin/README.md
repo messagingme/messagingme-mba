@@ -72,8 +72,8 @@ Two ways to set up your WhatsApp account:
 
 - **Keep your WhatsApp Business app**: we transform it slightly so that messages can be automated. You still reply
   from the app on your phone, and you also automate whatever you want with Messaging Me. The name and photo are set in
-  the app, with no business name verified by Meta. What you type in the app does not show in Messaging Me yet, and you
-  need to open the app at least every two weeks.
+  the app, with no business name verified by Meta. What you type in the app also shows in Messaging Me, and you need to
+  open the app at least every two weeks.
 - **Create an API number directly**: a number connected through Meta to the official WhatsApp API, driven entirely by
   Messaging Me. Your business's name is displayed, reviewed by Meta; everything goes through Messaging Me (automatic
   replies, campaigns, a shared Inbox); nothing to keep open on a phone. Meta bills the templates and the replies
