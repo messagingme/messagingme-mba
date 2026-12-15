@@ -977,6 +977,23 @@ export async function demarrerWorker(): Promise<void> {
         inbox: inboxStore,
         reprendreLaMain: (t, w, par) => fil.reprendreLaMain(t, w, par),
       },
+      /**
+       * Meta coupe la coexistence d'un numéro (`account_update`, `src/webhooks/coupures-coexistence.ts`) : le numéro délié et
+       * marqué coupé, ses campagnes en pause, les administrateurs prévenus une fois par coupure (l'instant de la PREMIÈRE
+       * livraison, gardé aux suivantes, fait l'occasion). Le compte nomme l'espace, comme pour les statuts de modèles.
+       */
+      coupuresCoexistence: {
+        espaceDuCompte: (waba) => repo.espaceDuCompteWhatsapp(waba),
+        couperCoexistence: (t) => numeroDelieStore.couperCoexistence(t),
+        leverCoupure: (t) => numeroDelieStore.leverCoupure(t),
+        prevenir: async (t, coupure) => {
+          await emetteurEmails.emettre({
+            cle: 'coexistence_coupee', tenantId: t, a: 'admins',
+            occasion: `coupure:${coupure.phoneNumberId}:${coupure.coupeeLe.toISOString()}`,
+            valeurs: { numero: coupure.numero, lien_numero: `${config.APP_URL.trim().replace(/\/+$/, '')}/connecter-whatsapp` },
+          });
+        },
+      },
       // Bascules de contrôle et messages de l'agent de Meta.
       handover: {
         // Une passation NEUVE de l'agent de Meta prévient aussi les admins par e-mail (lot 7) ; un `control_passed`

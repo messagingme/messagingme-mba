@@ -8,7 +8,7 @@ import { TYPE_HORS_PARCOURS, TYPE_MESSAGE_SANS_SUITE } from '../src/mba/evenemen
 import type { InboundMessage } from '../src/webhooks/inbound';
 import type { ControlOwner } from '../src/inbox/store.pg';
 import { bancDuFil, type OptionsBanc } from './banc-du-fil';
-import { aucunEchoCoexistence, aucunEspacePlein, aucunNumeroDelie, aucunRoutagePub, aucunSignalReponse, aucuneArriveePub } from './webhook-fixtures';
+import { aucunEchoCoexistence, aucuneCoupureCoexistence, aucunEspacePlein, aucunNumeroDelie, aucunRoutagePub, aucunSignalReponse, aucuneArriveePub } from './webhook-fixtures';
 import { aucunStop, jamaisDesabonne, toujoursDAccord } from './consentement';
 import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
 
@@ -52,7 +52,7 @@ function monterLeJob(o: { depart?: ControlOwner; banc?: Omit<OptionsBanc, 'conve
     espacesPleins: aucunEspacePlein,
     inboundOptOut: aucunStop,
     detenteur: b.fil,
-    listeALArrivee: { standbyPourNous: async () => o.banc?.mbaEnabled ?? true, presents: (t, w) => b.liste.presents(t, w) }, echosCoexistence: aucunEchoCoexistence,
+    listeALArrivee: { standbyPourNous: async () => o.banc?.mbaEnabled ?? true, presents: (t, w) => b.liste.presents(t, w) }, echosCoexistence: aucunEchoCoexistence, coupuresCoexistence: aucuneCoupureCoexistence,
     triggers: { run: async (_t, ev) => { if (ev.kind === 'message') declencheurs.push(ev.body ?? ''); return 0; } },
     workflowAdvance: { advance: async (_t, _w, m, bp) => { avances.push({ m, bp }); return o.parcoursRecoit === true; } },
     remiseMbaEntrant: { remettre: b.fil.remettreSiPersonneNeSuit },

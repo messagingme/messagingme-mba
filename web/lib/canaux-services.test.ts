@@ -13,6 +13,14 @@ describe('ligneNumero', () => {
       .toEqual({ allume: false, geste: 'relier_numero' });
   });
 
+  it('🔴 coexistence coupée par Meta (tâche 6) : éteint, le rallumer ouvre « Connecter WhatsApp », jamais « Relier » (refusé)', () => {
+    const coupe = { hasNumber: true, delieLe: '2026-12-15T08:00:00.000Z', coexistenceCoupeeLe: '2026-12-15T08:00:00.000Z' };
+    expect(ligneNumero({ compte: coupe, connexionDisponible: true })).toEqual({ allume: false, geste: 'connecter_numero' });
+    // Une API plus ancienne n'envoie pas le champ : le numéro délié se relie comme avant.
+    expect(ligneNumero({ compte: { hasNumber: true, delieLe: '2026-12-15T08:00:00.000Z', coexistenceCoupeeLe: null }, connexionDisponible: true }))
+      .toEqual({ allume: false, geste: 'relier_numero' });
+  });
+
   it('aucun numéro : le rallumer ouvre la connexion, si elle est disponible sur cette instance', () => {
     expect(ligneNumero({ compte: { hasNumber: false }, connexionDisponible: true })).toEqual({ allume: false, geste: 'connecter_numero' });
     expect(ligneNumero({ compte: { hasNumber: false }, connexionDisponible: false })).toEqual({ allume: false, geste: null });

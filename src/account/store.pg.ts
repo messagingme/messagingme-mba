@@ -15,7 +15,7 @@ export class PgPhoneStatusStore {
       waba_health_status: string | null; account_review_status: string | null; business_verification_status: string | null;
       marketing_messages_lite_api_status: string | null; owner_business_name: string | null; hubspot_connected: boolean;
       hubspot_paused_at: string | null; delie_le: Date | null; waba_paiement_bloque: boolean | null;
-      fournisseur: Fournisseur; token_status: string | null; coexistence: boolean;
+      fournisseur: Fournisseur; token_status: string | null; coexistence: boolean; coexistence_coupee_le: Date | null;
     }>(
       // Le fournisseur et l'état de l'identifiant viennent de `waba_credentials`, joints sur le compte ET l'espace : une
       // lecture SQL, rien n'est déchiffré. Sans ligne (numéro branché à la main) : `meta`.
@@ -24,7 +24,7 @@ export class PgPhoneStatusStore {
               pn.waba_health_status, pn.account_review_status, pn.business_verification_status,
               pn.marketing_messages_lite_api_status, pn.owner_business_name, pn.hubspot_connected,
               pn.hubspot_paused_at::text as hubspot_paused_at, pn.delie_le, pn.waba_paiement_bloque, pn.coexistence,
-              coalesce(wc.fournisseur, 'meta') as fournisseur, wc.token_status
+              pn.coexistence_coupee_le, coalesce(wc.fournisseur, 'meta') as fournisseur, wc.token_status
          from phone_numbers pn
          left join waba_credentials wc on wc.waba_id = pn.waba_id and wc.tenant_id = pn.tenant_id
         where pn.tenant_id = $1 order by pn.created_at limit 1`,
@@ -54,6 +54,9 @@ export class PgPhoneStatusStore {
           fournisseur: r.fournisseur,
           identifiantRefuse: r.token_status === 'invalid',
           coexistence: r.coexistence === true,
+          // La coupure n'a de sens qu'en coexistence : une date restée sur un numéro relié autrement ne dit rien (l'Accueil,
+          // le oui de Claude et la garde du lien la lisent tous d'ici).
+          ...(r.coexistence === true && r.coexistence_coupee_le ? { coexistenceCoupeeLe: r.coexistence_coupee_le.toISOString() } : {}),
         }
       : null;
   }

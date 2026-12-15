@@ -345,6 +345,16 @@ const COEXISTENCE_EN_COURS = 'Le numéro n’est pas encore relié à l’API, l
   + `jusque-là). ${RAPPEL_ATTENTE}`;
 
 /**
+ * META A COUPÉ LA COEXISTENCE (`account_update`, `src/webhooks/coupures-coexistence.ts`) : le numéro reste relié chez nous,
+ * délié, et rien ne part. Claude le dit, sans le mot « coexistence » face à la personne, et la refait avec elle.
+ */
+const COEXISTENCE_COUPEE = 'Meta a coupé la liaison du numéro avec l’application WhatsApp Business (par exemple après '
+  + 'deux semaines sans l’ouvrir) : plus aucun message ne part par Messaging Me. Dis-le à la personne, sans le mot '
+  + '« coexistence » : qu’elle ouvre l’application WhatsApp Business sur son téléphone, puis qu’elle la garde de nouveau. '
+  + 'Appelle start_whatsapp_connection avec mode « coexistence » et donne-lui le lien : la fenêtre de Meta refait la '
+  + 'liaison, et les campagnes mises en pause reprennent.';
+
+/**
  * La filière application WhatsApp Business (2026-10-22) : pas de fenêtre de Meta, un QR code sur la page, scanné depuis
  * le téléphone qui porte le numéro. Les étapes sont celles de la page (`web/lib/partage/etapes-application.ts`).
  */
@@ -480,7 +490,9 @@ function destinationDe(e: EtatConnexion, mode?: string): DestinationNumeroFourni
  * Meta d'un numéro neuf.
  */
 function suiteDe(e: EtatConnexion, filiere: FiliereNumero, mode?: string, paiement: PaiementDuNumero = 'carte'): string {
-  if (mode === 'coexistence' && (e.connecte === null || e.application !== undefined)) return COEXISTENCE_EN_COURS;
+  // Une coexistence coupée par Meta n'est pas un numéro connecté : en mode coexistence, on attend qu'elle soit refaite.
+  if (mode === 'coexistence' && (e.connecte === null || e.application !== undefined || e.connecte.coupee === true)) return COEXISTENCE_EN_COURS;
+  if (e.connecte?.coupee === true) return COEXISTENCE_COUPEE;
   const destination = filiere === 'api' ? destinationDe(e, mode) : undefined;
   const fourniApplication = destination === 'application' ? suiteFourniApplication(e) : null;
   if (fourniApplication) return fourniApplication;
@@ -559,14 +571,16 @@ function vueEtat(e: EtatConnexion): Record<string, unknown> {
     ...(e.application ? { filiere: 'application', compte_application: e.application.statut } : {}),
     numero_fourni: e.fourni,
     code_recu_le: e.code?.recuLe ?? null,
-    connecte: e.connecte !== null && !e.connecte.aActiver,
+    connecte: e.connecte !== null && !e.connecte.aActiver && e.connecte.coupee !== true,
     a_activer: e.connecte?.aActiver === true,
     abonnement: e.abonnement?.statut ?? null,
     prochaine_echeance: e.abonnement?.periodeFin ?? null,
     inclus_dans_le_pro: e.inclusDansLePro,
     numero_connecte: e.connecte ? (e.connecte.chiffres ? `+${e.connecte.chiffres}` : null) : null,
-    // Relié en coexistence (plan 2026-10-24) : le numéro reste dans l'application WhatsApp Business.
-    coexistence: e.connecte?.coexistence === true,
+    // Relié en coexistence (plan 2026-10-24) : le numéro reste dans l'application WhatsApp Business. Coupée par Meta, elle
+    // ne compte plus : l'attente en mode coexistence dure jusqu'à ce qu'elle soit refaite.
+    coexistence: e.connecte?.coexistence === true && e.connecte.coupee !== true,
+    ...(e.connecte?.coupee === true ? { coexistence_coupee: true } : {}),
   };
 }
 export function creerAccompagnementConnexionNumeroMcp(
@@ -584,7 +598,8 @@ export function creerAccompagnementConnexionNumeroMcp(
         throw new RefusOutil(`${mode} : la filière est « api »`, 'invalid_args');
       }
       const etat = await deps.etat(tenantId);
-      const relie = mode === 'coexistence' && etat.application !== undefined ? null : etat.connecte;
+      // Refaire la coexistence est permis à un espace relié par QR code, et à un numéro dont Meta a coupé la coexistence.
+      const relie = mode === 'coexistence' && (etat.application !== undefined || etat.connecte?.coupee === true) ? null : etat.connecte;
       if (relie?.aActiver) {
         throw new RefusOutil('Un numéro est déjà relié à cet espace, mais Meta ne l’a pas encore activé : il reste à finir sa '
           + 'vérification : request_number_code puis activate_number, ou l’Accueil de la console (« Activer le numéro »).', 'conflict');

@@ -228,7 +228,8 @@ export const OUTILS_NUMERO: OutilMcp[] = [
       + '(on Pro or a confirmed Business), call take_credit_line first and give this link only once the option is paid: '
       + 'a number connected before would stay paid by its card at Meta. '
       + 'Refused if the workspace already has a connected number, except `coexistence` for a number linked by QR code, '
-      + 'which moves to the API on the same number.',
+      + 'which moves to the API on the same number, and for a number whose link with the app Meta cut (watch_whatsapp_connection '
+      + 'says coexistence_coupee: true), which is kept again the same way.',
     // Il ne touche rien chez un tiers et ne crée rien : un lien signé de plus à chaque appel.
     annotations: ecriture('Open the WhatsApp number connection', false),
     entree: {

@@ -250,6 +250,43 @@ export const CATALOGUE = [
     },
   },
   {
+    // Tâche 6 du plan de la coexistence : Meta a coupé la liaison d'un numéro gardé dans l'application WhatsApp Business
+    // (`account_update`, `src/webhooks/coupures-coexistence.ts`). Une fois par coupure (occasion `coupure:<numéro>:<instant>`).
+    // Face au client, jamais le mot « coexistence » : « garder votre application WhatsApp Business ».
+    cle: 'coexistence_coupee',
+    categorie: 'service',
+    aide: LIGNES_AIDE.application,
+    nom: 'Application WhatsApp Business : Meta a coupé la liaison',
+    quand: 'Meta coupe la liaison d’un numéro gardé dans l’application WhatsApp Business (webhook account_update) : le numéro est délié et ses campagnes WhatsApp mises en pause.',
+    variables: {
+      numero: { description: 'Le numéro WhatsApp coupé, tel que Meta l’affiche', forme: 'texte', exemple: '+33 6 12 34 56 78' },
+      lien_numero: LIEN_NUMERO,
+    },
+    textes: {
+      fr: {
+        sujet: 'Votre numéro WhatsApp n’envoie plus de messages par Messaging Me',
+        corps: 'Bonjour,\n\nMeta a coupé la liaison entre votre application WhatsApp Business et Messaging Me pour le numéro '
+          + '{{numero}} de l’espace {{espace}}, le plus souvent parce que l’application n’a pas été ouverte depuis environ deux '
+          + 'semaines.\n\nDepuis, plus aucun message ne part par Messaging Me (réponses de l’Inbox, campagnes, scénarios, '
+          + 'agents IA et API), et les campagnes WhatsApp en cours sont en pause. Votre application, elle, fonctionne toujours '
+          + 'sur votre téléphone.\n\nPour rétablir la liaison, ouvrez l’application WhatsApp Business sur votre téléphone, '
+          + 'puis gardez-la de nouveau depuis la page « Connecter WhatsApp » de la console, comme la première fois, ou '
+          + 'demandez-le à Claude. Les campagnes reprennent dès que la liaison est refaite.',
+        bouton: { libelle: 'Ouvrir « Connecter WhatsApp »', lien: '{{lien_numero}}' },
+      },
+      en: {
+        sujet: 'Your WhatsApp number no longer sends messages through Messaging Me',
+        corps: 'Hello,\n\nMeta has cut the link between your WhatsApp Business app and Messaging Me for the number {{numero}} '
+          + 'of the {{espace}} workspace, most often because the app has not been opened for about two weeks.\n\nSince then, '
+          + 'no message goes out through Messaging Me (Inbox replies, campaigns, scenarios, AI agents and API), and the '
+          + 'running WhatsApp campaigns are paused. Your app itself still works on your phone.\n\nTo restore the link, open '
+          + 'the WhatsApp Business app on your phone, then keep it again from the “Connect WhatsApp” page of the console, as the '
+          + 'first time, or ask Claude. Campaigns resume as soon as the link is back.',
+        bouton: { libelle: 'Open “Connect WhatsApp”', lien: '{{lien_numero}}' },
+      },
+    },
+  },
+  {
     cle: 'pro_suite_numero',
     categorie: 'service',
     aide: LIGNES_AIDE.offre,

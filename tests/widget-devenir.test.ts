@@ -22,7 +22,7 @@ import { aucunStop, aucunAccordEcrit, toujoursDAccord } from './consentement';
 import { offresToutOuvert } from './gardes';
 import { plusAnciennesJamaisLues } from './gardes';
 import {
-  aucunEchoCoexistence,
+  aucunEchoCoexistence, aucuneCoupureCoexistence,
   aucunEspacePlein, agentEteintALArrivee, aucuneArriveePub, aucuneCorrectionDuDetenteur, aucunNumeroDelie, aucunRoutagePub,
   aucunSignalReponse, entrantsDe,
 } from './webhook-fixtures';
@@ -264,7 +264,7 @@ describe('🔴 non-régression : un message SANS phrase de widget ne change RIEN
         inbox: { phoneNumberTenant: async () => T, recordInbound: async () => ({ rouverte: false }) },
         arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse,
         numerosDelies: aucunNumeroDelie, espacesPleins: aucunEspacePlein, inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur,
-        listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
+        listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence, coupuresCoexistence: aucuneCoupureCoexistence,
         triggers: { run: async (_t, ev) => { automations.push(ev); return 0; } },
         workflowAdvance: { advance: async (_t, _w, id) => { avances.push(id); return false; } },
         remiseMbaEntrant: { remettre: async (_t, waId, contenu) => { remises.push(`${waId}:${contenu}`); } },
@@ -607,7 +607,7 @@ describe('🔴 le message pris par un widget n’est donné à personne d’autr
       inbox: { phoneNumberTenant: async () => T, recordInbound: async () => ({ rouverte: false }) },
       arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie, espacesPleins: aucunEspacePlein, inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur,
-      listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
+      listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence, coupuresCoexistence: aucuneCoupureCoexistence,
       // Une automation « nouveau contact » démarrerait un second scénario par-dessus celui du widget. Elle rend 0
       // (évaluée, rien de parti) : sinon elle consommerait le message voisin, et l'avance ne le verrait plus.
       inboundContactUpsert: async () => 'created',

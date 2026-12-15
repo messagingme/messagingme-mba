@@ -37,6 +37,7 @@ import type { Fonction } from '../offres/offres';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite, refusFonction } from '../offres/refus';
 import { roleEffectif } from '../offres/membres';
 import { deconnecterLeNumero, delierLeNumero, relierLeNumero, type DepsGestesNumero } from '../http/embedded-signup';
+import { MESSAGE_COEXISTENCE_COUPEE } from '../meta/numero-delie';
 import { ETAPES_CHEZ_META, LIGNES_DELIEMENT } from '../../web/lib/partage/gestes-numero';
 import { messageCampagneVivante, modifierWebhook, retirerSecretWebhook, supprimerWebhook, type WebhooksDep } from '../http/webhooks-admin';
 import { memeReglage, preparerConfigurationWebhook, reglageAEcrire } from '../webhook-entrant/configuration';
@@ -220,7 +221,7 @@ export interface DepsEnvoisAuOui {
    * le MÊME verrou de la déconnexion, et le numéro de l'espace tel que la console le lit, son état délié compris.
    */
   numero: Omit<DepsGestesNumero, 'audit'> & {
-    numeroDeLEspace(tenantId: string): Promise<{ id: string; displayPhoneNumber: string | null; delieLe: string | null; fournisseur?: string } | null>;
+    numeroDeLEspace(tenantId: string): Promise<{ id: string; displayPhoneNumber: string | null; delieLe: string | null; fournisseur?: string; coexistenceCoupeeLe?: string } | null>;
   };
   /**
    * Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt que l'écran Webhooks (`PgWebhookStore`, passé entier : ses
@@ -1567,6 +1568,8 @@ async function releverLienDuNumero(deps: DepsEnvoisAuOui, tenant: string, type: 
   if (n === null) return refus(404, AUCUN_NUMERO);
   if (type === 'delier_numero' && n.delieLe !== null) return refus(409, 'le numéro est déjà délié : rien ne part, rien ne s’enregistre');
   if (type === 'relier_numero' && n.delieLe === null) return refus(409, 'le numéro est relié : rien à relier');
+  // Une coexistence coupée par Meta ne se relie pas d'un clic (tâche 6) : Claude ne prépare pas un oui qui échouerait.
+  if (type === 'relier_numero' && n.coexistenceCoupeeLe !== undefined) return refus(409, MESSAGE_COEXISTENCE_COUPEE, { cause: 'coexistence_coupee' });
   return {
     ok: true,
     valeur: type === 'delier_numero'
@@ -1627,7 +1630,8 @@ async function executerNumero(
   const r = await relierLeNumero(d, tenant, auteur);
   return r.ok
     ? { ok: true, etat: 'relie', campagnesReprises: r.valeur.campagnesReprises, campagnesReprogrammees: r.valeur.campagnesReprogrammees }
-    : { ok: false, code: 'not_found', message: r.erreur };
+    // La coupure arrivée entre le oui et le clic se dit par sa cause, pas comme un numéro introuvable.
+    : { ok: false, code: typeof r.details?.cause === 'string' ? r.details.cause : 'not_found', message: r.erreur };
 }
 
 /** L'hôte d'une adresse de webhook, ce que la page en montre : l'adresse entière peut porter un secret. */

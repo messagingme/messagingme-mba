@@ -6,7 +6,7 @@ import { handleWebhookJob, type WebhookJobDeps } from '../src/webhooks/handler';
 import { processRemiseMbaEntrant } from '../src/webhooks/remise-mba-entrant';
 import { TYPE_MESSAGE_SANS_SUITE } from '../src/mba/evenement';
 import { DELAI_REPRISE_DEFAUT_MS, bancDuFil, type OptionsBanc } from './banc-du-fil';
-import { aucunEchoCoexistence, aucunEspacePlein, aucunNumeroDelie, aucunRoutagePub, aucunSignalReponse, aucuneArriveePub, entrantsDe } from './webhook-fixtures';
+import { aucunEchoCoexistence, aucuneCoupureCoexistence, aucunEspacePlein, aucunNumeroDelie, aucunRoutagePub, aucunSignalReponse, aucuneArriveePub, entrantsDe } from './webhook-fixtures';
 import { aucunStop } from './consentement';
 
 /**
@@ -220,7 +220,7 @@ describe('du webhook à la demande, sur le vrai job', () => {
       espacesPleins: aucunEspacePlein,
       inboundOptOut: aucunStop,
       detenteur: b.fil,
-      listeALArrivee: { standbyPourNous: async () => true, presents: (t, w) => b.liste.presents(t, w) }, echosCoexistence: aucunEchoCoexistence,
+      listeALArrivee: { standbyPourNous: async () => true, presents: (t, w) => b.liste.presents(t, w) }, echosCoexistence: aucunEchoCoexistence, coupuresCoexistence: aucuneCoupureCoexistence,
       remiseMbaEntrant: { remettre: b.fil.remettreSiPersonneNeSuit },
     };
     return { b, deps };

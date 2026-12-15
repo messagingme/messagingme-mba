@@ -406,6 +406,16 @@ describe('POST /tenants/:tenantId/numero/delier et /relier', () => {
     await server.close();
   });
 
+  it('🔴 relier une coexistence coupée par Meta (tâche 6) : 409, la marche à suivre et sa cause, rien au journal', async () => {
+    const { server, cap } = app({ relierNumero: async () => 'coexistence_coupee' });
+    const res = await server.inject({ method: 'POST', url: RELIER_URL, ...h(adminTok), payload: {} });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ cause: 'coexistence_coupee', error: expect.stringMatching(/Meta a coupé la liaison.*Connecter WhatsApp/) });
+    expect(res.json().error).not.toMatch(/coexistence/i);
+    expect(cap.audit).toEqual([]);
+    await server.close();
+  });
+
   it('aucun numéro : 404 des deux côtés, et rien au journal', async () => {
     const { server, cap } = app({ delierNumero: async () => null, relierNumero: async () => null });
     expect((await server.inject({ method: 'POST', url: DELIER_URL, ...h(adminTok), payload: {} })).statusCode).toBe(404);

@@ -261,6 +261,22 @@ administrateurs. Un écho déjà dans une conversation de l'espace ne refait rie
 `reaction` ne sont que journalisés ; un média s'inscrit sous sa légende ou `[type]`, sans téléchargement. Du lot 1 de la
 coexistence au 2026-12-14, ces échos n'allaient qu'au journal brut (`webhook_events`, clé `standby:<wamid>`).
 
+🔴 **QUAND META COUPE LA COEXISTENCE, LE NUMÉRO EST DÉLIÉ ET MARQUÉ COUPÉ.** Meta coupe la liaison entre l'application et
+l'API (par exemple après environ 14 jours sans ouvrir l'application) et l'annonce par `account_update` (`PARTNER_REMOVED`,
+sa raison dans `disconnection_info.reason`, ou `ACCOUNT_OFFBOARDED`). L'étape `coupuresCoexistence` de `handleWebhookJob`
+(`src/webhooks/coupures-coexistence.ts`), requise avec `inbox`, lit l'espace par le compte (`waba_info.waba_id`, sinon
+`entry.id`), puis `PgNumeroDelieStore.couperCoexistence` délie le numéro relié EN COEXISTENCE et pose
+`phone_numbers.coexistence_coupee_le`, met ses campagnes WhatsApp en pause `numero_delie`, et les administrateurs reçoivent
+l'e-mail `coexistence_coupee`, une fois par coupure (l'instant de la première livraison, gardé aux suivantes, fait
+l'occasion). Hors coexistence, rien. « Relier » refuse un numéro coupé (409, `cause: 'coexistence_coupee'`, et Claude ne
+prépare pas ce oui) : chez Meta il n'est plus à nous. Seule une reconnexion du numéro lève la coupure, en coexistence ou en
+numéro API seul (`connecterNumero` appelle `leverCoupure` après le jeton neuf, quelle que soit la voie ; `ACCOUNT_RECONNECTED`
+aussi), et les campagnes en pause reprennent. La date de coupure ne se lit qu'en coexistence (`getPhoneNumber`). Tant qu'elle dure,
+l'Accueil et « Connecter WhatsApp » la disent (`coexistenceCoupeeLe` de l'état du compte), et l'état de connexion la porte
+(`NumeroConnecte.coupee`) : le lien de Claude reste ouvert et `start_whatsapp_connection` accepte `coexistence`, mais un
+numéro fourni ne s'attribue pas (un espace n'a qu'un numéro). Les autres `account_update` sont tus s'ils ont été relevés à
+chaque connexion (`PARTNER_ADDED`, `MM_LITE_TERMS_SIGNED`...), journalisés en entier sinon.
+
 ⚠️ **UNE CONSIGNE PART DANS LA FORME DE META, PAR L'ONGLET COMME PAR L'ASSISTANT** : `title` (slug), `description`
 (le QUAND, 1 024 au plus) et `skill` (le corps), typés `Skill` dans le contrat de connaissance et l'inventaire
 (`src/mba/connaissance.ts`, `src/mba/assistant/inventaire.ts`). Un `PUT` aux noms inconnus rend 200 et ne change rien (mesuré

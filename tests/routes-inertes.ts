@@ -299,7 +299,7 @@ export const historiqueContactInerte: Pick<ContactsRouteDeps['contactHistory'], 
   resumeContact: async () => null,
 };
 
-export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee'> = {
+export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee'> = {
   audit: journalMuet,
   // « Déconnecter le numéro » a son propre fichier (`tests/numero-deconnexion.test.ts`) : ailleurs, ces deux-là LÈVENT,
   // pour qu'un chemin d'inscription qui se mettrait à les appeler se voie.
@@ -308,6 +308,7 @@ export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconne
   // Le passage en coexistence a ses tests (`tests/connexion-numero-protocole.test.ts`) : aucun compte de l'application
   // WhatsApp Business à retirer dans ces montages.
   retirerCompteApplication: async () => 'aucun',
+  leverCoupure: async () => false,
   // Aucun numéro en coexistence : l'activation d'avant la coexistence (`tests/numero-activation.test.ts` porte le refus).
   enCoexistence: async () => false,
   // La fenêtre du partenaire (lot E du Crédit WhatsApp) : fermée dans ces montages ; une connexion par la ligne LÈVE, pour

@@ -35,7 +35,7 @@ export interface NumeroFourniRouteDeps {
    * retourne pas à la réserve s'il EST celui qui est connecté ; un espace qui a connecté le sien le rend, lui.
    * `coexistence` : relié en coexistence (migration 0253), que l'état de la connexion transmet à la page du lien.
    */
-  numeroConnecte(tenantId: string): Promise<{ chiffres: string; aActiver: boolean; coexistence?: true } | null>;
+  numeroConnecte(tenantId: string): Promise<{ chiffres: string; aActiver: boolean; coexistence?: true; coupee?: true } | null>;
   /**
    * Un remplacement par heure et par espace : « En obtenir un autre » ne vide pas la réserve partagée. Relâché quand rien
    * n'a été remplacé (réserve vide).

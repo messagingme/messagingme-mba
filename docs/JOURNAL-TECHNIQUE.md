@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : quand Meta coupe la coexistence, le numéro est délié et les administrateurs prévenus
+
+La tâche 6 du lot 2 de la coexistence, elle aussi jamais construite : l'app de Meta est abonnée à `account_update` depuis
+le lot 1, mais personne ne le lisait. Quand Meta coupait la liaison d'un numéro gardé dans l'application (environ deux
+semaines sans l'ouvrir), la console le disait relié, les envois échouaient chez Meta et personne n'était prévenu. Désormais
+(`src/webhooks/coupures-coexistence.ts`) : le numéro est délié et marqué coupé (`coexistence_coupee_le`, posée par 0253 et
+jamais écrite jusque-là), ses campagnes WhatsApp en pause, les administrateurs reçoivent l'e-mail `coexistence_coupee`
+une fois par coupure ; « Relier » refuse (l'Accueil mène à « Connecter WhatsApp », et Claude refait la coexistence par
+`start_whatsapp_connection`) ; la coexistence refaite lève la coupure et fait reprendre les campagnes. Hors coexistence,
+rien. L'étape est requise avec `inbox` dans `WebhookJobDeps`, comme celle des échos. Tests : le module, la réception
+composée, l'état de connexion, l'outil de Claude, le rattachement, la route « Relier », l'Accueil, et le cycle en base
+(`tests/integration/numero-delie.integration.test.ts`, joué sur le banc PGlite), chacun vu rouge sans sa garde. La relecture
+a trouvé un rouge, corrigé avant le push : la levée n'était faite qu'en coexistence, donc un numéro coupé puis reconnecté en
+numéro API seul restait délié pour toujours, « Relier » le refusant ; toute reconnexion la lève désormais, et la date de
+coupure ne se lit qu'en coexistence.
+
 ## 2026-12-15 : le CSM lit ce que l'écran affiche, mot pour mot (corrections de l'essai 372)
 
 L'essai 372, joué par Julien le 2026-12-14 sur un espace Entreprise sans numéro, a échoué sur la page « Connecter

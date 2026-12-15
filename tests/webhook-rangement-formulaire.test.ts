@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { handleWebhookJob, type WebhookJobDeps } from '../src/webhooks/handler';
 import type { InboundMessage } from '../src/webhooks/inbound';
 import type { RangementParLesParcours } from '../src/webhooks/rangement-par-le-parcours';
-import { aucunEchoCoexistence, aucunEspacePlein, agentEteintALArrivee, aucunNumeroDelie, aucuneArriveePub, aucunRoutagePub, aucunSignalReponse, aucuneCorrectionDuDetenteur } from './webhook-fixtures';
+import { aucunEchoCoexistence, aucuneCoupureCoexistence, aucunEspacePlein, agentEteintALArrivee, aucunNumeroDelie, aucuneArriveePub, aucunRoutagePub, aucunSignalReponse, aucuneCorrectionDuDetenteur } from './webhook-fixtures';
 import { aucunStop } from './consentement';
 
 /**
@@ -34,7 +34,7 @@ function monter(parcours: RangementParLesParcours) {
     },
     numerosDelies: aucunNumeroDelie,
     espacesPleins: aucunEspacePlein,
-    inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
+    inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence, coupuresCoexistence: aucuneCoupureCoexistence,
     arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse,
     flowMapping: {
       lookup: { findByRef: async () => ({ tenantId: 't1', mapping: { nom: 'prenom', mail: 'email' }, fieldTypes: {}, optinFieldKeys: [] }) },

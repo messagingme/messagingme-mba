@@ -112,6 +112,11 @@ export interface AccountStatusResponse {
    */
   delieLe?: string | null;
   /**
+   * Instant où Meta a COUPÉ la coexistence du numéro (ISO, `account_update`). `null` ou absent (API plus ancienne) = pas
+   * coupée. Coupé, le numéro est aussi délié, mais « Relier » le refuse : la coexistence se refait par « Connecter WhatsApp ».
+   */
+  coexistenceCoupeeLe?: string | null;
+  /**
    * Par où passe le compte (lot 2, livraison D) : `meta` ou `360dialog`, `null` sans numéro. OPTIONNEL à la lecture :
    * une API plus ancienne ne l'envoie pas, et l'absence veut dire « meta ». Sur `360dialog`, la console masque ce qui ne
    * parle qu'à Meta (l'agent de Meta, la reconnexion Meta, l'activation, la qualité).

@@ -15,14 +15,17 @@ const BILAN: BilanDeconnexion = {
   conversations: 12, campagnesArretees: 1, mbaAllume: true, contactsSurLaListe: 3,
 };
 
-function monterOutils(o: { delie?: boolean; present?: boolean; chez360?: boolean } = {}) {
+function monterOutils(o: { delie?: boolean; present?: boolean; chez360?: boolean; coupe?: boolean } = {}) {
   const appels: string[] = [];
   const envois: DepsEnvoisAuOui = {
     ...envoisAuOuiInertes,
     numero: {
       ...envoisAuOuiInertes.numero,
       bilanDeconnexion: async (t) => (t === T && o.present !== false ? { ...BILAN } : null),
-      numeroDeLEspace: async (t) => (t === T && o.present !== false ? { id: 'pn-1', displayPhoneNumber: '+33 6 12 34 56 78', delieLe: o.delie ? '2026-11-28T10:00:00.000Z' : null } : null),
+      numeroDeLEspace: async (t) => (t === T && o.present !== false ? {
+        id: 'pn-1', displayPhoneNumber: '+33 6 12 34 56 78', delieLe: o.delie || o.coupe ? '2026-11-28T10:00:00.000Z' : null,
+        ...(o.coupe ? { coexistenceCoupeeLe: '2026-11-28T10:00:00.000Z' } : {}),
+      } : null),
       delierNumero: async () => { appels.push('delier'); return null; },
       relierNumero: async () => { appels.push('relier'); return null; },
       deconnecterNumero: async () => { appels.push('deconnecter'); throw new Error('jamais'); },
@@ -50,6 +53,12 @@ describe('les outils du numéro (CSM, B10, livraison 6d)', () => {
     });
     expect(await outil('get_disconnection_impact').executer(monterOutils({ chez360: true }).deps, T, {}, CSM)).toMatchObject({ chez_360dialog: true });
     await expect(outil('get_disconnection_impact').executer(monterOutils({ present: false }).deps, T, {}, CSM)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('🔴 set_number_link refuse de préparer « Relier » sur un numéro dont Meta a coupé la coexistence (tâche 6)', async () => {
+    const { deps, appels } = monterOutils({ coupe: true });
+    await expect(outil('set_number_link').executer(deps, T, { linked: true }, CSM)).rejects.toMatchObject({ message: expect.stringMatching(/Meta a coupé la liaison/) });
+    expect(appels).toEqual([]);
   });
 
   it('🔴 set_number_link prépare le déliement ou le retour, sans rien couper ; linked est requis', async () => {

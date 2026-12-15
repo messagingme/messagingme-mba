@@ -5,7 +5,7 @@ import { signSession, signLienNumero } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { NumeroFourniRouteDeps } from '../src/http/numero-fourni';
 import type { NumeroFourni } from '../src/otp/store.pg';
-import { lireEtatConnexion, empreinteEtat, modeDeReprise, numeroConnecteDe, type EtatConnexion } from '../src/otp/etat-connexion';
+import { lireEtatConnexion, empreinteEtat, modeDeReprise, numeroActifPourLeLien, numeroConnecteDe, type EtatConnexion } from '../src/otp/etat-connexion';
 import { aucunCompteApplication } from './gardes';
 
 /**
@@ -171,6 +171,23 @@ describe('numeroConnecteDe : le numéro de l’espace, tel que la page du lien e
   it('🔴 relié en coexistence (migration 0253) : `coexistence: true`, et seulement alors', () => {
     expect(numeroConnecteDe({ ...PN, coexistence: true })).toEqual({ chiffres: '441555479304', aActiver: false, paiementBloque: false, coexistence: true });
     expect(numeroConnecteDe({ ...PN, coexistence: undefined })).not.toHaveProperty('coexistence');
+  });
+
+  it('🔴 coexistence coupée par Meta (tâche 6) : `coupee: true`, seulement en coexistence, et l’empreinte change', () => {
+    const COUPEE = '2026-12-15T08:00:00.000Z';
+    expect(numeroConnecteDe({ ...PN, coexistence: true, coexistenceCoupeeLe: COUPEE }))
+      .toEqual({ chiffres: '441555479304', aActiver: false, paiementBloque: false, coexistence: true, coupee: true });
+    // Une date sur un numéro relié autrement ne dit rien.
+    expect(numeroConnecteDe({ ...PN, coexistenceCoupeeLe: COUPEE })).not.toHaveProperty('coupee');
+    const base: EtatConnexion = { fourni: null, code: null, connecte: { chiffres: '441555479304', aActiver: false, coexistence: true }, abonnement: null, inclusDansLePro: false };
+    expect(empreinteEtat({ ...base, connecte: { ...base.connecte!, coupee: true } })).not.toBe(empreinteEtat(base));
+  });
+
+  it('🔴 la garde du lien de Claude : un numéro coupé n’est pas actif, le lien reste ouvert pour refaire la coexistence', () => {
+    expect(numeroActifPourLeLien(null)).toBe(false);
+    expect(numeroActifPourLeLien({ aActiver: false })).toBe(true);
+    expect(numeroActifPourLeLien({ aActiver: true })).toBe(false);
+    expect(numeroActifPourLeLien({ aActiver: false, coupee: true })).toBe(false);
   });
 
   it('🔴 en coexistence, jamais « à activer », quel que soit le statut que Meta rend : il n’y a pas de /register à pousser', () => {

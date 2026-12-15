@@ -92,6 +92,7 @@ function reception() {
   const vu = {
     bruts: [] as string[], accuses: [] as string[], entrants: [] as string[], agent: [] as string[], escalades: [] as string[],
     standby: [] as string[], delies: [] as string[][], sortants: [] as string[], reprises: [] as string[],
+    coupures: [] as string[], prevenus: [] as string[],
   };
   const deps: WebhookJobDeps = {
     store: { insertEvent: async (e: StoredEvent) => { vu.bruts.push(e.dedupKey); return true; } },
@@ -112,6 +113,16 @@ function reception() {
       ficheDuDestinataire: async () => 'existe',
       inbox: { recordOutboundByWaId: async (_t, waId, m) => { vu.sortants.push(`${waId}:${m.origine}:${m.body}`); } },
       reprendreLaMain: async (_t, waId) => { vu.reprises.push(waId); return 'pris'; },
+    },
+    // Les deux comptes des payloads de Meta (`waba_info.waba_id` de la coupure, `entry.id` de la désinscription) : t1.
+    coupuresCoexistence: {
+      espaceDuCompte: async (w) => (w === '980198427658004' || w === '102290129340398' ? 't1' : null),
+      couperCoexistence: async (t) => {
+        vu.coupures.push(t);
+        return { phoneNumberId: NUMERO_BUSINESS, numero: '+1 555-078-3881', coupeeLe: new Date('2026-12-15T08:00:00Z'), campagnesEnPause: 0 };
+      },
+      leverCoupure: async () => false,
+      prevenir: async (t, _c, raison) => { vu.prevenus.push(`${t}:${raison ?? 'sans raison'}`); },
     },
     handover: {
       marquerEscalade: async (_t, waId) => { vu.escalades.push(waId); },
@@ -149,12 +160,16 @@ describe('smb_message_echoes et account_update, abonnés au lot 1, l’écho lu 
     }
   });
 
-  it('🔴 un account_update (la coupure d’une coexistence, une désinscription) : rien n’est écrit, rien ne lève', async () => {
+  it('🔴 composé comme le worker : une coupure et une désinscription délient et préviennent ; ni journal brut, ni entrant, ni erreur', async () => {
     const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {});
-    for (const payload of [COUPURE, DESINSCRIT]) {
+    const attendu = { COUPURE: 't1:PRIMARY_INACTIVITY', DESINSCRIT: 't1:sans raison' };
+    for (const [nom, payload] of [['COUPURE', COUPURE], ['DESINSCRIT', DESINSCRIT]] as const) {
       const { deps, vu } = reception();
       await expect(handleWebhookJob(payload, deps)).resolves.toBeUndefined();
-      expect(vu).toEqual({ bruts: [], accuses: [], entrants: [], agent: [], escalades: [], standby: [], delies: [], sortants: [], reprises: [] });
+      expect(vu).toEqual({
+        bruts: [], accuses: [], entrants: [], agent: [], escalades: [], standby: [], delies: [], sortants: [], reprises: [],
+        coupures: ['t1'], prevenus: [attendu[nom]],
+      });
     }
     expect(erreurs).not.toHaveBeenCalled();
   });

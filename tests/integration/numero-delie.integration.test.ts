@@ -315,6 +315,56 @@ describe.skipIf(!url)('Numéro délié (Postgres réel)', () => {
     await pool.query('delete from lignes_credit_whatsapp where tenant_id = $1', [tenant]);
   });
 
+  it('🔴 coexistence coupée par Meta (tâche 6) : délie, met en pause, garde sa date ; « Relier » refuse ; la levée relie', async () => {
+    const numero = async () => (await pool.query<{ delie_le: Date | null; coexistence_coupee_le: Date | null }>(
+      'select delie_le, coexistence_coupee_le from phone_numbers where id = $1', [PN],
+    )).rows[0]!;
+    // Hors coexistence, la coupure ne concerne pas le numéro : rien n'est écrit.
+    expect(await store.couperCoexistence(tenant)).toBeNull();
+    expect(await numero()).toEqual({ delie_le: null, coexistence_coupee_le: null });
+    await pool.query('update phone_numbers set coexistence = true where id = any($1::text[])', [[PN, PN_AUTRE]]);
+    const enCours = await campagne(tenant, { status: 'running' });
+    const chezLAutre = await campagne(autre, { status: 'running' });
+
+    const premiere = await store.couperCoexistence(tenant);
+    expect(premiere).toMatchObject({ phoneNumberId: PN, numero: '+33500000077', campagnesEnPause: 1 });
+    expect(await etat(enCours)).toMatchObject({ status: 'paused', pause_reason: 'numero_delie' });
+    // 🔴 L'espace d'à côté, lui aussi en coexistence, n'est pas touché.
+    expect(await etat(chezLAutre)).toMatchObject({ status: 'running', pause_reason: null });
+    const coupe = await numero();
+    expect(coupe.delie_le).not.toBeNull();
+    expect(coupe.coexistence_coupee_le?.toISOString()).toBe(premiere!.coupeeLe.toISOString());
+    // Une livraison redonnée garde la date de la première : la même occasion d'e-mail, donc un seul e-mail.
+    expect((await store.couperCoexistence(tenant))!.coupeeLe.toISOString()).toBe(premiere!.coupeeLe.toISOString());
+
+    // « Relier » refuse, sans rien écrire : le numéro reste délié, la campagne en pause.
+    expect(await store.relier(tenant)).toBe('coexistence_coupee');
+    expect((await numero()).delie_le).not.toBeNull();
+    expect(await etat(enCours)).toMatchObject({ status: 'paused', pause_reason: 'numero_delie' });
+    // L'Accueil et Claude le lisent coupé.
+    expect(await new PgPhoneStatusStore(pool).getPhoneNumber(tenant)).toMatchObject({
+      coexistence: true, coexistenceCoupeeLe: premiere!.coupeeLe.toISOString(),
+    });
+    // Une date restée sur un numéro qui n'est plus en coexistence ne se lit pas : rien ne le dirait coupé.
+    await pool.query('update phone_numbers set coexistence = false where id = $1', [PN]);
+    expect(await new PgPhoneStatusStore(pool).getPhoneNumber(tenant)).not.toHaveProperty('coexistenceCoupeeLe');
+    await pool.query('update phone_numbers set coexistence = true where id = $1', [PN]);
+
+    // La coexistence refaite lève la coupure : relié, la campagne repart ; une seconde levée ne fait rien.
+    expect(await store.leverCoupure(tenant)).toBe(true);
+    expect(await numero()).toEqual({ delie_le: null, coexistence_coupee_le: null });
+    expect(await etat(enCours)).toMatchObject({ status: 'running', pause_reason: null });
+    expect(await store.leverCoupure(tenant)).toBe(false);
+    // Un numéro délié À LA MAIN, sans coupure, le reste : la levée ne relie que ce qu'une coupure a délié.
+    await store.delier(tenant);
+    expect(await store.leverCoupure(tenant)).toBe(false);
+    expect((await numero()).delie_le).not.toBeNull();
+    expect(await store.relier(tenant)).toMatchObject({ campagnesReprises: 1 });
+
+    await pool.query('update phone_numbers set coexistence = false where id = any($1::text[])', [[PN, PN_AUTRE]]);
+    await pool.query(`update campaigns set status = 'completed', pause_reason = null where tenant_id = any($1::uuid[])`, [[tenant, autre]]);
+  });
+
   it('lot 4 : le numéro d’envoi, son espace et ses chiffres sans « + » ni espaces ; inconnu, `null`', async () => {
     expect(await store.telephone(PN)).toEqual({ tenantId: tenant, chiffres: '33500000077' });
     expect(await store.telephone('pn-inconnu')).toBeNull();

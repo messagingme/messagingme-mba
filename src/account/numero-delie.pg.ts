@@ -31,6 +31,30 @@ export interface ResultatRelier {
   campagnesReprogrammees: number;
 }
 
+/** Ce que la coupure d'une coexistence a marqué (`couperCoexistence`) : de quoi prévenir, une fois par coupure. */
+export interface CoupureMarquee {
+  phoneNumberId: string;
+  /** Le numéro affiché (`display_phone_number`), `''` s'il est inconnu. */
+  numero: string;
+  /** L'instant de la coupure : celui de la PREMIÈRE livraison, gardé aux suivantes, donc une occasion stable. */
+  coupeeLe: Date;
+  /** Campagnes passées en pause `numero_delie` par cette livraison. */
+  campagnesEnPause: number;
+}
+
+/** La pause `numero_delie` des campagnes WhatsApp d'un espace, partagée par « Délier » et la coupure d'une coexistence. */
+const PAUSER_CAMPAGNES_WHATSAPP = `update campaigns c set status = 'paused', pause_reason = 'numero_delie', paused_until = null
+  where c.tenant_id = $1 and c.status in ('running', 'scheduled')
+    and (c.channel = 'whatsapp'
+         or exists (select 1 from campaign_etages e where e.campaign_id = c.id and e.canal = 'whatsapp'))`;
+
+/** La levée des pauses `numero_delie` d'un espace, partagée par « Relier » et la fin d'une coupure (voir `relier`). */
+const REPRENDRE_CAMPAGNES_DELIEES = `update campaigns c
+    set status = case when c.scheduled_at is not null then 'scheduled' else 'running' end,
+        pause_reason = null, paused_until = null
+  where c.tenant_id = $1 and c.status = 'paused' and c.pause_reason = 'numero_delie'
+  returning (c.scheduled_at is not null) as programmee`;
+
 export class PgNumeroDelieStore {
   constructor(private readonly pool: Pool) {}
 
@@ -51,13 +75,7 @@ export class PgNumeroDelieStore {
       );
       const premier = n.rows[0];
       if (!premier) return null;
-      const c = await client.query(
-        `update campaigns c set status = 'paused', pause_reason = 'numero_delie', paused_until = null
-          where c.tenant_id = $1 and c.status in ('running', 'scheduled')
-            and (c.channel = 'whatsapp'
-                 or exists (select 1 from campaign_etages e where e.campaign_id = c.id and e.canal = 'whatsapp'))`,
-        [tenantId],
-      );
+      const c = await client.query(PAUSER_CAMPAGNES_WHATSAPP, [tenantId]);
       return { delieLe: premier.delie_le.toISOString(), campagnesEnPause: c.rowCount ?? 0 };
     });
   }
@@ -70,20 +88,68 @@ export class PgNumeroDelieStore {
    * `scheduled_at` non nul = la campagne était programmée : elle redevient `scheduled` et part à son heure. Seules
    * les pauses `numero_delie` sont levées : celles d'un opérateur ou de qualité restent une décision humaine.
    */
-  async relier(tenantId: string): Promise<ResultatRelier | null> {
+  async relier(tenantId: string): Promise<ResultatRelier | null | 'coexistence_coupee'> {
     return enTransaction(this.pool, async (client) => {
-      const n = await client.query(`update phone_numbers set delie_le = null where tenant_id = $1`, [tenantId]);
-      if ((n.rowCount ?? 0) === 0) return null;
-      const c = await client.query<{ programmee: boolean }>(
-        `update campaigns c
-            set status = case when c.scheduled_at is not null then 'scheduled' else 'running' end,
-                pause_reason = null, paused_until = null
-          where c.tenant_id = $1 and c.status = 'paused' and c.pause_reason = 'numero_delie'
-          returning (c.scheduled_at is not null) as programmee`,
+      // 🔴 Une coexistence coupée par Meta ne se relie pas d'un clic : chez Meta, le numéro n'est plus à nous, et le relier
+      // ici ferait partir des envois que Meta refuse. Seule une nouvelle coexistence lève la coupure (`leverCoupure`).
+      // Lu sous verrou, comme le numéro que l'instruction suivante écrit : une coupure qui arrive pendant « Relier » attend.
+      const coupe = await client.query(
+        `select 1 from phone_numbers where tenant_id = $1 and coexistence and coexistence_coupee_le is not null for update`,
         [tenantId],
       );
+      if ((coupe.rowCount ?? 0) > 0) return 'coexistence_coupee';
+      const n = await client.query(`update phone_numbers set delie_le = null where tenant_id = $1`, [tenantId]);
+      if ((n.rowCount ?? 0) === 0) return null;
+      const c = await client.query<{ programmee: boolean }>(REPRENDRE_CAMPAGNES_DELIEES, [tenantId]);
       const reprogrammees = c.rows.filter((r) => r.programmee).length;
       return { campagnesReprises: c.rows.length - reprogrammees, campagnesReprogrammees: reprogrammees };
+    });
+  }
+
+  /**
+   * META A COUPÉ LA COEXISTENCE DE L'ESPACE (`account_update`, `src/webhooks/coupures-coexistence.ts`) : son numéro relié
+   * en coexistence est délié et marqué coupé, et ses campagnes WhatsApp passent en pause `numero_delie`, dans une
+   * transaction. Rien ne part plus (la garde des envois lit `delie_le`), et « Relier » refuse (`relier`). `null` = aucun
+   * numéro en coexistence dans l'espace : la coupure ne le concerne pas, rien n'est écrit.
+   * Rejouable : une livraison suivante garde les deux dates de la première (`coalesce`), donc la même occasion d'e-mail.
+   * 🔴 `tenant_id = $1` : l'espace vient du compte WhatsApp du webhook, jamais d'un numéro d'un autre espace.
+   */
+  async couperCoexistence(tenantId: string): Promise<CoupureMarquee | null> {
+    return enTransaction(this.pool, async (client) => {
+      const n = await client.query<{ id: string; display_phone_number: string | null; coexistence_coupee_le: Date }>(
+        `update phone_numbers
+            set coexistence_coupee_le = coalesce(coexistence_coupee_le, now()), delie_le = coalesce(delie_le, now())
+          where tenant_id = $1 and coexistence
+          returning id, display_phone_number, coexistence_coupee_le`,
+        [tenantId],
+      );
+      const premier = n.rows[0];
+      if (!premier) return null;
+      const c = await client.query(PAUSER_CAMPAGNES_WHATSAPP, [tenantId]);
+      return {
+        phoneNumberId: premier.id,
+        numero: premier.display_phone_number ?? '',
+        coupeeLe: premier.coexistence_coupee_le,
+        campagnesEnPause: c.rowCount ?? 0,
+      };
+    });
+  }
+
+  /**
+   * LA COUPURE SE LÈVE : l'espace a refait la coexistence (`connecterNumero`), ou Meta annonce la reconnexion du compte.
+   * Le numéro est relié de nouveau et ses pauses `numero_delie` levées, comme « Relier », dans une transaction. `false` =
+   * rien n'était coupé : rien n'est écrit, et un numéro délié à la main le reste.
+   */
+  async leverCoupure(tenantId: string): Promise<boolean> {
+    return enTransaction(this.pool, async (client) => {
+      const n = await client.query(
+        `update phone_numbers set coexistence_coupee_le = null, delie_le = null
+          where tenant_id = $1 and coexistence_coupee_le is not null`,
+        [tenantId],
+      );
+      if ((n.rowCount ?? 0) === 0) return false;
+      await client.query(REPRENDRE_CAMPAGNES_DELIEES, [tenantId]);
+      return true;
     });
   }
 

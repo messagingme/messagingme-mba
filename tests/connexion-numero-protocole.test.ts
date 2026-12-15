@@ -43,6 +43,7 @@ describe('connexion du numéro possédée par account', () => {
       offrirCredit: async () => { appels.push('credit'); },
       // Hors coexistence, l'appareil lié par QR code n'est jamais retiré : l'ordre attendu le dit.
       retirerCompteApplication: async () => { appels.push('retrait'); return 'aucun'; },
+      leverCoupure: async () => { appels.push('lever'); return false; },
     };
     const traces: TraceConnexionNumero[] = [];
 
@@ -52,8 +53,9 @@ describe('connexion du numéro possédée par account', () => {
 
     expect(r).toMatchObject({ ok: true, connected: true, wabaId: 'w1', phoneNumberId: 'p1', coexistence: false });
     expect(pinConserve).toMatch(/^\d{6}$/);
+    // La levée d'une coupure de coexistence suit le jeton neuf, à toute connexion (sans coupure, elle n'écrit rien).
     expect(appels).toEqual([
-      'fournisseur', 'echange', 'preuve', 'numero', 'application', 'rattachement', 'webhooks', 'register', 'identifiants', 'trace', 'credit',
+      'fournisseur', 'echange', 'preuve', 'numero', 'application', 'rattachement', 'webhooks', 'register', 'identifiants', 'lever', 'trace', 'credit',
     ]);
     expect(traces).toEqual([{ action: 'numero.connecte', wabaId: 'w1', phoneNumberId: 'p1', avertissements: 0, coexistence: false }]);
   });
@@ -97,6 +99,7 @@ describe('connexion en coexistence', () => {
   function monter(o: {
     surApplication?: boolean | null;
     retrait?: () => Promise<'retire' | 'aucun' | 'echec'>;
+    lever?: () => Promise<boolean>;
     phone?: typeof PHONE;
   } = {}) {
     const appels: string[] = [];
@@ -122,6 +125,7 @@ describe('connexion en coexistence', () => {
       saveCredentials: async (_waba, _tenant, _jeton, pin) => { appels.push('identifiants'); pins.push(pin); },
       offrirCredit: async () => { appels.push('credit'); },
       retirerCompteApplication: async () => { appels.push('retrait'); return o.retrait ? o.retrait() : 'retire'; },
+      leverCoupure: async () => { appels.push('lever'); return o.lever ? o.lever() : false; },
     };
     const traces: TraceConnexionNumero[] = [];
     const connecter = (evenement?: string) => connecterNumero(deps, {
@@ -206,6 +210,29 @@ describe('connexion en coexistence', () => {
     const ordinaire = monter({ surApplication: false });
     await ordinaire.connecter('FINISH');
     expect(ordinaire.appels).not.toContain('retrait');
+  });
+
+  it('🔴 numéro coupé reconnecté (tâche 6) : la coupure se lève APRÈS le jeton neuf, en coexistence ET en numéro API seul', async () => {
+    const m = monter({ lever: async () => true });
+    await m.connecter(EVENEMENT_COEXISTENCE);
+    expect(m.appels.indexOf('lever')).toBeGreaterThan(m.appels.indexOf('identifiants'));
+    // Relecture du 2026-12-15 : reconnecté sans l'application, il serait sinon resté délié pour toujours.
+    const ordinaire = monter({ surApplication: false, lever: async () => true });
+    await ordinaire.connecter('FINISH');
+    expect(ordinaire.appels.indexOf('lever')).toBeGreaterThan(ordinaire.appels.indexOf('identifiants'));
+  });
+
+  it('🔴 la levée en panne : la connexion reste un succès, et l’avertissement dit que le numéro reste délié', async () => {
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const panne = monter({ lever: async () => { throw new Error('base indisponible'); } });
+      const r = await panne.connecter(EVENEMENT_COEXISTENCE);
+      expect(r).toMatchObject({ ok: true, connected: true, coexistence: true });
+      expect((r as { warnings: string[] }).warnings.join(' ')).toMatch(/il reste délié/);
+      expect(panne.appels).toContain('credit');
+    } finally {
+      erreurs.mockRestore();
+    }
   });
 
   it('🔴 le retrait en échec : l’issue reste un succès, avec l’avertissement, jamais un refus', async () => {

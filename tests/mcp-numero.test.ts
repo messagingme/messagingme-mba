@@ -208,6 +208,16 @@ describe('start_whatsapp_connection', () => {
 
 describe('watch_whatsapp_connection', () => {
   const ATTRIBUE: EtatConnexion = { ...VIDE, fourni: '+441235619343' };
+
+  it('🔴 une coexistence coupée par Meta n’est pas « connectée » : Claude le dit, et l’attente en coexistence continue', async () => {
+    const COUPE: EtatConnexion = { ...VIDE, connecte: { chiffres: '33600000000', aActiver: false, coexistence: true, coupee: true } };
+    const sans = await outil('watch_whatsapp_connection').executer(monter(() => COUPE).deps, 't1', {}, PERSONNE) as Record<string, unknown>;
+    expect(sans.etat).toMatchObject({ connecte: false, coexistence: false, coexistence_coupee: true });
+    expect(sans.suite).toMatch(/Meta a coupé la liaison/);
+    expect(sans.suite).toMatch(/start_whatsapp_connection avec mode « coexistence »/);
+    const enCoexistence = await outil('watch_whatsapp_connection').executer(monter(() => COUPE).deps, 't1', { mode: 'coexistence' }, PERSONNE) as Record<string, unknown>;
+    expect(enCoexistence.suite).toMatch(/pas encore relié à l’API/);
+  });
   const AVEC_CODE: EtatConnexion = { ...ATTRIBUE, code: { code: '123456', recuLe: '2026-10-06T08:53:01.000Z' } };
 
   it('sans état connu : rend tout de suite, une seule lecture', async () => {
@@ -650,6 +660,15 @@ describe('start_whatsapp_connection en coexistence', () => {
       .rejects.toThrow('Cet espace a déjà un numéro WhatsApp connecté : il n’y a rien à brancher.');
     await expect(demarrer({ ...VIDE, connecte: { chiffres: '33600000000', aActiver: true } }, { mode: 'coexistence' }))
       .rejects.toThrow(/Activer le numéro/);
+  });
+
+  it('🔴 accepté sur un numéro dont Meta a coupé la coexistence (tâche 6) ; fourni et apporte y restent refusés', async () => {
+    const COUPE: EtatConnexion = { ...VIDE, connecte: { chiffres: '33600000000', aActiver: false, coexistence: true, coupee: true } };
+    const r = await demarrer(COUPE, { mode: 'coexistence' });
+    expect(await verifyLienNumero(r.url!.split('#')[1]!, SECRET)).toEqual({ tenantId: 't1', userId: 'u-admin', mode: 'coexistence', emisLe: expect.any(Number) });
+    for (const mode of ['fourni', 'apporte'] as const) {
+      await expect(demarrer(COUPE, { mode }), mode).rejects.toThrow('Cet espace a déjà un numéro WhatsApp connecté');
+    }
   });
 
   it('🔴 fourni et apporte restent refusés sur un espace relié par QR code', async () => {

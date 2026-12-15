@@ -31,6 +31,11 @@ export interface PhoneNumberRecord {
   identifiantRefuse?: boolean;
   /** Relié en coexistence, le numéro restant dans l'application WhatsApp Business (migration 0253). Absent : non. */
   coexistence?: boolean;
+  /**
+   * Instant où Meta a coupé la coexistence (`account_update`, `PARTNER_REMOVED` ; `phone_numbers.coexistence_coupee_le`,
+   * migration 0253), ISO. Absent : pas coupée. Le numéro est alors aussi délié (`delieLe`) : rien ne part.
+   */
+  coexistenceCoupeeLe?: string;
 }
 
 /**

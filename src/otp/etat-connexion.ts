@@ -9,6 +9,22 @@ import type { PhoneNumberRecord } from '../account/types';
  * (`GET /tenants/:tenantId/connexion-numero`) et pour l'outil d'attente de Claude Code (`watch_whatsapp_connection`) :
  * l'écran et le terminal ne peuvent pas dire deux choses différentes.
  */
+/**
+ * Le numéro de Meta relié à l'espace, tel que la connexion le lit (`numeroConnecteDe`). `coupee` : Meta a coupé sa
+ * coexistence (`account_update`, `src/webhooks/coupures-coexistence.ts`) ; il reste relié chez nous, délié, et seule une
+ * nouvelle coexistence le rend : la garde du lien, `start_whatsapp_connection` en mode `coexistence` et la suite de Claude
+ * le traitent comme non connecté, l'attribution d'un numéro fourni comme connecté (un espace n'a qu'un numéro).
+ */
+export type NumeroConnecte = { chiffres: string; aActiver: boolean; paiementBloque?: boolean; coexistence?: true; coupee?: true };
+
+/**
+ * Le numéro de l'espace est-il ACTIF pour la garde du lien de Claude (`makeRequireAdminOuLien`, qui meurt à la connexion) ?
+ * Relié, activé, et pas coupé : une coexistence coupée par Meta doit pouvoir se refaire par ce lien.
+ */
+export function numeroActifPourLeLien(n: Pick<NumeroConnecte, 'aActiver' | 'coupee'> | null): boolean {
+  return n !== null && !n.aActiver && n.coupee !== true;
+}
+
 export interface EtatConnexion {
   /** Le numéro de la réserve attribué à l'espace, au format que le client tape dans la fenêtre de Meta (`+44...`). */
   fourni: string | null;
@@ -36,8 +52,9 @@ export interface EtatConnexion {
    * ne l'a pas encore activé (`status` lu et différent de `CONNECTED`, la règle de l'Accueil) ; il n'est pas « connecté ».
    * `paiementBloque` : Meta bloque le compte pour son moyen de paiement (migration 0231, relevé du balayage des statuts).
    * `coexistence` : relié en coexistence, le numéro restant dans l'application WhatsApp Business (migration 0253).
+   * `coupee` : Meta a coupé cette coexistence (`NumeroConnecte`).
    */
-  connecte: { chiffres: string; aActiver: boolean; paiementBloque?: boolean; coexistence?: true } | null;
+  connecte: NumeroConnecte | null;
   /** L'abonnement du numéro fourni (livraison B) : son statut et la fin de la période payée, `null` sans abonnement. */
   abonnement: { statut: StatutAbonnement; periodeFin: string | null } | null;
   /**
@@ -60,7 +77,7 @@ export interface EtatConnexion {
 export interface DepsEtatConnexion {
   numeros: Pick<PgNumerosFournisStore, 'numeroDeLEspace' | 'codeDeLEspace' | 'codeCapteDepuisLAttribution' | 'destinationDeLEspace' | 'appelDeLApplicationRecent'>;
   /** Le numéro de Meta de l'espace (`numeroConnecteDe`). */
-  numeroConnecte(tenantId: string): Promise<{ chiffres: string; aActiver: boolean; paiementBloque?: boolean; coexistence?: true } | null>;
+  numeroConnecte(tenantId: string): Promise<NumeroConnecte | null>;
   abonnements: Pick<PgAbonnementsNumeroStore, 'deLEspace'>;
   /**
    * L'offre de l'espace inclut-elle le numéro fourni (`limites.numeroInclus`, spec du 2026-10-27, sauf un Pro en essai) ?
@@ -79,14 +96,16 @@ export interface DepsEtatConnexion {
  * un `/register`, que les gestes d'activation refusent d'ailleurs (`NUMERO_EN_COEXISTENCE`). `null` sans numéro.
  */
 export function numeroConnecteDe(
-  pn: Pick<PhoneNumberRecord, 'displayPhoneNumber' | 'status' | 'wabaPaiementBloque' | 'coexistence'> | null,
-): { chiffres: string; aActiver: boolean; paiementBloque: boolean; coexistence?: true } | null {
+  pn: Pick<PhoneNumberRecord, 'displayPhoneNumber' | 'status' | 'wabaPaiementBloque' | 'coexistence' | 'coexistenceCoupeeLe'> | null,
+): NumeroConnecte & { paiementBloque: boolean } | null {
   if (!pn) return null;
   return {
     chiffres: (pn.displayPhoneNumber ?? '').replace(/[^0-9]/g, ''),
     aActiver: pn.coexistence !== true && pn.status != null && pn.status !== 'CONNECTED',
     paiementBloque: pn.wabaPaiementBloque === true,
     ...(pn.coexistence === true ? { coexistence: true as const } : {}),
+    // La coupure n'a de sens qu'en coexistence : une date laissée sur un numéro relié autrement ne dit rien.
+    ...(pn.coexistence === true && pn.coexistenceCoupeeLe ? { coupee: true as const } : {}),
   };
 }
 
@@ -153,6 +172,8 @@ export function empreinteEtat(e: EtatConnexion): string {
     ...(e.appelApplication === true ? ['appel_application'] : []),
     // La coexistence (migration 0253), ajoutée seulement quand elle est vraie : l'empreinte de tout autre état ne bouge pas.
     ...(e.connecte?.coexistence === true ? ['coexistence'] : []),
+    // Sa coupure par Meta, de même : Claude, qui attend la nouvelle coexistence, doit la voir se lever.
+    ...(e.connecte?.coupee === true ? ['coupee'] : []),
   ]);
   return createHash('sha256').update(forme).digest('hex').slice(0, 16);
 }

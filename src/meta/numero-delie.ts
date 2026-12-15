@@ -20,6 +20,16 @@ export const MESSAGE_NUMERO_DELIE =
 export const MESSAGE_NUMERO_SUSPENDU =
   'L’abonnement du numéro WhatsApp de cet espace est impayé ou terminé : aucun message WhatsApp ne part tant qu’il n’est pas renouvelé (dans la console ou depuis Claude).';
 
+/**
+ * Le refus de « Relier » sur un numéro dont Meta a coupé la coexistence (`PgNumeroDelieStore.relier`). Face au client,
+ * jamais le mot « coexistence » : « garder votre application WhatsApp Business ». Aucun identifiant dedans, comme les
+ * deux motifs ci-dessus : il part tel quel dans une réponse HTTP et chez Claude.
+ */
+export const MESSAGE_COEXISTENCE_COUPEE =
+  'Meta a coupé la liaison de ce numéro avec votre application WhatsApp Business, par exemple après deux semaines sans '
+  + 'l’ouvrir : ouvrez l’application sur votre téléphone, puis gardez-la de nouveau depuis la page « Connecter WhatsApp », '
+  + 'comme la première fois, ou demandez-le à Claude.';
+
 /** Pourquoi le point d'envoi refuse un numéro : les mêmes codes que les motifs de pause d'une campagne. */
 export type MotifBlocage = 'numero_delie' | 'numero_suspendu';
 

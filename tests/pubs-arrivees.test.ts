@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { arriveeDepuisMessage, processArriveesPub, type ArriveePub, type IssueArrivee } from '../src/webhooks/arrivees-pub';
 import { handleWebhookJob } from '../src/webhooks/handler';
-import { aucunEchoCoexistence, aucunEspacePlein, agentEteintALArrivee, aucunSignalReponse, aucunNumeroDelie, aucuneCorrectionDuDetenteur, entrantsDe } from './webhook-fixtures';
+import { aucunEchoCoexistence, aucuneCoupureCoexistence, aucunEspacePlein, agentEteintALArrivee, aucunSignalReponse, aucunNumeroDelie, aucuneCorrectionDuDetenteur, entrantsDe } from './webhook-fixtures';
 import { aucunStop } from './consentement';
 import { offresToutOuvert } from './gardes';
 
@@ -112,7 +112,7 @@ describe('handleWebhookJob : l’arrivée publicitaire', () => {
       signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,
-      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
+      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence, coupuresCoexistence: aucuneCoupureCoexistence,
       inboundContactUpsert: async () => { ordre.push('upsert'); return 'created'; },
       arriveesPub: {
         enregistrer: async () => { ordre.push('arrivee'); return 'ecrite'; },

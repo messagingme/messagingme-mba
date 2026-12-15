@@ -129,6 +129,7 @@ import { registerEmailRoutes } from './http/email';
 import { registerAuth } from './auth/routes';
 import { makeRequireAuth, makeRequireRole, makeLimiteParTenant, makeRequireOps, makeRequireAdminOuLien } from './auth/middleware';
 import type { Guard, PreHandler } from './auth/middleware';
+import { numeroActifPourLeLien } from './otp/etat-connexion';
 import { monterAvecEtapeEspace } from './http/scope';
 import { etapeOffre, toutes, ecritures, fonctionDesStatistiques, type FonctionDeRoute } from './offres/etape';
 import { DROITS } from './offres/offres';
@@ -1430,10 +1431,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       secret: deps.auth.secret,
       loadState: deps.auth.getUserState,
       limiteur: plafondUtilisateur,
-      numeroActif: async (tenantId) => {
-        const n = await numeroFourni.numeroConnecte(tenantId);
-        return n !== null && !n.aActiver;
-      },
+      // Une coexistence coupée par Meta n'est pas un numéro actif : le lien de Claude doit pouvoir la refaire.
+      numeroActif: async (tenantId) => numeroActifPourLeLien(await numeroFourni.numeroConnecte(tenantId)),
       // « Abandonner » le numéro fourni juge lui-même : refusé si c'est LUI qui est connecté, permis si c'en est un autre.
       ecrituresApresConnexion: new Set(['/tenants/:tenantId/numero-fourni/abandonner']),
     })

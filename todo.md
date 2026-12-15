@@ -1,5 +1,18 @@
 # todo.md : backlog
 
+## 🟡 La coupure d'une coexistence par Meta : ce que le lot du 2026-12-15 laisse ouvert
+
+`src/webhooks/coupures-coexistence.ts` délie et prévient depuis le 2026-12-15. Relecture du lot, jaunes laissés :
+- **Une coupure redélivrée ou traitée en désordre, APRÈS la reconnexion** : `account_update` n'est pas dédoublonné (rien
+  dans `webhook_events`), donc un `PARTNER_REMOVED` arrivé après la levée recouperait un numéro sain, avec un nouvel e-mail.
+  Rare (Meta est acquitté tout de suite). Parade : ignorer une coupure dont `entry.time` précède le dernier rattachement.
+- **`ACCOUNT_RECONNECTED` lève sans jeton neuf** : si le départ avait invalidé le jeton, les envois repartent en 401 et le
+  jeton est marqué refusé (le chemin existant) ; la reconnexion par la fenêtre de Meta, elle, apporte un jeton neuf.
+- **Délié à la main, puis coupé, puis reconnecté** : il repasse relié, et les campagnes mises en pause par le déliement
+  manuel reprennent aussi (même raison de pause). Geste explicite du client, accepté.
+- **Non vérifié** : un e-mail « Meta a coupé » qui partirait après une déconnexion du numéro par l'espace lui-même, si Meta
+  envoie `PARTNER_REMOVED` avant que la ligne du numéro ne soit retirée.
+
 ## 🟡 Les e-mails : ce que l'alarme du quota Resend laisse ouvert (2026-12-15)
 
 - **La jauge de Resend dans /ops** : les compteurs du jour et du mois, et les envois perdus hors registre (inscription,
@@ -25,12 +38,6 @@
   nouvelle demande. ⚠️ Pas par `traiterEchosCoexistence`, qui daterait chaque message de maintenant (il passerait en
   dernier dans le fil et remonterait la conversation) et reprendrait le fil : un script dédié insère à la date de l'écho
   (`timestamp`), sans reprise de main, et ne touche le dernier message de la conversation que si l'écho est plus récent.
-- **La tâche 6 du lot 2 de la coexistence n'a jamais été faite** (plan `2026-10-24-coexistence.md`, « Quand Meta
-  coupe ») : rien dans `src/` ne lit `account_update`. Quand Meta coupe une coexistence (`PARTNER_REMOVED`, l'application
-  pas ouverte depuis deux semaines, `PRIMARY_INACTIVITY` ou `COMPANION_INACTIVITY`), personne ne le voit : ni marque sur
-  le numéro (`phone_numbers.coexistence_coupee_le` existe depuis 0253, jamais écrite), ni courriel, ni Accueil. Les
-  envois par l'API échouent alors sans qu'on dise pourquoi. Les payloads réels de Meta sont relevés dans
-  `tests/webhooks-coexistence-abonnement.test.ts`.
 - **L'API ne dit pas l'auteur d'un message sortant** : `MessageV1` (`src/api/conversations-v1.ts`) n'a pas d'origine, alors
   que `conversation_messages.origin` la porte (humain, api, mcp, ia, mba, scénario...). La doc des conversations donne la
   parade (comparer l'id à ceux que rend `POST /v1/messages/whatsapp`). À ajouter (`origin`, contrat `sdk/openapi.json`,

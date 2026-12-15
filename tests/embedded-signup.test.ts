@@ -76,6 +76,7 @@ function app(
     fournisseurDeLEspace: fournisseurDeLEspace ?? (async () => null),
     offrirCredit: offrirCredit ?? (async (tenantId, phoneNumberId) => { cap.offerts.push({ tenantId, phoneNumberId }); }),
     retirerCompteApplication: async (tenantId) => { cap.retraits.push(tenantId); return 'retire'; },
+    leverCoupure: async () => false,
     solutionDuPartenaire: async () => solution,
     connexionParLaLigne: async (tenantId, n) => { cap.parLaLigne.push({ tenantId, ...n }); },
     fenetreRefusee: async (tenantId, i) => { cap.refusees.push({ tenantId, ...i }); },

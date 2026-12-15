@@ -5,7 +5,7 @@ import {
 } from '../src/webhooks/espace-plein';
 import type { InboundMessage } from '../src/webhooks/inbound';
 import type { EntrantRattache } from '../src/webhooks/rattachement';
-import { aucunEchoCoexistence, agentEteintALArrivee, aucunNumeroDelie, aucuneArriveePub, aucuneCorrectionDuDetenteur, aucunRoutagePub } from './webhook-fixtures';
+import { aucunEchoCoexistence, aucuneCoupureCoexistence, agentEteintALArrivee, aucunNumeroDelie, aucuneArriveePub, aucuneCorrectionDuDetenteur, aucunRoutagePub } from './webhook-fixtures';
 
 /**
  * LA PORTE D'UNE FREE PLEINE (décision de Julien du 2026-10-25, plan `docs/superpowers/plans/2026-10-25-free-100-contacts.md`).
@@ -214,7 +214,7 @@ function job(espacesPleins: EspacesPleins, refusEnPanne = 0) {
       return 'c1';
     },
     detenteur: aucuneCorrectionDuDetenteur,
-    listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
+    listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence, coupuresCoexistence: aucuneCoupureCoexistence,
     inboundContactUpsert: async (t, m) => { vus.push(`fiche:${t}:${m.waId}`); return 'created'; },
     signalReponse: async (t, m) => { vus.push(`signal:${m.messageId}`); },
     arriveesPub: aucuneArriveePub,

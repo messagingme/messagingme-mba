@@ -6,6 +6,7 @@ import { objetOuNull } from '../webhooks/json';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { journaliser } from '../lib/journal';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
+import { MESSAGE_COEXISTENCE_COUPEE } from '../meta/numero-delie';
 import type { VerrousCourts } from '../db/verrous-courts';
 import type { BilanDeconnexion, IssueDeconnexion } from '../account/deconnexion-numero';
 import {
@@ -65,9 +66,10 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
    */
   delierNumero(tenantId: string): Promise<{ delieLe: string; campagnesEnPause: number } | null>;
   /**
-   * Relie le numéro et lève les pauses `numero_delie` (`PgNumeroDelieStore.relier`). `null` = aucun numéro.
+   * Relie le numéro et lève les pauses `numero_delie` (`PgNumeroDelieStore.relier`). `null` = aucun numéro ;
+   * `coexistence_coupee` : Meta a coupé sa coexistence, rien n'est écrit.
    */
-  relierNumero(tenantId: string): Promise<{ campagnesReprises: number; campagnesReprogrammees: number } | null>;
+  relierNumero(tenantId: string): Promise<{ campagnesReprises: number; campagnesReprogrammees: number } | null | 'coexistence_coupee'>;
 
   /**
    * Les verrous courts partagés par les copies de l'API (`src/db/verrous-courts.ts`) : ils tiennent la minute entre
@@ -155,6 +157,8 @@ export async function relierLeNumero(
 ): Promise<Issue<{ campagnesReprises: number; campagnesReprogrammees: number }>> {
   const r = await deps.relierNumero(tenant);
   if (r === null) return refus(404, AUCUN_NUMERO);
+  // Une coexistence coupée par Meta ne se relie pas d'un clic : la marche à suivre, à l'Accueil comme chez Claude.
+  if (r === 'coexistence_coupee') return refus(409, MESSAGE_COEXISTENCE_COUPEE, { cause: 'coexistence_coupee' });
   await makeJournal(deps.audit)(tenant, auteur, 'numero.relie', { kind: 'tenant', id: tenant }, { ...r });
   return { ok: true, valeur: r };
 }

@@ -59,6 +59,8 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
   }, []);
 
   const connecte = compte?.hasNumber === true;
+  // Meta a coupé la coexistence du numéro (`account_update`) : il reste à l'espace, et le parcours ci-dessous la refait.
+  const coupee = connecte && typeof compte?.coexistenceCoupeeLe === 'string';
 
   // LA FORMULE D'ABORD (lot 3b, Julien, 2026-11-09) : un espace en Free, dans le tunnel, choisit sa formule avant son
   // numéro (`ChoixOffre`). Le retour de Stripe d'un Pro (`pro=recu`, `suiteApresPro`) dit l'essai commencé et ne repose
@@ -143,9 +145,21 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
       )}
 
       {connecte ? (
-        <div data-testid="numero-connecte" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
-          <div className="text-lg font-semibold text-ink-900">{t('Votre numéro WhatsApp est connecté', 'Your WhatsApp number is connected')}</div>
+        <div data-testid={coupee ? 'numero-coupe' : 'numero-connecte'} className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
+          <div className="text-lg font-semibold text-ink-900">
+            {coupee
+              ? t('Meta a coupé la liaison avec votre application WhatsApp Business', 'Meta cut the link with your WhatsApp Business app')
+              : t('Votre numéro WhatsApp est connecté', 'Your WhatsApp number is connected')}
+          </div>
           <p className="mt-1 text-sm text-ink-500">{compte?.number ?? ''}</p>
+          {coupee && (
+            <p className="mt-2 text-sm text-ink-700">
+              {t(
+                'Aucun message WhatsApp ne part. Ouvrez l’application WhatsApp Business sur votre téléphone, puis gardez-la de nouveau ci-dessous, comme la première fois : les campagnes en pause reprennent dès que la liaison est refaite.',
+                'No WhatsApp message goes out. Open the WhatsApp Business app on your phone, then keep it again below, as the first time: paused campaigns resume as soon as the link is back.',
+              )}
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap items-center gap-4">
             {tunnel ? (
               <Link href="/demarrer" className={classesBouton('principal', 'petite')} data-testid="numero-continuer">{t('Continuer', 'Continue')}</Link>

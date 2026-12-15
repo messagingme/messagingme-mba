@@ -333,11 +333,17 @@ Créer un test d'intégration (CI seulement) pour le SQL des deux méthodes neuv
 - « Relier » refuse un numéro coupé en 409 : « Meta a coupé la coexistence de ce numéro : ouvrez l’application WhatsApp
   Business sur le téléphone, puis reliez-le de nouveau en coexistence. »
 
-- [ ] Tests : `PARTNER_REMOVED` sur un numéro en coexistence, coupure marquée et courriel émis, deux livraisons donnent la
+- [x] Tests : `PARTNER_REMOVED` sur un numéro en coexistence, coupure marquée et courriel émis, deux livraisons donnent la
   même occasion ; `account_update` hors coexistence, ni coupure ni courriel ; événement inconnu, journalisé seulement ;
   « Relier » refusé sur une coupure ; rattachement en coexistence après coupure, `leverCoupure` appelé ;
   `coexistence` accepté par Claude sur un numéro coupé.
-- [ ] Implémenter ; suites.
+- [x] Implémenter ; suites.
+  **Fait le 2026-12-15** (`src/webhooks/coupures-coexistence.ts`), un jour après la tâche 5. Écarts au plan : le compte se
+  lit d'abord dans `waba_info.waba_id` (forme relevée en production), `entry.id` en second ; « Relier » refuse aussi le oui
+  préparé par Claude (`set_number_link`) ; la garde du lien sort en fonction testée (`numeroActifPourLeLien`) ; seuls les
+  événements relevés en production à chaque connexion sont tus, tout autre est journalisé en entier ; toute reconnexion du
+  numéro lève la coupure, pas seulement une nouvelle coexistence (relecture du lot : sinon un numéro reconnecté en numéro API
+  seul restait délié pour toujours).
 
 ### Tâche 7 : la coexistence « disponible » dans les textes
 

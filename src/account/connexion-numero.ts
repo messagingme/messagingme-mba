@@ -59,6 +59,12 @@ export interface DepsConnexionNumero {
    * `aucun` : pas de compte, ou déjà retiré.
    */
   retirerCompteApplication(tenantId: string): Promise<'retire' | 'aucun' | 'echec'>;
+  /**
+   * Lève la coupure d'une coexistence que Meta avait coupée (`PgNumeroDelieStore.leverCoupure`) : le numéro est relié de
+   * nouveau et ses campagnes en pause `numero_delie` reprennent. `false` : rien n'était coupé. Requise : un câblage qui
+   * l'oublierait laisserait un numéro reconnecté délié pour toujours, « Relier » le refusant.
+   */
+  leverCoupure(tenantId: string): Promise<boolean>;
 }
 
 export interface DepsDemandeCodeNumero {
@@ -167,6 +173,10 @@ async function offrir(deps: Pick<DepsConnexionNumero, 'offrirCredit'>, tenantId:
     console.error(`credit offert: non ecrit (tenant ${tenantId}, numéro ${phoneNumberId}) : ${texteDe(err)}`);
   }
 }
+
+/** Ce que dit le rattachement quand la coupure d'une coexistence précédente n'a pas pu être levée. */
+const COUPURE_NON_LEVEE = 'Le numéro est relié, mais la coupure de sa liaison précédente n’a pas pu être levée de notre '
+  + 'côté : il reste délié. Rouvrez la fenêtre de Meta pour la lever.';
 
 /** Ce que dit le rattachement en coexistence quand l'appareil lié par QR code n'a pas pu être retiré. */
 const APPAREIL_NON_RETIRE = 'L’appareil lié par QR code n’a pas pu être retiré de notre côté : WhatsApp l’a déjà délié, et l’espace passe par l’API.';
@@ -375,6 +385,17 @@ export async function connecterNumero(
   }
 
   await deps.saveCredentials(wabaId, tenant, businessToken, pin);
+  // 🔴 Le numéro d'une coexistence que Meta avait coupée est reconnecté : la coupure se lève APRÈS le jeton neuf (les
+  // envois qui repartent l'utilisent), que la reconnexion garde l'application ou passe en numéro API seul. Gardée en
+  // coexistence seulement, un numéro reconnecté autrement resterait délié pour toujours (« Relier » le refusant), relecture
+  // du 2026-12-15. Sans coupure, `leverCoupure` n'écrit rien. Une panne ne défait pas la connexion : l'avertissement le dit.
+  try {
+    await deps.leverCoupure(tenant);
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error(`embedded-signup: coupure de coexistence non levée (tenant ${tenant}, numéro ${phoneNumberId}) : ${texteDe(err)}`);
+    warnings.push(COUPURE_NON_LEVEE);
+  }
   // Un espace relié par QR code passe en coexistence sur le même numéro : son appareil lié se retire, APRÈS le
   // rattachement (l'API prime alors déjà), et avant la trace, qui compte son avertissement.
   if (coexistence && (await retirerLAppareil(deps, tenant)) === 'echec') warnings.push(APPAREIL_NON_RETIRE);

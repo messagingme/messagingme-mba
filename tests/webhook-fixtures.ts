@@ -9,6 +9,7 @@ import type { NumerosDelies } from '../src/webhooks/numeros-delies';
 import type { EspacesPleins } from '../src/webhooks/espace-plein';
 import type { ListeALArrivee } from '../src/webhooks/standby-hors-liste';
 import type { DepsEchosCoexistence } from '../src/webhooks/echos-coexistence';
+import type { DepsCoupuresCoexistence } from '../src/webhooks/coupures-coexistence';
 import { extractInbound } from '../src/webhooks/inbound';
 import { rattacherLesEntrants, type EntrantRattache, type EspaceDuNumero } from '../src/webhooks/rattachement';
 
@@ -101,4 +102,17 @@ export const aucunEchoCoexistence: DepsEchosCoexistence = {
   ficheDuDestinataire: async () => pasDEcho(),
   inbox: { recordOutboundByWaId: async () => pasDEcho() },
   reprendreLaMain: async () => pasDEcho(),
+};
+
+/**
+ * Aucune coupure de coexistence (`src/webhooks/coupures-coexistence.ts`) : le test ne porte pas sur `account_update`, et le
+ * DIT. Chaque geste lève, et l'étape isolée le journaliserait : un test qui VÉRIFIE la coupure câble les siens
+ * (`tests/webhooks-coupures-coexistence.test.ts`).
+ */
+const pasDeCoupure = (): never => { throw new Error('aucuneCoupureCoexistence : aucun account_update attendu'); };
+export const aucuneCoupureCoexistence: DepsCoupuresCoexistence = {
+  espaceDuCompte: async () => pasDeCoupure(),
+  couperCoexistence: async () => pasDeCoupure(),
+  leverCoupure: async () => pasDeCoupure(),
+  prevenir: async () => pasDeCoupure(),
 };

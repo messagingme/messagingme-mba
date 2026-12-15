@@ -107,6 +107,11 @@ export interface AccountStatusResponse {
    * Délié, le numéro reste affiché : c'est ce qui permet de le relier d'un clic depuis l'Accueil.
    */
   delieLe: string | null;
+  /**
+   * Instant où Meta a coupé la coexistence du numéro (ISO, `account_update`). `null` = pas coupée, ou aucun numéro. Le numéro
+   * est alors aussi délié, mais « Relier » le refuse : l'Accueil mène à « Connecter WhatsApp », où la coexistence se refait.
+   */
+  coexistenceCoupeeLe: string | null;
   /** Par où passe le compte : `meta` (Embedded Signup) ou `360dialog`. `null` sans numéro. La console masque ce qui ne peut pas marcher. */
   fournisseur: Fournisseur | null;
   status: ReturnType<typeof computeAccountStatus>;
@@ -155,6 +160,7 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
       hubspotPausedAt: null,
       hubspotPortal,
       delieLe: null,
+      coexistenceCoupeeLe: null,
       fournisseur: null,
       status: { dot: 'grey', label: 'Aucun numéro', reason: "Aucun numéro WhatsApp n'est rattaché à ce compte." },
     };
@@ -212,10 +218,13 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
     hubspotPausedAt: pn.hubspotPausedAt,
     hubspotPortal,
     delieLe: pn.delieLe,
+    coexistenceCoupeeLe: pn.coexistenceCoupeeLe ?? null,
     fournisseur,
     // Délié, la pastille le dit, au lieu d'un « opérationnel » vrai chez Meta et faux chez nous : cet espace
-    // n'envoie ni ne reçoit plus rien par ce numéro.
-    status: pn.delieLe
+    // n'envoie ni ne reçoit plus rien par ce numéro. Coupé par Meta, elle dit pourquoi et ce qui le rétablit.
+    status: pn.coexistenceCoupeeLe
+      ? { dot: 'grey', label: 'Liaison coupée par Meta', reason: 'Meta a coupé la liaison de ce numéro avec l’application WhatsApp Business : aucun message WhatsApp ne part. Ouvrez l’application sur votre téléphone, puis gardez-la de nouveau depuis « Connecter WhatsApp ».' }
+      : pn.delieLe
       ? { dot: 'grey', label: 'Numéro délié', reason: 'Numéro délié de cet espace : aucun message WhatsApp ne part, et les messages reçus ne sont pas enregistrés.' }
       : fournisseur === '360dialog' ? statut360dialog(pn.identifiantRefuse === true) : computeAccountStatus(signals),
   };

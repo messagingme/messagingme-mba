@@ -38,18 +38,21 @@ const SANS_INTERRUPTEUR: Ligne = { allume: null, geste: null };
 
 /**
  * NUMÉRO WHATSAPP. Relié : l'éteindre le délie. Délié : le rallumer le relie d'un clic. Aucun numéro : le
- * rallumer ouvre la connexion actuelle (la fenêtre Meta), si elle est disponible sur cette instance.
+ * rallumer ouvre la connexion actuelle (la fenêtre Meta), si elle est disponible sur cette instance. Coupé par Meta (sa
+ * coexistence, `coexistenceCoupeeLe`) : le rallumer ouvre « Connecter WhatsApp », où elle se refait ; « Relier » le
+ * refuserait (409). `coexistenceCoupeeLe` absent (API plus ancienne) : lu comme pas coupé.
  *
  * ⚠️ `delieLe` ABSENT (API d'avant la migration 0180) : le numéro est lu comme RELIÉ, ce qu'il était forcément
  * puisque rien ne pouvait le délier. L'extinction est proposée, et une API qui ne connaît pas encore la route
  * le dira par un 404, que l'écran traduit.
  */
 export function ligneNumero(p: {
-  compte: { hasNumber: boolean; delieLe?: string | null } | null;
+  compte: { hasNumber: boolean; delieLe?: string | null; coexistenceCoupeeLe?: string | null } | null;
   connexionDisponible: boolean;
 }): Ligne {
   if (p.compte === null) return SANS_INTERRUPTEUR;
   if (!p.compte.hasNumber) return { allume: false, geste: p.connexionDisponible ? 'connecter_numero' : null };
+  if (typeof p.compte.coexistenceCoupeeLe === 'string') return { allume: false, geste: 'connecter_numero' };
   if (typeof p.compte.delieLe === 'string') return { allume: false, geste: 'relier_numero' };
   return { allume: true, geste: 'delier_numero' };
 }
