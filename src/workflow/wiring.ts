@@ -193,6 +193,9 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
    * RCS de `src/index.ts`, gardé par `tests/rcs-adresses-cablage.test.ts`.
    */
   const adressesApi = adressesPubliques(config.APP_URL, config.PUBLIC_API_URL);
+  // Le traceur des liens par adresse : les boutons RCS (au point d'envoi de `rcsStack`) et le bouton de lien d'un message
+  // rapide WhatsApp (`envois`, plus bas). Une seule instance, donc un seul cache, et la même adresse sous le même code.
+  const traceurLiens = new TraceurLiensRcs(trackedLinks, adressesApi.racine, newTrackingCode);
   const rcsStack = buildRcsStack(pool, rcsProvider, dryRun, {
     apiKey: config.SMSMODE_RCS_API_KEY,
     // Clé propre au workspace, déchiffrée à la volée ; la clé d'environnement n'est qu'un repli pour le
@@ -210,9 +213,9 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
   // Variables `{{champ}}` d'une campagne RCS. `waIdOfTarget` et pas le E.164 brut : un contact se résout sur
   // son wa_id (chiffres nus), et un « + » en tête ne trouverait personne.
   async (tenant, e164) => contactVars(await contactStore.getResolvableByPhone(tenant, waIdOfTarget(e164)) ?? {}),
-  // Traçage des liens RCS, monté ici une seule fois : son cache adresse -> code est partagé par campagnes et
-  // scénarios. Branché au point d'envoi unique, il couvre tous les chemins.
-  new TraceurLiensRcs(trackedLinks, adressesApi.racine, newTrackingCode),
+  // Traçage des liens RCS, monté une seule fois (`traceurLiens`) : son cache adresse -> code est partagé par
+  // campagnes et scénarios. Branché au point d'envoi unique, il couvre tous les chemins.
+  traceurLiens,
   );
   const tagStore = new PgTagStore(pool);
   const hintStore = new PgTemplateHintStore(pool);
@@ -351,6 +354,9 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
     dryRun, clientWhatsApp, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, prepareFichierDuBloc, preparerDocumentDuContact,
     trackedLinks, hintStore, contactStore, varsDuContact, inboxStore, ecranDEntree,
     marquerLienDeBouton: (tenant, waId, url) => marqueurCalendly.parWaId(tenant, waId, url),
+    // Le jeton du contact attribue le clic ; sa lecture en échec rend un lien anonyme, jamais un envoi raté.
+    tracerLienDeBouton: async (tenant, waId, url) =>
+      traceurLiens.tracerAdresse(tenant, url, (await trackedLinks.jetonPourE164(tenant, waId, fabriquerJeton).catch(() => null)) ?? undefined),
   });
 
   // Contexte d'évaluation du contact (état CRM + fuseau/horaires du tenant). Partagé par les blocs `condition`

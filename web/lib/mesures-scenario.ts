@@ -175,12 +175,14 @@ export function libelleHandle(handle: string, boutons: string[], locale: Locale)
 }
 
 /**
- * Libellés des boutons d'un bloc RCS, dans l'ordre de sa liste PLATE `data.suggestions`.
+ * Libellés des boutons d'un bloc RCS, dans l'ordre de sa liste PLATE `data.suggestions`. Pour un message rapide, son
+ * seul bouton de lien (`lien:0`), nommé par `lienTexte`.
  *
  * C'est la MÊME liste que le serveur numérote pour fabriquer les handles `lien:<i>` : les deux ne peuvent pas
  * diverger sur l'ordre. Lecture défensive, le graphe étant un jsonb dont on ne suppose jamais la forme.
  */
 function libellesBoutonsRcs(n: GraphNode): string[] {
+  if (n.type === 'quick_message') return [typeof n.data?.lienTexte === 'string' ? n.data.lienTexte : ''];
   const boutons = Array.isArray(n.data?.suggestions) ? n.data.suggestions : [];
   return boutons.map((b) => {
     const o = (b ?? {}) as { text?: unknown };
@@ -204,7 +206,8 @@ interface BoutonDeclare {
  *
  * ⚠️ Un message rapide PEUT porter un bouton de lien depuis le 2026-09-11, et il n'apparaît volontairement
  * pas ici : il vit dans `lienActif`/`lienTexte`, pas dans `quickReplies` (les deux s'excluent, cf. le bloc
- * dans `WorkflowConfigPanel`), et il n'y a rien à mesurer dessus, pour la raison écrite juste au-dessus.
+ * dans `WorkflowConfigPanel`). Ses clics se mesurent par la redirection (`url_click`, handle `lien:0`, depuis le
+ * 2026-12-15), comme le lien d'un bloc RCS, jamais comme une réponse du contact.
  */
 export function boutonsDe(n: GraphNode): BoutonDeclare[] {
   const d = n.data ?? {};

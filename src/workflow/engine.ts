@@ -230,6 +230,14 @@ export function refusSuiteQuiAttend(graph: WorkflowGraph): string | null {
 export interface LienBouton { texte: string; url: string }
 
 /**
+ * Le bouton de lien tel que l'exécuteur le remet à l'envoi WhatsApp. `sansVariable` : l'adresse SAISIE n'en portait
+ * aucune, donc elle peut passer par notre redirection de suivi (`/r/`) pour que Mes tableaux compte ses clics. Une
+ * adresse remplie par un champ que le contact écrit lui-même ferait de notre domaine un redirecteur ouvert : absent,
+ * le lien part tel quel, non tracé, et c'est le défaut sûr.
+ */
+export interface LienAEnvoyer extends LienBouton { sansVariable?: boolean }
+
+/**
  * Ce bouton de lien peut-il partir TEL QUEL ? Rend la raison du refus, ou `null` quand il est bon. Juge l'adresse
  * finale : celle d'un contact passe d'abord par `lienPourLeContact`, qui remplace ses variables.
  *

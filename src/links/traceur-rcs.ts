@@ -1,5 +1,5 @@
 import type { RcsOutbound } from '../rcs/types';
-import { destinationsTracables, appliquerLiensRcs } from './rcs-liens';
+import { destinationsTracables, appliquerLiensRcs, estTracable } from './rcs-liens';
 import { lienPourContact } from './rewrite';
 import { messageDe } from '../lib/erreur';
 
@@ -54,6 +54,25 @@ export class TraceurLiensRcs {
     }
     this.cache.set(cle, code);
     return code;
+  }
+
+  /**
+   * Une adresse seule, celle du bouton de lien d'un message rapide WhatsApp : la redirection, jeton du destinataire
+   * compris, sous le MÊME code que la même adresse en RCS (la maille est l'adresse). Rend l'adresse telle quelle si
+   * elle n'est pas traçable, si elle est déjà tracée, ou si l'allocation échoue : la mesure se perd, jamais le message.
+   * ⚠️ Ne dit rien d'une adresse remplie par une variable : c'est à l'appelant de ne jamais en passer une (redirecteur
+   * ouvert), `estTracable` ne voit que les accolades restées.
+   */
+  async tracerAdresse(tenantId: string, url: string, jeton?: string): Promise<string> {
+    const destination = url.trim();
+    if (!estTracable(destination) || destination.startsWith(this.prefixe)) return url;
+    try {
+      return lienPourContact(this.base, await this.codePour(tenantId, destination), jeton);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`message rapide ${tenantId}: lien non tracé (${destination}):`, messageDe(err));
+      return url;
+    }
   }
 
   /**

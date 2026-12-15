@@ -190,7 +190,8 @@ describe('bouton de lien : ce qui arrive à la couche d’envoi', () => {
     const sendQuickMessage = vi.fn().mockResolvedValue(undefined);
     const ex = new WorkflowExecutor(deps({ sendQuickMessage }));
     await ex.demarrer('automatisme_ordinaire', 't1', 'wf1', graphe({ body: 'La brochure', lienActif: true, lienTexte: 'Voir', lienUrl: 'https://exemple.fr' }), { waId: '336', contactId: null }, { depuis: 'entree', fenetreOuverte: true });
-    expect(sendQuickMessage).toHaveBeenCalledWith('t1', '336', 'La brochure', [], undefined, { texte: 'Voir', url: 'https://exemple.fr' });
+    // `sansVariable` : l'adresse saisie n'en portait aucune, elle peut passer par la redirection de suivi.
+    expect(sendQuickMessage).toHaveBeenCalledWith('t1', '336', 'La brochure', [], undefined, { texte: 'Voir', url: 'https://exemple.fr', sansVariable: true });
   });
 
   it('⚠️ les variables du corps sont résolues comme sur n’importe quel message rapide', async () => {
@@ -200,7 +201,9 @@ describe('bouton de lien : ce qui arrive à la couche d’envoi', () => {
     expect(sendQuickMessage).toHaveBeenCalledWith('t1', '336', 'Bonjour Camille', [], undefined, expect.anything());
   });
 
-  it('🔴 l’adresse remplie par la fiche arrive au SIXIÈME argument, plus ses accolades', async () => {
+  it('🔴 l’adresse remplie par la fiche arrive au SIXIÈME argument, plus ses accolades, et SANS `sansVariable`', async () => {
+    // L'égalité exacte ci-dessous refuse aussi `sansVariable` : une adresse écrite par un champ de la fiche ne passe
+    // jamais par notre redirection (redirecteur ouvert).
     const sendQuickMessage = vi.fn().mockResolvedValue(undefined);
     const ex = new WorkflowExecutor(deps({ sendQuickMessage, varsFor: async () => ({ hs_calc_lien_devis: 'https://devis.exemple.fr/q/1' }) }));
     await ex.demarrer('automatisme_ordinaire', 't1', 'wf1', graphe({ body: 'Votre devis est prêt', lienActif: true, lienTexte: 'Votre devis', lienUrl: '{{hs_calc_lien_devis}}' }), { waId: '336', contactId: null }, { depuis: 'entree', fenetreOuverte: true });

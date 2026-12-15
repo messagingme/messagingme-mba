@@ -75,6 +75,7 @@ function monter(over: Partial<DepsEnvoisDeBloc> = {}) {
     inboxStore: { recordOutboundByWaId: vi.fn(async (...a: unknown[]) => { journal.push(a); }) },
     ecranDEntree: vi.fn(async () => 'FORM'),
     marquerLienDeBouton: vi.fn(async (_t: string, _w: string, url: string) => url),
+    tracerLienDeBouton: vi.fn(async (_t: string, _w: string, url: string) => url),
     ...over,
   };
   return { envois: creerEnvoisDeBloc(deps), deps, appels, journal };
@@ -606,6 +607,50 @@ describe('sendQuickMessage', () => {
     await envois.sendQuickMessage(T, W, 'La brochure', [], undefined, LIEN);
     expect(deps.marquerLienDeBouton).toHaveBeenCalledWith(T, W, LIEN.url);
     expect(appels).toEqual([['sendCtaUrl', W, 'La brochure', { ...LIEN, url: `${LIEN.url}?utm_content=FICHE` }, undefined]]);
+  });
+
+  describe('le bouton de lien passe par notre redirection de suivi (Mes tableaux, 2026-12-15)', () => {
+    const SUIVI = 'https://api.exemple/r/abcdefghjkmn/jeton-abc';
+    const tracer = () => vi.fn(async () => SUIVI);
+
+    it('🔴 une adresse saisie SANS variable part par la redirection : son clic se compte', async () => {
+      const { envois, appels, deps } = monter({ tracerLienDeBouton: tracer() });
+      await envois.sendQuickMessage(T, W, 'La brochure', [], undefined, { ...LIEN, sansVariable: true });
+      expect(deps.tracerLienDeBouton).toHaveBeenCalledWith(T, W, LIEN.url);
+      // `sansVariable` ne part pas chez Meta : le bouton n'a qu'un libellé et une adresse.
+      expect(appels).toEqual([['sendCtaUrl', W, 'La brochure', { texte: LIEN.texte, url: SUIVI }, undefined]]);
+    });
+
+    it('🔴 une adresse remplie par une VARIABLE part telle quelle : notre domaine ne redirige pas vers une adresse écrite par le contact', async () => {
+      const { envois, appels, deps } = monter({ tracerLienDeBouton: tracer() });
+      await envois.sendQuickMessage(T, W, 'La brochure', [], undefined, LIEN);
+      expect(deps.tracerLienDeBouton).not.toHaveBeenCalled();
+      expect(appels).toEqual([['sendCtaUrl', W, 'La brochure', LIEN, undefined]]);
+    });
+
+    it('🔴 une page Calendly garde la marque de sa fiche et n’est jamais tracée', async () => {
+      const CAL = { texte: 'Réserver', url: 'https://calendly.com/cabinet/rdv' };
+      const marquee = `${CAL.url}?utm_content=FICHE`;
+      const { envois, appels, deps } = monter({ tracerLienDeBouton: tracer(), marquerLienDeBouton: vi.fn(async () => marquee) });
+      await envois.sendQuickMessage(T, W, 'Votre rendez-vous', [], undefined, { ...CAL, sansVariable: true });
+      expect(deps.tracerLienDeBouton).not.toHaveBeenCalled();
+      expect(appels).toEqual([['sendCtaUrl', W, 'Votre rendez-vous', { ...CAL, url: marquee }, undefined]]);
+    });
+
+    it('une page Calendly d’un espace SANS Calendly (marque absente) n’est pas tracée non plus : la mesure le dit', async () => {
+      const CAL = { texte: 'Réserver', url: 'https://calendly.com/cabinet/rdv' };
+      const { envois, appels, deps } = monter({ tracerLienDeBouton: tracer() });
+      await envois.sendQuickMessage(T, W, 'Votre rendez-vous', [], undefined, { ...CAL, sansVariable: true });
+      expect(deps.tracerLienDeBouton).not.toHaveBeenCalled();
+      expect(appels).toEqual([['sendCtaUrl', W, 'Votre rendez-vous', CAL, undefined]]);
+    });
+
+    it('🔴 un traçage qui LÈVE laisse partir l’adresse d’origine : mesure perdue, message intact', async () => {
+      const { envois, appels } = monter({ tracerLienDeBouton: vi.fn(async () => { throw new Error('base indisponible'); }) });
+      await envois.sendQuickMessage(T, W, 'La brochure', [], undefined, { ...LIEN, sansVariable: true });
+      expect(appels).toEqual([['sendCtaUrl', W, 'La brochure', LIEN, undefined]]);
+      expect(erreurs).toHaveBeenCalled();
+    });
   });
 
   it('un bloc à lien et à visuel porte le visuel en en-tête du `cta_url`', async () => {

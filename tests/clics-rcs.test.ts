@@ -219,6 +219,23 @@ describe('le traceur de liens RCS', () => {
     expect(depot.appels).toHaveLength(0);
   });
 
+  it('une adresse SEULE (bouton d’un message rapide WhatsApp) prend le MÊME code que la même adresse en RCS', async () => {
+    const depot = new DepotEspion();
+    const traceur = new TraceurLiensRcs(depot, BASE, codes());
+    await traceur.tracer('t1', { kind: 'text', text: 'x', suggestions: [btn('https://a.fr/x')] }, 'jetonA');
+    expect(await traceur.tracerAdresse('t1', ' https://a.fr/x ', 'jetonB')).toBe(`${BASE}/r/code14/jetonB`);
+    expect(depot.appels).toHaveLength(1);
+  });
+
+  it('une adresse seule non traçable, déjà tracée, ou dont l’allocation échoue, reste telle quelle', async () => {
+    const depot = new DepotEspion();
+    const traceur = new TraceurLiensRcs(depot, BASE, codes());
+    expect(await traceur.tracerAdresse('t1', 'https://a.fr/{{id}}', 'j')).toBe('https://a.fr/{{id}}');
+    expect(await traceur.tracerAdresse('t1', `${BASE}/r/abcdefghjkmn`, 'j')).toBe(`${BASE}/r/abcdefghjkmn`);
+    expect(depot.appels).toHaveLength(0);
+    expect(await new TraceurLiensRcs(new DepotEspion(true), BASE, codes()).tracerAdresse('t1', 'https://a.fr/x', 'j')).toBe('https://a.fr/x');
+  });
+
   it('ne touche pas la base pour un message sans lien', async () => {
     const depot = new DepotEspion();
     const traceur = new TraceurLiensRcs(depot, BASE, codes());
@@ -413,7 +430,18 @@ describe('les liens mesurables des blocs RCS d’un scénario', () => {
     expect(liensRcsDesNoeuds(grapheRcs([{ kind: 'openUrl', text: 'V', url: 'https://a.fr/{{id}}', postbackData: 'p' }]))).toEqual([]);
   });
 
-  it('ne regarde QUE les blocs RCS', () => {
+  it('🔴 lit le bouton de lien d’un MESSAGE RAPIDE, sous `lien:0`', () => {
+    const qm = (data: Record<string, unknown>) => ({ nodes: [{ id: 'q', type: 'quick_message', data: { body: 'x', ...data } }] });
+    expect(liensRcsDesNoeuds(qm({ lienActif: true, lienTexte: 'Voir', lienUrl: ' https://client.fr/promo ' })))
+      .toEqual([{ nodeId: 'q', handle: 'lien:0', destination: 'https://client.fr/promo' }]);
+    // Les mêmes exclusions qu'à l'envoi : un lien éteint, une adresse à variable, une page Calendly ne sont jamais tracés.
+    expect(liensRcsDesNoeuds(qm({ lienActif: false, lienTexte: 'Voir', lienUrl: 'https://client.fr/promo' }))).toEqual([]);
+    expect(liensRcsDesNoeuds(qm({ lienActif: true, lienTexte: 'Voir', lienUrl: '{{hs_calc_lien_devis}}' }))).toEqual([]);
+    expect(liensRcsDesNoeuds(qm({ lienActif: true, lienTexte: 'Réserver', lienUrl: 'https://calendly.com/cabinet/rdv' }))).toEqual([]);
+    expect(liensRcsDesNoeuds(qm({ quickReplies: ['Oui'] }))).toEqual([]);
+  });
+
+  it('ne regarde QUE les blocs RCS et les messages rapides', () => {
     expect(liensRcsDesNoeuds(grapheRcs([{ kind: 'openUrl', text: 'V', url: 'https://a.fr/x', postbackData: 'p' }], 'template'))).toEqual([]);
   });
 

@@ -2776,6 +2776,12 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   du destinataire (tout template validé depuis le 2026-09-02), un clic qui ne vient d'aucun message envoyé (la
   revue du template par Meta, un antivirus qui scanne l'adresse) n'est plus compté. Vu sur un tableau qui
   affichait trois clics sur un template jamais envoyé.
+  ⚠️ **Le bouton de lien d'un message rapide se mesure aussi** (2026-12-15) : « A cliqué sur le lien « libellé » »,
+  en WhatsApp comme en RCS. Le bouton part par notre redirection de suivi, avec le jeton du destinataire. Deux
+  exceptions partent telles quelles, sans mesure : une adresse à variable (un champ que le contact écrit lui-même
+  ferait de notre domaine un redirecteur ouvert) et une page Calendly, qui garde la marque de sa fiche. Comme pour
+  un bloc RCS, la maille est l'adresse : deux blocs vers la même page affichent le même total. Un message envoyé
+  avant cette date portait l'adresse en direct, ses clics ne se comptent pas.
 - ✅ **Le Performance Lab depuis Claude** (2026-12-09, Entreprise, lot 7 du CSM, livraison 7.12) : Claude lit les
   compteurs d'un scénario bloc par bloc sur une période (les mêmes que Mes tableaux, chacun avec sa clé), la liste des
   conversations analysées (filtrable comme la table Quali : sentiment, intention, action suggérée, sujet ; 50 au plus)

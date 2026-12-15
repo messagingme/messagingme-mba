@@ -1,5 +1,6 @@
 import type { LienTrace } from './tracked-links.pg';
 import { estTracable } from './rcs-liens';
+import { estLienCalendly } from '../calendly/marque';
 
 /**
  * Les clics sur les liens tracés, rendus comme compteurs de bloc pour « Analytics > Mes tableaux ».
@@ -52,7 +53,7 @@ export function noeudsTemplate(graph: unknown): NoeudTemplate[] {
   return out;
 }
 
-/** Un bouton lien d'un bloc RCS : où il mène, et sous quel nom l'écran le mesure. */
+/** Un bouton lien d'un bloc RCS ou d'un message rapide : où il mène, et sous quel nom l'écran le mesure. */
 export interface LienRcsDeBloc {
   nodeId: string;
   /** `lien:<i>`, i étant la position du bouton dans `data.suggestions` du bloc. */
@@ -61,7 +62,7 @@ export interface LienRcsDeBloc {
 }
 
 /**
- * Les boutons lien des blocs RCS d'un scénario.
+ * Les boutons lien des blocs RCS d'un scénario, et le bouton de lien de ses messages rapides.
  *
  * Espace de noms à part (`lien:i`) : les sorties `btn:i` d'un bloc RCS ne comptent que les boutons réponse
  * (`normaliserPostbacks`). Les numéroter ensemble mettrait « a cliqué le lien » et « a cliqué Oui » sous une même
@@ -69,14 +70,25 @@ export interface LienRcsDeBloc {
  * L'index est celui de `data.suggestions`, la liste plate que l'écran lit aussi pour nommer le bouton.
  * Un bouton dont l'adresse n'est pas traçable est ignoré, comme à l'envoi : sa mesure resterait à zéro et ferait
  * croire à une absence de clics.
+ *
+ * Le bouton de lien d'un message rapide (`lienActif`, `lienUrl`) est le seul de son bloc, d'où `lien:0`. Il est tracé à
+ * l'envoi sous la même clé (l'adresse), en RCS comme en WhatsApp (`adresseSuivie`, `src/workflow/envois-bloc.ts`), avec
+ * les mêmes exclusions qu'ici : une page Calendly ne passe jamais par la redirection en WhatsApp (elle garde la marque de
+ * sa fiche), sa mesure resterait donc à zéro.
  */
 export function liensRcsDesNoeuds(graph: unknown): LienRcsDeBloc[] {
   const nodes = (graph as { nodes?: unknown } | null)?.nodes;
   if (!Array.isArray(nodes)) return [];
   const out: LienRcsDeBloc[] = [];
   for (const raw of nodes) {
-    const n = raw as { id?: unknown; type?: unknown; data?: { suggestions?: unknown } };
-    if (n?.type !== 'rcs_message' || typeof n.id !== 'string') continue;
+    const n = raw as { id?: unknown; type?: unknown; data?: { suggestions?: unknown; lienActif?: unknown; lienUrl?: unknown } };
+    if (typeof n?.id !== 'string') continue;
+    if (n.type === 'quick_message') {
+      const url = n.data?.lienActif === true && typeof n.data.lienUrl === 'string' ? n.data.lienUrl.trim() : '';
+      if (estTracable(url) && !estLienCalendly(url)) out.push({ nodeId: n.id, handle: 'lien:0', destination: url });
+      continue;
+    }
+    if (n.type !== 'rcs_message') continue;
     const boutons = Array.isArray(n.data?.suggestions) ? n.data.suggestions : [];
     boutons.forEach((b, i) => {
       const o = (b ?? {}) as { kind?: unknown; url?: unknown };

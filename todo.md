@@ -1,5 +1,18 @@
 # todo.md : backlog
 
+## 🟡 Le lien du message rapide tracé : ce que la relecture a laissé (2026-12-15, aucun rouge)
+
+- **La description de l'outil MCP du Performance Lab ne nomme que le RCS** (`src/mcp/outils-performance-lab.ts`, la
+  description et le commentaire de `CHOIX_LIEN`) : `lien:N` vaut aussi pour le bouton de lien d'un message rapide.
+  La validation l'accepte déjà. Une description changée fait régénérer la doc et les cas d'usage.
+- **Une adresse à accolade SIMPLE (`{champ}`) passe maintenant par `/r/`**, et la redirection la remplit avec la fiche
+  de celui qui clique (`porteDesChamps`, `src/http/links.ts`). Avant, elle partait avec l'accolade en toutes lettres.
+  Ce n'est pas un redirecteur ouvert (la fiche du cliqueur, dans l'espace du lien), mais c'est un changement discret.
+  Décider s'il faut l'exclure du traçage.
+- **La fiche publique `bloc-message-rapide`** ne dit pas encore que le clic se mesure dans Mes tableaux : à faire avec
+  `npm run vitrine:aide` et sa version anglaise, quand l'arbre n'a plus les pages de vitrine en cours d'une autre
+  session.
+
 ## 🟡 L'e-mail dans l'Inbox, en réception : promis par la vitrine (2026-12-15)
 
 La page `/fonctionnalites/inbox-partagee/` (et sa jumelle anglaise) présente l'Inbox comme recevant WhatsApp, RCS ET

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { walk, entryNode, nextNode, nextNodeByHandle, nextNodeSansHandle, aSortieNonLivre, etapeOffreUnChoix, actionOf, waitMode, problemeLienBouton, lienPourLeContact, pauseEnSecondes, questionRows, valeurPourCible, delaiSansReponseMs } from './engine';
 import type { WalkStep } from './engine';
-import type { WorkflowAction, WalkRest, WorkflowButton, SendEmailAction, QuestionRow, LienBouton, ActionSheets } from './engine';
+import type { WorkflowAction, WalkRest, WorkflowButton, SendEmailAction, QuestionRow, LienBouton, LienAEnvoyer, ActionSheets } from './engine';
 import type { WorkflowGraph, WorkflowNode, WorkflowNodeType } from './graph';
 import { CHAMP_MAINTENANT } from '../../web/lib/partage/fonction-js';
 import { renderText } from '../crm/render';
@@ -314,12 +314,13 @@ export interface WorkflowExecutorDeps {
    *
    *  `mediaUrl` = visuel hébergé chez nous, téléversé chez Meta et posé en en-tête (ou image légendée sans
    *  bouton). `lien` = bouton de lien, exclusif des réponses rapides (l'action arrive alors avec `buttons`
-   *  vide), son adresse déjà remplie pour ce contact (`lienPourLeContact`).
+   *  vide), son adresse déjà remplie pour ce contact (`lienPourLeContact`), et `sansVariable` quand l'adresse saisie
+   *  n'en portait aucune (elle seule peut passer par notre redirection de suivi).
    *
    *  Sixième paramètre : une implémentation qui n'en déclare que cinq compile et avale le lien en silence
    *  (une flèche à moins de paramètres reste assignable). La vraie implémentation (`src/workflow/envois-bloc.ts`)
    *  et son câblage sont exécutés par `tests/workflow-envois-bloc.test.ts`. */
-  sendQuickMessage(tenantId: string, waId: string, body: string, buttons: WorkflowButton[], mediaUrl?: string, lien?: LienBouton): Promise<SendRefusal>;
+  sendQuickMessage(tenantId: string, waId: string, body: string, buttons: WorkflowButton[], mediaUrl?: string, lien?: LienAEnvoyer): Promise<SendRefusal>;
   /** Envoie un formulaire (message interactif type flow) hors template. Même contrainte de fenêtre 24 h que
    *  sendQuickMessage. */
   sendFlow(tenantId: string, waId: string, flowId: string, body: string, cta: string): Promise<SendRefusal>;
@@ -858,11 +859,11 @@ export class WorkflowExecutor {
     const vars = veutDesVariables && (this.deps.varsFor || Object.keys(varsEvenement).length > 0)
       ? { ...(this.deps.varsFor ? await this.deps.varsFor(tenantId, waId) : {}), ...varsEvenement }
       : undefined;
-    let lien = a.lien;
-    if (lien) {
-      const pret = lienPourLeContact(lien, vars);
+    let lien: LienAEnvoyer | undefined;
+    if (a.lien) {
+      const pret = lienPourLeContact(a.lien, vars);
       if ('refus' in pret) return pret.refus;
-      lien = pret.lien;
+      lien = a.lien.url.includes('{{') ? pret.lien : { ...pret.lien, sansVariable: true };
     }
     const corps = vars && corpsAVariable ? renderText(a.body, vars, { html: false }) : a.body;
     return this.deps.sendQuickMessage(tenantId, waId, corps, a.buttons, a.mediaUrl, lien);

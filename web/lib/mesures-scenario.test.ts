@@ -341,6 +341,16 @@ describe('clics sur un LIEN de template', () => {
   });
 });
 
+describe('clic sur le bouton de LIEN d’un message rapide (2026-12-15)', () => {
+  it('🔴 la mesure porte le libellé du bouton, sous `lien:0`', () => {
+    const g: Graph = { nodes: [n('q', 'quick_message', { body: 'La brochure', lienActif: true, lienTexte: 'Télécharger', lienUrl: 'https://client.fr/b.pdf' })], edges: [] };
+    const bloc = blocsDuScenario(g, 'fr', {}, { q: ['lien:0'] })[0]!;
+    expect(bloc.liens).toEqual([{ handle: 'lien:0', label: '« Télécharger »' }]);
+    expect(mesuresDisponibles(bloc, 'fr').find((m) => m.kind === 'url_click'))
+      .toEqual({ cle: 'q|url_click|lien:0', label: 'A cliqué sur le lien « Télécharger »', kind: 'url_click', handle: 'lien:0' });
+  });
+});
+
 /**
  * Cet écran est resté 100 % français en mode anglais : le chantier i18n avait traduit les COMPOSANTS, mais
  * ce module est un `.ts` pur, où `useT()` est inappelable. Les libellés y étaient donc écrits en dur.

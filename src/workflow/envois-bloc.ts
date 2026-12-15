@@ -1,7 +1,8 @@
 import { champDEntete } from '../documents/entete';
 import type { WorkflowExecutorDeps } from './executor';
 import { LimiteOffreError } from '../offres/refus';
-import { problemeLienBouton } from './engine';
+import { problemeLienBouton, type LienAEnvoyer } from './engine';
+import { estLienCalendly } from '../calendly/marque';
 import { TEXTE_MAX_AVEC_FICHIER_OU_BOUTON } from '../../web/lib/partage/message-rapide';
 import { buildWorkflowTemplateComponents, sourcesDuBloc } from './template-send';
 import type { MetaClient, EnTeteMedia } from '../meta/client';
@@ -124,6 +125,13 @@ export interface DepsEnvoisDeBloc {
    * `envoyerMessage` (`marquerCorpsDeMessage`). L'inventaire : `tests/calendly-marque-chemins.test.ts`.
    */
   marquerLienDeBouton(tenant: string, waId: string, url: string): Promise<string>;
+  /**
+   * L'adresse du bouton de lien d'un message rapide passée par notre redirection de suivi (`/r/<code>/<jeton>`), pour
+   * que Mes tableaux compte ses clics : même code que la même adresse en RCS (`TraceurLiensRcs.tracerAdresse`). Rend
+   * l'adresse telle quelle quand elle ne se trace pas ou que le traçage échoue. N'est appelée que pour une adresse
+   * saisie SANS variable, et jamais pour une page Calendly, qui garde la marque de sa fiche.
+   */
+  tracerLienDeBouton(tenant: string, waId: string, url: string): Promise<string>;
 }
 
 /**
@@ -206,6 +214,23 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
     const refusHeader = headerMediaSendBlocker(info?.headerFormat, headerMediaId ?? undefined);
     if (refusHeader !== null) return { refus: refusHeader };
     return headerMediaId ? { headerMediaId, ...(info?.headerFormat ? { headerFormat: info.headerFormat } : {}) } : {};
+  };
+
+  /**
+   * L'adresse que porte le bouton de lien d'un message rapide, une fois la marque Calendly posée (`marquee`). Seule une
+   * adresse restée telle quelle passe par notre redirection de suivi. Une page Calendly n'est jamais tracée : la marque
+   * ferait une adresse par contact, et la page la garde au prix de la mesure. Une adresse remplie par une variable non
+   * plus (`sansVariable`, redirecteur ouvert). Un traçage qui lève laisse l'adresse d'origine.
+   */
+  const adresseSuivie = async (tenant: string, waId: string, lien: LienAEnvoyer, marquee: string): Promise<string> => {
+    if (marquee !== lien.url || lien.sansVariable !== true || estLienCalendly(lien.url.trim())) return marquee;
+    try {
+      return await deps.tracerLienDeBouton(tenant, waId, lien.url);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`workflow sendQuickMessage: lien non tracé pour ${waId}:`, messageDe(err));
+      return lien.url;
+    }
   };
 
   return {
@@ -381,8 +406,10 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
       // Le bouton de lien passe en premier et ne cohabite pas avec des réponses rapides (`button` et `cta_url`
       // sont deux types de messages chez Meta ; le moteur vide déjà `buttons`). Un interactif exige un bouton :
       // fichier sans bouton = média légendé ; ni fichier ni bouton = texte simple.
-      // Une page de réservation Calendly porte la marque de la fiche (intégration Calendly, tâche 5).
-      const lienEnvoye = lien ? { ...lien, url: await deps.marquerLienDeBouton(tenant, waId, lien.url) } : null;
+      // Une page de réservation Calendly porte la marque de la fiche (intégration Calendly, tâche 5). Toute autre
+      // adresse saisie sans variable passe par notre redirection de suivi : ses clics se comptent dans Mes tableaux.
+      const urlMarquee = lien ? await deps.marquerLienDeBouton(tenant, waId, lien.url) : '';
+      const lienEnvoye = lien ? { texte: lien.texte, url: await adresseSuivie(tenant, waId, lien, urlMarquee) } : null;
       const res = lienEnvoye
         ? await client.sendCtaUrl(waId, body, lienEnvoye, enTete)
         : utilisables

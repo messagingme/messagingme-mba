@@ -450,8 +450,8 @@ export function creerChiffrage(d: DepsChiffrage): LecturesDeCout {
       try {
         const wf = await d.scenarios.getById(workflowId, tenant);
         const noeuds = noeudsTemplate(wf?.graph);
-        // Les blocs RCS ont leurs propres liens, sur une autre clé (l'adresse) et un autre espace de noms de
-        // handle (`lien:i`) : les deux familles se lisent séparément puis se concatènent.
+        // Les blocs RCS et le bouton de lien des messages rapides ont leurs propres liens, sur une autre clé (l'adresse)
+        // et un autre espace de noms de handle (`lien:i`) : les deux familles se lisent séparément puis se concatènent.
         const liensRcs = liensRcsDesNoeuds(wf?.graph);
         if (noeuds.length === 0 && liensRcs.length === 0) return evenements;
 

@@ -28,7 +28,9 @@ describe('les chemins d’un bouton de lien portent la marque Calendly', () => {
       .map((f) => relative(RACINE, f).replace(/\\/g, '/'));
     expect(appelants).toEqual(['src/workflow/envois-bloc.ts']);
     const envois = lire('src/workflow/envois-bloc.ts');
-    expect(envois).toMatch(/url: await deps\.marquerLienDeBouton\(tenant, waId, lien\.url\)/);
+    // La marque se pose AVANT le traçage (`adresseSuivie`), qui rend telle quelle une adresse que la marque a changée.
+    expect(envois).toMatch(/const urlMarquee = lien \? await deps\.marquerLienDeBouton\(tenant, waId, lien\.url\)/);
+    expect(envois).toMatch(/url: await adresseSuivie\(tenant, waId, lien, urlMarquee\)/);
     expect(envois).toMatch(/client\.sendCtaUrl\(waId, body, lienEnvoye, enTete\)/);
   });
 

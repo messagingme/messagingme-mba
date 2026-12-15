@@ -1,7 +1,7 @@
 ---
 ecran: perf-synthese
 source_section: Analytics (menu Analytics)
-source_empreinte: 94666f
+source_empreinte: d56411
 ---
 # Lire mes résultats dans le Performance Lab
 
@@ -94,6 +94,10 @@ dessiné, et un clic sur un bloc de message choisit ce que vous voulez compter (
 cliqué, le clic sur un lien, « a répondu sans cliquer », « a répondu STOP », et « a envoyé un fichier » sur une
 question qui attend un fichier). Un STOP se compte à part : il n'entre pas dans « a répondu sans cliquer ». Le tableau se nomme, s'enregistre et se rouvre,
 rendu en histogramme.
+
+Le bouton de lien d'un message rapide se mesure lui aussi, depuis le 15 décembre 2026 : « a cliqué sur le lien », sous
+son libellé. Deux boutons n'ont pas cette mesure, parce que leur adresse part telle quelle : une adresse qui contient
+une variable, et une page Calendly. Deux blocs qui mènent à la même page affichent le même total.
 
 Deux derniers points qui évitent des surprises : la **période ne suit pas d'une page à l'autre**, chacune
 repart de son défaut de trente jours ; et **un essai lancé par « Tester le scénario » compte comme une vraie
