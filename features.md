@@ -7045,6 +7045,14 @@ console : Claude lui donne un lien, il clique, et la page de connexion de son nu
 écran de connexion. Il y fait la fenêtre de Meta ; pendant ce temps, Claude suit le branchement, affiche dans le
 terminal le code de vérification d'un numéro fourni, et annonce le numéro connecté.
 
+**Quand la fenêtre de Meta ne rend pas la main (2026-12-15, en production).** Il arrive que la fenêtre de Meta aille au
+bout sans que la page en reçoive la fin (une page de Meta coupe le lien entre les deux), ou que le client la ferme par
+la croix. La page ne dit plus « annulée » : un encadré « Nous n'avons pas reçu la fin de la fenêtre de Meta » demande de
+terminer la fenêtre si elle est encore ouverte, puis de cliquer « Reprendre la connexion », qui la rouvre ; Meta
+reconnaît ce qui est déjà fait et ne demande que la confirmation, sans redémarrer le navigateur. Valable sur la page du
+lien de Claude Code comme dans la console. Chaque cas s'inscrit au journal de l'espace (« Fenêtre de Meta sans
+retour ») et alerte l'équipe Messaging Me, une fois par espace et par demi-heure, pour relancer le client.
+
 **Les questions d'abord (2026-10-30).** Avant le lien, Claude pose celles du tunnel de la vitrine, une à une, chacune
 sans en supposer la réponse : l'offre, qui paie Meta, le compte Meta Business (Oui : numéro libre ou fourni, ou
 l'application gardée), l'application WhatsApp Business, puis le numéro. Avec l'application (2026-11-17) : le numéro qui

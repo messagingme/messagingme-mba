@@ -7863,6 +7863,21 @@ touche sert à l'appel de l'application WhatsApp, qui dit « appuyez sur 5 » av
   ailleurs (90 en Marketing Messages API). Ce que ça ne couvre pas : le carnet de contacts de Meta, les numéros connectés
   avant le 2026-11-12 (laissés tels quels, choix de Julien), un numéro en coexistence (jamais `/register` chez nous) et
   un compte 360dialog. `META_STOCKAGE_LOCAL` vide = rien n'est demandé (levier, sans déployer).
+- 🔴 **Le code de la fenêtre de Meta n'arrive que par `FB.login`, et un lien coupé le perd**
+  (`web/lib/connexion-numero.ts`, `web/lib/message-es.ts`). Le SDK de Facebook rend sa réponse dès qu'il voit la
+  fenêtre fermée (`_popupMonitor`), et la retire ensuite. Une page de Meta servie avec `cross-origin-opener-policy:
+  same-origin-allow-popups` (`business.facebook.com`) coupe le lien entre la fenêtre et la page qui l'a ouverte : la
+  page la voit fermée alors qu'elle est ouverte, le SDK rend sans code, et ni le code ni les identifiants n'ont plus de
+  chemin vers nous. Une réponse sans code SANS annonce `CANCEL` de Meta est donc un « contact perdu »
+  (`issueSansCode`), jamais « annulée » : la page propose « Reprendre la connexion » (`ContactPerdu`, les quatre
+  écrans qui ouvrent la fenêtre, `/brancher` compris), et Meta, qui reconnaît ce qui est fait, ne redemande que la
+  confirmation. Une fermeture par la croix y tombe aussi (Meta n'annonce rien), d'où un texte juste pour les deux. La
+  page le signale sans attendre (`POST /embedded-signup/contact-perdu`, garde `adminOuLien`, erreur avalée) :
+  `signalerContactPerdu` journalise `fenetre_meta_sans_retour`, écrit la trace `numero.contact_perdu` à chaque fois,
+  et alerte Julien une fois par espace et par demi-heure (`RETENUE_ALERTE_CONTACT_PERDU_MS`, verrous courts, retenue
+  rendue si Telegram n'a pas reçu). ⚠️ Aucun contournement par redirection : ouverte en pleine page par l'adresse du
+  dialogue, l'Embedded Signup ignore `redirect_uri` et finit sur le WhatsApp Manager de Meta, sans code (mesuré, plan
+  `docs/superpowers/plans/2026-12-15-fenetre-meta-retour-sur-notre-domaine.md`).
 - 🔴 **Le numéro fourni côté client** (lot 3b, `src/http/numero-fourni.ts`, page `/connecter-whatsapp`). En
   Embedded Signup v4, rien ne fait sauter l'écran du numéro de la fenêtre de Meta : le client y TAPE le numéro que la
   page lui attribue, choisit la vérification par SMS (« Text message ») de préférence, et recopie le code que la

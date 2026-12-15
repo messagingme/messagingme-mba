@@ -5,6 +5,41 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : la fenêtre de Meta qui perd le contact avec la console, mesurée, parée et signalée
+
+**Le retour.** Un utilisateur de Claude Code (page `/brancher`) : la fenêtre de Meta allait au bout, code saisi dans
+l'application WhatsApp Business, et la console disait que le numéro n'était pas connecté ; redémarrer le navigateur et
+refaire tout le parcours passait, deux fois. Julien : « ça arrive assez souvent ».
+
+**La cause, mesurée.** Le SDK de Facebook (`sdk/debug.js`, `_popupMonitor`) rend la réponse de `FB.login` dès que
+`popup.closed` passe à vrai, puis retire l'attente. Dans Chromium, une page `business.facebook.com` servie avec
+`cross-origin-opener-policy: same-origin-allow-popups` coupe le lien : la console voit la fenêtre fermée alors qu'elle
+est ouverte (mesuré par Playwright, `window.opener` nul côté fenêtre, `closed` vrai côté console ; la page de connexion
+de Facebook, elle, garde le lien). La réponse arrive sans code, la console disait « annulée », le client finissait pour
+rien. En production, `http_latences` sur 30 jours : environ 25 `POST /embedded-signup/complete`, tous en 200 sauf un
+409 : les échecs n'atteignaient jamais le serveur. Jesr-ai (xesecb), envoyé quatre jours de suite sur la connexion par
+Claude, n'avait ni compte ni numéro en base (relevé par une session voisine).
+
+**Parade A** (`a85387aec`, console) : une réponse sans code SANS annonce `CANCEL` devient « contact perdu »
+(`issueSansCode`), un encadré et « Reprendre la connexion » sur les quatre écrans. Essai 377 sur l'Accueil de Groupama
+(fenêtre fermée par la croix) : l'encadré paraît, Meta n'annonce rien à la croix ; le texte rendu juste pour les deux cas
+(`62cc3705f`).
+
+**Parade C abandonnée** (`49e7589c7`). L'idée : ouvrir le dialogue nous-mêmes avec `redirect_uri` sur la console.
+Essai 378 (lien ordinaire, pleine page) : Meta déroule tout l'Embedded Signup puis mène à SON WhatsApp Manager
+(`setup_guidance`, `nav_ref=whatsapp_embedded_signup`), adresse de retour ignorée, aucun code. Le plan est gardé pour
+mémoire, en tête la raison.
+
+**Le signalement** (`42075e3c7`, plan `2026-12-15-fenetre-meta-contact-perdu-signale.md`) : la console appelle
+`POST /embedded-signup/contact-perdu` au contact perdu ; trace d'audit, ligne de journal, alerte Telegram retenue une
+demi-heure par espace. Relecture : aucun rouge, préfixe `[mba-…]` aligné dans le lot, deux jaunes au backlog.
+Déployé (run 49533536565, sans migration) ; essai 379 à jouer sur la SANDBOX.
+
+**Au passage.** Le job `securite` était rouge depuis le 14 (exceptions postcss expirées) : `overrides` de postcss
+8.5.35 sous next, exceptions retirées (`83ce98a38`), API déployée sur ce commit (run 49511484156, avec l'alarme Resend
+d'une session voisine). Relances préparées en brouillons Gmail pour trois espaces restés sans numéro (lamaisondessons,
+Karan Verma, Jesr-ai).
+
 ## 2026-12-15 : le clic sur le bouton de lien d'un message rapide se compte dans Mes tableaux
 
 Demande de Julien : sur un bloc « message rapide » à bouton de lien, Mes tableaux ne proposait aucune mesure de clic. En
