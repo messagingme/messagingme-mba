@@ -10,8 +10,9 @@ import QRCode from 'qrcode';
  * (les deux bibliothèques ne notent pas les masques pareil, et tout masque est valide).
  */
 type Outils = {
-  qrMatrice(texte: string, masque?: number): { version: number; masque: number; modules: boolean[][] };
-  qrSvg(modules: boolean[][]): string;
+  qrMatrice(texte: string, masque?: number, niveau?: 'L' | 'M' | 'Q' | 'H'): { version: number; niveau: string; masque: number; modules: boolean[][] };
+  qrSvg(modules: boolean[][], options?: { couleur?: string; logo?: { trace?: string; fond?: string; image?: string } | null }): string;
+  contrasteSurBlanc(hex: string): number;
   numeroInternational(saisie: string): string | null;
   lienWhatsApp(numero: string, message?: string): string;
   codeBulle(lien: string, libelle: string, icone: string, mention: { lien: string; texte: string }): string;
@@ -34,12 +35,24 @@ const textes = [
 ];
 
 describe('le QR code de l’outil', () => {
-  it('vaut celui de la bibliothèque qrcode, module par module, de la version 1 à la 40', () => {
+  // Les quatre niveaux de correction (2026-12-15) : M par défaut, H quand un logo cache le centre du QR code.
+  it.each(['L', 'M', 'Q', 'H'] as const)('vaut celui de la bibliothèque qrcode, module par module, de la version 1 à la 40, en correction %s', (niveau) => {
     const versions = new Set<number>();
     // Le masque est imposé, tour à tour, pour que les huit passent ; le choix automatique a son propre cas, plus bas.
-    textes.forEach((t, i) => {
-      const mien = outils.qrMatrice(t, i % 8);
-      const ref = QRCode.create([{ data: Buffer.from(t, 'utf8'), mode: 'byte' }], { errorCorrectionLevel: 'M', maskPattern: mien.masque as QRCode.QRCodeMaskPattern });
+    // La capacité d'une version dépend du niveau : pour chacune des quarante, le texte le plus court qui la demande
+    // (cherché par dichotomie), plus les textes accentués et les emoji qui passent à ce niveau.
+    const version = (n: number): number => { try { return outils.qrMatrice('x'.repeat(n), 0, niveau).version; } catch { return 41; } };
+    const parVersion: string[] = [];
+    for (let v = 1, bas = 1; v <= 40; v++) {
+      let haut = 3000;
+      while (bas < haut) { const mil = (bas + haut) >> 1; if (version(mil) >= v) haut = mil; else bas = mil + 1; }
+      parVersion.push('x'.repeat(bas));
+    }
+    const portes = [...parVersion, ...textes.slice(0, 3), ...textes.slice(-12)].filter((t) => { try { outils.qrMatrice(t, 0, niveau); return true; } catch { return false; } });
+    portes.forEach((t, i) => {
+      const mien = outils.qrMatrice(t, i % 8, niveau);
+      expect(mien.niveau).toBe(niveau);
+      const ref = QRCode.create([{ data: Buffer.from(t, 'utf8'), mode: 'byte' }], { errorCorrectionLevel: niveau, maskPattern: mien.masque as QRCode.QRCodeMaskPattern });
       expect(mien.version, t.slice(0, 30)).toBe(ref.version);
       const n = ref.modules.size;
       // Comparées en texte (une ligne de 0 et de 1 par rangée) : un toEqual sur des tableaux imbriqués coûte des secondes.
@@ -48,6 +61,10 @@ describe('le QR code de l’outil', () => {
       versions.add(mien.version);
     });
     expect(versions.size).toBe(40);
+  });
+
+  it('refuse un niveau de correction inconnu', () => {
+    expect(() => outils.qrMatrice('a', 0, 'X' as 'L')).toThrow();
   });
 
   it('choisit lui-même un masque, et le QR code reste celui de la bibliothèque', () => {
@@ -66,6 +83,58 @@ describe('le QR code de l’outil', () => {
   it('se dessine avec sa marge blanche de quatre modules', () => {
     const svg = outils.qrSvg(outils.qrMatrice('a').modules);
     expect(svg).toContain('viewBox="0 0 29 29"');
+  });
+
+  /**
+   * LA COULEUR ET LE LOGO (2026-12-15). Le logo cache le centre : aucun module n'y est dessiné, et c'est la correction H
+   * qui rend ces mots. Ce que la page passe (couleur, tracé, image choisie par le visiteur) n'entre dans le SVG que s'il
+   * a la forme attendue.
+   */
+  const modulesDessines = (svg: string) => [...svg.matchAll(/M(\d+),(\d+)h1v1h-1z/g)].map((m) => [Number(m[1]) - 4, Number(m[2]) - 4] as const);
+  const matrice = outils.qrMatrice('https://wa.me/33612345678', 0, 'H').modules;
+  const t = matrice.length;
+
+  it('teint les modules de la couleur choisie, et ignore une couleur d’une autre forme', () => {
+    expect(outils.qrSvg(matrice, { couleur: '#1a2b3c' })).toContain('<path fill="#1a2b3c" d="M');
+    expect(outils.qrSvg(matrice, { couleur: 'red" onload="x' })).toContain('<path fill="#000" d="M');
+  });
+
+  it('laisse le centre vide sous le logo, et dessine tout le reste', () => {
+    const tous = modulesDessines(outils.qrSvg(matrice));
+    const avecLogo = modulesDessines(outils.qrSvg(matrice, { logo: { trace: 'M0,0L256,256Z', fond: '#25D366' } }));
+    const centre = (t - 1) / 2;
+    expect(avecLogo.some(([x, y]) => x === centre && y === centre)).toBe(false);
+    expect(avecLogo.length).toBeLessThan(tous.length);
+    // Rien d'autre ne manque que le carré du centre, et il reste petit devant ce que H récupère (30 % des mots).
+    const manquants = tous.filter(([x, y]) => !avecLogo.some(([a, b]) => a === x && b === y));
+    for (const [x, y] of manquants) expect(Math.max(Math.abs(x - centre), Math.abs(y - centre)), `${x},${y}`).toBeLessThanOrEqual(Math.ceil(t * 0.15));
+    expect(manquants.length / tous.length).toBeLessThan(0.1);
+  });
+
+  it('pose le symbole sur son disque, ou l’image du visiteur', () => {
+    expect(outils.qrSvg(matrice, { logo: { trace: 'M0,0L256,256Z', fond: '#25D366' } })).toMatch(/<circle [^>]*fill="#25D366"\/><svg [^>]*viewBox="0 0 256 256"><path fill="#fff" d="M0,0L256,256Z"\/><\/svg><\/svg>$/);
+    expect(outils.qrSvg(matrice, { logo: { image: 'data:image/png;base64,iVBORw0KGgo=' } })).toContain('href="data:image/png;base64,iVBORw0KGgo="/>');
+  });
+
+  it.each([
+    'javascript:alert(1)',
+    'https://exemple.fr/logo.png',
+    'data:text/html;base64,PHNjcmlwdD4=',
+    'data:image/png;base64,AAA" onload="alert(1)',
+  ])('refuse « %s » comme image : le QR code sort sans logo', (image) => {
+    const svg = outils.qrSvg(matrice, { logo: { image } });
+    expect(svg).not.toContain('<image');
+    expect(modulesDessines(svg)).toHaveLength(modulesDessines(outils.qrSvg(matrice)).length);
+  });
+
+  it('refuse un tracé qui ne serait pas un tracé', () => {
+    expect(outils.qrSvg(matrice, { logo: { trace: 'M0,0"/><script>' } })).not.toContain('<circle');
+  });
+
+  it.each([['#000000', 21], ['#ffffff', 1]])('le contraste de %s sur blanc vaut %d', (c, n) => expect(outils.contrasteSurBlanc(c)).toBeCloseTo(n, 1));
+  it('le vert de WhatsApp est trop clair pour des modules, un bleu nuit passe', () => {
+    expect(outils.contrasteSurBlanc('#25D366')).toBeLessThan(4);
+    expect(outils.contrasteSurBlanc('#010630')).toBeGreaterThan(4);
   });
 });
 
@@ -156,7 +225,10 @@ describe('la page de l’outil', () => {
       expect(lien?.[2]).toMatch(/Messaging Me$/);
       // La barre pose les quatre marqueurs de WhatsApp, et l'aperçu a ses deux sorties.
       expect([...html.matchAll(/data-format="([^"]+)"/g)].map((m) => m[1])).toEqual(['*', '_', '~', '```']);
-      for (const o of ['tel-numero', 'tel-message']) expect(html).toContain(`data-o="${o}"`);
+      for (const o of ['tel-numero', 'tel-message', 'qr-couleur', 'qr-fichier', 'qr-fichier-bloc', 'qr-note-logo', 'qr-alerte', 'qr-fichier-erreur']) expect(html).toContain(`data-o="${o}"`);
+      // Le logo WhatsApp du centre lit le symbole de la bulle : il doit être dans la page.
+      expect([...html.matchAll(/name="o-logo" value="([a-z]*)"/g)].map((m) => m[1])).toEqual(['', 'whatsapp', 'image']);
+      expect(html).toContain('<symbol id="oi-whatsapp"');
     });
   }
 });

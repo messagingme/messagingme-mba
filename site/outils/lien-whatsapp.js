@@ -2,16 +2,29 @@
 // L'outil gratuit « lien, QR code et bulle WhatsApp » (/outils/lien-whatsapp/ et sa jumelle anglaise).
 //
 // Tout se calcule dans le navigateur : aucun appel réseau, rien ne quitte la page. Le QR code est encodé ici (mode
-// octet, correction M), d'après l'algorithme public de Nayuki (MIT) ; `tests/vitrine-outil-lien.test.ts` le compare
+// octet, correction L, M, Q ou H), d'après l'algorithme public de Nayuki (MIT) ; `tests/vitrine-outil-lien.test.ts` le compare
 // module par module à la bibliothèque `qrcode` du dépôt. Les textes visibles sont dans la page (le dictionnaire
 // anglais les traduit), jamais dans ce fichier.
 (function () {
   'use strict';
 
   // ---- Le QR code -------------------------------------------------------------------------------------------------
-  // Correction M : octets de correction par bloc et nombre de blocs, par version (1 à 40).
-  var ECC = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28];
-  var BLOCS = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49];
+  // Par niveau de correction : octets de correction par bloc et nombre de blocs, par version (1 à 40), et les deux bits
+  // du niveau dans l'information de format. M par défaut ; H (30 % des mots récupérables) quand un logo cache le centre.
+  var NIVEAUX = {
+    L: { format: 1,
+      ecc: [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+      blocs: [-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25] },
+    M: { format: 0,
+      ecc: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
+      blocs: [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49] },
+    Q: { format: 3,
+      ecc: [-1, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+      blocs: [-1, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68] },
+    H: { format: 2,
+      ecc: [-1, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+      blocs: [-1, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81] },
+  };
 
   function modulesBruts(v) {
     var r = (16 * v + 128) * v + 64;
@@ -22,7 +35,7 @@
     }
     return r;
   }
-  function octetsDeDonnees(v) { return Math.floor(modulesBruts(v) / 8) - ECC[v] * BLOCS[v]; }
+  function octetsDeDonnees(v, n) { return Math.floor(modulesBruts(v) / 8) - n.ecc[v] * n.blocs[v]; }
   function bit(x, i) { return ((x >>> i) & 1) !== 0; }
 
   function mulGF(x, y) {
@@ -57,21 +70,26 @@
     return r;
   }
 
-  /** La matrice du QR code de `texte` (UTF-8, mode octet, correction M) : un tableau de lignes de booléens. */
-  function qrMatrice(texte, masqueImpose) {
+  /**
+   * La matrice du QR code de `texte` (UTF-8, mode octet) : un tableau de lignes de booléens. `niveau` est la correction
+   * d'erreur, `L`, `M` (le défaut), `Q` ou `H`.
+   */
+  function qrMatrice(texte, masqueImpose, niveau) {
+    var nv = NIVEAUX[niveau || 'M'];
+    if (!nv) throw new Error('niveau de correction inconnu');
     var octets = Array.prototype.slice.call(new TextEncoder().encode(texte));
     var v = 1;
     for (; ; v++) {
       if (v > 40) throw new Error('texte trop long pour un QR code');
       var compte = v <= 9 ? 8 : 16;
-      if (octets.length < (1 << compte) && 4 + compte + 8 * octets.length <= octetsDeDonnees(v) * 8) break;
+      if (octets.length < (1 << compte) && 4 + compte + 8 * octets.length <= octetsDeDonnees(v, nv) * 8) break;
     }
     var bits = [];
     var ajouter = function (val, n) { for (var i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
     ajouter(4, 4);
     ajouter(octets.length, v <= 9 ? 8 : 16);
     octets.forEach(function (b) { ajouter(b, 8); });
-    var capacite = octetsDeDonnees(v) * 8;
+    var capacite = octetsDeDonnees(v, nv) * 8;
     ajouter(0, Math.min(4, capacite - bits.length));
     ajouter(0, (8 - bits.length % 8) % 8);
     for (var bourrage = 0xec; bits.length < capacite; bourrage ^= 0xec ^ 0x11) ajouter(bourrage, 8);
@@ -83,7 +101,7 @@
     }
 
     // Les blocs, leur correction, puis l'entrelacement
-    var nb = BLOCS[v], ecc = ECC[v], brut = Math.floor(modulesBruts(v) / 8);
+    var nb = nv.blocs[v], ecc = nv.ecc[v], brut = Math.floor(modulesBruts(v) / 8);
     var courts = nb - brut % nb, longCourt = Math.floor(brut / nb), div = diviseurRS(ecc), blocs = [];
     for (i = 0, j = 0; i < nb; i++) {
       var d = donnees.slice(j, j + longCourt - ecc + (i < courts ? 0 : 1));
@@ -122,7 +140,7 @@
       });
     });
     var format = function (masque) {
-      var dat = (0 << 3) | masque, r = dat; // correction M : 00
+      var dat = (nv.format << 3) | masque, r = dat;
       for (var k = 0; k < 10; k++) r = (r << 1) ^ ((r >>> 9) * 0x537);
       var f = ((dat << 10) | r) ^ 0x5412;
       for (k = 0; k <= 5; k++) poser(8, k, bit(f, k));
@@ -217,15 +235,50 @@
     }
     masquer(meilleur);
     format(meilleur);
-    return { version: v, masque: meilleur, modules: m };
+    return { version: v, niveau: niveau || 'M', masque: meilleur, modules: m };
   }
 
-  /** Le QR code en SVG, avec sa marge blanche de quatre modules. */
-  function qrSvg(matrice) {
-    var t = matrice.length, d = [];
-    for (var y = 0; y < t; y++) for (var x = 0; x < t; x++) if (matrice[y][x]) d.push('M' + (x + 4) + ',' + (y + 4) + 'h1v1h-1z');
+  /** Le côté du logo, en modules : impair, un peu plus d'un cinquième du QR code, jamais moins de cinq. */
+  function coteLogo(t) { var c = Math.max(5, Math.round(t * 0.22)); return c % 2 ? c : c + 1; }
+
+  /**
+   * Le QR code en SVG, avec sa marge blanche de quatre modules. `options.couleur` teinte les modules (`#rrggbb`, sinon
+   * noir) ; `options.logo` pose au centre soit un symbole blanc sur un disque (`{ trace, fond }`, le tracé `d` d'un
+   * symbole de 256 de côté), soit une image (`{ image }`, une adresse `data:image/…;base64,`). Sous le logo et sur un
+   * module autour, aucun module n'est dessiné : ce sont des mots perdus, que la correction H (à demander à `qrMatrice`)
+   * récupère. Une couleur ou une image d'une autre forme est ignorée : rien de ce que l'outil reçoit n'entre tel quel.
+   */
+  function qrSvg(matrice, options) {
+    var o = options || {}, t = matrice.length, d = [];
+    var couleur = /^#[0-9a-f]{6}$/i.test(o.couleur || '') ? o.couleur : '#000';
+    var logo = o.logo && ((o.logo.trace && /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]+$/.test(o.logo.trace))
+      || (o.logo.image && /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(o.logo.image))) ? o.logo : null;
+    var c = coteLogo(t), trou = logo ? (t - c - 2) / 2 : -1;
+    for (var y = 0; y < t; y++) for (var x = 0; x < t; x++) {
+      if (logo && x >= trou && x < trou + c + 2 && y >= trou && y < trou + c + 2) continue;
+      if (matrice[y][x]) d.push('M' + (x + 4) + ',' + (y + 4) + 'h1v1h-1z');
+    }
+    var dessin = '';
+    if (logo) {
+      var x0 = trou + 5, centre = x0 + c / 2;
+      dessin = logo.trace
+        ? '<circle cx="' + centre + '" cy="' + centre + '" r="' + c / 2 + '" fill="' + (/^#[0-9a-f]{6}$/i.test(logo.fond || '') ? logo.fond : '#25D366') + '"/>'
+          + '<svg x="' + (x0 + c * 0.18) + '" y="' + (x0 + c * 0.18) + '" width="' + c * 0.64 + '" height="' + c * 0.64 + '" viewBox="0 0 256 256">'
+          + '<path fill="#fff" d="' + logo.trace + '"/></svg>'
+        : '<image x="' + x0 + '" y="' + x0 + '" width="' + c + '" height="' + c + '" preserveAspectRatio="xMidYMid meet" href="' + logo.image + '"/>';
+    }
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (t + 8) + ' ' + (t + 8) + '" shape-rendering="crispEdges">'
-      + '<rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="' + d.join('') + '"/></svg>';
+      + '<rect width="100%" height="100%" fill="#fff"/><path fill="' + couleur + '" d="' + d.join('') + '"/>' + dessin + '</svg>';
+  }
+
+  /**
+   * Le contraste d'une couleur `#rrggbb` avec le blanc du fond, au sens du WCAG (de 1 à 21). Sous 4, un lecteur de QR
+   * code risque de ne pas distinguer les modules : la page le dit.
+   */
+  function contrasteSurBlanc(hex) {
+    var canal = function (i) { var v = parseInt(hex.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    var l = 0.2126 * canal(1) + 0.7152 * canal(3) + 0.0722 * canal(5);
+    return 1.05 / (l + 0.05);
   }
 
   // ---- Le numéro et le lien ---------------------------------------------------------------------------------------
@@ -293,7 +346,7 @@
   }
 
   var outils = { qrMatrice: qrMatrice, qrSvg: qrSvg, numeroInternational: numeroInternational, lienWhatsApp: lienWhatsApp, codeBulle: codeBulle,
-    numeroAffiche: numeroAffiche, miseEnForme: miseEnForme };
+    numeroAffiche: numeroAffiche, miseEnForme: miseEnForme, contrasteSurBlanc: contrasteSurBlanc };
   if (typeof module === 'object' && module.exports) { module.exports = outils; return; }
 
   // ---- La page ----------------------------------------------------------------------------------------------------
@@ -304,6 +357,20 @@
   var sortieLien = $('lien'), ouvrir = $('ouvrir'), qr = $('qr'), sortieCode = $('code'), apercu = $('apercu-bulle');
   var iconeApercu = $('apercu-icone'), mention = $('mention'), telNumero = $('tel-numero'), telMessage = $('tel-message');
   var emojis = racine.querySelector('.outil-emojis');
+  var champCouleur = $('qr-couleur'), blocFichier = $('qr-fichier-bloc'), champFichier = $('qr-fichier');
+  var noteLogo = $('qr-note-logo'), alerteQr = $('qr-alerte'), erreurFichier = $('qr-fichier-erreur');
+  var imageLogo = '';
+  var TYPES_IMAGE = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+
+  /** Ce qui se pose au centre du QR code : rien, le symbole WhatsApp de la page sur son vert, ou l'image choisie. */
+  function logoChoisi() {
+    var coche = racine.querySelector('input[name="o-logo"]:checked'), choix = coche ? coche.value : '';
+    if (choix === 'whatsapp') {
+      var chemin = document.querySelector('#oi-whatsapp path');
+      return chemin ? { trace: chemin.getAttribute('d'), fond: '#25D366' } : null;
+    }
+    return choix === 'image' && imageLogo ? { image: imageLogo } : null;
+  }
   var svgCourant = '';
 
   /**
@@ -340,7 +407,12 @@
     var lien = lienWhatsApp(numero || '33612345678', champMessage.value);
     sortieLien.textContent = lien;
     ouvrir.href = lien;
-    svgCourant = qrSvg(qrMatrice(lien).modules);
+    var coche = racine.querySelector('input[name="o-logo"]:checked'), logo = logoChoisi();
+    blocFichier.hidden = !coche || coche.value !== 'image';
+    noteLogo.hidden = !logo;
+    alerteQr.hidden = contrasteSurBlanc(champCouleur.value) >= 4;
+    // Un logo cache des modules : la correction H les récupère. Sans logo, M garde le QR code plus simple.
+    svgCourant = qrSvg(qrMatrice(lien, undefined, logo ? 'H' : 'M').modules, { couleur: champCouleur.value, logo: logo });
     qr.innerHTML = svgCourant;
     var icone = iconeChoisie();
     iconeApercu.setAttribute('href', '#oi-' + icone.nom);
@@ -357,6 +429,17 @@
     document.body.appendChild(a); a.click(); a.remove();
   }
 
+  // L'image du logo se lit ici, dans le navigateur, en adresse `data:` : elle n'est envoyée nulle part.
+  champFichier.addEventListener('change', function () {
+    var f = champFichier.files && champFichier.files[0];
+    imageLogo = '';
+    erreurFichier.hidden = true;
+    if (!f) { majour(); return; }
+    if (TYPES_IMAGE.indexOf(f.type) < 0 || f.size > 1024 * 1024) { erreurFichier.hidden = false; champFichier.value = ''; majour(); return; }
+    var lecteur = new FileReader();
+    lecteur.onload = function () { imageLogo = String(lecteur.result); majour(); };
+    lecteur.readAsDataURL(f);
+  });
   racine.addEventListener('input', majour);
   racine.addEventListener('change', majour);
   racine.addEventListener('click', function (e) {

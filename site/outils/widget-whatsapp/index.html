@@ -407,6 +407,19 @@
         <div class="outil-qr" data-o="qr" role="img" aria-label="QR code du lien WhatsApp"></div>
         <div>
           <p class="outil-indice">Pour un flyer, une vitrine, un emballage.</p>
+          <div class="outil-qr-reglages">
+            <label class="outil-couleur"><input type="color" data-o="qr-couleur" value="#000000">Couleur des modules</label>
+            <fieldset class="outil-logo">
+              <legend>Au centre</legend>
+              <label><input type="radio" name="o-logo" value="" checked>Rien</label>
+              <label><input type="radio" name="o-logo" value="whatsapp">Logo WhatsApp</label>
+              <label><input type="radio" name="o-logo" value="image">Votre logo</label>
+            </fieldset>
+            <label class="outil-fichier" data-o="qr-fichier-bloc" hidden>Votre image&nbsp;: PNG, JPEG, WebP ou SVG, 1&nbsp;Mo au plus.<input type="file" data-o="qr-fichier" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
+            <p class="outil-indice" data-o="qr-note-logo" hidden>Avec un logo, le QR code passe en correction haute&nbsp;: il reste lisible même si le centre est caché.</p>
+            <p class="c-erreur" data-o="qr-alerte" role="alert" hidden>Couleur trop claire&nbsp;: le QR code risque de ne pas se lire. Choisissez une couleur foncée.</p>
+            <p class="c-erreur" data-o="qr-fichier-erreur" role="alert" hidden>Cette image ne convient pas&nbsp;: PNG, JPEG, WebP ou SVG, 1&nbsp;Mo au plus.</p>
+          </div>
           <div class="outil-actions">
             <button type="button" class="bouton bouton-trait" data-action="png">Télécharger en PNG</button>
             <button type="button" class="bouton bouton-trait" data-action="svg">En SVG</button>

@@ -36,5 +36,15 @@
   { "fr": "Non. C’est du HTML, sans script ni appel à un autre serveur : il s’affiche avec la page.", "en": "No. It is plain HTML, with no script and no call to another server: it shows up with the page." },
   { "fr": "Que se passe-t-il sur un téléphone ?", "en": "What happens on a phone?" },
   { "fr": "La bulle ouvre l’application WhatsApp sur votre conversation, le message déjà écrit. Sur un ordinateur, WhatsApp propose son application ou WhatsApp Web.", "en": "The bubble opens the WhatsApp app on a chat with you, the message already typed. On a computer, WhatsApp offers its app or WhatsApp Web." },
-  { "fr": "Non. Le widget marche avec n’importe quel numéro WhatsApp. Pour répondre à plusieurs, ou laisser un agent IA répondre, il faut l’API officielle : c’est ce que branche Messaging Me.", "en": "No. The widget works with any WhatsApp number. To answer as a team, or let an AI agent answer, you need the official API: that is what Messaging Me connects." }
+  { "fr": "Non. Le widget marche avec n’importe quel numéro WhatsApp. Pour répondre à plusieurs, ou laisser un agent IA répondre, il faut l’API officielle : c’est ce que branche Messaging Me.", "en": "No. The widget works with any WhatsApp number. To answer as a team, or let an AI agent answer, you need the official API: that is what Messaging Me connects." },
+  { "fr": "Couleur des modules", "en": "Module color" },
+  { "fr": "Au centre", "en": "In the center" },
+  { "fr": "Rien", "en": "Nothing" },
+  { "fr": "Votre logo", "en": "Your logo" },
+  { "fr": "Votre image&nbsp;: PNG, JPEG, WebP ou SVG, 1&nbsp;Mo au plus.", "en": "Your image: PNG, JPEG, WebP or SVG, 1&nbsp;MB at most." },
+  { "fr": "Avec un logo, le QR code passe en correction haute&nbsp;: il reste lisible même si le centre est caché.", "en": "With a logo, the QR code switches to high error correction: it stays readable even with its center hidden." },
+  { "fr": "Couleur trop claire&nbsp;: le QR code risque de ne pas se lire. Choisissez une couleur foncée.", "en": "Color too light: the QR code may not scan. Pick a dark color." },
+  { "fr": "Cette image ne convient pas&nbsp;: PNG, JPEG, WebP ou SVG, 1&nbsp;Mo au plus.", "en": "This image won’t do: PNG, JPEG, WebP or SVG, 1&nbsp;MB at most." },
+  { "fr": "Peut-on mettre son logo dans le QR code ?", "en": "Can I put my logo in the QR code?" },
+  { "fr": "Oui. Choisissez le logo WhatsApp ou votre image : le QR code passe alors en correction haute, qui le rend lisible même avec le centre caché. Gardez une couleur foncée pour les modules.", "en": "Yes. Pick the WhatsApp logo or your own image: the QR code then switches to high error correction, which keeps it readable even with its center hidden. Keep a dark color for the modules." }
 ]

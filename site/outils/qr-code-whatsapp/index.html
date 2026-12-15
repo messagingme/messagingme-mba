@@ -83,6 +83,14 @@
     },
     {
      "@type": "Question",
+     "name": "Peut-on mettre son logo dans le QR code ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Oui. Choisissez le logo WhatsApp ou votre image : le QR code passe alors en correction haute, qui le rend lisible même avec le centre caché. Gardez une couleur foncée pour les modules."
+     }
+    },
+    {
+     "@type": "Question",
      "name": "Peut-on changer le numéro après l’impression ?",
      "acceptedAnswer": {
       "@type": "Answer",
@@ -407,6 +415,19 @@
         <div class="outil-qr" data-o="qr" role="img" aria-label="QR code du lien WhatsApp"></div>
         <div>
           <p class="outil-indice">Pour un flyer, une vitrine, un emballage.</p>
+          <div class="outil-qr-reglages">
+            <label class="outil-couleur"><input type="color" data-o="qr-couleur" value="#000000">Couleur des modules</label>
+            <fieldset class="outil-logo">
+              <legend>Au centre</legend>
+              <label><input type="radio" name="o-logo" value="" checked>Rien</label>
+              <label><input type="radio" name="o-logo" value="whatsapp">Logo WhatsApp</label>
+              <label><input type="radio" name="o-logo" value="image">Votre logo</label>
+            </fieldset>
+            <label class="outil-fichier" data-o="qr-fichier-bloc" hidden>Votre image&nbsp;: PNG, JPEG, WebP ou SVG, 1&nbsp;Mo au plus.<input type="file" data-o="qr-fichier" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
+            <p class="outil-indice" data-o="qr-note-logo" hidden>Avec un logo, le QR code passe en correction haute&nbsp;: il reste lisible même si le centre est caché.</p>
+            <p class="c-erreur" data-o="qr-alerte" role="alert" hidden>Couleur trop claire&nbsp;: le QR code risque de ne pas se lire. Choisissez une couleur foncée.</p>
+            <p class="c-erreur" data-o="qr-fichier-erreur" role="alert" hidden>Cette image ne convient pas&nbsp;: PNG, JPEG, WebP ou SVG, 1&nbsp;Mo au plus.</p>
+          </div>
           <div class="outil-actions">
             <button type="button" class="bouton bouton-trait" data-action="png">Télécharger en PNG</button>
             <button type="button" class="bouton bouton-trait" data-action="svg">En SVG</button>
@@ -496,6 +517,7 @@
       <h2 class="f-titre">Questions fréquentes.</h2>
       <div class="dev-faq">
         <details><summary>Le QR code WhatsApp expire-t-il ?</summary><p>Non. Il contient le lien lui-même, sans passer par nos serveurs : il marche tant que le numéro existe sur WhatsApp.</p></details>
+        <details><summary>Peut-on mettre son logo dans le QR code ?</summary><p>Oui. Choisissez le logo WhatsApp ou votre image : le QR code passe alors en correction haute, qui le rend lisible même avec le centre caché. Gardez une couleur foncée pour les modules.</p></details>
         <details><summary>Peut-on changer le numéro après l’impression ?</summary><p>Non. Le numéro et le message sont écrits dans le QR code lui-même. Un autre numéro demande un nouveau QR code.</p></details>
         <details><summary>Comment le scanner ?</summary><p>Avec l’appareil photo du téléphone, ou depuis WhatsApp : l’icône de l’appareil photo, puis le QR code. La conversation s’ouvre avec votre numéro.</p></details>
         <details><summary>Mon numéro est-il envoyé quelque part ?</summary><p>Non. Le lien, le QR code et le widget se calculent dans votre navigateur. Rien n’est envoyé ni gardé.</p></details>
