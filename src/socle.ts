@@ -106,6 +106,9 @@ import { PgConversionsMetaStore } from './pub/conversions-meta.pg';
 import { FILE_CONVERSIONS_META } from './pub/conversions-meta';
 import { creerEmetteurConversions } from './pub/emission';
 import { creerAlerteCreditBas, creerAlertesCreditWhatsapp, creerOptionArretee, creerOptionSansDroit, creerPaiementRefuse, creerPrevenirEquipe } from './emails-produit/alertes';
+import { PgBudgetMetaStore } from './budget-meta/budget.pg';
+import { creerAlertesBudgetMeta } from './budget-meta/alertes';
+import { creerDernierEntrant } from './budget-meta/fenetre';
 import { composerPassageEquipe } from './analysis/push-handoff';
 import { PgOffresStore } from './offres/offre.pg';
 import { OffresEnCache } from './offres/cache';
@@ -553,6 +556,24 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     placesPayees: (t) => optionsCreditWhatsapp.placesPayees(t),
     numerosCouvertsParOption: (t) => lignesCreditWhatsapp.numerosCouvertsParOption(t),
   });
+  /**
+   * Le budget mensuel des messages WhatsApp (plan docs/superpowers/plans/2026-12-15-budget-messages-meta.md, lot 2) : son
+   * magasin, ses deux e-mails aux admins, et le dernier message entrant d'un contact, d'où la garde tire la fenêtre gratuite
+   * d'un utilitaire (`creerDernierEntrant` : le wa_id de la conversation, un seul numéro dans l'espace, panne = fermée).
+   */
+  const budgetsMeta = new PgBudgetMetaStore(pool);
+  const alertesBudgetMeta = creerAlertesBudgetMeta({ emettre: (e) => emetteurEmails.emettre(e) });
+  const dernierEntrantDuContact = creerDernierEntrant({
+    numerosDeLEspace: (t) => repo.listPhoneNumbers(t),
+    dernierEntrantWhatsapp: (t, waId) => inboxStore.dernierEntrantWhatsapp(t, waId),
+  });
+  /**
+   * L'espace d'un numéro qui a un budget, gardé 60 s par processus : l'ajustement le lit à CHAQUE accusé de chaque numéro
+   * hors de la ligne. Ce n'est pas une décision d'envoi (la garde relit le budget à chaque envoi) : un budget posé dans la
+   * minute laisse au pire un accusé de cette minute non ajusté : sa réservation reste comptée à son prix de départ (jusqu'à
+   * la régularisation des envois du budget, lot 6 du plan).
+   */
+  const espacesABudget = cacheCourt<string | null>(60_000);
   const gardeCreditWhatsapp = creerGardeCreditWhatsapp({
     lignes: lignesCreditWhatsapp,
     places: placesOptionWa,
@@ -561,6 +582,9 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     categorieDuModele: (t, nom, langue) => categorieDuModeleWa(t, nom, langue),
     credit: creditWhatsapp,
     alertes: alertesCreditWhatsapp,
+    budget: budgetsMeta,
+    dernierEntrant: dernierEntrantDuContact,
+    alertesBudget: alertesBudgetMeta,
   });
   /** L'ajustement à l'accusé (tâche 7), branché par le worker sur les deux files qui voient des accusés. */
   const ajustementCreditWhatsapp = creerAjustementCredit({
@@ -568,6 +592,14 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     credit: creditWhatsapp,
     grille: () => reglagesCreditWhatsapp.grilleEnVigueur(),
     conditions: (tenant) => conditionsCreditWhatsapp.conditions(tenant),
+    // Des flèches qui appellent le magasin sur son objet (jamais une méthode détachée, CLAUDE.md du dépôt).
+    budget: {
+      espaceDuNumero: (pn) => espacesABudget.lire(pn, () => budgetsMeta.espaceDuNumero(pn)),
+      reservationDuWamid: (t, w) => budgetsMeta.reservationDuWamid(t, w),
+      rendreParWamid: (t, w) => budgetsMeta.rendreParWamid(t, w),
+      corrigerParWamid: (t, w, c, m) => budgetsMeta.corrigerParWamid(t, w, c, m),
+      marquerLivre: (t, w, l) => budgetsMeta.marquerLivre(t, w, l),
+    },
   });
   const metaFactory = new MetaClientFactory({
     resolver: metaCredentials,

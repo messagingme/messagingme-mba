@@ -1497,7 +1497,7 @@ export interface components {
              * @description The stable machine-readable code, on every JSON error response of the API. A 5xx may arrive without this body (a generic error page replaced it on the way).
              * @enum {string}
              */
-            code?: "invalid_body" | "invalid_recipient" | "invalid_phone" | "unauthorized" | "missing_scope" | "tenant_locked" | "unknown_contact" | "duplicate" | "identity_conflict" | "blocked_contact" | "opted_out" | "no_consent" | "window_closed" | "missing_variable" | "no_phone" | "rcs_unreachable" | "rcs_not_enabled" | "no_whatsapp_number" | "meta_rejected" | "invalid_header_media" | "template_rejected" | "meta_auth_failed" | "webhook_not_found" | "delivery_not_found" | "delivery_not_replayable" | "webhooks_unavailable" | "field_exists" | "number_unlinked" | "number_suspended" | "whatsapp_credit_exhausted" | "whatsapp_credit_line_inactive" | "scenario_not_found" | "node_not_found" | "template_not_found" | "rcs_message_not_found" | "send_not_found" | "conversation_not_found" | "message_not_found" | "invalid_cursor" | "no_media" | "media_expired" | "media_unavailable" | "scenario_ambiguous" | "unsendable_target" | "template_category_unknown" | "template_not_approved" | "template_button_unknown" | "quick_reply_unwired" | "agent_unavailable" | "field_unknown" | "file_refused" | "scenario_name_taken" | "scenario_managed_in_console" | "scenario_changed" | "scenario_not_describable" | "scenario_in_use" | "precondition_required" | "idempotency_key_required" | "idempotency_in_progress" | "idempotency_key_reused" | "rate_limited" | "quota_exceeded" | "plan_feature_unavailable" | "plan_limit_reached" | "route_not_found" | "internal_error";
+            code?: "invalid_body" | "invalid_recipient" | "invalid_phone" | "unauthorized" | "missing_scope" | "tenant_locked" | "unknown_contact" | "duplicate" | "identity_conflict" | "blocked_contact" | "opted_out" | "no_consent" | "window_closed" | "missing_variable" | "no_phone" | "rcs_unreachable" | "rcs_not_enabled" | "no_whatsapp_number" | "meta_rejected" | "invalid_header_media" | "template_rejected" | "meta_auth_failed" | "webhook_not_found" | "delivery_not_found" | "delivery_not_replayable" | "webhooks_unavailable" | "field_exists" | "number_unlinked" | "number_suspended" | "whatsapp_credit_exhausted" | "whatsapp_credit_line_inactive" | "whatsapp_budget_reached" | "scenario_not_found" | "node_not_found" | "template_not_found" | "rcs_message_not_found" | "send_not_found" | "conversation_not_found" | "message_not_found" | "invalid_cursor" | "no_media" | "media_expired" | "media_unavailable" | "scenario_ambiguous" | "unsendable_target" | "template_category_unknown" | "template_not_approved" | "template_button_unknown" | "quick_reply_unwired" | "agent_unavailable" | "field_unknown" | "file_refused" | "scenario_name_taken" | "scenario_managed_in_console" | "scenario_changed" | "scenario_not_describable" | "scenario_in_use" | "precondition_required" | "idempotency_key_required" | "idempotency_in_progress" | "idempotency_key_reused" | "rate_limited" | "quota_exceeded" | "plan_feature_unavailable" | "plan_limit_reached" | "route_not_found" | "internal_error";
             /** @description On meta_rejected: Meta’s own error number (131047, 132000…), null when Meta gives none. */
             metaCode?: number | null;
             /** @description On 402 (plan_feature_unavailable, plan_limit_reached): the page where the plan is upgraded. */
@@ -2141,7 +2141,7 @@ export interface operations {
                             /** @constant */
                             status: "error";
                             /** @enum {string} */
-                            code: "invalid_body" | "invalid_recipient" | "invalid_phone" | "unauthorized" | "missing_scope" | "tenant_locked" | "unknown_contact" | "duplicate" | "identity_conflict" | "blocked_contact" | "opted_out" | "no_consent" | "window_closed" | "missing_variable" | "no_phone" | "rcs_unreachable" | "rcs_not_enabled" | "no_whatsapp_number" | "meta_rejected" | "invalid_header_media" | "template_rejected" | "meta_auth_failed" | "webhook_not_found" | "delivery_not_found" | "delivery_not_replayable" | "webhooks_unavailable" | "field_exists" | "number_unlinked" | "number_suspended" | "whatsapp_credit_exhausted" | "whatsapp_credit_line_inactive" | "scenario_not_found" | "node_not_found" | "template_not_found" | "rcs_message_not_found" | "send_not_found" | "conversation_not_found" | "message_not_found" | "invalid_cursor" | "no_media" | "media_expired" | "media_unavailable" | "scenario_ambiguous" | "unsendable_target" | "template_category_unknown" | "template_not_approved" | "template_button_unknown" | "quick_reply_unwired" | "agent_unavailable" | "field_unknown" | "file_refused" | "scenario_name_taken" | "scenario_managed_in_console" | "scenario_changed" | "scenario_not_describable" | "scenario_in_use" | "precondition_required" | "idempotency_key_required" | "idempotency_in_progress" | "idempotency_key_reused" | "rate_limited" | "quota_exceeded" | "plan_feature_unavailable" | "plan_limit_reached" | "route_not_found" | "internal_error";
+                            code: "invalid_body" | "invalid_recipient" | "invalid_phone" | "unauthorized" | "missing_scope" | "tenant_locked" | "unknown_contact" | "duplicate" | "identity_conflict" | "blocked_contact" | "opted_out" | "no_consent" | "window_closed" | "missing_variable" | "no_phone" | "rcs_unreachable" | "rcs_not_enabled" | "no_whatsapp_number" | "meta_rejected" | "invalid_header_media" | "template_rejected" | "meta_auth_failed" | "webhook_not_found" | "delivery_not_found" | "delivery_not_replayable" | "webhooks_unavailable" | "field_exists" | "number_unlinked" | "number_suspended" | "whatsapp_credit_exhausted" | "whatsapp_credit_line_inactive" | "whatsapp_budget_reached" | "scenario_not_found" | "node_not_found" | "template_not_found" | "rcs_message_not_found" | "send_not_found" | "conversation_not_found" | "message_not_found" | "invalid_cursor" | "no_media" | "media_expired" | "media_unavailable" | "scenario_ambiguous" | "unsendable_target" | "template_category_unknown" | "template_not_approved" | "template_button_unknown" | "quick_reply_unwired" | "agent_unavailable" | "field_unknown" | "file_refused" | "scenario_name_taken" | "scenario_managed_in_console" | "scenario_changed" | "scenario_not_describable" | "scenario_in_use" | "precondition_required" | "idempotency_key_required" | "idempotency_in_progress" | "idempotency_key_reused" | "rate_limited" | "quota_exceeded" | "plan_feature_unavailable" | "plan_limit_reached" | "route_not_found" | "internal_error";
                             reason: string;
                         })[];
                         created: number;
@@ -3028,7 +3028,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: whatsapp_credit_exhausted. */
+            /** @description Error: whatsapp_credit_exhausted, whatsapp_budget_reached. */
             402: {
                 headers: {
                     [name: string]: unknown;
@@ -3172,7 +3172,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: whatsapp_credit_exhausted, plan_limit_reached. */
+            /** @description Error: whatsapp_credit_exhausted, whatsapp_budget_reached, plan_limit_reached. */
             402: {
                 headers: {
                     [name: string]: unknown;
@@ -3465,7 +3465,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: whatsapp_credit_exhausted, plan_feature_unavailable, plan_limit_reached. */
+            /** @description Error: whatsapp_credit_exhausted, whatsapp_budget_reached, plan_feature_unavailable, plan_limit_reached. */
             402: {
                 headers: {
                     [name: string]: unknown;

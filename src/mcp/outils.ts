@@ -22,7 +22,7 @@ import { MetaApiError } from '../meta/errors';
 import { parCause, type AuteurDuChangement } from '../inbox/evenements';
 import { NumeroBloqueError } from '../meta/numero-delie';
 import { FichierNonPrepare } from '../inbox/fichier-joint';
-import { CODE_REFUS_CREDIT, CreditWhatsappRefus } from '../credit-whatsapp/refus';
+import { CODE_REFUS_CREDIT, CreditWhatsappRefus, type MotifRefusCredit } from '../credit-whatsapp/refus';
 import { e164DepuisSaisie } from '../crm/phone';
 import { LONGUEUR_MAX_ETIQUETTE, nettoyerEtiquettes, type PoseEtiquette } from '../crm/poser-etiquette';
 import {
@@ -108,6 +108,16 @@ import { RAISONS_RISQUE } from '../../web/lib/partage/risque';
 import type { Rayon } from '../workflow/rayon';
 import { ECRANS, LISTES } from './ecran';
 import { lienConversationConsole } from '../lib/lien-conversation';
+
+/**
+ * La famille d'un refus du Crédit WhatsApp ou du budget, par motif : recharger la ligne, sinon un état à changer (la ligne
+ * inactive, le budget mensuel atteint). Une table exhaustive : un motif ajouté ne compile pas sans sa famille.
+ */
+const FAMILLE_DU_REFUS_CREDIT: Readonly<Record<MotifRefusCredit, 'credit_required' | 'conflict'>> = {
+  solde: 'credit_required',
+  ligne_inactive: 'conflict',
+  budget: 'conflict',
+};
 
 export { RefusOutil } from './saisie';
 // Les bornes d'un fichier d'outils que `tests/mcp-serveur.test.ts` relit dans les schémas : exportées d'ici.
@@ -1765,7 +1775,7 @@ async function reponseOuRefus(envoi: () => Promise<ResultatReponse>): Promise<Ex
     // Le Crédit WhatsApp a refusé : la phrase dit quoi faire (recharger), l'agent ne réessaie pas.
     // Une ligne inactive ou une place manquante ne se règle pas en rechargeant : c'est un état de l'option.
     if (err instanceof CreditWhatsappRefus) {
-      throw new RefusOutil(err.message, err.motif === 'solde' ? 'credit_required' : 'conflict', { cause: CODE_REFUS_CREDIT[err.motif] });
+      throw new RefusOutil(err.message, FAMILLE_DU_REFUS_CREDIT[err.motif], { cause: CODE_REFUS_CREDIT[err.motif] });
     }
     // Meta refuse le contenu : un refus lisible, sinon l'agent lirait une panne et renverrait le même message.
     if (err instanceof MetaApiError && err.httpStatus >= 400 && err.httpStatus < 500 && !err.retryable) {

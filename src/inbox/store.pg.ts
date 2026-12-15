@@ -2136,6 +2136,22 @@ export class PgInboxStore implements InboxStore {
   }
 
   /**
+   * Le dernier message ENTRANT WhatsApp d'un contact de l'espace (`null` sans aucun) : la garde du budget mensuel des
+   * messages WhatsApp en tire la fenêtre gratuite d'un utilitaire, avec sa marge (`fenetreOuverte`,
+   * `src/budget-meta/budget.ts`). Même lecture que `getWindowOpenByWaIds`, pour un seul contact et rendue en date.
+   */
+  async dernierEntrantWhatsapp(tenantId: string, waId: string): Promise<Date | null> {
+    const res = await this.pool.query<{ last_in: Date | null }>(
+      `select max(m.created_at) filter (where m.direction = 'in' and m.channel = 'whatsapp') as last_in
+         from conversations c
+         left join conversation_messages m on m.conversation_id = c.id
+        where c.tenant_id = $1 and c.wa_id = $2`,
+      [tenantId, waId],
+    );
+    return res.rows[0]?.last_in ?? null;
+  }
+
+  /**
    * Les messages d'un fil, ou seulement ceux d'après un point donné : le fil ouvert se rafraîchit toutes les
    * 4 s, et retélécharger 500 messages à chaque tour serait du gaspillage.
    *

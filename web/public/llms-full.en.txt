@@ -4607,6 +4607,14 @@ The credit line is no longer active on this number, or this number has no place 
 
 What to do: If the message, in French, starts with “Ce numéro n’a pas de place dans l’option” (this number has no place in the option), an admin adds a number to the Credit line option in the console (Settings > Plan, Credit line tab). If the option has stopped, an admin takes it again in the same place, or connects the number with their own card at Meta. Otherwise, contact us from the console Support: a top-up would not change that.
 
+<a id="whatsapp_budget_reached"></a>
+
+### `whatsapp_budget_reached` 402
+
+The workspace’s monthly WhatsApp message budget (a number paid by card at Meta) does not cover this message, counted at Meta’s highest rate: nothing Meta charges for goes out, messages it does not charge for still do. Returned like whatsapp_credit_exhausted; nothing is created.
+
+What to do: An admin raises the monthly WhatsApp message budget by asking Claude; otherwise charged sends resume on the 1st of the month.
+
 <a id="scenario_not_found"></a>
 
 ### `scenario_not_found` 404

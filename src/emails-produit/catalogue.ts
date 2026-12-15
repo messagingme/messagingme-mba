@@ -402,6 +402,64 @@ export const CATALOGUE = [
     },
   },
   {
+    cle: 'budget_messages_seuil',
+    categorie: 'service',
+    aide: LIGNES_AIDE.payerMeta,
+    nom: 'Budget des messages WhatsApp : 80 % atteints',
+    quand: 'Un message fait passer les envois du mois à 80 % du budget mensuel des messages WhatsApp. Une fois par mois et par montant de budget.',
+    variables: {
+      budget: { description: 'Le budget mensuel des messages WhatsApp de l’espace, hors taxes', forme: 'euros', exemple: '5000000' },
+    },
+    textes: {
+      fr: {
+        sujet: 'Budget des messages WhatsApp : 80 % atteints',
+        corps: 'Bonjour,\n\nLes messages WhatsApp de l’espace {{espace}} ont atteint 80 % de son budget mensuel de {{budget}} HT, '
+          + 'comptés au tarif le plus élevé de Meta. Une fois le budget atteint, Messaging Me n’enverra plus aucun message que Meta '
+          + 'facture, jusqu’au 1er du mois. Les messages que Meta ne facture pas, comme une réponse à un client qui vient '
+          + 'd’écrire, continueront de partir.\n\nPour relever le budget, demandez-le à Claude.',
+        bouton: null,
+      },
+      en: {
+        sujet: 'WhatsApp message budget: 80% reached',
+        corps: 'Hello,\n\nThe WhatsApp messages of the {{espace}} workspace have reached 80% of its monthly budget of {{budget}} '
+          + 'excluding VAT, counted at Meta’s highest rate. Once the budget is reached, Messaging Me will stop sending any message '
+          + 'Meta charges for, until the 1st of the month. Messages Meta doesn’t charge for, such as a reply to a customer who has '
+          + 'just written, will keep going out.\n\nTo raise the budget, ask Claude.',
+        bouton: null,
+      },
+    },
+  },
+  {
+    cle: 'budget_messages_atteint',
+    categorie: 'service',
+    aide: LIGNES_AIDE.payerMeta,
+    nom: 'Budget des messages WhatsApp atteint',
+    quand: 'Un message WhatsApp facturé par Meta est refusé, le budget mensuel atteint. Une fois par mois et par montant de budget.',
+    variables: {
+      budget: { description: 'Le budget mensuel des messages WhatsApp de l’espace, hors taxes', forme: 'euros', exemple: '5000000' },
+    },
+    textes: {
+      fr: {
+        sujet: 'Budget des messages WhatsApp atteint : les envois facturés sont arrêtés',
+        corps: 'Bonjour,\n\nL’espace {{espace}} a atteint son budget mensuel de {{budget}} HT pour les messages WhatsApp. Messaging Me '
+          + 'n’envoie plus aucun message que Meta facture, jusqu’au 1er du mois : vos campagnes s’arrêtent là, et leurs '
+          + 'destinataires restants ne sont pas servis. Les messages que Meta ne facture pas, comme une réponse à un client qui '
+          + 'vient d’écrire, continuent de partir.\n\nPour relever le budget, demandez-le à Claude. Cette alerte part une fois '
+          + 'par mois et par montant de budget au plus.',
+        bouton: null,
+      },
+      en: {
+        sujet: 'WhatsApp message budget reached: charged messages have stopped',
+        corps: 'Hello,\n\nThe {{espace}} workspace has reached its monthly WhatsApp message budget of {{budget}} excluding VAT. '
+          + 'Messaging Me no longer sends any message Meta charges for, until the 1st of the month: your campaigns stop there, '
+          + 'and their remaining recipients are not served. Messages Meta doesn’t charge for, such as a reply to a customer who '
+          + 'has just written, keep going out.\n\nTo raise the budget, ask Claude. This alert is sent at most once a month '
+          + 'and per budget amount.',
+        bouton: null,
+      },
+    },
+  },
+  {
     cle: 'paiement_refuse_numero',
     categorie: 'service',
     nom: 'Paiement refusé : numéro fourni',

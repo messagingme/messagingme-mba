@@ -52,6 +52,9 @@ export const STATUT_PAR_CODE = {
   // avant une recharge ; inactif sur ce numéro, une recharge n'y changerait rien. Refusé avant tout appel à Meta.
   whatsapp_credit_exhausted: 402,
   whatsapp_credit_line_inactive: 409,
+  // Le budget mensuel des messages WhatsApp d'un numéro payé par carte chez Meta : ce message le dépasserait, rien ne part
+  // avant qu'un administrateur le relève ou que le mois change. Refusé avant tout appel à Meta.
+  whatsapp_budget_reached: 402,
   scenario_not_found: 404,
   node_not_found: 404,
   template_not_found: 404,

@@ -207,6 +207,14 @@ La ligne de crédit n’est plus active sur ce numéro, ou ce numéro n’a pas 
 
 Que faire : Si le message commence par « Ce numéro n’a pas de place dans l’option », un admin ajoute un numéro à l’option Ligne de crédit dans la console (Paramètres > Offre, onglet Ligne de crédit). Si l’option est arrêtée, un admin la reprend au même endroit, ou connecte le numéro avec sa carte chez Meta. Sinon, nous contacter depuis le Support de la console : une recharge n’y changerait rien.
 
+<a id="whatsapp_budget_reached"></a>
+
+### `whatsapp_budget_reached` 402
+
+Le budget mensuel des messages WhatsApp de l’espace (un numéro payé par carte chez Meta) ne couvre pas ce message, compté au tarif le plus élevé de Meta : rien de ce que Meta facture ne part, les messages qu’il ne facture pas partent toujours. Rendu comme whatsapp_credit_exhausted ; rien n’est créé.
+
+Que faire : Un admin relève le budget mensuel des messages WhatsApp en le demandant à Claude ; sinon les envois facturés reprennent le 1er du mois.
+
 <a id="scenario_not_found"></a>
 
 ### `scenario_not_found` 404

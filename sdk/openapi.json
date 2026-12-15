@@ -1510,6 +1510,7 @@
                                   "number_suspended",
                                   "whatsapp_credit_exhausted",
                                   "whatsapp_credit_line_inactive",
+                                  "whatsapp_budget_reached",
                                   "scenario_not_found",
                                   "node_not_found",
                                   "template_not_found",
@@ -3924,7 +3925,7 @@
             }
           },
           "402": {
-            "description": "Error: whatsapp_credit_exhausted.",
+            "description": "Error: whatsapp_credit_exhausted, whatsapp_budget_reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4172,7 +4173,7 @@
             }
           },
           "402": {
-            "description": "Error: whatsapp_credit_exhausted, plan_limit_reached.",
+            "description": "Error: whatsapp_credit_exhausted, whatsapp_budget_reached, plan_limit_reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4830,7 +4831,7 @@
             }
           },
           "402": {
-            "description": "Error: whatsapp_credit_exhausted, plan_feature_unavailable, plan_limit_reached.",
+            "description": "Error: whatsapp_credit_exhausted, whatsapp_budget_reached, plan_feature_unavailable, plan_limit_reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14069,6 +14070,7 @@
               "number_suspended",
               "whatsapp_credit_exhausted",
               "whatsapp_credit_line_inactive",
+              "whatsapp_budget_reached",
               "scenario_not_found",
               "node_not_found",
               "template_not_found",

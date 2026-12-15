@@ -62,6 +62,8 @@ const FAMILLE_DE_LA_CAUSE: Readonly<Record<string, CodeRefus>> = {
   plan_limit_reached: 'plan_limit',
   whatsapp_credit_exhausted: 'credit_required',
   whatsapp_credit_line_inactive: 'conflict',
+  // Le budget mensuel des messages WhatsApp atteint : un état que l'admin change (relever le budget), pas une recharge.
+  whatsapp_budget_reached: 'conflict',
   quota_exceeded: 'quota_exceeded',
   rate_limited: 'rate_limited',
   opted_out: 'opted_out',

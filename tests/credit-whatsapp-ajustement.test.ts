@@ -7,6 +7,7 @@ import type { TarifMeta } from '../src/webhooks/tarif-meta';
 import type { CategorieMeta, GrilleMeta } from '../src/credit-whatsapp/grille';
 import type { LigneCredit } from '../src/credit-whatsapp/lignes.pg';
 import { aucunTarif, aucunEchecLibre, aucunSignalAccuse } from './webhook-fixtures';
+import { sansBudgetAjustement } from './credit-whatsapp-fixtures';
 
 /**
  * L'AJUSTEMENT À L'ACCUSÉ (plan du Crédit WhatsApp, tâche 7) : ce que Meta dit d'un message après l'envoi corrige sa
@@ -58,6 +59,8 @@ function monter(p: Partial<Provision> | null, o: { ligne?: LigneCredit | null; g
     credit,
     grille: async () => (o.grille === undefined ? GRILLE : o.grille),
     conditions: async () => ({ openBar: false, commissionPct: o.commissionPct ?? 10 }),
+    // Aucun budget mensuel des messages WhatsApp ici : hors de la ligne, rien n'est réservé (tests/budget-meta-ajustement.test.ts).
+    budget: sansBudgetAjustement,
   });
   return { etat, ajustement };
 }
