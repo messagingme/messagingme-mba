@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : les outils gratuits de la vitrine, et le cache du widget qui ignore la chaîne de requête
+
+Demande de Julien : une section d'outils gratuits dans Ressources, « un peu comme whats.team », pour le référencement et
+l'entrée vers le produit. Méthode : en direct (pages statiques, réversibles, critères tenus par des tests et un rendu vu).
+
+- **Lien, QR code et bulle** (`287fb49c0`) : `/outils/lien-whatsapp/` et sa jumelle. Le QR code est encodé par le script
+  de la page, sans dépendance ; `tests/vitrine-outil-lien.test.ts` le compare module par module à la bibliothèque
+  `qrcode` sur les quarante versions et les huit masques, et une table de correction faussée le rend rouge. Puis six
+  icônes Phosphor au choix et la mention « Propulsé par Messaging Me » sous la bulle (`e4828fa63`). La session voisine y
+  a ajouté le téléphone d'aperçu, deux pages par recherche et la cascade « Outils gratuits » (`65ec46793`, `ef5ce1dee`).
+- **Simulateur de coûts** (`e3955b3ea`) : choix de Julien, toute la grille de Meta, les messages Meta seuls, la ligne
+  de crédit mentionnée sans son prix majoré. La grille en vigueur (2026-10-01, 47 marchés, tarif de base, aucun palier
+  chargé) a été lue en production en lecture seule (`grilles_meta`, par le bastion, `begin read only` puis `rollback`)
+  et écrite par `npm run vitrine:grille`, le même lecteur que `/ops`.
+- **CI rouge, puis verte** : `tests/etapes-meta.test.ts` refuse une phrase où Meta facture l'entreprise sans nommer la
+  ligne de crédit ; deux réponses de la FAQ du simulateur passaient au travers, seuls les tests `vitrine-*` ayant tourné
+  en local. Corrigé dans `9645d6aad`, les trois jobs verts.
+- **Cache du widget** : mesuré avant, quatre marques inventées (`/widget/<code>.js?x=<aléa>`), quatre `MISS` jusqu'à
+  l'API, sans plafond sur ce chemin. Julien a ajouté à la Cache Rule « Widget WhatsApp » l'Edge TTL « cache-control
+  si présent » et l'interrupteur « Ignore query string » ; après, sept `HIT` sur huit marques neuves à `CDG` (le
+  `MISS` restant : un autre serveur de cache du point de présence). Détail : `docs/prive/2026-10-26-cloudflare-pro.md`
+  § 4 ter. La bulle de l'outil gratuit, elle, n'appelle jamais nos serveurs : un lien wa.me.
+- **Abandonné** : le lot 3, une démo de terminal Claude Code ; la section « Avec votre IA » de la page Développeurs la fait déjà.
+
 ## 2026-12-15 : la relance Calendly se crée dans la console, et la carte dit ce qu'elle a décidé (pilote Calendly, lot E)
 
 Plan `docs/superpowers/plans/2026-12-15-pilote-calendly-relance-console.md`, sur « avance » de Julien après l'essai 372 :

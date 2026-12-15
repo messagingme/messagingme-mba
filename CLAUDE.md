@@ -76,7 +76,7 @@ s'écrit dans `scripts/plugin/faq.ts`, jamais dans la skill générée (`npm run
 🔴 **UN PUSH DE LA VITRINE SEULE LANCE LA CI DE LA RACINE** (lot 18, 2026-10-12) : `tests/vitrine-developpeurs.test.ts`
 lit `site/` (les chiffres de l'offre, la commande Claude Code, les outils du terminal, l'exemple du SDK, les liens), donc
 `ci.yml` n'ignore plus `site/**`. Il s'annonce aux sessions voisines comme un push de code. Seul un push de `.md` ne
-lance rien.
+lance rien. ⚠️ Des tests hors `vitrine-*` lisent aussi `site/` (`etapes-meta`) : un lot de vitrine lance la suite racine ENTIÈRE.
 
 ⚠️ **La vitrine appelle UNE route de l'API** (2026-09-30) : son formulaire de contact (`site/contact/`) poste
 `POST /vitrine/contact` en formulaire HTML natif, et la route répond par une redirection 303 vers la vitrine, donc

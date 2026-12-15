@@ -150,6 +150,16 @@ traduction prend désormais la version `-en` d'une image rangée dans un sous-do
 réception y est annoncé avant d'exister (décision de Julien, « on anticipe ») : `todo.md` le suit. Pas de carte sur
 l'accueil, dont la grille garde six fonctionnalités.
 
+✅ **La vitrine a ses outils gratuits** (2026-12-15), dans la cascade « Outils gratuits » de Ressources, en français et en
+anglais, sans inscription et calculés dans le navigateur. Le générateur de lien WhatsApp (`/outils/lien-whatsapp/`) donne
+le lien wa.me d'un numéro avec un message déjà écrit, son QR code en PNG ou SVG et le code d'une bulle à coller sur un
+site, au choix de six icônes, avec la mention « Propulsé par Messaging Me » qui ramène à l'outil ; deux pages le
+présentent sous d'autres recherches (QR code WhatsApp, widget WhatsApp). Le simulateur de coûts
+(`/outils/simulateur-couts-whatsapp/`) dit ce que Meta facture par mois selon le pays des clients et le volume de
+messages marketing, utility, d'authentification et de réponses, sur la grille de Meta en euros dont il affiche la date,
+les 1 000 réponses offertes par numéro déduites ; il mentionne la ligne de crédit sans son prix. Chaque outil se
+termine sur ce que fait Messaging Me de plus et un bouton Démarrer.
+
 ✅ **La vitrine a sa page Intégrations** (2026-10-24) : `app.messagingme.fr/integrations/`, jumelle `/en/integrations/`,
 au menu « Ressources ». Les CRM en tête (HubSpot, Salesforce, Dynamics 365), puis Shopify, Claude Code, Codex et « vos
 autres outils » (API, webhooks, MCP), un logo et une ligne chacun. Shopify mène à la page « Boutiques Shopify », HubSpot à son guide
