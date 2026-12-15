@@ -245,15 +245,24 @@
     return 'https://wa.me/' + numero + (texte ? '?text=' + encodeURIComponent(texte) : '');
   }
 
-  var ICONE = 'M187.58,144.84l-32-16a8,8,0,0,0-8,.5l-14.69,9.8a40.55,40.55,0,0,1-16-16l9.8-14.69a8,8,0,0,0,.5-8l-16-32A8,8,0,0,0,104,64a40,40,0,0,0-40,40,88.1,88.1,0,0,0,88,88,40,40,0,0,0,40-40A8,8,0,0,0,187.58,144.84ZM152,176a72.08,72.08,0,0,1-72-72A24,24,0,0,1,99.29,80.46l11.48,23L101,118a8,8,0,0,0-.73,7.51,56.47,56.47,0,0,0,30.15,30.15A8,8,0,0,0,138,155l14.61-9.74,23,11.48A24,24,0,0,1,152,176ZM128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z';
   var echapperAttr = function (s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); };
+  var echapperTexte = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
 
-  /** Le code de la bulle à coller avant `</body>` : un lien rond, fixe, en bas à droite, sans script ni dépendance. */
-  function codeBulle(lien, libelle) {
-    return '<a href="' + echapperAttr(lien) + '" target="_blank" rel="noopener" aria-label="' + echapperAttr(libelle) + '"'
-      + ' style="position:fixed;right:20px;bottom:20px;z-index:2147483000;width:60px;height:60px;border-radius:50%;'
-      + 'background:#25D366;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.25)">'
-      + '<svg width="34" height="34" viewBox="0 0 256 256" fill="#fff" aria-hidden="true"><path d="' + ICONE + '"/></svg></a>';
+  /**
+   * Le code de la bulle à coller avant `</body>`, sans script ni dépendance : un lien rond, fixe, en bas à droite, avec
+   * l'icône choisie (le tracé `d` d'un symbole de 256 de côté), et sous lui la mention « Propulsé par Messaging Me »,
+   * qui mène à cet outil. Le libellé et la mention viennent de la page, donc de sa langue.
+   */
+  function codeBulle(lien, libelle, icone, mention) {
+    return '<div style="position:fixed;right:20px;bottom:20px;z-index:2147483000;display:flex;flex-direction:column;align-items:center;gap:6px">'
+      + '<a href="' + echapperAttr(lien) + '" target="_blank" rel="noopener" aria-label="' + echapperAttr(libelle) + '"'
+      + ' style="width:60px;height:60px;border-radius:50%;background:#25D366;display:flex;align-items:center;justify-content:center;'
+      + 'box-shadow:0 4px 14px rgba(0,0,0,.25)">'
+      + '<svg width="32" height="32" viewBox="0 0 256 256" fill="#fff" aria-hidden="true"><path d="' + echapperAttr(icone) + '"/></svg></a>'
+      + '<a href="' + echapperAttr(mention.lien) + '" target="_blank" rel="noopener"'
+      + ' style="font:500 11px/1.3 system-ui,-apple-system,\'Segoe UI\',sans-serif;color:#54656F;background:#fff;padding:3px 8px;'
+      + 'border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,.15);text-decoration:none;white-space:nowrap">'
+      + echapperTexte(mention.texte) + '</a></div>';
   }
 
   var outils = { qrMatrice: qrMatrice, qrSvg: qrSvg, numeroInternational: numeroInternational, lienWhatsApp: lienWhatsApp, codeBulle: codeBulle };
@@ -265,7 +274,16 @@
   var $ = function (nom) { return racine.querySelector('[data-o="' + nom + '"]'); };
   var champNumero = $('numero'), champMessage = $('message'), erreur = $('erreur'), resultat = $('resultat');
   var sortieLien = $('lien'), ouvrir = $('ouvrir'), qr = $('qr'), sortieCode = $('code'), apercu = $('apercu-bulle');
+  var iconeApercu = $('apercu-icone'), mention = $('mention');
   var svgCourant = '';
+
+  /** L'icône cochée : son nom (`whatsapp`, `bulle`…) et le tracé de son symbole `#oi-<nom>`, posé dans la page. */
+  function iconeChoisie() {
+    var coche = racine.querySelector('input[name="o-icone"]:checked');
+    var nom = coche ? coche.value : 'whatsapp';
+    var chemin = document.querySelector('#oi-' + nom + ' path');
+    return { nom: nom, trace: chemin ? chemin.getAttribute('d') : '' };
+  }
 
   function majour() {
     var brut = champNumero.value.trim(), numero = numeroInternational(brut);
@@ -277,7 +295,10 @@
     ouvrir.href = lien;
     svgCourant = qrSvg(qrMatrice(lien).modules);
     qr.innerHTML = svgCourant;
-    sortieCode.textContent = codeBulle(lien, apercu.getAttribute('aria-label'));
+    var icone = iconeChoisie();
+    iconeApercu.setAttribute('href', '#oi-' + icone.nom);
+    sortieCode.textContent = codeBulle(lien, apercu.getAttribute('aria-label'), icone.trace,
+      { lien: mention.getAttribute('href'), texte: mention.textContent.trim() });
     apercu.href = lien;
   }
 
@@ -288,6 +309,7 @@
   }
 
   racine.addEventListener('input', majour);
+  racine.addEventListener('change', majour);
   racine.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button[data-action]');
     if (!b) return;

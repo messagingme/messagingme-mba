@@ -14,7 +14,7 @@ type Outils = {
   qrSvg(modules: boolean[][]): string;
   numeroInternational(saisie: string): string | null;
   lienWhatsApp(numero: string, message?: string): string;
-  codeBulle(lien: string, libelle: string): string;
+  codeBulle(lien: string, libelle: string, icone: string, mention: { lien: string; texte: string }): string;
 };
 const module_ = { exports: {} as Outils };
 runInNewContext(readFileSync(new URL('../site/outils/lien-whatsapp.js', import.meta.url), 'utf8'), { module: module_, TextEncoder });
@@ -84,9 +84,41 @@ describe('le numéro et le lien', () => {
     expect(outils.lienWhatsApp('33612345678', '   ')).toBe('https://wa.me/33612345678');
   });
 
-  it('la bulle échappe ce qu’elle reçoit : un libellé ne casse pas l’attribut', () => {
-    const code = outils.codeBulle('https://wa.me/1?text=a%22b', 'Écrivez-nous "ici" <b>');
+  const mention = { lien: 'https://app.messagingme.fr/outils/lien-whatsapp/?utm_source=bulle-whatsapp&utm_medium=referral', texte: 'Propulsé par Messaging Me' };
+
+  it('la bulle échappe ce qu’elle reçoit : un libellé ou une mention ne cassent pas le code', () => {
+    const code = outils.codeBulle('https://wa.me/1?text=a%22b', 'Écrivez-nous "ici" <b>', 'M0,0Z', { lien: mention.lien, texte: 'A <b> & B' });
     expect(code).toContain('aria-label="Écrivez-nous &quot;ici&quot; &lt;b>"');
+    expect(code).toContain('>A &lt;b> &amp; B</a>');
     expect(code).not.toContain('<script');
   });
+
+  it('la bulle porte l’icône choisie et la mention « Propulsé par Messaging Me », qui mène à l’outil', () => {
+    const code = outils.codeBulle('https://wa.me/33612345678', 'Nous écrire sur WhatsApp', 'M10,10L20,20Z', mention);
+    expect(code).toContain('<path d="M10,10L20,20Z"/>');
+    expect(code).toContain('<a href="https://app.messagingme.fr/outils/lien-whatsapp/?utm_source=bulle-whatsapp&amp;utm_medium=referral"');
+    expect(code).toMatch(/>Propulsé par Messaging Me<\/a><\/div>$/);
+  });
+});
+
+/**
+ * LA PAGE DONNE AU SCRIPT CE QU'IL LIT : une icône par choix (`#oi-<valeur>`, son tracé), la mention et sa cible, dans
+ * les deux langues. Une valeur sans symbole rendrait une bulle sans icône, en silence.
+ */
+describe('la page de l’outil', () => {
+  for (const [page, cible] of [
+    ['../site/outils/lien-whatsapp/index.html', 'https://app.messagingme.fr/outils/lien-whatsapp/?'],
+    ['../site/en/tools/whatsapp-link/index.html', 'https://app.messagingme.fr/en/tools/whatsapp-link/?'],
+  ] as const) {
+    it(page.split('/site/')[1]!, () => {
+      const html = readFileSync(new URL(page, import.meta.url), 'utf8');
+      const valeurs = [...html.matchAll(/name="o-icone" value="([a-z]+)"/g)].map((m) => m[1]!);
+      expect(valeurs.length).toBeGreaterThanOrEqual(4);
+      for (const v of valeurs) expect(html, v).toMatch(new RegExp(`<symbol id="oi-${v}" viewBox="0 0 256 256"><path d="M[^"]+"/></symbol>`));
+      expect(html.match(/name="o-icone"[^>]* checked/g)).toHaveLength(1);
+      const lien = /data-o="mention" href="([^"]+)"[^>]*>([^<]+)</.exec(html);
+      expect(lien?.[1]).toContain(cible);
+      expect(lien?.[2]).toMatch(/Messaging Me$/);
+    });
+  }
 });
