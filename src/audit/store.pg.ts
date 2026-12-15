@@ -157,6 +157,20 @@ export class PgAuditStore {
   }
 
   /**
+   * L'heure de la dernière ligne `action` de l'espace écrite depuis moins de `dansLesMs`, `null` sans elle. Servie par
+   * l'index `(tenant_id, at desc)` : l'attente de Claude la relit toutes les quelques secondes.
+   */
+  async derniere(tenantId: string, action: AuditAction, dansLesMs: number): Promise<Date | null> {
+    const res = await this.pool.query<{ at: Date }>(
+      `select at from audit_log
+        where tenant_id = $1 and action = $2 and at > now() - make_interval(secs => $3::double precision / 1000)
+        order by at desc limit 1`,
+      [tenantId, action, dansLesMs],
+    );
+    return res.rows[0]?.at ?? null;
+  }
+
+  /**
    * Historique d'un espace, du plus récent au plus ancien, avec une recherche.
    *
    * Le journal ne porte aucune donnée personnelle : chercher par numéro est une résolution préalable du numéro en

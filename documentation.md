@@ -7883,7 +7883,12 @@ touche sert à l'appel de l'application WhatsApp, qui dit « appuyez sur 5 » av
   page le signale sans attendre (`POST /embedded-signup/contact-perdu`, garde `adminOuLien`, erreur avalée) :
   `signalerContactPerdu` journalise `fenetre_meta_sans_retour`, écrit la trace `numero.contact_perdu` à chaque fois,
   et alerte Julien une fois par espace et par demi-heure (`RETENUE_ALERTE_CONTACT_PERDU_MS`, verrous courts, retenue
-  rendue si Telegram n'a pas reçu). ⚠️ Aucun contournement par redirection : ouverte en pleine page par l'adresse du
+  rendue si Telegram n'a pas reçu). Claude le voit aussi : l'état de la connexion (`lireEtatConnexion`) porte
+  `fenetreSansRetour`, la dernière trace `numero.contact_perdu` de l'heure (`PgAuditStore.derniere`,
+  `FENETRE_SANS_RETOUR_DITE_MS`), tue dès qu'un numéro de Meta est relié et pas coupé ; elle entre dans l'empreinte, et
+  `watch_whatsapp_connection` dit à la personne « Reprendre la connexion » (`BOUTON_REPRENDRE`, tenu égal au bouton de
+  `ContactPerdu` par `tests/mcp-numero.test.ts`) tant qu'aucun code n'est arrivé après l'échec, avant toute autre suite,
+  coexistence comprise. ⚠️ Aucun contournement par redirection : ouverte en pleine page par l'adresse du
   dialogue, l'Embedded Signup ignore `redirect_uri` et finit sur le WhatsApp Manager de Meta, sans code (mesuré, plan
   `docs/superpowers/plans/2026-12-15-fenetre-meta-retour-sur-notre-domaine.md`).
 - 🔴 **Le numéro fourni côté client** (lot 3b, `src/http/numero-fourni.ts`, page `/connecter-whatsapp`). En

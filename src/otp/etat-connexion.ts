@@ -72,7 +72,17 @@ export interface EtatConnexion {
    * l'état est alors celui de la filière API. Relié, il vaut « connecté », sous son numéro.
    */
   application?: { statut: StatutCompte; numero: string };
+  /**
+   * LA FENÊTRE DE META EST REVENUE SANS RETOUR (2026-12-15) : l'heure de la dernière (`numero.contact_perdu`, signalée par
+   * la page) depuis moins d'une heure, la durée d'un lien. Fermée par la croix, ou coupée de la page par un écran de Meta :
+   * la page affiche « Reprendre la connexion », et Claude, qui attend dans le terminal, doit le dire aussi. Dite seulement
+   * tant qu'aucun numéro de Meta n'est relié (ou que sa coexistence est coupée) : une connexion réussie la fait taire.
+   */
+  fenetreSansRetour?: string;
 }
+
+/** Combien de temps un échec de la fenêtre de Meta reste dit : la durée d'un lien de connexion. */
+export const FENETRE_SANS_RETOUR_DITE_MS = 60 * 60_000;
 
 export interface DepsEtatConnexion {
   numeros: Pick<PgNumerosFournisStore, 'numeroDeLEspace' | 'codeDeLEspace' | 'codeCapteDepuisLAttribution' | 'destinationDeLEspace' | 'appelDeLApplicationRecent'>;
@@ -86,6 +96,11 @@ export interface DepsEtatConnexion {
   offre: { numeroInclus(tenantId: string): Promise<boolean>; essaiPro(tenantId: string): Promise<boolean> };
   /** Le compte de la filière application. Requis : sans lui, un compte relié ne serait jamais dit connecté. */
   application: { comptes: Pick<ComptesApplication, 'parEspace'> };
+  /**
+   * La dernière fenêtre de Meta revenue sans retour depuis `FENETRE_SANS_RETOUR_DITE_MS`, `null` sans elle
+   * (`PgAuditStore.derniere` sur `numero.contact_perdu`). Requise : sans elle, Claude attendrait en silence.
+   */
+  fenetreSansRetour(tenantId: string): Promise<Date | null>;
 }
 
 /**
@@ -110,10 +125,10 @@ export function numeroConnecteDe(
 }
 
 export async function lireEtatConnexion(deps: DepsEtatConnexion, tenantId: string): Promise<EtatConnexion> {
-  const [n, connecteMeta, a, inclus, essaiPro, compte, retenue] = await Promise.all([
+  const [n, connecteMeta, a, inclus, essaiPro, compte, retenue, sansRetour] = await Promise.all([
     deps.numeros.numeroDeLEspace(tenantId), deps.numeroConnecte(tenantId), deps.abonnements.deLEspace(tenantId),
     deps.offre.numeroInclus(tenantId), deps.offre.essaiPro(tenantId), deps.application.comptes.parEspace(tenantId),
-    deps.numeros.destinationDeLEspace(tenantId),
+    deps.numeros.destinationDeLEspace(tenantId), deps.fenetreSansRetour(tenantId),
   ]);
   const connecte = connecteMeta ?? (compte?.statut === 'relie' ? { chiffres: compte.numero, aActiver: false } : null);
   // Un numéro de Meta relié prime sur un vieux compte de l'application (`filiereDe`) : l'état est alors celui de l'API.
@@ -139,6 +154,8 @@ export async function lireEtatConnexion(deps: DepsEtatConnexion, tenantId: strin
     inclusDansLePro: inclus,
     ...(essaiPro && !inclus ? { essaiPro: true as const } : {}),
     ...(application ? { application } : {}),
+    // Un numéro de Meta relié (et pas coupé) clôt le parcours : l'échec d'avant ne dit plus rien.
+    ...(sansRetour && (connecteMeta === null || connecteMeta.coupee === true) ? { fenetreSansRetour: sansRetour.toISOString() } : {}),
   };
 }
 
@@ -174,6 +191,8 @@ export function empreinteEtat(e: EtatConnexion): string {
     ...(e.connecte?.coexistence === true ? ['coexistence'] : []),
     // Sa coupure par Meta, de même : Claude, qui attend la nouvelle coexistence, doit la voir se lever.
     ...(e.connecte?.coupee === true ? ['coupee'] : []),
+    // La fenêtre de Meta revenue sans retour (2026-12-15), par son heure : l'attente se réveille une fois par échec.
+    ...(e.fenetreSansRetour !== undefined ? ['sans_retour', e.fenetreSansRetour] : []),
   ]);
   return createHash('sha256').update(forme).digest('hex').slice(0, 16);
 }

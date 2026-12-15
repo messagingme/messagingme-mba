@@ -45,6 +45,7 @@ const depsEtat = (c: CompteApplication | null) => ({
   abonnements: { deLEspace: async () => null },
   offre: { numeroInclus: async () => false, essaiPro: async () => false },
   application: { comptes: { parEspace: async () => c } },
+  fenetreSansRetour: async () => null,
 });
 
 describe('l’état de la connexion', () => {

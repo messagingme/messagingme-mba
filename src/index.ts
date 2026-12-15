@@ -233,7 +233,7 @@ import { depsCeQuiPart } from './mise-en-ligne/ce-qui-part';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { fetchUrlBorne } from './lib/page-distante';
 import { signSession, signLienNumero } from './auth/token';
-import { lireEtatConnexion, numeroConnecteDe } from './otp/etat-connexion';
+import { FENETRE_SANS_RETOUR_DITE_MS, lireEtatConnexion, numeroConnecteDe } from './otp/etat-connexion';
 import { PgAbonnementsNumeroStore } from './stripe/abonnements.pg';
 import { ouvrirAbonnement, ouvrirPortail, programmerFinDuNumero, type DepsAbonnement } from './stripe/abonnement';
 import { reglerModeHandoff } from './mba/handoff';
@@ -1007,6 +1007,8 @@ async function main(): Promise<void> {
    * activer », la carte bloquée chez Meta (dite par get_setup_state) et la coexistence : `numeroConnecteDe`.
    */
   const numeroConnecte = async (tenant: string) => numeroConnecteDe(await phoneStatusStore.getPhoneNumber(tenant));
+  // La fenêtre de Meta revenue sans retour (2026-12-15), lue au journal : la page de connexion et l'attente de Claude.
+  const fenetreSansRetour = (tenant: string) => auditStore.derniere(tenant, 'numero.contact_perdu', FENETRE_SANS_RETOUR_DITE_MS);
   const transcrireAppelOtp = async (audio: Buffer): Promise<string> => {
     if (!config.AI_GATEWAY_API_KEY || !config.TRANSCRIPTION_MODELE) throw new Error('transcription non configurée');
     const r = await transcrire(new FetchTransport(HTTP_TIMEOUT_MODELE_MS), {
@@ -2803,7 +2805,7 @@ async function main(): Promise<void> {
   const lireEtatNumeroMcp = async (tenant: string) => servirLeCreditSiRelie(
     await lireEtatConnexion({
       numeros: numerosFournis, numeroConnecte, abonnements: abonnementsNumero,
-      offre: offreQuiInclutLeNumero, application: connexionApplication,
+      offre: offreQuiInclutLeNumero, application: connexionApplication, fenetreSansRetour,
     }, tenant),
     tenant, (t) => connexionApplication.offrirCredit(t),
   );
@@ -4574,6 +4576,7 @@ async function main(): Promise<void> {
     numeroFourni: {
       numeros: numerosFournis,
       numeroConnecte,
+      fenetreSansRetour,
       verrous: verrousCourts,
       alertes: creerAlertesReserve({ verrous: verrousCourts, envoyer: (texte) => sendTelegram(`[mba-${NOM_API}] ${texte}`) }),
       seuilReserve: config.ALERTE_RESERVE_SEUIL,

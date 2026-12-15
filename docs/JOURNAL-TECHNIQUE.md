@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : Claude voit la fenêtre de Meta revenue sans retour (parcours disséqué, lot 1)
+
+Le soir même de l'alerte Telegram, p1xel (fenêtre sans retour à 19 h 19, numéro connecté en coexistence à 19 h 22) a
+montré deux choses : la parade « Reprendre la connexion » marche, et Claude, qui attend dans le terminal, n'en voyait
+rien. Il attendait un quart d'heure puis rendait la main, comme chez Geral la veille. Plan :
+`docs/superpowers/plans/2026-12-15-parcours-connexion-disseque.md` (lot 1 ; le lot 2 trace chaque étape et la montre
+dans `/ops`).
+
+- **L'état** porte `fenetreSansRetour`, lue au journal de l'espace (`PgAuditStore.derniere`, une heure), tue dès qu'un
+  numéro de Meta est relié ; l'empreinte la porte, l'attente se réveille une fois par échec.
+- **La suite** de `watch_whatsapp_connection` dit « Reprendre la connexion », sans redémarrer ni tout refaire, avant
+  toute autre suite, et s'efface devant un code arrivé après l'échec.
+- **Tests** : suite racine complète, 23 187 tests, deux dépassements de délai de 5 s dans des fichiers étrangers au lot,
+  verts rejoués seuls (poste chargé) ; lint ; auto-attaque, 2 868 sondes sans trouvaille.
+
 ## 2026-12-15 : le besoin « agenda » du CSM propose la relance de qui n'a pas réservé (pilote Calendly, lot F)
 
 Plan `docs/superpowers/plans/2026-12-15-pilote-calendly-besoin-agenda.md`. La demande type du brief (« relancez ceux qui

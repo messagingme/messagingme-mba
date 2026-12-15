@@ -13,7 +13,9 @@ import { CODE_VERIFICATION_FOURNI, ETAPES_NUMERO_FOURNI } from '../web/lib/parta
 import { AIDE_DEPANNAGE, AIDE_GARDER_APPLICATION, AIDE_NUMERO_FOURNI } from '../web/lib/partage/aide-connexion';
 import { COEXISTENCE_BOUTON } from '../web/lib/fenetre-meta';
 import { NOTE_CARTE_APPLICATION } from '../web/lib/questions-numero';
-import { creerAccompagnementConnexionNumeroMcp } from '../src/mcp/connexion-numero';
+import { BOUTON_REPRENDRE, creerAccompagnementConnexionNumeroMcp } from '../src/mcp/connexion-numero';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /**
  * LES OUTILS DE LA CONNEXION DU NUMÉRO (lot 3c, livraison A, tâche 4). `start_whatsapp_connection` donne le lien qui
@@ -740,6 +742,60 @@ describe('watch_whatsapp_connection en coexistence', () => {
     const ordinaire: EtatConnexion = { ...VIDE, connecte: { chiffres: '441555479304', aActiver: false } };
     expect(empreinteEtat(EN_COEXISTENCE)).not.toBe(empreinteEtat(ordinaire));
     expect(empreinteEtat({ ...ordinaire })).toBe(empreinteEtat(ordinaire));
+  });
+});
+
+/**
+ * LA FENÊTRE DE META REVENUE SANS RETOUR (2026-12-15) : Claude, qui attend dans le terminal, le voit et dit à la personne
+ * ce que la page affiche, au lieu d'attendre un quart d'heure en silence (Geral la veille, p1xel ce soir-là).
+ */
+describe('watch_whatsapp_connection après une fenêtre de Meta sans retour', () => {
+  const ECHEC = '2026-12-15T18:19:28.000Z';
+  const attendre = (etat: EtatConnexion, args: Record<string, unknown> = {}) =>
+    outil('watch_whatsapp_connection').executer(monter(() => etat).deps, 't1', args, PERSONNE) as Promise<{
+      etat: Record<string, unknown>; suite: string; empreinte: string; change: boolean; lien: string | null;
+    }>;
+
+  it('🔴 la suite dit « Reprendre la connexion », sans redémarrer ni tout refaire, et l’état porte l’heure de l’échec', async () => {
+    const r = await attendre({ ...VIDE, fenetreSansRetour: ECHEC });
+    expect(r.suite).toContain(`« ${BOUTON_REPRENDRE} »`);
+    expect(r.suite).toMatch(/Inutile de redémarrer le navigateur ou de tout refaire/);
+    expect(r.suite).toMatch(/etat_connu/);
+    expect(r.etat).toMatchObject({ connecte: false, fenetre_sans_retour_le: ECHEC });
+  });
+
+  it('🔴 en coexistence aussi (p1xel) : avant la suite « pas encore relié »', async () => {
+    const r = await attendre({ ...VIDE, fenetreSansRetour: ECHEC }, { mode: 'coexistence' });
+    expect(r.suite).toContain(`« ${BOUTON_REPRENDRE} »`);
+    expect(r.suite).not.toMatch(/coexistence vaut true/);
+  });
+
+  it('🔴 un code arrivé APRÈS l’échec : la personne a repris, c’est le code qui se dit', async () => {
+    const apres = await attendre({ ...VIDE, fourni: '+441235619343', code: { code: '123456', recuLe: '2026-12-15T18:21:00.000Z' }, fenetreSansRetour: ECHEC });
+    expect(apres.suite).not.toContain(BOUTON_REPRENDRE);
+    expect(apres.suite).toMatch(/Écris ce code/);
+    // Un code arrivé AVANT l'échec ne dit rien de la reprise : l'échec prime.
+    const avant = await attendre({ ...VIDE, fourni: '+441235619343', code: { code: '123456', recuLe: '2026-12-15T18:10:00.000Z' }, fenetreSansRetour: ECHEC });
+    expect(avant.suite).toContain(BOUTON_REPRENDRE);
+  });
+
+  it('🔴 l’attente se réveille à l’échec, une fois : l’empreinte change avec lui, puis reste la même', async () => {
+    expect(empreinteEtat({ ...VIDE, fenetreSansRetour: ECHEC })).not.toBe(empreinteEtat(VIDE));
+    expect(empreinteEtat({ ...VIDE, fenetreSansRetour: ECHEC })).toBe(empreinteEtat({ ...VIDE, fenetreSansRetour: ECHEC }));
+    // Un second échec réveille de nouveau.
+    expect(empreinteEtat({ ...VIDE, fenetreSansRetour: '2026-12-15T18:40:00.000Z' })).not.toBe(empreinteEtat({ ...VIDE, fenetreSansRetour: ECHEC }));
+    // L'empreinte d'un état sans échec ne bouge pas : une attente en cours n'est pas réveillée par le déploiement.
+    expect(empreinteEtat(VIDE)).toBe(empreinteEtat({ ...VIDE }));
+    const { deps, maintenant, debut } = monter((t) => (t < 1_000_000 + PAS_ATTENTE_MS ? VIDE : { ...VIDE, fenetreSansRetour: ECHEC }));
+    const r = await outil('watch_whatsapp_connection').executer(deps, 't1', { etat_connu: empreinteEtat(VIDE) }, PERSONNE) as { change: boolean; suite: string };
+    expect(r.change).toBe(true);
+    expect(r.suite).toContain(BOUTON_REPRENDRE);
+    expect(maintenant() - debut).toBeLessThan(DELAI_ATTENTE_MS);
+  });
+
+  it('🔴 le libellé est celui du bouton de la page', () => {
+    const page = readFileSync(join(__dirname, '..', 'web', 'components', 'ContactPerdu.tsx'), 'utf8');
+    expect(page).toContain(`t('${BOUTON_REPRENDRE}', `);
   });
 });
 

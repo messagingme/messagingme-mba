@@ -480,6 +480,29 @@ function destinationDe(e: EtatConnexion, mode?: string): DestinationNumeroFourni
   return undefined;
 }
 
+/** Le bouton de la page après une fenêtre de Meta sans retour (`web/components/ContactPerdu.tsx`, tenu égal par un test). */
+export const BOUTON_REPRENDRE = 'Reprendre la connexion';
+
+/**
+ * LA FENÊTRE DE META EST REVENUE SANS RETOUR (`EtatConnexion.fenetreSansRetour`, 2026-12-15) : la page affiche son encadré,
+ * Claude le dit aussi. Avant, il attendait un quart d'heure sans rien voir, puis rendait la main, pendant que la personne
+ * refaisait tout le parcours après avoir redémarré son navigateur (Geral, 2026-12-14). Meta reconnaît ce qui est déjà
+ * fait : la reprise ne redemande que la confirmation.
+ */
+const FENETRE_SANS_RETOUR = 'La fenêtre de Meta est revenue sans réponse à la page (fermée par la croix, ou coupée de la '
+  + 'page par un écran de Meta) : le numéro n’est pas encore relié. Dis-le à la personne simplement, sans parler de panne : si '
+  + `la fenêtre de Meta est encore ouverte, qu’elle aille au bout ; puis, sur la page, « ${BOUTON_REPRENDRE} » : Meta `
+  + 'reconnaît ce qui est déjà fait et ne redemande que la confirmation. Inutile de redémarrer le navigateur ou de tout '
+  + 'refaire. Si la page n’est plus ouverte, ou si l’heure du lien est passée, rappelle start_whatsapp_connection avec le '
+  + `même mode et écris-lui le lien neuf en entier. ${RAPPEL_ATTENTE}`;
+
+/**
+ * Un échec de la fenêtre que rien n'a suivi : pas de code arrivé APRÈS lui (un code reçu ensuite dit que la personne a
+ * repris, et c'est lui qu'il faut lui écrire).
+ */
+const sansRetourEnSuspens = (e: EtatConnexion): boolean => e.fenetreSansRetour !== undefined
+  && !(e.code !== null && e.code.recuLe > e.fenetreSansRetour);
+
 /**
  * Ce que Claude dit ensuite, selon l'étape. À l'essai 99, il attendait en silence pendant que la personne ne savait plus
  * où aller, et annonçait le crédit lu avant la connexion (0 €) alors que le crédit offert venait d'arriver.
@@ -490,6 +513,8 @@ function destinationDe(e: EtatConnexion, mode?: string): DestinationNumeroFourni
  * Meta d'un numéro neuf.
  */
 function suiteDe(e: EtatConnexion, filiere: FiliereNumero, mode?: string, paiement: PaiementDuNumero = 'carte'): string {
+  // Avant tout le reste, coexistence comprise (p1xel, 2026-12-15) : l'état ne la dit que tant qu'aucun numéro n'est relié.
+  if (sansRetourEnSuspens(e)) return FENETRE_SANS_RETOUR;
   // Une coexistence coupée par Meta n'est pas un numéro connecté : en mode coexistence, on attend qu'elle soit refaite.
   if (mode === 'coexistence' && (e.connecte === null || e.application !== undefined || e.connecte.coupee === true)) return COEXISTENCE_EN_COURS;
   if (e.connecte?.coupee === true) return COEXISTENCE_COUPEE;
@@ -581,6 +606,7 @@ function vueEtat(e: EtatConnexion): Record<string, unknown> {
     // ne compte plus : l'attente en mode coexistence dure jusqu'à ce qu'elle soit refaite.
     coexistence: e.connecte?.coexistence === true && e.connecte.coupee !== true,
     ...(e.connecte?.coupee === true ? { coexistence_coupee: true } : {}),
+    ...(e.fenetreSansRetour !== undefined ? { fenetre_sans_retour_le: e.fenetreSansRetour } : {}),
   };
 }
 export function creerAccompagnementConnexionNumeroMcp(

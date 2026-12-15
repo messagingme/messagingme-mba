@@ -21,7 +21,7 @@ const NUMERO = (numero: string): NumeroFourni => ({
 
 function etatDe(o: {
   attribue?: string; code?: { code: string; recuLe: Date }; connecte?: string; aActiver?: boolean; abonnement?: 'actif' | 'resilie'; pro?: boolean;
-  deja?: boolean; destination?: 'api' | 'application'; appelApplication?: boolean; essaiPro?: boolean;
+  deja?: boolean; destination?: 'api' | 'application'; appelApplication?: boolean; essaiPro?: boolean; sansRetour?: Date;
 }) {
   const lus: string[] = [];
   /** L'heure passée à la lecture du code « déjà capté » : celle de la destination retenue, ou null. */
@@ -53,6 +53,7 @@ function etatDe(o: {
       essaiPro: async (t: string) => { lus.push(`essai:${t}`); return o.essaiPro === true; },
     },
     application: aucunCompteApplication,
+    fenetreSansRetour: async (t: string) => { lus.push(`sans_retour:${t}`); return o.sansRetour ?? null; },
   };
   return { deps, lus, depuisLus };
 }
@@ -60,6 +61,19 @@ function etatDe(o: {
 const DESTINATION_LE = new Date('2026-11-06T10:00:00Z');
 
 describe('lireEtatConnexion', () => {
+  it('🔴 la fenêtre de Meta revenue sans retour est dite tant qu’aucun numéro n’est relié (2026-12-15)', async () => {
+    const le = new Date('2026-12-15T18:19:28Z');
+    const { deps, lus } = etatDe({ sansRetour: le });
+    expect((await lireEtatConnexion(deps, 't1')).fenetreSansRetour).toBe(le.toISOString());
+    expect(lus).toContain('sans_retour:t1');
+    // Un numéro relié la fait taire ; une coexistence coupée, non : le parcours est à refaire.
+    expect((await lireEtatConnexion(etatDe({ sansRetour: le, connecte: '441235619343' }).deps, 't1')).fenetreSansRetour).toBeUndefined();
+    const coupe = { ...etatDe({ sansRetour: le }).deps, numeroConnecte: async () => ({ chiffres: '441235619343', aActiver: false, coexistence: true as const, coupee: true as const }) };
+    expect((await lireEtatConnexion(coupe, 't1')).fenetreSansRetour).toBe(le.toISOString());
+    // Sans échec, la clé n'apparaît pas : l'état d'aujourd'hui est inchangé.
+    expect(await lireEtatConnexion(etatDe({}).deps, 't1')).not.toHaveProperty('fenetreSansRetour');
+  });
+
   it('un espace sans rien : tout à null', async () => {
     const { deps } = etatDe({});
     expect(await lireEtatConnexion(deps, 't1')).toEqual({ fourni: null, code: null, connecte: null, abonnement: null, inclusDansLePro: false });
@@ -238,6 +252,7 @@ describe('GET /tenants/:tenantId/connexion-numero', () => {
         compterLibres: async () => 0,
       },
       numeroConnecte: async () => null,
+      fenetreSansRetour: async () => null,
       verrous: { prendre: async () => null, relacher: async () => {} },
       alertes: { reserveBasse: async () => {}, numeroBloque: async () => {}, numeroRendu: async () => {}, finNonProgrammee: async () => {} },
       seuilReserve: 3,

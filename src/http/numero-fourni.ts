@@ -36,6 +36,8 @@ export interface NumeroFourniRouteDeps {
    * `coexistence` : relié en coexistence (migration 0253), que l'état de la connexion transmet à la page du lien.
    */
   numeroConnecte(tenantId: string): Promise<{ chiffres: string; aActiver: boolean; coexistence?: true; coupee?: true } | null>;
+  /** La dernière fenêtre de Meta revenue sans retour, que l'état de la connexion transmet (`DepsEtatConnexion`). */
+  fenetreSansRetour(tenantId: string): Promise<Date | null>;
   /**
    * Un remplacement par heure et par espace : « En obtenir un autre » ne vide pas la réserve partagée. Relâché quand rien
    * n'a été remplacé (réserve vide).

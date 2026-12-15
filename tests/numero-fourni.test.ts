@@ -128,6 +128,7 @@ function monter(o: {
       compterLibres: async () => o.libresApres ?? reserve.length,
     },
     numeroConnecte: async () => (o.connecte !== undefined ? { chiffres: o.connecte, aActiver: false } : null),
+    fenetreSansRetour: async () => null,
     verrous,
     alertes: {
       reserveBasse: async (libres) => { cap.alertesReserve.push(libres); },
