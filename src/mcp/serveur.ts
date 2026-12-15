@@ -84,7 +84,10 @@ function descriptionOutil(o: OutilMcp, deps: DepsMcp): Record<string, unknown> {
   const { description, entree } = o.selonInstance?.(deps) ?? o;
   // `additionalProperties: false` pour TOUT outil : `tools/call` refuse une clé hors schéma (`refusDesClesInconnues`),
   // et une borne appliquée s'annonce.
-  return { name: o.nom, title: o.annotations.title, description, inputSchema: { ...entree, additionalProperties: false }, annotations: o.annotations };
+  // `destructiveHint: false` DIT sur chaque lecture : l'annuaire de plugins d'OpenAI exige les trois indices en booléens
+  // explicites sur chaque outil (le défaut de la spécification, `true`, n'y vaut pas), et une lecture ne détruit rien.
+  const annotations = o.annotations.readOnlyHint ? { ...o.annotations, destructiveHint: false } : o.annotations;
+  return { name: o.nom, title: o.annotations.title, description, inputSchema: { ...entree, additionalProperties: false }, annotations };
 }
 
 /**

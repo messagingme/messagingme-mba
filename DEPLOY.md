@@ -20,6 +20,10 @@ déployée (étape « Charger les fiches d'aide de cette version »).
   Une adresse qui n'est pas en https est ignorée (aucun bouton) et le journal de l'API le dit au démarrage
   (`csm_lien_rendez_vous_ignore`) ; elle ne bloque jamais le démarrage. Changée ou retirée, les boutons déjà montrés
   suivent : le panneau relit l'adresse du moment.
+- **La preuve du domaine pour l'annuaire de plugins d'OpenAI** (`OPENAI_APPS_CHALLENGE`) : le jeton que donne le portail
+  `platform.openai.com/plugins` (MCPs, Connect), posé par Julien sur le conteneur `mba-api` SEULEMENT, en clair (il est
+  public : `GET /.well-known/openai-apps-challenge` le rend seul, en texte brut). Vide, la route n'existe pas (404).
+  Le dossier : `docs/OPENAI-ANNUAIRE-PLUGINS-2026-12-15.md`.
 - **Les conversions de nos publicités** (pixel, lot 2, `src/pub/`), allumées : `META_PIXEL_ID` (public,
   `430064039366684`) et `META_CAPI_TOKEN` vivent dans `/opt/messagingme/.env.prod` SEULEMENT (seuls les workers
   envoient ; l'API réserve sans elles). Un seul des deux : éteint, sans refus au démarrage. 🔴 `META_CAPI_TOKEN` est une

@@ -463,6 +463,13 @@ export const schema = z.object({
    */
   PUBLIC_API_URL: z.string().default(''),
   /**
+   * Le jeton que le portail des plugins d'OpenAI (ChatGPT, Codex) donne pour prouver que le domaine du serveur MCP est
+   * à nous : `GET /.well-known/openai-apps-challenge` le rend seul, en texte brut. Pas un secret, il est fait pour être
+   * lu ; propre à la production, il se pose sur le conteneur de l'API, jamais dans `ops/scaleway/conteneur-api.json`.
+   * Vide par défaut : la route n'existe pas (404).
+   */
+  OPENAI_APPS_CHALLENGE: z.string().trim().default(''),
+  /**
    * Origines autorisées à appeler cette API depuis un navigateur, séparées par des virgules.
    * Ex. `https://console.messagingme.app,https://engageme.messagingme.app`.
    * Vide = aucun en-tête CORS, le défaut voulu : ils n'apparaissent que pour une origine inscrite ici.

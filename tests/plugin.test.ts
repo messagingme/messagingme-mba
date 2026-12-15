@@ -12,6 +12,7 @@ import { commandesPubliees } from '../scripts/plugin/generer';
 import { commandeLue, monterReprise, page } from './reprise-faux';
 import { nomsConnusDuCsm } from './csm-noms';
 import { CATALOGUE } from '../src/csm/catalogue';
+import { metadonneesServeur } from '../src/oauth/metadonnees';
 
 /**
  * LE PLUGIN CLAUDE CODE (lot 10), tel qu'il part dans `messagingme/messagingme-plugin` : ce dossier est copié tel
@@ -72,9 +73,23 @@ describe('les manifestes', () => {
   });
 
   it('🔴 le serveur est l’API publique, sans clé ni en-tête : l’autorisation passe par OAuth', () => {
-    const mcp = json<{ mcpServers: Record<string, { type: string; url: string; headers?: unknown }> }>('.mcp.json');
+    const mcp = json<{ mcpServers: Record<string, { type: string; url: string; headers?: unknown; extensions?: unknown }> }>('.mcp.json');
     expect(Object.keys(mcp.mcpServers)).toEqual([NOM]);
-    expect(mcp.mcpServers[NOM]).toEqual({ type: 'http', url: `${API_PUBLIQUE}/mcp` });
+    const { extensions: _openai, ...serveur } = mcp.mcpServers[NOM]!;
+    expect(serveur).toEqual({ type: 'http', url: `${API_PUBLIQUE}/mcp` });
+  });
+
+  it('l’OAuth annoncé à OpenAI est celui que le serveur publie : ses deux adresses, et la fiche d’identité (cimd)', () => {
+    // L'annuaire de plugins d'OpenAI exige ce bloc même quand le serveur publie ses métadonnées (doc « submission », lue le
+    // 2026-12-15) : il se DÉRIVE de `metadonneesServeur`, sinon une adresse renommée laisserait ChatGPT sur l'ancienne.
+    // Claude Code ignore la clé `extensions` : mesuré le 2026-12-15, `claude --plugin-dir plugin mcp list` (configuration
+    // jetable) charge le serveur, et le laisse tomber dès que `.mcp.json` est faux.
+    const mcp = json<{ mcpServers: Record<string, { extensions?: Record<string, { auth?: unknown }> }> }>('.mcp.json');
+    const meta = metadonneesServeur(API_PUBLIQUE);
+    expect(meta.client_id_metadata_document_supported).toBe(true);
+    expect(mcp.mcpServers[NOM]!.extensions?.['com.openai']?.auth).toEqual({
+      type: 'oauth', authorizationUrl: meta.authorization_endpoint, tokenUrl: meta.token_endpoint, client: { mode: 'cimd' },
+    });
   });
 });
 
@@ -242,6 +257,76 @@ describe('les skills', () => {
         expect(Object.keys(CATALOGUE_MCP), nom).toContain(outil);
         expect(lectures.has(outil) || outil === 'watch_whatsapp_connection', `${outil} écrit : jamais pré-autorisé`).toBe(true);
       }
+    }
+  });
+});
+
+describe('l’annuaire de plugins d’OpenAI (ChatGPT, Codex) : `.codex-plugin/plugin.json`, lu aussi par Codex', () => {
+  // Les limites de la soumission publique (doc « submission » et « submission-errors » d'OpenAI, lues le 2026-12-15). Le
+  // dossier : `docs/OPENAI-ANNUAIRE-PLUGINS-2026-12-15.md`.
+  type Cas = { description: string; prompt: string; tools_triggered?: string; expected_behavior?: string };
+  const codex = () => json<{
+    name: string; version: string; skills: string; mcpServers: string;
+    interface: Record<string, string> & {
+      displayName: string; shortDescription: string; longDescription: string; capabilities: string[]; defaultPrompt: string[];
+    };
+    extensions: { 'com.openai': {
+      onboardingSkill: string; review: { test_cases: { positive: Cas[]; negative: Cas[] } };
+      publication: { translations: Record<string, { subtitle: string; description: string }> };
+    } };
+  }>('.codex-plugin/plugin.json');
+  const claude = () => json<{ name: string; version: string; privacyPolicyUrl: string; termsOfServiceUrl: string }>('.claude-plugin/plugin.json');
+
+  it('le même plugin : son nom, et sa VERSION, qui fige l’installation dans Codex comme dans Claude Code', () => {
+    expect(codex().name).toBe(claude().name);
+    expect(codex().version, 'monter aussi plugin/.codex-plugin/plugin.json').toBe(claude().version);
+    expect(codex().skills).toBe('./skills/');
+    expect(codex().mcpServers).toBe('./.mcp.json');
+  });
+
+  it('la fiche tient dans les limites de la soumission, avec les mêmes liens légaux que celle de Claude', () => {
+    const i = codex().interface;
+    const n = (t: string) => [...t].length;
+    expect(n(i.displayName)).toBeLessThanOrEqual(30);
+    expect(n(i.shortDescription)).toBeLessThanOrEqual(30);
+    expect(n(i.longDescription)).toBeLessThanOrEqual(4000);
+    expect(i.capabilities.length).toBeLessThanOrEqual(20);
+    for (const c of i.capabilities) expect(n(c), c).toBeLessThanOrEqual(120);
+    expect(i.defaultPrompt.length).toBeLessThanOrEqual(3);
+    for (const p of i.defaultPrompt) expect(n(p), p).toBeLessThanOrEqual(128);
+    expect(i.privacyPolicyURL).toBe(claude().privacyPolicyUrl);
+    expect(i.termsOfServiceURL).toBe(claude().termsOfServiceUrl);
+    for (const c of ['websiteURL', 'supportURL', 'privacyPolicyURL', 'termsOfServiceURL']) expect(i[c], c).toMatch(/^https:\/\/[a-z.]+\//);
+    for (const c of ['logo', 'logoDark', 'composerIcon', 'composerIconDark']) expect(existsSync(resolve(PLUGIN, i[c]!)), c).toBe(true);
+    expect(existsSync(resolve(PLUGIN, codex().extensions['com.openai'].onboardingSkill))).toBe(true);
+    for (const [langue, t] of Object.entries(codex().extensions['com.openai'].publication.translations)) {
+      expect(n(t.subtitle), langue).toBeLessThanOrEqual(30);
+      expect(t.subtitle, langue).not.toContain('\n');
+      expect(n(t.description), langue).toBeLessThanOrEqual(4000);
+    }
+    // Les règles de rédaction des fiches : ni prix, ni essai, ni promotion (lignes directrices 1.3).
+    expect(`${i.shortDescription} ${i.longDescription}`).not.toMatch(/€|\$|\bprice|\btrial|\bfree\b|discount/i);
+  });
+
+  it('cinq cas qui doivent réussir et trois qui doivent être refusés, chacun sur des outils qui existent', () => {
+    const { positive, negative } = codex().extensions['com.openai'].review.test_cases;
+    expect([positive.length, negative.length]).toEqual([5, 3]);
+    for (const c of positive) {
+      expect(c.expected_behavior, c.prompt).toBeTruthy();
+      for (const outil of c.tools_triggered!.split(',').map((x) => x.trim())) expect(Object.keys(CATALOGUE_MCP), outil).toContain(outil);
+    }
+    for (const c of negative) expect(c.description.length, c.prompt).toBeGreaterThan(40);
+    // Les accès des relecteurs passent par le formulaire du portail, jamais par le paquet (refusés à l'envoi).
+    expect(JSON.stringify(codex())).not.toMatch(/test_credentials|reviewer_instructions/);
+  });
+
+  it('le paquet reste éligible : aucun crochet ni application, des skills aux noms et descriptions dans les bornes', () => {
+    // Un crochet (`hooks/`) rend le plugin inéligible à l'annuaire public ; `.app.json` y est refusé.
+    expect(existsSync(resolve(PLUGIN, 'hooks'))).toBe(false);
+    expect(existsSync(resolve(PLUGIN, '.app.json'))).toBe(false);
+    for (const s of SKILLS) {
+      expect(`${NOM}:${s.nom}`.length, s.nom).toBeLessThanOrEqual(64);
+      expect([...(s.champ('description') ?? '')].length, s.nom).toBeLessThanOrEqual(1024);
     }
   });
 });

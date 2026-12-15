@@ -2,7 +2,17 @@
   "mcpServers": {
     "messagingme": {
       "type": "http",
-      "url": "https://api.messagingme.app/mcp"
+      "url": "https://api.messagingme.app/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://api.messagingme.app/oauth/authorize",
+            "tokenUrl": "https://api.messagingme.app/oauth/token",
+            "client": { "mode": "cimd" }
+          }
+        }
+      }
     }
   }
 }

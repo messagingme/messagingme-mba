@@ -559,6 +559,8 @@ function dependancesDuRegistre(): Record<string, unknown> {
   const deps: Record<string, unknown> = {
     corsOrigins: ['https://engageme.messagingme.app'],
     publicApiUrl: BASE_OAUTH,
+    // Montée, pour que la sonde 1 la voie et que son entrée dans `OUVERTES` ne soit pas morte.
+    openaiAppsChallenge: 'jeton-de-sonde',
     appSecret: SECRET_META,
     verifyToken: JETON_VERIFICATION_META,
     // Plafonds larges : les sondes d'autorisation ne doivent pas être refusées pour cause de débit. La sonde
@@ -710,6 +712,8 @@ const OUVERTES: ReadonlyArray<{ motif: RegExp; raison: string }> = [
   { motif: /^\/oauth\/consentement\/(demande|google|autoriser)$/, raison: 'consentement OAuth : demande et preuve signées, pas de session (sonde 14)' },
   // Le contrat OpenAPI de l'API publique (lot 16) : un document public, qui ne dépend que du code déployé.
   { motif: /^\/openapi\.json$/, raison: 'contrat OpenAPI public, aucune donnée d’espace' },
+  // La preuve de propriété du domaine pour l'annuaire de plugins d'OpenAI : un jeton fait pour être lu par leur portail.
+  { motif: /^\/\.well-known\/openai-apps-challenge$/, raison: 'jeton public de vérification du domaine (annuaire de plugins d’OpenAI)' },
 ];
 
 const estOuverte = (chemin: string): string | null => OUVERTES.find((o) => o.motif.test(chemin))?.raison ?? null;

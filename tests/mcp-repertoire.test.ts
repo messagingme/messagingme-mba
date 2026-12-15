@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { OUTILS, type ProprieteEntree } from '../src/mcp/outils';
-import { INSTRUCTIONS_MCP } from '../src/mcp/serveur';
+import { INSTRUCTIONS_MCP, traiterMessage } from '../src/mcp/serveur';
+import type { DepsMcp } from '../src/mcp/outils';
 import { ACTION_WEBHOOK, ACTION_WEBHOOK_EN } from '../src/mcp/outils-agent';
 
 /**
@@ -88,6 +89,24 @@ describe('les outils MCP, aux règles du répertoire de Claude', () => {
       .map((m) => m[0]).sort();
     expect(new Set(reperes(ACTION_WEBHOOK_EN))).toEqual(new Set(reperes(ACTION_WEBHOOK)));
     expect(reperes(ACTION_WEBHOOK).length).toBeGreaterThan(3);
+  });
+
+  it('tools/list dit les trois indices en booléens sur CHAQUE outil, `destructiveHint: false` pour une lecture (annuaire d’OpenAI)', async () => {
+    // L'annuaire de plugins d'OpenAI (ChatGPT, Codex) refuse un outil sans `readOnlyHint`, `destructiveHint` et
+    // `openWorldHint` explicites (doc « submission-errors », lue le 2026-12-15). La liste est lue par le VRAI `tools/list`,
+    // pour un jeton qui a tout : un bouchon suffit aux dépendances, comme pour le serveur de sonde.
+    const bouchon = (): unknown => new Proxy(function () {} as never, {
+      get: (_c, p) => (typeof p === 'symbol' || p === 'then' ? undefined : bouchon()),
+      apply: () => bouchon(),
+    });
+    const ctx = { tenantId: 't', scopes: ['mcp:read', 'mcp:write'], personne: { userId: 'u', autorisationId: 'a' }, acces: 'oauth:a' };
+    const rep = await traiterMessage(bouchon() as DepsMcp, ctx, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    const outils = (rep as { result: { tools: Array<{ name: string; annotations: Record<string, unknown> }> } }).result.tools;
+    expect(outils.length).toBe(OUTILS.length);
+    for (const t of outils) {
+      for (const indice of ['readOnlyHint', 'destructiveHint', 'openWorldHint']) expect(typeof t.annotations[indice], `${t.name}.${indice}`).toBe('boolean');
+      if (t.annotations.readOnlyHint === true) expect(t.annotations.destructiveHint, t.name).toBe(false);
+    }
   });
 
   it('les noms d’outils tiennent en 64 caractères', () => {

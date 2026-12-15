@@ -260,6 +260,8 @@ export interface ServerDeps {
    * n'annonce aucune connexion. Lue par `buildServer` et passée au registre en paramètre (`baseOauthApi`).
    */
   publicApiUrl?: string;
+  /** Défaut : config.OPENAI_APPS_CHALLENGE. Injectable en test. Vide : `/.well-known/openai-apps-challenge` n'existe pas. */
+  openaiAppsChallenge?: string;
   /** Auth (login + secret JWT). Obligatoire dès qu'un module à routes `:tenantId` est exposé. */
   auth?: AuthRouteDeps;
   /**
@@ -1371,6 +1373,15 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   // Liveness : le process répond (event loop non bloquée). Zéro DB, zéro dépendance : cible d'un healthcheck.
   // Ne jamais y toucher la DB, sinon il devient une seconde readiness et perd son sens.
   app.get('/live', async () => ({ ok: true }));
+
+  // La preuve de propriété du domaine demandée par l'annuaire de plugins d'OpenAI : le jeton du portail, seul, en
+  // texte brut (ni JSON ni liste). Public par nature, sans donnée d'espace. Vide : la route n'est pas montée. Jamais en
+  // cache : un jeton changé pour une nouvelle vérification doit se lire tout de suite.
+  const jetonOpenai = (deps.openaiAppsChallenge ?? config.OPENAI_APPS_CHALLENGE).trim();
+  if (jetonOpenai) {
+    app.get('/.well-known/openai-apps-challenge', async (_req, reply) =>
+      reply.type('text/plain; charset=utf-8').header('cache-control', 'no-store').send(jetonOpenai));
+  }
 
   // Readiness : la DB est-elle joignable ? 503 si non, pour un monitoring externe. On catche et on répond 503
   // dans le handler : un throw serait converti en 500 par setErrorHandler. Sans checkReadiness (tests sans

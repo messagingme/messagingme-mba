@@ -229,7 +229,9 @@ export function clesDuServeur(app: FastifyInstance): string[] {
  * le service de la filière application (`npm run application`, sa santé et ses routes internes signées) et le worker
  * (`npm run worker`).
  * ⚠️ LIMITE : une route que `buildServer` ne poserait qu'avec une dépendance de plus que la file échapperait à ce
- * relevé ; il n'en pose aujourd'hui que deux, sans condition (`/live`, `/health`).
+ * relevé ; il n'en pose aujourd'hui que deux, sans condition (`/live`, `/health`), et une troisième que si
+ * `OPENAI_APPS_CHALLENGE` est posée (`/.well-known/openai-apps-challenge`, le jeton public de l'annuaire d'OpenAI), que
+ * ce relevé, construit sans elle, ne voit pas.
  */
 export async function routesHorsEspace(): Promise<RouteHorsEspace[]> {
   const gardes = gardesDeLInventaire();
@@ -249,7 +251,7 @@ export async function routesHorsEspace(): Promise<RouteHorsEspace[]> {
       if (m.acces !== 'tenant') routes.push({ module: m.nom, classe: m.acces, cle });
     }
   }
-  const serveur = buildServer({ queue: new FakeQueue() } as never);
+  const serveur = buildServer({ queue: new FakeQueue(), openaiAppsChallenge: '' } as never);
   await serveur.ready();
   for (const cle of clesDuServeur(serveur)) if (!duRegistre.has(cle)) routes.push({ module: null, classe: null, cle });
   await serveur.close();

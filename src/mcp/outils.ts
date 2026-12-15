@@ -393,7 +393,8 @@ export interface SchemaEntree {
  * (« destructiveHint: true for tools that modify or delete data », décision de Julien du 2026-10-14,
  * `tests/mcp-repertoire.test.ts`), et dans claude.ai chaque écriture demande donc une confirmation, poser un tag
  * compris. `idempotentHint` reste décidé outil par outil. `openWorldHint` : l'outil touche-t-il quelqu'un hors de
- * l'espace (un message part chez une personne) ?
+ * l'espace (un message part chez une personne) ? Une LECTURE ne déclare pas `destructiveHint` ici : `tools/list` lui
+ * ajoute `destructiveHint: false` (`descriptionOutil`), l'annuaire de plugins d'OpenAI exigeant les trois indices.
  */
 export type AnnotationsMcp = { title: string; openWorldHint: boolean } & (
   | { readOnlyHint: true }
