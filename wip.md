@@ -40,7 +40,8 @@ Restent leurs essais réels, après l'essai 344 (354 à 357 dans `docs/prive/ESS
 lot E (plan `docs/superpowers/plans/2026-12-15-pilote-calendly-relance-console.md`), en production depuis le 2026-12-15
 (run 49607594013), donne la relance à la console : son formulaire dans Automation, ses décisions sur la carte Calendly ;
 son essai réel est le 380. Le lot F (plan `docs/superpowers/plans/2026-12-15-pilote-calendly-besoin-agenda.md`) : le
-besoin « agenda » du CSM propose la relance, texte validé par Julien, plugin 0.3.131 ; son essai réel est le 381. La suite
+besoin « agenda » du CSM propose la relance, texte validé par Julien, en production (run 49623709084), plugin 0.3.131
+publié et comparé ; son essai réel est le 381. La suite
 du pilote : le banc rejouable, puis une seconde source d'agenda.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)

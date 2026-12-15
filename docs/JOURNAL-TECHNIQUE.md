@@ -14,6 +14,9 @@ la solution, sa construction (délai compté depuis l'invitation envoyée et fai
 commence par un modèle) et sa limite (seules les réservations faites depuis le bouton la retiennent). Quatre ajouts relus
 et validés par Julien avant la publication. Compétence `accompagner` régénérée, plugin 0.3.131 sur ses deux manifestes
 (Claude, et l'annuaire d'OpenAI qu'un pair venait d'ajouter, que `tests/plugin.test.ts` aligne). Essai réel 381.
+En production par le run 49623709084 (approuvé par Julien, sans migration ; santé 200, workers en `e17c7541a`). Plugin
+0.3.131 publié par le run 49625836499 : 36 fichiers identiques au dépôt. Il emporte aussi le lot OpenAI d'un pair (son
+manifeste, une icône, un bloc OAuth dans `.mcp.json` que Claude Code ignore), `plugin/` vérifié inchangé depuis le commit.
 
 ## 2026-12-15 : l'outil gratuit du lien reprend ce que w.app fait de mieux
 
