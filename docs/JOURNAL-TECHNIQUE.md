@@ -5,6 +5,28 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : l'outil gratuit du lien reprend ce que w.app fait de mieux
+
+Demande de Julien : « qu'est-ce qu'il serait bien de choper et reproduire » de w.app (générateur de liens WhatsApp).
+Repris, dans l'ordre où il l'a validé, chaque lot en direct (pages statiques, réversibles, tenues par
+`tests/vitrine-outil-lien.test.ts` et un rendu vu au navigateur) :
+
+- **L'aperçu et la mise en forme** (`65ec46793`) : le message dans un téléphone, et la barre gras, italique, barré,
+  code, emoji. Le texte est échappé avant la mise en forme ; le test d'échappement a été vu rouge sans lui.
+- **Une page par recherche** (`ef5ce1dee`) : les volumes d'OpenSEO ont choisi les adresses, « qr code whatsapp » 720
+  recherches par mois, « widget whatsapp » 90, « bouton whatsapp site » presque rien. Même script, textes propres.
+- **QR code en couleur avec logo** (`c35e4b9bc`) : l'encodeur passe de M seul aux quatre niveaux. Les modules étaient
+  justes du premier coup ; seuls les textes du test, calibrés pour M, ne touchaient pas les quarante versions en L, Q et
+  H, d'où une recherche par dichotomie du plus court texte de chaque version. La mutation du filtre d'image a d'abord été
+  trop faible (le préfixe retiré, la règle refusait encore tout) : refaite en retirant toute la vérification. Essai réel
+  passé : deux QR codes à logo scannés par Julien au téléphone.
+- **Le sélecteur d'indicatif** (`dfab8bbc2`) : remplace « un numéro qui commence par 0 se lit comme français ».
+- **Un vrai iPhone** (`c77e286c4`) : Julien a jugé le premier cadre « minable et cheap » ; l'aperçu reprend l'iPhone de
+  l'accueil, à taille réelle. CI verte sur les trois jobs.
+
+L'arbre partagé était en retard sur origin pour ces fichiers, que la session du simulateur touchait aussi : chaque lot
+est parti en plomberie, son diff appliqué sur origin (`--3way`), jamais l'état d'un fichier de l'arbre.
+
 ## 2026-12-15 : les outils gratuits de la vitrine, et le cache du widget qui ignore la chaîne de requête
 
 Demande de Julien : une section d'outils gratuits dans Ressources, « un peu comme whats.team », pour le référencement et
