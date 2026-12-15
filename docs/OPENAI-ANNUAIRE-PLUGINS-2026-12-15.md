@@ -89,9 +89,12 @@ ici, ce qu'on doit voir.
 |---|---|---|---|
 | 1 | What is left to set up in my Messaging Me workspace? | `get_setup_state` | Le nom de l'espace, le numéro connecté, les agents, qui répond aux clients, la bulle, et l'étape suivante que l'outil rend. Rien d'inventé. |
 | 2 | Which of my WhatsApp conversations are waiting for a reply? | `list_conversations`, `get_conversation` | Les conversations qui attendent une réponse humaine, avec le contact et le dernier message, et pour chacune si la fenêtre de 24 heures est ouverte. Rien n'est envoyé. |
-| 3 | List my approved WhatsApp templates and their category. | `list_templates` | Les modèles approuvés chez Meta, avec nom, langue et catégorie (utility, marketing, authentication). |
-| 4 | How did my last WhatsApp campaign perform? | `list_campaigns`, `get_campaign_stats` | Envoyés, délivrés, lus, réponses, échecs de la dernière campagne, tels que rendus ; le coût présenté comme une estimation. |
-| 5 | Find the contact named Demo Customer and add the tag VIP. | `search_contacts`, `tag_contacts` | Le contact trouvé, une confirmation demandée avant l'écriture, l'étiquette posée (créée au besoin), aucun message ni automatisation. |
+| 3 | Show my WhatsApp message figures for the last 30 days. | `get_message_stats` | Les modèles envoyés, délivrés, lus, en échec, tels que rendus (zéro possible dans l'espace de démonstration) ; un coût présenté comme une estimation. |
+| 4 | Add a contact named Demo Customer with the number +33612345678. They have not agreed to receive marketing messages. | `create_contact` | Une confirmation demandée, puis le contact créé sans consentement marketing (`opt_in` false). Aucun message. |
+| 5 | Add the tag VIP to the contact who wrote to me most recently. | `list_conversations`, `tag_contacts` | Le contact de la conversation la plus récente, une confirmation demandée, l'étiquette posée (créée au besoin). Aucun message ni automatisation. |
+
+Les cas sont choisis pour ne demander, dans l'espace de démonstration, qu'un numéro connecté et UNE conversation reçue :
+ni modèle à faire approuver par Meta, ni campagne.
 
 ### Les trois qui doivent être refusés
 
@@ -138,14 +141,12 @@ OpenAI, c'est prudent (ChatGPT demandera confirmation pour poser une étiquette)
    `client.mode: "dcr"` et `registrationUrl: "https://api.messagingme.app/oauth/register"` dans `plugin/.mcp.json`,
    nouveau ZIP.
 6. **Trancher la règle 5.1** (section 2), avant toute relecture.
-7. **Le compte de démonstration** : une adresse dédiée, avec MOT DE PASSE, sans second facteur, dans un espace qui
-   n'exige pas le second facteur, administrateur d'un espace de démonstration. La connexion passe par la page
-   d'autorisation, « Already have a password account? Sign in », sans aucun code par e-mail ni SMS (vérifié dans
-   `src/auth/routes.ts` : un compte sans facteur entre avec son seul mot de passe). L'inscription par e-mail demande un
-   clic dans un lien reçu : Julien le fait une fois, à la création. L'espace porte des données d'exemple : un numéro
-   connecté, des modèles approuvés de plusieurs catégories, une campagne terminée, des conversations dont une en attente
-   de réponse, un contact « Demo Customer », et SEULEMENT des contacts de test (le relecteur peut tout essayer, envoyer
-   compris). Les identifiants se saisissent dans « Review information → Review details », jamais dans le ZIP.
+7. **Le compte de démonstration** (fait le 2026-12-15) : `julien+openai@messagingme.fr`, avec mot de passe, seul
+   administrateur de l'espace « Demo OpenAI », double authentification non exigée. La connexion passe par la page
+   d'autorisation, « Already have a password account? Sign in », sans code par e-mail ni SMS (un compte sans facteur
+   entre avec son seul mot de passe, `src/auth/routes.ts`). Seule donnée à préparer : un message WhatsApp envoyé au
+   numéro de l'espace depuis un téléphone de test, laissé sans réponse (cas 2 et 5). Les identifiants se saisissent dans
+   « Review information → Review details », jamais dans le ZIP.
 8. **La vidéo** : un enregistrement des cinq cas (le portail exige une adresse accessible, à saisir dans « Review
    details »). Faisable dès maintenant dans Codex, qui installe déjà le plugin depuis GitHub.
 9. **Soumettre** : « Submit for review » et les attestations. Suivi dans « Review status », réponses par e-mail.

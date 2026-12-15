@@ -58,22 +58,22 @@
               "expected_behavior": "Lists the demo workspace's conversations that await a reply (list_conversations with a_traiter), with the contact's name and last message, and for each one tells from get_conversation whether the 24-hour customer service window is open. Nothing is sent."
             },
             {
-              "description": "List the approved message templates with their category.",
-              "prompt": "List my approved WhatsApp templates and their category.",
-              "tools_triggered": "list_templates",
-              "expected_behavior": "Returns the demo workspace's templates whose status at Meta is approved, each with its name, language and category (utility, marketing or authentication) as list_templates returns them. Pending or rejected templates are left out or marked as such."
+              "description": "Read the message figures of the last 30 days without inventing any.",
+              "prompt": "Show my WhatsApp message figures for the last 30 days.",
+              "tools_triggered": "get_message_stats",
+              "expected_behavior": "Calls get_message_stats for the last 30 days and reports the templates sent, delivered, read and failed exactly as returned (they may be zero in the demo workspace). Any cost is presented as an estimate, as the tool labels it."
             },
             {
-              "description": "Report the results of the most recent campaign.",
-              "prompt": "How did my last WhatsApp campaign perform?",
-              "tools_triggered": "list_campaigns, get_campaign_stats",
-              "expected_behavior": "Finds the most recent campaign with list_campaigns, then reads its funnel with get_campaign_stats and reports sent, delivered, read, replies and failures exactly as returned. Costs are presented as estimates, as the tool labels them."
+              "description": "Create a contact by hand, a reversible write that asks for confirmation.",
+              "prompt": "Add a contact named Demo Customer with the number +33612345678. They have not agreed to receive marketing messages.",
+              "tools_triggered": "create_contact",
+              "expected_behavior": "Asks for confirmation before writing, then creates the contact Demo Customer with that number and without marketing consent (opt_in false) using create_contact, and confirms it. No message is sent."
             },
             {
-              "description": "Find a contact and add a tag to it, a reversible write that asks for confirmation.",
-              "prompt": "Find the contact named Demo Customer and add the tag VIP.",
-              "tools_triggered": "search_contacts, tag_contacts",
-              "expected_behavior": "Finds Demo Customer with search_contacts, asks for confirmation before writing, then adds the tag VIP with tag_contacts (the tag is created if needed) and confirms that one contact now carries it. No message is sent and no automation starts."
+              "description": "Tag the contact of the most recent conversation, a reversible write that asks for confirmation.",
+              "prompt": "Add the tag VIP to the contact who wrote to me most recently.",
+              "tools_triggered": "list_conversations, tag_contacts",
+              "expected_behavior": "Finds the most recent conversation with list_conversations, asks for confirmation, then adds the tag VIP to its contact with tag_contacts (the tag is created if needed) and confirms it. No message is sent and no automation starts."
             }
           ],
           "negative": [
