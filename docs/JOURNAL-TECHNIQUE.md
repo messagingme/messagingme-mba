@@ -68,6 +68,17 @@ Vérifié dans les deux sens : 7 mutations sur l'API, 3 sur la console et 4 sur 
 clé du panneau, son attente, l'annonce de la ligne, le filtre des boutons, la garde de la carte) ; 80 e2e verts. Un
 retour de l'API sous `5f66fab46` impose d'abord celui de la console (DEPLOY.md). Le rejeu par Julien reste l'essai 372.
 
+## 2026-12-15 : la ville Scaleway et la poste des e-mails dans /ops
+
+Julien voulait retrouver dans `/ops` les deux jouets de simulation faits en artifacts. Le dépôt étant public, et la ville
+portant la facture Scaleway, des coûts, des noms de clients et le récit des incidents, aucune des deux pages n'entre dans
+le dépôt ni dans la console : elles vivent dans `ops_pages` (migration 0357), se chargent par l'onglet « Villes » de
+`/ops` (un fichier HTML et une note, signés de l'adresse de l'exploitant) et s'ouvrent dans un cadre isolé, qui ne voit
+ni le jeton d'exploitation ni la console. Les fichiers à charger sont dans `docs/prive/` (`ville-scaleway.html`,
+`poste-des-emails.html`). Les polices manuscrites ne chargent pas dans la console (sa CSP refuse Google Fonts) : les
+pages prennent leurs polices de repli. Seconde étape, au backlog : les nourrir des vrais chiffres. Plan :
+`docs/superpowers/plans/2026-12-15-villes-dans-ops.md`.
+
 ## 2026-12-15 : l'alarme du quota Resend, et le volume réel des e-mails
 
 Mesuré en production (sonde en lecture seule du registre `emails_produit_envois`, le 2026-12-15 à 7 h 56 UTC) : 355

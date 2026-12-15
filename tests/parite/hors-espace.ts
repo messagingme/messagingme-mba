@@ -224,6 +224,10 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'POST /ops/emails/:cle/:langue/retablir': OPS,
   'POST /ops/emails/:cle/apercu': OPS,
   'POST /ops/emails/:cle/essai': OPS,
+  // Les pages internes de /ops (2026-12-15) : la ville Scaleway et la poste des e-mails, en base.
+  'GET /ops/pages': OPS,
+  'GET /ops/pages/:cle': OPS,
+  'PUT /ops/pages/:cle': OPS,
   'GET /ops/espaces/:tenantId/suppression': OPS,
   'DELETE /ops/espaces/:tenantId': OPS,
   'GET /ops/duplication/espaces': OPS,

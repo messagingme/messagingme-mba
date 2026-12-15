@@ -403,6 +403,8 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   opsActivation: inconnu('opsActivation'),
   // Les e-mails du produit dans /ops (lot 7) : même session d'exploitation, vérifiée avant toute dépendance.
   opsEmails: inconnu('opsEmails'),
+  // Les pages internes de /ops (2026-12-15) : même session d'exploitation, vérifiée avant toute dépendance.
+  opsPages: inconnu('opsPages'),
   // Le lien de désinscription (lot 7) : la vérification du jeton est la dépendance que la sonde 11 atteint ; elle ne
   // reconnaît aucun code, donc rien ne se désinscrit.
   desinscriptionEmails: inconnu('desinscriptionEmails'),

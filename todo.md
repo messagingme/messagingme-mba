@@ -15,6 +15,10 @@
 
 ## 🟡 Les e-mails : ce que l'alarme du quota Resend laisse ouvert (2026-12-15)
 
+- **Les villes dans /ops, seconde étape** (la première, 2026-12-15, sert les pages chargées à la main) : nourrir la ville
+  et la poste des vrais chiffres (le registre des e-mails, les files, le pool, les compteurs de Resend) au lieu des
+  valeurs relevées à la main ; et leurs polices manuscrites (Kalam, Patrick Hand), que la CSP de la console refuse depuis
+  Google Fonts : les héberger dans la console, ou les inclure dans la page.
 - **La jauge de Resend dans /ops** : les compteurs du jour et du mois, et les envois perdus hors registre (inscription,
   invitation, mot de passe, support), en tête de la section E-mails. Elle demande de garder les compteurs en base (une
   table, donc une migration) : elle part avec « la ville Scaleway et la poste des e-mails dans /ops », la demande de

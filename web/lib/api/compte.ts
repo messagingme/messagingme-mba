@@ -1290,6 +1290,34 @@ export interface ModeleEmailOps {
   chiffres: ChiffresEmailOps;
 }
 
+/**
+ * Les pages internes de `/ops` (2026-12-15) : la ville Scaleway et la poste des e-mails. Elles vivent en base, jamais dans
+ * la console, parce que le dépôt est public ; seule une session d'exploitation les lit et les charge.
+ */
+export interface PageOps {
+  cle: string;
+  titre: string;
+  resume: string;
+  chargee: boolean;
+  octets?: number;
+  par?: string;
+  le?: string;
+  note?: string;
+}
+
+export function lirePagesOps(sessionOps: string): Promise<{ pages: PageOps[]; octetsMax: number }> {
+  return appelOps(sessionOps, '/ops/pages');
+}
+
+export function lirePageOps(sessionOps: string, cle: string): Promise<{ cle: string; html: string }> {
+  return appelOps(sessionOps, `/ops/pages/${encodeURIComponent(cle)}`);
+}
+
+/** Charger une version d'une page. `note` est OBLIGATOIRE : elle dit pourquoi, le serveur signe de l'adresse de l'exploitant. */
+export function chargerPageOps(sessionOps: string, cle: string, html: string, note: string): Promise<{ ok: true; octets: number }> {
+  return appelOps(sessionOps, `/ops/pages/${encodeURIComponent(cle)}`, { method: 'PUT', corps: { html, note } });
+}
+
 export function lireEmailsOps(sessionOps: string): Promise<{ modeles: ModeleEmailOps[]; essaiPossible: boolean }> {
   return appelOps(sessionOps, '/ops/emails');
 }

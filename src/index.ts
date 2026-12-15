@@ -11,6 +11,7 @@ import type { DepsPubInscription } from './pub/inscription';
 import { puisSignaler } from './pub/declencheurs';
 import { surveillerOps } from './ops/tentatives';
 import { PgActivationStore } from './ops/activation.pg';
+import { PgOpsPagesStore } from './ops/pages.pg';
 import { envoyerTelegram, envoyerTelegramDetaille, sendTelegram, brancherLibelleur, repondreClic } from './ops/telegram';
 import { creerLibelleurEspaces } from './ops/libelle-espaces';
 import { creerVerificateurTurnstile } from './auth/turnstile';
@@ -4595,6 +4596,8 @@ async function main(): Promise<void> {
       store: emailsProduit,
       envoyer: envoisResend ? (message) => envoisResend.produit(message) : null,
     },
+    // Les pages internes de `/ops` (2026-12-15) : la ville Scaleway et la poste des e-mails, en base.
+    opsPages: { store: new PgOpsPagesStore(pool) },
     resendWebhook: {
       secret: config.RESEND_WEBHOOK_SECRET,
       noterEvenement: (resendId, ev, le) => emailsProduit.noterEvenementResend(resendId, ev, le),

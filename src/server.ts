@@ -147,6 +147,7 @@ import { registerOps360dialog, type Ops360dialogDeps } from './http/ops-360dialo
 import { registerOpsNumeros, type OpsNumerosDeps } from './http/ops-numeros';
 import { registerOpsActivation, type OpsActivationDeps } from './http/ops-activation';
 import { registerOpsEmails, type OpsEmailsDeps } from './http/ops-emails';
+import { registerOpsPages, type OpsPagesDeps } from './http/ops-pages';
 import { registerResendWebhook, type ResendWebhookRouteDeps } from './http/webhook-resend';
 import { registerDesinscriptionEmails, type DesinscriptionRouteDeps } from './http/emails-desinscription';
 import { registerPieceQuestion, type PieceQuestionRouteDeps } from './http/piece-question';
@@ -588,6 +589,8 @@ export interface ServerDeps {
   opsDuplication?: DuplicationScenario;
   /** Les e-mails du produit dans `/ops` (lot 7, `/ops/emails`). */
   opsEmails?: OpsEmailsDeps;
+  /** Les pages internes de `/ops` (2026-12-15, `/ops/pages`) : la ville Scaleway et la poste des e-mails, en base. */
+  opsPages?: OpsPagesDeps;
   /** Le webhook signé de Resend (lot 7, `/webhooks/resend`) : livrés, ouverts, cliqués, rebonds, plaintes. */
   resendWebhook?: ResendWebhookRouteDeps;
   /** Le lien de désinscription des e-mails du produit (lot 7, `/e/desinscription/:code`). */
@@ -854,6 +857,8 @@ export function modulesDeRoutes(
     entree('opsActivation', 'session-ops', deps.opsActivation, (app, d, g) => registerOpsActivation(app, d, g.ops)),
     // Les e-mails du produit (lot 7) : leurs textes, interrupteurs et chiffres, pour tous les espaces.
     entree('opsEmails', 'session-ops', deps.opsEmails, (app, d, g) => registerOpsEmails(app, d, g.ops)),
+    // Les pages internes (2026-12-15) : la ville et la poste, en base parce que le dépôt est public ; même autorité.
+    entree('opsPages', 'session-ops', deps.opsPages, (app, d, g) => registerOpsPages(app, d, g.ops)),
     // La suppression définitive d'un espace (RC8) : même autorité que `/ops`, dans un module à part.
     entree('opsSuppression', 'session-ops', deps.opsSuppression, (app, d, g) => registerOpsSuppression(app, d, g.ops)),
     // La duplication d'un scénario entre espaces : même autorité que `/ops`, cross-espace par construction.

@@ -8767,6 +8767,25 @@ reste une panne.
 lignes purgées, aucune donnée client), écrite DANS la transaction de la purge, et une ligne de journal
 `ops_suppression_espace` signée de l'exploitant.
 
+### Les villes (onglet « Villes » de `/ops`)
+
+Deux jouets de simulation écrits en artifacts, servis à la seule session d'exploitation (plan
+`docs/superpowers/plans/2026-12-15-villes-dans-ops.md`) : la ville Scaleway (l'hébergement, ses coûts, ses bancs et ses
+incidents) et la poste des e-mails (qui reçoit quel e-mail, quand, et ce qui se perd quand Resend refuse).
+- 🔴 Le dépôt est public, et ces pages portent la facture, des coûts, des noms de clients et le récit des incidents : elles
+  vivent EN BASE (`ops_pages`, migration 0357), jamais dans le dépôt, `web/public`, la vitrine ou le paquet de la console.
+  Leur source de travail reste l'artifact ; leurs fichiers se gardent dans `docs/prive/` (non versionné).
+- Un module `session-ops` (`src/http/ops-pages.ts`, entrée `opsPages` du registre) : `GET /ops/pages` (les pages de la
+  liste fermée `PAGES_OPS`, chargées ou non, sans leur HTML), `GET /ops/pages/:cle` (le HTML, `no-store`) et
+  `PUT /ops/pages/:cle` (un document HTML complet de 3 Mo au plus, la note obligatoire, signé de l'adresse de
+  l'exploitant et journalisé `ops_page_chargee` ; le corps de cette route est borné à 5 Mo, au-dessus du 1 Mo de
+  Fastify). Une clé hors de la liste est un 404, jamais une ligne de plus.
+- La console (`web/components/OpsVillesCard.tsx`) affiche une page dans un cadre isolé : `sandbox="allow-scripts"` sans
+  `allow-same-origin`, donc le script de la page tourne sans voir le jeton d'exploitation, le stockage ni la page de la
+  console. Le cadre hérite de la CSP de la console : les scripts en ligne passent, Google Fonts non (les pages prennent
+  leurs polices de repli).
+Tenu par `tests/ops-pages.test.ts`.
+
 ### Surveillance
 
 `/ops/verrou/:tenantId` (session d'exploitation, POST, note obligatoire) : pose ou retire le verrou d'un

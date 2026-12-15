@@ -34,6 +34,7 @@ import { Nd } from '@/components/Nd';
 import { lireConservation, conservationPeutPurger, lireLimiteContacts, lireCommissionEntreprise, lireCommissionMessages, lirePlafondIa } from '@/lib/ops-offre';
 import { lireFinEssaiBusiness, lireUtilisateursBusiness, retraitCoupeLeNumero } from '@/lib/ops-offre';
 import { OpsEmailsCard } from '@/components/OpsEmailsCard';
+import { OpsVillesCard } from '@/components/OpsVillesCard';
 import { lienGmail } from '@/lib/ops-email';
 import { filtrerEspaces } from '@/lib/ops-filtre';
 import { MbaTabs } from '@/components/MbaTabs';
@@ -49,7 +50,7 @@ import { OpsSeuils } from '@/components/OpsSeuils';
  * le lot 0 du CSM virtuel). Santé d'abord : c'est l'écran du téléphone. L'onglet vit dans l'adresse (`?tab=`), lu au
  * montage et réécrit sans recharger.
  */
-const ONGLETS = ['sante', 'capacite', 'clients', 'activation', 'credits', 'reglages', 'dupliquer'] as const;
+const ONGLETS = ['sante', 'capacite', 'clients', 'activation', 'credits', 'reglages', 'dupliquer', 'villes'] as const;
 type Onglet = (typeof ONGLETS)[number];
 const ongletDe = (valeur: string | null): Onglet => (ONGLETS as readonly string[]).includes(valeur ?? '') ? valeur as Onglet : 'sante';
 
@@ -121,7 +122,7 @@ export default function OpsPage() {
   // La vue d'ensemble est lourde (charge et latence des files, lues dans la table des jobs de pg-boss) : l'onglet Santé,
   // celui du téléphone et de l'incident, n'en a pas besoin. Elle se relit en arrivant sur un autre onglet.
   // Les Crédits non plus (lot C) : leur onglet lit sa propre route. La duplication de scénarios et l'activation non plus.
-  const besoinVue = onglet !== 'sante' && onglet !== 'credits' && onglet !== 'dupliquer' && onglet !== 'activation';
+  const besoinVue = onglet !== 'sante' && onglet !== 'credits' && onglet !== 'dupliquer' && onglet !== 'activation' && onglet !== 'villes';
   useEffect(() => {
     if (session && besoinVue) void load(session.token);
   }, [session, besoinVue, load]);
@@ -209,6 +210,7 @@ export default function OpsPage() {
             { key: 'credits', label: t('Crédits', 'Credits') },
             { key: 'reglages', label: t('Réglages', 'Settings') },
             { key: 'dupliquer', label: t('Dupliquer', 'Duplicate') },
+            { key: 'villes', label: t('Villes', 'Cities') },
           ]}
           active={onglet}
           onSelect={choisirOnglet}
@@ -221,6 +223,7 @@ export default function OpsPage() {
         {onglet === 'activation' && <OpsActivation jeton={session.token} onPerdue={perdue} />}
         {/* La duplication d'un scénario entre espaces : sa propre route, comme Crédits. */}
         {onglet === 'dupliquer' && <OpsDuplication jeton={session.token} onPerdue={perdue} />}
+        {onglet === 'villes' && <OpsVillesCard jeton={session.token} onPerdue={perdue} />}
         {loading && !data ? (
           <Squelette forme="carte" />
         ) : data ? (
