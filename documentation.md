@@ -2456,6 +2456,14 @@ porte, et qu'une session d'un autre espace y soit refusée avant le handler, san
 l'envers (7 à 15 chiffres -> numéro, sinon BSUID). `contacts` porte `phone_e164` **ou** `bsuid`, contrainte
 « au moins un », deux index uniques partiels.
 
+🔴 **Un utilisateur qui masque son numéro n'envoie QUE son BSUID** : le message entrant arrive sans `from`, le bloc
+`contacts` sans `wa_id`, et seuls `from_user_id` et `contacts[].user_id` le désignent. L'expéditeur se lit par
+`expediteurDuMessage` (`src/webhooks/parse.ts`), la seule règle des lecteurs de `messages[]` (`extractInbound`,
+`extractFlowCompletions`, `cleDeContact`) : le numéro, sinon le BSUID. Et tout envoi route son destinataire par
+`messagingTarget` (`src/meta/types.ts`) : un BSUID part en `recipient`, jamais en `to`, `sendText` compris. ⚠️
+`webhook_events.payload` d'un entrant est le message NU, sans `metadata` ni `contacts` : le rattachement à un numéro
+est la colonne `phone_number_id`.
+
 ⚠️ **Trois formats coexistent et se confondent facilement** : le fil porte un `wa_id` SANS `+`
 (`33612345678`), la fiche un E.164 (`+33612345678`), et le cache de joignabilité RCS a pour clé l'E.164. La
 correspondance passe par le prédicat partagé `MATCH_BY_WAID_SQL`, jamais par une égalité directe.

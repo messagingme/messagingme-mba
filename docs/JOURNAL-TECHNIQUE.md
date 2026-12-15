@@ -5,6 +5,26 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : un message sans numéro (BSUID seul) était jeté en silence
+
+Ticket de p1xel (coexistence, numéro turc) : deux messages de test, rien dans la console ni dans `GET /v1/conversations`.
+Meta les avait livrés (trois webhooks à 18 h 32, 18 h 36 et 18 h 37 UTC, jobs `webhook` réussis), mais sans `from` :
+l'expéditeur masquait son numéro, seul `from_user_id` (« TR.… ») le désignait, et `extractInbound` jetait tout message
+sans `from` ni `contacts[].wa_id`, sans une ligne de journal. Mesuré sur la fenêtre de rétention (depuis le 2026-11-16) :
+12 messages perdus dans 2 espaces, p1xel (3) et un autre espace (9, les 10 et 11 décembre).
+
+- **Correctif** (`ad475d26e`) : `expediteurDuMessage` lit le numéro, sinon le BSUID, pour les trois lecteurs de
+  `messages[]` ; `sendText` route par `messagingTarget`, sinon la réponse à ce contact partait en `to` et Meta la refusait.
+- **Diagnostic** : la première sonde cherchait le numéro dans `webhook_events.payload` et concluait « Meta n'a rien
+  envoyé » ; le payload d'un entrant est le message nu, la colonne `phone_number_id` les montrait.
+- **Déployé** avec le lot OpenAI d'un pair (run 49641037857, `b20ccb256`). Essai réel : à 20 h 42 UTC, un nouveau
+  message du même expéditeur masqué est entré par le chemin normal et a créé sa fiche (BSUID, nom de profil).
+- **Rejeu** des 3 messages de p1xel par le vrai code (fiche, message, puis date d'origine remise pour la fenêtre de
+  24 h), jamais par la file `webhook`, dont les automations (`new_contact`, mots-clés) ignorent le drapeau « déjà vu »
+  et enverraient des jours plus tard. Les 9 de l'autre espace attendent la décision de Julien.
+- **Tests** : vus rouges sans le correctif (message absent, `to` au lieu de `recipient`), verts avec ; une relecture
+  indépendante, aucun rouge ; auto-attaque sans trouvaille. Ce qui reste ouvert est au `todo.md`.
+
 ## 2026-12-15 : Claude voit la fenêtre de Meta revenue sans retour (parcours disséqué, lot 1)
 
 Le soir même de l'alerte Telegram, p1xel (fenêtre sans retour à 19 h 19, numéro connecté en coexistence à 19 h 22) a
