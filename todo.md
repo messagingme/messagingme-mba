@@ -3,8 +3,9 @@
 ## Budget mensuel des messages WhatsApp : après la livraison des lots 1 à 4 (plan du 2026-12-15)
 
 - Lot 5, la console : le bloc de la page Offre (Free comprise), l'annonce « environ N destinataires sur M » au lancement
-  d'une campagne (`http/campaigns`, et pour Claude), le message du refus qui nomme la console, et la fiche d'aide PUBLIQUE
-  du budget en français et en anglais (une nouveauté publique : l'accord de Julien d'abord).
+  d'une campagne (`http/campaigns`, et pour Claude), le message du refus qui nomme la console, et la fiche d'aide de la
+  console avec ses captures, en français et en anglais (le bot d'aide ne lit que ces fiches). La page « Depuis Claude
+  Code » et la question de la FAQ du plugin sont faites (2026-12-15).
 - Lot 0 puis lot 6 : mesurer `pricing_analytics` sur un compte à carte, puis compter les envois partis sans nous.
 - `get_setup_state` ne mentionne pas encore le budget quand le numéro est à carte.
 - La fiche publique « payer-ses-messages-sans-carte-chez-meta » dit « à zéro, plus aucun message ne part » : un modèle
@@ -35,6 +36,9 @@
   facturés de l'espace.
 - Tests manquants : les deux outils MCP eux-mêmes, `regimeDuNumero`, et « après le retrait, le comportement d'avant
   revient ».
+- `web/e2e/developers-api.spec.ts` écrit à la main le nombre de commandes `curl` de chaque page de doc (`COMMANDES`) :
+  une route documentée de plus le rend rouge, et seulement en CI (vécu le 2026-12-15, `sends` de 3 à 5). Le dériver des
+  routes que chaque page documente.
 
 ## 🟡 Le parcours de connexion disséqué : ce que les relectures ont laissé (2026-12-15, aucun rouge)
 

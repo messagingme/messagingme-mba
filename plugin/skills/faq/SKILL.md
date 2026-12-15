@@ -153,6 +153,18 @@ Pour ajouter la carte :
 
 5) Il faut être propriétaire du compte WhatsApp, ou avoir le droit « Gérer le compte WhatsApp ». Sans carte valable, seules les réponses dans la fenêtre de 24 h partent : les modèles (campagnes, relances) sont bloqués.
 
+## Can I cap what Meta bills me each month?
+
+Yes, with a monthly budget in euros excluding VAT, for a number paid by card at Meta (the credit line is already capped by its balance). Claude sets it, for an administrator, even before the number is connected (`set_message_budget`), and reads it back (`get_message_budget`). Every message Meta charges for is counted before it leaves, at Meta’s highest rate for the recipient’s country, read from the phone number: one that would go over the budget is not sent (whatsapp_budget_reached), and a campaign stops there. The budget starts again from zero on the 1st of the month, Paris time. Through the API, PATCH /v1/message-budget, with a key that can only set or lower the budget.
+
+Its limits: it excludes VAT (€4 stays under €5 with 19% VAT); messages sent outside Messaging Me are neither stopped nor counted, and those typed in the WhatsApp Business app stay free at Meta; a Meta price change not yet loaded skews the count. It is not a guarantee on Meta’s invoice.
+
+**FR · Puis-je plafonner ce que Meta me facture chaque mois ?**
+
+Oui, par un budget mensuel en euros hors taxes, pour un numéro payé par carte chez Meta (la ligne de crédit est déjà bornée par son solde). Claude le pose, pour un administrateur, même avant de connecter le numéro (`set_message_budget`), et le relit (`get_message_budget`). Chaque message que Meta facture est compté avant de partir, au tarif le plus élevé de Meta pour le pays du destinataire, lu sur son numéro : celui qui dépasserait le budget ne part pas (whatsapp_budget_reached), et une campagne s’arrête là. Le budget repart de zéro le 1er du mois, heure de Paris. Par l’API, PATCH /v1/message-budget, avec une clé qui ne peut que poser ou baisser le budget.
+
+Ses limites : il est hors taxes (4 € restent sous 5 € avec 19 % de TVA) ; les messages envoyés hors de Messaging Me ne sont ni arrêtés ni comptés, et ceux tapés dans l’application WhatsApp Business restent gratuits chez Meta ; une hausse de tarif de Meta pas encore chargée fausse le compte. Ce n’est pas une garantie sur la facture de Meta.
+
 ## Utility or marketing: what decides?
 
 What the message is for, not its tone. Utility: no promotion at all, and about something the person did or asked for (their order, booking, account, payment, the confirmation of their sign-up), factual and specific. Marketing: everything else, an offer, a promo code, something new, a newsletter, a welcome that presents the business, an abandoned cart reminder, a general survey; a template that mixes order information and a promotion is marketing. Marketing costs more: Claude tells you the category and its price before submitting a template. A template declared utility that is not is approved as marketing by Meta, and repeated misuse limits the account’s utility templates.

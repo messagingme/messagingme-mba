@@ -7545,16 +7545,20 @@ Un espace dont un numéro est payé par carte chez Meta fixe un budget mensuel e
   HubSpot). `bloque` et `refusAvantEffets` ne bloquent jamais au titre du budget (les réponses gratuites restent
   possibles) ; `refusPourMessage` refuse quand le restant ne couvre pas le premier message.
 - **La campagne** part jusqu'au budget : au premier refus `budget`, le destinataire et les suivants d'un étage WhatsApp
-  sont écartés (`skipped`, motif du refus) sans rappeler la fabrique, comme les modèles du mois ; jamais de pause
-  (`PAUSE_DU_REFUS_CREDIT.budget` vaut `null`). Un étage RCS continue ; un refus après un effet de scénario met ce seul
-  destinataire en échec.
+  sont écartés (`skipped`) sans rappeler la fabrique, comme les modèles du mois, avec la raison de la campagne
+  (`RAISON_BUDGET_CAMPAGNE`, qui ne promet aucune reprise au 1er du mois : un écarté ne repart jamais de lui-même) ;
+  jamais de pause (`PAUSE_DU_REFUS_CREDIT.budget` vaut `null`). Le test passe APRÈS le refus d'étage, pour qu'un
+  destinataire d'un étage retiré garde sa vraie raison. Un étage RCS continue ; un refus après un effet de scénario met
+  ce seul destinataire en échec.
 - **Les e-mails** (`creerAlertesBudgetMeta`) : `budget_messages_seuil` au franchissement de 80 %, `budget_messages_atteint`
   au premier refus (tentatives espacées de 10 min par processus), aux admins, occasion `<sorte>:<mois>:<montant>` : une fois
   par mois et par montant de budget.
 - **Le réglage** (`src/budget-meta/reglage.ts`) : une fonction pour Claude (`set_message_budget`, une personne, donc un
   administrateur) et pour l'API (`PATCH /v1/message-budget`, droit `sends:create`). 🔴 Une clé ne fait que resserrer :
-  poser un premier budget ou le baisser ; relever ou retirer exige un administrateur. De 0,01 € à 100 000 € HT, deux
-  décimales. Journal d'audit `settings.budget_messages` (l'avant et l'après en micro-euros, `par_cle`).
+  poser un premier budget ou le baisser ; relever ou retirer exige un administrateur, et `null` envoyé par une clé rend
+  403 `budget_raise_forbidden`. De 0,01 € à 100 000 € HT, deux décimales : les bornes du contrat (`corpsBudgetV1`) et du
+  schéma de l'outil se dérivent de `BUDGET_MIN_MICRO_EUR` et `BUDGET_MAX_MICRO_EUR`. Journal d'audit
+  `settings.budget_messages` (l'avant et l'après en micro-euros, `par_cle`).
 
 ### 🔴 Aucun message destiné à l'utilisateur dans un 5xx
 

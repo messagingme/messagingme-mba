@@ -163,6 +163,7 @@ export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
   test_agent: 'un essai au bac à sable : ses conversations n’entrent pas dans l’onglet Tester de la console, il n’y aurait rien à entourer',
   test_connector_system: 'un essai du système du client : rien ne change dans la console, et le résultat se lit dans le panneau',
   test_connector_call: 'un essai d’un appel : rien ne change dans la console, et l’outil ne rend pas le système de l’appel',
+  set_message_budget: 'le budget mensuel des messages n’a pas encore d’écran dans la console (lot 5 du budget) : il se lit dans le panneau, par get_message_budget',
 };
 
 /**

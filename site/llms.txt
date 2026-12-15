@@ -203,6 +203,8 @@
 - [Reply to a customer from Claude](https://app.messagingme.fr/en/developers/reply-to-a-conversation/) : Claude reads your conversations, tells you whether the 24-hour window is open, and replies for you when you ask.
 - [Préparer et lancer une campagne depuis Claude](https://app.messagingme.fr/developpeurs/preparer-une-campagne/) : Dites à qui écrire et quoi envoyer : Claude prépare un brouillon et vous montre le récapitulatif ; rien ne part avant votre clic dans la console.
 - [Prepare and launch a campaign from Claude](https://app.messagingme.fr/en/developers/prepare-a-campaign/) : Say who to write to and what to send: Claude prepares a draft and shows you the summary; nothing leaves before your click in the console.
+- [Plafonner ce que Meta vous facture chaque mois](https://app.messagingme.fr/developpeurs/budget-des-messages-whatsapp/) : Un budget mensuel en euros hors taxes, pour un numéro payé par carte chez Meta : aucun message facturé qui le dépasserait ne part. Il se pose depuis Claude.
+- [Cap what Meta bills you each month](https://app.messagingme.fr/en/developers/whatsapp-message-budget/) : A monthly budget in euros excluding VAT, for a number paid by card at Meta: no charged message that would go over it is sent. You set it from Claude.
 
 ## Intégrations
 

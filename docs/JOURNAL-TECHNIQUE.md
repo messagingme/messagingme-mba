@@ -5,6 +5,29 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+
+## 2026-12-15 : le budget mensuel des messages WhatsApp en production, et le test de la doc rattrapé
+
+- **Lots 3 et 4 en production** : `7c5b18195` déployé sans migration (run 49654508999, approuvé par Julien), relu sur les
+  trois conteneurs de la machine (`mba-worker`, `mba-application`, `mba-worker-analyse`) ; `GET /v1/message-budget` sans
+  clé passe de 404 à 401. Le plugin 0.3.132 est publié (run 49655994011). Le lot 2 était parti le même soir, avec le
+  déploiement d'une autre session (`52bd12728`).
+- **Deux relectures indépendantes, sans rouge.** Corrigé avant le push : la raison propre à la campagne, le test du budget
+  après le refus d'étage, `null` d'une clé en 403, les bornes au contrat, des descriptions d'outils sans promesse en
+  trop, les cinq limites sur la page de l'API. Le reste est au `todo.md`.
+- **Le job `web (1/2)` de la CI de `7c5b18195` rouge** : `web/e2e/developers-api.spec.ts` attendait 3 commandes `curl`
+  sur la page des envois, et les deux routes du budget en ajoutent 2. L'API est partie sur la CI racine verte (ce test ne
+  lit que la doc de la console), le compte corrigé par `5806a6ac6`, CI verte.
+- **Deux déploiements en attente le même soir** : celui d'une autre session (`52bd12728`) approuvé AVANT le mien, qui le
+  contient. Le workflow n'a aucune garde d'ancienneté : l'ordre inverse aurait ramené la production sans le budget.
+- **Le client du support** a reçu les étapes (par Claude, ou `PATCH /v1/message-budget`) et le conseil d'un budget de
+  4 € HT pour rester sous 5 € TTC. Reste l'essai réel 384, sur un espace de test payé par carte.
+- **La doc offerte aux clients et le CSM**, le même soir, à la demande de Julien : la page publique « Depuis Claude Code »
+  (`/developpeurs/budget-des-messages-whatsapp/`, en français et en anglais), la question `plafonner-ce-que-meta-facture`
+  de la FAQ du plugin (avec la 0.3.133), et le CSM de la console, qui reçoit les deux outils par sa méthode ; le besoin
+  « rappel de rendez-vous » dit qu'au plafond un rappel facturé ne part pas. La compétence `accompagner` de Claude Code,
+  au plafond de sa taille, n'a pas la phrase. La fiche de la console et le bot d'aide viennent avec l'écran du lot 5.
+
 ## 2026-12-15 : le budget mensuel des messages WhatsApp, lots 1 à 4
 
 Un client du support (Free, rappels de rendez-vous en Allemagne par l'API) voulait « 5 € par mois au total, garantis ».

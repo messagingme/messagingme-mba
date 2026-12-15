@@ -191,6 +191,17 @@ export const FAQ: readonly EntreeFaq[] = [
     source: 'brain/MESSAGINGME.md, § Pricing WhatsApp (fin de la fenêtre de service gratuite le 2026-10-01 ; franchise par numéro, page Pricing de Meta relue le 2026-10-29) ; web/lib/partage/etapes-meta.ts (aide Meta 488291839463771, relue le 2026-10-13) ; le prix lu dans la grille de Meta chargée dans /ops (src/mcp/prix-meta.ts, plan 2026-11-06)',
   },
   {
+    id: 'plafonner-ce-que-meta-facture',
+    question: { fr: 'Puis-je plafonner ce que Meta me facture chaque mois ?', en: 'Can I cap what Meta bills me each month?' },
+    reponse: {
+      fr: 'Oui, par un budget mensuel en euros hors taxes, pour un numéro payé par carte chez Meta (la ligne de crédit est déjà bornée par son solde). Claude le pose, pour un administrateur, même avant de connecter le numéro (set_message_budget), et le relit (get_message_budget). Chaque message que Meta facture est compté avant de partir, au tarif le plus élevé de Meta pour le pays du destinataire, lu sur son numéro : celui qui dépasserait le budget ne part pas (whatsapp_budget_reached), et une campagne s’arrête là. Le budget repart de zéro le 1er du mois, heure de Paris. Par l’API, PATCH /v1/message-budget, avec une clé qui ne peut que poser ou baisser le budget.\n'
+        + 'Ses limites : il est hors taxes (4 € restent sous 5 € avec 19 % de TVA) ; les messages envoyés hors de Messaging Me ne sont ni arrêtés ni comptés, et ceux tapés dans l’application WhatsApp Business restent gratuits chez Meta ; une hausse de tarif de Meta pas encore chargée fausse le compte. Ce n’est pas une garantie sur la facture de Meta.',
+      en: 'Yes, with a monthly budget in euros excluding VAT, for a number paid by card at Meta (the credit line is already capped by its balance). Claude sets it, for an administrator, even before the number is connected (set_message_budget), and reads it back (get_message_budget). Every message Meta charges for is counted before it leaves, at Meta’s highest rate for the recipient’s country, read from the phone number: one that would go over the budget is not sent (whatsapp_budget_reached), and a campaign stops there. The budget starts again from zero on the 1st of the month, Paris time. Through the API, PATCH /v1/message-budget, with a key that can only set or lower the budget.\n'
+        + 'Its limits: it excludes VAT (€4 stays under €5 with 19% VAT); messages sent outside Messaging Me are neither stopped nor counted, and those typed in the WhatsApp Business app stay free at Meta; a Meta price change not yet loaded skews the count. It is not a guarantee on Meta’s invoice.',
+    },
+    source: 'src/budget-meta/ (la garde et le réglage) ; features.md, § Budget mensuel des messages WhatsApp ; docs/aide/fiches/en/garder-mon-application-whatsapp-business.md (les messages tapés dans l’application restent gratuits)',
+  },
+  {
     id: 'utility-ou-marketing',
     question: { fr: 'Utility ou marketing : qu’est-ce qui décide ?', en: 'Utility or marketing: what decides?' },
     reponse: {

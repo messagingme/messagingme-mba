@@ -126,6 +126,8 @@ const LIMITES_DU_RAPPEL = [
     + 'conversation du client : il y renonce après un court délai.',
   'Chaque client compte dans la limite de contacts de l’offre : un fichier qui la dépasserait n’entre pas, et un '
     + 'client reçu au-delà n’a ni fiche ni rappel.',
+  'Avec un budget mensuel des messages WhatsApp, un rappel facturé qui le dépasserait ne part pas, jusqu’au 1er du mois '
+    + 'suivant ou à un budget relevé.',
 ] as const;
 
 /** La fin du test des niveaux 1 et 2 : le scénario publié, l'automation allumée, les premiers rappels relus. */

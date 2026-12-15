@@ -362,4 +362,43 @@ export const PAGES_CLAUDE: readonly PageClaude[] = [
       en: 'The button works once, for 24 hours, and only for the campaign exactly as summarized: if anything changes, the click is refused and Claude prepares it again. A marketing template only reaches contacts who gave their consent, and those who replied STOP are left out.',
     },
   },
+  {
+    cle: 'budget-des-messages-whatsapp',
+    adresse: { fr: '/developpeurs/budget-des-messages-whatsapp/', en: '/en/developers/whatsapp-message-budget/' },
+    titre: { fr: 'Plafonner ce que Meta vous facture chaque mois', en: 'Cap what Meta bills you each month' },
+    chapeau: {
+      fr: 'Un budget mensuel en euros hors taxes, pour un numéro payé par carte chez Meta : aucun message facturé qui le dépasserait ne part. Il se pose depuis Claude.',
+      en: 'A monthly budget in euros excluding VAT, for a number paid by card at Meta: no charged message that would go over it is sent. You set it from Claude.',
+    },
+    etapes: [
+      {
+        titre: { fr: 'Poser le budget', en: 'Set the budget' },
+        dire: { fr: 'Fixe mon budget mensuel des messages WhatsApp à 4 euros.', en: 'Set my monthly WhatsApp message budget to 4 euros.' },
+        outils: ['set_message_budget'],
+        reponse: {
+          fr: 'Claude pose le budget, ce que seul un administrateur peut faire, et vous le relit : le montant hors taxes, le mois, ce qui est déjà consommé et ce qui reste. Il s’applique tout de suite.',
+          en: 'Claude sets the budget, which only an administrator can do, and reads it back: the amount excluding VAT, the month, what has already been used and what remains. It applies at once.',
+        },
+      },
+      {
+        titre: { fr: 'Suivre le mois', en: 'Follow the month' },
+        dire: { fr: 'Où en est mon budget de messages WhatsApp ?', en: 'Where does my WhatsApp message budget stand?' },
+        outils: ['get_message_budget'],
+        reponse: {
+          fr: 'Claude donne ce que le mois a consommé et ce qui reste, et dit si le budget s’applique à votre numéro : oui s’il est payé par carte chez Meta, non s’il est sur la ligne de crédit, déjà bornée par son solde.',
+          en: 'Claude gives what the month has used and what remains, and says whether the budget applies to your number: yes if it is paid by card at Meta, no if it is on the credit line, already capped by its balance.',
+        },
+      },
+      {
+        titre: { fr: 'Le relever ou le retirer', en: 'Raise or remove it' },
+        dire: { fr: 'Relève mon budget à 10 euros.', en: 'Raise my budget to 10 euros.' },
+        outils: ['set_message_budget'],
+        reponse: {
+          fr: 'Les nouveaux envois repartent aussitôt ; les destinataires d’une campagne déjà écartés ne sont pas renvoyés, il faut un nouvel envoi. « Retire mon budget » enlève le plafond.',
+          en: 'New sends go out again at once; campaign recipients already skipped are not resent, a new send is needed. “Remove my budget” lifts the cap.',
+        },
+      },
+    ],
+    faq: ['plafonner-ce-que-meta-facture'],
+  },
 ];

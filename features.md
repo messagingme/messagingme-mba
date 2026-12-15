@@ -6079,7 +6079,7 @@ message que Meta facture dès que les messages du mois, comptés au tarif le plu
 destinataire, atteindraient le budget. Le mois est celui de Paris ; le mois où le budget est posé compte à partir de la
 pose. Sans budget, rien ne change.
 
-- ✅ **Le réglage** (2026-12-16) : par Claude (`get_message_budget`, et `set_message_budget` en administrateur pour
+- ✅ **Le réglage** (2026-12-15) : par Claude (`get_message_budget`, et `set_message_budget` en administrateur pour
   poser, relever, baisser ou retirer) et par l'API publique (`GET` et `PATCH /v1/message-budget`, droit
   `sends:create`), où une clé ne fait que resserrer : poser un premier budget, ou le baisser. De 0,01 € à 100 000 € HT.
   Chaque changement entre au journal d'audit.
@@ -6094,10 +6094,14 @@ pose. Sans budget, rien ne change.
   montant de budget (relever le budget réarme les deux).
 - 🔴 **Ce que le budget ne garantit pas**, à dire tel quel : il est hors taxes ; ce qui part sans Messaging Me
   (l'application WhatsApp Business, une autre application sur le même compte WhatsApp) et les réponses de l'agent de Meta
-  ne sont pas arrêtés ; une hausse de tarif de Meta pas encore chargée fausse le compte ; un compte facturé dans une autre
-  devise que l'euro ajoute le change. Jamais une garantie sur la facture de Meta.
-- ⛔ À venir : le bloc de la console (page Offre), l'annonce « environ N destinataires sur M » au lancement d'une
-  campagne, et le compte des envois partis sans Messaging Me, le lendemain, sur les volumes de Meta.
+  ne sont ni arrêtés ni comptés (les messages tapés dans l'application WhatsApp Business restent gratuits chez Meta) ;
+  une hausse de tarif de Meta pas encore chargée fausse le compte ; un compte facturé dans une autre devise que l'euro
+  ajoute le change. Jamais une garantie sur la facture de Meta : pour rester sous un total TTC, on conseille un budget avec
+  une marge (4 € HT pour 5 € TTC à 19 % de TVA).
+- ✅ **Expliqué** (2026-12-15) : la page « Depuis Claude Code » du centre d'aide et la question de la FAQ du plugin ; le
+  CSM de la console le propose à qui veut borner ce que Meta facture (dès le déploiement qui porte sa méthode).
+- ⛔ À venir : le bloc de la console (page Offre) et sa fiche d'aide, l'annonce « environ N destinataires sur M » au
+  lancement d'une campagne, et le compte des envois partis sans Messaging Me, le lendemain, sur les volumes de Meta.
 
 ## Offres (menu « Paramètres » > Offre)
 

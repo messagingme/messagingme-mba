@@ -251,6 +251,16 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
     '  (`list_templates`, ou `create_template` pour sa catégorie), comme le prix de Meta et non le nôtre, avec la date de',
     '  sa grille, et pour la catégorie que Meta a gardée : avant son verdict, « s’il reste en utilitaire » ; s’il le',
     cc ? '  reclasse, redites-le. La compétence `regles-whatsapp` dit le reste.' : '  reclasse, redites-le.',
+    // Le budget mensuel des messages : nommé ici pour la console seule, où un outil n'entre dans la main du CSM que si un
+    // texte le nomme. La compétence de Claude Code touche le plafond de sa taille, et Claude Code voit déjà les deux outils,
+    // leurs descriptions (limites comprises) et la question `plafonner-ce-que-meta-facture` de la FAQ du plugin.
+    ...(cc ? [] : [
+      '- La personne qui veut borner ce que Meta facture à sa carte chaque mois : proposez le budget mensuel des messages',
+      '  WhatsApp (`set_message_budget`, posé par un administrateur, même avant de connecter le numéro ; `get_message_budget`',
+      '  le relit). Au plafond, plus aucun message facturé ne part et une campagne s’arrête : dites-le avant un budget serré.',
+      '  Ses limites, telles quelles : hors taxes, les envois faits hors de Messaging Me ni arrêtés ni comptés, une hausse de',
+      '  tarif de Meta pas encore chargée ; jamais une garantie sur la facture de Meta. La ligne de crédit n’en a pas besoin.',
+    ]),
     '',
     '## Nommer les étiquettes et les champs',
     '',
