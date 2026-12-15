@@ -38,10 +38,10 @@
   { "contexte": "En option des formules Pro et Business, <span data-offre=\"option-wa.prix-mois\">30</span>&nbsp;€ par numéro et par mois.", "en": "An option of the Pro and Business plans, €<span data-offre=\"option-wa.prix-mois\">30</span> per number per month." },
   { "fr": "Au tarif de base de Meta, un message marketing coûte 0,0712 €, et un message utility, un code d’authentification ou une réponse à un client 0,0248 €.", "en": "At Meta’s base rate, a marketing message costs €0.0712, and a utility message, an authentication code or a reply to a customer €0.0248." },
   { "fr": "Les messages que mes clients m’envoient sont-ils facturés ?", "en": "Are the messages my customers send me billed?" },
-  { "fr": "Non. Meta ne facture que les messages que votre entreprise envoie, à leur livraison.", "en": "No. Meta only bills the messages your business sends, when they are delivered." },
+  { "fr": "Non. Seuls les messages que vous envoyez sont facturés, à leur livraison.", "en": "No. Only the messages you send are billed, when they are delivered." },
   { "fr": "Que sont les 1 000 réponses offertes ?", "en": "What are the 1,000 free replies?" },
   { "fr": "Chaque mois, Meta offre les 1 000 premières réponses à vos clients, par numéro WhatsApp. Au-delà, chaque réponse est facturée au tarif service du pays.", "en": "Each month, Meta gives the first 1,000 replies to your customers for free, per WhatsApp number. Beyond that, each reply is billed at the country’s service rate." },
-  { "fr": "Meta, directement à votre entreprise, sur le moyen de paiement de votre Business Manager. Avec la ligne de crédit, vous les prépayez chez Messaging Me, sans carte chez Meta.", "en": "Meta, directly to your business, on the payment method in your Business Manager. With the credit line, you prepay them at Messaging Me, with no card at Meta." },
+  { "fr": "Meta, directement à votre entreprise, sur le moyen de paiement de votre Business Manager, sauf avec la ligne de crédit : vous les prépayez alors chez Messaging Me, sans carte chez Meta.", "en": "Meta, directly to your business, on the payment method in your Business Manager, except with the credit line: you then prepay them at Messaging Me, with no card at Meta." },
   { "fr": "Chaque message compte. Faites-le convertir.", "en": "Every message counts. Make it convert." },
   { "fr": "Lien et QR code WhatsApp", "en": "WhatsApp link and QR code" }
 ]
