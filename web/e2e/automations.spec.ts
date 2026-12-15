@@ -1,4 +1,4 @@
-import { test, expect } from './aide/test';
+import { test, expect, type Page } from './aide/test';
 
 /**
  * E2E Automation (Lot E) : créer une automation « mot-clé » depuis l'écran, et vérifier qu'elle part
@@ -576,5 +576,218 @@ test.describe('Automation : la case d’accord marketing', () => {
     await ouvrir(page, [ancienne]);
     await page.getByTestId('automation-modifier-a1').click();
     await expect(page.getByTestId('automation-accord-case')).not.toBeChecked();
+  });
+});
+
+/**
+ * LA RELANCE DE QUI N'A PAS RÉSERVÉ (pilote Calendly du CSM, lot E) : elle se crée et se modifie ici. Le serveur juge le même
+ * réglage (`tests/automations-route*.test.ts`, `tests/calendly-relance.test.ts`) ; ici, ce que l'écran PROPOSE et ENVOIE.
+ */
+const CALENDLY_BRANCHE = {
+  disponible: true,
+  comptes: [{ compteId: 'c1', nom: 'Cabinet', portee: 'organization', abonnementEtat: 'actif', jetonRefuse: false, brancheLe: null, derniereReceptionLe: null, rdvSeptJours: 0, ignores: 0, dernierIgnoreLe: null }],
+  relances: { parEtat: [], aRegarder: [] },
+};
+const WF_INVITATION = {
+  id: 'wf-inv', name: 'Invitation RDV', graph: { nodes: [{ id: 'n1', type: 'template', data: {} }], edges: [] },
+};
+const WF_RELANCE = { id: 'wf-rel', name: 'Relance RDV', graph: { nodes: [{ id: 'r1', type: 'template', data: {} }], edges: [] } };
+/** Le scénario d'invitation tel que `getWorkflow` le rend : un modèle publié, un tag, un message rapide du seul brouillon. */
+const DETAIL_INVITATION = {
+  workflow: {
+    id: 'wf-inv', name: 'Invitation RDV',
+    graph: { nodes: [{ id: 'n1', type: 'template', data: { templateName: 'invitation_rdv' } }, { id: 'n2', type: 'tag', data: {} }], edges: [{ source: 'n1', target: 'n2' }] },
+    draftGraph: { nodes: [{ id: 'n1', type: 'template', data: { templateName: 'invitation_rdv' } }, { id: 'n9', type: 'quick_message', data: { body: 'Nouveau lien', lienUrl: 'https://calendly.com/cabinet/30min' } }], edges: [] },
+  },
+};
+const RELANCE_ALLUMEE = {
+  id: 'r7', name: 'Relance sans RDV', enabled: true, triggerKind: 'calendly_sans_rdv',
+  triggerConfig: { invitationWorkflowId: 'wf-inv', invitationNodeId: 'n1', delai: 24, unite: 'heures' },
+  conditionGroup: null, workflowId: 'wf-rel', startNodeId: null, cooldownSeconds: null, avertissementFenetre: null, accordMarketing: null,
+};
+const RAPPEL_ALLUME = {
+  id: 'p7', name: 'Rappel la veille', enabled: true, triggerKind: 'avant_date',
+  triggerConfig: { fieldKey: 'date_rdv', delai: 24, unite: 'heures', sens: 'avant' },
+  conditionGroup: null, workflowId: 'wf-rel', startNodeId: null, cooldownSeconds: null, avertissementFenetre: null, accordMarketing: null,
+};
+
+/** Le scénario de relance tel que `getWorkflow` le rend : un seul modèle. */
+const DETAIL_RELANCE = { workflow: { id: 'wf-rel', name: 'Relance RDV', graph: { nodes: [{ id: 'r1', type: 'template', data: { templateName: 'relance_rdv' } }], edges: [] }, draftGraph: null } };
+const MOT_CLE_ALLUME = {
+  id: 'k7', name: 'Mot-clé RDV', enabled: true, triggerKind: 'keyword', triggerConfig: { keywords: ['rdv'], mode: 'contains' },
+  conditionGroup: null, workflowId: 'wf-rel', startNodeId: null, cooldownSeconds: null, avertissementFenetre: null, accordMarketing: null,
+};
+
+async function ouvrirRelance(page: Page, existantes: unknown[], o: { blocsEnPanne?: boolean } = {}) {
+  const posted: Array<Record<string, unknown>> = [];
+  const patched: Array<Record<string, unknown>> = [];
+  await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), SESSION);
+  await page.route('**/api/backend/**', async (route) => {
+    const req = route.request();
+    const chemin = new URL(req.url()).pathname;
+    const json = (b: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
+    if (chemin.endsWith('/automations') && req.method() === 'POST') {
+      posted.push(req.postDataJSON() as Record<string, unknown>);
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'nouvelle' }) });
+    }
+    if (/\/automations\/[a-z0-9]+$/.test(chemin) && req.method() === 'PATCH') {
+      patched.push(req.postDataJSON() as Record<string, unknown>);
+      return json({ id: 'x' });
+    }
+    if (chemin.endsWith('/automations')) return json({ automations: existantes });
+    if (chemin.endsWith('/integrations/calendly')) return json(CALENDLY_BRANCHE);
+    if (chemin.endsWith('/workflows/wf-inv')) {
+      return o.blocsEnPanne ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"panne"}' }) : json(DETAIL_INVITATION);
+    }
+    if (chemin.endsWith('/workflows/wf-rel')) return json(DETAIL_RELANCE);
+    if (chemin.endsWith('/workflows')) return json({ workflows: [WF_INVITATION, WF_RELANCE] });
+    if (chemin.endsWith('/user-fields')) return json({ fields: [{ key: 'date_rdv', label: 'Date du RDV', type: 'datetime' }] });
+    if (chemin.endsWith('/me')) return json({ email: 'admin@e2e.test', name: 'Jean Test', role: 'admin' });
+    return json({});
+  });
+  await page.goto('/automations');
+  return { posted, patched };
+}
+
+test.describe('Automation : la relance de qui n’a pas réservé (Calendly)', () => {
+  test('🔴 se crée ici : le scénario et son bloc d’invitation, le délai, un autre scénario de relance', async ({ page }) => {
+    const { posted } = await ouvrirRelance(page, []);
+    await page.getByTestId('automation-add').click();
+    await page.getByTestId('automation-name').fill('Relance sans RDV');
+    // Un anti-rebond choisi sous un autre déclencheur ne doit pas suivre la relance, qui n'en a pas.
+    await page.getByTestId('automation-anti-rebond').selectOption(String(24 * 3600));
+    await page.getByTestId('automation-trigger').selectOption('calendly_sans_rdv');
+    await expect(page.getByTestId('automation-anti-rebond')).toHaveCount(0);
+    await page.getByTestId('relance-invitation-scenario').selectOption('wf-inv');
+
+    // Les modèles et messages rapides, publiés puis du seul brouillon ; jamais le tag.
+    const bloc = page.getByTestId('relance-invitation-bloc');
+    await expect(bloc.locator('option')).toHaveText(['Choisir un bloc…', 'invitation_rdv', 'Nouveau lien · lien Calendly · brouillon']);
+    await bloc.selectOption('n1');
+
+    // Un autre scénario d'invitation remet le bloc à choisir : celui d'avant n'est pas dans le nouveau.
+    await page.getByTestId('relance-invitation-scenario').selectOption('wf-rel');
+    await expect(bloc.locator('option')).toHaveText(['Choisir un bloc…', 'relance_rdv']);
+    await expect(bloc).toHaveValue('');
+    await page.getByTestId('relance-invitation-scenario').selectOption('wf-inv');
+    await expect(bloc).toHaveValue('');
+    await bloc.selectOption('n1');
+
+    // Le délai hors des bornes du serveur se dit, et l'envoi attend.
+    await page.getByTestId('relance-delai').fill('4');
+    await page.getByTestId('relance-unite').selectOption('minutes');
+    await page.getByTestId('automation-workflow').selectOption('wf-rel');
+    await expect(page.getByTestId('relance-delai-hors-bornes')).toBeVisible();
+    await expect(page.getByTestId('automation-submit')).toBeDisabled();
+    await page.getByTestId('relance-delai').fill('10');
+    await expect(page.getByTestId('relance-delai-hors-bornes')).toHaveCount(0);
+
+    // 🔴 Relancer par le scénario d'invitation : refusé avant l'envoi (chaque relance serait une invitation de plus).
+    await page.getByTestId('automation-workflow').selectOption('wf-inv');
+    await expect(page.getByTestId('relance-meme-scenario')).toBeVisible();
+    await expect(page.getByTestId('automation-submit')).toBeDisabled();
+    await page.getByTestId('automation-workflow').selectOption('wf-rel');
+    await expect(page.getByTestId('relance-meme-scenario')).toHaveCount(0);
+
+    await page.getByTestId('automation-submit').click();
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted[0]).toMatchObject({
+      name: 'Relance sans RDV',
+      triggerKind: 'calendly_sans_rdv',
+      triggerConfig: { invitationWorkflowId: 'wf-inv', invitationNodeId: 'n1', delai: 10, unite: 'minutes' },
+      workflowId: 'wf-rel',
+      enabled: false,
+    });
+    // Ni anti-rebond : une relance par invitation, l'unicité tient à la décision.
+    expect(posted[0]).not.toHaveProperty('cooldownSeconds');
+  });
+
+  test('🔴 une relance allumée : son réglage relu ; un renommage ne renvoie rien d’autre ; un autre délai prévient puis part', async ({ page }) => {
+    const { patched } = await ouvrirRelance(page, [RELANCE_ALLUMEE]);
+    await page.getByTestId('automation-modifier-r7').click();
+    await expect(page.getByTestId('relance-invitation-scenario')).toHaveValue('wf-inv');
+    await expect(page.getByTestId('relance-invitation-bloc')).toHaveValue('n1');
+    await expect(page.getByTestId('relance-delai')).toHaveValue('24');
+    await expect(page.getByTestId('relance-unite')).toHaveValue('heures');
+    await expect(page.getByTestId('automation-relance-change')).toHaveCount(0);
+
+    // Renommer seulement : le réglage ne repart pas (une modification faite depuis par Claude ne se défait pas).
+    await page.getByTestId('automation-name').fill('Relance renommée');
+    await page.getByTestId('automation-submit').click();
+    await expect.poll(() => patched.length).toBe(1);
+    expect(patched[0]).not.toHaveProperty('triggerKind');
+    expect(patched[0]).not.toHaveProperty('triggerConfig');
+
+    // « 1 jour » relance comme « 24 heures » : rien à dire. « 2 heures » déplace les invitations en attente : l'écran le dit.
+    await page.getByTestId('automation-modifier-r7').click();
+    await page.getByTestId('relance-delai').fill('1');
+    await page.getByTestId('relance-unite').selectOption('jours');
+    await expect(page.getByTestId('automation-relance-change')).toHaveCount(0);
+    await page.getByTestId('relance-delai').fill('2');
+    await page.getByTestId('relance-unite').selectOption('heures');
+    await expect(page.getByTestId('automation-relance-change')).toBeVisible();
+    await page.getByTestId('automation-submit').click();
+    await expect.poll(() => patched.length).toBe(2);
+    expect(patched[1]).toMatchObject({
+      triggerKind: 'calendly_sans_rdv',
+      triggerConfig: { invitationWorkflowId: 'wf-inv', invitationNodeId: 'n1', delai: 2, unite: 'heures' },
+    });
+  });
+
+  test('🔴 le bloc relu hors de la liste reste choisissable, et l’écran dit pourquoi il n’y est pas', async ({ page }) => {
+    const autreType = { ...RELANCE_ALLUMEE, id: 'r8', enabled: false, triggerConfig: { ...RELANCE_ALLUMEE.triggerConfig, invitationNodeId: 'n2' } };
+    const disparu = { ...RELANCE_ALLUMEE, id: 'r9', enabled: false, triggerConfig: { ...RELANCE_ALLUMEE.triggerConfig, invitationNodeId: 'n404' } };
+    await ouvrirRelance(page, [autreType, disparu]);
+    await page.getByTestId('automation-modifier-r8').click();
+    const bloc = page.getByTestId('relance-invitation-bloc');
+    await expect(bloc).toHaveValue('n2');
+    await expect(page.getByTestId('relance-bloc-lu')).toContainText('ni modèle ni message rapide');
+    // Choisir un autre bloc ne fait pas disparaître celui d'avant : on peut y revenir.
+    await bloc.selectOption('n1');
+    await expect(page.getByTestId('relance-bloc-lu')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Annuler' }).click();
+    await page.getByTestId('automation-modifier-r9').click();
+    await expect(page.getByTestId('relance-bloc-lu')).toContainText('absent du scénario');
+  });
+
+  test('les blocs illisibles se disent, et l’enregistrement d’une relance neuve attend', async ({ page }) => {
+    await ouvrirRelance(page, [], { blocsEnPanne: true });
+    await page.getByTestId('automation-add').click();
+    await page.getByTestId('automation-name').fill('Relance');
+    await page.getByTestId('automation-trigger').selectOption('calendly_sans_rdv');
+    await page.getByTestId('relance-invitation-scenario').selectOption('wf-inv');
+    await page.getByTestId('automation-workflow').selectOption('wf-rel');
+    await expect(page.getByTestId('relance-blocs-erreur')).toBeVisible();
+    await expect(page.getByTestId('automation-submit')).toBeDisabled();
+  });
+
+  test('🔴 une automation allumée qui devient relance, ou qui la quitte : l’écran le dit avant d’enregistrer', async ({ page }) => {
+    await ouvrirRelance(page, [MOT_CLE_ALLUME, RELANCE_ALLUMEE]);
+    await page.getByTestId('automation-modifier-k7').click();
+    await expect(page.getByTestId('automation-devient-relance')).toHaveCount(0);
+    await page.getByTestId('automation-trigger').selectOption('calendly_sans_rdv');
+    await expect(page.getByTestId('automation-devient-relance')).toBeVisible();
+    await page.getByRole('button', { name: 'Annuler' }).click();
+    await page.getByTestId('automation-modifier-r7').click();
+    await expect(page.getByTestId('automation-quitte-relance')).toHaveCount(0);
+    await page.getByTestId('automation-trigger').selectOption('keyword');
+    await expect(page.getByTestId('automation-quitte-relance')).toBeVisible();
+    // Un délai vidé pour être retapé n'est pas « un autre réglage » : rien ne s'affiche tant qu'il est illisible.
+    await page.getByTestId('automation-trigger').selectOption('calendly_sans_rdv');
+    await page.getByTestId('relance-delai').fill('');
+    await expect(page.getByTestId('automation-relance-change')).toHaveCount(0);
+  });
+
+  test('un rappel allumé dont le délai change : l’écran dit qu’il rappellera une seconde fois (jaune du lot D)', async ({ page }) => {
+    await ouvrirRelance(page, [RAPPEL_ALLUME]);
+    await page.getByTestId('automation-modifier-p7').click();
+    await expect(page.getByTestId('avant-date-champ')).toHaveValue('date_rdv');
+    await expect(page.getByTestId('automation-rappel-change')).toHaveCount(0);
+    await page.getByTestId('avant-date-delai').fill('2');
+    await expect(page.getByTestId('automation-rappel-change')).toBeVisible();
+    await page.getByTestId('avant-date-delai').fill('24');
+    await expect(page.getByTestId('automation-rappel-change')).toHaveCount(0);
+    await page.getByTestId('avant-date-sens').selectOption('apres');
+    await expect(page.getByTestId('automation-rappel-change')).toBeVisible();
   });
 });

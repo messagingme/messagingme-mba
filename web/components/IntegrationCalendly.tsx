@@ -11,7 +11,9 @@ import { routeInconnue } from '@/lib/canaux-services';
 import { useFermeture } from '@/lib/use-offre';
 import {
   brancherCalendly, debrancherCalendly, lireCalendly, relireHistoriqueCalendly, type CompteCalendlyVue, type IntegrationCalendlyVue,
+  type RelancesCalendlyVue,
 } from '@/lib/api-calendly';
+import { decisionLisible, etatARegarder } from '@/lib/relance-calendly';
 
 /** « Relire l'historique » : les fenêtres proposées, en jours. Le serveur borne à un an. */
 const FENETRES_RELECTURE = [30, 90, 180, 365] as const;
@@ -19,7 +21,8 @@ const FENETRES_RELECTURE = [30, 90, 180, 365] as const;
 /**
  * LE VOLET « CALENDLY » DE TOOLS > INTÉGRATIONS (tâche 8 du plan `2026-12-04-integration-calendly.md` ; les routes :
  * `src/http/integration-calendly.ts`). Les rendez-vous que les contacts prennent sur Calendly remontent sur leur fiche
- * (RDV pris, date, conseiller) et déclenchent les automations « RDV pris », « déplacé », « annulé ».
+ * (RDV pris, date, conseiller) et déclenchent les automations « RDV pris », « déplacé », « annulé », et la relance de qui n'a
+ * pas réservé, dont la carte montre les décisions sur sept jours (pilote Calendly du CSM, lot E).
  *
  * Pro et au-delà (fonction `console`, décision de Julien du 2026-12-04) : une autre offre voit « Inclus dans l'offre… ».
  * Plusieurs comptes par espace : le jeton d'un administrateur couvre toute l'organisation, sinon un jeton par conseiller.
@@ -122,6 +125,7 @@ function CalendlyOuvert({ tenantId }: { tenantId: string }) {
             ))}
           </ul>
         )}
+        {v.relances && <RelancesCalendly relances={v.relances} />}
         <div className="space-y-3" data-testid="calendly-jeton-formulaire">
           <label className="block text-sm text-ink-900">
             {v.comptes.length > 0 ? t('Brancher un autre compte : son jeton personnel', 'Connect another account: its personal token') : t('Jeton personnel Calendly', 'Calendly personal token')}
@@ -148,8 +152,8 @@ function CalendlyOuvert({ tenantId }: { tenantId: string }) {
     <div className="space-y-4" data-testid="integration-calendly">
       <p className="text-sm text-ink-700">
         {t(
-          'Les rendez-vous que vos contacts prennent sur Calendly remontent sur leur fiche (RDV pris, date, conseiller) et déclenchent vos automations : RDV pris, déplacé, annulé. Le lien Calendly doit partir dans un bouton de lien de Messaging Me (message ou modèle) : il y reçoit de quoi reconnaître le contact.',
-          'Meetings your contacts book on Calendly reach their contact record (meeting booked, date, host) and start your automations: meeting booked, rescheduled, canceled. The Calendly link must go out in a Messaging Me link button (message or template): it gets what identifies the contact there.',
+          'Les rendez-vous que vos contacts prennent sur Calendly remontent sur leur fiche (RDV pris, date, conseiller) et déclenchent vos automations : RDV pris, déplacé, annulé, et la relance de qui n’a pas réservé après une invitation. Le lien Calendly doit partir dans un bouton de lien de Messaging Me (message ou modèle) : il y reçoit de quoi reconnaître le contact.',
+          'Meetings your contacts book on Calendly reach their contact record (meeting booked, date, host) and start your automations: meeting booked, rescheduled, canceled, and the follow-up of whoever has not booked after an invitation. The Calendly link must go out in a Messaging Me link button (message or template): it gets what identifies the contact there.',
         )}
       </p>
       {corps}
@@ -247,5 +251,46 @@ function CompteCalendly({ compte: c, enCours, onRelire, onDebrancher }: {
         </div>
       )}
     </li>
+  );
+}
+
+/**
+ * Ce que les relances des invités sans RDV ont décidé sur sept jours, par état et par cause, puis celles à regarder (le
+ * résumé que lit `get_calendly_state`). Rien quand aucune relance n'a rien décidé : la carte ne parle pas d'une
+ * automation que l'espace n'a pas.
+ */
+function RelancesCalendly({ relances }: { relances: RelancesCalendlyVue }) {
+  const t = useT();
+  const { locale } = useLocale();
+  const decisions = relances.parEtat.map((l) => decisionLisible(l, locale)).filter((x): x is string => x !== null);
+  if (decisions.length === 0 && relances.aRegarder.length === 0) return null;
+  const date = (iso: string): string => `${formatDate(iso, locale)} ${hourMin(iso, locale)}`;
+  return (
+    <div className="space-y-2 rounded-controle border border-ink-200 p-3" data-testid="calendly-relances">
+      <p className="text-sm font-medium text-ink-900">{t('Relances des invités sans rendez-vous', 'Follow-ups of invitees without a meeting')}</p>
+      <p className="text-sm text-ink-700" data-testid="calendly-relances-decisions">
+        {decisions.length > 0
+          ? `${t('Sur sept jours : ', 'Over seven days: ')}${decisions.join(' · ')}`
+          : t('Aucune décision sur sept jours.', 'No decision over seven days.')}
+      </p>
+      {relances.aRegarder.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-ink-700">{t('À regarder', 'To look at')}</p>
+          <ul className="space-y-1" data-testid="calendly-relances-a-regarder">
+            {relances.aRegarder.map((r, i) => (
+              <li key={i} className="text-xs text-ink-500" data-testid="calendly-relance-a-regarder">
+                {/* Le nom et le numéro, de quoi le retrouver dans Contacts (qui n'ouvre pas une fiche par son adresse). */}
+                <span className="font-medium text-ink-700">
+                  {r.contactId
+                    ? `${r.contactNom ?? t('Contact sans nom', 'Unnamed contact')}${r.contactNumero ? ` (${r.contactNumero})` : ''}`
+                    : t('Contact inconnu', 'Unknown contact')}
+                </span>
+                {` · ${t(`« ${r.automationNom} »`, `“${r.automationNom}”`)} · ${etatARegarder(r.etat, r.motif, locale)} · ${t('échéance le', 'due on')} ${date(r.echeanceLe)}`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

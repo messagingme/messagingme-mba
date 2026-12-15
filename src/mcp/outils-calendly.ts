@@ -2,7 +2,7 @@ import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { DepsMcp, OutilMcp } from './outils';
 import type { PgCalendlyStore, VueBranchement } from '../calendly/store.pg';
 import { CHAMPS_CALENDLY } from '../calendly/fiche';
-import type { EtatRelance, PgRelancesCalendlyStore, ResumeRelances } from '../calendly/relances.pg';
+import { FENETRE_RESUME_MS, type EtatRelance, type PgRelancesCalendlyStore, type ResumeRelances } from '../calendly/relances.pg';
 import type { MotifIgnore, MotifSuspension } from '../calendly/relance';
 
 /**
@@ -84,8 +84,6 @@ export function versRelances(r: ResumeRelances) {
   };
 }
 
-const SEPT_JOURS_MS = 7 * 86_400_000;
-
 /** Ce qui reste à faire, dit à Claude d'après l'état : toujours un geste d'admin dans la console, jamais un jeton ici. */
 function suite(disponible: boolean, comptes: readonly VueBranchement[]): string | null {
   if (!disponible) return 'none possible: this Messaging Me instance cannot connect Calendly';
@@ -129,7 +127,7 @@ export const OUTILS_CALENDLY: OutilMcp[] = [
     entree: { type: 'object', properties: {}, additionalProperties: false },
     async executer(deps: DepsMcp, tenantId) {
       const comptes = await deps.calendly.magasin.branchementsDeLEspace(tenantId);
-      const relances = await deps.calendly.relances.resume(tenantId, new Date(Date.now() - SEPT_JOURS_MS));
+      const relances = await deps.calendly.relances.resume(tenantId, new Date(Date.now() - FENETRE_RESUME_MS));
       return {
         ...versEtatCalendly(deps.calendly.disponible, comptes),
         follow_ups: versRelances(relances),

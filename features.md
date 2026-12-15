@@ -3396,7 +3396,8 @@ scénario, comment importer des contacts.
 - ✅ **Un réglage changé redonne un rappel** (2026-12-07, pilote Calendly du CSM, lot D ; décision de Julien). On
   retient aussi sous quel réglage on a prévenu (le délai, le côté, le champ) : passer de « 24 h avant » à « 2 h
   avant » prévient de nouveau, à la nouvelle heure, les contacts déjà prévenus à 24 h, et la page du oui le compte
-  avant le clic (un message de plus pour chacun). Tant que le réglage ne change pas, personne n'est prévenu deux fois
+  avant le clic (un message de plus pour chacun) ; l'écran Automation le dit aussi, dès qu'on change le réglage d'un rappel
+  allumé (2026-12-15). Tant que le réglage ne change pas, personne n'est prévenu deux fois
   pour la même date ; chaque changement prévient de nouveau, même un retour à un réglage précédent. ⚠️ Un contact
   prévenu avant la mise en production de ce changement ne l'est pas de nouveau si le réglage change ensuite.
 - Les garde-fous habituels s'appliquent : contact bloqué, plafond horaire. Un parcours en cours ne bloque
@@ -3596,10 +3597,21 @@ scénario, comment importer des contacts.
 - **Ce qui ne retient pas la relance** : une réservation faite sans passer par un bouton de Messaging Me (lien tapé dans
   un texte, site, autre canal), que la carte Calendly compte comme ignorée ; une réservation chez un conseiller ou sur un
   type de rendez-vous que les comptes branchés ne couvrent pas.
+- **Dans la console** (2026-12-15, lot E du pilote, en production au déploiement qui le porte) : Scénario > Automation >
+  Autres propose « pas de rendez-vous Calendly après une invitation » dès qu'un compte Calendly est branché. On y choisit
+  le scénario d'invitation, son bloc (un modèle ou un message rapide, les seuls dont le bouton Calendly reconnaît le
+  contact ; ceux du brouillon aussi, et le message rapide qui porte un lien Calendly le dit), le délai (de 5 minutes à
+  30 jours, 24 heures proposées), puis le scénario de relance, qui doit être un autre que celui de l'invitation. Une
+  relance existante s'y modifie ; seulement renommée, son réglage ne repart pas, et une modification faite depuis par
+  Claude reste ; un bloc posé par Claude hors de la liste reste choisissable, l'écran dit pourquoi. Allumée, changer son
+  délai, son scénario ou son bloc dit ce que deviennent les invitations en attente : passée depuis moins d'une heure, la
+  relance part aussitôt, au-delà elle ne part plus. Une automation allumée qui devient relance, ou qui la quitte, le dit
+  aussi avant l'enregistrement.
+- **Ce que les relances ont décidé** : la carte Calendly (Tools > Intégrations) le montre sur sept jours (relancées,
+  écartées et pourquoi, suspendues et leur cause), puis jusqu'à vingt relances à regarder (suspendues, abandonnées, non
+  parties, restées sans issue), chacune avec le nom du contact et son numéro.
 - **Depuis Claude** : `create_automation` (type `calendly_sans_rdv` : le scénario et le bloc d'invitation, le délai),
-  allumée au oui d'un admin ; `get_calendly_state` dit, sur sept jours, ce que les relances ont décidé (parties, écartées
-  et pourquoi, suspendues et leur cause) et liste celles à regarder. La console montre l'automation et ne touche pas à son
-  réglage quand on l'enregistre ; elle ne la crée pas encore.
+  allumée au oui d'un admin ; `get_calendly_state` lit le même résumé que la carte, sur la même fenêtre.
 - **Le scénario d'invitation est retenu** (2026-12-07) : tant qu'une relance vise le scénario qui envoie l'invitation, sa
   suppression est refusée en nommant la relance, au lieu de l'éteindre sans un mot. Changer son délai ou son bloc
   d'invitation, ou la quitter, passe par le oui d'un admin, dont la page dit ce que deviennent les invitations en attente.

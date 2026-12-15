@@ -36,8 +36,10 @@ production depuis le 2026-12-07 : la migration 0350 par le run 47775842480 (relu
 deviennent les invitations en attente (plan `docs/superpowers/plans/2026-12-07-pilote-calendly-relance-au-oui.md`) ; lot D
 (`f72932b43`), les deux décisions de Julien du même jour : un rappel par date ET par réglage, et la reprise après une coupure
 dans la méthode du CSM, sans table d'état (plan `docs/superpowers/plans/2026-12-07-pilote-calendly-rappel-par-reglage.md`).
-Restent leurs essais réels, après l'essai 344 (354 à 357 dans `docs/prive/ESSAIS-REELS.md`, la reprise dans le 353). La
-suite du pilote : le formulaire de la console, le banc rejouable, puis une seconde source d'agenda.
+Restent leurs essais réels, après l'essai 344 (354 à 357 dans `docs/prive/ESSAIS-REELS.md`, la reprise dans le 353). Le
+lot E (plan `docs/superpowers/plans/2026-12-15-pilote-calendly-relance-console.md`) donne la relance à la console : son
+formulaire dans Automation, ses décisions sur la carte Calendly ; son essai réel est le 380. La suite du pilote : le besoin
+« agenda » qui propose la relance (à relire par Julien), le banc rejouable, puis une seconde source d'agenda.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 

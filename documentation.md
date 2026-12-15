@@ -4558,9 +4558,16 @@ Les rendez-vous pris sur Calendly remontent sur la fiche du contact et déclench
   faite depuis la décision l'écarte), ne relance pas une ligne qui n'est plus `publiee`, lance par `runAutomations`
   (marqueur d'occurrence = l'invitation, ni anti-rebond ni autre automation) et écrit l'issue (`relancee`, `non_partie`).
   Une automation dont le scénario de relance est son scénario d'invitation est refusée (route, MCP et oui). Claude la crée
-  (`create_automation`) et lit les décisions de sept jours (`get_calendly_state`, `follow_ups`, avec les publiées restées
-  sans issue un quart d'heure) ; la console la montre et ne renvoie pas son réglage à l'enregistrement
-  (`web/lib/declencheur-a-envoyer.ts`), sans la créer. La duplication d'un scénario ne la copie pas. 🔴 Elle RETIENT son
+  (`create_automation`), la console aussi (lot E : Scénario > Automation > Autres, blocs d'invitation proposés parmi les
+  modèles et messages rapides, `web/lib/relance-calendly.ts` ; les bornes du délai sont partagées avec le serveur,
+  `web/lib/partage/relance-calendly.ts`). À l'enregistrement d'une relance existante, la console ne renvoie son réglage que
+  s'il a changé (`web/lib/declencheur-a-envoyer.ts`), pour ne défaire ni une modification de Claude ni un simple renommage.
+  Les décisions de sept jours (`PgRelancesCalendlyStore.resume`, fenêtre `FENETRE_RESUME_MS`, avec les publiées restées
+  sans issue un quart d'heure) se lisent par `get_calendly_state` (`follow_ups`) et sur la carte Calendly : chaque réponse
+  de `/integrations/calendly` les porte (`relances`), lues au mieux (`null` quand la lecture échoue : ni la carte, ni le
+  menu de l'écran Automation, qui lit cette route, ne tombent). Les relances à regarder sont bornées à la même fenêtre (la
+  lecture reste sur l'index `(tenant_id, decide_le)`), et la carte nomme le contact par son nom et son numéro ; Claude ne
+  reçoit pas le numéro. La duplication d'un scénario ne la copie pas. 🔴 Elle RETIENT son
   scénario d'invitation (`UTILISATIONS`, `src/workflow/store.pg.ts`, l'identifiant de la configuration comparé en
   minuscules) : sa suppression est refusée en la nommant, et `get_scenario` la liste (`used_by`). Retirer le bloc
   d'invitation en publiant une nouvelle version l'éteint encore sans un mot.

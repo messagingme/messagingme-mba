@@ -527,12 +527,25 @@ www.messagingme.fr (hors du dépôt) le paragraphe du journal d'audit (adresse I
   (`support-ia-relais-humain`, `bulle-whatsapp-site-lovable`, `notifications-de-commande`, et l'anglais) ; la décision 7
   ne couvre que la démo Développeurs : à faire trancher par Julien.
 
+## 🟡 Pilote Calendly du CSM, lot E (la relance dans la console) : ce qui reste de la relecture (2026-12-15, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-15-pilote-calendly-relance-console.md`. Corrigés avant le commit : le lien vers la fiche
+(mort, remplacé par le nom et le numéro), les causes de « non partie », la phrase d'un rappel allumé qui change, le résumé
+lu au mieux et borné à sept jours, le changement de type d'une automation allumée vers ou depuis la relance, le bloc relu
+hors de la liste, le lien Calendly signalé et les titres en double, le délai vidé. Restent :
+- Contacts n'ouvre pas une fiche par son adresse : le lien `/contacts?c=<id>` de Sécurité > Consentement est mort
+  (`web/app/securite/consentement/page.tsx`, d'avant le lot). Lire `?c=` dans la page Contacts demande une lecture
+  d'une fiche par son identifiant, que la console n'a pas.
+- « Moins d'une heure » est écrit en dur dans les textes de l'écran : c'est la tolérance des rappels de date
+  (`AUTOMATION_DATE_TOLERANCE_MINUTES`, 60 par défaut). Une instance qui la change fait mentir l'écran.
+- L'écran Automation lit `/integrations/calendly` pour savoir si un compte est branché, et la route calcule chaque fois le
+  résumé des relances (borné à sept jours depuis le lot) : une lecture des seuls comptes suffirait à cet écran.
+- Un modèle ne dit pas s'il porte le bouton Calendly (son bouton vit chez Meta) : seul le message rapide est signalé.
+- `tests/http-integration-calendly.test.ts` ne vérifie le résumé que sur la lecture et le branchement : le faux magasin
+  fabrique des identifiants (`c1`) que les routes de relecture et de débranchement refusent.
+
 ## 🟡 Pilote Calendly du CSM, lot D (un rappel par date et par réglage) : ce qui reste de la relecture (2026-12-07, aucun rouge)
 
-- L'écran Automation ne prévient pas : modifier le délai, le côté ou le champ d'un rappel allumé, depuis la console,
-  envoie un message de plus à chaque contact déjà rappelé dont la date est à venir, sans un mot à l'écran (seule la page
-  du oui de Claude le compte). Une phrase dans l'aide du formulaire (`web/app/automations/page.tsx`), vouvoiement, et un
-  grep des e2e sur le texte.
 - Le marqueur ne garde que le DERNIER réglage : deux changements dans l'heure (A, puis B, puis retour à A) rappellent de
   nouveau sous A un contact déjà rappelé sous A. Les textes le disent ; garder la liste des réglages déjà partis pour une
   date (`<date>|R1|R2`, `dejaRappele` par appartenance, le claim refusant un réglage présent) le fermerait.
@@ -580,8 +593,8 @@ www.messagingme.fr (hors du dépôt) le paragraphe du journal d'audit (adresse I
   que Meta rapporte `failed` reste une invitation.
 - Le délai maximum (30 jours) plus la tolérance doit rester sous `NODE_EVENTS_ANONYMISATION_DAYS` (365 par défaut,
   réglable) : au-delà, la mesure de l'invitation est anonymisée avant son échéance et la relance ne part jamais.
-- Le formulaire de la console (scénario et bloc d'invitation, délai), la carte Calendly qui montre les décisions, et le
-  besoin « agenda » du catalogue du CSM qui propose la relance (`src/csm/besoins/agenda.ts`, à relire par Julien).
+- Le besoin « agenda » du catalogue du CSM qui propose la relance (`src/csm/besoins/agenda.ts`, à relire par Julien) ;
+  le formulaire de la console et les décisions sur la carte Calendly sont faits (lot E, 2026-12-15).
 - Une relance par contact et par automation : un contact relancé qui n'a jamais réservé ne l'est plus par la même
   automation, même réinvité des mois plus tard. Si un client veut relancer chaque campagne, une fenêtre est à décider.
 

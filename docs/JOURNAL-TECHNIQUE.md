@@ -5,6 +5,34 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : la relance Calendly se crée dans la console, et la carte dit ce qu'elle a décidé (pilote Calendly, lot E)
+
+Plan `docs/superpowers/plans/2026-12-15-pilote-calendly-relance-console.md`, sur « avance » de Julien après l'essai 372 :
+la suite du pilote écrite au `wip.md` commençait par le formulaire de la console. Jusqu'ici la relance des invités sans
+rendez-vous (`calendly_sans_rdv`, lots A à D) ne se créait que par Claude ; l'écran Automation la montrait sans la régler
+et ses décisions ne se lisaient que par `get_calendly_state`.
+
+- **Le formulaire** (Scénario > Automation > Autres) : le scénario d'invitation, son bloc (modèles et messages rapides,
+  publiés puis du brouillon, `web/lib/relance-calendly.ts`), le délai (bornes partagées avec le serveur,
+  `web/lib/partage/relance-calendly.ts`), le scénario de relance, refusé s'il est celui de l'invitation. Le réglage d'une
+  relance existante ne repart que s'il a changé (`declencheurAEnvoyer`, quatrième paramètre). Allumée, une automation
+  dont le réglage change, ou qui devient relance, ou qui la quitte, le dit avant l'enregistrement ; le rappel par date
+  aussi (le jaune du lot D).
+- **La carte Calendly** : chaque réponse de `/integrations/calendly` porte le résumé que lit `get_calendly_state`
+  (`FENETRE_RESUME_MS`, partagée), lu au mieux ; les relances à regarder sont bornées à la fenêtre et nomment le contact
+  par son nom et son numéro (Claude ne reçoit pas le numéro).
+- **Relecture** : aucun rouge, dix jaunes. Corrigés avant le commit : le lien vers une fiche, mort (la page Contacts ne lit
+  pas `?c=`), remplacé par le nom et le numéro ; le résumé qui, en panne, aurait fait tomber la carte et retiré les
+  déclencheurs Calendly du menu de l'écran Automation ; la lecture des relances à regarder, qui parcourait tout
+  l'historique de l'espace à chaque ouverture ; les causes de « non partie » ; la phrase d'un rappel allumé qui change,
+  fausse sur un « après » ; le changement de type d'une automation allumée vers ou depuis la relance ; le bloc relu hors
+  de la liste (nommé selon qu'il est d'un autre type ou disparu) ; le lien Calendly d'un message rapide signalé et les
+  titres en double distingués ; le délai vidé qui faisait clignoter l'avertissement. Le reste au `todo.md`.
+- **Preuves** : typecheck et lint des deux côtés, suites unitaires entières, auto-attaque, e2e des deux écrans ; la borne
+  et le numéro du résumé prouvés dans les deux sens sur le banc PGlite (`docs/prive/banc/`) ; chaque garde vue rouge sans
+  elle (mutations scriptées). Le guide public « Brancher Calendly » porte la relance dans son étape 4 (un paragraphe : une
+  étape de plus aurait exigé sa capture dans les deux langues).
+
 ## 2026-12-15 : la fenêtre de Meta sans retour, essais réels 377 et 379 passés
 
 Sur la SANDBOX (by5p57), par Julien, après le déploiement de `42075e3c7` : fenêtre fermée par la croix, l’encadré « Nous

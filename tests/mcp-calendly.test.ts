@@ -105,7 +105,8 @@ describe('get_calendly_state', () => {
         { etat: 'suspendue', motif: 'livraisons_en_retard', nombre: 1 },
       ],
       aRegarder: [{
-        automationId: 'a1', automationNom: 'Relance RDV', contactId: 'c1', contactNom: 'Léa', invitationLe: '2026-12-07T09:00:00.000Z',
+        automationId: 'a1', automationNom: 'Relance RDV', contactId: 'c1', contactNom: 'Léa', contactNumero: '+33612345678',
+        invitationLe: '2026-12-07T09:00:00.000Z',
         echeanceLe: '2026-12-08T09:00:00.000Z', etat: 'suspendue', motif: 'livraisons_en_retard', tentatives: 3, decideLe: '2026-12-08T09:05:00.000Z',
       }],
     });
@@ -117,6 +118,7 @@ describe('get_calendly_state', () => {
       { state: 'skipped', reason: 'booked_since_invitation', count: 9 },
       { state: 'suspended', reason: 'deliveries_delayed', count: 1 },
     ]);
+    // Le numéro que la carte de la console affiche (lot E) ne part pas chez Claude : la liste reste celle d'avant.
     expect(r.follow_ups.to_check).toEqual([{
       automation_id: 'a1', automation_name: 'Relance RDV', contact_id: 'c1', contact_name: 'Léa', invited_at: '2026-12-07T09:00:00.000Z',
       due_at: '2026-12-08T09:00:00.000Z', state: 'suspended', reason: 'deliveries_delayed', attempts: 3, decided_at: '2026-12-08T09:05:00.000Z',

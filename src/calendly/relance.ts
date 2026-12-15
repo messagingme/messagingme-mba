@@ -3,6 +3,7 @@ import type { AutomationRow } from '../automation/match';
 import type { ExecuteurSql } from '../queue/queue';
 import { texteDe } from '../lib/erreur';
 import type { RefusCalendly, AbonnementCalendly } from './api';
+import { RELANCE_DELAI_MAX_MINUTES, RELANCE_DELAI_MIN_MINUTES } from '../../web/lib/partage/relance-calendly';
 
 /**
  * LA RELANCE DES INVITÉS QUI N'ONT PAS RÉSERVÉ (pilote Calendly du CSM, lot A ; spec
@@ -23,10 +24,8 @@ import type { RefusCalendly, AbonnementCalendly } from './api';
  * décision et l'enfilement s'écrivent dans la MÊME transaction : une relance ne se perd jamais entre les deux.
  */
 
-/** Plancher du délai : une relance plus rapide qu'une réservation n'a pas de sens, et la grâce ne la couvrirait plus. */
-export const RELANCE_DELAI_MIN_MINUTES = 5;
-/** Plafond du délai : au-delà d'un mois, ce n'est plus une relance. */
-export const RELANCE_DELAI_MAX_MINUTES = 30 * 24 * 60;
+/** Les bornes du délai, partagées avec l'écran Automation qui les propose (lot E du pilote). */
+export { RELANCE_DELAI_MIN_MINUTES, RELANCE_DELAI_MAX_MINUTES };
 /**
  * Le temps laissé à une réservation de la dernière minute pour arriver de Calendly (quelques secondes d'habitude) : une
  * invitation n'est regardée que 2 minutes après son échéance.

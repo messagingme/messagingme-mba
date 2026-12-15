@@ -1,5 +1,6 @@
 import { UTM_MEDIUM, UTM_SOURCE } from '../links/utm';
 import { journaliser } from '../lib/journal';
+import { estLienCalendly } from '../../web/lib/partage/lien-calendly';
 
 /**
  * MARQUER UN LIEN DE RÉSERVATION CALENDLY (tâche 5 du plan `2026-12-04-integration-calendly.md`). L'identifiant de la
@@ -11,14 +12,8 @@ import { journaliser } from '../lib/journal';
  * propres UTM non plus. Et seulement les BOUTONS : un lien écrit dans le texte part tel quel (limite assumée de la spec).
  */
 
-/** Une page de réservation Calendly : `calendly.com` ou l'un de ses sous-domaines, jamais l'API. */
-export function estLienCalendly(url: string): boolean {
-  let u: URL;
-  try { u = new URL(url); } catch { return false; }
-  if (u.protocol !== 'https:') return false;
-  const hote = u.hostname.toLowerCase();
-  return (hote === 'calendly.com' || hote.endsWith('.calendly.com')) && hote !== 'api.calendly.com';
-}
+/** Une page de réservation Calendly : partagée avec l'écran Automation, qui signale le message rapide qui la porte. */
+export { estLienCalendly };
 
 /**
  * L'adresse avec la marque : `utm_content=<identifiant de la fiche>`, plus nos UTM quand l'adresse n'en porte aucun (la

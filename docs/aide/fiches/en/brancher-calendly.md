@@ -1,7 +1,7 @@
 ---
 description: Meetings booked on Calendly reach the contact record and start your automations: a personal token, then your link in a button.
 slug: connect-calendly
-traduit_de: a5209f
+traduit_de: b1098b
 ---
 # Connect Calendly
 
@@ -29,6 +29,10 @@ contact there. A link shared any other way is counted on the card, without being
 **4. Start your automations.** In Automations, choose "a Calendly meeting is booked", "… is rescheduled" or "… is
 canceled", then the scenario to start. It begins with a template, as the 24-hour window may be closed. For a reminder the
 day before, add an automation "a delay before or after a stored date" on "Date du RDV (Calendly)".
+
+To follow up with whoever has not booked after an invitation, choose "no Calendly meeting after an invitation": the
+scenario and the block that send your link, the delay, then the follow-up scenario, which begins with a template. The
+Calendly card then says what each follow-up decided.
 
 **Good to know.** The record holds "RDV pris (Calendly)", the date, the date in words ("lundi 7 décembre à 14 h"), the
 host, the meeting type and its identifier, to use in your templates and scenarios. A reschedule changes the date without

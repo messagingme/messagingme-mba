@@ -7,9 +7,14 @@ import { useLocale, useT } from '@/lib/i18n';
 import { dateHeure } from '@/lib/day';
 import {
   listAutomations, createAutomation, updateAutomation, deleteAutomation, listWorkflows, listHubspotDealStages,
-  listUserFields, estEnLigne,
+  listUserFields, estEnLigne, getWorkflow,
   type Automation, type AutomationTriggerKind, type WorkflowSummary, type HubspotDealPipeline, type UserFieldDef,
 } from '@/lib/api';
+import {
+  RELANCE_PAR_DEFAUT, blocsDInvitation, configDeRelance, delaiDeRelanceValide, idsDuScenario, memeRelance, reglageDeRelance,
+  type BlocDInvitation, type ReglageRelance, type UniteRelance,
+} from '@/lib/relance-calendly';
+import { RELANCE_DELAI_MAX_MINUTES, RELANCE_DELAI_MIN_MINUTES } from '@/lib/partage/relance-calendly';
 import { listActionsAgent, type ActionAgentMenu } from '@/lib/api/integrations';
 import { lireCalendly } from '@/lib/api-calendly';
 import { estDeclencheurCalendly } from '@/lib/partage/automations';
@@ -130,6 +135,29 @@ function AutomationsInner({ session }: { session: Session }) {
   }, [session.tenantId]);
   // La case « J'atteste avoir l'accord marketing… » (décisions 6 et B du 2026-11-02) : le serveur pose qui et quand.
   const [accordMarketing, setAccordMarketing] = useState(false);
+  // La relance de qui n'a pas réservé (pilote Calendly du CSM, lot E) : le scénario et le bloc d'invitation, le délai. Les
+  // blocs se lisent dans le scénario choisi (version publiée, puis brouillon), à chaque changement de scénario.
+  const [relance, setRelance] = useState<ReglageRelance>(RELANCE_PAR_DEFAUT);
+  const [blocsInvitation, setBlocsInvitation] = useState<{ etat: 'idle' | 'chargement' | 'ok' | 'erreur'; blocs: BlocDInvitation[]; ids: string[] }>({ etat: 'idle', blocs: [], ids: [] });
+  useEffect(() => {
+    if (triggerKind !== 'calendly_sans_rdv' || relance.invitationWorkflowId === '') {
+      setBlocsInvitation({ etat: 'idle', blocs: [], ids: [] });
+      return;
+    }
+    let vivant = true;
+    setBlocsInvitation({ etat: 'chargement', blocs: [], ids: [] });
+    getWorkflow(session.tenantId, relance.invitationWorkflowId)
+      .then((r) => {
+        if (!vivant) return;
+        setBlocsInvitation({
+          etat: 'ok',
+          blocs: blocsDInvitation(r.workflow.graph, r.workflow.draftGraph, locale),
+          ids: idsDuScenario(r.workflow.graph, r.workflow.draftGraph),
+        });
+      })
+      .catch(() => { if (vivant) setBlocsInvitation({ etat: 'erreur', blocs: [], ids: [] }); });
+    return () => { vivant = false; };
+  }, [triggerKind, relance.invitationWorkflowId, session.tenantId, locale]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -208,9 +236,9 @@ function AutomationsInner({ session }: { session: Session }) {
     if (triggerKind === 'analyse_devient') return devient ? { cle: devient.key, op: devient.op, valeur: devient.value } : {};
     if (triggerKind === 'avant_date') return { fieldKey: dateField, delai, unite, sens: sensDate };
     if (triggerKind === 'agent_action') return { actionId };
-    // La relance Calendly (pilote Calendly du CSM, lot A) se règle par Claude : l'écran GARDE son réglage tel quel. Le
-    // renvoyer vide l'effacerait, et la route le refuserait (400) : jamais d'automation silencieusement cassée.
-    if (triggerKind === 'calendly_sans_rdv') return enEdition?.triggerKind === 'calendly_sans_rdv' ? enEdition.triggerConfig : {};
+    // La relance Calendly (lot E du pilote) : les quatre clés que la route juge. Sur une relance existante au réglage
+    // inchangé, rien ne repart (`declencheurAEnvoyer`).
+    if (triggerKind === 'calendly_sans_rdv') return configDeRelance(relance);
     if (triggerKind === 'hubspot_deal_stage') {
       const [pipelineId = '', stageId = ''] = dealStageKey.split('::');
       return { pipelineId, stageId, ...(etapeChoisie ? { stageLabel: etapeChoisie.label } : {}) };
@@ -228,7 +256,7 @@ function AutomationsInner({ session }: { session: Session }) {
     setMode('contains'); setSentiment('negatif'); setUnresolvedOnly(false); setTriggerKind('keyword'); setAdId('');
     setFiltreDevient(null); setFiltresAnalyse([]); setAntiRebond(null);
     setDateField(''); setDelai(2); setUnite('heures'); setSensDate('avant'); setActionId('');
-    setAccordMarketing(false);
+    setAccordMarketing(false); setRelance(RELANCE_PAR_DEFAUT);
   }
 
   /**
@@ -271,9 +299,39 @@ function AutomationsInner({ session }: { session: Session }) {
     }
     if (a.triggerKind === 'hubspot_deal_stage') setDealStageKey(`${texte(c.pipelineId)}::${texte(c.stageId)}`);
     if (a.triggerKind === 'agent_action') setActionId(texte(c.actionId));
+    if (a.triggerKind === 'calendly_sans_rdv') setRelance(reglageDeRelance(c));
     // Le formulaire vit en haut de l'écran : une ligne cliquée plus bas le laisserait hors de vue.
     requestAnimationFrame(() => formulaire.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
+
+  // La relance relue à l'ouverture : son réglage ne repart que s'il a changé (`declencheurAEnvoyer`), et une relance allumée
+  // qui change prévient de ce que deviennent les invitations en attente.
+  const relanceLue = enEdition?.triggerKind === 'calendly_sans_rdv' ? reglageDeRelance(enEdition.triggerConfig) : null;
+  const relanceChangee = relanceLue !== null && triggerKind === 'calendly_sans_rdv'
+    && delaiDeRelanceValide(relance.delai, relance.unite) && !memeRelance(relance, relanceLue);
+  // Une automation qui DEVIENT relance, ou qui la QUITTE (relecture du lot E) : allumée, ce changement agit dès
+  // l'enregistrement sur des invitations qu'on ne voit pas, l'écran le dit.
+  const devientRelance = enEdition !== null && enEdition.triggerKind !== 'calendly_sans_rdv' && triggerKind === 'calendly_sans_rdv';
+  const quitteRelance = enEdition?.triggerKind === 'calendly_sans_rdv' && triggerKind !== 'calendly_sans_rdv';
+  // 🔴 La route refuse une relance qui part par son propre scénario d'invitation (chaque relance serait une invitation de
+  // plus, relancée sans fin) : l'écran le dit avant l'envoi.
+  const relanceSurSonInvitation = triggerKind === 'calendly_sans_rdv' && workflowId !== ''
+    && workflowId.toLowerCase() === relance.invitationWorkflowId.toLowerCase();
+  const delaiRelanceValide = delaiDeRelanceValide(relance.delai, relance.unite);
+  // Le bloc RELU d'une relance existante, quand la liste ne le propose pas : il reste choisissable même après qu'on en a
+  // choisi un autre, et l'écran dit pourquoi il n'y est pas (un bloc d'un autre type posé par Claude, ou un bloc disparu du
+  // scénario, dont la relance ne repartira plus).
+  const blocLu = relanceLue !== null && relanceLue.invitationWorkflowId.toLowerCase() === relance.invitationWorkflowId.toLowerCase()
+    ? relanceLue.invitationNodeId : '';
+  const blocLuHorsListe = blocLu !== '' && !blocsInvitation.blocs.some((b) => b.id === blocLu);
+  const blocLuDisparu = blocLuHorsListe && blocsInvitation.etat === 'ok' && !blocsInvitation.ids.includes(blocLu);
+  // Un rappel allumé dont le délai, le côté ou le champ change rappelle de nouveau les contacts déjà rappelés (lot D).
+  const enMinutes = (d: unknown, u: unknown): number => (typeof d === 'number' ? d : Number.NaN) * (u === 'minutes' ? 1 : u === 'jours' ? 24 * 60 : 60);
+  const rappelChange = enEdition?.triggerKind === 'avant_date' && triggerKind === 'avant_date' && (
+    enEdition.triggerConfig.fieldKey !== dateField
+    || (enEdition.triggerConfig.sens === 'apres' ? 'apres' : 'avant') !== sensDate
+    || enMinutes(enEdition.triggerConfig.delai, enEdition.triggerConfig.unite) !== enMinutes(delai, unite)
+  );
 
   async function submit() {
     setBusy(true);
@@ -284,7 +342,7 @@ function AutomationsInner({ session }: { session: Session }) {
         // (`declencheurAEnvoyer`) ; l'état allumé ou éteint ne bouge pas.
         await updateAutomation(session.tenantId, enEdition.id, {
           name: name.trim(),
-          ...declencheurAEnvoyer(enEdition.triggerKind, triggerKind, configDuDeclencheur),
+          ...declencheurAEnvoyer(enEdition.triggerKind, triggerKind, configDuDeclencheur, relanceChangee),
           workflowId,
           ...(triggerKind !== 'avant_date' && triggerKind !== 'calendly_sans_rdv' ? { cooldownSeconds: antiRebond } : {}),
           // Cochée sur une automation déjà attestée, le serveur garde le tampon d'origine.
@@ -298,7 +356,8 @@ function AutomationsInner({ session }: { session: Session }) {
           workflowId,
           accordMarketing,
           enabled: false, // jamais active à la création : on l'allume explicitement après relecture
-          ...(antiRebond !== null && triggerKind !== 'avant_date' ? { cooldownSeconds: antiRebond } : {}),
+          // Ni « avant une date » ni la relance n'ont d'anti-rebond : leur unicité tient à l'occurrence (`runner.ts`).
+          ...(antiRebond !== null && triggerKind !== 'avant_date' && triggerKind !== 'calendly_sans_rdv' ? { cooldownSeconds: antiRebond } : {}),
         });
       }
       reinitialiser();
@@ -409,7 +468,10 @@ function AutomationsInner({ session }: { session: Session }) {
     && (triggerKind !== 'avant_date' || (dateField !== '' && Number.isInteger(delai) && delai > 0))
     && (triggerKind !== 'analyse_devient' || devient !== null)
     // L'action doit exister : un identifiant d'action supprimée passerait la forme et ne partirait jamais.
-    && (triggerKind !== 'agent_action' || actionsAgent.some((x) => x.id === actionId));
+    && (triggerKind !== 'agent_action' || actionsAgent.some((x) => x.id === actionId))
+    && (triggerKind !== 'calendly_sans_rdv' || (
+      relance.invitationWorkflowId !== '' && relance.invitationNodeId !== '' && delaiRelanceValide && !relanceSurSonInvitation
+    ));
 
   return (
     <div className="space-y-5 p-4">
@@ -472,8 +534,8 @@ function AutomationsInner({ session }: { session: Session }) {
                   <option value="calendly_rdv_annule">{t('un rendez-vous Calendly est annulé', 'a Calendly meeting is canceled')}</option>
                 </>
               )}
-              {/* La relance Calendly (lot A du pilote) se crée par Claude pour l'instant : l'écran la montre et garde son réglage. */}
-              {enEdition?.triggerKind === 'calendly_sans_rdv' && (
+              {/* La relance de qui n'a pas réservé (lot E du pilote) : offerte comme les trois autres, et toujours à une automation qui l'a déjà. */}
+              {(calendlyBranche || triggerKind === 'calendly_sans_rdv') && (
                 <option value="calendly_sans_rdv">{t('pas de rendez-vous Calendly après une invitation', 'no Calendly meeting after an invitation')}</option>
               )}
               {/* Offert dès qu'un agent IA porte une action (et toujours pour une automation qui en a déjà une). */}
@@ -552,13 +614,103 @@ function AutomationsInner({ session }: { session: Session }) {
               </p>
             </div>
           )}
+          {/* LA RELANCE DE QUI N'A PAS RÉSERVÉ (pilote Calendly du CSM, lot E) : le scénario et le bloc d'invitation, puis le
+              délai. La route juge le même réglage (`raisonConfigRelance`, `validateTriggerReferences`) ; l'écran l'annonce. */}
           {triggerKind === 'calendly_sans_rdv' && (
-            <p className="mt-1 text-xs text-ink-500" data-testid="config-relance-calendly">
-              {t(
-                'Ce déclencheur se règle avec Claude (le scénario et le bloc d’invitation, le délai) : cet écran garde son réglage tel quel. L’agenda est relu juste avant chaque relance, et un état inconnu la suspend.',
-                'This trigger is set with Claude (the invitation scenario and block, the delay): this screen keeps its settings as they are. The calendar is read again just before each follow-up, and an unknown state suspends it.',
-              )}
-            </p>
+            <div data-testid="config-relance-calendly" className="space-y-3">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-ink-900">{t('Le scénario qui envoie l’invitation', 'The scenario that sends the invitation')}</label>
+                <select
+                  value={relance.invitationWorkflowId}
+                  onChange={(e) => setRelance({ ...relance, invitationWorkflowId: e.target.value, invitationNodeId: '' })}
+                  data-testid="relance-invitation-scenario" className={inputCls}
+                >
+                  <option value="">{t('Choisir un scénario…', 'Choose a scenario…')}</option>
+                  {relance.invitationWorkflowId !== '' && !workflows.some((w) => w.id === relance.invitationWorkflowId) && (
+                    <option value={relance.invitationWorkflowId} disabled>{t('Scénario supprimé', 'Deleted scenario')}</option>
+                  )}
+                  {workflows.map((w) => (
+                    <option key={w.id} value={w.id}>{estEnLigne(w) ? w.name : `${w.name} (${t('non publié', 'not published')})`}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-ink-900">{t('Son bloc qui envoie le bouton Calendly', 'Its block that sends the Calendly button')}</label>
+                {relance.invitationWorkflowId === '' ? (
+                  <p className="text-xs text-ink-500">{t('Choisissez d’abord le scénario.', 'Choose the scenario first.')}</p>
+                ) : blocsInvitation.etat === 'chargement' || blocsInvitation.etat === 'idle' ? (
+                  <p className="text-xs text-ink-500">{t('Lecture des blocs du scénario…', 'Reading the scenario’s blocks…')}</p>
+                ) : blocsInvitation.etat === 'erreur' ? (
+                  <p className="text-xs text-danger-700" data-testid="relance-blocs-erreur">
+                    {t('Les blocs n’ont pas pu être lus. Réessayez dans un instant.', 'The blocks could not be read. Try again shortly.')}
+                  </p>
+                ) : (
+                  <select
+                    value={relance.invitationNodeId}
+                    onChange={(e) => setRelance({ ...relance, invitationNodeId: e.target.value })}
+                    data-testid="relance-invitation-bloc" className={inputCls}
+                  >
+                    <option value="">{t('Choisir un bloc…', 'Choose a block…')}</option>
+                    {blocLuHorsListe && (
+                      <option value={blocLu} data-testid="relance-bloc-lu">
+                        {blocLuDisparu
+                          ? t('Le bloc actuel (absent du scénario : la relance ne repart plus, choisissez-en un autre)', 'The current block (gone from the scenario: the follow-up no longer runs, choose another one)')
+                          : t('Le bloc actuel (ni modèle ni message rapide : son bouton ne reconnaît pas le contact)', 'The current block (neither a template nor a quick message: its button does not identify the contact)')}
+                      </option>
+                    )}
+                    {blocsInvitation.blocs.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {[
+                          b.titre,
+                          b.calendly === true ? t('lien Calendly', 'Calendly link') : null,
+                          b.brouillon ? t('brouillon', 'draft') : null,
+                        ].filter((x): x is string => x !== null).join(' · ')}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {blocsInvitation.etat === 'ok' && blocsInvitation.blocs.length === 0 && (
+                  <p className="mt-1 text-xs text-alerte-700" data-testid="relance-aucun-bloc">
+                    {t(
+                      'Ce scénario n’envoie ni modèle ni message rapide : choisissez celui qui envoie le bouton Calendly.',
+                      'This scenario sends neither a template nor a quick message: choose the one that sends the Calendly button.',
+                    )}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-ink-900">{t('Sans rendez-vous au bout de', 'Without a meeting after')}</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="number" min={1} value={Number.isNaN(relance.delai) ? '' : relance.delai}
+                    onChange={(e) => setRelance({ ...relance, delai: Number.parseInt(e.target.value, 10) })}
+                    className={`${inputCls} w-24`} data-testid="relance-delai"
+                  />
+                  <select
+                    value={relance.unite} onChange={(e) => setRelance({ ...relance, unite: e.target.value as UniteRelance })}
+                    className={`${inputCls} w-40`} data-testid="relance-unite"
+                  >
+                    <option value="minutes">{t('minutes', 'minutes')}</option>
+                    <option value="heures">{t('heures', 'hours')}</option>
+                    <option value="jours">{t('jours', 'days')}</option>
+                  </select>
+                </div>
+                {!delaiRelanceValide && (
+                  <p className="mt-1 text-xs text-danger-700" data-testid="relance-delai-hors-bornes">
+                    {t(
+                      `Un délai de ${RELANCE_DELAI_MIN_MINUTES} minutes à ${RELANCE_DELAI_MAX_MINUTES / (24 * 60)} jours.`,
+                      `A delay from ${RELANCE_DELAI_MIN_MINUTES} minutes to ${RELANCE_DELAI_MAX_MINUTES / (24 * 60)} days.`,
+                    )}
+                  </p>
+                )}
+              </div>
+              <p className="text-xs text-ink-500">
+                {t(
+                  'Le scénario choisi plus bas part pour chaque contact qui a reçu ce bloc et n’a pas pris de rendez-vous Calendly dans ce délai : une fois par contact, tant qu’il n’a pas réservé depuis. Seules comptent les invitations envoyées après la création de cette automation, et les réservations faites depuis le bouton du message (une réservation faite ailleurs n’est pas vue). L’agenda est relu juste avant chaque relance : s’il n’est pas sûr, la relance attend, et la carte Calendly (Tools > Intégrations) dit pourquoi. Le contact n’a pas écrit : le scénario de relance doit commencer par un envoi de template.',
+                  'The scenario chosen below runs for each contact who received this block and has not booked a Calendly meeting within this delay: once per contact, as long as they have not booked since. Only invitations sent after this automation was created count, and only bookings made from the message button (a booking made elsewhere is not seen). The calendar is read again just before each follow-up: if it is not reliable, the follow-up waits, and the Calendly card (Tools > Integrations) says why. The contact has not written: the follow-up scenario must start with a template send.',
+                )}
+              </p>
+            </div>
           )}
           {triggerKind === 'avant_date' && (
             <div data-testid="config-avant-date">
@@ -762,6 +914,14 @@ function AutomationsInner({ session }: { session: Session }) {
                 ))}
               </select>
             )}
+            {relanceSurSonInvitation && (
+              <p className="mt-1 text-xs text-danger-700" data-testid="relance-meme-scenario">
+                {t(
+                  'Choisissez un autre scénario que celui de l’invitation : chaque relance serait une invitation de plus, relancée sans fin.',
+                  'Choose another scenario than the invitation’s: each follow-up would be one more invitation, followed up endlessly.',
+                )}
+              </p>
+            )}
           </div>
           {/* Le délai de relance d'un même contact : réglable ici, et plus seulement par l'API (décision 13). Pas pour
               « avant une date », dont l'unicité tient à l'occurrence de la date, pas à un délai. */}
@@ -780,6 +940,40 @@ function AutomationsInner({ session }: { session: Session }) {
                 )}
               </select>
             </div>
+          )}
+          {/* Une automation ALLUMÉE dont le réglage change (lot E ; jaune du lot D pour les rappels) : ce que deviennent les
+              contacts déjà rappelés, ou les invitations en attente. */}
+          {enEdition?.enabled && rappelChange && (
+            <p className="rounded-controle border border-alerte-300 bg-alerte-50 px-2.5 py-2 text-xs leading-snug text-alerte-800" data-testid="automation-rappel-change">
+              {t(
+                'Cette automation est active : avec un autre délai, un autre côté ou un autre champ, les contacts déjà rappelés le sont de nouveau à la nouvelle heure, sauf si elle est passée depuis plus d’une heure.',
+                'This automation is enabled: with another delay, side or field, the contacts already reminded are reminded again at the new time, unless it passed more than an hour ago.',
+              )}
+            </p>
+          )}
+          {enEdition?.enabled && relanceChangee && (
+            <p className="rounded-controle border border-alerte-300 bg-alerte-50 px-2.5 py-2 text-xs leading-snug text-alerte-800" data-testid="automation-relance-change">
+              {t(
+                'Cette automation est active : les invitations encore sans décision (celles du bloc choisi, envoyées depuis la création de l’automation) prennent l’échéance du nouveau réglage. Passée depuis moins d’une heure, la relance part aussitôt ; depuis plus longtemps, elle ne part plus. Un contact déjà relancé par cette automation ne l’est pas une seconde fois.',
+                'This automation is enabled: invitations still without a decision (those of the chosen block, sent since the automation was created) take the due time of the new setting. Past by less than an hour, the follow-up goes right away; past by longer, it no longer goes. A contact already followed up by this automation is not followed up a second time.',
+              )}
+            </p>
+          )}
+          {enEdition?.enabled && devientRelance && (
+            <p className="rounded-controle border border-alerte-300 bg-alerte-50 px-2.5 py-2 text-xs leading-snug text-alerte-800" data-testid="automation-devient-relance">
+              {t(
+                'Cette automation est active : devenue relance, elle relance dès l’enregistrement les invitations du bloc choisi envoyées depuis sa création, celles dont l’échéance est passée depuis moins d’une heure aussitôt.',
+                'This automation is enabled: once a follow-up, it follows up from the moment you save on the invitations of the chosen block sent since it was created, right away for those whose due time passed less than an hour ago.',
+              )}
+            </p>
+          )}
+          {enEdition?.enabled && quitteRelance && (
+            <p className="rounded-controle border border-alerte-300 bg-alerte-50 px-2.5 py-2 text-xs leading-snug text-alerte-800" data-testid="automation-quitte-relance">
+              {t(
+                'Cette automation est active : elle ne relancera plus, et les invitations encore sans décision resteront sans relance.',
+                'This automation is enabled: it will no longer follow up, and invitations still without a decision will get no follow-up.',
+              )}
+            </p>
           )}
           {enEdition?.avertissementFenetre && (
             <p className="rounded-controle border border-alerte-300 bg-alerte-50 px-2.5 py-2 text-xs leading-snug text-alerte-800" data-testid="automation-form-fenetre">

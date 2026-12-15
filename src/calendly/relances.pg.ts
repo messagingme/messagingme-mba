@@ -27,6 +27,8 @@ export interface RelanceARegarder {
   automationNom: string;
   contactId: string | null;
   contactNom: string | null;
+  /** Son numéro, pour le retrouver dans Contacts quand il n'a pas de nom (la carte Calendly l'affiche). */
+  contactNumero: string | null;
   invitationLe: string;
   echeanceLe: string;
   etat: EtatRelance;
@@ -35,9 +37,20 @@ export interface RelanceARegarder {
   decideLe: string;
 }
 
+/**
+ * La fenêtre du résumé : les décisions des sept derniers jours. La carte Calendly de la console et `get_calendly_state`
+ * la partagent, pour dire les mêmes chiffres.
+ */
+export const FENETRE_RESUME_MS = 7 * 86_400_000;
+
 export interface ResumeRelances {
   /** Les décisions des sept derniers jours, par état et par motif. */
   parEtat: Array<{ etat: EtatRelance; motif: string | null; nombre: number }>;
+  /**
+   * Les vingt plus récentes à regarder, décidées dans la même fenêtre : bornée par date, la lecture parcourt l'index
+   * `(tenant_id, decide_le)` sur la fenêtre seule, et non tout l'historique de l'espace (elle tourne à chaque ouverture de
+   * la carte et de l'écran Automation, lot E). Une suspendue n'a jamais plus d'un jour : elle est abandonnée au-delà.
+   */
   aRegarder: RelanceARegarder[];
 }
 
@@ -253,24 +266,27 @@ export class PgRelancesCalendlyStore {
       [tenantId, depuis],
     );
     const aRegarder = await this.pool.query<{
-      automation_id: string; automation_nom: string; contact_id: string | null; contact_nom: string | null; invitation_le: Date;
+      automation_id: string; automation_nom: string; contact_id: string | null; contact_nom: string | null; contact_numero: string | null;
+      invitation_le: Date;
       echeance_le: Date; etat: EtatRelance; motif: string | null; tentatives: number; decide_le: Date;
     }>(
-      `select r.automation_id, a.name as automation_nom, r.contact_id, c.profile_name as contact_nom, r.invitation_le,
+      `select r.automation_id, a.name as automation_nom, r.contact_id, c.profile_name as contact_nom, c.phone_e164 as contact_numero,
+              r.invitation_le,
               r.echeance_le, r.etat, r.motif, r.tentatives, r.decide_le
          from calendly_relances r
          join automations a on a.id = r.automation_id and a.tenant_id = r.tenant_id
          left join contacts c on c.id = r.contact_id and c.tenant_id = r.tenant_id and c.deleted_at is null
-        where r.tenant_id = $1
+        where r.tenant_id = $1 and r.decide_le >= $2
           and (r.etat in ('suspendue', 'abandonnee', 'non_partie') or (r.etat = 'publiee' and r.decide_le < now() - interval '15 minutes'))
         order by r.decide_le desc
         limit 20`,
-      [tenantId],
+      [tenantId, depuis],
     );
     return {
       parEtat: parEtat.rows,
       aRegarder: aRegarder.rows.map((l) => ({
         automationId: l.automation_id, automationNom: l.automation_nom, contactId: l.contact_id, contactNom: l.contact_nom,
+        contactNumero: l.contact_numero,
         invitationLe: l.invitation_le.toISOString(), echeanceLe: l.echeance_le.toISOString(), etat: l.etat, motif: l.motif,
         tentatives: l.tentatives, decideLe: l.decide_le.toISOString(),
       })),

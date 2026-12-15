@@ -5,6 +5,7 @@ import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { IntegrationCalendlyRouteDeps } from '../src/http/integration-calendly';
 import { BASE, MAINTENANT, fauxCalendly, magasinEnMemoire } from './calendly-faux';
+import { FENETRE_RESUME_MS, type ResumeRelances } from '../src/calendly/relances.pg';
 
 /**
  * Les routes de Tools > Intégrations > Calendly (tâche 3 du plan `2026-12-04-integration-calendly.md`), montées par le
@@ -21,11 +22,17 @@ const noUsers: UserAuthStore = { findIdentity: async (): Promise<EmailIdentity |
 const en = (jeton: string) => ({ headers: { 'content-type': 'application/json', authorization: `Bearer ${jeton}` } });
 const URL_T1 = '/tenants/t1/integrations/calendly';
 const AUTRE_COMPTE = '0f9a1c2e-0000-4000-8000-000000000001';
+/** Le résumé que rend le faux magasin des relances : la route le recopie tel quel. */
+const RESUME: ResumeRelances = {
+  parEtat: [{ etat: 'relancee', motif: null, nombre: 2 }, { etat: 'suspendue', motif: 'jeton_refuse', nombre: 1 }],
+  aRegarder: [],
+};
 
-function monter(chiffrementPret = true) {
+function monter(chiffrementPret = true, resumeEnPanne = false) {
   const cal = fauxCalendly();
   const mem = magasinEnMemoire();
   const audit: { action: string; cible: unknown; detail: unknown }[] = [];
+  const resumes: { tenant: string; depuis: Date }[] = [];
   const deps: IntegrationCalendlyRouteDeps = {
     chiffrementPret,
     branchement: {
@@ -38,9 +45,16 @@ function monter(chiffrementPret = true) {
       maintenant: () => MAINTENANT,
     },
     audit: async (_t, _acteur, action, cible, detail) => { audit.push({ action, cible, detail }); },
+    relances: {
+      resume: async (tenant, depuis) => {
+        resumes.push({ tenant, depuis });
+        if (resumeEnPanne) throw new Error('base lente');
+        return RESUME;
+      },
+    },
   };
   const app = buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, integrationCalendly: deps });
-  return { app, audit, cal, mem };
+  return { app, audit, cal, mem, resumes };
 }
 
 describe('Tools > Intégrations > Calendly', () => {
@@ -49,7 +63,30 @@ describe('Tools > Intégrations > Calendly', () => {
     expect((await app.inject({ method: 'GET', url: URL_T1, ...en(agent) })).statusCode).toBe(403);
     const r = await app.inject({ method: 'GET', url: URL_T1, ...en(admin) });
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toEqual({ disponible: true, comptes: [] });
+    expect(r.json()).toEqual({ disponible: true, comptes: [], relances: RESUME });
+  });
+
+  it('le résumé des relances est celui de l’espace de la session, sur sept jours, et un geste le rend aussi', async () => {
+    const { app, resumes } = monter();
+    await app.inject({ method: 'GET', url: URL_T1, ...en(admin) });
+    expect(resumes).toEqual([{ tenant: 't1', depuis: new Date(MAINTENANT.getTime() - FENETRE_RESUME_MS) }]);
+    const branche = await app.inject({ method: 'POST', url: URL_T1, ...en(admin), payload: { jeton: 'jeton' } });
+    expect(branche.statusCode).toBe(200);
+    expect(branche.json().relances).toEqual(RESUME);
+    // Relire et débrancher répondent par le même `repondre` : le faux magasin ne fabrique pas d'identifiant au format
+    // que leurs routes exigent (`c1`, gardé par `calendly-branchement.test.ts`), le branchement les représente.
+  });
+
+  it('🔴 un résumé illisible ne fait tomber ni la carte, ni un branchement réussi : la réponse dit seulement « rien »', async () => {
+    const { app, audit } = monter(true, true);
+    const lu = await app.inject({ method: 'GET', url: URL_T1, ...en(admin) });
+    expect(lu.statusCode).toBe(200);
+    expect(lu.json()).toEqual({ disponible: true, comptes: [], relances: null });
+    const branche = await app.inject({ method: 'POST', url: URL_T1, ...en(admin), payload: { jeton: 'jeton' } });
+    expect(branche.statusCode).toBe(200);
+    expect(branche.json().comptes).toHaveLength(1);
+    expect(branche.json().relances).toBeNull();
+    expect(audit.map((a) => a.action)).toEqual(['integration.modifiee']);
   });
 
   it('🔴 brancher : le compte apparaît, le jeton ne revient jamais, l’audit ne le porte pas', async () => {

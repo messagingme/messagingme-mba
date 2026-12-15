@@ -40,6 +40,10 @@ reçoit de quoi reconnaître le contact. Un lien partagé autrement est compté 
 un rappel la veille, ajoutez une automation « un délai avant ou après une date enregistrée » sur « Date du RDV
 (Calendly) ».
 
+Pour relancer qui n'a pas réservé après une invitation, choisissez « pas de rendez-vous Calendly après une invitation » :
+le scénario et le bloc qui envoient votre lien, le délai, puis le scénario de relance, qui commence par un modèle. La carte
+Calendly dit ensuite ce que chaque relance a décidé.
+
 **Bon à savoir.** La fiche porte « RDV pris (Calendly) », la date, la date en clair (« lundi 7 décembre à 14 h »), le
 conseiller, le type de rendez-vous et son identifiant, à utiliser dans vos modèles et vos scénarios. Un déplacement change
 la date sans repasser par « Non » ; une annulation remet « Non ». « Relire l'historique » relit un compte jusqu'à un an en

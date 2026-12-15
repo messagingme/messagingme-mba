@@ -259,7 +259,7 @@ describe.skipIf(!url)('les relances Calendly en base', () => {
     ]));
     expect(r.aRegarder.some((l) => l.motif === 'a_reserve')).toBe(false);
     expect(r.aRegarder.find((l) => l.motif === 'livraisons_en_retard')).toMatchObject({
-      automationId: auto, automationNom: 'Relance RDV', contactId: fiche, contactNom: 'Léa', etat: 'suspendue',
+      automationId: auto, automationNom: 'Relance RDV', contactId: fiche, contactNom: 'Léa', contactNumero: '+33600000881', etat: 'suspendue',
     });
     expect((await m.resume(t2, new Date(0))).parEtat).toEqual([]);
     // Une publiée restée sans issue depuis un quart d'heure (son job a échoué) se liste ; une récente, non.
@@ -268,6 +268,15 @@ describe.skipIf(!url)('les relances Calendly en base', () => {
     expect((await m.resume(t1, new Date(0))).aRegarder.some((l) => l.etat === 'publiee')).toBe(false);
     await pool.query(`update calendly_relances set decide_le = now() - interval '20 minutes' where invitation_id = $1`, [c]);
     expect((await m.resume(t1, new Date(0))).aRegarder.some((l) => l.etat === 'publiee')).toBe(true);
+  });
+
+  it('🔴 les relances à regarder sont bornées à la fenêtre du résumé (lot E : la lecture tourne à chaque ouverture de la carte)', async () => {
+    const d = await mesure(t1, wfInvit, 'invit', '33600000881', il(30));
+    await m.ecrireDecision(t1, auto, { id: d, waId: '33600000881', le: il(30) }, il(6), fiche, { etat: 'suspendue', motif: 'jeton_refuse' });
+    await pool.query(`update calendly_relances set decide_le = now() - interval '8 days' where invitation_id = $1`, [d]);
+    const elle = (l: { invitationLe: string; motif: string | null }) => l.invitationLe === il(30).toISOString() && l.motif === 'jeton_refuse';
+    expect((await m.resume(t1, new Date(Date.now() - 7 * 24 * H))).aRegarder.some(elle)).toBe(false);
+    expect((await m.resume(t1, new Date(0))).aRegarder.some(elle)).toBe(true);
   });
 
   it('🔴 le compte en base des invitations en attente (lot C) : la parité avec le modèle en mémoire, ses bornes, et rien hors du bloc, de l’espace, de la création, ni décidé par elle', async () => {

@@ -4299,6 +4299,8 @@ async function main(): Promise<void> {
         dechiffrer: (chiffre) => decryptSecret(chiffre, config.ENCRYPTION_KEY),
         baseApi: config.PUBLIC_API_URL,
       },
+      // La carte montre ce que les relances ont décidé (lot E du pilote) : le magasin ENTIER, ses méthodes lisent `this`.
+      relances: relancesCalendly,
       chiffrementPret,
       audit: auditSink,
     },

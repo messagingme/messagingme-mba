@@ -36,10 +36,36 @@ export interface CompteCalendlyVue {
   dernierIgnoreLe: string | null;
 }
 
+/** Les décisions des relances des invités sans RDV sur sept jours, par état et par cause (pilote Calendly du CSM, lot E). */
+export interface DecisionRelanceVue {
+  etat: string;
+  motif: string | null;
+  nombre: number;
+}
+
+/** Une relance à regarder : suspendue, abandonnée, non partie, ou confiée à la file et restée sans issue. */
+export interface RelanceARegarderVue {
+  automationNom: string;
+  contactId: string | null;
+  contactNom: string | null;
+  /** Son numéro, pour le retrouver dans Contacts quand il n'a pas de nom. */
+  contactNumero: string | null;
+  echeanceLe: string;
+  etat: string;
+  motif: string | null;
+}
+
+export interface RelancesCalendlyVue {
+  parEtat: DecisionRelanceVue[];
+  aRegarder: RelanceARegarderVue[];
+}
+
 export interface IntegrationCalendlyVue {
   /** L'instance sait-elle brancher un compte (chiffrement et adresse publique de l'API) ? */
   disponible: boolean;
   comptes: CompteCalendlyVue[];
+  /** Ce que les relances ont décidé ; `null` quand l'API est plus ancienne que l'écran (rien à montrer). */
+  relances: RelancesCalendlyVue | null;
 }
 
 const objet = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
@@ -64,12 +90,45 @@ function compteDe(v: unknown): CompteCalendlyVue | null {
   };
 }
 
+/** Une ligne lue de la réponse, ou `null` si elle ne se relit pas (elle est alors laissée de côté). */
+function decisionDe(v: unknown): DecisionRelanceVue | null {
+  const d = objet(v);
+  const etat = texte(d.etat);
+  const n = nombre(d.nombre);
+  return etat === null || n === 0 ? null : { etat, motif: texte(d.motif), nombre: n };
+}
+
+function aRegarderDe(v: unknown): RelanceARegarderVue | null {
+  const r = objet(v);
+  const etat = texte(r.etat);
+  const echeanceLe = texte(r.echeanceLe);
+  if (etat === null || echeanceLe === null) return null;
+  return {
+    automationNom: texte(r.automationNom) ?? '',
+    contactId: texte(r.contactId),
+    contactNom: texte(r.contactNom),
+    contactNumero: texte(r.contactNumero),
+    echeanceLe,
+    etat,
+    motif: texte(r.motif),
+  };
+}
+
+/** Le résumé des relances ; `null` quand la réponse n'en porte pas (une API d'avant le lot E). */
+function relancesDe(v: unknown): RelancesCalendlyVue | null {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return null;
+  const r = v as Record<string, unknown>;
+  const liste = <T>(x: unknown, lire: (y: unknown) => T | null): T[] => (Array.isArray(x) ? x.map(lire).filter((y): y is T => y !== null) : []);
+  return { parEtat: liste(r.parEtat, decisionDe), aRegarder: liste(r.aRegarder, aRegarderDe) };
+}
+
 /** La vue lue de la réponse, champ par champ : ce qui manque ou ne convient pas prend sa valeur « aucun compte ». */
 export function integrationCalendlyDe(v: unknown): IntegrationCalendlyVue {
   const r = objet(v);
   return {
     disponible: r.disponible === true,
     comptes: Array.isArray(r.comptes) ? r.comptes.map(compteDe).filter((c): c is CompteCalendlyVue => c !== null) : [],
+    relances: relancesDe(r.relances),
   };
 }
 
