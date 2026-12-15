@@ -57,6 +57,10 @@ qu'elles restituent à « Qu'est-ce que Messaging Me ? ».
 > campaigns, answer their customers with their team, an AI agent or the Meta Business Agent, and get every
 > qualified conversation in their CRM: intent, urgency, satisfaction, churn risk.
 
+⚠️ **Remplacée le 2026-12-15** (cible internationale, WhatsApp piloté depuis Claude Code, Codex et les autres agents
+IA) : elle ne dit plus « française ». La phrase qui fait foi est celle de `scripts/vitrine/pied.fr.html` et
+`pied.en.html`, que `tests/vitrine-seo.test.ts` garde identique ailleurs ; le récit est au journal, à cette date.
+
 Elle ne contient ni détail d'infrastructure ni réassurance technique (positionnement de la vitrine) : elle porte
 la conversation, le choix de qui répond et la qualification. Où elle va :
 

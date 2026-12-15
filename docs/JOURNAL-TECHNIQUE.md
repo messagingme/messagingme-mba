@@ -5,6 +5,20 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : la phrase de définition de la vitrine ne dit plus « française »
+
+Décision de Julien : la cible est internationale, des gens de tous les pays qui veulent faire du WhatsApp simplement
+depuis Claude Code, Codex ou un autre agent IA, sur l'API officielle. La phrase de définition posée le 2026-10-26 (plan
+`2026-10-26-seo-geo-vitrine.md` § 1) ouvrait sur « plateforme conversationnelle française ». Elle devient, au mot près :
+« Messaging Me est une plateforme WhatsApp sur l’API officielle de Meta, qui se pilote simplement depuis Claude Code,
+Codex ou tout autre agent IA. Partout dans le monde, les entreprises y branchent leur numéro, envoient leurs campagnes,
+font répondre leurs clients par un agent IA ou leur équipe, et retrouvent chaque conversation qualifiée dans leur CRM. »
+(la même en anglais dans `pied.en.html`). Le RCS et le Meta Business Agent sortent de la phrase, pas du site. Changée à
+ses places : le pied de page (`pied.fr.html`, `pied.en.html`, puis `vitrine:entete`), `Organization.description` et la
+première question de la FAQ de l'accueil (JSON-LD et page ; l'anglais par `accueil.json` et `vitrine:anglais`), et le
+bloc de tête de `llms.txt`. Reste hors dépôt, à la main : l'« À propos » de LinkedIn, de YouTube et de la chaîne
+WhatsApp, et les annuaires de logiciels.
+
 ## 2026-12-15 : quand Meta coupe la coexistence, le numéro est délié et les administrateurs prévenus
 
 La tâche 6 du lot 2 de la coexistence, elle aussi jamais construite : l'app de Meta est abonnée à `account_update` depuis
