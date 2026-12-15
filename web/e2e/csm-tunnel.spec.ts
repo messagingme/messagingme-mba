@@ -179,7 +179,9 @@ test.describe('La page « Connecter WhatsApp » accompagnée par le CSM', () => 
       'Avez-vous un numéro ? [« J’utilise un numéro existant »](objet:tunnel:ligne-mien), ou [« J’ai besoin d’un numéro »](objet:tunnel:ligne-notre).',
       'Cliquez [« Obtenir mon numéro »](objet:tunnel:obtenir-numero).',
       'Votre numéro est là : cliquez [« Ouvrir la fenêtre de Meta »](objet:tunnel:fenetre-meta).',
-      'Cliquez [« Connecter mon numéro »](objet:tunnel:ligne-connecter).',
+      // Le message du rejeu de l'essai 372 : la réponse choisie nommée, le geste, puis l'autre réponse.
+      'Votre réponse [« J’utilise un numéro existant »](objet:tunnel:ligne-mien) est prise en compte. Il reste à cliquer'
+        + ' [« Connecter mon numéro »](objet:tunnel:ligne-connecter). Sinon : [« J’ai besoin d’un numéro »](objet:tunnel:ligne-notre).',
     ];
     let n = 0;
     const vu = await monter(page, {
@@ -235,7 +237,13 @@ test.describe('La page « Connecter WhatsApp » accompagnée par le CSM', () => 
       { zone: 'ligne-notre', libelle: 'J’ai besoin d’un numéro', choisie: false },
       { zone: 'ligne-connecter', libelle: 'Connecter mon numéro', choisie: false },
     ]);
-    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'carte-credit-wa-connecter-ligne', { timeout: 15_000 });
+    // Le geste demandé, tout de suite (rejeu de l'essai 372, Julien : « il faut que directement à ce moment là la flèche
+    // pointe vers Connecter mon numéro ») : la réponse déjà choisie, nommée avec l'autre, n'entoure plus la question.
+    const cadre = (cible: string) => page.locator(`[data-testid="csm-cadre"][data-cible="${cible}"]`);
+    await expect(cadre('carte-credit-wa-connecter-ligne')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-testid="csm-fleche"][data-cible="carte-credit-wa-connecter-ligne"]')).toHaveCount(1);
+    await expect(cadre('ligne-numero')).toHaveCount(0);
+    await expect(cadre('ligne-numero-mien')).toHaveCount(0);
   });
 
   test('🔴 l’écran posé d’abord : le numéro à payer, le CSM ne reçoit jamais le « Obtenir mon numéro » de la carte qui se charge, même lentement (essai 372)', async ({ page }) => {

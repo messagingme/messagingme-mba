@@ -68,6 +68,16 @@ Vérifié dans les deux sens : 7 mutations sur l'API, 3 sur la console et 4 sur 
 clé du panneau, son attente, l'annonce de la ligne, le filtre des boutons, la garde de la carte) ; 80 e2e verts. Un
 retour de l'API sous `5f66fab46` impose d'abord celui de la console (DEPLOY.md). Le rejeu par Julien reste l'essai 372.
 
+Le rejeu, le même jour, a validé les libellés exacts, la question de la ligne et « J'utilise un numéro existant » montré à
+« en fait j'ai déjà un numéro ». Un écart : après ce clic, le CSM a nommé la réponse choisie avec l'autre, et la règle des
+alternatives (deux réponses d'une question font entourer la question) a entouré la question répondue au lieu de « Connecter
+mon numéro », le geste demandé (Julien : « il faut que directement à ce moment là la flèche pointe vers Connecter mon
+numéro »). Corrigé dans la foulée : une réponse déjà choisie à l'écran n'est plus ni un geste ni une alternative, et la
+consigne fait passer au geste qui suit sans commenter la réponse donnée. Le test e2e de ce correctif en a trouvé un second,
+plus ancien : le fil du panneau redescendait par `scrollIntoView` sur un élément du panneau, fixe, ce qui fait aussi
+défiler la page et annulait le défilement du cadre vers le geste ; sur un écran de 720 px, « Connecter mon numéro » restait
+sous la fenêtre, sans flèche. Le fil descend désormais par son propre `scrollTop`.
+
 ## 2026-12-15 : la ville Scaleway et la poste des e-mails dans /ops
 
 Julien voulait retrouver dans `/ops` les deux jouets de simulation faits en artifacts. Le dépôt étant public, et la ville

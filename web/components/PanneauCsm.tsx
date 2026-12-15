@@ -305,6 +305,11 @@ if (typeof window !== 'undefined') {
   });
 }
 
+/** La zone est-elle, à l'écran, la réponse déjà choisie de sa question (`aria-pressed`) ? */
+function estChoisieALEcran(testid: string): boolean {
+  return document.querySelector(`[data-testid="${CSS.escape(testid)}"]`)?.getAttribute('aria-pressed') === 'true';
+}
+
 /** L'adresse qu'un outil a rendue est-elle celle de l'écran affiché (le même chemin, requête et ancre à part) ? */
 function estLEcranAffiche(adresse: string): boolean {
   try {
@@ -486,7 +491,12 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         // pas de cadre invisible (relecture de la 4.4 b).
         // Essai 371 (Julien : « 2 flèches sur le même texte ») : CHACUN des gestes que le message demande s'entoure, sa flèche
         // tirée de sa phrase, sur l'écran du premier ; un geste d'un autre écran attend le message qui l'y mène.
-        const liens = liensAOuvrir(m.texte, (c) => zoneCsm(c) !== undefined, estUnGeste, blocDuMessage)
+        // Rejeu de l'essai 372 (Julien : « il faut que directement à ce moment là la flèche pointe vers Connecter mon
+        // numéro ») : une réponse déjà CHOISIE à l'écran se nomme, elle ne se fait pas. Ni geste à entourer, ni alternative
+        // qui pose sa question : nommée avec l'autre réponse, elle faisait entourer la question répondue, pas le geste demandé.
+        const choisie = (cle: string) => { const t = zoneCsm(cle)?.testid; return typeof t === 'string' && estChoisieALEcran(t); };
+        const liens = liensAOuvrir(m.texte, (c) => zoneCsm(c) !== undefined, (c) => estUnGeste(c) && !choisie(c),
+          (cles) => blocDuMessage(cles.map((c) => (choisie(c) ? '' : c))))
           .flatMap((l) => { const z = zoneCsm(l.cle); return z === undefined ? [] : [{ rang: l.rang, z }]; });
         const r = liens[0]?.z;
         const cadresDuMessage = r === undefined ? []
@@ -606,7 +616,13 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   };
   useEffect(() => { demarrer.current(); }, [tenantId]);
 
-  useEffect(() => { bas.current?.scrollIntoView({ block: 'end' }); }, [seance?.fil.length, travaille]);
+  // Le fil descend à son dernier message SANS faire défiler la page : `scrollIntoView` sur un élément du panneau (fixe)
+  // déplaçait aussi le document, et annulait le défilement du cadre vers le geste demandé (rejeu de l'essai 372 : sur un
+  // écran de 720 px, « Connecter mon numéro » restait sous la fenêtre, et sa flèche ne se tirait pas).
+  useEffect(() => {
+    const fil = bas.current?.closest('[data-testid="csm-fil"]');
+    if (fil instanceof HTMLElement) fil.scrollTop = fil.scrollHeight;
+  }, [seance?.fil.length, travaille]);
 
   const ecran = (): EcranCsm => ({ cle: ecranCle, chemin: `${window.location.pathname}${window.location.search}` });
 

@@ -108,6 +108,8 @@ describe('les zones de la page du numéro', () => {
     expect(c).toContain('affichée et ce qui se clique à l’écran : un bouton absent n’existe pas pour elle');
     expect(c).toContain('**Une réponse choisie se change en cliquant une autre réponse de la même question, quand l’écran l’affiche encore**');
     expect(c).toContain('jamais dans le panneau une question à laquelle l’écran montre une réponse choisie.');
+    // Rejeu de l'essai 372 : la réponse qu'on vient de cliquer ne se commente ni ne se lie, le bouton qui suit d'abord.
+    expect(c).toContain('**La personne vient de répondre : passez au geste qui suit.**');
   });
 
   it('une zone se désigne par sa clé, dans une liste fermée ; une réponse ou un bouton est un geste, la question non', () => {

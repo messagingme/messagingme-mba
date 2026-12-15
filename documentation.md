@@ -8345,7 +8345,10 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   dans `web/`, ce que `tests/csm-reperes.test.ts` vérifie). Une phrase du CSM liée à une zone (un lien Markdown vers
   `repere:<clé>`, que la consigne lui apprend) devient un bouton du panneau d'où part une FLÈCHE vers la zone
   (`FlecheRepere`), qu'il entoure : d'elle-même pour un message neuf dont la zone est sur l'écran affiché, au clic
-  sinon (l'écran de la zone s'ouvre d'abord). Une clé inconnue reste du texte : le panneau ne vise que la liste. Le
+  sinon (l'écran de la zone s'ouvre d'abord). Le premier cadre d'un message fait défiler la page jusqu'à sa zone ; le fil du
+  panneau, lui, descend par son PROPRE défilement (`scrollTop`), jamais par `scrollIntoView` : sur un élément du panneau
+  (fixe), il fait aussi défiler la page et annule celui du cadre (rejeu de l'essai 372 : en 720 px, le geste demandé
+  restait sous la fenêtre, et sa flèche ne se tirait pas). Une clé inconnue reste du texte : le panneau ne vise que la liste. Le
   cadre en cours survit au remontage du panneau (une variable du module, rattachée à l'espace, avec son échéance) :
   `montrer` change d'écran. Un outil fait dont l'adresse `ecran` est celle de l'écran affiché remonte le contenu de la
   page (`CSM_ECRAN_A_JOUR_EVENT`, la clé de `<main>` dans `AppShell`), qui relit ses données ; la coquille et le panneau
@@ -8424,7 +8427,9 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   textes de la page, les clics de la personne). Les zones (`ZONES_DU_TUNNEL`, `web/lib/partage/tunnel-csm.ts`) se lient
   par `objet:tunnel:<clé>`, une liste fermée ; une zone du tunnel vit sur le CHEMIN de la page, jamais à une adresse
   précise : la rouvrir perdrait les réponses, que la page tient. Les réponses d'une même question liées ensemble font
-  entourer la question entière (`blocDuMessage`) : le panneau ne choisit pas pour la personne. La question du paiement
+  entourer la question entière (`blocDuMessage`) : le panneau ne choisit pas pour la personne. Une réponse déjà choisie à
+  l'écran (`aria-pressed`) n'en est pas une : nommée avec l'autre, ce n'est qu'une mention, ni geste ni alternative, et le
+  geste demandé s'entoure (rejeu de l'essai 372 : la question répondue s'entourait à la place de « Connecter mon numéro »). La question du paiement
   n'est annoncée que quand ses deux rangées sont à l'écran, avec ce qu'elles affichent (`etapeDuPaiement`). Le CSM de la
   console n'a ni `start_whatsapp_connection` ni `watch_whatsapp_connection` (`NOMS_JAMAIS`) : la page branche le numéro,
   et le corps transmis s'écrit une seule fois (`corpsDuTunnel`), passé au schéma de la route pour chaque étape possible.
