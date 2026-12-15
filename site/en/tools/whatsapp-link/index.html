@@ -352,8 +352,28 @@
       <p class="c-erreur" data-o="erreur" role="alert" hidden>This doesn’t look like a phone number. Check the country code.</p>
       <div class="c-champ large">
         <label for="o-message">Pre-filled message <small>(optional)</small></label>
+        <div class="outil-format" role="toolbar" aria-label="Message formatting" aria-controls="o-message">
+          <button type="button" data-format="*" aria-label="Bold" title="Bold"><b>B</b></button>
+          <button type="button" data-format="_" aria-label="Italic" title="Italic"><i>I</i></button>
+          <button type="button" data-format="~" aria-label="Strikethrough" title="Strikethrough"><s>S</s></button>
+          <button type="button" data-format="```" aria-label="Monospace" title="Monospace"><code>&lt;/&gt;</code></button>
+          <details class="outil-emojis">
+            <summary aria-label="Add an emoji" title="Add an emoji">🙂</summary>
+            <div>
+              <button type="button" data-emoji="👋">👋</button><button type="button" data-emoji="😊">😊</button><button type="button" data-emoji="🙏">🙏</button><button type="button" data-emoji="👍">👍</button><button type="button" data-emoji="✅">✅</button><button type="button" data-emoji="📦">📦</button><button type="button" data-emoji="🚚">🚚</button><button type="button" data-emoji="🛒">🛒</button><button type="button" data-emoji="📅">📅</button><button type="button" data-emoji="📍">📍</button><button type="button" data-emoji="🎁">🎁</button><button type="button" data-emoji="⭐">⭐</button>
+            </div>
+          </details>
+        </div>
         <textarea id="o-message" data-o="message" maxlength="500" placeholder="Hello, I’d like some information."></textarea>
       </div>
+      <figure class="outil-tel" aria-labelledby="o-tel-legende">
+        <div class="outil-tel-ecran" aria-hidden="true">
+          <div class="outil-tel-tete"><span class="outil-tel-avatar"></span><span><b data-o="tel-numero">+33 6 12 34 56 78</b><small>online</small></span></div>
+          <div class="outil-tel-fil"><span class="outil-tel-jour">Today</span></div>
+          <div class="outil-tel-saisie"><span class="outil-tel-champ" data-o="tel-message" data-vide="Message"></span><span class="outil-tel-envoi"><svg class="ic"><use href="#i-send"/></svg></span></div>
+        </div>
+        <figcaption id="o-tel-legende">WhatsApp opens on your number with the message already typed: your customer just taps send.</figcaption>
+      </figure>
       <p class="outil-prive"><svg class="ic" aria-hidden="true"><use href="#i-shield-check"/></svg>Everything is computed in your browser: nothing is sent.</p>
     </div>
 

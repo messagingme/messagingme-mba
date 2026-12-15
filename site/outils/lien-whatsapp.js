@@ -265,7 +265,35 @@
       + echapperTexte(mention.texte) + '</a></div>';
   }
 
-  var outils = { qrMatrice: qrMatrice, qrSvg: qrSvg, numeroInternational: numeroInternational, lienWhatsApp: lienWhatsApp, codeBulle: codeBulle };
+  // ---- L'aperçu du téléphone --------------------------------------------------------------------------------------
+  /** Le numéro tel que WhatsApp l'affiche : « +33 6 12 34 56 78 » pour un numéro français, sinon « +<chiffres> ». */
+  function numeroAffiche(chiffres) {
+    var fr = /^33(\d)(\d{8})$/.exec(chiffres);
+    return fr ? '+33 ' + fr[1] + ' ' + fr[2].replace(/(\d\d)(?=\d)/g, '$1 ') : '+' + chiffres;
+  }
+
+  /**
+   * Le message mis en forme comme WhatsApp l'affiche, en HTML : `*gras*`, `_italique_`, `~barré~`, et ```code``` dont
+   * le contenu reste tel quel. Le texte est échappé AVANT toute balise : le HTML ne sort que de ces quatre règles. Comme
+   * chez WhatsApp, un marqueur ne compte que collé au texte qu'il entoure et hors d'un mot (« 2*3*4 » reste tel quel).
+   */
+  function miseEnForme(texte) {
+    var balises = { '*': 'b', '_': 'i', '~': 's' }, lettre = '0-9A-Za-zÀ-ÖØ-öø-ÿ';
+    return String(texte).split(/(```[\s\S]+?```)/).map(function (morceau, i) {
+      if (i % 2) return '<code>' + echapperTexte(morceau.slice(3, -3)) + '</code>';
+      var html = echapperTexte(morceau);
+      Object.keys(balises).forEach(function (m) {
+        var e = '\\' + m;
+        // Ni lettre ni chiffre de part et d'autre du marqueur : une ponctuation, un emoji ou une balise déjà posée, oui.
+        html = html.replace(new RegExp('(^|[^' + lettre + '])' + e + '(\\S(?:[^' + e + '\\n]*?\\S)?)' + e + '(?![' + lettre + '])', 'g'),
+          '$1<' + balises[m] + '>$2</' + balises[m] + '>');
+      });
+      return html;
+    }).join('').replace(/\n/g, '<br>');
+  }
+
+  var outils = { qrMatrice: qrMatrice, qrSvg: qrSvg, numeroInternational: numeroInternational, lienWhatsApp: lienWhatsApp, codeBulle: codeBulle,
+    numeroAffiche: numeroAffiche, miseEnForme: miseEnForme };
   if (typeof module === 'object' && module.exports) { module.exports = outils; return; }
 
   // ---- La page ----------------------------------------------------------------------------------------------------
@@ -274,8 +302,27 @@
   var $ = function (nom) { return racine.querySelector('[data-o="' + nom + '"]'); };
   var champNumero = $('numero'), champMessage = $('message'), erreur = $('erreur'), resultat = $('resultat');
   var sortieLien = $('lien'), ouvrir = $('ouvrir'), qr = $('qr'), sortieCode = $('code'), apercu = $('apercu-bulle');
-  var iconeApercu = $('apercu-icone'), mention = $('mention');
+  var iconeApercu = $('apercu-icone'), mention = $('mention'), telNumero = $('tel-numero'), telMessage = $('tel-message');
+  var emojis = racine.querySelector('.outil-emojis');
   var svgCourant = '';
+
+  /**
+   * Remplace la sélection du message par `avant + sélection + apres`, puis relance l'aperçu. Pour une mise en forme, le
+   * texte entouré reste sélectionné (vide, le curseur attend entre les deux marqueurs) ; pour un emoji, le curseur passe
+   * après lui. Rien ne bouge si le message dépasserait sa longueur maximale.
+   */
+  function inserer(avant, apres, garderSelection) {
+    var t = champMessage, debut = t.selectionStart, fin = t.selectionEnd, choisi = t.value.slice(debut, fin);
+    // Les espaces d'une sélection restent dehors : WhatsApp n'applique pas « * gras * ».
+    var bords = /^(\s*)([\s\S]*?)(\s*)$/.exec(choisi);
+    var neuf = bords[1] + avant + bords[2] + apres + bords[3];
+    if (t.value.length - choisi.length + neuf.length > t.maxLength) return;
+    t.value = t.value.slice(0, debut) + neuf + t.value.slice(fin);
+    var d = debut + bords[1].length + avant.length;
+    t.focus();
+    if (garderSelection) t.setSelectionRange(d, d + bords[2].length); else t.setSelectionRange(d + bords[2].length + apres.length, d + bords[2].length + apres.length);
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+  }
 
   /** L'icône cochée : son nom (`whatsapp`, `bulle`…) et le tracé de son symbole `#oi-<nom>`, posé dans la page. */
   function iconeChoisie() {
@@ -300,6 +347,8 @@
     sortieCode.textContent = codeBulle(lien, apercu.getAttribute('aria-label'), icone.trace,
       { lien: mention.getAttribute('href'), texte: mention.textContent.trim() });
     apercu.href = lien;
+    telNumero.textContent = numeroAffiche(numero || '33612345678');
+    telMessage.innerHTML = miseEnForme(champMessage.value.trim());
   }
 
   function telecharger(nom, url) {
@@ -311,6 +360,13 @@
   racine.addEventListener('input', majour);
   racine.addEventListener('change', majour);
   racine.addEventListener('click', function (e) {
+    var f = e.target.closest && e.target.closest('button[data-format], button[data-emoji]');
+    if (f) {
+      var m = f.getAttribute('data-format');
+      if (m) inserer(m, m, true);
+      else { inserer('', f.getAttribute('data-emoji'), false); emojis.open = false; }
+      return;
+    }
     var b = e.target.closest && e.target.closest('button[data-action]');
     if (!b) return;
     var action = b.getAttribute('data-action');

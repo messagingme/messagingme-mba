@@ -15,6 +15,8 @@ type Outils = {
   numeroInternational(saisie: string): string | null;
   lienWhatsApp(numero: string, message?: string): string;
   codeBulle(lien: string, libelle: string, icone: string, mention: { lien: string; texte: string }): string;
+  numeroAffiche(chiffres: string): string;
+  miseEnForme(texte: string): string;
 };
 const module_ = { exports: {} as Outils };
 runInNewContext(readFileSync(new URL('../site/outils/lien-whatsapp.js', import.meta.url), 'utf8'), { module: module_, TextEncoder });
@@ -102,6 +104,34 @@ describe('le numéro et le lien', () => {
 });
 
 /**
+ * L'APERÇU DU TÉLÉPHONE (2026-12-15) montre le message comme WhatsApp l'affichera. Il est posé en `innerHTML` : le texte
+ * du visiteur doit en sortir échappé, et seules les quatre mises en forme de WhatsApp deviennent des balises.
+ */
+describe('l’aperçu du téléphone', () => {
+  it.each([
+    ['33612345678', '+33 6 12 34 56 78'],
+    ['14155550100', '+14155550100'],
+  ])('%s s’affiche %s', (chiffres, attendu) => expect(outils.numeroAffiche(chiffres)).toBe(attendu));
+
+  it.each([
+    ['*Bonjour* _vous_ ~prix~', '<b>Bonjour</b> <i>vous</i> <s>prix</s>'],
+    ['Code : ```*A12*```', 'Code : <code>*A12*</code>'],
+    ['*_les deux_*', '<b><i>les deux</i></b>'],
+    ['(*entre parenthèses*).', '(<b>entre parenthèses</b>).'],
+    ['à _Lyon_🚚', 'à <i>Lyon</i>🚚'],
+    ['2*3*4 et snake_case_ici', '2*3*4 et snake_case_ici'],
+    ['* pas gras *', '* pas gras *'],
+    ['ligne 1\nligne 2', 'ligne 1<br>ligne 2'],
+  ])('« %s »', (texte, attendu) => expect(outils.miseEnForme(texte)).toBe(attendu));
+
+  it('échappe le texte avant toute balise : le visiteur ne peut pas écrire de HTML', () => {
+    const html = outils.miseEnForme('<img src=x onerror=alert(1)> *<b>* ```<script>```');
+    expect(html).not.toMatch(/<(img|script)/);
+    expect(html).toBe('&lt;img src=x onerror=alert(1)> <b>&lt;b></b> <code>&lt;script></code>');
+  });
+});
+
+/**
  * LA PAGE DONNE AU SCRIPT CE QU'IL LIT : une icône par choix (`#oi-<valeur>`, son tracé), la mention et sa cible, dans
  * les deux langues. Une valeur sans symbole rendrait une bulle sans icône, en silence.
  */
@@ -119,6 +149,9 @@ describe('la page de l’outil', () => {
       const lien = /data-o="mention" href="([^"]+)"[^>]*>([^<]+)</.exec(html);
       expect(lien?.[1]).toContain(cible);
       expect(lien?.[2]).toMatch(/Messaging Me$/);
+      // La barre pose les quatre marqueurs de WhatsApp, et l'aperçu a ses deux sorties.
+      expect([...html.matchAll(/data-format="([^"]+)"/g)].map((m) => m[1])).toEqual(['*', '_', '~', '```']);
+      for (const o of ['tel-numero', 'tel-message']) expect(html).toContain(`data-o="${o}"`);
     });
   }
 });
