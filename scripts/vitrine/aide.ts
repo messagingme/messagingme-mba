@@ -18,7 +18,7 @@ import { RUBRIQUES, type OffreFiche, type Rubrique } from '../../src/aide/fiches
 import { structureFiche, type BlocFiche } from '../../src/aide/structure';
 import { ESSAI_PRO_JOURS } from '../../src/offres/offres';
 import { DEPOT_PLUGIN } from '../../web/lib/demarrer';
-import { ACCUEIL, fichierDe, fil, page } from './cas';
+import { ACCUEIL, fichierDe, fil, page, titreMarque } from './cas';
 import { insecables } from './guide-meta';
 import { versionnee } from './images';
 import { FAQ, texteBrut } from '../plugin/faq';
@@ -64,7 +64,6 @@ const T = {
     duree: (m: number, s: number) => (m === 0 ? `${s} secondes` : s === 0 ? `${m} minute${m > 1 ? 's' : ''}` : `${m} min ${String(s).padStart(2, '0')}`),
     etape: 'Étape',
     agrandir: 'Voir la capture en grand',
-    titreSite: 'Aide Messaging Me',
     accueilChapeau: 'Les modes opératoires de la console Messaging Me, pas à pas : démarrer, puis parler à vos clients.',
     accueilOffre: `Les écrans de la console demandent l’offre Pro, essayable ${ESSAI_PRO_JOURS} jours.`,
     developpeurs: 'Depuis Claude Code',
@@ -105,7 +104,6 @@ const T = {
     duree: (m: number, s: number) => (m === 0 ? `${s}-second` : s === 0 ? `${m}-minute` : `${m} min ${String(s).padStart(2, '0')}`),
     etape: 'Step',
     agrandir: 'View the screenshot full size',
-    titreSite: 'Messaging Me Help',
     accueilChapeau: 'How-to guides for the Messaging Me console, step by step: get started, then talk to your customers.',
     accueilOffre: `The console screens require the Pro plan, with a ${ESSAI_PRO_JOURS}-day trial.`,
     developpeurs: 'From Claude Code',
@@ -382,7 +380,7 @@ function pageAide(pages: PageAide[], p: PageAide, langue: Langue): { chemin: str
     ],
   };
   const contenu = page(langue, {
-    adresse: v.adresse, jumelle: autre.adresse, titre: `${v.titre} | ${T[langue].titreSite}`, description, ldJson: ld,
+    adresse: v.adresse, jumelle: autre.adresse, titre: titreMarque(v.titre), description, ldJson: ld,
     ...(p.publication.video ? { affiche: versionnee(adresseFilm(p.cle, langue, 'webp')) } : {}),
   }, main, `Centre d’aide, « ${p.fr.titre} », GÉNÉRÉ par npm run vitrine:aide depuis docs/aide/fiches/ : ne pas modifier à la main.`);
   return { chemin: fichierDe(v.adresse), contenu };
@@ -581,7 +579,6 @@ const TC = {
     appelle: 'Claude appelle',
     claude: 'Claude',
     plugin: 'Voir le plugin sur GitHub',
-    titreSite: 'Développeurs Messaging Me',
   },
   en: {
     surtitre: 'From Claude Code',
@@ -592,7 +589,6 @@ const TC = {
     appelle: 'Claude calls',
     claude: 'Claude',
     plugin: 'See the plugin on GitHub',
-    titreSite: 'Messaging Me Developers',
   },
 } as const;
 const DEVELOPPEURS: Readonly<Record<Langue, string>> = { fr: '/developpeurs/', en: '/en/developers/' };
@@ -685,7 +681,7 @@ function pageClaude(p: PageClaude, langue: Langue): { chemin: string; contenu: s
     ],
   };
   const contenu = page(langue, {
-    adresse: p.adresse[langue], jumelle: p.adresse[langue === 'fr' ? 'en' : 'fr'], titre: `${p.titre[langue]} | ${TC[langue].titreSite}`,
+    adresse: p.adresse[langue], jumelle: p.adresse[langue === 'fr' ? 'en' : 'fr'], titre: titreMarque(p.titre[langue]),
     description: p.chapeau[langue], ldJson: ld, ...(p.film ? { affiche: versionnee(`/films/${p.film}${suffixe}.webp`) } : {}),
   }, main, `Page « ${p.titre.fr} », GÉNÉRÉE par npm run vitrine:aide depuis scripts/vitrine/aide-claude-textes.ts : ne pas modifier à la main.`);
   return { chemin: fichierDe(p.adresse[langue]), contenu };
@@ -737,7 +733,7 @@ function pageGuide(pages: PageAide[], langue: Langue): { chemin: string; contenu
     ],
   };
   const contenu = page(langue, {
-    adresse: GUIDE_NUMERO[langue], jumelle: GUIDE_NUMERO[langue === 'fr' ? 'en' : 'fr'], titre: `${titre} | ${T[langue].titreSite}`, description, ldJson: ld,
+    adresse: GUIDE_NUMERO[langue], jumelle: GUIDE_NUMERO[langue === 'fr' ? 'en' : 'fr'], titre: titreMarque(titre), description, ldJson: ld,
   }, main, 'Centre d’aide, le guide du numéro, GÉNÉRÉ par npm run vitrine:aide depuis scripts/vitrine/tunnel-textes.ts : ne pas modifier à la main.');
   return { chemin: fichierDe(GUIDE_NUMERO[langue]), contenu };
 }
@@ -798,7 +794,7 @@ function pageDepannage(pages: PageAide[], langue: Langue): { chemin: string; con
     ],
   };
   const contenu = page(langue, {
-    adresse: d.adresse[langue], jumelle: d.adresse[langue === 'fr' ? 'en' : 'fr'], titre: `${d.titre[langue]} | ${T[langue].titreSite}`,
+    adresse: d.adresse[langue], jumelle: d.adresse[langue === 'fr' ? 'en' : 'fr'], titre: titreMarque(d.titre[langue]),
     description: d.description[langue], ldJson: ld,
   }, main, 'Centre d’aide, le dépannage du numéro, GÉNÉRÉ par npm run vitrine:aide depuis scripts/vitrine/depannage-textes.ts : ne pas modifier à la main.');
   return { chemin: fichierDe(d.adresse[langue]), contenu };
@@ -864,7 +860,7 @@ function pageSource(pages: PageAide[], s: PageSource, langue: Langue): { chemin:
     ],
   };
   const contenu = page(langue, {
-    adresse: s.adresse[langue], jumelle: s.adresse[langue === 'fr' ? 'en' : 'fr'], titre: `${s.titre[langue]} | ${T[langue].titreSite}`,
+    adresse: s.adresse[langue], jumelle: s.adresse[langue === 'fr' ? 'en' : 'fr'], titre: titreMarque(s.titre[langue]),
     description: s.chapeau[langue], ldJson: ld,
   }, main, `Centre d’aide, « ${s.titre.fr} », GÉNÉRÉ par npm run vitrine:aide depuis scripts/vitrine/aide-sources-textes.ts : ne pas modifier à la main.`);
   return { chemin: fichierDe(s.adresse[langue]), contenu };

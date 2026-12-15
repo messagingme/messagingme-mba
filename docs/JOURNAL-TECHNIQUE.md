@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : les titres de la vitrine tiennent en 60 caractères
+
+L'audit OpenSEO de `app.messagingme.fr` signalait 57 pages dont le `<title>` passait 60 caractères (Google le coupe dans
+ses résultats), de 61 à 108. La cause principale était le suffixe des pages générées (« | Aide Messaging Me », « |
+Développeurs Messaging Me » et leurs jumeaux anglais). Une seule règle désormais, `titreMarque` (`scripts/vitrine/cas.ts`) :
+le titre, suivi de « · Messaging Me » quand il tient avec lui en 60 caractères et ne nomme pas déjà la marque, sinon le
+titre seul. Le centre d'aide et les pages développeurs y passent ; les titres trop longs à eux seuls sont réécrits à leur
+source (pages écrites à la main et leurs dictionnaires anglais, `boutique-textes.ts`, `tunnel.ts`), et le guide du numéro
+devient « Connecter son numéro WhatsApp : le guide en 7 questions » (son H1 aussi). Aucune fiche d'aide n'a changé, donc
+rien à recharger dans la console. `tests/vitrine-seo.test.ts` refuse tout `<title>` de page indexable au-delà de 60
+caractères (vérifié dans les deux sens : rouge sur deux titres remis à 73 et 70).
+
 ## 2026-12-15 : la phrase de définition de la vitrine ne dit plus « française »
 
 Décision de Julien : la cible est internationale, des gens de tous les pays qui veulent faire du WhatsApp simplement

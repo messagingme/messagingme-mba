@@ -121,6 +121,19 @@ describe('la phrase de définition, la même partout', () => {
   });
 });
 
+describe('les titres des pages', () => {
+  it('aucune page indexable n’a un <title> de plus de 60 caractères (Google le coupe, l’audit le signale)', () => {
+    const longs = PAGES.flatMap((p) => {
+      const html = lire(p);
+      const m = /<title>([^<]*)<\/title>/.exec(html);
+      if (!m || !indexable(html)) return [];
+      const n = [...plat(m[1]!)].length;
+      return n > 60 ? [`${p} (${n})`] : [];
+    });
+    expect(longs).toEqual([]);
+  });
+});
+
 describe('les descriptions des pages', () => {
   it('aucune page indexable n’a une description de plus de 160 caractères (les moteurs la coupent)', () => {
     const longues = PAGES.flatMap((p) => {

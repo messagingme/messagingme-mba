@@ -75,7 +75,7 @@ export interface TexteBoutique {
 const fr = (): TexteBoutique => {
   const numero = euros(PRIX_NUMERO_AFFICHE_HT_CENTIMES, 'fr');
   return {
-    titre: 'Boutiques Shopify : augmentez vos ventes sur WhatsApp · Messaging Me',
+    titre: 'Boutiques Shopify : augmentez vos ventes sur WhatsApp',
     description: `Votre boutique Shopify sur WhatsApp : relance des paniers, confirmation et suivi de commande, agent IA sur votre catalogue. Free à 0 €, Pro à ${euros(PRIX_PRO_HT_CENTIMES.mois, 'fr')} par mois.`,
     menu: 'Relancer les paniers sur WhatsApp',
     icone: 'i-cart',

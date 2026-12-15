@@ -119,7 +119,7 @@ export const PAGES_SOURCES: readonly PageSource[] = [
   {
     cle: 'modeles-whatsapp',
     adresse: { fr: '/aide/les-modeles-whatsapp/', en: '/en/help/whatsapp-templates/' },
-    // Sous 60 caractères avec le suffixe du titre de la page (« | Aide Messaging Me ») : coupé sinon dans les résultats
+    // Sous 60 caractères avec le suffixe du titre de la page (« · Messaging Me ») : coupé sinon dans les résultats
     // de recherche (jaune de la relecture du lot 4a-2). Le « pourquoi » est dans le chapeau.
     titre: { fr: 'Modèles WhatsApp : catégories et prix', en: 'WhatsApp templates: categories and price' },
     chapeau: {

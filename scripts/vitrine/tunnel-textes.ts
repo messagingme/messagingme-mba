@@ -585,7 +585,7 @@ const fr = (): TexteTunnel => {
     },
     guide: {
       adresse: '/aide/guide-du-numero-whatsapp/',
-      titre: 'Connecter son numéro WhatsApp, quelle que soit votre situation : le guide en {n} questions',
+      titre: 'Connecter son numéro WhatsApp : le guide en {n} questions',
       description: 'WhatsApp Business, coexistence ou API : trouvez en {n} questions comment connecter votre numéro WhatsApp, et le pas-à-pas de votre cas.',
       chapeau: 'Répondez aux questions, une à la fois : le guide vous mène au pas-à-pas de votre situation, à la console, et à la phrase à dire à Claude. Ce sont les questions que la page « Connecter WhatsApp » et Claude vous posent.',
       points: {
@@ -912,7 +912,7 @@ const en = (): TexteTunnel => {
     },
     guide: {
       adresse: '/en/help/whatsapp-number-guide/',
-      titre: 'Connect your WhatsApp number, whatever your situation: the guide in {n} questions',
+      titre: 'Connect your WhatsApp number: the guide in {n} questions',
       description: 'WhatsApp Business, coexistence or API: find out in {n} questions how to connect your WhatsApp number, and the walkthrough for your case.',
       chapeau: 'Answer the questions, one at a time: the guide leads you to the walkthrough for your situation, to the console, and to the sentence to tell Claude. They are the questions the “Connect WhatsApp” page and Claude ask you.',
       points: {

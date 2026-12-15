@@ -452,7 +452,7 @@
     "en": "Connect WhatsApp to Salesforce, HubSpot or your app, and understand WhatsApp, RCS, SMS, opt-in and coexistence."
   },
   {
-    "fr": "Opt-in WhatsApp : recueillir et prouver le consentement · Messaging Me",
+    "fr": "Opt-in WhatsApp : recueillir et prouver le consentement",
     "en": "WhatsApp opt-in: collect and prove consent · Messaging Me"
   },
   {
@@ -656,8 +656,8 @@
     "en": "Where to collect WhatsApp opt-in, how to word it, what to write in the first message, and how to prove consent and respect STOP."
   },
   {
-    "fr": "Coexistence WhatsApp : garder l’application et l’API · Messaging Me",
-    "en": "WhatsApp coexistence: keep the app and the API · Messaging Me"
+    "fr": "Coexistence WhatsApp : garder l’application et l’API",
+    "en": "WhatsApp coexistence: keep the app and the API"
   },
   {
     "fr": "Coexistence WhatsApp&nbsp;: gardez votre application Business et branchez l’API.",
@@ -1144,8 +1144,8 @@
     "en": "Do you need a Meta Business account?"
   },
   {
-    "fr": "API WhatsApp Business officielle : prix, accès et premier envoi · Messaging Me",
-    "en": "Official WhatsApp Business API: pricing, access and first send · Messaging Me"
+    "fr": "API WhatsApp Business officielle : prix et premier envoi",
+    "en": "Official WhatsApp Business API: pricing and first send"
   },
   {
     "fr": "API WhatsApp Business",

@@ -336,14 +336,14 @@ export function sectionTunnel(langue: Langue, origine: Origine, classe = 'f-bloc
  */
 export const TEXTES_DEMARRER = {
   fr: {
-    titre: 'Démarrer : votre numéro WhatsApp en quelques questions · Messaging Me',
+    titre: 'Démarrer : votre numéro WhatsApp en quelques questions',
     description: 'Free ou Pro, qui paie Meta, compte Meta Business, application WhatsApp Business, numéro : quelques questions, et la demande à coller dans Claude Code.',
     fil: 'Démarrer',
     h1: ['Branchez votre WhatsApp,', 'en quelques questions.'],
     appel: { titre: 'Vous préférez qu’on en parle ?', texte: 'Une démo sur votre cas : vos clients, vos conversations, votre numéro.', bouton: 'Demander une démo', contact: '/contact/#formulaire' },
   },
   en: {
-    titre: 'Get started: your WhatsApp number in a few questions · Messaging Me',
+    titre: 'Get started: your WhatsApp number in a few questions',
     description: 'Free or Pro, who pays Meta, Meta Business account, WhatsApp Business app, number: a few questions, then the request to paste into Claude Code.',
     fil: 'Get started',
     h1: ['Connect your WhatsApp,', 'in a few questions.'],

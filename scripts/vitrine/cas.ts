@@ -52,6 +52,13 @@ export interface Tete {
   readonly noindex?: boolean;
 }
 
+/**
+ * Le `<title>` d'une page : son titre, suivi de « · Messaging Me » quand il tient avec lui en 60 caractères et ne nomme
+ * pas déjà la marque. Au-delà de 60, Google coupe le titre dans ses résultats (`tests/vitrine-seo.test.ts`).
+ */
+export const titreMarque = (titre: string): string =>
+  titre.includes('Messaging Me') || [...`${titre} · Messaging Me`].length > 60 ? titre : `${titre} · Messaging Me`;
+
 /** Une page complète : la tête de la page Développeurs réécrite, et son `<main>` remplacé. */
 export function page(langue: Langue, tete: Tete, main: string, commentaire: string): string {
   const fr = langue === 'fr';
