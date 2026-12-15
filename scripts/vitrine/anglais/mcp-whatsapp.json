@@ -1,0 +1,166 @@
+[
+  {
+    "fr": "MCP WhatsApp : l’API officielle dans Claude · Messaging Me",
+    "en": "WhatsApp MCP: the official API in Claude · Messaging Me"
+  },
+  {
+    "fr": "Un serveur MCP sur l’API WhatsApp officielle : depuis Claude Code, Codex, ChatGPT ou Cursor, construisez vos scénarios, agents IA et campagnes WhatsApp.",
+    "en": "An MCP server on the official WhatsApp API: from Claude Code, Codex, ChatGPT or Cursor, build your WhatsApp scenarios, AI agents and campaigns."
+  },
+  {
+    "fr": "MCP WhatsApp&nbsp;: construisez vos conversations WhatsApp depuis Claude.",
+    "en": "WhatsApp MCP: build your WhatsApp conversations from Claude."
+  },
+  {
+    "fr": "Le serveur MCP de Messaging&nbsp;Me branche votre assistant IA sur l’API WhatsApp officielle. Vous décrivez le parcours en une phrase, Claude le construit, le teste et le met en ligne. La formule Free est gratuite, sans limite de durée.",
+    "en": "The Messaging&nbsp;Me MCP server connects your AI assistant to the official WhatsApp API. You describe the flow in one sentence, Claude builds it, tests it and puts it live. The Free plan is free, with no time limit."
+  },
+  {
+    "fr": "Mis à jour le 15&nbsp;décembre&nbsp;2026",
+    "en": "Updated on December&nbsp;15, 2026"
+  },
+  {
+    "fr": "Lire la documentation du serveur MCP",
+    "en": "Read the MCP server documentation"
+  },
+  {
+    "fr": "Ce que vous construisez en le demandant",
+    "en": "What you build just by asking"
+  },
+  {
+    "fr": "Un scénario conversationnel complet.",
+    "en": "A complete conversational scenario."
+  },
+  {
+    "fr": "Questions, boutons, conditions, attentes, appel à votre API, agent IA, relais à votre équipe. Claude le simule, vous envoie un lien d’essai sur votre téléphone, puis le met en ligne.",
+    "en": "Questions, buttons, conditions, waits, calls to your API, AI agent, handover to your team. Claude simulates it, sends you a test link on your phone, then puts it live."
+  },
+  {
+    "fr": "qui répond avec votre site et vos documents, avec ses outils et ses garde-fous.",
+    "en": "that answers from your website and your documents, with its tools and its guardrails."
+  },
+  {
+    "fr": "Des campagnes.",
+    "en": "Campaigns."
+  },
+  {
+    "fr": "La cible, le modèle à faire valider par Meta, l’envoi, puis les chiffres.",
+    "en": "The audience, the template to get approved by Meta, the send, then the numbers."
+  },
+  {
+    "fr": "La mise en service.",
+    "en": "The setup."
+  },
+  {
+    "fr": "Le numéro WhatsApp, la bulle sur votre site, votre boutique Shopify ou WooCommerce.",
+    "en": "The WhatsApp number, the bubble on your website, your Shopify or WooCommerce store."
+  },
+  {
+    "fr": "Par exemple, en une phrase&nbsp;:",
+    "en": "For example, in one sentence:"
+  },
+  {
+    "fr": "Quand un client écrit « rendez-vous », demande-lui sa ville et son motif,\nappelle mon API pour proposer trois créneaux,\net passe la main à l’équipe s’il hésite.",
+    "en": "When a customer writes “appointment”, ask for their city and the reason,\ncall my API to offer three slots,\nand hand over to the team if they hesitate."
+  },
+  {
+    "fr": "La plupart des serveurs MCP WhatsApp qu’on trouve sur GitHub pilotent un compte personnel par WhatsApp Web. Pratique pour lire ses propres messages, mais pour une entreprise&nbsp;:",
+    "en": "Most WhatsApp MCP servers found on GitHub drive a personal account through WhatsApp Web. Handy to read your own messages, but for a business:"
+  },
+  {
+    "fr": "c’est contraire aux conditions de WhatsApp, et le numéro risque d’être banni&nbsp;;",
+    "en": "it breaks WhatsApp’s terms, and the number risks being banned;"
+  },
+  {
+    "fr": "il n’y a ni modèles validés, ni campagnes, ni équipe.",
+    "en": "there are no approved templates, no campaigns and no team."
+  },
+  {
+    "fr": "Avec Messaging&nbsp;Me, tout passe par",
+    "en": "With Messaging&nbsp;Me, everything goes through"
+  },
+  {
+    "fr": "&nbsp;: votre numéro d’entreprise, des modèles validés par Meta, le STOP respecté, et une confirmation avant chaque campagne.",
+    "en": ": your business number, templates approved by Meta, STOP respected, and a confirmation before every campaign."
+  },
+  {
+    "fr": "Installer dans votre assistant",
+    "en": "Install it in your assistant"
+  },
+  {
+    "fr": "Claude Code et Codex.",
+    "en": "Claude Code and Codex."
+  },
+  {
+    "fr": "Le plugin branche le serveur et vous guide pour relier votre numéro&nbsp;:",
+    "en": "The plugin connects the server and guides you to link your number:"
+  },
+  {
+    "fr": "ChatGPT, Cursor, VS Code et Lovable.",
+    "en": "ChatGPT, Cursor, VS Code and Lovable."
+  },
+  {
+    "fr": "Ajoutez le serveur MCP par son adresse, puis autorisez-le avec votre compte Messaging&nbsp;Me. La",
+    "en": "Add the MCP server by its address, then authorize it with your Messaging&nbsp;Me account. The"
+  },
+  {
+    "fr": "donne chaque chemin et la liste des outils.",
+    "en": "gives each path and the list of tools."
+  },
+  {
+    "fr": "Ce que ça coûte",
+    "en": "What it costs"
+  },
+  {
+    "fr": "La formule Free est gratuite, sans limite de durée&nbsp;: l’API, le serveur MCP et un agent IA. Meta facture les messages selon sa grille, et l’agent IA consomme un crédit IA prépayé.",
+    "en": "The Free plan is free, with no time limit: the API, the MCP server and one AI agent. Meta bills messages according to its rates, and the AI agent uses prepaid AI credit."
+  },
+  {
+    "fr": "Qu’est-ce qu’un serveur MCP WhatsApp ?",
+    "en": "What is a WhatsApp MCP server?"
+  },
+  {
+    "fr": "Un serveur MCP donne des outils à un assistant IA. Celui de Messaging Me lui ouvre WhatsApp par l’API officielle : il peut créer un scénario, un agent IA ou une campagne, répondre à une conversation et lire vos chiffres.",
+    "en": "An MCP server gives tools to an AI assistant. The Messaging Me one opens WhatsApp to it through the official API: it can create a scenario, an AI agent or a campaign, reply to a conversation and read your numbers."
+  },
+  {
+    "fr": "Puis-je utiliser WhatsApp dans Claude ?",
+    "en": "Can I use WhatsApp in Claude?"
+  },
+  {
+    "fr": "Oui. Dans Claude Code, le plugin de Messaging Me branche le serveur MCP et vous guide pour relier votre numéro. Dans Claude et les autres assistants, ajoutez le serveur par son adresse et autorisez-le.",
+    "en": "Yes. In Claude Code, the Messaging Me plugin connects the MCP server and guides you to link your number. In Claude and other assistants, add the server by its address and authorize it."
+  },
+  {
+    "fr": "Un MCP WhatsApp peut-il faire bannir mon numéro ?",
+    "en": "Can a WhatsApp MCP get my number banned?"
+  },
+  {
+    "fr": "Ceux qui pilotent un compte WhatsApp ordinaire par WhatsApp Web, oui : c’est contraire aux conditions de WhatsApp. Celui de Messaging Me passe par l’API officielle de Meta, avec votre numéro d’entreprise.",
+    "en": "Those that drive an ordinary WhatsApp account through WhatsApp Web, yes: it breaks WhatsApp’s terms. The Messaging Me one goes through Meta’s official API, with your business number."
+  },
+  {
+    "fr": "Claude peut-il lancer une campagne sans mon accord ?",
+    "en": "Can Claude launch a campaign without my approval?"
+  },
+  {
+    "fr": "Non. Une campagne se prépare d’abord, avec sa cible et son coût, puis son lancement attend votre confirmation.",
+    "en": "No. A campaign is prepared first, with its audience and its cost, then its launch waits for your confirmation."
+  },
+  {
+    "fr": "Non. Vous décrivez ce que vous voulez en une phrase, et l’assistant construit le scénario ou l’agent. Les développeurs gardent l’API et le SDK pour aller plus loin.",
+    "en": "No. You describe what you want in one sentence, and the assistant builds the scenario or the agent. Developers keep the API and the SDK to go further."
+  },
+  {
+    "fr": "Développeurs",
+    "en": "Developers"
+  },
+  {
+    "fr": "MCP WhatsApp",
+    "en": "WhatsApp MCP"
+  },
+  {
+    "fr": "Construire vos scénarios, agents IA et campagnes WhatsApp depuis Claude, Codex ou ChatGPT.",
+    "en": "Build your WhatsApp scenarios, AI agents and campaigns from Claude, Codex or ChatGPT."
+  }
+]
