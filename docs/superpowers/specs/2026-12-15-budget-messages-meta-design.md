@@ -50,8 +50,9 @@ maximal de Meta, atteindraient votre budget. Le mois où vous le fixez, il compt
   fenêtre gratuite d'une publicité, inconnue d'avance, peut être refusée près du plafond.
 - **Une campagne part jusqu'au budget** (décision) : elle n'est pas refusée au lancement ; quand le budget est atteint,
   les destinataires restants ne sont pas servis et le restent. Pas de reprise au mois suivant.
-- **Dans la console (Pro, Business, Entreprise) :** l'onglet Crédit WhatsApp, là où l'on parle déjà de payer ses
-  messages. La Free, sans console, le règle par l'API publique et par Claude (MCP).
+- **Dans la console :** l'onglet Crédit WhatsApp de la page Offre, là où l'on parle déjà de payer ses messages. La
+  page Offre restant ouverte à la Free (`MODULES_OUVERTS_AU_FREE`), le bloc s'y affiche aussi (révisé par le plan, à
+  relire : la question avait été posée sur la foi d'une Free sans console).
 - **Pas dans le tunnel de connexion** (décision ; le tunnel reste une étape à la fois). Le bandeau « Ajoutez votre carte
   chez Meta » et le guide du numéro le proposent une fois la carte posée.
 - **Au client du support** : « pas disponible aujourd'hui, en préparation, sans date », avec les limites ci-dessus.
@@ -79,9 +80,11 @@ maximal de Meta, atteindraient votre budget. Le mois où vous le fixez, il compt
   (comme la ligne : on ne promet pas un plafond qu'on ne sait pas compter).
 - **Le service** suit exactement la règle de la garde (sa franchise par numéro), sans écart propre au budget.
 - **Seul un administrateur règle le budget**, par Claude (MCP, session d'un utilisateur dont le rôle se lit) ou par la
-  console ; chaque changement entre au journal des réglages (`get_settings_history`). **L'API publique le lit mais ne le
-  change pas** : une clé porte des droits, pas un rôle, et l'intégrateur pressé est justement le risque que le budget
-  borne. Le monter débloque tout de suite ; le baisser sous ce qui est déjà consommé bloque tout de suite.
+  console ; chaque changement entre au journal d'audit. **Une clé d'API ne peut que resserrer** (révisé par le plan du
+  2026-12-15) : poser un budget ou le baisser, jamais le relever ni le retirer. Une clé porte des droits, pas un rôle, et
+  l'intégrateur pressé est justement le risque que le budget borne ; mais un client Free qui ne passe que par l'API doit
+  pouvoir poser le sien. Le monter débloque tout de suite ; le baisser sous ce qui est déjà consommé bloque tout de
+  suite.
 - **Les comptes 360dialog sont hors périmètre** : la fabrique saute la garde pour eux (`src/meta/factory.ts`) et
   `pricing_analytics` leur est fermé. Le réglage leur est refusé avec une phrase qui le dit.
 - **Une campagne s'arrête au premier refus de budget**, même si un destinataire d'un pays moins cher passerait encore :
@@ -119,8 +122,9 @@ trois étages ») et son code (`src/credit-whatsapp/`) :
 
 - **A. Étendre la garde existante d'un second régime** (décision). Un numéro qui n'est pas sur la ligne de crédit, dans
   un espace qui a un budget, passe en régime « budget » : le « solde » y vaut le budget du mois moins les réservations
-  du mois moins les écarts régularisés du mois. Mêmes réservations (marquées du régime), même ajustement, même
-  régularisation, mêmes refus déjà traités dans chaque chemin. Risque : on touche une garde de production, donc la
+  du mois moins les écarts régularisés du mois. Même garde, même ajustement, même passe de régularisation, mêmes refus
+  déjà traités dans chaque chemin ; ses réservations vivent dans des tables à elles (révisé par le plan : une douzaine
+  de requêtes de la ligne lisent `credit_whatsapp_provisions` sans filtre de régime). Risque : on touche une garde de production, donc la
   non-régression de la ligne de crédit est le critère numéro un.
 - B. Une seconde garde à côté : la ligne de crédit intouchée, mais réservation, ajustement, régularisation et traitement
   du refus recopiés dans chaque chemin, deux gardes à tenir alignées. Écartée (copie interdite par CLAUDE.md).
@@ -142,9 +146,9 @@ trois étages ») et son code (`src/credit-whatsapp/`) :
   sans ligne, puis chiffre avec la commission de l'espace. Il doit retrouver une réservation du régime budget par son
   wamid et la chiffrer sans commission.
 - **La régularisation** : aujourd'hui elle filtre par compte WhatsApp couvert par une ligne et par demi-heures entières
-  couvertes. Elle doit couvrir les comptes à budget, sans commission et sans mouvement de solde, et porter le régime
-  dans ses clés d'unicité (`credit_whatsapp_regularisations` et le mouvement `regularisation` sont uniques par espace et
-  par jour) : un espace peut avoir le même jour un numéro sur la ligne et un numéro à carte.
+  couvertes. Elle doit couvrir les comptes à budget, sans commission et sans mouvement de solde, dans une table à elle
+  (`credit_whatsapp_regularisations` et le mouvement `regularisation` sont uniques par espace et par jour, et un espace
+  peut avoir le même jour un numéro sur la ligne et un numéro à carte).
 - **La campagne** : aujourd'hui `arreterSurCredit` (`src/campaign/engine.ts`) transforme tout motif autre que `solde` en
   pause `ligne_credit_inactive`, et le balayage des campagnes programmées (`src/campaign/schedule-sweep.ts`) écrit aussi
   la pause. Le motif `budget` n'y est jamais une pause : les destinataires restants passent « non envoyé : budget
@@ -168,8 +172,8 @@ trois étages ») et son code (`src/credit-whatsapp/`) :
   modèle sur le chemin chaud de chaque espace sur la ligne ou à budget, pas des autres.
 - **La régularisation et l'ajustement** (voir le fonctionnement) : ils supposent tous deux une ligne.
 - **Tout ce qui lit `conditions()`** : l'open bar de l'Entreprise ne doit pas fuir dans le régime budget.
-- **La vue `/ops`** du Crédit WhatsApp et les écrans du client qui lisent `credit_whatsapp_provisions` : ils ne doivent
-  pas additionner les réservations du budget au solde de la ligne.
+- **La vue `/ops`** du Crédit WhatsApp et les écrans du client qui lisent `credit_whatsapp_provisions` : les
+  réservations du budget vivant dans leurs propres tables, ils ne changent pas.
 - **Les tests de parité et d'inventaire** de la garde (`tests/optout-chemins.test.ts` et l'inventaire des chemins du
   Crédit WhatsApp) : à étendre, pas à recopier.
 
@@ -180,19 +184,12 @@ route de l'API et sa doc, la FAQ du plugin (`scripts/plugin/faq.ts`, version de 
 sur ce que Meta facture (la promesse et ses cinq limites), le bot d'aide rechargé, la vitrine là où elle parle de la
 facture Meta, `features.md`, `documentation.md`.
 
-## Les lots, dans l'ordre (choix de Claude)
+## Les lots
 
-0. **Mesures, en lecture seule**, sur un compte WhatsApp payé par carte : fraîcheur de `pricing_analytics`, devise
-   rendue, présence des messages de l'application en coexistence (facturés ou non) et de l'agent de Meta dans les
-   volumes. Ce lot peut changer les limites 2 et 5 de la promesse.
-1. **Migration** : le budget par espace (avec sa date de pose), le régime des réservations et des régularisations,
-   dans leurs clés d'unicité (défaut « ligne », pour que l'ancien code survive : `migration=avant`). La table des
-   réservations est sur le chemin chaud de chaque envoi : la migration part seule, avant son code.
-2. **La garde** : la lecture de la fenêtre (les deux régimes, la réservation à 0 € qui passe toujours), puis le régime
-   budget, le consommé du mois, le motif de refus, ses phrases dans chaque chemin.
-3. **La campagne** : jusqu'au budget, destinataires non servis, estimation.
-4. **La régularisation et les alertes** : écarts du régime budget, e-mails 80 % et premier refus.
-5. **Le réglage et tout ce qu'une fonction livrée embarque** : API, MCP, console, aide, plugin, vitrine, docs.
+Ils vivent dans le plan, [`docs/superpowers/plans/2026-12-15-budget-messages-meta.md`](../plans/2026-12-15-budget-messages-meta.md),
+qui en tient l'ordre : la livraison promise au client du support pour le 2026-12-16 couvre les lots 1 à 4 (migration,
+garde, campagne, réglage par Claude et par l'API) ; la console et la régularisation des envois partis sans nous
+suivent.
 
 ## Méthode de livraison proposée pour le plan
 
