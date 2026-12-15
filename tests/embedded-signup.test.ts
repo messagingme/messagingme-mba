@@ -31,7 +31,7 @@ interface Cap {
   /** Les comptes WhatsApp reliés SANS numéro (fin de fenêtre sans numéro, lot 3b). */
   sansNumero: Array<{ tenantId: string; wabaId: string }>;
   /** Le marquage de coexistence de chaque rattachement (plan 2026-10-24, tâche 2). */
-  coexistences: boolean[];
+  coexistences: Array<boolean | null>;
   /** Les espaces dont l'appareil lié par QR code a été retiré (passage en coexistence). */
   retraits: string[];
   /** Les connexions faites par la fenêtre du partenaire (lot E du Crédit WhatsApp), signalées à Julien. */
@@ -69,6 +69,7 @@ function app(
       linkTenant: linkTenant ?? (async (input) => {
         cap.linked.push({ tenantId: input.tenantId, wabaId: input.wabaId, phoneNumberId: input.phoneNumberId, displayPhoneNumber: input.displayPhoneNumber });
         cap.coexistences.push(input.coexistence);
+        return input.coexistence === true;
       }),
       lierCompteSansNumero: lierCompteSansNumero ?? (async (input) => { cap.sansNumero.push({ tenantId: input.tenantId, wabaId: input.wabaId }); }),
     },

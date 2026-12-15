@@ -107,7 +107,7 @@ function numero(verifie = false) {
       subscribeApp: async () => {},
       register: async () => {},
     },
-    inscriptions: { linkTenant: async () => {}, lierCompteSansNumero: async () => {} },
+    inscriptions: { linkTenant: async () => false, lierCompteSansNumero: async () => {} },
     saveCredentials: async () => {},
     fournisseurDeLEspace: async () => null,
     offrirCredit: async () => {},

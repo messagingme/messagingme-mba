@@ -32,7 +32,8 @@ function fausseBase(o: {
     if (/select origine from tenants/i.test(sql)) return o.origine ? { rows: [{ origine: o.origine }], rowCount: 1 } : { rows: [], rowCount: 0 };
     if (/select id from phone_numbers/i.test(sql)) return { rows: [], rowCount: 0 };
     // L'upsert gardé du numéro : 0 ligne quand il appartient à un autre espace.
-    if (/insert into phone_numbers/i.test(sql)) return { rows: [], rowCount: o.numeroDejaAilleurs ? 0 : 1 };
+    // Le rattachement rend la coexistence effective (`returning coexistence`) : aucune ligne = un numéro d'un autre espace.
+    if (/insert into phone_numbers/i.test(sql)) return o.numeroDejaAilleurs ? { rows: [], rowCount: 0 } : { rows: [{ coexistence: false }], rowCount: 1 };
     // Les contraintes de `credits_offerts` : l'insertion prend, ou le conflit l'annule en silence.
     if (/insert into credits_offerts/i.test(sql)) return { rows: [], rowCount: o.offrePrend === false ? 0 : 1 };
     // L'offre de l'espace, lue dans la transaction de l'offre (spec Business).

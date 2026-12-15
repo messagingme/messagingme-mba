@@ -33,7 +33,7 @@ describe('connexion du numéro possédée par account', () => {
         register: async (_numero, _jeton, pin) => { appels.push('register'); pinConserve = pin; },
       },
       inscriptions: {
-        linkTenant: async () => { appels.push('rattachement'); },
+        linkTenant: async (input) => { appels.push('rattachement'); return input.coexistence === true; },
         lierCompteSansNumero: async () => { throw new Error('inutile'); },
       },
       saveCredentials: async (_waba, _tenant, _jeton, pin) => {
@@ -101,9 +101,11 @@ describe('connexion en coexistence', () => {
     retrait?: () => Promise<'retire' | 'aucun' | 'echec'>;
     lever?: () => Promise<boolean>;
     phone?: typeof PHONE;
+    /** La coexistence déjà en base pour ce numéro : ce que le rattachement garde quand personne ne sait (`null`). */
+    enBase?: boolean;
   } = {}) {
     const appels: string[] = [];
-    const lies: Array<{ coexistence: boolean }> = [];
+    const lies: Array<{ coexistence: boolean | null }> = [];
     const pins: Array<string | null> = [];
     const deps: DepsConnexionNumero = {
       fournisseurDeLEspace: async () => null,
@@ -119,7 +121,7 @@ describe('connexion en coexistence', () => {
         register: async () => { appels.push('register'); },
       },
       inscriptions: {
-        linkTenant: async (input) => { appels.push('rattachement'); lies.push({ coexistence: input.coexistence }); },
+        linkTenant: async (input) => { appels.push('rattachement'); lies.push({ coexistence: input.coexistence }); return input.coexistence ?? o.enBase ?? false; },
         lierCompteSansNumero: async () => { throw new Error('inutile'); },
       },
       saveCredentials: async (_waba, _tenant, _jeton, pin) => { appels.push('identifiants'); pins.push(pin); },
@@ -192,14 +194,28 @@ describe('connexion en coexistence', () => {
     expect(m.appels).toContain('credit');
   });
 
-  it('🔴 surApplication en échec (null) : le parcours ordinaire, intact (un register, hors coexistence)', async () => {
+  it('🔴 surApplication en échec (null) sur un numéro neuf : le parcours ordinaire (un register, hors coexistence)', async () => {
     const m = monter({ surApplication: null });
     const r = await m.connecter();
     expect(r).toMatchObject({ ok: true, connected: true, coexistence: false });
     expect(m.appels.filter((a) => a === 'register')).toHaveLength(1);
-    expect(m.lies).toEqual([{ coexistence: false }]);
+    // Personne ne sait : le rattachement reçoit `null` et garde la valeur en base (ici, aucune : un numéro neuf).
+    expect(m.lies).toEqual([{ coexistence: null }]);
     expect(m.pins[0]).toMatch(/^\d{6}$/);
     expect(m.appels).not.toContain('retrait');
+  });
+
+  it('🔴 « Renouveler la connexion Meta » d’un numéro EN coexistence, Meta muet : la coexistence est gardée, aucun register', async () => {
+    const m = monter({ surApplication: null, enBase: true, phone: { ...PHONE, status: 'PENDING' } });
+    const r = await m.connecter('FINISH');
+    expect(m.lies).toEqual([{ coexistence: null }]);
+    expect(r).toMatchObject({ ok: true, connected: true, aActiver: false, coexistence: true });
+    expect(m.appels).not.toContain('register');
+    expect(m.pins).toEqual([null]);
+    // Meta qui DÉMENT (faux, sans l'événement) l'en sort toujours : le numéro a quitté l'application.
+    const sorti = monter({ surApplication: false, enBase: true });
+    await sorti.connecter('FINISH');
+    expect(sorti.lies).toEqual([{ coexistence: false }]);
   });
 
   it('🔴 espace relié par QR code : l’appareil lié se retire APRÈS le rattachement, et seulement en coexistence', async () => {

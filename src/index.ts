@@ -832,7 +832,7 @@ async function main(): Promise<void> {
     config: (cle) => new Config360dialogClient(cle),
     // Un numéro relié par 360dialog n'est jamais en coexistence chez nous : le relier en sort un numéro qui y était.
     lierNumero: puisSignaler(
-      (input) => esCredentialsStore.linkTenant({ ...input, coexistence: false }),
+      async (input) => { await esCredentialsStore.linkTenant({ ...input, coexistence: false }); },
       (input) => signalerNumero(input.tenantId),
     ),
     saveCredentials: (waba, tenant, enc, pin, fournisseur) => esCredentialsStore.saveCredentials(waba, tenant, enc, pin, fournisseur),

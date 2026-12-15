@@ -277,6 +277,13 @@ l'Accueil et « Connecter WhatsApp » la disent (`coexistenceCoupeeLe` de l'éta
 numéro fourni ne s'attribue pas (un espace n'a qu'un numéro). Les autres `account_update` sont tus s'ils ont été relevés à
 chaque connexion (`PARTNER_ADDED`, `MM_LITE_TERMS_SIGNED`...), journalisés en entier sinon.
 
+🔴 **LA COEXISTENCE EN BASE NE S'ÉCRIT QUE SUR CE QU'ON SAIT.** `connecterNumero` la dit vraie si la fenêtre l'annonce ou
+si Meta dit le numéro dans l'application (`is_on_biz_app`), fausse si Meta le dément sans l'annonce, et `null` si Meta ne
+répond pas : `linkTenant` garde alors la valeur en base (`coalesce`) et rend la valeur effective, qui décide de `/register`.
+Sans ça, « Renouveler la connexion Meta » d'un numéro en coexistence, Meta muet, l'en sortait en base, et sa coupure par
+Meta n'était plus vue. Et ce bouton rouvre, pour un numéro en coexistence (`coexistence` de l'état du compte), la fenêtre qui
+garde l'application (`optionsDeRenouvellement`, `web/lib/connexion-numero.ts`) : la fenêtre ordinaire l'en ferait sortir.
+
 ⚠️ **UNE CONSIGNE PART DANS LA FORME DE META, PAR L'ONGLET COMME PAR L'ASSISTANT** : `title` (slug), `description`
 (le QUAND, 1 024 au plus) et `skill` (le corps), typés `Skill` dans le contrat de connaissance et l'inventaire
 (`src/mba/connaissance.ts`, `src/mba/assistant/inventaire.ts`). Un `PUT` aux noms inconnus rend 200 et ne change rien (mesuré

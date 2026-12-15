@@ -116,6 +116,8 @@ export interface AccountStatusResponse {
    * coupée. Coupé, le numéro est aussi délié, mais « Relier » le refuse : la coexistence se refait par « Connecter WhatsApp ».
    */
   coexistenceCoupeeLe?: string | null;
+  /** Le numéro est relié en coexistence. Absent (API plus ancienne) : lu comme non, l'ancien comportement. */
+  coexistence?: boolean;
   /**
    * Par où passe le compte (lot 2, livraison D) : `meta` ou `360dialog`, `null` sans numéro. OPTIONNEL à la lecture :
    * une API plus ancienne ne l'envoie pas, et l'absence veut dire « meta ». Sur `360dialog`, la console masque ce qui ne

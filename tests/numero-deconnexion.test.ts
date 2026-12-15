@@ -43,7 +43,7 @@ function app(over: Partial<EmbeddedSignupRouteDeps> = {}) {
     appId: 'app-1',
     graphVersion: 'v25.0',
     meta: { ...metaInscriptionInerte, exchangeCode: async () => '', verifyWaba: async () => {}, getPhone: async () => ({ displayPhoneNumber: null, verifiedName: null, status: null }), subscribeApp: async () => {}, register: async () => {} },
-    inscriptions: { linkTenant: async () => {}, lierCompteSansNumero: async () => {} },
+    inscriptions: { linkTenant: async () => false, lierCompteSansNumero: async () => {} },
     saveCredentials: async () => {},
     fournisseurDeLEspace: async () => null,
     offrirCredit: async () => {},

@@ -30,7 +30,7 @@ import { QuiRepond } from '@/components/QuiRepond';
 import { useConfirmation } from '@/components/Confirmation';
 import { ChiffreMessagesTenus } from '@/components/EnteteAgent';
 import { agentMetaRepond, lireMessagesMba, type MessagesEcritsMba } from '@/lib/chiffres-canaux';
-import { useConnexionNumero, type ConnexionNumero } from '@/lib/connexion-numero';
+import { optionsDeRenouvellement, useConnexionNumero, type ConnexionNumero } from '@/lib/connexion-numero';
 import { FENETRE_BLOQUEE } from '@/lib/fenetre-meta';
 import { apiDeLaSession } from '@/lib/api/connexion-numero';
 import { lireHubspotActif, affichageHubspotAccueil } from '@/lib/hubspot-actif';
@@ -826,6 +826,7 @@ function AccueilInner({ session }: { session: Session }) {
                   connexion={connexionNumero}
                   tenantId={session.tenantId}
                   est360={est360}
+                  coexistence={account.coexistence === true}
                   onDeconnecte={(r) => {
                     setConnexionRenouvelee(false);
                     setAvertissementsConnexion([]);
@@ -1157,11 +1158,13 @@ function ReprendreMiseEnService({ isAdmin }: { isAdmin: boolean }) {
  * ⚠️ LA MÊME INSTANCE que la zone « Connecter » et le bloc « Canaux et services » (`connexionNumero`) : elle porte
  * l'écoute des messages de la fenêtre Meta, et une seconde instance les capterait de son côté.
  */
-function ConnexionMetaDuNumero({ connexion, tenantId, est360, onDeconnecte }: {
+function ConnexionMetaDuNumero({ connexion, tenantId, est360, coexistence, onDeconnecte }: {
   connexion: ConnexionNumero;
   tenantId: string;
   /** Compte relié par 360dialog : pas de fenêtre de Meta à rouvrir. */
   est360: boolean;
+  /** Numéro gardé dans l'application WhatsApp Business : « Renouveler » rouvre la fenêtre qui la garde. */
+  coexistence: boolean;
   onDeconnecte: (r: { conversations: number; campagnesArretees: number; echecsMeta: number }) => void;
 }) {
   const t = useT();
@@ -1173,7 +1176,7 @@ function ConnexionMetaDuNumero({ connexion, tenantId, est360, onDeconnecte }: {
     <div data-testid="connexion-meta" className="mt-4 border-t border-ink-100 pt-3">
       <div className="flex flex-wrap gap-2">
         {renouveler && (
-          <Bouton data-testid="renouveler-connexion" variante="secondaire" type="button" enCours={connexion.busy} disabled={connexion.busy} onClick={() => { void connexion.connect(); }}>
+          <Bouton data-testid="renouveler-connexion" variante="secondaire" type="button" enCours={connexion.busy} disabled={connexion.busy} onClick={() => { void connexion.connect(optionsDeRenouvellement({ coexistence })); }}>
             {connexion.busy ? t('Connexion en cours…', 'Connecting…') : t('Renouveler la connexion Meta', 'Renew the Meta connection')}
           </Bouton>
         )}
@@ -1183,10 +1186,15 @@ function ConnexionMetaDuNumero({ connexion, tenantId, est360, onDeconnecte }: {
       </div>
       {renouveler && (
         <p className="mt-1 text-xs text-ink-500">
-          {t(
-            'Renouveler rouvre la fenêtre de Meta : choisissez-y le même compte et le même numéro, et Messaging Me reçoit une autorisation neuve. Rien n’est effacé, le numéro reste branché. À faire si les envois s’arrêtent sur une erreur d’autorisation.',
-            'Renew reopens the Meta window: pick the same account and number there, and Messaging Me gets a fresh authorization. Nothing is erased, the number stays connected. Do it if sending stops on an authorization error.',
-          )}
+          {coexistence
+            ? t(
+              'Renouveler rouvre la fenêtre de Meta qui garde votre application WhatsApp Business : choisissez-y le même compte et le même numéro, et Messaging Me reçoit une autorisation neuve. Rien n’est effacé, le numéro reste branché et dans l’application. À faire si les envois s’arrêtent sur une erreur d’autorisation.',
+              'Renew reopens the Meta window that keeps your WhatsApp Business app: pick the same account and number there, and Messaging Me gets a fresh authorization. Nothing is erased, the number stays connected and in the app. Do it if sending stops on an authorization error.',
+            )
+            : t(
+              'Renouveler rouvre la fenêtre de Meta : choisissez-y le même compte et le même numéro, et Messaging Me reçoit une autorisation neuve. Rien n’est effacé, le numéro reste branché. À faire si les envois s’arrêtent sur une erreur d’autorisation.',
+              'Renew reopens the Meta window: pick the same account and number there, and Messaging Me gets a fresh authorization. Nothing is erased, the number stays connected. Do it if sending stops on an authorization error.',
+            )}
         </p>
       )}
       <p className="mt-1 text-xs text-ink-500">

@@ -19,6 +19,17 @@ première question de la FAQ de l'accueil (JSON-LD et page ; l'anglais par `accu
 bloc de tête de `llms.txt`. Reste hors dépôt, à la main : l'« À propos » de LinkedIn, de YouTube et de la chaîne
 WhatsApp, et les annuaires de logiciels.
 
+## 2026-12-15 : renouveler la connexion Meta n'efface plus la coexistence
+
+Un point de la relecture du lot 1 de la coexistence, jamais fait, et que la tâche 6 rendait grave. « Renouveler la
+connexion Meta » sur un numéro gardé dans l'application rouvrait la fenêtre ordinaire ; si Meta ne répondait pas sur
+l'application (`is_on_biz_app` illisible), le rattachement réécrivait `coexistence` à faux. Le numéro restait dans
+l'application, mais pour nous il n'y était plus : un `/register` pouvait être tenté, et une coupure de sa coexistence par
+Meta n'était plus vue, la tâche 6 ne valant qu'en coexistence. Désormais `linkTenant` reçoit `null` quand personne ne sait,
+garde la valeur en base et rend la valeur effective, et le bouton de l'Accueil rouvre la fenêtre qui garde l'application
+pour un numéro en coexistence. Tests : le protocole de connexion, le SQL du rattachement (simulé et sur le banc PGlite) et
+le choix de la fenêtre, chacun vu rouge sans sa garde.
+
 ## 2026-12-15 : quand Meta coupe la coexistence, le numéro est délié et les administrateurs prévenus
 
 La tâche 6 du lot 2 de la coexistence, elle aussi jamais construite : l'app de Meta est abonnée à `account_update` depuis

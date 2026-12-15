@@ -44,9 +44,12 @@ export interface DepsConnexionNumero {
       phoneNumberId: string;
       displayPhoneNumber: string | null;
       verifiedName: string | null;
-      /** Le numéro est relié en coexistence (`phone_numbers.coexistence`, migration 0253). */
-      coexistence: boolean;
-    }): Promise<void>;
+      /**
+       * Le numéro est relié en coexistence (`phone_numbers.coexistence`, migration 0253). `null` : ni la fenêtre ni Meta ne
+       * l'ont dit, la valeur en base est gardée. Rend la valeur effective.
+       */
+      coexistence: boolean | null;
+    }): Promise<boolean>;
     lierCompteSansNumero(input: { tenantId: string; wabaId: string }): Promise<void>;
   };
   offrirCredit(tenantId: string, phoneNumberId: string): Promise<void>;
@@ -331,21 +334,30 @@ export async function connecterNumero(
   // signal de Meta les déclenche. Le crédit, lui, n'est ouvert que par Meta (plus bas) : l'événement est une chaîne que
   // le navigateur envoie librement.
   const surApplication = await deps.meta.surApplication(phoneNumberId, businessToken);
-  const coexistence = input.evenement === EVENEMENT_COEXISTENCE || surApplication === true;
+  // Ce qu'on SAIT de la coexistence : l'événement ou Meta la disent (vrai), Meta la dément sans l'événement (faux), ou
+  // personne ne sait (`null`, Meta illisible) : le rattachement garde alors la valeur en base, et rend la valeur effective,
+  // qui décide de la suite. Sinon « Renouveler la connexion Meta » sur un numéro en coexistence, Meta muet, l'en sortait
+  // en base (relecture du lot 1 de la coexistence) : un `/register` tenté, et sa coupure par Meta plus jamais vue.
+  const annoncee = input.evenement === EVENEMENT_COEXISTENCE || surApplication === true ? true : surApplication === false ? false : null;
+  if (annoncee === null) {
+    // eslint-disable-next-line no-console
+    console.warn(`embedded-signup: Meta muet sur is_on_biz_app, coexistence gardée en base (tenant ${tenant}, waba ${wabaId}, numéro ${phoneNumberId})`);
+  }
   if (input.evenement === EVENEMENT_COEXISTENCE && surApplication === false) {
     // eslint-disable-next-line no-console
     console.warn(`embedded-signup: événement de coexistence reçu, mais Meta rend is_on_biz_app faux (tenant ${tenant}, waba ${wabaId}, numéro ${phoneNumberId})`);
   }
 
   const warnings: string[] = [];
+  let coexistence: boolean;
   try {
-    await deps.inscriptions.linkTenant({
+    coexistence = await deps.inscriptions.linkTenant({
       tenantId: tenant,
       wabaId,
       phoneNumberId,
       displayPhoneNumber: phone.displayPhoneNumber,
       verifiedName: phone.verifiedName,
-      coexistence,
+      coexistence: annoncee,
     });
   } catch (err) {
     if (err instanceof TenantConflictError) {

@@ -81,7 +81,10 @@ export class PgEmbeddedSignupStore {
    *
    * `coexistence` (migration 0253) s'écrit à l'insertion ET sur un numéro déjà là : un espace relié par QR code passe en
    * coexistence sur le même numéro, et un numéro rattaché de nouveau par la fenêtre ordinaire en sort. Requise : un
-   * appelant qui l'oublierait effacerait la coexistence d'un numéro sans le dire.
+   * appelant qui l'oublierait effacerait la coexistence d'un numéro sans le dire. 🔴 `null` = personne ne sait (Meta n'a
+   * pas répondu sur l'application, la fenêtre n'a rien annoncé) : la valeur en base est GARDÉE, et un numéro neuf naît hors
+   * coexistence (plan de la coexistence, relecture du lot 1 : « Renouveler la connexion Meta » effaçait sinon la
+   * coexistence, et la coupure par Meta n'était plus vue). Rend la valeur effective, celle qui décide de `/register`.
    */
   async linkTenant(input: {
     tenantId: string;
@@ -89,9 +92,9 @@ export class PgEmbeddedSignupStore {
     phoneNumberId: string;
     displayPhoneNumber: string | null;
     verifiedName: string | null;
-    coexistence: boolean;
-  }): Promise<void> {
-    await enTransaction(this.pool, async (client) => {
+    coexistence: boolean | null;
+  }): Promise<boolean> {
+    return enTransaction(this.pool, async (client) => {
       // Conflit d'id avec un autre espace : l'update ne s'exécute pas, rowCount 0, refus.
       const wabaRes = await client.query(
         `insert into waba (id, tenant_id) values ($1, $2)
@@ -110,20 +113,23 @@ export class PgEmbeddedSignupStore {
       const existant = dejaLa.rows[0];
       if (existant) throw new SecondNumeroRefuseError(existant.id, input.phoneNumberId);
       // display/verified fournis quand le GET du numéro a réussi, sinon on garde l'existant (coalesce).
-      const phoneRes = await client.query(
+      const phoneRes = await client.query<{ coexistence: boolean }>(
         `insert into phone_numbers (id, waba_id, tenant_id, display_phone_number, verified_name, coexistence)
-         values ($1, $2, $3, $4, $5, $6)
+         values ($1, $2, $3, $4, $5, coalesce($6::boolean, false))
          on conflict (id) do update set
            waba_id = excluded.waba_id,
            tenant_id = excluded.tenant_id,
            display_phone_number = coalesce(excluded.display_phone_number, phone_numbers.display_phone_number),
            verified_name = coalesce(excluded.verified_name, phone_numbers.verified_name),
-           coexistence = excluded.coexistence
-         where phone_numbers.tenant_id = excluded.tenant_id`,
+           coexistence = coalesce($6::boolean, phone_numbers.coexistence)
+         where phone_numbers.tenant_id = excluded.tenant_id
+         returning coexistence`,
         [input.phoneNumberId, input.wabaId, input.tenantId, input.displayPhoneNumber, input.verifiedName, input.coexistence],
       );
-      if ((phoneRes.rowCount ?? 0) === 0) throw new TenantConflictError('phone_number', input.phoneNumberId);
+      const lie = phoneRes.rows[0];
+      if (!lie) throw new TenantConflictError('phone_number', input.phoneNumberId);
       await client.query(RETIRER_COMPTE_SANS_NUMERO, [input.tenantId, input.wabaId]);
+      return lie.coexistence === true;
     });
   }
 

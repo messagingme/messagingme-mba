@@ -71,6 +71,16 @@ function waitFor<T>(get: () => T | undefined, timeoutMs: number): Promise<T | nu
 }
 
 /**
+ * Les options de « Renouveler la connexion Meta » d'un numéro DÉJÀ relié : en coexistence, la fenêtre qui GARDE
+ * l'application WhatsApp Business ; sinon la fenêtre ordinaire. La fenêtre ordinaire sur un numéro gardé dans l'application
+ * l'en ferait sortir (plan de la coexistence, relecture du lot 1). Un compte lu d'une API plus ancienne (sans le champ) :
+ * la fenêtre ordinaire, comme avant.
+ */
+export function optionsDeRenouvellement(compte: { coexistence?: boolean } | null | undefined): { coexistence?: boolean } {
+  return compte?.coexistence === true ? { coexistence: true } : {};
+}
+
+/**
  * Point d'entrée de l'**Embedded Signup Meta** (Tech Provider). Le geste ouvre la popup Meta (SDK FB +
  * config_id) ; la popup renvoie (1) un `code` échangeable (TTL 30 s, via le callback FB.login) et (2) `waba_id` +
  * `phone_number_id` (via postMessage `WA_EMBEDDED_SIGNUP`). On poste les trois au backend qui échange, rattache

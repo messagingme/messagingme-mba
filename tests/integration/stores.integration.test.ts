@@ -2111,6 +2111,12 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
       expect(reonboard.display_phone_number).toBe('+33522222222');
       // Rattaché de nouveau par la fenêtre ordinaire : il sort de la coexistence.
       expect(reonboard.coexistence).toBe(false);
+      // 🔴 Renouvelé quand personne ne sait (`null`, Meta muet) : la valeur en base est GARDÉE, et rendue (relecture du lot
+      // 1 de la coexistence : un renouvellement effaçait la coexistence, et sa coupure par Meta n'était plus vue).
+      expect(await es.linkTenant({ tenantId: a, wabaId, phoneNumberId: pnId, displayPhoneNumber: null, verifiedName: null, coexistence: true })).toBe(true);
+      expect(await es.linkTenant({ tenantId: a, wabaId, phoneNumberId: pnId, displayPhoneNumber: null, verifiedName: null, coexistence: null })).toBe(true);
+      expect((await pool.query<{ coexistence: boolean }>('select coexistence from phone_numbers where id = $1', [pnId])).rows[0]!.coexistence).toBe(true);
+      expect(await es.linkTenant({ tenantId: a, wabaId, phoneNumberId: pnId, displayPhoneNumber: null, verifiedName: null, coexistence: false })).toBe(false);
       // saveCredentials refuse aussi pour un autre tenant.
       await es.saveCredentials(wabaId, a, 'enc-A', null);
       await expect(es.saveCredentials(wabaId, other, 'enc-B', null)).rejects.toBeInstanceOf(TenantConflictError);

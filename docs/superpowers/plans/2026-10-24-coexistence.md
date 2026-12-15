@@ -236,7 +236,9 @@ your Facebook profile. Before the first template, Meta will ask for a payment me
 - **Un renouvellement ne doit pas effacer la coexistence** : « Renouveler la connexion Meta » rouvre la fenêtre
   ordinaire, qui ne renvoie que le code ; si `surApplication` rend `null`, `coexistence = excluded.coexistence` repasse le
   numéro à faux, et la tâche 6 ne verrait plus sa coupure. Un `null` garde la valeur en base, et le renouvellement d'un
-  numéro en coexistence rouvre la fenêtre de coexistence (console et Claude).
+  numéro en coexistence rouvre la fenêtre de coexistence (console et Claude). **Fait le 2026-12-15** : `linkTenant` reçoit
+  `null` quand personne ne sait et rend la valeur effective ; le bouton de l'Accueil rouvre la fenêtre qui garde
+  l'application. Claude n'a pas de geste de renouvellement : rien à y changer.
 - **Le courriel « appareil retiré » au passage voulu** : WhatsApp délie l'appareil QR code dès la fenêtre de
   coexistence ; `fermee('deconnecte')` (`src/application/sessions.ts`) prévient alors les administrateurs que « plus
   aucun message ne part ni n'arrive ». Faux une fois la coexistence faite : ne pas l'envoyer pour un espace qui a un

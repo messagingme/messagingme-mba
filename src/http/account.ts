@@ -112,6 +112,11 @@ export interface AccountStatusResponse {
    * est alors aussi délié, mais « Relier » le refuse : l'Accueil mène à « Connecter WhatsApp », où la coexistence se refait.
    */
   coexistenceCoupeeLe: string | null;
+  /**
+   * Le numéro est relié en coexistence, gardé dans l'application WhatsApp Business (migration 0253). « Renouveler la
+   * connexion Meta » rouvre alors la fenêtre qui GARDE l'application : la fenêtre ordinaire l'en ferait sortir.
+   */
+  coexistence: boolean;
   /** Par où passe le compte : `meta` (Embedded Signup) ou `360dialog`. `null` sans numéro. La console masque ce qui ne peut pas marcher. */
   fournisseur: Fournisseur | null;
   status: ReturnType<typeof computeAccountStatus>;
@@ -161,6 +166,7 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
       hubspotPortal,
       delieLe: null,
       coexistenceCoupeeLe: null,
+      coexistence: false,
       fournisseur: null,
       status: { dot: 'grey', label: 'Aucun numéro', reason: "Aucun numéro WhatsApp n'est rattaché à ce compte." },
     };
@@ -219,6 +225,7 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
     hubspotPortal,
     delieLe: pn.delieLe,
     coexistenceCoupeeLe: pn.coexistenceCoupeeLe ?? null,
+    coexistence: pn.coexistence === true,
     fournisseur,
     // Délié, la pastille le dit, au lieu d'un « opérationnel » vrai chez Meta et faux chez nous : cet espace
     // n'envoie ni ne reçoit plus rien par ce numéro. Coupé par Meta, elle dit pourquoi et ce qui le rétablit.

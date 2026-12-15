@@ -20,6 +20,10 @@ l'Inbox. Tant que ce n'est pas fait, une démo ne montre pas l'e-mail dans l'Inb
   manuel reprennent aussi (même raison de pause). Geste explicite du client, accepté.
 - **Non vérifié** : un e-mail « Meta a coupé » qui partirait après une déconnexion du numéro par l'espace lui-même, si Meta
   envoie `PARTNER_REMOVED` avant que la ligne du numéro ne soit retirée.
+- **Coupé, puis reconnecté par la fenêtre ORDINAIRE avec Meta muet** (relecture du 2026-12-15, renouvellement) : le
+  rattachement garde alors `coexistence` vraie en base (`linkTenant`, `null`), donc aucun `/register` pour un numéro peut-être
+  devenu API seul. Rare (Meta rend d'ordinaire faux dans ce cas). Parade : ne garder la valeur en base que si
+  `coexistence_coupee_le is null`.
 
 ## 🟡 Les e-mails : ce que l'alarme du quota Resend laisse ouvert (2026-12-15)
 
