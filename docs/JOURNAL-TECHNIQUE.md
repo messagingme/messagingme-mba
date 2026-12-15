@@ -78,6 +78,11 @@ et ses décisions ne se lisaient que par `get_calendly_state`.
   et le numéro du résumé prouvés dans les deux sens sur le banc PGlite (`docs/prive/banc/`) ; chaque garde vue rouge sans
   elle (mutations scriptées). Le guide public « Brancher Calendly » porte la relance dans son étape 4 (un paragraphe : une
   étape de plus aurait exigé sa capture dans les deux langues).
+- **En production** : poussé `2fb534c5a`, déployé par le run 49607594013 (approuvé par Julien, sans migration) ; santé
+  200, route de la carte en 401 sans session, workers en `2fb534c5a`. Sonde en lecture seule par le vrai code
+  (`docs/prive/sondes/sonde-lot-e-resume.mjs`) : le résumé tourne en 21 ms sur un espace qui a branché Calendly, et la
+  lecture des relances à regarder passe par l'index `calendly_relances_espace_idx`, la borne dans sa condition. Aucune
+  relance encore décidée en production. Mutations : dix-huit unitaires et dix-sept e2e, toutes rouges sans leur garde.
 
 ## 2026-12-15 : la fenêtre de Meta sans retour, essais réels 377 et 379 passés
 
