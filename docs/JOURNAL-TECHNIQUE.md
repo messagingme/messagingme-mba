@@ -5,6 +5,13 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : la fenêtre de Meta sans retour, essais réels 377 et 379 passés
+
+Sur la SANDBOX (by5p57), par Julien, après le déploiement de `42075e3c7` : fenêtre fermée par la croix, l’encadré « Nous
+n’avons pas reçu la fin de la fenêtre de Meta » paraît ; « Reprendre la connexion » rouvre la vraie fenêtre ; deux
+fermetures à quarante secondes d’écart donnent deux traces `numero.contact_perdu` en base (relues par sonde) et UNE
+seule alerte Telegram : la retenue d’une demi-heure par espace tient.
+
 ## 2026-12-15 : la fenêtre de Meta qui perd le contact avec la console, mesurée, parée et signalée
 
 **Le retour.** Un utilisateur de Claude Code (page `/brancher`) : la fenêtre de Meta allait au bout, code saisi dans
