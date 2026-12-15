@@ -152,17 +152,22 @@ function Frise({ tenantId, jeton, onPerdue, locale }: { tenantId: string; jeton:
             {libelleEtape(s.action, t)}
             {s.repetitions ? ` × ${s.repetitions} ${t(`jusqu’à ${heure(s.jusqua ?? s.at, locale)}`, `until ${heure(s.jusqua ?? s.at, locale)}`)}` : ''}
           </span>
-          {detailLisible(s.detail) && <span className="font-mono text-ink-500">{detailLisible(s.detail)}</span>}
+          {detailLisible(s) && <span className="font-mono text-ink-500">{detailLisible(s)}</span>}
         </li>
       ))}
     </ol>
   );
 }
 
-/** Le détail utile d'une étape, en une ligne : ses clés simples, sans les marques techniques du journal. */
-function detailLisible(d: Record<string, unknown>): string {
-  return Object.entries(d)
-    .filter(([k, v]) => !['via', 'par', 'acces', 'autorisation'].includes(k) && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'))
+/**
+ * Le détail utile d'une étape, en une ligne : ses clés simples, sans les marques techniques du journal. Sur une ligne de
+ * Claude, `ecran` est l'adresse de l'écran de la console que l'outil désigne, du bruit (essai 383) ; sur une fenêtre de
+ * Meta fermée avant la fin, c'est l'écran de Meta où le client s'est arrêté, et il reste.
+ */
+function detailLisible(s: Pick<EtapeParcours, 'action' | 'detail'>): string {
+  const masquees = s.action.startsWith('mcp.') ? ['via', 'par', 'acces', 'autorisation', 'ecran'] : ['via', 'par', 'acces', 'autorisation'];
+  return Object.entries(s.detail)
+    .filter(([k, v]) => !masquees.includes(k) && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'))
     .map(([k, v]) => `${k}=${String(v)}`)
     .join(' ');
 }

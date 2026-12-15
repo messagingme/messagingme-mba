@@ -18,7 +18,7 @@ const FRISE = {
   tronquee: false,
   etapes: [
     { at: '2026-12-15T18:08:10.000Z', action: 'numero.fenetre_annulee', passage: 'console', detail: { ecran: 'PHONE_NUMBER_SETUP' } },
-    { at: '2026-12-15T18:10:00.000Z', action: 'mcp.watch_whatsapp_connection', passage: 'claude', detail: {}, repetitions: 12, jusqua: '2026-12-15T18:15:00.000Z' },
+    { at: '2026-12-15T18:10:00.000Z', action: 'mcp.watch_whatsapp_connection', passage: 'claude', detail: { ecran: '/connecter-whatsapp' }, repetitions: 12, jusqua: '2026-12-15T18:15:00.000Z' },
     { at: '2026-12-15T18:19:28.000Z', action: 'numero.contact_perdu', passage: 'console', detail: {} },
     { at: '2026-12-15T18:22:49.000Z', action: 'numero.connecte', passage: 'console', detail: { coexistence: true } },
   ],
@@ -58,6 +58,8 @@ test.describe('Ops : l’onglet Connexions', () => {
     await expect(frise).toContainText('Claude attend la connexion × 12');
     await expect(frise).toContainText('Fenêtre de Meta sans retour');
     await expect(frise).toContainText('ecran=PHONE_NUMBER_SETUP');
+    // L'écran de la console sur une ligne de Claude ne s'affiche pas (essai 383).
+    await expect(frise).not.toContainText('/connecter-whatsapp');
     expect(demandes).toEqual(['liste 7', 'frise']);
     await page.getByTestId('ops-connexions-jours').selectOption('30');
     await expect.poll(() => demandes.at(-1)).toBe('liste 30');
