@@ -23,9 +23,10 @@
 Le lot 2 (le savoir-faire, la compétence `accompagner` du plugin) est FINI le 2026-12-08, le lot 7 (les offres
 supérieures en outils) le 2026-12-09, et le lot 4, le CSM DANS la console (« Me faire accompagner »), est livré le
 2026-12-10 : ses livraisons 4.1 à 4.6 b sont en production ou en ligne. Leur récit est au
-[journal](docs/JOURNAL-TECHNIQUE.md), ce qu'ils font dans `features.md`. Restent les essais réels 371 à 373 de Julien
-(`docs/prive/ESSAIS-REELS.md`) ; la livraison 4.6 c (un banc pour le CSM de la console) ne se construit que si l'un
-d'eux montre une construction fausse (décision de Julien du 2026-12-10, `todo.md`).
+[journal](docs/JOURNAL-TECHNIQUE.md), ce qu'ils font dans `features.md`. Les essais réels 371 à 374 de Julien sont
+passés (`docs/prive/ESSAIS-REELS.md`), le 372 le 2026-12-15 après deux corrections (le CSM lit ce que l'écran affiche,
+mot pour mot, et sa flèche va au geste demandé). Aucun n'a montré une construction fausse : la livraison 4.6 c (un banc
+pour le CSM de la console) n'est pas déclenchée (décision de Julien du 2026-12-10, `todo.md`).
 
 Le pilote Calendly du CSM (brief `docs/BRIEF-CLAUDE-CODE-CSM-INTEGRATEUR-2026-12-05.md`, chantier 2) est en
 production depuis le 2026-12-07 : la migration 0350 par le run 47775842480 (relue en base), les lots A, B et C par le run

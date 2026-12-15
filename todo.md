@@ -180,6 +180,13 @@ s'ouvrent sans une connexion d'administrateur, d'où deux voies, pesées le mêm
   d'accompagner la page. Poser un `data-testid` sur `boutonRetour` (`ParcoursNumero`) et une zone `choix-retour`, l'API
   déployée d'abord : la route écarte désormais une zone d'`ecran` inconnue, mais une zone inconnue dans
   `question.reponses` ou `boutons` refuse encore l'étape entière.
+- **Après une réponse cliquée, le CSM la redit et offre l'autre** (rejeu de l'essai 372, 2026-12-15). Malgré la consigne
+  (« La personne vient de répondre : passez au geste qui suit »), il écrit « Vous avez choisi « … » » et ajoute « Si vous
+  préférez finalement… », d'où une seconde flèche sur une réponse écartée. Le panneau entoure bien le geste demandé ; reste
+  la conformité du modèle : durcir la consigne et la phrase fixe `INTRO_TUNNEL` (« liez ce qu'il y a à cliquer »), ou ne
+  plus entourer les réponses d'une question répondue quand le message lie aussi un autre geste.
+- **« Meta ne vous facturera pas pour la connexion »** : la page dit « Meta ne vous facturera pas » (la ligne de crédit paie
+  les messages), le CSM ajoute « pour la connexion ». Un fait se dit tel que la page l'écrit : à durcir avec le précédent.
 
 ## 🟡 Le CSM de la console, essai 374 : ce qui reste (2026-12-11)
 
