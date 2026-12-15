@@ -76,9 +76,9 @@ describe('le menu', () => {
  */
 describe('le menu en cascade', () => {
   const LIBELLES = {
-    fr: { solutions: ['Fonctionnalités', 'Secteurs', 'Intégrations'], doc: 'Documentation développeurs', guides: 'Guides d’intégration',
+    fr: { solutions: ['Fonctionnalités', 'Secteurs', 'Intégrations'], doc: 'Documentation développeurs', guides: 'Guides d’intégration', outils: 'Outils gratuits',
       premier: ['Solutions', 'Ressources', 'Tarifs', 'Avec votre IA'], fonctionnalites: '/fonctionnalites/', ia: '/developpeurs/' },
-    en: { solutions: ['Features', 'Industries', 'Integrations'], doc: 'Developer documentation', guides: 'Integration guides',
+    en: { solutions: ['Features', 'Industries', 'Integrations'], doc: 'Developer documentation', guides: 'Integration guides', outils: 'Free tools',
       premier: ['Solutions', 'Resources', 'Pricing', 'With your AI'], fonctionnalites: '/en/features/', ia: '/en/developers/' },
   } as const;
   const PAGE_IA = { fr: 'developpeurs/index.html', en: 'en/developers/index.html' } as const;
@@ -121,7 +121,7 @@ describe('le menu en cascade', () => {
 
     it(`${langue} : Ressources s’ouvre sur la documentation développeurs, aux cinq briques de la page « ${L.premier[3]} »`, () => {
       const ressources = menu(entete, L.premier[1]);
-      const [doc, guides, ...autres] = cascades(ressources);
+      const [doc, outils, guides, ...autres] = cascades(ressources);
       expect(doc?.libelle).toBe(L.doc);
       expect(autres).toEqual([]);
       const portes = lire(PAGE_IA[langue]).split('<nav class="dev-portes"')[1]?.split('</nav>')[0] ?? '';
@@ -134,13 +134,18 @@ describe('le menu en cascade', () => {
       expect(pages).toContain(`${langue === 'fr' ? '' : '/en'}/integrations/`);
       expect(pages.at(-1)).toBe(`${langue === 'fr' ? '' : '/en'}/guides/`);
       for (const a of pages) expect(existsSync(join(SITE, a, 'index.html')), a).toBe(true);
-      // Les liens directs : la page API WhatsApp Business (lot 3 des guides), l'aide, l'outil gratuit du lien WhatsApp (2026-12-15), la confiance, le blog.
+      // Les outils gratuits (2026-12-15) : une page par recherche, toutes en ligne, le lien d'abord.
+      expect(outils?.libelle).toBe(L.outils);
+      const pagesOutils = adresses(outils!.contenu);
+      expect(pagesOutils[0]).toBe(langue === 'fr' ? '/outils/lien-whatsapp/' : '/en/tools/whatsapp-link/');
+      expect(pagesOutils.length).toBeGreaterThanOrEqual(3);
+      for (const a of pagesOutils) expect(existsSync(join(SITE, a, 'index.html')), a).toBe(true);
+      // Les liens directs : la page API WhatsApp Business (lot 3 des guides), l'aide, la confiance, le blog.
       const directs = ressources.replace(/<details class="menu-cascade"[\s\S]*?<\/details>/g, '');
-      expect(adresses(directs)).toHaveLength(5);
+      expect(adresses(directs)).toHaveLength(4);
       const api = adresses(directs)[0]!;
       expect(api).toBe(langue === 'fr' ? '/api-whatsapp-business/' : '/en/whatsapp-business-api/');
       expect(existsSync(join(SITE, api, 'index.html')), api).toBe(true);
-      expect(adresses(directs)).toContain(langue === 'fr' ? '/outils/lien-whatsapp/' : '/en/tools/whatsapp-link/');
     });
 
     it(`${langue} : le pied de page mène à « ${L.premier[3]} »`, () => {

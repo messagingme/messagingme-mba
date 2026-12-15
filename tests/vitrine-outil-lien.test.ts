@@ -139,6 +139,11 @@ describe('la page de l’outil', () => {
   for (const [page, cible] of [
     ['../site/outils/lien-whatsapp/index.html', 'https://app.messagingme.fr/outils/lien-whatsapp/?'],
     ['../site/en/tools/whatsapp-link/index.html', 'https://app.messagingme.fr/en/tools/whatsapp-link/?'],
+    // Une page par recherche (2026-12-15) : le même outil, la mention de la bulle mène à la page qui l'a donnée.
+    ['../site/outils/qr-code-whatsapp/index.html', 'https://app.messagingme.fr/outils/qr-code-whatsapp/?'],
+    ['../site/en/tools/whatsapp-qr-code/index.html', 'https://app.messagingme.fr/en/tools/whatsapp-qr-code/?'],
+    ['../site/outils/widget-whatsapp/index.html', 'https://app.messagingme.fr/outils/widget-whatsapp/?'],
+    ['../site/en/tools/whatsapp-widget/index.html', 'https://app.messagingme.fr/en/tools/whatsapp-widget/?'],
   ] as const) {
     it(page.split('/site/')[1]!, () => {
       const html = readFileSync(new URL(page, import.meta.url), 'utf8');

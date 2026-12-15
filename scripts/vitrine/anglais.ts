@@ -81,6 +81,9 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/api-whatsapp-business/': '/en/whatsapp-business-api/',
   // Les outils gratuits (2026-12-15) : lien wa.me, QR code et bulle, calculés dans le navigateur.
   '/outils/lien-whatsapp/': '/en/tools/whatsapp-link/',
+  // Une page par recherche (2026-12-15, volumes OpenSEO : « qr code whatsapp » 720, « widget whatsapp » 90), même outil.
+  '/outils/qr-code-whatsapp/': '/en/tools/whatsapp-qr-code/',
+  '/outils/widget-whatsapp/': '/en/tools/whatsapp-widget/',
   // Le simulateur de coûts (2026-12-15) : la grille de Meta en euros, copie datée (npm run vitrine:grille).
   '/outils/simulateur-couts-whatsapp/': '/en/tools/whatsapp-cost-calculator/',
   // Le centre d'aide : ses deux langues viennent des fiches et de leur version anglaise (npm run vitrine:aide).
