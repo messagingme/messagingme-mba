@@ -8395,12 +8395,15 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   une erreur. ⚠️ Une image de l'API antérieure à la 4.4 f ne relit pas une séance qui porte un essai (`filSchema` refuse
   le rôle) : la procédure de retour arrière est dans [DEPLOY.md](DEPLOY.md).
 - **La page « Connecter WhatsApp » accompagnée** (4.5, décision de Julien : le CSM ne repose pas les questions du numéro
-  dans le panneau, il accompagne la page question par question). La page annonce chaque étape affichée
-  (`CSM_TUNNEL_EVENT` : sa clé, ce qui est déjà répondu, la question et ses réponses avec leur clé de zone, ou les
-  boutons de l'issue ; `etapeAffichee` de `web/lib/tunnel-annonce.ts`, et la question du paiement par `QuiRegleMeta`). Le
-  panneau la transmet (`POST /tenants/:tenantId/csm/seance/:id/tunnel`) quand le CSM accompagne la page
+  dans le panneau, il accompagne la page question par question). La page annonce chaque étape affichée, à CHAQUE rendu et
+  seulement quand elle a changé (`annoncerEtape`, dédoublonnée par composant) : `CSM_TUNNEL_EVENT`, sa clé, ce qui est
+  déjà répondu, la question et ses réponses avec leur clé de zone, ou les boutons que l'issue peut afficher, et ce qui se
+  clique à l'écran (`ecran`, ci-dessous) ; `etapeAffichee` de `web/lib/tunnel-annonce.ts`, la question du paiement et
+  celle de la ligne de crédit par `QuiRegleMeta`. Le panneau la transmet (`POST /tenants/:tenantId/csm/seance/:id/tunnel`) quand le CSM accompagne la page
   (`accompagneLeTunnel` : depuis la dernière entrée de la personne, il en a lié une zone, ou l'a ouverte par `emmener`),
-  une fois par étape et par séance, règle que la route revérifie (409 `non_demande`). Entrée `tunnel` du fil, lue après
+  une fois l'écran stable (`ECRAN_STABLE_MS`, 700 ms sans annonce nouvelle), une fois par étape et par séance, et de
+  nouveau quand ce qui se clique change (ses zones et la réponse choisie, pas les libellés : le numéro obtenu fait
+  apparaître « Ouvrir la fenêtre de Meta »), règle que la route revérifie (409 `non_demande`). Entrée `tunnel` du fil, lue après
   une phrase fixe (`INTRO_TUNNEL`) comme une donnée, réduite comme un résultat ; ce n'est pas un texte de tiers (les
   textes de la page, les clics de la personne). Les zones (`ZONES_DU_TUNNEL`, `web/lib/partage/tunnel-csm.ts`) se lient
   par `objet:tunnel:<clé>`, une liste fermée ; une zone du tunnel vit sur le CHEMIN de la page, jamais à une adresse
@@ -8411,10 +8414,16 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   et le corps transmis s'écrit une seule fois (`corpsDuTunnel`), passé au schéma de la route pour chaque étape possible.
   L'étape porte aussi, facultatif, `ecran` : ce qui se clique à l'écran, de haut en bas, chaque zone avec son libellé
   exact et la réponse choisie (essai 372 : un bouton « payer » absent de l'écran décrit au client, un autre nommé d'après
-  sa clé). Le modèle le lit À LA PLACE des boutons que l'issue PEUT afficher (`texteDuTunnel`), qui ne servent plus qu'à
+  sa clé). La console le LIT À L'ÉCRAN (`ecranDuTunnel`) : chaque zone de geste qui est un bouton ou un lien visibles, la
+  première ligne de son texte, `aria-pressed` pour la réponse choisie ; une zone qui n'est ni l'un ni l'autre (la rangée
+  de la ligne de crédit) n'y est pas, sa question la porte. Le modèle le lit À LA PLACE des boutons que l'issue PEUT afficher (`texteDuTunnel`), qui ne servent plus qu'à
   une console d'avant, et la consigne lui fait citer chaque bouton mot pour mot. La question du numéro de la ligne de
   crédit (`QuiRegleMeta`, une Entreprise ou l'option payée) est l'étape `ligne` : ses réponses sont les zones `ligne-mien`
-  et `ligne-notre` (leur bloc `ligne`), « Connecter mon numéro » la zone `ligne-connecter`.
+  et `ligne-notre` (leur bloc `ligne`), « Connecter mon numéro » la zone `ligne-connecter`. `QuiRegleMeta` l'annonce
+  (`etapeDeLaLigne`) sans réponse, ou avec « J’utilise un numéro existant » et son bouton ; « J’ai besoin d’un numéro »
+  laisse le parcours du numéro fourni s'annoncer, cette question comprise dans son écran. Dans le panneau, une phrase
+  liée se montre en couleur avec une petite flèche (`Icone` `montrer`), sans soulignement : elle montre un endroit, elle
+  ne fait rien d'autre.
 - **Ce que la console annonce attend le panneau** (4.5). L'essai et l'étape du tunnel sont tenus et écoutés par le module
   du panneau (`EN_ATTENTE`), et transmis dès que le CSM ne travaille pas : à l'ouverture du panneau, ou à la fin d'une
   boucle. Un clic pendant un pas, après un remontage ou panneau fermé n'est plus perdu (un essai, dix minutes au plus).

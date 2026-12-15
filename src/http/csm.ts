@@ -82,8 +82,10 @@ export const corpsTunnel = z.strictObject({
   }).nullable(),
   boutons: z.array(zoneDuTunnel).max(12),
   // Ce qui se clique à l'écran, lu à l'écran par la console (essai 372). Facultatif : une console d'avant ne l'envoie pas.
-  ecran: z.array(z.strictObject({ zone: zoneDuTunnel, libelle: z.string().trim().min(1).max(200), choisie: z.boolean() }))
-    .max(ECRAN_MAX).optional(),
+  // Une zone que cette API ne connaît pas (une console poussée avant elle) en est ÉCARTÉE, l'étape passe : la refuser
+  // entière couperait l'accompagnement de la page à chaque étape (relecture de l'essai 372).
+  ecran: z.array(z.strictObject({ zone: z.string().max(60), libelle: z.string().trim().min(1).max(200), choisie: z.boolean() }))
+    .max(ECRAN_MAX).transform((zones) => zones.filter((z) => Object.hasOwn(ZONES_DU_TUNNEL, z.zone))).optional(),
 });
 
 function etapeDuCorps(c: z.infer<typeof corpsTunnel>): EtapeTunnel {

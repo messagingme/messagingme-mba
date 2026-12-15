@@ -10,7 +10,7 @@ import { blocDuMessage, demandeLEssai, estUnGeste, zoneCsm } from '../web/lib/pa
 import { cheminDEmmener, jamaisDansLaConsole, outilsDuCsmConsole } from '../src/csm/console/outils';
 import { consigneDeLaConsole } from '../src/csm/consigne';
 import { corpsTunnel } from '../src/http/csm';
-import { etapeAffichee, etapeDuPaiement } from '../web/lib/tunnel-annonce';
+import { etapeAffichee, etapeDeLaLigne, etapeDuPaiement } from '../web/lib/tunnel-annonce';
 import { QUESTIONS_NUMERO_INITIALES, repondreAuxQuestionsNumero } from '../web/lib/parcours-numero';
 import { MODES_NUMERO } from '../web/lib/partage/parcours-numero';
 
@@ -39,10 +39,13 @@ function vuesAnnoncees(): EtapeAffichee[] {
     r(QUESTIONS_NUMERO_INITIALES, { question: 'compte', reponse: 'non' }, { question: 'application', reponse: 'non' }, { question: 'deploiement', reponse: 'api' }, { question: 'numero', reponse: 'oui' }),
     r(QUESTIONS_NUMERO_INITIALES, { question: 'compte', reponse: 'non' }, { question: 'application', reponse: 'non' }, { question: 'deploiement', reponse: 'application' }, { question: 'fournir', reponse: 'oui' }),
   ];
+  const ligne = { texte: { fr: 'Quel numéro voulez-vous connecter ?', en: 'Which number do you want to connect?' }, precision: 'Connectez votre numéro.' };
   return [
     ...etats.map((e) => etapeAffichee(e, null, fr)),
     ...MODES_NUMERO.map((m) => etapeAffichee(QUESTIONS_NUMERO_INITIALES, m, fr)),
     etapeDuPaiement(fr, { carte: 'Je mets un moyen de paiement / Meta vous facture vos modèles.', ligne: 'Ligne de crédit / Sur demande.' }),
+    etapeDeLaLigne(fr, { ...ligne, choisie: null }),
+    etapeDeLaLigne(fr, { ...ligne, choisie: 'mien' }),
   ];
 }
 
@@ -77,11 +80,33 @@ describe('les zones de la page du numéro', () => {
     expect(blocDesAlternatives(['ligne-mien', 'ligne-notre'])).toEqual({ bloc: 'ligne', rang: 0 });
   });
 
+  it('🔴 la page n’annonce une étape que par `annoncerEtape`, donc toujours avec ce qui se clique à l’écran, lu à l’écran (essai 372)', () => {
+    expect(PAGE).not.toContain('new CustomEvent(CSM_TUNNEL_EVENT');
+    for (const annonce of ['annoncerEtape(etapeAffichee(', 'annoncerEtape(etapeDuPaiement(', 'annoncerEtape(etapeDeLaLigne(']) {
+      expect(PAGE, annonce).toContain(annonce);
+    }
+  });
+
+  it('la question de la ligne : sans réponse, ses deux réponses ; « J’utilise un numéro existant » choisie, son bouton (essai 372)', () => {
+    const texte = { fr: 'Quel numéro voulez-vous connecter ?', en: 'Which number do you want to connect?' };
+    const e = etapeDeLaLigne(fr, { texte, precision: 'Connectez votre numéro.', choisie: null });
+    expect(e).toMatchObject({ etape: 'ligne', deja: {}, boutons: [] });
+    expect(e.question?.precision).toBe('Connectez votre numéro.');
+    expect(e.question?.reponses).toEqual([
+      { zone: 'ligne-mien', libelle: 'J’utilise un numéro existant' },
+      { zone: 'ligne-notre', libelle: 'J’ai besoin d’un numéro' },
+    ]);
+    expect(etapeDeLaLigne(fr, { texte, precision: '', choisie: 'mien' })).toMatchObject({ etape: 'ligne', question: null, boutons: ['ligne-connecter'] });
+  });
+
   it('🔴 la consigne fait nommer un bouton par son libellé exact, ne citer que l’écran, et changer une réponse par l’autre, affichée (essai 372)', () => {
     const c = consigneDeLaConsole();
     expect(c).toContain('se nomme par son libellé exact, entre guillemets, mot pour mot comme l’écran l’écrit');
-    expect(c).toContain('Ne citez et ne liez que ce qui se clique à l’écran : un bouton absent n’existe');
-    expect(c).toContain('**Une réponse choisie se change en cliquant une autre réponse de la même question, toujours affichée**');
+    // Les réponses de la question affichée restent à lier, même quand ce ne sont pas des boutons (la rangée de la ligne de
+    // crédit) : sinon le CSM lierait la seule carte chez Meta et choisirait pour la personne (relecture de l'essai 372).
+    expect(c).toContain('Ne citez et ne liez que ce que l’étape transmet, les réponses de la question');
+    expect(c).toContain('affichée et ce qui se clique à l’écran : un bouton absent n’existe pas pour elle');
+    expect(c).toContain('**Une réponse choisie se change en cliquant une autre réponse de la même question, quand l’écran l’affiche encore**');
     expect(c).toContain('jamais dans le panneau une question à laquelle l’écran montre une réponse choisie.');
   });
 
@@ -145,7 +170,9 @@ describe('l’étape que la page annonce', () => {
     const trop = Array.from({ length: ECRAN_MAX + 5 }, () => ({ zone: 'obtenir-numero', libelle: 'x'.repeat(500), choisie: false }));
     expect(corpsTunnel.safeParse(corpsDuTunnel({ ...v, ecran: trop })).success).toBe(true);
     expect(corpsTunnel.safeParse(corpsDuTunnel(v)).success).toBe(true);
-    expect(corpsTunnel.safeParse({ ...corpsDuTunnel(v), ecran: [{ zone: 'inconnue', libelle: 'x', choisie: false }] }).success).toBe(false);
+    // Une zone que cette API ne connaît pas (une console poussée avant elle) est écartée, l'étape passe (relecture de l'essai 372).
+    const inconnue = corpsTunnel.safeParse({ ...corpsDuTunnel(v), ecran: [{ zone: 'inconnue', libelle: 'x', choisie: false }, ecran[1]] });
+    expect(inconnue.success ? inconnue.data.ecran : null).toEqual([ecran[1]]);
     // La question de la ligne de crédit, telle que la page l'annoncera.
     expect(corpsTunnel.safeParse({
       etape: 'ligne', deja: {}, boutons: [],

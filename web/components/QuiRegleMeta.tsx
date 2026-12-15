@@ -3,7 +3,7 @@
 import { ValidationConnexion, VALIDATION_BOUTON } from '@/components/ValidationConnexion';
 import { AideErreurMeta } from '@/components/AideErreurMeta';
 import { ContactPerdu } from '@/components/ContactPerdu';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
@@ -26,8 +26,7 @@ import {
 } from '@/lib/questions-numero';
 import { useOffre } from '@/lib/use-offre';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
-import { CSM_TUNNEL_EVENT } from '@/lib/partage/tunnel-csm';
-import { etapeDuPaiement, texteAffiche } from '@/lib/tunnel-annonce';
+import { annoncerEtape, etapeDeLaLigne, etapeDuPaiement, texteAffiche } from '@/lib/tunnel-annonce';
 
 /** Après un retour de Stripe : combien de fois, et tous les combien, on relit l'état. */
 const RELECTURES = 15;
@@ -432,16 +431,33 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
    * prise ni reprise, pas de « Votre numéro, ou le nôtre ? » (relecture de la 4.5 : annoncée sans être affichée, le CSM
    * entourait un bouton absent, et écrasait l'étape du parcours de la carte). Avec ce que chaque rangée affiche (le prix
    * de la ligne, son état, ses avertissements) : le CSM n'en dit rien de mémoire. La suite de la carte est annoncée par le
-   * parcours du numéro ; celle de la ligne de crédit pas encore.
+   * parcours du numéro.
    */
   const annoncerPaiement = lieu === 'connecter' && !connecte && admin && vue !== undefined
     && carte === null && numeroLigne === null && !carteActive && !confirmee;
-  const etatAffiche = `${etat ?? ''}|${vue?.enVente ?? ''}|${vue?.avecApplication ?? ''}|${offre ?? ''}|${grisee}`;
+  /**
+   * La question du numéro de la ligne de crédit (« Quel numéro voulez-vous connecter ? »), annoncée elle aussi (essai 372 :
+   * en Entreprise, le CSM ne pouvait montrer ni « J’utilise un numéro existant », ni ce que la personne avait répondu) :
+   * sans réponse, ou avec « J’utilise un numéro existant » et son bouton. « J’ai besoin d’un numéro » : le parcours du
+   * numéro fourni s'annonce lui-même, avec ce que l'écran affiche, cette question comprise.
+   */
+  const annoncerLigne = confirmee && numeroLigne !== 'notre';
+  /**
+   * À CHAQUE RENDU, avec ce qui se clique à l'écran, lu à l'écran (essai 372) ; l'étape ne repart que si cela a changé
+   * (`annonce`), et l'annonce s'oublie quand elle s'arrête, pour repartir si la même étape revient.
+   */
+  const annonce = useRef('');
   useEffect(() => {
-    if (!annoncerPaiement) return;
-    const detail = etapeDuPaiement(t, { carte: texteAffiche('carte-meta'), ligne: texteAffiche('rangee-ligne') });
-    window.dispatchEvent(new CustomEvent(CSM_TUNNEL_EVENT, { detail }));
-  }, [annoncerPaiement, etatAffiche, t]);
+    if (annoncerPaiement) {
+      annonce.current = annoncerEtape(etapeDuPaiement(t, { carte: texteAffiche('carte-meta'), ligne: texteAffiche('rangee-ligne') }), annonce.current);
+    } else if (annoncerLigne) {
+      annonce.current = annoncerEtape(etapeDeLaLigne(t, {
+        texte: ETAPE_NUMERO, precision: texteAffiche('carte-credit-wa-ligne'), choisie: numeroLigne === 'mien' ? 'mien' : null,
+      }), annonce.current);
+    } else {
+      annonce.current = '';
+    }
+  });
 
   /** Le contenu de la question : les retours de Stripe, puis les deux voies (ou le fil de la ligne), et l'erreur. */
   const contenu = (

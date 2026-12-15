@@ -23,8 +23,8 @@ import {
   type VarianteDeploiementNumero,
 } from '@/lib/parcours-numero';
 import { QrApplication } from '@/components/QrApplication';
-import { CSM_TUNNEL_EVENT, TESTID_TUNNEL } from '@/lib/partage/tunnel-csm';
-import { etapeAffichee } from '@/lib/tunnel-annonce';
+import { TESTID_TUNNEL } from '@/lib/partage/tunnel-csm';
+import { annoncerEtape, etapeAffichee } from '@/lib/tunnel-annonce';
 import {
   BULLE_WHATSAPP_BUSINESS, DEPLOIEMENT_SECOND, ETAPES_A_VENIR, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, LOGO_WHATSAPP_BUSINESS, PRIX_NUMERO_FOURNI,
   MAGASINS_APPLICATION, META_BUSINESS_URL, NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, QUESTION_APPLICATION,
@@ -143,10 +143,17 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   /**
    * L'étape affichée, annoncée au panneau du CSM (4.5, décision de Julien : il accompagne la page question par question).
    * Un événement de fenêtre : la page ne connaît pas le panneau, qui la transmet quand il l'accompagne, une fois par étape.
+   * À CHAQUE RENDU, avec ce qui se clique à l'écran, lu à l'écran (essai 372 : le CSM a décrit un bouton « payer » que la
+   * carte n'affichait pas) ; elle ne repart que si cela a changé (`annonce`). Rien ne part pendant un geste (le numéro
+   * remis à zéro le temps d'en obtenir un autre), ni tant que la carte du numéro fourni n'a pas lu son état : elle montre
+   * « Obtenir mon numéro » en attendant de savoir s'il faut payer (relecture de l'essai 372 ; le délai du panneau n'est
+   * qu'un filet, une lecture lente le dépasse).
    */
+  const annonce = useRef('');
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent(CSM_TUNNEL_EVENT, { detail: etapeAffichee(questions, choix, t) }));
-  }, [questions, choix, t]);
+    if (enCours || ((choix === 'fourni' || choix === 'fourni_application') && numero === null && abonnement === undefined)) return;
+    annonce.current = annoncerEtape(etapeAffichee(questions, choix, t), annonce.current);
+  });
   /**
    * Chaque nouvelle question vient à l'écran (Julien, 2026-11-17, lot 4 : « on est obligé de scroller à la main ») : le
    * dernier élément de l'arbre, après chaque réponse, sans animation pour qui la refuse. Rien au chargement.

@@ -258,13 +258,19 @@ export interface EtapeTunnel {
 /**
  * Ce que le modèle lit d'une étape : ce qui est déjà répondu, la question affichée, et ce qu'il peut entourer. Ce qui se
  * clique à l'écran, avec son libellé exact, prime sur les boutons que le chemin PEUT afficher (essai 372 : le CSM a décrit
- * un bouton « payer » absent de l'écran, et nommé un autre d'après sa clé) ; ceux-ci ne restent que pour une console d'avant.
+ * un bouton « payer » absent de l'écran, et nommé un autre d'après sa clé) ; ceux-ci ne restent que pour une console d'avant,
+ * sous un titre qui dit qu'ils ne sont pas tous affichés. Ce qui est déjà répondu compte aussi les réponses choisies à
+ * l'écran : la question de la ligne de crédit n'entre pas dans `deja`, et « rien encore » à côté d'une réponse choisie
+ * referait reposer une question répondue (relecture de l'essai 372).
  */
 export function texteDuTunnel(e: EtapeTunnel): string {
-  const deja = Object.entries(e.deja);
+  const repondu = [
+    ...Object.entries(e.deja).map(([q, r]) => `${q} = ${r}`),
+    ...(e.ecran ?? []).filter((z) => z.choisie).map((z) => `${z.zone} « ${z.libelle} »`),
+  ];
   const lignes = [
     `Étape affichée : ${e.etape}`,
-    `Déjà répondu sur la page : ${deja.length === 0 ? 'rien encore' : deja.map(([q, r]) => `${q} = ${r}`).join(', ')}`,
+    `Déjà répondu sur la page : ${repondu.length === 0 ? 'rien encore' : repondu.join(', ')}`,
     ...(e.question === null ? [] : [
       `Question affichée : « ${e.question.texte} »`,
       ...(e.question.precision !== null && e.question.precision !== '' ? [`Précision affichée sous la question : ${e.question.precision}`] : []),
@@ -273,7 +279,9 @@ export function texteDuTunnel(e: EtapeTunnel): string {
     ...(e.ecran !== undefined
       ? [`Ce qui se clique à l’écran, de haut en bas (clé de zone, puis libellé exact) : ${e.ecran.length === 0 ? 'rien'
         : e.ecran.map((z) => `${z.zone} « ${z.libelle} »${z.choisie ? ' (la réponse choisie)' : ''}`).join(', ')}`]
-      : e.boutons.length > 0 ? [`Boutons affichés (clés de zone) : ${e.boutons.join(', ')}`] : []),
+      : e.boutons.length > 0
+        ? [`Boutons que ce chemin peut afficher (l’écran n’a dit ni lesquels ni leurs libellés ; clés de zone) : ${e.boutons.join(', ')}`]
+        : []),
   ];
   return tronquer(lignes.join('\n'), TUNNEL_MAX);
 }

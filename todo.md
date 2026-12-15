@@ -135,6 +135,14 @@ s'ouvrent sans une connexion d'administrateur, d'où deux voies, pesées le mêm
 - **En local, outils simulés** : la consigne et le vrai modèle, des résultats d'outils inventés ; il juge la conversation
   et le choix des outils, rien n'est écrit, quelques euros, une demi-journée ; il ne dit pas si la construction réussit.
 
+## 🟡 Le CSM de la console, essai 372 : ce qui reste (2026-12-15)
+
+- **« Retour » n'est pas une zone sur la voie de la carte** (relecture de l'essai 372). Après « Fournissez-moi un numéro »,
+  l'issue remplace les questions : si la personne change d'avis, le CSM n'a rien à lier, et un message sans lien cesse
+  d'accompagner la page. Poser un `data-testid` sur `boutonRetour` (`ParcoursNumero`) et une zone `choix-retour`, l'API
+  déployée d'abord : la route écarte désormais une zone d'`ecran` inconnue, mais une zone inconnue dans
+  `question.reponses` ou `boutons` refuse encore l'étape entière.
+
 ## 🟡 Le CSM de la console, essai 374 : ce qui reste (2026-12-11)
 
 - **L'activation d'un outil d'agent depuis la console n'entre pas au journal d'audit** (`PUT …/:outilId/activation`,

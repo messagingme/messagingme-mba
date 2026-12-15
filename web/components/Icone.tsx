@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  AddressBookIcon, AppleLogoIcon, ArrowBendDownRightIcon, CardsThreeIcon, GpsFixIcon, ListBulletsIcon, ArrowBendUpLeftIcon, BookOpenIcon, BuildingsIcon, CalendarBlankIcon, CaretDownIcon,
+  AddressBookIcon, AppleLogoIcon, ArrowBendDownRightIcon, ArrowUpRightIcon, CardsThreeIcon, GpsFixIcon, ListBulletsIcon, ArrowBendUpLeftIcon, BookOpenIcon, BuildingsIcon, CalendarBlankIcon, CaretDownIcon,
   CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatCircleDotsIcon, ChatCircleIcon, CheckCircleIcon,
   ClipboardTextIcon, CodeIcon, CopyIcon, CursorClickIcon, DeviceMobileIcon, EnvelopeSimpleIcon, EyeIcon, FileArrowUpIcon, FlagIcon,
   FileTextIcon, FlowArrowIcon, FunctionIcon, GearIcon, GitBranchIcon, GooglePlayLogoIcon, HeadsetIcon, HourglassMediumIcon, HouseIcon,
@@ -127,6 +127,8 @@ const ICONES = {
   googleplay: GooglePlayLogoIcon,
   // Une boutique dont la marque interdit son logo hors licence (WooCommerce, 2026-12-05) : son volet porte ce signe.
   boutique: StorefrontIcon,
+  // La phrase du CSM qui montre un endroit de l'écran (essai 372 : soulignée, elle se lisait comme un lien d'action).
+  montrer: ArrowUpRightIcon,
 } satisfies Record<NomIcone, Icon>;
 
 export type { NomIcone };

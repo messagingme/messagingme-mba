@@ -39,7 +39,10 @@ async function monter(page: Page, o: {
   etatLigne?: Record<string, unknown>; refusTunnel?: number;
 }) {
   const vu = {
-    etapes: [] as Array<{ etape: string; question: { texte: string; precision: string | null; reponses: Array<{ zone: string }> } | null; deja: Record<string, string> }>,
+    etapes: [] as Array<{
+      etape: string; question: { texte: string; precision: string | null; reponses: Array<{ zone: string }> } | null; deja: Record<string, string>;
+      ecran?: Array<{ zone: string; libelle: string; choisie: boolean }>;
+    }>,
     pas: 0, refus: 0,
   };
   await mockAccueil(page, { account: SANS_NUMERO });
@@ -96,6 +99,8 @@ test.describe('La page « Connecter WhatsApp » accompagnée par le CSM', () => 
     // La première question, transmise d'elle-même : sa question et ses réponses, par leur clé de zone.
     await expect.poll(() => vu.etapes[0]?.etape).toBe('paiement');
     expect(vu.etapes[0]!.question?.reponses.map((r) => r.zone)).toEqual(['paiement-carte', 'paiement-ligne']);
+    // Ce qui se clique, lu à l'écran (essai 372) : la rangée de la ligne n'est pas un bouton, la question la porte.
+    expect(vu.etapes[0]!.ecran?.map((z) => z.zone)).toEqual(['paiement-carte']);
     await expect(page.getByTestId('csm-tunnel').first()).toContainText('La page vous demande');
     // Le lien du CSM entoure LA réponse, et la flèche part de sa phrase.
     await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'carte-meta-choisir', { timeout: 15_000 });
@@ -151,17 +156,117 @@ test.describe('La page « Connecter WhatsApp » accompagnée par le CSM', () => 
     expect(vu.etapes[0]!.question?.precision).toContain('Meta vous facture vos modèles');
   });
 
-  test('🔴 « Votre numéro, ou le nôtre ? » à la place des deux rangées : la question du paiement n’est pas annoncée (relecture de la 4.5)', async ({ page }) => {
+  test('🔴 « Quel numéro voulez-vous connecter ? » à la place des deux rangées : elle est annoncée, pas la question du paiement, et ses deux réponses liées entourent la question (relecture de la 4.5, essai 372)', async ({ page }) => {
     const vu = await monter(page, {
       depart: OUVERTE_PAR_LE_CSM(),
-      reponse: () => [csm('m2', 'jamais')],
+      reponse: () => [csm('m2', 'Avez-vous un numéro ? [« J’utilise un numéro existant »](objet:tunnel:ligne-mien), ou [« J’ai besoin d’un numéro »](objet:tunnel:ligne-notre).')],
       etatLigne: { etat: 'en_attente', enVente: true, fenetrePartenaire: true },
     });
     await page.goto('/connecter-whatsapp');
-    await expect(page.getByTestId('ligne-numero')).toBeVisible();
-    await page.waitForTimeout(1000);
-    expect(vu.etapes).toEqual([]);
-    expect(vu.pas).toBe(0);
+    await expect.poll(() => vu.etapes.map((e) => e.etape)).toEqual(['ligne']);
+    const e = vu.etapes[0]!;
+    expect(e.question?.texte).toBe('Quel numéro voulez-vous connecter ?');
+    expect(e.question?.precision).toContain('Meta ne vous facturera pas');
+    expect(e.ecran).toEqual([
+      { zone: 'ligne-mien', libelle: 'J’utilise un numéro existant', choisie: false },
+      { zone: 'ligne-notre', libelle: 'J’ai besoin d’un numéro', choisie: false },
+    ]);
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'ligne-numero', { timeout: 15_000 });
+  });
+
+  test('🔴 par la ligne, le CSM ne reçoit que ce que l’écran affiche, mot pour mot, avec la réponse choisie ; chaque bouton qui apparaît le lui redit (essai 372)', async ({ page }) => {
+    const REPONSES = [
+      'Avez-vous un numéro ? [« J’utilise un numéro existant »](objet:tunnel:ligne-mien), ou [« J’ai besoin d’un numéro »](objet:tunnel:ligne-notre).',
+      'Cliquez [« Obtenir mon numéro »](objet:tunnel:obtenir-numero).',
+      'Votre numéro est là : cliquez [« Ouvrir la fenêtre de Meta »](objet:tunnel:fenetre-meta).',
+      'Cliquez [« Connecter mon numéro »](objet:tunnel:ligne-connecter).',
+    ];
+    let n = 0;
+    const vu = await monter(page, {
+      depart: OUVERTE_PAR_LE_CSM(),
+      reponse: () => [csm(`r${n}`, REPONSES[n++] ?? 'Fin.')],
+      etatLigne: { etat: 'en_attente', enVente: true, fenetrePartenaire: true },
+    });
+    // Aucun numéro attribué, le numéro inclus dans l'offre : la carte n'affiche que « Obtenir mon numéro ».
+    const json = (b: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
+    await page.route('**/api/backend/tenants/*/connexion-numero', (route) => route.fulfill(json({
+      etat: { fourni: null, code: null, connecte: null, abonnement: null, inclusDansLePro: true }, empreinte: '0123456789abcdef',
+    })));
+    let obtenu = false;
+    await page.route('**/api/backend/tenants/*/numero-fourni**', (route) => {
+      if (route.request().method() === 'POST') obtenu = true;
+      return route.fulfill(json({ numero: obtenu ? '+441235619343' : null, code: null, codeRecuLe: null }));
+    });
+    await page.goto('/connecter-whatsapp');
+    await expect.poll(() => vu.etapes.length).toBe(1);
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'ligne-numero', { timeout: 15_000 });
+
+    // « J’ai besoin d’un numéro » : ni « payer », ni la vidéo, ni la fenêtre de Meta, absents de l'écran (Julien : « je ne
+    // vois pas de bouton payer le numéro fourni »), et la réponse choisie, pour qu'il ne repose pas la question.
+    await page.getByTestId('ligne-numero-notre').click();
+    await expect.poll(() => vu.etapes.length, { timeout: 15_000 }).toBe(2);
+    expect(vu.etapes[1]!.etape).toBe('choix:fourni');
+    expect(vu.etapes[1]!.ecran).toEqual([
+      { zone: 'ligne-mien', libelle: 'J’utilise un numéro existant', choisie: false },
+      { zone: 'ligne-notre', libelle: 'J’ai besoin d’un numéro', choisie: true },
+      { zone: 'obtenir-numero', libelle: 'Obtenir mon numéro', choisie: false },
+    ]);
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'obtenir-numero', { timeout: 15_000 });
+    // La phrase liée : en couleur, sa petite flèche, sans soulignement (elle se lisait comme un lien d'action).
+    const lien = page.locator('[data-repere="objet:tunnel:obtenir-numero"]').last();
+    await expect(lien).not.toHaveClass(/underline/);
+    await expect(lien.locator('svg')).toHaveCount(1);
+
+    // Le numéro obtenu : la même étape, mais un autre bouton à l'écran, qui lui est transmis.
+    await page.getByTestId('obtenir-numero').click();
+    await expect(page.getByTestId('numero-fourni')).toHaveText('+441235619343');
+    await expect.poll(() => vu.etapes.length, { timeout: 15_000 }).toBe(3);
+    expect(vu.etapes[2]!.etape).toBe('choix:fourni');
+    expect(vu.etapes[2]!.ecran?.map((z) => `${z.zone} « ${z.libelle} »`)).toEqual([
+      'ligne-mien « J’utilise un numéro existant »', 'ligne-notre « J’ai besoin d’un numéro »', 'fenetre-meta « Ouvrir la fenêtre de Meta »',
+    ]);
+
+    // Elle change d'avis : « J’utilise un numéro existant », toujours affichée, et le bouton qui la suit.
+    await page.getByTestId('ligne-numero-mien').click();
+    await expect.poll(() => vu.etapes.length, { timeout: 15_000 }).toBe(4);
+    expect(vu.etapes[3]).toMatchObject({ etape: 'ligne', question: null });
+    expect(vu.etapes[3]!.ecran).toEqual([
+      { zone: 'ligne-mien', libelle: 'J’utilise un numéro existant', choisie: true },
+      { zone: 'ligne-notre', libelle: 'J’ai besoin d’un numéro', choisie: false },
+      { zone: 'ligne-connecter', libelle: 'Connecter mon numéro', choisie: false },
+    ]);
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'carte-credit-wa-connecter-ligne', { timeout: 15_000 });
+  });
+
+  test('🔴 l’écran posé d’abord : le numéro à payer, le CSM ne reçoit jamais le « Obtenir mon numéro » de la carte qui se charge, même lentement (essai 372)', async ({ page }) => {
+    let n = 0;
+    const vu = await monter(page, {
+      depart: OUVERTE_PAR_LE_CSM(),
+      reponse: () => [csm(`r${n}`, n++ === 0
+        ? 'Avez-vous un numéro ? [« J’utilise un numéro existant »](objet:tunnel:ligne-mien), ou [« J’ai besoin d’un numéro »](objet:tunnel:ligne-notre).'
+        : 'Cliquez [« Payer 3,50 € HT par mois »](objet:tunnel:payer-numero).')],
+      etatLigne: { etat: 'en_attente', enVente: true, fenetrePartenaire: true },
+    });
+    // Le numéro n'est pas inclus : tant que son état n'est pas lu, la carte montre « Obtenir mon numéro », puis « Payer ».
+    // Une lecture lente (1,5 s, plus que l'attente du panneau) : seule la garde de la page tient (relecture de l'essai 372).
+    const json = (b: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
+    await page.route('**/api/backend/tenants/*/connexion-numero', async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      return route.fulfill(json({
+        etat: { fourni: null, code: null, connecte: null, abonnement: null, inclusDansLePro: false }, empreinte: '0123456789abcdef',
+      }));
+    });
+    await page.goto('/connecter-whatsapp');
+    await expect.poll(() => vu.etapes.length).toBe(1);
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'ligne-numero', { timeout: 15_000 });
+    await page.getByTestId('ligne-numero-notre').click();
+    await expect(page.getByTestId('payer-numero')).toBeVisible();
+    await expect.poll(() => vu.etapes.length, { timeout: 15_000 }).toBe(2);
+    expect(vu.etapes[1]!.ecran?.map((z) => z.zone)).toEqual(['ligne-mien', 'ligne-notre', 'payer-numero']);
+    expect(vu.etapes[1]!.ecran?.[2]?.libelle).toBe('Payer 3,50 € HT par mois');
+    // Une seule fois : la carte chargée ne lui parvient pas en deux temps.
+    await page.waitForTimeout(1500);
+    expect(vu.etapes.length).toBe(2);
   });
 
   test('🔴 l’étape d’une page quittée ne part pas, même quand le CSM l’ouvre ensuite et qu’une saisie retient l’écran (relecture de la 4.5)', async ({ page }) => {

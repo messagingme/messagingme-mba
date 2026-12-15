@@ -965,3 +965,12 @@ non plus les fichiers en base : ceux du bucket ne se lisent plus (erreur à chaq
   lancement du workflow remplace ; le workflow ignore l'erreur de l'image qu'il remplace. `PORT` est réservé (Scaleway
   le pose, égal au port déclaré), la mémoire s'écrit en Go (`memory-limit-bytes=2GB`), et une sonde de santé
   déclarée exige tous ses réglages (seuil, intervalle, délai) : sans eux, la sonde par défaut, en TCP sur le port.
+
+## ⚠️ Retour arrière d'une image d'avant l'écran lu par le CSM (`5f66fab46`, corrections de l'essai 372, 2026-12-15)
+
+La console envoie, avec chaque étape de la page « Connecter WhatsApp », ce qui se clique à l'écran (`ecran`). Une image de
+l'API d'avant `5f66fab46` le refuse (le corps de la route est un objet strict) : chaque étape repart en 400 et le CSM
+n'accompagne plus la page, sans aucun signe à l'écran (le panneau ne note que l'essai perdu). Revenir à une telle image impose donc de revenir
+D'ABORD à une console d'avant le commit qui l'envoie (Vercel, « Instant Rollback ») ; l'inverse, une console plus ancienne
+devant cette API, passe. Depuis la livraison suivante, la route écarte une zone d'`ecran` qu'elle ne connaît pas au lieu de
+refuser l'étape entière.

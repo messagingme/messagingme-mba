@@ -115,9 +115,12 @@ function TexteDuCsm({ texte, idMessage, onRepere, titre }: {
       const source = `${idMessage}:${rang++}`;
       const cle = s.repere;
       return (
+        // En couleur, une petite flèche, sans soulignement (essai 372, Julien : soulignée, la phrase se lisait comme un lien
+        // d'action) : elle montre l'endroit de l'écran, elle ne fait rien d'autre.
         <button key={j} type="button" data-fleche-source={source} data-repere={cle} onClick={() => onRepere(cle, source)} title={titre}
-          className="rounded-controle font-medium text-brand-700 underline decoration-dotted underline-offset-2 hover:bg-brand-50">
+          className="rounded-controle font-medium text-brand-700 hover:bg-brand-50">
           {s.texte}
+          <Icone nom="montrer" taille="mini" className="ml-0.5 inline-block" />
         </button>
       );
     }
@@ -272,12 +275,20 @@ const ECRITURE_SANS_ENREGISTREMENT = /\/csm\/|\/(?:test|apercu|preview)(?:$|[/?]
  * étape de la page « Connecter WhatsApp ». Tenus et écoutés par le MODULE, pas par le panneau (relecture de la 4.4 f) : un
  * clic pendant que le CSM travaille, juste après un remontage, ou panneau fermé (au téléphone, sa feuille couvre la page)
  * ne se perd plus ; le panneau suivant le transmet dès qu'il peut, s'il est toujours attendu. Un essai de plus de dix
- * minutes ne part plus ; une étape ne part qu'une fois par séance.
+ * minutes ne part plus ; une étape ne part qu'une fois par séance, et de nouveau quand ce qui se clique à l'écran change.
  */
 const EN_ATTENTE: {
   essai: { e: EssaiCsm; le: number } | null; etape: EtapeAffichee | null; etapeTransmise: string | null; prevenir: (() => void) | null;
 } = { essai: null, etape: null, etapeTransmise: null, prevenir: null };
 const ESSAI_ATTENTE_MAX_MS = 10 * 60_000;
+/**
+ * Une étape ne part qu'une fois l'écran posé (essai 372) : sans annonce nouvelle pendant ce délai. Un bouton qui en
+ * remplace un autre une fois l'abonnement lu ne fait ainsi pas parler le CSM deux fois, la première de travers. Tant que
+ * sa minuterie court, l'étape attend : c'est elle qui rappelle le panneau, jamais une comparaison à l'horloge du poste,
+ * qui peut reculer (relecture de l'essai 372).
+ */
+const ECRAN_STABLE_MS = 700;
+let minuterieEtape: ReturnType<typeof setTimeout> | null = null;
 if (typeof window !== 'undefined') {
   window.addEventListener(CSM_ESSAI_EVENT, (ev) => {
     const d = (ev as CustomEvent<EssaiCsm | undefined>).detail;
@@ -289,7 +300,8 @@ if (typeof window !== 'undefined') {
     const d = (ev as CustomEvent<EtapeAffichee | undefined>).detail;
     if (d === undefined) return;
     EN_ATTENTE.etape = d;
-    EN_ATTENTE.prevenir?.();
+    if (minuterieEtape !== null) clearTimeout(minuterieEtape);
+    minuterieEtape = setTimeout(() => { minuterieEtape = null; EN_ATTENTE.prevenir?.(); }, ECRAN_STABLE_MS);
   });
 }
 
@@ -648,7 +660,12 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     // l'écran du numéro retenu par une saisie, l'étape partait quand même) ; la page la réannonce à sa réouverture.
     if (EN_ATTENTE.etape !== null && window.location.pathname !== PAGE_DU_TUNNEL) EN_ATTENTE.etape = null;
     const etape = EN_ATTENTE.etape;
-    const cle = etape === null ? null : `${s.id}|${JSON.stringify([etape.etape, etape.deja])}`;
+    // L'écran pas encore posé : la minuterie de l'annonce rappellera (essai 372).
+    if (etape !== null && minuterieEtape !== null) return;
+    // Ce qui se clique (et la réponse choisie) entre dans la clé, pas les libellés : un bouton qui apparaît fait repartir
+    // l'étape (le numéro obtenu, « Ouvrir la fenêtre de Meta »), pas un libellé qui passe en attente.
+    const cle = etape === null ? null
+      : `${s.id}|${JSON.stringify([etape.etape, etape.deja, (etape.ecran ?? []).map((z) => [z.zone, z.choisie])])}`;
     if (etape !== null && cle !== null && cle !== EN_ATTENTE.etapeTransmise && accompagneLeTunnel(s.fil)) {
       EN_ATTENTE.etapeTransmise = cle;
       // Refusée pour une autre raison que « plus attendue » (occupée par un autre onglet, la route pas encore déployée, le

@@ -1,9 +1,11 @@
-import { BOUTONS_DU_CHOIX, type EtapeAffichee } from './partage/tunnel-csm';
+import {
+  BOUTONS_DU_CHOIX, CSM_TUNNEL_EVENT, estUnGesteDuTunnel, ZONES_DU_TUNNEL, type EtapeAffichee, type ZoneALEcran,
+} from './partage/tunnel-csm';
 import type { ModeNumero } from './partage/parcours-numero';
 import { reponsesDesQuestionsNumero, type EtatQuestionsNumero, type VarianteDeploiementNumero } from './parcours-numero';
 import {
-  DEPLOIEMENT_SECOND, QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO,
-  QUESTION_NUMERO, QUESTION_NUMERO_APPLICATION, QUESTION_PAIEMENT,
+  DEPLOIEMENT_SECOND, QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_LIGNE_NUMERO,
+  QUESTION_MEME_NUMERO, QUESTION_NUMERO, QUESTION_NUMERO_APPLICATION, QUESTION_PAIEMENT,
 } from './questions-numero';
 
 /**
@@ -89,6 +91,58 @@ export function etapeDuPaiement(t: Traduire, affiche: { carte: string; ligne: st
       ],
     },
   };
+}
+
+/**
+ * La question du numéro de la ligne de crédit (`QuiRegleMeta`, une Entreprise ou l'option payée), telle que l'écran
+ * l'affiche (essai 372 : jamais annoncée, le CSM n'en savait ni les réponses ni celle de la personne). Sans réponse : la
+ * question, la phrase de la ligne sous l'étape (`precision`, lue à l'écran) et ses deux réponses ; « J’utilise un numéro
+ * existant » choisie : plus de question, son bouton. « J’ai besoin d’un numéro » : le parcours du numéro fourni s'annonce.
+ */
+export function etapeDeLaLigne(t: Traduire, o: { texte: Texte; precision: string; choisie: 'mien' | null }): EtapeAffichee {
+  return {
+    etape: 'ligne', deja: {}, boutons: o.choisie === 'mien' ? ['ligne-connecter'] : [],
+    question: o.choisie !== null ? null : {
+      texte: t(o.texte.fr, o.texte.en),
+      precision: o.precision === '' ? null : o.precision,
+      reponses: [
+        { zone: 'ligne-mien', libelle: t(QUESTION_LIGNE_NUMERO.mien.fr, QUESTION_LIGNE_NUMERO.mien.en) },
+        { zone: 'ligne-notre', libelle: t(QUESTION_LIGNE_NUMERO.notre.fr, QUESTION_LIGNE_NUMERO.notre.en) },
+      ],
+    },
+  };
+}
+
+/**
+ * CE QUI SE CLIQUE À L'ÉCRAN, LU À L'ÉCRAN (essai 372, Julien : « si il dit de cliquer sur B et qu'en fait B est écrit A
+ * dans l'app, ça marche pas ») : chaque réponse et chaque bouton de la liste fermée que la page affiche, un bouton ou un
+ * lien visibles, de haut en bas, avec la première ligne de son texte (son libellé, tel que l'écran l'écrit) et la réponse
+ * choisie (`aria-pressed`). Une zone qui n'est ni un bouton ni un lien (la rangée de la ligne de crédit) n'y est pas : la
+ * question qui la porte l'annonce.
+ */
+export function ecranDuTunnel(): ZoneALEcran[] {
+  const vus: Array<{ el: HTMLElement; zone: ZoneALEcran }> = [];
+  for (const [cle, testid] of Object.entries(ZONES_DU_TUNNEL)) {
+    if (!estUnGesteDuTunnel(cle)) continue;
+    const el = document.querySelector(`[data-testid="${CSS.escape(testid)}"]`);
+    if (!(el instanceof HTMLElement) || !el.matches('button, a') || el.getClientRects().length === 0) continue;
+    const libelle = (el.innerText || el.textContent || '').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).find((l) => l !== '');
+    if (libelle === undefined) continue;
+    vus.push({ el, zone: { zone: cle, libelle, choisie: el.getAttribute('aria-pressed') === 'true' } });
+  }
+  return vus.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)).map((v) => v.zone);
+}
+
+/**
+ * Annonce l'étape au panneau du CSM (`CSM_TUNNEL_EVENT`), avec ce que l'écran affiche, si elle a changé depuis `derniere`
+ * (la dernière annonce du composant, qu'il tient). Appelée à CHAQUE rendu : ce qui s'affiche change aussi sans que
+ * l'étape change (un bouton qui en remplace un autre une fois l'abonnement lu, le numéro obtenu). Rend la clé annoncée.
+ */
+export function annoncerEtape(e: EtapeAffichee, derniere: string): string {
+  const detail: EtapeAffichee = { ...e, ecran: ecranDuTunnel() };
+  const cle = JSON.stringify(detail);
+  if (cle !== derniere) window.dispatchEvent(new CustomEvent(CSM_TUNNEL_EVENT, { detail }));
+  return cle;
 }
 
 /** Le texte qu'un élément de la page affiche, ses lignes séparées par « / », ou une chaîne vide s'il n'y est pas. */

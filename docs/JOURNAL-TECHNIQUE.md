@@ -5,6 +5,39 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : le CSM lit ce que l'écran affiche, mot pour mot (corrections de l'essai 372)
+
+L'essai 372, joué par Julien le 2026-12-14 sur un espace Entreprise sans numéro, a échoué sur la page « Connecter
+WhatsApp ». Le CSM a décrit un bouton « payer le numéro fourni » et une vidéo que l'écran n'affichait pas, appelé « la
+fenêtre de Meta » un bouton qui ne s'appelle pas ainsi, reposé une question déjà répondue, et n'a pas pu montrer
+« J'utilise un numéro existant » quand Julien a changé d'avis (« faut que les instructions soient rigoureusement
+identiques au format des boutons »). La cause, une seule : la page lui annonçait les boutons que le chemin PEUT afficher
+(`BOUTONS_DU_CHOIX`), par leur seule clé, et la question du numéro de la ligne de crédit n'était ni annoncée ni une zone
+(laissée « pour plus tard » à la 4.5). Ses phrases liées, soulignées, se lisaient en plus comme des liens d'action.
+
+Deux livraisons, parce que la console part au push et l'API à son déploiement :
+
+- **L'API (`5f66fab46`, déployée le 2026-12-15, run 49492609454).** La route accepte `ecran`, ce qui se clique à l'écran
+  avec son libellé exact et la réponse choisie ; le modèle le lit à la place des boutons possibles ; l'étape `ligne` et
+  ses zones (`ligne-mien`, `ligne-notre`, leur bloc, `ligne-connecter`) ; la consigne fait citer chaque bouton mot pour mot
+  et changer une réponse par l'autre, quand l'écran l'affiche encore.
+- **La console (`d8c2541c2`, poussée après ce déploiement).** La page lit l'écran (`ecranDuTunnel`) et annonce à chaque
+  rendu, seulement quand cela change ; `QuiRegleMeta` annonce la question de la ligne ; le panneau transmet une fois
+  l'écran stable (700 ms) et de nouveau quand ce qui se clique change ; les phrases liées passent en couleur avec une
+  petite flèche, sans soulignement.
+
+La relecture indépendante n'a trouvé aucun rouge et sept jaunes ; six sont corrigés dans le lot. La carte du numéro
+fourni n'annonce rien tant qu'elle n'a pas lu son état ni pendant un geste : une lecture lente dépassait les 700 ms, et le
+CSM aurait cité le « Obtenir mon numéro » d'attente d'un numéro à payer. L'attente suit la minuterie, plus l'horloge du
+poste. « Déjà répondu » compte la réponse choisie à l'écran. La consigne garde liables les réponses de la question
+affichée (la rangée de la ligne de crédit n'est pas un bouton). La route écarte une zone d'`ecran` qu'elle ne connaît pas
+au lieu de refuser l'étape entière. L'ancien titre « Boutons affichés » dit enfin ce qu'il est. Le septième, une zone
+pour « Retour » sur la voie de la carte, part au backlog : il attend que la route tolérante soit en ligne.
+
+Vérifié dans les deux sens : 7 mutations sur l'API, 3 sur la console et 4 sur les jaunes de l'API (unitaires), 5 e2e (la
+clé du panneau, son attente, l'annonce de la ligne, le filtre des boutons, la garde de la carte) ; 80 e2e verts. Un
+retour de l'API sous `5f66fab46` impose d'abord celui de la console (DEPLOY.md). Le rejeu par Julien reste l'essai 372.
+
 ## 2026-12-15 : l'alarme du quota Resend, et le volume réel des e-mails
 
 Mesuré en production (sonde en lecture seule du registre `emails_produit_envois`, le 2026-12-15 à 7 h 56 UTC) : 355
