@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-14 : les textes suivent les échos de l'application, et une FAQ ratée par l'apostrophe
+
+Après le déploiement de 946249950 (run 49368094585), les textes qui promettaient l'ancien comportement (« ce que vous
+y tapez n'apparaît pas encore dans Messaging Me », « votre agent IA ne voit pas vos réponses ») ont été corrigés en trois
+lots poussés APRÈS l'API, pour que la vitrine ne l'annonce pas avant la production : la fiche « Garder mon application
+WhatsApp Business » (FR et EN), sa section de `features.md`, le guide coexistence de la vitrine et la skill
+`mise-en-service` (b9a71d3a6, plugin 0.3.129 publié) ; la doc développeurs des conversations, qui dit désormais ce que
+porte `direction` et ce que l'API rend d'une réponse tapée dans l'application (6e8ff6cf7) ; puis la FAQ du plugin, le
+tunnel du numéro, le README et la skill `shopify` (c1162ddb4, plugin 0.3.130). Ce dernier lot vient d'une recherche ratée :
+le premier `grep` cherchait « n'apparaît » avec l'apostrophe droite, la FAQ l'écrit typographique (’), et sa phrase
+entrait dans l'index de recherche des 130 pages d'aide. Le bot d'aide a rechargé ses fiches au déploiement de l'API,
+donc avant la fiche corrigée : il garde l'ancienne phrase jusqu'au prochain déploiement. Le rattrapage des échos reçus
+avant la correction a été décliné par Julien. Restent au backlog la tâche 6 du lot 2 (la coupure par Meta, jamais lue)
+et l'auteur d'un message sortant, absent de l'API.
+
 ## 2026-12-14 : ce que le marchand tape dans son application WhatsApp Business entre enfin dans la conversation
 
 Un client sur la Free, deux numéros en coexistence, a écrit que ses réponses tapées dans l'application WhatsApp Business

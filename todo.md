@@ -4,9 +4,21 @@
 
 `src/webhooks/echos-coexistence.ts` inscrit depuis le 2026-12-14 ce que le marchand tape dans son application. Restent :
 - **Le rattrapage des échos reçus avant** : ils sont entiers dans `webhook_events` (`source = 'standby'`, écho à plat avec
-  `from`, contrairement à celui de l'agent de Meta qui porte `message`), tant que la rétention les garde. Un script
-  ponctuel les rejouerait par `traiterEchosCoexistence` (idempotent par `dejaRecu`), espace par espace. Demandé par un
-  client sur la Free (deux numéros en coexistence) : le lui proposer.
+  `from`, contrairement à celui de l'agent de Meta qui porte `message`), 30 jours (`WEBHOOK_EVENTS_RETENTION_DAYS`).
+  Décliné par Julien le 2026-12-14 pour le client qui a signalé le trou (« pas la peine ») : à ne faire que sur une
+  nouvelle demande. ⚠️ Pas par `traiterEchosCoexistence`, qui daterait chaque message de maintenant (il passerait en
+  dernier dans le fil et remonterait la conversation) et reprendrait le fil : un script dédié insère à la date de l'écho
+  (`timestamp`), sans reprise de main, et ne touche le dernier message de la conversation que si l'écho est plus récent.
+- **La tâche 6 du lot 2 de la coexistence n'a jamais été faite** (plan `2026-10-24-coexistence.md`, « Quand Meta
+  coupe ») : rien dans `src/` ne lit `account_update`. Quand Meta coupe une coexistence (`PARTNER_REMOVED`, l'application
+  pas ouverte depuis deux semaines, `PRIMARY_INACTIVITY` ou `COMPANION_INACTIVITY`), personne ne le voit : ni marque sur
+  le numéro (`phone_numbers.coexistence_coupee_le` existe depuis 0253, jamais écrite), ni courriel, ni Accueil. Les
+  envois par l'API échouent alors sans qu'on dise pourquoi. Les payloads réels de Meta sont relevés dans
+  `tests/webhooks-coexistence-abonnement.test.ts`.
+- **L'API ne dit pas l'auteur d'un message sortant** : `MessageV1` (`src/api/conversations-v1.ts`) n'a pas d'origine, alors
+  que `conversation_messages.origin` la porte (humain, api, mcp, ia, mba, scénario...). La doc des conversations donne la
+  parade (comparer l'id à ceux que rend `POST /v1/messages/whatsapp`). À ajouter (`origin`, contrat `sdk/openapi.json`,
+  `npm run sdk:contrat`, doc) si un intégrateur le demande.
 - Relecture du 2026-12-14, jaunes laissés : une panne entre la fiche et le message perd l'écho (étape isolée, aucun
   rejeu) ; une reprise de main qui lève ou que Meta refuse n'est jamais retentée (une redélivrance est sautée par
   `dejaRecu`) ; le message prend `now()` et non le `timestamp` de l'écho (un écho en retard remonte la conversation) ; un
