@@ -5012,7 +5012,7 @@ boîte par sous-menu.
 
 ## Exploitation `/ops` (interne, hors console client)
 
-- ✅ **Sept onglets, Santé d'abord** (refonte, du 2026-10-27 au 2026-10-30). **Santé** s'ouvre en premier et se lit au
+- ✅ **Les onglets, Santé d'abord** (refonte, du 2026-10-27 au 2026-10-30). **Santé** s'ouvre en premier et se lit au
   téléphone : une pastille par brique (API, workers et leur mémoire, machine des workers, base et son processeur,
   messages entrants, accusés de Meta, porte HubSpot), une jauge de marge, les derniers signaux de Meta et les incidents
   des 24 heures, dont les alertes Telegram envoyées. **Capacité** : trente jours de courbes (copies de l'API, retard des
@@ -5024,7 +5024,9 @@ boîte par sous-menu.
   propres espaces (une adresse @messagingme.fr) sont masqués par défaut. **Crédits** : ce
   qu'il faut facturer à chaque Entreprise, le mois en cours et le précédent, et la somme de leurs plafonds IA face au
   budget d'équipe de Vercel. **Réglages** : les seuils, la grille de prix, les numéros fournis, les adresses
-  d'exploitation. **Dupliquer** : la copie d'un scénario dans un autre espace (ci-dessous).
+  d'exploitation. **Dupliquer** : la copie d'un scénario dans un autre espace (ci-dessous). **Villes** (2026-12-15) : la
+  ville Scaleway et la poste des e-mails, deux jouets de simulation de la plateforme, servis depuis la base à la seule
+  session d'exploitation ; une nouvelle version se charge depuis son fichier HTML, avec une note.
 - ✅ **Incidents de santé analysés** (activé le 2026-11-23). Chaque alerte de santé ou de charge fige l'état du système
   au moment où elle part, puis réveille une tâche Claude dans le cloud qui l'analyse et la classe sur une de quatre
   issues : pas d'action (avec la raison), approbation demandée, correction faite d'urgence, ou problème d'archi à

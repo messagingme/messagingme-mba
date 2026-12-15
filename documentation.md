@@ -4988,9 +4988,10 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   `x-resend-monthly-quota`), les écrit au journal (`resend_compteurs`) et prévient sur Telegram à 80 % du jour (Free :
   100) ou du mois (Free : 3 000 ; sans compteur du jour, la plus petite offre payante, 50 000), puis à chaque refus
   (quota, débit, clé ou domaine, 5xx, réseau) : une alerte par sujet et par demi-heure, par processus, adresses
-  masquées. 🔴 Elle ne fait jamais échouer un envoi : ni elle ni son alerte ne lèvent ni ne sont attendues. Notre offre
-  Resend n'est écrite nulle part : le compteur du jour la dit (présent = Free). L'échec du lien de mot de passe oublié
-  s'écrit au journal (`reinitialisation_envoi_echec`) sans changer la réponse de la route (anti-énumération).
+  masquées. 🔴 Elle ne fait jamais échouer un envoi : ni elle ni son alerte ne lèvent ni ne sont attendues. Le compte
+  est en Free (relevé le 2026-12-15 au premier `resend_compteurs`) ; le compteur du jour le redit à chaque envoi
+  (présent = Free), et ce quota est celui du compte Resend, commun à tout ce qui envoie avec lui. L'échec du lien de mot
+  de passe oublié s'écrit au journal (`reinitialisation_envoi_echec`) sans changer la réponse de la route (anti-énumération).
 - **La désinscription** : un lien signé (`/e/desinscription/:code`, HMAC dérivé d'`AUTH_SECRET` pour ce seul usage),
   dont le GET n'écrit rien et le POST (celui du bouton et de `List-Unsubscribe-Post`) coupe une catégorie pour une
   personne ; « Mon compte » la rétablit (`/tenants/:tenantId/moi/emails`).
@@ -8784,11 +8785,17 @@ incidents) et la poste des e-mails (qui reçoit quel e-mail, quand, et ce qui se
   liste fermée `PAGES_OPS`, chargées ou non, sans leur HTML), `GET /ops/pages/:cle` (le HTML, `no-store`) et
   `PUT /ops/pages/:cle` (un document HTML complet de 3 Mo au plus, la note obligatoire, signé de l'adresse de
   l'exploitant et journalisé `ops_page_chargee` ; le corps de cette route est borné à 5 Mo, au-dessus du 1 Mo de
-  Fastify). Une clé hors de la liste est un 404, jamais une ligne de plus.
+  Fastify). Une clé hors de la liste est un 404, jamais une ligne de plus. La garde de cette écriture court en
+  `onRequest`, avant la lecture du corps : un appel anonyme reçoit 401 sans que ses 5 Mo soient lus. Un caractère nul est
+  un 400 (Postgres le refuse dans un texte).
 - La console (`web/components/OpsVillesCard.tsx`) affiche une page dans un cadre isolé : `sandbox="allow-scripts"` sans
   `allow-same-origin`, donc le script de la page tourne sans voir le jeton d'exploitation, le stockage ni la page de la
-  console. Le cadre hérite de la CSP de la console : les scripts en ligne passent, Google Fonts non (les pages prennent
-  leurs polices de repli).
+  console. Le cadre hérite de la CSP de la console : ses scripts en ligne passent grâce à `'unsafe-inline'` (🔴 une CSP à
+  nonce ou `strict-dynamic` les éteindrait), un `srcdoc` échappe à son `frame-src` (vérifié sous Chromium), et Google
+  Fonts y est refusé : ses liens sont retirés avant l'affichage (`sansPolicesExternes`), les pages prennent leurs polices
+  de repli. Seul un 404 de la liste dit une API en retard sur la console ; une autre panne s'affiche comme une panne.
+- Une version republiée d'un artifact ne passe pas d'elle-même dans `/ops` : son fichier se réécrit dans `docs/prive/`
+  et se recharge par l'onglet.
 Tenu par `tests/ops-pages.test.ts`.
 
 ### Surveillance

@@ -59,6 +59,9 @@ tests ; l'onglet demande un œil.
 par l'onglet « Villes » de `/ops`, les ouvre, et vérifie qu'elles s'animent dans leur cadre ; puis on relit en base
 (`ops_pages`, deux lignes, leur taille et leur auteur).
 
+Fait le 2026-12-15 : les deux pages chargées par Julien, relues en base, leur affichage vérifié sous la CSP réelle de la
+console (le journal technique, même date).
+
 ## Déploiement
 
 Migration 0357 en `avant` (une table neuve que seul le code neuf lit) : `gh workflow run deploy-scaleway.yml --repo

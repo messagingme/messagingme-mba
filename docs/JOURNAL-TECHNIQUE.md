@@ -89,6 +89,14 @@ ni le jeton d'exploitation ni la console. Les fichiers à charger sont dans `doc
 pages prennent leurs polices de repli. Seconde étape, au backlog : les nourrir des vrais chiffres. Plan :
 `docs/superpowers/plans/2026-12-15-villes-dans-ops.md`.
 
+Déployé le jour même (migration 0357 en `avant`, appliquée à 11 h 09 UTC) et relu en base : cinq colonnes non nulles,
+les quatre CHECK sous leur nom, la clé primaire, la table au rôle de l'application. L'essai réel a eu lieu à 11 h 25 UTC :
+Julien a chargé les deux pages par l'onglet, à l'octet près identiques à leurs fichiers, signées de son adresse. Leur
+affichage a été vérifié sous la CSP réelle de la console, dans le même cadre `sandbox="allow-scripts"`, avec Playwright :
+les deux s'animent sans erreur, et un `srcdoc` échappe au `frame-src` de la console, qui ne nomme que des hôtes tiers.
+⚠️ Le panneau du navigateur de l'application, masqué, montrait la ville en noir : il ne dessine rien, la panne n'était
+pas dans la page (la leçon du 2026-10-28, revécue).
+
 ## 2026-12-15 : l'alarme du quota Resend, et le volume réel des e-mails
 
 Mesuré en production (sonde en lecture seule du registre `emails_produit_envois`, le 2026-12-15 à 7 h 56 UTC) : 355
@@ -102,8 +110,10 @@ septembre.
 Le risque était silencieux : au-delà du quota (Free : 100 par jour, 3 000 par mois), Resend répond 429 et ne garde rien,
 et personne n'était prévenu ; le lien de mot de passe oublié se perdait même sans une ligne de journal. La veille de
 Resend lit désormais les compteurs que Resend renvoie, prévient sur Telegram à 80 % et au premier refus, et l'échec du
-mot de passe s'écrit au journal. Notre offre Resend n'était écrite nulle part : le compteur du jour la dira dès le
-premier envoi après le déploiement. La jauge dans `/ops` reste au backlog (elle demande une table). Plan :
+mot de passe s'écrit au journal. Notre offre Resend n'était écrite nulle part : le premier `resend_compteurs` (11 h 35
+UTC, après le déploiement de 9 h 57) porte le compteur du jour, c'est donc la Free. Il disait 2 pour le jour et 222 pour
+le mois, plus que nos registres n'en expliquent pour décembre : soit le mois de Resend suit le cycle de facturation,
+soit un autre envoyeur partage le compte, dont le quota est commun (non vérifié). La jauge dans `/ops` reste au backlog (elle demande une table). Plan :
 `docs/superpowers/plans/2026-12-15-alarme-quota-resend.md` ; le modèle des envois est l'artifact « La poste des
 e-mails ».
 

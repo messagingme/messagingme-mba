@@ -23,6 +23,10 @@
   invitation, mot de passe, support), en tête de la section E-mails. Elle demande de garder les compteurs en base (une
   table, donc une migration) : elle part avec « la ville Scaleway et la poste des e-mails dans /ops », la demande de
   Julien du 2026-12-14.
+- **Le plafond de la Free est commun au compte Resend** (relevé le 2026-12-15 : 2 pour le jour, 222 pour le mois, plus
+  que nos registres n'en expliquent pour décembre). Vérifier sur la page Usage de Resend qui envoie avec le compte (cycle
+  de facturation ou autre envoyeur), puis décider de la Pro (20 $ par mois, 50 000 par mois, sans plafond par jour) :
+  au pic du 18 novembre, 39 e-mails du produit seuls, la marge sous les 100 par jour était de 2,5 fois.
 - **Ouvertures et clics à 0 dans /ops** : sur 355 e-mails livrés, aucun ouvert ni cliqué. Le suivi n'est pas allumé
   chez Resend, ou le webhook n'est pas abonné à ces événements : à vérifier dans le tableau de bord de Resend avant de
   lire ces colonnes.
