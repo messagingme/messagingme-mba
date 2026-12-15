@@ -7,7 +7,8 @@ import { makeJournal, type AuditSink } from '../audit/journal';
 import { journaliser } from '../lib/journal';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import { MESSAGE_COEXISTENCE_COUPEE } from '../meta/numero-delie';
-import type { VerrousCourts } from '../db/verrous-courts';
+import type { Prise, VerrousCourts } from '../db/verrous-courts';
+import type { IssueTelegram } from '../ops/telegram';
 import type { BilanDeconnexion, IssueDeconnexion } from '../account/deconnexion-numero';
 import {
   activerNumero,
@@ -93,6 +94,66 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
    * process vidés (garde du numéro délié, jetons).
    */
   deconnecterNumero(tenantId: string, bilan: BilanDeconnexion): Promise<IssueDeconnexion>;
+
+  // ----- La fenêtre de Meta sans retour (2026-12-15) -----
+
+  /**
+   * L'alerte à Julien (`envoyerTelegram`) d'une fenêtre de Meta rendue sans code et sans annonce
+   * (`signalerContactPerdu`). Ne lève pas ; rend l'issue, pour rendre la retenue d'une alerte que Telegram n'a pas reçue.
+   */
+  alerter(texte: string): Promise<IssueTelegram>;
+}
+
+/**
+ * La retenue de l'alerte d'une fenêtre de Meta sans retour : une par espace et par demi-heure. Une fermeture par la croix
+ * tombe aussi dans ce cas (essai 377 : Meta n'annonce rien), la retenue borne donc le bruit d'un client qui hésite.
+ */
+export const RETENUE_ALERTE_CONTACT_PERDU_MS = 30 * 60_000;
+
+/**
+ * LA FENÊTRE DE META A RENDU SANS CODE ET SANS ANNONCE (`issueSansCode` = `contact_perdu`, console, 2026-12-15) : une page
+ * de Meta a pu couper le lien entre la fenêtre et la console, ou le client l'a fermée par la croix. Rien de ce cas
+ * n'arrivait chez nous : le 2026-12-15, la production n'avait aucune trace des échecs qu'un utilisateur de Claude Code
+ * racontait. Désormais : une ligne de journal, une trace d'audit dans l'espace (qui dit le lien de Claude Code), et une
+ * alerte à Julien, retenue une demi-heure par espace (`verrous`, partagés par les copies de l'API). Comme pour la fenêtre
+ * du partenaire (`fenetreRefuseeParLaLigne`), seule une alerte que Telegram n'a pas reçue rend sa retenue, et une retenue
+ * illisible n'éteint pas l'alerte. Ne lève jamais : la console n'attend rien de cette route.
+ */
+export async function signalerContactPerdu(
+  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter'>,
+  tenant: string,
+  auteur: { auth?: { userId: string; viaLien?: true } },
+): Promise<void> {
+  const viaLien = auteur.auth?.viaLien === true;
+  journaliser('warn', 'fenetre_meta_sans_retour', { tenantId: tenant, viaLien });
+  await makeJournal(deps.audit)(tenant, auteur, 'numero.contact_perdu', { kind: 'tenant', id: tenant }, {});
+  let prise: Prise | null = null;
+  try {
+    prise = await deps.verrous.prendre([[`numero.contact-perdu:${tenant}`, RETENUE_ALERTE_CONTACT_PERDU_MS]]);
+    if (prise === null) {
+      journaliser('info', 'alerte_contact_perdu_retenue', { tenantId: tenant });
+      return;
+    }
+  } catch (err) {
+    journaliser('error', 'alerte_contact_perdu_retenue_illisible', { tenantId: tenant, err });
+  }
+  let issue: IssueTelegram = 'non_recue';
+  try {
+    issue = await deps.alerter(
+      `Fenêtre de Meta sans retour : espace ${tenant}, ${viaLien ? 'par le lien de Claude Code (/brancher)' : 'dans la console'}. `
+      + 'Le client voit « Reprendre la connexion » (fenêtre fermée par la croix, ou lien coupé par une page de Meta). '
+      + 'Si l’espace n’a toujours pas de numéro dans l’heure, le relancer. Plus d’alerte pour cet espace pendant 30 minutes.',
+    );
+  } catch (err) {
+    journaliser('error', 'alerte_contact_perdu_impossible', { tenantId: tenant, err });
+  }
+  if (issue === 'non_recue' && prise !== null) {
+    try {
+      await deps.verrous.relacher(prise);
+    } catch (err) {
+      journaliser('error', 'alerte_contact_perdu_retenue_non_rendue', { tenantId: tenant, err });
+    }
+  }
 }
 
 /**
@@ -234,6 +295,15 @@ export function registerEmbeddedSignup(
     // La solution du partenaire : seulement à l'espace que sa règle désigne (lot E du Crédit WhatsApp).
     const solutionId = enabled ? await deps.solutionDuPartenaire(tenant) : null;
     return reply.code(200).send({ enabled, appId: deps.appId, configId: deps.configId, graphVersion: deps.graphVersion, solutionId });
+  });
+
+  /**
+   * La fenêtre de Meta a rendu sans code et sans annonce (`signalerContactPerdu`) : la console le signale, sans corps et
+   * sans attendre la réponse. Même garde que la connexion : la console ou le lien de Claude Code.
+   */
+  app.post('/tenants/:tenantId/embedded-signup/contact-perdu', opts, async (req, reply) => {
+    await signalerContactPerdu(deps, espaceVerifie(req), req);
+    return reply.code(204).send();
   });
 
   app.post('/tenants/:tenantId/embedded-signup/complete', opts, async (req, reply) => {

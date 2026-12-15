@@ -275,6 +275,8 @@ const ROUTES_DU_LIEN = new Set([
   // Le paiement de l'abonnement du numéro (lot 3c, livraison B) : la page du lien le porte.
   'POST /tenants/:tenantId/numero-fourni/abonnement',
   'GET /tenants/:tenantId/embedded-signup/config', 'POST /tenants/:tenantId/embedded-signup/complete',
+  // La fenêtre de Meta rendue sans code (2026-12-15) : la page du lien la signale aussi.
+  'POST /tenants/:tenantId/embedded-signup/contact-perdu',
   'POST /tenants/:tenantId/numero/code', 'POST /tenants/:tenantId/numero/activer',
   // La filière application (2026-10-22) : la page du lien ouvre la session du compte et relit son QR code.
   'POST /tenants/:tenantId/application/relier', 'GET /tenants/:tenantId/application/qr',

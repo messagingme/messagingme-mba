@@ -14,6 +14,11 @@ export interface ApiConnexionNumero {
   config(): Promise<EsConfig>;
   /** `parLaLigne` : la fenêtre ouverte avec la solution du partenaire (lot E du Crédit WhatsApp), que le serveur relit. */
   completer(input: { code: string; wabaId?: string; phoneNumberId?: string; evenement?: string; parLaLigne?: boolean }): Promise<EsCompleteResult>;
+  /**
+   * La fenêtre de Meta a rendu sans code et sans annonce (`issueSansCode`) : le serveur le journalise et alerte Julien
+   * (`POST /embedded-signup/contact-perdu`, 2026-12-15). Rien n'en dépend chez le client : l'appelant avale l'erreur.
+   */
+  signalerContactPerdu(): Promise<unknown>;
   obtenir(): Promise<{ numero: string }>;
   lire(): Promise<NumeroFourniEtat>;
   remplacer(): Promise<{ numero: string }>;
@@ -52,6 +57,7 @@ export function apiDeLaSession(tenantId: string): ApiConnexionNumero {
   return {
     config: () => getEsConfig(tenantId),
     completer: (input) => completeEmbeddedSignup(tenantId, input),
+    signalerContactPerdu: () => request(`/tenants/${tenantId}/embedded-signup/contact-perdu`, { method: 'POST', body: '{}' }),
     obtenir: () => obtenirNumeroFourni(tenantId),
     lire: () => lireNumeroFourni(tenantId),
     remplacer: () => remplacerNumeroFourni(tenantId),
@@ -106,6 +112,7 @@ export function apiDuLien(tenantId: string, jeton: string): ApiConnexionNumero {
   return {
     config: () => appel('/embedded-signup/config'),
     completer: (input) => poster('/embedded-signup/complete', input),
+    signalerContactPerdu: () => poster('/embedded-signup/contact-perdu'),
     obtenir: () => poster('/numero-fourni'),
     lire: () => appel('/numero-fourni'),
     remplacer: () => poster('/numero-fourni/remplacer'),

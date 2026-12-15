@@ -214,6 +214,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // La connexion du numéro (embeddedSignup)
   'GET /embedded-signup/config': ICI_PAR_LE_LIEN,
   'POST /embedded-signup/complete': humain('connexion à Meta : la personne passe la fenêtre de Meta, sur la page du lien de start_whatsapp_connection'),
+  'POST /embedded-signup/contact-perdu': ecran('le signalement d’une fenêtre de Meta rendue sans code, qui alerte Julien'),
   'POST /numero/code': outil('request_number_code'),
   'POST /numero/activer': outil('activate_number'),
   // Le numéro (B10, livraison 6d) : délier, relier et déconnecter, préparés au oui d'un admin.

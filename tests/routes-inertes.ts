@@ -299,7 +299,7 @@ export const historiqueContactInerte: Pick<ContactsRouteDeps['contactHistory'], 
   resumeContact: async () => null,
 };
 
-export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee'> = {
+export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee' | 'alerter'> = {
   audit: journalMuet,
   // « Déconnecter le numéro » a son propre fichier (`tests/numero-deconnexion.test.ts`) : ailleurs, ces deux-là LÈVENT,
   // pour qu'un chemin d'inscription qui se mettrait à les appeler se voie.
@@ -316,6 +316,9 @@ export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconne
   solutionDuPartenaire: async () => null,
   connexionParLaLigne: async () => { throw new Error('non attendu dans ce test'); },
   fenetreRefusee: async () => { throw new Error('non attendu dans ce test'); },
+  // La fenêtre de Meta sans retour (`signalerContactPerdu`) a ses tests (`tests/embedded-signup-contact-perdu.test.ts`) :
+  // ailleurs, une alerte LÈVE, pour qu'un chemin qui se mettrait à alerter se voie.
+  alerter: async () => { throw new Error('non attendu dans ce test'); },
 };
 
 export const metaInscriptionInerte: Pick<MetaInscriptionDep, 'wabasForToken' | 'listPhones' | 'surApplication'> = {

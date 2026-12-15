@@ -2866,6 +2866,8 @@ async function main(): Promise<void> {
         connexionParLaLigne(fenetreDuPartenaire, tenant, n),
       fenetreRefusee: (tenant: string, i: { statut: number; wabaId: string | null; phoneNumberId: string | null }) =>
         fenetreRefuseeParLaLigne(fenetreDuPartenaire, tenant, i),
+      // La fenêtre de Meta rendue sans code et sans annonce (`signalerContactPerdu`, 2026-12-15) : Julien est alerté.
+      alerter: (texte: string) => envoyerTelegram(`[mba-${NOM_API}] ${texte}`),
       meta: esClient,
       inscriptions: {
         linkTenant: (input) => esCredentialsStore.linkTenant(input),

@@ -130,6 +130,7 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'connecteur.supprime': ['Connecteur supprimé', 'Connector deleted'],
   'numero.connecte': ['Numéro WhatsApp connecté', 'WhatsApp number connected'],
   'compte.relie_sans_numero': ['Compte WhatsApp relié sans numéro', 'WhatsApp account linked without a number'],
+  'numero.contact_perdu': ['Fenêtre de Meta sans retour', 'Meta window returned nothing'],
   'numero.active': ['Numéro WhatsApp activé', 'WhatsApp number activated'],
   'contact.exporte': ['Historique d’un contact exporté', 'Contact history exported'],
   // L'export CSV d'une sélection du mini-CRM (2026-11-24) : le détail porte le nombre de fiches et les colonnes cochées.

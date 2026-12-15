@@ -1233,6 +1233,11 @@ disparaissait sur un rechargement raté, liste figée sur le segment appliqué, 
   changement de choix laissent l'encadré, et « Reprendre » rejoue les options d'avant sur un contexte changé.
 - e2e : rien sur « callback puis annonce `CANCEL` » (seul l'ordre inverse est couvert), ni sur la coexistence, la
   fenêtre du partenaire, l'Accueil et `QuiRegleMeta`.
+- Le signalement au serveur (`POST /embedded-signup/contact-perdu`, relecture du 2026-12-15, aucun rouge) : la trace
+  d'audit s'écrit à chaque appel, avant la retenue, donc un admin peut remplir le journal de SON espace au rythme du
+  plafond par utilisateur (voulu : chaque occurrence se compte ; la déplacer sous la retenue si ça devient du bruit) ;
+  le test de route ne couvre que l'admin et l'agent, l'anonyme et l'autre espace étant tenus par `scope-tenant`, et le
+  jeton du lien seulement par la fonction et l'e2e de `/brancher`.
 
 ## Les jaunes de la relecture de « A cliqué sur le lien » (2026-12-01)
 

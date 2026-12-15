@@ -79,7 +79,7 @@ function waitFor<T>(get: () => T | undefined, timeoutMs: number): Promise<T | nu
 export function useConnexionNumero(
   tenantId: string,
   /** L'autorité des appels : la session de la console (`apiDeLaSession`) ou le lien de Claude Code (`apiDuLien`, lot 3c). */
-  api: Pick<ApiConnexionNumero, 'config' | 'completer'>,
+  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu'>,
   onConnected: (avertissements: string[]) => void,
 ): ConnexionNumero {
   const t = useT();
@@ -182,7 +182,13 @@ export function useConnexionNumero(
                 // L'annonce de la fermeture (et son erreur) arrive un peu après le callback : on lui laisse une seconde.
                 await waitFor(() => (erreurRef.current !== null || fermetureRef.current ? true : undefined), 1000);
                 const issue = issueSansCode({ erreur: erreurRef.current, fermetureAnnoncee: fermetureRef.current });
-                if (issue === 'contact_perdu') { setContactPerdu(true); return; }
+                if (issue === 'contact_perdu') {
+                  setContactPerdu(true);
+                  // Le serveur le journalise et alerte Julien (2026-12-15) ; rien n'en dépend ici, une route absente (la
+                  // console part au push, avant l'API) ou une panne s'avalent.
+                  void Promise.resolve().then(() => apiRef.current.signalerContactPerdu()).catch(() => {});
+                  return;
+                }
                 setErreurMeta(erreurRef.current);
                 setError(t('Connexion Meta annulée ou refusée.', 'Meta connection cancelled or denied.'));
                 return;

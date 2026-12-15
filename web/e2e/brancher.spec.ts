@@ -17,6 +17,8 @@ function jeton(mode: 'fourni' | 'apporte' | 'fourni_application' = 'fourni'): st
 async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; connecte?: boolean; aActiver?: boolean; lecturesAvantCode?: number; abonnement?: 'actif' | null; solution?: string } = {}) {
   const s = {
     numero: null as string | null, lectures: 0, autorisations: [] as string[], connecte: o.connecte === true, retours: [] as string[], fins: [] as unknown[],
+    /** Les signalements d'une fenêtre de Meta rendue sans code (`POST /embedded-signup/contact-perdu`), avec leur autorité. */
+    sansRetour: [] as string[],
     /** Un code posé par le test (date de réception comprise), à la place du code qui arrive au fil des lectures. */
     code: null as { code: string; recuLe: string } | null,
   };
@@ -30,6 +32,10 @@ async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; 
     if (o.refus403) return route.fulfill(json({ error: 'réservé aux admins de l’espace' }, 403));
     // La solution du partenaire (lot 3v-2b) : la configuration ne la rend qu'à un espace qui a payé l'option, sans numéro.
     if (chemin.endsWith('/embedded-signup/config')) return route.fulfill(json({ enabled: true, appId: 'app-e2e', configId: 'cfg-e2e', graphVersion: 'v25.0', ...(o.solution ? { solutionId: o.solution } : {}) }));
+    if (req.method() === 'POST' && chemin.endsWith('/embedded-signup/contact-perdu')) {
+      s.sansRetour.push(req.headers().authorization ?? '(aucune)');
+      return route.fulfill({ status: 204, body: '' });
+    }
     if (req.method() === 'POST' && chemin.endsWith('/embedded-signup/complete')) {
       s.fins.push(req.postDataJSON());
       return route.fulfill(json({ connected: true, wabaId: 'w-e2e', phoneNumberId: 'pn-e2e', displayPhoneNumber: '+33 6 00 00 00 00' }));
@@ -319,6 +325,9 @@ test('🔴 la fenêtre de Meta rend sans code et sans annonce : la page dit de r
   await page.getByTestId('ouvrir-fenetre-meta').click();
   await expect(page.getByTestId('contact-perdu')).toContainText('Reprendre la connexion', { timeout: 10_000 });
   await expect(page.getByTestId('erreur-connexion')).toHaveCount(0);
+  // Le serveur en est prévenu (trace et alerte à Julien, 2026-12-15), avec le jeton du lien de Claude Code.
+  await expect.poll(() => s.sansRetour.length).toBe(1);
+  expect(s.sansRetour[0]).toMatch(/^Bearer /);
   await page.getByTestId('reprendre-connexion').click();
   await expect.poll(() => s.fins.length, { timeout: 15_000 }).toBe(1);
   expect(s.fins[0]).toEqual({ code: 'code-e2e' });
@@ -328,12 +337,14 @@ test('🔴 la fenêtre de Meta rend sans code et sans annonce : la page dit de r
 
 test('la fenêtre de Meta fermée par le client (Meta l’annonce) : « annulée », sans proposer de reprendre', async ({ page }) => {
   await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_ANNULE }));
-  await simuler(page);
+  const s = await simuler(page);
   await page.goto(`/brancher#${jeton('fourni')}`);
   await page.getByTestId('obtenir-numero').click();
   await page.getByTestId('ouvrir-fenetre-meta').click();
   await expect(page.getByTestId('erreur-connexion')).toContainText('annulée', { timeout: 10_000 });
   await expect(page.getByTestId('contact-perdu')).toHaveCount(0);
+  // Une annulation annoncée par Meta n'alerte personne.
+  expect(s.sansRetour).toEqual([]);
 });
 
 test('🔴 la fenêtre de Meta fermée sur un succès : la page dit la validation de la connexion le temps que le serveur finisse', async ({ page }) => {

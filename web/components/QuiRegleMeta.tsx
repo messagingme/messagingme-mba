@@ -574,7 +574,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
  */
 function BoutonParLaLigne({ tenantId, api, surConnexion, surOccupe }: {
   tenantId: string;
-  api: Pick<ApiConnexionNumero, 'config' | 'completer'>;
+  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu'>;
   surConnexion: (avertissements: string[]) => void;
   /** Sa fenêtre s'ouvre ou se ferme : la carte ferme les gestes qui le démonteraient (jaune du lot 3v-1). */
   surOccupe: (occupe: boolean) => void;
