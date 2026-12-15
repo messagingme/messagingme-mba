@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
@@ -178,6 +178,27 @@ describe('POST /auth/forgot-password (anti-énumération)', () => {
     expect(res.statusCode).toBe(200);
     expect(cap.emails).toHaveLength(0);
     await server.close();
+  });
+  it('🔴 un lien qui ne part pas écrit sa ligne au journal, et la réponse ne change pas (anti-énumération)', async () => {
+    // 2026-12-15 : l'échec d'envoi était avalé sans trace, la personne lisait « un lien a été envoyé » et n'en recevait
+    // aucun. La ligne se journalise désormais ; la réponse reste exactement celle d'une adresse inconnue.
+    const lignes: string[] = [];
+    const espion = vi.spyOn(console, 'error').mockImplementation((l: unknown) => { lignes.push(String(l)); });
+    try {
+      const { server } = app({ sendEmail: async () => { throw new Error('You have exceeded your daily email sending quota.'); } });
+      const res = await server.inject({ method: 'POST', url: '/auth/forgot-password', ...j, payload: { email: 'known@x.fr' } });
+      const inconnue = await server.inject({ method: 'POST', url: '/auth/forgot-password', ...j, payload: { email: 'inconnu@x.fr' } });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual(inconnue.json());
+      await new Promise((r) => setImmediate(r));
+      const echecs = lignes.map((l) => JSON.parse(l) as Record<string, unknown>).filter((l) => l.msg === 'reinitialisation_envoi_echec');
+      expect(echecs).toHaveLength(1);
+      expect(echecs[0]).toMatchObject({ lvl: 'error', err: 'You have exceeded your daily email sending quota.' });
+      expect(JSON.stringify(echecs[0])).not.toContain('RAWTOKEN');
+      await server.close();
+    } finally {
+      espion.mockRestore();
+    }
   });
   it('🔴 lot identité C : une identité à mot de passe dont le seul compte est une invitation en attente reçoit son lien', async () => {
     // Un membre retiré puis réinvité garde son mot de passe : la page de l'invitation lui demande l'actuel, et s'il l'a

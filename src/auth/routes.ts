@@ -563,12 +563,13 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
           const raw = await deps.tokens.create('reset', userId, deps.resetTtlMs ?? 60 * 60 * 1000);
           journaliserMotDePasse(deps, userId, 'mot_de_passe.lien_demande');
           // Envoi en fire-and-forget : la réponse ne dépend pas de la latence de Resend, qui trahirait une adresse
-          // connue.
+          // connue. Son échec s'écrit au journal, comme celui du lien d'inscription (2026-12-15 : il se perdait sans
+          // trace) ; la réponse, elle, ne change pas. La ligne porte l'erreur de Resend, jamais le jeton.
           void deps.sendEmail({
             to: email,
             subject: 'Réinitialiser ton mot de passe',
             text: `Tu as demandé à réinitialiser ton mot de passe.\n\nClique sur ce lien (valide 1 h) :\n${deps.appUrl}/reset/${raw}\n\nSi tu n'es pas à l'origine de cette demande, ignore ce message.`,
-          }).catch(() => {});
+          }).catch((err: unknown) => { journaliser('error', 'reinitialisation_envoi_echec', { err }); });
         }
       } catch {
         // On ne révèle jamais une erreur ici (anti-énumération).

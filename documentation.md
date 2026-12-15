@@ -4965,6 +4965,16 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
 - **Le webhook de Resend** (`/webhooks/resend`, signature Svix vérifiée sur le corps brut, `RESEND_WEBHOOK_SECRET`)
   date la livraison, l'ouverture, le clic, le rebond ou la plainte sur la ligne de l'identifiant Resend ; une plainte
   désinscrit la personne des commerciaux. Ce sont les chiffres du mois de `/ops`.
+- **La veille de Resend** (`src/support/resend-veille.ts`, branchée dans la porte de sortie `src/support/resend.ts`,
+  donc sur TOUS nos e-mails, de l'API comme des workers). Au-delà du quota de l'offre, Resend répond 429
+  (`daily_quota_exceeded`, `monthly_quota_exceeded`), ne garde pas l'e-mail et ne prévient personne. La veille lit les
+  compteurs de chaque réponse (`x-resend-daily-quota`, que Resend n'envoie qu'aux comptes Free, et
+  `x-resend-monthly-quota`), les écrit au journal (`resend_compteurs`) et prévient sur Telegram à 80 % du jour (Free :
+  100) ou du mois (Free : 3 000 ; sans compteur du jour, la plus petite offre payante, 50 000), puis à chaque refus
+  (quota, débit, clé ou domaine, 5xx, réseau) : une alerte par sujet et par demi-heure, par processus, adresses
+  masquées. 🔴 Elle ne fait jamais échouer un envoi : ni elle ni son alerte ne lèvent ni ne sont attendues. Notre offre
+  Resend n'est écrite nulle part : le compteur du jour la dit (présent = Free). L'échec du lien de mot de passe oublié
+  s'écrit au journal (`reinitialisation_envoi_echec`) sans changer la réponse de la route (anti-énumération).
 - **La désinscription** : un lien signé (`/e/desinscription/:code`, HMAC dérivé d'`AUTH_SECRET` pour ce seul usage),
   dont le GET n'écrit rien et le POST (celui du bouton et de `List-Unsubscribe-Post`) coupe une catégorie pour une
   personne ; « Mon compte » la rétablit (`/tenants/:tenantId/moi/emails`).

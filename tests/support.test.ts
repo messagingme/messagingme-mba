@@ -7,6 +7,7 @@ import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import { creerEnvoisResend, ResendClient } from '../src/support/resend';
 import type { FetchLike } from '../src/support/resend';
+import type { CompteursResend, RefusResend, VeilleResend } from '../src/support/resend-veille';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { SupportRouteDeps } from '../src/http/support';
 import { supportInerte } from './routes-inertes';
@@ -139,6 +140,66 @@ describe('porte de sortie Resend', () => {
       .filter((chemin) => /\bResendClient\b|api\.resend\.com/.test(readFileSync(chemin, 'utf8')))
       .map((chemin) => relative(racine, chemin));
     expect(horsModule).toEqual([]);
+  });
+});
+
+describe('la veille de la porte de sortie (2026-12-15)', () => {
+  /** Une veille qui note ce qu'on lui passe, comme un vrai objet : ses méthodes lisent `this`. */
+  class VeilleNotee implements VeilleResend {
+    readonly envois: CompteursResend[] = [];
+    readonly refus: RefusResend[] = [];
+    apresEnvoi(c: CompteursResend): void { this.envois.push(c); }
+    apresRefus(r: RefusResend): void { this.refus.push(r); }
+  }
+  const reponse = (status: number, json: unknown, entetes: Record<string, string> = {}): Response =>
+    ({ ok: status >= 200 && status < 300, status, json: async () => json, headers: new Headers(entetes) }) as Response;
+  const message = { from: 'a@x.fr', to: 'b@y.fr', subject: 'Sujet', text: 'Corps' };
+
+  it('un envoi réussi passe les compteurs de Resend à la veille', async () => {
+    const veille = new VeilleNotee();
+    const client = new ResendClient('key', async () => reponse(200, { id: 'em1' }, { 'x-resend-daily-quota': '12', 'x-resend-monthly-quota': '345' }), undefined, veille);
+    await expect(client.send(message)).resolves.toEqual({ id: 'em1' });
+    expect(veille.envois).toEqual([{ jour: 12, mois: 345 }]);
+    expect(veille.refus).toEqual([]);
+  });
+
+  it('🔴 un refus passe son statut et le `name` de Resend, et l’appelant reçoit la même erreur qu’avant', async () => {
+    const veille = new VeilleNotee();
+    const client = new ResendClient('key', async () => reponse(429, { statusCode: 429, name: 'daily_quota_exceeded', message: 'You have exceeded your daily email sending quota.' }, { 'x-resend-daily-quota': '100' }), undefined, veille);
+    await expect(client.send(message)).rejects.toMatchObject({ name: 'ResendError', status: 429, message: 'You have exceeded your daily email sending quota.' });
+    expect(veille.refus).toEqual([{ statut: 429, nom: 'daily_quota_exceeded', message: 'You have exceeded your daily email sending quota.', compteurs: { jour: 100, mois: null } }]);
+    expect(veille.envois).toEqual([]);
+  });
+
+  it('une panne réseau passe en statut 0, et l’erreur remonte telle quelle', async () => {
+    const veille = new VeilleNotee();
+    const panne = new TypeError('fetch failed');
+    const client = new ResendClient('key', async () => { throw panne; }, undefined, veille);
+    await expect(client.send(message)).rejects.toBe(panne);
+    expect(veille.refus).toEqual([{ statut: 0, nom: null, message: 'fetch failed', compteurs: { jour: null, mois: null } }]);
+  });
+
+  it('une réponse sans en-têtes est servie, ses compteurs à null', async () => {
+    const veille = new VeilleNotee();
+    const client = new ResendClient('key', async () => ({ ok: true, status: 200, json: async () => ({ id: 'em2' }) }) as Response, undefined, veille);
+    await expect(client.send(message)).resolves.toEqual({ id: 'em2' });
+    expect(veille.envois).toEqual([{ jour: null, mois: null }]);
+  });
+
+  it('🔴 une veille qui lève ne fait jamais échouer un envoi', async () => {
+    const casse: VeilleResend = { apresEnvoi: () => { throw new Error('veille cassée'); }, apresRefus: () => { throw new Error('veille cassée'); } };
+    const ok = new ResendClient('key', async () => reponse(200, { id: 'em3' }), undefined, casse);
+    await expect(ok.send(message)).resolves.toEqual({ id: 'em3' });
+    const refuse = new ResendClient('key', async () => reponse(403, { name: 'validation_error', message: 'domaine non vérifié' }), undefined, casse);
+    await expect(refuse.send(message)).rejects.toMatchObject({ name: 'ResendError', status: 403 });
+  });
+
+  it('creerEnvoisResend passe la veille qu’on lui donne aux deux expéditeurs', async () => {
+    const veille = new VeilleNotee();
+    const resend = creerEnvoisResend('cle', 'support@messagingme.app', async () => reponse(200, { id: 'em' }, { 'x-resend-monthly-quota': '7' }), veille);
+    await resend.produit({ to: 'c@x.fr', subject: 'S', text: 'T' });
+    await resend.support({ to: 'e@x.fr', subject: 'S', text: 'T' });
+    expect(veille.envois).toEqual([{ jour: null, mois: 7 }, { jour: null, mois: 7 }]);
   });
 });
 

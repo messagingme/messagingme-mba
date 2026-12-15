@@ -5,6 +5,24 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : l'alarme du quota Resend, et le volume réel des e-mails
+
+Mesuré en production (sonde en lecture seule du registre `emails_produit_envois`, le 2026-12-15 à 7 h 56 UTC) : 355
+e-mails du produit depuis le 20 octobre (60 en octobre, 242 en novembre, 53 au 15 décembre), 39 au plus en un jour (le
+18 novembre), 30 au plus en une heure ; tous livrés, aucun échec, aucun rebond, aucune plainte, rien en attente. Les
+transferts à l'équipe en font plus de la moitié (201), puis la bienvenue (55) et les trois relances (87). Les ouvertures
+et les clics restent à 0 sur les 355 : le suivi n'est pas allumé chez Resend, ou le webhook ne reçoit pas ces événements
+(non vérifié). Hors registre : 22 invitations en novembre (10 au plus en un jour), 4 liens de mot de passe depuis
+septembre.
+
+Le risque était silencieux : au-delà du quota (Free : 100 par jour, 3 000 par mois), Resend répond 429 et ne garde rien,
+et personne n'était prévenu ; le lien de mot de passe oublié se perdait même sans une ligne de journal. La veille de
+Resend lit désormais les compteurs que Resend renvoie, prévient sur Telegram à 80 % et au premier refus, et l'échec du
+mot de passe s'écrit au journal. Notre offre Resend n'était écrite nulle part : le compteur du jour la dira dès le
+premier envoi après le déploiement. La jauge dans `/ops` reste au backlog (elle demande une table). Plan :
+`docs/superpowers/plans/2026-12-15-alarme-quota-resend.md` ; le modèle des envois est l'artifact « La poste des
+e-mails ».
+
 ## 2026-12-14 : les textes suivent les échos de l'application, et une FAQ ratée par l'apostrophe
 
 Après le déploiement de 946249950 (run 49368094585), les textes qui promettaient l'ancien comportement (« ce que vous

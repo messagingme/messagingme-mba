@@ -1,5 +1,21 @@
 # todo.md : backlog
 
+## 🟡 Les e-mails : ce que l'alarme du quota Resend laisse ouvert (2026-12-15)
+
+- **La jauge de Resend dans /ops** : les compteurs du jour et du mois, et les envois perdus hors registre (inscription,
+  invitation, mot de passe, support), en tête de la section E-mails. Elle demande de garder les compteurs en base (une
+  table, donc une migration) : elle part avec « la ville Scaleway et la poste des e-mails dans /ops », la demande de
+  Julien du 2026-12-14.
+- **Ouvertures et clics à 0 dans /ops** : sur 355 e-mails livrés, aucun ouvert ni cliqué. Le suivi n'est pas allumé
+  chez Resend, ou le webhook n'est pas abonné à ces événements : à vérifier dans le tableau de bord de Resend avant de
+  lire ces colonnes.
+- **Le lien de mot de passe** est au tutoiement et en français seulement (« Réinitialiser ton mot de passe »), comme le
+  message d'erreur du support (« réessaie plus tard ») : les autres e-mails vouvoient et suivent la langue de la personne.
+- **La veille de Resend, relecture du lot** : le repos d'une demi-heure est posé avant l'envoi à Telegram, donc une
+  alerte que Telegram n'a pas reçue se tait quand même 30 min ; la Free se déduit de la seule présence du compteur du jour
+  (la doc de Resend le réserve aux comptes Free) ; chaque processus (API, workers) a son propre repos, donc une panne peut
+  sonner une fois par processus.
+
 ## 🟡 Les échos de l'application WhatsApp Business (coexistence) : ce que le lot du 2026-12-14 laisse ouvert
 
 `src/webhooks/echos-coexistence.ts` inscrit depuis le 2026-12-14 ce que le marchand tape dans son application. Restent :

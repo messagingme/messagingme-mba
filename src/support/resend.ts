@@ -1,3 +1,6 @@
+import { envoyerTelegram } from '../ops/telegram';
+import { creerVeilleResend, lireCompteurs, SANS_COMPTEURS, type VeilleResend } from './resend-veille';
+
 /** Le transport HTTP minimal de Resend (POST /emails), partagé par tous les e-mails de l'application. */
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -42,45 +45,84 @@ export interface EnvoisResend {
   support: (message: MessageResend) => Promise<{ id: string }>;
 }
 
+/** Un en-tête de la réponse, `null` sans lui ; une réponse sans `headers` (un faux de test) n'en a aucun. */
+function enTete(res: Response, nom: string): string | null {
+  const h = (res as { headers?: { get?: (n: string) => string | null } }).headers;
+  return typeof h?.get === 'function' ? h.get(nom) : null;
+}
+
+/** La veille prévient ; elle ne fait jamais échouer un envoi, même mal écrite (`src/support/resend-veille.ts`). */
+function sansRisque(f: () => void): void {
+  try {
+    f();
+  } catch {
+    // Rien ne remonte à l'envoi.
+  }
+}
+
 export class ResendClient {
   constructor(
     private readonly apiKey: string,
     private readonly fetchImpl: FetchLike = fetch,
     private readonly baseUrl = 'https://api.resend.com',
+    /** Lit les compteurs de chaque réponse et prévient d'un refus (2026-12-15) ; `null` : personne ne regarde. */
+    private readonly veille: VeilleResend | null = null,
   ) {}
 
   async send(input: SendEmailInput): Promise<{ id: string }> {
-    const res = await this.fetchImpl(`${this.baseUrl}/emails`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json',
-        ...(input.cleIdempotence ? { 'idempotency-key': input.cleIdempotence } : {}),
-      },
-      body: JSON.stringify({
-        from: input.from,
-        to: [input.to],
-        subject: input.subject,
-        text: input.text,
-        ...(input.html ? { html: input.html } : {}),
-        ...(input.replyTo ? { reply_to: input.replyTo } : {}),
-        ...(input.headers && Object.keys(input.headers).length > 0 ? { headers: input.headers } : {}),
-        ...(input.tags && input.tags.length > 0 ? { tags: input.tags } : {}),
-      }),
-    });
-    const json = (await res.json().catch(() => null)) as { id?: string; message?: string } | null;
-    if (!res.ok) {
-      throw new ResendError(res.status, json?.message ?? `Resend HTTP ${res.status}`);
+    let res: Response;
+    try {
+      res = await this.fetchImpl(`${this.baseUrl}/emails`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json',
+          ...(input.cleIdempotence ? { 'idempotency-key': input.cleIdempotence } : {}),
+        },
+        body: JSON.stringify({
+          from: input.from,
+          to: [input.to],
+          subject: input.subject,
+          text: input.text,
+          ...(input.html ? { html: input.html } : {}),
+          ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+          ...(input.headers && Object.keys(input.headers).length > 0 ? { headers: input.headers } : {}),
+          ...(input.tags && input.tags.length > 0 ? { tags: input.tags } : {}),
+        }),
+      });
+    } catch (err) {
+      // Panne réseau ou délai dépassé : l'appelant reçoit l'erreur telle quelle, la veille prévient.
+      const message = err instanceof Error ? err.message : String(err);
+      sansRisque(() => this.veille?.apresRefus({ statut: 0, nom: null, message, compteurs: SANS_COMPTEURS }));
+      throw err;
     }
+    const compteurs = lireCompteurs((nom) => enTete(res, nom));
+    const json = (await res.json().catch(() => null)) as { id?: string; message?: string; name?: unknown } | null;
+    if (!res.ok) {
+      const message = json?.message ?? `Resend HTTP ${res.status}`;
+      // Le `name` de l'erreur dit la cause : `daily_quota_exceeded`, `monthly_quota_exceeded`, `rate_limit_exceeded`…
+      const nom = typeof json?.name === 'string' ? json.name : null;
+      sansRisque(() => this.veille?.apresRefus({ statut: res.status, nom, message, compteurs }));
+      throw new ResendError(res.status, message);
+    }
+    sansRisque(() => this.veille?.apresEnvoi(compteurs));
     return { id: json?.id ?? '' };
   }
+}
+
+/** La veille de la production : une alerte Telegram, sans l'attendre (`envoyerTelegram` ne lève jamais). */
+function veilleTelegram(): VeilleResend {
+  return creerVeilleResend({ alerter: (texte) => { void envoyerTelegram(texte); } });
 }
 
 /** Ce qu'on attend au plus de Resend pour un e-mail : au-delà, l'envoi est un échec passager, réessayé. */
 export const DELAI_RESEND_MS = 30_000;
 
-/** Un client, deux politiques d'expéditeur, le même délai et le même contrat d'erreur pour tous les appelants. */
-export function creerEnvoisResend(apiKey: string, supportFrom: string, fetchImpl: FetchLike = fetch): EnvoisResend {
-  const client = new ResendClient(apiKey, (url, init) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(DELAI_RESEND_MS) }));
+/**
+ * Un client, deux politiques d'expéditeur, le même délai, le même contrat d'erreur et la même veille pour tous les
+ * appelants : l'API (comptes, support) et les workers (e-mails du produit) préviennent chacun de ce qu'ils voient.
+ */
+export function creerEnvoisResend(apiKey: string, supportFrom: string, fetchImpl: FetchLike = fetch, veille: VeilleResend = veilleTelegram()): EnvoisResend {
+  const client = new ResendClient(apiKey, (url, init) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(DELAI_RESEND_MS) }), undefined, veille);
   return {
     produit: (message) => client.send({ ...message, from: `Messaging Me <${supportFrom}>` }),
     support: (message) => client.send({ ...message, from: supportFrom }),
