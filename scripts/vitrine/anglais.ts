@@ -194,8 +194,9 @@ export function pageAnglaise(html: string, fr: string, entrees: readonly Entree[
   // La bulle : le widget anglais (« Got a question? ») remplace le français.
   h = h.split('https://api.messagingme.app/widget/ndabjvs20vc4.js').join('https://api.messagingme.app/widget/dyzfezy33kcx.js');
   // Une image ou un film qui a sa version anglaise (`<nom>-en.<ext>`, `<nom>-en-9x16.<ext>`, à côté de la française) la
-  // prend, sans le `?v=` de la française ; les autres restent français.
-  h = h.replace(/\/(films|img)\/([\w-]+?)(-9x16)?\.(mp4|webp|png|jpg)(\?v=\d+)?(?=["')\s,])/g,
+  // prend, sans le `?v=` de la française ; les autres restent français. Un sous-dossier compte aussi (`/img/aide/<fiche>/`,
+  // `/img/partage/`) : la page Inbox partagée montre les captures des fiches d'aide, qui ont leur version anglaise.
+  h = h.replace(/\/(films|img)\/([\w/-]+?)(-9x16)?\.(mp4|webp|png|jpg)(\?v=\d+)?(?=["')\s,])/g,
     (tout, dossier: string, nom: string, vertical: string | undefined, ext: string) => {
       const anglais = `${dossier}/${nom}-en${vertical ?? ''}.${ext}`;
       return existsSync(SITE + anglais) ? `/${anglais}` : tout;

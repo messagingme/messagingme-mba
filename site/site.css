@@ -1292,7 +1292,14 @@ h1 > .f-surtitre{display:flex;width:fit-content;line-height:1.6}
 .ib-rcs{background:#E3F0FF;color:#0066AA}
 .ib-mail{background:#F1ECFF;color:#5B3FD0}
 .ib-qui{padding:4px 10px;border-radius:8px;background:#F5F7FC;border:1px solid var(--ui-line);font-size:.75rem;font-weight:600;white-space:nowrap}
-.ib-crm .integ-crm-visuel{margin-top:40px}
+.ib-crm .integ-crm-visuel{max-width:640px;margin-top:40px}
+.ib-qui small{display:block;font-size:.65rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ui-bleu)}
+.ib-groupes-bloc{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center;gap:56px;margin-top:40px}
+.ib-groupes-bloc .f-faits{grid-template-columns:minmax(0,1fr);gap:24px;margin:0;padding:0;border:0}
+.ib-liste.ib-groupes li{grid-template-columns:minmax(0,1fr) auto}
+.ib-membres{display:flex;gap:4px}
+.ib-membres .ib-avatar{width:32px;height:32px;font-size:.68rem}
+@media (max-width:900px){.ib-groupes-bloc{grid-template-columns:minmax(0,1fr);gap:40px}}
 @media (max-width:480px){.ib-liste li{grid-template-columns:36px minmax(0,1fr);gap:10px}.ib-avatar{width:36px;height:36px}.ib-qui{grid-column:2;justify-self:start}}
 .co-table{width:100%;border-collapse:collapse;font-size:.88rem}
 .co-table th{padding:10px 14px;border-bottom:1px solid var(--ui-line);color:var(--ui-muted);font-size:.75rem;font-weight:600;text-align:left}

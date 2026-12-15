@@ -18,8 +18,8 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta property="og:site_name" content="Messaging Me">
 <meta property="og:title" content="Shared inbox for WhatsApp, RCS and email · Messaging Me">
-<meta property="og:description" content="WhatsApp, RCS and email arrive in one place. Every conversation goes to the right person, and the whole team knows who is answering whom.">
-<meta property="og:image" content="https://app.messagingme.fr/img/partage/inbox-partagee.jpg">
+<meta property="og:description" content="WhatsApp, RCS and email arrive in one place. Every conversation goes to the right group, then to the right person, and the whole team knows who is answering whom.">
+<meta property="og:image" content="https://app.messagingme.fr/img/partage/inbox-partagee-en.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -60,6 +60,14 @@
      "acceptedAnswer": {
       "@type": "Answer",
       "text": "An inbox common to the whole team: your customers’ WhatsApp, RCS and email conversations arrive there in one place, each assigned to a teammate or a group."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How do groups work?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "A group brings together the teammates who handle one topic, such as sales or billing. A conversation sent to the group, by hand or by a scenario, goes straight to one of its agents: each in turn, at random by weight, or the group keeps it and a manager assigns it."
      }
     },
     {
@@ -166,7 +174,7 @@
               <a href="/en/features/campaigns-and-scenarios/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg></span><span><strong>Campaigns and scenarios</strong><small>The push that opens a conversation</small></span></a>
               <a href="/en/features/click-to-whatsapp-ads/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-megaphone"/></svg></span><span><strong>Click-to-WhatsApp ads</strong><small>The ad and its conversation, in one place</small></span></a>
               <a href="/en/features/whatsapp-channels/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-broadcast"/></svg></span><span><strong>WhatsApp Channels</strong><small>Post to everyone, talk to each one</small></span></a>
-              <a href="/en/features/shared-inbox/" aria-current="page"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg></span><span><strong>Shared inbox</strong><small>WhatsApp, RCS and email, for the whole team</small></span></a>
+              <a href="/en/features/shared-inbox/" aria-current="page"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg></span><span><strong>Shared inbox</strong><small>WhatsApp, RCS and email, by group</small></span></a>
               <a href="/en/features/conversations-into-actions/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-list-checks"/></svg></span><span><strong>Conversation analysis</strong><small>Turned into actions in your CRM</small></span></a>
               <a href="/en/features/whatsapp-and-rcs/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-arrows-left-right"/></svg></span><span><strong>WhatsApp and RCS</strong><small>Fallback in the direction you choose</small></span></a>
               <a href="/en/features/cost-control/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chart-line-up"/></svg></span><span><strong>Cost control</strong><small>Cost per engagement, cost per lead</small></span></a>
@@ -259,7 +267,7 @@
             <a href="/en/features/campaigns-and-scenarios/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg></span><span><strong>Campaigns and scenarios</strong><small>The push that opens a conversation</small></span></a>
             <a href="/en/features/click-to-whatsapp-ads/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-megaphone"/></svg></span><span><strong>Click-to-WhatsApp ads</strong><small>The ad and its conversation, in one place</small></span></a>
             <a href="/en/features/whatsapp-channels/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-broadcast"/></svg></span><span><strong>WhatsApp Channels</strong><small>Post to everyone, talk to each one</small></span></a>
-            <a href="/en/features/shared-inbox/" aria-current="page"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg></span><span><strong>Shared inbox</strong><small>WhatsApp, RCS and email, for the whole team</small></span></a>
+            <a href="/en/features/shared-inbox/" aria-current="page"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg></span><span><strong>Shared inbox</strong><small>WhatsApp, RCS and email, by group</small></span></a>
             <a href="/en/features/conversations-into-actions/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-list-checks"/></svg></span><span><strong>Conversation analysis</strong><small>Turned into actions in your CRM</small></span></a>
             <a href="/en/features/whatsapp-and-rcs/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-arrows-left-right"/></svg></span><span><strong>WhatsApp and RCS</strong><small>Fallback in the direction you choose</small></span></a>
             <a href="/en/features/cost-control/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chart-line-up"/></svg></span><span><strong>Cost control</strong><small>Cost per engagement, cost per lead</small></span></a>
@@ -352,19 +360,19 @@
   <section class="cadre f-une">
     <div>
       <h1><span class="f-surtitre"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg>Shared inbox</span> One inbox for your whole team.</h1>
-      <p class="chapeau">WhatsApp, RCS and email arrive in one place. Every conversation goes to the right person, and the whole team knows who is answering whom.</p>
+      <p class="chapeau">WhatsApp, RCS and email arrive in one place. Every conversation goes to the right group, then to the right person, and the whole team knows who is answering whom.</p>
       <div class="appels">
         <a class="bouton bouton-plein" href="/en/contact/?demo=inbox-partagee#formulaire">Request a demo</a>
-        <a class="bouton bouton-texte" href="#crm">In your CRM <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
+        <a class="bouton bouton-texte" href="#groupes">Groups <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
       </div>
     </div>
-    <figure class="f-ui entre" style="--d:.15s" role="img" aria-label="The Messaging Me shared inbox: a WhatsApp conversation assigned to Emma, an RCS conversation to the Support group, an email assigned to Tom">
+    <figure class="f-ui entre" style="--d:.15s" role="img" aria-label="The Messaging Me shared inbox: a WhatsApp conversation assigned to Emma, from the Sales group, an RCS conversation kept by the Support group, an email assigned to Tom, from the Billing group">
       <div class="ui ui-fenetre">
         <div class="ui-tete"><span><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg>Inbox <small>To do</small></span><span class="ui-pastille">3 channels</span></div>
         <ul class="ib-liste">
-          <li><span class="ib-avatar" style="--c:#D98B6B">LM</span><div><b>Léa Martin <span class="ib-canal ib-wa"><svg class="ic" aria-hidden="true"><use href="#i-whatsapp"/></svg>WhatsApp</span></b><i>Does the camel jacket come in a 38?</i></div><span class="ib-qui">Emma</span></li>
-          <li><span class="ib-avatar" style="--c:#6C7AA8">TP</span><div><b>Thomas Petit <span class="ib-canal ib-rcs"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg>RCS</span></b><i>My order still hasn’t arrived.</i></div><span class="ib-qui">Support group</span></li>
-          <li><span class="ib-avatar" style="--c:#4E9A7A">SL</span><div><b>Sophie Leroy <span class="ib-canal ib-mail"><svg class="ic" aria-hidden="true"><use href="#i-envelope"/></svg>Email</span></b><i>Could you send me the March invoice?</i></div><span class="ib-qui">Tom</span></li>
+          <li><span class="ib-avatar" style="--c:#D98B6B">LM</span><div><b>Léa Martin <span class="ib-canal ib-wa"><svg class="ic" aria-hidden="true"><use href="#i-whatsapp"/></svg>WhatsApp</span></b><i>Does the camel jacket come in a 38?</i></div><span class="ib-qui"><small>Sales</small>Emma</span></li>
+          <li><span class="ib-avatar" style="--c:#6C7AA8">TP</span><div><b>Thomas Petit <span class="ib-canal ib-rcs"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg>RCS</span></b><i>My order still hasn’t arrived.</i></div><span class="ib-qui"><small>Support</small>The group</span></li>
+          <li><span class="ib-avatar" style="--c:#4E9A7A">SL</span><div><b>Sophie Leroy <span class="ib-canal ib-mail"><svg class="ic" aria-hidden="true"><use href="#i-envelope"/></svg>Email</span></b><i>Could you send me the March invoice?</i></div><span class="ib-qui"><small>Billing</small>Tom</span></li>
         </ul>
       </div>
       <figcaption class="f-note">Sample conversations.</figcaption>
@@ -383,6 +391,32 @@
     </div>
   </section>
 
+  <section class="f-bloc" id="groupes">
+    <div class="cadre">
+      <h2 class="f-titre">Groups to share out the conversations.</h2>
+      <p class="f-texte">Sales, Support, Billing: each group brings together the teammates who handle one topic. A conversation sent to the group goes straight to one of them, following the group’s rule.</p>
+      <div class="ib-groupes-bloc">
+        <figure class="f-ui" role="img" aria-label="Three groups in Messaging Me: Sales, at random by weight; Support, each in turn; Billing, assigned by a manager">
+          <div class="ui ui-fenetre">
+            <div class="ui-tete"><span><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>Groups <small>Account &amp; team</small></span><span class="ui-pastille">3 groups</span></div>
+            <ul class="ib-liste ib-groupes">
+              <li><div><b>Sales</b><i>At random, by weight</i></div><span class="ib-membres"><span class="ib-avatar" style="--c:#D98B6B">EM</span><span class="ib-avatar" style="--c:#8C6BD9">JR</span><span class="ib-avatar" style="--c:#C9A227">NB</span></span></li>
+              <li><div><b>Support</b><i>Each in turn</i></div><span class="ib-membres"><span class="ib-avatar" style="--c:#6C7AA8">LF</span><span class="ib-avatar" style="--c:#4E9A7A">HB</span><span class="ib-avatar" style="--c:#D9706B">AK</span><span class="ib-avatar" style="--c:#3E87C9">MC</span></span></li>
+              <li><div><b>Billing</b><i>A manager assigns the conversation</i></div><span class="ib-membres"><span class="ib-avatar" style="--c:#4E9A7A">TM</span><span class="ib-avatar" style="--c:#8C6BD9">CL</span></span></li>
+            </ul>
+          </div>
+          <figcaption class="f-note">Sample groups.</figcaption>
+        </figure>
+        <ul class="f-faits">
+          <li><svg class="ic" aria-hidden="true"><use href="#i-timer"/></svg><div><strong>Each in turn</strong><span>The conversation goes to whoever has been waiting longest for one.</span></div></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-chart-line-up"/></svg><div><strong>At random, by weight</strong><span>A newcomer at 50 gets half as many, someone away at 0 gets none.</span></div></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-hand-tap"/></svg><div><strong>The group keeps it</strong><span>A manager assigns it to one of their agents.</span></div></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-lightning"/></svg><div><strong>Sent by a scenario</strong><span>A customer who picks “Billing” goes straight to the Billing group.</span></div></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
   <section class="f-etapes">
     <div class="cadre">
       <h2 class="f-titre">The whole team on the same inbox.</h2>
@@ -390,24 +424,24 @@
         <ol class="f-liste">
           <li class="f-etape actif">
             <span class="f-num">1</span>
-            <div><h3>Every conversation goes to the right person</h3><p>To a teammate, or to a group that distributes it: at random by weight, or each in turn.</p></div>
-            <img src="/img/aide/repartir-les-conversations-en-groupes/etape-2.webp" width="1280" height="800" alt="The Claims group in Messaging Me: its assignment rule, at random by weight, and its members" loading="lazy">
+            <div><h3>Each group has its rule</h3><p>Its members, their weight, and how it shares out conversations: an administrator sets it in one click.</p></div>
+            <img src="/img/aide/repartir-les-conversations-en-groupes/etape-2-en.webp" width="1280" height="800" alt="The Claims group in Messaging Me: its assignment rule, at random by weight, and its members" loading="lazy">
           </li>
           <li class="f-etape">
             <span class="f-num">2</span>
             <div><h3>The whole team replies from the same inbox</h3><p>The conversation summary, who it is assigned to, and everything that happened to it: nobody answers twice.</p></div>
-            <img src="/img/aide/repondre-dans-l-inbox/etape-3.webp" width="1280" height="800" alt="The Messaging Me inbox: Léa Martin’s conversation, its summary, and conversations sorted by group and by teammate" loading="lazy">
+            <img src="/img/aide/repondre-dans-l-inbox/etape-3-en.webp" width="1280" height="800" alt="The Messaging Me inbox: Léa Martin’s conversation, its summary, and conversations sorted by group and by teammate" loading="lazy">
           </li>
           <li class="f-etape">
             <span class="f-num">3</span>
             <div><h3>Everyone sees what concerns them</h3><p>Their own conversations, their group’s, or the whole company’s: the administrator decides.</p></div>
-            <img src="/img/aide/repartir-les-conversations-en-groupes/etape-4.webp" width="1280" height="800" alt="The Assignment and visibility settings: what an agent sees, what a manager sees" loading="lazy">
+            <img src="/img/aide/repartir-les-conversations-en-groupes/etape-4-en.webp" width="1280" height="800" alt="The Assignment and visibility settings: what an agent sees, what a manager sees" loading="lazy">
           </li>
         </ol>
         <figure class="f-ecran" aria-hidden="true">
-          <img class="actif" src="/img/aide/repartir-les-conversations-en-groupes/etape-2.webp" width="1280" height="800" alt="" loading="lazy">
-          <img src="/img/aide/repondre-dans-l-inbox/etape-3.webp" width="1280" height="800" alt="" loading="lazy">
-          <img src="/img/aide/repartir-les-conversations-en-groupes/etape-4.webp" width="1280" height="800" alt="" loading="lazy">
+          <img class="actif" src="/img/aide/repartir-les-conversations-en-groupes/etape-2-en.webp" width="1280" height="800" alt="" loading="lazy">
+          <img src="/img/aide/repondre-dans-l-inbox/etape-3-en.webp" width="1280" height="800" alt="" loading="lazy">
+          <img src="/img/aide/repartir-les-conversations-en-groupes/etape-4-en.webp" width="1280" height="800" alt="" loading="lazy">
         </figure>
       </div>
     </div>
@@ -418,7 +452,8 @@
       <h2 class="f-titre">Your team prefers its CRM? The conversations sync there.</h2>
       <p class="f-texte">If your teams already work in HubSpot, Salesforce or Dynamics 365, every conversation and its analysis land in the customer record. They reply without switching tools.</p>
       <figure class="integ-crm-visuel">
-        <img class="integ-fenetre" src="/img/hubspot-inbox.webp" width="2000" height="1347" alt="A WhatsApp conversation in the HubSpot inbox: the AI agent’s reply, then the advisor’s" loading="lazy">
+        <img class="integ-fenetre" src="/img/crm-fiche-en.webp" width="1100" height="1030" alt="Léa Martin’s record in the CRM, updated by Messaging Me: her latest WhatsApp exchange, her intent, her satisfaction and the suggested action" loading="lazy">
+        <img class="integ-fiche" src="/img/integ-salesforce-fiche-en.webp" width="720" height="528" alt="A lead record in Sales Cloud, with the Messaging Me card: the latest analyzed conversation, and the Send a WhatsApp and View conversation buttons." loading="lazy">
       </figure>
       <ul class="integ-points">
         <li><strong>HubSpot</strong><span>Your conversations in an inbox of your portal: your teams reply there, and the analysis lands in the contact record.</span></li>
@@ -434,6 +469,7 @@
       <h2 class="f-titre">Frequently asked questions.</h2>
       <div class="dev-faq">
         <details><summary>What is a shared inbox?</summary><p>An inbox common to the whole team: your customers’ WhatsApp, RCS and email conversations arrive there in one place, each assigned to a teammate or a group.</p></details>
+        <details><summary>How do groups work?</summary><p>A group brings together the teammates who handle one topic, such as sales or billing. A conversation sent to the group, by hand or by a scenario, goes straight to one of its agents: each in turn, at random by weight, or the group keeps it and a manager assigns it.</p></details>
         <details><summary>Which channels arrive in the inbox?</summary><p>WhatsApp, RCS and email. A customer keeps a single thread, whatever the channel, and every message shows how it arrived.</p></details>
         <details><summary>Who sees which conversations?</summary><p>The administrator chooses what agents and managers see: their own conversations, their groups’, or the whole company’s. Groups and these settings are part of the Business and Enterprise plans.</p></details>
         <details><summary>Can we reply from our CRM?</summary><p>Yes. In HubSpot, conversations arrive in an inbox of your portal, and your teams reply there. In Salesforce and Dynamics 365, the conversation syncs to the customer record. Other CRMs receive it through webhooks or the API.</p></details>

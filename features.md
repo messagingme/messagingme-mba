@@ -143,8 +143,10 @@ Meta, le détail des Tarifs, les publicités de Pilotage des coûts.
 ✅ **La septième page Fonctionnalités, Inbox partagée** (2026-12-15, demande de Julien) :
 `app.messagingme.fr/fonctionnalites/inbox-partagee/`, jumelle `/en/features/shared-inbox/`, au menu entre « Chaînes WhatsApp » et
 « Analyse de conversations ». Une Inbox commune à toute l'équipe où WhatsApp, RCS et e-mail arrivent dans un seul fil par
-client, chaque conversation confiée à un collaborateur ou à un groupe (les captures réelles des groupes et de l'Inbox), et la
-section « Votre équipe préfère son CRM ? » : HubSpot, Salesforce, Dynamics 365, puis webhooks et API. ⚠️ L'e-mail en
+client, et une section « Des groupes pour répartir les conversations » (Ventes, Support, Facturation, les trois règles et
+l'envoi par un scénario), puis les captures réelles des groupes et de l'Inbox, et « Votre équipe préfère son CRM ? » :
+HubSpot, Salesforce, Dynamics 365, puis webhooks et API. La page anglaise montre les captures anglaises (l'outil de
+traduction prend désormais la version `-en` d'une image rangée dans un sous-dossier). ⚠️ L'e-mail en
 réception y est annoncé avant d'exister (décision de Julien, « on anticipe ») : `todo.md` le suit. Pas de carte sur
 l'accueil, dont la grille garde six fonctionnalités.
 
