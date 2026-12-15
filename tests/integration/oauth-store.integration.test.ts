@@ -129,6 +129,7 @@ describe.skipIf(!url)('PgOauthStore (Postgres réel)', () => {
     const { autorisationId, jetons } = await autoriserEtEchanger();
     expect(await store.resoudreAcces(jetons.acces)).toEqual({
       autorisationId, tenantId, userId: adminId, scopes: ['mcp:read', 'mcp:write'], tenantStatus: 'active', valide: true,
+      client: { id: CLAUDE_CODE, hote: null, nom: null },
     });
     await pool.query(`update oauth_autorisations set acces_expire_le = now() - interval '1 second' where id = $1`, [autorisationId]);
     expect((await store.resoudreAcces(jetons.acces))?.valide).toBe(false);
