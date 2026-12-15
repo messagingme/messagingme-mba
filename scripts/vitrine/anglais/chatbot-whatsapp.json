@@ -5,7 +5,7 @@
   },
   {
     "fr": "Chatbot WhatsApp : bot à scénario ou agent IA · Messaging Me",
-    "en": "WhatsApp chatbot: scenario bot or AI agent · Messaging Me"
+    "en": "WhatsApp chatbot and AI agent, official API · Messaging Me"
   },
   {
     "fr": "Créer un chatbot WhatsApp : bot à scénario ou agent IA, les briques d’un bon bot, le construire depuis Claude ou Codex, et ce que ça coûte sur l’API officielle.",
@@ -21,7 +21,7 @@
   },
   {
     "fr": "Bot à scénario ou agent IA&nbsp;: lequel choisir",
-    "en": "Scenario bot or AI agent: which to choose"
+    "en": "WhatsApp bot or AI chatbot: which to choose"
   },
   {
     "fr": "Le bot à scénario",
@@ -81,7 +81,7 @@
   },
   {
     "fr": "L’agent IA et ses garde-fous",
-    "en": "The AI agent and its guardrails"
+    "en": "A WhatsApp AI agent that hands over to your team"
   },
   {
     "fr": "Il répond avec une base de connaissance&nbsp;: votre site et vos documents.",
@@ -94,6 +94,14 @@
   {
     "fr": "Ses règles d’arrêt le font passer la main au lieu d’inventer une réponse.",
     "en": "Its stop rules make it hand over instead of making up an answer."
+  },
+  {
+    "fr": "Meta Business Agent ou votre propre agent IA",
+    "en": "Meta Business Agent or your own AI agent"
+  },
+  {
+    "fr": "Meta propose son propre agent, le Meta Business Agent, qui répond à vos clients depuis votre compte WhatsApp Business. Messaging&nbsp;Me règle les deux depuis la même console&nbsp;: vous choisissez qui répond à vos clients, le Meta Business Agent, votre agent IA ou un scénario.",
+    "en": "Meta offers its own agent, the Meta Business Agent, which answers your customers from your WhatsApp Business account. Messaging&nbsp;Me sets up both from the same console: you choose who answers your customers, the Meta Business Agent, your AI agent or a scenario."
   },
   {
     "fr": "Un chatbot WhatsApp gratuit, est-ce possible&nbsp;?",

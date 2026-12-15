@@ -1,5 +1,11 @@
 [
-  { "fr": "Simulateur de coûts WhatsApp Business · Messaging Me", "en": "WhatsApp Business cost calculator · Messaging Me" },
+  { "fr": "Simulateur de coûts WhatsApp Business · Messaging Me", "en": "WhatsApp Business API pricing calculator · Messaging Me" },
+  { "fr": "Ce que paie une boutique Shopify.", "en": "What a Shopify store pays." },
+  { "fr": "Chaque message d’une boutique tombe dans une catégorie de Meta, et c’est la catégorie qui fixe le prix&nbsp;:", "en": "Each message a store sends falls into a Meta category, and the category sets the price:" },
+  { "fr": "la confirmation de commande et l’avis d’expédition sont des messages utility&nbsp;;", "en": "the order confirmation and the shipping update are utility messages;" },
+  { "fr": "la relance d’un panier abandonné est un message marketing&nbsp;;", "en": "the abandoned checkout reminder is a marketing message;" },
+  { "fr": "vos réponses aux questions d’un client, dans les 24&nbsp;heures qui suivent son message, comptent parmi les réponses à vos clients.", "en": "your answers to a customer’s questions, within 24&nbsp;hours of their message, count as replies to your customers." },
+  { "fr": "Choisissez le pays de vos clients dans le simulateur, Royaume-Uni compris, pour voir le prix de chacune.", "en": "Choose your customers’ country in the calculator, the United Kingdom included, to see the price of each." },
   { "fr": "Combien coûtent vos messages WhatsApp ? Choisissez le pays et le volume par catégorie : le simulateur calcule ce que Meta facture chaque mois.", "en": "How much do your WhatsApp messages cost? Pick the country and the volume per category: the calculator works out what Meta bills each month." },
   { "fr": "Simulateur de coûts WhatsApp", "en": "WhatsApp cost calculator" },
   { "fr": "Ce que Meta facture chaque mois pour des messages WhatsApp, selon le pays et le volume par catégorie, d’après sa grille en euros.", "en": "What Meta bills each month for WhatsApp messages, by country and volume per category, from its euro rate card." },

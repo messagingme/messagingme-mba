@@ -1,7 +1,7 @@
 [
   {
     "fr": "MCP WhatsApp : l’API officielle dans Claude · Messaging Me",
-    "en": "WhatsApp MCP: the official API in Claude · Messaging Me"
+    "en": "WhatsApp MCP server on the official API · Messaging Me"
   },
   {
     "fr": "Un serveur MCP sur l’API WhatsApp officielle : depuis Claude Code, Codex, ChatGPT ou Cursor, construisez vos scénarios, agents IA et campagnes WhatsApp.",
@@ -106,6 +106,14 @@
   {
     "fr": "donne chaque chemin et la liste des outils.",
     "en": "gives each path and the list of tools."
+  },
+  {
+    "fr": "Meta publie aussi un serveur MCP, pensé pour gérer et déboguer une intégration WhatsApp Business. Celui de Messaging&nbsp;Me sert à construire et faire tourner vos conversations&nbsp;: scénarios, agent IA, campagnes et Inbox.",
+    "en": "Meta also publishes an MCP server, built to manage and debug a WhatsApp Business integration. The Messaging&nbsp;Me server is for building and running your conversations: scenarios, AI agent, campaigns and Inbox."
+  },
+  {
+    "fr": "L’adresse du serveur&nbsp;:",
+    "en": "Server address:"
   },
   {
     "fr": "Annuaires.",
