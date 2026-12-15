@@ -115,6 +115,14 @@ export const ENDPOINTS = [
     resume: ['Lit l’état et les résultats d’un envoi.', 'Reads the state and results of a send.'],
   },
   {
+    methode: 'GET', chemin: '/v1/message-budget', droit: 'sends:create', groupe: 'envois', lien: { page: 'sends', ancre: 'budget' },
+    resume: ['Lit le budget mensuel des messages WhatsApp (HT) et ce que le mois en a consommé.', 'Reads the monthly WhatsApp message budget (excluding VAT) and what this month has used.'],
+  },
+  {
+    methode: 'PATCH', chemin: '/v1/message-budget', droit: 'sends:create', groupe: 'envois', lien: { page: 'sends', ancre: 'budget-reglage' },
+    resume: ['Pose un premier budget mensuel des messages WhatsApp, ou le baisse ; seul un administrateur le relève ou le retire.', 'Sets a first monthly WhatsApp message budget, or lowers it; only an administrator raises or removes it.'],
+  },
+  {
     methode: 'POST', chemin: '/v1/templates', droit: 'templates:write', groupe: 'modeles', lien: { page: 'templates', ancre: 'creer' },
     resume: ['Crée un modèle au format de Meta et le soumet à sa validation.', 'Creates a template in Meta’s format and submits it for review.'],
   },

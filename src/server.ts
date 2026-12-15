@@ -99,6 +99,7 @@ import { registerV1Webhooks, type V1WebhooksRouteDeps } from './http/v1-webhooks
 import { registerV1ContactsAdmin, type V1ContactsAdminRouteDeps } from './http/v1-contacts-admin';
 import { registerV1Sends } from './http/v1-sends';
 import { registerV1Catalogues } from './http/v1-catalogues';
+import { registerV1Budget, type V1BudgetRouteDeps } from './http/v1-budget';
 import type { V1CataloguesRouteDeps } from './http/v1-catalogues';
 import { registerV1Messages } from './http/v1-messages';
 import type { V1MessagesRouteDeps } from './http/v1-messages';
@@ -501,6 +502,8 @@ export interface ServerDeps {
     sends?: DepsEnvoiPublic;
     /** Les trois catalogues (`GET /v1/templates`, `/v1/scenarios`, `/v1/rcs-messages`). */
     catalogues?: Omit<V1CataloguesRouteDeps, 'usage'>;
+    /** Le budget mensuel des messages WhatsApp (lot 4 du budget) : le lire, et le resserrer au nom d'une clé. */
+    budget?: Omit<V1BudgetRouteDeps, 'usage'>;
     /** Un simple texte dans la fenêtre de 24 h (`POST /v1/messages/whatsapp`). */
     messages?: Omit<V1MessagesRouteDeps, 'usage'>;
     /** Un simple texte en RCS à une fiche (`POST /v1/messages/rcs`). */
@@ -1080,6 +1083,9 @@ export function modulesDeRoutes(
       // même plafond d'espace. Un droit neuf obligerait chaque intégrateur à refabriquer sa clé pour lire ce
       // qu'il a déjà le droit d'envoyer.
       if (v1.catalogues) registerV1Catalogues(app, { ...v1.catalogues, usage: usageApi }, [requireApiKey, requireScope('sends:create')]);
+      // Le budget mensuel des messages WhatsApp (lot 4 du budget) : le droit des envois, que le budget borne. Une clé ne fait
+      // que le resserrer (`src/budget-meta/reglage.ts`).
+      if (v1.budget) registerV1Budget(app, { ...v1.budget, usage: usageApi }, [requireApiKey, requireScope('sends:create')]);
       // Même droit que les envois, élargissement assumé : les droits d'une clé ne s'éditent pas après sa
       // création. Le détail est dans `v1-messages.ts`.
       if (v1.messages) registerV1Messages(app, { ...v1.messages, usage: usageApi }, [requireApiKey, requireScope('sends:create')]);

@@ -16,6 +16,7 @@ import { contactsV1Muets } from './aide/contacts-v1';
 import { jamaisDesabonne } from './consentement';
 import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpPublicitesInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpEtiquettesInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { filiereApiSeule, aucunPremierMessage } from './gardes';
+import { budgetMessagesMuet } from './aide/budget-messages';
 
 /**
  * LES ROUTES OAUTH DEVANT `/mcp` (tâche 6 du plan `2026-10-03-oauth-mcp.md`), sur le serveur construit.
@@ -203,6 +204,7 @@ function monter(o: { publicApiUrl?: string; fiches?: Record<string, ClientResolu
     },
   };
   const mcp: CablageMcp = {
+    budgetMessages: budgetMessagesMuet,
     estDesabonne: jamaisDesabonne,
     inbox: {
       ...mcpInerte,

@@ -23,7 +23,7 @@ Authorization: Bearer mba_xxxxxxxxxxxxxxxx
 | --- | --- | --- |
 | `contacts:write` | Créer et modifier des fiches. | POST /v1/contacts POST /v1/contacts/batch PATCH /v1/contacts/{contactId} |
 | `contacts:read` | Lire et chercher des fiches. | GET /v1/contacts/{contactId} POST /v1/contacts/search GET /v1/fields |
-| `sends:create` | Envoyer, suivre un envoi, lire les catalogues. | POST /v1/messages POST /v1/messages/whatsapp POST /v1/messages/rcs POST /v1/sends GET /v1/sends/{sendId} GET /v1/templates GET /v1/scenarios GET /v1/rcs-messages |
+| `sends:create` | Envoyer, suivre un envoi, lire les catalogues, lire le budget mensuel des messages WhatsApp, le poser ou le baisser. | POST /v1/messages POST /v1/messages/whatsapp POST /v1/messages/rcs POST /v1/sends GET /v1/sends/{sendId} GET /v1/message-budget PATCH /v1/message-budget GET /v1/templates GET /v1/scenarios GET /v1/rcs-messages |
 | `conversations:read` | Lire les conversations, leurs messages et les fichiers reçus. | GET /v1/conversations GET /v1/conversations/{conversationId} GET /v1/conversations/{conversationId}/messages GET /v1/messages/{messageId} GET /v1/messages/{messageId}/media |
 | `templates:write` | Créer des modèles et suivre leur validation par Meta. | POST /v1/templates GET /v1/templates/{name} |
 | `contacts:admin` | Créer des champs personnalisés et effacer une fiche pour de vrai (RGPD). | DELETE /v1/contacts/{contactId} POST /v1/fields |

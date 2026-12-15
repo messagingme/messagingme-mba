@@ -81,7 +81,8 @@ export class CreditWhatsappRefus extends Error {
  * qu'aucun message WhatsApp n'est parti : il porte le refus d'origine. Une chaîne ferait croire à l'appelant que rien
  * n'est parti (la campagne passerait au destinataire suivant, effets compris, jusqu'à la porte de qualité), et le refus
  * ordinaire lui ferait rendre le contact à sa file, ou effacer son déclenchement, donc refaire ces effets à la reprise. La
- * campagne résout ce destinataire en échec et se met en pause ; l'automation garde son tir.
+ * campagne résout ce destinataire en échec et se met en pause (sur le budget, elle continue en écartant ses destinataires
+ * WhatsApp) ; l'automation garde son tir.
  */
 export class CreditWhatsappRefusApresEffets extends CreditWhatsappRefus {
   constructor(origine: CreditWhatsappRefus) {

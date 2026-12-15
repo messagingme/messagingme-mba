@@ -13,6 +13,7 @@ import { jamaisDesabonne } from './consentement';
 import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpPublicitesInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpEtiquettesInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { filiereApiSeule, aucunPremierMessage } from './gardes';
 import { OUTILS_DE_VENTE } from '../src/mcp/vente';
+import { budgetMessagesMuet } from './aide/budget-messages';
 
 /**
  * `/mcp` ET L'OAUTH (tâche 5 du plan `2026-10-03-oauth-mcp.md`).
@@ -59,6 +60,7 @@ interface Traces {
 function monter(o: { publicApiUrl?: string; apiParMinute?: number } = {}) {
   const traces: Traces = { envois: [], assignations: [], journal: [] };
   const mcp: CablageMcp = {
+    budgetMessages: budgetMessagesMuet,
     estDesabonne: jamaisDesabonne,
     inbox: {
       ...mcpInerte,

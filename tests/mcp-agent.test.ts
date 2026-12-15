@@ -80,6 +80,7 @@ import { OUTILS_INBOX } from '../src/mcp/outils-inbox';
 import { accepter } from '../src/mise-en-ligne/mise-en-ligne';
 import { QUITTE_MBA } from '../src/mise-en-ligne/repondeur';
 import { ADMIN as ADMIN_CLIC, monter as monterOui } from './mise-en-ligne-fixtures';
+import { budgetMessagesMuet } from './aide/budget-messages';
 
 /**
  * LES OUTILS MCP DE L'AGENT IA ET DU CRÉDIT (lot 8a, livraison B), montés par `buildServer` derrière la vraie garde
@@ -465,6 +466,7 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
   oui.store.admins.add(PERSONNE);
 
   const mcp: CablageMcp = {
+    budgetMessages: budgetMessagesMuet,
     ...mcpNumeroInerte,
     ...mcpAgentMetaInerte,
     ...mcpDerouleInerte,

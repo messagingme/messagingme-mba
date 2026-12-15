@@ -192,6 +192,9 @@ export const CATALOGUE_MCP = {
   return_number_at_plan_end: { scope: 'mcp:write', exigePersonne: true },
   /** Les factures et le tarif réel, et les gestes payants de l'offre au oui d'un admin (B10, livraison 6a). */
   get_billing: { scope: 'mcp:read', exigePersonne: true },
+  /** Le budget mensuel des messages WhatsApp (lot 4 du budget) : le lire, ou le régler en administrateur. */
+  get_message_budget: { scope: 'mcp:read' },
+  set_message_budget: { scope: 'mcp:write', exigePersonne: true },
   change_plan_quantity: { scope: 'mcp:write', exigePersonne: true },
   set_pro_cancellation: { scope: 'mcp:write', exigePersonne: true },
   start_pro_now: { scope: 'mcp:write', exigePersonne: true },

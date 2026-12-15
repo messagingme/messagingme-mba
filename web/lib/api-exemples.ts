@@ -37,7 +37,8 @@ export type RouteAvecCorps =
   | 'POST /v1/fields'
   | 'POST /v1/webhooks'
   | 'PATCH /v1/webhooks/{webhookId}'
-  | 'POST /v1/webhooks/{webhookId}/replay-failures';
+  | 'POST /v1/webhooks/{webhookId}/replay-failures'
+  | 'PATCH /v1/message-budget';
 
 export interface ExempleCorps {
   readonly route: RouteAvecCorps;
@@ -66,6 +67,7 @@ const SCENARIO_FENETRE = 'scn_k3f9qa_01J8Z3P6X8Y9Z0A1B2C3D4E5F6';
 const BLOC = 'nod_k3f9qa_01J8Z3N5W7X8Y9Z0A1B2C3D4E5';
 
 export const EXEMPLES_CORPS = {
+  budgetResserrer: { route: 'PATCH /v1/message-budget', corps: { amount_eur: 5 } },
   contactCreer: {
     route: 'POST /v1/contacts',
     corps: {
@@ -338,6 +340,7 @@ const MESSAGE_LU = {
 } as const;
 
 export const EXEMPLES_REPONSES = {
+  budget: { amount_eur: 5, month: '2026-12', spent_eur: 1.25, remaining_eur: 3.75, since: '2026-12-01T09:00:00.000Z', number_billing: 'card' },
   contactEcrit: { contactId: CONTACT_ID, status: 'created' },
   contactsLot: {
     results: [
@@ -505,6 +508,8 @@ export const CODES_DOCUMENTES = [
   { code: 'whatsapp_credit_exhausted', statut: 402, ecart: false, quoi: ['La ligne de crédit qui paie les messages de ce numéro est épuisée : rien ne part par WhatsApp, réponses comprises, avant une recharge. Rendu par les routes qui envoient par WhatsApp, et par POST /v1/sends quand le premier message part en WhatsApp ; rien n’est créé.', 'The credit line that pays for this number’s messages is used up: nothing goes out over WhatsApp, replies included, until a top-up. Returned by the routes that send over WhatsApp, and by POST /v1/sends when the first message goes out over WhatsApp; nothing is created.'] },
   { code: 'whatsapp_credit_line_inactive', statut: 409, ecart: false, quoi: ['La ligne de crédit n’est plus active sur ce numéro, ou ce numéro n’a pas de place dans l’option Ligne de crédit (le message commence alors par « Ce numéro n’a pas de place dans l’option ») : rien ne part par WhatsApp, et une recharge n’y changerait rien. Rendu comme whatsapp_credit_exhausted.', 'The credit line is no longer active on this number, or this number has no place in the Credit line option (the message, in French, then starts with “Ce numéro n’a pas de place dans l’option”): nothing goes out over WhatsApp, and a top-up would not change that. Returned like whatsapp_credit_exhausted.'] },
   { code: 'whatsapp_budget_reached', statut: 402, ecart: false, quoi: ['Le budget mensuel des messages WhatsApp de l’espace (un numéro payé par carte chez Meta) ne couvre pas ce message, compté au tarif le plus élevé de Meta : rien de ce que Meta facture ne part, les messages qu’il ne facture pas partent toujours. Rendu comme whatsapp_credit_exhausted ; rien n’est créé.', 'The workspace’s monthly WhatsApp message budget (a number paid by card at Meta) does not cover this message, counted at Meta’s highest rate: nothing Meta charges for goes out, messages it does not charge for still do. Returned like whatsapp_credit_exhausted; nothing is created.'] },
+  { code: 'budget_raise_forbidden', statut: 403, ecart: false, quoi: ['Une clé d’API ne peut que poser ou baisser le budget mensuel des messages WhatsApp : le relever ou le retirer est réservé à un administrateur. Rendu par PATCH /v1/message-budget.', 'An API key can only set or lower the monthly WhatsApp message budget: raising or removing it is reserved to an administrator. Returned by PATCH /v1/message-budget.'] },
+  { code: 'budget_not_supported', statut: 409, ecart: false, quoi: ['Le numéro de l’espace est relié par 360dialog : le budget mensuel des messages WhatsApp ne s’y applique pas. Rendu par PATCH /v1/message-budget.', 'The workspace’s number is connected through 360dialog: the monthly WhatsApp message budget does not apply to it. Returned by PATCH /v1/message-budget.'] },
   { code: 'scenario_not_found', statut: 404, ecart: false, quoi: ['Scénario introuvable.', 'Scenario not found.'] },
   { code: 'node_not_found', statut: 404, ecart: false, quoi: ['Bloc introuvable.', 'Block not found.'] },
   { code: 'template_not_found', statut: 404, ecart: false, quoi: ['Template absent, ou pas encore approuvé.', 'Template missing, or not approved yet.'] },

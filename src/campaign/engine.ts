@@ -11,7 +11,7 @@ import type { SendResult, TemplateSpec, MarketingParams } from '../meta/types';
 import { MetaApiError, raisonDePause } from '../meta/errors';
 import { NumeroBloqueError, type MotifBlocage } from '../meta/numero-delie';
 import { LimiteOffreError } from '../offres/refus';
-import { CreditWhatsappRefus, CreditWhatsappRefusApresEffets } from '../credit-whatsapp/refus';
+import { CreditWhatsappRefus, CreditWhatsappRefusApresEffets, type MotifRefusCredit } from '../credit-whatsapp/refus';
 import { instantDeReprise, messageDePause } from './pause';
 import type { MotifDePause } from './pause';
 import { withinBusinessHours } from '../workflow/conditions';
@@ -431,6 +431,16 @@ function etageWhatsApp(
 }
 
 /**
+ * La pause qu'un refus du Crédit WhatsApp met sur une campagne, par motif : levée par un crédit (`solde`), ou quand l'option
+ * revient (`ligne_inactive`). Le budget mensuel n'en met aucune (`null`) : la campagne part jusqu'au budget.
+ */
+const PAUSE_DU_REFUS_CREDIT: Readonly<Record<MotifRefusCredit, 'credit_whatsapp_epuise' | 'ligne_credit_inactive' | null>> = {
+  solde: 'credit_whatsapp_epuise',
+  ligne_inactive: 'ligne_credit_inactive',
+  budget: null,
+};
+
+/**
  * Exécute une campagne : parcourt les destinataires `pending` avec pacing et garde-fous (quality gate), réserve
  * chacun atomiquement (pending -> sending) avant l'appel Meta, puis envoie et enregistre le résultat. Un envoi
  * réussi dont la persistance échoue reste `sending`, jamais re-listé donc jamais ré-envoyé.
@@ -438,6 +448,14 @@ function etageWhatsApp(
  * La boucle relit périodiquement le statut et sort dès qu'il n'est plus `running` : c'est ce qui rend la pause
  * réelle. Les destinataires non traités restent `pending`, « Reprendre » repart là où on s'est arrêté.
  */
+/**
+ * La raison inscrite sur un destinataire de campagne que le budget mensuel arrête : celle du refus (`MESSAGE_REFUS_CREDIT`)
+ * dit que les envois reprennent le 1er du mois, ce qui est vrai d'un envoi, pas d'une campagne, dont les destinataires
+ * écartés ne repartent jamais d'eux-mêmes.
+ */
+export const RAISON_BUDGET_CAMPAGNE =
+  'Budget mensuel des messages WhatsApp atteint : ce message n’est pas parti, et la campagne s’est arrêtée là pour ses destinataires WhatsApp.';
+
 export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise<RunReport> {
   const now = deps.now ?? (() => Date.now());
   const t = deps.thresholds ?? DEFAULT_THRESHOLDS;
@@ -447,6 +465,12 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
    * suivants sont écartés avec la même raison, sans rappeler la fabrique, qui refuserait tout le mois.
    */
   let limiteDuMois: LimiteOffreError | null = null;
+  /**
+   * Le budget mensuel des messages WhatsApp atteint (lot 3 du budget, plan docs/superpowers/plans/2026-12-15-budget-messages-meta.md),
+   * appris d'un premier refus de la fabrique : la campagne part JUSQU'AU budget (décision de Julien). Les destinataires
+   * suivants d'un étage WhatsApp sont écartés avec la même raison, sans rappeler la fabrique ; un étage RCS continue.
+   */
+  let budgetAtteint: CreditWhatsappRefus | null = null;
 
   await deps.campaigns.setStatus(campaign.id, 'running');
   const pending = await deps.recipients.listPending(campaign.id);
@@ -595,7 +619,9 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
    * campagnes gelées la relance.
    */
   const arreterSurCredit = async (err: CreditWhatsappRefus): Promise<RunReport> => {
-    const motif = err.motif === 'solde' ? 'credit_whatsapp_epuise' as const : 'ligne_credit_inactive' as const;
+    const motif = PAUSE_DU_REFUS_CREDIT[err.motif];
+    // Un refus du budget ne met jamais une campagne en pause : il est traité avant (`budgetAtteint`).
+    if (motif === null) throw new Error('un refus du budget ne met jamais une campagne en pause');
     if (deps.numerosDelies?.pauserCampagneCredit) {
       if (!(await deps.numerosDelies.pauserCampagneCredit(campaign.id, campaign.tenantId, motif, err.prixMicroEur ?? Number.MAX_SAFE_INTEGER))) {
         report.reason = RAISON_CREDIT_RECHARGE_ENTRE_TEMPS;
@@ -791,6 +817,15 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
       continue;
     }
 
+    // Le budget mensuel des messages WhatsApp est atteint : un destinataire d'un étage WhatsApp est écarté avec la raison,
+    // jamais en échec (la porte de qualité ne le compte pas), rien ne part. Un étage RCS n'est pas facturé par Meta. Après le
+    // refus d'étage : un destinataire d'un étage retiré garde sa vraie raison.
+    if (budgetAtteint !== null && etageDuTour.canal === 'whatsapp') {
+      await resoudre(r, { status: 'skipped', error: RAISON_BUDGET_CAMPAGNE });
+      report.skipped += 1;
+      continue;
+    }
+
     // Le frein est celui du canal de l'étage, pas celui de la campagne.
     if (servi.rateLimiter) await servi.rateLimiter.acquire();
 
@@ -930,6 +965,20 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
         report.skipped += 1;
         continue;
       }
+      // Le budget mensuel des messages WhatsApp (lot 3 du budget) : jamais une pause. Ce destinataire est écarté avec la
+      // raison, et les suivants d'un étage WhatsApp le seront sans rappeler la fabrique. Refusé APRÈS un effet du scénario
+      // (un e-mail, un appel d'API), il est en échec : la reprise referait l'effet.
+      if (err instanceof CreditWhatsappRefus && err.motif === 'budget') {
+        budgetAtteint = err;
+        if (err instanceof CreditWhatsappRefusApresEffets) {
+          await resoudre(r, { status: 'failed', error: RAISON_BUDGET_CAMPAGNE });
+          report.failed += 1;
+        } else {
+          await resoudre(r, { status: 'skipped', error: RAISON_BUDGET_CAMPAGNE });
+          report.skipped += 1;
+        }
+        continue;
+      }
       // Numéro délié, levé par un scénario démarré pour ce destinataire : le refus vise le numéro, et un `failed`
       // ne serait pas repris par « Relier ». On le rend à la file et on s'arrête (`runFrom` vérifie le numéro
       // avant tout effet ; limite : la garde est en cache 5 s).
@@ -939,7 +988,8 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
       }
       // Le crédit a refusé APRÈS un effet du scénario de ce destinataire (un e-mail, un appel d'API) : rendu à la file, il
       // recevrait cet effet une seconde fois à la reprise. Il est résolu en échec avec la raison du crédit, et la campagne
-      // s'arrête là, comme pour tout refus du crédit (un seul contact touché, jamais toute l'audience).
+      // s'arrête là, comme pour tout refus de la ligne de crédit (un seul contact touché, jamais toute l'audience) ; le budget,
+      // traité plus haut, ne l'arrête pas.
       if (err instanceof CreditWhatsappRefusApresEffets) {
         await resoudre(r, { status: 'failed', error: err.message });
         report.failed += 1;
@@ -1097,7 +1147,11 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
     if (scenarioSurNumeroDelie !== null && aTraiter.slice(aTraiter.indexOf(r) + 1).some((x) => x.status !== 'sent')) {
       return arreterSurNumeroDelie(scenarioSurNumeroDelie);
     }
-    if (scenarioSurCredit !== null && aTraiter.slice(aTraiter.indexOf(r) + 1).some((x) => x.status !== 'sent')) {
+    // Le budget atteint par la suite d'un scénario : le message est parti, et les suivants d'un étage WhatsApp seront
+    // écartés, sans pause (lot 3 du budget).
+    if (scenarioSurCredit !== null && scenarioSurCredit.motif === 'budget') {
+      budgetAtteint = scenarioSurCredit;
+    } else if (scenarioSurCredit !== null && aTraiter.slice(aTraiter.indexOf(r) + 1).some((x) => x.status !== 'sent')) {
       return arreterSurCredit(scenarioSurCredit);
     }
   }

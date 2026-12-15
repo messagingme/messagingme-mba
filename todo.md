@@ -1,5 +1,41 @@
 # todo.md : backlog
 
+## Budget mensuel des messages WhatsApp : après la livraison des lots 1 à 4 (plan du 2026-12-15)
+
+- Lot 5, la console : le bloc de la page Offre (Free comprise), l'annonce « environ N destinataires sur M » au lancement
+  d'une campagne (`http/campaigns`, et pour Claude), le message du refus qui nomme la console, et la fiche d'aide PUBLIQUE
+  du budget en français et en anglais (une nouveauté publique : l'accord de Julien d'abord).
+- Lot 0 puis lot 6 : mesurer `pricing_analytics` sur un compte à carte, puis compter les envois partis sans nous.
+- `get_setup_state` ne mentionne pas encore le budget quand le numéro est à carte.
+- La fiche publique « payer-ses-messages-sans-carte-chez-meta » dit « à zéro, plus aucun message ne part » : un modèle
+  utilitaire envoyé à un client qui vient d'écrire (espace à un numéro) passe désormais à solde nul.
+- Sur la ligne de crédit à solde nul, `refusAvantEffets` refuse encore un scénario dont le premier envoi serait un
+  utilitaire gratuit (il juge le numéro, pas le message).
+- La fenêtre gratuite se mesure sur notre heure d'enregistrement du message entrant, et une réaction compte comme entrant
+  (à confirmer chez Meta).
+- `grille_absente` sort en 402 `whatsapp_budget_reached` : un code à part serait plus juste pour une panne de notre côté.
+- Le service au-delà de la franchise est chiffré au tarif `service` de la grille : vérifier ce que la grille en vigueur y
+  porte.
+- L'e-mail des 80 % prend le mois du processus, pas celui du compteur (au changement de mois, il peut être avalé).
+- `GET /v1/sends/{id}` rend `error: null` sur un destinataire écarté : le motif du budget n'y paraît pas (la doc dit
+  « statut skipped »). Et Claude ne voit pas les écartés : `get_campaign` et `list_campaign_failures` ne lisent que les échecs.
+- À trancher avec Julien : un destinataire écarté par le budget ne bascule pas vers le repli RCS ou e-mail d'une campagne
+  (le RCS n'est pas facturé par Meta), et après le premier refus une campagne écarte aussi les messages que Meta ne
+  facturerait pas (un utilitaire en fenêtre ouverte).
+- Renvoyer un destinataire écarté après un budget relevé : `retry_campaign_recipient` n'accepte qu'un échec à trois codes
+  de Meta.
+- Une clé peut relever le budget par concurrence avec un administrateur (lecture puis écriture) : décider dans la requête,
+  et journaliser l'avant rendu par la base.
+- Le journal d'un changement par clé ne dit pas quelle clé (`via: 'api'`, `acces`), et `modifie_par` n'est jamais rempli.
+- `regimeDuNumero` lit le numéro le plus ancien : un espace à deux numéros (ligne et carte) se lit `credit_line`.
+- Un budget posé avant un rattachement 360dialog ne se retire plus : le refus 360dialog passe avant le `null` d'un
+  administrateur.
+- `vueBudgetMcp` recopie `versV1` (`src/http/v1-budget.ts`) : une seule vue, exportée de `src/api/budget-v1.ts`.
+- Un e-mail aux administrateurs quand une clé pose ou baisse le budget : toute clé `sends:create` peut arrêter les envois
+  facturés de l'espace.
+- Tests manquants : les deux outils MCP eux-mêmes, `regimeDuNumero`, et « après le retrait, le comportement d'avant
+  revient ».
+
 ## 🟡 Le parcours de connexion disséqué : ce que les relectures ont laissé (2026-12-15, aucun rouge)
 
 - **Le volume des étapes de la page** (`POST /embedded-signup/etape`) n'est borné que par le plafond par utilisateur

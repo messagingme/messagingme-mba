@@ -7510,6 +7510,50 @@ ensemble ou pas du tout, refusé au démarrage sinon), l'achat répond 503 et l'
 
 **Limites.** `todo.md`, section du Crédit WhatsApp.
 
+### Le budget mensuel des messages WhatsApp : borner ce que Meta facture à la carte du client
+
+Un espace dont un numéro est payé par carte chez Meta fixe un budget mensuel en euros HT ; la garde du Crédit WhatsApp
+(`src/credit-whatsapp/garde.ts`) en tient un second régime. Spec et plan : `docs/superpowers/specs/2026-12-15-budget-messages-meta-design.md`,
+`docs/superpowers/plans/2026-12-15-budget-messages-meta.md`. Le module : `src/budget-meta/`.
+
+- **Le régime** : un numéro qui n'est pas sur la ligne de crédit (`ligneDuNumero` nulle), dans un espace qui a une ligne
+  `budgets_messages_meta`. Sans budget, la garde ne lit pas la grille et rend `provisionId: null`, comme avant.
+  L'open bar de l'Entreprise n'y est jamais lu : une Entreprise à carte est plafonnée. Un compte 360dialog n'a pas de
+  garde, donc pas de budget (le réglage le refuse).
+- 🔴 **La réservation est UNE instruction** (`PgBudgetMetaStore.reserver`) : le compteur du mois de Paris et la réservation
+  s'écrivent ensemble, et le montant ne s'ajoute que s'il tient (sous le verrou de ligne, deux envois ne passent pas sur le
+  même centime). Le compteur ne recule jamais d'un mois (`greatest`, une horloge en retard compte sur le mois le plus
+  récent), un montant nul passe toujours, et rendre ou corriger une réservation ne touche le compteur que si elle est de
+  son mois ET postérieure à la pose (un budget retiré puis reposé repart de zéro).
+- **Le prix** : `prixMessage` de la grille de `/ops`, commission 0, premier palier ; catégorie illisible au plus cher des
+  modèles, pays inconnu au plus cher. Gratuit (0, sans lire la grille) : un utilitaire en fenêtre ouverte, un service
+  dans la franchise du numéro (`serviceDuMois`, son index partiel est un contrat avec sa requête). Sans grille, seul un
+  message facturé est refusé (`grille_absente`).
+- **La fenêtre gratuite** (`creerDernierEntrant`, `src/budget-meta/fenetre.ts`), dans les DEUX régimes : le dernier message
+  entrant WhatsApp du contact (`dernierEntrantWhatsapp`, par le wa_id de sa conversation), ouverte jusqu'à 23 h 50
+  (`FENETRE_GRATUITE_MS`). 🔴 Seulement dans un espace à UN numéro : Meta ouvre la fenêtre par numéro, nos conversations
+  ne disent pas lequel. Une panne de lecture vaut fenêtre fermée. Sur la ligne, l'utilitaire en fenêtre part SANS
+  provision, même à solde nul ; un service de la franchise reste refusé à solde nul, et `refusAvantEffets` / `bloque`,
+  qui jugent le numéro et non un message, refusent toujours à solde nul.
+- **Le jeton** d'une réservation commence par `b:` : la fabrique le traite en opaque, `apres` et `surEchec` aiguillent
+  dessus. **L'ajustement à l'accusé** cherche d'abord la provision de la ligne, puis, s'il n'y en a pas, la réservation du
+  budget dans l'espace du numéro (`espaceDuNumero`, en cache 60 s) : un numéro qui change de régime garde ses messages
+  en vol de l'autre côté.
+- **Le refus** : `CreditWhatsappRefus('budget')`, 402 `whatsapp_budget_reached` partout (API, Claude en `conflict`, Shopify,
+  HubSpot). `bloque` et `refusAvantEffets` ne bloquent jamais au titre du budget (les réponses gratuites restent
+  possibles) ; `refusPourMessage` refuse quand le restant ne couvre pas le premier message.
+- **La campagne** part jusqu'au budget : au premier refus `budget`, le destinataire et les suivants d'un étage WhatsApp
+  sont écartés (`skipped`, motif du refus) sans rappeler la fabrique, comme les modèles du mois ; jamais de pause
+  (`PAUSE_DU_REFUS_CREDIT.budget` vaut `null`). Un étage RCS continue ; un refus après un effet de scénario met ce seul
+  destinataire en échec.
+- **Les e-mails** (`creerAlertesBudgetMeta`) : `budget_messages_seuil` au franchissement de 80 %, `budget_messages_atteint`
+  au premier refus (tentatives espacées de 10 min par processus), aux admins, occasion `<sorte>:<mois>:<montant>` : une fois
+  par mois et par montant de budget.
+- **Le réglage** (`src/budget-meta/reglage.ts`) : une fonction pour Claude (`set_message_budget`, une personne, donc un
+  administrateur) et pour l'API (`PATCH /v1/message-budget`, droit `sends:create`). 🔴 Une clé ne fait que resserrer :
+  poser un premier budget ou le baisser ; relever ou retirer exige un administrateur. De 0,01 € à 100 000 € HT, deux
+  décimales. Journal d'audit `settings.budget_messages` (l'avant et l'après en micro-euros, `par_cle`).
+
 ### 🔴 Aucun message destiné à l'utilisateur dans un 5xx
 
 Mesuré : par l'URL publique, un `502 {"error":"..."}` revient en `text/html` de 6 429 octets, la page de

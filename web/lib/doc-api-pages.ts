@@ -83,7 +83,7 @@ export const PAGES_DOC = [
   {
     cle: 'sends', href: '/developers/api/sends', fichier: 'web/app/developers/api/sends/page.tsx', groupe: 'reference-api',
     nav: ['Envois', 'Sends'], titre: ['Envois', 'Sends'],
-    ancres: ['envoi', 'cibles', 'destinataires', 'parametres', 'ouverture', 'categorie', 'suivi'],
+    ancres: ['envoi', 'cibles', 'destinataires', 'parametres', 'ouverture', 'categorie', 'suivi', 'budget', 'budget-reglage'],
   },
   {
     // Les modèles (lot 13, domaine 3) : créer au format de Meta, suivre la validation.

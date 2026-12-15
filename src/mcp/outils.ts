@@ -40,7 +40,7 @@ import { modeEffectif, reglagesSousLOffre } from '../repondeur/mode';
 import { OUTILS_AGENT, personneRequise, signataire, type DepsAgentMcp } from './outils-agent';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import { estUuid } from '../http/scope';
-import { OUTILS_OFFRE, type DepsGestionOffreMcp, type DepsOffreMcp, type DepsOptionMcp } from './outils-offre';
+import { OUTILS_OFFRE, type DepsBudgetMessagesMcp, type DepsGestionOffreMcp, type DepsOffreMcp, type DepsOptionMcp } from './outils-offre';
 import { OUTILS_COMPTE, type DepsCompteMcp } from './outils-compte';
 import { OUTILS_EQUIPE } from './outils-equipe';
 import { OUTILS_GROUPES } from './outils-groupes';
@@ -273,6 +273,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
    */
   /** `gestion` : les factures et le tarif réel (B10, livraison 6a), les MÊMES lectures que l'onglet Facturation. */
   offre: { vue(tenantId: string): Promise<VueOffre>; pro: DepsOffreMcp; option: DepsOptionMcp; gestion: DepsGestionOffreMcp };
+  /** Le budget mensuel des messages WhatsApp (lot 4 du budget) : la MÊME fonction que `/v1/message-budget`. */
+  budgetMessages: DepsBudgetMessagesMcp;
   /** Le compte (B10, livraison 6b) : clés d'API, applications autorisées, préférences d'e-mails, nom de l'espace. */
   compte: DepsCompteMcp;
   /** La création d'une clé d'API (spec offres v2) : la MÊME fonction que la route de la console, pour `create_api_key`. */

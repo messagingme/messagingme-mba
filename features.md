@@ -6071,6 +6071,34 @@ posée après sa connexion par la fenêtre du partenaire (l'option prise, ou en 
 - ⛔ À venir : la recharge automatique et celle avant une
   campagne, le prix dans le récapitulatif d'une campagne, les écrans de coût lus dans nos débits.
 
+## Budget mensuel des messages WhatsApp (par Claude et l'API publique)
+
+Un plafond en euros hors taxes sur ce que Meta facture à la carte du client, pour un numéro payé par carte chez Meta : ni
+la ligne de crédit (son solde prépayé borne déjà), ni un numéro relié par 360dialog. Messaging Me n'envoie plus aucun
+message que Meta facture dès que les messages du mois, comptés au tarif le plus élevé de Meta pour le pays du
+destinataire, atteindraient le budget. Le mois est celui de Paris ; le mois où le budget est posé compte à partir de la
+pose. Sans budget, rien ne change.
+
+- ✅ **Le réglage** (2026-12-16) : par Claude (`get_message_budget`, et `set_message_budget` en administrateur pour
+  poser, relever, baisser ou retirer) et par l'API publique (`GET` et `PATCH /v1/message-budget`, droit
+  `sends:create`), où une clé ne fait que resserrer : poser un premier budget, ou le baisser. De 0,01 € à 100 000 € HT.
+  Chaque changement entre au journal d'audit.
+- ✅ **Au plafond, tout message facturé est refusé avant Meta** (402 `whatsapp_budget_reached`, la phrase dit qui relève
+  le budget) : modèles, campagnes, scénarios, automations, agent IA, Inbox, API. Ce que Meta ne facture pas part
+  toujours : une réponse dans la fenêtre de 24 h tant que la franchise de service n'est pas épuisée, et un modèle
+  utilitaire envoyé à un client qui vient d'écrire, dans un espace à un seul numéro.
+- ✅ **Une campagne part jusqu'au budget** : ses destinataires suivants sur WhatsApp sont écartés avec ce motif, sans
+  pause ; un étage RCS continue. Un destinataire écarté ne se renvoie pas par `retry_campaign_recipient` : il faut un
+  nouvel envoi.
+- ✅ **Deux e-mails aux administrateurs** : à 80 % du budget, puis au premier message refusé, une fois par mois et par
+  montant de budget (relever le budget réarme les deux).
+- 🔴 **Ce que le budget ne garantit pas**, à dire tel quel : il est hors taxes ; ce qui part sans Messaging Me
+  (l'application WhatsApp Business, une autre application sur le même compte WhatsApp) et les réponses de l'agent de Meta
+  ne sont pas arrêtés ; une hausse de tarif de Meta pas encore chargée fausse le compte ; un compte facturé dans une autre
+  devise que l'euro ajoute le change. Jamais une garantie sur la facture de Meta.
+- ⛔ À venir : le bloc de la console (page Offre), l'annonce « environ N destinataires sur M » au lancement d'une
+  campagne, et le compte des envois partis sans Messaging Me, le lendemain, sur les volumes de Meta.
+
 ## Offres (menu « Paramètres » > Offre)
 
 Chaque espace a une offre : **Free** (gratuite), **Pro** (abonnement mensuel ou annuel), **Business** (au mois, posée

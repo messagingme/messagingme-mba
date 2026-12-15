@@ -26,7 +26,7 @@ export default function ApiReferencePage() {
 const DROITS: ReadonlyArray<{ droit: Droit; quoi: readonly [string, string] }> = [
   { droit: 'contacts:write', quoi: ['Créer et modifier des fiches.', 'Create and update records.'] },
   { droit: 'contacts:read', quoi: ['Lire et chercher des fiches.', 'Read and find records.'] },
-  { droit: 'sends:create', quoi: ['Envoyer, suivre un envoi, lire les catalogues.', 'Send, follow a send, read the catalogs.'] },
+  { droit: 'sends:create', quoi: ['Envoyer, suivre un envoi, lire les catalogues, lire le budget mensuel des messages WhatsApp, le poser ou le baisser.', 'Send, follow a send, read the catalogs, read the monthly WhatsApp message budget, set or lower it.'] },
   { droit: 'conversations:read', quoi: ['Lire les conversations, leurs messages et les fichiers reçus.', 'Read conversations, their messages and received files.'] },
   { droit: 'templates:write', quoi: ['Créer des modèles et suivre leur validation par Meta.', 'Create templates and follow their review by Meta.'] },
   { droit: 'contacts:admin', quoi: ['Créer des champs personnalisés et effacer une fiche pour de vrai (RGPD).', 'Create custom fields and erase a record for good (GDPR).'] },

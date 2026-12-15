@@ -215,6 +215,22 @@ Le budget mensuel des messages WhatsApp de l’espace (un numéro payé par cart
 
 Que faire : Un admin relève le budget mensuel des messages WhatsApp en le demandant à Claude ; sinon les envois facturés reprennent le 1er du mois.
 
+<a id="budget_raise_forbidden"></a>
+
+### `budget_raise_forbidden` 403
+
+Une clé d’API ne peut que poser ou baisser le budget mensuel des messages WhatsApp : le relever ou le retirer est réservé à un administrateur. Rendu par PATCH /v1/message-budget.
+
+Que faire : Un admin relève ou retire le budget en le demandant à Claude.
+
+<a id="budget_not_supported"></a>
+
+### `budget_not_supported` 409
+
+Le numéro de l’espace est relié par 360dialog : le budget mensuel des messages WhatsApp ne s’y applique pas. Rendu par PATCH /v1/message-budget.
+
+Que faire : Aucun : un numéro relié par 360dialog n’a pas de budget mensuel chez Messaging Me.
+
 <a id="scenario_not_found"></a>
 
 ### `scenario_not_found` 404

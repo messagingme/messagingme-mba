@@ -154,6 +154,8 @@ In TypeScript, the client generated from this contract: [TypeScript SDK](https:/
 | --- | --- | --- |
 | POST | [/v1/sends](https://console.messagingme.app/developers/api/sends.en.md#envoi) : Starts an asynchronous, idempotent send to 1 to 50 recipients. | `sends:create` |
 | GET | [/v1/sends/{sendId}](https://console.messagingme.app/developers/api/sends.en.md#suivi) : Reads the state and results of a send. | `sends:create` |
+| GET | [/v1/message-budget](https://console.messagingme.app/developers/api/sends.en.md#budget) : Reads the monthly WhatsApp message budget (excluding VAT) and what this month has used. | `sends:create` |
+| PATCH | [/v1/message-budget](https://console.messagingme.app/developers/api/sends.en.md#budget-reglage) : Sets a first monthly WhatsApp message budget, or lowers it; only an administrator raises or removes it. | `sends:create` |
 
 ### Templates
 

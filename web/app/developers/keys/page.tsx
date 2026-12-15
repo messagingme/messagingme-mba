@@ -47,7 +47,7 @@ function KeysInner({ session }: { session: Session }) {
   const SCOPE_LABEL: Record<ApiScope, string> = {
     'contacts:write': t('Créer et mettre à jour des contacts', 'Create and update contacts'),
     'contacts:read': t('Lire les contacts', 'Read contacts'),
-    'sends:create': t('Déclencher des envois', 'Trigger sends'),
+    'sends:create': t('Déclencher des envois, poser ou baisser le budget des messages WhatsApp', 'Trigger sends, set or lower the WhatsApp message budget'),
     'mcp:read': t('MCP : lire les conversations, les contacts, les widgets et les scénarios', 'MCP: read conversations, contacts, widgets and scenarios'),
     'mcp:write': t('MCP : répondre, taguer, affecter, créer et modifier les widgets du site', 'MCP: reply, tag, assign, create and edit the website widgets'),
     'conversations:read': t('Lire les conversations et leurs messages', 'Read conversations and their messages'),

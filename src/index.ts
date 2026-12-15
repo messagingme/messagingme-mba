@@ -22,6 +22,7 @@ import { PgBossQueue } from './queue/pgboss';
 import { pool, mesureAttentePool, creerPoolReception, mesureAttenteReception } from './db/pool';
 import { PgCspRapportsStore } from './csp/store.pg';
 import { construireSocle } from './socle';
+import { fixerBudget, lireBudget } from './budget-meta/reglage';
 import { PgContactHistoryStore } from './crm/contact-history.pg';
 import { PgTagStore } from './crm/tag-store.pg';
 import { PgSegmentsEnregistresStore } from './crm/segments-enregistres.pg';
@@ -437,7 +438,7 @@ async function main(): Promise<void> {
     settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages, poolAttentesStore,
     httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore, workflowStore,
     automationStore, agentStore, knowledgeStore, rechercheSemantique, toolCatalog, journalAppels, credits, reglagesCreditWhatsapp,
-    lignesCreditWhatsapp, optionsCreditWhatsapp, estimerCreditCampagne, creditWhatsapp, conditionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver, wabaDeLEspace,
+    reglageBudgetMeta, lignesCreditWhatsapp, optionsCreditWhatsapp, estimerCreditCampagne, creditWhatsapp, conditionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver, wabaDeLEspace,
     numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, gardeCreditWhatsapp, esCredentialsStore, metaCredentials, metaFactory, connexionsPub, connexionPub, publicites,
     clientPubs, clientCreationPubs, workflowRuntime, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, offres, quotaModeles,
     emailsProduit, envoisResend, paiementRefuse, optionSansDroit, optionArretee, emetteurEmails, envoiApplication, comptesApplication, clientApplication,
@@ -4716,6 +4717,12 @@ async function main(): Promise<void> {
         scenarios: workflowStore,
         messagesRcs: rcsMessageStore,
       },
+      // Le budget mensuel des messages WhatsApp (lot 4 du budget) : au nom d'une CLÉ, jamais d'un administrateur, donc
+      // poser ou baisser seulement (`src/budget-meta/reglage.ts`).
+      budget: {
+        lire: (t) => lireBudget(reglageBudgetMeta, t),
+        fixer: (t, montant) => fixerBudget(reglageBudgetMeta, t, montant, { userId: null, email: null, admin: false }),
+      },
       /**
        * Le relais du Meta Business Agent : le même point de passage que l'agent IA (`creerAppelConnecteur`),
        * donc les mêmes gardes, journalisé sous l'appelant `mba`.
@@ -4887,6 +4894,11 @@ async function main(): Promise<void> {
             ouvrir: (tenant, places, payeur) => ouvrirOption(optionDeLaConsole, tenant, places, payeur, 'claude'),
             etat: (tenant) => optionsCreditWhatsapp.vivante(tenant),
           },
+        },
+        // Le budget mensuel des messages WhatsApp (lot 4 du budget) : la MÊME fonction que `/v1/message-budget`.
+        budgetMessages: {
+          lire: (t) => lireBudget(reglageBudgetMeta, t),
+          fixer: (t, montant, auteur) => fixerBudget(reglageBudgetMeta, t, montant, auteur),
         },
         // Le compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API, Applications autorisées, Mon compte et
         // Compte & équipe, passés entiers (leurs méthodes lisent `this`), et le MÊME journal.

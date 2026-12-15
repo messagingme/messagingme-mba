@@ -1511,6 +1511,8 @@
                                   "whatsapp_credit_exhausted",
                                   "whatsapp_credit_line_inactive",
                                   "whatsapp_budget_reached",
+                                  "budget_raise_forbidden",
+                                  "budget_not_supported",
                                   "scenario_not_found",
                                   "node_not_found",
                                   "template_not_found",
@@ -5200,6 +5202,283 @@
           },
           "404": {
             "description": "Error: send_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: internal_error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/message-budget": {
+      "get": {
+        "operationId": "getMessageBudget",
+        "summary": "Reads the monthly WhatsApp message budget (excluding VAT) and what this month has used.",
+        "tags": [
+          "Sends"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-required-scope": "sends:create",
+        "description": "Requires the sends:create scope.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "amount_eur": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "month": {
+                      "type": "string"
+                    },
+                    "spent_eur": {
+                      "type": "number"
+                    },
+                    "remaining_eur": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "since": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "number_billing": {
+                      "type": "string",
+                      "enum": [
+                        "card",
+                        "credit_line",
+                        "360dialog",
+                        "none"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "amount_eur",
+                    "month",
+                    "spent_eur",
+                    "remaining_eur",
+                    "since",
+                    "number_billing"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error: unauthorized.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error: missing_scope, tenant_locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: internal_error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "setMessageBudget",
+        "summary": "Sets a first monthly WhatsApp message budget, or lowers it; only an administrator raises or removes it.",
+        "tags": [
+          "Sends"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-required-scope": "sends:create",
+        "description": "Requires the sends:create scope.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount_eur": {
+                    "type": "number",
+                    "minimum": 0.01,
+                    "maximum": 100000
+                  }
+                },
+                "required": [
+                  "amount_eur"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "amount_eur": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "month": {
+                      "type": "string"
+                    },
+                    "spent_eur": {
+                      "type": "number"
+                    },
+                    "remaining_eur": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "since": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "number_billing": {
+                      "type": "string",
+                      "enum": [
+                        "card",
+                        "credit_line",
+                        "360dialog",
+                        "none"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "amount_eur",
+                    "month",
+                    "spent_eur",
+                    "remaining_eur",
+                    "since",
+                    "number_billing"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: invalid_body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error: unauthorized.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error: missing_scope, tenant_locked, budget_raise_forbidden.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: budget_not_supported.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14071,6 +14350,8 @@
               "whatsapp_credit_exhausted",
               "whatsapp_credit_line_inactive",
               "whatsapp_budget_reached",
+              "budget_raise_forbidden",
+              "budget_not_supported",
               "scenario_not_found",
               "node_not_found",
               "template_not_found",

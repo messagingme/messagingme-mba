@@ -154,6 +154,8 @@ In TypeScript, the client generated from this contract: [TypeScript SDK](https:/
 | --- | --- | --- |
 | POST | [/v1/sends](https://console.messagingme.app/developers/api/sends.en.md#envoi) : Starts an asynchronous, idempotent send to 1 to 50 recipients. | `sends:create` |
 | GET | [/v1/sends/{sendId}](https://console.messagingme.app/developers/api/sends.en.md#suivi) : Reads the state and results of a send. | `sends:create` |
+| GET | [/v1/message-budget](https://console.messagingme.app/developers/api/sends.en.md#budget) : Reads the monthly WhatsApp message budget (excluding VAT) and what this month has used. | `sends:create` |
+| PATCH | [/v1/message-budget](https://console.messagingme.app/developers/api/sends.en.md#budget-reglage) : Sets a first monthly WhatsApp message budget, or lowers it; only an administrator raises or removes it. | `sends:create` |
 
 ### Templates
 
@@ -1494,6 +1496,8 @@ On this page
 | --- | --- |
 | POST | [/v1/sends](https://console.messagingme.app/developers/api/sends.en.md#envoi) : Starts an asynchronous, idempotent send to 1 to 50 recipients. |
 | GET | [/v1/sends/{sendId}](https://console.messagingme.app/developers/api/sends.en.md#suivi) : Reads the state and results of a send. |
+| GET | [/v1/message-budget](https://console.messagingme.app/developers/api/sends.en.md#budget) : Reads the monthly WhatsApp message budget (excluding VAT) and what this month has used. |
+| PATCH | [/v1/message-budget](https://console.messagingme.app/developers/api/sends.en.md#budget-reglage) : Sets a first monthly WhatsApp message budget, or lowers it; only an administrator raises or removes it. |
 
 <a id="envoi"></a>
 
@@ -1711,6 +1715,7 @@ Skip reasons: `invalid_recipient` , `invalid_phone` , `unknown_contact` , `dupli
 | 409 | `number_suspended` | Provided number subscription overdue or ended, and first message over WhatsApp. Nothing is created. |
 | 402 | `whatsapp_credit_exhausted` | Credit line used up, and first message over WhatsApp. Nothing is created. |
 | 409 | `whatsapp_credit_line_inactive` | Credit line inactive on this number, and first message over WhatsApp. Nothing is created. |
+| 402 | `whatsapp_budget_reached` | Monthly WhatsApp message budget reached, and a charged first message over WhatsApp. Nothing is created. |
 | 404 | `template_not_found` | Template missing, not approved, or in another language. |
 | 422 | `template_category_unknown` | Template category unreadable, or neither marketing nor utility. |
 | 404 | `scenario_not_found` | Scenario not found. |
@@ -1866,6 +1871,88 @@ _JSON_
 | Status | Code | Cause |
 | --- | --- | --- |
 | 404 | `send_not_found` | Unknown send. |
+
+<a id="budget"></a>
+
+## GET /v1/message-budget
+
+Reads the monthly WhatsApp message budget (excluding VAT) and what this month has used.
+
+Scope: `sends:create`
+
+The monthly WhatsApp message budget of the workspace, for a number paid by card at Meta, in euros excluding VAT. Messaging Me stops sending any message Meta charges for once the month’s messages, counted at Meta’s highest rate for the recipient’s country, would reach it. What Meta does not charge for still goes out: a reply within the 24-hour window, within the free service allowance of the number, and a utility template sent while the customer’s window is open, in a workspace with one number. The month is Paris time, and the month the budget is set counts from that moment. Its limits: the budget excludes VAT; messages sent outside Messaging Me (the WhatsApp Business app, another app on the same WhatsApp account) and the replies of the Meta Business Agent are neither stopped nor counted; a Meta price change not yet loaded can skew the count; a WhatsApp account billed in another currency than euros adds the exchange rate. It is not a guarantee on Meta’s invoice.
+
+### Request
+
+_Command_
+
+```
+curl https://api.messagingme.app/v1/message-budget \
+  -H "Authorization: Bearer mba_xxxxxxxxxxxxxxxx"
+```
+
+### 200 response
+
+_JSON_
+
+```
+{
+  "amount_eur": 5,
+  "month": "2026-12",
+  "spent_eur": 1.25,
+  "remaining_eur": 3.75,
+  "since": "2026-12-01T09:00:00.000Z",
+  "number_billing": "card"
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `amount_eur` | The budget excluding VAT; null without a budget (no limit). |
+| `month` | The Paris month of the counter, YYYY-MM. |
+| `spent_eur` | What the month’s messages have used, at the rate reserved before each send. |
+| `remaining_eur` | What remains, truncated to the cent; null without a budget. |
+| `since` | When the budget was set; null without a budget. |
+| `number_billing` | What pays for the number’s messages: card (the budget applies), credit_line, 360dialog or none. |
+
+Once the budget is reached, a refused send returns whatsapp_budget_reached (402), and a campaign stops there: its next WhatsApp recipients are skipped (status skipped). Raising the budget does not resend them: a new send is needed.
+
+<a id="budget-reglage"></a>
+
+## PATCH /v1/message-budget
+
+Sets a first monthly WhatsApp message budget, or lowers it; only an administrator raises or removes it.
+
+Scope: `sends:create`
+
+A key can only tighten: it sets a first budget, or lowers it. Raising or removing it is reserved to an administrator, by asking Claude.
+
+### Request
+
+amount_eur: from 0.01 to 100,000, two decimals at most.
+
+_Command_
+
+```
+curl -X PATCH https://api.messagingme.app/v1/message-budget \
+  -H "Authorization: Bearer mba_xxxxxxxxxxxxxxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "amount_eur": 5
+}'
+```
+
+### 200 response
+
+The budget as GET /v1/message-budget returns it.
+
+### Errors
+
+| Status | Code | Cause |
+| --- | --- | --- |
+| 400 | `invalid_body` | Amount missing, out of bounds or with more than two decimals. |
+| 403 | `budget_raise_forbidden` | The amount would raise the budget: reserved to an administrator. |
+| 409 | `budget_not_supported` | Number connected through 360dialog: no budget possible. |
 
 ---
 
@@ -4304,7 +4391,7 @@ Authorization: Bearer mba_xxxxxxxxxxxxxxxx
 | --- | --- | --- |
 | `contacts:write` | Create and update records. | POST /v1/contacts POST /v1/contacts/batch PATCH /v1/contacts/{contactId} |
 | `contacts:read` | Read and find records. | GET /v1/contacts/{contactId} POST /v1/contacts/search GET /v1/fields |
-| `sends:create` | Send, follow a send, read the catalogs. | POST /v1/messages POST /v1/messages/whatsapp POST /v1/messages/rcs POST /v1/sends GET /v1/sends/{sendId} GET /v1/templates GET /v1/scenarios GET /v1/rcs-messages |
+| `sends:create` | Send, follow a send, read the catalogs, read the monthly WhatsApp message budget, set or lower it. | POST /v1/messages POST /v1/messages/whatsapp POST /v1/messages/rcs POST /v1/sends GET /v1/sends/{sendId} GET /v1/message-budget PATCH /v1/message-budget GET /v1/templates GET /v1/scenarios GET /v1/rcs-messages |
 | `conversations:read` | Read conversations, their messages and received files. | GET /v1/conversations GET /v1/conversations/{conversationId} GET /v1/conversations/{conversationId}/messages GET /v1/messages/{messageId} GET /v1/messages/{messageId}/media |
 | `templates:write` | Create templates and follow their review by Meta. | POST /v1/templates GET /v1/templates/{name} |
 | `contacts:admin` | Create custom fields and erase a record for good (GDPR). | DELETE /v1/contacts/{contactId} POST /v1/fields |
@@ -4614,6 +4701,22 @@ What to do: If the message, in French, starts with “Ce numéro n’a pas de pl
 The workspace’s monthly WhatsApp message budget (a number paid by card at Meta) does not cover this message, counted at Meta’s highest rate: nothing Meta charges for goes out, messages it does not charge for still do. Returned like whatsapp_credit_exhausted; nothing is created.
 
 What to do: An admin raises the monthly WhatsApp message budget by asking Claude; otherwise charged sends resume on the 1st of the month.
+
+<a id="budget_raise_forbidden"></a>
+
+### `budget_raise_forbidden` 403
+
+An API key can only set or lower the monthly WhatsApp message budget: raising or removing it is reserved to an administrator. Returned by PATCH /v1/message-budget.
+
+What to do: An admin raises or removes the budget by asking Claude.
+
+<a id="budget_not_supported"></a>
+
+### `budget_not_supported` 409
+
+The workspace’s number is connected through 360dialog: the monthly WhatsApp message budget does not apply to it. Returned by PATCH /v1/message-budget.
+
+What to do: None: a number connected through 360dialog has no monthly budget at Messaging Me.
 
 <a id="scenario_not_found"></a>
 
@@ -5448,6 +5551,8 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | --- | --- | --- |
 | get_setup_state | mcp:read | Where the workspace setup stands (number, AI agent, responder, bubble, credit, plan, Getting started progress), and the next step with its tools. Call it first to set up a workspace, or to resume. |
 | get_plan | mcp:read | The workspace plan, its limits and current usage, with the link to upgrade. |
+| get_message_budget | mcp:read | The monthly WhatsApp message budget (excluding VAT) of a number paid by card at Meta: its amount, what this month has used, what remains; beyond it, no message Meta charges for goes out. |
+| set_message_budget | mcp:write OAuth connection required | Set, raise, lower or remove the monthly WhatsApp message budget, as an administrator; it applies at once. |
 | subscribe_pro | mcp:write OAuth connection required | Open the Pro plan payment, monthly or yearly, amount before tax; the person pays on Stripe’s page and comes back to “Payment received”. |
 | take_credit_line | mcp:write OAuth connection required | Open the credit line option payment, €30 excl. tax per number per month, before connecting the number; the person pays on Stripe’s page and comes back to “Payment received”. |
 | get_credit | mcp:read | The AI credit balance and its latest movements; on the Pro and Business plans, where the credit line and its option stand. |

@@ -5,6 +5,31 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : le budget mensuel des messages WhatsApp, lots 1 à 4
+
+Un client du support (Free, rappels de rendez-vous en Allemagne par l'API) voulait « 5 € par mois au total, garantis ».
+Julien a décidé de le construire et de lui répondre « prêt demain ». Spec et plan :
+`docs/superpowers/specs/2026-12-15-budget-messages-meta-design.md`, `docs/superpowers/plans/2026-12-15-budget-messages-meta.md`.
+
+- **Lot 1, la migration 0358** (des tables neuves, `budgets_messages_meta` et `budget_meta_reservations`) : poussée seule
+  (`20e56d33`), CI verte, déployée en `migration=avant` (run 49614620222, approuvé par Julien), appliquée à 18 h 37 UTC,
+  relue en base par une sonde en lecture seule : colonnes, contraintes sous leur nom, cascade, index valides, prédicat
+  exact de l'index partiel de la franchise, aucune ligne. Ce déploiement a aussi remis en production `257dde6c0` (la
+  route d'OpenAI), qu'un déploiement plus ancien, épinglé sur `2fb534c5a` et fini après lui, avait retirée.
+- **Lot 2, la garde** (`27a7a772`) : la réservation atomique sur le compteur du mois de Paris, le refus `budget` (402
+  `whatsapp_budget_reached`), l'ajustement à l'accusé, la fenêtre gratuite des utilitaires dans les deux régimes, les deux
+  e-mails. Une relecture indépendante : un rouge (l'ajustement d'un numéro qui change de régime cherchait du mauvais
+  côté) et six jaunes corrigés avant le push ; le commit a été construit sur un patch figé et testé sur son arbre exact,
+  une première tentative de publication depuis la copie vivante ayant failli emporter du lot 4.
+- **Lot 3, la campagne** : jusqu'au budget, les destinataires suivants d'un étage WhatsApp écartés avec le motif (comme
+  les modèles du mois), jamais de pause, un étage RCS continue.
+- **Lot 4, le réglage** : `get_message_budget` et `set_message_budget` (Claude, administrateur), `GET` et
+  `PATCH /v1/message-budget` (une clé ne fait que resserrer), le journal d'audit, la doc de l'API et des outils, les
+  compteurs de la page Tarifs. PATCH et non PUT : le client SDK ne porte pas de PUT.
+- **Le banc PGlite** a joué les tests d'intégration du magasin avant chaque push (20 sur 20), et chaque test neuf a été vu
+  rouge sans son code (mutations nommées, restaurées à l'identique). Les `node_modules` de la copie sont un `npm ci` exact
+  du verrou : celui du dossier partagé, en retard, faisait rougir `sdk-contrat` et `mcp-modeles-format` sans cause.
+
 ## 2026-12-15 : le parcours de connexion du numéro, étape par étape, dans /ops (parcours disséqué, lot 2)
 
 Demande de Julien : « disséquer ce que chacun fait, par où il passe, pour voir où ça merde et où il y a de la friction ».

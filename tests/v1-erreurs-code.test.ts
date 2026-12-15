@@ -40,7 +40,7 @@ function serveur(catalogues: Record<string, unknown> = {}) {
     usage: new GardeUsageMemoire(),
     v1: {
       apiKeys: new Cles(), oauth: aucunJetonOauth, contacts: {}, sends: {}, catalogues, messages: {}, messagesRcs: {},
-      conversations: {}, templates: {}, scenarios: {}, webhooks: {}, contactsAdmin: {},
+      conversations: {}, templates: {}, scenarios: {}, webhooks: {}, contactsAdmin: {}, budget: {},
     } as never,
   });
   // Deux routes d'essai, l'une sous `/v1`, l'autre comme une route de la console : le gestionnaire commun les sert.

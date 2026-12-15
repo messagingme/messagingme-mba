@@ -28,6 +28,7 @@ import { refusDesClesInconnues, rendreRefus } from '../src/mcp/serveur';
 import { adresseEcran } from '../src/mcp/ecran';
 import { FiltreContactInvalide } from '../src/crm/contact-filters';
 import { monterOuiIndividuel } from './aide/oui-individuel';
+import { budgetMessagesMuet } from './aide/budget-messages';
 
 /**
  * Le serveur MCP : `POST /mcp`, du JSON-RPC 2.0 sans état, autorisé par une clé d'API.
@@ -74,6 +75,7 @@ function app(
   const { inbox, contacts, membres, ...reste } = over;
   const traces: Traces = { contexte: [], envois: [], listes: [], journal: [], poses: [], declarees: [], publiees: [] };
   const mcp: CablageMcp = {
+    budgetMessages: budgetMessagesMuet,
     estDesabonne: jamaisDesabonne,
     inbox: {
       ...mcpInerte,
@@ -1078,6 +1080,9 @@ describe('serveur MCP : cohérence du catalogue', () => {
       change_plan_quantity: [true, false, false],
       set_pro_cancellation: [true, false, false],
       start_pro_now: [true, false, false],
+      // Le budget mensuel des messages WhatsApp (lot 4 du budget) : régler deux fois le même montant ne change rien ; rien ne part
+      // chez un tiers.
+      set_message_budget: [true, true, false],
       // Le compte (B10, livraison 6b) : les révocations préparées au oui ; les préférences et le nom, posés tels quels.
       revoke_api_key: [true, false, false],
       revoke_authorized_app: [true, false, false],

@@ -154,6 +154,8 @@ En TypeScript, le client généré depuis ce contrat : [SDK TypeScript](https://
 | --- | --- | --- |
 | POST | [/v1/sends](https://console.messagingme.app/developers/api/sends.md#envoi) : Lance un envoi asynchrone et idempotent, vers 1 à 50 destinataires. | `sends:create` |
 | GET | [/v1/sends/{sendId}](https://console.messagingme.app/developers/api/sends.md#suivi) : Lit l’état et les résultats d’un envoi. | `sends:create` |
+| GET | [/v1/message-budget](https://console.messagingme.app/developers/api/sends.md#budget) : Lit le budget mensuel des messages WhatsApp (HT) et ce que le mois en a consommé. | `sends:create` |
+| PATCH | [/v1/message-budget](https://console.messagingme.app/developers/api/sends.md#budget-reglage) : Pose un premier budget mensuel des messages WhatsApp, ou le baisse ; seul un administrateur le relève ou le retire. | `sends:create` |
 
 ### Modèles
 
@@ -1494,6 +1496,8 @@ Sur cette page
 | --- | --- |
 | POST | [/v1/sends](https://console.messagingme.app/developers/api/sends.md#envoi) : Lance un envoi asynchrone et idempotent, vers 1 à 50 destinataires. |
 | GET | [/v1/sends/{sendId}](https://console.messagingme.app/developers/api/sends.md#suivi) : Lit l’état et les résultats d’un envoi. |
+| GET | [/v1/message-budget](https://console.messagingme.app/developers/api/sends.md#budget) : Lit le budget mensuel des messages WhatsApp (HT) et ce que le mois en a consommé. |
+| PATCH | [/v1/message-budget](https://console.messagingme.app/developers/api/sends.md#budget-reglage) : Pose un premier budget mensuel des messages WhatsApp, ou le baisse ; seul un administrateur le relève ou le retire. |
 
 <a id="envoi"></a>
 
@@ -1711,6 +1715,7 @@ Motifs d’écart : `invalid_recipient` , `invalid_phone` , `unknown_contact` , 
 | 409 | `number_suspended` | Abonnement du numéro fourni impayé ou terminé, et premier message en WhatsApp. Rien n’est créé. |
 | 402 | `whatsapp_credit_exhausted` | Ligne de crédit épuisée, et premier message en WhatsApp. Rien n’est créé. |
 | 409 | `whatsapp_credit_line_inactive` | Ligne de crédit inactive sur ce numéro, et premier message en WhatsApp. Rien n’est créé. |
+| 402 | `whatsapp_budget_reached` | Budget mensuel des messages WhatsApp atteint, et premier message en WhatsApp facturé. Rien n’est créé. |
 | 404 | `template_not_found` | Template absent, non approuvé, ou d’une autre langue. |
 | 422 | `template_category_unknown` | Catégorie du template illisible, ou ni marketing ni utility. |
 | 404 | `scenario_not_found` | Scénario introuvable. |
@@ -1866,6 +1871,88 @@ _JSON_
 | Statut | Code | Cause |
 | --- | --- | --- |
 | 404 | `send_not_found` | Envoi inconnu. |
+
+<a id="budget"></a>
+
+## GET /v1/message-budget
+
+Lit le budget mensuel des messages WhatsApp (HT) et ce que le mois en a consommé.
+
+Droit : `sends:create`
+
+Le budget mensuel des messages WhatsApp de l’espace, pour un numéro payé par carte chez Meta, en euros hors taxes. Messaging Me n’envoie plus aucun message que Meta facture dès que les messages du mois, comptés au tarif le plus élevé de Meta pour le pays du destinataire, l’atteindraient. Ce que Meta ne facture pas part : une réponse dans la fenêtre de 24 h, dans la franchise de service du numéro, et un modèle utilitaire envoyé pendant que la fenêtre du client est ouverte, dans un espace à un seul numéro. Le mois est celui de Paris, et le mois où le budget est posé compte à partir de sa pose. Ses limites : le budget est hors taxes ; les messages envoyés hors de Messaging Me (l’application WhatsApp Business, une autre application sur le même compte WhatsApp) et les réponses du Meta Business Agent ne sont ni stoppés ni comptés ; un changement de prix de Meta pas encore chargé peut fausser le compte ; un compte WhatsApp facturé dans une autre devise que l’euro ajoute le change. Ce n’est pas une garantie sur la facture de Meta.
+
+### Requête
+
+_Commande_
+
+```
+curl https://api.messagingme.app/v1/message-budget \
+  -H "Authorization: Bearer mba_xxxxxxxxxxxxxxxx"
+```
+
+### Réponse 200
+
+_JSON_
+
+```
+{
+  "amount_eur": 5,
+  "month": "2026-12",
+  "spent_eur": 1.25,
+  "remaining_eur": 3.75,
+  "since": "2026-12-01T09:00:00.000Z",
+  "number_billing": "card"
+}
+```
+
+| Champ | Sens |
+| --- | --- |
+| `amount_eur` | Le budget HT ; null sans budget (aucune borne). |
+| `month` | Le mois de Paris du compteur, AAAA-MM. |
+| `spent_eur` | Ce que les messages du mois ont consommé, au tarif réservé avant chaque envoi. |
+| `remaining_eur` | Ce qui reste, au centime inférieur ; null sans budget. |
+| `since` | La pose du budget ; null sans budget. |
+| `number_billing` | Ce qui paie les messages du numéro : card (le budget s’applique), credit_line, 360dialog ou none. |
+
+Budget atteint, un envoi refusé rend whatsapp_budget_reached (402), et une campagne s’arrête là : ses destinataires WhatsApp suivants sont écartés (statut skipped). Un budget relevé ne les renvoie pas : il faut un nouvel envoi.
+
+<a id="budget-reglage"></a>
+
+## PATCH /v1/message-budget
+
+Pose un premier budget mensuel des messages WhatsApp, ou le baisse ; seul un administrateur le relève ou le retire.
+
+Droit : `sends:create`
+
+Une clé ne fait que resserrer : elle pose un premier budget, ou le baisse. Le relever ou le retirer est réservé à un administrateur, en le demandant à Claude.
+
+### Requête
+
+amount_eur : de 0,01 à 100 000, deux décimales au plus.
+
+_Commande_
+
+```
+curl -X PATCH https://api.messagingme.app/v1/message-budget \
+  -H "Authorization: Bearer mba_xxxxxxxxxxxxxxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "amount_eur": 5
+}'
+```
+
+### Réponse 200
+
+Le budget tel que GET /v1/message-budget le rend.
+
+### Erreurs
+
+| Statut | Code | Cause |
+| --- | --- | --- |
+| 400 | `invalid_body` | Montant absent, hors bornes ou à plus de deux décimales. |
+| 403 | `budget_raise_forbidden` | Le montant relèverait le budget : réservé à un administrateur. |
+| 409 | `budget_not_supported` | Numéro relié par 360dialog : aucun budget possible. |
 
 ---
 
@@ -4305,7 +4392,7 @@ Authorization: Bearer mba_xxxxxxxxxxxxxxxx
 | --- | --- | --- |
 | `contacts:write` | Créer et modifier des fiches. | POST /v1/contacts POST /v1/contacts/batch PATCH /v1/contacts/{contactId} |
 | `contacts:read` | Lire et chercher des fiches. | GET /v1/contacts/{contactId} POST /v1/contacts/search GET /v1/fields |
-| `sends:create` | Envoyer, suivre un envoi, lire les catalogues. | POST /v1/messages POST /v1/messages/whatsapp POST /v1/messages/rcs POST /v1/sends GET /v1/sends/{sendId} GET /v1/templates GET /v1/scenarios GET /v1/rcs-messages |
+| `sends:create` | Envoyer, suivre un envoi, lire les catalogues, lire le budget mensuel des messages WhatsApp, le poser ou le baisser. | POST /v1/messages POST /v1/messages/whatsapp POST /v1/messages/rcs POST /v1/sends GET /v1/sends/{sendId} GET /v1/message-budget PATCH /v1/message-budget GET /v1/templates GET /v1/scenarios GET /v1/rcs-messages |
 | `conversations:read` | Lire les conversations, leurs messages et les fichiers reçus. | GET /v1/conversations GET /v1/conversations/{conversationId} GET /v1/conversations/{conversationId}/messages GET /v1/messages/{messageId} GET /v1/messages/{messageId}/media |
 | `templates:write` | Créer des modèles et suivre leur validation par Meta. | POST /v1/templates GET /v1/templates/{name} |
 | `contacts:admin` | Créer des champs personnalisés et effacer une fiche pour de vrai (RGPD). | DELETE /v1/contacts/{contactId} POST /v1/fields |
@@ -4615,6 +4702,22 @@ Que faire : Si le message commence par « Ce numéro n’a pas de place dans l�
 Le budget mensuel des messages WhatsApp de l’espace (un numéro payé par carte chez Meta) ne couvre pas ce message, compté au tarif le plus élevé de Meta : rien de ce que Meta facture ne part, les messages qu’il ne facture pas partent toujours. Rendu comme whatsapp_credit_exhausted ; rien n’est créé.
 
 Que faire : Un admin relève le budget mensuel des messages WhatsApp en le demandant à Claude ; sinon les envois facturés reprennent le 1er du mois.
+
+<a id="budget_raise_forbidden"></a>
+
+### `budget_raise_forbidden` 403
+
+Une clé d’API ne peut que poser ou baisser le budget mensuel des messages WhatsApp : le relever ou le retirer est réservé à un administrateur. Rendu par PATCH /v1/message-budget.
+
+Que faire : Un admin relève ou retire le budget en le demandant à Claude.
+
+<a id="budget_not_supported"></a>
+
+### `budget_not_supported` 409
+
+Le numéro de l’espace est relié par 360dialog : le budget mensuel des messages WhatsApp ne s’y applique pas. Rendu par PATCH /v1/message-budget.
+
+Que faire : Aucun : un numéro relié par 360dialog n’a pas de budget mensuel chez Messaging Me.
 
 <a id="scenario_not_found"></a>
 
@@ -5449,6 +5552,8 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | --- | --- | --- |
 | get_setup_state | mcp:read | Où en est la mise en service de l’espace (numéro, agent IA, répondeur, bulle, crédit, offre, progression « Bien démarrer »), et l’étape suivante avec ses outils. À appeler en premier pour mettre un espace en service, ou reprendre. |
 | get_plan | mcp:read | L’offre de l’espace, ses limites et ce qui en est consommé, avec le lien pour passer en formule Pro. |
+| get_message_budget | mcp:read | Le budget mensuel des messages WhatsApp (HT) d’un numéro payé par carte chez Meta : son montant, ce que le mois a consommé, ce qui reste ; au-delà, plus aucun message facturé par Meta ne part. |
+| set_message_budget | mcp:write connexion OAuth requise | Poser, relever, baisser ou retirer le budget mensuel des messages WhatsApp, en administrateur ; il s’applique tout de suite. |
 | subscribe_pro | mcp:write connexion OAuth requise | Ouvrir le paiement de la formule Pro, au mois ou à l’année, montant hors taxe ; la personne paie elle-même sur la page de Stripe, et revient sur « Paiement reçu ». |
 | take_credit_line | mcp:write connexion OAuth requise | Ouvrir le paiement de l’option ligne de crédit, 30 € HT par numéro et par mois, avant de connecter le numéro ; la personne paie elle-même sur la page de Stripe, et revient sur « Paiement reçu ». |
 | get_credit | mcp:read | Le solde du crédit IA et ses derniers mouvements ; avec les formules Pro et Business, l’état de la ligne de crédit et de son option. |

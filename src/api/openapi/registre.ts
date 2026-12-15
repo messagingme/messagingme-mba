@@ -18,6 +18,7 @@ import {
   statutModele, suiviEnvoi, vueScenario, webhookCree, webhookV1,
 } from './reponses';
 import { schemaRecetteDoc, schemaRemplacementDoc } from '../../workflow/recette';
+import { budgetV1, corpsBudgetV1 } from '../budget-v1';
 
 /**
  * LE REGISTRE DES ROUTES `/v1` (lot 16) : ce que le contrat OpenAPI dit de chacune. Les schémas d'ENTRÉE sont ceux que
@@ -177,6 +178,17 @@ export const ROUTES_V1: readonly RouteOpenapi[] = [
     methode: 'GET', chemin: '/v1/sends/{sendId}', droit: 'sends:create', groupe: E, operationId: 'getSend',
     resume: 'Reads the state and results of a send.', parametres: z.object({ sendId: uuid }),
     succes: { statut: 200, schema: suiviEnvoi }, erreurs: ['send_not_found'],
+  },
+  {
+    methode: 'GET', chemin: '/v1/message-budget', droit: 'sends:create', groupe: E, operationId: 'getMessageBudget',
+    resume: 'Reads the monthly WhatsApp message budget (excluding VAT) and what this month has used.',
+    succes: { statut: 200, schema: budgetV1 }, erreurs: [],
+  },
+  {
+    methode: 'PATCH', chemin: '/v1/message-budget', droit: 'sends:create', groupe: E, operationId: 'setMessageBudget',
+    resume: 'Sets a first monthly WhatsApp message budget, or lowers it; only an administrator raises or removes it.',
+    corps: corpsBudgetV1, succes: { statut: 200, schema: budgetV1 },
+    erreurs: ['invalid_body', 'budget_raise_forbidden', 'budget_not_supported'],
   },
   {
     methode: 'POST', chemin: '/v1/templates', droit: 'templates:write', groupe: T, operationId: 'createTemplate',

@@ -109,6 +109,7 @@ import { creerAlerteCreditBas, creerAlertesCreditWhatsapp, creerOptionArretee, c
 import { PgBudgetMetaStore } from './budget-meta/budget.pg';
 import { creerAlertesBudgetMeta } from './budget-meta/alertes';
 import { creerDernierEntrant } from './budget-meta/fenetre';
+import type { DepsReglageBudget } from './budget-meta/reglage';
 import { composerPassageEquipe } from './analysis/push-handoff';
 import { PgOffresStore } from './offres/offre.pg';
 import { OffresEnCache } from './offres/cache';
@@ -648,6 +649,24 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
    * le contrôle du fil à chaque geste chez Meta. Une instance, un cache.
    */
   const numeroDeLEspace = creerNumeroDeLEspace((t) => repo.getTenantPhoneNumberId(t));
+  /**
+   * Le réglage du budget mensuel des messages WhatsApp (lot 4 du budget) : la même fonction pour Claude et pour l'API
+   * publique (`src/budget-meta/reglage.ts`). Ce qui paie les messages du numéro de l'espace : 360dialog (aucun budget
+   * possible), la ligne de crédit, ou la carte chez Meta (le budget s'y applique). Chaque changement va au journal d'audit.
+   */
+  const reglageBudgetMeta: DepsReglageBudget = {
+    budgets: budgetsMeta,
+    regimeDuNumero: async (t) => {
+      if ((await esCredentialsStore.fournisseurDeLEspace(t)) === '360dialog') return '360dialog';
+      const numero = await numeroDeLEspace(t);
+      if (numero === null) return 'aucun';
+      return (await lignesCreditWhatsapp.ligneDuNumero(numero)) === null ? 'carte' : 'ligne';
+    },
+    journaliser: (t, e) => auditStore.record(
+      t, { userId: e.auteur.userId, email: e.auteur.email }, 'settings.budget_messages', { kind: 'budget_messages', id: t },
+      { avant_micro_eur: e.avantMicroEur, apres_micro_eur: e.apresMicroEur, par_cle: !e.auteur.admin },
+    ),
+  };
   const runStore = new PgWorkflowRunStore(pool);
 
   /**
@@ -869,6 +888,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     : null;
 
   return {
+    reglageBudgetMeta,
     clesGateway, provisionCle, accesCreditIa, dryRun, transport, repo, recipientStore, integrationBatch, espacesBatch, signauxKlaviyo, espacesKlaviyo, emetteur, contactStore, fieldStore,
     adressesEvenements, envoisEvenements, espacesEvenements,
     inboxStore, settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages,

@@ -175,6 +175,8 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'POST /v1/webhooks/:webhookId/rotate-secret': V1,
   'POST /v1/webhooks/:webhookId/test': V1,
   'POST /v1/webhooks/deliveries/:deliveryId/replay': V1,
+  'GET /v1/message-budget': V1,
+  'PATCH /v1/message-budget': V1,
 
   // L'exploitation (`/ops`) : la plateforme entière, jamais un espace.
   'GET /ops/overview': OPS,

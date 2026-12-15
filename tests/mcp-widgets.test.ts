@@ -20,6 +20,7 @@ import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, 
 import { bornesDesChamps, champsDe, muettes as bornesMuettes } from './aide/bornes-zod';
 import { offresToutOuvert, filiereApiSeule, aucunPremierMessage } from './gardes';
 import { DROITS, type Offre } from '../src/offres/offres';
+import { budgetMessagesMuet } from './aide/budget-messages';
 
 /**
  * Les outils MCP des widgets WhatsApp (lot 5 de docs/superpowers/plans/2026-10-02-widget-whatsapp.md), montés par
@@ -102,6 +103,7 @@ function monter(o: { widgets?: WidgetRow[]; liens?: string[]; scenarios?: Array<
     },
   };
   const mcp: CablageMcp = {
+    budgetMessages: budgetMessagesMuet,
     estDesabonne: jamaisDesabonne,
     inbox: {
       ...mcpInerte,

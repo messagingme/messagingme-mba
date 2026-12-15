@@ -13,13 +13,13 @@ import { MetaApiError } from '../src/meta/errors';
 import { RetraitDeLaListeRefuse } from '../src/mba/liste';
 import { messageDePause, type MotifDePause } from '../src/campaign/pause';
 import { LimiteOffreError } from '../src/offres/refus';
-import { CreditWhatsappRefus, MESSAGE_REFUS_CREDIT } from '../src/credit-whatsapp/refus';
+import { CreditWhatsappRefus, CreditWhatsappRefusApresEffets, MESSAGE_REFUS_CREDIT } from '../src/credit-whatsapp/refus';
 import { NumeroBloqueError } from '../src/meta/numero-delie';
 import { WorkflowExecutor } from '../src/workflow/executor';
 import type { WorkflowGraph } from '../src/workflow/graph';
 import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
 import { jamaisDesabonne, toujoursDAccord } from './consentement';
-import { RAISON_CREDIT_RECHARGE_ENTRE_TEMPS } from '../src/campaign/engine';
+import { RAISON_BUDGET_CAMPAGNE, RAISON_CREDIT_RECHARGE_ENTRE_TEMPS } from '../src/campaign/engine';
 import { OuvertureChangee } from '../src/workflow/ouverture-api';
 import { CODE_REFUS_DEFINITIF } from '../src/campaign/echecs-sql';
 
@@ -1749,6 +1749,21 @@ describe('runCampaign : le pont du parcours d’événement (lot 4)', () => {
     expect(sender.specs).toHaveLength(1);
   });
 
+  it('🔴 lot 3 du budget : un refus du BUDGET levé par la naissance ne met pas en pause, les suivants WhatsApp sont écartés', async () => {
+    const recipients = new FakeRecipients([destinataire('r1', '+33611'), destinataire('r2', '+33622')]);
+    const sender = new CapturingSender();
+    const campaigns = new FakeCampaigns();
+    const report = await lancerCampagne(avecPont, deps({
+      recipients, sender, campaigns, mesurerEnvoiDuBloc: async () => {},
+      naitreParcoursEvenement: async () => { throw new CreditWhatsappRefus('budget', 13_100, 113_100); },
+    }));
+    expect(recipients.results.get('r1')).toMatchObject({ status: 'sent' });
+    expect(recipients.results.get('r2')).toMatchObject({ status: 'skipped', error: RAISON_BUDGET_CAMPAGNE });
+    expect(sender.specs, 'le second destinataire ne part pas').toHaveLength(1);
+    expect(campaigns.pauses).toEqual([]);
+    expect(report.paused).toBe(false);
+  });
+
   it('🔴 lot 5 : sans la colonne, les deux capacités câblées ne sont jamais appelées et les composants sont ceux d’avant', async () => {
     const p = pont(async () => true);
     const avant = new CapturingSender();
@@ -1835,5 +1850,94 @@ describe('lireParcoursEvenement : les types d’événement, et eux seuls', () =
     }
     expect(erreurs).toHaveBeenCalledTimes(3);
     erreurs.mockRestore();
+  });
+});
+
+/**
+ * LE BUDGET MENSUEL DES MESSAGES WHATSAPP EN CAMPAGNE (plan docs/superpowers/plans/2026-12-15-budget-messages-meta.md,
+ * lot 3) : la campagne part JUSQU'AU budget (décision de Julien). Le refus `budget` n'est jamais une pause : comme les
+ * modèles du mois épuisés, le destinataire refusé et chaque destinataire suivant d'un étage WhatsApp sont ÉCARTÉS avec la
+ * raison, sans rappeler la fabrique et sans compter dans la porte de qualité ; un étage RCS continue ; la campagne sort
+ * par son statut habituel.
+ */
+describe('runCampaign : le budget mensuel des messages WhatsApp (lot 3 du budget)', () => {
+  const refusBudget = (): CreditWhatsappRefus => new CreditWhatsappRefus('budget', 13_100, 113_100);
+
+  it('🔴 un budget pour un destinataire sur trois : un envoyé, deux écartés avec la raison, campagne terminée, jamais en pause', async () => {
+    let essais = 0;
+    const sender: MessageSender = {
+      sendMarketing: async (p) => { essais += 1; if (essais > 1) throw refusBudget(); return { messageId: `m-${p.to ?? ''}` }; },
+      sendTemplate: async () => { throw new Error('jamais : campagne marketing'); },
+    };
+    const recipients = new FakeRecipients([rec('r1', '+33611'), rec('r2', '+33622'), rec('r3', '+33633')]);
+    const campaigns = new FakeCampaigns();
+    const report = await lancerCampagne(campaign, deps({ recipients, sender, campaigns, categorieDuModele: MARKETING_CHEZ_META }));
+    expect(report).toMatchObject({ sent: 1, skipped: 2, failed: 0, paused: false });
+    expect(recipients.results.get('r2')).toMatchObject({ status: 'skipped', error: RAISON_BUDGET_CAMPAGNE });
+    expect(recipients.results.get('r3')).toMatchObject({ status: 'skipped', error: RAISON_BUDGET_CAMPAGNE });
+    expect(recipients.relaches).toEqual([]);
+    expect(campaigns.pauses).toEqual([]);
+    expect(campaigns.statuses.at(-1)).toBe('completed');
+    expect(essais, 'le troisième n’a pas été tenté chez Meta').toBe(2);
+  });
+
+  it('🔴 un étage RCS continue après le budget atteint : seul l’étage WhatsApp s’arrête', async () => {
+    let essais = 0;
+    const sender: MessageSender = {
+      sendMarketing: async (p) => { essais += 1; if (essais > 1) throw refusBudget(); return { messageId: `m-${p.to ?? ''}` }; },
+      sendTemplate: async () => { throw new Error('jamais'); },
+    };
+    const parRcs: string[] = [];
+    const avecRepli: Campaign = {
+      ...campaign,
+      chaine: [{ rang: 1, canal: 'whatsapp', templateName: 'promo', templateLanguage: 'fr' }, { rang: 2, canal: 'rcs' }],
+    };
+    const recipients = new FakeRecipients([
+      { ...rec('r1', '+33611'), etageCourant: 1 },
+      { ...rec('r2', '+33622'), etageCourant: 1 },
+      { ...rec('r3', '+33633'), etageCourant: 2 },
+      { ...rec('r4', '+33644'), etageCourant: 1 },
+    ]);
+    const report = await lancerCampagne(avecRepli, deps({
+      recipients, sender, categorieDuModele: MARKETING_CHEZ_META,
+      canaux: {
+        whatsapp: { phoneNumberId: 'pn1' },
+        rcs: { sender: { sendTo: async (r: Recipient) => { parRcs.push(r.id); return { messageId: `rcs-${r.id}` }; } } as never, phoneNumberId: 'pn1' },
+      },
+    }));
+    expect(parRcs).toEqual(['r3']);
+    expect(recipients.results.get('r3')).toMatchObject({ status: 'sent' });
+    expect(recipients.results.get('r4')).toMatchObject({ status: 'skipped', error: RAISON_BUDGET_CAMPAGNE });
+    expect(report).toMatchObject({ sent: 2, skipped: 2, paused: false });
+  });
+
+  it('un refus du budget APRÈS un effet du scénario : ce destinataire en échec (l’effet est parti), les suivants écartés, sans pause', async () => {
+    let essais = 0;
+    const sender: MessageSender = {
+      sendMarketing: async (p) => {
+        essais += 1;
+        if (essais === 2) throw new CreditWhatsappRefusApresEffets(refusBudget());
+        if (essais > 2) throw new Error('jamais : la fabrique n’est plus appelée après le budget atteint');
+        return { messageId: `m-${p.to ?? ''}` };
+      },
+      sendTemplate: async () => { throw new Error('jamais'); },
+    };
+    const recipients = new FakeRecipients([rec('r1', '+33611'), rec('r2', '+33622'), rec('r3', '+33633')]);
+    const campaigns = new FakeCampaigns();
+    const report = await lancerCampagne(campaign, deps({ recipients, sender, campaigns, categorieDuModele: MARKETING_CHEZ_META }));
+    expect(recipients.results.get('r2')).toMatchObject({ status: 'failed', error: RAISON_BUDGET_CAMPAGNE });
+    expect(recipients.results.get('r3')).toMatchObject({ status: 'skipped', error: RAISON_BUDGET_CAMPAGNE });
+    expect(report).toMatchObject({ sent: 1, failed: 1, skipped: 1, paused: false });
+    expect(campaigns.pauses).toEqual([]);
+  });
+
+  it('🔴 la ligne de crédit garde sa pause : un refus `solde` met toujours la campagne en pause `credit_whatsapp_epuise`', async () => {
+    const aSec: MessageSender = {
+      sendMarketing: async () => { throw new CreditWhatsappRefus('solde', 10_000, 74_760); },
+      sendTemplate: async () => { throw new Error('jamais'); },
+    };
+    const campaigns = new FakeCampaigns();
+    await lancerCampagne(campaign, deps({ recipients: new FakeRecipients([rec('r1', '+33611'), rec('r2', '+33622')]), sender: aSec, campaigns, categorieDuModele: MARKETING_CHEZ_META }));
+    expect(campaigns.pauses).toEqual([{ raison: 'credit_whatsapp_epuise', reprise: null }]);
   });
 });

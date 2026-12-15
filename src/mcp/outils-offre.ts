@@ -14,6 +14,22 @@ import type { OffrePaiementRouteDeps } from '../http/offre-paiement';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import type { ObjetQuantite } from '../mise-en-ligne/envois';
 import { boutonDuOui } from './outils-mise-en-ligne';
+import { BUDGET_MAX_MICRO_EUR, BUDGET_MIN_MICRO_EUR, type AuteurBudget, type IssueReglage, type VueBudget } from '../budget-meta/reglage';
+
+/** Le budget mensuel des messages WhatsApp tel que Claude le lit (les mêmes champs que `GET /v1/message-budget`). */
+function vueBudgetMcp(v: VueBudget) {
+  const numero = { carte: 'card', ligne: 'credit_line', '360dialog': '360dialog', aucun: 'none' } as const;
+  return {
+    amount_eur: v.montantEuros, month: v.mois, spent_eur: v.consommeEuros, remaining_eur: v.restantEuros, since: v.depuis,
+    number_billing: numero[v.numero],
+  };
+}
+
+/** Le réglage du budget pour Claude : la MÊME fonction que `PATCH /v1/message-budget`, au nom d'un administrateur. */
+export interface DepsBudgetMessagesMcp {
+  lire(tenantId: string): Promise<VueBudget>;
+  fixer(tenantId: string, montantEuros: number | null, auteur: AuteurBudget): Promise<IssueReglage>;
+}
 
 /**
  * CE QU'UNE FREE FAIT DEPUIS CLAUDE CODE PLUTÔT QUE DANS LA CONSOLE (spec offres v2, livraison 4) : créer la clé de son
@@ -314,6 +330,63 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       const p = personneRequise(personne);
       const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, p, [{ type: 'demarrer_pro' }]));
       return { recapitulatif: oui.recapitulatif, go_live: boutonDuOui(oui) };
+    },
+  },
+  {
+    ...ficheOutilMcp('get_message_budget'),
+    fonction: null,
+    description:
+      'The monthly WhatsApp message budget of the workspace, in euros excluding VAT, for a number paid by card at Meta: '
+      + 'amount_eur (null without a budget: nothing is capped), month (Paris time), spent_eur this month, remaining_eur, since '
+      + '(when it was set; that first month counts from then) and number_billing (card: the budget applies; credit_line, '
+      + '360dialog or none: it does not). Messaging Me stops sending any message Meta charges for once the month\'s messages, '
+      + 'counted at Meta\'s highest rate for the recipient\'s country, would exceed it; a campaign stops there and its next '
+      + 'WhatsApp recipients are skipped, never resent later. Messages Meta does not charge for still go out: a reply within '
+      + 'the 24-hour window, within the free service allowance of the number, and a utility template sent while the '
+      + 'customer\'s window is open, in a workspace with one number. '
+      + 'Limits: the budget is excluding VAT; messages sent outside Messaging Me (the WhatsApp Business app, another app on the '
+      + 'same WhatsApp account) and the replies of the Meta Business Agent are neither stopped nor counted; a Meta price change '
+      + 'not yet loaded can skew the count; a WhatsApp account billed in another currency than euros adds the exchange rate. '
+      + 'It is not a guarantee on Meta\'s invoice.',
+    annotations: lecture('Read the WhatsApp message budget', false),
+    entree: { type: 'object', properties: {} },
+    async executer(deps, tenantId) {
+      return vueBudgetMcp(await deps.budgetMessages.lire(tenantId));
+    },
+  },
+  {
+    ...ficheOutilMcp('set_message_budget'),
+    fonction: null,
+    description:
+      'Sets, raises, lowers or removes the monthly WhatsApp message budget of the workspace, in euros excluding VAT, as an '
+      + 'administrator: amount_eur from 0.01 to 100,000 with two decimals at most, or null to remove it (nothing is capped '
+      + 'any more). The amount is the user\'s own figure, never an invented one. It applies at once: lowered under what this '
+      + 'month has used, every message Meta charges for is refused until the 1st; raised, new sends are accepted again, while '
+      + 'campaign recipients already skipped are not resent. Refused for a number connected through 360dialog. Returns the '
+      + 'budget as get_message_budget does. '
+      + 'Limits: the budget is excluding VAT; messages sent outside Messaging Me (the WhatsApp Business app, another app on the '
+      + 'same WhatsApp account) and the replies of the Meta Business Agent are neither stopped nor counted; a Meta price change '
+      + 'not yet loaded can skew the count; a WhatsApp account billed in another currency than euros adds the exchange rate. '
+      + 'It is not a guarantee on Meta\'s invoice.',
+    ecran: () => LISTES.offre,
+    annotations: ecriture('Set the WhatsApp message budget', true, false),
+    entree: {
+      type: 'object',
+      properties: {
+        amount_eur: {
+          type: ['number', 'null'], minimum: BUDGET_MIN_MICRO_EUR / 1_000_000, maximum: BUDGET_MAX_MICRO_EUR / 1_000_000,
+          description: 'The monthly budget in euros excluding VAT, two decimals at most; null removes the budget.',
+        },
+      },
+      required: ['amount_eur'],
+      additionalProperties: false,
+    },
+    async executer(deps, tenantId, args, personne) {
+      const montant = args.amount_eur;
+      if (montant !== null && typeof montant !== 'number') throw new RefusOutil('amount_eur : un nombre d’euros, ou null pour retirer le budget', 'invalid_args');
+      const issue = await deps.budgetMessages.fixer(tenantId, montant, { userId: signataire(personne), email: null, admin: true });
+      if (!issue.ok) throw new RefusOutil(issue.message, issue.code === 'invalid_body' ? 'invalid_args' : 'conflict', { cause: issue.code });
+      return vueBudgetMcp(issue.vue);
     },
   },
 ];

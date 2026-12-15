@@ -19,6 +19,7 @@ const CATALOGUE_ACTIONS_AUDIT = {
   // L'appel de connecteur prévenu à chaque désabonnement (B10, livraison 1c), choisi au clic d'un admin : le détail porte
   // l'appel choisi et celui qu'il remplace, des identifiants, jamais une donnée de contact.
   'settings.poussee_optout': ['Appel prévenu des désabonnements choisi', 'Unsubscription push call chosen'],
+  'settings.budget_messages': ['Budget mensuel des messages WhatsApp réglé', 'Monthly WhatsApp message budget set'],
   'contact.optin': ['Passage en opt-in', 'Marked as opted in'],
   'contact.optout': ['Passage en opt-out', 'Marked as opted out'],
   'workflow.published': ['Scénario mis en ligne', 'Scenario published'],

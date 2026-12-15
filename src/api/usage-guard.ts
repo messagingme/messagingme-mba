@@ -49,6 +49,10 @@ export type OperationApi =
   // Créer un champ, effacer une fiche (lot 13, domaine 5) : une unité, au plafond d'appels, hors quota du jour (la
   // suppression a sa propre limite du jour, celle de l'offre).
   | 'contacts.admin'
+  // Le budget mensuel des messages WhatsApp (`/v1/message-budget`, lot 4 du budget) : une unité, au plafond d'appels, hors
+  // quota du jour (lire ou resserrer un budget n'envoie rien).
+  | 'budget.read'
+  | 'budget.write'
   | 'mcp.call'
   | 'mcp.refus';
 

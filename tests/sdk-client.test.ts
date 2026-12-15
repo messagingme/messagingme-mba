@@ -145,7 +145,7 @@ const corpsAcceptes: ToutVrai<VerifCorps> = true;
 const ROUTE_DE_LA_REPONSE = {
   contactEcrit: 'POST /v1/contacts', contactsLot: 'POST /v1/contacts/batch', contactLu: 'GET /v1/contacts/{contactId}',
   contactTrouve: 'POST /v1/contacts/search', contactModifie: 'PATCH /v1/contacts/{contactId}',
-  messageEnvoye: 'POST /v1/messages/whatsapp', envoiCree: 'POST /v1/sends', envoiSuivi: 'GET /v1/sends/{sendId}',
+  messageEnvoye: 'POST /v1/messages/whatsapp', envoiCree: 'POST /v1/sends', envoiSuivi: 'GET /v1/sends/{sendId}', budget: 'GET /v1/message-budget',
   templates: 'GET /v1/templates', scenarios: 'GET /v1/scenarios', messagesRcs: 'GET /v1/rcs-messages', erreur: null,
   conversationLue: 'GET /v1/conversations/{conversationId}', conversations: 'GET /v1/conversations',
   messageLu: 'GET /v1/messages/{messageId}', champs: 'GET /v1/fields', champCree: 'POST /v1/fields',

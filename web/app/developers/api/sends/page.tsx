@@ -214,6 +214,7 @@ function Envois() {
             ['number_suspended', t('Abonnement du numéro fourni impayé ou terminé, et premier message en WhatsApp. Rien n’est créé.', 'Provided number subscription overdue or ended, and first message over WhatsApp. Nothing is created.')],
             ['whatsapp_credit_exhausted', t('Ligne de crédit épuisée, et premier message en WhatsApp. Rien n’est créé.', 'Credit line used up, and first message over WhatsApp. Nothing is created.')],
             ['whatsapp_credit_line_inactive', t('Ligne de crédit inactive sur ce numéro, et premier message en WhatsApp. Rien n’est créé.', 'Credit line inactive on this number, and first message over WhatsApp. Nothing is created.')],
+            ['whatsapp_budget_reached', t('Budget mensuel des messages WhatsApp atteint, et premier message en WhatsApp facturé. Rien n’est créé.', 'Monthly WhatsApp message budget reached, and a charged first message over WhatsApp. Nothing is created.')],
             ['template_not_found', t('Template absent, non approuvé, ou d’une autre langue.', 'Template missing, not approved, or in another language.')],
             ['template_category_unknown', t('Catégorie du template illisible, ou ni marketing ni utility.', 'Template category unreadable, or neither marketing nor utility.')],
             ['scenario_not_found', t('Scénario introuvable.', 'Scenario not found.')],
@@ -249,6 +250,58 @@ function Envois() {
         />
         <Sous>{t('Erreurs', 'Errors')}</Sous>
         <Erreurs lignes={[['send_not_found', t('Envoi inconnu.', 'Unknown send.')]]} />
+      </Route>
+
+      <Route ep="GET /v1/message-budget">
+        <p>
+          {t(
+            'Le budget mensuel des messages WhatsApp de l’espace, pour un numéro payé par carte chez Meta, en euros hors taxes. Messaging Me n’envoie plus aucun message que Meta facture dès que les messages du mois, comptés au tarif le plus élevé de Meta pour le pays du destinataire, l’atteindraient. Ce que Meta ne facture pas part : une réponse dans la fenêtre de 24 h, dans la franchise de service du numéro, et un modèle utilitaire envoyé pendant que la fenêtre du client est ouverte, dans un espace à un seul numéro. Le mois est celui de Paris, et le mois où le budget est posé compte à partir de sa pose. Ses limites : le budget est hors taxes ; les messages envoyés hors de Messaging Me (l’application WhatsApp Business, une autre application sur le même compte WhatsApp) et les réponses du Meta Business Agent ne sont ni stoppés ni comptés ; un changement de prix de Meta pas encore chargé peut fausser le compte ; un compte WhatsApp facturé dans une autre devise que l’euro ajoute le change. Ce n’est pas une garantie sur la facture de Meta.',
+            'The monthly WhatsApp message budget of the workspace, for a number paid by card at Meta, in euros excluding VAT. Messaging Me stops sending any message Meta charges for once the month’s messages, counted at Meta’s highest rate for the recipient’s country, would reach it. What Meta does not charge for still goes out: a reply within the 24-hour window, within the free service allowance of the number, and a utility template sent while the customer’s window is open, in a workspace with one number. The month is Paris time, and the month the budget is set counts from that moment. Its limits: the budget excludes VAT; messages sent outside Messaging Me (the WhatsApp Business app, another app on the same WhatsApp account) and the replies of the Meta Business Agent are neither stopped nor counted; a Meta price change not yet loaded can skew the count; a WhatsApp account billed in another currency than euros adds the exchange rate. It is not a guarantee on Meta’s invoice.',
+          )}
+        </p>
+        <Sous>{t('Requête', 'Request')}</Sous>
+        <Bloc legende={t('Commande', 'Command')}>{curlGet('/v1/message-budget')}</Bloc>
+        <Sous>{t('Réponse 200', '200 response')}</Sous>
+        <Bloc legende="JSON">{json(EXEMPLES_REPONSES.budget)}</Bloc>
+        <Tableau
+          entetes={[t('Champ', 'Field'), t('Sens', 'Meaning')]}
+          lignes={[
+            { cle: 'amount_eur', cellules: [<C key="c">amount_eur</C>, t('Le budget HT ; null sans budget (aucune borne).', 'The budget excluding VAT; null without a budget (no limit).')] },
+            { cle: 'month', cellules: [<C key="c">month</C>, t('Le mois de Paris du compteur, AAAA-MM.', 'The Paris month of the counter, YYYY-MM.')] },
+            { cle: 'spent_eur', cellules: [<C key="c">spent_eur</C>, t('Ce que les messages du mois ont consommé, au tarif réservé avant chaque envoi.', 'What the month’s messages have used, at the rate reserved before each send.')] },
+            { cle: 'remaining_eur', cellules: [<C key="c">remaining_eur</C>, t('Ce qui reste, au centime inférieur ; null sans budget.', 'What remains, truncated to the cent; null without a budget.')] },
+            { cle: 'since', cellules: [<C key="c">since</C>, t('La pose du budget ; null sans budget.', 'When the budget was set; null without a budget.')] },
+            { cle: 'number_billing', cellules: [<C key="c">number_billing</C>, t('Ce qui paie les messages du numéro : card (le budget s’applique), credit_line, 360dialog ou none.', 'What pays for the number’s messages: card (the budget applies), credit_line, 360dialog or none.')] },
+          ]}
+        />
+        <p>
+          {t(
+            'Budget atteint, un envoi refusé rend whatsapp_budget_reached (402), et une campagne s’arrête là : ses destinataires WhatsApp suivants sont écartés (statut skipped). Un budget relevé ne les renvoie pas : il faut un nouvel envoi.',
+            'Once the budget is reached, a refused send returns whatsapp_budget_reached (402), and a campaign stops there: its next WhatsApp recipients are skipped (status skipped). Raising the budget does not resend them: a new send is needed.',
+          )}
+        </p>
+      </Route>
+
+      <Route ep="PATCH /v1/message-budget">
+        <p>
+          {t(
+            'Une clé ne fait que resserrer : elle pose un premier budget, ou le baisse. Le relever ou le retirer est réservé à un administrateur, en le demandant à Claude.',
+            'A key can only tighten: it sets a first budget, or lowers it. Raising or removing it is reserved to an administrator, by asking Claude.',
+          )}
+        </p>
+        <Sous>{t('Requête', 'Request')}</Sous>
+        <p>{t('amount_eur : de 0,01 à 100 000, deux décimales au plus.', 'amount_eur: from 0.01 to 100,000, two decimals at most.')}</p>
+        <Bloc legende={t('Commande', 'Command')}>{curl('/v1/message-budget', EXEMPLES_CORPS.budgetResserrer.corps, 'PATCH')}</Bloc>
+        <Sous>{t('Réponse 200', '200 response')}</Sous>
+        <p>{t('Le budget tel que GET /v1/message-budget le rend.', 'The budget as GET /v1/message-budget returns it.')}</p>
+        <Sous>{t('Erreurs', 'Errors')}</Sous>
+        <Erreurs
+          lignes={[
+            ['invalid_body', t('Montant absent, hors bornes ou à plus de deux décimales.', 'Amount missing, out of bounds or with more than two decimals.')],
+            ['budget_raise_forbidden', t('Le montant relèverait le budget : réservé à un administrateur.', 'The amount would raise the budget: reserved to an administrator.')],
+            ['budget_not_supported', t('Numéro relié par 360dialog : aucun budget possible.', 'Number connected through 360dialog: no budget possible.')],
+          ]}
+        />
       </Route>
     </>
   );

@@ -118,6 +118,8 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | --- | --- | --- |
 | get_setup_state | mcp:read | Où en est la mise en service de l’espace (numéro, agent IA, répondeur, bulle, crédit, offre, progression « Bien démarrer »), et l’étape suivante avec ses outils. À appeler en premier pour mettre un espace en service, ou reprendre. |
 | get_plan | mcp:read | L’offre de l’espace, ses limites et ce qui en est consommé, avec le lien pour passer en formule Pro. |
+| get_message_budget | mcp:read | Le budget mensuel des messages WhatsApp (HT) d’un numéro payé par carte chez Meta : son montant, ce que le mois a consommé, ce qui reste ; au-delà, plus aucun message facturé par Meta ne part. |
+| set_message_budget | mcp:write connexion OAuth requise | Poser, relever, baisser ou retirer le budget mensuel des messages WhatsApp, en administrateur ; il s’applique tout de suite. |
 | subscribe_pro | mcp:write connexion OAuth requise | Ouvrir le paiement de la formule Pro, au mois ou à l’année, montant hors taxe ; la personne paie elle-même sur la page de Stripe, et revient sur « Paiement reçu ». |
 | take_credit_line | mcp:write connexion OAuth requise | Ouvrir le paiement de l’option ligne de crédit, 30 € HT par numéro et par mois, avant de connecter le numéro ; la personne paie elle-même sur la page de Stripe, et revient sur « Paiement reçu ». |
 | get_credit | mcp:read | Le solde du crédit IA et ses derniers mouvements ; avec les formules Pro et Business, l’état de la ligne de crédit et de son option. |
