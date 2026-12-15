@@ -30,7 +30,7 @@ import { QuiRepond } from '@/components/QuiRepond';
 import { useConfirmation } from '@/components/Confirmation';
 import { ChiffreMessagesTenus } from '@/components/EnteteAgent';
 import { agentMetaRepond, lireMessagesMba, type MessagesEcritsMba } from '@/lib/chiffres-canaux';
-import { optionsDeRenouvellement, useConnexionNumero, type ConnexionNumero } from '@/lib/connexion-numero';
+import { optionsDeRenouvellement, useConnexionNumero, useSignalerPageOuverte, type ConnexionNumero } from '@/lib/connexion-numero';
 import { FENETRE_BLOQUEE } from '@/lib/fenetre-meta';
 import { apiDeLaSession } from '@/lib/api/connexion-numero';
 import { lireHubspotActif, affichageHubspotAccueil } from '@/lib/hubspot-actif';
@@ -523,6 +523,8 @@ function AccueilInner({ session }: { session: Session }) {
     void load();
     void loadAccount();
   });
+  // La zone de connexion montrée à un admin, sans numéro (le parcours disséqué) : la même condition que son bloc plus bas.
+  useSignalerPageOuverte(session.tenantId, apiDeLaSession(session.tenantId), isAdmin && !accountLoading && !accountError && account?.hasNumber === false);
   const rcs = useCanalRcs(session.tenantId);
   // Le compte relié par 360dialog (livraison D) : la console masque ce qui ne parle qu'à Meta.
   const est360 = account?.fournisseur === '360dialog';

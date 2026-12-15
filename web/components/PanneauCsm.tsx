@@ -268,7 +268,7 @@ function pageModifiee(): boolean {
 }
 
 /** Une écriture qui n'enregistre rien de la page : un essai, un aperçu, ou une route du CSM lui-même. */
-const ECRITURE_SANS_ENREGISTREMENT = /\/csm\/|\/(?:test|apercu|preview)(?:$|[/?])/;
+const ECRITURE_SANS_ENREGISTREMENT = /\/csm\/|\/(?:test|apercu|preview)(?:$|[/?])|\/embedded-signup\/(?:etape|contact-perdu)(?:$|[/?])/;
 
 /**
  * CE QUE LA CONSOLE A ANNONCÉ ET QUE LE PANNEAU N'A PAS ENCORE TRANSMIS (4.5) : le dernier essai d'un appel, et la dernière

@@ -23,12 +23,13 @@ sonde en production ; et Claude, qui attendait dans le terminal, ne voyait rien 
 ## Lot 2 : chaque étape tracée, et sa frise dans /ops
 
 1. **Les étapes de la page** : `POST /embedded-signup/etape` (même garde que la connexion, console ou lien), une liste
-   fermée : page ouverte, fenêtre de Meta ouverte, annulée par Meta (avec l'écran où elle l'a été), erreur de Meta (son
-   code et son message, sans donnée personnelle). Chacune au journal de l'espace, qui dit déjà le lien de Claude Code.
-2. **Les étapes du serveur** : l'échec de l'enregistrement après la fenêtre (sa cause), le code capté pour un numéro
-   fourni (jamais le code lui-même), le lien donné par Claude (mode et filière).
-3. **La frise** : dans /ops, par espace, le parcours de connexion du numéro, étape par étape, avec l'heure, le passage
-   (console, lien de Claude Code, Claude) et le détail ; les espaces qui ont commencé sans finir en tête.
+   fermée : page ouverte (sans numéro relié, une fois par demi-heure), fenêtre de Meta ouverte, annulée par Meta (avec
+   l'écran où elle l'a été), erreur de Meta (son code). Chacune au journal de l'espace, qui dit déjà le lien de Claude
+   Code. Pas de « fenêtre bloquée » : la minuterie de la page part à presque chaque connexion (relecture du lot).
+2. **Les étapes du serveur** : l'échec de l'enregistrement après la fenêtre (son statut seul). Les outils de Claude y
+   sont déjà (`mcp.ecriture`, l'outil en cible) ; le code capté d'un numéro fourni reste hors du lot.
+3. **La frise** : l'onglet « Connexions » de /ops, par espace, le parcours de connexion du numéro, étape par étape, avec
+   l'heure, le passage (console, lien de Claude Code, Claude) et le détail ; les espaces qui ont commencé sans finir en tête.
 4. **Tests** : la liste fermée (une étape inconnue refusée), le journal de chaque étape, la frise sur un parcours
    fictif, la garde d'un autre espace.
 

@@ -196,6 +196,17 @@ describe('POST /embedded-signup/complete', () => {
     await directe.server.close();
   });
 
+  it('🔴 un enregistrement refusé ou en panne après la fenêtre se journalise dans l’espace, son statut seul (le parcours disséqué)', async () => {
+    const refuse = app({ verifyWaba: async () => { throw new Error('pas à vous'); } });
+    const r = await refuse.server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: BODY });
+    expect(refuse.cap.audits).toEqual([{ action: 'numero.connexion_echouee', detail: { statut: r.statusCode, parLaLigne: false } }]);
+    await refuse.server.close();
+    const enPanne = app({}, async () => { throw new Error('base indisponible'); });
+    expect((await enPanne.server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: BODY })).statusCode).toBe(500);
+    expect(enPanne.cap.audits).toEqual([{ action: 'numero.connexion_echouee', detail: { statut: 500, parLaLigne: false } }]);
+    await enPanne.server.close();
+  });
+
   it('numéro déjà CONNECTED : échange + link + subscribe + credentials, SANS register', async () => {
     const { server, cap } = app();
     const res = await server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: BODY });

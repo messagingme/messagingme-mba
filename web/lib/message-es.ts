@@ -1,3 +1,5 @@
+import { ECRAN_META } from './partage/parcours-connexion';
+
 /**
  * Ce que la fenêtre Meta (Embedded Signup) annonce par `postMessage` : le compte WhatsApp, le numéro s'il y en a un, et
  * le nom de l'événement. Sortie de l'écoute de `useConnexionNumero` pour être testée.
@@ -81,6 +83,17 @@ export function lireFermetureEs(origine: unknown, donnees: unknown): boolean {
   if (typeof d !== 'object' || d === null) return false;
   const brut = d as { type?: unknown; event?: unknown };
   return brut.type === 'WA_EMBEDDED_SIGNUP' && brut.event === 'CANCEL';
+}
+
+/**
+ * L'ÉCRAN OÙ META A ANNONCÉ LA FERMETURE (`CANCEL`, `data.current_step`, par exemple `PHONE_NUMBER_SETUP`), pour le journal
+ * du parcours. `null` : pas de Meta, pas de fermeture, ou un nom qui n'a pas la forme d'un écran. Ne lève jamais.
+ */
+export function lireEcranDeFermetureEs(origine: unknown, donnees: unknown): string | null {
+  if (!lireFermetureEs(origine, donnees)) return null;
+  const d = (typeof donnees === 'string' ? JSON.parse(donnees) : donnees) as { data?: unknown };
+  const ecran = typeof d.data === 'object' && d.data !== null ? (d.data as { current_step?: unknown }).current_step : undefined;
+  return typeof ecran === 'string' && ECRAN_META.test(ecran) ? ecran : null;
 }
 
 /**

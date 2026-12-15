@@ -1,0 +1,195 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { getOpsParcours, getOpsFrise } from '@/lib/api/compte';
+import { ApiError } from '@/lib/http';
+import { useT, useLocale } from '@/lib/i18n';
+import type { Locale } from '@/lib/locale';
+import { Squelette } from '@/components/Squelette';
+import { MbaNotice } from '@/components/MbaNotice';
+import { ACTIONS_JOURNAL } from '@/lib/partage/actions-journal';
+import {
+  JOURS_PARCOURS, type EspaceParcours, type EtapeParcours, type JoursParcours, type Passage,
+} from '@/lib/partage/parcours-connexion';
+
+/**
+ * L'ONGLET « CONNEXIONS » DE `/ops` (lot 2 du plan `docs/superpowers/plans/2026-12-15-parcours-connexion-disseque.md`) :
+ * qui connecte son numéro, par où, et où il bute. La liste met en tête les espaces pas encore connectés ; un clic ouvre
+ * la frise de l'espace, étape par étape. Sa propre route, comme « Activation » ; un 404 dit que l'API ne l'a pas encore.
+ */
+export function OpsConnexions({ jeton, onPerdue }: { jeton: string; onPerdue: () => void }) {
+  const t = useT();
+  const { locale } = useLocale();
+  const [jours, setJours] = useState<JoursParcours>(7);
+  const [vue, setVue] = useState<{ espaces: EspaceParcours[]; tronquee: boolean } | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [ouvert, setOuvert] = useState<string | null>(null);
+
+  useEffect(() => {
+    let vivant = true;
+    setVue(null);
+    setErreur(null);
+    getOpsParcours(jeton, jours)
+      .then((v) => { if (vivant) setVue(v); })
+      .catch((e: unknown) => {
+        if (!vivant) return;
+        if (e instanceof ApiError && e.status === 401) { onPerdue(); return; }
+        setErreur(e instanceof ApiError && e.status === 404
+          ? t('La vue « Connexions » n’est pas encore disponible sur cette version de l’API.', 'The Connections view is not available on this API version yet.')
+          : `${t('Connexions illisibles', 'Connections unreadable')}${e instanceof Error && e.message ? ` : ${e.message}` : ''}`);
+      });
+    return () => { vivant = false; };
+  }, [jeton, jours, onPerdue, t]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-4 text-sm text-ink-700">
+        <label className="flex items-center gap-2">
+          {t('Parcours qui ont bougé depuis', 'Journeys that moved in the last')}
+          <select
+            className="rounded-controle border border-ink-200 bg-white px-2 py-1 text-sm"
+            value={jours}
+            onChange={(e) => setJours(Number(e.target.value) as JoursParcours)}
+            data-testid="ops-connexions-jours"
+          >
+            {JOURS_PARCOURS.map((j) => <option key={j} value={j}>{j === 1 ? t('1 jour', '1 day') : t(`${j} jours`, `${j} days`)}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {erreur && <MbaNotice kind="error" testid="ops-connexions-erreur">{erreur}</MbaNotice>}
+      {!erreur && !vue && <Squelette forme="carte" />}
+      {!erreur && vue && (
+        <>
+          {vue.tronquee && (
+            <MbaNotice kind="warning" testid="ops-connexions-tronquee">
+              {t('Trop d’espaces dans la fenêtre : seuls les plus récents sont montrés.', 'Too many workspaces in the window: only the most recent are shown.')}
+            </MbaNotice>
+          )}
+          <div className="overflow-x-auto rounded-carte border border-ink-200 bg-white">
+            <table className="w-full min-w-[860px] text-sm" data-testid="ops-connexions-table">
+              <thead>
+                <tr className="border-b border-ink-100 text-left text-xs text-ink-500">
+                  <th className="px-4 py-3 font-medium">{t('Espace', 'Workspace')}</th>
+                  <th className="px-3 py-3 font-medium">{t('Par où', 'Through')}</th>
+                  <th className="px-3 py-3 font-medium">{t('Dernière étape', 'Last step')}</th>
+                  <th className="px-3 py-3 text-center font-medium">{t('Échecs', 'Failures')}</th>
+                  <th className="px-3 py-3 font-medium">{t('Connecté', 'Connected')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink-100">
+                {vue.espaces.length === 0 && (
+                  <tr><td colSpan={5} className="px-4 py-6 text-center text-xs text-ink-500">
+                    {t('Aucun parcours dans cette fenêtre.', 'No journey in this window.')}
+                  </td></tr>
+                )}
+                {vue.espaces.map((e) => (
+                  <LigneEspace key={e.tenantId} e={e} locale={locale} ouvert={ouvert === e.tenantId}
+                    onBasculer={() => setOuvert(ouvert === e.tenantId ? null : e.tenantId)} jeton={jeton} onPerdue={onPerdue} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function LigneEspace({ e, locale, ouvert, onBasculer, jeton, onPerdue }: {
+  e: EspaceParcours; locale: Locale; ouvert: boolean; onBasculer: () => void; jeton: string; onPerdue: () => void;
+}) {
+  const t = useT();
+  return (
+    <>
+      <tr data-testid={`ops-connexions-ligne-${e.tenantId}`} className="cursor-pointer hover:bg-surface-subtle" onClick={onBasculer}>
+        <td className="px-4 py-3">
+          <div className="font-medium text-ink-900">{e.nom}</div>
+          <div className="text-xs text-ink-500">{t(`depuis le ${heure(e.debutLe, locale)}`, `since ${heure(e.debutLe, locale)}`)}</div>
+        </td>
+        <td className="px-3 py-3 text-xs text-ink-700">{e.passages.map((p) => libellePassage(p, t)).join(', ')}</td>
+        <td className="px-3 py-3 text-xs">
+          <div className="text-ink-900">{libelleEtape(e.derniere, t)}</div>
+          <div className="text-ink-500">{heure(e.dernierLe, locale)}</div>
+        </td>
+        <td className={`px-3 py-3 text-center text-xs tabular-nums ${e.echecs > 0 ? 'font-semibold text-danger-700' : 'text-ink-500'}`}>{e.echecs}</td>
+        <td className="px-3 py-3 text-xs" data-testid="ops-connexions-connecte">
+          {e.connecteLe ? <span className="text-ink-900">{heure(e.connecteLe, locale)}</span> : <span className="text-alerte-700">{t('pas encore', 'not yet')}</span>}
+        </td>
+      </tr>
+      {ouvert && (
+        <tr><td colSpan={5} className="bg-surface-subtle px-4 py-3"><Frise tenantId={e.tenantId} jeton={jeton} onPerdue={onPerdue} locale={locale} /></td></tr>
+      )}
+    </>
+  );
+}
+
+function Frise({ tenantId, jeton, onPerdue, locale }: { tenantId: string; jeton: string; onPerdue: () => void; locale: Locale }) {
+  const t = useT();
+  const [frise, setFrise] = useState<{ etapes: EtapeParcours[]; tronquee: boolean } | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  useEffect(() => {
+    let vivant = true;
+    getOpsFrise(jeton, tenantId)
+      .then((f) => { if (vivant) setFrise(f); })
+      .catch((e: unknown) => {
+        if (!vivant) return;
+        if (e instanceof ApiError && e.status === 401) { onPerdue(); return; }
+        setErreur(`${t('Parcours illisible', 'Journey unreadable')}${e instanceof Error && e.message ? ` : ${e.message}` : ''}`);
+      });
+    return () => { vivant = false; };
+  }, [jeton, tenantId, onPerdue, t]);
+  if (erreur) return <MbaNotice kind="error" testid="ops-frise-erreur">{erreur}</MbaNotice>;
+  if (!frise) return <Squelette forme="carte" />;
+  return (
+    <ol className="space-y-1 text-xs" data-testid={`ops-frise-${tenantId}`}>
+      {frise.tronquee && <li className="text-ink-500">{t('… les étapes plus anciennes sont coupées.', '… older steps are cut.')}</li>}
+      {frise.etapes.map((s, i) => (
+        <li key={`${s.at}-${i}`} className="flex flex-wrap gap-x-3" data-testid="ops-frise-etape">
+          <span className="w-36 shrink-0 tabular-nums text-ink-500">{heure(s.at, locale)}</span>
+          <span className="w-28 shrink-0 text-ink-500">{libellePassage(s.passage, t)}</span>
+          <span className="font-medium text-ink-900">
+            {libelleEtape(s.action, t)}
+            {s.repetitions ? ` × ${s.repetitions} ${t(`jusqu’à ${heure(s.jusqua ?? s.at, locale)}`, `until ${heure(s.jusqua ?? s.at, locale)}`)}` : ''}
+          </span>
+          {detailLisible(s.detail) && <span className="font-mono text-ink-500">{detailLisible(s.detail)}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Le détail utile d'une étape, en une ligne : ses clés simples, sans les marques techniques du journal. */
+function detailLisible(d: Record<string, unknown>): string {
+  return Object.entries(d)
+    .filter(([k, v]) => !['via', 'par', 'acces', 'autorisation'].includes(k) && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'))
+    .map(([k, v]) => `${k}=${String(v)}`)
+    .join(' ');
+}
+
+const OUTILS: Record<string, [string, string]> = {
+  'mcp.start_whatsapp_connection': ['Claude donne le lien de connexion', 'Claude gives the connection link'],
+  'mcp.watch_whatsapp_connection': ['Claude attend la connexion', 'Claude waits for the connection'],
+  'mcp.request_number_code': ['Claude demande le code du numéro', 'Claude requests the number code'],
+  'mcp.activate_number': ['Claude active le numéro', 'Claude activates the number'],
+};
+
+function libelleEtape(action: string, t: (fr: string, en: string) => string): string {
+  const l = OUTILS[action] ?? ACTIONS_JOURNAL[action];
+  return l ? t(l[0], l[1]) : action;
+}
+
+function libellePassage(p: Passage, t: (fr: string, en: string) => string): string {
+  switch (p) {
+    case 'console': return t('console', 'console');
+    case 'lien': return t('lien de Claude Code', 'Claude Code link');
+    case 'claude': return t('Claude (MCP)', 'Claude (MCP)');
+    case 'autre': return t('serveur', 'server');
+  }
+}
+
+function heure(iso: string, locale: Locale): string {
+  return new Date(iso).toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR', {
+    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Paris',
+  });
+}

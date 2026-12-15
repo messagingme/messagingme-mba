@@ -4,6 +4,7 @@ import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { espaceVerifie, nonEmpty } from './scope';
 import { objetOuNull } from '../webhooks/json';
 import { makeJournal, type AuditSink } from '../audit/journal';
+import { CODE_ERREUR_META, ECRAN_META, ETAPES_PAGE, type SignalEtape } from '../../web/lib/partage/parcours-connexion';
 import { journaliser } from '../lib/journal';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import { MESSAGE_COEXISTENCE_COUPEE } from '../meta/numero-delie';
@@ -156,6 +157,26 @@ export async function signalerContactPerdu(
   }
 }
 
+/** Ce que la page de connexion signale (`ETAPES_PAGE`), lu strictement : une étape inconnue, ou un champ de trop, est refusé. */
+export const corpsEtape = z.discriminatedUnion('etape', [
+  z.object({ etape: z.literal('page_ouverte') }).strict(),
+  z.object({ etape: z.literal('fenetre_ouverte'), reprise: z.boolean(), coexistence: z.boolean(), parLaLigne: z.boolean() }).strict(),
+  z.object({ etape: z.literal('fenetre_annulee'), ecran: z.string().regex(ECRAN_META).optional() }).strict(),
+  z.object({ etape: z.literal('fenetre_erreur'), code: z.string().regex(CODE_ERREUR_META) }).strict(),
+]);
+
+/**
+ * UNE ÉTAPE DE LA PAGE DE CONNEXION, AU JOURNAL DE L'ESPACE (lot 2 du parcours disséqué) : la page montrée, la fenêtre
+ * ouverte, annulée ou fermée sur une erreur. La trace dit d'elle-même le lien de Claude Code (`via`). Ne lève jamais (`makeJournal`
+ * est au mieux) : la page n'attend rien de cette route.
+ */
+export async function journaliserEtape(
+  deps: Pick<EmbeddedSignupRouteDeps, 'audit'>, tenant: string, auteur: { auth?: { userId: string; viaLien?: true } }, signal: SignalEtape,
+): Promise<void> {
+  const { etape, ...detail } = signal;
+  await makeJournal(deps.audit)(tenant, auteur, `numero.${etape}` as const, { kind: 'tenant', id: tenant }, detail);
+}
+
 /**
  * La durée du verrou de « Déconnecter le numéro » : relâché à la fin du geste, il ne sert d'échéance que si la copie qui
  * le tient meurt en route. Assez long pour une purge et trois appels à Meta, assez court pour qu'un geste interrompu se
@@ -288,6 +309,12 @@ export function registerEmbeddedSignup(
   // Les deux routes d'activation appellent Meta sur un quota étroit : elles portent la limite coûteuse, comme
   // l'import ou l'aperçu de site.
   const couteux = gardeEtendue(garde, limiteCouteuse);
+  /**
+   * L'enregistrement refusé après la fenêtre de Meta (lot 2 du parcours disséqué) : son statut seul, jamais le message,
+   * qui peut reprendre ce que le corps disait. Au mieux (`makeJournal`) : il ne remplace jamais l'erreur de la connexion.
+   */
+  const journalEchec = (tenant: string, req: { auth?: { userId: string; viaLien?: true } }, statut: number, parLaLigne: boolean): Promise<void> =>
+    journal(tenant, req, 'numero.connexion_echouee', { kind: 'tenant', id: tenant }, { statut, parLaLigne });
 
   app.get('/tenants/:tenantId/embedded-signup/config', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
@@ -303,6 +330,18 @@ export function registerEmbeddedSignup(
    */
   app.post('/tenants/:tenantId/embedded-signup/contact-perdu', opts, async (req, reply) => {
     await signalerContactPerdu(deps, espaceVerifie(req), req);
+    return reply.code(204).send();
+  });
+
+  /**
+   * Une étape de la page de connexion (`journaliserEtape`), même garde que la connexion : la console ou le lien de Claude
+   * Code. 400 sur une étape inconnue, 204 sinon.
+   */
+  app.post('/tenants/:tenantId/embedded-signup/etape', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const lu = corpsEtape.safeParse(req.body);
+    if (!lu.success) return reply.code(400).send({ error: `étape invalide (${ETAPES_PAGE.join(', ')})` });
+    await journaliserEtape(deps, tenant, req, lu.data);
     return reply.code(204).send();
   });
 
@@ -343,10 +382,12 @@ export function registerEmbeddedSignup(
       // Une erreur en route (le rattachement, le jeton, la trace) : la fenêtre du partenaire a fini chez Meta, le compte est
       // peut-être partagé avec lui et relié à moitié chez nous (relecture du lot E5, jaune 7). Julien est alerté, le numéro
       // rattaché attend sa ligne s'il est à poser (relecture du lot E6, jaune 1), l'erreur remonte telle quelle.
+      await journalEchec(tenant, req, 500, parLaLigne);
       if (parLaLigne) await deps.fenetreRefusee(tenant, { statut: 500, wabaId: wabaDuCorps, phoneNumberId: numeroDuCorps });
       throw err;
     }
     if (!r.ok) {
+      await journalEchec(tenant, req, r.statut, parLaLigne);
       // La fenêtre du partenaire a fini chez Meta : le compte est peut-être déjà partagé avec lui, même refusé ici (relecture
       // du lot E, jaune 1). Julien est alerté ; la réponse d'erreur part de toute façon, avec son message.
       if (parLaLigne) {

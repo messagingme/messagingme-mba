@@ -1,0 +1,128 @@
+import type { Pool } from 'pg';
+import { enTransaction } from '../db/transaction';
+import {
+  ACTIONS_ECHEC, ACTIONS_PARCOURS, OUTILS_PARCOURS, passageDe, regrouper,
+  type EspaceParcours, type EtapeParcours, type JoursParcours, type Passage,
+} from '../../web/lib/partage/parcours-connexion';
+
+/**
+ * LA LECTURE DU PARCOURS DE CONNEXION (lot 2 du plan `docs/superpowers/plans/2026-12-15-parcours-connexion-disseque.md`,
+ * onglet « Connexions » de `/ops`) : les espaces qui ont commencé à connecter leur numéro, puis la frise de l'un d'eux,
+ * relus au journal des espaces (`audit_log`).
+ *
+ * 🔴 LECTURE SEULE ET BORNÉE, comme l'activation (`src/ops/activation.pg.ts`) : une transaction en lecture seule, un délai
+ * de 20 s en `set local`, au plus `LIMITE_ESPACES_PARCOURS` espaces et `LIMITE_ETAPES_PARCOURS` étapes. La liste balaie
+ * la fenêtre par l'index `audit_log_purge_idx` (`at`), la frise par `idx_audit_log_tenant_at`.
+ */
+export const LIMITE_ESPACES_PARCOURS = 200;
+export const LIMITE_ETAPES_PARCOURS = 600;
+/** La frise d'un espace remonte au plus à ce nombre de jours. */
+export const JOURS_FRISE = 30;
+
+/** Le filtre commun : les actions du parcours, et les outils de Claude qui en font partie. */
+const FILTRE = `(a.action = any($2::text[]) or (a.action = 'mcp.ecriture' and a.target_id = any($3::text[])))`;
+
+interface LigneEspace {
+  tenant_id: string;
+  name: string;
+  debut: Date;
+  dernier: Date;
+  derniere_action: string;
+  derniere_cible: string | null;
+  connecte_le: Date | null;
+  echecs: number;
+  passages: Array<{ canal: string | null; via: string | null }>;
+}
+
+interface LigneEtape {
+  at: Date;
+  action: string;
+  target_id: string | null;
+  canal: string | null;
+  detail: Record<string, unknown> | null;
+}
+
+const nomEtape = (action: string, cible: string | null): string => (action === 'mcp.ecriture' && cible !== null ? `mcp.${cible}` : action);
+
+export class PgParcoursConnexionStore {
+  constructor(private readonly pool: Pool) {}
+
+  /**
+   * Les espaces dont le parcours a bougé dans les `jours` derniers jours : ceux qui ne sont pas encore connectés en tête,
+   * puis les plus récents. `tronquee` : la limite est atteinte, la vue le dit.
+   */
+  async espaces(jours: JoursParcours): Promise<{ espaces: EspaceParcours[]; tronquee: boolean }> {
+    const lignes = await this.lire<LigneEspace>(
+      `with p as (
+         select a.tenant_id, min(a.at) as debut, max(a.at) as dernier,
+                (array_agg(a.action order by a.at desc))[1] as derniere_action,
+                (array_agg(a.target_id order by a.at desc))[1] as derniere_cible,
+                (count(*) filter (where a.action = any($4::text[])))::int as echecs,
+                jsonb_agg(distinct jsonb_build_object('canal', a.canal, 'via', a.detail->>'via')) as passages
+           from audit_log a
+          where a.at > now() - make_interval(days => $1) and ${FILTRE}
+          group by a.tenant_id
+       )
+       select * from (
+         select p.*, t.name,
+                -- Sur TOUT le journal de l'espace (relecture du lot 2) : un numéro connecté avant la fenêtre reste connecté.
+                (select max(c.at) from audit_log c where c.tenant_id = p.tenant_id and c.action = 'numero.connecte') as connecte_le
+           from p
+           join tenants t on t.id = p.tenant_id
+       ) x
+        order by x.connecte_le is not null, x.dernier desc
+        limit $5`,
+      [jours, [...ACTIONS_PARCOURS], [...OUTILS_PARCOURS], [...ACTIONS_ECHEC], LIMITE_ESPACES_PARCOURS + 1],
+    );
+    return {
+      tronquee: lignes.length > LIMITE_ESPACES_PARCOURS,
+      espaces: lignes.slice(0, LIMITE_ESPACES_PARCOURS).map((l) => ({
+        tenantId: l.tenant_id,
+        nom: l.name,
+        debutLe: l.debut.toISOString(),
+        dernierLe: l.dernier.toISOString(),
+        derniere: nomEtape(l.derniere_action, l.derniere_cible),
+        connecteLe: l.connecte_le ? l.connecte_le.toISOString() : null,
+        echecs: l.echecs,
+        passages: [...new Set(l.passages.map((p): Passage => passageDe(p.canal, p.via === null ? {} : { via: p.via })))],
+      })),
+    };
+  }
+
+  /**
+   * La frise d'un espace sur `JOURS_FRISE` jours, dans l'ordre du temps, les appels d'attente de Claude et les ouvertures
+   * de la page regroupés. Sans les connexions à la console : le passage de chaque étape dit déjà la console, et celles
+   * d'une équipe nombreuse auraient rempli la frise (relecture du lot 2). `tronquee` : la limite est atteinte (les plus
+   * anciennes sont alors coupées).
+   */
+  async frise(tenantId: string): Promise<{ etapes: EtapeParcours[]; tronquee: boolean }> {
+    const lignes = await this.lire<LigneEtape>(
+      `select * from (
+         select a.at, a.action, a.target_id, a.canal, a.detail
+           from audit_log a
+          where a.tenant_id = $1 and a.at > now() - make_interval(days => $4)
+            and ${FILTRE}
+          order by a.at desc
+          limit $5
+       ) d order by d.at asc`,
+      [tenantId, [...ACTIONS_PARCOURS], [...OUTILS_PARCOURS], JOURS_FRISE, LIMITE_ETAPES_PARCOURS + 1],
+    );
+    const tronquee = lignes.length > LIMITE_ETAPES_PARCOURS;
+    const gardees = tronquee ? lignes.slice(1) : lignes;
+    return {
+      tronquee,
+      etapes: regrouper(gardees.map((l) => {
+        const detail = l.detail ?? {};
+        return { at: l.at.toISOString(), action: nomEtape(l.action, l.target_id), passage: passageDe(l.canal, detail), detail };
+      })),
+    };
+  }
+
+  private async lire<T>(sql: string, params: unknown[]): Promise<T[]> {
+    return enTransaction(this.pool, async (client) => {
+      await client.query('set transaction read only');
+      await client.query(`set local statement_timeout = '20s'`);
+      return (await client.query<T & Record<string, unknown>>(sql, params)).rows as T[];
+    });
+  }
+}

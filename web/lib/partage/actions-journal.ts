@@ -131,6 +131,13 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'numero.connecte': ['Numéro WhatsApp connecté', 'WhatsApp number connected'],
   'compte.relie_sans_numero': ['Compte WhatsApp relié sans numéro', 'WhatsApp account linked without a number'],
   'numero.contact_perdu': ['Fenêtre de Meta sans retour', 'Meta window returned nothing'],
+  // Le parcours de connexion disséqué (2026-12-15, lot 2) : ce que la page de connexion signale (`POST /embedded-signup/etape`)
+  // et l'échec de l'enregistrement après la fenêtre. Le détail porte des identifiants de Meta (écran, code d'erreur, statut).
+  'numero.page_ouverte': ['Page de connexion du numéro ouverte', 'Number connection page opened'],
+  'numero.fenetre_ouverte': ['Fenêtre de Meta ouverte', 'Meta window opened'],
+  'numero.fenetre_annulee': ['Fenêtre de Meta fermée sans aller au bout', 'Meta window closed before the end'],
+  'numero.fenetre_erreur': ['Fenêtre de Meta fermée sur une erreur', 'Meta window closed on an error'],
+  'numero.connexion_echouee': ['Connexion du numéro refusée après la fenêtre de Meta', 'Number connection refused after Meta’s window'],
   'numero.active': ['Numéro WhatsApp activé', 'WhatsApp number activated'],
   'contact.exporte': ['Historique d’un contact exporté', 'Contact history exported'],
   // L'export CSV d'une sélection du mini-CRM (2026-11-24) : le détail porte le nombre de fiches et les colonnes cochées.

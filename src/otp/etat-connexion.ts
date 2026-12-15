@@ -154,8 +154,9 @@ export async function lireEtatConnexion(deps: DepsEtatConnexion, tenantId: strin
     inclusDansLePro: inclus,
     ...(essaiPro && !inclus ? { essaiPro: true as const } : {}),
     ...(application ? { application } : {}),
-    // Un numéro de Meta relié (et pas coupé) clôt le parcours : l'échec d'avant ne dit plus rien.
-    ...(sansRetour && (connecteMeta === null || connecteMeta.coupee === true) ? { fenetreSansRetour: sansRetour.toISOString() } : {}),
+    // Un numéro relié (et pas coupé), de Meta ou par l'application, clôt le parcours : l'échec d'avant ne dit plus rien
+    // (relecture du lot 1 : un compte de l'application relié se disait connecté ET « pas encore relié »).
+    ...(sansRetour && (connecte === null || connecte.coupee === true) ? { fenetreSansRetour: sansRetour.toISOString() } : {}),
   };
 }
 

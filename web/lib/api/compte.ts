@@ -9,6 +9,7 @@
  */
 
 import { request, ApiError, BASE, type Refus401 } from '../http';
+import type { EspaceParcours, EtapeParcours, JoursParcours } from '../partage/parcours-connexion';
 import type { LoginResult, EtapeSecondFacteur } from './auth';
 import type { ImportReport } from './contacts';
 // La grille de prix : le TYPE vit avec les autres types de stats, les deux appels d'exploitation ici.
@@ -799,6 +800,16 @@ export function getOpsCredits(sessionOps: string): Promise<VueCreditsOps> {
 /** Lue à l'ouverture de l'onglet « Activation » (lot 0 du CSM virtuel) ; 404 sur une API plus ancienne. */
 export function getOpsActivation(sessionOps: string, jours: CohorteJours): Promise<VueActivation> {
   return appelOps(sessionOps, `/ops/activation?jours=${jours}`);
+}
+
+/** Lue à l'ouverture de l'onglet « Connexions » (le parcours disséqué) ; 404 sur une API plus ancienne. */
+export function getOpsParcours(sessionOps: string, jours: JoursParcours): Promise<{ espaces: EspaceParcours[]; tronquee: boolean }> {
+  return appelOps(sessionOps, `/ops/parcours-connexion?jours=${jours}`);
+}
+
+/** La frise d'un espace dans l'onglet « Connexions ». */
+export function getOpsFrise(sessionOps: string, tenantId: string): Promise<{ etapes: EtapeParcours[]; tronquee: boolean }> {
+  return appelOps(sessionOps, `/ops/parcours-connexion/${encodeURIComponent(tenantId)}`);
 }
 
 /** Un espace de l'onglet « Dupliquer » : sans WABA, il ne peut pas recevoir de copie. */

@@ -19,6 +19,8 @@ async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; 
     numero: null as string | null, lectures: 0, autorisations: [] as string[], connecte: o.connecte === true, retours: [] as string[], fins: [] as unknown[],
     /** Les signalements d'une fenêtre de Meta rendue sans code (`POST /embedded-signup/contact-perdu`), avec leur autorité. */
     sansRetour: [] as string[],
+    /** Les étapes de la fenêtre de Meta signalées pour le journal du parcours (`POST /embedded-signup/etape`). */
+    etapes: [] as Array<Record<string, unknown>>,
     /** Un code posé par le test (date de réception comprise), à la place du code qui arrive au fil des lectures. */
     code: null as { code: string; recuLe: string } | null,
   };
@@ -34,6 +36,10 @@ async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; 
     if (chemin.endsWith('/embedded-signup/config')) return route.fulfill(json({ enabled: true, appId: 'app-e2e', configId: 'cfg-e2e', graphVersion: 'v25.0', ...(o.solution ? { solutionId: o.solution } : {}) }));
     if (req.method() === 'POST' && chemin.endsWith('/embedded-signup/contact-perdu')) {
       s.sansRetour.push(req.headers().authorization ?? '(aucune)');
+      return route.fulfill({ status: 204, body: '' });
+    }
+    if (req.method() === 'POST' && chemin.endsWith('/embedded-signup/etape')) {
+      s.etapes.push(req.postDataJSON() as Record<string, unknown>);
       return route.fulfill({ status: 204, body: '' });
     }
     if (req.method() === 'POST' && chemin.endsWith('/embedded-signup/complete')) {
@@ -333,6 +339,9 @@ test('🔴 la fenêtre de Meta rend sans code et sans annonce : la page dit de r
   expect(s.fins[0]).toEqual({ code: 'code-e2e' });
   await expect(page.getByTestId('contact-perdu')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __ouvertures: number }).__ouvertures)).toBe(2);
+  // Le journal du parcours : la page montrée, puis deux ouvertures, la seconde dite reprise.
+  expect(s.etapes.some((e) => e.etape === 'page_ouverte')).toBe(true);
+  expect(s.etapes.filter((e) => e.etape === 'fenetre_ouverte').map((e) => e.reprise)).toEqual([false, true]);
 });
 
 test('la fenêtre de Meta fermée par le client (Meta l’annonce) : « annulée », sans proposer de reprendre', async ({ page }) => {
@@ -343,8 +352,9 @@ test('la fenêtre de Meta fermée par le client (Meta l’annonce) : « annulée
   await page.getByTestId('ouvrir-fenetre-meta').click();
   await expect(page.getByTestId('erreur-connexion')).toContainText('annulée', { timeout: 10_000 });
   await expect(page.getByTestId('contact-perdu')).toHaveCount(0);
-  // Une annulation annoncée par Meta n'alerte personne.
+  // Une annulation annoncée par Meta n'alerte personne ; le journal du parcours garde l'écran où elle l'a été.
   expect(s.sansRetour).toEqual([]);
+  await expect.poll(() => s.etapes.find((e) => e.etape === 'fenetre_annulee')).toEqual({ etape: 'fenetre_annulee', ecran: 'PHONE_NUMBER_SETUP' });
 });
 
 test('🔴 la fenêtre de Meta fermée sur un succès : la page dit la validation de la connexion le temps que le serveur finisse', async ({ page }) => {

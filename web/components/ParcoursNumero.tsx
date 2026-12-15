@@ -7,7 +7,7 @@ import { useEffect, useId, useReducer, useRef, useState, type ReactNode } from '
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 import { useT } from '@/lib/i18n';
-import { useConnexionNumero } from '@/lib/connexion-numero';
+import { useConnexionNumero, useSignalerPageOuverte } from '@/lib/connexion-numero';
 import type { ApiConnexionNumero } from '@/lib/api/connexion-numero';
 import { COEXISTENCE_BOUTON, COEXISTENCE_PHRASES, FENETRE_BLOQUEE } from '@/lib/fenetre-meta';
 import { repriseDuNumeroFourni } from '@/lib/lien-numero';
@@ -198,6 +198,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   /** Le numéro fourni va dans l'application : relié par le QR code (filière application), ou gardé en coexistence. */
   const dansApplication = application || choix === 'fourni_application';
   const connexion = useConnexionNumero(tenantId, api, surConnexion);
+  // La page de connexion montrée sans numéro relié (le parcours disséqué) : `/brancher`, `/connecter-whatsapp`.
+  useSignalerPageOuverte(tenantId, api, !connecte);
   const ligne = parLaLigne === true || (parLaLigne === 'si-ouverte' && filiere === 'api'
     && (connexion.cfg?.solutionId ?? null) !== null && (choix === 'apporte' || choix === 'fourni'));
   /** Le lien de Claude, la configuration pas encore lue : ni les conditions de la carte, ni celles de la ligne. */

@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-15 : le parcours de connexion du numéro, étape par étape, dans /ops (parcours disséqué, lot 2)
+
+Demande de Julien : « disséquer ce que chacun fait, par où il passe, pour voir où ça merde et où il y a de la friction ».
+Avant ce lot, le parcours de p1xel ne s'est lu qu'en recoupant une alerte Telegram et une sonde en production. Plan :
+`docs/superpowers/plans/2026-12-15-parcours-connexion-disseque.md`.
+
+- **Ce qui s'écrit** au journal de l'espace, sans table à lui : la page signale la page de connexion montrée sans numéro
+  (une fois par demi-heure ; le cas AITZKA, signalé par une session voisine, n'apparaissait nulle part), la fenêtre de
+  Meta ouverte (reprise ou non), annulée (avec l'écran) ou fermée sur une erreur (avec son code), par
+  `POST /embedded-signup/etape`, liste fermée ; le serveur écrit l'enregistrement refusé après la fenêtre (son statut seul). Le lien de Claude Code se marque
+  de lui-même (`via`), et les outils de Claude y étaient déjà (`mcp.ecriture`).
+- **Ce qui se lit** : l'onglet « Connexions » de `/ops`, les espaces pas encore connectés en tête avec leurs passages et
+  leurs échecs, et d'un clic la frise d'un espace, les appels de l'attente de Claude regroupés.
+- **Les jaunes de la relecture du lot 1**, partis avec ce lot : un compte de l'application relié ne se dit plus « pas
+  encore relié », et la durée de l'échec dit égale celle du lien est tenue par un test.
+- **La relecture du lot** : aucun rouge ; corrigés avant le push, ce qui aurait faussé les données : la « fenêtre
+  bloquée » partait à presque chaque connexion (la minuterie court tant que la fenêtre est ouverte), retirée ; la page
+  ouverte partait à chaque visite de l'Accueil, même connecté, désormais signalée par l'écran qui montre la zone ; la
+  date de connexion se lisait dans la fenêtre seulement ; l'écran de Meta était masqué dans la frise ; le panneau du CSM
+  prenait ces signalements pour un enregistrement. Au backlog : le volume par espace (plafond par utilisateur seulement)
+  et un index partiel si la liste sur 30 jours dépasse son délai.
+- **Tests** : suite racine complète (23 200 tests, un dépassement de délai sous charge), lint, console (typecheck, lint),
+  auto-attaque (2 882 sondes) ; l'e2e de la page du lien et celui de l'onglet tournent en CI.
+
 ## 2026-12-15 : un message sans numéro (BSUID seul) était jeté en silence
 
 Ticket de p1xel (coexistence, numéro turc) : deux messages de test, rien dans la console ni dans `GET /v1/conversations`.

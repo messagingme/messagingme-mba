@@ -1,5 +1,6 @@
 import { BASE, ApiError, messageDErreur, langue, request } from '../http';
 import type { DestinationNumeroFourni } from '../partage/parcours-numero';
+import type { SignalEtape } from '../partage/parcours-connexion';
 import {
   obtenirNumeroFourni, lireNumeroFourni, remplacerNumeroFourni, abandonnerNumeroFourni, getEsConfig, completeEmbeddedSignup,
   type EsConfig, type EsCompleteResult, type NumeroFourniEtat,
@@ -19,6 +20,8 @@ export interface ApiConnexionNumero {
    * (`POST /embedded-signup/contact-perdu`, 2026-12-15). Rien n'en dépend chez le client : l'appelant avale l'erreur.
    */
   signalerContactPerdu(): Promise<unknown>;
+  /** Une étape de la fenêtre de Meta (`POST /embedded-signup/etape`, le parcours disséqué) : au mieux, l'appelant avale l'erreur. */
+  signalerEtape(signal: SignalEtape): Promise<unknown>;
   obtenir(): Promise<{ numero: string }>;
   lire(): Promise<NumeroFourniEtat>;
   remplacer(): Promise<{ numero: string }>;
@@ -58,6 +61,7 @@ export function apiDeLaSession(tenantId: string): ApiConnexionNumero {
     config: () => getEsConfig(tenantId),
     completer: (input) => completeEmbeddedSignup(tenantId, input),
     signalerContactPerdu: () => request(`/tenants/${tenantId}/embedded-signup/contact-perdu`, { method: 'POST', body: '{}' }),
+    signalerEtape: (signal) => request(`/tenants/${tenantId}/embedded-signup/etape`, { method: 'POST', body: JSON.stringify(signal) }),
     obtenir: () => obtenirNumeroFourni(tenantId),
     lire: () => lireNumeroFourni(tenantId),
     remplacer: () => remplacerNumeroFourni(tenantId),
@@ -113,6 +117,7 @@ export function apiDuLien(tenantId: string, jeton: string): ApiConnexionNumero {
     config: () => appel('/embedded-signup/config'),
     completer: (input) => poster('/embedded-signup/complete', input),
     signalerContactPerdu: () => poster('/embedded-signup/contact-perdu'),
+    signalerEtape: (signal) => poster('/embedded-signup/etape', signal),
     obtenir: () => poster('/numero-fourni'),
     lire: () => appel('/numero-fourni'),
     remplacer: () => poster('/numero-fourni/remplacer'),

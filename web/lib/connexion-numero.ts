@@ -5,7 +5,8 @@ import type { EsConfig } from '@/lib/api';
 import type { ApiConnexionNumero } from '@/lib/api/connexion-numero';
 import { ouvrirFenetreMeta, prechargerFbSdk } from '@/lib/fb-sdk';
 import { DELAI_FENETRE_BLOQUEE_MS, optionsFenetreMeta } from '@/lib/fenetre-meta';
-import { issueSansCode, lireErreurEs, lireFermetureEs, lireMessageEs, retenirMessageEs, type MessageEs } from '@/lib/message-es';
+import { issueSansCode, lireEcranDeFermetureEs, lireErreurEs, lireFermetureEs, lireMessageEs, retenirMessageEs, type MessageEs } from '@/lib/message-es';
+import type { SignalEtape } from './partage/parcours-connexion';
 import { useT } from '@/lib/i18n';
 
 /**
@@ -89,7 +90,7 @@ export function optionsDeRenouvellement(compte: { coexistence?: boolean } | null
 export function useConnexionNumero(
   tenantId: string,
   /** L'autorité des appels : la session de la console (`apiDeLaSession`) ou le lien de Claude Code (`apiDuLien`, lot 3c). */
-  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu'>,
+  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu' | 'signalerEtape'>,
   onConnected: (avertissements: string[]) => void,
 ): ConnexionNumero {
   const t = useT();
@@ -102,6 +103,10 @@ export function useConnexionNumero(
   const erreurRef = useRef<string | null>(null);
   // Meta a annoncé la fermeture de sa fenêtre (`CANCEL`) : sans cette annonce, une réponse sans code est un contact perdu.
   const fermetureRef = useRef(false);
+  // L'écran où Meta a annoncé la fermeture (`current_step`), pour le journal du parcours.
+  const ecranRef = useRef<string | null>(null);
+  // « Reprendre la connexion » rouvre la fenêtre : le journal du parcours distingue la reprise de la première ouverture.
+  const ouvertureRef = useRef(0);
   const [contactPerdu, setContactPerdu] = useState(false);
   // Les options de la dernière ouverture, que « Reprendre » rejoue.
   const optionsRef = useRef<{ coexistence?: boolean; parLaLigne?: boolean }>({});
@@ -112,6 +117,8 @@ export function useConnexionNumero(
   // quand relire la configuration.
   const apiRef = useRef(api);
   apiRef.current = api;
+  /** Une étape au journal du parcours (le parcours disséqué) : rien n'en dépend ici, une route absente ou une panne s'avalent. */
+  const signaler = (signal: SignalEtape) => { void Promise.resolve().then(() => apiRef.current.signalerEtape(signal)).catch(() => {}); };
 
   useEffect(() => {
     apiRef.current.config().then(setCfg).catch(() => setCfg({ enabled: false, appId: '', configId: '', graphVersion: '' }));
@@ -155,6 +162,8 @@ export function useConnexionNumero(
       const erreurLue = lireErreurEs(e.origin, e.data);
       if (erreurLue) erreurRef.current = erreurLue.code;
       if (lireFermetureEs(e.origin, e.data)) fermetureRef.current = true;
+      const ecran = lireEcranDeFermetureEs(e.origin, e.data);
+      if (ecran !== null) ecranRef.current = ecran;
       const lu = lireMessageEs(e.origin, e.data);
       if (!lu) return;
       idsRef.current = retenirMessageEs(idsRef.current, lu);
@@ -181,7 +190,10 @@ export function useConnexionNumero(
     setContactPerdu(false);
     erreurRef.current = null;
     fermetureRef.current = false;
+    ecranRef.current = null;
     idsRef.current = undefined;
+    ouvertureRef.current += 1;
+    signaler({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: o.coexistence === true, parLaLigne: solution !== null });
     try {
       await ouvrirFenetreMeta(cfg.appId, cfg.graphVersion, t, () => window.FB!.login(
         (resp) => {
@@ -199,6 +211,9 @@ export function useConnexionNumero(
                   void Promise.resolve().then(() => apiRef.current.signalerContactPerdu()).catch(() => {});
                   return;
                 }
+                signaler(issue === 'erreur'
+                  ? { etape: 'fenetre_erreur', code: erreurRef.current ?? '' }
+                  : { etape: 'fenetre_annulee', ...(ecranRef.current !== null ? { ecran: ecranRef.current } : {}) });
                 setErreurMeta(erreurRef.current);
                 setError(t('Connexion Meta annulée ou refusée.', 'Meta connection cancelled or denied.'));
                 return;
@@ -235,4 +250,30 @@ export function useConnexionNumero(
   const reprendre = () => { void connect(optionsRef.current); };
 
   return { cfg, busy, peutEtreBloquee, error, erreurMeta, validation, contactPerdu, reprendre, connect };
+}
+
+/** Une seule « page ouverte » par espace et par demi-heure et par onglet : l'Accueil se remonte à chaque navigation. */
+const RETENUE_PAGE_OUVERTE_MS = 30 * 60_000;
+
+/**
+ * LA PAGE DE CONNEXION MONTRÉE (le parcours disséqué, relecture du lot 2) : signalée par l'écran qui montre vraiment la
+ * zone de connexion, SANS numéro relié, et jamais par le hook, que l'Accueil monte pour tous les espaces. Sans elle, un
+ * client venu jusqu'à la page sans ouvrir la fenêtre de Meta n'apparaissait nulle part (l'espace AITZKA, 2026-12-15).
+ * Au mieux, une fois par demi-heure et par onglet (`sessionStorage`) : le journal de l'espace n'a pas à compter ses visites.
+ */
+export function useSignalerPageOuverte(tenantId: string, api: Pick<ApiConnexionNumero, 'signalerEtape'>, affichee: boolean): void {
+  const apiRef = useRef(api);
+  apiRef.current = api;
+  useEffect(() => {
+    if (!affichee) return;
+    const cle = `mm.parcours.page_ouverte.${tenantId}`;
+    try {
+      const avant = Number(window.sessionStorage.getItem(cle) ?? '0');
+      if (Date.now() - avant < RETENUE_PAGE_OUVERTE_MS) return;
+      window.sessionStorage.setItem(cle, String(Date.now()));
+    } catch {
+      // Un stockage refusé (navigation privée stricte) : on signale quand même, au pire une ligne de plus.
+    }
+    void Promise.resolve().then(() => apiRef.current.signalerEtape({ etape: 'page_ouverte' })).catch(() => {});
+  }, [tenantId, affichee]);
 }

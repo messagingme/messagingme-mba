@@ -138,3 +138,45 @@ describe('POST /tenants/:tenantId/embedded-signup/contact-perdu', () => {
     expect(cap.alertes).toEqual([]);
   });
 });
+
+describe('POST /tenants/:tenantId/embedded-signup/etape (le parcours disséqué)', () => {
+  const SECRET = 'test-secret';
+  let admin = '';
+  let agent = '';
+  beforeAll(async () => {
+    admin = await signSession({ userId: 'u1', tenantId: T, role: 'admin' }, SECRET);
+    agent = await signSession({ userId: 'u2', tenantId: T, role: 'agent' }, SECRET);
+  });
+  const noUsers: UserAuthStore = { findIdentity: async (): Promise<EmailIdentity | null> => null };
+  const leve = async (): Promise<never> => { throw new Error('non attendu dans ce test'); };
+  function serveur() {
+    const { d, cap } = deps();
+    const embeddedSignup: EmbeddedSignupRouteDeps = {
+      ...signupInerte, ...d, configId: 'cfg-123', appId: 'app-1', graphVersion: 'v25.0',
+      meta: { ...metaInscriptionInerte, exchangeCode: leve, verifyWaba: leve, getPhone: leve, subscribeApp: leve, register: leve },
+      inscriptions: { linkTenant: leve, lierCompteSansNumero: leve },
+      saveCredentials: leve, fournisseurDeLEspace: async () => null, offrirCredit: leve, numeroDuTenant: leve, etatNumero: leve,
+      demanderCode: leve, verifierCode: leve, enregistrerNumero: leve, sauverPin: leve, delierNumero: leve, relierNumero: leve,
+    };
+    return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, embeddedSignup }), cap };
+  }
+  const poster = (server: ReturnType<typeof serveur>['server'], jeton: string, corps: unknown, espace = T) => server.inject({
+    method: 'POST', url: `/tenants/${espace}/embedded-signup/etape`,
+    headers: { authorization: `Bearer ${jeton}`, 'content-type': 'application/json' }, payload: JSON.stringify(corps),
+  });
+
+  it('🔴 un admin : 204 et la trace de l’étape, sans alerte ; une étape inconnue en 400, rien d’écrit', async () => {
+    const { server, cap } = serveur();
+    expect((await poster(server, admin, { etape: 'fenetre_ouverte', reprise: true, coexistence: true, parLaLigne: false })).statusCode).toBe(204);
+    expect((await poster(server, admin, { etape: 'fenetre_inventee' })).statusCode).toBe(400);
+    expect(cap.audits).toEqual([{ action: 'numero.fenetre_ouverte', detail: { reprise: true, coexistence: true, parLaLigne: false } }]);
+    expect(cap.alertes).toEqual([]);
+  });
+
+  it('🔴 un agent, ou un autre espace : refusés par la garde de la connexion, rien d’écrit', async () => {
+    const { server, cap } = serveur();
+    expect((await poster(server, agent, { etape: 'page_ouverte' })).statusCode).toBe(403);
+    expect((await poster(server, admin, { etape: 'page_ouverte' }, 'bbbbbbbb-0000-4000-8000-000000000002')).statusCode).toBe(403);
+    expect(cap.audits).toEqual([]);
+  });
+});

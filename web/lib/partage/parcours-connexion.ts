@@ -1,0 +1,106 @@
+/**
+ * LE PARCOURS DE CONNEXION DU NUMÉRO, ÉTAPE PAR ÉTAPE (plan `docs/superpowers/plans/2026-12-15-parcours-connexion-disseque.md`,
+ * lot 2). Le journal de l'espace en garde chaque étape ; la page de connexion (console ou lien de Claude Code) signale les
+ * siennes, le serveur écrit les autres, et l'onglet « Connexions » de `/ops` les relit en frise. Écrit ici une fois : la
+ * route qui reçoit les étapes de la page, la page qui les envoie, le lecteur de `/ops` et son écran parlent des mêmes.
+ */
+
+/**
+ * Ce que la page de connexion signale (`POST /embedded-signup/etape`), une liste FERMÉE : une étape inconnue est refusée.
+ * - `page_ouverte` : la zone de connexion s'est montrée sans numéro relié (`useSignalerPageOuverte`), fenêtre ouverte ou
+ *   pas : sans elle, un client venu jusqu'à la page sans ouvrir la fenêtre n'apparaissait nulle part (AITZKA, 2026-12-15).
+ * - `fenetre_ouverte` : le client a ouvert la fenêtre de Meta ; `reprise` après « Reprendre la connexion ».
+ * - `fenetre_annulee` : Meta a annoncé la fermeture sans erreur ; `ecran`, celui où elle l'a été (`current_step`).
+ * - `fenetre_erreur` : Meta a fermé sur une erreur qu'elle a nommée (`error_id`).
+ * La fenêtre revenue sans retour garde sa propre route (`/embedded-signup/contact-perdu`), qui alerte aussi Julien.
+ */
+/**
+ * ⚠️ Pas de « fenêtre bloquée » : `peutEtreBloquee` vaut vrai dès que la fenêtre reste ouverte cinq secondes, donc à
+ * presque chaque connexion réussie (relecture du lot 2). Un bloqueur ne se mesure pas d'ici.
+ */
+export const ETAPES_PAGE = ['page_ouverte', 'fenetre_ouverte', 'fenetre_annulee', 'fenetre_erreur'] as const;
+export type EtapePage = (typeof ETAPES_PAGE)[number];
+
+/** Un écran de la fenêtre de Meta (`current_step`) : la forme de ses noms, rien d'autre ne passe. */
+export const ECRAN_META = /^[A-Z_]{1,40}$/;
+/** Un code d'erreur de Meta (`error_id`) : des chiffres. */
+export const CODE_ERREUR_META = /^\d{1,12}$/;
+
+export type SignalEtape =
+  | { etape: 'page_ouverte' }
+  | { etape: 'fenetre_ouverte'; reprise: boolean; coexistence: boolean; parLaLigne: boolean }
+  | { etape: 'fenetre_annulee'; ecran?: string }
+  | { etape: 'fenetre_erreur'; code: string };
+
+/**
+ * Les outils de Claude qui font partie du parcours : leur trace est `mcp.ecriture`, l'outil en cible. L'attente
+ * (`watch_whatsapp_connection`) s'écrit à chaque appel ; la frise regroupe les appels qui se suivent.
+ */
+export const OUTILS_PARCOURS = ['start_whatsapp_connection', 'watch_whatsapp_connection', 'request_number_code', 'activate_number'] as const;
+
+/** Les actions du journal qui composent le parcours. Un échec compte dans le bilan d'un espace. */
+export const ACTIONS_PARCOURS = [
+  'numero.page_ouverte', 'numero.fenetre_ouverte', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.contact_perdu',
+  'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte', 'numero.active',
+] as const;
+export const ACTIONS_ECHEC = ['numero.fenetre_erreur', 'numero.contact_perdu', 'numero.connexion_echouee'] as const;
+
+/** Par où l'étape est passée : la console (session), le lien de Claude Code, Claude lui-même (MCP), ou le serveur seul. */
+export type Passage = 'console' | 'lien' | 'claude' | 'autre';
+
+/** Une étape de la frise d'un espace, dans l'ordre du temps. */
+export interface EtapeParcours {
+  at: string;
+  /** L'action du journal, ou `mcp.<outil>` pour un outil de Claude. */
+  action: string;
+  passage: Passage;
+  /** Le détail tel que le journal le garde (sans donnée personnelle par construction). */
+  detail: Record<string, unknown>;
+  /** Des appels qui se suivent du même outil d'attente, regroupés : leur nombre, et l'heure du dernier. */
+  repetitions?: number;
+  jusqua?: string;
+}
+
+/** Un espace qui a commencé à connecter son numéro dans la fenêtre lue. */
+export interface EspaceParcours {
+  tenantId: string;
+  nom: string;
+  debutLe: string;
+  dernierLe: string;
+  /** La dernière étape, au sens de `EtapeParcours.action`. */
+  derniere: string;
+  connecteLe: string | null;
+  echecs: number;
+  passages: Passage[];
+}
+
+/** Les fenêtres de la liste, en jours. */
+export const JOURS_PARCOURS = [1, 7, 30] as const;
+export type JoursParcours = (typeof JOURS_PARCOURS)[number];
+export const estJoursParcours = (n: number): n is JoursParcours => (JOURS_PARCOURS as readonly number[]).includes(n);
+
+/** Le passage d'une ligne du journal : son canal, et la marque du lien de Claude Code (`via`, `src/audit/journal.ts`). */
+export function passageDe(canal: string | null, detail: Record<string, unknown>): Passage {
+  if (canal === 'mcp') return 'claude';
+  if (detail.via === 'lien_claude_code') return 'lien';
+  return canal === 'console' ? 'console' : 'autre';
+}
+
+/**
+ * Les appels de l'attente de Claude, et les ouvertures de la page, qui se suivent sans autre étape entre eux, regroupés en
+ * un seul (son nombre et l'heure du dernier) : quarante appels en un quart d'heure, ou dix visites de l'Accueil,
+ * noieraient la frise. Les autres étapes restent telles quelles.
+ */
+const REGROUPEES = new Set(['mcp.watch_whatsapp_connection', 'numero.page_ouverte']);
+export function regrouper(etapes: readonly EtapeParcours[]): EtapeParcours[] {
+  const sortie: EtapeParcours[] = [];
+  for (const e of etapes) {
+    const avant = sortie[sortie.length - 1];
+    if (REGROUPEES.has(e.action) && avant?.action === e.action) {
+      sortie[sortie.length - 1] = { ...avant, repetitions: (avant.repetitions ?? 1) + 1, jusqua: e.at };
+      continue;
+    }
+    sortie.push(e);
+  }
+  return sortie;
+}

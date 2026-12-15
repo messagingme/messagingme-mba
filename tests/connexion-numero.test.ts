@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
-import { signSession, signLienNumero } from '../src/auth/token';
+import { signSession, signLienNumero, DUREE_LIEN_NUMERO_MS } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { NumeroFourniRouteDeps } from '../src/http/numero-fourni';
 import type { NumeroFourni } from '../src/otp/store.pg';
-import { lireEtatConnexion, empreinteEtat, modeDeReprise, numeroActifPourLeLien, numeroConnecteDe, type EtatConnexion } from '../src/otp/etat-connexion';
+import { FENETRE_SANS_RETOUR_DITE_MS, lireEtatConnexion, empreinteEtat, modeDeReprise, numeroActifPourLeLien, numeroConnecteDe, type EtatConnexion } from '../src/otp/etat-connexion';
 import { aucunCompteApplication } from './gardes';
 
 /**
@@ -70,6 +70,14 @@ describe('lireEtatConnexion', () => {
     expect((await lireEtatConnexion(etatDe({ sansRetour: le, connecte: '441235619343' }).deps, 't1')).fenetreSansRetour).toBeUndefined();
     const coupe = { ...etatDe({ sansRetour: le }).deps, numeroConnecte: async () => ({ chiffres: '441235619343', aActiver: false, coexistence: true as const, coupee: true as const }) };
     expect((await lireEtatConnexion(coupe, 't1')).fenetreSansRetour).toBe(le.toISOString());
+    // Un compte de l'application relié aussi (relecture du lot 1) : connecté, il ne peut pas se dire « pas encore relié ».
+    const parLApplication = { ...etatDe({ sansRetour: le }).deps, application: { comptes: { parEspace: async () => ({
+      id: 'app-1', tenantId: 't1', numero: '441235619343', jid: null, statut: 'relie' as const, fourniId: null, relieLe: le,
+      dernierMessageLe: null, statutChangeLe: le,
+    }) } } };
+    expect((await lireEtatConnexion(parLApplication, 't1')).fenetreSansRetour).toBeUndefined();
+    // L'échec reste dit une heure : la durée du lien, que Claude ne renouvelle pas dans cette suite (relecture du lot 1).
+    expect(FENETRE_SANS_RETOUR_DITE_MS).toBe(DUREE_LIEN_NUMERO_MS);
     // Sans échec, la clé n'apparaît pas : l'état d'aujourd'hui est inchangé.
     expect(await lireEtatConnexion(etatDe({}).deps, 't1')).not.toHaveProperty('fenetreSansRetour');
   });
