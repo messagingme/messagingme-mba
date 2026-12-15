@@ -1,5 +1,16 @@
 # La fenêtre de Meta ouverte par nous, retour sur notre domaine (parade C)
 
+> 🔴 **ABANDONNÉ LE 2026-12-15 : le lot 0 a répondu non.** Ouverte en pleine page par l'adresse du dialogue (lien
+> ordinaire de l'essai 378, `redirect_uri` sur `https://console.messagingme.app/`), la fenêtre de Meta déroule tout
+> l'Embedded Signup (« Your account is connected to Messaging Me »), puis « Continue to feature setup » mène sur SA
+> page `business.facebook.com/latest/whatsapp_manager/setup_guidance/?…&nav_ref=whatsapp_embedded_signup` : l'adresse
+> de retour est ignorée, aucun code ne revient. Sans code, le serveur ne peut rien rattacher. Le lien coexistence n'a
+> pas été joué (même mécanique). Ce qui reste en place : la parade A (« Reprendre la connexion », `a85387aec`). Le
+> reste de ce plan est gardé pour mémoire, il ne se livre pas.
+>
+> Au passage, la mesure conforte la cause : la fin du parcours de Meta navigue vers `business.facebook.com`, servi avec
+> `cross-origin-opener-policy: same-origin-allow-popups`, la page qui coupe le lien entre la fenêtre et la console.
+
 **But.** La connexion d'un numéro ne dépend plus du lien entre la fenêtre de Meta et la page qui l'a ouverte. Une page de
 Meta servie avec `cross-origin-opener-policy: same-origin-allow-popups` coupe ce lien. Le SDK de Facebook croit alors la
 fenêtre fermée et rend sa réponse sans code (`_popupMonitor`, mesuré le 2026-12-15). La parade A (« Reprendre la

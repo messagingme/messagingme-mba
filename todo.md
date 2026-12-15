@@ -1222,7 +1222,8 @@ disparaissait sur un rechargement raté, liste figée sur le segment appliqué, 
 
 ## 🟡 La fenêtre de Meta qui perd le contact (« Reprendre la connexion ») : la relecture (2026-12-15, aucun rouge)
 
-À reprendre avec C (la fenêtre ouverte par nous, retour sur notre domaine), qui retouche les mêmes fichiers.
+À reprendre avec le prochain lot de la connexion du numéro (la parade C est abandonnée : son lot 0, joué le
+2026-12-15, montre que Meta ne renvoie aucun code à une adresse de retour, plan du 2026-12-15).
 
 - Un refus ou une fermeture du dialogue Facebook AVANT l'écran Embedded Signup n'envoie aucun `WA_EMBEDDED_SIGNUP` : il
   tombe en « contact perdu » au lieu d'« annulée ». Le troisième paragraphe de `ContactPerdu` le couvre, le titre
