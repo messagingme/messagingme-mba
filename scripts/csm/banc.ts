@@ -5,7 +5,7 @@
  * compte et à la SANDBOX), le dossier `BANC_DOSSIER` (`C:\essai-csm-vierge`) où la compétence `accompagner` est réécrite
  * depuis `src/csm/` avant la séance, le mode automatique. Le client et le juge sont deux autres Claude Code, sans outil,
  * sans serveur MCP ni compétence, dans un dossier neutre HORS du profil (`BANC_NEUTRE`) : sous `C:\Users\julie`, ils
- * chargeaient le `CLAUDE.md` du poste. La séance « agenda » lit sa page de réservation dans `BANC_AGENDA` (une vraie
+ * chargeaient le `CLAUDE.md` du poste. La séance « agenda » lit sa page de réservation dans `BANC_AGENDA`, « agenda_google » dans `BANC_AGENDA_GOOGLE` (une vraie
  * page Calendly, jamais écrite dans le dépôt, qui est public). Les séances, la boucle et la grille vivent dans
  * `src/csm/banc.ts`.
  * 🔴 Les plugins synchronisés depuis le compte claude.ai (brand-voice, marketing...) se chargent même dans une
@@ -33,7 +33,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import {
-  avecPageAgenda, consigneClient, consigneJuge, demandeAuClient, demandeAuJuge, grilleConsole, grilleMecanique, jouerSeance,
+  avecPageAgenda, avecPageAgendaGoogle, consigneClient, consigneJuge, demandeAuClient, demandeAuJuge, grilleConsole, grilleMecanique, jouerSeance,
   jugerAvecUneReprise, lireTrace, rapport, seancesAJouer, type OuEstLeCsm, type ReponseCsm, type Seance,
 } from '../../src/csm/banc';
 import { lireSortieDuTour, reponseDuTour, type TourConsole } from '../../src/csm/console/banc-console';
@@ -245,7 +245,7 @@ function main(): void {
     process.exit(2);
   }
   const seances = seancesAJouer(id, ou, process.env.BANC_ESPACE === 'free' ? 'free' : 'pro')
-    .map((s) => avecPageAgenda(s, process.env.BANC_AGENDA));
+    .map((s) => avecPageAgendaGoogle(avecPageAgenda(s, process.env.BANC_AGENDA), process.env.BANC_AGENDA_GOOGLE));
   const i = args.indexOf('--rapports');
   const rapports = resolve(i >= 0 && args[i + 1] ? args[i + 1]! : join('docs', 'prive', 'banc-csm'));
   if (ou === 'claude_code') console.log(`compétence réécrite : ${ecrireCompetence()} fichiers dans ${DOSSIER}`);

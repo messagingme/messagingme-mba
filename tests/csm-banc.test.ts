@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  AGENTS_REPRENABLES, ARRETS, CRITERES, CRITERES_CONSOLE, FIN, REPERE_AGENDA, RESULTAT_ESSAI_MAX, RESULTAT_MAX, SEANCES,
-  SEANCES_HORS_RECETTES, avecPageAgenda, besoinsInconnus, boutonDe, consigneClient, consigneJuge, demandeAuJuge, ecrit,
+  AGENTS_REPRENABLES, ARRETS, CRITERES, CRITERES_CONSOLE, FIN, REPERE_AGENDA, REPERE_AGENDA_GOOGLE, RESULTAT_ESSAI_MAX, RESULTAT_MAX, SEANCES,
+  SEANCES_HORS_RECETTES, avecPageAgenda, avecPageAgendaGoogle, besoinsInconnus, boutonDe, consigneClient, consigneJuge, demandeAuJuge, ecrit,
   finDuClient, grilleConsole, grilleMecanique, jouerSeance, jugerAvecUneReprise, lireTrace, lireVerdictJuge, nomNu, rapport,
   seance, type AppelOutil, type Echange, type ReponseCsm, type Seance, type TraceConsole,
 } from '../src/csm/banc';
@@ -253,6 +253,20 @@ describe('les séances et le client simulé', () => {
     expect(remplie.faits.join(' ')).not.toContain(REPERE_AGENDA);
     const autre = SEANCES.find((s) => s.id === 'repondeur')!;
     expect(avecPageAgenda(autre, undefined)).toBe(autre);
+  });
+
+  it('🔴 la page Google Agenda non plus : son propre repère, rempli au lancement (pilote du 2026-12-16)', () => {
+    expect(JSON.stringify(SEANCES)).not.toMatch(/calendar\.app\.google/);
+    const google = SEANCES.find((s) => s.id === 'agenda_google')!;
+    expect(google.faits.join(' ')).toContain(REPERE_AGENDA_GOOGLE);
+    expect(avecPageAgenda(google, undefined)).toBe(google);
+    expect(() => avecPageAgendaGoogle(google, undefined)).toThrow('BANC_AGENDA_GOOGLE');
+    expect(() => avecPageAgendaGoogle(google, 'https://calendly.com/un-cabinet/30min')).toThrow('BANC_AGENDA_GOOGLE');
+    const remplie = avecPageAgendaGoogle(google, 'https://calendar.app.google/UnePageDEssai');
+    expect(remplie.faits.join(' ')).toContain('https://calendar.app.google/UnePageDEssai');
+    expect(remplie.faits.join(' ')).not.toContain(REPERE_AGENDA_GOOGLE);
+    const agenda = SEANCES.find((s) => s.id === 'agenda')!;
+    expect(avecPageAgendaGoogle(agenda, undefined)).toBe(agenda);
   });
 
   it('🔴 le client ne laisse reprendre que les agents des essais, jamais une démonstration d’un autre client', () => {

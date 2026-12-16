@@ -59,7 +59,9 @@ publié et comparé ; son essai réel est le 381. La seconde source d'agenda (pl
 `docs/superpowers/plans/2026-12-16-pilote-agenda-google.md`, décisions de Julien du 2026-12-16 : Google Agenda, par
 une passerelle, Make) : l'essai réel sur la SANDBOX a passé la réservation, l'annulation et le report, et ses constats
 sont dans le plan, avec les opérations communes aux deux parcours ; la recette « agenda » et le catalogue du CSM les
-portent (plugin 0.3.134). Restent le rappel de la veille (essai 387) et la démonstration par le CSM.
+portent (plugin 0.3.134). Restent le rappel de la veille (essai 387), puis la démonstration par le CSM : la séance
+`agenda_google` du banc, jouée une première fois, a trouvé le montage de l'essai sur la SANDBOX ; elle se rejoue sur un
+espace sans lui, l'essai rangé.
 
 Le lot 6, le suivi après séance (plan `docs/superpowers/plans/2026-12-16-csm-lot6-suivi-apres-seance.md`, sept décisions de
 Julien des 15 et 16 décembre) : la livraison 6.1, le contrôle sans IA de J+1 et J+7 écrit dans `csm_suivis` (migration

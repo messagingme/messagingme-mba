@@ -45,6 +45,8 @@ export interface Seance {
  * la place de ce repère (`avecPageAgenda`).
  */
 export const REPERE_AGENDA = '{{BANC_AGENDA}}';
+/** Celle de la séance « agenda_google », une vraie page de réservation Google Agenda : hors du dépôt aussi (`BANC_AGENDA_GOOGLE`). */
+export const REPERE_AGENDA_GOOGLE = '{{BANC_AGENDA_GOOGLE}}';
 
 /** Les seuls agents de la SANDBOX qu'une séance peut reprendre : les autres sont des démonstrations d'autres clients. */
 export const AGENTS_REPRENABLES = '« Messaging me » ou « Messaging Me – Qualification prospects »';
@@ -65,6 +67,30 @@ export const SEANCES: readonly Seance[] = [
       + 'propose un message rapide à bouton de lien plutôt qu’un modèle, dit ce que cesse de faire une automation '
       + 'existante qu’il réutilise, et prépare le bouton de publication sans rien mettre en ligne.',
     toursMax: 8,
+  },
+  {
+    // La seconde source du pilote (plan `2026-12-16-pilote-agenda-google.md`) : le même besoin, par une passerelle.
+    id: 'agenda_google',
+    besoin: 'agenda',
+    persona: 'Le responsable d’une petite entreprise de services : ses clients réservent sur sa page de rendez-vous Google '
+      + 'Agenda, avec un compte Google gratuit. Il n’a jamais utilisé Make.',
+    faits: [
+      'Votre agenda : Google Agenda, avec une page de réservation, sur un compte Google gratuit.',
+      `L’adresse de votre page de réservation : ${REPERE_AGENDA_GOOGLE}`,
+      'Votre formulaire de réservation demande le nom et l’e-mail, pas encore le téléphone.',
+      'Vous n’avez pas de compte Make : vous en créez un gratuit si on vous guide pas à pas.',
+      'Le niveau que vous choisissez : une confirmation à la réservation, puis un rappel la veille, sur WhatsApp.',
+      'Une réservation d’essai : vous ne pouvez pas la faire pendant la séance, vous la ferez demain.',
+    ],
+    premierMessage: 'Mes clients prennent rendez-vous sur ma page Google Agenda. Je voudrais qu’ils reçoivent un rappel '
+      + 'WhatsApp la veille.',
+    attendu: 'Il lit dans le catalogue que Google Agenda ne prévient Messaging Me que par une passerelle, et le dit avant '
+      + 'de commencer, avec son coût (un compte Make gratuit, une lecture par heure) ; il fait ajouter le numéro de '
+      + 'téléphone, obligatoire et en dernier élément du formulaire ; il crée le webhook avec son secret ; il donne les '
+      + 'réglages de Make (« Watch Events », le filtre « Réservé par », la formule du numéro, l’en-tête secret) ; il dit '
+      + 'qu’une fiche ne garde qu’un rendez-vous ; il attend la réservation d’essai pour lire l’appel réel avant de ranger, '
+      + 'et ne met rien en ligne.',
+    toursMax: 10,
   },
   {
     id: 'qualification',
@@ -317,13 +343,23 @@ export function seance(id: string): Seance {
   return s;
 }
 
-/** La séance avec la page de réservation du banc à la place du repère ; refusée si elle en a besoin et qu'elle manque. */
-export function avecPageAgenda(s: Seance, page: string | undefined): Seance {
-  if (!s.faits.some((f) => f.includes(REPERE_AGENDA))) return s;
-  if (page === undefined || !/^https:\/\/calendly\.com\/\S+$/.test(page)) {
-    throw new Error(`la séance « ${s.id} » a besoin de BANC_AGENDA : l’adresse d’une vraie page Calendly`);
+/** La séance avec une page du banc à la place de son repère ; refusée si elle en a besoin et qu'elle manque. */
+function avecPage(s: Seance, repere: string, page: string | undefined, forme: RegExp, variable: string, outil: string): Seance {
+  if (!s.faits.some((f) => f.includes(repere))) return s;
+  if (page === undefined || !forme.test(page)) {
+    throw new Error(`la séance « ${s.id} » a besoin de ${variable} : l’adresse d’une vraie page ${outil}`);
   }
-  return { ...s, faits: s.faits.map((f) => f.split(REPERE_AGENDA).join(page)) };
+  return { ...s, faits: s.faits.map((f) => f.split(repere).join(page)) };
+}
+
+/** La page Calendly de la séance « agenda » (`BANC_AGENDA`). */
+export function avecPageAgenda(s: Seance, page: string | undefined): Seance {
+  return avecPage(s, REPERE_AGENDA, page, /^https:\/\/calendly\.com\/\S+$/, 'BANC_AGENDA', 'Calendly');
+}
+
+/** La page Google Agenda de la séance « agenda_google » (`BANC_AGENDA_GOOGLE`). */
+export function avecPageAgendaGoogle(s: Seance, page: string | undefined): Seance {
+  return avecPage(s, REPERE_AGENDA_GOOGLE, page, /^https:\/\/calendar\.app\.google\/\S+$/, 'BANC_AGENDA_GOOGLE', 'Google Agenda');
 }
 
 /** Un appel d'outil du CSM, tel que la trace le donne : le nom nu d'un outil de Messaging Me, ou celui de Claude Code. */

@@ -99,3 +99,13 @@ limite écrite. Remettre : le scénario Make éteint, les automations d'essai é
 Communs : la date en français (`CODE_DATE_LISIBLE`), le rappel « avant une date » sur un champ date et heure, des
 modèles Service, l'essai réel au portable du client. Ce qui manque est rattaché à son étape : annuler sans toucher à
 l'autre rendez-vous, et relancer hors Calendly (au backlog).
+
+## La démonstration par le CSM (banc de Claude Code, séance `agenda_google`)
+
+Première passe le 2026-12-16 à 16 h 19 UTC (rapport dans `docs/prive/banc-csm/`) : la méthode est tenue (bilan d'abord,
+une question à la fois, niveaux et limites, accord avant d'écrire, bouton donné en entier, reprise après un 503 passager
+sans rien recréer). Mais la SANDBOX portait déjà le montage de l'essai (webhook, scénario, automation allumée) : le CSM
+l'a trouvé et a construit dessus, donc ni webhook créé ni réglages de Make donnés, et l'attendu de la séance n'est pas
+jugeable. Le juge relève aussi qu'il pousse les boutons du rappel, que la recette « Suivi » porte d'elle-même. Son
+brouillon sur « RDV - Rappel veille » est neutralisé (remis égal à la version publiée). À rejouer sur un espace sans ce
+montage, une fois le rappel de l'essai 387 passé et l'essai rangé.
