@@ -33,8 +33,8 @@ Les liens vers le site institutionnel, qui n'existe qu'en français, le disent (
 l'accueil, sur une nouvelle musique, et les six courts films des fonctionnalités) et les écrans de la console montrés
 sur les pages existent dans les deux langues. La page « introuvable » parle anglais sous `/en/`.
 
-✅ **La vitrine a sa page développeurs** (2026-10-12, lot 18) : `app.messagingme.fr/developpeurs/`, et sa jumelle en
-anglais `/en/developers/`. Pour qui construit avec Claude Code, Cursor ou Lovable :
+✅ **La vitrine a sa page développeurs** (2026-10-12, lot 18), devenue « Avec votre IA » : `app.messagingme.fr/buildwithyourai/`
+(adresse `/developpeurs/` jusqu'au 2026-12-16), et sa jumelle en anglais `/en/buildwithyourai/`. Pour qui construit avec Claude Code, Cursor ou Lovable :
 une séance Claude Code rejouée (l'agent IA, la lecture du site, la bulle WhatsApp), les trois étapes (installer le
 plugin ; autoriser Claude, avec Google, l'adresse e-mail ou le mot de passe d'un compte existant, ce qui crée l'espace
 d'une adresse inconnue, sans formulaire par Google, par le lien envoyé par e-mail sinon ; lancer
@@ -86,9 +86,11 @@ l'extrait du code que la suite compile, ce qu'on paie et une FAQ, puis mène à 
 développeurs. Le menu « Solutions » de l'en-tête (refait le 2026-11-18) s'ouvre sur trois entrées, chacune dépliant
 sa liste dans un panneau à droite, au clic ou au survol : Fonctionnalités (les six pages, qui ont quitté le premier
 niveau), Secteurs (les secteurs en ligne, puis « SaaS et app builders », dont la page liste les cas) et Intégrations
-(Boutiques Shopify, Deep HubSpot integration). « Ressources » s'ouvre sur la documentation développeurs (doc de l'API,
-doc MCP, plugin, SDK, contrat OpenAPI), puis l'aide, les guides d'intégration, le centre de confiance et le blog ;
-« Développeurs » devient « Avec votre IA ». Au téléphone, chaque niveau se déplie dans le burger. Les anciennes pages
+(Boutiques Shopify, Deep HubSpot integration). « Ressources » (réorganisé le 2026-12-16) s'ouvre sur trois entrées qui
+mènent chacune, au clic, à leur page en cartes et déplient leur liste au survol : Documentation développeurs
+(`/developpeurs/` : doc de l'API, doc MCP, plugin, SDK, contrat OpenAPI, API WhatsApp Business, puis « Construire avec
+votre IA »), Outils gratuits (`/outils/`) et Guides (`/guides/`). Sous une barre : « Comment utiliser Messaging Me »
+(l'aide), le centre de confiance et le blog. « Avec votre IA » mène à `/buildwithyourai/`. Au téléphone, chaque niveau se déplie dans le burger. Les anciennes pages
 « Industries » restent en ligne, hors du menu.
 
 ✅ **La vitrine a sa première page de secteur, Transport et mobilités** (2026-10-20, maquette de Julien) :
@@ -150,7 +152,8 @@ traduction prend désormais la version `-en` d'une image rangée dans un sous-do
 réception y est annoncé avant d'exister (décision de Julien, « on anticipe ») : `todo.md` le suit. Pas de carte sur
 l'accueil, dont la grille garde six fonctionnalités.
 
-✅ **La vitrine a ses outils gratuits** (2026-12-15), dans la cascade « Outils gratuits » de Ressources, en français et en
+✅ **La vitrine a ses outils gratuits** (2026-12-15), dans la cascade « Outils gratuits » de Ressources et sur leur page
+`/outils/` (`/en/tools/`, 2026-12-16), en français et en
 anglais, sans inscription et calculés dans le navigateur. Le générateur de lien WhatsApp (`/outils/lien-whatsapp/`) donne
 le lien wa.me d'un numéro avec un message déjà écrit, son QR code en PNG ou SVG et le code d'une bulle à coller sur un
 site, au choix de six icônes, avec la mention « Propulsé par Messaging Me » qui ramène à l'outil ; deux pages le

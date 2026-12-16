@@ -6,6 +6,28 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-16 : le menu Ressources réorganisé, ses carrefours, et « Avec votre IA » sur /buildwithyourai/
+
+Demande de Julien. Trois commits de vitrine, poussés le même jour :
+
+- `d05a5caae` : `/developpeurs/` devient le carrefour de la doc (cartes : doc de l'API, doc MCP, plugin, SDK, contrat
+  OpenAPI, API WhatsApp Business, puis « Construire avec votre IA ») ; l'ancienne page « Avec votre IA » passe sur
+  `/buildwithyourai/` (et `/en/buildwithyourai/`), avec elle le gabarit de `cas.ts` ; environ 250 pages repointées par un
+  remplacement d'adresse fait AVANT la création du carrefour, sinon il aurait réécrit les liens du carrefour lui-même. Les
+  pages pas à pas restent sous `/developpeurs/<page>/` (référencées). Ressources : Documentation développeurs, Outils
+  gratuits, Guides, une barre, puis « Comment utiliser Messaging Me » (l'aide renommée, le pied de page garde « Aide »),
+  le centre de confiance et le blog.
+- `93b9ea1a2` : un clic sur ces trois entrées ouvre leur page (`data-page`, `site/site.js`), au bureau et dans le burger,
+  le survol déplie toujours la cascade au bureau ; une une sans visuel (`.f-une`, `.confiance-une`, `.f-une-large`)
+  prend toute la largeur, titre et chapeau compris.
+- Le carrefour des outils, d'abord publié sur `/outilsgratuits/` et `/en/free-tools/`, est passé sur `/outils/` et
+  `/en/tools/` (là où vivent les outils), les deux anciennes adresses en 301 dans `site/vercel.json`.
+
+Chaque push a dû attendre la CI d'un pair, et deux fois origin avait bougé (un guide « Serveur MCP » touchait aussi
+l'en-tête et `anglais.ts`) : un script d'arrière-plan a rejoué le lot sur la nouvelle tête (patch des sources,
+régénération, tests de la vitrine, contrôle de la liste des fichiers) avant de pousser. Vérifié en ligne : les adresses
+répondent 200, le style, le script et le menu publiés portent le changement.
+
 ## 2026-12-16 : parité des deux CSM, lots 0 et 1 en production, mesurés au banc de la console
 
 Le CSM de la console doit aider au moins aussi bien que celui de Claude Code, et montrer ce qu'il fait (spec
