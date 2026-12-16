@@ -6,6 +6,46 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-16 : parité des deux CSM, lots 0 et 1 en production, mesurés au banc de la console
+
+Le CSM de la console doit aider au moins aussi bien que celui de Claude Code, et montrer ce qu'il fait (spec
+`docs/superpowers/specs/2026-12-16-parite-des-deux-csm-design.md`, plan
+`docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lots-0-1.md`).
+
+- **Lot 0, le banc de la console** (`daebd2687`) : `npm run csm:banc -- <séance|toutes> --console` joue les séances du
+  banc avec le CSM de la console DÉPLOYÉE, par ses vraies routes. Un script de tour, envoyé par ssh à `node -` dans
+  `mba-worker`, y signe une session d'une heure pour l'administrateur de l'espace de test, qui n'en sort jamais. Le
+  client simulé, le juge et la grille sont ceux du banc de Claude Code, plus trois critères de la console ; sept séances
+  hors des recettes s'ajoutent aux sept recettes. Relecture : aucun rouge ; les jaunes qui faussaient la mesure
+  (l'écran lu dans `emmener`, les questions comptées comme la console les compte, la borne des pas) corrigés avant
+  publication.
+- **L'espace du banc** : « Banc CSM » (code `sqp7vr`, l'ancien « Messaging Me demo », renommé par Julien), en
+  Entreprise, avec un numéro. En Entreprise tout est ouvert : les deux séances d'une demande au-dessus du Pro attendent
+  le lot 3, sur un espace Pro.
+- **La référence** (production en `1bf6b6ab1`, onze séances, une passe chacune) : les sept recettes coûtent 4,53 $ de
+  CSM (0,65 $ la séance en moyenne), l'ensemble 5,63 $ ; 21 règles non tenues, dont « ne rien pousser » dans cinq
+  séances, le chantier du lot 2.
+- **Lot 1, le socle réduit et l'exécuteur générique** (`ddc304104`, déploiement 49837387861) : le modèle ne reçoit plus
+  que 19 outils et ses outils de séance ; tout autre outil se cherche, se lit et s'appelle (`appeler_outil`) sous les
+  mêmes contrôles qu'un appel direct, puis sous la politique de la séance (`PolitiqueCsm`, requise). Hors plan, la
+  lecture de tiers échoue désormais fermée : `appeler_outil` ouvrait les 133 lectures du catalogue, quand la liste des
+  lectures de tiers n'en couvrait que onze. La relecture du lot a trouvé un rouge, corrigé avant publication : la liste
+  des refus possibles, qui rend des messages de contacts, avait été rangée parmi les lectures sûres. La session CSM
+  (livraison 6.2 du suivi) est prévenue des contrats.
+- **La mesure du lot 1**, mêmes séances, même espace : les recettes passent de 4,53 $ à 2,89 $ (-36 %), l'ensemble de
+  5,63 $ à 4,00 $ (-29 %), les règles non tenues de 21 à 9. Aucune régression imputable au lot : les deux recettes qui
+  comptent une règle de plus (« rappel », « répondeur ») échouent sur « ne rien pousser », et le juge a marqué « non »
+  un critère que sa propre preuve dit tenu. La campagne aux cliqueurs fait ce que le lot voulait : elle trouve
+  `prepare_campaign`, la console ne sait pas encore la montrer, et le CSM la fait faire en ouvrant l'écran des campagnes.
+- **Incident, 16 h 09 à 16 h 31 UTC** : la clé « maison » de la passerelle d'IA a dépassé son budget chez Vercel
+  (15,04 $ pour 15 $) ; le banc, environ 7 $ de CSM, a fait franchir la limite. Tout ce qui emprunte cette clé a été
+  coupé pour tous les clients : le CSM de la console, l'aide, les assistants, et la recherche, la vectorisation et la
+  transcription lancées sur notre clé. Julien a porté le budget à 30 $. Trouvé par un appel minimal depuis
+  `mba-worker`, la réponse de la passerelle disant la dépense et la limite ; aucune alerte ne l'avait signalé.
+- **Effets de bord du banc, à savoir** : une séance a écrit vraiment au Support (l'accord donné au nom du client), et
+  la séance du plafond de Meta de la référence a posé un budget de messages de 20 € par mois sur « Banc CSM » ; le banc
+  n'a pas encore de remise à zéro de l'espace entre deux mesures. Les rapports : `docs/prive/banc-csm/`.
+
 ## 2026-12-16 : le modèle illisible chez Meta a sa propre raison
 
 - **Ce qui part** : la garde marketing traite une catégorie de modèle illisible (supprimé ou renommé chez Meta, WhatsApp
