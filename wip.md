@@ -47,8 +47,9 @@ du pilote : le banc rejouable, puis une seconde source d'agenda.
 Le lot 6, le suivi après séance (plan `docs/superpowers/plans/2026-12-16-csm-lot6-suivi-apres-seance.md`, sept décisions de
 Julien des 15 et 16 décembre) : la livraison 6.1, le contrôle sans IA de J+1 et J+7 écrit dans `csm_suivis` (migration
 0359), est en production depuis le 2026-12-16 (run 49766592493, migration relue en base) ; rien n'est encore envoyé ni
-proposé. Son essai : relire le lendemain les constats écrits en production. Restent la 6.2 (la correction préparée par
-le CSM, sur la page du oui) et la 6.3 (l'e-mail à l'administrateur).
+proposé. Son essai : relire le lendemain les constats écrits en production (la première passe, 10 constats J+7, est
+sans défaut). La 6.2 (la correction préparée par le CSM, sur la page du oui) et la 6.3 (l'e-mail à l'administrateur)
+attendent le lot 1 de la parité des deux CSM (décision de Julien du 2026-12-16), qui refond le moteur qu'elles réutilisent.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 

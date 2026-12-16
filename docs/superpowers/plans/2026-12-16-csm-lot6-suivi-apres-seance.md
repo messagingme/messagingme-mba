@@ -71,6 +71,14 @@ deux fois le même défaut.
    défaut en clair, le lien de la page du oui et sa validité de 24 heures, ou, sans correction, ce qu'il reste à faire
    dans la console. Une occasion par mise en ligne et par jalon.
 
+## L'ordre, décidé par Julien le 2026-12-16
+
+La 6.1 est en production (run 49766592493). La 6.2 et la 6.3 attendent le lot 1 du chantier « parité des deux CSM »
+(`docs/superpowers/specs/2026-12-16-parite-des-deux-csm-design.md`), qui refond le moteur du CSM de la console que la séance
+de suivi réutilise. Sa spec garde, § Coordination, ce dont la 6.2 dépend : les contrats de `unPas`, `ecrireMessage` et
+`SeanceCsmStore`, l'état `a_accorder` du fil, et `propose_go_live` dans le socle (« jamais une écriture sans son écran » ne
+vaut que pour une séance où une personne regarde la console). En attendant, la 6.1 écrit ses constats sans rien envoyer.
+
 ## Méthode de livraison
 
 En direct, puis une relecture indépendante du diff de chaque livraison, car le lot emprunte des chemins de production
