@@ -1,5 +1,14 @@
 # todo.md : backlog
 
+## Offre Solo : les jaunes de la relecture du lot 2 (2026-12-16)
+
+- Les retours `?solo=abandon` et `?descente=programmee` (lien de Claude) ne se disent pas sur la page Offre.
+- Un Solo dont les prix Solo seraient retirés perd « Passer en Pro » : la montée devrait dépendre de `prixPro`.
+- Les textes de la montée et de la descente portent « 3 utilisateurs » et « 30 jours d'historique » en dur : les lire dans
+  la grille.
+- Une Free déjà à 100 % de ses contacts qui passe en Solo au-dessus de 250 ne reçoit pas l'alerte Solo (la famille de
+  seuils « contacts » est partagée).
+
 ## Budget mensuel des messages WhatsApp : après la livraison des lots 1 à 4 (plan du 2026-12-15)
 
 - Lot 5, la console : le bloc de la page Offre (Free comprise), l'annonce « environ N destinataires sur M » au lancement

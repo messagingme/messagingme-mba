@@ -47,6 +47,24 @@
   `ef8b14487`, fiches d'aide rechargées par le workflow (424 lignes, 0 retirée), aucune ligne encore écrite. Son essai
   réel est le 385.
 
+## 2026-12-16 : l'offre Solo, lot 2, la page Offre et les e-mails du Solo (`483a51145`), toujours pas en vente
+
+- **Ce qui part** : la page Offre vend le Solo à une Free, fait monter un Solo au Pro (au prorata, confirmé) et descendre un
+  Pro au Solo à l'échéance ; la carte de l'abonnement nomme le Solo et dit la descente, avec « Garder le Pro » ; un Solo voit
+  la carte de son numéro payé à part. Six e-mails du Solo (paiement refusé, modèles et contacts à 80 et 100 %, contacts
+  dépassés), en deux langues. Rien ne change pour une vraie Free tant que `prixSolo` est vide.
+- **Ce que les captures ont montré, que les tests ne voyaient pas** : la carte disait « Votre abonnement Pro, 49 € » à un
+  Solo, et « repasse en formule Free » à un Pro en descente. Les 47 e2e de la page étaient verts avant la correction.
+- **Ce que la relecture de la carte a fait trouver** : un défaut du lot 1a sans victime. `suiteDuNumero`, `aAnnoncer`,
+  `rendreLeNumero` et la couverture du numéro prenaient tout abonnement d'offre vivant : un Solo avec un numéro aurait reçu
+  l'e-mail « votre numéro passera à 3,50 € ». Filtre `formule = 'pro'`, test d'intégration vu rouge au banc PGlite sur
+  chacune des trois mutations.
+- **Le rouge de la relecture indépendante** : la descente annonçait le prix mensuel du Solo même à un Pro annuel, alors que le
+  Solo créé garde la période du Pro (150 € d'un coup). L'écran dit le prix de SA période, e2e du Pro annuel ajouté.
+- **Les preuves** : 49 e2e de la page Offre, 1 493 tests de la console, suite racine verte (deux tests lents rejoués seuls),
+  auto-attaque sans trouvaille. Poussé après la CI verte d'un pair ; l'API n'est pas redéployée par ce lot (deux commits
+  d'autres sessions la précèdent, non déployés) : sa partie serveur part avec le déploiement suivant.
+
 ## 2026-12-16 : l'offre Solo, lot 1b, monter et descendre entre Solo et Pro (migration 0361), toujours pas en vente
 
 - **Ce qui part** : la montée du Solo au Pro, tout de suite, au prorata, sur le même abonnement (appliquée seulement si la
