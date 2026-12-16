@@ -40,6 +40,8 @@ const SQL_TOUS_RAYONS: Record<string, string> = {
   'src/demarrage/store.pg.ts': 'la checklist « Bien démarrer » : un scénario publié de n’importe quel rayon (Shopify, HubSpot) coche l’étape',
   // Lot 0 du CSM virtuel : l'onglet « Activation » de /ops mesure jusqu'où va un espace, quel que soit le rayon.
   'src/ops/activation.pg.ts': 'l’activation d’un espace dans /ops : un scénario publié de n’importe quel rayon compte, comme pour « Bien démarrer »',
+  // Lot 6 du CSM, livraison 6.1 : le contrôle relit le scénario qu'une mise en ligne a publié, par son identifiant.
+  'src/csm/suivi/suivis.pg.ts': 'les appels des blocs « Appel API » du scénario qu’une mise en ligne a publié, par identifiant : le suivi après séance le contrôle quel que soit son rayon',
 };
 
 /** Les lectures par identifiant qui voient tous les rayons, et pourquoi (fichier → raison). */

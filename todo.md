@@ -40,6 +40,18 @@
   une route documentée de plus le rend rouge, et seulement en CI (vécu le 2026-12-15, `sends` de 3 à 5). Le dériver des
   routes que chaque page documente.
 
+## 🟡 CSM lot 6, livraison 6.1 (le contrôle du suivi après séance) : ce qu'il ne voit pas (2026-12-16)
+
+La relecture n'a trouvé aucun rouge ; ses jaunes sont réglés dans la livraison. Restent les limites écrites au plan
+(`docs/superpowers/plans/2026-12-16-csm-lot6-suivi-apres-seance.md`), à reprendre si un essai réel en montre le besoin :
+- **Le départ refusé d'une automation ordinaire** (`src/automation/runner.ts`, « scénario non démarré pour … ») n'est
+  écrit qu'au journal du conteneur : ni la console ni le suivi ne le voient. Julien avait rangé « automations non
+  parties » parmi les défauts (décision 6) ; seule la relance Calendly a son journal. Le consigner en base change aussi
+  le journal des erreurs de la console (une ligne par message pour un fil tenu par un opérateur) : à cadrer.
+- L'échec de livraison asynchrone d'un message de scénario (webhook de statut) n'est rattaché à aucun scénario.
+- Les blocs e-mail et Google Sheets, et les gestes `publication_mba`, `publication_formulaire`, `configuration_webhook`,
+  `configuration_connecteur`, n'ont pas d'objet suivi.
+
 ## 🟡 Le parcours de connexion disséqué : ce que les relectures ont laissé (2026-12-15, aucun rouge)
 
 - **Le volume des étapes de la page** (`POST /embedded-signup/etape`) n'est borné que par le plafond par utilisateur

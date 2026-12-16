@@ -141,6 +141,8 @@ export const TACHES_PAR_ROLE: Record<string, Appartenance> = {
   'automations-avant-date': 'principal',
   // La relance des invités Calendly qui n'ont pas réservé (pilote Calendly du CSM, lot A), au pas du rappel de date.
   'calendly-relances': 'principal',
+  // Le suivi après séance du CSM (lot 6) : le contrôle de J+1 et de J+7 des mises en ligne faites, une seule copie.
+  'csm-suivis': 'principal',
   'campagnes-gelees': 'principal',
   'campagnes-programmees': 'principal',
   'campagnes-reprise-plafond': 'principal',

@@ -3,6 +3,8 @@ import { config } from './config';
 import { PgBossQueue } from './queue/pgboss';
 import { pool, mesureAttentePool } from './db/pool';
 import { PgSeanceCsmStore } from './csm/console/seance-store.pg';
+import { runSuiviSweep, SUIVI_INTERVALLE_MS } from './csm/suivi/controle';
+import { PgSuivisCsm } from './csm/suivi/suivis.pg';
 import { PgAudiencesPubStore } from './pubs/audiences.pg';
 import { creerTravailAudience } from './pubs/audience-poussee';
 import { creerEntretienAudiences } from './pubs/audience-entretien';
@@ -2513,6 +2515,24 @@ export async function demarrerWorker(): Promise<void> {
     if (b.publiees + b.ignorees + b.suspendues + b.abandonnees > 0) console.log(`calendly-relance : ${b.publiees} publiée(s), ${b.ignorees} écartée(s), ${b.suspendues} suspendue(s), ${b.abandonnees} abandonnée(s)`);
   };
   taches.programmer('calendly-relances', config.AUTOMATION_DATE_SWEEP_INTERVAL_MS, relanceSweep, { immediat: true, enEchec: echecDeBalayage('calendly-relances', 'sweeper:calendly-relances') });
+
+  /**
+   * Le suivi après séance (CSM virtuel, lot 6, livraison 6.1, `src/csm/suivi/controle.ts`) : à J+1 puis à J+7 d'une mise en
+   * ligne faite par la page du oui, le contrôle sans IA de ce qu'elle a mis en ligne, écrit dans `csm_suivis`. Rien n'est
+   * envoyé ni proposé ici. Les magasins entiers (leurs méthodes lisent `this.pool`).
+   */
+  const suivisCsm = new PgSuivisCsm(pool);
+  const suiviSweep = async (): Promise<void> => {
+    const b = await runSuiviSweep({
+      magasin: suivisCsm,
+      miseEnLigne: (tenantId, id) => misesEnLigne.lire(tenantId, id),
+      // eslint-disable-next-line no-console
+      log: (m) => console.warn(m),
+    });
+    // eslint-disable-next-line no-console
+    if (b.controles > 0) console.log(`csm-suivis : ${b.controles} contrôle(s), ${b.aCorriger} à corriger`);
+  };
+  taches.programmer('csm-suivis', SUIVI_INTERVALLE_MS, suiviSweep, { enEchec: echecDeBalayage('csm-suivis', 'sweeper:csm-suivis') });
 
   /**
    * Le risque de désengagement, une fois par nuit et par espace : la tâche passe tous les quarts d'heure et

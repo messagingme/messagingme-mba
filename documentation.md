@@ -8566,6 +8566,40 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   chemin, 500 caractères au plus) sert au démarrage (une adresse invalide est ignorée et dite au journal,
   `csm_lien_rendez_vous_ignore`, jamais un refus de démarrer : `tests/config-guards.test.ts`), au pas et au panneau.
 
+### Le suivi après séance (lot 6 du CSM virtuel)
+
+À J+1 puis à J+7 de chaque mise en ligne faite par la page du oui (`mises_en_ligne` à l'état `faite`, depuis le CSM de la
+console comme depuis Claude), la minuterie `csm-suivis` du worker (rôle `principal`, toutes les 15 minutes) contrôle
+SANS IA ce qu'elle a mis en ligne et écrit le constat dans `csm_suivis` (migration 0359) : une ligne par mise en ligne et
+par jalon, la clé unique `csm_suivis_un_par_jalon` servant de réclamation, `sans_defaut`, `a_corriger` avec ses défauts,
+ou `non_controle` quand le contrôle a échoué (terminal : il est dit une fois, jamais rejoué à chaque passe). Un jalon se
+contrôle au plus deux jours après sa date (`RATTRAPAGE_MS`). Rien n'est envoyé ni proposé à ce stade. Plan :
+`docs/superpowers/plans/2026-12-16-csm-lot6-suivi-apres-seance.md`.
+
+- **Les objets suivis** (`objetsDeLaMiseEnLigne`, `src/csm/suivi/controle.ts`) : le scénario publié, restauré, lancé
+  par une automation ou par le répondeur ; l'agent du répondeur ; la campagne ; la relance Calendly d'une automation
+  `calendly_sans_rdv`.
+- **Les défauts** : les échecs consignés du scénario (`workflow_advance_failures`, comptés par texte, jugés contre les
+  contacts à qui il a envoyé au moins un message, `workflow_node_events`), les appels de ses blocs « Appel API »
+  (`agent_tool_calls` source `scenario`, par le libellé des requêtes du graphe PUBLIÉ), les échecs de la campagne par
+  code, les outils de l'agent sur ses sessions, les relances suspendues ou abandonnées pour une cause que le client
+  corrige (`MOTIFS_DE_RELANCE_A_CORRIGER` : jeton refusé, abonnement inactif, aucun compte). 🔴 **Une seule règle**
+  (`estUnDefaut`) : un groupe d'échecs est un défaut quand il revient (au moins 2) et pèse au moins un dixième de ce qui a
+  été tenté ; un échec seul n'en est jamais un, même sans réussite à côté. La correction coûtera une séance au client.
+- **Ce qui n'en est pas**, listes fermées : `REFUS_NORMAUX` (un réglage de l'espace ou de son offre : ligne de crédit,
+  budget, place, budget d'une campagne, numéro délié ou suspendu, limite d'offre, espace sans numéro, et le texte commun du
+  bloc « Envoyer au MBA », où un STOP se mêle à un refus de Meta), `PANNES_PASSAGERES` (une coupure de la base, un 5xx de
+  Meta) et `CODES_META_NORMAUX` (la vie normale d'un envoi ou du compte chez Meta). Les textes viennent de leur source par
+  import ; les trois écrits en dur sont tenus contre leur source par `tests/csm-suivi.test.ts`. Un appel en `refuse`
+  ne compte pas : le journal l'écrit à l'ouverture de chaque appel, et les gardes de l'agent refusent à dessein. Une
+  relance `non_partie` est le filtrage normal du lanceur. Un scénario sans passage n'est pas un défaut.
+- 🔴 **Aucune donnée de contact** dans un constat : ni numéro ni adresse (`sansDonneeDeContact`), ni le texte de réponse
+  d'un tiers. La table n'a donc rien pour la purge RGPD ; elle s'efface avec la mise en ligne et avec l'espace.
+- **Ce qu'elle ne voit pas** : l'échec de livraison asynchrone d'un message de scénario, les blocs e-mail et Google Sheets,
+  le départ refusé d'une automation ordinaire (écrit seulement au journal du conteneur), les gestes `publication_mba`,
+  `publication_formulaire`, `configuration_webhook` et `configuration_connecteur` ; une requête partagée par deux
+  scénarios compte pour les deux.
+
 ---
 
 ## 10. Exploitation
