@@ -3704,6 +3704,10 @@ base ; les appelants ne refont ni ces défauts ni cette compatibilité.
   `payload->>'from'` (entrant) ou `payload->>'recipient_id'` (statut), dans les numéros de l'espace. Elle n'atteint
   ni les échos (la personne y est dans `message.to`) ni les bascules (dans `sender.phone_number`), laissés à la
   rétention. La suppression d'un espace (§ 10) ne touche pas la table, délibérément.
+  🔴 **Un entrant perdu se rejoue par les seuls écrivains, jamais par la file `webhook`** : la fiche
+  (`upsertFromInbound`), le message (`recordInbound`), puis la date d'origine de Meta remise au message, au fil et à la
+  fiche (la fenêtre de 24 h se lit sur le dernier entrant). Rejouer le job écrit l'événement « déjà vu », mais
+  `processTriggers` (`new_contact`, mots-clés) ne lit pas ce drapeau : une automation partirait des jours plus tard.
 - `workflow_advance_failures` (0108) : le journal des échecs de scénario, lu dans Sécurité > Journal des erreurs
   (origine `scenario`), seul domicile de ces échecs. Il porte le numéro tel que l'exécuteur le tient (`waId` : chiffres
   nus, ou BSUID), que la lecture rattache à la fiche par `matchWaIdPredicat`. ⚠️ **Purgé** : balayage du worker sur

@@ -6,6 +6,25 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-16 : le contact qui masque son numéro, lisible par l'API, l'aide et la FAQ
+
+Suite du correctif BSUID de la veille (ticket p1xel, qui lit ses conversations par l'API).
+
+- **API** (`881dedcd7`) : `GET /v1/conversations` et la lecture d'une conversation rendent `contact.bsuid`, nul ou
+  « TR.… », à côté de `contact.phone` ; contrat du SDK et doc Markdown régénérés, un cas d'intégration. Essai réel en
+  production sur p1xel : `phone` nul, `bsuid` rendu.
+- **Aide** : « Quand un client cache son numéro » dans la fiche publique « Répondre dans l'Inbox », FR et EN ;
+  **FAQ du plugin** : « Un contact apparaît sans numéro de téléphone », plugin v0.3.133 publié (avec la question du
+  budget d'un pair). Les pages d'aide de la vitrine embarquent la FAQ : générer la FAQ AVANT les pages, sinon 120 pages
+  périmées et `tests/vitrine-aide.test.ts` rouge.
+- **Fait dans une copie à jour** (dossier partagé en retard de 29 commits, `zod` 4.4.3 au lieu de 4.6.7 dans son
+  `node_modules`, qui écrivait `anyOf` dans le contrat du SDK) : `npm ci` propre à la copie, lot remonté sur la tête
+  après deux commits d'un pair, générateurs rejoués deux fois jusqu'à stabilité.
+- **Déploiement** : le run épinglé sur `881dedcd7` est resté « queued » 12 h, `deployer` sans machine, aucune
+  approbation enregistrée ; annulé (rien n'était parti), remplacé par UN run sur `1bbed86e4` qui emportait aussi le
+  lot budget d'un pair (son accord écrit), approuvé et réussi. Une relecture indépendante, aucun rouge ; les jaunes
+  (événements sortants sans `bsuid`, SDK publié à monter) au `todo.md`.
+
 ## 2026-12-15 : la page « Inbox partagée » de la vitrine, ses groupes et ses captures anglaises
 
 - **La page** (`333123326`) : `/fonctionnalites/inbox-partagee/`, jumelle `/en/features/shared-inbox/`, septième entrée du
