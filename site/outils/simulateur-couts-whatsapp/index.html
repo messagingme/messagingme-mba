@@ -371,12 +371,17 @@
         <input id="c-numeros" data-o="numeros" type="number" inputmode="numeric" min="1" max="1000" step="1" value="1">
         <small>Chaque numéro reçoit 1&nbsp;000&nbsp;réponses offertes par mois.</small>
       </div>
+      <fieldset class="simu-devise large">
+        <legend>Devise</legend>
+        <label><input type="radio" name="c-devise" value="EUR" checked><span>€ Euro</span></label>
+        <label><input type="radio" name="c-devise" value="USD"><span>$ Dollar</span></label>
+      </fieldset>
       <label class="simu-case large" data-o="bloc-auth-intl" hidden>
         <input type="checkbox" data-o="auth-intl">
         <span>Entreprise établie hors de ce pays&nbsp;: tarif d’authentification international de Meta</span>
       </label>
       <p class="outil-prive large"><svg class="ic" aria-hidden="true"><use href="#i-shield-check"/></svg><span>Grille de Meta en euros, tarif de base, en vigueur le&nbsp;<time data-o="date-grille"></time>.</span></p>
-      <p class="simu-taux large">Les dollars sont convertis au taux de référence de la BCE du <time data-o="taux-date"></time>&nbsp;: 1&nbsp;€ = <span data-o="taux-valeur"></span>&nbsp;$. Une indication&nbsp;: Meta facture dans la devise de votre compte.</p>
+      <p class="simu-taux large" data-o="taux" hidden>Les dollars sont convertis au taux de référence de la BCE du <time data-o="taux-date"></time>&nbsp;: 1&nbsp;€ = <span data-o="taux-valeur"></span>&nbsp;$. Une indication&nbsp;: Meta facture dans la devise de votre compte.</p>
       <p class="c-erreur large" data-o="erreur" role="alert" hidden>La grille de Meta n’a pas pu se charger. Rechargez la page.</p>
     </div>
 
@@ -408,7 +413,6 @@
       <div class="simu-total">
         <span>Total par mois</span>
         <strong data-o="total"></strong>
-        <span class="simu-usd" data-o="total-usd"></span>
         <small>Soit <span data-o="moyen"></span> par message en moyenne. Les messages que vos clients vous envoient ne sont jamais facturés.</small>
       </div>
     </div>
@@ -424,7 +428,7 @@
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>un code de connexion à usage unique est un message d’authentification&nbsp;;</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>vos réponses aux questions d’un client, dans les 24&nbsp;heures qui suivent son message, comptent parmi les réponses à vos clients.</li>
       </ul>
-      <p>Choisissez le pays de vos clients dans le simulateur pour voir le prix de chacune, en euros et en dollars.</p>
+      <p>Choisissez le pays de vos clients dans le simulateur pour voir le prix de chacune, en euros ou en dollars.</p>
     </div>
   </div>
 

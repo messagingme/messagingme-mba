@@ -46,7 +46,7 @@ describe('la copie de la grille de Meta', () => {
   });
 });
 
-// Les dollars (2026-12-16, demande de Julien) : affichés À CÔTÉ des euros, convertis au taux de la BCE, daté.
+// Les dollars (2026-12-16, demande de Julien) : un interrupteur € / $, l'euro par défaut, au taux de la BCE, daté.
 describe('la conversion en dollars', () => {
   it('a un taux plausible et une date', () => {
     expect(outils.USD_PAR_EUR.le).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -59,11 +59,11 @@ describe('la conversion en dollars', () => {
     expect(outils.enDevise(2_500_000, 'USD')).toBeCloseTo(2.5 * outils.USD_PAR_EUR.taux, 10);
   });
 
-  it.each([['site/outils/simulateur-couts-whatsapp/index.html'], ['site/en/tools/whatsapp-cost-calculator/index.html']])('%s montre les deux devises, sans bascule', (page) => {
+  it.each([['site/outils/simulateur-couts-whatsapp/index.html'], ['site/en/tools/whatsapp-cost-calculator/index.html']])('%s propose l’euro et le dollar, l’euro coché', (page) => {
     const html = lire(page);
-    expect(html).toContain('data-o="total-usd"');
+    expect([...html.matchAll(/name="c-devise" value="([A-Z]+)"/g)].map((m) => m[1])).toEqual(['EUR', 'USD']);
+    expect(html).toMatch(/name="c-devise" value="EUR" checked/);
     expect(html).toContain('data-o="taux-valeur"');
-    expect(html).not.toContain('data-o="devise"');
   });
 });
 

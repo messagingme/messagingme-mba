@@ -372,12 +372,17 @@
         <input id="c-numeros" data-o="numeros" type="number" inputmode="numeric" min="1" max="1000" step="1" value="1">
         <small>Each number gets 1,000 free replies a month.</small>
       </div>
+      <fieldset class="simu-devise large">
+        <legend>Currency</legend>
+        <label><input type="radio" name="c-devise" value="EUR" checked><span>€ Euro</span></label>
+        <label><input type="radio" name="c-devise" value="USD"><span>$ Dollar</span></label>
+      </fieldset>
       <label class="simu-case large" data-o="bloc-auth-intl" hidden>
         <input type="checkbox" data-o="auth-intl">
         <span>Business based outside this country: Meta’s international authentication rate</span>
       </label>
       <p class="outil-prive large"><svg class="ic" aria-hidden="true"><use href="#i-shield-check"/></svg><span>Meta’s euro rate card, base rate, effective&nbsp;<time data-o="date-grille"></time>.</span></p>
-      <p class="simu-taux large">Dollars are converted at the ECB reference rate of <time data-o="taux-date"></time>: €1 = $<span data-o="taux-valeur"></span>. An indication: Meta bills in your account’s currency.</p>
+      <p class="simu-taux large" data-o="taux" hidden>Dollars are converted at the ECB reference rate of <time data-o="taux-date"></time>: €1 = $<span data-o="taux-valeur"></span>. An indication: Meta bills in your account’s currency.</p>
       <p class="c-erreur large" data-o="erreur" role="alert" hidden>Meta’s rate card couldn’t load. Reload the page.</p>
     </div>
 
@@ -409,7 +414,6 @@
       <div class="simu-total">
         <span>Total per month</span>
         <strong data-o="total"></strong>
-        <span class="simu-usd" data-o="total-usd"></span>
         <small>That is <span data-o="moyen"></span> per message on average. Messages your customers send you are never billed.</small>
       </div>
     </div>
@@ -425,7 +429,7 @@
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>a one-time sign-in code is an authentication message;</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>your answers to a customer’s questions, within 24&nbsp;hours of their message, count as replies to your customers.</li>
       </ul>
-      <p>Choose your customers’ country in the calculator to see the price of each, in euros and in dollars.</p>
+      <p>Choose your customers’ country in the calculator to see the price of each, in euros or in dollars.</p>
     </div>
   </div>
 

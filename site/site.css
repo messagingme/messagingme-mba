@@ -2441,10 +2441,17 @@ html[data-ou="console"] .aide-une .appels .bouton-trait[data-voie="console"]{bac
 .simu-total{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 16px;margin-top:14px;padding-top:16px;border-top:2px solid var(--line)}
 .simu-total strong{font-size:2rem;font-variant-numeric:tabular-nums}
 .simu-total small{grid-column:1 / -1;color:var(--muted);font-size:.85rem}
-/* Les dollars, sous chaque montant en euros et à côté du total (conversion au taux de la BCE, une indication). */
-.simu-ligne .simu-usd{display:block;color:var(--muted);font-size:.78rem;font-weight:500}
-.simu-total .simu-usd{grid-column:2;justify-self:end;color:var(--muted);font-size:1.05rem;font-variant-numeric:tabular-nums}
+/* L'interrupteur € / $ du simulateur : deux boutons radio en pastille, l'euro par défaut. Les dollars sont convertis au
+   taux de la BCE, une indication que dit `.simu-taux`. */
+.simu-devise{display:inline-flex;width:fit-content;margin:0;padding:3px;border:1px solid var(--line);border-radius:999px;background:rgb(255 255 255 / .04)}
+.simu-devise legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.simu-devise label{position:relative;cursor:pointer}
+.simu-devise input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.simu-devise span{display:block;padding:7px 16px;border-radius:999px;font-size:.9rem;font-weight:600;color:var(--muted);transition:background .15s,color .15s}
+.simu-devise input:checked + span{background:#FFFFFF;color:#0B1033}
+.simu-devise input:focus-visible + span{box-shadow:0 0 0 3px rgb(51 171 254 / .45)}
 .simu-taux{margin:0;color:var(--muted);font-size:.85rem}
+.simu-taux[hidden]{display:none}
 @media (max-width:900px){.simu{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){
   .simu-entete{display:none}

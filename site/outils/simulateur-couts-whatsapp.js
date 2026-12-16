@@ -75,28 +75,21 @@
     var volumes = {};
     CATEGORIES.forEach(function (c) { volumes[c] = $('volume-' + c).value; });
     var r = calculer(prix, volumes, champNumeros.value, champIntl.checked && !blocIntl.hidden);
-    var eur = formatsDe('EUR'), usd = formatsDe('USD');
-    // Chaque prix et chaque coût en euros, et dessous en dollars : les deux à la fois, jamais l'un à la place de l'autre.
-    var deux = function (el, microEuros, cle) {
-      el.textContent = eur[cle].format(enDevise(microEuros, 'EUR'));
-      var d = document.createElement('small');
-      d.className = 'simu-usd';
-      d.textContent = usd[cle].format(enDevise(microEuros, 'USD'));
-      el.appendChild(d);
-    };
+    // L'interrupteur € / $ : tous les montants dans la devise choisie, l'euro par défaut.
+    var coche = racine.querySelector('input[name="c-devise"]:checked');
+    var devise = coche && coche.value === 'USD' ? 'USD' : 'EUR', f = formatsDe(devise);
+    $('taux').hidden = devise !== 'USD';
     CATEGORIES.forEach(function (c) {
       var l = r.lignes[c];
-      deux($('unitaire-' + c), l.unitaire, 'unitaire');
-      deux($('cout-' + c), l.cout, 'montant');
+      $('unitaire-' + c).textContent = f.unitaire.format(enDevise(l.unitaire, devise));
+      $('cout-' + c).textContent = f.montant.format(enDevise(l.cout, devise));
     });
     var offerts = r.lignes.service.offerts;
     $('offerts').hidden = offerts === 0;
     $('offerts-nombre').textContent = nombres.format(offerts);
-    $('total').textContent = eur.montant.format(enDevise(r.total, 'EUR'));
-    $('total-usd').textContent = usd.montant.format(enDevise(r.total, 'USD'));
+    $('total').textContent = f.montant.format(enDevise(r.total, devise));
     var messages = CATEGORIES.reduce(function (s, c) { return s + r.lignes[c].volume; }, 0);
-    var moyen = messages > 0 ? r.total / messages : 0;
-    $('moyen').textContent = eur.unitaire.format(enDevise(moyen, 'EUR')) + ' (' + usd.unitaire.format(enDevise(moyen, 'USD')) + ')';
+    $('moyen').textContent = f.unitaire.format(messages > 0 ? enDevise(r.total / messages, devise) : 0);
   }
 
   function remplirPays() {
