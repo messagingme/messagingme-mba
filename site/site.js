@@ -22,6 +22,12 @@
   // (Safari avant 17.2). À la souris, une entrée s'ouvre aussi au survol, après un arrêt : 150 ms quand rien n'est
   // ouvert, 400 ms quand une voisine l'est, car la souris qui part en diagonale vers le panneau ouvert traverse alors
   // la ligne voisine, et la déplier fermerait le panneau visé sous le pointeur (mesuré : 150 ms ne suffisaient pas).
+  // Une entrée qui a sa page (Documentation développeurs, Outils gratuits, Guides : `data-page`, Julien, 2026-12-16)
+  // mène à cette page au clic, au bureau comme dans le burger ; au bureau, le survol déplie toujours sa cascade.
+  // Sans script, l'entrée se déplie comme les autres.
+  document.querySelectorAll('details[data-page] > summary').forEach(function (s) {
+    s.addEventListener('click', function (e) { e.preventDefault(); window.location.href = s.parentNode.dataset.page; });
+  });
   document.querySelectorAll('details.menu-cascade').forEach(function (c) {
     var attente;
     var soeurs = function () { return [].filter.call(c.parentNode.children, function (s) { return s !== c && s.matches('details.menu-cascade'); }); };

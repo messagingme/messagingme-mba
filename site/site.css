@@ -571,7 +571,11 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 
 /* La une en largeur : le texte, puis un visuel large dessous (deux téléphones reliés, WhatsApp et RCS) */
 .f-une-large{display:grid;grid-template-columns:minmax(0,1fr);gap:40px;padding-top:40px;padding-bottom:104px}
-.f-une-large > div{max-width:720px}
+.f-une-large > div{max-width:none}
+/* Titre et chapeau sur toute la largeur (Julien, 2026-12-16) : une une sans visuel occupe les deux colonnes, et son chapeau
+   n'est plus bridé à 30em. Au téléphone, la une est déjà sur une colonne. */
+.f-une > div:only-child{grid-column:1/-1}
+.f-une > div:only-child .chapeau,.f-une-large .chapeau{max-width:none}
 .f-large{margin:0}
 .f-large img{display:block;width:100%;max-width:1040px;height:auto;margin:0 auto;filter:drop-shadow(0 40px 44px rgb(0 2 20 / .55))}
 @media (max-width:960px){.f-une-large{padding-top:24px;padding-bottom:80px}}
@@ -2104,6 +2108,8 @@ html[data-ou="console"] .aide-une .appels .bouton-trait[data-voie="console"]{bac
 .confiance-page [id]{scroll-margin-top:150px}
 .confiance-une{padding-bottom:48px}
 .confiance-une .chapeau{max-width:38em}
+.confiance-une > div:only-child{grid-column:1 / -1}
+.confiance-une > div:only-child .chapeau{max-width:none}
 .confiance-reperes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .confiance-reperes li{padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .confiance-reperes .confiance-ic{margin-bottom:14px}

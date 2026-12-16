@@ -64,7 +64,7 @@ export const piedVitrine = (langue: Langue): string => PIEDS[langue];
  */
 export function ouvrirGroupesActifs(entete: string): string {
   const aOuvrir: number[] = [];
-  for (const m of entete.matchAll(/<details class="burger-(?:sous-)?groupe">/g)) {
+  for (const m of entete.matchAll(/<details class="burger-(?:sous-)?groupe"[^>]*>/g)) {
     const balises = /<details\b|<\/details>/g;
     balises.lastIndex = m.index;
     let profondeur = 0;
