@@ -20,6 +20,8 @@ type Outils = {
   calculer(prix: PrixDuMarche, volumes: Record<string, number | string>, numeros: number | string, intl: boolean): { lignes: Record<string, Ligne>; total: number };
   marcheDuPays(g: GrilleVitrine, pays: string): string;
   SERVICE_OFFERT_PAR_NUMERO: number;
+  USD_PAR_EUR: { taux: number; le: string };
+  enDevise(microEuros: number, devise: string): number;
 };
 const module_ = { exports: {} as Outils };
 runInNewContext(lire('site/outils/simulateur-couts-whatsapp.js'), { module: module_ });
@@ -41,6 +43,27 @@ describe('la copie de la grille de Meta', () => {
         expect(Number.isInteger(prix[c]) && prix[c] >= 0, `${cle} ${c}`).toBe(true);
       }
     }
+  });
+});
+
+// Les dollars (2026-12-16, demande de Julien) : affichés À CÔTÉ des euros, convertis au taux de la BCE, daté.
+describe('la conversion en dollars', () => {
+  it('a un taux plausible et une date', () => {
+    expect(outils.USD_PAR_EUR.le).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(outils.USD_PAR_EUR.taux).toBeGreaterThan(0.8);
+    expect(outils.USD_PAR_EUR.taux).toBeLessThan(1.5);
+  });
+
+  it('convertit des micro-euros en euros et en dollars', () => {
+    expect(outils.enDevise(2_500_000, 'EUR')).toBe(2.5);
+    expect(outils.enDevise(2_500_000, 'USD')).toBeCloseTo(2.5 * outils.USD_PAR_EUR.taux, 10);
+  });
+
+  it.each([['site/outils/simulateur-couts-whatsapp/index.html'], ['site/en/tools/whatsapp-cost-calculator/index.html']])('%s montre les deux devises, sans bascule', (page) => {
+    const html = lire(page);
+    expect(html).toContain('data-o="total-usd"');
+    expect(html).toContain('data-o="taux-valeur"');
+    expect(html).not.toContain('data-o="devise"');
   });
 });
 

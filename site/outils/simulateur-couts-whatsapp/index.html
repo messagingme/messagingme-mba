@@ -376,6 +376,7 @@
         <span>Entreprise établie hors de ce pays&nbsp;: tarif d’authentification international de Meta</span>
       </label>
       <p class="outil-prive large"><svg class="ic" aria-hidden="true"><use href="#i-shield-check"/></svg><span>Grille de Meta en euros, tarif de base, en vigueur le&nbsp;<time data-o="date-grille"></time>.</span></p>
+      <p class="simu-taux large">Les dollars sont convertis au taux de référence de la BCE du <time data-o="taux-date"></time>&nbsp;: 1&nbsp;€ = <span data-o="taux-valeur"></span>&nbsp;$. Une indication&nbsp;: Meta facture dans la devise de votre compte.</p>
       <p class="c-erreur large" data-o="erreur" role="alert" hidden>La grille de Meta n’a pas pu se charger. Rechargez la page.</p>
     </div>
 
@@ -407,6 +408,7 @@
       <div class="simu-total">
         <span>Total par mois</span>
         <strong data-o="total"></strong>
+        <span class="simu-usd" data-o="total-usd"></span>
         <small>Soit <span data-o="moyen"></span> par message en moyenne. Les messages que vos clients vous envoient ne sont jamais facturés.</small>
       </div>
     </div>
@@ -414,14 +416,15 @@
 
   <div class="f-bloc">
     <div class="cadre">
-      <h2 class="f-titre">Ce que paie une boutique Shopify.</h2>
-      <p>Chaque message d’une boutique tombe dans une catégorie de Meta, et c’est la catégorie qui fixe le prix&nbsp;:</p>
+      <h2 class="f-titre">À quelle catégorie appartient chaque message.</h2>
+      <p>Chaque message que vous envoyez tombe dans une catégorie de Meta, et c’est la catégorie qui fixe le prix&nbsp;:</p>
       <ul class="confiance-liste">
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>la confirmation de commande et l’avis d’expédition sont des messages utility&nbsp;;</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>la relance d’un panier abandonné est un message marketing&nbsp;;</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>une confirmation de rendez-vous, un suivi de commande, une alerte sur un compte ou un dossier sont des messages utility&nbsp;;</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>une promotion, une relance, une invitation ou une nouveauté sont des messages marketing&nbsp;;</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>un code de connexion à usage unique est un message d’authentification&nbsp;;</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>vos réponses aux questions d’un client, dans les 24&nbsp;heures qui suivent son message, comptent parmi les réponses à vos clients.</li>
       </ul>
-      <p>Choisissez le pays de vos clients dans le simulateur, Royaume-Uni compris, pour voir le prix de chacune.</p>
+      <p>Choisissez le pays de vos clients dans le simulateur pour voir le prix de chacune, en euros et en dollars.</p>
     </div>
   </div>
 

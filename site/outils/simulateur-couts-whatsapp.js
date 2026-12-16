@@ -8,6 +8,15 @@
 (function () {
   'use strict';
 
+  /**
+   * Le taux de conversion en dollars : le taux de référence de la BCE, daté, à rafraîchir avec la grille (chaque
+   * trimestre, `npm run vitrine:grille`). La conversion est une indication : Meta facture dans la devise du compte.
+   */
+  var USD_PAR_EUR = { taux: 1.0733, le: '2026-12-15' };
+
+  /** Un montant en micro-euros, en euros ou en dollars (`USD`), en unités de cette devise. */
+  function enDevise(microEuros, devise) { return microEuros / 1e6 * (devise === 'USD' ? USD_PAR_EUR.taux : 1); }
+
   /** Les réponses offertes par Meta, par numéro et par mois, avant que le service soit facturé. */
   var SERVICE_OFFERT_PAR_NUMERO = 1000;
   var CATEGORIES = ['marketing', 'utility', 'authentication', 'service'];
@@ -37,7 +46,8 @@
     return 'other';
   }
 
-  var outils = { calculer: calculer, marcheDuPays: marcheDuPays, SERVICE_OFFERT_PAR_NUMERO: SERVICE_OFFERT_PAR_NUMERO };
+  var outils = { calculer: calculer, marcheDuPays: marcheDuPays, SERVICE_OFFERT_PAR_NUMERO: SERVICE_OFFERT_PAR_NUMERO, USD_PAR_EUR: USD_PAR_EUR,
+    enDevise: enDevise };
   if (typeof module === 'object' && module.exports) { module.exports = outils; return; }
 
   // ---- La page ----------------------------------------------------------------------------------------------------
@@ -45,9 +55,15 @@
   if (!racine) return;
   var $ = function (nom) { return racine.querySelector('[data-o="' + nom + '"]'); };
   var langue = document.documentElement.lang || 'fr';
-  var euros = new Intl.NumberFormat(langue, { style: 'currency', currency: 'EUR' });
-  var unitaires = new Intl.NumberFormat(langue, { style: 'currency', currency: 'EUR', minimumFractionDigits: 4, maximumFractionDigits: 4 });
   var nombres = new Intl.NumberFormat(langue);
+  var formats = {};
+  /** Les deux formats d'une devise : le montant, et le prix unitaire à quatre décimales. */
+  function formatsDe(devise) {
+    return formats[devise] || (formats[devise] = {
+      montant: new Intl.NumberFormat(langue, { style: 'currency', currency: devise }),
+      unitaire: new Intl.NumberFormat(langue, { style: 'currency', currency: devise, minimumFractionDigits: 4, maximumFractionDigits: 4 }),
+    });
+  }
   var champPays = $('pays'), champNumeros = $('numeros'), champIntl = $('auth-intl'), blocIntl = $('bloc-auth-intl');
   var grille = null;
 
@@ -59,17 +75,28 @@
     var volumes = {};
     CATEGORIES.forEach(function (c) { volumes[c] = $('volume-' + c).value; });
     var r = calculer(prix, volumes, champNumeros.value, champIntl.checked && !blocIntl.hidden);
+    var eur = formatsDe('EUR'), usd = formatsDe('USD');
+    // Chaque prix et chaque coût en euros, et dessous en dollars : les deux à la fois, jamais l'un à la place de l'autre.
+    var deux = function (el, microEuros, cle) {
+      el.textContent = eur[cle].format(enDevise(microEuros, 'EUR'));
+      var d = document.createElement('small');
+      d.className = 'simu-usd';
+      d.textContent = usd[cle].format(enDevise(microEuros, 'USD'));
+      el.appendChild(d);
+    };
     CATEGORIES.forEach(function (c) {
       var l = r.lignes[c];
-      $('unitaire-' + c).textContent = unitaires.format(l.unitaire / 1e6);
-      $('cout-' + c).textContent = euros.format(l.cout / 1e6);
+      deux($('unitaire-' + c), l.unitaire, 'unitaire');
+      deux($('cout-' + c), l.cout, 'montant');
     });
     var offerts = r.lignes.service.offerts;
     $('offerts').hidden = offerts === 0;
     $('offerts-nombre').textContent = nombres.format(offerts);
-    $('total').textContent = euros.format(r.total / 1e6);
+    $('total').textContent = eur.montant.format(enDevise(r.total, 'EUR'));
+    $('total-usd').textContent = usd.montant.format(enDevise(r.total, 'USD'));
     var messages = CATEGORIES.reduce(function (s, c) { return s + r.lignes[c].volume; }, 0);
-    $('moyen').textContent = messages > 0 ? unitaires.format(r.total / messages / 1e6) : unitaires.format(0);
+    var moyen = messages > 0 ? r.total / messages : 0;
+    $('moyen').textContent = eur.unitaire.format(enDevise(moyen, 'EUR')) + ' (' + usd.unitaire.format(enDevise(moyen, 'USD')) + ')';
   }
 
   function remplirPays() {
@@ -94,6 +121,10 @@
     $('date-grille').textContent = langue === 'fr' ? date.replace(/^1 /, '1er ') : date;
     $('date-grille').setAttribute('datetime', g.enVigueurLe);
     remplirPays();
+    var dateTaux = new Intl.DateTimeFormat(langue, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(USD_PAR_EUR.le + 'T12:00:00Z'));
+    $('taux-date').textContent = dateTaux;
+    $('taux-date').setAttribute('datetime', USD_PAR_EUR.le);
+    $('taux-valeur').textContent = new Intl.NumberFormat(langue, { minimumFractionDigits: 4 }).format(USD_PAR_EUR.taux);
     racine.classList.remove('outil-attente');
     majour();
   }).catch(function () { $('erreur').hidden = false; });

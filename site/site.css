@@ -2441,6 +2441,10 @@ html[data-ou="console"] .aide-une .appels .bouton-trait[data-voie="console"]{bac
 .simu-total{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 16px;margin-top:14px;padding-top:16px;border-top:2px solid var(--line)}
 .simu-total strong{font-size:2rem;font-variant-numeric:tabular-nums}
 .simu-total small{grid-column:1 / -1;color:var(--muted);font-size:.85rem}
+/* Les dollars, sous chaque montant en euros et à côté du total (conversion au taux de la BCE, une indication). */
+.simu-ligne .simu-usd{display:block;color:var(--muted);font-size:.78rem;font-weight:500}
+.simu-total .simu-usd{grid-column:2;justify-self:end;color:var(--muted);font-size:1.05rem;font-variant-numeric:tabular-nums}
+.simu-taux{margin:0;color:var(--muted);font-size:.85rem}
 @media (max-width:900px){.simu{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){
   .simu-entete{display:none}

@@ -377,6 +377,7 @@
         <span>Business based outside this country: Meta’s international authentication rate</span>
       </label>
       <p class="outil-prive large"><svg class="ic" aria-hidden="true"><use href="#i-shield-check"/></svg><span>Meta’s euro rate card, base rate, effective&nbsp;<time data-o="date-grille"></time>.</span></p>
+      <p class="simu-taux large">Dollars are converted at the ECB reference rate of <time data-o="taux-date"></time>: €1 = $<span data-o="taux-valeur"></span>. An indication: Meta bills in your account’s currency.</p>
       <p class="c-erreur large" data-o="erreur" role="alert" hidden>Meta’s rate card couldn’t load. Reload the page.</p>
     </div>
 
@@ -408,6 +409,7 @@
       <div class="simu-total">
         <span>Total per month</span>
         <strong data-o="total"></strong>
+        <span class="simu-usd" data-o="total-usd"></span>
         <small>That is <span data-o="moyen"></span> per message on average. Messages your customers send you are never billed.</small>
       </div>
     </div>
@@ -415,14 +417,15 @@
 
   <div class="f-bloc">
     <div class="cadre">
-      <h2 class="f-titre">What a Shopify store pays.</h2>
-      <p>Each message a store sends falls into a Meta category, and the category sets the price:</p>
+      <h2 class="f-titre">Which category each message falls into.</h2>
+      <p>Each message you send falls into a Meta category, and the category sets the price:</p>
       <ul class="confiance-liste">
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>the order confirmation and the shipping update are utility messages;</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>the abandoned checkout reminder is a marketing message;</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>an appointment confirmation, an order update, an alert about an account or a file are utility messages;</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>a promotion, a reminder, an invitation or a product launch are marketing messages;</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>a one-time sign-in code is an authentication message;</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>your answers to a customer’s questions, within 24&nbsp;hours of their message, count as replies to your customers.</li>
       </ul>
-      <p>Choose your customers’ country in the calculator, the United Kingdom included, to see the price of each.</p>
+      <p>Choose your customers’ country in the calculator to see the price of each, in euros and in dollars.</p>
     </div>
   </div>
 
