@@ -1,6 +1,6 @@
 # todo.md : backlog
 
-## Offre Solo : les jaunes de la relecture du lot 2 (2026-12-16)
+## Offre Solo : les jaunes des relectures des lots 2 et 3 (2026-12-16)
 
 - Les retours `?solo=abandon` et `?descente=programmee` (lien de Claude) ne se disent pas sur la page Offre.
 - Un Solo dont les prix Solo seraient retirés perd « Passer en Pro » : la montée devrait dépendre de `prixPro`.
@@ -8,6 +8,9 @@
   la grille.
 - Une Free déjà à 100 % de ses contacts qui passe en Solo au-dessus de 250 ne reçoit pas l'alerte Solo (la famille de
   seuils « contacts » est partagée).
+- Lot 3 : sur `/buildwithyourai/`, quelques outils marqués « Solo » (assigner, étiqueter une conversation) parlent encore
+  d'équipe ; le Solo n'a qu'un utilisateur.
+- Lot 3 : la commission de 50 % du Solo sur l'IA n'est dite nulle part sur la vitrine ni dans l'aide.
 
 ## Budget mensuel des messages WhatsApp : après la livraison des lots 1 à 4 (plan du 2026-12-15)
 

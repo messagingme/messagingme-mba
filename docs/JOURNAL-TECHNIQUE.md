@@ -6,6 +6,28 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-16 : l'offre Solo EN VENTE partout, lot 3 (`4c85d96a6`, `8347b173d`)
+
+- **Les prix** : créés par Julien dans Stripe (15 € HT par mois, 150 € HT par an), posés par
+  `docs/prive/offre-solo/poser-prix-solo.cjs` dans le conteneur `mba-api` et le `.env.prod` des workers (sauvegarde
+  faite, mêmes 74 secrets, même image). `get_plan` en production rend `prixSolo` et `grille.solo` dès ce moment.
+- **Ce qui part** : la carte Solo de la page Tarifs (FR, EN, PT, cinq cartes, JSON-LD), « Tout ce que fait Solo » sur la
+  carte Pro, les cas d'usage et `/buildwithyourai/` qui disent « Solo ou Pro », la fiche d'aide « Choisir mon offre » et sa
+  traduction, la FAQ du plugin (0.3.135), la description de `get_plan`, l'ordre des offres des refus
+  (`offre-des-outils.ts`), une section du manuel et l'e-mail `annonce_solo` au catalogue (commercial, jamais envoyé seul).
+- **La CI** : rouge une fois sur `4c85d96a6` : le pilote portugais (`b7151f910`, poussé entre-temps) génère `/pt/precos/`
+  depuis la page française, et son dictionnaire n'avait pas la carte Solo. Corrigé par `8347b173d` (16 entrées PT, une ligne
+  de prix EN), verte. Leçon : une page française retouchée se régénère dans les TROIS langues.
+- **La relecture** : aucun rouge ; sept jaunes corrigés dans le lot, trois au backlog (le texte « équipe » de quelques outils
+  sur `/buildwithyourai/`, la commission de 50 % jamais dite, `csm/banc.ts` laissé à la session du CSM).
+- **En production** : run 49900792388 en `migration=aucune` sur `8347b173d` (approuvé par Julien), qui emporte aussi
+  `90da3ca52` (SAIR, PARAR et CANCELAR désabonnent). Sa construction a échoué six fois sur Docker Hub (429 puis 401) pendant
+  un incident Docker de GitHub, sans rien toucher en production, puis est passée à la relance. Santé 200, workers sur
+  `8347b173d`, `annonce_solo` dans l'image ; `get_plan` rend toujours `prixSolo`. Plugin 0.3.135 publié par le run
+  49920948551.
+- **Reste** : l'e-mail d'annonce aux 18 espaces Free (`docs/prive/offre-solo/annonce-solo.mts`, texte et liste relus par
+  Julien avant tout envoi) et l'essai réel 388.
+
 ## 2026-12-16 : la seconde source d'agenda du CSM, Google Agenda par Make, vérifiée par un essai réel
 
 - **Ce qui part** : l'étape 4 du brief du 2026-12-05 (rejouer le besoin « agenda » sur une deuxième source), sur les

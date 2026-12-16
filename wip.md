@@ -18,19 +18,16 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## L'OFFRE SOLO (LOTS 1A ET 1B EN PRODUCTION, LOT 2 POUSSÉ, PAS EN VENTE ; LOT 3 À FAIRE)
+## L'OFFRE SOLO (EN VENTE DEPUIS LE 2026-12-16 ; RESTENT L'ANNONCE AUX FREE ET L'ESSAI RÉEL)
 
-La console du Pro avec des limites proches de la Free, 15 € HT par mois (spec `docs/superpowers/specs/2026-12-16-offre-solo-design.md`,
-plan `docs/superpowers/plans/2026-12-16-offre-solo-lot-1.md`). Les lots 1a et 1b (le serveur : la grille, payer le Solo, la
-montée au Pro, la descente par résiliation puis Solo sur la carte, Claude) sont en production (récits au journal du
-2026-12-16). Le lot 2 (la page Offre et les six e-mails du Solo, `483a51145`) est poussé : la console est en ligne
-(invisible sans `prixSolo`), sa partie serveur part avec le prochain déploiement de l'API. Reste :
-- **lot 3** : les prix créés par Julien, la vitrine, la fiche d'aide, le plugin (la compétence du CSM annonce le Solo par un
-  choix explicite), l'e-mail aux espaces Free, puis l'essai réel (un vrai paiement Solo, la montée, la descente, le remboursement) ;
+La console du Pro avec des limites proches de la Free, 15 € HT par mois ou 150 € HT par an (spec
+`docs/superpowers/specs/2026-12-16-offre-solo-design.md`). Les lots 1a, 1b, 2 et 3 sont en production, récits au journal du
+2026-12-16 ; ce qu'elle fait est dans `features.md`. Reste :
+- **l'e-mail d'annonce** aux 18 espaces Free (`docs/prive/offre-solo/annonce-solo.mts`, à blanc par défaut, `--envoyer`
+  seulement après l'accord écrit de Julien sur le texte et la liste) ;
+- **l'essai réel 388** (un vrai paiement Solo, la montée, la descente, le remboursement) ;
 - à part : `PgAbonnementsOffreStore.finir` lit sa ligne d'avant par un CTE au `returning` (même défaut que celui corrigé
   dans `modifier`), une fin de Pro rejouée réalerte sans doute.
-- 🔴 Ne pas poser `STRIPE_PRIX_SOLO_MOIS` et `_AN` avant que l'API tourne sur `483a51145` ou après : sans elle, un Solo avec un
-  numéro fourni recevrait l'e-mail de la suite du numéro, et le Solo n'aurait pas ses propres e-mails.
 
 ## LE CSM VIRTUEL : LES ESSAIS RÉELS DES LOTS LIVRÉS ET LE PILOTE CALENDLY (EN COURS)
 
