@@ -6,6 +6,31 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-16 : le suivi après séance contrôle les mises en ligne à J+1 et J+7 (lot 6 du CSM, livraison 6.1, migration 0359)
+
+- **Ce qui part** : à J+1 puis à J+7 de chaque mise en ligne faite par la page du oui, la minuterie `csm-suivis` du worker
+  contrôle sans IA ce qu'elle a mis en ligne et écrit le constat dans `csm_suivis`. Rien n'est envoyé ni proposé : la
+  correction (6.2) et l'e-mail (6.3) liront cette table. Plan : `docs/superpowers/plans/2026-12-16-csm-lot6-suivi-apres-seance.md`.
+- **La relecture** (un relecteur indépendant) : aucun rouge. Ses jaunes, tous des faux défauts qui auraient coûté une séance
+  au client dès la 6.2, sont réglés avant de pousser : une relance `non_partie` (le filtrage normal du lanceur) ou
+  suspendue pour une cause passagère ; un appel en `refuse` (le journal l'écrit à l'ouverture de chaque appel) ; les refus
+  d'un réglage de l'espace absents de la liste fermée (budget d'une campagne, numéro délié ou suspendu, limite d'offre,
+  espace sans numéro, texte commun du bloc « Envoyer au MBA ») ; nos pannes passagères et les codes de compte de Meta ; un
+  échec seul compté comme un défaut quand rien n'avait réussi. Et trois autres : un bloc jugé contre tous les messages du
+  scénario (il l'est contre les contacts servis), un contrôle en échec rejoué toutes les 15 minutes pendant deux jours (il
+  s'écrit `non_controle`, terminal), deux lectures hors index (`session_id is null`, les sessions actives de l'agent).
+- **Les preuves** : 37 mutations unitaires et 26 sur le banc PGlite, toutes attrapées. Deux restées vertes en chemin ont
+  fait retirer une précaution sans effet (le point final d'un refus du crédit, que l'exécuteur remet) et renforcer le test
+  de l'agent. La suite complète a rattrapé deux inventaires : le code 130472, absent du catalogue des erreurs de Meta, est
+  retiré de la liste ; la lecture de `workflows` est déclarée dans l'inventaire des rayons. Reste rouge sous charge le test
+  lent `mcp-fiches-import` (au-delà de 5 s, vert seul), sans rapport avec le lot.
+- **En production** : commit `9066a11cc`, CI racine verte, run 49766592493 en `migration=avant`, lancé après une sonde en
+  lecture seule (la 0358 appliquée, aucune transaction longue, aucun verrou sur `tenants` ni `mises_en_ligne`, 84 mises en
+  ligne). Relu en base : les colonnes et leurs défauts, les contraintes sous leur nom, les deux suppressions en cascade, le
+  prédicat exact des deux index partiels, tous valides. Le vrai code en lecture seule : 9 jalons J+7 dus (9 ms), les trois
+  premiers sans objet suivi (formulaire publié, connecteur, formulaire retiré), donc sans défaut.
+- **Reste** : relire les constats écrits le lendemain (l'essai de la 6.1), puis la 6.2 et la 6.3.
+
 ## 2026-12-16 : le contact qui masque son numéro, lisible par l'API, l'aide et la FAQ
 
 Suite du correctif BSUID de la veille (ticket p1xel, qui lit ses conversations par l'API).
