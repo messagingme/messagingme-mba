@@ -1265,7 +1265,7 @@ export const PASSERELLES: readonly Passerelle[] = [
       + 'jusqu’à la réponse reste court.',
     sources: [
       lue('https://apps.make.com/http'),
-      { url: 'https://make.com/en/help/general/pricing-parameters', lue: '2026-12-16' },
+      { url: 'https://help.make.com/how-features-use-credits', lue: '2026-12-16' },
       lue('https://academy-content.make.com/courses/make-basics-modules/05-scheduling-your-scenario/'),
       lue('https://apps.make.com/gateway'),
       lue('https://help.make.com/webhooks'),
