@@ -52,6 +52,7 @@ grandit** (un collègue, des contacts en plus), jamais parce qu'on bute sur un c
 | Commission sur le crédit IA | 100 % | **50 %** | 20 % |
 | Badge « Messaging Me » sur le widget | oui | **non** | non |
 | Numéro fourni | à part | **à part** | inclus |
+| Option « Ligne de crédit » | non | **non** (décision du 2026-12-16) | oui |
 | Médiathèque | 0 | **25 Mo** | 100 Mo |
 | Historique | 30 jours | **30 jours** | 60 jours |
 | Widgets, automations, modèles par mois | 1, 10, 1 000 | **1, 10, 1 000** | 5, sans limite, sans limite |
