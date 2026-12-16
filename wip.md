@@ -55,8 +55,11 @@ lot E (plan `docs/superpowers/plans/2026-12-15-pilote-calendly-relance-console.m
 (run 49607594013), donne la relance à la console : son formulaire dans Automation, ses décisions sur la carte Calendly ;
 son essai réel est le 380. Le lot F (plan `docs/superpowers/plans/2026-12-15-pilote-calendly-besoin-agenda.md`) : le
 besoin « agenda » du CSM propose la relance, texte validé par Julien, en production (run 49623709084), plugin 0.3.131
-publié et comparé ; son essai réel est le 381. La suite
-du pilote : le banc rejouable, puis une seconde source d'agenda.
+publié et comparé ; son essai réel est le 381. La seconde source d'agenda (plan
+`docs/superpowers/plans/2026-12-16-pilote-agenda-google.md`, décisions de Julien du 2026-12-16 : Google Agenda, par
+une passerelle, Make) : l'essai réel sur la SANDBOX a passé la réservation, l'annulation et le report, et ses constats
+sont dans le plan, avec les opérations communes aux deux parcours ; la recette « agenda » et le catalogue du CSM les
+portent (plugin 0.3.134). Restent le rappel de la veille (essai 387) et la démonstration par le CSM.
 
 Le lot 6, le suivi après séance (plan `docs/superpowers/plans/2026-12-16-csm-lot6-suivi-apres-seance.md`, sept décisions de
 Julien des 15 et 16 décembre) : la livraison 6.1, le contrôle sans IA de J+1 et J+7 écrit dans `csm_suivis` (migration

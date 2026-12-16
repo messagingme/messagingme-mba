@@ -91,13 +91,13 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
   - Faire une réservation d’essai avec votre propre portable, pour que le CSM lise ce que l’agenda envoie.
   - Dire si votre page de réservation recueille l’accord marketing de vos clients : sans lui, rien n’est déclaré, et la confirmation et le rappel, des modèles Service, partent quand même.
 - Ce qui part au oui : `publier`, `configuration_webhook`, `configuration_automation`.
-- Le test : Simuler les deux scénarios : une réservation (la confirmation part), une annulation (la date s’efface, rien ne part), le rappel et « Je dois annuler » (l’équipe reprend). La réservation d’essai se relit sur le webhook ; une fois en ligne, relire les premiers envois. Ses outils : `simulate_scenario`, `get_incoming_webhook`, `get_contact_journey`, `list_delivery_errors`.
+- Le test : Simuler les deux scénarios : une réservation (la confirmation part), une annulation (la date s’efface, rien ne part), le rappel et « Je dois annuler » (l’équipe reprend). La réservation d’essai se relit sur le webhook ; une fois en ligne, relire les premiers envois. Une annulation ne laisse pas de parcours (`get_contact_journey` n’en montre rien) : elle se vérifie sur la fiche, la date vide. Ses outils : `simulate_scenario`, `get_incoming_webhook`, `get_contact_journey`, `get_contact`, `list_delivery_errors`.
 - Ses limites :
   - Hors Calendly, votre agenda doit prévenir une adresse (un webhook) à chaque réservation, avec le numéro du contact : tous ne le font pas.
   - Avec Calendly, seul un rendez-vous pris par le lien d’un bouton de Messaging Me se rattache au contact.
   - Une réservation prise moins d’un jour avant n’a pas de rappel : une échéance déjà passée n’envoie rien.
   - Tant qu’un membre de votre équipe tient la conversation, ni la confirmation ni le rappel ne partent.
-  - Une annulation n’efface le rappel que si l’agenda la signale ; un report, souvent une annulation et une réservation qui se suivent, se relit au premier cas réel.
+  - Une annulation n’efface le rappel que si l’agenda la signale. Hors Calendly, la fiche garde un rendez-vous, le dernier réservé : un client qui en tient deux n’a le rappel que du dernier, et l’annulation de l’un efface la date de l’autre. Un report par Google Agenda est une nouvelle réservation, l’ancienne restant tant que le client ne l’annule pas : s’il réserve le nouveau créneau avant d’annuler l’ancien, le nouveau n’a pas de rappel.
   - La relance de qui n’a pas réservé ne vit qu’avec Calendly, et ne voit que les réservations faites depuis le bouton du message : un contact qui réserve autrement est relancé quand même.
 - Pour le retoucher seul : la fiche d’aide « Recevoir des données par webhook » (https://app.messagingme.fr/aide/recevoir-des-donnees-par-webhook/).
 - Ce qu’il pose :
@@ -105,6 +105,7 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
   - le champ `date_rdv_lisible`, lu par la variable des modèles confirmation_rdv et rappel_rdv, qui disent le jour et l’heure.
   - le champ `evenement_agenda`, lu par la condition du scénario « Réservation reçue » : une annulation efface date_rdv.
 - Pour le construire juste :
+  - Le webhook se règle sans anti-rebond, `cooldown_seconds: 0`, dans le même `update_incoming_webhook` que son scénario : par défaut, le scénario d’un webhook ne repart pas pour le même contact pendant une heure, et une annulation faite dans l’heure qui suit la réservation serait ignorée, le rappel partant quand même. Le prix : chaque mise à jour de l’événement chez l’agenda (une retouche de l’organisateur) relance la confirmation.
   - La recette est le scénario que lance chaque appel du webhook. « cancel » y est un exemple : la valeur qui signale une annulation se lit dans l’appel réel de l’agenda (`get_incoming_webhook`).
   - Le rappel est un second scénario, lancé par une automation « 1 jour avant » le champ « date_rdv » : le modèle « rappel_rdv » (catégorie Service, validité de 12 heures au plus), dont la variable lit « date_rdv_lisible » et dont le bouton « Je dois annuler » mène à l’équipe.
   - Avec Calendly, ni webhook ni cette recette : les automations de Calendly (RDV pris, déplacé, annulé) lancent les scénarios, le rappel est une automation « avant une date » sur la date du rendez-vous de Calendly, et la date en clair est déjà sur la fiche (`get_calendly_state`).

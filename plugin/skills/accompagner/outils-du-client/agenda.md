@@ -30,14 +30,17 @@
 
 #### Google Agenda : par une passerelle
 
-- Comment il prévient : Pas de lui-même : ses notifications n’ont pas de corps (il faut relire son API, par une connexion Google), ce que notre webhook ne fait pas. Une réservation n’y est qu’un événement ajouté à l’agenda, une annulation un événement supprimé.
+- Comment il prévient : Pas de lui-même : ses notifications n’ont pas de corps (il faut relire son API, par une connexion Google), ce que notre webhook ne fait pas. Par une passerelle qui lit l’agenda (essai réel par Make, le 2026-12-16) : une réservation arrive comme un événement au statut « confirmed », une annulation comme le même événement au statut « cancelled », avec sa date et sa description à l’essai (Google ne garantit que l’identifiant d’un événement supprimé : relire la première vraie annulation).
 - Le secret d’en-tête : Par la passerelle, qui pose l’en-tête.
-- Le numéro de portable : Le formulaire de réservation demande le prénom, le nom et l’e-mail ; un champ de plus s’y ajoute (« Add an item »), mais qu’il arrive dans l’événement n’est pas vérifié : relisez la réservation d’essai avant de promettre une confirmation.
-- L’heure : Selon la passerelle : à relire sur l’appel réel.
-- Par une passerelle : n8n (« Google Calendar Trigger » : « Event Created », « Event Cancelled »), Make (« Watch Events »), Zapier (« New Event », « Event Cancelled »), Power Automate (« When an event is added to a calendar »).
+- Le numéro de portable : Ajouter au formulaire de réservation l’élément « Numéro de téléphone » (« Add an item »), obligatoire et en dernier élément. Il n’a pas de champ à lui : c’est la dernière ligne de la description de l’événement (« Réservé par », le nom, l’e-mail, le téléphone) tant qu’aucune question ne le suit, tel que le client l’a tapé. La passerelle le tire par une formule (Make : `{{last(split(1.description; newline))}}`) ; notre webhook le remet au format international, la France par défaut, donc un numéro étranger tapé sans indicatif serait lu comme français.
+- L’heure : Par Make : « Start » puis « Date Time », en heure universelle (« Original Start Time » est vide hors des répétitions), « Status » (confirmed ou cancelled) et « Event ID ». Le nom est la deuxième ligne de la description, l’e-mail la troisième ; le premier participant est l’organisateur, pas le client.
+- Par une passerelle : Make (« Watch Events », « By Updated Date », « Show deleted events » à Yes : essai réel le 2026-12-16), n8n (« Google Calendar Trigger » : « Event Created », « Event Cancelled »), Zapier (« New Event », « Event Cancelled »), Power Automate (« When an event is added to a calendar »).
 - Ce qui surprend :
+  - Un report par le client est une nouvelle réservation : son mail n’offre que « Annuler ou réserver un autre rendez-vous », et l’ancien rendez-vous reste dans l’agenda tant qu’il ne l’annule pas.
+  - Make lit tout l’agenda : sans filtre, un événement noté à la main dont la description finit par un numéro de portable reçoit la confirmation puis le rappel, et chaque événement coûte un crédit. Poser un filtre entre les deux modules : la description contient « Réservé par ».
+  - Une passerelle lit l’agenda à intervalle, et l’appel attend la lecture suivante. Chez Make, chaque lecture coûte un crédit, même à vide : toutes les 15 minutes dépasse les 1 000 crédits du gratuit, toutes les heures tient dedans.
   - Un compte personnel ou Business Starter n’a qu’une page de réservation ; les offres Frontline, Essentials et les anciennes offres de Workspace n’en créent pas.
-- Vérifié le 2026-12-04 : https://developers.google.com/workspace/calendar/api/guides/push, https://support.google.com/calendar/answer/10729749?hl=en, https://support.google.com/calendar/answer/16287038?hl=en.
+- Vérifié le 2026-12-04, le 2026-12-16 : https://developers.google.com/workspace/calendar/api/guides/push, https://support.google.com/calendar/answer/10729749?hl=en, https://support.google.com/calendar/answer/16287038?hl=en, https://www.make.com/en/pricing.
 
 #### Outlook et l’agenda de Microsoft 365 : par une passerelle
 

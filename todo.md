@@ -49,6 +49,17 @@
   une route documentée de plus le rend rouge, et seulement en CI (vécu le 2026-12-15, `sends` de 3 à 5). Le dériver des
   routes que chaque page documente.
 
+## 🟡 La seconde source d'agenda (Google Agenda par Make) : ce que l'essai du 2026-12-16 laisse ouvert
+
+- **Une annulation efface le rendez-vous de la fiche, quel qu'il soit.** Hors Calendly, la fiche garde une date : un
+  client qui tient deux rendez-vous et en annule un perd le rappel de l'autre (un report Google, réservé avant d'annuler
+  l'ancien, y tombe). Le webhook ne sait comparer ni deux champs ni deux identifiants : un mode « agenda » qui range
+  l'identifiant du rendez-vous et n'efface que le sien, si un client en a besoin.
+- **Pas de relance de qui n'a pas réservé hors Calendly.** Une attente puis une condition sur la date du rendez-vous la
+  ferait, mais un autre scénario lancé entre-temps pour le contact clôt l'attente : à éprouver avant de la proposer.
+- **L'anti-rebond d'un webhook vaut une heure par défaut**, pour tous ses usages (`AUTOMATION_COOLDOWN_SECONDS`) : la
+  recette « agenda » le règle à zéro, mais la fiche d'aide « recevoir des données par webhook » ne le dit pas.
+
 ## 🟡 Les automations non parties : ce que la relecture a laissé hors du lot (2026-12-16, aucun rouge)
 
 - **Le modèle illisible (lot du 2026-12-16, plan `2026-12-16-modele-illisible-sa-raison.md`) ne couvre que le départ** : au

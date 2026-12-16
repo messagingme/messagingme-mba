@@ -102,7 +102,7 @@ export interface OutilDuClient {
   sources: readonly [Source, ...Source[]];
 }
 
-/** Une passerelle : ce qu'elle demande pour envoyer à notre webhook un POST JSON avec le secret d'en-tête. */
+/** Une passerelle : ce qu'elle demande pour envoyer à notre webhook un POST, en JSON ou en formulaire, avec le secret d'en-tête. */
 export interface Passerelle {
   id: string;
   nom: string;
@@ -200,16 +200,31 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     famille: 'agenda',
     voie: 'passerelle',
     prevenir: 'Pas de lui-même : ses notifications n’ont pas de corps (il faut relire son API, par une connexion '
-      + 'Google), ce que notre webhook ne fait pas. Une réservation n’y est qu’un événement ajouté à l’agenda, une '
-      + 'annulation un événement supprimé.',
+      + 'Google), ce que notre webhook ne fait pas. Par une passerelle qui lit l’agenda (essai réel par Make, le '
+      + '2026-12-16) : une réservation arrive comme un événement au statut « confirmed », une annulation comme le même '
+      + 'événement au statut « cancelled », avec sa date et sa description à l’essai (Google ne garantit que '
+      + 'l’identifiant d’un événement supprimé : relire la première vraie annulation).',
     secret: 'Par la passerelle, qui pose l’en-tête.',
-    telephone: 'Le formulaire de réservation demande le prénom, le nom et l’e-mail ; un champ de plus s’y ajoute (« Add '
-      + 'an item »), mais qu’il arrive dans l’événement n’est pas vérifié : relisez la réservation d’essai avant de '
-      + 'promettre une confirmation.',
-    donnees: 'Selon la passerelle : à relire sur l’appel réel.',
-    passerelles: 'n8n (« Google Calendar Trigger » : « Event Created », « Event Cancelled »), Make (« Watch Events »), '
-      + 'Zapier (« New Event », « Event Cancelled »), Power Automate (« When an event is added to a calendar »).',
+    telephone: 'Ajouter au formulaire de réservation l’élément « Numéro de téléphone » (« Add an item »), obligatoire '
+      + 'et en dernier élément. Il n’a pas de champ à lui : c’est la dernière ligne de la description de l’événement '
+      + '(« Réservé par », le nom, l’e-mail, le téléphone) tant qu’aucune question ne le suit, tel que le client l’a tapé. La passerelle le tire par une formule (Make : '
+      + '`{{last(split(1.description; newline))}}`) ; notre webhook le remet au format international, la France par '
+      + 'défaut, donc un numéro étranger tapé sans indicatif serait lu comme français.',
+    donnees: 'Par Make : « Start » puis « Date Time », en heure universelle (« Original Start Time » est vide hors des '
+      + 'répétitions), « Status » (confirmed ou cancelled) et « Event ID ». Le nom est la deuxième ligne de la '
+      + 'description, l’e-mail la troisième ; le premier participant est l’organisateur, pas le client.',
+    passerelles: 'Make (« Watch Events », « By Updated Date », « Show deleted events » à Yes : essai réel le '
+      + '2026-12-16), n8n (« Google Calendar Trigger » : « Event Created », « Event Cancelled »), Zapier (« New Event », '
+      + '« Event Cancelled »), Power Automate (« When an event is added to a calendar »).',
     pieges: [
+      'Un report par le client est une nouvelle réservation : son mail n’offre que « Annuler ou réserver un autre '
+        + 'rendez-vous », et l’ancien rendez-vous reste dans l’agenda tant qu’il ne l’annule pas.',
+      'Make lit tout l’agenda : sans filtre, un événement noté à la main dont la description finit par un numéro de '
+        + 'portable reçoit la confirmation puis le rappel, et chaque événement coûte un crédit. Poser un filtre entre les '
+        + 'deux modules : la description contient « Réservé par ».',
+      'Une passerelle lit l’agenda à intervalle, et l’appel attend la lecture suivante. Chez Make, chaque lecture coûte '
+        + 'un crédit, même à vide : toutes les 15 minutes dépasse les 1 000 crédits du gratuit, toutes les heures tient '
+        + 'dedans.',
       'Un compte personnel ou Business Starter n’a qu’une page de réservation ; les offres Frontline, Essentials et '
         + 'les anciennes offres de Workspace n’en créent pas.',
     ],
@@ -217,6 +232,7 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
       lue('https://developers.google.com/workspace/calendar/api/guides/push'),
       lue('https://support.google.com/calendar/answer/10729749?hl=en'),
       lue('https://support.google.com/calendar/answer/16287038?hl=en'),
+      { url: 'https://www.make.com/en/pricing', lue: '2026-12-16' },
     ],
   },
   {
@@ -1235,16 +1251,21 @@ export const PASSERELLES: readonly Passerelle[] = [
   {
     id: 'make',
     nom: 'Make',
-    envoyer: 'Le module HTTP « Make a request », avec « Headers » (X-Webhook-Secret) et « Body content type » en '
-      + 'application/JSON ; sur l’offre gratuite, non vérifié au sens strict.',
-    delai: 'En offre gratuite, un scénario planifié tourne toutes les 15 minutes au mieux ; un déclencheur instantané '
-      + '(par webhook, comme celui de Calendly) part tout de suite.',
+    envoyer: 'Le module HTTP « Make a request » : « Authentication type » à No authentication, la méthode POST, '
+      + 'X-Webhook-Secret dans « Headers », et le corps en application/x-www-form-urlencoded, chaque champ pris dans le '
+      + 'panneau du module précédent (essai réel sur l’offre gratuite, le 2026-12-16 ; le JSON se règle au même endroit). '
+      + 'Une valeur à tirer d’un texte se calcule dans son champ par une formule.',
+    delai: 'Un scénario planifié lit l’outil à intervalle, toutes les 15 minutes au mieux en offre gratuite, et chaque '
+      + 'lecture coûte un crédit, même à vide : toutes les 15 minutes, environ 2 880 crédits par mois, au-delà des 1 000 '
+      + 'du gratuit ; toutes les heures, environ 720. Un déclencheur instantané (par webhook, comme celui de Calendly) '
+      + 'part tout de suite.',
     repondre: 'Le module « Custom webhook », protégé par sa clé d’API (l’en-tête x-make-apikey : le mode « En-tête '
       + 'nommé » de notre connecteur), puis les modules de l’outil, puis « Webhook response » (« Status », « Body » en '
       + 'JSON, l’en-tête Content-Type à application/json). Make attend 40 secondes, notre connecteur 8 par défaut : le chemin '
       + 'jusqu’à la réponse reste court.',
     sources: [
       lue('https://apps.make.com/http'),
+      { url: 'https://make.com/en/help/general/pricing-parameters', lue: '2026-12-16' },
       lue('https://academy-content.make.com/courses/make-basics-modules/05-scheduling-your-scenario/'),
       lue('https://apps.make.com/gateway'),
       lue('https://help.make.com/webhooks'),

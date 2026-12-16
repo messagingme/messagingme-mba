@@ -4,10 +4,10 @@
 
 #### Make
 
-- Pour envoyer à notre webhook : Le module HTTP « Make a request », avec « Headers » (X-Webhook-Secret) et « Body content type » en application/JSON ; sur l’offre gratuite, non vérifié au sens strict.
-- Le délai : En offre gratuite, un scénario planifié tourne toutes les 15 minutes au mieux ; un déclencheur instantané (par webhook, comme celui de Calendly) part tout de suite.
+- Pour envoyer à notre webhook : Le module HTTP « Make a request » : « Authentication type » à No authentication, la méthode POST, X-Webhook-Secret dans « Headers », et le corps en application/x-www-form-urlencoded, chaque champ pris dans le panneau du module précédent (essai réel sur l’offre gratuite, le 2026-12-16 ; le JSON se règle au même endroit). Une valeur à tirer d’un texte se calcule dans son champ par une formule.
+- Le délai : Un scénario planifié lit l’outil à intervalle, toutes les 15 minutes au mieux en offre gratuite, et chaque lecture coûte un crédit, même à vide : toutes les 15 minutes, environ 2 880 crédits par mois, au-delà des 1 000 du gratuit ; toutes les heures, environ 720. Un déclencheur instantané (par webhook, comme celui de Calendly) part tout de suite.
 - Pour répondre à l’agent IA (servir d’API) : Le module « Custom webhook », protégé par sa clé d’API (l’en-tête x-make-apikey : le mode « En-tête nommé » de notre connecteur), puis les modules de l’outil, puis « Webhook response » (« Status », « Body » en JSON, l’en-tête Content-Type à application/json). Make attend 40 secondes, notre connecteur 8 par défaut : le chemin jusqu’à la réponse reste court.
-- Vérifié le 2026-12-04 : https://apps.make.com/http, https://academy-content.make.com/courses/make-basics-modules/05-scheduling-your-scenario/, https://apps.make.com/gateway, https://help.make.com/webhooks.
+- Vérifié le 2026-12-04, le 2026-12-16 : https://apps.make.com/http, https://make.com/en/help/general/pricing-parameters, https://academy-content.make.com/courses/make-basics-modules/05-scheduling-your-scenario/, https://apps.make.com/gateway, https://help.make.com/webhooks.
 
 #### n8n
 

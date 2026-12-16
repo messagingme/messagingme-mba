@@ -196,8 +196,9 @@ export const AGENDA: Besoin = {
       test: {
         comment: 'Simuler les deux scénarios : une réservation (la confirmation part), une annulation (la date '
           + 's’efface, rien ne part), le rappel et « Je dois annuler » (l’équipe reprend). La réservation d’essai se '
-          + 'relit sur le webhook ; une fois en ligne, relire les premiers envois.',
-        outils: ['simulate_scenario', 'get_incoming_webhook', 'get_contact_journey', 'list_delivery_errors'],
+          + 'relit sur le webhook ; une fois en ligne, relire les premiers envois. Une annulation ne laisse pas de '
+          + 'parcours (`get_contact_journey` n’en montre rien) : elle se vérifie sur la fiche, la date vide.',
+        outils: ['simulate_scenario', 'get_incoming_webhook', 'get_contact_journey', 'get_contact', 'list_delivery_errors'],
       },
       limites: [
         'Hors Calendly, votre agenda doit prévenir une adresse (un webhook) à chaque réservation, avec le numéro du '
@@ -205,14 +206,20 @@ export const AGENDA: Besoin = {
         'Avec Calendly, seul un rendez-vous pris par le lien d’un bouton de Messaging Me se rattache au contact.',
         'Une réservation prise moins d’un jour avant n’a pas de rappel : une échéance déjà passée n’envoie rien.',
         'Tant qu’un membre de votre équipe tient la conversation, ni la confirmation ni le rappel ne partent.',
-        'Une annulation n’efface le rappel que si l’agenda la signale ; un report, souvent une annulation et une '
-          + 'réservation qui se suivent, se relit au premier cas réel.',
+        'Une annulation n’efface le rappel que si l’agenda la signale. Hors Calendly, la fiche garde un rendez-vous, le '
+          + 'dernier réservé : un client qui en tient deux n’a le rappel que du dernier, et l’annulation de l’un efface la '
+          + 'date de l’autre. Un report par Google Agenda est une nouvelle réservation, l’ancienne restant tant que le '
+          + 'client ne l’annule pas : s’il réserve le nouveau créneau avant d’annuler l’ancien, le nouveau n’a pas de rappel.',
         'La relance de qui n’a pas réservé ne vit qu’avec Calendly, et ne voit que les réservations faites depuis le '
           + 'bouton du message : un contact qui réserve autrement est relancé quand même.',
       ],
       fiche: 'recevoir-des-donnees-par-webhook',
       // Le scénario que lance chaque appel du webhook ; ce que la recette ne dit pas est dans `construction`.
       construction: [
+        'Le webhook se règle sans anti-rebond, `cooldown_seconds: 0`, dans le même `update_incoming_webhook` que son '
+          + 'scénario : par défaut, le scénario d’un webhook ne repart pas pour le même contact pendant une heure, et une '
+          + 'annulation faite dans l’heure qui suit la réservation serait ignorée, le rappel partant quand même. Le prix : '
+          + 'chaque mise à jour de l’événement chez l’agenda (une retouche de l’organisateur) relance la confirmation.',
         'La recette est le scénario que lance chaque appel du webhook. « cancel » y est un exemple : la valeur qui signale '
           + 'une annulation se lit dans l’appel réel de l’agenda (`get_incoming_webhook`).',
         'Le rappel est un second scénario, lancé par une automation « 1 jour avant » le champ « date_rdv » : le modèle '
