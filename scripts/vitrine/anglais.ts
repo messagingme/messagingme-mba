@@ -77,6 +77,8 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/mcp-whatsapp/': '/en/whatsapp-mcp/',
   // Le guide Chatbot WhatsApp (2026-12-15, même recherche : « bot whatsapp », « chatbot whatsapp »).
   '/chatbot-whatsapp/': '/en/whatsapp-chatbot/',
+  // Le guide Serveur MCP (2026-12-16, recherche OpenSEO : « mcp server » et « serveur mcp », difficulté 3 en France).
+  '/serveur-mcp/': '/en/mcp-server/',
   // La page produit de l'API (lot 3) : dans Ressources, juste après la documentation développeurs.
   '/api-whatsapp-business/': '/en/whatsapp-business-api/',
   // Les outils gratuits (2026-12-15) : lien wa.me, QR code et bulle, calculés dans le navigateur.

@@ -243,6 +243,10 @@
 
 - [WhatsApp chatbot (English)](https://app.messagingme.fr/en/whatsapp-chatbot/) : scenario bot or AI agent, the building blocks of a good WhatsApp bot, building it from Claude Code or Codex, the AI agent’s guardrails and what it costs.
 
+- [Serveur MCP](https://app.messagingme.fr/serveur-mcp/) : ce qu’est un serveur MCP (Model Context Protocol), la différence avec une API, serveur local ou distant, les réflexes de sécurité et où en trouver, avec l’exemple du serveur MCP WhatsApp de Messaging Me.
+
+- [MCP server (English)](https://app.messagingme.fr/en/mcp-server/) : what an MCP server (Model Context Protocol) is, how it differs from an API, local or remote servers, security habits and where to find them, with the Messaging Me WhatsApp MCP server as an example.
+
 ## Outils gratuits
 
 - [Générateur de lien WhatsApp](https://app.messagingme.fr/outils/lien-whatsapp/) : le lien wa.me d’un numéro, avec un message déjà écrit, son QR code (PNG ou SVG) et le code d’une bulle WhatsApp pour un site. Gratuit, sans inscription, calculé dans le navigateur.

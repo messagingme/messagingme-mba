@@ -271,10 +271,12 @@ Le reste de ses prérogatives n'est toujours pas décidé.
 
 ✅ **La vitrine a ses guides** (2026-11-24) : Ressources › Guides, un sous-menu à deux groupes, « Guides d'intégration »
 (Salesforce, HubSpot, toutes les intégrations, développeurs) et « Tout comprendre : WhatsApp, RCS et SMS », puis « Tous
-les guides » vers le hub `app.messagingme.fr/guides/`. Cinq articles : le comparatif RCS, SMS ou WhatsApp
+les guides » vers le hub `app.messagingme.fr/guides/`. Six articles : le comparatif RCS, SMS ou WhatsApp
 (`/comparatif-rcs-sms-whatsapp/`), l'opt-in (`/opt-in-whatsapp/`), la coexistence (`/coexistence-whatsapp/`), le MCP
 WhatsApp (`/mcp-whatsapp/`, depuis le 2026-12-15 : construire scénarios, agents IA et campagnes depuis Claude, Codex ou
-ChatGPT, sur l'API officielle) et le chatbot WhatsApp (`/chatbot-whatsapp/`, le même jour : bot à scénario ou agent IA).
+ChatGPT, sur l'API officielle), le chatbot WhatsApp (`/chatbot-whatsapp/`, le même jour : bot à scénario ou agent IA) et le serveur MCP
+(`/serveur-mcp/`, depuis le 2026-12-16 : ce qu'est un serveur MCP, la différence avec une API, local ou distant, avec
+le serveur WhatsApp pour exemple ; cible « mcp server » et « serveur mcp » en France).
 Un guide
 explique et aide à choisir ; le pas-à-pas reste dans la fiche d'aide, vers laquelle il renvoie. Dans Ressources aussi,
 sous la documentation développeurs, la page « API WhatsApp Business » (`/api-whatsapp-business/`) : l'API officielle,
