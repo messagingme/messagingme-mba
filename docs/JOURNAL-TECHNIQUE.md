@@ -27,6 +27,30 @@
   `ef8b14487`, fiches d'aide rechargées par le workflow (424 lignes, 0 retirée), aucune ligne encore écrite. Son essai
   réel est le 385.
 
+## 2026-12-16 : l'offre Solo, lot 1b, monter et descendre entre Solo et Pro (migration 0361), toujours pas en vente
+
+- **Ce qui part** : la montée du Solo au Pro, tout de suite, au prorata, sur le même abonnement (appliquée seulement si la
+  facture est payée), avec le passage en Pro qui arrête le numéro seul ; la descente du Pro au Solo par la résiliation du Pro
+  à l'échéance puis un Solo créé sur sa carte (décision de Julien, plutôt qu'un calendrier d'abonnement Stripe, qui entre en
+  conflit avec la résiliation du portail) : marque `descente_solo` (0361), module `src/stripe/descente-solo.ts` ;
+  `subscribe_pro` et la route de paiement de la console reçoivent `formule` ; la purge du journal des webhooks sortants a sa
+  branche Solo. Les e-mails propres au Solo passent au lot 2.
+- **La relecture** : trois rouges, tous corrigés et vérifiés dans les deux sens. Un `deleted` rejoué au-delà des 24 h de la
+  clé d'idempotence créait un second Solo prélevé (garde du vivant avant Stripe) ; un événement ancien au prix du Solo
+  faisait redescendre un Pro monté (la formule ne fait plus que monter) ; l'arrêt du numéro seul se perdait si le passage en
+  Pro échouait après l'écriture de la formule (le passage part désormais AVANT). Jaunes repris : une panne passagère de
+  Stripe se rejoue, la marque se pose avant la résiliation et se retire si Stripe refuse, une résiliation simple la retire,
+  un Pro arrêté tout de suite (pas à sa fin prévue) ne crée pas de Solo. Reste connue : une fenêtre étroite où un webhook en
+  vol efface la marque (la descente se redemande).
+- **Ce que la CI a attrapé** : le test d'intégration de la 0361 a rougi sur `bdec5b950`. Un CTE `avant ... for update` lu
+  seulement au `returning` est évalué APRÈS la mise à jour et rend `null` (reproduit sur PGlite) : joint à la mise à jour
+  (`from avant`), il est lu avant (`15bbd66df`). La même tournure dans `PgAbonnementsOffreStore.finir` rend sans doute
+  `premiere_fin` toujours vrai (une fin de Pro rejouée réalerte sur Telegram) : à vérifier et corriger à part.
+- **En production** : commit `15bbd66df`, CI verte job par job, run 49797639807 en `migration=avant`, après le déploiement du
+  lot voisin (run 49787596763) et une sonde (aucune transaction longue ni verrou sur `abonnements_offre`). Relu en base :
+  `descente_solo` boolean non nulle à défaut `false`, les 3 abonnements vivants en `pro` sans descente, aucun espace en Solo.
+  L'API répond.
+
 ## 2026-12-16 : l'offre Solo, lot 1a, en production sans être en vente (migration 0360)
 
 - **Ce qui part** : une cinquième offre, `solo`, entre la Free et le Pro (spec `docs/superpowers/specs/2026-12-16-offre-solo-design.md`,

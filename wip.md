@@ -18,18 +18,19 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## L'OFFRE SOLO (LOT 1A EN PRODUCTION, PAS EN VENTE ; LOT 1B À FAIRE)
+## L'OFFRE SOLO (LOTS 1A ET 1B EN PRODUCTION, PAS EN VENTE ; LOTS 2 ET 3 À FAIRE)
 
 La console du Pro avec des limites proches de la Free, 15 € HT par mois (spec `docs/superpowers/specs/2026-12-16-offre-solo-design.md`,
-plan `docs/superpowers/plans/2026-12-16-offre-solo-lot-1.md`, section « Découpage en 1a et 1b »). Le lot 1a est en production
-(récit au journal du 2026-12-16). Reste :
-- **lot 1b** : monter du Solo au Pro tout de suite, au prorata ; descendre du Pro au Solo à l'échéance, numéro fourni compris ;
-  `subscribe_pro` avec `formule` et `get_plan` ; les routes de la console ; l'e-mail de paiement refusé et les alertes de
-  limites du Solo ; la purge du journal des webhooks sortants à 3 jours pour lui (`src/worker.ts`) ;
-- **lot 2** : la console (page Offre, cadenas, descente), poussée après le déploiement du 1b ;
+plan `docs/superpowers/plans/2026-12-16-offre-solo-lot-1.md`). Les lots 1a et 1b (le serveur : la grille, payer le Solo, la
+montée au Pro, la descente par résiliation puis Solo sur la carte, Claude) sont en production (récits au journal du
+2026-12-16). Reste :
+- **lot 2** : la console (page Offre, cadenas, descente programmée) et les e-mails propres au Solo (paiement refusé, alertes
+  de limites, six modèles en deux langues) ;
 - **lot 3** : les prix créés par Julien, la vitrine, la fiche d'aide, le plugin (la compétence du CSM annonce le Solo par un
-  choix explicite), l'e-mail aux espaces Free, puis l'essai réel (un vrai paiement Solo, la montée, la descente, le remboursement).
-- 🔴 Ne pas poser `STRIPE_PRIX_SOLO_MOIS` et `_AN` avant le lot 1b.
+  choix explicite), l'e-mail aux espaces Free, puis l'essai réel (un vrai paiement Solo, la montée, la descente, le remboursement) ;
+- à part : `PgAbonnementsOffreStore.finir` lit sa ligne d'avant par un CTE au `returning` (même défaut que celui corrigé
+  dans `modifier`), une fin de Pro rejouée réalerte sans doute.
+- 🔴 Ne pas poser `STRIPE_PRIX_SOLO_MOIS` et `_AN` avant le lot 2 : les refus proposeraient le Solo vers une page qui ne le vend pas.
 
 ## LE CSM VIRTUEL : LES ESSAIS RÉELS DES LOTS LIVRÉS ET LE PILOTE CALENDLY (EN COURS)
 
