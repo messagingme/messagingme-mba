@@ -250,7 +250,7 @@
 
 ## Outils gratuits
 
-- [Outils WhatsApp gratuits](https://app.messagingme.fr/outilsgratuits/) : les quatre outils gratuits, sans inscription : lien, QR code, widget et simulateur de coûts ([en anglais](https://app.messagingme.fr/en/free-tools/)).
+- [Outils WhatsApp gratuits](https://app.messagingme.fr/outils/) : les quatre outils gratuits, sans inscription : lien, QR code, widget et simulateur de coûts ([en anglais](https://app.messagingme.fr/en/tools/)).
 - [Générateur de lien WhatsApp](https://app.messagingme.fr/outils/lien-whatsapp/) : le lien wa.me d’un numéro, avec un message déjà écrit, son QR code (PNG ou SVG) et le code d’une bulle WhatsApp pour un site. Gratuit, sans inscription, calculé dans le navigateur.
 - [Générateur de QR code WhatsApp](https://app.messagingme.fr/outils/qr-code-whatsapp/) : le QR code d’un numéro WhatsApp, avec un message déjà écrit, personnalisé avec votre logo au centre et votre couleur, en PNG pour un écran ou en SVG pour l’impression, et les conseils pour bien l’imprimer. Gratuit, sans inscription.
 - [Widget WhatsApp pour un site](https://app.messagingme.fr/outils/widget-whatsapp/) : le code d’une bulle WhatsApp à coller sur un site (WordPress, Shopify, Wix), sans script, qui ouvre la conversation avec le message déjà écrit. Gratuit, sans inscription.

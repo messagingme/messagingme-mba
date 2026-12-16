@@ -92,7 +92,7 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   // Le simulateur de coûts (2026-12-15) : la grille de Meta en euros, copie datée (npm run vitrine:grille).
   '/outils/simulateur-couts-whatsapp/': '/en/tools/whatsapp-cost-calculator/',
   // Le carrefour des outils gratuits (2026-12-16), en tête de leur cascade dans Ressources.
-  '/outilsgratuits/': '/en/free-tools/',
+  '/outils/': '/en/tools/',
   // Le centre d'aide : ses deux langues viennent des fiches et de leur version anglaise (npm run vitrine:aide).
   ...jumellesAide(),
 };

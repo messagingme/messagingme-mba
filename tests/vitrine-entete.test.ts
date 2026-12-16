@@ -77,9 +77,9 @@ describe('le menu', () => {
 describe('le menu en cascade', () => {
   const LIBELLES = {
     fr: { solutions: ['Fonctionnalités', 'Secteurs', 'Intégrations'], doc: 'Documentation développeurs', guides: 'Guides d’intégration', outils: 'Outils gratuits',
-      premier: ['Solutions', 'Ressources', 'Tarifs', 'Avec votre IA'], fonctionnalites: '/fonctionnalites/', ia: '/buildwithyourai/', hub: '/developpeurs/', tousOutils: '/outilsgratuits/', api: '/api-whatsapp-business/' },
+      premier: ['Solutions', 'Ressources', 'Tarifs', 'Avec votre IA'], fonctionnalites: '/fonctionnalites/', ia: '/buildwithyourai/', hub: '/developpeurs/', tousOutils: '/outils/', api: '/api-whatsapp-business/' },
     en: { solutions: ['Features', 'Industries', 'Integrations'], doc: 'Developer documentation', guides: 'Integration guides', outils: 'Free tools',
-      premier: ['Solutions', 'Resources', 'Pricing', 'With your AI'], fonctionnalites: '/en/features/', ia: '/en/buildwithyourai/', hub: '/en/developers/', tousOutils: '/en/free-tools/', api: '/en/whatsapp-business-api/' },
+      premier: ['Solutions', 'Resources', 'Pricing', 'With your AI'], fonctionnalites: '/en/features/', ia: '/en/buildwithyourai/', hub: '/en/developers/', tousOutils: '/en/tools/', api: '/en/whatsapp-business-api/' },
   } as const;
   const PAGE_IA = { fr: 'buildwithyourai/index.html', en: 'en/buildwithyourai/index.html' } as const;
 
