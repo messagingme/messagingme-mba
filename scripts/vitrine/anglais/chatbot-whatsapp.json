@@ -162,5 +162,13 @@
   {
     "fr": "Chatbot WhatsApp",
     "en": "WhatsApp chatbot"
+  },
+  {
+    "fr": "L’agent IA",
+    "en": "The AI agent"
+  },
+  {
+    "contexte": "<a href=\"/mcp-whatsapp/\">serveur MCP de Messaging&nbsp;Me</a>&nbsp;:",
+    "en": "<a href=\"/mcp-whatsapp/\">Messaging&nbsp;Me MCP server</a>:"
   }
 ]

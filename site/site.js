@@ -692,7 +692,17 @@
   var pied = document.querySelector('[data-cookies]');
   var CLE = 'mm-consentement', DUREE = 183 * 864e5, CONSOLE = 'console.messagingme.app';
   var EN = document.documentElement.lang === 'en' || location.pathname.indexOf('/en/') === 0;
-  var T = EN ? {
+  // Le pilote portugais du Brésil (2026-12-16) : ses pages sous /pt/, en `lang="pt-BR"`, et la politique en anglais.
+  var PT = document.documentElement.lang === 'pt-BR' || location.pathname.indexOf('/pt/') === 0;
+  var T = PT ? {
+    texte: 'Com o seu consentimento, usamos duas ferramentas que gravam cookies: o Google Analytics, para medir a audiência deste site, e o pixel da Meta (Facebook), que informa à Meta as páginas que você visita aqui, para medir nossos anúncios, mostrá-los a você e a pessoas com perfil parecido. Você pode mudar de ideia a qualquer momento em “Gerenciar cookies”, no rodapé de cada página.',
+    politique: 'Política de cookies (em inglês)', lien: 'https://www.messagingme.fr/en/politique-de-cookies-ue-messaging-me/',
+    refuser: 'Recusar tudo', accepter: 'Aceitar tudo', personnaliser: 'Personalizar', enregistrer: 'Salvar minhas escolhas',
+    usages: [
+      ['mesure', 'Medição de audiência:', 'o Google Analytics conta as visitas e as páginas vistas neste site.'],
+      ['pub', 'Publicidade:', 'o pixel da Meta mede nossos anúncios e nos permite mostrá-los a você.']
+    ]
+  } : EN ? {
     texte: 'With your consent, we use two tools that set cookies: Google Analytics, to measure this site’s audience, and the Meta (Facebook) pixel, which tells Meta which pages you visit here, to measure our ads, show them to you and to people with a similar profile. You can change your mind at any time with “Manage cookies” at the bottom of every page.',
     politique: 'Cookie policy', lien: 'https://www.messagingme.fr/en/politique-de-cookies-ue-messaging-me/',
     refuser: 'Decline all', accepter: 'Accept all', personnaliser: 'Customize', enregistrer: 'Save my choices',

@@ -1,0 +1,54 @@
+[
+  {
+    "fr": "Non. Le lien marche avec n’importe quel numéro WhatsApp. Pour répondre à plusieurs, ou laisser un agent IA répondre, il faut l’API officielle : c’est ce que branche Messaging Me.",
+    "pt": "Não. O link funciona com qualquer número de WhatsApp. Para responder em equipe, ou deixar um agente de IA responder, é preciso a API oficial: é isso que a Messaging Me conecta."
+  },
+  {
+    "fr": "C’est l’adresse officielle de WhatsApp pour ouvrir une conversation avec un numéro, sans l’enregistrer dans ses contacts. Elle marche sur téléphone comme sur ordinateur.",
+    "pt": "É o endereço oficial do WhatsApp para abrir uma conversa com um número, sem salvá-lo nos contatos. Funciona tanto no celular quanto no computador."
+  },
+  {
+    "fr": "Créez gratuitement votre lien WhatsApp (wa.me), son QR code et une bulle WhatsApp pour votre site. Sans inscription, rien ne quitte votre navigateur.",
+    "pt": "Crie grátis seu link do WhatsApp (wa.me), o QR code dele e uma bolha do WhatsApp para o seu site. Sem cadastro, e nada sai do seu navegador."
+  },
+  {
+    "fr": "Votre numéro, et c’est prêt&nbsp;: le lien wa.me, son QR code à imprimer et une bulle WhatsApp à coller sur votre site. Sans inscription.",
+    "pt": "Seu número, e pronto: o link wa.me, o QR code para imprimir e uma bolha do WhatsApp para colar no seu site. Sem cadastro."
+  },
+  {
+    "fr": "Non. Le lien, le QR code et la bulle se calculent dans votre navigateur. Rien n’est envoyé ni gardé.",
+    "pt": "Não. O link, o QR code e a bolha são gerados no seu navegador. Nada é enviado nem guardado."
+  },
+  {
+    "fr": "Générateur de lien WhatsApp, QR code et bulle pour votre site.",
+    "pt": "Gerador de link WhatsApp, QR code e bolha para o seu site."
+  },
+  {
+    "fr": "Générateur de lien WhatsApp gratuit · Messaging Me",
+    "pt": "Gerador de link WhatsApp grátis · Messaging Me"
+  },
+  {
+    "fr": "Faut-il un compte WhatsApp Business ?",
+    "pt": "É preciso ter uma conta WhatsApp Business?"
+  },
+  {
+    "fr": "Qu’est-ce qu’un lien wa.me ?",
+    "pt": "O que é um link wa.me?"
+  },
+  {
+    "fr": "Le QR code expire-t-il ?",
+    "pt": "O QR code expira?"
+  },
+  {
+    "fr": "Lien wa.me, QR code et bulle WhatsApp pour un site, générés dans le navigateur.",
+    "pt": "Link wa.me, QR code e bolha do WhatsApp para um site, gerados no navegador."
+  },
+  {
+    "contexte": "<strong data-o=\"tel-numero\">+33 6 12 34 56 78</strong>",
+    "pt": "<strong data-o=\"tel-numero\">+55 11 91234-5678</strong>"
+  },
+  {
+    "contexte": "https://wa.me/33612345678",
+    "pt": "https://wa.me/5511912345678"
+  }
+]

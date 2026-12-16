@@ -1,0 +1,574 @@
+[
+  {
+    "contexte": "Votre commande 8412 est prête, vous pouvez passer la retirer.",
+    "pt": "Seu pedido 8412 está pronto. Você já pode passar para retirar."
+  },
+  {
+    "contexte": "La formule Free est gratuite : <span data-offre=\"base.envois-modeles-mois\">1&nbsp;000</span> modèles envoyés par mois, l’API et le serveur MCP compris, pilotée depuis votre application ou votre assistant IA. La formule Pro, pour une équipe dans la console, coûte <span data-offre=\"pro.prix-mois\">49</span> € par mois, la formule Business, pour une équipe qui grandit, <span data-offre=\"business.prix-mois\">349</span> € par mois. L’Entreprise est sur devis. Meta facture ses messages directement à votre entreprise, selon sa grille, sans commission de Messaging Me ; avec la ligne de crédit (formule Pro ou Business), vous les prépayez chez Messaging Me, à un prix tout compris.",
+    "pt": "O plano Free é gratuito: <span data-offre=\"base.envois-modeles-mois\">1.000</span> modelos enviados por mês, com a API e o servidor MCP incluídos, controlado pelo seu aplicativo ou pelo seu assistente de IA. O plano Pro, para uma equipe no console, custa <span data-offre=\"pro.prix-mois\">49</span> € por mês, e o plano Business, para uma equipe em crescimento, <span data-offre=\"business.prix-mois\">349</span> € por mês. O Enterprise é sob consulta. A Meta cobra as mensagens dela diretamente da sua empresa, conforme a própria tabela de preços, sem comissão da Messaging Me; com a linha de crédito (plano Pro ou Business), você paga essas mensagens antecipadamente na Messaging Me, por um preço com tudo incluído."
+  },
+  {
+    "fr": "HubSpot, Salesforce et Dynamics 365 ont leur app. Avec l’app HubSpot, vos équipes répondent sur WhatsApp depuis la fiche contact, vos workflows HubSpot envoient des modèles et lancent des scénarios, une campagne cible une liste HubSpot, et l’analyse de chaque conversation remonte dans la fiche, sans Sales Hub. Dans Salesforce et Dynamics 365, WhatsApp devient une étape de vos parcours, et les réponses reviennent dans la fiche. Brevo, Pipedrive et les autres CRM se relient par les webhooks ou l’API de Messaging Me.",
+    "pt": "HubSpot, Salesforce e Dynamics 365 têm o próprio app. Com o app do HubSpot, suas equipes respondem no WhatsApp direto do registro do contato, seus workflows do HubSpot enviam modelos e iniciam cenários, uma campanha mira uma lista do HubSpot, e a análise de cada conversa volta para o registro, sem o Sales Hub. No Salesforce e no Dynamics 365, o WhatsApp vira uma etapa das suas jornadas, e as respostas voltam para o registro. Brevo, Pipedrive e os outros CRMs se conectam pelos webhooks ou pela API da Messaging Me."
+  },
+  {
+    "fr": "Messaging Me est une plateforme WhatsApp sur l’API officielle de Meta, qui se pilote simplement depuis Claude Code, Codex ou tout autre agent IA. Partout dans le monde, les entreprises y branchent leur numéro, envoient leurs campagnes, font répondre leurs clients par un agent IA ou leur équipe, et retrouvent chaque conversation qualifiée dans leur CRM.",
+    "pt": "A Messaging Me é uma plataforma de WhatsApp baseada na API oficial da Meta, que você controla de forma simples pelo Claude Code, pelo Codex ou por qualquer outro agente de IA. No mundo todo, as empresas conectam nela o próprio número, enviam suas campanhas, deixam um agente de IA ou a própria equipe responder aos clientes e encontram cada conversa qualificada no seu CRM."
+  },
+  {
+    "fr": "WhatsApp est une application de messagerie. Le RCS est la messagerie enrichie de l’application de messages du téléphone, sans rien à installer : logo de marque vérifié, images, carrousels et boutons. Messaging Me envoie sur l’un, sur l’autre, ou sur les deux avec un fallback.",
+    "pt": "O WhatsApp é um aplicativo de mensagens. O RCS é a mensagem enriquecida do próprio app de mensagens do celular, sem nada para instalar: logo da marca verificado, imagens, carrosséis e botões. A Messaging Me envia por um, pelo outro ou pelos dois, com fallback."
+  },
+  {
+    "fr": "À la création d’une campagne, l’option « WhatsApp et RCS, avec repli » envoie d’abord sur le canal choisi. Si l’envoi échoue, le message repart aussitôt sur l’autre canal : personne ne reçoit deux fois le même message.",
+    "pt": "Ao criar uma campanha, a opção “WhatsApp e RCS, com fallback” envia primeiro pelo canal escolhido. Se o envio falhar, a mensagem sai na hora pelo outro canal: ninguém recebe a mesma mensagem duas vezes."
+  },
+  {
+    "fr": "Vous choisissez : votre équipe dans une Inbox partagée, un agent IA qui suit vos règles et connaît vos contenus, ou le Meta Business Agent sur WhatsApp. Chacun peut passer la main à l’autre.",
+    "pt": "Você escolhe: sua equipe em uma Inbox compartilhada, um agente de IA que segue suas regras e conhece seus conteúdos, ou o Meta Business Agent no WhatsApp. Cada um pode passar a conversa para o outro."
+  },
+  {
+    "fr": "WhatsApp et RCS, campagnes et service client au même endroit. Vous choisissez qui répond, et chaque conversation est qualifiée et se transforme en action pour votre CRM.",
+    "pt": "WhatsApp e RCS, campanhas e atendimento ao cliente no mesmo lugar. Você escolhe quem responde, e cada conversa é qualificada e vira uma ação no seu CRM."
+  },
+  {
+    "fr": "WhatsApp et RCS, campagnes et service client dans une seule console. Vous choisissez qui répond, et chaque conversation est qualifiée pour votre CRM.",
+    "pt": "WhatsApp e RCS, campanhas e atendimento ao cliente em um só console. Você escolhe quem responde, e cada conversa é qualificada para o seu CRM."
+  },
+  {
+    "fr": "Exemples : une campagne push ouvre une conversation WhatsApp où le Meta Business Agent répond, et une carte enrichie RCS mène à une réservation",
+    "pt": "Exemplos: uma campanha push abre uma conversa no WhatsApp em que o Meta Business Agent responde, e um card enriquecido RCS leva a uma reserva"
+  },
+  {
+    "fr": "Contacts, messages WhatsApp et RCS, scénarios&nbsp;: pilotez tout depuis vos outils avec l’API, ou depuis un assistant IA avec le serveur MCP.",
+    "pt": "Contatos, mensagens de WhatsApp e RCS, cenários: controle tudo pelas suas ferramentas com a API, ou por um assistente de IA com o servidor MCP."
+  },
+  {
+    "fr": "Depuis la fenêtre de Meta, où votre compte Meta Business se crée s’il n’existe pas encore. Pas de numéro&nbsp;? Nous vous en fournissons un.",
+    "pt": "Pela janela da Meta, onde a sua conta Meta Business é criada se ainda não existir. Não tem número? Fornecemos um número britânico (+44), ou você conecta o seu próprio."
+  },
+  {
+    "fr": "Envoyez vos campagnes WhatsApp et RCS, puis laissez un scénario répondre à chaque client&nbsp;: un code, une question, un rendez-vous.",
+    "pt": "Envie suas campanhas de WhatsApp e RCS, depois deixe um cenário responder a cada cliente: um código, uma pergunta, um agendamento."
+  },
+  {
+    "fr": "Chaque conversation est lue&nbsp;: intention, urgence, satisfaction, risque de départ, et l’action qui en découle dans votre CRM.",
+    "pt": "Cada conversa é lida: intenção, urgência, satisfação, risco de perder o cliente e a ação que resulta disso no seu CRM."
+  },
+  {
+    "fr": "Votre équipe dans l’Inbox, un agent IA ou le Meta Business Agent. Puis votre première campagne, sur WhatsApp, en RCS ou les deux.",
+    "pt": "Sua equipe na Inbox, um agente de IA ou o Meta Business Agent. Depois, sua primeira campanha, no WhatsApp, por RCS ou nos dois."
+  },
+  {
+    "fr": "WhatsApp et RCS n’ouvrent pas les mêmes portes. Messaging Me les réunit, puis confie chaque conversation à qui vous choisissez.",
+    "pt": "WhatsApp e RCS não abrem as mesmas portas. A Messaging Me junta os dois e depois entrega cada conversa a quem você escolher."
+  },
+  {
+    "fr": "Chaque client reçoit le message sur son canal. Si un envoi échoue, il repart aussitôt sur l’autre, sans double envoi.",
+    "pt": "Cada cliente recebe a mensagem no seu canal. Se um envio falhar, ela sai na hora pelo outro, sem envio duplicado."
+  },
+  {
+    "fr": "Publiez gratuitement à tous vos abonnés. Un bouton sous chaque publication ouvre une conversation en tête-à-tête.",
+    "pt": "Publique de graça para todos os seus seguidores. Um botão abaixo de cada publicação abre uma conversa individual."
+  },
+  {
+    "fr": "Le coût par engagement de chaque campagne, le coût par lead (CPL) de chaque publicité, et celui de l’IA, à part.",
+    "pt": "O custo por engajamento de cada campanha, o custo por lead (CPL) de cada anúncio e o custo da IA, separadamente."
+  },
+  {
+    "fr": "Des pubs Meta qui ouvrent une conversation, pas une landing page, pilotées du même endroit que vos scénarios.",
+    "pt": "Anúncios da Meta que abrem uma conversa, não uma landing page, controlados do mesmo lugar que os seus cenários."
+  },
+  {
+    "fr": "Six briques dans une seule console, et chacune ouvre une conversation que vous savez suivre.",
+    "pt": "Seis blocos em um só console, e cada um abre uma conversa que você consegue acompanhar."
+  },
+  {
+    "fr": "Nouvelle collection d’automne&nbsp;: -20&nbsp;% pour nos clients, jusqu’à dimanche.",
+    "pt": "Nova coleção de outono: 20% de desconto para nossos clientes, até domingo."
+  },
+  {
+    "fr": "Publicités Click-to-WhatsApp, campagnes WhatsApp et RCS, paniers abandonnés",
+    "pt": "Anúncios Click-to-WhatsApp, campanhas de WhatsApp e RCS, carrinhos abandonados"
+  },
+  {
+    "fr": "Les fonctionnalités WhatsApp et RCS que vous pilotez depuis Messaging Me.",
+    "pt": "Os recursos de WhatsApp e RCS que você controla pela Messaging Me."
+  },
+  {
+    "fr": "Messaging Me · Transformez chaque conversation en levier de performance",
+    "pt": "Messaging Me · Transforme cada conversa em uma alavanca de desempenho"
+  },
+  {
+    "fr": "Oui, il en reste trois en M. Je vous envoie le lien de paiement&nbsp;?",
+    "pt": "Sim, ainda temos três no M. Posso enviar o link de pagamento?"
+  },
+  {
+    "fr": "API et serveur MCP&nbsp;: branchez Messaging Me sur votre système.",
+    "pt": "API e servidor MCP: conecte a Messaging Me ao seu sistema."
+  },
+  {
+    "fr": "Gratuitement, avec votre compte Google ou une adresse e-mail.",
+    "pt": "De graça, com sua conta Google ou um endereço de e-mail."
+  },
+  {
+    "fr": "C’est noté, la veste vous attend en boutique jusqu’à samedi.",
+    "pt": "Anotado, a jaqueta fica separada para você na loja até sábado."
+  },
+  {
+    "fr": "WhatsApp et RCS&nbsp;: deux canaux, une seule conversation.",
+    "pt": "WhatsApp e RCS: dois canais, uma única conversa."
+  },
+  {
+    "fr": "La veste en laine existe en M&nbsp;? Je la prends si oui.",
+    "pt": "Tem essa jaqueta de lã no M? Se tiver, eu levo."
+  },
+  {
+    "fr": "Film : Messaging Me, la plateforme conversationnelle",
+    "pt": "Vídeo: Messaging Me, a plataforma conversacional"
+  },
+  {
+    "fr": "Qu’est-ce que le fallback entre WhatsApp et le RCS ?",
+    "pt": "O que é o fallback entre WhatsApp e RCS?"
+  },
+  {
+    "fr": "Meta Business Agent, votre agent IA ou votre équipe",
+    "pt": "Meta Business Agent, seu agente de IA ou sua equipe"
+  },
+  {
+    "fr": "Plateforme WhatsApp Business et RCS · Messaging Me",
+    "pt": "Plataforma WhatsApp Business e RCS · Messaging Me"
+  },
+  {
+    "fr": "Comment relier WhatsApp à HubSpot ou à mon CRM ?",
+    "pt": "Como conectar o WhatsApp ao HubSpot ou ao meu CRM?"
+  },
+  {
+    "fr": "# Brancher Claude Code : le plugin Messaging Me",
+    "pt": "# Conectar o Claude Code: o plugin da Messaging Me"
+  },
+  {
+    "fr": "-20&nbsp;% pour nos clients, jusqu’à dimanche.",
+    "pt": "20% de desconto para nossos clientes, até domingo."
+  },
+  {
+    "fr": "Dans une boîte partagée, elle reprend la main",
+    "pt": "Numa caixa de entrada compartilhada, a equipe assume"
+  },
+  {
+    "fr": "Cartes enrichies, visuels et boutons d’action",
+    "pt": "Cards enriquecidos, imagens e botões de ação"
+  },
+  {
+    "fr": "L’agent de Meta, configuré depuis la console",
+    "pt": "O agente da Meta, configurado pelo console"
+  },
+  {
+    "fr": "Quelle différence entre WhatsApp et le RCS ?",
+    "pt": "Qual a diferença entre WhatsApp e RCS?"
+  },
+  {
+    "fr": "Le clic sur l’annonce lance le bon scénario",
+    "pt": "O clique no anúncio inicia o cenário certo"
+  },
+  {
+    "fr": "Le clic sur l’annonce ouvre la conversation",
+    "pt": "O clique no anúncio abre a conversa"
+  },
+  {
+    "fr": "Veste à carreaux de la collection d’automne",
+    "pt": "Jaqueta xadrez da coleção de outono"
+  },
+  {
+    "fr": "Le widget de votre site, ou dans votre app",
+    "pt": "O widget no seu site, ou dentro do seu app"
+  },
+  {
+    "fr": "Vos règles, vos outils, vos connaissances",
+    "pt": "Suas regras, suas ferramentas, seus conhecimentos"
+  },
+  {
+    "fr": "Dans la même boîte partagée que WhatsApp",
+    "pt": "Na mesma caixa de entrada compartilhada do WhatsApp"
+  },
+  {
+    "fr": "Un post de votre chaîne ouvre l’échange",
+    "pt": "Um post do seu canal abre a conversa"
+  },
+  {
+    "fr": "Vos offres et relances, au bon segment",
+    "pt": "Suas ofertas e lembretes, para o segmento certo"
+  },
+  {
+    "fr": "La collection d’automne : -20&nbsp;%",
+    "pt": "A coleção de outono: -20%"
+  },
+  {
+    "fr": "Choisissez qui répond, puis lancez",
+    "pt": "Escolha quem responde, depois lance"
+  },
+  {
+    "fr": "Film : le RCS avec Messaging Me",
+    "pt": "Vídeo: o RCS com a Messaging Me"
+  },
+  {
+    "fr": "Transformez chaque conversation",
+    "pt": "Transforme cada conversa"
+  },
+  {
+    "fr": "Connectez votre numéro WhatsApp",
+    "pt": "Conecte seu número de WhatsApp"
+  },
+  {
+    "fr": "# Envoyer un message par l’API",
+    "pt": "# Enviar uma mensagem pela API"
+  },
+  {
+    "fr": "Qu’est-ce que Messaging Me ?",
+    "pt": "O que é a Messaging Me?"
+  },
+  {
+    "fr": "Combien coûte Messaging Me ?",
+    "pt": "Quanto custa a Messaging Me?"
+  },
+  {
+    "fr": "Publicité Click-to-WhatsApp",
+    "pt": "Anúncio Click-to-WhatsApp"
+  },
+  {
+    "fr": "Campagnes push et scénarios",
+    "pt": "Campanhas push e cenários"
+  },
+  {
+    "fr": "Chiffre d’affaires attribué",
+    "pt": "Receita atribuída"
+  },
+  {
+    "fr": "Synchronisé vers vos outils",
+    "pt": "Sincronizado com suas ferramentas"
+  },
+  {
+    "fr": "Plateforme WhatsApp et RCS",
+    "pt": "Plataforma de WhatsApp e RCS"
+  },
+  {
+    "fr": "Qui répond à mes clients ?",
+    "pt": "Quem responde aos meus clientes?"
+  },
+  {
+    "fr": "en levier de performance.",
+    "pt": "em uma alavanca de desempenho."
+  },
+  {
+    "fr": "Démarrer en trois étapes.",
+    "pt": "Comece em três etapas."
+  },
+  {
+    "fr": "Campagnes WhatsApp et RCS",
+    "pt": "Campanhas de WhatsApp e RCS"
+  },
+  {
+    "fr": "Mesuré depuis vos sources",
+    "pt": "Medido a partir das suas fontes"
+  },
+  {
+    "fr": "Analysé par Messaging Me",
+    "pt": "Analisado pela Messaging Me"
+  },
+  {
+    "fr": "Fallback WhatsApp et RCS",
+    "pt": "Fallback entre WhatsApp e RCS"
+  },
+  {
+    "fr": "Analyse de conversations",
+    "pt": "Análise de conversas"
+  },
+  {
+    "fr": "Ils nous font confiance",
+    "pt": "Eles confiam em nós"
+  },
+  {
+    "fr": "La section développeurs",
+    "pt": "A seção de desenvolvedores"
+  },
+  {
+    "fr": "Exemples de branchement",
+    "pt": "Exemplos de integração"
+  },
+  {
+    "fr": "Ce qu’il faut chez Meta",
+    "pt": "O que é preciso na Meta"
+  },
+  {
+    "fr": "Mesuré par Messaging Me",
+    "pt": "Medido pela Messaging Me"
+  },
+  {
+    "fr": "Votre boutique en ligne",
+    "pt": "Sua loja online"
+  },
+  {
+    "fr": "Se branche à vos outils",
+    "pt": "Se conecta às suas ferramentas"
+  },
+  {
+    "fr": "Toutes les intégrations",
+    "pt": "Todas as integrações"
+  },
+  {
+    "fr": "Publicité Click-to-RCS",
+    "pt": "Anúncio Click-to-RCS"
+  },
+  {
+    "fr": "Documentation de l’API",
+    "pt": "Documentação da API"
+  },
+  {
+    "fr": "Réserver en boutique",
+    "pt": "Reservar na loja"
+  },
+  {
+    "fr": "Compte professionnel",
+    "pt": "Conta comercial"
+  },
+  {
+    "fr": "Collection d’automne",
+    "pt": "Coleção de outono"
+  },
+  {
+    "fr": "Vous préférez&nbsp;?",
+    "pt": "O que você prefere?"
+  },
+  {
+    "fr": "Aujourd’hui · 10:30",
+    "pt": "Hoje · 10:30"
+  },
+  {
+    "fr": "Coût par engagement",
+    "pt": "Custo por engajamento"
+  },
+  {
+    "fr": "Lancer une campagne",
+    "pt": "Lançar uma campanha"
+  },
+  {
+    "fr": "Coût par lead (CPL)",
+    "pt": "Custo por lead (CPL)"
+  },
+  {
+    "fr": "Voir la collection",
+    "pt": "Ver a coleção"
+  },
+  {
+    "fr": "Pris en charge par",
+    "pt": "Atendido por"
+  },
+  {
+    "fr": "Réponses suggérées",
+    "pt": "Respostas sugeridas"
+  },
+  {
+    "fr": "Créez votre espace",
+    "pt": "Crie seu espaço"
+  },
+  {
+    "fr": "18&nbsp;240&nbsp;€",
+    "pt": "18.240&nbsp;€"
+  },
+  {
+    "fr": "23 fois la dépense",
+    "pt": "23 vezes o investimento"
+  },
+  {
+    "fr": "Pilotage des coûts",
+    "pt": "Controle de custos"
+  },
+  {
+    "fr": "Paniers abandonnés",
+    "pt": "Carrinhos abandonados"
+  },
+  {
+    "fr": "Changer de taille",
+    "pt": "Trocar de tamanho"
+  },
+  {
+    "fr": "Oui, merci&nbsp;!",
+    "pt": "Sim, obrigado!"
+  },
+  {
+    "fr": "Campagne WhatsApp",
+    "pt": "Campanha de WhatsApp"
+  },
+  {
+    "fr": "publicité Automne",
+    "pt": "anúncio Outono"
+  },
+  {
+    "fr": "Créer mon espace",
+    "pt": "Criar meu espaço"
+  },
+  {
+    "fr": "campagne Automne",
+    "pt": "campanha Outono"
+  },
+  {
+    "fr": "conversationnel.",
+    "pt": "conversacional."
+  },
+  {
+    "fr": "Risque de churn",
+    "pt": "Risco de churn"
+  },
+  {
+    "fr": "marque vérifiée",
+    "pt": "marca verificada"
+  },
+  {
+    "fr": "Publicités Meta",
+    "pt": "Anúncios da Meta"
+  },
+  {
+    "fr": "Fonctionnalités",
+    "pt": "Recursos"
+  },
+  {
+    "fr": "Chaîne WhatsApp",
+    "pt": "Canal do WhatsApp"
+  },
+  {
+    "fr": "Votre agent IA",
+    "pt": "Seu agente de IA"
+  },
+  {
+    "fr": "Service client",
+    "pt": "Atendimento ao cliente"
+  },
+  {
+    "fr": "compte vérifié",
+    "pt": "conta verificada"
+  },
+  {
+    "fr": "Campagne push",
+    "pt": "Campanha push"
+  },
+  {
+    "fr": "Vos agents IA",
+    "pt": "Seus agentes de IA"
+  },
+  {
+    "fr": "Coût par lead",
+    "pt": "Custo por lead"
+  },
+  {
+    "fr": "Votre marque",
+    "pt": "Sua marca"
+  },
+  {
+    "fr": "Merci&nbsp;!",
+    "pt": "Obrigado!"
+  },
+  {
+    "fr": "Votre équipe",
+    "pt": "Sua equipe"
+  },
+  {
+    "fr": "Message RCS",
+    "pt": "Mensagem RCS"
+  },
+  {
+    "fr": "En boutique",
+    "pt": "Na loja"
+  },
+  {
+    "fr": "Simplement",
+    "pt": "Simplesmente"
+  },
+  {
+    "fr": "Mesuré sur",
+    "pt": "Medido em"
+  },
+  {
+    "fr": "Coût total",
+    "pt": "Custo total"
+  },
+  {
+    "fr": "Qualifiée",
+    "pt": "Qualificada"
+  },
+  {
+    "fr": "Intention",
+    "pt": "Intenção"
+  },
+  {
+    "fr": "Découvrir",
+    "pt": "Descobrir"
+  },
+  {
+    "fr": "Démarrer",
+    "pt": "Começar"
+  },
+  {
+    "fr": "Analyse…",
+    "pt": "Analisando…"
+  },
+  {
+    "fr": "7 sur 10",
+    "pt": "7 de 10"
+  },
+  {
+    "fr": "9 sur 10",
+    "pt": "9 de 10"
+  },
+  {
+    "fr": "Rentable",
+    "pt": "Rentável"
+  },
+  {
+    "fr": "En ligne",
+    "pt": "Online"
+  },
+  {
+    "fr": "Urgence",
+    "pt": "Urgência"
+  },
+  {
+    "fr": "Calcul…",
+    "pt": "Calculando…"
+  },
+  {
+    "fr": "Faible",
+    "pt": "Baixa"
+  },
+  {
+    "fr": "Achat",
+    "pt": "Compra"
+  },
+  {
+    "fr": "natif",
+    "pt": "nativo"
+  },
+  {
+    "fr": "VM",
+    "pt": "SM"
+  },
+  {
+    "fr": "La formule Free est gratuite : 1 000 modèles envoyés par mois, l’API et le serveur MCP compris, pilotée depuis votre application ou votre assistant IA. La formule Pro, pour une équipe dans la console, coûte 49 € par mois, la formule Business, pour une équipe qui grandit, 349 € par mois. L’Entreprise est sur devis. Meta facture ses messages directement à votre entreprise, selon sa grille, sans commission de Messaging Me ; avec la ligne de crédit (formule Pro ou Business), vous les prépayez chez Messaging Me, à un prix tout compris.",
+    "pt": "O plano Free é gratuito: 1.000 modelos enviados por mês, com a API e o servidor MCP incluídos, controlado pelo seu aplicativo ou pelo seu assistente de IA. O plano Pro, para uma equipe no console, custa 49 € por mês, e o plano Business, para uma equipe em crescimento, 349 € por mês. O Enterprise é sob consulta. A Meta cobra as mensagens dela diretamente da sua empresa, conforme a própria tabela de preços, sem comissão da Messaging Me; com a linha de crédito (plano Pro ou Business), você paga essas mensagens antecipadamente na Messaging Me, por um preço com tudo incluído."
+  },
+  {
+    "fr": "Passer au RCS, c’est passer de la télé noir et blanc à la télé couleur : logo vérifié, images et carrousels, boutons d’un appui, tous les opérateurs, l’opt-in de vos clients, une conversation qui continue, et le repli entre WhatsApp et RCS dans les deux sens.",
+    "pt": "Passar para o RCS é como trocar a TV preto e branco pela TV em cores: logo verificado, imagens e carrosséis, botões de um toque, todas as operadoras, o opt-in dos seus clientes, uma conversa que continua e o fallback entre WhatsApp e RCS nos dois sentidos."
+  },
+  {
+    "fr": "Campagnes push, scénarios conversationnels, publicités Click-to-WhatsApp et chaînes au même endroit, toute l’IA intégrée nativement et votre CRM connecté en un clic.",
+    "pt": "Campanhas push, cenários conversacionais, anúncios Click-to-WhatsApp e canais no mesmo lugar, toda a IA integrada de forma nativa e o seu CRM conectado com um clique."
+  },
+  {
+    "fr": "Agents IA conversationnels",
+    "pt": "Agentes de IA conversacionais"
+  },
+  {
+    "fr": "Marketing conversationnel",
+    "pt": "Marketing conversacional"
+  }
+]

@@ -33,7 +33,7 @@ describe('le pixel de Meta, derrière la bannière', () => {
   it('chaque page porte le bouton « Gérer les cookies », caché sans script', () => {
     for (const page of pagesHtml()) {
       expect(lire(page), page).toMatch(
-        /<li data-cookies hidden><button type="button" class="pied-cookies">(Gérer les cookies|Manage cookies)<\/button><\/li>/,
+        /<li data-cookies hidden><button type="button" class="pied-cookies">(Gérer les cookies|Manage cookies|Gerenciar cookies)<\/button><\/li>/,
       );
     }
   });

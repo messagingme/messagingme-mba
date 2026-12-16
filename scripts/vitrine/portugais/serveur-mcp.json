@@ -1,0 +1,218 @@
+[
+  {
+    "fr": "Une API est faite pour des développeurs&nbsp;: ils écrivent le code qui appelle chaque fonction, dans le bon ordre. Un serveur MCP est fait pour un assistant IA&nbsp;: chaque outil porte une description en clair, et c’est l’assistant qui choisit lequel appeler selon votre demande.",
+    "pt": "Uma API é feita para desenvolvedores: eles escrevem o código que chama cada função, na ordem certa. Um servidor MCP é feito para um assistente de IA: cada ferramenta traz uma descrição em linguagem simples, e é o assistente que escolhe qual chamar conforme o seu pedido."
+  },
+  {
+    "fr": "Un serveur MCP donne des outils à un assistant IA. Avec lui, Claude, ChatGPT, Cursor ou Codex ne se contentent plus de répondre&nbsp;: ils agissent dans un logiciel, à votre demande. Ce guide l’explique avec un exemple concret, le serveur MCP WhatsApp de Messaging&nbsp;Me.",
+    "pt": "Um servidor MCP dá ferramentas a um assistente de IA. Com ele, o Claude, o ChatGPT, o Cursor ou o Codex não se limitam mais a responder: eles agem dentro de um software, a seu pedido. Este guia explica isso com um exemplo concreto, o servidor MCP de WhatsApp da Messaging&nbsp;Me."
+  },
+  {
+    "fr": "MCP veut dire Model Context Protocol. C’est un standard ouvert, publié par Anthropic en novembre 2024, qui décrit comment un assistant IA se branche sur un logiciel. La plupart des assistants le prennent en charge&nbsp;: Claude, ChatGPT, Cursor, VS Code, Codex.",
+    "pt": "MCP significa Model Context Protocol. É um padrão aberto, publicado pela Anthropic em novembro de 2024, que descreve como um assistente de IA se conecta a um software. A maioria dos assistentes oferece suporte a ele: Claude, ChatGPT, Cursor, VS Code, Codex."
+  },
+  {
+    "fr": "Une API est appelée par du code écrit par un développeur. Un serveur MCP décrit ses outils en clair, pour qu’un assistant IA choisisse lui-même lequel appeler. Un serveur MCP s’appuie souvent sur une API.",
+    "pt": "Uma API é chamada por um código escrito por um desenvolvedor. Um servidor MCP descreve suas ferramentas em linguagem simples, para que um assistente de IA escolha sozinho qual chamar. Um servidor MCP muitas vezes se apoia em uma API."
+  },
+  {
+    "fr": "Un programme qui donne des outils à un assistant IA, selon le standard ouvert Model Context Protocol. L’assistant peut alors agir dans un logiciel à votre demande, au lieu de seulement répondre.",
+    "pt": "Um programa que dá ferramentas a um assistente de IA, seguindo o padrão aberto Model Context Protocol. O assistente pode então agir dentro de um software a seu pedido, em vez de apenas responder."
+  },
+  {
+    "fr": "Un serveur distant demande en général une connexion OAuth, comme un bouton «&nbsp;Se connecter avec&nbsp;»&nbsp;: l’assistant n’a jamais votre mot de passe, et vous pouvez retirer son accès.",
+    "pt": "Um servidor remoto em geral pede uma conexão OAuth, como um botão “Entrar com”: o assistente nunca tem a sua senha, e você pode revogar o acesso dele."
+  },
+  {
+    "fr": "Le serveur MCP de Messaging&nbsp;Me est distant. Il branche votre assistant sur l’API WhatsApp officielle de Meta. Une fois connecté, vous demandez en une phrase, et l’assistant agit&nbsp;:",
+    "pt": "O servidor MCP da Messaging&nbsp;Me é remoto. Ele conecta seu assistente à API oficial do WhatsApp, da Meta. Depois de conectado, você pede em uma frase, e o assistente age:"
+  },
+  {
+    "fr": "Le serveur est hébergé par l’éditeur du logiciel, à une adresse en https. Rien à installer&nbsp;: vous ajoutez l’adresse, puis vous vous connectez avec votre compte.",
+    "pt": "O servidor é hospedado pelo fornecedor do software, em um endereço https. Nada para instalar: você adiciona o endereço e depois entra com a sua conta."
+  },
+  {
+    "fr": "Le standard est gratuit. Chaque serveur suit les conditions de son éditeur : celui de Messaging Me est inclus dans la formule Free, gratuite sans limite de durée.",
+    "pt": "O padrão é gratuito. Cada servidor segue as condições de quem o publica: o da Messaging Me está incluído no plano Free, gratuito e sem limite de tempo."
+  },
+  {
+    "fr": "Regardez ce que chaque outil peut modifier&nbsp;: un bon serveur marque ses outils en lecture ou en écriture, et demande votre accord avant une action sensible.",
+    "pt": "Veja o que cada ferramenta pode alterar: um bom servidor marca suas ferramentas como leitura ou escrita, e pede a sua autorização antes de uma ação sensível."
+  },
+  {
+    "fr": "Un serveur MCP donne des outils à un assistant IA (Claude, ChatGPT, Cursor, Codex). Définition, différence avec une API, local ou distant, exemple concret.",
+    "pt": "Um servidor MCP dá ferramentas a um assistente de IA (Claude, ChatGPT, Cursor, Codex). Definição, diferença para uma API, local ou remoto, exemplo concreto."
+  },
+  {
+    "fr": "Claude, Claude Code, ChatGPT, Cursor, VS Code et Codex, entre autres. Un serveur distant se branche par son adresse, puis par une connexion à votre compte.",
+    "pt": "Claude, Claude Code, ChatGPT, Cursor, VS Code e Codex, entre outros. Um servidor remoto é adicionado pelo endereço e depois com um login na sua conta."
+  },
+  {
+    "fr": "L’assistant, lui, est le client&nbsp;: il lit la liste des outils, choisit celui qui répond à votre demande, puis vous montre le résultat.",
+    "pt": "O assistente, por sua vez, é o cliente: ele lê a lista de ferramentas, escolhe a que atende ao seu pedido e depois mostra o resultado para você."
+  },
+  {
+    "fr": "Le serveur s’installe sur votre ordinateur et tourne à côté de l’assistant. Il convient pour lire vos fichiers ou votre base de données.",
+    "pt": "O servidor é instalado no seu computador e roda ao lado do assistente. Serve para ler seus arquivos ou seu banco de dados."
+  },
+  {
+    "fr": "Les deux vont souvent ensemble, car un serveur MCP s’appuie en général sur l’API du logiciel. Avec Messaging&nbsp;Me,",
+    "pt": "Os dois costumam andar juntos, porque um servidor MCP em geral se apoia na API do software. Com a Messaging&nbsp;Me,"
+  },
+  {
+    "fr": "sert à intégrer WhatsApp dans votre application, et le serveur MCP à le piloter depuis votre assistant.",
+    "pt": "serve para integrar o WhatsApp à sua aplicação, e o servidor MCP, para controlá-lo pelo seu assistente."
+  },
+  {
+    "fr": "Vérifiez qui publie le serveur&nbsp;: le registre officiel MCP et les annuaires indiquent l’éditeur.",
+    "pt": "Verifique quem publica o servidor: o registro oficial do MCP e os diretórios indicam o fornecedor."
+  },
+  {
+    "fr": "Le serveur MCP est le côté logiciel du branchement. Il présente trois choses à l’assistant&nbsp;:",
+    "pt": "O servidor MCP é o lado do software na conexão. Ele apresenta três coisas ao assistente:"
+  },
+  {
+    "fr": "&nbsp;: des actions que l’assistant peut lancer, comme créer un scénario ou envoyer un message.",
+    "pt": ": ações que o assistente pode executar, como criar um cenário ou enviar uma mensagem."
+  },
+  {
+    "fr": "il construit un scénario conversationnel, le simule et vous envoie un lien d’essai&nbsp;;",
+    "pt": "ele constrói um cenário conversacional, simula e envia um link de teste para você;"
+  },
+  {
+    "fr": "il prépare une campagne avec sa cible et son coût, puis attend votre confirmation&nbsp;;",
+    "pt": "ele prepara uma campanha com o público e o custo, e depois aguarda a sua confirmação;"
+  },
+  {
+    "fr": "il lit vos conversations et y répond tant que la fenêtre de 24&nbsp;heures est ouverte.",
+    "pt": "ele lê suas conversas e responde enquanto a janela de 24&nbsp;horas estiver aberta."
+  },
+  {
+    "fr": "&nbsp;: des consignes toutes prêtes, que vous choisissez au moment de demander.",
+    "pt": ": instruções prontas, que você escolhe na hora de pedir."
+  },
+  {
+    "fr": "&nbsp;: des données qu’il peut lire, comme une fiche client ou un document.",
+    "pt": ": dados que ele pode ler, como uma ficha de cliente ou um documento."
+  },
+  {
+    "fr": "N’accordez que les accès utiles, et retirez ceux qui ne servent plus.",
+    "pt": "Conceda só os acessos necessários, e revogue os que não usa mais."
+  },
+  {
+    "fr": "Préférez une connexion OAuth à une clé collée dans un fichier.",
+    "pt": "Prefira uma conexão OAuth a uma chave colada em um arquivo."
+  },
+  {
+    "fr": ". Dans Claude Code, le plugin le branche et vous guide&nbsp;:",
+    "pt": ". No Claude Code, o plugin faz a conexão e guia você:"
+  },
+  {
+    "fr": "Les serveurs publiés par leurs éditeurs sont recensés dans le",
+    "pt": "Os servidores publicados pelos próprios fornecedores estão listados no"
+  },
+  {
+    "fr": "Serveur MCP&nbsp;: ce que c’est, et comment en brancher un.",
+    "pt": "Servidor MCP: o que é, e como conectar um."
+  },
+  {
+    "fr": "Serveur MCP : définition et exemple concret · Messaging Me",
+    "pt": "Servidor MCP: definição e exemplo concreto · Messaging Me"
+  },
+  {
+    "fr": "il relie votre numéro WhatsApp à votre compte&nbsp;;",
+    "pt": "ele vincula seu número de WhatsApp à sua conta;"
+  },
+  {
+    "fr": "Serveur MCP ou API&nbsp;: quelle différence&nbsp;?",
+    "pt": "Servidor MCP ou API: qual é a diferença?"
+  },
+  {
+    "fr": "Quelle est la différence entre une API et un MCP ?",
+    "pt": "Qual é a diferença entre uma API e um MCP?"
+  },
+  {
+    "fr": "Un exemple concret&nbsp;: le serveur MCP WhatsApp",
+    "pt": "Um exemplo concreto: o servidor MCP de WhatsApp"
+  },
+  {
+    "fr": "Quels assistants sont compatibles avec MCP ?",
+    "pt": "Quais assistentes são compatíveis com MCP?"
+  },
+  {
+    "fr": "en suit la qualité et la disponibilité, et",
+    "pt": "acompanha a qualidade e a disponibilidade deles, e"
+  },
+  {
+    "fr": "présente les connecteurs prêts à brancher.",
+    "pt": "apresenta os conectores prontos para usar."
+  },
+  {
+    "fr": "Pour l’ajouter, son adresse suffit&nbsp;:",
+    "pt": "Para adicioná-lo, basta o endereço:"
+  },
+  {
+    "fr": "Mis à jour le 16&nbsp;décembre&nbsp;2026",
+    "pt": "Atualizado em 16&nbsp;de&nbsp;dezembro&nbsp;de&nbsp;2026"
+  },
+  {
+    "fr": "Un serveur MCP est-il gratuit ?",
+    "pt": "Um servidor MCP é gratuito?"
+  },
+  {
+    "fr": "Les bons réflexes de sécurité",
+    "pt": "Bons hábitos de segurança"
+  },
+  {
+    "fr": "Qu’est-ce qu’un serveur MCP ?",
+    "pt": "O que é um servidor MCP?"
+  },
+  {
+    "fr": "Voir le serveur MCP WhatsApp",
+    "pt": "Ver o servidor MCP de WhatsApp"
+  },
+  {
+    "fr": "Serveur MCP local ou distant",
+    "pt": "Servidor MCP local ou remoto"
+  },
+  {
+    "fr": "Le détail des outils&nbsp;:",
+    "pt": "A lista completa das ferramentas:"
+  },
+  {
+    "fr": "Où trouver des serveurs MCP",
+    "pt": "Onde encontrar servidores MCP"
+  },
+  {
+    "fr": "registre officiel MCP",
+    "pt": "registro oficial do MCP"
+  },
+  {
+    "fr": "l’annuaire de Claude",
+    "pt": "o diretório do Claude"
+  },
+  {
+    "fr": "Des ressources",
+    "pt": "Recursos"
+  },
+  {
+    "fr": "l’API WhatsApp",
+    "pt": "a API do WhatsApp"
+  },
+  {
+    "fr": "Des prompts",
+    "pt": "Prompts"
+  },
+  {
+    "fr": "Des outils",
+    "pt": "Ferramentas"
+  },
+  {
+    "fr": "Distant.",
+    "pt": "Remoto."
+  },
+  {
+    "fr": "Serveur MCP",
+    "pt": "Servidor MCP"
+  }
+]

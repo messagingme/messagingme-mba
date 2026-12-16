@@ -248,6 +248,22 @@
 
 - [MCP server (English)](https://app.messagingme.fr/en/mcp-server/) : what an MCP server (Model Context Protocol) is, how it differs from an API, local or remote servers, security habits and where to find them, with the Messaging Me WhatsApp MCP server as an example.
 
+- [Evolution API, Z-API ou API officielle](https://app.messagingme.fr/evolution-api-z-api/) : brancher WhatsApp par une session WhatsApp Web (Z-API, Evolution API en mode Baileys) ou par l’API officielle de Meta (Evolution API en mode Cloud API, Messaging Me) : ce que disent les conditions de WhatsApp, le coût, l’hébergement, sources à l’appui.
+
+- [Evolution API, Z-API or the official API (English)](https://app.messagingme.fr/en/evolution-api-z-api/) : connecting WhatsApp through a WhatsApp Web session (Z-API, Evolution API in Baileys mode) or through Meta’s official API (Evolution API in Cloud API mode, Messaging Me): what WhatsApp’s terms say, cost, hosting, with sources.
+
+- [Messaging Me em português (português)](https://app.messagingme.fr/pt/) : a plataforma de WhatsApp na API oficial da Meta, controlada pelo Claude Code, pelo Codex ou por qualquer agente de IA.
+
+- [Preços (português)](https://app.messagingme.fr/pt/precos/) : planos Free, Pro, Business e Enterprise, em euros, e o custo das mensagens da Meta no Brasil.
+
+- [API oficial do WhatsApp (português)](https://app.messagingme.fr/pt/api-oficial-whatsapp/) : conectar, enviar e quanto custa.
+
+- [Evolution API, Z-API ou API oficial (português)](https://app.messagingme.fr/pt/evolution-api-z-api/) : sessão do WhatsApp Web ou API oficial da Meta, com fontes.
+
+- [Chatbot WhatsApp (português)](https://app.messagingme.fr/pt/chatbot-whatsapp/) : bot de cenário ou agente de IA.
+
+- [Servidor MCP (português)](https://app.messagingme.fr/pt/servidor-mcp/) : o que é e como conectar um, com o exemplo do WhatsApp.
+
 ## Outils gratuits
 
 - [Outils WhatsApp gratuits](https://app.messagingme.fr/outils/) : les quatre outils gratuits, sans inscription : lien, QR code, widget et simulateur de coûts ([en anglais](https://app.messagingme.fr/en/tools/)).

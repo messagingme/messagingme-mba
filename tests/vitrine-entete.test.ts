@@ -39,9 +39,9 @@ describe('chaque page porte l’en-tête et le pied de page générés', () => {
 });
 
 describe('le menu', () => {
-  for (const langue of ['fr', 'en'] as const) {
+  for (const langue of ['fr', 'en', 'pt'] as const) {
     it(`${langue} : le burger porte les mêmes adresses que le menu de bureau`, () => {
-      const entete = enteteVitrine(langue, '/nulle-part/', '/jumelle/');
+      const entete = enteteVitrine(langue, '/nulle-part/', '/jumelle/', { francaise: '/jumelle-fr/', portugaise: '/jumelle-pt/' });
       const coupe = entete.indexOf('<nav class="nav"');
       expect(coupe).toBeGreaterThan(0);
       expect(new Set(adresses(entete.slice(0, coupe)))).toEqual(new Set(adresses(entete.slice(coupe))));

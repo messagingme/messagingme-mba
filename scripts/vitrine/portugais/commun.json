@@ -1,0 +1,346 @@
+[
+  {
+    "fr": "Publicités Click-to-WhatsApp",
+    "pt": "Anúncios Click-to-WhatsApp"
+  },
+  {
+    "fr": "Questions fréquentes.",
+    "pt": "Perguntas frequentes."
+  },
+  {
+    "fr": "Demander une démo",
+    "pt": "Solicitar uma demonstração"
+  },
+  {
+    "fr": "Chaînes WhatsApp",
+    "pt": "Canais do WhatsApp"
+  },
+  {
+    "fr": "Aujourd’hui",
+    "pt": "Hoje"
+  },
+  {
+    "fr": "Démarrer gratuitement",
+    "pt": "Comece grátis"
+  },
+  {
+    "fr": "Accueil",
+    "pt": "Início"
+  },
+  {
+    "fr": "Un projet à cadrer&nbsp;?",
+    "pt": "Tem um projeto para estruturar?"
+  },
+  {
+    "fr": "API WhatsApp Business",
+    "pt": "API do WhatsApp Business"
+  },
+  {
+    "fr": "Installer le plugin",
+    "pt": "Instalar o plugin"
+  },
+  {
+    "fr": "Avec votre IA",
+    "pt": "Com a sua IA"
+  },
+  {
+    "fr": "Développeurs",
+    "pt": "Desenvolvedores"
+  },
+  {
+    "fr": "MCP WhatsApp",
+    "pt": "MCP do WhatsApp"
+  },
+  {
+    "fr": "Toutes les formules",
+    "pt": "Todos os planos"
+  },
+  {
+    "fr": "Les tarifs",
+    "pt": "Os preços"
+  },
+  {
+    "fr": "Tous les guides",
+    "pt": "Todos os guias"
+  },
+  {
+    "fr": "Quand un client écrit « rendez-vous », demande-lui sa ville et son motif,\nappelle mon API pour proposer trois créneaux,\net passe la main à l’équipe s’il hésite.",
+    "pt": "Quando um cliente escrever “agendamento”, pergunte a cidade e o motivo,\nchame a minha API para oferecer três horários,\ne passe a conversa para a equipe se ele hesitar."
+  },
+  {
+    "fr": "Mis à jour le 15&nbsp;décembre&nbsp;2026",
+    "pt": "Atualizado em 15 de dezembro de 2026"
+  },
+  {
+    "fr": "Qu’est-ce qu’un serveur MCP&nbsp;?",
+    "pt": "O que é um servidor MCP?"
+  },
+  {
+    "contexte": "placeholder=\"6 12 34 56 78\"",
+    "pt": "placeholder=\"11 91234-5678\""
+  },
+  {
+    "contexte": "<b>G</b>",
+    "pt": "<b>N</b>"
+  },
+  {
+    "contexte": "À coller juste avant <code>&lt;/body&gt;</code>&nbsp;: WordPress, Shopify, Wix ou votre propre site.",
+    "pt": "Cole logo antes de <code>&lt;/body&gt;</code>: WordPress, Shopify, Wix ou o seu próprio site."
+  },
+  {
+    "fr": "Non. Il contient le lien lui-même, sans passer par nos serveurs : il marche tant que le numéro existe sur WhatsApp.",
+    "pt": "Não. Ele contém o próprio link, sem passar pelos nossos servidores: funciona enquanto o número existir no WhatsApp."
+  },
+  {
+    "fr": "Avec un logo, le QR code passe en correction haute&nbsp;: il reste lisible même si le centre est caché.",
+    "pt": "Com um logo, o QR code passa para a correção alta: continua legível mesmo com o centro coberto."
+  },
+  {
+    "fr": "WhatsApp s’ouvre sur votre numéro, le message déjà écrit&nbsp;: votre client n’a plus qu’à l’envoyer.",
+    "pt": "O WhatsApp abre no seu número, com a mensagem já escrita: seu cliente só precisa enviar."
+  },
+  {
+    "fr": "Choisissez le pays, puis tapez le numéro. Un numéro qui commence par + garde son propre indicatif.",
+    "pt": "Escolha o país e digite o número. Um número que começa com + mantém o próprio código do país."
+  },
+  {
+    "fr": "Couleur trop claire&nbsp;: le QR code risque de ne pas se lire. Choisissez une couleur foncée.",
+    "pt": "Cor clara demais: o QR code pode não ser lido. Escolha uma cor escura."
+  },
+  {
+    "fr": "Cette image ne convient pas&nbsp;: PNG, JPEG, WebP ou SVG, 1&nbsp;Mo au plus.",
+    "pt": "Esta imagem não serve: PNG, JPEG, WebP ou SVG, até 1&nbsp;MB."
+  },
+  {
+    "fr": "Ce numéro ne ressemble pas à un numéro de téléphone. Vérifiez l’indicatif.",
+    "pt": "Este número não parece um número de telefone. Confira o código do país."
+  },
+  {
+    "fr": "Chaque conversation est suivie, qualifiée et rattachée à son contact.",
+    "pt": "Cada conversa é acompanhada, qualificada e vinculada ao seu contato."
+  },
+  {
+    "fr": "Tout se calcule dans votre navigateur&nbsp;: rien n’est envoyé.",
+    "pt": "Tudo é calculado no seu navegador: nada é enviado."
+  },
+  {
+    "fr": "Votre équipe reprend la main, à plusieurs, sur le même numéro.",
+    "pt": "Sua equipe assume a conversa, com várias pessoas no mesmo número."
+  },
+  {
+    "fr": "Votre image&nbsp;: PNG, JPEG, WebP ou SVG, 1&nbsp;Mo au plus.",
+    "pt": "Sua imagem: PNG, JPEG, WebP ou SVG, até 1&nbsp;MB."
+  },
+  {
+    "fr": "Rien ne dit d’où vient le contact ni ce qu’il voulait.",
+    "pt": "Nada diz de onde veio o contato nem o que ele queria."
+  },
+  {
+    "fr": "Le lien ouvre WhatsApp. Messaging&nbsp;Me répond.",
+    "pt": "O link abre o WhatsApp. A Messaging&nbsp;Me responde."
+  },
+  {
+    "fr": "Un agent IA répond tout de suite, à toute heure.",
+    "pt": "Um agente de IA responde na hora, a qualquer momento."
+  },
+  {
+    "fr": "Vous répondez à la main, quand vous êtes là.",
+    "pt": "Você responde manualmente, quando está disponível."
+  },
+  {
+    "fr": "Pour un flyer, une vitrine, un emballage.",
+    "pt": "Para um flyer, uma vitrine, uma embalagem."
+  },
+  {
+    "fr": "Et si WhatsApp répondait pour vous&nbsp;?",
+    "pt": "E se o WhatsApp respondesse por você?"
+  },
+  {
+    "fr": "Mon numéro est-il envoyé quelque part ?",
+    "pt": "Meu número é enviado para algum lugar?"
+  },
+  {
+    "fr": "Bonjour, je voudrais un renseignement.",
+    "pt": "Olá, gostaria de uma informação."
+  },
+  {
+    "fr": "Le client tombe sur votre téléphone.",
+    "pt": "O cliente cai direto no seu celular."
+  },
+  {
+    "fr": "Widget WhatsApp pour votre site",
+    "pt": "Widget de WhatsApp para o seu site"
+  },
+  {
+    "fr": "Générateur de QR code WhatsApp",
+    "pt": "Gerador de QR code do WhatsApp"
+  },
+  {
+    "fr": "La bulle Messaging&nbsp;Me",
+    "pt": "A bolha da Messaging&nbsp;Me"
+  },
+  {
+    "fr": "Propulsé par Messaging Me",
+    "pt": "Com tecnologia Messaging Me"
+  },
+  {
+    "fr": "Mise en forme du message",
+    "pt": "Formatação da mensagem"
+  },
+  {
+    "fr": "QR code du lien WhatsApp",
+    "pt": "QR code do link do WhatsApp"
+  },
+  {
+    "fr": "La bulle pour votre site",
+    "pt": "A bolha para o seu site"
+  },
+  {
+    "fr": "Nous écrire sur WhatsApp",
+    "pt": "Fale conosco no WhatsApp"
+  },
+  {
+    "fr": "Votre numéro WhatsApp",
+    "pt": "Seu número de WhatsApp"
+  },
+  {
+    "fr": "Police à chasse fixe",
+    "pt": "Fonte monoespaçada"
+  },
+  {
+    "fr": "Bulle de discussion",
+    "pt": "Bolha de conversa"
+  },
+  {
+    "fr": "Couleur des modules",
+    "pt": "Cor dos módulos"
+  },
+  {
+    "fr": "Message déjà écrit",
+    "pt": "Mensagem pré-preenchida"
+  },
+  {
+    "fr": "Télécharger en PNG",
+    "pt": "Baixar em PNG"
+  },
+  {
+    "fr": "Indicatif du pays",
+    "pt": "Código do país"
+  },
+  {
+    "fr": "Casque de support",
+    "pt": "Headset de suporte"
+  },
+  {
+    "fr": "Ajouter un emoji",
+    "pt": "Adicionar um emoji"
+  },
+  {
+    "fr": "Le lien gratuit",
+    "pt": "O link gratuito"
+  },
+  {
+    "fr": "Voir les tarifs",
+    "pt": "Ver os preços"
+  },
+  {
+    "fr": "Main qui salue",
+    "pt": "Mão acenando"
+  },
+  {
+    "fr": "Copier le code",
+    "pt": "Copiar o código"
+  },
+  {
+    "fr": "Outil gratuit",
+    "pt": "Ferramenta gratuita"
+  },
+  {
+    "fr": "Logo WhatsApp",
+    "pt": "Logo do WhatsApp"
+  },
+  {
+    "fr": "(facultatif)",
+    "pt": "(opcional)"
+  },
+  {
+    "fr": "Son QR code",
+    "pt": "O QR code dele"
+  },
+  {
+    "fr": "Votre lien",
+    "pt": "Seu link"
+  },
+  {
+    "fr": "Votre logo",
+    "pt": "Seu logo"
+  },
+  {
+    "fr": "Téléphone",
+    "pt": "Telefone"
+  },
+  {
+    "fr": "Son icône",
+    "pt": "O ícone dele"
+  },
+  {
+    "fr": "Au centre",
+    "pt": "No centro"
+  },
+  {
+    "fr": "Italique",
+    "pt": "Itálico"
+  },
+  {
+    "fr": "en ligne",
+    "pt": "online"
+  },
+  {
+    "fr": "Copier",
+    "pt": "Copiar"
+  },
+  {
+    "fr": "Tester",
+    "pt": "Testar"
+  },
+  {
+    "fr": "En SVG",
+    "pt": "Em SVG"
+  },
+  {
+    "fr": "Barré",
+    "pt": "Tachado"
+  },
+  {
+    "fr": "Copié",
+    "pt": "Copiado"
+  },
+  {
+    "fr": "Gras",
+    "pt": "Negrito"
+  },
+  {
+    "fr": "Rien",
+    "pt": "Nada"
+  },
+  {
+    "fr": "Générateur de lien WhatsApp",
+    "pt": "Gerador de link do WhatsApp"
+  },
+  {
+    "fr": "Guides",
+    "pt": "Guias"
+  },
+  {
+    "fr": "Satisfaction",
+    "pt": "Satisfação"
+  },
+  {
+    "fr": "Question",
+    "pt": "Pergunta"
+  },
+  {
+    "fr": "Message",
+    "pt": "Mensagem"
+  }
+]

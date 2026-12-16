@@ -184,7 +184,8 @@ describe('le centre d’aide de la vitrine', () => {
 
   it('chaque page de la vitrine mène au centre d’aide et au blog par « Ressources », au bureau et dans le burger, et à l’aide en pied de page', () => {
     // Le lien « Aide » de l'en-tête est passé dans le menu « Ressources », avec le blog du site principal (2026-10-22).
-    const pages = pagesHtml();
+    // Le pilote portugais (sous pt/) a un menu réduit à ses pages ; son pied mène à l'aide anglaise (vitrine-portugais).
+    const pages = pagesHtml().filter((p) => !p.startsWith('pt/'));
     expect(pages.length).toBeGreaterThan(40);
     const blog = 'https://www.messagingme.fr/blog-messaging-me-agence-conversationelle/';
     for (const chemin of pages) {

@@ -302,28 +302,29 @@
    * « 0033 6 12… » gardent leur indicatif, quel que soit le pays choisi. Sinon l'`indicatif` du pays choisi (33 par
    * défaut) se pose devant : le zéro national tombe (« 06 12… » en France), sauf en Italie où il fait partie du numéro.
    * Un numéro qui commence déjà par l'indicatif et compte au moins neuf chiffres après lui (« 33612345678 ») est pris
-   * tel quel : un numéro national n'a jamais cette forme assez longue.
+   * tel quel : un numéro national n'a jamais cette forme assez longue. Sauf au Brésil, où un numéro national fait 10 ou
+   * 11 chiffres et où l'indicatif régional 55 existe : « (55) 99123-4567 » reste national, il en faut dix après le 55.
    */
   function numeroInternational(saisie, indicatif) {
     var s = String(saisie).trim(), chiffres = s.replace(/\D/g, ''), code = String(indicatif || '33').replace(/\D/g, '');
     if (/^\+/.test(s)) { /* déjà international */ }
     else if (/^00/.test(chiffres)) chiffres = chiffres.slice(2);
     else if (/^0[1-9]/.test(chiffres)) chiffres = code + (code === '39' ? chiffres : chiffres.slice(1));
-    else if (!(chiffres.indexOf(code) === 0 && chiffres.length >= code.length + 9)) chiffres = code + chiffres;
+    else if (!(chiffres.indexOf(code) === 0 && chiffres.length >= code.length + (code === '55' ? 10 : 9))) chiffres = code + chiffres;
     return /^[1-9]\d{7,14}$/.test(chiffres) ? chiffres : null;
   }
 
 
   /**
    * Le pays proposé d'abord : celui de la première langue du navigateur qui en nomme un de la liste (« fr-BE »), sinon
-   * celui de la page (la France en français, le Royaume-Uni en anglais).
+   * celui de la page (la France en français, le Royaume-Uni en anglais, le Brésil en portugais).
    */
   function paysParDefaut(langues, languePage) {
     for (var i = 0; i < (langues || []).length; i++) {
       var region = (/^[a-z]{2,3}-([A-Z]{2})\b/i.exec(langues[i]) || [])[1];
       if (region && PAYS.some(function (p) { return p[0] === region.toUpperCase(); })) return region.toUpperCase();
     }
-    return /^en/i.test(languePage || '') ? 'GB' : 'FR';
+    return /^en/i.test(languePage || '') ? 'GB' : /^pt/i.test(languePage || '') ? 'BR' : 'FR';
   }
   function lienWhatsApp(numero, message) {
     var texte = String(message || '').trim();
@@ -415,6 +416,8 @@
    * d'office ; la page porte la France pour un navigateur sans script.
    */
   var langue = document.documentElement.lang || 'fr';
+  // L'exemple montré tant que rien n'est tapé : un portable de São Paulo sur les pages portugaises, français ailleurs.
+  var EXEMPLE = /^pt/i.test(langue) ? '5511912345678' : '33612345678';
   var noms = typeof Intl === 'object' && Intl.DisplayNames ? new Intl.DisplayNames([langue], { type: 'region' }) : null;
   var liste = $('indicatif-liste'), drapeauChoisi = $('indicatif-drapeau'), codeChoisi = $('indicatif-code');
   var libelleListe = liste.getAttribute('aria-label');
@@ -532,7 +535,7 @@
     erreur.hidden = !brut || !!numero;
     champNumero.setAttribute('aria-invalid', brut && !numero ? 'true' : 'false');
     resultat.classList.toggle('outil-attente', !numero);
-    var lien = lienWhatsApp(numero || '33612345678', champMessage.value);
+    var lien = lienWhatsApp(numero || EXEMPLE, champMessage.value);
     sortieLien.textContent = lien;
     ouvrir.href = lien;
     var coche = racine.querySelector('input[name="o-logo"]:checked'), logo = logoChoisi();
@@ -547,7 +550,7 @@
     sortieCode.textContent = codeBulle(lien, apercu.getAttribute('aria-label'), icone.trace,
       { lien: mention.getAttribute('href'), texte: mention.textContent.trim() });
     apercu.href = lien;
-    telNumero.textContent = numeroAffiche(numero || '33612345678');
+    telNumero.textContent = numeroAffiche(numero || EXEMPLE);
     telMessage.innerHTML = miseEnForme(champMessage.value.trim());
   }
 

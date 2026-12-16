@@ -32,7 +32,8 @@ describe('la page Boutiques Shopify', () => {
     for (const e of boutiques) {
       expect(lire(fichierDe(e.fr.adresse))).toContain('<html lang="fr"');
       expect(lire(fichierDe(e.en.adresse))).toContain('<html lang="en"');
-      for (const p of pagesHtml().filter((x) => lire(x).includes('<header class="cadre entete">'))) {
+      // Le pilote portugais (sous pt/) a un menu réduit à ses pages, sans Solutions : `tests/vitrine-portugais.test.ts`.
+      for (const p of pagesHtml().filter((x) => !x.startsWith('pt/') && lire(x).includes('<header class="cadre entete">'))) {
         const anglaise = p.startsWith('en/');
         expect(lire(p), p).toContain(`href="${anglaise ? e.en.adresse : e.fr.adresse}"`);
       }

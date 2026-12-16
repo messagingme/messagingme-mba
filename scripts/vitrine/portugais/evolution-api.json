@@ -1,0 +1,230 @@
+[
+  {
+    "fr": "Evolution API, Z-API ou API officielle ? · Messaging Me",
+    "pt": "Evolution API, Z-API ou API oficial? · Messaging Me"
+  },
+  {
+    "fr": "Evolution API et Z-API branchent WhatsApp par une session WhatsApp Web ou par l’API officielle de Meta. Ce que change chaque voie : risque, coût, hébergement.",
+    "pt": "Evolution API e Z-API conectam o WhatsApp por uma sessão do WhatsApp Web ou pela API oficial da Meta. O que muda em cada caminho: risco, custo, hospedagem."
+  },
+  {
+    "fr": "Evolution API, Z-API ou API officielle",
+    "pt": "Evolution API, Z-API ou API oficial"
+  },
+  {
+    "fr": "Evolution API est-elle officielle ?",
+    "pt": "A Evolution API é oficial?"
+  },
+  {
+    "fr": "Evolution API est un logiciel libre, pas un produit de Meta. Elle propose deux modes : Baileys, basé sur WhatsApp Web, et la WhatsApp Cloud API, qui est l’API officielle de Meta.",
+    "pt": "A Evolution API é um software livre, não um produto da Meta. Ela oferece dois modos: Baileys, baseado no WhatsApp Web, e a WhatsApp Cloud API, que é a API oficial da Meta."
+  },
+  {
+    "fr": "Z-API est-elle une API officielle de WhatsApp ?",
+    "pt": "A Z-API é uma API oficial do WhatsApp?"
+  },
+  {
+    "fr": "Non. Z-API connecte un numéro par QR code et utilise une session de la version web de WhatsApp, d’après sa documentation. L’API officielle passe par Meta.",
+    "pt": "Não. A Z-API conecta um número por QR code e usa uma sessão da versão web do WhatsApp, segundo a própria documentação. A API oficial passa pela Meta."
+  },
+  {
+    "fr": "Peut-on être bloqué avec une API non officielle ?",
+    "pt": "Dá para ser bloqueado com uma API não oficial?"
+  },
+  {
+    "fr": "Les conditions de WhatsApp interdisent les messages automatisés et l’accès par des moyens non autorisés, et prévoient la suspension du compte en cas d’infraction. Un numéro piloté par une session WhatsApp Web s’y expose.",
+    "pt": "Os termos do WhatsApp proíbem mensagens automatizadas e o acesso por meios não autorizados, e preveem a suspensão da conta em caso de violação. Um número controlado por uma sessão do WhatsApp Web fica exposto a isso."
+  },
+  {
+    "fr": "Combien coûte l’API officielle ?",
+    "pt": "Quanto custa a API oficial?"
+  },
+  {
+    "fr": "Meta facture chaque message selon le pays et la catégorie. Avec Messaging Me, la formule Free est gratuite, sans limite de durée.",
+    "pt": "A Meta cobra cada mensagem conforme o país e a categoria. Com a Messaging Me, o plano Free é gratuito, sem limite de tempo."
+  },
+  {
+    "fr": "Evolution API, Z-API ou l’API officielle de WhatsApp&nbsp;?",
+    "pt": "Evolution API, Z-API ou a API oficial do WhatsApp?"
+  },
+  {
+    "fr": "Evolution API et Z-API sont très utilisées pour automatiser WhatsApp. La vraie question n’est pas l’outil, mais la voie par laquelle il se connecte&nbsp;: une session WhatsApp Web, ou l’API officielle de Meta. Ce guide compare les deux, sources à l’appui.",
+    "pt": "Evolution API e Z-API são muito usadas para automatizar o WhatsApp. A verdadeira questão não é a ferramenta, e sim o caminho pelo qual ela se conecta: uma sessão do WhatsApp Web ou a API oficial da Meta. Este guia compara os dois, com fontes."
+  },
+  {
+    "fr": "Voir l’API officielle",
+    "pt": "Ver a API oficial"
+  },
+  {
+    "fr": "Deux façons de brancher WhatsApp",
+    "pt": "Duas formas de conectar o WhatsApp"
+  },
+  {
+    "fr": "Une session WhatsApp Web.",
+    "pt": "Uma sessão do WhatsApp Web."
+  },
+  {
+    "fr": "On scanne un QR code, comme pour ouvrir WhatsApp sur un ordinateur, et l’outil pilote le compte par cette session. C’est la voie de Z-API et du mode Baileys d’Evolution API.",
+    "pt": "Você escaneia um QR code, como ao abrir o WhatsApp no computador, e a ferramenta controla a conta por essa sessão. É o caminho da Z-API e do modo Baileys da Evolution API."
+  },
+  {
+    "fr": "L’API officielle de Meta.",
+    "pt": "A API oficial da Meta."
+  },
+  {
+    "fr": "Le numéro est enregistré auprès de Meta au nom d’une entreprise, avec des modèles de messages validés et une facturation par message. Evolution API sait aussi s’y brancher, par son mode Cloud API&nbsp;; Messaging&nbsp;Me ne passe que par elle.",
+    "pt": "O número é registrado na Meta em nome de uma empresa, com modelos de mensagem aprovados e cobrança por mensagem. A Evolution API também pode se conectar a ela, pelo modo Cloud API; a Messaging&nbsp;Me só usa esse caminho."
+  },
+  {
+    "fr": "Evolution API est un logiciel libre, sous licence Apache 2.0, que vous installez sur votre propre serveur. Elle propose deux modes&nbsp;: Baileys, une API gratuite basée sur WhatsApp Web, et la WhatsApp Cloud API, l’API officielle de Meta.",
+    "pt": "A Evolution API é um software livre, sob licença Apache 2.0, que você instala no seu próprio servidor. Ela oferece dois modos: Baileys, uma API gratuita baseada no WhatsApp Web, e a WhatsApp Cloud API, a API oficial da Meta."
+  },
+  {
+    "fr": "Sa documentation prévient que le mode WhatsApp Web peut avoir des limites face aux API officielles, et que le mode officiel demande de respecter les règles de Meta. Dans les deux cas, l’hébergement, les mises à jour et la surveillance sont à votre charge.",
+    "pt": "A documentação avisa que o modo WhatsApp Web pode ter limitações em relação às APIs oficiais, e que o modo oficial exige seguir as regras da Meta. Nos dois casos, hospedagem, atualizações e monitoramento ficam por sua conta."
+  },
+  {
+    "fr": "Z-API est un service hébergé par son éditeur et vendu en réais. Un numéro s’y connecte en scannant un QR code, et l’API utilise une session de la version web de WhatsApp, comme le dit sa documentation.",
+    "pt": "A Z-API é um serviço hospedado pela própria empresa e vendido em reais. Um número se conecta escaneando um QR code, e a API usa uma sessão da versão web do WhatsApp, como diz a documentação."
+  },
+  {
+    "fr": "Son prix, relevé le 16&nbsp;décembre&nbsp;2026&nbsp;: 99,99&nbsp;R$ par mois et par canal, 89,99&nbsp;R$ à partir de dix canaux. Sa documentation rappelle qu’elle n’est pas faite pour envoyer des messages non sollicités, et renvoie aux conditions de WhatsApp.",
+    "pt": "O preço, consultado em 16 de dezembro de 2026: R$&nbsp;99,99 por mês por canal, R$&nbsp;89,99 a partir de dez canais. A documentação lembra que ela não é feita para enviar mensagens não solicitadas e remete aos termos do WhatsApp."
+  },
+  {
+    "fr": "Ce que disent les conditions de WhatsApp",
+    "pt": "O que dizem os termos do WhatsApp"
+  },
+  {
+    "fr": "Les conditions d’utilisation de WhatsApp",
+    "pt": "Os termos de serviço do WhatsApp"
+  },
+  {
+    "fr": "interdisent l’envoi de messages en masse ou automatisés, et l’accès au service par des moyens non autorisés ou automatisés. En cas d’infraction, WhatsApp peut suspendre ou désactiver le compte. Un numéro piloté par une session WhatsApp Web s’y expose&nbsp;; un numéro sur l’API officielle suit les règles que Meta a écrites pour les entreprises.",
+    "pt": "proíbem o envio de mensagens em massa ou automatizadas e o acesso ao serviço por meios não autorizados ou automatizados. Em caso de violação, o WhatsApp pode suspender ou desativar a conta. Um número controlado por uma sessão do WhatsApp Web fica exposto a isso; um número na API oficial segue as regras que a Meta escreveu para empresas."
+  },
+  {
+    "fr": "Les deux voies, côte à côte",
+    "pt": "Os dois caminhos, lado a lado"
+  },
+  {
+    "fr": "Session WhatsApp Web",
+    "pt": "Sessão do WhatsApp Web"
+  },
+  {
+    "fr": "API officielle de Meta",
+    "pt": "API oficial da Meta"
+  },
+  {
+    "fr": "Qui l’utilise",
+    "pt": "Quem usa"
+  },
+  {
+    "fr": "Z-API, Evolution API en mode Baileys",
+    "pt": "Z-API, Evolution API no modo Baileys"
+  },
+  {
+    "fr": "Evolution API en mode Cloud API, Messaging&nbsp;Me",
+    "pt": "Evolution API no modo Cloud API, Messaging&nbsp;Me"
+  },
+  {
+    "fr": "Connexion du numéro",
+    "pt": "Conexão do número"
+  },
+  {
+    "fr": "Un QR code scanné, comme WhatsApp Web",
+    "pt": "Um QR code escaneado, como no WhatsApp Web"
+  },
+  {
+    "fr": "Le numéro enregistré chez Meta pour l’entreprise",
+    "pt": "O número registrado na Meta para a empresa"
+  },
+  {
+    "fr": "Les règles",
+    "pt": "As regras"
+  },
+  {
+    "fr": "Hors des conditions de WhatsApp pour un usage automatisé",
+    "pt": "Fora dos termos do WhatsApp para uso automatizado"
+  },
+  {
+    "fr": "Prévue par Meta pour les entreprises",
+    "pt": "Prevista pela Meta para empresas"
+  },
+  {
+    "fr": "Premier message à un client",
+    "pt": "Primeira mensagem a um cliente"
+  },
+  {
+    "fr": "Sans règle propre, avec le risque de blocage",
+    "pt": "Sem regra própria, com risco de bloqueio"
+  },
+  {
+    "fr": "Un modèle validé par Meta, hors fenêtre de 24&nbsp;heures",
+    "pt": "Um modelo aprovado pela Meta, fora da janela de 24 horas"
+  },
+  {
+    "fr": "Coût des messages",
+    "pt": "Custo das mensagens"
+  },
+  {
+    "fr": "Pas de facture de Meta",
+    "pt": "Sem cobrança da Meta"
+  },
+  {
+    "fr": "Facturé par Meta selon le pays et la catégorie",
+    "pt": "Cobrado pela Meta conforme o país e a categoria"
+  },
+  {
+    "fr": "Hébergement",
+    "pt": "Hospedagem"
+  },
+  {
+    "fr": "Votre serveur (Evolution API) ou le service (Z-API)",
+    "pt": "Seu servidor (Evolution API) ou o serviço (Z-API)"
+  },
+  {
+    "fr": "Votre serveur (Evolution API) ou Messaging&nbsp;Me, hébergé en Europe",
+    "pt": "Seu servidor (Evolution API) ou a Messaging&nbsp;Me, hospedada na Europa"
+  },
+  {
+    "fr": "Passer à l’API officielle avec Messaging&nbsp;Me",
+    "pt": "Migrar para a API oficial com a Messaging&nbsp;Me"
+  },
+  {
+    "fr": "Gardez votre numéro.",
+    "pt": "Mantenha seu número."
+  },
+  {
+    "fr": "L’application WhatsApp Business reste sur le même numéro&nbsp;: c’est la",
+    "pt": "O app WhatsApp Business continua no mesmo número: é a"
+  },
+  {
+    "fr": "coexistence",
+    "pt": "coexistência"
+  },
+  {
+    "fr": "Construisez depuis votre assistant IA.",
+    "pt": "Construa a partir do seu assistente de IA."
+  },
+  {
+    "fr": "Claude Code ou Codex créent vos scénarios et vos agents par le",
+    "pt": "O Claude Code ou o Codex criam seus cenários e agentes pelo"
+  },
+  {
+    "fr": "serveur MCP WhatsApp",
+    "pt": "servidor MCP WhatsApp"
+  },
+  {
+    "fr": "Sans serveur à tenir.",
+    "pt": "Sem servidor para manter."
+  },
+  {
+    "fr": "La formule Free est gratuite, sans limite de durée&nbsp;; Meta facture les messages selon sa grille.",
+    "pt": "O plano Free é gratuito, sem limite de tempo; a Meta cobra as mensagens conforme a tabela dela."
+  },
+  {
+    "fr": "Vous tenez à Evolution API&nbsp;? Son mode Cloud API vous met déjà sur la voie officielle. Messaging&nbsp;Me fait le même branchement, avec en plus la console, l’Inbox, l’agent IA et les campagnes, sans serveur à tenir.",
+    "pt": "Prefere a Evolution API? O modo Cloud API já coloca você no caminho oficial. A Messaging&nbsp;Me faz a mesma conexão, com o console, a Inbox, o agente de IA e as campanhas, sem servidor para manter."
+  }
+]

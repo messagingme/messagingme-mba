@@ -15,6 +15,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ADRESSES_CLAUDE_FR, jumellesAide } from './aide-pages';
 import { pageAvecEntete } from './entete';
+import { JUMELLES_PT } from './jumelles-pt';
 
 const ORIGINE = 'https://app.messagingme.fr';
 const SITE = fileURLToPath(new URL('../../site/', import.meta.url));
@@ -82,6 +83,8 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/chatbot-whatsapp/': '/en/whatsapp-chatbot/',
   // Le guide Serveur MCP (2026-12-16, recherche OpenSEO : « mcp server » et « serveur mcp », difficulté 3 en France).
   '/serveur-mcp/': '/en/mcp-server/',
+  // Le comparatif Evolution API, Z-API ou API officielle (2026-12-16, pilote portugais : « evolution api » 22 200 recherches au Brésil).
+  '/evolution-api-z-api/': '/en/evolution-api-z-api/',
   // La page produit de l'API (lot 3) : dans Ressources, juste après la documentation développeurs.
   '/api-whatsapp-business/': '/en/whatsapp-business-api/',
   // Les outils gratuits (2026-12-15) : lien wa.me, QR code et bulle, calculés dans le navigateur.
@@ -116,12 +119,35 @@ export const GENEREES: readonly string[] = Object.keys(JUMELLES).filter((p) => !
 /** Les noms qu'une page anglaise garde exprès (un prénom, un client) : le détecteur de français ne les lit pas. */
 export const FRANCAIS_VOULU: readonly string[] = ['Léa', 'Mieux Assuré'];
 
-export type Entree = { fr: string; en: string } | { contexte: string; en: string };
+/** Une entrée d'un dictionnaire, dans la langue `K` (`en`, `pt`) : un fragment entier, ou un extrait exact. */
+export type EntreeDe<K extends string> = ({ fr: string } | { contexte: string }) & { [k in K]: string };
+export type Entree = EntreeDe<'en'>;
+
+/**
+ * Une langue que l'outil produit depuis le français : l'anglais (2026-10-16) et le portugais du Brésil (2026-12-16,
+ * `portugais.ts`). Le portugais garde les images, les films et la bulle de l'anglais (la console qu'il montre est en
+ * anglais), et un lien vers une page française sans jumelle portugaise mène à sa jumelle anglaise (`repli`).
+ */
+export interface Cible<K extends string> {
+  cle: K;
+  jumelles: Readonly<Record<string, string>>;
+  repli?: Readonly<Record<string, string>>;
+  /** `<html lang>`, `og:locale` et `inLanguage` du JSON-LD. */
+  lang: string;
+  locale: string;
+  inLanguage: string;
+  /** Ce qui a encore l'air français dans un texte de cette langue. */
+  francais: RegExp;
+}
 
 const ENTETE = /<header class="cadre entete">[\s\S]*?<\/header>/;
 const PIED = /<footer class="pied">[\s\S]*?<\/footer>/;
 const echapper = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const FRANCAIS = /[éèêàçùôîûœ]|\b(le|la|les|des|une|vous|votre|vos|pour|avec|sans|dans|chaque|qui|est|sont|et)\b/i;
+// Les élisions (l’, d’, qu’) et d'autres petits mots comptent aussi : « l’API WhatsApp officielle » et « Faut-il savoir
+// coder ? » n'avaient ni accent ni mot de la liste, et ils sont restés en français dans trois pages anglaises jusqu'au
+// 2026-12-16 (vus en écrivant le détecteur du portugais).
+const FRANCAIS = /[éèêàçùôîûœ]|\b(le|la|les|des|un|une|du|au|aux|il|ce|ou|ni|ne|sur|mais|faut|vous|votre|vos|pour|avec|sans|dans|chaque|qui|est|sont|et)\b|(?<!\p{L})(?:[ldjnmst]|qu)’/iu;
+export const ANGLAIS: Cible<'en'> = { cle: 'en', jumelles: JUMELLES, lang: 'en', locale: 'en_US', inLanguage: 'en-US', francais: FRANCAIS };
 
 /** Les dictionnaires de `anglais/`, dans l'ordre de leurs noms. */
 export function dictionnaires(): Entree[] {
@@ -130,19 +156,30 @@ export function dictionnaires(): Entree[] {
     .flatMap((f) => JSON.parse(readFileSync(dossier + f, 'utf8')) as Entree[]);
 }
 
-export interface Traduction {
+export interface Traduction<K extends string = 'en'> {
   html: string;
   /** Les entrées qui ont servi sur cette page (un dictionnaire n'en garde aucune morte). */
-  servies: Set<Entree>;
+  servies: Set<EntreeDe<K>>;
   /** Le texte du corps qui a encore l'air français, les noms de `FRANCAIS_VOULU` mis à part. */
   restes: string[];
 }
 
 /** La page anglaise de la page française `fr` (son adresse, `/contact/`), depuis son HTML. */
-export function pageAnglaise(html: string, fr: string, entrees: readonly Entree[]): Traduction {
-  const en = JUMELLES[fr];
+export const pageAnglaise = (html: string, fr: string, entrees: readonly Entree[]): Traduction => pageTraduite(html, fr, entrees, ANGLAIS);
+
+/** Le bloc hreflang d'une page et de ses jumelles : toutes ses langues, réciproque, le français par défaut. */
+export function blocHreflang(fr: string): string {
+  const langues = [['fr', fr], ['en', JUMELLES[fr]], ['pt-BR', JUMELLES_PT[fr]], ['x-default', fr]] as const;
+  return langues.filter(([, a]) => a !== undefined)
+    .map(([l, a]) => `<link rel="alternate" hreflang="${l}" href="${ORIGINE}${a}">`).join('\n');
+}
+
+/** La page de la langue `cible` de la page française `fr`, depuis son HTML. */
+export function pageTraduite<K extends string>(html: string, fr: string, entrees: readonly EntreeDe<K>[], cible: Cible<K>): Traduction<K> {
+  const en = cible.jumelles[fr];
   if (!en) throw new Error(`page sans jumelle : ${fr}`);
-  const servies = new Set<Entree>();
+  const t = (e: EntreeDe<K>): string => e[cible.cle];
+  const servies = new Set<EntreeDe<K>>();
   // L'en-tête et le pied ne se traduisent pas : `pageAvecEntete` les réécrit à la fin.
   const entete = html.match(ENTETE)?.[0], pied = html.match(PIED)?.[0];
   if (!entete || !pied) throw new Error(`${fr} : en-tête ou pied de page introuvable`);
@@ -152,7 +189,7 @@ export function pageAnglaise(html: string, fr: string, entrees: readonly Entree[
   for (const e of entrees) {
     if (!('contexte' in e) || !h.includes(e.contexte)) continue;
     servies.add(e);
-    h = h.split(e.contexte).join(e.en);
+    h = h.split(e.contexte).join(t(e));
   }
   // 2. Les fragments entiers, du plus long au plus court, hors <script> (sauf le JSON-LD), <style> et commentaires
   const morceaux: string[] = [];
@@ -160,11 +197,11 @@ export function pageAnglaise(html: string, fr: string, entrees: readonly Entree[
     morceaux.push(m);
     return `\u0001${morceaux.length - 1}\u0001`;
   });
-  const fragments = entrees.filter((e): e is { fr: string; en: string } => 'fr' in e).sort((a, b) => b.fr.length - a.fr.length);
+  const fragments = entrees.filter((e): e is { fr: string } & EntreeDe<K> => 'fr' in e).sort((a, b) => b.fr.length - a.fr.length);
   for (const e of fragments) {
     const avant = h;
-    h = h.replace(new RegExp(`(>\\s*)${echapper(e.fr).replace(/ /g, '\\s+')}(\\s*<)`, 'g'), (_, a: string, b: string) => a + e.en + b);
-    h = h.replace(new RegExp(`(\\s(?:alt|title|aria-label|placeholder|data-copie|data-echec|content)=")${echapper(e.fr)}(")`, 'g'), (_, a: string, b: string) => a + e.en + b);
+    h = h.replace(new RegExp(`(>\\s*)${echapper(e.fr).replace(/ /g, '\\s+')}(\\s*<)`, 'g'), (_, a: string, b: string) => a + t(e) + b);
+    h = h.replace(new RegExp(`(\\s(?:alt|title|aria-label|placeholder|data-copie|data-echec|content)=")${echapper(e.fr)}(")`, 'g'), (_, a: string, b: string) => a + t(e) + b);
     if (h !== avant) servies.add(e);
   }
   h = h.replace(/\u0001(\d+)\u0001/g, (_, i: string) => {
@@ -173,17 +210,18 @@ export function pageAnglaise(html: string, fr: string, entrees: readonly Entree[
     for (const e of fragments) {
       if (!m.includes(`"${e.fr}"`)) continue;
       servies.add(e);
-      m = m.split(`"${e.fr}"`).join(`"${e.en}"`);
+      m = m.split(`"${e.fr}"`).join(`"${t(e)}"`);
     }
     return m;
   });
 
   // 3. La langue et les adresses
-  h = h.replace('<html lang="fr">', '<html lang="en">');
-  h = h.replace('<meta property="og:locale" content="fr_FR">', '<meta property="og:locale" content="en_US">\n<meta property="og:locale:alternate" content="fr_FR">');
+  h = h.replace('<html lang="fr">', `<html lang="${cible.lang}">`);
+  h = h.replace('<meta property="og:locale" content="fr_FR">', `<meta property="og:locale" content="${cible.locale}">\n<meta property="og:locale:alternate" content="fr_FR">`);
   const versEn = (chemin: string): string | null => {
     const [, page, suite] = /^([^?#]*)([?#].*)?$/.exec(chemin)!;
-    return JUMELLES[page!] ? JUMELLES[page!] + (suite ?? '') : null;
+    const v = cible.jumelles[page!] ?? cible.repli?.[page!];
+    return v ? v + (suite ?? '') : null;
   };
   h = h.replace(/href="(\/[^"]*)"/g, (tout, c: string) => { const v = versEn(c); return v ? `href="${v}"` : tout; });
   h = h.replace(new RegExp(`${echapper(ORIGINE)}(\\/[^"\\s<]*)`, 'g'), (tout, c: string) => { const v = versEn(c); return v ? ORIGINE + v : tout; });
@@ -209,17 +247,16 @@ export function pageAnglaise(html: string, fr: string, entrees: readonly Entree[
       return existsSync(SITE + anglais) ? `/${anglais}` : tout;
     });
   // La langue que le JSON-LD déclare, pour la page comme pour ses films.
-  h = h.replace(/"inLanguage": "fr-FR"/g, '"inLanguage": "en-US"');
+  h = h.replace(/"inLanguage": "fr-FR"/g, `"inLanguage": "${cible.inLanguage}"`);
 
-  // 4. hreflang, réciproque dans les deux langues : `pageAvecEntete` y lit la jumelle du drapeau
-  const bloc = [`fr" href="${ORIGINE}${fr}`, `en" href="${ORIGINE}${en}`, `x-default" href="${ORIGINE}${fr}`]
-    .map((l) => `<link rel="alternate" hreflang="${l}">`).join('\n');
+  // 4. hreflang, réciproque dans toutes les langues : `pageAvecEntete` y lit les jumelles des drapeaux
   h = h.replace(/<link rel="alternate" hreflang="[^"]*" href="[^"]*">\n?/g, '');
-  h = h.replace(/(<link rel="canonical" href="[^"]*">)/, `$1\n${bloc}`);
+  h = h.replace(/(<link rel="canonical" href="[^"]*">)/, `$1\n${blocHreflang(fr)}`);
 
   // Ce qui a encore l'air français dans le corps, avant d'y remettre l'en-tête et le pied
-  const nu = h.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, '');
-  const francais = (s: string): boolean => FRANCAIS.test(FRANCAIS_VOULU.reduce((t, nom) => t.split(nom).join(' '), s.replace(/&[a-z]+;/g, ' ')));
+  // La ligne de retour vers messagingme.fr est réécrite par `pageAvecEntete`, dans la langue de la page : hors du contrôle.
+  const nu = h.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<!--[\s\S]*?-->|<nav class="cadre retour-site"[\s\S]*?<\/nav>/g, '');
+  const francais = (s: string): boolean => cible.francais.test(FRANCAIS_VOULU.reduce((t, nom) => t.split(nom).join(' '), s.replace(/&[a-z]+;/g, ' ')));
   const restes = new Set<string>();
   for (const [, t] of nu.matchAll(/>([^<>]+)</g)) {
     const texte = t!.replace(/\s+/g, ' ').trim();

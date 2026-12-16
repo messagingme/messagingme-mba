@@ -1,0 +1,410 @@
+[
+  {
+    "contexte": "<li><strong><span data-offre=\"base.envois-modeles-mois\">1&nbsp;000</span> modèles</strong> envoyés par mois</li>",
+    "pt": "<li><strong><span data-offre=\"base.envois-modeles-mois\">1.000</span> modelos</strong> enviados por mês</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"base.contacts\">100</span> contacts</strong>, ceux qui vous écrivent compris</li>",
+    "pt": "<li><strong><span data-offre=\"base.contacts\">100</span> contatos</strong>, incluindo quem escreve para você</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"credit.offert-euros\">1</span>&nbsp;€ de crédit IA offert</strong> au premier numéro relié</li>",
+    "pt": "<li><strong><span data-offre=\"credit.offert-euros\">1</span>&nbsp;€ de crédito de IA grátis</strong> ao conectar o primeiro número</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"base.utilisateurs\">1</span> utilisateur</strong></li>",
+    "pt": "<li><strong><span data-offre=\"base.utilisateurs\">1</span> usuário</strong></li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"base.adresses-webhook\">1</span> adresse</strong> de webhook</li>",
+    "pt": "<li><strong><span data-offre=\"base.adresses-webhook\">1</span> endereço</strong> de webhook</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"base.conservation-jours\">30</span> jours</strong> d’historique des conversations</li>",
+    "pt": "<li><strong><span data-offre=\"base.conservation-jours\">30</span> dias</strong> de histórico de conversas</li>"
+  },
+  {
+    "contexte": "<li>Votre numéro, ou un numéro fourni à <span data-offre=\"numero.prix-mois\">3,50</span>&nbsp;€ par mois</li>",
+    "pt": "<li>Seu número, ou um número britânico (+44) fornecido por <span data-offre=\"numero.prix-mois\">3,50</span>&nbsp;€ por mês</li>"
+  },
+  {
+    "contexte": "<p class=\"tarif-prix\"><strong><span data-offre=\"pro.prix-mois\">49</span>&nbsp;€</strong><span>par mois, ou <span data-offre=\"pro.prix-an\">490</span>&nbsp;€ par an</span></p>",
+    "pt": "<p class=\"tarif-prix\"><strong><span data-offre=\"pro.prix-mois\">49</span>&nbsp;€</strong><span>por mês, ou <span data-offre=\"pro.prix-an\">490</span>&nbsp;€ por ano</span></p>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"pro.envois-modeles-mois\">Envois illimités</span></strong> et <span data-offre=\"pro.automations\">automations illimitées</span></li>",
+    "pt": "<li><strong><span data-offre=\"pro.envois-modeles-mois\">Envios ilimitados</span></strong> e <span data-offre=\"pro.automations\">automações ilimitadas</span></li>"
+  },
+  {
+    "contexte": "href=\"/demarrer/?offre=pro\"><span>Essayer Pro <span data-offre=\"pro.essai-jours\">14</span>&nbsp;jours</span></a>",
+    "pt": "href=\"/demarrer/?offre=pro\"><span>Teste o Pro por <span data-offre=\"pro.essai-jours\">14</span>&nbsp;dias</span></a>"
+  },
+  {
+    "contexte": "<li><strong>Essai gratuit de <span data-offre=\"pro.essai-jours\">14</span>&nbsp;jours</strong></li>",
+    "pt": "<li><strong>Teste grátis de <span data-offre=\"pro.essai-jours\">14</span>&nbsp;dias</strong></li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"pro.utilisateurs\">3</span> utilisateurs</strong>, puis <span data-offre=\"pro.siege-mois\">15</span>&nbsp;€ par utilisateur et par mois</li>",
+    "pt": "<li><strong><span data-offre=\"pro.utilisateurs\">3</span> usuários</strong>, depois <span data-offre=\"pro.siege-mois\">15</span>&nbsp;€ por usuário por mês</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"pro.adresses-webhook\">5</span> adresses</strong> de webhook</li>",
+    "pt": "<li><strong><span data-offre=\"pro.adresses-webhook\">5</span> endereços</strong> de webhook</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"pro.conservation-jours\">60</span> jours</strong> d’historique des conversations</li>",
+    "pt": "<li><strong><span data-offre=\"pro.conservation-jours\">60</span> dias</strong> de histórico de conversas</li>"
+  },
+  {
+    "contexte": "<li><strong>Contacts, utilisateurs et webhooks</strong> à votre mesure</li>",
+    "pt": "<li><strong>Contatos, usuários e webhooks</strong> sob medida</li>"
+  },
+  {
+    "contexte": "<li>Un numéro fourni, <span data-offre=\"pro.numero-inclus\">inclus</span></li>",
+    "pt": "<li>Um número fornecido (britânico, +44), <span data-offre=\"pro.numero-inclus\">incluso</span>, ou o seu próprio número</li>"
+  },
+  {
+    "contexte": "<li><strong>Shopify</strong>&nbsp;: tous vos cas d’usage (paniers abandonnés, suivis de commande…)</li>",
+    "pt": "<li><strong>Shopify</strong>: todos os seus casos de uso (carrinhos abandonados, acompanhamento de pedidos…)</li>"
+  },
+  {
+    "contexte": "<p class=\"tarif-prix\"><strong><span data-offre=\"business.prix-mois\">349</span>&nbsp;€</strong><span>par mois</span></p>",
+    "pt": "<p class=\"tarif-prix\"><strong><span data-offre=\"business.prix-mois\">349</span>&nbsp;€</strong><span>por mês</span></p>"
+  },
+  {
+    "contexte": "<li><strong>Essai de 14&nbsp;jours</strong> sur demande</li>",
+    "pt": "<li><strong>Teste de 14&nbsp;dias</strong> sob solicitação</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"business.envois-modeles-mois\">Envois illimités</span></strong> et <span data-offre=\"business.automations\">automations illimitées</span></li>",
+    "pt": "<li><strong><span data-offre=\"business.envois-modeles-mois\">Envios ilimitados</span></strong> e <span data-offre=\"business.automations\">automações ilimitadas</span></li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"business.utilisateurs\">5</span> utilisateurs</strong>, puis <span data-offre=\"business.siege-mois\">10</span>&nbsp;€ par utilisateur et par mois</li>",
+    "pt": "<li><strong><span data-offre=\"business.utilisateurs\">5</span> usuários</strong>, depois <span data-offre=\"business.siege-mois\">10</span>&nbsp;€ por usuário por mês</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"business.adresses-webhook\">10</span> adresses</strong> de webhook</li>",
+    "pt": "<li><strong><span data-offre=\"business.adresses-webhook\">10</span> endereços</strong> de webhook</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"business.conservation-jours\">90</span> jours</strong> d’historique des conversations</li>",
+    "pt": "<li><strong><span data-offre=\"business.conservation-jours\">90</span> dias</strong> de histórico de conversas</li>"
+  },
+  {
+    "contexte": "<li>Un numéro fourni, <span data-offre=\"business.numero-inclus\">inclus</span></li>",
+    "pt": "<li>Um número fornecido (britânico, +44), <span data-offre=\"business.numero-inclus\">incluso</span>, ou o seu próprio número</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"business.credit-offert-euros\">10</span>&nbsp;€ de crédit IA offert</strong></li>",
+    "pt": "<li><strong><span data-offre=\"business.credit-offert-euros\">10</span>&nbsp;€ de crédito de IA grátis</strong></li>"
+  },
+  {
+    "contexte": "<li><strong>1 agent IA</strong>, payé au token consommé, modèle au choix</li>",
+    "pt": "<li><strong>1 agente de IA</strong>, pago por token consumido, com o modelo que você escolher</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"base.outils-mcp\">146</span> outils MCP</strong> et <span data-offre=\"base.points-api\">33</span> points d’API</li>",
+    "pt": "<li><strong><span data-offre=\"base.outils-mcp\">146</span> ferramentas MCP</strong> e <span data-offre=\"base.points-api\">33</span> endpoints de API</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"pro.outils-mcp\">255</span> outils MCP</strong> et <span data-offre=\"pro.points-api\">37</span> points d’API</li>",
+    "pt": "<li><strong><span data-offre=\"pro.outils-mcp\">255</span> ferramentas MCP</strong> e <span data-offre=\"pro.points-api\">37</span> endpoints de API</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"business.outils-mcp\">300</span> outils MCP</strong> et <span data-offre=\"business.points-api\">37</span> points d’API</li>",
+    "pt": "<li><strong><span data-offre=\"business.outils-mcp\">300</span> ferramentas MCP</strong> e <span data-offre=\"business.points-api\">37</span> endpoints de API</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"entreprise.outils-mcp\">345</span> outils MCP</strong> et <span data-offre=\"entreprise.points-api\">39</span> points d’API</li>",
+    "pt": "<li><strong><span data-offre=\"entreprise.outils-mcp\">345</span> ferramentas MCP</strong> e <span data-offre=\"entreprise.points-api\">39</span> endpoints de API</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"base.widgets\">1</span> widget WhatsApp</strong> à installer sur votre site ou votre app</li>",
+    "pt": "<li><strong><span data-offre=\"base.widgets\">1</span> widget de WhatsApp</strong> para instalar no seu site ou app</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"pro.contacts\">1&nbsp;000</span> contacts</strong>, ceux qui vous écrivent compris, puis <span data-offre=\"pro.pack-contacts-mois\">20</span>&nbsp;€ par mois les 1&nbsp;000 de plus</li>",
+    "pt": "<li><strong><span data-offre=\"pro.contacts\">1.000</span> contatos</strong>, incluindo quem escreve para você, depois <span data-offre=\"pro.pack-contacts-mois\">20</span>&nbsp;€ por mês a cada 1.000 a mais</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"pro.widgets\">5</span> widgets WhatsApp</strong></li>",
+    "pt": "<li><strong><span data-offre=\"pro.widgets\">5</span> widgets de WhatsApp</strong></li>"
+  },
+  {
+    "contexte": "<li><strong>Ligne de crédit</strong> en option, <span data-offre=\"option-wa.prix-mois\">30</span>&nbsp;€ par numéro et par mois&nbsp;: vos messages prépayés, sans carte chez Meta</li>",
+    "pt": "<li><strong>Linha de crédito</strong> opcional, <span data-offre=\"option-wa.prix-mois\">30</span>&nbsp;€ por número por mês: suas mensagens pré-pagas, sem cartão na Meta</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"business.contacts\">5&nbsp;000</span> contacts</strong>, ceux qui vous écrivent compris, puis <span data-offre=\"business.pack-contacts-mois\">20</span>&nbsp;€ par mois les 1&nbsp;000 de plus</li>",
+    "pt": "<li><strong><span data-offre=\"business.contacts\">5.000</span> contatos</strong>, incluindo quem escreve para você, depois <span data-offre=\"business.pack-contacts-mois\">20</span>&nbsp;€ por mês a cada 1.000 a mais</li>"
+  },
+  {
+    "contexte": "<li data-fonction=\"business:widget_personnalise\">Widgets personnalisables et <span data-offre=\"business.widgets\">illimités</span></li>",
+    "pt": "<li data-fonction=\"business:widget_personnalise\">Widgets personalizáveis e <span data-offre=\"business.widgets\">ilimitados</span></li>"
+  },
+  {
+    "contexte": "<li data-fonction=\"business:groupes\">Groupes d’agents et répartition des conversations</li>",
+    "pt": "<li data-fonction=\"business:groupes\">Grupos de agentes e distribuição das conversas</li>"
+  },
+  {
+    "contexte": "<p class=\"f-texte\">Meta facture certains messages directement à votre entreprise, sur le moyen de paiement de votre Business Manager, selon <a href=\"https://developers.facebook.com/docs/whatsapp/pricing\">sa grille</a>, sauf avec la ligne de crédit (formule Pro ou Business), prépayée chez Messaging Me, sans carte chez Meta.</p>",
+    "pt": "<p class=\"f-texte\">A Meta cobra algumas mensagens diretamente da sua empresa, na forma de pagamento do seu Business Manager, conforme <a href=\"https://developers.facebook.com/docs/whatsapp/pricing\">a própria tabela de preços</a>, exceto com a linha de crédito (plano Pro ou Business), pré-paga na Messaging Me, sem cartão na Meta.</p>"
+  },
+  {
+    "fr": "L’action est refusée avec un message qui le dit et un lien vers l’offre qui la lève. En formules Free, Pro et Business, ceux qui vous écrivent comptent aussi parmi vos contacts : une fois l’espace plein, un nouveau client qui vous écrit n’entre pas dans Messaging Me, et un e-mail vous prévient ; vos contacts déjà là écrivent comme avant. Atteindre une limite ne vous facture jamais rien.",
+    "pt": "A ação é recusada com uma mensagem que explica o motivo e um link para o plano que remove o limite. Nos planos Free, Pro e Business, quem escreve para você também conta como contato: quando o espaço está cheio, um novo cliente que escreve para você não entra na Messaging Me, e você recebe um aviso por e-mail; os contatos que você já tem continuam escrevendo normalmente. Atingir um limite nunca gera nenhuma cobrança."
+  },
+  {
+    "fr": "Free pour piloter WhatsApp depuis votre application ou votre assistant IA, Pro pour une équipe dans la console, Business pour une équipe qui grandit, avec le Meta Business Agent et un accompagnement, Entreprise pour acquérir et analyser à grande échelle.",
+    "pt": "Free para controlar o WhatsApp pelo seu aplicativo ou pelo seu assistente de IA, Pro para uma equipe no console, Business para uma equipe em crescimento, com o Meta Business Agent e acompanhamento, Enterprise para captar e analisar em grande escala."
+  },
+  {
+    "fr": "Sur facture, au mois, après un échange avec nous : nous posons l’offre sur votre espace, sans paiement en ligne. Un essai de 14 jours est possible sur demande. Chaque utilisateur au-delà des cinq inclus coûte 10 € par mois. Les prix sont hors taxes.",
+    "pt": "Por fatura, mensalmente, depois de uma conversa com a gente: ativamos o plano no seu espaço, sem pagamento online. Um teste de 14 dias é possível sob solicitação. Cada usuário além dos cinco incluídos custa 10 € por mês. Os preços não incluem impostos."
+  },
+  {
+    "fr": "Meta, directement à votre entreprise, sur le moyen de paiement de votre Business Manager, selon sa grille par pays et par catégorie de message, sauf avec la ligne de crédit (formule Pro ou Business), prépayée chez Messaging Me, sans carte chez Meta.",
+    "pt": "A Meta, diretamente da sua empresa, na forma de pagamento do seu Business Manager, conforme a própria tabela de preços por país e por categoria de mensagem, exceto com a linha de crédito (plano Pro ou Business), pré-paga na Messaging Me, sem cartão na Meta."
+  },
+  {
+    "fr": "Les réponses de vos agents IA, la préparation et la recherche de leur connaissance, la traduction et la transcription des conversations se paient sur un crédit prépayé, à l’usage. Vous le rechargez par carte, quand vous voulez.",
+    "pt": "As respostas dos seus agentes de IA, a preparação e a busca no conhecimento deles, a tradução e a transcrição das conversas são pagas com um crédito pré-pago, conforme o uso. Você recarrega com cartão, quando quiser."
+  },
+  {
+    "fr": "Non. La formule Free est gratuite et sans limite de durée : vous installez le plugin dans Claude Code, votre espace se crée quand vous l’autorisez, puis vous reliez votre numéro et vous branchez votre application.",
+    "pt": "Não. O plano Free é gratuito e sem limite de tempo: você instala o plugin no Claude Code, seu espaço é criado quando você autoriza, depois conecta o seu número e integra o seu aplicativo."
+  },
+  {
+    "fr": "Par carte, au mois ou à l’an, depuis la console ou en le demandant à Claude, après un essai gratuit. Chaque utilisateur au-delà des trois inclus s’ajoute au même abonnement. Les prix sont hors taxes.",
+    "pt": "Com cartão, por mês ou por ano, pelo console ou pedindo ao Claude, depois de um teste grátis. Cada usuário além dos três incluídos entra na mesma assinatura. Os preços não incluem impostos."
+  },
+  {
+    "fr": "La formule Free se pilote à 100 % depuis votre application ou votre assistant IA, comme Claude Code ou Codex. La formule Pro ouvre la console complète, pour une équipe.",
+    "pt": "O plano Free é 100% controlado pelo seu aplicativo ou pelo seu assistente de IA, como o Claude Code ou o Codex. O plano Pro libera o console completo, para uma equipe."
+  },
+  {
+    "fr": "Les tarifs de Messaging Me : formule Free gratuite, Pro, Business pour une équipe qui grandit, Entreprise sur devis, le crédit IA et ce que Meta facture.",
+    "pt": "Os preços da Messaging Me: plano Free gratuito, Pro, Business para equipes em crescimento, Enterprise sob consulta, o crédito de IA e o que a Meta cobra."
+  },
+  {
+    "fr": "Pour acquérir, analyser et relier WhatsApp et RCS à vos outils, avec autant d’utilisateurs que nécessaire.",
+    "pt": "Para captar, analisar e conectar WhatsApp e RCS às suas ferramentas, com quantos usuários forem necessários."
+  },
+  {
+    "fr": "Sur un crédit prépayé, à l’usage. Sans crédit, vos agents IA se taisent ; vos envois, eux, continuent.",
+    "pt": "Com um crédito pré-pago, conforme o uso. Sem crédito, seus agentes de IA ficam em silêncio; já os seus envios continuam."
+  },
+  {
+    "fr": "Pour brancher WhatsApp à votre application et le piloter depuis Claude Code ou par l’API.",
+    "pt": "Para conectar o WhatsApp ao seu aplicativo e controlá-lo pelo Claude Code ou pela API."
+  },
+  {
+    "fr": "Vos statistiques brutes, livrées dans votre terminal ou dans Claude, Codex, Lovable",
+    "pt": "Suas estatísticas brutas, entregues no seu terminal ou no Claude, Codex, Lovable"
+  },
+  {
+    "fr": "Pour une équipe qui répond, relance et mesure ses conversations dans la console.",
+    "pt": "Para uma equipe que responde, faz follow-up e mede as próprias conversas no console."
+  },
+  {
+    "fr": "Gérez 100&nbsp;% de votre WhatsApp depuis Claude Code, Codex ou votre terminal.",
+    "pt": "Gerencie 100% do seu WhatsApp pelo Claude Code, pelo Codex ou pelo seu terminal."
+  },
+  {
+    "fr": "Pour les équipes en croissance&nbsp;: collaboration, CRM et pilotage.",
+    "pt": "Para equipes em crescimento: colaboração, CRM e gestão."
+  },
+  {
+    "fr": "L’onboarding et un accompagnement dédié les deux premiers mois",
+    "pt": "O onboarding e um acompanhamento dedicado nos dois primeiros meses"
+  },
+  {
+    "fr": "Canal e-mail entrant et sortant, orchestrable avec WhatsApp",
+    "pt": "Canal de e-mail de entrada e saída, orquestrável com o WhatsApp"
+  },
+  {
+    "fr": "Tarifs : Free, Pro, Business et prix des messages WhatsApp",
+    "pt": "Preços: Free, Pro, Business e custo das mensagens WhatsApp"
+  },
+  {
+    "fr": "L’assistant qui construit votre agent IA en discutant",
+    "pt": "O assistente que cria o seu agente de IA numa conversa"
+  },
+  {
+    "fr": "Des heures de support CSM dédiées et personnalisables",
+    "pt": "Horas de suporte de CSM dedicadas e personalizáveis"
+  },
+  {
+    "fr": "Pourquoi la formule Free n’a-t-elle pas la console ?",
+    "pt": "Por que o plano Free não tem o console?"
+  },
+  {
+    "fr": "La formule Free est gratuite, sans limite de durée.",
+    "pt": "O plano Free é gratuito, sem limite de tempo."
+  },
+  {
+    "fr": "Ce que Meta facture pour chaque message WhatsApp.",
+    "pt": "O que a Meta cobra por cada mensagem de WhatsApp."
+  },
+  {
+    "fr": "Canal e-mail sortant, orchestrable avec WhatsApp",
+    "pt": "Canal de e-mail de saída, orquestrável com o WhatsApp"
+  },
+  {
+    "fr": "Que se passe-t-il quand j’atteins une limite ?",
+    "pt": "O que acontece quando eu atinjo um limite?"
+  },
+  {
+    "fr": "La durée d’historique réglée à votre demande",
+    "pt": "O período de histórico definido sob demanda"
+  },
+  {
+    "fr": "Salesforce, Dynamics et Batch (app intégrée)",
+    "pt": "Salesforce, Dynamics e Batch (app integrado)"
+  },
+  {
+    "fr": "Les tableaux de bord et KPI de la console",
+    "pt": "Os dashboards e KPIs do console"
+  },
+  {
+    "fr": "Faut-il un abonnement pour commencer ?",
+    "pt": "Preciso de uma assinatura para começar?"
+  },
+  {
+    "fr": "Tout ce que fait Business, plus&nbsp;:",
+    "pt": "Tudo o que o Business oferece, mais:"
+  },
+  {
+    "fr": "RCS, avec repli entre les deux canaux",
+    "pt": "RCS, com fallback entre os dois canais"
+  },
+  {
+    "fr": "Comment se paie la formule Business ?",
+    "pt": "Como funciona a cobrança do plano Business?"
+  },
+  {
+    "fr": "Scénarios conversationnels complexes",
+    "pt": "Cenários conversacionais complexos"
+  },
+  {
+    "fr": "Avance des frais et ligne de crédit",
+    "pt": "Adiantamento de custos e linha de crédito"
+  },
+  {
+    "fr": "Qui facture les messages WhatsApp ?",
+    "pt": "Quem cobra as mensagens de WhatsApp?"
+  },
+  {
+    "fr": "Tout ce que fait Free, plus&nbsp;:",
+    "pt": "Tudo o que o Free oferece, mais:"
+  },
+  {
+    "fr": "Des tableaux de bord personnalisés",
+    "pt": "Dashboards personalizados"
+  },
+  {
+    "fr": "Tout ce que fait Pro, plus&nbsp;:",
+    "pt": "Tudo o que o Pro oferece, mais:"
+  },
+  {
+    "fr": "Comment se paie la formule Pro ?",
+    "pt": "Como funciona a cobrança do plano Pro?"
+  },
+  {
+    "fr": "Agents IA en nombre illimité",
+    "pt": "Agentes de IA ilimitados"
+  },
+  {
+    "fr": "L’IA on premise, sur demande",
+    "pt": "IA on premise, sob demanda"
+  },
+  {
+    "fr": "L’analyse des conversations",
+    "pt": "A análise das conversas"
+  },
+  {
+    "fr": "Connexion SSO, sur demande",
+    "pt": "Login com SSO, sob demanda"
+  },
+  {
+    "fr": "Le Performance Lab complet",
+    "pt": "O Performance Lab completo"
+  },
+  {
+    "fr": "Analyse des conversations",
+    "pt": "Análise das conversas"
+  },
+  {
+    "fr": "Shopify depuis la console",
+    "pt": "Shopify pelo console"
+  },
+  {
+    "fr": "Un account manager dédié",
+    "pt": "Um gerente de contas dedicado"
+  },
+  {
+    "fr": "Gratuit pour commencer.",
+    "pt": "Grátis para começar."
+  },
+  {
+    "fr": "Commencez gratuitement.",
+    "pt": "Comece grátis."
+  },
+  {
+    "fr": "Le Meta Business Agent",
+    "pt": "O Meta Business Agent"
+  },
+  {
+    "fr": "Comment se paie l’IA ?",
+    "pt": "Como funciona a cobrança da IA?"
+  },
+  {
+    "fr": "Le support prioritaire",
+    "pt": "O suporte prioritário"
+  },
+  {
+    "fr": "HubSpot (app intégrée)",
+    "pt": "HubSpot (app integrado)"
+  },
+  {
+    "fr": "sans limite de durée",
+    "pt": "sem limite de tempo"
+  },
+  {
+    "fr": "L’Inbox de l’équipe",
+    "pt": "A Inbox da equipe"
+  },
+  {
+    "fr": "selon votre volume",
+    "pt": "conforme o seu volume"
+  },
+  {
+    "fr": "Accès à la console",
+    "pt": "Acesso ao console"
+  },
+  {
+    "fr": "Les quatre offres",
+    "pt": "Os quatro planos"
+  },
+  {
+    "fr": "Assistant d’aide",
+    "pt": "Assistente de ajuda"
+  },
+  {
+    "fr": "Le crédit IA.",
+    "pt": "O crédito de IA."
+  },
+  {
+    "fr": "Entreprise",
+    "pt": "Enterprise"
+  },
+  {
+    "fr": "Sur devis",
+    "pt": "Sob consulta"
+  },
+  {
+    "fr": "Tarifs",
+    "pt": "Preços"
+  }
+]

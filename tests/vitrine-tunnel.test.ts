@@ -550,7 +550,8 @@ describe('le tunnel du numéro WhatsApp', () => {
   it('🔴 l’en-tête de chaque page mène à « Démarrer », et les offres de la page Tarifs ouvrent le tunnel, l’offre choisie', () => {
     for (const p of pagesHtml().filter((x) => lire(x).includes('<header class="cadre entete">'))) {
       const entete = lire(p).match(/<header class="cadre entete">[\s\S]*?<\/header>/)![0];
-      const adresse = p.startsWith('en/') ? DEMARRER.en : DEMARRER.fr;
+      // Le pilote portugais (sous pt/) n'a pas de tunnel à lui : il mène au tunnel anglais, comme la console qu'il ouvre.
+      const adresse = p.startsWith('en/') || p.startsWith('pt/') ? DEMARRER.en : DEMARRER.fr;
       // Une fois dans la barre du téléphone, une fois à droite sur le bureau.
       expect(entete.split(`href="${adresse}"`).length - 1, p).toBe(2);
     }

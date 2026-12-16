@@ -32,6 +32,7 @@
     "vitrine:guide-meta": "tsx scripts/vitrine/guide-meta.ts",
     "vitrine:cas": "tsx scripts/vitrine/cas.ts",
     "vitrine:anglais": "tsx scripts/vitrine/anglais.ts",
+    "vitrine:portugais": "tsx scripts/vitrine/portugais.ts",
     "vitrine:aide": "tsx scripts/vitrine/aide.ts",
     "vitrine:grille": "tsx scripts/vitrine/grille-whatsapp.ts"
   },

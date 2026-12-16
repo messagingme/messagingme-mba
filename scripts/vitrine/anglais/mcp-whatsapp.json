@@ -186,5 +186,25 @@
   {
     "fr": "Construire vos scénarios, agents IA et campagnes WhatsApp depuis Claude, Codex ou ChatGPT.",
     "en": "Build your WhatsApp scenarios, AI agents and campaigns from Claude, Codex or ChatGPT."
+  },
+  {
+    "fr": "Un agent IA",
+    "en": "An AI agent"
+  },
+  {
+    "fr": "MCP sur l’API officielle ou sur un compte personnel",
+    "en": "MCP on the official API or on a personal account"
+  },
+  {
+    "fr": "l’API WhatsApp officielle",
+    "en": "the official WhatsApp API"
+  },
+  {
+    "fr": "documentation du serveur MCP",
+    "en": "MCP server documentation"
+  },
+  {
+    "fr": "Faut-il savoir coder ?",
+    "en": "Do I need to know how to code?"
   }
 ]

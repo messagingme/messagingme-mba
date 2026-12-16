@@ -166,6 +166,13 @@ describe('le numéro et le lien', () => {
     ['0033 6 12 34 56 78', '1', '33612345678'],
     ['33612345678', '33', '33612345678'],
     ['447911123456', '44', '447911123456'],
+    // Le Brésil (pilote portugais, 2026-12-16) : un numéro national y fait 10 ou 11 chiffres, et l'indicatif régional
+    // (DDD) 55 existe. « (55) 99123-4567 » commence par 55 et compte 9 chiffres après : il reste national.
+    ['(55) 99123-4567', '55', '5555991234567'],
+    ['(55) 3222-1234', '55', '555532221234'],
+    ['(11) 91234-5678', '55', '5511912345678'],
+    ['5511912345678', '55', '5511912345678'],
+    ['555532221234', '55', '555532221234'],
   ])('%s avec +%s se lit %s', (saisie, indicatif, attendu) => expect(outils.numeroInternational(saisie, indicatif)).toBe(attendu));
 
   it('chaque pays du sélecteur a un code ISO unique et un indicatif de un à trois chiffres', () => {

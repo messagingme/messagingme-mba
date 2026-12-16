@@ -1,0 +1,90 @@
+[
+  {
+    "fr": "Votre numéro, et le QR code est prêt&nbsp;: scanné, il ouvre WhatsApp sur votre conversation, le message déjà écrit. Personnalisez-le avec votre logo au centre et votre couleur, puis téléchargez-le en PNG pour un écran ou en SVG pour l’impression. Sans inscription.",
+    "pt": "Seu número, e o QR code está pronto: ao ser escaneado, ele abre o WhatsApp na conversa com você, com a mensagem já escrita. Personalize com seu logo no centro e sua cor, e baixe em PNG para tela ou em SVG para impressão. Sem cadastro."
+  },
+  {
+    "fr": "Oui. Choisissez le logo WhatsApp ou votre image : le QR code passe alors en correction haute, qui le rend lisible même avec le centre caché. Gardez une couleur foncée pour les modules.",
+    "pt": "Sim. Escolha o logo do WhatsApp ou sua imagem: o QR code passa para a correção de erros alta, que o mantém legível mesmo com o centro coberto. Mantenha uma cor escura nos módulos."
+  },
+  {
+    "fr": "Avec l’appareil photo du téléphone, ou depuis WhatsApp : l’icône de l’appareil photo, puis le QR code. La conversation s’ouvre avec votre numéro.",
+    "pt": "Com a câmera do celular, ou pelo WhatsApp: o ícone da câmera e depois o QR code. A conversa abre com o seu número."
+  },
+  {
+    "fr": "Créez gratuitement le QR code de votre numéro WhatsApp, personnalisé avec votre logo et votre couleur, en PNG ou en SVG. Sans inscription.",
+    "pt": "Crie grátis o QR code do seu número de WhatsApp, personalizado com seu logo e sua cor, em PNG ou SVG. Sem cadastro."
+  },
+  {
+    "fr": "Il reste net à toutes les tailles, d’une carte de visite à une vitrine. Le PNG suffit pour un écran ou un e-mail.",
+    "pt": "Ele fica nítido em qualquer tamanho, de um cartão de visita a uma vitrine. O PNG basta para uma tela ou um e-mail."
+  },
+  {
+    "fr": "Non. Le numéro et le message sont écrits dans le QR code lui-même. Un autre numéro demande un nouveau QR code.",
+    "pt": "Não. O número e a mensagem ficam gravados no próprio QR code. Outro número exige um novo QR code."
+  },
+  {
+    "fr": "Plus le message déjà écrit est long, plus le QR code est dense, et plus il doit être grand pour se lire.",
+    "pt": "Quanto mais longa a mensagem já escrita, mais denso o QR code, e maior ele precisa ser para ser lido."
+  },
+  {
+    "fr": "Non. Le lien, le QR code et le widget se calculent dans votre navigateur. Rien n’est envoyé ni gardé.",
+    "pt": "Não. O link, o QR code e o widget são gerados no seu navegador. Nada é enviado nem guardado."
+  },
+  {
+    "fr": "Comptez un dixième de la distance de lecture&nbsp;: 5&nbsp;cm pour une affiche lue à 50&nbsp;cm.",
+    "pt": "Calcule um décimo da distância de leitura: 5&nbsp;cm para um cartaz lido a 50&nbsp;cm."
+  },
+  {
+    "fr": "Scannez l’épreuve avec deux téléphones, à la distance où vos clients le liront.",
+    "pt": "Escaneie a prova com dois celulares, à distância em que seus clientes vão escaneá-lo."
+  },
+  {
+    "fr": "Générateur de QR code WhatsApp, personnalisé avec votre logo.",
+    "pt": "Gerador de QR code WhatsApp, personalizado com seu logo."
+  },
+  {
+    "fr": "QR code WhatsApp gratuit avec votre logo · Messaging Me",
+    "pt": "QR code WhatsApp grátis com seu logo · Messaging Me"
+  },
+  {
+    "fr": "Peut-on changer le numéro après l’impression ?",
+    "pt": "Dá para trocar o número depois da impressão?"
+  },
+  {
+    "fr": "Peut-on mettre son logo dans le QR code ?",
+    "pt": "Dá para colocar meu logo no QR code?"
+  },
+  {
+    "fr": "Bien imprimer son QR code WhatsApp.",
+    "pt": "Como imprimir bem seu QR code WhatsApp."
+  },
+  {
+    "fr": "Le QR code WhatsApp expire-t-il ?",
+    "pt": "O QR code WhatsApp expira?"
+  },
+  {
+    "fr": "2&nbsp;cm de côté au moins.",
+    "pt": "No mínimo 2&nbsp;cm de lado."
+  },
+  {
+    "fr": "Un essai avant le tirage.",
+    "pt": "Um teste antes da tiragem."
+  },
+  {
+    "fr": "Le SVG pour l’imprimeur.",
+    "pt": "O SVG para a gráfica."
+  },
+  {
+    "fr": "Comment le scanner ?",
+    "pt": "Como escanear?"
+  },
+  {
+    "fr": "Un message court.",
+    "pt": "Uma mensagem curta."
+  },
+  {
+    "fr": "QR code WhatsApp d’un numéro, avec un message déjà écrit, personnalisé avec un logo et une couleur, en PNG ou en SVG, généré dans le navigateur.",
+    "pt": "QR code WhatsApp de um número, com uma mensagem já escrita, personalizado com um logo e uma cor, em PNG ou SVG, gerado no navegador."
+  }
+]

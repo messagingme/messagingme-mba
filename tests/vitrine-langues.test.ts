@@ -26,7 +26,8 @@ const anglaises = () => pagesHtml().filter((p) => p.startsWith('en/'));
 
 describe('chaque page a sa jumelle, et elles se déclarent l’une l’autre', () => {
   it('toute page française a sa jumelle, et toute page anglaise est la jumelle d’une page française', () => {
-    const francaises = pagesHtml().filter((p) => !p.startsWith('en/') && p !== '404.html');
+    // Les pages portugaises du pilote (sous `pt/`) ont leur propre test : `tests/vitrine-portugais.test.ts`.
+    const francaises = pagesHtml().filter((p) => !p.startsWith('en/') && !p.startsWith('pt/') && p !== '404.html');
     expect(new Set(francaises)).toEqual(new Set(Object.keys(JUMELLES)));
     expect(new Set(anglaises())).toEqual(new Set(Object.values(JUMELLES)));
   });
@@ -75,7 +76,8 @@ describe('les liens et les fichiers', () => {
   it('une page anglaise ne mène à une page française que par un lien qui le dit (`hreflang="fr"`)', () => {
     for (const page of anglaises()) {
       for (const [balise, c] of lire(page).matchAll(/<a\s[^>]*href="(\/[^"#?]*)[^"]*"[^>]*>/g)) {
-        if (c!.startsWith('/en/') || /\.\w+$/.test(c!)) continue;
+        // Le drapeau du Brésil mène à la jumelle portugaise du pilote (sous /pt/), qui le dit par `hreflang="pt-BR"`.
+        if (c!.startsWith('/en/') || (c!.startsWith('/pt/') && balise!.includes('hreflang="pt-BR"')) || /\.\w+$/.test(c!)) continue;
         expect(balise, `${page} -> ${c}`).toContain('hreflang="fr"');
       }
     }

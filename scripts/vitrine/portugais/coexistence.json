@@ -1,0 +1,226 @@
+[
+  {
+    "fr": "La coexistence est le mode de Meta qui permet d’utiliser le même numéro dans l’application WhatsApp Business et dans l’API officielle de WhatsApp. Vous continuez à répondre depuis l’application, et Messaging&nbsp;Me envoie les messages de votre site, de votre logiciel ou de votre boutique.",
+    "pt": "A coexistência é o modo da Meta que permite usar o mesmo número no app WhatsApp Business e na API oficial do WhatsApp. Você continua respondendo pelo app, e a Messaging&nbsp;Me envia as mensagens do seu site, do seu software ou da sua loja."
+  },
+  {
+    "fr": "Les messages que vous tapez dans l’application restent gratuits. Ceux qui partent de Messaging&nbsp;Me sont facturés par Meta, selon sa grille, sur la carte de votre compte Meta Business&nbsp;: avec l’application, la ligne de crédit de Messaging&nbsp;Me n’est pas possible.",
+    "pt": "As mensagens que você digita no app continuam gratuitas. As que saem da Messaging&nbsp;Me são cobradas pela Meta, conforme a tabela dela, no cartão da sua conta Meta Business: com o app, a linha de crédito da Messaging&nbsp;Me não está disponível."
+  },
+  {
+    "fr": "Il vous faut le numéro actif dans l’application WhatsApp Business, votre profil Facebook et le téléphone à portée de main. Le compte Meta Business se crée en chemin s’il manque. La fenêtre de Meta vous guide ensuite, et vous reliez l’application en scannant un code QR.",
+    "pt": "Você precisa do número ativo no app WhatsApp Business, do seu perfil do Facebook e do celular em mãos. A conta Meta Business é criada no caminho, se ainda não existir. A janela da Meta guia você em seguida, e você conecta o app escaneando um QR code."
+  },
+  {
+    "fr": "Le même numéro dans l’application WhatsApp Business de votre téléphone et dans l’API officielle&nbsp;: ce que vous y gagnez, ce qui change, et quand choisir plutôt un numéro dédié.",
+    "pt": "O mesmo número no app WhatsApp Business do seu celular e na API oficial: o que você ganha, o que muda e quando escolher um número dedicado."
+  },
+  {
+    "fr": "Ce que vous tapez dans l’application apparaît aussi dans Messaging&nbsp;Me&nbsp;: dès que vous répondez depuis l’application, un agent IA qui répondait à ce client se retire.",
+    "pt": "O que você digita no app também aparece na Messaging&nbsp;Me: assim que você responde pelo app, um agente de IA que atendia esse cliente se retira."
+  },
+  {
+    "fr": "Vous ajoutez ce que l’application ne sait pas faire&nbsp;: campagnes, scénarios, bulle WhatsApp sur votre site, agent IA, branchement à votre CRM et à votre boutique.",
+    "pt": "Você acrescenta o que o app não sabe fazer: campanhas, cenários, bolha do WhatsApp no seu site, agente de IA, integração com seu CRM e sua loja."
+  },
+  {
+    "fr": "Garder votre application WhatsApp Business et brancher l’API sur le même numéro : ce que vous y gagnez, ce qui change, et quand choisir un numéro dédié.",
+    "pt": "Mantenha seu app WhatsApp Business e conecte a API no mesmo número: o que você ganha, o que muda e quando escolher um número dedicado."
+  },
+  {
+    "fr": "Pas encore de numéro&nbsp;? Installez-en un à vous dans l’application WhatsApp Business, tout de suite&nbsp;: un numéro neuf se garde aussi. Ou",
+    "pt": "Ainda não tem número? Instale um número seu no app WhatsApp Business agora mesmo: um número novo também pode ser mantido. Ou"
+  },
+  {
+    "fr": "Oui. Les messages tapés dans l’application restent gratuits ; ceux qui partent de Messaging Me sont facturés par Meta, selon sa grille.",
+    "pt": "Sim. As mensagens digitadas no app continuam gratuitas; as que saem da Messaging Me são cobradas pela Meta, conforme a tabela dela."
+  },
+  {
+    "fr": "C’est le mode de Meta qui permet d’utiliser le même numéro dans l’application WhatsApp Business et dans l’API officielle de WhatsApp.",
+    "pt": "É o modo da Meta que permite usar o mesmo número no app WhatsApp Business e na API oficial do WhatsApp."
+  },
+  {
+    "fr": "Elle perd ses listes de diffusion, son catalogue, son message d’absence et ses étiquettes, et ses appareils liés sont déliés.",
+    "pt": "Ele perde as listas de transmissão, o catálogo, a mensagem de ausência e as etiquetas, e os aparelhos conectados são desconectados."
+  },
+  {
+    "fr": "Non. Un numéro neuf installé dans l’application WhatsApp Business se relie tout de suite, comme un numéro plus ancien.",
+    "pt": "Não. Um número novo instalado no app WhatsApp Business pode ser conectado na hora, como um número mais antigo."
+  },
+  {
+    "fr": "Non. Avec l’application WhatsApp Business, les messages se paient toujours par carte, sur votre compte Meta Business.",
+    "pt": "Não. Com o app WhatsApp Business, as mensagens são sempre pagas com cartão, na sua conta Meta Business."
+  },
+  {
+    "fr": "Vos contacts et vos anciennes conversations restent dans l’application&nbsp;: Messaging&nbsp;Me ne les reprend pas.",
+    "pt": "Seus contatos e suas conversas antigas continuam no app: a Messaging&nbsp;Me não os importa."
+  },
+  {
+    "fr": "Ses listes de diffusion, son catalogue, son message d’absence et ses étiquettes, et ses appareils liés sont déliés.",
+    "pt": "As listas de transmissão, o catálogo, a mensagem de ausência e as etiquetas, e os aparelhos conectados são desconectados."
+  },
+  {
+    "fr": "Non. Vos contacts et vos anciennes conversations restent dans l’application : Messaging Me ne les reprend pas.",
+    "pt": "Não. Seus contatos e suas conversas antigas continuam no app: a Messaging Me não os importa."
+  },
+  {
+    "fr": "Coexistence WhatsApp&nbsp;: gardez votre application Business et branchez l’API.",
+    "pt": "Coexistência WhatsApp: mantenha seu app Business e conecte a API."
+  },
+  {
+    "fr": "Le nom et la photo du numéro se règlent dans l’application, sur votre téléphone.",
+    "pt": "O nome e a foto do número são definidos no app, no seu celular."
+  },
+  {
+    "fr": "Les messages que vous tapez dans l’application restent gratuits.",
+    "pt": "As mensagens que você digita no app continuam gratuitas."
+  },
+  {
+    "fr": "Les messages envoyés depuis l’application restent-ils gratuits ?",
+    "pt": "As mensagens enviadas pelo app continuam gratuitas?"
+  },
+  {
+    "fr": "Par carte, ou avec la ligne de crédit (formule Pro ou Business)",
+    "pt": "Com cartão, ou com a linha de crédito (plano Pro ou Business)"
+  },
+  {
+    "fr": "Coexistence ou numéro dédié à l’API&nbsp;: que choisir&nbsp;?",
+    "pt": "Coexistência ou número dedicado à API: qual escolher?"
+  },
+  {
+    "fr": "Listes de diffusion, catalogue, absence et étiquettes perdus",
+    "pt": "Listas de transmissão, catálogo, ausência e etiquetas perdidos"
+  },
+  {
+    "fr": "Puis-je payer Meta avec la ligne de crédit en coexistence ?",
+    "pt": "Posso pagar a Meta com a linha de crédito na coexistência?"
+  },
+  {
+    "fr": "Que perd l’application WhatsApp Business en coexistence ?",
+    "pt": "O que o app WhatsApp Business perde na coexistência?"
+  },
+  {
+    "fr": "Vous gardez le numéro que vos clients connaissent déjà.",
+    "pt": "Você mantém o número que seus clientes já conhecem."
+  },
+  {
+    "fr": "Une petite équipe qui répond déjà depuis l’application",
+    "pt": "Uma equipe pequena que já responde pelo app"
+  },
+  {
+    "fr": "Coexistence WhatsApp : garder l’application et l’API",
+    "pt": "Coexistência WhatsApp: manter o app e usar a API"
+  },
+  {
+    "fr": "Mes anciennes conversations sont-elles reprises ?",
+    "pt": "Minhas conversas antigas são importadas?"
+  },
+  {
+    "fr": "Faut-il attendre avant de relier un numéro neuf ?",
+    "pt": "É preciso esperar antes de conectar um número novo?"
+  },
+  {
+    "fr": "Un numéro libre, ou fourni par Messaging&nbsp;Me",
+    "pt": "Um número livre, ou fornecido pela Messaging&nbsp;Me (britânico, +44)"
+  },
+  {
+    "fr": "Une équipe qui travaille dans une Inbox partagée",
+    "pt": "Uma equipe que trabalha em uma Inbox compartilhada"
+  },
+  {
+    "fr": "Non&nbsp;: depuis l’Inbox de Messaging&nbsp;Me",
+    "pt": "Não: pela Inbox da Messaging&nbsp;Me"
+  },
+  {
+    "fr": "Votre numéro actuel, gardé dans l’application",
+    "pt": "Seu número atual, mantido no app"
+  },
+  {
+    "fr": "prenez un numéro fourni par Messaging&nbsp;Me",
+    "pt": "use um número fornecido pela Messaging&nbsp;Me (britânico, +44)"
+  },
+  {
+    "fr": "Ouvrez-la au moins toutes les deux semaines.",
+    "pt": "Abra o app pelo menos a cada duas semanas."
+  },
+  {
+    "fr": "Mis à jour le 24&nbsp;novembre&nbsp;2026",
+    "pt": "Atualizado em 24&nbsp;de&nbsp;novembro&nbsp;de&nbsp;2026"
+  },
+  {
+    "fr": "Qu’est-ce que la coexistence WhatsApp ?",
+    "pt": "O que é a coexistência WhatsApp?"
+  },
+  {
+    "fr": "Garder mon application, pas à pas",
+    "pt": "Manter meu app, passo a passo"
+  },
+  {
+    "fr": "Ce qui change dans l’application",
+    "pt": "O que muda no app"
+  },
+  {
+    "fr": "Coexistence (application et API)",
+    "pt": "Coexistência (app e API)"
+  },
+  {
+    "fr": "Numéro relié directement à l’API",
+    "pt": "Número conectado diretamente à API"
+  },
+  {
+    "fr": "Les fonctions de l’application",
+    "pt": "Os recursos do app"
+  },
+  {
+    "fr": "La coexistence, en une phrase",
+    "pt": "A coexistência, em uma frase"
+  },
+  {
+    "fr": "Pourquoi garder l’application",
+    "pt": "Por que manter o app"
+  },
+  {
+    "fr": "Répondre depuis le téléphone",
+    "pt": "Responder pelo celular"
+  },
+  {
+    "fr": "Payer les messages chez Meta",
+    "pt": "Pagar as mensagens à Meta"
+  },
+  {
+    "fr": "Par carte uniquement",
+    "pt": "Só com cartão"
+  },
+  {
+    "fr": "Ce que Meta facture",
+    "pt": "O que a Meta cobra"
+  },
+  {
+    "fr": "Oui, gratuitement",
+    "pt": "Sim, gratuitamente"
+  },
+  {
+    "fr": "La mise en place",
+    "pt": "A configuração"
+  },
+  {
+    "fr": "Sans objet",
+    "pt": "Não se aplica"
+  },
+  {
+    "fr": "Idéal pour",
+    "pt": "Ideal para"
+  },
+  {
+    "fr": "Le numéro",
+    "pt": "O número"
+  },
+  {
+    "fr": "Critère",
+    "pt": "Critério"
+  },
+  {
+    "fr": "Coexistence WhatsApp",
+    "pt": "Coexistência WhatsApp"
+  }
+]

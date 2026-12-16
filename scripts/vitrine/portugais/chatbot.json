@@ -1,0 +1,166 @@
+[
+  {
+    "fr": "Meta propose son propre agent, le Meta Business Agent, qui répond à vos clients depuis votre compte WhatsApp Business. Messaging&nbsp;Me règle les deux depuis la même console&nbsp;: vous choisissez qui répond à vos clients, le Meta Business Agent, votre agent IA ou un scénario.",
+    "pt": "A Meta oferece o próprio agente, o Meta Business Agent, que responde aos seus clientes pela sua conta WhatsApp Business. A Messaging&nbsp;Me configura os dois no mesmo console: você escolhe quem responde aos seus clientes, o Meta Business Agent, seu agente de IA ou um cenário."
+  },
+  {
+    "fr": "Sur l’API WhatsApp officielle, construisez le parcours que vos clients suivent, ajoutez un agent IA pour les questions libres, et gardez la main à votre équipe. En le décrivant à Claude ou Codex, ou dans la console.",
+    "pt": "Na API oficial do WhatsApp, construa o fluxo que seus clientes seguem, adicione um agente de IA para as perguntas abertas e mantenha sua equipe no controle. Descrevendo o fluxo ao Claude ou ao Codex, ou no console."
+  },
+  {
+    "fr": "Reliez votre numéro à l’API WhatsApp officielle, puis construisez le scénario : dans la console, bloc par bloc, ou en le décrivant à Claude ou Codex. Testez-le depuis votre téléphone avant de le mettre en ligne.",
+    "pt": "Conecte seu número à API oficial do WhatsApp e construa o cenário: no console, bloco por bloco, ou descrevendo-o ao Claude ou ao Codex. Teste pelo seu celular antes de colocá-lo no ar."
+  },
+  {
+    "fr": "Le chatbot suit un chemin que vous fixez : boutons, questions, conditions. L’agent IA répond en langage libre, avec votre site et vos documents. Les deux se combinent dans un même scénario.",
+    "pt": "O chatbot segue um caminho que você define: botões, perguntas, condições. O agente de IA responde em linguagem livre, com base no seu site e nos seus documentos. Os dois se combinam no mesmo cenário."
+  },
+  {
+    "fr": "Oui. L’application WhatsApp Business ne propose que des messages d’accueil et d’absence. Un vrai chatbot, avec ses questions, ses conditions et son agent IA, passe par l’API officielle.",
+    "pt": "Sim. O app WhatsApp Business só oferece mensagens de saudação e de ausência. Um chatbot de verdade, com perguntas, condições e agente de IA, passa pela API oficial."
+  },
+  {
+    "fr": "Pour l’outil, oui&nbsp;: la formule Free est gratuite, sans limite de durée, avec un agent IA. Meta facture les messages selon sa grille, et l’agent IA consomme un crédit IA prépayé.",
+    "pt": "Quanto à ferramenta, sim: o plano Free é gratuito, sem limite de tempo, com um agente de IA. A Meta cobra as mensagens conforme a tabela dela, e o agente de IA consome um crédito de IA pré-pago."
+  },
+  {
+    "fr": "L’outil, oui : la formule Free est gratuite, sans limite de durée, avec un agent IA. Meta facture les messages selon sa grille, et l’agent IA consomme un crédit IA prépayé.",
+    "pt": "A ferramenta, sim: o plano Free é gratuito, sem limite de tempo, com um agente de IA. A Meta cobra as mensagens conforme a tabela dela, e o agente de IA consome um crédito de IA pré-pago."
+  },
+  {
+    "fr": "Créer un chatbot WhatsApp : bot à scénario ou agent IA, les briques d’un bon bot, le construire depuis Claude ou Codex, et ce que ça coûte sur l’API officielle.",
+    "pt": "Criar um chatbot WhatsApp: bot de cenário ou agente de IA, os blocos de um bom bot, como construí-lo no Claude ou no Codex e quanto custa na API oficial."
+  },
+  {
+    "fr": "Claude simule le scénario, vous envoie un lien d’essai sur votre téléphone, puis le met en ligne. Vous pouvez aussi le construire bloc par bloc dans la console.",
+    "pt": "O Claude simula o cenário, envia um link de teste para o seu celular e depois o coloca no ar. Você também pode construí-lo bloco por bloco no console."
+  },
+  {
+    "fr": "suit un chemin que vous fixez&nbsp;: boutons, questions, conditions. Pour la prise de rendez-vous, le suivi de commande ou la qualification d’un prospect.",
+    "pt": "segue um caminho que você define: botões, perguntas, condições. Para agendamentos, acompanhamento de pedidos ou qualificação de leads."
+  },
+  {
+    "fr": "répond en langage libre, avec votre site et vos documents. Pour le service client et les questions qu’on ne peut pas prévoir.",
+    "pt": "responde em linguagem livre, com base no seu site e nos seus documentos. Para o atendimento ao cliente e as perguntas que não dá para prever."
+  },
+  {
+    "fr": "Oui. Un bloc du scénario ou une règle de l’agent IA transfère la conversation à votre équipe, qui la reprend dans l’Inbox.",
+    "pt": "Sim. Um bloco do cenário ou uma regra do agente de IA transfere a conversa para a sua equipe, que a retoma na Inbox."
+  },
+  {
+    "fr": "Des questions et des boutons, et des formulaires WhatsApp pour collecter plusieurs réponses d’un coup.",
+    "pt": "Perguntas e botões, e formulários do WhatsApp para coletar várias respostas de uma vez."
+  },
+  {
+    "fr": "Le scénario cadre, l’agent répond dans le cadre, et votre équipe reprend la main quand il faut.",
+    "pt": "O cenário define os limites, o agente responde dentro deles, e sua equipe assume quando for preciso."
+  },
+  {
+    "fr": "Il a des outils&nbsp;: chercher, lire la fiche du contact, poser un tag, appeler votre système.",
+    "pt": "Ele tem ferramentas: pesquisar, ler a ficha do contato, aplicar uma tag, chamar o seu sistema."
+  },
+  {
+    "fr": "Chatbot WhatsApp&nbsp;: un bot qui suit vos règles, un agent IA qui comprend le reste.",
+    "pt": "Chatbot WhatsApp: um bot que segue suas regras, um agente de IA que entende o resto."
+  },
+  {
+    "fr": "Il répond avec une base de connaissance&nbsp;: votre site et vos documents.",
+    "pt": "Ele responde com uma base de conhecimento: seu site e seus documentos."
+  },
+  {
+    "fr": "Des attentes&nbsp;: un délai, une date, ou les prochaines heures ouvrées.",
+    "pt": "Esperas: um prazo, uma data ou o próximo horário comercial."
+  },
+  {
+    "fr": "Ses règles d’arrêt le font passer la main au lieu d’inventer une réponse.",
+    "pt": "As regras de parada fazem com que ele passe a conversa para a equipe em vez de inventar uma resposta."
+  },
+  {
+    "fr": "Un appel à votre API, pour lire une disponibilité ou créer une commande.",
+    "pt": "Uma chamada à sua API, para consultar uma disponibilidade ou criar um pedido."
+  },
+  {
+    "fr": "Décrivez le parcours en une phrase, et l’assistant le construit par le",
+    "pt": "Descreva o fluxo em uma frase, e o assistente o constrói pelo"
+  },
+  {
+    "fr": "Des conditions, selon une réponse, un tag ou un champ du contact.",
+    "pt": "Condições, conforme uma resposta, uma tag ou um campo do contato."
+  },
+  {
+    "fr": "Chatbot WhatsApp : bot à scénario ou agent IA · Messaging Me",
+    "pt": "Chatbot WhatsApp: bot de cenário ou agente IA · Messaging Me"
+  },
+  {
+    "fr": "Un agent IA, et le passage à votre équipe dans l’Inbox.",
+    "pt": "Um agente de IA, e a transferência para a sua equipe na Inbox."
+  },
+  {
+    "fr": "Un chatbot WhatsApp gratuit, est-ce possible&nbsp;?",
+    "pt": "Um chatbot WhatsApp gratuito, é possível?"
+  },
+  {
+    "fr": "Quelle différence entre un chatbot et un agent IA ?",
+    "pt": "Qual é a diferença entre um chatbot e um agente de IA?"
+  },
+  {
+    "fr": "Faut-il l’API WhatsApp Business pour un chatbot ?",
+    "pt": "É preciso a API do WhatsApp Business para ter um chatbot?"
+  },
+  {
+    "fr": "Bot à scénario ou agent IA&nbsp;: lequel choisir",
+    "pt": "Bot de cenário ou agente de IA: qual escolher"
+  },
+  {
+    "fr": "Meta Business Agent ou votre propre agent IA",
+    "pt": "Meta Business Agent ou seu próprio agente de IA"
+  },
+  {
+    "fr": "Le bot peut-il passer la main à un humain ?",
+    "pt": "O bot pode passar a conversa para um humano?"
+  },
+  {
+    "fr": "Le construire depuis Claude Code ou Codex",
+    "pt": "Construir pelo Claude Code ou pelo Codex"
+  },
+  {
+    "fr": "Un chatbot WhatsApp est-il gratuit ?",
+    "pt": "Um chatbot WhatsApp é gratuito?"
+  },
+  {
+    "fr": "Comment créer un chatbot WhatsApp ?",
+    "pt": "Como criar um chatbot WhatsApp?"
+  },
+  {
+    "fr": "Les briques d’un bon bot WhatsApp",
+    "pt": "Os blocos de um bom bot de WhatsApp"
+  },
+  {
+    "fr": "Support IA et relais à l’équipe",
+    "pt": "Suporte com IA e transferência para a equipe"
+  },
+  {
+    "fr": "L’agent IA et ses garde-fous",
+    "pt": "O agente de IA e suas proteções"
+  },
+  {
+    "fr": "Voir la prise de rendez-vous",
+    "pt": "Ver o agendamento de horários"
+  },
+  {
+    "fr": "Le plus souvent, les deux.",
+    "pt": "Na maioria das vezes, os dois."
+  },
+  {
+    "fr": "Le bot à scénario",
+    "pt": "O bot de cenário"
+  },
+  {
+    "fr": "L’agent IA",
+    "pt": "O agente de IA"
+  },
+  {
+    "contexte": "<a href=\"/mcp-whatsapp/\">serveur MCP de Messaging&nbsp;Me</a>&nbsp;:",
+    "pt": "<a href=\"/mcp-whatsapp/\">servidor MCP da Messaging&nbsp;Me</a>:"
+  }
+]

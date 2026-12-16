@@ -142,5 +142,9 @@
   {
     "fr": "PrestaShop, bientôt.",
     "en": "PrestaShop, soon."
+  },
+  {
+    "fr": "serveur MCP",
+    "en": "MCP server"
   }
 ]

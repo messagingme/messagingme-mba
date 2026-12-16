@@ -1,0 +1,190 @@
+[
+  {
+    "fr": "Le serveur MCP de Messaging&nbsp;Me branche votre assistant IA sur l’API WhatsApp officielle. Vous décrivez le parcours en une phrase, Claude le construit, le teste et le met en ligne. La formule Free est gratuite, sans limite de durée.",
+    "pt": "O servidor MCP da Messaging&nbsp;Me conecta seu assistente de IA à API oficial do WhatsApp. Você descreve o fluxo em uma frase, e o Claude o constrói, testa e coloca no ar. O plano Free é gratuito, sem limite de tempo."
+  },
+  {
+    "fr": "Meta publie aussi un serveur MCP, pensé pour gérer et déboguer une intégration WhatsApp Business. Celui de Messaging&nbsp;Me sert à construire et faire tourner vos conversations&nbsp;: scénarios, agent IA, campagnes et Inbox.",
+    "pt": "A Meta também publica um servidor MCP, pensado para gerenciar e depurar uma integração com o WhatsApp Business. O da Messaging&nbsp;Me serve para construir e operar suas conversas: cenários, agente de IA, campanhas e Inbox."
+  },
+  {
+    "fr": "Un serveur MCP donne des outils à un assistant IA. Celui de Messaging Me lui ouvre WhatsApp par l’API officielle : il peut créer un scénario, un agent IA ou une campagne, répondre à une conversation et lire vos chiffres.",
+    "pt": "Um servidor MCP dá ferramentas a um assistente de IA. O da Messaging Me abre o WhatsApp para ele pela API oficial: ele pode criar um cenário, um agente de IA ou uma campanha, responder a uma conversa e ver suas métricas."
+  },
+  {
+    "fr": "Ceux qui pilotent un compte WhatsApp ordinaire par WhatsApp Web, oui : c’est contraire aux conditions de WhatsApp. Celui de Messaging Me passe par l’API officielle de Meta, avec votre numéro d’entreprise.",
+    "pt": "Os que controlam uma conta comum do WhatsApp pelo WhatsApp Web, sim: isso viola os termos do WhatsApp. O da Messaging Me passa pela API oficial da Meta, com o número da sua empresa."
+  },
+  {
+    "fr": "Oui. Dans Claude Code, le plugin de Messaging Me branche le serveur MCP et vous guide pour relier votre numéro. Dans Claude et les autres assistants, ajoutez le serveur par son adresse et autorisez-le.",
+    "pt": "Sim. No Claude Code, o plugin da Messaging Me conecta o servidor MCP e guia você para vincular seu número. No Claude e nos outros assistentes, adicione o servidor pelo endereço e autorize-o."
+  },
+  {
+    "fr": "La formule Free est gratuite, sans limite de durée&nbsp;: l’API, le serveur MCP et un agent IA. Meta facture les messages selon sa grille, et l’agent IA consomme un crédit IA prépayé.",
+    "pt": "O plano Free é gratuito, sem limite de tempo: a API, o servidor MCP e um agente de IA. A Meta cobra as mensagens conforme a tabela dela, e o agente de IA consome um crédito de IA pré-pago."
+  },
+  {
+    "fr": "Questions, boutons, conditions, attentes, appel à votre API, agent IA, relais à votre équipe. Claude le simule, vous envoie un lien d’essai sur votre téléphone, puis le met en ligne.",
+    "pt": "Perguntas, botões, condições, esperas, chamada à sua API, agente de IA, transferência para a sua equipe. O Claude simula o cenário, envia um link de teste para o seu celular e depois o coloca no ar."
+  },
+  {
+    "fr": "La plupart des serveurs MCP WhatsApp qu’on trouve sur GitHub pilotent un compte personnel par WhatsApp Web. Pratique pour lire ses propres messages, mais pour une entreprise&nbsp;:",
+    "pt": "A maioria dos servidores MCP de WhatsApp que se encontram no GitHub controla uma conta pessoal pelo WhatsApp Web. Prático para ler as próprias mensagens, mas para uma empresa:"
+  },
+  {
+    "fr": "Non. Vous décrivez ce que vous voulez en une phrase, et l’assistant construit le scénario ou l’agent. Les développeurs gardent l’API et le SDK pour aller plus loin.",
+    "pt": "Não. Você descreve o que quer em uma frase, e o assistente constrói o cenário ou o agente. Os desenvolvedores continuam com a API e o SDK para ir mais longe."
+  },
+  {
+    "fr": "Un serveur MCP sur l’API WhatsApp officielle : depuis Claude Code, Codex, ChatGPT ou Cursor, construisez vos scénarios, agents IA et campagnes WhatsApp.",
+    "pt": "Um servidor MCP na API oficial do WhatsApp: no Claude Code, Codex, ChatGPT ou Cursor, construa seus cenários, agentes de IA e campanhas de WhatsApp."
+  },
+  {
+    "fr": "&nbsp;: votre numéro d’entreprise, des modèles validés par Meta, le STOP respecté, et une confirmation avant chaque campagne.",
+    "pt": ": o número da sua empresa, modelos aprovados pela Meta, o STOP respeitado e uma confirmação antes de cada campanha."
+  },
+  {
+    "fr": "Non. Une campagne se prépare d’abord, avec sa cible et son coût, puis son lancement attend votre confirmation.",
+    "pt": "Não. Uma campanha é preparada primeiro, com o público e o custo, e depois o lançamento aguarda a sua confirmação."
+  },
+  {
+    "fr": "Ajoutez le serveur MCP par son adresse, puis autorisez-le avec votre compte Messaging&nbsp;Me. La",
+    "pt": "Adicione o servidor MCP pelo endereço e autorize-o com sua conta Messaging&nbsp;Me. A"
+  },
+  {
+    "fr": "Le numéro WhatsApp, la bulle sur votre site, votre boutique Shopify ou WooCommerce.",
+    "pt": "O número do WhatsApp, a bolha no seu site, sua loja Shopify ou WooCommerce."
+  },
+  {
+    "fr": "c’est contraire aux conditions de WhatsApp, et le numéro risque d’être banni&nbsp;;",
+    "pt": "isso viola os termos do WhatsApp, e o número corre o risco de ser banido;"
+  },
+  {
+    "fr": "qui répond avec votre site et vos documents, avec ses outils et ses garde-fous.",
+    "pt": "que responde com base no seu site e nos seus documentos, com suas ferramentas e suas proteções."
+  },
+  {
+    "fr": "Le plugin branche le serveur et vous guide pour relier votre numéro&nbsp;:",
+    "pt": "O plugin conecta o servidor e guia você para vincular seu número:"
+  },
+  {
+    "fr": "MCP WhatsApp&nbsp;: construisez vos conversations WhatsApp depuis Claude.",
+    "pt": "MCP WhatsApp: construa suas conversas de WhatsApp pelo Claude."
+  },
+  {
+    "fr": "La cible, le modèle à faire valider par Meta, l’envoi, puis les chiffres.",
+    "pt": "O público, o modelo a ser aprovado pela Meta, o envio e depois os números."
+  },
+  {
+    "fr": "MCP WhatsApp : l’API officielle dans Claude · Messaging Me",
+    "pt": "MCP WhatsApp: a API oficial no Claude · Messaging Me"
+  },
+  {
+    "fr": "Le serveur est publié dans le registre officiel MCP, et",
+    "pt": "O servidor está publicado no registro oficial do MCP, e"
+  },
+  {
+    "fr": "il n’y a ni modèles validés, ni campagnes, ni équipe.",
+    "pt": "não há modelos aprovados, nem campanhas, nem equipe."
+  },
+  {
+    "fr": "Claude peut-il lancer une campagne sans mon accord ?",
+    "pt": "O Claude pode lançar uma campanha sem a minha autorização?"
+  },
+  {
+    "fr": "Un MCP WhatsApp peut-il faire bannir mon numéro ?",
+    "pt": "Um MCP de WhatsApp pode fazer meu número ser banido?"
+  },
+  {
+    "fr": "donne chaque chemin et la liste des outils.",
+    "pt": "mostra cada caminho e a lista de ferramentas."
+  },
+  {
+    "fr": "Ce que vous construisez en le demandant",
+    "pt": "O que você constrói só pedindo"
+  },
+  {
+    "fr": "en suit la qualité et la disponibilité.",
+    "pt": "acompanha a qualidade e a disponibilidade dele."
+  },
+  {
+    "fr": "Puis-je utiliser WhatsApp dans Claude ?",
+    "pt": "Posso usar o WhatsApp no Claude?"
+  },
+  {
+    "fr": "Avec Messaging&nbsp;Me, tout passe par",
+    "pt": "Com a Messaging&nbsp;Me, tudo usa"
+  },
+  {
+    "fr": "Qu’est-ce qu’un serveur MCP WhatsApp ?",
+    "pt": "O que é um servidor MCP de WhatsApp?"
+  },
+  {
+    "fr": "Lire la documentation du serveur MCP",
+    "pt": "Ler a documentação do servidor MCP"
+  },
+  {
+    "fr": "Un scénario conversationnel complet.",
+    "pt": "Um cenário conversacional completo."
+  },
+  {
+    "fr": "ChatGPT, Cursor, VS Code et Lovable.",
+    "pt": "ChatGPT, Cursor, VS Code e Lovable."
+  },
+  {
+    "fr": "Par exemple, en une phrase&nbsp;:",
+    "pt": "Por exemplo, em uma frase:"
+  },
+  {
+    "fr": "Installer dans votre assistant",
+    "pt": "Instalar no seu assistente"
+  },
+  {
+    "fr": "L’adresse du serveur&nbsp;:",
+    "pt": "O endereço do servidor:"
+  },
+  {
+    "fr": "Claude Code et Codex.",
+    "pt": "Claude Code e Codex."
+  },
+  {
+    "fr": "La mise en service.",
+    "pt": "A configuração."
+  },
+  {
+    "fr": "sa fiche sur Glama",
+    "pt": "sua página no Glama"
+  },
+  {
+    "fr": "Ce que ça coûte",
+    "pt": "Quanto custa"
+  },
+  {
+    "fr": "Des campagnes.",
+    "pt": "Campanhas."
+  },
+  {
+    "fr": "Annuaires.",
+    "pt": "Diretórios."
+  },
+  {
+    "fr": "Un agent IA",
+    "pt": "Um agente de IA"
+  },
+  {
+    "fr": "MCP sur l’API officielle ou sur un compte personnel",
+    "pt": "MCP na API oficial ou em uma conta pessoal"
+  },
+  {
+    "fr": "l’API WhatsApp officielle",
+    "pt": "a API oficial do WhatsApp"
+  },
+  {
+    "fr": "documentation du serveur MCP",
+    "pt": "documentação do servidor MCP"
+  },
+  {
+    "fr": "Faut-il savoir coder ?",
+    "pt": "Preciso saber programar?"
+  }
+]

@@ -17,6 +17,8 @@ import { TEXTES_BOUTIQUES } from './boutique-textes';
 import { SOLUTIONS_CRM } from './hubspot-textes';
 
 export type Langue = 'fr' | 'en';
+/** Les langues de la vitrine : le portugais du Brésil (2026-12-16) n'a que les pages de son pilote, sous /pt/. */
+export type LangueVitrine = Langue | 'pt';
 
 const ORIGINE = 'https://app.messagingme.fr';
 const ENTETE = /<header class="cadre entete">[\s\S]*?<\/header>/;
@@ -30,32 +32,51 @@ const APRES_BARRE = /<\/header>\n<\/div>\n(?:<nav class="cadre retour-site".*\n)
  * La vitrine anglaise mène à la version anglaise du site institutionnel (`/en/`). Un repère `nav` : un lecteur d'écran
  * la trouve parmi les zones de la page.
  */
-const RETOUR: Record<Langue, string> = {
+const RETOUR: Record<LangueVitrine, string> = {
   fr: '<nav class="cadre retour-site" aria-label="Site institutionnel"><a href="https://www.messagingme.fr/"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Retour sur messagingme.fr</a></nav>',
   en: '<nav class="cadre retour-site" aria-label="Corporate website"><a href="https://www.messagingme.fr/en/"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Back to messagingme.fr</a></nav>',
+  pt: '<nav class="cadre retour-site" aria-label="Site institucional"><a href="https://www.messagingme.fr/en/" hreflang="en"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Voltar para messagingme.fr</a></nav>',
 };
 
 /** Un gabarit tel qu'il s'insère : en LF même si le dépôt l'a extrait en CRLF, sans son saut de ligne final. */
 export const normaliserGabarit = (texte: string): string => texte.replace(/\r\n/g, '\n').replace(/\n$/, '');
 
 const gabarit = (nom: string): string => normaliserGabarit(readFileSync(fileURLToPath(new URL(nom, import.meta.url)), 'utf8'));
-const ENTETES: Record<Langue, string> = { fr: gabarit('entete.fr.html'), en: gabarit('entete.en.html') };
-const PIEDS: Record<Langue, string> = { fr: gabarit('pied.fr.html'), en: gabarit('pied.en.html') };
+const ENTETES: Record<LangueVitrine, string> = { fr: gabarit('entete.fr.html'), en: gabarit('entete.en.html'), pt: gabarit('entete.pt.html') };
+const PIEDS: Record<LangueVitrine, string> = { fr: gabarit('pied.fr.html'), en: gabarit('pied.en.html'), pt: gabarit('pied.pt.html') };
 
-/** L'en-tête d'une page : `adresse` est la sienne (`/buildwithyourai/`), `jumelle` celle de sa page dans l'autre langue. */
-export function enteteVitrine(langue: Langue, adresse: string, jumelle: string): string {
-  return ouvrirGroupesActifs(ENTETES[langue]
+/** Le drapeau du Brésil, dessiné dans le lien (les pages françaises et anglaises n'ont pas son symbole). */
+export const DRAPEAU_BR = '<svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FFDF00"/><circle cx="10" cy="7" r="3.1" fill="#002776"/></svg>';
+const lienPortugais = (adresse: string): string =>
+  `<a class="langue" href="${adresse}" hreflang="pt-BR" lang="pt-BR" title="Versão em português">${DRAPEAU_BR}<span class="masque">Versão em português desta página</span></a>`;
+
+/**
+ * L'en-tête d'une page : `adresse` est la sienne (`/buildwithyourai/`), `jumelle` celle de sa page dans l'autre langue
+ * (l'anglaise pour une page portugaise). `portugaise` est la jumelle portugaise d'une page française ou anglaise du
+ * pilote, qui ajoute le drapeau du Brésil à ses langues ; `francaise`, la jumelle française d'une page portugaise.
+ */
+export function enteteVitrine(langue: LangueVitrine, adresse: string, jumelle: string, autres: { portugaise?: string; francaise?: string } = {}): string {
+  // Les menus générés (secteurs, intégrations) n'existent qu'en français et en anglais : le gabarit portugais n'en a pas.
+  const l: Langue = langue === 'pt' ? 'en' : langue;
+  let entete = ENTETES[langue]
     .replaceAll('{{jumelle}}', () => jumelle)
-    .replace('{{secteurs}}', () => liensSecteurs(langue, '            '))
-    .replace('{{secteurs-burger}}', () => liensSecteurs(langue, '              '))
-    .replace('{{integrations}}', () => liensIntegrations(langue, '            '))
-    .replace('{{integrations-burger}}', () => liensIntegrations(langue, '              '))
+    .replaceAll('{{jumelle-fr}}', () => autres.francaise ?? '')
+    .replace('{{secteurs}}', () => liensSecteurs(l, '            '))
+    .replace('{{secteurs-burger}}', () => liensSecteurs(l, '              '))
+    .replace('{{integrations}}', () => liensIntegrations(l, '            '))
+    .replace('{{integrations-burger}}', () => liensIntegrations(l, '              '));
+  const { portugaise } = autres;
+  if (langue !== 'pt' && portugaise) {
+    entete = entete.replace(/(<div class="langues[^"]*" role="group"[^>]*>[\s\S]*?)(\n(\s*)<\/div>)/g,
+      (_, groupe: string, fin: string, retrait: string) => `${groupe}\n${retrait}  ${lienPortugais(portugaise)}${fin}`);
+  }
+  return ouvrirGroupesActifs(entete
     // Le logo et le drapeau ne sont jamais « la page actuelle », même quand ils y mènent.
     .replace(/<a ([^>]*?)href="([^"]+)"/g, (tout: string, attributs: string, href: string) =>
       href === adresse && !/class="(marque|langue)"/.test(attributs) ? `${tout} aria-current="page"` : tout));
 }
 
-export const piedVitrine = (langue: Langue): string => PIEDS[langue];
+export const piedVitrine = (langue: LangueVitrine): string => PIEDS[langue];
 
 /**
  * Dans le burger, le groupe (Solutions, Ressources) et le sous-groupe (Fonctionnalités, Secteurs…) qui contiennent la
@@ -111,7 +132,9 @@ export function liensIntegrations(langue: Langue, retrait: string): string {
 export const adressePage = (chemin: string): string =>
   chemin.endsWith('index.html') ? `/${chemin.slice(0, -'index.html'.length)}` : `/${chemin}`;
 
-const langueDe = (chemin: string): Langue => (chemin.startsWith('en/') ? 'en' : 'fr');
+const langueDe = (chemin: string): LangueVitrine => (chemin.startsWith('en/') ? 'en' : chemin.startsWith('pt/') ? 'pt' : 'fr');
+const declaree = (html: string, hreflang: string): string | undefined =>
+  html.match(new RegExp(`<link rel="alternate" hreflang="${hreflang}" href="${ORIGINE.replace(/\./g, '\\.')}(/[^"]*)"`))?.[1];
 
 /**
  * La page jumelle que la page déclare dans son `<link rel="alternate">`. Seule la page 404, qui n'en a pas, renvoie à
@@ -119,9 +142,9 @@ const langueDe = (chemin: string): Langue => (chemin.startsWith('en/') ? 'en' : 
  * l'accueil en silence.
  */
 export function jumelleDe(html: string, chemin: string): string {
-  const autre: Langue = langueDe(chemin) === 'fr' ? 'en' : 'fr';
-  const declaree = html.match(new RegExp(`<link rel="alternate" hreflang="${autre}" href="${ORIGINE.replace(/\./g, '\\.')}(/[^"]*)"`));
-  if (declaree) return declaree[1]!;
+  const autre: Langue = langueDe(chemin) === 'fr' ? 'en' : langueDe(chemin) === 'pt' ? 'en' : 'fr';
+  const jumelle = declaree(html, autre);
+  if (jumelle) return jumelle;
   if (chemin === '404.html') return autre === 'en' ? '/en/' : '/';
   throw new Error(`${chemin} : aucune jumelle déclarée (<link rel="alternate" hreflang="${autre}">), à poser avant la génération`);
 }
@@ -133,8 +156,11 @@ export function pageAvecEntete(html: string, chemin: string): string {
   // page qui la perdrait en silence.
   if (!APRES_BARRE.test(html)) throw new Error(`${chemin} : la barre (<div class="barre">) ne se ferme pas juste après l'en-tête (ou la page est en CRLF)`);
   const langue = langueDe(chemin);
+  const autres = langue === 'pt'
+    ? { francaise: declaree(html, 'fr') ?? (() => { throw new Error(`${chemin} : aucune jumelle française déclarée`); })() }
+    : { portugaise: declaree(html, 'pt-BR') };
   return html
-    .replace(ENTETE, () => enteteVitrine(langue, adressePage(chemin), jumelleDe(html, chemin)))
+    .replace(ENTETE, () => enteteVitrine(langue, adressePage(chemin), jumelleDe(html, chemin), autres))
     .replace(APRES_BARRE, () => `</header>\n</div>\n${RETOUR[langue]}\n`)
     .replace(PIED, () => piedVitrine(langue));
 }
