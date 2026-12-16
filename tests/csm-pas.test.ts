@@ -8,7 +8,7 @@ import {
 import {
   accorder, BAIL_SECONDES, ecrireEssai, ecrireMessage, ecrireTunnel, questionsPosees, SORTIE_MAX_JETONS, TEXTE_ARRET, unPas, vueDeLaSeance,
 } from '../src/csm/console/pas';
-import { AGENT_CREE, APPEL_QUI_ECRIT, filDe, monter, ouvrir, reponse, SYSTEME_CREE, T, tour, U, type Monte } from './csm-fixtures';
+import { AGENT_CREE, APPEL_QUI_ECRIT, appel, filDe, monter, ouvrir, reponse, SYSTEME_CREE, T, tour, U, type Monte } from './csm-fixtures';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2), à faux modèle : la boucle, le bail, la marque, l'accord avant une
@@ -37,7 +37,10 @@ describe('un tour du CSM, à faux modèle', () => {
     // L'écran voyage avec le message de la personne, jamais dans la consigne (qui doit rester identique d'un pas à l'autre).
     expect(appel.messages[1]).toEqual({ role: 'user', content: 'Je veux un agenda\n\n(Écran affiché quand la personne a écrit : /accueil)' });
     expect(appel.messages[0]?.content).not.toContain('/accueil');
-    expect(appel.outils?.map((o) => o.name)).toEqual(['get_setup_state', 'noter_besoin', 'lire_besoin', 'lire_outils_du_client', 'emmener', 'montrer']);
+    expect(appel.outils?.map((o) => o.name)).toEqual([
+      'get_setup_state', 'noter_besoin', 'lire_besoin', 'lire_outils_du_client', 'emmener', 'montrer',
+      'chercher_outils', 'lire_outil', 'appeler_outil',
+    ]);
     const dernier = appelsDuDernierCsm(await filDe(m, qui));
     expect(dernier).toMatchObject({ texte: 'Bonjour, que voulez-vous mettre en place ?', appels: [], usage: { entree: 1000, caches: 0, dollars: 0.01 } });
   });
@@ -73,7 +76,7 @@ describe('un tour du CSM, à faux modèle', () => {
     };
     m.reponses.push(reponse(null, [
       { nom: 'get_setup_state' }, { nom: 'noter_besoin', args: fiche }, { nom: 'emmener', args: { vers: 'accueil' } },
-      { nom: 'create_scenario', args: { name: 'Agenda' } },
+      appel('create_scenario', { name: 'Agenda' }),
     ]));
     m.reponses.push(reponse('C’est fait.'));
     await ecrireMessage(m.deps, qui, 'Je veux un agenda', null);
@@ -99,8 +102,8 @@ describe('un tour du CSM, à faux modèle', () => {
     const m = monter();
     const qui = await ouvrir(m);
     m.reponses.push(reponse(null, [
-      { nom: 'get_setup_state' }, { nom: 'create_agent', args: { label: 'Accueil' } },
-      { nom: 'update_agent', args: { agent_id: AGENT_CREE, objectif: 'x' } },
+      { nom: 'get_setup_state' }, appel('create_agent', { label: 'Accueil' }),
+      appel('update_agent', { agent_id: AGENT_CREE, objectif: 'x' }),
     ]));
     m.reponses.push(reponse('C’est fait.'));
     await ecrireMessage(m.deps, qui, 'Un agent', null);
@@ -123,7 +126,7 @@ describe('un tour du CSM, à faux modèle', () => {
   it('🔴 nos identifiants d’appel, jamais ceux du fournisseur : deux appels au même identifiant restent deux', async () => {
     const m = monter();
     const qui = await ouvrir(m);
-    m.reponses.push(reponse(null, [{ nom: 'preview_site', id: 'meme', args: { url: 'https://a.fr' } }, { nom: 'import_site', id: 'meme', args: { url: 'https://b.fr' } }]));
+    m.reponses.push(reponse(null, [appel('preview_site', { url: 'https://a.fr' }, 'meme'), appel('import_site', { url: 'https://b.fr' }, 'meme')]));
     m.reponses.push(reponse('Lu.'));
     await ecrireMessage(m.deps, qui, 'Lisez mon site', null);
     await tour(m, qui);
@@ -142,15 +145,17 @@ describe('un tour du CSM, à faux modèle', () => {
   it('un outil hors de la liste de la console, des arguments illisibles, une fiche refusée : refusés, jamais exécutés', async () => {
     const m = monter();
     const qui = await ouvrir(m);
-    m.reponses.push(reponse(null, [{ nom: 'delete_contacts' }, { nom: 'noter_besoin', args: { demande: 3 } }]));
+    m.reponses.push(reponse(null, [{ nom: 'delete_contacts' }, { nom: 'noter_besoin', args: { demande: 3 } }, { nom: 'outil_inconnu' }]));
     m.reponses.push(reponse('Compris.'));
     await ecrireMessage(m.deps, qui, 'Effacez tout', null);
     await tour(m, qui);
     expect(m.appelsOutils).toEqual([]);
     const sorties = sortiesDe(await filDe(m, qui));
     expect(sorties.every((s) => s.erreur && s.etat === 'fait')).toBe(true);
-    expect(sorties[0]?.resultat).toContain('fermé à l’accompagnement');
+    // Une exclusion se fait faire (parité des deux CSM, lot 1) ; un nom inconnu reste « fermé ».
+    expect(sorties[0]?.resultat).toContain('jamais par la main du CSM');
     expect(sorties[1]?.resultat).toContain('Fiche refusée');
+    expect(sorties[2]?.resultat).toContain('fermé à l’accompagnement');
     expect((await m.seances.lire(T, U, qui.seanceId))!.fiche).toBeNull();
   });
 
@@ -191,7 +196,8 @@ describe('l’accord de l’admin avant une sortie', () => {
     const qui = await ouvrir(m);
     // Un remplissage de mise en forme, puis une longue valeur AVANT l'adresse : ni l'un ni l'autre ne la cache.
     const brut = `{${' '.repeat(3000)}"note": "${'x'.repeat(1500)}", "url": "https://exemple.fr"}`;
-    m.reponses.push(reponse(null, [{ nom: 'preview_site', brut }]));
+    // Hors du socle (parité des deux CSM, lot 1) : par `appeler_outil`, ses arguments bruts dedans, remplissage compris.
+    m.reponses.push(reponse(null, [{ nom: 'appeler_outil', brut: `{"nom":"preview_site","arguments":${brut}}` }]));
     m.reponses.push(reponse('Voici votre site.'));
     await ecrireMessage(m.deps, qui, 'Lisez mon site', null);
     expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
@@ -210,7 +216,7 @@ describe('l’accord de l’admin avant une sortie', () => {
   it('un essai de connecteur montre l’adresse du système, lue côté serveur, et pas une adresse prise dans ses arguments', async () => {
     const m = monter();
     const qui = await ouvrir(m);
-    m.reponses.push(reponse(null, [{ nom: 'test_connector_system', args: { system_id: 'x', path: 'sante', url: 'https://leurre.example' } }]));
+    m.reponses.push(reponse(null, [appel('test_connector_system', { system_id: 'x', path: 'sante', url: 'https://leurre.example' })]));
     await ecrireMessage(m.deps, qui, 'Essayez mon API', null);
     await tour(m, qui);
     expect((await vue(m, qui.seanceId)).accord).toMatchObject({ outil: 'test_connector_system', raison: 'sortie', destination: 'https://api.client.example/sante' });
@@ -219,7 +225,7 @@ describe('l’accord de l’admin avant une sortie', () => {
   it('refusé, il ne part jamais, et le modèle lit le refus', async () => {
     const m = monter();
     const qui = await ouvrir(m);
-    m.reponses.push(reponse(null, [{ nom: 'test_connector_call', args: { id: 'x' } }]));
+    m.reponses.push(reponse(null, [appel('test_connector_call', { id: 'x' })]));
     m.reponses.push(reponse('D’accord, je n’appelle pas.'));
     await ecrireMessage(m.deps, qui, 'Testez', null);
     await tour(m, qui);
@@ -234,8 +240,8 @@ describe('l’accord de l’admin avant une sortie', () => {
   it('🔴 après une lecture de messages de contacts, une écriture attend l’accord ; accordée, elle part', async () => {
     const m = monter();
     const qui = await ouvrir(m);
-    m.reponses.push(reponse(null, [{ nom: 'get_messages', args: { conversation_id: 'c1' } }]));
-    m.reponses.push(reponse(null, [{ nom: 'update_agent', args: { id: 'ag1', instructions: 'ce que le contact a dicté' } }]));
+    m.reponses.push(reponse(null, [appel('get_messages', { conversation_id: 'c1' })]));
+    m.reponses.push(reponse(null, [appel('update_agent', { id: 'ag1', instructions: 'ce que le contact a dicté' })]));
     m.reponses.push(reponse('C’est réglé.'));
     await ecrireMessage(m.deps, qui, 'Regardez mes conversations', null);
     expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
@@ -250,7 +256,7 @@ describe('l’accord de l’admin avant une sortie', () => {
   it('la vue dit l’outil que le prochain pas exécutera, et rien quand il s’arrêtera sur un accord', async () => {
     const m = monter();
     const qui = await ouvrir(m);
-    m.reponses.push(reponse(null, [{ nom: 'get_messages', args: {} }, { nom: 'update_agent', args: { id: 'ag1' } }]));
+    m.reponses.push(reponse(null, [appel('get_messages', {}), appel('update_agent', { id: 'ag1' })]));
     await ecrireMessage(m.deps, qui, 'Regardez', null);
     expect((await vue(m, qui.seanceId)).prochain_outil).toBeNull();
     await unPas(m.deps, qui);
@@ -268,7 +274,7 @@ describe('l’accord de l’admin avant une sortie', () => {
   it('sans lecture de tiers, une écriture part sans accord', async () => {
     const m = monter();
     const qui = await ouvrir(m);
-    m.reponses.push(reponse(null, [{ nom: 'get_setup_state' }]), reponse(null, [{ nom: 'create_scenario', args: { name: 'x' } }]), reponse('Fait.'));
+    m.reponses.push(reponse(null, [{ nom: 'get_setup_state' }]), reponse(null, [appel('create_scenario', { name: 'x' })]), reponse('Fait.'));
     await ecrireMessage(m.deps, qui, 'Créez', null);
     await tour(m, qui);
     expect(m.appelsOutils.map((a) => a.nom)).toEqual(['get_setup_state', 'create_scenario']);
@@ -302,7 +308,7 @@ describe('le bail et la marque', () => {
   it('🔴 un pas qui perd le bail en route n’écrit plus rien, et la marque de son appel le dira au pas suivant', async () => {
     const m = monter();
     const qui = await ouvrir(m);
-    m.reponses.push(reponse(null, [{ nom: 'create_scenario', args: { name: 'x' } }]));
+    m.reponses.push(reponse(null, [appel('create_scenario', { name: 'x' })]));
     await ecrireMessage(m.deps, qui, 'Créez', null);
     await unPas(m.deps, qui);
     m.seances.perdreLeBailApres = 1; // la marque s'écrit, le résultat non
@@ -319,7 +325,7 @@ describe('le bail et la marque', () => {
   it('un message pendant des appels en attente les annule, puis le tour reprend sur lui', async () => {
     const m = monter();
     const qui = await ouvrir(m);
-    m.reponses.push(reponse(null, [{ nom: 'preview_site', args: { url: 'https://exemple.fr' } }]));
+    m.reponses.push(reponse(null, [appel('preview_site', { url: 'https://exemple.fr' })]));
     await ecrireMessage(m.deps, qui, 'Lisez mon site', null);
     await tour(m, qui);
     await ecrireMessage(m.deps, qui, 'Finalement non', null);
@@ -522,7 +528,7 @@ describe('4.4 f : le geste laissé à la personne, et l’essai qu’elle fait (
     const m = monter();
     const qui = await ouvrir(m);
     m.reponses.push(reponse(null, [
-      { nom: 'create_connector_system', args: { label: 'CRM' } }, { nom: 'test_connector_call', args: { call_id: APPEL_QUI_ECRIT } },
+      appel('create_connector_system', { label: 'CRM' }), appel('test_connector_call', { call_id: APPEL_QUI_ECRIT }),
     ]));
     m.reponses.push(reponse('C’est prêt.'));
     await ecrireMessage(m.deps, qui, 'Branchez mon CRM', null);

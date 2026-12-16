@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { OUTILS } from '../src/mcp/outils';
-import { outilsDuCsmConsole } from '../src/csm/console/outils';
+import { outilsDesTextesConsole } from '../src/csm/console/outils';
 import {
   CIBLES_DES_ECRITURES, cibleDeLEcriture, ECRITURES_SANS_CIBLE, ESSAI_DANS_LA_CONSOLE, GESTES_DES_ECRITURES, gesteDeLEcriture,
 } from '../src/csm/console/cibles';
@@ -57,7 +57,8 @@ const VALEUR = {
 };
 
 const ECRITURES_DE_LA_CONSOLE = (() => {
-  const console_ = new Set(outilsDuCsmConsole());
+  // Les écritures que les textes du CSM lui font faire, par le socle ou par `appeler_outil` (parité des deux CSM, lot 1).
+  const console_ = new Set(outilsDesTextesConsole());
   return (OUTILS as ReadonlyArray<{ nom: string; scope?: string }>).filter((o) => console_.has(o.nom) && o.scope === 'mcp:write').map((o) => o.nom).sort();
 })();
 
@@ -241,7 +242,7 @@ describe('4.4 f : le geste qu’une écriture laisse à la personne, et les lien
   it('🔴 chaque geste déclaré vient d’un outil de la console, et chacun de ses liens est un geste que la console porte', () => {
     expect(Object.keys(GESTES_DES_ECRITURES).sort()).toEqual(Object.keys(NAISSANCES).sort());
     for (const [outil, [args, valeur, refus]] of Object.entries(NAISSANCES)) {
-      expect(outilsDuCsmConsole(), outil).toContain(outil);
+      expect(outilsDesTextesConsole(), outil).toContain(outil);
       const geste = gesteDeLEcriture(outil, args, valeur, refus);
       expect(geste, outil).not.toBeNull();
       const liens = liensDe(geste!);

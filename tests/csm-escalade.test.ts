@@ -6,7 +6,7 @@ import { ecrireMessage, vueDeLaSeance } from '../src/csm/console/pas';
 import { methode } from '../src/csm/methode';
 import { MESSAGE_MAX } from '../src/http/support';
 import { LIBELLE_RENDEZ_VOUS, pageDeRendezVous, RENDEZ_VOUS_MAX } from '../web/lib/partage/rendez-vous';
-import { filDe, monter, ouvrir, reponse, T, tour, U, type Monte } from './csm-fixtures';
+import { appel, filDe, monter, ouvrir, reponse, T, tour, U, type Monte } from './csm-fixtures';
 
 /**
  * L'ESCALADE VERS L'ÉQUIPE DEPUIS LA CONSOLE (lot 4 du CSM, livraison 4.6 a) : une demande au Support part avec la fiche de
@@ -165,7 +165,7 @@ describe('4.6 a : une demande au Support depuis la console', () => {
     const avec = monter();
     const q1 = await ouvrir(avec);
     // Une lecture de tiers d'abord : l'écriture qui suit attend l'accord de l'admin.
-    avec.reponses.push(reponse(null, [{ nom: 'noter_besoin', args: FICHE }, { nom: 'get_messages', args: {} }, { nom: 'contact_support', args: DEMANDE }]));
+    avec.reponses.push(reponse(null, [{ nom: 'noter_besoin', args: FICHE }, appel('get_messages', {}), { nom: 'contact_support', args: DEMANDE }]));
     await ecrireMessage(avec.deps, q1, 'Lisez puis écrivez à l’équipe', null);
     await tour(avec, q1);
     const v1 = await vueDeLaSeance(avec.deps, (await avec.seances.lire(T, U, q1.seanceId))!);
@@ -174,7 +174,7 @@ describe('4.6 a : une demande au Support depuis la console', () => {
 
     const sans = monter();
     const q2 = await ouvrir(sans);
-    sans.reponses.push(reponse(null, [{ nom: 'get_messages', args: {} }, { nom: 'contact_support', args: DEMANDE }]));
+    sans.reponses.push(reponse(null, [appel('get_messages', {}), { nom: 'contact_support', args: DEMANDE }]));
     await ecrireMessage(sans.deps, q2, 'Lisez puis écrivez à l’équipe', null);
     await tour(sans, q2);
     expect((await vueDeLaSeance(sans.deps, (await sans.seances.lire(T, U, q2.seanceId))!)).accord).toMatchObject({ outil: 'contact_support', fiche_jointe: null });
@@ -227,7 +227,7 @@ describe('4.6 a : une demande au Support depuis la console', () => {
     m.deps.lienRendezVous = PAGE;
     const qui = await ouvrir(m);
     // Un champ `message` ne suffit pas à recevoir la fiche : seule la demande au Support la reçoit.
-    m.reponses.push(reponse(null, [{ nom: 'noter_besoin', args: FICHE }, { nom: 'create_scenario', args: { name: 'Agenda', message: 'Bonjour' } }]));
+    m.reponses.push(reponse(null, [{ nom: 'noter_besoin', args: FICHE }, appel('create_scenario', { name: 'Agenda', message: 'Bonjour' })]));
     m.reponses.push(reponse('C’est fait.'));
     await ecrireMessage(m.deps, qui, 'Un agenda', null);
     await tour(m, qui);

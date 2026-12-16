@@ -127,6 +127,11 @@ pas dans le dépôt, qui est public).
 
 ## Lot 1 : le socle réduit et l'exécuteur générique
 
+*Fait avec trois écarts, au registre de l'exécution : `aSonEcran` et la phrase de méthode sont venus dès la 1.2 ; la
+politique vaut pour tout appel, direct comme générique ; et, hors plan, la lecture de tiers échoue désormais FERMÉE
+(`LECTURES_SANS_TIERS`), parce qu'`appeler_outil` ouvre les 133 lectures du catalogue quand `LECTURES_DE_TIERS` n'en
+couvrait que onze.*
+
 ### Tâche 1.1 : le vrai nom de l'outil, en un seul point
 
 **Fichiers :** `src/csm/console/fil.ts`, `src/csm/console/pas.ts` ; tests : `tests/csm-appeler-outil.test.ts`.

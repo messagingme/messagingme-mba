@@ -4,6 +4,8 @@ import type { DepsBudgetCsm } from '../src/csm/console/budget';
 import type { AppelantCsm, ExecuteurOutilsCsm } from '../src/csm/console/executeur';
 import { unPas, type DepsPasCsm, type IssueCsm } from '../src/csm/console/pas';
 import { ESSAI_DANS_LA_CONSOLE } from '../src/csm/console/cibles';
+import { OUTILS } from '../src/mcp/outils';
+import { ARGS_DE_SEANCE, outilsDuCsmConsole } from '../src/csm/console/outils';
 import type { ChangementSeance, EnveloppeCsmStore, SeanceCsm, SeanceCsmStore } from '../src/csm/console/seance-store.pg';
 
 /**
@@ -93,6 +95,16 @@ export const reponse = (texte: string | null, appels: Array<{ nom: string; args?
   generationId: null,
 });
 
+/**
+ * Un appel du modèle tel qu'il le fait depuis le socle (parité des deux CSM, lot 1) : un outil du socle ou de séance par
+ * son nom, tout autre par `appeler_outil`, ses arguments dedans. Le fil, l'exécuteur et la carte d'accord voient le vrai
+ * nom (`nomEffectif`).
+ */
+export function appel(nom: string, args: unknown = {}, id?: string): { nom: string; args: unknown; id?: string } {
+  const direct = outilsDuCsmConsole().includes(nom) || Object.hasOwn(ARGS_DE_SEANCE, nom);
+  return { nom: direct ? nom : 'appeler_outil', args: direct ? args : { nom, arguments: args }, ...(id === undefined ? {} : { id }) };
+}
+
 export function monter(o: { plafondEuros?: number; acces?: 'ok' | 'epuise' | 'plafond' } = {}) {
   let horloge = new Date('2026-12-09T10:00:00.000Z');
   const seances = new FauxSeances(() => horloge);
@@ -114,6 +126,8 @@ export function monter(o: { plafondEuros?: number; acces?: 'ok' | 'epuise' | 'pl
   const appelsOutils: Array<{ qui: AppelantCsm; nom: string; args: Record<string, unknown> }> = [];
   const outils: ExecuteurOutilsCsm = {
     lister: async () => [{ name: 'get_setup_state', description: 'lit l’espace', parameters: { type: 'object', properties: {} } }],
+    // Le catalogue entier de `tools/list` (parité des deux CSM, lot 1) : chaque outil du serveur, son nom et sa description.
+    catalogue: async () => OUTILS.map((o) => ({ name: o.nom, description: o.description, parameters: { type: 'object', properties: {} } })),
     appeler: async (qui, nom, args) => {
       appelsOutils.push({ qui, nom, args });
       if (nom === 'create_scenario') return { texte: '{"id":"s1"}', erreur: false, ecran: 'https://console.example/scenarios/s1' };
@@ -136,6 +150,8 @@ export function monter(o: { plafondEuros?: number; acces?: 'ok' | 'epuise' | 'pl
   };
   const journal: string[] = [];
   const deps: DepsPasCsm = {
+    // La séance de la console : la personne est là (parité des deux CSM, lot 1) ; un test pose le suivi sur `deps`.
+    politique: { mode: 'console' },
     seances, budget, outils, nomDuModele: 'anthropic/claude-sonnet-5.5', appUrl: 'https://console.example',
     // 4.6 a : sans page de réservation par défaut ; un test la pose sur `deps`.
     lienRendezVous: null,

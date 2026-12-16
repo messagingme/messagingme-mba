@@ -35,6 +35,11 @@ export interface AppelantCsm {
 export interface ExecuteurOutilsCsm {
   /** Les outils MCP de la console, tels que le modèle les reçoit (leur schéma, celui que `tools/list` annonce). */
   lister(): Promise<OutilExpose[]>;
+  /**
+   * TOUS les outils de `tools/list`, la console comprise (parité des deux CSM, lot 1) : ce que `chercher_outils` parcourt
+   * et ce que `lire_outil` décrit. Gardés pour la vie du processus, comme la liste.
+   */
+  catalogue(): Promise<OutilExpose[]>;
   appeler(qui: AppelantCsm, nom: string, args: Record<string, unknown>): Promise<ResultatOutilCsm>;
   /**
    * Où un essai de connecteur partirait, lu en base : l'adresse du système, suivie du chemin demandé (`test_connector_system`)
@@ -116,17 +121,21 @@ function jsonOuRien(texte: string): unknown {
 let compteur = 0;
 
 export function creerExecuteurCsm(deps: DepsMcp): ExecuteurOutilsCsm {
-  let liste: OutilExpose[] | null = null;
+  let tous: OutilExpose[] | null = null;
+  const catalogue = async (): Promise<OutilExpose[]> => {
+    if (tous !== null) return tous;
+    // La liste de `tools/list` ne dépend ni de l'espace ni de la personne au-delà de « une personne est là » : un appelant
+    // factice suffit, et le résultat se garde pour la vie du processus (les schémas ne changent qu'au déploiement).
+    const r = await traiterMessage(deps, contexte({ tenantId: '', userId: '', seanceId: '' }), { jsonrpc: '2.0', id: 0, method: 'tools/list' });
+    const lus = r !== null && 'result' in r ? (r.result as { tools?: Array<{ name: string; description: string; inputSchema: unknown }> }).tools ?? [] : [];
+    tous = lus.map((o) => ({ name: o.name, description: o.description, parameters: o.inputSchema }));
+    return tous;
+  };
   return {
+    catalogue,
     async lister() {
-      if (liste !== null) return liste;
-      // La liste de `tools/list` ne dépend ni de l'espace ni de la personne au-delà de « une personne est là » : un appelant
-      // factice suffit, et le résultat se garde pour la vie du processus (les schémas ne changent qu'au déploiement).
-      const r = await traiterMessage(deps, contexte({ tenantId: '', userId: '', seanceId: '' }), { jsonrpc: '2.0', id: 0, method: 'tools/list' });
       const permis = new Set(outilsDuCsmConsole());
-      const tous = r !== null && 'result' in r ? (r.result as { tools?: Array<{ name: string; description: string; inputSchema: unknown }> }).tools ?? [] : [];
-      liste = tous.filter((o) => permis.has(o.name)).map((o) => ({ name: o.name, description: o.description, parameters: o.inputSchema }));
-      return liste;
+      return (await catalogue()).filter((o) => permis.has(o.name));
     },
     async appeler(qui, nom, args) {
       compteur += 1;
@@ -157,6 +166,7 @@ export function creerExecuteurCsm(deps: DepsMcp): ExecuteurOutilsCsm {
 /** L'exécuteur d'un serveur monté sans le câblage MCP (les tests, l'auto-attaque) : chaque outil refuse, rien ne casse. */
 export const executeurSansOutils: ExecuteurOutilsCsm = {
   lister: async () => [],
+  catalogue: async () => [],
   appeler: async () => ({ texte: 'Les outils de Messaging Me ne sont pas branchés sur ce serveur.', erreur: true, ecran: null }),
   destination: async () => null,
 };

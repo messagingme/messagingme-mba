@@ -6,6 +6,9 @@ import { OUTILS_DE_L_ETAPE } from '../../mcp/mise-en-service';
 import type { OutilExpose } from '../../agent/llm/chat-client';
 import { besoinPourLaConsole, besoinsDe, consigneDeLaConsole, famillePourLaConsole, FAMILLES_LISIBLES } from '../consigne';
 import { ficheBesoinSchema, SCHEMA_FICHE_BESOIN } from '../fiche-besoin';
+import { offreDeLaFonction } from '../../offres/offre-des-outils';
+import type { Offre } from '../../offres/offres';
+import { aSonEcran } from './cibles';
 
 /**
  * LES OUTILS DU CSM DE LA CONSOLE (lot 4, livraison 4.1). Deux familles :
@@ -65,22 +68,44 @@ export function textesDuCsmConsole(): string[] {
   ];
 }
 
-let outilsMemorises: readonly string[] | null = null;
+let outilsDesTextesMemorises: readonly string[] | null = null;
 
 /**
- * Les outils MCP du CSM de la console, triés : ceux que ses textes nomment et ceux de la mise en service, sans ceux
- * qu'il n'a jamais. Calculée une fois par processus : ses textes lisent les fiches d'aide sur le disque, et le pas la
- * demande à chaque appel au modèle.
+ * Les outils MCP que les textes du CSM de la console nomment, et ceux de la mise en service, sans ceux qu'il n'a jamais,
+ * triés : ce que ses recettes lui font faire, par le socle ou par `appeler_outil`. `tests/csm-cibles.test.ts` exige un écran
+ * pour chacune de leurs écritures. Calculée une fois par processus : ses textes lisent les fiches d'aide sur le disque.
  */
-export function outilsDuCsmConsole(): readonly string[] {
-  if (outilsMemorises !== null) return outilsMemorises;
+export function outilsDesTextesConsole(): readonly string[] {
+  if (outilsDesTextesMemorises !== null) return outilsDesTextesMemorises;
   const connus = new Set(OUTILS.map((o) => o.nom));
   const noms = new Set([
     ...textesDuCsmConsole().flatMap((t) => outilsCites(t, connus)),
     ...Object.values(OUTILS_DE_L_ETAPE).flat(),
   ]);
-  outilsMemorises = [...noms].filter((n) => !jamaisDansLaConsole(n)).sort();
-  return outilsMemorises;
+  outilsDesTextesMemorises = [...noms].filter((n) => !jamaisDansLaConsole(n)).sort();
+  return outilsDesTextesMemorises;
+}
+
+/**
+ * 🔴 LE SOCLE (parité des deux CSM, lot 1, tâche 1.4) : les seuls outils MCP que le modèle reçoit à chaque pas, avec ses
+ * outils de séance. L'état de l'espace et son offre, les listes des objets courants que les recettes lisent d'abord, le
+ * bouton du oui et le Support. Tout le reste du catalogue se cherche, se lit et s'appelle à la demande (`chercher_outils`,
+ * `lire_outil`, `appeler_outil`) : avant lui, 78 définitions (213 000 caractères) partaient à chaque pas.
+ * ⚠️ Un outil y entre pour ce qu'il coûte de ne pas l'avoir, mesuré au banc de la console, jamais par commodité.
+ */
+export const SOCLE_CSM: readonly string[] = [
+  'get_setup_state', 'get_plan', 'get_credit',
+  'list_agents', 'list_automations', 'list_connector_calls', 'list_connector_systems', 'list_conversations',
+  'list_delivery_errors', 'list_fields', 'list_incoming_webhooks', 'list_scenarios', 'list_system_errors', 'list_tags',
+  'list_templates', 'list_whatsapp_forms',
+  'propose_go_live', 'get_go_live', 'contact_support',
+];
+
+const SOCLE_TRIE: readonly string[] = [...SOCLE_CSM].filter((n) => !jamaisDansLaConsole(n)).sort();
+
+/** Les outils MCP que le CSM de la console reçoit et appelle par leur nom : son socle, trié. */
+export function outilsDuCsmConsole(): readonly string[] {
+  return SOCLE_TRIE;
 }
 
 /** La plus longue adresse qu'`emmener` accepte (un chemin de la console et sa requête). */
@@ -101,6 +126,10 @@ export const ARGS_DE_SEANCE = {
   lire_outils_du_client: z.strictObject({ famille: z.enum(FAMILLES_LISIBLES) }),
   emmener: z.strictObject({ vers: z.string().min(1).max(ADRESSE_MAX) }),
   montrer: z.strictObject({ repere: z.enum(REPERES.map((r) => r.cle) as [string, ...string[]]) }),
+  // Parité des deux CSM, lot 1 : un outil hors du socle se trouve, se lit, puis s'appelle.
+  chercher_outils: z.strictObject({ mots: z.string().trim().min(3).max(200) }),
+  lire_outil: z.strictObject({ nom: z.string().min(1).max(100) }),
+  appeler_outil: z.strictObject({ nom: z.string().min(1).max(100), arguments: z.record(z.string(), z.unknown()) }),
 } as const;
 
 export type NomOutilDeSeance = keyof typeof ARGS_DE_SEANCE;
@@ -117,7 +146,70 @@ const DESCRIPTIONS_DE_SEANCE: Readonly<Record<NomOutilDeSeance, string>> = {
     + `${CARTE_CONSOLE.map((e) => e.cle).join(', ')}), ou l’adresse de la console qu’un outil vient de rendre.`,
   montrer: 'Ouvre l’écran d’un bouton que la personne doit cliquer elle-même, et l’entoure d’un cadre jusqu’à son clic. '
     + `\`repere\` : ${REPERES.map((r) => `${r.cle} (${r.quoi})`).join(' ; ')}.`,
+  chercher_outils: 'Cherche, parmi TOUS les outils de Messaging Me, ceux qui font ce qu’il faut, quand aucun outil de votre'
+    + ' liste ne le fait. `mots` : des mots-clés EN ANGLAIS, comme les descriptions des outils (« campaign clicked »,'
+    + ' « delete contacts »). Rend au plus huit outils : le nom, la première phrase, la plus petite offre qui l’ouvre,'
+    + ' `ecran` (faux : une écriture que la console ne sait pas encore montrer, à faire faire) et `a_faire_faire` (vrai :'
+    + ' jamais par vous, la personne le fait sur son écran).',
+  lire_outil: 'Rend la description entière et les paramètres d’un outil, avant de l’appeler par `appeler_outil`.',
+  appeler_outil: 'Appelle un outil de Messaging Me absent de votre liste, par son nom exact (trouvé par `chercher_outils`,'
+    + ' lu par `lire_outil`), avec ses `arguments` tels que `lire_outil` les décrit. Les mêmes gardes s’appliquent : l’offre'
+    + ' de l’espace, l’accord de la personne, et jamais une écriture que la console ne sait pas montrer ni une exclusion.',
 };
+
+/** Un outil du catalogue, tel que `chercher_outils` et `lire_outil` le décrivent. */
+export interface OutilTrouve {
+  nom: string;
+  titre: string;
+  /** La première phrase de sa description. */
+  ligne: string;
+  /** La plus petite offre qui l'ouvre. */
+  offre: Offre;
+  /** Il passe par la main du CSM de la console : une lecture, ou une écriture qui a son écran ou une exclusion motivée. */
+  ecran: boolean;
+  /** Une exclusion de sécurité (`jamaisDansLaConsole`) : la personne le fait, jamais le CSM. */
+  aFaireFaire: boolean;
+}
+
+const OUTIL_PAR_NOM = new Map(OUTILS.map((o) => [o.nom, o]));
+
+/** Un outil du catalogue décrit : son titre, sa première phrase, son offre, son écran et le « à faire faire ». */
+export function decrireOutil(o: OutilExpose): OutilTrouve {
+  const mcp = OUTIL_PAR_NOM.get(o.name);
+  const ligne = (o.description.split(/(?<=[.!?])\s|\n/)[0] ?? '').trim().slice(0, 240);
+  return {
+    nom: o.name,
+    titre: mcp?.annotations.title ?? o.name,
+    ligne,
+    offre: offreDeLaFonction(mcp?.fonction ?? null),
+    ecran: mcp === undefined || mcp.annotations.readOnlyHint || aSonEcran(o.name),
+    aFaireFaire: jamaisDansLaConsole(o.name),
+  };
+}
+
+/** Un mot-clé ramené à sa racine : un pluriel anglais trouve son singulier (« contacts » trouve `get_contact`). */
+const racine = (mot: string): string => (mot.length > 3 && mot.endsWith('s') ? mot.slice(0, -1) : mot);
+
+/**
+ * Les outils du catalogue que ces mots-clés désignent, les plus pertinents d'abord (pure) : chaque mot pèse trois points
+ * trouvé dans le nom, deux dans le titre, un dans la description ; à égalité, le nom le plus court d'abord (l'outil de
+ * base avant ses variantes : `create_scenario` avant `create_scenario_report`). Rien sous un point.
+ */
+export function chercherOutils(mots: string, catalogue: readonly OutilExpose[], limite = 8): OutilTrouve[] {
+  const termes = [...new Set(mots.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2).map(racine))];
+  if (termes.length === 0) return [];
+  const notes = catalogue.map((o) => {
+    const nom = o.name.toLowerCase();
+    const titre = (OUTIL_PAR_NOM.get(o.name)?.annotations.title ?? '').toLowerCase();
+    const description = o.description.toLowerCase();
+    const note = termes.reduce((n, t) => n + (nom.includes(t) ? 3 : titre.includes(t) ? 2 : description.includes(t) ? 1 : 0), 0);
+    return { o, note };
+  });
+  return notes.filter((x) => x.note > 0)
+    .sort((a, b) => b.note - a.note || a.o.name.length - b.o.name.length || a.o.name.localeCompare(b.o.name))
+    .slice(0, limite)
+    .map((x) => decrireOutil(x.o));
+}
 
 /** Le JSON Schema d'arguments, sans sa version (`$schema`), comme la fiche (`SCHEMA_FICHE_BESOIN`). */
 function schemaDe(args: z.ZodType): Record<string, unknown> {

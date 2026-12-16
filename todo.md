@@ -278,6 +278,30 @@ n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
 - **Deux onglets sur la même séance ouvrent deux fois l'écran où le CSM emmène** (chacun son `router.push`) : le bail
   sérialise les pas, rien ne se fait deux fois côté serveur ; seule la navigation se répète.
 
+## 🟡 Parité des deux CSM : ce que les relectures des lots 0 et 1 ont laissé (2026-12-16)
+
+Plan : `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lots-0-1.md`. À emporter avec le lot 2 (les savoirs et la
+méthode), jamais en lot de jaunes.
+
+- **`features.md` et la fiche publique `se-faire-accompagner`** : le socle, chercher, lire, appeler, et « ce qu'il ne
+  sait pas encore montrer, il le fait faire » n'y sont pas encore ; le lot 2 réécrit cette section (hors du catalogue, il
+  construit) : une seule retouche de la fiche, de sa page de la vitrine et de sa version anglaise.
+- **L'accord est demandé avant les refus d'exclusion et de politique** (`executerLesAppels`) : un clic pour rien dans la
+  console ; dans une séance de suivi sans personne, une écriture après une lecture de tiers resterait en `a_accorder`
+  (signalé à la session CSM pour la 6.2).
+- **Les outils de séance échappent à la politique** (`noter_besoin`, `emmener`, `montrer`, `chercher_outils`,
+  `lire_outil`) : voulu pour la console, à décider pour le suivi.
+- **`appeler_outil` exige `arguments`**, même vide : un outil sans paramètre coûte un pas perdu si le modèle l'omet.
+- **`catalogue()` mémorise une liste vide** si `tools/list` échoue au premier appel : ne pas garder un résultat vide.
+- **`lire_outil` d'un très gros schéma** (`create_scenario`, `update_scenario`) peut passer la borne d'un résultat
+  (24 000 caractères) et se couper avec une note « relisez avec un filtre » qui n'a pas de sens ici : mesurer, puis une
+  borne propre.
+- **Les `outils_suggeres` de `get_setup_state`** appelés par leur nom coûtent un pas (le renvoi à `appeler_outil`).
+- **Le libellé du panneau** pour `chercher_outils` et `lire_outil` est celui par défaut (« Je consulte votre espace »).
+- **Le banc** : la séance « reprise » de la console rouvre la même séance (un client qui revient au panneau), plus
+  facile qu'au banc de Claude Code ; les séances peuvent écrire au Support pour de vrai (l'accord donné au nom du
+  client).
+
 ## 🟡 Le CSM de la console, essai 372 : ce qui reste (2026-12-15)
 
 - **« Retour » n'est pas une zone sur la voie de la carte** (relecture de l'essai 372). Après « Fournissez-moi un numéro »,

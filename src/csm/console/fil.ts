@@ -50,7 +50,52 @@ export const LECTURES_DE_TIERS: ReadonlySet<string> = new Set([
   'list_delivery_errors', 'list_system_errors',
   // La réponse du système du client (une commande, une fiche) porte ce que ses propres clients y ont écrit.
   'test_connector_call',
+  // Les messages entrants qui ressemblent à un refus sans être un STOP net : leur texte et le nom de profil de leur auteur
+  // (relecture du lot 1 de la parité : la liste avait été rangée parmi les lectures sûres).
+  'list_possible_refusals',
 ]);
+
+/**
+ * 🔴 LES LECTURES SANS TEXTE DE TIERS (parité des deux CSM, lot 1) : l'état de l'espace, la configuration que ses
+ * administrateurs écrivent, des chiffres. Par `appeler_outil`, le CSM de la console atteint TOUT le catalogue : une lecture
+ * qui n'est NI ici NI dans `LECTURES_DE_TIERS` compte comme une lecture de tiers (la garde échoue FERMÉE), et l'écriture
+ * qui la suit attend l'accord. Une lecture entre ici par une décision, jamais par défaut : un historique de contact, une
+ * commande, une livraison de webhook, une connaissance importée d'un site ou un outil d'un serveur MCP tiers n'y entrent
+ * pas. Les vingt-six premières sont les lectures que la console menait déjà sans accord, gardées telles quelles.
+ */
+export const LECTURES_SANS_TIERS: ReadonlySet<string> = new Set([
+  // Celles du CSM de la console avant le lot 1.
+  'get_account_status', 'get_agent', 'get_business_hours', 'get_calendly_state', 'get_credit', 'get_go_live',
+  'get_message_budget', 'get_plan', 'get_scenario', 'get_scenario_templates', 'get_scenario_test_link', 'get_setup_state',
+  'get_shopify_state', 'get_template_status', 'list_agents', 'list_automations', 'list_connector_calls',
+  'list_connector_systems', 'list_fields', 'list_scenarios', 'list_tags', 'list_templates', 'list_whatsapp_forms',
+  'preview_contacts_import', 'preview_site', 'simulate_scenario',
+  // L'état et les réglages de l'espace, de ses canaux et de ses intégrations.
+  'get_ai_disclosure', 'get_billing', 'get_channel_state', 'get_disconnection_impact', 'get_email_preferences',
+  'get_google_sheets_state', 'get_hubspot_deal_stages', 'get_hubspot_fields', 'get_hubspot_state', 'get_inbox_settings',
+  'get_klaviyo_state', 'get_number_subscription', 'get_optout_push', 'get_rcs_channel', 'get_settings_history',
+  'get_woocommerce_state', 'get_field_usage',
+  // L'agent de Meta, tel que ses administrateurs le règlent.
+  'get_meta_agent', 'get_meta_agent_budget', 'get_meta_agent_business_info', 'get_meta_agent_publication',
+  'list_meta_agent_interactive_messages', 'list_meta_agent_skills', 'list_meta_agent_tool_blocks', 'list_meta_agent_tools',
+  // Des chiffres.
+  'get_agent_usage', 'get_campaign_stats', 'get_message_stats', 'get_meta_agent_stats', 'get_reachability_stats',
+  'get_scenario_stats', 'get_team_performance', 'get_template_stats',
+  // Les objets que l'espace écrit lui-même.
+  'get_ad', 'get_ad_draft', 'get_ads_state', 'list_ad_audiences', 'list_ad_drafts', 'list_ads', 'list_agent_tool_library',
+  'list_api_keys', 'list_authorized_apps', 'list_campaigns', 'list_channel_links', 'list_channel_posts', 'list_email_accounts',
+  'list_email_templates', 'list_groups', 'list_mcp_servers', 'list_media', 'list_members', 'list_rcs_messages', 'list_saved_segments', 'list_scenario_reports', 'list_scenario_versions', 'list_segment_audiences',
+  'list_webhook_endpoints', 'list_widgets', 'test_js_function',
+]);
+
+/** Les lectures du catalogue MCP (portée `mcp:read`). */
+const LECTURES_MCP: ReadonlySet<string> = new Set(Object.entries(CATALOGUE_MCP as Record<string, { scope?: string }>)
+  .filter(([, f]) => f.scope === 'mcp:read').map(([nom]) => nom));
+
+/** Cet outil rend-il un texte de tiers ? Les lectures de tiers, et toute lecture du catalogue qui n'est pas dite sans tiers. */
+export function estLectureDeTiers(outil: string): boolean {
+  return LECTURES_DE_TIERS.has(outil) || (LECTURES_MCP.has(outil) && !LECTURES_SANS_TIERS.has(outil));
+}
 
 /** Pourquoi un appel attend l'accord de l'admin : il sort, ou il écrit après une lecture de tiers. */
 export type RaisonDAccord = 'sortie' | 'ecriture_apres_lecture';
@@ -113,6 +158,38 @@ export type EntreeTunnel = Extract<EntreeFil, { role: 'tunnel' }>;
 
 export const nouvelId = (): string => randomUUID();
 
+/** L'outil générique de la console (parité des deux CSM, lot 1) : il appelle par son nom un outil hors du socle. */
+export const APPELER_OUTIL = 'appeler_outil';
+
+/** Ce qu'un appel d'`appeler_outil` porte (`{ nom, arguments }`), ou `null` pour tout autre appel. */
+function porteParAppelerOutil(appel: AppelDuCsm): { nom: unknown; arguments: unknown } {
+  try {
+    const v: unknown = JSON.parse(appel.arguments);
+    return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as { nom: unknown; arguments: unknown }) : { nom: undefined, arguments: undefined };
+  } catch {
+    return { nom: undefined, arguments: undefined };
+  }
+}
+
+/**
+ * 🔴 LE VRAI NOM DE L'OUTIL, EN UN SEUL POINT (tâche 1.1) : pour `appeler_outil`, le `nom` de ses arguments (une chaîne,
+ * sinon `''`) ; sinon le nom de l'appel. Toute garde indexée sur un nom d'outil (l'accord, la lecture de tiers, la cible,
+ * la carte que l'administrateur accorde) le lit ici : sous `appeler_outil`, une lecture de messages de contacts passerait
+ * sinon pour une lecture ordinaire, et l'écriture suivante partirait sans accord.
+ */
+export function nomEffectif(appel: AppelDuCsm): string {
+  if (appel.outil !== APPELER_OUTIL) return appel.outil;
+  const nom = porteParAppelerOutil(appel).nom;
+  return typeof nom === 'string' ? nom : '';
+}
+
+/** Les arguments qui partiront vraiment, en JSON : pour `appeler_outil`, ses `arguments` (un objet, sinon `{}`). */
+export function argumentsEffectifs(appel: AppelDuCsm): string {
+  if (appel.outil !== APPELER_OUTIL) return appel.arguments;
+  const a = porteParAppelerOutil(appel).arguments;
+  return typeof a === 'object' && a !== null && !Array.isArray(a) ? JSON.stringify(a) : '{}';
+}
+
 /** L'appel d'un message du CSM, et ce qu'il est devenu (`null` : pas encore touché). */
 export interface AppelEnAttente { appel: AppelDuCsm; entree: EntreeOutil | null }
 
@@ -136,7 +213,7 @@ export function accordAttendu(fil: readonly EntreeFil[]): AppelEnAttente | null 
 /** Le contexte du modèle porte-t-il encore une lecture de tiers réussie, entière (pas réduite à une ligne) ? */
 export function texteDeTiersEnContexte(fil: readonly EntreeFil[]): boolean {
   // Un essai fait dans la console (4.4 f) porte la réponse du système du client, comme `test_connector_call`.
-  return fil.some((e) => (e.role === 'outil' && e.etat === 'fait' && !e.erreur && LECTURES_DE_TIERS.has(e.outil)
+  return fil.some((e) => (e.role === 'outil' && e.etat === 'fait' && !e.erreur && estLectureDeTiers(e.outil)
     && e.resultat !== RESULTAT_REDUIT) || (e.role === 'essai' && e.resultat !== RESULTAT_REDUIT));
 }
 
@@ -182,7 +259,7 @@ export function annulerLesAppelsEnAttente(fil: readonly EntreeFil[], le: string)
   const attente = appelsEnAttente(fil);
   if (attente.length === 0) return [...fil];
   const termine = (a: AppelEnAttente): EntreeOutil => ({
-    id: a.entree?.id ?? nouvelId(), role: 'outil', appel_id: a.appel.id, outil: a.appel.outil,
+    id: a.entree?.id ?? nouvelId(), role: 'outil', appel_id: a.appel.id, outil: nomEffectif(a.appel),
     etat: a.entree?.etat === 'en_cours' ? 'inconnu' : 'annule',
     resultat: a.entree?.etat === 'en_cours' ? RESULTAT_INCONNU : RESULTAT_ANNULE,
     ecran: null, erreur: true, emmener: null, montrer: null, rendez_vous: null, le,

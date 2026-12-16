@@ -236,6 +236,13 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
       '- Une compétence vers laquelle un besoin vous envoie garde la main : suivez-la, ses annonces comprises (le chemin',
       '  dit avant la première commande, la fenêtre qui va s’ouvrir et le compte à y utiliser).',
     ] : []),
+    // Parité des deux CSM, lot 1 : la console ne reçoit que son socle ; le reste du catalogue se cherche à la demande.
+    ...(cc ? [] : [
+      '- Un outil absent de votre liste, qu’une recette ou ce texte nomme : cherchez-le (`chercher_outils`, des mots-clés en',
+      '  anglais, comme les descriptions des outils), lisez-le (`lire_outil`), puis appelez-le (`appeler_outil`). Un outil',
+      '  « à faire faire », ou une écriture sans écran dans la console, ne se fait pas par vous : ouvrez l’écran où la',
+      '  personne le fait (`emmener`) et dites-lui le geste exact.',
+    ]),
     '- Un paiement se confirme par le serveur, pas par la parole : relisez `get_plan` ou `get_credit` avant de dire',
     '  « c’est fait ».',
     '',

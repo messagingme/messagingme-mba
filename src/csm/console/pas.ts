@@ -3,22 +3,25 @@ import { besoinPourLaConsole, consigneDeLaConsole, famillePourLaConsole } from '
 import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudgetCsm } from './budget';
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
 import {
-  accordAttendu, annulerLesAppelsEnAttente, appelsEnAttente, filVersMessages, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nouvelId,
-  raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
+  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, filVersMessages, MAX_ENTREES,
+  MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
   type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
   type VueEntree,
 } from './fil';
 import {
-  ARGS_DE_SEANCE, cheminDEmmener, cheminDeLaConsole, outilsDeSeanceExposes, outilsDuCsmConsole, type NomOutilDeSeance,
+  ARGS_DE_SEANCE, cheminDEmmener, cheminDeLaConsole, chercherOutils, decrireOutil, jamaisDansLaConsole, outilsDeSeanceExposes,
+  outilsDuCsmConsole, type NomOutilDeSeance, type OutilTrouve,
 } from './outils';
 import type { ChangementSeance, SeanceCsm, SeanceCsmStore } from './seance-store.pg';
 import { cheminDuRepere, repere } from '../reperes';
-import { cibleDeLEcriture, gesteDeLEcriture } from './cibles';
+import { aSonEcran, cibleDeLEcriture, gesteDeLEcriture } from './cibles';
+import { OUTILS } from '../../mcp/outils';
 import { demandeLEssai } from '../../../web/lib/partage/cibles-console';
 import { accompagneLeTunnel } from '../../../web/lib/partage/tunnel-csm';
 import { avecLaFiche, ficheJointe, LIGNE_RENDEZ_VOUS, OUTIL_DE_L_ESCALADE } from './escalade';
 import { ficheBesoinSchema } from '../fiche-besoin';
 import { pageDeRendezVous } from '../../../web/lib/partage/rendez-vous';
+import { NOMS_OFFRES } from '../../offres/offre-des-outils';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2). Le navigateur mène la boucle, un pas par requête : un pas fait SOIT
@@ -38,8 +41,17 @@ import { pageDeRendezVous } from '../../../web/lib/partage/rendez-vous';
  * `a_accorder`, et ne partent que si l'admin l'accorde dans le panneau (`accorder`).
  */
 
+/**
+ * Ce que la séance a le droit d'écrire (parité des deux CSM, lot 1), donné par l'appelant, jamais stocké. `console` : la
+ * personne est là, toute écriture qui a son écran (`aSonEcran`) passe ; `suivi` : la séance sans personne du suivi après
+ * séance n'écrit que sa liste et le bouton du oui (`propose_go_live`), le reste attend la personne.
+ */
+export type PolitiqueCsm = { mode: 'console' } | { mode: 'suivi'; ecritures: ReadonlySet<string> };
+
 export interface DepsPasCsm {
   seances: SeanceCsmStore;
+  /** REQUISE : un câblage qui l'oublierait ne compilerait pas (la séance de la console passe `{ mode: 'console' }`). */
+  politique: PolitiqueCsm;
   budget: DepsBudgetCsm;
   /** Le client du Gateway sur NOTRE clé (`gatewayAide`) : le crédit du client paie après, par débit (`budget.ts`). */
   modele: Pick<GatewayChatClient, 'completer'>;
@@ -216,7 +228,7 @@ async function executerLesAppels(
       await ecrire({ fil });
       continue;
     }
-    if (a.entree === null && raisonDAccord(a.appel.outil, fil) !== null) {
+    if (a.entree === null && raisonDAccord(nomEffectif(a.appel), fil) !== null) {
       fil = [...fil, entreeOutil(a.appel, 'a_accorder', le)];
       await ecrire({ fil });
       return { issue: 'ok', suite: false };
@@ -240,7 +252,7 @@ async function executerLesAppels(
 
 function entreeOutil(appel: AppelDuCsm, etat: EntreeOutil['etat'], le: string): EntreeOutil {
   return {
-    id: nouvelId(), role: 'outil', appel_id: appel.id, outil: appel.outil, etat, resultat: null, ecran: null, erreur: false,
+    id: nouvelId(), role: 'outil', appel_id: appel.id, outil: nomEffectif(appel), etat, resultat: null, ecran: null, erreur: false,
     emmener: null, montrer: null, rendez_vous: null, le,
   };
 }
@@ -262,6 +274,26 @@ function estNomDeSeance(nom: string): nom is NomOutilDeSeance {
   return Object.hasOwn(ARGS_DE_SEANCE, nom);
 }
 
+/** Le refus d'un geste que la personne fait elle-même, sur son écran : le CSM le montre et dit le geste (décision 2). */
+const aFaireFaire = (nom: string, pourquoi: string): string => `Pas par vous : \`${nom}\` ${pourquoi}. La personne le fait`
+  + ' elle-même : ouvrez l’écran où il se fait (`emmener`) et dites-lui le geste exact, le bouton compris.';
+
+/** Une écriture : un outil MCP dont les annotations ne disent pas « lecture ». */
+const ECRITURES_MCP: ReadonlySet<string> = new Set(OUTILS.filter((o) => !o.annotations.readOnlyHint).map((o) => o.nom));
+
+/**
+ * Le refus de la politique de la séance pour cet outil, ou `null`. 🔴 Il vaut pour TOUT appel, direct ou par
+ * `appeler_outil` : la séance sans personne du suivi n'écrit jamais hors de sa liste, quel que soit le chemin.
+ */
+function refusDeLaPolitique(politique: PolitiqueCsm, nom: string): string | null {
+  if (!ECRITURES_MCP.has(nom)) return null;
+  if (politique.mode === 'console') {
+    return aSonEcran(nom) ? null : aFaireFaire(nom, 'écrit dans l’espace sans que la console sache encore le montrer');
+  }
+  if (nom === 'propose_go_live' || politique.ecritures.has(nom)) return null;
+  return `Ce suivi n’écrit que ${[...politique.ecritures, 'propose_go_live'].join(', ')} : \`${nom}\` attend la personne.`;
+}
+
 async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelDuCsm, fiche: unknown): Promise<ResultatDuPas> {
   let args: Record<string, unknown>;
   try {
@@ -271,11 +303,34 @@ async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelD
   } catch {
     return refus('Arguments illisibles : un objet JSON est attendu.');
   }
-  if (estNomDeSeance(appel.outil)) return outilDeSeance(deps, appel.outil, args);
-  if (!outilsDuCsmConsole().includes(appel.outil)) {
-    return refus(`Outil inconnu, ou fermé à l’accompagnement de la console : ${appel.outil}.`);
+  let nom = appel.outil;
+  if (nom === APPELER_OUTIL) {
+    // L'outil générique (tâche 1.3), dans cet ordre : un nom du catalogue, jamais une exclusion, puis la politique.
+    const lu = ARGS_DE_SEANCE.appeler_outil.safeParse(args);
+    if (!lu.success) return refus(`Appel illisible, rien n’est parti : ${erreursDe(lu.error.issues)}.`);
+    const connu = !estNomDeSeance(lu.data.nom) && (await deps.outils.catalogue()).some((o) => o.name === lu.data.nom);
+    if (!connu) {
+      return refus(`Pas un outil du catalogue : ${lu.data.nom}. Cherchez-le par \`chercher_outils\` ; un outil de séance s’appelle directement.`);
+    }
+    if (jamaisDansLaConsole(lu.data.nom)) {
+      return refus(aFaireFaire(lu.data.nom, 'défait, connecte, ou touche un accès ou un secret : jamais par la main du CSM'));
+    }
+    nom = lu.data.nom;
+    args = lu.data.arguments;
+  } else if (estNomDeSeance(nom)) {
+    return await outilDeSeance(deps, nom, args);
+  } else if (jamaisDansLaConsole(nom)) {
+    return refus(aFaireFaire(nom, 'défait, connecte, ou touche un accès ou un secret : jamais par la main du CSM'));
+  } else if (!outilsDuCsmConsole().includes(nom)) {
+    // Un outil du catalogue hors de la liste : il s'appelle par `appeler_outil`, jamais « inconnu » (vigilance 5).
+    const auCatalogue = !jamaisDansLaConsole(nom) && (await deps.outils.catalogue()).some((o) => o.name === nom);
+    return refus(auCatalogue
+      ? `\`${nom}\` n’est pas dans votre liste : lisez-le (\`lire_outil\`), puis appelez-le par \`appeler_outil\`.`
+      : `Outil inconnu, ou fermé à l’accompagnement de la console : ${nom}.`);
   }
-  const escalade = appel.outil === OUTIL_DE_L_ESCALADE;
+  const politique = refusDeLaPolitique(deps.politique, nom);
+  if (politique !== null) return refus(politique);
+  const escalade = nom === OUTIL_DE_L_ESCALADE;
   // Une fiche notée mais illisible (une énumération du code a changé depuis) ne part pas : la demande part seule, et le
   // journal le dit (relecture de la 4.6 a : elle disparaissait sans trace).
   if (escalade && fiche !== null && fiche !== undefined && !ficheBesoinSchema.safeParse(fiche).success) {
@@ -285,12 +340,12 @@ async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelD
   try {
     // 4.6 a : la demande au Support part avec la fiche de besoin de la séance, jointe ici ; le fil et l'accord gardent les
     // arguments du modèle.
-    r = await deps.outils.appeler(qui, appel.outil, escalade ? avecLaFiche(args, fiche) : args);
+    r = await deps.outils.appeler(qui, nom, escalade ? avecLaFiche(args, fiche) : args);
   } catch (err) {
-    deps.journaliser('csm_outil_en_panne', { err, tenantId: qui.tenantId, outil: appel.outil });
+    deps.journaliser('csm_outil_en_panne', { err, tenantId: qui.tenantId, outil: nom });
     return refus('L’outil est en panne : réessayez plus tard, ou continuez sans lui.');
   }
-  const res = avecSaCible(appel.outil, args, r);
+  const res = avecSaCible(nom, args, r);
   // Partie, et l'équipe propose des rendez-vous : le panneau montre le bouton sous la demande, le modèle le dit sans adresse.
   const rendezVous = escalade && !res.erreur ? pageDeRendezVous(deps.lienRendezVous) : null;
   return rendezVous === null ? res : { ...res, texte: `${LIGNE_RENDEZ_VOUS}\n${res.texte}`, rendezVous };
@@ -317,7 +372,12 @@ function avecSaCible(outil: string, args: Record<string, unknown>, r0: ResultatO
   return { ...r, texte: `${dit}\n${r.texte}`, emmener: c.chemin, ...(c.testid === null ? {} : { montrer: c.testid }) };
 }
 
-function outilDeSeance(deps: DepsPasCsm, nom: NomOutilDeSeance, args: Record<string, unknown>): ResultatDuPas {
+/** Un outil du catalogue, tel que le modèle le lit : l'offre en clair (« Free », jamais « base »). */
+function pourLeModele(t: OutilTrouve): Record<string, unknown> {
+  return { nom: t.nom, titre: t.titre, ligne: t.ligne, offre: NOMS_OFFRES.fr[t.offre], ecran: t.ecran, a_faire_faire: t.aFaireFaire };
+}
+
+async function outilDeSeance(deps: DepsPasCsm, nom: NomOutilDeSeance, args: Record<string, unknown>): Promise<ResultatDuPas> {
   switch (nom) {
     case 'noter_besoin': {
       const lu = ARGS_DE_SEANCE.noter_besoin.safeParse(args);
@@ -351,6 +411,28 @@ function outilDeSeance(deps: DepsPasCsm, nom: NomOutilDeSeance, args: Record<str
       return {
         texte: chemin === null ? `Bouton entouré sur la page ouverte : ${r.quoi}.` : `Écran ouvert (${chemin}), bouton entouré : ${r.quoi}.`,
         erreur: false, ecran: null, ...(chemin === null ? {} : { emmener: chemin }), montrer: r.testid,
+      };
+    }
+    case 'chercher_outils': {
+      const lu = ARGS_DE_SEANCE.chercher_outils.safeParse(args);
+      if (!lu.success) return refus(`Recherche refusée : ${erreursDe(lu.error.issues)}.`);
+      const trouves = chercherOutils(lu.data.mots, await deps.outils.catalogue());
+      const consigne = trouves.length === 0
+        ? 'Aucun outil ne répond à ces mots : essayez d’autres mots-clés, en anglais.'
+        : 'Lisez un outil (lire_outil) avant de l’appeler (appeler_outil).';
+      return { texte: JSON.stringify({ outils: trouves.map(pourLeModele), consigne }), erreur: false, ecran: null };
+    }
+    // Appelé par le pas avant d'arriver ici (`executerUnAppel`) : jamais un outil de séance qui s'appelle lui-même.
+    case 'appeler_outil':
+      return refus('Pas un outil du catalogue : appeler_outil. Un outil de séance s’appelle directement.');
+    case 'lire_outil': {
+      const lu = ARGS_DE_SEANCE.lire_outil.safeParse(args);
+      if (!lu.success) return refus(`Nom illisible : ${erreursDe(lu.error.issues)}.`);
+      const o = (await deps.outils.catalogue()).find((x) => x.name === lu.data.nom);
+      if (o === undefined) return refus(`Outil inconnu du catalogue : ${lu.data.nom}. Cherchez-le par chercher_outils.`);
+      return {
+        texte: JSON.stringify({ ...pourLeModele(decrireOutil(o)), description: o.description, parametres: o.parameters }),
+        erreur: false, ecran: null,
       };
     }
   }
@@ -538,12 +620,12 @@ const ESSAIS_DE_CONNECTEUR: ReadonlySet<string> = new Set(['test_connector_syste
 /** L'adresse d'un essai de connecteur, lue en base par l'exécuteur ; une lecture qui échoue ne cache pas l'accord. */
 async function destinationDuConnecteur(deps: DepsPasCsm, tenantId: string, appel: AppelDuCsm): Promise<string | null> {
   try {
-    const v: unknown = JSON.parse(appel.arguments);
+    const v: unknown = JSON.parse(argumentsEffectifs(appel));
     if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
-    const adresse = await deps.outils.destination(tenantId, appel.outil, v as Record<string, unknown>);
+    const adresse = await deps.outils.destination(tenantId, nomEffectif(appel), v as Record<string, unknown>);
     return adresse === null ? null : adresse.slice(0, ARGUMENTS_MONTRES_MAX);
   } catch (err) {
-    deps.journaliser('csm_destination_illisible', { err, tenantId, outil: appel.outil });
+    deps.journaliser('csm_destination_illisible', { err, tenantId, outil: nomEffectif(appel) });
     return null;
   }
 }
@@ -565,14 +647,15 @@ function argumentsMontres(texte: string): string {
 function prochainOutil(fil: readonly EntreeFil[]): string | null {
   const a = appelsEnAttente(fil)[0];
   if (a === undefined) return null;
-  const part = a.entree?.etat === 'accorde' || (a.entree === null && raisonDAccord(a.appel.outil, fil) === null);
-  return part ? a.appel.outil : null;
+  const part = a.entree?.etat === 'accorde' || (a.entree === null && raisonDAccord(nomEffectif(a.appel), fil) === null);
+  return part ? nomEffectif(a.appel) : null;
 }
 
 export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promise<VueSeanceCsm> {
   const a = accordAttendu(seance.fil);
   const destination = a === null ? null
-    : ESSAIS_DE_CONNECTEUR.has(a.appel.outil) ? await destinationDuConnecteur(deps, seance.tenantId, a.appel) : destinationDe(a.appel.arguments);
+    : ESSAIS_DE_CONNECTEUR.has(nomEffectif(a.appel)) ? await destinationDuConnecteur(deps, seance.tenantId, a.appel)
+      : destinationDe(argumentsEffectifs(a.appel));
   return {
     id: seance.id,
     // La page de réservation se relit à l'affichage (relecture de la 4.6 a) : changée ou retirée sur le conteneur, les
@@ -582,10 +665,11 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
     en_cours: seance.bailJusqua !== null && seance.bailJusqua.getTime() > maintenantDe(deps).getTime(),
     suite_due: suiteDue(seance.fil),
     accord: a === null ? null : {
-      appel_id: a.appel.id, outil: a.appel.outil, arguments: argumentsMontres(a.appel.arguments), destination,
+      // L'administrateur accorde ce qui partira vraiment : sous `appeler_outil`, l'outil appelé et ses arguments (tâche 1.1).
+      appel_id: a.appel.id, outil: nomEffectif(a.appel), arguments: argumentsMontres(argumentsEffectifs(a.appel)), destination,
       // Un appel en attente d'accord qui ne sort pas est une écriture après une lecture de tiers (`raisonDAccord`).
-      raison: raisonDAccord(a.appel.outil, seance.fil) ?? 'ecriture_apres_lecture',
-      fiche_jointe: a.appel.outil === OUTIL_DE_L_ESCALADE ? ficheJointe(a.appel.arguments, seance.fiche) : null,
+      raison: raisonDAccord(nomEffectif(a.appel), seance.fil) ?? 'ecriture_apres_lecture',
+      fiche_jointe: nomEffectif(a.appel) === OUTIL_DE_L_ESCALADE ? ficheJointe(argumentsEffectifs(a.appel), seance.fiche) : null,
     },
     budget: await etatDuBudget(deps.budget, seance.tenantId),
     prochain_outil: prochainOutil(seance.fil),

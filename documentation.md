@@ -8411,12 +8411,23 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
 `docs/superpowers/plans/2026-12-09-csm-lot4-agent-dans-la-console.md`.
 
 - **La consigne** est celle de la compétence `accompagner` en variante `console` (`consigneDeLaConsole`,
-  `src/csm/consigne.ts`) ; la recette d'un besoin et la famille d'un outil se lisent à la demande. **Les outils MCP**
-  sont ceux que ses textes nomment et ceux de la mise en service (`outilsDuCsmConsole`, figés par
-  `tests/csm-console.test.ts`), sans effacement, déconnexion, révocation, connexion, geste sur les accès, secret ni
-  écriture à un contact sans clic ; ils passent par `traiterMessage`, comme depuis Claude Code, au nom de l'admin
-  (`autorisationId: null`, journal `via: 'csm'`, accès `csm:<séance>`), sous le plafond coûteux de la console. Les
-  outils de séance (`noter_besoin`, `lire_besoin`, `lire_outils_du_client`, `emmener`) sont exécutés par le pas.
+  `src/csm/consigne.ts`) ; la recette d'un besoin et la famille d'un outil se lisent à la demande. **Les outils MCP** :
+  le modèle ne reçoit que son socle (`SOCLE_CSM`, `src/csm/console/outils.ts` : l'état et l'offre, les listes des
+  objets courants, le bouton du oui, le Support ; `outilsDuCsmConsole`, figé par `tests/csm-console.test.ts`) ; tout
+  autre outil du catalogue se trouve (`chercher_outils`, des mots-clés en anglais), se lit (`lire_outil`) et s'appelle
+  (`appeler_outil`) à la demande. Un appel, direct ou générique, passe dans cet ordre : un nom du catalogue (un outil
+  hors du socle appelé par son nom renvoie à `appeler_outil`), jamais une exclusion (`jamaisDansLaConsole` :
+  effacement, déconnexion, révocation, connexion, geste sur les accès, secret, écriture à un contact sans clic ;
+  refusée avec la consigne de la faire faire, l'écran montré), puis la politique de la séance (`PolitiqueCsm`, requise,
+  donnée par l'appelant et jamais stockée : `console`, une écriture seulement si la console sait la montrer,
+  `aSonEcran` ; `suivi`, rien hors de sa liste et du bouton du oui). Les outils que ses textes nomment
+  (`outilsDesTextesConsole`) restent appelables, chaque écriture avec son écran (`tests/csm-cibles.test.ts`). Ils
+  passent par `traiterMessage`, comme depuis Claude Code, au nom de l'admin (`autorisationId: null`, journal
+  `via: 'csm'`, accès `csm:<séance>`), sous le plafond coûteux de la console. Les outils de séance (`noter_besoin`,
+  `lire_besoin`, `lire_outils_du_client`, `emmener`, `montrer`, `chercher_outils`, `lire_outil`, `appeler_outil`) sont
+  exécutés par le pas ; sous `appeler_outil`, le vrai nom de l'outil (`nomEffectif`, `src/csm/console/fil.ts`) est
+  celui que lisent l'entrée du fil, la garde d'accord et la carte d'accord, et le modèle relit son appel tel qu'il l'a
+  fait.
 - **Le navigateur mène la boucle, un pas par requête** (`POST …/csm/seance/:id/pas`) : un pas fait soit UN appel
   d'outil en attente (un outil répond dans le délai d'une requête), soit un appel au modèle (80 s au plus, réponse
   bornée à `SORTIE_MAX_JETONS`), sous le délai de Cloudflare. 🔴 Un seul pas à la fois par séance : le bail (jeton et
@@ -8424,8 +8435,10 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   🔴 Un appel d'outil est marqué `en_cours` avant de partir : une marque sans résultat devient « inconnu », jamais
   rejouée. Ses identifiants sont les nôtres, jamais ceux du fournisseur. 🔴 **L'accord de l'admin** (`raisonDAccord`,
   `src/csm/console/fil.ts`) : un outil qui sort vers une adresse prise dans la conversation (`OUTILS_QUI_SORTENT`), et
-  toute écriture (portée `mcp:write`) tant qu'une lecture de texte de tiers (`LECTURES_DE_TIERS` : messages, fiches et
-  noms de contacts, contenu reçu par un webhook, commandes, erreurs, réponse d'un appel du système du client) reste
+  toute écriture (portée `mcp:write`) tant qu'une lecture de texte de tiers (`estLectureDeTiers` : celles de
+  `LECTURES_DE_TIERS`, messages, fiches et noms de contacts, contenu reçu par un webhook, commandes, erreurs, refus
+  possibles, réponse d'un appel du système du client ; et 🔴 toute lecture du catalogue que `LECTURES_SANS_TIERS` ne
+  déclare pas sûre, la garde échouant FERMÉE depuis que `appeler_outil` ouvre tout le catalogue) reste
   entière dans le contexte du modèle, s'arrêtent en `a_accorder` jusqu'au clic de l'admin (`POST …/accord`) : une
   injection glissée dans un message de contact ne réécrit pas l'agent sans un clic. ⚠️ Le site que l'admin désigne
   (`preview_site`, `import_site`) n'en est pas, par décision : sa lecture attend déjà l'accord, l'adresse affichée.

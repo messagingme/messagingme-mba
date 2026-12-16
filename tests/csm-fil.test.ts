@@ -6,7 +6,7 @@ import {
   APERCU_ESSAI_MAX, ESSAI_MAX, INTRO_ESSAI, INTRO_TUNNEL, texteDeLEssai, texteDuTunnel, type EntreeEssai, type EssaiConsole,
 } from '../src/csm/console/fil';
 import { blocResultatOutil } from '../src/agent/prompt';
-import { outilsDuCsmConsole } from '../src/csm/console/outils';
+import { OUTILS } from '../src/mcp/outils';
 
 /**
  * LE FIL D'UNE SÉANCE DU CSM DE LA CONSOLE (lot 4, livraison 4.2) : les appels en attente, l'ordre que le modèle exige,
@@ -130,9 +130,10 @@ describe('l’accord après une lecture de tiers (relecture de la 4.2)', () => {
   const lecture = (id: string, appel: string, outil: string, o: Partial<EntreeOutil> = {}): EntreeOutil =>
     ({ id, role: 'outil', appel_id: appel, outil, etat: 'fait', resultat: 'Message du contact', ecran: null, erreur: false, emmener: null, montrer: null, rendez_vous: null, le: LE, ...o });
 
-  it('chaque lecture de tiers est un outil de la console', () => {
-    const liste = outilsDuCsmConsole();
-    for (const nom of LECTURES_DE_TIERS) expect(liste, nom).toContain(nom);
+  it('chaque outil qui rend un texte de tiers est au catalogue, que le CSM atteint par le socle ou par appeler_outil', () => {
+    // Des lectures, et deux essais qui écrivent peut-être mais rendent la réponse du système du client.
+    const catalogue = new Set(OUTILS.map((o) => o.nom));
+    for (const nom of LECTURES_DE_TIERS) expect(catalogue.has(nom), nom).toBe(true);
   });
 
   it('le contexte porte une lecture de tiers tant qu’elle est entière et réussie', () => {

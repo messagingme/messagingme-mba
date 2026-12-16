@@ -9,7 +9,7 @@ import {
  * possible ». Pour chaque outil d'écriture du CSM de la console : l'écran à ouvrir, et l'élément à y entourer, lus dans
  * les arguments de l'appel ou dans son résultat ; l'objet lui-même d'abord, sinon sa section, sinon la page seule.
  *
- * `tests/csm-cibles.test.ts` exige, pour chaque outil d'écriture du CSM de la console (`outilsDuCsmConsole`), une cible
+ * `tests/csm-cibles.test.ts` exige, pour chaque outil d'écriture du CSM de la console (`outilsDesTextesConsole`), une cible
  * ici ou une exclusion motivée dans `ECRITURES_SANS_CIBLE` ; et que chaque `data-testid` visé soit porté par la console.
  * Un identifiant qui n'a pas la forme attendue n'est jamais visé : la page seule s'ouvre.
  */
@@ -165,6 +165,15 @@ export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
   test_connector_call: 'un essai d’un appel : rien ne change dans la console, et l’outil ne rend pas le système de l’appel',
   set_message_budget: 'le budget mensuel des messages n’a pas encore d’écran dans la console (lot 5 du budget) : il se lit dans le panneau, par get_message_budget',
 };
+
+/**
+ * Une écriture que la console sait montrer : elle a son écran (`CIBLES_DES_ECRITURES`) ou une exclusion motivée
+ * (`ECRITURES_SANS_CIBLE`). Les autres ne passent pas par la main du CSM de la console : il les fait faire, en montrant
+ * l'écran où elles se font (parité des deux CSM, décision 2 de la spec : jamais une écriture sans son écran).
+ */
+export function aSonEcran(nom: string): boolean {
+  return Object.hasOwn(CIBLES_DES_ECRITURES, nom) || Object.hasOwn(ECRITURES_SANS_CIBLE, nom);
+}
 
 /**
  * L'écran à ouvrir et l'élément à entourer après cette écriture réussie, ou `null` (un outil sans cible). 🔴 Une écriture

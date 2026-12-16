@@ -5,11 +5,13 @@ import {
 } from '../src/csm/consigne';
 import {
   ADRESSE_MAX, ARGS_DE_SEANCE, cheminDEmmener, cheminDeLaConsole, jamaisDansLaConsole, outilsDeSeanceExposes,
-  outilsDuCsmConsole, textesDuCsmConsole,
+  outilsDesTextesConsole, outilsDuCsmConsole, SOCLE_CSM, textesDuCsmConsole,
 } from '../src/csm/console/outils';
 import { methode } from '../src/csm/methode';
 import { REPERES } from '../src/csm/reperes';
-import { OUTILS } from '../src/mcp/outils';
+import { OUTILS, type DepsMcp } from '../src/mcp/outils';
+import { aSonEcran } from '../src/csm/console/cibles';
+import { creerExecuteurCsm } from '../src/csm/console/executeur';
 import { OUTILS_DE_L_ETAPE } from '../src/mcp/mise-en-service';
 import { AIDE_NUMERO_FOURNI } from '../web/lib/partage/aide-connexion';
 
@@ -111,8 +113,8 @@ describe('la recette d’un besoin et la famille d’un outil, lues à la demand
   });
 });
 
-describe('les outils MCP du CSM de la console', () => {
-  const liste = outilsDuCsmConsole();
+describe('les outils MCP que les textes du CSM de la console nomment (par le socle ou par appeler_outil)', () => {
+  const liste = outilsDesTextesConsole();
 
   it('sont figés : un outil n’y entre ni n’en sort sans que ce test, relu, le dise', () => {
     expect(liste).toEqual([
@@ -181,8 +183,10 @@ describe('les outils MCP du CSM de la console', () => {
 describe('les outils de séance', () => {
   const exposes = outilsDeSeanceExposes();
 
-  it('sont cinq, aucun ne porte le nom d’un outil MCP, et chacun a un schéma objet', () => {
-    expect(exposes.map((o) => o.name)).toEqual(['noter_besoin', 'lire_besoin', 'lire_outils_du_client', 'emmener', 'montrer']);
+  it('sont huit, aucun ne porte le nom d’un outil MCP, et chacun a un schéma objet', () => {
+    expect(exposes.map((o) => o.name)).toEqual([
+      'noter_besoin', 'lire_besoin', 'lire_outils_du_client', 'emmener', 'montrer', 'chercher_outils', 'lire_outil', 'appeler_outil',
+    ]);
     for (const o of exposes) {
       expect(NOMS_MCP.has(o.name), o.name).toBe(false);
       expect((o.parameters as { type?: string }).type, o.name).toBe('object');
@@ -251,5 +255,41 @@ describe('les phrases liées du CSM de la console', () => {
     const lien = /\]\(repere:([a-z]+(?:_[a-z]+)*)\)/.exec(consigne);
     expect(lien, 'la consigne montre la forme du lien').not.toBeNull();
     expect(REPERES.map((r) => r.cle)).toContain(lien![1]);
+  });
+});
+
+describe('🔴 le socle du CSM de la console (parité des deux CSM, tâche 1.4)', () => {
+  it('est figé : l’état et l’offre, les listes des objets courants, le bouton du oui et le Support', () => {
+    expect(outilsDuCsmConsole()).toEqual([
+      'contact_support', 'get_credit', 'get_go_live', 'get_plan', 'get_setup_state', 'list_agents', 'list_automations',
+      'list_connector_calls', 'list_connector_systems', 'list_conversations', 'list_delivery_errors', 'list_fields',
+      'list_incoming_webhooks', 'list_scenarios', 'list_system_errors', 'list_tags', 'list_templates', 'list_whatsapp_forms',
+      'propose_go_live',
+    ]);
+    expect([...SOCLE_CSM].sort()).toEqual(outilsDuCsmConsole());
+    for (const nom of SOCLE_CSM) {
+      expect(NOMS_MCP.has(nom), nom).toBe(true);
+      expect(jamaisDansLaConsole(nom), nom).toBe(false);
+    }
+    expect(outilsDuCsmConsole().length + outilsDeSeanceExposes().length).toBeLessThanOrEqual(30);
+  });
+
+  it('🔴 ses définitions et celles des outils de séance tiennent sous 120 000 caractères (213 000 avant le socle)', async () => {
+    const bouchon = (): unknown => new Proxy(function () {} as never, {
+      get: (_c, p) => (typeof p === 'symbol' || p === 'then' ? undefined : bouchon()),
+      apply: () => bouchon(),
+    });
+    const socle = await creerExecuteurCsm(bouchon() as DepsMcp).lister();
+    expect(socle.map((o) => o.name).sort()).toEqual(outilsDuCsmConsole());
+    expect(JSON.stringify([...socle, ...outilsDeSeanceExposes()]).length).toBeLessThan(120_000);
+  });
+
+  it('🔴 chaque outil que ses textes nomment reste appelable par appeler_outil : au catalogue, jamais exclu, montré s’il écrit', () => {
+    for (const nom of outilsDesTextesConsole()) {
+      const o = OUTILS.find((x) => x.nom === nom);
+      expect(o, nom).toBeDefined();
+      expect(jamaisDansLaConsole(nom), nom).toBe(false);
+      if (!o!.annotations.readOnlyHint) expect(aSonEcran(nom), `${nom} écrit sans écran`).toBe(true);
+    }
   });
 });
