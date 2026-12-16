@@ -64,8 +64,9 @@ Le lot 6, le suivi après séance (plan `docs/superpowers/plans/2026-12-16-csm-l
 Julien des 15 et 16 décembre) : la livraison 6.1, le contrôle sans IA de J+1 et J+7 écrit dans `csm_suivis` (migration
 0359), est en production depuis le 2026-12-16 (run 49766592493, migration relue en base) ; rien n'est encore envoyé ni
 proposé. Son essai : relire le lendemain les constats écrits en production (la première passe, 10 constats J+7, est
-sans défaut). La 6.2 (la correction préparée par le CSM, sur la page du oui) et la 6.3 (l'e-mail à l'administrateur)
-attendent le lot 1 de la parité des deux CSM (décision de Julien du 2026-12-16), qui refond le moteur qu'elles réutilisent.
+sans défaut). La 6.2 (la correction préparée par le CSM sans personne, sur la page du oui ; plan
+`docs/superpowers/plans/2026-12-16-csm-lot6-2-correction.md`, migration 0362) est codée et relue, son rouge corrigé : elle
+se déploie en `migration=avant` après la sonde du lendemain de la 6.1. La 6.3 (l'e-mail à l'administrateur) la suit.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 

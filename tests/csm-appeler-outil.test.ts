@@ -72,11 +72,27 @@ describe('🔴 le vrai nom de l’outil, en un seul point (tâche 1.1)', () => {
   it('🔴 après une lecture de tiers faite par appeler_outil, une écriture DIRECTE attend aussi l’accord', async () => {
     const m = monter();
     const qui = await ouvrir(m);
+    // Une écriture du socle, appelée par son nom (6.2 : `update_agent`, hors du socle, est désormais refusé avant l'accord,
+    // le cas suivant).
+    poserLeFil(m, qui.seanceId, [...lectureDeTiers, {
+      id: 'm2', role: 'csm', texte: null, le: LE, appels: [{ id: 'a2', outil: 'propose_go_live', arguments: '{"actions":[]}' }],
+    }]);
+    expect(await unPas(m.deps, qui)).toEqual({ issue: 'ok', suite: false });
+    expect((await filDe(m, qui)).at(-1)).toMatchObject({ outil: 'propose_go_live', etat: 'a_accorder' });
+    expect(m.appelsOutils).toEqual([]);
+  });
+
+  it('🔴 6.2 : un outil hors du socle appelé par son nom est refusé AVANT l’accord, jamais mis en a_accorder', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
     poserLeFil(m, qui.seanceId, [...lectureDeTiers, {
       id: 'm2', role: 'csm', texte: null, le: LE, appels: [{ id: 'a2', outil: 'update_agent', arguments: '{"id":"ag1"}' }],
     }]);
-    expect(await unPas(m.deps, qui)).toEqual({ issue: 'ok', suite: false });
-    expect((await filDe(m, qui)).at(-1)).toMatchObject({ outil: 'update_agent', etat: 'a_accorder' });
+    expect(await unPas(m.deps, qui)).toEqual({ issue: 'ok', suite: true });
+    expect((await filDe(m, qui)).at(-1)).toMatchObject({
+      outil: 'update_agent', etat: 'fait', erreur: true, resultat: expect.stringContaining('appeler_outil'),
+    });
+    expect((await vueDeLaSeance(m.deps, (await m.seances.lire(qui.tenantId, qui.userId, qui.seanceId))!)).accord).toBeNull();
     expect(m.appelsOutils).toEqual([]);
   });
 

@@ -30,6 +30,11 @@ export interface AppelantCsm {
   tenantId: string;
   userId: string;
   seanceId: string;
+  /**
+   * L'accès que le journal écrit pour chaque écriture : `csm:<séance>` par défaut (la console) ; la correction du suivi
+   * après séance (6.2) signe `suivi:<constat>`, sa séance ne vivant qu'en mémoire.
+   */
+  acces?: string;
 }
 
 export interface ExecuteurOutilsCsm {
@@ -56,13 +61,13 @@ export function adresseDEssai(base: string, chemin: string): string {
 
 const SCOPES: string[] = ['mcp:read', 'mcp:write'];
 
-/** Le contexte d'un appel : l'admin de la séance, sans autorisation OAuth, au nom de sa séance. */
-function contexte(qui: AppelantCsm): ContexteMcp {
+/** Le contexte d'un appel : l'admin de la séance, sans autorisation OAuth, au nom de sa séance (ou du constat qu'il suit). */
+export function contexte(qui: AppelantCsm): ContexteMcp {
   return {
     tenantId: qui.tenantId,
     scopes: SCOPES,
     personne: { userId: qui.userId, autorisationId: null },
-    acces: `csm:${qui.seanceId}`,
+    acces: qui.acces ?? `csm:${qui.seanceId}`,
     via: 'csm',
   };
 }

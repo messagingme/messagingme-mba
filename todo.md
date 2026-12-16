@@ -52,6 +52,16 @@
   une route documentée de plus le rend rouge, et seulement en CI (vécu le 2026-12-15, `sends` de 3 à 5). Le dériver des
   routes que chaque page documente.
 
+## 🟡 La correction du suivi (6.2) : ce que la relecture a laissé (2026-12-16, son rouge corrigé dans le lot)
+
+- **L'arrêt d'une copie de l'API** attend toute la borne `ATTENTE_GESTES_A_L_ARRET_MS` quand une séance de suivi est en
+  vol, puis ferme le pool sous elle ; la reprise rattrape le constat. Un signal d'arrêt donné à la séance l'éviterait.
+- **Corrigé veut dire proposé** : un oui laissé sans clic 24 heures n'est pas reproposé au J+7 (`deja_corrige`) ; la
+  console le reprépare à la demande (décision 7 du lot). À revoir avec l'e-mail de la 6.3.
+- **Aucune limite d'âge** sur un constat à corriger : sans CSM configuré, ils attendent et se corrigent tard.
+- **Une proposition partie juste avant une coupure** n'est pas liée au constat : cliquée, la 6.1 la suit comme une mise en
+  ligne ordinaire.
+
 ## 🟡 La seconde source d'agenda (Google Agenda par Make) : ce que l'essai du 2026-12-16 laisse ouvert
 
 - **Une annulation efface le rendez-vous de la fiche, quel qu'il soit.** Hors Calendly, la fiche garde une date : un

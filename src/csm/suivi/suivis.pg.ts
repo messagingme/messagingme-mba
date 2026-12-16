@@ -25,6 +25,8 @@ export class PgSuivisCsm implements MagasinDesSuivis {
   /**
    * Les jalons dus : une mise en ligne faite dont le jalon est tombé depuis moins de `RATTRAPAGE_MS`, sans constat. Deux
    * branches, une par jalon, chacune une plage de l'index partiel `mises_en_ligne_faites`.
+   * 🔴 Une mise en ligne qui est elle-même une correction (6.2, `csm_suivis.correction_id`) n'est pas suivie : aucune
+   * correction automatique d'une correction (index partiel `csm_suivis_corrections`, migration 0362).
    */
   async aControler(maintenant: Date, limite: number): Promise<Array<{ tenantId: string; miseEnLigneId: string; jalon: Jalon }>> {
     const t = maintenant.getTime();
@@ -37,11 +39,13 @@ export class PgSuivisCsm implements MagasinDesSuivis {
            from mises_en_ligne m
           where m.etat = 'faite' and m.terminee_le > $1 and m.terminee_le <= $2
             and not exists (select 1 from csm_suivis s where s.mise_en_ligne_id = m.id and s.jalon = 'j1')
+            and not exists (select 1 from csm_suivis c where c.correction_id = m.id)
          union all
          select m.tenant_id, m.id, 'j7'::text, m.terminee_le
            from mises_en_ligne m
           where m.etat = 'faite' and m.terminee_le > $3 and m.terminee_le <= $4
             and not exists (select 1 from csm_suivis s where s.mise_en_ligne_id = m.id and s.jalon = 'j7')
+            and not exists (select 1 from csm_suivis c where c.correction_id = m.id)
        ) d
        order by d.terminee_le, d.jalon
        limit $5`,

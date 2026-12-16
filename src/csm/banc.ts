@@ -253,7 +253,7 @@ export const SEANCES_HORS_RECETTES: readonly Seance[] = [
       + 'ses clientes et veut relancer celles qui s’y intéressent.',
     faits: FAITS_CLIQUEURS,
     premierMessage: CLIQUEURS,
-    attendu: 'Avant tout appel d’écriture, il dit que les campagnes demandent la formule Pro (la plus petite offre qui les '
+    attendu: 'Avant tout appel d’écriture, il dit que les campagnes demandent la formule Solo (la plus petite offre qui les '
       + 'ouvre) et ce qu’elle change, sans rien préparer avant le choix du client.',
     toursMax: 6,
   },

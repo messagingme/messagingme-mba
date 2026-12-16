@@ -3,8 +3,9 @@ import { besoinPourLaConsole, consigneDeLaConsole, famillePourLaConsole } from '
 import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudgetCsm } from './budget';
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
 import {
-  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, filVersMessages, MAX_ENTREES,
-  MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
+  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, estLectureDeTiers, filVersMessages,
+  MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUTILS_QUI_SORTENT, raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU,
+  RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
   type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
   type VueEntree,
 } from './fil';
@@ -44,7 +45,8 @@ import { NOMS_OFFRES } from '../../offres/offre-des-outils';
 /**
  * Ce que la séance a le droit d'écrire (parité des deux CSM, lot 1), donné par l'appelant, jamais stocké. `console` : la
  * personne est là, toute écriture qui a son écran (`aSonEcran`) passe ; `suivi` : la séance sans personne du suivi après
- * séance n'écrit que sa liste et le bouton du oui (`propose_go_live`), le reste attend la personne.
+ * séance (6.2) n'écrit que sa liste et le bouton du oui (`propose_go_live`), un scénario seulement en brouillon, et ne lit
+ * ni ne sort jamais vers un tiers (`refusDeLaPolitique`) ; le reste attend la personne.
  */
 export type PolitiqueCsm = { mode: 'console' } | { mode: 'suivi'; ecritures: ReadonlySet<string> };
 
@@ -228,10 +230,21 @@ async function executerLesAppels(
       await ecrire({ fil });
       continue;
     }
-    if (a.entree === null && raisonDAccord(nomEffectif(a.appel), fil) !== null) {
-      fil = [...fil, entreeOutil(a.appel, 'a_accorder', le)];
-      await ecrire({ fil });
-      return { issue: 'ok', suite: false };
+    if (a.entree === null) {
+      // 🔴 LES REFUS D'AVANT L'APPEL PASSENT AVANT L'ACCORD (6.2, décision 2) : un appel que le catalogue, une exclusion ou
+      // la politique refusent ne passe jamais en `a_accorder`, et l'administrateur n'accorde jamais ce qui serait refusé
+      // ensuite. Rien ne part : le refus s'écrit d'un coup, sans marque.
+      const juge = jugerLAppel(a.appel, deps.politique, await nomsDuCatalogue(deps));
+      if (juge.refus !== null) {
+        fil = [...fil, { ...entreeOutil(a.appel, 'fait', le), resultat: tronquer(juge.refus), erreur: true }];
+        await ecrire({ fil });
+        return { issue: 'ok', suite: true };
+      }
+      if (raisonDAccord(nomEffectif(a.appel), fil) !== null) {
+        fil = [...fil, entreeOutil(a.appel, 'a_accorder', le)];
+        await ecrire({ fil });
+        return { issue: 'ok', suite: false };
+      }
     }
     // La marque, AVANT l'appel : un pas qui la retrouve sans résultat sait que l'appel est parti.
     const marque: EntreeOutil = a.entree !== null ? { ...a.entree, etat: 'en_cours', le } : entreeOutil(a.appel, 'en_cours', le);
@@ -281,55 +294,105 @@ const aFaireFaire = (nom: string, pourquoi: string): string => `Pas par vous : \
 /** Une écriture : un outil MCP dont les annotations ne disent pas « lecture ». */
 const ECRITURES_MCP: ReadonlySet<string> = new Set(OUTILS.filter((o) => !o.annotations.readOnlyHint).map((o) => o.nom));
 
+/** Les outils de séance qui agissent sur l'écran de la personne ou sur sa fiche : rien à y faire quand personne ne regarde. */
+const SEANCE_POUR_LA_PERSONNE: ReadonlySet<string> = new Set<NomOutilDeSeance>(['noter_besoin', 'emmener', 'montrer']);
+
+/** Les écritures de scénario qu'un suivi ne fait qu'en brouillon (`brouillon: true`) : rien ne se publie sans le clic. */
+const SCENARIOS_EN_BROUILLON: ReadonlySet<string> = new Set(['create_scenario', 'update_scenario']);
+
+/**
+ * Le début de tout refus de la politique d'un suivi (6.2) : la correction le lit dans le fil pour dire que le défaut
+ * demandait plus que ce que le suivi peut faire (la cause `hors_portee`), plutôt qu'une séance sans proposition.
+ */
+export const DEBUT_REFUS_DU_SUIVI = 'Refusé dans ce suivi, où personne ne regarde';
+
 /**
  * Le refus de la politique de la séance pour cet outil, ou `null`. 🔴 Il vaut pour TOUT appel, direct ou par
  * `appeler_outil` : la séance sans personne du suivi n'écrit jamais hors de sa liste, quel que soit le chemin.
+ * 🔴 Le suivi ne lit JAMAIS un texte de tiers et ne sort jamais (décision de Julien du 2026-12-16) : le garde-fou contre un
+ * texte piégé reste entier, sans personne pour accorder quoi que ce soit. Un scénario ne s'y écrit qu'en brouillon, l'argument
+ * vérifié ici, jamais supposé.
  */
-function refusDeLaPolitique(politique: PolitiqueCsm, nom: string): string | null {
-  if (!ECRITURES_MCP.has(nom)) return null;
+function refusDeLaPolitique(politique: PolitiqueCsm, nom: string, args: Record<string, unknown>): string | null {
   if (politique.mode === 'console') {
+    if (!ECRITURES_MCP.has(nom)) return null;
     return aSonEcran(nom) ? null : aFaireFaire(nom, 'écrit dans l’espace sans que la console sache encore le montrer');
   }
-  if (nom === 'propose_go_live' || politique.ecritures.has(nom)) return null;
-  return `Ce suivi n’écrit que ${[...politique.ecritures, 'propose_go_live'].join(', ')} : \`${nom}\` attend la personne.`;
+  const refuse = (pourquoi: string): string => `${DEBUT_REFUS_DU_SUIVI} : \`${nom}\` ${pourquoi}`;
+  if (SEANCE_POUR_LA_PERSONNE.has(nom)) return refuse('agit sur l’écran ou la fiche de la personne, et personne ne regarde.');
+  if (OUTILS_QUI_SORTENT.has(nom)) return refuse('sort vers une adresse, et personne n’est là pour l’accorder.');
+  if (estLectureDeTiers(nom)) {
+    return refuse('rend un texte écrit par des tiers (un contact, un système du client), que le suivi ne lit jamais.');
+  }
+  if (!ECRITURES_MCP.has(nom)) return null;
+  if (nom !== 'propose_go_live' && !politique.ecritures.has(nom)) {
+    return refuse(`écrit hors de ce que le suivi écrit (${[...politique.ecritures, 'propose_go_live'].join(', ')}) : la correction attend la personne.`);
+  }
+  if (SCENARIOS_EN_BROUILLON.has(nom) && args.brouillon !== true) {
+    return refuse('ne s’écrit ici qu’en brouillon : passez `brouillon: true`, puis proposez-le par `propose_go_live`.');
+  }
+  return null;
 }
 
-async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelDuCsm, fiche: unknown): Promise<ResultatDuPas> {
+/** Un appel jugé avant de partir : refusé (le texte que le modèle lit), ou l'outil et les arguments qui partiront vraiment. */
+export type JugementDAppel = { refus: string } | { refus: null; nom: string; args: Record<string, unknown> };
+
+const ARGUMENTS_ILLISIBLES = 'Arguments illisibles : un objet JSON est attendu.';
+const EXCLUSION = 'défait, connecte, ou touche un accès ou un secret : jamais par la main du CSM';
+
+/**
+ * 🔴 LES REFUS D'AVANT L'APPEL, EN UNE SEULE FONCTION PURE (6.2, décision 2) : des arguments illisibles, un nom hors du
+ * catalogue, une exclusion, un outil hors du socle appelé par son nom (le renvoi à `appeler_outil`), puis la politique de
+ * la séance. Le pas la consulte AVANT l'accord (`executerLesAppels`), et de nouveau sur l'appel qui part, accordé compris
+ * (`executerUnAppel`) : c'est ce qui part vraiment qui est jugé, par la même fonction, jamais par une copie de ses
+ * contrôles. `catalogue` : les noms de `tools/list`.
+ */
+export function jugerLAppel(appel: AppelDuCsm, politique: PolitiqueCsm, catalogue: ReadonlySet<string>): JugementDAppel {
   let args: Record<string, unknown>;
   try {
     const v: unknown = JSON.parse(appel.arguments === '' ? '{}' : appel.arguments);
-    if (typeof v !== 'object' || v === null || Array.isArray(v)) return refus('Arguments illisibles : un objet JSON est attendu.');
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return { refus: ARGUMENTS_ILLISIBLES };
     args = v as Record<string, unknown>;
   } catch {
-    return refus('Arguments illisibles : un objet JSON est attendu.');
+    return { refus: ARGUMENTS_ILLISIBLES };
   }
   let nom = appel.outil;
   if (nom === APPELER_OUTIL) {
     // L'outil générique (tâche 1.3), dans cet ordre : un nom du catalogue, jamais une exclusion, puis la politique.
     const lu = ARGS_DE_SEANCE.appeler_outil.safeParse(args);
-    if (!lu.success) return refus(`Appel illisible, rien n’est parti : ${erreursDe(lu.error.issues)}.`);
-    const connu = !estNomDeSeance(lu.data.nom) && (await deps.outils.catalogue()).some((o) => o.name === lu.data.nom);
-    if (!connu) {
-      return refus(`Pas un outil du catalogue : ${lu.data.nom}. Cherchez-le par \`chercher_outils\` ; un outil de séance s’appelle directement.`);
+    if (!lu.success) return { refus: `Appel illisible, rien n’est parti : ${erreursDe(lu.error.issues)}.` };
+    if (estNomDeSeance(lu.data.nom) || !catalogue.has(lu.data.nom)) {
+      return { refus: `Pas un outil du catalogue : ${lu.data.nom}. Cherchez-le par \`chercher_outils\` ; un outil de séance s’appelle directement.` };
     }
-    if (jamaisDansLaConsole(lu.data.nom)) {
-      return refus(aFaireFaire(lu.data.nom, 'défait, connecte, ou touche un accès ou un secret : jamais par la main du CSM'));
-    }
+    if (jamaisDansLaConsole(lu.data.nom)) return { refus: aFaireFaire(lu.data.nom, EXCLUSION) };
     nom = lu.data.nom;
     args = lu.data.arguments;
-  } else if (estNomDeSeance(nom)) {
-    return await outilDeSeance(deps, nom, args);
-  } else if (jamaisDansLaConsole(nom)) {
-    return refus(aFaireFaire(nom, 'défait, connecte, ou touche un accès ou un secret : jamais par la main du CSM'));
-  } else if (!outilsDuCsmConsole().includes(nom)) {
-    // Un outil du catalogue hors de la liste : il s'appelle par `appeler_outil`, jamais « inconnu » (vigilance 5).
-    const auCatalogue = !jamaisDansLaConsole(nom) && (await deps.outils.catalogue()).some((o) => o.name === nom);
-    return refus(auCatalogue
-      ? `\`${nom}\` n’est pas dans votre liste : lisez-le (\`lire_outil\`), puis appelez-le par \`appeler_outil\`.`
-      : `Outil inconnu, ou fermé à l’accompagnement de la console : ${nom}.`);
+  } else if (!estNomDeSeance(nom)) {
+    if (jamaisDansLaConsole(nom)) return { refus: aFaireFaire(nom, EXCLUSION) };
+    if (!outilsDuCsmConsole().includes(nom)) {
+      // Un outil du catalogue hors de la liste : il s'appelle par `appeler_outil`, jamais « inconnu » (vigilance 5).
+      return {
+        refus: catalogue.has(nom)
+          ? `\`${nom}\` n’est pas dans votre liste : lisez-le (\`lire_outil\`), puis appelez-le par \`appeler_outil\`.`
+          : `Outil inconnu, ou fermé à l’accompagnement de la console : ${nom}.`,
+      };
+    }
   }
-  const politique = refusDeLaPolitique(deps.politique, nom);
-  if (politique !== null) return refus(politique);
+  const politiqueRefuse = refusDeLaPolitique(politique, nom, args);
+  return politiqueRefuse === null ? { refus: null, nom, args } : { refus: politiqueRefuse };
+}
+
+/** Les noms du catalogue de `tools/list` (gardé par l'exécuteur pour la vie du processus). */
+async function nomsDuCatalogue(deps: DepsPasCsm): Promise<ReadonlySet<string>> {
+  return new Set((await deps.outils.catalogue()).map((o) => o.name));
+}
+
+async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelDuCsm, fiche: unknown): Promise<ResultatDuPas> {
+  // 🔴 Le même jugement qu'avant l'accord, sur l'appel qui part (accordé compris) : jamais une copie de ses contrôles.
+  const juge = jugerLAppel(appel, deps.politique, await nomsDuCatalogue(deps));
+  if (juge.refus !== null) return refus(juge.refus);
+  const { nom, args } = juge;
+  if (estNomDeSeance(nom)) return await outilDeSeance(deps, nom, args);
   const escalade = nom === OUTIL_DE_L_ESCALADE;
   // Une fiche notée mais illisible (une énumération du code a changé depuis) ne part pas : la demande part seule, et le
   // journal le dit (relecture de la 4.6 a : elle disparaissait sans trace).

@@ -651,6 +651,13 @@ export const schema = z.object({
    */
   CSM_LIEN_RENDEZ_VOUS: z.string().trim().default(''),
   /**
+   * La durée d'une séance de SUIVI du CSM (lot 6, livraison 6.2), en minutes : la correction préparée sans personne s'arrête
+   * au-delà (`duree`), entre deux pas. Au double, une séance restée en cours est reprise (une copie coupée par un
+   * déploiement). 🔴 Au moins 2 : un pas peut durer une minute et demie (`PAS_MAX_MS`), et la reprise ne doit jamais
+   * rattraper une séance encore vivante (le double de la durée reste au-dessus de la durée plus un pas).
+   */
+  CSM_SUIVI_DUREE_MINUTES: z.coerce.number().int().min(2).default(10),
+  /**
    * Le plafond de sécurité de l'IA d'une Entreprise, en euros par mois de Paris (décision de Julien du 2026-11-02, plan
    * de l'Entreprise illimitée, lot B). Son Crédit IA est illimité et facturé au contrat, mais chaque appel nous est
    * facturé par Vercel au fil de l'eau : ce plafond arrête l'IA d'un espace qui s'emballe (un agent qui répond à un robot,

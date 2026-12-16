@@ -47,6 +47,10 @@ import { creerChiffrage } from './stats/chiffrage';
 import { cacheCourt } from './lib/cache-court';
 import { journaliser } from './lib/journal';
 import { PgEnveloppeCsmStore, PgSeanceCsmStore } from './csm/console/seance-store.pg';
+import type { ExecuteurOutilsCsm } from './csm/console/executeur';
+import { runCorrectionSweep, type DepsCorrection } from './csm/suivi/correction';
+import { PgCorrectionsSuivi } from './csm/suivi/corrections.pg';
+import type { CsmRouteDeps } from './http/csm';
 import { PgUserAuthStore } from './auth/store';
 import { PgMfaStore } from './auth/mfa-store.pg';
 import { estAdresseOps } from './auth/middleware';
@@ -2311,6 +2315,26 @@ async function main(): Promise<void> {
   let filetModelesDeBlocEnCours = false;
 
   /**
+   * La correction du suivi après séance (CSM virtuel, lot 6, livraison 6.2) : dans l'API, là où vivent `gatewayAide` et le
+   * câblage MCP. Chaque copie balaie ; la réclamation en base (une mise à jour conditionnelle, un index unique par espace)
+   * empêche deux corrections du même constat ou du même espace, et cette garde, deux passes qui se chevauchent ici.
+   * L'offre se lit par la MÊME source que l'étape d'offre de la route du CSM (`assistants`).
+   */
+  const correctionsSuivi = new PgCorrectionsSuivi(pool);
+  let correctionSuiviEnCours = false;
+  const depsCorrection = (outils: ExecuteurOutilsCsm, csm: Omit<CsmRouteDeps, 'outils'>): DepsCorrection => {
+    // Ni la séance en base ni la politique de la console : le suivi pose les siennes.
+    const { seances: _seances, politique: _politique, ...pas } = csm;
+    return {
+      magasin: correctionsSuivi,
+      pas,
+      outils,
+      assistantsOuverts: async (t) => (await offres.offreDe(t)).droits.fonctions.has('assistants'),
+      dureeMs: config.CSM_SUIVI_DUREE_MINUTES * 60_000,
+    };
+  };
+
+  /**
    * Les campagnes : la route de la console ET les outils de campagne de l'assistant (`prepare_campaign`,
    * `launch_campaign`) lisent ce MÊME objet. Un second câblage dériverait, et l'assistant préparerait ou lancerait
    * avec d'autres garde-fous (plafond de destinataires, modèles du mois, groupe de l'espace).
@@ -3329,6 +3353,38 @@ async function main(): Promise<void> {
     serviceSecret: config.HUBSPOT_SERVICE_SECRET,
   };
 
+  /**
+   * Le CSM de la console (lot 4 du CSM virtuel). 🔴 Il passe par `gatewayAide`, notre clé : l'enveloppe offerte par espace
+   * (`CSM_ENVELOPPE_EUROS`) s'y paie, puis le crédit IA de l'espace paie au prix client, débité après l'appel (la MÊME
+   * facturation que la transcription). Ses outils se branchent au montage sur le câblage MCP (`buildServer`). Absent sans
+   * clé de modèle ou avec un modèle vide : les routes n'existent pas, et le suivi ne corrige rien. La correction du suivi
+   * (6.2) paie par ce MÊME budget et ce MÊME modèle, avec sa propre séance et sa propre politique (`runCorrectionSweep`).
+   */
+  const depsCsm: Omit<CsmRouteDeps, 'outils'> | null = gatewayAide && config.CSM_MODELE !== '' ? {
+    seances: new PgSeanceCsmStore(pool),
+    budget: {
+      enveloppes: new PgEnveloppeCsmStore(pool),
+      plafondEuros: config.CSM_ENVELOPPE_EUROS,
+      facturation: {
+        acces: (t: string) => accesCreditIa.acces(t),
+        commissionPour: commissionDeLEspace,
+        tauxEurParDollar: config.EUR_PER_USD,
+        debiter: async (t: string, montant: number, note: string) => { await credits.debiter(t, montant, { note }); },
+      },
+    },
+    // Le client entier : `completer` lit `this` (CLAUDE.md, une méthode s'appelle sur son objet).
+    modele: gatewayAide,
+    nomDuModele: config.CSM_MODELE,
+    appUrl: config.APP_URL,
+    // La page de réservation de l'équipe, sous une demande au Support (4.6 a) ; vide ou invalide : aucun bouton.
+    lienRendezVous: lienRendezVousCsm,
+    // La personne est là : toute écriture qui a son écran passe (parité des deux CSM, lot 1, `PolitiqueCsm`).
+    politique: { mode: 'console' },
+    journaliser: (message: string, detail: Record<string, unknown>) => journaliser('error', message, detail),
+  } : null;
+  /** L'exécuteur des outils du CSM que `buildServer` remet au suivi (6.2), sur le câblage MCP de la séance de la console. */
+  let outilsDuSuivi: ExecuteurOutilsCsm | null = null;
+
   const app = buildServer({
     /**
      * 🔴 Le compteur des plafonds de débit, PARTAGÉ par toutes les copies de l'API (migration 0186). Oublié,
@@ -3961,36 +4017,10 @@ async function main(): Promise<void> {
     },
     // Les groupes de l'Inbox : le magasin passé entier, ses méthodes lisent `this`.
     groupes: { groupes: groupesStore, audit: auditSink },
-    /**
-     * Le CSM de la console (lot 4 du CSM virtuel). 🔴 Il passe par `gatewayAide`, notre clé : l'enveloppe offerte par espace
-     * (`CSM_ENVELOPPE_EUROS`) s'y paie, puis le crédit IA de l'espace paie au prix client, débité après l'appel (la MÊME
-     * facturation que la transcription). Ses outils se branchent au montage sur le câblage MCP (`buildServer`). Absent sans
-     * clé de modèle ou avec un modèle vide : les routes n'existent pas.
-     */
-    ...(gatewayAide && config.CSM_MODELE !== '' ? {
-      csm: {
-        seances: new PgSeanceCsmStore(pool),
-        budget: {
-          enveloppes: new PgEnveloppeCsmStore(pool),
-          plafondEuros: config.CSM_ENVELOPPE_EUROS,
-          facturation: {
-            acces: (t: string) => accesCreditIa.acces(t),
-            commissionPour: commissionDeLEspace,
-            tauxEurParDollar: config.EUR_PER_USD,
-            debiter: async (t: string, montant: number, note: string) => { await credits.debiter(t, montant, { note }); },
-          },
-        },
-        // Le client entier : `completer` lit `this` (CLAUDE.md, une méthode s'appelle sur son objet).
-        modele: gatewayAide,
-        nomDuModele: config.CSM_MODELE,
-        appUrl: config.APP_URL,
-        // La page de réservation de l'équipe, sous une demande au Support (4.6 a) ; vide ou invalide : aucun bouton.
-        lienRendezVous: lienRendezVousCsm,
-        // La personne est là : toute écriture qui a son écran passe (parité des deux CSM, lot 1, `PolitiqueCsm`).
-        politique: { mode: 'console' },
-        journaliser: (message: string, detail: Record<string, unknown>) => journaliser('error', message, detail),
-      },
-    } : {}),
+    // Le CSM de la console (lot 4 du CSM virtuel) : `depsCsm`, plus haut ; absent, les routes n'existent pas.
+    ...(depsCsm !== null ? { csm: depsCsm } : {}),
+    // La correction du suivi (6.2) reçoit ici son exécuteur des outils du CSM : sa minuterie, plus bas.
+    recevoirOutilsDuSuivi: (outils) => { outilsDuSuivi = outils; },
     /**
      * L'assistant du Meta Business Agent.
      * 🔴 Il passe par `gatewayAide`, donc par notre clé (facturer l'apprentissage du produit se retourne
@@ -5289,6 +5319,20 @@ async function main(): Promise<void> {
           console.error('modeles-de-bloc: passage en échec:', messageDe(err));
         })
         .finally(() => { filetModelesDeBlocEnCours = false; }));
+    }
+    // La correction du suivi après séance (6.2) : une passe à la fois par copie, une séance au plus par passe.
+    const outils = outilsDuSuivi;
+    if (depsCsm !== null && outils !== null && !correctionSuiviEnCours) {
+      correctionSuiviEnCours = true;
+      void travauxEnVol.suivre(runCorrectionSweep(depsCorrection(outils, depsCsm))
+        .then((bilan) => {
+          if (bilan.reprises + bilan.corriges + bilan.sansCorrection > 0) journaliser('info', 'csm_suivi_corrections', { ...bilan });
+        })
+        .catch((err: unknown) => {
+          // eslint-disable-next-line no-console
+          console.error('csm-suivi-correction: passage en échec:', messageDe(err));
+        })
+        .finally(() => { correctionSuiviEnCours = false; }));
     }
   }, 60_000);
   minuteriePoolAttentes.unref?.();

@@ -48,7 +48,7 @@ import { registerMbaPublication } from './http/mba-publication';
 import { registerMbaOutils } from './http/mba-outils';
 import { registerMbaAssistant } from './http/mba-assistant';
 import { registerCsm, type CsmRouteDeps } from './http/csm';
-import { creerExecuteurCsm, executeurSansOutils } from './csm/console/executeur';
+import { creerExecuteurCsm, executeurSansOutils, type ExecuteurOutilsCsm } from './csm/console/executeur';
 import { registerHistorique } from './http/historique';
 import type { HistoriqueRouteDeps } from './http/historique';
 import type { MbaAssistantDeps } from './http/mba-assistant';
@@ -416,6 +416,12 @@ export interface ServerDeps {
    * vide) : les routes n'existent pas.
    */
   csm?: Omit<CsmRouteDeps, 'outils'>;
+  /**
+   * La correction du suivi après séance (CSM, lot 6, livraison 6.2) : reçoit, au montage, un exécuteur des outils du CSM
+   * sur le MÊME câblage MCP et le MÊME plafond coûteux que la séance de la console. Sa minuterie vit dans `src/index.ts`,
+   * hors d'une route. Sans câblage MCP, rien n'est remis, et la minuterie ne corrige rien.
+   */
+  recevoirOutilsDuSuivi?: (outils: ExecuteurOutilsCsm) => void;
   /** L'historique des réglages, partagé par le MBA et les agents IA. */
   historique?: HistoriqueRouteDeps;
   agentSources?: AgentSourcesRouteDeps;
@@ -1480,6 +1486,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     offres: deps.offres ?? toutOuvert,
   };
   for (const m of registre) m.monte(app, gardes);
+  // La correction du suivi (6.2) : un exécuteur sur le câblage et le plafond coûteux de la séance de la console.
+  if (deps.v1?.mcp && deps.recevoirOutilsDuSuivi) deps.recevoirOutilsDuSuivi(creerExecuteurCsm({ ...deps.v1.mcp, couteux: plafondCouteux }));
 
   return app;
 }

@@ -8633,7 +8633,8 @@ console comme depuis Claude), la minuterie `csm-suivis` du worker (rôle `princi
 SANS IA ce qu'elle a mis en ligne et écrit le constat dans `csm_suivis` (migration 0359) : une ligne par mise en ligne et
 par jalon, la clé unique `csm_suivis_un_par_jalon` servant de réclamation, `sans_defaut`, `a_corriger` avec ses défauts,
 ou `non_controle` quand le contrôle a échoué (terminal : il est dit une fois, jamais rejoué à chaque passe). Un jalon se
-contrôle au plus deux jours après sa date (`RATTRAPAGE_MS`). Rien n'est envoyé ni proposé à ce stade. Plan :
+contrôle au plus deux jours après sa date (`RATTRAPAGE_MS`). Un constat `a_corriger` se corrige ensuite sans personne
+(ci-dessous) ; rien n'est encore envoyé au client (l'e-mail est la 6.3). Plan :
 `docs/superpowers/plans/2026-12-16-csm-lot6-suivi-apres-seance.md`.
 
 - **Les objets suivis** (`objetsDeLaMiseEnLigne`, `src/csm/suivi/controle.ts`) : le scénario publié, restauré, lancé
@@ -8659,6 +8660,24 @@ contrôle au plus deux jours après sa date (`RATTRAPAGE_MS`). Rien n'est envoy�
   le départ refusé d'une automation ordinaire (écrit seulement au journal du conteneur), les gestes `publication_mba`,
   `publication_formulaire`, `configuration_webhook` et `configuration_connecteur` ; une requête partagée par deux
   scénarios compte pour les deux.
+- **La correction (6.2, migration 0362, plan `docs/superpowers/plans/2026-12-16-csm-lot6-2-correction.md`)** : une
+  minuterie de l'API (60 s, `runCorrectionSweep`, `src/csm/suivi/correction.ts`) réclame un constat `a_corriger`
+  (`en_correction` sous un jeton ; une correction en cours par espace, index unique partiel), vérifie que l'administrateur
+  qui avait cliqué est encore actif et que l'offre ouvre les assistants, puis ouvre une séance du CSM EN MÉMOIRE (hors de
+  `csm_seances`), à son nom (`acces: suivi:<constat>`). La séance s'arrête à sa proposition sur la page du oui
+  (`propose_go_live`, la marque posée avant) ou à un arrêt : `corrige` (`correction_id`, `corrige_le` ; corrigé veut dire
+  proposé) ou `sans_correction` avec sa cause (`CAUSES_SANS_CORRECTION`, liste fermée par un CHECK). Bornes : 10 minutes
+  (`CSM_SUIVI_DUREE_MINUTES`), les 40 pas d'un message, l'enveloppe puis le crédit IA au prix client. Une séance coupée se
+  reprend une fois, jamais après la marque ; les constats d'avant la 0362 sont `anterieur` ; une correction n'est jamais
+  contrôlée à son tour.
+- 🔴 **La politique du suivi** (`POLITIQUE_DU_SUIVI`) : aucune lecture de tiers ni sortie (décision de Julien du
+  2026-12-16), des écritures limitées aux brouillons de scénario (`brouillon: true` vérifié) et à `propose_go_live`, aucun
+  outil de séance qui agit pour la personne. Un brouillon qu'un autre a en cours n'est jamais écrasé : la séance relit le
+  scénario avant d'écrire, et la garde échoue fermée. Un brouillon écrit sans proposition reste sur le scénario, et le
+  journal le dit (`csm_suivi_brouillon_laisse`).
+- 🔴 **Les refus d'avant l'appel passent avant l'accord**, en console comme en suivi (`jugerLAppel`,
+  `src/csm/console/pas.ts`) : une seule fonction juge un appel (arguments, catalogue, exclusion, renvoi à `appeler_outil`,
+  politique) avant `raisonDAccord`, et rejuge l'appel accordé qui part. Un appel refusé ne passe jamais en `a_accorder`.
 
 ---
 

@@ -92,8 +92,11 @@ const COLONNES = `id, libelle, recapitulatif, actions, empreinte, etat, expire_l
   (etat = 'acceptee' and execution_bail is not null and execution_bail > now()) as en_cours,
   proposee_par, acceptee_par, acceptee_le, resultat, terminee_le`;
 
-/** Un administrateur actif de l'espace de la ligne `m` : la règle du jeton OAuth (`src/oauth/store.pg.ts`). */
-const ADMIN_ACTIF = (colonne: string): string => `exists (select 1 from users u
+/**
+ * Un administrateur actif de l'espace de la ligne `m` : la règle du jeton OAuth (`src/oauth/store.pg.ts`). La correction du
+ * suivi après séance (`src/csm/suivi/corrections.pg.ts`) la relit pour l'administrateur qui avait cliqué.
+ */
+export const ADMIN_ACTIF = (colonne: string): string => `exists (select 1 from users u
   where u.id = ${colonne} and u.tenant_id = m.tenant_id and u.disabled_at is null and not u.invitation_en_attente
     and ${roleAdminEffectifSql('u')})`;
 
