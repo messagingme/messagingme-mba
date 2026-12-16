@@ -6,6 +6,27 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-16 : les automations non parties s'écrivent au journal des erreurs de la console
+
+- **Ce qui part** : quand le scénario d'une automation ne démarre pas, sa raison va au journal des échecs de scénario
+  (« automation « nom » : raison »), donc à l'écran Sécurité > Journal des erreurs et au contrôle du suivi après séance,
+  ce qui couvre « automations non parties », rangé parmi les défauts par la décision 6 du lot 6. Choisi par Julien le
+  même jour, pendant que la 6.2 attend la parité des deux CSM. Plan : `docs/superpowers/plans/2026-12-16-automations-non-parties.md`.
+- **La relecture** (un relecteur indépendant) : aucun rouge. Réglés dans le lot : les réglages de l'espace composés
+  derrière le nom d'un modèle (limite d'offre, espace sans numéro) et le RCS injoignable rangés parmi les refus normaux ;
+  la déduplication passée d'une ligne par contact à une ligne par heure, par scénario et par raison (un rappel daté balayé
+  pour deux mille contacts aurait chassé les erreurs de campagne des deux cents lignes de l'écran) ; le tir effacé AVANT le
+  journal ; la panne de Meta au retrait de la liste de son agent et le RCS injoignable écartés du contrôle de la 6.1 ; le
+  banc « décision 5 » de `tests/fil.test.ts` muni d'un espion, qui prouve avec les vrais lancements qu'un fil tenu ne
+  s'écrit pas. Au backlog : un modèle illisible qui passe pour un accord marketing absent, l'agent de Meta qui tient tous
+  les fils, un refus de Meta au démarrage.
+- **Les preuves** : 21 mutations unitaires et 6 sur le banc PGlite, toutes attrapées ; la suite racine verte sauf le test
+  lent `mcp-fiches-import` (au-delà de 5 s sous charge, vert seul et en CI), l'auto-attaque sans trouvaille.
+- **En production** : commit `ef8b14487`, CI racine verte, run 49787596763 en `migration=aucune` (approuvé par Julien ;
+  un premier guetteur est tombé sur une coupure TLS vers l'API de GitHub, sans rapport). Santé 200, workers sur
+  `ef8b14487`, fiches d'aide rechargées par le workflow (424 lignes, 0 retirée), aucune ligne encore écrite. Son essai
+  réel est le 385.
+
 ## 2026-12-16 : l'offre Solo, lot 1a, en production sans être en vente (migration 0360)
 
 - **Ce qui part** : une cinquième offre, `solo`, entre la Free et le Pro (spec `docs/superpowers/specs/2026-12-16-offre-solo-design.md`,
