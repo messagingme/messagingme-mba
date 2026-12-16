@@ -17,8 +17,17 @@
 export function estDemandeArret(texte: string | null): boolean {
   if (!texte) return false;
   // « optout », « opt-out », « opt out » : le mot imprimé dans les modèles anglais.
-  return /^\s*(stop|stopper|unsubscribe|opt[\s-]?out|desabonner|désabonner|arret|arrêt)\b/i.test(texte.trim());
+  return /^\s*(stop|stopper|unsubscribe|opt[\s-]?out|desabonner|désabonner|arret|arrêt)\b/i.test(texte.trim())
+    || ARRET_SEUL.test(texte);
 }
+
+/**
+ * Les mots du refus au Brésil (pilote portugais, décision de Julien du 2026-12-16) : SAIR, PARAR, CANCELAR, ceux que
+ * les modèles brésiliens impriment (« Responda SAIR »). SEULS, ponctuation permise, jamais en tête de phrase comme
+ * les mots ci-dessus : « Cancelar o pedido » ou « Sair às 15h » sont des messages ordinaires d'un client, qu'un
+ * ancrage en début de message désabonnerait en silence. Les phrases de refus remontent par `estPeutEtreUnArret`.
+ */
+const ARRET_SEUL = /^\s*(sair|parar|cancelar)\s*[.!]*\s*$/i;
 
 /**
  * La règle élargie, qui ne désabonne personne : une observation, pas une décision. Elle remonte dans l'écran
@@ -43,6 +52,10 @@ export function estPeutEtreUnArret(texte: string | null): boolean {
     /stop (me |sending|messages)/,
     /laissez[ -]moi tranquille/,
     /je (ne )?(veux|souhaite) (plus|pas) (de |recevoir|être|etre)/,
+    // Le portugais du Brésil (2026-12-16) : les phrases de refus, que la règle qui agit ne prend que réduites au mot.
+    /descadastr/,
+    /n[aã]o (quero|desejo) (mais )?receber/,
+    /^(sair|parar)\b.*\b(lista|receber|mensage)/,
   ].some((r) => r.test(t));
 }
 

@@ -692,6 +692,9 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   « Stopper la simulation » désabonnerait quelqu'un qui voulait juste sortir d'un parcours ;
   quant à « stop » cherché n'importe où, il attraperait « je ne peux pas m'arrêter là ». Un faux
   positif ici coupe quelqu'un qui n'a rien demandé, et personne ne s'en aperçoit.
+  **Au Brésil** (2026-12-16, pilote portugais) : SAIR, PARAR ou CANCELAR désabonnent aussi, mais **envoyés seuls**,
+  comme dans « Responda SAIR » : « Cancelar o pedido » est une commande à annuler, pas un refus. Une phrase de refus
+  en portugais (« quero me descadastrar ») remonte dans l'écran Consentement, à confirmer.
 
 - ✅ **Contacts / opt-in** : opt-in tracé, tags. **Identité = numéro OU BSUID** (compte WhatsApp d'un client qui
   n'a pas partagé son numéro, post-octobre) : le tableau porte **une colonne par identité** (Téléphone, BSUID,

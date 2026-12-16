@@ -46,6 +46,36 @@ describe('la règle qui AGIT ne bouge pas', () => {
   });
 });
 
+/**
+ * LES MOTS DU REFUS AU BRÉSIL (pilote portugais, décision de Julien du 2026-12-16). Les modèles brésiliens impriment
+ * « Responda SAIR », et un client brésilien qui répond SAIR, PARAR ou CANCELAR doit cesser de recevoir.
+ *
+ * 🔴 SEULS, JAMAIS EN TÊTE DE PHRASE : « Cancelar o pedido » (annuler la commande) ou « Sair às 15h » sont des messages
+ * ordinaires d'un client. Ancrés en début de message comme « stop », ils désabonneraient en silence, le défaut que
+ * le test « arrêt maladie » fige pour le français ; ces phrases-là remontent au plus en « à confirmer ».
+ */
+describe('les mots du refus au Brésil', () => {
+  it('🔴 SAIR, PARAR ou CANCELAR envoyés seuls désabonnent', () => {
+    for (const texte of ['SAIR', 'sair', ' Sair. ', 'PARAR', 'parar!', 'CANCELAR', 'Cancelar !']) {
+      expect(estDemandeArret(texte), texte).toBe(true);
+      expect(classerDemandeArret(texte), texte).toBe('arret');
+    }
+  });
+
+  it('🔴 ...et en tête d’une phrase ordinaire, ils ne désabonnent pas', () => {
+    for (const texte of ['Cancelar o pedido 1234', 'cancelar minha compra', 'Sair às 15h?', 'Parar no endereço de entrega', 'sairam os produtos?']) {
+      expect(estDemandeArret(texte), texte).toBe(false);
+    }
+  });
+
+  it('un refus en phrase remonte en « à confirmer », sans désabonner', () => {
+    for (const texte of ['quero me descadastrar', 'não quero mais receber mensagens', 'Sair da lista, por favor', 'parar de receber']) {
+      expect(estDemandeArret(texte), texte).toBe(false);
+      expect(classerDemandeArret(texte), texte).toBe('peut_etre');
+    }
+  });
+});
+
 describe('la règle ÉLARGIE reconnaît, et ne désabonne personne', () => {
   const refusNonAncres = [
     'je voudrais me désabonner s’il vous plaît',
