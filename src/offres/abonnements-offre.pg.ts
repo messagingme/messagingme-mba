@@ -298,7 +298,7 @@ export class PgAbonnementsOffreStore {
    */
   async rendreLeNumero(tenantId: string, rendre: boolean): Promise<boolean> {
     const res = await this.pool.query(
-      `update abonnements_offre set rendre_numero = $2, maj_le = now() where tenant_id = $1 and fini_le is null`,
+      `update abonnements_offre set rendre_numero = $2, maj_le = now() where tenant_id = $1 and fini_le is null and formule = 'pro'`,
       [tenantId, rendre],
     );
     return (res.rowCount ?? 0) > 0;
@@ -307,11 +307,14 @@ export class PgAbonnementsOffreStore {
   /**
    * La suite du numéro fourni que le Pro vivant de l'espace annonce (B2b) : sa fin prévue et le choix de rendre. `null`
    * sans Pro vivant ou sans numéro fourni attribué : rien à annoncer. Lue par la vue de l'offre et le rappel de Claude.
+   * 🔴 Le Pro SEUL (`formule = 'pro'`, offre Solo) : le Solo n'inclut pas le numéro, payé à part pendant qu'il court ; sans
+   * ce filtre, sa fin annoncerait par e-mail un numéro « qui passe à 3,50 € », et « rendre à la fin » s'y noterait sans
+   * effet (`surFinDuPro` ne tourne que pour un Pro). Même filtre dans `aAnnoncer` et `rendreLeNumero`.
    */
   async suiteDuNumero(tenantId: string): Promise<{ finPrevueLe: Date | null; rendreNumero: boolean } | null> {
     const res = await this.pool.query<{ fin_prevue_le: Date | null; rendre_numero: boolean }>(
       `select o.fin_prevue_le, o.rendre_numero from abonnements_offre o
-        where o.tenant_id = $1 and o.fini_le is null
+        where o.tenant_id = $1 and o.fini_le is null and o.formule = 'pro'
           and exists (select 1 from numeros_fournis n where n.tenant_id = o.tenant_id and n.statut = 'attribue')`,
       [tenantId],
     );
@@ -326,7 +329,7 @@ export class PgAbonnementsOffreStore {
   async aAnnoncer(): Promise<Array<{ tenantId: string; abonnementId: string; finPrevueLe: Date }>> {
     const res = await this.pool.query<{ tenant_id: string; stripe_subscription_id: string; fin_prevue_le: Date }>(
       `select o.tenant_id, o.stripe_subscription_id, o.fin_prevue_le from abonnements_offre o
-        where o.fini_le is null and o.fin_prevue_le is not null and o.suite_annoncee_le is null and not o.rendre_numero
+        where o.fini_le is null and o.formule = 'pro' and o.fin_prevue_le is not null and o.suite_annoncee_le is null and not o.rendre_numero
           and exists (select 1 from numeros_fournis n where n.tenant_id = o.tenant_id and n.statut = 'attribue')
         order by o.fin_prevue_le`,
     );

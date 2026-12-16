@@ -16,6 +16,7 @@ import { AbonnementPro } from '@/components/AbonnementPro';
 import { FacturesEspace } from '@/components/FacturesEspace';
 import { AbonnementNumeroOffre } from '@/components/AbonnementNumeroOffre';
 import { PacksContactsPro } from '@/components/PacksContactsPro';
+import { SoloOffre } from '@/components/SoloOffre';
 import type { Session } from '@/lib/session';
 import { useT } from '@/lib/i18n';
 import { oublierOffre, relireOffre, useOffre } from '@/lib/use-offre';
@@ -141,12 +142,21 @@ function retourDeStripe(): 'recu' | 'abandon' | null {
   return r === 'recu' || r === 'abandon' ? r : null;
 }
 
+/** Le retour de la page de Stripe pour le Solo (`/offre?solo=recu`), qui oublie aussi l'offre gardée par la console. */
+function retourDuSolo(): 'recu' | null {
+  if (typeof window === 'undefined') return null;
+  const r = new URLSearchParams(window.location.search).get('solo');
+  if (r === 'recu') oublierOffre();
+  return r === 'recu' ? r : null;
+}
+
 /** Un prix en euros, sans centimes quand il n'en a pas (« 49 € », « 490 € »). */
 const euros = (centimes: number): string => `${(centimes / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
 
 function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre | null; retour: 'recu' | 'abandon' | null }) {
   const t = useT();
   const [demandee] = useState(fonctionDemandee);
+  const [retourSolo] = useState(retourDuSolo);
   const [paiement, setPaiement] = useState<'mois' | 'an' | 'portail' | null>(null);
   const [erreurPaiement, setErreurPaiement] = useState<string | null>(null);
   const [proIndisponible, setProIndisponible] = useState(false);
@@ -305,6 +315,12 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
               'Payment received: your workspace moves to Pro in a few moments. Reload the page if the grid does not show it yet.')}
           </p>
         )}
+        {retourSolo === 'recu' && (
+          <p className="mt-3 rounded-carte border border-succes-200 bg-succes-50 px-4 py-3 text-sm text-succes-700" data-testid="offre-solo-recu">
+            {t('Paiement reçu : votre espace passe en formule Solo dans quelques instants. Rechargez la page si la grille ne l’indique pas encore.',
+              'Payment received: your workspace moves to Solo in a few moments. Reload the page if the grid does not show it yet.')}
+          </p>
+        )}
         {retour === 'abandon' && (
           <p className="mt-3 text-sm text-ink-500" data-testid="offre-paiement-abandon">
             {t('Paiement abandonné : rien n’a été débité.', 'Payment cancelled: nothing was charged.')}
@@ -409,6 +425,9 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
         </section>
       )}
 
+      {/* Le Solo (spec du 2026-12-16) : rien tant qu'il n'est pas en vente ; la Free l'achète, le Solo monte, le Pro descend. */}
+      <SoloOffre tenantId={session.tenantId} vue={vue} />
+
       {!proVivant && carteAbonnement}
 
       {vue.offre === 'pro' && vue.suiteDuNumero && (() => {
@@ -497,9 +516,9 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
         </section>
       )}
 
-      {/* Le numéro fourni payé à part (une Free, ou un Pro EN ESSAI, qui le paie depuis le 2026-11-17) : sa résiliation se
-          cherche ici, avec les factures. */}
-      {(!proVivant || enEssai) && <AbonnementNumeroOffre tenantId={session.tenantId} />}
+      {/* Le numéro fourni payé à part (une Free, un Pro EN ESSAI, qui le paie depuis le 2026-11-17, ou un Solo, qui ne
+          l'inclut pas) : sa résiliation se cherche ici, avec les factures. */}
+      {(!proVivant || enEssai || abonnement?.formule === 'solo') && <AbonnementNumeroOffre tenantId={session.tenantId} />}
 
       <FacturesEspace tenantId={session.tenantId} />
 

@@ -117,6 +117,27 @@ describe('lireVueOffre', () => {
     expect(v!.grille.entreprise.fonctions.has('console')).toBe(true);
   });
 
+  it('🔴 le Solo (spec du 2026-12-16) : un espace Solo se lit, sa colonne et son prix quand il est en vente, absents sinon', () => {
+    // Pas en vente : ni colonne ni prix, la vue d'aujourd'hui se lit comme avant.
+    const sans = lireVueOffre(BASE)!;
+    expect(sans.grille.solo).toBeUndefined();
+    expect(sans.prixSolo).toBeNull();
+    // En vente, et un espace Solo : il se lit (avant le lot 2, `offre: 'solo'` rendait la vue entière illisible).
+    const solo = lireVueOffre({
+      ...BASE, offre: 'solo', fonctions: PRO,
+      grille: { ...BASE.grille, solo: { fonctions: PRO, limites: limites(250) } },
+      prixSolo: { moisCentimes: 1500, anCentimes: 15000 },
+      abonnement: { statut: 'actif', formule: 'solo', descenteSolo: false, periodicite: 'mois', debutLe: '2026-12-01T00:00:00Z', prochaineEcheanceLe: null, finPrevueLe: null, essaiFinLe: null, finiLe: null, finRaison: null },
+    })!;
+    expect(solo.offre).toBe('solo');
+    expect(solo.grille.solo?.limites.contacts).toBe(250);
+    expect(solo.prixSolo).toEqual({ moisCentimes: 1500, anCentimes: 15000 });
+    expect(solo.abonnement?.formule).toBe('solo');
+    // Une API d'avant le Solo ne dit ni la formule ni la descente : le Pro, sans descente.
+    const ancien = lireVueOffre({ ...BASE, abonnement: { statut: 'actif', periodicite: 'mois', debutLe: '2026-12-01T00:00:00Z', prochaineEcheanceLe: null, finPrevueLe: null, essaiFinLe: null, finiLe: null, finRaison: null } })!;
+    expect([ancien.abonnement?.formule, ancien.abonnement?.descenteSolo]).toEqual(['pro', false]);
+  });
+
   it('lit une vue complète, fonctions en ensembles', () => {
     const v = lireVueOffre(BASE);
     expect(v).not.toBeNull();
@@ -267,7 +288,8 @@ describe('l’abonnement Pro dans la vue (2026-10-26)', () => {
   };
 
   it('lu tel que le serveur le calcule', () => {
-    expect(lireVueOffre({ ...BASE, abonnement: ABO })!.abonnement).toEqual(ABO);
+    // Une API d'avant le Solo : la formule Pro et aucune descente (spec Solo, lot 2).
+    expect(lireVueOffre({ ...BASE, abonnement: ABO })!.abonnement).toEqual({ ...ABO, formule: 'pro', descenteSolo: false });
   });
 
   it('🔴 une API qui ne le porte pas, ou un abonnement illisible : la vue reste lisible, sans abonnement (l’ancien bloc)', () => {

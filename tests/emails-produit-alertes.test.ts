@@ -219,6 +219,21 @@ describe('🔴 l’espace Free plein qui écarte un nouveau client', () => {
 });
 
 describe('le paiement refusé', () => {
+  it('🔴 un Solo (lot 2) : son propre e-mail, une fois par facture, au lieu de se taire', async () => {
+    const e = emetteur();
+    const p = creerPaiementRefuse({
+      emettre: e.emettre, pageNumero: 'x', pageOffre: 'https://c/offre', coupureDuNumero: async () => null,
+      optionVivante: async () => false, dejaPrevenu: async () => false, offreEffective: async () => 'solo',
+    });
+    await p({ tenantId: 't1', offre: 'pro', factureId: 'in_9' });
+    expect(e.emissions).toEqual([
+      { cle: 'paiement_refuse_solo', tenantId: 't1', occasion: 'facture:in_9', a: 'admins', valeurs: { lien_offre: 'https://c/offre' } },
+    ]);
+    const m = modeleDe('paiement_refuse_solo')!;
+    expect(JSON.stringify(rendre(m, m.textes.fr, { espace: 'A', lien_offre: 'https://c/offre' }, 'fr'))).toMatch(/formule Solo/);
+    expect(JSON.stringify(rendre(m, m.textes.en, { espace: 'A', lien_offre: 'https://c/offre' }, 'en'))).toMatch(/Solo plan/);
+  });
+
   it('🔴 le numéro : la date de coupure de l’état de l’espace, une fois par facture ; le Pro : sa page Offre', async () => {
     const e = emetteur();
     const p = creerPaiementRefuse({
@@ -498,7 +513,7 @@ describe('les limites de la Free et du Pro', () => {
   });
 
   /** Un banc : des espaces, leurs usages, et l'état des seuils comme en base (migration 0235). */
-  function banc(espaces: Record<string, { modelesMois: number | null; contacts: number | null; modeles?: number | null; crees?: number; offre?: 'free' | 'pro' | 'business' | 'entreprise' }>, packsEnVente = false) {
+  function banc(espaces: Record<string, { modelesMois: number | null; contacts: number | null; modeles?: number | null; crees?: number; offre?: 'free' | 'solo' | 'pro' | 'business' | 'entreprise' }>, packsEnVente = false) {
     const e = emetteur();
     const seuils = new Map<string, { atteint: boolean; generation: number }>();
     const telegrams: string[] = [];
@@ -526,6 +541,27 @@ describe('les limites de la Free et du Pro', () => {
     };
     return { d, e, espaces, telegrams, remplacer };
   }
+
+  it('🔴 le Solo (lot 2) : ses propres textes pour les modèles du mois et les contacts, « dépassée » compris', async () => {
+    const { d, e, espaces } = banc({ solo: { modelesMois: 1000, contacts: 250, modeles: 800, crees: 200, offre: 'solo' } });
+    await balayerLimites(d);
+    espaces.solo!.modeles = 1000;
+    espaces.solo!.crees = 300;
+    await balayerLimites(d);
+    expect(e.emissions.map((x) => x.cle)).toEqual([
+      'limite_modeles_solo_80', 'limite_contacts_solo_80', 'limite_modeles_solo_100', 'limite_contacts_solo_depassee',
+    ]);
+    // Chaque texte du Solo se rend dans les deux langues, dit sa formule, jamais « Free » pour lui, et propose le Pro.
+    for (const cle of ['limite_modeles_solo_80', 'limite_modeles_solo_100', 'limite_contacts_solo_80', 'limite_contacts_solo_100', 'limite_contacts_solo_depassee'] as const) {
+      const m = modeleDe(cle)!;
+      for (const l of ['fr', 'en'] as const) {
+        const texte = rendre(m, m.textes[l], { limite: '250', limite_pro: '1 000', contacts: '300', a_supprimer: '50', espace: 'A', lien_offre: 'https://c/offre' }, l);
+        expect(JSON.stringify(texte), `${cle} ${l}`).toMatch(/Solo/);
+        expect(JSON.stringify(texte), `${cle} ${l}`).not.toMatch(/Free/);
+        expect(JSON.stringify(texte), `${cle} ${l}`).toMatch(/Pro/);
+      }
+    }
+  });
 
   it('🔴 les modèles : rien sous 80 %, l’alerte de 80 %, puis celle de 100 % seule, avec le mois pour occasion ; un Pro, rien', async () => {
     const { d, e, espaces } = banc({ free: { modelesMois: 1000, contacts: 100, modeles: 799 }, pro: { modelesMois: null, contacts: null } });

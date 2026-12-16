@@ -281,7 +281,7 @@ export class PgAbonnementsNumeroStore {
     // au MCP et à la console (`couvertureDuNumero`). Les offres qui l'incluent viennent de la grille (`OFFRES_NUMERO_INCLUS`).
     const couverture = await this.pool.query<{ vivant: boolean | null; dernier_fini: Date | null }>(
       `select offre_de_l_espace($1::uuid) = any($2::text[]) as vivant,
-              greatest((select max(a.fini_le) from abonnements_offre a where a.tenant_id = $1::uuid),
+              greatest((select max(a.fini_le) from abonnements_offre a where a.tenant_id = $1::uuid and a.formule = 'pro'),
                        (select greatest(t.entreprise_quittee_le, t.business_quitte_le) from tenants t where t.id = $1::uuid))
                 as dernier_fini`,
       [tenantId, [...OFFRES_NUMERO_INCLUS]],

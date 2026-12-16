@@ -512,6 +512,32 @@ export const CATALOGUE = [
       },
     },
   },
+  // Le Solo (spec du 2026-12-16, lot 2) : le texte de son jumeau, au nom de sa formule.
+  {
+    cle: 'paiement_refuse_solo',
+    categorie: 'service',
+    nom: 'Paiement refusé : formule Solo',
+    quand: 'Le paiement du renouvellement de la formule Solo échoue, dans un espace effectivement en Solo (le Solo n’a jamais l’option Ligne de crédit). Une fois par facture.',
+    variables: {
+      lien_offre: { description: 'La page Offre de la console', forme: 'lien', exemple: 'https://console.messagingme.app/offre' },
+    },
+    textes: {
+      fr: {
+        sujet: 'Le paiement de votre formule Solo a échoué',
+        corps: 'Bonjour,\n\nLe paiement du renouvellement de la formule Solo de l’espace {{espace}} a échoué. Notre prestataire '
+          + 'de paiement va réessayer dans les prochains jours.\n\nSans paiement, l’espace repassera en offre Free, avec '
+          + 'ses limites. Mettez à jour votre carte depuis la page « Offre » de la console, ou demandez-le à Claude.',
+        bouton: { libelle: 'Mettre à jour ma carte', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'The payment for your Solo plan failed',
+        corps: 'Hello,\n\nThe renewal payment for the Solo plan of the {{espace}} workspace failed. Our payment provider '
+          + 'will try again over the next few days.\n\nWithout payment, the workspace will go back to the Free plan, with '
+          + 'its limits. Update your card from the “Plan” page of the console, or ask Claude.',
+        bouton: { libelle: 'Update my card', lien: '{{lien_offre}}' },
+      },
+    },
+  },
   {
     // La variante du Pro quand l'espace a une option Crédit WhatsApp vivante (V11 du plan
     // `2026-11-10-credit-whatsapp-vente-libre-service.md`, texte validé par Julien le 2026-11-11) : la formule repassée en
@@ -711,6 +737,31 @@ export const CATALOGUE = [
       },
     },
   },
+  // Le Solo (spec du 2026-12-16, lot 2) : le texte de son jumeau, au nom de sa formule.
+  {
+    cle: 'limite_modeles_solo_80',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Formule Solo : 80 % des modèles du mois',
+    quand: 'Un espace Solo a envoyé 80 % des modèles de son mois. Une fois par mois.',
+    variables: { limite: LIMITE, lien_offre: LIEN_OFFRE },
+    textes: {
+      fr: {
+        sujet: 'Vous avez envoyé 80 % des modèles de votre mois',
+        corps: 'Bonjour,\n\nL’espace {{espace}} a envoyé 80 % des {{limite}} modèles WhatsApp que la formule Solo permet ce '
+          + 'mois-ci. Au-delà, les envois de modèles seront refusés jusqu’au mois prochain ; les réponses dans les 24 heures '
+          + 'qui suivent un message du client restent possibles.\n\nL’offre Pro n’a pas cette limite.',
+        bouton: { libelle: 'Voir les offres', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'You have sent 80% of this month’s templates',
+        corps: 'Hello,\n\nThe {{espace}} workspace has sent 80% of the {{limite}} WhatsApp templates the Solo plan allows this '
+          + 'month. Beyond that, template sends will be refused until next month; replies within 24 hours of a customer '
+          + 'message remain possible.\n\nThe Pro plan has no such limit.',
+        bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
+      },
+    },
+  },
   {
     cle: 'limite_modeles_100',
     categorie: 'service',
@@ -730,6 +781,32 @@ export const CATALOGUE = [
       en: {
         sujet: 'Limit reached: your WhatsApp templates no longer go out this month',
         corps: 'Hello,\n\nThe {{espace}} workspace has sent the {{limite}} WhatsApp templates the Free plan allows this month: '
+          + 'template sends (campaigns, follow-ups, scenarios) are refused until next month. Replies within 24 hours of a '
+          + 'customer message remain possible.\n\nUpgrade to Pro to send without this limit, right away.',
+        bouton: { libelle: 'Upgrade to Pro', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  // Le Solo (spec du 2026-12-16, lot 2) : le texte de son jumeau, au nom de sa formule.
+  {
+    cle: 'limite_modeles_solo_100',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Formule Solo : modèles du mois épuisés',
+    quand: 'Un espace Solo a envoyé tous les modèles de son mois. Une fois par mois.',
+    variables: { limite: LIMITE, lien_offre: LIEN_OFFRE },
+    textes: {
+      fr: {
+        sujet: 'Limite atteinte : vos modèles WhatsApp ne partent plus ce mois-ci',
+        corps: 'Bonjour,\n\nL’espace {{espace}} a envoyé les {{limite}} modèles WhatsApp que la formule Solo permet ce mois-ci : '
+          + 'les envois de modèles (campagnes, relances, scénarios) sont refusés jusqu’au mois prochain. Les réponses dans '
+          + 'les 24 heures qui suivent un message du client restent possibles.\n\nPassez en Pro pour envoyer sans cette '
+          + 'limite, tout de suite.',
+        bouton: { libelle: 'Passer en Pro', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'Limit reached: your WhatsApp templates no longer go out this month',
+        corps: 'Hello,\n\nThe {{espace}} workspace has sent the {{limite}} WhatsApp templates the Solo plan allows this month: '
           + 'template sends (campaigns, follow-ups, scenarios) are refused until next month. Replies within 24 hours of a '
           + 'customer message remain possible.\n\nUpgrade to Pro to send without this limit, right away.',
         bouton: { libelle: 'Upgrade to Pro', lien: '{{lien_offre}}' },
@@ -762,6 +839,31 @@ export const CATALOGUE = [
       },
     },
   },
+  // Le Solo (spec du 2026-12-16, lot 2) : le texte de son jumeau, au nom de sa formule.
+  {
+    cle: 'limite_contacts_solo_80',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Formule Solo : 80 % des contacts',
+    quand: 'Un espace Solo atteint 80 % de sa limite de contacts, ceux qui lui ont écrit les premiers compris. Une fois à chaque franchissement.',
+    variables: { limite: LIMITE, limite_pro: LIMITE_PRO, lien_offre: LIEN_OFFRE },
+    textes: {
+      fr: {
+        sujet: 'Vous approchez de votre limite de contacts',
+        corps: 'Bonjour,\n\nL’espace {{espace}} compte 80 % des {{limite}} contacts que la formule Solo permet, ceux qui vous ont '
+          + 'écrit les premiers compris. Au-delà, il ne sera plus possible d’en créer ni d’en importer, et un nouveau client '
+          + 'qui vous écrit n’entrera pas dans Messaging Me.\n\nL’offre Pro en permet {{limite_pro}}.',
+        bouton: { libelle: 'Voir les offres', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'You are close to your contact limit',
+        corps: 'Hello,\n\nThe {{espace}} workspace has 80% of the {{limite}} contacts the Solo plan allows, including those '
+          + 'who wrote to you first. Beyond that, creating or importing contacts will no longer be possible, and a new '
+          + 'customer who writes to you will not get into Messaging Me.\n\nThe Pro plan allows {{limite_pro}}.',
+        bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
+      },
+    },
+  },
   {
     cle: 'limite_contacts_100',
     categorie: 'service',
@@ -782,6 +884,35 @@ export const CATALOGUE = [
       en: {
         sujet: 'Limit reached: your Free workspace is full',
         corps: 'Hello,\n\nThe {{espace}} workspace has reached the {{limite}} contacts the Free plan allows, including those '
+          + 'who wrote to you first: creating or importing a contact is refused, and a new customer who writes to you no '
+          + 'longer gets into Messaging Me (their message is not recorded there, and your AI agents do not reply to them).'
+          + '\n\nUpgrade to Pro to manage up to {{limite_pro}}, right away, or delete contacts you no longer need by asking '
+          + 'Claude.',
+        bouton: { libelle: 'Upgrade to Pro', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  // Le Solo (spec du 2026-12-16, lot 2) : le texte de son jumeau, au nom de sa formule.
+  {
+    cle: 'limite_contacts_solo_100',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Formule Solo : limite de contacts atteinte',
+    quand: 'Un espace Solo atteint sa limite de contacts, ceux qui lui ont écrit les premiers compris. Une fois à chaque franchissement.',
+    variables: { limite: LIMITE, limite_pro: LIMITE_PRO, lien_offre: LIEN_OFFRE },
+    textes: {
+      fr: {
+        sujet: 'Limite atteinte : votre espace Solo est plein',
+        corps: 'Bonjour,\n\nL’espace {{espace}} a atteint les {{limite}} contacts que la formule Solo permet, ceux qui vous ont '
+          + 'écrit les premiers compris : créer ou importer un contact est refusé, et un nouveau client qui vous écrit '
+          + 'n’entre plus dans Messaging Me (son message n’y est pas enregistré, et vos agents IA ne lui répondent pas).'
+          + '\n\nPassez en Pro pour en gérer jusqu’à {{limite_pro}}, tout de suite, ou supprimez des contacts dont vous '
+          + 'n’avez plus besoin, en le demandant à Claude.',
+        bouton: { libelle: 'Passer en Pro', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'Limit reached: your Solo workspace is full',
+        corps: 'Hello,\n\nThe {{espace}} workspace has reached the {{limite}} contacts the Solo plan allows, including those '
           + 'who wrote to you first: creating or importing a contact is refused, and a new customer who writes to you no '
           + 'longer gets into Messaging Me (their message is not recorded there, and your AI agents do not reply to them).'
           + '\n\nUpgrade to Pro to manage up to {{limite_pro}}, right away, or delete contacts you no longer need by asking '
@@ -820,6 +951,45 @@ export const CATALOGUE = [
       en: {
         sujet: 'Your Free workspace has too many contacts',
         corps: 'Hello,\n\nThe {{espace}} workspace has {{contacts}} contacts, for {{limite}} on the Free plan (including those who '
+          + 'wrote to you first). Delete at least {{a_supprimer}} of them to get back to the limit, and a few more to make '
+          + 'room, by asking Claude: as long as the workspace is above its limit, these deletions are not capped per day.'
+          + '\n\nAs long as the workspace is full, no contact can be created or imported, and a new customer who writes to '
+          + 'you does not get into Messaging Me (their message is not recorded there, and your AI agents do not reply to '
+          + 'them). Your current contacts write to you and receive your messages as before.\n\nUpgrade to Pro to manage up '
+          + 'to {{limite_pro}}, right away.',
+        bouton: { libelle: 'See my plan', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  // Le Solo (spec du 2026-12-16, lot 2) : le texte de son jumeau, au nom de sa formule.
+  {
+    cle: 'limite_contacts_solo_depassee',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Formule Solo : limite de contacts dépassée',
+    quand: 'Un espace Solo compte plus de contacts que sa limite, par exemple après une descente du Pro au Solo. Une fois à chaque franchissement.',
+    variables: {
+      contacts: { description: 'Les contacts que compte l’espace, ceux qui lui ont écrit les premiers compris', forme: 'texte', exemple: '3000' },
+      limite: LIMITE,
+      a_supprimer: { description: 'Les contacts à supprimer pour revenir à la limite', forme: 'texte', exemple: '2900' },
+      limite_pro: LIMITE_PRO,
+      lien_offre: LIEN_OFFRE,
+    },
+    textes: {
+      fr: {
+        sujet: 'Votre espace Solo compte trop de contacts',
+        corps: 'Bonjour,\n\nL’espace {{espace}} compte {{contacts}} contacts, pour {{limite}} dans la formule Solo (ceux qui vous ont '
+          + 'écrit les premiers compris). Supprimez-en au moins {{a_supprimer}} pour revenir à la limite, et quelques-uns de '
+          + 'plus pour faire de la place, en le demandant à Claude : tant que l’espace dépasse sa limite, ces suppressions ne '
+          + 'sont pas limitées par jour.\n\nTant que l’espace est plein, aucun contact ne peut être créé ni importé, et un '
+          + 'nouveau client qui vous écrit n’entre pas dans Messaging Me (son message n’y est pas enregistré, et vos agents IA '
+          + 'ne lui répondent pas). Vos contacts actuels vous écrivent et reçoivent vos messages comme avant.\n\nPassez en Pro '
+          + 'pour en gérer jusqu’à {{limite_pro}}, tout de suite.',
+        bouton: { libelle: 'Voir mon offre', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'Your Solo workspace has too many contacts',
+        corps: 'Hello,\n\nThe {{espace}} workspace has {{contacts}} contacts, for {{limite}} on the Solo plan (including those who '
           + 'wrote to you first). Delete at least {{a_supprimer}} of them to get back to the limit, and a few more to make '
           + 'room, by asking Claude: as long as the workspace is above its limit, these deletions are not capped per day.'
           + '\n\nAs long as the workspace is full, no contact can be created or imported, and a new customer who writes to '

@@ -14,7 +14,9 @@ describe('la console et le serveur nomment l’offre de la même façon', () => 
   });
 
   it('les offres de la grille', () => {
-    expect([...NOMS_OFFRES]).toEqual(Object.keys(grilleDesOffres()));
+    // La grille complète, Solo en vente : c'est elle que la console doit savoir nommer (sans lui, le Solo est absent).
+    expect([...NOMS_OFFRES]).toEqual(Object.keys(grilleDesOffres(true)));
+    expect(Object.keys(grilleDesOffres())).not.toContain('solo');
   });
 
   it('🔴 les limites : chaque clé que la vue du serveur montre est lue, et la grille réelle passe la validation de la console', () => {

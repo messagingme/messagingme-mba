@@ -55,10 +55,17 @@ export function AbonnementPro({ tenantId, vue }: { tenantId: string; vue: VueOff
   };
   const statut = STATUTS[a.statut];
   const vivant = a.statut !== 'termine';
+  // Le Solo (spec du 2026-12-16) partage cette carte : son nom, son prix de grille. Un Pro qui descend au Solo le dit à la
+  // place du retour en Free, et « Garder le Pro » y annule la résiliation, la descente avec elle (côté serveur).
+  const nom = a.formule === 'solo' ? 'Solo' : 'Pro';
+  const apres = a.descenteSolo
+    ? t('passe en formule Solo, sur la même carte', 'moves to Solo, on the same card')
+    : t('repasse en formule Free', 'goes back to Free');
 
   // La formule et son prix HT ; les utilisateurs payés en plus, s'il y en a, à leur prix de la même formule.
   // Le prix de l'abonné d'abord (Stripe), celui de la grille à défaut : ils diffèrent le jour où le tarif change.
-  const prixGrille = vue.prixPro ? (a.periodicite === 'an' ? vue.prixPro.anCentimes : vue.prixPro.moisCentimes) : null;
+  const grille = a.formule === 'solo' ? vue.prixSolo : vue.prixPro;
+  const prixGrille = grille ? (a.periodicite === 'an' ? grille.anCentimes : grille.moisCentimes) : null;
   const prix = tarif === undefined && vivantPro ? null : (tarif?.proHtCentimes ?? prixGrille);
   const formule = phraseFormulePro(a.periodicite, prix, t, locale === 'en' ? 'en' : 'fr');
   const achetes = vue.sieges?.achetes ?? 0;
@@ -89,10 +96,10 @@ export function AbonnementPro({ tenantId, vue }: { tenantId: string; vue: VueOff
           '\n\nYour provided WhatsApp number will then cost €3.50 excl. VAT a month, on the same card. You can also choose to give it back, further down this page.');
     const essai = a.essaiFinLe ? t(' Vous ne serez pas prélevé.', ' You will not be charged.') : t(' Rien n’est remboursé.', ' Nothing is refunded.');
     const ok = await confirmer({
-      titre: t('Résilier votre abonnement Pro', 'Cancel your Pro subscription'),
+      titre: t(`Résilier votre abonnement ${nom}`, `Cancel your ${nom} subscription`),
       message: t(
-        `Votre formule Pro reste ouverte ${quand} : vous gardez tout jusque-là.${essai} Ensuite, votre espace repasse en formule Free.${numero}\n\nVous pourrez annuler cette résiliation jusqu’à cette date.`,
-        `Your Pro plan stays open ${quand}: you keep everything until then.${essai} After that, your workspace goes back to Free.${numero}\n\nYou can cancel this cancellation until that date.`,
+        `Votre formule ${nom} reste ouverte ${quand} : vous gardez tout jusque-là.${essai} Ensuite, votre espace repasse en formule Free.${numero}\n\nVous pourrez annuler cette résiliation jusqu’à cette date.`,
+        `Your ${nom} plan stays open ${quand}: you keep everything until then.${essai} After that, your workspace goes back to Free.${numero}\n\nYou can cancel this cancellation until that date.`,
       ),
       confirmer: t('Résilier', 'Cancel subscription'),
     });
@@ -154,7 +161,7 @@ export function AbonnementPro({ tenantId, vue }: { tenantId: string; vue: VueOff
     <section className="rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-abonnement-pro" data-statut={a.statut}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-sm font-semibold text-ink-900">
-          {vivant ? t('Votre abonnement Pro', 'Your Pro subscription') : t('Votre ancien abonnement Pro', 'Your former Pro subscription')}
+          {vivant ? t(`Votre abonnement ${nom}`, `Your ${nom} subscription`) : t(`Votre ancien abonnement ${nom}`, `Your former ${nom} subscription`)}
         </h2>
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statut.classes}`} data-testid="offre-abonnement-statut">{statut.libelle}</span>
       </div>
@@ -170,14 +177,17 @@ export function AbonnementPro({ tenantId, vue }: { tenantId: string; vue: VueOff
 
       {a.statut === 'en_retard' && (
         <p className="mt-3 text-sm text-danger" data-testid="offre-abonnement-retard">
-          {t('Le dernier paiement n’est pas passé. Stripe va retenter le prélèvement : mettez à jour votre carte bancaire pour garder la formule Pro.',
-            'The last payment did not go through. Stripe retries: update your card to keep Pro.')}
+          {t(`Le dernier paiement n’est pas passé. Stripe va retenter le prélèvement : mettez à jour votre carte bancaire pour garder la formule ${nom}.`,
+            `The last payment did not go through. Stripe retries: update your card to keep ${nom}.`)}
         </p>
       )}
       {a.statut === 'resiliation_programmee' && a.finPrevueLe && (
         <p className="mt-3 text-sm text-ink-700" data-testid="offre-abonnement-resilie">
-          {t(`Votre formule Pro reste ouverte jusqu’au ${date(a.finPrevueLe)}, puis votre espace repasse en formule Free. Vous pouvez encore annuler la résiliation.`,
-            `Your Pro plan stays open until ${date(a.finPrevueLe)}, then your workspace goes back to Free. You can still cancel the cancellation.`)}
+          {a.descenteSolo
+            ? t(`Votre formule Pro reste ouverte jusqu’au ${date(a.finPrevueLe)}, puis votre espace ${apres}. Vous pouvez encore garder le Pro.`,
+              `Your Pro plan stays open until ${date(a.finPrevueLe)}, then your workspace ${apres}. You can still keep Pro.`)
+            : t(`Votre formule ${nom} reste ouverte jusqu’au ${date(a.finPrevueLe)}, puis votre espace ${apres}. Vous pouvez encore annuler la résiliation.`,
+              `Your ${nom} plan stays open until ${date(a.finPrevueLe)}, then your workspace ${apres}. You can still cancel the cancellation.`)}
         </p>
       )}
       {a.statut === 'essai' && a.essaiFinLe && (
@@ -225,7 +235,7 @@ export function AbonnementPro({ tenantId, vue }: { tenantId: string; vue: VueOff
             </Bouton>
           ) : (
             <Bouton onClick={() => void changer(false)} enCours={geste === 'reprendre'} disabled={geste !== null} data-testid="offre-reprendre">
-              {t('Annuler la résiliation', 'Keep my subscription')}
+              {a.descenteSolo ? t('Garder le Pro', 'Keep Pro') : t('Annuler la résiliation', 'Keep my subscription')}
             </Bouton>
           )}
           <Bouton variante={a.statut === 'en_retard' ? 'principal' : 'secondaire'} onClick={() => void carte()} enCours={geste === 'carte'} disabled={geste !== null} data-testid="offre-portail">

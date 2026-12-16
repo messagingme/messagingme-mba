@@ -106,8 +106,8 @@ describe('la conservation du Solo', () => {
 });
 
 describe('les alertes de limites', () => {
-  it('🟡 le Solo n’a rien à surveiller tant que ses textes ne sont pas écrits (lot 1b)', () => {
-    expect(limitesAlertables('solo', DROITS.solo.limites)).toEqual({ modelesMois: null, contacts: null, offre: 'free' });
+  it('🔴 le Solo surveille ses modèles du mois et ses contacts, sous ses propres textes (lot 2)', () => {
+    expect(limitesAlertables('solo', DROITS.solo.limites)).toEqual({ modelesMois: 1000, contacts: 250, offre: 'solo' });
   });
 });
 

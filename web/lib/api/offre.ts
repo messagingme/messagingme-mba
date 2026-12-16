@@ -21,8 +21,12 @@ export async function lireOffre(tenantId: string): Promise<VueOffre | null> {
  * Ouvre le paiement du Pro (lot 6, B1) et rend l'adresse de Stripe où la console redirige ; `portail: true` pour un espace
  * déjà Pro (l'adresse est alors celle du portail). Le corps ne porte que la périodicité, jamais un prix.
  */
-export function payerPro(tenantId: string, periodicite: 'mois' | 'an'): Promise<{ url: string; portail: boolean }> {
-  return request(`/tenants/${tenantId}/offre/paiement`, { method: 'POST', body: JSON.stringify({ periodicite }) });
+export function payerPro(
+  tenantId: string, periodicite: 'mois' | 'an', formule: 'pro' | 'solo' = 'pro',
+): Promise<{ url: string; portail: boolean; montee?: { enAttente: boolean }; descenteLe?: string }> {
+  // La formule (spec Solo) : `pro` n'est pas envoyée, pour qu'une API d'avant le Solo (corps strict) l'accepte encore.
+  const corps = formule === 'pro' ? { periodicite } : { periodicite, formule };
+  return request(`/tenants/${tenantId}/offre/paiement`, { method: 'POST', body: JSON.stringify(corps) });
 }
 
 /** Le portail de Stripe de l'espace : carte, factures, passage du mensuel à l'annuel, résiliation. */

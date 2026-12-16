@@ -257,6 +257,38 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
     expect(await conditions()).toEqual({ openBar: false, commissionPct: 5 });
   });
 
+  it('🔴 lot 2 du Solo : le numéro fourni ne suit que le Pro (suite, annonce, « rendre ») ; un Solo, payé à part, n’en a pas', async () => {
+    const store = new PgAbonnementsOffreStore(pool);
+    const fin = new Date('2099-01-01T00:00:00Z');
+    const numeros: string[] = [];
+    const avecNumero = async (nom: string, abonnementId: string, formule: 'pro' | 'solo'): Promise<string> => {
+      const t = await espace(nom);
+      await pro(t, abonnementId, null);
+      await pool.query('update abonnements_offre set formule = $2, fin_prevue_le = $3 where stripe_subscription_id = $1', [abonnementId, formule, fin]);
+      const numero = `3398${String(Date.now()).slice(-6)}${numeros.length}`;
+      numeros.push(numero);
+      await pool.query(
+        `insert into numeros_fournis (numero, didww_did_id, statut, tenant_id, attribue_le) values ($1, $2, 'attribue', $3, now())`,
+        [numero, `did-itest-${numero}`, t],
+      );
+      return t;
+    };
+    try {
+      const p = await avecNumero('itest-offre-suite-pro', 'sub_itestsuitepro', 'pro');
+      const s = await avecNumero('itest-offre-suite-solo', 'sub_itestsuitesolo', 'solo');
+      expect(await store.suiteDuNumero(p)).toEqual({ finPrevueLe: fin, rendreNumero: false });
+      expect(await store.suiteDuNumero(s)).toBeNull();
+      const annonces = (await store.aAnnoncer()).map((a) => a.abonnementId);
+      expect(annonces).toContain('sub_itestsuitepro');
+      expect(annonces).not.toContain('sub_itestsuitesolo');
+      expect(await store.rendreLeNumero(p, true)).toBe(true);
+      expect(await store.rendreLeNumero(s, true)).toBe(false);
+      expect((await pool.query('select rendre_numero from abonnements_offre where stripe_subscription_id = $1', ['sub_itestsuitesolo'])).rows[0]).toEqual({ rendre_numero: false });
+    } finally {
+      await pool.query('delete from numeros_fournis where numero = any($1::text[])', [numeros]);
+    }
+  });
+
   it('🔴 les alertes de /ops : un Pro payé vivant, un numéro payé à part, un numéro fourni que plus rien ne couvrirait', async () => {
     const t = await espace('itest-offre-alertes');
     expect(await offres.alertes(t)).toEqual({

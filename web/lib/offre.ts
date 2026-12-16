@@ -21,7 +21,8 @@ export type FonctionOffre = (typeof FONCTIONS_OFFRE)[number];
  * API d'avant ce renommage rend encore `base` : `lireVueOffre` le ramène à `free` (`NOM_D_AVANT`). Le Business (spec du
  * 2026-10-27) manque à la grille d'une API d'avant lui : sa ligne est alors absente (`GrilleOffre`), jamais illisible.
  */
-export const NOMS_OFFRES = ['free', 'pro', 'business', 'entreprise'] as const;
+// Le Solo (spec du 2026-12-16) entre la Free et le Pro ; sa colonne manque à la grille tant qu'il n'est pas en vente.
+export const NOMS_OFFRES = ['free', 'solo', 'pro', 'business', 'entreprise'] as const;
 export type NomOffre = (typeof NOMS_OFFRES)[number];
 
 /** Les clés des limites (`Limites`, `src/offres/offres.ts`). `null` = sans limite. */
@@ -61,7 +62,7 @@ export interface LigneOffre {
 }
 
 /** La grille : le Business y manque sur une API d'avant lui (la console est publiée avant l'API). */
-export type GrilleOffre = Record<Exclude<NomOffre, 'business'>, LigneOffre> & { business?: LigneOffre };
+export type GrilleOffre = Record<Exclude<NomOffre, 'business' | 'solo'>, LigneOffre> & { business?: LigneOffre; solo?: LigneOffre };
 
 export interface UsageOffre {
   envoisModelesMois: number | null;
@@ -83,6 +84,11 @@ export interface VueOffre {
   grille: GrilleOffre;
   /** Les prix HT du Pro, en centimes (lot 6, B1). `null` : une API plus ancienne qui ne les porte pas encore. */
   prixPro: { moisCentimes: number; anCentimes: number } | null;
+  /**
+   * Les prix HT du Solo, en centimes (spec du 2026-12-16). `null` tant qu'il n'est pas en vente (ses prix Stripe vides), ou
+   * sur une API d'avant lui : la page ne le propose alors nulle part.
+   */
+  prixSolo: { moisCentimes: number; anCentimes: number } | null;
   /**
    * La suite du numéro fourni que le Pro annonce (lot 6, B2b) : la fin prévue du Pro (ISO, `null` sans fin) et le choix de
    * le rendre. `null` sans Pro vivant, sans numéro fourni, ou sur une API plus ancienne.
@@ -138,6 +144,10 @@ export interface AbonnementPro {
   essaiFinLe: string | null;
   finiLe: string | null;
   finRaison: 'resiliation' | 'impaye' | null;
+  /** La formule de l'abonnement (spec Solo) ; `pro` sur une API d'avant le Solo. */
+  formule: 'pro' | 'solo';
+  /** La descente en Solo programmée (lot 1b) : le Pro est résilié à `finPrevueLe`, puis un Solo part sur sa carte. */
+  descenteSolo: boolean;
 }
 
 type Objet = Record<string, unknown>;
@@ -186,8 +196,9 @@ export function lireVueOffre(brut: unknown): VueOffre | null {
   if (!estObjet(g)) return null;
   const grille: Partial<Record<NomOffre, LigneOffre>> = {};
   for (const o of NOMS_OFFRES) {
-    // Une API d'avant le Business n'a pas sa ligne : elle reste absente, la vue reste lisible (`GrilleOffre`).
-    if (o === 'business' && g.business === undefined) continue;
+    // Une API d'avant le Business n'a pas sa ligne : elle reste absente, la vue reste lisible (`GrilleOffre`). Le Solo de
+    // même, absent tant qu'il n'est pas en vente.
+    if ((o === 'business' || o === 'solo') && g[o] === undefined) continue;
     const ligne = o === 'free' && g.free === undefined ? g[NOM_D_AVANT] : g[o];
     if (!estObjet(ligne)) return null;
     const f = lireFonctions(ligne.fonctions);
@@ -211,6 +222,7 @@ export function lireVueOffre(brut: unknown): VueOffre | null {
     contactsEnTrop: entier(brut.contactsEnTrop) ? brut.contactsEnTrop : 0,
     grille: grille as VueOffre['grille'],
     prixPro: lirePrixPro(brut.prixPro),
+    prixSolo: lirePrixPro(brut.prixSolo),
     suiteDuNumero: lireSuiteDuNumero(brut.suiteDuNumero),
     essai: lireEssai(brut.essai),
     sieges: lireSieges(brut.sieges),
@@ -239,6 +251,7 @@ function lireAbonnement(v: unknown): VueOffre['abonnement'] {
     statut: v.statut as StatutAbonnementPro, periodicite: v.periodicite, debutLe: v.debutLe,
     prochaineEcheanceLe: v.prochaineEcheanceLe as string | null, finPrevueLe: v.finPrevueLe as string | null,
     essaiFinLe: v.essaiFinLe as string | null, finiLe: v.finiLe as string | null, finRaison: v.finRaison,
+    formule: v.formule === 'solo' ? 'solo' : 'pro', descenteSolo: v.descenteSolo === true,
   };
 }
 
@@ -359,7 +372,8 @@ export function raisonAttenteOption(
 
 /** Le nom de l'offre, tel que l'écran le montre. */
 export function nomDeLOffre(o: NomOffre, t: (fr: string, en: string) => string): string {
-  return o === 'free' ? t('Free', 'Free') : o === 'pro' ? t('Pro', 'Pro') : o === 'business' ? t('Business', 'Business') : t('Entreprise', 'Enterprise');
+  return o === 'free' ? t('Free', 'Free') : o === 'solo' ? t('Solo', 'Solo') : o === 'pro' ? t('Pro', 'Pro')
+    : o === 'business' ? t('Business', 'Business') : t('Entreprise', 'Enterprise');
 }
 
 /** Ce que la fonction ouvre, tel que l'écran le montre (la grille de `/offre`, la raison d'un menu grisé). */

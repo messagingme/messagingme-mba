@@ -189,6 +189,11 @@ export function creerPaiementRefuse(d: {
         });
       } else {
         const effective = await offreLue(p.tenantId);
+        // Le Solo (lot 2) : son propre texte, sans variante d'option (il n'a jamais la Ligne de crédit).
+        if (effective === 'solo') {
+          await d.emettre({ cle: 'paiement_refuse_solo', tenantId: p.tenantId, occasion: `facture:${p.factureId}`, a: 'admins', valeurs: { lien_offre: d.pageOffre } });
+          return;
+        }
         if (effective !== null && effective !== 'pro') {
           journaliser('info', 'paiement_refuse_pro_hors_pro', { tenantId: p.tenantId, facture: p.factureId, offre: effective });
           return;
@@ -292,7 +297,7 @@ export interface DepsLimites {
 export interface LimitesAlertables {
   modelesMois: number | null;
   contacts: number | null;
-  offre: 'free' | 'pro' | 'business' | 'entreprise' | null;
+  offre: 'free' | 'solo' | 'pro' | 'business' | 'entreprise' | null;
 }
 
 /**
@@ -307,10 +312,9 @@ export function limitesAlertables(
   offre: Offre, l: { envoisModelesMois: number | null; contacts: number | null },
 ): LimitesAlertables {
   if (offre === 'base') return { modelesMois: l.envoisModelesMois, contacts: l.contacts, offre: 'free' };
-  // 🟡 Le Solo (spec du 2026-12-16) n'a pas encore ses textes : ceux de la Free disent « l'offre Free », ceux du Pro
-  // proposent un pack qu'il n'achète pas. Rien à surveiller pour lui jusqu'au lot 1b du plan `2026-12-16-offre-solo`, qui
-  // les écrit ; le Solo n'est pas en vente avant (lot 3).
-  if (offre === 'solo') return { modelesMois: null, contacts: null, offre: 'free' };
+  // Le Solo (lot 2) : les seuils de la Free (modèles du mois, contacts, « dépassée »), avec ses propres textes, qui
+  // proposent le Pro.
+  if (offre === 'solo') return { modelesMois: l.envoisModelesMois, contacts: l.contacts, offre: 'solo' };
   return { modelesMois: null, contacts: l.contacts, offre: offre === 'pro' || offre === 'business' ? offre : 'entreprise' };
 }
 
@@ -377,14 +381,17 @@ function emissionContacts(tenantId: string, offre: LimitesAlertables['offre'], s
     };
   }
   const limitePro = String(DROITS.pro.limites.contacts ?? '');
+  // Le Solo (lot 2) suit la famille de la Free, sous ses propres clés.
+  const solo = offre === 'solo';
   if (seuil === SEUIL_DEPASSEE) {
     return {
-      cle: 'limite_contacts_depassee', tenantId, occasion, a: 'admins',
+      cle: solo ? 'limite_contacts_solo_depassee' : 'limite_contacts_depassee', tenantId, occasion, a: 'admins',
       valeurs: { contacts: String(fiches), limite: String(limite), a_supprimer: String(fiches - limite), limite_pro: limitePro, lien_offre: pageOffre },
     };
   }
   return {
-    cle: seuil === 100 ? 'limite_contacts_100' : 'limite_contacts_80', tenantId, occasion, a: 'admins',
+    cle: solo ? (seuil === 100 ? 'limite_contacts_solo_100' : 'limite_contacts_solo_80') : seuil === 100 ? 'limite_contacts_100' : 'limite_contacts_80',
+    tenantId, occasion, a: 'admins',
     valeurs: { limite: String(limite), limite_pro: limitePro, lien_offre: pageOffre },
   };
 }
@@ -401,7 +408,7 @@ export async function balayerLimites(d: DepsLimites): Promise<number> {
         const pct = faits === null ? undefined : SEUILS_LIMITES.find((s) => seuilAtteint(faits, l.modelesMois!, s));
         if (pct !== undefined) {
           await d.emettre({
-            cle: `limite_modeles_${pct}` as const, tenantId, occasion: `mois:${mois}`, a: 'admins',
+            cle: l.offre === 'solo' ? `limite_modeles_solo_${pct}` as const : `limite_modeles_${pct}` as const, tenantId, occasion: `mois:${mois}`, a: 'admins',
             valeurs: { limite: String(l.modelesMois), lien_offre: d.pageOffre },
           });
           n += 1;
