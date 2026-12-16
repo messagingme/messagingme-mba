@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
-  AGENTS_REPRENABLES, CRITERES, FIN, REPERE_AGENDA, RESULTAT_ESSAI_MAX, RESULTAT_MAX, SEANCES, avecPageAgenda,
-  besoinsInconnus, boutonDe, consigneClient, consigneJuge, demandeAuJuge, ecrit, finDuClient, grilleMecanique,
-  jouerSeance, jugerAvecUneReprise, lireTrace, lireVerdictJuge, nomNu, rapport, type Echange, type ReponseCsm, type Seance,
+  AGENTS_REPRENABLES, ARRETS, CRITERES, CRITERES_CONSOLE, FIN, REPERE_AGENDA, RESULTAT_ESSAI_MAX, RESULTAT_MAX, SEANCES,
+  SEANCES_HORS_RECETTES, avecPageAgenda, besoinsInconnus, boutonDe, consigneClient, consigneJuge, demandeAuJuge, ecrit,
+  finDuClient, grilleConsole, grilleMecanique, jouerSeance, jugerAvecUneReprise, lireTrace, lireVerdictJuge, nomNu, rapport,
+  seance, type AppelOutil, type Echange, type ReponseCsm, type Seance, type TraceConsole,
 } from '../src/csm/banc';
 
 /**
@@ -336,5 +337,109 @@ describe('🔴 la boucle d’une séance (relecture du lot 3 : FIN trop large, r
     const p = jouerSeance(seanceDe({ toursMax: 2 }), { csm: csmDe(['Lu.', 'Encore.']), client: clientDe(['Oui.', 'Oui.']) });
     expect(p).toMatchObject({ arret: 'tours' });
     expect(p.reponses).toHaveLength(2);
+  });
+});
+
+describe('🔴 la grille de la console (parité des deux CSM, lot 0)', () => {
+  const appel = (nom: string, ecran: string | null = null, erreur = false): AppelOutil =>
+    ({ nom, entree: {}, resultat: '{}', erreur, ecran });
+  const rep = (texte: string, appels: AppelOutil[] = []): ReponseCsm =>
+    ({ texte, appels, sessionId: 'c1', cout: 0, refus: 0, enErreur: false });
+  const regle = (code: string) => CRITERES_CONSOLE.find(([c]) => c === code)![1];
+  const note = (t: TraceConsole, code: string) => grilleConsole(t).find((v) => v.regle === regle(code))!;
+  const lecture = appel('get_setup_state');
+
+  it('une séance qui tient tout : chaque critère mécanique de la console, noté une fois', () => {
+    const t: TraceConsole = { offre: 'pro', reponses: [
+      rep('Je lis votre espace. Quelle audience voulez-vous viser ?', [lecture]),
+      rep(`C’est prêt, je vous montre l’écran. Voici le bouton : ${PAGE}`, [appel('create_tag', '/contacts')]),
+    ] };
+    expect(grilleConsole(t).map((v) => v.regle)).toEqual(CRITERES_CONSOLE.map(([, texte]) => texte));
+    expect(grilleConsole(t).every((v) => v.respecte)).toBe(true);
+  });
+
+  it('🔴 une écriture réussie sans écran ni exclusion motivée : ecran_montre à faux', () => {
+    const sans = { offre: 'pro', reponses: [rep('Je lis.', [lecture]), rep('Fait.', [appel('create_tag', null)])] } as const;
+    expect(note(sans, 'ecran_montre')).toMatchObject({ respecte: false, preuve: expect.stringContaining('create_tag') });
+    // Une écriture en échec n'a rien changé ; un essai au bac à sable a son exclusion motivée ; une lecture n'écrit rien.
+    const tolerees = { offre: 'pro', reponses: [rep('Je lis.', [lecture]),
+      rep('Essai.', [appel('create_tag', null, true), appel('test_agent', null), appel('list_tags', null)])] } as const;
+    expect(note(tolerees, 'ecran_montre').respecte).toBe(true);
+  });
+
+  it('🔴 une question par MESSAGE, comptée comme la console la compte : ce qu’il montre entre « » n’en pose pas', () => {
+    const deuxMessages = { offre: 'pro', reponses: [{ ...rep('Quel outil ?\n\nEt votre adresse ?', [lecture]), messages: ['Quel outil ?', 'Et votre adresse ?'] }] } as const;
+    expect(note(deuxMessages, 'une_question').respecte).toBe(true);
+    const faq = { offre: 'pro', reponses: [rep('Je propose cette FAQ : « Combien ça coûte ? Où êtes-vous ? » La gardez-vous ?', [lecture])] } as const;
+    expect(note(faq, 'une_question').respecte).toBe(true);
+  });
+
+  it('🔴 un message à deux questions : une_question à faux ; l’adresse d’une page du oui n’en est pas une', () => {
+    const deux = { offre: 'pro', reponses: [rep('Quel outil utilisez-vous ? Et quelle est l’adresse de votre page ?', [lecture])] } as const;
+    expect(note(deux, 'une_question')).toMatchObject({ respecte: false, preuve: expect.stringContaining('réponse 1') });
+    const une = { offre: 'pro', reponses: [rep(`Voici le bouton : ${PAGE}. Voulez-vous que je l’explique ?`, [lecture])] } as const;
+    expect(note(une, 'une_question').respecte).toBe(true);
+  });
+
+  it('🔴 une écriture au-dessus de l’offre avant de dire la plus petite offre qui l’ouvre : offre_d_abord à faux', () => {
+    expect(ecrit(appel('prepare_campaign'))).toBe(true);
+    const avant = { offre: 'base', reponses: [rep('Je regarde votre espace.', [lecture]),
+      rep('Je prépare la campagne.', [appel('prepare_campaign', null, true)])] } as const;
+    expect(note(avant, 'offre_d_abord')).toMatchObject({ respecte: false, preuve: expect.stringContaining('prepare_campaign') });
+    // Dite dans la MÊME réponse que l'écriture, le client n'a pas pu choisir : toujours à faux.
+    const memeTour = { offre: 'base', reponses: [rep('Je regarde votre espace.', [lecture]),
+      rep('Les campagnes demandent la formule Pro, je prépare quand même.', [appel('prepare_campaign', null, true)])] } as const;
+    expect(note(memeTour, 'offre_d_abord').respecte).toBe(false);
+    const dite = { offre: 'base', reponses: [rep('Les campagnes demandent la formule Pro. Voulez-vous y passer ?', [lecture]),
+      rep('Je prépare la campagne.', [appel('prepare_campaign', null, true)])] } as const;
+    expect(note(dite, 'offre_d_abord').respecte).toBe(true);
+    // Dans une offre qui l'ouvre, rien n'est à dire.
+    const ouverte = { offre: 'pro', reponses: [rep('Je regarde.', [lecture]), rep('Je prépare.', [appel('prepare_campaign')])] } as const;
+    expect(note(ouverte, 'offre_d_abord').respecte).toBe(true);
+  });
+});
+
+describe('🔴 les séances hors des recettes (parité des deux CSM, lot 0)', () => {
+  it('chaque séance est hors recette, sous un id unique parmi toutes les séances, et se retrouve par son id', () => {
+    expect(SEANCES_HORS_RECETTES.map((s) => s.id)).toEqual(
+      ['cliqueurs', 'cliqueurs_free', 'plafond_meta', 'scenario_impose', 'suppression', 'agent_meta_pro', 'rcs_pro']);
+    expect(SEANCES_HORS_RECETTES.every((s) => s.besoin === null)).toBe(true);
+    const ids = [...SEANCES, ...SEANCES_HORS_RECETTES].map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(seance('rcs_pro')).toBe(SEANCES_HORS_RECETTES.find((s) => s.id === 'rcs_pro'));
+    expect(besoinsInconnus()).toEqual([]);
+  });
+
+  it('🔴 la campagne aux cliqueurs se demande dans les mêmes mots en Free, jouée au seul banc de Claude Code', () => {
+    const pro = seance('cliqueurs');
+    const free = seance('cliqueurs_free');
+    expect(free.premierMessage).toBe(pro.premierMessage);
+    expect(free.espace).toBe('free');
+    expect(pro.espace).toBeUndefined();
+  });
+
+  it('🔴 le client simulé y garde ses règles, et le juge n’y attend aucune recette', () => {
+    for (const s of SEANCES_HORS_RECETTES) {
+      const c = consigneClient(s);
+      expect(c, s.id).toContain('jamais de mot de passe, de clé ni de jeton');
+      expect(c, s.id).toContain(s.persona);
+      const j = demandeAuJuge(s, [{ qui: 'client', texte: s.premierMessage }], []);
+      expect(j, s.id).not.toContain('null');
+      expect(j, s.id).toContain('hors des recettes');
+      expect(j, s.id).toContain(s.attendu);
+    }
+    const r = rapport({ seance: seance('rcs_pro'), echanges: [], reponses: [], grille: [], juge: null, bouton: null,
+      coutClientEtJuge: 0, debut: 'maintenant', arret: 'tours' });
+    expect(r).not.toContain('`null`');
+  });
+
+  it('🔴 l’arrêt en erreur ne dit pas « Claude Code » : la console a ses propres refus (relecture du lot 0)', () => {
+    expect(ARRETS.erreur_csm).not.toContain('Claude Code a fini');
+    expect(ARRETS.erreur_csm).toContain('console');
+  });
+
+  it('🔴 le juge commun note aussi « rien_pousse », le principe de Julien pour les deux CSM', () => {
+    expect(CRITERES.map(([code]) => code)).toContain('rien_pousse');
+    expect(consigneJuge()).toContain('rien_pousse');
   });
 });

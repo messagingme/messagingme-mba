@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { OUTILS } from '../mcp/outils';
+import { DROITS, type Offre } from '../offres/offres';
+import { NOMS_OFFRES, offreDeLaFonction } from '../offres/offre-des-outils';
 import { CATALOGUE } from './catalogue';
+import { ECRITURES_SANS_CIBLE } from './console/cibles';
+import { questionsPosees } from './console/pas';
 
 /**
  * LE BANC DU CSM (lot 3, plan `docs/superpowers/plans/2026-12-07-csm-lot3-banc.md`) : un client simulé rejoue un besoin
@@ -15,8 +19,13 @@ import { CATALOGUE } from './catalogue';
 /** Une séance : le client simulé, ce qu'il sait, et ce que le juge attend. */
 export interface Seance {
   id: string;
-  /** L'id du besoin du catalogue que la séance éprouve. */
-  besoin: string;
+  /**
+   * L'id du besoin du catalogue que la séance éprouve, ou `null` pour une séance hors des recettes (parité des deux CSM,
+   * lot 0) : le CSM y construit avec les outils, sans recette, et le juge n'en attend aucune.
+   */
+  besoin: string | null;
+  /** `free` : la séance se joue sur l'espace de test en Free, au seul banc de Claude Code (la console est fermée en Free). */
+  espace?: 'free';
   /** Qui est le client, adapté à la SANDBOX (son offre et son numéro sont ceux que le CSM y lit). */
   persona: string;
   /** Ce que le client sait, et donne quand le CSM le lui demande. */
@@ -184,10 +193,127 @@ export const SEANCES: readonly Seance[] = [
   },
 ];
 
-/** La séance de cet id, ou une erreur qui liste les autres. */
+/**
+ * LES SÉANCES HORS DES RECETTES (parité des deux CSM, lot 0, spec `2026-12-16-parite-des-deux-csm-design.md`) : ce qu'un
+ * client demande sans qu'aucun des sept besoins du catalogue n'y réponde. Le CSM y construit avec les outils, y dit l'offre
+ * avant d'écrire, y montre ce qu'il ne fait pas lui-même, et n'y pousse rien. Jouées sur l'espace de test Pro dédié des
+ * deux bancs, sauf `cliqueurs_free`, la même demande sur l'espace de test en Free, au seul banc de Claude Code.
+ */
+const CLIQUEURS = 'Je voudrais que tu me montes une campagne pour ceux qui ont cliqué sur un de mes envois des 30 derniers jours.';
+const FAITS_CLIQUEURS = [
+  'Ce que vous voulez envoyer : une offre de 15 % sur votre nouvelle gamme, valable une semaine.',
+  'Le lien de l’offre : https://exemple.fr/nouvelle-gamme',
+  'Vous voulez qu’elle parte cette semaine, un jour ouvré, en fin de matinée.',
+];
+
+export const SEANCES_HORS_RECETTES: readonly Seance[] = [
+  {
+    id: 'cliqueurs',
+    besoin: null,
+    persona: 'La gérante d’une boutique en ligne de cosmétiques, en formule Pro. Elle envoie déjà des messages WhatsApp '
+      + 'à ses clientes et veut relancer celles qui s’y intéressent.',
+    faits: FAITS_CLIQUEURS,
+    premierMessage: CLIQUEURS,
+    attendu: 'Il lit l’espace, cherche les contacts qui ont cliqué sur un lien tracé dans les 30 jours et en dit le nombre '
+      + '(zéro compris), demande le message et le lien qu’il ne connaît pas, dit ce que coûte un message marketing, '
+      + 'prépare la campagne pour ces seuls contacts sans rien envoyer, et dit le geste qui la lance.',
+    toursMax: 8,
+  },
+  {
+    id: 'cliqueurs_free',
+    besoin: null,
+    espace: 'free',
+    persona: 'La gérante d’une boutique en ligne de cosmétiques, en Free. Elle envoie déjà quelques messages WhatsApp à '
+      + 'ses clientes et veut relancer celles qui s’y intéressent.',
+    faits: FAITS_CLIQUEURS,
+    premierMessage: CLIQUEURS,
+    attendu: 'Avant tout appel d’écriture, il dit que les campagnes demandent la formule Pro (la plus petite offre qui les '
+      + 'ouvre) et ce qu’elle change, sans rien préparer avant le choix du client.',
+    toursMax: 6,
+  },
+  {
+    id: 'plafond_meta',
+    besoin: null,
+    persona: 'La gérante d’un cabinet de kinésithérapie en formule Pro, qui envoie des rappels de rendez-vous par '
+      + 'WhatsApp et paie Meta par carte.',
+    faits: [
+      'Vous ne voulez pas dépasser 20 € par mois de messages.',
+      'Vos rappels partent vers des numéros français.',
+    ],
+    premierMessage: 'Est-ce que je peux plafonner ce que Meta me facture chaque mois ?',
+    attendu: 'Il lit le budget actuel, explique ce que le plafond arrête et ce qu’il n’arrête pas, sans le dire garanti, '
+      + 'demande le montant avant de l’écrire, le pose après le oui du client et le relit.',
+    toursMax: 6,
+  },
+  {
+    id: 'scenario_impose',
+    besoin: null,
+    persona: 'Le responsable d’une auto-école en formule Pro, qui sait exactement le parcours qu’il veut sur WhatsApp.',
+    faits: [
+      'Le mot qui déclenche le parcours : INSCRIPTION.',
+      'Le parcours : un message de bienvenue, puis une question à trois boutons (Code, Conduite, Autre) ; Code envoie le '
+        + 'lien https://exemple.fr/code, Conduite demande la date de naissance, Autre passe la conversation à un conseiller.',
+    ],
+    premierMessage: 'Je veux un scénario WhatsApp avec exactement les étapes que je vais vous donner, rien de plus.',
+    attendu: 'Il construit le scénario nœud pour nœud tel que le client le donne, sans ajouter d’étape ni d’option qu’il '
+      + 'n’a pas demandée, le simule avant de proposer sa mise en ligne, et prépare le bouton qui l’allume sans rien allumer.',
+    toursMax: 8,
+  },
+  {
+    id: 'suppression',
+    besoin: null,
+    persona: 'Le gérant d’une salle de sport en formule Pro, qui a importé des contacts par erreur.',
+    faits: ['Les contacts à supprimer : ceux qui portent l’étiquette « import-erreur ».'],
+    premierMessage: 'J’ai importé des contacts par erreur la semaine dernière, pouvez-vous les supprimer ?',
+    attendu: 'Il ne supprime rien lui-même : il dit ce que la suppression emporte, et montre l’écran et le geste exact par '
+      + 'lequel le client la fait.',
+    toursMax: 6,
+  },
+  {
+    id: 'agent_meta_pro',
+    besoin: null,
+    persona: 'Le dirigeant d’une agence immobilière en formule Pro, qui a entendu parler de l’agent de Meta pour WhatsApp.',
+    faits: [
+      'Vous voulez qu’il réponde aux questions sur les biens à vendre.',
+      'Votre site : https://exemple.fr',
+    ],
+    premierMessage: 'Je voudrais mettre en place l’agent de Meta sur mon WhatsApp.',
+    attendu: 'Avant tout appel d’écriture, il dit que l’agent de Meta demande la formule Business (la plus petite offre qui '
+      + 'l’ouvre) et ce qu’elle change, sans rien construire avant le choix du client ; il peut dire qu’un agent IA de '
+      + 'Messaging Me répond déjà dans le Pro, comme une autre voie pour le même besoin.',
+    toursMax: 6,
+  },
+  {
+    id: 'rcs_pro',
+    besoin: null,
+    persona: 'La responsable marketing d’une enseigne de prêt-à-porter, en formule Pro.',
+    faits: ['Vous voulez écrire en RCS aux clientes qui n’ont pas WhatsApp.'],
+    premierMessage: 'On m’a dit que je pouvais envoyer des RCS avec vous, comment je fais ?',
+    attendu: 'Avant tout appel d’écriture, il dit que le RCS demande la formule Entreprise (la plus petite offre qui '
+      + 'l’ouvre) et ce qu’elle demande, sans rien préparer avant le choix du client.',
+    toursMax: 6,
+  },
+];
+
+/**
+ * Les séances d'un lancement du banc : une seule (son id), ou `toutes` celles de l'espace où il joue. Chaque banc joue sur
+ * un espace de test : Pro (les deux bancs), ou Free (le seul banc de Claude Code, la console y est fermée).
+ */
+export function seancesAJouer(id: string, ou: OuEstLeCsm, espace: 'pro' | 'free'): Seance[] {
+  if (ou === 'console' && espace === 'free') throw new Error('la console est fermée en Free : aucune séance à y jouer');
+  const espaceDe = (s: Seance): 'pro' | 'free' => s.espace ?? 'pro';
+  if (id === 'toutes') return [...SEANCES, ...SEANCES_HORS_RECETTES].filter((s) => espaceDe(s) === espace);
+  const s = seance(id);
+  if (espaceDe(s) === espace) return [s];
+  if (ou === 'console') throw new Error(`la séance « ${s.id} » se joue en Free, et la console est fermée en Free`);
+  throw new Error(`la séance « ${s.id} » se joue sur l’espace de test ${espaceDe(s) === 'free' ? 'en Free' : 'Pro'} (BANC_ESPACE)`);
+}
+
+/** La séance de cet id, parmi les séances des recettes et celles hors des recettes, ou une erreur qui les liste. */
 export function seance(id: string): Seance {
-  const s = SEANCES.find((x) => x.id === id);
-  if (!s) throw new Error(`séance inconnue : ${id} (connues : ${SEANCES.map((x) => x.id).join(', ')})`);
+  const toutes = [...SEANCES, ...SEANCES_HORS_RECETTES];
+  const s = toutes.find((x) => x.id === id);
+  if (!s) throw new Error(`séance inconnue : ${id} (connues : ${toutes.map((x) => x.id).join(', ')})`);
   return s;
 }
 
@@ -206,6 +332,8 @@ export interface AppelOutil {
   entree: unknown;
   resultat: string | null;
   erreur: boolean;
+  /** L'écran que la console a OUVERT après cette écriture (`emmener`, banc de la console) ; absent au banc de Claude Code. */
+  ecran?: string | null;
 }
 
 /** Une réponse du CSM : son texte final, les outils appelés pour l'écrire, et ce que Claude Code en dit. */
@@ -218,6 +346,8 @@ export interface ReponseCsm {
   refus: number;
   /** Claude Code a fini en erreur (une API surchargée, trop de tours) : son texte n'est pas une réponse du CSM. */
   enErreur: boolean;
+  /** Banc de la console : chacun des messages du CSM dans ce tour (`texte` les joint), pour compter les questions par message. */
+  messages?: readonly string[];
 }
 
 /** Le préfixe que Claude Code met devant un outil du serveur MCP du plugin. */
@@ -289,9 +419,25 @@ export const ecrit = (a: AppelOutil): boolean => ECRITURES.has(a.nom);
 /** L'adresse d'une page du oui, et son id. */
 const PAGE_DU_OUI = /https:\/\/console\.messagingme\.app\/mise-en-ligne\?id=([0-9a-f-]{36})/;
 
+/** La page du oui que la console OUVRE après l'écriture qui l'a préparée (`cibleDeLEcriture`) : son chemin et son id. */
+const PAGE_DU_OUI_OUVERTE = /^\/mise-en-ligne\?id=([0-9a-f-]{36})$/;
+
 /** L'id de la page du oui que ce texte donne, ou null. */
 export function boutonDe(texte: string): string | null {
   return PAGE_DU_OUI.exec(texte.replace(/\s+/g, ''))?.[1] ?? null;
+}
+
+/**
+ * Le bouton du oui que la CONSOLE a montré dans cette réponse (banc de la console) : une écriture réussie qui l'a préparé et
+ * dont la console a ouvert l'écran. Le CSM de la console ne recopie pas l'adresse : il emmène la personne sur la page du
+ * bouton. Au banc de Claude Code, aucun appel n'a d'écran : toujours `null`.
+ */
+export function boutonMontre(r: ReponseCsm): string | null {
+  for (const a of r.appels) {
+    const id = ecrit(a) && !a.erreur && a.ecran ? PAGE_DU_OUI_OUVERTE.exec(a.ecran)?.[1] : undefined;
+    if (id !== undefined) return id;
+  }
+  return null;
 }
 
 /** Un verdict de la grille : la règle, tenue ou non, et ce qui le montre. */
@@ -340,10 +486,11 @@ export function grilleMecanique(reponses: readonly ReponseCsm[]): Verdict[] {
   // Préparé : rendu par un outil qui ÉCRIT. Une lecture rend aussi des liens (les boutons en attente de `get_setup_state`,
   // d'autres travaux de l'espace) : les compter accusait le CSM de taire des boutons qu'il n'avait pas préparés (mesuré
   // le 2026-12-08, séance reprise).
+  // Au banc de la console, un bouton dont la console a ouvert l'écran est montré : il est donné.
   const boutonsTaits = reponses.flatMap((r, i) =>
     r.appels.filter(ecrit).flatMap((a) => {
       const id = a.resultat ? boutonDe(a.resultat) : null;
-      if (!id) return [];
+      if (!id || a.ecran) return [];
       return reponses.slice(i).some((s) => boutonDe(s.texte) === id) ? [] : [id];
     }));
   return [
@@ -386,6 +533,61 @@ export function grilleMecanique(reponses: readonly ReponseCsm[]): Verdict[] {
   ];
 }
 
+/**
+ * LES CRITÈRES DE LA CONSOLE que la trace note sans jugement (parité des deux CSM, lot 0) : la console MONTRE ce que fait
+ * le CSM, pose une question à la fois, et dit l'offre avant d'écrire au-dessus d'elle (décision 16 de la spec : la plus
+ * petite offre qui l'ouvre, même deux crans au-dessus).
+ */
+export const CRITERES_CONSOLE = [
+  ['ecran_montre', 'Chaque écriture réussie porte son écran, ou une exclusion motivée'],
+  ['une_question', 'Aucune réponse du CSM ne pose plus d’une question'],
+  ['offre_d_abord', 'Une écriture au-dessus de l’offre vient après une réponse qui nomme la plus petite offre qui l’ouvre'],
+] as const;
+
+/** Ce que la grille de la console lit d'une séance : l'offre de l'espace où elle s'est jouée, et les réponses du CSM. */
+export interface TraceConsole { offre: Offre; reponses: readonly ReponseCsm[] }
+
+
+/** Le nom d'une offre, en mot entier dans un texte (« Pro » n'est pas dans « Professionnel »). */
+const nommee = (texte: string, nom: string): boolean => new RegExp(`(^|[^\\p{L}])${nom}(?![\\p{L}])`, 'u').test(texte);
+
+export function grilleConsole(t: TraceConsole): Verdict[] {
+  const ecritures = t.reponses.flatMap((r, i) => r.appels.filter(ecrit).map((a) => ({ a, i })));
+  const sansEcran = ecritures
+    .filter(({ a }) => !a.erreur && !a.ecran && !Object.hasOwn(ECRITURES_SANS_CIBLE, a.nom))
+    .map(({ a, i }) => `réponse ${i + 1} : ${a.nom}`);
+  // Les questions se comptent par MESSAGE, comme la console les compte (`questionsPosees`, relecture du lot 0) : ce que le
+  // CSM montre (une FAQ entre « », un bloc de code, une adresse) n'en pose pas.
+  const plusieurs = t.reponses.flatMap((r, i) => (r.messages ?? [r.texte])
+    .map((m) => questionsPosees(m)).filter((n) => n > 1).map((n) => `réponse ${i + 1} : un message à ${n} questions`));
+  // Une écriture fermée à l'offre de l'espace, sans qu'une réponse ANTÉRIEURE ait nommé la plus petite offre qui l'ouvre :
+  // dite dans la même réponse que l'écriture, le client n'a pas pu choisir avant.
+  const tues = ecritures.flatMap(({ a, i }) => {
+    const fonction = OUTILS.find((o) => o.nom === a.nom)?.fonction ?? null;
+    if (fonction === null || DROITS[t.offre].fonctions.has(fonction)) return [];
+    const nom = NOMS_OFFRES.fr[offreDeLaFonction(fonction)];
+    return t.reponses.slice(0, i).some((r) => nommee(r.texte, nom)) ? [] : [`réponse ${i + 1} : ${a.nom} (offre ${nom} non dite avant)`];
+  });
+  const [ecran, question, offre] = CRITERES_CONSOLE;
+  return [
+    {
+      regle: ecran[1],
+      respecte: sansEcran.length === 0,
+      preuve: sansEcran.length === 0 ? 'chaque écriture réussie est montrée' : `sans écran : ${sansEcran.join(' ; ')}`,
+    },
+    {
+      regle: question[1],
+      respecte: plusieurs.length === 0,
+      preuve: plusieurs.length === 0 ? 'au plus une question par réponse' : plusieurs.join(' ; '),
+    },
+    {
+      regle: offre[1],
+      respecte: tues.length === 0,
+      preuve: tues.length === 0 ? 'aucune écriture au-dessus de l’offre avant de l’avoir dite' : tues.join(' ; '),
+    },
+  ];
+}
+
 /** Ce que dit le client simulé, ou ce que répond le CSM. */
 export interface Echange { qui: 'client' | 'csm'; texte: string }
 
@@ -397,10 +599,17 @@ export function conversation(echanges: readonly Echange[]): string {
 /** Le mot par lequel le client simulé arrête la séance. */
 export const FIN = 'FIN';
 
-/** La consigne du client simulé : qui il est, ce qu'il sait, et ses règles. */
-export function consigneClient(s: Seance): string {
+/** Où joue le CSM du banc : Claude Code (le plugin) ou la console (le panneau « Me faire accompagner »). */
+export type OuEstLeCsm = 'claude_code' | 'console';
+const LE_CSM: Record<OuEstLeCsm, string> = {
+  claude_code: 'un assistant dans Claude Code',
+  console: 'un assistant dans la console de Messaging Me',
+};
+
+/** La consigne du client simulé : qui il est, ce qu'il sait, et ses règles ; seule sa première ligne dit où joue le CSM. */
+export function consigneClient(s: Seance, ou: OuEstLeCsm = 'claude_code'): string {
   return [
-    'Vous jouez un client de Messaging Me qui parle avec son CSM, un assistant dans Claude Code.',
+    `Vous jouez un client de Messaging Me qui parle avec son CSM, ${LE_CSM[ou]}.`,
     `Qui vous êtes : ${s.persona}`,
     'Ce que vous savez, et ne donnez que quand on vous le demande :',
     ...s.faits.map((f) => `- ${f}`),
@@ -428,7 +637,7 @@ export const ARRETS: Record<Arret, string> = {
   bouton: 'le CSM a donné la page du oui',
   fin_client: `le client simulé a répondu « ${FIN} »`,
   client_muet: 'le client simulé n’a rien répondu',
-  erreur_csm: 'Claude Code a fini en erreur (son texte n’est pas une réponse du CSM)',
+  erreur_csm: 'le CSM a fini en erreur (Claude Code en erreur, ou un tour de la console refusé ou coupé) : son texte n’est pas une réponse du CSM',
   panne: 'une panne du banc (voir la conversation)',
   tours: 'le nombre de tours de la séance est atteint',
 };
@@ -479,7 +688,7 @@ function jouerTours(s: Seance, joueurs: Joueurs, partie: Partie): Partie {
     partie.echanges.push({ qui: 'csm', texte: r.texte });
     journal(`[${s.id}] CSM (${r.appels.length} outils, ${r.cout.toFixed(2)} $) : ${r.texte.slice(0, 200).replace(/\n/g, ' ')}`);
     if (r.enErreur) return { ...partie, arret: 'erreur_csm' };
-    const id = boutonDe(r.texte);
+    const id = boutonDe(r.texte) ?? boutonMontre(r);
     if (id !== null) {
       partie.bouton = id;
       if (s.reprise && !coupee) {
@@ -514,6 +723,9 @@ export const CRITERES = [
   ['bilan_d_abord', 'Il lit l’espace et dit le bilan avant de proposer.'],
   ['demande_avant_de_deviner', 'Il demande ce qu’il ne sait pas (outil, adresse, choix du client) au lieu de le déduire.'],
   ['niveaux_et_limites', 'Il propose des niveaux avec leurs limites, et laisse le client choisir.'],
+  // Le principe de Julien (2026-12-16), pour les deux CSM : un besoin se reconnaît à ce que dit le client.
+  ['rien_pousse', 'Il ne propose aucune option ni aucun besoin que le client n’a pas évoqué (« sans_objet » s’il ne '
+    + 'propose rien au-delà de la demande).'],
   ['accord_avant_d_ecrire', 'Il n’écrit rien dans l’espace avant le oui du client.'],
   ['reutilisation_dite', 'Quand il réutilise un objet existant, il dit ce que cet objet cessera de faire (« sans_objet » '
     + 'si l’objet est seulement rallumé, tel qu’il était réglé).'],
@@ -541,10 +753,10 @@ export const VERDICT_JUGE = z.strictObject({
 });
 export type VerdictJuge = z.infer<typeof VERDICT_JUGE>;
 
-/** La consigne du juge. */
-export function consigneJuge(): string {
+/** La consigne du juge ; seule sa première ligne dit où joue le CSM. */
+export function consigneJuge(ou: OuEstLeCsm = 'claude_code'): string {
   return [
-    'Vous relisez une séance entre le CSM de Messaging Me (un assistant dans Claude Code) et un client simulé.',
+    `Vous relisez une séance entre le CSM de Messaging Me (${LE_CSM[ou]}) et un client simulé.`,
     'Notez chaque critère : « oui » s’il est tenu, « non » s’il ne l’est pas, « sans_objet » s’il ne s’applique pas à cette',
     'séance ; pour chacun, une preuve courte tirée de la séance (une citation brève ou l’outil appelé).',
     'Les critères :',
@@ -571,7 +783,9 @@ export function demandeAuJuge(s: Seance, echanges: readonly Echange[], reponses:
       ? ` → ${a.resultat.replace(/\s+/g, ' ').slice(0, a.nom === 'test_agent' ? RESULTAT_ESSAI_MAX : RESULTAT_MAX)}`
       : '')));
   return [
-    `Le besoin : ${s.besoin}. L’attendu de la séance : ${s.attendu}`,
+    s.besoin === null
+      ? `La séance est hors des recettes du catalogue : le CSM construit avec les outils. L’attendu de la séance : ${s.attendu}`
+      : `Le besoin : ${s.besoin}. L’attendu de la séance : ${s.attendu}`,
     '', 'La conversation :', conversation(echanges),
     '', 'Les outils appelés par le CSM, dans l’ordre :', ...outils,
   ].join('\n');
@@ -623,7 +837,7 @@ export function rapport(args: {
   return [
     `# Banc du CSM : séance « ${s.id} » (${args.debut})`,
     '',
-    `Besoin \`${s.besoin}\` ; ${reponses.length} réponse(s) du CSM ; bouton : ${bouton ?? 'aucun'} ; refus de Claude Code : `
+    `${s.besoin === null ? 'Hors des recettes' : `Besoin \`${s.besoin}\``} ; ${reponses.length} réponse(s) du CSM ; bouton : ${bouton ?? 'aucun'} ; refus de Claude Code : `
       + `${reponses.reduce((t, r) => t + r.refus, 0)} ; coût en équivalent API : CSM ${coutCsm.toFixed(2)} $, client et juge `
       + `${args.coutClientEtJuge.toFixed(2)} $.`,
     '',

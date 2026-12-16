@@ -48,12 +48,13 @@ Postgres (`SeanceCsmStore`), vitest.
 
 ## Lot 0 : le banc de la console
 
-**Choix de Claude, à valider par Julien :** le banc appelle `unPas` de l'image déployée, dans un conteneur jetable,
-plutôt que les routes HTTP de la séance (`src/http/csm.ts`). Les routes exigent une session de connexion, donc un mot de
-passe, que ni le banc ni Claude ne doivent tenir ; elles n'ajoutent au moteur que l'authentification et la lecture du
-corps. Le client simulé et le juge reprennent le modèle et la consigne de ceux du banc de Claude Code
-(`src/csm/banc.ts`), pour que les deux mesures se comparent. La même campagne aux cliqueurs en Free se joue au banc de
-Claude Code, sur un espace de test en Free : la console est fermée en Free.
+**Validé par Julien le 2026-12-16, puis fait autrement à l'exécution :** appeler `unPas` hors de l'API aurait demandé de
+sortir son câblage de `src/index.ts` (ses dépendances naissent dans `main()`). Les sessions étant des jetons signés sans
+état, le banc joue donc la console DÉPLOYÉE par ses vraies routes : un script de tour (`scripts/csm/tour-console.cjs`),
+envoyé à `node -` dans le conteneur des workers, y signe une session de l'administrateur de l'espace de test, qui n'en sort
+jamais ; ni mot de passe ni route nouvelle. Le client simulé et le juge sont ceux du banc de Claude Code (`src/csm/banc.ts`),
+pour que les deux mesures se comparent. La même campagne aux cliqueurs en Free se joue au banc de Claude Code, sur un espace
+de test en Free : la console est fermée en Free. Les écarts au plan qui suit sont au registre de l'exécution.
 
 ### Tâche 0.1 : des séances hors recettes et les critères de la console
 
@@ -95,7 +96,9 @@ Claude Code, sur un espace de test en Free : la console est fermée en Free.
   `propose_go_live` réussi ; elle s'arrête sur `a_accorder` sans l'accorder ; le coût du rapport est la somme des `usage` ;
   le client simulé ne reçoit jamais le résultat d'un outil, seulement les messages du CSM.
 - [ ] `npx vitest run tests/csm-banc-console.test.ts` : échec attendu (le module n'existe pas).
-- [ ] Écrire `jouerSeanceConsole`.
+- [ ] Écrire `jouerSeanceConsole`. *Fait autrement : la boucle reste `jouerSeance`, avec un joueur « console » (le script de
+  tour) ; le banc ACCORDE chaque appel soumis à l'accord, comme le client simulé dit oui, sans quoi la campagne aux
+  cliqueurs s'arrêtait avant son écriture principale.*
 - [ ] `npx vitest run tests/csm-banc-console.test.ts` : tout passe.
 
 ### Tâche 0.3 : le lanceur, et la mesure du point de départ

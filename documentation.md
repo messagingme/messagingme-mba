@@ -8364,11 +8364,11 @@ exige que chaque outil nommé existe et porte une fonction d'offre fermée au Pr
 
 ### Le banc du CSM (lot 3 du CSM virtuel)
 
-`npm run csm:banc -- <séance> [--rapports <dossier>] [--sans-juge]` rejoue un besoin avec le CSM, sans les gestes de
+`npm run csm:banc -- <séance|toutes> [--console] [--rapports <dossier>] [--sans-juge]` rejoue un besoin avec le CSM, sans les gestes de
 Julien (`scripts/csm/banc.ts` lance les processus ; les séances, la boucle et la grille sont dans `src/csm/banc.ts`). Le
 CSM est Claude Code non interactif tel qu'un client le reçoit : le plugin publié, la compétence `accompagner` réécrite
 depuis `src/csm/` avant la séance, le mode automatique, la configuration vierge de l'essai C1 (`BANC_DOSSIER`,
-`BANC_CONFIG`, connectée au compte de Julien et à la SANDBOX). Le client et le juge sont deux autres Claude Code
+`BANC_CONFIG`, connectée au compte de Julien et à l'espace où le banc joue). Le client et le juge sont deux autres Claude Code
 (Sonnet), sans outil, sans serveur MCP ni compétence, dans un dossier neutre HORS du profil (`BANC_NEUTRE`, sinon ils
 chargent le `CLAUDE.md` du poste), leurs consignes passées en fichiers et chaque message sur l'entrée standard. La séance
 « agenda » lit sa page de réservation dans `BANC_AGENDA` : une vraie page Calendly, jamais écrite dans le dépôt. La
@@ -8385,6 +8385,23 @@ cowork-plugin-management, postiz, et Granola connecté) : chaque appel les coupe
 suite de la précédente (le CSM d'une séance reprenait les choix d'une autre) : les mêmes réglages la coupent
 (`autoMemoryEnabled`), et une reprise ne retrouve l'état que dans l'espace. Hors CI : il tourne sur le poste, au
 compte de Julien.
+
+**Le banc de la console** (`--console`, parité des deux CSM) joue les mêmes séances avec le CSM de la console DÉPLOYÉE,
+sur un espace de test Pro dédié (son nom commence par « Banc CSM », jamais la SANDBOX ; la recette et ses valeurs vivent
+dans `docs/prive/BANC-CONSOLE.md`). Chaque tour part par ssh dans le conteneur des workers : `scripts/csm/tour-console.cjs`,
+envoyé à `node -` comme une sonde, signe DANS le conteneur une session d'une heure pour l'administrateur de l'espace de
+test (elle n'en sort jamais), joue le message et les pas par les vraies routes de la séance (`src/http/csm.ts`), accorde
+au nom du client simulé chaque appel soumis à l'accord, puis relit le fil en base, en lecture seule ;
+`src/csm/console/banc-console.ts` en tire la réponse du banc. Le client, le juge et la grille mécanique sont ceux du banc
+de Claude Code (seule la première ligne de leurs consignes dit où joue le CSM) ; `grilleConsole` y ajoute trois
+critères : chaque écriture réussie ouvre son écran (`emmener`) ou a une exclusion motivée, une question par message
+(comptée par `questionsPosees`, comme la console la compte), et la plus petite offre qui ouvre une écriture dite AVANT
+elle. Le bouton du oui que la console montre arrête la séance comme un bouton donné ; la séance « reprise » y rouvre la
+même séance, comme un client qui revient au panneau. `toutes` joue chaque séance de l'espace : les sept des recettes et
+celles hors des recettes (`SEANCES_HORS_RECETTES`), dont la campagne aux cliqueurs en Free, jouée au seul banc de Claude
+Code (`BANC_ESPACE=free` : la console est fermée en Free). Le bilan dit, par séance, les règles non tenues, l'arrêt, le
+coût du CSM, celui du client et du juge, et les accords donnés ; le rapport liste ces accords ; un refus de la garde
+arrête le lancement.
 
 ### Le CSM de la console (lot 4 du CSM virtuel)
 
