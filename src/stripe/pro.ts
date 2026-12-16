@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { creerSessionAbonnement, lirePrixStripe, StripeError } from './client';
 import { clientDeLEspace, ouvrirPortail, page, refusDeStripe, type DepsPortail } from './abonnement';
-import { ESSAI_PRO_JOURS, PRIX_PRO_HT_CENTIMES, type Offre } from '../offres/offres';
+import { ESSAI_PRO_JOURS, PRIX_FORMULE_HT_CENTIMES, type FormulePayee, type Offre } from '../offres/offres';
 import { journaliser } from '../lib/journal';
 import { refus, type Issue } from '../lib/issue';
 import { RELIER_EN_COEXISTENCE, type Filiere } from '../application/comptes';
@@ -17,8 +17,14 @@ export interface DepsPro extends DepsPortail {
   /** Les identifiants Stripe des deux prix (`STRIPE_PRIX_PRO_MOIS`, `STRIPE_PRIX_PRO_AN`). Vides = pas encore en vente. */
   prixProMois: string;
   prixProAn: string;
-  /** L'espace a-t-il déjà un Pro vivant (`abonnements_offre`) ? Il va alors au portail, jamais à un second paiement. */
-  proVivant(tenantId: string): Promise<boolean>;
+  /** Les deux prix du Solo (`STRIPE_PRIX_SOLO_MOIS`, `_AN`, spec du 2026-12-16). Vides = pas encore en vente. */
+  prixSoloMois: string;
+  prixSoloAn: string;
+  /**
+   * La formule de l'abonnement d'offre VIVANT de l'espace (`abonnements_offre.formule`), `null` sans abonnement vivant. Un
+   * espace qui en a un va au portail pour la même formule, jamais à un second paiement.
+   */
+  formuleVivante(tenantId: string): Promise<FormulePayee | null>;
   /** L'offre calculée de l'espace : une Entreprise ne paie pas le Pro, qui ne lui ajouterait rien (jaune 4 de la relecture). */
   offreDe(tenantId: string): Promise<Offre>;
   /**
@@ -42,6 +48,9 @@ export interface DepsPro extends DepsPortail {
 export type RetourPro = 'offre' | 'claude';
 
 export const PRO_INDISPONIBLE = refus(503, 'la formule Pro n’est pas encore en vente', { code: 'pro_indisponible' });
+export const SOLO_INDISPONIBLE = refus(503, 'la formule Solo n’est pas encore en vente', { code: 'solo_indisponible' });
+
+const NOM_FORMULE: Readonly<Record<FormulePayee, string>> = { pro: 'Pro', solo: 'Solo' };
 
 /** La récurrence que doit porter chaque prix chez Stripe. */
 const RECURRENCE: Readonly<Record<PeriodicitePro, string>> = { mois: 'month', an: 'year' };
@@ -52,54 +61,70 @@ const RECURRENCE: Readonly<Record<PeriodicitePro, string>> = { mois: 'month', an
  * dit. Un espace déjà Pro reçoit l'adresse du portail (`portail: true`) : deux abonnements Pro vivants ne se paient pas.
  */
 export async function ouvrirPro(
-  d: DepsPro, tenantId: string, periodicite: PeriodicitePro, payeur: string, retour: RetourPro,
+  d: DepsPro, tenantId: string, periodicite: PeriodicitePro, payeur: string, retour: RetourPro, formule: FormulePayee = 'pro',
 ): Promise<Issue<{ url: string; portail: boolean; essaiJours?: number }>> {
   const s = d.stripe;
-  const prixId = periodicite === 'mois' ? d.prixProMois : d.prixProAn;
-  if (s === null || prixId === '') return PRO_INDISPONIBLE;
-  if (!(await d.payeurAutorise(payeur))) return PRO_INDISPONIBLE;
-  if (await d.proVivant(tenantId)) {
+  const nom = NOM_FORMULE[formule];
+  const indisponible = formule === 'solo' ? SOLO_INDISPONIBLE : PRO_INDISPONIBLE;
+  const prixId = formule === 'solo'
+    ? (periodicite === 'mois' ? d.prixSoloMois : d.prixSoloAn)
+    : (periodicite === 'mois' ? d.prixProMois : d.prixProAn);
+  if (s === null || prixId === '') return indisponible;
+  if (!(await d.payeurAutorise(payeur))) return indisponible;
+  const vivante = await d.formuleVivante(tenantId);
+  if (vivante === formule) {
     const portail = await ouvrirPortail(d, tenantId, 'offre', payeur);
     return portail.ok ? { ok: true, valeur: { url: portail.valeur.url, portail: true } } : portail;
   }
+  // 🔴 L'autre formule vivante : jamais un second paiement (l'index `abonnements_offre_un_vivant_par_espace` refuserait le
+  // second abonnement, payé quand même). Monter du Solo au Pro et descendre du Pro au Solo changent le PRIX du même
+  // abonnement (lot 1b du plan `2026-12-16-offre-solo`) : en attendant, le refus le dit.
+  if (vivante !== null) {
+    return refus(409, `Votre espace est en formule ${NOM_FORMULE[vivante]} : le passage en formule ${nom} se fait depuis la page Offre, `
+      + 'il n’est pas encore ouvert. Contactez le Support pour le faire maintenant.', { code: 'changement_de_formule' });
+  }
   const offre = await d.offreDe(tenantId);
   if (offre === 'entreprise') {
-    return refus(409, 'Votre espace est en offre Entreprise : la formule Pro ne lui ajouterait rien.', { code: 'deja_entreprise' });
+    return refus(409, `Votre espace est en offre Entreprise : la formule ${nom} ne lui ajouterait rien.`, { code: 'deja_entreprise' });
   }
   // Le Business (spec du 2026-10-27) est facturé par Messaging Me, hors Stripe : un Pro le ferait payer deux fois.
   if (offre === 'business') {
-    return refus(409, 'Votre espace est en offre Business : la formule Pro ne lui ajouterait rien.', { code: 'deja_business' });
+    return refus(409, `Votre espace est en offre Business : la formule ${nom} ne lui ajouterait rien.`, { code: 'deja_business' });
   }
   if ((await d.filiereDe(tenantId)) === 'application') {
     // La coexistence (plan 2026-10-24, tâche 4) : le même numéro passe sur l'API, l'application WhatsApp Business gardée.
-    return refus(409, 'La formule Pro passe par l’API WhatsApp officielle, avec un compte Meta Business : un numéro relié par QR code '
-      + `n’y entre pas tel quel. Pour la formule Pro, ${RELIER_EN_COEXISTENCE}`,
+    // Le Solo aussi (spec du 2026-12-16) : ce qu'ouvre sa console (scénarios, campagnes, modèles) passe par l'API.
+    return refus(409, `La formule ${nom} passe par l’API WhatsApp officielle, avec un compte Meta Business : un numéro relié par QR code `
+      + `n’y entre pas tel quel. Pour la formule ${nom}, ${RELIER_EN_COEXISTENCE}`,
     { code: 'filiere_application' });
   }
   try {
     const prix = await lirePrixStripe(s.transport, { cle: s.cle, prix: prixId });
-    const attendu = PRIX_PRO_HT_CENTIMES[periodicite];
+    const attendu = PRIX_FORMULE_HT_CENTIMES[formule][periodicite];
     const recurrenceJuste = prix.recurrence?.intervalle === RECURRENCE[periodicite] && prix.recurrence.nombre === 1;
     if (prix.montantCentimes !== attendu || prix.devise !== 'eur' || !recurrenceJuste) {
       journaliser('error', 'stripe_prix_pro_incoherent', {
-        tenantId, periodicite, prix: prixId, attenduCentimes: attendu, luCentimes: prix.montantCentimes, devise: prix.devise,
+        tenantId, formule, periodicite, prix: prixId, attenduCentimes: attendu, luCentimes: prix.montantCentimes, devise: prix.devise,
         recurrence: prix.recurrence,
       });
-      return refus(422, 'La formule Pro est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.',
+      return refus(422, `La formule ${nom} est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.`,
         { code: 'prix_incoherent' });
     }
-    // L'essai, une fois par espace : un espace qui a déjà eu un Pro (même fini) paie dès le départ.
-    const essaiJours = (await d.dejaEuUnPro(tenantId)) ? undefined : ESSAI_PRO_JOURS;
+    // L'essai, une fois par espace : un espace qui a déjà eu un Pro (même fini) paie dès le départ. Le Solo n'en a aucun
+    // (décision de Julien du 2026-12-16), et ne consomme pas celui du Pro : `dejaEuUnPro` lit tout abonnement d'offre, un
+    // Solo compris, ce qui est voulu (un espace qui a payé le Solo connaît déjà la console).
+    const essaiJours = formule === 'solo' || (await d.dejaEuUnPro(tenantId)) ? undefined : ESSAI_PRO_JOURS;
     const session = await creerSessionAbonnement(s.transport, {
       cle: s.cle,
       tenantId,
       prix: prixId,
       customerId: await clientDeLEspace(d, s, tenantId),
-      urlSucces: retour === 'claude' ? `${page(d, 'claude')}?produit=pro` : `${page(d, 'offre')}?pro=recu`,
-      urlAbandon: retour === 'claude' ? `${page(d, 'claude')}?produit=pro&abonnement=abandon` : `${page(d, 'offre')}?pro=abandon`,
-      idempotence: `pro-${tenantId}-${randomUUID()}`,
+      urlSucces: retour === 'claude' ? `${page(d, 'claude')}?produit=${formule}` : `${page(d, 'offre')}?${formule}=recu`,
+      urlAbandon: retour === 'claude' ? `${page(d, 'claude')}?produit=${formule}&abonnement=abandon` : `${page(d, 'offre')}?${formule}=abandon`,
+      idempotence: `${formule}-${tenantId}-${randomUUID()}`,
       produit: 'pro',
       periodicite,
+      ...(formule === 'solo' ? { formule } : {}),
       ...(essaiJours ? { essaiJours } : {}),
     });
     return { ok: true, valeur: { url: session.url, portail: false, ...(essaiJours ? { essaiJours } : {}) } };

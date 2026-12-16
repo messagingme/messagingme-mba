@@ -93,7 +93,8 @@ describe('le câblage de l’offre', () => {
     const blocPro = webhookPro.slice(webhookPro.indexOf('pro: {'), webhookPro.indexOf('pro: {') + 900);
     expect(blocPro).toMatch(/invalider: \(tenant\) => offres\.invalider\(tenant\),/);
     expect(blocPro).toMatch(/enregistrer: \(a\) => abonnementsOffre\.enregistrer\(a\),/);
-    expect(api).toMatch(/proVivant: \(tenant\) => abonnementsOffre\.vivant\(tenant\),/);
+    // Spec Solo (2026-12-16) : le paiement connaît la FORMULE vivante (Solo ou Pro), pour ne jamais ouvrir un second paiement.
+    expect(api).toMatch(/formuleVivante: \(tenant\) => abonnementsOffre\.formuleVivante\(tenant\),/);
     expect(api).toMatch(/ouvrir: \(tenant, periodicite, payeur\) => ouvrirPro\(proDeLaConsole, tenant, periodicite, payeur, 'offre'\),/);
   });
 

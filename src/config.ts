@@ -754,6 +754,13 @@ export const schema = z.object({
   STRIPE_PRIX_PRO_MOIS: z.string().default(''),
   STRIPE_PRIX_PRO_AN: z.string().default(''),
   /**
+   * Les prix du Solo (spec du 2026-12-16) : 15 € HT par mois et 150 € HT par an, relus chez Stripe avant chaque paiement
+   * (`PRIX_SOLO_HT_CENTIMES`). Posés ensemble ou pas du tout (garde plus bas) ; vides : le Solo n'est pas en vente, et rien
+   * ne le propose (page de l'offre, refus, Claude).
+   */
+  STRIPE_PRIX_SOLO_MOIS: z.string().default(''),
+  STRIPE_PRIX_SOLO_AN: z.string().default(''),
+  /**
    * Les prix du siège du Pro (spec offres v2, livraison 7) : un utilisateur de plus que les 3 inclus, 15 € HT par mois et
    * 150 € HT par an, relus chez Stripe avant chaque achat (`PRIX_SIEGE_HT_CENTIMES`). Posés ensemble ou pas du tout (garde
    * plus bas) ; vides : les sièges ne sont pas en vente, le refus d'une invitation renvoie à l'Entreprise.
@@ -988,6 +995,10 @@ export const schema = z.object({
     // Les deux prix du Pro vont ensemble : un seul ouvrirait une périodicité et laisserait l'autre en 503.
     if ((c.STRIPE_PRIX_PRO_MOIS === '') !== (c.STRIPE_PRIX_PRO_AN === '')) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [c.STRIPE_PRIX_PRO_MOIS === '' ? 'STRIPE_PRIX_PRO_MOIS' : 'STRIPE_PRIX_PRO_AN'], message: 'STRIPE_PRIX_PRO_MOIS et STRIPE_PRIX_PRO_AN se posent ensemble (ou aucun des deux)' });
+    }
+    // Les deux prix du Solo vont ensemble, pour la même raison que ceux du Pro.
+    if ((c.STRIPE_PRIX_SOLO_MOIS === '') !== (c.STRIPE_PRIX_SOLO_AN === '')) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [c.STRIPE_PRIX_SOLO_MOIS === '' ? 'STRIPE_PRIX_SOLO_MOIS' : 'STRIPE_PRIX_SOLO_AN'], message: 'STRIPE_PRIX_SOLO_MOIS et STRIPE_PRIX_SOLO_AN se posent ensemble (ou aucun des deux)' });
     }
     // Les deux prix du siège vont ensemble : un Pro annuel ne pourrait pas acheter le sien, ou un mensuel le sien.
     if ((c.STRIPE_PRIX_SIEGE_MOIS === '') !== (c.STRIPE_PRIX_SIEGE_AN === '')) {

@@ -16,6 +16,12 @@ const GRILLE: Record<Offre, Limites> = {
     adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 100, badge: true, numeroInclus: false,
     stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 500, modelesJour: 500, reponsesJour: 2000,
   },
+  // Le Solo (spec du 2026-12-16) : les limites de la Free, sauf 250 contacts, 50 % de commission, sans badge, 25 Mo.
+  solo: {
+    utilisateurs: 1, admins: 1, contacts: 250, widgets: 1, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
+    adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 50, badge: false, numeroInclus: false,
+    stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 500, modelesJour: 500, reponsesJour: 2000,
+  },
   pro: {
     utilisateurs: 3, admins: null, contacts: 1000, widgets: 5, envoisModelesMois: null, automations: null, suppressionsJour: null,
     adressesWebhook: 5, journalWebhooksJours: 30, conservationJours: 60, commissionPct: 20, badge: false, numeroInclus: true,
@@ -42,7 +48,7 @@ const BUSINESS_EN_PLUS: Fonction[] = ['agent_meta', 'aide', 'widget_personnalise
 const ENTREPRISE_SEULE: Fonction[] = ['analyse', 'publicites', 'chaines', 'crm', 'rcs', 'performance_lab'];
 
 describe('la grille des offres', () => {
-  it.each(['base', 'pro', 'business', 'entreprise'] as const)('les limites de %s sont celles de la spec', (offre) => {
+  it.each(['base', 'solo', 'pro', 'business', 'entreprise'] as const)('les limites de %s sont celles de la spec', (offre) => {
     expect(DROITS[offre].limites).toEqual(GRILLE[offre]);
   });
 

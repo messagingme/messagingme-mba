@@ -37,7 +37,7 @@ const AN = { id: 'price_pro_an', unit_amount: 49000, currency: 'eur', recurring:
 const SESSION = { status: 200, json: { id: 'cs_test_pro', url: 'https://checkout.stripe.com/c/pay/cs_test_pro' } };
 const PORTAIL = { status: 200, json: { id: 'bps_1', url: 'https://billing.stripe.com/p/session/pro' } };
 
-function deps(o: { prix?: Record<string, unknown>; reponses?: ReponseStripe[]; client?: string | null; autorise?: boolean; vivant?: boolean; prixVides?: boolean; offre?: Offre; dejaEu?: boolean; filiere?: 'api' | 'application' | null } = {}) {
+function deps(o: { prix?: Record<string, unknown>; reponses?: ReponseStripe[]; client?: string | null; autorise?: boolean; vivant?: boolean; formuleVivante?: 'pro' | 'solo' | null; prixVides?: boolean; offre?: Offre; dejaEu?: boolean; filiere?: 'api' | 'application' | null } = {}) {
   const transport = new FauxStripe(o.prix ?? { price_pro_mois: MOIS, price_pro_an: AN }, o.reponses ?? [{ status: 200, json: { id: 'cus_A' } }, SESSION]);
   const d: DepsPro = {
     stripe: { cle: 'rk_test_fausse', livemode: false, prix: { refill_5: '', refill_10: '', refill_50: '', refill_100: '' }, transport, pageCredit: 'https://x', pageClaude: 'https://x' },
@@ -46,7 +46,9 @@ function deps(o: { prix?: Record<string, unknown>; reponses?: ReponseStripe[]; c
     urlConsole: 'https://console.exemple/',
     clients: { clientDe: async () => o.client ?? null, retenirClient: async (_t, _l, c) => c },
     payeurAutorise: async () => o.autorise ?? true,
-    proVivant: async () => o.vivant ?? false,
+    prixSoloMois: o.prixVides ? '' : 'price_solo_mois',
+    prixSoloAn: o.prixVides ? '' : 'price_solo_an',
+    formuleVivante: async () => o.formuleVivante ?? (o.vivant ? 'pro' : null),
     offreDe: async () => o.offre ?? 'base',
     // Par défaut, l'espace a déjà eu un Pro : pas d'essai (les cas de l'essai le disent).
     dejaEuUnPro: async () => o.dejaEu ?? true,
@@ -185,5 +187,75 @@ describe('l’essai de 14 jours du Pro', () => {
     expect(await ouvrirPro(d, T1, 'an', 'u1', 'offre')).toEqual({ ok: true, valeur: { url: 'https://checkout.stripe.com/c/pay/cs_test_pro', portail: false } });
     const corps = Object.fromEntries(transport.posts.find((p) => p.url.endsWith('/checkout/sessions'))!.corps);
     expect(Object.keys(corps).filter((k) => /trial|essai/.test(k))).toEqual([]);
+  });
+});
+
+/**
+ * LE SOLO (spec du 2026-12-16) : le même abonnement d'offre, à un autre prix, sans essai. Un espace qui a déjà une
+ * formule vivante n'ouvre jamais un second paiement : la même formule va au portail, l'autre est refusée tant que la
+ * montée et la descente (lot 1b) ne sont pas ouvertes.
+ */
+describe('le Solo', () => {
+  const SOLO_MOIS = { id: 'price_solo_mois', unit_amount: 1500, currency: 'eur', recurring: { interval: 'month', interval_count: 1 } };
+  const SOLO_AN = { id: 'price_solo_an', unit_amount: 15000, currency: 'eur', recurring: { interval: 'year', interval_count: 1 } };
+  const prix = { price_pro_mois: MOIS, price_pro_an: AN, price_solo_mois: SOLO_MOIS, price_solo_an: SOLO_AN };
+
+  it('🔴 le mensuel : le prix du Solo relu et recoupé, la marque `formule: solo` sur la session ET l’abonnement, sans essai', async () => {
+    // Un espace qui n'a jamais rien payé : le Pro lui offrirait l'essai, le Solo jamais.
+    const { d, transport } = deps({ prix, dejaEu: false });
+    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'solo')).toEqual({
+      ok: true, valeur: { url: 'https://checkout.stripe.com/c/pay/cs_test_pro', portail: false },
+    });
+    expect(transport.lus.at(-1)).toMatch(/\/prices\/price_solo_mois$/);
+    const corps = Object.fromEntries(transport.posts.find((p) => p.url.endsWith('/checkout/sessions'))!.corps);
+    expect(corps).toMatchObject({
+      'line_items[0][price]': 'price_solo_mois', 'metadata[produit]': 'pro', 'metadata[formule]': 'solo',
+      'subscription_data[metadata][formule]': 'solo', 'metadata[periodicite]': 'mois',
+      success_url: 'https://console.exemple/offre?solo=recu', cancel_url: 'https://console.exemple/offre?solo=abandon',
+    });
+    expect(corps['subscription_data[trial_period_days]']).toBeUndefined();
+    expect(corps['metadata[essai]']).toBeUndefined();
+  });
+
+  it('🔴 le Pro reste sans marque de formule (un abonnement d’avant le Solo se lit pareil)', async () => {
+    const { d, transport } = deps({ prix });
+    await ouvrirPro(d, T1, 'an', 'u1', 'claude');
+    const corps = transport.posts.find((p) => p.url.endsWith('/checkout/sessions'))!.corps;
+    expect(corps.get('line_items[0][price]')).toBe('price_pro_an');
+    expect(corps.get('metadata[formule]')).toBeNull();
+  });
+
+  it('🔴 un prix Solo qui n’est pas celui de la grille (le prix du Pro posé par erreur) : refusé, rien créé', async () => {
+    const { d, transport } = deps({ prix: { ...prix, price_solo_mois: { ...MOIS, id: 'price_solo_mois' } } });
+    const r = await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'solo');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.erreur).toMatch(/formule Solo est momentanément indisponible/);
+    expect(transport.posts).toEqual([]);
+  });
+
+  it('🔴 un Solo vivant qui redemande le Solo va au portail ; qui demande le Pro est refusé, sans second paiement', async () => {
+    const portail = deps({ prix, formuleVivante: 'solo', client: 'cus_A', reponses: [PORTAIL] });
+    expect(await ouvrirPro(portail.d, T1, 'mois', 'u1', 'offre', 'solo')).toMatchObject({ ok: true, valeur: { portail: true } });
+    const monte = deps({ prix, formuleVivante: 'solo' });
+    const r = await ouvrirPro(monte.d, T1, 'mois', 'u1', 'offre', 'pro');
+    expect(r).toMatchObject({ ok: false, statut: 409, details: { code: 'changement_de_formule' } });
+    expect(monte.transport.posts).toEqual([]);
+    const descend = deps({ prix, formuleVivante: 'pro' });
+    expect(await ouvrirPro(descend.d, T1, 'mois', 'u1', 'offre', 'solo')).toMatchObject({ ok: false, statut: 409 });
+    expect(descend.transport.posts).toEqual([]);
+  });
+
+  it('🔴 les prix du Solo absents : 503 du Solo, même si le Pro est en vente', async () => {
+    const { d, transport } = deps({ prix });
+    d.prixSoloMois = '';
+    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'solo')).toMatchObject({ ok: false, statut: 503, details: { code: 'solo_indisponible' } });
+    expect(transport.posts).toEqual([]);
+  });
+
+  it('la filière application : le Solo aussi est refusé, avec son nom', async () => {
+    const { d } = deps({ prix, filiere: 'application' });
+    const r = await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'solo');
+    expect(r).toMatchObject({ ok: false, statut: 409 });
+    if (!r.ok) expect(r.erreur).toMatch(/La formule Solo passe par l’API WhatsApp officielle/);
   });
 });

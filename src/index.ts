@@ -1410,7 +1410,9 @@ async function main(): Promise<void> {
       payePendantLEssai: (tenant, abonnementId) => abonnementsNumero.payePendantLEssai(tenant, abonnementId),
     },
     reprendreCampagnes: async (tenant) => { await numeroDelieStore.leverPausesSuspension(tenant); },
-    proVivant: (tenant) => abonnementsOffre.vivant(tenant),
+    // Un PRO vivant, jamais un Solo (spec du 2026-12-16) : le Solo n'inclut pas le numéro, il ne le couvre pas à la fin
+    // d'un Pro ni au retrait d'une offre posée dans /ops (jaune 2 de la relecture du lot 1a).
+    proVivant: async (tenant) => (await abonnementsOffre.formuleVivante(tenant)) === 'pro',
     proEnEssai: (tenant) => abonnementsOffre.enEssai(tenant),
     offreManuelleCouvre: async (tenant) => {
       const o = await offresSansCache.offreDe(tenant);
@@ -1436,7 +1438,9 @@ async function main(): Promise<void> {
     urlConsole: config.APP_URL,
     prixProMois: config.STRIPE_PRIX_PRO_MOIS,
     prixProAn: config.STRIPE_PRIX_PRO_AN,
-    proVivant: (tenant) => abonnementsOffre.vivant(tenant),
+    prixSoloMois: config.STRIPE_PRIX_SOLO_MOIS,
+    prixSoloAn: config.STRIPE_PRIX_SOLO_AN,
+    formuleVivante: (tenant) => abonnementsOffre.formuleVivante(tenant),
     offreDe: async (tenant) => (await offres.offreDe(tenant)).offre,
     // L'essai de 14 jours, une fois par espace (spec offres v2) : un Pro, même fini, l'a consommé.
     dejaEuUnPro: async (tenant) => (await abonnementsOffre.deLEspace(tenant)) !== null,
@@ -1578,6 +1582,7 @@ async function main(): Promise<void> {
   const vueOffre = creerVueOffre({
     offres, usage: (tenant) => offresStore.usage(tenant), modelesDuMois: quotaModeles,
     proEnVente: proDeLaConsole.stripe !== null && proDeLaConsole.prixProMois !== '' && proDeLaConsole.prixProAn !== '',
+    soloEnVente: proDeLaConsole.stripe !== null && proDeLaConsole.prixSoloMois !== '' && proDeLaConsole.prixSoloAn !== '',
     // La suite du numéro fourni que le Pro annonce (lot 6, B2b).
     suiteDuNumero: (tenant) => abonnementsOffre.suiteDuNumero(tenant),
     siegesEnVente,

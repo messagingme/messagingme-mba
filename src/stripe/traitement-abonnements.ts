@@ -8,7 +8,7 @@ import { arretDesLignes } from '../credit-whatsapp/etat-ligne';
 import type { CasFinDeDroit, IssueFinDeDroitOption } from './option-credit-whatsapp';
 import type { PgPacksBusinessStore, RaisonFinPacks } from '../offres/packs-business.pg';
 import { PACKS_BUSINESS_MAX, PRODUIT_PACKS_BUSINESS, type IssueFinDeDroitPacks } from './packs-business';
-import { CONTACTS_PAR_PACK } from '../offres/offres';
+import { CONTACTS_PAR_PACK, type FormulePayee } from '../offres/offres';
 import { finPrevueDe } from './client';
 import { lienTableauStripe } from './liens';
 
@@ -254,6 +254,11 @@ const metaNumeroSchema = z.object({ tenant_id: z.uuid(), produit: z.literal('num
  */
 const metaProSchema = z.object({
   tenant_id: z.uuid(), produit: z.literal('pro'), periodicite: z.enum(['mois', 'an']).optional(), essai: z.string().optional(),
+  /**
+   * La formule (spec Solo, 2026-12-16) : `solo` posé par `ouvrirPro` sur la session ET l'abonnement d'un Solo ; absente, le
+   * Pro (les abonnements d'avant le Solo). Une valeur inconnue rend l'objet illisible : jamais un Solo lu comme un Pro.
+   */
+  formule: z.enum(['pro', 'solo']).optional(),
 });
 const estEssai = (m: { essai?: string }): boolean => m.essai !== undefined && m.essai !== '';
 /** Les jours d'essai que porte la marque (`essai: '14'`), un entier positif ; sinon `null`. */
@@ -423,6 +428,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
       tenantId: string;
       abonnementId: string;
       periodicite: PeriodiciteOffre;
+      formule: FormulePayee;
       periodeFin: Date | null;
       essaiFinLe?: Date | null;
       /** Une fin d'essai approchée, qui ne remplit qu'un vide en base (`PgAbonnementsOffreStore.enregistrer`). */
@@ -443,15 +449,18 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
       if (issue.etat === 'enregistre') {
         deps.pro.invalider(issue.tenantId);
         if (issue.nouveau) {
-          const formule = a.periodicite === 'an' ? 'annuel' : 'mensuel';
+          const rythme = a.periodicite === 'an' ? 'annuel' : 'mensuel';
+          const nom = a.formule === 'solo' ? 'Solo' : 'Pro';
           await deps.pro.alerter(essai
-            ? `Nouveau Pro en essai : espace ${issue.tenantId} (${a.abonnementId}, ${formule}${a.essaiFinLe ? `, fin de l'essai le ${a.essaiFinLe.toISOString().slice(0, 10)}` : ''}).`
-            : `Nouveau Pro : espace ${issue.tenantId} (${a.abonnementId}, ${formule}).`);
+            ? `Nouveau ${nom} en essai : espace ${issue.tenantId} (${a.abonnementId}, ${rythme}${a.essaiFinLe ? `, fin de l'essai le ${a.essaiFinLe.toISOString().slice(0, 10)}` : ''}).`
+            : `Nouveau ${nom} : espace ${issue.tenantId} (${a.abonnementId}, ${rythme}).`);
         }
         // Rejouable : une panne du premier passage ne doit jamais perdre l'effet sur le numéro inclus.
-        await deps.pro.surPassageEnPro(issue.tenantId, { arreterLeNumeroSeul: !essai });
+        // 🔴 Jamais pour un Solo (spec du 2026-12-16) : il n'inclut pas le numéro fourni, dont l'abonnement payé à part doit
+        // continuer. L'arrêter couperait un numéro que plus rien ne paie.
+        if (a.formule === 'pro') await deps.pro.surPassageEnPro(issue.tenantId, { arreterLeNumeroSeul: !essai });
       } else if (issue.etat === 'doublon') {
-        await deps.pro.alerter(`Pro en double : ${a.abonnementId} pour l'espace ${a.tenantId}, qui a déjà un Pro vivant. À annuler et rembourser chez Stripe.`);
+        await deps.pro.alerter(`${a.formule === 'solo' ? 'Solo' : 'Pro'} en double : ${a.abonnementId} pour l'espace ${a.tenantId}, qui a déjà un abonnement d'offre vivant. À annuler et rembourser chez Stripe.`);
       }
     };
 
@@ -467,6 +476,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         tenantId: lu.data.metadata.tenant_id,
         abonnementId: idDe(lu.data.subscription),
         periodicite: lu.data.metadata.periodicite ?? 'mois',
+        formule: lu.data.metadata.formule ?? 'pro',
         periodeFin: null,
         ...(jours === null ? {} : { essaiFinProvisoire: new Date(maintenant() + jours * 86_400_000) }),
       }, estEssai(lu.data.metadata));
@@ -487,6 +497,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         tenantId: lu.data.metadata.tenant_id,
         abonnementId: lu.data.id,
         periodicite: lu.data.metadata.periodicite ?? (intervalle ? PERIODICITE_DE_STRIPE[intervalle] : undefined) ?? 'mois',
+        formule: lu.data.metadata.formule ?? 'pro',
         periodeFin: fins.length > 0 ? new Date(Math.max(...fins) * 1000) : null,
         essaiFinLe: lu.data.trial_end ? new Date(lu.data.trial_end * 1000) : null,
         // Un abonnement en essai l'est même sans notre marque : le numéro payé à part n'est jamais arrêté pendant un essai.
@@ -505,10 +516,12 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         if (a) {
           deps.pro.invalider(a.tenantId);
           if (a.premiereFin) {
-            await deps.pro.alerter(`Pro terminé (${raison === 'impaye' ? 'impayé' : 'résiliation'}) : espace ${a.tenantId} (${a.abonnementId}). L'espace revient en Free.`);
+            await deps.pro.alerter(`${a.formule === 'solo' ? 'Solo' : 'Pro'} terminé (${raison === 'impaye' ? 'impayé' : 'résiliation'}) : espace ${a.tenantId} (${a.abonnementId}). L'espace revient en Free.`);
           }
           // La première raison et la première date, gardées en base, prévalent lors des rejeux.
-          await deps.pro.surFinDuPro({
+          // 🔴 Pas pour un Solo : il n'a jamais couvert le numéro fourni (son abonnement payé à part court toujours), il n'y a
+          // rien à recréer ni à porter à sa fin.
+          if (a.formule === 'pro') await deps.pro.surFinDuPro({
             tenantId: a.tenantId,
             abonnementPro: a.abonnementId,
             livemode: e.livemode,
@@ -600,6 +613,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         tenantId: meta.data.tenant_id,
         abonnementId,
         periodicite: meta.data.periodicite ?? 'mois',
+        formule: meta.data.formule ?? 'pro',
         periodeFin: finFacture,
         ...(ouvreUnEssai && finFacture !== null ? { essaiFinProvisoire: finFacture } : {}),
       }, ouvreUnEssai);

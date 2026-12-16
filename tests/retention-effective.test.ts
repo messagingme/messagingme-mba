@@ -139,10 +139,11 @@ describe('la purge porte la MEME regle que retentionEffective', () => {
     // Jaune 3 de la relecture de C : `hors_retention` gardait l'ancienne regle quand la purge lisait la nouvelle.
     expect(PURGE).toContain('${dureeConservationSql(');
     expect(COUTS).toContain('${dureeConservationSql(');
-    expect(PURGE).toMatch(/GRACE_RETOUR_BASE_JOURS, DROITS\.base\.limites\.conservationJours,\s+DROITS\.pro\.limites\.conservationJours, DROITS\.business\.limites\.conservationJours/);
-    expect(COUTS).toMatch(/GRACE_RETOUR_BASE_JOURS, DROITS\.base\.limites\.conservationJours,\s+DROITS\.pro\.limites\.conservationJours, DROITS\.business\.limites\.conservationJours/);
+    expect(PURGE).toMatch(/GRACE_RETOUR_BASE_JOURS, DROITS\.base\.limites\.conservationJours,\s+DROITS\.pro\.limites\.conservationJours, DROITS\.business\.limites\.conservationJours, DROITS\.solo\.limites\.conservationJours/);
+    expect(COUTS).toMatch(/GRACE_RETOUR_BASE_JOURS, DROITS\.base\.limites\.conservationJours,\s+DROITS\.pro\.limites\.conservationJours, DROITS\.business\.limites\.conservationJours, DROITS\.solo\.limites\.conservationJours/);
     // Spec Business : la grille vaut pour la Free, le Pro et le Business, chacun depuis sa descente.
-    expect(RETENTION).toContain("in ('base', 'pro', 'business')");
+    // Spec Solo (2026-12-16) : le Solo y entre avec sa propre branche.
+    expect(RETENTION).toContain("in ('base', 'solo', 'pro', 'business')");
     expect(RETENTION).toContain('${BASE_DEPUIS_SQL}');
     expect(RETENTION).toContain('greatest(t.entreprise_quittee_le, t.business_quitte_le');
   });

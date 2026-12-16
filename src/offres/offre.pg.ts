@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { enTransaction } from '../db/transaction';
 import { ficheActive } from '../crm/contact-store.pg';
-import { DROITS, droitsDe, type Droits, type Offre } from './offres';
+import { DROITS, droitsDe, ORDRE_DES_OFFRES, type Droits, type Offre } from './offres';
 import { automationComptee } from './automations';
 import { PACKS_BUSINESS_VIVANTS_SQL } from './packs-business.pg';
 import { SOLDE_REPRISE_CREDIT_MICRO_EUR } from '../../web/lib/partage/credit-whatsapp';
@@ -34,7 +34,7 @@ export interface SourceOffres {
   offreDe(tenantId: string): Promise<OffreEspace>;
 }
 
-const OFFRES: ReadonlySet<string> = new Set<Offre>(['base', 'pro', 'business', 'entreprise']);
+const OFFRES: ReadonlySet<string> = new Set<Offre>(ORDRE_DES_OFFRES);
 
 export class PgOffresStore implements SourceOffres {
   constructor(private readonly pool: Pool) {}
@@ -152,8 +152,11 @@ export class PgOffresStore implements SourceOffres {
    * Hors Entreprise, il ne pourrait plus rien envoyer, réponses comprises, avant un achat.
    */
   async alertes(tenantId: string): Promise<AlertesOffreManuelle> {
-    const r = await this.pool.query<{ pro: boolean; numero_seul: boolean; fourni: boolean; ligne_sans_credit: boolean; option_wa: boolean }>(
+    const r = await this.pool.query<{
+      pro: boolean; pro_couvre: boolean; numero_seul: boolean; fourni: boolean; ligne_sans_credit: boolean; option_wa: boolean;
+    }>(
       `select exists (select 1 from abonnements_offre where tenant_id = $1 and fini_le is null) as pro,
+              exists (select 1 from abonnements_offre where tenant_id = $1 and fini_le is null and formule = 'pro') as pro_couvre,
               exists (select 1 from abonnements_numero where tenant_id = $1 and statut <> 'resilie') as numero_seul,
               exists (select 1 from numeros_fournis where tenant_id = $1 and statut = 'attribue') as fourni,
               exists (select 1 from lignes_credit_whatsapp l where l.tenant_id = $1 and l.retiree_le is null and l.arretee_le is null)
@@ -161,12 +164,14 @@ export class PgOffresStore implements SourceOffres {
               exists (select 1 from options_credit_whatsapp where tenant_id = $1 and fini_le is null) as option_wa`,
       [tenantId, SOLDE_REPRISE_CREDIT_MICRO_EUR],
     );
-    const l = r.rows[0] ?? { pro: false, numero_seul: false, fourni: false, ligne_sans_credit: false, option_wa: false };
+    const l = r.rows[0] ?? { pro: false, pro_couvre: false, numero_seul: false, fourni: false, ligne_sans_credit: false, option_wa: false };
+    // 🔴 Un Solo vivant est un abonnement payé (`proPayeVivant`) mais il ne couvre ni le numéro fourni ni l'option du
+    // Crédit WhatsApp (spec du 2026-12-16) : seul un Pro les couvre (jaune 3 de la relecture du lot 1a).
     return {
-      proPayeVivant: l.pro, numeroSeulVivant: l.numero_seul, numeroFourniSansCouverture: l.fourni && !l.pro && !l.numero_seul,
+      proPayeVivant: l.pro, numeroSeulVivant: l.numero_seul, numeroFourniSansCouverture: l.fourni && !l.pro_couvre && !l.numero_seul,
       ligneCreditWhatsappSansCredit: l.ligne_sans_credit,
       // Sans Pro, retirer le Business ou l'Entreprise résiliera l'option du Crédit WhatsApp (sa fin de droit, lot 4a).
-      optionCreditWhatsappSansDroit: l.option_wa && !l.pro,
+      optionCreditWhatsappSansDroit: l.option_wa && !l.pro_couvre,
       // Poser l'Entreprise la rend inutile (illimitée), sans la résilier : elle resterait facturée (relecture du lot 4a).
       optionCreditWhatsappVivante: l.option_wa,
     };

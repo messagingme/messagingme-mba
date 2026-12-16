@@ -7,11 +7,22 @@
  * L'offre d'un espace ne se décide pas ici : elle se CALCULE en SQL (`offre_de_l_espace`, lue par `src/offres/offre.pg.ts`),
  * sur des dates, comme l'état du numéro au lot 4. Ce module dit seulement ce que chaque offre ouvre et permet.
  */
-export type Offre = 'base' | 'pro' | 'business' | 'entreprise';
+/**
+ * Les cinq offres, de la moins chère à la plus chère (`ORDRE_DES_OFFRES`). `solo` (spec du 2026-12-16) : la console du Pro
+ * avec des limites proches de la Free, payée par Stripe sur le même abonnement que le Pro, à un autre prix.
+ */
+export type Offre = 'base' | 'solo' | 'pro' | 'business' | 'entreprise';
+
+/**
+ * 🔴 L'ORDRE DES OFFRES, du prix le plus bas au plus haut, une seule fois : les refus le parcourent pour proposer l'offre
+ * la moins chère qui lève une limite, la vue de l'offre et `/ops` l'affichent dans cet ordre, et les listes dérivées de la
+ * grille (`OFFRES_NUMERO_INCLUS`, …) en partent. Une offre ajoutée entre ici, à sa place.
+ */
+export const ORDRE_DES_OFFRES: readonly Offre[] = ['base', 'solo', 'pro', 'business', 'entreprise'];
 
 /** Une valeur lue en base (le résultat d'`offre_de_l_espace`) est-elle une offre connue ? */
 export function estOffre(v: unknown): v is Offre {
-  return v === 'base' || v === 'pro' || v === 'business' || v === 'entreprise';
+  return typeof v === 'string' && (ORDRE_DES_OFFRES as readonly string[]).includes(v);
 }
 
 /** Les fonctions qu'une offre ouvre ou ferme. Tout ce qui n'est pas nommé ici est ouvert à toutes les offres. */
@@ -131,6 +142,20 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
       stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 500, modelesJour: 500, reponsesJour: 2000,
     },
   },
+  /**
+   * Le Solo (spec du 2026-12-16, décisions de Julien) : tout ce qu'ouvre le Pro, avec les limites de la Free sauf quatre
+   * (250 contacts, 50 % de commission, sans badge, 25 Mo de médiathèque). On passe au Pro parce qu'on grandit (un
+   * collègue, des contacts), jamais pour un cadenas. Ni siège, ni pack, ni option Ligne de crédit, ni numéro inclus.
+   * Les limites invisibles (clés, appels, quotas du jour) sont celles de la Free : un choix de Claude relu dans la spec.
+   */
+  solo: {
+    fonctions: new Set<Fonction>(FONCTIONS_PRO),
+    limites: {
+      utilisateurs: 1, admins: 1, contacts: 250, widgets: 1, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
+      adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 50, badge: false, numeroInclus: false,
+      stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 500, modelesJour: 500, reponsesJour: 2000,
+    },
+  },
   pro: {
     fonctions: new Set<Fonction>(FONCTIONS_PRO),
     limites: {
@@ -186,7 +211,7 @@ export function limiteContactsDe(o: { offre: Offre; droits: Droits }): LimiteCon
  * du numéro les lit en SQL (`offre_de_l_espace(...) = any(...)`, `src/stripe/abonnements.pg.ts` et
  * `src/numero/liberation.pg.ts`) plutôt qu'un nom d'offre écrit en dur.
  */
-export const OFFRES_NUMERO_INCLUS: readonly Offre[] = (['base', 'pro', 'business', 'entreprise'] as const)
+export const OFFRES_NUMERO_INCLUS: readonly Offre[] = ORDRE_DES_OFFRES
   .filter((o) => DROITS[o].limites.numeroInclus);
 
 /**
@@ -194,7 +219,7 @@ export const OFFRES_NUMERO_INCLUS: readonly Offre[] = (['base', 'pro', 'business
  * l'expéditeur d'une campagne RCS les lisent en SQL (`src/rcs/store.pg.ts`) : un espace descendu de l'Entreprise garde
  * son agent en base, mais n'envoie plus de RCS par aucun chemin (spec Business, 2026-10-27).
  */
-export const OFFRES_RCS: readonly Offre[] = (['base', 'pro', 'business', 'entreprise'] as const)
+export const OFFRES_RCS: readonly Offre[] = ORDRE_DES_OFFRES
   .filter((o) => DROITS[o].fonctions.has('rcs'));
 
 /**
@@ -202,7 +227,7 @@ export const OFFRES_RCS: readonly Offre[] = (['base', 'pro', 'business', 'entrep
  * celles du plus ancien (`offreRemplaceLesAnciens`). La purge et le choix de ses espaces les lisent en SQL
  * (`PgContactStore.purgerInactifs`), relues à chaque passage : un espace redescendu garde son réglage, sans effet.
  */
-export const OFFRES_CONTACTS_INACTIFS: readonly Offre[] = (['base', 'pro', 'business', 'entreprise'] as const)
+export const OFFRES_CONTACTS_INACTIFS: readonly Offre[] = ORDRE_DES_OFFRES
   .filter(offreRemplaceLesAnciens);
 
 /**
@@ -220,6 +245,18 @@ export const GRACE_RETOUR_BASE_JOURS = 30;
  * l'offre les montre à la console : jamais recopiés ailleurs.
  */
 export const PRIX_PRO_HT_CENTIMES: Readonly<{ mois: number; an: number }> = { mois: 4900, an: 49000 };
+
+/**
+ * Les prix HT du Solo, en centimes (spec du 2026-12-16, décision de Julien) : 15 € par mois, 150 € par an, sans essai. Mêmes
+ * règles que ceux du Pro : recoupés avec le prix posé chez Stripe avant tout paiement, montrés par la vue de l'offre.
+ */
+export const PRIX_SOLO_HT_CENTIMES: Readonly<{ mois: number; an: number }> = { mois: 1500, an: 15000 };
+
+/** Les formules que l'abonnement d'offre Stripe peut porter (`abonnements_offre.formule`, migration 0360). */
+export type FormulePayee = Extract<Offre, 'solo' | 'pro'>;
+export const PRIX_FORMULE_HT_CENTIMES: Readonly<Record<FormulePayee, Readonly<{ mois: number; an: number }>>> = {
+  solo: PRIX_SOLO_HT_CENTIMES, pro: PRIX_PRO_HT_CENTIMES,
+};
 
 /**
  * L'essai du Pro, en jours (spec offres v2, livraison 6) : carte demandée, une fois par espace (jamais s'il a déjà eu un

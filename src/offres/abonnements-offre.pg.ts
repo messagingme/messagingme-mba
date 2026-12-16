@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { enTransaction } from '../db/transaction';
 import { VERROU_NUMERO_PRO_SQL } from '../numero/verrou-numero-pro';
+import type { FormulePayee } from './offres';
 
 /**
  * L'ABONNEMENT PRO D'UN ESPACE (lot 6, livraison B1, tâche 11, migration 0218). Écrit par le seul webhook signé de Stripe ;
@@ -33,10 +34,15 @@ export interface AbonnementOffre {
   sieges: number;
   /** Les packs de 1 000 contacts payés en plus (0321, 2026-11-24), relus chez Stripe ; 0 sans pack. */
   packsContacts: number;
+  /**
+   * La formule payée (0360, spec Solo du 2026-12-16) : `solo` ou `pro`. Posée à la création, sur la marque de l'abonnement
+   * (`metadata.formule`, absente = Pro) ; `offre_de_l_espace` la lit.
+   */
+  formule: FormulePayee;
 }
 
 /** Ce que la vue de l'offre dit du Pro (2026-10-26) : l'abonnement, plus sa souscription (`cree_le`). */
-export type ResumePro = Pick<AbonnementOffre, 'statut' | 'periodicite' | 'periodeFin' | 'finPrevueLe' | 'essaiFinLe' | 'finiLe' | 'finRaison'> & {
+export type ResumePro = Pick<AbonnementOffre, 'statut' | 'periodicite' | 'periodeFin' | 'finPrevueLe' | 'essaiFinLe' | 'finiLe' | 'finRaison' | 'formule'> & {
   creeLe: Date;
 };
 
@@ -62,14 +68,15 @@ interface Ligne {
   essai_fin_le: Date | null;
   sieges: number;
   packs_contacts: number;
+  formule: FormulePayee;
 }
 const COLONNES = 'stripe_subscription_id, tenant_id, periodicite, livemode, statut, periode_fin, fin_prevue_le, fini_le, fin_raison, '
-  + 'rendre_numero, suite_annoncee_le, essai_fin_le, sieges, packs_contacts';
+  + 'rendre_numero, suite_annoncee_le, essai_fin_le, sieges, packs_contacts, formule';
 const versAbonnement = (l: Ligne): AbonnementOffre => ({
   abonnementId: l.stripe_subscription_id, tenantId: l.tenant_id, periodicite: l.periodicite, livemode: l.livemode, statut: l.statut,
   periodeFin: l.periode_fin, finPrevueLe: l.fin_prevue_le, finiLe: l.fini_le, finRaison: l.fin_raison,
   rendreNumero: l.rendre_numero, suiteAnnonceeLe: l.suite_annoncee_le, essaiFinLe: l.essai_fin_le, sieges: l.sieges,
-  packsContacts: l.packs_contacts,
+  packsContacts: l.packs_contacts, formule: l.formule,
 });
 
 export class PgAbonnementsOffreStore {
@@ -84,6 +91,12 @@ export class PgAbonnementsOffreStore {
    */
   async enregistrer(a: {
     tenantId: string; abonnementId: string; periodicite: PeriodiciteOffre; livemode: boolean; periodeFin: Date | null;
+    /**
+     * La formule de la marque de l'abonnement. 🔴 Écrite à la CRÉATION de la ligne seulement : un rejeu de la session ou de
+     * la première facture ne la change jamais (le lot 1b change la formule d'un abonnement vivant, sans le recréer). Absente,
+     * le Pro, comme un abonnement sans marque.
+     */
+    formule?: FormulePayee;
     /** La fin de l'essai (`customer.subscription.created`), quand on la connaît ; absente, celle déjà notée reste. */
     essaiFinLe?: Date | null;
     /**
@@ -115,7 +128,7 @@ export class PgAbonnementsOffreStore {
   private async enregistrerUneFois(
     a: {
       tenantId: string; abonnementId: string; periodicite: PeriodiciteOffre; livemode: boolean; periodeFin: Date | null;
-      essaiFinLe?: Date | null; essaiFinProvisoire?: Date | null;
+      formule?: FormulePayee; essaiFinLe?: Date | null; essaiFinProvisoire?: Date | null;
     },
   ): Promise<IssueEnregistrementPro> {
     // J2 (lot 6, B2b) : le verrou d'espace commun avec la libération du numéro (`src/numero/verrou-numero-pro.ts`), sur
@@ -123,8 +136,8 @@ export class PgAbonnementsOffreStore {
     const res = await enTransaction(this.pool, async (client) => {
       await client.query(VERROU_NUMERO_PRO_SQL, [a.tenantId]);
       return client.query<{ tenant_id: string; fini_le: Date | null; nouveau: boolean }>(
-        `insert into abonnements_offre (stripe_subscription_id, tenant_id, periodicite, livemode, statut, periode_fin, essai_fin_le)
-         values ($1, $2, $3, $4, 'actif', $5, coalesce($6::timestamptz, $7::timestamptz))
+        `insert into abonnements_offre (stripe_subscription_id, tenant_id, periodicite, livemode, statut, periode_fin, essai_fin_le, formule)
+         values ($1, $2, $3, $4, 'actif', $5, coalesce($6::timestamptz, $7::timestamptz), $8)
          on conflict (stripe_subscription_id) do update
            set periode_fin = greatest(abonnements_offre.periode_fin, excluded.periode_fin),
                essai_fin_le = case
@@ -133,7 +146,7 @@ export class PgAbonnementsOffreStore {
                  else coalesce($6::timestamptz, abonnements_offre.essai_fin_le, $7::timestamptz) end,
                maj_le = now()
          returning tenant_id, fini_le, (xmax = 0) as nouveau`,
-        [a.abonnementId, a.tenantId, a.periodicite, a.livemode, a.periodeFin, a.essaiFinLe ?? null, a.essaiFinProvisoire ?? null],
+        [a.abonnementId, a.tenantId, a.periodicite, a.livemode, a.periodeFin, a.essaiFinLe ?? null, a.essaiFinProvisoire ?? null, a.formule ?? 'pro'],
       );
     });
     const l = res.rows[0]!;
@@ -300,10 +313,21 @@ export class PgAbonnementsOffreStore {
     return l ? { ...versAbonnement(l), premiereFin: l.premiere_fin } : null;
   }
 
-  /** L'espace a-t-il un Pro vivant ? (le paiement le renvoie alors au portail). */
+  /**
+   * L'espace a-t-il un abonnement d'offre vivant, Pro OU Solo ? 🔴 Ce n'est pas « il a le Pro » : un Solo vivant répond vrai
+   * aussi. Qui veut le Pro lit l'offre, ou `formuleVivante`.
+   */
   async vivant(tenantId: string): Promise<boolean> {
     const res = await this.pool.query(`select 1 from abonnements_offre where tenant_id = $1 and fini_le is null`, [tenantId]);
     return (res.rowCount ?? 0) > 0;
+  }
+
+  /** La formule de l'abonnement d'offre vivant de l'espace (spec Solo), `null` sans abonnement vivant. */
+  async formuleVivante(tenantId: string): Promise<FormulePayee | null> {
+    const res = await this.pool.query<{ formule: FormulePayee }>(
+      `select formule from abonnements_offre where tenant_id = $1 and fini_le is null`, [tenantId],
+    );
+    return res.rows[0]?.formule ?? null;
   }
 
   /**
@@ -347,7 +371,7 @@ export class PgAbonnementsOffreStore {
     const a = versAbonnement(l);
     return {
       statut: a.statut, periodicite: a.periodicite, periodeFin: a.periodeFin, finPrevueLe: a.finPrevueLe,
-      essaiFinLe: a.essaiFinLe, finiLe: a.finiLe, finRaison: a.finRaison, creeLe: l.cree_le,
+      essaiFinLe: a.essaiFinLe, finiLe: a.finiLe, finRaison: a.finRaison, formule: a.formule, creeLe: l.cree_le,
     };
   }
 }

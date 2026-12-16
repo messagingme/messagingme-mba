@@ -21,16 +21,16 @@ const FIN = 1_792_600_000;
 function ligne(abonnementId: string, over: Partial<AbonnementOffre> = {}): AbonnementOffre {
   return {
     abonnementId, tenantId: T1, periodicite: 'mois', livemode: true, statut: 'actif', periodeFin: null, finPrevueLe: null, finiLe: null, finRaison: null,
-    rendreNumero: false, suiteAnnonceeLe: null, essaiFinLe: null, sieges: 0, packsContacts: 0, ...over,
+    rendreNumero: false, suiteAnnonceeLe: null, essaiFinLe: null, sieges: 0, packsContacts: 0, formule: 'pro', ...over,
   };
 }
 
 function monter(o: {
-  connus?: string[]; issue?: IssueEnregistrementPro; panne?: unknown; rendre?: boolean; sieges?: number | null | Error; packs?: number | null | Error;
+  connus?: string[]; issue?: IssueEnregistrementPro; panne?: unknown; rendre?: boolean; formule?: 'pro' | 'solo'; sieges?: number | null | Error; packs?: number | null | Error;
   relue?: Date | null | Error;
 } = {}) {
   const cap = {
-    enregistres: [] as Array<{ tenantId: string; abonnementId: string; periodicite: PeriodiciteOffre; livemode: boolean; periodeFin: Date | null; essaiFinLe?: Date | null }>,
+    enregistres: [] as Array<{ tenantId: string; abonnementId: string; periodicite: PeriodiciteOffre; formule?: string; livemode: boolean; periodeFin: Date | null; essaiFinLe?: Date | null }>,
     statuts: [] as Array<{ abonnementId: string; statut: string; periodeFin: Date | null; finEchouee: Date | null }>,
     modifs: [] as Array<{ abonnementId: string; finPrevueLe: Date | null; periodicite: PeriodiciteOffre | null; essaiFinLe?: Date | null; sieges?: number; packsContacts?: number }>,
     /** Les abonnements relus chez Stripe pour leurs sièges (livraison 7). */
@@ -79,7 +79,7 @@ function monter(o: {
         if (!connus.has(abonnementId)) return null;
         const premiereFin = !finis.has(abonnementId);
         finis.add(abonnementId);
-        return { ...ligne(abonnementId, { statut: 'resilie', finiLe, finRaison: raison, rendreNumero: o.rendre ?? false }), premiereFin };
+        return { ...ligne(abonnementId, { statut: 'resilie', finiLe, finRaison: raison, rendreNumero: o.rendre ?? false, formule: o.formule ?? 'pro' }), premiereFin };
       },
       invalider: (t) => { cap.invalides.push(t); },
       alerter: async (texte) => { cap.alertes.push(texte); },
@@ -138,7 +138,7 @@ describe('le webhook Stripe et le Pro', () => {
   it('🔴 la session payée : l’espace passe en Pro, sa périodicité lue, le cache vidé, Julien prévenu, rien crédité', async () => {
     const { srv, cap } = monter();
     expect((await envoyer(srv, evenement(sessionPro(), 'checkout.session.completed'))).statusCode).toBe(200);
-    expect(cap.enregistres).toEqual([{ tenantId: T1, abonnementId: 'sub_pro', periodicite: 'an', livemode: true, periodeFin: null }]);
+    expect(cap.enregistres).toEqual([{ tenantId: T1, abonnementId: 'sub_pro', periodicite: 'an', formule: 'pro', livemode: true, periodeFin: null }]);
     expect(cap.invalides).toEqual([T1]);
     expect(cap.alertes).toHaveLength(1);
     expect(cap.credits).toBe(0);
@@ -163,7 +163,7 @@ describe('le webhook Stripe et le Pro', () => {
     const { srv, cap } = monter();
     await envoyer(srv, evenement(facturePro(), 'invoice.paid'));
     expect(cap.statuts).toEqual([{ abonnementId: 'sub_pro', statut: 'actif', periodeFin: new Date(FIN * 1000), finEchouee: null }]);
-    expect(cap.enregistres).toEqual([{ tenantId: T1, abonnementId: 'sub_pro', periodicite: 'an', livemode: true, periodeFin: new Date(FIN * 1000) }]);
+    expect(cap.enregistres).toEqual([{ tenantId: T1, abonnementId: 'sub_pro', periodicite: 'an', formule: 'pro', livemode: true, periodeFin: new Date(FIN * 1000) }]);
     expect(cap.invalides).toEqual([T1]);
   });
 
@@ -538,5 +538,45 @@ describe('les sièges payants (spec offres v2, livraison 7)', () => {
     // Un renouvellement refusé, lui, le met toujours en retard.
     await envoyer(srv, evenement(facturePro({ id: 'in_cycle', billing_reason: 'subscription_cycle' }), 'invoice.payment_failed'));
     expect(cap.statuts).toEqual([expect.objectContaining({ statut: 'en_retard' })]);
+  });
+});
+
+/**
+ * LE SOLO (spec du 2026-12-16) : il n'inclut PAS le numéro fourni. Son passage n'arrête jamais l'abonnement du numéro payé
+ * à part (le couper le laisserait sans personne pour le payer), et sa fin n'a rien à recréer ni à porter.
+ */
+describe('le webhook Stripe et le Solo', () => {
+  const META_SOLO = { tenant_id: T1, produit: 'pro', periodicite: 'mois', formule: 'solo' };
+
+  it('🔴 la session payée d’un Solo : enregistré en Solo, Julien prévenu d’un « Nouveau Solo », AUCUN passage en Pro', async () => {
+    const { srv, cap } = monter();
+    await envoyer(srv, evenement(sessionPro({ metadata: META_SOLO }), 'checkout.session.completed'));
+    expect(cap.enregistres).toEqual([{ tenantId: T1, abonnementId: 'sub_pro', periodicite: 'mois', formule: 'solo', livemode: true, periodeFin: null }]);
+    expect(cap.alertes).toEqual([`Nouveau Solo : espace ${T1} (sub_pro, mensuel).`]);
+    expect(cap.passages).toEqual([]);
+  });
+
+  it('🔴 la facture d’un Solo arrivée avant sa session : Solo aussi, et aucun passage en Pro', async () => {
+    const { srv, cap } = monter();
+    await envoyer(srv, evenement(facturePro({
+      parent: { type: 'subscription_details', subscription_details: { subscription: 'sub_pro', metadata: META_SOLO } },
+      amount_paid: 1800, billing_reason: 'subscription_create',
+    }), 'invoice.paid'));
+    expect(cap.enregistres.map((e) => e.formule)).toEqual(['solo']);
+    expect(cap.passages).toEqual([]);
+  });
+
+  it('🔴 la fin d’un Solo : l’espace revient en Free, sans rien recréer pour le numéro', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'], formule: 'solo' });
+    await envoyer(srv, evenement(abonnementPro({ metadata: META_SOLO, ended_at: FIN, cancellation_details: { reason: 'cancellation_requested' } }), 'customer.subscription.deleted'));
+    expect(cap.finsDuPro).toEqual([]);
+    expect(cap.alertes).toEqual([`Solo terminé (résiliation) : espace ${T1} (sub_pro). L'espace revient en Free.`]);
+  });
+
+  it('🔴 une formule inconnue dans la marque : illisible, jamais un Solo lu comme un Pro', async () => {
+    const { srv, cap } = monter();
+    const r = await envoyer(srv, evenement(sessionPro({ metadata: { ...META_SOLO, formule: 'starter' } }), 'checkout.session.completed'));
+    expect(r.statusCode).toBe(422);
+    expect(cap.enregistres).toEqual([]);
   });
 });

@@ -1318,7 +1318,7 @@ export class PgInboxStore implements InboxStore {
      */
     const res = await this.pool.query(
       `with durees as materialized (
-         select t.id as tenant_id, ${dureeConservationSql({ instance: '$1', grace: '$3', base: '$4', pro: '$5', business: '$6' })} as jours
+         select t.id as tenant_id, ${dureeConservationSql({ instance: '$1', grace: '$3', base: '$4', pro: '$5', business: '$6', solo: '$7' })} as jours
            from tenants t
            left join tenant_settings ts on ts.tenant_id = t.id
        )
@@ -1332,7 +1332,7 @@ export class PgInboxStore implements InboxStore {
            limit $2
         )`,
       [Math.floor(days), Math.max(1, maxParPassage), GRACE_RETOUR_BASE_JOURS, DROITS.base.limites.conservationJours,
-        DROITS.pro.limites.conservationJours, DROITS.business.limites.conservationJours],
+        DROITS.pro.limites.conservationJours, DROITS.business.limites.conservationJours, DROITS.solo.limites.conservationJours],
     );
     return res.rowCount ?? 0;
   }
@@ -1345,12 +1345,12 @@ export class PgInboxStore implements InboxStore {
   async conservationJours(tenantId: string, instance: number): Promise<number> {
     if (instance <= 0) return 0;
     const r = await this.pool.query<{ jours: number | null }>(
-      `select ${dureeConservationSql({ instance: '$2', grace: '$3', base: '$4', pro: '$5', business: '$6' })} as jours
+      `select ${dureeConservationSql({ instance: '$2', grace: '$3', base: '$4', pro: '$5', business: '$6', solo: '$7' })} as jours
          from tenants t
          left join tenant_settings ts on ts.tenant_id = t.id
         where t.id = $1`,
       [tenantId, Math.floor(instance), GRACE_RETOUR_BASE_JOURS, DROITS.base.limites.conservationJours,
-        DROITS.pro.limites.conservationJours, DROITS.business.limites.conservationJours],
+        DROITS.pro.limites.conservationJours, DROITS.business.limites.conservationJours, DROITS.solo.limites.conservationJours],
     );
     const jours = r.rows[0]?.jours ?? 0;
     return jours > 0 ? Math.floor(jours) : 0;

@@ -27,6 +27,11 @@ export const BASE_DEPUIS_SQL = `greatest(t.created_at, t.entreprise_quittee_le, 
  * ou de l'Entreprise, ou la fin de son dernier Pro (une Free en grâce garde la durée de l'instance, plus longue que le
  * Pro : rouge 2 de la relecture du sous-lot B), la plus récente. Le Business : sa sortie de l'Entreprise. `null` = jamais descendu : la grille
  * s'applique tout de suite (on n'y arrive alors que par le bas, avec une conservation plus courte que la sienne).
+ * 🔴 Le Solo (spec du 2026-12-16) : comme le Pro, sa sortie du Business ou de l'Entreprise, ou la fin de son dernier
+ * abonnement d'offre. Un Pro qui DESCEND en Solo reste sur le même abonnement : aucun `fini_le` ne date cette descente, et
+ * il est purgé au-delà de 30 jours à la purge suivante, sans grâce (décision de Julien). Mais un Pro FINI, revenu en Free
+ * en grâce puis passé au Solo, garde sa grâce : sans la fin du dernier abonnement, la purge suivante effaçait la fenêtre
+ * d'export que la Free lui garantissait (rouge 1 de la relecture du lot 1a, le même que le rouge 2 du sous-lot B).
  * `offre` est le texte SQL de l'offre de l'espace.
  */
 export const descenteDepuisSql = (offre: string): string => `case ${offre}
@@ -34,6 +39,8 @@ export const descenteDepuisSql = (offre: string): string => `case ${offre}
       when 'pro' then greatest(t.entreprise_quittee_le, t.business_quitte_le,
         (select max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id))
       when 'business' then t.entreprise_quittee_le
+      when 'solo' then greatest(t.entreprise_quittee_le, t.business_quitte_le,
+        (select max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id))
     end`;
 
 /**
@@ -46,11 +53,14 @@ export const descenteDepuisSql = (offre: string): string => `case ${offre}
  * Depuis le 2026-10-27 (spec Business), la grille vaut pour la Free, le Pro et le Business, chacun depuis sa descente
  * (`descenteDepuisSql`) : avant, hors Free, la purge ne lisait que le réglage de l'espace ou le défaut de l'instance.
  */
-export const dureeConservationSql = (p: { instance: string; grace: string; base: string; pro: string; business: string }): string => {
+export const dureeConservationSql = (p: { instance: string; grace: string; base: string; solo: string; pro: string; business: string }): string => {
   const offre = 'offre_de_l_espace(t.id)';
-  const grille = `case ${offre} when 'base' then ${p.base}::int when 'pro' then ${p.pro}::int else ${p.business}::int end`;
+  // 🔴 Chaque offre de la grille a SA branche : un `else` rangerait une offre oubliée dans la durée du Business (90 jours au
+  // lieu des 30 du Solo, sans aucune erreur). L'Entreprise n'entre pas ici (le `in` plus bas) ; le `null` final ne sert pas.
+  const grille = `case ${offre} when 'base' then ${p.base}::int when 'solo' then ${p.solo}::int when 'pro' then ${p.pro}::int `
+    + `when 'business' then ${p.business}::int end`;
   return `case
-    when ${offre} in ('base', 'pro', 'business')
+    when ${offre} in ('base', 'solo', 'pro', 'business')
          and coalesce(${descenteDepuisSql(offre)}, '-infinity'::timestamptz) <= now() - make_interval(days => ${p.grace}::int)
       then case when ts.conversation_retention_days > 0 then least(ts.conversation_retention_days, ${grille}) else ${grille} end
     else coalesce(ts.conversation_retention_days, ${p.instance}::int)
@@ -58,7 +68,7 @@ export const dureeConservationSql = (p: { instance: string; grace: string; base:
 };
 
 /** Les offres dont la conservation est celle de la grille, une fois la grâce passée (l'Entreprise se règle dans /ops). */
-const CONSERVATION_DE_GRILLE: ReadonlySet<Offre> = new Set<Offre>(['base', 'pro', 'business']);
+const CONSERVATION_DE_GRILLE: ReadonlySet<Offre> = new Set<Offre>(['base', 'solo', 'pro', 'business']);
 
 /**
  * La durée réellement appliquée à un espace, en jours. `0` veut dire « jamais purgé ».

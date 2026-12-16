@@ -66,6 +66,7 @@ hors du catalogue.
               "type": "string",
               "enum": [
                 "free",
+                "solo",
                 "pro",
                 "business",
                 "entreprise"
@@ -206,6 +207,7 @@ hors du catalogue.
             "type": "string",
             "enum": [
               "free",
+              "solo",
               "pro",
               "business",
               "entreprise"

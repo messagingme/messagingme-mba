@@ -1,5 +1,6 @@
 import {
-  DROITS, ESSAI_PRO_JOURS, FONCTIONS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SIEGE_BUSINESS_HT_CENTIMES,
+  DROITS, ESSAI_PRO_JOURS, FONCTIONS, ORDRE_DES_OFFRES, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SIEGE_BUSINESS_HT_CENTIMES,
+  PRIX_SOLO_HT_CENTIMES, type FormulePayee,
   PRIX_SIEGE_HT_CENTIMES, CONTACTS_PAR_PACK, PRIX_PACK_CONTACTS_HT_CENTIMES, type Fonction, type Limites, type Offre,
 } from './offres';
 import type { SourceOffres } from './offre.pg';
@@ -11,7 +12,7 @@ import { adresseOffre } from './refus';
  * lit, valeur de l'API comprise. La base et tout le code serveur gardent `base` (`Offre`, `DROITS`, `offre_de_l_espace`) :
  * la traduction se fait ICI, à la sortie de la vue, et nulle part ailleurs.
  */
-export type OffrePublique = 'free' | 'pro' | 'business' | 'entreprise';
+export type OffrePublique = 'free' | 'solo' | 'pro' | 'business' | 'entreprise';
 export function offrePublique(o: Offre): OffrePublique {
   return o === 'base' ? 'free' : o;
 }
@@ -64,7 +65,13 @@ export interface VueOffre {
    * La grille des quatre offres, lue dans `DROITS` : la page `/offre` de la console et Claude (`get_plan`) la montrent sans
    * jamais la recopier. Les limites de l'Entreprise y sont celles du devis par défaut (`null` = sans limite).
    */
-  grille: Record<OffrePublique, { fonctions: Fonction[]; limites: LimitesVue }>;
+  grille: Partial<Record<'solo', { fonctions: Fonction[]; limites: LimitesVue }>>
+    & Record<Exclude<OffrePublique, 'solo'>, { fonctions: Fonction[]; limites: LimitesVue }>;
+  /**
+   * Les prix HT du Solo, en centimes (`PRIX_SOLO_HT_CENTIMES`, spec du 2026-12-16). `null` tant que le Solo n'est pas en
+   * vente : sa colonne manque alors aussi à la grille, et ni la console ni Claude ne le proposent.
+   */
+  prixSolo: { moisCentimes: number; anCentimes: number } | null;
   /**
    * Les prix HT du Pro, en centimes (`PRIX_PRO_HT_CENTIMES`) : la page de l'offre les affiche, Claude les lit. `null` tant
    * que le Pro n'est pas en vente (ses prix Stripe pas posés) : la console renvoie alors au Support sans faire cliquer.
@@ -123,6 +130,8 @@ export type StatutAbonnementPro = 'termine' | 'en_retard' | 'resiliation_program
 
 export interface AbonnementProVue {
   statut: StatutAbonnementPro;
+  /** La formule de cet abonnement (spec Solo, 2026-12-16) : `pro` ou `solo`. */
+  formule: FormulePayee;
   periodicite: 'mois' | 'an';
   /** La souscription (la création de la ligne, au premier événement de Stripe). */
   debutLe: string;
@@ -154,6 +163,7 @@ function abonnementProVue(a: ResumePro, maintenant: number): AbonnementProVue {
   const iso = (d: Date | null): string | null => d?.toISOString() ?? null;
   return {
     statut,
+    formule: a.formule,
     periodicite: a.periodicite,
     debutLe: a.creeLe.toISOString(),
     prochaineEcheanceLe: vivant && statut !== 'en_retard' && a.finPrevueLe === null && a.periodeFin !== null && a.periodeFin.getTime() > maintenant
@@ -173,6 +183,8 @@ export interface DepsVueOffre {
   modelesDuMois: { etatDuMois(tenantId: string): Promise<{ max: number; reste: number } | null> };
   /** Le Pro se paie-t-il en ligne ? (Stripe câblé et `STRIPE_PRIX_PRO_MOIS` et `_AN` posés). */
   proEnVente: boolean;
+  /** Le Solo se paie-t-il en ligne ? (Stripe câblé et `STRIPE_PRIX_SOLO_MOIS` et `_AN` posés). */
+  soloEnVente: boolean;
   /** La suite du numéro fourni (`PgAbonnementsOffreStore.suiteDuNumero`, lot 6, B2b). */
   suiteDuNumero(tenantId: string): Promise<{ finPrevueLe: Date | null; rendreNumero: boolean } | null>;
   /** Les sièges se paient-ils en ligne ? (Stripe câblé et `STRIPE_PRIX_SIEGE_MOIS` et `_AN` posés). */
@@ -188,10 +200,13 @@ export interface DepsVueOffre {
   ongletCreditWhatsapp(tenantId: string): Promise<boolean>;
 }
 
-/** Une copie neuve à chaque appel : la modifier ne touche pas `DROITS`. Les clés passent par `offrePublique`, elle seule. */
-export function grilleDesOffres(): VueOffre['grille'] {
+/**
+ * Une copie neuve à chaque appel : la modifier ne touche pas `DROITS`. Les clés passent par `offrePublique`, elle seule. Le
+ * Solo n'y entre qu'en vente (`soloEnVente`) : une grille qui le montrerait ferait proposer une offre qui ne s'achète pas.
+ */
+export function grilleDesOffres(soloEnVente = false): VueOffre['grille'] {
   const une = (o: Offre) => ({ fonctions: FONCTIONS.filter((f) => DROITS[o].fonctions.has(f)), limites: limitesVue(DROITS[o].limites) });
-  const offres: readonly Offre[] = ['base', 'pro', 'business', 'entreprise'];
+  const offres = ORDRE_DES_OFFRES.filter((o) => o !== 'solo' || soloEnVente);
   return Object.fromEntries(offres.map((o) => [offrePublique(o), une(o)])) as VueOffre['grille'];
 }
 
@@ -210,7 +225,9 @@ export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<Vu
       contactsToutesOrigines: true,
       // L'usage compte comme la limite (`PgOffresStore.usage`, sur `ficheActive`) : l'écart est celui de la porte.
       contactsEnTrop: droits.limites.contacts === null ? 0 : Math.max(0, usage.contacts - droits.limites.contacts),
-      grille: grilleDesOffres(),
+      // Un espace déjà Solo voit sa propre colonne, même si le Solo n'est plus en vente (jaune 8 de la relecture du lot 1a).
+      grille: grilleDesOffres(d.soloEnVente || offre === 'solo'),
+      prixSolo: d.soloEnVente ? { moisCentimes: PRIX_SOLO_HT_CENTIMES.mois, anCentimes: PRIX_SOLO_HT_CENTIMES.an } : null,
       prixPro: d.proEnVente ? { moisCentimes: PRIX_PRO_HT_CENTIMES.mois, anCentimes: PRIX_PRO_HT_CENTIMES.an } : null,
       prixBusiness: { moisCentimes: PRIX_BUSINESS_HT_CENTIMES.mois, siegeMoisCentimes: PRIX_SIEGE_BUSINESS_HT_CENTIMES.mois },
       suiteDuNumero: suite === null ? null : { finPrevueLe: suite.finPrevueLe?.toISOString() ?? null, rendreNumero: suite.rendreNumero },

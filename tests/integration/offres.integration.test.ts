@@ -134,6 +134,28 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
     expect(await sql(sousEntreprise)).toBe('entreprise');
   });
 
+  it('🔴 0360 : la formule de l’abonnement vivant fait le Solo ou le Pro ; fini, Base ; le Business l’emporte sur un Solo', async () => {
+    const sql = async (id: string) => (await pool.query<{ o: string }>('select offre_de_l_espace($1) as o', [id])).rows[0]!.o;
+    const formule = async (abonnementId: string, f: string) => {
+      await pool.query('update abonnements_offre set formule = $2 where stripe_subscription_id = $1', [abonnementId, f]);
+    };
+    const solo = await espace('itest-offre-solo');
+    await pro(solo, 'sub_itestoffresolo', null);
+    // Le défaut de la colonne range un abonnement existant en Pro : aucun espace ne change d'offre à la migration.
+    expect(await sql(solo)).toBe('pro');
+    await formule('sub_itestoffresolo', 'solo');
+    expect(await sql(solo)).toBe('solo');
+    expect((await offres.offreDe(solo)).offre).toBe('solo');
+    expect((await offres.offreDe(solo)).droits.limites.contacts).toBe(250);
+    const fini = await espace('itest-offre-solo-fini');
+    await pro(fini, 'sub_itestoffresolofini', JUIN);
+    await formule('sub_itestoffresolofini', 'solo');
+    expect(await sql(fini)).toBe('base');
+    await pool.query('update tenants set offre_business = true where id = $1', [solo]);
+    expect(await sql(solo)).toBe('business');
+    await expect(formule('sub_itestoffresolofini', 'starter')).rejects.toThrow(/abonnements_offre_formule_chk/);
+  });
+
   it('🔴 un Business se lit par le store : les 5 utilisateurs de la grille, ou la limite posée dans /ops', async () => {
     const t = await espace('itest-offre-business-store');
     await pool.query('update tenants set offre_business = true where id = $1', [t]);

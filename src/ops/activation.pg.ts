@@ -78,7 +78,7 @@ const SQL_ACTIVATION = `
   limit $2`;
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
-const OFFRES: readonly OffreDeLEspace[] = ['base', 'pro', 'business', 'entreprise'];
+const OFFRES: readonly OffreDeLEspace[] = ['base', 'solo', 'pro', 'business', 'entreprise'];
 const offreLue = (o: string): OffreDeLEspace => (OFFRES as readonly string[]).includes(o) ? o as OffreDeLEspace : 'base';
 /** Une date venue de `json_build_object` est un texte : ramenée à l'ISO de JavaScript, comme les autres. */
 const isoTexte = (s: string | null): string | null => (s === null ? null : new Date(s).toISOString());

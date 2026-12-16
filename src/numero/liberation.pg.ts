@@ -115,11 +115,13 @@ export class PgLiberationStore {
       if ((vivant.rowCount ?? 0) > 0) return { fait: 'rien' } as const;
       // 🔴 Une offre qui inclut le numéro couvre le numéro (lot 6, B1, vigilance 4 ; le Business et l'Entreprise depuis
       // le 2026-10-27), avec la même grâce de 7 jours après sa fin ou la sortie de l'offre que `couvertureDuNumero` : le
-      // balayage a lu l'état AVANT cette transaction, et la résiliation chez DIDWW est irréversible.
+      // balayage a lu l'état AVANT cette transaction, et la résiliation chez DIDWW est irréversible. 🔴 Un abonnement d'offre
+      // ne couvre que s'il est de formule Pro : un Solo n'inclut pas le numéro (spec du 2026-12-16), et le compter
+      // laisserait un numéro sans payeur attribué et facturé chez DIDWW à vie (jaune 1 de la relecture du lot 1a).
       const couvert = await client.query(
         `select 1 where offre_de_l_espace($1::uuid) = any($3::text[])
             or exists (select 1 from abonnements_offre
-                        where tenant_id = $1 and (fini_le is null or fini_le > $2::timestamptz - interval '7 days'))
+                        where tenant_id = $1 and formule = 'pro' and (fini_le is null or fini_le > $2::timestamptz - interval '7 days'))
             or exists (select 1 from tenants t where t.id = $1
                         and greatest(t.entreprise_quittee_le, t.business_quitte_le) > $2::timestamptz - interval '7 days')`,
         [tenantId, maintenant, [...OFFRES_NUMERO_INCLUS]],

@@ -307,6 +307,10 @@ export function limitesAlertables(
   offre: Offre, l: { envoisModelesMois: number | null; contacts: number | null },
 ): LimitesAlertables {
   if (offre === 'base') return { modelesMois: l.envoisModelesMois, contacts: l.contacts, offre: 'free' };
+  // 🟡 Le Solo (spec du 2026-12-16) n'a pas encore ses textes : ceux de la Free disent « l'offre Free », ceux du Pro
+  // proposent un pack qu'il n'achète pas. Rien à surveiller pour lui jusqu'au lot 1b du plan `2026-12-16-offre-solo`, qui
+  // les écrit ; le Solo n'est pas en vente avant (lot 3).
+  if (offre === 'solo') return { modelesMois: null, contacts: null, offre: 'free' };
   return { modelesMois: null, contacts: l.contacts, offre: offre === 'pro' || offre === 'business' ? offre : 'entreprise' };
 }
 

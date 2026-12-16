@@ -24,6 +24,7 @@ function vue(
     usage: async () => ({ contacts: 42, automations: 3, membres: 1 }),
     modelesDuMois: { etatDuMois: async () => mois },
     proEnVente,
+    soloEnVente: false,
     suiteDuNumero: async () => suite,
     siegesEnVente: true,
     packsContactsEnVente: true,
@@ -69,7 +70,7 @@ describe('creerVueOffre', () => {
       offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
       usage: async () => ({ contacts, automations: 0, membres: 1 }),
       modelesDuMois: { etatDuMois: async () => null },
-      proEnVente: true, suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true,
+      proEnVente: true, soloEnVente: false, suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true,
       abonnement: async () => null,
       ongletCreditWhatsapp: async () => false,
     })('t1');
@@ -145,7 +146,7 @@ describe('l’essai du Pro dans la vue', () => {
     // Un Pro, même fini, a consommé l'essai : il se lit sur l'abonnement, la seule lecture de la table (2026-10-26).
     const fini: ResumePro = {
       statut: 'resilie', periodicite: 'mois', creeLe: new Date('2026-01-01T00:00:00Z'), periodeFin: null, finPrevueLe: null,
-      essaiFinLe: null, finiLe: new Date('2026-02-01T00:00:00Z'), finRaison: 'resiliation',
+      essaiFinLe: null, finiLe: new Date('2026-02-01T00:00:00Z'), finRaison: 'resiliation', formule: 'pro',
     };
     expect((await vue('base', null, true, null, fini)('t1')).essai.possible).toBe(false);
     expect((await vue('pro', null)('t1')).essai.possible).toBe(false);
@@ -157,7 +158,7 @@ describe('l’essai du Pro dans la vue', () => {
     const fin = new Date('2099-11-02T09:00:00Z');
     const enEssai: ResumePro = {
       statut: 'actif', periodicite: 'mois', creeLe: new Date('2026-10-20T00:00:00Z'), periodeFin: fin, finPrevueLe: null,
-      essaiFinLe: fin, finiLe: null, finRaison: null,
+      essaiFinLe: fin, finiLe: null, finRaison: null, formule: 'pro',
     };
     expect((await vue('pro', null, true, null, enEssai)('t1')).essai)
       .toEqual({ jours: 14, possible: false, finLe: '2099-11-02T09:00:00.000Z' });
@@ -177,6 +178,7 @@ describe('les sièges du Pro dans la vue (spec offres v2, livraison 7)', () => {
     usage: async () => ({ contacts: 0, automations: 0, membres: 4 }),
     modelesDuMois: { etatDuMois: async () => null },
     proEnVente: true,
+    soloEnVente: false,
     suiteDuNumero: async () => null,
     siegesEnVente,
     packsContactsEnVente,
@@ -213,7 +215,7 @@ describe('les sièges du Pro dans la vue (spec offres v2, livraison 7)', () => {
           droits: droitsDe('business', { utilisateurs: null, conservationJours: null, contacts: 8000 }, 0, 2),
         }),
       },
-      usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), modelesDuMois: { etatDuMois: async () => null }, proEnVente: true,
+      usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), modelesDuMois: { etatDuMois: async () => null }, proEnVente: true, soloEnVente: false,
       suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true, abonnement: async () => null,
       ongletCreditWhatsapp: async () => false,
     })('t1');
@@ -234,7 +236,7 @@ describe('l’abonnement Pro dit en clair (2026-10-26)', () => {
   const MAINTENANT = Date.parse('2026-10-26T12:00:00Z');
   const pro = (p: Partial<ResumePro> = {}): ResumePro => ({
     statut: 'actif', periodicite: 'mois', creeLe: new Date('2026-09-12T08:00:00Z'), periodeFin: new Date('2099-11-12T08:00:00Z'),
-    finPrevueLe: null, essaiFinLe: null, finiLe: null, finRaison: null, ...p,
+    finPrevueLe: null, essaiFinLe: null, finiLe: null, finRaison: null, formule: 'pro', ...p,
   });
 
   it('🔴 le statut, du plus fort au plus faible : fini, retard, résiliation programmée, essai, actif', () => {
@@ -255,9 +257,19 @@ describe('l’abonnement Pro dit en clair (2026-10-26)', () => {
   it('🔴 un Pro qui court : sa souscription et son prochain renouvellement, aucune fin', async () => {
     const v = await vue('pro', null, true, null, pro())('t1');
     expect(v.abonnement).toEqual({
-      statut: 'actif', periodicite: 'mois', debutLe: '2026-09-12T08:00:00.000Z', prochaineEcheanceLe: '2099-11-12T08:00:00.000Z',
+      statut: 'actif', formule: 'pro', periodicite: 'mois', debutLe: '2026-09-12T08:00:00.000Z', prochaineEcheanceLe: '2099-11-12T08:00:00.000Z',
       finPrevueLe: null, essaiFinLe: null, finiLe: null, finRaison: null,
     });
+  });
+
+  it('🔴 un Solo qui court se dit Solo (spec du 2026-12-16)', async () => {
+    const v = await vue('solo', null, true, null, pro({ formule: 'solo' }))('t1');
+    expect(v.offre).toBe('solo');
+    expect(v.abonnement?.formule).toBe('solo');
+    // Ni sièges ni packs en Solo, et aucun essai du Pro à proposer à un espace qui paie déjà.
+    expect(v.sieges).toBeNull();
+    expect(v.packsContacts).toBeNull();
+    expect(v.essai.possible).toBe(false);
   });
 
   it('🔴 une résiliation programmée : la fin, et plus de renouvellement annoncé', async () => {

@@ -30,7 +30,7 @@ export const estCohorteJours = (n: number): n is CohorteJours => (COHORTES_JOURS
 /** Au plus autant d'espaces par lecture ; au-delà, la vue le dit (`tronquee`), jamais en silence. */
 export const LIMITE_ESPACES_ACTIVATION = 500;
 
-export type OffreDeLEspace = 'base' | 'pro' | 'business' | 'entreprise';
+export type OffreDeLEspace = 'base' | 'solo' | 'pro' | 'business' | 'entreprise';
 
 /** Un abonnement Pro réel (`livemode`) de l'espace, tel que la base le garde (`abonnements_offre`), dates en ISO. */
 export interface AbonnementLu {

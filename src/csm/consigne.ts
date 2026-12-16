@@ -24,7 +24,8 @@ import {
   type ApiDuClient, type ModeApi, type OutilDuClient, type Passerelle, type Source, type Voie,
 } from './outils-du-client';
 import type { Besoin, BesoinEcrit, Niveau, NomPose } from './types';
-import { DROITS, ESSAI_PRO_JOURS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, type Offre } from '../offres/offres';
+import { DROITS, ESSAI_PRO_JOURS, ORDRE_DES_OFFRES, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES, type Offre } from '../offres/offres';
+import { soloEnVente } from '../offres/refus';
 import { NOMS_OFFRES, offreDeLaCarte } from '../offres/offre-des-outils';
 import { VITRINE_AIDE } from '../../web/lib/partage/aide-connexion';
 
@@ -44,10 +45,18 @@ function euros(centimes: number): string {
 /** Le prix de chaque offre, tiré de ses constantes : une offre neuve ne compile pas sans le sien. */
 const PRIX_DE_L_OFFRE = {
   base: 'gratuite',
+  solo: `${euros(PRIX_SOLO_HT_CENTIMES.mois)} HT par mois, sans essai`,
   pro: `${euros(PRIX_PRO_HT_CENTIMES.mois)} HT par mois, essai de ${ESSAI_PRO_JOURS} jours`,
   business: `${euros(PRIX_BUSINESS_HT_CENTIMES.mois)} HT par mois`,
   entreprise: 'sur devis',
 } as const satisfies Record<Offre, string>;
+
+/**
+ * Les offres que le CSM annonce : toutes, sauf le Solo tant qu'il n'est pas en vente (spec du 2026-12-16) ; le CSM ne
+ * propose pas une offre qui ne s'achète pas. ⚠️ La compétence du plugin se GÉNÈRE (`npm run plugin:generer`) sur la
+ * configuration du poste, sans les prix de Stripe : le Solo y entrera au lot 3 par un choix explicite, pas par cette lecture.
+ */
+const offresAnnoncees = (): Offre[] => ORDRE_DES_OFFRES.filter((o) => o !== 'solo' || soloEnVente());
 
 /** Une offre et son prix : « Pro (49 € HT par mois, essai de 14 jours) ». */
 export const offreEtPrix = (offre: Offre): string => `${NOMS_OFFRES.fr[offre]} (${PRIX_DE_L_OFFRE[offre]})`;
@@ -334,7 +343,7 @@ const sectionDeLaFiche = (): string[] => [
 /** La consigne du CSM, d'un seul tenant (le banc du lot 3, l'agent du lot 4) : la méthode, la fiche, puis les besoins. */
 export function consigneDuCsm(options: OptionsConsigne = {}): string {
   const besoins = besoinsDe(options);
-  const offres = (Object.keys(DROITS) as Offre[]).map(offreEtPrix).join(', ');
+  const offres = offresAnnoncees().map(offreEtPrix).join(', ');
   return [
     '# Accompagner : le CSM de Messaging Me',
     '',
@@ -380,7 +389,7 @@ const GENERE = '<!-- GÉNÉRÉ depuis src/csm/ par scripts/csm/consigne.ts (dép
  */
 export function skillDuCsm(options: OptionsConsigne = {}): string {
   const besoins = besoinsDe(options);
-  const offres = (Object.keys(DROITS) as Offre[]).map(offreEtPrix).join(', ');
+  const offres = offresAnnoncees().map(offreEtPrix).join(', ');
   return [
     '---',
     'name: accompagner',
@@ -469,7 +478,7 @@ export function fichiersDuCsm(options: OptionsConsigne = {}): FichierDeCompetenc
  */
 export function consigneDeLaConsole(options: OptionsConsigne = {}): string {
   const besoins = besoinsDe(options);
-  const offres = (Object.keys(DROITS) as Offre[]).map(offreEtPrix).join(', ');
+  const offres = offresAnnoncees().map(offreEtPrix).join(', ');
   return [
     '# Le CSM de Messaging Me, dans la console',
     '',

@@ -1,5 +1,8 @@
 import { config } from '../config';
-import { CONTACTS_PAR_PACK, DROITS, PRIX_PACK_CONTACTS_HT_CENTIMES, PRIX_SIEGE_BUSINESS_HT_CENTIMES, type Fonction, type Limites, type Offre } from './offres';
+import {
+  CONTACTS_PAR_PACK, DROITS, ORDRE_DES_OFFRES, PRIX_PACK_CONTACTS_HT_CENTIMES, PRIX_SIEGE_BUSINESS_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES,
+  type Fonction, type Limites, type Offre,
+} from './offres';
 import { refus, type Refus } from '../lib/issue';
 
 /**
@@ -77,13 +80,30 @@ export function adresseOffre(): string {
   return `${config.APP_URL.replace(/\/+$/, '')}/offre`;
 }
 
-/** Les offres, de la moins chère à la plus chère, et leur nom public. */
-const ORDRE: readonly Offre[] = ['base', 'pro', 'business', 'entreprise'];
-const NOM_OFFRE: Record<Offre, string> = { base: 'Free', pro: 'Pro', business: 'Business', entreprise: 'Entreprise' };
+/**
+ * Le Solo se paie-t-il en ligne ? (Stripe câblé et ses deux prix posés, spec du 2026-12-16.) Hors vente, aucun refus ne le
+ * propose : « passez en Solo » mènerait à une page qui ne le vend pas.
+ */
+export function soloEnVente(): boolean {
+  return config.STRIPE_SECRET_KEY !== '' && config.STRIPE_PRIX_SOLO_MOIS !== '' && config.STRIPE_PRIX_SOLO_AN !== '';
+}
+
+/** Leur nom public. */
+const NOM_OFFRE: Record<Offre, string> = { base: 'Free', solo: 'Solo', pro: 'Pro', business: 'Business', entreprise: 'Entreprise' };
+
+/** Les offres qu'un refus peut proposer, de la moins chère à la plus chère : le Solo seulement quand il est en vente. */
+function offresProposables(): readonly Offre[] {
+  return soloEnVente() ? ORDRE_DES_OFFRES : ORDRE_DES_OFFRES.filter((o) => o !== 'solo');
+}
+
+/** « Solo (15 € HT par mois) » : le Solo se propose avec son prix (spec du 2026-12-16) ; les autres, par leur nom. */
+function nomPropose(o: Offre): string {
+  return o === 'solo' ? `Solo (${nb(PRIX_SOLO_HT_CENTIMES.mois / 100)} € HT par mois)` : NOM_OFFRE[o];
+}
 
 /** L'offre dont c'est la limite dans la grille, la moins chère d'abord ; `null` pour une valeur hors grille (un devis). */
 function offreDeLaLimite(limite: NomLimite, max: number): Offre | null {
-  return ORDRE.find((o) => DROITS[o].limites[limite] === max) ?? null;
+  return ORDRE_DES_OFFRES.find((o) => DROITS[o].limites[limite] === max) ?? null;
 }
 
 /**
@@ -94,7 +114,10 @@ function offreDeLaLimite(limite: NomLimite, max: number): Offre | null {
 function offreQuiLeve(limite: NomLimite, max: number): Offre | null {
   const de = offreDeLaLimite(limite, max);
   if (de === null) return null;
-  return ORDRE.slice(ORDRE.indexOf(de) + 1).find((o) => {
+  // Le Solo partage plusieurs limites avec la Free (1 utilisateur, 1 widget, 10 automations) : il ne les lève pas, et la
+  // recherche passe au Pro. Il lève les 100 contacts de la Free (250).
+  const rang = ORDRE_DES_OFFRES.indexOf(de);
+  return offresProposables().filter((o) => ORDRE_DES_OFFRES.indexOf(o) > rang).find((o) => {
     const v = DROITS[o].limites[limite];
     return v === null || v > max;
   }) ?? null;
@@ -140,15 +163,16 @@ export function phraseLimite(limite: NomLimite, max: number, contexte: ContexteL
       + `(${nb(PRIX_SIEGE_BUSINESS_HT_CENTIMES.mois / 100)} € HT par mois) depuis le Support, ou passez en Entreprise : ${adresseOffre()}`;
   }
   const o = offreQuiLeve(limite, max);
-  const suite = o === null ? 'Contactez-nous pour la relever' : `Passez en ${NOM_OFFRE[o]} pour la lever`;
+  const suite = o === null ? 'Contactez-nous pour la relever' : `Passez en ${nomPropose(o)} pour la lever`;
   return `Limite de votre offre atteinte : ${LIBELLE_LIMITE[limite](max, contexte)}. ${suite} : ${adresseOffre()}`;
 }
 
 export function corpsRefusFonction(fonction: Fonction): { error: string; code: 'plan_feature_unavailable'; fonction: Fonction; upgradeUrl: string } {
   // L'offre la moins chère qui ouvre la fonction : le CRM n'est qu'en Entreprise, « passez en Pro » y serait faux.
-  const o = ORDRE.find((x) => DROITS[x].fonctions.has(fonction)) ?? 'pro';
+  // La console et l'Inbox s'ouvrent au Solo quand il est en vente (spec du 2026-12-16), au Pro sinon.
+  const o = offresProposables().find((x) => DROITS[x].fonctions.has(fonction)) ?? 'pro';
   return {
-    error: `Votre offre ne comprend pas ${LIBELLE_FONCTION[fonction]}. Passez en ${NOM_OFFRE[o]} : ${adresseOffre()}`,
+    error: `Votre offre ne comprend pas ${LIBELLE_FONCTION[fonction]}. Passez en ${nomPropose(o)} : ${adresseOffre()}`,
     code: 'plan_feature_unavailable',
     fonction,
     upgradeUrl: adresseOffre(),

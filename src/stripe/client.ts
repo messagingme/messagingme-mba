@@ -296,6 +296,8 @@ export interface DemandeAbonnement {
    * de paiement à la fin, et la marque `essai` sur la session ET l'abonnement : le webhook la relit sur chaque événement.
    */
   essaiJours?: number;
+  /** La formule de l'abonnement d'offre (`produit: 'pro'`) : `solo`, ou absente pour le Pro. */
+  formule?: 'pro' | 'solo';
 }
 
 /**
@@ -328,6 +330,11 @@ export async function creerSessionAbonnement(transport: TransportStripe, d: Dema
     // Le Pro (lot 6, B1) : sa périodicité, que le webhook relit à la création.
     ...(d.produit === 'pro' && d.periodicite
       ? { 'metadata[periodicite]': d.periodicite, 'subscription_data[metadata][periodicite]': d.periodicite }
+      : {}),
+    // La formule de l'abonnement d'offre (spec Solo, 2026-12-16) : `solo` seulement, le Pro reste sans marque (le défaut
+    // du webhook), pour qu'un abonnement d'avant le Solo se lise comme avant.
+    ...(d.produit === 'pro' && d.formule === 'solo'
+      ? { 'metadata[formule]': 'solo', 'subscription_data[metadata][formule]': 'solo' }
       : {}),
     ...(d.produit === 'pro' && d.essaiJours
       ? {

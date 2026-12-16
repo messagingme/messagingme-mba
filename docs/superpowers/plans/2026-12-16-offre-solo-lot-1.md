@@ -16,6 +16,20 @@ change le prix, jamais l'abonnement.
 
 **Spec :** [2026-12-16-offre-solo-design.md](../specs/2026-12-16-offre-solo-design.md).
 
+## Découpage en 1a et 1b (2026-12-16, à l'exécution)
+
+Le relevé du code a montré que monter et descendre entre Solo et Pro font tous deux basculer le numéro fourni (arrêter
+l'abonnement payé à part, ou le recréer), la partie la plus délicate du lot. Le lot se livre donc en deux, sans fenêtre
+visible puisque rien ne vend le Solo avant le lot 3 :
+
+- **1a (livré d'abord)** : A1 (migration 0360, `formule`), A2 (grille, ordre des offres, prix), A4 (conservation), A5
+  (payer le Solo depuis la Free, sa fin, le webhook qui n'arrête ni ne recrée jamais le numéro d'un Solo), A8 (refus), la
+  vue de l'offre (le Solo dans la grille et son prix, seulement en vente). Le Solo reste invisible : prix vides, aucun
+  outil ni écran ne le propose.
+- **1b** : A6 (montée), A7 (descente, numéro fourni compris), A9 (`subscribe_pro` avec `formule`, `get_plan`, doc du
+  MCP), A10 (routes de la console), et les textes propres au Solo : alertes de limites (muettes pour lui en 1a) et e-mail
+  de paiement refusé (muet hors Pro). Un Solo qui demande le Pro, ou l'inverse, reçoit en 1a un 409 `changement_de_formule`.
+
 ## Méthode de livraison
 
 **Implémenteur unique (Claude, en direct), une relecture indépendante à la fin du lot, puis Julien relit le diff des
