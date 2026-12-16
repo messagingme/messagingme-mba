@@ -246,11 +246,11 @@
 ## Outils gratuits
 
 - [Générateur de lien WhatsApp](https://app.messagingme.fr/outils/lien-whatsapp/) : le lien wa.me d’un numéro, avec un message déjà écrit, son QR code (PNG ou SVG) et le code d’une bulle WhatsApp pour un site. Gratuit, sans inscription, calculé dans le navigateur.
-- [Générateur de QR code WhatsApp](https://app.messagingme.fr/outils/qr-code-whatsapp/) : le QR code d’un numéro WhatsApp, avec un message déjà écrit, en PNG pour un écran ou en SVG pour l’impression, et les conseils pour bien l’imprimer. Gratuit, sans inscription.
+- [Générateur de QR code WhatsApp](https://app.messagingme.fr/outils/qr-code-whatsapp/) : le QR code d’un numéro WhatsApp, avec un message déjà écrit, personnalisé avec votre logo au centre et votre couleur, en PNG pour un écran ou en SVG pour l’impression, et les conseils pour bien l’imprimer. Gratuit, sans inscription.
 - [Widget WhatsApp pour un site](https://app.messagingme.fr/outils/widget-whatsapp/) : le code d’une bulle WhatsApp à coller sur un site (WordPress, Shopify, Wix), sans script, qui ouvre la conversation avec le message déjà écrit. Gratuit, sans inscription.
 
 - [WhatsApp link generator (English)](https://app.messagingme.fr/en/tools/whatsapp-link/) : a wa.me link for a number, with a pre-filled message, its QR code (PNG or SVG) and the code of a WhatsApp chat bubble for a website. Free, no sign-up, computed in the browser.
-- [WhatsApp QR code generator (English)](https://app.messagingme.fr/en/tools/whatsapp-qr-code/) : the QR code of a WhatsApp number, with a pre-filled message, as PNG for a screen or SVG for print, with tips to print it well. Free, no sign-up.
+- [WhatsApp QR code generator (English)](https://app.messagingme.fr/en/tools/whatsapp-qr-code/) : the QR code of a WhatsApp number, with a pre-filled message, customized with your logo in the center and your color, as PNG for a screen or SVG for print, with tips to print it well. Free, no sign-up.
 - [WhatsApp widget for a website (English)](https://app.messagingme.fr/en/tools/whatsapp-widget/) : the code of a WhatsApp chat bubble to paste on a website (WordPress, Shopify, Wix), with no script, opening the chat with the message already typed. Free, no sign-up.
 
 - [Simulateur de coûts WhatsApp](https://app.messagingme.fr/outils/simulateur-couts-whatsapp/) : ce que Meta facture chaque mois, selon le pays des destinataires et le volume de messages marketing, utility, d’authentification et de réponses, d’après sa grille en euros (1 000 réponses offertes par numéro).
