@@ -34,6 +34,9 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   // Le tunnel du numéro WhatsApp (2026-10-30) : ses deux langues viennent de `tunnel-textes.ts` (npm run vitrine:cas).
   '/demarrer/': '/en/get-started/',
   '/integrations/': '/en/integrations/',
+  // La page « Avec votre IA » (écrite à la main dans ses deux langues), et depuis le 2026-12-16 le carrefour de la doc
+  // développeurs, qui a repris l'adresse /developpeurs/ (traduit par l'outil).
+  '/buildwithyourai/': '/en/buildwithyourai/',
   '/developpeurs/': '/en/developers/',
   '/developpeurs/compte-meta-business/': '/en/developers/meta-business-account/',
   '/solutions/saas-et-app-builders/': '/en/solutions/saas-and-app-builders/',
@@ -88,15 +91,17 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/outils/widget-whatsapp/': '/en/tools/whatsapp-widget/',
   // Le simulateur de coûts (2026-12-15) : la grille de Meta en euros, copie datée (npm run vitrine:grille).
   '/outils/simulateur-couts-whatsapp/': '/en/tools/whatsapp-cost-calculator/',
+  // Le carrefour des outils gratuits (2026-12-16), en tête de leur cascade dans Ressources.
+  '/outilsgratuits/': '/en/free-tools/',
   // Le centre d'aide : ses deux langues viennent des fiches et de leur version anglaise (npm run vitrine:aide).
   ...jumellesAide(),
 };
 
 /**
- * Les pages françaises que l'outil traduit. Les pages développeurs n'y sont pas : la jumelle de `/developpeurs/` est
+ * Les pages françaises que l'outil traduit. Les pages développeurs n'y sont pas : la jumelle de `/buildwithyourai/` (la page « Avec votre IA ») est
  * écrite à la main (lot 18), et le guide Meta reçoit ses étapes dans les deux langues de `etapes-meta.ts`.
  */
-const ECRITES_A_LA_MAIN = new Set(['/developpeurs/', '/developpeurs/compte-meta-business/']);
+const ECRITES_A_LA_MAIN = new Set(['/buildwithyourai/', '/developpeurs/compte-meta-business/']);
 /** Les pages de Solutions écrites à la main en français seulement, que l'outil traduit : les pages CRM de `hubspot-textes.ts`. */
 const SOLUTIONS_A_TRADUIRE = new Set(['/solutions/deep-hubspot-integration/', '/solutions/salesforce/', '/solutions/dynamics-365/', '/solutions/klaviyo/', '/solutions/woocommerce-prestashop/']);
 /**

@@ -19,19 +19,19 @@ describe('le guide Meta Business de la vitrine', () => {
     });
 
     it(`${chemin} : il mène à l’installation du plugin`, () => {
-      expect(lire(chemin)).toContain(langue === 'fr' ? 'href="/developpeurs/#demarrer"' : 'href="/en/developers/#demarrer"');
+      expect(lire(chemin)).toContain(langue === 'fr' ? 'href="/buildwithyourai/#demarrer"' : 'href="/en/buildwithyourai/#demarrer"');
     });
   }
 
   it('🔴 la promesse « un compte Meta Business » de la page Développeurs mène au guide, dans les deux langues', () => {
-    expect(lire('developpeurs/index.html')).toContain('<li>Il vous faut seulement <a href="/developpeurs/compte-meta-business/">');
-    expect(lire('en/developers/index.html')).toContain('<li>All you need is <a href="/en/developers/meta-business-account/">');
+    expect(lire('buildwithyourai/index.html')).toContain('<li>Il vous faut seulement <a href="/developpeurs/compte-meta-business/">');
+    expect(lire('en/buildwithyourai/index.html')).toContain('<li>All you need is <a href="/en/developers/meta-business-account/">');
   });
 
   // Depuis la une Build / Run (Julien, 2026-11-18), « gratuit » se pose sur la colonne Build, la seule entièrement en
   // Free ; les volets Run portent chacun leur offre (tests/vitrine-developpeurs.test.ts).
   it('la colonne Build de la page « Avec votre IA » dit que c’est gratuit, dans les deux langues', () => {
-    expect(lire('developpeurs/index.html')).toContain('<span class="ia-sous">Dans votre app</span><span class="dev-gratuit">Gratuit et sans abonnement</span></p>');
-    expect(lire('en/developers/index.html')).toContain('<span class="ia-sous">Into your app</span><span class="dev-gratuit">Free, no subscription</span></p>');
+    expect(lire('buildwithyourai/index.html')).toContain('<span class="ia-sous">Dans votre app</span><span class="dev-gratuit">Gratuit et sans abonnement</span></p>');
+    expect(lire('en/buildwithyourai/index.html')).toContain('<span class="ia-sous">Into your app</span><span class="dev-gratuit">Free, no subscription</span></p>');
   });
 });

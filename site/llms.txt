@@ -18,11 +18,12 @@
 
 ## Développeurs
 
-- [Messaging Me pour les développeurs](https://app.messagingme.fr/developpeurs/) : WhatsApp dans votre app en une session Claude Code. Installer le plugin Claude Code (l’espace se crée à l’autorisation, avec Google ou une adresse e-mail), l’API, le SDK et ce que permet l’offre gratuite.
-- [Messaging Me for developers](https://app.messagingme.fr/en/developers/) : the same page in English.
+- [Documentation développeurs](https://app.messagingme.fr/developpeurs/) : le carrefour de la doc, la doc de l’API, la doc MCP, le plugin Claude Code, le SDK TypeScript et le contrat OpenAPI ([en anglais](https://app.messagingme.fr/en/developers/)).
+- [Messaging Me pour les développeurs](https://app.messagingme.fr/buildwithyourai/) : WhatsApp dans votre app en une session Claude Code. Installer le plugin Claude Code (l’espace se crée à l’autorisation, avec Google ou une adresse e-mail), l’API, le SDK et ce que permet l’offre gratuite.
+- [Messaging Me for developers](https://app.messagingme.fr/en/buildwithyourai/) : the same page in English.
 - [Votre compte Meta Business, pas à pas](https://app.messagingme.fr/developpeurs/compte-meta-business/) : le compte, gratuit, qui fait passer votre numéro par l’API officielle et que la fenêtre de Meta vous fait créer en chemin s’il vous manque (aucun compte à créer à l’avance chez nous, un numéro fourni si besoin), puis la carte chez Meta.
 - [Your Meta Business account, step by step](https://app.messagingme.fr/en/developers/meta-business-account/) : the same guide in English.
-- [Questions fréquentes des développeurs](https://app.messagingme.fr/developpeurs/#faq) : l’API officielle, ce qu’il faut chez Meta, ce que Meta facture, la fenêtre de 24 h, les limites d’envoi, le numéro fourni, la mise à jour du plugin ([en anglais](https://app.messagingme.fr/en/developers/#faq)).
+- [Questions fréquentes des développeurs](https://app.messagingme.fr/buildwithyourai/#faq) : l’API officielle, ce qu’il faut chez Meta, ce que Meta facture, la fenêtre de 24 h, les limites d’envoi, le numéro fourni, la mise à jour du plugin ([en anglais](https://app.messagingme.fr/en/buildwithyourai/#faq)).
 - [Le plugin Claude Code](https://github.com/messagingme/messagingme-plugin) : `/plugin marketplace add https://github.com/messagingme/messagingme-plugin.git`, puis `/plugin install messagingme@messagingme` et `/messagingme:demarrer`.
 - [La documentation pour les modèles](https://console.messagingme.app/llms.txt) : chaque page de la doc de l’API et du serveur MCP en Markdown, en français et en anglais, avec sa phrase.
 - [Documentation de l’API](https://console.messagingme.app/developers/api)
@@ -249,6 +250,7 @@
 
 ## Outils gratuits
 
+- [Outils WhatsApp gratuits](https://app.messagingme.fr/outilsgratuits/) : les quatre outils gratuits, sans inscription : lien, QR code, widget et simulateur de coûts ([en anglais](https://app.messagingme.fr/en/free-tools/)).
 - [Générateur de lien WhatsApp](https://app.messagingme.fr/outils/lien-whatsapp/) : le lien wa.me d’un numéro, avec un message déjà écrit, son QR code (PNG ou SVG) et le code d’une bulle WhatsApp pour un site. Gratuit, sans inscription, calculé dans le navigateur.
 - [Générateur de QR code WhatsApp](https://app.messagingme.fr/outils/qr-code-whatsapp/) : le QR code d’un numéro WhatsApp, avec un message déjà écrit, personnalisé avec votre logo au centre et votre couleur, en PNG pour un écran ou en SVG pour l’impression, et les conseils pour bien l’imprimer. Gratuit, sans inscription.
 - [Widget WhatsApp pour un site](https://app.messagingme.fr/outils/widget-whatsapp/) : le code d’une bulle WhatsApp à coller sur un site (WordPress, Shopify, Wix), sans script, qui ouvre la conversation avec le message déjà écrit. Gratuit, sans inscription.

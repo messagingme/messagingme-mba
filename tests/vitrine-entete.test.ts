@@ -77,11 +77,11 @@ describe('le menu', () => {
 describe('le menu en cascade', () => {
   const LIBELLES = {
     fr: { solutions: ['Fonctionnalités', 'Secteurs', 'Intégrations'], doc: 'Documentation développeurs', guides: 'Guides d’intégration', outils: 'Outils gratuits',
-      premier: ['Solutions', 'Ressources', 'Tarifs', 'Avec votre IA'], fonctionnalites: '/fonctionnalites/', ia: '/developpeurs/' },
+      premier: ['Solutions', 'Ressources', 'Tarifs', 'Avec votre IA'], fonctionnalites: '/fonctionnalites/', ia: '/buildwithyourai/', hub: '/developpeurs/', tousOutils: '/outilsgratuits/', api: '/api-whatsapp-business/' },
     en: { solutions: ['Features', 'Industries', 'Integrations'], doc: 'Developer documentation', guides: 'Integration guides', outils: 'Free tools',
-      premier: ['Solutions', 'Resources', 'Pricing', 'With your AI'], fonctionnalites: '/en/features/', ia: '/en/developers/' },
+      premier: ['Solutions', 'Resources', 'Pricing', 'With your AI'], fonctionnalites: '/en/features/', ia: '/en/buildwithyourai/', hub: '/en/developers/', tousOutils: '/en/free-tools/', api: '/en/whatsapp-business-api/' },
   } as const;
-  const PAGE_IA = { fr: 'developpeurs/index.html', en: 'en/developers/index.html' } as const;
+  const PAGE_IA = { fr: 'buildwithyourai/index.html', en: 'en/buildwithyourai/index.html' } as const;
 
   /** La partie bureau de l'en-tête, et l'un de ses menus déroulants par son libellé. */
   const bureau = (entete: string): string => entete.slice(entete.indexOf('<nav class="nav"'));
@@ -119,14 +119,15 @@ describe('le menu en cascade', () => {
       expect(integrations).toEqual([...enLigne('boutique'), ...SOLUTIONS_CRM.map((s) => s[langue].adresse)]);
     });
 
-    it(`${langue} : Ressources s’ouvre sur la documentation développeurs, aux cinq briques de la page « ${L.premier[3]} »`, () => {
+    it(`${langue} : Ressources s’ouvre sur la documentation développeurs (les cinq briques de la page « ${L.premier[3]} », l’API, puis son carrefour), et une barre sépare l’aide, la confiance et le blog`, () => {
       const ressources = menu(entete, L.premier[1]);
       const [doc, outils, guides, ...autres] = cascades(ressources);
       expect(doc?.libelle).toBe(L.doc);
       expect(autres).toEqual([]);
       const portes = lire(PAGE_IA[langue]).split('<nav class="dev-portes"')[1]?.split('</nav>')[0] ?? '';
-      expect(adresses(doc!.contenu)).toEqual(adresses(portes));
-      expect(adresses(doc!.contenu)).toHaveLength(5);
+      // Les cinq briques, la page API WhatsApp Business, puis le carrefour de la doc (2026-12-16).
+      expect(adresses(portes)).toHaveLength(5);
+      expect(adresses(doc!.contenu)).toEqual([...adresses(portes), L.api, L.hub]);
       // Puis le sous-menu Guides (2026-11-24) : ses deux groupes titrés, chaque page en ligne, et « Tous les guides ».
       expect(guides?.libelle).toBe('Guides');
       expect(guides!.contenu).toContain(`<p class="menu-groupe-titre">${L.guides}</p>`);
@@ -139,13 +140,13 @@ describe('le menu en cascade', () => {
       const pagesOutils = adresses(outils!.contenu);
       expect(pagesOutils[0]).toBe(langue === 'fr' ? '/outils/lien-whatsapp/' : '/en/tools/whatsapp-link/');
       expect(pagesOutils.length).toBeGreaterThanOrEqual(3);
-      for (const a of pagesOutils) expect(existsSync(join(SITE, a, 'index.html')), a).toBe(true);
-      // Les liens directs : la page API WhatsApp Business (lot 3 des guides), l'aide, la confiance, le blog.
+      expect(pagesOutils.at(-1)).toBe(L.tousOutils);
+      for (const a of [...pagesOutils, L.hub, L.api]) expect(existsSync(join(SITE, a, 'index.html')), a).toBe(true);
+      // Sous les trois cascades, une barre, puis les liens directs : l'aide, la confiance, le blog (2026-12-16).
       const directs = ressources.replace(/<details class="menu-cascade"[\s\S]*?<\/details>/g, '');
-      expect(adresses(directs)).toHaveLength(4);
-      const api = adresses(directs)[0]!;
-      expect(api).toBe(langue === 'fr' ? '/api-whatsapp-business/' : '/en/whatsapp-business-api/');
-      expect(existsSync(join(SITE, api, 'index.html')), api).toBe(true);
+      expect(directs).toMatch(/<hr class="menu-separateur">\s*<a href="[^"]+">/);
+      expect(adresses(directs)).toEqual([langue === 'fr' ? '/aide/' : '/en/help/', langue === 'fr' ? '/confiance/' : '/en/trust/',
+        'https://www.messagingme.fr/blog-messaging-me-agence-conversationelle/']);
     });
 
     it(`${langue} : le pied de page mène à « ${L.premier[3]} »`, () => {

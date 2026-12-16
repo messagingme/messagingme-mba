@@ -69,7 +69,7 @@ const T = {
     developpeurs: 'Depuis Claude Code',
     developpeursTexte: 'Une partie de ces gestes se fait aussi en le demandant à Claude, depuis Claude Code.',
     developpeursLien: 'Les pages développeurs',
-    developpeursAdresse: '/developpeurs/',
+    developpeursAdresse: '/buildwithyourai/',
     videos: 'Les guides en vidéo',
     faq: 'Questions fréquentes',
     groupeClaude: 'Claude Code / Codex',
@@ -109,7 +109,7 @@ const T = {
     developpeurs: 'From Claude Code',
     developpeursTexte: 'Some of these actions can also be done by asking Claude, from Claude Code.',
     developpeursLien: 'The developer pages',
-    developpeursAdresse: '/en/developers/',
+    developpeursAdresse: '/en/buildwithyourai/',
     videos: 'Video guides',
     faq: 'Frequently asked questions',
     groupeClaude: 'Claude Code / Codex',
@@ -591,7 +591,7 @@ const TC = {
     plugin: 'See the plugin on GitHub',
   },
 } as const;
-const DEVELOPPEURS: Readonly<Record<Langue, string>> = { fr: '/developpeurs/', en: '/en/developers/' };
+const DEVELOPPEURS: Readonly<Record<Langue, string>> = { fr: '/buildwithyourai/', en: '/en/buildwithyourai/' };
 const GUIDE_META: Readonly<Record<Langue, string>> = { fr: '/developpeurs/compte-meta-business/', en: '/en/developers/meta-business-account/' };
 
 /** Ce que la personne dit ou tape : un texte entre accents graves est une commande, rendue telle quelle. */

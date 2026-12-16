@@ -109,8 +109,8 @@ export const MARQUE_FIN = '<!-- faq:fin -->';
 
 /** Les pages de la vitrine qui portent la FAQ, et leur langue. */
 export const PAGES_FAQ: ReadonlyArray<{ chemin: string; langue: Langue }> = [
-  { chemin: 'site/developpeurs/index.html', langue: 'fr' },
-  { chemin: 'site/en/developers/index.html', langue: 'en' },
+  { chemin: 'site/buildwithyourai/index.html', langue: 'fr' },
+  { chemin: 'site/en/buildwithyourai/index.html', langue: 'en' },
 ];
 
 export function skillFaq(): string {

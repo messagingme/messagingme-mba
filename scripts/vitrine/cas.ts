@@ -37,7 +37,7 @@ export const fichierDe = (adresse: string): string => `${adresse.slice(1)}index.
 
 /** La page Développeurs de la langue : sa tête, ses icônes, son en-tête et son pied servent de gabarit. */
 function gabarit(langue: Langue): string {
-  return readFileSync(SITE(langue === 'fr' ? 'developpeurs/index.html' : 'en/developers/index.html'), 'utf8');
+  return readFileSync(SITE(langue === 'fr' ? 'buildwithyourai/index.html' : 'en/buildwithyourai/index.html'), 'utf8');
 }
 
 /** La tête d’une page générée (exportée pour le centre d’aide, `aide.ts`). */
@@ -184,7 +184,7 @@ function mainCas(e: EntreeVitrine, t: TexteCas, langue: Langue): string {
   const suffixe = langue === 'fr' ? '' : '-en';
   const guide = adresseGuide(e, langue);
   const ex = extraitDe(e.cle, t.extrait.partie);
-  const demarrer = langue === 'fr' ? '/developpeurs/#demarrer' : '/en/developers/#demarrer';
+  const demarrer = langue === 'fr' ? '/buildwithyourai/#demarrer' : '/en/buildwithyourai/#demarrer';
   const lignes = [
     '<main>',
     '  <section class="cadre f-une cas-une">',
@@ -385,7 +385,7 @@ export function pagesCarrefour(): Array<{ chemin: string; contenu: string }> {
     const c = TEXTES_CARREFOUR[langue];
     const autre = TEXTES_CARREFOUR[langue === 'fr' ? 'en' : 'fr'];
     const suffixe = langue === 'fr' ? '' : '-en';
-    const demarrer = langue === 'fr' ? '/developpeurs/#demarrer' : '/en/developers/#demarrer';
+    const demarrer = langue === 'fr' ? '/buildwithyourai/#demarrer' : '/en/buildwithyourai/#demarrer';
     // Chaque cas avec la vignette de son film : l'affiche, et le film qui ne se charge qu'au survol (site.js).
     const cartes = enLigne.map((e) => {
       const p = langue === 'fr' ? e.fr : e.en;

@@ -22,10 +22,10 @@ import { SITE, lire, pagesHtml, parAttribut, texte } from './vitrine-lecture';
  * ⚠️ C'est parce qu'il lit `site/` que `ci.yml` ne l'ignore plus : un push de la vitrine seule lance la CI.
  */
 
-const FR = 'developpeurs/index.html';
-const EN = 'en/developers/index.html';
-const ADRESSE_FR = 'https://app.messagingme.fr/developpeurs/';
-const ADRESSE_EN = 'https://app.messagingme.fr/en/developers/';
+const FR = 'buildwithyourai/index.html';
+const EN = 'en/buildwithyourai/index.html';
+const ADRESSE_FR = 'https://app.messagingme.fr/buildwithyourai/';
+const ADRESSE_EN = 'https://app.messagingme.fr/en/buildwithyourai/';
 
 const PAGES = { fr: lire(FR), en: lire(EN) };
 
@@ -193,12 +193,12 @@ describe('les liens entre les pages', () => {
     for (const page of pagesHtml()) expect(lire(page), page).not.toContain('/#developpeurs');
   });
 
-  it('chaque page française qui porte le menu mène à `/developpeurs/`, sur ordinateur et sur téléphone', () => {
+  it('chaque page française qui porte le menu mène à `/buildwithyourai/` (« Avec votre IA »), sur ordinateur et sur téléphone', () => {
     const avecMenu = pagesHtml().filter((p) => lire(p).includes('aria-label="Principale"'));
     expect(avecMenu.length).toBeGreaterThanOrEqual(12);
     for (const page of avecMenu) {
       const html = lire(page);
-      expect(html.match(/href="\/developpeurs\/"/g)?.length ?? 0, page).toBeGreaterThanOrEqual(2);
+      expect(html.match(/href="\/buildwithyourai\/"/g)?.length ?? 0, page).toBeGreaterThanOrEqual(2);
     }
   });
 
@@ -232,7 +232,7 @@ describe('les liens entre les pages', () => {
 describe('ce que lisent les moteurs et les modèles', () => {
   it('les deux pages portent la FAQ générée (son contenu est tenu par tests/plugin-faq.test.ts)', () => {
     for (const html of Object.values(PAGES)) expect(html).toContain(MARQUE_DEBUT);
-    expect(lire('llms.txt')).toContain('https://app.messagingme.fr/developpeurs/#faq');
+    expect(lire('llms.txt')).toContain('https://app.messagingme.fr/buildwithyourai/#faq');
     expect(lire('llms.txt')).toContain('https://github.com/messagingme/messagingme-plugin');
   });
 

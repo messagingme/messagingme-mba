@@ -140,7 +140,7 @@ describe('ce qu’il faut chez Meta', () => {
     const reprises = [
       'site/index.html', 'site/en/index.html', 'site/tarifs/index.html', 'site/en/pricing/index.html',
       'site/fonctionnalites/pilotage-des-couts/index.html', 'site/en/features/cost-control/index.html',
-      'site/developpeurs/index.html', 'site/en/developers/index.html',
+      'site/buildwithyourai/index.html', 'site/en/buildwithyourai/index.html',
       'site/solutions/shopify/index.html', 'site/en/solutions/shopify-stores/index.html',
       ...readdirSync('site/cas-d-usage').map((c) => `site/cas-d-usage/${c}/index.html`),
       ...readdirSync('site/en/use-cases').map((c) => `site/en/use-cases/${c}/index.html`),

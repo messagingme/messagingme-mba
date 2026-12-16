@@ -1559,6 +1559,7 @@ h1 > .f-surtitre{display:flex;width:fit-content;line-height:1.6}
 .menu-groupe-titre:first-child{margin-top:4px}
 .menu-panneau a.menu-tous,.burger-liens a.menu-tous{display:flex;align-items:center;gap:8px;margin-top:4px;padding:12px 10px;border-top:1px solid rgb(255 255 255 / .12);border-radius:0 0 10px 10px;color:#FFFFFF;font-size:.9rem;font-weight:700}
 .menu-tous .ic{font-size:.85rem}
+.menu-panneau hr.menu-separateur,.burger-liens hr.menu-separateur{height:0;margin:6px 10px;border:0;border-top:1px solid rgb(255 255 255 / .12)}
 .confiance-detail .guide-exemple{padding:14px 18px;border-left:3px solid var(--action);border-radius:10px;background:var(--surface);color:var(--ink);font-style:italic}
 @media (prefers-reduced-motion:no-preference){
   .js .menu-cascade[open] > .menu-sous-panneau{animation:menu-glisse .18s cubic-bezier(.16,1,.3,1)}

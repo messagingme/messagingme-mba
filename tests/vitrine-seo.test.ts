@@ -63,7 +63,7 @@ describe('les données structurées de la vitrine', () => {
 
   // La réponse balisée est le texte affiché, mot pour mot, sur toute page à FAQ. Sauf les deux pages développeurs :
   // leur FAQ affiche une adresse sans `https://` que son balisage écrit en entier, et c'est voulu.
-  const ADRESSE_ENTIERE = new Set(['developpeurs/index.html', 'en/developers/index.html']);
+  const ADRESSE_ENTIERE = new Set(['buildwithyourai/index.html', 'en/buildwithyourai/index.html']);
   it('les réponses d’une FAQ balisée sont aussi celles qui s’affichent', () => {
     const verifiees = PAGES.filter((p) => !ADRESSE_ENTIERE.has(p) && noeuds(lire(p)).some((n) => n['@type'] === 'FAQPage'));
     // L'accueil et les six fonctionnalités, dans les deux langues, au moins.

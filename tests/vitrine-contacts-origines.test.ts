@@ -44,7 +44,7 @@ describe('la limite de contacts de Free, Pro et Business, dite comme le code la 
     });
   }
 
-  for (const page of ['developpeurs/index.html', 'en/developers/index.html']) {
+  for (const page of ['buildwithyourai/index.html', 'en/buildwithyourai/index.html']) {
     it(`${page} : le bloc de l’offre`, () => {
       const html = lire(page);
       const free = entre(html, '<ul class="dev-grille">', '</ul>', page);

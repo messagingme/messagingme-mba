@@ -368,7 +368,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'Combien ça coûte&nbsp;?', reponse: 'Free inclut l’API et le serveur MCP. L’agent IA se paie sur le crédit IA prépayé, et Meta facture chaque réponse envoyée dans la fenêtre de 24&nbsp;heures au-delà de sa franchise mensuelle, selon sa grille et le pays du client, sauf avec la ligne de crédit (formule Pro ou Business), prépayée chez Messaging Me.' },
       ],
       appel: { titre: 'Ouvrez la prise de rendez-vous aujourd’hui.', texte: 'Le plugin en deux commandes, puis la phrase ci-dessus dans Claude Code. Aucun compte à créer à l’avance.' },
-      liens: [['/developpeurs/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
+      liens: [['/buildwithyourai/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
     },
     en: {
       titre: 'Appointment booking on WhatsApp · Messaging Me',
@@ -409,7 +409,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'How much does it cost?', reponse: 'Free includes the API and the MCP server. The AI agent is paid from the prepaid AI credit, and Meta bills each reply sent in the 24-hour window beyond its monthly free tier, according to its rate card and the customer’s country, except with the credit line (Pro or Business plan), prepaid at Messaging Me.' },
       ],
       appel: { titre: 'Open appointment booking today.', texte: 'The plugin in two commands, then the sentence above in Claude Code. No account to create beforehand.' },
-      liens: [['/en/developers/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
+      liens: [['/en/buildwithyourai/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
     },
   },
   rappels: {
@@ -452,7 +452,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'Le client peut-il décaler plusieurs fois&nbsp;?', reponse: 'Une demande de report part une fois par jour au plus, par client et par action&nbsp;: l’agent propose des créneaux, le client en choisit un, votre application le réserve.' },
       ],
       appel: { titre: 'Branchez vos rappels aujourd’hui.', texte: 'Le plugin en deux commandes, puis la phrase ci-dessus dans Claude Code. Aucun compte à créer à l’avance.' },
-      liens: [['/developpeurs/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
+      liens: [['/buildwithyourai/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
     },
     en: {
       titre: 'Appointment reminders on WhatsApp · Messaging Me',
@@ -493,7 +493,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'Can the customer reschedule several times?', reponse: 'A reschedule request goes out at most once a day, per customer and per action: the agent offers slots, the customer picks one, your app books it.' },
       ],
       appel: { titre: 'Set up your reminders today.', texte: 'The plugin in two commands, then the sentence above in Claude Code. No account to create beforehand.' },
-      liens: [['/en/developers/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
+      liens: [['/en/buildwithyourai/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
     },
   },
   support: {
@@ -536,7 +536,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'Faut-il un modèle approuvé par Meta&nbsp;?', reponse: 'Non&nbsp;: le client écrit le premier, et l’agent comme l’équipe répondent dans la fenêtre de 24&nbsp;heures que son message ouvre.' },
       ],
       appel: { titre: 'Mettez votre support sur WhatsApp aujourd’hui.', texte: 'Le plugin en deux commandes, puis la phrase ci-dessus dans Claude Code. Aucun compte à créer à l’avance.' },
-      liens: [['/developpeurs/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
+      liens: [['/buildwithyourai/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
     },
     en: {
       titre: 'WhatsApp AI support agent, with handover · Messaging Me',
@@ -577,7 +577,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'Is a template approved by Meta needed?', reponse: 'No: the customer writes first, and both the agent and the team reply within the 24-hour window their message opens.' },
       ],
       appel: { titre: 'Put your support on WhatsApp today.', texte: 'The plugin in two commands, then the sentence above in Claude Code. No account to create beforehand.' },
-      liens: [['/en/developers/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
+      liens: [['/en/buildwithyourai/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
     },
   },
   'bulle-lovable': {
@@ -620,7 +620,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'La bulle ralentit-elle mon site&nbsp;?', reponse: 'Non&nbsp;: la balise se charge sans bloquer la page, et si notre service ne répond pas, la bulle n’apparaît simplement pas.' },
       ],
       appel: { titre: 'Mettez votre site sur WhatsApp aujourd’hui.', texte: 'Le plugin en deux commandes, puis la phrase ci-dessus dans Claude Code. Aucun compte à créer à l’avance.' },
-      liens: [['/developpeurs/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
+      liens: [['/buildwithyourai/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
     },
     en: {
       titre: 'WhatsApp bubble on your website · Messaging Me',
@@ -661,7 +661,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'Does the bubble slow my site down?', reponse: 'No: the tag loads without blocking the page, and if our service does not answer, the bubble simply does not appear.' },
       ],
       appel: { titre: 'Put your site on WhatsApp today.', texte: 'The plugin in two commands, then the sentence above in Claude Code. No account to create beforehand.' },
-      liens: [['/en/developers/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
+      liens: [['/en/buildwithyourai/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
     },
   },
   accueil: {
@@ -703,7 +703,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'Peut-il ne plus rien recevoir&nbsp;?', reponse: 'Oui&nbsp;: un utilisateur qui répond STOP ne reçoit plus rien, et son refus est noté sur le contact.' },
       ],
       appel: { titre: 'Accueillez vos utilisateurs sur WhatsApp.', texte: 'Le plugin en deux commandes, puis la phrase ci-dessus dans Claude Code. Aucun compte à créer à l’avance.' },
-      liens: [['/developpeurs/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
+      liens: [['/buildwithyourai/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
     },
     en: {
       titre: 'User onboarding on WhatsApp · Messaging Me',
@@ -743,7 +743,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'Can they stop receiving messages?', reponse: 'Yes: a user who replies STOP receives nothing more, and their refusal is recorded on the contact.' },
       ],
       appel: { titre: 'Welcome your users on WhatsApp.', texte: 'The plugin in two commands, then the sentence above in Claude Code. No account to create beforehand.' },
-      liens: [['/en/developers/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
+      liens: [['/en/buildwithyourai/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
     },
   },
   'relance-paiement': {
@@ -786,7 +786,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'L’utilisateur doit-il avoir accepté de recevoir des messages&nbsp;?', reponse: 'Meta demande que la personne ait accepté d’être contactée sur WhatsApp&nbsp;: demandez-le à l’inscription ou dans son compte. Un utilisateur qui répond STOP ne reçoit plus rien.' },
       ],
       appel: { titre: 'Relancez vos paiements échoués aujourd’hui.', texte: 'Le plugin en deux commandes, puis la phrase ci-dessus dans Claude Code. Aucun compte à créer à l’avance.' },
-      liens: [['/developpeurs/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
+      liens: [['/buildwithyourai/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
     },
     en: {
       titre: 'Failed payment recovery on WhatsApp · Messaging Me',
@@ -827,7 +827,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'Must the user have agreed to receive messages?', reponse: 'Meta asks that the person agreed to be contacted on WhatsApp: ask for it at sign-up or in their account. A user who replies STOP receives nothing more.' },
       ],
       appel: { titre: 'Recover your failed payments today.', texte: 'The plugin in two commands, then the sentence above in Claude Code. No account to create beforehand.' },
-      liens: [['/en/developers/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
+      liens: [['/en/buildwithyourai/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
     },
   },
   notifications: {
@@ -870,7 +870,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'Que se passe-t-il si l’envoi est rejoué&nbsp;?', reponse: 'Dans les 24&nbsp;heures, la même clé d’idempotence, tirée de la commande, rend le même envoi&nbsp;: le client ne reçoit qu’un message.' },
       ],
       appel: { titre: 'Branchez vos notifications aujourd’hui.', texte: 'Le plugin en deux commandes, puis la phrase ci-dessus dans Claude Code. Aucun compte à créer à l’avance.' },
-      liens: [['/developpeurs/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
+      liens: [['/buildwithyourai/', 'Démarrer avec Claude Code'], ['/tarifs/', 'Les tarifs'], ['/solutions/saas-et-app-builders/', 'SaaS et app builders']],
     },
     en: {
       titre: 'Order notifications on WhatsApp · Messaging Me',
@@ -911,7 +911,7 @@ export const TEXTES_CAS: Readonly<Record<string, Record<Langue, TexteCas>>> = {
         { question: 'What if the send is replayed?', reponse: 'Within 24 hours, the same idempotency key, taken from the order, returns the same send: the customer gets one message.' },
       ],
       appel: { titre: 'Set up your notifications today.', texte: 'The plugin in two commands, then the sentence above in Claude Code. No account to create beforehand.' },
-      liens: [['/en/developers/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
+      liens: [['/en/buildwithyourai/', 'Get started with Claude Code'], ['/en/pricing/', 'Pricing'], ['/en/solutions/saas-and-app-builders/', 'SaaS and app builders']],
     },
   },
 };

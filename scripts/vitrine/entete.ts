@@ -42,7 +42,7 @@ const gabarit = (nom: string): string => normaliserGabarit(readFileSync(fileURLT
 const ENTETES: Record<Langue, string> = { fr: gabarit('entete.fr.html'), en: gabarit('entete.en.html') };
 const PIEDS: Record<Langue, string> = { fr: gabarit('pied.fr.html'), en: gabarit('pied.en.html') };
 
-/** L'en-tête d'une page : `adresse` est la sienne (`/developpeurs/`), `jumelle` celle de sa page dans l'autre langue. */
+/** L'en-tête d'une page : `adresse` est la sienne (`/buildwithyourai/`), `jumelle` celle de sa page dans l'autre langue. */
 export function enteteVitrine(langue: Langue, adresse: string, jumelle: string): string {
   return ouvrirGroupesActifs(ENTETES[langue]
     .replaceAll('{{jumelle}}', () => jumelle)
