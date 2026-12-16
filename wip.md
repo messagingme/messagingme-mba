@@ -18,6 +18,19 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
+## L'OFFRE SOLO (LOT 1A EN PRODUCTION, PAS EN VENTE ; LOT 1B À FAIRE)
+
+La console du Pro avec des limites proches de la Free, 15 € HT par mois (spec `docs/superpowers/specs/2026-12-16-offre-solo-design.md`,
+plan `docs/superpowers/plans/2026-12-16-offre-solo-lot-1.md`, section « Découpage en 1a et 1b »). Le lot 1a est en production
+(récit au journal du 2026-12-16). Reste :
+- **lot 1b** : monter du Solo au Pro tout de suite, au prorata ; descendre du Pro au Solo à l'échéance, numéro fourni compris ;
+  `subscribe_pro` avec `formule` et `get_plan` ; les routes de la console ; l'e-mail de paiement refusé et les alertes de
+  limites du Solo ; la purge du journal des webhooks sortants à 3 jours pour lui (`src/worker.ts`) ;
+- **lot 2** : la console (page Offre, cadenas, descente), poussée après le déploiement du 1b ;
+- **lot 3** : les prix créés par Julien, la vitrine, la fiche d'aide, le plugin (la compétence du CSM annonce le Solo par un
+  choix explicite), l'e-mail aux espaces Free, puis l'essai réel (un vrai paiement Solo, la montée, la descente, le remboursement).
+- 🔴 Ne pas poser `STRIPE_PRIX_SOLO_MOIS` et `_AN` avant le lot 1b.
+
 ## LE CSM VIRTUEL : LES ESSAIS RÉELS DES LOTS LIVRÉS ET LE PILOTE CALENDLY (EN COURS)
 
 Le lot 2 (le savoir-faire, la compétence `accompagner` du plugin) est FINI le 2026-12-08, le lot 7 (les offres

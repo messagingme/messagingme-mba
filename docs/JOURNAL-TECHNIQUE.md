@@ -6,6 +6,31 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-16 : l'offre Solo, lot 1a, en production sans être en vente (migration 0360)
+
+- **Ce qui part** : une cinquième offre, `solo`, entre la Free et le Pro (spec `docs/superpowers/specs/2026-12-16-offre-solo-design.md`,
+  plan `docs/superpowers/plans/2026-12-16-offre-solo-lot-1.md`). La console du Pro, 250 contacts, 1 utilisateur, 50 % de
+  commission, sans badge, 25 Mo, 30 jours ; 15 € HT par mois ou 150 € par an, sans essai. Même abonnement Stripe que le Pro,
+  distingué par `abonnements_offre.formule`. Le lot a été coupé à l'exécution : la montée, la descente, l'outil de Claude, les
+  routes de la console et les e-mails propres au Solo partent au lot 1b. Le Solo n'est pas en vente (prix Stripe vides) : rien
+  ne le propose.
+- **La relecture** (un relecteur indépendant) : un rouge, un Pro fini revenu en Free en grâce puis passé au Solo perdait
+  aussitôt l'historique au-delà de 30 jours (la descente du Solo compte désormais la fin du dernier abonnement). Trois jaunes
+  du même ordre, un Solo vivant pris pour un Pro qui couvre le numéro fourni : la libération du numéro (il restait attribué et
+  facturé chez DIDWW sans payeur), la fin d'un Pro et le retrait d'une offre de /ops, les avertissements de /ops. Tous
+  corrigés, leurs tests vérifiés dans les deux sens, comme la garde du webhook (un Solo n'arrête ni ne recrée jamais le
+  numéro payé à part). Restent pour le lot 1b : la purge du journal des webhooks sortants (un Solo garde 30 jours au lieu de
+  3, sans perte, dans `src/worker.ts`), l'e-mail de paiement refusé et les alertes de limites du Solo.
+- **Les preuves** : typecheck, lint, auto-attaque (aucune trouvaille), la suite complète (23 346 tests), puis l'arbre combiné
+  avec les lots poussés entre-temps (1 822 tests ciblés). Rouge sous charge seulement, `mcp-fiches-import` (vert seul).
+- **En production** : commit `470245422`, CI verte job par job (unit, integration, securite, console), run 49776810395 en
+  `migration=avant`, lancé après une sonde en lecture seule (aucune transaction longue, aucun verrou sur `abonnements_offre` ;
+  17 Free, 3 Pro, 26 Entreprise). Relu en base : `formule` text non nulle à défaut `'pro'`, `abonnements_offre_formule_chk`
+  sous son nom (`pro`, `solo`), `offre_de_l_espace` avec sa branche Solo ; les 3 abonnements vivants en `pro`, aucun espace en
+  Solo, la même répartition (une Free de plus, une inscription du jour). L'API répond.
+- **Ce qui ne doit pas se faire avant le lot 1b** : poser `STRIPE_PRIX_SOLO_MOIS` et `_AN`, sinon les refus proposeraient le
+  Solo vers une page qui ne le vend pas.
+
 ## 2026-12-16 : le suivi après séance contrôle les mises en ligne à J+1 et J+7 (lot 6 du CSM, livraison 6.1, migration 0359)
 
 - **Ce qui part** : à J+1 puis à J+7 de chaque mise en ligne faite par la page du oui, la minuterie `csm-suivis` du worker
