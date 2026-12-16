@@ -6,6 +6,32 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-16 : la seconde source d'agenda du CSM, Google Agenda par Make, vérifiée par un essai réel
+
+- **Ce qui part** : l'étape 4 du brief du 2026-12-05 (rejouer le besoin « agenda » sur une deuxième source), sur les
+  décisions de Julien du jour : Google Agenda, par une passerelle, Make. L'essai réel sur la SANDBOX a passé la
+  réservation, l'annulation et le report ; la confirmation part trois secondes après l'appel de Make, à l'heure de Paris.
+  Ses constats et le tableau des opérations communes aux deux parcours sont dans
+  `docs/superpowers/plans/2026-12-16-pilote-agenda-google.md`. La recette « agenda » et le catalogue du CSM les portent :
+  la fiche Google Agenda (le numéro, dernière ligne de la description, tiré par une formule Make ; l'annulation ; le
+  report, qui est une nouvelle réservation ; le filtre « Réservé par » ; le coût en crédits) et la passerelle Make (le
+  module HTTP vérifié sur l'offre gratuite). Plugin 0.3.134.
+- **Un défaut de la recette, trouvé par l'essai** : le scénario d'un webhook entrant ne repart pas pour le même contact
+  pendant une heure (`AUTOMATION_COOLDOWN_SECONDS`) ; une annulation faite dans l'heure qui suit la réservation était
+  ignorée, et le rappel partait quand même. La recette règle l'anti-rebond à zéro, dans le même
+  `update_incoming_webhook` que le scénario. Une limite est écrite : hors Calendly, la fiche garde un rendez-vous, et
+  l'annulation de l'un efface la date de l'autre (au backlog, avec la relance hors Calendly).
+- **La relecture** : aucun rouge, huit jaunes corrigés dans le lot.
+- **La CI** : rouge une fois sur `7fbfb638b` : `tests/aide-connexion-adresses.test.ts` refuse toute adresse en
+  « /en/help/ » qui n'est pas notre centre d'aide, et la page de prix de Make en avait une. Corrigé en citant la même
+  règle sur help.make.com (`6bbc86db7`), le test tel quel. La suite racine entière n'avait pas tourné avant le push,
+  seulement les tests du CSM.
+- **La démonstration** : la séance `agenda_google` du banc (`76a87221e`). Sa première passe tient la méthode mais a
+  trouvé le montage de l'essai sur la SANDBOX et construit dessus : à rejouer sur un espace sans lui, l'essai rangé.
+- **En production** : run 49852694062 en `migration=aucune` sur `6bbc86db7` (approuvé par Julien), qui emporte la
+  partie serveur du lot 2 de l'offre Solo (`483a51145`, accord de sa session). Santé 200, workers sur `6bbc86db7`,
+  la nouvelle recette dans l'image ; plugin publié par le run 49854240248. Son essai réel est le 387.
+
 ## 2026-12-16 : le menu Ressources réorganisé, ses carrefours, et « Avec votre IA » sur /buildwithyourai/
 
 Demande de Julien. Trois commits de vitrine, poussés le même jour :
