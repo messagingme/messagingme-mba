@@ -23,7 +23,7 @@ import { SORTIE_FORMULAIRE_REMPLI } from '../../web/lib/partage/sorties-formulai
 import { SORTIE_NON_LIVRE } from '../../web/lib/partage/sortie-non-livre';
 import { handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
 import type { AgentTurnJob } from '../agent/turn-job';
-import { MOTIF_DESABONNE, MOTIF_SANS_ACCORD_MARKETING } from '../campaign/guardrails';
+import { MOTIF_DESABONNE, MOTIF_SANS_ACCORD_MARKETING, estUnRefusDAccordMarketing, refusDeModeleIllisible } from '../campaign/guardrails';
 import { CreditWhatsappRefus, CreditWhatsappRefusApresEffets } from '../credit-whatsapp/refus';
 import { messageDe, texteDe } from '../lib/erreur';
 import {
@@ -281,7 +281,7 @@ export interface WorkflowExecutorDeps {
   /**
    * La catégorie Meta d'un modèle, en minuscules (`marketing`, `utility`...), lue sur le MÊME cache court que l'envoi
    * (`templateVarInfo`) : aucun appel à Meta de plus. `null` = illisible (modèle introuvable, WhatsApp injoignable,
-   * catégorie absente), et la garde marketing la traite comme Marketing. Appelée seulement par un parcours qui exige
+   * catégorie absente), et la garde marketing la traite comme Marketing, avec sa propre raison (`refusDeModeleIllisible`). Appelée seulement par un parcours qui exige
    * l'accord. Requise ; fixtures : `categorieIllisible` (`tests/executeur-inerte.ts`).
    */
   categorieDuModele(tenantId: string, nom: string, langue: string): Promise<string | null>;
@@ -943,7 +943,8 @@ export class WorkflowExecutor {
     let partis = 0;
     /**
      * Chaque envoi refusé, avec son bloc : ce que `advance` et `resume` écrivent au journal des échecs de scénario
-     * (`journaliserRefus`). Ni le STOP (WhatsApp ou RCS) ni l'absence d'accord marketing, des règles et pas des pannes
+     * (`journaliserRefus`). Ni le STOP (WhatsApp ou RCS) ni l'absence d'accord marketing (ni le modèle illisible traité comme
+     * tel, qui en suit le parcours), des règles et pas des pannes
      * (décision de Julien du 2026-11-06), ni un tour perdu, où un autre traitement reprend le message : ceux-là ne passent
      * que par `refus`.
      */
@@ -1018,7 +1019,8 @@ export class WorkflowExecutor {
         if (categorie === null || categorie === 'marketing') {
           accord ??= await this.deps.aAccordMarketing(tenantId, waId);
           if (!accord) {
-            refus ??= MOTIF_SANS_ACCORD_MARKETING;
+            // Illisible : le même refus, avec sa propre raison (un modèle peut-être disparu chez Meta, pas une règle).
+            refus ??= categorie === null ? refusDeModeleIllisible(a.templateName) : MOTIF_SANS_ACCORD_MARKETING;
             refusMarketing = true;
             await this.mesurer(tenantId, workflowId, nodeId, waId, 'failed');
             continue;
@@ -1485,7 +1487,7 @@ export class WorkflowExecutor {
     const premierEnvoi = aExecuter.findIndex((x) => EST_UN_ENVOI.has(x.action.kind) && x.action.kind !== 'sendEmail');
     const iFenetre = actions.findIndex((x) => aBesoinFenetre(x.action));
     const premierMessageDeSession = iFenetre === -1 ? actions.length : iFenetre;
-    const fenetreSansObjet = refus === MOTIF_SANS_ACCORD_MARKETING && partis === 0 && premierEnvoi !== -1
+    const fenetreSansObjet = estUnRefusDAccordMarketing(refus) && partis === 0 && premierEnvoi !== -1
       && premierMessageDeSession > actions.indexOf(aExecuter[premierEnvoi]!);
     // Un message du parcours n'a pas pu atteindre le contact : on clôt et on remonte à un humain. Ce qui
     // pouvait partir (template, tags) est déjà parti.
@@ -1523,7 +1525,7 @@ export class WorkflowExecutor {
     if (refus !== null) {
       // eslint-disable-next-line no-console
       console.error(`workflow ${run.workflowId}: envoi refusé à la reprise pour ${waId} : ${refus}`);
-      if (partis === 0 && refus === MOTIF_SANS_ACCORD_MARKETING) {
+      if (partis === 0 && estUnRefusDAccordMarketing(refus)) {
         // 🔴 Sans accord marketing, rien de parti : le parcours se CLÔT, sans passer à l'équipe. Ce refus est une règle,
         // pas une panne, et un déclencheur de masse (un deal HubSpot sur une étape peuplée) remplirait « À traiter » de
         // contacts qui n'attendent rien. Fin de parcours ordinaire : la main revient à l'agent de Meta.
@@ -2019,7 +2021,7 @@ export class WorkflowExecutor {
      * une reprise, le contact n'est pas passé à l'équipe (un déclencheur de masse remplirait « À traiter ») et le saut
      * n'entre pas au journal des échecs ; la main revient à l'agent de Meta, comme à une fin de parcours.
      */
-    if (issue === MOTIF_SANS_ACCORD_MARKETING) {
+    if (typeof issue === 'string' && estUnRefusDAccordMarketing(issue)) {
       // eslint-disable-next-line no-console
       console.log(`workflow ${origine.workflowId}: « Aller à » du bloc « ${nom} » non franchi : ${issue}`);
       await this.rendreLaMainAMba(tenantId, contact.waId);
@@ -2929,7 +2931,7 @@ export class WorkflowExecutor {
     if (refus !== null) {
       // eslint-disable-next-line no-console
       console.error(`workflow ${run.workflowId}: envoi refusé pour ${waId} : ${refus}`);
-      if (partis === 0 && refus === MOTIF_SANS_ACCORD_MARKETING) {
+      if (partis === 0 && estUnRefusDAccordMarketing(refus)) {
         // Sans accord marketing, rien de parti : clos SANS passer à l'équipe (même règle qu'au réveil). Une fin de parcours
         // ordinaire : le message du contact, resté sans réponse, part au répondeur comme à la fin d'une chaîne (mêmes
         // conditions que plus bas, saisie recueillie comprise).

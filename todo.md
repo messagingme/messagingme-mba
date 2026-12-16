@@ -42,10 +42,13 @@
 
 ## 🟡 Les automations non parties : ce que la relecture a laissé hors du lot (2026-12-16, aucun rouge)
 
-- **Un modèle illisible passe pour un accord marketing absent** (`executor.ts` vers 1008, `wiring.ts` vers 702) : une
-  catégorie de modèle `null` (supprimé ou renommé chez Meta, Meta injoignable) est traitée comme Marketing, donc chez un
-  contact sans accord le refus devient `MOTIF_SANS_ACCORD_MARKETING`, normal, et l'automation morte ne s'écrit nulle part.
-  La correction (un motif « modèle illisible ») touche les quatre lecteurs de ce motif dans l'exécuteur.
+- **Le modèle illisible (lot du 2026-12-16, plan `2026-12-16-modele-illisible-sa-raison.md`) ne couvre que le départ** : au
+  réveil, à la réponse et au saut, un modèle disparu chez un contact sans accord clôt le parcours sans trace (avec l'accord,
+  le même bloc écrit une ligne et passe à l'équipe). Et une panne de Meta (catégorie illisible faute de lecture, jeton,
+  quota) y compte comme un défaut pour le suivi : distinguer « absent » d'« échec de lecture » dans `categorieDuModele`.
+- **Un modèle introuvable n'est jamais mis en cache** (`wiring.ts`, `templateVarInfo`) : chaque déclenchement d'une
+  automation qui pointe un modèle supprimé relit toute la liste chez Meta (jusqu'à vingt pages), sur le quota partagé avec
+  l'écran Modèles. Non mesuré contre les limites de Meta.
 - **L'agent de Meta qui tient tous les fils** : une automation ordinaire n'y part jamais (`REFUS_FIL_TENU_AUTOMATIQUE`,
   normal), sans aucune trace pour le client.
 - **Un refus de Meta au démarrage** (une exception, pas une raison) n'est écrit nulle part et garde le tir.

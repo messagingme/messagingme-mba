@@ -193,7 +193,8 @@ export interface PolitiqueDeLancement {
    * La garde marketing (décision A du cadrage mm-hubspot du 2026-11-02) : un modèle Marketing part-il sans l'accord de
    * la fiche ?
    * - `accord_fiche` : non. À chaque bloc Modèle, sa catégorie (lue sur le cache de l'envoi) Marketing ou illisible exige
-   *   `opted_in` sur la fiche, lu EN DIRECT ; sinon le bloc est sauté (`MOTIF_SANS_ACCORD_MARKETING`). Les trois
+   *   `opted_in` sur la fiche, lu EN DIRECT ; sinon le bloc est sauté (`MOTIF_SANS_ACCORD_MARKETING`, ou pour une catégorie
+   *   illisible `refusDeModeleIllisible`, le même parcours). Les trois
    *   `automatisme_*` : une automation n'a ni liste construite sur l'accord ni attestation par contact (la case de
    *   l'automation écrit l'accord sur la fiche AVANT le démarrage, `src/automation/runner.ts`).
    * - `accord_fiche_sauf_ouverture` : la même garde, figée de même, SAUF pour le modèle d'ouverture (le premier modèle de

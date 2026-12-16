@@ -11,6 +11,7 @@ import { MESSAGE_PLACE_MANQUANTE, MESSAGE_REFUS_CREDIT } from '../src/credit-wha
 import { RAISON_BUDGET_CAMPAGNE } from '../src/campaign/engine';
 import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
 import { LimiteOffreError } from '../src/offres/refus';
+import { refusDeModeleIllisible } from '../src/campaign/guardrails';
 import { REFUS_MBA_NON_RETIRE, REFUS_RCS_INJOIGNABLE } from '../src/workflow/executor';
 
 /**
@@ -117,6 +118,7 @@ describe('ce qui n’est pas un défaut', () => {
     }
     expect(estUnRefusNormal('template « relance » : (#132015) Template is paused')).toBe(false);
     expect(estUnRefusNormal('template « relance » non envoyable chez Meta (statut PAUSED)')).toBe(false);
+    expect(estUnRefusNormal(refusDeModeleIllisible('relance')), 'un modèle peut-être disparu chez Meta').toBe(false);
     expect(estUnRefusNormal('template « relance » : (#1310490) inconnu')).toBe(false);
   });
 });

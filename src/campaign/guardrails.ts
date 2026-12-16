@@ -22,10 +22,32 @@ export const MOTIF_DESABONNE = 'contact désabonné : il a demandé à ne plus r
 
 /**
  * Le motif d'un modèle Marketing que la garde d'un parcours d'automation n'envoie pas (décision A du cadrage mm-hubspot du
- * 2026-11-02, `PolitiqueDeLancement.marketing`) : le modèle est Marketing (ou sa catégorie illisible) et la fiche n'a pas
- * l'accord marketing (`opted_in`). Lu par l'opérateur et par le journal du runner d'automation.
+ * 2026-11-02, `PolitiqueDeLancement.marketing`) : le modèle est Marketing et la fiche n'a pas l'accord marketing
+ * (`opted_in`). Une règle, pas une panne : le journal des automations non parties ne l'écrit pas.
  */
 export const MOTIF_SANS_ACCORD_MARKETING = 'sans accord marketing : ce contact n’a pas donné son accord, le modèle Marketing ne part pas';
+
+/**
+ * Le motif d'un modèle dont la catégorie est illisible chez Meta (supprimé, renommé, WhatsApp injoignable) et que la garde
+ * traite donc comme un Marketing, chez une fiche sans accord (plan `2026-12-16-modele-illisible-sa-raison.md`). Le même
+ * parcours qu'un Marketing refusé (`estUnRefusDAccordMarketing`), mais une autre raison : ce n'est pas une règle, c'est
+ * peut-être un modèle disparu, et le journal des erreurs comme le suivi après séance doivent le voir. 🔴 Le texte dit le bon
+ * geste (choisir un modèle existant) et jamais l'accord : cocher l'attestation de l'automation inscrirait chaque contact
+ * comme consentant, et le modèle échouerait quand même.
+ */
+export const MOTIF_MODELE_ILLISIBLE =
+  'modèle introuvable ou illisible chez Meta (supprimé, renommé, ou WhatsApp injoignable) : il ne part pas, choisissez un modèle existant dans le bloc';
+
+/** La raison d'un modèle illisible refusé, avec son nom : celle que la garde rend. */
+export const refusDeModeleIllisible = (nom: string): string => `template « ${nom} » : ${MOTIF_MODELE_ILLISIBLE}`;
+
+/**
+ * Ce refus vient-il de la garde marketing (un Marketing sans accord, ou un modèle illisible traité comme tel) ? Le parcours
+ * qui suit est le même pour les deux : clos sans passer à l'équipe, la main rendue à l'agent de Meta.
+ */
+export function estUnRefusDAccordMarketing(raison: string | null): boolean {
+  return raison === MOTIF_SANS_ACCORD_MARKETING || (raison !== null && raison.endsWith(MOTIF_MODELE_ILLISIBLE));
+}
 
 /**
  * Décide de mettre la campagne en pause selon la santé du numéro :

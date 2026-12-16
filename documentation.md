@@ -882,7 +882,9 @@ graphe). À chaque bloc Modèle, après le STOP qui prime toujours : la catégor
 (`categorieDuModele`, sur `templateVarInfo`), Marketing ou illisible exige `opted_in` sur la fiche, lu EN DIRECT
 (`aAccordMarketing`, `aAccordMarketingParWaId`), une fois par liste d'effets ; un Service part. Sans accord, le bloc est
 sauté et les envois qui le suivent dans la liste aussi (les étiquettes et les champs se posent), motif
-`MOTIF_SANS_ACCORD_MARKETING`. Un bloc « consentement » du scénario posé avant vaut accord (la fiche est relue). La
+`MOTIF_SANS_ACCORD_MARKETING`, ou, pour une catégorie illisible (un modèle peut-être supprimé chez Meta), sa propre raison
+avec le nom du modèle (`refusDeModeleIllisible`), que le journal des automations non parties et le suivi après séance
+voient ; les lecteurs du motif passent par `estUnRefusDAccordMarketing`, le parcours qui suit est le même. Un bloc « consentement » du scénario posé avant vaut accord (la fiche est relue). La
 règle se FIGE à la naissance du parcours (`workflow_runs.accord_marketing_exige`, migration 0272, écrite par `start`,
 relue par les quatre lectures « !== false » : une lecture qui l'oublierait fait refuser au lieu de laisser partir) et
 voyage dans les trois reprises (`resume`, `advance`, `envoyerBlocDepuisAgent`) et dans les « Aller à » (le départ `saut`

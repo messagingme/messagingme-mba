@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { jamaisDAccord, jamaisDesabonne, toujoursDAccord, toujoursDesabonne } from './consentement';
-import { MOTIF_DESABONNE, MOTIF_SANS_ACCORD_MARKETING } from '../src/campaign/guardrails';
+import { MOTIF_DESABONNE, MOTIF_SANS_ACCORD_MARKETING, refusDeModeleIllisible } from '../src/campaign/guardrails';
 import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
 import { bancDuFil, ESPACE } from './banc-du-fil';
 import { WorkflowExecutor } from '../src/workflow/executor';
@@ -941,10 +941,10 @@ describe('la garde marketing, type par type (décision A)', () => {
     expect(accordLu, 'un Service ne lit même pas l’accord').toEqual([]);
   });
 
-  it('🔴 une catégorie illisible se lit Marketing (fail-closed), sans accord : refusée', async () => {
+  it('🔴 une catégorie illisible se lit Marketing (fail-closed), sans accord : refusée, avec sa propre raison', async () => {
     silence();
     const m = banc('app_workflow', { aAccordMarketing: jamaisDAccord, ...categorie(null) });
-    expect(await lancerLeType(m, 'automatisme_ordinaire', { workflowId: 'wf-modele', fenetreOuverte: true })).toBe(MOTIF_SANS_ACCORD_MARKETING);
+    expect(await lancerLeType(m, 'automatisme_ordinaire', { workflowId: 'wf-modele', fenetreOuverte: true })).toBe(refusDeModeleIllisible('publie'));
     expect(m.envois).toEqual([]);
   });
 

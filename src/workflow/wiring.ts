@@ -697,10 +697,14 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
      * 🔴 La garde marketing d'un parcours d'automation ou de campagne à scénario (`PolitiqueDeLancement.marketing`, décision A du cadrage mm-hubspot
      * du 2026-11-02). La catégorie se lit sur le MÊME cache que l'envoi (`templateVarInfo`) : aucun appel à Meta de plus,
      * et la garde juge le modèle que `sendTemplate` enverra. Une lecture en échec rend `null` (illisible), que la garde
-     * traite comme Marketing. L'accord : une lecture étroite d'`opt_in_status`, sur le store (méthode jamais détachée).
+     * traite comme Marketing, avec sa propre raison. Sans compte WhatsApp relié, rien ne part de toute façon : `marketing`,
+     * par la même prudence, rend le refus normal (sans accord) au lieu d'accuser un modèle (plan
+     * `2026-12-16-modele-illisible-sa-raison.md`). L'accord : une lecture étroite d'`opt_in_status`, sur le store (méthode
+     * jamais détachée).
      */
     categorieDuModele: async (tenant, nom, langue) => {
       try {
+        if (!(await tenantWabaId(tenant))) return 'marketing';
         return (await templateVarInfo(tenant, nom, langue))?.category ?? null;
       } catch (err) {
         // eslint-disable-next-line no-console

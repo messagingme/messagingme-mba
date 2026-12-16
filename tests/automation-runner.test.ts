@@ -11,7 +11,7 @@ import { CreditWhatsappRefus, CreditWhatsappRefusApresEffets } from '../src/cred
 import { offresToutOuvert, plusAnciennesJamaisLues } from './gardes';
 import { aucunAccordEcrit, refusDeDepartIgnores } from './consentement';
 import { REFUS_DE_DEPART_NORMAUX, estUnRefusNormalDeDepart } from '../src/automation/refus-de-depart';
-import { MOTIF_DESABONNE, MOTIF_SANS_ACCORD_MARKETING } from '../src/campaign/guardrails';
+import { MOTIF_DESABONNE, MOTIF_SANS_ACCORD_MARKETING, refusDeModeleIllisible } from '../src/campaign/guardrails';
 import { MOTIF_DESABONNE_RCS, REFUS_FIL_TENU_AUTOMATIQUE, REFUS_FIL_TENU_OPERATEUR, REFUS_RCS_INJOIGNABLE } from '../src/workflow/executor';
 import { LimiteOffreError } from '../src/offres/refus';
 import { REFUS_DEJA_NE, REFUS_EVENEMENT_EN_COURS, REFUS_SCENARIOS_HORS_OFFRE } from '../src/workflow/lancements';
@@ -878,6 +878,8 @@ describe('les automations non parties : la raison au journal des échecs de scé
     }
     expect(estUnRefusNormalDeDepart('tour perdu pendant les effets (bail repris)')).toBe(true);
     expect(estUnRefusNormalDeDepart(BLOC_ABSENT)).toBe(false);
+    // Un modèle illisible chez Meta, traité comme Marketing : peut-être un modèle disparu, il s'écrit (plan 2026-12-16).
+    expect(estUnRefusNormalDeDepart(refusDeModeleIllisible('relance'))).toBe(false);
     expect(estUnRefusNormalDeDepart('le scénario ouvre par un message rapide, une question ou un formulaire, impossible hors de la fenêtre de 24 h')).toBe(false);
     // Une égalité, pas un préfixe : un refus qui commencerait par le texte d'un refus normal reste écrit.
     expect(estUnRefusNormalDeDepart(`${MOTIF_DESABONNE} (et autre chose)`)).toBe(false);

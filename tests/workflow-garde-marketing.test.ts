@@ -5,7 +5,7 @@ import { WorkflowExecutor } from '../src/workflow/executor';
 import type { WorkflowExecutorDeps } from '../src/workflow/executor';
 import type { WorkflowGraph, WorkflowNodeType } from '../src/workflow/graph';
 import type { RunState, WorkflowRunRow } from '../src/workflow/run-store.pg';
-import { MOTIF_DESABONNE, MOTIF_SANS_ACCORD_MARKETING } from '../src/campaign/guardrails';
+import { MOTIF_DESABONNE, MOTIF_MODELE_ILLISIBLE, MOTIF_SANS_ACCORD_MARKETING, estUnRefusDAccordMarketing, refusDeModeleIllisible } from '../src/campaign/guardrails';
 import { buildWorkflowRuntime } from '../src/workflow/wiring';
 import { offresToutOuvert, filiereApiSeule } from './gardes';
 
@@ -444,13 +444,13 @@ describe('🔴 le câblage des deux dépendances', () => {
       return this.statut.get(waId) === 'opted_in';
     }
   }
-  function cablage(list: () => Promise<unknown[]>) {
+  function cablage(list: () => Promise<unknown[]>, waba: string | null = 'waba-1') {
     const inerte = {} as never;
     const fiches = new FichesQuiLisentThis();
     let lecturesMeta = 0;
     const runtime = buildWorkflowRuntime({
       pool: inerte, queue: { enqueue: async () => {} }, dryRun: true,
-      repo: { getTenantWabaId: async () => 'waba-1' } as never,
+      repo: { getTenantWabaId: async () => waba } as never,
       contactStore: fiches as never,
       inboxStore: inerte, settingsStore: inerte, workflowStore: inerte, metaCredentials: inerte,
       metaFactory: { templateClientForTenant: async () => ({ list: async () => { lecturesMeta += 1; return list(); } }) } as never,
@@ -468,6 +468,12 @@ describe('🔴 le câblage des deux dépendances', () => {
     expect((await c.runtime.templateVarInfo('t1', 'promo', 'fr'))?.category).toBe('marketing');
     expect(await c.deps.categorieDuModele('t1', 'promo', 'fr'), 'le destinataire suivant').toBe('marketing');
     expect(c.lectures()).toBe(1);
+  });
+
+  it('un espace sans compte WhatsApp : `marketing`, sans lire Meta (le refus reste normal, aucun modèle accusé)', async () => {
+    const c = cablage(async () => [modele], null);
+    expect(await c.deps.categorieDuModele('t1', 'promo', 'fr')).toBe('marketing');
+    expect(c.lectures()).toBe(0);
   });
 
   it('modèle introuvable ou Meta en panne : illisible (`null`), jamais une exception qui tuerait le parcours', async () => {
@@ -492,5 +498,87 @@ describe('le STOP reste avant la garde', () => {
     expect(await m.executor.demarrer('automatisme_ordinaire', 't1', 'wf1', ATTENTE_PUIS_PROMO, { waId: WA, contactId: 'c1' },
       { depuis: 'bloc', noeudId: 'tpl' })).toBe(MOTIF_DESABONNE);
     expect(m.lecturesAccord).toEqual([]);
+  });
+});
+
+describe('🔴 le modèle illisible chez Meta : sa propre raison, le même parcours (plan 2026-12-16-modele-illisible-sa-raison)', () => {
+  // `disparu` : une catégorie illisible dans le monde (ni `promo` ni `rappel`), comme un modèle supprimé chez Meta.
+  const disparu = n('tpl', 'template', { templateName: 'disparu', language: 'fr' });
+  const RAISON = refusDeModeleIllisible('disparu');
+  const fenetreFermee = { isWindowOpen: async () => false };
+
+  it('la raison porte le nom du modèle, et le prédicat reconnaît les deux refus de la garde, rien d’autre', () => {
+    expect(RAISON).toBe(`template « disparu » : ${MOTIF_MODELE_ILLISIBLE}`);
+    expect(estUnRefusDAccordMarketing(RAISON)).toBe(true);
+    expect(estUnRefusDAccordMarketing(MOTIF_SANS_ACCORD_MARKETING)).toBe(true);
+    expect(estUnRefusDAccordMarketing(MOTIF_DESABONNE)).toBe(false);
+    expect(estUnRefusDAccordMarketing(null)).toBe(false);
+    expect(estUnRefusDAccordMarketing(`${RAISON} (et autre chose)`)).toBe(false);
+  });
+
+  it('au démarrage d’une automation, sans accord : refusé avec sa raison, rien ne part ; avec l’accord, il tente sa chance', async () => {
+    silence();
+    const g: WorkflowGraph = { nodes: [disparu], edges: [] };
+    const m = monde(g, null);
+    expect(await m.executor.demarrer('automatisme_ordinaire', 't1', 'wf1', g, { waId: WA, contactId: 'c1' }, { depuis: 'entree', fenetreOuverte: true }))
+      .toBe(RAISON);
+    expect(m.envois).toEqual([]);
+    m.fiche.accord = true;
+    expect(await m.executor.demarrer('automatisme_ordinaire', 't1', 'wf1', g, { waId: WA, contactId: 'c1' }, { depuis: 'entree', fenetreOuverte: true }))
+      .toBe(true);
+    expect(m.envois).toEqual(['modèle disparu']);
+  });
+
+  it('un vrai Marketing garde le motif d’accord : seule la catégorie illisible change de raison', async () => {
+    silence();
+    const g: WorkflowGraph = { nodes: [promo], edges: [] };
+    const m = monde(g, null);
+    expect(await m.executor.demarrer('automatisme_ordinaire', 't1', 'wf1', g, { waId: WA, contactId: 'c1' }, { depuis: 'entree', fenetreOuverte: true }))
+      .toBe(MOTIF_SANS_ACCORD_MARKETING);
+  });
+
+  it('au réveil : CLOS sans passer à l’équipe, la main rendue, comme un Marketing sans accord', async () => {
+    silence();
+    const m = monde({ nodes: [n('w', 'wait', { delay: 2, unit: 'days' }), disparu], edges: [e('w', 'tpl')] }, null);
+    expect(await m.executor.resume(PARCOURS(true, 'w', 'sleeping'))).toBe(false);
+    expect(m.envois).toEqual([]);
+    expect(m.etats).toEqual([{ currentNode: null, status: 'done' }]);
+    expect(m.escalades).toEqual([]);
+    expect(m.rendus).toEqual([WA]);
+  });
+
+  it('au réveil, fenêtre fermée, « attendre, modèle illisible, message rapide » : CLOS sans passer à l’équipe', async () => {
+    silence();
+    const g: WorkflowGraph = {
+      nodes: [n('w', 'wait', { delay: 2, unit: 'days' }), disparu, n('qm', 'quick_message', { body: 'Et vous ?' })],
+      edges: [e('w', 'tpl'), e('tpl', 'qm')],
+    };
+    const m = monde(g, null, fenetreFermee);
+    expect(await m.executor.resume(PARCOURS(true, 'w', 'sleeping'))).toBe(false);
+    expect(m.etats).toEqual([{ currentNode: null, status: 'done' }]);
+    expect(m.escalades).toEqual([]);
+  });
+
+  it('à la réponse du contact : clos sans passer à l’équipe, comme un Marketing sans accord', async () => {
+    silence();
+    const m = monde({ nodes: [n('qm', 'quick_message', { body: 'Intéressé ?', quickReplies: ['Oui'] }), disparu], edges: [e('qm', 'tpl', 'btn:0')] },
+      PARCOURS(true, 'qm', 'waiting'));
+    await m.executor.advance('t1', WA, 'wamid.1', 'btn:0');
+    expect(m.envois).toEqual([]);
+    expect(m.etats).toEqual([{ currentNode: null, status: 'done', lastMessageId: 'wamid.1' }]);
+    expect(m.escalades).toEqual([]);
+    expect(m.rendus).toEqual([WA]);
+  });
+
+  it('par un « Aller à » : le scénario d’arrivée ne part pas, sans équipe ni journal des échecs du saut', async () => {
+    silence();
+    const ARRIVEE: WorkflowGraph = { nodes: [n('tpl2', 'template', { templateName: 'disparu', language: 'fr', code: code(2) })], edges: [] };
+    const SAUT: WorkflowGraph = { nodes: [n('w', 'wait', { delay: 1, unit: 'days' }), n('j', 'aller_a', { cible: code(2) })], edges: [e('w', 'j')] };
+    const m = monde(SAUT, null, { resoudreBloc: async () => ({ workflowId: 'wf2', nodeId: 'tpl2', graph: ARRIVEE }) });
+    expect(await m.executor.resume(PARCOURS(true, 'w', 'sleeping'))).toBe(true);
+    expect(m.envois).toEqual([]);
+    expect(m.escalades).toEqual([]);
+    expect(m.sautsJournalises).toEqual([]);
+    expect(m.rendus).toEqual([WA]);
   });
 });
