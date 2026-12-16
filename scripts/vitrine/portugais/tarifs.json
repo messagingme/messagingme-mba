@@ -152,12 +152,12 @@
     "pt": "<p class=\"f-texte\">A Meta cobra algumas mensagens diretamente da sua empresa, na forma de pagamento do seu Business Manager, conforme <a href=\"https://developers.facebook.com/docs/whatsapp/pricing\">a própria tabela de preços</a>, exceto com a linha de crédito (plano Pro ou Business), pré-paga na Messaging Me, sem cartão na Meta.</p>"
   },
   {
-    "fr": "L’action est refusée avec un message qui le dit et un lien vers l’offre qui la lève. En formules Free, Pro et Business, ceux qui vous écrivent comptent aussi parmi vos contacts : une fois l’espace plein, un nouveau client qui vous écrit n’entre pas dans Messaging Me, et un e-mail vous prévient ; vos contacts déjà là écrivent comme avant. Atteindre une limite ne vous facture jamais rien.",
-    "pt": "A ação é recusada com uma mensagem que explica o motivo e um link para o plano que remove o limite. Nos planos Free, Pro e Business, quem escreve para você também conta como contato: quando o espaço está cheio, um novo cliente que escreve para você não entra na Messaging Me, e você recebe um aviso por e-mail; os contatos que você já tem continuam escrevendo normalmente. Atingir um limite nunca gera nenhuma cobrança."
+    "fr": "L’action est refusée avec un message qui le dit et un lien vers l’offre qui la lève. En formules Free, Solo, Pro et Business, ceux qui vous écrivent comptent aussi parmi vos contacts : une fois l’espace plein, un nouveau client qui vous écrit n’entre pas dans Messaging Me, et un e-mail vous prévient ; vos contacts déjà là écrivent comme avant. Atteindre une limite ne vous facture jamais rien.",
+    "pt": "A ação é recusada com uma mensagem que explica o motivo e um link para o plano que remove o limite. Nos planos Free, Solo, Pro e Business, quem escreve para você também conta como contato: quando o espaço está cheio, um novo cliente que escreve para você não entra na Messaging Me, e você recebe um aviso por e-mail; os contatos que você já tem continuam escrevendo normalmente. Atingir um limite nunca gera nenhuma cobrança."
   },
   {
-    "fr": "Free pour piloter WhatsApp depuis votre application ou votre assistant IA, Pro pour une équipe dans la console, Business pour une équipe qui grandit, avec le Meta Business Agent et un accompagnement, Entreprise pour acquérir et analyser à grande échelle.",
-    "pt": "Free para controlar o WhatsApp pelo seu aplicativo ou pelo seu assistente de IA, Pro para uma equipe no console, Business para uma equipe em crescimento, com o Meta Business Agent e acompanhamento, Enterprise para captar e analisar em grande escala."
+    "fr": "Free pour piloter WhatsApp depuis votre application ou votre assistant IA, Solo pour le piloter seul dans la console, Pro pour une équipe dans la console, Business pour une équipe qui grandit, avec le Meta Business Agent et un accompagnement, Entreprise pour acquérir et analyser à grande échelle.",
+    "pt": "Free para controlar o WhatsApp pelo seu aplicativo ou pelo seu assistente de IA, Solo para controlá-lo sozinho no console, Pro para uma equipe no console, Business para uma equipe em crescimento, com o Meta Business Agent e acompanhamento, Enterprise para captar e analisar em grande escala."
   },
   {
     "fr": "Sur facture, au mois, après un échange avec nous : nous posons l’offre sur votre espace, sans paiement en ligne. Un essai de 14 jours est possible sur demande. Chaque utilisateur au-delà des cinq inclus coûte 10 € par mois. Les prix sont hors taxes.",
@@ -180,12 +180,12 @@
     "pt": "Com cartão, por mês ou por ano, pelo console ou pedindo ao Claude, depois de um teste grátis. Cada usuário além dos três incluídos entra na mesma assinatura. Os preços não incluem impostos."
   },
   {
-    "fr": "La formule Free se pilote à 100 % depuis votre application ou votre assistant IA, comme Claude Code ou Codex. La formule Pro ouvre la console complète, pour une équipe.",
-    "pt": "O plano Free é 100% controlado pelo seu aplicativo ou pelo seu assistente de IA, como o Claude Code ou o Codex. O plano Pro libera o console completo, para uma equipe."
+    "fr": "La formule Free se pilote à 100 % depuis votre application ou votre assistant IA, comme Claude Code ou Codex. La formule Solo ouvre la console complète pour une personne seule, à 15 € HT par mois ; la formule Pro l’ouvre pour une équipe.",
+    "pt": "O plano Free é 100% controlado pelo seu aplicativo ou pelo seu assistente de IA, como o Claude Code ou o Codex. O plano Solo libera o console completo para uma pessoa sozinha, por 15 € sem impostos por mês; o plano Pro o libera para uma equipe."
   },
   {
-    "fr": "Les tarifs de Messaging Me : formule Free gratuite, Pro, Business pour une équipe qui grandit, Entreprise sur devis, le crédit IA et ce que Meta facture.",
-    "pt": "Os preços da Messaging Me: plano Free gratuito, Pro, Business para equipes em crescimento, Enterprise sob consulta, o crédito de IA e o que a Meta cobra."
+    "fr": "Les tarifs de Messaging Me : Free gratuite, Solo pour piloter seul dans la console, Pro, Business, Entreprise sur devis, le crédit IA et ce que Meta facture.",
+    "pt": "Os preços da Messaging Me: Free gratuito, Solo para controlar sozinho no console, Pro, Business, Enterprise sob consulta, o crédito de IA e o que a Meta cobra."
   },
   {
     "fr": "Pour acquérir, analyser et relier WhatsApp et RCS à vos outils, avec autant d’utilisateurs que nécessaire.",
@@ -224,8 +224,8 @@
     "pt": "Canal de e-mail de entrada e saída, orquestrável com o WhatsApp"
   },
   {
-    "fr": "Tarifs : Free, Pro, Business et prix des messages WhatsApp",
-    "pt": "Preços: Free, Pro, Business e custo das mensagens WhatsApp"
+    "fr": "Tarifs : Free, Solo, Pro, Business et messages WhatsApp",
+    "pt": "Preços: Free, Solo, Pro, Business e mensagens WhatsApp"
   },
   {
     "fr": "L’assistant qui construit votre agent IA en discutant",
@@ -372,8 +372,8 @@
     "pt": "sem limite de tempo"
   },
   {
-    "fr": "L’Inbox de l’équipe",
-    "pt": "A Inbox da equipe"
+    "fr": "L’Inbox",
+    "pt": "A Inbox"
   },
   {
     "fr": "selon votre volume",
@@ -384,8 +384,8 @@
     "pt": "Acesso ao console"
   },
   {
-    "fr": "Les quatre offres",
-    "pt": "Os quatro planos"
+    "fr": "Les cinq offres",
+    "pt": "Os cinco planos"
   },
   {
     "fr": "Assistant d’aide",
@@ -406,5 +406,69 @@
   {
     "fr": "Tarifs",
     "pt": "Preços"
+  },
+  {
+    "contexte": "<p class=\"tarif-prix\"><strong><span data-offre=\"solo.prix-mois\">15</span>&nbsp;€</strong><span>par mois, ou <span data-offre=\"solo.prix-an\">150</span>&nbsp;€ par an</span></p>",
+    "pt": "<p class=\"tarif-prix\"><strong><span data-offre=\"solo.prix-mois\">15</span>&nbsp;€</strong><span>por mês, ou <span data-offre=\"solo.prix-an\">150</span>&nbsp;€ por ano</span></p>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"solo.envois-modeles-mois\">1&nbsp;000</span> modèles</strong> envoyés par mois</li>",
+    "pt": "<li><strong><span data-offre=\"solo.envois-modeles-mois\">1.000</span> modelos</strong> enviados por mês</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"solo.contacts\">250</span> contacts</strong>, ceux qui vous écrivent compris</li>",
+    "pt": "<li><strong><span data-offre=\"solo.contacts\">250</span> contatos</strong>, incluindo quem escreve para você</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"solo.utilisateurs\">1</span> utilisateur</strong></li>",
+    "pt": "<li><strong><span data-offre=\"solo.utilisateurs\">1</span> usuário</strong></li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"solo.adresses-webhook\">1</span> adresse</strong> de webhook</li>",
+    "pt": "<li><strong><span data-offre=\"solo.adresses-webhook\">1</span> endereço</strong> de webhook</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"solo.conservation-jours\">30</span> jours</strong> d’historique des conversations</li>",
+    "pt": "<li><strong><span data-offre=\"solo.conservation-jours\">30</span> dias</strong> de histórico de conversas</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"solo.outils-mcp\">255</span> outils MCP</strong> et <span data-offre=\"solo.points-api\">37</span> points d’API</li>",
+    "pt": "<li><strong><span data-offre=\"solo.outils-mcp\">255</span> ferramentas MCP</strong> e <span data-offre=\"solo.points-api\">37</span> endpoints de API</li>"
+  },
+  {
+    "contexte": "<li><strong><span data-offre=\"solo.widgets\">1</span> widget WhatsApp</strong>, sans la mention Messaging Me</li>",
+    "pt": "<li><strong><span data-offre=\"solo.widgets\">1</span> widget de WhatsApp</strong>, sem a menção Messaging Me</li>"
+  },
+  {
+    "fr": "Pour une personne seule qui répond, relance et mesure ses conversations dans la console.",
+    "pt": "Para uma pessoa sozinha que responde, faz follow-up e mede suas conversas no console."
+  },
+  {
+    "fr": "Démarrer en Solo",
+    "pt": "Começar com o Solo"
+  },
+  {
+    "fr": "Vous démarrez avec la formule Free, puis vous passez à la formule Solo depuis la page Offre de la console, sans essai. La formule Pro se prend au même endroit, au prorata.",
+    "pt": "Você começa no plano Free e depois passa para o plano Solo na página Plano do console, sem teste. O plano Pro se contrata no mesmo lugar, proporcionalmente."
+  },
+  {
+    "fr": "Tout ce que fait Solo, plus&nbsp;:",
+    "pt": "Tudo o que o Solo oferece, mais:"
+  },
+  {
+    "fr": "Le travail d’équipe dans l’Inbox, à plusieurs utilisateurs",
+    "pt": "O trabalho em equipe na Inbox, com vários usuários"
+  },
+  {
+    "fr": "Envois et automations sans limite",
+    "pt": "Envios e automações sem limite"
+  },
+  {
+    "fr": "Le numéro fourni, inclus",
+    "pt": "O número fornecido, incluído"
+  },
+  {
+    "fr": "La ligne de crédit, en option",
+    "pt": "A linha de crédito, como opção"
   }
 ]

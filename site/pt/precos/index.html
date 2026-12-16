@@ -6,8 +6,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preços: Free, Pro, Business e custo das mensagens WhatsApp</title>
-<meta name="description" content="Os preços da Messaging Me: plano Free gratuito, Pro, Business para equipes em crescimento, Enterprise sob consulta, o crédito de IA e o que a Meta cobra.">
+<title>Preços: Free, Solo, Pro, Business e mensagens WhatsApp</title>
+<meta name="description" content="Os preços da Messaging Me: Free gratuito, Solo para controlar sozinho no console, Pro, Business, Enterprise sob consulta, o crédito de IA e o que a Meta cobra.">
 <link rel="canonical" href="https://app.messagingme.fr/pt/precos/">
 <link rel="alternate" hreflang="fr" href="https://app.messagingme.fr/tarifs/">
 <link rel="alternate" hreflang="en" href="https://app.messagingme.fr/en/pricing/">
@@ -18,8 +18,8 @@
 <meta property="og:locale" content="pt_BR">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta property="og:site_name" content="Messaging Me">
-<meta property="og:title" content="Preços: Free, Pro, Business e custo das mensagens WhatsApp">
-<meta property="og:description" content="Os preços da Messaging Me: plano Free gratuito, Pro, Business para equipes em crescimento, Enterprise sob consulta, o crédito de IA e o que a Meta cobra.">
+<meta property="og:title" content="Preços: Free, Solo, Pro, Business e mensagens WhatsApp">
+<meta property="og:description" content="Os preços da Messaging Me: Free gratuito, Solo para controlar sozinho no console, Pro, Business, Enterprise sob consulta, o crédito de IA e o que a Meta cobra.">
 <meta property="og:image" content="https://app.messagingme.fr/img/partage/accueil.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -47,6 +47,34 @@
      "price": "0",
      "priceCurrency": "EUR",
      "url": "https://app.messagingme.fr/pt/precos/"
+    },
+    {
+     "@type": "Offer",
+     "name": "Solo",
+     "price": "15",
+     "priceCurrency": "EUR",
+     "url": "https://app.messagingme.fr/pt/precos/",
+     "priceSpecification": {
+      "@type": "UnitPriceSpecification",
+      "price": "15",
+      "priceCurrency": "EUR",
+      "billingDuration": "P1M",
+      "valueAddedTaxIncluded": false
+     }
+    },
+    {
+     "@type": "Offer",
+     "name": "Solo",
+     "price": "150",
+     "priceCurrency": "EUR",
+     "url": "https://app.messagingme.fr/pt/precos/",
+     "priceSpecification": {
+      "@type": "UnitPriceSpecification",
+      "price": "150",
+      "priceCurrency": "EUR",
+      "billingDuration": "P1Y",
+      "valueAddedTaxIncluded": false
+     }
     },
     {
      "@type": "Offer",
@@ -126,7 +154,7 @@
      "name": "Por que o plano Free não tem o console?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "O plano Free é 100% controlado pelo seu aplicativo ou pelo seu assistente de IA, como o Claude Code ou o Codex. O plano Pro libera o console completo, para uma equipe."
+      "text": "O plano Free é 100% controlado pelo seu aplicativo ou pelo seu assistente de IA, como o Claude Code ou o Codex. O plano Solo libera o console completo para uma pessoa sozinha, por 15 € sem impostos por mês; o plano Pro o libera para uma equipe."
      }
     },
     {
@@ -134,7 +162,7 @@
      "name": "O que acontece quando eu atinjo um limite?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "A ação é recusada com uma mensagem que explica o motivo e um link para o plano que remove o limite. Nos planos Free, Pro e Business, quem escreve para você também conta como contato: quando o espaço está cheio, um novo cliente que escreve para você não entra na Messaging Me, e você recebe um aviso por e-mail; os contatos que você já tem continuam escrevendo normalmente. Atingir um limite nunca gera nenhuma cobrança."
+      "text": "A ação é recusada com uma mensagem que explica o motivo e um link para o plano que remove o limite. Nos planos Free, Solo, Pro e Business, quem escreve para você também conta como contato: quando o espaço está cheio, um novo cliente que escreve para você não entra na Messaging Me, e você recebe um aviso por e-mail; os contatos que você já tem continuam escrevendo normalmente. Atingir um limite nunca gera nenhuma cobrança."
      }
     },
     {
@@ -307,13 +335,13 @@
   <section class="cadre f-une-large tarifs-une">
     <div>
       <h1><span class="f-surtitre"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Preços</span> Grátis para começar.</h1>
-      <p class="chapeau">Free para controlar o WhatsApp pelo seu aplicativo ou pelo seu assistente de IA, Pro para uma equipe no console, Business para uma equipe em crescimento, com o Meta Business Agent e acompanhamento, Enterprise para captar e analisar em grande escala.</p>
+      <p class="chapeau">Free para controlar o WhatsApp pelo seu aplicativo ou pelo seu assistente de IA, Solo para controlá-lo sozinho no console, Pro para uma equipe no console, Business para uma equipe em crescimento, com o Meta Business Agent e acompanhamento, Enterprise para captar e analisar em grande escala.</p>
     </div>
   </section>
 
-  <section class="tarifs-offres" aria-label="Os quatro planos">
+  <section class="tarifs-offres" aria-label="Os cinco planos">
     <!-- Les chiffres marqués data-offre et les fonctions marquées data-fonction sont ceux du code (src/offres/offres.ts,
-         PRIX_PRO_HT_CENTIMES, PRIX_BUSINESS_HT_CENTIMES, PRIX_NUMERO_HT_CENTIMES) : tests/vitrine-pages.test.ts les compare,
+         PRIX_SOLO_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_BUSINESS_HT_CENTIMES, PRIX_NUMERO_HT_CENTIMES) : tests/vitrine-pages.test.ts les compare,
          dans les deux langues. Aucune limite invisible ici, aucune carte mise en avant, aucun « bientôt » : voir la spec
          Business. -->
     <ul class="cadre tarifs-grille">
@@ -341,6 +369,37 @@
         </div>
       </li>
       <li class="tarif">
+        <h2 class="tarif-nom">Solo</h2>
+        <p class="tarif-prix"><strong><span data-offre="solo.prix-mois">15</span>&nbsp;€</strong><span>por mês, ou <span data-offre="solo.prix-an">150</span>&nbsp;€ por ano</span></p>
+        <p class="tarif-pour">Para uma pessoa sozinha que responde, faz follow-up e mede suas conversas no console.</p>
+        <a class="bouton bouton-plein" href="/en/get-started/?offre=free">Começar com o Solo</a>
+        <div class="tarif-detail">
+          <ul class="tarif-liste">
+            <li><strong><span data-offre="solo.envois-modeles-mois">1.000</span> modelos</strong> enviados por mês</li>
+            <li><strong><span data-offre="solo.contacts">250</span> contatos</strong>, incluindo quem escreve para você</li>
+            <li><strong><span data-offre="solo.utilisateurs">1</span> usuário</strong></li>
+            <li><strong><span data-offre="solo.adresses-webhook">1</span> endereço</strong> de webhook</li>
+            <li><strong><span data-offre="solo.conservation-jours">30</span> dias</strong> de histórico de conversas</li>
+            <li><strong><span data-offre="solo.outils-mcp">255</span> ferramentas MCP</strong> e <span data-offre="solo.points-api">37</span> endpoints de API</li>
+            <li><strong><span data-offre="solo.widgets">1</span> widget de WhatsApp</strong>, sem a menção Messaging Me</li>
+            <li>Seu número, ou um número britânico (+44) fornecido por <span data-offre="numero.prix-mois">3,50</span>&nbsp;€ por mês</li>
+          </ul>
+          <p class="tarif-plus">Tudo o que o Free oferece, mais:</p>
+          <ul class="tarif-fonctions">
+            <li data-fonction="solo:console">Acesso ao console</li>
+            <li data-fonction="solo:inbox">A Inbox</li>
+            <li data-fonction="solo:scenarios">Cenários conversacionais complexos</li>
+            <li>WhatsApp Flows</li>
+            <li data-fonction="solo:statistiques">Os dashboards e KPIs do console</li>
+            <li data-fonction="solo:email">Canal de e-mail de saída, orquestrável com o WhatsApp</li>
+            <li>Agentes de IA ilimitados</li>
+            <li data-fonction="solo:assistants">O assistente que cria o seu agente de IA numa conversa</li>
+            <li>Shopify pelo console</li>
+          </ul>
+          <p class="tarif-note">Você começa no plano Free e depois passa para o plano Solo na página Plano do console, sem teste. O plano Pro se contrata no mesmo lugar, proporcionalmente.</p>
+        </div>
+      </li>
+      <li class="tarif">
         <h2 class="tarif-nom">Pro</h2>
         <p class="tarif-prix"><strong><span data-offre="pro.prix-mois">49</span>&nbsp;€</strong><span>por mês, ou <span data-offre="pro.prix-an">490</span>&nbsp;€ por ano</span></p>
         <p class="tarif-pour">Para uma equipe que responde, faz follow-up e mede as próprias conversas no console.</p>
@@ -358,17 +417,12 @@
             <li>Um número fornecido (britânico, +44), <span data-offre="pro.numero-inclus">incluso</span>, ou o seu próprio número</li>
             <li><strong>Linha de crédito</strong> opcional, <span data-offre="option-wa.prix-mois">30</span>&nbsp;€ por número por mês: suas mensagens pré-pagas, sem cartão na Meta</li>
           </ul>
-          <p class="tarif-plus">Tudo o que o Free oferece, mais:</p>
+          <p class="tarif-plus">Tudo o que o Solo oferece, mais:</p>
           <ul class="tarif-fonctions">
-            <li data-fonction="pro:console">Acesso ao console</li>
-            <li data-fonction="pro:inbox">A Inbox da equipe</li>
-            <li data-fonction="pro:scenarios">Cenários conversacionais complexos</li>
-            <li>WhatsApp Flows</li>
-            <li data-fonction="pro:statistiques">Os dashboards e KPIs do console</li>
-            <li data-fonction="pro:email">Canal de e-mail de saída, orquestrável com o WhatsApp</li>
-            <li>Agentes de IA ilimitados</li>
-            <li data-fonction="pro:assistants">O assistente que cria o seu agente de IA numa conversa</li>
-            <li>Shopify pelo console</li>
+            <li>O trabalho em equipe na Inbox, com vários usuários</li>
+            <li>Envios e automações sem limite</li>
+            <li>O número fornecido, incluído</li>
+            <li>A linha de crédito, como opção</li>
           </ul>
         </div>
       </li>
@@ -457,8 +511,8 @@
       <h2 class="f-titre">Perguntas frequentes.</h2>
       <div class="dev-faq">
         <details id="faq-abonnement"><summary>Preciso de uma assinatura para começar?</summary><p>Não. O plano Free é gratuito e sem limite de tempo: você instala o plugin no Claude Code, seu espaço é criado quando você autoriza, depois conecta o seu número e integra o seu aplicativo.</p></details>
-        <details id="faq-console"><summary>Por que o plano Free não tem o console?</summary><p>O plano Free é 100% controlado pelo seu aplicativo ou pelo seu assistente de IA, como o Claude Code ou o Codex. O plano Pro libera o console completo, para uma equipe.</p></details>
-        <details id="faq-limite"><summary>O que acontece quando eu atinjo um limite?</summary><p>A ação é recusada com uma mensagem que explica o motivo e um link para o plano que remove o limite. Nos planos Free, Pro e Business, quem escreve para você também conta como contato: quando o espaço está cheio, um novo cliente que escreve para você não entra na Messaging Me, e você recebe um aviso por e-mail; os contatos que você já tem continuam escrevendo normalmente. Atingir um limite nunca gera nenhuma cobrança.</p></details>
+        <details id="faq-console"><summary>Por que o plano Free não tem o console?</summary><p>O plano Free é 100% controlado pelo seu aplicativo ou pelo seu assistente de IA, como o Claude Code ou o Codex. O plano Solo libera o console completo para uma pessoa sozinha, por 15 € sem impostos por mês; o plano Pro o libera para uma equipe.</p></details>
+        <details id="faq-limite"><summary>O que acontece quando eu atinjo um limite?</summary><p>A ação é recusada com uma mensagem que explica o motivo e um link para o plano que remove o limite. Nos planos Free, Solo, Pro e Business, quem escreve para você também conta como contato: quando o espaço está cheio, um novo cliente que escreve para você não entra na Messaging Me, e você recebe um aviso por e-mail; os contatos que você já tem continuam escrevendo normalmente. Atingir um limite nunca gera nenhuma cobrança.</p></details>
         <details id="faq-pro"><summary>Como funciona a cobrança do plano Pro?</summary><p>Com cartão, por mês ou por ano, pelo console ou pedindo ao Claude, depois de um teste grátis. Cada usuário além dos três incluídos entra na mesma assinatura. Os preços não incluem impostos.</p></details>
         <details id="faq-business"><summary>Como funciona a cobrança do plano Business?</summary><p>Por fatura, mensalmente, depois de uma conversa com a gente: ativamos o plano no seu espaço, sem pagamento online. Um teste de 14 dias é possível sob solicitação. Cada usuário além dos cinco incluídos custa 10 € por mês. Os preços não incluem impostos.</p></details>
         <details id="faq-ia"><summary>Como funciona a cobrança da IA?</summary><p>Com um crédito pré-pago, conforme o uso. Sem crédito, seus agentes de IA ficam em silêncio; já os seus envios continuam.</p></details>

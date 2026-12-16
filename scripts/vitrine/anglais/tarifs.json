@@ -119,5 +119,6 @@
  {"fr":"Envois et automations sans limite","en":"Unlimited sends and automations"},
  {"fr":"Le numéro fourni, inclus","en":"The provided number, included"},
  {"fr":"La ligne de crédit, en option","en":"The credit line, as an option"},
- {"fr":"Tout ce que fait Solo, plus&nbsp;:","en":"Everything in Solo, plus:"}
+ {"fr":"Tout ce que fait Solo, plus&nbsp;:","en":"Everything in Solo, plus:"},
+ {"contexte":"<p class=\"tarif-prix\"><strong><span data-offre=\"solo.prix-mois\">15</span>&nbsp;€</strong><span>par mois, ou <span data-offre=\"solo.prix-an\">150</span>&nbsp;€ par an</span></p>","en":"<p class=\"tarif-prix\"><strong>€<span data-offre=\"solo.prix-mois\">15</span></strong><span>per month, or €<span data-offre=\"solo.prix-an\">150</span> per year</span></p>"}
 ]
