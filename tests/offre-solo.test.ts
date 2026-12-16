@@ -146,3 +146,12 @@ describe('la grille d’un espace déjà Solo', () => {
     expect(v.prixSolo).toBeNull();
   });
 });
+
+describe('le journal des webhooks sortants du Solo', () => {
+  it('🔴 sa propre branche dans la purge (3 jours de la grille), jamais l’`else` de l’Entreprise', () => {
+    const src = readFileSync(resolve(__dirname, '..', 'src/evenements/store.pg.ts'), 'utf8');
+    expect(src).toContain("when 'solo' then $4::int");
+    expect(readFileSync(resolve(__dirname, '..', 'src/worker.ts'), 'utf8')).toContain("solo: joursJournal('solo')");
+    expect(DROITS.solo.limites.journalWebhooksJours).toBe(3);
+  });
+});

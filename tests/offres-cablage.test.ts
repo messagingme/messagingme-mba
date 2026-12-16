@@ -66,7 +66,7 @@ describe('le câblage de l’offre', () => {
     expect(api).toMatch(/proEnVente: proDeLaConsole\.stripe !== null && proDeLaConsole\.prixProMois !== '' && proDeLaConsole\.prixProAn !== '',/);
     expect(api.match(/^\s+offre: \{ vue: vueOffre \},$/gm)).toHaveLength(1);
     // Claude lit la MÊME vue, et paie le Pro par la MÊME ouverture que la console, en revenant où l'outil le demande (offres v2).
-    expect(api).toMatch(/offre: \{\s+vue: vueOffre,\s+pro: \{ ouvrir: \(tenant, periodicite, payeur, retour\) => ouvrirPro\(proDeLaConsole, tenant, periodicite, payeur, retour\) \},/);
+    expect(api).toMatch(/offre: \{\s+vue: vueOffre,\s+pro: \{ ouvrir: \(tenant, periodicite, payeur, retour, formule\) => ouvrirPro\(proDeLaConsole, tenant, periodicite, payeur, retour, formule\) \},/);
     // L'option ligne de crédit prise par Claude : la MÊME prise que l'onglet, avec le retour sur « paiement reçu » (plan 2026-11-13).
     expect(api).toMatch(/option: \{\s+ouvrir: \(tenant, places, payeur\) => ouvrirOption\(optionDeLaConsole, tenant, places, payeur, 'claude'\),\s+etat: \(tenant\) => optionsCreditWhatsapp\.vivante\(tenant\),\s+\},\s+\},/);
     // Les gestes payants de l'offre (B10, livraison 6a) : la console, le oui de Claude et `get_billing` passent par la MÊME
@@ -95,7 +95,7 @@ describe('le câblage de l’offre', () => {
     expect(blocPro).toMatch(/enregistrer: \(a\) => abonnementsOffre\.enregistrer\(a\),/);
     // Spec Solo (2026-12-16) : le paiement connaît la FORMULE vivante (Solo ou Pro), pour ne jamais ouvrir un second paiement.
     expect(api).toMatch(/formuleVivante: \(tenant\) => abonnementsOffre\.formuleVivante\(tenant\),/);
-    expect(api).toMatch(/ouvrir: \(tenant, periodicite, payeur\) => ouvrirPro\(proDeLaConsole, tenant, periodicite, payeur, 'offre'\),/);
+    expect(api).toMatch(/ouvrir: \(tenant, periodicite, payeur, formule\) => ouvrirPro\(proDeLaConsole, tenant, periodicite, payeur, 'offre', formule\),/);
   });
 
   it('🔴 le gel des membres en trop (lot 6, B2a) : la session de la console ET le jeton de Claude le lisent', () => {

@@ -1101,6 +1101,9 @@ export const stripeProInerte: StripeWebhookRouteDeps['pro'] = {
   siegesChezStripe: neDevraitPasEtreAppelee('stripe.pro.siegesChezStripe'),
   packsContactsChezStripe: neDevraitPasEtreAppelee('stripe.pro.packsContactsChezStripe'),
   finPrevueChezStripe: neDevraitPasEtreAppelee('stripe.pro.finPrevueChezStripe'),
+  formuleDuPrix: neDevraitPasEtreAppelee('stripe.pro.formuleDuPrix'),
+  formuleDe: neDevraitPasEtreAppelee('stripe.pro.formuleDe'),
+  creerSoloApresDescente: neDevraitPasEtreAppelee('stripe.pro.creerSoloApresDescente'),
 };
 
 /**

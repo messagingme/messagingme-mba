@@ -29,6 +29,12 @@ visible puisque rien ne vend le Solo avant le lot 3 :
 - **1b** : A6 (montée), A7 (descente, numéro fourni compris), A9 (`subscribe_pro` avec `formule`, `get_plan`, doc du
   MCP), A10 (routes de la console), et les textes propres au Solo : alertes de limites (muettes pour lui en 1a) et e-mail
   de paiement refusé (muet hors Pro). Un Solo qui demande le Pro, ou l'inverse, reçoit en 1a un 409 `changement_de_formule`.
+- **Décision du 2026-12-16, à l'exécution du 1b** : la descente ne passe PAS par un calendrier d'abonnement Stripe (il
+  entre en conflit avec la résiliation en fin de période du portail, ruling du lot 6 B1) ; Julien a choisi « résilier, puis
+  Solo automatique » : la descente pose la résiliation du Pro et la marque `descente_solo` (0361), et le webhook de la fin
+  du Pro crée le Solo sur sa carte (`src/stripe/descente-solo.ts`), après le numéro fourni repassé en numéro seul. Effet :
+  l'historique garde sa grâce de 30 jours. Les e-mails propres au Solo (paiement refusé, alertes de limites, six modèles en
+  deux langues) passent au lot 2, avant toute vente.
 
 ## Méthode de livraison
 

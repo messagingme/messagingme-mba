@@ -132,6 +132,11 @@ export interface AbonnementProVue {
   statut: StatutAbonnementPro;
   /** La formule de cet abonnement (spec Solo, 2026-12-16) : `pro` ou `solo`. */
   formule: FormulePayee;
+  /**
+   * La descente en Solo programmée (lot 1b) : ce Pro est résilié à `finPrevueLe`, puis un Solo est créé sur sa carte. Retirer
+   * la résiliation retire la descente.
+   */
+  descenteSolo: boolean;
   periodicite: 'mois' | 'an';
   /** La souscription (la création de la ligne, au premier événement de Stripe). */
   debutLe: string;
@@ -164,6 +169,7 @@ function abonnementProVue(a: ResumePro, maintenant: number): AbonnementProVue {
   return {
     statut,
     formule: a.formule,
+    descenteSolo: vivant && a.descenteSolo,
     periodicite: a.periodicite,
     debutLe: a.creeLe.toISOString(),
     prochaineEcheanceLe: vivant && statut !== 'en_retard' && a.finPrevueLe === null && a.periodeFin !== null && a.periodeFin.getTime() > maintenant

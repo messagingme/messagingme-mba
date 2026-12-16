@@ -2421,7 +2421,7 @@ export async function demarrerWorker(): Promise<void> {
     // dans la grille et jamais écrite ici. Une durée sans limite garde un siècle, c'est-à-dire tout.
     const joursJournal = (o: keyof typeof DROITS): number => DROITS[o].limites.journalWebhooksJours ?? 36_500;
     await etape('webhooks-sortants', 'envoi(s) de webhook sortant effacé(s) (durée de l’offre)',
-      () => envoisEvenements.purger({ base: joursJournal('base'), pro: joursJournal('pro'), entreprise: joursJournal('entreprise') }));
+      () => envoisEvenements.purger({ base: joursJournal('base'), solo: joursJournal('solo'), pro: joursJournal('pro'), entreprise: joursJournal('entreprise') }));
     // Le journal des e-mails du produit (lot 7) : treize mois, pour comparer un mois à celui de l'an passé.
     await etape('emails-produit', 'envoi(s) d’e-mail du produit effacé(s) (au-delà de 13 mois)', () => emailsProduit.purgerAnciens());
     // Les premiers messages de la filière application (0252) : le numéro et le texte d'un client, trente jours une fois finis.

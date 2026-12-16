@@ -4,7 +4,7 @@ import type { OutilMcp } from './outils';
 import { RefusOutil, texteObligatoire, valeurOuRefus } from './saisie';
 import { LOURDE, ecriture, lecture, personneRequise, plafondCouteux, signataire } from './outils-agent';
 import { creerCleApi } from '../auth/creer-cle';
-import { PRIX_PRO_HT_CENTIMES } from '../offres/offres';
+import { PRIX_FORMULE_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES, type FormulePayee } from '../offres/offres';
 import type { PeriodicitePro, RetourPro } from '../stripe/pro';
 import { PLACES_OPTION_MAX, PRIX_OPTION_WA_HT_CENTIMES } from '../stripe/option-credit-whatsapp';
 import type { StatutOption } from '../credit-whatsapp/options.pg';
@@ -38,7 +38,9 @@ export interface DepsBudgetMessagesMcp {
  */
 export interface DepsOffreMcp {
   /** Le paiement du Pro, la MÊME ouverture que `POST /offre/paiement` (`ouvrirPro`, `src/stripe/pro.ts`). */
-  ouvrir(tenantId: string, periodicite: PeriodicitePro, payeur: string, retour: RetourPro): Promise<Issue<{ url: string; portail: boolean; essaiJours?: number }>>;
+  ouvrir(
+    tenantId: string, periodicite: PeriodicitePro, payeur: string, retour: RetourPro, formule: FormulePayee,
+  ): Promise<Issue<{ url: string; portail: boolean; essaiJours?: number; montee?: { enAttente: boolean }; descenteLe?: string }>>;
 }
 
 /**
@@ -134,12 +136,21 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       + '(essai_jours): the card is entered on that page, nothing is charged before the trial ends, and the plan switches at '
       + 'once; get_plan then tells when the trial ends. A Business or Entreprise workspace is refused: its plan is set by '
       + 'Messaging Me, not paid online. A workspace already on Pro gets its Stripe portal instead (portail: true); '
-      + 'an Entreprise workspace is refused. ' + LOURDE,
+      + 'an Entreprise workspace is refused. '
+      + `formule (optional, default pro): solo opens the Solo plan instead (monthly: €${PRIX_SOLO_HT_CENTIMES.mois / 100}, yearly: `
+      + `€${PRIX_SOLO_HT_CENTIMES.an / 100}, excluding tax, no trial), ONLY when get_plan gives prixSolo (otherwise it is not on `
+      + 'sale and is refused). On a Solo workspace, formule pro upgrades it to Pro right away, the difference charged pro rata '
+      + '(montee; if the charge waits for payment, url is the invoice to pay). On a Pro workspace, formule solo schedules the '
+      + 'move down: Pro is cancelled at the end of the paid period (descente_le), then Solo starts on the same card; '
+      + 'set_pro_cancellation with resilier false cancels both. ' + LOURDE,
     // Monde ouvert : elle crée une session chez Stripe. Non idempotente : une session de plus à chaque appel.
     annotations: ecriture('Open the Pro plan payment', false, true),
     entree: {
       type: 'object',
-      properties: { periodicite: { type: 'string', enum: [...PERIODICITES], description: 'mois (monthly) or an (yearly).' } },
+      properties: {
+        periodicite: { type: 'string', enum: [...PERIODICITES], description: 'mois (monthly) or an (yearly).' },
+        formule: { type: 'string', enum: ['pro', 'solo'], description: 'pro (default) or solo.' },
+      },
       required: ['periodicite'],
     },
     ecran: () => LISTES.offre,
@@ -147,16 +158,22 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       const payeur = signataire(personne);
       const periodicite = args.periodicite;
       if (periodicite !== 'mois' && periodicite !== 'an') throw new RefusOutil('periodicite : mois ou an', 'invalid_args');
+      const formule = args.formule ?? 'pro';
+      if (formule !== 'pro' && formule !== 'solo') throw new RefusOutil('formule : pro ou solo', 'invalid_args');
       await plafondCouteux(deps, tenantId);
       // Retour sur la page publique « paiement reçu » : la personne de Claude Code n'a pas de session de console.
-      const p = valeurOuRefus(await deps.offre.pro.ouvrir(tenantId, periodicite, payeur, 'claude'));
+      const p = valeurOuRefus(await deps.offre.pro.ouvrir(tenantId, periodicite, payeur, 'claude', formule));
       // Le portail d'un espace déjà Pro n'est pas un paiement : aucun montant que Claude annoncerait « à payer ».
       if (p.portail) return { url: p.url, portail: true };
+      // La montée du Solo au Pro (lot 1b) : un prorata, jamais le prix plein ; la descente : aucun paiement maintenant.
+      if (p.montee) return { url: p.url, formule: 'pro', montee: true, facture_a_payer: p.montee.enAttente };
+      if (p.descenteLe) return { url: p.url, formule: 'solo', descente_le: p.descenteLe, paiement_maintenant: false };
       return {
         url: p.url,
         periodicite,
+        formule,
         portail: false,
-        montant_ht_eur: PRIX_PRO_HT_CENTIMES[periodicite] / 100,
+        montant_ht_eur: PRIX_FORMULE_HT_CENTIMES[formule][periodicite] / 100,
         taxe: 'calculée par Stripe sur la page de paiement, selon le pays et le numéro de TVA saisis',
         // L'essai (spec offres v2) : rien n'est prélevé avant sa fin, la carte est demandée sur la page.
         ...(p.essaiJours ? { essai_jours: p.essaiJours } : {}),

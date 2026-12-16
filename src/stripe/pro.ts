@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { creerSessionAbonnement, lirePrixStripe, StripeError } from './client';
+import { changerFinAbonnement, changerLigneAbonnement, creerSessionAbonnement, lireAbonnementStripe, lirePrixStripe, StripeError } from './client';
 import { clientDeLEspace, ouvrirPortail, page, refusDeStripe, type DepsPortail } from './abonnement';
 import { ESSAI_PRO_JOURS, PRIX_FORMULE_HT_CENTIMES, type FormulePayee, type Offre } from '../offres/offres';
 import { journaliser } from '../lib/journal';
@@ -25,6 +25,13 @@ export interface DepsPro extends DepsPortail {
    * espace qui en a un va au portail pour la même formule, jamais à un second paiement.
    */
   formuleVivante(tenantId: string): Promise<FormulePayee | null>;
+  /**
+   * L'abonnement d'offre VIVANT de l'espace (lot 1b) : son identifiant, sa périodicité et la fin de son essai, pour monter
+   * du Solo au Pro ou programmer la descente. `null` sans abonnement vivant.
+   */
+  abonnementVivant(tenantId: string): Promise<{ abonnementId: string; periodicite: PeriodicitePro; essaiFinLe: Date | null } | null>;
+  /** La descente en Solo notée sur le Pro vivant (`PgAbonnementsOffreStore.noterDescenteSolo`, 0361). */
+  noterDescenteSolo(tenantId: string, descente: boolean): Promise<unknown>;
   /** L'offre calculée de l'espace : une Entreprise ne paie pas le Pro, qui ne lui ajouterait rien (jaune 4 de la relecture). */
   offreDe(tenantId: string): Promise<Offre>;
   /**
@@ -62,7 +69,7 @@ const RECURRENCE: Readonly<Record<PeriodicitePro, string>> = { mois: 'month', an
  */
 export async function ouvrirPro(
   d: DepsPro, tenantId: string, periodicite: PeriodicitePro, payeur: string, retour: RetourPro, formule: FormulePayee = 'pro',
-): Promise<Issue<{ url: string; portail: boolean; essaiJours?: number }>> {
+): Promise<Ouverture> {
   const s = d.stripe;
   const nom = NOM_FORMULE[formule];
   const indisponible = formule === 'solo' ? SOLO_INDISPONIBLE : PRO_INDISPONIBLE;
@@ -76,14 +83,17 @@ export async function ouvrirPro(
     const portail = await ouvrirPortail(d, tenantId, 'offre', payeur);
     return portail.ok ? { ok: true, valeur: { url: portail.valeur.url, portail: true } } : portail;
   }
-  // 🔴 L'autre formule vivante : jamais un second paiement (l'index `abonnements_offre_un_vivant_par_espace` refuserait le
-  // second abonnement, payé quand même). Monter du Solo au Pro et descendre du Pro au Solo changent le PRIX du même
-  // abonnement (lot 1b du plan `2026-12-16-offre-solo`) : en attendant, le refus le dit.
-  if (vivante !== null) {
-    return refus(409, `Votre espace est en formule ${NOM_FORMULE[vivante]} : le passage en formule ${nom} se fait depuis la page Offre, `
-      + 'il n’est pas encore ouvert. Contactez le Support pour le faire maintenant.', { code: 'changement_de_formule' });
-  }
   const offre = await d.offreDe(tenantId);
+  // 🔴 L'autre formule vivante : jamais un second paiement (l'index `abonnements_offre_un_vivant_par_espace` refuserait le
+  // second abonnement, payé quand même). Le Solo monte au Pro sur le MÊME abonnement, tout de suite ; le Pro descend au Solo
+  // par sa résiliation à l'échéance, puis un Solo créé sur sa carte (lot 1b, décision de Julien du 2026-12-16).
+  if (vivante === 'solo' && offre === 'solo') return monterAuPro(d, s, tenantId, retour);
+  if (vivante === 'pro' && offre === 'pro') return programmerLaDescente(d, s, tenantId, retour);
+  // 🔴 Toute autre formule vivante (une Entreprise ou un Business qui garde un abonnement) : jamais un second paiement.
+  if (vivante !== null) {
+    return refus(409, `Votre espace a déjà un abonnement en formule ${NOM_FORMULE[vivante]} : la formule ${nom} ne s’y ajoute pas. `
+      + 'Contactez le Support pour changer de formule.', { code: 'changement_de_formule' });
+  }
   if (offre === 'entreprise') {
     return refus(409, `Votre espace est en offre Entreprise : la formule ${nom} ne lui ajouterait rien.`, { code: 'deja_entreprise' });
   }
@@ -141,4 +151,82 @@ export async function ouvrirPro(
 export async function ouvrirPortailPro(d: DepsPro, tenantId: string, payeur: string): Promise<Issue<{ url: string }>> {
   if (d.stripe === null || !(await d.payeurAutorise(payeur))) return PRO_INDISPONIBLE;
   return ouvrirPortail(d, tenantId, 'offre', payeur);
+}
+
+type StripePro = NonNullable<DepsPro['stripe']>;
+type Ouverture = Issue<{ url: string; portail: boolean; essaiJours?: number; montee?: { enAttente: boolean }; descenteLe?: string }>;
+
+/**
+ * MONTER DU SOLO AU PRO, TOUT DE SUITE (spec Solo, lot 1b, décision de Julien) : le prix de la ligne du Solo passe au prix
+ * du Pro de la même périodicité, la différence facturée sur-le-champ au prorata. Le changement n'est APPLIQUÉ que si cette
+ * facture est payée (`pending_if_incomplete`) : sinon rien ne change et son adresse est rendue. Le webhook lit le nouveau
+ * prix, note la formule `pro` et fait le passage en Pro (le numéro fourni devient inclus). Aucun essai.
+ */
+async function monterAuPro(d: DepsPro, s: StripePro, tenantId: string, retour: RetourPro): Promise<Ouverture> {
+  const a = await d.abonnementVivant(tenantId);
+  if (a === null) return refus(409, 'Cet espace n’a pas d’abonnement en cours.', { code: 'aucun_abonnement' });
+  const prixPro = a.periodicite === 'mois' ? d.prixProMois : d.prixProAn;
+  const prixSolo = a.periodicite === 'mois' ? d.prixSoloMois : d.prixSoloAn;
+  if (prixPro === '') return PRO_INDISPONIBLE;
+  try {
+    const prix = await lirePrixStripe(s.transport, { cle: s.cle, prix: prixPro });
+    const recurrenceJuste = prix.recurrence?.intervalle === RECURRENCE[a.periodicite] && prix.recurrence.nombre === 1;
+    if (prix.montantCentimes !== PRIX_FORMULE_HT_CENTIMES.pro[a.periodicite] || prix.devise !== 'eur' || !recurrenceJuste) {
+      journaliser('error', 'stripe_prix_pro_incoherent', { tenantId, formule: 'pro', periodicite: a.periodicite, prix: prixPro, montee: true });
+      return refus(422, 'La formule Pro est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.',
+        { code: 'prix_incoherent' });
+    }
+    const lu = await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId: a.abonnementId });
+    const ligne = lu.lignes.find((l) => l.prix === prixSolo);
+    if (!ligne) {
+      journaliser('error', 'montee_solo_ligne_introuvable', { tenantId, abonnement: a.abonnementId, prix: lu.lignes.map((l) => l.prix) });
+      return refus(409, 'Votre abonnement n’a pas pu être lu pour passer en Pro : contactez-nous, nous le faisons pour vous.', { code: 'montee_impossible' });
+    }
+    const r = await changerLigneAbonnement(s.transport, {
+      cle: s.cle, abonnementId: a.abonnementId, ligne: { id: ligne.id, prix: prixPro }, quantite: 1, facturerMaintenant: true,
+      metadonnees: { formule: 'pro' }, idempotence: `montee-${a.abonnementId}-${randomUUID()}`,
+    });
+    journaliser('info', 'montee_solo_pro', { tenantId, abonnement: a.abonnementId, enAttente: r.enAttente });
+    const recu = retour === 'claude' ? `${page(d, 'claude')}?produit=pro` : `${page(d, 'offre')}?pro=recu`;
+    const url = r.enAttente && r.urlFacture ? r.urlFacture : recu;
+    return { ok: true, valeur: { url, portail: false, montee: { enAttente: r.enAttente } } };
+  } catch (err) {
+    if (!(err instanceof StripeError)) throw err;
+    return refusDeStripe(err, tenantId, 'pro');
+  }
+}
+
+/**
+ * PROGRAMMER LA DESCENTE DU PRO AU SOLO (lot 1b, décision de Julien du 2026-12-16) : la résiliation du Pro à l'échéance,
+ * posée chez Stripe comme celle de la console, puis la marque `descente_solo` : quand le webhook verra la fin du Pro, il
+ * créera le Solo sur sa carte (`creerSoloApresDescente`). Jusque-là, rien ne change. Retirer la résiliation retire la
+ * descente. Refusée pendant l'essai : il n'y a pas de période payée à finir, résilier l'essai suffit.
+ */
+async function programmerLaDescente(d: DepsPro, s: StripePro, tenantId: string, retour: RetourPro): Promise<Ouverture> {
+  const a = await d.abonnementVivant(tenantId);
+  if (a === null) return refus(409, 'Cet espace n’a pas d’abonnement en cours.', { code: 'aucun_abonnement' });
+  if (a.essaiFinLe !== null && a.essaiFinLe.getTime() > Date.now()) {
+    return refus(409, 'Votre formule Pro est en essai : résiliez l’essai, puis choisissez la formule Solo une fois revenu en Free.', { code: 'descente_pendant_essai' });
+  }
+  // La marque est posée AVANT la résiliation (jaune de la relecture du lot 1b) : une panne de base après Stripe laisserait
+  // sinon un Pro résilié sans Solo à la fin. Retirée si Stripe refuse, reposée après (un webhook en vol, qui avait lu « pas
+  // de fin », l'aurait effacée entre-temps).
+  await d.noterDescenteSolo(tenantId, true);
+  try {
+    const { finPrevueLe, finDatee } = await changerFinAbonnement(s.transport, {
+      cle: s.cle, abonnementId: a.abonnementId, resilier: true, idempotence: `descente-${a.abonnementId}-${randomUUID()}`,
+    });
+    if (finDatee || finPrevueLe === null) {
+      await d.noterDescenteSolo(tenantId, false);
+      return refus(409, 'Votre abonnement porte une fin posée par nous : contactez-nous pour passer en Solo.', { code: 'fin_datee' });
+    }
+    await d.noterDescenteSolo(tenantId, true);
+    journaliser('info', 'descente_solo_programmee', { tenantId, abonnement: a.abonnementId, finPrevueLe: finPrevueLe.toISOString() });
+    const url = retour === 'claude' ? `${page(d, 'claude')}?produit=solo&descente=programmee` : `${page(d, 'offre')}?descente=programmee`;
+    return { ok: true, valeur: { url, portail: false, descenteLe: finPrevueLe.toISOString() } };
+  } catch (err) {
+    if (!(err instanceof StripeError)) throw err;
+    await d.noterDescenteSolo(tenantId, false);
+    return refusDeStripe(err, tenantId, 'pro');
+  }
 }

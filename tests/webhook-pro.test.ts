@@ -21,18 +21,19 @@ const FIN = 1_792_600_000;
 function ligne(abonnementId: string, over: Partial<AbonnementOffre> = {}): AbonnementOffre {
   return {
     abonnementId, tenantId: T1, periodicite: 'mois', livemode: true, statut: 'actif', periodeFin: null, finPrevueLe: null, finiLe: null, finRaison: null,
-    rendreNumero: false, suiteAnnonceeLe: null, essaiFinLe: null, sieges: 0, packsContacts: 0, formule: 'pro', ...over,
+    rendreNumero: false, suiteAnnonceeLe: null, essaiFinLe: null, sieges: 0, packsContacts: 0, formule: 'pro', descenteSolo: false, ...over,
   };
 }
 
 function monter(o: {
-  connus?: string[]; issue?: IssueEnregistrementPro; panne?: unknown; rendre?: boolean; formule?: 'pro' | 'solo'; sieges?: number | null | Error; packs?: number | null | Error;
+  connus?: string[]; issue?: IssueEnregistrementPro; panne?: unknown; rendre?: boolean; formule?: 'pro' | 'solo'; descente?: boolean;
+  finPrevue?: Date; pannePassage?: unknown; sieges?: number | null | Error; packs?: number | null | Error;
   relue?: Date | null | Error;
 } = {}) {
   const cap = {
     enregistres: [] as Array<{ tenantId: string; abonnementId: string; periodicite: PeriodiciteOffre; formule?: string; livemode: boolean; periodeFin: Date | null; essaiFinLe?: Date | null }>,
     statuts: [] as Array<{ abonnementId: string; statut: string; periodeFin: Date | null; finEchouee: Date | null }>,
-    modifs: [] as Array<{ abonnementId: string; finPrevueLe: Date | null; periodicite: PeriodiciteOffre | null; essaiFinLe?: Date | null; sieges?: number; packsContacts?: number }>,
+    modifs: [] as Array<{ abonnementId: string; finPrevueLe: Date | null; periodicite: PeriodiciteOffre | null; essaiFinLe?: Date | null; sieges?: number; packsContacts?: number; formule?: string }>,
     /** Les abonnements relus chez Stripe pour leurs sièges (livraison 7). */
     relus: [] as string[],
     fins: [] as Array<{ abonnementId: string; raison: RaisonFinOffre; finiLe: Date }>,
@@ -52,6 +53,8 @@ function monter(o: {
     finsDeDroitOption: [] as string[],
     /** Les conversions signalées au client (lot C du Crédit WhatsApp, moment 2). */
     conversions: [] as string[],
+    /** Les Solo demandés à la fin d'un Pro descendu (lot 1b). */
+    soloApresDescente: [] as unknown[],
   };
   const connus = new Set(o.connus ?? []);
   const finis = new Set<string>();
@@ -73,19 +76,26 @@ function monter(o: {
         cap.statuts.push({ abonnementId, statut, periodeFin, finEchouee });
         return connus.has(abonnementId) ? ligne(abonnementId, { statut }) : null;
       },
-      modifier: async (abonnementId, m) => { cap.modifs.push({ abonnementId, ...m }); return connus.has(abonnementId) ? ligne(abonnementId, m.periodicite ? { periodicite: m.periodicite } : {}) : null; },
+      modifier: async (abonnementId, m) => {
+        cap.modifs.push({ abonnementId, ...m });
+        if (!connus.has(abonnementId)) return null;
+        // La formule d'avant est celle de la ligne (`o.formule`), la nouvelle celle du prix lu (lot 1b du Solo).
+        const avant = o.formule ?? 'pro';
+        return { ...ligne(abonnementId, { ...(m.periodicite ? { periodicite: m.periodicite } : {}), formule: m.formule ?? avant }), formuleAvant: avant };
+      },
       finir: async (abonnementId, raison, finiLe) => {
         cap.fins.push({ abonnementId, raison, finiLe });
         if (!connus.has(abonnementId)) return null;
         const premiereFin = !finis.has(abonnementId);
         finis.add(abonnementId);
-        return { ...ligne(abonnementId, { statut: 'resilie', finiLe, finRaison: raison, rendreNumero: o.rendre ?? false, formule: o.formule ?? 'pro' }), premiereFin };
+        return { ...ligne(abonnementId, { statut: 'resilie', finiLe, finRaison: raison, rendreNumero: o.rendre ?? false, formule: o.formule ?? 'pro', descenteSolo: o.descente ?? false, finPrevueLe: o.finPrevue ?? null }), premiereFin };
       },
       invalider: (t) => { cap.invalides.push(t); },
       alerter: async (texte) => { cap.alertes.push(texte); },
-      surPassageEnPro: async (t, o) => {
-        cap.passages.push({ tenantId: t, arreter: o.arreterLeNumeroSeul });
-        if (o.factureId) cap.facturesDuPassage.push(o.factureId);
+      surPassageEnPro: async (t, p) => {
+        if (o.pannePassage !== undefined) throw o.pannePassage;
+        cap.passages.push({ tenantId: t, arreter: p.arreterLeNumeroSeul });
+        if (p.factureId) cap.facturesDuPassage.push(p.factureId);
       },
       surFinDuPro: async (f) => { cap.finsDuPro.push(f); },
       vivant: async () => false,
@@ -99,6 +109,9 @@ function monter(o: {
         return o.packs ?? null;
       },
       // Sans `relue`, rien n'est relu chez Stripe (`undefined`) : la charge de l'événement sert, comme avant.
+      formuleDe: async (abonnementId) => (connus.has(abonnementId) ? (o.formule ?? 'pro') : null),
+      formuleDuPrix: (prix) => (prix === 'price_solo_mois' ? 'solo' : prix === 'price_pro_mois' || prix === 'price_pro_an' ? 'pro' : null),
+      creerSoloApresDescente: async (f) => { cap.soloApresDescente.push(f); },
       finPrevueChezStripe: async () => {
         if (o.relue instanceof Error) throw o.relue;
         return o.relue;
@@ -578,5 +591,76 @@ describe('le webhook Stripe et le Solo', () => {
     const r = await envoyer(srv, evenement(sessionPro({ metadata: { ...META_SOLO, formule: 'starter' } }), 'checkout.session.completed'));
     expect(r.statusCode).toBe(422);
     expect(cap.enregistres).toEqual([]);
+  });
+});
+
+/**
+ * LA MONTÉE ET LA DESCENTE (lot 1b du Solo, décision de Julien du 2026-12-16). Monter change le PRIX du même abonnement : la
+ * formule se lit sur le prix, et le passage en Pro (le numéro fourni inclus) ne part qu'au changement réel. Descendre résilie
+ * le Pro : à sa fin, et seulement pour une résiliation, le Solo est demandé sur sa carte.
+ */
+describe('le webhook Stripe, la montée et la descente du Solo', () => {
+  const avecPrix = (prix: string) => abonnementPro({ items: { data: [{ current_period_end: FIN, price: { id: prix, recurring: { interval: 'month', interval_count: 1 } } }] } });
+
+  it('🔴 un Solo dont le prix passe au Pro : la formule notée Pro, et le passage en Pro arrête le numéro seul', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'], formule: 'solo' });
+    await envoyer(srv, evenement(avecPrix('price_pro_mois'), 'customer.subscription.updated'));
+    expect(cap.modifs.at(-1)).toMatchObject({ formule: 'pro' });
+    expect(cap.passages).toEqual([{ tenantId: T1, arreter: true }]);
+    expect(cap.alertes).toEqual([`Solo passé en Pro : espace ${T1} (sub_pro).`]);
+  });
+
+  it('🔴 un Pro dont le prix reste le Pro (rejeu, renouvellement) : aucun passage de plus', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'], formule: 'pro' });
+    await envoyer(srv, evenement(avecPrix('price_pro_mois'), 'customer.subscription.updated'));
+    expect(cap.passages).toEqual([]);
+  });
+
+  it('un prix inconnu (un siège, un prix retiré) ne change pas la formule', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'], formule: 'solo' });
+    await envoyer(srv, evenement(avecPrix('price_inconnu'), 'customer.subscription.updated'));
+    expect(cap.modifs.at(-1)?.formule).toBeUndefined();
+    expect(cap.passages).toEqual([]);
+  });
+
+  it('🔴 la fin d’un Pro descendu, par résiliation : le Solo est demandé sur sa carte, après le numéro', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'], descente: true, finPrevue: new Date(FIN * 1000) });
+    await envoyer(srv, evenement(abonnementPro({
+      ended_at: FIN, cancellation_details: { reason: 'cancellation_requested' }, customer: 'cus_A', default_payment_method: 'pm_A',
+    }), 'customer.subscription.deleted'));
+    expect(cap.finsDuPro).toHaveLength(1);
+    expect(cap.soloApresDescente).toEqual([{ tenantId: T1, abonnementPro: 'sub_pro', livemode: true, periodicite: 'mois', customerId: 'cus_A', carte: 'pm_A' }]);
+  });
+
+  it('🔴 la fin d’un Pro descendu pour IMPAYÉ : aucun Solo (la carte vient d’être refusée)', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'], descente: true, finPrevue: new Date(FIN * 1000) });
+    await envoyer(srv, evenement(abonnementPro({ ended_at: FIN, cancellation_details: { reason: 'payment_failed' } }), 'customer.subscription.deleted'));
+    expect(cap.soloApresDescente).toEqual([]);
+  });
+
+  it('🔴 un Pro marqué mais arrêté TOUT DE SUITE (bien avant sa fin prévue) : aucun Solo, ce n’est pas une descente annoncée', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'], descente: true, finPrevue: new Date((FIN + 30 * 86_400) * 1000) });
+    await envoyer(srv, evenement(abonnementPro({ ended_at: FIN, cancellation_details: { reason: 'cancellation_requested' } }), 'customer.subscription.deleted'));
+    expect(cap.soloApresDescente).toEqual([]);
+  });
+
+  it('🔴 le passage en Pro de la montée échoue : rien n’est écrit, le rejeu le refera (rouge 3 de la relecture)', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'], formule: 'solo', pannePassage: new Error('panne') });
+    const r = await envoyer(srv, evenement(avecPrix('price_pro_mois'), 'customer.subscription.updated'));
+    expect(r.statusCode).toBe(500);
+    expect(cap.modifs).toEqual([]);
+  });
+
+  it('🔴 un événement ancien au prix du Solo sur un Pro monté : la formule n’est pas transmise, rien ne redescend', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'], formule: 'pro' });
+    await envoyer(srv, evenement(avecPrix('price_solo_mois'), 'customer.subscription.updated'));
+    expect(cap.modifs.at(-1)?.formule).toBeUndefined();
+    expect(cap.passages).toEqual([]);
+  });
+
+  it('la fin d’un Pro sans descente : aucun Solo', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'] });
+    await envoyer(srv, evenement(abonnementPro({ ended_at: FIN, cancellation_details: { reason: 'cancellation_requested' } }), 'customer.subscription.deleted'));
+    expect(cap.soloApresDescente).toEqual([]);
   });
 });

@@ -37,7 +37,7 @@ const AN = { id: 'price_pro_an', unit_amount: 49000, currency: 'eur', recurring:
 const SESSION = { status: 200, json: { id: 'cs_test_pro', url: 'https://checkout.stripe.com/c/pay/cs_test_pro' } };
 const PORTAIL = { status: 200, json: { id: 'bps_1', url: 'https://billing.stripe.com/p/session/pro' } };
 
-function deps(o: { prix?: Record<string, unknown>; reponses?: ReponseStripe[]; client?: string | null; autorise?: boolean; vivant?: boolean; formuleVivante?: 'pro' | 'solo' | null; prixVides?: boolean; offre?: Offre; dejaEu?: boolean; filiere?: 'api' | 'application' | null } = {}) {
+function deps(o: { prix?: Record<string, unknown>; reponses?: ReponseStripe[]; client?: string | null; autorise?: boolean; vivant?: boolean; formuleVivante?: 'pro' | 'solo' | null; abonnement?: { abonnementId: string; periodicite: 'mois' | 'an'; essaiFinLe: Date | null }; descentes?: boolean[]; prixVides?: boolean; offre?: Offre; dejaEu?: boolean; filiere?: 'api' | 'application' | null } = {}) {
   const transport = new FauxStripe(o.prix ?? { price_pro_mois: MOIS, price_pro_an: AN }, o.reponses ?? [{ status: 200, json: { id: 'cus_A' } }, SESSION]);
   const d: DepsPro = {
     stripe: { cle: 'rk_test_fausse', livemode: false, prix: { refill_5: '', refill_10: '', refill_50: '', refill_100: '' }, transport, pageCredit: 'https://x', pageClaude: 'https://x' },
@@ -49,6 +49,8 @@ function deps(o: { prix?: Record<string, unknown>; reponses?: ReponseStripe[]; c
     prixSoloMois: o.prixVides ? '' : 'price_solo_mois',
     prixSoloAn: o.prixVides ? '' : 'price_solo_an',
     formuleVivante: async () => o.formuleVivante ?? (o.vivant ? 'pro' : null),
+    abonnementVivant: async () => o.abonnement ?? null,
+    noterDescenteSolo: async (_t, descente) => { o.descentes?.push(descente); return null; },
     offreDe: async () => o.offre ?? 'base',
     // Par défaut, l'espace a déjà eu un Pro : pas d'essai (les cas de l'essai le disent).
     dejaEuUnPro: async () => o.dejaEu ?? true,
@@ -233,16 +235,13 @@ describe('le Solo', () => {
     expect(transport.posts).toEqual([]);
   });
 
-  it('🔴 un Solo vivant qui redemande le Solo va au portail ; qui demande le Pro est refusé, sans second paiement', async () => {
-    const portail = deps({ prix, formuleVivante: 'solo', client: 'cus_A', reponses: [PORTAIL] });
+  it('🔴 un Solo vivant qui redemande le Solo va au portail ; une formule vivante hors Solo et Pro n’ouvre jamais un second paiement', async () => {
+    const portail = deps({ prix, formuleVivante: 'solo', offre: 'solo', client: 'cus_A', reponses: [PORTAIL] });
     expect(await ouvrirPro(portail.d, T1, 'mois', 'u1', 'offre', 'solo')).toMatchObject({ ok: true, valeur: { portail: true } });
-    const monte = deps({ prix, formuleVivante: 'solo' });
-    const r = await ouvrirPro(monte.d, T1, 'mois', 'u1', 'offre', 'pro');
-    expect(r).toMatchObject({ ok: false, statut: 409, details: { code: 'changement_de_formule' } });
-    expect(monte.transport.posts).toEqual([]);
-    const descend = deps({ prix, formuleVivante: 'pro' });
-    expect(await ouvrirPro(descend.d, T1, 'mois', 'u1', 'offre', 'solo')).toMatchObject({ ok: false, statut: 409 });
-    expect(descend.transport.posts).toEqual([]);
+    // Une Entreprise qui garde un Solo : ni montée ni Checkout.
+    const ent = deps({ prix, formuleVivante: 'solo', offre: 'entreprise' });
+    expect(await ouvrirPro(ent.d, T1, 'mois', 'u1', 'offre', 'pro')).toMatchObject({ ok: false, statut: 409, details: { code: 'changement_de_formule' } });
+    expect(ent.transport.posts).toEqual([]);
   });
 
   it('🔴 les prix du Solo absents : 503 du Solo, même si le Pro est en vente', async () => {
@@ -257,5 +256,79 @@ describe('le Solo', () => {
     const r = await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'solo');
     expect(r).toMatchObject({ ok: false, statut: 409 });
     if (!r.ok) expect(r.erreur).toMatch(/La formule Solo passe par l’API WhatsApp officielle/);
+  });
+});
+
+/**
+ * MONTER ET DESCENDRE (lot 1b du Solo, décision de Julien du 2026-12-16). Monter change le prix de la ligne du Solo, facturé
+ * au prorata et appliqué seulement si la facture est payée ; descendre résilie le Pro à l'échéance et marque la descente.
+ */
+describe('la montée et la descente', () => {
+  const SOLO_MOIS = { id: 'price_solo_mois', unit_amount: 1500, currency: 'eur', recurring: { interval: 'month', interval_count: 1 } };
+  const prix = { price_pro_mois: MOIS, price_pro_an: AN, price_solo_mois: SOLO_MOIS };
+  const ABONNEMENT = { abonnementId: 'sub_A', periodicite: 'mois' as const, essaiFinLe: null };
+  // L'abonnement se LIT par un GET : le faux Stripe le rend par son identifiant, comme un prix.
+  const lu = (prixLigne: string) => ({ ...prix, sub_A: { id: 'sub_A', status: 'active', items: { data: [{ id: 'si_1', quantity: 1, price: { id: prixLigne, unit_amount: 1500 } }] } } });
+  const change = (attente: boolean) => ({ status: 200, json: {
+    id: 'sub_A', status: 'active', items: { data: [{ id: 'si_1', quantity: 1, price: { id: 'price_pro_mois', unit_amount: 4900 } }] },
+    pending_update: attente ? {} : null, latest_invoice: { id: 'in_1', hosted_invoice_url: 'https://invoice.stripe.com/i/1' },
+  } });
+
+  it('🔴 un Solo monte au Pro : le prix de SA ligne passe au Pro, au prorata, appliqué si payé, la formule réécrite', async () => {
+    const { d, transport } = deps({ prix: lu('price_solo_mois'), formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [change(false)] });
+    expect(await ouvrirPro(d, T1, 'an', 'u1', 'offre', 'pro')).toEqual({
+      ok: true, valeur: { url: 'https://console.exemple/offre?pro=recu', portail: false, montee: { enAttente: false } },
+    });
+    // Le prix du Pro relu à la périodicité de l'ABONNEMENT (mensuel), jamais celle demandée.
+    expect(transport.lus).toContain('https://api.stripe.com/v1/prices/price_pro_mois');
+    const p = Object.fromEntries(transport.posts.at(-1)!.corps);
+    expect(transport.posts.at(-1)!.url).toBe('https://api.stripe.com/v1/subscriptions/sub_A');
+    expect(p).toMatchObject({
+      'items[0][id]': 'si_1', 'items[0][price]': 'price_pro_mois', 'items[0][quantity]': '1', proration_behavior: 'always_invoice',
+      payment_behavior: 'pending_if_incomplete', 'metadata[formule]': 'pro',
+    });
+    expect(transport.posts.some((x) => x.url.endsWith('/checkout/sessions'))).toBe(false);
+  });
+
+  it('🔴 la facture de la montée attend son paiement : rien n’est appliqué, son adresse est rendue', async () => {
+    const { d } = deps({ prix: lu('price_solo_mois'), formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [change(true)] });
+    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'claude', 'pro')).toMatchObject({
+      ok: true, valeur: { url: 'https://invoice.stripe.com/i/1', montee: { enAttente: true } },
+    });
+  });
+
+  it('🔴 un abonnement sans ligne au prix du Solo : refusé, rien changé chez Stripe', async () => {
+    const { d, transport } = deps({ prix: lu('price_autre'), formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [] });
+    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'pro')).toMatchObject({ ok: false, statut: 409, details: { code: 'montee_impossible' } });
+    expect(transport.posts).toEqual([]);
+  });
+
+  it('🔴 un Pro descend au Solo : sa résiliation à l’échéance chez Stripe, puis la descente notée, sans paiement', async () => {
+    const descentes: boolean[] = [];
+    const resilie = { status: 200, json: { id: 'sub_A', cancel_at_period_end: true, items: { data: [{ current_period_end: 1_800_000_000 }] } } };
+    const { d, transport } = deps({ prix, formuleVivante: 'pro', offre: 'pro', abonnement: ABONNEMENT, descentes, reponses: [resilie] });
+    const r = await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'solo');
+    expect(r).toMatchObject({ ok: true, valeur: { url: 'https://console.exemple/offre?descente=programmee', portail: false } });
+    expect(transport.posts.map((x) => [x.url, x.corps.get('cancel_at_period_end')])).toEqual([['https://api.stripe.com/v1/subscriptions/sub_A', 'true']]);
+    // Posée avant la résiliation, reposée après (un webhook en vol l'aurait effacée).
+    expect(descentes).toEqual([true, true]);
+  });
+
+  it('🔴 Stripe refuse la résiliation : la descente posée d’avance est retirée', async () => {
+    const descentes: boolean[] = [];
+    const refuse = { status: 400, json: { error: { type: 'invalid_request_error', message: 'non' } } };
+    const { d } = deps({ prix, formuleVivante: 'pro', offre: 'pro', abonnement: ABONNEMENT, descentes, reponses: [refuse] });
+    expect((await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'solo')).ok).toBe(false);
+    expect(descentes).toEqual([true, false]);
+  });
+
+  it('🔴 pendant l’essai du Pro : pas de descente, rien chez Stripe', async () => {
+    const descentes: boolean[] = [];
+    const { d, transport } = deps({
+      prix, formuleVivante: 'pro', offre: 'pro', descentes, abonnement: { ...ABONNEMENT, essaiFinLe: new Date(Date.now() + 86_400_000) },
+    });
+    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'solo')).toMatchObject({ ok: false, statut: 409, details: { code: 'descente_pendant_essai' } });
+    expect(transport.posts).toEqual([]);
+    expect(descentes).toEqual([]);
   });
 });

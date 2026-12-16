@@ -324,7 +324,7 @@ describe('🔴 le journal d’audit de la page Offre (lot J2)', () => {
     });
     expect(rendre.statusCode).toBe(200);
     expect(cap.journal).toEqual([
-      { tenant: 't1', userId: 'u1', action: 'offre.paiement_ouvert', detail: { periodicite: 'an' } },
+      { tenant: 't1', userId: 'u1', action: 'offre.paiement_ouvert', detail: { periodicite: 'an', formule: 'pro' } },
       { tenant: 't1', userId: 'u1', action: 'offre.portail_ouvert', detail: {} },
       { tenant: 't1', userId: 'u1', action: 'offre.sieges', detail: { depuis: 1, sieges: 2 } },
       { tenant: 't1', userId: 'u1', action: 'offre.packs_contacts', detail: { depuis: 0, packs: 1 } },
@@ -343,7 +343,7 @@ describe('🔴 le journal d’audit de la page Offre (lot J2)', () => {
     await poster(server, '/tenants/t1/offre/paiement', admin, { periodicite: 'mois' });
     await poster(server, '/tenants/t1/offre/packs-contacts', admin, { depuis: 0, cible: 1 });
     expect(cap.journal.map((l) => [l.action, l.detail])).toEqual([
-      ['offre.portail_ouvert', { periodicite: 'mois' }],
+      ['offre.portail_ouvert', { periodicite: 'mois', formule: 'pro' }],
       ['offre.packs_contacts', { depuis: 0, cible: 1, paiementOuvert: true }],
     ]);
     await server.close();

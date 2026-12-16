@@ -65,6 +65,7 @@ import { QuotaSuppressions, creerModelesDuLancement } from './offres/compteurs';
 import { PgOffresStore } from './offres/offre.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { ouvrirPro, ouvrirPortailPro, type DepsPro } from './stripe/pro';
+import { creerSoloApresDescente } from './stripe/descente-solo';
 import { changerSieges, siegesChezStripe, type DepsSieges } from './stripe/sieges';
 import { packsContactsChezStripe, type DepsPacksContacts } from './stripe/packs-contacts';
 import {
@@ -1441,6 +1442,16 @@ async function main(): Promise<void> {
     prixSoloMois: config.STRIPE_PRIX_SOLO_MOIS,
     prixSoloAn: config.STRIPE_PRIX_SOLO_AN,
     formuleVivante: (tenant) => abonnementsOffre.formuleVivante(tenant),
+    // La montée et la descente (lot 1b du Solo) : l'abonnement vivant, et la descente notée sur lui.
+    abonnementVivant: async (tenant) => {
+      const a = await abonnementsOffre.deLEspace(tenant);
+      return a !== null && a.finiLe === null ? { abonnementId: a.abonnementId, periodicite: a.periodicite, essaiFinLe: a.essaiFinLe } : null;
+    },
+    noterDescenteSolo: async (tenant, descente) => {
+      const r = await abonnementsOffre.noterDescenteSolo(tenant, descente);
+      offres.invalider(tenant);
+      return r;
+    },
     offreDe: async (tenant) => (await offres.offreDe(tenant)).offre,
     // L'essai de 14 jours, une fois par espace (spec offres v2) : un Pro, même fini, l'a consommé.
     dejaEuUnPro: async (tenant) => (await abonnementsOffre.deLEspace(tenant)) !== null,
@@ -2523,7 +2534,13 @@ async function main(): Promise<void> {
       businessDe: async (t) => (await offresSansCache.offreDe(t)).business ?? null,
     }, tenant, demande, payeur),
     // Résilier le Pro, annuler la résiliation, et les factures de l'espace (2026-10-26).
-    resiliation: (tenant, resilier, payeur) => changerResiliationPro(gestionProDeLaConsole, tenant, resilier, payeur),
+    // Résilier SANS descente (lot 1b) : un client qui a programmé la descente puis choisit de partir ne doit pas se voir
+    // créer un Solo à la fin. Annuler la résiliation retire aussi la descente (le magasin l'efface avec la fin prévue).
+    resiliation: async (tenant, resilier, payeur) => {
+      const r = await changerResiliationPro(gestionProDeLaConsole, tenant, resilier, payeur);
+      if (r.ok && resilier) await abonnementsOffre.noterDescenteSolo(tenant, false);
+      return r;
+    },
     // Démarrer la formule Pro avant la fin de l'essai (révision du Crédit WhatsApp, 2026-11-04).
     demarrerPro: (tenant, payeur) => demarrerProMaintenant(demarrageProDeLaConsole, tenant, payeur),
     factures: (tenant, payeur) => facturesDeLEspace(gestionProDeLaConsole, tenant, payeur),
@@ -3371,7 +3388,7 @@ async function main(): Promise<void> {
     },
     offrePaiement: {
       audit: auditSink,
-      ouvrir: (tenant, periodicite, payeur) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, 'offre'),
+      ouvrir: (tenant, periodicite, payeur, formule) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, 'offre', formule),
       portail: (tenant, payeur) => ouvrirPortailPro(proDeLaConsole, tenant, payeur),
       // Rendre le numéro fourni à la fin du Pro (lot 6, B2b).
       rendreLeNumero: (tenant, rendre) => abonnementsOffre.rendreLeNumero(tenant, rendre),
@@ -3807,6 +3824,22 @@ async function main(): Promise<void> {
           // Le numéro inclus (B2b) : au passage en Pro et à la fin du Pro.
           surPassageEnPro: (tenant, o) => surPassageEnPro(numeroInclus, tenant, o),
           surFinDuPro: (f) => surFinDuPro(numeroInclus, f),
+          // La formule lue sur le prix (lot 1b du Solo) : les quatre prix de l'abonnement d'offre, jamais un siège ni un pack.
+          formuleDe: (abonnementId) => abonnementsOffre.formuleDe(abonnementId),
+          formuleDuPrix: (prix) => {
+            if (prix === '') return null;
+            if (prix === config.STRIPE_PRIX_SOLO_MOIS || prix === config.STRIPE_PRIX_SOLO_AN) return 'solo';
+            if (prix === config.STRIPE_PRIX_PRO_MOIS || prix === config.STRIPE_PRIX_PRO_AN) return 'pro';
+            return null;
+          },
+          // La descente en Solo (lot 1b) : le Solo créé sur la carte du Pro fini, enregistré comme le webhook le ferait.
+          creerSoloApresDescente: (f) => creerSoloApresDescente({
+            stripe: paiementDeLaConsole.stripe, prixSoloMois: config.STRIPE_PRIX_SOLO_MOIS, prixSoloAn: config.STRIPE_PRIX_SOLO_AN,
+            enregistrer: (a) => abonnementsOffre.enregistrer(a),
+            abonnementVivant: (tenant) => abonnementsOffre.vivant(tenant),
+            invalider: (tenant) => offres.invalider(tenant),
+            alerter: async (texte) => { await sendTelegram(`[mba-${NOM_API}] ${texte}`); },
+          }, f),
           // Les sièges (livraison 7) : relus chez Stripe à chaque modification ; `null` tant qu'ils ne sont pas en vente.
           siegesChezStripe: (abonnementId) => siegesChezStripe(siegesDeLaConsole, abonnementId),
           // Les packs de contacts (2026-11-24), relus de même.
@@ -4890,7 +4923,7 @@ async function main(): Promise<void> {
         // la page de l'offre, pour `subscribe_pro` (spec offres v2), qui revient sur la page publique « paiement reçu ».
         offre: {
           vue: vueOffre,
-          pro: { ouvrir: (tenant, periodicite, payeur, retour) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, retour) },
+          pro: { ouvrir: (tenant, periodicite, payeur, retour, formule) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, retour, formule) },
           // Les factures et le tarif réel (`get_billing`, B10, livraison 6a) : les MÊMES lectures que l'onglet Facturation.
           gestion: offreDeLaConsole,
           // L'option ligne de crédit prise depuis Claude (`take_credit_line`, plan 2026-11-13) : la MÊME prise que l'onglet,

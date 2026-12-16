@@ -4,6 +4,7 @@ import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { espaceVerifie } from './scope';
 import { corpsDuRefus, type Issue } from '../lib/issue';
 import type { PeriodicitePro } from '../stripe/pro';
+import type { FormulePayee } from '../offres/offres';
 import type { DemandeSieges } from '../stripe/sieges';
 import type { DemandePacks } from '../stripe/packs-contacts';
 import type { FactureEspace, TarifPro } from '../stripe/gestion-pro';
@@ -18,7 +19,7 @@ import { makeJournal, type AuditSink } from '../audit/journal';
  */
 export interface OffrePaiementRouteDeps {
   /** `ouvrirPro` (`src/stripe/pro.ts`) : un espace déjà Pro reçoit l'adresse du portail (`portail: true`). */
-  ouvrir(tenantId: string, periodicite: PeriodicitePro, payeur: string): Promise<Issue<{ url: string; portail: boolean }>>;
+  ouvrir(tenantId: string, periodicite: PeriodicitePro, payeur: string, formule: FormulePayee): Promise<Issue<{ url: string; portail: boolean }>>;
   /** `ouvrirPortailPro` : carte, factures, périodicité, résiliation. */
   portail(tenantId: string, payeur: string): Promise<Issue<{ url: string }>>;
   /**
@@ -58,7 +59,9 @@ export interface OffrePaiementRouteDeps {
 }
 
 /** Le corps ne porte qu'une périodicité, jamais un prix ni un montant : une clé inconnue est refusée. */
-export const corpsSchema = z.object({ periodicite: z.enum(['mois', 'an']) }).strict();
+// La formule (lot 1b du Solo) : `pro` par défaut, ce qu'envoie une console d'avant le Solo ; `solo` ouvre le Solo depuis la Free, ou
+// programme la descente d'un Pro, et `pro` fait monter un Solo.
+export const corpsSchema = z.object({ periodicite: z.enum(['mois', 'an']), formule: z.enum(['pro', 'solo']).default('pro') }).strict();
 /**
  * Un siège à la fois, depuis l'état que l'écran a lu : jamais un prix ni un montant (le prix vient de la configuration et de
  * Stripe), et jamais un saut (une requête ne charge pas mille sièges sur la carte, Y7 de la relecture).
@@ -83,11 +86,11 @@ export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementR
   app.post('/tenants/:tenantId/offre/paiement', couteux, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const lu = corpsSchema.safeParse(req.body ?? {});
-    if (!lu.success) return reply.code(400).send({ error: 'periodicite requise : mois ou an' });
-    const r = await deps.ouvrir(tenant, lu.data.periodicite, req.auth?.userId ?? '');
+    if (!lu.success) return reply.code(400).send({ error: 'periodicite requise : mois ou an ; formule : pro ou solo' });
+    const r = await deps.ouvrir(tenant, lu.data.periodicite, req.auth?.userId ?? '', lu.data.formule);
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     // Un espace déjà Pro reçoit le portail à la place : la ligne dit lequel des deux s'est ouvert.
-    await journal(tenant, req, r.valeur.portail ? 'offre.portail_ouvert' : 'offre.paiement_ouvert', espace(tenant), { periodicite: lu.data.periodicite });
+    await journal(tenant, req, r.valeur.portail ? 'offre.portail_ouvert' : 'offre.paiement_ouvert', espace(tenant), { periodicite: lu.data.periodicite, formule: lu.data.formule });
     return reply.code(200).send(r.valeur);
   });
 

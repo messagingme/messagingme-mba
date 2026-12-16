@@ -146,7 +146,7 @@ describe('l’essai du Pro dans la vue', () => {
     // Un Pro, même fini, a consommé l'essai : il se lit sur l'abonnement, la seule lecture de la table (2026-10-26).
     const fini: ResumePro = {
       statut: 'resilie', periodicite: 'mois', creeLe: new Date('2026-01-01T00:00:00Z'), periodeFin: null, finPrevueLe: null,
-      essaiFinLe: null, finiLe: new Date('2026-02-01T00:00:00Z'), finRaison: 'resiliation', formule: 'pro',
+      essaiFinLe: null, finiLe: new Date('2026-02-01T00:00:00Z'), finRaison: 'resiliation', formule: 'pro', descenteSolo: false,
     };
     expect((await vue('base', null, true, null, fini)('t1')).essai.possible).toBe(false);
     expect((await vue('pro', null)('t1')).essai.possible).toBe(false);
@@ -158,7 +158,7 @@ describe('l’essai du Pro dans la vue', () => {
     const fin = new Date('2099-11-02T09:00:00Z');
     const enEssai: ResumePro = {
       statut: 'actif', periodicite: 'mois', creeLe: new Date('2026-10-20T00:00:00Z'), periodeFin: fin, finPrevueLe: null,
-      essaiFinLe: fin, finiLe: null, finRaison: null, formule: 'pro',
+      essaiFinLe: fin, finiLe: null, finRaison: null, formule: 'pro', descenteSolo: false,
     };
     expect((await vue('pro', null, true, null, enEssai)('t1')).essai)
       .toEqual({ jours: 14, possible: false, finLe: '2099-11-02T09:00:00.000Z' });
@@ -236,7 +236,7 @@ describe('l’abonnement Pro dit en clair (2026-10-26)', () => {
   const MAINTENANT = Date.parse('2026-10-26T12:00:00Z');
   const pro = (p: Partial<ResumePro> = {}): ResumePro => ({
     statut: 'actif', periodicite: 'mois', creeLe: new Date('2026-09-12T08:00:00Z'), periodeFin: new Date('2099-11-12T08:00:00Z'),
-    finPrevueLe: null, essaiFinLe: null, finiLe: null, finRaison: null, formule: 'pro', ...p,
+    finPrevueLe: null, essaiFinLe: null, finiLe: null, finRaison: null, formule: 'pro', descenteSolo: false, ...p,
   });
 
   it('🔴 le statut, du plus fort au plus faible : fini, retard, résiliation programmée, essai, actif', () => {
@@ -257,7 +257,7 @@ describe('l’abonnement Pro dit en clair (2026-10-26)', () => {
   it('🔴 un Pro qui court : sa souscription et son prochain renouvellement, aucune fin', async () => {
     const v = await vue('pro', null, true, null, pro())('t1');
     expect(v.abonnement).toEqual({
-      statut: 'actif', formule: 'pro', periodicite: 'mois', debutLe: '2026-09-12T08:00:00.000Z', prochaineEcheanceLe: '2099-11-12T08:00:00.000Z',
+      statut: 'actif', formule: 'pro', descenteSolo: false, periodicite: 'mois', debutLe: '2026-09-12T08:00:00.000Z', prochaineEcheanceLe: '2099-11-12T08:00:00.000Z',
       finPrevueLe: null, essaiFinLe: null, finiLe: null, finRaison: null,
     });
   });

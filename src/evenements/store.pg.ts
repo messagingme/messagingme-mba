@@ -399,15 +399,15 @@ export class PgEnvoisEvenementsStore {
    * La purge du journal, selon l'offre de chaque espace (`offre_de_l_espace`, migration 0218). Les durées viennent de la
    * grille (`DROITS`), jamais écrites ici. L'offre se lit une fois par espace, pas une fois par ligne.
    */
-  async purger(jours: { base: number; pro: number; entreprise: number }): Promise<number> {
+  async purger(jours: { base: number; solo: number; pro: number; entreprise: number }): Promise<number> {
     const res = await this.pool.query(
       `with espaces as (
-         select t.id, case offre_de_l_espace(t.id) when 'base' then $1::int when 'pro' then $2::int else $3::int end as jours
+         select t.id, case offre_de_l_espace(t.id) when 'base' then $1::int when 'solo' then $4::int when 'pro' then $2::int else $3::int end as jours
            from tenants t where exists (select 1 from envois_evenements e where e.tenant_id = t.id)
        )
        delete from envois_evenements e using espaces s
         where e.tenant_id = s.id and e.cree_le < now() - make_interval(days => s.jours)`,
-      [jours.base, jours.pro, jours.entreprise],
+      [jours.base, jours.pro, jours.entreprise, jours.solo],
     );
     return res.rowCount ?? 0;
   }

@@ -585,6 +585,32 @@ export async function creerAbonnementNumeroSeul(transport: TransportStripe, o: {
   return { id: r.id, periodeFin: fins.length > 0 ? new Date(Math.max(...fins) * 1000) : null };
 }
 
+/**
+ * CRÉE L'ABONNEMENT SOLO À LA FIN D'UN PRO DESCENDU (spec Solo, 2026-12-16, décision de Julien : résilier le Pro, puis le
+ * Solo tout seul), sur la CARTE et le client du Pro, hors session, comme le numéro seul recréé. Nos métadonnées (`produit:
+ * pro`, `formule: solo`, la périodicité) : ses événements suivent ensuite le chemin du Solo. Un paiement refusé lève un
+ * `StripeError` 402 sans rien créer : l'espace reste en Free, et Julien est prévenu.
+ */
+export async function creerAbonnementSolo(transport: TransportStripe, o: {
+  cle: string; tenantId: string; customerId: string; prix: string; carte: string; periodicite: 'mois' | 'an'; idempotence: string;
+}): Promise<{ id: string; periodeFin: Date | null }> {
+  const r = await appeler(transport, 'abonnement', '/subscriptions', {
+    customer: o.customerId,
+    'items[0][price]': o.prix,
+    'items[0][quantity]': '1',
+    default_payment_method: o.carte,
+    payment_behavior: 'error_if_incomplete',
+    off_session: 'true',
+    'automatic_tax[enabled]': 'true',
+    'metadata[tenant_id]': o.tenantId,
+    'metadata[produit]': 'pro',
+    'metadata[formule]': 'solo',
+    'metadata[periodicite]': o.periodicite,
+  }, { cle: o.cle, idempotence: o.idempotence }, abonnementCreeSchema);
+  const fins = (r.items?.data ?? []).map((l) => l.current_period_end).filter((v): v is number => typeof v === 'number');
+  return { id: r.id, periodeFin: fins.length > 0 ? new Date(Math.max(...fins) * 1000) : null };
+}
+
 /** Une ligne d'un abonnement : son identifiant (`si_`), son prix et sa quantité. */
 export interface LigneAbonnement {
   id: string;
@@ -761,13 +787,25 @@ const abonnementChangeSchema = abonnementLuSchema.extend({
  * les abonnements.
  */
 export async function changerLigneAbonnement(transport: TransportStripe, o: {
-  cle: string; abonnementId: string; ligne: { id: string } | { prix: string }; quantite: number; facturerMaintenant: boolean; idempotence: string;
+  cle: string; abonnementId: string;
+  /**
+   * `{ id }` : la quantité d'une ligne existante ; `{ prix }` : une ligne neuve ; `{ id, prix }` (spec Solo, 2026-12-16) :
+   * le PRIX d'une ligne existante change (le Solo monte au Pro), sa quantité posée à `quantite`.
+   */
+  ligne: { id: string; prix?: string } | { prix: string };
+  quantite: number; facturerMaintenant: boolean; idempotence: string;
+  /** Des métadonnées de l'abonnement à réécrire dans le même appel (la formule d'un Solo devenu Pro). */
+  metadonnees?: Readonly<Record<string, string>>;
 }): Promise<{ enAttente: boolean; lignes: LigneAbonnement[]; urlFacture: string | null }> {
   const ligne: Record<string, string> = 'id' in o.ligne
-    ? (o.quantite === 0 ? { 'items[0][id]': o.ligne.id, 'items[0][deleted]': 'true' } : { 'items[0][id]': o.ligne.id, 'items[0][quantity]': String(o.quantite) })
+    ? (o.quantite === 0 ? { 'items[0][id]': o.ligne.id, 'items[0][deleted]': 'true' } : {
+      'items[0][id]': o.ligne.id, 'items[0][quantity]': String(o.quantite), ...(o.ligne.prix ? { 'items[0][price]': o.ligne.prix } : {}),
+    })
     : { 'items[0][price]': o.ligne.prix, 'items[0][quantity]': String(o.quantite) };
+  const meta = Object.fromEntries(Object.entries(o.metadonnees ?? {}).map(([k, v]) => [`metadata[${k}]`, v]));
   const a = await appeler(transport, 'siege', `/subscriptions/${encodeURIComponent(o.abonnementId)}`, {
     ...ligne,
+    ...meta,
     proration_behavior: o.facturerMaintenant ? 'always_invoice' : 'none',
     ...(o.facturerMaintenant ? { payment_behavior: 'pending_if_incomplete' } : {}),
     'expand[0]': 'latest_invoice',

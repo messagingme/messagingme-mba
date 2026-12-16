@@ -39,10 +39,15 @@ export interface AbonnementOffre {
    * (`metadata.formule`, absente = Pro) ; `offre_de_l_espace` la lit.
    */
   formule: FormulePayee;
+  /**
+   * La descente en Solo programmée (0361, lot 1b, décision de Julien du 2026-12-16) : ce Pro est résilié à l'échéance, et un
+   * Solo sera créé sur sa carte quand le webhook verra sa fin. Effacée avec la fin prévue (résiliation retirée).
+   */
+  descenteSolo: boolean;
 }
 
 /** Ce que la vue de l'offre dit du Pro (2026-10-26) : l'abonnement, plus sa souscription (`cree_le`). */
-export type ResumePro = Pick<AbonnementOffre, 'statut' | 'periodicite' | 'periodeFin' | 'finPrevueLe' | 'essaiFinLe' | 'finiLe' | 'finRaison' | 'formule'> & {
+export type ResumePro = Pick<AbonnementOffre, 'statut' | 'periodicite' | 'periodeFin' | 'finPrevueLe' | 'essaiFinLe' | 'finiLe' | 'finRaison' | 'formule' | 'descenteSolo'> & {
   creeLe: Date;
 };
 
@@ -69,14 +74,15 @@ interface Ligne {
   sieges: number;
   packs_contacts: number;
   formule: FormulePayee;
+  descente_solo: boolean;
 }
 const COLONNES = 'stripe_subscription_id, tenant_id, periodicite, livemode, statut, periode_fin, fin_prevue_le, fini_le, fin_raison, '
-  + 'rendre_numero, suite_annoncee_le, essai_fin_le, sieges, packs_contacts, formule';
+  + 'rendre_numero, suite_annoncee_le, essai_fin_le, sieges, packs_contacts, formule, descente_solo';
 const versAbonnement = (l: Ligne): AbonnementOffre => ({
   abonnementId: l.stripe_subscription_id, tenantId: l.tenant_id, periodicite: l.periodicite, livemode: l.livemode, statut: l.statut,
   periodeFin: l.periode_fin, finPrevueLe: l.fin_prevue_le, finiLe: l.fini_le, finRaison: l.fin_raison,
   rendreNumero: l.rendre_numero, suiteAnnonceeLe: l.suite_annoncee_le, essaiFinLe: l.essai_fin_le, sieges: l.sieges,
-  packsContacts: l.packs_contacts, formule: l.formule,
+  packsContacts: l.packs_contacts, formule: l.formule, descenteSolo: l.descente_solo,
 });
 
 export class PgAbonnementsOffreStore {
@@ -187,19 +193,56 @@ export class PgAbonnementsOffreStore {
       sieges?: number;
       /** Les packs de contacts relus chez Stripe (2026-11-24) ; absents, ceux déjà notés restent. */
       packsContacts?: number;
+      /**
+       * La formule lue sur le PRIX de l'abonnement (lot 1b du Solo) : la montée du Solo au Pro change le prix du même
+       * abonnement. Absente (prix inconnu), celle déjà notée reste.
+       */
+      formule?: FormulePayee;
     },
-  ): Promise<AbonnementOffre | null> {
-    const res = await this.pool.query<Ligne>(
-      `update abonnements_offre
+  ): Promise<(AbonnementOffre & { formuleAvant: FormulePayee }) | null> {
+    // La formule d'AVANT, verrouillée : le webhook ne déclenche le passage en Pro (le numéro inclus) qu'au changement réel,
+    // et deux événements concurrents ne se croient pas tous deux le premier.
+    const res = await this.pool.query<Ligne & { formule_avant: FormulePayee }>(
+      `with avant as (select formule as formule_avant from abonnements_offre where stripe_subscription_id = $1 for update)
+       update abonnements_offre
           set fin_prevue_le = $2, periodicite = coalesce($3, periodicite),
               essai_fin_le = case when essai_fin_le is not null and essai_fin_le <= now() then essai_fin_le else coalesce($4, essai_fin_le) end,
               sieges = coalesce($5, sieges), packs_contacts = coalesce($6, packs_contacts),
-              suite_annoncee_le = case when $2::timestamptz is null then null else suite_annoncee_le end, maj_le = now()
+              -- 🔴 La formule ne fait que MONTER ici (rouge 2 de la relecture du lot 1b) : un événement ancien ou rejoué qui
+              -- porte encore le prix du Solo ne fait jamais redescendre un Pro monté (son numéro seul est déjà arrêté).
+              formule = case when $7 = 'pro' then 'pro' else formule end,
+              suite_annoncee_le = case when $2::timestamptz is null then null else suite_annoncee_le end,
+              -- La résiliation retirée retire la descente (0361) : sans fin, il n'y a plus de Solo à créer à la fin.
+              descente_solo = case when $2::timestamptz is null then false else descente_solo end,
+              maj_le = now()
         where stripe_subscription_id = $1 and fini_le is null
-        returning ${COLONNES}`,
-      [abonnementId, m.finPrevueLe, m.periodicite, m.essaiFinLe ?? null, m.sieges ?? null, m.packsContacts ?? null],
+        returning ${COLONNES}, (select formule_avant from avant) as formule_avant`,
+      [abonnementId, m.finPrevueLe, m.periodicite, m.essaiFinLe ?? null, m.sieges ?? null, m.packsContacts ?? null, m.formule ?? null],
     );
-    return res.rows[0] ? versAbonnement(res.rows[0]) : null;
+    const l = res.rows[0];
+    return l ? { ...versAbonnement(l), formuleAvant: l.formule_avant } : null;
+  }
+
+  /** La formule notée d'un abonnement d'offre VIVANT (lot 1b), `null` s'il est inconnu ou fini. */
+  async formuleDe(abonnementId: string): Promise<FormulePayee | null> {
+    const res = await this.pool.query<{ formule: FormulePayee }>(
+      `select formule from abonnements_offre where stripe_subscription_id = $1 and fini_le is null`, [abonnementId],
+    );
+    return res.rows[0]?.formule ?? null;
+  }
+
+  /**
+   * LA DESCENTE EN SOLO PROGRAMMÉE (0361, lot 1b) : posée sur le Pro VIVANT de l'espace, de formule Pro, APRÈS que sa
+   * résiliation a été posée chez Stripe ; retirée (`false`) quand le client y renonce. `null` : aucun Pro vivant.
+   */
+  async noterDescenteSolo(tenantId: string, descente: boolean): Promise<{ abonnementId: string } | null> {
+    const res = await this.pool.query<{ stripe_subscription_id: string }>(
+      `update abonnements_offre set descente_solo = $2, maj_le = now()
+        where tenant_id = $1 and fini_le is null and formule = 'pro'
+        returning stripe_subscription_id`,
+      [tenantId, descente],
+    );
+    return res.rows[0] ? { abonnementId: res.rows[0].stripe_subscription_id } : null;
   }
 
   /**
@@ -371,7 +414,8 @@ export class PgAbonnementsOffreStore {
     const a = versAbonnement(l);
     return {
       statut: a.statut, periodicite: a.periodicite, periodeFin: a.periodeFin, finPrevueLe: a.finPrevueLe,
-      essaiFinLe: a.essaiFinLe, finiLe: a.finiLe, finRaison: a.finRaison, formule: a.formule, creeLe: l.cree_le,
+      essaiFinLe: a.essaiFinLe, finiLe: a.finiLe, finRaison: a.finRaison, formule: a.formule, descenteSolo: a.descenteSolo,
+      creeLe: l.cree_le,
     };
   }
 }

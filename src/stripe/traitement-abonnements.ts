@@ -9,6 +9,8 @@ import type { CasFinDeDroit, IssueFinDeDroitOption } from './option-credit-whats
 import type { PgPacksBusinessStore, RaisonFinPacks } from '../offres/packs-business.pg';
 import { PACKS_BUSINESS_MAX, PRODUIT_PACKS_BUSINESS, type IssueFinDeDroitPacks } from './packs-business';
 import { CONTACTS_PAR_PACK, type FormulePayee } from '../offres/offres';
+import type { FinDuProDescendu } from './descente-solo';
+import { MARGE_FIN_PREVUE_MS } from '../offres/numero-inclus';
 import { finPrevueDe } from './client';
 import { lienTableauStripe } from './liens';
 
@@ -50,7 +52,7 @@ export interface DepsTraitementAbonnements {
    * Le Pro : son abonnement, l'invalidation immédiate du cache de l'offre, les alertes et les effets rejouables du
    * numéro inclus. `surPassageEnPro` et `surFinDuPro` sont appelés à chaque événement concerné, rejeux compris.
    */
-  pro: Pick<PgAbonnementsOffreStore, 'enregistrer' | 'majStatut' | 'modifier' | 'finir' | 'vivant'> & {
+  pro: Pick<PgAbonnementsOffreStore, 'enregistrer' | 'majStatut' | 'modifier' | 'finir' | 'vivant' | 'formuleDe'> & {
     invalider(tenantId: string): void;
     alerter(texte: string): Promise<void>;
     /**
@@ -59,6 +61,13 @@ export interface DepsTraitementAbonnements {
      */
     surPassageEnPro(tenantId: string, o: { arreterLeNumeroSeul: boolean; factureId?: string }): Promise<void>;
     surFinDuPro(f: FinDuPro): Promise<unknown>;
+    /**
+     * La formule d'un prix de l'abonnement d'offre (spec Solo, lot 1b) : `solo` ou `pro` pour un des quatre prix configurés,
+     * `null` pour tout autre (un siège, un pack, un prix inconnu). La montée du Solo au Pro se lit ainsi sur le prix.
+     */
+    formuleDuPrix(prix: string): FormulePayee | null;
+    /** Le Solo créé à la fin d'un Pro descendu (`creerSoloApresDescente`, décision de Julien du 2026-12-16). */
+    creerSoloApresDescente(f: FinDuProDescendu): Promise<unknown>;
     /**
      * 🔴 Les sièges payés du Pro, RELUS CHEZ STRIPE (spec offres v2, livraison 7) : la charge d'un événement peut arriver
      * après un plus récent, et un nombre de sièges trop bas gèlerait un membre payé. `null` : les sièges ne sont pas en
@@ -295,7 +304,7 @@ const abonnementProSchema = z.object({
   items: z.object({
     data: z.array(z.object({
       current_period_end: z.number().int().optional(),
-      price: z.object({ recurring: z.object({ interval: z.string() }).nullable().optional() }).optional(),
+      price: z.object({ id: z.string().optional(), recurring: z.object({ interval: z.string() }).nullable().optional() }).optional(),
     })),
   }).optional(),
   // Le client et la carte sont repris pour recréer le numéro seul à la fin du Pro.
@@ -532,18 +541,38 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
             customerId: lu.data.customer ? idDe(lu.data.customer) : null,
             carte: lu.data.default_payment_method ? idDe(lu.data.default_payment_method) : null,
           });
+          // La descente en Solo (lot 1b) : ce Pro a été résilié pour descendre. Après le numéro (recréé en numéro seul sur la
+          // même carte), le Solo est créé sur elle. Une résiliation pour impayé ne crée rien : la carte vient d'être refusée.
+          // Et seulement à la fin PRÉVUE (jaune de la relecture du lot 1b, la règle même du numéro seul recréé) : un Pro arrêté
+          // tout de suite, à la main, n'est pas une descente annoncée.
+          const finAnnoncee = a.finPrevueLe !== null && (a.finiLe ?? fin).getTime() >= a.finPrevueLe.getTime() - MARGE_FIN_PREVUE_MS;
+          if (a.formule === 'pro' && a.descenteSolo && (a.finRaison ?? raison) === 'resiliation' && finAnnoncee) {
+            await deps.pro.creerSoloApresDescente({
+              tenantId: a.tenantId, abonnementPro: a.abonnementId, livemode: e.livemode, periodicite: a.periodicite,
+              customerId: lu.data.customer ? idDe(lu.data.customer) : null,
+              carte: lu.data.default_payment_method ? idDe(lu.data.default_payment_method) : null,
+            });
+          }
           // L'option du Crédit WhatsApp que plus aucune offre ne permet (ni Business ni Entreprise) se résilie (lot 4a).
           await deps.option.finDeDroit(a.tenantId, 'fin_de_droit');
         }
         return ACQUITTE;
       }
       const intervalle = lignes.map((l) => l.price?.recurring?.interval).find((v): v is string => typeof v === 'string');
+      // La formule lue sur le prix (lot 1b) : la seule trace d'une montée du Solo au Pro, qui change le prix du même abonnement.
+      const formule = lignes.map((l) => (l.price?.id ? deps.pro.formuleDuPrix(l.price.id) : null)).find((f): f is FormulePayee => f !== null);
       const sieges = await deps.pro.siegesChezStripe(lu.data.id);
       const packsContacts = await deps.pro.packsContactsChezStripe(lu.data.id);
       // La fin RELUE chez Stripe, l'état de maintenant : un événement en retard ne remet pas une fin retirée depuis. Lue en
       // DERNIER, au plus près de l'écriture. Sans relecture, la charge, par le même calcul que la résiliation de la console.
       const relue = await deps.pro.finPrevueChezStripe(lu.data.id);
       const finPrevue = relue === undefined ? finPrevueDe(lu.data) : relue;
+      // 🔴 La montée du Solo au Pro (lot 1b) : le Pro inclut le numéro fourni, l'abonnement payé à part s'arrête avec un avoir.
+      // Le passage part AVANT d'écrire la formule (rouge 3 de la relecture du lot 1b) : s'il échoue, rien n'est écrit et le
+      // rejeu de Stripe le refait ; écrit après, un échec l'aurait perdu pour toujours. Il est rejouable (un numéro seul
+      // déjà arrêté n'est pas arrêté deux fois).
+      const monte = formule === 'pro' && (await deps.pro.formuleDe(lu.data.id)) === 'solo';
+      if (monte) await deps.pro.surPassageEnPro(lu.data.metadata.tenant_id, { arreterLeNumeroSeul: true });
       const a = await deps.pro.modifier(lu.data.id, {
         finPrevueLe: finPrevue,
         periodicite: intervalle ? (PERIODICITE_DE_STRIPE[intervalle] ?? null) : null,
@@ -553,8 +582,19 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         // abonnement actif dont la fin d'essai a avancé (révision du 2026-11-04, décision 6). Une fin déjà passée en base
         // ne recule plus : un avis en retard, encore « en essai », ne rouvre pas l'essai (`PgAbonnementsOffreStore.modifier`).
         ...(lu.data.trial_end ? { essaiFinLe: new Date(lu.data.trial_end * 1000) } : {}),
+        // La formule ne fait que monter (le magasin ignore toute autre) : seul le prix du Pro est transmis.
+        ...(formule === 'pro' ? { formule } : {}),
       });
       if (a) deps.pro.invalider(a.tenantId);
+      // L'alerte de la montée, une fois : au changement réel noté en base (la formule d'avant, verrouillée).
+      if (a && a.formuleAvant === 'solo' && a.formule === 'pro') {
+        await deps.pro.alerter(`Solo passé en Pro : espace ${a.tenantId} (${a.abonnementId}).`);
+      }
+      // Un Pro dont le prix redevient celui du Solo sur le MÊME abonnement n'arrive jamais par nos chemins (la descente résilie,
+      // puis crée un Solo) : un événement ancien, ou un prix changé à la main chez Stripe. La formule ne redescend pas.
+      if (a && a.formule === 'pro' && formule === 'solo') {
+        journaliser('warn', 'pro_prix_solo_ignore', { tenantId: a.tenantId, abonnement: a.abonnementId });
+      }
       // La conversion rattrapée (jaune 6 de la relecture du lot C) : un essai écourté au tableau de bord de Stripe, ou une fin
       // d'essai que le démarrage n'a pas pu écrire, ne se voient que par cette mise à jour. La fenêtre la borne.
       if (a && lu.data.status === 'active') await deps.signalerConversion(a.tenantId);

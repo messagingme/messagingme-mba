@@ -110,7 +110,7 @@ describe.skipIf(!url)('webhooks sortants : adresses et envois (Postgres)', () =>
       { tenantId, adresseId: a.id, evenementId: 'evt_itest_recent', type: 'message.received', contactId: null, corps: '{}' },
     ]);
     await pool.query(`update envois_evenements set cree_le = now() - interval '4 days' where id = $1`, [vieux!.id]);
-    await envois.purger({ base: 3, pro: 30, entreprise: 30 });
+    await envois.purger({ base: 3, solo: 3, pro: 30, entreprise: 30 });
     expect(await envois.pourEnvoi(tenantId, vieux!.id)).toBeNull();
     expect(await envois.pourEnvoi(tenantId, recent!.id)).not.toBeNull();
     await adresses.supprimer(tenantId, a.id);

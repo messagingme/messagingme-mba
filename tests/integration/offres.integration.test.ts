@@ -156,6 +156,28 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
     await expect(formule('sub_itestoffresolofini', 'starter')).rejects.toThrow(/abonnements_offre_formule_chk/);
   });
 
+  it('🔴 0361 : la formule lue sur le prix change au changement réel, et la descente tombe avec la résiliation', async () => {
+    const store = new PgAbonnementsOffreStore(pool);
+    const t = await espace('itest-offre-montee');
+    await pro(t, 'sub_itestoffremontee', null);
+    await pool.query(`update abonnements_offre set formule = 'solo' where stripe_subscription_id = 'sub_itestoffremontee'`);
+    // La montée : la formule d'avant rendue (le webhook ne passe en Pro qu'au changement), puis rien au rejeu.
+    const m1 = await store.modifier('sub_itestoffremontee', { finPrevueLe: null, periodicite: null, formule: 'pro' });
+    expect([m1?.formuleAvant, m1?.formule]).toEqual(['solo', 'pro']);
+    const m2 = await store.modifier('sub_itestoffremontee', { finPrevueLe: null, periodicite: null, formule: 'pro' });
+    expect([m2?.formuleAvant, m2?.formule]).toEqual(['pro', 'pro']);
+    // Sans formule lue (prix inconnu), celle notée reste.
+    expect((await store.modifier('sub_itestoffremontee', { finPrevueLe: null, periodicite: null }))?.formule).toBe('pro');
+    // La descente : posée sur le Pro vivant, gardée tant que la fin est posée, retirée avec elle.
+    expect(await store.noterDescenteSolo(t, true)).toEqual({ abonnementId: 'sub_itestoffremontee' });
+    const fin = new Date('2099-01-01T00:00:00Z');
+    expect((await store.modifier('sub_itestoffremontee', { finPrevueLe: fin, periodicite: null }))?.descenteSolo).toBe(true);
+    expect((await store.modifier('sub_itestoffremontee', { finPrevueLe: null, periodicite: null }))?.descenteSolo).toBe(false);
+    // Jamais sur un Solo : il n'a rien à descendre.
+    await pool.query(`update abonnements_offre set formule = 'solo' where stripe_subscription_id = 'sub_itestoffremontee'`);
+    expect(await store.noterDescenteSolo(t, true)).toBeNull();
+  });
+
   it('🔴 un Business se lit par le store : les 5 utilisateurs de la grille, ou la limite posée dans /ops', async () => {
     const t = await espace('itest-offre-business-store');
     await pool.query('update tenants set offre_business = true where id = $1', [t]);
