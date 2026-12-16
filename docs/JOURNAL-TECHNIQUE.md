@@ -6,6 +6,23 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-15 : la page « Inbox partagée » de la vitrine, ses groupes et ses captures anglaises
+
+- **La page** (`333123326`) : `/fonctionnalites/inbox-partagee/`, jumelle `/en/features/shared-inbox/`, septième entrée du
+  menu Fonctionnalités. Une Inbox commune où WhatsApp, RCS et e-mail arrivent dans un seul fil par client, puis « Votre
+  équipe préfère son CRM ? » (HubSpot, Salesforce, Dynamics 365, webhooks et API). L'e-mail en réception y est annoncé
+  avant d'exister, décision de Julien (« on anticipe ») : `todo.md` le suit.
+- **Les groupes mis en avant, la page anglaise en anglais** (`306ff8c8d`, demande de Julien le soir même) : une section
+  « Des groupes pour répartir les conversations » (trois règles et l'envoi par un scénario), le groupe de chaque
+  conversation dans la une. L'outil de traduction ne prenait la version `-en` que d'une image posée à la racine de
+  `/img/` : il la prend aussi dans un sous-dossier, et seule cette page a changé à la régénération. La capture de l'Inbox
+  HubSpot, qui n'existe qu'en français, a laissé la place à la fiche CRM et à la carte Salesforce. Reste en français :
+  le texte des messages clients dans la capture anglaise de l'Inbox (fiche d'aide).
+- **La publication** : faite depuis une copie à part, l'arbre partagé portant le travail d'une autre session. Trois
+  poussées ratées, les pairs poussant toutes les cinq minutes ; un script en arrière-plan a repris le lot sur origin,
+  régénéré les pages, rejoué les tests de la vitrine et poussé au troisième essai. Un rouge de `etapes-meta.test.ts`
+  vu en route venait du simulateur de coûts d'un pair (`e3955b3ea`), corrigé par lui (`9645d6aad`).
+
 ## 2026-12-15 : le parcours disséqué éprouvé en vrai (essais 382 et 383), et la frise corrigée
 
 - **Essai 382** (espace neuf `julien+essai382`, Free, par Claude Code) : la fenêtre de Meta fermée par la croix à 22 h
