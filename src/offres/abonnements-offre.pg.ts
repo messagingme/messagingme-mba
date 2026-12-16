@@ -200,10 +200,15 @@ export class PgAbonnementsOffreStore {
       formule?: FormulePayee;
     },
   ): Promise<(AbonnementOffre & { formuleAvant: FormulePayee }) | null> {
-    // La formule d'AVANT, verrouillée : le webhook ne déclenche le passage en Pro (le numéro inclus) qu'au changement réel,
-    // et deux événements concurrents ne se croient pas tous deux le premier.
+    // La formule d'AVANT, verrouillée : l'alerte de la montée ne part qu'au changement réel, et deux événements concurrents
+    // ne se croient pas tous deux le premier. 🔴 Le CTE est JOINT à la mise à jour (`from avant`) : lu seulement au
+    // `returning`, il était évalué APRÈS la mise à jour et ne voyait plus la ligne (`null`, mesuré sur Postgres le
+    // 2026-12-16 par le test d'intégration de la 0361).
     const res = await this.pool.query<Ligne & { formule_avant: FormulePayee }>(
-      `with avant as (select formule as formule_avant from abonnements_offre where stripe_subscription_id = $1 for update)
+      `with avant as (
+         select stripe_subscription_id as id, formule as formule_avant from abonnements_offre
+          where stripe_subscription_id = $1 and fini_le is null for update
+       )
        update abonnements_offre
           set fin_prevue_le = $2, periodicite = coalesce($3, periodicite),
               essai_fin_le = case when essai_fin_le is not null and essai_fin_le <= now() then essai_fin_le else coalesce($4, essai_fin_le) end,
@@ -215,8 +220,9 @@ export class PgAbonnementsOffreStore {
               -- La résiliation retirée retire la descente (0361) : sans fin, il n'y a plus de Solo à créer à la fin.
               descente_solo = case when $2::timestamptz is null then false else descente_solo end,
               maj_le = now()
-        where stripe_subscription_id = $1 and fini_le is null
-        returning ${COLONNES}, (select formule_avant from avant) as formule_avant`,
+         from avant
+        where abonnements_offre.stripe_subscription_id = avant.id
+        returning ${COLONNES.split(', ').map((c) => `abonnements_offre.${c}`).join(', ')}, avant.formule_avant`,
       [abonnementId, m.finPrevueLe, m.periodicite, m.essaiFinLe ?? null, m.sieges ?? null, m.packsContacts ?? null, m.formule ?? null],
     );
     const l = res.rows[0];
