@@ -16,7 +16,6 @@ type Outils = {
   numeroInternational(saisie: string, indicatif?: string): string | null;
   PAYS: [string, string][];
   paysParDefaut(langues: readonly string[], languePage: string): string;
-  drapeau(iso: string): string;
   lienWhatsApp(numero: string, message?: string): string;
   codeBulle(lien: string, libelle: string, icone: string, mention: { lien: string; texte: string }): string;
   numeroAffiche(chiffres: string): string;
@@ -185,7 +184,14 @@ describe('le numéro et le lien', () => {
     [[], 'fr', 'FR'],
   ])('les langues %j sur une page %s proposent %s', (langues, page, pays) => expect(outils.paysParDefaut(langues, page)).toBe(pays));
 
-  it('le drapeau est fait des deux lettres régionales', () => expect(outils.drapeau('FR')).toBe('🇫🇷'));
+  // Les drapeaux (2026-12-16) : ceux de flag-icons (MIT), un par pays de la liste, servis par la vitrine elle-même.
+  it('chaque pays a son drapeau, et aucun drapeau n’embarque de script ni d’adresse extérieure', () => {
+    for (const [iso] of outils.PAYS) {
+      const svg = readFileSync(new URL(`../site/img/drapeaux/${iso.toLowerCase()}.svg`, import.meta.url), 'utf8');
+      expect(svg, iso).toMatch(/^<svg[\s>]/);
+      expect(svg, iso).not.toMatch(/<script|<foreignObject|\son[a-z]+=|href="(?!#)|url\((?!#)/i);
+    }
+  });
 
   it('le message part encodé, et un message vide ne laisse pas de paramètre', () => {
     expect(outils.lienWhatsApp('33612345678', 'Bonjour & merci ?')).toBe('https://wa.me/33612345678?text=Bonjour%20%26%20merci%20%3F');
@@ -262,7 +268,8 @@ describe('la page de l’outil', () => {
       expect(lien?.[2]).toMatch(/Messaging Me$/);
       // La barre pose les quatre marqueurs de WhatsApp, et l'aperçu a ses deux sorties.
       expect([...html.matchAll(/data-format="([^"]+)"/g)].map((m) => m[1])).toEqual(['*', '_', '~', '```']);
-      expect(html).toMatch(/<select id="o-indicatif" data-o="indicatif"[^>]*><option value="FR" selected>🇫🇷 \+33 France<\/option><\/select>/);
+      expect(html).toMatch(/<button type="button" id="o-indicatif" data-o="indicatif" data-pays="FR" aria-haspopup="listbox"[^>]*><img src="\/img\/drapeaux\/fr.svg"/);
+      expect(html).toMatch(/<ul id="o-indicatif-liste" class="outil-pays-liste" role="listbox"[^>]*data-o="indicatif-liste" hidden><\/ul>/);
       for (const o of ['tel-numero', 'tel-message', 'qr-couleur', 'qr-fichier', 'qr-fichier-bloc', 'qr-note-logo', 'qr-alerte', 'qr-fichier-erreur']) expect(html).toContain(`data-o="${o}"`);
       // Le logo WhatsApp du centre lit le symbole de la bulle : il doit être dans la page.
       expect([...html.matchAll(/name="o-logo" value="([a-z]*)"/g)].map((m) => m[1])).toEqual(['', 'whatsapp', 'image']);

@@ -363,7 +363,10 @@
       <div class="c-champ large">
         <label for="o-numero">Your WhatsApp number</label>
         <div class="outil-numero">
-          <select id="o-indicatif" data-o="indicatif" aria-label="Country code"><option value="FR" selected>🇫🇷 +33 France</option></select>
+          <div class="outil-pays">
+            <button type="button" id="o-indicatif" data-o="indicatif" data-pays="FR" aria-haspopup="listbox" aria-expanded="false" aria-controls="o-indicatif-liste" aria-label="Country code"><img src="/img/drapeaux/fr.svg" alt="" width="24" height="18" data-o="indicatif-drapeau"><span data-o="indicatif-code">+33</span><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></button>
+            <ul id="o-indicatif-liste" class="outil-pays-liste" role="listbox" tabindex="-1" aria-label="Country code" data-o="indicatif-liste" hidden></ul>
+          </div>
           <input id="o-numero" data-o="numero" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="30" placeholder="7911 123456" aria-describedby="o-numero-aide">
         </div>
         <small id="o-numero-aide">Pick the country, then type the number. A number starting with + keeps its own country code.</small>

@@ -313,8 +313,6 @@
     return /^[1-9]\d{7,14}$/.test(chiffres) ? chiffres : null;
   }
 
-  /** Le drapeau d'un code ISO, en emoji (deux lettres régionales). */
-  function drapeau(iso) { return String.fromCodePoint.apply(null, iso.split('').map(function (c) { return 0x1f1e6 + c.charCodeAt(0) - 65; })); }
 
   /**
    * Le pays proposé d'abord : celui de la première langue du navigateur qui en nomme un de la liste (« fr-BE »), sinon
@@ -380,8 +378,7 @@
   }
 
   var outils = { qrMatrice: qrMatrice, qrSvg: qrSvg, numeroInternational: numeroInternational, lienWhatsApp: lienWhatsApp, codeBulle: codeBulle,
-    numeroAffiche: numeroAffiche, miseEnForme: miseEnForme, contrasteSurBlanc: contrasteSurBlanc, PAYS: PAYS, paysParDefaut: paysParDefaut,
-    drapeau: drapeau };
+    numeroAffiche: numeroAffiche, miseEnForme: miseEnForme, contrasteSurBlanc: contrasteSurBlanc, PAYS: PAYS, paysParDefaut: paysParDefaut };
   if (typeof module === 'object' && module.exports) { module.exports = outils; return; }
 
   // ---- La page ----------------------------------------------------------------------------------------------------
@@ -411,26 +408,98 @@
   var svgCourant = '';
 
   /**
-   * Le sélecteur d'indicatif : les pays par leur nom dans la langue de la page (`Intl.DisplayNames`), triés, et celui
-   * du navigateur choisi d'office. L'indicatif passe avant le nom : le sélecteur fermé, étroit, le montre encore. La page n'en porte qu'un, la France, pour un navigateur sans script.
+   * Le choix de l'indicatif : un bouton (le drapeau et l'indicatif du pays choisi) qui ouvre une liste à drapeaux, les
+   * pays par leur nom dans la langue de la page (`Intl.DisplayNames`), triés. Une liste maison et non un `<select>` :
+   * Windows n'affiche pas les drapeaux emoji (des lettres à la place), et un `<option>` ne porte pas d'image. Les
+   * drapeaux sont ceux de flag-icons (`/img/drapeaux/`, MIT), chargés à l'ouverture. Le pays du navigateur est choisi
+   * d'office ; la page porte la France pour un navigateur sans script.
    */
   var langue = document.documentElement.lang || 'fr';
   var noms = typeof Intl === 'object' && Intl.DisplayNames ? new Intl.DisplayNames([langue], { type: 'region' }) : null;
-  var paysInitial = paysParDefaut(navigator.languages || [navigator.language], langue);
-  champIndicatif.innerHTML = '';
-  PAYS.map(function (p) { return { iso: p[0], code: p[1], nom: (noms && noms.of(p[0])) || p[0] }; })
-    .sort(function (a, b) { return a.nom.localeCompare(b.nom, langue); })
-    .forEach(function (p) {
-      var o = document.createElement('option');
-      o.value = p.iso;
-      o.textContent = drapeau(p.iso) + ' +' + p.code + ' ' + p.nom;
-      o.selected = p.iso === paysInitial;
-      champIndicatif.appendChild(o);
-    });
+  var liste = $('indicatif-liste'), drapeauChoisi = $('indicatif-drapeau'), codeChoisi = $('indicatif-code');
+  var libelleListe = liste.getAttribute('aria-label');
+  var sansAccent = function (t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+  var image = function (iso) { return '/img/drapeaux/' + iso.toLowerCase() + '.svg'; };
+  var paysTries = PAYS.map(function (p) { return { iso: p[0], code: p[1], nom: (noms && noms.of(p[0])) || p[0] }; })
+    .sort(function (a, b) { return a.nom.localeCompare(b.nom, langue); });
+  paysTries.forEach(function (p) {
+    var li = document.createElement('li'), img = document.createElement('img'), nom = document.createElement('span'), code = document.createElement('span');
+    li.id = 'o-pays-' + p.iso;
+    li.setAttribute('role', 'option');
+    li.setAttribute('data-pays', p.iso);
+    img.alt = ''; img.width = 24; img.height = 18; img.loading = 'lazy'; img.decoding = 'async'; img.src = image(p.iso);
+    nom.textContent = p.nom;
+    code.className = 'outil-pays-code';
+    code.textContent = '+' + p.code;
+    li.appendChild(img); li.appendChild(nom); li.appendChild(code);
+    liste.appendChild(li);
+  });
+  var options = Array.prototype.slice.call(liste.children);
+
+  function choisirPays(iso) {
+    var p = paysTries.filter(function (x) { return x.iso === iso; })[0] || paysTries.filter(function (x) { return x.iso === 'FR'; })[0];
+    champIndicatif.setAttribute('data-pays', p.iso);
+    drapeauChoisi.src = image(p.iso);
+    codeChoisi.textContent = '+' + p.code;
+    // L'espace avant les deux-points est française : l'anglais n'en met pas.
+    champIndicatif.setAttribute('aria-label', libelleListe + (langue === 'fr' ? ' : ' : ': ') + p.nom + ', +' + p.code);
+    options.forEach(function (o) { o.setAttribute('aria-selected', o.getAttribute('data-pays') === p.iso ? 'true' : 'false'); });
+  }
   function indicatifChoisi() {
-    var p = PAYS.filter(function (x) { return x[0] === champIndicatif.value; })[0];
+    var p = PAYS.filter(function (x) { return x[0] === champIndicatif.getAttribute('data-pays'); })[0];
     return p ? p[1] : '33';
   }
+
+  var actif = -1, saisie = '', minuterie = null;
+  function marquer(i) {
+    actif = Math.max(0, Math.min(options.length - 1, i));
+    options.forEach(function (o, k) { o.classList.toggle('actif', k === actif); });
+    liste.setAttribute('aria-activedescendant', options[actif].id);
+    options[actif].scrollIntoView({ block: 'nearest' });
+  }
+  function ouvrirListe() {
+    liste.hidden = false;
+    champIndicatif.setAttribute('aria-expanded', 'true');
+    liste.focus();
+    marquer(options.map(function (o) { return o.getAttribute('data-pays'); }).indexOf(champIndicatif.getAttribute('data-pays')));
+  }
+  function fermerListe(rendreLeFocus) {
+    if (liste.hidden) return;
+    liste.hidden = true;
+    champIndicatif.setAttribute('aria-expanded', 'false');
+    if (rendreLeFocus) champIndicatif.focus();
+  }
+  function valider(i) { choisirPays(options[i].getAttribute('data-pays')); fermerListe(true); majour(); }
+
+  champIndicatif.addEventListener('click', function () { if (liste.hidden) ouvrirListe(); else fermerListe(true); });
+  champIndicatif.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); ouvrirListe(); }
+  });
+  liste.addEventListener('click', function (e) {
+    var li = e.target.closest && e.target.closest('li[role="option"]');
+    if (li) valider(options.indexOf(li));
+  });
+  liste.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); marquer(actif + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); marquer(actif - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); marquer(0); }
+    else if (e.key === 'End') { e.preventDefault(); marquer(options.length - 1); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); valider(actif); }
+    else if (e.key === 'Escape') { e.preventDefault(); fermerListe(true); }
+    else if (e.key === 'Tab') fermerListe(false);
+    else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Les premières lettres d'un pays y mènent, comme dans un sélecteur natif.
+      clearTimeout(minuterie);
+      saisie += sansAccent(e.key);
+      minuterie = setTimeout(function () { saisie = ''; }, 700);
+      var trouve = paysTries.map(function (p) { return sansAccent(p.nom); }).findIndex(function (n) { return n.indexOf(saisie) === 0; });
+      if (trouve >= 0) marquer(trouve);
+    }
+  });
+  document.addEventListener('click', function (e) {
+    if (!liste.hidden && !e.target.closest('.outil-pays')) fermerListe(false);
+  });
+  choisirPays(paysParDefaut(navigator.languages || [navigator.language], langue));
 
   /**
    * Remplace la sélection du message par `avant + sélection + apres`, puis relance l'aperçu. Pour une mise en forme, le
