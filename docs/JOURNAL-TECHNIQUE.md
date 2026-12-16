@@ -6,6 +6,26 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-16 : le modèle illisible chez Meta a sa propre raison
+
+- **Ce qui part** : la garde marketing traite une catégorie de modèle illisible (supprimé ou renommé chez Meta, WhatsApp
+  injoignable) comme un Marketing, par prudence ; chez un contact sans accord, le refus était le motif d'accord, normal, et
+  une automation dont le modèle avait disparu mourait sans trace (trouvé par la relecture du lot « automations non
+  parties »). Il rend désormais sa propre raison, avec le nom du modèle et le bon geste (« choisissez un modèle existant
+  dans le bloc »), jamais l'accord. Les quatre lecteurs du motif dans l'exécuteur passent par `estUnRefusDAccordMarketing` :
+  le parcours est le même. Un espace sans compte WhatsApp relié garde le motif normal. Plan :
+  `docs/superpowers/plans/2026-12-16-modele-illisible-sa-raison.md`.
+- **La relecture** : aucun rouge. Réglés dans le lot : le texte, qui poussait à cocher l'attestation marketing de
+  l'automation (chaque contact inscrit consentant, pour un modèle qui échouerait quand même) ; l'espace sans compte
+  WhatsApp, qui aurait accusé un modèle ; la doc. Au backlog : le milieu de scénario non couvert, une panne de Meta comptée
+  comme un défaut par le suivi, un modèle introuvable jamais mis en cache (une relecture de toute la liste chez Meta à
+  chaque déclenchement).
+- **Les preuves** : 9 mutations, toutes attrapées. La suite complète : deux fichiers rouges par dépassement de 5 s sous
+  charge (`mcp-fiches-import`, `mcp-agent`), verts seuls, sans rapport ; typage, lint, auto-attaque propres.
+- **En production** : commit `1bf6b6ab1`, CI racine verte, run 49808912154 en `migration=aucune` (approuvé par Julien),
+  après le déploiement de la 0361 de l'offre Solo. Santé 200, workers sur `1bf6b6ab1`, fiches d'aide rechargées (424
+  lignes, 0 retirée). Son essai réel est le 386.
+
 ## 2026-12-16 : les automations non parties s'écrivent au journal des erreurs de la console
 
 - **Ce qui part** : quand le scénario d'une automation ne démarre pas, sa raison va au journal des échecs de scénario
