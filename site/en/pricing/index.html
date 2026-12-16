@@ -6,8 +6,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pricing: Free, Pro, Business and WhatsApp message prices</title>
-<meta name="description" content="Messaging Me pricing: Free at no cost, Pro, Business for a growing team, Enterprise on quote, AI credit and what Meta bills.">
+<title>Pricing: Free, Solo, Pro, Business and WhatsApp messages</title>
+<meta name="description" content="Messaging Me pricing: Free at no cost, Solo to run it alone in the console, Pro, Business, Enterprise on quote, AI credit and what Meta bills.">
 <link rel="canonical" href="https://app.messagingme.fr/en/pricing/">
 <link rel="alternate" hreflang="fr" href="https://app.messagingme.fr/tarifs/">
 <link rel="alternate" hreflang="en" href="https://app.messagingme.fr/en/pricing/">
@@ -18,8 +18,8 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta property="og:site_name" content="Messaging Me">
-<meta property="og:title" content="Pricing: Free, Pro, Business and WhatsApp message prices">
-<meta property="og:description" content="Messaging Me pricing: Free at no cost, Pro, Business for a growing team, Enterprise on quote, AI credit and what Meta bills.">
+<meta property="og:title" content="Pricing: Free, Solo, Pro, Business and WhatsApp messages">
+<meta property="og:description" content="Messaging Me pricing: Free at no cost, Solo to run it alone in the console, Pro, Business, Enterprise on quote, AI credit and what Meta bills.">
 <meta property="og:image" content="https://app.messagingme.fr/img/partage/accueil.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -47,6 +47,34 @@
      "price": "0",
      "priceCurrency": "EUR",
      "url": "https://app.messagingme.fr/en/pricing/"
+    },
+    {
+     "@type": "Offer",
+     "name": "Solo",
+     "price": "15",
+     "priceCurrency": "EUR",
+     "url": "https://app.messagingme.fr/en/pricing/",
+     "priceSpecification": {
+      "@type": "UnitPriceSpecification",
+      "price": "15",
+      "priceCurrency": "EUR",
+      "billingDuration": "P1M",
+      "valueAddedTaxIncluded": false
+     }
+    },
+    {
+     "@type": "Offer",
+     "name": "Solo",
+     "price": "150",
+     "priceCurrency": "EUR",
+     "url": "https://app.messagingme.fr/en/pricing/",
+     "priceSpecification": {
+      "@type": "UnitPriceSpecification",
+      "price": "150",
+      "priceCurrency": "EUR",
+      "billingDuration": "P1Y",
+      "valueAddedTaxIncluded": false
+     }
     },
     {
      "@type": "Offer",
@@ -126,7 +154,7 @@
      "name": "Why does Free not include the console?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Free is run 100% from your application or your AI assistant, such as Claude Code or Codex. Pro opens the full console, for a team."
+      "text": "Free is run 100% from your application or your AI assistant, such as Claude Code or Codex. Solo opens the full console for one person, at €15 excl. VAT a month; Pro opens it for a team."
      }
     },
     {
@@ -134,7 +162,7 @@
      "name": "What happens when I reach a limit?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "The action is refused with a message that says so and a link to the plan that lifts it. On Free, Pro and Business, those who write to you count among your contacts too: once the workspace is full, a new customer who writes to you does not get into Messaging Me, and an email lets you know; your existing contacts write as before. Reaching a limit never bills you anything."
+      "text": "The action is refused with a message that says so and a link to the plan that lifts it. On Free, Solo, Pro and Business, those who write to you count among your contacts too: once the workspace is full, a new customer who writes to you does not get into Messaging Me, and an email lets you know; your existing contacts write as before. Reaching a limit never bills you anything."
      }
     },
     {
@@ -443,13 +471,13 @@
   <section class="cadre f-une-large tarifs-une">
     <div>
       <h1><span class="f-surtitre"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Pricing</span> Free to start.</h1>
-      <p class="chapeau">Free to run WhatsApp from your application or your AI assistant, Pro for a team in the console, Business for a growing team, with the Meta Business Agent and onboarding support, Enterprise to acquire and analyse at scale.</p>
+      <p class="chapeau">Free to run WhatsApp from your application or your AI assistant, Solo to run it alone in the console, Pro for a team in the console, Business for a growing team, with the Meta Business Agent and onboarding support, Enterprise to acquire and analyse at scale.</p>
     </div>
   </section>
 
-  <section class="tarifs-offres" aria-label="The four plans">
+  <section class="tarifs-offres" aria-label="The five plans">
     <!-- Les chiffres marqués data-offre et les fonctions marquées data-fonction sont ceux du code (src/offres/offres.ts,
-         PRIX_PRO_HT_CENTIMES, PRIX_BUSINESS_HT_CENTIMES, PRIX_NUMERO_HT_CENTIMES) : tests/vitrine-pages.test.ts les compare,
+         PRIX_SOLO_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_BUSINESS_HT_CENTIMES, PRIX_NUMERO_HT_CENTIMES) : tests/vitrine-pages.test.ts les compare,
          dans les deux langues. Aucune limite invisible ici, aucune carte mise en avant, aucun « bientôt » : voir la spec
          Business. -->
     <ul class="cadre tarifs-grille">
@@ -477,6 +505,37 @@
         </div>
       </li>
       <li class="tarif">
+        <h2 class="tarif-nom">Solo</h2>
+        <p class="tarif-prix"><strong><span data-offre="solo.prix-mois">15</span>&nbsp;€</strong><span>par mois, ou <span data-offre="solo.prix-an">150</span>&nbsp;€ par an</span></p>
+        <p class="tarif-pour">For one person who answers, follows up and measures their conversations in the console.</p>
+        <a class="bouton bouton-plein" href="/en/get-started/?offre=free">Start with Solo</a>
+        <div class="tarif-detail">
+          <ul class="tarif-liste">
+            <li><strong><span data-offre="solo.envois-modeles-mois">1,000</span> templates</strong> sent per month</li>
+            <li><strong><span data-offre="solo.contacts">250</span> contacts</strong>, including those who write to you</li>
+            <li><strong><span data-offre="solo.utilisateurs">1</span> user</strong></li>
+            <li><strong><span data-offre="solo.adresses-webhook">1</span> webhook</strong> address</li>
+            <li><strong><span data-offre="solo.conservation-jours">30</span> days</strong> of conversation history</li>
+            <li><strong><span data-offre="solo.outils-mcp">255</span> MCP tools</strong> and <span data-offre="solo.points-api">37</span> API endpoints</li>
+            <li><strong><span data-offre="solo.widgets">1</span> WhatsApp widget</strong>, without the Messaging Me mention</li>
+            <li>Your number, or a provided number at €<span data-offre="numero.prix-mois">3.50</span> per month</li>
+          </ul>
+          <p class="tarif-plus">Everything in Free, plus:</p>
+          <ul class="tarif-fonctions">
+            <li data-fonction="solo:console">Console access</li>
+            <li data-fonction="solo:inbox">The Inbox</li>
+            <li data-fonction="solo:scenarios">Complex conversational scenarios</li>
+            <li>WhatsApp Flows</li>
+            <li data-fonction="solo:statistiques">The console dashboards and KPIs</li>
+            <li data-fonction="solo:email">Outbound email channel, orchestrated with WhatsApp</li>
+            <li>Unlimited AI agents</li>
+            <li data-fonction="solo:assistants">The assistant that builds your AI agent by talking</li>
+            <li>Shopify from the console</li>
+          </ul>
+          <p class="tarif-note">You start on Free, then move to Solo from the console Plan page, with no trial. Moving up to Pro happens in the same place, pro rata.</p>
+        </div>
+      </li>
+      <li class="tarif">
         <h2 class="tarif-nom">Pro</h2>
         <p class="tarif-prix"><strong>€<span data-offre="pro.prix-mois">49</span></strong><span>per month, or €<span data-offre="pro.prix-an">490</span> per year</span></p>
         <p class="tarif-pour">For a team that replies, follows up and measures its conversations in the console.</p>
@@ -494,17 +553,12 @@
             <li>A provided number, <span data-offre="pro.numero-inclus">included</span></li>
             <li><strong>Credit line</strong> as an option, €<span data-offre="option-wa.prix-mois">30</span> per number per month: your messages prepaid, with no card at Meta</li>
           </ul>
-          <p class="tarif-plus">Everything in Free, plus:</p>
+          <p class="tarif-plus">Everything in Solo, plus:</p>
           <ul class="tarif-fonctions">
-            <li data-fonction="pro:console">Console access</li>
-            <li data-fonction="pro:inbox">The team Inbox</li>
-            <li data-fonction="pro:scenarios">Complex conversational scenarios</li>
-            <li>WhatsApp Flows</li>
-            <li data-fonction="pro:statistiques">The console dashboards and KPIs</li>
-            <li data-fonction="pro:email">Outbound email channel, orchestrated with WhatsApp</li>
-            <li>Unlimited AI agents</li>
-            <li data-fonction="pro:assistants">The assistant that builds your AI agent by talking</li>
-            <li>Shopify from the console</li>
+            <li>Teamwork in the Inbox, with several users</li>
+            <li>Unlimited sends and automations</li>
+            <li>The provided number, included</li>
+            <li>The credit line, as an option</li>
           </ul>
         </div>
       </li>
@@ -593,8 +647,8 @@
       <h2 class="f-titre">Frequently asked questions.</h2>
       <div class="dev-faq">
         <details id="faq-abonnement"><summary>Do I need a subscription to start?</summary><p>No. Free costs nothing and has no time limit: you install the plugin in Claude Code, your workspace is created when you authorize it, then you connect your number and plug in your application.</p></details>
-        <details id="faq-console"><summary>Why does Free not include the console?</summary><p>Free is run 100% from your application or your AI assistant, such as Claude Code or Codex. Pro opens the full console, for a team.</p></details>
-        <details id="faq-limite"><summary>What happens when I reach a limit?</summary><p>The action is refused with a message that says so and a link to the plan that lifts it. On Free, Pro and Business, those who write to you count among your contacts too: once the workspace is full, a new customer who writes to you does not get into Messaging Me, and an email lets you know; your existing contacts write as before. Reaching a limit never bills you anything.</p></details>
+        <details id="faq-console"><summary>Why does Free not include the console?</summary><p>Free is run 100% from your application or your AI assistant, such as Claude Code or Codex. Solo opens the full console for one person, at €15 excl. VAT a month; Pro opens it for a team.</p></details>
+        <details id="faq-limite"><summary>What happens when I reach a limit?</summary><p>The action is refused with a message that says so and a link to the plan that lifts it. On Free, Solo, Pro and Business, those who write to you count among your contacts too: once the workspace is full, a new customer who writes to you does not get into Messaging Me, and an email lets you know; your existing contacts write as before. Reaching a limit never bills you anything.</p></details>
         <details id="faq-pro"><summary>How is Pro paid?</summary><p>By card, monthly or yearly, from the console or by asking Claude, after a free trial. Each user beyond the three included is added to the same subscription. Prices exclude tax.</p></details>
         <details id="faq-business"><summary>How is Business paid?</summary><p>By invoice, monthly, after a conversation with us: we set the plan on your workspace, with no online payment. A 14-day trial is available on request. Each user beyond the five included costs €10 per month. Prices exclude VAT.</p></details>
         <details id="faq-ia"><summary>How is AI paid?</summary><p>From prepaid credit, as you use it. Without credit, your AI agents go quiet; your sends carry on.</p></details>

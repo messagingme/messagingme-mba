@@ -6,7 +6,7 @@ import { AVERTISSEMENTS, OUTILS_DE_L_ETAPE, bienDemarrerDe, etatMiseEnService } 
 import { STATUT_PAR_CODE } from '../src/api/erreurs';
 import { OUTILS_SURS } from '../src/agent/reglages';
 import { CLES_RESERVEES } from '../src/agent/enchainement';
-import { ESSAI_PRO_JOURS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES } from '../src/offres/offres';
+import { ESSAI_PRO_JOURS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES } from '../src/offres/offres';
 import { CATALOGUE, LONGUEUR_NOM_MAX } from '../src/csm/catalogue';
 import { MODE_DE_L_ETAPE, PLACE_DE_L_AVERTISSEMENT } from '../src/csm/modes';
 import { NOMS_DES_MODES, SENS_DES_PLACES, methode, tableDesModes } from '../src/csm/methode';
@@ -322,10 +322,12 @@ describe('l’assemblage de la consigne', () => {
     const texte = consigneDuCsm({ catalogue: DEMO });
     // Les prix recalculés ici depuis leurs constantes, jamais lus dans la consigne.
     const pro = `Pro (${PRIX_PRO_HT_CENTIMES.mois / 100} € HT par mois, essai de ${ESSAI_PRO_JOURS} jours)`;
+    // Le Solo ouvre les fonctions du Pro depuis sa mise en vente : la plus petite offre d'un niveau de la console.
+    const solo = `Solo (${PRIX_SOLO_HT_CENTIMES.mois / 100} € HT par mois, sans essai)`;
     expect(offreDeLaCarte({ outils: SIMPLE.outils })).toBe('base');
-    expect(offreDeLaCarte({ outils: SUIVI.outils })).toBe('pro');
+    expect(offreDeLaCarte({ outils: SUIVI.outils })).toBe('solo');
     expect(texte).toContain(`#### Niveau 1 : ${SIMPLE.titre}. Offre Free (gratuite)`);
-    expect(texte).toContain(`#### Niveau 2 : ${SUIVI.titre}. Offre ${pro}`);
+    expect(texte).toContain(`#### Niveau 2 : ${SUIVI.titre}. Offre ${solo}`);
     expect(offreEtPrix('pro')).toBe(pro);
     expect(texte).toContain(`Business (${PRIX_BUSINESS_HT_CENTIMES.mois / 100} € HT par mois)`);
   });

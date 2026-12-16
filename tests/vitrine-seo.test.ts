@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DROITS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES } from '../src/offres/offres';
+import { DROITS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES } from '../src/offres/offres';
 import { lire, pagesHtml, parAttribut, texte } from './vitrine-lecture';
 
 /**
@@ -172,8 +172,8 @@ describe('les prix du JSON-LD', () => {
           const spec = o.priceSpecification as Noeud | undefined;
           const attendu = o.name === 'Free' ? 0
             : o.name === 'Business' ? PRIX_BUSINESS_HT_CENTIMES.mois / 100
-            : spec?.billingDuration === 'P1M' ? PRIX_PRO_HT_CENTIMES.mois / 100
-              : spec?.billingDuration === 'P1Y' ? PRIX_PRO_HT_CENTIMES.an / 100
+            : spec?.billingDuration === 'P1M' ? (o.name === 'Solo' ? PRIX_SOLO_HT_CENTIMES : PRIX_PRO_HT_CENTIMES).mois / 100
+              : spec?.billingDuration === 'P1Y' ? (o.name === 'Solo' ? PRIX_SOLO_HT_CENTIMES : PRIX_PRO_HT_CENTIMES).an / 100
                 : Number.NaN;
           expect(Number(o.price), `${p} : ${String(o.name)} ${String(spec?.billingDuration ?? '')}`).toBe(attendu);
           if (spec) expect(Number(spec.price), `${p} : priceSpecification`).toBe(attendu);

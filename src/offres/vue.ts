@@ -62,7 +62,7 @@ export interface VueOffre {
    */
   contactsEnTrop: number;
   /**
-   * La grille des quatre offres, lue dans `DROITS` : la page `/offre` de la console et Claude (`get_plan`) la montrent sans
+   * La grille des offres (le Solo seulement en vente), lue dans `DROITS` : la page `/offre` de la console et Claude (`get_plan`) la montrent sans
    * jamais la recopier. Les limites de l'Entreprise y sont celles du devis par défaut (`null` = sans limite).
    */
   grille: Partial<Record<'solo', { fonctions: Fonction[]; limites: LimitesVue }>>

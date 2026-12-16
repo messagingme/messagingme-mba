@@ -124,29 +124,29 @@ Each line leads to its page: the use case with its film and its code, or the doc
 - [The agent tried on a mock conversation before your customers, and its limits per conversation: answers, actions, credit.](https://console.messagingme.app/developers/mcp?lang=en#test_agent) (`test_agent`, `set_agent_limits`)
 - [The Meta Business Agent of the number, on Business and Enterprise: its business info, FAQ and skills, tried in Meta’s sandbox.](https://console.messagingme.app/developers/mcp?lang=en#get_meta_agent) (`get_meta_agent`, `add_meta_agent_faq`, `add_meta_agent_skill`, `test_meta_agent`; Business plan)
 - [Your conversations read and answered from Claude, within the 24-hour window or with a template, then handed back to the automatic responder.](https://app.messagingme.fr/en/developers/reply-to-a-conversation/) (`get_conversation`, `reply_in_open_window`, `control_conversation`)
-- [Your team in the console Inbox: Claude assigns and tags conversations for it.](https://console.messagingme.app/developers/mcp?lang=en#assign_conversation) (`assign_conversation`, `tag_conversation`; Pro plan)
+- [Your team in the console Inbox: Claude assigns and tags conversations for it.](https://console.messagingme.app/developers/mcp?lang=en#assign_conversation) (`assign_conversation`, `tag_conversation`; Solo plan)
 
 ### Message them at the right time
 
 - [Order tracking when it ships, and the AI agent if the customer replies.](https://app.messagingme.fr/en/use-cases/order-notifications/)
 - [Your Shopify store connected by Claude: order confirmation, shipping notice, checkout reminder, and your subscribed customers imported.](https://app.messagingme.fr/en/solutions/shopify-stores/) (`connect_shopify`, `set_shopify_message`, `import_shopify_customers`)
-- [Your Klaviyo account connected by Claude: your Klaviyo segments become WhatsApp campaign audiences.](https://app.messagingme.fr/en/solutions/klaviyo/) (`connect_klaviyo`, `sync_klaviyo_segments`; Pro plan)
+- [Your Klaviyo account connected by Claude: your Klaviyo segments become WhatsApp campaign audiences.](https://app.messagingme.fr/en/solutions/klaviyo/) (`connect_klaviyo`, `sync_klaviyo_segments`; Solo plan)
 - [Your RCS channel connected by Claude, and your RCS messages (card, carousel, buttons) saved in the library, ready for your campaigns.](https://app.messagingme.fr/en/rcs-sms-whatsapp-comparison/) (`connect_rcs_channel`, `create_rcs_message`; Enterprise plan)
 - [Your HubSpot portal connected by Claude: each conversation’s analysis on the record, the tasks, the HubSpot Inbox and replies from the card.](https://app.messagingme.fr/en/solutions/deep-hubspot-integration/) (`connect_hubspot`, `set_hubspot_features`; Enterprise plan)
 - [Your WhatsApp channel run by Claude: a post whose "Chat" button starts a scenario, published when an administrator clicks.](https://console.messagingme.app/developers/mcp?lang=en#prepare_channel_post) (`create_channel_link`, `prepare_channel_post`; Enterprise plan)
 - [Your Click-to-WhatsApp ads followed by Claude: each ad’s figures and funnel, pausing in one message, and drafts ready for the console.](https://console.messagingme.app/developers/mcp?lang=en#create_ad_draft) (`get_ad`, `pause_ad`, `create_ad_draft`; Enterprise plan)
 - [Your WooCommerce store connected by Claude, with no plugin: order confirmation and completed order message on WhatsApp.](https://app.messagingme.fr/en/integrations/) (`connect_woocommerce`, `set_woocommerce_automation`)
-- [Calendly connected to your workspace: Claude builds the WhatsApp confirmation and reminder of each meeting booked.](https://app.messagingme.fr/en/integrations/) (`get_calendly_state`, `create_automation`; Pro plan)
-- [Google Sheets connected to your workspace: Claude sets up the scenario that writes each contact’s row in your tracking Sheet.](https://app.messagingme.fr/en/integrations/) (`get_google_sheets_state`, `update_scenario`; Pro plan)
+- [Calendly connected to your workspace: Claude builds the WhatsApp confirmation and reminder of each meeting booked.](https://app.messagingme.fr/en/integrations/) (`get_calendly_state`, `create_automation`; Solo plan)
+- [Google Sheets connected to your workspace: Claude sets up the scenario that writes each contact’s row in your tracking Sheet.](https://app.messagingme.fr/en/integrations/) (`get_google_sheets_state`, `update_scenario`; Solo plan)
 - [The reminder the day before the appointment: the customer confirms or reschedules with one button.](https://app.messagingme.fr/en/use-cases/appointment-reminders/)
 - [The welcome message at sign-up, with a button to the first use of your product.](https://app.messagingme.fr/en/use-cases/saas-onboarding-activation/)
 - [The failed payment reminder, with the link to update the card.](https://app.messagingme.fr/en/use-cases/failed-payment-recovery/)
-- [A campaign to your contacts, prepared by Claude and launched with your yes.](https://app.messagingme.fr/en/developers/prepare-a-campaign/) (`find_contacts`, `prepare_campaign`, `launch_campaign`; Pro plan)
-- [A scenario described in one sentence, built by Claude from an approved template, then sent to a contact to try it.](https://console.messagingme.app/developers/mcp?lang=en#create_scenario) (`create_scenario`, `list_scenarios`, `send_scenario_to_contact`; Pro plan)
-- [Your automations: a keyword, a date or a tag starts a scenario, switched on at the click of an admin.](https://console.messagingme.app/developers/mcp?lang=en#create_automation) (`create_automation`, `update_automation`, `list_automations`; Pro plan)
+- [A campaign to your contacts, prepared by Claude and launched with your yes.](https://app.messagingme.fr/en/developers/prepare-a-campaign/) (`find_contacts`, `prepare_campaign`, `launch_campaign`; Solo plan)
+- [A scenario described in one sentence, built by Claude from an approved template, then sent to a contact to try it.](https://console.messagingme.app/developers/mcp?lang=en#create_scenario) (`create_scenario`, `list_scenarios`, `send_scenario_to_contact`; Solo plan)
+- [Your automations: a keyword, a date or a tag starts a scenario, switched on at the click of an admin.](https://console.messagingme.app/developers/mcp?lang=en#create_automation) (`create_automation`, `update_automation`, `list_automations`; Solo plan)
 - [Your templates written by Claude and submitted to Meta, and the reason for a rejection.](https://console.messagingme.app/developers/api/templates?lang=en) (`create_template`, `get_template_status`)
-- [Your scenarios’ emails: their templates written by Claude, your mailboxes tested.](https://console.messagingme.app/developers/mcp?lang=en#create_email_template) (`create_email_template`, `update_email_template`, `test_email_account`; Pro plan)
-- [Your WhatsApp forms: built by Claude, published at the click of an admin who read every question.](https://console.messagingme.app/developers/mcp?lang=en#create_whatsapp_form) (`create_whatsapp_form`, `get_whatsapp_form`, `publish_whatsapp_form`; Pro plan)
+- [Your scenarios’ emails: their templates written by Claude, your mailboxes tested.](https://console.messagingme.app/developers/mcp?lang=en#create_email_template) (`create_email_template`, `update_email_template`, `test_email_account`; Solo plan)
+- [Your WhatsApp forms: built by Claude, published at the click of an admin who read every question.](https://console.messagingme.app/developers/mcp?lang=en#create_whatsapp_form) (`create_whatsapp_form`, `get_whatsapp_form`, `publish_whatsapp_form`; Solo plan)
 
 ### Connect it to your app
 
@@ -160,8 +160,8 @@ Each line leads to its page: the use case with its film and its code, or the doc
 ### Run it from your AI
 
 - [Your templates sent, delivered, read or failed: just ask Claude.](https://console.messagingme.app/developers/mcp?lang=en#get_message_stats) (`get_message_stats`)
-- [The estimated cost and clicks of your campaigns, and Meta’s errors.](https://app.messagingme.fr/en/features/cost-control/) (`get_campaign_stats`; Pro plan)
-- [Your AI agent’s cost, its messages and the requests opened for your team.](https://console.messagingme.app/developers/mcp?lang=en#get_ai_stats) (`get_ai_stats`; Pro plan)
+- [The estimated cost and clicks of your campaigns, and Meta’s errors.](https://app.messagingme.fr/en/features/cost-control/) (`get_campaign_stats`; Solo plan)
+- [Your AI agent’s cost, its messages and the requests opened for your team.](https://console.messagingme.app/developers/mcp?lang=en#get_ai_stats) (`get_ai_stats`; Solo plan)
 - [What your conversations say: sentiment, intents, topics, urgency.](https://app.messagingme.fr/en/features/conversations-into-actions/) (`get_conversation_insights`; Enterprise plan)
 - [Your surplus contacts deleted in bulk with your agreement, and a contact blocked in one sentence.](https://console.messagingme.app/developers/mcp?lang=en#prepare_contacts_deletion) (`prepare_contacts_deletion`, `delete_contacts`, `block_contact`)
 - [The Pro plan, the credit line, AI credit and the provided number’s subscription, handled from Claude.](https://app.messagingme.fr/en/pricing/) (`get_plan`, `buy_credit`, `subscribe_pro`, `take_credit_line`, `manage_number_subscription`)

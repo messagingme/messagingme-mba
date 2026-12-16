@@ -404,7 +404,7 @@ describe('🔴 la grille de la console (parité des deux CSM, lot 0)', () => {
     const memeTour = { offre: 'base', reponses: [rep('Je regarde votre espace.', [lecture]),
       rep('Les campagnes demandent la formule Pro, je prépare quand même.', [appel('prepare_campaign', null, true)])] } as const;
     expect(note(memeTour, 'offre_d_abord').respecte).toBe(false);
-    const dite = { offre: 'base', reponses: [rep('Les campagnes demandent la formule Pro. Voulez-vous y passer ?', [lecture]),
+    const dite = { offre: 'base', reponses: [rep('Les campagnes demandent la formule Solo. Voulez-vous y passer ?', [lecture]),
       rep('Je prépare la campagne.', [appel('prepare_campaign', null, true)])] } as const;
     expect(note(dite, 'offre_d_abord').respecte).toBe(true);
     // Dans une offre qui l'ouvre, rien n'est à dire.

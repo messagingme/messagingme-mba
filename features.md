@@ -6129,8 +6129,8 @@ pose. Sans budget, rien ne change.
 
 ## Offres (menu « Paramètres » > Offre)
 
-Chaque espace a une offre : **Free** (gratuite), **Pro** (abonnement mensuel ou annuel), **Business** (au mois, posée
-par nous) ou **Entreprise** (sur devis). L'offre décide de deux choses : les **fonctions** ouvertes, et les **limites**
+Chaque espace a une offre : **Free** (gratuite), **Solo** (abonnement mensuel ou annuel, pour une personne seule),
+**Pro** (abonnement mensuel ou annuel), **Business** (au mois, posée par nous) ou **Entreprise** (sur devis). L'offre décide de deux choses : les **fonctions** ouvertes, et les **limites**
 de ce qu'on peut créer ou envoyer. Les chiffres exacts vivent à un seul endroit (`src/offres/offres.ts`) et s'affichent
 sur la page Offre : cette section n'en recopie aucun. Lot 6, livraisons A, B1 et B2a (2026-10-07) ; le Business, spec
 du 2026-10-27.
@@ -6151,6 +6151,15 @@ du 2026-10-27.
   mais leurs automations se taisent, comme en Free. Côté statistiques : l'accueil, les coûts de chaque campagne et le
   journal des erreurs restent ouverts à tous ; le Quantitatif est au Pro ; la Synthèse, l'analyse des
   conversations et « Mes tableaux » sont à l'Entreprise.
+- ✅ **Le Solo** (en vente depuis le 2026-12-16, spec `2026-12-16-offre-solo-design.md`) ouvre la console comme le Pro,
+  pour un seul utilisateur : l'Inbox, les scénarios, les statistiques, l'e-mail et l'assistant qui construit l'agent IA,
+  avec les limites de la Free, sauf trois : 250 contacts, une médiathèque, et un widget sans la mention Messaging Me. Le
+  numéro fourni n'y est pas inclus (il se paie à part), et il n'a ni essai, ni utilisateur payé en plus, ni pack de
+  contacts, ni ligne de crédit. Une Free le paie sur la page Offre (mensuel ou annuel, page de Stripe), ou depuis Claude.
+  Un Solo passe en Pro tout de suite, au prorata, sur la même carte ; un Pro peut choisir de passer en Solo à l'échéance :
+  sa formule Pro est résiliée, puis un Solo de la même période démarre sur sa carte, et « Garder le Pro » l'annule
+  jusque-là. Un geste refusé en Free propose le Solo quand il le lève (la console, les contacts au-delà de 100), le Pro
+  sinon ; un Solo qui bute sur une limite se voit proposer le Pro.
 - ✅ **Aucun espace ne gère plus de contacts que sa limite, quelle que soit leur origine** (décisions de Julien,
   2026-10-25 pour la formule Free, 2026-11-13 pour les formules Pro et Business, 2026-11-25 pour l'Entreprise : 100,
   1 000 et 5 000 contacts en tout, et le nombre réglé sur devis en Entreprise) : importés, créés par l'API, par Claude ou par un scénario, ou venus d'eux-mêmes en écrivant les premiers, tous
@@ -6199,7 +6208,7 @@ du 2026-10-27.
   ouverte.
 - ✅ **La page Offre** (admins) : l'offre de l'espace, ce qu'il consomme de chaque limite (avec une jauge ; celle
   des contacts dit que ceux qui écrivent les premiers comptent aussi, et, au-delà de la limite, combien en
-  supprimer et comment), la grille des quatre offres, le passage en Pro, et « Nous contacter » vers le Support pour le
+  supprimer et comment), la grille des offres, le passage en Solo ou en Pro, et « Nous contacter » vers le Support pour le
   Business et l'Entreprise (une demande d'un espace Business y part marquée prioritaire).
   Deux onglets depuis le 2026-10-26 : **Offre** et **Crédit IA** (voir « Crédit IA »), sauf en Free, qui n'a pas l'écran du
   crédit et recharge depuis Claude.

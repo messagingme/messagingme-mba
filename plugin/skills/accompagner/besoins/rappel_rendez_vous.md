@@ -22,7 +22,7 @@ Les questions de découverte :
 
 Son outil : quand le besoin passe par son agenda, demandez quel outil la personne utilise, et avec quelle offre, puis lisez sa ligne dans `outils-du-client.md`, dans le dossier de cette compétence, avant de proposer un niveau : elle dit comment le brancher, et ce qu’il ne sait pas faire.
 
-#### Niveau 1 : Simple. Offre Pro (49 € HT par mois, essai de 14 jours)
+#### Niveau 1 : Simple. Offre Solo (15 € HT par mois, sans essai)
 
 - La solution : Vous importez le fichier de vos rendez-vous à venir, exporté de votre outil ; avant chacun (la veille, par exemple), le client reçoit un rappel WhatsApp avec deux boutons, « Je confirme » et « Je dois annuler », et une annulation arrive à votre équipe.
 - Les prérequis, chacun vérifié par sa lecture :
@@ -131,7 +131,7 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
 }
 ```
 
-#### Niveau 2 : Branché. Offre Pro (49 € HT par mois, essai de 14 jours)
+#### Niveau 2 : Branché. Offre Solo (15 € HT par mois, sans essai)
 
 - La solution : Votre agenda en ligne ou votre logiciel prévient Messaging Me de chaque rendez-vous pris, déplacé ou annulé, lui-même ou par Make, n8n ou Zapier : la date arrive seule sur la fiche du client, le même rappel part sans fichier à importer, et un rendez-vous annulé dans l’outil n’en reçoit pas.
 - Les prérequis, chacun vérifié par sa lecture :
@@ -262,7 +262,7 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
 }
 ```
 
-#### Niveau 3 : Retour dans l’outil. Offre Pro (49 € HT par mois, essai de 14 jours)
+#### Niveau 3 : Retour dans l’outil. Offre Solo (15 € HT par mois, sans essai)
 
 - La solution : Le rappel du niveau 1 ou 2, et la réponse du client repart vers votre outil : quand il confirme ou annule, Messaging Me appelle l’API de votre agenda, ou Make, n8n ou Zapier qui la relaie, et le rendez-vous y est marqué confirmé ou libéré, sans ressaisie.
 - Les prérequis, chacun vérifié par sa lecture :

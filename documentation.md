@@ -7116,6 +7116,29 @@ Servir un fichier pour ce qu'il prétend être est la façon classique de transf
 hébergeur de pages : un PDF renommé en `.png` est refusé en **415**. Trois formats seulement (JPEG, PNG, GIF),
 pas de SVG, qui est du XML exécutable. La réponse porte `nosniff` et le type réel.
 
+### Le Solo : la console pour une personne seule
+
+Spec `docs/superpowers/specs/2026-12-16-offre-solo-design.md`. Une cinquième offre, `solo`, entre `base` et `pro` dans
+`ORDRE_DES_OFFRES` : les fonctions du Pro, les limites de la Free sauf les contacts (250) et la médiathèque (`DROITS.solo`).
+
+- 🔴 **LE SOLO ET LE PRO PARTAGENT L'ABONNEMENT D'OFFRE** (`abonnements_offre`, `metadata.produit = 'pro'`), et sa colonne
+  `formule` (`pro` ou `solo`, migration 0360) les sépare : `offre_de_l_espace` rend `solo` quand l'abonnement vivant a
+  `formule = 'solo'`. Le webhook lit la formule dans les métadonnées à la création, puis sur le PRIX à chaque mise à jour,
+  et elle ne fait que MONTER (`modifier`, `case when $7 = 'pro'`) : un événement en retard ne fait pas redescendre un Pro.
+- 🔴 **LE SOLO NE COUVRE PAS LE NUMÉRO FOURNI** : tout ce qui lit un abonnement d'offre vivant comme couverture du numéro
+  filtre `formule = 'pro'` (le passage en Pro et la fin du Pro dans le webhook, la libération, la suite du numéro,
+  son annonce par e-mail, « rendre à la fin », la couverture d'`etatDeLEspace`). Un Solo paie son numéro à part.
+- **La montée** (Solo vers Pro) change le prix de la ligne de l'abonnement, au prorata, facture payée d'abord
+  (`pending_if_incomplete`), le passage en Pro écrit AVANT la formule pour qu'un rejeu le refasse. **La descente** (Pro
+  vers Solo) résilie le Pro à l'échéance en posant `descente_solo` (migration 0361), puis la fin du Pro crée un Solo de la
+  même période sur la même carte (`src/stripe/descente-solo.ts`, clé d'idempotence `descente-solo-<pro>`) ; annuler la
+  résiliation retire la descente.
+- 🔴 **EN VENTE = LES DEUX PRIX POSÉS** (`STRIPE_PRIX_SOLO_MOIS` et `_AN`, ensemble ou aucun, dans le conteneur de l'API ET
+  le `.env.prod` des workers, dont les refus proposent le Solo). Sans eux, ni la vue (`prixSolo`, colonne `solo` de la
+  grille), ni les refus, ni la consigne du CSM ne le proposent. Posés le 2026-12-16 (`docs/prive/offre-solo/`).
+- La conservation d'un Solo est explicite dans `dureeConservationSql` (sans branche, il tomberait dans le défaut du
+  Business) ; un Pro qui descend en Solo repart du délai de 30 jours à la fin de son Pro, comme une Free.
+
 ### Le Crédit WhatsApp : payer ses messages sur un solde chez nous
 
 **Responsabilité.** Un espace dont un numéro est sur la ligne de crédit d'un partenaire paie ses messages WhatsApp sur un

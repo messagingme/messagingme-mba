@@ -353,10 +353,12 @@ function depuisClaude(c: TexteChapeau, langue: Langue): string[] {
     '            </ul>',
     '          </details>',
   ]);
+  // Le Solo ouvre les fonctions du Pro (lot 3 de l'offre Solo) : une ligne de la console va dans le second volet, qui les
+  // nomme tous deux.
   const offreDe = (l: Ligne): 'base' | 'pro' => {
     const o = offreDeLaCarte(l);
-    if (o !== 'base' && o !== 'pro') throw new Error(`cas : « ${l.texte} » demande l'offre ${o}, sans volet sur la page SaaS`);
-    return o;
+    if (o !== 'base' && o !== 'solo' && o !== 'pro') throw new Error(`cas : « ${l.texte} » demande l'offre ${o}, sans volet sur la page SaaS`);
+    return o === 'base' ? 'base' : 'pro';
   };
   return [
     '  <section class="f-bloc" id="claude">',

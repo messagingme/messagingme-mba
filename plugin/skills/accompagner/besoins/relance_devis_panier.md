@@ -40,7 +40,7 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
   - Meta décide de la catégorie du modèle : une relance de panier est Marketing, et ne s’envoie qu’à un client qui a accepté vos messages.
 - Pour le retoucher seul : la fiche d’aide « Créer un modèle et le faire approuver » (https://app.messagingme.fr/aide/faire-approuver-un-modele/).
 
-#### Niveau 2 : Programmée. Offre Pro (49 € HT par mois, essai de 14 jours)
+#### Niveau 2 : Programmée. Offre Solo (15 € HT par mois, sans essai)
 
 - La solution : Vous notez la date d’envoi du devis sur la fiche du client, ou vous la dites au CSM, et Messaging Me le relance tout seul quelques jours après, sauf s’il vous a écrit entre-temps ; ses réponses en un clic passent à votre équipe.
 - Les prérequis, chacun vérifié par sa lecture :
@@ -140,7 +140,7 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
 }
 ```
 
-#### Niveau 3 : Branchée. Offre Pro (49 € HT par mois, essai de 14 jours)
+#### Niveau 3 : Branchée. Offre Solo (15 € HT par mois, sans essai)
 
 - La solution : Votre logiciel de devis prévient Messaging Me à chaque devis envoyé : la fiche du client se crée ou se remplit toute seule (date, numéro et lien du devis), et la relance part quelques jours après, avec le numéro et le lien.
 - Les prérequis, chacun vérifié par sa lecture :

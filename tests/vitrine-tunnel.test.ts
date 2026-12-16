@@ -559,7 +559,8 @@ describe('le tunnel du numéro WhatsApp', () => {
       const html = lire(fichier);
       const offres = html.match(/<ul class="cadre tarifs-grille">[\s\S]*?<\/ul>\n {2}<\/section>/)?.[0] ?? '';
       const boutons = [...offres.matchAll(/<h2 class="tarif-nom">([^<]+)<\/h2>[\s\S]*?<a class="bouton [^"]+" href="([^"]+)">/g)].map((m) => [m[1], m[2]]);
-      expect(boutons.slice(0, 2), fichier).toEqual([['Free', `${demarrer}?offre=free`], ['Pro', `${demarrer}?offre=pro`]]);
+      // Le Solo se prend dans la console, depuis un espace Free : sa carte ouvre le tunnel de la Free.
+      expect(boutons.slice(0, 3), fichier).toEqual([['Free', `${demarrer}?offre=free`], ['Solo', `${demarrer}?offre=free`], ['Pro', `${demarrer}?offre=pro`]]);
       // L'appel du bas de page aussi, pour la Free.
       expect(html.match(/<section class="f-appel">[\s\S]*?<\/section>/)?.[0], fichier).toContain(`href="${demarrer}?offre=free"`);
     }

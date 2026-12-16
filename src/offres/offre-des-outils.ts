@@ -9,12 +9,11 @@ import type { NomOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 export type LangueDOffre = 'fr' | 'en';
 
 /**
- * Les offres de la plus petite à la plus grande : chacune ouvre au moins ce que la précédente ouvre.
- * ⚠️ Sans le Solo jusqu'à sa mise en vente publique (lot 3 du plan `2026-12-16-offre-solo`) : ces étiquettes s'impriment sur
- * la vitrine (`npm run vitrine:cas`), qui ne doit pas annoncer une offre que la page des tarifs ne vend pas encore. Le Solo
- * ouvre exactement les fonctions du Pro : l'y ajouter change « Pro » en « Solo » sur les cartes de la console.
+ * Les offres de la plus petite à la plus grande : chacune ouvre au moins ce que la précédente ouvre. Le Solo y est depuis
+ * sa mise en vente (lot 3 du plan `2026-12-16-offre-solo`) : il ouvre exactement les fonctions du Pro, donc un outil de la
+ * console se dit « Solo », la plus petite offre qui l'ouvre (vitrine, consigne du CSM, plugin).
  */
-const ORDRE: readonly Offre[] = ['base', 'pro', 'business', 'entreprise'];
+const ORDRE: readonly Offre[] = ['base', 'solo', 'pro', 'business', 'entreprise'];
 
 export const NOMS_OFFRES: Readonly<Record<LangueDOffre, Readonly<Record<Offre, string>>>> = {
   fr: { base: 'Free', solo: 'Solo', pro: 'Pro', business: 'Business', entreprise: 'Entreprise' },

@@ -92,9 +92,9 @@ export const TEXTES_CARREFOUR: Record<Langue, TexteChapeau> = {
     },
     claude: {
       titre: 'Et depuis Claude, sans écrire de code.',
-      texte: 'Ce que vous demandez à Claude Code, ou à votre assistant IA, une fois votre espace relié&nbsp;: ce que Free fait déjà, et ce que Pro y ajoute.',
+      texte: 'Ce que vous demandez à Claude Code, ou à votre assistant IA, une fois votre espace relié&nbsp;: ce que Free fait déjà, et ce que Solo ou Pro y ajoute.',
       avec: 'Avec', doc: 'Tous les outils du serveur MCP',
-      free: 'En formule Free', pro: 'Et en plus, en formule Pro',
+      free: 'En formule Free', pro: 'Et en plus, en formule Solo ou Pro',
       colonnes: [
         {
           titre: 'Vos utilisateurs', icone: 'chats',
@@ -152,9 +152,9 @@ export const TEXTES_CARREFOUR: Record<Langue, TexteChapeau> = {
     },
     claude: {
       titre: 'And from Claude, without writing code.',
-      texte: 'What you ask Claude Code, or your AI assistant, once your workspace is connected: what the Free plan already does, and what Pro adds.',
+      texte: 'What you ask Claude Code, or your AI assistant, once your workspace is connected: what the Free plan already does, and what Solo or Pro adds.',
       avec: 'With', doc: 'All the MCP server tools',
-      free: 'With the Free plan', pro: 'And on top, with the Pro plan',
+      free: 'With the Free plan', pro: 'And on top, with the Solo or Pro plan',
       colonnes: [
         {
           titre: 'Your users', icone: 'chats',

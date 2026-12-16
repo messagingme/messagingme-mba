@@ -1588,10 +1588,12 @@ export const OUTILS: OutilMcp[] = [
     ...ficheOutilMcp('get_plan'),
     fonction: null,
     description:
-      'The workspace plan (free, pro, business or entreprise): the features it includes, its limits (null = no limit) and '
+      'The workspace plan (free, solo, pro, business or entreprise): the features it includes, its limits (null = no limit) and '
       + 'what is used of them (contacts, automations on, members, templates sent this month), plus the upgradeUrl '
       + 'link to the plans page, and the Pro trial (essai: whether the 14-day trial is possible, and the end of a running one). '
-      + 'grille gives the four plans side by side. Pro is paid online (subscribe_pro); Business and Entreprise are set up by '
+      + 'grille gives the plans side by side; Solo (the console for a single user, 250 contacts, no provided number '
+      + 'included) is in it, with its price in prixSolo, only while it is on sale. Solo and Pro are paid online (subscribe_pro, '
+      + 'formule solo or pro); Business and Entreprise are set up by '
       + 'Messaging Me on request (the Support page of the console), never paid through Claude. '
       + 'contactsToutesOrigines is always true: in every plan, every contact counts, including those who wrote first, and a '
       + 'full workspace does not let a new customer in (their message is not recorded, the admins get an email), unless a '
@@ -1608,7 +1610,8 @@ export const OUTILS: OutilMcp[] = [
       + 'only (prixPackContacts.moisCentimes), on a separate subscription paid on a Stripe page (given after the admin click), '
       + 'removed the same way. A Business includes 5 users; one more is asked from the '
       + 'Support (prixBusiness). In Pro every member is an administrator; roles exist from Business up. '
-      + 'abonnement describes the Pro subscription, running or the last ended one (null if the workspace never had Pro): '
+      + 'abonnement describes the Pro or Solo subscription (formule), running or the last ended one (null if the workspace '
+      + 'never had one); descenteSolo true means a Pro set to move to Solo at finPrevueLe instead of going back to Free: '
       + 'statut is termine, en_retard (a payment failed: the card must be updated, even if an end is set), '
       + 'resiliation_programmee (cancelled: Pro stays open until finPrevueLe, then the workspace goes back to Free), essai '
       + '(the free trial runs until essaiFinLe) or actif; debutLe is the start, prochaineEcheanceLe the next renewal (null '

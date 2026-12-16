@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DROITS, ESSAI_PRO_JOURS, FONCTIONS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SIEGE_BUSINESS_HT_CENTIMES,
+  DROITS, ESSAI_PRO_JOURS, FONCTIONS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES, PRIX_SIEGE_BUSINESS_HT_CENTIMES,
   PRIX_PACK_CONTACTS_HT_CENTIMES, PRIX_SIEGE_HT_CENTIMES, type Fonction, type Offre,
 } from '../src/offres/offres';
 import { PRIX_NUMERO_HT_CENTIMES } from '../src/stripe/abonnement';
@@ -38,15 +38,26 @@ const ATTENDU: Record<string, number> = {
   'base.widgets': DROITS.base.limites.widgets ?? NaN,
   'pro.widgets': DROITS.pro.limites.widgets ?? NaN,
   'base.outils-mcp': outilsMcp('base'),
+  'solo.outils-mcp': outilsMcp('solo'),
   'pro.outils-mcp': outilsMcp('pro'),
   'business.outils-mcp': outilsMcp('business'),
   'entreprise.outils-mcp': outilsMcp('entreprise'),
   'base.points-api': pointsApi('base'),
+  'solo.points-api': pointsApi('solo'),
   'pro.points-api': pointsApi('pro'),
   'business.points-api': pointsApi('business'),
   'entreprise.points-api': pointsApi('entreprise'),
   // « 3,50 » et « 3.50 » se lisent 350 : les centimes, comme la constante.
   'numero.prix-mois': PRIX_NUMERO_HT_CENTIMES,
+  // Le Solo (lot 3 de l'offre Solo, en vente depuis le 2026-12-16) : la console du Pro, des limites proches de la Free.
+  'solo.prix-mois': PRIX_SOLO_HT_CENTIMES.mois / 100,
+  'solo.prix-an': PRIX_SOLO_HT_CENTIMES.an / 100,
+  'solo.envois-modeles-mois': DROITS.solo.limites.envoisModelesMois ?? NaN,
+  'solo.contacts': DROITS.solo.limites.contacts ?? NaN,
+  'solo.utilisateurs': DROITS.solo.limites.utilisateurs ?? NaN,
+  'solo.adresses-webhook': DROITS.solo.limites.adressesWebhook ?? NaN,
+  'solo.conservation-jours': DROITS.solo.limites.conservationJours,
+  'solo.widgets': DROITS.solo.limites.widgets ?? NaN,
   'pro.prix-mois': PRIX_PRO_HT_CENTIMES.mois / 100,
   'pro.prix-an': PRIX_PRO_HT_CENTIMES.an / 100,
   'pro.contacts': DROITS.pro.limites.contacts ?? NaN,
@@ -110,18 +121,20 @@ for (const [langue, page] of Object.entries(PAGES)) {
     it('🔴 les fonctions de chaque offre sont celles qu’elle AJOUTE dans le code, toutes, et rien d’autre', () => {
       const marques = parAttribut(html, 'data-fonction').map((m) => m.valeur);
       const de = (offre: string) => marques.filter((m) => m.startsWith(`${offre}:`)).map((m) => m.slice(offre.length + 1)).sort();
-      expect(de('pro')).toEqual(ajoutees('pro', 'base').sort());
+      expect(de('solo')).toEqual(ajoutees('solo', 'base').sort());
+      // Le Solo ouvre déjà toutes les fonctions du Pro : la carte du Pro n'en ajoute aucune, seulement des limites.
+      expect(de('pro')).toEqual(ajoutees('pro', 'solo').sort());
       expect(de('business')).toEqual(ajoutees('business', 'pro').sort());
       expect(de('entreprise')).toEqual(ajoutees('entreprise', 'business').sort());
-      expect(marques.every((m) => /^(pro|business|entreprise):/.test(m))).toBe(true);
+      expect(marques.every((m) => /^(solo|pro|business|entreprise):/.test(m))).toBe(true);
     });
 
     it('🔴 aucun « bientôt » sur la page : les fonctions du Business sont dites incluses (décision de Julien, 2026-10-27)', () => {
       expect(html.replace(/<!--[\s\S]*?-->/g, '')).not.toMatch(/bientôt|coming soon|data-bientot/i);
     });
 
-    it('🔴 spec Business : quatre cartes de même poids, aucune mise en avant', () => {
-      expect(html.match(/<li class="tarif[ "]/g)).toHaveLength(4);
+    it('🔴 spec Business, puis le Solo : cinq cartes de même poids, aucune mise en avant', () => {
+      expect(html.match(/<li class="tarif[ "]/g)).toHaveLength(5);
       expect(html).not.toContain('tarif-mis-en-avant');
     });
 

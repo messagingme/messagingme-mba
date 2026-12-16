@@ -17,7 +17,7 @@ const CATALOGUE: OutilExpose[] = OUTILS.map((o) => ({ name: o.nom, description: 
 describe('🔴 chercher un outil dans le catalogue entier', () => {
   it('« campaign » trouve prepare_campaign : la plus petite offre qui l’ouvre, sans écran dans la console aujourd’hui', () => {
     const trouve = chercherOutils('campaign', CATALOGUE).find((o) => o.nom === 'prepare_campaign');
-    expect(trouve).toMatchObject({ nom: 'prepare_campaign', offre: 'pro', ecran: false, aFaireFaire: false });
+    expect(trouve).toMatchObject({ nom: 'prepare_campaign', offre: 'solo', ecran: false, aFaireFaire: false });
     expect(trouve!.ligne.length).toBeGreaterThan(10);
     expect(trouve!.ligne).not.toContain('\n');
     expect(aSonEcran('prepare_campaign')).toBe(false);
@@ -72,7 +72,7 @@ describe('🔴 les outils de séance chercher_outils et lire_outil, dans le pas'
     const r = (await filDe(m, qui)).find((e) => e.role === 'outil');
     expect(r).toMatchObject({ outil: 'chercher_outils', erreur: false });
     const lu = JSON.parse(r!.role === 'outil' ? r!.resultat ?? '' : '') as { outils: Array<Record<string, unknown>> };
-    expect(lu.outils.find((o) => o.nom === 'prepare_campaign')).toMatchObject({ offre: 'Pro', ecran: false, a_faire_faire: false });
+    expect(lu.outils.find((o) => o.nom === 'prepare_campaign')).toMatchObject({ offre: 'Solo', ecran: false, a_faire_faire: false });
     expect(m.appelsOutils).toEqual([]);
   });
 

@@ -18,7 +18,7 @@ Les questions de découverte :
 - En journée, qui doit répondre : votre équipe, ou l’agent d’abord, votre équipe ne prenant que ce qu’il lui passe ?
 - À l’ouverture, votre équipe veut-elle relire toutes les conversations de la nuit, ou seulement celles qu’on lui passe ?
 
-#### Niveau 1 : Message d’absence. Offre Pro (49 € HT par mois, essai de 14 jours)
+#### Niveau 1 : Message d’absence. Offre Solo (15 € HT par mois, sans essai)
 
 - La solution : Hors de vos heures d’ouverture, un message dit au contact que vous êtes fermés et que votre équipe lui répondra dès la réouverture, et sa conversation attend votre équipe dans « À traiter » ; aux heures d’ouverture, elle va droit à votre équipe.
 - Les prérequis, chacun vérifié par sa lecture :
@@ -95,7 +95,7 @@ Les questions de découverte :
 - Pour le retoucher seul : la fiche d’aide « Donner des outils à un agent IA » (https://app.messagingme.fr/aide/agent-ia-outils/).
 - Ce niveau, la compétence `mise-en-service` le mène déjà : suivez-la.
 
-#### Niveau 3 : Agent la nuit. Offre Pro (49 € HT par mois, essai de 14 jours)
+#### Niveau 3 : Agent la nuit. Offre Solo (15 € HT par mois, sans essai)
 
 - La solution : Hors de vos heures d’ouverture, votre agent IA répond d’après sa base de connaissance, puis passe la main en disant quand votre équipe reprend ; aux heures d’ouverture, la conversation va droit à votre équipe.
 - Les prérequis, chacun vérifié par sa lecture :

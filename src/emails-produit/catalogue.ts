@@ -656,6 +656,39 @@ export const CATALOGUE = [
     },
   },
   {
+    // L'ANNONCE DU SOLO (lot 3 de l'offre Solo, 2026-12-16) : une seule fois, aux administrateurs des espaces en Free, le jour
+    // où le Solo est en vente. Texte et destinataires relus par Julien avant l'envoi (spec, « L'annonce aux espaces Free ») ;
+    // émis par un script ponctuel (`docs/prive/offre-solo/annonce-solo.mts`), jamais par le produit. Une proposition
+    // payante : commerciale, avec son lien de désinscription.
+    cle: 'annonce_solo',
+    categorie: 'commercial',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Annonce du Solo',
+    quand: 'Une seule fois, le jour de la mise en vente du Solo, aux administrateurs des espaces en Free, par un script lancé après l’accord de Julien sur le texte et la liste.',
+    variables: { lien_offre: LIEN_OFFRE },
+    textes: {
+      fr: {
+        sujet: 'Nouveau : la console Messaging Me pour 15 € HT par mois',
+        corps: 'Bonjour,\n\nL’espace {{espace}} est en formule Free. Nous ouvrons aujourd’hui la formule Solo : la console '
+          + 'de Messaging Me pour une personne seule, à 15 € HT par mois ou 150 € HT par an.\n\nVous y répondez à vos '
+          + 'clients dans l’Inbox, vous construisez vos scénarios, vous suivez vos statistiques, et l’assistant construit '
+          + 'votre agent IA avec vous, pour 250 contacts au lieu de 100. Votre widget ne porte plus la mention Messaging '
+          + 'Me.\n\nLa formule Solo se prend sur la page Offre, en un clic, sans essai. Pour une équipe, la formule Pro '
+          + 'reste ouverte au même endroit.',
+        bouton: { libelle: 'Voir la formule Solo', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'New: the Messaging Me console for €15 excl. VAT a month',
+        corps: 'Hello,\n\nThe {{espace}} workspace is on Free. Today we are opening Solo: the Messaging Me console for one '
+          + 'person, at €15 excl. VAT a month or €150 excl. VAT a year.\n\nYou reply to your customers in the Inbox, '
+          + 'build your scenarios, follow your statistics, and the assistant builds your AI agent with you, for 250 '
+          + 'contacts instead of 100. Your widget no longer carries the Messaging Me mention.\n\nSolo is taken on the Plan '
+          + 'page, in one click, with no trial. For a team, Pro stays open in the same place.',
+        bouton: { libelle: 'See Solo', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  {
     // Le même moment HORS VENTE (décision de Julien du 2026-11-06, « dès maintenant, sur demande ») : l'option ne se prend pas
     // en ligne, elle se demande au Support. Le même prix et la même catégorie que l'e-mail de vente.
     cle: 'ligne_credit_sur_demande',

@@ -104,19 +104,21 @@ describe('la page « SaaS et app builders » : ce que Claude fait sans code (pla
       const colonnes = section.split('<span class="dev-ic').slice(1);
       expect(colonnes.length).toBe(c.claude.colonnes.length);
       // L'offre relue ici sans le module de la page : la plus petite qui ouvre la fonction de chaque outil (`null` = la Free).
-      const rangs = ['base', 'pro', 'business', 'entreprise'] as const;
-      const offreDe = (outils: readonly string[]) => rangs[Math.max(...outils.map((o) => {
+      // Le Solo ouvre les fonctions du Pro (lot 3 de l'offre Solo) : ses lignes vont dans le second volet, « Solo ou Pro ».
+      const rangs = ['base', 'solo', 'pro', 'business', 'entreprise'] as const;
+      const plusPetite = (outils: readonly string[]) => rangs[Math.max(...outils.map((o) => {
         expect(Object.keys(CATALOGUE_MCP), o).toContain(o);
         const f = OUTILS.find((x) => x.nom === o)!.fonction;
         return rangs.findIndex((r) => f === null || DROITS[r].fonctions.has(f));
       }))]!;
+      const offreDe = (outils: readonly string[]) => { const o = plusPetite(outils); return o === 'solo' ? 'pro' : o; };
       c.claude.colonnes.forEach((col, i) => {
         // Les deux volets, dans cet ordre, fermés, avec leur titre littéral (Julien, 2026-10-29).
         const volets = [...colonnes[i]!.matchAll(/<details class="hub-offre" data-etiquette="([a-z]+)">\s*<summary>([^<]*)<span class="bt-nombre">(\d+)<\/span><\/summary>([\s\S]*?)<\/details>/g)];
         expect(volets.map((v) => [v[1], v[2]!.trim()]), col.titre).toEqual([['base', c.claude.free], ['pro', c.claude.pro]]);
         expect(colonnes[i], col.titre).not.toMatch(/<details[^>]*\sopen/);
         expect(c.claude.free).toBe(langue === 'fr' ? 'En formule Free' : 'With the Free plan');
-        expect(c.claude.pro).toBe(langue === 'fr' ? 'Et en plus, en formule Pro' : 'And on top, with the Pro plan');
+        expect(c.claude.pro).toBe(langue === 'fr' ? 'Et en plus, en formule Solo ou Pro' : 'And on top, with the Solo or Pro plan');
         for (const [, offre, , nombre, corps] of volets) {
           const attendues = col.lignes.filter((l) => offreDe(l.outils) === offre);
           const lignes = corps!.split('<li>').slice(1);

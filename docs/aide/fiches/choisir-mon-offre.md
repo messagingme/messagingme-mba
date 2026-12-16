@@ -1,8 +1,8 @@
 ---
-description: Free, Pro, Business ou Entreprise : ce que chaque offre de Messaging Me ouvre, ses limites, et comment changer d'offre ou gérer l'abonnement.
+description: Free, Solo, Pro, Business ou Entreprise : ce que chaque offre de Messaging Me ouvre, ses limites, et comment changer d'offre ou gérer l'abonnement.
 ecran: offre
 source_section: Offres (menu « Paramètres » > Offre)
-source_empreinte: c41a41
+source_empreinte: 5b297f
 publique: oui
 rubrique: demarrer-console
 rang: 1
@@ -11,8 +11,8 @@ offre: non
 ---
 # Choisir mon offre
 
-Votre espace a une offre : **Free** (gratuite), **Pro** (un abonnement, au mois ou à l'année), **Business** (au
-mois, posé par nos soins) ou **Entreprise** (sur devis). Elle décide des fonctions ouvertes, et des limites de ce que
+Votre espace a une offre : **Free** (gratuite), **Solo** ou **Pro** (un abonnement, au mois ou à l'année), **Business**
+(au mois, posé par nos soins) ou **Entreprise** (sur devis). Elle décide des fonctions ouvertes, et des limites de ce que
 vous pouvez créer ou envoyer.
 
 **1. Voir où vous en êtes.** Le menu Paramètres > Offre montre votre offre, ce que votre espace consomme de chaque
@@ -29,7 +29,15 @@ n'est prélevé avant la fin de l'essai, et la page Offre dit la date de fin. Si
 par « Nous contacter » sur la page Offre : nous posons l'offre sur votre espace, sans paiement en ligne, et un essai de
 14 jours du Business est possible sur demande.
 
-**3. Suivre et résilier mon abonnement.** En formule Pro, la carte « Votre abonnement », en tête de la page Offre, dit son
+**Passer en formule Solo.** La formule Solo ouvre la console pour une personne seule, à 15 € HT par mois ou 150 € HT
+par an, sans essai. Sur la page Offre d'un espace en formule Free, choisissez « Solo mensuel » ou « Solo annuel » : vous
+payez sur la page sécurisée de Stripe, et votre espace passe en formule Solo dès que le paiement est confirmé. En formule
+Solo, « Passer en Pro maintenant » ouvre la formule Pro tout de suite : la différence est facturée au prorata, le jour
+même, sur la carte de votre abonnement. En formule Pro, « Passer en Solo à l'échéance » résilie la formule Pro à la fin
+de la période payée, puis démarre la formule Solo, pour la même période, sur la même carte ; d'ici là, « Garder le Pro »
+l'annule.
+
+**3. Suivre et résilier mon abonnement.** En formule Pro ou Solo, la carte « Votre abonnement », en tête de la page Offre, dit son
 statut (actif, essai gratuit, paiement en retard ou résiliation programmée), sa formule et son prix, sa date de
 souscription, et son prochain renouvellement ou sa date de fin.
 
@@ -52,6 +60,12 @@ montant et leur statut. Chacune s'ouvre sur la page de Stripe, avec son PDF.
 contacts, modèles envoyés chaque mois, un seul utilisateur. Claude et l'API lisent vos conversations,
 répondent à vos clients dans les 24 heures, envoient vos modèles et construisent votre agent IA. Dans la console,
 Free garde l'accueil (votre numéro), les clés d'API, la documentation, l'offre, votre compte et le support.
+
+**Ce que la formule Solo comprend.** La console, comme en formule Pro (l'Inbox, les scénarios, les statistiques, l'e-mail
+et l'assistant qui construit votre agent IA), pour un seul utilisateur, avec les plafonds de la formule Free, sauf
+deux : 250 contacts, et une médiathèque. Votre widget n'y porte pas la mention Messaging Me. Le numéro fourni n'y est
+pas inclus, et il n'y a ni utilisateur en plus, ni pack de contacts, ni ligne de crédit : pour cela, passez en formule
+Pro.
 
 **Ce que Pro, Business et Entreprise ajoutent.** Pro ouvre la console : l'Inbox, les scénarios, les
 statistiques, l'e-mail et l'assistant qui construit votre agent IA, avec plus de contacts. Il compte trois utilisateurs, tous administrateurs : au-delà, chaque
@@ -92,7 +106,7 @@ est confirmé. Les suivants facturent le prorata du mois en cours sur la même c
 rembourse rien et n'efface aucun contact ; retirer le dernier arrête cet abonnement. Si votre espace quitte l'offre
 Business, l'abonnement de vos packs s'arrête aussi, sans remboursement.
 
-**Les widgets WhatsApp.** Un en formule Free, cinq en formule Pro, sans limite en Business et en Entreprise. Un espace
+**Les widgets WhatsApp.** Un en formule Free et en formule Solo, cinq en formule Pro, sans limite en Business et en Entreprise. Un espace
 qui en a plus que son offre n'en permet garde les siens, qui continuent de marcher : seule la création d'un nouveau est
 refusée.
 
@@ -103,7 +117,7 @@ envoi de modèle : elle n'est pas comptée.
 la page Offre. Si une action est refusée parce qu'une limite est atteinte, un message vous le dit, avec un bouton
 « Voir les offres ».
 
-**Combien de temps vos conversations sont gardées.** 30 jours en formule Free, 60 jours en formule Pro, 90 jours en formule Business ; en
+**Combien de temps vos conversations sont gardées.** 30 jours en formules Free et Solo, 60 jours en formule Pro, 90 jours en formule Business ; en
 Entreprise, la durée réglée avec vous. Une durée plus courte ne s'applique que 30 jours après l'entrée dans l'offre (à
 la création de l'espace, à la fin de votre Pro, au départ du Business ou de l'Entreprise) : changer d'offre n'efface
 rien sur le coup.
@@ -124,7 +138,8 @@ espace dépasse sa limite, ces suppressions ne sont pas limitées par jour.
 
 ## Votre numéro fourni
 
-Il est inclus en formules Pro, Business et Entreprise : obtenez-le sans payer depuis la page « Connecter WhatsApp ». S'il était déjà payé à
+Il est inclus en formules Pro, Business et Entreprise : obtenez-le sans payer depuis la page « Connecter WhatsApp ». En
+formules Free et Solo, il se paie à part, 3,50 € HT par mois. S'il était déjà payé à
 part, cet abonnement s'arrête au premier paiement de la formule Pro, avec un avoir sur la facture suivante. Si vous résiliez
 la formule Pro, la page Offre et un e-mail vous préviennent : à la fin de la formule Pro, le numéro passe à 3,50 € par mois sur la
 même carte. Pour le rendre à la place, choisissez « Rendre mon numéro à la fin de la formule Pro » sur la page Offre ; vous

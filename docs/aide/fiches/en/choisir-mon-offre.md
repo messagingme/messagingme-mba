@@ -1,12 +1,12 @@
 ---
-description: Free, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
+description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: 905f7b
+traduit_de: 4e9223
 ---
 # Choose my plan
 
-Your workspace has a plan: **Free**, **Pro** (a subscription, monthly or yearly), **Business** (monthly, set up by
-us) or **Enterprise** (on quote). It decides which features are open, and the limits on what you can create or send.
+Your workspace has a plan: **Free**, **Solo** or **Pro** (a subscription, monthly or yearly), **Business** (monthly,
+set up by us) or **Enterprise** (on quote). It decides which features are open, and the limits on what you can create or send.
 
 **1. See where you stand.** The Settings > Plan menu shows your plan, how much of each limit your workspace uses
 (contacts, templates sent this month, automations switched on, users), and the plans side by side. Outside Free, its
@@ -22,7 +22,14 @@ Support with the subject already filled in. Business and Enterprise are requeste
 on the Plan page: we set the plan on your workspace, with no online payment, and a 14-day Business trial is available
 on request.
 
-**3. Follow and cancel my subscription.** On Pro, the “Your Pro subscription” card, at the top of the Plan page, shows
+**Move to Solo.** Solo opens the console for one person, at €15 excl. VAT a month or €150 excl. VAT a year, with no
+trial. On the Plan page of a Free workspace, choose “Solo monthly” or “Solo yearly”: you pay on Stripe’s secure page,
+and your workspace moves to Solo as soon as the payment is confirmed. On Solo, “Upgrade to Pro now” opens Pro right
+away: the difference is charged pro rata, the same day, on your subscription card. On Pro, “Move to Solo at renewal”
+cancels Pro at the end of the paid period, then starts Solo, for the same period, on the same card; until then, “Keep
+Pro” undoes it.
+
+**3. Follow and cancel my subscription.** On Pro or Solo, the “Your Pro subscription” (or “Your Solo subscription”) card, at the top of the Plan page, shows
 its status (active, free trial, payment overdue or cancellation scheduled), its billing and price, its start date, and
 its next renewal or its end date.
 
@@ -46,6 +53,11 @@ one opens on Stripe’s page, with its PDF.
 templates sent each month, a single user. Claude and the API read your conversations, reply to your
 customers within 24 hours, send your templates and build your AI agent. In the console, Free keeps the Home screen
 (your number), the API keys, the documentation, the plan, your account and support.
+
+**What Solo includes.** The console, as on Pro (the Inbox, scenarios, statistics, email and the assistant that builds
+your AI agent), for a single user, with the caps of Free except two: 250 contacts, and a media library. Your widget
+does not carry the Messaging Me mention. The provided number is not included, and there is no extra user, no contact
+pack and no credit line: for these, move to Pro.
 
 **What Pro, Business and Enterprise add.** Pro opens the console: the Inbox, scenarios, statistics, email and the
 assistant that builds your AI agent, with more contacts. It includes three users, all administrators: beyond that, each extra user is paid for, and its price is
@@ -85,7 +97,7 @@ confirmed. The next ones charge the prorated amount for the current month on the
 refunds nothing and deletes no contact; removing the last one stops this subscription. If your workspace leaves the
 Business plan, the subscription of your packs stops too, with no refund.
 
-**WhatsApp widgets.** One on Free, five on Pro, no limit on Business and Enterprise. A workspace that has more than its
+**WhatsApp widgets.** One on Free and on Solo, five on Pro, no limit on Business and Enterprise. A workspace that has more than its
 plan allows keeps its own, which keep working: only creating a new one is refused.
 
 **What is never counted.** A reply sent within 24 hours of a customer’s message is not a template send: it is not
@@ -94,7 +106,7 @@ counted.
 **When something is not in your plan.** The menu stays visible, greyed out, with a padlock: it takes you to the Plan
 page. If an action is refused because a limit is reached, a message tells you so, with a “See plans” button.
 
-**How long your conversations are kept.** 30 days on Free, 60 days on Pro, 90 days on Business; on Enterprise, the
+**How long your conversations are kept.** 30 days on Free and Solo, 60 days on Pro, 90 days on Business; on Enterprise, the
 duration agreed with you. A shorter duration only applies 30 days after entering the plan (when the workspace is
 created, when your Pro ends, when you leave Business or Enterprise): changing plan deletes nothing on the spot.
 
@@ -114,7 +126,8 @@ not capped per day.
 
 ## Your provided number
 
-It is included in Pro, Business and Enterprise: get it at no cost from the “Connect WhatsApp” page. If it was already paid for separately,
+It is included in Pro, Business and Enterprise: get it at no cost from the “Connect WhatsApp” page. On Free and Solo,
+it is paid separately, €3.50 excl. VAT a month. If it was already paid for separately,
 that subscription stops at the first Pro payment, with a credit on the next invoice. If you cancel Pro, the Plan page
 and an email warn you: when Pro ends, the number moves to €3.50 a month on the same card. To give it back
 instead, choose “Give back my number when Pro ends” on the Plan page; you can change your mind as long as Pro is
