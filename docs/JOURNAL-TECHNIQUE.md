@@ -6,6 +6,17 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-15 : le parcours disséqué éprouvé en vrai (essais 382 et 383), et la frise corrigée
+
+- **Essai 382** (espace neuf `julien+essai382`, Free, par Claude Code) : la fenêtre de Meta fermée par la croix à 22 h
+  36 min 29 s, Claude a dit de lui-même, à 22 h 36 min 30 s, d'aller au bout ou de cliquer « Reprendre la connexion ».
+- **Essai 383** : la frise de l'espace dans /ops > Connexions montre tout le parcours, et deux frictions : le lien
+  donné à 22 h 31 et la page ouverte à 22 h 34 (Claude, en affichage résumé, n'avait pas écrit le lien) ; Claude a cessé
+  d'attendre après 8 appels au lieu d'une quarantaine (`todo.md`).
+- **Correctif** (`afdac9571`) : l'adresse de l'écran de la console ne s'affiche plus sur les lignes de Claude ; l'écran
+  de Meta d'une fenêtre fermée avant la fin reste. La CI de ce commit a été annulée par le push d'un pair, verte sur le
+  sien (`881dedcd7`), console comprise.
+
 ## 2026-12-15 : le budget mensuel des messages WhatsApp en production, et le test de la doc rattrapé
 
 - **Lots 3 et 4 en production** : `7c5b18195` déployé sans migration (run 49654508999, approuvé par Julien), relu sur les

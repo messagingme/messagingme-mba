@@ -54,6 +54,10 @@
   coupée par Meta et l'appel de l'application hors de sa voie (`src/mcp/connexion-numero.ts`) ; l'expiration de l'échec
   après une heure n'est pas figée par un test.
 - **Le code capté d'un numéro fourni** n'est pas une étape de la frise (seulement visible par `watch_whatsapp_connection`).
+- **Claude arrête d'attendre trop tôt** (essai réel 383) : après l'échec de la fenêtre, il a attendu 8 fois puis rendu la
+  main (22 h 39), alors que la consigne de `watch_whatsapp_connection` dit une quarantaine d'appels. Un client qui reprend
+  plus tard n'est plus suivi. À revoir sur un second essai, sans l'affichage résumé de Claude Code, avant de toucher à la
+  consigne.
 
 ## 🟡 Les contacts qui masquent leur numéro (BSUID) : ce que le correctif du 2026-12-15 laisse ouvert
 

@@ -5070,7 +5070,11 @@ boîte par sous-menu.
   du CSM virtuel, 2026-12-04) : jusqu'où vont les espaces créés dans les 30, 90 ou 365 derniers jours (numéro relié,
   agent IA actif, scénario publié, automation allumée, bulle posée, modèle envoyé, conversation entrante), chacun avec
   ses étapes en J+n depuis l'inscription, l'état de son essai Pro, et le taux de passage de l'essai au payant ; nos
-  propres espaces (une adresse @messagingme.fr) sont masqués par défaut. **Crédits** : ce
+  propres espaces (une adresse @messagingme.fr) sont masqués par défaut. **Connexions** (2026-12-15) : qui connecte son
+  numéro, par où (la console, le lien de Claude Code, Claude lui-même) et où il bute, sur 1, 7 ou 30 jours, les espaces
+  pas encore connectés en tête avec leurs échecs ; un clic ouvre la frise de l'espace, étape par étape (page ouverte,
+  fenêtre de Meta ouverte, fermée avant la fin avec l'écran de Meta, fermée sur une erreur avec son code, sans retour,
+  enregistrement refusé, numéro connecté, et les appels de Claude). **Crédits** : ce
   qu'il faut facturer à chaque Entreprise, le mois en cours et le précédent, et la somme de leurs plafonds IA face au
   budget d'équipe de Vercel. **Réglages** : les seuils, la grille de prix, les numéros fournis, les adresses
   d'exploitation. **Dupliquer** : la copie d'un scénario dans un autre espace (ci-dessous). **Villes** (2026-12-15) : la
@@ -7146,7 +7150,11 @@ carte, factures, résiliation). Lot 4 (livraison A) : `get_number_subscription` 
 fin prévue) et ses dates (coupure, fin, libération) ; tant que l'abonnement est en retard ou suspendu, CHAQUE réponse
 d'outil porte un rappel que Claude relaie, et `resubscribe_number` remet l'abonnement d'aplomb (un nouveau paiement qui
 rend le même numéro s'il est fini, le portail de Stripe s'il est impayé ou si sa fin est programmée) ; Stripe renvoie
-ensuite sur une page publique qui invite à retourner dans Claude. ⚠️ Révoquer l'accès de Claude
+ensuite sur une page publique qui invite à retourner dans Claude. Une fenêtre de Meta qui revient sans réponse (fermée par la croix, ou coupée de la page
+par un écran de Meta, 2026-12-15) : la page ne dit plus « annulée » mais « Nous n'avons pas reçu la fin de la fenêtre de
+Meta », aller au bout si elle est encore ouverte, puis « Reprendre la connexion » (Meta ne redemande que la
+confirmation), sans redémarrer le navigateur ; Claude, qui attend, le dit de lui-même dans la seconde (essai réel 382),
+et Julien est prévenu sur Telegram, une fois par espace et par demi-heure. ⚠️ Révoquer l'accès de Claude
 (« Applications autorisées ») ne coupe pas un lien déjà donné : il sert jusqu'à son heure, ou jusqu'à la connexion du
 numéro.
 
