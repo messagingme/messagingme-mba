@@ -49,6 +49,12 @@ export const jamaisNosMachines = async (): Promise<boolean> => false;
 export const aucunAccordEcrit = async (): Promise<'inconnu'> => 'inconnu';
 
 /**
+ * Le journal des automations non parties, ignoré (plan `2026-12-16-automations-non-parties.md`) : la dépendance est
+ * requise par le lanceur, cette fixture DIT qu'un test ne regarde pas ce journal. Ceux du journal passent un vrai espion.
+ */
+export const refusDeDepartIgnores = async (): Promise<void> => {};
+
+/**
  * LA GARDE MARKETING D'UN PARCOURS D'AUTOMATION (`WorkflowExecutorDeps.aAccordMarketing`, lot 3b du 2026-11-02), en deux
  * adaptateurs nommés, sur le modèle de `jamaisDesabonne` et `toujoursDesabonne`.
  *

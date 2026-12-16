@@ -3713,7 +3713,12 @@ base ; les appelants ne refont ni ces défauts ni cette compatibilité.
   nus, ou BSUID), que la lecture rattache à la fiche par `matchWaIdPredicat`. ⚠️ **Purgé** : balayage du worker sur
   `AVANCE_ECHECS_RETENTION_DAYS`. 🔴 La purge RGPD efface les lignes de la personne par `waIdsDeLaPersonne` (ses fils,
   les chiffres de sa fiche ET son BSUID, les trois formes que la lecture reconnaît) : une personne sans numéro dont la
-  rétention a effacé le fil n'est plus désignée que par son BSUID.
+  rétention a effacé le fil n'est plus désignée que par son BSUID. Il reçoit aussi le refus de démarrage d'une automation
+  (`journaliserRefusDeDepart` du lanceur, `enregistrerRefusDeDepart`, « automation « nom » : raison »), sauf la liste
+  fermée des refus normaux de `src/automation/refus-de-depart.ts` (STOP, accord marketing, fil tenu, parcours d'événement
+  en cours, offre gelée, RCS injoignable, et, reconnus dans le texte composé, la limite d'offre et l'espace sans numéro),
+  une fois par heure pour une même raison et un même scénario (le premier contact touché nommé), après l'effacement du
+  tir. Une exception au démarrage (un refus de Meta, le crédit, un numéro délié) n'y va pas.
 - `audit_log` : **AJOUT SEUL**, ni update ni delete, sinon il ne prouve rien, et c'est tenu EN BASE depuis la migration
   0354 : le déclencheur `journal_audit_garde` refuse toute modification (sauf vider l'IP et le navigateur, le reste de
   la ligne identique) et toute suppression, sauf sous le drapeau de transaction `mba.purge_journal` (posé par

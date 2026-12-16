@@ -11,6 +11,7 @@ import { MESSAGE_PLACE_MANQUANTE, MESSAGE_REFUS_CREDIT } from '../src/credit-wha
 import { RAISON_BUDGET_CAMPAGNE } from '../src/campaign/engine';
 import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
 import { LimiteOffreError } from '../src/offres/refus';
+import { REFUS_MBA_NON_RETIRE, REFUS_RCS_INJOIGNABLE } from '../src/workflow/executor';
 
 /**
  * LE CONTRÔLE DU SUIVI APRÈS SÉANCE (CSM virtuel, lot 6, livraison 6.1) : les objets d'une mise en ligne, ce qui n'est pas
@@ -87,6 +88,9 @@ describe('ce qui n’est pas un défaut', () => {
     // Une limite d'offre, composée par le bloc derrière le nom de son modèle (`envois-bloc.ts`).
     expect(estUnRefusNormal(`template « relance » : ${new LimiteOffreError(T, 'envoisModelesMois', 5).message}`)).toBe(true);
     expect(estUnRefusNormal(REFUS_SANS_NUMERO)).toBe(true);
+    // Une panne de Meta au retrait de la liste de son agent, et une messagerie sans RCS : jamais une correction payée.
+    expect(estUnRefusNormal(`automation « Widget » : ${REFUS_MBA_NON_RETIRE}`)).toBe(true);
+    expect(estUnRefusNormal(REFUS_RCS_INJOIGNABLE)).toBe(true);
   });
 
   it('les textes écrits en dur ici existent mot pour mot dans leur source', () => {

@@ -17,7 +17,7 @@ import type { WorkflowGraph } from '../src/workflow/graph';
 import type { IssueRoutage } from '../src/pubs/routage';
 import { bancDuFil, type EtatDuFil, type OptionsBanc } from './banc-du-fil';
 import { aucunEchoCoexistence, aucuneCoupureCoexistence, aucunEspacePlein, agentEteintALArrivee, aucunNumeroDelie, aucunRoutagePub, aucunSignalReponse, aucuneArriveePub, entrantsDe } from './webhook-fixtures';
-import { aucunStop, jamaisDesabonne, aucunAccordEcrit, toujoursDAccord } from './consentement';
+import { aucunStop, jamaisDesabonne, aucunAccordEcrit, refusDeDepartIgnores, toujoursDAccord } from './consentement';
 import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
 import { offresToutOuvert } from './gardes';
 import { plusAnciennesJamaisLues } from './gardes';
@@ -636,6 +636,7 @@ describe('décision 5 : un lead ne prend pas la main à un opérateur', () => {
       reclaimControl: b.fil.reprendrePourLApp,
     };
     const ex = new WorkflowExecutor(execDeps);
+    const journal: string[] = [];
     const lancements = creerLancements({
       executor: ex,
       scenarios: { getById: async () => ({ graph: graphe, rayon: 'general' as const }) },
@@ -648,10 +649,12 @@ describe('décision 5 : un lead ne prend pas la main à un opérateur', () => {
       // Le MÊME câblage que `src/worker.ts`.
       startWorkflow: async (demande) => (await lancements.lancer(demande)) ?? false,
       ecrireAccord: aucunAccordEcrit,
+      // Un espion, pas `refusDeDepartIgnores` : avec les VRAIS lancements, un refus normal ne doit jamais s'y écrire.
+      journaliserRefusDeDepart: async (e) => { journal.push(e.erreur); },
       defaultCooldownSeconds: 0,
       offres: offresToutOuvert,
     };
-    return { b, lancements, envois, runner };
+    return { b, lancements, envois, runner, journal };
   }
 
   it('🔴 lead publicitaire sur une conversation d’opérateur : le scénario de la pub ne démarre pas, rien n’est pris', async () => {
@@ -661,6 +664,8 @@ describe('décision 5 : un lead ne prend pas la main à un opérateur', () => {
     expect(m.envois).toEqual([]);
     expect(m.b.appels).toEqual([]);
     expect(m.b.etat(WA)?.owner).toBe('app_human');
+    // Le refus du vrai `runFrom` (le fil tenu) est normal : rien au journal des erreurs du client.
+    expect(m.journal).toEqual([]);
   });
 
   it('le même lead sur un fil que l’agent de Meta tient : reprise, le scénario part', async () => {

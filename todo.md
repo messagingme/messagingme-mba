@@ -40,6 +40,18 @@
   une route documentée de plus le rend rouge, et seulement en CI (vécu le 2026-12-15, `sends` de 3 à 5). Le dériver des
   routes que chaque page documente.
 
+## 🟡 Les automations non parties : ce que la relecture a laissé hors du lot (2026-12-16, aucun rouge)
+
+- **Un modèle illisible passe pour un accord marketing absent** (`executor.ts` vers 1008, `wiring.ts` vers 702) : une
+  catégorie de modèle `null` (supprimé ou renommé chez Meta, Meta injoignable) est traitée comme Marketing, donc chez un
+  contact sans accord le refus devient `MOTIF_SANS_ACCORD_MARKETING`, normal, et l'automation morte ne s'écrit nulle part.
+  La correction (un motif « modèle illisible ») touche les quatre lecteurs de ce motif dans l'exécuteur.
+- **L'agent de Meta qui tient tous les fils** : une automation ordinaire n'y part jamais (`REFUS_FIL_TENU_AUTOMATIQUE`,
+  normal), sans aucune trace pour le client.
+- **Un refus de Meta au démarrage** (une exception, pas une raison) n'est écrit nulle part et garde le tir.
+- Si le volume grandit : un index `workflow_advance_failures (tenant_id, workflow_id, at desc)`, construit `CONCURRENTLY`,
+  pour la déduplication à l'heure.
+
 ## 🟡 CSM lot 6, livraison 6.1 (le contrôle du suivi après séance) : ce qu'il ne voit pas (2026-12-16)
 
 La relecture n'a trouvé aucun rouge ; ses jaunes sont réglés dans la livraison. Restent les limites écrites au plan

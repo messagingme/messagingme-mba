@@ -495,6 +495,8 @@ export async function demarrerWorker(): Promise<void> {
       contactStore,
       (tenant, actor, action, target, detail) => auditStore.record(tenant, actor, action, target, detail),
     )),
+    // Les automations non parties (plan `2026-12-16-automations-non-parties.md`) : au journal des échecs de scénario.
+    journaliserRefusDeDepart: (e: { tenantId: string; waId: string; workflowId: string; erreur: string }) => erreursLivraison.enregistrerRefusDeDepart(e),
     defaultCooldownSeconds: config.AUTOMATION_COOLDOWN_SECONDS,
   };
 

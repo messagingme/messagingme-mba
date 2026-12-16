@@ -18,7 +18,7 @@ import { WorkflowExecutor, type WorkflowExecutorDeps } from '../src/workflow/exe
 import { creerLancements, type TypeDeLancementAutomatisme } from '../src/workflow/lancements';
 import type { WorkflowGraph } from '../src/workflow/graph';
 import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
-import { aucunStop, aucunAccordEcrit, toujoursDAccord } from './consentement';
+import { aucunStop, aucunAccordEcrit, refusDeDepartIgnores, toujoursDAccord } from './consentement';
 import { offresToutOuvert } from './gardes';
 import { plusAnciennesJamaisLues } from './gardes';
 import {
@@ -161,6 +161,7 @@ function banc(o: {
       return (await lancements.lancer(demande)) ?? false;
     },
     ecrireAccord: aucunAccordEcrit,
+    journaliserRefusDeDepart: refusDeDepartIgnores,
     defaultCooldownSeconds: 3600,
     maxFiresPerHour: o.plafondInstance ?? 200,
     now: () => horloge,
@@ -652,6 +653,7 @@ describe('🔴 l’émission d’événements d’automation est décidée par l
       evalContext: async () => null,
       startWorkflow,
       ecrireAccord: aucunAccordEcrit,
+      journaliserRefusDeDepart: refusDeDepartIgnores,
       defaultCooldownSeconds: 0,
       offres: offresToutOuvert,
     };
@@ -712,6 +714,7 @@ describe('l’assemblage de production (`arriveeParWidget`), sur un faux pool', 
         evalContext: async () => null,
         startWorkflow,
         ecrireAccord: aucunAccordEcrit,
+        journaliserRefusDeDepart: refusDeDepartIgnores,
         defaultCooldownSeconds: 3600,
         maxFiresPerHour: 200,
         offres: offresToutOuvert,

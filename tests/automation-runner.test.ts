@@ -9,7 +9,12 @@ import type { TypeDeLancementAutomatisme } from '../src/workflow/lancements';
 import { NumeroDelieError, NumeroSuspenduError } from '../src/meta/numero-delie';
 import { CreditWhatsappRefus, CreditWhatsappRefusApresEffets } from '../src/credit-whatsapp/refus';
 import { offresToutOuvert, plusAnciennesJamaisLues } from './gardes';
-import { aucunAccordEcrit } from './consentement';
+import { aucunAccordEcrit, refusDeDepartIgnores } from './consentement';
+import { REFUS_DE_DEPART_NORMAUX, estUnRefusNormalDeDepart } from '../src/automation/refus-de-depart';
+import { MOTIF_DESABONNE, MOTIF_SANS_ACCORD_MARKETING } from '../src/campaign/guardrails';
+import { MOTIF_DESABONNE_RCS, REFUS_FIL_TENU_AUTOMATIQUE, REFUS_FIL_TENU_OPERATEUR, REFUS_RCS_INJOIGNABLE } from '../src/workflow/executor';
+import { LimiteOffreError } from '../src/offres/refus';
+import { REFUS_DEJA_NE, REFUS_EVENEMENT_EN_COURS, REFUS_SCENARIOS_HORS_OFFRE } from '../src/workflow/lancements';
 
 /**
  * Orchestration d'un déclenchement (IO injectée).
@@ -64,6 +69,7 @@ function make(rows: AutomationRow[], over: Surcharges = {}): { deps: AutomationR
       return true;
     },
     ecrireAccord: aucunAccordEcrit,
+    journaliserRefusDeDepart: refusDeDepartIgnores,
     defaultCooldownSeconds: 3600,
     now: () => T,
     ...reste,
@@ -788,5 +794,97 @@ describe('ecrivainDAccord : le câblage de l’accord', () => {
     const worker = readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(worker).toMatch(/ecrireAccord: ecrivainDAccord\(contactStore, depsConsentementDe\(\s*contactStore,\s*\(tenant, actor, action, target, detail\) => auditStore\.record\(tenant, actor, action, target, detail\),\s*\)\)/);
+  });
+});
+
+describe('les automations non parties : la raison au journal des échecs de scénario (plan 2026-12-16)', () => {
+  type Ligne = { tenantId: string; waId: string; workflowId: string; erreur: string };
+  const espion = () => {
+    const lignes: Ligne[] = [];
+    return { lignes, journaliserRefusDeDepart: async (e: Ligne) => { lignes.push(e); } };
+  };
+  const BLOC_ABSENT = 'le bloc de départ n’existe plus dans le scénario';
+
+  it('un refus de défaut s’écrit, avec l’espace, le contact, le scénario et le nom de l’automation', async () => {
+    const j = espion();
+    const { deps, trace } = make([auto({ name: 'Relance devis', workflowId: 'wf9' })], {
+      startWorkflow: async () => BLOC_ABSENT, journaliserRefusDeDepart: j.journaliserRefusDeDepart,
+    });
+    expect(await runAutomations('t1', MSG, deps)).toBe(0);
+    expect(j.lignes).toEqual([{ tenantId: 't1', waId: '33611', workflowId: 'wf9', erreur: `automation « Relance devis » : ${BLOC_ABSENT}` }]);
+    expect(trace.cleared).toEqual(['a1']);
+  });
+
+  it('un refus normal, un départ réussi, un scénario inconnu ou une exception ne s’écrivent pas', async () => {
+    for (const issue of [...REFUS_DE_DEPART_NORMAUX.map((r) => r.texte), 'tour perdu pendant les effets (bail repris)', true, false]) {
+      const j = espion();
+      const { deps } = make([auto()], { startWorkflow: async () => issue, journaliserRefusDeDepart: j.journaliserRefusDeDepart });
+      await runAutomations('t1', MSG, deps);
+      expect(j.lignes, String(issue)).toEqual([]);
+    }
+    const j = espion();
+    const { deps } = make([auto()], {
+      startWorkflow: async () => { throw new Error('scénario cassé'); }, journaliserRefusDeDepart: j.journaliserRefusDeDepart,
+    });
+    await runAutomations('t1', MSG, deps);
+    expect(j.lignes).toEqual([]);
+  });
+
+  it('un réglage de l’espace, même composé derrière le nom du modèle, ne s’écrit pas', async () => {
+    for (const issue of [
+      `template « relance » : ${new LimiteOffreError('t1', 'envoisModelesMois', 5).message}`,
+      'aucun numéro WhatsApp rattaché à ce workspace',
+      `template « relance » : aucun numéro WhatsApp rattaché à ce workspace`,
+      REFUS_RCS_INJOIGNABLE,
+    ]) {
+      const j = espion();
+      const { deps } = make([auto()], { startWorkflow: async () => issue, journaliserRefusDeDepart: j.journaliserRefusDeDepart });
+      await runAutomations('t1', MSG, deps);
+      expect(j.lignes, issue).toEqual([]);
+    }
+  });
+
+  it('un journal qui lève sans promesse : le tir est déjà effacé, l’automation suivante part', async () => {
+    const { deps, trace } = make([auto({ id: 'ko' }), auto({ id: 'ok', workflowId: 'wf2' })], {
+      startWorkflow: async (d) => (d.workflowId === 'wf1' ? BLOC_ABSENT : true),
+      journaliserRefusDeDepart: () => { throw new Error('journal cassé'); },
+    });
+    expect(await runAutomations('t1', MSG, deps)).toBe(1);
+    expect(trace.cleared).toEqual(['ko']);
+  });
+
+  it('un journal qui échoue n’empêche ni l’effacement du tir ni l’automation suivante, et le dit tel quel', async () => {
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const started: string[] = [];
+    const { deps, trace } = make([auto({ id: 'ko' }), auto({ id: 'ok', workflowId: 'wf2' })], {
+      startWorkflow: async (d) => { started.push(d.workflowId); return d.workflowId === 'wf1' ? BLOC_ABSENT : true; },
+      journaliserRefusDeDepart: async () => { throw new Error('base indisponible'); },
+    });
+    expect(await runAutomations('t1', MSG, deps)).toBe(1);
+    expect(started).toEqual(['wf1', 'wf2']);
+    expect(trace.cleared).toEqual(['ko']);
+    // Le journal du conteneur dit ce qui a raté (le journal), pas « automation ignorée » : l'automation a bien été jugée.
+    const dits = erreurs.mock.calls.map((c) => String(c[0]));
+    erreurs.mockRestore();
+    expect(dits.some((d) => d.includes('refus de départ non journalisé'))).toBe(true);
+    expect(dits.some((d) => d.includes('ignorée'))).toBe(false);
+  });
+
+  it('la liste fermée : chaque refus normal reconnu à son texte de source, un défaut non', () => {
+    // Chaque refus normal, pris à sa source et pas dans la liste testée : une entrée retirée se voit.
+    for (const texte of [MOTIF_DESABONNE, MOTIF_DESABONNE_RCS, MOTIF_SANS_ACCORD_MARKETING, REFUS_FIL_TENU_OPERATEUR,
+      REFUS_FIL_TENU_AUTOMATIQUE, REFUS_EVENEMENT_EN_COURS, REFUS_SCENARIOS_HORS_OFFRE, REFUS_DEJA_NE, REFUS_RCS_INJOIGNABLE]) {
+      expect(estUnRefusNormalDeDepart(texte), texte).toBe(true);
+    }
+    expect(estUnRefusNormalDeDepart('tour perdu pendant les effets (bail repris)')).toBe(true);
+    expect(estUnRefusNormalDeDepart(BLOC_ABSENT)).toBe(false);
+    expect(estUnRefusNormalDeDepart('le scénario ouvre par un message rapide, une question ou un formulaire, impossible hors de la fenêtre de 24 h')).toBe(false);
+    // Une égalité, pas un préfixe : un refus qui commencerait par le texte d'un refus normal reste écrit.
+    expect(estUnRefusNormalDeDepart(`${MOTIF_DESABONNE} (et autre chose)`)).toBe(false);
+  });
+
+  it('le worker branche le journal sur l’écriture dédiée du journal des erreurs', () => {
+    const worker = readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8');
+    expect(worker).toMatch(/journaliserRefusDeDepart: \(e: \{[^}]*\}\) => erreursLivraison\.enregistrerRefusDeDepart\(e\)/);
   });
 });

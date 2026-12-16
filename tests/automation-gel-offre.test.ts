@@ -3,7 +3,7 @@ import { automationsCandidates, runAutomations } from '../src/automation/runner'
 import type { AutomationRunnerDeps } from '../src/automation/runner';
 import { POSSESSEUR_LIEN_CHAINE, POSSESSEUR_PUBLICITE, POSSESSEUR_WIDGET, type AutomationRow, type AutomationEvent } from '../src/automation/match';
 import { DROITS, type Offre } from '../src/offres/offres';
-import { aucunAccordEcrit } from './consentement';
+import { aucunAccordEcrit, refusDeDepartIgnores } from './consentement';
 
 /**
  * 🔴 LE GEL DES AUTOMATIONS AU RETOUR EN BASE (lot 6, livraison B2a, spec § 7, décision de Julien du 2026-10-07). Sous une
@@ -36,6 +36,7 @@ function monter(rows: AutomationRow[], offre: Offre, anciennes: string[]) {
     evalContext: async () => null,
     startWorkflow: async (d) => { demarrees.push(d.workflowId); return true; },
     ecrireAccord: aucunAccordEcrit,
+    journaliserRefusDeDepart: refusDeDepartIgnores,
     defaultCooldownSeconds: 0,
     now: () => T,
   };

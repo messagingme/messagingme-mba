@@ -6,7 +6,7 @@ import { runAutomations } from '../src/automation/runner';
 import type { AutomationRunnerDeps } from '../src/automation/runner';
 import { plusAnciennesJamaisLues } from './gardes';
 import { offresToutOuvert } from './gardes';
-import { aucunAccordEcrit } from './consentement';
+import { aucunAccordEcrit, refusDeDepartIgnores } from './consentement';
 
 /**
  * Le déclencheur `webhook` : un outil tiers a posté sur l'URL d'un webhook entrant.
@@ -92,6 +92,7 @@ describe('déclencheur webhook : le démarrage', () => {
       evalContext: async () => null,
       startWorkflow: async (d) => { trace.started.push({ windowOpen: d.fenetreOuverte }); return true; },
       ecrireAccord: aucunAccordEcrit,
+      journaliserRefusDeDepart: refusDeDepartIgnores,
       defaultCooldownSeconds: 3600,
       now: () => T,
       offres: offresToutOuvert,

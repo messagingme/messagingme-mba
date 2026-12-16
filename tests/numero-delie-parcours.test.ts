@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { jamaisDesabonne, aucunAccordEcrit, toujoursDAccord } from './consentement';
+import { jamaisDesabonne, aucunAccordEcrit, refusDeDepartIgnores, toujoursDAccord } from './consentement';
 import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
 import { WorkflowExecutor, envoieParWhatsApp } from '../src/workflow/executor';
 import { creerLancements } from '../src/workflow/lancements';
@@ -251,6 +251,7 @@ function runner(rows: AutomationRow[], m: ReturnType<typeof monde>, registre: Re
     startWorkflow: async (demande) => (await m.lancements.lancer(demande)) ?? false,
     // Un anti-rebond COURT : c'est le cas où l'effacement du tir rend la main au prochain événement.
     ecrireAccord: aucunAccordEcrit,
+    journaliserRefusDeDepart: refusDeDepartIgnores,
     defaultCooldownSeconds: 60,
     now: () => T,
     offres: offresToutOuvert,

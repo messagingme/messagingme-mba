@@ -1,4 +1,5 @@
 import { besoinsDesClauses, evaluateConditionGroup } from '../workflow/conditions';
+import { estUnRefusNormalDeDepart, texteDuRefusDeDepart } from './refus-de-depart';
 import type { BesoinsContexte, EvalContext } from '../workflow/conditions';
 import { matchesTrigger, isInCooldown, typeDeLancementDe, antiRebondParDefaut, POSSESSEUR_LIEN_CHAINE, POSSESSEUR_PUBLICITE, POSSESSEUR_WIDGET } from './match';
 import type { SourceOffres } from '../offres/offre.pg';
@@ -101,6 +102,13 @@ export interface AutomationRunnerDeps {
    * `ecrivainDAccord`, jamais par une écriture d'autorité `scenario`, qui lèverait un STOP.
    */
   ecrireAccord(tenantId: string, waId: string, source: string): Promise<IssueConsentement | 'inconnu'>;
+  /**
+   * Consigne au journal des échecs de scénario le refus de démarrage d'une automation (le scénario rend une raison, rien
+   * n'est parti), sauf les refus normaux (`src/automation/refus-de-depart.ts`) : l'écran des erreurs de la console le
+   * montre, et le suivi après séance le compte. Requise : un câblage qui l'oublierait perdrait le journal en silence.
+   * Appelée au mieux : son échec n'empêche ni l'effacement du tir, ni les automations suivantes.
+   */
+  journaliserRefusDeDepart(e: { tenantId: string; waId: string; workflowId: string; erreur: string }): Promise<void>;
   /** Anti-rebond appliqué aux automations qui n'ont rien réglé (`cooldownSeconds` null). */
   defaultCooldownSeconds: number;
   /**
@@ -331,12 +339,21 @@ export async function runAutomations(
       } else {
         // Les gardes de l'exécuteur ont refusé avant tout envoi : rien n'est parti, garder le tir ferait taire la
         // prochaine vraie demande du client pendant tout l'anti-rebond.
+        await deps.automations.clearFired(a.id, ev.waId);
         if (typeof issue === 'string') {
-          // Une automation n'a aucun écran pour la raison du refus : ce journal est le seul endroit où elle vit.
           // eslint-disable-next-line no-console
           console.log(`automation ${a.id} : scénario non démarré pour ${ev.waId} : ${issue}`);
+          // Hors des refus normaux, la raison va aussi au journal des échecs de scénario : l'écran des erreurs de la console
+          // la montre, le suivi après séance la compte (plan `2026-12-16-automations-non-parties.md`).
+          if (!estUnRefusNormalDeDepart(issue)) {
+            await deps.journaliserRefusDeDepart({
+              tenantId, waId: ev.waId, workflowId: a.workflowId, erreur: texteDuRefusDeDepart(a.name, issue),
+            }).catch((err: unknown) => {
+              // eslint-disable-next-line no-console
+              console.error(`automation ${a.id} : refus de départ non journalisé :`, messageDe(err));
+            });
+          }
         }
-        await deps.automations.clearFired(a.id, ev.waId);
       }
     } catch (err) {
       // eslint-disable-next-line no-console

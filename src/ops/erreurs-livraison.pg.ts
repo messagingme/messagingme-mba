@@ -294,7 +294,7 @@ export class PgErreursLivraisonStore {
   }
 
   /**
-   * Enregistre un échec d'avance de scénario, seul chemin d'écriture de ce fichier. Best-effort pour
+   * Enregistre un échec d'avance de scénario (l'autre chemin d'écriture de ce fichier : `enregistrerRefusDeDepart`). Best-effort pour
    * l'appelant : un journal d'échec ne doit pas faire échouer le traitement qu'il observe.
    */
   async enregistrerEchecAvance(e: {
@@ -305,6 +305,25 @@ export class PgErreursLivraisonStore {
       `insert into workflow_advance_failures (tenant_id, wa_id, message_id, workflow_id, run_id, canal, erreur)
        values ($1, $2, $3, $4, $5, $6, $7)`,
       [e.tenantId, e.waId, e.messageId ?? null, e.workflowId ?? null, e.runId ?? null, e.canal ?? null, e.erreur.slice(0, 2000)],
+    );
+  }
+
+  /**
+   * Consigne le refus de démarrage d'une automation (plan `2026-12-16-automations-non-parties.md`) comme un échec de
+   * scénario, une fois par heure pour une même raison et un même scénario, le premier contact touché nommé : un rappel
+   * daté balayé pour deux mille contacts, ou une automation sur « message reçu » refusée à chaque message, ne remplit pas
+   * le journal du client (l'écran en montre deux cents lignes). Deux écritures simultanées peuvent passer toutes les deux :
+   * sans conséquence. Les paramètres sont typés dans la sélection, où rien ne les déduit.
+   */
+  async enregistrerRefusDeDepart(e: { tenantId: string; waId: string; workflowId: string; erreur: string }): Promise<void> {
+    await this.pool.query(
+      `insert into workflow_advance_failures (tenant_id, wa_id, workflow_id, erreur)
+       select $1::uuid, $2::text, $3::uuid, $4::text
+        where not exists (
+          select 1 from workflow_advance_failures
+           where tenant_id = $1::uuid and workflow_id = $3::uuid and erreur = $4::text
+             and at > now() - interval '1 hour')`,
+      [e.tenantId, e.waId, e.workflowId, e.erreur.slice(0, 2000)],
     );
   }
 

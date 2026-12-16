@@ -1,4 +1,4 @@
-import { jamaisDesabonne, aucunAccordEcrit, toujoursDAccord } from './consentement';
+import { jamaisDesabonne, aucunAccordEcrit, refusDeDepartIgnores, toujoursDAccord } from './consentement';
 import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -103,6 +103,7 @@ function monter(rows: AutomationRow[]) {
     // Le MÊME câblage que `src/worker.ts` : la demande vient du runner, rien n'est choisi ici.
     startWorkflow: async (demande) => (await lancements.lancer(demande)) ?? false,
     ecrireAccord: aucunAccordEcrit,
+    journaliserRefusDeDepart: refusDeDepartIgnores,
     defaultCooldownSeconds: 0,
     offres: offresToutOuvert,
   };

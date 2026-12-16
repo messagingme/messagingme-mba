@@ -613,6 +613,24 @@ const FENETRE_FERMEE_AGENT = 'la fenêtre de 24 h était fermée au réveil du p
  */
 export const MOTIF_DESABONNE_RCS = 'le contact s’est désabonné du RCS';
 
+/**
+ * Les deux refus d'un démarrage dont un opérateur (ou l'agent de Meta) tient le fil (`runFrom`) : celui d'un lancement qui
+ * reprend la main sauf à un opérateur (chaîne, publicité, widget), et celui d'une automation ordinaire. Exportés pour que le
+ * journal des automations non parties les reconnaisse comme des refus normaux (`src/automation/refus-de-depart.ts`).
+ */
+export const REFUS_FIL_TENU_OPERATEUR =
+  "la conversation est tenue par un opérateur : ce démarrage, déclenché par le contact, ne lui prend pas la main. Le message l'attend dans l'Inbox.";
+/** Le refus d'un envoi RCS à un contact que le RCS ne joint pas : sa messagerie, pas ce qui a été mis en ligne. */
+export const REFUS_RCS_INJOIGNABLE = "le contact n'est pas joignable en RCS";
+/**
+ * Le refus d'un démarrage qui reprend la main quand l'agent de Meta n'a pas lâché le contact (`reclaimControl` rend `false`
+ * quand Meta refuse ou ne répond pas) : une panne de Meta, que le suivi après séance ne compte pas comme un défaut.
+ */
+export const REFUS_MBA_NON_RETIRE =
+  "le contact n'a pas pu être retiré de la liste de l'agent de Meta : le scénario n'a pas démarré, l'agent aurait répondu à sa place dès la première réponse du contact.";
+export const REFUS_FIL_TENU_AUTOMATIQUE =
+  "la conversation est tenue par un opérateur (ou par MBA) : ce déclenchement automatique n'écrit pas dedans. Rends la main depuis l'Inbox pour la rouvrir.";
+
 /** Anti-boucle de `walkResolved` : une chaîne de blocs RCS tous non joignables finit par s'arrêter. Le walk
  *  a déjà son propre `visited` par appel, ce plafond borne l'enchaînement de walks. */
 const MAX_RCS_ENCHAINES = 20;
@@ -836,7 +854,7 @@ export class WorkflowExecutor {
     if ('skipped' in out) {
       return out.skipped === 'rcs_optout'
         ? MOTIF_DESABONNE_RCS
-        : "le contact n'est pas joignable en RCS";
+        : REFUS_RCS_INJOIGNABLE;
     }
     return { messageId: out.messageId };
   }
@@ -2105,19 +2123,19 @@ export class WorkflowExecutor {
         // dans Campagnes (`campaign_recipients.error`) : elle le dit autrement (décision 20 : le premier message est parti).
         return opts.dejaEnvoye !== undefined
           ? 'la conversation est tenue par un opérateur : le premier message est parti, sa suite ne démarre pas (décision 20).'
-          : "la conversation est tenue par un opérateur : ce démarrage, déclenché par le contact, ne lui prend pas la main. Le message l'attend dans l'Inbox.";
+          : REFUS_FIL_TENU_OPERATEUR;
       }
       // Une reprise qui échoue arrête le démarrage : sinon l'agent de Meta, qui a ce contact sur sa liste, répondrait
       // à la place du scénario. La raison remonte jusqu'au destinataire (`campaign_recipients.error`).
       if (reprise === false) {
         // eslint-disable-next-line no-console
         console.warn(`workflow ${workflowId}: contact ${contact.waId} NON retiré de la liste de l'agent de Meta, run non démarré`);
-        return "le contact n'a pas pu être retiré de la liste de l'agent de Meta : le scénario n'a pas démarré, l'agent aurait répondu à sa place dès la première réponse du contact.";
+        return REFUS_MBA_NON_RETIRE;
       }
     } else if (!(await this.deps.mayAct(tenantId, contact.waId))) {
       // eslint-disable-next-line no-console
       console.log(`workflow ${workflowId}: fil détenu par un humain ou par MBA, run non démarré pour ${contact.waId}`);
-      return "la conversation est tenue par un opérateur (ou par MBA) : ce déclenchement automatique n'écrit pas dedans. Rends la main depuis l'Inbox pour la rouvrir.";
+      return REFUS_FIL_TENU_AUTOMATIQUE;
     }
     // Bloc de départ absent du graphe (supprimé entre-temps) : `walk` rendrait un `done` vide, indiscernable
     // d'un parcours réussi sans action. On le signale, sinon la campagne compterait « envoyé ».

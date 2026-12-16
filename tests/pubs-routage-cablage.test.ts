@@ -9,7 +9,7 @@ import type { IssueRoutage, PubDuLead } from '../src/pubs/routage';
 import { entrantsDe } from './webhook-fixtures';
 import { offresToutOuvert, plusAnciennesJamaisLues } from './gardes';
 import { DROITS } from '../src/offres/offres';
-import { aucunAccordEcrit } from './consentement';
+import { aucunAccordEcrit, refusDeDepartIgnores } from './consentement';
 
 /**
  * LE ROUTAGE D'UN LEAD PUBLICITAIRE, CÂBLÉ, ET CE QUI EN SORT.
@@ -317,6 +317,7 @@ describe('la restriction écarte réellement les autres automations', () => {
           return true;
         },
         ecrireAccord: aucunAccordEcrit,
+        journaliserRefusDeDepart: refusDeDepartIgnores,
         defaultCooldownSeconds: 0,
       },
     };

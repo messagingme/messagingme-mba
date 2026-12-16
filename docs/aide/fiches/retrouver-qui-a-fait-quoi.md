@@ -1,7 +1,7 @@
 ---
 ecran: securite-audit
 source_section: Journaux et traces (menu Sécurité)
-source_empreinte: fdef9e
+source_empreinte: 8140c5
 ---
 # Retrouver qui a fait quoi, et pourquoi un message n'est pas parti
 
@@ -54,7 +54,10 @@ la campagne, le numéro, et surtout **d'où vient l'échec** :
 - « échec de scénario » : un parcours n'a pas pu faire ce qu'il devait. La colonne du message dit lequel : un
   envoi refusé sur la réponse d'un contact ou au réveil d'une attente (avec le bloc en cause, la raison et ce qui a
   suivi), un « Aller à » qui n'a pas eu lieu, un bloc « Envoyer au MBA » qui n'a pas pu confier le contact, un champ
-  HubSpot refusé, ou un message reçu que nous n'avons pas pu traiter ;
+  HubSpot refusé, un message reçu que nous n'avons pas pu traiter, ou une automation dont le scénario n'a pas démarré
+  (un bloc de départ supprimé, une ouverture impossible hors de la fenêtre de 24 h, un modèle que nous n'envoyons pas ;
+  jamais un STOP, une conversation que votre équipe tient ou une limite de votre offre, et une fois par heure pour une
+  même raison dans un même scénario, le premier contact touché nommé) ;
 - « message non délivré » ou « RCS non délivré » : un message envoyé hors campagne n'est pas arrivé, et sa
   provenance est dite entre parenthèses (réponse d'un opérateur, envoi par l'API, bloc de scénario, agent
   IA, agent de Meta, agent branché par MCP).

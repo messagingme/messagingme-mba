@@ -4972,7 +4972,10 @@ boîte par sous-menu.
     appel a été refusé), « parti, non délivré » (le téléphone d'en face, pour un envoi de campagne),
     « échec de scénario » (un parcours n'a pas pu faire ce qu'il devait : un envoi refusé sur une réponse ou un
     réveil, avec le bloc et la raison, un « Aller à » qui n'a pas eu lieu, un bloc « Envoyer au MBA » qui n'a pas
-    pu confier le contact, un champ HubSpot refusé, un message reçu mal traité), et
+    pu confier le contact, un champ HubSpot refusé, un message reçu mal traité, une automation dont le scénario n'a
+    pas démarré, avec sa raison : un bloc de départ supprimé, une ouverture impossible hors de la fenêtre de 24 h, un
+    modèle que nous n'envoyons pas (introuvable, en pause, une variable manquante) ; jamais un STOP, une conversation
+    tenue par l'équipe ou une limite de l'offre, et une fois par heure pour une même raison dans un même scénario), et
     « message non délivré » ou « RCS non délivré » pour un message envoyé hors campagne (réponse de l'Inbox,
     message de l'API, bloc de scénario, agent IA, agent de Meta ou agent branché par MCP, la provenance est
     dite entre parenthèses). Chercher au mauvais endroit coûte cher. Au-dessus de la liste, un administrateur
