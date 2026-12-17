@@ -88,8 +88,8 @@ clic. La suite locale avait un seul rouge, `tests/mcp-fiches-import.test.ts` (d�
   entrées dont le texte est dans la page. Prouvé sans effet : 0 page réécrite en portugais comme en anglais.
 - **La CI du lot A** était rouge sur `plan-methode` (l'essai réel hors de la section « Méthode de livraison ») : corrigé par
   `cd9255663`. Leçon : avant de pousser, toute la suite unitaire, pas seulement les tests du domaine.
-- **En production** : le retour `langue=pt` des deux formulaires est parti avec le déploiement de l'API de 13 h 39
-  (run 50066169757, sur `6e18230ee`, lancé par une autre session). Sondé : un envoi invalide renvoie sur `/pt/contato/` et
+- **En production** : le retour `langue=pt` des deux formulaires est parti avec le déploiement de l'API de 13 h 44, heure de Paris
+  (run 50055845498, image `daa153512`, lancé par une autre session). Sondé : un envoi invalide renvoie sur `/pt/contato/` et
   sur `/pt/white-paper/whatsapp-educacao/`, l'anglais inchangé. Reste l'essai réel : un envoi depuis un téléphone.
 
 ## 2026-12-17 : la vitrine portugaise du Brésil, les 52 pages commerciales (lot A)

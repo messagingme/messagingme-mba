@@ -96,6 +96,8 @@ réécrit chaque page ; `tests/vitrine-entete.test.ts` refuse une page qui diff�
 anglaises non plus** (sauf `en/developers/`, écrite à la main) : elles se GÉNÈRENT depuis leur jumelle. Une phrase
 française changée entre dans un dictionnaire de `scripts/vitrine/anglais/`, puis `npm run vitrine:anglais` (qui écrit
 aussi leur en-tête) ; `tests/vitrine-anglais.test.ts` refuse une page retouchée, du français resté, une entrée morte.
+**Les pages portugaises (`/pt/`) de même** : la phrase entre dans un dictionnaire de `scripts/vitrine/portugais/`, puis
+`npm run vitrine:portugais` ; `tests/vitrine-portugais.test.ts` refuse une page retouchée ou du français resté.
 
 ⚠️ **Les images et les films de la vitrine restent un jour en cache chez le visiteur** (2026-10-08) :
 `max-age=86400` plus une semaine de `stale-while-revalidate` sur `/img/` et `/films/` (`site/vercel.json`). Un
