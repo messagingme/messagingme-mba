@@ -50,14 +50,13 @@ Tunnel jusqu'à son push. Les lots A à C n'y touchent pas ; le lot D attend son
   abouti », la consigne de l'ordinateur (le téléphone ne sert qu'à scanner), le lien de la page de connexion, et une
   réponse directe à Julien. Catégorie service (décision de Julien, 2026-12-17) : il part même à qui s'est
   désinscrit des e-mails commerciaux (cas d'Allan), sans lien de désinscription.
-- Le même modèle sert au lot D (« m'envoyer le lien par e-mail »).
 - Tests : pas d'e-mail au premier contact perdu, un au deuxième, jamais deux ; rien si un numéro est relié.
 
 ## Lot D : sur un téléphone, conseiller l'ordinateur ; le bouton de la 3441072 (points 1 et 3, moitié écran)
 
 Après le push de la session Tunnel, rebasé dessus.
 - Carte « garder l'application » sur un écran tactile étroit : un encadré avant le bouton, « Faites cette étape depuis
-  un ordinateur : votre téléphone servira à scanner le code QR », avec « M'envoyer le lien par e-mail » (lot C) ; le
+  un ordinateur : votre téléphone servira à scanner le code QR », avec « Copier l’adresse de cette page » (l'e-mail du lot C parle d'échecs déjà vécus, il ne sert pas ici) ; le
   bouton de la fenêtre reste, pour qui veut essayer quand même.
 - `AideErreurMeta` sur 3441072 : un bouton « Garder mon application » qui rouvre la fenêtre en coexistence
   (`connect({ coexistence: true })`).

@@ -8,7 +8,7 @@ import { test, expect, type Page } from './aide/test';
 const TENANT = 'aaaaaaaa-0000-4000-8000-000000000001';
 
 /** Un jeton à la forme d'un JWT : la page lit l'espace et le mode dans sa charge, le serveur (simulé ici) le vérifie. */
-function jeton(mode: 'fourni' | 'apporte' | 'fourni_application' = 'fourni'): string {
+function jeton(mode: 'fourni' | 'apporte' | 'fourni_application' | 'coexistence' = 'fourni'): string {
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
   return `${b64({ alg: 'HS256' })}.${b64({ kind: 'lien_numero', tenantId: TENANT, userId: 'u-1', mode, exp: 4102444800 })}.signature`;
 }
@@ -368,4 +368,50 @@ test('🔴 la fenêtre de Meta fermée sur un succès : la page dit la validatio
   await expect(page.getByTestId('ouvrir-fenetre-meta')).toHaveText('Validation de la connexion…');
   await expect.poll(() => s.fins.length, { timeout: 15_000 }).toBe(1);
   await expect(page.getByTestId('validation-connexion')).toHaveCount(0);
+});
+
+/**
+ * LE NUMÉRO DE L'APPLICATION OUVERT SUR LE CHEMIN API (#3441072, lot D du plan 2026-12-17-tunnel-fenetre-meta) : la
+ * première fenêtre se ferme sur l'erreur, la page l'explique, et « Garder mon application » rouvre la fenêtre EN
+ * COEXISTENCE (le `featureType` de Meta). Le faux SDK garde les options de chaque ouverture.
+ */
+const SDK_NUMERO_DE_L_APPLICATION = 'window.__options=[];window.FB={init:function(){},login:function(cb,o){window.__options.push(o);if(window.__options.length===1){window.dispatchEvent(new MessageEvent("message",{origin:"https://www.facebook.com",data:JSON.stringify({type:"WA_EMBEDDED_SIGNUP",event:"CANCEL",data:{error_message:"This number is on the WhatsApp Business app",error_id:"3441072",session_id:"s-e2e"}})}));}setTimeout(function(){cb({})},50)}};';
+
+test('🔴 la fenêtre fermée sur #3441072 : la page dit que le numéro sert dans l’application, et « Garder mon application » rouvre en coexistence', async ({ page }) => {
+  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_NUMERO_DE_L_APPLICATION }));
+  await simuler(page);
+  await page.goto(`/brancher#${jeton('apporte')}`);
+  await page.getByTestId('ouvrir-fenetre-meta').click();
+  const aide = page.getByTestId('aide-erreur-meta');
+  await expect(aide).toBeVisible({ timeout: 10_000 });
+  await expect(aide).toHaveAttribute('data-code', '3441072');
+  await expect(aide).toContainText('application WhatsApp Business');
+  await page.getByTestId('garder-application-apres-erreur').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __options: unknown[] }).__options.length), { timeout: 10_000 }).toBe(2);
+  const options = await page.evaluate(() => (window as unknown as { __options: Array<{ extras?: { featureType?: string } }> }).__options);
+  expect(options[0]?.extras?.featureType).toBeUndefined();
+  expect(options[1]?.extras?.featureType).toBe('whatsapp_business_app_onboarding');
+});
+
+test.describe('sur un téléphone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('🔴 garder l’application : le conseil de l’ordinateur s’affiche, et le bouton de la fenêtre reste', async ({ page }) => {
+    await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_QUI_ATTEND }));
+    await simuler(page);
+    await page.goto(`/brancher#${jeton('coexistence')}`);
+    await expect(page.getByTestId('conseil-ordinateur')).toContainText('depuis un ordinateur');
+    // Le lien de Claude efface son jeton de l'adresse : pas de copie, la consigne de redemander le lien (relecture du lot D).
+    await expect(page.getByTestId('conseil-ordinateur')).toContainText('un nouveau lien de connexion');
+    await expect(page.getByTestId('copier-adresse-page')).toHaveCount(0);
+    await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
+  });
+});
+
+test('sur un ordinateur, pas de conseil de l’ordinateur', async ({ page }) => {
+  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_QUI_ATTEND }));
+  await simuler(page);
+  await page.goto(`/brancher#${jeton('coexistence')}`);
+  await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
+  await expect(page.getByTestId('conseil-ordinateur')).toHaveCount(0);
 });

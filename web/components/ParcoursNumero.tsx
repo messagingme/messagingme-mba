@@ -3,6 +3,7 @@
 import { ValidationConnexion, VALIDATION_BOUTON } from '@/components/ValidationConnexion';
 import { AideErreurMeta } from '@/components/AideErreurMeta';
 import { ContactPerdu } from '@/components/ContactPerdu';
+import { ConseilOrdinateur } from '@/components/ConseilOrdinateur';
 import { useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
@@ -383,6 +384,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       ))}
     </span>
   );
+  // La page du lien de Claude efface son jeton de l'adresse : l'y copier mènerait l'ordinateur à « lien expiré » (relecture du lot D).
+  const surLeLienDeClaude = retour === 'brancher';
   const carteCoexistence = (retour: ReactNode, ordinaire: boolean) => (
     <div data-testid="choix-coexistence-ouvert" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
       {ordinaire && (
@@ -391,6 +394,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
           {magasins}
         </div>
       )}
+      {/* Sur un téléphone, le conseil de l'ordinateur (lot D du 2026-12-17) : il ne retire pas le bouton. */}
+      <ConseilOrdinateur surLeLienDeClaude={surLeLienDeClaude} />
       <div className="flex items-center gap-3">
         {boutonCoexistence}
         {retour}
@@ -730,7 +735,9 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       {connexion.peutEtreBloquee && <p data-testid="fenetre-bloquee" className="mt-4 text-xs text-ink-500">{t(FENETRE_BLOQUEE.fr, FENETRE_BLOQUEE.en)}</p>}
       {(erreur ?? connexion.error) && <p data-testid="erreur-connexion" className="mt-4 rounded-controle bg-danger-50 px-3 py-2 text-xs text-danger-700">{erreur ?? connexion.error}</p>}
       <ValidationConnexion visible={connexion.validation} />
-      <AideErreurMeta code={connexion.erreurMeta} />
+      {/* #3441072 : le numéro sert dans l'application ; la sortie rouvre la fenêtre en la gardant (lot D du 2026-12-17). La
+          ligne de crédit exclut l'application : pas de bouton par elle. */}
+      <AideErreurMeta code={connexion.erreurMeta} garder={ligne || choix === 'fourni' ? undefined : () => { void connexion.connect({ coexistence: true }); }} />
       <ContactPerdu connexion={connexion} avantDeReprendre={oublierCode} />
     </>
   );
