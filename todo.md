@@ -46,6 +46,12 @@
   là où le français et l'anglais lisent aussi son chapeau ; le lien « Perguntas frequentes » du menu ne porte que ces deux
   mots. Les cartes et la FAQ de l'accueil de l'aide, elles, sont complètes. À reprendre en traduisant les chapeaux.
 
+## Plugin OpenAI : la suppression de contacts décrite à l'ancienne (2026-12-17)
+
+- `plugin/.codex-plugin/plugin.json` (non versionné, autre session) dit encore que `prepare_contacts_deletion` rend un
+  lien à confirmer dans la console : depuis `daa153512`, Claude supprime lui-même après l'accord de la personne. À
+  réécrire avant la publication OpenAI.
+
 ## Offre Solo : les jaunes des relectures des lots 2 et 3 (2026-12-16)
 
 - Les retours `?solo=abandon` et `?descente=programmee` (lien de Claude) ne se disent pas sur la page Offre.

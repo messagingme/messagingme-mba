@@ -41,6 +41,9 @@ La console du Pro avec des limites proches de la Free, 15 € HT par mois ou 150
 - **l'e-mail d'annonce** aux 18 espaces Free (`docs/prive/offre-solo/annonce-solo.mts`, à blanc par défaut, `--envoyer`
   seulement après l'accord écrit de Julien sur le texte et la liste) ;
 - **l'essai réel 388** (un vrai paiement Solo, la montée, la descente, le remboursement) ;
+- le code promo **SOLO1** (« Bon solo », créé par Julien le 2026-12-17) : −100 % une fois, réservé au produit Solo mensuel,
+  sans plafond d'utilisations, vérifié en lecture seule ; le code n'a rien à faire (champ promo ouvert, contrôle sur le
+  prix et non sur le montant payé) ;
 - à part : `PgAbonnementsOffreStore.finir` lit sa ligne d'avant par un CTE au `returning` (même défaut que celui corrigé
   dans `modifier`), une fin de Pro rejouée réalerte sans doute.
 
