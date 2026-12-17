@@ -6,6 +6,36 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-17 : le CSM prépare seul la correction d'un défaut du suivi (lot 6 du CSM, livraison 6.2, migration 0362)
+
+- **Ce qui part** : pour un constat `a_corriger` écrit après son déploiement, une minuterie de l'API (60 secondes) ouvre une
+  séance de SUIVI du CSM, sans personne, au nom de l'administrateur qui avait cliqué la mise en ligne. Le CSM prépare la
+  correction en brouillon et la dépose sur la page du oui ; le constat finit `corrige` (la proposition) ou `sans_correction`
+  avec sa cause, dans une liste fermée. Rien n'est mis en ligne sans le clic d'un administrateur. Plan :
+  `docs/superpowers/plans/2026-12-16-csm-lot6-2-correction.md`.
+- **Les décisions** : aucune lecture de tiers en suivi (Julien, 2026-12-16) ; les refus d'avant l'appel jugés AVANT l'accord
+  par une seule fonction (`jugerLAppel`), en console comme en suivi (accord de la session de la parité) ; seules des
+  écritures qui attendent le clic (brouillons de scénario, `propose_go_live`) ; une séance en mémoire, hors de
+  `csm_seances` ; une correction en cours par espace (index unique partiel) ; une reprise après une coupure, jamais après la
+  marque posée avant la proposition.
+- **La relecture** (un relecteur indépendant) : un rouge, corrigé avant de commiter. La séance pouvait écraser le brouillon
+  qu'un administrateur avait en cours sur le scénario : elle relit désormais le scénario avant d'y écrire et s'arrête
+  (`hors_portee`) devant un brouillon qu'elle n'a pas écrit, en échouant fermé sur une lecture illisible. Un jaune réglé dans
+  le lot (un brouillon laissé sans proposition se journalise), les autres au backlog (`todo.md`).
+- **Les preuves** : la garde du brouillon retirée rend quatre tests rouges, le journal retiré un ; restaurées et comparées.
+  Banc PGlite des corrections et des constats verts, toutes migrations ; suite complète verte hors le test lent
+  `mcp-fiches-import`, vert seul.
+- **En production** : commit `783d09c63`, CI racine verte (unit, securite, integration), run 50007427500 en
+  `migration=avant`, lancé après la sonde du lendemain de la 6.1 (12 constats, tous sans défaut : aucun faux défaut) et une
+  sonde d'avant (la 0361 appliquée, aucune colonne de la 0362, ni transaction longue ni verrou). Relu en base : les sept
+  colonnes et leurs défauts, les quatre contraintes sous leur nom, la clé étrangère en `on delete set null`, le prédicat
+  exact des deux index partiels, valides. Le vrai code en lecture seule : aucun constat à corriger (7 ms), aucun jalon dû
+  (9 ms). Santé 200, workers sur le commit.
+- **La feuille de route unique du CSM** (Julien, 2026-12-17) : la 6.2, la 6.3 aussitôt, la cartographie des campagnes, le
+  lot 2 de la parité, son lot 3. Le plafond de la clé maison reste à 30 $.
+- **Reste** : la 6.3 (l'e-mail à l'administrateur) : sans elle, aucune correction préparée n'est vue, aucun écran ne listant
+  les mises en ligne proposées. Puis l'essai réel du lot.
+
 ## 2026-12-16 : l'offre Solo EN VENTE partout, lot 3 (`4c85d96a6`, `8347b173d`)
 
 - **Les prix** : créés par Julien dans Stripe (15 € HT par mois, 150 € HT par an), posés par

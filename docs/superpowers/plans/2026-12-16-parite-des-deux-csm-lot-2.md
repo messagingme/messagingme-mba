@@ -104,16 +104,15 @@ importables par `src/`.
   `lireFicheAide(cle, 'fr')` ; inconnue ou mal formée, un refus.
 - `indexDesFiches(): Promise<ReadonlyArray<{ cle: string; titre: string }>>`, dans `src/aide/fiche-disque.ts` : les
   fiches françaises du disque (pas `en/`), titre lu par `lireFicheDuDepot`, gardé pour la vie du processus.
-- Deux jaunes du lot 1 qui vivent ici : `appeler_outil.arguments` prend `{}` par défaut, annoncé dans le schéma ; et
-  `catalogue()` ne garde pas une liste vide.
+- Les deux jaunes du lot 1 sur `appeler_outil.arguments` et `catalogue()` sont passés à la cartographie des campagnes,
+  qui vient avant ce lot (feuille de route du 2026-12-17).
 - `PanneauCsm.tsx` : un libellé pour `chercher_outils`, `lire_outil`, `appeler_outil` (le panneau montre le vrai nom),
   `lire_faq`, `lire_regles`, `lire_fiche`.
 
 - [ ] **Écrire les tests**, qui échouent : pour chaque outil, l'index, une entrée, un refus ; `lire_fiche` des clés
   `../aide`, `Fiche` et 200 caractères refusées sans lire le disque (vigilance 1) ; `lire_faq` de `numero_britannique`
   (au lieu de `numero-britannique`) refusé avec l'index (vigilance 2) ; la liste des outils de séance passe à onze ; la
-  taille des définitions reste sous 120 000 caractères ; la consigne nomme les trois outils ; `appeler_outil` sans
-  `arguments` passe ; un `catalogue()` vide n'est pas gardé.
+  taille des définitions reste sous 120 000 caractères ; la consigne nomme les trois outils.
 - [ ] Écrire, vérifier le vert ; `npx vitest run tests/csm` sans régression ; le lint de la console (`npm run lint` dans
   `web/`).
 

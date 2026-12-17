@@ -65,8 +65,15 @@ Julien des 15 et 16 décembre) : la livraison 6.1, le contrôle sans IA de J+1 e
 0359), est en production depuis le 2026-12-16 (run 49766592493, migration relue en base) ; rien n'est encore envoyé ni
 proposé. Son essai : relire le lendemain les constats écrits en production (la première passe, 10 constats J+7, est
 sans défaut). La 6.2 (la correction préparée par le CSM sans personne, sur la page du oui ; plan
-`docs/superpowers/plans/2026-12-16-csm-lot6-2-correction.md`, migration 0362) est codée et relue, son rouge corrigé : elle
-se déploie en `migration=avant` après la sonde du lendemain de la 6.1. La 6.3 (l'e-mail à l'administrateur) la suit.
+`docs/superpowers/plans/2026-12-16-csm-lot6-2-correction.md`, migration 0362) est en production depuis le 2026-12-17 (run
+50007427500, migration relue en base), après une sonde de la 6.1 sans faux défaut (12 constats, tous sans défaut). La 6.3
+(l'e-mail à l'administrateur et les alertes de la clé maison ; plan `docs/superpowers/plans/2026-12-17-csm-lot6-3-email.md`)
+est en cours : sans elle, aucune correction préparée n'est vue, aucun écran ne listant les mises en ligne proposées.
+
+**La feuille de route unique du CSM** (Julien, 2026-12-17 ; la parité des deux CSM rejoint cette session) : la 6.2, la 6.3,
+la cartographie des campagnes (plan `docs/superpowers/plans/2026-12-17-parite-cartographie-campagnes.md`), le lot 2 de la
+parité (savoirs et méthode), puis son lot 3 (l'offre annoncée). Le plafond de la clé maison reste à 30 $ (même jour) :
+avant une mesure du banc, Julien lit la dépense.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 
