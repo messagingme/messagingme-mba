@@ -6,6 +6,42 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-17 : le CSM de la console prépare les campagnes, leurs audiences et leurs étiquettes, et montre chaque geste (cartographie des campagnes, `c8c0334f7`)
+
+- **Ce qui part** :
+  - **L'univers des cibles.** Le test des cibles tient désormais tout le catalogue des écritures MCP. Chaque écriture est
+    cartographiée, ou sans cible avec sa raison (elle s'ouvre au CSM sans écran), ou à cartographier (fermée au CSM, qui
+    la fait faire). Un outil d'écriture ajouté au catalogue choisit sa table dans le même commit, sinon le test le nomme.
+  - **La famille des campagnes, des segments enregistrés et des étiquettes passe dans la main du CSM** :
+    - `prepare_campaign`, `retry_campaign_recipient` et la reprise mènent à la page du oui, le bouton entouré ;
+    - la pause, la déprogrammation, le lancement et l'archivage mènent à la ligne de la campagne (`/campaigns?id=`) ;
+    - les segments mènent à `/contacts?segment=` ;
+    - les étiquettes mènent à leur ligne de `/tags` (`cleDEtiquette`).
+  - **Ce qui reste le geste de la personne** : les effacements (campagne, segment, étiquette) et l'arrêt d'une campagne
+    (`BOUTONS_DES_EXCLUSIONS`). Le CSM ouvre l'écran et entoure le bouton ; il ne l'appelle jamais.
+  - **Trois jaunes du lot 1** : le défaut d'`arguments`, le `catalogue()` vide, et une borne propre pour `lire_outil`
+    (la fiche de `prepare_campaign` fait près de 30 000 caractères).
+
+  Plan : `docs/superpowers/plans/2026-12-17-parite-cartographie-campagnes.md`.
+- **La relecture** (un relecteur indépendant) : un rouge, corrigé avant de commiter. L'arrêt définitif d'une campagne
+  (`control_campaign`, `stop`) devenait appelable sans clic, alors que la console le protège par une confirmation. Il est
+  refusé au CSM, et son bouton « Arrêter » est entouré. Trois jaunes réglés (un appel refusé n'est plus une écriture au
+  banc, le message du test donne le choix par défaut, deux libellés du panneau), six au backlog (`todo.md`).
+- **Les preuves** : chaque garde vue rouge sans elle. Suite complète, console et e2e verts (392 sur 392 sur un build de
+  production, hors du port 3000).
+- **En production** : commit `c8c0334f7`, sans migration, run 50090692664, CI racine verte sur le commit. Santé 200,
+  workers sur le commit.
+  - La CI de la console du commit, annulée par un push voisin, est relancée.
+  - Celle de la tête était rouge sur un e2e de `/ops` instable, sans rapport avec ce lot : une course dans le test,
+    trouvée et corrigée par la session du tunnel.
+- **Reste** :
+  - **L'essai réel**, sur un espace de test en Pro : une campagne aux cliqueurs des 30 derniers jours, puis « supprime
+    l'étiquette Essai ».
+  - **La mesure au banc**, une seule après le lot 2 (Julien, 2026-12-17). Sa séance « cliqueurs » coûtera plus par
+    construction, puisque le CSM fait lui-même ce qu'il faisait faire : la comparaison est à décider avec Julien avant la
+    mesure.
+  - **`features.md` et la fiche `se-faire-accompagner`** la diront avec le lot 2.
+
 ## 2026-12-17 : le tunnel du numéro accompagné, suivi du lot 1 (moins de texte, l'historique qui reste)
 
 - **Ce qui part** : quatre retours de Julien devant l'écran. Sur l'API aussi, « Souhaitez-vous qu'on vous fournisse un

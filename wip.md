@@ -97,7 +97,9 @@ de Julien (`docs/prive/ESSAIS-REELS.md`, essai 389).
 **La feuille de route unique du CSM** (Julien, 2026-12-17 ; la parité des deux CSM rejoint cette session) : la 6.2, la 6.3,
 la cartographie des campagnes (plan `docs/superpowers/plans/2026-12-17-parite-cartographie-campagnes.md`), le lot 2 de la
 parité (savoirs et méthode), puis son lot 3 (l'offre annoncée). Le plafond de la clé maison reste à 30 $ (même jour) :
-avant une mesure du banc, Julien lit la dépense.
+avant une mesure du banc, Julien lit la dépense. La cartographie des campagnes est en production depuis le 2026-12-17
+(`c8c0334f7`) ; sa mesure au banc se fait avec celle du lot 2, une seule (Julien, même jour), et son essai réel reste à
+faire. Prochain : le lot 2 de la parité.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 
