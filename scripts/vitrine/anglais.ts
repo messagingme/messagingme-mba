@@ -144,6 +144,8 @@ export interface Cible<K extends string> {
   francais: RegExp;
   /** Un dernier passage sur le corps traduit, avant le contrôle des restes : la typographie de la langue. */
   finition?: (corps: string) => string;
+  /** Le français que cette langue cite exprès (un écran de la console encore en français), en plus de `FRANCAIS_VOULU`. */
+  voulu?: readonly string[];
 }
 
 const ENTETE = /<header class="cadre entete">[\s\S]*?<\/header>/;
@@ -197,13 +199,20 @@ export function pageTraduite<K extends string>(html: string, fr: string, entrees
     servies.add(e);
     h = h.split(e.contexte).join(t(e));
   }
+  // Seules les entrées dont le texte est dans la page (aux blancs près) peuvent y servir : les autres ne sont pas essayées.
+  // Sans ce tri, 123 pages portugaises fois 4 500 entrées prenaient plus de cinq minutes (2026-12-17). La page lue est
+  // celle d'après les contextes et AVANT le masquage des scripts : le JSON-LD compte, et un texte qu'un contexte aurait
+  // fait apparaître aussi.
+  const blancs = (s: string): string => s.replace(/\s+/g, ' ');
+  const page = blancs(h);
+  const fragments = entrees.filter((e): e is { fr: string } & EntreeDe<K> => 'fr' in e && (h.includes(e.fr) || page.includes(blancs(e.fr))))
+    .sort((a, b) => b.fr.length - a.fr.length);
   // 2. Les fragments entiers, du plus long au plus court, hors <script> (sauf le JSON-LD), <style> et commentaires
   const morceaux: string[] = [];
   h = h.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, (m) => {
     morceaux.push(m);
     return `\u0001${morceaux.length - 1}\u0001`;
   });
-  const fragments = entrees.filter((e): e is { fr: string } & EntreeDe<K> => 'fr' in e).sort((a, b) => b.fr.length - a.fr.length);
   for (const e of fragments) {
     const avant = h;
     h = h.replace(new RegExp(`(>\\s*)${echapper(e.fr).replace(/ /g, '\\s+')}(\\s*<)`, 'g'), (_, a: string, b: string) => a + t(e) + b);
@@ -271,7 +280,7 @@ export function pageTraduite<K extends string>(html: string, fr: string, entrees
   // Ce qui a encore l'air français dans le corps, avant d'y remettre l'en-tête et le pied
   // La ligne de retour vers messagingme.fr est réécrite par `pageAvecEntete`, dans la langue de la page : hors du contrôle.
   const nu = h.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<!--[\s\S]*?-->|<nav class="cadre retour-site"[\s\S]*?<\/nav>/g, '');
-  const francais = (s: string): boolean => cible.francais.test(FRANCAIS_VOULU.reduce((t, nom) => t.split(nom).join(' '), s.replace(/&[a-z]+;/g, ' ')));
+  const francais = (s: string): boolean => cible.francais.test([...FRANCAIS_VOULU, ...(cible.voulu ?? [])].reduce((t, nom) => t.split(nom).join(' '), s.replace(/&[a-z]+;/g, ' ')));
   const restes = new Set<string>();
   for (const [, t] of nu.matchAll(/>([^<>]+)</g)) {
     const texte = t!.replace(/\s+/g, ' ').trim();

@@ -296,7 +296,9 @@ pied que l'anglais, trois drapeaux (France, Royaume-Uni, Brésil) sur chaque pag
 cookies, la page 404 et les messages du formulaire en portugais. Elles montrent les films et les captures de la vitrine
 anglaise, ouvrent la console en anglais (la console ne parle que français et anglais), gardent les prix en euros, et le
 simulateur de coûts s'ouvre sur le Brésil. Le formulaire de contact et celui du livre blanc reviennent sur leurs pages
-portugaises, et le courriel reçu dit « portugais du Brésil ». L'aide reste en anglais jusqu'à sa traduction.
+portugaises, et le courriel reçu dit « portugais du Brésil ». Le centre d'aide aussi, sous `/pt/ajuda/` (lot B, le
+même jour) : les 60 pages, leur recherche en portugais, les captures et les films anglais ; elles citent les libellés
+anglais de la console, et en français ceux qu'elle affiche encore en français, comme l'aide anglaise.
 
 ## Navigation (trois onglets en haut, barre latérale par onglet)
 

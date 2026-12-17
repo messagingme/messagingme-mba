@@ -14,6 +14,14 @@
   à connaître.
 - **Le bouton « Envoyer à N contacts »** de la console : aucun libellé anglais connu, les pages le citent en français ou
   le décrivent (« o botão de envio »).
+- **L'aide portugaise (lot B)** : la console affiche encore en français l'assistant de campagne (« Quand ? », « Plus
+  tard »), les champs Calendly, la mention « Pièce reçue le … » et les messages du bloc Question (« Choisir »,
+  « Formulaire : ») : l'aide les cite en français, comme l'aide anglaise. « Resume the parcours… » est à moitié traduit
+  dans la console ; l'aide anglaise dit « My dashboards » là où la console affiche « My reports ». Les dates de la
+  console sont à l'heure de Paris ; la page du bloc Condition parle des départements d'outre-mer.
+- **La recherche du menu de l'aide portugaise** ne lit que le titre d'un article (`motsPt` recalcule sur le texte affiché),
+  là où le français et l'anglais lisent aussi son chapeau ; le lien « Perguntas frequentes » du menu ne porte que ces deux
+  mots. Les cartes et la FAQ de l'accueil de l'aide, elles, sont complètes. À reprendre en traduisant les chapeaux.
 
 ## Offre Solo : les jaunes des relectures des lots 2 et 3 (2026-12-16)
 

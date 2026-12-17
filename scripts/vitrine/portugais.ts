@@ -69,9 +69,23 @@ export function motsPt(h: string): string {
   return sortie + h.slice(curseur);
 }
 
+/**
+ * Le français que l'aide portugaise cite EXPRÈS, entre guillemets (2026-12-17) : des écrans de la console encore en
+ * français (l'assistant de campagne), les messages Shopify que l'application écrit en français, les champs Calendly que le
+ * produit remplit en français. L'aide anglaise les cite de même. Avec leurs guillemets, pour ne rien masquer d'autre.
+ */
+export const FRANCAIS_CITE_PT: readonly string[] = [
+  '“Ignorer et terminer la configuration”', '“Le répondeur automatique prend la main”', '“Partir d’un message enregistré”',
+  '“Au fil de l’eau”', '“Quand?”', '“Maintenant”', '“Lancer la campagne”', '“Plus tard”', '“Créer sans envoyer”',
+  '“Créer et programmer”', '“Revenir à un message simple”', '“Quel répondeur?”', '“Répondez STOP pour ne plus recevoir ces messages”',
+  '“Vous avez une question?”', '“à vous”', '“Bonjour à vous”', '“Je lance le test.”', '“Date du RDV (Calendly)”',
+  '“RDV pris (Calendly)”', '“Pièce reçue le …”',
+];
+
 export const PORTUGAIS: Cible<'pt'> = {
   cle: 'pt', jumelles: JUMELLES_PT, repli: JUMELLES, lang: 'pt-BR', locale: 'pt_BR', inLanguage: 'pt-BR', francais: FRANCAIS_PT,
   finition: (h) => motsPt(typographiePt(h)),
+  voulu: FRANCAIS_CITE_PT,
 };
 
 /** Les pages que l'outil traduit en portugais : toutes celles du pilote. */

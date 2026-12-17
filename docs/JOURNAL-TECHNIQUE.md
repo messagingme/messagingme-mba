@@ -6,6 +6,18 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-17 : le centre d'aide en portugais du Brésil, 60 pages (lot B de la vitrine portugaise)
+
+- **Ce qui part** : `/pt/ajuda/`, l'accueil de l'aide avec sa FAQ, le guide du numéro, le dépannage et les 57 fiches
+  publiques, traduits en huit lots (dictionnaires `aide-1` à `aide-8`) ; le menu et le pied portugais y mènent. La
+  recherche de l'aide recalcule ses mots sur le texte traduit (`motsPt`, en comptant les éléments imbriqués). Les pages
+  citent les libellés anglais de la console, et en français, entre guillemets, ce qu'elle affiche encore en français
+  (`FRANCAIS_CITE_PT`), comme l'aide anglaise.
+- **La vitesse** : 123 pages fois 4 500 entrées prenaient plus de cinq minutes ; `pageTraduite` n'essaie plus que les
+  entrées dont le texte est dans la page. Prouvé sans effet : 0 page réécrite en portugais comme en anglais.
+- **La CI du lot A** était rouge sur `plan-methode` (l'essai réel hors de la section « Méthode de livraison ») : corrigé par
+  `cd9255663`. Leçon : avant de pousser, toute la suite unitaire, pas seulement les tests du domaine.
+
 ## 2026-12-17 : la vitrine portugaise du Brésil, les 52 pages commerciales (lot A)
 
 - **Ce qui part** : sous `/pt/`, les mêmes pages commerciales que l'anglais (fonctionnalités, secteurs, intégrations CRM,

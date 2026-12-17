@@ -19,5 +19,9 @@
  {"fr": "puis", "pt": "e depois"},
  {"fr": ", puis", "pt": ", depois"},
  {"contexte": "<meta name=\"description\" content=\"Un budget mensuel en euros hors taxes, pour un numéro payé par carte chez Meta : aucun message facturé qui le dépasserait ne part. Il se pose depuis Claude.\">", "pt": "<meta name=\"description\" content=\"Um orçamento mensal em euros, sem impostos, para um número pago com cartão na Meta: nenhuma mensagem que o ultrapasse é enviada. Definido pelo Claude.\">"},
- {"fr": "Téléchargement", "pt": "Download"}
+ {"fr": "Téléchargement", "pt": "Download"},
+ {"fr": "Un numéro", "pt": "Um número"},
+ {"fr": "à un", "pt": "a um"},
+ {"fr": "bouton", "pt": "botão"},
+ {"fr": "agents", "pt": "agentes"}
 ]

@@ -121,7 +121,7 @@ describe('ce qu’une page portugaise ouvre', () => {
         expect(d!.startsWith('/pt/') && existantes.has(fichier(d!)), `${page} : data-page ${d}`).toBe(true);
       }
       const pied = html.match(/<footer class="pied">[\s\S]*?<\/footer>/)?.[0] ?? '';
-      expect(pied, page).toContain('<a href="/en/help/" hreflang="en">');
+      expect(pied, page).toContain('<a href="/pt/ajuda/">Ajuda</a>');
       expect(pied, page).toContain('<button type="button" class="pied-cookies">Gerenciar cookies</button>');
     }
   });

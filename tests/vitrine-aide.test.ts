@@ -184,14 +184,15 @@ describe('le centre d’aide de la vitrine', () => {
 
   it('chaque page de la vitrine mène au centre d’aide et au blog par « Ressources », au bureau et dans le burger, et à l’aide en pied de page', () => {
     // Le lien « Aide » de l'en-tête est passé dans le menu « Ressources », avec le blog du site principal (2026-10-22).
-    // La vitrine portugaise (sous pt/) mène à l'aide anglaise tant que l'aide n'a pas sa traduction (vitrine-portugais).
-    const pages = pagesHtml().filter((p) => !p.startsWith('pt/'));
+    // La vitrine portugaise (sous pt/) a son centre d'aide depuis le 2026-12-17 (lot B de la vitrine portugaise).
+    const pages = pagesHtml();
     expect(pages.length).toBeGreaterThan(40);
     const blog = 'https://www.messagingme.fr/blog-messaging-me-agence-conversationelle/';
     for (const chemin of pages) {
       const html = lire(chemin);
       // Dans le menu, l'aide s'appelle « Comment utiliser Messaging Me » (2026-12-16) ; le pied de page garde « Aide ».
-      const [adresse, nom, ressources, menuNom] = chemin.startsWith('en/') ? ['/en/help/', 'Help', 'Resources', 'How to use Messaging&nbsp;Me'] : ['/aide/', 'Aide', 'Ressources', 'Comment utiliser Messaging&nbsp;Me'];
+      const [adresse, nom, ressources, menuNom] = chemin.startsWith('en/') ? ['/en/help/', 'Help', 'Resources', 'How to use Messaging&nbsp;Me']
+        : chemin.startsWith('pt/') ? ['/pt/ajuda/', 'Ajuda', 'Recursos', 'Como usar a Messaging&nbsp;Me'] : ['/aide/', 'Aide', 'Ressources', 'Comment utiliser Messaging&nbsp;Me'];
       const entete = html.match(/<header class="cadre entete">[\s\S]*?<\/header>/)?.[0] ?? '';
       const pied = html.match(/<footer class="pied">[\s\S]*?<\/footer>/)?.[0] ?? '';
       // Les menus portent des entrées en cascade, des `details` eux aussi (2026-11-18) : le menu se coupe à SA fermeture,

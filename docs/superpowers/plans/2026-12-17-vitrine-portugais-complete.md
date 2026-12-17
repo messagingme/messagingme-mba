@@ -10,6 +10,7 @@ vidéos, prends les vidéos en anglais ; sinon les clients vont pas comprendre s
   comparatif, opt-in, la doc développeurs (dont les pages « Depuis Claude Code »), Démarrer, la confiance, les outils,
   le contact, le livre blanc, les pages Shopify. Adresses portugaises dans `jumelles-pt.ts`.
 - **Lot B, le centre d'aide (60 pages)** : `/pt/ajuda/`, même mécanique, plus les mots de la recherche (`data-mots`).
+  Livré le même jour, en huit lots de traduction ; le français que l'aide cite exprès (`FRANCAIS_CITE_PT`).
 - Même outil que le pilote : chaque page portugaise est sa jumelle française passée aux dictionnaires de `portugais/`.
   Elle prend les images, les **films** et la bulle de l'anglais, et la console en anglais.
 - Le menu et le pied portugais deviennent complets, comme l'anglais.

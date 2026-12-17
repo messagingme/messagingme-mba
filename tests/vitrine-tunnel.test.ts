@@ -62,7 +62,7 @@ describe('le tunnel du numéro WhatsApp', () => {
     const guide = (['fr', 'en'] as const).map((l) => fichierDe(GUIDE_NUMERO[l]));
     for (const g of guide) expect(lire(g).split('data-guide-numero').length - 1, g).toBe(1);
     // La vitrine portugaise (2026-12-17) le porte sur les jumelles portugaises de ces pages, traduites depuis le français.
-    const portugaises = PAGES.filter((p) => p.langue === 'fr').map((p) => fichierDe(JUMELLES_PT[p.adresse]!));
+    const portugaises = [...PAGES.filter((p) => p.langue === 'fr').map((p) => p.adresse), GUIDE_NUMERO.fr].map((a) => fichierDe(JUMELLES_PT[a]!));
     expect(avec).toEqual([...PAGES.map((p) => fichierDe(p.adresse)), ...guide, ...portugaises].sort());
   });
 
