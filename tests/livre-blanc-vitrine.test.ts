@@ -150,6 +150,13 @@ describe('POST /vitrine/livre-blanc (le formulaire du livre blanc)', () => {
       .toBe(`${VITRINE}/en/white-paper/whatsapp-education/?erreur=champs#formulaire`);
   });
 
+  it('la page portugaise : obrigado et erreurs reviennent sur les pages portugaises', async () => {
+    const { app } = monter();
+    expect((await poster(app, champs({ langue: 'pt' }))).headers.location).toBe(`${VITRINE}/pt/white-paper/whatsapp-educacao/obrigado/`);
+    expect((await poster(app, champs({ langue: 'pt', email: 'non' }))).headers.location)
+      .toBe(`${VITRINE}/pt/white-paper/whatsapp-educacao/?erreur=champs#formulaire`);
+  });
+
   it('le courriel de secours porte tout ce qu’il faut pour saisir le prospect à la main', () => {
     const c = courrielDeSecours({
       prenom: 'Léa', nom: 'Martin', email: 'lea@ecole.fr', etablissement: 'École Horizon', fonction: 'DA',

@@ -15,9 +15,10 @@ import { TEXTES_CARREFOUR } from './cas-textes';
 import { TEXTES_ATTENTE, TEXTES_SECTEURS } from './secteurs-textes';
 import { TEXTES_BOUTIQUES } from './boutique-textes';
 import { SOLUTIONS_CRM } from './hubspot-textes';
+import { JUMELLES_PT } from './jumelles-pt';
 
 export type Langue = 'fr' | 'en';
-/** Les langues de la vitrine : le portugais du Brésil (2026-12-16) n'a que les pages de son pilote, sous /pt/. */
+/** Les langues de la vitrine : le portugais du Brésil (pilote du 2026-12-16, vitrine complète le 2026-12-17), sous /pt/. */
 export type LangueVitrine = Langue | 'pt';
 
 const ORIGINE = 'https://app.messagingme.fr';
@@ -56,15 +57,16 @@ const lienPortugais = (adresse: string): string =>
  * pilote, qui ajoute le drapeau du Brésil à ses langues ; `francaise`, la jumelle française d'une page portugaise.
  */
 export function enteteVitrine(langue: LangueVitrine, adresse: string, jumelle: string, autres: { portugaise?: string; francaise?: string } = {}): string {
-  // Les menus générés (secteurs, intégrations) n'existent qu'en français et en anglais : le gabarit portugais n'en a pas.
-  const l: Langue = langue === 'pt' ? 'en' : langue;
+  // Les menus générés (secteurs, intégrations) : le portugais reprend les lignes françaises, traduites par `MENU_PT`.
+  const secteurs = (r: string): string => (langue === 'pt' ? lignesPt(liensSecteurs('fr', r)) : liensSecteurs(langue, r));
+  const integrations = (r: string): string => (langue === 'pt' ? lignesPt(liensIntegrations('fr', r)) : liensIntegrations(langue, r));
   let entete = ENTETES[langue]
     .replaceAll('{{jumelle}}', () => jumelle)
     .replaceAll('{{jumelle-fr}}', () => autres.francaise ?? '')
-    .replace('{{secteurs}}', () => liensSecteurs(l, '            '))
-    .replace('{{secteurs-burger}}', () => liensSecteurs(l, '              '))
-    .replace('{{integrations}}', () => liensIntegrations(l, '            '))
-    .replace('{{integrations-burger}}', () => liensIntegrations(l, '              '));
+    .replace('{{secteurs}}', () => secteurs('            '))
+    .replace('{{secteurs-burger}}', () => secteurs('              '))
+    .replace('{{integrations}}', () => integrations('            '))
+    .replace('{{integrations-burger}}', () => integrations('              '));
   const { portugaise } = autres;
   if (langue !== 'pt' && portugaise) {
     entete = entete.replace(/(<div class="langues[^"]*" role="group"[^>]*>[\s\S]*?)(\n(\s*)<\/div>)/g,
@@ -126,6 +128,33 @@ export function liensIntegrations(langue: Langue, retrait: string): string {
   });
   const crm = SOLUTIONS_CRM.map((s) => ligne(retrait, s[langue].adresse, s.icone, s[langue].titre, s[langue].menu));
   return [...lignes, ...crm].join('\n');
+}
+
+/**
+ * Les lignes de Secteurs et d'Intégrations en portugais (2026-12-17) : le titre et la phrase de chaque page, par son
+ * adresse française. Un secteur ou une intégration mis en ligne sans sa ligne ici est refusé à la génération.
+ */
+const MENU_PT: Readonly<Record<string, readonly [string, string]>> = {
+  '/solutions/transport-et-mobilites/': ['Transporte e mobilidade', 'Informação aos passageiros no WhatsApp'],
+  '/solutions/enseignement-superieur/': ['Ensino superior', 'A captação de candidatos no WhatsApp'],
+  '/solutions/assurance/': ['Seguros', 'Falar com os segurados no WhatsApp'],
+  '/solutions/voyage-et-tourisme/': ['Viagens e turismo', 'Acompanhar cada viagem no WhatsApp'],
+  '/solutions/saas-et-app-builders/': ['SaaS e app builders', 'O início e todos os casos'],
+  '/solutions/shopify/': ['Lojas Shopify', 'Recuperar carrinhos no WhatsApp'],
+  '/solutions/deep-hubspot-integration/': ['Integração profunda com HubSpot', 'O WhatsApp no centro do seu HubSpot'],
+  '/solutions/salesforce/': ['Salesforce', 'WhatsApp em todo o seu Salesforce'],
+  '/solutions/dynamics-365/': ['Dynamics 365', 'WhatsApp nas suas jornadas do Dynamics'],
+  '/solutions/klaviyo/': ['Klaviyo', 'WhatsApp nos seus flows do Klaviyo'],
+  '/solutions/woocommerce-prestashop/': ['WooCommerce e PrestaShop', 'Pedidos e envios no WhatsApp'],
+};
+
+/** Des lignes de menu françaises, en portugais : l'adresse de la jumelle portugaise, le titre et la phrase de `MENU_PT`. */
+function lignesPt(lignesFr: string): string {
+  return lignesFr.replace(/<a href="([^"]+)">(.*?)<strong>[^<]*<\/strong><small>[^<]*<\/small>/g, (_, fr: string, icone: string) => {
+    const pt = JUMELLES_PT[fr], t = MENU_PT[fr];
+    if (!pt || !t) throw new Error(`${fr} : ligne de menu sans sa version portugaise (MENU_PT, jumelles-pt.ts)`);
+    return `<a href="${pt}">${icone}<strong>${t[0]}</strong><small>${t[1]}</small>`;
+  });
 }
 
 /** L'adresse publique d'une page, depuis son chemin dans `site/` : `contact/index.html` -> `/contact/`. */

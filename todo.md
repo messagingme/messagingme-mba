@@ -1,5 +1,20 @@
 # todo.md : backlog
 
+## 🟡 La vitrine portugaise : ce que la relecture du lot A laisse ouvert (2026-12-17, aucun rouge)
+
+- **Des faits propres à la France, traduits tels quels avec « na França »** : la FAQ du simulateur (qui s'ouvre pourtant sur
+  le Brésil), le comparatif RCS, SMS ou WhatsApp, le tableau de la page Salesforce, les 10 millions d'utilisateurs des
+  chaînes en France (page Canais). Les adapter demande les prix brésiliens du SMS, du RCS et des crédits Salesforce.
+- **Les libellés des écrans de Meta, Shopify et WooCommerce** : cités en anglais (ceux du site anglais), alors qu'un
+  Brésilien les voit en portugais. À relever sur les vrais écrans en pt-BR, puis aligner les dictionnaires.
+- **Le juridique en anglais** : politique de confidentialité, conditions, cookies et mentions légales du site principal ;
+  aucune mention de la LGPD. À traiter avec le juridique avant toute promesse.
+- **Les tests** : celui de la 404 lit une chaîne de `site.js`, pas le comportement ; `lignesPt` (`entete.ts`) refuse la
+  génération des trois langues si un secteur ou une intégration passe en ligne sans sa ligne `MENU_PT` : couplage voulu,
+  à connaître.
+- **Le bouton « Envoyer à N contacts »** de la console : aucun libellé anglais connu, les pages le citent en français ou
+  le décrivent (« o botão de envio »).
+
 ## Offre Solo : les jaunes des relectures des lots 2 et 3 (2026-12-16)
 
 - Les retours `?solo=abandon` et `?descente=programmee` (lien de Claude) ne se disent pas sur la page Offre.

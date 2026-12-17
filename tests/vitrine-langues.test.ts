@@ -137,11 +137,12 @@ describe('les liens et les fichiers', () => {
     }
   });
 
-  it('la 404 porte les deux langues, l’anglaise cachée, et site.js la montre sous /en/', () => {
+  it('la 404 porte ses trois langues, l’anglaise et la portugaise cachées, et site.js montre la bonne sous /en/ et /pt/', () => {
     const page = lire('404.html');
     expect(page.match(/data-langue="fr"/g)).toHaveLength(1);
     expect(page).toMatch(/<div class="cadre" data-langue="en" lang="en" hidden>/);
-    expect(lire('site.js')).toContain("location.pathname.indexOf('/en/') !== 0");
+    expect(page).toMatch(/<div class="cadre" data-langue="pt" lang="pt-BR" hidden>/);
+    expect(lire('site.js')).toContain("location.pathname.indexOf('/en/') === 0 ? 'en' : location.pathname.indexOf('/pt/') === 0 ? 'pt' : ''");
   });
 
   it('aucun tiret long, ni cadratin ni demi-cadratin, dans aucune page', () => {

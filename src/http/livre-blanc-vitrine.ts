@@ -7,7 +7,7 @@ import { e164DepuisSaisie } from '../crm/phone';
 import type { ContactUpsert } from '../crm/import';
 import { texteDe } from '../lib/erreur';
 import { ipIndicative } from '../ops/tentatives';
-import { VITRINE, langueDe, routesDeFormulaire, uneLigne, type Langue } from './contact-vitrine';
+import { VITRINE, langueDe, ligneDeLangue, routesDeFormulaire, uneLigne, type Langue } from './contact-vitrine';
 
 /**
  * Le formulaire du livre blanc « Recruter sur WhatsApp » (vitrine, `site/livre-blanc/whatsapp-education/`). Spec :
@@ -27,6 +27,7 @@ import { VITRINE, langueDe, routesDeFormulaire, uneLigne, type Langue } from './
 export const PAGES_LIVRE_BLANC = {
   fr: { formulaire: '/livre-blanc/whatsapp-education/', merci: '/livre-blanc/whatsapp-education/merci/' },
   en: { formulaire: '/en/white-paper/whatsapp-education/', merci: '/en/white-paper/whatsapp-education/thanks/' },
+  pt: { formulaire: '/pt/white-paper/whatsapp-educacao/', merci: '/pt/white-paper/whatsapp-educacao/obrigado/' },
 } as const satisfies Record<Langue, { formulaire: string; merci: string }>;
 
 /** Le tag sur lequel Julien lance ses scénarios de relance, dans SANDBOX. */
@@ -82,7 +83,7 @@ export function courrielDeSecours(d: DemandeLivreBlanc, langue: Langue): Courrie
       `Fonction : ${d.fonction}`,
       `Mobile : ${d.mobile}`,
       `Recontact sur WhatsApp : ${d.whatsapp === 'oui' ? 'accepté' : 'non'}`,
-      ...(langue === 'en' ? ['Langue : anglais (page anglaise de la vitrine)'] : []),
+      ...ligneDeLangue(langue),
     ].join('\n'),
     repondreA: d.email,
   };

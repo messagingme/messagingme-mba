@@ -1,0 +1,9 @@
+[
+ {"contexte":"<a href=\"https://www.messagingme.fr/politique-de-confidentialite-messaging-me/\">Politique de confidentialité</a>","pt":"<a href=\"https://www.messagingme.fr/en/politique-de-confidentialite-messaging-me/\" hreflang=\"en\">Política de privacidade</a>"},
+ {"contexte":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/contact\" method=\"post\">","pt":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/contact\" method=\"post\">\n      <input type=\"hidden\" name=\"langue\" value=\"pt\">"},
+ {"contexte":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/livre-blanc\" method=\"post\">","pt":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/livre-blanc\" method=\"post\">\n      <input type=\"hidden\" name=\"langue\" value=\"pt\">"},
+ {"contexte":"<a class=\"bouton bouton-plein\" href=\"/livre-blanc/whatsapp-education/livre-blanc-recruter-sur-whatsapp.pdf\" download>","pt":"<a class=\"bouton bouton-plein\" href=\"/livre-blanc/whatsapp-education/white-paper-recruiting-on-whatsapp.pdf\" hreflang=\"en\" download>"},
+ {"contexte":"<a class=\"bouton bouton-vert\" href=\"https://wa.me/33525680250?text=Bonjour%2C%20je%20viens%20du%20livre%20blanc%20Recruter%20sur%20WhatsApp\">","pt":"<a class=\"bouton bouton-vert\" href=\"https://wa.me/33525680250?text=Ol%C3%A1%2C%20li%20o%20white%20paper%20Recruiting%20on%20WhatsApp\">"},
+ {"contexte":"<label for=\"lb-fonction\">Fonction</label>","pt":"<label for=\"lb-fonction\">Cargo</label>"},
+ {"contexte":"data-progression=\"Question {n} sur 9 au plus\" data-max=\"9\" data-fin=\"Votre chemin\"","pt":"data-progression=\"Pergunta {n} de 9, no máximo\" data-max=\"9\" data-fin=\"Seu caminho\""}
+]

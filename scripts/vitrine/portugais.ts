@@ -27,8 +27,51 @@ const SITE = fileURLToPath(new URL('../../site/', import.meta.url));
  */
 export const FRANCAIS_PT = /[èùîûœë]|(?<!\p{L})(?:le|les|des|un|une|du|au|aux|il|ce|ni|ne|sur|faut|vous|votre|vos|pour|avec|sans|dans|chaque|qui|est|sont|et)(?!\p{L})|(?<!\p{L})(?:[ldjnmst]|qu)’/iu;
 
+/**
+ * La typographie portugaise sur le texte resté entre deux balises (2026-12-17) : une phrase coupée par un lien ou un gras
+ * laisse entre ses morceaux l'espace insécable française d'avant « : » ou les guillemets « », qu'aucune entrée ne porte.
+ * Les scripts (dont le JSON-LD) et les attributs n'y passent pas.
+ */
+export const typographiePt = (h: string): string => h.replace(/(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>)|>([^<]*)</g,
+  (_, bloc: string | undefined, t: string | undefined) => (bloc !== undefined ? bloc : `>${t!
+    .replace(/(?:&nbsp;|\u00a0|\u202f)([:;?!])/g, '$1')
+    .replace(/«(?:&nbsp;|\u00a0|\u202f| )?/g, '“')
+    .replace(/(?:&nbsp;|\u00a0|\u202f| )?»/g, '”')}<`));
+
+/**
+ * Les mots de la recherche du centre d'aide (`data-mots`, 2026-12-17) : en français, `aide.ts` les tire du titre, du
+ * chapeau ou de la réponse ; en portugais, ils se recalculent sur le texte que l'élément montre, déjà traduit, avec la
+ * normalisation du filtre de `site.js` (minuscules, sans accents, mots séparés par une espace).
+ */
+export function motsPt(h: string): string {
+  const normaliser = (t: string): string => t.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;|&#\d+;/g, ' ').toLowerCase().normalize('NFD')
+    .replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const ouvrant = /<(a|li|details)\b([^>]*?)\sdata-mots="[^"]*"([^>]*)>/g;
+  let sortie = '';
+  let curseur = 0;
+  for (let m = ouvrant.exec(h); m; m = ouvrant.exec(h)) {
+    const [tout, balise, avant, apres] = m as unknown as [string, string, string, string];
+    const debut = m.index + tout.length;
+    // La fermeture de CET élément : une carte de l'accueil de l'aide (`li`) contient la liste de ses étapes (relecture
+    // du lot A, 2026-12-17) ; on compte les balises du même nom, jamais la première fermeture venue.
+    const balises = new RegExp(`<${balise}\\b|</${balise}>`, 'g');
+    balises.lastIndex = debut;
+    let profondeur = 1;
+    let fin = -1;
+    for (let b = balises.exec(h); b; b = balises.exec(h)) {
+      profondeur += b[0].startsWith('</') ? -1 : 1;
+      if (profondeur === 0) { fin = b.index; break; }
+    }
+    if (fin < 0) continue;
+    sortie += `${h.slice(curseur, m.index)}<${balise}${avant} data-mots="${normaliser(h.slice(debut, fin))}"${apres}>`;
+    curseur = debut;
+  }
+  return sortie + h.slice(curseur);
+}
+
 export const PORTUGAIS: Cible<'pt'> = {
   cle: 'pt', jumelles: JUMELLES_PT, repli: JUMELLES, lang: 'pt-BR', locale: 'pt_BR', inLanguage: 'pt-BR', francais: FRANCAIS_PT,
+  finition: (h) => motsPt(typographiePt(h)),
 };
 
 /** Les pages que l'outil traduit en portugais : toutes celles du pilote. */

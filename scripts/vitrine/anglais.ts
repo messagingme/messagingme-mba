@@ -15,6 +15,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ADRESSES_CLAUDE_FR, jumellesAide } from './aide-pages';
 import { pageAvecEntete } from './entete';
+import { versionnee } from './images';
 import { JUMELLES_PT } from './jumelles-pt';
 
 const ORIGINE = 'https://app.messagingme.fr';
@@ -116,8 +117,11 @@ const hors = (p: string): boolean => ECRITES_A_LA_MAIN.has(p) || p === '/demarre
   || p.startsWith('/aide/') || ADRESSES_CLAUDE_FR.has(p);
 export const GENEREES: readonly string[] = Object.keys(JUMELLES).filter((p) => !hors(p));
 
-/** Les noms qu'une page anglaise garde exprès (un prénom, un client) : le détecteur de français ne les lit pas. */
-export const FRANCAIS_VOULU: readonly string[] = ['Léa', 'Mieux Assuré'];
+/**
+ * Les noms qu'une page traduite garde exprès (un prénom, un client, ce qu'une capture française montre) : le détecteur de
+ * français ne les lit pas.
+ */
+export const FRANCAIS_VOULU: readonly string[] = ['Léa', 'Mieux Assuré', 'Ski et spa', 'Alpe d’Huez'];
 
 /** Une entrée d'un dictionnaire, dans la langue `K` (`en`, `pt`) : un fragment entier, ou un extrait exact. */
 export type EntreeDe<K extends string> = ({ fr: string } | { contexte: string }) & { [k in K]: string };
@@ -138,6 +142,8 @@ export interface Cible<K extends string> {
   inLanguage: string;
   /** Ce qui a encore l'air français dans un texte de cette langue. */
   francais: RegExp;
+  /** Un dernier passage sur le corps traduit, avant le contrôle des restes : la typographie de la langue. */
+  finition?: (corps: string) => string;
 }
 
 const ENTETE = /<header class="cadre entete">[\s\S]*?<\/header>/;
@@ -209,8 +215,11 @@ export function pageTraduite<K extends string>(html: string, fr: string, entrees
     if (!/type="application\/ld\+json"/.test(m)) return m;
     for (const e of fragments) {
       if (!m.includes(`"${e.fr}"`)) continue;
-      servies.add(e);
-      m = m.split(`"${e.fr}"`).join(`"${t(e)}"`);
+      // Une valeur de `@type` (« Question », « Answer ») est un mot de schema.org : elle ne se traduit jamais (le
+      // portugais en avait fait « Pergunta » sur 39 pages jusqu'au 2026-12-17, relecture du lot A).
+      const avant = m;
+      m = m.replace(new RegExp(`("@type":\\s*)?"${echapper(e.fr)}"`, 'g'), (tout, type?: string) => (type ? tout : `"${t(e)}"`));
+      if (m !== avant) servies.add(e);
     }
     return m;
   });
@@ -241,17 +250,23 @@ export function pageTraduite<K extends string>(html: string, fr: string, entrees
   // Une image ou un film qui a sa version anglaise (`<nom>-en.<ext>`, `<nom>-en-9x16.<ext>`, à côté de la française) la
   // prend, sans le `?v=` de la française ; les autres restent français. Un sous-dossier compte aussi (`/img/aide/<fiche>/`,
   // `/img/partage/`) : la page Inbox partagée montre les captures des fiches d'aide, qui ont leur version anglaise.
-  h = h.replace(/\/(films|img)\/([\w/-]+?)(-9x16)?\.(mp4|webp|png|jpg)(\?v=\d+)?(?=["')\s,])/g,
-    (tout, dossier: string, nom: string, vertical: string | undefined, ext: string) => {
+  h = h.replace(/\/(films|img)\/([\w/-]+?)(-9x16)?\.(mp4|webp|png|jpg)(\?v=\w+)?(?=["')\s,])/g,
+    (tout, dossier: string, nom: string, vertical: string | undefined, ext: string, version: string | undefined) => {
       const anglais = `${dossier}/${nom}-en${vertical ?? ''}.${ext}`;
-      return existsSync(SITE + anglais) ? `/${anglais}` : tout;
+      if (!existsSync(SITE + anglais)) return tout;
+      // Une française versionnée par empreinte (`?v=<hex>`, `versionnee`) : l'anglaise garde la sienne, sinon une capture
+      // refaite resterait en cache sur la page traduite. Un `?v=` en chiffres (posé à la main) tombe, comme avant.
+      return version && !/^\?v=\d+$/.test(version) ? versionnee(`/${anglais}`) : `/${anglais}`;
     });
   // La langue que le JSON-LD déclare, pour la page comme pour ses films.
-  h = h.replace(/"inLanguage": "fr-FR"/g, `"inLanguage": "${cible.inLanguage}"`);
+  // Le JSON-LD écrit à la main est parfois compact (`"inLanguage":"fr-FR"`) : l'espace est gardé tel quel.
+  h = h.replace(/"inLanguage":(\s*)"fr-FR"/g, (_, espace: string) => `"inLanguage":${espace}"${cible.inLanguage}"`);
 
   // 4. hreflang, réciproque dans toutes les langues : `pageAvecEntete` y lit les jumelles des drapeaux
   h = h.replace(/<link rel="alternate" hreflang="[^"]*" href="[^"]*">\n?/g, '');
   h = h.replace(/(<link rel="canonical" href="[^"]*">)/, `$1\n${blocHreflang(fr)}`);
+
+  if (cible.finition) h = cible.finition(h);
 
   // Ce qui a encore l'air français dans le corps, avant d'y remettre l'en-tête et le pied
   // La ligne de retour vers messagingme.fr est réécrite par `pageAvecEntete`, dans la langue de la page : hors du contrôle.
@@ -262,7 +277,8 @@ export function pageTraduite<K extends string>(html: string, fr: string, entrees
     const texte = t!.replace(/\s+/g, ' ').trim();
     if (texte && francais(texte)) restes.add(texte);
   }
-  for (const [, v] of nu.matchAll(/\s(?:alt|title|aria-label|placeholder|content)="([^"]*)"/g)) {
+  // `data-progression` et `data-fin` : le compteur du tunnel, que site.js écrit (2026-12-17, resté en français en portugais).
+  for (const [, v] of nu.matchAll(/\s(?:alt|title|aria-label|placeholder|content|data-progression|data-fin)="([^"]*)"/g)) {
     if (/\s/.test(v!) && francais(v!)) restes.add(v!);
   }
 

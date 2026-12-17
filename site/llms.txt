@@ -252,18 +252,6 @@
 
 - [Evolution API, Z-API or the official API (English)](https://app.messagingme.fr/en/evolution-api-z-api/) : connecting WhatsApp through a WhatsApp Web session (Z-API, Evolution API in Baileys mode) or through Meta’s official API (Evolution API in Cloud API mode, Messaging Me): what WhatsApp’s terms say, cost, hosting, with sources.
 
-- [Messaging Me em português (português)](https://app.messagingme.fr/pt/) : a plataforma de WhatsApp na API oficial da Meta, controlada pelo Claude Code, pelo Codex ou por qualquer agente de IA.
-
-- [Preços (português)](https://app.messagingme.fr/pt/precos/) : planos Free, Pro, Business e Enterprise, em euros, e o custo das mensagens da Meta no Brasil.
-
-- [API oficial do WhatsApp (português)](https://app.messagingme.fr/pt/api-oficial-whatsapp/) : conectar, enviar e quanto custa.
-
-- [Evolution API, Z-API ou API oficial (português)](https://app.messagingme.fr/pt/evolution-api-z-api/) : sessão do WhatsApp Web ou API oficial da Meta, com fontes.
-
-- [Chatbot WhatsApp (português)](https://app.messagingme.fr/pt/chatbot-whatsapp/) : bot de cenário ou agente de IA.
-
-- [Servidor MCP (português)](https://app.messagingme.fr/pt/servidor-mcp/) : o que é e como conectar um, com o exemplo do WhatsApp.
-
 ## Outils gratuits
 
 - [Outils WhatsApp gratuits](https://app.messagingme.fr/outils/) : les quatre outils gratuits, sans inscription : lien, QR code, widget et simulateur de coûts ([en anglais](https://app.messagingme.fr/en/tools/)).
@@ -320,3 +308,65 @@
 - [WhatsApp and RCS](https://app.messagingme.fr/en/features/whatsapp-and-rcs/)
 - [Cost control](https://app.messagingme.fr/en/features/cost-control/)
 - [Request a demo](https://app.messagingme.fr/en/contact/)
+
+## Em português
+
+- [Plataforma WhatsApp Business e RCS](https://app.messagingme.fr/pt/) : WhatsApp e RCS, campanhas e atendimento ao cliente em um só console. Você escolhe quem responde, e cada conversa é qualificada para o seu CRM.
+- [Preços: Free, Solo, Pro, Business e mensagens WhatsApp](https://app.messagingme.fr/pt/precos/) : Os preços da Messaging Me: Free gratuito, Solo para controlar sozinho no console, Pro, Business, Enterprise sob consulta, o crédito de IA e o que a Meta cobra.
+- [Desenvolvedores: API, MCP, plugin e SDK](https://app.messagingme.fr/pt/desenvolvedores/) : A documentação da API do WhatsApp, o servidor MCP, o plugin do Claude Code e o SDK TypeScript da Messaging Me, em um só lugar.
+- [API oficial do WhatsApp Business: preço e primeiro envio](https://app.messagingme.fr/pt/api-oficial-whatsapp/) : API oficial do WhatsApp, da Meta: o que é, quanto custa, se existe versão gratuita e seu primeiro envio pela API REST, pelo SDK ou pelo servidor MCP.
+- [Coexistência WhatsApp: manter o app e usar a API](https://app.messagingme.fr/pt/coexistencia-whatsapp/) : Mantenha seu app WhatsApp Business e conecte a API no mesmo número: o que você ganha, o que muda e quando escolher um número dedicado.
+- [Chatbot WhatsApp: bot de cenário ou agente IA](https://app.messagingme.fr/pt/chatbot-whatsapp/) : Criar um chatbot WhatsApp: bot de cenário ou agente de IA, os blocos de um bom bot, como construí-lo no Claude ou no Codex e quanto custa na API oficial.
+- [MCP WhatsApp: a API oficial no Claude](https://app.messagingme.fr/pt/mcp-whatsapp/) : Um servidor MCP na API oficial do WhatsApp: no Claude Code, Codex, ChatGPT ou Cursor, construa seus cenários, agentes de IA e campanhas de WhatsApp.
+- [Servidor MCP: definição e exemplo concreto](https://app.messagingme.fr/pt/servidor-mcp/) : Um servidor MCP dá ferramentas a um assistente de IA (Claude, ChatGPT, Cursor, Codex). Definição, diferença para uma API, local ou remoto, exemplo concreto.
+- [Evolution API, Z-API ou API oficial?](https://app.messagingme.fr/pt/evolution-api-z-api/) : Evolution API e Z-API conectam o WhatsApp por uma sessão do WhatsApp Web ou pela API oficial da Meta. O que muda em cada caminho: risco, custo, hospedagem.
+- [Gerador de link WhatsApp grátis](https://app.messagingme.fr/pt/ferramentas/gerador-de-link-whatsapp/) : Crie grátis seu link do WhatsApp (wa.me), o QR code dele e uma bolha do WhatsApp para o seu site. Sem cadastro, e nada sai do seu navegador.
+- [QR code WhatsApp grátis com seu logo](https://app.messagingme.fr/pt/ferramentas/qr-code-whatsapp/) : Crie grátis o QR code do seu número de WhatsApp, personalizado com seu logo e sua cor, em PNG ou SVG. Sem cadastro.
+- [Campanhas de WhatsApp e RCS com fallback](https://app.messagingme.fr/pt/funcionalidades/whatsapp-e-rcs/) : Não escolha mais entre WhatsApp e RCS: cada cliente recebe a mensagem no seu canal, com fallback no sentido que você quiser e uma única Inbox.
+- [Campanhas e cenários de WhatsApp e RCS](https://app.messagingme.fr/pt/funcionalidades/campanhas-e-cenarios/) : Envie suas campanhas de WhatsApp e RCS e deixe um cenário responder a cada cliente: um código, uma pergunta, um agendamento ou sua equipe.
+- [Canais do WhatsApp para empresas](https://app.messagingme.fr/pt/funcionalidades/canais-whatsapp/) : Publique de graça no seu canal do WhatsApp: um botão abaixo de cada publicação abre uma conversa, e seu cenário responde a cada seguidor.
+- [Análise com IA de conversas WhatsApp e RCS](https://app.messagingme.fr/pt/funcionalidades/conversas-em-acoes/) : Cada conversa de WhatsApp e RCS é analisada e vira uma ação no seu CRM: intenção, urgência, satisfação e tarefa a fazer.
+- [Anúncios Click-to-WhatsApp e custo por lead](https://app.messagingme.fr/pt/funcionalidades/anuncios-click-to-whatsapp/) : Anúncios Click-to-WhatsApp que abrem uma conversa, não uma landing page, controlados do mesmo lugar: o anúncio, o cenário e os resultados.
+- [Custo por lead e custo de campanhas WhatsApp](https://app.messagingme.fr/pt/funcionalidades/controle-de-custos/) : O custo por engajamento de cada campanha de WhatsApp e RCS, o custo por lead (CPL) de cada anúncio Click-to-WhatsApp e o custo da IA.
+- [Inbox compartilhada: WhatsApp, RCS e e-mail](https://app.messagingme.fr/pt/funcionalidades/inbox-compartilhada/) : Uma Inbox compartilhada para toda a equipe: WhatsApp, RCS e e-mail no mesmo lugar, cada conversa com a pessoa certa e sincronizada com seu CRM.
+- [Soluções de WhatsApp por setor e por uso](https://app.messagingme.fr/pt/solucoes/) : WhatsApp para seguros, ensino superior, transporte, turismo, lojas Shopify e SaaS: casos de clientes e casos de uso.
+- [WhatsApp para SaaS e app builders](https://app.messagingme.fr/pt/solucoes/saas-e-app-builders/) : Conecte o WhatsApp ao seu app ou SaaS pelo Claude Code, em uma sessão: os primeiros passos e depois cada caso de uso com seu vídeo e seu código.
+- [WhatsApp para transporte e mobilidade](https://app.messagingme.fr/pt/solucoes/transporte-e-mobilidade/) : Canais do WhatsApp, atendimento com IA, horários e itinerários: informe seus passageiros e acompanhe cada trajeto. O caso Keolis.
+- [WhatsApp para o ensino superior](https://app.messagingme.fr/pt/solucoes/ensino-superior/) : Campanhas de WhatsApp, respostas com IA e acompanhamento dos candidatos: acelere sua captação, do interesse à candidatura. Os casos NEOMA, EDH e EDHEC.
+- [WhatsApp para seguros](https://app.messagingme.fr/pt/solucoes/seguros/) : Campanhas de WhatsApp, respostas com IA e transferência para a sua rede: fique mais perto dos seus segurados. Os casos Gan Prévoyance, Groupama e Mieux Assuré.
+- [WhatsApp para viagens e turismo](https://app.messagingme.fr/pt/solucoes/viagens-e-turismo/) : Reserva, preparação da chegada e serviços durante a estadia: mantenha o contato com seus viajantes pelo WhatsApp. O caso Odalys.
+- [Lojas Shopify: aumente suas vendas no WhatsApp](https://app.messagingme.fr/pt/solucoes/lojas-shopify/) : Sua loja Shopify no WhatsApp: lembrete de carrinho, confirmação e rastreamento de pedidos, agente de IA no seu catálogo. Free por 0 €, Pro por 49 € por mês.
+- [Integração WhatsApp e HubSpot, a mais profunda](https://app.messagingme.fr/pt/solucoes/integracao-hubspot/) : Cada conversa do WhatsApp chega analisada ao HubSpot e vira uma ação. Suas campanhas partem das suas listas, e você responde sem sair do HubSpot.
+- [WhatsApp para Salesforce: Marketing, Sales e Service Cloud](https://app.messagingme.fr/pt/solucoes/salesforce/) : Marketing, vendas, atendimento ao cliente: cada conversa do WhatsApp chega analisada ao Salesforce e vira uma ação. Sem licença extra por atendente.
+- [WhatsApp para Dynamics 365: jornadas e registro do contato](https://app.messagingme.fr/pt/solucoes/dynamics-365/) : WhatsApp nas suas jornadas do Customer Insights - Journeys: os campos do Dynamics preenchem a mensagem, e cada resposta volta para o registro.
+- [WhatsApp para Klaviyo: flows, segmentos e eventos](https://app.messagingme.fr/pt/solucoes/klaviyo/) : Seus flows do Klaviyo enviam mensagens de WhatsApp, seus segmentos viram campanhas, e cada resposta volta para o perfil.
+- [WhatsApp para WooCommerce e PrestaShop](https://app.messagingme.fr/pt/solucoes/woocommerce-prestashop/) : Conecte o WooCommerce ao WhatsApp, e o PrestaShop em breve: confirmação de pedido, aviso de envio e histórico de compras, na API oficial da Meta.
+- [Lembretes de agendamento no WhatsApp](https://app.messagingme.fr/pt/casos-de-uso/lembretes-de-agendamento/) : Na véspera de cada agendamento, um lembrete no WhatsApp com dois botões: o cliente confirma ou remarca, e sua agenda se atualiza. Conectado pelo Claude Code.
+- [Notificações de pedido no WhatsApp](https://app.messagingme.fr/pt/casos-de-uso/notificacoes-de-pedido/) : Quando um pedido sai, o cliente recebe o rastreamento no WhatsApp, e o seu admin mostra quando ele leu. Se ele responder, o agente de IA assume a conversa.
+- [Agendamento no WhatsApp](https://app.messagingme.fr/pt/casos-de-uso/agendamento/) : O cliente pede um agendamento pelo WhatsApp: o agente de IA anota o motivo e a cidade, seu app propõe três horários e faz a reserva.
+- [Boas-vindas aos usuários no WhatsApp](https://app.messagingme.fr/pt/casos-de-uso/onboarding-e-ativacao-saas/) : No cadastro, a mensagem de boas-vindas sai pelo WhatsApp, com um botão para o primeiro uso do seu produto. Só para quem marcou a caixa.
+- [Recuperação de pagamento no WhatsApp](https://app.messagingme.fr/pt/casos-de-uso/recuperacao-de-pagamento/) : Quando o Stripe avisa de um pagamento com falha, o usuário recebe no WhatsApp o link para atualizar o cartão, antes de perder o acesso.
+- [Suporte com IA e humano no WhatsApp](https://app.messagingme.fr/pt/casos-de-uso/suporte-ia-e-atendimento-humano/) : Um agente de IA que faz o suporte ao cliente no WhatsApp com a sua documentação e passa a conversa para a sua equipe: configurado pelo Claude Code.
+- [Botão do WhatsApp no seu site](https://app.messagingme.fr/pt/casos-de-uso/botao-whatsapp-site-lovable/) : Um botão do WhatsApp no seu site, feito no Lovable ou não, e um agente de IA que responde com o seu conteúdo: instalados pelo Claude Code, em uma frase.
+- [Começar: seu número do WhatsApp em poucas perguntas](https://app.messagingme.fr/pt/comecar/) : Free ou Pro, quem paga a Meta, conta Meta Business, app WhatsApp Business, número: algumas perguntas e o pedido para colar no Claude Code.
+- [Integrações: Salesforce, Dynamics, HubSpot, Shopify](https://app.messagingme.fr/pt/integracoes/) : A Messaging Me se instala no Salesforce, no Dynamics 365 e no HubSpot, se conecta ao Shopify, ao Claude Code e ao Codex, e ao resto pela API e pelos webhooks.
+- [WhatsApp no seu app, controlado pela sua IA](https://app.messagingme.fr/pt/buildwithyourai/) : Conecte o WhatsApp ao seu app pelo Claude Code ou pelo Codex, e depois controle cenários e campanhas pelo ChatGPT, Claude, Mistral ou Perplexity.
+- [Crie sua conta Meta Business para o WhatsApp](https://app.messagingme.fr/pt/desenvolvedores/conta-meta-business/) : Sua conta Meta Business, passo a passo: gratuita, criada na janela da Meta se você não tiver uma. Nada para criar conosco, número fornecido se precisar.
+- [Instalar o plugin e conectar seu espaço](https://app.messagingme.fr/pt/desenvolvedores/instalar-o-plugin/) : Dois comandos, uma autorização, e o Claude Code ou o Codex controla o seu WhatsApp. O espaço é criado na autorização, com o Google ou com o seu e-mail.
+- [Conectar seu número do WhatsApp pelo Claude](https://app.messagingme.fr/pt/desenvolvedores/conectar-seu-numero/) : O Claude passa o link da janela da Meta, acompanha a conexão enquanto você a faz e avisa quando o número está pronto.
+- [Conectar sua loja Shopify pelo Claude](https://app.messagingme.fr/pt/desenvolvedores/conectar-sua-loja-shopify/) : Confirmação, envio, lembrete de carrinho: o Claude cria o app na sua conta Shopify e faz a conexão. Você só precisa clicar em “Instalar”. Plano Free.
+- [Responder a um cliente pelo Claude](https://app.messagingme.fr/pt/desenvolvedores/responder-a-uma-conversa/) : O Claude lê suas conversas, diz se a janela de 24 horas está aberta e responde por você quando você pede.
+- [Preparar e lançar uma campanha pelo Claude](https://app.messagingme.fr/pt/desenvolvedores/preparar-uma-campanha/) : Diga para quem escrever e o que enviar: o Claude prepara um rascunho e mostra o resumo; nada é enviado antes do seu clique no console.
+- [Limitar o que a Meta cobra de você por mês](https://app.messagingme.fr/pt/desenvolvedores/orcamento-de-mensagens-whatsapp/) : Um orçamento mensal em euros, sem impostos, para um número pago com cartão na Meta: nenhuma mensagem que o ultrapasse é enviada. Definido pelo Claude.
+- [Contato e demonstração do WhatsApp Business](https://app.messagingme.fr/pt/contato/) : Uma demonstração, uma dúvida sobre WhatsApp ou RCS, um orçamento: escreva para a equipe da Messaging Me, e respondemos por e-mail.
+- [White paper: captar alunos pelo WhatsApp](https://app.messagingme.fr/pt/white-paper/whatsapp-educacao/) : O white paper gratuito para escolas, em inglês: entender o WhatsApp, o objetivo de cada conversa, Click-to-WhatsApp, CRM, follow-up, IA e depois humano.
+- [Central de confiança: segurança, GDPR, AI Act](https://app.messagingme.fr/pt/confianca/) : Como a Messaging Me protege suas conversas de WhatsApp: hospedagem na UE, criptografia, certificações dos nossos fornecedores, GDPR e AI Act.
+- [O GDPR, em detalhe: Central de confiança](https://app.messagingme.fr/pt/confianca/gdpr/) : Os papéis, a hospedagem e as transferências, os prazos de retenção, o consentimento e o STOP, os direitos dos titulares: o GDPR na Messaging Me.
+- [O AI Act, em detalhe: Central de confiança](https://app.messagingme.fr/pt/confianca/ai-act/) : O agente de IA da Messaging Me diante do AI Act: os papéis, a transparência, a supervisão humana, as salvaguardas e os caminhos até os modelos.
+- [Nossos suboperadores: Central de confiança](https://app.messagingme.fr/pt/confianca/suboperadores/) : A lista datada dos suboperadores da Messaging Me: a função, o país e a garantia de transferência de cada um.
+- [Guias de WhatsApp, RCS e integrações](https://app.messagingme.fr/pt/guias/) : Conecte o WhatsApp ao Salesforce, ao HubSpot ou ao seu aplicativo, e entenda tudo sobre WhatsApp, RCS, SMS, opt-in e coexistência.
+- [RCS, SMS ou WhatsApp: o comparativo](https://app.messagingme.fr/pt/comparativo-rcs-sms-whatsapp/) : Formatos, alcance, preço e consentimento: RCS, SMS e WhatsApp comparados para suas mensagens na França, e como enviar por WhatsApp e RCS com fallback.
+- [Opt-in no WhatsApp: coletar e comprovar o consentimento](https://app.messagingme.fr/pt/opt-in-whatsapp/) : Onde coletar o opt-in do WhatsApp, como redigi-lo, o que escrever na primeira mensagem e como comprovar o consentimento e respeitar o STOP.
+- [Ferramentas de WhatsApp grátis, sem cadastro](https://app.messagingme.fr/pt/ferramentas/) : Crie um link do WhatsApp, um QR code ou um botão para o seu site, e estime o que a Meta cobra: grátis, sem cadastro.
+- [Widget do WhatsApp grátis para o seu site](https://app.messagingme.fr/pt/ferramentas/widget-whatsapp/) : Um widget do WhatsApp grátis para o seu site: um botão para colar, sem script, que abre a conversa com uma mensagem já escrita. WordPress, Shopify, Wix.
+- [Calculadora de custos do WhatsApp Business](https://app.messagingme.fr/pt/ferramentas/calculadora-de-custos-whatsapp/) : Quanto custam suas mensagens de WhatsApp? Escolha o país e o volume por categoria: a calculadora mostra o que a Meta cobra por mês.

@@ -108,6 +108,13 @@ describe('POST /vitrine/contact (formulaire de la vitrine)', () => {
       erreur.mockRestore();
     });
 
+    it('la page portugaise (`langue=pt`, site/pt/contato/) : obrigado en portugais, refus sur sa page, et le courriel dit la langue', async () => {
+      const { app, envois } = monter();
+      expect((await poster(app, champs({ langue: 'pt' }))).headers.location).toBe(`${VITRINE}/pt/contato/obrigado/`);
+      expect(envois[0]!.texte).toContain('Langue : portugais du Brésil');
+      expect((await poster(app, champs({ langue: 'pt', email: 'non' }))).headers.location).toBe(`${VITRINE}/pt/contato/?erreur=champs#formulaire`);
+    });
+
     it('une valeur hostile sur un formulaire refusé renvoie au formulaire français', async () => {
       const { app } = monter();
       const res = await poster(app, champs({ langue: 'https://ailleurs.example', email: 'non' }));

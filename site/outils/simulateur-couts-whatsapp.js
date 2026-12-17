@@ -103,7 +103,8 @@
       o.value = p.code; o.textContent = p.nom;
       champPays.insertBefore(o, autre);
     });
-    champPays.value = 'FR';
+    // La page portugaise (2026-12-17) s'ouvre sur le Brésil, les autres sur la France.
+    champPays.value = /^pt/i.test(langue) ? 'BR' : 'FR';
   }
 
   fetch('/outils/grille-whatsapp.json').then(function (r) { return r.json(); }).then(function (g) {

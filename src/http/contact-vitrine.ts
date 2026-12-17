@@ -25,19 +25,28 @@ export interface ContactVitrineDeps {
 export const VITRINE = 'https://app.messagingme.fr';
 
 /**
- * Les pages où renvoyer, par langue de la page qui a posté (`site/contact/`, `site/en/contact/`). Le champ caché
+ * Les pages où renvoyer, par langue de la page qui a posté (`site/contact/`, `site/en/contact/`, et depuis le
+ * 2026-12-17 `site/pt/contato/`). Le champ caché
  * `langue` ne CHOISIT qu'entre ces chemins écrits ici : il n'en compose aucun. Toute autre valeur, ou son absence,
  * renvoie en français, comme avant que la vitrine ait une version anglaise.
  */
 export const PAGES = {
   fr: { formulaire: '/contact/', merci: '/contact/merci/' },
   en: { formulaire: '/en/contact/', merci: '/en/contact/thanks/' },
+  pt: { formulaire: '/pt/contato/', merci: '/pt/contato/obrigado/' },
 } as const;
 export type Langue = keyof typeof PAGES;
 
-/** Lu à part de la demande : un formulaire anglais refusé doit revenir sur la page anglaise, avec son erreur. */
-const LangueDuFormulaire = z.object({ langue: z.literal('en') });
-export const langueDe = (corps: unknown): Langue => (LangueDuFormulaire.safeParse(corps).success ? 'en' : 'fr');
+/** Lu à part de la demande : un formulaire anglais ou portugais refusé doit revenir sur sa page, avec son erreur. */
+const LangueDuFormulaire = z.object({ langue: z.enum(['en', 'pt']) });
+export const langueDe = (corps: unknown): Langue => {
+  const lu = LangueDuFormulaire.safeParse(corps);
+  return lu.success ? lu.data.langue : 'fr';
+};
+
+/** La ligne du courriel qui dit la langue du visiteur, pour lui répondre dans la sienne ; rien pour le français. */
+export const ligneDeLangue = (langue: Langue): string[] => (langue === 'en' ? ['Langue : anglais (page anglaise de la vitrine)']
+  : langue === 'pt' ? ['Langue : portugais du Brésil (page portugaise de la vitrine)'] : []);
 
 /** Un champ d'une ligne : les retours à la ligne et les blancs répétés deviennent une espace (il finit dans un sujet). */
 export const uneLigne = (s: string): string => s.replace(/\s+/g, ' ').trim();
@@ -84,8 +93,8 @@ export function courrielDeContact(d: DemandeContact, langue: Langue = 'fr'): { s
       `Société : ${d.societe || 'non renseignée'}`,
       `E-mail : ${d.email} (saisi par le visiteur, non vérifié)`,
       `Téléphone : ${d.telephone || 'non renseigné'}`,
-      // Pour répondre dans sa langue : la page anglaise est la seule à le dire.
-      ...(langue === 'en' ? ['Langue : anglais (page anglaise de la vitrine)'] : []),
+      // Pour répondre dans sa langue : les pages anglaise et portugaise le disent.
+      ...ligneDeLangue(langue),
       '',
       d.message,
     ].join('\n'),

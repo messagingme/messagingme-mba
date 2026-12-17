@@ -1,6 +1,7 @@
 // scripts/vitrine/jumelles-pt.ts
-// Les pages du pilote portugais du Brésil (2026-12-16, plan docs/superpowers/plans/2026-12-16-vitrine-portugais.md) :
-// chaque page française et sa jumelle portugaise, sous /pt/. Un module à part, que lisent l'outil anglais (pour le bloc
+// Les pages portugaises du Brésil (pilote du 2026-12-16, plan docs/superpowers/plans/2026-12-16-vitrine-portugais.md, puis
+// la vitrine complète, plan 2026-12-17-vitrine-portugais-complete.md) : chaque page française et sa jumelle portugaise,
+// sous /pt/. Un module à part, que lisent l'outil anglais (pour le bloc
 // hreflang de la jumelle anglaise) et l'outil portugais.
 
 export const JUMELLES_PT: Readonly<Record<string, string>> = {
@@ -15,4 +16,58 @@ export const JUMELLES_PT: Readonly<Record<string, string>> = {
   '/evolution-api-z-api/': '/pt/evolution-api-z-api/',
   '/outils/lien-whatsapp/': '/pt/ferramentas/gerador-de-link-whatsapp/',
   '/outils/qr-code-whatsapp/': '/pt/ferramentas/qr-code-whatsapp/',
+  // La vitrine complète (2026-12-17, Julien : « il faut qu'on ait le site vitrine similaire en portugais ») : les
+  // fonctionnalités, les solutions, les cas d'usage, la doc développeurs, la confiance, les outils, le contact.
+  '/fonctionnalites/whatsapp-et-rcs/': '/pt/funcionalidades/whatsapp-e-rcs/',
+  '/fonctionnalites/campagnes-et-scenarios/': '/pt/funcionalidades/campanhas-e-cenarios/',
+  '/fonctionnalites/chaines-whatsapp/': '/pt/funcionalidades/canais-whatsapp/',
+  '/fonctionnalites/conversations-en-actions/': '/pt/funcionalidades/conversas-em-acoes/',
+  '/fonctionnalites/publicites-click-to-whatsapp/': '/pt/funcionalidades/anuncios-click-to-whatsapp/',
+  '/fonctionnalites/pilotage-des-couts/': '/pt/funcionalidades/controle-de-custos/',
+  '/fonctionnalites/inbox-partagee/': '/pt/funcionalidades/inbox-compartilhada/',
+  '/solutions/': '/pt/solucoes/',
+  '/solutions/saas-et-app-builders/': '/pt/solucoes/saas-e-app-builders/',
+  '/solutions/transport-et-mobilites/': '/pt/solucoes/transporte-e-mobilidade/',
+  '/solutions/enseignement-superieur/': '/pt/solucoes/ensino-superior/',
+  '/solutions/assurance/': '/pt/solucoes/seguros/',
+  '/solutions/voyage-et-tourisme/': '/pt/solucoes/viagens-e-turismo/',
+  '/solutions/shopify/': '/pt/solucoes/lojas-shopify/',
+  '/solutions/deep-hubspot-integration/': '/pt/solucoes/integracao-hubspot/',
+  '/solutions/salesforce/': '/pt/solucoes/salesforce/',
+  '/solutions/dynamics-365/': '/pt/solucoes/dynamics-365/',
+  '/solutions/klaviyo/': '/pt/solucoes/klaviyo/',
+  '/solutions/woocommerce-prestashop/': '/pt/solucoes/woocommerce-prestashop/',
+  '/cas-d-usage/rappels-rendez-vous/': '/pt/casos-de-uso/lembretes-de-agendamento/',
+  '/cas-d-usage/notifications-de-commande/': '/pt/casos-de-uso/notificacoes-de-pedido/',
+  '/cas-d-usage/prise-de-rendez-vous/': '/pt/casos-de-uso/agendamento/',
+  '/cas-d-usage/accueil-activation-saas/': '/pt/casos-de-uso/onboarding-e-ativacao-saas/',
+  '/cas-d-usage/relance-paiement-echoue/': '/pt/casos-de-uso/recuperacao-de-pagamento/',
+  '/cas-d-usage/support-ia-relais-humain/': '/pt/casos-de-uso/suporte-ia-e-atendimento-humano/',
+  '/cas-d-usage/bulle-whatsapp-site-lovable/': '/pt/casos-de-uso/botao-whatsapp-site-lovable/',
+  '/demarrer/': '/pt/comecar/',
+  '/integrations/': '/pt/integracoes/',
+  '/buildwithyourai/': '/pt/buildwithyourai/',
+  '/developpeurs/compte-meta-business/': '/pt/desenvolvedores/conta-meta-business/',
+  '/developpeurs/installer-le-plugin/': '/pt/desenvolvedores/instalar-o-plugin/',
+  '/developpeurs/connecter-son-numero/': '/pt/desenvolvedores/conectar-seu-numero/',
+  '/developpeurs/brancher-sa-boutique-shopify/': '/pt/desenvolvedores/conectar-sua-loja-shopify/',
+  '/developpeurs/repondre-a-une-conversation/': '/pt/desenvolvedores/responder-a-uma-conversa/',
+  '/developpeurs/preparer-une-campagne/': '/pt/desenvolvedores/preparar-uma-campanha/',
+  '/developpeurs/budget-des-messages-whatsapp/': '/pt/desenvolvedores/orcamento-de-mensagens-whatsapp/',
+  '/contact/': '/pt/contato/',
+  '/contact/merci/': '/pt/contato/obrigado/',
+  '/livre-blanc/whatsapp-education/': '/pt/white-paper/whatsapp-educacao/',
+  '/livre-blanc/whatsapp-education/merci/': '/pt/white-paper/whatsapp-educacao/obrigado/',
+  '/shopify/installe/': '/pt/shopify/instalado/',
+  '/shopify/console/': '/pt/shopify/console/',
+  '/confiance/': '/pt/confianca/',
+  '/confiance/rgpd/': '/pt/confianca/gdpr/',
+  '/confiance/ia/': '/pt/confianca/ai-act/',
+  '/confiance/sous-traitants/': '/pt/confianca/suboperadores/',
+  '/guides/': '/pt/guias/',
+  '/comparatif-rcs-sms-whatsapp/': '/pt/comparativo-rcs-sms-whatsapp/',
+  '/opt-in-whatsapp/': '/pt/opt-in-whatsapp/',
+  '/outils/': '/pt/ferramentas/',
+  '/outils/widget-whatsapp/': '/pt/ferramentas/widget-whatsapp/',
+  '/outils/simulateur-couts-whatsapp/': '/pt/ferramentas/calculadora-de-custos-whatsapp/',
 };

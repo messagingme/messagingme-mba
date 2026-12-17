@@ -8,6 +8,7 @@ import { MAGASINS, PRIX_NUMERO_AFFICHE_HT_CENTIMES, TEXTES_TUNNEL, demandeDe, ty
 import { DEMARRER, TEXTES_DEMARRER, profondeurTunnel } from '../scripts/vitrine/tunnel';
 import { TEXTES_CARREFOUR, type Langue } from '../scripts/vitrine/cas-textes';
 import { JUMELLES } from '../scripts/vitrine/anglais';
+import { JUMELLES_PT } from '../scripts/vitrine/jumelles-pt';
 import { ENTREES } from '../web/lib/registre-vitrine';
 import { fichierDe } from '../scripts/vitrine/cas';
 import { AUTORISATION_CODEX, COMMANDES_CODEX, COMMANDES_PLUGIN, DEPOT_PLUGIN, SERVEUR_PLUGIN_MCP } from '../web/lib/demarrer';
@@ -60,7 +61,9 @@ describe('le tunnel du numéro WhatsApp', () => {
     // Le guide du centre d'aide (lot 4a) le porte aussi, à partir de « Qui paie vos messages à Meta ? », dans ses deux langues.
     const guide = (['fr', 'en'] as const).map((l) => fichierDe(GUIDE_NUMERO[l]));
     for (const g of guide) expect(lire(g).split('data-guide-numero').length - 1, g).toBe(1);
-    expect(avec).toEqual([...PAGES.map((p) => fichierDe(p.adresse)), ...guide].sort());
+    // La vitrine portugaise (2026-12-17) le porte sur les jumelles portugaises de ces pages, traduites depuis le français.
+    const portugaises = PAGES.filter((p) => p.langue === 'fr').map((p) => fichierDe(JUMELLES_PT[p.adresse]!));
+    expect(avec).toEqual([...PAGES.map((p) => fichierDe(p.adresse)), ...guide, ...portugaises].sort());
   });
 
   it('est un arbre : chaque réponse mène quelque part, tout se rejoint, rien ne boucle, et les deux langues ont le même', () => {
@@ -550,8 +553,8 @@ describe('le tunnel du numéro WhatsApp', () => {
   it('🔴 l’en-tête de chaque page mène à « Démarrer », et les offres de la page Tarifs ouvrent le tunnel, l’offre choisie', () => {
     for (const p of pagesHtml().filter((x) => lire(x).includes('<header class="cadre entete">'))) {
       const entete = lire(p).match(/<header class="cadre entete">[\s\S]*?<\/header>/)![0];
-      // Le pilote portugais (sous pt/) n'a pas de tunnel à lui : il mène au tunnel anglais, comme la console qu'il ouvre.
-      const adresse = p.startsWith('en/') || p.startsWith('pt/') ? DEMARRER.en : DEMARRER.fr;
+      // La vitrine portugaise (sous pt/) a son tunnel depuis le 2026-12-17 : la jumelle de /demarrer/.
+      const adresse = p.startsWith('en/') ? DEMARRER.en : p.startsWith('pt/') ? JUMELLES_PT[DEMARRER.fr] : DEMARRER.fr;
       // Une fois dans la barre du téléphone, une fois à droite sur le bureau.
       expect(entete.split(`href="${adresse}"`).length - 1, p).toBe(2);
     }

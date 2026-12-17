@@ -18,6 +18,7 @@ import { ICONES_FAMILLES } from '../plugin/construire';
 import { offreDeLaCarte } from './offres-outils';
 import { TEXTES_ATTENTE, TEXTES_SECTEURS, type LogoClient, type TexteSecteur, type UsageSecteur } from './secteurs-textes';
 import { pageAvecEntete } from './entete';
+import { JUMELLES_PT } from './jumelles-pt';
 import { LOGOS_ASSISTANTS, type LogoAssistant } from './logos-assistants';
 import { pagesBoutiques } from './boutique';
 import { TEXTES_BOUTIQUES } from './boutique-textes';
@@ -73,7 +74,10 @@ export function page(langue: Langue, tete: Tete, main: string, commentaire: stri
   rempl(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${attribut(tete.description)}">${tete.noindex ? '\n<meta name="robots" content="noindex">' : ''}`, 'description');
   rempl(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${ORIGINE}${tete.adresse}">`, 'canonical');
   rempl(/<link rel="alternate" hreflang="fr" href="[^"]*">/, `<link rel="alternate" hreflang="fr" href="${ORIGINE}${aFr}">`, 'hreflang fr');
-  rempl(/<link rel="alternate" hreflang="en" href="[^"]*">/, `<link rel="alternate" hreflang="en" href="${ORIGINE}${aEn}">`, 'hreflang en');
+  // La jumelle portugaise (2026-12-17), entre l'anglaise et x-default comme `blocHreflang` : jamais celle du gabarit.
+  s = s.replace(/<link rel="alternate" hreflang="pt-BR" href="[^"]*">\n/, '');
+  const aPt = JUMELLES_PT[aFr];
+  rempl(/<link rel="alternate" hreflang="en" href="[^"]*">/, `<link rel="alternate" hreflang="en" href="${ORIGINE}${aEn}">${aPt ? `\n<link rel="alternate" hreflang="pt-BR" href="${ORIGINE}${aPt}">` : ''}`, 'hreflang en');
   rempl(/<link rel="alternate" hreflang="x-default" href="[^"]*">/, `<link rel="alternate" hreflang="x-default" href="${ORIGINE}${aFr}">`, 'x-default');
   rempl(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${ORIGINE}${tete.adresse}">`, 'og:url');
   rempl(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${attribut(tete.titre)}">`, 'og:title');

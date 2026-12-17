@@ -287,12 +287,16 @@ explique et aide à choisir ; le pas-à-pas reste dans la fiche d'aide, vers laq
 sous la documentation développeurs, la page « API WhatsApp Business » (`/api-whatsapp-business/`) : l'API officielle,
 ses trois branchements, ce que coûtent l'abonnement et les messages. Chaque page a sa jumelle anglaise.
 
-✅ **La vitrine a un pilote en portugais du Brésil** (2026-12-16, plan `docs/superpowers/plans/2026-12-16-vitrine-portugais.md`) :
-onze pages sous `/pt/`, générées depuis le français comme l'anglais (`npm run vitrine:portugais`) : l'accueil, les prix,
-les développeurs, l'API oficial, la coexistência, le chatbot, le MCP WhatsApp, le servidor MCP, le comparatif Evolution
-API, le gerador de link et le QR code. Un menu réduit à ces pages, trois drapeaux (France, Royaume-Uni, Brésil) sur ces
-pages et leurs jumelles, la bannière des cookies en portugais. Elles ouvrent la console, le démarrage et l'aide en
-anglais (la console ne parle que français et anglais), gardent les prix en euros et donnent les prix Meta du Brésil.
+✅ **La vitrine parle portugais du Brésil** (pilote du 2026-12-16, vitrine commerciale complète le 2026-12-17, plans
+`docs/superpowers/plans/2026-12-16-vitrine-portugais.md` et `2026-12-17-vitrine-portugais-complete.md`) : sous `/pt/`, les
+mêmes pages commerciales que l'anglais (accueil, prix, les sept fonctionnalités, les secteurs et les intégrations CRM,
+les cas d'usage, « Com a sua IA » et la doc développeurs, Começar, la Central de confiança, les outils gratuits, les
+guides, le contact et le livre blanc), générées depuis le français (`npm run vitrine:portugais`). Le même menu et le même
+pied que l'anglais, trois drapeaux (France, Royaume-Uni, Brésil) sur chaque page et ses jumelles, la bannière des
+cookies, la page 404 et les messages du formulaire en portugais. Elles montrent les films et les captures de la vitrine
+anglaise, ouvrent la console en anglais (la console ne parle que français et anglais), gardent les prix en euros, et le
+simulateur de coûts s'ouvre sur le Brésil. Le formulaire de contact et celui du livre blanc reviennent sur leurs pages
+portugaises, et le courriel reçu dit « portugais du Brésil ». L'aide reste en anglais jusqu'à sa traduction.
 
 ## Navigation (trois onglets en haut, barre latérale par onglet)
 

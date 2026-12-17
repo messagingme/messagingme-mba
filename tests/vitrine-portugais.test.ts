@@ -4,8 +4,9 @@ import { GENEREES_PT, JUMELLES_PT, dictionnairesPt, pagePortugaise, type EntreeP
 import { ORIGINE_VITRINE, lire, pagesHtml } from './vitrine-lecture';
 
 /**
- * LE PILOTE PORTUGAIS DU BRÉSIL (2026-12-16, plan docs/superpowers/plans/2026-12-16-vitrine-portugais.md). Dix pages
- * sous `/pt/`, GÉNÉRÉES depuis leur jumelle française par `scripts/vitrine/portugais.ts`, comme la vitrine anglaise.
+ * LA VITRINE PORTUGAISE DU BRÉSIL (pilote du 2026-12-16, plan docs/superpowers/plans/2026-12-16-vitrine-portugais.md ;
+ * vitrine complète le 2026-12-17, plan 2026-12-17-vitrine-portugais-complete.md). Les pages sous `/pt/`, GÉNÉRÉES
+ * depuis leur jumelle française par `scripts/vitrine/portugais.ts`, comme la vitrine anglaise.
  *
  * Chaque page portugaise doit être égale à sa génération (une retouche à la main serait défaite), sans français resté,
  * et ses trois langues se déclarent l'une l'autre : un hreflang à sens unique fait seulement perdre la page aux moteurs.
@@ -18,8 +19,8 @@ const portugaises = () => pagesHtml().filter((p) => p.startsWith('pt/'));
 
 describe('chaque page portugaise est la traduction de sa jumelle', () => {
   it('il y a bien des pages et des entrées, sinon ce test ne prouve rien', () => {
-    expect(GENEREES_PT.length).toBeGreaterThanOrEqual(10);
-    expect(ENTREES.length).toBeGreaterThan(500);
+    expect(GENEREES_PT.length).toBeGreaterThanOrEqual(60);
+    expect(ENTREES.length).toBeGreaterThan(2000);
   });
 
   for (const { fr, t } of traductions) {
@@ -40,7 +41,12 @@ describe('chaque page portugaise est la traduction de sa jumelle', () => {
     expect(restes).not.toContain('Você está pronto.');
   });
 
-  it('toute page sous /pt/ est la jumelle d’une page du pilote', () => {
+  it('le JSON-LD garde les types de schema.org de la française (« Question » ne se traduit pas)', () => {
+    const types = (html: string): string[] => [...html.matchAll(/"@type":\s*"([^"]*)"/g)].map((m) => m[1]!).sort();
+    for (const { fr } of traductions) expect(types(lire(fichier(JUMELLES_PT[fr]!))), fr).toEqual(types(lire(fichier(fr))));
+  });
+
+  it('toute page sous /pt/ est la jumelle d’une page française', () => {
     expect(new Set(portugaises())).toEqual(new Set(Object.values(JUMELLES_PT).map(fichier)));
   });
 });
@@ -49,7 +55,7 @@ describe('les trois langues se déclarent l’une l’autre', () => {
   for (const [fr, pt] of Object.entries(JUMELLES_PT)) {
     const en = JUMELLES[fr]!;
     it(`${fr}, ${en} et ${pt}`, () => {
-      expect(en, 'une page du pilote a sa jumelle anglaise').toBeDefined();
+      expect(en, 'une page portugaise a sa jumelle anglaise').toBeDefined();
       const [hFr, hEn, hPt] = [lire(fichier(fr)), lire(fichier(en)), lire(fichier(pt))];
       expect(hPt).toContain('<html lang="pt-BR">');
       expect(hPt).toContain(`<link rel="canonical" href="${ORIGINE_VITRINE}${pt}">`);
@@ -97,10 +103,23 @@ describe('ce qu’une page portugaise ouvre', () => {
     expect(lire('pt/index.html')).toContain('<script src="https://api.messagingme.app/widget/dyzfezy33kcx.js" async></script>');
   });
 
-  it('son menu mène à chaque page du pilote, et son pied à l’aide et aux mentions, en anglais', () => {
+  it('son menu a les entrées du menu anglais, vers des pages portugaises, et son pied mène à l’aide et aux mentions', () => {
+    // Les liens internes de l'en-tête, hors logo et drapeaux (qui mènent aux jumelles de la page).
+    const liens = (html: string): string[] => [...(html.match(/<header class="cadre entete">[\s\S]*?<\/header>/)?.[0] ?? '')
+      .matchAll(/<a (?![^>]*class="(?:langue|marque)")[^>]*href="(\/[^"]*)"/g)].map((m) => m[1]!);
+    const anglais = liens(lire('en/pricing/index.html'));
+    const existantes = new Set(pagesHtml());
     for (const page of portugaises()) {
       const html = lire(page);
-      for (const pt of Object.values(JUMELLES_PT)) if (pt !== '/pt/') expect(html, `${page} -> ${pt}`).toContain(`href="${pt}"`);
+      const menu = liens(html);
+      expect(menu.filter((h) => !h.startsWith('/pt/') && !h.startsWith('/en/')), page).toEqual([]);
+      // Le même menu que l'anglais, plus la ligne du guide Evolution API (propre au Brésil), au bureau et dans le burger.
+      expect(menu.length, page).toBe(anglais.length + 2);
+      for (const h of menu.filter((x) => x.startsWith('/pt/'))) expect(existantes.has(fichier(h)), `${page} -> ${h}`).toBe(true);
+      // Un sous-menu qui a sa page (`data-page`, site.js y mène au clic) mène à la portugaise, jamais à l'anglaise.
+      for (const [, d] of (html.match(/<header class="cadre entete">[\s\S]*?<\/header>/)?.[0] ?? '').matchAll(/data-page="([^"]*)"/g)) {
+        expect(d!.startsWith('/pt/') && existantes.has(fichier(d!)), `${page} : data-page ${d}`).toBe(true);
+      }
       const pied = html.match(/<footer class="pied">[\s\S]*?<\/footer>/)?.[0] ?? '';
       expect(pied, page).toContain('<a href="/en/help/" hreflang="en">');
       expect(pied, page).toContain('<button type="button" class="pied-cookies">Gerenciar cookies</button>');

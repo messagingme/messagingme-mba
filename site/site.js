@@ -51,12 +51,14 @@
 })();
 
 // La 404 sert toutes les adresses : sous /en/, elle montre son texte anglais (qui porte son propre lang="en" : l'en-tête
-// et le pied, eux, restent français) et son titre anglais.
+// et le pied, eux, restent français) et son titre anglais ; sous /pt/, son texte portugais (2026-12-17).
 (function () {
-  var en = document.querySelector('[data-langue="en"]'), fr = document.querySelector('[data-langue="fr"]');
-  if (!en || !fr || location.pathname.indexOf('/en/') !== 0) return;
-  fr.hidden = true; en.hidden = false;
-  document.title = 'Page not found · Messaging Me';
+  var fr = document.querySelector('[data-langue="fr"]');
+  var langue = location.pathname.indexOf('/en/') === 0 ? 'en' : location.pathname.indexOf('/pt/') === 0 ? 'pt' : '';
+  var autre = langue && document.querySelector('[data-langue="' + langue + '"]');
+  if (!fr || !autre) return;
+  fr.hidden = true; autre.hidden = false;
+  document.title = langue === 'en' ? 'Page not found · Messaging Me' : 'Página não encontrada · Messaging Me';
 })();
 
 // Pages fonctionnalités. Chaque bloc ne fait rien si la page n'a pas l'élément qu'il vise.
@@ -239,9 +241,23 @@
   } catch (e) {}
   // Venu d'un bouton « Demander une démo » : le message est pré-rempli avec la fonctionnalité, si rien n'est déjà
   // écrit. Seules les pages connues : aucun texte n'est recopié de l'adresse. La page anglaise
-  // (`<html lang="en">`) a ses phrases ; les clés restent les adresses françaises, que ses liens gardent.
+  // (`<html lang="en">`) a ses phrases, la portugaise aussi (`pt-BR`, 2026-12-17) ; les clés restent les adresses
+  // françaises, que leurs liens gardent.
   var EN = document.documentElement.lang === 'en';
-  var DEMOS = EN ? {
+  var PT = document.documentElement.lang === 'pt-BR';
+  var DEMOS = PT ? {
+    'campagnes-et-scenarios': 'Campanhas e cenários',
+    'publicites-click-to-whatsapp': 'Anúncios Click-to-WhatsApp',
+    'chaines-whatsapp': 'Canais do WhatsApp',
+    'conversations-en-actions': 'Análise das conversas',
+    'whatsapp-et-rcs': 'WhatsApp e RCS',
+    'pilotage-des-couts': 'Controle de custos',
+    'inbox-partagee': 'Inbox compartilhada',
+    'hubspot': 'Integração com HubSpot',
+    'salesforce': 'Salesforce',
+    'dynamics': 'Dynamics 365',
+    'klaviyo': 'Klaviyo'
+  } : EN ? {
     'campagnes-et-scenarios': 'Campaigns and scenarios',
     'publicites-click-to-whatsapp': 'Click-to-WhatsApp ads',
     'chaines-whatsapp': 'WhatsApp Channels',
@@ -271,13 +287,17 @@
   var message = form.querySelector('textarea[name="message"]');
   // La démo Shopify dure 15 minutes et commence par la boutique (Julien, 2026-12-04) : le message le dit, et laisse
   // l'adresse de la boutique à écrire.
-  if (cle === 'shopify' && message && !message.value) message.value = EN ? 'Hello, I would like a 15-minute Shopify demo of Messaging Me. My store: ' : 'Bonjour, je souhaite une démo Shopify de Messaging Me, de 15 minutes. Ma boutique : ';
-  else if (demo && message && !message.value) message.value = EN ? 'Hello, I would like a demo of Messaging Me: ' + demo + '.' : 'Bonjour, je souhaite une démo de Messaging Me : ' + demo + '.';
+  if (cle === 'shopify' && message && !message.value) message.value = PT ? 'Olá, gostaria de uma demonstração de 15 minutos da Messaging Me para Shopify. Minha loja: ' : EN ? 'Hello, I would like a 15-minute Shopify demo of Messaging Me. My store: ' : 'Bonjour, je souhaite une démo Shopify de Messaging Me, de 15 minutes. Ma boutique : ';
+  else if (demo && message && !message.value) message.value = PT ? 'Olá, gostaria de uma demonstração da Messaging Me: ' + demo + '.'
+    : EN ? 'Hello, I would like a demo of Messaging Me: ' + demo + '.' : 'Bonjour, je souhaite une démo de Messaging Me : ' + demo + '.';
   // Venu du centre d'aide (« Une question sans réponse ? ») : le message cite l'adresse de la page. Seul un NOM de page
   // passe (lettres, chiffres, tirets), jamais un texte libre recopié de l'adresse, comme pour les démos.
   var aide = new URLSearchParams(location.search).get('aide');
   if (aide && /^[a-z0-9-]{1,80}$/.test(aide) && message && !message.value) {
-    message.value = EN
+    // Le nom est celui de la page française : sous /pt/, le message cite donc son adresse française, qui existe.
+    message.value = PT
+      ? 'Olá, tenho uma pergunta sobre a página de ajuda ' + location.origin + '/aide/' + aide + '/: '
+      : EN
       ? 'Hello, I have a question about the help page ' + location.origin + '/en/help/' + aide + '/: '
       : 'Bonjour, j’ai une question sur la page d’aide ' + location.origin + '/aide/' + aide + '/ : ';
   }
@@ -287,7 +307,11 @@
     try { sessionStorage.setItem(CLE, JSON.stringify(b)); } catch (e) {}
   });
 
-  var MESSAGES = EN ? {
+  var MESSAGES = PT ? {
+    champs: 'Um campo está faltando ou não é válido. Confira o formulário e envie de novo.',
+    trop: 'Muitas mensagens neste momento: tente de novo em alguns minutos, ou escreva para ',
+    envoi: 'Não foi possível enviar sua mensagem. Tente de novo, ou escreva para '
+  } : EN ? {
     champs: 'A field is missing or invalid. Check the form, then send it again.',
     trop: 'Lots of messages right now: try again in a few minutes, or write to us at ',
     envoi: 'Your message could not be sent. Try again, or write to us at '

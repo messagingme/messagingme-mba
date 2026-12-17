@@ -6,6 +6,26 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-17 : la vitrine portugaise du Brésil, les 52 pages commerciales (lot A)
+
+- **Ce qui part** : sous `/pt/`, les mêmes pages commerciales que l'anglais (fonctionnalités, secteurs, intégrations CRM,
+  cas d'usage, « Com a sua IA » et la doc développeurs, Começar, la Central de confiança, les outils, les guides, le
+  contact, le livre blanc), le menu et le pied complets, la 404 et les messages du formulaire en portugais. Les films et
+  captures anglais, la console en anglais. L'API renvoie le formulaire de contact et celui du livre blanc sur leurs pages
+  portugaises (`langue=pt`). Plan : `docs/superpowers/plans/2026-12-17-vitrine-portugais-complete.md`.
+- **La traduction** : sept lots extraits des pages françaises (texte, attributs, JSON-LD, avec la phrase entière et
+  l'anglais en regard), traduits deux par deux par des agents sur une consigne commune, rebâtis en dictionnaires.
+- **Ce que le détecteur de français ne voyait pas** : les mots courts sans accent (« contacts », « utilisateur »,
+  « puis ») et les textes écrits par un script (`data-progression` du tunnel). Un contrôle neuf compare les textes de la
+  page portugaise à ceux de la française : un texte identique est un oubli, sauf un nom.
+- **La relecture** (un relecteur indépendant) : aucun rouge. Corrigés dans le lot : le menu portugais menait aux pages
+  anglaises des développeurs, des outils et des guides (`data-page`) ; le JSON-LD traduisait « Question » jusque dans
+  `@type` (« Pergunta », 39 pages, dont le pilote déjà en ligne) ; `inLanguage` compact resté `fr-FR` ; les films anglais
+  perdaient leur empreinte `?v=` ; les mots de recherche coupés au premier `</li>`. Le reste au backlog (`todo.md`).
+- **Les preuves** : aucune page anglaise réécrite par les changements du générateur ; le test des types JSON-LD échoue sur
+  la page des prix d'avant le correctif ; le contrôle du compteur du tunnel voit le français sans son entrée ; le retour
+  `langue=pt` du formulaire échoue sans le correctif.
+
 ## 2026-12-17 : le CSM prépare seul la correction d'un défaut du suivi (lot 6 du CSM, livraison 6.2, migration 0362)
 
 - **Ce qui part** : pour un constat `a_corriger` écrit après son déploiement, une minuterie de l'API (60 secondes) ouvre une
