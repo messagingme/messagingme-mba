@@ -121,6 +121,13 @@ const LIEN_PACK: Variable = { description: 'L’achat d’un pack de contacts, s
 const LIEN_CONSOLE: Variable = { description: 'L’accueil de la console', forme: 'lien', exemple: 'https://console.messagingme.app/accueil' };
 const LIEN_SUPPORT: Variable = { description: 'La page Support de la console', forme: 'lien', exemple: 'https://console.messagingme.app/support' };
 const NUMERO_APPLICATION: Variable = { description: 'Le numéro du compte de l’application WhatsApp Business', forme: 'texte', exemple: '+447700900000' };
+/** Les défauts d'un constat du suivi après séance, mis en texte par `texteDesDefauts` (`src/csm/suivi/email.ts`). */
+const DEFAUTS_DU_SUIVI: Variable = {
+  description: 'Les défauts relevés par le suivi, un par ligne et trois au plus : l’objet, puis ce qui s’est passé',
+  forme: 'texte',
+  exemple: '« Relance panier » : bloc « Message » : le modèle relance_panier n’existe plus chez Meta (#132001)\n'
+    + '« Accueil » : l’appel « Vérifier la commande » n’a pas répondu',
+};
 
 export const CATALOGUE = [
   {
@@ -1821,6 +1828,115 @@ export const CATALOGUE = [
           + 'neither received nor sent any message for {{jours}} days: its connection has been put to sleep. While it sleeps, '
           + 'the messages it receives do not reach Messaging Me.\n\nTo wake it up, ask Claude, in Claude Code, for a new '
           + 'connection link.',
+        bouton: null,
+      },
+    },
+  },
+  /**
+   * LE SUIVI APRÈS SÉANCE (CSM virtuel, lot 6, livraison 6.3 ; plan `docs/superpowers/plans/2026-12-17-csm-lot6-3-email.md`).
+   * À la conclusion d'un constat, un seul de ces quatre e-mails, à l'administrateur qui avait cliqué la mise en ligne (aux
+   * administrateurs s'il ne l'est plus), une fois par constat (`emailDuSuivi`, `src/csm/suivi/email.ts`). Les défauts ne
+   * portent aucune donnée de contact (`texteDesDefauts`).
+   */
+  {
+    cle: 'suivi_correction_prete',
+    categorie: 'service',
+    nom: 'Suivi après séance : une correction attend le clic',
+    quand: 'Le suivi d’une mise en ligne faite par la page du oui (J+1, puis J+7) relève un défaut, et le CSM de la console en prépare seul la correction. À l’administrateur qui avait cliqué, une fois par constat.',
+    variables: {
+      defauts: DEFAUTS_DU_SUIVI,
+      lien_correction: { description: 'La page du oui de la correction, espace compris', forme: 'lien', exemple: 'https://console.messagingme.app/mise-en-ligne?id=00000000-0000-0000-0000-000000000000&e=00000000-0000-0000-0000-000000000001' },
+      expire_le: { description: 'L’heure où le bouton de la correction expire, relue en base', forme: 'date_heure', exemple: '2026-12-18T14:30:00.000Z' },
+    },
+    textes: {
+      fr: {
+        sujet: 'Une correction attend votre clic dans l’espace {{espace}}',
+        corps: 'Bonjour,\n\nAprès une mise en ligne dans l’espace {{espace}}, notre suivi a relevé ce qui ne fonctionne pas comme '
+          + 'prévu :\n\n{{defauts}}\n\nLe CSM de la console a préparé une correction. Rien ne change tant que vous n’avez pas '
+          + 'cliqué : ouvrez « Voir la correction », relisez ce qu’elle fait, puis cliquez sur le bouton de la page.\n\nCe bouton '
+          + 'reste valable jusqu’au {{expire_le}}. Passé ce délai, demandez de nouveau la correction au CSM de la console.',
+        bouton: { libelle: 'Voir la correction', lien: '{{lien_correction}}' },
+      },
+      en: {
+        sujet: 'A fix is waiting for your click in the {{espace}} workspace',
+        corps: 'Hello,\n\nAfter a go-live in the {{espace}} workspace, our follow-up found what does not work as planned:\n\n'
+          + '{{defauts}}\n\nThe console’s AI assistant has prepared a fix. Nothing changes until you click: open “See the fix”, '
+          + 'read what it does, then click the button on the page.\n\nThat button stays valid until {{expire_le}}. After that, '
+          + 'ask the console’s AI assistant for the fix again.',
+        bouton: { libelle: 'See the fix', lien: '{{lien_correction}}' },
+      },
+    },
+  },
+  {
+    cle: 'suivi_sans_credit',
+    categorie: 'service',
+    nom: 'Suivi après séance : pas de correction, crédit IA épuisé',
+    quand: 'Le suivi d’une mise en ligne faite par la page du oui relève un défaut, et le CSM de la console ne peut pas en préparer la correction : le crédit IA de l’espace est épuisé. À l’administrateur qui avait cliqué, une fois par constat.',
+    variables: {
+      defauts: DEFAUTS_DU_SUIVI,
+      lien_credit: { description: 'La page Crédit IA de la console', forme: 'lien', exemple: 'https://console.messagingme.app/parametres/credit' },
+    },
+    textes: {
+      fr: {
+        sujet: 'Une correction n’a pas pu être préparée : crédit IA épuisé',
+        corps: 'Bonjour,\n\nAprès une mise en ligne dans l’espace {{espace}}, notre suivi a relevé ce qui ne fonctionne pas comme '
+          + 'prévu :\n\n{{defauts}}\n\nLe CSM de la console n’a pas pu préparer la correction : le crédit IA de l’espace est '
+          + 'épuisé. Rechargez-le avec « Recharger le crédit IA », puis demandez la correction au CSM de la console (« Me faire '
+          + 'accompagner », en haut à droite de chaque écran).',
+        bouton: { libelle: 'Recharger le crédit IA', lien: '{{lien_credit}}' },
+      },
+      en: {
+        sujet: 'A fix could not be prepared: AI credit used up',
+        corps: 'Hello,\n\nAfter a go-live in the {{espace}} workspace, our follow-up found what does not work as planned:\n\n'
+          + '{{defauts}}\n\nThe console’s AI assistant could not prepare the fix: the workspace’s AI credit is used up. Top it '
+          + 'up with “Top up AI credit”, then ask the console’s AI assistant for the fix (“Get guided”, at the top right of '
+          + 'every screen).',
+        bouton: { libelle: 'Top up AI credit', lien: '{{lien_credit}}' },
+      },
+    },
+  },
+  {
+    cle: 'suivi_sans_correction',
+    categorie: 'service',
+    nom: 'Suivi après séance : pas de correction, à reprendre',
+    quand: 'Le suivi d’une mise en ligne faite par la page du oui relève un défaut, et le CSM de la console ne peut pas en préparer seul la correction (une autre cause que le crédit IA ou une formule Free). À l’administrateur qui avait cliqué, ou aux administrateurs s’il ne l’est plus, une fois par constat ; un J+7 qui ne redit que les défauts déjà dits au J+1 n’envoie rien.',
+    variables: { defauts: DEFAUTS_DU_SUIVI, lien_console: LIEN_CONSOLE },
+    textes: {
+      fr: {
+        sujet: 'Une correction à reprendre dans l’espace {{espace}}',
+        corps: 'Bonjour,\n\nAprès une mise en ligne dans l’espace {{espace}}, notre suivi a relevé ce qui ne fonctionne pas comme '
+          + 'prévu :\n\n{{defauts}}\n\nLe CSM de la console n’a pas pu préparer la correction seul. Reprenez-la dans la console '
+          + 'avec lui (« Me faire accompagner », en haut à droite de chaque écran), ou demandez-la à Claude.',
+        bouton: { libelle: 'Ouvrir la console', lien: '{{lien_console}}' },
+      },
+      en: {
+        sujet: 'A fix to pick up in the {{espace}} workspace',
+        corps: 'Hello,\n\nAfter a go-live in the {{espace}} workspace, our follow-up found what does not work as planned:\n\n'
+          + '{{defauts}}\n\nThe console’s AI assistant could not prepare the fix on its own. Pick it up in the console with '
+          + 'the assistant (“Get guided”, at the top right of every screen), or ask Claude.',
+        bouton: { libelle: 'Open the console', lien: '{{lien_console}}' },
+      },
+    },
+  },
+  {
+    // La Free n'a pas de console (son accueil lui dit que tout se fait depuis Claude Code) : ni console ni bouton ici.
+    cle: 'suivi_sans_correction_claude',
+    categorie: 'service',
+    nom: 'Suivi après séance : pas de correction, à demander à Claude (formule Free)',
+    quand: 'Le suivi d’une mise en ligne faite par la page du oui relève un défaut dans un espace en formule Free, qui n’a ni console ni CSM : la correction se demande à Claude. À l’administrateur qui avait cliqué, une fois par constat ; un J+7 qui ne redit que les défauts déjà dits au J+1 n’envoie rien.',
+    variables: { defauts: DEFAUTS_DU_SUIVI },
+    textes: {
+      fr: {
+        sujet: 'Une correction à demander à Claude dans l’espace {{espace}}',
+        corps: 'Bonjour,\n\nAprès une mise en ligne dans l’espace {{espace}}, notre suivi a relevé ce qui ne fonctionne pas comme '
+          + 'prévu :\n\n{{defauts}}\n\nDemandez la correction à Claude : il la préparera avec vous, et vous la mettrez en ligne '
+          + 'd’un clic.',
+        bouton: null,
+      },
+      en: {
+        sujet: 'A fix to ask Claude for in the {{espace}} workspace',
+        corps: 'Hello,\n\nAfter a go-live in the {{espace}} workspace, our follow-up found what does not work as planned:\n\n'
+          + '{{defauts}}\n\nAsk Claude for the fix: it will prepare it with you, and you will put it live in one click.',
         bouton: null,
       },
     },

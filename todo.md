@@ -52,6 +52,16 @@
   une route documentée de plus le rend rouge, et seulement en CI (vécu le 2026-12-15, `sends` de 3 à 5). Le dériver des
   routes que chaque page documente.
 
+## 🟡 L'e-mail du suivi après séance (6.3) : ce que la relecture a laissé
+
+- **Le J+7 tait un défaut dont l'e-mail du J+1 n'est jamais parti** : la règle lit la fin du constat J+1, jamais sa ligne
+  d'envoi (`csm_suivi:<J+1>`, `emails_produit_envois`) ; un J+1 conclu avant la 6.3, ou dont l'envoi a échoué, tait son J+7.
+- **Le lien de l'e-mail ne survit pas à une connexion** : sans session, `/login` mène à `/accueil` et la page du oui est
+  perdue ; recliquer l'e-mail suffit.
+- **L'e-mail anglais montre les défauts en français** : leur texte (`quoi`) est celui du contrôle de la 6.1.
+- **L'état de la correction n'est pas relu avant l'e-mail** : une correction remplacée entre-temps annonce une heure déjà
+  passée, et `p.illisible` finit `interrompue`, sans e-mail, alors qu'un bouton existe sur la page du oui.
+
 ## 🟡 La correction du suivi (6.2) : ce que la relecture a laissé (2026-12-16, son rouge corrigé dans le lot)
 
 - **L'arrêt d'une copie de l'API** attend toute la borne `ATTENTE_GESTES_A_L_ARRET_MS` quand une séance de suivi est en

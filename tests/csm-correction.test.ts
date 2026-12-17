@@ -7,8 +7,8 @@ import {
 } from '../src/csm/console/pas';
 import {
   causeDeLArret, CAUSES_SANS_CORRECTION, defautsACorriger, idDeLaCorrection, lireDefauts, POLITIQUE_DU_SUIVI, premierMessage,
-  runCorrectionSweep, SeanceDuSuivi, type ConstatReclame, type DefautLu, type DepsCorrection, type FinDeCorrection,
-  type MagasinDesCorrections,
+  runCorrectionSweep, SeanceDuSuivi, type ConstatDuJ1, type ConstatReclame, type DefautLu, type DepsCorrection,
+  type FinDeCorrection, type MagasinDesCorrections,
 } from '../src/csm/suivi/correction';
 import type { Defaut } from '../src/csm/suivi/controle';
 import { adresseEcran, ECRANS } from '../src/mcp/ecran';
@@ -251,11 +251,15 @@ class MagasinDeTest implements MagasinDesCorrections {
   readonly etats = new Map<string, string>();
   readonly conclus: Array<{ id: string; fin: FinDeCorrection }> = [];
   readonly marques: string[] = [];
+  /** Ce que la passe a remis à l'e-mail du suivi (6.3), dans l'ordre : `passe` y range chaque appel de `prevenir`. */
+  readonly prevenus: Array<{ id: string; fin: FinDeCorrection; defauts: readonly DefautLu[] }> = [];
   corriges: Array<{ miseEnLigneId: string; defauts: unknown }> = [];
   perdreAuMarquage = false;
+  perdreALaConclusion = false;
   constructor(private readonly constats: ConstatReclame[]) {
     for (const c of constats) this.etats.set(c.id, 'a_corriger');
   }
+  async constatDuJ1(): Promise<ConstatDuJ1 | null> { return null; }
   async reprendre(): Promise<number> { return 0; }
   async aCorriger(limite: number) {
     return this.constats.filter((c) => this.etats.get(c.id) === 'a_corriger').slice(0, limite).map((c) => ({ tenantId: c.tenantId, id: c.id }));
@@ -276,7 +280,7 @@ class MagasinDeTest implements MagasinDesCorrections {
   }
   async conclure(tenantId: string, id: string, jeton: string, fin: FinDeCorrection) {
     const c = this.constats.find((x) => x.id === id && x.tenantId === tenantId);
-    if (!c || c.jeton !== jeton || this.etats.get(id) !== 'en_correction') return false;
+    if (this.perdreALaConclusion || !c || c.jeton !== jeton || this.etats.get(id) !== 'en_correction') return false;
     this.etats.set(id, fin.etat);
     this.conclus.push({ id, fin });
     return true;
@@ -288,9 +292,13 @@ const constat = (o: Partial<ConstatReclame> = {}): ConstatReclame => ({
   termineeLe: new Date('2026-12-15T10:00:00.000Z'), ...o,
 });
 
-/** Les dépendances de la passe sur le banc du CSM : son modèle et son budget de test, ses outils, la propose qui rend sa page du oui. */
+/**
+ * Les dépendances de la passe sur le banc du CSM : son modèle et son budget de test, ses outils, la propose qui rend sa page
+ * du oui, et l'e-mail du suivi (6.3), rangé dans `magasin.prevenus` (ou `o.prevenir`, qui le remplace).
+ */
 function passe(
-  m: Monte, magasin: MagasinDesCorrections, o: { ouverts?: boolean; dureeMs?: number; brouillonEnCours?: unknown } = {},
+  m: Monte, magasin: MagasinDeTest,
+  o: { ouverts?: boolean; dureeMs?: number; brouillonEnCours?: unknown; prevenir?: DepsCorrection['prevenir'] } = {},
 ): DepsCorrection {
   const appeler = m.deps.outils.appeler;
   m.deps.outils.appeler = async (qui, nom, args) => {
@@ -305,7 +313,10 @@ function passe(
     return { texte: JSON.stringify({ id: CORRECTION }), erreur: false, ecran: adresseEcran(ECRANS.miseEnLigne(CORRECTION)), valeur: { id: CORRECTION } };
   };
   const { seances: _seances, politique: _politique, outils, ...pas } = m.deps;
-  return { magasin, pas, outils, assistantsOuverts: async () => o.ouverts ?? true, dureeMs: o.dureeMs ?? 10 * 60_000 };
+  return {
+    magasin, pas, outils, assistantsOuverts: async () => o.ouverts ?? true, dureeMs: o.dureeMs ?? 10 * 60_000,
+    prevenir: o.prevenir ?? (async (c, fin, defauts) => { magasin.prevenus.push({ id: c.id, fin, defauts }); }),
+  };
 }
 
 /** Le CSM qui corrige : il lit le scénario, en écrit le brouillon, puis le propose. */
@@ -518,6 +529,66 @@ describe('🔴 la passe de correction', () => {
     expect(m.appelsOutils).toEqual([]);
     expect(m.seances.lignes.size).toBe(0);
     expect(magasin.conclus.map((c) => c.fin)).toEqual([{ etat: 'sans_correction', cause: 'hors_portee' }]);
+  });
+});
+
+describe('🔴 l’e-mail du suivi part de la passe (6.3, décision 1)', () => {
+  it('après la conclusion, avec les défauts jugés : ceux qui restent à corriger pour une séance', async () => {
+    const m = monter();
+    const magasin = new MagasinDeTest([constat({ defauts: [defaut(S1, 'Accueil'), defaut(S2, 'Relance')] })]);
+    magasin.corriges = [{ miseEnLigneId: 'autre', defauts: [defaut(S1, 'Accueil')] }];
+    corrigeEnTroisPas(m);
+    await runCorrectionSweep(passe(m, magasin));
+    expect(magasin.prevenus).toEqual([{ id: 'C1', fin: { etat: 'corrige', correctionId: CORRECTION }, defauts: lireDefauts([defaut(S2, 'Relance')]) }]);
+  });
+
+  it('🔴 les restants aussi pour l’administrateur perdu et l’offre fermée, aucun pour la mise en ligne déjà corrigée', async () => {
+    const tous = [defaut(S1, 'Accueil'), defaut(S2, 'Relance')];
+    const cas: Array<[string, ConstatReclame, { ouverts?: boolean }, string, DefautLu[]]> = [
+      ['admin', constat({ admin: null, defauts: tous }), {}, 'admin_perdu', lireDefauts([defaut(S2, 'Relance')])!],
+      ['offre', constat({ defauts: tous }), { ouverts: false }, 'offre', lireDefauts([defaut(S2, 'Relance')])!],
+      ['déjà', constat({ defauts: tous }), {}, 'deja_corrige', []],
+    ];
+    for (const [nom, c, o, cause, attendus] of cas) {
+      const m = monter();
+      const magasin = new MagasinDeTest([c]);
+      // Un objet corrigé ailleurs depuis la mise en ligne : sa correction attend déjà sur une autre page du oui, et son
+      // propre e-mail l'a dit. Ni la séance ni l'e-mail de l'administrateur perdu ou de l'offre fermée ne le reprennent.
+      magasin.corriges = nom === 'déjà' ? [{ miseEnLigneId: ML, defauts: [] }] : [{ miseEnLigneId: 'autre', defauts: [defaut(S1, 'Accueil')] }];
+      await runCorrectionSweep(passe(m, magasin, o));
+      expect(magasin.prevenus.map((p) => [p.fin, p.defauts]), nom).toEqual([[{ etat: 'sans_correction', cause }, attendus]]);
+    }
+  });
+
+  it('🔴 jamais sans conclusion : le jeton perdu à la conclusion ou au marquage, rien ne part', async () => {
+    const perdu = monter();
+    const m1 = new MagasinDeTest([constat()]);
+    m1.perdreALaConclusion = true;
+    perdu.reponses.push(reponse('Rien à proposer.'));
+    await runCorrectionSweep(passe(perdu, m1));
+    expect(m1.prevenus).toEqual([]);
+    expect(perdu.journal).toContain('csm_suivi_jeton_perdu');
+
+    const marque = monter();
+    const m2 = new MagasinDeTest([constat()]);
+    m2.perdreAuMarquage = true;
+    marque.reponses.push(reponse(null, [{ nom: 'propose_go_live', args: { actions: [{ type: 'publier', scenario: S1 }] } }]));
+    await runCorrectionSweep(passe(marque, m2));
+    expect(m2.prevenus).toEqual([]);
+  });
+
+  it('🔴 une émission qui lève se journalise, sans rien changer au bilan, à la conclusion ni à l’issue de la passe', async () => {
+    const m = monter();
+    const magasin = new MagasinDeTest([
+      constat({ id: 'C1', jeton: 'j1', admin: null }),
+      constat({ id: 'C2', jeton: 'j2', tenantId: 'autre-espace' }),
+    ]);
+    corrigeEnTroisPas(m);
+    const d = passe(m, magasin, { prevenir: async () => { throw new Error('base des e-mails indisponible'); } });
+    expect(await runCorrectionSweep(d)).toEqual({ reprises: 0, corriges: 1, sansCorrection: 1 });
+    expect(magasin.conclus.map((c) => c.fin.etat)).toEqual(['sans_correction', 'corrige']);
+    expect(m.journal.filter((j) => j === 'csm_suivi_email_en_echec')).toHaveLength(2);
+    expect(m.journal).not.toContain('csm_suivi_correction_en_echec');
   });
 });
 

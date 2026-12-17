@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { ADMIN_ACTIF } from '../../mise-en-ligne/store.pg';
 import type { Jalon } from './controle';
-import { TENTATIVES_MAX, type ConstatReclame, type FinDeCorrection, type MagasinDesCorrections } from './correction';
+import { TENTATIVES_MAX, type ConstatDuJ1, type ConstatReclame, type FinDeCorrection, type MagasinDesCorrections } from './correction';
 
 /**
  * La correction du suivi après séance en base (CSM virtuel, lot 6, livraison 6.2, migration 0362). 🔴 Chaque requête d'un
@@ -128,5 +128,18 @@ export class PgCorrectionsSuivi implements MagasinDesCorrections {
       [tenantId, id, jeton, fin.etat, fin.etat === 'sans_correction' ? fin.cause : null, correction],
     );
     return (r.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Le constat J+1 de la mise en ligne, dans l'espace (6.3 : ce que l'e-mail du J+1 a pu dire, que celui du J+7 ne redit
+   * pas). La clé unique `csm_suivis_un_par_jalon` (mise en ligne, jalon) la sert.
+   */
+  async constatDuJ1(tenantId: string, miseEnLigneId: string): Promise<ConstatDuJ1 | null> {
+    const r = await this.pool.query<{ etat: string; cause: string | null; defauts: unknown }>(
+      `select etat, cause, defauts from csm_suivis where tenant_id = $1 and mise_en_ligne_id = $2 and jalon = 'j1'`,
+      [tenantId, miseEnLigneId],
+    );
+    const l = r.rows[0];
+    return l ? { etat: l.etat, cause: l.cause, defauts: l.defauts } : null;
   }
 }

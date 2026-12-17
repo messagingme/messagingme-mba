@@ -2900,6 +2900,32 @@ avant d'être mis en ligne.
 - **La séance** reprend là où elle en était d'un écran à l'autre ; le bouton « + » (« Nouvelle séance ») repart de zéro,
   et une séance sans activité est effacée au bout de 30 jours.
 
+## Le suivi après séance
+
+Le lendemain d'une mise en ligne faite par la page du oui (depuis le CSM de la console comme depuis Claude), puis une
+semaine après, Messaging Me vérifie seul ce qu'elle a mis en ligne : le scénario et ses appels API, la campagne, l'agent IA
+qui répond aux clients, la relance Calendly.
+
+- **Ce qui est un défaut** : un échec qui revient (au moins deux fois, et au moins un dixième de ce qui a été tenté) et que
+  l'on peut corriger dans ce qui a été mis en ligne : un bloc qui échoue, un modèle refusé par Meta, un appel qui ne répond
+  pas, une relance que l'agenda refuse. N'en sont pas : un réglage de l'espace ou de son offre, une panne passagère, un
+  scénario que personne n'a encore traversé. Sans défaut, rien ne se passe.
+- **La correction, préparée seule** : le CSM de la console prépare la correction sans personne, au nom de l'administrateur
+  qui avait cliqué, en brouillon, et la dépose sur la page du oui. Rien n'est mis en ligne sans le clic d'un
+  administrateur. Elle se paie comme une séance : l'accompagnement offert de l'espace, puis son crédit IA.
+- **L'e-mail** (une alerte de service, qu'on ne coupe pas), à l'administrateur qui avait cliqué, ou aux administrateurs
+  s'il ne l'est plus : les défauts en clair (trois au plus, jamais une donnée de contact), puis
+  - la correction prête : « Voir la correction » ouvre la page du oui dans le bon espace, même connecté à un autre ; rien
+    ne change sans le clic, et l'e-mail dit l'heure où le bouton expire (24 heures après sa préparation), au-delà de
+    laquelle on la redemande au CSM ;
+  - le crédit IA épuisé : le recharger, puis demander la correction au CSM de la console ;
+  - en formule Free, qui n'a ni console ni CSM : la demander à Claude, qui la prépare avec l'administrateur, puis la
+    mettre en ligne d'un clic (l'e-mail n'a pas de bouton) ;
+  - toute autre raison (un geste que seul l'administrateur peut faire, une correction hors de portée du CSM seul) : la
+    reprendre dans la console, ou avec Claude.
+- **Un défaut ne se dit qu'une fois** : le contrôle de la semaine ne redit pas ce que l'e-mail du lendemain a déjà dit, et
+  une correction n'est jamais corrigée à son tour.
+
 ## L'aide de la console (bouton flottant, sur tous les écrans)
 
 Un bouton rond en bas à droite de chaque écran connecté (sauf l'Inbox, où il est dans la barre du haut : en bas,

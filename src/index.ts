@@ -50,6 +50,7 @@ import { PgEnveloppeCsmStore, PgSeanceCsmStore } from './csm/console/seance-stor
 import type { ExecuteurOutilsCsm } from './csm/console/executeur';
 import { runCorrectionSweep, type DepsCorrection } from './csm/suivi/correction';
 import { PgCorrectionsSuivi } from './csm/suivi/corrections.pg';
+import { creerPrevenirDuSuivi } from './csm/suivi/email';
 import type { CsmRouteDeps } from './http/csm';
 import { PgUserAuthStore } from './auth/store';
 import { PgMfaStore } from './auth/mfa-store.pg';
@@ -344,6 +345,7 @@ import type { AgentToolsRouteDeps } from './http/agent-tools';
 import type { AgentRequetesRouteDeps } from './http/agent-requetes';
 import type { AgentMcpRouteDeps } from './http/agent-mcp';
 import { GatewayChatClient } from './agent/llm/chat-client';
+import { alerterAuPlafondDeLaCleMaison } from './agent/llm/alerte-cle-maison';
 import { consommateurAgent, consommateurMba } from './agent/consommateur';
 import { type OutilAPublier } from './mba/publication';
 import { outilsAPublier } from './mba/outils-a-publier';
@@ -669,8 +671,16 @@ async function main(): Promise<void> {
    * (`src/agent/llm/chat-client.ts`). Lui passer le résolveur facturerait l'aide au crédit prépayé du client.
    * La dépense est bornée par le plafond d'équipe posé chez Vercel et par le plafond de débit par espace de
    * la route (`src/http/aide.ts`).
+   * 🔴 Enveloppé par l'alerte de son plafond (lot 6 du CSM, 6.3) : la clé maison a son propre budget chez Vercel, et à sec
+   * le CSM, l'aide et les assistants de tous les clients se taisent. Au premier refus, Telegram, une fois par demi-heure pour
+   * toutes les copies (le compteur partagé), puis l'erreur repart telle quelle. L'enveloppe ne choisit aucune clé.
    */
-  const gatewayAide = config.AI_GATEWAY_API_KEY ? new GatewayChatClient(config.AI_GATEWAY_API_KEY) : null;
+  const gatewayAide = config.AI_GATEWAY_API_KEY
+    ? alerterAuPlafondDeLaCleMaison(new GatewayChatClient(config.AI_GATEWAY_API_KEY), {
+      compteur: compteurDebit,
+      alerter: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); },
+    })
+    : null;
 
   /**
    * L'historique des réglages, partagé par les deux assistants et par les formulaires : un historique qui
@@ -2322,6 +2332,19 @@ async function main(): Promise<void> {
    */
   const correctionsSuivi = new PgCorrectionsSuivi(pool);
   let correctionSuiviEnCours = false;
+  /**
+   * L'e-mail du suivi (6.3), à la conclusion de chaque constat : la décision pure et ses lectures (`src/csm/suivi/email.ts`),
+   * puis l'émetteur des e-mails du produit, qui réserve l'occasion (`csm_suivi:<constat>`). Les magasins passent entiers :
+   * leurs méthodes lisent `this`. Les pages : celles des autres e-mails, sur la base des liens d'e-mail (`APP_URL`).
+   */
+  const consoleDuSuivi = config.APP_URL.trim().replace(/\/+$/, '');
+  const prevenirDuSuivi = creerPrevenirDuSuivi({
+    magasin: correctionsSuivi,
+    misesEnLigne: new PgMisesEnLigne(pool),
+    identites: emailsProduit,
+    emails: emetteurEmails,
+    adresses: { appUrl: config.APP_URL, pageCredit: `${consoleDuSuivi}/parametres/credit`, pageAccueil: `${consoleDuSuivi}/accueil` },
+  });
   const depsCorrection = (outils: ExecuteurOutilsCsm, csm: Omit<CsmRouteDeps, 'outils'>): DepsCorrection => {
     // Ni la séance en base ni la politique de la console : le suivi pose les siennes.
     const { seances: _seances, politique: _politique, ...pas } = csm;
@@ -2331,6 +2354,7 @@ async function main(): Promise<void> {
       outils,
       assistantsOuverts: async (t) => (await offres.offreDe(t)).droits.fonctions.has('assistants'),
       dureeMs: config.CSM_SUIVI_DUREE_MINUTES * 60_000,
+      prevenir: prevenirDuSuivi,
     };
   };
 

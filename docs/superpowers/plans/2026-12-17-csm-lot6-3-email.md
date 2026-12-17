@@ -18,10 +18,12 @@ premier refus. Le plan du lot : `docs/superpowers/plans/2026-12-16-csm-lot6-suiv
    par jalon, tenue par la contrainte unique du journal des envois. Aucune migration.
 2. **Le destinataire** : l'administrateur qui avait cliqué (`ConstatReclame.admin`). Pour `admin_perdu`, les
    administrateurs connectés de l'espace : le défaut reste réel.
-3. **Trois modèles**, au vouvoiement, sans donnée de contact (seulement l'espace, des noms d'objets, des textes de défaut
+3. **Quatre modèles**, au vouvoiement, sans donnée de contact (seulement l'espace, des noms d'objets, des textes de défaut
    déjà masqués par la 6.1, des dates et des liens de la console) :
    - `suivi_correction_prete` (`corrige`) : les défauts, le bouton vers `/mise-en-ligne?id=<correction>`, l'expiration ;
    - `suivi_sans_credit` (`budget_credit`) : recharger le crédit IA, puis demander la correction au CSM de la console ;
+   - `suivi_sans_correction_claude` (`offre`, une Free : elle n'a pas de console) : demander la correction à Claude, sans
+     bouton ;
    - `suivi_sans_correction` (toutes les autres causes qui se disent) : le CSM n'a pas pu la préparer seul, la reprendre
      dans la console.
 4. **Ce qui ne se dit pas** : `deja_corrige` (l'e-mail de la correction l'a dit), `anterieur` (posé par la migration
@@ -44,7 +46,7 @@ premier refus. Le plan du lot : `docs/superpowers/plans/2026-12-16-csm-lot6-suiv
 - `emailDuSuivi(...)` : fonction pure, la fin, le constat, ses défauts et ceux du J+1 déjà dits, vers `null` ou
   `{ cle, occasion, valeurs, a }`.
 - `MagasinDesCorrections` gagne la lecture du constat J+1 de la même mise en ligne (état, cause, défauts), dans l'espace.
-- Le catalogue gagne trois entrées (`src/emails-produit/catalogue.ts`), avec leurs variables et leurs exemples pour `/ops`.
+- Le catalogue gagne quatre entrées (`src/emails-produit/catalogue.ts`), avec leurs variables et leurs exemples pour `/ops`.
 - `ConsommationEquipe` gagne les budgets de clé à période (plafond, dépense, identifiant s'il est rendu) ; le schéma
   Zod accepte l'identifiant absent.
 
@@ -68,9 +70,14 @@ pures, rendu des modèles, veille et enveloppe avec de faux transports, mutation
 
 ## Déploiement
 
-Sans migration : `migration=aucune`, épinglé, après le déploiement de la 6.2. Rien dans `web/`. `features.md` dit le
-suivi après séance côté usage ; la fiche publique `se-faire-accompagner` le dira avec le lot 2 de la parité (même fiche,
-une seule régénération de la vitrine), ce que le journal note.
+Sans migration : `migration=aucune`, épinglé, après le déploiement de la 6.2. Dans `web/`, la page du oui bascule sur
+l'espace du lien de l'e-mail (`/mise-en-ligne?id=…&e=…`) avant de lire la mise en ligne, par `EspaceDuLien`, rendu
+paramétrable (les messages de l'Inbox restent son défaut), sans route neuve : la console publiée au push ne casse rien en
+attendant l'API, et un lien qui porte `e` n'existe qu'une fois l'API déployée. `features.md` dit le suivi après séance côté
+usage, dans une section neuve que reprend la fiche NON publique `recevoir-les-e-mails-de-messaging-me` (une seconde source,
+son empreinte) : `npm run aide:charger` en production après le push, pour que le bot d'aide la lise. La fiche publique
+`se-faire-accompagner` le dira avec le lot 2 de la parité (même fiche, une seule régénération de la vitrine), ce que le
+journal note.
 
 ## L'essai réel qui clôt le lot
 

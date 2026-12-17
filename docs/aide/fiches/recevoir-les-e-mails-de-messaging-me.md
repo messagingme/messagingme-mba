@@ -1,6 +1,6 @@
 ---
-source_section: Les e-mails de Messaging Me aux administrateurs
-source_empreinte: 830250
+source_section: Les e-mails de Messaging Me aux administrateurs | Le suivi après séance
+source_empreinte: 830250 | 8b84d7
 ---
 # Les e-mails que Messaging Me vous envoie
 
@@ -53,6 +53,15 @@ n'envoie rien.
 
 **La ligne de crédit.** Quand votre formule devient payée (la fin de l'essai de la formule Pro, ou un Business confirmé),
 un e-mail vous dit que vous pouvez payer vos messages WhatsApp chez Messaging Me, sans carte chez Meta, une seule fois.
+
+**Le suivi après une mise en ligne.** Le lendemain d'une mise en ligne faite par la page du oui, puis une semaine après,
+nous vérifions ce qu'elle a mis en ligne. Si un défaut revient, l'administrateur qui avait cliqué reçoit un e-mail qui le
+dit en clair (les administrateurs, s'il ne l'est plus). Quand le CSM de la console a pu préparer la correction seul,
+« Voir la correction » ouvre la page du oui dans le bon espace : rien ne change avant votre clic, et l'e-mail dit l'heure où
+le bouton expire. Sinon, l'e-mail dit quoi faire : recharger votre crédit IA puis demander la correction au CSM, ou la
+reprendre dans la console, ou avec Claude. En formule Free, qui n'a pas de console, il vous invite à la demander à Claude :
+il la prépare avec vous, et vous la mettez en ligne d'un clic. Le contrôle de la semaine ne redit pas un défaut que
+l'e-mail du lendemain a déjà dit.
 
 **Ce qu'on peut couper.** Deux familles d'e-mails se coupent : les conversations qui attendent votre équipe, et les
 e-mails d'information (la bienvenue, les relances, le récapitulatif de la semaine, la ligne de crédit). Chacun porte un lien « Ne plus recevoir ces e-mails » en bas, et « Mon compte » permet de les

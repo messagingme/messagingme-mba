@@ -25,9 +25,10 @@ const sansCommentaires = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/
 describe('câblage du bot d’aide', () => {
   it('🔴 le client du bot d’aide est construit SANS résolveur de clé par espace', () => {
     // Un seul argument : la clé maison. Un troisième argument ferait résoudre la clé DU CLIENT, et l'aide
-    // serait facturée sur son crédit prépayé.
+    // serait facturée sur son crédit prépayé. Le client est enveloppé par l'alerte de son plafond (lot 6 du CSM, 6.3,
+    // `tests/alerte-cle-maison.test.ts`), qui ne choisit aucune clé.
     expect(sansCommentaires, 'gatewayAide doit être construit avec la seule clé maison')
-      .toMatch(/const gatewayAide = config\.AI_GATEWAY_API_KEY \? new GatewayChatClient\(config\.AI_GATEWAY_API_KEY\) : null;/);
+      .toMatch(/const gatewayAide = config\.AI_GATEWAY_API_KEY\s*\?\s*alerterAuPlafondDeLaCleMaison\(new GatewayChatClient\(config\.AI_GATEWAY_API_KEY\), \{/);
   });
 
   it('🔴 l’aide n’utilise PAS le client qui fait payer les clients', () => {

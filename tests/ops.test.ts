@@ -126,7 +126,10 @@ describe('route /ops/overview', () => {
   });
 
   it('🔴 la jauge du budget d’équipe Vercel (lot 14) a SA route : lue à la demande, « non configurée » sans jeton, 502 sur une lecture en échec', async () => {
-    const jauge = { limiteDollars: 100, depenseEquipeDollars: 0, depenseClesMensuellesDollars: 7.96, depenseRetenueDollars: 7.96, part: 0.0796 };
+    const jauge = {
+      limiteDollars: 100, depenseEquipeDollars: 0, depenseClesMensuellesDollars: 7.96, depenseRetenueDollars: 7.96, part: 0.0796,
+      clesAPeriode: [{ id: 'cle_maison', plafondDollars: 30, depenseDollars: 7.96 }],
+    };
     let lectures = 0;
     const a = app({ vercel: { lire: async () => { lectures += 1; return jauge; } } });
     await a.inject({ method: 'GET', url: '/ops/overview', ...withTok(OPS) });

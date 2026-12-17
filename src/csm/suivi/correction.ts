@@ -65,6 +65,16 @@ export interface ConstatReclame {
   termineeLe: Date | null;
 }
 
+/**
+ * Le constat J+1 d'une mise en ligne, tel que l'e-mail d'un J+7 le relit (6.3) : son état, sa cause et ses défauts, tels
+ * qu'en base (une cause de `CAUSES_SANS_CORRECTION` pour un constat `sans_correction`, aucune sinon).
+ */
+export interface ConstatDuJ1 {
+  etat: string;
+  cause: string | null;
+  defauts: unknown;
+}
+
 /** Le magasin des corrections (`PgCorrectionsSuivi`, passé entier : ses méthodes lisent `this`). */
 export interface MagasinDesCorrections {
   /**
@@ -82,6 +92,8 @@ export interface MagasinDesCorrections {
   marquerLaProposition(tenantId: string, id: string, jeton: string): Promise<boolean>;
   /** Clôt le constat sous son jeton ; `false` : le jeton n'est plus le sien, rien n'est écrit. */
   conclure(tenantId: string, id: string, jeton: string, fin: FinDeCorrection): Promise<boolean>;
+  /** Le constat J+1 de cette mise en ligne, dans l'espace, ou `null` (6.3 : ce que l'e-mail du J+1 a pu dire). */
+  constatDuJ1(tenantId: string, miseEnLigneId: string): Promise<ConstatDuJ1 | null>;
 }
 
 export interface DepsCorrection {
@@ -94,6 +106,11 @@ export interface DepsCorrection {
   assistantsOuverts(tenantId: string): Promise<boolean>;
   /** La durée d'une séance de suivi (`CSM_SUIVI_DUREE_MINUTES`) ; au double, une séance restée en cours est reprise. */
   dureeMs: number;
+  /**
+   * L'e-mail du suivi (6.3, `creerPrevenirDuSuivi`, `src/csm/suivi/email.ts`), appelé une fois le constat conclu, avec les
+   * défauts que la passe a jugés. Une erreur se journalise : elle ne défait ni la conclusion ni le bilan.
+   */
+  prevenir(c: ConstatReclame, fin: FinDeCorrection, defauts: readonly DefautLu[]): Promise<void>;
 }
 
 /** Un défaut relu en base : la forme que la 6.1 écrit (`Defaut`, `controle.ts`). */
@@ -414,18 +431,33 @@ export async function seanceDeSuivi(
   return finDeSeance;
 }
 
-/** Ce qui décide d'un constat réclamé : la fin sans séance (défauts déjà corrigés, administrateur perdu, offre), ou la séance. */
-async function corriger(deps: DepsCorrection, c: ConstatReclame): Promise<{ fin: FinDeCorrection | null; seance: boolean }> {
+/**
+ * Ce qui décide d'un constat réclamé : la fin sans séance (défauts déjà corrigés, administrateur perdu, offre), ou la séance.
+ * Avec elle, les défauts jugés, que l'e-mail du suivi dira (6.3) : ceux qui restent à corriger, quelle que soit la fin. Un
+ * objet corrigé depuis la mise en ligne a sa correction en attente sur une autre page du oui, que son propre e-mail a dite.
+ */
+async function corriger(
+  deps: DepsCorrection, c: ConstatReclame,
+): Promise<{ fin: FinDeCorrection | null; seance: boolean; defauts: readonly DefautLu[] }> {
   const defauts = lireDefauts(c.defauts);
   if (defauts === null) {
     deps.pas.journaliser('csm_suivi_defauts_illisibles', { tenantId: c.tenantId, suiviId: c.id });
-    return { fin: sans('interrompue'), seance: false };
+    return { fin: sans('interrompue'), seance: false, defauts: [] };
   }
   const restants = defautsACorriger(c.miseEnLigneId, defauts, await deps.magasin.corrigesDepuis(c.tenantId, c.termineeLe ?? new Date(0)));
-  if (restants.length === 0) return { fin: sans('deja_corrige'), seance: false };
-  if (c.admin === null) return { fin: sans('admin_perdu'), seance: false };
-  if (!(await deps.assistantsOuverts(c.tenantId))) return { fin: sans('offre'), seance: false };
-  return { fin: await seanceDeSuivi(deps, c, c.admin, restants), seance: true };
+  if (restants.length === 0) return { fin: sans('deja_corrige'), seance: false, defauts: restants };
+  if (c.admin === null) return { fin: sans('admin_perdu'), seance: false, defauts: restants };
+  if (!(await deps.assistantsOuverts(c.tenantId))) return { fin: sans('offre'), seance: false, defauts: restants };
+  return { fin: await seanceDeSuivi(deps, c, c.admin, restants), seance: true, defauts: restants };
+}
+
+/** L'e-mail du suivi (6.3), une fois le constat conclu : une erreur se journalise, sans toucher au bilan ni à la passe. */
+async function prevenirSansLever(deps: DepsCorrection, c: ConstatReclame, fin: FinDeCorrection, defauts: readonly DefautLu[]): Promise<void> {
+  try {
+    await deps.prevenir(c, fin, defauts);
+  } catch (err) {
+    deps.pas.journaliser('csm_suivi_email_en_echec', { err: texteDe(err), tenantId: c.tenantId, suiviId: c.id });
+  }
 }
 
 export interface BilanCorrection { reprises: number; corriges: number; sansCorrection: number }
@@ -435,6 +467,9 @@ export interface BilanCorrection { reprises: number; corriges: number; sansCorre
  * chacun réclamé en base. Ceux qui finissent sans séance s'enchaînent ; UNE séance au plus par passe, pour qu'une passe
  * reste bornée par la durée d'une séance. Un constat qui lève reste `en_correction` : la reprise le rendra (une fois), et
  * la passe LÈVE à la fin, pour l'alerte.
+ * 🔴 L'e-mail (6.3) part APRÈS une conclusion écrite, jamais avant ni sans elle : un jeton perdu n'envoie rien, et un
+ * constat que la reprise rejoue n'a pas encore eu le sien. Une seule conclusion par constat, donc un seul e-mail (l'occasion
+ * du journal des envois le tient aussi). Aucun rattrapage : un constat conclu avant la 6.3 reste sans e-mail.
  */
 export async function runCorrectionSweep(deps: DepsCorrection): Promise<BilanCorrection> {
   const maintenant = deps.pas.maintenant ? deps.pas.maintenant() : new Date();
@@ -450,10 +485,10 @@ export async function runCorrectionSweep(deps: DepsCorrection): Promise<BilanCor
       seance = r.seance;
       if (r.fin === null || !(await deps.magasin.conclure(c.tenantId, c.id, c.jeton, r.fin))) {
         deps.pas.journaliser('csm_suivi_jeton_perdu', { tenantId: c.tenantId, suiviId: c.id });
-      } else if (r.fin.etat === 'corrige') {
-        bilan.corriges += 1;
       } else {
-        bilan.sansCorrection += 1;
+        if (r.fin.etat === 'corrige') bilan.corriges += 1;
+        else bilan.sansCorrection += 1;
+        await prevenirSansLever(deps, c, r.fin, r.defauts);
       }
     } catch (err) {
       echecs.push(c.id);

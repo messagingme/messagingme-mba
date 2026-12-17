@@ -203,4 +203,29 @@ describe.skipIf(!url)('la correction du suivi en base', () => {
     expect(await ligne(s.a)).toMatchObject({ etat: 'corrige' });
     expect(await ligne(s.b)).toMatchObject({ etat: 'sans_correction', cause: 'hors_portee' });
   });
+
+  it('🔴 le constat J+1 d’une mise en ligne (6.3), dans son espace seulement, jamais celui du J+7', async () => {
+    // Après la migration rejouée : ces constats-là ne gênent aucun cas précédent (ni à corriger, ni en correction).
+    const constat = async (tenant: string, miseEnLigneId: string, jalon: string, etat: string, cause: string | null, d: unknown[]) => {
+      await pool.query(
+        `insert into csm_suivis (tenant_id, mise_en_ligne_id, jalon, etat, cause, defauts) values ($1, $2, $3, $4, $5, $6::jsonb)`,
+        [tenant, miseEnLigneId, jalon, etat, cause, JSON.stringify(d)],
+      );
+    };
+    const suivie = await miseEnLigne(t1, admin1, 26);
+    await constat(t1, suivie, 'j1', 'sans_correction', 'hors_portee', defauts);
+    await constat(t1, suivie, 'j7', 'sans_defaut', null, []);
+    expect(await c.constatDuJ1(t1, suivie)).toEqual({ etat: 'sans_correction', cause: 'hors_portee', defauts });
+    // Un autre espace ne la lit pas, même par son identifiant.
+    expect(await c.constatDuJ1(t2, suivie)).toBeNull();
+    // Une mise en ligne qui n'a que son J+7 : rien, jamais le J+7 à sa place.
+    const sansJ1 = await miseEnLigne(t1, admin1, 26);
+    await constat(t1, sansJ1, 'j7', 'sans_correction', 'pas', defauts);
+    expect(await c.constatDuJ1(t1, sansJ1)).toBeNull();
+    // Un J+1 sans défaut se lit tel quel, sans cause.
+    const propre = await miseEnLigne(t1, admin1, 26);
+    await constat(t1, propre, 'j1', 'sans_defaut', null, []);
+    expect(await c.constatDuJ1(t1, propre)).toEqual({ etat: 'sans_defaut', cause: null, defauts: [] });
+    expect(await c.constatDuJ1(t1, randomUUID())).toBeNull();
+  });
 });

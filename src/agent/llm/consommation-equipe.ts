@@ -23,6 +23,11 @@ const LISTE_URL = 'https://api.vercel.com/ai-gateway/budgets/list';
 
 const budgetSchema = z.object({
   scopeType: z.string(),
+  /**
+   * L'identifiant de la clé (ou de l'équipe), mesuré présent. Il ne sert qu'à nommer la clé d'une alerte : absent ou d'une
+   * autre forme que du texte, il vaut `null`, et ne rend jamais la lecture illisible (la jauge d'équipe en dépend).
+   */
+  scopeId: z.string().nullish().catch(null),
   limitAmount: z.number(),
   currentSpend: z.number(),
   refreshPeriod: z.string(),
@@ -50,6 +55,13 @@ export interface ConsommationEquipe {
   depenseRetenueDollars: number;
   /** `depenseRetenueDollars / limiteDollars`, `null` sans budget d'équipe. */
   part: number | null;
+  /**
+   * Chaque budget de clé actif à période (pas `none`) : la clé maison (`AI_GATEWAY_API_KEY`, 30 $ par mois, décision de
+   * Julien du 2026-12-17) et toute autre clé à période. Son plafond atteint, Vercel refuse chaque appel sur ELLE, loin du
+   * budget d'équipe (lot 6 du CSM, 6.3). Les clés `none`, celles des espaces, prépayées et tenues par l'application, n'y sont
+   * pas. `id` : l'identifiant de la clé, `null` quand Vercel ne le rend pas.
+   */
+  clesAPeriode: Array<{ id: string | null; plafondDollars: number; depenseDollars: number }>;
 }
 
 export async function lireConsommationEquipe(
@@ -79,6 +91,9 @@ export async function lireConsommationEquipe(
     depenseClesMensuellesDollars,
     depenseRetenueDollars,
     part: limiteDollars === null || limiteDollars <= 0 ? null : depenseRetenueDollars / limiteDollars,
+    clesAPeriode: vivants
+      .filter((b) => b.scopeType === 'api-key' && b.refreshPeriod !== 'none')
+      .map((b) => ({ id: b.scopeId ?? null, plafondDollars: b.limitAmount, depenseDollars: b.currentSpend })),
   };
 }
 
@@ -99,6 +114,11 @@ export const SEUILS_POURCENT = [95, 80] as const;
  * chacune peut consommer son plafond dans le mois, sans solde pour l'arrêter avant. Au-delà du budget d'équipe, une seule
  * qui s'emballe coupe l'IA de tous les clients : l'alerte part une fois par mois et par budget, comme les seuils. La
  * somme est comptée au prix client, en dollars au taux du jour : elle majore ce que Vercel compterait, c'est voulu.
+ *
+ * 🔴 ET CHAQUE CLÉ À PÉRIODE CONTRE SON PROPRE PLAFOND (lot 6 du CSM, 6.3) : la clé maison a le sien (30 $ par mois), sous le
+ * budget d'équipe, et l'atteindre coupe le CSM, l'aide et les assistants de tous les clients alors que l'équipe est loin.
+ * Mêmes seuils, le plus haut franchi parle, une fois par mois, par clé et par plafond, avec le même « une fois » ; jugées
+ * même sans budget d'équipe. L'API prévient en plus au premier refus (`alerterAuPlafondDeLaCleMaison`).
  */
 export function creerVeilleVercel(deps: {
   lire: () => Promise<ConsommationEquipe>;
@@ -119,8 +139,8 @@ export function creerVeilleVercel(deps: {
     return verdict.accepte;
   };
 
-  return async function veilleVercel(): Promise<void> {
-    const c = await deps.lire();
+  /** Le budget d'équipe : son plafond (ou son absence), la somme des plafonds des Entreprises, ses seuils. */
+  const veillerLEquipe = async (c: ConsommationEquipe): Promise<void> => {
     if (c.limiteDollars === null || c.part === null) {
       if (await premiereFoisDuMois('sans-plafond')) {
         deps.alerter('vercel:sans-plafond', `aucun plafond d’équipe chez Vercel : rien ne borne la dépense de la passerelle d’IA (${Math.round(c.depenseRetenueDollars)} $ ce mois).`);
@@ -140,5 +160,36 @@ export function creerVeilleVercel(deps: {
         deps.alerter(`vercel:${s}`, `plafond Vercel à ${Math.round(c.part * 100)} % : ${Math.round(c.depenseRetenueDollars)} $ dépensés sur ${c.limiteDollars} $ ce mois. À 100 %, tous les bots se taisent : relever le budget d’équipe chez Vercel.`);
       }
     }
+  };
+
+  /** Chaque clé à période contre SON plafond, aux mêmes seuils ; un plafond nul ne se juge pas. */
+  const veillerLesCles = async (c: ConsommationEquipe): Promise<void> => {
+    for (const k of c.clesAPeriode) {
+      if (k.plafondDollars <= 0) continue;
+      const part = k.depenseDollars / k.plafondDollars;
+      const nom = k.id ?? '?';
+      const franchis = SEUILS_POURCENT.filter((s) => part * 100 >= s);
+      for (const [i, s] of franchis.entries()) {
+        // Comme pour l'équipe : le plus haut franchi parle, les plus bas se consomment en silence.
+        if ((await premiereFoisDuMois(`cle|${nom}|${k.plafondDollars}|${s}`)) && i === 0) {
+          deps.alerter(`vercel:cle:${nom}:${s}`, `clé ${k.id ?? 'sans identifiant'} de la passerelle d’IA à ${Math.round(part * 100)} % de son plafond : ${Math.round(k.depenseDollars)} $ dépensés sur ${k.plafondDollars} $. À 100 %, chaque appel sur cette clé est refusé : relever le budget de la clé chez Vercel (AI Gateway, Budgets & Spend).`);
+        }
+      }
+    }
+  };
+
+  return async function veilleVercel(): Promise<void> {
+    const c = await deps.lire();
+    // L'équipe et les clés se jugent l'une sans l'autre : la panne de l'une (la somme des plafonds des Entreprises, le
+    // compteur) ne tait pas l'autre. La première erreur repart à la fin, pour que la tâche la signale.
+    let premiere: { err: unknown } | null = null;
+    for (const veiller of [veillerLEquipe, veillerLesCles]) {
+      try {
+        await veiller(c);
+      } catch (err) {
+        premiere ??= { err };
+      }
+    }
+    if (premiere !== null) throw premiere.err;
   };
 }

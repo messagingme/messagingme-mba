@@ -5674,7 +5674,7 @@ automations, servis par le principal) : ça tient parce que `enqueue` crée sa f
 | `retention-conversations` | toutes les heures (`principal`), après les agrégats : lots de 500 (`PURGE_CONVERSATIONS_PAR_LOT`) enchaînés tant qu'ils sont pleins, dans un budget de 2 min par passe (`purgerJusquAEpuisement`), sans plafond journalier |
 | `retention-contacts-inactifs` | toutes les heures (`principal`), suspendue comme la précédente tant que les agrégats ne sont pas à jour : les contacts sans message depuis X jours des espaces qui l'ont réglée, par lots de 50 (`PURGE_CONTACTS_INACTIFS_PAR_LOT`) dans un budget de 2 min (§ offres, les contacts sans message) |
 | `veille-charge` | chaque minute (`principal`), quatre alertes Telegram, au plus une par clé toutes les 30 min (§ Surveillance) |
-| `consommation-vercel` | toutes les heures (`principal`), seulement avec `VERCEL_API_TOKEN` : le budget d'équipe de la passerelle d'IA, alertes à 80 % et 95 % (§ Surveillance) |
+| `consommation-vercel` | toutes les heures (`principal`), seulement avec `VERCEL_API_TOKEN` : le budget d'équipe de la passerelle d'IA, alertes à 80 % et 95 %, et chaque budget de clé actif à période (pas `none`, la clé maison comprise) contre SON plafond, aux mêmes seuils, une fois par mois, par clé et par plafond ; l'API alerte en plus au premier refus de la clé maison (§ Surveillance) |
 | `compteurs-debit` | toutes les 5 min, efface les fenêtres échues des plafonds partagés (`compteurs_debit`) : une tentative de connexion sur une adresse inventée écrit une ligne, six heures de rafale en garderaient des millions |
 | `retention-oauth` | toutes les 6 h (`principal`), efface les codes OAuth échus depuis une heure et les autorisations révoquées ou expirées depuis 30 jours, par paquets (`PgOauthStore.purger`), puis les clients enregistrés de plus de 30 jours qu'aucune autorisation vivante n'utilise (`PgOauthClientsStore.purger`) |
 | heartbeat | écrit `worker_heartbeat`, UNE LIGNE PAR RÔLE (clé = le rôle), lu par `/ops` pour voir un worker mort et par l'API pour alerter quand il se tait ; une ligne unique laisserait le survivant masquer la mort de l’autre |
@@ -8633,8 +8633,8 @@ console comme depuis Claude), la minuterie `csm-suivis` du worker (rôle `princi
 SANS IA ce qu'elle a mis en ligne et écrit le constat dans `csm_suivis` (migration 0359) : une ligne par mise en ligne et
 par jalon, la clé unique `csm_suivis_un_par_jalon` servant de réclamation, `sans_defaut`, `a_corriger` avec ses défauts,
 ou `non_controle` quand le contrôle a échoué (terminal : il est dit une fois, jamais rejoué à chaque passe). Un jalon se
-contrôle au plus deux jours après sa date (`RATTRAPAGE_MS`). Un constat `a_corriger` se corrige ensuite sans personne
-(ci-dessous) ; rien n'est encore envoyé au client (l'e-mail est la 6.3). Plan :
+contrôle au plus deux jours après sa date (`RATTRAPAGE_MS`). Un constat `a_corriger` se corrige ensuite sans personne,
+puis sa conclusion part par e-mail à l'administrateur (ci-dessous). Plan :
 `docs/superpowers/plans/2026-12-16-csm-lot6-suivi-apres-seance.md`.
 
 - **Les objets suivis** (`objetsDeLaMiseEnLigne`, `src/csm/suivi/controle.ts`) : le scénario publié, restauré, lancé
@@ -8678,6 +8678,36 @@ contrôle au plus deux jours après sa date (`RATTRAPAGE_MS`). Un constat `a_cor
 - 🔴 **Les refus d'avant l'appel passent avant l'accord**, en console comme en suivi (`jugerLAppel`,
   `src/csm/console/pas.ts`) : une seule fonction juge un appel (arguments, catalogue, exclusion, renvoi à `appeler_outil`,
   politique) avant `raisonDAccord`, et rejuge l'appel accordé qui part. Un appel refusé ne passe jamais en `a_accorder`.
+- **L'e-mail (6.3, plan `docs/superpowers/plans/2026-12-17-csm-lot6-3-email.md`)** : la passe appelle `prevenir`
+  (`creerPrevenirDuSuivi`, `src/csm/suivi/email.ts`) seulement APRÈS une conclusion écrite sous le jeton, avec les défauts
+  qu'elle a jugés (ceux qui restent à corriger, quelle que soit la fin : un objet corrigé depuis par une autre mise en
+  ligne a sa correction en attente, que son propre e-mail a dite). La décision est pure (`emailDuSuivi`) :
+  `corrige` donne `suivi_correction_prete`, `budget_credit` `suivi_sans_credit`, `offre` (une Free, qui n'a ni console ni
+  CSM) `suivi_sans_correction_claude`, sans bouton (demander la correction à Claude), toute autre cause qui se dit
+  `suivi_sans_correction` ; quatre e-mails du produit de catégorie `service`, en français et en anglais, à l'administrateur
+  qui avait cliqué (sa personne, `identiteDuCompte`), aux administrateurs connectés pour `admin_perdu`, et pour un
+  administrateur actif sans personne connue (journal `csm_suivi_admin_sans_identite`). Une occasion par
+  constat (`csm_suivi:<constat>`), tenue par la contrainte unique du journal des envois. Les variables : `defauts` (trois
+  lignes au plus, `« nom de l'objet » : quoi`, chaque texte coupé à 200 caractères, puis `(+N)` ; le nom et le texte repassent
+  par `sansDonneeDeContact` avant la coupe), `lien_correction` (la page du oui ESPACE COMPRIS, `lienMiseEnLigne`,
+  `src/lib/lien-mise-en-ligne.ts` : la page bascule d'abord sur l'espace du lien, `EspaceDuLien`), `expire_le` (l'expiration
+  RÉELLE de la correction, relue par `PgMisesEnLigne.lire` ; illisible, rien ne part et la passe le journalise),
+  `lien_credit` et `lien_console` (aucun lien pour la Free). Une émission qui échoue se journalise
+  (`csm_suivi_email_en_echec`) sans toucher au bilan ni à l'issue de la passe.
+- **Ce que l'e-mail ne dit pas, des limites voulues** : aucun rattrapage (un constat conclu avant la 6.3 reste sans
+  e-mail, et un J+1 conclu avant elle compte comme dit pour son J+7) ; `interrompue` (une séance coupée deux fois, des
+  défauts illisibles), `anterieur` et `deja_corrige` se taisent, le J+7 redit un défaut qui demeure ; 🔴 un J+7 qui finit
+  sans correction ne part pas quand chacun de ses défauts (source, objet, texte) était déjà parmi les trois premiers du J+1
+  de la même mise en ligne (ceux que son e-mail a nommés ; un défaut seulement compté dans `(+N)` se dit au J+7), fini sans
+  correction par une cause qui se dit (`constatDuJ1`, la clé unique `csm_suivis_un_par_jalon`).
+- 🔴 **La clé maison a son propre plafond chez Vercel** (`AI_GATEWAY_API_KEY`, 30 $ par mois, décision de Julien du
+  2026-12-17), sous le budget d'équipe : à sec, le CSM, sa correction, l'aide et les assistants de tous les clients se
+  taisent. Deux alertes. La veille horaire du worker (`creerVeilleVercel`) juge chaque budget de clé actif dont la période
+  n'est pas `none` (celles des espaces sont prépayées) contre SON plafond, à 80 puis 95 %, une fois par mois, par clé et par
+  plafond, même sans budget d'équipe, et sans dépendre de lui : l'équipe et les clés se jugent l'une sans l'autre, la
+  première erreur repartant à la fin. L'API enveloppe `gatewayAide` (`alerterAuPlafondDeLaCleMaison`,
+  `src/agent/llm/alerte-cle-maison.ts`) : au premier `PlafondModeleAtteint`, Telegram, au plus une fois par demi-heure pour
+  toutes les copies (`compteurs_debit`), puis l'erreur repart telle quelle ; toute autre erreur passe sans alerte.
 
 ---
 
@@ -9209,7 +9239,20 @@ message, jamais le corps, sur une lecture en échec ; `configure: false` sans je
 plafonds IA des Entreprises qui ont une clé** (`plafondsEntreprisesDollars`, lot C) : chacune peut consommer son plafond
 dans le mois sans solde pour l'arrêter avant, donc au-delà du budget une seule qui s'emballe coupe l'IA de tous les
 clients (rouge de la relecture du lot B). L'alerte part une fois par mois et par budget, comme les seuils ; la somme est
-comptée au prix client, en dollars au taux du jour, ce qui majore ce que Vercel compterait.
+comptée au prix client, en dollars au taux du jour, ce qui majore ce que Vercel compterait. 🔴 **Et chaque budget de clé
+actif à période contre SON plafond** (lot 6 du CSM, 6.3) : la lecture rend aussi les budgets `api-key` actifs dont la
+période n'est pas `none` (`clesAPeriode` : plafond, dépense, `scopeId` facultatif, et `null` quand il n'est pas du texte,
+sans jamais rendre la lecture illisible ; les clés `none` des espaces sont prépayées et tenues par l'application), et la
+veille alerte pour chacun à 80 puis 95 % de son plafond, le plus haut seuil franchi seul, une fois par mois, par clé et par
+plafond (relever le plafond réarme), avec le même « une fois », même sans budget d'équipe. L'équipe et les clés se jugent
+l'une sans l'autre : la panne de l'une ne tait pas l'autre, et la première erreur repart à la fin, pour que la tâche
+alerte (`vercel:lecture`). C'est la clé maison (`AI_GATEWAY_API_KEY`, 30 $ par mois, décision de Julien du 2026-12-17)
+qu'elle surveille d'abord : à sec, le CSM de la console, sa correction du suivi, l'aide et les assistants de tous les
+clients se taisent, loin du budget d'équipe. L'API prévient en plus au premier refus : `gatewayAide` est enveloppé
+(`alerterAuPlafondDeLaCleMaison`, `src/agent/llm/alerte-cle-maison.ts`), un `PlafondModeleAtteint` alerte sur Telegram
+(`[mba-<copie>]`), au plus une fois par demi-heure pour toutes les copies (`compteurs_debit`, clé
+`passerelle.cle_maison.plafond`), puis l'erreur repart telle quelle ; toute autre erreur passe sans alerte, et un compteur
+muet ne fait qu'écrire au journal (`cle_maison_alerte_impossible`).
 
 **La latence HTTP par route** (carte de `/ops/overview`, sur 24 h). Chaque requête de l'API est mesurée par un
 crochet `onResponse` (`src/server.ts`), ou `onRequestAbort` sous le code 499 quand le client l'abandonne avant sa
@@ -10149,6 +10192,7 @@ avec elle) garde son test de parité.
 | `src/lib/heures-ouvrees.ts` -> `tempsOuvre`, `mesureurDeTempsOuvre`, `horairesExploitables` | « combien de temps OUVRÉ entre deux instants ? », pour le Quantitatif > Performance. Temps brut quand l'espace n'a aucun créneau exploitable, et l'appelant le dit |
 | `src/lib/adresses-publiques.ts` | les adresses que le produit DISTRIBUE (`/r/`, `/m/`, `/w/`) |
 | `src/lib/lien-conversation.ts` -> `lienConversationConsole`, `cheminConversation` | l'adresse d'une conversation dans l'Inbox quand elle SORT de la console : le champ `lien_conversation` de la fiche (variables, MCP `conversation_url`, API `conversationUrl`, webhooks, export, résumé de la fiche), l'e-mail de passage à l'équipe, la tâche HubSpot, l'analyse poussée. Sur `APP_URL` (une page du FRONT, comme un lien d'e-mail ; jamais `adressesPubliques`, qui sert les adresses de l'API). 🔴 Elle porte l'espace (`&e=`) : `EspaceDuLien` (`web/components/EspaceDuLien.tsx`) bascule par `/changer-espace` avant que l'Inbox ne lise quoi que ce soit, une seule fois, et dit le refus sans recharger. `tests/lien-conversation.test.ts` refuse toute autre fabrique de `/inbox?c=` dans `src/`, hors des écrans relatifs de la console qu'il nomme |
+| `src/lib/lien-mise-en-ligne.ts` -> `lienMiseEnLigne`, `cheminMiseEnLigne` | l'adresse d'une page du oui quand elle SORT de la console : le bouton de l'e-mail du suivi après séance (`lien_correction`, `src/csm/suivi/email.ts`). Sur `APP_URL`, comme une conversation, et elle porte l'espace (`&e=`) : `EspaceDuLien` bascule avant que la page ne lise la mise en ligne. L'écran d'un outil (`ECRANS.miseEnLigne`, `src/mcp/ecran.ts`) reste relatif et sans `e` : il s'ouvre dans la session qui l'affiche |
 | `src/crm/contact-history.pg.ts` -> `filDeLaFicheSql` | 🔴 LE fil d'une fiche, en sous-requête : le plus récent des fils rattachés par `CONVERSATION_DU_CONTACT_SQL` (par `contact_id`, ou par `wa_id` pour un fil né avant la fiche), dans l'espace de la fiche. `filsDesContacts` (une requête par page), l'export (seulement si la colonne est cochée), la fiche des webhooks et le résumé de la fiche le citent ; les variables d'envoi lisent le fil par le `wa_id` de l'envoi, qui en est la clé. `lien_conversation` est CALCULÉ, jamais stocké, et hors de `SYSTEM_FIELD_KEYS` (une clé de base serait inscriptible par l'API `fld_<espace>_sys_<clé>` et proposée aux modèles Meta) : il est réservé par `estCleReservee` |
 | `src/agent/devise.ts` | dollars du Gateway -> micro-euros, en UN endroit |
 | `src/agent/modeles.ts` | les modèles proposables et leur tarif client : le menu ET la garde d'écriture y lisent |

@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { META_N_A_PAS_TOUT_ACCEPTE } from '@/lib/partage/gestes-numero';
 import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
 import { Bouton } from '@/components/Bouton';
+import { EspaceDuLien, type MessageDuLien } from '@/components/EspaceDuLien';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
 import { ApiError, accepterMiseEnLigne, lireMiseEnLigne } from '@/lib/api';
@@ -23,8 +24,32 @@ import type { Session } from '@/lib/session';
 export default function MiseEnLignePage() {
   // L'accueil, ouvert à toutes les offres : la Free y vient dire oui à une suppression de contacts (B8). Le serveur juge
   // chaque action (une publication exige les scénarios).
-  return <AppShell active="accueil">{(session) => <MiseEnLigneInner session={session} />}</AppShell>;
+  // Le lien de l'e-mail du suivi après séance porte l'espace (`&e=`, lot 6 du CSM, 6.3) : `EspaceDuLien` bascule sur lui
+  // AVANT que la page ne lise la mise en ligne dans le mauvais. Suspense : `useSearchParams` l'exige au build (Next 15).
+  return (
+    <AppShell active="accueil">
+      {(session) => (
+        <Suspense fallback={null}>
+          <EspaceDuLien session={session} bascule={BASCULE} refus={REFUS}>
+            <MiseEnLigneInner session={session} />
+          </EspaceDuLien>
+        </Suspense>
+      )}
+    </AppShell>
+  );
 }
+
+/** Les messages de la bascule d'espace sur cette page. */
+const BASCULE: MessageDuLien = {
+  fr: 'Ouverture de l’espace de cette mise en ligne…',
+  en: 'Opening this go-live’s workspace…',
+  testid: 'mise-en-ligne-lien-bascule',
+};
+const REFUS: MessageDuLien = {
+  fr: 'Cette mise en ligne appartient à un espace auquel vous n’avez pas accès.',
+  en: 'This go-live belongs to a workspace you cannot access.',
+  testid: 'mise-en-ligne-lien-refuse',
+};
 
 function MiseEnLigneInner({ session }: { session: Session }) {
   const t = useT();

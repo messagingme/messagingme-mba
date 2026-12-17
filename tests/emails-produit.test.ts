@@ -54,6 +54,9 @@ describe('le catalogue', () => {
     // La boutique WooCommerce débranchée par la relecture (lot 2) : le geste est dans la console (rebrancher), et la fiche
     // d'aide WooCommerce arrive avec l'annonce (2b).
     'woocommerce_cles_refusees',
+    // Le suivi après séance (lot 6 du CSM, 6.3) : le geste est sur la page du oui ou avec le CSM de la console, et la fiche
+    // publique « Se faire accompagner » le dira avec le lot 2 de la parité des deux CSM.
+    'suivi_correction_prete', 'suivi_sans_credit', 'suivi_sans_correction', 'suivi_sans_correction_claude',
   ];
 
   it('🔴 chaque modèle mène à la page publique qui l’aide, ou figure parmi ceux qu’aucune page n’aide', () => {
