@@ -110,8 +110,12 @@ de Julien (`docs/prive/ESSAIS-REELS.md`, essai 389).
 la cartographie des campagnes (plan `docs/superpowers/plans/2026-12-17-parite-cartographie-campagnes.md`), le lot 2 de la
 parité (savoirs et méthode), puis son lot 3 (l'offre annoncée). Le plafond de la clé maison reste à 30 $ (même jour) :
 avant une mesure du banc, Julien lit la dépense. La cartographie des campagnes est en production depuis le 2026-12-17
-(`c8c0334f7`) ; sa mesure au banc se fait avec celle du lot 2, une seule (Julien, même jour), et son essai réel reste à
-faire. Prochain : le lot 2 de la parité.
+(`c8c0334f7`), son essai réel reste à faire. Le lot 2 de la parité (les savoirs et la méthode ; plan
+`docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`) est en production depuis le 2026-12-17 (`4ebc1f85f`,
+run 50179339392), le plugin publié en 0.3.139 avec le lot C de l'essai sans carte. La mesure au banc, une seule pour la
+cartographie et le lot 2, tourne sur « Banc CSM » (« cliqueurs » jugée sur son résultat, hors de la moyenne des +20 %,
+décision de Julien) ; son bilan ira au journal. L'essai réel qui clôt le lot : deux questions de Julien au CSM de la
+console (`docs/prive/ESSAIS-REELS.md`, essai 392). Prochain : le lot 3 de la parité (l'offre annoncée).
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 

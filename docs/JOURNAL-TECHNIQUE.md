@@ -6,6 +6,58 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-17 : le CSM de la console lit la FAQ, les règles de WhatsApp et les fiches d'aide, et la méthode commune construit hors des recettes (parité des deux CSM, lot 2, `4ebc1f85f`)
+
+Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
+
+- **Ce qui part** :
+  - **Les savoirs, une source.** La FAQ quitte `scripts/plugin/` pour `src/aide/faq.ts` (elle part ainsi dans l'image),
+    les règles de WhatsApp ont leur source dans `src/aide/regles-whatsapp.ts`, en français et en anglais. Les sorties
+    générées dont la source déménage (les compétences `faq` et `regles-whatsapp`, le bloc FAQ des pages développeurs, le
+    centre d'aide) restent identiques au caractère près, leur ligne de marque exceptée.
+  - **Trois outils de séance** : `lire_faq` (la liste fermée de ses identifiants est annoncée dans le schéma),
+    `lire_regles`, `lire_fiche`. Sans argument, chacun rend son index ; un identifiant inconnu est refusé avec l'index,
+    jamais approché ; une clé de fiche mal formée est refusée sans lire le disque ; un disque illisible donne un refus,
+    pas une panne.
+  - **La méthode**, une source pour la console et Claude Code (`methode(variante)`) : hors des sept recettes le CSM
+    construit avec les outils, le Support ne gardant que ce qu'aucun outil ne fait ou la demande de la personne ; l'offre
+    de l'espace et ses limites d'abord, la plus petite offre qui ouvre une demande, même deux crans au-dessus ; ne rien
+    pousser ; dans la console, une question sur le produit se répond par la FAQ ou les règles, jamais de mémoire.
+    `emmener` nomme les deux écrans du menu Compte, absents de la carte de la barre.
+  - Trois séances des savoirs au banc (`faq_cout`, `regle_fenetre`, `geste_collegue`), six libellés au panneau,
+    `features.md` et la fiche publique « se faire accompagner » dans les trois langues.
+- **La relecture** (une, indépendante) : aucun rouge. Les jaunes corrigés dans le lot :
+  - la garde de la FAQ sur un texte partagé (`PREREQUIS_META`) levait au chargement du module, donc au DÉMARRAGE de
+    l'API depuis que la console lit la FAQ : elle rend le texte tel quel et c'est un test qui exige la fin attendue ;
+  - deux règles perdues en resserrant la méthode (« une offre au plus au-dessus » pour ce qu'une recette propose
+    d'elle-même ; au plafond du budget, une campagne s'arrête, à dire avant un budget serré) ;
+  - `lire_faq`, dont le paramètre s'appelait `question` alors qu'il attend un identifiant ;
+  - la fiche publique, qui promettait trois choses que le code ne fait pas (la ligne ouverte pour toute campagne dont il
+    parle, le bouton exact pour toute suppression, « ne rien proposer ») ;
+  - le français des règles, qui disait « la personne » pour le contact comme pour l'utilisateur ;
+  - le cas du disque illisible, que le manuel citait sans qu'un test l'exerce.
+  Au backlog (`todo.md`) : la famille « équipe » à cartographier, et deux marges au bord (le plafond de la compétence
+  `accompagner`, le compte des outils du socle et de séance).
+- **Le rejeu sur un pair** : l'essai sans carte est arrivé sur `main` pendant les contrôles (`64f06d4c5`). `subscribe_pro`
+  y ouvre l'essai au lieu de rendre une page de paiement : la phrase de la méthode qui disait « avant l'abonnement payé »
+  a été alignée dans le lot.
+- ⚠️ **Le piège de la chaîne de push** : le premier essai s'est arrêté sur une liste de fichiers fausse, sans rien
+  pousser. `origin/main` est une référence PARTAGÉE entre les copies de travail d'un même dépôt : un pair qui pousse ou
+  qui fetch la déplace entre le rejeu et le contrôle. La base se fige juste après le fetch et tout se compare à elle ;
+  le verdict de la CI de cette base se lit avant de pousser par-dessus.
+- **Le déploiement** `50179339392` (sans migration), santé 200, workers sur `4ebc1f85f` ; le vrai code relu dans le
+  conteneur (la FAQ et ses 24 entrées, 74 fiches indexées, la clé `../aide` refusée). `aide:charger` par la session de
+  l'essai sans carte, une seule fois, le `docs/aide` de `44053a46c` monté sur cette image (426 lignes, aucune retirée).
+  Le plugin publié en 0.3.139 depuis `44053a46c` (run `50181637553`), avec le lot C de l'essai sans carte, relu fichier
+  par fichier ; la 0.3.138 n'a jamais été publiée.
+- **Une fenêtre acceptée** : la fiche publique est partie chez Vercel au push, avant le déploiement de l'API.
+- **Premier usage vu en production** : pour remettre « Banc CSM » dans l'état de la référence, un tour du CSM de la
+  console a retiré le budget de messages de 20 € resté depuis le 16 : il a lu la FAQ (`plafonner-ce-que-meta-facture`),
+  cherché puis lu l'outil, lu le budget, et l'a retiré.
+- **La mesure au banc** (une seule, pour la cartographie des campagnes et ce lot) est lancée après la publication : la
+  dépense de la clé maison lue par Julien (entre 15 et 22 $ pour 30), « cliqueurs » jugée sur son résultat et sortie de
+  la moyenne des +20 % (Julien, même nuit). Son bilan suit. Essai réel 392 à faire.
+
 ## 2026-12-17 : la page quittée pendant la fenêtre de Meta alerte comme le contact perdu
 
 - **Le cas** : l'espace warxg3 (ACTIFF TRANSPORT, venu par ChatGPT, Free, coexistence). Il a ouvert trois fenêtres de
@@ -19,7 +71,7 @@
   (sa phrase la nomme), et le bilan d'échecs de `/ops`. `PgAuditStore.derniere` et `compterDepuis` acceptent une liste
   d'actions. Aucun changement de la console : le navigateur se lit déjà au journal (`agent_utilisateur`). Plan :
   `docs/superpowers/plans/2026-12-17-page-quittee-alerte.md`.
-- **Les preuves** : le test de la route vu rouge sans la suite (aucune aide appelée), vert avec., leurs audiences et leurs étiquettes, et montre chaque geste (cartographie des campagnes, `c8c0334f7`)
+- **Les preuves** : le test de la route vu rouge sans la suite (aucune aide appelée), vert avec.
 
 ## 2026-12-17 : le tunnel de la fenêtre de Meta, lots A à D (`1051b7f28`, `6e18230ee`)
 
