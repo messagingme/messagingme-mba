@@ -67,6 +67,33 @@
   });
 })();
 
+// La une de l'accueil : ses deux téléphones penchent un peu vers la souris, celui de devant plus que celui du fond
+// (la profondeur). Leur pose de repos est `rotate:5 -14 .6 14.9deg` (site.css), soit à peu près 5°, -14° et 0,6° autour
+// de x, y et z : pour de petits angles les rotations s'ajoutent, on écrit donc l'axe et l'angle de la somme. Souris
+// seulement, et rien pour qui a demandé moins de mouvement.
+(function () {
+  var scene = document.querySelector('.une .scene');
+  if (!scene || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var tels = [].slice.call(scene.querySelectorAll('.tel')), image = 0;
+  var pencher = function (x, y) {
+    tels.forEach(function (t) {
+      var force = t.classList.contains('tel-wa') ? 5 : 3;
+      var rx = 5 - y * force, ry = -14 + x * force;
+      t.style.rotate = rx + ' ' + ry + ' .6 ' + Math.sqrt(rx * rx + ry * ry + .36).toFixed(2) + 'deg';
+    });
+  };
+  window.addEventListener('pointermove', function (e) {
+    if (e.pointerType !== 'mouse' || image) return;
+    image = requestAnimationFrame(function () {
+      image = 0;
+      var r = scene.getBoundingClientRect();
+      var x = (e.clientX - r.left - r.width / 2) / innerWidth, y = (e.clientY - r.top - r.height / 2) / innerHeight;
+      pencher(Math.max(-1, Math.min(1, x * 2)), Math.max(-1, Math.min(1, y * 2)));
+    });
+  });
+  document.documentElement.addEventListener('pointerleave', function () { tels.forEach(function (t) { t.style.rotate = ''; }); });
+})();
+
 // La 404 sert toutes les adresses : sous /en/, elle montre son texte anglais (qui porte son propre lang="en" : l'en-tête
 // et le pied, eux, restent français) et son titre anglais ; sous /pt/, son texte portugais (2026-12-17).
 (function () {
