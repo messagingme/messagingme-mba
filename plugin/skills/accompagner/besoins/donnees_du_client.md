@@ -39,7 +39,7 @@ Son outil : quand le besoin passe par son CRM, demandez quel outil la personne u
   - Chaque échange de l’agent consomme du crédit IA, les essais au bac à sable aussi.
 - Pour le retoucher seul : la fiche d’aide « Donner des outils à un agent IA » (https://app.messagingme.fr/aide/agent-ia-outils/).
 
-#### Niveau 2 : Son CRM, en lecture. Offre Solo (15 € HT par mois, sans essai)
+#### Niveau 2 : Son CRM, en lecture. Offre Solo (15 € HT par mois, essai de 7 jours sans carte)
 
 - La solution : Votre agent IA retrouve le client dans votre CRM par son numéro, et répond avec ce que vous savez de lui : son conseiller, ses affaires en cours, son dernier rendez-vous, ses factures. Il interroge votre CRM au moment où la question se pose, sans rien recopier.
 - Les prérequis, chacun vérifié par sa lecture :
@@ -60,7 +60,7 @@ Son outil : quand le besoin passe par son CRM, demandez quel outil la personne u
   - Chaque échange de l’agent consomme du crédit IA.
 - Pour le retoucher seul : la fiche d’aide « Brancher un connecteur API » (https://app.messagingme.fr/aide/brancher-un-connecteur-api/).
 
-#### Niveau 3 : Son CRM, en écriture. Offre Solo (15 € HT par mois, sans essai)
+#### Niveau 3 : Son CRM, en écriture. Offre Solo (15 € HT par mois, essai de 7 jours sans carte)
 
 - La solution : En plus de lire, votre agent IA écrit dans votre CRM ce que la conversation a appris : une note sur la fiche du client, un nouveau prospect avec son projet, une mise à jour (son adresse, son rendez-vous). Votre équipe retrouve WhatsApp dans son CRM, sans ressaisie.
 - Les prérequis, chacun vérifié par sa lecture :
@@ -81,7 +81,7 @@ Son outil : quand le besoin passe par son CRM, demandez quel outil la personne u
   - Chaque échange de l’agent consomme du crédit IA.
 - Pour le retoucher seul : la fiche d’aide « Brancher un connecteur API » (https://app.messagingme.fr/aide/brancher-un-connecteur-api/).
 
-#### Niveau 4 : Son outil maison. Offre Solo (15 € HT par mois, sans essai)
+#### Niveau 4 : Son outil maison. Offre Solo (15 € HT par mois, essai de 7 jours sans carte)
 
 - La solution : Votre outil a été fait pour vous (un CRM maison, un logiciel métier) : on lit la documentation de son API et on branche ses appels comme pour un CRM du marché. S’il n’a pas d’API utilisable, votre développeur, ou votre Claude ou votre Codex ouvert dans son projet, lui ajoute les deux routes qu’il faut : retrouver un client par son numéro, écrire une note.
 - Les prérequis, chacun vérifié par sa lecture :

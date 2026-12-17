@@ -73,7 +73,7 @@ Les questions de découverte :
 - Pour le retoucher seul : la fiche d’aide « Donner des outils à un agent IA » (https://app.messagingme.fr/aide/agent-ia-outils/).
 - Ce niveau, la compétence `mise-en-service` le mène déjà : suivez-la.
 
-#### Niveau 3 : Réachat et reconquête. Offre Solo (15 € HT par mois, sans essai)
+#### Niveau 3 : Réachat et reconquête. Offre Solo (15 € HT par mois, essai de 7 jours sans carte)
 
 - La solution : Vos clients choisis par leurs achats reçoivent une campagne WhatsApp, sur votre clic : une demande d’avis à ceux qui ont commandé la semaine passée, le réassort d’un produit qui arrive à sa fin, une offre à ceux qui n’ont plus commandé depuis des mois ; chaque cible est gardée sous un nom, pour la relancer d’un mot la fois suivante.
 - Les prérequis, chacun vérifié par sa lecture :
@@ -99,7 +99,7 @@ Les questions de découverte :
 - Pour le retoucher seul : la fiche d’aide « Lancer une campagne » (https://app.messagingme.fr/aide/lancer-une-campagne/).
 - Ce niveau, la compétence `shopify` le mène déjà : suivez-la.
 
-#### Niveau 4 : Segments Shopify. Offre Solo (15 € HT par mois, sans essai)
+#### Niveau 4 : Segments Shopify. Offre Solo (15 € HT par mois, essai de 7 jours sans carte)
 
 - La solution : Les étiquettes que vous posez sur vos clients dans Shopify (VIP, grossiste) et les segments que vous y construisez se lisent dans Messaging Me, puis chaque jour : une campagne vise vos clients VIP ou un de vos segments sans rien reconstruire, et chaque cible est gardée sous un nom.
 - Les prérequis, chacun vérifié par sa lecture :

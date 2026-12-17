@@ -42,6 +42,8 @@ export const CARTES_OFFRE: ReadonlyArray<{
   {
     // Le Solo (2026-12-17), entre la Free et le Pro ; la console ne le montre qu'en vente (`prixSolo`).
     offre: 'solo', libelle: { fr: 'Solo', en: 'Solo' }, titre: { fr: 'Solo', en: 'Solo' },
+    // Son essai (2026-12-17), aux mots de la vitrine ; la console ne le montre qu'à un espace qui y a droit (`ChoixOffre`).
+    badge: { fr: '7 jours d’essai gratuit', en: '7-day free trial' },
     prix: { fr: '15 €', en: '€15' }, unite: { fr: 'par mois', en: 'a month' },
     note: { fr: 'Pour un seul utilisateur', en: 'For a single user' },
     plus: [], moins: [],

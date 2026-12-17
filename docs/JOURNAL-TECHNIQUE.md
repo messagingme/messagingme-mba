@@ -109,6 +109,17 @@ coupant au passage dans WhatsApp Business. yn00xf : trois ouvertures sur des pag
   montré, et qui a fixé cet ordre : sur la nouvelle API, sa page Offre aurait dit à un espace en essai « sans résiliation,
   le premier paiement a lieu ce jour-là » avec un bouton de portail, et « Passer en Pro maintenant » d'un Solo en essai
   aurait répondu « C'est fait » sans rien faire. Sept e2e vus rouges sur l'ancien build, puis verts.
+- **La 0363 en production** (run 50127369805, `migration=avant`, épinglé sur `00fd9acaf`), relue en lecture seule : les
+  cinq colonnes `essai_*` nulles et sans défaut, `tenants_essai_chk` validée sous sa définition attendue,
+  `offre_de_l_espace` qui lit l'essai après les abonnements, aucun espace en essai, et la fonction jouée sur les 56 espaces
+  sans erreur (28 Free, 26 Entreprise, 2 Pro), ni transaction longue ni verrou en attente.
+- **Le lot C (ce qui parle de l'essai)** : la page Tarifs (« Essai gratuit de 7 jours, sans carte » pour le Solo, 14 pour
+  le Pro, le bouton « Essayer Solo 7 jours » qui ouvre enfin le tunnel sur le Solo et non sur la Free, la question
+  « Comment se paie la formule Pro ? »), le tunnel de la vitrine (le badge du Solo, le chemin de la console sans page de
+  Stripe), les fiches « Choisir mon offre » et « Connecter mon numéro », la skill de mise en service (`subscribe_pro`
+  ouvre l'essai, `essai_fin_le`), le README du plugin, la consigne du CSM, la doc de l'outil, `features.md`, en français,
+  en anglais et en portugais. ⚠️ La compétence `accompagner` est à trois caractères de son plafond de 20 000 : « essai de
+  14 jours sans carte » y est entré à la place de « essai gratuit de 14 jours sans carte », qui le dépassait de cinq.
 
 ## 2026-12-17 : le tunnel du numéro accompagné, suivi du lot 1 (moins de texte, l'historique qui reste)
 

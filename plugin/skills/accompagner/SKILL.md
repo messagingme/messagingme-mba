@@ -228,7 +228,7 @@ de la remplir. Montrez-la au récapitulatif, et joignez-la à une demande au Sup
 
 ## Le catalogue de solutions
 
-Les offres, dans l’ordre : Free (gratuite), Pro (49 € HT par mois, essai de 14 jours), Business (349 € HT par mois), Entreprise (sur devis).
+Les offres, dans l’ordre : Free (gratuite), Pro (49 € HT par mois, essai de 14 jours sans carte), Business (349 € HT par mois), Entreprise (sur devis).
 
 Chaque besoin a son fichier dans le dossier de cette compétence. Quand la demande de la personne en rejoint un (ce
 qu’elle dit ressemble à ce qu’il cite), lisez son fichier EN ENTIER avant de poser ses questions : il porte ses

@@ -1,7 +1,7 @@
 ---
 description: Connect your WhatsApp number step by step: the plan, paying for your Meta messages, your number or ours, Meta's window, then the number's status.
 slug: connect-my-whatsapp-number
-traduit_de: 6f6788
+traduit_de: dd9efc
 ---
 # Connect my WhatsApp number, and read its status
 
@@ -10,7 +10,8 @@ you in five steps (four on the Free plan), one question at a time. Your answers 
 detour through Support does not make you start over.
 
 **1. Choose your plan.** Free, at no cost, is run from Claude Code or Codex. The Pro plan, at €49 a month, opens the
-whole console and starts with a 14-day free trial: you subscribe on Stripe's page, then come back to the next step.
+whole console and starts with a 14-day free trial, with no card: “Try Pro for 14 days” opens it in one click, and you
+move on to the next step.
 Business and Enterprise are requested through the contact form. On the Free plan, “Change plan” takes you back to the
 four plans.
 

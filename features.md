@@ -562,10 +562,12 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
 - ✅ **Inscription libre** (`/signup`) : n'importe qui crée **son propre espace** (nom d'espace + email + mot de
   passe) et en devient l'**admin**. Elle enchaîne sur le **tunnel de l'offre Free** (2026-10-08), sans passer par
   l'accueil. Son premier écran pose d'abord **la formule** (2026-11-10) : les quatre cartes de la vitrine, aux mêmes
-  mots ; Free continue, « Essayer Pro 14 jours » ouvre la page de Stripe (mensuelle, avec l'essai) puis ramène au
-  numéro, l'essai commencé dit, et Business et Entreprise mènent au formulaire de contact, leur sujet prérempli. Le
-  **Solo** (2026-12-17) s'y ajoute entre la Free et le Pro quand il est en vente, « Passer en Solo » ouvrant la page de
-  Stripe ; la vitrine `/demarrer/` le propose aussi, son chemin celui du Pro (la console, ou Claude Code qui le souscrit),
+  mots ; Free continue, « Essayer Pro 14 jours » ouvre l'essai gratuit sans carte ni page de Stripe (2026-12-17) : la
+  carte choisie devient l'étape 1, « Formule Pro, essai gratuit jusqu'au 31 décembre », et le numéro suit ; sans essai
+  à prendre, « Passer en Pro » ouvre la page de Stripe, mensuelle, puis ramène au numéro. Business et Entreprise mènent
+  au formulaire de contact, leur sujet prérempli. Le
+  **Solo** (2026-12-17) s'y ajoute entre la Free et le Pro quand il est en vente, « Essayer Solo 7 jours » ouvrant son essai sans
+  carte (« Passer en Solo » et la page de Stripe sans essai à prendre) ; la vitrine `/demarrer/` le propose aussi, son chemin celui du Pro (la console, ou Claude Code qui le souscrit),
   son numéro payé à part comme en Free, sans ligne de crédit. Les cartes sont **en carrousel** : Free, Solo et Pro dans
   le cadre, Business et Entreprise à droite, au défilement ; Free choisie, les autres cartes s'effacent, la sienne glisse
   au milieu, passe au vert et devient « Étape 1 : Formule Free choisie », « Changer de formule » dessous. Puis
@@ -578,7 +580,8 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   survit au paiement d'un numéro fourni. **Venue du choix du Pro** (`/signup?offre=pro`, le bouton « Créer mon espace »
   de l'issue « La console » du guide du numéro de la vitrine, 2026-11-10), l'inscription, par mot de passe comme par Google, mène
   à la place à la **souscription du Pro** : la page de l'offre, son bandeau « la console fait partie du Pro », le
-  mensuel ou l'annuel et l'essai de 14 jours ; après Stripe, la connexion de son numéro (2026-11-10).
+  mensuel ou l'annuel et l'essai de 14 jours, sans carte depuis le 2026-12-17 (« Essayer Pro 14 jours ») ; puis la
+  connexion de son numéro (2026-11-10).
 - ✅ **Se connecter avec Google** (bouton sur `/login`, `/signup`, `/invite`) : vérif du jeton côté serveur ;
   liaison **par email** (compte existant -> connexion ; email inconnu -> crée un espace et prend le même tunnel
   qu'un signup). Une invitation jamais acceptée ne compte pas : une adresse qui n'a qu'elle est, pour Google, une
@@ -6318,11 +6321,18 @@ du 2026-10-27.
   ses 3,50 € par mois) : hors d'un Pro vivant, tant que l'abonnement du numéro court (actif ou fin prévue), la carte
   « Votre numéro WhatsApp fourni » ouvre le portail de Stripe du numéro (carte, factures, résiliation), et dit la date
   d'une résiliation programmée. En retard ou suspendu, c'est le bandeau de chaque page qui porte le geste.
-  ✅ **Un essai gratuit de 14 jours** (spec offres v2, livraison 6) pour un espace qui n'a JAMAIS eu de Pro : la carte est
-  demandée sur la page de Stripe, rien n'est prélevé avant la fin de l'essai, le Pro est ouvert tout de suite (numéro
-  fourni compris), et la page Offre, comme Claude, dit la date de fin. Un seul essai par espace. À la fin d'un essai sans
-  paiement, l'espace revient en Free comme à la fin d'un Pro (un numéro fourni obtenu pendant l'essai suit alors la règle
-  de la fin du Pro, et un numéro payé à part que le client choisit de rendre est arrêté, avec un avoir).
+  ✅ **Un essai gratuit sans carte** (2026-12-17) : formule Pro 14 jours, formule Solo 7 jours, pour un espace qui n'a
+  jamais eu ni essai ni formule payée. Aucune carte, aucune page de Stripe : la formule est ouverte tout de suite, et la
+  page Offre, comme Claude, dit la date de fin. Un seul essai par espace, Solo ou Pro. Payer la formule, pendant l'essai
+  ou après, prélève tout de suite et met fin à l'essai. À la fin d'un essai sans paiement, l'espace revient en Free de
+  lui-même ; ses administrateurs reçoivent un e-mail deux jours avant, puis le jour du retour, avec le lien de la page
+  Offre. Pendant un essai de la formule Pro, un numéro fourni se paie 3,50 € HT, déduits du premier paiement de la
+  formule Pro, et la ligne de crédit peut se prendre. Un numéro relié par QR code n'a pas d'essai : il passe d'abord sur
+  l'API officielle. Un essai ouvert avec une carte avant le 2026-12-17 finit comme prévu : rien n'est prélevé avant sa
+  fin, et sans paiement l'espace revient en Free comme à la fin d'une formule Pro. Dans la console, « Essayer Solo
+  7 jours » et « Essayer Pro 14 jours » l'ouvrent d'un clic, depuis le choix de la formule comme depuis la page Offre ;
+  un bandeau rappelle la fin de l'essai sur toutes les pages, et « Payer la formule » mène au paiement, au mois ou à
+  l'année. Depuis Claude, `subscribe_pro` ouvre l'essai et en dit la fin.
   ✅ **Un utilisateur de plus que les trois du Pro se paie** (spec offres v2, livraison 7) : inviter un membre au-delà
   affiche le prix, celui de la formule du Pro (mensuelle ou annuelle) ; l'administrateur confirme, le prorata jusqu'à la
   fin de la période est facturé tout de suite sur la carte du Pro, et l'invitation part une fois ce paiement accepté. Un

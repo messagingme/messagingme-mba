@@ -120,7 +120,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | get_plan | mcp:read | The workspace plan, its limits and current usage, with the link to upgrade. |
 | get_message_budget | mcp:read | The monthly WhatsApp message budget (excluding VAT) of a number paid by card at Meta: its amount, what this month has used, what remains; beyond it, no message Meta charges for goes out. |
 | set_message_budget | mcp:write OAuth connection required | Set, raise, lower or remove the monthly WhatsApp message budget, as an administrator; it applies at once. |
-| subscribe_pro | mcp:write OAuth connection required | Open the Pro plan payment, monthly or yearly, amount before tax; the person pays on Stripe’s page and comes back to “Payment received”. |
+| subscribe_pro | mcp:write OAuth connection required | Open the free trial with no card of the Pro plan (14 days) or Solo plan (7 days) when the workspace is entitled to it, otherwise the plan payment, monthly or yearly, amount before tax; the person pays on Stripe’s page and comes back to “Payment received”. |
 | take_credit_line | mcp:write OAuth connection required | Open the credit line option payment, €30 excl. tax per number per month, before connecting the number; the person pays on Stripe’s page and comes back to “Payment received”. |
 | get_credit | mcp:read | The AI credit balance and its latest movements; on the Pro and Business plans, where the credit line and its option stand. |
 | buy_credit | mcp:write OAuth connection required | Open a top-up payment, amount before tax; the person pays on the Stripe page themselves. |

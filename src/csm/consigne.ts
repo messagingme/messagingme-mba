@@ -24,7 +24,7 @@ import {
   type ApiDuClient, type ModeApi, type OutilDuClient, type Passerelle, type Source, type Voie,
 } from './outils-du-client';
 import type { Besoin, BesoinEcrit, Niveau, NomPose } from './types';
-import { DROITS, ESSAI_PRO_JOURS, ORDRE_DES_OFFRES, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES, type Offre } from '../offres/offres';
+import { DROITS, ESSAI_PRO_JOURS, ESSAI_SOLO_JOURS, ORDRE_DES_OFFRES, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES, type Offre } from '../offres/offres';
 import { soloEnVente } from '../offres/refus';
 import { NOMS_OFFRES, offreDeLaCarte } from '../offres/offre-des-outils';
 import { VITRINE_AIDE } from '../../web/lib/partage/aide-connexion';
@@ -45,8 +45,9 @@ function euros(centimes: number): string {
 /** Le prix de chaque offre, tiré de ses constantes : une offre neuve ne compile pas sans le sien. */
 const PRIX_DE_L_OFFRE = {
   base: 'gratuite',
-  solo: `${euros(PRIX_SOLO_HT_CENTIMES.mois)} HT par mois, sans essai`,
-  pro: `${euros(PRIX_PRO_HT_CENTIMES.mois)} HT par mois, essai de ${ESSAI_PRO_JOURS} jours`,
+  // L'essai gratuit sans carte (2026-12-17) : `subscribe_pro` l'ouvre, sans page de paiement.
+  solo: `${euros(PRIX_SOLO_HT_CENTIMES.mois)} HT par mois, essai de ${ESSAI_SOLO_JOURS} jours sans carte`,
+  pro: `${euros(PRIX_PRO_HT_CENTIMES.mois)} HT par mois, essai de ${ESSAI_PRO_JOURS} jours sans carte`,
   business: `${euros(PRIX_BUSINESS_HT_CENTIMES.mois)} HT par mois`,
   entreprise: 'sur devis',
 } as const satisfies Record<Offre, string>;
@@ -58,7 +59,7 @@ const PRIX_DE_L_OFFRE = {
  */
 const offresAnnoncees = (): Offre[] => ORDRE_DES_OFFRES.filter((o) => o !== 'solo' || soloEnVente());
 
-/** Une offre et son prix : « Pro (49 € HT par mois, essai de 14 jours) ». */
+/** Une offre et son prix : « Pro (49 € HT par mois, essai de 14 jours sans carte) ». */
 export const offreEtPrix = (offre: Offre): string => `${NOMS_OFFRES.fr[offre]} (${PRIX_DE_L_OFFRE[offre]})`;
 
 const RACINE = resolve(fileURLToPath(new URL('../..', import.meta.url)));

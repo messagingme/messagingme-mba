@@ -17,7 +17,7 @@
 // (`PRIX_NUMERO_AFFICHE_HT_CENTIMES`, gardé égal par `tests/vitrine-tunnel.test.ts`).
 // Les textes sont du HTML écrit par nous (`&nbsp;` compris) ; le français reçoit ses espaces insécables à l'assemblage.
 
-import { DROITS, ESSAI_PRO_JOURS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES } from '../../src/offres/offres';
+import { DROITS, ESSAI_PRO_JOURS, ESSAI_SOLO_JOURS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES } from '../../src/offres/offres';
 import { PRIX_OPTION_WA_HT_CENTIMES } from '../../src/stripe/option-credit-whatsapp';
 import { AIDE_COMPTE_META_BUSINESS, AIDE_PAYER_META } from '../../web/lib/partage/aide-connexion';
 import { ETAPES_NUMERO_FOURNI } from '../../web/lib/partage/etapes-numero-fourni';
@@ -240,7 +240,8 @@ const fr = (): TexteTunnel => {
     // Le nom et le prix, rien d'autre (Julien, 2026-11-13 : « pas clair, pas vendeur ; on va éviter les textes qui
     // décrivent les options ») ; Free dit seulement ce qu'il faut pour s'en servir. Les prix sont ceux du code.
     { titre: 'Free', prix: '0&nbsp;€', unite: 'sans limite de durée', note: 'Besoin d’un IDE ou de {claude} / {codex}', plus: [], moins: [] },
-    { titre: 'Solo', prix: euros(PRIX_SOLO_HT_CENTIMES.mois, 'fr'), unite: 'par mois', note: 'Pour un seul utilisateur', plus: [], moins: [] },
+    // L'essai sans carte (2026-12-17) : le Solo a le sien, 7 jours ; « sans carte » se dit dans l'issue et sur la page Tarifs.
+    { titre: 'Solo', badge: `${ESSAI_SOLO_JOURS}&nbsp;jours d’essai gratuit`, prix: euros(PRIX_SOLO_HT_CENTIMES.mois, 'fr'), unite: 'par mois', note: 'Pour un seul utilisateur', plus: [], moins: [] },
     { titre: 'Pro', badge: `${ESSAI_PRO_JOURS}&nbsp;jours d’essai gratuit`, prix: euros(PRIX_PRO_HT_CENTIMES.mois, 'fr'), unite: 'par mois', plus: [], moins: [] },
     { titre: 'Business', prix: euros(PRIX_BUSINESS_HT_CENTIMES.mois, 'fr'), unite: 'par mois', plus: [], moins: [] },
     { titre: 'Entreprise', prix: 'Sur devis', plus: [], moins: [] },
@@ -514,8 +515,9 @@ const fr = (): TexteTunnel => {
           'La console vous pose les mêmes questions, puis ouvre la fenêtre de Meta : votre numéro, ou un numéro fourni.',
         ],
         parOffre: {
-          pro: [`Une fois votre espace créé, choisissez le mensuel ou l’annuel : la page de Stripe ouvre vos ${ESSAI_PRO_JOURS}&nbsp;jours d’essai gratuit, la carte y est demandée, et rien n’est prélevé pour la formule avant la fin.`],
-          solo: [`Une fois votre espace créé, choisissez Solo à « Quelle formule voulez-vous ? » : la page de Stripe le fait payer, ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'fr')} par mois.`],
+          // L'essai sans carte (2026-12-17) : un clic dans la console, ni carte ni page de paiement.
+          pro: [`Une fois votre espace créé, choisissez « Essayer Pro ${ESSAI_PRO_JOURS}&nbsp;jours » : l’essai gratuit démarre tout de suite, sans carte ni page de paiement. Pour garder la formule ensuite, vous la payez depuis la page Offre, au mois ou à l’année.`],
+          solo: [`Une fois votre espace créé, choisissez « Essayer Solo ${ESSAI_SOLO_JOURS}&nbsp;jours » à « Quelle formule voulez-vous ? » : l’essai gratuit démarre tout de suite, sans carte. Ensuite, ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'fr')} par mois.`],
         },
         prix: { apres: 0, pro: prixEssai, solo: prixSolo },
         pasAPas: '/aide/connecter-mon-numero-whatsapp/',
@@ -616,7 +618,7 @@ const en = (): TexteTunnel => {
   const numero = euros(PRIX_NUMERO_AFFICHE_HT_CENTIMES, 'en');
   const offres: readonly Voie[] = [
     { titre: 'Free', prix: '€0', unite: 'with no time limit', note: 'Needs an IDE or {claude} / {codex}', plus: [], moins: [] },
-    { titre: 'Solo', prix: euros(PRIX_SOLO_HT_CENTIMES.mois, 'en'), unite: 'a month', note: 'For a single user', plus: [], moins: [] },
+    { titre: 'Solo', badge: `${ESSAI_SOLO_JOURS}-day free trial`, prix: euros(PRIX_SOLO_HT_CENTIMES.mois, 'en'), unite: 'a month', note: 'For a single user', plus: [], moins: [] },
     { titre: 'Pro', badge: `${ESSAI_PRO_JOURS}-day free trial`, prix: euros(PRIX_PRO_HT_CENTIMES.mois, 'en'), unite: 'a month', plus: [], moins: [] },
     { titre: 'Business', prix: euros(PRIX_BUSINESS_HT_CENTIMES.mois, 'en'), unite: 'a month', plus: [], moins: [] },
     { titre: 'Enterprise', prix: 'On quote', plus: [], moins: [] },
@@ -845,8 +847,8 @@ const en = (): TexteTunnel => {
           'The console asks you the same questions, then opens Meta’s window: your number, or a provided number.',
         ],
         parOffre: {
-          pro: [`Once your workspace is created, choose monthly or yearly: Stripe’s page opens your ${ESSAI_PRO_JOURS}-day free trial, your card is asked there, and nothing is charged for the plan before the end.`],
-          solo: [`Once your workspace is created, pick Solo under “Which plan do you want?”: Stripe’s page takes the payment, ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'en')} a month.`],
+          pro: [`Once your workspace is created, choose “Try Pro for ${ESSAI_PRO_JOURS} days”: the free trial starts at once, with no card and no payment page. To keep the plan afterwards, you pay for it from the Plan page, monthly or yearly.`],
+          solo: [`Once your workspace is created, choose “Try Solo for ${ESSAI_SOLO_JOURS} days” under “Which plan do you want?”: the free trial starts at once, with no card. Then ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'en')} a month.`],
         },
         prix: { apres: 0, pro: prixEssai, solo: prixSolo },
         pasAPas: '/en/help/connect-my-whatsapp-number/',

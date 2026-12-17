@@ -261,10 +261,11 @@ describe('le tunnel du numéro WhatsApp', () => {
     expect(css).toContain('.bt-voie-choix:has([aria-pressed="true"]) .bt-voie{');
   });
 
-  it('🔴 la carte Pro dit son essai sous son prix, le titre aligné sur les autres (2026-11-13)', () => {
-    for (const [langue, essai] of [['fr', /^14&nbsp;jours d’essai gratuit$/], ['en', /^14-day free trial$/]] as const) {
+  it('🔴 la carte Pro dit son essai sous son prix, le titre aligné sur les autres (2026-11-13) ; le Solo aussi, 7 jours (2026-12-17)', () => {
+    for (const [langue, essai, essaiSolo] of [['fr', /^14&nbsp;jours d’essai gratuit$/, /^7&nbsp;jours d’essai gratuit$/], ['en', /^14-day free trial$/, /^7-day free trial$/]] as const) {
       const cartes = TEXTES_TUNNEL[langue].questions.find((x) => x.id === 'offre')!.voies!;
-      expect(cartes.map((c) => Boolean(c.badge)), langue).toEqual([false, false, true, false, false]);
+      expect(cartes.map((c) => Boolean(c.badge)), langue).toEqual([false, true, true, false, false]);
+      expect(cartes[1]!.badge, langue).toMatch(essaiSolo);
       expect(cartes[2]!.badge, langue).toMatch(essai);
     }
     for (const p of PAGES) {
@@ -571,8 +572,8 @@ describe('le tunnel du numéro WhatsApp', () => {
       const html = lire(fichier);
       const offres = html.match(/<ul class="cadre tarifs-grille">[\s\S]*?<\/ul>\n {2}<\/section>/)?.[0] ?? '';
       const boutons = [...offres.matchAll(/<h2 class="tarif-nom">([^<]+)<\/h2>[\s\S]*?<a class="bouton [^"]+" href="([^"]+)">/g)].map((m) => [m[1], m[2]]);
-      // Le Solo se prend dans la console, depuis un espace Free : sa carte ouvre le tunnel de la Free.
-      expect(boutons.slice(0, 3), fichier).toEqual([['Free', `${demarrer}?offre=free`], ['Solo', `${demarrer}?offre=free`], ['Pro', `${demarrer}?offre=pro`]]);
+      // Le Solo a son chemin dans le tunnel et son essai (2026-12-17) : sa carte ouvre le tunnel sur le Solo.
+      expect(boutons.slice(0, 3), fichier).toEqual([['Free', `${demarrer}?offre=free`], ['Solo', `${demarrer}?offre=solo`], ['Pro', `${demarrer}?offre=pro`]]);
       // L'appel du bas de page aussi, pour la Free.
       expect(html.match(/<section class="f-appel">[\s\S]*?<\/section>/)?.[0], fichier).toContain(`href="${demarrer}?offre=free"`);
     }

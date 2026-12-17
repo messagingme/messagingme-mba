@@ -18,8 +18,8 @@ WhatsApp » vous guide en cinq étapes (quatre en formule Free), une question à
 l'onglet est ouvert : un détour par le Support ne vous fait pas recommencer.
 
 **1. Choisir votre formule.** Free, gratuite, se pilote depuis Claude Code ou Codex. La formule Pro, à 49 € par mois,
-ouvre toute la console et commence par 14 jours d'essai gratuit : vous la souscrivez sur la page de Stripe, puis vous
-revenez à la suite. Business et Entreprise se demandent depuis le formulaire de contact. En formule Free, « Changer de
+ouvre toute la console et commence par 14 jours d'essai gratuit, sans carte : « Essayer Pro 14 jours » l'ouvre d'un
+clic, et vous passez à la suite. Business et Entreprise se demandent depuis le formulaire de contact. En formule Free, « Changer de
 formule » vous ramène aux quatre formules.
 
 **2. Choisir comment payer vos messages Meta.** Meta facture chaque modèle que vous envoyez. Deux solutions : vous

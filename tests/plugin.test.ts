@@ -184,6 +184,11 @@ describe('les skills', () => {
       offre: { option: { etat: async () => ({ statut: 'actif', places: 1 }), ouvrir: async () => { throw new Error('pas d’ouverture'); } } },
       couteux: { consommer: async () => ({ accepte: true, attenteMs: 0 }) },
     } as unknown as DepsMcp, 't', {}, { userId: 'u', autorisationId: 'a' });
+    // Les champs que rend `subscribe_pro` quand il ouvre l'essai sans carte (`essai_fin_le`, 2026-12-17), par le VRAI outil.
+    const sortieEssai = await OUTILS.find((o) => o.nom === 'subscribe_pro')!.executer({
+      offre: { pro: { ouvrir: async () => ({ ok: true, valeur: { url: 'https://console.messagingme.app/offre', portail: false, essai: { finLe: '2026-12-31T12:00:00.000Z' } } }) } },
+      couteux: { consommer: async () => ({ accepte: true, attenteMs: 0 }) },
+    } as unknown as DepsMcp, 't', { periodicite: 'mois' }, { userId: 'u', autorisationId: 'a' });
     // Les comptes que rendent l'aperçu et l'état du rattrapage des commandes (segments Shopify, lot 5b : `records_to_create`,
     // `free_places`...), par les VRAIS outils sur le faux du rattrapage.
     const reprise = monterReprise({ pages: { '': page([commandeLue(1)], null) } });
@@ -219,7 +224,7 @@ describe('les skills', () => {
       .flatMap((p) => [...(p.enum ?? []), ...(p.items?.enum ?? [])].filter((v): v is string => typeof v === 'string')));
     const connus = new Set<string>([
       ...Object.keys(CATALOGUE_MCP), ...Object.keys(OUTILS_DE_L_ETAPE), ...AVERTISSEMENTS, ...clesRendues(exemple), ...clesRendues(aCote), ...clesRendues(sortieListe), ...clesRendues(sortieOption),
-      ...clesRendues(sortieApercu), ...clesRendues(sortieRattrapage),
+      ...clesRendues(sortieApercu), ...clesRendues(sortieRattrapage), ...clesRendues(sortieEssai),
       ...arguments_, ...valeurs, ...OUTILS_SURS, ...Object.keys(STATUT_PAR_CODE),
     ]);
     // La compétence du CSM (lot 2) nomme aussi ce que son catalogue déclare : la liste partagée avec ses propres gardes.

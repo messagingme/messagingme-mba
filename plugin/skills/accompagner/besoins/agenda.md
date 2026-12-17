@@ -22,7 +22,7 @@ Les questions de découverte :
 
 Son outil : quand le besoin passe par son agenda, demandez quel outil la personne utilise, et avec quelle offre, puis lisez sa ligne dans `outils-du-client.md`, dans le dossier de cette compétence, avant de proposer un niveau : elle dit comment le brancher, et ce qu’il ne sait pas faire.
 
-#### Niveau 1 : Simple. Offre Solo (15 € HT par mois, sans essai)
+#### Niveau 1 : Simple. Offre Solo (15 € HT par mois, essai de 7 jours sans carte)
 
 - La solution : Le contact qui écrit « rendez-vous » (ou un autre mot que vous choisissez) reçoit aussitôt un message avec un bouton « Prendre rendez-vous » qui ouvre votre page de réservation. Un message rapide, puisqu’il vient d’écrire : ni modèle, ni revue de Meta, ni accord marketing à attester.
 - Les prérequis, chacun vérifié par sa lecture :
@@ -57,7 +57,7 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
 }
 ```
 
-#### Niveau 2 : Formulaire. Offre Solo (15 € HT par mois, sans essai)
+#### Niveau 2 : Formulaire. Offre Solo (15 € HT par mois, essai de 7 jours sans carte)
 
 - La solution : Sans agenda en ligne : le contact qui écrit « rendez-vous » reçoit un formulaire WhatsApp (le jour et le moment qui l’arrangent, le motif) ; sa demande, ou ce qu’il écrit à la place, arrive à votre équipe, qui confirme le créneau dans la conversation.
 - Les prérequis, chacun vérifié par sa lecture :
@@ -78,7 +78,7 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
   - le champ `moment_souhaite`, lu par votre équipe, sur la fiche du contact, quand elle confirme le créneau.
   - le champ `motif_rdv`, lu par votre équipe, sur la fiche du contact, pour prévoir la durée du rendez-vous.
 
-#### Niveau 3 : Suivi. Offre Solo (15 € HT par mois, sans essai)
+#### Niveau 3 : Suivi. Offre Solo (15 € HT par mois, essai de 7 jours sans carte)
 
 - La solution : Votre agenda prévient Messaging Me de chaque réservation et de chaque annulation (Calendly par notre intégration, sans webhook à poser ; un autre agenda par son webhook) : le contact reçoit sur WhatsApp une confirmation qui dit le jour et l’heure (« lundi 7 décembre à 14 h »), puis un rappel la veille, à durée de validité courte pour ne jamais arriver après le rendez-vous, dont le bouton « Je dois annuler » passe la conversation à votre équipe. Avec Calendly, une relance part aussi à qui n’a pas réservé dans le délai choisi après le message qui l’invite. Il complète le Simple sans l’exiger.
 - Les prérequis, chacun vérifié par sa lecture :
@@ -183,7 +183,7 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
 }
 ```
 
-#### Niveau 4 : Dans la conversation. Offre Solo (15 € HT par mois, sans essai)
+#### Niveau 4 : Dans la conversation. Offre Solo (15 € HT par mois, essai de 7 jours sans carte)
 
 - La solution : Votre agent IA cherche les créneaux libres dans votre agenda, en propose quelques-uns au contact et réserve celui qu’il choisit, sans quitter la conversation.
 - Les prérequis, chacun vérifié par sa lecture :

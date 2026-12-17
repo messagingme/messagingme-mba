@@ -24,7 +24,7 @@ the welcome was already given in this conversation (by `/messagingme:demarrer`),
 and a chat bubble for your site.
 
 - **Free**: 100 contacts including those who write to you, 1,000 templates sent per month, 1 user, driven entirely from here.
-- **Pro, €49 excl. VAT per month** (14-day free trial): the console, provided number included, unlimited sends, 1,000 contacts, including those who write to you, 3 users.
+- **Pro, €49 excl. VAT per month** (14-day free trial, no card needed): the console, provided number included, unlimited sends, 1,000 contacts, including those who write to you, 3 users.
 
 **Step 1, required: connect Claude Code (or Codex) to Messaging Me.** Claude acts in your own workspace, so it needs
 your agreement, once.
@@ -135,9 +135,12 @@ Never pick a way on a guess, and never offer another one.
    Pro trial, that number is paid, 3.50 EUR excl. tax, then deducted from the first Pro plan invoice, and not refunded
    without the Pro plan at the end of the trial). Solo is the Pro console for a single user, its number paid apart like
    on Free and with no credit line (`get_plan` gives its price; it exists only when on sale). Ask only if
-   the user has not said and the workspace is on Free. If they want Pro, `subscribe_pro` returns its payment link
-   (paying is their gesture); for Solo, the same tool with `formule: "solo"` (a request from the website says "Solo
-   plan"). Then go on; on Solo, the credit line is not offered: only the card at Meta.
+   the user has not said and the workspace is on Free. If they want Pro, call `subscribe_pro`; for Solo, the same tool
+   with `formule: "solo"` (a request from the website says "Solo plan"). A workspace that never had a trial or a paid
+   plan gets its free trial at once (`essai: true`): 14 days for Pro, 7 days for Solo, with no card and no payment
+   page. Say the end date (`essai_fin_le`), that nothing is charged, and that without payment the workspace goes back
+   to Free that day; paying later is the same tool. Otherwise the tool returns the payment link (paying is their
+   gesture). Then go on; on Solo, the credit line is not offered: only the card at Meta.
 2. **"How do you want to pay for your Meta messages?"** Meta bills each template they send. On Free, skip this
    question, as the console does: Free has only the card at Meta. Go to question 3, and once the number is connected,
    say what is left: "What is left to do to send messages through the API: add a payment method" (the page
@@ -148,7 +151,8 @@ Never pick a way on a guess, and never offer another one.
      page in their language: why, `aide.payer_meta`; the account, `aide.compte_meta_business`.
    - Credit line: they prepay their messages at Messaging Me, with no card at Meta (30 EUR excl. tax per number per
      month, paid when taken, even during the Pro plan trial). On Pro (from the first day of its trial) or on a confirmed Business, take it from here, in this order:
-     if the workspace is not on Pro yet, `subscribe_pro` first, and wait until `get_plan` shows Pro; then
+     if the workspace is not on Pro yet, `subscribe_pro` first (its free trial opens Pro at once; after a payment,
+     wait until `get_plan` shows Pro); then
      `take_credit_line` (ask how many numbers, 1 by default), which returns the Stripe payment link (paying is their
      gesture); call it again once they say it is paid: `deja_prise` with `statut` `actif` means paid. If it refuses,
      give its reason as it is (a number already connected with its card at Meta: they write to Support). Never give a
@@ -349,7 +353,8 @@ for their app).
 ## When a tool refuses
 
 - `plan_limit_reached` or `plan_feature_unavailable`: tell the user, with the upgrade link from `get_plan`. If they want
-  the Pro plan, `subscribe_pro` returns its payment link. Never work around a plan limit.
+  the Pro plan, `subscribe_pro` opens its free trial when the workspace still has one, otherwise it returns its payment
+  link. Never work around a plan limit.
 - Outside the 24-hour window, only an approved template can be sent: see the `regles-whatsapp` skill.
 - Any other refusal: read its message to the user, plainly, and suggest the gesture it names.
 
@@ -372,4 +377,5 @@ keys; revoking one in the console frees a place.
   agreed, and never launch a campaign without the user's explicit go.
 - Never state what Meta charges from memory: prices change every quarter. Quote only the price a tool returns
   (`prix_meta` of `list_templates`, see the `regles-whatsapp` skill), or point to Meta's rate card.
-- Never pay for the user: `buy_credit`, `subscribe_pro` and the number's page return a payment link; paying is their gesture.
+- Never pay for the user: `buy_credit`, `subscribe_pro` (outside its free trial) and the number's page return a payment
+  link; paying is their gesture.

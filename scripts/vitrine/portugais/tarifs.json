@@ -40,8 +40,16 @@
     "pt": "href=\"/demarrer/?offre=pro\"><span>Teste o Pro por <span data-offre=\"pro.essai-jours\">14</span>&nbsp;dias</span></a>"
   },
   {
-    "contexte": "<li><strong>Essai gratuit de <span data-offre=\"pro.essai-jours\">14</span>&nbsp;jours</strong></li>",
-    "pt": "<li><strong>Teste grátis de <span data-offre=\"pro.essai-jours\">14</span>&nbsp;dias</strong></li>"
+    "contexte": "<li><strong>Essai gratuit de <span data-offre=\"pro.essai-jours\">14</span>&nbsp;jours</strong>, sans carte</li>",
+    "pt": "<li><strong>Teste grátis de <span data-offre=\"pro.essai-jours\">14</span>&nbsp;dias</strong>, sem cartão</li>"
+  },
+  {
+    "contexte": "<li><strong>Essai gratuit de <span data-offre=\"solo.essai-jours\">7</span>&nbsp;jours</strong>, sans carte</li>",
+    "pt": "<li><strong>Teste grátis de <span data-offre=\"solo.essai-jours\">7</span>&nbsp;dias</strong>, sem cartão</li>"
+  },
+  {
+    "contexte": "href=\"/demarrer/?offre=solo\"><span>Essayer Solo <span data-offre=\"solo.essai-jours\">7</span>&nbsp;jours</span></a>",
+    "pt": "href=\"/demarrer/?offre=solo\"><span>Teste o Solo por <span data-offre=\"solo.essai-jours\">7</span>&nbsp;dias</span></a>"
   },
   {
     "contexte": "<li><strong><span data-offre=\"pro.utilisateurs\">3</span> utilisateurs</strong>, puis <span data-offre=\"pro.siege-mois\">15</span>&nbsp;€ par utilisateur et par mois</li>",
@@ -176,8 +184,8 @@
     "pt": "Não. O plano Free é gratuito e sem limite de tempo: você instala o plugin no Claude Code, seu espaço é criado quando você autoriza, depois conecta o seu número e integra o seu aplicativo."
   },
   {
-    "fr": "Par carte, au mois ou à l’an, depuis la console ou en le demandant à Claude, après un essai gratuit. Chaque utilisateur au-delà des trois inclus s’ajoute au même abonnement. Les prix sont hors taxes.",
-    "pt": "Com cartão, por mês ou por ano, pelo console ou pedindo ao Claude, depois de um teste grátis. Cada usuário além dos três incluídos entra na mesma assinatura. Os preços não incluem impostos."
+    "fr": "Par carte, au mois ou à l’an, depuis la console ou en le demandant à Claude. L’essai gratuit de 14 jours démarre sans carte : vous ne payez que pour garder la formule. Chaque utilisateur au-delà des trois inclus s’ajoute au même abonnement. Les prix sont hors taxes.",
+    "pt": "Com cartão, por mês ou por ano, pelo console ou pedindo ao Claude. O teste grátis de 14 dias começa sem cartão: você só paga para manter o plano. Cada usuário além dos três incluídos entra na mesma assinatura. Os preços não incluem impostos."
   },
   {
     "fr": "La formule Free se pilote à 100 % depuis votre application ou votre assistant IA, comme Claude Code ou Codex. La formule Solo ouvre la console complète pour une personne seule, à 15 € HT par mois ; la formule Pro l’ouvre pour une équipe.",
@@ -442,10 +450,6 @@
   {
     "fr": "Pour une personne seule qui répond, relance et mesure ses conversations dans la console.",
     "pt": "Para uma pessoa sozinha que responde, faz follow-up e mede suas conversas no console."
-  },
-  {
-    "fr": "Démarrer en Solo",
-    "pt": "Começar com o Solo"
   },
   {
     "fr": "Tout ce que fait Solo, plus&nbsp;:",

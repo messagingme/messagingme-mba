@@ -1,7 +1,7 @@
 ---
 description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: 4e9223
+traduit_de: b209a9
 ---
 # Choose my plan
 
@@ -12,20 +12,27 @@ set up by us) or **Enterprise** (on quote). It decides which features are open, 
 (contacts, templates sent this month, automations switched on, users), and the plans side by side. Outside Free, its
 second tab, AI credit, tops up the prepaid credit of your AI agents.
 
-**2. Upgrade to Pro.** On the Plan page, choose “Monthly” or “Yearly”: you pay on Stripe’s secure page, where a
-promo code can be entered, and your workspace switches to Pro as soon as the payment is confirmed, usually within the
-minute.
+**2. Try, then move to Pro.** If your workspace has never had a trial or a paid plan, “Try Pro for 14 days”, on the
+Plan page, opens Pro right away: no card is asked for, nothing is charged, and a banner shows the end date on every
+page.
 
-If your workspace has never had Pro, it starts with a free 14-day trial: the card is requested, nothing is charged
-before the trial ends, and the Plan page shows the end date. If these buttons do not appear, “Upgrade to Pro” opens
-Support with the subject already filled in. Business and Enterprise are requested through Support, with “Contact us”
+To keep the plan, pay for it before that date, from the banner (“Pay for the Pro plan”) or the Plan page: “Pay Pro
+monthly” or “Pay Pro yearly” opens Stripe’s secure page. Without payment, your workspace goes back to Free that day,
+keeping all its contacts; its admins get an email two days before, then on that day. The free trial is offered once
+per workspace, for Pro or for Solo.
+
+With no trial left to take, “Monthly” or “Yearly” opens Stripe’s secure page, where a promo code can be entered, and
+your workspace switches to Pro as soon as the payment is confirmed, usually within the minute. If these buttons do not
+appear, “Upgrade to Pro” opens Support with the subject already filled in. Business and Enterprise are requested through Support, with “Contact us”
 on the Plan page: we set the plan on your workspace, with no online payment, and a 14-day Business trial is available
 on request.
 
-**Move to Solo.** Solo opens the console for one person, at €15 excl. VAT a month or €150 excl. VAT a year, with no
-trial. On the Plan page of a Free workspace, choose “Solo monthly” or “Solo yearly”: you pay on Stripe’s secure page,
-and your workspace moves to Solo as soon as the payment is confirmed. On Solo, “Upgrade to Pro now” opens Pro right
-away: the difference is charged pro rata, the same day, on your subscription card. On Pro, “Move to Solo at renewal”
+**Try, then move to Solo.** Solo opens the console for one person, at €15 excl. VAT a month or €150 excl. VAT a
+year. “Try Solo for 7 days” opens it the same way, with no card, if your workspace has never had a trial or a paid
+plan; otherwise, on the Plan page of a Free workspace, “Solo monthly” or “Solo yearly” opens Stripe’s secure page, and
+your workspace moves to Solo as soon as the payment is confirmed. During a trial, the Plan page offers to pay for
+either plan. On a paid Solo, “Upgrade to Pro now” opens Pro right away: the difference is charged pro rata, the same
+day, on your subscription card. On Pro, “Move to Solo at renewal”
 cancels Pro at the end of the paid period, then starts Solo, for the same period, on the same card; until then, “Keep
 Pro” undoes it.
 

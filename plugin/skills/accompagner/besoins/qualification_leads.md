@@ -72,7 +72,7 @@ Son outil : quand le besoin passe par son formulaire, demandez quel outil la per
   - le champ `besoin`, lu par l’équipe, sur la fiche du contact ouverte à côté de la conversation qu’elle reprend.
   - le champ `delai_projet`, lu par l’équipe, sur la fiche du contact, et la cible d’une campagne (`find_contacts` sur ce champ).
 
-#### Niveau 3 : Prospects reçus. Offre Solo (15 € HT par mois, sans essai)
+#### Niveau 3 : Prospects reçus. Offre Solo (15 € HT par mois, essai de 7 jours sans carte)
 
 - La solution : Les prospects que vous recevez d’ailleurs (le formulaire de votre site, une publicité de Meta, votre CRM) reçoivent aussitôt sur WhatsApp un modèle qui les invite à répondre ; à leur réponse, votre agent IA prend la conversation, lit ce que le formulaire a déjà dit, et les qualifie comme en conversation : le prospect sérieux passe à votre équipe.
 - Les prérequis, chacun vérifié par sa lecture :

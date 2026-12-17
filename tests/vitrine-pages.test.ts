@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DROITS, ESSAI_PRO_JOURS, FONCTIONS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES, PRIX_SIEGE_BUSINESS_HT_CENTIMES,
+  DROITS, ESSAI_PRO_JOURS, ESSAI_SOLO_JOURS, FONCTIONS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES, PRIX_SIEGE_BUSINESS_HT_CENTIMES,
   PRIX_PACK_CONTACTS_HT_CENTIMES, PRIX_SIEGE_HT_CENTIMES, type Fonction, type Offre,
 } from '../src/offres/offres';
 import { PRIX_NUMERO_HT_CENTIMES } from '../src/stripe/abonnement';
@@ -66,6 +66,7 @@ const ATTENDU: Record<string, number> = {
   'pro.conservation-jours': DROITS.pro.limites.conservationJours,
   // L'essai (livraison 6) et le prix d'un utilisateur en plus (livraison 7).
   'pro.essai-jours': ESSAI_PRO_JOURS,
+  'solo.essai-jours': ESSAI_SOLO_JOURS,
   'pro.siege-mois': PRIX_SIEGE_HT_CENTIMES.mois / 100,
   // Le pack de 1 000 contacts du Pro (2026-11-24), au mois : l'annuel n'a pas de remise, il n'est pas écrit.
   'pro.pack-contacts-mois': PRIX_PACK_CONTACTS_HT_CENTIMES.mois / 100,

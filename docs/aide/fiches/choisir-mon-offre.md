@@ -2,7 +2,7 @@
 description: Free, Solo, Pro, Business ou Entreprise : ce que chaque offre de Messaging Me ouvre, ses limites, et comment changer d'offre ou gérer l'abonnement.
 ecran: offre
 source_section: Offres (menu « Paramètres » > Offre)
-source_empreinte: 5b297f
+source_empreinte: c09d5f
 publique: oui
 rubrique: demarrer-console
 rang: 1
@@ -19,21 +19,27 @@ vous pouvez créer ou envoyer.
 limite (contacts, modèles envoyés ce mois-ci, automations allumées, utilisateurs), et la grille des offres côte à
 côte. Hors formule Free, son second onglet, Crédit IA, recharge le crédit prépayé de vos agents IA.
 
-**2. Passer en formule Pro.** Sur la page Offre, choisissez « Mensuel » ou « Annuel » : vous payez sur la page sécurisée de
-Stripe, où un code promo se saisit, et votre espace passe en formule Pro dès que le paiement est confirmé, en général dans
-la minute.
+**2. Essayer, puis passer en formule Pro.** Si votre espace n'a jamais eu ni essai ni formule payée, « Essayer Pro
+14 jours », sur la page Offre, ouvre la formule Pro tout de suite : aucune carte n'est demandée, rien n'est prélevé, et un
+bandeau rappelle la date de fin sur toutes les pages.
 
-Si votre espace n'a jamais eu la formule Pro, il commence par un essai gratuit de 14 jours : la carte est demandée, rien
-n'est prélevé avant la fin de l'essai, et la page Offre dit la date de fin. Si ces boutons n'apparaissent pas,
+Pour garder la formule, payez-la avant cette date, depuis le bandeau (« Payer la formule Pro ») ou la page Offre :
+« Payer Pro mensuel » ou « Payer Pro annuel » ouvre la page sécurisée de Stripe. Sans paiement, votre espace repasse en
+formule Free ce jour-là, sans rien perdre de ses contacts ; ses administrateurs reçoivent un e-mail deux jours avant, puis
+ce jour-là. L'essai gratuit n'est proposé qu'une fois par espace, pour la formule Pro ou pour la formule Solo.
+
+Sans essai à prendre, « Mensuel » ou « Annuel » ouvre la page sécurisée de Stripe, où un code promo se saisit, et votre
+espace passe en formule Pro dès que le paiement est confirmé, en général dans la minute. Si ces boutons n'apparaissent pas,
 « Passer en Pro » ouvre le Support avec le sujet déjà rempli. Le Business et l'Entreprise se demandent au Support,
 par « Nous contacter » sur la page Offre : nous posons l'offre sur votre espace, sans paiement en ligne, et un essai de
 14 jours du Business est possible sur demande.
 
-**Passer en formule Solo.** La formule Solo ouvre la console pour une personne seule, à 15 € HT par mois ou 150 € HT
-par an, sans essai. Sur la page Offre d'un espace en formule Free, choisissez « Solo mensuel » ou « Solo annuel » : vous
-payez sur la page sécurisée de Stripe, et votre espace passe en formule Solo dès que le paiement est confirmé. En formule
-Solo, « Passer en Pro maintenant » ouvre la formule Pro tout de suite : la différence est facturée au prorata, le jour
-même, sur la carte de votre abonnement. En formule Pro, « Passer en Solo à l'échéance » résilie la formule Pro à la fin
+**Essayer, puis passer en formule Solo.** La formule Solo ouvre la console pour une personne seule, à 15 € HT par mois
+ou 150 € HT par an. « Essayer Solo 7 jours » l'ouvre de la même façon, sans carte, si votre espace n'a jamais eu ni essai
+ni formule payée ; sinon, sur la page Offre d'un espace en formule Free, « Solo mensuel » ou « Solo annuel » ouvre la page
+sécurisée de Stripe, et votre espace passe en formule Solo dès que le paiement est confirmé. Pendant un essai, la page
+Offre propose de payer l'une ou l'autre formule. En formule Solo payée, « Passer en Pro maintenant » ouvre la formule Pro
+tout de suite : la différence est facturée au prorata, le jour même, sur la carte de votre abonnement. En formule Pro, « Passer en Solo à l'échéance » résilie la formule Pro à la fin
 de la période payée, puis démarre la formule Solo, pour la même période, sur la même carte ; d'ici là, « Garder le Pro »
 l'annule.
 

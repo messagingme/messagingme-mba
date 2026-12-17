@@ -43,8 +43,28 @@ l'ouverture de l'essai, une fin d'essai illisible dans la réponse.
   seul le bloc de la page Offre est masqué au retour de Stripe.
 - « Essayer Pro 14 jours » garde « 14 » en dur dans le carrousel (`ChoixOffre`), comme avant le lot ; le Solo lit
   `joursSolo`.
-- Les badges « 7 jours d'essai gratuit » et « Sans carte bancaire » sont propres à la console : `CARTES_OFFRE` et la
-  vitrine les prendront au lot C (la parité `tests/questions-numero-vitrine.test.ts`).
+- « Sans carte bancaire » reste propre aux cartes de la console : sur la vitrine, « sans carte » se lit sur la page Tarifs
+  et dans l'issue du tunnel, pas sous le badge de la carte (il est en `nowrap`, une mention de plus le ferait déborder).
+
+## 🟡 L'essai sans carte, lot C (vitrine, aide, plugin) : ce que la relecture a laissé (2026-12-17, aucun rouge)
+
+Corrigé dans le lot : deux phrases de la skill de mise en service qui disaient encore que `subscribe_pro` rend un lien
+de paiement.
+
+- La fiche « Choisir mon offre », étape 3 (le statut « essai gratuit », « Résilier... ou de l'essai ») ne vaut que pour
+  un essai ouvert avec carte avant le 2026-12-17 : un essai sans carte n'a ni carte « Votre abonnement » ni bouton
+  « Résilier ». À réécrire quand le dernier essai Stripe sera fini.
+- La fiche « Recevoir les e-mails de Messaging Me » et la section des e-mails de `features.md` ne citent pas les deux
+  e-mails de l'essai (le rappel de J-2, le retour en Free), et sa ligne sur « la fin de l'essai » parle du moment où la
+  formule devient payée.
+- Les fiches « Connecter mon numéro » (étape 1, « quatre formules ») et « Inviter mon équipe » ne citent ni le Solo ni
+  son essai.
+- `start_pro_now` (« card taken at the start of the trial », `src/mcp/outils-offre.ts`, `web/lib/mcp-outils.ts`) : pendant
+  un essai sans carte il refuse « Cet espace n'a pas de formule Pro en cours » ; sa description date de l'essai avec carte.
+- La compétence `accompagner`, le bloc d'accueil et le README du plugin ne citent pas le Solo dans la liste des offres
+  (`offresAnnoncees`, sans les prix de Stripe à la génération), alors que ses besoins disent « Offre Solo » : un choix du
+  lot 3 du Solo à refaire explicitement.
+- « 14 » et « 7 » jours écrits en dur dans la doc de `subscribe_pro` (`web/lib/mcp-outils.ts`) et dans la skill.
 
 ## Le tunnel du numéro : les jaunes de la relecture du suivi du lot 1 (2026-12-17)
 
