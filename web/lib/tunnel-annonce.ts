@@ -5,7 +5,7 @@ import type { ModeNumero } from './partage/parcours-numero';
 import { reponsesDesQuestionsNumero, type EtatQuestionsNumero, type VarianteDeploiementNumero } from './parcours-numero';
 import {
   CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR,
-  QUESTION_LIGNE_NUMERO, QUESTION_MEME_NUMERO, QUESTION_NUMERO, QUESTION_PAIEMENT, type CarteChoix,
+  QUESTION_LIGNE_NUMERO, QUESTION_MEME_NUMERO, QUESTION_NUMERO, QUESTION_PAIEMENT, QUESTION_SERT, type CarteChoix,
 } from './questions-numero';
 
 /**
@@ -78,7 +78,13 @@ export function etapeAffichee(e: EtatQuestionsNumero, choix: ModeNumero | null, 
       if (e.numero === null) {
         return etape('numero_api', laQuestion(t, QUESTION_NUMERO, [['numero-oui', QUESTION_NUMERO.oui], ['numero-non', QUESTION_NUMERO.non]]));
       }
-      // La réponse ouvre son issue sous les questions (`choix:fourni` ou `choix:apporte`, suivi du lot 1) : sans elle, rien.
+      // Son propre numéro : où sert-il déjà ? (Julien, 2026-12-17.) Sa réponse ouvre l'issue sous les questions.
+      if (e.numero === 'non' && e.sert === null) {
+        return etape('numero_api', laQuestion(t, QUESTION_SERT, [
+          ['sert-libre', QUESTION_SERT.libre], ['sert-business', QUESTION_SERT.business], ['sert-whatsapp', QUESTION_SERT.whatsapp],
+        ]));
+      }
+      // La réponse ouvre son issue sous les questions (`choix:fourni`, `choix:apporte`, `choix:coexistence`) : sans elle, rien.
       return etape('numero_api', null, []);
   }
 }

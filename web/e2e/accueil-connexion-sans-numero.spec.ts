@@ -31,6 +31,7 @@ test('🔴 compte relié SANS numéro : l’avertissement s’affiche, et la con
   await page.getByTestId('question-application-non').click();
   await page.getByTestId('question-deploiement-api').click();
   await page.getByTestId('question-numero-non').click();
+  await page.getByTestId('question-sert-libre').click();
   await page.getByTestId('ouvrir-fenetre-meta').click();
 
   // L'écoute attend 6 s un message de la fenêtre avant d'envoyer le code seul.

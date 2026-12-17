@@ -18,6 +18,7 @@ export const QUESTIONS_DU_TUNNEL = {
   deploiement: ['application', 'api'],
   fournir: ['oui', 'non'],
   numero: ['oui', 'non'],
+  sert: ['libre', 'business', 'whatsapp'],
 } as const;
 export type QuestionDuTunnel = keyof typeof QUESTIONS_DU_TUNNEL;
 
@@ -40,7 +41,6 @@ export const BOUTONS_DU_TUNNEL = {
   'ligne-mien': 'ligne-numero-mien',
   'ligne-notre': 'ligne-numero-notre',
   'ligne-connecter': 'carte-credit-wa-connecter-ligne',
-  'choix-coexistence': 'choix-coexistence',
   'fenetre-meta': 'ouvrir-fenetre-meta',
   'fenetre-coexistence': 'ouvrir-fenetre-coexistence',
   'obtenir-numero': 'obtenir-numero',
@@ -114,8 +114,7 @@ export type EtapeDuTunnel = (typeof ETAPES_DU_TUNNEL)[number];
 /** Les boutons de chaque chemin choisi (`choix:<mode>`), par leur clé de zone : ceux que sa carte peut afficher. */
 export const BOUTONS_DU_CHOIX: Readonly<Record<ModeNumero, readonly BoutonDuTunnel[]>> = {
   coexistence: ['fenetre-coexistence'],
-  // Dans la console, la ligne qui rappelle qu'on peut garder son application (« Vous pouvez le garder »).
-  apporte: ['fenetre-meta', 'choix-coexistence'],
+  apporte: ['fenetre-meta'],
   fourni: ['obtenir-numero', 'payer-numero', 'video-numero-fourni', 'fenetre-meta'],
   fourni_application: ['obtenir-numero', 'payer-numero'],
 };

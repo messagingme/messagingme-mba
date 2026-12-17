@@ -18,7 +18,15 @@ import { CARTES_OFFRE, QUESTION_OFFRE, type FormuleChoisie } from '@/lib/questio
  *   « Stripe direct, puis le numéro ») ; le retour de Stripe ramène au numéro (`suiteApresPro`). Un Pro qui n'est pas en
  *   vente (prix non posé, 404 ou 503) se demande au Support, comme sur la page de l'offre ;
  * - Business et Entreprise : le formulaire de contact de la console, son sujet prérempli.
+ * - Solo (Julien, 2026-12-17 : « il faut aussi intégrer l'offre Solo ») : entre la Free et le Pro, seulement quand il est
+ *   en vente (`prixSolo` et la colonne `solo` de la grille, que le serveur ne rend qu'avec ses prix Stripe posés), payé sur
+ *   la page de Stripe comme sur la page Offre (`SoloOffre`), son prix lu au serveur, jamais écrit ici.
  */
+/** Le Solo s'intercale avant le Pro : un repère, sa carte se lit au serveur. */
+const SOLO = Symbol('solo');
+/** Un prix en euros, sans centimes quand il n'en a pas (« 15 € »), comme `SoloOffre`. */
+const euros = (centimes: number): string => `${(centimes / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
+
 export function ChoixOffre({ tenantId, vue, surFree }: { tenantId: string; vue: VueOffre; surFree: () => void }) {
   const t = useT();
   const [enCours, setEnCours] = useState(false);
@@ -26,11 +34,14 @@ export function ChoixOffre({ tenantId, vue, surFree }: { tenantId: string; vue: 
   const [proIndisponible, setProIndisponible] = useState(vue.prixPro === null);
   const essai = vue.essai?.possible === true;
 
-  async function essayerPro(): Promise<void> {
+  const prixSolo = vue.grille.solo ? vue.prixSolo : null;
+  const contactsSolo = vue.grille.solo?.limites.contacts ?? null;
+
+  async function essayerPro(formule: 'pro' | 'solo' = 'pro'): Promise<void> {
     setEnCours(true);
     setErreur(null);
     try {
-      window.location.assign((await payerPro(tenantId, 'mois')).url);
+      window.location.assign((await payerPro(tenantId, 'mois', formule)).url);
     } catch (err) {
       setEnCours(false);
       if (err instanceof ApiError && (err.status === 404 || err.status === 503)) { setProIndisponible(true); return; }
@@ -46,7 +57,7 @@ export function ChoixOffre({ tenantId, vue, surFree }: { tenantId: string; vue: 
       return proIndisponible ? (
         <Link href="/support?sujet=pro" className={classesBouton('principal', 'normale', 'w-full')} data-testid="offre-choisir-pro-support">{t('Passer en Pro', 'Switch to Pro')}</Link>
       ) : (
-        <Bouton type="button" className="w-full" enCours={enCours} disabled={enCours} onClick={() => { void essayerPro(); }} data-testid="offre-choisir-pro">
+        <Bouton type="button" className="w-full" enCours={enCours} disabled={enCours} onClick={() => { void essayerPro('pro'); }} data-testid="offre-choisir-pro">
           {essai ? t('Essayer Pro 14 jours', 'Try Pro for 14 days') : t('Passer en Pro', 'Switch to Pro')}
         </Bouton>
       );
@@ -63,7 +74,27 @@ export function ChoixOffre({ tenantId, vue, surFree }: { tenantId: string; vue: 
       <h2 className="text-base font-semibold text-ink-900">{t(QUESTION_OFFRE.texte.fr, QUESTION_OFFRE.texte.en)}</h2>
       <p className="mt-1 text-xs"><a href={t(QUESTION_OFFRE.tarifs.fr, QUESTION_OFFRE.tarifs.en)} target="_blank" rel="noopener" className="font-semibold text-ink-900 underline" data-testid="offre-comparer">{t(QUESTION_OFFRE.precision.fr, QUESTION_OFFRE.precision.en)}</a></p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        {CARTES_OFFRE.map((c) => (
+        {CARTES_OFFRE.flatMap((c) => (c.offre === 'pro' && prixSolo ? [SOLO, c] : [c])).map((c) => typeof c === 'symbol' ? (
+          prixSolo && (
+            <div key="solo" className="grid grid-rows-[1fr_auto] gap-3">
+              <div data-testid="carte-offre-solo" className="rounded-carte border border-ink-200 p-4">
+                <div className="text-sm font-semibold text-ink-900">Solo</div>
+                <p className="mt-1 text-2xl font-bold text-ink-900">{euros(prixSolo.moisCentimes)}</p>
+                <p className="text-xs text-ink-500">{t('HT par mois', 'excl. VAT a month')}</p>
+                <p className="mt-3 border-t border-ink-100 pt-2 text-xs text-ink-700">
+                  {contactsSolo !== null
+                    ? t(`La console du Pro pour un seul utilisateur, jusqu’à ${contactsSolo.toLocaleString('fr-FR')} contacts`, `The Pro console for a single user, up to ${contactsSolo.toLocaleString('en-GB')} contacts`)
+                    : t('La console du Pro pour un seul utilisateur', 'The Pro console for a single user')}
+                </p>
+              </div>
+              <div>
+                <Bouton type="button" variante="secondaire" className="w-full" enCours={enCours} disabled={enCours} onClick={() => { void essayerPro('solo'); }} data-testid="offre-choisir-solo">
+                  {t('Passer en Solo', 'Switch to Solo')}
+                </Bouton>
+              </div>
+            </div>
+          )
+        ) : (
           <div key={c.offre} className="grid grid-rows-[1fr_auto] gap-3">
             <div data-testid={`carte-offre-${c.offre}`} className={`rounded-carte border p-4 ${c.offre === 'pro' ? 'border-ink-900' : 'border-ink-200'}`}>
               {/* L'essai, seulement à un espace qui y a droit (jaune 2 de la relecture). */}

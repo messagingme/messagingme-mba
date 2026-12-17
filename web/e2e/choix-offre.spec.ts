@@ -15,12 +15,18 @@ const LIMITES = {
   utilisateurs: 3, admins: 2, contacts: 5000, envoisModelesMois: null, automations: null, suppressionsJour: null, adressesWebhook: 5,
   journalWebhooksJours: 30, conservationJours: 90, commissionPct: 20, badge: false, numeroInclus: true,
 };
-type Option = { offre?: string; prixPro?: unknown; essaiPossible?: boolean; paiement?: { status: number; body: unknown } };
+type Option = { offre?: string; prixPro?: unknown; essaiPossible?: boolean; paiement?: { status: number; body: unknown }; solo?: boolean };
+/** Le Solo en vente (spec du 2026-12-16) : sa colonne dans la grille et ses prix, que le serveur ne rend qu'avec eux. */
+const LIMITES_SOLO = { ...LIMITES, utilisateurs: 1, admins: 1, contacts: 1000, numeroInclus: false };
 const vueOffre = (o: Option) => ({
   offre: o.offre ?? 'base', fonctions: (o.offre ?? 'base') === 'base' ? [] : PRO, limites: LIMITES,
   usage: { envoisModelesMois: null, contacts: 0, automations: 0, membres: 1 },
-  grille: { free: { fonctions: [], limites: LIMITES }, pro: { fonctions: PRO, limites: LIMITES }, entreprise: { fonctions: PRO, limites: LIMITES } },
+  grille: {
+    free: { fonctions: [], limites: LIMITES }, pro: { fonctions: PRO, limites: LIMITES }, entreprise: { fonctions: PRO, limites: LIMITES },
+    ...(o.solo ? { solo: { fonctions: PRO, limites: LIMITES_SOLO } } : {}),
+  },
   prixPro: o.prixPro === undefined ? { moisCentimes: 4900, anCentimes: 49000 } : o.prixPro,
+  prixSolo: o.solo ? { moisCentimes: 1500, anCentimes: 15000 } : null,
   essai: { jours: 14, possible: o.essaiPossible ?? true, finLe: null }, sieges: null, suiteDuNumero: null, abonnement: null,
   upgradeUrl: 'https://console.e2e.test/offre', ongletCreditWhatsapp: false,
 });
@@ -199,4 +205,27 @@ test('🔴 un Pro payé ne revoit pas les cartes dans l’onglet, même si l’o
   await page.goto('/connecter-whatsapp?suite=demarrer');
   await expect(page.getByTestId('qui-regle-meta')).toBeVisible();
   await expect(page.getByTestId('choix-offre')).toHaveCount(0);
+});
+
+test('🔴 le Solo en vente : sa carte entre la Free et le Pro, payée sur la page de Stripe (Julien, 2026-12-17)', async ({ page }) => {
+  const { paiements } = await monter(page, { solo: true });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  const solo = page.getByTestId('carte-offre-solo');
+  await expect(solo).toContainText('Solo');
+  await expect(solo).toContainText('15 €');
+  await expect(solo).toContainText('HT par mois');
+  await expect(solo).toContainText(/un seul utilisateur, jusqu’à 1\s?000 contacts/);
+  // L'ordre de la vitrine : Free, Solo, Pro.
+  const ordre = await page.locator('[data-testid^="carte-offre-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+  expect(ordre.filter((x) => x !== 'carte-offre-essai')).toEqual(['carte-offre-free', 'carte-offre-solo', 'carte-offre-pro', 'carte-offre-business', 'carte-offre-entreprise']);
+  await page.getByTestId('offre-choisir-solo').click();
+  await expect(page).toHaveURL(/checkout\.stripe\.com/);
+  expect(paiements).toEqual([{ periodicite: 'mois', formule: 'solo' }]);
+});
+
+test('le Solo hors vente : pas de carte', async ({ page }) => {
+  await monter(page);
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  await expect(page.getByTestId('carte-offre-pro')).toBeVisible();
+  await expect(page.getByTestId('carte-offre-solo')).toHaveCount(0);
 });

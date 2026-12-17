@@ -465,13 +465,22 @@ test('🔴 sans compte Meta Business ni application, par l’API, avec un numér
   await expect(page.locator('main')).not.toContainText(/télécharger|Téléchargez|App Store|Google Play/, { useInnerText: true });
   await expect(page.getByTestId('choix-apporte-ouvert')).toHaveCount(0);
   await page.getByTestId('question-numero-non').click();
-  // 🔴 Son numéro : la fenêtre de Meta tout de suite, sans carte qui redemande « J’ai déjà un numéro » (suivi du lot 1),
-  // et la ligne pour garder son application.
+  // 🔴 Son numéro : d'abord où il sert déjà (Julien, 2026-12-17 : la question se pose, comme Claude la pose), rien
+  // d'ouvert avant la réponse.
+  const sert = page.getByTestId('question-sert');
+  await expect(sert).toContainText('Votre numéro sert-il déjà dans WhatsApp ?');
+  await expect(page.getByTestId('question-sert-libre')).toHaveText('Non, il est libre');
+  await expect(page.getByTestId('question-sert-business')).toHaveText('Oui, dans WhatsApp Business');
+  await expect(page.getByTestId('question-sert-whatsapp')).toHaveText('Oui, dans WhatsApp');
+  await expect(page.getByTestId('choix-apporte-ouvert')).toHaveCount(0);
+  await expect(page.getByTestId('ouvrir-fenetre-meta')).toHaveCount(0);
+  await page.getByTestId('question-sert-libre').click();
+  // Libre : la fenêtre de Meta tout de suite, sans carte qui redemande « J’ai déjà un numéro » (suivi du lot 1).
   await expect(page.getByTestId('choix-apporte-ouvert')).toContainText('Dans la fenêtre de Meta, choisissez votre entreprise');
   await expect(page.getByTestId('ouvrir-fenetre-meta')).toBeVisible();
   await expect(page.getByTestId('choix-apporte')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText('Votre numéro API');
-  await expect(page.getByTestId('choix-apporte-ouvert')).toContainText('Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ?');
+  await expect(page.getByTestId('choix-coexistence')).toHaveCount(0);
   await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText(/QR|télécharger|Téléchargez/);
   // 🔴 L'historique reste au-dessus (Julien, 2026-12-17 : « toute l'étape 2 disparaît ») : chaque réponse en évidence, et
@@ -482,9 +491,11 @@ test('🔴 sans compte Meta Business ni application, par l’API, avec un numér
   await expect(page.getByTestId('question-application-non')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('question-deploiement-api')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('question-numero-non')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('question-sert-libre')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('question-application-oui').click();
   await expect(page.getByTestId('question-deploiement')).toHaveCount(0);
   await expect(page.getByTestId('question-numero')).toHaveCount(0);
+  await expect(page.getByTestId('question-sert')).toHaveCount(0);
   await expect(page.getByTestId('choix-apporte-ouvert')).toHaveCount(0);
   // Avec l'application, ce numéro-là ? (Julien, 2026-12-17 : qui l'utilise y a un numéro) : rien ne s'ouvre avant la
   // réponse.
@@ -540,7 +551,7 @@ test('🔴 avec un compte Meta Business : la question de l’application, et l�
   await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
 });
 
-test('par l’API avec son numéro : « Vous pouvez le garder » mène à l’application gardée, WhatsApp ordinaire compris, sous les questions', async ({ page }) => {
+test('🔴 par l’API avec son numéro qui sert déjà : l’application gardée, WhatsApp ordinaire compris, sous les questions (Julien, 2026-12-17)', async ({ page }) => {
   await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
   await simulerNumeroFourni(page, { abonnement: null });
   await page.goto('/connecter-whatsapp');
@@ -549,25 +560,33 @@ test('par l’API avec son numéro : « Vous pouvez le garder » mène à l’ap
   await page.getByTestId('question-application-non').click();
   await page.getByTestId('question-deploiement-api').click();
   await page.getByTestId('question-numero-non').click();
-  await expect(page.getByTestId('choix-apporte-ouvert')).toContainText('Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ?');
-  await page.getByTestId('choix-coexistence').click();
+  // Dans WhatsApp, l'application ordinaire : WhatsApp Business d'abord sur le même téléphone, puis on la garde.
+  await page.getByTestId('question-sert-whatsapp').click();
   await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
+  await expect(page.getByTestId('ouvrir-fenetre-meta')).toHaveCount(0);
   await expect(page.getByTestId('whatsapp-ordinaire')).toContainText('elle vous propose de reprendre ce numéro, avec vos conversations');
   // WhatsApp Business s'installe sur le même téléphone : ses deux magasins, avec leur icône, sous la phrase.
   const ordinaire = page.getByTestId('whatsapp-ordinaire');
   await expect(ordinaire.getByRole('link', { name: 'App Store (iPhone)' })).toHaveAttribute('href', /id1386412985/);
   await expect(ordinaire.getByRole('link', { name: 'Google Play (Android)' })).toHaveAttribute('href', /com\.whatsapp\.w4b/);
   await expect(ordinaire.getByRole('link').locator('svg')).toHaveCount(2);
+  // Dans WhatsApp Business : on la garde, sans rien à installer.
+  await page.getByTestId('question-sert-business').click();
+  await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
+  await expect(page.getByTestId('whatsapp-ordinaire')).toHaveCount(0);
   // Les questions restent au-dessus, la réponse en évidence ; une autre réponse change la suite.
   await expect(page.getByTestId('question-numero-non')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('choix-apporte-ouvert')).toHaveCount(0);
   await page.getByTestId('question-numero-oui').click();
   await expect(page.getByTestId('choix-coexistence-ouvert')).toHaveCount(0);
+  await expect(page.getByTestId('question-sert')).toHaveCount(0);
   await expect(page.getByTestId('issue-fourni')).toBeVisible();
-  // Et « Non merci » rouvre son numéro.
+  // Et « Non merci » repose où il sert, sans rien d'ouvert.
   await page.getByTestId('question-numero-non').click();
   await expect(page.getByTestId('issue-fourni')).toHaveCount(0);
-  await expect(page.getByTestId('choix-apporte-ouvert')).toBeVisible();
+  await expect(page.getByTestId('question-sert-libre')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('choix-apporte-ouvert')).toHaveCount(0);
+  await expect(page.getByTestId('choix-coexistence-ouvert')).toHaveCount(0);
 });
 
 test('🔴 sans compte ni application, par l’API, sans numéro : un numéro de chez nous, relié par la fenêtre de Meta, jamais dans l’application (2026-11-12, lot 4)', async ({ page }) => {
@@ -844,12 +863,11 @@ test('🔴 « Non » à l’application, « Par l’API », « Non merci » au n
   await page.getByTestId('question-application-non').click();
   await page.getByTestId('question-deploiement-api').click();
   await page.getByTestId('question-numero-non').click();
+  await page.getByTestId('question-sert-libre').click();
   const issue = page.getByTestId('choix-apporte-ouvert');
   await expect(issue.getByTestId('ouvrir-fenetre-meta')).toBeVisible();
   await expect(page.getByTestId('issue-fourni')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText('Fournissez-moi un numéro');
-  // Garder son application reste possible, d'un lien.
-  await expect(issue.getByTestId('choix-coexistence')).toBeVisible();
   // Son numéro passe par la fenêtre de Meta : rien n'est attribué, payé ni retenu.
   expect(etat.gestes).toEqual([]);
   expect(etat.destinations).toEqual([]);
@@ -1052,7 +1070,8 @@ test.describe('l’arbre de la console défile seul (lot 4)', () => {
       ['question-application-non', 'question-deploiement'],
       ['question-deploiement-api', 'question-numero'],
       // La dernière réponse ouvre sa suite sous les questions : elle vient à l'écran elle aussi (suivi du lot 1).
-      ['question-numero-non', 'choix-apporte-ouvert'],
+      ['question-numero-non', 'question-sert'],
+      ['question-sert-libre', 'choix-apporte-ouvert'],
       // Une réponse plus haut change de branche : l'application, pas ce numéro-là, un 2e compte, un numéro fourni.
       ['question-application-oui', 'question-meme-numero'],
       ['question-meme-numero-non', 'question-deploiement'],

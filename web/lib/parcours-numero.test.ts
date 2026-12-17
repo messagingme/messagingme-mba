@@ -64,7 +64,7 @@ describe('l’arbre des questions du numéro', () => {
     const changee = repondreAuxQuestionsNumero(remplie, { question: 'application', reponse: 'non' });
     expect(reponsesDesQuestionsNumero(changee)).toEqual({
       compte: 'non', application: 'non', memeNumero: null, variante: 'sans',
-      deploiement: null, fournir: null, numero: null,
+      deploiement: null, fournir: null, numero: null, sert: null,
     });
   });
 
@@ -78,6 +78,18 @@ describe('l’arbre des questions du numéro', () => {
 
     const retour = repondreAuxQuestionsNumero(api, { question: 'deploiement', reponse: 'application' });
     expect(reponsesDesQuestionsNumero(retour)).toMatchObject({ deploiement: 'application', fournir: null, numero: null });
+  });
+
+  it('« où sert votre numéro ? » ne vient qu’après « Non merci » sur l’API, et une autre réponse au numéro l’efface (2026-12-17)', () => {
+    const api = repondre(QUESTIONS_NUMERO_INITIALES,
+      { question: 'compte', reponse: 'non' }, { question: 'application', reponse: 'non' }, { question: 'deploiement', reponse: 'api' });
+    expect(repondreAuxQuestionsNumero(api, { question: 'sert', reponse: 'libre' })).toBe(api);
+    const fourni = repondreAuxQuestionsNumero(api, { question: 'numero', reponse: 'oui' });
+    expect(repondreAuxQuestionsNumero(fourni, { question: 'sert', reponse: 'libre' })).toBe(fourni);
+    const sien = repondre(api, { question: 'numero', reponse: 'non' }, { question: 'sert', reponse: 'whatsapp' });
+    expect(reponsesDesQuestionsNumero(sien)).toMatchObject({ numero: 'non', sert: 'whatsapp' });
+    expect(reponsesDesQuestionsNumero(repondreAuxQuestionsNumero(sien, { question: 'numero', reponse: 'oui' }))).toMatchObject({ numero: 'oui', sert: null });
+    expect(reponsesDesQuestionsNumero(repondreAuxQuestionsNumero(sien, { question: 'numero', reponse: 'non' }))).toMatchObject({ numero: 'non', sert: null });
   });
 
   it('ignore une réponse qui ne peut pas appartenir à la branche courante', () => {
@@ -95,6 +107,7 @@ function etatsAtteignables(): EtatQuestionsNumero[] {
     ...(['application', 'api'] as const).map((r) => ({ question: 'deploiement' as const, reponse: r })),
     ...(['oui', 'non'] as const).map((r) => ({ question: 'fournir' as const, reponse: r })),
     ...(['oui', 'non'] as const).map((r) => ({ question: 'numero' as const, reponse: r })),
+    ...(['libre', 'business', 'whatsapp'] as const).map((r) => ({ question: 'sert' as const, reponse: r })),
   ];
   const vus = new Map<string, EtatQuestionsNumero>();
   const file: EtatQuestionsNumero[] = [QUESTIONS_NUMERO_INITIALES];

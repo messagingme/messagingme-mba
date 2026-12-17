@@ -7361,8 +7361,9 @@ payées, une vivante par espace), et sur `tenants` la commission des messages d'
   Meta Business mène à l'application (2026-12-17), « Oui » à l'application à « Voulez-vous utiliser ce numéro-là ? » ;
   ses réponses sont des boutons `choix` (`web/components/Bouton.tsx`), celles des cartes à puces des `CarteDeChoix`.
   Dans la console, l'arbre reste affiché quand une issue s'ouvre : l'issue (`choix`) se rend DESSOUS, et la dernière
-  réponse l'ouvre elle-même (`repondreA` dans `ParcoursNumero.tsx` : la question du numéro, sur l'API comme sur
-  l'application, « Oui » le numéro fourni, « Non merci » son numéro) ; toute autre réponse efface l'issue. Le lien de
+  réponse l'ouvre elle-même (`repondreA` dans `ParcoursNumero.tsx` : la question du numéro, « Oui » le numéro fourni ;
+  sur l'API, « Non merci » pose la question `sert`, « où sert déjà ce numéro ? », dont `libre` ouvre `apporte` et
+  `business` ou `whatsapp` ouvrent `coexistence`, le second avec les magasins) ; toute autre réponse efface l'issue. Le lien de
   Claude (`choixInitial`) n'a pas d'arbre et ne rend que l'issue. La table des zones du CSM (`tunnel-csm.ts`) ne garde que
   les boutons que la page porte, ce que `tests/csm-tunnel.test.ts` vérifie sur le texte du composant.
   Les explications du lot 2 (2026-12-17) sont des fenêtres de la modale unique (`web/components/FenetresExplication.tsx` :

@@ -7,8 +7,8 @@
   `web/components/ParcoursNumero.tsx`) : ne rien effacer tant que `numero !== null` (un rechargement le reprend).
 - « Oui » puis « Non » très vite à « Souhaitez-vous qu'on vous fournisse un numéro ? » côté application : le `.then` de
   `choisirFourniApplication` peut rouvrir le numéro fourni sous un « Non » ; l'ignorer si la réponse a changé.
-- « Non merci » sur l'API ouvre la fenêtre de Meta sans demander si le numéro sert déjà dans WhatsApp (la skill le
-  demande) : seule la ligne « Vous pouvez le garder » mène à la coexistence. À trancher avec Julien.
+- Le Solo sur la vitrine `/demarrer/` (et sa page de tunnel) : la console le montre depuis le 2026-12-17, la vitrine
+  propose encore quatre formules (`CARTES_OFFRE`, tenu égal à la vitrine par `tests/questions-numero-vitrine.test.ts`).
 
 ## 🟡 Le tunnel de la fenêtre de Meta : ce que la relecture des lots A à C a laissé (2026-12-17, aucun rouge)
 - **La consigne 3441072 se relit une heure** (`src/mcp/connexion-numero.ts`) : la garde `mode !== 'coexistence'` ne

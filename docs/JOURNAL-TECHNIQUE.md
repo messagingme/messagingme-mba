@@ -58,6 +58,11 @@
   « fournissez-m'en un »). La mémoire de l'onglet passe en version 2 : rejouer une version 1 aurait ouvert le paiement
   d'un numéro à qui avait dit le contraire. La table des zones du CSM perd les quatre boutons que la page ne porte plus
   (son test exige que chaque zone soit dans le composant) ; le serveur accepte le sous-ensemble sans déploiement d'ordre.
+- **Puis, le même jour, à la demande de Julien** : après « Non merci » sur l'API, la console demande « Votre numéro
+  sert-il déjà dans WhatsApp ? » (libre : la fenêtre de Meta ; WhatsApp Business : on garde l'application ; WhatsApp :
+  WhatsApp Business d'abord sur le même téléphone, puis on la garde), comme Claude le demande ; la ligne « Vous pouvez le
+  garder » sous la fenêtre de Meta s'en va. Et le choix de la formule montre le **Solo** entre la Free et le Pro quand il
+  est en vente (son prix lu au serveur, payé sur la page de Stripe). La vitrine `/demarrer/` n'a pas encore le Solo.
 - **Reste** : l'essai réel de Julien ; les lots 3 et 4.
 
 - **Ce qui part** : sur « Connecter WhatsApp », « Pourquoi un moyen de paiement ? » ouvre une fenêtre : les trois

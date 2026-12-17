@@ -17,6 +17,12 @@ export type ReponseCompteNumero = 'oui' | 'non' | 'nsp';
 export type ReponseOuiNon = 'oui' | 'non';
 export type DeploiementNumero = 'application' | 'api';
 export type VarianteDeploiementNumero = 'sans' | 'second';
+/**
+ * Où sert déjà le numéro qu'on fournit soi-même par l'API (Julien, 2026-12-17) : libre, il devient le numéro API ; dans
+ * WhatsApp Business, on garde l'application ; dans WhatsApp, on installe WhatsApp Business sur le même téléphone, puis on
+ * la garde. Jamais vers un autre numéro.
+ */
+export type ReponseSertNumero = 'libre' | 'business' | 'whatsapp';
 
 type OrigineDeploiement =
   | { compte: ReponseCompteNumero; application: 'non'; variante: 'sans' }
@@ -29,7 +35,7 @@ export type EtatQuestionsNumero =
   | { etape: 'coexistence'; compte: ReponseCompteNumero; application: 'oui'; memeNumero: 'oui' }
   | (OrigineDeploiement & { etape: 'deploiement'; deploiement: null })
   | (OrigineDeploiement & { etape: 'fournir'; deploiement: 'application'; fournir: ReponseOuiNon | null })
-  | (OrigineDeploiement & { etape: 'numero_api'; deploiement: 'api'; numero: ReponseOuiNon | null });
+  | (OrigineDeploiement & { etape: 'numero_api'; deploiement: 'api'; numero: ReponseOuiNon | null; sert: ReponseSertNumero | null });
 
 export const QUESTIONS_NUMERO_INITIALES: EtatQuestionsNumero = { etape: 'compte', compte: null };
 
@@ -39,7 +45,8 @@ export type ReponseQuestionNumero =
   | { question: 'meme_numero'; reponse: ReponseOuiNon }
   | { question: 'deploiement'; reponse: DeploiementNumero }
   | { question: 'fournir'; reponse: ReponseOuiNon }
-  | { question: 'numero'; reponse: ReponseOuiNon };
+  | { question: 'numero'; reponse: ReponseOuiNon }
+  | { question: 'sert'; reponse: ReponseSertNumero };
 
 export interface ReponsesQuestionsNumero {
   compte: ReponseCompteNumero | null;
@@ -49,6 +56,7 @@ export interface ReponsesQuestionsNumero {
   deploiement: DeploiementNumero | null;
   fournir: ReponseOuiNon | null;
   numero: ReponseOuiNon | null;
+  sert: ReponseSertNumero | null;
 }
 
 function origineDe(e: EtatQuestionsNumero): OrigineDeploiement | null {
@@ -67,6 +75,7 @@ export function reponsesDesQuestionsNumero(e: EtatQuestionsNumero): ReponsesQues
     deploiement: 'deploiement' in e ? e.deploiement : null,
     fournir: 'fournir' in e ? e.fournir : null,
     numero: 'numero' in e ? e.numero : null,
+    sert: 'sert' in e ? e.sert : null,
   };
 }
 
@@ -91,12 +100,15 @@ export function repondreAuxQuestionsNumero(e: EtatQuestionsNumero, action: Repon
       if (origine === null) return e;
       return action.reponse === 'application'
         ? { ...origine, etape: 'fournir', deploiement: 'application', fournir: null }
-        : { ...origine, etape: 'numero_api', deploiement: 'api', numero: null };
+        : { ...origine, etape: 'numero_api', deploiement: 'api', numero: null, sert: null };
     }
     case 'fournir':
       return e.etape === 'fournir' ? { ...e, fournir: action.reponse } : e;
     case 'numero':
-      return e.etape === 'numero_api' ? { ...e, numero: action.reponse } : e;
+      return e.etape === 'numero_api' ? { ...e, numero: action.reponse, sert: null } : e;
+    case 'sert':
+      // Seulement pour son propre numéro (« Non merci » au numéro fourni).
+      return e.etape === 'numero_api' && e.numero === 'non' ? { ...e, sert: action.reponse } : e;
   }
 }
 
@@ -108,6 +120,7 @@ const REPONSES_CONNUES: Readonly<Record<ReponseQuestionNumero['question'], reado
   deploiement: ['application', 'api'],
   fournir: ['oui', 'non'],
   numero: ['oui', 'non'],
+  sert: ['libre', 'business', 'whatsapp'],
 };
 
 /**
@@ -133,6 +146,7 @@ export function reponsesDeLEtat(e: EtatQuestionsNumero): ReponseQuestionNumero[]
   if (r.deploiement !== null) liste.push({ question: 'deploiement', reponse: r.deploiement });
   if (r.fournir !== null) liste.push({ question: 'fournir', reponse: r.fournir });
   if (r.numero !== null) liste.push({ question: 'numero', reponse: r.numero });
+  if (r.sert !== null) liste.push({ question: 'sert', reponse: r.sert });
   return liste;
 }
 

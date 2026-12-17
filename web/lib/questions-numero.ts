@@ -461,6 +461,20 @@ export const ISSUE_API = {
 } as const satisfies Record<string, Texte>;
 
 /**
+ * Après « Non merci, je fournis moi-même un numéro » sur l'API, dans la console (Julien, 2026-12-17 : la question est
+ * posée, jamais supposée, comme Claude la pose) : où sert déjà ce numéro ? Libre, la fenêtre de Meta en fait le numéro
+ * API ; dans WhatsApp Business, on garde l'application ; dans WhatsApp, WhatsApp Business s'installe sur le même
+ * téléphone, puis on la garde. La vitrine garde sa ligne « Vous pouvez le garder » (`ISSUE_API`).
+ */
+export const QUESTION_SERT = {
+  texte: { fr: 'Votre numéro sert-il déjà dans WhatsApp ?', en: 'Is your number already used in WhatsApp?' },
+  precision: { fr: 'Dans WhatsApp ou dans l’application WhatsApp Business, sur un téléphone.', en: 'In WhatsApp or in the WhatsApp Business app, on a phone.' },
+  libre: { fr: 'Non, il est libre', en: 'No, it is free' },
+  business: { fr: 'Oui, dans WhatsApp Business', en: 'Yes, in WhatsApp Business' },
+  whatsapp: { fr: 'Oui, dans WhatsApp', en: 'Yes, in WhatsApp' },
+} as const satisfies Record<string, Texte>;
+
+/**
  * LE NUMÉRO FOURNI MIS DANS L'APPLICATION (mode `fourni_application`, le « parcours C ») : retiré de l'arbre le
  * 2026-11-12, de nouveau proposé le 2026-11-17 (lot 3, `QUESTION_FOURNIR`) ; un numéro déjà attribué ainsi (le lien de
  * Claude, ou la mémoire de l'onglet) reprend là où il en était, avec ce qu'il permet et la suite. Plus aucun chiffre de

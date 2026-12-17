@@ -563,7 +563,9 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   passe) et en devient l'**admin**. Elle enchaîne sur le **tunnel de l'offre Free** (2026-10-08), sans passer par
   l'accueil. Son premier écran pose d'abord **la formule** (2026-11-10) : les quatre cartes de la vitrine, aux mêmes
   mots ; Free continue, « Essayer Pro 14 jours » ouvre la page de Stripe (mensuelle, avec l'essai) puis ramène au
-  numéro, l'essai commencé dit, et Business et Entreprise mènent au formulaire de contact, leur sujet prérempli. Puis
+  numéro, l'essai commencé dit, et Business et Entreprise mènent au formulaire de contact, leur sujet prérempli. Le
+  **Solo** (2026-12-17) s'y ajoute entre la Free et le Pro quand il est en vente, son prix lu au serveur, « Passer en
+  Solo » ouvrant la page de Stripe (la vitrine `/demarrer/` ne l'a pas encore). Puis
   la page du numéro WhatsApp (le sien ou un numéro fourni, avec « Plus tard » pour la sauter), puis la
   **page finale `/demarrer`**, qui donne tout pour vivre dans Claude Code : le numéro (affiché, ou « Connecter mon
   numéro »), les **deux commandes qui installent le plugin Claude Code** (sans clé : la connexion à l'espace se valide
@@ -3102,8 +3104,9 @@ scénario, comment importer des contacts.
   - **Par l'API** (depuis le 2026-12-17) : la même question, « Souhaitez-vous qu'on vous fournisse un numéro ? », et les
     mêmes réponses des deux côtés, « Oui, Messaging Me fournit un numéro » et « Non merci, je fournis moi-même un
     numéro ». Oui : un numéro de chez nous, relié par la fenêtre de Meta, qui fait créer le compte Meta Business en
-    chemin. Non merci : son propre numéro en numéro API, la fenêtre de Meta tout de suite, avec « Vous pouvez le garder »
-    pour qui veut garder son application.
+    chemin. Non merci : « Votre numéro sert-il déjà dans WhatsApp ? » (2026-12-17, la question se pose, comme Claude la
+    pose) ; « Non, il est libre » ouvre la fenêtre de Meta pour en faire le numéro API, « Oui, dans WhatsApp Business »
+    garde l'application, « Oui, dans WhatsApp » la fait installer sur le même téléphone, puis la garde.
   - **L'historique reste à l'écran** (2026-12-17) : la dernière réponse ouvre sa suite directement sous les questions,
     sans carte qui la redemande, et les questions répondues restent au-dessus ; une autre réponse change la suite. Plus
     de bouton « Retour ».

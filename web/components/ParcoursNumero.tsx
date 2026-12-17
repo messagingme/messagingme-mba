@@ -31,9 +31,9 @@ import { QrApplication } from '@/components/QrApplication';
 import { TESTID_TUNNEL } from '@/lib/partage/tunnel-csm';
 import { annoncerEtape, etapeAffichee } from '@/lib/tunnel-annonce';
 import {
-  BULLE_WHATSAPP_BUSINESS, CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, GARDER_APPLICATION_COURT, NOM_AFFICHE, NUMERO_VU, ETAPES_A_VENIR, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, LOGO_WHATSAPP_BUSINESS, PRIX_NUMERO_FOURNI,
+  BULLE_WHATSAPP_BUSINESS, CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, GARDER_APPLICATION_COURT, NOM_AFFICHE, NUMERO_VU, ETAPES_A_VENIR, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, LOGO_WHATSAPP_BUSINESS, PRIX_NUMERO_FOURNI,
   MAGASINS_APPLICATION, META_BUSINESS_URL, NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, QUESTION_APPLICATION,
-  QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO, QUESTION_NUMERO, SUITE_FOURNI_APPLICATION,
+  QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO, QUESTION_NUMERO, QUESTION_SERT, SUITE_FOURNI_APPLICATION,
   WHATSAPP_ORDINAIRE,
 } from '@/lib/questions-numero';
 
@@ -153,19 +153,20 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
     if (choixInitial === null && !connecte) garderTunnel(tenantId, { reponses: reponsesDeLEtat(questions), choix });
   }, [choixInitial, connecte, tenantId, questions, choix]);
   const {
-    compte, application: appli, memeNumero, deploiement, fournir, numero: numeroPerso,
+    compte, application: appli, memeNumero, deploiement, fournir, numero: numeroPerso, sert,
   } = reponsesDesQuestionsNumero(questions);
   /**
    * Une réponse, et la suite qu'elle ouvre sous les questions (suivi du lot 1, Julien, 2026-12-17 : « question redondante »,
    * puis « toute l'étape 2 disparaît »). La dernière réponse ouvre l'issue directement, sans carte qui la redemande :
-   * « Oui, Messaging Me fournit un numéro » le numéro fourni, « Non merci » au numéro de l'API son numéro par la fenêtre
-   * de Meta. Toute autre réponse efface l'issue ouverte : sa suite a changé.
+   * « Oui, Messaging Me fournit un numéro » le numéro fourni ; sur l'API, « Non merci » pose d'abord où sert déjà ce
+   * numéro (Julien, 2026-12-17), dont la réponse ouvre la fenêtre de Meta (libre) ou garde l'application (WhatsApp
+   * Business, ou WhatsApp, qu'on installe d'abord). Toute autre réponse efface l'issue ouverte : sa suite a changé.
    */
   const repondreA = (action: Parameters<typeof repondre>[0]) => {
     repondre(action);
-    if (action.question === 'numero') {
-      if (action.reponse === 'oui') choisirFourni(); else setChoix('apporte');
-    } else if (action.question === 'fournir' && action.reponse === 'oui') {
+    if (action.question === 'numero' && action.reponse === 'oui') choisirFourni();
+    else if (action.question === 'sert') setChoix(action.reponse === 'libre' ? 'apporte' : 'coexistence');
+    else if (action.question === 'fournir' && action.reponse === 'oui') {
       setChoix(null);
       choisirFourniApplication();
     } else setChoix(null);
@@ -505,6 +506,15 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
           reponses={(['oui', 'non'] as const).map((r) => ({ cle: r, libelle: QUESTION_NUMERO[r], choisir: () => repondreA({ question: 'numero', reponse: r }) }))}
         />
       )}
+      {deploiement === 'api' && numeroPerso === 'non' && (
+        <Question
+          testid={TESTID_TUNNEL.question('sert')}
+          texte={QUESTION_SERT.texte}
+          precision={QUESTION_SERT.precision}
+          choisie={sert}
+          reponses={(['libre', 'business', 'whatsapp'] as const).map((r) => ({ cle: r, libelle: QUESTION_SERT[r], choisir: () => repondreA({ question: 'sert', reponse: r }) }))}
+        />
+      )}
     </>
   );
 
@@ -595,22 +605,15 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       )}
       <div ref={suite}>
       {choix === null ? null : choix === 'coexistence' ? (
-        carteCoexistence(true)
+        // WhatsApp, l'application ordinaire : WhatsApp Business s'installe d'abord sur le même téléphone. Le lien de Claude
+        // ne le sait pas : il le dit toujours.
+        carteCoexistence(choixInitial !== null || sert === 'whatsapp')
       ) : choix === 'apporte' && application ? (
         <QrApplication api={api} />
       ) : choix === 'apporte' ? (
         <div data-testid="choix-apporte-ouvert" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
           <p className="text-sm text-ink-700">{t('Dans la fenêtre de Meta, choisissez votre entreprise, saisissez votre numéro et le code reçu.', 'In the Meta window, pick your business, enter your number and the code you receive.')}</p>
           <div className="mt-4">{boutonFenetre}</div>
-          {/* Dans la console, la ligne qui rappelle qu'on peut garder son application (lot 4 du 2026-11-17). */}
-          {choixInitial === null && (
-            <p className="mt-3 text-sm text-ink-700">
-              {t(ISSUE_API.garder.fr, ISSUE_API.garder.en)}{' '}
-              <button type="button" data-testid="choix-coexistence" onClick={() => setChoix('coexistence')} className="font-semibold text-ink-900 underline">
-                {t(ISSUE_API.lien.fr, ISSUE_API.lien.en)}
-              </button>
-            </p>
-          )}
         </div>
       ) : numero === null ? (
         <div data-testid="choix-fourni-ouvert" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
