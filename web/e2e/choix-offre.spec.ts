@@ -15,7 +15,18 @@ const LIMITES = {
   utilisateurs: 3, admins: 2, contacts: 5000, envoisModelesMois: null, automations: null, suppressionsJour: null, adressesWebhook: 5,
   journalWebhooksJours: 30, conservationJours: 90, commissionPct: 20, badge: false, numeroInclus: true,
 };
-type Option = { offre?: string; prixPro?: unknown; essaiPossible?: boolean; paiement?: { status: number; body: unknown }; solo?: boolean };
+type Option = {
+  offre?: string; prixPro?: unknown; essaiPossible?: boolean; paiement?: { status: number; body: unknown }; solo?: boolean;
+  /** L'API de l'essai sans carte (2026-12-17) : la vue porte `joursSolo`, et `POST /offre/essai` existe. */
+  sansCarte?: boolean; essaiEnCours?: { formule: 'solo' | 'pro'; finLe: string };
+};
+/** À midi UTC, dans `n` jours : le même jour du calendrier pour le navigateur et pour ce fichier, quel que soit le fuseau. */
+const dans = (n: number): string => {
+  const d = new Date(Date.now() + n * 86_400_000);
+  d.setUTCHours(12, 0, 0, 0);
+  return d.toISOString();
+};
+const jour = (iso: string): string => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 /** Le Solo en vente (spec du 2026-12-16) : sa colonne dans la grille et ses prix, que le serveur ne rend qu'avec eux. */
 const LIMITES_SOLO = { ...LIMITES, utilisateurs: 1, admins: 1, contacts: 1000, numeroInclus: false };
 const vueOffre = (o: Option) => ({
@@ -27,18 +38,30 @@ const vueOffre = (o: Option) => ({
   },
   prixPro: o.prixPro === undefined ? { moisCentimes: 4900, anCentimes: 49000 } : o.prixPro,
   prixSolo: o.solo ? { moisCentimes: 1500, anCentimes: 15000 } : null,
-  essai: { jours: 14, possible: o.essaiPossible ?? true, finLe: null }, sieges: null, suiteDuNumero: null, abonnement: null,
+  essai: o.essaiEnCours
+    ? { jours: 14, joursSolo: 7, possible: false, finLe: o.essaiEnCours.finLe, formule: o.essaiEnCours.formule }
+    : { jours: 14, possible: o.essaiPossible ?? true, finLe: null, ...(o.sansCarte ? { joursSolo: 7, formule: null } : {}) },
+  sieges: null, suiteDuNumero: null, abonnement: null,
   upgradeUrl: 'https://console.e2e.test/offre', ongletCreditWhatsapp: false,
 });
 
 /** Le serveur de l'offre et du paiement du Pro ; le reste, celui de l'Accueil (`mockAccueil`, posé avant). */
-async function simuler(page: Page, o: Option = {}) {
+async function simuler(page: Page, depart: Option = {}) {
+  let o = depart;
   const paiements: unknown[] = [];
+  const essais: unknown[] = [];
   await page.route(`${PAGE_STRIPE}**`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Stripe Checkout (e2e)</h1>' }));
   await page.route((url) => url.pathname.startsWith('/api/backend/'), async (route) => {
     const req = route.request();
     const chemin = new URL(req.url()).pathname;
     const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+    if (chemin.endsWith('/offre/essai') && req.method() === 'POST') {
+      const corps = req.postDataJSON() as { formule: 'solo' | 'pro' };
+      essais.push(corps);
+      const finLe = dans(corps.formule === 'solo' ? 7 : 14);
+      o = { ...o, offre: corps.formule, essaiEnCours: { formule: corps.formule, finLe } };
+      return json({ formule: corps.formule, finLe, nouveau: true });
+    }
     if (chemin.endsWith('/offre/paiement') && req.method() === 'POST') {
       paiements.push(req.postDataJSON());
       return o.paiement ? json(o.paiement.body, o.paiement.status) : json({ url: PAGE_STRIPE, portail: false, essaiJours: 14 });
@@ -48,7 +71,7 @@ async function simuler(page: Page, o: Option = {}) {
     if (chemin.endsWith('/offre')) return json(vueOffre(o));
     return route.fallback();
   });
-  return { paiements };
+  return { paiements, essais };
 }
 
 async function monter(page: Page, o: Option = {}) {
@@ -238,4 +261,61 @@ test('le Solo hors vente : pas de carte', async ({ page }) => {
   await page.goto('/connecter-whatsapp?suite=demarrer');
   await expect(page.getByTestId('carte-offre-pro')).toBeVisible();
   await expect(page.getByTestId('carte-offre-solo')).toHaveCount(0);
+});
+
+test('🔴 l’essai sans carte (2026-12-17) : « Essayer Pro 14 jours » n’ouvre aucune page de Stripe, la carte devient l’étape 1, sa fin dite', async ({ page }) => {
+  const { paiements, essais } = await monter(page, { solo: true, sansCarte: true });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  // Les deux essais se lisent sur leurs cartes, sans carte bancaire.
+  await expect(page.getByTestId('carte-offre-pro')).toContainText('14 jours d’essai gratuit');
+  await expect(page.getByTestId('carte-offre-solo')).toContainText('7 jours d’essai gratuit');
+  await expect(page.getByTestId('carte-offre-pro').getByTestId('offre-sans-carte')).toHaveText('Sans carte bancaire');
+  await expect(page.getByTestId('offre-choisir-solo')).toHaveText('Essayer Solo 7 jours');
+  await page.screenshot({ path: 'test-results/choix-offre-essais.png', fullPage: true });
+  await page.getByTestId('offre-choisir-pro').click();
+  const etape = page.getByTestId('tunnel-formule');
+  await expect(etape).toContainText(`Formule Pro, essai gratuit jusqu’au ${jour(dans(14))}`);
+  await expect(page.getByTestId('choix-offre')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/connecter-whatsapp/);
+  expect(essais).toEqual([{ formule: 'pro' }]);
+  expect(paiements).toEqual([]);
+  await page.screenshot({ path: 'test-results/choix-offre-essai-pro-etape.png', fullPage: true });
+  // L'onglet rechargé : l'étape vient de l'offre relue, pas d'une mémoire de l'onglet.
+  await page.reload();
+  await expect(page.getByTestId('tunnel-formule')).toContainText('essai gratuit jusqu’au');
+  // « Changer de formule », pendant un essai : la page Offre, où la formule se paie ou se change.
+  await page.getByTestId('changer-formule').click();
+  await expect(page).toHaveURL(/\/offre/);
+});
+
+test('🔴 « Essayer Solo 7 jours » : l’essai du Solo, un seul appel, l’étape 1', async ({ page }) => {
+  const { paiements, essais } = await monter(page, { solo: true, sansCarte: true });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  await page.getByTestId('offre-choisir-solo').click();
+  await expect(page.getByTestId('tunnel-formule')).toContainText(`Formule Solo, essai gratuit jusqu’au ${jour(dans(7))}`);
+  expect(essais).toEqual([{ formule: 'solo' }]);
+  expect(paiements).toEqual([]);
+});
+
+test('🔴 l’essai déjà pris, sur l’API de l’essai sans carte : « Passer en Pro » et « Passer en Solo » paient chez Stripe', async ({ page }) => {
+  const { paiements, essais } = await monter(page, { solo: true, sansCarte: true, essaiPossible: false });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  await expect(page.getByTestId('offre-choisir-pro')).toHaveText('Passer en Pro');
+  await expect(page.getByTestId('offre-choisir-solo')).toHaveText('Passer en Solo');
+  await expect(page.getByTestId('offre-sans-carte')).toHaveCount(0);
+  await page.getByTestId('offre-choisir-solo').click();
+  await expect(page).toHaveURL(/checkout\.stripe\.com/);
+  expect(essais).toEqual([]);
+  expect(paiements).toEqual([{ periodicite: 'mois', formule: 'solo' }]);
+});
+
+test('un refus de l’essai se dit sur la carte, et rien ne bouge', async ({ page }) => {
+  await monter(page, { solo: true, sansCarte: true });
+  await page.route((url) => url.pathname.endsWith('/offre/essai'), (route) => route.fulfill({
+    status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Votre espace a déjà eu son essai gratuit : la formule se paie depuis la page Offre.', code: 'essai_deja_pris' }),
+  }));
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  await page.getByTestId('offre-choisir-pro').click();
+  await expect(page.getByTestId('choix-offre')).toContainText('déjà eu son essai gratuit');
+  await expect(page.getByTestId('offre-choisir-pro')).toBeEnabled();
 });

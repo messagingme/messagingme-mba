@@ -6201,6 +6201,15 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   l'offre relue est Free, l'e-mail du retour et l'alerte (la ligne de crédit prise pendant l'essai s'y signale, à résilier
   à la main : le worker n'a pas Stripe). La fin de l'essai date le retour en Free pour la grâce de la purge
   (`FIN_ESSAI_SQL`, `src/inbox/retention.ts`).
+  **Dans la console** (`web/lib/offre.ts`) : `essaiOffert(vue)` dit que l'espace y a droit ET que l'API sait l'ouvrir (la
+  vue porte `joursSolo`) ; `essaiEnCours(vue)` rend la formule et la fin de l'essai sans carte qui court. Sur une API
+  d'avant, tout reste comme avant (le paiement, l'essai avec carte annoncé) : la console part donc AVANT l'API sans rien
+  casser. Le carrousel du choix de la formule (`ChoixOffre`) ouvre l'essai d'un appel (`demarrerEssai`), puis la carte
+  devient l'étape 1, « Formule Pro, essai gratuit jusqu'au 31 décembre » (`surEssai`, puis l'offre relue ; rien n'est gardé
+  dans l'onglet). La page Offre montre « Essayer Pro 14 jours » et « Essayer Solo 7 jours » à la place du paiement, puis,
+  l'essai ouvert, le bloc `EssaiOffre` (`#payer` : mensuel, annuel, l'autre formule) à la place de tout ce qui suppose un
+  abonnement Stripe (le portail, « le premier paiement a lieu ce jour-là », la montée au prorata, les packs de contacts).
+  `BandeauEssai` (`AppShell`) le rappelle sur toutes les pages, avec « Payer la formule » pour un administrateur.
   **Les essais ouverts chez Stripe avant le 2026-12-17** finissent comme prévu, par ce qui suit (`ESSAI_PRO_JOURS`) : `ouvrirPro` le donnait à un espace sans
   AUCUNE ligne `abonnements_offre` (`dejaEuUnPro`), par `subscription_data[trial_period_days]`, la carte toujours
   demandée et l'abonnement annulé s'il n'a aucun moyen de paiement à la fin ; la métadonnée `essai` est posée sur la

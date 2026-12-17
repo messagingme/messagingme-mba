@@ -17,15 +17,16 @@ import { FacturesEspace } from '@/components/FacturesEspace';
 import { AbonnementNumeroOffre } from '@/components/AbonnementNumeroOffre';
 import { PacksContactsPro } from '@/components/PacksContactsPro';
 import { SoloOffre } from '@/components/SoloOffre';
+import { EssaiOffre } from '@/components/EssaiOffre';
 import type { Session } from '@/lib/session';
 import { useT } from '@/lib/i18n';
 import { oublierOffre, relireOffre, useOffre } from '@/lib/use-offre';
-import { changerSieges, payerPro, portailPro, rendreNumero } from '@/lib/api/offre';
+import { changerSieges, demarrerEssai, payerPro, portailPro, rendreNumero } from '@/lib/api/offre';
 import { ApiError, erreurDeChargement } from '@/lib/http';
 import { CLE_SUITE, SUITE_DEMARRER, suiteApresPro } from '@/lib/demarrer';
 import { fmtNum } from '@/lib/format';
 import {
-  FONCTIONS_OFFRE, NOMS_OFFRES, libelleFonction, nomDeLOffre, offreQuiOuvre,
+  FONCTIONS_OFFRE, NOMS_OFFRES, essaiEnCours, essaiOffert, libelleFonction, nomDeLOffre, offreQuiOuvre,
   type FonctionOffre, type LimitesOffre, type NomOffre, type VueOffre,
 } from '@/lib/offre';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
@@ -157,7 +158,7 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
   const t = useT();
   const [demandee] = useState(fonctionDemandee);
   const [retourSolo] = useState(retourDuSolo);
-  const [paiement, setPaiement] = useState<'mois' | 'an' | 'portail' | null>(null);
+  const [paiement, setPaiement] = useState<'mois' | 'an' | 'portail' | 'essai' | null>(null);
   const [erreurPaiement, setErreurPaiement] = useState<string | null>(null);
   const [proIndisponible, setProIndisponible] = useState(false);
   /** Le choix « rendre le numéro » fait sur cette page (lot 6, B2b) : `null` = celui de la vue. */
@@ -207,6 +208,20 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
       setErreurRendre(erreurDeChargement(err, t));
     } finally {
       setRendreEnCours(false);
+    }
+  }
+
+  /** L'essai gratuit sans carte de la formule Pro (2026-12-17) : un appel, puis l'offre relue ; rien chez Stripe. */
+  async function essayerPro(): Promise<void> {
+    setPaiement('essai');
+    setErreurPaiement(null);
+    try {
+      await demarrerEssai(session.tenantId, 'pro');
+      await relireOffre(session.tenantId);
+    } catch (err) {
+      setErreurPaiement(erreurDeChargement(err, t));
+    } finally {
+      setPaiement(null);
     }
   }
 
@@ -300,6 +315,9 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
   const proVivant = abonnement !== null && abonnement.statut !== 'termine';
   /** Le Pro est en essai : le numéro fourni s'y paie à part (lot 2 du 2026-11-17), sa carte reste donc visible. */
   const enEssai = proVivant && Boolean(vue.essai?.finLe) && new Date(vue.essai?.finLe ?? 0).getTime() > Date.now();
+  /** L'essai sans carte (2026-12-17) : offert à cet espace par une API qui sait l'ouvrir, ou en cours. */
+  const essaiPropose = essaiOffert(vue);
+  const essaiCourt = essaiEnCours(vue) !== null;
 
   return (
     <div className="space-y-6">
@@ -327,6 +345,9 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
           </p>
         )}
       </div>
+
+      {/* L'essai sans carte qui court : sa fin, et où payer pour garder la formule (le bandeau y mène, `#payer`). */}
+      <EssaiOffre tenantId={session.tenantId} vue={vue} />
 
       {proVivant && carteAbonnement}
 
@@ -383,7 +404,20 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
                 : t('L’Entreprise ajoute l’analyse des conversations, les publicités et les chaînes WhatsApp, le RCS, les connecteurs CRM, le Performance Lab et une équipe à votre mesure, sur devis.',
                   'Enterprise adds conversation analysis, WhatsApp ads and channels, RCS, CRM connectors, the Performance Lab and a team sized for you, on quote.')}
           </p>
-          {suivante === 'pro' && retour === 'recu' ? null : suivante === 'pro' && vue.prixPro && !proIndisponible ? (
+          {suivante === 'pro' && retour === 'recu' ? null : suivante === 'pro' && vue.prixPro && !proIndisponible && essaiPropose ? (
+            // L'essai sans carte remplace le paiement (2026-12-17) : le serveur ouvrirait l'essai de toute façon.
+            <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Bouton onClick={() => void essayerPro()} enCours={paiement === 'essai'} disabled={paiement !== null} data-testid="offre-essayer-pro">
+                {t(`Essayer Pro ${vue.essai?.jours ?? 14} jours`, `Try Pro for ${vue.essai?.jours ?? 14} days`)}
+              </Bouton>
+            </div>
+            <p className="w-full text-sm text-ink-700" data-testid="offre-essai">
+              {t(`Essai gratuit de ${vue.essai?.jours ?? 14} jours, sans carte : rien à payer, aucune page de paiement. À la fin de l’essai, sans paiement, votre espace repasse en formule Free.`,
+                `${vue.essai?.jours ?? 14}-day free trial, no card needed: nothing to pay, no payment page. When the trial ends, without payment, your workspace goes back to the Free plan.`)}
+            </p>
+            </>
+          ) : suivante === 'pro' && vue.prixPro && !proIndisponible ? (
             // Le Pro se paie sur la page de Stripe (lot 6, B1) ; le webhook signé, et lui seul, ouvre les fonctions.
             <>
             <div className="flex flex-wrap items-center gap-2">
@@ -494,10 +528,11 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
       })()}
 
       {/* Les packs de 1 000 contacts du Pro (2026-11-24) et du Business (2026-11-26) : rien ailleurs, ni sur une API plus ancienne. */}
-      <PacksContactsPro tenantId={session.tenantId} vue={vue} />
+      {/* Pas pendant un essai sans carte : un pack s'ajoute à un abonnement Pro, que l'essai n'a pas (le serveur le refuse). */}
+      {!essaiCourt && <PacksContactsPro tenantId={session.tenantId} vue={vue} />}
 
       {/* L'ancien bloc, pour une API qui ne rend pas encore l'abonnement (la console part avant l'API). */}
-      {vue.offre === 'pro' && abonnement === null && (
+      {vue.offre === 'pro' && abonnement === null && !essaiCourt && (
         <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-abonnement">
           {vue.essai?.finLe && (
             <p className="w-full text-sm text-ink-700" data-testid="offre-essai-fin">

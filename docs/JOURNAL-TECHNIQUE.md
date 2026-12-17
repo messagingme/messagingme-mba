@@ -101,6 +101,14 @@ coupant au passage dans WhatsApp Business. yn00xf : trois ouvertures sur des pag
 - **Les preuves** : le banc PGlite (la 0363 et toutes les migrations jouées, 55 puis 12 tests d'intégration), quatre
   mutations du SQL qui font chacune échouer son test, restaurées à l'empreinte ; les tests unitaires vus rouges avant le
   code.
+- **La relecture indépendante** (aucun rouge bloquant) : la route de l'essai ignorait la filière application, que le
+  paiement refusait ; corrigé dans le lot (`refusFiliereApplication`, le même refus pour les deux, test vu dans les deux
+  sens). Ses jaunes sont au backlog, dont la ligne de crédit prise pendant un essai, que rien ne résilie seule.
+- **Le lot B (la console)**, poussé avec le lot A et AVANT le déploiement de l'API : la console lit dans la vue si l'API
+  sait ouvrir l'essai (`joursSolo`), et garde sinon ses boutons d'avant. Ce que la lecture de l'ancienne console a
+  montré, et qui a fixé cet ordre : sur la nouvelle API, sa page Offre aurait dit à un espace en essai « sans résiliation,
+  le premier paiement a lieu ce jour-là » avec un bouton de portail, et « Passer en Pro maintenant » d'un Solo en essai
+  aurait répondu « C'est fait » sans rien faire. Sept e2e vus rouges sur l'ancien build, puis verts.
 
 ## 2026-12-17 : le tunnel du numéro accompagné, suivi du lot 1 (moins de texte, l'historique qui reste)
 

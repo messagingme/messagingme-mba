@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { TitrePage, IntroPage } from '@/components/TitrePage';
 import { ParcoursNumero, BoutonPortail } from '@/components/ParcoursNumero';
@@ -14,8 +15,8 @@ import { useT } from '@/lib/i18n';
 import { getAccountStatus, type AccountStatusResponse } from '@/lib/api';
 import { apiDeLaSession } from '@/lib/api/connexion-numero';
 import { CLE_FORMULE, CLE_SUITE, enSuiteDeDemarrage, SUITE_DEMARRER } from '@/lib/demarrer';
-import { useOffre } from '@/lib/use-offre';
-import { nomDeLOffre } from '@/lib/offre';
+import { relireOffre, useOffre } from '@/lib/use-offre';
+import { essaiEnCours, jourDeFin, nomDeLOffre } from '@/lib/offre';
 import { oublierTunnel } from '@/lib/tunnel-garde';
 
 /**
@@ -85,6 +86,18 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
     } catch { /* mémoire indisponible : la question revient */ }
   }, [tenantId]);
   const [choisirFormule, setChoisirFormule] = useState(false);
+  /**
+   * L'essai sans carte ouvert d'ici (2026-12-17) : sa formule et sa fin, dites tout de suite par l'étape 1, pendant que
+   * l'offre se relit. L'onglet rechargé, elles viennent de l'offre elle-même (`essaiEnCours`) : rien n'est gardé.
+   */
+  const router = useRouter();
+  const [essaiOuvert, setEssaiOuvert] = useState<{ formule: 'pro' | 'solo'; finLe: string } | null>(null);
+  const surEssai = (formule: 'pro' | 'solo', finLe: string) => {
+    setEssaiOuvert({ formule, finLe });
+    setChoisirFormule(false);
+    void relireOffre(tenantId);
+  };
+  const essai = essaiOuvert ?? essaiEnCours(vue);
   const choisirFree = () => {
     try { window.sessionStorage.setItem(CLE_FORMULE, `${tenantId}:free`); } catch { /* idem */ }
     setFormuleGardee('free');
@@ -104,12 +117,18 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
    * L'étape 1 du tunnel, faite : la formule. Au retour de Stripe, le Pro est dit même si l'offre se lit encore Free le
    * temps du webhook ; elle remplace le bandeau « Votre formule Pro est souscrite » (Julien, 2026-11-17).
    */
-  const offreDite = proRetour === 'recu' || formuleGardee === 'pro' ? 'pro' : vue?.offre;
-  const formule = offreDite === undefined ? null : offreDite === 'free'
-    ? t('Formule Free choisie', 'Free plan chosen')
-    : t(`Formule ${nomDeLOffre(offreDite, t)} souscrite`, `${nomDeLOffre(offreDite, t)} plan subscribed`);
+  const offreDite = essai ? essai.formule : proRetour === 'recu' || formuleGardee === 'pro' ? 'pro' : vue?.offre;
+  const formule = offreDite === undefined ? null
+    // Un essai sans carte : rien n'est souscrit, l'étape dit l'essai et sa fin.
+    : essai ? t(`Formule ${nomDeLOffre(essai.formule, t)}, essai gratuit jusqu’au ${jourDeFin(essai.finLe, 'fr')}`,
+      `${nomDeLOffre(essai.formule, t)} plan, free trial until ${jourDeFin(essai.finLe, 'en')}`)
+      : offreDite === 'free'
+        ? t('Formule Free choisie', 'Free plan chosen')
+        : t(`Formule ${nomDeLOffre(offreDite, t)} souscrite`, `${nomDeLOffre(offreDite, t)} plan subscribed`);
   const formuleAChoisir = (tunnel || choisirFormule) && isAdmin && compte !== null && !connecte && vue !== undefined && vue !== null
-    && vue.offre === 'free' && proRetour !== 'recu' && formuleGardee === null;
+    && vue.offre === 'free' && proRetour !== 'recu' && formuleGardee === null && essaiOuvert === null;
+  // Pendant un essai, « Changer de formule » mène à la page Offre : la formule s'y paie, ou s'y change.
+  const surChangerFormule = offreDite === 'free' ? changerFormule : essai ? () => router.push('/offre') : undefined;
   // Le temps de lire le compte et l'offre, rien : ni la question, ni « Qui paie vos messages à Meta ? » qu'elle précède.
   const formuleEnLecture = tunnel && isAdmin && !connecte && ((compte === null && !compteIllisible) || vue === undefined);
   /** Après une connexion, par la carte chez Meta comme par la ligne du partenaire : ses avertissements, puis le compte relu. */
@@ -192,11 +211,11 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
       ) : !isAdmin ? (
         <p className="mt-6 text-sm text-ink-500">{t('Réservé aux admins de l’espace.', 'Workspace admins only.')}</p>
       ) : formuleEnLecture ? null : formuleAChoisir && vue ? (
-        <ChoixOffre tenantId={tenantId} vue={vue} surFree={choisirFree} />
+        <ChoixOffre tenantId={tenantId} vue={vue} surFree={choisirFree} surEssai={surEssai} />
       ) : (
         <QuiRegleMeta
           tenantId={tenantId} admin lieu="connecter" formule={formule} api={api} surConnexion={apresConnexion} occupe={fenetreCarte}
-          formuleFree={offreDite === 'free'} surChangerFormule={offreDite === 'free' ? changerFormule : undefined}
+          formuleFree={offreDite === 'free'} surChangerFormule={surChangerFormule}
         >
           {parcours}
         </QuiRegleMeta>

@@ -5,9 +5,9 @@ import { Bouton } from '@/components/Bouton';
 import { useConfirmation } from '@/components/Confirmation';
 import { useT } from '@/lib/i18n';
 import { relireOffre } from '@/lib/use-offre';
-import { payerPro } from '@/lib/api/offre';
+import { demarrerEssai, payerPro } from '@/lib/api/offre';
 import { erreurDeChargement } from '@/lib/http';
-import type { VueOffre } from '@/lib/offre';
+import { essaiOffert, type VueOffre } from '@/lib/offre';
 
 /** Un prix en euros, sans centimes quand il n'en a pas (« 15 € », « 150 € »). */
 const euros = (centimes: number): string => `${(centimes / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
@@ -17,7 +17,8 @@ const dateLongue = (iso: string, locale: 'fr' | 'en'): string =>
 /**
  * LA FORMULE SOLO SUR LA PAGE OFFRE (spec du 2026-12-16, lot 2). Rien ne s'affiche tant que le Solo n'est pas en vente :
  * `prixSolo` et la colonne `solo` de la grille ne viennent du serveur qu'avec ses prix Stripe posés.
- * - une Free : le Solo à côté du Pro, payé sur la page de Stripe ;
+ * - une Free : le Solo à côté du Pro, payé sur la page de Stripe ; avec l'essai sans carte (2026-12-17), « Essayer Solo
+ *   7 jours » à la place, d'un appel, et l'essai qui court se dit et se paie dans `EssaiOffre` ;
  * - un Solo : « Passer en Pro maintenant », au prorata, confirmé ;
  * - un Pro : « Passer en Solo à l'échéance », confirmé (ce qu'il perd, et quand). La descente programmée se dit dans la
  *   carte de l'abonnement (`AbonnementPro`), dont « Garder le Pro » annule la résiliation, et la descente avec elle.
@@ -50,6 +51,12 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
   const payerSolo = (periodicite: 'mois' | 'an') => geste(periodicite, async () => {
     const r = await payerPro(tenantId, periodicite, 'solo');
     window.location.assign(r.url);
+  });
+
+  /** L'essai gratuit sans carte du Solo (2026-12-17) : un appel, puis l'offre relue ; rien chez Stripe. */
+  const essayerSolo = () => geste('essai', async () => {
+    await demarrerEssai(tenantId, 'solo');
+    await relireOffre(tenantId);
   });
 
   /** Le Solo monte au Pro : la différence au prorata, sur la carte de l'abonnement. */
@@ -98,6 +105,22 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
   const a = vue.abonnement;
   const erreurBloc = erreur && <p className="w-full text-sm text-danger" data-testid="offre-solo-erreur">{erreur}</p>;
 
+  if (vue.offre === 'free' && essaiOffert(vue)) {
+    const jours = vue.essai?.joursSolo ?? 7;
+    return (
+      <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-solo">
+        <p className="min-w-0 flex-1 text-sm text-ink-500">
+          {t(`La formule Solo ouvre la console (l’Inbox, les scénarios, les statistiques) pour un seul utilisateur${contactsSolo !== null ? `, jusqu’à ${contactsSolo.toLocaleString('fr-FR')} contacts` : ''}. Essai gratuit de ${jours} jours, sans carte.`,
+            `Solo unlocks the console (the Inbox, scenarios, statistics) for a single user${contactsSolo !== null ? `, up to ${contactsSolo.toLocaleString('en-GB')} contacts` : ''}. ${jours}-day free trial, no card needed.`)}
+        </p>
+        <Bouton onClick={() => void essayerSolo()} enCours={enCours === 'essai'} disabled={enCours !== null} data-testid="offre-solo-essayer">
+          {t(`Essayer Solo ${jours} jours`, `Try Solo for ${jours} days`)}
+        </Bouton>
+        {erreurBloc}
+      </section>
+    );
+  }
+
   if (vue.offre === 'free') {
     return (
       <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-solo">
@@ -118,7 +141,8 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
     );
   }
 
-  if (vue.offre === 'solo') {
+  // Un Solo payé monte au Pro au prorata de SON abonnement ; un Solo en essai sans carte n'en a pas (`EssaiOffre`).
+  if (vue.offre === 'solo' && a) {
     return (
       <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-solo-montee">
         <p className="min-w-0 flex-1 text-sm text-ink-500">

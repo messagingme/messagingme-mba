@@ -297,6 +297,27 @@ function lireEssai(v: unknown): VueOffre['essai'] {
   return { jours: v.jours, possible: v.possible, finLe: v.finLe, ...(entier(v.joursSolo) ? { joursSolo: v.joursSolo } : {}), formule };
 }
 
+/**
+ * L'ESSAI GRATUIT SANS CARTE (2026-12-17), lu dans la vue. `essaiOffert` : l'espace y a droit ET l'API sait l'ouvrir
+ * (elle porte `joursSolo`) ; sur une API d'avant, l'essai du Pro passe encore par la page de Stripe et la console garde
+ * ses boutons d'avant. `essaiEnCours` : l'essai sans carte qui court, sa formule et sa fin ; un essai ouvert chez Stripe
+ * avant cette date a une fin sans formule, et garde sa carte d'abonnement.
+ */
+export function essaiOffert(vue: VueOffre | null | undefined): boolean {
+  return vue?.essai?.possible === true && vue.essai.joursSolo !== undefined;
+}
+
+export function essaiEnCours(vue: VueOffre | null | undefined, maintenant = Date.now()): { formule: 'solo' | 'pro'; finLe: string } | null {
+  const e = vue?.essai;
+  if (!e || !e.formule || !e.finLe || !(Date.parse(e.finLe) > maintenant)) return null;
+  return { formule: e.formule, finLe: e.finLe };
+}
+
+/** Le jour d'une fin d'essai, en clair et sans l'année (un essai dure deux semaines au plus) : « 31 décembre ». */
+export function jourDeFin(iso: string, locale: 'fr' | 'en'): string {
+  return new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' });
+}
+
 /** Une suite absente ou illisible ne rend pas la vue illisible : il n'y a rien à annoncer. */
 function lireSuiteDuNumero(v: unknown): VueOffre['suiteDuNumero'] {
   if (!estObjet(v) || typeof v.rendreNumero !== 'boolean') return null;

@@ -18,6 +18,7 @@ import { GuideCompagnon } from './GuideCompagnon';
 import { BIENVENUE_EVENT, VISITE_EVENT } from '@/lib/accueil-console';
 import { GUIDE_EVENT } from '@/lib/guide/parcours';
 import { BandeauAbonnement } from './BandeauAbonnement';
+import { BandeauEssai } from './BandeauEssai';
 import { BandeauLigneCredit } from './BandeauLigneCredit';
 import { EncartOffre } from './EncartOffre';
 import { Icone } from './Icone';
@@ -867,6 +868,8 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
         {/* L'abonnement du numéro fourni (lot 4) : en retard, suspendu ou fin prévue, sur toutes les pages, pour tous les
             membres (la suspension coupe aussi les réponses de l'Inbox). */}
         <BandeauAbonnement tenantId={session.tenantId} admin={session.role === 'admin'} />
+        {/* L'essai gratuit sans carte (2026-12-17) : sa fin et où payer, sur toutes les pages, l'offre déjà lue. */}
+        <BandeauEssai vue={vueOffre} admin={session.role === 'admin'} />
         {/* La conversion (Crédit WhatsApp, lot C) : un administrateur d'un Pro ou d'un Business qui a l'onglet Crédit
             WhatsApp (l'option en vente, ou une ligne), l'offre déjà lue : hors vente, aucune lecture de plus (jaune 8). */}
         {session.role === 'admin' && (vueOffre?.offre === 'pro' || vueOffre?.offre === 'business') && vueOffre.ongletCreditWhatsapp
