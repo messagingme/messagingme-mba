@@ -85,7 +85,7 @@ describe('la page Boutiques Shopify', () => {
       const adresse = langue === 'fr' ? boutiques[0]!.fr.adresse : boutiques[0]!.en.adresse;
       expect(demarrer, langue).toEqual(['#numero', `${adresse}?offre=free#numero`, `${adresse}?offre=pro#numero`, '#numero']);
       // `site.js` ne choisit une offre du tunnel que parmi celles-ci.
-      expect(js).toContain('(free|pro|business|entreprise)');
+      expect(js).toContain('(free|solo|pro|business|entreprise)');
       const demo = [...h.matchAll(/<a class="bouton bouton-trait" href="([^"]+)">([^<]+)<\/a>/g)].filter((m) => m[2] === t.demo).map((m) => m[1]);
       expect(demo, langue).toEqual(Array(3).fill(`${langue === 'en' ? '/en' : ''}/contact/?demo=shopify#formulaire`));
       expect(texte(t.demo), langue).toMatch(/15/);

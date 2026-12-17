@@ -87,7 +87,8 @@ describe('le tunnel du numéro WhatsApp', () => {
         // Grisée pour toutes les formules qui y mènent (Free et Pro), ou pour la Free seulement quand elle mène ailleurs
         // en Pro (la ligne de crédit depuis Claude, plan 2026-11-13).
         for (const r of q.reponses.filter((x) => x.grisee)) {
-          expect(Object.keys(r.grisee!).sort(), `${langue} : ${id}`).toEqual(r.vers ? ['free'] : ['free', 'pro']);
+          // Le Solo n'a pas la ligne de crédit, comme la Free (spec Solo, décision du 2026-12-16).
+          expect(Object.keys(r.grisee!).sort(), `${langue} : ${id}`).toEqual(r.vers ? ['free', 'solo'] : ['free', 'pro']);
         }
         for (const r of q.reponses) if (r.vers) parcourir(r.vers, [...chemin, id]);
       };
@@ -112,12 +113,12 @@ describe('le tunnel du numéro WhatsApp', () => {
       // console finit sur son issue et Claude Code rejoint la question du paiement. Business et Entreprise mènent à la
       // démo et au contact, jamais aux questions du numéro (Julien, 2026-10-30).
       expect(q('offre').reponses.filter((r) => r.vers).map((r) => `${r.offre}>${r.vers}`), langue)
-        .toEqual(['free>compte', 'pro>pilote', 'business>echange', 'entreprise>echange']);
+        .toEqual(['free>compte', 'solo>pilote', 'pro>pilote', 'business>echange', 'entreprise>echange']);
       expect(q('pilote').reponses.map((r) => r.vers), langue).toEqual(['console', 'paiement']);
       // Qui paie Meta (2026-11-06) : la carte chez Meta mène au compte Meta Business ; la ligne de crédit, grisée en Free,
       // mène en Pro au numéro (plan 2026-11-13) : le sien ou le nôtre, chacun à son issue.
       expect(q('paiement').reponses.map((r) => r.vers), langue).toEqual(['compte', 'numero-ligne']);
-      expect(q('paiement').reponses[1]!.grisee, langue).toEqual({ free: expect.any(String) });
+      expect(q('paiement').reponses[1]!.grisee, langue).toEqual({ free: expect.any(String), solo: expect.any(String) });
       expect(q('numero-ligne').reponses.map((r) => r.vers), langue).toEqual(['ligne-mien', 'ligne-fourni']);
       // Les trois réponses mènent à l'application (Julien, 2026-12-17) ; « Je ne sais pas » dit où vérifier.
       expect(q('compte').reponses.map((r) => r.vers), langue).toEqual(['application', 'application', 'application']);
@@ -263,8 +264,8 @@ describe('le tunnel du numéro WhatsApp', () => {
   it('🔴 la carte Pro dit son essai sous son prix, le titre aligné sur les autres (2026-11-13)', () => {
     for (const [langue, essai] of [['fr', /^14&nbsp;jours d’essai gratuit$/], ['en', /^14-day free trial$/]] as const) {
       const cartes = TEXTES_TUNNEL[langue].questions.find((x) => x.id === 'offre')!.voies!;
-      expect(cartes.map((c) => Boolean(c.badge)), langue).toEqual([false, true, false, false]);
-      expect(cartes[1]!.badge, langue).toMatch(essai);
+      expect(cartes.map((c) => Boolean(c.badge)), langue).toEqual([false, false, true, false, false]);
+      expect(cartes[2]!.badge, langue).toMatch(essai);
     }
     for (const p of PAGES) {
       const html = lire(fichierDe(p.adresse));
@@ -413,7 +414,7 @@ describe('le tunnel du numéro WhatsApp', () => {
     expect(lire('site.js')).toContain("b.getAttribute('data-sauf')");
     // La formule choisie ne laisse dans une issue que son titre et sa demande : la règle qui masque l'autre offre, que le
     // bloc d'étapes unique suppose (jaune 7 des lots 3b et 3c).
-    expect(lire('site.css')).toContain('.js .bt-guide[data-offre="free"] .bt-chemin [data-offre="pro"],.js .bt-guide[data-offre="pro"] .bt-chemin [data-offre="free"]{display:none}');
+    expect(lire('site.css')).toContain('.js .bt-guide[data-offre="free"] .bt-chemin :is([data-offre="pro"],[data-offre="solo"]),.js .bt-guide[data-offre="pro"] .bt-chemin :is([data-offre="free"],[data-offre="solo"]),.js .bt-guide[data-offre="solo"] .bt-chemin :is([data-offre="free"],[data-offre="pro"]){display:none}');
   });
 
   it('🔴 chaque issue finit sur les boutons de chaque offre, et sa demande reprend l’offre, les réponses et la page d’origine', () => {
@@ -426,11 +427,14 @@ describe('le tunnel du numéro WhatsApp', () => {
         const article = html.match(new RegExp(`<article class="bt-chemin" data-chemin="${x.id}"[\\s\\S]*?</article>`))?.[0] ?? '';
         if (x.console) {
           // Le Pro par la console (lot 3c) : l'inscription qui mène à la souscription du Pro, et le pas-à-pas de la
-          // console ; ni demande à coller, ni bloc par offre.
+          // console ; pas de demande à coller. Le Solo (2026-12-17) : l'inscription sans formule, la console la fait
+          // choisir. Un bloc par offre, chacun marqué.
+          expect(article, `${p.adresse} : ${x.id}`).toContain(`<div class="bt-appels" data-offre="pro">`);
           expect(article, `${p.adresse} : ${x.id}`).toContain(`href="https://console.messagingme.app/signup?offre=pro${p.langue === 'en' ? '&amp;lang=en' : ''}"`);
+          expect(article, `${p.adresse} : ${x.id}`).toContain(`<div class="bt-appels" data-offre="solo">`);
+          expect(article, `${p.adresse} : ${x.id}`).toContain(`href="https://console.messagingme.app/signup${p.langue === 'en' ? '?lang=en' : ''}"`);
           expect(article, `${p.adresse} : ${x.id}`).toContain(`href="${x.pasAPas}"`);
           expect(article, `${p.adresse} : ${x.id}`).not.toContain('data-copier');
-          expect(article, `${p.adresse} : ${x.id}`).not.toContain('data-offre=');
           expect(existsSync(join(process.cwd(), 'site', x.pasAPas, 'index.html')), x.pasAPas).toBe(true);
           continue;
         }
@@ -576,7 +580,7 @@ describe('le tunnel du numéro WhatsApp', () => {
     expect(lire('index.html').match(/<section class="cadre une">[\s\S]*?<div class="scene-cadre">/)?.[0]).toContain(`href="${DEMARRER.fr}"`);
     expect(lire('en/index.html').match(/<section class="cadre une">[\s\S]*?<div class="scene-cadre">/)?.[0]).toContain(`href="${DEMARRER.en}"`);
     // `site.js` ne répond qu'à `?offre=free` ou `?offre=pro`, les valeurs que les réponses portent.
-    expect(lire('site.js')).toContain('offre=(free|pro|business|entreprise)');
+    expect(lire('site.js')).toContain('offre=(free|solo|pro|business|entreprise)');
   });
 });
 
@@ -613,10 +617,10 @@ describe('Business et Entreprise, et les mots du guide (Julien, 2026-10-30)', ()
       ['en', `€${PRIX_BUSINESS_HT_CENTIMES.mois / 100}`, 'Enterprise', 'On quote', '/en/contact/'],
     ] as const) {
       const offre = TEXTES_TUNNEL[langue].questions.find((x) => x.id === 'offre')!;
-      expect(offre.voies!.map((v) => v.titre), langue).toEqual(['Free', 'Pro', 'Business', entreprise]);
-      expect(offre.voies!.map((v) => v.plus.length + v.moins.length), langue).toEqual([0, 0, 0, 0]);
-      expect(offre.voies![2]!.prix, langue).toBe(business);
-      expect(offre.voies![3]!.prix, langue).toBe(devis);
+      expect(offre.voies!.map((v) => v.titre), langue).toEqual(['Free', 'Solo', 'Pro', 'Business', entreprise]);
+      expect(offre.voies!.map((v) => v.plus.length + v.moins.length), langue).toEqual([0, 0, 0, 0, 0]);
+      expect(offre.voies![3]!.prix, langue).toBe(business);
+      expect(offre.voies![4]!.prix, langue).toBe(devis);
       const echange = TEXTES_TUNNEL[langue].issues.find((x) => x.id === 'echange')!;
       expect(echange.contact, langue).toBe(true);
       for (const p of PAGES.filter((x) => x.langue === langue)) {

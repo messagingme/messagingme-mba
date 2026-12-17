@@ -62,7 +62,12 @@
   sert-il déjà dans WhatsApp ? » (libre : la fenêtre de Meta ; WhatsApp Business : on garde l'application ; WhatsApp :
   WhatsApp Business d'abord sur le même téléphone, puis on la garde), comme Claude le demande ; la ligne « Vous pouvez le
   garder » sous la fenêtre de Meta s'en va. Et le choix de la formule montre le **Solo** entre la Free et le Pro quand il
-  est en vente (son prix lu au serveur, payé sur la page de Stripe). La vitrine `/demarrer/` n'a pas encore le Solo.
+  est en vente (payé sur la page de Stripe). Puis la vitrine aussi (Julien : « pour que ça marche dans Claude Code ») :
+  le Solo entre la Free et le Pro dans le tunnel de `/demarrer/` et ses pages sœurs, en trois langues, le chemin du Pro
+  (la console, ou la demande à coller « avec la formule Solo », que la skill traduit en `subscribe_pro` avec
+  `formule: "solo"`), le numéro payé à part, sans ligne de crédit ; `OffreTunnel` gagne `solo`, et `site.css` ses règles.
+  Enfin le choix de la formule de la console passe en carrousel, et la Free choisie devient l'étape 1 par une transition
+  de vue du navigateur (`startViewTransition`, le même `view-transition-name` sur la carte et l'étape).
 - **Reste** : l'essai réel de Julien ; les lots 3 et 4.
 
 - **Ce qui part** : sur « Connecter WhatsApp », « Pourquoi un moyen de paiement ? » ouvre une fenêtre : les trois

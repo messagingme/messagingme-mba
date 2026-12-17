@@ -133,9 +133,11 @@ Never pick a way on a guess, and never offer another one.
 1. **The plan: Free or Pro?** `get_setup_state` gives it (`offre`). Free is driven entirely from here, with no
    console; Pro adds the console (the team Inbox, campaigns, dashboards) and includes a number we provide (during the
    Pro trial, that number is paid, 3.50 EUR excl. tax, then deducted from the first Pro plan invoice, and not refunded
-   without the Pro plan at the end of the trial). Ask only if
+   without the Pro plan at the end of the trial). Solo is the Pro console for a single user, its number paid apart like
+   on Free and with no credit line (`get_plan` gives its price; it exists only when on sale). Ask only if
    the user has not said and the workspace is on Free. If they want Pro, `subscribe_pro` returns its payment link
-   (paying is their gesture); then go on.
+   (paying is their gesture); for Solo, the same tool with `formule: "solo"` (a request from the website says "Solo
+   plan"). Then go on; on Solo, the credit line is not offered: only the card at Meta.
 2. **"How do you want to pay for your Meta messages?"** Meta bills each template they send. On Free, skip this
    question, as the console does: Free has only the card at Meta. Go to question 3, and once the number is connected,
    say what is left: "What is left to do to send messages through the API: add a payment method" (the page

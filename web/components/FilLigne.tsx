@@ -29,8 +29,10 @@ type Statut = StatutEtape;
  * Le fil de la ligne de crédit s'en sert, et Connecter WhatsApp pour la voie de la carte chez Meta (Julien, 2026-11-17 :
  * « il faut que l'on voie les étapes une par une dans le tunnel »).
  */
-export function EtapeTunnel({ testid, numero, statut, titre, detail, children }: {
+export function EtapeTunnel({ testid, numero, statut, titre, detail, children, nomTransition }: {
   testid: string;
+  /** Le nom de transition de vue d'un élément qui devient cette étape (la carte de la formule choisie, `ChoixOffre`). */
+  nomTransition?: string;
   numero: number;
   statut: StatutEtape;
   titre: ReactNode;
@@ -42,6 +44,7 @@ export function EtapeTunnel({ testid, numero, statut, titre, detail, children }:
     <li
       data-testid={testid}
       data-statut={statut}
+      style={nomTransition ? { viewTransitionName: nomTransition } : undefined}
       className={`rounded-carte p-4 ${statut === 'fait' ? 'border border-succes-200 bg-succes-50' : statut === 'en_cours' ? 'border-2 border-brand-500 bg-white' : 'border border-ink-200 bg-white'}`}
     >
       <div className="flex items-center gap-3">

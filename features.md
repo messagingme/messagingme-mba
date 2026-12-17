@@ -564,8 +564,11 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   l'accueil. Son premier écran pose d'abord **la formule** (2026-11-10) : les quatre cartes de la vitrine, aux mêmes
   mots ; Free continue, « Essayer Pro 14 jours » ouvre la page de Stripe (mensuelle, avec l'essai) puis ramène au
   numéro, l'essai commencé dit, et Business et Entreprise mènent au formulaire de contact, leur sujet prérempli. Le
-  **Solo** (2026-12-17) s'y ajoute entre la Free et le Pro quand il est en vente, son prix lu au serveur, « Passer en
-  Solo » ouvrant la page de Stripe (la vitrine `/demarrer/` ne l'a pas encore). Puis
+  **Solo** (2026-12-17) s'y ajoute entre la Free et le Pro quand il est en vente, « Passer en Solo » ouvrant la page de
+  Stripe ; la vitrine `/demarrer/` le propose aussi, son chemin celui du Pro (la console, ou Claude Code qui le souscrit),
+  son numéro payé à part comme en Free, sans ligne de crédit. Les cartes sont **en carrousel** : Free, Solo et Pro dans
+  le cadre, Business et Entreprise à droite, au défilement ; Free choisie, les autres cartes s'effacent, la sienne glisse
+  au milieu, passe au vert et devient « Étape 1 : Formule Free choisie », « Changer de formule » dessous. Puis
   la page du numéro WhatsApp (le sien ou un numéro fourni, avec « Plus tard » pour la sauter), puis la
   **page finale `/demarrer`**, qui donne tout pour vivre dans Claude Code : le numéro (affiché, ou « Connecter mon
   numéro »), les **deux commandes qui installent le plugin Claude Code** (sans clé : la connexion à l'espace se valide

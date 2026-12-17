@@ -30,6 +30,7 @@ import { useOffre } from '@/lib/use-offre';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { annoncerEtape, etapeDeLaLigne, etapeDuPaiement, texteAffiche } from '@/lib/tunnel-annonce';
 import { garderTunnel, lireTunnel } from '@/lib/tunnel-garde';
+import { NOM_TRANSITION } from '@/components/ChoixOffre';
 
 /** Après un retour de Stripe : combien de fois, et tous les combien, on relit l'état. */
 const RELECTURES = 15;
@@ -557,7 +558,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
       <ol className="mt-6" data-testid={TESTID_CSM.tunnelNumero}>
         {formule && (
           <>
-            <EtapeTunnel testid="tunnel-formule" numero={1} statut="fait" titre={formule}>
+            <EtapeTunnel testid="tunnel-formule" numero={1} statut="fait" titre={formule} nomTransition={NOM_TRANSITION}>
               {surChangerFormule && (
                 <Bouton type="button" variante="discret" taille="petite" disabled={fenetreOuverte} onClick={surChangerFormule} data-testid="changer-formule">
                   {t('Changer de formule', 'Change plan')}

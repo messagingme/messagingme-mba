@@ -17,7 +17,7 @@
 // (`PRIX_NUMERO_AFFICHE_HT_CENTIMES`, gardé égal par `tests/vitrine-tunnel.test.ts`).
 // Les textes sont du HTML écrit par nous (`&nbsp;` compris) ; le français reçoit ses espaces insécables à l'assemblage.
 
-import { DROITS, ESSAI_PRO_JOURS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES } from '../../src/offres/offres';
+import { DROITS, ESSAI_PRO_JOURS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES } from '../../src/offres/offres';
 import { PRIX_OPTION_WA_HT_CENTIMES } from '../../src/stripe/option-credit-whatsapp';
 import { AIDE_COMPTE_META_BUSINESS, AIDE_PAYER_META } from '../../web/lib/partage/aide-connexion';
 import { ETAPES_NUMERO_FOURNI } from '../../web/lib/partage/etapes-numero-fourni';
@@ -68,7 +68,7 @@ export const limite = (offre: 'base' | 'pro', nom: 'contacts' | 'envoisModelesMo
   return v;
 };
 /** Une phrase du numéro qui ne dépend pas de l'offre. */
-const memes = (p: string): Readonly<Record<OffreTunnel, string>> => ({ free: p, pro: p });
+const memes = (p: string): Readonly<Record<OffreTunnel, string>> => ({ free: p, pro: p, solo: p });
 export const milliers = (n: number, langue: Langue): string =>
   (langue === 'fr' ? n.toLocaleString('fr-FR').replace(/\s/g, '&nbsp;') : n.toLocaleString('en-US'));
 /** L'icône de l'application WhatsApp Business (la bulle au « + »), à côté de la question qui la nomme. */
@@ -86,7 +86,9 @@ export const MAGASINS = {
 /** La page qui porte le tunnel : la demande à coller en dépend, jamais les questions. */
 export type Origine = 'generique' | 'shopify' | 'saas';
 /** Les formules qui se branchent depuis le tunnel ; Business et Entreprise se décident avec nous (Julien, 2026-10-30). */
-export type OffreTunnel = 'free' | 'pro';
+// Le Solo (Julien, 2026-12-17 : « pour que ça marche dans Claude Code ») : le chemin du Pro, le numéro payé à part comme
+// la Free, sans ligne de crédit.
+export type OffreTunnel = 'free' | 'pro' | 'solo';
 export type FormuleTunnel = OffreTunnel | 'business' | 'entreprise';
 /** Un lien externe, sous un mot du lexique ou dans une issue (les magasins d'applications, le compte Meta Business). */
 /**
@@ -143,13 +145,13 @@ export interface Voie {
 export type Issue = {
   readonly id: string; readonly situation: string; readonly titre: string; readonly textes: readonly string[];
   /** Des textes propres à la formule choisie plus haut (`data-pour`, la règle de `site.css`), 2026-11-13. */
-  readonly parOffre?: Readonly<Partial<Record<'business' | 'entreprise', readonly string[]>>>;
+  readonly parOffre?: Readonly<Partial<Record<'business' | 'entreprise' | 'pro' | 'solo', readonly string[]>>>;
   /**
    * Le prix du numéro fourni selon la formule choisie plus haut (Julien, 2026-11-17, lot 5 : « quand tu as choisi le Pro,
    * ne pas parler du Free »), placé après le texte de rang `apres` (`data-pour`, la règle de `site.css`). Sans formule
    * choisie (le guide du centre d'aide), aucun prix, comme sa fin.
    */
-  readonly prix?: { readonly apres: number; readonly free?: string; readonly pro: string };
+  readonly prix?: { readonly apres: number; readonly free?: string; readonly pro: string; readonly solo?: string };
   readonly autre?: { readonly question: string; readonly lien: string; readonly vers: string };
   readonly liens?: readonly Lien[];
 } & (
@@ -175,10 +177,12 @@ export interface TexteTunnel {
   readonly progression: string; readonly fin: string;
   /** Les mots des boutons de bout de tunnel : le titre de chaque offre, ses boutons, la demande et sa copie. */
   readonly appels: {
-    readonly free: string; readonly pro: string; readonly plugin: string; readonly github: string;
+    readonly free: string; readonly pro: string; readonly solo: string; readonly plugin: string; readonly github: string;
     /** Le titre de la demande en Pro : `lien` mène au pas-à-pas du plugin, dont les étapes sont dans le bloc Free, caché. */
     /** Le titre du bloc Pro au bout de l'arbre : le Pro par Claude Code ou Codex (lot 3c), avec les trois étapes. */
     readonly proAssistant: string;
+    /** Le même, en Solo. */
+    readonly soloAssistant: string;
     readonly copier: string; readonly copie: string;
     readonly compte: string; readonly pasAPas: string;
     /** La fin de Business et Entreprise : son titre, la démo et le contact. */
@@ -236,6 +240,7 @@ const fr = (): TexteTunnel => {
     // Le nom et le prix, rien d'autre (Julien, 2026-11-13 : « pas clair, pas vendeur ; on va éviter les textes qui
     // décrivent les options ») ; Free dit seulement ce qu'il faut pour s'en servir. Les prix sont ceux du code.
     { titre: 'Free', prix: '0&nbsp;€', unite: 'sans limite de durée', note: 'Besoin d’un IDE ou de {claude} / {codex}', plus: [], moins: [] },
+    { titre: 'Solo', prix: euros(PRIX_SOLO_HT_CENTIMES.mois, 'fr'), unite: 'par mois', note: 'Pour un seul utilisateur', plus: [], moins: [] },
     { titre: 'Pro', badge: `${ESSAI_PRO_JOURS}&nbsp;jours d’essai gratuit`, prix: euros(PRIX_PRO_HT_CENTIMES.mois, 'fr'), unite: 'par mois', plus: [], moins: [] },
     { titre: 'Business', prix: euros(PRIX_BUSINESS_HT_CENTIMES.mois, 'fr'), unite: 'par mois', plus: [], moins: [] },
     { titre: 'Entreprise', prix: 'Sur devis', plus: [], moins: [] },
@@ -275,7 +280,8 @@ const fr = (): TexteTunnel => {
   const numeroDeChezNous = 'Nous vous fournissons un numéro dédié : la fenêtre de Meta le relie à l’API officielle de WhatsApp, il envoie vos messages, et votre agent IA répond.';
   // Le prix du numéro fourni, selon la formule (lot 5) : la console dit les mêmes mots (`PRIX_NUMERO_FOURNI`).
   const prixEssai = `Pendant les ${ESSAI_PRO_JOURS}&nbsp;jours d’essai de la formule Pro, ce numéro se paie ${numero}, déduits de votre première facture de formule Pro (${euros(PRIX_PRO_HT_CENTIMES.mois, 'fr')} par mois, ou ${euros(PRIX_PRO_HT_CENTIMES.an, 'fr')} à l’année). Sans formule Pro au bout de l’essai, ces ${numero} ne vous sont pas remboursés.`;
-  const prixNumero = (apres: number): NonNullable<Issue['prix']> => ({ apres, free: `Ce numéro coûte ${numero} par mois en formule Free, et il est inclus en formule Pro.`, pro: prixEssai });
+  const prixSolo = `Ce numéro coûte ${numero} par mois en formule Solo, et il est inclus en formule Pro.`;
+  const prixNumero = (apres: number): NonNullable<Issue['prix']> => ({ apres, free: `Ce numéro coûte ${numero} par mois en formule Free, et il est inclus en formule Pro.`, pro: prixEssai, solo: prixSolo });
   const metaFacture = 'Meta facture vos messages, et les réponses au-delà d’une franchise mensuelle : un moyen de paiement s’ajoute chez Meta.';
   // L'application gardée (Julien, 2026-11-17, lot 3) : la suite commune du numéro fourni mis dans l'application et du
   // numéro à soi qu'on y installe.
@@ -347,6 +353,7 @@ const fr = (): TexteTunnel => {
         voies: offres,
         reponses: [
           { libelle: 'Free', vers: 'compte', offre: 'free' },
+          { libelle: 'Solo', vers: 'pilote', offre: 'solo' },
           { libelle: 'Pro', vers: 'pilote', offre: 'pro' },
           { libelle: 'Business', vers: 'echange', offre: 'business' },
           { libelle: 'Entreprise', vers: 'echange', offre: 'entreprise' },
@@ -365,7 +372,7 @@ const fr = (): TexteTunnel => {
         reponses: [
           { libelle: 'Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business', vers: 'compte' },
           // Depuis Claude en formule Pro (plan 2026-11-13) : l'option se prend par Claude, avant le lien ; la Free la voit grisée.
-          { libelle: 'Ligne de crédit', vers: 'numero-ligne', grisee: { free: 'Avec la formule Pro.' } },
+          { libelle: 'Ligne de crédit', vers: 'numero-ligne', grisee: { free: 'Avec la formule Pro.', solo: 'Avec la formule Pro.' } },
         ],
       },
       {
@@ -454,6 +461,7 @@ const fr = (): TexteTunnel => {
         prix: prixNumero(0),
         numero: {
           free: `Je choisis l’application WhatsApp Business : fournis-moi un numéro (${numero} par mois) que je mets dans l’application, installée d’abord s’il le faut, puis relie-la par Meta en la gardant, et s’il me manque un compte Meta Business, guide-moi pour le créer en chemin.`,
+          solo: `Je choisis l’application WhatsApp Business : fournis-moi un numéro (${numero} par mois) que je mets dans l’application, installée d’abord s’il le faut, puis relie-la par Meta en la gardant, et s’il me manque un compte Meta Business, guide-moi pour le créer en chemin.`,
           pro: 'Je choisis l’application WhatsApp Business : fournis-moi un numéro (inclus en formule Pro) que je mets dans l’application, installée d’abord s’il le faut, puis relie-la par Meta en la gardant, et s’il me manque un compte Meta Business, guide-moi pour le créer en chemin.',
         },
         pasAPas: '/aide/numero-fourni-par-messaging-me/',
@@ -480,6 +488,7 @@ const fr = (): TexteTunnel => {
         prix: prixNumero(0),
         numero: {
           free: `Par l’API, sans numéro à moi : fournis-m’en un (${numero} par mois), relie-le par Meta en numéro API, et guide-moi pour créer mon compte Meta Business en chemin.`,
+          solo: `Par l’API, sans numéro à moi : fournis-m’en un (${numero} par mois), relie-le par Meta en numéro API, et guide-moi pour créer mon compte Meta Business en chemin.`,
           pro: 'Par l’API, sans numéro à moi : fournis-m’en un (inclus en formule Pro), relie-le par Meta en numéro API, et guide-moi pour créer mon compte Meta Business en chemin.',
         },
         pasAPas: '/aide/numero-fourni-par-messaging-me/',
@@ -503,9 +512,12 @@ const fr = (): TexteTunnel => {
         id: 'console', situation: 'En formule Pro, depuis la console', titre: 'Créez votre espace : la console vous guide', console: true,
         textes: [
           'La console vous pose les mêmes questions, puis ouvre la fenêtre de Meta : votre numéro, ou un numéro fourni.',
-          `Une fois votre espace créé, choisissez le mensuel ou l’annuel : la page de Stripe ouvre vos ${ESSAI_PRO_JOURS}&nbsp;jours d’essai gratuit, la carte y est demandée, et rien n’est prélevé pour la formule avant la fin.`,
         ],
-        prix: { apres: 0, pro: prixEssai },
+        parOffre: {
+          pro: [`Une fois votre espace créé, choisissez le mensuel ou l’annuel : la page de Stripe ouvre vos ${ESSAI_PRO_JOURS}&nbsp;jours d’essai gratuit, la carte y est demandée, et rien n’est prélevé pour la formule avant la fin.`],
+          solo: [`Une fois votre espace créé, choisissez Solo à « Quelle formule voulez-vous ? » : la page de Stripe le fait payer, ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'fr')} par mois.`],
+        },
+        prix: { apres: 0, pro: prixEssai, solo: prixSolo },
         pasAPas: '/aide/connecter-mon-numero-whatsapp/',
       },
       {
@@ -533,6 +545,7 @@ const fr = (): TexteTunnel => {
       free: 'En formule Free, depuis votre assistant IA', pro: 'En formule Pro',
       plugin: 'L’installation pas à pas', github: 'Le dépôt GitHub',
       proAssistant: 'En formule Pro, depuis votre assistant IA',
+      solo: 'En formule Solo', soloAssistant: 'En formule Solo, depuis votre assistant IA',
       copier: 'Copier', copie: 'Copié',
       compte: 'Créer mon espace', pasAPas: 'Le pas-à-pas',
       equipe: 'Avec notre équipe', demo: 'Demander une démo', contacter: 'Nous contacter',
@@ -567,9 +580,9 @@ const fr = (): TexteTunnel => {
     },
     demande: {
       debut: {
-        generique: { free: 'Mets en service WhatsApp avec la formule Free de Messaging Me.', pro: 'Mets en service WhatsApp avec la formule Pro de Messaging Me.' },
-        shopify: { free: 'Branche ma boutique Shopify sur WhatsApp avec la formule Free de Messaging Me.', pro: 'Branche ma boutique Shopify sur WhatsApp avec la formule Pro de Messaging Me.' },
-        saas: { free: 'Branche WhatsApp à mon app avec la formule Free de Messaging Me.', pro: 'Branche WhatsApp à mon app avec la formule Pro de Messaging Me.' },
+        generique: { free: 'Mets en service WhatsApp avec la formule Free de Messaging Me.', pro: 'Mets en service WhatsApp avec la formule Pro de Messaging Me.', solo: 'Mets en service WhatsApp avec la formule Solo de Messaging Me.' },
+        shopify: { free: 'Branche ma boutique Shopify sur WhatsApp avec la formule Free de Messaging Me.', pro: 'Branche ma boutique Shopify sur WhatsApp avec la formule Pro de Messaging Me.', solo: 'Branche ma boutique Shopify sur WhatsApp avec la formule Solo de Messaging Me.' },
+        saas: { free: 'Branche WhatsApp à mon app avec la formule Free de Messaging Me.', pro: 'Branche WhatsApp à mon app avec la formule Pro de Messaging Me.', solo: 'Branche WhatsApp à mon app avec la formule Solo de Messaging Me.' },
       },
       fin: {
         generique: 'Puis crée mon agent IA à partir de mon site, pour qu’il réponde à mes clients.',
@@ -603,6 +616,7 @@ const en = (): TexteTunnel => {
   const numero = euros(PRIX_NUMERO_AFFICHE_HT_CENTIMES, 'en');
   const offres: readonly Voie[] = [
     { titre: 'Free', prix: '€0', unite: 'with no time limit', note: 'Needs an IDE or {claude} / {codex}', plus: [], moins: [] },
+    { titre: 'Solo', prix: euros(PRIX_SOLO_HT_CENTIMES.mois, 'en'), unite: 'a month', note: 'For a single user', plus: [], moins: [] },
     { titre: 'Pro', badge: `${ESSAI_PRO_JOURS}-day free trial`, prix: euros(PRIX_PRO_HT_CENTIMES.mois, 'en'), unite: 'a month', plus: [], moins: [] },
     { titre: 'Business', prix: euros(PRIX_BUSINESS_HT_CENTIMES.mois, 'en'), unite: 'a month', plus: [], moins: [] },
     { titre: 'Enterprise', prix: 'On quote', plus: [], moins: [] },
@@ -636,7 +650,8 @@ const en = (): TexteTunnel => {
   const deChezNous = 'A number from us, connected through Meta';
   const numeroDeChezNous = 'We provide a dedicated number: Meta’s window connects it to the official WhatsApp API, it sends your messages, and your AI agent answers.';
   const prixEssai = `During the ${ESSAI_PRO_JOURS}-day Pro trial, this number costs ${numero}, deducted from your first Pro plan invoice (${euros(PRIX_PRO_HT_CENTIMES.mois, 'en')} a month, or ${euros(PRIX_PRO_HT_CENTIMES.an, 'en')} a year). Without the Pro plan at the end of the trial, these ${numero} are not refunded.`;
-  const prixNumero = (apres: number): NonNullable<Issue['prix']> => ({ apres, free: `This number costs ${numero} a month with the Free plan, and is included in Pro.`, pro: prixEssai });
+  const prixSolo = `This number costs ${numero} a month with the Solo plan, and is included in Pro.`;
+  const prixNumero = (apres: number): NonNullable<Issue['prix']> => ({ apres, free: `This number costs ${numero} a month with the Free plan, and is included in Pro.`, pro: prixEssai, solo: prixSolo });
   const metaFacture = 'Meta bills your messages, and replies beyond a monthly allowance: a payment method is added at Meta.';
   const relierEnGardant = 'Then, once this is done, press the “Open the Meta window” button, which connects your app to Messaging Me. You keep your number: you reply from your phone, and your confirmations, reminders, follow-ups and all your automatic messages go out from Messaging Me.';
   const numeroVu = 'Your customers see your number, not your business name.';
@@ -699,6 +714,7 @@ const en = (): TexteTunnel => {
         voies: offres,
         reponses: [
           { libelle: 'Free', vers: 'compte', offre: 'free' },
+          { libelle: 'Solo', vers: 'pilote', offre: 'solo' },
           { libelle: 'Pro', vers: 'pilote', offre: 'pro' },
           { libelle: 'Business', vers: 'echange', offre: 'business' },
           { libelle: 'Enterprise', vers: 'echange', offre: 'entreprise' },
@@ -713,7 +729,7 @@ const en = (): TexteTunnel => {
         voies: paiement,
         reponses: [
           { libelle: 'I will add a payment method (Visa / Mastercard) to my Meta Business account', vers: 'compte' },
-          { libelle: 'Credit line', vers: 'numero-ligne', grisee: { free: 'With the Pro plan.' } },
+          { libelle: 'Credit line', vers: 'numero-ligne', grisee: { free: 'With the Pro plan.', solo: 'With the Pro plan.' } },
         ],
       },
       {
@@ -784,6 +800,7 @@ const en = (): TexteTunnel => {
         prix: prixNumero(0),
         numero: {
           free: `I choose the WhatsApp Business app: provide me a number (${numero} a month) that I put in the app, installed first if needed, then connect the app through Meta while keeping it, and if I lack a Meta Business account, walk me through creating it along the way.`,
+          solo: `I choose the WhatsApp Business app: provide me a number (${numero} a month) that I put in the app, installed first if needed, then connect the app through Meta while keeping it, and if I lack a Meta Business account, walk me through creating it along the way.`,
           pro: 'I choose the WhatsApp Business app: provide me a number (included in Pro) that I put in the app, installed first if needed, then connect the app through Meta while keeping it, and if I lack a Meta Business account, walk me through creating it along the way.',
         },
         pasAPas: '/en/help/get-a-number-provided-by-messaging-me/',
@@ -804,6 +821,7 @@ const en = (): TexteTunnel => {
         prix: prixNumero(0),
         numero: {
           free: `Through the API, without a number of mine: provide one (${numero} a month), connect it through Meta as an API number, and walk me through creating my Meta Business account along the way.`,
+          solo: `Through the API, without a number of mine: provide one (${numero} a month), connect it through Meta as an API number, and walk me through creating my Meta Business account along the way.`,
           pro: 'Through the API, without a number of mine: provide one (included in Pro), connect it through Meta as an API number, and walk me through creating my Meta Business account along the way.',
         },
         pasAPas: '/en/help/get-a-number-provided-by-messaging-me/',
@@ -825,9 +843,12 @@ const en = (): TexteTunnel => {
         id: 'console', situation: 'With the Pro plan, from the console', titre: 'Create your workspace: the console guides you', console: true,
         textes: [
           'The console asks you the same questions, then opens Meta’s window: your number, or a provided number.',
-          `Once your workspace is created, choose monthly or yearly: Stripe’s page opens your ${ESSAI_PRO_JOURS}-day free trial, your card is asked there, and nothing is charged for the plan before the end.`,
         ],
-        prix: { apres: 0, pro: prixEssai },
+        parOffre: {
+          pro: [`Once your workspace is created, choose monthly or yearly: Stripe’s page opens your ${ESSAI_PRO_JOURS}-day free trial, your card is asked there, and nothing is charged for the plan before the end.`],
+          solo: [`Once your workspace is created, pick Solo under “Which plan do you want?”: Stripe’s page takes the payment, ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'en')} a month.`],
+        },
+        prix: { apres: 0, pro: prixEssai, solo: prixSolo },
         pasAPas: '/en/help/connect-my-whatsapp-number/',
       },
       {
@@ -853,6 +874,7 @@ const en = (): TexteTunnel => {
       free: 'With the Free plan, from your AI assistant', pro: 'With the Pro plan',
       plugin: 'Installation step by step', github: 'The GitHub repository',
       proAssistant: 'With the Pro plan, from your AI assistant',
+      solo: 'With the Solo plan', soloAssistant: 'With the Solo plan, from your AI assistant',
       copier: 'Copy', copie: 'Copied',
       compte: 'Create my workspace', pasAPas: 'The step-by-step guide',
       equipe: 'With our team', demo: 'Request a demo', contacter: 'Contact us',
@@ -887,9 +909,9 @@ const en = (): TexteTunnel => {
     },
     demande: {
       debut: {
-        generique: { free: 'Set up WhatsApp with the Messaging Me Free plan.', pro: 'Set up WhatsApp with the Messaging Me Pro plan.' },
-        shopify: { free: 'Connect my Shopify store to WhatsApp with the Messaging Me Free plan.', pro: 'Connect my Shopify store to WhatsApp with the Messaging Me Pro plan.' },
-        saas: { free: 'Connect WhatsApp to my app with the Messaging Me Free plan.', pro: 'Connect WhatsApp to my app with the Messaging Me Pro plan.' },
+        generique: { free: 'Set up WhatsApp with the Messaging Me Free plan.', pro: 'Set up WhatsApp with the Messaging Me Pro plan.', solo: 'Set up WhatsApp with the Messaging Me Solo plan.' },
+        shopify: { free: 'Connect my Shopify store to WhatsApp with the Messaging Me Free plan.', pro: 'Connect my Shopify store to WhatsApp with the Messaging Me Pro plan.', solo: 'Connect my Shopify store to WhatsApp with the Messaging Me Solo plan.' },
+        saas: { free: 'Connect WhatsApp to my app with the Messaging Me Free plan.', pro: 'Connect WhatsApp to my app with the Messaging Me Pro plan.', solo: 'Connect WhatsApp to my app with the Messaging Me Solo plan.' },
       },
       fin: {
         generique: 'Then create my AI agent from my website, so it answers my customers.',

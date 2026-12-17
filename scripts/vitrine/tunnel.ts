@@ -39,6 +39,8 @@ export const DEMARRER: Readonly<Record<Langue, string>> = { fr: '/demarrer/', en
  * au tunnel de la Free, qui est le chemin d'une inscription sans ce drapeau.
  */
 export const inscriptionPro = (langue: Langue): string => `${CONSOLE}/signup?offre=pro${langue === 'en' ? '&amp;lang=en' : ''}`;
+/** Le Solo par la console (2026-12-17) : l'espace créé, la console pose « Quelle formule voulez-vous ? », Solo compris. */
+export const inscription = (langue: Langue): string => `${CONSOLE}/signup${langue === 'en' ? '?lang=en' : ''}`;
 
 const deux = (l: readonly [string, string]) => `${l[0]} <span class="sec-accent">${l[1]}</span>`;
 
@@ -213,6 +215,7 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
     `              <li><span class="bt-num">3</span><div><h4>${ef.lancer.titre}</h4><div class="bt-outils">${outil('claude', ef.lancer.claude, lignes([COMMANDE_DEMARRAGE]))}${outil('codex', ef.lancer.codex, `<p class="bt-outil-texte">${ef.lancer.codexTexte}</p>`)}</div>`,
     boite(x, 'free', '                '),
     boite(x, 'pro', '                '),
+    boite(x, 'solo', '                '),
     '              </div></li>',
     '            </ol>',
   ];
@@ -245,15 +248,21 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
     : x.console
       // Le Pro par la console (lot 3c) : l'espace en Pro, et le pas-à-pas de la console ; la console pose la suite.
       ? [
-        '          <div class="bt-appels">',
+        // Le Solo par la console (2026-12-17) : l'espace créé sans formule, la console la fait choisir.
+        '          <div class="bt-appels" data-offre="pro">',
         `            <p class="bt-appels-titre">${a.pro}</p>`,
         `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscriptionPro(langue)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
+        '          </div>',
+        '          <div class="bt-appels" data-offre="solo">',
+        `            <p class="bt-appels-titre">${a.solo}</p>`,
+        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscription(langue)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
         '          </div>',
       ]
       : [
         '          <div class="bt-appels">',
         `            <p class="bt-appels-titre" data-offre="free">${a.free}</p>`,
         `            <p class="bt-appels-titre" data-offre="pro">${a.proAssistant}</p>`,
+        `            <p class="bt-appels-titre" data-offre="solo">${a.soloAssistant}</p>`,
         ...etapes(x),
         '          </div>',
       ]);
@@ -261,6 +270,7 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
   const prixHtml = (p: NonNullable<Issue['prix']>) => [
     ...(p.free ? [`          <p data-pour="free">${p.free}</p>`] : []),
     `          <p data-pour="pro">${p.pro}</p>`,
+    ...(p.solo ? [`          <p data-pour="solo">${p.solo}</p>`] : []),
   ];
   const issue = (x: Issue) => [
     `        <article class="bt-chemin" data-chemin="${x.id}" id="numero-${x.id}">`,

@@ -998,6 +998,13 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 /* Une réponse grisée pour une formule seulement (la ligne de crédit, plan 2026-11-13) : son bouton grisé pour cette formule,
    son bouton actif pour les autres. Sans formule choisie (le guide du centre d'aide), le bouton actif. */
 .js .bt-guide:not([data-offre="free"]) button[data-pour="free"],.js .bt-guide[data-offre="free"] button[data-sauf~="free"]{display:none}
+/* Le Solo (2026-12-17) : le chemin du Pro, le prix du numéro à part comme la Free, sans ligne de crédit. */
+.js .bt-guide:not([data-offre="solo"]) .bt-chemin p[data-pour="solo"],.js .bt-guide:not([data-offre="solo"]) .bt-grisee[data-pour="solo"],.js .bt-guide:not([data-offre="solo"]) button[data-pour="solo"],.js .bt-guide[data-offre="solo"] button[data-sauf~="solo"]{display:none}
+.js .bt-guide[data-offre="solo"] .bt-voie-choix:has(> [data-pour="solo"]) .bt-voie,.js .bt-guide[data-offre="solo"] .bt-voie-choix:has(> [data-pour="solo"]):hover .bt-voie{background:rgb(255 255 255 / .03);border:1px dashed rgb(255 255 255 / .25);color:rgb(255 255 255 / .42);transform:none;box-shadow:none}
+.js .bt-guide[data-offre="solo"] .bt-voie-choix:has(> [data-pour="solo"]) .bt-voie :is(h2,h3,ul,li){color:rgb(255 255 255 / .42);opacity:1}
+.js .bt-guide[data-offre="solo"] .bt-voie-choix:has(> [data-pour="solo"]) .bt-voie .ic{opacity:.35;filter:grayscale(1)}
+.js .bt-guide[data-offre="solo"] .bt-voie-choix:has(> [data-pour="solo"]) .bt-grisee{color:rgb(255 255 255 / .8)}
+.js .bt-guide[data-offre="solo"] .bt-voie-choix:has(> [data-pour="solo"]){cursor:not-allowed}
 /* Le guide du centre d'aide (lot 4a) ne pose pas la question de l'offre : chaque raison se lit. */
 .js .bt-guide[data-mode="guide"] .bt-grisee[data-pour]{display:block}
 /* Le même code couleur à chaque étage (Julien, 2026-11-14) : une réponse proposée en clair, la choisie en blanc ; la
@@ -1113,7 +1120,7 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 @media (max-width:520px){.bt-etapes-fin li{display:flow-root}.bt-etapes-fin .bt-num{float:left;width:28px;height:28px;margin:0 10px 0 0;font-size:.85rem}.bt-etapes-fin h4{margin:3px 0 10px}}
 /* L'offre choisie ne laisse dans une issue que son titre et sa demande (les étapes, communes, n'y figurent qu'une fois) ;
    sans script, les deux restent l'une sous l'autre. */
-.js .bt-guide[data-offre="free"] .bt-chemin [data-offre="pro"],.js .bt-guide[data-offre="pro"] .bt-chemin [data-offre="free"]{display:none}
+.js .bt-guide[data-offre="free"] .bt-chemin :is([data-offre="pro"],[data-offre="solo"]),.js .bt-guide[data-offre="pro"] .bt-chemin :is([data-offre="free"],[data-offre="solo"]),.js .bt-guide[data-offre="solo"] .bt-chemin :is([data-offre="free"],[data-offre="pro"]){display:none}
 .js .bt-guide[data-pret] .bt-chemins{margin:0}
 .js .bt-guide[data-pret] .bt-chemin{display:none}
 .js .bt-guide[data-pret] .bt-chemin.actif{display:block;margin:26px 0 0;padding:clamp(20px,3.5vw,30px);border-color:rgb(37 211 102 / .5);background:rgb(37 211 102 / .07)}

@@ -24,8 +24,8 @@ export const QUESTION_OFFRE = {
   tarifs: { fr: 'https://app.messagingme.fr/tarifs/', en: 'https://app.messagingme.fr/en/pricing/' },
 } as const satisfies Record<string, Texte>;
 
-/** Les quatre formules d'un espace, dans l'ordre de la vitrine. */
-export type FormuleChoisie = 'free' | 'pro' | 'business' | 'entreprise';
+/** Les cinq formules d'un espace, dans l'ordre de la vitrine. */
+export type FormuleChoisie = 'free' | 'solo' | 'pro' | 'business' | 'entreprise';
 
 export const CARTES_OFFRE: ReadonlyArray<{
   readonly offre: FormuleChoisie; readonly libelle: Texte; readonly titre: Texte; readonly badge?: Texte;
@@ -37,6 +37,13 @@ export const CARTES_OFFRE: ReadonlyArray<{
     offre: 'free', libelle: { fr: 'Free', en: 'Free' }, titre: { fr: 'Free', en: 'Free' },
     prix: { fr: '0 €', en: '€0' }, unite: { fr: 'sans limite de durée', en: 'with no time limit' },
     note: { fr: 'Besoin d’un IDE ou de Claude Code / Codex', en: 'Needs an IDE or Claude Code / Codex' },
+    plus: [], moins: [],
+  },
+  {
+    // Le Solo (2026-12-17), entre la Free et le Pro ; la console ne le montre qu'en vente (`prixSolo`).
+    offre: 'solo', libelle: { fr: 'Solo', en: 'Solo' }, titre: { fr: 'Solo', en: 'Solo' },
+    prix: { fr: '15 €', en: '€15' }, unite: { fr: 'par mois', en: 'a month' },
+    note: { fr: 'Pour un seul utilisateur', en: 'For a single user' },
     plus: [], moins: [],
   },
   {

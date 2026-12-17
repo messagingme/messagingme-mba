@@ -213,11 +213,21 @@ test('🔴 le Solo en vente : sa carte entre la Free et le Pro, payée sur la pa
   const solo = page.getByTestId('carte-offre-solo');
   await expect(solo).toContainText('Solo');
   await expect(solo).toContainText('15 €');
-  await expect(solo).toContainText('HT par mois');
-  await expect(solo).toContainText(/un seul utilisateur, jusqu’à 1\s?000 contacts/);
-  // L'ordre de la vitrine : Free, Solo, Pro.
+  await expect(solo).toContainText('par mois');
+  await expect(solo).toContainText('Pour un seul utilisateur');
+  // L'ordre de la vitrine : Free, Solo, Pro, puis Business et Entreprise.
   const ordre = await page.locator('[data-testid^="carte-offre-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
   expect(ordre.filter((x) => x !== 'carte-offre-essai')).toEqual(['carte-offre-free', 'carte-offre-solo', 'carte-offre-pro', 'carte-offre-business', 'carte-offre-entreprise']);
+  // 🔴 En carrousel (Julien, 2026-12-17) : Free, Solo et Pro dans le cadre, Business et Entreprise hors du cadre, à droite.
+  const cadre = (await page.getByTestId('offre-carrousel').boundingBox())!;
+  for (const f of ['free', 'solo', 'pro']) {
+    const b = (await page.getByTestId(`carte-offre-${f}`).boundingBox())!;
+    expect(b.x + b.width, f).toBeLessThanOrEqual(cadre.x + cadre.width + 1);
+  }
+  for (const f of ['business', 'entreprise']) expect((await page.getByTestId(`carte-offre-${f}`).boundingBox())!.x, f).toBeGreaterThanOrEqual(cadre.x + cadre.width);
+  // En faisant défiler, elles viennent.
+  await page.getByTestId('carte-offre-entreprise').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('carte-offre-entreprise')).toBeInViewport();
   await page.getByTestId('offre-choisir-solo').click();
   await expect(page).toHaveURL(/checkout\.stripe\.com/);
   expect(paiements).toEqual([{ periodicite: 'mois', formule: 'solo' }]);

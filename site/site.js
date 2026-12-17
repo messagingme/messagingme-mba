@@ -689,7 +689,7 @@
         premiere.querySelector('[data-vers]').focus();
       }
     });
-    var offre = (location.search.match(/[?&]offre=(free|pro|business|entreprise)(?:&|$)/) || [])[1];
+    var offre = (location.search.match(/[?&]offre=(free|solo|pro|business|entreprise)(?:&|$)/) || [])[1];
     var choisie = offre && premiere.querySelector('[data-vers][data-offre="' + offre + '"]');
     if (choisie) repondre(choisie, premiere, false);
   });
