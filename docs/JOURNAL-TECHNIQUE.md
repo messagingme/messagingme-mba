@@ -6,6 +6,25 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-17 : le tunnel de la fenêtre de Meta, lots A à D (`1051b7f28`, `6e18230ee`)
+
+Plan `docs/superpowers/plans/2026-12-17-tunnel-fenetre-meta.md`. Déclencheur : quatre espaces Free de la journée qui
+n'arrivent pas au bout de la fenêtre de Meta, lus par sonde en lecture seule. 7jgxyw et son doublon 7ghc8q (Portugal) :
+la seule fenêtre tracée, ouverte dans le doublon vide et sur le chemin API (`coexistence: false`), et Meta répond #3441072,
+que le client a pris pour « Messaging Me non autorisé par Meta » ; le mode passé par Claude n'était écrit nulle part.
+f243gv et pvksg2 (Android, en coexistence) : cinq et trois contacts perdus, le lien entre la fenêtre et la page se
+coupant au passage dans WhatsApp Business. yn00xf : trois ouvertures sur des pages neuves, aucune fin vue.
+- A : le mode de `start_whatsapp_connection` au journal (`detailTrace`), l'étape `fenetre_quittee` (keepalive au
+  `pagehide`). B : l'aide #3441072/#3441070 dans la console, et l'attente de Claude qui fait relancer en coexistence.
+  C : l'e-mail de service `aide_connexion` au deuxième contact perdu de la demi-heure. D : le conseil de l'ordinateur sur
+  un téléphone, le bouton « Garder mon application » sous l'erreur.
+- Relectures : A à C sans rouge ; D, un rouge corrigé dans le lot (la page du lien de Claude efface son jeton de
+  l'adresse : l'adresse copiée aurait mené l'ordinateur à « lien expiré »). Les jaunes au backlog.
+- Déploiement `50066169757` (sans migration), workers sur `6e18230ee`. ⚠️ Incident : le guetteur l'a lancé SANS avoir
+  lu la CI (un `/^CI/` dans un `node -e` converti en chemin par Git Bash, lecture vide prise pour « rien de rouge ») ; la
+  CI console portait un e2e rouge, `ops-connexions` (sélecteur des jours), vert à la relance. L'approbation de Julien a
+  servi de filet. Essai réel 391 à faire.
+
 ## 2026-12-17 : le CSM de la console prépare les campagnes, leurs audiences et leurs étiquettes, et montre chaque geste (cartographie des campagnes, `c8c0334f7`)
 
 - **Ce qui part** :

@@ -16,6 +16,12 @@
 - **`fenetre_quittee` n'est pas éprouvée sur un vrai téléphone** : le `keepalive` cross-origin avec `Authorization`
   demande un préliminaire au déchargement (iOS Safari incertain), et passer dans WhatsApp Business déclenche en général
   `visibilitychange`, pas `pagehide`. À vérifier à l'essai réel du plan ; sans elle, seule la trace manque.
+- **`features.md` et le centre d'aide ne disent pas encore le tunnel de la fenêtre de Meta** (en production le
+  2026-12-17 : le conseil de l'ordinateur sur téléphone, l'aide et le bouton sous #3441072, l'e-mail d'aide après deux
+  contacts perdus). Toute section de `features.md` doit être portée par une fiche (`tests/aide-proposer.test.ts`) :
+  l'ajouter à la section « Garder son application WhatsApp Business » ou à la fiche de dépannage, relire la fiche et son
+  empreinte, puis `vitrine:aide`, `vitrine:anglais`, `vitrine:portugais` et `aide:charger`. Avec la session des fiches
+  de connexion (tunnel du numéro).
 - **Deux fermetures volontaires par la croix en 30 minutes déclenchent l'e-mail d'aide** : voulu (une fois par espace,
   texte juste), à revoir si des clients s'en étonnent.
 
