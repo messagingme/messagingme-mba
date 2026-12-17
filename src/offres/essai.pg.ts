@@ -74,6 +74,28 @@ export class PgEssaisStore {
     return l ? { tenantId: l.id, formule: l.essai_formule, finLe: l.essai_fin_le } : null;
   }
 
+  /**
+   * Les espaces sortis d'un essai PRO sans carte dont l'option Ligne de crédit, prise PENDANT l'essai, vit encore alors
+   * que plus aucune offre n'y donne droit (2026-12-18, `finirLesOptionsDesEssais`). Trois bornes, chacune voulue :
+   * - l'offre se lit par `offre_de_l_espace`, et les trois qui donnent droit à l'option sont celles de `aDroit` (le
+   *   câblage de la fin de droit) : un espace qui a payé la formule Pro, ou qu'on a passé en Business, garde son option ;
+   * - l'option née APRÈS la fin de l'essai n'est pas d'ici : c'est une option payée sans droit, dont la fin a son propre
+   *   cas (`payee_sans_droit` : un e-mail aux administrateurs et un remboursement à décider), que ce passage lui volerait ;
+   * - le Solo n'a pas de ligne de crédit, donc seul un essai Pro a pu en prendre une.
+   */
+  async finisAvecOption(max: number): Promise<string[]> {
+    const r = await this.pool.query<{ id: string }>(
+      `select t.id from tenants t
+        where t.essai_formule = 'pro' and t.essai_fin_le <= now()
+          and offre_de_l_espace(t.id) not in ('pro', 'business', 'entreprise')
+          and exists (select 1 from options_credit_whatsapp o
+                       where o.tenant_id = t.id and o.fini_le is null and o.cree_le <= t.essai_fin_le)
+        order by t.essai_fin_le limit $1`,
+      [max],
+    );
+    return r.rows.map((l) => l.id);
+  }
+
   /** Réclame UN essai qui finit dans moins de 48 h et dont le rappel n'est pas parti, marqué dans le même `update`. */
   async reclamerUnRappel(): Promise<EssaiATraiter | null> {
     const r = await this.pool.query<{ id: string; essai_formule: FormulePayee; essai_fin_le: Date }>(

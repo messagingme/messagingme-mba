@@ -62,5 +62,6 @@ async function traiterUneFin(d: DepsFinEssai, e: EssaiATraiter): Promise<void> {
   });
   const option = e.formule === 'pro' && (await d.optionVivante(e.tenantId));
   await d.alerter(`Essai ${nom(e.formule)} sans carte terminé sans paiement : espace ${e.tenantId}, revenu en Free.`
-    + (option ? ' Il avait pris la ligne de crédit : à résilier à la main chez Stripe (fin de droit).' : ''), e.tenantId);
+    // L'API la résilie dans les dix minutes (`finirLesOptionsDesEssais`), et alerte si Stripe ne confirme pas.
+    + (option ? ' Il avait pris la ligne de crédit : l’API lui applique la fin de droit (résiliée chez Stripe, lignes arrêtées).' : ''), e.tenantId);
 }

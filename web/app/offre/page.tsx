@@ -388,7 +388,8 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
       </section>
 
       {suivante && (
-        <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.passerAuPro}>
+        // `#payer` : le bandeau de l'essai terminé y mène (2026-12-18) ; pendant un essai, l'ancre est celle de `EssaiOffre`.
+        <section id={suivante === 'pro' ? 'payer' : undefined} className="flex scroll-mt-24 flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.passerAuPro}>
           <p className="min-w-0 flex-1 text-sm text-ink-500">
             {/* Les arguments du Pro resserré (spec offres v2, livraison 5) : ses contacts se lisent dans la grille du serveur, qui
                 peut encore les dire sans limite (une API plus ancienne que la console). */}

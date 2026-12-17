@@ -102,9 +102,13 @@ Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
   deux lignes portent « Essayer Pro 14 jours », aucune ne dit plus « la carte est demandée ».
 - **Le plugin 0.3.139** publié par la session de la parité des CSM (run 50181637553), les deux lots ensemble ; la 0.3.138
   n'est jamais sortie.
-- **Préparé, pas poussé, à décider par Julien** : l'écran de fin d'essai (à la place du verrou, « Votre essai de la
-  formule Pro est terminé », le paiement à un clic) avec son bandeau de trente jours, et la fin de droit de la ligne de
-  crédit d'un essai Pro terminé, appliquée par l'API. Relus par un relecteur indépendant (aucun rouge).
+- **Préparé la nuit, décidé par Julien au matin (« pousse les deux »)** : l'écran de fin d'essai (à la place du verrou,
+  « Votre essai de la formule Pro est terminé », le paiement à un clic) avec son bandeau de trente jours, et la fin de
+  droit de la ligne de crédit d'un essai Pro terminé, appliquée par l'API toutes les dix minutes. Relus par un relecteur
+  indépendant (aucun rouge) ; ses trois remarques intégrées : l'écran seulement là où la formule essayée ouvrirait la
+  page, le bandeau borné à trente jours, le recours au Support quand la formule n'est pas en vente. La requête du
+  balayage vérifiée dans les deux sens sur le banc (deux mutations). La console lit `essai.termine` dans la vue et garde
+  le verrou ordinaire sur une API d'avant : elle part avec le code serveur, avant le déploiement.
 - **Le plan du lot 4 du tunnel du numéro** (« Écrivez-nous » pendant la connexion) est écrit, pas commencé :
   `docs/superpowers/plans/2026-12-18-tunnel-numero-lot-4.md`.
 

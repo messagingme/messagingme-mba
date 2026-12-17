@@ -125,8 +125,8 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
     return (
       <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-solo">
         <p className="min-w-0 flex-1 text-sm text-ink-500">
-          {t(`La formule Solo ouvre la console (l’Inbox, les scénarios, les statistiques) pour un seul utilisateur${contactsSolo !== null ? `, jusqu’à ${contactsSolo.toLocaleString('fr-FR')} contacts` : ''}, sans essai.`,
-            `Solo unlocks the console (the Inbox, scenarios, statistics) for a single user${contactsSolo !== null ? `, up to ${contactsSolo.toLocaleString('en-GB')} contacts` : ''}, with no trial.`)}
+          {t(`La formule Solo ouvre la console (l’Inbox, les scénarios, les statistiques) pour un seul utilisateur${contactsSolo !== null ? `, jusqu’à ${contactsSolo.toLocaleString('fr-FR')} contacts` : ''}.`,
+            `Solo unlocks the console (the Inbox, scenarios, statistics) for a single user${contactsSolo !== null ? `, up to ${contactsSolo.toLocaleString('en-GB')} contacts` : ''}.`)}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Bouton onClick={() => void payerSolo('mois')} enCours={enCours === 'mois'} disabled={enCours !== null} data-testid="offre-solo-mois">

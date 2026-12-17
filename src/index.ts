@@ -71,6 +71,7 @@ import { PgOffresStore } from './offres/offre.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { PgEssaisStore } from './offres/essai.pg';
 import { ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
+import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
 import { ouvrirPro, ouvrirPortailPro, type DepsPro } from './stripe/pro';
 import { creerSoloApresDescente } from './stripe/descente-solo';
 import { changerSieges, siegesChezStripe, type DepsSieges } from './stripe/sieges';
@@ -5330,6 +5331,19 @@ async function main(): Promise<void> {
     });
   }, INTERVALLE_VEILLE_SANTE_MS);
   minuterieVeilleSante.unref?.();
+  // La ligne de crédit d'un essai Pro terminé sans paiement (2026-12-18) : aucun événement de Stripe ne dit cette fin de
+  // droit, l'API la cherche donc elle-même, toutes les dix minutes, et lui applique la fin de droit ordinaire. Deux copies
+  // peuvent passer ensemble : la fin de droit a son verrou par espace, la seconde lit « en cours ».
+  const minuterieOptionsDesEssais = setInterval(() => {
+    void finirLesOptionsDesEssais({
+      lister: (max) => essais.finisAvecOption(max),
+      finDeDroit: (tenant) => finDeDroitOption(finDeDroitDeLOption, tenant, 'fin_de_droit'),
+    }).catch((err: unknown) => {
+      // eslint-disable-next-line no-console
+      console.error('options-des-essais: passage en échec:', messageDe(err));
+    });
+  }, 10 * 60_000);
+  minuterieOptionsDesEssais.unref?.();
   const minuteriePoolAttentes = setInterval(() => {
     void viderVersLaBase(poolAttentesStore, mesureAttentePool, NOM_API, new Date(), (err) => {
       // eslint-disable-next-line no-console
@@ -5420,6 +5434,7 @@ async function main(): Promise<void> {
   installGracefulShutdown(async () => {
     clearInterval(minuteriePoolAttentes);
     clearInterval(minuterieVeilleSante);
+    clearInterval(minuterieOptionsDesEssais);
     await arreterApi({
       // Le réveil des pauses en secondes (un scénario lancé depuis l'Inbox s'endort ici) s'arrête une fois le serveur
       // fermé, avant la file et le pool dont ses reprises ont besoin.

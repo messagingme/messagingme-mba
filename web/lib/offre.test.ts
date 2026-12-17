@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { estAccesSuspendu, lireRefusOffre, lireSiegeRequis, lireVueOffre, offreQuiOuvre, phraseFormulePro, phraseInclusDans, phraseSansAdresse, raisonAttenteOption, FONCTIONS_OFFRE, essaiEnCours, essaiOffert, jourDeFin } from './offre';
+import { estAccesSuspendu, lireRefusOffre, lireSiegeRequis, lireVueOffre, offreQuiOuvre, phraseFormulePro, phraseInclusDans, phraseSansAdresse, raisonAttenteOption, FONCTIONS_OFFRE, essaiEnCours, essaiOffert, jourDeFin, essaiTermine, essaiTerminePour, essaiTermineRecent } from './offre';
 
 describe('raisonAttenteOption : pourquoi l’option Ligne de crédit attend, dit pareil par l’onglet et la carte', () => {
   const fr = (f: string): string => f;
@@ -342,6 +342,42 @@ describe('l’essai gratuit sans carte, lu dans la vue (2026-12-17)', () => {
     expect(essaiEnCours(avec(essai, 'business'), MAINTENANT)).toBeNull();
     expect(essaiEnCours(avec(essai, 'base'), MAINTENANT)).toBeNull();
     expect(essaiEnCours(avec({ ...essai, formule: 'solo' }, 'pro'), MAINTENANT)).toBeNull();
+  });
+
+  it('🔴 terminé sans paiement (2026-12-18) : la formule et la fin de l’essai d’un espace revenu en Free ; jamais ailleurs', () => {
+    const fin = '2026-12-10T12:00:00.000Z';
+    const essai = { jours: 14, joursSolo: 7, possible: false, finLe: null, formule: null, termine: { formule: 'pro', finLe: fin } };
+    expect(essaiTermine(avec(essai, 'free'))).toEqual({ formule: 'pro', finLe: fin });
+    expect(essaiTermine(avec({ ...essai, termine: { formule: 'solo', finLe: fin } }, 'free'))).toEqual({ formule: 'solo', finLe: fin });
+    // Une formule payée, une autre offre, ou un abonnement : l'écran « votre essai est terminé » ne se montre pas.
+    expect(essaiTermine(avec(essai, 'pro'))).toBeNull();
+    expect(essaiTermine(avec(essai, 'business'))).toBeNull();
+    expect(essaiTermine(avec(essai, 'free', ABONNEMENT))).toBeNull();
+    // Une API d'avant, ou une forme illisible : rien.
+    expect(essaiTermine(avec({ jours: 14, joursSolo: 7, possible: false, finLe: null, formule: null }, 'free'))).toBeNull();
+    expect(essaiTermine(avec({ ...essai, termine: { formule: 'entreprise', finLe: fin } }, 'free'))).toBeNull();
+    expect(essaiTermine(avec({ ...essai, termine: { formule: 'pro', finLe: 7 } }, 'free'))).toBeNull();
+    expect(essaiTermine(null)).toBeNull();
+  });
+
+  it('🔴 l’écran de l’essai terminé ne se montre que là où la formule essayée ouvrirait la page (relecture du 2026-12-18)', () => {
+    const fin = '2026-12-10T12:00:00.000Z';
+    const essai = (formule: string) => ({ jours: 14, joursSolo: 7, possible: false, finLe: null, formule: null, termine: { formule, finLe: fin } });
+    // La grille de ce fichier : le Pro ouvre l'Inbox, pas les publicités (Entreprise).
+    expect(essaiTerminePour(avec(essai('pro'), 'free'), 'inbox')).toEqual({ formule: 'pro', finLe: fin });
+    // « Reprenez la formule Pro » ne doit pas se lire sur un écran que le Pro n'ouvre pas : le verrou ordinaire le dit.
+    expect(essaiTerminePour(avec(essai('pro'), 'free'), 'publicites')).toBeNull();
+    // Le Solo absent de la grille (pas en vente) : sa fin d'essai ne promet rien.
+    expect(essaiTerminePour(avec(essai('solo'), 'free'), 'inbox')).toBeNull();
+    expect(essaiTerminePour(avec(essai('pro'), 'pro'), 'inbox')).toBeNull();
+  });
+
+  it('🔴 le bandeau de l’essai terminé se tait trente jours après la fin : un espace qui reste en Free n’est pas relancé pour toujours', () => {
+    const essai = (finLe: string) => avec({ jours: 14, joursSolo: 7, possible: false, finLe: null, formule: null, termine: { formule: 'pro', finLe } }, 'free');
+    expect(essaiTermineRecent(essai('2026-12-10T12:00:00.000Z'), MAINTENANT)).toEqual({ formule: 'pro', finLe: '2026-12-10T12:00:00.000Z' });
+    expect(essaiTermineRecent(essai('2026-11-17T12:00:01.000Z'), MAINTENANT)).not.toBeNull();
+    expect(essaiTermineRecent(essai('2026-11-17T11:59:59.000Z'), MAINTENANT)).toBeNull();
+    expect(essaiTermineRecent(null, MAINTENANT)).toBeNull();
   });
 
   it('le jour de la fin, en clair, sans l’année', () => {

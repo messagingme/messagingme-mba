@@ -21,6 +21,7 @@ import { BandeauAbonnement } from './BandeauAbonnement';
 import { BandeauEssai } from './BandeauEssai';
 import { BandeauLigneCredit } from './BandeauLigneCredit';
 import { EncartOffre } from './EncartOffre';
+import { EssaiTermine } from './EssaiTermine';
 import { Icone } from './Icone';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
 import { useT } from '@/lib/i18n';
@@ -30,7 +31,7 @@ import { lireShopify } from '@/lib/api-shopify';
 import { KLAVIYO_BRANCHEMENT_EVENT, lireKlaviyo, type BranchementKlaviyo } from '@/lib/api-klaviyo';
 import { lireWoo } from '@/lib/api-woocommerce';
 import { useOffre } from '@/lib/use-offre';
-import { ACCES_SUSPENDU_EVENT, OFFRE_REFUSEE_EVENT, phraseInclusDans, phraseSansAdresse, type FonctionOffre, type RefusOffre } from '@/lib/offre';
+import { ACCES_SUSPENDU_EVENT, OFFRE_REFUSEE_EVENT, essaiTerminePour, phraseInclusDans, phraseSansAdresse, type FonctionOffre, type RefusOffre } from '@/lib/offre';
 
 type Tab = 'accueil' | 'perf-synthese' | 'quanti-messages' | 'quanti-couts' | 'quanti-funnel' | 'quanti-performance' | 'quanti-shopify' | 'dashboard-quali' | 'dashboard-tableaux' | 'contacts' | 'campagnes' | 'chaine' | 'publicites' | 'widgets' | 'workflows' | 'automations' | 'automations-shopify' | 'automations-hubspot' | 'automations-klaviyo' | 'automations-woocommerce' | 'mba-settings' | 'agents' | 'templates' | 'flows' | 'tags' | 'fields' | 'nodes' | 'email-templates' | 'rcs-messages' | 'inbox' | 'admin' | 'email-accounts' | 'support' | 'api-docs' | 'api-keys' | 'mcp' | 'webhooks-sortants' | 'webhooks' | 'connecteurs' | 'connecteurs-mcp' | 'integrations' | 'parametres' | 'parametres-medias' | 'parametres-factures' | 'securite' | 'securite-consentement' | 'securite-ia' | 'securite-audit' | 'securite-erreurs' | 'compte' | 'offre';
 
@@ -869,13 +870,20 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
             membres (la suspension coupe aussi les réponses de l'Inbox). */}
         <BandeauAbonnement tenantId={session.tenantId} admin={session.role === 'admin'} />
         {/* L'essai gratuit sans carte (2026-12-17) : sa fin et où payer, sur toutes les pages, l'offre déjà lue. */}
-        <BandeauEssai vue={vueOffre} admin={session.role === 'admin'} />
+        <BandeauEssai vue={vueOffre} admin={session.role === 'admin'}
+          pageFermee={pageFermee && fonctionDeCettePage !== null && essaiTerminePour(vueOffre, fonctionDeCettePage) !== null} />
         {/* La conversion (Crédit WhatsApp, lot C) : un administrateur d'un Pro ou d'un Business qui a l'onglet Crédit
             WhatsApp (l'option en vente, ou une ligne), l'offre déjà lue : hors vente, aucune lecture de plus (jaune 8). */}
         {session.role === 'admin' && (vueOffre?.offre === 'pro' || vueOffre?.offre === 'business') && vueOffre.ongletCreditWhatsapp
           && <BandeauLigneCredit tenantId={session.tenantId} />}
         <main key={versionContenu} className={fullBleed ? 'w-full flex-1 lg:flex lg:min-h-0 lg:flex-col' : `mx-auto w-full ${pleineLargeur ? '' : 'max-w-liste '}flex-1 px-4 py-8 sm:px-6`}>
-          {pageEnAttente ? null : pageFermee && vueOffre && fonctionDeCettePage ? <EncartOffre fonction={fonctionDeCettePage} vue={vueOffre} /> : children(session)}
+          {/* La page fermée : après un essai sans carte terminé, l'écran qui le dit et fait payer (2026-12-18) ; sinon le
+              verrou ordinaire. */}
+          {pageEnAttente ? null : pageFermee && vueOffre && fonctionDeCettePage
+            ? (essaiTerminePour(vueOffre, fonctionDeCettePage)
+              ? <EssaiTermine tenantId={session.tenantId} vue={vueOffre} admin={session.role === 'admin'} />
+              : <EncartOffre fonction={fonctionDeCettePage} vue={vueOffre} />)
+            : children(session)}
         </main>
       </div>
       {/* 🔴 LE PANNEAU DU CSM, UNE SEULE INSTANCE : au-delà de 1280 px une colonne collante à droite (l'écran se resserre),

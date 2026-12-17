@@ -22,10 +22,13 @@
 
 Corrigé dans le lot : la route de l'essai ignorait la filière application (`refusFiliereApplication`, test vu dans les deux sens).
 
-- **La ligne de crédit prise pendant un essai Pro reste facturée après le retour en Free** : le worker n'a ni Stripe ni
-  la fin de droit de l'option (`finDeDroitOption` vit dans l'API), il ne fait que prévenir (alerte par espace, à résilier
-  à la main). À trancher par Julien : l'accepter, ou faire résilier par l'API (un balayage qui a Stripe, avec sa marque
-  pour ne pas alerter en boucle). À prendre AVANT d'annoncer la ligne de crédit aux espaces en essai.
+- La fiche « Choisir mon offre » ne dit pas encore l'écran « Votre essai est terminé » ni la fin de la ligne de crédit
+  d'un essai (elle reste vraie : « votre espace repasse en formule Free ») : une phrase de plus, trois langues.
+- La fin de droit de la ligne de crédit d'un essai Pro terminé n'écrit pas au client : il reçoit l'e-mail du retour en
+  Free, qui ne parle pas de sa ligne de crédit arrêtée (comme à la fin d'une formule Pro payée). Une phrase de plus dans
+  `essai_fini` quand l'option vivait, ou l'e-mail `option_wa_arretee`.
+- Si `finir` lève après une résiliation que Stripe ne confirme pas, l'alerte « à résilier à la main » repart au passage
+  suivant, toutes les dix minutes (rare : la base injoignable au mauvais moment).
 - Un numéro né pendant l'essai Pro, puis un Pro payé longtemps après la fin de l'essai : la remise de 3,50 € s'applique
   encore (`payePendantLEssaiSansCarte` ne borne pas la date du paiement) et le numéro part sans avoir. Borner si ce
   n'est pas voulu.

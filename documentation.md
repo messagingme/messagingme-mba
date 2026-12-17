@@ -6210,6 +6210,17 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   l'essai ouvert, le bloc `EssaiOffre` (`#payer` : mensuel, annuel, l'autre formule) à la place de tout ce qui suppose un
   abonnement Stripe (le portail, « le premier paiement a lieu ce jour-là », la montée au prorata, les packs de contacts).
   `BandeauEssai` (`AppShell`) le rappelle sur toutes les pages, avec « Payer la formule » pour un administrateur.
+  **L'essai terminé sans paiement** : la vue rend `essai.termine` (la formule et la fin) pour un espace revenu en Free qui
+  n'a jamais payé de formule. Sur une page que l'offre ferme, `EssaiTermine` remplace le verrou ordinaire (`EncartOffre`)
+  quand la formule essayée ouvrirait cette page (`essaiTerminePour`) : « Votre essai de la formule Pro est terminé », rien
+  n'est effacé, le paiement au mois ou à l'année à un clic, l'autre formule, et « Continuer en formule Free » ; un membre
+  est invité à prévenir un administrateur. Sur les pages restées ouvertes, le bandeau le dit pendant trente jours
+  (`BANDEAU_FIN_ESSAI_JOURS`) et mène à `#payer` de la page Offre.
+  **La ligne de crédit d'un essai Pro terminé** : aucun événement de Stripe ne dit cette fin de droit (l'essai vit chez
+  nous). L'API la cherche toutes les dix minutes (`finirLesOptionsDesEssais`, `PgEssaisStore.finisAvecOption` : un essai
+  Pro fini, une offre qui n'y donne plus droit, une option née pendant l'essai) et lui applique la fin de droit ordinaire
+  (`finDeDroitOption`, cas `fin_de_droit`). Une option payée APRÈS la fin de l'essai reste à son propre cas
+  (`payee_sans_droit`).
   **Les essais ouverts chez Stripe avant le 2026-12-17** finissent comme prévu, par ce qui suit (`ESSAI_PRO_JOURS`) : `ouvrirPro` le donnait à un espace sans
   AUCUNE ligne `abonnements_offre` (`dejaEuUnPro`), par `subscription_data[trial_period_days]`, la carte toujours
   demandée et l'abonnement annulé s'il n'a aucun moyen de paiement à la fin ; la métadonnée `essai` est posée sur la

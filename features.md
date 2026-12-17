@@ -6326,8 +6326,11 @@ du 2026-10-27.
   page Offre, comme Claude, dit la date de fin. Un seul essai par espace, Solo ou Pro. Payer la formule, pendant l'essai
   ou après, prélève tout de suite et met fin à l'essai. À la fin d'un essai sans paiement, l'espace revient en Free de
   lui-même ; ses administrateurs reçoivent un e-mail deux jours avant, puis le jour du retour, avec le lien de la page
-  Offre. Pendant un essai de la formule Pro, un numéro fourni se paie 3,50 € HT, déduits du premier paiement de la
-  formule Pro, et la ligne de crédit peut se prendre. Un numéro relié par QR code n'a pas d'essai : il passe d'abord sur
+  Offre. La console, alors fermée, dit « Votre essai de la formule Pro est terminé », que rien n'est effacé, et propose
+  de reprendre la formule au mois ou à l'année, ou l'autre formule ; un membre est invité à prévenir un administrateur,
+  et un bandeau le rappelle trente jours sur les pages restées ouvertes (2026-12-18). Pendant un essai de la formule Pro, un numéro fourni se paie 3,50 € HT, déduits du premier paiement de la
+  formule Pro, et la ligne de crédit peut se prendre ; à la fin d'un essai sans paiement, elle est résiliée sans
+  remboursement du mois entamé et ses numéros cessent d'envoyer, comme à la fin d'une formule Pro. Un numéro relié par QR code n'a pas d'essai : il passe d'abord sur
   l'API officielle. Un essai ouvert avec une carte avant le 2026-12-17 finit comme prévu : rien n'est prélevé avant sa
   fin, et sans paiement l'espace revient en Free comme à la fin d'une formule Pro. Dans la console, « Essayer Solo
   7 jours » et « Essayer Pro 14 jours » l'ouvrent d'un clic, depuis le choix de la formule comme depuis la page Offre ;

@@ -102,6 +102,8 @@ export interface VueOffre {
     jours: number; possible: boolean; finLe: string | null;
     /** L'essai du Solo, en jours, et la formule de l'essai sans carte qui court (2026-12-17) ; absents d'une API d'avant. */
     joursSolo?: number; formule?: 'solo' | 'pro' | null;
+    /** L'essai sans carte terminé sans paiement (2026-12-18), sa formule et sa fin ; absent d'une API d'avant. */
+    termine?: { formule: 'solo' | 'pro'; finLe: string } | null;
   } | null;
   /**
    * Les sièges du Pro vivant (spec offres v2, livraison 7) : les utilisateurs inclus, ceux achetés en plus, la formule.
@@ -294,7 +296,11 @@ function lireEssai(v: unknown): VueOffre['essai'] {
   if (!estObjet(v) || !entier(v.jours) || typeof v.possible !== 'boolean') return null;
   if (v.finLe !== null && typeof v.finLe !== 'string') return null;
   const formule = v.formule === 'solo' || v.formule === 'pro' ? v.formule : null;
-  return { jours: v.jours, possible: v.possible, finLe: v.finLe, ...(entier(v.joursSolo) ? { joursSolo: v.joursSolo } : {}), formule };
+  const f = v.termine;
+  const formuleFinie: 'solo' | 'pro' | null = !estObjet(f) ? null : f.formule === 'solo' ? 'solo' : f.formule === 'pro' ? 'pro' : null;
+  const termine = estObjet(f) && formuleFinie !== null && typeof f.finLe === 'string' && !Number.isNaN(Date.parse(f.finLe))
+    ? { formule: formuleFinie, finLe: f.finLe } : null;
+  return { jours: v.jours, possible: v.possible, finLe: v.finLe, ...(entier(v.joursSolo) ? { joursSolo: v.joursSolo } : {}), formule, ...(termine ? { termine } : {}) };
 }
 
 /**
@@ -314,6 +320,36 @@ export function essaiEnCours(vue: VueOffre | null | undefined, maintenant = Date
   if (!vue || !e || !e.formule || !e.finLe || !(Date.parse(e.finLe) > maintenant)) return null;
   if (vue.abonnement || vue.offre !== e.formule) return null;
   return { formule: e.formule, finLe: e.finLe };
+}
+
+/**
+ * L'ESSAI SANS CARTE TERMINÉ SANS PAIEMENT (2026-12-18) : l'espace est revenu en formule Free et sa console s'est fermée.
+ * Sa formule et sa fin, pour l'écran « Votre essai est terminé » et son bandeau, qui mènent au paiement. Jamais pour un
+ * espace qui a un abonnement ou une autre offre que Free : la même prudence que `essaiEnCours`.
+ */
+export function essaiTermine(vue: VueOffre | null | undefined): { formule: 'solo' | 'pro'; finLe: string } | null {
+  const f = vue?.essai?.termine;
+  if (!vue || !f || vue.offre !== 'free' || vue.abonnement) return null;
+  return { formule: f.formule, finLe: f.finLe };
+}
+
+/**
+ * L'essai terminé, pour l'écran d'une page fermée : seulement quand la formule essayée OUVRIRAIT cette page. « Reprenez
+ * la formule Pro » ne se lit pas sur un écran du Business ou de l'Entreprise, ni « reprenez la formule Solo » sur un écran
+ * que le Solo n'ouvre pas : le verrou ordinaire (`EncartOffre`) dit alors la bonne offre.
+ */
+export function essaiTerminePour(vue: VueOffre | null | undefined, fonction: FonctionOffre): { formule: 'solo' | 'pro'; finLe: string } | null {
+  const fini = essaiTermine(vue);
+  return fini !== null && vue && vue.grille[fini.formule]?.fonctions.has(fonction) ? fini : null;
+}
+
+/** Le bandeau de l'essai terminé se tait au bout de ce délai : un espace qui choisit de rester en Free n'est pas relancé pour toujours. */
+export const BANDEAU_FIN_ESSAI_JOURS = 30;
+
+/** L'essai terminé depuis moins de `BANDEAU_FIN_ESSAI_JOURS` jours, pour le bandeau des pages restées ouvertes. */
+export function essaiTermineRecent(vue: VueOffre | null | undefined, maintenant = Date.now()): { formule: 'solo' | 'pro'; finLe: string } | null {
+  const fini = essaiTermine(vue);
+  return fini !== null && maintenant - Date.parse(fini.finLe) < BANDEAU_FIN_ESSAI_JOURS * 86_400_000 ? fini : null;
 }
 
 /** Le jour d'une fin d'essai, en clair et sans l'année (un essai dure deux semaines au plus) : « 31 décembre ». */

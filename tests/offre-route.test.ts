@@ -32,7 +32,7 @@ const VUE_BASE: VueOffre = {
   offre: 'free', fonctions: [], limites: sansMarge(DROITS.base.limites),
   usage: { envoisModelesMois: 250, contacts: 42, automations: 3, membres: 1 }, contactsToutesOrigines: true, contactsEnTrop: 0,
   grille: grilleDesOffres(), prixSolo: null, prixPro: { moisCentimes: 4900, anCentimes: 49000 }, prixBusiness: { moisCentimes: 34900, siegeMoisCentimes: 1000 },
-  suiteDuNumero: null, essai: { jours: 14, possible: true, finLe: null, joursSolo: 7, formule: null }, sieges: null, prixSiege: { moisCentimes: 1500, anCentimes: 15000 },
+  suiteDuNumero: null, essai: { jours: 14, possible: true, finLe: null, joursSolo: 7, formule: null, termine: null }, sieges: null, prixSiege: { moisCentimes: 1500, anCentimes: 15000 },
   packsContacts: null, prixPackContacts: { moisCentimes: 2000, anCentimes: 24000 }, abonnement: null, upgradeUrl: 'https://console.test/offre', ongletCreditWhatsapp: false,
 };
 

@@ -45,10 +45,11 @@ describe('la fin de l’essai sans carte (2026-12-17)', () => {
     expect(cap.alertes).toEqual([]);
   });
 
-  it('🔴 un essai Pro qui avait pris la ligne de crédit : l’alerte dit de la résilier ; un essai Solo n’en parle jamais', async () => {
+  it('🔴 un essai Pro qui avait pris la ligne de crédit : l’alerte dit que l’API lui applique la fin de droit ; un essai Solo n’en parle jamais', async () => {
     const pro = monter({ fins: [{ tenantId: T1, formule: 'pro', finLe: FIN }], options: [T1] });
     await balayerEssais(pro.d);
-    expect(pro.cap.alertes).toEqual([expect.stringContaining('ligne de crédit : à résilier')]);
+    // Le worker n'a pas Stripe : il prévient, l'API résilie (`finirLesOptionsDesEssais`, 2026-12-18).
+    expect(pro.cap.alertes).toEqual([expect.stringContaining('ligne de crédit : l’API lui applique la fin de droit')]);
     const solo = monter({ fins: [{ tenantId: T1, formule: 'solo', finLe: FIN }], options: [T1] });
     await balayerEssais(solo.d);
     expect(solo.cap.alertes[0]).not.toContain('ligne de crédit');

@@ -959,7 +959,7 @@ export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles' | 'compte
       offre: 'entreprise', fonctions: [...FONCTIONS], limites: (({ commissionPct: _marge, ...l }) => l)(DROITS.entreprise.limites),
       usage: { envoisModelesMois: null, contacts: 0, automations: 0, membres: 0 }, contactsToutesOrigines: true, contactsEnTrop: 0,
       grille: grilleDesOffres(), prixSolo: null, prixPro: { moisCentimes: 4900, anCentimes: 49000 }, prixBusiness: { moisCentimes: 34900, siegeMoisCentimes: 1000 },
-      suiteDuNumero: null, essai: { jours: 14, possible: false, finLe: null, joursSolo: 7, formule: null }, sieges: null, prixSiege: null, packsContacts: null, prixPackContacts: null, abonnement: null,
+      suiteDuNumero: null, essai: { jours: 14, possible: false, finLe: null, joursSolo: 7, formule: null, termine: null }, sieges: null, prixSiege: null, packsContacts: null, prixPackContacts: null, abonnement: null,
       upgradeUrl: 'https://console.inerte.test/offre',
       ongletCreditWhatsapp: false,
     }),

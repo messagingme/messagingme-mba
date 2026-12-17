@@ -731,6 +731,40 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
       expect(await essais.terminer(t)).toBe(false);
     });
 
+    it('🔴 2026-12-18 : la ligne de crédit d’un essai PRO terminé sans paiement se retrouve ; jamais pendant l’essai, pour un espace qui paie, ni pour une option née après la fin', async () => {
+      const essais = new PgEssaisStore(pool);
+      const fini = await espace('itest-essai-option-fini');
+      const enCours = await espace('itest-essai-option-en-cours');
+      const paye = await espace('itest-essai-option-paye');
+      const apres = await espace('itest-essai-option-apres');
+      const sansOption = await espace('itest-essai-option-sans');
+      const tous = [fini, enCours, paye, apres, sansOption];
+      for (const t of tous) await essais.demarrer(t, 'pro', 14);
+      // L'option prise il y a cinq jours, pendant l'essai ; celle de `apres`, payée après la fin (son cas à elle : payée sans droit).
+      await pool.query(
+        `insert into options_credit_whatsapp (stripe_subscription_id, tenant_id, livemode, places, cree_le) values
+           ('sub_itestoptfini', $1, true, 1, now() - interval '5 days'), ('sub_itestoptencours', $2, true, 1, now() - interval '5 days'),
+           ('sub_itestoptpaye', $3, true, 1, now() - interval '5 days'), ('sub_itestoptapres', $4, true, 1, now())`,
+        [fini, enCours, paye, apres],
+      );
+      await pool.query(
+        `update tenants set essai_debut_le = now() - interval '15 days', essai_fin_le = now() - interval '1 day' where id = any($1::uuid[])`,
+        [[fini, paye, apres, sansOption]],
+      );
+      // `paye` a pris la formule Pro : une offre lui donne droit à l'option.
+      await pro(paye, 'sub_itestoptpro', null);
+      const miens = async () => (await essais.finisAvecOption(500)).filter((x) => tous.includes(x));
+      expect(await miens()).toEqual([fini]);
+      // Un Business posé par notre équipe y donne droit aussi.
+      await pool.query(`update tenants set offre_business = true where id = $1`, [fini]);
+      expect(await miens()).toEqual([]);
+      await pool.query(`update tenants set offre_business = false where id = $1`, [fini]);
+      expect(await miens()).toEqual([fini]);
+      // La fin de droit écrite, l'espace ne revient pas au passage suivant.
+      await pool.query(`update options_credit_whatsapp set fini_le = now(), fin_raison = 'fin_de_droit', statut = 'resilie' where stripe_subscription_id = 'sub_itestoptfini'`);
+      expect(await miens()).toEqual([]);
+    });
+
     it('🔴 2026-12-17 : un numéro payé pendant l’essai PRO sans carte (fenêtre comprise) ; avant lui, ou pendant un essai Solo, non', async () => {
       const t = await espace('itest-essai-sans-carte-numero');
       const solo = await espace('itest-essai-sans-carte-numero-solo');

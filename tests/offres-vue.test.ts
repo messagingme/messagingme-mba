@@ -139,7 +139,7 @@ describe('creerVueOffre', () => {
 /** L'ESSAI DE 14 JOURS DANS LA VUE (spec offres v2, livraison 6) : la console et Claude le proposent, puis en disent la fin. */
 describe('l’essai du Pro dans la vue', () => {
   it('🔴 une Free qui n’a jamais eu de Pro, le Pro en vente : l’essai de 14 jours est possible', async () => {
-    expect((await vue('base', null)('t1')).essai).toEqual({ jours: 14, possible: true, finLe: null, joursSolo: 7, formule: null });
+    expect((await vue('base', null)('t1')).essai).toEqual({ jours: 14, possible: true, finLe: null, joursSolo: 7, formule: null, termine: null });
   });
 
   it('🔴 pas d’essai pour un espace qui a déjà eu un Pro, pour un Pro, une Entreprise, ou tant que le Pro n’est pas en vente', async () => {
@@ -161,16 +161,35 @@ describe('l’essai du Pro dans la vue', () => {
       essaiFinLe: fin, finiLe: null, finRaison: null, formule: 'pro', descenteSolo: false,
     };
     expect((await vue('pro', null, true, null, enEssai)('t1')).essai)
-      .toEqual({ jours: 14, possible: false, finLe: '2099-11-02T09:00:00.000Z', joursSolo: 7, formule: null });
+      .toEqual({ jours: 14, possible: false, finLe: '2099-11-02T09:00:00.000Z', joursSolo: 7, formule: null, termine: null });
   });
 
   it('🔴 2026-12-17 : l’essai sans carte qui court dit sa formule et sa fin ; pris, même fini, plus aucun essai possible', async () => {
     const fin = new Date('2099-12-31T12:00:00.000Z');
     expect((await vue('solo', null, true, null, null, { formule: 'solo', finLe: fin })('t1')).essai)
-      .toEqual({ jours: 14, possible: false, finLe: fin.toISOString(), joursSolo: 7, formule: 'solo' });
+      .toEqual({ jours: 14, possible: false, finLe: fin.toISOString(), joursSolo: 7, formule: 'solo', termine: null });
     // Fini : l'espace est revenu en Free, l'essai ne se reprend pas, et rien ne « court ».
     const fini = (await vue('base', null, true, null, null, { formule: 'pro', finLe: new Date('2026-01-01T00:00:00Z') })('t1')).essai;
-    expect(fini).toEqual({ jours: 14, possible: false, finLe: null, joursSolo: 7, formule: null });
+    expect(fini).toEqual({ jours: 14, possible: false, finLe: null, joursSolo: 7, formule: null, termine: { formule: 'pro', finLe: '2026-01-01T00:00:00.000Z' } });
+  });
+
+  it('🔴 l’essai sans carte TERMINÉ sans paiement : sa formule et sa fin, pour l’écran qui invite à payer ; jamais pendant l’essai, ni après une formule payée, ni sous une autre offre', async () => {
+    const fin = new Date('2026-01-01T00:00:00Z');
+    const termine = async (offre: Offre, abonnement: ResumePro | null, essai: { formule: 'solo' | 'pro'; finLe: Date } | null) =>
+      (await vue(offre, null, true, null, abonnement, essai)('t1')).essai.termine;
+    expect(await termine('base', null, { formule: 'solo', finLe: fin })).toEqual({ formule: 'solo', finLe: fin.toISOString() });
+    // Pendant l'essai, ou sans essai : rien de terminé.
+    expect(await termine('pro', null, { formule: 'pro', finLe: new Date('2099-12-31T12:00:00Z') })).toBeNull();
+    expect(await termine('base', null, null)).toBeNull();
+    // Une formule payée depuis, même finie : c'est un ancien abonné, la carte de son abonnement le dit déjà.
+    const ancien: ResumePro = {
+      statut: 'resilie', periodicite: 'mois', creeLe: new Date('2026-01-01T00:00:00Z'), periodeFin: null, finPrevueLe: null,
+      essaiFinLe: null, finiLe: new Date('2026-02-01T00:00:00Z'), finRaison: 'resiliation', formule: 'pro', descenteSolo: false,
+    };
+    expect(await termine('base', ancien, { formule: 'pro', finLe: fin })).toBeNull();
+    // Un Business ou une Entreprise posés par notre équipe après l'essai : rien à payer d'ici.
+    expect(await termine('business', null, { formule: 'pro', finLe: fin })).toBeNull();
+    expect(await termine('entreprise', null, { formule: 'pro', finLe: fin })).toBeNull();
   });
 });
 

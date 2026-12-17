@@ -97,6 +97,12 @@ export interface VueOffre {
     joursSolo: number;
     /** La formule de l'essai sans carte qui COURT (2026-12-17), `null` hors essai sans carte ; `finLe` dit alors sa fin. */
     formule: 'solo' | 'pro' | null;
+    /**
+     * L'essai sans carte TERMINÉ sans paiement (2026-12-18) : sa formule et sa fin, pour un espace revenu en Free qui n'a
+     * jamais payé de formule. La console en fait l'écran « Votre essai est terminé » et son bandeau. `null` pendant
+     * l'essai, sans essai, après une formule payée (même finie), ou sous une offre posée par notre équipe.
+     */
+    termine: { formule: 'solo' | 'pro'; finLe: string } | null;
   };
   /**
    * Les sièges du Pro vivant (spec offres v2, livraison 7) : les utilisateurs inclus, ceux achetés en plus (déjà comptés
@@ -253,6 +259,8 @@ export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<Vu
         finLe: essaiEnCours ? essaiEnCours.finLe.toISOString() : (vueAbonnement?.essaiFinLe ?? null),
         joursSolo: ESSAI_SOLO_JOURS,
         formule: essaiEnCours ? essaiEnCours.formule : null,
+        termine: essai !== null && essaiEnCours === null && offre === 'base' && abonnement === null
+          ? { formule: essai.formule, finLe: essai.finLe.toISOString() } : null,
       },
       sieges: offre === 'pro' && pro
         ? { inclus: DROITS.pro.limites.utilisateurs ?? 0, achetes: pro.sieges, periodicite: pro.periodicite }
