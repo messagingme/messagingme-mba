@@ -62,7 +62,9 @@ test.describe('Ops : l’onglet Connexions', () => {
     await expect(frise).not.toContainText('/connecter-whatsapp');
     expect(demandes).toEqual(['liste 7', 'frise']);
     await page.getByTestId('ops-connexions-jours').selectOption('30');
-    await expect.poll(() => demandes.at(-1)).toBe('liste 30');
+    // La liste rechargée remonte la frise encore ouverte, qui se redemande APRÈS elle : la dernière demande est souvent
+    // « frise » (3 échecs sur 5 mesurés le 2026-12-17). Ce qui compte : la liste de 30 jours a été demandée.
+    await expect.poll(() => demandes).toContain('liste 30');
   });
 
   test('une API plus ancienne : l’onglet dit que la vue n’est pas encore là', async ({ page }) => {
