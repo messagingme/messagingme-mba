@@ -81,7 +81,10 @@ journal note.
 
 ## L'essai réel qui clôt le lot
 
-Sur la SANDBOX, le jour du déploiement : un scénario dont un bloc de fonction échoue à chaque passage, mis en ligne par
-la page du oui (le clic de Julien), puis trois passages sur la fiche du +33633921577. Le lendemain, à J+1, la correction
-est préparée et l'e-mail arrive à Julien avec le défaut en clair et le lien ; il clique dans les 24 heures, et le
-passage suivant réussit. Remettre : le scénario d'essai dépublié.
+Sur la SANDBOX, le jour du déploiement : le scénario « Essai suivi 6.3 (à dépublier) », mis en ligne par la page du oui
+(le clic de Julien). Un rappel `rdv_rappel_veille_boutons` à deux réponses rapides, dont chacune mène à `rdv_confirmation`,
+sa variable prise d'un champ vide (`essai_suivi`). Deux passages sur la fiche du +33633921577 (le clic d'envoi et l'appui
+« Je confirme » de Julien) : deux envois refusés sur une réponse, consignés. 🔴 Un bloc « Fonction JS » qui échoue ne
+convient pas : il vide son champ et le parcours continue, sans rien consigner, donc jamais un défaut. Le lendemain, à J+1,
+la correction est préparée et l'e-mail arrive à Julien avec le défaut en clair et le lien ; il clique dans les 24 heures,
+et le passage suivant envoie la confirmation. Remettre : le scénario d'essai dépublié, le champ `essai_suivi` effacé.

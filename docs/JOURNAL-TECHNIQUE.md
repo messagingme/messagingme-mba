@@ -26,6 +26,46 @@
   la page des prix d'avant le correctif ; le contrôle du compteur du tunnel voit le français sans son entrée ; le retour
   `langue=pt` du formulaire échoue sans le correctif.
 
+## 2026-12-17 : le suivi après séance prévient l'administrateur par e-mail, et la clé maison a ses alertes (lot 6 du CSM, livraison 6.3)
+
+- **Ce qui part** : à la conclusion d'un constat par la passe de la 6.2, un e-mail de service (français et anglais) part à
+  l'administrateur qui avait cliqué la mise en ligne. Il annonce, selon le cas :
+  - la correction prête sur la page du oui (le lien porte l'espace, et la page bascule dessus par `EspaceDuLien`,
+    rendu paramétrable) ;
+  - le crédit IA à recharger ;
+  - la correction à demander à Claude (une Free, qui n'a pas de console) ;
+  - ou la correction à reprendre dans la console.
+
+  Une occasion par constat (`csm_suivi:<constat>`, la contrainte unique du journal des envois). Un J+7 ne redit pas ce
+  que l'e-mail du J+1 a nommé. Plan : `docs/superpowers/plans/2026-12-17-csm-lot6-3-email.md`.
+- **La clé maison** (plafond gardé à 30 $ par Julien) :
+  - la veille Vercel du worker juge aussi chaque clé à période contre son propre plafond (80 puis 95 %, une fois par mois,
+    par clé et par plafond), l'équipe et les clés l'une sans l'autre ;
+  - l'API alerte au premier refus de la clé maison, au plus une fois par demi-heure.
+- **La relecture** (un relecteur indépendant) : aucun rouge. Six jaunes réglés dans le lot, dont l'e-mail d'une Free qui
+  renvoyait vers une console qu'elle n'a pas (un quatrième modèle, `suivi_sans_correction_claude`). Les autres :
+  - les trois premiers défauts du J+1 seuls comptent comme dits ;
+  - l'équipe et les clés jugées l'une sans l'autre ;
+  - un `scopeId` illisible devient `null` ;
+  - un administrateur sans identité fait écrire aux administrateurs ;
+  - un test du câblage.
+
+  Quatre jaunes au backlog (`todo.md`).
+- **Les preuves** : chaque garde vue rouge sans elle (46 mutations, puis celles des jaunes). Suite complète, console (tsc,
+  lint, vitest, e2e de la page du oui) et banc PGlite verts. Le test lent `mcp-fiches-import` est vert seul.
+- **En production** : commit `f8ef3e3a4`, sans migration, run 50036679598.
+  - Sa CI a d'abord été annulée par un push voisin, puis la tête est passée rouge sur le plan de ce voisin (corrigé par
+    lui en `cd9255663`). La CI a été relancée sur le commit exact : verte (unit, securite, integration).
+  - Santé 200, workers sur le commit, bot d'aide rechargé (424 lignes, aucune retirée).
+- **L'essai réel, en cours** : sur la SANDBOX, le scénario « Essai suivi 6.3 », publié par la page du oui à 10 h 38 UTC.
+  - Le scénario : un rappel à deux réponses rapides, dont chacune mène à `rdv_confirmation`, avec sa variable prise d'un
+    champ vide.
+  - Deux passages, chacun lancé par le clic et l'appui de Julien : deux envois refusés sur une réponse, consignés.
+  - Relu en lecture seule par le vrai code du contrôle : un défaut, `envoi` 2 sur 1.
+  - 🔴 Un bloc « Fonction JS » qui échoue ne fait pas un défaut : il vide son champ et le parcours continue, sans rien
+    consigner.
+  - Le J+1 tombe le 2026-12-18 vers 10 h 40 UTC.
+
 ## 2026-12-17 : le CSM prépare seul la correction d'un défaut du suivi (lot 6 du CSM, livraison 6.2, migration 0362)
 
 - **Ce qui part** : pour un constat `a_corriger` écrit après son déploiement, une minuterie de l'API (60 secondes) ouvre une
