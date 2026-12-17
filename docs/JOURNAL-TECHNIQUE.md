@@ -56,7 +56,7 @@ Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
   cherché puis lu l'outil, lu le budget, et l'a retiré.
 - **La mesure au banc** (une seule, pour la cartographie des campagnes et ce lot) est lancée après la publication : la
   dépense de la clé maison lue par Julien (entre 15 et 22 $ pour 30), « cliqueurs » jugée sur son résultat et sortie de
-  la moyenne des +20 % (Julien, même nuit). Son bilan suit. Essai réel 392 à faire.
+  la moyenne des +20 % (Julien, même nuit). Son bilan suit. Essais réels 393 (ce lot) et 394 (la cartographie) à faire.
 
 ## 2026-12-17 : la page quittée pendant la fenêtre de Meta alerte comme le contact perdu
 

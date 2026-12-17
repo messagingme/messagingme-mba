@@ -115,7 +115,7 @@ avant une mesure du banc, Julien lit la dépense. La cartographie des campagnes 
 run 50179339392), le plugin publié en 0.3.139 avec le lot C de l'essai sans carte. La mesure au banc, une seule pour la
 cartographie et le lot 2, tourne sur « Banc CSM » (« cliqueurs » jugée sur son résultat, hors de la moyenne des +20 %,
 décision de Julien) ; son bilan ira au journal. L'essai réel qui clôt le lot : deux questions de Julien au CSM de la
-console (`docs/prive/ESSAIS-REELS.md`, essai 392). Prochain : le lot 3 de la parité (l'offre annoncée).
+console (`docs/prive/ESSAIS-REELS.md`, essai 393 ; le 394 pour la cartographie). Prochain : le lot 3 de la parité (l'offre annoncée).
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 
