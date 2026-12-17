@@ -1,3 +1,4 @@
+import { Agent, fetch as fetchUndici } from 'undici';
 import { config } from '../config';
 import { messageDe } from '../lib/erreur';
 
@@ -23,6 +24,48 @@ export interface OptionsTelegram {
 const CONNEXION_JAMAIS_ETABLIE: ReadonlySet<string> = new Set([
   'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT',
 ]);
+
+/**
+ * 🔴 IPV4 SEUL, ET UNE CONNEXION QUI N'ABOUTIT PAS SE RETENTE (2026-12-18). Mesuré depuis la machine des workers : 8
+ * connexions sur 30 vers Telegram n'aboutissent jamais (Meta : 30 sur 30), et aucune adresse IPv6 n'est joignable. Le
+ * `fetch` intégré donne 250 ms à l'IPv4 avant de passer à l'IPv6 (`autoSelectFamily`), qui échoue aussitôt : un seul
+ * paquet perdu suffisait à perdre l'alerte, et Julien n'en recevait plus aucune (l'espace warxg3, les fenêtres sans
+ * retour). Ici l'IPv4 seule, une connexion bornée à `DELAI_CONNEXION_MS`, et jusqu'à `TENTATIVES` essais tant que la
+ * connexion n'a jamais été établie, donc sans risque de doublon, dans le délai total de l'envoi.
+ * `fetch` et `Agent` viennent du même paquet `undici` (`src/lib/connexion-publique.ts` dit pourquoi).
+ */
+export const DELAI_CONNEXION_MS = 1500;
+export const TENTATIVES = 3;
+const agentIPv4 = new Agent({ connect: { family: 4, autoSelectFamily: false, timeout: DELAI_CONNEXION_MS } });
+
+/** Ce que l'envoi demande au réseau : un POST, sa réponse. Remplaçable par les tests (`brancherTransportTelegram`). */
+export type TransportTelegram = (
+  url: string,
+  init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal },
+) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+
+const transportParDefaut: TransportTelegram = (url, init) => fetchUndici(url, { ...init, dispatcher: agentIPv4 });
+let transport: TransportTelegram = transportParDefaut;
+
+/** Les tests branchent leur transport ; `null` rend celui de la production. */
+export function brancherTransportTelegram(t: TransportTelegram | null): void {
+  transport = t ?? transportParDefaut;
+}
+
+/**
+ * Un POST à Telegram, retenté tant que la connexion n'a JAMAIS été établie (`CONNEXION_JAMAIS_ETABLIE`) et que le délai
+ * total court encore. Toute autre erreur remonte tout de suite : une coupure en cours a pu livrer le message.
+ */
+async function posterTelegram(url: string, body: string, signal: AbortSignal): Promise<Awaited<ReturnType<TransportTelegram>>> {
+  for (let essai = 1; ; essai++) {
+    try {
+      return await transport(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal });
+    } catch (err) {
+      const code = codeDeLaCause(err);
+      if (essai >= TENTATIVES || signal.aborted || code === null || !CONNEXION_JAMAIS_ETABLIE.has(code)) throw err;
+    }
+  }
+}
 
 /** Le code de la cause d'une erreur de `fetch` (undici la porte en `cause.code`), `null` sans cause codée. */
 function codeDeLaCause(err: unknown): string | null {
@@ -78,21 +121,18 @@ export async function envoyerTelegramDetaille(
   // Après le test de configuration : sans Telegram, aucune lecture en base pour rien.
   const corps = await libeller(text);
   try {
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    const res = await posterTelegram(`https://api.telegram.org/bot${token}/sendMessage`,
       // Telegram plafonne un message à 4096 caractères : on tronque (une alerte n'a pas besoin du corps entier).
-      body: JSON.stringify({
+      JSON.stringify({
         chat_id: chatId,
         text: corps.slice(0, 4000),
         // Une rangée de boutons (décision d'un incident, plan 2026-11-21) : chaque clic revient en `callback_query`.
         ...(opts.boutons?.length ? { reply_markup: { inline_keyboard: [opts.boutons.map((b) => ({ text: b.texte, callback_data: b.donnee }))] } } : {}),
       }),
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 5000),
-    });
+      AbortSignal.timeout(opts.timeoutMs ?? 5000));
     if (!res.ok) {
       // Le motif ne fait jamais échouer le refus lui-même : un corps illisible laisse le seul statut.
-      const description = await Promise.resolve().then(() => res.json()).then((j: { description?: unknown }) => String(j?.description ?? '')).catch(() => '');
+      const description = await Promise.resolve().then(() => res.json()).then((j) => String((j as { description?: unknown } | null)?.description ?? '')).catch(() => '');
       const detail = `${res.status} ${description}`.trim().slice(0, 300);
       // eslint-disable-next-line no-console
       console.error('[telegram] envoi KO:', detail);
@@ -116,12 +156,8 @@ export async function repondreClic(callbackId: string, texte: string): Promise<v
   const token = config.TELEGRAM_BOT_TOKEN;
   if (token === '') return;
   try {
-    await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ callback_query_id: callbackId, text: texte.slice(0, 200) }),
-      signal: AbortSignal.timeout(5000),
-    });
+    await posterTelegram(`https://api.telegram.org/bot${token}/answerCallbackQuery`,
+      JSON.stringify({ callback_query_id: callbackId, text: texte.slice(0, 200) }), AbortSignal.timeout(5000));
   } catch (err) {
     // eslint-disable-next-line no-console
     console.error('[telegram] réponse au clic en erreur:', messageDe(err));

@@ -1,6 +1,14 @@
 # todo.md : backlog
 
 
+## 🟡 Les alertes Telegram en IPv4 avec nouvelles tentatives : ce que la relecture a laissé (2026-12-18, aucun rouge)
+
+- Une panne franche (DNS mort, connexion refusée) coûte trois essais rapprochés au lieu d'un, sans pause
+  (`posterTelegram`, `src/ops/telegram.ts`) : sans effet mesurable, une pause n'aide pas le paquet perdu mesuré.
+- L'`Agent` IPv4 n'est jamais fermé : sans effet pour un processus long.
+- Le conteneur de l'API (sortie réseau partagée de Scaleway) n'est pas mesuré : si les alertes de l'API (nouvel espace,
+  fenêtre sans retour) restent perdues après le déploiement, les faire partir de la machine des workers.
+
 ## 🟡 La page quittée qui alerte : ce que la relecture a laissé (2026-12-17, aucun rouge)
 
 - La clé de retenue `numero.contact-perdu:` et les journaux `alerte_contact_perdu_*` servent aux deux causes sous l'ancien

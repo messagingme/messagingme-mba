@@ -9186,6 +9186,14 @@ Tenu par `tests/ops-pages.test.ts`.
 
 ### Surveillance
 
+🔴 **Les alertes Telegram partent en IPv4 seule, et une connexion qui n'aboutit pas se retente** (`src/ops/telegram.ts`,
+2026-12-18). Ni la machine des workers ni, sans doute, le conteneur de l'API n'ont d'IPv6, et la route vers Telegram perd
+des connexions (mesuré : 8 sur 30 jamais abouties, Meta 30 sur 30). Le `fetch` intégré ne donne que 250 ms à l'IPv4
+avant de passer à l'IPv6 (`autoSelectFamily`), qui échoue aussitôt : un paquet perdu perdait l'alerte. L'envoi passe par
+son propre `Agent` d'undici (IPv4, connexion bornée à `DELAI_CONNEXION_MS`) et retente jusqu'à `TENTATIVES` fois une
+connexion JAMAIS établie, dans le délai total ; une coupure en cours ou un refus ne se retentent pas (le message a pu
+partir). Les tests remplacent le réseau par `brancherTransportTelegram`, jamais par le `fetch` global.
+
 `/ops/verrou/:tenantId` (session d'exploitation, POST, note obligatoire) : pose ou retire le verrou d'un
 espace (`tenants.status`). Il ferme la console ET l'API publique (`/v1`, `/mcp` rendent 403
 `tenant_locked`), et aucune clé Vercel ne s'ouvre plus pour l'espace. 🔴 Il n'arrête PAS les campagnes déjà

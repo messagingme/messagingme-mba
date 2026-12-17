@@ -6,6 +6,18 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-18 : les alertes Telegram ne se perdent plus au premier paquet perdu
+
+- **Le constat** (sondes en lecture seule dans `mba-worker`, 2026-12-17 au soir) : aucune alerte n'arrivait à Julien
+  (l'espace warxg3 créé par ChatGPT, les fenêtres sans retour d'Essaisoir). Jeton et conversation présents, bot valide
+  (`getMe` rend 200 quand la connexion passe). Mais 8 connexions TCP sur 30 vers `api.telegram.org` n'aboutissent jamais
+  en 5 s, quand Meta en réussit 30 sur 30 ; aucune adresse IPv6 n'est joignable (`ENETUNREACH`). `fetch` échouait en
+  303 ms : IPv4 abandonnée à 250 ms (`autoSelectFamily`), puis IPv6 injoignable.
+- **Ce qui part** : l'IPv4 seule par un `Agent` d'undici, connexion bornée à 1,5 s, jusqu'à trois essais tant que la
+  connexion n'a jamais été établie, dans le délai total de 5 s. Avec une perte d'un quart, environ 98 % des alertes
+  passent. Le conteneur de l'API, d'où partent l'annonce d'un espace et les alertes des routes, n'a pas été mesuré.
+- **Les preuves** : les tests des nouvelles tentatives vus rouges sans elles ; l'agent IPv4 joint Telegram depuis le poste.
+
 ## 2026-12-17 : le CSM de la console lit la FAQ, les règles de WhatsApp et les fiches d'aide, et la méthode commune construit hors des recettes (parité des deux CSM, lot 2, `4ebc1f85f`)
 
 Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
