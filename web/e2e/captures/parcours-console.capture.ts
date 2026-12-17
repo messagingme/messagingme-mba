@@ -41,12 +41,16 @@ for (const locale of ['fr', 'en'] as Locale[]) {
       await page.getByTestId('carte-meta-choisir').click();
       await page.getByTestId('question-compte-oui').click();
       await page.locator('main').evaluate((m) => { (m as HTMLElement).style.paddingBottom = '320px'; });
-      // 2. « Fournissez-moi un numéro », à côté de « J'ai déjà un numéro ».
-      const fourni = page.getByTestId('choix-fourni');
+      // 2. « Fournissez-moi un numéro » : pas l'application, l'API, pas de numéro à soi (2026-12-17).
+      await page.getByTestId('question-application-non').click();
+      await page.getByTestId('question-deploiement-api').click();
+      await page.getByTestId('question-numero-non').click();
+      const fourni = page.getByTestId('issue-fourni');
       await expect(fourni).toBeVisible();
-      await capturer(page, FOURNI, '2-console', locale, fourni, 'haut', fourni);
-      // Garder : « Vous pouvez le garder », puis le bouton qui ouvre la fenêtre de Meta.
-      await page.getByTestId('choix-coexistence').click();
+      await capturer(page, FOURNI, '2-console', locale, fourni, 'haut', page.getByTestId('choix-issue-fourni'));
+      // Garder : « Oui » à l'application, « Oui » à ce numéro-là, puis le bouton qui ouvre la fenêtre de Meta.
+      await page.getByTestId('question-application-oui').click();
+      await page.getByTestId('question-meme-numero-oui').click();
       const garder = page.getByTestId('choix-coexistence-ouvert');
       await expect(garder).toBeVisible();
       await capturer(page, GARDER, '1-console', locale, garder, 'haut', page.getByTestId('ouvrir-fenetre-coexistence'));

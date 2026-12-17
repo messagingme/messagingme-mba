@@ -7339,13 +7339,26 @@ payées, une vivante par espace), et sur `tenants` la commission des messages d'
   numéro, ce tunnel est la SEULE porte vers la fenêtre de Meta : l'Accueil n'a qu'une carte, « Continuer la mise en
   service », en tête de page (`ReprendreMiseEnService`, `web/app/accueil/page.tsx`, avec la clé 360dialog), et
   l'interrupteur « Numéro WhatsApp » de Canaux et services y mène aussi (`connecter_numero`) ; une entrée qui ouvrirait
-  la fenêtre en direct rendrait la question du paiement facultative. La carte du moyen de paiement chez Meta (« Je mets un moyen de
+  la fenêtre en direct rendrait la question du paiement facultative. La carte du moyen de paiement chez Meta (« Je mettrai un moyen de
   paiement (Visa / Mastercard) sur mon compte Meta Business », avec ses deux liens, `QUESTION_PAIEMENT.carte`) ouvre le
   guide une fois CHOISIE : aucune voie n'est choisie d'avance, et sur Connecter WhatsApp la page est un tunnel d'étapes
-  (`EtapeTunnel`, `web/components/FilLigne.tsx`) : la formule (faite), la question du paiement, puis la connexion du
-  numéro, qui n'apparaît qu'après la réponse ; seul un numéro fourni déjà en route (payé ou attribué) reprend sans
-  reposer la question. Les deux réponses sont à égalité avant le choix ; la carte choisie, la ligne de crédit passe en
-  retrait et la page dit que la carte se pose après la connexion (`CARTE_PLUS_TARD`). L'encadré « Avant de commencer,
+  (`EtapeTunnel`, `web/components/FilLigne.tsx`) : la formule (faite, avec « Changer de formule » en Free), la question
+  du paiement, puis la connexion du numéro, qui n'apparaît qu'après la réponse ; seul un numéro fourni déjà en route
+  (payé ou attribué) reprend sans reposer la question. En Free (un état `free` LU, `sansPaiement` ; une offre illisible
+  garde la question), la question du paiement ne se pose pas : le numéro vient en étape 2, et une fois connecté,
+  `RappelCarteMeta` dit ce qu'il reste à faire (`RAPPEL_CARTE`, `web/lib/questions-numero.ts` : son titre, une phrase,
+  le bouton « Mettre un moyen de paiement » vers le Gestionnaire WhatsApp, `GESTIONNAIRE_WHATSAPP` de
+  `web/lib/partage/etapes-meta.ts`, le chemin chez Meta en une ligne, et pour un numéro en coexistence, lue au compte, ce
+  qui reste gratuit dans l'application), à la place des rangées du paiement ;
+  ailleurs, sans ligne payée, il s'ajoute au-dessus d'elles. Chaque voie tient sur une rangée, son geste à gauche et ce
+  qu'il faut savoir à droite (`CARTE_APRES_CONNEXION`, lisible avant le choix) ; la carte choisie, la ligne de crédit
+  passe en retrait. Les réponses de tout le tunnel (la voie, la réponse de la ligne, les questions du numéro, l'issue)
+  vivent dans l'onglet (`web/lib/tunnel-garde.ts`, `sessionStorage`, clé `mba.tunnel-numero.<espace>`, `v: 1`) : les
+  questions se rejouent par le réducteur (`rejouer`, `web/lib/parcours-numero.ts`, une réponse d'un ancien arbre
+  ignorée), la page les efface une fois le numéro connecté, et ce que le serveur reprend (le retour de Stripe, un numéro
+  attribué) se lit après elles et l'emporte. L'arbre lui-même (`repondreAuxQuestionsNumero`) : chaque réponse au compte
+  Meta Business mène à l'application (2026-12-17), « Oui » à l'application à « Voulez-vous utiliser ce numéro-là ? » ;
+  ses réponses sont des boutons `choix` (`web/components/Bouton.tsx`), celles des cartes à puces des `CarteDeChoix`. L'encadré « Avant de commencer,
   chez Meta » (`EncadreChezMeta`) n'est pas dans ce tunnel (`choixInitial` nul) : ses questions le disent une à une ;
   il reste sur `/brancher` et sur la voie de la ligne. Elle cède la place quand une ligne est payée ou posée. 🔴 « Crédit WhatsApp » reste grisée « sur demande » tant que l'option n'est
   pas en vente, dans TOUS les états, essai compris : jamais « Prendre l'option » pour une option qui ne se prend pas en
@@ -7970,7 +7983,8 @@ touche sert à l'appel de l'application WhatsApp, qui dit « appuyez sur 5 » av
   page la voit fermée alors qu'elle est ouverte, le SDK rend sans code, et ni le code ni les identifiants n'ont plus de
   chemin vers nous. Une réponse sans code SANS annonce `CANCEL` de Meta est donc un « contact perdu »
   (`issueSansCode`), jamais « annulée » : la page propose « Reprendre la connexion » (`ContactPerdu`, les quatre
-  écrans qui ouvrent la fenêtre, `/brancher` compris), et Meta, qui reconnaît ce qui est fait, ne redemande que la
+  écrans qui ouvrent la fenêtre, `/brancher` compris ; l'encadré se centre à l'écran à son apparition, son bouton sous le
+  titre, 2026-12-17), et Meta, qui reconnaît ce qui est fait, ne redemande que la
   confirmation. Une fermeture par la croix y tombe aussi (Meta n'annonce rien), d'où un texte juste pour les deux. La
   page le signale sans attendre (`POST /embedded-signup/contact-perdu`, garde `adminOuLien`, erreur avalée) :
   `signalerContactPerdu` journalise `fenetre_meta_sans_retour`, écrit la trace `numero.contact_perdu` à chaque fois,

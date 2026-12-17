@@ -14,7 +14,6 @@ import { MODES_NUMERO, type ModeNumero } from './parcours-numero';
 export const QUESTIONS_DU_TUNNEL = {
   compte: ['oui', 'non', 'nsp'],
   application: ['oui', 'non'],
-  'numero-application': ['oui', 'non'],
   'meme-numero': ['oui', 'non'],
   deploiement: ['application', 'api'],
   fournir: ['oui', 'non'],
@@ -41,7 +40,6 @@ export const BOUTONS_DU_TUNNEL = {
   'ligne-mien': 'ligne-numero-mien',
   'ligne-notre': 'ligne-numero-notre',
   'ligne-connecter': 'carte-credit-wa-connecter-ligne',
-  'choix-fourni': 'choix-fourni',
   'choix-apporte': 'choix-apporte',
   'choix-coexistence': 'choix-coexistence',
   'fenetre-meta': 'ouvrir-fenetre-meta',
@@ -84,7 +82,7 @@ const BLOC_DES_ALTERNATIVES: Readonly<Record<string, string>> = Object.fromEntri
   ...(Object.keys(QUESTIONS_DU_TUNNEL) as QuestionDuTunnel[]).flatMap((q) => QUESTIONS_DU_TUNNEL[q].map((r) => [`${q}-${r}`, q] as const)),
   ['paiement-carte', 'paiement'], ['paiement-ligne', 'paiement'],
   ['ligne-mien', 'ligne'], ['ligne-notre', 'ligne'],
-  ['choix-fourni', 'issue-api'], ['choix-apporte', 'issue-api'], ['choix-coexistence', 'issue-api'],
+  ['choix-apporte', 'issue-api'], ['choix-coexistence', 'issue-api'],
 ]);
 
 /**
@@ -113,7 +111,7 @@ export function blocDesAlternatives(zones: ReadonlyArray<string | null>): { bloc
  * chemin choisi (`choix:<mode>`) une fois une issue prise.
  */
 export const ETAPES_DU_TUNNEL = [
-  'paiement', 'ligne', 'compte', 'issue_api', 'application', 'numero_application', 'meme_numero', 'coexistence', 'deploiement', 'fournir',
+  'paiement', 'ligne', 'compte', 'application', 'meme_numero', 'coexistence', 'deploiement', 'fournir',
   'numero_api', ...MODES_NUMERO.map((m) => `choix:${m}` as const),
 ] as const;
 export type EtapeDuTunnel = (typeof ETAPES_DU_TUNNEL)[number];

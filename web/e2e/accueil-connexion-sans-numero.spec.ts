@@ -28,6 +28,9 @@ test('🔴 compte relié SANS numéro : l’avertissement s’affiche, et la con
   await page.goto('/connecter-whatsapp');
   await page.getByTestId('carte-meta-choisir').click();
   await page.getByTestId('question-compte-oui').click();
+  await page.getByTestId('question-application-non').click();
+  await page.getByTestId('question-deploiement-api').click();
+  await page.getByTestId('question-numero-oui').click();
   await page.getByTestId('choix-apporte').click();
   await page.getByTestId('ouvrir-fenetre-meta').click();
 

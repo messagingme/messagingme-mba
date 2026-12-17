@@ -135,6 +135,13 @@ export const CE_QUI_EST_FACTURE: {
   },
 };
 
+/**
+ * Le Gestionnaire WhatsApp de Meta, sa page « Vue d'ensemble » : la première des `ETAPES_CARTE_META`, l'adresse que la
+ * FAQ du plugin et la fiche « Changer le nom et la photo » donnent déjà. Le bouton « Mettre un moyen de paiement » de la
+ * console y mène (Julien, 2026-12-17 : « sois pratico pratique ») ; Meta ne documente aucune adresse plus profonde.
+ */
+export const GESTIONNAIRE_WHATSAPP = 'https://business.facebook.com/wa/manage/home/';
+
 /** Après la connexion : la carte chez Meta, sans laquelle les modèles ne partent pas. */
 export const ETAPES_CARTE_META: ReadonlyArray<{ fr: string; en: string }> = [
   {

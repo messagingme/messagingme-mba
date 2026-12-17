@@ -45,6 +45,12 @@ d'un coup d'œil, et qu'elle puisse nous écrire sans rien perdre quand elle blo
 10. **Les captures de la fenêtre du partenaire (ligne de crédit) viennent de Julien**, avant le lot 3, pour « J'utilise un
     numéro existant » et « J'ai besoin d'un numéro ».
 11. **Le chantier se construit dans une copie à part du code** (sans branche, commits sur `main`), accordée par Julien.
+12. **« Oui » au compte Meta Business mène aussi à la question de l'application** (Julien, 2026-12-17, pendant le lot 1 :
+    « certains ont un compte Meta et veulent quand même faire de la coexistence », plusieurs fois vécu, la page ne leur
+    montrait que l'API). Les trois réponses au compte mènent à « Utilisez-vous l'application WhatsApp Business ? » ; le
+    raccourci vers l'API (« Fournissez-moi un numéro », « J'ai déjà un numéro ») disparaît, le numéro API se rejoint par
+    « Par l'API » puis la question du numéro. La réponse au compte ne fait plus que préparer : ses notes, et au lot 3 la
+    consigne de l'écran du portefeuille (« choisissez le vôtre » ou « créez-le ») ; changée, elle garde la suite.
 
 Faits vérifiés pendant le cadrage :
 - la franchise de Meta est de **1 000 messages de service livrés par mois et par numéro** (cerveau, « Pricing WhatsApp
@@ -174,10 +180,13 @@ souscrit, essai commencé) : on n'y revient pas d'ici. Vaut aussi pour un espace
 - Vitrine : la réponse Free de « Quelle formule voulez-vous ? » mène à « Avez-vous un compte Meta Business ? »
   (`compte`), plus à `paiement`.
 - **À la fin** : sur l'écran « Votre numéro WhatsApp est connecté », pour tout numéro que la ligne de crédit ne paie pas
-  (Free, ou Pro avec sa carte), un bloc **« Dernière étape : votre carte chez Meta »** : une phrase (sans carte, vos
-  modèles ne partent pas ; vos réponses dans les 24 h, si), les étapes `ETAPES_CARTE_META`, le lien « Pourquoi un moyen de
-  paiement ? » (la fenêtre du lot 2) et le guide en images (`/aide/payer-meta-poser-votre-carte/`). En Free, il remplace
-  les deux rangées du paiement que l'écran connecté affiche aujourd'hui ; en Pro, il s'ajoute au-dessus d'elles.
+  (Free, ou Pro avec sa carte), un bloc titré, aux mots de Julien (2026-12-17, sur l'écran de production), **« Ce qu'il
+  vous reste à faire pour envoyer des messages via l'API : mettre un moyen de paiement »** : une phrase (sans carte, vos
+  modèles ne partent pas ; vos réponses dans les 24 h, si), pour un numéro qui garde l'application « Les messages que vous
+  envoyez depuis l'application WhatsApp Business restent gratuits. » (la coexistence se lit au compte), les étapes
+  `ETAPES_CARTE_META`, le lien « Pourquoi un moyen de paiement ? » (la fenêtre du lot 2) et le guide en images
+  (`/aide/payer-meta-poser-votre-carte/`). En Free, il remplace les deux rangées du paiement, donc plus rien de la ligne de
+  crédit ; ailleurs, il s'ajoute au-dessus d'elles.
 
 ### 7.3 L'étape du paiement (Pro, Business, Entreprise)
 
@@ -216,6 +225,8 @@ disparaît.
 - **« Utilisez-vous l'application WhatsApp Business ? »** remplace « Avez-vous déjà l'application WhatsApp Business ? ».
   La bulle de « WhatsApp Business » reste (logo, App Store, Google Play), et l'iPhone du lot 2 s'affiche à côté de la
   question (dessous au téléphone).
+- **« Oui » au compte Meta Business ne mène plus à l'API** (décision 12) : les trois réponses mènent à la question de
+  l'application ; l'étape `issue_api`, l'issue `api` de la vitrine et le bouton `choix-fourni` disparaissent.
 - **L'arbre sans « Avez-vous déjà un numéro qui fonctionne sur cette application ? »** :
   - Oui : « Voulez-vous utiliser ce numéro-là ? » ;
   - Non : « Comment voulez-vous utiliser WhatsApp ? » (variante `sans`, l'application à installer si on la choisit).

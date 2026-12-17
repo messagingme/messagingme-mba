@@ -153,7 +153,7 @@ test.describe('La page « Connecter WhatsApp » accompagnée par le CSM', () => 
     await expect(page.getByTestId('csm-fleche')).toHaveAttribute('data-cible', 'qui-regle-meta');
     // Ce que ses deux rangées affichent part avec la question : le CSM n'a rien à dire de mémoire.
     expect(vu.etapes[0]!.question?.precision).toContain('Ligne de crédit');
-    expect(vu.etapes[0]!.question?.precision).toContain('Meta vous facture vos modèles');
+    expect(vu.etapes[0]!.question?.precision).toContain('Vous le poserez après la connexion, avant vos premiers modèles.');
   });
 
   test('🔴 « Quel numéro voulez-vous connecter ? » à la place des deux rangées : elle est annoncée, pas la question du paiement, et ses deux réponses liées entourent la question (relecture de la 4.5, essai 372)', async ({ page }) => {

@@ -1,7 +1,7 @@
 ---
 description: Prendre un numéro fourni par Messaging Me, relié par la fenêtre de Meta ou mis dans votre application WhatsApp Business : la vidéo, puis les six étapes.
 source_section: Accueil (1re entrée du menu)
-source_empreinte: fd2547
+source_empreinte: 876d38
 publique: oui
 rubrique: demarrer-claude, demarrer-console
 rang: 5, 5
@@ -34,8 +34,8 @@ WhatsApp Business », plus bas.
 **2. [console] Choisir « Fournissez-moi un numéro ».** Répondez aux questions de la page, puis choisissez « Fournissez-moi
 un numéro » : un numéro dédié, prêt pour WhatsApp.
 
-Sans compte Meta Business, répondez « Par l'API » à « Comment voulez-vous utiliser WhatsApp ? », puis « Non » à
-« Avez-vous déjà un numéro que vous pourriez utiliser ? ». Pour le mettre dans votre application WhatsApp Business,
+Répondez « Non » à « Utilisez-vous l'application WhatsApp Business ? », « Par l'API » à « Comment voulez-vous
+utiliser WhatsApp ? », puis « Non » à « Avez-vous déjà un numéro que vous pourriez utiliser ? ». Pour le mettre dans votre application WhatsApp Business,
 voir « Avec votre application WhatsApp Business », plus bas.
 
 **3. Payer le numéro, puis ouvrir la fenêtre de Meta.** Sur la page « Connecter WhatsApp », payez 3,50 € par mois (en

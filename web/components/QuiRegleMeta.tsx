@@ -12,6 +12,7 @@ import { EtapeTunnel, FilLigne, FlecheEtape } from '@/components/FilLigne';
 import { eurosDepuisMicro } from '@/lib/agent-solde';
 import type { VueCreditWhatsapp } from '@/lib/api-credit-whatsapp';
 import { MbaNotice } from '@/components/MbaNotice';
+import { RappelCarteMeta } from '@/components/RappelCarteMeta';
 import { EncadreChezMeta, ParcoursNumero } from '@/components/ParcoursNumero';
 import { estPageDePaiement } from '@/lib/api-credit';
 import { lireEtatLigne, ouvrirOptionWhatsapp, type VueEtatLigne } from '@/lib/api-credit-whatsapp';
@@ -27,6 +28,7 @@ import {
 import { useOffre } from '@/lib/use-offre';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { annoncerEtape, etapeDeLaLigne, etapeDuPaiement, texteAffiche } from '@/lib/tunnel-annonce';
+import { garderTunnel, lireTunnel } from '@/lib/tunnel-garde';
 
 /** Après un retour de Stripe : combien de fois, et tous les combien, on relit l'état. */
 const RELECTURES = 15;
@@ -70,12 +72,13 @@ export const NUMERO_AVEC_CARTE = {
 } as const;
 
 /**
- * La carte chez Meta choisie : elle peut se poser APRÈS la connexion (Julien, 2026-11-17), sur le compte Meta Business ;
- * Meta l'exige pour ses modèles (fiche « Ce qu'il faut chez Meta », étape 4).
+ * La carte chez Meta se pose APRÈS la connexion (Julien, 2026-11-17), sur le compte Meta Business ; Meta l'exige pour ses
+ * modèles (fiche « Ce qu'il faut chez Meta », étape 4). Depuis le 2026-12-17, c'est la phrase de la rangée, à côté du bouton
+ * « Je mettrai un moyen de paiement… », lisible avant le choix.
  */
-export const CARTE_PLUS_TARD = {
-  fr: 'Pas encore de carte ? Pas besoin pour connecter votre numéro : vous l’ajouterez ensuite sur votre compte Meta Business, avant vos premiers modèles.',
-  en: 'No card yet? You don’t need one to connect your number: you’ll add it afterwards to your Meta Business account, before your first templates.',
+export const CARTE_APRES_CONNEXION = {
+  fr: 'Vous le poserez après la connexion, avant vos premiers modèles.',
+  en: 'You will add it after the connection, before your first templates.',
 } as const;
 
 /** Avant qu'un espace qui a droit à la ligne ne connecte son numéro avec sa carte : il ne pourra plus y passer. */
@@ -89,7 +92,7 @@ export const AVERTISSEMENT_CARTE = {
  * la sienne. Sur Connecter WhatsApp, c'est la première question du guide du numéro, et la voie de la carte chez Meta y
  * ouvre la suite (`children`) ; sur l'Accueil, tant qu'aucun numéro n'est connecté, elle y mène.
  *
- * La carte du moyen de paiement chez Meta (« Je mets un moyen de paiement (Visa / Mastercard) sur mon compte Meta
+ * La carte du moyen de paiement chez Meta (« Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta
  * Business », Julien, 2026-11-09, lot 3a, avec ses deux liens) : le numéro se connecte par notre application, et Meta le
  * facture. Aucune voie n'est choisie d'avance (Julien, 2026-11-17) : la suite n'apparaît qu'une fois la carte choisie. Elle cède la place quand une ligne est payée ou posée (`en_attente`,
  * `active`), et se reprend d'un clic.
@@ -109,13 +112,26 @@ export const AVERTISSEMENT_CARTE = {
  * Un numéro connecté avec sa carte chez Meta (`numeroAvecCarte`) lit `NUMERO_AVEC_CARTE`, en formule Pro comme en
  * Entreprise : Meta refuse qu'il se reconnecte par la fenêtre du partenaire, plus rien ne le propose (2026-11-13).
  */
-export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children, api, surConnexion, occupe = false, formule = null }: {
+export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children, api, surConnexion, occupe = false, formule = null, formuleFree = false, surChangerFormule, avecApplication = false }: {
   tenantId: string;
   /**
    * La formule de l'espace, dite par la page (« Formule Pro souscrite ») : la première étape, faite, du tunnel de
    * Connecter WhatsApp. `null` : pas d'étape de formule (pas encore lue).
    */
   formule?: string | null;
+  /**
+   * La formule dite est Free (Julien, 2026-12-17) : l'étape faite porte « Changer de formule », qui rouvre les quatre
+   * cartes (la page s'en charge). Absent : une formule payée, qui ne se défait pas d'ici.
+   */
+  surChangerFormule?: () => void;
+  /**
+   * La page dit la formule Free (relecture du lot 1, 2026-12-17) : seule elle sait qu'un Pro vient d'être payé (retour de
+   * Stripe, formule gardée dans l'onglet) alors que l'offre se lit encore Free le temps du webhook. Sans elle, l'étape du
+   * paiement ne se saute jamais.
+   */
+  formuleFree?: boolean;
+  /** Le numéro connecté garde l'application WhatsApp Business (le compte le dit, `coexistence`) : pour le rappel de la carte. */
+  avecApplication?: boolean;
   admin: boolean;
   /**
    * La fenêtre de Meta du parcours de la carte (`children`, monté par la page) est ouverte : changer de voie le
@@ -141,12 +157,17 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
   const [vue, setVue] = useState<VueEtatLigne | null | undefined>(undefined);
   const [relectures, setRelectures] = useState(0);
   const [retour, setRetour] = useState<'recue' | 'abandon' | null>(null);
-  /** La voie choisie d'un clic ; `null` : celle que l'état désigne. */
-  const [carte, setCarte] = useState<boolean | null>(null);
+  /**
+   * La voie choisie d'un clic ; `null` : celle que l'état désigne. Sur Connecter WhatsApp, elle et la réponse de la ligne
+   * se reprennent de l'onglet (`tunnel-garde.ts`, 2026-12-17) ; le retour de Stripe, lu après, garde la priorité.
+   */
+  const gardeIci = lieu === 'connecter' && !connecte;
+  const [carte, setCarte] = useState<boolean | null>(() => (gardeIci ? lireTunnel(tenantId)?.carte ?? null : null));
   const [geste, setGeste] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   /** La réponse à « Votre numéro, ou le nôtre ? » (lot 3v), la fenêtre du partenaire ouverte. */
-  const [numeroLigne, setNumeroLigne] = useState<'mien' | 'notre' | null>(null);
+  const [numeroLigne, setNumeroLigne] = useState<'mien' | 'notre' | null>(() => (gardeIci ? lireTunnel(tenantId)?.ligne ?? null : null));
+  useEffect(() => { if (gardeIci) garderTunnel(tenantId, { carte, ligne: numeroLigne }); }, [gardeIci, tenantId, carte, numeroLigne]);
   /**
    * Une fenêtre de Meta ouverte par une voie de la ligne (« J’utilise un numéro existant », « J’ai besoin d’un numéro »), ou par celle de la carte (`occupe`) :
    * tant qu'elle l'est, aucun geste ne change de voie, ce qui démonterait la connexion en cours (jaune du lot 3v-1).
@@ -167,6 +188,9 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
     const p = new URLSearchParams(window.location.search);
     const o = p.get('option');
     setRetour(o === 'recue' || o === 'abandon' ? o : null);
+    // Revenu de payer l'option (ou d'y renoncer) : la voie gardée dans l'onglet ne vaut plus, l'état lu décide (relecture
+    // du lot 1 : une carte gardée cachait le fil de la ligne qu'il venait de payer).
+    if (o === 'recue' || o === 'abandon') setCarte(null);
     // Le retour de Stripe d'un numéro fourni payé : le parcours de « J’ai besoin d’un numéro » reprend où il en était.
     if (p.get('abonnement') === 'recu') { setNumeroLigne('notre'); setRepriseCarte(true); }
     if (connecte || !api) return undefined;
@@ -224,7 +248,14 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
   // 🔴 AUCUNE VOIE CHOISIE D'AVANCE (Julien, 2026-11-17) : la carte chez Meta l'était, son bouton ne faisait donc rien
   // au clic, et la suite (« Avez-vous un compte Meta Business ? ») s'affichait avant la réponse. Elle suit le clic, sauf
   // un numéro fourni déjà en route (`repriseCarte`), hors fenêtre du partenaire qui a son propre parcours.
-  const carteActive = carte ?? (repriseCarte && !fenetrePartenaire);
+  /**
+   * FREE N'A QUE LA CARTE CHEZ META (Julien, 2026-12-17) : la question du paiement n'y apprend rien et peut faire fuir, elle
+   * ne se pose pas ; la carte se dit une fois le numéro connecté (`RappelCarteMeta`). Seulement sur un état `free` LU : une
+   * offre illisible garde la question. Et seulement si la page dit aussi Free : un Pro qui vient de payer se lit encore Free
+   * le temps du webhook, et il a, lui, la ligne de crédit à choisir (relecture du lot 1).
+   */
+  const sansPaiement = lieu === 'connecter' && !connecte && etat === 'free' && formuleFree;
+  const carteActive = sansPaiement || (carte ?? (repriseCarte && !fenetrePartenaire));
   /**
    * Le clic sur la carte chez Meta amène l'étape suivante à l'écran, sa première question comprise (Julien, 2026-11-17,
    * lot 4 : « on est obligé de scroller à la main ») ; les questions suivantes défilent dans `ParcoursNumero`. Jamais au
@@ -277,7 +308,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
             <div className="grid gap-2 sm:grid-cols-2">
               {/* Les deux réponses sont des zones du CSM (`ligne-mien`, `ligne-notre`, essai 372) : leurs valeurs restent écrites ici. */}
               {([['mien', 'ligne-numero-mien'], ['notre', 'ligne-numero-notre']] as const).map(([r, testid]) => (
-                <Bouton key={r} type="button" variante={choisie === r ? 'principal' : 'secondaire'} aria-pressed={choisie === r} disabled={fenetreOuverte} onClick={() => repondreLigne(r)} data-testid={testid}>
+                <Bouton key={r} type="button" variante={choisie === r ? 'principal' : 'choix'} aria-pressed={choisie === r} disabled={fenetreOuverte} onClick={() => repondreLigne(r)} data-testid={testid}>
                   {t(QUESTION_LIGNE_NUMERO[r].fr, QUESTION_LIGNE_NUMERO[r].en)}
                 </Bouton>
               ))}
@@ -345,10 +376,10 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
 
   // La carte chez Meta : sur Connecter WhatsApp elle ouvre le guide, sauf un numéro connecté dont l'option n'est pas arrêtée.
   const boutonCarte = lieu === 'accueil' ? (
-    <Link href="/connecter-whatsapp" data-testid="carte-meta-choisir" className={classesBouton('secondaire')}>{t(QUESTION_PAIEMENT.carte.titre.fr, QUESTION_PAIEMENT.carte.titre.en)}</Link>
+    <Link href="/connecter-whatsapp" data-testid="carte-meta-choisir" className={classesBouton('secondaire', 'normale', 'w-full whitespace-normal py-3 text-left')}>{t(QUESTION_PAIEMENT.carte.titre.fr, QUESTION_PAIEMENT.carte.titre.en)}</Link>
   ) : !connecte ? (
     // Les deux réponses à égalité tant que rien n'est choisi ; la ligne de crédit passe en gris une fois la carte prise.
-    <Bouton type="button" variante={carteActive || carte === null ? 'principal' : 'secondaire'} aria-pressed={carteActive} disabled={fenetreOuverte} onClick={choisirCarte} data-testid="carte-meta-choisir">
+    <Bouton type="button" className="w-full whitespace-normal py-3 text-left" variante={carteActive || carte === null ? 'principal' : 'secondaire'} aria-pressed={carteActive} disabled={fenetreOuverte} onClick={choisirCarte} data-testid="carte-meta-choisir">
       {t(QUESTION_PAIEMENT.carte.titre.fr, QUESTION_PAIEMENT.carte.titre.en)}
     </Bouton>
   ) : etat === 'arretee' && admin ? (
@@ -359,28 +390,29 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
   // Un numéro connecté que la ligne ne paie pas est payé par sa carte : elle est mise en avant (jaune 4 du lot B).
   const metaEnAvant = lieu === 'accueil' || connecte ? !lignePayee : carteActive;
 
-  // Chaque voie sur UNE rangée, sa carte à gauche et son geste à droite (essai 263, Julien, 2026-11-16 : les boutons sous
-  // deux colonnes ne disaient pas à quelle carte ils allaient).
-  const rangee = (carteEl: ReactNode, geste: ReactNode, testid: string) => (
-    <div data-testid={testid} className="grid gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] sm:items-center">
-      {carteEl}
-      {geste ? <div className="space-y-2">{geste}</div> : <div className="hidden sm:block" />}
+  /**
+   * Chaque voie sur UNE rangée (essai 263), son GESTE À GAUCHE et ce qu'il faut savoir à droite (Julien, 2026-12-17 : la
+   * carte, ses deux liens et un bouton qui répétait son titre ne disaient pas sur quoi cliquer). Au téléphone, le geste
+   * d'abord. Sans geste (un numéro connecté), le bloc prend toute la largeur et porte le titre.
+   */
+  const rangee = (geste: ReactNode, infos: ReactNode, testid: string) => (
+    <div data-testid={testid} className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-start">
+      {geste && <div className="space-y-2">{geste}</div>}
+      <div className={geste ? '' : 'sm:col-span-2'}>{infos}</div>
     </div>
   );
   const carteMeta = (
     <div data-testid="carte-meta" className={`rounded-carte border p-4 ${metaEnAvant ? 'border-ink-900' : 'border-ink-200'}`}>
-      <div className="text-sm font-semibold text-ink-900">{t(QUESTION_PAIEMENT.carte.titre.fr, QUESTION_PAIEMENT.carte.titre.en)}</div>
-      <p className="mt-1 text-sm text-ink-700">
-        {t('Vous connectez votre numéro, et Meta vous facture vos modèles sur ce moyen de paiement.', 'You connect your number, and Meta bills your templates to this payment method.')}
+      {!boutonCarte && <div className="text-sm font-semibold text-ink-900">{t(QUESTION_PAIEMENT.carte.titre.fr, QUESTION_PAIEMENT.carte.titre.en)}</div>}
+      <p className={`text-sm text-ink-700 ${boutonCarte ? '' : 'mt-1'}`}>
+        {connecte
+          ? t('Vous connectez votre numéro, et Meta vous facture vos modèles sur ce moyen de paiement.', 'You connect your number, and Meta bills your templates to this payment method.')
+          : t(CARTE_APRES_CONNEXION.fr, CARTE_APRES_CONNEXION.en)}
       </p>
       {/* Un espace qui a droit à la ligne, sans numéro : avant de prendre cette voie, il apprend qu'elle est sans
           retour (Meta refuse la reconnexion d'un numéro connecté avec sa carte, décision de Julien du 2026-11-13). */}
       {fenetrePartenaire && (
         <p className="mt-2 text-sm text-alerte-700" data-testid="carte-meta-avertissement-ligne">{t(AVERTISSEMENT_CARTE.fr, AVERTISSEMENT_CARTE.en)}</p>
-      )}
-      {/* Choisie : la carte peut attendre la connexion (Julien, 2026-11-17). */}
-      {carteActive && !connecte && (
-        <p className="mt-2 text-sm font-semibold text-ink-900" data-testid="carte-meta-plus-tard">{t(CARTE_PLUS_TARD.fr, CARTE_PLUS_TARD.en)}</p>
       )}
       {/* Ses deux liens (lot 3a) : pourquoi un moyen de paiement, et ce qu'est un compte Meta Business. */}
       <p data-testid="carte-meta-liens" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -394,26 +426,24 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
   );
   const carteLigne = (
     <div data-testid="carte-credit-wa" data-etat={etat ?? ''} aria-disabled={grisee || undefined} className={`rounded-carte border p-4 ${lignePayee ? 'border-ink-900' : 'border-ink-200'} ${carteActive && !connecte ? 'opacity-60' : ''}`}>
-      <div className={`text-sm font-semibold text-ink-900 ${grisee ? 'opacity-60' : ''}`}>{t(QUESTION_PAIEMENT.credit.titre.fr, QUESTION_PAIEMENT.credit.titre.en)}</div>
-      <p className={`mt-1 text-sm text-ink-700 ${grisee ? 'opacity-60' : ''}`}>
+      {/* Grisée, le bouton à gauche porte déjà le titre : il ne se répète pas. */}
+      {!grisee && <div className="text-sm font-semibold text-ink-900">{t(QUESTION_PAIEMENT.credit.titre.fr, QUESTION_PAIEMENT.credit.titre.en)}</div>}
+      <p className={`text-sm text-ink-700 ${grisee ? 'opacity-60' : 'mt-1'}`}>
         {/* Une Entreprise : son contrat, jamais le prix de l'option (jaune 9 du lot B, texte validé par Julien le 2026-11-06). */}
         {offre === 'entreprise'
           ? t('Vous payez vos messages chez Messaging Me, sans carte chez Meta, selon votre contrat Entreprise.', 'You pay for your messages at Messaging Me, with no card at Meta, under your Enterprise contract.')
           : t(QUESTION_PAIEMENT.credit.texte.fr, QUESTION_PAIEMENT.credit.texte.en)}
       </p>
       {ligne && <p className="mt-2 text-sm font-semibold text-ink-900" data-testid="carte-credit-wa-ligne">{ligne}</p>}
+      {/* L'avertissement des numéros qui gardent l'application : ce qu'il faut savoir avant de prendre l'option. */}
+      {avertissement && <div className="mt-2">{avertissement}</div>}
     </div>
   );
-  const gesteLigne = (grisee || action || avertissement) ? (
-    <>
-      {avertissement}
-      {grisee ? (
-        <Bouton type="button" variante="secondaire" disabled data-testid="carte-credit-wa-grisee">
-          {t(QUESTION_PAIEMENT.credit.titre.fr, QUESTION_PAIEMENT.credit.titre.en)}
-        </Bouton>
-      ) : action}
-    </>
-  ) : null;
+  const gesteLigne = grisee ? (
+    <Bouton type="button" className="w-full whitespace-normal py-3 text-left" variante="secondaire" disabled data-testid="carte-credit-wa-grisee">
+      {t(QUESTION_PAIEMENT.credit.titre.fr, QUESTION_PAIEMENT.credit.titre.en)}
+    </Bouton>
+  ) : action;
   /**
    * L'option payée (ou une Entreprise sans numéro), sur Connecter WhatsApp, la voie de la carte pas reprise : la
    * confirmation en tête, la question du numéro en titre, sans la voie de la carte chez Meta (essai 263).
@@ -434,7 +464,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
    * parcours du numéro.
    */
   const annoncerPaiement = lieu === 'connecter' && !connecte && admin && vue !== undefined
-    && carte === null && numeroLigne === null && !carteActive && !confirmee;
+    && carte === null && numeroLigne === null && !carteActive && !confirmee && !sansPaiement;
   /**
    * La question du numéro de la ligne de crédit (« Quel numéro voulez-vous connecter ? »), annoncée elle aussi (essai 372 :
    * en Entreprise, le CSM ne pouvait montrer ni « J’utilise un numéro existant », ni ce que la personne avait répondu) :
@@ -495,8 +525,8 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
         </div>
       ) : (
         <div className="mt-4 space-y-4">
-          {rangee(carteMeta, boutonCarte, 'rangee-meta')}
-          {rangee(carteLigne, gesteLigne, 'rangee-ligne')}
+          {rangee(boutonCarte, carteMeta, 'rangee-meta')}
+          {rangee(gesteLigne, carteLigne, 'rangee-ligne')}
         </div>
       )}
       {erreur && <p className="mt-3 text-sm text-danger" data-testid="carte-credit-wa-erreur">{erreur}</p>}
@@ -509,24 +539,35 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
    */
   if (lieu === 'connecter' && !connecte && !confirmee) {
     const decalage = formule ? 1 : 0;
+    // L'état de la ligne pas encore lu : ni la question du paiement, ni la suite (sinon, en Free, la question s'afficherait
+    // le temps d'une lecture, puis disparaîtrait).
+    const enLecture = vue === undefined && !carteActive;
     return (
       <ol className="mt-6" data-testid={TESTID_CSM.tunnelNumero}>
         {formule && (
           <>
-            <EtapeTunnel testid="tunnel-formule" numero={1} statut="fait" titre={formule} />
-            <FlecheEtape />
+            <EtapeTunnel testid="tunnel-formule" numero={1} statut="fait" titre={formule}>
+              {surChangerFormule && (
+                <Bouton type="button" variante="discret" taille="petite" disabled={fenetreOuverte} onClick={surChangerFormule} data-testid="changer-formule">
+                  {t('Changer de formule', 'Change plan')}
+                </Bouton>
+              )}
+            </EtapeTunnel>
+            {!enLecture && <FlecheEtape />}
           </>
         )}
-        <EtapeTunnel
-          testid="qui-regle-meta" numero={1 + decalage} statut={carteActive ? 'fait' : 'en_cours'}
-          titre={t(QUESTION_PAIEMENT.texte.fr, QUESTION_PAIEMENT.texte.en)} detail={t(QUESTION_PAIEMENT.precision.fr, QUESTION_PAIEMENT.precision.en)}
-        >
-          {contenu}
-        </EtapeTunnel>
+        {!enLecture && !sansPaiement && (
+          <EtapeTunnel
+            testid="qui-regle-meta" numero={1 + decalage} statut={carteActive ? 'fait' : 'en_cours'}
+            titre={t(QUESTION_PAIEMENT.texte.fr, QUESTION_PAIEMENT.texte.en)} detail={t(QUESTION_PAIEMENT.precision.fr, QUESTION_PAIEMENT.precision.en)}
+          >
+            {contenu}
+          </EtapeTunnel>
+        )}
         {carteActive && (
           <>
-            <FlecheEtape />
-            <EtapeTunnel testid="tunnel-numero-meta" numero={2 + decalage} statut="en_cours" titre={t('Connecter votre numéro chez Meta', 'Connect your number at Meta')}>
+            {!sansPaiement && <FlecheEtape />}
+            <EtapeTunnel testid="tunnel-numero-meta" numero={(sansPaiement ? 1 : 2) + decalage} statut="en_cours" titre={t('Connecter votre numéro chez Meta', 'Connect your number at Meta')}>
               {children}
             </EtapeTunnel>
           </>
@@ -535,7 +576,17 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
     );
   }
 
+  /**
+   * LA CARTE À LA FIN (Julien, 2026-12-17) : un numéro connecté que la ligne de crédit ne paie pas (état lu) reçoit ce
+   * qu'il lui reste à faire pour envoyer par l'API (`RappelCarteMeta`). En Free, à la place des rangées du paiement, qui
+   * n'y offrent rien, pas même la ligne de crédit ; ailleurs, au-dessus d'elles.
+   */
+  const rappelCarte = lieu === 'connecter' && connecte && vue !== undefined && vue !== null && !lignePayee;
+  if (rappelCarte && etat === 'free') return <RappelCarteMeta avecApplication={avecApplication} />;
+
   return (
+    <>
+    {rappelCarte && <RappelCarteMeta avecApplication={avecApplication} />}
     <div className={lieu === 'accueil' ? 'mb-4' : 'mt-6'}>
       <div data-testid="qui-regle-meta" className="rounded-carte border border-ink-200 bg-white p-5">
         <div className="text-base font-semibold text-ink-900">{t(QUESTION_PAIEMENT.texte.fr, QUESTION_PAIEMENT.texte.en)}</div>
@@ -563,6 +614,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
         <ParcoursNumero tenantId={tenantId} api={api} choixInitial="fourni" parLaLigne retour="console" connecte={connecte} surConnexion={surConnexion} surOccupe={setFenetreLigne} />
       )}
     </div>
+    </>
   );
 }
 

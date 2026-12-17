@@ -226,8 +226,9 @@ Tarifs. Business et Entreprise mènent à « Parlons de votre projet », chacune
 voulez-vous construire ? »** : la console (« Créer mon espace », `/signup?offre=pro`) ou « Claude Code ou Codex » (leurs
 logos en grand, le nom en petit). **« Quelle solution pour payer vos messages Meta ? »** (même question dans la console et
 la skill `mise-en-service`) : le moyen de paiement chez Meta, avec le coche vert « Une étape à faire tout à la fin, une
-fois votre numéro connecté. », ou la ligne de crédit, grisée en Free (« Avec la formule Pro. ») ; au téléphone, « Je mets
-un moyen de paiement » et « Je veux une ligne de crédit ». « Eh oui, Meta facture chaque modèle que vous envoyez 💸 »
+fois votre numéro connecté. », ou la ligne de crédit ; au téléphone, « Je mettrai un moyen de paiement » et « Je veux une
+ligne de crédit ». Depuis le 2026-12-17, Free n'a pas cette question : Free n'a que la carte chez Meta, la page passe
+au compte Meta Business. « Eh oui, Meta facture chaque modèle que vous envoyez 💸 »
 (sans l'emoji dans la console, qui les refuse). Puis **le compte Meta Business** (le logo de Meta au-dessus),
 **l'application WhatsApp Business** (la garder : la coexistence, le meilleur des deux mondes, le numéro reste dans
 l'application et envoie aussi depuis Messaging Me), **« Comment voulez-vous utiliser WhatsApp ? »** (2026-11-17 : deux
@@ -3057,30 +3058,33 @@ scénario, comment importer des contacts.
   la même chose avant de donner le lien de connexion, sans poser de question, et la vitrine le rappelle dans ses étapes
   et sa FAQ. Depuis le 2026-11-10, la fiche se range en « Avant la connexion » et « Après la connexion », et elle, la FAQ
   du plugin et la vitrine disent qui paie Meta avec la franchise des réponses et l'exception de la ligne de crédit.
-- ✅ **Puis les questions du tunnel de la vitrine** (2026-10-30) : la page pose « Avez-vous un compte Meta Business ? ».
-  Oui : le numéro API, « Fournissez-moi un numéro » ou « J'ai déjà un numéro », avec « Votre numéro sert déjà dans
-  WhatsApp ou dans l'application WhatsApp Business ? Vous pouvez le garder », qui ouvre la carte de l'application
-  gardée, avec, sous la phrase de WhatsApp ordinaire, les liens App Store et Google Play. Non, ou « Je ne sais pas »
-  (avec où le vérifier, business.facebook.com) : « Avez-vous déjà l'application WhatsApp Business ? », dont le titre
-  ouvre une bulle sur « WhatsApp Business » (2026-11-17 : le logo de l'application, ce qu'elle est, ses deux magasins).
+- ✅ **Puis les questions du tunnel de la vitrine** (2026-10-30) : la page pose « Avez-vous un compte Meta Business ? »,
+  avec « Qu'est-ce qu'un compte Meta Business ? » à côté des réponses (2026-12-17). Chaque réponse, « Je ne sais pas »
+  comprise (avec où le vérifier, business.facebook.com), mène à « Utilisez-vous l'application WhatsApp Business ? »
+  (2026-12-17 : avec un compte, beaucoup veulent garder leur application, et « Oui » ne leur montrait que l'API), dont le
+  titre ouvre une bulle sur « WhatsApp Business » (2026-11-17 : le logo de l'application, ce qu'elle est, ses deux
+  magasins). Les réponses ont l'air de boutons avant d'être choisies : un bord de la couleur de la marque, le texte en
+  gras (2026-12-17).
   L'offre, la première question de la vitrine, est celle de l'espace. Comme sur la vitrine (2026-10-31), une question
   répondue reste affichée, la réponse choisie en évidence et les autres estompées, la suite s'affiche dessous, et
   cliquer une autre réponse change de chemin ; chaque nouvelle question vient à l'écran d'elle-même (2026-11-17), sans
   défiler à la main ; plus aucune voie par QR code. Claude pose les mêmes (skill `mise-en-service`).
-  - **Oui à l'application** (2026-11-17) : « Avez-vous déjà un numéro qui fonctionne sur cette application ? ». Oui
-    mène à « Voulez-vous utiliser ce numéro-là ? », dont le Oui garde l'application (« Ouvrir la fenêtre de
-    Meta »).
-  - **« Comment voulez-vous utiliser WhatsApp ? »** (2026-11-17) : deux cartes d'une ligne, « Avec l'application
-    WhatsApp Business » (on répond aussi depuis son téléphone, l'agent IA depuis Messaging Me) et « Directement par
-    l'API officielle » (tout passe par Messaging Me : réponses automatiques, campagnes, Inbox à plusieurs), le détail
-    dans une bulle, « Ce que ça change », au survol ou au clic (l'application : le nom et la photo s'y règlent, elle
-    perd ses listes de diffusion et son message d'absence, s'ouvre au moins toutes les deux semaines, pas de ligne de
-    crédit ; l'API : le nom affiché se personnalise chez Meta, qui le relit, et le compte Meta Business se crée en
-    chemin). Réponses « Avec l'application » et « Par l'API ». Elle se pose à trois endroits : Non à l'application, où
-    la choisir, c'est d'abord l'installer (« Installez d'abord WhatsApp Business sur votre téléphone : elle est
-    gratuite. », avec ses deux magasins) ; Non au numéro qui fonctionne sur l'application ; Non à ce numéro-là, où la
-    carte de l'application devient « Un 2e compte dans l'application WhatsApp Business » (une application en porte deux
-    au plus).
+  - **Oui à l'application** : « Voulez-vous utiliser ce numéro-là ? » (2026-12-17 : qui utilise l'application y a un
+    numéro ; « Avez-vous déjà un numéro qui fonctionne sur cette application ? » n'existe plus), en deux cartes à
+    puces : « Oui, ce numéro-là » (on parle toujours à ses clients depuis l'application, on automatise aussi ses
+    messages avec Messaging Me ; mais les clients voient le numéro, pas le nom de l'entreprise ; Messaging Me relie le
+    numéro par la coexistence de Meta), dont le Oui garde l'application (« Ouvrir la fenêtre de Meta ») ; « Non, un
+    autre numéro », qui mène à la question suivante.
+  - **« Comment voulez-vous utiliser WhatsApp ? »** (2026-11-17) : deux cartes à puces depuis le 2026-12-17, ce que
+    la voie apporte puis ce qu'elle coûte, le bouton en bas. « Avec l'application WhatsApp Business » : on l'utilise au
+    quotidien pour répondre et envoyer ses messages, on automatise aussi ses envois et ses réponses avec Messaging Me ;
+    mais les clients voient le numéro, pas le nom de l'entreprise. « Directement par l'API officielle » : toutes les
+    réponses et les envois se font dans Messaging Me, le nom de l'entreprise s'affiche à la place du numéro ; mais pas
+    d'application pour répondre depuis son téléphone. Réponses « Avec l'application » et « Par l'API ». Elle se pose à
+    deux endroits : Non à l'application, où la choisir, c'est d'abord l'installer (« Installez d'abord WhatsApp Business
+    sur votre téléphone : elle est gratuite. », avec ses deux magasins) ; Non à ce numéro-là, où la carte de
+    l'application devient « Un 2e compte dans l'application WhatsApp Business » (une application en porte deux au
+    plus).
   - **Avec l'application** : « Souhaitez-vous qu'on vous fournisse un numéro ? ».
   - **Oui au numéro fourni** : « Un numéro de chez nous, dans votre application WhatsApp Business », 3,50 € par mois en
     Free, inclus en Pro (pendant l'essai du Pro, 3,50 € déduits de la première facture de formule Pro, non remboursés sans formule Pro). « Fournissez-moi un numéro »
@@ -3099,10 +3103,15 @@ scénario, comment importer des contacts.
     gris, celles de sa voie : le numéro et son code, puis la fenêtre de Meta ; ou le numéro ajouté dans l'application,
     puis la fenêtre de Meta qui la garde.
   - **La reprise** : un rechargement, le retour de Stripe ou un retour plus tard dans le même navigateur reprend le
-    numéro fourni dans sa variante, celle de la fenêtre de Meta ou celle de l'application.
+    numéro fourni dans sa variante, celle de la fenêtre de Meta ou celle de l'application. Et depuis le 2026-12-17, les
+    réponses du tunnel restent dans l'onglet (la voie du paiement, les questions, l'issue choisie) : un détour par la
+    page Support ou un rechargement ne fait plus tout recommencer ; un nouvel onglet repart de zéro, et le numéro
+    connecté, elles s'effacent.
   - **Plus proposé** : le numéro de chez nous relié par la fenêtre de Meta pendant que l'application garde le sien (Non
     à ce numéro-là, du 2026-11-10 au 2026-11-17) ; « Fournissez-moi un numéro » après un Oui à « Avez-vous déjà un
-    numéro que vous pourriez utiliser ? » (jusqu'au 2026-11-17).
+    numéro que vous pourriez utiliser ? » (jusqu'au 2026-11-17) ; « Oui » au compte Meta Business menait droit à l'API,
+    et « Avez-vous déjà un numéro qui fonctionne sur cette application ? » suivait « Oui » à l'application (jusqu'au
+    2026-12-17).
 - ✅ **La carte chez Meta, juste après la connexion.** Dans notre montage, Meta facture le client directement : sans
   carte valable (Visa ou Mastercard), seules les réponses dans la fenêtre de 24 heures partent, les modèles sont
   bloqués. Messaging Me le détecte (la santé du compte, relue en général toutes les 20 minutes, et à chaque ouverture
@@ -3299,13 +3308,18 @@ scénario, comment importer des contacts.
   n’existe plus, et le sélecteur par conversation non plus.
 - ✅ **« Qui paie vos messages à Meta ? »** (révision de la ligne de crédit, lot B, 2026-11-06) : tant qu'aucun numéro n'est
   rattaché, la page « Connecter WhatsApp » pose la question juste après l'offre (l'Accueil y mène par « Continuer la
-  mise en service »). « Je mets un moyen de paiement
-  (Visa / Mastercard) sur mon compte Meta Business » (2026-11-10) : le numéro se connecte, et Meta facture les modèles
-  sur ce moyen de paiement (le bouton mène au guide du numéro ; deux liens : pourquoi un moyen de paiement, ce qu'est un
-  compte Meta Business). « Ligne de crédit » : il prépaie ses messages chez Messaging Me, sans carte chez Meta, 30 € HT par numéro et
+  mise en service »). Chaque voie sur une rangée, son bouton à gauche, ce qu'il faut savoir à droite (2026-12-17 : « on
+  sait pas sur quoi cliquer »). « Je mettrai un moyen de paiement
+  (Visa / Mastercard) sur mon compte Meta Business » (2026-11-10, au futur depuis le 2026-12-17) : le numéro se
+  connecte, et Meta facture les modèles sur ce moyen de paiement, posé après la connexion, avant les premiers modèles
+  (deux liens : pourquoi un moyen de paiement, ce qu'est un compte Meta Business). En Free, pas de question (2026-12-17) :
+  l'étape 1, la formule, porte « Changer de formule », et le numéro vient en étape 2. Une fois le numéro connecté sans
+  ligne de crédit, l'écran dit « Ce qu'il vous reste à faire pour envoyer des messages via l'API : mettre un moyen de
+  paiement », un bouton « Mettre un moyen de paiement » qui ouvre le Gestionnaire WhatsApp de Meta, le chemin chez Meta en
+  une ligne (Julien, le même jour : « sois pratico pratique »), et pour un numéro qui garde l'application, « Les messages que vous envoyez depuis
+  l'application WhatsApp Business restent gratuits. » ; en Free, plus rien de la ligne de crédit sur cet écran. « Ligne de crédit » : il prépaie ses messages chez Messaging Me, sans carte chez Meta, 30 € HT par numéro et
   par mois, avec la formule Pro, dès son essai, ou Business ; un administrateur le prend sur la carte (« Prendre
-  l'option »), puis connecte son numéro par la fenêtre du partenaire (en Free, grisé « avec la formule Pro » ; hors
-  vente, grisé, sur demande au Support). Un numéro qui garde l'application
+  l'option »), puis connecte son numéro par la fenêtre du partenaire (hors vente, grisé, sur demande au Support). Un numéro qui garde l'application
   WhatsApp Business reste sur la carte chez Meta : la ligne de crédit n'est pas possible avec l'application. La carte
   suit l'état de l'espace (à prendre, payée et en attente de sa ligne, active, arrêtée) ; Claude lit le même état
   (`get_setup_state`).
@@ -7176,8 +7190,9 @@ bout sans que la page en reçoive la fin (une page de Meta coupe le lien entre l
 la croix. La page ne dit plus « annulée » : un encadré « Nous n'avons pas reçu la fin de la fenêtre de Meta » demande de
 terminer la fenêtre si elle est encore ouverte, puis de cliquer « Reprendre la connexion », qui la rouvre ; Meta
 reconnaît ce qui est déjà fait et ne demande que la confirmation, sans redémarrer le navigateur. Valable sur la page du
-lien de Claude Code comme dans la console. Chaque cas s'inscrit au journal de l'espace (« Fenêtre de Meta sans
-retour ») et alerte l'équipe Messaging Me, une fois par espace et par demi-heure, pour relancer le client.
+lien de Claude Code comme dans la console. Depuis le 2026-12-17, l'encadré vient de lui-même au milieu de l'écran, son
+bouton juste sous le titre (il fallait parfois descendre pour le voir). Chaque cas s'inscrit au journal de l'espace
+(« Fenêtre de Meta sans retour ») et alerte l'équipe Messaging Me, une fois par espace et par demi-heure, pour relancer le client.
 
 **Les questions d'abord (2026-10-30).** Avant le lien, Claude pose celles du tunnel de la vitrine, une à une, chacune
 sans en supposer la réponse : l'offre, qui paie Meta, le compte Meta Business (Oui : numéro libre ou fourni, ou

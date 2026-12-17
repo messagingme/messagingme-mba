@@ -28,7 +28,7 @@ export const AIDE_NUMERO_FOURNI: AdresseAide = {
 
 /**
  * « Payer Meta » (lot 4a-2) : pourquoi Meta veut un moyen de paiement, où le poser, et le Crédit WhatsApp. C'est le lien
- * « Pourquoi un moyen de paiement ? » de la carte « Je mets un moyen de paiement (Visa / Mastercard) sur mon compte Meta
+ * « Pourquoi un moyen de paiement ? » de la carte « Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta
  * Business » (lot 3a, décision de Julien du 2026-11-09 ; « Payer Meta » depuis le lot 4b), avec, à côté, ce qu'est un
  * compte Meta Business.
  */

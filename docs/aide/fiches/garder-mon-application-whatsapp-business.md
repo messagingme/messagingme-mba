@@ -22,16 +22,19 @@ votre site, de votre logiciel ou de votre boutique.
 vers la page « Connecter WhatsApp ». La page rappelle ce qui change, puis le bouton ouvre la fenêtre de Meta, où vous
 vous connectez avec votre profil Facebook.
 
-**1. [console] Ouvrir la fenêtre de Meta.** Sur la page « Connecter WhatsApp », cliquez sur « Vous pouvez le garder »,
-puis sur « Ouvrir la fenêtre de Meta » : elle s'ouvre, et vous vous y connectez avec votre profil Facebook.
+**1. [console] Ouvrir la fenêtre de Meta.** Sur la page « Connecter WhatsApp », avec ou sans compte Meta Business,
+répondez « Oui » à « Utilisez-vous l'application WhatsApp Business ? », puis « Oui » à « Voulez-vous utiliser ce
+numéro-là ? », et cliquez sur « Ouvrir la fenêtre de Meta » : elle s'ouvre, et vous vous y connectez avec votre profil
+Facebook.
 
-Sans compte Meta Business, les questions de la page mènent au même bouton : « Oui » à l'application WhatsApp Business,
-puis « Oui » au numéro qui y fonctionne et à « Voulez-vous utiliser ce numéro-là ? ». Sinon, répondez « Avec
+Passé par « Par l'API » avec votre numéro ? « Vous pouvez le garder » mène au même bouton. Sinon, répondez « Avec
 l'application » à « Comment voulez-vous utiliser WhatsApp ? », puis « Non » à « Souhaitez-vous qu'on vous fournisse un
 numéro ? » : vous y installez un numéro à vous.
 
-**2. Saisir votre numéro.** Entrez le numéro de votre application WhatsApp Business, avec son pays, puis choisissez
-comment Meta le vérifie (par message ou par appel) et suivez ce qu'il demande.
+**2. Saisir votre numéro.** Dans la liste « Numéro de téléphone », choisissez « Saisir un nouveau numéro de
+téléphone », jamais un numéro virtuel, puis entrez le numéro de votre application WhatsApp Business, avec son pays.
+Choisissez comment Meta le vérifie (« Message texte » ou « Appel téléphonique ») et suivez ce qu'il demande : Meta
+reconnaît votre application et vous propose de la relier.
 
 **3. Vérifier votre profil.** Meta reconnaît le profil de votre application : son nom, sa photo et votre numéro. S'il
 ne correspond pas, revenez en arrière et corrigez le numéro.

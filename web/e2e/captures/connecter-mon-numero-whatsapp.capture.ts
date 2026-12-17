@@ -57,12 +57,16 @@ for (const locale of ['fr', 'en'] as Locale[]) {
       // 2. Comment payer vos messages Meta : les deux choix, rien de choisi d'avance.
       await expect(page.getByTestId('qui-regle-meta')).toBeVisible();
       await capturer(page, CLE, 2, locale, page.getByTestId('tunnel-numero'), 'haut', page.getByTestId('carte-meta-choisir'));
-      // 3. La carte chez Meta choisie, l'étape du numéro s'ouvre : « Oui » au compte Meta Business, puis votre numéro ou
-      // le nôtre. Un peu d'air en bas laisse la page descendre jusque-là.
+      // 3. La carte chez Meta choisie, l'étape du numéro s'ouvre : les questions, une à la fois, jusqu'au numéro de chez
+      // nous (2026-12-17 : « Oui » au compte Meta Business mène aussi à la question de l'application). Un peu d'air en bas
+      // laisse la page descendre jusque-là.
       await page.getByTestId('carte-meta-choisir').click();
       await page.getByTestId('question-compte-oui').click();
+      await page.getByTestId('question-application-non').click();
+      await page.getByTestId('question-deploiement-api').click();
+      await page.getByTestId('question-numero-non').click();
       await page.locator('main').evaluate((m) => { (m as HTMLElement).style.paddingBottom = '160px'; });
-      await capturer(page, CLE, 3, locale, page.getByTestId('tunnel-numero-meta'), 'haut', page.getByTestId('choix-fourni'));
+      await capturer(page, CLE, 3, locale, page.getByTestId('tunnel-numero-meta'), 'bas', page.getByTestId('choix-issue-fourni'));
     });
 
     test(`${CLE} (${locale}) : numéro connecté`, async ({ page }) => {

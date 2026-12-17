@@ -4,8 +4,8 @@ import {
 import type { ModeNumero } from './partage/parcours-numero';
 import { reponsesDesQuestionsNumero, type EtatQuestionsNumero, type VarianteDeploiementNumero } from './parcours-numero';
 import {
-  DEPLOIEMENT_SECOND, QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_LIGNE_NUMERO,
-  QUESTION_MEME_NUMERO, QUESTION_NUMERO, QUESTION_NUMERO_APPLICATION, QUESTION_PAIEMENT,
+  CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR,
+  QUESTION_LIGNE_NUMERO, QUESTION_MEME_NUMERO, QUESTION_NUMERO, QUESTION_PAIEMENT, type CarteChoix,
 } from './questions-numero';
 
 /**
@@ -26,9 +26,24 @@ function laQuestion(t: Traduire, q: { texte: Texte; precision?: Texte }, reponse
   };
 }
 
-/** Les boutons d'une issue de l'API : son propre numéro seul, ou aussi un numéro de chez nous. */
-const issueApi = (seulementLeSien: boolean) =>
-  (seulementLeSien ? ['choix-apporte', 'choix-coexistence'] : ['choix-fourni', 'choix-apporte', 'choix-coexistence']);
+/**
+ * Une carte à puces en une ligne, pour le CSM (2026-12-17) : son titre, ce qu'on gagne (+), ce qu'on n'a pas (-), son
+ * pied. Il explique ainsi les cartes que l'écran montre, et non deux boutons « Oui » et « Non » sans leur sens.
+ */
+function carteEnLigne(t: Traduire, c: CarteChoix): string {
+  return [
+    `« ${t(c.titre.fr, c.titre.en)} »`, ...c.plus.map((x) => `+ ${t(x.fr, x.en)}`), ...c.moins.map((x) => `- ${t(x.fr, x.en)}`),
+    ...(c.pied ? [t(c.pied.fr, c.pied.en)] : []),
+  ].join(' ');
+}
+
+/** Une question à cartes : sa précision, puis une ligne par carte. */
+function avecLesCartes(q: ReturnType<typeof laQuestion>, t: Traduire, cartes: readonly CarteChoix[]): ReturnType<typeof laQuestion> {
+  return { ...q, precision: [q.precision, ...cartes.map((c) => carteEnLigne(t, c))].filter((l): l is string => l !== null && l !== '').join('\n') };
+}
+
+/** Les boutons de l'issue de l'API, après « Oui » à « un numéro que vous pourriez utiliser ? » : son propre numéro seul. */
+const ISSUE_API_SIENNE = ['choix-apporte', 'choix-coexistence'] as const;
 
 export function etapeAffichee(e: EtatQuestionsNumero, choix: ModeNumero | null, t: Traduire): EtapeAffichee {
   const r = reponsesDesQuestionsNumero(e);
@@ -41,26 +56,20 @@ export function etapeAffichee(e: EtatQuestionsNumero, choix: ModeNumero | null, 
       return etape('compte', laQuestion(t, QUESTION_COMPTE, [
         ['compte-oui', QUESTION_COMPTE.oui], ['compte-non', QUESTION_COMPTE.non], ['compte-nsp', QUESTION_COMPTE.nsp],
       ]));
-    case 'issue_api':
-      return etape('issue_api', null, issueApi(false));
     case 'application':
       return etape('application', laQuestion(t, QUESTION_APPLICATION, [
         ['application-oui', QUESTION_APPLICATION.oui], ['application-non', QUESTION_APPLICATION.non],
       ]));
-    case 'numero_application':
-      return etape('numero_application', laQuestion(t, QUESTION_NUMERO_APPLICATION, [
-        ['numero-application-oui', QUESTION_NUMERO_APPLICATION.oui], ['numero-application-non', QUESTION_NUMERO_APPLICATION.non],
-      ]));
     case 'meme_numero':
-      return etape('meme_numero', laQuestion(t, QUESTION_MEME_NUMERO, [
+      return etape('meme_numero', avecLesCartes(laQuestion(t, QUESTION_MEME_NUMERO, [
         ['meme-numero-oui', QUESTION_MEME_NUMERO.oui], ['meme-numero-non', QUESTION_MEME_NUMERO.non],
-      ]));
+      ]), t, [CARTES_MEME_NUMERO.oui, CARTES_MEME_NUMERO.non]));
     case 'coexistence':
       return etape('coexistence', null, ['fenetre-coexistence']);
     case 'deploiement':
-      return etape('deploiement', laQuestion(t, QUESTION_DEPLOIEMENT, [
-        ['deploiement-application', titreApplication(e.variante)], ['deploiement-api', QUESTION_DEPLOIEMENT.api.titre],
-      ]));
+      return etape('deploiement', avecLesCartes(laQuestion(t, QUESTION_DEPLOIEMENT, [
+        ['deploiement-application', carteApplication(e.variante).titre], ['deploiement-api', QUESTION_DEPLOIEMENT.api.titre],
+      ]), t, [carteApplication(e.variante), QUESTION_DEPLOIEMENT.api]));
     case 'fournir':
       if (e.fournir === null) {
         return etape('fournir', laQuestion(t, QUESTION_FOURNIR, [['fournir-oui', QUESTION_FOURNIR.oui], ['fournir-non', QUESTION_FOURNIR.non]]));
@@ -70,7 +79,7 @@ export function etapeAffichee(e: EtatQuestionsNumero, choix: ModeNumero | null, 
       if (e.numero === null) {
         return etape('numero_api', laQuestion(t, QUESTION_NUMERO, [['numero-oui', QUESTION_NUMERO.oui], ['numero-non', QUESTION_NUMERO.non]]));
       }
-      return etape('numero_api', null, e.numero === 'oui' ? issueApi(true) : ['choix-issue-fourni']);
+      return etape('numero_api', null, e.numero === 'oui' ? ISSUE_API_SIENNE : ['choix-issue-fourni']);
   }
 }
 
@@ -153,6 +162,6 @@ export function texteAffiche(testid: string): string {
 }
 
 /** La carte « application » de la question du déploiement : un 2e compte, pour qui a déjà un autre numéro dans l'application. */
-function titreApplication(variante: VarianteDeploiementNumero): Texte {
-  return variante === 'second' ? DEPLOIEMENT_SECOND.titre : QUESTION_DEPLOIEMENT.application.titre;
+function carteApplication(variante: VarianteDeploiementNumero): CarteChoix {
+  return variante === 'second' ? DEPLOIEMENT_SECOND : QUESTION_DEPLOIEMENT.application;
 }

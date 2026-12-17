@@ -16,6 +16,7 @@ import { apiDeLaSession } from '@/lib/api/connexion-numero';
 import { CLE_FORMULE, CLE_SUITE, enSuiteDeDemarrage, SUITE_DEMARRER } from '@/lib/demarrer';
 import { useOffre } from '@/lib/use-offre';
 import { nomDeLOffre } from '@/lib/offre';
+import { oublierTunnel } from '@/lib/tunnel-garde';
 
 /**
  * « CONNECTER WHATSAPP » dans la console (lot 3b, spec `docs/superpowers/specs/2026-10-05-numero-fourni-design.md`).
@@ -59,6 +60,8 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
   }, []);
 
   const connecte = compte?.hasNumber === true;
+  // Le numéro connecté, les réponses gardées dans l'onglet n'ont plus rien à reprendre (2026-12-17).
+  useEffect(() => { if (connecte) oublierTunnel(tenantId); }, [connecte, tenantId]);
   // Meta a coupé la coexistence du numéro (`account_update`) : il reste à l'espace, et le parcours ci-dessous la refait.
   const coupee = connecte && typeof compte?.coexistenceCoupeeLe === 'string';
 
@@ -81,9 +84,21 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
       setFormuleGardee(g === `${tenantId}:free` ? 'free' : g === `${tenantId}:pro` ? 'pro' : null);
     } catch { /* mémoire indisponible : la question revient */ }
   }, [tenantId]);
+  const [choisirFormule, setChoisirFormule] = useState(false);
   const choisirFree = () => {
     try { window.sessionStorage.setItem(CLE_FORMULE, `${tenantId}:free`); } catch { /* idem */ }
     setFormuleGardee('free');
+    setChoisirFormule(false);
+  };
+  /**
+   * « Changer de formule » (Julien, 2026-12-17 : « il faut que je puisse revenir en arrière et éventuellement choisir
+   * l'offre Pro ») : la Free gardée s'efface, et les quatre cartes reviennent, dans le tunnel de `/demarrer` comme hors de
+   * lui. Une formule payée ne se défait pas d'ici : le bouton n'est offert qu'à une formule Free.
+   */
+  const changerFormule = () => {
+    try { window.sessionStorage.removeItem(CLE_FORMULE); } catch { /* mémoire indisponible : la question revient quand même */ }
+    setFormuleGardee(null);
+    setChoisirFormule(true);
   };
   /**
    * L'étape 1 du tunnel, faite : la formule. Au retour de Stripe, le Pro est dit même si l'offre se lit encore Free le
@@ -93,7 +108,7 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
   const formule = offreDite === undefined ? null : offreDite === 'free'
     ? t('Formule Free choisie', 'Free plan chosen')
     : t(`Formule ${nomDeLOffre(offreDite, t)} souscrite`, `${nomDeLOffre(offreDite, t)} plan subscribed`);
-  const formuleAChoisir = tunnel && isAdmin && compte !== null && !connecte && vue !== undefined && vue !== null
+  const formuleAChoisir = (tunnel || choisirFormule) && isAdmin && compte !== null && !connecte && vue !== undefined && vue !== null
     && vue.offre === 'free' && proRetour !== 'recu' && formuleGardee === null;
   // Le temps de lire le compte et l'offre, rien : ni la question, ni « Qui paie vos messages à Meta ? » qu'elle précède.
   const formuleEnLecture = tunnel && isAdmin && !connecte && ((compte === null && !compteIllisible) || vue === undefined);
@@ -179,9 +194,18 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
       ) : formuleEnLecture ? null : formuleAChoisir && vue ? (
         <ChoixOffre tenantId={tenantId} vue={vue} surFree={choisirFree} />
       ) : (
-        <QuiRegleMeta tenantId={tenantId} admin lieu="connecter" formule={formule} api={api} surConnexion={apresConnexion} occupe={fenetreCarte}>{parcours}</QuiRegleMeta>
+        <QuiRegleMeta
+          tenantId={tenantId} admin lieu="connecter" formule={formule} api={api} surConnexion={apresConnexion} occupe={fenetreCarte}
+          formuleFree={offreDite === 'free'} surChangerFormule={offreDite === 'free' ? changerFormule : undefined}
+        >
+          {parcours}
+        </QuiRegleMeta>
       )}
-      {connecte && <QuiRegleMeta tenantId={tenantId} admin={isAdmin} lieu="connecter" connecte occupe={fenetreCarte}>{isAdmin && parcours}</QuiRegleMeta>}
+      {connecte && (
+        <QuiRegleMeta tenantId={tenantId} admin={isAdmin} lieu="connecter" connecte occupe={fenetreCarte} avecApplication={compte?.coexistence === true}>
+          {isAdmin && parcours}
+        </QuiRegleMeta>
+      )}
 
       {tunnel && !connecte && (
         <Link href="/demarrer" className="mt-6 inline-block text-sm font-semibold text-ink-900 underline" data-testid="numero-plus-tard">

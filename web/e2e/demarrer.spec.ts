@@ -74,6 +74,7 @@ test('🟡 la suite survit au retour de Stripe, et s’efface une fois la page f
   await expect(page.getByTestId('demarrer-commande-1')).toBeVisible();
   await page.goto('/connecter-whatsapp');
   await page.getByTestId('carte-meta-choisir').click();
-  await expect(page.getByTestId('question-compte')).toBeVisible();
+  // Le numéro fourni payé reste l'issue gardée dans l'onglet (2026-12-17) : l'étape du numéro, sans la suite.
+  await expect(page.getByTestId('tunnel-numero-meta')).toBeVisible();
   await expect(page.getByTestId('numero-plus-tard')).toHaveCount(0);
 });

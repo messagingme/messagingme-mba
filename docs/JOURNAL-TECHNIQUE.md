@@ -6,6 +6,35 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-17 : le tunnel du numéro accompagné, lot 1 (Free, l'arbre, les cartes, la mémoire de l'onglet)
+
+- **Ce qui part** : sur « Connecter WhatsApp », la formule Free ne voit plus l'étape du paiement (Free n'a que la carte
+  chez Meta) et l'étape faite de la formule porte « Changer de formule ». Une fois le numéro connecté sans ligne de
+  crédit, l'écran dit, aux mots de Julien, « Ce qu'il vous reste à faire pour envoyer des messages via l'API : mettre un
+  moyen de paiement », avec un bouton « Mettre un moyen de paiement » qui ouvre le Gestionnaire WhatsApp de Meta et le
+  chemin chez Meta en une ligne ; pour un numéro qui garde l'application, que ses messages y restent gratuits. « Oui » au
+  compte Meta Business mène aussi à « Utilisez-vous l'application WhatsApp Business ? » (des clients avec un compte
+  voulaient garder leur application et ne voyaient que l'API) ; « Avez-vous déjà un numéro qui fonctionne sur cette
+  application ? » disparaît. « Voulez-vous utiliser ce numéro-là ? » et « Comment voulez-vous utiliser WhatsApp ? »
+  passent en cartes à puces. L'étape du paiement met son bouton à gauche, les réponses ont l'air de boutons, le compte
+  Meta Business s'explique à côté de sa question. Les réponses restent dans l'onglet : un détour par le Support ne fait
+  plus tout recommencer. « Reprendre la connexion » vient de lui-même à l'écran. La vitrine (français, anglais,
+  portugais), la skill du plugin (0.3.136), les fiches d'aide et leurs captures disent pareil. Conception :
+  `docs/superpowers/specs/2026-12-17-tunnel-numero-accompagne-design.md` ; plan :
+  `docs/superpowers/plans/2026-12-17-tunnel-numero-lot-1.md`.
+- **Comment** : en direct, dans une copie à part, neuf tâches commitées une à une, chaque test vu rouge avant le code,
+  puis appliqué en patch trois voies sur origin (la vitrine portugaise arrivée entre-temps traduit aussi le tunnel : 20
+  entrées neuves, 20 mortes retirées). La mémoire de l'onglet (`web/lib/tunnel-garde.ts`) rejoue les réponses par le
+  réducteur : une réponse d'un arbre d'avant le déploiement est ignorée, un stockage refusé ne casse rien.
+- **La relecture** (un relecteur indépendant) : aucun rouge. Deux défauts corrigés dans le lot, chacun vu rouge en e2e
+  avant correctif : un Pro qui venait de payer sautait l'étape du paiement tant que l'offre se lisait encore Free (la
+  page dit désormais la formule, `formuleFree`) ; une carte gardée dans l'onglet survivait au paiement de l'option et
+  cachait le fil de la ligne. Corrigés aussi : « Changer de formule » pendant la fenêtre de Meta, deux phrases d'aide
+  trompeuses. Onze jaunes au `todo.md`.
+- **Les preuves** : racine 23 641 sur 23 653 (les 7 rouges de la base, deux délais sous charge verts seuls), console
+  1 505, parité vitrine (trois langues, centre d'aide portugais compris), aide, plugin et CSM 2 573, e2e de la page 125 sur 125 sur le build de production.
+- **Reste** : l'API (la liste fermée du CSM) à déployer, `aide:charger`, le plugin ; l'essai réel de Julien ; l'adresse
+  exacte de l'écran de paiement chez Meta (le bouton s'arrête au Gestionnaire WhatsApp) ; les lots 2 à 4.
 ## 2026-12-17 : Claude supprime lui-même les contacts, sans clic dans la console (`daa153512`)
 
 **Pourquoi.** `prepare_contacts_deletion` rendait le lien d'une page où un administrateur cliquait « Supprimer » « dans la

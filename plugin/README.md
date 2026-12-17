@@ -88,19 +88,22 @@ Then `/messagingme:demarrer` asks you, one question at a time, the same question
    number.
 2. **How do you want to pay for your Meta messages?** A payment method (Visa / Mastercard) on your Meta Business
    account, which Meta bills for your templates; or the credit line, prepaid at Messaging Me with no card at Meta, with
-   the Pro or Business plan.
-3. **Do you have a Meta Business account?** Yes: your number becomes an API number, an available one of yours or a
-   provided one; if it is already in the WhatsApp Business app, you can keep it. No, or not sure: the next question
-   (business.facebook.com lists your portfolios, and a missing account is created along the way).
-4. **Do you already have the WhatsApp Business app?** (Its logo: WhatsApp's green bubble, marked with a B.) Yes: **Do
-   you already have a number working in that app?** If so, **Do you want to use that number?** Using it, you keep the
-   app. Otherwise, or with no app, the next question.
-5. **How do you want to use WhatsApp?** With the WhatsApp Business app: you also reply from your phone, and your AI
-   agent replies from Messaging Me; the name and photo are set in the app, which loses its broadcast lists and away
-   message, and you pay Meta with your card, no credit line. For another number than the one in your app, that is a
-   2nd account in it, two at most per app; with no app yet, you first install it on your phone, for free. Or directly
-   through the official API: everything goes through Messaging Me (automatic replies, campaigns; with Pro, a shared
-   Inbox), and the display name is customized at Meta, which reviews it.
+   the Pro or Business plan. On Free, this question is skipped: Free has only the card at Meta, which you add once
+   your number is connected (if your number keeps the WhatsApp Business app, the messages you send from it stay
+   free).
+3. **Do you have a Meta Business account?** Whatever the answer, the next question: you pick your account in Meta's
+   window, or create it there (business.facebook.com lists your portfolios).
+4. **Do you use the WhatsApp Business app?** (Its logo: WhatsApp's green bubble, marked with a B.) Yes: **Do
+   you want to use that number?** Using it, you keep talking to your customers from the app and also automate your
+   messages with Messaging Me; your customers see your number, not your business name. Otherwise, or with no app, the
+   next question.
+5. **How do you want to use WhatsApp?** With the WhatsApp Business app: you use the app every day to reply and send
+   your messages, and also automate your sending and replies with Messaging Me; your customers see your number, not
+   your business name (and the app loses its broadcast lists and away message, and you pay Meta with your card, no
+   credit line). For another number than the one in your app, that is a 2nd account in it, two at most per app; with
+   no app yet, you first install it on your phone, for free. Or directly through the official API: all your replies
+   and sends happen in Messaging Me (with Pro, a shared Inbox), your business name shows instead of the number, and
+   there is no app to reply from your phone.
 6. With the app, **Would you like us to provide a number?** Yes: we provide one, which you put in your app, its
    verification code shown on the setup page. No: you put a number of yours in the app. Either way, Meta's window
    then connects the app, and you keep it.

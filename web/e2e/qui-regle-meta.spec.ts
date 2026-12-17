@@ -85,16 +85,18 @@ test.describe('Connecter WhatsApp : « Qui paie vos messages à Meta ? »', () =
     await expect(page.getByTestId('qui-regle-meta')).toHaveAttribute('data-statut', 'en_cours');
     await expect(page.getByTestId('question-compte')).toHaveCount(0);
     await expect(page.getByTestId('tunnel-numero-meta')).toHaveCount(0);
-    // Le libellé de la carte et ses deux liens vers la vitrine (lot 3a ; « Payer Meta » depuis le lot 4b).
+    // Le libellé de la voie est le bouton (2026-12-17) ; à côté, ce qu'il faut savoir et ses deux liens vers la vitrine
+    // (lot 3a ; « Payer Meta » depuis le lot 4b), sans redire le titre.
     const carteMeta = page.getByTestId('carte-meta');
-    await expect(carteMeta).toContainText('Je mets un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business');
+    await expect(page.getByTestId('carte-meta-choisir')).toHaveText('Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business');
+    await expect(carteMeta).toContainText('Vous le poserez après la connexion, avant vos premiers modèles.');
+    await expect(carteMeta).not.toContainText('Je mettrai un moyen de paiement');
     await expect(carteMeta.getByRole('link', { name: 'Pourquoi un moyen de paiement ?' })).toHaveAttribute('href', /\/aide\/payer-meta-poser-votre-carte\/$/);
     await expect(carteMeta.getByRole('link', { name: 'Qu’est-ce qu’un compte Meta Business ?' })).toHaveAttribute('href', /\/aide\/ce-qu-il-faut-chez-meta\/$/);
     await page.getByTestId('carte-meta-choisir').click();
     await expect(page.getByTestId('carte-meta-choisir')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('qui-regle-meta')).toHaveAttribute('data-statut', 'fait');
-    // La carte peut attendre la connexion, et la ligne de crédit passe en retrait (Julien, 2026-11-17).
-    await expect(page.getByTestId('carte-meta-plus-tard')).toContainText('vous l’ajouterez ensuite sur votre compte Meta Business');
+    // La ligne de crédit passe en retrait (Julien, 2026-11-17).
     await expect(page.getByTestId('carte-credit-wa')).toHaveClass(/opacity-60/);
     await expect(page.getByTestId('tunnel-numero-meta').getByTestId('question-compte')).toContainText('Avez-vous un compte Meta Business ?');
     await expect(page.getByTestId('carte-credit-wa-ligne')).toHaveText('Sur demande : écrivez-nous depuis le Support.');
@@ -105,13 +107,95 @@ test.describe('Connecter WhatsApp : « Qui paie vos messages à Meta ? »', () =
     await expect(page.getByTestId('carte-meta-avertissement-ligne')).toHaveCount(0);
   });
 
-  test('🔴 en Free, sans lire l’état (la route est fermée à la Free) : « Avec la formule Pro. »', async ({ page }) => {
+  test('🔴 la rangée de la carte : le bouton à gauche, la phrase et les deux liens à droite (Julien, 2026-12-17 : « on sait pas sur quoi cliquer »)', async ({ page }) => {
+    await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+    await simuler(page, { etats: [{ etat: 'a_prendre', enVente: false }] });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/connecter-whatsapp');
+    const rangee = page.getByTestId('rangee-meta');
+    const bouton = rangee.getByTestId('carte-meta-choisir');
+    const infos = rangee.getByTestId('carte-meta');
+    await expect(infos.getByTestId('carte-meta-liens').getByRole('link')).toHaveCount(2);
+    const [b, i] = [await bouton.boundingBox(), await infos.boundingBox()];
+    expect(b !== null && i !== null && b.x + b.width <= i.x).toBe(true);
+    // Au téléphone : le bouton d'abord, son long titre passe à la ligne sans déborder.
+    await page.setViewportSize({ width: 375, height: 812 });
+    const [bt, it] = [await bouton.boundingBox(), await infos.boundingBox()];
+    expect(bt !== null && it !== null && bt.y + bt.height <= it.y).toBe(true);
+    expect(await bouton.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+  });
+
+  test('🔴 en Free, pas d’étape du paiement (Julien, 2026-12-17) : la formule, puis le numéro, sans lire l’état de la ligne', async ({ page }) => {
     await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
     const s = await simuler(page, { offre: 'free' });
     await page.goto('/connecter-whatsapp');
-    await expect(page.getByTestId('carte-credit-wa-ligne')).toHaveText('Avec la formule Pro.');
-    await expect(page.getByTestId('carte-credit-wa-grisee')).toBeDisabled();
+    const numero = page.getByTestId('tunnel-numero-meta');
+    await expect(numero).toContainText('Étape 2');
+    await expect(numero.getByTestId('question-compte')).toContainText('Avez-vous un compte Meta Business ?');
+    await expect(page.getByTestId('tunnel-formule')).toContainText('Formule Free choisie');
+    // Free n'a que la carte chez Meta : la question n'apprendrait rien, la carte se dit une fois le numéro connecté.
+    await expect(page.getByTestId('qui-regle-meta')).toHaveCount(0);
+    await expect(page.getByTestId('carte-credit-wa')).toHaveCount(0);
     expect(s.lecturesEtat()).toBe(0);
+  });
+
+  test('🔴 une offre illisible garde l’étape du paiement : elle ne se saute que sur un état « free » lu', async ({ page }) => {
+    await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+    await simuler(page, { etats: [{ etat: 'a_prendre', enVente: false }] });
+    // Posée après `simuler`, cette route passe avant la sienne : la lecture de l'offre tombe en panne.
+    await page.route((url) => url.pathname.endsWith('/offre'), (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+    await page.goto('/connecter-whatsapp');
+    await expect(page.getByTestId('qui-regle-meta')).toContainText('Quelle solution pour payer vos messages Meta ?');
+    await expect(page.getByTestId('carte-meta-choisir')).toBeVisible();
+  });
+
+  test('🔴 numéro connecté en Free : ce qu’il reste à faire, un moyen de paiement, à la place des rangées du paiement (2026-12-17)', async ({ page }) => {
+    await mockAccueil(page);
+    await simuler(page, { offre: 'free' });
+    await page.goto('/connecter-whatsapp');
+    const rappel = page.getByTestId('rappel-carte-meta');
+    await expect(rappel).toContainText('Ce qu’il vous reste à faire pour envoyer des messages via l’API : mettre un moyen de paiement');
+    await expect(rappel).toContainText('Sans carte Visa ou Mastercard chez Meta, vos modèles ne partent pas (vos réponses dans les 24 h, si).');
+    // Un numéro sans l'application : rien à dire de l'application.
+    await expect(page.getByTestId('rappel-carte-meta-application')).toHaveCount(0);
+    // « Sois pratico pratique » (Julien, 2026-12-17) : un bouton qui ouvre le Gestionnaire WhatsApp de Meta, la suite en
+    // une ligne, plus de liste de cinq étapes.
+    const bouton = rappel.getByTestId('rappel-carte-meta-bouton');
+    await expect(bouton).toHaveText('Mettre un moyen de paiement');
+    await expect(bouton).toHaveAttribute('href', 'https://business.facebook.com/wa/manage/home/');
+    await expect(bouton).toHaveAttribute('target', '_blank');
+    await expect(rappel.getByTestId('rappel-carte-meta-chemin')).toHaveText('Chez Meta : ⋮ sur votre compte WhatsApp, « Gérer les paramètres du compte », « Paramètres de paiement », puis « Ajouter un moyen de paiement ».');
+    await expect(rappel.locator('li')).toHaveCount(0);
+    await expect(page.getByTestId('qui-regle-meta')).toHaveCount(0);
+  });
+
+  test('🔴 numéro connecté avec sa carte, hors Free : le rappel au-dessus des rangées ; sur la ligne de crédit, aucun rappel', async ({ page }) => {
+    await mockAccueil(page);
+    await simuler(page, { etats: [{ etat: 'a_prendre', enVente: true, numeroAvecCarte: true }] });
+    await page.goto('/connecter-whatsapp');
+    await expect(page.getByTestId('rappel-carte-meta')).toBeVisible();
+    await expect(page.getByTestId('qui-regle-meta')).toBeVisible();
+    const avant = await page.getByTestId('rappel-carte-meta').evaluate((r) => {
+      const q = document.querySelector('[data-testid="qui-regle-meta"]');
+      return q !== null && (r.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    });
+    expect(avant).toBe(true);
+  });
+
+  test('🔴 numéro connecté qui garde l’application : ses messages tapés dans l’application restent gratuits (Julien, 2026-12-17)', async ({ page }) => {
+    await mockAccueil(page, { account: { coexistence: true } });
+    await simuler(page, { offre: 'free' });
+    await page.goto('/connecter-whatsapp');
+    await expect(page.getByTestId('rappel-carte-meta-application')).toHaveText('Les messages que vous envoyez depuis l’application WhatsApp Business restent gratuits.');
+    await expect(page.getByTestId('carte-credit-wa')).toHaveCount(0);
+  });
+
+  test('numéro connecté payé par la ligne de crédit : aucun rappel de carte', async ({ page }) => {
+    await mockAccueil(page);
+    await simuler(page, { etats: [{ etat: 'active', enVente: true }] });
+    await page.goto('/connecter-whatsapp');
+    await expect(page.getByTestId('carte-credit-wa')).toBeVisible();
+    await expect(page.getByTestId('rappel-carte-meta')).toHaveCount(0);
   });
 
   test('🔴 un Pro en essai prend l’option tout de suite (lot 3v) : « Prendre l’option », jamais « Démarrer la formule Pro maintenant »', async ({ page }) => {
@@ -310,7 +394,6 @@ test.describe('Connecter WhatsApp : « Qui paie vos messages à Meta ? »', () =
     await page.getByTestId('carte-meta-choisir').click();
     await page.getByTestId('question-compte-non').click();
     await page.getByTestId('question-application-oui').click();
-    await page.getByTestId('question-numero-application-oui').click();
     await page.getByTestId('question-meme-numero-oui').click();
     await expect(page.getByTestId('note-carte-application')).toHaveText('Vous payez Meta avec votre carte : la ligne de crédit n’est pas possible avec l’application.');
   });
@@ -323,6 +406,20 @@ test.describe('Connecter WhatsApp : « Qui paie vos messages à Meta ? »', () =
  */
 const SDK_QUI_RETIENT = 'window.FB={init:function(){},login:function(cb,o){window.__optionsFb=o;setTimeout(function(){cb({authResponse:{code:"code-e2e"}})},10)}};';
 const CONNECTE = { connected: true, wabaId: 'w-e2e', phoneNumberId: 'pn-e2e', displayPhoneNumber: '+33 6 00 00 00 00' };
+
+test('🔴 la carte gardée dans l’onglet ne survit pas au paiement de l’option : au retour de Stripe, le fil de la ligne (relecture du lot 1, 2026-12-17)', async ({ page }) => {
+  await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+  await simuler(page, { etats: [{ etat: 'a_prendre', enVente: true }] });
+  await page.goto('/connecter-whatsapp');
+  await page.getByTestId('carte-meta-choisir').click();
+  await expect(page.getByTestId('question-compte')).toBeVisible();
+  // Il change d'avis et prend l'option : Stripe revient, l'option payée, la fenêtre du partenaire ouverte.
+  await simuler(page, { etats: [{ etat: 'en_attente', enVente: true, fenetrePartenaire: true }] });
+  await page.goto('/connecter-whatsapp?option=recue');
+  await expect(page.getByTestId('fil-ligne-numero')).toBeVisible();
+  await expect(page.getByTestId('tunnel-numero-meta')).toHaveCount(0);
+  await expect(page.getByTestId('carte-meta-avertissement-ligne')).toHaveCount(0);
+});
 
 test.describe('Connecter WhatsApp : la fenêtre du partenaire', () => {
   test('🔴 l’option payée : « Connecter mon numéro » ouvre la fenêtre de Meta par la solution, et la fin le dit au serveur', async ({ page }) => {
@@ -352,7 +449,7 @@ test.describe('Connecter WhatsApp : la fenêtre du partenaire', () => {
     await expect(page.getByTestId('ligne-numero-notre')).toHaveText('J’ai besoin d’un numéro');
     await expect(page.getByTestId('carte-credit-wa-connecter-ligne')).toHaveCount(0);
     await page.getByTestId('ligne-numero-mien').click();
-    await expect(page.getByTestId('ligne-numero-application')).toHaveText('Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ? Avec la ligne de crédit, il n’y marchera plus : vos clients vous écriront dans Messaging Me, et vous leur répondrez là (la console ou Claude). Pour garder l’application : « Je mets un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business », ou un numéro de chez nous.');
+    await expect(page.getByTestId('ligne-numero-application')).toHaveText('Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ? Avec la ligne de crédit, il n’y marchera plus : vos clients vous écriront dans Messaging Me, et vous leur répondrez là (la console ou Claude). Pour garder l’application : « Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business », ou un numéro de chez nous.');
     await expect(page.getByTestId('ligne-numero-application')).not.toContainText('quitter');
     // Ce qu'il faut chez Meta, comme sur les autres voies : le compte Meta Business sans carte, et son numéro avec le
     // téléphone qui reçoit le code (jaune de la relecture du lot 4a-3).

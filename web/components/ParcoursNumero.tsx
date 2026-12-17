@@ -14,21 +14,23 @@ import { repriseDuNumeroFourni } from '@/lib/lien-numero';
 import { ETAPES_NUMERO_FOURNI, SI_SEUL_TEXT_MESSAGE } from '@/lib/partage/etapes-numero-fourni';
 import { PREREQUIS_META } from '@/lib/partage/etapes-meta';
 import { ETAPES_COMPTE_FOURNI } from '@/lib/partage/etapes-application';
-import { AIDE_NUMERO_FOURNI } from '@/lib/partage/aide-connexion';
+import { AIDE_COMPTE_META_BUSINESS, AIDE_GARDER_APPLICATION, AIDE_NUMERO_FOURNI } from '@/lib/partage/aide-connexion';
+import { CarteDeChoix } from '@/components/CarteDeChoix';
 import {
   prixDuNumero, type DestinationNumeroFourni, type FiliereNumero, type ModeNumero,
 } from '@/lib/partage/parcours-numero';
 import {
-  QUESTIONS_NUMERO_INITIALES, repondreAuxQuestionsNumero, reponsesDesQuestionsNumero,
+  QUESTIONS_NUMERO_INITIALES, rejouer, repondreAuxQuestionsNumero, reponsesDeLEtat, reponsesDesQuestionsNumero,
   type VarianteDeploiementNumero,
 } from '@/lib/parcours-numero';
+import { garderTunnel, lireTunnel } from '@/lib/tunnel-garde';
 import { QrApplication } from '@/components/QrApplication';
 import { TESTID_TUNNEL } from '@/lib/partage/tunnel-csm';
 import { annoncerEtape, etapeAffichee } from '@/lib/tunnel-annonce';
 import {
-  BULLE_WHATSAPP_BUSINESS, DEPLOIEMENT_SECOND, ETAPES_A_VENIR, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, LOGO_WHATSAPP_BUSINESS, PRIX_NUMERO_FOURNI,
+  BULLE_WHATSAPP_BUSINESS, CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, ETAPES_A_VENIR, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, LOGO_WHATSAPP_BUSINESS, PRIX_NUMERO_FOURNI,
   MAGASINS_APPLICATION, META_BUSINESS_URL, NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, QUESTION_APPLICATION,
-  QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO, QUESTION_NUMERO, QUESTION_NUMERO_APPLICATION, SUITE_FOURNI_APPLICATION,
+  QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO, QUESTION_NUMERO, SUITE_FOURNI_APPLICATION,
   WHATSAPP_ORDINAIRE,
 } from '@/lib/questions-numero';
 
@@ -52,11 +54,12 @@ export function EncadreChezMeta({ prerequis }: { prerequis: ReadonlyArray<{ read
  * LE PARCOURS DE CONNEXION DU NUMÉRO (lot 3b, sorti de `/connecter-whatsapp` au lot 3c pour servir aussi `/brancher`).
  *
  * Sans choix déjà fait, il pose d'abord les questions du tunnel de la vitrine (2026-10-30, `@/lib/questions-numero`) :
- * « Avez-vous un compte Meta Business ? », Oui menant aux deux choix du numéro API ; Non ou « Je ne sais pas » à
- * « Avez-vous déjà l'application WhatsApp Business ? ». Oui demande si un numéro y fonctionne (lot 3 du 2026-11-17) :
- * Oui, « Voulez-vous utiliser ce numéro-là ? » (le cas 4), dont Oui la garde ; Non, ou aucun numéro dedans, « Souhaitez-vous
- * qu'on vous fournisse un numéro ? » : Oui, un numéro de chez nous mis DANS l'application (`fourni_application`), Non, un
- * numéro à soi qu'on y installe ; les deux la gardent ensuite. Non ne la fait plus télécharger (Julien, 2026-11-12) :
+ * « Avez-vous un compte Meta Business ? », dont les trois réponses mènent à la question de l'application (Julien,
+ * 2026-12-17 : avec un compte, certains veulent garder leur application, et « Oui » ne leur montrait que l'API). Oui
+ * (qui l'utilise y a un numéro, Julien, 2026-12-17) : « Voulez-vous utiliser ce
+ * numéro-là ? » (le cas 4), dont Oui la garde ; Non : comment utiliser WhatsApp, l'application (un 2e compte) menant à
+ * « Souhaitez-vous qu'on vous fournisse un numéro ? » : Oui, un numéro de chez nous mis DANS l'application
+ * (`fourni_application`), Non, un numéro à soi qu'on y installe ; les deux la gardent ensuite. Non ne la fait plus télécharger (Julien, 2026-11-12) :
  * « Avez-vous déjà un numéro que vous pourriez utiliser ? », Oui menant au numéro API (comme avec un compte), Non à un
  * numéro de chez nous, relié par la fenêtre de Meta, qui crée le compte en chemin. Un numéro qui sert dans WhatsApp,
  * l'application ordinaire, passe dans WhatsApp Business et se garde, jamais vers un autre numéro. La carte s'affiche sous
@@ -110,7 +113,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   surConnexion(avertissements: string[]): void;
 }) {
   const t = useT();
-  const [choix, setChoix] = useState<ModeNumero | null>(choixInitial);
+  // La console (`choixInitial` nul) reprend l'issue gardée dans l'onglet (`tunnel-garde.ts`, 2026-12-17) ; le lien de Claude porte la sienne.
+  const [choix, setChoix] = useState<ModeNumero | null>(() => choixInitial ?? lireTunnel(tenantId)?.choix ?? null);
   const [numero, setNumero] = useState<string | null>(null);
   const [code, setCode] = useState<string | null>(null);
   /** L'application WhatsApp a appelé le numéro fourni, hors de la voie de l'application (2026-11-17). */
@@ -136,9 +140,15 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
    * Le questionnaire est un seul état valide. Le réducteur possède l'ordre des questions et retire toute ancienne
    * descendance quand une réponse parente change ; le rendu ne remet plus sept états indépendants à zéro.
    */
-  const [questions, repondre] = useReducer(repondreAuxQuestionsNumero, QUESTIONS_NUMERO_INITIALES);
+  const [questions, repondre] = useReducer(repondreAuxQuestionsNumero, QUESTIONS_NUMERO_INITIALES,
+    (init) => (choixInitial === null ? rejouer(lireTunnel(tenantId)?.reponses ?? []) : init));
+  // Chaque réponse et chaque issue, gardées dans l'onglet tant que le numéro n'est pas connecté (Julien, 2026-12-17 : la
+  // page Support et retour faisaient tout recommencer).
+  useEffect(() => {
+    if (choixInitial === null && !connecte) garderTunnel(tenantId, { reponses: reponsesDeLEtat(questions), choix });
+  }, [choixInitial, connecte, tenantId, questions, choix]);
   const {
-    compte, application: appli, numeroApplication: numeroAppli, memeNumero, deploiement, fournir, numero: numeroPerso,
+    compte, application: appli, memeNumero, deploiement, fournir, numero: numeroPerso,
   } = reponsesDesQuestionsNumero(questions);
   /**
    * L'étape affichée, annoncée au panneau du CSM (4.5, décision de Julien : il accompagne la page question par question).
@@ -159,7 +169,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
    * dernier élément de l'arbre, après chaque réponse, sans animation pour qui la refuse. Rien au chargement.
    */
   const arbre = useRef<HTMLDivElement>(null);
-  const reponses = [compte, appli, numeroAppli, memeNumero, deploiement, fournir, numeroPerso].join('|');
+  const reponses = [compte, appli, memeNumero, deploiement, fournir, numeroPerso].join('|');
   useEffect(() => {
     if (compte === null) return;
     const dernier = arbre.current?.lastElementChild;
@@ -218,8 +228,9 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   useEffect(() => {
     const recu = new URLSearchParams(window.location.search).get('abonnement') === 'recu';
     setPaiementRecu(recu);
-    // Retour de Stripe : le client vient de payer le numéro fourni, il ne le rechoisit pas.
-    if (recu) setChoix((c) => c ?? varianteGardee(tenantId));
+    // Retour de Stripe : le client vient de payer le numéro fourni, il ne le rechoisit pas ; une autre issue gardée
+    // dans l'onglet ne l'emporte pas sur ce paiement.
+    if (recu) setChoix((c) => (c === 'fourni' || c === 'fourni_application' ? c : varianteGardee(tenantId)));
   }, []);
 
   // Tant qu'un numéro fourni n'est pas là, l'abonnement et le numéro se relisent : le webhook les écrit ensemble.
@@ -412,26 +423,15 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
     </div>
   );
   /**
-   * Le numéro API : avec un compte Meta Business, le sien ou un numéro fourni ; après « Oui » à « un numéro que vous
-   * pourriez utiliser » (`seulementLeSien`, Julien, 2026-11-17, lot 4 : « il ne faut pas lui proposer de lui fournir un
-   * numéro »), le sien seul. Et la ligne qui rappelle qu'on peut garder son application.
+   * Le numéro API, après « Oui » à « un numéro que vous pourriez utiliser » : le sien seul (Julien, 2026-11-17, lot 4 :
+   * « il ne faut pas lui proposer de lui fournir un numéro »). Et la ligne qui rappelle qu'on peut garder son application.
+   * Le numéro fourni se prend par « Non » à la même question (`ISSUE_FOURNI`) : le raccourci qui suivait « Oui » au compte
+   * Meta Business est parti avec lui (2026-12-17).
    */
-  const issueApi = (seulementLeSien: boolean) => (
+  const issueApi = () => (
     <div data-testid="issue-api">
       <div className="text-sm font-semibold text-ink-900">{t(ISSUE_API.titre.fr, ISSUE_API.titre.en)}</div>
-      <div className={`mt-2 grid gap-3 ${seulementLeSien ? '' : 'sm:grid-cols-2'}`}>
-        {!seulementLeSien && (
-          <button type="button" data-testid="choix-fourni" onClick={choisirFourni} className="rounded-carte border border-ink-200 bg-white p-5 text-left hover:border-ink-400">
-            <div className="text-base font-semibold text-ink-900">{t('Fournissez-moi un numéro', 'Provide me a number')}</div>
-            <p className="mt-1 text-xs text-ink-500">
-              {prix === 'inclus'
-                ? t('Un numéro dédié, prêt pour WhatsApp. Inclus dans votre offre.', 'A dedicated number, ready for WhatsApp. Included in your plan.')
-                : prix === 'essai'
-                ? t(ESSAI_PRO_CARTE.fr, ESSAI_PRO_CARTE.en)
-                : t('Un numéro dédié, prêt pour WhatsApp : 3,50 € HT par mois.', 'A dedicated number, ready for WhatsApp: €3.50 excl. VAT per month.')}
-            </p>
-          </button>
-        )}
+      <div className="mt-2 grid gap-3">
         <button type="button" data-testid="choix-apporte" onClick={() => setChoix('apporte')} className="rounded-carte border border-ink-200 bg-white p-5 text-left hover:border-ink-400">
           <div className="text-base font-semibold text-ink-900">{t('J’ai déjà un numéro', 'I already have a number')}</div>
           <p className="mt-1 text-xs text-ink-500">{t('Vous le saisissez dans la fenêtre de Meta et recevez son code.', 'You enter it in the Meta window and receive its code.')}</p>
@@ -447,8 +447,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   );
   /**
    * « Comment voulez-vous utiliser WhatsApp ? » et sa suite (Julien, 2026-11-17, lot 4). `sans` : sans l'application,
-   * qu'on installe d'abord si on la choisit ; `vide` : l'application, sans numéro dedans ; `second` : un 2e compte dans
-   * l'application, pour un autre numéro que le sien. L'application mène à « Souhaitez-vous qu'on vous fournisse un
+   * qu'on installe d'abord si on la choisit ; `second` : un 2e compte dans l'application, pour un autre numéro que le sien. L'application mène à « Souhaitez-vous qu'on vous fournisse un
    * numéro ? », l'API à « Avez-vous déjà un numéro que vous pourriez utiliser ? », dont « Oui » ne propose que le sien.
    */
   const suiteDeploiement = (variante: VarianteDeploiementNumero) => (
@@ -494,7 +493,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
           reponses={(['oui', 'non'] as const).map((r) => ({ cle: r, libelle: QUESTION_NUMERO[r], choisir: () => repondre({ question: 'numero', reponse: r }) }))}
         />
       )}
-      {deploiement === 'api' && numeroPerso === 'oui' && issueApi(true)}
+      {deploiement === 'api' && numeroPerso === 'oui' && issueApi()}
       {deploiement === 'api' && numeroPerso === 'non' && carteNumeroDeChezNous('issue-fourni', ISSUE_FOURNI, 'choix-issue-fourni', choisirFourni)}
     </>
   );
@@ -523,6 +522,12 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
             precision={QUESTION_COMPTE.precision}
             choisie={compte}
             reponses={(['oui', 'non', 'nsp'] as const).map((r) => ({ cle: r, libelle: QUESTION_COMPTE[r], choisir: () => repondre({ question: 'compte', reponse: r }) }))}
+            aCote={(
+              // À côté des réponses (Julien, 2026-12-17) : ce qu'est un compte Meta Business, la fiche (une fenêtre au lot 2).
+              <a data-testid="compte-meta-quoi" href={t(AIDE_COMPTE_META_BUSINESS.fr, AIDE_COMPTE_META_BUSINESS.en)} target="_blank" rel="noopener noreferrer" className="ml-1 text-sm font-semibold text-ink-900 underline">
+                {t('Qu’est-ce qu’un compte Meta Business ?', 'What is a Meta Business account?')}
+              </a>
+            )}
           />
           {compte === 'non' && <p data-testid="note-compte" className="text-sm text-ink-700">{t(QUESTION_COMPTE.noteNon.fr, QUESTION_COMPTE.noteNon.en)}</p>}
           {compte === 'nsp' && (
@@ -532,7 +537,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
               {t(QUESTION_COMPTE.noteNsp.apres.fr, QUESTION_COMPTE.noteNsp.apres.en)}
             </p>
           )}
-          {compte === 'oui' ? issueApi(false) : compte !== null && (
+          {compte !== null && (
             <>
               <Question
                 testid={TESTID_TUNNEL.question('application')}
@@ -556,30 +561,14 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
                 }}
               />
               {/* La suite s'affiche dessous, les questions restent : on change de réponse en en cliquant une autre. Avec
-                  l'application (Julien, 2026-11-17, lot 3) : un numéro y fonctionne-t-il ? Oui, est-ce celui-là (le cas 4) ?
-                  Oui, on la garde. Sinon (lot 4) : comment utiliser WhatsApp, l'application (un 2e compte pour un autre
+                  l'application, qui y a donc un numéro (Julien, 2026-12-17) : est-ce celui-là (le cas 4) ? Oui, on la
+                  garde. Non (lot 4 du 2026-11-17) : comment utiliser WhatsApp, l'application (un 2e compte pour un autre
                   numéro, deux au plus) ou l'API. Sans l'application : la même question, l'application étant à installer. */}
               {appli === 'oui' && (
                 <>
-                  <Question
-                    testid={TESTID_TUNNEL.question('numero-application')}
-                    texte={QUESTION_NUMERO_APPLICATION.texte}
-                    precision={QUESTION_NUMERO_APPLICATION.precision}
-                    choisie={numeroAppli}
-                    reponses={(['oui', 'non'] as const).map((r) => ({ cle: r, libelle: QUESTION_NUMERO_APPLICATION[r], choisir: () => repondre({ question: 'numero_application', reponse: r }) }))}
-                  />
-                  {numeroAppli === 'oui' && (
-                    <Question
-                      testid={TESTID_TUNNEL.question('meme-numero')}
-                      texte={QUESTION_MEME_NUMERO.texte}
-                      precision={QUESTION_MEME_NUMERO.precision}
-                      choisie={memeNumero}
-                      reponses={(['oui', 'non'] as const).map((r) => ({ cle: r, libelle: QUESTION_MEME_NUMERO[r], choisir: () => repondre({ question: 'meme_numero', reponse: r }) }))}
-                    />
-                  )}
-                  {numeroAppli === 'oui' && memeNumero === 'oui' && carteCoexistence(null, false)}
-                  {numeroAppli === 'oui' && memeNumero === 'non' && suiteDeploiement('second')}
-                  {numeroAppli === 'non' && suiteDeploiement('vide')}
+                  <QuestionMemeNumero choisie={memeNumero} choisir={(r) => repondre({ question: 'meme_numero', reponse: r })} />
+                  {memeNumero === 'oui' && carteCoexistence(null, false)}
+                  {memeNumero === 'non' && suiteDeploiement('second')}
                 </>
               )}
               {appli === 'non' && suiteDeploiement('sans')}
@@ -749,12 +738,6 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
 
 type Texte = { readonly fr: string; readonly en: string };
 
-/** La carte du numéro fourni pendant l'essai du Pro (lot 2 du 2026-11-17). */
-export const ESSAI_PRO_CARTE: Texte = {
-  fr: 'Un numéro dédié, prêt pour WhatsApp : 3,50 € HT pendant l’essai, déduits de votre première facture de formule Pro.',
-  en: 'A dedicated number, ready for WhatsApp: €3.50 excl. VAT during the trial, deducted from your first Pro plan invoice.',
-};
-
 /** Sous le paiement du numéro pendant l'essai du Pro (lot 2 du 2026-11-17). */
 export const ESSAI_PRO_PAIEMENT: Texte = {
   fr: 'Pendant votre essai de 14 jours, le numéro se paie 3,50 € HT, déduits de votre première facture de formule Pro. Sans '
@@ -818,9 +801,9 @@ function Bulle({ declencheur, testid, children, auDessus = false }: { declencheu
 }
 
 /**
- * « Comment voulez-vous utiliser WhatsApp ? » (Julien, 2026-11-17, lot 4) : deux cartes, une ligne chacune et le détail
- * dans une bulle, la réponse sous chaque carte, comme les cartes de la vitrine. `second` : la carte de l'application dit
- * « un 2e compte », deux au plus.
+ * « Comment voulez-vous utiliser WhatsApp ? » (Julien, 2026-11-17, lot 4) : deux cartes à puces depuis le 2026-12-17
+ * (`CarteDeChoix`), la réponse sous chaque carte, comme les cartes de la vitrine. `second` : la carte de l'application dit
+ * « un 2e compte », deux au plus. La carte de l'application mène à la fiche de l'application gardée.
  */
 function QuestionDeploiement({ variante, choisie, choisir }: {
   variante: VarianteDeploiementNumero;
@@ -828,16 +811,9 @@ function QuestionDeploiement({ variante, choisie, choisir }: {
   choisir(r: 'application' | 'api'): void;
 }) {
   const t = useT();
-  const second = variante === 'second';
   const cartes = [
-    {
-      cle: 'application' as const,
-      titre: second ? DEPLOIEMENT_SECOND.titre : QUESTION_DEPLOIEMENT.application.titre,
-      ligne: QUESTION_DEPLOIEMENT.application.ligne,
-      bulle: second ? DEPLOIEMENT_SECOND.bulle : QUESTION_DEPLOIEMENT.application.bulle,
-      libelle: QUESTION_DEPLOIEMENT.application.libelle,
-    },
-    { cle: 'api' as const, ...QUESTION_DEPLOIEMENT.api },
+    { cle: 'application' as const, carte: variante === 'second' ? DEPLOIEMENT_SECOND : QUESTION_DEPLOIEMENT.application, enSavoirPlus: t(AIDE_GARDER_APPLICATION.fr, AIDE_GARDER_APPLICATION.en) },
+    { cle: 'api' as const, carte: QUESTION_DEPLOIEMENT.api, enSavoirPlus: undefined },
   ];
   return (
     <div data-testid={TESTID_TUNNEL.question('deploiement')} data-variante={variante} className="rounded-carte border border-ink-200 bg-white p-5">
@@ -845,29 +821,42 @@ function QuestionDeploiement({ variante, choisie, choisir }: {
       <p className="mt-1 text-xs text-ink-500">{t(QUESTION_DEPLOIEMENT.precision.fr, QUESTION_DEPLOIEMENT.precision.en)}</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {cartes.map((c) => (
-          <div
+          <CarteDeChoix
             key={c.cle}
-            data-testid={`deploiement-${c.cle}`}
-            className={`flex flex-col rounded-carte border p-4 ${choisie === c.cle ? 'border-brand-500' : 'border-ink-200'} ${choisie !== null && choisie !== c.cle ? 'opacity-60 hover:opacity-100' : ''}`}
-          >
-            <div className="text-sm font-semibold text-ink-900">{t(c.titre.fr, c.titre.en)}</div>
-            <p className="mt-1 text-xs text-ink-700">{t(c.ligne.fr, c.ligne.en)}</p>
-            <span className="mt-2 text-xs">
-              <Bulle testid={`deploiement-${c.cle}-detail`} declencheur={t(QUESTION_DEPLOIEMENT.detail.fr, QUESTION_DEPLOIEMENT.detail.en)} auDessus>
-                {t(c.bulle.fr, c.bulle.en)}
-              </Bulle>
-            </span>
-            <Bouton
-              type="button"
-              className="mt-3 self-start"
-              variante={choisie === c.cle ? 'principal' : 'secondaire'}
-              aria-pressed={choisie === c.cle}
-              onClick={() => choisir(c.cle)}
-              data-testid={TESTID_TUNNEL.reponse('deploiement', c.cle)}
-            >
-              {t(c.libelle.fr, c.libelle.en)}
-            </Bouton>
-          </div>
+            carte={c.carte}
+            choisie={choisie === null ? null : choisie === c.cle}
+            choisir={() => choisir(c.cle)}
+            testid={`deploiement-${c.cle}`}
+            testidReponse={TESTID_TUNNEL.reponse('deploiement', c.cle)}
+            enSavoirPlus={c.enSavoirPlus}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * « Voulez-vous utiliser ce numéro-là ? » (le cas 4) en deux cartes à puces (Julien, 2026-12-17) : ce qu'on garde et ce
+ * qu'on n'a pas avec l'application, puis ce qui vient avec un autre numéro. Les réponses restent « Oui » et « Non ».
+ */
+function QuestionMemeNumero({ choisie, choisir }: { choisie: 'oui' | 'non' | null; choisir(r: 'oui' | 'non'): void }) {
+  const t = useT();
+  return (
+    <div data-testid={TESTID_TUNNEL.question('meme-numero')} className="rounded-carte border border-ink-200 bg-white p-5">
+      <div className="text-base font-semibold text-ink-900">{t(QUESTION_MEME_NUMERO.texte.fr, QUESTION_MEME_NUMERO.texte.en)}</div>
+      <p className="mt-1 text-xs text-ink-500">{t(QUESTION_MEME_NUMERO.precision.fr, QUESTION_MEME_NUMERO.precision.en)}</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {(['oui', 'non'] as const).map((r) => (
+          <CarteDeChoix
+            key={r}
+            carte={CARTES_MEME_NUMERO[r]}
+            choisie={choisie === null ? null : choisie === r}
+            choisir={() => choisir(r)}
+            testid={`meme-numero-${r}`}
+            testidReponse={TESTID_TUNNEL.reponse('meme-numero', r)}
+            enSavoirPlus={r === 'oui' ? t(AIDE_GARDER_APPLICATION.fr, AIDE_GARDER_APPLICATION.en) : undefined}
+          />
         ))}
       </div>
     </div>
@@ -879,13 +868,15 @@ function QuestionDeploiement({ variante, choisie, choisir }: {
  * (`aria-pressed`) et les autres estompées mais cliquables, pour changer de chemin. `bulle` : un terme du titre qui ouvre
  * une bulle (« WhatsApp Business », lot 4 du 2026-11-17).
  */
-function Question({ testid, texte, precision, choisie, reponses, bulle }: {
+function Question({ testid, texte, precision, choisie, reponses, bulle, aCote }: {
   testid: string;
   texte: Texte;
   precision: Texte;
   choisie: string | null;
   reponses: ReadonlyArray<{ cle: string; libelle: Texte; choisir(): void }>;
   bulle?: { terme: Texte; testid: string; contenu: ReactNode };
+  /** Posé dans la rangée des réponses, après elles : une explication à un clic (le compte Meta Business, 2026-12-17). */
+  aCote?: ReactNode;
 }) {
   const t = useT();
   const titre = t(texte.fr, texte.en);
@@ -903,13 +894,13 @@ function Question({ testid, texte, precision, choisie, reponses, bulle }: {
         ) : titre}
       </div>
       <p className="mt-1 text-xs text-ink-500">{t(precision.fr, precision.en)}</p>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         {reponses.map((r) => (
           <Bouton
             key={r.cle}
             type="button"
-            variante={choisie === r.cle ? 'principal' : 'secondaire'}
-            className={choisie !== null && choisie !== r.cle ? 'opacity-60 hover:opacity-100' : ''}
+            variante={choisie === r.cle ? 'principal' : 'choix'}
+            className={`min-w-[6rem] ${choisie !== null && choisie !== r.cle ? 'opacity-60 hover:opacity-100' : ''}`}
             aria-pressed={choisie === r.cle}
             onClick={r.choisir}
             data-testid={`${testid}-${r.cle}`}
@@ -917,6 +908,7 @@ function Question({ testid, texte, precision, choisie, reponses, bulle }: {
             {t(r.libelle.fr, r.libelle.en)}
           </Bouton>
         ))}
+        {aCote}
       </div>
     </div>
   );

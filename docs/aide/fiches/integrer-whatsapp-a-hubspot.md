@@ -3,7 +3,7 @@ description: WhatsApp dans HubSpot : chaque conversation analysée devient une a
 ecran: integrations
 ancre_console: integration-hubspot
 source_section: Accueil (1re entrée du menu)
-source_empreinte: fd2547
+source_empreinte: 876d38
 publique: oui
 rubrique: demarrer-console
 rang: 7

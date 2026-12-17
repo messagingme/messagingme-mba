@@ -18,6 +18,21 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
+## LE TUNNEL DU NUMÉRO ACCOMPAGNÉ (LOT 1 EN LIGNE LE 2026-12-17 ; LOTS 2 À 4 À FAIRE)
+
+La page « Connecter WhatsApp » reprise à la demande de Julien (conception
+`docs/superpowers/specs/2026-12-17-tunnel-numero-accompagne-design.md`, quatre lots). Le lot 1 (le tunnel : Free sans
+l'étape du paiement, « Oui » au compte Meta Business vers l'application, les cartes à puces, les réponses gardées dans
+l'onglet, ce qu'il reste à faire une fois connecté) est poussé le 2026-12-17, récit au journal. Reste :
+- **le déploiement de l'API** (la liste fermée du CSM, `src/http/csm.ts`), puis `aide:charger`, puis le plugin 0.3.136 ;
+- **l'essai réel du lot 1** par Julien (un espace Free, puis un Pro, jusqu'à la fenêtre de Meta ; le détour par Support) ;
+- **le lot 2**, les fenêtres d'explication (le compte Meta Business, le moyen de paiement, l'iPhone de l'application,
+  le nom affiché, les prix de la grille) ;
+- **le lot 3**, la fenêtre de Meta accompagnée (le bouton orange puis rouge, le mode opératoire en captures à côté de la
+  fenêtre, dont l'écran « Saisir un nouveau numéro de téléphone » et le « Connect » du message Facebook Business dans
+  l'application) ;
+- **le lot 4**, l'aide pendant la connexion (la fenêtre du Support avec capture et journaux, « Réponse sous 4 h ouvrées »).
+
 ## L'OFFRE SOLO (EN VENTE DEPUIS LE 2026-12-16 ; RESTENT L'ANNONCE AUX FREE ET L'ESSAI RÉEL)
 
 La console du Pro avec des limites proches de la Free, 15 € HT par mois ou 150 € HT par an (spec

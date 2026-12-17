@@ -72,7 +72,7 @@ const zoneDuTunnel = z.string().max(60).refine((z) => Object.hasOwn(ZONES_DU_TUN
 export const corpsTunnel = z.strictObject({
   etape: z.enum(ETAPES_DU_TUNNEL),
   deja: z.partialRecord(
-    z.enum(['compte', 'application', 'numeroApplication', 'memeNumero', 'variante', 'deploiement', 'fournir', 'numero']),
+    z.enum(['compte', 'application', 'memeNumero', 'variante', 'deploiement', 'fournir', 'numero']),
     z.string().max(40),
   ),
   question: z.strictObject({

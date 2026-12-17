@@ -1,5 +1,28 @@
 # todo.md : backlog
 
+## 🟡 Le tunnel du numéro, lot 1 : ce que la relecture a laissé (2026-12-17, aucun rouge, à prendre avec le lot 2)
+
+- **Le rappel de la carte une fois connecté** (`QuiRegleMeta.tsx`, `!lignePayee`) : il s'affiche aussi sur une ligne
+  arrêtée (dont la sortie est « Reprendre l'option »), et manque un numéro connecté avec sa carte quand l'option est
+  payée (`en_attente` et `numeroAvecCarte`). Trancher une condition sur `etat === 'free' || vue.numeroAvecCarte`.
+- **Hors du tunnel de `/demarrer`**, « Changer de formule » puis Pro revient de Stripe sur `/offre?pro=recu`, pas sur la
+  connexion du numéro ; et sur un statut de compte illisible, « Changer de formule » efface la formule sans rien montrer.
+- **La variante du numéro fourni restaurée de l'onglet** (`ParcoursNumero.tsx`) sans relire `varianteGardee` : un autre
+  onglet qui a retenu l'API laisse un `fourni_application` attendre un code caché (« Retour » en sort).
+- **La mémoire de l'onglet jetée entière** quand un seul champ est illisible (`tunnel-garde.ts`) : ne jeter que le champ.
+- **`REPONSES_CONNUES`** typé `readonly string[]` : le typer par question, pour qu'une réponse ajoutée ne soit pas filtrée
+  en silence.
+- **Le défilement** : avec des réponses restaurées, la page défile au chargement, contre le commentaire « Rien au
+  chargement ». Trancher, puis aligner l'un ou l'autre.
+- **`enLecture`** cache l'étape du paiement pendant la lecture de l'état de la ligne pour toutes les offres ; seule la
+  Free en avait besoin (n'attendre que `vueOffre`).
+- **La consigne du CSM côté serveur** (`src/csm/consigne.ts`) fait encore demander « un numéro dans cette application »
+  et comment payer Meta, y compris en Free.
+- **La vitrine** : la carte « Oui, ce numéro-là » n'a pas le lien « En savoir plus » que la console porte ; la réponse
+  grisée en Free de la ligne de crédit (`grisee.free`) n'est plus atteignable mais reste tenue par un test.
+- **Code mort** : la branche `etat === 'free'` de la ligne (`QuiRegleMeta.tsx`) n'est plus atteignable dans la console.
+- **`CarteDeChoix`** : le lien « En savoir plus » s'étire sur toute la largeur (`self-start`).
+
 ## 🟡 La vitrine portugaise : ce que la relecture du lot A laisse ouvert (2026-12-17, aucun rouge)
 
 - **Des faits propres à la France, traduits tels quels avec « na França »** : la FAQ du simulateur (qui s'ouvre pourtant sur

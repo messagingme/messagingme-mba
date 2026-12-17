@@ -9,6 +9,9 @@ import type { ComponentPropsWithRef } from 'react';
  *   blanc n'atteint 4,5:1 que sur la 600.
  * - `secondaire` : un geste possible à côté du principal (annuler, importer, filtrer).
  * - `discret` : une action de ligne ou d'appoint, sans cadre.
+ * - `choix` : une réponse d'un parcours de questions pas encore choisie (Julien, 2026-12-17 : « on voit pas bien les
+ *   boutons, on a l'impression qu'on peut pas cliquer dessus ») : un bord de la couleur de la marque, le texte en gras ;
+ *   la réponse choisie passe en `principal`.
  *
  * ⚠️ AUCUN `type` PAR DÉFAUT, et c'est délibéré : un `<button>` sans `type` vaut `submit` dans un formulaire.
  * Le poser ici changerait ce que fait chaque bouton converti. `type`, `disabled`, `aria-*` et `data-testid`
@@ -18,7 +21,7 @@ import type { ComponentPropsWithRef } from 'react';
  * curseur d'attente, au lieu de pâlir comme un bouton simplement indisponible. Il ne désactive RIEN : c'est
  * toujours `disabled` qui décide.
  */
-export type VarianteBouton = 'principal' | 'secondaire' | 'discret';
+export type VarianteBouton = 'principal' | 'secondaire' | 'discret' | 'choix';
 export type TailleBouton = 'normale' | 'petite';
 
 // `bouton` n'est pas une classe Tailwind : c'est la marque que `globals.css` lit pour ne pas ajouter son retour
@@ -39,6 +42,7 @@ const VARIANTES: Record<VarianteBouton, string> = {
   principal: 'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 disabled:hover:bg-brand-600',
   secondaire: 'border border-ink-200 bg-white text-ink-900 hover:bg-ink-50 active:bg-ink-100 disabled:hover:bg-white',
   discret: 'text-brand-600 hover:bg-brand-50 active:bg-brand-100 disabled:hover:bg-transparent',
+  choix: 'border-2 border-brand-600 bg-white font-semibold text-brand-700 hover:bg-brand-50 active:bg-brand-100 disabled:hover:bg-white',
 };
 
 const TAILLES: Record<TailleBouton, string> = {

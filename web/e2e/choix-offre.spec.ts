@@ -50,7 +50,7 @@ async function monter(page: Page, o: Option = {}) {
   return simuler(page, o);
 }
 
-test('🔴 un espace neuf en Free voit d’abord la formule ; Free mène à « Qui paie vos messages à Meta ? », et l’onglet s’en souvient', async ({ page }) => {
+test('🔴 un espace neuf en Free voit d’abord la formule ; Free mène au numéro, sans l’étape du paiement (2026-12-17), et l’onglet s’en souvient', async ({ page }) => {
   await monter(page);
   await page.goto('/connecter-whatsapp?suite=demarrer');
   await expect(page.getByTestId('choix-offre')).toContainText('Quelle formule voulez-vous ?');
@@ -67,10 +67,30 @@ test('🔴 un espace neuf en Free voit d’abord la formule ; Free mène à « Q
   await expect(page.getByTestId('offre-comparer')).toHaveAttribute('href', 'https://app.messagingme.fr/tarifs/');
   await page.getByTestId('offre-choisir-free').click();
   await expect(page.getByTestId('choix-offre')).toHaveCount(0);
-  await expect(page.getByTestId('qui-regle-meta')).toContainText('Quelle solution pour payer vos messages Meta ?');
+  // Free n'a que la carte chez Meta : plus d'étape du paiement (Julien, 2026-12-17), le numéro tout de suite.
+  await expect(page.getByTestId('qui-regle-meta')).toHaveCount(0);
+  await expect(page.getByTestId('tunnel-numero-meta').getByTestId('question-compte')).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('qui-regle-meta')).toBeVisible();
+  await expect(page.getByTestId('tunnel-numero-meta')).toBeVisible();
   await expect(page.getByTestId('choix-offre')).toHaveCount(0);
+});
+
+test('🔴 « Changer de formule » sur l’étape faite rouvre les quatre cartes, dans le tunnel comme hors de lui (Julien, 2026-12-17)', async ({ page }) => {
+  await monter(page);
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  await page.getByTestId('offre-choisir-free').click();
+  await expect(page.getByTestId('tunnel-formule')).toContainText('Formule Free choisie');
+  await page.getByTestId('changer-formule').click();
+  await expect(page.getByTestId('choix-offre')).toBeVisible();
+  await expect(page.getByTestId('tunnel-numero-meta')).toHaveCount(0);
+  // Hors du tunnel de /demarrer : l'étape dit la formule de l'espace, et le même bouton rouvre les cartes.
+  await page.goto('/connecter-whatsapp');
+  await expect(page.getByTestId('tunnel-formule')).toContainText('Formule Free choisie');
+  await page.getByTestId('changer-formule').click();
+  await expect(page.getByTestId('choix-offre')).toBeVisible();
+  // Pro mène à Stripe, comme au premier écran.
+  await page.getByTestId('offre-choisir-pro').click();
+  await expect(page).toHaveURL(/checkout\.stripe\.com/);
 });
 
 test('🔴 Pro ouvre la page de Stripe, mensuelle, avec l’essai (décision de Julien du 2026-11-10)', async ({ page }) => {
@@ -145,7 +165,8 @@ test('🔴 un espace venu du choix du Pro entre dans le tunnel : après Stripe, 
 test('hors du tunnel, ni la question ni le renvoi : la page de l’offre reste la page de l’offre', async ({ page }) => {
   await monter(page);
   await page.goto('/connecter-whatsapp');
-  await expect(page.getByTestId('qui-regle-meta')).toBeVisible();
+  // En Free, pas d'étape du paiement (2026-12-17) : l'écran se lit à l'étape du numéro.
+  await expect(page.getByTestId('tunnel-numero-meta')).toBeVisible();
   await expect(page.getByTestId('choix-offre')).toHaveCount(0);
   await page.goto('/offre?pro=recu');
   await expect(page).toHaveURL(/\/offre\?pro=recu/);
@@ -162,7 +183,8 @@ test('🔴 un statut de compte illisible rend l’écran d’avant, jamais un é
   await monter(page);
   await page.route((url) => url.pathname.endsWith('/account-status'), (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"panne"}' }));
   await page.goto('/connecter-whatsapp?suite=demarrer');
-  await expect(page.getByTestId('qui-regle-meta')).toBeVisible();
+  // En Free, pas d'étape du paiement (2026-12-17) : l'écran d'avant est celui du numéro.
+  await expect(page.getByTestId('tunnel-numero-meta')).toBeVisible();
   await expect(page.getByTestId('choix-offre')).toHaveCount(0);
 });
 

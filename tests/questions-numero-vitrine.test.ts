@@ -1,14 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OFFRE_CREDIT_WHATSAPP, TEXTES_TUNNEL } from '../scripts/vitrine/tunnel-textes';
+import { OFFRE_CREDIT_WHATSAPP, TEXTES_TUNNEL, type Voie } from '../scripts/vitrine/tunnel-textes';
 import { FAQ } from '../scripts/plugin/faq';
 import {
-  CARTES_OFFRE, DEPLOIEMENT_SECOND, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, MAGASINS_APPLICATION, META_BUSINESS_URL,
+  CARTES_MEME_NUMERO, CARTES_OFFRE, DEPLOIEMENT_SECOND, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, MAGASINS_APPLICATION, META_BUSINESS_URL,
   NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, PRIX_NUMERO_FOURNI, QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO,
-  QUESTION_NUMERO, QUESTION_NUMERO_APPLICATION, QUESTION_OFFRE, QUESTION_PAIEMENT, RELIER_EN_GARDANT, SUITE_FOURNI_APPLICATION, WHATSAPP_ORDINAIRE,
+  QUESTION_NUMERO, QUESTION_OFFRE, QUESTION_PAIEMENT, RAPPEL_CARTE, RELIER_EN_GARDANT, SUITE_FOURNI_APPLICATION, WHATSAPP_ORDINAIRE,
+  type CarteChoix,
 } from '../web/lib/questions-numero';
-import { VITRINE_AIDE } from '../web/lib/partage/aide-connexion';
+import { AIDE_GARDER_APPLICATION, VITRINE_AIDE } from '../web/lib/partage/aide-connexion';
 import { AIDE_NUMERO } from '../src/mcp/mise-en-service';
 
 /**
@@ -18,6 +19,9 @@ import { AIDE_NUMERO } from '../src/mcp/mise-en-service';
  * deux arbres différents : ce test compare au mot près, balises et espaces insécables de la vitrine retirés.
  */
 const texte = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
+/** Une voie de la vitrine réduite à ce qu'une carte à puces de la console dit (2026-12-17) : titre, puces, pied. */
+const voieEnCarte = (v: Voie) => ({ titre: texte(v.titre), plus: v.plus.map(texte), moins: v.moins.map(texte), pied: v.note === undefined ? null : texte(v.note) });
+const carteEn = (c: CarteChoix, l: 'fr' | 'en') => ({ titre: c.titre[l], plus: c.plus.map((x) => x[l]), moins: c.moins.map((x) => x[l]), pied: c.pied?.[l] ?? null });
 
 describe('la console pose les questions du tunnel de la vitrine', () => {
   for (const langue of ['fr', 'en'] as const) {
@@ -51,10 +55,11 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
     });
 
     it(`${langue} : « Qui paie vos messages à Meta ? » juste après l’offre ; la carte chez Meta mène à l’arbre, la ligne de crédit au numéro`, () => {
-      // Révision du Crédit WhatsApp, lot B (Julien, 2026-11-06) : Free y mène ; Pro aussi, par « Claude Code ou Codex » de
-      // la question du pilotage (lot 3c) ; Business et Entreprise, comme avant, à l'échange.
+      // Révision du Crédit WhatsApp, lot B (Julien, 2026-11-06) : Pro y mène, par « Claude Code ou Codex » de la question du
+      // pilotage (lot 3c) ; Free n'y passe plus depuis le 2026-12-17 (le compte Meta Business directement) ; Business et
+      // Entreprise, comme avant, à l'échange.
       const offre = question('offre');
-      expect(offre.reponses.filter((r) => r.offre === 'free' || r.offre === 'pro').map((r) => r.vers)).toEqual(['paiement', 'pilote']);
+      expect(offre.reponses.filter((r) => r.offre === 'free' || r.offre === 'pro').map((r) => r.vers)).toEqual(['compte', 'pilote']);
       expect(question('pilote').reponses.map((r) => r.vers)).toEqual(['console', 'paiement']);
       const q = question('paiement');
       expect(QUESTION_PAIEMENT.texte[langue]).toBe(texte(q.texte));
@@ -90,31 +95,25 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
       expect(QUESTION_COMPTE.texte[langue]).toBe(texte(q.texte));
       expect(QUESTION_COMPTE.precision[langue]).toBe(texte(q.precision!));
       expect([QUESTION_COMPTE.oui, QUESTION_COMPTE.non, QUESTION_COMPTE.nsp].map((r) => r[langue])).toEqual(q.reponses.map((r) => r.libelle));
-      // Oui mène au numéro API, Non et « Je ne sais pas » à la question de l'application.
-      expect(q.reponses.map((r) => r.vers)).toEqual(['api', 'application', 'application']);
+      // Les trois mènent à la question de l'application (Julien, 2026-12-17 : avec un compte Meta Business, certains
+      // veulent garder leur application, et « Oui » leur montrait l'API seule).
+      expect(q.reponses.map((r) => r.vers)).toEqual(['application', 'application', 'application']);
       expect(QUESTION_COMPTE.noteNon[langue]).toBe(texte(q.reponses[1]!.note!));
       const n = QUESTION_COMPTE.noteNsp;
       expect(`${n.avant[langue]}business.facebook.com${n.apres[langue]}`).toBe(texte(q.reponses[2]!.note!));
       expect(q.reponses[2]!.note).toContain(`href="${META_BUSINESS_URL}"`);
     });
 
-    it(`${langue} : « Avez-vous déjà l’application WhatsApp Business ? », Oui demande si un numéro y fonctionne, Non comment utiliser WhatsApp`, () => {
+    it(`${langue} : la question de l’application : Oui demande si c’est ce numéro-là, Non comment utiliser WhatsApp (2026-12-17)`, () => {
       const q = question('application');
       expect(QUESTION_APPLICATION.texte[langue]).toBe(texte(q.texte));
       expect(QUESTION_APPLICATION.precision[langue]).toBe(texte(q.precision!));
       expect([QUESTION_APPLICATION.oui, QUESTION_APPLICATION.non].map((r) => r[langue])).toEqual(q.reponses.map((r) => r.libelle));
-      // Avec l'application, un numéro y fonctionne-t-il (lot 3 du 2026-11-17) ; sans elle, comment utiliser WhatsApp (lot 4).
-      expect(q.reponses.map((r) => r.vers)).toEqual(['numero-application', 'deploiement']);
+      // Qui utilise l'application y a un numéro (Julien, 2026-12-17) : Oui demande si c'est celui-là ; sans elle, comment
+      // utiliser WhatsApp (lot 4 du 2026-11-17).
+      expect(q.reponses.map((r) => r.vers)).toEqual(['meme-numero', 'deploiement']);
       expect(q.reponses[1]!.note).toBeUndefined();
       expect(Object.keys(QUESTION_APPLICATION)).not.toContain('noteNon');
-    });
-
-    it(`${langue} : « Avez-vous déjà un numéro qui fonctionne sur cette application ? » : Oui demande si c’est celui-là, Non comment utiliser WhatsApp (lot 4)`, () => {
-      const q = question('numero-application');
-      expect(QUESTION_NUMERO_APPLICATION.texte[langue]).toBe(texte(q.texte));
-      expect(QUESTION_NUMERO_APPLICATION.precision[langue]).toBe(texte(q.precision!));
-      expect([QUESTION_NUMERO_APPLICATION.oui, QUESTION_NUMERO_APPLICATION.non].map((r) => r[langue])).toEqual(q.reponses.map((r) => r.libelle));
-      expect(q.reponses.map((r) => r.vers)).toEqual(['meme-numero', 'deploiement-application']);
     });
 
     it(`${langue} : le cas 4, « Voulez-vous utiliser ce numéro-là ? » : Oui la garde, Non un 2e compte ou l’API (lot 4)`, () => {
@@ -123,23 +122,25 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
       expect(QUESTION_MEME_NUMERO.precision[langue]).toBe(texte(q.precision!));
       expect([QUESTION_MEME_NUMERO.oui, QUESTION_MEME_NUMERO.non].map((r) => r[langue])).toEqual(q.reponses.map((r) => r.libelle));
       expect(q.reponses.map((r) => r.vers)).toEqual(['garder', 'deploiement-second']);
+      // Ses deux cartes à puces (2026-12-17), les mêmes que la console.
+      expect(q.voies!.map(voieEnCarte)).toEqual([CARTES_MEME_NUMERO.oui, CARTES_MEME_NUMERO.non].map((c) => carteEn(c, langue)));
+      expect([CARTES_MEME_NUMERO.oui.libelle, CARTES_MEME_NUMERO.non.libelle]).toEqual([QUESTION_MEME_NUMERO.oui, QUESTION_MEME_NUMERO.non]);
     });
 
-    it(`${langue} : « Comment voulez-vous utiliser WhatsApp ? », à trois endroits, ses deux cartes et leurs bulles au mot près (lot 4)`, () => {
-      for (const id of ['deploiement', 'deploiement-application', 'deploiement-second']) {
+    it(`${langue} : « Comment voulez-vous utiliser WhatsApp ? », à deux endroits, ses deux cartes à puces au mot près (2026-12-17)`, () => {
+      for (const id of ['deploiement', 'deploiement-second']) {
         const q = question(id);
         expect(QUESTION_DEPLOIEMENT.texte[langue], id).toBe(texte(q.texte));
         expect(QUESTION_DEPLOIEMENT.precision[langue], id).toBe(texte(q.precision!));
         expect([QUESTION_DEPLOIEMENT.application.libelle, QUESTION_DEPLOIEMENT.api.libelle].map((r) => r[langue]), id).toEqual(q.reponses.map((r) => r.libelle));
         expect(q.reponses.map((r) => r.vers), id).toEqual(['fournir', 'numero']);
         const [app, api] = q.voies!;
-        const second = id === 'deploiement-second';
-        expect(texte(app!.titre), id).toBe((second ? DEPLOIEMENT_SECOND.titre : QUESTION_DEPLOIEMENT.application.titre)[langue]);
-        expect(app!.plus.map(texte), id).toEqual([QUESTION_DEPLOIEMENT.application.ligne[langue]]);
-        expect(app!.liens!.map((l) => [l.libelle, l.bulle]), id).toEqual([[QUESTION_DEPLOIEMENT.detail[langue], (second ? DEPLOIEMENT_SECOND.bulle : QUESTION_DEPLOIEMENT.application.bulle)[langue]]]);
-        expect(texte(api!.titre), id).toBe(QUESTION_DEPLOIEMENT.api.titre[langue]);
-        expect(api!.plus.map(texte), id).toEqual([QUESTION_DEPLOIEMENT.api.ligne[langue]]);
-        expect(api!.liens!.map((l) => [l.libelle, l.bulle]), id).toEqual([[QUESTION_DEPLOIEMENT.detail[langue], QUESTION_DEPLOIEMENT.api.bulle[langue]]]);
+        const carte = id === 'deploiement-second' ? DEPLOIEMENT_SECOND : QUESTION_DEPLOIEMENT.application;
+        expect(voieEnCarte(app!), id).toEqual(carteEn(carte, langue));
+        expect(voieEnCarte(api!), id).toEqual(carteEn(QUESTION_DEPLOIEMENT.api, langue));
+        // La bulle « Ce que ça change » est partie : ses faits restent dans la fiche de l'application gardée.
+        expect(app!.liens?.map((l) => [l.href, l.bulle]), id).toEqual([[AIDE_GARDER_APPLICATION[langue].replace(VITRINE_AIDE, ''), undefined]]);
+        expect(api!.liens, id).toBeUndefined();
       }
       // Sans l'application, la choisir, c'est d'abord l'installer : la même note sous la réponse.
       expect(question('deploiement').reponses[0]!.note).toBe(NOTE_INSTALLER_APPLICATION[langue]);
@@ -187,7 +188,7 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
       expect(ISSUE_FOURNI.texte[langue]).toBe(texte(x.textes[0]!));
       // Son prix selon la formule (Julien, 2026-11-17, lot 5), les mêmes mots que la console, partout où la vitrine en
       // propose un, ligne de crédit et console comprises (le Pro seul).
-      for (const id of ['fourni', 'fourni-application', 'api', 'ligne-fourni', 'console']) {
+      for (const id of ['fourni', 'fourni-application', 'ligne-fourni', 'console']) {
         const p = issue(id).prix!;
         expect(texte(p.pro), id).toBe(PRIX_NUMERO_FOURNI.pro[langue]);
         if (p.free !== undefined) expect(texte(p.free), id).toBe(PRIX_NUMERO_FOURNI.free[langue]);
@@ -196,12 +197,6 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
       expect(v.issues.map((y) => y.id)).not.toContain('autre-numero');
     });
 
-    it(`${langue} : les issues que la console reprend`, () => {
-      const api = issue('api');
-      expect(ISSUE_API.titre[langue]).toBe(texte(api.titre));
-      expect(ISSUE_API.garder[langue]).toBe(texte(api.autre!.question));
-      expect(ISSUE_API.lien[langue]).toBe(texte(api.autre!.lien));
-    });
   }
 
   it('🔴 aucun chiffre de jours pour le numéro trop neuf : Meta n’en publie aucun', () => {
@@ -215,9 +210,9 @@ describe('le plugin pose les mêmes questions, sans QR code', () => {
   const en = TEXTES_TUNNEL.en;
   const q = (id: string) => texte(en.questions.find((x) => x.id === id)!.texte);
 
-  it('🔴 la skill de mise en service : l’offre, le compte Meta Business, l’application, son numéro, ce numéro-là, comment utiliser WhatsApp, en fournir un, dans cet ordre', () => {
+  it('🔴 la skill de mise en service : l’offre, le compte Meta Business, l’application, ce numéro-là, comment utiliser WhatsApp, en fournir un, dans cet ordre', () => {
     const skill = lire('plugin/skills/mise-en-service/SKILL.md');
-    const rangs = ['**The plan: Free or Pro?**', `**"${q('paiement')}"**`, `**"${q('compte')}"**`, `**"${q('application')}"**`, `**"${q('numero-application')}"**`,
+    const rangs = ['**The plan: Free or Pro?**', `**"${q('paiement')}"**`, `**"${q('compte')}"**`, `**"${q('application')}"**`,
       `**"${q('meme-numero')}"**`, `**"${q('deploiement')}"**`, `**"${q('fournir')}"**`, `**"${q('numero')}"**`].map((m) => skill.indexOf(m));
     expect(rangs.every((r) => r > 0), rangs.join(',')).toBe(true);
     expect([...rangs].sort((a, b) => a - b)).toEqual(rangs);
@@ -230,6 +225,23 @@ describe('le plugin pose les mêmes questions, sans QR code', () => {
     expect(skill).not.toMatch(/brand-new|too new|a few days/);
     expect(skill).toContain('**The QR code link is no longer offered**');
     expect(skill).not.toMatch(/On the QR code track|By QR code, to answer/);
+  });
+
+  it('🔴 la skill dit les faits des cartes sous leurs questions, avec les mots de la console (Julien, 2026-12-17)', () => {
+    // Le Markdown passe à la ligne au milieu d'une phrase : les blancs se comparent un pour un.
+    const skill = lire('plugin/skills/mise-en-service/SKILL.md').replace(/\s+/g, ' ');
+    const cartes: CarteChoix[] = [CARTES_MEME_NUMERO.oui, CARTES_MEME_NUMERO.non, QUESTION_DEPLOIEMENT.application, QUESTION_DEPLOIEMENT.api, DEPLOIEMENT_SECOND];
+    for (const c of cartes) {
+      for (const f of [c.titre, ...c.plus, ...c.moins, ...(c.pied ? [c.pied] : [])]) expect(skill, f.en).toContain(f.en);
+    }
+  });
+
+  it('🔴 la skill, en Free : pas de question du paiement, et une fois connecté ce qu’il reste à faire (Julien, 2026-12-17)', () => {
+    const skill = lire('plugin/skills/mise-en-service/SKILL.md').replace(/\s+/g, ' ');
+    expect(skill).toContain('On Free, skip this question');
+    expect(skill).toContain(RAPPEL_CARTE.titre.en);
+    expect(skill).toContain(RAPPEL_CARTE.application.en);
+    expect(skill).not.toMatch(/On Free, say it comes with the Pro plan/);
   });
 
   it('🔴 la carte du moyen de paiement, dans la skill : son libellé et ses deux pages (jaune 8 du lot 3a)', () => {

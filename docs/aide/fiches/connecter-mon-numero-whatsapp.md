@@ -2,7 +2,7 @@
 description: Connecter son numéro WhatsApp étape par étape : la formule, payer vos messages Meta, votre numéro ou le nôtre, la fenêtre de Meta, puis l'état du numéro.
 ecran: accueil
 source_section: Accueil (1re entrée du menu)
-source_empreinte: fd2547
+source_empreinte: 876d38
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -14,32 +14,39 @@ video: oui
 # Connecter mon numéro WhatsApp, et lire son état
 
 Tant qu'aucun numéro n'est rattaché, l'Accueil vous propose « Continuer la mise en service » : la page « Connecter
-WhatsApp » vous guide en cinq étapes, une question à la fois.
+WhatsApp » vous guide en cinq étapes (quatre en formule Free), une question à la fois. Vos réponses restent tant que
+l'onglet est ouvert : un détour par le Support ne vous fait pas recommencer.
 
 **1. Choisir votre formule.** Free, gratuite, se pilote depuis Claude Code ou Codex. La formule Pro, à 49 € par mois,
 ouvre toute la console et commence par 14 jours d'essai gratuit : vous la souscrivez sur la page de Stripe, puis vous
-revenez à la suite. Business et Entreprise se demandent depuis le formulaire de contact.
+revenez à la suite. Business et Entreprise se demandent depuis le formulaire de contact. En formule Free, « Changer de
+formule » vous ramène aux quatre formules.
 
 **2. Choisir comment payer vos messages Meta.** Meta facture chaque modèle que vous envoyez. Deux solutions : vous
 payez Meta vous-même, avec un moyen de paiement sur votre compte Meta Business, ou Messaging Me avance ces frais pour
 vous, avec la ligne de crédit. Rien n'est choisi d'avance : l'étape suivante n'apparaît qu'une fois votre réponse donnée.
+
+En formule Free, pas d'étape du paiement : Free n'a que le moyen de paiement chez Meta. Une fois votre numéro connecté,
+l'écran vous dit ce qu'il vous reste à faire pour envoyer des messages par l'API : mettre un moyen de paiement. Si
+votre numéro garde l'application WhatsApp Business, les messages que vous y envoyez restent gratuits.
 
 Pas besoin de carte pour connecter votre numéro : le moyen de paiement chez Meta se pose ensuite, sur votre compte
 Meta Business, avant vos premiers modèles. Voir « Payer Meta : poser votre carte ». La ligne de crédit coûte 30 € par numéro et par mois, avec la formule Pro ou Business : vous la
 rechargez par carte dans Messaging Me, et en Entreprise elle se règle sur facture. Voir « Payer ses messages sans
 carte chez Meta ». Un numéro qui garde l'application WhatsApp Business reste sur votre moyen de paiement chez Meta.
 
-**3. Votre numéro, ou le nôtre.** Quelques questions décident du chemin : avez-vous un compte Meta Business, une
-application WhatsApp Business, voulez-vous l'application ou l'API, avez-vous un numéro à vous. Vous avez un numéro :
+**3. Votre numéro, ou le nôtre.** Quelques questions décident du chemin : avez-vous un compte Meta Business,
+utilisez-vous l'application WhatsApp Business, voulez-vous l'application ou l'API, avez-vous un numéro à vous. Vous avez un numéro :
 vous le connectez. Vous n'en avez pas : « Fournissez-moi un numéro » vous donne un numéro britannique dédié, inclus dans
 la formule Pro, et à 3,50 € par mois sans elle.
 
-Sans compte Meta Business, « Comment voulez-vous utiliser WhatsApp ? » vous fait choisir, sauf si vous gardez le numéro
-de votre application. « Avec l'application » : le numéro, le vôtre ou le nôtre, va dans votre application WhatsApp
-Business (à installer d'abord si vous ne l'avez pas, deux comptes au plus par application), et vous la gardez ; vous
-répondez aussi depuis votre téléphone, le nom et la photo s'y règlent, et vous payez Meta avec votre carte. « Par
-l'API » : tout passe par Messaging Me (réponses automatiques, campagnes, Inbox à plusieurs), et le nom affiché se
-personnalise chez Meta, qui le relit. Voir « Garder mon application WhatsApp Business » et « Prendre un numéro fourni
+« Comment voulez-vous utiliser WhatsApp ? » vous fait choisir, sauf si vous gardez le numéro de votre application.
+« Avec l'application » : le numéro, le vôtre ou le nôtre, va dans votre application WhatsApp Business (à installer
+d'abord si vous ne l'avez pas, deux comptes au plus par application), et vous la gardez ; vous l'utilisez au quotidien
+pour répondre et envoyer vos messages, vous automatisez aussi vos envois et vos réponses avec Messaging Me, vos clients
+voient votre numéro, pas le nom de votre entreprise, et vous payez Meta avec votre carte. « Par l'API » : toutes vos
+réponses et vos envois se font dans Messaging Me, le nom de votre entreprise s'affiche à la place du numéro (Meta le
+relit), et vous n'avez pas d'application pour répondre depuis votre téléphone. Voir « Garder mon application WhatsApp Business » et « Prendre un numéro fourni
 par Messaging Me ».
 
 Pour le numéro fourni, vous payez sur la page de Stripe (un code promo s'y saisit, si nous vous en avons remis un ;

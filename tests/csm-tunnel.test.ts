@@ -54,10 +54,11 @@ describe('les zones de la page du numéro', () => {
     for (const q of Object.keys(QUESTIONS_DU_TUNNEL) as QuestionDuTunnel[]) {
       expect(PAGE.includes(`TESTID_TUNNEL.question('${q}')`), q).toBe(true);
     }
-    // Les réponses d'une question générique : `${testid}-${r.cle}` dans le composant `Question` ; celles du déploiement,
-    // `TESTID_TUNNEL.reponse('deploiement', c.cle)`. Les deux fabriquent la valeur que la table attend.
+    // Les réponses d'une question générique : `${testid}-${r.cle}` dans le composant `Question` ; celles des deux questions
+    // à cartes (2026-12-17), `TESTID_TUNNEL.reponse(...)` passé à `CarteDeChoix`. Tous fabriquent la valeur que la table attend.
     expect(PAGE).toContain('data-testid={`${testid}-${r.cle}`}');
     expect(PAGE).toContain("TESTID_TUNNEL.reponse('deploiement', c.cle)");
+    expect(PAGE).toContain("TESTID_TUNNEL.reponse('meme-numero', r)");
     expect(TESTID_TUNNEL.reponse('compte', 'nsp')).toBe(`${TESTID_TUNNEL.question('compte')}-nsp`);
   });
 
@@ -138,13 +139,27 @@ describe('l’étape que la page annonce', () => {
     expect(e.question?.reponses.map((r) => r.zone)).toEqual(['compte-oui', 'compte-non', 'compte-nsp']);
   });
 
+  it('les deux questions à cartes transmettent au CSM les puces de leurs cartes, sous la borne de la route (2026-12-17)', () => {
+    const vues = vuesAnnoncees();
+    const meme = vues.find((v) => v.etape === 'meme_numero')!;
+    expect(meme.question?.precision).toContain('Vos clients voient votre numéro, pas le nom de votre entreprise.');
+    expect(meme.question?.precision).toContain('Non, un autre numéro');
+    const dep = vues.find((v) => v.etape === 'deploiement' && v.question !== null)!;
+    expect(dep.question?.precision).toContain('Le nom de votre entreprise s’affiche à la place du numéro.');
+    expect(dep.question?.precision).toContain('Pas d’application pour répondre depuis votre téléphone.');
+    for (const v of [meme, dep]) expect((v.question?.precision ?? '').length).toBeLessThanOrEqual(1500);
+  });
+
   it('chaque étape de l’arbre et chaque chemin choisi n’annonce que des zones de la liste fermée', () => {
     const vues = vuesAnnoncees();
     for (const v of vues) {
       expect(ETAPES_DU_TUNNEL as readonly string[]).toContain(v.etape);
       for (const z of [...(v.question?.reponses.map((x) => x.zone) ?? []), ...v.boutons]) expect(Object.hasOwn(ZONES_DU_TUNNEL, z), `${v.etape} : ${z}`).toBe(true);
     }
-    expect(vues.find((v) => v.etape === 'issue_api')?.boutons).toEqual(['choix-fourni', 'choix-apporte', 'choix-coexistence']);
+    // Plus d'étape `issue_api` (2026-12-17) : « Oui » au compte mène à l'application, comme Non.
+    expect(vues.map((v) => v.etape)).not.toContain('issue_api');
+    expect(vues.find((v) => v.etape === 'application' && v.deja.compte === 'oui')?.question?.reponses.map((x) => x.zone)).toEqual(['application-oui', 'application-non']);
+    expect(vues.find((v) => v.etape === 'numero_api' && v.question === null)?.boutons).toEqual(['choix-apporte', 'choix-coexistence']);
     expect(vues.find((v) => v.etape === 'numero_api' && v.question === null)?.deja).toMatchObject({ compte: 'non', deploiement: 'api', numero: 'oui' });
     expect(etapeAffichee(QUESTIONS_NUMERO_INITIALES, 'apporte', fr)).toMatchObject({ etape: 'choix:apporte', question: null, boutons: BOUTONS_DU_CHOIX.apporte });
   });

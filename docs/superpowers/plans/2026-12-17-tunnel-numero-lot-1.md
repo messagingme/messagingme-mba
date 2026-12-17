@@ -83,6 +83,10 @@ textes : les tests de parité et un passage local des e2e de la page les couvren
 
 ### Tâche 1 : l'arbre sans « numéro dans l'application »
 
+> Élargie pendant le lot (décision 12 de la conception, Julien, 2026-12-17) : « Oui » au compte Meta Business mène aussi à
+> la question de l'application, l'étape `issue_api`, l'issue `api` de la vitrine et `choix-fourni` disparaissent, et une
+> réponse au compte changée garde la suite. Les e2e passent par `allerAuNumeroFourni`.
+
 **Fichiers :**
 - Modifier : `web/lib/parcours-numero.ts`, `web/lib/parcours-numero.test.ts`
 - Modifier : `web/lib/partage/tunnel-csm.ts`, `web/lib/tunnel-annonce.ts`, `web/lib/questions-numero.ts`
@@ -207,8 +211,10 @@ textes : les tests de parité et un passage local des e2e de la page les couvren
 **Interfaces :**
 - Produit : `QuiRegleMeta` gagne `surChangerFormule?: () => void` ; avec lui, l'étape faite de la formule porte le bouton
   discret « Changer de formule » / « Change plan » (`data-testid="changer-formule"`).
-- Produit : `RappelCarteMeta()` (`data-testid="rappel-carte-meta"`) : titre « Dernière étape : votre carte chez Meta » /
-  « Last step: your card at Meta » ; phrase « Meta facture vos modèles sur une carte Visa ou Mastercard posée sur votre
+- Produit : `RappelCarteMeta({ avecApplication })` (`data-testid="rappel-carte-meta"`) : titre, aux mots de Julien (revu le
+  2026-12-17 pendant le lot), « Ce qu’il vous reste à faire pour envoyer des messages via l’API : mettre un moyen de
+  paiement » ; pour un numéro qui garde l'application, « Les messages que vous envoyez depuis l’application WhatsApp
+  Business restent gratuits. » ; phrase « Meta facture vos modèles sur une carte Visa ou Mastercard posée sur votre
   compte Meta Business. Sans elle, vos modèles ne partent pas ; vos réponses dans les 24 h, si. » / « Meta bills your
   templates to a Visa or Mastercard card added to your Meta Business account. Without it, your templates don’t go out;
   your replies within 24 hours do. » ; la liste `ETAPES_CARTE_META` ; le lien « Le guide en images » / « The illustrated

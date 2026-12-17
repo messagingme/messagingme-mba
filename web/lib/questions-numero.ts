@@ -76,8 +76,8 @@ export const QUESTION_PAIEMENT = {
   precision: { fr: 'Eh oui, Meta facture chaque modèle que vous envoyez', en: 'Yes, Meta bills each template you send' },
   carte: {
     titre: {
-      fr: 'Je mets un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business',
-      en: 'I add a payment method (Visa / Mastercard) to my Meta Business account',
+      fr: 'Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business',
+      en: 'I will add a payment method (Visa / Mastercard) to my Meta Business account',
     },
     texte: { fr: 'Meta vous facture vos modèles sur ce moyen de paiement.', en: 'Meta bills your templates to this payment method.' },
     /** Ses deux liens, les fiches de la vitrine (`AIDE_PAYER_META`, `AIDE_COMPTE_META_BUSINESS`). */
@@ -155,31 +155,45 @@ export const QUESTION_COMPTE = {
 } as const satisfies Record<string, Texte | Record<string, Texte>>;
 
 /**
- * Sans compte Meta Business (ou sans le savoir). « Oui » (Julien, 2026-11-17, lot 3) : un numéro fonctionne-t-il déjà dans
- * l'application (`QUESTION_NUMERO_APPLICATION`) ? « Non » (lot 4) : comment utiliser WhatsApp (`QUESTION_DEPLOIEMENT`),
- * l'application étant alors à installer. Son titre porte la bulle de « WhatsApp Business » (`BULLE_WHATSAPP_BUSINESS`).
+ * Sans compte Meta Business (ou sans le savoir). « Oui » : qui utilise l'application y a un numéro, donc « Voulez-vous
+ * utiliser ce numéro-là ? » (`QUESTION_MEME_NUMERO`, Julien, 2026-12-17) ; « Non » (lot 4 du 2026-11-17) : comment
+ * utiliser WhatsApp (`QUESTION_DEPLOIEMENT`), l'application étant alors à installer. Son titre porte la bulle de
+ * « WhatsApp Business » (`BULLE_WHATSAPP_BUSINESS`).
  */
 export const QUESTION_APPLICATION = {
-  texte: { fr: 'Avez-vous déjà l’application WhatsApp Business ?', en: 'Do you already have the WhatsApp Business app?' },
+  texte: { fr: 'Utilisez-vous l’application WhatsApp Business ?', en: 'Do you use the WhatsApp Business app?' },
   precision: { fr: 'L’application des professionnels, distincte de WhatsApp.', en: 'The app for businesses, separate from WhatsApp.' },
   oui: { fr: 'Oui', en: 'Yes' },
   non: { fr: 'Non', en: 'No' },
 } as const satisfies Record<string, Texte>;
 
 /**
- * L'APPLICATION, ET UN NUMÉRO QUI Y FONCTIONNE ? (Julien, 2026-11-17, lot 3) Oui : est-ce celui-là
- * (`QUESTION_MEME_NUMERO`) ? Non (lot 4) : comment utiliser WhatsApp (`QUESTION_DEPLOIEMENT`) ?
+ * UNE CARTE D'UN CHOIX QUI ENGAGE (Julien, 2026-12-17, conception `docs/superpowers/specs/2026-12-17-tunnel-numero-accompagne-design.md`,
+ * § 7.5) : ce qu'on gagne (`plus`, puces vertes), ce qu'on n'a pas (`moins`, puces grises), une ligne au pied, et la
+ * réponse dessous (`libelle`). Elle remplace la ligne et la bulle « Ce que ça change », trop cachées pour un choix qui
+ * engage. Les mêmes mots que les voies de la vitrine (`tests/questions-numero-vitrine.test.ts`), textes validés par Julien.
  */
-export const QUESTION_NUMERO_APPLICATION = {
-  texte: { fr: 'Avez-vous déjà un numéro qui fonctionne sur cette application ?', en: 'Do you already have a number working in that app?' },
-  precision: { fr: 'Un numéro installé dans votre application WhatsApp Business.', en: 'A number installed in your WhatsApp Business app.' },
-  oui: { fr: 'Oui', en: 'Yes' },
-  non: { fr: 'Non', en: 'No' },
-} as const satisfies Record<string, Texte>;
+export interface CarteChoix {
+  readonly titre: Texte;
+  readonly plus: readonly Texte[];
+  readonly moins: readonly Texte[];
+  readonly pied?: Texte;
+  readonly libelle: Texte;
+}
+
+/**
+ * Avec l'application, ou en la gardant, les clients voient le numéro et pas le nom de l'entreprise ; par l'API, le nom
+ * (vérifié sur un téléphone par Julien, 2026-12-17, décision 8 de la conception).
+ */
+const NUMERO_VU: Texte = {
+  fr: 'Vos clients voient votre numéro, pas le nom de votre entreprise.',
+  en: 'Your customers see your number, not your business name.',
+};
 
 /**
  * LE CAS 4 (Julien, 2026-11-08, lot 3a) : l'application WhatsApp Business, mais pour un autre numéro. Oui, on la garde ;
  * Non (lot 4 du 2026-11-17) : un 2e compte dans l'application, ou l'API (`QUESTION_DEPLOIEMENT`, `DEPLOIEMENT_SECOND`) ?
+ * Ses deux réponses en cartes à puces depuis le 2026-12-17 (`CARTES_MEME_NUMERO`).
  */
 export const QUESTION_MEME_NUMERO = {
   texte: { fr: 'Voulez-vous utiliser ce numéro-là ?', en: 'Do you want to use that number?' },
@@ -189,43 +203,86 @@ export const QUESTION_MEME_NUMERO = {
 } as const satisfies Record<string, Texte>;
 
 /**
- * COMMENT VOULEZ-VOUS UTILISER WHATSAPP ? (Julien, 2026-11-17, lot 4) L'application WhatsApp Business ou l'API officielle :
- * deux cartes d'une ligne chacune, le détail dans une bulle. Sa synthèse des faits de nos fiches : avec l'application, le
- * nom et la photo s'y règlent ; avec l'API, le nom affiché se personnalise chez Meta. Posée à trois endroits : sans
- * l'application (la choisir, c'est l'installer d'abord, `NOTE_INSTALLER_APPLICATION`), avec elle mais sans numéro dedans,
+ * Une fois le numéro connecté sans ligne de crédit (Julien, 2026-12-17, sur l'écran de production) : le titre du rappel
+ * (`RappelCarteMeta`), et pour un numéro qui garde l'application, ce qui y reste gratuit. Claude le dit avec les mêmes mots
+ * (la skill de mise en service, `tests/questions-numero-vitrine.test.ts`).
+ */
+export const RAPPEL_CARTE = {
+  titre: {
+    fr: 'Ce qu’il vous reste à faire pour envoyer des messages via l’API : mettre un moyen de paiement',
+    en: 'What is left to do to send messages through the API: add a payment method',
+  },
+  application: {
+    fr: 'Les messages que vous envoyez depuis l’application WhatsApp Business restent gratuits.',
+    en: 'The messages you send from the WhatsApp Business app stay free.',
+  },
+  /** Ce que la carte manquante bloque, en une phrase (Julien, 2026-12-17 : « arrête de baratiner »). */
+  sansCarte: {
+    fr: 'Sans carte Visa ou Mastercard chez Meta, vos modèles ne partent pas (vos réponses dans les 24 h, si).',
+    en: 'Without a Visa or Mastercard card at Meta, your templates don’t go out (your replies within 24 hours do).',
+  },
+  /** Le bouton, aux mots de Julien : il ouvre le Gestionnaire WhatsApp de Meta (`GESTIONNAIRE_WHATSAPP`). */
+  bouton: { fr: 'Mettre un moyen de paiement', en: 'Add a payment method' },
+  /** La suite chez Meta, en une ligne, aux libellés de ses écrans (`ETAPES_CARTE_META`, relus le 2026-10-13). */
+  chemin: {
+    fr: 'Chez Meta : ⋮ sur votre compte WhatsApp, « Gérer les paramètres du compte », « Paramètres de paiement », puis « Ajouter un moyen de paiement ».',
+    en: 'At Meta: ⋮ on your WhatsApp account, “Manage account settings”, “Payment settings”, then “Add payment method”.',
+  },
+} as const satisfies Record<string, Texte>;
+
+/** Les deux cartes de « Voulez-vous utiliser ce numéro-là ? » (Julien, 2026-12-17) : la réponse reste « Oui » ou « Non ». */
+export const CARTES_MEME_NUMERO = {
+  oui: {
+    titre: { fr: 'Oui, ce numéro-là', en: 'Yes, that number' },
+    plus: [
+      { fr: 'Vous continuez à parler à vos clients depuis l’application WhatsApp Business.', en: 'You keep talking to your customers from the WhatsApp Business app.' },
+      { fr: 'Vous automatisez aussi vos messages (envois et réponses) avec Messaging Me.', en: 'You also automate your messages (sending and replies) with Messaging Me.' },
+    ],
+    moins: [NUMERO_VU],
+    pied: {
+      fr: 'Messaging Me relie votre numéro de l’application à l’API officielle de WhatsApp, par la coexistence de Meta.',
+      en: 'Messaging Me connects your app number to the official WhatsApp API, through Meta’s coexistence.',
+    },
+    libelle: QUESTION_MEME_NUMERO.oui,
+  },
+  non: {
+    titre: { fr: 'Non, un autre numéro', en: 'No, another number' },
+    plus: [],
+    moins: [],
+    pied: { fr: 'Vous choisirez ensuite : un 2e compte dans l’application, ou l’API officielle.', en: 'You will then choose: a 2nd account in the app, or the official API.' },
+    libelle: QUESTION_MEME_NUMERO.non,
+  },
+} as const satisfies Record<'oui' | 'non', CarteChoix>;
+
+/**
+ * COMMENT VOULEZ-VOUS UTILISER WHATSAPP ? (Julien, 2026-11-17, lot 4) L'application WhatsApp Business ou l'API officielle,
+ * en deux cartes à puces depuis le 2026-12-17 (les faits de la bulle d'avant restent dans la fiche de l'application
+ * gardée). Posée à deux endroits : sans l'application (la choisir, c'est l'installer d'abord, `NOTE_INSTALLER_APPLICATION`),
  * et pour un autre numéro que le sien (`DEPLOIEMENT_SECOND`, un 2e compte). L'application mène ensuite à
  * `QUESTION_FOURNIR`, l'API à `QUESTION_NUMERO`. Les mêmes mots que les cartes de la vitrine (`tests/questions-numero-vitrine.test.ts`).
  */
 export const QUESTION_DEPLOIEMENT = {
   texte: { fr: 'Comment voulez-vous utiliser WhatsApp ?', en: 'How do you want to use WhatsApp?' },
   precision: { fr: 'Deux façons de relier votre numéro à Messaging Me.', en: 'Two ways to connect your number to Messaging Me.' },
-  /** Le lien de chaque carte, qui ouvre sa bulle. */
-  detail: { fr: 'Ce que ça change', en: 'What it changes' },
   application: {
     titre: { fr: 'Avec l’application WhatsApp Business', en: 'With the WhatsApp Business app' },
-    ligne: {
-      fr: 'Vous répondez aussi depuis votre téléphone, et votre agent IA répond depuis Messaging Me.',
-      en: 'You also reply from your phone, and your AI agent replies from Messaging Me.',
-    },
-    bulle: {
-      fr: 'Le nom et la photo se règlent dans l’application. Elle perd ses listes de diffusion et son message d’absence, et s’ouvre au moins toutes les deux semaines. Pas de ligne de crédit : vous payez Meta avec votre carte.',
-      en: 'The name and photo are set in the app. It loses its broadcast lists and away message, and must be opened at least every two weeks. No credit line: you pay Meta with your card.',
-    },
+    plus: [
+      { fr: 'Vous utilisez l’application au quotidien pour répondre et envoyer vos messages.', en: 'You use the app every day to reply and send your messages.' },
+      { fr: 'Vous automatisez aussi vos envois et vos réponses avec Messaging Me.', en: 'You also automate your sending and replies with Messaging Me.' },
+    ],
+    moins: [NUMERO_VU],
     libelle: { fr: 'Avec l’application', en: 'With the app' },
   },
   api: {
     titre: { fr: 'Directement par l’API officielle', en: 'Directly through the official API' },
-    ligne: {
-      fr: 'Tout passe par Messaging Me : réponses automatiques, campagnes, Inbox à plusieurs.',
-      en: 'Everything goes through Messaging Me: automatic replies, campaigns, a shared Inbox.',
-    },
-    bulle: {
-      fr: 'Le nom affiché se personnalise chez Meta, qui le relit. Il faut un compte Meta Business : la fenêtre de Meta le crée en chemin.',
-      en: 'The display name is customized at Meta, which reviews it. You need a Meta Business account: Meta’s window creates it along the way.',
-    },
+    plus: [
+      { fr: 'Toutes vos réponses et vos envois se font dans Messaging Me.', en: 'All your replies and sends happen in Messaging Me.' },
+      { fr: 'Le nom de votre entreprise s’affiche à la place du numéro.', en: 'Your business name shows instead of the number.' },
+    ],
+    moins: [{ fr: 'Pas d’application pour répondre depuis votre téléphone.', en: 'No app to reply from your phone.' }],
     libelle: { fr: 'Par l’API', en: 'Through the API' },
   },
-} as const;
+} as const satisfies { texte: Texte; precision: Texte; application: CarteChoix; api: CarteChoix };
 
 /** Sans l'application, la choisir, c'est d'abord l'installer (Julien, 2026-11-17, lot 4) : sous la question, ses magasins. */
 export const NOTE_INSTALLER_APPLICATION: Texte = {
@@ -235,15 +292,13 @@ export const NOTE_INSTALLER_APPLICATION: Texte = {
 
 /**
  * Pour un autre numéro que celui de son application (Julien, 2026-11-17, lot 4) : un 2e compte dans la même application,
- * qui en porte deux au plus. Le reste de la carte est celui de `QUESTION_DEPLOIEMENT.application`.
+ * qui en porte deux au plus, le pied de sa carte. Le reste de la carte est celui de `QUESTION_DEPLOIEMENT.application`.
  */
-export const DEPLOIEMENT_SECOND = {
+export const DEPLOIEMENT_SECOND: CarteChoix = {
+  ...QUESTION_DEPLOIEMENT.application,
   titre: { fr: 'Un 2e compte dans l’application WhatsApp Business', en: 'A 2nd account in the WhatsApp Business app' },
-  bulle: {
-    fr: `Une application WhatsApp Business porte deux comptes au plus. ${QUESTION_DEPLOIEMENT.application.bulle.fr}`,
-    en: `A WhatsApp Business app holds two accounts at most. ${QUESTION_DEPLOIEMENT.application.bulle.en}`,
-  },
-} as const;
+  pied: { fr: 'Une application WhatsApp Business porte deux comptes au plus.', en: 'A WhatsApp Business app holds two accounts at most.' },
+};
 
 /**
  * La bulle de « WhatsApp Business », au titre de `QUESTION_APPLICATION` (Julien, 2026-11-17, lot 4) : ce qu'est

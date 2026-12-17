@@ -1,20 +1,26 @@
 ---
 description: Connect your WhatsApp number step by step: the plan, paying for your Meta messages, your number or ours, Meta's window, then the number's status.
 slug: connect-my-whatsapp-number
-traduit_de: f266d8
+traduit_de: f0eef7
 ---
 # Connect my WhatsApp number, and read its status
 
 As long as no number is attached, the Home screen offers “Continue the setup”: the “Connect WhatsApp” page guides
-you in five steps, one question at a time.
+you in five steps (four on the Free plan), one question at a time. Your answers stay as long as the tab is open: a
+detour through Support does not make you start over.
 
 **1. Choose your plan.** Free, at no cost, is run from Claude Code or Codex. The Pro plan, at €49 a month, opens the
 whole console and starts with a 14-day free trial: you subscribe on Stripe's page, then come back to the next step.
-Business and Enterprise are requested through the contact form.
+Business and Enterprise are requested through the contact form. On the Free plan, “Change plan” takes you back to the
+four plans.
 
 **2. Choose how to pay for your Meta messages.** Meta bills each template you send. Two solutions: you pay Meta
 yourself, with a payment method on your Meta Business account, or Messaging Me advances these costs for you, with the
 credit line. Nothing is chosen in advance: the next step only appears once you have answered.
+
+On the Free plan, there is no payment step: Free only has the payment method at Meta. Once your number is connected,
+the screen tells you what is left to do to send messages through the API: add a payment method. If your number keeps
+the WhatsApp Business app, the messages you send from it stay free.
 
 No card is needed to connect your number: the payment method at Meta is added afterwards, on your Meta Business
 account, before your first templates. See “Pay Meta: add your card”.
@@ -22,15 +28,16 @@ The credit line costs €30 per number per month, with the Pro or Business plan:
 and on Enterprise it is invoiced. See “Pay for your messages without a card at Meta”. A number that keeps the
 WhatsApp Business app stays on your payment method at Meta.
 
-**3. Your number, or ours.** A few questions decide the path: do you have a Meta Business account, a WhatsApp
-Business app, do you want the app or the API, do you have a number of your own. You have a number: you connect it. You
+**3. Your number, or ours.** A few questions decide the path: do you have a Meta Business account, do you use the
+WhatsApp Business app, do you want the app or the API, do you have a number of your own. You have a number: you connect it. You
 don't: “Provide me a number” gives you a dedicated UK number, included in the Pro plan, and €3.50 a month without it.
 
-Without a Meta Business account, “How do you want to use WhatsApp?” lets you choose, unless you keep your app's number.
-“With the app”: the number, yours or ours, goes in your WhatsApp Business app (to install first if you don't have it,
-two accounts at most per app), and you keep it; you also reply from your phone, the name and photo are set there, and
-you pay Meta with your card. “Through the API”: everything goes through Messaging Me (automatic replies, campaigns, a
-shared Inbox), and the display name is customized at Meta, which reviews it. See “Keep my WhatsApp Business app” and
+“How do you want to use WhatsApp?” lets you choose, unless you keep your app's number. “With the app”: the number,
+yours or ours, goes in your WhatsApp Business app (to install first if you don't have it, two accounts at most per
+app), and you keep it; you use the app every day to reply and send your messages, you also automate your sending and
+replies with Messaging Me, your customers see your number, not your business name, and you pay Meta with your card.
+“Through the API”: all your replies and sends happen in Messaging Me, your business name shows instead of the number
+(Meta reviews it), and there is no app to reply from your phone. See “Keep my WhatsApp Business app” and
 “Get a number provided by Messaging Me”.
 
 For the provided number, you pay on Stripe's page (a promo code goes there, if we gave you one; during the Pro plan's

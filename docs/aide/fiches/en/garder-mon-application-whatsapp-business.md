@@ -1,7 +1,7 @@
 ---
 description: Keep your WhatsApp Business app and connect the same number to Messaging Me, screen by screen, with the Meta Business account created along the way if needed.
 slug: keep-my-whatsapp-business-app
-traduit_de: 03498c
+traduit_de: 8dae23
 bouton_claude: Keep my app from Claude Code, for free
 bouton_console: Keep my app in the console
 ---
@@ -14,16 +14,17 @@ software or your store.
 **1. [claude] Open the Meta window.** Ask Claude Code: it gives you a link to the “Connect WhatsApp”
 page. The page sums up what changes, then the button opens Meta’s window, where you sign in with your Facebook profile.
 
-**1. [console] Open the Meta window.** On the “Connect WhatsApp” page, click “You can keep it”, then “Open the Meta
-window”: it opens, and you sign in with your Facebook profile.
+**1. [console] Open the Meta window.** On the “Connect WhatsApp” page, with or without a Meta Business account, answer
+“Yes” to “Do you use the WhatsApp Business app?”, then “Yes” to “Do you want to use that number?”, and click “Open the
+Meta window”: it opens, and you sign in with your Facebook profile.
 
-Without a Meta Business account, the page’s questions lead to the same button: “Yes” to the WhatsApp Business app,
-then “Yes” to the number working in it and to “Do you want to use that number?”. Otherwise, answer “With the app” to
+Went through “Through the API” with your number? “You can keep it” leads to the same button. Otherwise, answer “With the app” to
 “How do you want to use WhatsApp?”, then “No” to “Would you like us to provide a number?”: you install a number of yours
 in it.
 
-**2. Enter your number.** Enter the number of your WhatsApp Business app, with its country, then choose how Meta
-verifies it (by text message or by phone call) and follow what it asks.
+**2. Enter your number.** In the “Phone number” list, choose “Enter a new phone number”, never a virtual number,
+then enter the number of your WhatsApp Business app, with its country. Choose how Meta verifies it (“Text message” or
+“Phone call”) and follow what it asks: Meta recognizes your app and offers to connect it.
 
 **3. Check your profile.** Meta recognizes your app’s profile: its name, its picture and your number. If it does not
 match, go back and fix the number.

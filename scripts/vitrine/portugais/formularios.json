@@ -5,7 +5,7 @@
  {"contexte": "<a class=\"bouton bouton-plein\" href=\"/livre-blanc/whatsapp-education/livre-blanc-recruter-sur-whatsapp.pdf\" download>", "pt": "<a class=\"bouton bouton-plein\" href=\"/livre-blanc/whatsapp-education/white-paper-recruiting-on-whatsapp.pdf\" hreflang=\"en\" download>"},
  {"contexte": "<a class=\"bouton bouton-vert\" href=\"https://wa.me/33525680250?text=Bonjour%2C%20je%20viens%20du%20livre%20blanc%20Recruter%20sur%20WhatsApp\">", "pt": "<a class=\"bouton bouton-vert\" href=\"https://wa.me/33525680250?text=Ol%C3%A1%2C%20li%20o%20white%20paper%20Recruiting%20on%20WhatsApp\">"},
  {"contexte": "<label for=\"lb-fonction\">Fonction</label>", "pt": "<label for=\"lb-fonction\">Cargo</label>"},
- {"contexte": "data-progression=\"Question {n} sur 9 au plus\" data-max=\"9\" data-fin=\"Votre chemin\"", "pt": "data-progression=\"Pergunta {n} de 9, no máximo\" data-max=\"9\" data-fin=\"Seu caminho\""},
- {"contexte": "data-progression=\"Question {n} sur 7 au plus\" data-max=\"7\" data-fin=\"Votre chemin\"", "pt": "data-progression=\"Pergunta {n} de 7, no máximo\" data-max=\"7\" data-fin=\"Seu caminho\""},
- {"contexte": "/img/partage/developpeurs.jpg", "pt": "/img/partage/developers-en.jpg"}
+ {"contexte": "/img/partage/developpeurs.jpg", "pt": "/img/partage/developers-en.jpg"},
+ {"contexte": "data-progression=\"Question {n} sur 8 au plus\" data-max=\"8\" data-fin=\"Votre chemin\"", "pt": "data-progression=\"Pergunta {n} de 8, no máximo\" data-max=\"8\" data-fin=\"Seu caminho\""},
+ {"contexte": "data-progression=\"Question {n} sur 6 au plus\" data-max=\"6\" data-fin=\"Votre chemin\"", "pt": "data-progression=\"Pergunta {n} de 6, no máximo\" data-max=\"6\" data-fin=\"Seu caminho\""}
 ]
