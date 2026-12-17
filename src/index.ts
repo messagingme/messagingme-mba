@@ -227,7 +227,7 @@ import type { ChampsFiche } from './campaign/build';
 import { RateLimiter } from './auth/rate-limit';
 import { resolveTenantCode } from './ids/tenant-code';
 import { MetaEmbeddedSignupClient } from './meta/embedded-signup';
-import { envoyerAideConnexion, RETENUE_ALERTE_CONTACT_PERDU_MS } from './http/embedded-signup';
+import { ACTIONS_SANS_RETOUR, envoyerAideConnexion, RETENUE_ALERTE_CONTACT_PERDU_MS } from './http/embedded-signup';
 import { setTimeout as dormir } from 'node:timers/promises';
 import { activationPour, type MbaRouteDeps } from './http/mba';
 import { listerOutilsMba, type MbaOutilsDeps } from './http/mba-outils';
@@ -1025,8 +1025,9 @@ async function main(): Promise<void> {
    * activer », la carte bloquée chez Meta (dite par get_setup_state) et la coexistence : `numeroConnecteDe`.
    */
   const numeroConnecte = async (tenant: string) => numeroConnecteDe(await phoneStatusStore.getPhoneNumber(tenant));
-  // La fenêtre de Meta revenue sans retour (2026-12-15), lue au journal : la page de connexion et l'attente de Claude.
-  const fenetreSansRetour = (tenant: string) => auditStore.derniere(tenant, 'numero.contact_perdu', FENETRE_SANS_RETOUR_DITE_MS);
+  // La fenêtre de Meta revenue sans retour (2026-12-15), ou la page quittée pendant qu'elle était ouverte (2026-12-17), lue
+  // au journal : la page de connexion et l'attente de Claude.
+  const fenetreSansRetour = (tenant: string) => auditStore.derniere(tenant, ACTIONS_SANS_RETOUR, FENETRE_SANS_RETOUR_DITE_MS);
   // La fenêtre ouverte en API sur un numéro de l'application (#3441072, 2026-12-17) : Claude relance en coexistence.
   const erreurNumeroDeLApplication = (tenant: string) => auditStore.derniereErreurFenetre(tenant, CODES_NUMERO_DE_L_APPLICATION, FENETRE_SANS_RETOUR_DITE_MS);
   const transcrireAppelOtp = async (audio: Buffer): Promise<string> => {
@@ -2946,9 +2947,10 @@ async function main(): Promise<void> {
         fenetreRefuseeParLaLigne(fenetreDuPartenaire, tenant, i),
       // La fenêtre de Meta rendue sans code et sans annonce (`signalerContactPerdu`, 2026-12-15) : Julien est alerté.
       alerter: (texte: string) => envoyerTelegram(`[mba-${NOM_API}] ${texte}`),
-      // Et le client, au deuxième de la demi-heure sans numéro relié (lot C du 2026-12-17) : l'e-mail `aide_connexion`.
+      // Et le client, à la deuxième fenêtre sans retour de la demi-heure (contact perdu ou page quittée) sans numéro relié
+      // (lot C du 2026-12-17) : l'e-mail `aide_connexion`.
       aideApresContactsPerdus: (tenant: string) => envoyerAideConnexion({
-        compter: (t) => auditStore.compterDepuis(t, 'numero.contact_perdu', RETENUE_ALERTE_CONTACT_PERDU_MS),
+        compter: (t) => auditStore.compterDepuis(t, ACTIONS_SANS_RETOUR, RETENUE_ALERTE_CONTACT_PERDU_MS),
         numeroRelie: async (t) => (await numeroConnecte(t)) !== null,
         emettre: (e) => emetteurEmails.emettre(e),
         pages: {

@@ -73,8 +73,8 @@ export interface EtatConnexion {
    */
   application?: { statut: StatutCompte; numero: string };
   /**
-   * LA FENÊTRE DE META EST REVENUE SANS RETOUR (2026-12-15) : l'heure de la dernière (`numero.contact_perdu`, signalée par
-   * la page) depuis moins d'une heure, la durée d'un lien. Fermée par la croix, ou coupée de la page par un écran de Meta :
+   * LA FENÊTRE DE META EST REVENUE SANS RETOUR (2026-12-15) : l'heure de la dernière (`ACTIONS_SANS_RETOUR`, le contact
+   * perdu ou la page quittée pendant la fenêtre, signalés par la page) depuis moins d'une heure, la durée d'un lien. Fermée par la croix, ou coupée de la page par un écran de Meta :
    * la page affiche « Reprendre la connexion », et Claude, qui attend dans le terminal, doit le dire aussi. Dite seulement
    * tant qu'aucun numéro de Meta n'est relié (ou que sa coexistence est coupée) : une connexion réussie la fait taire.
    */
@@ -104,7 +104,7 @@ export interface DepsEtatConnexion {
   application: { comptes: Pick<ComptesApplication, 'parEspace'> };
   /**
    * La dernière fenêtre de Meta revenue sans retour depuis `FENETRE_SANS_RETOUR_DITE_MS`, `null` sans elle
-   * (`PgAuditStore.derniere` sur `numero.contact_perdu`). Requise : sans elle, Claude attendrait en silence.
+   * (`PgAuditStore.derniere` sur `ACTIONS_SANS_RETOUR`). Requise : sans elle, Claude attendrait en silence.
    */
   fenetreSansRetour(tenantId: string): Promise<Date | null>;
   /**

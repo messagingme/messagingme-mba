@@ -175,6 +175,32 @@ describe('POST /tenants/:tenantId/embedded-signup/etape (le parcours disséqué)
     expect(cap.alertes).toEqual([]);
   });
 
+  it('🔴 la page quittée pendant la fenêtre : une fenêtre sans retour, l’aide comptée et l’alerte, retenue avec le contact perdu', async () => {
+    const { server, cap } = serveur();
+    expect((await poster(server, admin, { etape: 'fenetre_quittee' })).statusCode).toBe(204);
+    expect(cap.audits).toEqual([{ action: 'numero.fenetre_quittee', detail: {} }]);
+    expect(cap.aides).toEqual([T]);
+    expect(cap.alertes).toHaveLength(1);
+    expect(cap.alertes[0]).toContain('Page de connexion quittée');
+    expect(cap.alertes[0]).toContain(T);
+    // La même retenue que le contact perdu : une alerte par espace et par demi-heure, quelle que soit la cause. L'aide,
+    // elle, est appelée à chaque fois (c'est elle qui compte).
+    const res = await server.inject({ method: 'POST', url: `/tenants/${T}/embedded-signup/contact-perdu`, headers: { authorization: `Bearer ${admin}` } });
+    expect(res.statusCode).toBe(204);
+    expect((await poster(server, admin, { etape: 'fenetre_quittee' })).statusCode).toBe(204);
+    expect(cap.alertes).toHaveLength(1);
+    expect(cap.aides).toEqual([T, T, T]);
+  });
+
+  it('les autres étapes n’alertent pas et n’appellent pas l’aide', async () => {
+    const { server, cap } = serveur();
+    for (const corps of [{ etape: 'page_ouverte' }, { etape: 'fenetre_annulee' }, { etape: 'fenetre_erreur', code: '2388386' }]) {
+      expect((await poster(server, admin, corps)).statusCode).toBe(204);
+    }
+    expect(cap.alertes).toEqual([]);
+    expect(cap.aides).toEqual([]);
+  });
+
   it('🔴 un agent, ou un autre espace : refusés par la garde de la connexion, rien d’écrit', async () => {
     const { server, cap } = serveur();
     expect((await poster(server, agent, { etape: 'page_ouverte' })).statusCode).toBe(403);

@@ -489,8 +489,8 @@ export const BOUTON_REPRENDRE = 'Reprendre la connexion';
  * refaisait tout le parcours après avoir redémarré son navigateur (Geral, 2026-12-14). Meta reconnaît ce qui est déjà
  * fait : la reprise ne redemande que la confirmation.
  */
-const FENETRE_SANS_RETOUR = 'La fenêtre de Meta est revenue sans réponse à la page (fermée par la croix, ou coupée de la '
-  + 'page par un écran de Meta) : le numéro n’est pas encore relié. Dis-le à la personne simplement, sans parler de panne : si '
+const FENETRE_SANS_RETOUR = 'La fenêtre de Meta est revenue sans réponse à la page (fermée par la croix, coupée de la '
+  + 'page par un écran de Meta, ou la page quittée pendant qu’elle était ouverte) : le numéro n’est pas encore relié. Dis-le à la personne simplement, sans parler de panne : si '
   + `la fenêtre de Meta est encore ouverte, qu’elle aille au bout ; puis, sur la page, « ${BOUTON_REPRENDRE} » : Meta `
   + 'reconnaît ce qui est déjà fait et ne redemande que la confirmation. Inutile de redémarrer le navigateur ou de tout '
   + 'refaire. Si la page n’est plus ouverte, ou si l’heure du lien est passée, rappelle start_whatsapp_connection avec le '

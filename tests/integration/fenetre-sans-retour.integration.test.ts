@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgAuditStore } from '../../src/audit/store.pg';
 import { CODES_NUMERO_DE_L_APPLICATION, FENETRE_SANS_RETOUR_DITE_MS } from '../../src/otp/etat-connexion';
+import { ACTIONS_SANS_RETOUR } from '../../src/http/embedded-signup';
 
 /**
  * LA DERNIÈRE FENÊTRE DE META SANS RETOUR SUR UNE VRAIE BASE (lot 1 du plan
@@ -61,6 +62,21 @@ describe.skipIf(!url)('la dernière fenêtre de Meta sans retour', () => {
     // Une autre action de l'espace, plus récente, ne compte pas.
     await ligne(t, 2, 'numero.connecte');
     expect((await audit.derniere(t, 'numero.contact_perdu', FENETRE_SANS_RETOUR_DITE_MS))!.getTime()).toBe(le!.getTime());
+  });
+
+  it('🔴 la page quittée pendant la fenêtre compte comme une fenêtre sans retour (2026-12-17, warxg3)', async () => {
+    const t = await espace('itest-parcours-page-quittee');
+    const audit = new PgAuditStore(pool);
+    await ligne(t, 20, 'numero.contact_perdu');
+    await ligne(t, 5, 'numero.fenetre_quittee');
+    await ligne(t, 3, 'numero.fenetre_ouverte');
+    const le = await audit.derniere(t, ACTIONS_SANS_RETOUR, FENETRE_SANS_RETOUR_DITE_MS);
+    expect(le).not.toBeNull();
+    expect(Date.now() - le!.getTime()).toBeGreaterThan(4 * 60_000);
+    expect(Date.now() - le!.getTime()).toBeLessThan(6 * 60_000);
+    expect(await audit.compterDepuis(t, ACTIONS_SANS_RETOUR, 30 * 60_000)).toBe(2);
+    // Une action seule se lit toujours comme avant.
+    expect(await audit.compterDepuis(t, 'numero.fenetre_quittee', 30 * 60_000)).toBe(1);
   });
 
   it('🔴 la dernière fenêtre fermée sur un numéro de l’application (#3441072), dans l’heure, de SON espace, par son code', async () => {

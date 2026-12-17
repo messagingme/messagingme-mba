@@ -8,6 +8,9 @@ import { enTransaction } from '../db/transaction';
  * (migration 0354, `journal_audit_garde`). Local à la transaction : il tombe à son `commit`, et une connexion rendue au
  * pool ne le garde pas.
  */
+/** Une action ou une liste d'actions, en liste pour `= any($n::text[])`. */
+const enListe = (a: AuditAction | readonly AuditAction[]): string[] => (typeof a === 'string' ? [a] : [...a]);
+
 const DRAPEAU_PURGE = `select set_config('mba.purge_journal', 'on', true)`;
 
 /** Une page de la lecture du journal : la ligne de départ de la suivante, `(at, id)`, du plus récent au plus ancien. */
@@ -157,25 +160,25 @@ export class PgAuditStore {
   }
 
   /**
-   * L'heure de la dernière ligne `action` de l'espace écrite depuis moins de `dansLesMs`, `null` sans elle. Servie par
+   * L'heure de la dernière ligne `action` (une ou une liste) de l'espace écrite depuis moins de `dansLesMs`, `null` sans elle. Servie par
    * l'index `(tenant_id, at desc)` : l'attente de Claude la relit toutes les quelques secondes.
    */
-  async derniere(tenantId: string, action: AuditAction, dansLesMs: number): Promise<Date | null> {
+  async derniere(tenantId: string, action: AuditAction | readonly AuditAction[], dansLesMs: number): Promise<Date | null> {
     const res = await this.pool.query<{ at: Date }>(
       `select at from audit_log
-        where tenant_id = $1 and action = $2 and at > now() - make_interval(secs => $3::double precision / 1000)
+        where tenant_id = $1 and action = any($2::text[]) and at > now() - make_interval(secs => $3::double precision / 1000)
         order by at desc limit 1`,
-      [tenantId, action, dansLesMs],
+      [tenantId, enListe(action), dansLesMs],
     );
     return res.rows[0]?.at ?? null;
   }
 
-  /** Le nombre de lignes `action` de l'espace écrites depuis moins de `dansLesMs` (même index que `derniere`). */
-  async compterDepuis(tenantId: string, action: AuditAction, dansLesMs: number): Promise<number> {
+  /** Le nombre de lignes `action` (une ou une liste) de l'espace écrites depuis moins de `dansLesMs` (même index que `derniere`). */
+  async compterDepuis(tenantId: string, action: AuditAction | readonly AuditAction[], dansLesMs: number): Promise<number> {
     const res = await this.pool.query<{ n: number }>(
       `select count(*)::int as n from audit_log
-        where tenant_id = $1 and action = $2 and at > now() - make_interval(secs => $3::double precision / 1000)`,
-      [tenantId, action, dansLesMs],
+        where tenant_id = $1 and action = any($2::text[]) and at > now() - make_interval(secs => $3::double precision / 1000)`,
+      [tenantId, enListe(action), dansLesMs],
     );
     return res.rows[0]?.n ?? 0;
   }

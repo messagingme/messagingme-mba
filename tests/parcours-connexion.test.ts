@@ -10,6 +10,7 @@ import {
   ACTIONS_PARCOURS, ETAPES_PAGE, passageDe, regrouper, type EspaceParcours, type EtapeParcours, type JoursParcours,
 } from '../web/lib/partage/parcours-connexion';
 import { lireEcranDeFermetureEs } from '../web/lib/message-es';
+import { verrousEnMemoire } from './verrous';
 
 /**
  * LE PARCOURS DE CONNEXION DISSÉQUÉ (lot 2 du plan `docs/superpowers/plans/2026-12-15-parcours-connexion-disseque.md`) :
@@ -46,13 +47,21 @@ describe('les étapes de la page', () => {
 
   it('chaque étape s’écrit au journal de l’espace, avec son détail et la marque du lien de Claude Code', async () => {
     const lignes: Array<{ action: string; detail: unknown }> = [];
-    const d: Pick<EmbeddedSignupRouteDeps, 'audit'> = { audit: async (_t, _a, action, _c, detail) => { lignes.push({ action, detail }); } };
+    const alertes: string[] = [];
+    const d: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus'> = {
+      audit: async (_t, _a, action, _c, detail) => { lignes.push({ action, detail }); },
+      verrous: verrousEnMemoire(),
+      alerter: async (texte) => { alertes.push(texte); return 'recue'; },
+      aideApresContactsPerdus: async () => {},
+    };
     await journaliserEtape(d, T, { auth: { userId: 'u1' } }, { etape: 'fenetre_erreur', code: '2388386' });
     await journaliserEtape(d, T, { auth: { userId: 'u1', viaLien: true } }, { etape: 'fenetre_annulee', ecran: 'PHONE_NUMBER_SETUP' });
     expect(lignes).toEqual([
       { action: 'numero.fenetre_erreur', detail: { code: '2388386' } },
       { action: 'numero.fenetre_annulee', detail: { ecran: 'PHONE_NUMBER_SETUP', via: 'lien_claude_code' } },
     ]);
+    // Ni l'erreur nommée par Meta ni l'annulation ne sont une fenêtre sans retour : aucune alerte.
+    expect(alertes).toEqual([]);
   });
 
   it('l’écran de la fermeture se lit sur l’annonce de Meta, et seulement là', () => {

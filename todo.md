@@ -1,6 +1,15 @@
 # todo.md : backlog
 
 
+## 🟡 La page quittée qui alerte : ce que la relecture a laissé (2026-12-17, aucun rouge)
+
+- La clé de retenue `numero.contact-perdu:` et les journaux `alerte_contact_perdu_*` servent aux deux causes sous l'ancien
+  nom (`src/http/embedded-signup.ts`) : voulu (une seule clé), un renommage casserait les filtres des journaux.
+- Une même fenêtre peut compter deux fois pour l'e-mail d'aide (page quittée, puis contact perdu à la reprise) : l'e-mail
+  part alors au premier incident réel ; une fois par espace et sans numéro relié, sans gravité.
+- Une page fermée APRÈS la fin chez Meta, quand le code arrive quand même, alerte pour rien : borné à une alerte par
+  demi-heure et par espace.
+
 ## Le tunnel du numéro : les jaunes de la relecture du suivi du lot 1 (2026-12-17)
 
 - Une réponse cliquée dans l'arbre APRÈS l'attribution du numéro fourni efface la carte du numéro (`repondreA`,

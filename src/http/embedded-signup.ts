@@ -106,7 +106,8 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
   alerter(texte: string): Promise<IssueTelegram>;
   /**
    * L'e-mail d'aide au client après des fenêtres sans retour (`envoyerAideConnexion`, plan 2026-12-17, lot C), appelé à
-   * chaque contact perdu : c'est lui qui compte et décide. Au mieux : sa panne ne coûte que lui.
+   * chaque fenêtre sans retour (contact perdu ou page quittée) : c'est lui qui compte et décide. Au mieux : sa panne ne
+   * coûte que lui.
    */
   aideApresContactsPerdus(tenantId: string): Promise<void>;
 }
@@ -115,7 +116,7 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
 export const CONTACTS_PERDUS_AVANT_AIDE = 2;
 
 export interface DepsAideConnexion {
-  /** Les `numero.contact_perdu` de l'espace depuis `RETENUE_ALERTE_CONTACT_PERDU_MS`, celui qui vient d'arriver compris. */
+  /** Les fenêtres sans retour de l'espace (`ACTIONS_SANS_RETOUR`) depuis `RETENUE_ALERTE_CONTACT_PERDU_MS`, celle qui vient d'arriver comprise. */
   compter(tenantId: string): Promise<number>;
   /** L'espace a-t-il un numéro relié ? Alors l'aide n'a plus d'objet. */
   numeroRelie(tenantId: string): Promise<boolean>;
@@ -149,6 +150,25 @@ export async function envoyerAideConnexion(d: DepsAideConnexion, tenant: string)
 export const RETENUE_ALERTE_CONTACT_PERDU_MS = 30 * 60_000;
 
 /**
+ * LES FENÊTRES DE META SANS RETOUR, au journal de l'espace : le contact perdu (la page a reçu une réponse vide) et la page
+ * quittée pendant que la fenêtre était ouverte (le code, s'il vient, n'a plus de page où arriver ; plan
+ * `2026-12-17-page-quittee-alerte.md`, l'espace warxg3). Les deux comptent pour l'e-mail d'aide et pour ce que l'attente de
+ * Claude dit ; une seule clé de retenue pour l'alerte.
+ */
+export const ACTIONS_SANS_RETOUR = ['numero.contact_perdu', 'numero.fenetre_quittee'] as const;
+
+/** Ce que l'alerte à Julien dit de la cause, par chemin. */
+const CAUSE_SANS_RETOUR = {
+  contact_perdu: 'Fenêtre de Meta sans retour',
+  page_quittee: 'Page de connexion quittée pendant que la fenêtre de Meta était ouverte',
+} as const;
+const SUITE_SANS_RETOUR = {
+  contact_perdu: 'Le client voit « Reprendre la connexion » (fenêtre fermée par la croix, ou lien coupé par une page de Meta). ',
+  page_quittee: 'Le code de Meta, s’il vient, n’a plus de page où arriver (téléphone qui passe dans WhatsApp Business, onglet '
+    + 'fermé ou rechargé) ; rouvrir la fenêtre ne redemande que la confirmation. ',
+} as const;
+
+/**
  * LA FENÊTRE DE META A RENDU SANS CODE ET SANS ANNONCE (`issueSansCode` = `contact_perdu`, console, 2026-12-15) : une page
  * de Meta a pu couper le lien entre la fenêtre et la console, ou le client l'a fermée par la croix. Rien de ce cas
  * n'arrivait chez nous : le 2026-12-15, la production n'avait aucune trace des échecs qu'un utilisateur de Claude Code
@@ -162,9 +182,22 @@ export async function signalerContactPerdu(
   tenant: string,
   auteur: { auth?: { userId: string; viaLien?: true } },
 ): Promise<void> {
-  const viaLien = auteur.auth?.viaLien === true;
-  journaliser('warn', 'fenetre_meta_sans_retour', { tenantId: tenant, viaLien });
+  journaliser('warn', 'fenetre_meta_sans_retour', { tenantId: tenant, viaLien: auteur.auth?.viaLien === true });
   await makeJournal(deps.audit)(tenant, auteur, 'numero.contact_perdu', { kind: 'tenant', id: tenant }, {});
+  await suiteSansRetour(deps, tenant, auteur, 'contact_perdu');
+}
+
+/**
+ * LA SUITE D'UNE FENÊTRE SANS RETOUR, une fois sa trace écrite : l'e-mail d'aide au client, puis l'alerte à Julien retenue
+ * une demi-heure par espace, QUELLE QUE SOIT LA CAUSE (contact perdu ou page quittée : une seule clé). Ne lève jamais.
+ */
+async function suiteSansRetour(
+  deps: Pick<EmbeddedSignupRouteDeps, 'verrous' | 'alerter' | 'aideApresContactsPerdus'>,
+  tenant: string,
+  auteur: { auth?: { userId: string; viaLien?: true } },
+  cause: keyof typeof CAUSE_SANS_RETOUR,
+): Promise<void> {
+  const viaLien = auteur.auth?.viaLien === true;
   // L'aide au client (lot C du 2026-12-17), APRÈS la trace qu'elle compte, et avant la retenue de l'alerte, qui l'aurait sautée.
   try {
     await deps.aideApresContactsPerdus(tenant);
@@ -184,8 +217,8 @@ export async function signalerContactPerdu(
   let issue: IssueTelegram = 'non_recue';
   try {
     issue = await deps.alerter(
-      `Fenêtre de Meta sans retour : espace ${tenant}, ${viaLien ? 'par le lien de Claude Code (/brancher)' : 'dans la console'}. `
-      + 'Le client voit « Reprendre la connexion » (fenêtre fermée par la croix, ou lien coupé par une page de Meta). '
+      `${CAUSE_SANS_RETOUR[cause]} : espace ${tenant}, ${viaLien ? 'par le lien de Claude Code (/brancher)' : 'dans la console'}. `
+      + SUITE_SANS_RETOUR[cause]
       + 'Si l’espace n’a toujours pas de numéro dans l’heure, le relancer. Plus d’alerte pour cet espace pendant 30 minutes.',
     );
   } catch (err) {
@@ -213,12 +246,18 @@ export const corpsEtape = z.discriminatedUnion('etape', [
  * UNE ÉTAPE DE LA PAGE DE CONNEXION, AU JOURNAL DE L'ESPACE (lot 2 du parcours disséqué) : la page montrée, la fenêtre
  * ouverte, annulée ou fermée sur une erreur. La trace dit d'elle-même le lien de Claude Code (`via`). Ne lève jamais (`makeJournal`
  * est au mieux) : la page n'attend rien de cette route.
+ * 🔴 La page quittée pendant la fenêtre est une fenêtre sans retour (2026-12-17, warxg3 : trois pages quittées, aucune
+ * alerte, le client au support) : elle prend la suite du contact perdu, e-mail d'aide et alerte.
  */
 export async function journaliserEtape(
-  deps: Pick<EmbeddedSignupRouteDeps, 'audit'>, tenant: string, auteur: { auth?: { userId: string; viaLien?: true } }, signal: SignalEtape,
+  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus'>,
+  tenant: string,
+  auteur: { auth?: { userId: string; viaLien?: true } },
+  signal: SignalEtape,
 ): Promise<void> {
   const { etape, ...detail } = signal;
   await makeJournal(deps.audit)(tenant, auteur, `numero.${etape}` as const, { kind: 'tenant', id: tenant }, detail);
+  if (etape === 'fenetre_quittee') await suiteSansRetour(deps, tenant, auteur, 'page_quittee');
 }
 
 /**

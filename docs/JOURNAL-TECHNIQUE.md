@@ -6,6 +6,21 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-17 : la page quittée pendant la fenêtre de Meta alerte comme le contact perdu
+
+- **Le cas** : l'espace warxg3 (ACTIFF TRANSPORT, venu par ChatGPT, Free, coexistence). Il a ouvert trois fenêtres de
+  Meta et quitté trois pages (`numero.fenetre_quittee`), sans aucun contact perdu. La deuxième page s'est déchargée à
+  17 h 42 min 16 s, la minute où Meta annonçait au client « association réussie » : le code n'avait plus de page où
+  arriver. Julien n'a reçu aucune alerte, le client aucun e-mail d'aide, et l'attente de l'assistant ne disait rien. Le
+  client a écrit au support à 17 h 48, puis s'est relié seul à 17 h 53 en rouvrant la fenêtre depuis la console (Meta n'a
+  redemandé que la confirmation).
+- **Ce qui part** : la page quittée prend la suite du contact perdu (`suiteSansRetour`, `ACTIONS_SANS_RETOUR`) : l'alerte
+  Telegram, sous la même retenue, l'e-mail d'aide qui les compte ensemble, l'état lu par `watch_whatsapp_connection`
+  (sa phrase la nomme), et le bilan d'échecs de `/ops`. `PgAuditStore.derniere` et `compterDepuis` acceptent une liste
+  d'actions. Aucun changement de la console : le navigateur se lit déjà au journal (`agent_utilisateur`). Plan :
+  `docs/superpowers/plans/2026-12-17-page-quittee-alerte.md`.
+- **Les preuves** : le test de la route vu rouge sans la suite (aucune aide appelée), vert avec., leurs audiences et leurs étiquettes, et montre chaque geste (cartographie des campagnes, `c8c0334f7`)
+
 ## 2026-12-17 : le tunnel de la fenêtre de Meta, lots A à D (`1051b7f28`, `6e18230ee`)
 
 Plan `docs/superpowers/plans/2026-12-17-tunnel-fenetre-meta.md`. Déclencheur : quatre espaces Free de la journée qui

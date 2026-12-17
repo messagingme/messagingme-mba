@@ -47,7 +47,8 @@ export const ACTIONS_PARCOURS = [
   'numero.contact_perdu',
   'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte', 'numero.active',
 ] as const;
-export const ACTIONS_ECHEC = ['numero.fenetre_erreur', 'numero.contact_perdu', 'numero.connexion_echouee'] as const;
+/** Un échec : la page quittée pendant la fenêtre en est un, comme le contact perdu (le code n'a plus où arriver, 2026-12-17). */
+export const ACTIONS_ECHEC = ['numero.fenetre_erreur', 'numero.contact_perdu', 'numero.fenetre_quittee', 'numero.connexion_echouee'] as const;
 
 /** Par où l'étape est passée : la console (session), le lien de Claude Code, Claude lui-même (MCP), ou le serveur seul. */
 export type Passage = 'console' | 'lien' | 'claude' | 'autre';

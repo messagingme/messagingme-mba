@@ -8932,9 +8932,16 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   (`NUMERO_DE_L_APPLICATION`, `web/lib/partage/erreurs-meta.ts`) ; l'état de la connexion le porte une heure
   (`numeroDeLApplication`, `PgAuditStore.derniereErreurFenetre`), et l'attente de Claude le fait relancer en coexistence,
   sauf si elle attend déjà dans ce mode.
-- **L'aide au client après des fenêtres sans retour** (même plan, lot C) : au deuxième `numero.contact_perdu` de la
+- **L'aide au client après des fenêtres sans retour** (même plan, lot C) : à la deuxième fenêtre sans retour de la
   demi-heure sans numéro relié, `envoyerAideConnexion` émet l'e-mail de service `aide_connexion` aux admins, une fois par
-  espace (occasion en base), dans `signalerContactPerdu`, après la trace et avant la retenue de l'alerte à Julien.
+  espace (occasion en base), après la trace et avant la retenue de l'alerte à Julien.
+- 🔴 **Une fenêtre sans retour, c'est le contact perdu OU la page quittée pendant la fenêtre** (`ACTIONS_SANS_RETOUR`,
+  plan `docs/superpowers/plans/2026-12-17-page-quittee-alerte.md`). Une page déchargée fenêtre ouverte ne recevra jamais
+  le code de Meta, même si le client va au bout chez Meta (warxg3 : page quittée la minute où Meta annonçait « association
+  réussie »). Les deux prennent la même suite (`suiteSansRetour`) : l'e-mail d'aide, qui les compte ensemble, et l'alerte
+  Telegram, sous UNE clé de retenue par espace (une alerte par demi-heure, quelle que soit la cause, le texte la dit). Les
+  deux nourrissent aussi l'état que lit l'attente de Claude (`fenetreSansRetour`) et le bilan d'échecs de `/ops`. Le
+  téléphone d'une page quittée se lit sur `audit_log.agent_utilisateur` (0351), pas dans le signal.
 - **Ce qui se lit** (`src/ops/parcours-connexion.pg.ts`, module `src/http/ops-parcours.ts`, entrée `opsParcours`,
   `session-ops`) : `GET /ops/parcours-connexion?jours=1|7|30` (7 par défaut), les espaces dont le parcours a bougé, ceux
   qui ne sont pas encore connectés en tête (la date de connexion lue sur TOUT le journal de l'espace), avec leurs échecs
