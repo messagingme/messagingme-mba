@@ -33,6 +33,19 @@ Corrigé dans le lot : la route de l'essai ignorait la filière application (`re
 - Plus de carte comme frein : tout espace Free neuf a droit à un essai. À suivre dans les alertes « Nouvel essai ».
 - `/ops` (`activation.pg.ts`) ne montre pas l'essai sans carte : un espace en essai y paraît Pro ou Solo sans abonnement.
 
+## 🟡 L'essai sans carte, lot B (la console) : ce que la relecture a laissé (2026-12-17, aucun rouge)
+
+Corrigés dans le lot : le bloc « Payer » qui se serait reproposé à qui a payé (`essaiEnCours` refuse un espace qui a un
+abonnement ou une autre offre, et la page Offre le masque au retour d'un paiement), le bouton Free cliquable pendant
+l'ouverture de l'essai, une fin d'essai illisible dans la réponse.
+
+- Le temps du webhook (quelques secondes après un paiement fait pendant l'essai), le BANDEAU garde « Payer la formule » :
+  seul le bloc de la page Offre est masqué au retour de Stripe.
+- « Essayer Pro 14 jours » garde « 14 » en dur dans le carrousel (`ChoixOffre`), comme avant le lot ; le Solo lit
+  `joursSolo`.
+- Les badges « 7 jours d'essai gratuit » et « Sans carte bancaire » sont propres à la console : `CARTES_OFFRE` et la
+  vitrine les prendront au lot C (la parité `tests/questions-numero-vitrine.test.ts`).
+
 ## Le tunnel du numéro : les jaunes de la relecture du suivi du lot 1 (2026-12-17)
 
 - Une réponse cliquée dans l'arbre APRÈS l'attribution du numéro fourni efface la carte du numéro (`repondreA`,

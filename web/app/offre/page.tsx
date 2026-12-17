@@ -346,8 +346,9 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
         )}
       </div>
 
-      {/* L'essai sans carte qui court : sa fin, et où payer pour garder la formule (le bandeau y mène, `#payer`). */}
-      <EssaiOffre tenantId={session.tenantId} vue={vue} />
+      {/* L'essai sans carte qui court : sa fin, et où payer pour garder la formule (le bandeau y mène, `#payer`). Pas au
+          retour d'un paiement : le temps du webhook, la page ne propose pas de payer une seconde fois (comme la Free). */}
+      {retour !== 'recu' && retourSolo !== 'recu' && <EssaiOffre tenantId={session.tenantId} vue={vue} />}
 
       {proVivant && carteAbonnement}
 

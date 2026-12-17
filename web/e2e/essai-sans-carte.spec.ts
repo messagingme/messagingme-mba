@@ -153,6 +153,16 @@ test('🔴 une API d’avant l’essai sans carte garde la page d’avant : le p
   expect(m.essais).toEqual([]);
 });
 
+test('🔴 au retour d’un paiement fait pendant l’essai, la page ne propose pas de payer une seconde fois (relecture du lot B)', async ({ page }) => {
+  // Le webhook n'a pas encore fini l'essai : la vue le dit toujours en cours.
+  const m = await monter(page, vue('pro', { possible: false, finLe: dans(6), formule: 'pro' }));
+  await page.goto('/offre?pro=recu');
+  await expect(page.getByTestId('offre-paiement-recu')).toBeVisible();
+  await expect(page.getByTestId('offre-essai-en-cours')).toHaveCount(0);
+  await expect(page.getByTestId('offre-essai-payer-mois')).toHaveCount(0);
+  expect(m.paiements).toEqual([]);
+});
+
 test('un essai déjà pris, revenu en Free : le paiement, sans essai', async ({ page }) => {
   await monter(page, vue('free', { possible: false, finLe: null, formule: null }));
   await page.goto('/offre');

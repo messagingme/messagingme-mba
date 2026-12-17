@@ -9,6 +9,7 @@ import { useT } from '@/lib/i18n';
 import { demarrerEssai, payerPro } from '@/lib/api/offre';
 import { ApiError, erreurDeChargement } from '@/lib/http';
 import { essaiOffert, type VueOffre } from '@/lib/offre';
+import { relireOffre } from '@/lib/use-offre';
 import { CARTES_OFFRE, QUESTION_OFFRE, type FormuleChoisie } from '@/lib/questions-numero';
 
 /**
@@ -76,6 +77,12 @@ export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
     setErreur(null);
     try {
       const r = await demarrerEssai(tenantId, formule);
+      // Une réponse sans fin lisible : l'essai est ouvert, l'offre relue le dira (jamais « Invalid Date » à l'étape 1).
+      if ((r.formule !== 'pro' && r.formule !== 'solo') || typeof r.finLe !== 'string' || Number.isNaN(Date.parse(r.finLe))) {
+        await relireOffre(tenantId);
+        setEnCours(false);
+        return;
+      }
       setEnCours(false);
       partir(formule, () => surEssai(r.formule, r.finLe));
     } catch (err) {
@@ -104,7 +111,7 @@ export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
 
   const geste = (offre: FormuleChoisie) => {
     if (offre === 'free') {
-      return <Bouton type="button" variante="secondaire" className="w-full" disabled={partie !== null} onClick={choisirFree} data-testid="offre-choisir-free">{t('Continuer avec Free', 'Continue with Free')}</Bouton>;
+      return <Bouton type="button" variante="secondaire" className="w-full" disabled={enCours || partie !== null} onClick={choisirFree} data-testid="offre-choisir-free">{t('Continuer avec Free', 'Continue with Free')}</Bouton>;
     }
     if (offre === 'solo') {
       return (

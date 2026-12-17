@@ -307,7 +307,11 @@ describe('l’abonnement Pro dans la vue (2026-10-26)', () => {
 
 describe('l’essai gratuit sans carte, lu dans la vue (2026-12-17)', () => {
   const MAINTENANT = Date.parse('2026-12-17T12:00:00.000Z');
-  const avec = (essai: unknown) => lireVueOffre({ ...BASE, essai })!;
+  const avec = (essai: unknown, offre = 'base', abonnement: unknown = null) => lireVueOffre({ ...BASE, offre, abonnement, essai })!;
+  const ABONNEMENT = {
+    statut: 'actif', formule: 'pro', descenteSolo: false, periodicite: 'mois', debutLe: '2026-12-18T10:00:00.000Z',
+    prochaineEcheanceLe: '2027-01-18T10:00:00.000Z', finPrevueLe: null, essaiFinLe: null, finiLe: null, finRaison: null,
+  };
 
   it('🔴 offert : l’espace y a droit ET l’API sait l’ouvrir (`joursSolo`) ; une API d’avant, jamais', () => {
     expect(essaiOffert(avec({ jours: 14, joursSolo: 7, possible: true, finLe: null, formule: null }))).toBe(true);
@@ -319,14 +323,25 @@ describe('l’essai gratuit sans carte, lu dans la vue (2026-12-17)', () => {
 
   it('🔴 en cours : la formule et la fin de l’essai sans carte qui court ; fini, ou un essai Stripe, rien', () => {
     const fin = '2026-12-31T12:00:00.000Z';
-    expect(essaiEnCours(avec({ jours: 14, joursSolo: 7, possible: false, finLe: fin, formule: 'pro' }), MAINTENANT)).toEqual({ formule: 'pro', finLe: fin });
-    expect(essaiEnCours(avec({ jours: 14, joursSolo: 7, possible: false, finLe: fin, formule: 'solo' }), MAINTENANT)).toEqual({ formule: 'solo', finLe: fin });
+    expect(essaiEnCours(avec({ jours: 14, joursSolo: 7, possible: false, finLe: fin, formule: 'pro' }, 'pro'), MAINTENANT)).toEqual({ formule: 'pro', finLe: fin });
+    expect(essaiEnCours(avec({ jours: 14, joursSolo: 7, possible: false, finLe: fin, formule: 'solo' }, 'solo'), MAINTENANT)).toEqual({ formule: 'solo', finLe: fin });
     // La fin passée : l'espace est revenu en Free, plus rien ne se dit.
-    expect(essaiEnCours(avec({ jours: 14, joursSolo: 7, possible: false, finLe: '2026-12-17T11:59:59.000Z', formule: 'pro' }), MAINTENANT)).toBeNull();
+    expect(essaiEnCours(avec({ jours: 14, joursSolo: 7, possible: false, finLe: '2026-12-17T11:59:59.000Z', formule: 'pro' }, 'pro'), MAINTENANT)).toBeNull();
     // Un essai ouvert chez Stripe avant le 2026-12-17 : une fin, pas de formule ; il garde sa carte d'abonnement.
-    expect(essaiEnCours(avec({ jours: 14, joursSolo: 7, possible: false, finLe: fin, formule: null }), MAINTENANT)).toBeNull();
-    expect(essaiEnCours(avec({ jours: 14, possible: false, finLe: fin }), MAINTENANT)).toBeNull();
+    expect(essaiEnCours(avec({ jours: 14, joursSolo: 7, possible: false, finLe: fin, formule: null }, 'pro'), MAINTENANT)).toBeNull();
+    expect(essaiEnCours(avec({ jours: 14, possible: false, finLe: fin }, 'pro'), MAINTENANT)).toBeNull();
     expect(essaiEnCours(null, MAINTENANT)).toBeNull();
+  });
+
+  it('🔴 jamais pour une formule payée ni pour une autre offre : le bloc « Payer » ne se repropose pas à qui a payé (relecture du lot B)', () => {
+    const fin = '2026-12-31T12:00:00.000Z';
+    const essai = { jours: 14, joursSolo: 7, possible: false, finLe: fin, formule: 'pro' };
+    // Un abonnement existe : la formule est payée, quoi que dise encore l'essai.
+    expect(essaiEnCours(avec(essai, 'pro', ABONNEMENT), MAINTENANT)).toBeNull();
+    // L'offre n'est pas celle de l'essai (un Business posé par notre équipe, un espace déjà revenu en Free) : rien à payer d'ici.
+    expect(essaiEnCours(avec(essai, 'business'), MAINTENANT)).toBeNull();
+    expect(essaiEnCours(avec(essai, 'base'), MAINTENANT)).toBeNull();
+    expect(essaiEnCours(avec({ ...essai, formule: 'solo' }, 'pro'), MAINTENANT)).toBeNull();
   });
 
   it('le jour de la fin, en clair, sans l’année', () => {

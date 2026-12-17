@@ -301,7 +301,9 @@ function lireEssai(v: unknown): VueOffre['essai'] {
  * L'ESSAI GRATUIT SANS CARTE (2026-12-17), lu dans la vue. `essaiOffert` : l'espace y a droit ET l'API sait l'ouvrir
  * (elle porte `joursSolo`) ; sur une API d'avant, l'essai du Pro passe encore par la page de Stripe et la console garde
  * ses boutons d'avant. `essaiEnCours` : l'essai sans carte qui court, sa formule et sa fin ; un essai ouvert chez Stripe
- * avant cette date a une fin sans formule, et garde sa carte d'abonnement.
+ * avant cette date a une fin sans formule, et garde sa carte d'abonnement. 🔴 Jamais pour un espace qui a un abonnement, ni
+ * quand son offre n'est pas celle de l'essai (relecture du lot B) : le bandeau et le bloc « Payer » ne se reproposent pas à
+ * qui a payé, ni à un espace passé en Business ou revenu en Free, quoi que la vue dise encore de l'essai.
  */
 export function essaiOffert(vue: VueOffre | null | undefined): boolean {
   return vue?.essai?.possible === true && vue.essai.joursSolo !== undefined;
@@ -309,7 +311,8 @@ export function essaiOffert(vue: VueOffre | null | undefined): boolean {
 
 export function essaiEnCours(vue: VueOffre | null | undefined, maintenant = Date.now()): { formule: 'solo' | 'pro'; finLe: string } | null {
   const e = vue?.essai;
-  if (!e || !e.formule || !e.finLe || !(Date.parse(e.finLe) > maintenant)) return null;
+  if (!vue || !e || !e.formule || !e.finLe || !(Date.parse(e.finLe) > maintenant)) return null;
+  if (vue.abonnement || vue.offre !== e.formule) return null;
   return { formule: e.formule, finLe: e.finLe };
 }
 
