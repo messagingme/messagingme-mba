@@ -196,8 +196,8 @@
     "pt": "Com um crédito pré-pago, conforme o uso. Sem crédito, seus agentes de IA ficam em silêncio; já os seus envios continuam."
   },
   {
-    "fr": "Pour brancher WhatsApp à votre application et le piloter depuis Claude Code ou par l’API.",
-    "pt": "Para conectar o WhatsApp ao seu aplicativo e controlá-lo pelo Claude Code ou pela API."
+    "fr": "Pour brancher l’API officielle de WhatsApp à votre application, et la piloter depuis Claude Code, Codex, l’API ou le MCP.",
+    "pt": "Para conectar a API oficial do WhatsApp ao seu aplicativo e controlá-la pelo Claude Code, Codex, pela API ou pelo MCP."
   },
   {
     "fr": "Vos statistiques brutes, livrées dans votre terminal ou dans Claude, Codex, Lovable",
@@ -446,10 +446,6 @@
   {
     "fr": "Démarrer en Solo",
     "pt": "Começar com o Solo"
-  },
-  {
-    "fr": "Vous démarrez avec la formule Free, puis vous passez à la formule Solo depuis la page Offre de la console, sans essai. La formule Pro se prend au même endroit, au prorata.",
-    "pt": "Você começa no plano Free e depois passa para o plano Solo na página Plano do console, sem teste. O plano Pro se contrata no mesmo lugar, proporcionalmente."
   },
   {
     "fr": "Tout ce que fait Solo, plus&nbsp;:",
