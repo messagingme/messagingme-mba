@@ -46,11 +46,11 @@ function deps(o: {
       pro: {
         ouvrir: async (_t: string, periodicite: PeriodicitePro, payeur: string, retour: string) => {
           cap.pro.push({ periodicite, payeur, retour });
+          // L'essai sans carte, ouvert par `ouvrirPro` à la place de Stripe (2026-12-17) : l'adresse du retour, et sa fin.
+          if (o.pro === 'essai') return { ok: true as const, valeur: { url: 'https://console.e2e/paiement-recu?produit=pro', portail: false, essai: { finLe: '2026-12-31T12:00:00.000Z' } } };
           return o.pro === 'entreprise'
             ? { ok: false as const, statut: 409 as const, erreur: 'Votre espace est en offre Entreprise : le Pro ne lui ajouterait rien.', details: { code: 'deja_entreprise' } }
-            : o.pro === 'essai'
-              ? { ok: true as const, valeur: { url: 'https://checkout.stripe.com/c/pay/cs_pro', portail: false, essaiJours: 14 } }
-              : o.pro === 'portail'
+            : o.pro === 'portail'
               ? { ok: true as const, valeur: { url: 'https://billing.stripe.com/p/session/portail', portail: true } }
               : { ok: true as const, valeur: { url: 'https://checkout.stripe.com/c/pay/cs_pro', portail: false } };
         },
@@ -145,10 +145,17 @@ describe('les outils MCP d’une Free : la clé de son application et le Pro', (
     expect(portail).toMatchObject({ url: 'https://billing.stripe.com/p/session/portail', portail: true });
     expect(portail).not.toHaveProperty('montant_ht_eur');
     expect(portail).not.toHaveProperty('taxe');
-    // L'essai de 14 jours (spec offres v2) : Claude le dit, rien n'est prélevé avant sa fin.
-    const essai = await outil('subscribe_pro').executer(deps({ pro: 'essai' }).d, T, { periodicite: 'mois' }, PERSONNE) as Record<string, unknown>;
-    expect(essai).toMatchObject({ portail: false, essai_jours: 14 });
-    expect(outil('subscribe_pro').description).toMatch(/14-day free trial/);
+  });
+
+  it('🔴 2026-12-17 : subscribe_pro ouvre l’essai sans carte quand l’espace y a droit : rien à payer, aucune adresse de Stripe', async () => {
+    const neuf = deps({ pro: 'essai' });
+    const essai = await outil('subscribe_pro').executer(neuf.d, T, { periodicite: 'mois', formule: 'solo' }, PERSONNE) as Record<string, unknown>;
+    // Rien à payer : ni adresse, ni montant, ni taxe que Claude annoncerait.
+    expect(essai).toEqual({ essai: true, formule: 'solo', essai_fin_le: '2026-12-31T12:00:00.000Z', rien_a_payer: true });
+    expect(neuf.cap.pro).toHaveLength(1);
+    // L'essai court déjà, ou est pris : `ouvrirPro` rend le paiement, comme avant.
+    expect(await outil('subscribe_pro').executer(deps().d, T, { periodicite: 'mois' }, PERSONNE)).toMatchObject({ url: 'https://checkout.stripe.com/c/pay/cs_pro', portail: false });
+    expect(outil('subscribe_pro').description).toMatch(/FREE TRIAL instead, with no card and no payment page: Pro 14 days, Solo 7 days/);
   });
 
   it('🔴 spec Business, puis le Solo : get_plan décrit les cinq offres, et subscribe_pro dit qu’un Business ne se paie pas en ligne', () => {

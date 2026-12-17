@@ -37,7 +37,8 @@ const AN = { id: 'price_pro_an', unit_amount: 49000, currency: 'eur', recurring:
 const SESSION = { status: 200, json: { id: 'cs_test_pro', url: 'https://checkout.stripe.com/c/pay/cs_test_pro' } };
 const PORTAIL = { status: 200, json: { id: 'bps_1', url: 'https://billing.stripe.com/p/session/pro' } };
 
-function deps(o: { prix?: Record<string, unknown>; reponses?: ReponseStripe[]; client?: string | null; autorise?: boolean; vivant?: boolean; formuleVivante?: 'pro' | 'solo' | null; abonnement?: { abonnementId: string; periodicite: 'mois' | 'an'; essaiFinLe: Date | null }; descentes?: boolean[]; prixVides?: boolean; offre?: Offre; dejaEu?: boolean; filiere?: 'api' | 'application' | null } = {}) {
+function deps(o: { prix?: Record<string, unknown>; reponses?: ReponseStripe[]; client?: string | null; autorise?: boolean; vivant?: boolean; formuleVivante?: 'pro' | 'solo' | null; abonnement?: { abonnementId: string; periodicite: 'mois' | 'an'; essaiFinLe: Date | null }; descentes?: boolean[]; prixVides?: boolean; offre?: Offre; remise?: string | null; filiere?: 'api' | 'application' | null; essai?: 'nouveau' | 'en_cours' } = {}) {
+  const remisesDemandees: string[] = [];
   const transport = new FauxStripe(o.prix ?? { price_pro_mois: MOIS, price_pro_an: AN }, o.reponses ?? [{ status: 200, json: { id: 'cus_A' } }, SESSION]);
   const d: DepsPro = {
     stripe: { cle: 'rk_test_fausse', livemode: false, prix: { refill_5: '', refill_10: '', refill_50: '', refill_100: '' }, transport, pageCredit: 'https://x', pageClaude: 'https://x' },
@@ -52,12 +53,16 @@ function deps(o: { prix?: Record<string, unknown>; reponses?: ReponseStripe[]; c
     abonnementVivant: async () => o.abonnement ?? null,
     noterDescenteSolo: async (_t, descente) => { o.descentes?.push(descente); return null; },
     offreDe: async () => o.offre ?? 'base',
-    // Par défaut, l'espace a déjà eu un Pro : pas d'essai (les cas de l'essai le disent).
-    dejaEuUnPro: async () => o.dejaEu ?? true,
+    // Par défaut, aucun numéro payé pendant un essai sans carte : pas de remise (ses cas le disent).
+    remiseNumero: async (t) => { remisesDemandees.push(t); return o.remise ?? null; },
+    // Par défaut, l'espace a déjà pris son essai : le paiement s'ouvre (les cas de l'essai le disent).
+    essai: async (_t, formule) => (o.essai === undefined
+      ? { ok: false, statut: 409, erreur: 'essai déjà pris', details: { code: 'essai_deja_pris' } }
+      : { ok: true, valeur: { formule, finLe: '2026-12-31T12:00:00.000Z', nouveau: o.essai === 'nouveau' } }),
     // Par défaut, la filière API (2026-10-22) : la filière application a son cas.
     filiereDe: async () => (o.filiere === undefined ? 'api' : o.filiere),
   };
-  return { d, transport };
+  return { d, transport, remisesDemandees };
 }
 
 describe('ouvrirPro', () => {
@@ -167,28 +172,57 @@ describe('ouvrirPortailPro', () => {
   });
 });
 
-/** L'ESSAI DE 14 JOURS (spec offres v2, livraison 6) : une fois par espace, carte toujours demandée. */
-describe('l’essai de 14 jours du Pro', () => {
-  it('🔴 un espace qui n’a jamais eu de Pro : 14 jours, carte demandée, annulé sans moyen de paiement, et l’essai marqué pour le webhook', async () => {
-    const { d, transport } = deps({ dejaEu: false });
-    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'offre')).toEqual({
-      ok: true, valeur: { url: 'https://checkout.stripe.com/c/pay/cs_test_pro', portail: false, essaiJours: 14 },
-    });
-    const corps = Object.fromEntries(transport.posts.find((p) => p.url.endsWith('/checkout/sessions'))!.corps);
-    expect(corps).toMatchObject({
-      'subscription_data[trial_period_days]': '14',
-      payment_method_collection: 'always',
-      'subscription_data[trial_settings][end_behavior][missing_payment_method]': 'cancel',
-      'metadata[essai]': '14',
-      'subscription_data[metadata][essai]': '14',
-    });
-  });
-
-  it('🔴 jamais un second essai : un espace qui a déjà eu un Pro paie dès le départ, sans marque d’essai', async () => {
-    const { d, transport } = deps({ dejaEu: true });
-    expect(await ouvrirPro(d, T1, 'an', 'u1', 'offre')).toEqual({ ok: true, valeur: { url: 'https://checkout.stripe.com/c/pay/cs_test_pro', portail: false } });
+/**
+ * PLUS AUCUN ESSAI CHEZ STRIPE (2026-12-17) : l'essai est gratuit, sans carte, chez nous (`src/offres/essai.ts`) ; payer
+ * prélève tout de suite. Et le numéro fourni né pendant l'essai Pro sans carte est déduit du Pro par une remise posée dans la
+ * session, qui ferme le champ du code promo (Stripe refuse les deux ensemble).
+ */
+describe('le paiement après l’essai sans carte', () => {
+  it('🔴 une session du Pro n’ouvre plus jamais d’essai chez Stripe', async () => {
+    const { d, transport } = deps();
+    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'offre')).toEqual({ ok: true, valeur: { url: 'https://checkout.stripe.com/c/pay/cs_test_pro', portail: false } });
     const corps = Object.fromEntries(transport.posts.find((p) => p.url.endsWith('/checkout/sessions'))!.corps);
     expect(Object.keys(corps).filter((k) => /trial|essai/.test(k))).toEqual([]);
+    expect(corps['allow_promotion_codes']).toBe('true');
+    expect(corps['discounts[0][coupon]']).toBeUndefined();
+  });
+
+  it('🔴 un espace qui a droit à l’essai ne paie pas, QUELLE QUE SOIT la console : l’essai s’ouvre, rien chez Stripe, l’adresse du retour', async () => {
+    // Une console d'avant le déploiement, restée ouverte, promet « Essayer Pro 14 jours » et appelle le paiement.
+    for (const [formule, retour, url] of [
+      ['pro', 'offre', 'https://console.exemple/offre?pro=recu'], ['solo', 'offre', 'https://console.exemple/offre?solo=recu'],
+      ['pro', 'claude', 'https://console.exemple/paiement-recu?produit=pro'],
+    ] as const) {
+      const { d, transport } = deps({ essai: 'nouveau' });
+      expect(await ouvrirPro(d, T1, 'mois', 'u1', retour, formule), `${formule} ${retour}`).toEqual({
+        ok: true, valeur: { url, portail: false, essai: { finLe: '2026-12-31T12:00:00.000Z' } },
+      });
+      expect(transport.posts).toEqual([]);
+    }
+    // L'essai court déjà : le client veut payer, la session s'ouvre, sans essai chez Stripe.
+    const enCours = deps({ essai: 'en_cours' });
+    expect(await ouvrirPro(enCours.d, T1, 'mois', 'u1', 'offre')).toEqual({ ok: true, valeur: { url: 'https://checkout.stripe.com/c/pay/cs_test_pro', portail: false } });
+    expect(enCours.transport.posts.some((p) => p.url.endsWith('/checkout/sessions'))).toBe(true);
+  });
+
+  it('🔴 jamais d’essai pour une filière application, une Entreprise, un Business ou une formule déjà vivante : le refus d’avant, l’essai pas même demandé', async () => {
+    for (const o of [{ filiere: 'application' as const }, { offre: 'entreprise' as const }, { offre: 'business' as const }, { formuleVivante: 'solo' as const, offre: 'entreprise' as const }]) {
+      let demandes = 0;
+      const { d } = deps({ ...o, essai: 'nouveau' });
+      const origine = d.essai;
+      d.essai = async (t, f) => { demandes += 1; return origine(t, f); };
+      expect((await ouvrirPro(d, T1, 'mois', 'u1', 'offre')).ok, JSON.stringify(o)).toBe(false);
+      expect(demandes, JSON.stringify(o)).toBe(0);
+    }
+  });
+
+  it('🔴 le numéro né pendant l’essai Pro sans carte : la remise dans la session, et plus de champ du code promo', async () => {
+    const { d, transport, remisesDemandees } = deps({ remise: 'coupon_numero' });
+    await ouvrirPro(d, T1, 'mois', 'u1', 'offre');
+    const corps = Object.fromEntries(transport.posts.find((p) => p.url.endsWith('/checkout/sessions'))!.corps);
+    expect(corps['discounts[0][coupon]']).toBe('coupon_numero');
+    expect(corps['allow_promotion_codes']).toBeUndefined();
+    expect(remisesDemandees).toEqual([T1]);
   });
 });
 
@@ -202,12 +236,13 @@ describe('le Solo', () => {
   const SOLO_AN = { id: 'price_solo_an', unit_amount: 15000, currency: 'eur', recurring: { interval: 'year', interval_count: 1 } };
   const prix = { price_pro_mois: MOIS, price_pro_an: AN, price_solo_mois: SOLO_MOIS, price_solo_an: SOLO_AN };
 
-  it('🔴 le mensuel : le prix du Solo relu et recoupé, la marque `formule: solo` sur la session ET l’abonnement, sans essai', async () => {
-    // Un espace qui n'a jamais rien payé : le Pro lui offrirait l'essai, le Solo jamais.
-    const { d, transport } = deps({ prix, dejaEu: false });
+  it('🔴 le mensuel : le prix du Solo relu et recoupé, la marque `formule: solo` sur la session ET l’abonnement, sans essai ni remise', async () => {
+    // L'essai du Solo est chez nous, sans carte (2026-12-17) ; la remise du numéro n'est jamais pour lui, même posée.
+    const { d, transport, remisesDemandees } = deps({ prix, remise: 'coupon_numero' });
     expect(await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'solo')).toEqual({
       ok: true, valeur: { url: 'https://checkout.stripe.com/c/pay/cs_test_pro', portail: false },
     });
+    expect(remisesDemandees).toEqual([]);
     expect(transport.lus.at(-1)).toMatch(/\/prices\/price_solo_mois$/);
     const corps = Object.fromEntries(transport.posts.find((p) => p.url.endsWith('/checkout/sessions'))!.corps);
     expect(corps).toMatchObject({
@@ -217,6 +252,7 @@ describe('le Solo', () => {
     });
     expect(corps['subscription_data[trial_period_days]']).toBeUndefined();
     expect(corps['metadata[essai]']).toBeUndefined();
+    expect(corps['discounts[0][coupon]']).toBeUndefined();
   });
 
   it('🔴 le Pro reste sans marque de formule (un abonnement d’avant le Solo se lit pareil)', async () => {

@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { changerFinAbonnement, changerLigneAbonnement, creerSessionAbonnement, lireAbonnementStripe, lirePrixStripe, StripeError } from './client';
 import { clientDeLEspace, ouvrirPortail, page, refusDeStripe, type DepsPortail } from './abonnement';
-import { ESSAI_PRO_JOURS, PRIX_FORMULE_HT_CENTIMES, type FormulePayee, type Offre } from '../offres/offres';
+import { PRIX_FORMULE_HT_CENTIMES, type FormulePayee, type Offre } from '../offres/offres';
+import { refusFiliereApplication } from '../offres/essai';
 import { journaliser } from '../lib/journal';
 import { refus, type Issue } from '../lib/issue';
-import { RELIER_EN_COEXISTENCE, type Filiere } from '../application/comptes';
+import type { Filiere } from '../application/comptes';
 
 /**
  * OUVRIR LE PAIEMENT DU PRO, ET SON PORTAIL (lot 6, livraison B1, tâche 10, spec § 6). Comme le numéro, la route n'en rend
@@ -35,10 +36,12 @@ export interface DepsPro extends DepsPortail {
   /** L'offre calculée de l'espace : une Entreprise ne paie pas le Pro, qui ne lui ajouterait rien (jaune 4 de la relecture). */
   offreDe(tenantId: string): Promise<Offre>;
   /**
-   * L'espace a-t-il DÉJÀ eu un Pro, vivant ou fini (`abonnements_offre`) ? L'essai de 14 jours ne se donne qu'une fois par
-   * espace (spec offres v2) : sinon, le paiement commence tout de suite.
+   * La remise du numéro fourni (`STRIPE_COUPON_NUMERO_ESSAI`) à poser sur la session du Pro, quand l'abonnement du numéro
+   * seul vivant est né pendant l'essai Pro sans carte de l'espace (2026-12-17) ; `null` sinon, ou sans remise configurée.
    */
-  dejaEuUnPro(tenantId: string): Promise<boolean>;
+  remiseNumero(tenantId: string): Promise<string | null>;
+  /** L'essai sans carte (`ouvrirEssai`, `src/offres/essai.ts`) : `nouveau` quand CET appel l'a posé. */
+  essai(tenantId: string, formule: FormulePayee): Promise<Issue<{ formule: FormulePayee; finLe: string; nouveau: boolean }>>;
   /**
    * La filière de l'espace (2026-10-22). Le Pro passe par l'API WhatsApp officielle : un espace de la filière application
    * n'y entre qu'en reliant son numéro en coexistence (plan 2026-10-24), qui le fait passer sur l'API. Requise : un câblage
@@ -101,12 +104,17 @@ export async function ouvrirPro(
   if (offre === 'business') {
     return refus(409, `Votre espace est en offre Business : la formule ${nom} ne lui ajouterait rien.`, { code: 'deja_business' });
   }
-  if ((await d.filiereDe(tenantId)) === 'application') {
-    // La coexistence (plan 2026-10-24, tâche 4) : le même numéro passe sur l'API, l'application WhatsApp Business gardée.
-    // Le Solo aussi (spec du 2026-12-16) : ce qu'ouvre sa console (scénarios, campagnes, modèles) passe par l'API.
-    return refus(409, `La formule ${nom} passe par l’API WhatsApp officielle, avec un compte Meta Business : un numéro relié par QR code `
-      + `n’y entre pas tel quel. Pour la formule ${nom}, ${RELIER_EN_COEXISTENCE}`,
-    { code: 'filiere_application' });
+  // Le même refus que l'essai (`refusFiliereApplication`) : il renvoie vers la coexistence.
+  if ((await d.filiereDe(tenantId)) === 'application') return refusFiliereApplication(nom);
+  const urlSucces = retour === 'claude' ? `${page(d, 'claude')}?produit=${formule}` : `${page(d, 'offre')}?${formule}=recu`;
+  // 🔴 L'ESSAI SANS CARTE D'ABORD (2026-12-17) : un espace qui y a droit (jamais d'essai ni d'abonnement) ne paie pas, il
+  // essaie, QUELLE QUE SOIT la console qui appelle. Une console d'avant, restée ouverte, promet « Essayer Pro 14 jours » et
+  // appelle cette route : sans cette porte, Stripe prélèverait tout de suite. Elle reçoit l'adresse du retour, comme après
+  // un paiement, sans page de Stripe. Un essai qui court déjà, ou déjà pris, laisse payer (`nouveau` faux, ou refus).
+  const essai = await d.essai(tenantId, formule);
+  if (essai.ok && essai.valeur.nouveau) {
+    journaliser('info', 'essai_sans_carte_ouvert', { tenantId, formule, finLe: essai.valeur.finLe, retour });
+    return { ok: true, valeur: { url: urlSucces, portail: false, essai: { finLe: essai.valeur.finLe } } };
   }
   try {
     const prix = await lirePrixStripe(s.transport, { cle: s.cle, prix: prixId });
@@ -120,24 +128,25 @@ export async function ouvrirPro(
       return refus(422, `La formule ${nom} est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.`,
         { code: 'prix_incoherent' });
     }
-    // L'essai, une fois par espace : un espace qui a déjà eu un Pro (même fini) paie dès le départ. Le Solo n'en a aucun
-    // (décision de Julien du 2026-12-16), et ne consomme pas celui du Pro : `dejaEuUnPro` lit tout abonnement d'offre, un
-    // Solo compris, ce qui est voulu (un espace qui a payé le Solo connaît déjà la console).
-    const essaiJours = formule === 'solo' || (await d.dejaEuUnPro(tenantId)) ? undefined : ESSAI_PRO_JOURS;
+    // 🔴 Plus aucun essai chez Stripe (2026-12-17) : l'essai est gratuit, sans carte, chez nous (`src/offres/essai.ts`) ;
+    // payer prélève tout de suite. Les essais Stripe ouverts avant finissent comme prévu, par le webhook. Le Pro payé par un
+    // espace dont le numéro fourni est né pendant son essai Pro sans carte porte la remise de 3,50 € (`remiseNumero`) ; le
+    // Solo jamais, il n'inclut pas le numéro.
+    const remise = formule === 'pro' ? await d.remiseNumero(tenantId) : null;
     const session = await creerSessionAbonnement(s.transport, {
       cle: s.cle,
       tenantId,
       prix: prixId,
       customerId: await clientDeLEspace(d, s, tenantId),
-      urlSucces: retour === 'claude' ? `${page(d, 'claude')}?produit=${formule}` : `${page(d, 'offre')}?${formule}=recu`,
+      urlSucces,
       urlAbandon: retour === 'claude' ? `${page(d, 'claude')}?produit=${formule}&abonnement=abandon` : `${page(d, 'offre')}?${formule}=abandon`,
       idempotence: `${formule}-${tenantId}-${randomUUID()}`,
       produit: 'pro',
       periodicite,
       ...(formule === 'solo' ? { formule } : {}),
-      ...(essaiJours ? { essaiJours } : {}),
+      ...(remise ? { remise } : {}),
     });
-    return { ok: true, valeur: { url: session.url, portail: false, ...(essaiJours ? { essaiJours } : {}) } };
+    return { ok: true, valeur: { url: session.url, portail: false } };
   } catch (err) {
     if (!(err instanceof StripeError)) throw err;
     return refusDeStripe(err, tenantId, 'pro');
@@ -154,7 +163,8 @@ export async function ouvrirPortailPro(d: DepsPro, tenantId: string, payeur: str
 }
 
 type StripePro = NonNullable<DepsPro['stripe']>;
-type Ouverture = Issue<{ url: string; portail: boolean; essaiJours?: number; montee?: { enAttente: boolean }; descenteLe?: string }>;
+/** `essai` : rien n'a été ouvert chez Stripe, l'essai sans carte vient de commencer (`url` : la page du retour). */
+type Ouverture = Issue<{ url: string; portail: boolean; essai?: { finLe: string }; montee?: { enAttente: boolean }; descenteLe?: string }>;
 
 /**
  * MONTER DU SOLO AU PRO, TOUT DE SUITE (spec Solo, lot 1b, décision de Julien) : le prix de la ligne du Solo passe au prix

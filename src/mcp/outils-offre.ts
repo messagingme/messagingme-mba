@@ -40,7 +40,7 @@ export interface DepsOffreMcp {
   /** Le paiement du Pro, la MÊME ouverture que `POST /offre/paiement` (`ouvrirPro`, `src/stripe/pro.ts`). */
   ouvrir(
     tenantId: string, periodicite: PeriodicitePro, payeur: string, retour: RetourPro, formule: FormulePayee,
-  ): Promise<Issue<{ url: string; portail: boolean; essaiJours?: number; montee?: { enAttente: boolean }; descenteLe?: string }>>;
+  ): Promise<Issue<{ url: string; portail: boolean; essai?: { finLe: string }; montee?: { enAttente: boolean }; descenteLe?: string }>>;
 }
 
 /**
@@ -132,13 +132,15 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       'Opens the payment of the Pro plan and returns the URL of the Stripe checkout page; the payment itself is made by the '
       + `person on that page (monthly: €${PRIX_PRO_HT_CENTIMES.mois / 100}, yearly: €${PRIX_PRO_HT_CENTIMES.an / 100}, `
       + 'EXCLUDING TAX, the tax calculated by Stripe from the country and VAT number entered there). The plan switches '
-      + 'once Stripe has confirmed it (get_plan). A workspace that never had Pro starts with a 14-day free trial '
-      + '(essai_jours): the card is entered on that page, nothing is charged before the trial ends, and the plan switches at '
-      + 'once; get_plan then tells when the trial ends. A Business or Entreprise workspace is refused: its plan is set by '
+      + 'once Stripe has confirmed it (get_plan). A workspace that never had a paid plan nor a trial gets a FREE TRIAL '
+      + 'instead, with no card and no payment page: Pro 14 days, Solo 7 days; the plan opens at once and the result is '
+      + 'essai: true with essai_fin_le, and no url (nothing to pay; at the end, without payment, the workspace goes back to '
+      + 'Free). Called again during that trial, or once a trial was taken, it opens the payment, charged at once (no trial '
+      + 'on Stripe). A Business or Entreprise workspace is refused: its plan is set by '
       + 'Messaging Me, not paid online. A workspace already on Pro gets its Stripe portal instead (portail: true); '
       + 'an Entreprise workspace is refused. '
       + `formule (optional, default pro): solo opens the Solo plan instead (monthly: €${PRIX_SOLO_HT_CENTIMES.mois / 100}, yearly: `
-      + `€${PRIX_SOLO_HT_CENTIMES.an / 100}, excluding tax, no trial), ONLY when get_plan gives prixSolo (otherwise it is not on `
+      + `€${PRIX_SOLO_HT_CENTIMES.an / 100}, excluding tax), ONLY when get_plan gives prixSolo (otherwise it is not on `
       + 'sale and is refused). On a Solo workspace, formule pro upgrades it to Pro right away, the difference charged pro rata '
       + '(montee; if the charge waits for payment, url is the invoice to pay). On a Pro workspace, formule solo schedules the '
       + 'move down: Pro is cancelled at the end of the paid period (descente_le), then Solo starts on the same card; '
@@ -163,6 +165,9 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       await plafondCouteux(deps, tenantId);
       // Retour sur la page publique « paiement reçu » : la personne de Claude Code n'a pas de session de console.
       const p = valeurOuRefus(await deps.offre.pro.ouvrir(tenantId, periodicite, payeur, 'claude', formule));
+      // L'essai sans carte (2026-12-17) : l'espace y avait droit, `ouvrirPro` l'a ouvert au lieu de Stripe. Rien à payer,
+      // aucune adresse à donner. Un essai qui court déjà, ou déjà pris, rend le paiement, comme avant.
+      if (p.essai) return { essai: true, formule, essai_fin_le: p.essai.finLe, rien_a_payer: true };
       // Le portail d'un espace déjà Pro n'est pas un paiement : aucun montant que Claude annoncerait « à payer ».
       if (p.portail) return { url: p.url, portail: true };
       // La montée du Solo au Pro (lot 1b) : un prorata, jamais le prix plein ; la descente : aucun paiement maintenant.
@@ -175,8 +180,6 @@ export const OUTILS_OFFRE: OutilMcp[] = [
         portail: false,
         montant_ht_eur: PRIX_FORMULE_HT_CENTIMES[formule][periodicite] / 100,
         taxe: 'calculée par Stripe sur la page de paiement, selon le pays et le numéro de TVA saisis',
-        // L'essai (spec offres v2) : rien n'est prélevé avant sa fin, la carte est demandée sur la page.
-        ...(p.essaiJours ? { essai_jours: p.essaiJours } : {}),
       };
     },
   },

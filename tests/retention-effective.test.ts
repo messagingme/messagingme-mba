@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { BASE_DEPUIS_SQL, descenteDepuisSql, retentionEffective } from '../src/inbox/retention';
+import { BASE_DEPUIS_SQL, FIN_ESSAI_SQL, descenteDepuisSql, retentionEffective } from '../src/inbox/retention';
 import { DROITS, GRACE_RETOUR_BASE_JOURS } from '../src/offres/offres';
 
 const RACINE = resolve(__dirname, '..');
@@ -160,6 +160,16 @@ describe('la purge porte la MEME regle que retentionEffective', () => {
     // Rouge 1 de la relecture du sous-lot A (2026-10-27) : sans elle, un espace cree il y a un an et sorti du Business hier
     // etait "en Free depuis un an", et la conversation de 40 jours partait au balayage suivant.
     expect(BASE_DEPUIS_SQL).toContain('t.business_quitte_le');
+  });
+
+  it('🔴 2026-12-17 : la fin d un essai sans carte date le retour en Free, sinon un espace ancien est purge sans grace a la fin de son essai', () => {
+    // Un essai n'a pas d'abonnement : sans sa fin, un espace cree il y a un an et sorti de son essai Pro hier etait « en
+    // Free depuis un an », et ses conversations au-dela de la duree de la Free partaient au balayage suivant.
+    expect(BASE_DEPUIS_SQL).toContain(FIN_ESSAI_SQL);
+    // Un essai qui court encore ne date rien : sa fin est a venir.
+    expect(FIN_ESSAI_SQL).toBe('(select t.essai_fin_le where t.essai_fin_le <= now())');
+    // La meme date garde la grace d'une Free revenue de son essai qui paie ensuite le Pro ou le Solo.
+    for (const o of ['pro', 'solo']) expect(descenteDepuisSql('o').split(`when '${o}' then`)[1]!.split(/when '|end/)[0]!, o).toContain(FIN_ESSAI_SQL);
   });
 
   it('🔴 jaune 6 : la duree de chaque espace est MATERIALISEE une fois, pas recalculee par conversation', () => {

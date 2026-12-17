@@ -185,6 +185,9 @@ import { balayerAbonnements } from './numero/balayage-abonnements';
 import { reprendreLesNumerosInutilises } from './numero/reprise-inutilises';
 import { servirLAttente } from './numero/reserve';
 import { PgAbonnementsNumeroStore } from './stripe/abonnements.pg';
+import { PgEssaisStore } from './offres/essai.pg';
+import { balayerEssais } from './offres/fin-essai';
+import { PgOptionsCreditStore } from './credit-whatsapp/options.pg';
 import { PgLiberationStore } from './numero/liberation.pg';
 import { creerAvisAbonnement } from './numero/avis-abonnement';
 import { creerClientDidww } from './didww/client';
@@ -1924,6 +1927,28 @@ export async function demarrerWorker(): Promise<void> {
       if (n > 0) console.log(`application-sommeil : ${n} compte(s) mis en sommeil`);
     });
   }
+
+  /**
+   * L'essai gratuit sans carte (2026-12-17, `src/offres/fin-essai.ts`) : chaque minute, les essais échus (l'e-mail du retour
+   * en Free, l'alerte) et ceux qui finissent dans deux jours (le rappel). L'offre elle-même suit la fin sans personne
+   * (`offre_de_l_espace`) : ce balayage ne fait que prévenir.
+   */
+  const essaisSansCarte = new PgEssaisStore(pool);
+  const optionsDeLaLigne = new PgOptionsCreditStore(pool);
+  taches.programmer('essais-sans-carte', 60_000, async () => {
+    const r = await balayerEssais({
+      reclamerUneFin: () => essaisSansCarte.reclamerUneFin(),
+      reclamerUnRappel: () => essaisSansCarte.reclamerUnRappel(),
+      offreDe: async (t) => (await usageDesOffres.offreDe(t)).offre,
+      optionVivante: async (t) => (await optionsDeLaLigne.vivante(t)) !== null,
+      emettre: (e) => emetteurEmails.emettre(e),
+      // Une clé par espace : la limite par clé ne fait taire que le rejeu du même espace, jamais un autre.
+      alerter: async (texte, tenantId) => { alert(`essai-fini:${tenantId}`, texte); },
+      lienOffre: `${config.APP_URL.trim().replace(/\/+$/, '')}/offre`,
+    });
+    // eslint-disable-next-line no-console
+    if (r.fins + r.rappels > 0) console.log(`essais-sans-carte : ${r.fins} fin(s), ${r.rappels} rappel(s)`);
+  }, { enEchec: echecDeBalayage('essais-sans-carte', 'sweeper:essais-sans-carte', 'balayage des essais sans carte') });
 
   taches.programmer('abonnements-numero', 15 * 60_000, () => balayerAbonnements({
     aSurveiller: () => abonnementsDuNumero.aSurveiller(),

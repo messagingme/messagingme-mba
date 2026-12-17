@@ -33,12 +33,14 @@ export function formulePayee(
  * - Un Pro en retard de prélèvement, jamais (`formuleEnRetard` dit la raison du refus).
  * - Un Business attend la confirmation de Julien, comme avant (`formulePayee`) : la décision ne vise que l'essai Pro.
  * - Free et Entreprise, jamais (l'Entreprise est illimitée, sans option).
+ * - Un Pro en essai SANS CARTE (2026-12-17, décision de Julien) : il la prend, et la paie à part, comme un Pro en essai
+ *   chez Stripe ; l'essai fini sans paiement, l'offre se lit Free, et la fin de l'essai la résilie (`option.finDeDroit`).
  */
 export function optionPrenable(
-  e: { offre: Offre; pro: Pick<ResumePro, 'statut' | 'essaiFinLe' | 'finiLe'> | null; businessEssaiFinLe: Date | null },
+  e: { offre: Offre; pro: Pick<ResumePro, 'statut' | 'essaiFinLe' | 'finiLe'> | null; businessEssaiFinLe: Date | null; essaiProSansCarte?: boolean },
   maintenant: number,
 ): boolean {
-  if (e.offre === 'pro') return e.pro !== null && e.pro.finiLe === null && e.pro.statut === 'actif';
+  if (e.offre === 'pro') return (e.pro !== null && e.pro.finiLe === null && e.pro.statut === 'actif') || e.essaiProSansCarte === true;
   return formulePayee(e, maintenant);
 }
 
@@ -47,7 +49,7 @@ export function optionPrenable(
  * prise possible (`optionPrenable`, la règle même de la prise), tirées du même instantané.
  */
 export function formuleEtPrise(
-  e: { offre: Offre; pro: Pick<ResumePro, 'statut' | 'essaiFinLe' | 'finiLe'> | null; businessEssaiFinLe: Date | null },
+  e: { offre: Offre; pro: Pick<ResumePro, 'statut' | 'essaiFinLe' | 'finiLe'> | null; businessEssaiFinLe: Date | null; essaiProSansCarte?: boolean },
   maintenant: number,
 ): { formulePayee: boolean; prisePossible: boolean } {
   return { formulePayee: formulePayee(e, maintenant), prisePossible: optionPrenable(e, maintenant) };

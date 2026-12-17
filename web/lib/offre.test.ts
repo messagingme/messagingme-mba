@@ -53,7 +53,11 @@ const BASE = {
 
 describe('lireVueOffre', () => {
   it('l’essai du Pro (spec offres v2) : lu quand l’API le porte ; absent ou illisible, null, et la vue reste lisible', () => {
-    expect(lireVueOffre({ ...BASE, essai: { jours: 14, possible: true, finLe: null } })!.essai).toEqual({ jours: 14, possible: true, finLe: null });
+    // Une API d'avant l'essai sans carte (2026-12-17) ne porte ni `joursSolo` ni `formule` : la console n'offre alors pas l'essai du Solo.
+    expect(lireVueOffre({ ...BASE, essai: { jours: 14, possible: true, finLe: null } })!.essai).toEqual({ jours: 14, possible: true, finLe: null, formule: null });
+    expect(lireVueOffre({ ...BASE, essai: { jours: 14, joursSolo: 7, possible: false, finLe: '2026-12-24T09:00:00.000Z', formule: 'solo' } })!.essai)
+      .toEqual({ jours: 14, joursSolo: 7, possible: false, finLe: '2026-12-24T09:00:00.000Z', formule: 'solo' });
+    expect(lireVueOffre({ ...BASE, essai: { jours: 14, joursSolo: 'sept', possible: true, finLe: null, formule: 'entreprise' } })!.essai).toEqual({ jours: 14, possible: true, finLe: null, formule: null });
     expect(lireVueOffre({ ...BASE, essai: { jours: 14, possible: false, finLe: '2026-11-02T09:00:00.000Z' } })!.essai!.finLe).toBe('2026-11-02T09:00:00.000Z');
     for (const essai of [undefined, null, { jours: '14', possible: true, finLe: null }, { jours: 14, possible: 'oui', finLe: null }, { jours: 14, possible: true, finLe: 3 }]) {
       const v = lireVueOffre({ ...BASE, essai });

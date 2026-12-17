@@ -98,7 +98,11 @@ export interface VueOffre {
    * L'essai du Pro (spec offres v2, livraison 6) : sa durée, s'il est possible, la fin de l'essai en cours (ISO). `null` sur
    * une API plus ancienne : la page ne parle alors pas d'essai.
    */
-  essai: { jours: number; possible: boolean; finLe: string | null } | null;
+  essai: {
+    jours: number; possible: boolean; finLe: string | null;
+    /** L'essai du Solo, en jours, et la formule de l'essai sans carte qui court (2026-12-17) ; absents d'une API d'avant. */
+    joursSolo?: number; formule?: 'solo' | 'pro' | null;
+  } | null;
   /**
    * Les sièges du Pro vivant (spec offres v2, livraison 7) : les utilisateurs inclus, ceux achetés en plus, la formule.
    * `null` hors Pro, ou sur une API plus ancienne.
@@ -289,7 +293,8 @@ export function lireSiegeRequis(corps: unknown): SiegeRequis | null {
 function lireEssai(v: unknown): VueOffre['essai'] {
   if (!estObjet(v) || !entier(v.jours) || typeof v.possible !== 'boolean') return null;
   if (v.finLe !== null && typeof v.finLe !== 'string') return null;
-  return { jours: v.jours, possible: v.possible, finLe: v.finLe };
+  const formule = v.formule === 'solo' || v.formule === 'pro' ? v.formule : null;
+  return { jours: v.jours, possible: v.possible, finLe: v.finLe, ...(entier(v.joursSolo) ? { joursSolo: v.joursSolo } : {}), formule };
 }
 
 /** Une suite absente ou illisible ne rend pas la vue illisible : il n'y a rien à annoncer. */

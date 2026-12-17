@@ -17,7 +17,7 @@ function sansMarge(l: Limites): Omit<Limites, 'commissionPct'> {
 }
 function vue(
   offre: Offre, mois: { max: number; reste: number } | null, proEnVente = true, suite: { finPrevueLe: Date | null; rendreNumero: boolean } | null = null,
-  abonnement: ResumePro | null = null,
+  abonnement: ResumePro | null = null, essai: { formule: 'solo' | 'pro'; finLe: Date } | null = null,
 ) {
   return creerVueOffre({
     offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
@@ -29,7 +29,7 @@ function vue(
     siegesEnVente: true,
     packsContactsEnVente: true,
     abonnement: async () => abonnement,
-    ongletCreditWhatsapp: async () => false,
+    ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => essai,
   });
 }
 
@@ -72,7 +72,7 @@ describe('creerVueOffre', () => {
       modelesDuMois: { etatDuMois: async () => null },
       proEnVente: true, soloEnVente: false, suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true,
       abonnement: async () => null,
-      ongletCreditWhatsapp: async () => false,
+      ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => null,
     })('t1');
     expect((await avecContacts('base', 3000)).contactsEnTrop).toBe(2900);
     expect((await avecContacts('base', 101)).contactsEnTrop).toBe(1);
@@ -139,7 +139,7 @@ describe('creerVueOffre', () => {
 /** L'ESSAI DE 14 JOURS DANS LA VUE (spec offres v2, livraison 6) : la console et Claude le proposent, puis en disent la fin. */
 describe('l’essai du Pro dans la vue', () => {
   it('🔴 une Free qui n’a jamais eu de Pro, le Pro en vente : l’essai de 14 jours est possible', async () => {
-    expect((await vue('base', null)('t1')).essai).toEqual({ jours: 14, possible: true, finLe: null });
+    expect((await vue('base', null)('t1')).essai).toEqual({ jours: 14, possible: true, finLe: null, joursSolo: 7, formule: null });
   });
 
   it('🔴 pas d’essai pour un espace qui a déjà eu un Pro, pour un Pro, une Entreprise, ou tant que le Pro n’est pas en vente', async () => {
@@ -161,7 +161,16 @@ describe('l’essai du Pro dans la vue', () => {
       essaiFinLe: fin, finiLe: null, finRaison: null, formule: 'pro', descenteSolo: false,
     };
     expect((await vue('pro', null, true, null, enEssai)('t1')).essai)
-      .toEqual({ jours: 14, possible: false, finLe: '2099-11-02T09:00:00.000Z' });
+      .toEqual({ jours: 14, possible: false, finLe: '2099-11-02T09:00:00.000Z', joursSolo: 7, formule: null });
+  });
+
+  it('🔴 2026-12-17 : l’essai sans carte qui court dit sa formule et sa fin ; pris, même fini, plus aucun essai possible', async () => {
+    const fin = new Date('2099-12-31T12:00:00.000Z');
+    expect((await vue('solo', null, true, null, null, { formule: 'solo', finLe: fin })('t1')).essai)
+      .toEqual({ jours: 14, possible: false, finLe: fin.toISOString(), joursSolo: 7, formule: 'solo' });
+    // Fini : l'espace est revenu en Free, l'essai ne se reprend pas, et rien ne « court ».
+    const fini = (await vue('base', null, true, null, null, { formule: 'pro', finLe: new Date('2026-01-01T00:00:00Z') })('t1')).essai;
+    expect(fini).toEqual({ jours: 14, possible: false, finLe: null, joursSolo: 7, formule: null });
   });
 });
 
@@ -183,7 +192,7 @@ describe('les sièges du Pro dans la vue (spec offres v2, livraison 7)', () => {
     siegesEnVente,
     packsContactsEnVente,
     abonnement: async () => null,
-    ongletCreditWhatsapp: async () => false,
+    ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => null,
   });
 
   it('🔴 un Pro annuel avec deux sièges : 3 inclus, 2 achetés, la limite à 5, le prix de sa formule lisible', async () => {
@@ -217,7 +226,7 @@ describe('les sièges du Pro dans la vue (spec offres v2, livraison 7)', () => {
       },
       usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), modelesDuMois: { etatDuMois: async () => null }, proEnVente: true, soloEnVente: false,
       suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true, abonnement: async () => null,
-      ongletCreditWhatsapp: async () => false,
+      ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => null,
     })('t1');
     expect(v.packsContacts).toEqual({ inclus: 8000, achetes: 2, contactsParPack: 1000, periodicite: 'mois' });
     expect(v.limites.contacts).toBe(10_000);

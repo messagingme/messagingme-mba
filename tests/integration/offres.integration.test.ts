@@ -10,6 +10,7 @@ import { PgCompteurDebit } from '../../src/db/debit.pg';
 import { QuotaModeles } from '../../src/offres/compteurs';
 import { PgAbonnementsNumeroStore } from '../../src/stripe/abonnements.pg';
 import { PgAbonnementsOffreStore } from '../../src/offres/abonnements-offre.pg';
+import { PgEssaisStore } from '../../src/offres/essai.pg';
 import { PgPacksBusinessStore } from '../../src/offres/packs-business.pg';
 import { PgRcsAgentStore } from '../../src/rcs/store.pg';
 import { PgConditionsCreditStore } from '../../src/credit-whatsapp/conditions.pg';
@@ -132,6 +133,32 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
     const sousEntreprise = await espace('itest-offre-business-ent', true);
     await business(sousEntreprise);
     expect(await sql(sousEntreprise)).toBe('entreprise');
+  });
+
+  it('🔴 0363 : l’essai sans carte fait le Solo ou le Pro tant que sa fin est à venir ; un abonnement vivant et le Business l’emportent', async () => {
+    const sql = async (id: string) => (await pool.query<{ o: string }>('select offre_de_l_espace($1) as o', [id])).rows[0]!.o;
+    const essai = async (id: string, formule: string, fin: string) => {
+      await pool.query(`update tenants set essai_formule = $2, essai_debut_le = now() - interval '1 day', essai_fin_le = now() + $3::interval where id = $1`, [id, formule, fin]);
+    };
+    const t = await espace('itest-offre-essai-0363');
+    await essai(t, 'pro', '14 days');
+    expect(await sql(t)).toBe('pro');
+    expect((await offres.offreDe(t)).offre).toBe('pro');
+    await essai(t, 'solo', '7 days');
+    expect(await sql(t)).toBe('solo');
+    // Échu : Free, sans rien basculer.
+    await essai(t, 'pro', '-1 minute');
+    expect(await sql(t)).toBe('base');
+    // Un abonnement Solo vivant gagne sur un essai Pro en cours ; le Business gagne sur tout.
+    await essai(t, 'pro', '14 days');
+    await pro(t, 'sub_itestessai0363', null);
+    await pool.query(`update abonnements_offre set formule = 'solo' where stripe_subscription_id = 'sub_itestessai0363'`);
+    expect(await sql(t)).toBe('solo');
+    await pool.query('update tenants set offre_business = true where id = $1', [t]);
+    expect(await sql(t)).toBe('business');
+    // Le CHECK : une formule sans dates, ou une formule inconnue, est refusée.
+    await expect(pool.query(`update tenants set essai_formule = 'pro', essai_debut_le = null where id = $1`, [t])).rejects.toThrow(/tenants_essai_chk/);
+    await expect(pool.query(`update tenants set essai_formule = 'business' where id = $1`, [t])).rejects.toThrow(/tenants_essai_chk/);
   });
 
   it('🔴 0360 : la formule de l’abonnement vivant fait le Solo ou le Pro ; fini, Base ; le Business l’emporte sur un Solo', async () => {
@@ -651,6 +678,83 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
       // Un Pro fini, même avec une fin d'essai à venir, ne compte pas.
       await pool.query(`update abonnements_offre set essai_fin_le = now() + interval '10 days', fini_le = now() where stripe_subscription_id = 'sub_itestlot2essai'`);
       expect(await pros.enEssai(t)).toBeNull();
+    });
+
+    it('🔴 2026-12-17 : un SOLO en essai n’est pas « le Pro en essai » (ni remise du numéro, ni numéro inclus, ni « déduits du Pro »)', async () => {
+      const t = await espace('itest-offre-essai-solo');
+      const pros = new PgAbonnementsOffreStore(pool);
+      await pro(t, 'sub_itestsoloessai', null);
+      await pool.query(`update abonnements_offre set essai_fin_le = now() + interval '5 days', formule = 'solo' where stripe_subscription_id = 'sub_itestsoloessai'`);
+      expect(await pros.enEssai(t)).toBeNull();
+      // Le même abonnement en Pro : en essai.
+      await pool.query(`update abonnements_offre set formule = 'pro' where stripe_subscription_id = 'sub_itestsoloessai'`);
+      expect(await pros.enEssai(t)).toEqual({ abonnementId: 'sub_itestsoloessai', livemode: true });
+    });
+
+    it('🔴 2026-12-17 : l’essai sans carte se pose UNE fois, ne se repousse pas, se termine au paiement ; le worker réclame chaque fin et chaque rappel une fois', async () => {
+      const t = await espace('itest-essai-sans-carte');
+      const essais = new PgEssaisStore(pool);
+      expect(await essais.essaiDe(t)).toBeNull();
+      const premier = await essais.demarrer(t, 'pro', 14);
+      expect(premier.pose).toBe(true);
+      expect(premier.essai.formule).toBe('pro');
+      expect(Math.round((premier.essai.finLe.getTime() - premier.essai.debutLe.getTime()) / 86_400_000)).toBe(14);
+      // Un second appel, même d'une autre formule, ne pose rien et rend l'essai tel qu'il est.
+      const second = await essais.demarrer(t, 'solo', 7);
+      expect(second).toEqual({ pose: false, essai: premier.essai });
+      expect((await offres.offreDe(t)).offre).toBe('pro');
+      // Le rappel : seulement à moins de 48 h de la fin, et une seule fois.
+      const mien = async (reclamer: () => Promise<{ tenantId: string } | null>) => {
+        const pris: string[] = [];
+        for (let e = await reclamer(); e !== null; e = await reclamer()) pris.push(e.tenantId);
+        return pris.filter((x) => x === t);
+      };
+      expect(await mien(() => essais.reclamerUnRappel())).toEqual([]);
+      await pool.query(`update tenants set essai_debut_le = now() - interval '13 days', essai_fin_le = now() + interval '30 hours' where id = $1`, [t]);
+      expect(await mien(() => essais.reclamerUnRappel())).toEqual([t]);
+      expect(await mien(() => essais.reclamerUnRappel())).toEqual([]);
+      // La fin : pas avant l'échéance, puis une seule fois ; l'espace est en Free sans que rien ne l'ait basculé.
+      expect(await mien(() => essais.reclamerUneFin())).toEqual([]);
+      await pool.query(`update tenants set essai_fin_le = now() - interval '1 minute' where id = $1`, [t]);
+      expect((await offres.offreDe(t)).offre).toBe('base');
+      expect(await mien(() => essais.reclamerUneFin())).toEqual([t]);
+      expect(await mien(() => essais.reclamerUneFin())).toEqual([]);
+      // Un essai fini ne se reprend pas.
+      expect((await essais.demarrer(t, 'pro', 14)).pose).toBe(false);
+      // Terminé par un paiement : la fin ramenée à maintenant et marquée traitée, le worker n'a plus rien à dire.
+      const paye = await espace('itest-essai-sans-carte-paye');
+      await essais.demarrer(paye, 'solo', 7);
+      expect(await essais.terminer(paye)).toBe(true);
+      expect(await essais.terminer(paye)).toBe(false);
+      expect((await essais.essaiDe(paye))!.finLe.getTime()).toBeLessThanOrEqual(Date.now() + 2000);
+      expect(await mien(async () => { const e = await essais.reclamerUneFin(); return e && e.tenantId === paye ? e : null; })).toEqual([]);
+      expect(await essais.terminer(t)).toBe(false);
+    });
+
+    it('🔴 2026-12-17 : un numéro payé pendant l’essai PRO sans carte (fenêtre comprise) ; avant lui, ou pendant un essai Solo, non', async () => {
+      const t = await espace('itest-essai-sans-carte-numero');
+      const solo = await espace('itest-essai-sans-carte-numero-solo');
+      const numeros = new PgAbonnementsNumeroStore(pool);
+      const essais = new PgEssaisStore(pool);
+      await essais.demarrer(t, 'pro', 14);
+      await essais.demarrer(solo, 'solo', 7);
+      await pool.query(`update tenants set essai_debut_le = now() - interval '3 days' where id = any($1::uuid[])`, [[t, solo]]);
+      await pool.query(
+        `insert into abonnements_numero (stripe_subscription_id, tenant_id, livemode, cree_le) values
+           ('sub_itestsanscartepend', $1, true, now() - interval '1 day'), ('sub_itestsanscartesolo', $2, true, now() - interval '1 day')`,
+        [t, solo],
+      );
+      expect(await numeros.payePendantLEssaiSansCarte(t, 'sub_itestsanscartepend')).toBe(true);
+      expect(await numeros.payePendantLEssai(t, 'sub_itestsanscartepend')).toBe(true);
+      expect(await numeros.payePendantLEssaiSansCarte(solo, 'sub_itestsanscartesolo')).toBe(false);
+      expect(await numeros.payePendantLEssai(solo, 'sub_itestsanscartesolo')).toBe(false);
+      // Payé AVANT l'essai (un Free qui avait déjà son numéro) : il garde son avoir au prorata.
+      await pool.query(`update abonnements_numero set cree_le = now() - interval '10 days' where stripe_subscription_id = 'sub_itestsanscartepend'`);
+      expect(await numeros.payePendantLEssaiSansCarte(t, 'sub_itestsanscartepend')).toBe(false);
+      // L'essai terminé par le paiement du Pro : le numéro né pendant l'essai le reste (la remise se lit sur la facture).
+      await pool.query(`update abonnements_numero set cree_le = now() - interval '1 day' where stripe_subscription_id = 'sub_itestsanscartepend'`);
+      await essais.terminer(t);
+      expect(await numeros.payePendantLEssaiSansCarte(t, 'sub_itestsanscartepend')).toBe(true);
     });
 
     it('🔴 lot 2 du 2026-11-17 : un numéro payé PENDANT l’essai (fenêtre comprise), pas avant, ni pour un autre espace', async () => {

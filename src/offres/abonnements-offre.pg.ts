@@ -387,12 +387,13 @@ export class PgAbonnementsOffreStore {
    * `docs/superpowers/plans/2026-11-17-numero-fourni-application-et-essai.md`). Pendant l'essai, le numéro fourni n'est
    * plus inclus : il se paie 3,50 €, déduits de la première facture du Pro. 🔴 `essai_fin_le` reste en base après l'essai
    * (une date passée), et l'essai ÉCOURTÉ (`trial_end=now`) la ramène à maintenant (`noterFinEssai`) : seule une date à
-   * venir dit un essai en cours.
+   * venir dit un essai en cours. 🔴 Un Pro seulement (2026-12-17) : un Solo en essai n’inclut pas le numéro, n’a pas de
+   * remise de 3,50 € et ne déduit rien du Pro.
    */
   async enEssai(tenantId: string): Promise<{ abonnementId: string; livemode: boolean } | null> {
     const res = await this.pool.query<{ stripe_subscription_id: string; livemode: boolean }>(
       `select stripe_subscription_id, livemode from abonnements_offre
-        where tenant_id = $1 and fini_le is null and essai_fin_le is not null and essai_fin_le > now()
+        where tenant_id = $1 and fini_le is null and essai_fin_le is not null and essai_fin_le > now() and formule = 'pro'
         order by cree_le desc limit 1`,
       [tenantId],
     );

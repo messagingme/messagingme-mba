@@ -298,6 +298,11 @@ export interface DemandeAbonnement {
   essaiJours?: number;
   /** La formule de l'abonnement d'offre (`produit: 'pro'`) : `solo`, ou absente pour le Pro. */
   formule?: 'pro' | 'solo';
+  /**
+   * Une remise « une fois » posée d'office (2026-12-17) : la remise du numéro fourni payé pendant l'essai sans carte, déduite
+   * du premier paiement du Pro. Stripe refuse `discounts` avec le champ du code promo : posée, elle le ferme.
+   */
+  remise?: string;
 }
 
 /**
@@ -326,7 +331,9 @@ export async function creerSessionAbonnement(transport: TransportStripe, d: Dema
     'metadata[produit]': d.produit,
     'subscription_data[metadata][tenant_id]': d.tenantId,
     'subscription_data[metadata][produit]': d.produit,
-    allow_promotion_codes: d.codesPromo === false ? 'false' : 'true',
+    ...(d.remise
+      ? { 'discounts[0][coupon]': d.remise }
+      : { allow_promotion_codes: d.codesPromo === false ? 'false' : 'true' }),
     // Le Pro (lot 6, B1) : sa périodicité, que le webhook relit à la création.
     ...(d.produit === 'pro' && d.periodicite
       ? { 'metadata[periodicite]': d.periodicite, 'subscription_data[metadata][periodicite]': d.periodicite }

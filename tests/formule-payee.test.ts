@@ -61,6 +61,15 @@ describe('optionPrenable', () => {
     expect(optionPrenable({ offre: 'pro', pro: fin(null), businessEssaiFinLe: null }, MAINTENANT)).toBe(true);
   });
 
+  it('🔴 2026-12-17 : un Pro en essai SANS CARTE (aucun abonnement) la prend ; un essai Solo ou fini, jamais ; la formule n’est pas payée', () => {
+    expect(optionPrenable({ offre: 'pro', pro: null, businessEssaiFinLe: null, essaiProSansCarte: true }, MAINTENANT)).toBe(true);
+    expect(formuleEtPrise({ offre: 'pro', pro: null, businessEssaiFinLe: null, essaiProSansCarte: true }, MAINTENANT)).toEqual({ formulePayee: false, prisePossible: true });
+    // L'essai fini, l'offre se lit Free : jamais, même si la marque traînait.
+    expect(optionPrenable({ offre: 'base', pro: null, businessEssaiFinLe: null, essaiProSansCarte: true }, MAINTENANT)).toBe(false);
+    expect(optionPrenable({ offre: 'solo', pro: null, businessEssaiFinLe: null, essaiProSansCarte: true }, MAINTENANT)).toBe(false);
+    expect(optionPrenable({ offre: 'pro', pro: null, businessEssaiFinLe: null, essaiProSansCarte: false }, MAINTENANT)).toBe(false);
+  });
+
   it('🔴 un Pro en retard de prélèvement, fini, résilié ou sans abonnement lu, jamais', () => {
     expect(optionPrenable({ offre: 'pro', pro: fin(null, { statut: 'en_retard', essaiFinLe: AVANT }), businessEssaiFinLe: null }, MAINTENANT)).toBe(false);
     expect(optionPrenable({ offre: 'pro', pro: fin(null, { finiLe: AVANT }), businessEssaiFinLe: null }, MAINTENANT)).toBe(false);

@@ -6185,7 +6185,23 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   `customer.subscription.updated` du Pro écrit la fin RELUE chez Stripe (`finPrevueChezStripe`), pas celle de la charge :
   un événement en retard après « Résilier » puis « Annuler la résiliation » remettait une fin que Stripe n'avait plus. Une
   panne passagère de la relecture fait échouer le webhook (Stripe rejoue), un refus durable rend la charge.
-  🔴 **L'essai de 14 jours** (spec offres v2, livraison 6, `ESSAI_PRO_JOURS`) : `ouvrirPro` le donne à un espace sans
+  🔴 **L'essai est SANS CARTE et vit chez nous** (spec `docs/superpowers/specs/2026-12-17-essai-sans-carte-design.md`,
+  migration 0363) : Pro 14 jours (`ESSAI_PRO_JOURS`), Solo 7 jours (`ESSAI_SOLO_JOURS`), un seul par espace, Solo OU Pro,
+  jamais après un abonnement d'offre. Il est noté sur l'espace (`tenants.essai_formule`, `essai_debut_le`, `essai_fin_le`)
+  et lu par `offre_de_l_espace` APRÈS les abonnements vivants : à la date de fin, l'espace redevient Free sans que rien ne
+  le bascule. `ouvrirEssai` (`src/offres/essai.ts`) le pose en UN `update` (deux clics, un essai), par
+  `POST /tenants/:tenantId/offre/essai`, et par `ouvrirPro` lui-même : **un espace qui y a droit ne paie pas, il essaie,
+  quelle que soit la console** (une console d'avant, restée ouverte, appelle le paiement), et reçoit l'adresse du retour
+  sans page de Stripe. Plus aucune session n'ouvre d'essai chez Stripe ; payer prélève tout de suite, et le webhook
+  termine l'essai (`terminerEssaiSansCarte`). Le numéro fourni né pendant un essai PRO sans carte
+  (`payePendantLEssaiSansCarte`) porte la remise de 3,50 € DANS la session du Pro (`remiseNumero`, `discounts`, qui ferme
+  le champ du code promo), et la session payée transmet sa facture au passage en Pro, qui y lit la remise : jamais la
+  remise ET l'avoir. La ligne de crédit se prend pendant l'essai Pro (`optionPrenable`, `essaiProSansCarte`). Le worker
+  (`essais-sans-carte`, chaque minute, `src/offres/fin-essai.ts`) ne fait que prévenir : le rappel de J-2, et à la fin, si
+  l'offre relue est Free, l'e-mail du retour et l'alerte (la ligne de crédit prise pendant l'essai s'y signale, à résilier
+  à la main : le worker n'a pas Stripe). La fin de l'essai date le retour en Free pour la grâce de la purge
+  (`FIN_ESSAI_SQL`, `src/inbox/retention.ts`).
+  **Les essais ouverts chez Stripe avant le 2026-12-17** finissent comme prévu, par ce qui suit (`ESSAI_PRO_JOURS`) : `ouvrirPro` le donnait à un espace sans
   AUCUNE ligne `abonnements_offre` (`dejaEuUnPro`), par `subscription_data[trial_period_days]`, la carte toujours
   demandée et l'abonnement annulé s'il n'a aucun moyen de paiement à la fin ; la métadonnée `essai` est posée sur la
   session ET l'abonnement, donc chaque événement la porte, quel que soit l'ordre de livraison. Le webhook écoute aussi

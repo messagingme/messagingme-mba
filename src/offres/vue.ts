@@ -1,5 +1,5 @@
 import {
-  DROITS, ESSAI_PRO_JOURS, FONCTIONS, ORDRE_DES_OFFRES, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SIEGE_BUSINESS_HT_CENTIMES,
+  DROITS, ESSAI_PRO_JOURS, ESSAI_SOLO_JOURS, FONCTIONS, ORDRE_DES_OFFRES, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SIEGE_BUSINESS_HT_CENTIMES,
   PRIX_SOLO_HT_CENTIMES, type FormulePayee,
   PRIX_SIEGE_HT_CENTIMES, CONTACTS_PAR_PACK, PRIX_PACK_CONTACTS_HT_CENTIMES, type Fonction, type Limites, type Offre,
 } from './offres';
@@ -91,7 +91,13 @@ export interface VueOffre {
    * L'essai du Pro (spec offres v2, livraison 6) : sa durée, s'il est possible pour l'espace (une Free qui n'a jamais eu
    * de Pro, le Pro en vente), et la fin de l'essai en cours (`null` hors essai). La console et Claude le disent.
    */
-  essai: { jours: number; possible: boolean; finLe: string | null };
+  essai: {
+    jours: number; possible: boolean; finLe: string | null;
+    /** L'essai du Solo, en jours (2026-12-17). */
+    joursSolo: number;
+    /** La formule de l'essai sans carte qui COURT (2026-12-17), `null` hors essai sans carte ; `finLe` dit alors sa fin. */
+    formule: 'solo' | 'pro' | null;
+  };
   /**
    * Les sièges du Pro vivant (spec offres v2, livraison 7) : les utilisateurs inclus, ceux achetés en plus (déjà comptés
    * dans `limites.utilisateurs`) et la formule, qui fixe le prix du suivant. `null` hors Pro.
@@ -204,6 +210,8 @@ export interface DepsVueOffre {
   abonnement(tenantId: string): Promise<ResumePro | null>;
   /** L'onglet Crédit WhatsApp s'affiche-t-il (`ongletCreditWhatsapp`, `src/credit-whatsapp/achat-permis.ts`) ? */
   ongletCreditWhatsapp(tenantId: string): Promise<boolean>;
+  /** L'essai sans carte de l'espace, en cours ou fini (`PgEssaisStore.essaiDe`, 2026-12-17) ; `null` s'il n'en a jamais eu. */
+  essaiSansCarte(tenantId: string): Promise<{ formule: 'solo' | 'pro'; finLe: Date } | null>;
 }
 
 /**
@@ -218,10 +226,11 @@ export function grilleDesOffres(soloEnVente = false): VueOffre['grille'] {
 
 export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<VueOffre> {
   return async (tenantId) => {
-    const [{ offre, droits, pro, business }, usage, mois, suite, abonnement, ongletCreditWhatsapp] = await Promise.all([
+    const [{ offre, droits, pro, business }, usage, mois, suite, abonnement, ongletCreditWhatsapp, essai] = await Promise.all([
       d.offres.offreDe(tenantId), d.usage(tenantId), d.modelesDuMois.etatDuMois(tenantId), d.suiteDuNumero(tenantId), d.abonnement(tenantId),
-      d.ongletCreditWhatsapp(tenantId),
+      d.ongletCreditWhatsapp(tenantId), d.essaiSansCarte(tenantId),
     ]);
+    const essaiEnCours = essai !== null && essai.finLe.getTime() > Date.now() ? essai : null;
     const vueAbonnement = abonnement === null ? null : abonnementProVue(abonnement, Date.now());
     return {
       offre: offrePublique(offre),
@@ -239,9 +248,11 @@ export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<Vu
       suiteDuNumero: suite === null ? null : { finPrevueLe: suite.finPrevueLe?.toISOString() ?? null, rendreNumero: suite.rendreNumero },
       essai: {
         jours: ESSAI_PRO_JOURS,
-        // Un seul essai par espace : un Pro, même fini, l'a consommé.
-        possible: offre === 'base' && d.proEnVente && abonnement === null,
-        finLe: vueAbonnement?.essaiFinLe ?? null,
+        // Un seul essai par espace (2026-12-17) : un abonnement, même fini, ou un essai sans carte, même fini, l'a consommé.
+        possible: offre === 'base' && d.proEnVente && abonnement === null && essai === null,
+        finLe: essaiEnCours ? essaiEnCours.finLe.toISOString() : (vueAbonnement?.essaiFinLe ?? null),
+        joursSolo: ESSAI_SOLO_JOURS,
+        formule: essaiEnCours ? essaiEnCours.formule : null,
       },
       sieges: offre === 'pro' && pro
         ? { inclus: DROITS.pro.limites.utilisateurs ?? 0, achetes: pro.sieges, periodicite: pro.periodicite }

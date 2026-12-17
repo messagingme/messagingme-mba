@@ -76,6 +76,32 @@ coupant au passage dans WhatsApp Business. yn00xf : trois ouvertures sur des pag
     mesure.
   - **`features.md` et la fiche `se-faire-accompagner`** la diront avec le lot 2.
 
+## 2026-12-17 : l'essai gratuit sans carte, Solo et Pro, lot A (le serveur, migration 0363)
+
+- **Pourquoi** : Julien, en regardant le choix de la formule : faire payer avant de connecter le numéro fait fuir, mais
+  « les gens veulent savoir ce qu'ils prennent ». D'où : on choisit, on essaie sans carte ni page de Stripe (Solo 7 jours,
+  Pro 14 jours), et on paie quand on veut. Spec `docs/superpowers/specs/2026-12-17-essai-sans-carte-design.md` (six
+  décisions, deux rondes de questions), plan `docs/superpowers/plans/2026-12-17-essai-sans-carte.md`.
+- **Ce qui part** : l'essai noté sur l'espace (0363) et lu par `offre_de_l_espace`, donc la fin de l'essai ne bascule rien :
+  l'espace est en Free à la seconde. `ouvrirEssai` le pose une fois ; `subscribe_pro` et la route du paiement l'ouvrent
+  d'eux-mêmes pour un espace qui y a droit ; plus aucun essai chez Stripe pour les nouveaux paiements ; la remise de
+  3,50 € du numéro né pendant l'essai Pro part dans la session ; un balayage du worker envoie le rappel de J-2 et
+  l'e-mail de fin. Les essais Stripe déjà ouverts finissent comme avant.
+- **La migration 0363**, poussée SEULE (`00fd9acaf`) et appliquée avant son code : cinq colonnes nulles sur `tenants`,
+  un CHECK, la fonction. Relu avant : aucune requête ne lit `essai_fin_le` sans préfixe en joignant `tenants` et
+  `abonnements_offre` (les deux tables portent ce nom).
+- **Trois trouvailles en chemin**, aucune vue d'un test existant :
+  1. **Une console restée ouverte** promet « Essayer Pro 14 jours » et appelle le paiement : sans essai Stripe, la
+     nouvelle API aurait prélevé tout de suite. La porte est côté serveur (`ouvrirPro` ouvre l'essai pour qui y a droit),
+     donc l'ordre de déploiement de la console n'y change rien.
+  2. **La grâce de la purge** se comptait depuis la fin du dernier abonnement : un essai n'en a pas, l'espace sorti de son
+     essai aurait été « en Free depuis sa création » et purgé sans grâce (`FIN_ESSAI_SQL`, test vu dans les deux sens).
+  3. **Le passage en Pro sans essai** ne transmettait pas sa facture : le numéro payé pendant l'essai aurait eu la remise
+     ET l'avoir au prorata.
+- **Les preuves** : le banc PGlite (la 0363 et toutes les migrations jouées, 55 puis 12 tests d'intégration), quatre
+  mutations du SQL qui font chacune échouer son test, restaurées à l'empreinte ; les tests unitaires vus rouges avant le
+  code.
+
 ## 2026-12-17 : le tunnel du numéro accompagné, suivi du lot 1 (moins de texte, l'historique qui reste)
 
 - **Ce qui part** : quatre retours de Julien devant l'écran. Sur l'API aussi, « Souhaitez-vous qu'on vous fournisse un

@@ -332,12 +332,30 @@ export class PgAbonnementsNumeroStore {
    * avoir au prorata, comme avant ce lot. `cree_le` est l'heure du premier enregistrement (le webhook), jamais réécrite.
    * Le Pro VIVANT seulement (lot 3, jaune 2 de la relecture du lot 2) : la remise d'un essai abandonné est partie avec
    * son abonnement, elle ne rembourse rien sur un second Pro.
+   * 🔴 Ou pendant l'essai Pro SANS CARTE de l'espace (2026-12-17, `payePendantLEssaiSansCarte`) : la remise part alors dans
+   * la session du paiement du Pro, et ce numéro s'arrête aussi SANS avoir quand elle est sur la facture.
    */
   async payePendantLEssai(tenantId: string, abonnementId: string): Promise<boolean> {
     const res = await this.pool.query(
       `select 1 from abonnements_numero n join abonnements_offre o on o.tenant_id = n.tenant_id
         where n.tenant_id = $1 and n.stripe_subscription_id = $2
           and o.fini_le is null and o.essai_fin_le is not null and n.cree_le >= o.cree_le and n.cree_le <= o.essai_fin_le
+        limit 1`,
+      [tenantId, abonnementId],
+    );
+    return (res.rowCount ?? 0) > 0 || this.payePendantLEssaiSansCarte(tenantId, abonnementId);
+  }
+
+  /**
+   * L'abonnement du numéro est-il né pendant l'essai PRO sans carte de son espace (0363, 2026-12-17), bornes comprises ?
+   * C'est ce qui fait porter la remise de 3,50 € à la session du paiement du Pro (`remiseNumero`), et arrêter ce numéro sans
+   * avoir au passage en Pro (la remise lue sur la facture). Un essai Solo n'y entre jamais : le Solo n'inclut pas le numéro.
+   */
+  async payePendantLEssaiSansCarte(tenantId: string, abonnementId: string): Promise<boolean> {
+    const res = await this.pool.query(
+      `select 1 from abonnements_numero n join tenants t on t.id = n.tenant_id
+        where n.tenant_id = $1 and n.stripe_subscription_id = $2
+          and t.essai_formule = 'pro' and n.cree_le >= t.essai_debut_le and n.cree_le <= t.essai_fin_le
         limit 1`,
       [tenantId, abonnementId],
     );

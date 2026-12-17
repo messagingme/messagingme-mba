@@ -37,6 +37,18 @@ l'onglet, ce qu'il reste à faire une fois connecté) est poussé le 2026-12-17,
   l'application) ;
 - **le lot 4**, l'aide pendant la connexion (la fenêtre du Support avec capture et journaux, « Réponse sous 4 h ouvrées »).
 
+## L'ESSAI GRATUIT SANS CARTE, SOLO ET PRO (LOT A EN COURS LE 2026-12-17)
+
+Spec `docs/superpowers/specs/2026-12-17-essai-sans-carte-design.md`, plan
+`docs/superpowers/plans/2026-12-17-essai-sans-carte.md`. Solo 7 jours, Pro 14 jours, sans carte ni page de Stripe, noté sur
+l'espace ; à la fin sans paiement, retour en Free.
+- **Lot A (serveur)** : la migration 0363 poussée seule, à appliquer avant son code ; le code à pousser une fois la
+  migration relue en base, puis déployer l'API et les workers.
+- **Lot B (console)** : « Essayer Solo 7 jours », « Essayer Pro 14 jours », l'étape 1, le bandeau et « Payer la formule ».
+- **Lot C** : la vitrine en trois langues, la skill, le plugin, les fiches, et `features.md` (son texte périme l'empreinte
+  de la fiche publique « choisir-mon-offre », qui dit encore « la carte est demandée » : les deux partent ensemble).
+- **Essai réel** de Julien, décrit dans la spec ; l'écran qui pousse à payer après le retour en Free reste à définir avec lui.
+
 ## L'OFFRE SOLO (EN VENTE DEPUIS LE 2026-12-16 ; RESTENT L'ANNONCE AUX FREE ET L'ESSAI RÉEL)
 
 La console du Pro avec des limites proches de la Free, 15 € HT par mois ou 150 € HT par an (spec

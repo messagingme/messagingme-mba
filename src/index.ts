@@ -69,6 +69,8 @@ import { PgPlafondEspaceStore } from './auth/plafond-espace.pg';
 import { QuotaSuppressions, creerModelesDuLancement } from './offres/compteurs';
 import { PgOffresStore } from './offres/offre.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
+import { PgEssaisStore } from './offres/essai.pg';
+import { ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { ouvrirPro, ouvrirPortailPro, type DepsPro } from './stripe/pro';
 import { creerSoloApresDescente } from './stripe/descente-solo';
 import { changerSieges, siegesChezStripe, type DepsSieges } from './stripe/sieges';
@@ -543,11 +545,21 @@ async function main(): Promise<void> {
    * 2026-11-17) ? Lue sans cache : un Business que Julien vient de poser dans /ops couvre le numéro tout de suite (spec du
    * 2026-10-27).
    */
+  /**
+   * Le Pro de l'espace est-il en essai : chez Stripe (les essais ouverts avant le 2026-12-17) ou sans carte, chez nous
+   * (0363) ? Pendant l'un comme l'autre, le numéro fourni se paie 3,50 €, déduits du premier paiement du Pro.
+   */
+  const essaiProSansCarteEnCours = async (tenant: string): Promise<boolean> => {
+    const e = await essais.essaiDe(tenant);
+    return e !== null && e.formule === 'pro' && e.finLe.getTime() > Date.now();
+  };
+  const essaiProEnCours = async (tenant: string): Promise<boolean> =>
+    (await abonnementsOffre.enEssai(tenant)) !== null || essaiProSansCarteEnCours(tenant);
   const offreQuiInclutLeNumero = {
     numeroInclus: async (tenant: string): Promise<boolean> =>
-      inclutLeNumero(await offresSansCache.offreDe(tenant), async () => (await abonnementsOffre.enEssai(tenant)) !== null),
+      inclutLeNumero(await offresSansCache.offreDe(tenant), () => essaiProEnCours(tenant)),
     /** Le Pro de l'espace est-il en essai ? La page et Claude disent alors que les 3,50 € se déduisent du premier mois. */
-    essaiPro: async (tenant: string): Promise<boolean> => (await abonnementsOffre.enEssai(tenant)) !== null,
+    essaiPro: essaiProEnCours,
   };
   // Chaque espace qui naît, quel que soit son chemin (Google, e-mail, lien, Claude Code), annoncé à Julien sur Telegram.
   const annoncerEspace = (e: EspaceNe): Promise<boolean> => sendTelegram(
@@ -1268,6 +1280,8 @@ async function main(): Promise<void> {
     offre: (await offresSansCache.offreDe(tenant)).offre,
     pro: await abonnementsOffre.resume(tenant),
     businessEssaiFinLe: (await offresSansCache.lireEntreprise(tenant))?.businessEssaiFinLe ?? null,
+    // La ligne de crédit se prend pendant l'essai Pro sans carte (2026-12-17, décision de Julien).
+    essaiProSansCarte: await essaiProSansCarteEnCours(tenant),
   });
   /**
    * L'option du Crédit WhatsApp (lot 4a, `src/stripe/option-credit-whatsapp.ts`) : le MÊME Stripe, les MÊMES clients et la
@@ -1450,6 +1464,21 @@ async function main(): Promise<void> {
   // Le Pro (lot 6, livraison B1) : son abonnement chez Stripe, écrit par le seul webhook, et l'ouverture de son paiement,
   // avec le MÊME Stripe, les MÊMES clients et la MÊME règle du mode test que la recharge et le numéro.
   const abonnementsOffre = new PgAbonnementsOffreStore(pool);
+  // L'essai gratuit sans carte (2026-12-17, migration 0363) : la formule tout de suite, une fois par espace.
+  const essais = new PgEssaisStore(pool);
+  const essaiOffreDeLaConsole: DepsEssaiOffre = {
+    // Les mêmes conditions que la vue de l'offre (`proEnVente`, `soloEnVente`), lues sur le même Stripe à chaque appel.
+    enVente: (formule) => proDeLaConsole.stripe !== null && (formule === 'solo'
+      ? proDeLaConsole.prixSoloMois !== '' && proDeLaConsole.prixSoloAn !== ''
+      : proDeLaConsole.prixProMois !== '' && proDeLaConsole.prixProAn !== ''),
+    offreDe: async (tenant) => (await offresSansCache.offreDe(tenant)).offre,
+    dejaEuUnAbonnement: async (tenant) => (await abonnementsOffre.deLEspace(tenant)) !== null,
+    filiereDe: (tenant) => comptesApplication.filiereDe(tenant),
+    demarrer: (tenant, formule, jours) => essais.demarrer(tenant, formule, jours),
+    invalider: (tenant) => offres.invalider(tenant),
+    alerter: async (texte) => { await sendTelegram(`[mba-${NOM_API}] ${texte}`); },
+    maintenant: () => Date.now(),
+  };
   const proDeLaConsole: DepsPro = {
     stripe: paiementDeLaConsole.stripe,
     clients: paiementDeLaConsole.clients,
@@ -1471,8 +1500,14 @@ async function main(): Promise<void> {
       return r;
     },
     offreDe: async (tenant) => (await offres.offreDe(tenant)).offre,
-    // L'essai de 14 jours, une fois par espace (spec offres v2) : un Pro, même fini, l'a consommé.
-    dejaEuUnPro: async (tenant) => (await abonnementsOffre.deLEspace(tenant)) !== null,
+    essai: (tenant, formule) => ouvrirEssai(essaiOffreDeLaConsole, tenant, formule),
+    // La remise du numéro fourni né pendant l'essai Pro sans carte (2026-12-17) : déduite du premier paiement du Pro.
+    remiseNumero: async (tenant) => {
+      if (config.STRIPE_COUPON_NUMERO_ESSAI === '') return null;
+      const n = await abonnementsNumero.deLEspace(tenant);
+      if (n === null || n.statut === 'resilie') return null;
+      return (await abonnementsNumero.payePendantLEssaiSansCarte(tenant, n.abonnementId)) ? config.STRIPE_COUPON_NUMERO_ESSAI : null;
+    },
     // La filière application (2026-10-22) : le Pro y est refusé, et le refus renvoie vers la coexistence (plan 2026-10-24).
     filiereDe: (tenant) => comptesApplication.filiereDe(tenant),
   };
@@ -1623,6 +1658,8 @@ async function main(): Promise<void> {
     // L'onglet Crédit WhatsApp : hors Free et un numéro sur la ligne (les mêmes portes que l'achat) ; une Entreprise y
     // voit « Illimité », l'achat lui restant refusé.
     ongletCreditWhatsapp: (tenant) => ongletCreditWhatsapp(portesCreditWhatsapp, tenant),
+    // L'essai sans carte (2026-12-17) : la console et Claude disent sa formule et sa fin.
+    essaiSansCarte: (tenant) => essais.essaiDe(tenant),
   });
 
   /**
@@ -3486,6 +3523,7 @@ async function main(): Promise<void> {
       audit: auditSink,
       ouvrir: (tenant, periodicite, payeur, formule) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, 'offre', formule),
       portail: (tenant, payeur) => ouvrirPortailPro(proDeLaConsole, tenant, payeur),
+      essai: (tenant, formule) => ouvrirEssai(essaiOffreDeLaConsole, tenant, formule),
       // Rendre le numéro fourni à la fin du Pro (lot 6, B2b).
       rendreLeNumero: (tenant, rendre) => abonnementsOffre.rendreLeNumero(tenant, rendre),
       // Sièges, packs, résiliation, démarrage, factures et tarif : les MÊMES fonctions que le oui de Claude (B10, livraison 6a).
@@ -3919,6 +3957,7 @@ async function main(): Promise<void> {
           alerter: async (texte) => { await sendTelegram(`[mba-${NOM_API}] ${texte}`); },
           // Le numéro inclus (B2b) : au passage en Pro et à la fin du Pro.
           surPassageEnPro: (tenant, o) => surPassageEnPro(numeroInclus, tenant, o),
+          terminerEssaiSansCarte: async (tenant) => { if (await essais.terminer(tenant)) offres.invalider(tenant); },
           surFinDuPro: (f) => surFinDuPro(numeroInclus, f),
           // La formule lue sur le prix (lot 1b du Solo) : les quatre prix de l'abonnement d'offre, jamais un siège ni un pack.
           formuleDe: (abonnementId) => abonnementsOffre.formuleDe(abonnementId),

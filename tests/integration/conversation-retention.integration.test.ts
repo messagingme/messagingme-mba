@@ -238,6 +238,23 @@ describe.skipIf(!url)('rétention des conversations : la Base (Postgres)', () =>
     expect(await existe(sortiAncien)).toBe(false);
   });
 
+  it('🔴 2026-12-17 : un espace sorti de son essai sans carte garde ses conversations pendant la grâce, puis la Free purge ; un essai qui court ne date rien', async () => {
+    // Un essai n'a pas d'abonnement : sans sa fin, un espace créé il y a 400 jours et sorti de son essai il y a 5 jours était
+    // « en Free depuis 400 jours », et perdait sa conversation de 40 jours au balayage suivant.
+    const dernier = () => espaces[espaces.length - 1]!;
+    const essai = (ilYa: number) => pool.query(
+      `update tenants set essai_formule = 'pro', essai_debut_le = now() - make_interval(days => $2::int + 14), essai_fin_le = now() - make_interval(days => $2::int) where id = $1`,
+      [dernier(), ilYa],
+    );
+    const sortiRecent = await espace('itest-ret-base-essai-5', { creeIlYa: 400 });
+    await essai(5);
+    const sortiAncien = await espace('itest-ret-base-essai-40', { creeIlYa: 400 });
+    await essai(40);
+    await new PgInboxStore(pool).purgeConversationsOlderThan(365, 100_000);
+    expect(await existe(sortiRecent)).toBe(true);
+    expect(await existe(sortiAncien)).toBe(false);
+  });
+
   it('🔴 relecture de B : un Pro qui revient d’une Free en grâce garde ses conversations, puis la grille du Pro s’applique', async () => {
     // Rouge 2 de la relecture du sous-lot B (2026-10-27) : un premier Pro fini il y a 10 jours (la Free était en grâce, à la
     // durée de l'instance), un second vivant ; la conversation de 70 jours dépasse les 60 du Pro.

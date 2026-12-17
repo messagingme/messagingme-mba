@@ -313,6 +313,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // La facture d'un achat précis, par sa session : la page « Paiement reçu » la montre au retour de Stripe (B10, livraison 6a).
   'GET /credit/factures/:sessionId': ecran('la facture que la page « Paiement reçu » montre au retour de Stripe ; get_billing rend les dernières factures, achats de crédit compris'),
   'POST /offre/paiement': outil('subscribe_pro'),
+  // L'essai sans carte (2026-12-17) : `subscribe_pro` l'ouvre quand l'espace y a droit, par la même fonction.
+  'POST /offre/essai': outil('subscribe_pro'),
   // Le portail d'un Pro : subscribe_pro le rend à un espace déjà Pro (portail: true), la personne y agit (B10, livraison 6a).
   'POST /offre/portail': outil('subscribe_pro'),
   // Un siège, un pack ou une place se paient sur la carte dès le clic : depuis Claude, ils passent au oui d'un admin (6a).

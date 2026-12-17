@@ -60,6 +60,11 @@ export interface DepsTraitementAbonnements {
      * s'arrête qu'à la première facture payée non nulle, sinon un essai abandonné ferait perdre son numéro au client.
      */
     surPassageEnPro(tenantId: string, o: { arreterLeNumeroSeul: boolean; factureId?: string }): Promise<void>;
+    /**
+     * Une formule payée termine l'essai sans carte de l'espace (`PgEssaisStore.terminer`, 2026-12-17) : sa fin ramenée à
+     * maintenant et marquée traitée, pour que le worker n'annonce jamais « retour en Free » à qui vient de payer.
+     */
+    terminerEssaiSansCarte(tenantId: string): Promise<void>;
     surFinDuPro(f: FinDuPro): Promise<unknown>;
     /**
      * La formule d'un prix de l'abonnement d'offre (spec Solo, lot 1b) : `solo` ou `pro` pour un des quatre prix configurés,
@@ -288,6 +293,8 @@ const sessionProSchema = z.object({
   mode: z.literal('subscription'),
   payment_status: z.string(),
   subscription: z.union([z.string().startsWith('sub_'), z.object({ id: z.string().startsWith('sub_') })]),
+  /** La première facture de l'abonnement (2026-12-17) : la remise du numéro payé pendant l'essai sans carte s'y lit. */
+  invoice: z.union([z.string().startsWith('in_'), z.object({ id: z.string().startsWith('in_') })]).nullable().optional(),
   metadata: metaProSchema,
 });
 
@@ -442,7 +449,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
       essaiFinLe?: Date | null;
       /** Une fin d'essai approchée, qui ne remplit qu'un vide en base (`PgAbonnementsOffreStore.enregistrer`). */
       essaiFinProvisoire?: Date | null;
-    }, essai = false): Promise<void> => {
+    }, essai = false, factureId?: string): Promise<void> => {
       let issue: Awaited<ReturnType<typeof deps.pro.enregistrer>>;
       try {
         issue = await deps.pro.enregistrer({ ...a, livemode: e.livemode });
@@ -467,7 +474,11 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         // Rejouable : une panne du premier passage ne doit jamais perdre l'effet sur le numéro inclus.
         // 🔴 Jamais pour un Solo (spec du 2026-12-16) : il n'inclut pas le numéro fourni, dont l'abonnement payé à part doit
         // continuer. L'arrêter couperait un numéro que plus rien ne paie.
-        if (a.formule === 'pro') await deps.pro.surPassageEnPro(issue.tenantId, { arreterLeNumeroSeul: !essai });
+        // L'essai sans carte de l'espace s'arrête là : la formule est payée (rejouable, sans effet hors essai).
+        await deps.pro.terminerEssaiSansCarte(issue.tenantId);
+        // 🔴 La facture payée part avec le passage (2026-12-17) : un numéro payé pendant l'essai sans carte a sa remise sur
+        // elle ; sans la facture, le passage ajouterait l'avoir au prorata, et le numéro serait remboursé deux fois.
+        if (a.formule === 'pro') await deps.pro.surPassageEnPro(issue.tenantId, { arreterLeNumeroSeul: !essai, ...(factureId ? { factureId } : {}) });
       } else if (issue.etat === 'doublon') {
         await deps.pro.alerter(`${a.formule === 'solo' ? 'Solo' : 'Pro'} en double : ${a.abonnementId} pour l'espace ${a.tenantId}, qui a déjà un abonnement d'offre vivant. À annuler et rembourser chez Stripe.`);
       }
@@ -488,7 +499,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         formule: lu.data.metadata.formule ?? 'pro',
         periodeFin: null,
         ...(jours === null ? {} : { essaiFinProvisoire: new Date(maintenant() + jours * 86_400_000) }),
-      }, estEssai(lu.data.metadata));
+      }, estEssai(lu.data.metadata), lu.data.invoice ? idDe(lu.data.invoice) : undefined);
       return ACQUITTE;
     }
 
@@ -645,7 +656,11 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
     if (paye) {
       deps.pro.invalider(paye.tenantId);
       // La facture payée : la remise de l'essai doit y figurer pour que le numéro s'arrête sans avoir (lot 3).
-      if (estEssai(meta.data) && payeeNonNulle) await deps.pro.surPassageEnPro(paye.tenantId, { arreterLeNumeroSeul: true, factureId: lu.data.id });
+      // 🔴 Seulement pour un Pro (2026-12-17, l'essai du Solo) : le Solo n'inclut pas le numéro fourni, dont l'abonnement payé
+      // à part doit continuer ; l'arrêter couperait un numéro que plus rien ne paie.
+      if (estEssai(meta.data) && payeeNonNulle && paye.formule === 'pro') {
+        await deps.pro.surPassageEnPro(paye.tenantId, { arreterLeNumeroSeul: true, factureId: lu.data.id });
+      }
     } else {
       // 🟡 La facture à 0 € qui ouvre un essai couvre l'essai : sa fin, provisoire comme celle de la session (jaune 3).
       const ouvreUnEssai = estEssai(meta.data) && !payeeNonNulle;
@@ -656,7 +671,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         formule: meta.data.formule ?? 'pro',
         periodeFin: finFacture,
         ...(ouvreUnEssai && finFacture !== null ? { essaiFinProvisoire: finFacture } : {}),
-      }, ouvreUnEssai);
+      }, ouvreUnEssai, lu.data.id);
     }
     // La conversion dite au client (lot C du Crédit WhatsApp) : une facture de période payée, jamais la facture à 0 € qui
     // ouvre un essai ni le prorata d'un siège. Après l'enregistrement : la conversion relit l'état des cartes (la règle de

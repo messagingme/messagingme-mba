@@ -24,6 +24,7 @@ const personne: UserAuthStore = { findIdentity: async (): Promise<EmailIdentity 
 function monter(o: {
   ouvrir?: OffrePaiementRouteDeps['ouvrir']; portail?: OffrePaiementRouteDeps['portail']; proVivant?: boolean; sieges?: OffrePaiementRouteDeps['sieges'];
   packsContacts?: OffrePaiementRouteDeps['packsContacts']; resiliation?: OffrePaiementRouteDeps['resiliation']; demarrerPro?: OffrePaiementRouteDeps['demarrerPro'];
+  essaiPris?: boolean;
 } = {}) {
   const cap = {
     ouvertures: [] as Array<{ tenantId: string; periodicite: PeriodicitePro; payeur: string }>, portails: [] as string[],
@@ -32,6 +33,7 @@ function monter(o: {
     packs: [] as Array<{ tenantId: string; depuis: number; cible: number; payeur: string }>,
     resiliations: [] as Array<{ tenantId: string; resilier: boolean; payeur: string }>, factures: [] as Array<{ tenantId: string; payeur: string }>,
     demarrages: [] as Array<{ tenantId: string; payeur: string }>,
+    essais: [] as Array<{ tenantId: string; formule: string }>,
     journal: [] as Array<{ tenant: string; userId: string | null; action: string; detail: unknown }>,
   };
   const server = buildServer({
@@ -53,12 +55,43 @@ function monter(o: {
       factures: async (tenantId, payeur) => { cap.factures.push({ tenantId, payeur }); return { ok: true, valeur: { factures: [], plusSurStripe: false } }; },
       tarif: async () => ({ ok: true, valeur: { proHtCentimes: 3900, siegeHtCentimes: 1200, remise: true } }),
       demarrerPro: o.demarrerPro ?? (async (tenantId, payeur) => { cap.demarrages.push({ tenantId, payeur }); return { ok: true, valeur: { essaiFini: true, paye: true } }; }),
+      essai: async (tenantId, formule) => {
+        cap.essais.push({ tenantId, formule });
+        return formule === 'solo' && o.essaiPris ? { ok: false, statut: 409, erreur: 'déjà pris', details: { code: 'essai_deja_pris' } }
+          : { ok: true, valeur: { formule, finLe: '2026-12-31T12:00:00.000Z', nouveau: true } };
+      },
     },
   });
   return { server, cap };
 }
 const poster = (server: ReturnType<typeof buildServer>, url: string, jeton: string, payload?: unknown) =>
   server.inject({ method: 'POST', url, headers: { authorization: `Bearer ${jeton}`, 'content-type': 'application/json' }, payload: JSON.stringify(payload ?? {}) });
+
+describe('POST /tenants/:tenantId/offre/essai (2026-12-17)', () => {
+  it('🔴 l’essai d’une formule, sans Stripe : sa fin, et la ligne du journal', async () => {
+    const { server, cap } = monter();
+    const r = await poster(server, '/tenants/t1/offre/essai', admin, { formule: 'pro' });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ formule: 'pro', finLe: '2026-12-31T12:00:00.000Z', nouveau: true });
+    expect(cap.essais).toEqual([{ tenantId: 't1', formule: 'pro' }]);
+    expect(cap.journal).toEqual([expect.objectContaining({ tenant: 't1', userId: 'u1', action: 'offre.essai_ouvert', detail: { formule: 'pro', finLe: '2026-12-31T12:00:00.000Z' } })]);
+    expect(cap.ouvertures).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 un membre non administrateur : 403 ; un corps qui porte une durée ou une formule inconnue : 400 ; un refus : son code, rien au journal', async () => {
+    const { server, cap } = monter({ essaiPris: true });
+    expect((await poster(server, '/tenants/t1/offre/essai', agent, { formule: 'pro' })).statusCode).toBe(403);
+    for (const payload of [{}, { formule: 'business' }, { formule: 'pro', jours: 90 }]) {
+      expect((await poster(server, '/tenants/t1/offre/essai', admin, payload)).statusCode).toBe(400);
+    }
+    const r = await poster(server, '/tenants/t1/offre/essai', admin, { formule: 'solo' });
+    expect(r.statusCode).toBe(409);
+    expect(r.json()).toMatchObject({ code: 'essai_deja_pris' });
+    expect(cap.journal).toEqual([]);
+    await server.close();
+  });
+});
 
 describe('POST /tenants/:tenantId/offre/paiement', () => {
   it('🔴 chaque périodicité ouvre son paiement, payé par l’utilisateur de la session', async () => {
@@ -69,6 +102,14 @@ describe('POST /tenants/:tenantId/offre/paiement', () => {
       expect(r.json()).toEqual({ url: `https://checkout.stripe.com/c/pay/${periodicite}`, portail: false });
     }
     expect(cap.ouvertures).toEqual([{ tenantId: 't1', periodicite: 'mois', payeur: 'u1' }, { tenantId: 't1', periodicite: 'an', payeur: 'u1' }]);
+    await server.close();
+  });
+
+  it('🔴 2026-12-17 : le paiement qui ouvre l’essai sans carte (une console d’avant) le dit au journal, pas « paiement ouvert »', async () => {
+    const { server, cap } = monter({ ouvrir: async () => ({ ok: true, valeur: { url: 'https://console.test/offre?pro=recu', portail: false, essai: { finLe: '2026-12-31T12:00:00.000Z' } } }) });
+    const r = await poster(server, '/tenants/t1/offre/paiement', admin, { periodicite: 'mois' });
+    expect(r.json()).toEqual({ url: 'https://console.test/offre?pro=recu', portail: false, essai: { finLe: '2026-12-31T12:00:00.000Z' } });
+    expect(cap.journal.map((j) => j.action)).toEqual(['offre.essai_ouvert']);
     await server.close();
   });
 

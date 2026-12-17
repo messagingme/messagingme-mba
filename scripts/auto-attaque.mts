@@ -359,6 +359,7 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
       finPrevueChezStripe: async () => undefined,
       // Le numéro inclus (B2b) : aucun Pro, rien à arrêter ni à recréer.
       vivant: async () => false, surPassageEnPro: async () => undefined, surFinDuPro: async () => undefined,
+      terminerEssaiSansCarte: async () => undefined,
       // Le Solo (lot 1b) : aucun prix ne se reconnaît, aucune descente ne crée rien.
       formuleDuPrix: () => null, creerSoloApresDescente: async () => undefined, formuleDe: async () => null,
     },

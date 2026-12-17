@@ -263,6 +263,8 @@ export const PRIX_FORMULE_HT_CENTIMES: Readonly<Record<FormulePayee, Readonly<{ 
  * Pro). Le Pro est ouvert pendant l'essai ; à sa fin sans paiement, l'espace revient en Free comme à la fin d'un Pro.
  */
 export const ESSAI_PRO_JOURS = 14;
+/** L'essai gratuit du Solo (Julien, 2026-12-17) : une semaine. Un seul essai par espace, Solo ou Pro (`ouvrirEssai`, `src/offres/essai.ts``). */
+export const ESSAI_SOLO_JOURS = 7;
 
 /**
  * Le prix HT d'un siège du Pro, un utilisateur de plus que les 3 inclus (spec offres v2, livraison 7), en centimes : 15 € par

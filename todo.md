@@ -10,6 +10,29 @@
 - Une page fermée APRÈS la fin chez Meta, quand le code arrive quand même, alerte pour rien : borné à une alerte par
   demi-heure et par espace.
 
+## 🟡 L'essai sans carte, lot A : ce que la relecture a laissé (2026-12-17, son point principal corrigé dans le lot)
+
+Corrigé dans le lot : la route de l'essai ignorait la filière application (`refusFiliereApplication`, test vu dans les deux sens).
+
+- **La ligne de crédit prise pendant un essai Pro reste facturée après le retour en Free** : le worker n'a ni Stripe ni
+  la fin de droit de l'option (`finDeDroitOption` vit dans l'API), il ne fait que prévenir (alerte par espace, à résilier
+  à la main). À trancher par Julien : l'accepter, ou faire résilier par l'API (un balayage qui a Stripe, avec sa marque
+  pour ne pas alerter en boucle). À prendre AVANT d'annoncer la ligne de crédit aux espaces en essai.
+- Un numéro né pendant l'essai Pro, puis un Pro payé longtemps après la fin de l'essai : la remise de 3,50 € s'applique
+  encore (`payePendantLEssaiSansCarte` ne borne pas la date du paiement) et le numéro part sans avoir. Borner si ce
+  n'est pas voulu.
+- La remise reste dans la session si le numéro est résilié entre l'ouverture de la session et le paiement.
+- `reclamerUneFin` et `reclamerUnRappel` marquent AVANT d'envoyer : un `emettre` ou un `offreDe` qui échoue perd l'e-mail
+  (l'échec du balayage alerte, rien ne le rejoue).
+- Un webhook de paiement en retard de plusieurs minutes sur la fin de l'essai : l'e-mail « retour en Free » part à un
+  client qui vient de payer.
+- Course étroite : un essai posé entre le test `deja_abonne` et `demarrer`, juste après l'enregistrement d'un abonnement ;
+  il ne s'activerait qu'à la fin de l'abonnement.
+- Un second appel au paiement par une console d'avant (double clic sur « Essayer Pro ») ouvre une session Stripe : voulu
+  (l'essai court, le client peut payer), mais surprenant sur cette console. Disparaît avec le lot B.
+- Plus de carte comme frein : tout espace Free neuf a droit à un essai. À suivre dans les alertes « Nouvel essai ».
+- `/ops` (`activation.pg.ts`) ne montre pas l'essai sans carte : un espace en essai y paraît Pro ou Solo sans abonnement.
+
 ## Le tunnel du numéro : les jaunes de la relecture du suivi du lot 1 (2026-12-17)
 
 - Une réponse cliquée dans l'arbre APRÈS l'attribution du numéro fourni efface la carte du numéro (`repondreA`,

@@ -3,7 +3,7 @@ import { ajoutSchema, drapeauSchema, patchSchema } from '../../src/http/agent-to
 import {
   corpsAttestation, corpsBranchement, corpsPause, corpsEtiquettes, corpsImport, corpsLigne, corpsRattrapage, corpsReglage, corpsSegments, corpsSynchroEtiquettes,
 } from '../../src/http/shopify';
-import { corpsPacksSchema, corpsResiliationSchema, corpsRendreSchema, corpsSchema, corpsSiegesSchema } from '../../src/http/offre-paiement';
+import { corpsPacksSchema, corpsResiliationSchema, corpsRendreSchema, corpsEssaiSchema, corpsSchema, corpsSiegesSchema } from '../../src/http/offre-paiement';
 import { corpsQuiRepond, corpsRepondeur } from '../../src/http/agents';
 import { corpsAffectation, corpsEnvoiFichier, corpsEnvoiModele, corpsLancementScenario, corpsReponse, corpsTranscription } from '../../src/http/inbox';
 import { CORPS_OPTION, CORPS_PLACES } from '../../src/http/credit-whatsapp';
@@ -308,6 +308,8 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // L'offre et ses paiements
   'POST /credit/paiement': { schema: saisieDePaiement },
   'POST /offre/paiement': { schema: corpsSchema },
+  // L'essai sans carte (2026-12-17) : `subscribe_pro` l'ouvre de lui-même, sous le même nom de formule que le paiement.
+  'POST /offre/essai': { schema: corpsEssaiSchema },
   'PUT /offre/numero': { schema: corpsRendreSchema },
   'POST /credit-whatsapp/option': {
     schema: CORPS_OPTION,

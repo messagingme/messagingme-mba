@@ -13,12 +13,20 @@
 import { DROITS, GRACE_RETOUR_BASE_JOURS, type Offre } from '../offres/offres';
 
 /**
+ * La fin de l'essai sans carte de l'espace `t` (migration 0363, 2026-12-17), une fois PASSÉE : elle date son retour en Free
+ * comme la fin d'un abonnement. Un essai n'a pas de ligne dans `abonnements_offre` : sans elle, l'espace qui sort de son
+ * essai serait « en Free depuis sa création », et purgé sans grâce. Un essai qui court ne date rien : la sous-requête
+ * sans ligne rend `null`, que `greatest` ignore.
+ */
+export const FIN_ESSAI_SQL = '(select t.essai_fin_le where t.essai_fin_le <= now())';
+
+/**
  * Depuis quand l'espace `t` (alias de `tenants`) est en Base, en SQL : sa création, la fin de son dernier Pro, ou sa
  * sortie de l'Entreprise (migration 0221) ou du Business (0257), la plus récente. `greatest` ignore les `null`. Un seul
  * texte, lu par la purge et par l'écran de synthèse (`src/stats/conversation-stats.pg.ts`) : les deux disent la même durée.
  * 🔴 Une sortie oubliée ici fait purger sans grâce l'espace qui descend par elle (rouge 1 de la relecture du sous-lot A).
  */
-export const BASE_DEPUIS_SQL = `greatest(t.created_at, t.entreprise_quittee_le, t.business_quitte_le,
+export const BASE_DEPUIS_SQL = `greatest(t.created_at, t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL},
   (select max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id))`;
 
 /**
@@ -36,10 +44,10 @@ export const BASE_DEPUIS_SQL = `greatest(t.created_at, t.entreprise_quittee_le, 
  */
 export const descenteDepuisSql = (offre: string): string => `case ${offre}
       when 'base' then ${BASE_DEPUIS_SQL}
-      when 'pro' then greatest(t.entreprise_quittee_le, t.business_quitte_le,
+      when 'pro' then greatest(t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL},
         (select max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id))
       when 'business' then t.entreprise_quittee_le
-      when 'solo' then greatest(t.entreprise_quittee_le, t.business_quitte_le,
+      when 'solo' then greatest(t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL},
         (select max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id))
     end`;
 

@@ -331,6 +331,61 @@ export const CATALOGUE = [
     },
   },
   {
+    cle: 'essai_rappel',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Essai gratuit : la fin dans deux jours',
+    quand: 'L’essai gratuit sans carte (Solo 7 jours, Pro 14 jours) se termine dans moins de 48 heures, sans formule payée.',
+    variables: {
+      formule: { description: 'La formule essayée : Solo ou Pro', forme: 'texte', exemple: 'Pro' },
+      date_fin_essai: { description: 'Le jour et l’heure où l’essai se termine', forme: 'date_heure', exemple: '2026-12-31T12:00:00.000Z' },
+      lien_offre: { description: 'La page Offre de la console', forme: 'lien', exemple: 'https://console.messagingme.app/offre' },
+    },
+    textes: {
+      fr: {
+        sujet: 'Votre essai de la formule {{formule}} se termine le {{date_fin_essai}}',
+        corps: 'Bonjour,\n\nL’essai gratuit de la formule {{formule}} de l’espace {{espace}} se termine le {{date_fin_essai}}.\n\n'
+          + 'Pour garder la formule {{formule}}, payez-la depuis la page « Offre » de la console, ou demandez-le à Claude. Sinon, '
+          + 'votre espace repassera en formule Free à cette date : rien n’est effacé, et payer la formule rouvre tout.',
+        bouton: { libelle: 'Payer la formule {{formule}}', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'Your {{formule}} plan trial ends on {{date_fin_essai}}',
+        corps: 'Hello,\n\nThe free {{formule}} plan trial of the {{espace}} workspace ends on {{date_fin_essai}}.\n\n'
+          + 'To keep the {{formule}} plan, pay for it from the “Plan” page of the console, or ask Claude. Otherwise, your '
+          + 'workspace goes back to the Free plan on that date: nothing is erased, and paying for the plan reopens everything.',
+        bouton: { libelle: 'Pay for the {{formule}} plan', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  {
+    cle: 'essai_fini',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Essai gratuit terminé : retour en Free',
+    quand: 'L’essai gratuit sans carte s’est terminé sans formule payée : l’espace est revenu en formule Free.',
+    variables: {
+      formule: { description: 'La formule essayée : Solo ou Pro', forme: 'texte', exemple: 'Pro' },
+      lien_offre: { description: 'La page Offre de la console', forme: 'lien', exemple: 'https://console.messagingme.app/offre' },
+    },
+    textes: {
+      fr: {
+        sujet: 'Votre essai de la formule {{formule}} est terminé',
+        corps: 'Bonjour,\n\nL’essai gratuit de la formule {{formule}} de l’espace {{espace}} est terminé : votre espace est '
+          + 'revenu en formule Free. Rien n’est effacé.\n\nPour retrouver la formule {{formule}}, payez-la depuis la page '
+          + '« Offre » de la console, ou demandez-le à Claude : tout se rouvre tout de suite.',
+        bouton: { libelle: 'Payer la formule {{formule}}', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'Your {{formule}} plan trial has ended',
+        corps: 'Hello,\n\nThe free {{formule}} plan trial of the {{espace}} workspace has ended: your workspace is back '
+          + 'on the Free plan. Nothing is erased.\n\nTo get the {{formule}} plan back, pay for it from the “Plan” page of '
+          + 'the console, or ask Claude: everything reopens right away.',
+        bouton: { libelle: 'Pay for the {{formule}} plan', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  {
     cle: 'pro_suite_numero',
     categorie: 'service',
     aide: LIGNES_AIDE.offre,

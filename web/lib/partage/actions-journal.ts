@@ -228,6 +228,7 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'offre.packs_contacts': ['Packs de contacts changés', 'Contact packs changed'],
   'offre.resiliation': ['Résiliation de la formule Pro posée ou annulée', 'Pro plan cancellation set or withdrawn'],
   'offre.pro_demarre': ['Formule Pro démarrée avant la fin de l’essai', 'Pro plan started before the end of the trial'],
+  'offre.essai_ouvert': ['Essai gratuit ouvert, sans carte', 'Free trial started, no card'],
   'offre.numero_rendu': ['Retour du numéro à la fin de la formule Pro réglé', 'Number return at the end of the Pro plan set'],
   'credit.paiement_ouvert': ['Achat de crédit IA ouvert chez Stripe', 'AI credit purchase opened at Stripe'],
 } as const satisfies Record<string, readonly [string, string]>;

@@ -19,7 +19,7 @@ import { makeJournal, type AuditSink } from '../audit/journal';
  */
 export interface OffrePaiementRouteDeps {
   /** `ouvrirPro` (`src/stripe/pro.ts`) : un espace déjà Pro reçoit l'adresse du portail (`portail: true`). */
-  ouvrir(tenantId: string, periodicite: PeriodicitePro, payeur: string, formule: FormulePayee): Promise<Issue<{ url: string; portail: boolean }>>;
+  ouvrir(tenantId: string, periodicite: PeriodicitePro, payeur: string, formule: FormulePayee): Promise<Issue<{ url: string; portail: boolean; essai?: { finLe: string } }>>;
   /** `ouvrirPortailPro` : carte, factures, périodicité, résiliation. */
   portail(tenantId: string, payeur: string): Promise<Issue<{ url: string }>>;
   /**
@@ -52,6 +52,11 @@ export interface OffrePaiementRouteDeps {
   /** Le tarif réel du Pro vivant, lu sur son abonnement chez Stripe (`tarifDuPro`) : le prix de l'abonné, pas la grille. */
   tarif(tenantId: string, payeur: string): Promise<Issue<TarifPro>>;
   /**
+   * L'essai gratuit sans carte (`ouvrirEssai`, `src/offres/essai.ts`, 2026-12-17) : la formule tout de suite, sans Stripe,
+   * une fois par espace ; le même essai en cours se rend tel quel.
+   */
+  essai(tenantId: string, formule: FormulePayee): Promise<Issue<{ formule: FormulePayee; finLe: string; nouveau: boolean }>>;
+  /**
    * Le journal d'audit (lot J2) : chaque geste d'écriture de cette page, au clic, après son succès. Ce que Stripe confirme
    * ensuite arrive par le webhook, sans personne derrière, et vit dans les tables d'abonnement.
    */
@@ -73,6 +78,8 @@ export const corpsSiegesSchema = z.object({ depuis: z.number().int().min(0).max(
 export const corpsPacksSchema = z.object({ depuis: z.number().int().min(0).max(1000), cible: z.number().int().min(0).max(1000) })
   .strict()
   .refine((c) => Math.abs(c.cible - c.depuis) === 1);
+/** L'essai : la formule, rien d'autre (ni durée ni date : elles viennent du serveur). */
+export const corpsEssaiSchema = z.object({ formule: z.enum(['pro', 'solo']) }).strict();
 /** Rendre le numéro : un booléen, rien d'autre. */
 export const corpsRendreSchema = z.object({ rendre: z.boolean() }).strict();
 /** Résilier ou annuler la résiliation : un booléen, rien d'autre (ni date, ni abonnement : c'est celui de l'espace). */
@@ -90,7 +97,23 @@ export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementR
     const r = await deps.ouvrir(tenant, lu.data.periodicite, req.auth?.userId ?? '', lu.data.formule);
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     // Un espace déjà Pro reçoit le portail à la place : la ligne dit lequel des deux s'est ouvert.
-    await journal(tenant, req, r.valeur.portail ? 'offre.portail_ouvert' : 'offre.paiement_ouvert', espace(tenant), { periodicite: lu.data.periodicite, formule: lu.data.formule });
+    // L'essai sans carte ouvert à la place du paiement (2026-12-17, une console d'avant) : la ligne dit ce qui s'est passé.
+    if (r.valeur.essai) await journal(tenant, req, 'offre.essai_ouvert', espace(tenant), { formule: lu.data.formule, finLe: r.valeur.essai.finLe });
+    else await journal(tenant, req, r.valeur.portail ? 'offre.portail_ouvert' : 'offre.paiement_ouvert', espace(tenant), { periodicite: lu.data.periodicite, formule: lu.data.formule });
+    return reply.code(200).send(r.valeur);
+  });
+
+  /**
+   * L'essai gratuit sans carte (2026-12-17) : un administrateur, sous la garde seule (une écriture en base, rien chez
+   * Stripe). 409 `essai_deja_pris`, `deja_abonne` ou `offre_manuelle`.
+   */
+  app.post('/tenants/:tenantId/offre/essai', { preHandler: garde }, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const lu = corpsEssaiSchema.safeParse(req.body ?? {});
+    if (!lu.success) return reply.code(400).send({ error: 'formule requise : pro ou solo' });
+    const r = await deps.essai(tenant, lu.data.formule);
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    await journal(tenant, req, 'offre.essai_ouvert', espace(tenant), { formule: r.valeur.formule, finLe: r.valeur.finLe });
     return reply.code(200).send(r.valeur);
   });
 

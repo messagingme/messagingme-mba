@@ -42,6 +42,8 @@ function monter(o: {
     credits: 0,
     /** Les passages en Pro : l'espace, et si l'abonnement du numéro seul s'arrête (pas pendant un essai, spec offres v2). */
     passages: [] as Array<{ tenantId: string; arreter: boolean }>,
+    /** Les essais sans carte terminés par une formule payée (2026-12-17). */
+    essaisTermines: [] as string[],
     /** La facture payée transmise au passage en Pro (lot 3) : la remise de l'essai doit y figurer. */
     facturesDuPassage: [] as string[],
     finsDuPro: [] as FinDuPro[],
@@ -74,7 +76,7 @@ function monter(o: {
       enregistrer: async (a) => { if (o.panne !== undefined) throw o.panne; cap.enregistres.push(a); const neuf = !connus.has(a.abonnementId); connus.add(a.abonnementId); return o.issue ?? { etat: 'enregistre', tenantId: T1, nouveau: neuf }; },
       majStatut: async (abonnementId, statut, periodeFin, finEchouee = null) => {
         cap.statuts.push({ abonnementId, statut, periodeFin, finEchouee });
-        return connus.has(abonnementId) ? ligne(abonnementId, { statut }) : null;
+        return connus.has(abonnementId) ? ligne(abonnementId, { statut, formule: o.formule ?? 'pro' }) : null;
       },
       modifier: async (abonnementId, m) => {
         cap.modifs.push({ abonnementId, ...m });
@@ -98,6 +100,7 @@ function monter(o: {
         if (p.factureId) cap.facturesDuPassage.push(p.factureId);
       },
       surFinDuPro: async (f) => { cap.finsDuPro.push(f); },
+      terminerEssaiSansCarte: async (t) => { cap.essaisTermines.push(t); },
       vivant: async () => false,
       siegesChezStripe: async (abonnementId) => {
         cap.relus.push(abonnementId);
@@ -307,6 +310,19 @@ describe('le numéro inclus dans le Pro (lot 6, B2b)', () => {
     expect(cap.passages).toEqual([{ tenantId: T1, arreter: true }, { tenantId: T1, arreter: true }]);
   });
 
+  it('🔴 2026-12-17 : la session payée transmet SA facture au passage en Pro (la remise du numéro s’y lit) et termine l’essai sans carte', async () => {
+    const { srv, cap } = monter();
+    await envoyer(srv, evenement(sessionPro({ invoice: 'in_session' }), 'checkout.session.completed'));
+    expect(cap.passages).toEqual([{ tenantId: T1, arreter: true }]);
+    expect(cap.facturesDuPassage).toEqual(['in_session']);
+    expect(cap.essaisTermines).toEqual([T1]);
+    // Le Solo aussi termine l'essai, sans passage en Pro.
+    const solo = monter({ formule: 'solo' });
+    await envoyer(solo.srv, evenement(sessionPro({ invoice: 'in_solo', metadata: { ...META, formule: 'solo' } }), 'checkout.session.completed'));
+    expect(solo.cap.passages).toEqual([]);
+    expect(solo.cap.essaisTermines).toEqual([T1]);
+  });
+
   it('🔴 la fin du Pro transmet la raison, la date, le choix de rendre, le client et la carte du Pro', async () => {
     const { srv, cap } = monter({ connus: ['sub_pro'], rendre: true });
     await envoyer(srv, evenement(abonnementPro({
@@ -412,6 +428,16 @@ describe('l’essai de 14 jours du Pro', () => {
     expect(cap.passages).toEqual([{ tenantId: T1, arreter: true }]);
     // Lot 3 : la facture payée part avec le passage, pour y lire la remise de l'essai.
     expect(cap.facturesDuPassage).toEqual(['in_pro_2']);
+  });
+
+  it('🔴 la fin de l’essai d’un SOLO (2026-12-17) n’arrête jamais le numéro seul : le Solo n’inclut pas le numéro', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'], formule: 'solo' });
+    const essai = { type: 'subscription_details', subscription_details: { subscription: 'sub_pro', metadata: { ...META_ESSAI, formule: 'solo' } } };
+    await envoyer(srv, evenement(facturePro({ id: 'in_solo_2', amount_paid: 1500, parent: essai }), 'invoice.paid'));
+    // Payé : le statut suit, mais aucun passage en Pro, donc l'abonnement du numéro seul continue.
+    expect(cap.statuts).toEqual([expect.objectContaining({ abonnementId: 'sub_pro', statut: 'actif' })]);
+    expect(cap.passages).toEqual([]);
+    expect(cap.facturesDuPassage).toEqual([]);
   });
 
   it('🔴 la conversion de nos publicités (pixel, lot 2) : un paiement réel seulement, jamais 0 € ni le prorata d’un siège', async () => {

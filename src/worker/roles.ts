@@ -122,6 +122,8 @@ export const TACHES_PAR_ROLE: Record<string, Appartenance> = {
   'hubspot-rattrapage': 'analyse',
   // Tout le reste : le produit, ses reprises, ses purges, son exploitation.
   'abonnements-numero': 'principal',
+  // L'essai sans carte (2026-12-17) : ses e-mails de rappel et de fin, à côté des abonnements.
+  'essais-sans-carte': 'principal',
   // La reprise des numéros fournis qui n'ont jamais servi (plan du 2026-11-18), à côté des abonnements du numéro.
   'numeros-inutilises': 'principal',
   // L'intégration Calendly (plan 2026-12-04-integration-calendly.md) : la surveillance des abonnements et le rattrapage.
