@@ -27,7 +27,7 @@ export function boutonDuOui(v: VueMiseEnLigne) {
       : {}),
     consigne: `Écris ce lien EN ENTIER à la personne, seul sur sa ligne, en texte simple : ${lien} . Elle seule peut `
       + `accepter : un administrateur de l’espace, connecté à la console, clique sur « ${v.libelle} » (24 heures pour le `
-      + 'faire). Rien ne part avant. Une fois cliqué, get_go_live (son go_live_id) rend le résultat ; pour une campagne ou '
-      + 'une suppression de contacts, launch_campaign ou delete_contacts le prennent aussi.',
+      + 'faire). Rien ne part avant. Une fois cliqué, get_go_live (son go_live_id) rend le résultat ; pour une campagne, '
+      + 'launch_campaign le prend aussi.',
   };
 }

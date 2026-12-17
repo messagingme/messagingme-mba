@@ -2548,7 +2548,8 @@ async function main(): Promise<void> {
   /**
    * La suppression de contacts en masse depuis Claude (2026-10-26) et son oui (lot 1 du CSM virtuel, B8) : la sélection du
    * magasin, et l'effacement de la purge de la console (la MÊME limite du jour, levée au-delà de la limite de contacts, le
-   * MÊME retrait chez l'agent de Meta). Le MCP prépare par la sélection ; le clic du oui efface par l'effacement.
+   * MÊME retrait chez l'agent de Meta). Le MCP efface lui-même par l'effacement (2026-12-17) ; le clic d'un oui de
+   * suppression proposé avant cette date l'emprunte aussi.
    */
   const depsSuppression: DepsEnvoisAuOui['suppression'] = {
     selection: (tenant, cible, limite) => contactStore.selectionAEffacer(tenant, cible, limite),
@@ -5082,8 +5083,8 @@ async function main(): Promise<void> {
         // Les campagnes depuis l'assistant (2026-10-20) : le câblage de la route des campagnes, la lecture des modèles de
         // `POST /v1/sends` (catégorie lue chez Meta, numéro de l'espace) et les codes de confirmation (migration 0245).
         campagnes: { route: depsCampagnes, modeles: depsEnvois, confirmations: new PgConfirmations(pool) },
-        // La suppression de contacts en masse depuis l'assistant (2026-10-26) : la sélection, que le clic du oui relit et
-        // efface (B8, `misesEnLigne`). Le MÊME objet que le oui.
+        // La suppression de contacts en masse depuis l'assistant (2026-10-26) : la sélection et l'effacement, que l'outil
+        // emploie lui-même depuis le 2026-12-17. Le MÊME objet que le oui.
         suppression: depsSuppression,
         // Les champs depuis l'assistant (2026-10-20) : le MÊME référentiel que l'écran et `/v1/fields`, et le champ de base
         // créé à la volée comme l'action en masse de la console.

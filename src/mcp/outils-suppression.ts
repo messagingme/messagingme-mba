@@ -1,14 +1,13 @@
 import { FICHES_DE_L_APERCU, MAX_FICHES_PAR_SUPPRESSION, ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { DepsMcp, OutilMcp, ProprieteEntree } from './outils';
-import { RefusOutil, limiteEntiere, valeurOuRefus } from './saisie';
+import { RefusOutil, limiteEntiere } from './saisie';
 import { CHAMPS_CIBLE_FILTRES, CHAMPS_CIBLE_IDENTIFIANTS, MAX_IDENTIFIANTS_CIBLE, lireCibleMcp } from './cible';
-import { ecriture, LOURDE, personneRequise, plafondCouteux, signataire } from './outils-agent';
+import { ecriture, LOURDE, plafondCouteux, signataire } from './outils-agent';
 import type { BulkTarget, FicheASupprimer } from '../crm/contact-store.pg';
 import { DROITS, type Fonction } from '../offres/offres';
 import { numeroMasque } from '../emails-produit/alertes';
-import { estUuid } from '../http/scope';
-import { lireVue, proposer, reprendre } from '../mise-en-ligne/mise-en-ligne';
-import { boutonDuOui } from './outils-mise-en-ligne';
+import { effacerContacts, type DepsEffacement } from '../crm/effacement';
+import { LimiteOffreError, corpsRefusLimite } from '../offres/refus';
 import { LISTES } from './ecran';
 
 /**
@@ -23,14 +22,13 @@ import { LISTES } from './ecran';
  * actifs. `inactive_days` est donc une clé inconnue, refusée comme les autres. L'inactivité reviendra quand la fiche
  * gardera sa propre date de dernier message (`todo.md`).
  *
- * Sur le motif des campagnes, et au oui depuis B8 (lot 1 du CSM virtuel, décisions de Julien du 2026-11-26 : le code de
- * confirmation a disparu) : `prepare_contacts_deletion` montre le compte et un échantillon, et rend le bouton du oui ;
- * rien n'est effacé avant le clic d'un admin dans la console, qui relit les fiches et refuse si elles ont changé, puis
- * efface par `effacerContacts` (`src/mise-en-ligne/envois.ts`), l'effacement de la purge de la console et de
- * `DELETE /v1/contacts/{id}` : la même limite du jour (levée tant que l'espace dépasse sa limite de contacts,
- * `QuotaSuppressions`), la même purge, le même retrait chez l'agent de Meta, la même ligne d'audit. `delete_contacts`
- * rend ce que le clic a fait, et reprend un effacement coupé. La page du oui est ouverte à la Free : c'est elle qui en a
- * besoin (`MODULES_OUVERTS_AU_FREE`).
+ * 🔴 CLAUDE SUPPRIME LUI-MÊME (décision de Julien du 2026-12-17) : le oui de B8 (un clic dans la console) est retiré,
+ * il renvoyait vers la console un client Free qui n'en a pas. `prepare_contacts_deletion` montre le compte et un
+ * échantillon sans rien effacer ; `delete_contacts` reçoit la MÊME sélection et efface par `effacerContacts`, l'effacement
+ * de la purge de la console et de `DELETE /v1/contacts/{id}` : la même limite du jour (levée tant que l'espace dépasse sa
+ * limite de contacts, `QuotaSuppressions`), la même purge, le même retrait chez l'agent de Meta, une ligne d'audit
+ * `contact.purged` par fiche, signée de la personne du jeton. Les oui de suppression déjà proposés restent cliquables
+ * dans la console jusqu'à leur expiration (`src/mise-en-ligne/envois.ts`).
  *
  * 🔴 Une personne nommée (`exigePersonne`, un jeton OAuth d'administrateur, jamais une clé d'API) : une clé branchée sur un
  * agent qui lit des messages de clients ne doit pas pouvoir effacer l'espace sur l'injection d'un message. Ouverts à
@@ -45,6 +43,8 @@ const SUPPRESSIONS_DU_JOUR = DROITS.base.limites.suppressionsJour ?? 0;
 export interface DepsSuppressionMcp {
   /** Les fiches vivantes d'une sélection, DANS l'espace, les plus anciennes d'abord (`PgContactStore.selectionAEffacer`). */
   selection(tenantId: string, cible: BulkTarget, limite: number): Promise<FicheASupprimer[]>;
+  /** L'effacement de la purge de la console (`effacerContacts`), les MÊMES objets. */
+  effacement: DepsEffacement;
 }
 
 /** Les critères d'une sélection : ceux de la cible d'une campagne, sans l'analyse ni les conversations, et `oldest`. */
@@ -122,19 +122,15 @@ export const OUTILS_SUPPRESSION: OutilMcp[] = [
     ...ficheOutilMcp('prepare_contacts_deletion'),
     fonction: null,
     description:
-      'Prepares the deletion of a selection of contacts WITHOUT deleting anything. Returns how many contacts the '
-      + `selection holds, ${FICHES_DE_L_APERCU} of them at most (name, masked number, creation date), and go_live, the `
-      + 'button of its yes: the link of the console page where an administrator of the workspace clicks its delete '
-      + 'button, which says how many contacts. NOTHING IS DELETED BEFORE THAT CLICK, which Claude cannot give: show the '
-      + 'summary, then give the link. '
-      + 'After the click, delete_contacts with go_live_id returns what was deleted. The selection: tags (all or any), '
-      + 'marketing consent or a list of contact_ids, narrowed or not by oldest (the oldest contacts of the selection, by '
-      + `creation date). At least one criterion is required, and a selection of more than ${MAX_FICHES_PAR_SUPPRESSION} `
-      + 'contacts is refused: oldest narrows it. A deleted contact is never counted. Deleting is irreversible: the click '
-      + `deletes exactly the contacts shown, and is refused if they changed since. ${PLAFOND_DU_JOUR} ${LOURDE}`,
-    // Rien n'est effacé ni ne part chez un tiers ; chaque appel prépare un nouveau oui : pas idempotente. Destructrice pour
-    // la règle du répertoire de Claude (une écriture du scope `mcp:write`, voir `AnnotationsMcp`), comme `prepare_campaign`.
-    annotations: ecriture('Prepare a contact deletion', false, false),
+      'Shows what a deletion of contacts would remove, WITHOUT deleting anything: how many contacts the selection '
+      + `holds and ${FICHES_DE_L_APERCU} of them at most (name, masked number, creation date). Show it to the person, then `
+      + 'call delete_contacts with the same selection once they agree. The selection: tags (all or any), marketing '
+      + 'consent or a list of contact_ids, narrowed or not by oldest (the oldest contacts of the selection, by creation '
+      + `date). At least one criterion is required, and a selection of more than ${MAX_FICHES_PAR_SUPPRESSION} contacts is `
+      + `refused: oldest narrows it. A deleted contact is never counted. ${PLAFOND_DU_JOUR} ${LOURDE}`,
+    // Rien n'est effacé ni ne part chez un tiers. Gardée au scope `mcp:write` et au nom d'une personne, comme l'effacement
+    // qu'elle précède : la règle du répertoire de Claude fait d'une écriture un geste destructeur (`AnnotationsMcp`).
+    annotations: ecriture('Preview a contact deletion', true, false),
     entree: { type: 'object', properties: { ...CHAMPS_DE_SELECTION }, additionalProperties: false },
     ecran: () => LISTES.contacts,
     async executer(deps, tenantId, args, personne) {
@@ -144,18 +140,14 @@ export const OUTILS_SUPPRESSION: OutilMcp[] = [
       await plafondCouteux(deps, tenantId);
       const fiches = await resoudreSelection(deps, tenantId, selection);
       if (fiches.length === 0) throw new RefusOutil('aucun contact de cet espace ne correspond à cette sélection : rien à supprimer', 'conflict');
-      // 🔴 Le oui (B8) : les identifiants des fiches montrées sont gardés (jamais leur nom ni leur numéro), et le clic les relit.
-      const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, personneRequise(personne), [{ type: 'suppression', contacts: fiches.map((f) => f.id) }]));
       return {
         count: fiches.length,
         // Les plus anciennes d'abord, comme la sélection : un numéro masqué, jamais entier (plan).
         sample: fiches.slice(0, FICHES_DE_L_APERCU).map((f) => ({
           name: f.profileName, phone: numeroMasque(f.phoneE164 ?? f.bsuid ?? ''), created_at: f.createdAt,
         })),
-        go_live: boutonDuOui(oui),
         a_savoir: 'Rien n’a été supprimé. La suppression est définitive : chaque fiche part avec ses conversations, ses messages '
-          + 'et son analyse. Montre l’échantillon à la personne, puis le lien : un administrateur clique « '
-          + `${oui.libelle} » dans la console. Après le clic, delete_contacts avec go_live_id rend ce qui a été supprimé.`,
+          + 'et son analyse. Montre l’échantillon à la personne ; si elle confirme, delete_contacts avec la même sélection supprime.',
       };
     },
   },
@@ -163,52 +155,43 @@ export const OUTILS_SUPPRESSION: OutilMcp[] = [
     ...ficheOutilMcp('delete_contacts'),
     fonction: null,
     description:
-      'Returns what the click of an administrator did with a deletion prepared by prepare_contacts_deletion: the '
-      + 'go_live_id of its summary. Nothing is deleted without that click in the console, which Claude cannot give. '
-      + 'Clicked: how many contacts, conversations and messages were deleted (each contact erased with its conversations, '
-      + 'messages and analysis, as by the deletion of the console; a contact who replied STOP stays unsubscribed if they '
-      + 'come back). A click cut short by an outage resumes here, with the contacts that remain. Not clicked yet: refused, '
-      + `the link waits for the click (24 hours after the preparation). ${PLAFOND_DU_JOUR} ${LOURDE}`,
-    // Le même identifiant rend le même résultat, et une reprise n'efface que ce qui reste : idempotente. Monde ouvert : la
-    // purge retire aussi les contacts de la liste de l'agent de Meta, chez Meta (comme `control_conversation`).
-    annotations: ecriture('Delete contacts', true, true),
-    entree: {
-      type: 'object',
-      properties: {
-        go_live_id: { type: 'string', format: 'uuid', description: 'The go_live_id of the summary returned by prepare_contacts_deletion.' },
-      },
-      required: ['go_live_id'],
-      additionalProperties: false,
-    },
+      'Deletes a selection of contacts, for good: each contact is erased with its conversations, messages and analysis, as '
+      + 'by the deletion of the console, and a contact who replied STOP stays unsubscribed if they come back. Irreversible: '
+      + 'call prepare_contacts_deletion first with the same selection, show its summary, and delete only once the person '
+      + 'agrees. The selection: tags (all or any), marketing consent or a list of contact_ids (exact), narrowed or not by '
+      + 'oldest. At least one criterion is required, and a selection of more than '
+      + `${MAX_FICHES_PAR_SUPPRESSION} contacts is refused: oldest narrows it. Returns how many contacts, conversations and `
+      + `messages were deleted. ${PLAFOND_DU_JOUR} ${LOURDE}`,
+    // Un second appel efface ce que la sélection désigne ALORS : pas idempotente. Monde ouvert : la purge retire aussi les
+    // contacts de la liste de l'agent de Meta, chez Meta (comme `control_conversation`).
+    annotations: ecriture('Delete contacts', false, true),
+    entree: { type: 'object', properties: { ...CHAMPS_DE_SELECTION }, additionalProperties: false },
     ecran: () => LISTES.contacts,
     async executer(deps, tenantId, args, personne) {
-      signataire(personne);
-      // 🔴 Une clé de sélection n'est jamais ignorée : la sélection est celle que le bouton a montrée, rien d'autre.
-      const inconnues = Object.keys(args).filter((k) => k !== 'go_live_id');
-      if (inconnues.length > 0) {
-        throw new RefusOutil(`paramètre inconnu : ${inconnues.join(', ')} (delete_contacts ne prend que go_live_id : la sélection est celle du bouton)`, 'invalid_args');
+      const userId = signataire(personne);
+      const selection = lireSelection(args);
+      await plafondCouteux(deps, tenantId);
+      const fiches = await resoudreSelection(deps, tenantId, selection);
+      if (fiches.length === 0) throw new RefusOutil('aucun contact de cet espace ne correspond à cette sélection : rien à supprimer', 'conflict');
+      const ids = fiches.map((f) => f.id);
+      // L'effacement partagé : la limite du jour d'abord, tout ou rien (levée au-delà de la limite de contacts), puis la purge.
+      const e = await effacerContacts(deps.suppression.effacement, tenantId, ids);
+      if (!e.ok) {
+        const c = corpsRefusLimite(new LimiteOffreError(tenantId, 'suppressionsJour', e.max));
+        throw new RefusOutil(c.error, 'plan_limit', { cause: c.code, action: c.upgradeUrl });
       }
-      const goLiveId = args.go_live_id;
-      if (!estUuid(goLiveId)) throw new RefusOutil('paramètre « go_live_id » : identifiant mal formé', 'invalid_args');
-      // La nature du oui AVANT toute reprise : sinon un autre oui, accepté et coupé, serait exécuté puis refusé.
-      const lu = valeurOuRefus(await lireVue(deps.misesEnLigne, tenantId, goLiveId));
-      if (lu.actions.length !== 1 || lu.actions[0]?.type !== 'suppression') {
-        throw new RefusOutil('ce oui ne porte pas sur une suppression de contacts', 'conflict');
+      // L'audit de la purge de la console, une ligne par fiche, au mieux : un journal en panne ne défait pas l'effacement.
+      for (const id of ids) {
+        try {
+          await deps.journal(tenantId, { userId, email: null }, 'contact.purged', { kind: 'contact', id }, { lot: ids.length, via: 'mcp', effacement: e.bilan.effacement });
+        } catch (err) {
+          // eslint-disable-next-line no-console
+          console.error('audit ignoré:', err);
+        }
       }
-      let v = lu;
-      if (lu.etat === 'proposee' || lu.etat === 'expiree' || lu.etat === 'interrompue') {
-        // Le plafond des opérations coûteuses de la purge de la console : seule une reprise coupée efface encore.
-        if (lu.etat === 'interrompue') await plafondCouteux(deps, tenantId);
-        // 🔴 Jamais sans le clic : `reprendre` refuse une mise en ligne que personne n'a acceptée, et n'accepte jamais.
-        v = valeurOuRefus(await reprendre(deps.misesEnLigne, tenantId, goLiveId));
-      }
-      const action = v.actions[0]!;
-      const r = action.resultat;
-      if (r === null) return { status: v.etat === 'en_cours' ? 'in_progress' : 'interrupted', go_live_id: v.id };
-      if (!r.ok) throw new RefusOutil(r.message, r.code === 'plan_limit_reached' ? 'plan_limit' : 'conflict', { cause: r.code });
-      // Impossible : une action de suppression ne rend que ce résultat. Une panne, jamais un refus ordinaire.
-      if (r.etat !== 'supprimes') throw new Error(`delete_contacts : résultat inattendu « ${r.etat} » pour une suppression`);
-      return { deleted: r.contacts, conversations: r.conversations, messages: r.messages };
+      // Le retrait chez l'agent de Meta part en fond, suivi (`effacerContacts`) : il ne retient pas la réponse.
+      e.retirerChezMeta();
+      return { deleted: e.bilan.purges, conversations: e.bilan.conversations, messages: e.bilan.messages };
     },
   },
 ];

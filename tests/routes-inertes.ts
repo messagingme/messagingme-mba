@@ -1967,11 +1967,20 @@ export const mcpInboxInertes: Pick<DepsMcp, 'marquesConversation' | 'ouvrirConve
 
 /**
  * La suppression de contacts en masse (2026-10-26), pour les montages qui n'en parlent pas : la sélection ne désigne
- * personne. L'effacement, lui, passe par le clic du oui (B8, `envoisAuOuiInertes`). Ses outils ont leur fichier,
+ * personne, donc rien n'est jamais effacé : un effacement appelé quand même lève. Ses outils ont leur fichier,
  * `tests/mcp-suppression.test.ts`.
  */
+const effacementInerte = (): never => { throw new Error('effacement inattendu : la sélection inerte ne désigne personne'); };
 export const mcpSuppressionInerte: Pick<DepsMcp, 'suppression'> = {
-  suppression: { selection: async () => [] },
+  suppression: {
+    selection: async () => [],
+    effacement: {
+      contacts: { purgeMany: effacementInerte },
+      suppressionsDuJour: { consommer: effacementInerte },
+      listeDeLAgent: { oublierChezMeta: effacementInerte },
+      enVol: { suivre: effacementInerte },
+    },
+  },
 };
 
 /**

@@ -1145,11 +1145,10 @@ describe('serveur MCP : cohérence du catalogue', () => {
       delete_media: [true, true, false],
       delete_widget: [true, false, false],
       replay_failed_deliveries: [true, false, true],
-      // La suppression en masse (2026-10-26) : l'aperçu n'efface rien et prépare un nouveau oui à chaque appel ; le clic
-      // efface (B8), l'outil rend toujours le même bilan et une reprise n'efface que ce qui reste ; la purge retire les
-      // contacts de la liste de l'agent de Meta, chez Meta.
-      prepare_contacts_deletion: [true, false, false],
-      delete_contacts: [true, true, true],
+      // La suppression en masse (2026-10-26) : l'aperçu n'efface rien ; l'outil efface lui-même (2026-12-17), et un second
+      // appel efface ce que la sélection désigne alors ; la purge retire les contacts de la liste de l'agent de Meta, chez Meta.
+      prepare_contacts_deletion: [true, true, false],
+      delete_contacts: [true, false, true],
       // Les champs (2026-10-20) : un champ de plus à chaque appel ; poser la même valeur ne change rien.
       create_field: [true, false, false],
       set_contact_field: [true, true, false],

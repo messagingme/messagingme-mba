@@ -7521,11 +7521,11 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   que Claude le retrouve pour le débloquer.
 - **La suppression de contacts en masse** (`prepare_contacts_deletion`, `delete_contacts`, 2026-10-26, toutes les
   offres) : une Free n'avait que la suppression par l'API, une fiche à la fois et dix par jour. Une sélection (étiquettes,
-  consentement, une liste de contacts, les plus anciens), un aperçu qui n'efface rien (le nombre, dix fiches, le lien
-  du oui), puis, sur le clic d'un administrateur dans la console, l'effacement de la console : fiches, conversations,
-  messages et analyses, journalisé au nom de l'administrateur qui a cliqué. Une sélection sans critère, ou de plus de 1 000 contacts, est refusée,
-  comme un critère que l'outil ne connaît pas (l'inactivité, par exemple, voir « Offres ») ; si l'une des fiches montrées
-  a été effacée depuis l'aperçu, rien n'est supprimé, et une fiche entrée dans la sélection depuis n'est pas touchée. L'aperçu et l'effacement comptent dans les opérations lourdes ;
+  consentement, une liste de contacts, les plus anciens), un aperçu qui n'efface rien (le nombre, dix fiches), puis,
+  sur l'accord de la personne, Claude efface lui-même la même sélection (depuis le 2026-12-17, plus de clic dans la
+  console) : l'effacement de la console, fiches, conversations, messages et analyses, journalisé au nom de la personne
+  connectée. Une sélection sans critère, ou de plus de 1 000 contacts, est refusée, comme un critère que l'outil ne
+  connaît pas (l'inactivité, par exemple, voir « Offres »). L'aperçu et l'effacement comptent dans les opérations lourdes ;
   l'effacement, dans la limite du jour de la Free, levée tant que l'espace dépasse sa limite de contacts (voir « Offres »).
 - **Les freins d'une campagne** (`control_campaign`, offre Pro) : mettre en pause une campagne qui envoie, déprogrammer
   une campagne programmée, ou préparer la reprise d'une campagne en pause : un récapitulatif des destinataires

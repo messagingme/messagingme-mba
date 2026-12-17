@@ -17,7 +17,7 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * d'API, une application autorisée et ce qu'elle a créé ; rien ne les rattrape), et le consentement de contacts posé en
  * masse (B10, livraison 7g-4 : un désabonnement en masse ne se lève plus en masse), et la suppression d'un scénario fait
  * dans la console (B10, livraison 7g-6 : ses parcours en cours s'arrêtent). Ils sont préparés par LEURS outils
- * (`prepare_campaign`, `control_campaign`, `prepare_contacts_deletion`, `set_contacts_consent`, `send_template_to_contact`,
+ * (`prepare_campaign`, `control_campaign`, `set_contacts_consent`, `send_template_to_contact`,
  * `send_scenario_to_contact`, `set_optout_push`, `erase_conversation_messages`, `delete_agent`,
  * `retry_campaign_recipient`, `change_plan_quantity`, `set_pro_cancellation`, `start_pro_now`, `revoke_api_key`,
  * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`, `set_number_link`,

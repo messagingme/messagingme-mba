@@ -626,7 +626,7 @@ export async function accepter(deps: DepsMisesEnLigne, tenant: string, id: strin
 }
 
 /**
- * 🔴 LA REPRISE PAR L'IDENTIFIANT DU OUI (B8 : `launch_campaign`, `delete_contacts`). Elle n'accepte JAMAIS : une mise en
+ * 🔴 LA REPRISE PAR L'IDENTIFIANT DU OUI (B8 : `launch_campaign`). Elle n'accepte JAMAIS : une mise en
  * ligne que personne n'a cliquée est refusée, et seul le clic de la console accepte (`accepter`). Acceptée et coupée,
  * elle reprend l'exécution après le dernier résultat écrit, comme un nouveau clic ; faite ou échouée, elle rend le
  * résultat sans rien refaire ; en cours, elle rend l'état.

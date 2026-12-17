@@ -1390,7 +1390,7 @@ de son verrou (`BAIL_PUBLICATION_MS`), et s'arrête quand il est perdu. La publi
 données de la fiche qu'il emporte ; chaque e-mail, sa boîte, son modèle, ses destinataires ; ce que le scénario écrit
 lui-même dans un champ qu'ils lisent ; un appel, une boîte ou un modèle supprimés), et ce qu'elle nomme entre dans
 l'empreinte relue au clic : un appel, une boîte ou un modèle changés entre la page et le clic rendent le clic `modifiee`. `reprendre`, que
-`launch_campaign` et `delete_contacts` appellent, reprend une exécution acceptée et coupée, et n'accepte JAMAIS : seule
+`launch_campaign` appelle, reprend une exécution acceptée et coupée, et n'accepte JAMAIS : seule
 la route de la console accepte. Le câblage passe au oui les MÊMES objets que la console (`depsCampagnes`,
 `depsSuppression`, `depsEnvois`, `src/index.ts`). Les réponses dans une conversation ouverte (`reply_in_open_window`,
 `send_message`) partent directement, hors du oui (décision de Julien du 2026-11-26). Un envoi à une personne :
@@ -9768,10 +9768,10 @@ Ajouté par le lot 4 de l'API publique :
    (le cas d'usage ne l'appelle qu'après avoir écrit les étiquettes, et avale son rejet). Les bornes du nom et des champs
    vidés sont celles du cas d'usage, exportées (`LONGUEUR_MAX_NOM_FICHE`, `CHAMPS_A_RETIRER_MAX`), refusées au-delà par
    l'outil au lieu d'être coupées.
-63. 🔴 **Une suppression de contacts en masse depuis l'assistant n'efface que les fiches montrées** (2026-10-26,
+63. 🔴 **Une suppression de contacts en masse depuis l'assistant : Claude efface lui-même la sélection** (2026-10-26,
    `src/mcp/outils-suppression.ts`, plan `docs/superpowers/plans/2026-10-26-free-au-dela-de-100-contacts.md`). Deux
    outils ouverts à toutes les offres, au nom d'une personne : `prepare_contacts_deletion` (rien n'est écrit) rend le
-   compte, dix fiches au plus et un code ; `delete_contacts` reprend la MÊME sélection et ce code. La sélection est la
+   compte et dix fiches au plus ; `delete_contacts` reçoit la MÊME sélection et efface. La sélection est la
    cible des campagnes (`lireCibleMcp`, donc `parseBulkTarget`) sans l'analyse ni les conversations, plus `oldest` ;
    🔴 une clé inconnue est REFUSÉE, jamais ignorée (un critère jeté élargirait ce qu'on efface), une sélection sans
    critère ou de plus de `MAX_FICHES_PAR_SUPPRESSION` fiches aussi (jamais tronquée), et une borne hors de son
@@ -9782,14 +9782,13 @@ Ajouté par le lot 4 de l'API publique :
    dernier message gardée sur la fiche (`todo.md`). La sélection se résout par `PgContactStore.selectionAEffacer` : le
    sélecteur de l'action en masse (espace, fiches vivantes) et un ordre TOTAL (`created_at`, puis `id`), sans quoi
    l'aperçu et l'effacement désigneraient d'autres fiches à date égale. Les deux outils comptent dans le plafond des
-   opérations coûteuses, comme `prepare_campaign` et la purge de la console. Aucun code
-   depuis B8 : `prepare_contacts_deletion` prépare un oui (action `suppression`) qui garde les SEULS identifiants des
-   fiches montrées, jamais leur nom ni leur numéro ; le clic d'un admin les relit, refuse si l'une a été effacée depuis
-   (empreinte), puis efface ces fiches-là et elles seules (une fiche entrée dans la sélection depuis l'aperçu n'est pas
-   touchée). `delete_contacts` prend l'identifiant du oui, rend le bilan du clic et reprend un effacement coupé avec les
-   fiches qui restent ; la page du oui est ouverte à la Free (`MODULES_OUVERTS_AU_FREE`). L'effacement est
-   `effacerContacts` sur les MÊMES objets que la console (limite du jour, purge, retrait chez l'agent de Meta), et chaque
-   fiche laisse sa ligne `contact.purged` (`{ lot, via: 'mise_en_ligne' }`), signée de l'admin qui a cliqué. Le plafond
+   opérations coûteuses, comme `prepare_campaign` et la purge de la console. 🔴 Plus de clic dans la console depuis le
+   2026-12-17 (décision de Julien : il renvoyait vers la console un client Free qui n'en a pas) : `delete_contacts`
+   efface par `effacerContacts` sur les MÊMES objets que la console (limite du jour, purge, retrait chez l'agent de
+   Meta), et chaque fiche laisse sa ligne `contact.purged` (`{ lot, via: 'mcp' }`), signée de la personne du jeton
+   OAuth. Ce qui tient lieu de garde : la personne nommée (jamais une clé d'API), la limite du jour de la Free et du
+   Solo, le plafond de mille par appel et la demande d'autorisation du client de Claude (`destructiveHint`). Les oui de
+   suppression déjà proposés restent exécutables par leur clic jusqu'à leur expiration (action `suppression`). Le plafond
    par appel est de mille fiches : la purge est une transaction et l'audit écrit une ligne par fiche, des durées non
    mesurées derrière le proxy.
 48. **Les webhooks sortants gérés par une clé (`/v1/webhooks`, lot 13, domaine 4) n'ont aucune logique propre** :
