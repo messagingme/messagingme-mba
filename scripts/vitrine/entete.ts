@@ -49,7 +49,7 @@ const PIEDS: Record<LangueVitrine, string> = { fr: gabarit('pied.fr.html'), en: 
 /** Le drapeau du Brésil, dessiné dans le lien (les pages françaises et anglaises n'ont pas son symbole). */
 export const DRAPEAU_BR = '<svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FFDF00"/><circle cx="10" cy="7" r="3.1" fill="#002776"/></svg>';
 const lienPortugais = (adresse: string): string =>
-  `<a class="langue" href="${adresse}" hreflang="pt-BR" lang="pt-BR" title="Versão em português">${DRAPEAU_BR}<span class="masque">Versão em português desta página</span></a>`;
+  `<li><a class="langue" href="${adresse}" hreflang="pt-BR" lang="pt-BR">${DRAPEAU_BR}Português</a></li>`;
 
 /**
  * L'en-tête d'une page : `adresse` est la sienne (`/buildwithyourai/`), `jumelle` celle de sa page dans l'autre langue
@@ -69,11 +69,11 @@ export function enteteVitrine(langue: LangueVitrine, adresse: string, jumelle: s
     .replace('{{integrations-burger}}', () => integrations('              '));
   const { portugaise } = autres;
   if (langue !== 'pt' && portugaise) {
-    entete = entete.replace(/(<div class="langues[^"]*" role="group"[^>]*>[\s\S]*?)(\n(\s*)<\/div>)/g,
-      (_, groupe: string, fin: string, retrait: string) => `${groupe}\n${retrait}  ${lienPortugais(portugaise)}${fin}`);
+    entete = entete.replace(/(<ul class="langues-liste"[^>]*>[\s\S]*?)(\n(\s*)<\/ul>)/g,
+      (_, liste: string, fin: string, retrait: string) => `${liste}\n${retrait}  ${lienPortugais(portugaise)}${fin}`);
   }
   return ouvrirGroupesActifs(entete
-    // Le logo et le drapeau ne sont jamais « la page actuelle », même quand ils y mènent.
+    // Le logo et les langues de la planète ne sont jamais « la page actuelle », même quand ils y mènent.
     .replace(/<a ([^>]*?)href="([^"]+)"/g, (tout: string, attributs: string, href: string) =>
       href === adresse && !/class="(marque|langue)"/.test(attributs) ? `${tout} aria-current="page"` : tout));
 }

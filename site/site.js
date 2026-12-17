@@ -9,7 +9,7 @@
   }
   // Le menu est un <details> : il s'ouvre et se ferme sans script, au clavier compris. Ceci le referme seulement
   // au clic hors du menu, et à Échap en rendant le focus à son bouton.
-  var menus = [].slice.call(document.querySelectorAll('details.menu, details.burger'));
+  var menus = [].slice.call(document.querySelectorAll('details.menu, details.burger, details.langues'));
   document.addEventListener('click', function (e) {
     var lien = e.target.closest && e.target.closest('a[href]');
     menus.forEach(function (m) { if (m.open && (!m.contains(e.target) || lien)) m.open = false; });
@@ -17,6 +17,23 @@
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     menus.forEach(function (m) { if (m.open) { m.open = false; m.querySelector('summary').focus(); } });
+  });
+  // La planète des langues (2026-12-17) : un <details> aussi, qui s'ouvre au clic et au clavier sans script. À la souris,
+  // elle s'ouvre au survol et se referme quand la souris quitte la planète ET sa liste : le pont invisible de la liste
+  // (site.css) couvre le vide entre les deux, la souris qui descend vers la liste ne la quitte donc jamais. Le clic qui
+  // suit un survol laisse la liste ouverte, comme les cascades.
+  document.querySelectorAll('details.langues').forEach(function (l) {
+    l.addEventListener('pointerenter', function (e) {
+      if (e.pointerType !== 'mouse' || l.open) return;
+      l.open = true; l.dataset.survol = '';
+    });
+    l.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse' && 'survol' in l.dataset) { l.open = false; delete l.dataset.survol; }
+    });
+    l.querySelector('summary').addEventListener('click', function (e) {
+      if (l.open && 'survol' in l.dataset) e.preventDefault();
+      delete l.dataset.survol;
+    });
   });
   // Les entrées en cascade (Solutions, Ressources) : une seule ouverte à la fois, même là où `details[name]` n'existe pas
   // (Safari avant 17.2). À la souris, une entrée s'ouvre aussi au survol, après un arrêt : 150 ms quand rien n'est
