@@ -129,6 +129,7 @@ function monter(o: {
     },
     numeroConnecte: async () => (o.connecte !== undefined ? { chiffres: o.connecte, aActiver: false } : null),
     fenetreSansRetour: async () => null,
+    erreurNumeroDeLApplication: async () => null,
     verrous,
     alertes: {
       reserveBasse: async (libres) => { cap.alertesReserve.push(libres); },

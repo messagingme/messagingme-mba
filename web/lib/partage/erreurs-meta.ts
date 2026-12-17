@@ -35,7 +35,56 @@ export const LIMITE_NUMEROS = {
   ],
 } as const;
 
+/**
+ * #3441072 : « Ce numéro est dans l'application WhatsApp Business, et ce partenaire ne peut pas encore relier ces
+ * numéros. » Meta le rend quand la fenêtre est ouverte SANS `featureType: whatsapp_business_app_onboarding`, c'est-à-dire
+ * sur le chemin API (`apporte`, `fourni`, la ligne de crédit), pour un numéro qui sert dans l'application. Nous relions
+ * ces numéros : c'est la coexistence, que la même fenêtre ouvre avec l'option. Vécu par l'espace 7jgxyw le 2026-12-17.
+ * #3441070 dit la même chose pour un numéro de WhatsApp ou de l'application : même sortie. Table d'erreurs de Meta,
+ * « Embedded Signup errors ».
+ */
+export const NUMERO_DE_L_APPLICATION = {
+  code: '3441072',
+  gardeLApplication: true,
+  titre: {
+    fr: 'Meta refuse ce numéro par ce chemin : il sert dans votre application WhatsApp Business (#3441072)',
+    en: 'Meta refuses this number on this path: it is used in your WhatsApp Business app (#3441072)',
+  },
+  cause: {
+    fr: 'La fenêtre a été ouverte pour un numéro qui ne sert dans aucune application WhatsApp. Le vôtre fonctionne dans l’application WhatsApp Business : il se relie en la gardant.',
+    en: 'The window was opened for a number used in no WhatsApp app. Yours works in the WhatsApp Business app: it connects by keeping the app.',
+  },
+  sorties: [
+    {
+      fr: 'Reprenez la connexion en choisissant de garder votre application WhatsApp Business : vous gardez l’application, vos contacts et vos conversations.',
+      en: 'Start the connection again and choose to keep your WhatsApp Business app: you keep the app, your contacts and your chats.',
+    },
+    {
+      fr: 'Ou, pour relier un autre numéro, qui ne sert dans aucune application WhatsApp, rouvrez la fenêtre et saisissez ce numéro-là.',
+      en: 'Or, to connect another number, used in no WhatsApp app, reopen the window and enter that number.',
+    },
+  ],
+} as const;
+
+/** Une aide d'erreur de la fenêtre : son code, son titre, sa cause et ses sorties ; `gardeLApplication` : la sortie est la coexistence. */
+export interface AideErreurMetaTexte {
+  code: string;
+  gardeLApplication?: boolean;
+  titre: { fr: string; en: string };
+  cause: { fr: string; en: string };
+  sorties: ReadonlyArray<{ fr: string; en: string }>;
+}
+
+const AIDES: Readonly<Record<string, AideErreurMetaTexte>> = {
+  [LIMITE_NUMEROS.code]: LIMITE_NUMEROS,
+  [NUMERO_DE_L_APPLICATION.code]: NUMERO_DE_L_APPLICATION,
+  '3441070': { ...NUMERO_DE_L_APPLICATION, code: '3441070', titre: {
+    fr: NUMERO_DE_L_APPLICATION.titre.fr.replace('#3441072', '#3441070'),
+    en: NUMERO_DE_L_APPLICATION.titre.en.replace('#3441072', '#3441070'),
+  } },
+};
+
 /** Le texte d'aide d'une erreur rendue par la fenêtre ; `null` : une erreur que nous ne savons pas expliquer. */
-export function aideErreurMeta(code: string | null | undefined): typeof LIMITE_NUMEROS | null {
-  return code === LIMITE_NUMEROS.code ? LIMITE_NUMEROS : null;
+export function aideErreurMeta(code: string | null | undefined): AideErreurMetaTexte | null {
+  return (code != null && Object.hasOwn(AIDES, code) ? AIDES[code] : undefined) ?? null;
 }

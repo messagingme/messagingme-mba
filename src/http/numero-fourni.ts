@@ -38,6 +38,8 @@ export interface NumeroFourniRouteDeps {
   numeroConnecte(tenantId: string): Promise<{ chiffres: string; aActiver: boolean; coexistence?: true; coupee?: true } | null>;
   /** La dernière fenêtre de Meta revenue sans retour, que l'état de la connexion transmet (`DepsEtatConnexion`). */
   fenetreSansRetour(tenantId: string): Promise<Date | null>;
+  /** La dernière fenêtre fermée sur un numéro de l'application (#3441072), que l'état de la connexion transmet. */
+  erreurNumeroDeLApplication(tenantId: string): Promise<Date | null>;
   /**
    * Un remplacement par heure et par espace : « En obtenir un autre » ne vide pas la réserve partagée. Relâché quand rien
    * n'a été remplacé (réserve vide).

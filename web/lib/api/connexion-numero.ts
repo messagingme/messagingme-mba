@@ -61,7 +61,8 @@ export function apiDeLaSession(tenantId: string): ApiConnexionNumero {
     config: () => getEsConfig(tenantId),
     completer: (input) => completeEmbeddedSignup(tenantId, input),
     signalerContactPerdu: () => request(`/tenants/${tenantId}/embedded-signup/contact-perdu`, { method: 'POST', body: '{}' }),
-    signalerEtape: (signal) => request(`/tenants/${tenantId}/embedded-signup/etape`, { method: 'POST', body: JSON.stringify(signal) }),
+    // `keepalive` : la page quittée fenêtre ouverte (`fenetre_quittee`) part au déchargement ; une étape pèse quelques octets.
+    signalerEtape: (signal) => request(`/tenants/${tenantId}/embedded-signup/etape`, { method: 'POST', body: JSON.stringify(signal), keepalive: true }),
     obtenir: () => obtenirNumeroFourni(tenantId),
     lire: () => lireNumeroFourni(tenantId),
     remplacer: () => remplacerNumeroFourni(tenantId),
@@ -117,7 +118,7 @@ export function apiDuLien(tenantId: string, jeton: string): ApiConnexionNumero {
     config: () => appel('/embedded-signup/config'),
     completer: (input) => poster('/embedded-signup/complete', input),
     signalerContactPerdu: () => poster('/embedded-signup/contact-perdu'),
-    signalerEtape: (signal) => poster('/embedded-signup/etape', signal),
+    signalerEtape: (signal) => appel('/embedded-signup/etape', { method: 'POST', body: JSON.stringify(signal), keepalive: true }),
     obtenir: () => poster('/numero-fourni'),
     lire: () => appel('/numero-fourni'),
     remplacer: () => poster('/numero-fourni/remplacer'),

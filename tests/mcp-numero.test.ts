@@ -118,6 +118,14 @@ function monter(etats: (t: number) => EtatConnexion, o: {
 }
 
 describe('start_whatsapp_connection', () => {
+  it('🔴 sa trace au journal dit le mode demandé, d’une liste fermée, jamais le numéro (7jgxyw, 2026-12-17)', () => {
+    const trace = outil('start_whatsapp_connection').detailTrace!;
+    expect(trace({ mode: 'coexistence' })).toEqual({ mode: 'coexistence' });
+    expect(trace({ mode: 'apporte', filiere: 'application', numero: '+33600000000' })).toEqual({ mode: 'apporte' });
+    expect(trace({ mode: '<script>' })).toEqual({ mode: 'inconnu' });
+    expect(trace({})).toEqual({ mode: 'inconnu' });
+  });
+
   it('rend un lien vers /brancher, le jeton APRÈS le #, signé pour cet espace, cette personne et ce mode', async () => {
     const { deps, debut } = monter(() => VIDE);
     const r = await outil('start_whatsapp_connection').executer(deps, 't1', { mode: 'fourni' }, PERSONNE) as Record<string, string>;
@@ -749,6 +757,30 @@ describe('watch_whatsapp_connection en coexistence', () => {
  * LA FENÊTRE DE META REVENUE SANS RETOUR (2026-12-15) : Claude, qui attend dans le terminal, le voit et dit à la personne
  * ce que la page affiche, au lieu d'attendre un quart d'heure en silence (Geral la veille, p1xel ce soir-là).
  */
+describe('watch_whatsapp_connection après un numéro de l’application refusé en API (#3441072, 2026-12-17)', () => {
+  const REFUS = '2026-12-17T00:05:44.000Z';
+  const attendre = (etat: EtatConnexion, args: Record<string, unknown> = {}) =>
+    outil('watch_whatsapp_connection').executer(monter(() => etat).deps, 't1', args, PERSONNE) as Promise<{
+      etat: Record<string, unknown>; suite: string; empreinte: string;
+    }>;
+
+  it('🔴 la suite fait relancer en coexistence, avant la reprise d’une fenêtre sans retour, et l’état porte l’heure du refus', async () => {
+    const r = await attendre({ ...VIDE, numeroDeLApplication: REFUS, fenetreSansRetour: REFUS }, { mode: 'apporte' });
+    expect(r.suite).toMatch(/start_whatsapp_connection avec mode coexistence/);
+    expect(r.suite).not.toContain(BOUTON_REPRENDRE);
+    expect(r.etat).toMatchObject({ connecte: false, numero_de_l_application_le: REFUS });
+  });
+
+  it('🔴 une attente déjà en coexistence n’est pas renvoyée en boucle vers un nouveau lien', async () => {
+    const r = await attendre({ ...VIDE, numeroDeLApplication: REFUS }, { mode: 'coexistence' });
+    expect(r.suite).not.toMatch(/mode coexistence/);
+  });
+
+  it('l’empreinte change avec le refus : l’attente se réveille', () => {
+    expect(empreinteEtat({ ...VIDE, numeroDeLApplication: REFUS })).not.toBe(empreinteEtat(VIDE));
+  });
+});
+
 describe('watch_whatsapp_connection après une fenêtre de Meta sans retour', () => {
   const ECHEC = '2026-12-15T18:19:28.000Z';
   const attendre = (etat: EtatConnexion, args: Record<string, unknown> = {}) =>

@@ -465,6 +465,13 @@ export interface OutilMcp {
    */
   ecran?(args: Record<string, unknown>, resultat: unknown): string;
   /**
+   * Ce que la trace `mcp.ecriture` garde des arguments, quand le parcours en a besoin pour se lire (le mode de
+   * `start_whatsapp_connection`, 2026-12-17 : sans lui, une fenêtre de Meta ouverte en API sur un numéro de l'application
+   * ne se distinguait pas d'une coexistence). 🔴 Seulement des valeurs d'une liste fermée, jamais une donnée de contact :
+   * le serveur ne garde par ailleurs aucun argument.
+   */
+  detailTrace?(args: Record<string, unknown>): Record<string, string>;
+  /**
    * Rend l'objet à sérialiser pour l'agent, ou lève `RefusOutil` pour un refus explicable. `personne` : qui signe
    * une écriture faite avec un jeton OAuth, `null` avec une clé. Seuls les outils qui écrivent au nom de quelqu'un
    * la déclarent.

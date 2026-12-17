@@ -497,6 +497,23 @@ const FENETRE_SANS_RETOUR = 'La fenêtre de Meta est revenue sans réponse à la
   + `même mode et écris-lui le lien neuf en entier. ${RAPPEL_ATTENTE}`;
 
 /**
+ * LA FENÊTRE A ÉTÉ OUVERTE SUR LE CHEMIN API POUR UN NUMÉRO DE L'APPLICATION (`EtatConnexion.numeroDeLApplication`,
+ * 2026-12-17) : Meta l'a fermée sur #3441072 (« ce partenaire ne relie pas encore les numéros de l'application »), ce qui
+ * est faux pour nous dès que la fenêtre est ouverte en coexistence. L'espace 7jgxyw a écrit au support, persuadé que
+ * Messaging Me n'était pas autorisé par Meta, parce que rien ne lui disait de changer de mode.
+ */
+const NUMERO_DE_L_APPLICATION = 'Meta a refusé le numéro (erreur 3441072) : il sert dans l’application WhatsApp Business, et la '
+  + 'fenêtre avait été ouverte pour un numéro qui ne sert dans aucune application. Rien n’est bloqué chez Meta : ce numéro se '
+  + 'relie en gardant l’application. Rappelle tout de suite start_whatsapp_connection avec mode coexistence, écris à la personne '
+  + 'le lien neuf en entier, et dis-lui qu’elle garde l’application, ses contacts et ses conversations ; dans la fenêtre de '
+  + 'Meta, elle saisit ce même numéro. Si elle veut au contraire relier un autre numéro, qui ne sert dans aucune application '
+  + 'WhatsApp, le mode apporte reste le bon, avec cet autre numéro. ' + RAPPEL_ATTENTE;
+
+/** Un refus sur un numéro de l'application que rien n'a suivi : pas de code arrivé APRÈS lui. */
+const numeroDeLApplicationEnSuspens = (e: EtatConnexion): boolean => e.numeroDeLApplication !== undefined
+  && !(e.code !== null && e.code.recuLe > e.numeroDeLApplication);
+
+/**
  * Un échec de la fenêtre que rien n'a suivi : pas de code arrivé APRÈS lui (un code reçu ensuite dit que la personne a
  * repris, et c'est lui qu'il faut lui écrire).
  */
@@ -514,6 +531,9 @@ const sansRetourEnSuspens = (e: EtatConnexion): boolean => e.fenetreSansRetour !
  */
 function suiteDe(e: EtatConnexion, filiere: FiliereNumero, mode?: string, paiement: PaiementDuNumero = 'carte'): string {
   // Avant tout le reste, coexistence comprise (p1xel, 2026-12-15) : l'état ne la dit que tant qu'aucun numéro n'est relié.
+  // Le refus d'un numéro de l'application en API (2026-12-17) passe avant : sa sortie est un autre mode, pas une reprise.
+  // Une attente déjà en coexistence l'a suivie : le refus d'avant (dit une heure) ne la renvoie pas en boucle au même lien.
+  if (mode !== 'coexistence' && numeroDeLApplicationEnSuspens(e)) return NUMERO_DE_L_APPLICATION;
   if (sansRetourEnSuspens(e)) return FENETRE_SANS_RETOUR;
   // Une coexistence coupée par Meta n'est pas un numéro connecté : en mode coexistence, on attend qu'elle soit refaite.
   if (mode === 'coexistence' && (e.connecte === null || e.application !== undefined || e.connecte.coupee === true)) return COEXISTENCE_EN_COURS;
@@ -607,6 +627,7 @@ function vueEtat(e: EtatConnexion): Record<string, unknown> {
     coexistence: e.connecte?.coexistence === true && e.connecte.coupee !== true,
     ...(e.connecte?.coupee === true ? { coexistence_coupee: true } : {}),
     ...(e.fenetreSansRetour !== undefined ? { fenetre_sans_retour_le: e.fenetreSansRetour } : {}),
+    ...(e.numeroDeLApplication !== undefined ? { numero_de_l_application_le: e.numeroDeLApplication } : {}),
   };
 }
 export function creerAccompagnementConnexionNumeroMcp(

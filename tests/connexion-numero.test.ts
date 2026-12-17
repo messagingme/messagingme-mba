@@ -21,7 +21,7 @@ const NUMERO = (numero: string): NumeroFourni => ({
 
 function etatDe(o: {
   attribue?: string; code?: { code: string; recuLe: Date }; connecte?: string; aActiver?: boolean; abonnement?: 'actif' | 'resilie'; pro?: boolean;
-  deja?: boolean; destination?: 'api' | 'application'; appelApplication?: boolean; essaiPro?: boolean; sansRetour?: Date;
+  deja?: boolean; destination?: 'api' | 'application'; appelApplication?: boolean; essaiPro?: boolean; sansRetour?: Date; deLApplication?: Date;
 }) {
   const lus: string[] = [];
   /** L'heure passée à la lecture du code « déjà capté » : celle de la destination retenue, ou null. */
@@ -54,6 +54,7 @@ function etatDe(o: {
     },
     application: aucunCompteApplication,
     fenetreSansRetour: async (t: string) => { lus.push(`sans_retour:${t}`); return o.sansRetour ?? null; },
+    erreurNumeroDeLApplication: async () => o.deLApplication ?? null,
   };
   return { deps, lus, depuisLus };
 }
@@ -80,6 +81,13 @@ describe('lireEtatConnexion', () => {
     expect(FENETRE_SANS_RETOUR_DITE_MS).toBe(DUREE_LIEN_NUMERO_MS);
     // Sans échec, la clé n'apparaît pas : l'état d'aujourd'hui est inchangé.
     expect(await lireEtatConnexion(etatDe({}).deps, 't1')).not.toHaveProperty('fenetreSansRetour');
+  });
+
+  it('🔴 le refus d’un numéro de l’application (#3441072) est dit tant qu’aucun numéro n’est relié (2026-12-17)', async () => {
+    const le = new Date('2026-12-17T00:05:44Z');
+    expect((await lireEtatConnexion(etatDe({ deLApplication: le }).deps, 't1')).numeroDeLApplication).toBe(le.toISOString());
+    expect((await lireEtatConnexion(etatDe({ deLApplication: le, connecte: '351939550555' }).deps, 't1')).numeroDeLApplication).toBeUndefined();
+    expect(await lireEtatConnexion(etatDe({}).deps, 't1')).not.toHaveProperty('numeroDeLApplication');
   });
 
   it('un espace sans rien : tout à null', async () => {
@@ -261,6 +269,7 @@ describe('GET /tenants/:tenantId/connexion-numero', () => {
       },
       numeroConnecte: async () => null,
       fenetreSansRetour: async () => null,
+      erreurNumeroDeLApplication: async () => null,
       verrous: { prendre: async () => null, relacher: async () => {} },
       alertes: { reserveBasse: async () => {}, numeroBloque: async () => {}, numeroRendu: async () => {}, finNonProgrammee: async () => {} },
       seuilReserve: 3,

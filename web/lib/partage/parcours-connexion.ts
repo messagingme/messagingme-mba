@@ -12,13 +12,15 @@
  * - `fenetre_ouverte` : le client a ouvert la fenêtre de Meta ; `reprise` après « Reprendre la connexion ».
  * - `fenetre_annulee` : Meta a annoncé la fermeture sans erreur ; `ecran`, celui où elle l'a été (`current_step`).
  * - `fenetre_erreur` : Meta a fermé sur une erreur qu'elle a nommée (`error_id`).
+ * - `fenetre_quittee` : la page s'est déchargée (`pagehide`) pendant qu'une fenêtre de Meta était ouverte, avant tout
+ *   retour : sans elle, une fenêtre abandonnée ne laissait aucune trace (yn00xf, 2026-12-17). Envoyée en `keepalive`.
  * La fenêtre revenue sans retour garde sa propre route (`/embedded-signup/contact-perdu`), qui alerte aussi Julien.
  */
 /**
  * ⚠️ Pas de « fenêtre bloquée » : `peutEtreBloquee` vaut vrai dès que la fenêtre reste ouverte cinq secondes, donc à
  * presque chaque connexion réussie (relecture du lot 2). Un bloqueur ne se mesure pas d'ici.
  */
-export const ETAPES_PAGE = ['page_ouverte', 'fenetre_ouverte', 'fenetre_annulee', 'fenetre_erreur'] as const;
+export const ETAPES_PAGE = ['page_ouverte', 'fenetre_ouverte', 'fenetre_annulee', 'fenetre_erreur', 'fenetre_quittee'] as const;
 export type EtapePage = (typeof ETAPES_PAGE)[number];
 
 /** Un écran de la fenêtre de Meta (`current_step`) : la forme de ses noms, rien d'autre ne passe. */
@@ -30,7 +32,8 @@ export type SignalEtape =
   | { etape: 'page_ouverte' }
   | { etape: 'fenetre_ouverte'; reprise: boolean; coexistence: boolean; parLaLigne: boolean }
   | { etape: 'fenetre_annulee'; ecran?: string }
-  | { etape: 'fenetre_erreur'; code: string };
+  | { etape: 'fenetre_erreur'; code: string }
+  | { etape: 'fenetre_quittee' };
 
 /**
  * Les outils de Claude qui font partie du parcours : leur trace est `mcp.ecriture`, l'outil en cible. L'attente
@@ -40,7 +43,8 @@ export const OUTILS_PARCOURS = ['start_whatsapp_connection', 'watch_whatsapp_con
 
 /** Les actions du journal qui composent le parcours. Un échec compte dans le bilan d'un espace. */
 export const ACTIONS_PARCOURS = [
-  'numero.page_ouverte', 'numero.fenetre_ouverte', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.contact_perdu',
+  'numero.page_ouverte', 'numero.fenetre_ouverte', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_quittee',
+  'numero.contact_perdu',
   'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte', 'numero.active',
 ] as const;
 export const ACTIONS_ECHEC = ['numero.fenetre_erreur', 'numero.contact_perdu', 'numero.connexion_echouee'] as const;

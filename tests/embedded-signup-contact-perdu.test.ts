@@ -4,7 +4,8 @@ import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import {
-  RETENUE_ALERTE_CONTACT_PERDU_MS, signalerContactPerdu, type EmbeddedSignupRouteDeps,
+  CONTACTS_PERDUS_AVANT_AIDE, RETENUE_ALERTE_CONTACT_PERDU_MS, envoyerAideConnexion, signalerContactPerdu,
+  type DepsAideConnexion, type EmbeddedSignupRouteDeps,
 } from '../src/http/embedded-signup';
 import type { IssueTelegram } from '../src/ops/telegram';
 import { metaInscriptionInerte, signupInerte } from './routes-inertes';
@@ -20,11 +21,12 @@ import { capturerJournal } from './journal';
 
 const T = 'aaaaaaaa-0000-4000-8000-000000000001';
 
-interface Cap { audits: Array<{ action: string; detail: unknown }>; alertes: string[] }
+interface Cap { audits: Array<{ action: string; detail: unknown }>; alertes: string[]; aides: string[] }
 
 function deps(issues: IssueTelegram[] = [], maintenant: () => number = Date.now) {
-  const cap: Cap = { audits: [], alertes: [] };
-  const d: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter'> = {
+  const cap: Cap = { audits: [], alertes: [], aides: [] };
+  const d: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus'> = {
+    aideApresContactsPerdus: async (t) => { cap.aides.push(t); },
     audit: async (_t, _acteur, action, _cible, detail) => { cap.audits.push({ action, detail }); },
     verrous: verrousEnMemoire(maintenant),
     alerter: async (texte) => { cap.alertes.push(texte); return issues.shift() ?? 'recue'; },
@@ -178,5 +180,50 @@ describe('POST /tenants/:tenantId/embedded-signup/etape (le parcours disséqué)
     expect((await poster(server, agent, { etape: 'page_ouverte' })).statusCode).toBe(403);
     expect((await poster(server, admin, { etape: 'page_ouverte' }, 'bbbbbbbb-0000-4000-8000-000000000002')).statusCode).toBe(403);
     expect(cap.audits).toEqual([]);
+  });
+});
+
+describe('envoyerAideConnexion : l’e-mail d’aide au client (lot C du 2026-12-17)', () => {
+  function aide(o: { n: number; relie?: boolean; panne?: boolean }) {
+    const emis: unknown[] = [];
+    const d: DepsAideConnexion = {
+      compter: async () => { if (o.panne) throw new Error('base indisponible'); return o.n; },
+      numeroRelie: async () => o.relie === true,
+      emettre: async (e) => { emis.push(e); return { destinataires: 1, reserves: 1 }; },
+      pages: { numero: 'https://console.exemple.test/connecter-whatsapp', support: 'https://console.exemple.test/support' },
+    };
+    return { d, emis };
+  }
+
+  it('🔴 rien au premier contact perdu ; au deuxième, un e-mail aux admins, d’une occasion unique par espace', async () => {
+    expect(CONTACTS_PERDUS_AVANT_AIDE).toBe(2);
+    const un = aide({ n: 1 });
+    await envoyerAideConnexion(un.d, T);
+    expect(un.emis).toEqual([]);
+    const deux = aide({ n: 2 });
+    await envoyerAideConnexion(deux.d, T);
+    expect(deux.emis).toEqual([{
+      cle: 'aide_connexion', tenantId: T, occasion: 'aide_connexion', a: 'admins',
+      valeurs: { lien_numero: 'https://console.exemple.test/connecter-whatsapp', lien_support: 'https://console.exemple.test/support' },
+    }]);
+  });
+
+  it('🔴 rien si un numéro est relié, et une panne ne lève pas', async () => {
+    const relie = aide({ n: 5, relie: true });
+    await envoyerAideConnexion(relie.d, T);
+    expect(relie.emis).toEqual([]);
+    const panne = aide({ n: 2, panne: true });
+    await expect(envoyerAideConnexion(panne.d, T)).resolves.toBeUndefined();
+    expect(panne.emis).toEqual([]);
+  });
+
+  it('🔴 signalerContactPerdu l’appelle à chaque signalement, APRÈS la trace, même quand l’alerte est retenue ; sa panne ne lève pas', async () => {
+    const { d, cap } = deps();
+    await signalerContactPerdu(d, T, console_);
+    await signalerContactPerdu(d, T, console_);
+    expect(cap.aides).toEqual([T, T]);
+    expect(cap.alertes).toHaveLength(1);
+    const enPanne = { ...d, aideApresContactsPerdus: async () => { throw new Error('file indisponible'); } };
+    await expect(signalerContactPerdu(enPanne, T, console_)).resolves.toBeUndefined();
   });
 });

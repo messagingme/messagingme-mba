@@ -32,12 +32,14 @@ describe('les étapes de la page', () => {
     expect(corpsEtape.safeParse({ etape: 'fenetre_annulee', ecran: 'PHONE_NUMBER_SETUP' }).success).toBe(true);
     expect(corpsEtape.safeParse({ etape: 'fenetre_annulee' }).success).toBe(true);
     expect(corpsEtape.safeParse({ etape: 'fenetre_erreur', code: '2388386' }).success).toBe(true);
+    expect(corpsEtape.safeParse({ etape: 'fenetre_quittee' }).success).toBe(true);
     for (const refus of [
       { etape: 'inconnue' }, {}, null, 'fenetre_bloquee',
       { etape: 'page_ouverte', telephone: '+33600000000' },
       { etape: 'fenetre_bloquee' },
       { etape: 'fenetre_annulee', ecran: 'écran libre' },
       { etape: 'fenetre_erreur', code: 'abc' },
+      { etape: 'fenetre_quittee', depuis: 12 },
       { etape: 'fenetre_ouverte', reprise: 'oui', coexistence: false, parLaLigne: false },
     ]) expect(corpsEtape.safeParse(refus).success, JSON.stringify(refus)).toBe(false);
   });

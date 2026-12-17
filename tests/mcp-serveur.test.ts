@@ -1985,6 +1985,20 @@ describe('serveur MCP : chaque écriture réussie laisse sa trace au journal d�
     await server.close();
   });
 
+  it('🔴 le détail qu’un outil déclare (`detailTrace`) entre dans la trace, sans écraser les marques du serveur', async () => {
+    const etiqueter = OUTILS.find((o) => o.nom === 'tag_conversation')!;
+    etiqueter.detailTrace = () => ({ mode: 'essai', par: 'usurpe', via: 'usurpe' });
+    try {
+      const { lignes, journal } = journalEnMemoire();
+      const { server } = app({ journal });
+      await server.inject({ method: 'POST', url: '/mcp', ...auth(CLE_TOUT), payload: appeler('tag_conversation', { conversation_id: 'cv1', tags: ['chaud'] }) });
+      expect(lignes[0]!.detail).toEqual({ mode: 'essai', via: 'mcp', par: 'cle_api', acces: 'k1', ecran: '/inbox?c=cv1' });
+      await server.close();
+    } finally {
+      delete etiqueter.detailTrace;
+    }
+  });
+
   it('🔴 une lecture, ou une écriture refusée, ne laisse rien', async () => {
     const { lignes, journal } = journalEnMemoire();
     const { server } = app({ journal });

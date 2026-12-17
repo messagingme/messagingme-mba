@@ -10,6 +10,7 @@ import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import { MESSAGE_COEXISTENCE_COUPEE } from '../meta/numero-delie';
 import type { Prise, VerrousCourts } from '../db/verrous-courts';
 import type { IssueTelegram } from '../ops/telegram';
+import type { EmetteurEmails } from '../emails-produit/emission';
 import type { BilanDeconnexion, IssueDeconnexion } from '../account/deconnexion-numero';
 import {
   activerNumero,
@@ -103,6 +104,42 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
    * (`signalerContactPerdu`). Ne lève pas ; rend l'issue, pour rendre la retenue d'une alerte que Telegram n'a pas reçue.
    */
   alerter(texte: string): Promise<IssueTelegram>;
+  /**
+   * L'e-mail d'aide au client après des fenêtres sans retour (`envoyerAideConnexion`, plan 2026-12-17, lot C), appelé à
+   * chaque contact perdu : c'est lui qui compte et décide. Au mieux : sa panne ne coûte que lui.
+   */
+  aideApresContactsPerdus(tenantId: string): Promise<void>;
+}
+
+/** Combien de fenêtres sans retour, dans la demi-heure de la retenue, avant l'e-mail d'aide au client. */
+export const CONTACTS_PERDUS_AVANT_AIDE = 2;
+
+export interface DepsAideConnexion {
+  /** Les `numero.contact_perdu` de l'espace depuis `RETENUE_ALERTE_CONTACT_PERDU_MS`, celui qui vient d'arriver compris. */
+  compter(tenantId: string): Promise<number>;
+  /** L'espace a-t-il un numéro relié ? Alors l'aide n'a plus d'objet. */
+  numeroRelie(tenantId: string): Promise<boolean>;
+  emettre: EmetteurEmails['emettre'];
+  pages: { numero: string; support: string };
+}
+
+/**
+ * L'AIDE AU CLIENT APRÈS DES FENÊTRES DE META SANS RETOUR (plan `2026-12-17-tunnel-fenetre-meta.md`, lot C) : Julien était
+ * seul prévenu ; le client, sur son téléphone, recommençait cinq fois (pvksg2, 2026-12-17). Au deuxième contact perdu de la
+ * demi-heure, sans numéro relié, l'e-mail `aide_connexion` part aux admins, une fois par espace : l'occasion est la
+ * réservation en base (`creerEmetteurEmails`), quel que soit le nombre de copies de l'API. Ne lève jamais.
+ */
+export async function envoyerAideConnexion(d: DepsAideConnexion, tenant: string): Promise<void> {
+  try {
+    if ((await d.compter(tenant)) < CONTACTS_PERDUS_AVANT_AIDE) return;
+    if (await d.numeroRelie(tenant)) return;
+    await d.emettre({
+      cle: 'aide_connexion', tenantId: tenant, occasion: 'aide_connexion', a: 'admins',
+      valeurs: { lien_numero: d.pages.numero, lien_support: d.pages.support },
+    });
+  } catch (err) {
+    journaliser('error', 'aide_connexion_impossible', { tenantId: tenant, err });
+  }
 }
 
 /**
@@ -121,13 +158,19 @@ export const RETENUE_ALERTE_CONTACT_PERDU_MS = 30 * 60_000;
  * illisible n'éteint pas l'alerte. Ne lève jamais : la console n'attend rien de cette route.
  */
 export async function signalerContactPerdu(
-  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter'>,
+  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus'>,
   tenant: string,
   auteur: { auth?: { userId: string; viaLien?: true } },
 ): Promise<void> {
   const viaLien = auteur.auth?.viaLien === true;
   journaliser('warn', 'fenetre_meta_sans_retour', { tenantId: tenant, viaLien });
   await makeJournal(deps.audit)(tenant, auteur, 'numero.contact_perdu', { kind: 'tenant', id: tenant }, {});
+  // L'aide au client (lot C du 2026-12-17), APRÈS la trace qu'elle compte, et avant la retenue de l'alerte, qui l'aurait sautée.
+  try {
+    await deps.aideApresContactsPerdus(tenant);
+  } catch (err) {
+    journaliser('error', 'aide_connexion_impossible', { tenantId: tenant, err });
+  }
   let prise: Prise | null = null;
   try {
     prise = await deps.verrous.prendre([[`numero.contact-perdu:${tenant}`, RETENUE_ALERTE_CONTACT_PERDU_MS]]);
@@ -163,6 +206,7 @@ export const corpsEtape = z.discriminatedUnion('etape', [
   z.object({ etape: z.literal('fenetre_ouverte'), reprise: z.boolean(), coexistence: z.boolean(), parLaLigne: z.boolean() }).strict(),
   z.object({ etape: z.literal('fenetre_annulee'), ecran: z.string().regex(ECRAN_META).optional() }).strict(),
   z.object({ etape: z.literal('fenetre_erreur'), code: z.string().regex(CODE_ERREUR_META) }).strict(),
+  z.object({ etape: z.literal('fenetre_quittee') }).strict(),
 ]);
 
 /**

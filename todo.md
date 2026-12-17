@@ -1,5 +1,16 @@
 # todo.md : backlog
 
+## 🟡 Le tunnel de la fenêtre de Meta : ce que la relecture des lots A à C a laissé (2026-12-17, aucun rouge)
+- **La consigne 3441072 se relit une heure** (`src/mcp/connexion-numero.ts`) : la garde `mode !== 'coexistence'` ne
+  coupe la boucle que si l'attente reçoit ce mode ; une attente sans mode, ou une relance volontaire en `apporte` avec un
+  autre numéro, retombe sur « relance en coexistence ». Ne la dire que si le refus suit la dernière `numero.fenetre_ouverte`
+  (ou la dernière trace de `start_whatsapp_connection`, qui porte désormais son mode). Avec le lot D.
+- **`fenetre_quittee` n'est pas éprouvée sur un vrai téléphone** : le `keepalive` cross-origin avec `Authorization`
+  demande un préliminaire au déchargement (iOS Safari incertain), et passer dans WhatsApp Business déclenche en général
+  `visibilitychange`, pas `pagehide`. À vérifier à l'essai réel du plan ; sans elle, seule la trace manque.
+- **Deux fermetures volontaires par la croix en 30 minutes déclenchent l'e-mail d'aide** : voulu (une fois par espace,
+  texte juste), à revoir si des clients s'en étonnent.
+
 ## 🟡 Le tunnel du numéro, lot 1 : ce que la relecture a laissé (2026-12-17, aucun rouge, à prendre avec le lot 2)
 
 - **Le rappel de la carte une fois connecté** (`QuiRegleMeta.tsx`, `!lignePayee`) : il s'affiche aussi sur une ligne

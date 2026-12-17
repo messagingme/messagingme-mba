@@ -223,6 +223,9 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
             'mcp.ecriture',
             { kind: 'outil', id: outil.nom },
             {
+              // Ce que l'outil déclare utile au parcours, d'une liste fermée (`detailTrace`) ; sa panne ne coûte que lui. En tête : les
+              // marques du serveur qui suivent ne peuvent pas être écrasées.
+              ...(sansPanne(() => outil.detailTrace?.(args)) ?? {}),
               via: ctx.via ?? 'mcp',
               par: ctx.personne === null ? 'cle_api' : 'personne',
               // L'accès : la clé (son identifiant, jamais son secret), l'autorisation OAuth, ou la séance du CSM.

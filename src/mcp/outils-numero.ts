@@ -265,6 +265,9 @@ export const OUTILS_NUMERO: OutilMcp[] = [
       additionalProperties: false,
     },
     ecran: () => LISTES.numero,
+    // Le mode demandé, au journal du parcours : la fenêtre de Meta ouverte en API sur un numéro de l'application rend
+    // l'erreur 3441072, et sans ce mode rien ne disait ce que Claude avait demandé (espace 7jgxyw, 2026-12-17).
+    detailTrace: (args) => ({ mode: (MODES_NUMERO as readonly unknown[]).includes(args.mode) ? String(args.mode) : 'inconnu' }),
     async executer(deps: DepsMcp, tenantId, args, personne) {
       const userId = signataire(personne);
       return deps.numero.connexion.demarrer(tenantId, userId, {

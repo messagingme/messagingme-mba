@@ -79,6 +79,12 @@ export interface EtatConnexion {
    * tant qu'aucun numéro de Meta n'est relié (ou que sa coexistence est coupée) : une connexion réussie la fait taire.
    */
   fenetreSansRetour?: string;
+  /**
+   * LA FENÊTRE OUVERTE SUR LE CHEMIN API POUR UN NUMÉRO DE L'APPLICATION (2026-12-17) : l'heure de la dernière fenêtre
+   * fermée par Meta sur #3441072 ou #3441070 depuis moins d'une heure. Le numéro sert dans l'application WhatsApp
+   * Business : il se relie en coexistence, et Claude doit relancer dans ce mode. Dite tant qu'aucun numéro n'est relié.
+   */
+  numeroDeLApplication?: string;
 }
 
 /** Combien de temps un échec de la fenêtre de Meta reste dit : la durée d'un lien de connexion. */
@@ -101,7 +107,15 @@ export interface DepsEtatConnexion {
    * (`PgAuditStore.derniere` sur `numero.contact_perdu`). Requise : sans elle, Claude attendrait en silence.
    */
   fenetreSansRetour(tenantId: string): Promise<Date | null>;
+  /**
+   * La dernière fenêtre fermée sur #3441072 ou #3441070 depuis `FENETRE_SANS_RETOUR_DITE_MS`, `null` sans elle
+   * (`PgAuditStore.derniereErreurFenetre`, codes `CODES_NUMERO_DE_L_APPLICATION`). Requise, comme la précédente.
+   */
+  erreurNumeroDeLApplication(tenantId: string): Promise<Date | null>;
 }
+
+/** Les erreurs de la fenêtre de Meta qui disent « ce numéro sert dans l'application » (`NUMERO_DE_L_APPLICATION`). */
+export const CODES_NUMERO_DE_L_APPLICATION = ['3441072', '3441070'] as const;
 
 /**
  * Le numéro de Meta d'un espace tel que la page du lien, sa garde (qui meurt à la connexion) et Claude le lisent, depuis
@@ -125,10 +139,10 @@ export function numeroConnecteDe(
 }
 
 export async function lireEtatConnexion(deps: DepsEtatConnexion, tenantId: string): Promise<EtatConnexion> {
-  const [n, connecteMeta, a, inclus, essaiPro, compte, retenue, sansRetour] = await Promise.all([
+  const [n, connecteMeta, a, inclus, essaiPro, compte, retenue, sansRetour, deLApplication] = await Promise.all([
     deps.numeros.numeroDeLEspace(tenantId), deps.numeroConnecte(tenantId), deps.abonnements.deLEspace(tenantId),
     deps.offre.numeroInclus(tenantId), deps.offre.essaiPro(tenantId), deps.application.comptes.parEspace(tenantId),
-    deps.numeros.destinationDeLEspace(tenantId), deps.fenetreSansRetour(tenantId),
+    deps.numeros.destinationDeLEspace(tenantId), deps.fenetreSansRetour(tenantId), deps.erreurNumeroDeLApplication(tenantId),
   ]);
   const connecte = connecteMeta ?? (compte?.statut === 'relie' ? { chiffres: compte.numero, aActiver: false } : null);
   // Un numéro de Meta relié prime sur un vieux compte de l'application (`filiereDe`) : l'état est alors celui de l'API.
@@ -157,6 +171,7 @@ export async function lireEtatConnexion(deps: DepsEtatConnexion, tenantId: strin
     // Un numéro relié (et pas coupé), de Meta ou par l'application, clôt le parcours : l'échec d'avant ne dit plus rien
     // (relecture du lot 1 : un compte de l'application relié se disait connecté ET « pas encore relié »).
     ...(sansRetour && (connecte === null || connecte.coupee === true) ? { fenetreSansRetour: sansRetour.toISOString() } : {}),
+    ...(deLApplication && connecte === null ? { numeroDeLApplication: deLApplication.toISOString() } : {}),
   };
 }
 
@@ -194,6 +209,8 @@ export function empreinteEtat(e: EtatConnexion): string {
     ...(e.connecte?.coupee === true ? ['coupee'] : []),
     // La fenêtre de Meta revenue sans retour (2026-12-15), par son heure : l'attente se réveille une fois par échec.
     ...(e.fenetreSansRetour !== undefined ? ['sans_retour', e.fenetreSansRetour] : []),
+    // Le numéro de l'application refusé sur le chemin API (2026-12-17), par son heure, de même.
+    ...(e.numeroDeLApplication !== undefined ? ['de_l_application', e.numeroDeLApplication] : []),
   ]);
   return createHash('sha256').update(forme).digest('hex').slice(0, 16);
 }

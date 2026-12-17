@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgAuditStore } from '../../src/audit/store.pg';
-import { FENETRE_SANS_RETOUR_DITE_MS } from '../../src/otp/etat-connexion';
+import { CODES_NUMERO_DE_L_APPLICATION, FENETRE_SANS_RETOUR_DITE_MS } from '../../src/otp/etat-connexion';
 
 /**
  * LA DERNIÈRE FENÊTRE DE META SANS RETOUR SUR UNE VRAIE BASE (lot 1 du plan
@@ -23,12 +23,12 @@ describe.skipIf(!url)('la dernière fenêtre de Meta sans retour', () => {
     crees.push(id);
     return id;
   };
-  const ligne = async (t: string, minutes: number, action: string) => {
+  const ligne = async (t: string, minutes: number, action: string, detail: Record<string, unknown> = {}) => {
     await pool.query(
-      `insert into audit_log (tenant_id, action, target_kind, target_id, canal, at)
-       values ($1, $2, 'tenant', $4, 'console', now() - make_interval(mins => $3))`,
+      `insert into audit_log (tenant_id, action, target_kind, target_id, canal, at, detail)
+       values ($1, $2, 'tenant', $4, 'console', now() - make_interval(mins => $3), $5::jsonb)`,
       // L'identifiant deux fois : la même variable ne peut pas être à la fois un uuid et un texte (42P08 en CI).
-      [t, action, minutes, t],
+      [t, action, minutes, t, JSON.stringify(detail)],
     );
   };
 
@@ -55,8 +55,27 @@ describe.skipIf(!url)('la dernière fenêtre de Meta sans retour', () => {
     expect(le).not.toBeNull();
     expect(Date.now() - le!.getTime()).toBeGreaterThan(9 * 60_000);
     expect(Date.now() - le!.getTime()).toBeLessThan(11 * 60_000);
+    // Le compte de la demi-heure (l'e-mail d'aide, lot C du 2026-12-17) : les deux récentes, pas celle d'il y a 90 minutes,
+    // ni celle de l'autre espace.
+    expect(await audit.compterDepuis(t, 'numero.contact_perdu', 30 * 60_000)).toBe(2);
     // Une autre action de l'espace, plus récente, ne compte pas.
     await ligne(t, 2, 'numero.connecte');
     expect((await audit.derniere(t, 'numero.contact_perdu', FENETRE_SANS_RETOUR_DITE_MS))!.getTime()).toBe(le!.getTime());
+  });
+
+  it('🔴 la dernière fenêtre fermée sur un numéro de l’application (#3441072), dans l’heure, de SON espace, par son code', async () => {
+    const t = await espace('itest-parcours-numero-application');
+    const autre = await espace('itest-parcours-numero-application-autre');
+    const audit = new PgAuditStore(pool);
+    const lire = (id: string) => audit.derniereErreurFenetre(id, CODES_NUMERO_DE_L_APPLICATION, FENETRE_SANS_RETOUR_DITE_MS);
+    await ligne(t, 90, 'numero.fenetre_erreur', { code: '3441072' });
+    await ligne(t, 5, 'numero.fenetre_erreur', { code: '2388386' });
+    await ligne(autre, 1, 'numero.fenetre_erreur', { code: '3441072' });
+    expect(await lire(t)).toBeNull();
+    await ligne(t, 10, 'numero.fenetre_erreur', { code: '3441070' });
+    const le = await lire(t);
+    expect(le).not.toBeNull();
+    expect(Date.now() - le!.getTime()).toBeGreaterThan(9 * 60_000);
+    expect(Date.now() - le!.getTime()).toBeLessThan(11 * 60_000);
   });
 });

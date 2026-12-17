@@ -8866,12 +8866,23 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   `numero.page_ouverte` (la zone de connexion montrée SANS numéro relié, signalée par l'écran qui la montre, jamais par
   le hook que l'Accueil monte pour tous ; une fois par demi-heure et par onglet, `useSignalerPageOuverte`),
   `numero.fenetre_ouverte` (reprise, coexistence, par la ligne), `numero.fenetre_annulee` (l'écran, `current_step`,
-  `lireEcranDeFermetureEs`) et `numero.fenetre_erreur` (le code de Meta). ⚠️ Pas de « fenêtre bloquée » :
+  `lireEcranDeFermetureEs`), `numero.fenetre_erreur` (le code de Meta) et `numero.fenetre_quittee` (la page déchargée,
+  `pagehide`, pendant qu'une fenêtre de Meta est ouverte sans retour ; toutes les étapes partent en `keepalive`). ⚠️ Pas de « fenêtre bloquée » :
   `peutEtreBloquee` vaut vrai dès que la fenêtre reste ouverte cinq secondes. Le serveur écrit `numero.connexion_echouee`
   quand l'enregistrement après la fenêtre échoue (son statut seul, jamais le message, qui peut reprendre le corps). S'y
   ajoutent les traces d'avant : `numero.contact_perdu`, `compte.relie_sans_numero`, `numero.connecte`, `numero.active`, et
-  `mcp.ecriture` des outils du parcours (`OUTILS_PARCOURS`, chaque appel de l'attente compris). Le passage (`passageDe`)
-  se lit sur le canal et la marque du lien.
+  `mcp.ecriture` des outils du parcours (`OUTILS_PARCOURS`, chaque appel de l'attente compris), dont celle de
+  `start_whatsapp_connection` porte le `mode` demandé (`detailTrace` de l'outil, une liste fermée, jamais un argument
+  libre). Le passage (`passageDe`) se lit sur le canal et la marque du lien.
+- **Le numéro de l'application refusé sur le chemin API** (#3441072 et #3441070, plan
+  `docs/superpowers/plans/2026-12-17-tunnel-fenetre-meta.md`) : Meta le rend quand la fenêtre est ouverte sans
+  `featureType: whatsapp_business_app_onboarding` pour un numéro qui sert dans l'application. La page l'explique
+  (`NUMERO_DE_L_APPLICATION`, `web/lib/partage/erreurs-meta.ts`) ; l'état de la connexion le porte une heure
+  (`numeroDeLApplication`, `PgAuditStore.derniereErreurFenetre`), et l'attente de Claude le fait relancer en coexistence,
+  sauf si elle attend déjà dans ce mode.
+- **L'aide au client après des fenêtres sans retour** (même plan, lot C) : au deuxième `numero.contact_perdu` de la
+  demi-heure sans numéro relié, `envoyerAideConnexion` émet l'e-mail de service `aide_connexion` aux admins, une fois par
+  espace (occasion en base), dans `signalerContactPerdu`, après la trace et avant la retenue de l'alerte à Julien.
 - **Ce qui se lit** (`src/ops/parcours-connexion.pg.ts`, module `src/http/ops-parcours.ts`, entrée `opsParcours`,
   `session-ops`) : `GET /ops/parcours-connexion?jours=1|7|30` (7 par défaut), les espaces dont le parcours a bougé, ceux
   qui ne sont pas encore connectés en tête (la date de connexion lue sur TOUT le journal de l'espace), avec leurs échecs

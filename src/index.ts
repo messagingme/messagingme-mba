@@ -227,6 +227,7 @@ import type { ChampsFiche } from './campaign/build';
 import { RateLimiter } from './auth/rate-limit';
 import { resolveTenantCode } from './ids/tenant-code';
 import { MetaEmbeddedSignupClient } from './meta/embedded-signup';
+import { envoyerAideConnexion, RETENUE_ALERTE_CONTACT_PERDU_MS } from './http/embedded-signup';
 import { setTimeout as dormir } from 'node:timers/promises';
 import { activationPour, type MbaRouteDeps } from './http/mba';
 import { listerOutilsMba, type MbaOutilsDeps } from './http/mba-outils';
@@ -241,7 +242,7 @@ import { depsCeQuiPart } from './mise-en-ligne/ce-qui-part';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { fetchUrlBorne } from './lib/page-distante';
 import { signSession, signLienNumero } from './auth/token';
-import { FENETRE_SANS_RETOUR_DITE_MS, lireEtatConnexion, numeroConnecteDe } from './otp/etat-connexion';
+import { CODES_NUMERO_DE_L_APPLICATION, FENETRE_SANS_RETOUR_DITE_MS, lireEtatConnexion, numeroConnecteDe } from './otp/etat-connexion';
 import { PgAbonnementsNumeroStore } from './stripe/abonnements.pg';
 import { ouvrirAbonnement, ouvrirPortail, programmerFinDuNumero, type DepsAbonnement } from './stripe/abonnement';
 import { reglerModeHandoff } from './mba/handoff';
@@ -1026,6 +1027,8 @@ async function main(): Promise<void> {
   const numeroConnecte = async (tenant: string) => numeroConnecteDe(await phoneStatusStore.getPhoneNumber(tenant));
   // La fenêtre de Meta revenue sans retour (2026-12-15), lue au journal : la page de connexion et l'attente de Claude.
   const fenetreSansRetour = (tenant: string) => auditStore.derniere(tenant, 'numero.contact_perdu', FENETRE_SANS_RETOUR_DITE_MS);
+  // La fenêtre ouverte en API sur un numéro de l'application (#3441072, 2026-12-17) : Claude relance en coexistence.
+  const erreurNumeroDeLApplication = (tenant: string) => auditStore.derniereErreurFenetre(tenant, CODES_NUMERO_DE_L_APPLICATION, FENETRE_SANS_RETOUR_DITE_MS);
   const transcrireAppelOtp = async (audio: Buffer): Promise<string> => {
     if (!config.AI_GATEWAY_API_KEY || !config.TRANSCRIPTION_MODELE) throw new Error('transcription non configurée');
     const r = await transcrire(new FetchTransport(HTTP_TIMEOUT_MODELE_MS), {
@@ -2878,7 +2881,7 @@ async function main(): Promise<void> {
   const lireEtatNumeroMcp = async (tenant: string) => servirLeCreditSiRelie(
     await lireEtatConnexion({
       numeros: numerosFournis, numeroConnecte, abonnements: abonnementsNumero,
-      offre: offreQuiInclutLeNumero, application: connexionApplication, fenetreSansRetour,
+      offre: offreQuiInclutLeNumero, application: connexionApplication, fenetreSansRetour, erreurNumeroDeLApplication,
     }, tenant),
     tenant, (t) => connexionApplication.offrirCredit(t),
   );
@@ -2943,6 +2946,16 @@ async function main(): Promise<void> {
         fenetreRefuseeParLaLigne(fenetreDuPartenaire, tenant, i),
       // La fenêtre de Meta rendue sans code et sans annonce (`signalerContactPerdu`, 2026-12-15) : Julien est alerté.
       alerter: (texte: string) => envoyerTelegram(`[mba-${NOM_API}] ${texte}`),
+      // Et le client, au deuxième de la demi-heure sans numéro relié (lot C du 2026-12-17) : l'e-mail `aide_connexion`.
+      aideApresContactsPerdus: (tenant: string) => envoyerAideConnexion({
+        compter: (t) => auditStore.compterDepuis(t, 'numero.contact_perdu', RETENUE_ALERTE_CONTACT_PERDU_MS),
+        numeroRelie: async (t) => (await numeroConnecte(t)) !== null,
+        emettre: (e) => emetteurEmails.emettre(e),
+        pages: {
+          numero: `${config.APP_URL.trim().replace(/\/+$/, '')}/connecter-whatsapp`,
+          support: `${config.APP_URL.trim().replace(/\/+$/, '')}/support`,
+        },
+      }, tenant),
       meta: esClient,
       inscriptions: {
         linkTenant: (input) => esCredentialsStore.linkTenant(input),
@@ -4674,6 +4687,7 @@ async function main(): Promise<void> {
       numeros: numerosFournis,
       numeroConnecte,
       fenetreSansRetour,
+      erreurNumeroDeLApplication,
       verrous: verrousCourts,
       alertes: creerAlertesReserve({ verrous: verrousCourts, envoyer: (texte) => sendTelegram(`[mba-${NOM_API}] ${texte}`) }),
       seuilReserve: config.ALERTE_RESERVE_SEUIL,

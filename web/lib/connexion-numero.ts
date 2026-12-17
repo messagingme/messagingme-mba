@@ -107,6 +107,8 @@ export function useConnexionNumero(
   const ecranRef = useRef<string | null>(null);
   // « Reprendre la connexion » rouvre la fenêtre : le journal du parcours distingue la reprise de la première ouverture.
   const ouvertureRef = useRef(0);
+  // Une fenêtre de Meta est ouverte et n'a encore rien rendu : la page quittée à ce moment le signale (`fenetre_quittee`).
+  const fenetreEnCoursRef = useRef(false);
   const [contactPerdu, setContactPerdu] = useState(false);
   // Les options de la dernière ouverture, que « Reprendre » rejoue.
   const optionsRef = useRef<{ coexistence?: boolean; parLaLigne?: boolean }>({});
@@ -174,6 +176,20 @@ export function useConnexionNumero(
     return () => window.removeEventListener('message', onMsg);
   }, []);
 
+  // LA PAGE QUITTÉE PENDANT QUE LA FENÊTRE DE META EST OUVERTE (2026-12-17) : sur un téléphone, la fenêtre vit dans un
+  // autre onglet et le client revient par une page neuve ; rien ne disait alors qu'une fenêtre avait été abandonnée. Le
+  // signal part en `keepalive` (`signalerEtape`), une fois : la fenêtre est ensuite tenue pour close.
+  useEffect(() => {
+    function auDepart() {
+      if (!fenetreEnCoursRef.current) return;
+      fenetreEnCoursRef.current = false;
+      signaler({ etape: 'fenetre_quittee' });
+    }
+    window.addEventListener('pagehide', auDepart);
+    return () => window.removeEventListener('pagehide', auDepart);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function connect(o: { coexistence?: boolean; parLaLigne?: boolean } = {}) {
     if (!cfg?.enabled || busy) return;
     // 🔴 La fenêtre du partenaire, jamais une connexion directe à sa place : le client a choisi de ne pas payer Meta avec
@@ -194,9 +210,11 @@ export function useConnexionNumero(
     idsRef.current = undefined;
     ouvertureRef.current += 1;
     signaler({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: o.coexistence === true, parLaLigne: solution !== null });
+    fenetreEnCoursRef.current = true;
     try {
       await ouvrirFenetreMeta(cfg.appId, cfg.graphVersion, t, () => window.FB!.login(
         (resp) => {
+          fenetreEnCoursRef.current = false;
           void (async () => {
             try {
               const code = resp?.authResponse?.code;
@@ -242,6 +260,7 @@ export function useConnexionNumero(
         optionsFenetreMeta(cfg.configId, o.coexistence === true, solution),
       ));
     } catch (err) {
+      fenetreEnCoursRef.current = false;
       setError(err instanceof Error ? err.message : t('Connexion impossible', 'Connection failed'));
       setBusy(false);
     }
