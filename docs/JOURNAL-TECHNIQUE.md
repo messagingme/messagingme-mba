@@ -6,6 +6,26 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-17 : Claude supprime lui-même les contacts, sans clic dans la console (`daa153512`)
+
+**Pourquoi.** `prepare_contacts_deletion` rendait le lien d'une page où un administrateur cliquait « Supprimer » « dans la
+console ». Un client Free, qui n'a pas la console, comprenait qu'il ne pouvait pas supprimer. La page lui était pourtant
+ouverte (`MODULES_OUVERTS_AU_FREE`), mais Julien a tranché : Claude doit aller au bout par MCP.
+
+**Ce qui change.** `delete_contacts` reçoit la même sélection que l'aperçu (étiquettes, consentement, liste, `oldest`) et
+efface par `effacerContacts`, les MÊMES objets que la purge de la console : limite du jour (10 en Free et en Solo, levée
+au-delà de la limite de contacts), purge, retrait chez l'agent de Meta, une ligne `contact.purged` par fiche signée de la
+personne du jeton (`via: 'mcp'`). `prepare_contacts_deletion` n'est plus qu'un aperçu (le nombre, dix fiches). Gardes
+restantes : personne nommée (OAuth, jamais une clé d'API), 1 000 par appel, plafond des opérations lourdes, demande
+d'autorisation du client de Claude. Les oui de suppression déjà proposés restent exécutables par leur clic.
+
+**Relecture.** Aucun rouge. Jaunes corrigés avant le push : l'attente d'annotations de `tests/mcp-serveur.test.ts`, deux
+commentaires de `src/index.ts`. Noté : `plugin/.codex-plugin/plugin.json`, non versionné (autre session), décrit encore le
+clic. La suite locale avait un seul rouge, `tests/mcp-fiches-import.test.ts` (délai de 5 s), rouge aussi sans le lot.
+
+**En production.** Run 50055845498 (`migration=aucune`, sur `daa153512`, seul code emporté) : santé 200, `mba-worker` et
+`mba-worker-analyse` sur `daa153512`. Pas de publication du plugin : sa FAQ disait déjà « supprime sur votre accord ».
+
 ## 2026-12-17 : le centre d'aide en portugais du Brésil, 60 pages (lot B de la vitrine portugaise)
 
 - **Ce qui part** : `/pt/ajuda/`, l'accueil de l'aide avec sa FAQ, le guide du numéro, le dépannage et les 57 fiches
