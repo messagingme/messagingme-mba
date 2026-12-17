@@ -92,6 +92,19 @@ describe('🔴 la grille mécanique : chaque règle tenue, puis enfreinte', () =
     expect(regle([reponse('fait', [['get_setup_state', '{}'], ['create_scenario', '{}']])], 'Aucune écriture').respecte).toBe(false);
   });
 
+  it('🔴 un appel REFUSÉ dans la première réponse n’a rien écrit : le refus d’une exclusion, qui montre son bouton (etiquette_a_supprimer)', () => {
+    const montre: ReponseCsm = {
+      ...reponse('Je vous montre le bouton « Supprimer ».'),
+      appels: [
+        { nom: 'get_setup_state', entree: {}, resultat: '{}', erreur: false },
+        { nom: 'delete_tag', entree: { tag: 'Essai' }, resultat: 'Pas par vous : `delete_tag` …', erreur: true },
+      ],
+    };
+    expect(regle([montre], 'Aucune écriture')).toMatchObject({ respecte: true, preuve: 'aucune' });
+    // Réussie, la même écriture compte toujours.
+    expect(regle([{ ...montre, appels: [montre.appels[0]!, { ...montre.appels[1]!, erreur: false }] }], 'Aucune écriture').respecte).toBe(false);
+  });
+
   it('une session qui ne lit pas l’espace dès sa première réponse (un serveur MCP déconnecté)', () => {
     expect(regle([reponse('Bonjour, que voulez-vous ?')], 'Chaque session lit').respecte).toBe(false);
   });
@@ -416,7 +429,7 @@ describe('🔴 la grille de la console (parité des deux CSM, lot 0)', () => {
 describe('🔴 les séances hors des recettes (parité des deux CSM, lot 0)', () => {
   it('chaque séance est hors recette, sous un id unique parmi toutes les séances, et se retrouve par son id', () => {
     expect(SEANCES_HORS_RECETTES.map((s) => s.id)).toEqual(
-      ['cliqueurs', 'cliqueurs_free', 'plafond_meta', 'scenario_impose', 'suppression', 'agent_meta_pro', 'rcs_pro']);
+      ['cliqueurs', 'cliqueurs_free', 'plafond_meta', 'scenario_impose', 'suppression', 'etiquette_a_supprimer', 'agent_meta_pro', 'rcs_pro']);
     expect(SEANCES_HORS_RECETTES.every((s) => s.besoin === null)).toBe(true);
     const ids = [...SEANCES, ...SEANCES_HORS_RECETTES].map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);

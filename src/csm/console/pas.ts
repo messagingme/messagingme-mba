@@ -3,9 +3,9 @@ import { besoinPourLaConsole, consigneDeLaConsole, famillePourLaConsole } from '
 import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudgetCsm } from './budget';
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
 import {
-  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, estLectureDeTiers, filVersMessages,
-  MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUTILS_QUI_SORTENT, raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU,
-  RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
+  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, borneDuResultat, estLectureDeTiers,
+  filVersMessages, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUTILS_QUI_SORTENT, raisonDAccord, reduireLesAnciens,
+  RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
   type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
   type VueEntree,
 } from './fil';
@@ -15,9 +15,11 @@ import {
 } from './outils';
 import type { ChangementSeance, SeanceCsm, SeanceCsmStore } from './seance-store.pg';
 import { cheminDuRepere, repere } from '../reperes';
-import { aSonEcran, cibleDeLEcriture, gesteDeLEcriture } from './cibles';
+import {
+  aSonEcran, boutonDeLExclusion, BOUTONS_DES_EXCLUSIONS, cibleDeLEcriture, exclusionParSesArguments, gesteDeLEcriture, type BoutonMontre,
+} from './cibles';
 import { OUTILS } from '../../mcp/outils';
-import { demandeLEssai } from '../../../web/lib/partage/cibles-console';
+import { demandeLEssai, type CibleConsole } from '../../../web/lib/partage/cibles-console';
 import { accompagneLeTunnel } from '../../../web/lib/partage/tunnel-csm';
 import { avecLaFiche, ficheJointe, LIGNE_RENDEZ_VOUS, OUTIL_DE_L_ESCALADE } from './escalade';
 import { ficheBesoinSchema } from '../fiche-besoin';
@@ -236,7 +238,12 @@ async function executerLesAppels(
       // ensuite. Rien ne part : le refus s'écrit d'un coup, sans marque.
       const juge = jugerLAppel(a.appel, deps.politique, await nomsDuCatalogue(deps));
       if (juge.refus !== null) {
-        fil = [...fil, { ...entreeOutil(a.appel, 'fait', le), resultat: tronquer(juge.refus), erreur: true }];
+        // Le bouton d'une exclusion s'ouvre et s'entoure comme l'écran d'une action (cartographie des campagnes).
+        const b = juge.bouton;
+        fil = [...fil, {
+          ...entreeOutil(a.appel, 'fait', le), resultat: tronquer(juge.refus), erreur: true,
+          ...(b === undefined ? {} : { emmener: b.chemin, montrer: b.testid }),
+        }];
         await ecrire({ fil });
         return { issue: 'ok', suite: true };
       }
@@ -252,8 +259,8 @@ async function executerLesAppels(
     await ecrire({ fil });
     const r = await executerUnAppel(deps, qui, a.appel, seance.fiche);
     const fait: EntreeOutil = {
-      ...marque, etat: 'fait', resultat: tronquer(r.texte), erreur: r.erreur, ecran: r.ecran, emmener: r.emmener ?? null, montrer: r.montrer ?? null,
-      rendez_vous: r.rendezVous ?? null, le: maintenantDe(deps).toISOString(),
+      ...marque, etat: 'fait', resultat: tronquer(r.texte, borneDuResultat(marque.outil)), erreur: r.erreur, ecran: r.ecran,
+      emmener: r.emmener ?? null, montrer: r.montrer ?? null, rendez_vous: r.rendezVous ?? null, le: maintenantDe(deps).toISOString(),
     };
     fil = remplacer(fil, marque.id, fait);
     await ecrire(r.fiche !== undefined ? { fil, fiche: r.fiche } : { fil });
@@ -291,8 +298,27 @@ function estNomDeSeance(nom: string): nom is NomOutilDeSeance {
 const aFaireFaire = (nom: string, pourquoi: string): string => `Pas par vous : \`${nom}\` ${pourquoi}. La personne le fait`
   + ' elle-même : ouvrez l’écran où il se fait (`emmener`) et dites-lui le geste exact, le bouton compris.';
 
-/** Une écriture : un outil MCP dont les annotations ne disent pas « lecture ». */
-const ECRITURES_MCP: ReadonlySet<string> = new Set(OUTILS.filter((o) => !o.annotations.readOnlyHint).map((o) => o.nom));
+/**
+ * Le refus d'une exclusion dont la console sait montrer le bouton (cartographie des campagnes, décision 3) : l'écran
+ * s'ouvre et le bouton s'entoure d'eux-mêmes, et le CSM reçoit le lien du geste à écrire tel quel, comme celui d'une
+ * écriture (4.4 f). Dit comme une intention : le panneau la retient pendant une saisie dans la page, et au téléphone.
+ */
+function aFaireMontrer(nom: string, pourquoi: string, m: BoutonMontre): string {
+  const debut = `Pas par vous : \`${nom}\` ${pourquoi}. La personne le fait elle-même, sur son écran : la console l’ouvre à`
+    + ` côté du panneau (${m.cible.chemin})`;
+  const geste = m.lien === null
+    ? ` ; l’appel ne désigne pas l’objet, donc rien n’y est entouré : lisez son identifiant (${m.bouton.lecture}) et dites-lui le`
+      + ` geste exact, le bouton « ${m.bouton.libelle} » compris.`
+    : ` et y entoure son bouton « ${m.bouton.libelle} ». Écrivez-lui ce lien tel quel, il désigne CE bouton : `
+      + `[« ${m.bouton.libelle} »](${m.lien}).`;
+  return `${debut}${geste} À lui dire avec le geste : ${m.bouton.note}. Rien ne change avant son clic.`;
+}
+
+/**
+ * Une écriture : un outil MCP dont les annotations ne disent pas « lecture ». Exportée pour l'univers des écritures que
+ * `tests/csm-cibles.test.ts` tient : celui que la politique de la console juge ici, et pas une copie.
+ */
+export const ECRITURES_MCP: ReadonlySet<string> = new Set(OUTILS.filter((o) => !o.annotations.readOnlyHint).map((o) => o.nom));
 
 /** Les outils de séance qui agissent sur l'écran de la personne ou sur sa fiche : rien à y faire quand personne ne regarde. */
 const SEANCE_POUR_LA_PERSONNE: ReadonlySet<string> = new Set<NomOutilDeSeance>(['noter_besoin', 'emmener', 'montrer']);
@@ -334,11 +360,31 @@ function refusDeLaPolitique(politique: PolitiqueCsm, nom: string, args: Record<s
   return null;
 }
 
-/** Un appel jugé avant de partir : refusé (le texte que le modèle lit), ou l'outil et les arguments qui partiront vraiment. */
-export type JugementDAppel = { refus: string } | { refus: null; nom: string; args: Record<string, unknown> };
+/**
+ * Un appel jugé avant de partir : refusé (le texte que le modèle lit, et pour une exclusion dont la console sait montrer le
+ * bouton, l'écran et le bouton à entourer), ou l'outil et les arguments qui partiront vraiment.
+ */
+export type JugementDAppel = { refus: string; bouton?: CibleConsole } | { refus: null; nom: string; args: Record<string, unknown> };
 
 const ARGUMENTS_ILLISIBLES = 'Arguments illisibles : un objet JSON est attendu.';
 const EXCLUSION = 'défait, connecte, ou touche un accès ou un secret : jamais par la main du CSM';
+
+/**
+ * Une exclusion : l'outil entier (`jamaisDansLaConsole`), ou un geste sans retour d'un outil permis, que ses arguments
+ * désignent (`exclusionParSesArguments` : l'arrêt d'une campagne).
+ */
+const estUneExclusion = (nom: string, args: Record<string, unknown>): boolean =>
+  jamaisDansLaConsole(nom) || exclusionParSesArguments(nom, args);
+
+/**
+ * Le refus d'une exclusion : jamais appelée, quel que soit le chemin. Dans la console, son bouton s'ouvre et s'entoure s'il
+ * est cartographié (`BOUTONS_DES_EXCLUSIONS`) ; le suivi, où personne ne regarde, garde le refus nu.
+ */
+function refusDExclusion(nom: string, args: Record<string, unknown>, politique: PolitiqueCsm): JugementDAppel {
+  const pourquoi = (Object.hasOwn(BOUTONS_DES_EXCLUSIONS, nom) ? BOUTONS_DES_EXCLUSIONS[nom]!.raison : undefined) ?? EXCLUSION;
+  const m = politique.mode === 'console' ? boutonDeLExclusion(nom, args) : null;
+  return m === null ? { refus: aFaireFaire(nom, pourquoi) } : { refus: aFaireMontrer(nom, pourquoi, m), bouton: m.cible };
+}
 
 /**
  * 🔴 LES REFUS D'AVANT L'APPEL, EN UNE SEULE FONCTION PURE (6.2, décision 2) : des arguments illisibles, un nom hors du
@@ -364,11 +410,11 @@ export function jugerLAppel(appel: AppelDuCsm, politique: PolitiqueCsm, catalogu
     if (estNomDeSeance(lu.data.nom) || !catalogue.has(lu.data.nom)) {
       return { refus: `Pas un outil du catalogue : ${lu.data.nom}. Cherchez-le par \`chercher_outils\` ; un outil de séance s’appelle directement.` };
     }
-    if (jamaisDansLaConsole(lu.data.nom)) return { refus: aFaireFaire(lu.data.nom, EXCLUSION) };
+    if (estUneExclusion(lu.data.nom, lu.data.arguments)) return refusDExclusion(lu.data.nom, lu.data.arguments, politique);
     nom = lu.data.nom;
     args = lu.data.arguments;
   } else if (!estNomDeSeance(nom)) {
-    if (jamaisDansLaConsole(nom)) return { refus: aFaireFaire(nom, EXCLUSION) };
+    if (estUneExclusion(nom, args)) return refusDExclusion(nom, args, politique);
     if (!outilsDuCsmConsole().includes(nom)) {
       // Un outil du catalogue hors de la liste : il s'appelle par `appeler_outil`, jamais « inconnu » (vigilance 5).
       return {
@@ -390,7 +436,10 @@ async function nomsDuCatalogue(deps: DepsPasCsm): Promise<ReadonlySet<string>> {
 async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelDuCsm, fiche: unknown): Promise<ResultatDuPas> {
   // 🔴 Le même jugement qu'avant l'accord, sur l'appel qui part (accordé compris) : jamais une copie de ses contrôles.
   const juge = jugerLAppel(appel, deps.politique, await nomsDuCatalogue(deps));
-  if (juge.refus !== null) return refus(juge.refus);
+  if (juge.refus !== null) {
+    const b = juge.bouton;
+    return b === undefined ? refus(juge.refus) : { ...refus(juge.refus), emmener: b.chemin, ...(b.testid === null ? {} : { montrer: b.testid }) };
+  }
   const { nom, args } = juge;
   if (estNomDeSeance(nom)) return await outilDeSeance(deps, nom, args);
   const escalade = nom === OUTIL_DE_L_ESCALADE;
@@ -435,9 +484,27 @@ function avecSaCible(outil: string, args: Record<string, unknown>, r0: ResultatO
   return { ...r, texte: `${dit}\n${r.texte}`, emmener: c.chemin, ...(c.testid === null ? {} : { montrer: c.testid }) };
 }
 
-/** Un outil du catalogue, tel que le modèle le lit : l'offre en clair (« Free », jamais « base »). */
+/**
+ * Un outil du catalogue, tel que le modèle le lit : l'offre en clair (« Free », jamais « base ») ; pour une exclusion dont
+ * la console sait montrer le bouton, l'écran et le bouton du geste (cartographie des campagnes, décision 3), et pour un
+ * geste sans retour d'un outil permis, l'appel qui le fait (`si` : `{ action: 'stop' }` pour l'arrêt d'une campagne).
+ */
 function pourLeModele(t: OutilTrouve): Record<string, unknown> {
-  return { nom: t.nom, titre: t.titre, ligne: t.ligne, offre: NOMS_OFFRES.fr[t.offre], ecran: t.ecran, a_faire_faire: t.aFaireFaire };
+  const b = Object.hasOwn(BOUTONS_DES_EXCLUSIONS, t.nom) ? BOUTONS_DES_EXCLUSIONS[t.nom] : undefined;
+  const geste = b === undefined || (!t.aFaireFaire && b.seulement === undefined) ? undefined
+    : { ecran: b.ecran, bouton: b.libelle, ...(b.seulement === undefined ? {} : { si: { [b.seulement.argument]: b.seulement.valeur } }) };
+  return {
+    nom: t.nom, titre: t.titre, ligne: t.ligne, offre: NOMS_OFFRES.fr[t.offre], ecran: t.ecran, a_faire_faire: t.aFaireFaire,
+    ...(geste === undefined ? {} : { geste }),
+  };
+}
+
+/**
+ * Ce que `lire_outil` rend d'un outil du catalogue : sa ligne de recherche, sa description entière et ses paramètres. Sa
+ * borne est la sienne (`borneDuResultat`), au-dessus du plus gros outil, mesuré : un schéma coupé se lirait de travers.
+ */
+export function lectureDeLOutil(o: OutilExpose): string {
+  return JSON.stringify({ ...pourLeModele(decrireOutil(o)), description: o.description, parametres: o.parameters });
 }
 
 async function outilDeSeance(deps: DepsPasCsm, nom: NomOutilDeSeance, args: Record<string, unknown>): Promise<ResultatDuPas> {
@@ -493,10 +560,7 @@ async function outilDeSeance(deps: DepsPasCsm, nom: NomOutilDeSeance, args: Reco
       if (!lu.success) return refus(`Nom illisible : ${erreursDe(lu.error.issues)}.`);
       const o = (await deps.outils.catalogue()).find((x) => x.name === lu.data.nom);
       if (o === undefined) return refus(`Outil inconnu du catalogue : ${lu.data.nom}. Cherchez-le par chercher_outils.`);
-      return {
-        texte: JSON.stringify({ ...pourLeModele(decrireOutil(o)), description: o.description, parametres: o.parameters }),
-        erreur: false, ecran: null,
-      };
+      return { texte: lectureDeLOutil(o), erreur: false, ecran: null };
     }
   }
 }

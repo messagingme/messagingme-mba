@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
 import type { Session } from '@/lib/session';
@@ -40,6 +40,7 @@ import { BoutonConfirme, useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
 import { Icone } from '@/components/Icone';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * LE COUT D'UNE CAMPAGNE VIENT DU SERVEUR, IL NE SE CALCULE PLUS ICI.
@@ -84,7 +85,16 @@ import { Icone } from '@/components/Icone';
 const JOURS_COUT = 90;
 
 export default function CampaignsPage() {
-  return <AppShell active="campagnes" fullBleed>{(session) => <CampaignsInner session={session} />}</AppShell>;
+  // Suspense : useSearchParams (`?id=` d'une campagne que le CSM montre) exige une frontière Suspense au build (Next 15).
+  return (
+    <AppShell active="campagnes" fullBleed>
+      {(session) => (
+        <Suspense fallback={null}>
+          <CampaignsInner session={session} />
+        </Suspense>
+      )}
+    </AppShell>
+  );
 }
 
 // Chaque statut porte ses DEUX libellés [fr, en] (résolus au rendu via t) : la const vit hors composant, donc
@@ -139,8 +149,26 @@ function CampaignsInner({ session }: { session: Session }) {
    * empêche une réponse tardive d'écraser l'état d'un autre espace.
    */
   const [coutsVersion, setCoutsVersion] = useState(0);
+  /**
+   * 🔴 LA CAMPAGNE QUE L'ADRESSE DÉSIGNE (`?id=`, cartographie des campagnes) : le CSM y emmène et entoure sa ligne, dans
+   * la liste des archivées pour une archivée (`&archivee=1`), dans celle des actives sinon. Relue à CHAQUE changement
+   * d'adresse (le panneau emmène sans recharger la page), appliquée une fois par valeur : la personne rebascule ensuite
+   * d'une liste à l'autre comme elle veut, et une adresse sans `id` remet la mémoire à zéro. Lue AVANT l'état de la liste,
+   * qui en part : un premier chargement des actives, puis des archivées, se doublerait, et le plus lent gagnerait.
+   */
+  const params = useSearchParams();
+  const campagneDemandee = params.get('id');
+  const archiveeDemandee = params.get('archivee') === '1';
   // Corbeille : la liste montre SOIT les campagnes actives SOIT les archivées, jamais les deux mélangées.
-  const [showArchived, setShowArchived] = useState(false);
+  const [showArchived, setShowArchived] = useState(() => campagneDemandee !== null && archiveeDemandee);
+  const demandeAppliquee = useRef<string | null>(null);
+  useEffect(() => {
+    if (campagneDemandee === null) { demandeAppliquee.current = null; return; }
+    const demande = `${campagneDemandee}|${archiveeDemandee}`;
+    if (demandeAppliquee.current === demande) return;
+    demandeAppliquee.current = demande;
+    setShowArchived(archiveeDemandee);
+  }, [campagneDemandee, archiveeDemandee]);
   // Tarifs Meta chargés UNE fois au montage (hors reload() pollé 6×/2s pendant l'envoi -> pas de martèlement).
   const [pricing, setPricing] = useState<PricingSummary | null>(null);
   /**
@@ -439,7 +467,7 @@ function CampaignsInner({ session }: { session: Session }) {
           // Une liste, des filets : chaque campagne était sa propre carte, et la page devenait une pile de cadres.
           <ul className="divide-y divide-ink-100 rounded-carte border border-ink-200 bg-white">
             {campaigns.map((c) => (
-              <li key={c.id} className="p-4">
+              <li key={c.id} className="p-4" data-testid={TESTID_CSM.campagneLigne(c.id)}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
@@ -498,6 +526,7 @@ function CampaignsInner({ session }: { session: Session }) {
                         <Bouton taille="petite"
                           onClick={() => run(c.id, l?.action === 'programmer' ? l.quand : undefined)}
                           disabled={polling}
+                          data-testid={TESTID_CSM.campagneLancer(c.id)}
                         >
                           {c.status === 'paused'
                             ? t('Reprendre', 'Resume')
@@ -523,13 +552,17 @@ function CampaignsInner({ session }: { session: Session }) {
                     {/* Seul point final d'une campagne au fil de l'eau : elle n'en a aucun par elle-même.
                         Le bouton n'existe donc QUE là, et pas sur une campagne ordinaire, qui se termine
                         quand son dernier destinataire est parti. */}
+                    {/* Le cadre porte l'id de la campagne (le CSM entoure CET « Arrêter », jamais un autre) ; le bouton
+                        garde son `campaign-stop`, fixe. */}
                     {c.webhookId && (c.status === 'running' || c.status === 'paused') && (
-                      <Bouton variante="secondaire" taille="petite"
-                        onClick={() => stop(c)}
-                        data-testid="campaign-stop"
-                      >
-                        {t('Arrêter', 'Stop')}
-                      </Bouton>
+                      <div data-testid={TESTID_CSM.campagneArreter(c.id)}>
+                        <Bouton variante="secondaire" taille="petite"
+                          onClick={() => stop(c)}
+                          data-testid="campaign-stop"
+                        >
+                          {t('Arrêter', 'Stop')}
+                        </Bouton>
+                      </div>
                     )}
                     {/* Une campagne programmée part seule à l'échéance : pas de « Lancer », mais on peut annuler
                         la programmation (retour brouillon). */}
@@ -551,15 +584,15 @@ function CampaignsInner({ session }: { session: Session }) {
                         bougé se supprime pour de bon. Le serveur retient la même garde et répond 409 s'il
                         n'est pas d'accord : ce test local ne fait qu'éviter de proposer un bouton perdant. */}
                     {c.archivedAt ? (
-                      <button onClick={() => unarchive(c.id)} className="text-xs text-ink-500 hover:text-ink-900 hover:underline">
+                      <button onClick={() => unarchive(c.id)} className="text-xs text-ink-500 hover:text-ink-900 hover:underline" data-testid={TESTID_CSM.campagneRestaurer(c.id)}>
                         {t('Restaurer', 'Restore')}
                       </button>
                     ) : c.status === 'draft' && c.counts.total === c.counts.pending ? (
-                      <button onClick={() => remove(c)} className="text-xs text-danger-600 hover:underline">
+                      <button onClick={() => remove(c)} className="text-xs text-danger-600 hover:underline" data-testid={TESTID_CSM.campagneSupprimer(c.id)}>
                         {t('Supprimer', 'Delete')}
                       </button>
                     ) : (
-                      <button onClick={() => archive(c.id)} className="text-xs text-ink-500 hover:text-ink-900 hover:underline">
+                      <button onClick={() => archive(c.id)} className="text-xs text-ink-500 hover:text-ink-900 hover:underline" data-testid={TESTID_CSM.campagneArchiver(c.id)}>
                         {t('Archiver', 'Archive')}
                       </button>
                     )}

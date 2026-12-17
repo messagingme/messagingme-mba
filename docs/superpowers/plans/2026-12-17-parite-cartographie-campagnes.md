@@ -31,8 +31,9 @@ nomment les textes du CSM. Feuille de route du 2026-12-17 : après la 6.3, avant
    écriture n'appartienne à aucune des trois, ou à deux.
 2. **Les écritures de la famille et leur cible** :
    - `prepare_campaign`, `retry_campaign_recipient`, `control_campaign` en reprise : la règle commune (la page du oui) ;
-   - `control_campaign` (pause, déprogrammation, arrêt), `launch_campaign`, `archive_campaign` : `/campaigns?id=<campagne>`,
-     la ligne de la campagne entourée (pour une archivée, la liste des archivées ouverte) ;
+   - `control_campaign` (pause, déprogrammation), `launch_campaign`, `archive_campaign` : `/campaigns?id=<campagne>`, la
+     ligne de la campagne entourée (pour une archivée, la liste des archivées ouverte). L'arrêt, sans retour, reste le geste
+     de la personne comme les effacements (décision 3, relecture du 2026-12-17) ;
    - `create_saved_segment`, `update_saved_segment` : `/contacts?segment=<id>`, le panneau des filtres ouvert, le segment
      appliqué, son cadre entouré ;
    - `create_tag`, `rename_tag`, `tag_contacts` : `/tags`, la ligne de l'étiquette ; `tag_conversation` : la conversation,
@@ -41,7 +42,7 @@ nomment les textes du CSM. Feuille de route du 2026-12-17 : après la 6.3, avant
      Klaviyo, l'import HubSpot) restent `ECRITURES_A_CARTOGRAPHIER`, pour le lot de leur famille.
 3. **Le bouton de chaque exclusion** : une table `BOUTONS_DES_EXCLUSIONS` (outil exclu vers l'écran et le bouton), dont le
    refus d'une exclusion se sert : le CSM ouvre l'écran et entoure le bouton, sans jamais l'appeler. Pour ce lot :
-   `delete_campaign` (« Supprimer » de la ligne), `delete_saved_segment` (« Supprimer » du segment appliqué), `delete_tag`
+   `delete_campaign` (« Supprimer » de la ligne), l'arrêt de `control_campaign` (« Arrêter » de la ligne), `delete_saved_segment` (« Supprimer » du segment appliqué), `delete_tag`
    (« Supprimer » de la ligne). `chercher_outils` rend aussi cet écran pour un outil à faire faire.
 4. **La console porte les repères** : la ligne et les boutons d'une campagne par son id, la ligne et les boutons d'une
    étiquette par une clé dérivée de son nom (une fonction partagée de `web/lib/partage/`, sûre pour un sélecteur), le

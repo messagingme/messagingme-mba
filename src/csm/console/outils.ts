@@ -129,7 +129,8 @@ export const ARGS_DE_SEANCE = {
   // Parité des deux CSM, lot 1 : un outil hors du socle se trouve, se lit, puis s'appelle.
   chercher_outils: z.strictObject({ mots: z.string().trim().min(3).max(200) }),
   lire_outil: z.strictObject({ nom: z.string().min(1).max(100) }),
-  appeler_outil: z.strictObject({ nom: z.string().min(1).max(100), arguments: z.record(z.string(), z.unknown()) }),
+  // `{}` par défaut, et le schéma le dit (jaune du lot 1) : un outil sans paramètre ne coûte plus un pas si le modèle l'omet.
+  appeler_outil: z.strictObject({ nom: z.string().min(1).max(100), arguments: z.record(z.string(), z.unknown()).default({}) }),
 } as const;
 
 export type NomOutilDeSeance = keyof typeof ARGS_DE_SEANCE;
@@ -150,7 +151,8 @@ const DESCRIPTIONS_DE_SEANCE: Readonly<Record<NomOutilDeSeance, string>> = {
     + ' liste ne le fait. `mots` : des mots-clés EN ANGLAIS, comme les descriptions des outils (« campaign clicked »,'
     + ' « delete contacts »). Rend au plus huit outils : le nom, la première phrase, la plus petite offre qui l’ouvre,'
     + ' `ecran` (faux : une écriture que la console ne sait pas encore montrer, à faire faire) et `a_faire_faire` (vrai :'
-    + ' jamais par vous, la personne le fait sur son écran).',
+    + ' jamais par vous, la personne le fait sur son écran). `geste` dit l’écran et le bouton d’un geste que la personne'
+    + ' fait elle-même, quand la console sait les montrer : l’outil entier, ou seulement l’appel que `si` décrit.',
   lire_outil: 'Rend la description entière et les paramètres d’un outil, avant de l’appeler par `appeler_outil`.',
   appeler_outil: 'Appelle un outil de Messaging Me absent de votre liste, par son nom exact (trouvé par `chercher_outils`,'
     + ' lu par `lire_outil`), avec ses `arguments` tels que `lire_outil` les décrit. Les mêmes gardes s’appliquent : l’offre'
@@ -211,9 +213,12 @@ export function chercherOutils(mots: string, catalogue: readonly OutilExpose[], 
     .map((x) => decrireOutil(x.o));
 }
 
-/** Le JSON Schema d'arguments, sans sa version (`$schema`), comme la fiche (`SCHEMA_FICHE_BESOIN`). */
+/**
+ * Le JSON Schema d'arguments, sans sa version (`$schema`), comme la fiche (`SCHEMA_FICHE_BESOIN`). Celui de l'ENTRÉE (`io:
+ * 'input'`) : ce que le modèle écrit, où un champ qui a sa valeur par défaut n'est pas requis (`appeler_outil.arguments`).
+ */
 function schemaDe(args: z.ZodType): Record<string, unknown> {
-  const { $schema: _version, ...schema } = z.toJSONSchema(args);
+  const { $schema: _version, ...schema } = z.toJSONSchema(args, { io: 'input' });
   return schema;
 }
 

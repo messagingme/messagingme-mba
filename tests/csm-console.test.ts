@@ -209,6 +209,17 @@ describe('les outils de séance', () => {
     }
   });
 
+  it('🔴 appeler_outil annonce `arguments` facultatif, `{}` par défaut, et l’applique (jaune du lot 1)', () => {
+    const schema = exposes.find((o) => o.name === 'appeler_outil')!.parameters as {
+      required?: string[]; properties?: Record<string, { default?: unknown }>;
+    };
+    expect(schema.required).toEqual(['nom']);
+    expect(schema.properties?.arguments?.default).toEqual({});
+    expect(ARGS_DE_SEANCE.appeler_outil.safeParse({ nom: 'list_tags' })).toMatchObject({ success: true, data: { arguments: {} } });
+    expect(ARGS_DE_SEANCE.appeler_outil.safeParse({ nom: 'list_tags', arguments: null }).success).toBe(false);
+    expect(ARGS_DE_SEANCE.appeler_outil.safeParse({ nom: 'list_tags', arguments: [] }).success).toBe(false);
+  });
+
   it('refusent ce que leur schéma refuse', () => {
     expect(ARGS_DE_SEANCE.lire_besoin.safeParse({ besoin: 'inconnu' }).success).toBe(false);
     expect(ARGS_DE_SEANCE.lire_besoin.safeParse({ besoin: besoinsDe()[0]!.id, autre: 1 }).success).toBe(false);

@@ -54,18 +54,36 @@ describe('🔴 les refus d’avant l’appel passent avant l’accord (décision
   });
 
   it('console : après une lecture de tiers, une écriture sans écran se fait faire, sans demander l’accord', async () => {
+    // `prepare_campaign` servait d'exemple jusqu'à la cartographie des campagnes ; `set_contact_field` attend son lot.
     const m = monter();
     const qui = await ouvrir(m);
     m.reponses.push(
       reponse(null, [appel('get_messages', { conversation_id: 'c1' })]),
-      reponse(null, [appel('prepare_campaign', { name: 'Soldes' })]),
-      reponse('La personne prépare la campagne.'),
+      reponse(null, [appel('set_contact_field', { key: 'statut', value: 'client' })]),
+      reponse('La personne pose le champ.'),
     );
-    await ecrireMessage(m.deps, qui, 'Une campagne', null);
+    await ecrireMessage(m.deps, qui, 'Un champ', null);
     expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
-    expect(sorties(await filDe(m, qui)).find((e) => e.outil === 'prepare_campaign'))
+    expect(sorties(await filDe(m, qui)).find((e) => e.outil === 'set_contact_field'))
       .toMatchObject({ etat: 'fait', erreur: true, resultat: expect.stringContaining('La personne le fait elle-même') });
     expect(m.appelsOutils.map((a) => a.nom)).toEqual(['get_messages']);
+  });
+
+  it('console : cartographiée, une campagne préparée après une lecture de tiers (les cliqueurs) attend l’accord de l’administrateur', async () => {
+    // Le plan de la cartographie des campagnes : `find_contacts` est une lecture de tiers, et le `prepare_campaign` qui la
+    // suit attend l'accord, ce qui est voulu.
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(
+      reponse(null, [appel('find_contacts', { clicked_within_days: 30 })]),
+      reponse(null, [appel('prepare_campaign', { template_name: 'offre', template_language: 'fr', clicked_within_days: 30 })]),
+    );
+    await ecrireMessage(m.deps, qui, 'Une campagne aux cliqueurs', null);
+    expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
+    expect(sorties(await filDe(m, qui)).find((e) => e.outil === 'prepare_campaign')).toMatchObject({ etat: 'a_accorder' });
+    expect((await vueDeLaSeance(m.deps, (await m.seances.lire(qui.tenantId, qui.userId, qui.seanceId))!)).accord)
+      .toMatchObject({ outil: 'prepare_campaign', raison: 'ecriture_apres_lecture' });
+    expect(m.appelsOutils.map((a) => a.nom)).toEqual(['find_contacts']);
   });
 
   it('🔴 l’appel accordé est jugé de nouveau : une attente laissée par l’ancien ordre (un fil d’avant le déploiement) ne part pas', async () => {

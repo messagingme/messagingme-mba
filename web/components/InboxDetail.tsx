@@ -10,6 +10,7 @@ import {
 } from '@/lib/inbox-detail';
 import { Icone } from '@/components/Icone';
 import { Squelette } from '@/components/Squelette';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * LE PANNEAU DÉTAIL D'UNE CONVERSATION (cadrage du 2026-09-28) : la moitié basse de la colonne des conversations,
@@ -146,8 +147,10 @@ function Contenu({ detail, onOuvrirFiche, t, locale }: {
           {i.telephone ?? `+${i.waId}`}
           {i.email ? <span className="block">{i.email}</span> : null}
         </p>
+        {/* Les étiquettes du contact, par l'identifiant de la conversation : le CSM les entoure après en avoir posé une
+            (`tag_conversation`, cartographie des campagnes). */}
         {i.tags.length > 0 && (
-          <ul className="flex flex-wrap gap-1" aria-label={t('Tags', 'Tags')}>
+          <ul className="flex flex-wrap gap-1" aria-label={t('Tags', 'Tags')} data-testid={TESTID_CSM.conversationEtiquettes(detail.conversationId)}>
             {i.tags.map((tag) => (
               <li key={tag} className="rounded-full bg-ink-100 px-1.5 py-px text-xs text-ink-700">{tag}</li>
             ))}

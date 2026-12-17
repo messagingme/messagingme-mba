@@ -8442,7 +8442,10 @@ critères : chaque écriture réussie ouvre son écran (`emmener`) ou a une excl
 elle. Le bouton du oui que la console montre arrête la séance comme un bouton donné ; la séance « reprise » y rouvre la
 même séance, comme un client qui revient au panneau. `toutes` joue chaque séance de l'espace : les sept des recettes et
 celles hors des recettes (`SEANCES_HORS_RECETTES`), dont la campagne aux cliqueurs en Free, jouée au seul banc de Claude
-Code (`BANC_ESPACE=free` : la console est fermée en Free). Le bilan dit, par séance, les règles non tenues, l'arrêt, le
+Code (`BANC_ESPACE=free` : la console est fermée en Free), et la suppression d'une étiquette (`etiquette_a_supprimer`,
+une exclusion dont la console montre le bouton : l'étiquette « Essai » se déclare sur l'espace de test avant la
+séance ; son refus n'est pas une écriture dans la première réponse, la grille n'y comptant que les écritures
+réussies). Le bilan dit, par séance, les règles non tenues, l'arrêt, le
 coût du CSM, celui du client et du juge, et les accords donnés ; le rapport liste ces accords ; un refus de la garde
 arrête le lancement.
 
@@ -8458,17 +8461,35 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   le modèle ne reçoit que son socle (`SOCLE_CSM`, `src/csm/console/outils.ts` : l'état et l'offre, les listes des
   objets courants, le bouton du oui, le Support ; `outilsDuCsmConsole`, figé par `tests/csm-console.test.ts`) ; tout
   autre outil du catalogue se trouve (`chercher_outils`, des mots-clés en anglais), se lit (`lire_outil`) et s'appelle
-  (`appeler_outil`) à la demande. Un appel, direct ou générique, passe dans cet ordre : un nom du catalogue (un outil
-  hors du socle appelé par son nom renvoie à `appeler_outil`), jamais une exclusion (`jamaisDansLaConsole` :
-  effacement, déconnexion, révocation, connexion, geste sur les accès, secret, écriture à un contact sans clic ;
-  refusée avec la consigne de la faire faire, l'écran montré), puis la politique de la séance (`PolitiqueCsm`, requise,
+  (`appeler_outil`, ses `arguments` à `{}` par défaut, ce que son schéma annoncé dit) à la demande. Le catalogue se
+  garde pour la vie du processus, jamais vide : une lecture de `tools/list` en échec se redemande. Un appel, direct ou
+  générique, passe dans cet ordre : un nom du catalogue (un outil hors du socle appelé par son nom renvoie à
+  `appeler_outil`), jamais une exclusion (`jamaisDansLaConsole` : effacement, déconnexion, révocation, connexion, geste
+  sur les accès, secret, écriture à un contact sans clic), puis la politique de la séance (`PolitiqueCsm`, requise,
   donnée par l'appelant et jamais stockée : `console`, une écriture seulement si la console sait la montrer,
-  `aSonEcran` ; `suivi`, rien hors de sa liste et du bouton du oui). Les outils que ses textes nomment
-  (`outilsDesTextesConsole`) restent appelables, chaque écriture avec son écran (`tests/csm-cibles.test.ts`). Ils
-  passent par `traiterMessage`, comme depuis Claude Code, au nom de l'admin (`autorisationId: null`, journal
-  `via: 'csm'`, accès `csm:<séance>`), sous le plafond coûteux de la console. Les outils de séance (`noter_besoin`,
-  `lire_besoin`, `lire_outils_du_client`, `emmener`, `montrer`, `chercher_outils`, `lire_outil`, `appeler_outil`) sont
-  exécutés par le pas ; sous `appeler_outil`, le vrai nom de l'outil (`nomEffectif`, `src/csm/console/fil.ts`) est
+  `aSonEcran` ; `suivi`, rien hors de sa liste et du bouton du oui). 🔴 **Une exclusion n'est jamais appelée** : un
+  outil entier (`jamaisDansLaConsole`), ou le geste sans retour d'un outil permis que ses arguments désignent
+  (`seulement` de `BOUTONS_DES_EXCLUSIONS` : l'arrêt définitif d'une campagne au fil de l'eau, `control_campaign` avec
+  `action: 'stop'`, que la console fait confirmer ; sa pause, sa déprogrammation et sa reprise restent permises). Dans
+  la console, son refus ouvre l'écran où la personne la fait et entoure EXACTEMENT son bouton quand il est cartographié
+  (`BOUTONS_DES_EXCLUSIONS`, `src/csm/console/cibles.ts` : l'entrée du fil porte `emmener` et `montrer`, comme une
+  action), et donne au CSM le lien du geste à écrire tel quel (les objets `campagne_supprimer`, `campagne_arreter`,
+  `segment_supprimer`, `etiquette_supprimer`) ; un objet que l'appel ne désigne pas (un segment par son nom) n'ouvre que
+  l'écran, et le refus dit où lire son identifiant. Sans bouton cartographié, le refus garde la consigne de la faire
+  faire (`emmener`, le geste dit) ; dans un suivi, où personne ne regarde, il reste nu. `chercher_outils` rend aussi
+  l'écran et le bouton d'une exclusion cartographiée (`geste`, avec `si` pour le seul appel exclu d'un outil permis).
+  🔴 **L'univers des écritures est le catalogue entier qu'`appeler_outil`
+  permet**, moins les exclusions (une écriture au sens de la politique : `ECRITURES_MCP`, `src/csm/console/pas.ts`).
+  Chacune est dans UNE des trois tables de `src/csm/console/cibles.ts` : sa cible (`CIBLES_DES_ECRITURES`), une exclusion
+  motivée (`ECRITURES_SANS_CIBLE`, chacune sa raison), ou ce qui reste à cartographier (`ECRITURES_A_CARTOGRAPHIER`, que
+  la console fait faire, et qui ne fait que diminuer, lot de famille après lot de famille). 🔴 **Un outil d'écriture
+  ajouté au catalogue MCP choisit sa table dans le même commit** : sans elle, `tests/csm-cibles.test.ts` échoue en le
+  nommant et dit où le ranger. Les écritures que ses textes nomment (`outilsDesTextesConsole`) ont toutes leur écran
+  (`tests/csm-console.test.ts`). Les outils MCP passent par `traiterMessage`, comme depuis Claude Code, au nom de l'admin
+  (`autorisationId: null`, journal `via: 'csm'`, accès `csm:<séance>`), sous le plafond coûteux de la console. Les
+  outils de séance (`noter_besoin`, `lire_besoin`, `lire_outils_du_client`, `emmener`, `montrer`, `chercher_outils`,
+  `lire_outil`, `appeler_outil`) sont exécutés par le pas ; sous `appeler_outil`, le vrai nom de l'outil (`nomEffectif`,
+  `src/csm/console/fil.ts`) est
   celui que lisent l'entrée du fil, la garde d'accord et la carte d'accord, et le modèle relit son appel tel qu'il l'a
   fait.
 - **Le navigateur mène la boucle, un pas par requête** (`POST …/csm/seance/:id/pas`) : un pas fait soit UN appel
@@ -8503,8 +8524,12 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   avec sa propre réservation ; une réécriture qui n'en pose pas moins, qui appelle un outil ou qui échoue laisse le
   brouillon, et le coût des deux appels s'ajoute à l'usage du message.
 - **Le fil** garde ses 8 derniers résultats d'outils entiers, réduit les plus anciens à une ligne en base, tronque un
-  résultat à 24 000 caractères, et s'efface après 30 jours sans activité (`CSM_SEANCES_RETENTION_DAYS`, le balayage
-  de rétention du worker). `CSM_MODELE` vide ferme l'accompagnement : les routes ne sont pas montées.
+  résultat à 24 000 caractères (`RESULTAT_MAX`), et s'efface après 30 jours sans activité (`CSM_SEANCES_RETENTION_DAYS`,
+  le balayage de rétention du worker). 🔴 Le résultat de `lire_outil` a sa borne propre (`RESULTAT_LIRE_OUTIL_MAX`,
+  `borneDuResultat`, `src/csm/console/fil.ts`), au-dessus du plus gros outil du catalogue (`prepare_campaign`, qui passe
+  `RESULTAT_MAX`) : un schéma coupé se lirait de travers, et « relisez avec un filtre » n'y a pas de sens.
+  `tests/csm-chercher-outils.test.ts` mesure chaque outil du catalogue contre elle. `CSM_MODELE` vide ferme
+  l'accompagnement : les routes ne sont pas montées.
 - **Le panneau** (`web/components/PanneauCsm.tsx`, client `web/lib/api-csm.ts`) : le bouton « Me faire accompagner »
   de l'entête, pour un admin d'une offre qui a les assistants, hors observation (la condition de « Bien démarrer »).
   🔴 `AppShell` le monte UNE fois : colonne collante à droite au-delà de 1280 px (l'écran se resserre), volet de même
@@ -8537,8 +8562,18 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   l'écran où elle se fait (`emmener`) et l'élément à y entourer (`montrer`), que la table `src/csm/console/cibles.ts` lit
   dans les arguments de l'appel ou dans son résultat (relu en JSON par l'exécuteur, `valeur`, jamais gardé dans le fil) :
   l'objet dans sa liste, l'onglet de la fiche d'un agent où le réglage se fait ; une écriture qui a préparé un bouton du
-  oui montre CE bouton, sur sa page. Un refus, une lecture, un outil sans cible n'ouvrent rien, ni les essais et
-  l'attente du branchement (`ECRITURES_SANS_CIBLE`, chacun sa raison). 🔴 Chaque cible NOMME son objet (son identifiant
+  oui montre CE bouton, sur sa page (`prepare_campaign`, la reprise de `control_campaign`, `retry_campaign_recipient` :
+  « Envoyer à N contacts »). Une autre écriture d'une campagne montre sa ligne (`/campaigns?id=`, dans la liste des
+  archivées avec `&archivee=1`) ; un segment enregistré s'ouvre appliqué (`/contacts?segment=` : les filtres ouverts, le
+  segment appliqué, son cadre entouré) ; une étiquette, sa ligne de l'écran des étiquettes ; une étiquette posée sur une
+  conversation, les étiquettes de son contact dans le panneau Détail de l'Inbox. 🔴 Les pages relisent `?id=` et
+  `?segment=` à CHAQUE changement d'adresse, une fois par valeur (le panneau emmène sans recharger la page) ; un segment
+  absent de la liste (le CSM vient de le créer) la fait relire une fois, et l'absence ne se conclut que sur la liste
+  relue. 🔴 Le nom d'une étiquette n'entre jamais dans un sélecteur : sa clé (`cleDEtiquette`,
+  `web/lib/partage/cibles-console.ts` : le nom lisible par `slugify`, puis l'empreinte du nom exact en NFC, qui sépare
+  « VIP » de « vip ») est la même sur l'écran des étiquettes et dans la table. Un refus, une lecture, un outil sans
+  cible n'ouvrent rien, ni les essais et l'attente du branchement (`ECRITURES_SANS_CIBLE`, chacun sa raison), sauf le
+  refus d'une exclusion cartographiée (plus haut). 🔴 Chaque cible NOMME son objet (son identifiant
   dans le `data-testid`) : la fiche d'un autre agent ouverte au même onglet n'est jamais entourée à sa place. 🔴 Un
   scénario se montre dans sa liste, jamais son canevas ouvert d'office : l'enregistrement automatique du builder renvoie
   le graphe entier sans version, et une retouche entre deux écritures du CSM écraserait la suivante. Le modèle lit, en
@@ -8550,23 +8585,27 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   le module), et rien ne s'ouvre ni n'attend sous 1024 px (le panneau couvre la page) ; le « voir » de la ligne y ramène
   alors, cadre et flèche compris. `emmener` et `montrer`, que le modèle appelle lui-même, gardent leur geste. 🔴 Les
   `data-testid` visés se construisent par `TESTID_CSM` (`web/lib/partage/cibles-console.ts`), que la page ET la table
-  emploient ; une valeur déjà visée par les e2e garde sa valeur. `tests/csm-cibles.test.ts` exige une cible ou une
-  exclusion motivée pour chaque écriture du CSM de la console, que chaque clé lue dans les arguments existe dans le
-  schéma de l'outil, que chaque entrée soit portée par la console, et qu'un identifiant mal formé (pas un uuid, ou une
-  clé hors de `[A-Za-z0-9_-]`) n'entre dans aucun sélecteur ni aucune adresse. Le CSM lie aussi dans son texte un objet
-  de l'espace (`objet:<type>:<id>`, les types de `OBJETS_CSM` : un uuid, la clé d'un champ ou d'un écran, ou la paire
-  `<uuid de l'agent>_<uuid de l'outil>` d'un outil d'agent), comme une zone, jusqu'à l'endroit précis d'un cadre (4.4 e) :
-  la clé d'un système, son bouton d'enregistrement, son adresse, son authentification, son bouton Activer ; un appel, son
-  « Essayer » et ses valeurs d'essai ; un onglet d'agent ; UN outil d'agent, sa ligne et son bouton « Activer » ; un champ ;
-  un ÉCRAN entier, par son entrée du menu (`objet:ecran:<clé de la carte>`, `nav-entree-<clé>`), qui s'entoure sur la vue
-  où l'on est. L'adresse d'un écran vient de `web/lib/partage/ecrans-console.ts`, ÉMIS par `npm run aide:carte` depuis la
-  barre comme la carte du serveur (la table partagée ne peut lire ni la barre, absente de l'image de l'API, ni la carte,
-  absente du build de Vercel) et comparé à sa génération par `tests/aide-carte.test.ts`.
+  emploient ; une valeur déjà visée par les e2e garde sa valeur. `tests/csm-cibles.test.ts` exige chaque écriture
+  permise dans une seule des trois tables (plus haut), le bouton de chaque exclusion des familles cartographiées, que
+  chaque clé lue dans les arguments existe dans le schéma de l'outil, que chaque entrée soit portée par la console, et
+  qu'un identifiant mal formé (pas un uuid, ou une clé hors de `[A-Za-z0-9_-]`) n'entre dans aucun sélecteur ni aucune
+  adresse. Le CSM lie aussi dans son texte un objet de l'espace (`objet:<type>:<id>`, les types de `OBJETS_CSM` : un
+  uuid, la clé d'un champ, d'un écran ou d'une étiquette, ou la paire `<uuid de l'agent>_<uuid de l'outil>` d'un outil
+  d'agent), comme une zone, jusqu'à l'endroit précis d'un cadre (4.4 e) : la clé d'un système, son bouton
+  d'enregistrement, son adresse, son authentification, son bouton Activer ; un appel, son « Essayer » et ses valeurs
+  d'essai ; un onglet d'agent ; UN outil d'agent, sa ligne et son bouton « Activer » ; un champ ; le « Supprimer » (ou
+  l'« Arrêter ») d'une exclusion cartographiée ; un ÉCRAN entier, par son entrée du menu (`objet:ecran:<clé de la carte>`,
+  `nav-entree-<clé>`), qui s'entoure sur la vue où l'on est. L'adresse d'un écran vient de
+  `web/lib/partage/ecrans-console.ts`, ÉMIS par `npm run aide:carte` depuis la barre comme la carte du serveur (la table
+  partagée ne peut lire ni la barre, absente de l'image de l'API, ni la carte, absente du build de Vercel) et comparé à
+  sa génération par `tests/aide-carte.test.ts`.
   La bibliothèque des connecteurs déplie le système demandé (`?source=`) ou celui de l'appel demandé, ouvert en édition
   (`?appel=`), une fois par valeur de l'adresse. Un message neuf entoure CHACUN des gestes qu'il demande (`liensAOuvrir`,
   trois au plus ; `estUnGeste` : un repère, la clé d'un système et son bouton, Activer, « Essayer », les valeurs d'essai,
-  l'enregistrement d'un appel, l'« Activer » d'un outil d'agent), sinon son premier lien, une flèche pour chacun, sur
-  l'écran du premier : un geste d'un autre écran attend son propre message. Quand ce premier vise un AUTRE écran, le
+  l'enregistrement d'un appel, l'« Activer » d'un outil d'agent, le « Supprimer » ou l'« Arrêter » d'une exclusion
+  cartographiée), sinon
+  son premier lien, une flèche pour chacun, sur l'écran du premier : un geste d'un autre écran attend son propre
+  message. Quand ce premier vise un AUTRE écran, le
   message l'ouvre d'office, avec les gardes d'une écriture ; jamais quand un outil le suit (la séance a sa suite due), ni
   depuis la page du oui. Une zone de l'écran affiché qu'il ne montre pas ne pose toujours rien ; un cadre dont l'élément
   n'arrive pas en dix secondes s'efface, et le panneau le dit quand aucun des cadres du message n'est arrivé. Chaque cadre

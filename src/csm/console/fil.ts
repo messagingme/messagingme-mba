@@ -107,6 +107,16 @@ export const TEXTE_CLIENT_MAX = 4000;
 export const MAX_PAS_PAR_MESSAGE = 40;
 /** Un résultat d'outil au-delà de cette longueur est tronqué, avec sa note : le CSM relit avec un filtre. */
 export const RESULTAT_MAX = 24_000;
+/**
+ * 🔴 LA BORNE DE `lire_outil`, LA SIENNE (parité des deux CSM, jaune du lot 1) : la description entière d'un outil et ses
+ * paramètres ne se relisent pas « avec un filtre », et un schéma coupé se lirait de travers. Mesurée : `prepare_campaign`,
+ * le plus gros du catalogue, en fait environ 30 000, au-delà de `RESULTAT_MAX`. `tests/csm-chercher-outils.test.ts` exige
+ * que chaque outil du catalogue y tienne.
+ */
+export const RESULTAT_LIRE_OUTIL_MAX = 40_000;
+
+/** La longueur au-delà de laquelle le résultat de cet outil se coupe. */
+export const borneDuResultat = (outil: string): number => (outil === 'lire_outil' ? RESULTAT_LIRE_OUTIL_MAX : RESULTAT_MAX);
 /** Les derniers résultats gardés entiers ; les plus anciens sont réduits à une ligne, en base comme pour le modèle. */
 export const RESULTATS_GARDES = 8;
 

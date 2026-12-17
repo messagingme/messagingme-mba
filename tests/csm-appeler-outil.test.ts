@@ -5,8 +5,9 @@ import {
 } from '../src/csm/console/fil';
 import { jamaisDansLaConsole, outilsDuCsmConsole } from '../src/csm/console/outils';
 import { accorder, ecrireMessage, unPas, vueDeLaSeance } from '../src/csm/console/pas';
+import { ECRITURES_A_CARTOGRAPHIER } from '../src/csm/console/cibles';
 import { OUTILS } from '../src/mcp/outils';
-import { CHEMIN_CSM } from '../web/lib/partage/cibles-console';
+import { CHEMIN_CSM, cleDEtiquette } from '../web/lib/partage/cibles-console';
 import { filDe, monter, ouvrir, reponse, tour, type Monte } from './csm-fixtures';
 
 /**
@@ -193,6 +194,78 @@ describe('🔴 appeler un outil sous la politique de la séance (tâche 1.3)', (
     expect(m.appelsOutils).toEqual([]);
   });
 
+  it('🔴 décision 3 : une exclusion de la famille n’est jamais appelée, son refus ouvre son écran et entoure SON bouton', async () => {
+    const m = monter();
+    const CAMPAGNE = '3e1d2c4b-5a6f-4e7d-8c9b-0a1b2c3d4e5f';
+    const qui = await jouer(m, [
+      { nom: 'appeler_outil', args: { nom: 'delete_tag', arguments: { tag: 'Essai' } } },
+      // Appelée directement par son nom, la même garde.
+      { nom: 'delete_campaign', args: { campaign_id: CAMPAGNE } },
+      { nom: 'appeler_outil', args: { nom: 'delete_saved_segment', arguments: { saved_segment: 'VIP' } } },
+    ]);
+    const [etiquette, campagne, segment] = await sorties(m, qui);
+    const cle = cleDEtiquette('Essai');
+    expect(etiquette).toMatchObject({ outil: 'delete_tag', erreur: true, emmener: '/tags', montrer: `etiquette-supprimer-${cle}` });
+    expect(etiquette!.resultat).toContain('jamais par la main du CSM');
+    expect(etiquette!.resultat).toContain(`[« Supprimer »](objet:etiquette_supprimer:${cle})`);
+    expect(etiquette!.resultat).toContain('part de tous les contacts qui la portent');
+    expect(campagne).toMatchObject({
+      outil: 'delete_campaign', erreur: true, emmener: `/campaigns?id=${CAMPAGNE}`, montrer: `campagne-supprimer-${CAMPAGNE}`,
+    });
+    // Un segment nommé, pas désigné par son identifiant : l'écran s'ouvre, rien n'est entouré, et le refus dit où le lire.
+    expect(segment).toMatchObject({ outil: 'delete_saved_segment', erreur: true, emmener: '/contacts', montrer: null });
+    expect(segment!.resultat).toContain('list_saved_segments');
+    // Jamais exécutées.
+    expect(m.appelsOutils).toEqual([]);
+  });
+
+  it('🔴 l’arrêt définitif d’une campagne n’est jamais fait par le CSM : refusé, son « Arrêter » montré ; la pause, la déprogrammation et la reprise passent', async () => {
+    const m = monter();
+    const CAMPAGNE = '3e1d2c4b-5a6f-4e7d-8c9b-0a1b2c3d4e5f';
+    const qui = await jouer(m, [
+      { nom: 'appeler_outil', args: { nom: 'control_campaign', arguments: { campaign_id: CAMPAGNE, action: 'stop' } } },
+      // Appelé directement par son nom, la même garde : l'exclusion passe avant le renvoi à `appeler_outil`.
+      { nom: 'control_campaign', args: { campaign_id: CAMPAGNE, action: 'stop' } },
+      { nom: 'appeler_outil', args: { nom: 'control_campaign', arguments: { campaign_id: CAMPAGNE, action: 'pause' } } },
+      { nom: 'appeler_outil', args: { nom: 'control_campaign', arguments: { campaign_id: CAMPAGNE, action: 'unschedule' } } },
+      { nom: 'appeler_outil', args: { nom: 'control_campaign', arguments: { campaign_id: CAMPAGNE, action: 'prepare_resume' } } },
+    ]);
+    const [indirect, direct, pause, deprogrammation, reprise] = await sorties(m, qui);
+    for (const arret of [indirect, direct]) {
+      expect(arret).toMatchObject({
+        outil: 'control_campaign', erreur: true, emmener: `/campaigns?id=${CAMPAGNE}`, montrer: `campagne-arreter-${CAMPAGNE}`,
+      });
+      expect(arret!.resultat).toContain('jamais par la main du CSM');
+      expect(arret!.resultat).toContain(`[« Arrêter »](objet:campagne_arreter:${CAMPAGNE})`);
+      expect(arret!.resultat).toContain('définitif');
+      // Sa raison, pas celle des effacements : le CSM sait que la pause et la reprise restent les siennes.
+      expect(arret!.resultat).toContain('la pause, la déprogrammation et la reprise restent les vôtres');
+    }
+    for (const permis of [pause, deprogrammation, reprise]) expect(permis).toMatchObject({ outil: 'control_campaign', erreur: false });
+    // Jamais l'arrêt : seules la pause, la déprogrammation et la reprise partent.
+    expect(m.appelsOutils.map((a) => a.args.action)).toEqual(['pause', 'unschedule', 'prepare_resume']);
+  });
+
+  it('🔴 l’arrêt d’une campagne dans un suivi : refusé, nu, même placé dans sa liste', async () => {
+    const m = monter();
+    m.deps.politique = { mode: 'suivi', ecritures: new Set(['control_campaign']) };
+    const qui = await jouer(m, [
+      { nom: 'appeler_outil', args: { nom: 'control_campaign', arguments: { campaign_id: '3e1d2c4b-5a6f-4e7d-8c9b-0a1b2c3d4e5f', action: 'stop' } } },
+    ]);
+    expect((await sorties(m, qui))[0]).toMatchObject({
+      outil: 'control_campaign', erreur: true, emmener: null, montrer: null, resultat: expect.stringContaining('restent les vôtres'),
+    });
+    expect(m.appelsOutils).toEqual([]);
+  });
+
+  it('🔴 décision 3 : dans un suivi, où personne ne regarde, le refus d’une exclusion reste nu, sans écran', async () => {
+    const m = monter();
+    m.deps.politique = { mode: 'suivi', ecritures: new Set(['create_tag']) };
+    const qui = await jouer(m, [{ nom: 'appeler_outil', args: { nom: 'delete_tag', arguments: { tag: 'Essai' } } }]);
+    expect((await sorties(m, qui))[0]).toMatchObject({ outil: 'delete_tag', erreur: true, emmener: null, montrer: null });
+    expect(m.appelsOutils).toEqual([]);
+  });
+
   it('🔴 vigilance 4 : même placée dans la liste d’un suivi, une exclusion n’est jamais exécutée', async () => {
     const m = monter();
     m.deps.politique = { mode: 'suivi', ecritures: new Set(['delete_contacts', 'invite_member']) };
@@ -216,12 +289,37 @@ describe('🔴 appeler un outil sous la politique de la séance (tâche 1.3)', (
   });
 
   it('🔴 dans la console, une écriture qui n’a pas d’écran se fait faire : refusée avec la consigne, jamais exécutée', async () => {
+    // `prepare_campaign` l'était jusqu'à la cartographie des campagnes ; `set_contact_field` attend le lot de sa famille.
+    expect(ECRITURES_A_CARTOGRAPHIER.has('set_contact_field')).toBe(true);
     const m = monter();
-    const qui = await jouer(m, [{ nom: 'appeler_outil', args: { nom: 'prepare_campaign', arguments: {} } }]);
+    const qui = await jouer(m, [{ nom: 'appeler_outil', args: { nom: 'set_contact_field', arguments: {} } }]);
     expect((await sorties(m, qui))[0]).toMatchObject({
-      outil: 'prepare_campaign', erreur: true, resultat: expect.stringContaining('La personne le fait elle-même'),
+      outil: 'set_contact_field', erreur: true, resultat: expect.stringContaining('La personne le fait elle-même'), emmener: null, montrer: null,
     });
     expect(m.appelsOutils).toEqual([]);
+  });
+
+  it('🔴 cartographie des campagnes : prepare_campaign passe par l’exécuteur et ouvre la page du oui, son bouton entouré', async () => {
+    const m = monter();
+    const CAMPAGNE = '3e1d2c4b-5a6f-4e7d-8c9b-0a1b2c3d4e5f';
+    const OUI = '4f2e3d5c-6b7a-4f8e-9d0c-1b2c3d4e5f6a';
+    m.deps.outils.appeler = async (qui, nom, args) => {
+      m.appelsOutils.push({ qui, nom, args });
+      const valeur = { campaign_id: CAMPAGNE, status: 'draft', will_send: 12, go_live: { go_live_id: OUI, bouton: 'Envoyer à 12 contacts' } };
+      return { texte: JSON.stringify(valeur), erreur: false, ecran: null, valeur };
+    };
+    const qui = await jouer(m, [{ nom: 'appeler_outil', args: { nom: 'prepare_campaign', arguments: { template_name: 'offre', template_language: 'fr' } } }]);
+    expect(m.appelsOutils.map((a) => a.nom)).toEqual(['prepare_campaign']);
+    expect((await sorties(m, qui))[0]).toMatchObject({
+      outil: 'prepare_campaign', erreur: false, emmener: `/mise-en-ligne?id=${OUI}`, montrer: 'mise-en-ligne-bouton',
+    });
+  });
+
+  it('🔴 appeler_outil sans `arguments` : l’outil part avec un objet vide, plus de pas perdu (jaune du lot 1)', async () => {
+    const m = monter();
+    const qui = await jouer(m, [{ nom: 'appeler_outil', args: { nom: 'list_campaigns' } }]);
+    expect(m.appelsOutils).toMatchObject([{ nom: 'list_campaigns', args: {} }]);
+    expect((await sorties(m, qui))[0]).toMatchObject({ outil: 'list_campaigns', erreur: false });
   });
 
   it('🔴 en suivi, toute écriture hors de sa liste est refusée, et le bouton du oui passe', async () => {

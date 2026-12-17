@@ -286,6 +286,21 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect(message).not.toContainText('**');
   });
 
+  test('🔴 la ligne d’une campagne dit ce que le CSM a fait : un arrêt refusé montre son bouton, ce n’est pas une pause', async ({ page }) => {
+    const arret = outil('o1', 'control_campaign', {
+      erreur: true, emmener: '/campaigns?id=c1', montrer: 'campagne-arreter-c1', resultat: 'Pas par vous : `control_campaign`…',
+    });
+    const fil = [client('c1', 'Arrêtez la campagne'), arret, outil('o2', 'control_campaign'), outil('o3', 'launch_campaign'), csm('m1', 'Voici.')];
+    await monter(page, { depart: seance(fil) });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-outil')).toHaveText([
+      /Je vous montre le bouton qui arrête la campagne/,
+      /Je mets la campagne en pause, la déprogramme ou prépare sa reprise/,
+      /Je relis le lancement de la campagne, ou je reprends un envoi coupé/,
+    ]);
+  });
+
   test('le guide « Bien démarrer » s’efface sous le panneau ouvert, et revient à sa fermeture', async ({ page }) => {
     await monter(page);
     await page.addInitScript(() => {

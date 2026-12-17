@@ -397,16 +397,27 @@ méthode), jamais en lot de jaunes.
   (signalé à la session CSM pour la 6.2).
 - **Les outils de séance échappent à la politique** (`noter_besoin`, `emmener`, `montrer`, `chercher_outils`,
   `lire_outil`) : voulu pour la console, à décider pour le suivi.
-- **`appeler_outil` exige `arguments`**, même vide : un outil sans paramètre coûte un pas perdu si le modèle l'omet.
-- **`catalogue()` mémorise une liste vide** si `tools/list` échoue au premier appel : ne pas garder un résultat vide.
-- **`lire_outil` d'un très gros schéma** (`create_scenario`, `update_scenario`) peut passer la borne d'un résultat
-  (24 000 caractères) et se couper avec une note « relisez avec un filtre » qui n'a pas de sens ici : mesurer, puis une
-  borne propre.
 - **Les `outils_suggeres` de `get_setup_state`** appelés par leur nom coûtent un pas (le renvoi à `appeler_outil`).
 - **Le libellé du panneau** pour `chercher_outils` et `lire_outil` est celui par défaut (« Je consulte votre espace »).
 - **Le banc** : la séance « reprise » de la console rouvre la même séance (un client qui revient au panneau), plus
   facile qu'au banc de Claude Code ; les séances peuvent écrire au Support pour de vrai (l'accord donné au nom du
   client).
+
+Ce que la relecture du premier lot de cartographie (les campagnes, 2026-12-17) a laissé, plan
+`docs/superpowers/plans/2026-12-17-parite-cartographie-campagnes.md` :
+
+- **`tag_contacts` peut retirer une étiquette de tous ses porteurs** (l'effet de `delete_tag`, qui est une exclusion), et
+  **`rename_tag` vers un nom existant fusionne les deux étiquettes, sans retour** : à parité avec l'écran, mais à
+  trancher avec Julien.
+- **`update_saved_segment` remplace des critères sans la confirmation de « Remplacer »** que l'écran demande.
+- **Une écriture déclarée lecture (`readOnlyHint` à tort) échappe à l'univers des écritures** : ni table, ni politique.
+  Antérieur au lot.
+- **`conversation-etiquettes-<id>` n'existe que si le Détail de la conversation est déplié** : sinon le cadre ne trouve
+  rien à entourer.
+- **La clé d'étiquette est sensible à la casse du nom que le modèle donne** : « essai » ne trouve pas la ligne
+  « Essai ».
+- **La mesure du banc** : la séance « cliqueurs » passe de « faire faire » à « faire lui-même » (`prepare_campaign`
+  cartographiée), donc sa hausse de coût est construite. La comparaison est à décider avec Julien avant la mesure.
 
 ## 🟡 Le CSM de la console, essai 372 : ce qui reste (2026-12-15)
 

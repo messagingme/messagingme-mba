@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { inputClsAuto } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
 import { Modale } from '@/components/Modale';
 import { useConfirmation } from '@/components/Confirmation';
 import { filtersActive, type ContactFilters } from '@/lib/partage/contact-filters';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import {
   chargerSegmentsEnregistres, enregistrerSegment, messageRefus, modifierSegment, supprimerSegment, type SegmentEnregistreVue,
 } from '@/lib/segments-enregistres';
@@ -23,11 +24,15 @@ import {
  * ⚠️ Libellé « Segments enregistrés », jamais « Segments » seul : le volet Shopify a ses « Segments Shopify ».
  * Caché quand la route ne répond pas (API plus ancienne, panne) : le reste du panneau marche sans lui.
  */
-export function SegmentsEnregistres({ tenantId, filters, onApply }: {
+export function SegmentsEnregistres({ tenantId, filters, onApply, segmentDemande, onSegmentApplique }: {
   tenantId: string;
   filters: ContactFilters;
   /** Les filtres du segment choisi, qui remplacent ceux du panneau, et son nom. */
   onApply: (filtres: ContactFilters, nom: string) => void;
+  /** Le segment que la page demande d'appliquer (`?segment=` des contacts, cartographie des campagnes), ou rien. */
+  segmentDemande?: string | null;
+  /** La demande est servie (appliquée, ou impossible) : la page ne la redemande plus. */
+  onSegmentApplique?: () => void;
 }) {
   const t = useT();
   const confirmer = useConfirmation();
@@ -49,6 +54,36 @@ export function SegmentsEnregistres({ tenantId, filters, onApply }: {
     void chargerSegmentsEnregistres(tenantId).then((lus) => { if (vivant) setSegments(lus); });
     return () => { vivant = false; };
   }, [tenantId]);
+
+  /**
+   * Le segment que la page demande (cartographie des campagnes) : appliqué comme un choix dans la liste, dès qu'elle est
+   * lue, puis rendu à la page. Absent de la liste (le CSM vient de le créer), elle se relit une fois avant de renoncer, et
+   * l'absence ne se conclut que sur la liste RELUE : la page se redessine pendant la relecture, et l'effet avec elle.
+   * Illisible, il ne s'applique pas, comme au choix.
+   */
+  const servie = useRef<string | null>(null);
+  const relue = useRef<{ id: string; avant: SegmentEnregistreVue[] } | null>(null);
+  useEffect(() => {
+    if (!segmentDemande) { servie.current = null; return; }
+    if (segments === null || servie.current === segmentDemande) return;
+    const s = segments.find((x) => x.id === segmentDemande);
+    if (s === undefined) {
+      if (relue.current?.id !== segmentDemande) {
+        relue.current = { id: segmentDemande, avant: segments };
+        void recharger();
+        return;
+      }
+      // La relecture n'est pas encore arrivée : la même liste qu'avant elle.
+      if (relue.current.avant === segments) return;
+    }
+    servie.current = segmentDemande;
+    if (s !== undefined && !s.illisible && s.filtres) {
+      setAppliqueId(s.id);
+      setErreur(null);
+      onApply(s.filtres, s.nom);
+    }
+    onSegmentApplique?.();
+  }, [segmentDemande, segments, recharger, onApply, onSegmentApplique]);
 
   if (segments === null) return null;
   const applique = segments.find((s) => s.id === appliqueId) ?? null;
@@ -132,8 +167,10 @@ export function SegmentsEnregistres({ tenantId, filters, onApply }: {
             {t('Enregistrer comme segment', 'Save as segment')}
           </Bouton>
         )}
+        {/* Le segment appliqué et ses boutons, dans un cadre qui porte son identifiant : le CSM l'entoure après l'avoir
+            enregistré ou réglé, et entoure son « Supprimer » quand la personne le lui demande (cartographie des campagnes). */}
         {applique && (
-          <>
+          <div className="flex flex-wrap items-end gap-2" data-testid={TESTID_CSM.segmentApplique(applique.id)}>
             <span className="self-center text-xs text-ink-500" data-testid="segment-choisi">
               {t('Choisi :', 'Chosen:')} <span className="font-medium text-ink-700">{applique.nom}</span>
             </span>
@@ -142,13 +179,17 @@ export function SegmentsEnregistres({ tenantId, filters, onApply }: {
                 {t('Remplacer', 'Replace')}
               </Bouton>
             )}
-            <Bouton variante="discret" taille="petite" disabled={enCours} onClick={() => { setNom(applique.nom); setErreur(null); setFenetre('renommer'); }}>
+            <Bouton
+              variante="discret" taille="petite" disabled={enCours}
+              onClick={() => { setNom(applique.nom); setErreur(null); setFenetre('renommer'); }}
+              data-testid={TESTID_CSM.segmentRenommer(applique.id)}
+            >
               {t('Renommer', 'Rename')}
             </Bouton>
-            <Bouton variante="discret" taille="petite" disabled={enCours} onClick={() => void supprimer()} data-testid="segment-supprimer">
+            <Bouton variante="discret" taille="petite" disabled={enCours} onClick={() => void supprimer()} data-testid={TESTID_CSM.segmentSupprimer(applique.id)}>
               {t('Supprimer', 'Delete')}
             </Bouton>
-          </>
+          </div>
         )}
       </div>
       {erreur && fenetre === null && <p className="text-xs text-danger-700" role="alert">{erreur}</p>}

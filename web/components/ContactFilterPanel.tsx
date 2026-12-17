@@ -29,7 +29,9 @@ import { SegmentsEnregistres } from '@/components/SegmentsEnregistres';
  * (segments, 2026-10-31 : `FiltresAchatsActivite`), le volet Shopify (commandes de la boutique, 2026-11-21 :
  * `FiltresShopify`) et le volet Klaviyo (les segments Klaviyo suivis, 2026-12-04 : `FiltresKlaviyo`).
  */
-export function ContactFilterPanel({ tenantId, filters, onChange, userFields, tagSuggestions, onClear, lignes, voletShopifyOuvert = false }: {
+export function ContactFilterPanel({
+  tenantId, filters, onChange, userFields, tagSuggestions, onClear, lignes, voletShopifyOuvert = false, segmentDemande, onSegmentApplique,
+}: {
   /** L'espace, pour lire la liste des champs de la fiche : elle seule dit quels filtres d'analyse l'API sait appliquer. */
   tenantId: string;
   filters: ContactFilters;
@@ -45,6 +47,9 @@ export function ContactFilterPanel({ tenantId, filters, onChange, userFields, ta
   lignes: readonly unknown[];
   /** L'onglet « Shopify » de l'audience d'une campagne ouvre le volet Shopify ; le mini-CRM le laisse replié. */
   voletShopifyOuvert?: boolean;
+  /** Le segment enregistré que la page demande d'appliquer (`?segment=` des contacts), rendu par `onSegmentApplique`. */
+  segmentDemande?: string | null;
+  onSegmentApplique?: () => void;
 }) {
   const t = useT();
   /**
@@ -113,7 +118,10 @@ export function ContactFilterPanel({ tenantId, filters, onChange, userFields, ta
   return (
     <div className="space-y-3 rounded-carte border border-ink-200 bg-white p-4">
       {/* Les segments enregistrés : appliquer en REMPLACE les filtres posés (spec du 2026-12-01). */}
-      <SegmentsEnregistres tenantId={tenantId} filters={filters} onApply={(f) => onChange(f)} />
+      <SegmentsEnregistres
+        tenantId={tenantId} filters={filters} onApply={(f) => onChange(f)}
+        segmentDemande={segmentDemande} onSegmentApplique={onSegmentApplique}
+      />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="flex flex-col gap-1 text-xs text-ink-500">
           {t('Nom contient', 'Name contains')}

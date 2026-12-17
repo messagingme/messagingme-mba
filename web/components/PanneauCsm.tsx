@@ -62,7 +62,39 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   get_messages: ['Je lis des messages de vos contacts', 'Reading your contacts’ messages'],
   get_conversation: ['Je lis une conversation', 'Reading a conversation'],
   list_conversations: ['Je lis vos conversations', 'Reading your conversations'],
+  // La famille des campagnes, de leurs audiences et des étiquettes (cartographie des campagnes), exclusions comprises : le
+  // CSM ne les appelle jamais, il montre leur bouton.
+  find_contacts: ['Je cherche les contacts visés', 'Finding the targeted contacts'],
+  prepare_campaign: ['Je prépare la campagne, sans rien envoyer', 'Preparing the campaign, without sending anything'],
+  launch_campaign: ['Je relis le lancement de la campagne, ou je reprends un envoi coupé', 'Reading the campaign launch, or resuming an interrupted send'],
+  // L'arrêt définitif n'en est pas : il reste à la personne (une exclusion, son « Arrêter » montré).
+  control_campaign: ['Je mets la campagne en pause, la déprogramme ou prépare sa reprise', 'Pausing, unscheduling or preparing to resume the campaign'],
+  archive_campaign: ['Je range la campagne', 'Filing the campaign'],
+  retry_campaign_recipient: ['Je prépare le renvoi à un destinataire', 'Preparing a resend to a recipient'],
+  create_saved_segment: ['J’enregistre le segment', 'Saving the segment'],
+  update_saved_segment: ['Je règle le segment', 'Adjusting the segment'],
+  create_tag: ['Je crée l’étiquette', 'Creating the tag'],
+  rename_tag: ['Je renomme l’étiquette', 'Renaming the tag'],
+  tag_contacts: ['J’étiquette les contacts visés', 'Tagging the targeted contacts'],
+  tag_conversation: ['J’étiquette le contact de la conversation', 'Tagging the conversation’s contact'],
+  delete_campaign: ['Je vous montre le bouton qui supprime la campagne', 'Showing you the button that deletes the campaign'],
+  delete_saved_segment: ['Je vous montre le bouton qui supprime le segment', 'Showing you the button that deletes the segment'],
+  delete_tag: ['Je vous montre le bouton qui supprime l’étiquette', 'Showing you the button that deletes the tag'],
 };
+
+/**
+ * Un outil permis dont UN geste, sans retour, n'est jamais fait par le CSM : son refus ouvre l'écran du bouton (seul un
+ * refus d'exclusion porte `emmener`, `src/csm/console/pas.ts`) et se dit par ce bouton. Un arrêt refusé n'est pas une pause.
+ */
+const VERBES_DU_BOUTON_MONTRE: Readonly<Record<string, readonly [string, string]>> = {
+  control_campaign: ['Je vous montre le bouton qui arrête la campagne', 'Showing you the button that stops the campaign'],
+};
+
+/** Le libellé d'une ligne d'outil : celui du bouton qu'un refus montre, sinon celui de l'outil. */
+function libelleDeLaLigne(e: { outil: string; erreur: boolean; emmener: string | null }, t: (fr: string, en?: string) => string): string {
+  const bouton = e.erreur && e.emmener !== null && Object.hasOwn(VERBES_DU_BOUTON_MONTRE, e.outil) ? VERBES_DU_BOUTON_MONTRE[e.outil] : undefined;
+  return bouton === undefined ? libelleOutil(e.outil, t) : t(bouton[0], bouton[1]);
+}
 
 function libelleOutil(outil: string, t: (fr: string, en?: string) => string): string {
   const verbe = VERBES[outil];
@@ -861,7 +893,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
               {/* La ligne de l'action : d'elle part la flèche vers ce qu'elle a fait (4.4 c). */}
               <p className={`flex items-center gap-1.5 text-xs ${e.erreur ? 'text-danger-700' : 'text-ink-500'}`} data-testid="csm-outil" data-fleche-source={`outil:${e.id}`}>
                 <Icone nom={e.erreur ? 'attention' : e.etat === 'fait' ? 'valide' : 'chrono'} taille="petite" />
-                <span>{libelleOutil(e.outil, t)}</span>
+                <span>{libelleDeLaLigne(e, t)}</span>
                 {e.etat === 'refuse' && <span>{t('(refusé)', '(refused)')}</span>}
                 {aJour.has(e.id) && <span data-testid="csm-ecran-a-jour">{t('· écran à jour', '· screen updated')}</span>}
                 {lien && cible === null && <Link href={lien} className="text-brand-700 underline">{t('voir', 'view')}</Link>}

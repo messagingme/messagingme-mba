@@ -1,7 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { adresseDEssai, creerExecuteurCsm, executeurSansOutils, resultatDeLaReponse } from '../src/csm/console/executeur';
 import { outilsDuCsmConsole } from '../src/csm/console/outils';
-import type { DepsMcp } from '../src/mcp/outils';
+import { OUTILS, type DepsMcp } from '../src/mcp/outils';
+
+/** `tools/list` en panne sur commande (jaune du lot 1) : le nombre de listes à faire échouer ; le reste est le vrai serveur. */
+const panne = vi.hoisted(() => ({ listes: 0 }));
+vi.mock('../src/mcp/serveur', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('../src/mcp/serveur')>();
+  return {
+    ...reel,
+    traiterMessage: async (...a: Parameters<typeof reel.traiterMessage>) => {
+      if ((a[2] as { method?: unknown }).method === 'tools/list' && panne.listes > 0) {
+        panne.listes -= 1;
+        return { jsonrpc: '2.0', id: 0, error: { code: -32603, message: 'panne' } };
+      }
+      return reel.traiterMessage(...a);
+    },
+  };
+});
 
 /**
  * L'EXÉCUTEUR DES OUTILS DU CSM DE LA CONSOLE (lot 4, livraison 4.2) : la réponse JSON-RPC du serveur MCP lue en résultat
@@ -65,6 +81,22 @@ describe('la liste des outils, telle que le modèle la reçoit', () => {
   it('sans câblage MCP, chaque outil refuse au lieu de casser', async () => {
     expect(await executeurSansOutils.lister()).toEqual([]);
     expect(await executeurSansOutils.appeler({ tenantId: 't', userId: 'u', seanceId: 's' }, 'get_setup_state', {})).toMatchObject({ erreur: true });
+  });
+
+  it('🔴 un catalogue vide (`tools/list` en panne) ne se garde pas : la lecture suivante le redemande (jaune du lot 1)', async () => {
+    const bouchon = (): unknown => new Proxy(function () {} as never, {
+      get: (_c, p) => (typeof p === 'symbol' || p === 'then' ? undefined : bouchon()),
+      apply: () => bouchon(),
+    });
+    const ex = creerExecuteurCsm(bouchon() as DepsMcp);
+    panne.listes = 1;
+    expect(await ex.catalogue()).toEqual([]);
+    expect(await ex.lister()).toHaveLength(outilsDuCsmConsole().length);
+    expect(await ex.catalogue()).toHaveLength(OUTILS.length);
+    // Une liste lue se garde, elle : une panne ensuite ne la vide pas.
+    panne.listes = 1;
+    expect(await ex.catalogue()).toHaveLength(OUTILS.length);
+    panne.listes = 0;
   });
 });
 

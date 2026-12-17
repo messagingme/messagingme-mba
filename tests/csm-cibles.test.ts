@@ -1,21 +1,26 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { OUTILS } from '../src/mcp/outils';
-import { outilsDesTextesConsole } from '../src/csm/console/outils';
+import { OUTILS, outilsPour } from '../src/mcp/outils';
+import { jamaisDansLaConsole } from '../src/csm/console/outils';
+import { contexte } from '../src/csm/console/executeur';
+import { ECRITURES_MCP } from '../src/csm/console/pas';
 import {
-  CIBLES_DES_ECRITURES, cibleDeLEcriture, ECRITURES_SANS_CIBLE, ESSAI_DANS_LA_CONSOLE, GESTES_DES_ECRITURES, gesteDeLEcriture,
+  BOUTONS_DES_EXCLUSIONS, boutonDeLExclusion, CIBLES_DES_ECRITURES, cibleDeLEcriture, ECRITURES_A_CARTOGRAPHIER, ECRITURES_SANS_CIBLE,
+  ESSAI_DANS_LA_CONSOLE, exclusionParSesArguments, GESTES_DES_ECRITURES, gesteDeLEcriture,
 } from '../src/csm/console/cibles';
-import { estUnGeste, lieLAppel, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm } from '../web/lib/partage/cibles-console';
+import {
+  CHEMIN_CSM, cleDEtiquette, estCleSure, estUnGeste, lieLAppel, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm,
+} from '../web/lib/partage/cibles-console';
 import { ECRANS_CONSOLE } from '../web/lib/partage/ecrans-console';
 import { essayerAppel, type AgentRequetesRouteDeps } from '../src/http/agent-requetes';
 
 /**
  * CHAQUE ACTION DU CSM MONTRÉE LÀ OÙ ELLE SE FAIT (lot 4, livraison 4.4 c ; Julien à l'essai 369 : « quand l'agent fait
  * quelque chose, il doit ouvrir l'écran où ça se fait et highlighter le plus possible »). Ce fichier tient la règle
- * outil par outil : une écriture du CSM de la console a sa cible ou une exclusion motivée ; chaque élément visé est porté
- * par la console, par la même fonction que la table ; chaque écran ouvert existe ; un identifiant qui n'est pas un uuid
- * n'entre jamais dans un sélecteur.
+ * outil par outil : une écriture que le CSM de la console peut appeler a sa cible, une exclusion motivée, ou attend son lot
+ * (parité des deux CSM, cartographie des campagnes) ; chaque élément visé est porté par la console, par la même fonction
+ * que la table ; chaque écran ouvert existe ; un identifiant qui n'est pas un uuid n'entre jamais dans un sélecteur.
  */
 
 const WEB = join(__dirname, '..', 'web');
@@ -49,29 +54,58 @@ const visable = (testid: string): boolean => MOTIFS.some((m) => m.test(testid));
 const ARGS = {
   agent_id: ID, scenario: { id: ID }, conversation_id: ID, automation_id: ID, webhook_id: ID, system_id: ID, call_id: ID,
   form_id: '1234567890', template: { name: 'relance_devis', language: 'fr' }, key: 'code_postal',
+  campaign_id: ID, saved_segment: ID, name: 'Clients VIP', to: 'Clients VIP', add_tags: ['Clients VIP'],
 };
 const VALEUR = {
   id: ID, agent: { id: ID }, systeme: { id: ID }, appel: { sourceId: ID }, contact_id: ID, webhook_id: ID,
   webhook: { id: ID }, formulaire: { id: '1234567890' }, automation: { id: ID }, widget: { code: 'w8k2p' }, key: 'code_postal',
-  conversation_id: ID, name: 'relance_devis', language: 'fr',
+  conversation_id: ID, name: 'relance_devis', language: 'fr', campaign_id: ID, campaignId: ID, tag: 'Clients VIP',
 };
 
-const ECRITURES_DE_LA_CONSOLE = (() => {
-  // Les écritures que les textes du CSM lui font faire, par le socle ou par `appeler_outil` (parité des deux CSM, lot 1).
-  const console_ = new Set(outilsDesTextesConsole());
-  return (OUTILS as ReadonlyArray<{ nom: string; scope?: string }>).filter((o) => console_.has(o.nom) && o.scope === 'mcp:write').map((o) => o.nom).sort();
-})();
+/**
+ * 🔴 L'UNIVERS : TOUTES les écritures qu'`appeler_outil` permet (parité des deux CSM, décision 1 de la cartographie des
+ * campagnes), soit le catalogue que `tools/list` rend au CSM de la console (son contexte, `contexte`), moins les exclusions,
+ * réduit aux écritures que sa politique juge telles (`ECRITURES_MCP`, la même source que le refus).
+ */
+const ECRITURES_PERMISES = outilsPour(contexte({ tenantId: '', userId: '', seanceId: '' }))
+  .map((o) => o.nom).filter((n) => ECRITURES_MCP.has(n) && !jamaisDansLaConsole(n)).sort();
 
 describe('les cibles des écritures du CSM de la console', () => {
-  it('🔴 chaque outil d’écriture du CSM de la console a sa cible, ou une exclusion motivée, et jamais les deux', () => {
-    const avecCible = new Set(Object.keys(CIBLES_DES_ECRITURES));
-    const sans = new Set(Object.keys(ECRITURES_SANS_CIBLE));
-    expect(ECRITURES_DE_LA_CONSOLE.filter((n) => !avecCible.has(n) && !sans.has(n))).toEqual([]);
-    expect([...avecCible].filter((n) => sans.has(n))).toEqual([]);
-    // Ni outil inconnu, ni lecture : la table ne parle que des écritures que le CSM de la console peut faire.
-    const ecritures = new Set(ECRITURES_DE_LA_CONSOLE);
-    expect([...avecCible, ...sans].filter((n) => !ecritures.has(n))).toEqual([]);
+  it('🔴 chaque écriture qu’appeler_outil permet est dans UNE table : sa cible, une exclusion motivée, ou ce qui reste', () => {
+    const tables: ReadonlyArray<readonly [string, readonly string[]]> = [
+      ['CIBLES_DES_ECRITURES', Object.keys(CIBLES_DES_ECRITURES)],
+      ['ECRITURES_SANS_CIBLE', Object.keys(ECRITURES_SANS_CIBLE)],
+      ['ECRITURES_A_CARTOGRAPHIER', [...ECRITURES_A_CARTOGRAPHIER]],
+    ];
+    expect(ECRITURES_PERMISES.length).toBeGreaterThan(100);
+    // Le message NOMME l'outil et dit quoi faire : la session qui ajoute un outil MCP tombe ici sans connaître ce chantier.
+    const fautes = ECRITURES_PERMISES.flatMap((n) => {
+      const dans = tables.filter(([, t]) => t.includes(n)).map(([table]) => table);
+      if (dans.length === 1) return [];
+      return [dans.length === 0
+        ? `${n} est une écriture du catalogue rangée dans aucune table : ajoutez-la, dans src/csm/console/cibles.ts, par `
+          + 'défaut à ECRITURES_A_CARTOGRAPHIER (elle reste fermée au CSM de la console, qui la fait faire), à '
+          + 'CIBLES_DES_ECRITURES si la console sait la montrer (son écran et l’élément à entourer), et à ECRITURES_SANS_CIBLE '
+          + 'seulement avec une raison écrite, car cette table l’OUVRE au CSM sans rien montrer.'
+        : `${n} est dans plusieurs tables (${dans.join(', ')}) : gardez-la dans une seule, dans src/csm/console/cibles.ts.`];
+    });
+    expect(fautes).toEqual([]);
+    // Ni outil inconnu, ni lecture, ni exclusion : les tables ne parlent que des écritures permises.
+    const permises = new Set(ECRITURES_PERMISES);
+    expect(tables.flatMap(([, t]) => t).filter((n) => !permises.has(n))).toEqual([]);
     for (const [nom, raison] of Object.entries(ECRITURES_SANS_CIBLE)) expect(raison.length, nom).toBeGreaterThan(20);
+  });
+
+  it('🔴 ce qui reste ne contient aucune écriture cartographiée, et la famille des campagnes en est sortie', () => {
+    expect([...ECRITURES_A_CARTOGRAPHIER].filter((n) => Object.hasOwn(CIBLES_DES_ECRITURES, n) || Object.hasOwn(ECRITURES_SANS_CIBLE, n))).toEqual([]);
+    for (const nom of [
+      'prepare_campaign', 'launch_campaign', 'control_campaign', 'archive_campaign', 'retry_campaign_recipient', 'create_saved_segment',
+      'update_saved_segment', 'create_tag', 'rename_tag', 'tag_contacts', 'tag_conversation',
+    ]) expect(Object.hasOwn(CIBLES_DES_ECRITURES, nom), nom).toBe(true);
+    // Les voisines des audiences attendent le lot de leur famille (décision 2).
+    for (const nom of ['set_contact_field', 'set_contacts_consent', 'sync_shopify_customer_tags', 'sync_klaviyo_segments', 'import_hubspot_list']) {
+      expect(ECRITURES_A_CARTOGRAPHIER.has(nom), nom).toBe(true);
+    }
   });
 
   it('🔴 chaque cible ouvre un écran qui existe, et vise un élément que la table sait construire', () => {
@@ -105,17 +139,20 @@ describe('les cibles des écritures du CSM de la console', () => {
 
   it('🔴 un identifiant qui n’est pas un uuid n’entre dans aucun sélecteur : la page seule s’ouvre', () => {
     const piege = '"]<x>';
-    const args = Object.fromEntries(Object.keys(ARGS).map((k) => [k, piege]));
+    const args = { ...Object.fromEntries(Object.keys(ARGS).map((k) => [k, piege])), add_tags: [piege] };
     const valeur = {
       id: piege, agent: { id: piege }, systeme: { id: piege }, appel: { sourceId: piege }, contact_id: piege, webhook_id: piege,
       webhook: { id: piege }, formulaire: { id: piege }, automation: { id: piege }, widget: { code: piege }, key: piege,
-      conversation_id: piege, go_live: { go_live_id: piege },
+      conversation_id: piege, go_live: { go_live_id: piege }, campaign_id: piege, campaignId: piege, tag: piege,
     };
     for (const nom of Object.keys(CIBLES_DES_ECRITURES)) {
       const c = cibleDeLEcriture(nom, args, valeur);
       expect(c?.testid ?? '', nom).not.toContain(piege);
+      expect(c?.testid ?? '', nom).not.toMatch(/["\]<>]/);
       expect(c?.chemin ?? '', nom).not.toContain('<x>');
     }
+    // Le nom d'une étiquette entre par sa CLÉ dérivée, jamais tel quel : la ligne est visée, sans un caractère du piège.
+    expect(cibleDeLEcriture('create_tag', { name: piege }, { tag: piege })?.testid).toBe(`etiquette-ligne-${cleDEtiquette(piege)}`);
   });
 
   it('🔴 une écriture qui a préparé un bouton du oui montre CE bouton, sur sa page, avant tout le reste', () => {
@@ -160,6 +197,161 @@ describe('les cibles des écritures du CSM de la console', () => {
     // Sans identifiant d'outil lisible, l'onglet, comme avant ; sans agent, la liste.
     expect(cibleDeLEcriture('add_agent_tool', { agent_id: ID }, {})?.testid).toBe(`agent-contenu-${ID}-outils`);
     expect(cibleDeLEcriture('attach_connector_call', {}, { outil: { id: OUI } })).toEqual({ chemin: '/agents', testid: null });
+  });
+});
+
+describe('🔴 la famille des campagnes, de leurs audiences et des étiquettes (cartographie des campagnes, décision 2)', () => {
+  const BOUTON_RENDU = { go_live: { go_live_id: OUI } };
+  const PAGE_DU_OUI = { chemin: `/mise-en-ligne?id=${OUI}`, testid: 'mise-en-ligne-bouton' };
+  const LIGNE = { chemin: `/campaigns?id=${ID}`, testid: `campagne-ligne-${ID}` };
+
+  it('ce qui prépare un envoi montre la page du oui et son bouton « Envoyer à N contacts » : la règle commune', () => {
+    expect(cibleDeLEcriture('prepare_campaign', {}, { campaign_id: ID, ...BOUTON_RENDU })).toEqual(PAGE_DU_OUI);
+    expect(cibleDeLEcriture('retry_campaign_recipient', { campaign_id: ID, recipient_id: OUI }, { campaign_id: ID, ...BOUTON_RENDU })).toEqual(PAGE_DU_OUI);
+    expect(cibleDeLEcriture('control_campaign', { campaign_id: ID, action: 'prepare_resume' }, { campaign_id: ID, status: 'paused', ...BOUTON_RENDU }))
+      .toEqual(PAGE_DU_OUI);
+    // Sans bouton rendu, la ligne de la campagne.
+    expect(cibleDeLEcriture('prepare_campaign', {}, { campaign_id: ID })).toEqual(LIGNE);
+    expect(cibleDeLEcriture('retry_campaign_recipient', { campaign_id: ID }, {})).toEqual(LIGNE);
+  });
+
+  it('la pause, la déprogrammation, l’arrêt et le lancement montrent la ligne ; une archivée, dans la liste des archivées', () => {
+    for (const action of ['pause', 'unschedule', 'stop']) {
+      expect(cibleDeLEcriture('control_campaign', { campaign_id: ID, action }, { campaign_id: ID, status: 'paused' }), action).toEqual(LIGNE);
+    }
+    expect(cibleDeLEcriture('launch_campaign', { campaign_id: ID, go_live_id: OUI }, { campaign_id: ID, status: 'sending' })).toEqual(LIGNE);
+    // Le résultat de l'archivage parle en camelCase (la fonction de la route).
+    expect(cibleDeLEcriture('archive_campaign', { campaign_id: ID, archived: true }, { archived: true, campaignId: ID }))
+      .toEqual({ chemin: `/campaigns?id=${ID}&archivee=1`, testid: `campagne-ligne-${ID}` });
+    expect(cibleDeLEcriture('archive_campaign', {}, { archived: false, campaignId: ID })).toEqual(LIGNE);
+    expect(cibleDeLEcriture('launch_campaign', {}, {})).toEqual({ chemin: '/campaigns', testid: null });
+  });
+
+  it('un segment enregistré ou réglé s’ouvre appliqué, son cadre entouré ; désigné par son seul nom, la liste', () => {
+    expect(cibleDeLEcriture('create_saved_segment', { name: 'VIP' }, { id: ID, name: 'VIP' }))
+      .toEqual({ chemin: `/contacts?segment=${ID}`, testid: `segment-applique-${ID}` });
+    expect(cibleDeLEcriture('update_saved_segment', { saved_segment: ID }, {})?.testid).toBe(`segment-applique-${ID}`);
+    expect(cibleDeLEcriture('update_saved_segment', { saved_segment: 'VIP' }, { id: ID })?.chemin).toBe(`/contacts?segment=${ID}`);
+    expect(cibleDeLEcriture('update_saved_segment', { saved_segment: 'VIP' }, {})).toEqual({ chemin: '/contacts', testid: null });
+  });
+
+  it('une étiquette créée, renommée ou posée : sa ligne, par sa clé ; la conversation étiquetée : les étiquettes de son contact', () => {
+    const ligne = (nom: string) => ({ chemin: '/tags', testid: `etiquette-ligne-${cleDEtiquette(nom)}` });
+    expect(cibleDeLEcriture('create_tag', { name: '  Été 2026 ' }, { tag: 'Été 2026', created: true })).toEqual(ligne('Été 2026'));
+    expect(cibleDeLEcriture('rename_tag', { from: 'vip', to: 'Clients : VIP' }, { renamed: 3 })).toEqual(ligne('Clients : VIP'));
+    expect(cibleDeLEcriture('tag_contacts', { add_tags: ['relance', 'vip'] }, { tagged: 4 })).toEqual(ligne('relance'));
+    // Un retrait seul : l'écran, la ligne pouvant partir avec son dernier porteur.
+    expect(cibleDeLEcriture('tag_contacts', { remove_tags: ['vip'] }, { untagged: 4 })).toEqual({ chemin: '/tags', testid: null });
+    expect(cibleDeLEcriture('tag_conversation', { conversation_id: ID, tags: ['vip'] }, { conversation_id: ID }))
+      .toEqual({ chemin: `/inbox?c=${ID}`, testid: `conversation-etiquettes-${ID}` });
+  });
+
+  it('🔴 les écrans de la famille dérivent de la carte de la console, jamais recopiés', () => {
+    expect(CHEMIN_CSM.campagnes).toBe(ECRANS_CONSOLE.campagnes);
+    expect(CHEMIN_CSM.etiquettes).toBe(ECRANS_CONSOLE.tags);
+    expect(CHEMIN_CSM.segment(ID)).toBe(`${ECRANS_CONSOLE.contacts}?segment=${ID}`);
+    expect(CHEMIN_CSM.campagne(ID, true)).toBe(`${ECRANS_CONSOLE.campagnes}?id=${ID}&archivee=1`);
+  });
+});
+
+describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décision 3)', () => {
+  /**
+   * Les exclusions de la famille cartographiée par ce lot, chacune avec des arguments qui désignent son objet ; l'arrêt
+   * d'une campagne est le geste sans retour d'un outil permis (`control_campaign`, `action: 'stop'`).
+   */
+  const EXCLUSIONS_DE_LA_FAMILLE: Record<string, Record<string, unknown>> = {
+    delete_campaign: { campaign_id: ID }, delete_saved_segment: { saved_segment: ID }, delete_tag: { tag: 'Essai : été' },
+    control_campaign: { campaign_id: ID, action: 'stop' },
+  };
+
+  it('chaque exclusion de la famille a son bouton ; la table ne parle que d’exclusions, ou d’un geste sans retour qu’un argument désigne', () => {
+    for (const nom of Object.keys(EXCLUSIONS_DE_LA_FAMILLE)) expect(Object.hasOwn(BOUTONS_DES_EXCLUSIONS, nom), nom).toBe(true);
+    const schemas = new Map((OUTILS as ReadonlyArray<{ nom: string; entree?: { properties?: Record<string, { enum?: unknown[] }> } }>)
+      .map((o) => [o.nom, o.entree?.properties ?? {}]));
+    for (const [nom, b] of Object.entries(BOUTONS_DES_EXCLUSIONS)) {
+      expect(schemas.has(nom), nom).toBe(true);
+      if (b.seulement === undefined) {
+        expect(jamaisDansLaConsole(nom), nom).toBe(true);
+        continue;
+      }
+      // Un outil permis : son argument et sa valeur existent dans son schéma, sinon le geste ne serait jamais reconnu.
+      expect(jamaisDansLaConsole(nom), nom).toBe(false);
+      expect(schemas.get(nom)![b.seulement.argument]?.enum, nom).toContain(b.seulement.valeur);
+    }
+  });
+
+  it('🔴 l’arrêt d’une campagne est une exclusion ; sa pause, sa déprogrammation et sa reprise ne le sont pas', () => {
+    expect(exclusionParSesArguments('control_campaign', { campaign_id: ID, action: 'stop' })).toBe(true);
+    for (const action of ['pause', 'unschedule', 'prepare_resume']) {
+      expect(exclusionParSesArguments('control_campaign', { campaign_id: ID, action }), action).toBe(false);
+      expect(boutonDeLExclusion('control_campaign', { campaign_id: ID, action }), action).toBeNull();
+    }
+    // Une exclusion entière ne dépend pas de ses arguments : `jamaisDansLaConsole` la tient déjà.
+    expect(exclusionParSesArguments('delete_tag', { tag: 'x' })).toBe(false);
+    expect(exclusionParSesArguments('constructor', { action: 'stop' })).toBe(false);
+  });
+
+  it('🔴 son écran existe, la console porte son bouton, et le lien du geste désigne CE bouton', () => {
+    for (const [nom, args] of Object.entries(EXCLUSIONS_DE_LA_FAMILLE)) {
+      const m = boutonDeLExclusion(nom, args)!;
+      expect(existsSync(page(m.cible.chemin)), nom).toBe(true);
+      expect(existsSync(page(m.bouton.ecran)), nom).toBe(true);
+      expect(m.cible.testid !== null && visable(m.cible.testid), nom).toBe(true);
+      expect(zoneCsm(m.lien!), nom).toEqual({ chemin: m.cible.chemin, testid: m.cible.testid, objet: true });
+      expect(estUnGeste(m.lien!), nom).toBe(true);
+      expect(m.bouton.libelle, nom).toBe(nom === 'control_campaign' ? 'Arrêter' : 'Supprimer');
+    }
+    expect(boutonDeLExclusion('control_campaign', { campaign_id: ID, action: 'stop' })?.cible)
+      .toEqual({ chemin: `/campaigns?id=${ID}`, testid: `campagne-arreter-${ID}` });
+    expect(boutonDeLExclusion('delete_campaign', { campaign_id: ID })?.cible).toEqual({ chemin: `/campaigns?id=${ID}`, testid: `campagne-supprimer-${ID}` });
+    expect(boutonDeLExclusion('delete_saved_segment', { saved_segment: ID })?.cible)
+      .toEqual({ chemin: `/contacts?segment=${ID}`, testid: `segment-supprimer-${ID}` });
+    expect(boutonDeLExclusion('delete_tag', { tag: 'Essai' })?.cible).toEqual({ chemin: '/tags', testid: `etiquette-supprimer-${cleDEtiquette('Essai')}` });
+  });
+
+  it('🔴 un objet qui ne se lit pas (un segment par son nom, un identifiant piégé) : l’écran seul, sans lien ni sélecteur', () => {
+    expect(boutonDeLExclusion('delete_saved_segment', { saved_segment: 'VIP' })).toMatchObject({ cible: { chemin: '/contacts', testid: null }, lien: null });
+    expect(boutonDeLExclusion('delete_campaign', { campaign_id: '"]<x>' })).toMatchObject({ cible: { chemin: '/campaigns', testid: null }, lien: null });
+    expect(boutonDeLExclusion('control_campaign', { campaign_id: '"]<x>', action: 'stop' }))
+      .toMatchObject({ cible: { chemin: '/campaigns', testid: null }, lien: null });
+    // Une étiquette au nom piégé : sa clé dérivée, jamais le nom.
+    expect(boutonDeLExclusion('delete_tag', { tag: '"]<x>' })?.lien).toMatch(/^objet:etiquette_supprimer:[A-Za-z0-9][A-Za-z0-9_-]*$/);
+    expect(boutonDeLExclusion('delete_tag', {})).toMatchObject({ cible: { chemin: '/tags', testid: null }, lien: null });
+    // Une exclusion d'une famille pas encore cartographiée n'a pas de bouton : son refus reste celui d'avant.
+    expect(boutonDeLExclusion('delete_contacts', { tag: 'x' })).toBeNull();
+  });
+
+  it('chaque clé que le bouton lit dans les arguments existe dans le schéma de son outil', () => {
+    const proprietes = new Map((OUTILS as ReadonlyArray<{ nom: string; entree?: { properties?: Record<string, unknown> } }>)
+      .map((o) => [o.nom, new Set(Object.keys(o.entree?.properties ?? {}))]));
+    const fautes: string[] = [];
+    for (const [nom, b] of Object.entries(BOUTONS_DES_EXCLUSIONS)) {
+      const lues = new Set<string>();
+      b.cle(new Proxy({}, { get: (_c, cle) => { if (typeof cle === 'string') lues.add(cle); return undefined; } }) as Record<string, unknown>);
+      expect(lues.size, nom).toBeGreaterThan(0);
+      for (const c of lues) if (!proprietes.get(nom)!.has(c)) fautes.push(`${nom} lit ${c}`);
+    }
+    expect(fautes).toEqual([]);
+  });
+});
+
+describe('🔴 la clé d’une étiquette, la même sur l’écran et dans la table (cartographie des campagnes)', () => {
+  it('un accent, un espace, deux-points, un piège : une clé sûre pour un sélecteur et un lien, la même pour le même nom', () => {
+    for (const nom of ['Été 2026', 'Clients : VIP', 'à rappeler', '顧客', '"]<x>', 'a'.repeat(64)]) {
+      const c = cleDEtiquette(nom);
+      expect(estCleSure(c), nom).toBe(true);
+      expect(cleDEtiquette(`  ${nom} `), nom).toBe(c);
+    }
+    expect(cleDEtiquette('Été 2026')).toMatch(/^ete_2026-[0-9a-z]+$/);
+  });
+
+  it('deux noms que le lisible confond restent deux clés : la casse, l’accent, la ponctuation', () => {
+    const noms = ['VIP', 'vip', 'Vip', 'été', 'ete', 'Été', 'clients:vip', 'clients vip', 'clients-vip', 'Clients : VIP'];
+    expect(new Set(noms.map(cleDEtiquette)).size).toBe(noms.length);
+  });
+
+  it('un nom saisi en forme décomposée a la clé de sa forme composée', () => {
+    expect(cleDEtiquette('été')).toBe(cleDEtiquette('été'));
   });
 });
 
@@ -239,10 +431,10 @@ describe('4.4 f : le geste qu’une écriture laisse à la personne, et les lien
     attach_connector_call: [{ agent_id: ID }, { outil: { id: OUI, actif: false } }, null],
   };
 
-  it('🔴 chaque geste déclaré vient d’un outil de la console, et chacun de ses liens est un geste que la console porte', () => {
+  it('🔴 chaque geste déclaré vient d’une écriture de la console, et chacun de ses liens est un geste que la console porte', () => {
     expect(Object.keys(GESTES_DES_ECRITURES).sort()).toEqual(Object.keys(NAISSANCES).sort());
     for (const [outil, [args, valeur, refus]] of Object.entries(NAISSANCES)) {
-      expect(outilsDesTextesConsole(), outil).toContain(outil);
+      expect(ECRITURES_PERMISES, outil).toContain(outil);
       const geste = gesteDeLEcriture(outil, args, valeur, refus);
       expect(geste, outil).not.toBeNull();
       const liens = liensDe(geste!);

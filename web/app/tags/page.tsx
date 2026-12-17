@@ -13,6 +13,7 @@ import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
 import { useChargement } from '@/lib/use-chargement';
+import { cleDEtiquette, TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function TagsPage() {
   return <AppShell active="tags">{(session) => <TagsInner session={session} />}</AppShell>;
@@ -104,8 +105,10 @@ function TagsInner({ session }: { session: Session }) {
               </tr>
             </thead>
             <tbody>
+              {/* La ligne et ses boutons portent la clé de l'étiquette (`cleDEtiquette`), jamais son nom : le CSM les
+                  entoure (cartographie des campagnes), et un nom porte des caractères qu'aucun sélecteur n'accepte. */}
               {tags.map((tc) => (
-                <tr key={tc.tag} className="border-b border-ink-50 last:border-0">
+                <tr key={tc.tag} className="border-b border-ink-50 last:border-0" data-testid={TESTID_CSM.etiquetteLigne(cleDEtiquette(tc.tag))}>
                   <td className="px-5 py-3">
                     {editing === tc.tag ? (
                       <input
@@ -136,8 +139,8 @@ function TagsInner({ session }: { session: Session }) {
                         </>
                       ) : (
                         <>
-                          <button onClick={() => { setEditing(tc.tag); setDraft(tc.tag); }} className="text-ink-500 hover:text-ink-900">{t('Renommer', 'Rename')}</button>
-                          <button onClick={() => void remove(tc.tag)} className="text-danger hover:text-danger-500">{t('Supprimer', 'Delete')}</button>
+                          <button onClick={() => { setEditing(tc.tag); setDraft(tc.tag); }} className="text-ink-500 hover:text-ink-900" data-testid={TESTID_CSM.etiquetteRenommer(cleDEtiquette(tc.tag))}>{t('Renommer', 'Rename')}</button>
+                          <button onClick={() => void remove(tc.tag)} className="text-danger hover:text-danger-500" data-testid={TESTID_CSM.etiquetteSupprimer(cleDEtiquette(tc.tag))}>{t('Supprimer', 'Delete')}</button>
                         </>
                       )}
                     </div>

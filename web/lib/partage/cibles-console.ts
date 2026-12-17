@@ -1,3 +1,4 @@
+import { slugify } from './cle-champ';
 import { ECRANS_CONSOLE } from './ecrans-console';
 import { repereCsm } from './reperes-csm';
 import { blocDesAlternatives, depuisLaPersonne, estUnGesteDuTunnel, PAGE_DU_TUNNEL, ZONES_DU_TUNNEL, type EntreeLue } from './tunnel-csm';
@@ -35,6 +36,27 @@ export function paireDIds(v: unknown): readonly [string, string] | null {
   return reste.length === 0 && estIdCsm(a) && estIdCsm(b) ? [a, b] : null;
 }
 export const cleDOutilDAgent = (agentId: string, outilId: string): string => `${agentId}_${outilId}`;
+
+/** L'empreinte FNV-1a (32 bits) d'un texte, en base 36 : la même dans le navigateur et sur le serveur. */
+function empreinte(texte: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texte.length; i++) {
+    h ^= texte.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * 🔴 LA CLÉ D'UNE ÉTIQUETTE (cartographie des campagnes) : son nom porte n'importe quel caractère (un accent, un espace,
+ * deux-points, un guillemet), qu'aucun sélecteur ni lien du CSM n'accepte. La clé en est DÉRIVÉE, par cette seule fonction,
+ * sur l'écran des étiquettes comme dans la cible d'une écriture : le nom lisible (`slugify`, celui des champs), puis
+ * l'empreinte du nom exact, qui sépare « VIP » de « vip » et « été » de « ete ». Elle passe `estCleSure` par construction.
+ */
+export function cleDEtiquette(nom: string): string {
+  const exact = nom.trim().normalize('NFC');
+  return `${slugify(exact).slice(0, 48)}-${empreinte(exact)}`;
+}
 
 /** Les onglets de la fiche d'un agent IA, tels que son adresse les nomme (`/agents?id=…&tab=…`). */
 export type OngletAgentCsm =
@@ -96,6 +118,27 @@ export const TESTID_CSM = {
   appelEnregistrer: (id: string): string => `appel-enregistrer-${id}`,
   /** L'en-tête d'une conversation ouverte de l'Inbox (qui la tient). */
   conversationEntete: (id: string): string => `conversation-entete-${id}`,
+  /** Les étiquettes du contact d'une conversation, dans le panneau Détail de l'Inbox. */
+  conversationEtiquettes: (id: string): string => `conversation-etiquettes-${id}`,
+  /**
+   * Une campagne, sa ligne dans la liste des campagnes, et ses boutons (cartographie des campagnes) : « Lancer »,
+   * « Programmer » ou « Reprendre », « Archiver », « Restaurer » et « Supprimer ».
+   */
+  campagneLigne: (id: string): string => `campagne-ligne-${id}`,
+  campagneLancer: (id: string): string => `campagne-lancer-${id}`,
+  campagneArchiver: (id: string): string => `campagne-archiver-${id}`,
+  campagneRestaurer: (id: string): string => `campagne-restaurer-${id}`,
+  campagneSupprimer: (id: string): string => `campagne-supprimer-${id}`,
+  /** L'« Arrêter » d'une campagne au fil de l'eau (son `campaign-stop`, fixe et visé par les e2e, reste sur le bouton). */
+  campagneArreter: (id: string): string => `campagne-arreter-${id}`,
+  /** Une étiquette, sa ligne dans l'écran des étiquettes et ses boutons, par sa clé (`cleDEtiquette`), jamais son nom. */
+  etiquetteLigne: (cle: string): string => `etiquette-ligne-${cle}`,
+  etiquetteRenommer: (cle: string): string => `etiquette-renommer-${cle}`,
+  etiquetteSupprimer: (cle: string): string => `etiquette-supprimer-${cle}`,
+  /** Un segment enregistré appliqué dans le panneau des filtres des contacts : son cadre, et ses boutons. */
+  segmentApplique: (id: string): string => `segment-applique-${id}`,
+  segmentRenommer: (id: string): string => `segment-renommer-${id}`,
+  segmentSupprimer: (id: string): string => `segment-supprimer-${id}`,
   /** La carte du numéro WhatsApp de l'Accueil, quand l'espace en a un. */
   carteNumero: 'numero-card',
   /** La carte de l'agent de Meta de l'Accueil, son interrupteur compris. */
@@ -128,6 +171,16 @@ const enc = encodeURIComponent;
  */
 export const PAGE_DU_OUI = '/mise-en-ligne';
 
+/**
+ * L'adresse d'un écran de la carte, par sa clé (`ECRANS_CONSOLE`, émise depuis la barre) : DÉRIVÉE, jamais recopiée
+ * (`CHEMIN_CSM` recopie déjà les listes du serveur, `src/mcp/ecran.ts`, ce qu'on n'aggrave pas). Une clé que la carte
+ * perdrait mène à l'Accueil plutôt que de casser la console au chargement ; `tests/csm-cibles.test.ts` l'attrape.
+ */
+const ecranDeLaCarte = (cle: string): string => ECRANS_CONSOLE[cle] ?? '/accueil';
+const CAMPAGNES = ecranDeLaCarte('campagnes');
+const ETIQUETTES = ecranDeLaCarte('tags');
+const CONTACTS = ecranDeLaCarte('contacts');
+
 /** Les adresses de la console que les cibles ouvrent ; un identifiant y entre encodé. */
 export const CHEMIN_CSM = {
   accueil: '/accueil',
@@ -152,6 +205,13 @@ export const CHEMIN_CSM = {
   parametres: '/parametres',
   numero: PAGE_DU_TUNNEL,
   offre: '/offre',
+  // Cartographie des campagnes : dérivés de la carte (`ecranDeLaCarte`).
+  campagnes: CAMPAGNES,
+  /** Une campagne, sa ligne (`?id=`) ; archivée, la liste des archivées ouverte (`&archivee=1`), que la page relit. */
+  campagne: (id: string, archivee = false): string => `${CAMPAGNES}?id=${enc(id)}${archivee ? '&archivee=1' : ''}`,
+  etiquettes: ETIQUETTES,
+  /** Un segment enregistré : la page des contacts ouvre ses filtres et l'applique (`?segment=`). */
+  segment: (id: string): string => `${CONTACTS}?segment=${enc(id)}`,
 } as const;
 
 /**
@@ -264,6 +324,28 @@ export const OBJETS_CSM = {
     quoi: 'un contact, sa ligne dans la liste des contacts',
     cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactLigne(id) }),
   },
+  // Les boutons des exclusions de la famille des campagnes (`BOUTONS_DES_EXCLUSIONS`, `src/csm/console/cibles.ts`) : des
+  // gestes de la personne, que le refus de l'outil donne au CSM, lien compris.
+  campagne_supprimer: {
+    quoi: 'le bouton « Supprimer » d’une campagne jamais envoyée, sur sa ligne de la liste des campagnes : un geste de la'
+      + ' personne, jamais le vôtre',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.campagne(id), testid: TESTID_CSM.campagneSupprimer(id) }),
+  },
+  campagne_arreter: {
+    quoi: 'le bouton « Arrêter » d’une campagne au fil de l’eau, sur sa ligne de la liste des campagnes : un arrêt'
+      + ' définitif, un geste de la personne, jamais le vôtre',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.campagne(id), testid: TESTID_CSM.campagneArreter(id) }),
+  },
+  segment_supprimer: {
+    quoi: 'le bouton « Supprimer » d’un segment enregistré, que la page des contacts applique pour le montrer : un geste'
+      + ' de la personne, jamais le vôtre',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.segment(id), testid: TESTID_CSM.segmentSupprimer(id) }),
+  },
+  etiquette_supprimer: {
+    quoi: 'le bouton « Supprimer » d’une étiquette, sur sa ligne de l’écran des étiquettes, par la clé que le refus de'
+      + ' `delete_tag` vous donne (jamais son nom) : un geste de la personne, jamais le vôtre',
+    cible: (cle: string): CibleConsole => ({ chemin: CHEMIN_CSM.etiquettes, testid: TESTID_CSM.etiquetteSupprimer(cle) }),
+  },
   tunnel: {
     quoi: 'une question de la page « Connecter WhatsApp », une de ses réponses ou un bouton de sa suite, par sa clé de zone'
       + ' (pas un uuid) : l’étape que la page vous transmet donne les clés de ce qu’elle affiche',
@@ -279,7 +361,7 @@ export type TypeObjetCsm = keyof typeof OBJETS_CSM;
  * Les objets désignés par une CLÉ (`[A-Za-z0-9_-]`) plutôt que par un uuid : un champ se nomme par sa clé, une zone de la
  * page « Connecter WhatsApp » aussi (4.5), un écran par sa clé de la carte (essai 371).
  */
-const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>(['champ', 'tunnel', 'ecran']);
+const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>(['champ', 'tunnel', 'ecran', 'etiquette_supprimer']);
 
 /** Les objets nommés par une PAIRE d'uuid (`paireDIds`) : l'outil d'un agent, sa ligne et son bouton (essai 371). */
 const OBJETS_A_PAIRE: ReadonlySet<string> = new Set<TypeObjetCsm>(['agent_outil', 'agent_outil_activer']);
@@ -298,7 +380,7 @@ const OBJETS_SUR_LE_CHEMIN: ReadonlySet<string> = new Set<TypeObjetCsm>(['tunnel
  */
 const OBJETS_GESTES: ReadonlySet<string> = new Set<TypeObjetCsm>([
   'connecteur_cle', 'connecteur_cle_enregistrer', 'connecteur_activer', 'appel_essayer', 'appel_valeurs', 'appel_enregistrer',
-  'agent_outil_activer',
+  'agent_outil_activer', 'campagne_supprimer', 'campagne_arreter', 'segment_supprimer', 'etiquette_supprimer',
 ]);
 
 /** Les objets d'un appel : un lien vers l'un d'eux dans le dernier message du CSM lui fait attendre son essai (4.4 f). */

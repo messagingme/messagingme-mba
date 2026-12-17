@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { CsvImport } from '@/components/CsvImport';
 import type { Session } from '@/lib/session';
@@ -44,7 +45,16 @@ import { Pagination, type TaillePage } from '@/components/Pagination';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function ContactsPage() {
-  return <AppShell active="contacts">{(session) => <ContactsInner session={session} />}</AppShell>;
+  // Suspense : useSearchParams (`?segment=` d'un segment que le CSM montre) exige une frontière Suspense au build (Next 15).
+  return (
+    <AppShell active="contacts">
+      {(session) => (
+        <Suspense fallback={null}>
+          <ContactsInner session={session} />
+        </Suspense>
+      )}
+    </AppShell>
+  );
 }
 
 function ContactsInner({ session }: { session: Session }) {
@@ -65,6 +75,24 @@ function ContactsInner({ session }: { session: Session }) {
   const [info, setInfo] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const active = useMemo(() => filtersActive(filters), [filters]);
+  /**
+   * 🔴 LE SEGMENT QUE L'ADRESSE DÉSIGNE (`?segment=`, cartographie des campagnes) : le CSM y emmène après avoir enregistré
+   * ou réglé un segment, ou pour montrer son « Supprimer ». Les filtres s'ouvrent et le segment s'applique, une fois par
+   * valeur, relue à CHAQUE changement d'adresse (le panneau emmène sans recharger la page) ; consommé une fois appliqué,
+   * il ne revient pas à la réouverture des filtres par-dessus ce que la personne a posé depuis.
+   */
+  const params = useSearchParams();
+  const segmentDeLAdresse = params.get('segment');
+  const [segmentAAppliquer, setSegmentAAppliquer] = useState<string | null>(null);
+  const segmentLu = useRef<string | null>(null);
+  useEffect(() => {
+    if (segmentDeLAdresse === null) { segmentLu.current = null; return; }
+    if (segmentLu.current === segmentDeLAdresse) return;
+    segmentLu.current = segmentDeLAdresse;
+    setSegmentAAppliquer(segmentDeLAdresse);
+    setShowFilters(true);
+  }, [segmentDeLAdresse]);
+  const segmentApplique = useCallback(() => setSegmentAAppliquer(null), []);
 
   // La politique de remise à zéro au changement de filtres appartient à cet écran.
   const [selection, setSelection] = useState(selectionVide);
@@ -261,6 +289,8 @@ function ContactsInner({ session }: { session: Session }) {
           tagSuggestions={tagSuggestions}
           onClear={() => setFilters({})}
           lignes={contacts}
+          segmentDemande={segmentAAppliquer}
+          onSegmentApplique={segmentApplique}
         />
       )}
 

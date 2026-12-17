@@ -1,6 +1,6 @@
 import {
-  CHEMIN_CSM, cleDOutilDAgent, estCleSure, estIdCsm, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, type CibleConsole,
-  type OngletAgentCsm,
+  CHEMIN_CSM, cleDEtiquette, cleDOutilDAgent, estCleSure, estIdCsm, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, type CibleConsole,
+  type OngletAgentCsm, type TypeObjetCsm,
 } from '../../../web/lib/partage/cibles-console';
 
 /**
@@ -9,9 +9,11 @@ import {
  * possible ». Pour chaque outil d'écriture du CSM de la console : l'écran à ouvrir, et l'élément à y entourer, lus dans
  * les arguments de l'appel ou dans son résultat ; l'objet lui-même d'abord, sinon sa section, sinon la page seule.
  *
- * `tests/csm-cibles.test.ts` exige, pour chaque outil d'écriture du CSM de la console (`outilsDesTextesConsole`), une cible
- * ici ou une exclusion motivée dans `ECRITURES_SANS_CIBLE` ; et que chaque `data-testid` visé soit porté par la console.
- * Un identifiant qui n'a pas la forme attendue n'est jamais visé : la page seule s'ouvre.
+ * 🔴 L'UNIVERS EST LE CATALOGUE ENTIER (parité des deux CSM, cartographie des campagnes, décision 1) : chaque écriture
+ * qu'`appeler_outil` permet (hors `jamaisDansLaConsole`) a sa cible ici, une exclusion motivée dans `ECRITURES_SANS_CIBLE`,
+ * ou attend son lot dans `ECRITURES_A_CARTOGRAPHIER`, et une seule des trois (`tests/csm-cibles.test.ts`). Chaque
+ * `data-testid` visé est porté par la console ; un identifiant qui n'a pas la forme attendue n'est jamais visé : la page
+ * seule s'ouvre.
  */
 
 /** Ce qu'une écriture montre, lu dans ses arguments et dans son résultat (`valeur`, le JSON que l'outil a rendu). */
@@ -78,6 +80,26 @@ const outilPose = outilDeLAgent((_args, v) => uuid(lu(v, 'outil', 'id')));
 /** Le système d'un connecteur, déplié (`?source=`, sa clé et ses appels à l'écran) et son cadre entouré. */
 const systeme = (id: string | null): CibleConsole =>
   (id === null ? page(CHEMIN_CSM.connecteurs) : { chemin: CHEMIN_CSM.connecteur(id), testid: TESTID_CSM.connecteurSysteme(id) });
+
+/** Une campagne, sa ligne dans la liste (`?id=`, que la page relit) ; archivée, celle des archivées. */
+const campagne = (id: string | null, archivee = false): CibleConsole =>
+  (id === null ? page(CHEMIN_CSM.campagnes) : { chemin: CHEMIN_CSM.campagne(id, archivee), testid: TESTID_CSM.campagneLigne(id) });
+
+/** La clé d'une étiquette nommée par un texte non vide (`cleDEtiquette`), ou `null`. */
+const etiquette = (...v: unknown[]): string | null => {
+  const nom = v.find((x): x is string => typeof x === 'string' && x.trim() !== '');
+  return nom === undefined ? null : cleDEtiquette(nom);
+};
+/** Une étiquette, sa ligne dans l'écran des étiquettes ; l'écran seul quand son nom ne se lit pas. */
+const ligneDEtiquette = (cle: string | null): CibleConsole =>
+  (cle === null ? page(CHEMIN_CSM.etiquettes) : { chemin: CHEMIN_CSM.etiquettes, testid: TESTID_CSM.etiquetteLigne(cle) });
+
+/** Un segment enregistré, appliqué dans les filtres des contacts (`?segment=`) et son cadre entouré ; la liste sinon. */
+const segment = (id: string | null): CibleConsole =>
+  (id === null ? page(CHEMIN_CSM.contacts) : { chemin: CHEMIN_CSM.segment(id), testid: TESTID_CSM.segmentApplique(id) });
+
+/** Le premier élément d'une liste d'étiquettes, s'il en est une. */
+const premiere = (v: unknown): unknown => (Array.isArray(v) ? v[0] : undefined);
 
 export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   // L'agent IA : créé, sa ligne dans la liste des agents (Julien : « dans la liste des agents il doit highlighter
@@ -152,6 +174,32 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   },
   // Le passage au Pro se paie chez Stripe, par le lien rendu : l'Offre montre où il se fait.
   subscribe_pro: () => ({ chemin: CHEMIN_CSM.offre, testid: TESTID_CSM.passerAuPro }),
+
+  // 🔴 LES CAMPAGNES (cartographie des campagnes, décision 2). Ce qui prépare un envoi rend un `go_live` : la règle commune
+  // (`cibleDeLEcriture`) ouvre la page du oui et entoure « Envoyer à N contacts » AVANT ces lecteurs, qui ne servent que
+  // si le bouton manque. Le reste montre la ligne de la campagne ; archivée, dans la liste des archivées.
+  prepare_campaign: (_args, v) => campagne(uuid(lu(v, 'campaign_id'))),
+  retry_campaign_recipient: (args, v) => campagne(uuid(args.campaign_id, lu(v, 'campaign_id'))),
+  // La reprise (`prepare_resume`) rend son bouton du oui ; la pause et la déprogrammation, la ligne. L'arrêt (`stop`) n'est
+  // jamais fait par le CSM : une exclusion par ses arguments (`BOUTONS_DES_EXCLUSIONS`).
+  control_campaign: (args, v) => campagne(uuid(args.campaign_id, lu(v, 'campaign_id'))),
+  // Il n'envoie rien sans le clic : il rend ce que le clic a fait, sur la ligne de la campagne.
+  launch_campaign: (args, v) => campagne(uuid(args.campaign_id, lu(v, 'campaign_id'))),
+  // Son résultat parle en camelCase (`archiverCampagne`, la fonction de la route).
+  archive_campaign: (args, v) => campagne(uuid(args.campaign_id, lu(v, 'campaignId')), args.archived === true || lu(v, 'archived') === true),
+
+  // Les audiences : un segment enregistré s'ouvre appliqué, son cadre entouré ; une étiquette, sa ligne, par sa clé.
+  create_saved_segment: (_args, v) => segment(uuid(lu(v, 'id'))),
+  update_saved_segment: (args, v) => segment(uuid(lu(v, 'id'), args.saved_segment)),
+  create_tag: (args, v) => ligneDEtiquette(etiquette(lu(v, 'tag'), args.name)),
+  rename_tag: (args) => ligneDEtiquette(etiquette(args.to)),
+  // L'étiquette posée (la première) ; un retrait seul ouvre l'écran, sa ligne pouvant disparaître avec le dernier porteur.
+  tag_contacts: (args) => ligneDEtiquette(etiquette(premiere(args.add_tags))),
+  // La conversation, et les étiquettes de son contact dans le panneau Détail.
+  tag_conversation: (args, v) => {
+    const c = uuid(args.conversation_id, lu(v, 'conversation_id'));
+    return c === null ? page(CHEMIN_CSM.inbox) : { chemin: CHEMIN_CSM.conversation(c), testid: TESTID_CSM.conversationEtiquettes(c) };
+  },
 };
 
 /** Les écritures qui n'ouvrent rien, chacune avec sa raison (le test l'exige). */
@@ -165,6 +213,42 @@ export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
   test_connector_call: 'un essai d’un appel : rien ne change dans la console, et l’outil ne rend pas le système de l’appel',
   set_message_budget: 'le budget mensuel des messages n’a pas encore d’écran dans la console (lot 5 du budget) : il se lit dans le panneau, par get_message_budget',
 };
+
+/**
+ * 🔴 CE QUI RESTE À CARTOGRAPHIER (parité des deux CSM, décision 1 du plan de la cartographie des campagnes) : les
+ * écritures qu'`appeler_outil` permet et que la console ne sait pas encore montrer. Le CSM de la console ne les appelle
+ * pas : il les fait faire (`refusDeLaPolitique`). La liste ne fait que DIMINUER, lot de famille après lot de famille : une
+ * écriture en sort quand elle entre dans `CIBLES_DES_ECRITURES` (ou `ECRITURES_SANS_CIBLE`), jamais dans les deux, et une
+ * écriture neuve du catalogue doit choisir sa table (`tests/csm-cibles.test.ts`).
+ */
+export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
+  // Les audiences voisines des campagnes, pour le lot de leur famille (décision 2).
+  'block_contact', 'import_hubspot_list', 'import_shopify_customers', 'set_contact_field', 'set_contacts_consent',
+  'sync_klaviyo_segments', 'sync_shopify_customer_tags', 'update_contact', 'update_field',
+  // L'agent de Meta.
+  'add_meta_agent_faq', 'add_meta_agent_file', 'add_meta_agent_mcp_tool', 'add_meta_agent_skill', 'add_meta_agent_tool',
+  'add_meta_agent_website', 'create_meta_agent_interactive_message', 'import_meta_agent_faq', 'publish_meta_agent_tools',
+  'reactivate_meta_agent_tool', 'set_meta_agent_budget', 'set_meta_agent_hand_off_mode', 'test_meta_agent',
+  'update_meta_agent_business_info', 'update_meta_agent_faq', 'update_meta_agent_interactive_message',
+  'update_meta_agent_settings', 'update_meta_agent_skill', 'update_meta_agent_tool',
+  // HubSpot, Shopify et WooCommerce.
+  'create_hubspot_line', 'set_hubspot_features', 'set_hubspot_fields', 'set_hubspot_inbox', 'set_hubspot_line',
+  'set_hubspot_sync', 'import_shopify_order_history', 'import_woocommerce_order_history', 'resume_shopify_store',
+  'set_shopify_message', 'set_woocommerce_automation', 'withdraw_shopify_consent',
+  // Le reste du catalogue.
+  'add_media', 'assign_conversation', 'buy_credit', 'cancel_scheduled_publication', 'change_plan_quantity',
+  'create_ad_draft', 'create_channel_link', 'create_email_template', 'create_group', 'create_rcs_message',
+  'create_scenario_report', 'duplicate_scenario', 'duplicate_whatsapp_form', 'import_mcp_tools',
+  'manage_number_subscription', 'pause_ad', 'prepare_channel_post', 'preview_mcp_import', 'refresh_whatsapp_forms',
+  'rename_scenario', 'rename_workspace', 'replay_failed_deliveries', 'replay_webhook_delivery',
+  'request_channel_activation', 'resubscribe_number', 'return_number_at_plan_end', 'send_scenario_to_contact',
+  'send_test_event', 'set_ad_archived', 'set_agent_action', 'set_agent_limits', 'set_ai_disclosure', 'set_channel_link',
+  'set_email_preferences', 'set_mcp_tool_proposed', 'set_number_link', 'set_optout_push', 'set_pro_cancellation',
+  'start_pro_now', 'take_credit_line', 'test_email_account', 'transcribe_message', 'update_ad_draft',
+  'update_connector_call', 'update_conversation', 'update_email_template', 'update_group', 'update_inbox_settings',
+  'update_knowledge', 'update_mcp_tool', 'update_rcs_message', 'update_scenario_report', 'update_template',
+  'update_whatsapp_form', 'update_widget',
+]);
 
 /**
  * Une écriture que la console sait montrer : elle a son écran (`CIBLES_DES_ECRITURES`) ou une exclusion motivée
@@ -186,6 +270,95 @@ export function cibleDeLEcriture(outil: string, args: Record<string, unknown>, v
   const oui = uuid(lu(valeur, 'go_live', 'go_live_id'));
   if (oui !== null) return { chemin: CHEMIN_CSM.miseEnLigne(oui), testid: TESTID_DES_REPERES.boutonDuOui };
   return lecteur(args, valeur);
+}
+
+/**
+ * Le bouton d'une exclusion : le geste qu'elle laisse à la personne. Son objet (`OBJETS_CSM`) ouvre l'écran et entoure LE
+ * bouton, et se lie dans le texte du CSM ; `cle` lit dans les arguments de l'appel refusé l'objet qu'il désigne.
+ */
+export interface BoutonDExclusion {
+  /** Le libellé du bouton, tel que l'écran l'affiche. */
+  libelle: string;
+  objet: TypeObjetCsm;
+  /** L'écran où il se trouve, sans objet désigné : ce que `chercher_outils` dit d'un outil à faire faire. */
+  ecran: string;
+  /** L'objet que l'appel désigne (un uuid, ou la clé d'une étiquette), ou `null` s'il ne s'y lit pas. */
+  cle: (args: Record<string, unknown>) => string | null;
+  /** L'outil qui donne l'identifiant de l'objet quand l'appel ne le porte pas. */
+  lecture: string;
+  /** Ce que le geste emporte, ou quand le bouton se montre : ce que le CSM dit avec lui. */
+  note: string;
+  /**
+   * Un outil PERMIS dont un seul geste est sans retour (l'arrêt de `control_campaign`) : l'argument et la valeur qui le
+   * désignent. Ce geste seul est une exclusion, le reste de l'outil passe ; absent, l'outil entier en est une
+   * (`jamaisDansLaConsole`).
+   */
+  seulement?: { argument: string; valeur: string };
+  /** Pourquoi ce geste n'est jamais fait par le CSM, quand ce n'est pas la raison commune des exclusions. */
+  raison?: string;
+}
+
+/**
+ * 🔴 LE BOUTON DE CHAQUE EXCLUSION (parité des deux CSM, décision 4 de la spec, décision 3 du plan de la cartographie des
+ * campagnes) : un outil que le CSM de la console n'appelle JAMAIS (`jamaisDansLaConsole`) se fait faire, et son refus
+ * ouvre l'écran où la personne le fait et entoure EXACTEMENT le bouton qu'elle clique (Julien : « le bon écran, exactement
+ * le bon endroit, surtout pour un geste demandé »). Les exclusions des familles cartographiées y entrent avec leur lot.
+ */
+export const BOUTONS_DES_EXCLUSIONS: Readonly<Record<string, BoutonDExclusion>> = {
+  delete_campaign: {
+    libelle: 'Supprimer', objet: 'campagne_supprimer', ecran: CHEMIN_CSM.campagnes, cle: (args) => uuid(args.campaign_id),
+    lecture: 'list_campaigns',
+    note: 'seul un brouillon jamais envoyé porte ce bouton ; une campagne qui a envoyé s’archive, ce que vous pouvez faire vous-même (archive_campaign)',
+  },
+  delete_saved_segment: {
+    // Le bouton n'apparaît qu'une fois le segment appliqué : la page l'applique d'elle-même (`?segment=`).
+    libelle: 'Supprimer', objet: 'segment_supprimer', ecran: CHEMIN_CSM.contacts, cle: (args) => uuid(args.saved_segment),
+    lecture: 'list_saved_segments', note: 'le segment part pour toute l’équipe ; aucun contact n’est touché',
+  },
+  delete_tag: {
+    libelle: 'Supprimer', objet: 'etiquette_supprimer', ecran: CHEMIN_CSM.etiquettes, cle: (args) => etiquette(args.tag),
+    lecture: 'list_tags', note: 'l’étiquette part de tous les contacts qui la portent, sans retour',
+  },
+  // 🔴 L'arrêt définitif d'une campagne au fil de l'eau : sans retour, et la console le fait confirmer. La pause, la
+  // déprogrammation et la reprise de `control_campaign` restent dans la main du CSM.
+  control_campaign: {
+    libelle: 'Arrêter', objet: 'campagne_arreter', ecran: CHEMIN_CSM.campagnes, cle: (args) => uuid(args.campaign_id),
+    lecture: 'list_campaigns', seulement: { argument: 'action', valeur: 'stop' },
+    raison: 'avec `action: stop`, arrête pour de bon une campagne au fil de l’eau, sans retour, ce que la console fait'
+      + ' confirmer : jamais par la main du CSM (la pause, la déprogrammation et la reprise restent les vôtres)',
+    note: 'seule une campagne au fil de l’eau, en cours ou en pause, porte ce bouton ; l’arrêt est définitif (elle ne prend'
+      + ' plus aucun arrivant, son historique reste) ; une autre campagne se met en pause, ce que vous pouvez faire vous-même',
+  },
+};
+
+/**
+ * Un appel d'un outil permis que ses ARGUMENTS rendent sans retour (`seulement` de `BOUTONS_DES_EXCLUSIONS` : l'arrêt
+ * d'une campagne) : refusé comme une exclusion, jamais appelé, en console comme en suivi.
+ */
+export function exclusionParSesArguments(outil: string, args: Record<string, unknown>): boolean {
+  const b = Object.hasOwn(BOUTONS_DES_EXCLUSIONS, outil) ? BOUTONS_DES_EXCLUSIONS[outil] : undefined;
+  return b?.seulement !== undefined && args[b.seulement.argument] === b.seulement.valeur;
+}
+
+/** Ce que le refus d'une exclusion montre : l'écran et le bouton, le lien à écrire (`null` sans objet lisible), et le bouton. */
+export interface BoutonMontre {
+  cible: CibleConsole;
+  lien: string | null;
+  bouton: BoutonDExclusion;
+}
+
+/**
+ * Le bouton de cette exclusion pour cet appel, ou `null` : une exclusion dont le bouton n'est pas encore cartographié, ou
+ * l'appel d'un outil permis que ses arguments ne rendent pas sans retour (une pause n'a pas de bouton d'exclusion).
+ */
+export function boutonDeLExclusion(outil: string, args: Record<string, unknown>): BoutonMontre | null {
+  const bouton = Object.hasOwn(BOUTONS_DES_EXCLUSIONS, outil) ? BOUTONS_DES_EXCLUSIONS[outil] : undefined;
+  if (bouton === undefined) return null;
+  if (bouton.seulement !== undefined && !exclusionParSesArguments(outil, args)) return null;
+  const c = bouton.cle(args);
+  return c === null
+    ? { cible: page(bouton.ecran), lien: null, bouton }
+    : { cible: OBJETS_CSM[bouton.objet].cible(c), lien: `objet:${bouton.objet}:${c}`, bouton };
 }
 
 /**

@@ -3,7 +3,8 @@ import type { OutilExpose } from '../src/agent/llm/chat-client';
 import { aSonEcran } from '../src/csm/console/cibles';
 import { creerExecuteurCsm, executeurSansOutils } from '../src/csm/console/executeur';
 import { ARGS_DE_SEANCE, chercherOutils, outilsDeSeanceExposes, outilsDuCsmConsole } from '../src/csm/console/outils';
-import { ecrireMessage } from '../src/csm/console/pas';
+import { ecrireMessage, lectureDeLOutil } from '../src/csm/console/pas';
+import { borneDuResultat, RESULTAT_LIRE_OUTIL_MAX, RESULTAT_MAX } from '../src/csm/console/fil';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { filDe, monter, ouvrir, reponse, tour } from './csm-fixtures';
 
@@ -15,12 +16,18 @@ import { filDe, monter, ouvrir, reponse, tour } from './csm-fixtures';
 const CATALOGUE: OutilExpose[] = OUTILS.map((o) => ({ name: o.nom, description: o.description, parameters: { type: 'object' } }));
 
 describe('🔴 chercher un outil dans le catalogue entier', () => {
-  it('« campaign » trouve prepare_campaign : la plus petite offre qui l’ouvre, sans écran dans la console aujourd’hui', () => {
+  it('« campaign » trouve prepare_campaign : la plus petite offre qui l’ouvre, et son écran depuis la cartographie des campagnes', () => {
     const trouve = chercherOutils('campaign', CATALOGUE).find((o) => o.nom === 'prepare_campaign');
-    expect(trouve).toMatchObject({ nom: 'prepare_campaign', offre: 'solo', ecran: false, aFaireFaire: false });
+    expect(trouve).toMatchObject({ nom: 'prepare_campaign', offre: 'solo', ecran: true, aFaireFaire: false });
     expect(trouve!.ligne.length).toBeGreaterThan(10);
     expect(trouve!.ligne).not.toContain('\n');
-    expect(aSonEcran('prepare_campaign')).toBe(false);
+    expect(aSonEcran('prepare_campaign')).toBe(true);
+  });
+
+  it('une écriture que la console ne sait pas encore montrer se trouve sans écran : à faire faire', () => {
+    const trouve = chercherOutils('contact field', CATALOGUE).find((o) => o.nom === 'set_contact_field');
+    expect(trouve).toMatchObject({ nom: 'set_contact_field', ecran: false, aFaireFaire: false });
+    expect(aSonEcran('set_contact_field')).toBe(false);
   });
 
   it('« delete contacts » trouve delete_contacts, à faire faire par la personne (une exclusion de sécurité)', () => {
@@ -72,8 +79,31 @@ describe('🔴 les outils de séance chercher_outils et lire_outil, dans le pas'
     const r = (await filDe(m, qui)).find((e) => e.role === 'outil');
     expect(r).toMatchObject({ outil: 'chercher_outils', erreur: false });
     const lu = JSON.parse(r!.role === 'outil' ? r!.resultat ?? '' : '') as { outils: Array<Record<string, unknown>> };
-    expect(lu.outils.find((o) => o.nom === 'prepare_campaign')).toMatchObject({ offre: 'Solo', ecran: false, a_faire_faire: false });
+    expect(lu.outils.find((o) => o.nom === 'prepare_campaign')).toMatchObject({ offre: 'Solo', ecran: true, a_faire_faire: false });
+    expect(lu.outils.find((o) => o.nom === 'prepare_campaign')).not.toHaveProperty('geste');
     expect(m.appelsOutils).toEqual([]);
+  });
+
+  it('🔴 décision 3 : une exclusion dont la console sait montrer le bouton dit son écran et son bouton ; une autre, non', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(null, [{ nom: 'chercher_outils', args: { mots: 'delete tag' } }]),
+      reponse(null, [{ nom: 'chercher_outils', args: { mots: 'delete contacts' } }]),
+      reponse(null, [{ nom: 'chercher_outils', args: { mots: 'control campaign' } }]), reponse('Trouvé.'));
+    await ecrireMessage(m.deps, qui, 'Supprimez', null);
+    await tour(m, qui);
+    const [etiquettes, contacts, campagnes] = (await filDe(m, qui)).filter((e) => e.role === 'outil')
+      .map((e) => JSON.parse(e.role === 'outil' ? e.resultat ?? '' : '') as { outils: Array<Record<string, unknown>> });
+    expect(etiquettes!.outils.find((o) => o.nom === 'delete_tag')).toMatchObject({
+      a_faire_faire: true, ecran: false, geste: { ecran: '/tags', bouton: 'Supprimer' },
+    });
+    expect(etiquettes!.outils.find((o) => o.nom === 'delete_tag')!.geste).not.toHaveProperty('si');
+    expect(contacts!.outils.find((o) => o.nom === 'delete_contacts')).toMatchObject({ a_faire_faire: true });
+    expect(contacts!.outils.find((o) => o.nom === 'delete_contacts')).not.toHaveProperty('geste');
+    // Un outil permis dont UN geste est sans retour : l'outil reste dans la main du CSM, son arrêt se fait faire.
+    expect(campagnes!.outils.find((o) => o.nom === 'control_campaign')).toMatchObject({
+      a_faire_faire: false, ecran: true, geste: { ecran: '/campaigns', bouton: 'Arrêter', si: { action: 'stop' } },
+    });
   });
 
   it('lire rend la description entière et les paramètres d’un outil connu ; refuse un nom inconnu', async () => {
@@ -92,5 +122,41 @@ describe('🔴 les outils de séance chercher_outils et lire_outil, dans le pas'
     expect(sorties[0]!.role === 'outil' ? sorties[0]!.resultat : '').toContain(description.slice(0, 80));
     expect(sorties[1]).toMatchObject({ outil: 'lire_outil', erreur: true });
     expect(sorties[1]!.role === 'outil' ? sorties[1]!.resultat : '').toContain('inconnu_du_catalogue');
+  });
+});
+
+describe('🔴 la borne de lire_outil, la sienne (jaune du lot 1, mesuré)', () => {
+  /** Le catalogue tel que `tools/list` le rend au CSM : les vraies descriptions et les vrais schémas. */
+  const catalogueReel = async (): Promise<OutilExpose[]> => {
+    const bouchon = (): unknown => new Proxy(function () {} as never, {
+      get: (_c, p) => (typeof p === 'symbol' || p === 'then' ? undefined : bouchon()),
+      apply: () => bouchon(),
+    });
+    return creerExecuteurCsm(bouchon() as DepsMcp).catalogue();
+  };
+
+  it('chaque outil du catalogue tient sous elle ; prepare_campaign, le plus gros, dépasse la borne d’un résultat ordinaire', async () => {
+    const tailles = (await catalogueReel()).map((o) => [o.name, lectureDeLOutil(o).length] as const).sort((a, b) => b[1] - a[1]);
+    expect(tailles.filter(([, n]) => n >= RESULTAT_LIRE_OUTIL_MAX)).toEqual([]);
+    expect(tailles[0]![0]).toBe('prepare_campaign');
+    // La mesure qui a fait poser cette borne : coupé à 24 000, son schéma perdait ses derniers paramètres.
+    expect(tailles[0]![1]).toBeGreaterThan(RESULTAT_MAX);
+    expect(borneDuResultat('lire_outil')).toBe(RESULTAT_LIRE_OUTIL_MAX);
+    expect(borneDuResultat('get_setup_state')).toBe(RESULTAT_MAX);
+  });
+
+  it('🔴 dans le pas, lire_outil de prepare_campaign arrive entier : ni coupé, ni « relisez avec un filtre »', async () => {
+    const m = monter();
+    const catalogue = await catalogueReel();
+    m.deps.outils.catalogue = async () => catalogue;
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(null, [{ nom: 'lire_outil', args: { nom: 'prepare_campaign' } }]), reponse('Lu.'));
+    await ecrireMessage(m.deps, qui, 'Lisez', null);
+    await tour(m, qui);
+    const lu = (await filDe(m, qui)).find((e) => e.role === 'outil');
+    const texte = lu?.role === 'outil' ? lu.resultat ?? '' : '';
+    expect(texte).not.toContain('tronqué');
+    expect(texte.length).toBeGreaterThan(RESULTAT_MAX);
+    expect(JSON.parse(texte)).toMatchObject({ nom: 'prepare_campaign', parametres: { type: 'object' } });
   });
 });
