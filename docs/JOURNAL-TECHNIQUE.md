@@ -70,6 +70,25 @@ Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
   dépense de la clé maison lue par Julien (entre 15 et 22 $ pour 30), « cliqueurs » jugée sur son résultat et sortie de
   la moyenne des +20 % (Julien, même nuit). Son bilan suit. Essais réels 393 (ce lot) et 394 (la cartographie) à faire.
 
+## 2026-12-18 : l'essai gratuit sans carte en production (lots A à C), et ce que la nuit a préparé
+
+- **En production** : l'API et les workers sur `64f06d4c5` (run 50140400218, `migration=aucune`, approuvé par Julien).
+  Relu en lecture seule : santé 200, `POST /tenants/:tenantId/offre/essai` montée (401 sans session), le vrai code sur
+  la base (`essaiDe` d'un espace sans essai rend `null`, la grâce de la purge lit `essai_fin_le`), et la minuterie
+  `essais-sans-carte` dans `taches_mesures` : 23 passes en deux heures, aucun échec, 7 ms au pire.
+- **Le lot C poussé dans la foulée** (`44053a46c`), par un script qui n'a poussé qu'après la preuve que la route
+  répondait en production : il promet l'essai publiquement. CI racine et CI front vertes job par job.
+- **Le bot d'aide rechargé**, une seule fois pour deux sessions : le `docs/aide` de `44053a46c` monté sur l'image en
+  service (`mba:4ebc1f85f…`, celle de la parité des deux CSM, déployée entre-temps), 426 lignes, 0 retirée ; relu en base,
+  deux lignes portent « Essayer Pro 14 jours », aucune ne dit plus « la carte est demandée ».
+- **Le plugin 0.3.139** publié par la session de la parité des CSM (run 50181637553), les deux lots ensemble ; la 0.3.138
+  n'est jamais sortie.
+- **Préparé, pas poussé, à décider par Julien** : l'écran de fin d'essai (à la place du verrou, « Votre essai de la
+  formule Pro est terminé », le paiement à un clic) avec son bandeau de trente jours, et la fin de droit de la ligne de
+  crédit d'un essai Pro terminé, appliquée par l'API. Relus par un relecteur indépendant (aucun rouge).
+- **Le plan du lot 4 du tunnel du numéro** (« Écrivez-nous » pendant la connexion) est écrit, pas commencé :
+  `docs/superpowers/plans/2026-12-18-tunnel-numero-lot-4.md`.
+
 ## 2026-12-17 : la page quittée pendant la fenêtre de Meta alerte comme le contact perdu
 
 - **Le cas** : l'espace warxg3 (ACTIFF TRANSPORT, venu par ChatGPT, Free, coexistence). Il a ouvert trois fenêtres de

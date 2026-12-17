@@ -35,19 +35,20 @@ l'onglet, ce qu'il reste à faire une fois connecté) est poussé le 2026-12-17,
 - **le lot 3**, la fenêtre de Meta accompagnée (le bouton orange puis rouge, le mode opératoire en captures à côté de la
   fenêtre, dont l'écran « Saisir un nouveau numéro de téléphone » et le « Connect » du message Facebook Business dans
   l'application) ;
-- **le lot 4**, l'aide pendant la connexion (la fenêtre du Support avec capture et journaux, « Réponse sous 4 h ouvrées »).
+- **le lot 4**, l'aide pendant la connexion (la fenêtre du Support avec capture et journaux, « Réponse sous 4 h ouvrées ») :
+  son plan est écrit (`docs/superpowers/plans/2026-12-18-tunnel-numero-lot-4.md`), à valider par Julien, pas commencé.
 
-## L'ESSAI GRATUIT SANS CARTE, SOLO ET PRO (LOTS A À C, 2026-12-17)
+## L'ESSAI GRATUIT SANS CARTE, SOLO ET PRO (EN PRODUCTION LE 2026-12-18 ; RESTENT L'ESSAI RÉEL ET DEUX DÉCISIONS)
 
 Spec `docs/superpowers/specs/2026-12-17-essai-sans-carte-design.md`, plan
 `docs/superpowers/plans/2026-12-17-essai-sans-carte.md`. Solo 7 jours, Pro 14 jours, sans carte ni page de Stripe, noté sur
 l'espace ; à la fin sans paiement, retour en Free.
-- **Lot A (serveur)** : la migration 0363 appliquée et relue en base ; le code poussé (`750b1cad6`), l'API et les
-  workers à déployer (run épinglé sur `64f06d4c5`).
-- **Lot B (console)** : poussé avec le lot A (`64f06d4c5`), la console tolère l'API d'avant.
-- **Lot C** : la vitrine en trois langues, la skill, le plugin, les fiches et `features.md`, écrits ; restent le plugin
-  à publier (0.3.139, après la 0.3.138 de la parité des CSM) et le bot d'aide à recharger en production (`aide:charger`).
-- **Essai réel** de Julien, décrit dans la spec ; l'écran qui pousse à payer après le retour en Free reste à définir avec lui.
+- **Lots A et B** (serveur et console) en production (`64f06d4c5`) ; **lot C** (vitrine en trois langues, skill, fiches,
+  plugin 0.3.139) poussé et publié (`44053a46c`), le bot d'aide rechargé.
+- **Essai réel 392** de Julien (`docs/prive/ESSAIS-REELS.md`).
+- **Deux décisions de Julien**, chacune préparée et non poussée : l'écran de fin d'essai (captures prêtes), et la ligne
+  de crédit d'un essai Pro terminé, que l'API résilierait par la fin de droit ordinaire au lieu d'une alerte.
+- `src/csm/consigne.ts` (« essai de 14 jours sans carte ») part au prochain déploiement de l'API.
 
 ## L'OFFRE SOLO (EN VENTE DEPUIS LE 2026-12-16 ; RESTENT L'ANNONCE AUX FREE ET L'ESSAI RÉEL)
 
