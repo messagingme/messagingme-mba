@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FAQ } from '../scripts/plugin/faq';
+import { FAQ } from '../src/aide/faq';
 import { lire, pagesHtml } from './vitrine-lecture';
 
 /**

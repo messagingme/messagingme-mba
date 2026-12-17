@@ -1,17 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { FAQ } from '../scripts/plugin/faq';
+import { FAQ, FIN_DES_PREREQUIS } from '../src/aide/faq';
 import { MARQUE_DEBUT, PAGES_FAQ, blocFaqVitrine, pageAvecFaq, skillFaq } from '../scripts/plugin/generer';
 import { CATALOGUE_MCP } from '../web/lib/partage/catalogue-mcp';
 import { PRIX_NUMERO_HT_CENTIMES } from '../src/stripe/abonnement';
 import { QUOTAS_API_DEFAUT } from '../src/api/quotas';
 import { STATUT_PAR_CODE } from '../src/api/erreurs';
 import { DROITS } from '../src/offres/offres';
-import { WHATSAPP_ORDINAIRE } from '../web/lib/partage/etapes-meta';
+import { PREREQUIS_META, WHATSAPP_ORDINAIRE } from '../web/lib/partage/etapes-meta';
 
 /**
- * LA FAQ A UNE SEULE SOURCE (lot 10) : `scripts/plugin/faq.ts`. Ses copies (la skill du plugin, le bloc des pages
+ * LA FAQ A UNE SEULE SOURCE (lot 10) : `src/aide/faq.ts`. Ses copies (la skill du plugin, le bloc des pages
  * développeurs de la vitrine) se refont ici et doivent être identiques au caractère près : sinon `npm run plugin:generer`.
  */
 const RACINE = resolve(__dirname, '..');
@@ -77,6 +77,17 @@ describe('la source', () => {
     }
     // Au moins l'entrée du numéro dans l'application et celle de l'arbre, dans les deux langues : sinon la garde ne garde rien.
     expect(citee).toBeGreaterThanOrEqual(4);
+  });
+
+  it('🔴 la dernière condition chez Meta finit par la phrase que la FAQ remplace par son gras, dans les deux langues', () => {
+    // La garde quitte le chargement du module (la FAQ se charge au démarrage de l’API, parité des deux CSM, lot 2) : une
+    // étape réécrite sans elle redirait le numéro fourni deux fois dans la réponse, sans rien casser au démarrage.
+    const derniere = PREREQUIS_META[PREREQUIS_META.length - 1]!;
+    for (const langue of ['fr', 'en'] as const) {
+      expect(derniere[langue].endsWith(FIN_DES_PREREQUIS[langue]),
+        `web/lib/partage/etapes-meta.ts : la dernière étape de PREREQUIS_META (${langue}) ne finit plus par « ${FIN_DES_PREREQUIS[langue]} »,`
+        + ' que la FAQ (src/aide/faq.ts, prerequisMeta) remplace par sa phrase en gras : réaccorder les deux.').toBe(true);
+    }
   });
 
   it('le prix du numéro fourni vient du code', () => {

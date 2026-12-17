@@ -1,17 +1,19 @@
 /**
- * LA FAQ DE MESSAGING ME POUR LES DÉVELOPPEURS (lot 10) : UNE source, en français et en anglais. `npm run plugin:generer`
- * l'écrit dans la skill `faq` du plugin Claude Code (`plugin/skills/faq/SKILL.md`) et dans le bloc FAQ des deux pages
- * développeurs de la vitrine ; `tests/plugin-faq.test.ts` refait les sorties et exige l'égalité au caractère près.
+ * LA FAQ DE MESSAGING ME (lot 10) : UNE source, en français et en anglais. `npm run plugin:generer` l'écrit dans la skill
+ * `faq` du plugin Claude Code (`plugin/skills/faq/SKILL.md`) et dans le bloc FAQ des deux pages développeurs de la
+ * vitrine ; `tests/plugin-faq.test.ts` refait les sorties et exige l'égalité au caractère près. Le centre d'aide de la
+ * vitrine la reprend (`npm run vitrine:aide`), et le CSM de la console la lit à la demande (`lire_faq`, parité des deux
+ * CSM, lot 2) : d'où sa place dans `src/`, que l'image embarque, depuis `scripts/plugin/` (2026-12-17).
  *
  * 🔴 CHAQUE RÉPONSE NOMME SA SOURCE (`source`), relue au moment de l'écrire. Les chiffres de nos offres viennent du code,
  * jamais recopiés. Les tarifs de Meta ne portent AUCUN chiffre (décision du lot 17) : ils changent plusieurs fois par an,
  * et notre fiche produit (`brain/MESSAGINGME.md`, § tarifs) est la seule référence avant d'en écrire un mot.
  */
-import { DROITS, PRIX_SIEGE_BUSINESS_HT_CENTIMES, PRIX_SIEGE_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES } from '../../src/offres/offres';
-import { PRIX_NUMERO_HT_CENTIMES } from '../../src/stripe/abonnement';
+import { DROITS, PRIX_SIEGE_BUSINESS_HT_CENTIMES, PRIX_SIEGE_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES } from '../offres/offres';
+import { PRIX_NUMERO_HT_CENTIMES } from '../stripe/abonnement';
 import { ETAPES_CARTE_META, PREREQUIS_META, WHATSAPP_ORDINAIRE } from '../../web/lib/partage/etapes-meta';
 import { AIDE_GARDER_APPLICATION, AIDE_NUMERO_FOURNI, VITRINE_AIDE, type AdresseAide } from '../../web/lib/partage/aide-connexion';
-import { NOMS_DU_RECAPITULATIF } from '../../src/mcp/outils-campagnes';
+import { NOMS_DU_RECAPITULATIF } from '../mcp/outils-campagnes';
 
 export interface EntreeFaq {
   /** L'ancre, stable : la vitrine et la skill la portent. */
@@ -90,14 +92,18 @@ export const SANS_VIDEO = new RegExp(
 
 export const texteBrut =(t: string): string => t.replace(/\*\*/g, '').replace(/\n+/g, ' ');
 
-/** Retire une fin de phrase attendue, et casse bruyamment si la source ne la porte plus. */
-const sansFin = (t: string, fin: string): string => {
-  if (!t.endsWith(fin)) throw new Error(`faq : « ${t.slice(-60)} » ne finit plus par « ${fin} »`);
-  return t.slice(0, -fin.length).trimEnd();
-};
+/** La fin de la dernière condition chez Meta (`PREREQUIS_META`), que la FAQ remplace par sa phrase en gras. */
+export const FIN_DES_PREREQUIS = { fr: 'Sans numéro, nous vous en fournissons un.', en: 'No number? We provide one.' } as const;
+
+/**
+ * Retire une fin de phrase attendue ; sans elle, rend le texte tel quel. 🔴 Jamais d'exception : la FAQ se charge au
+ * démarrage de l'API (le CSM de la console la lit, `src/csm/console/pas.ts`), et une étape réécrite ailleurs ne doit pas
+ * l'empêcher de démarrer. C'est `tests/plugin-faq.test.ts` qui exige la fin, dans les deux langues.
+ */
+const sansFin = (t: string, fin: string): string => (t.endsWith(fin) ? t.slice(0, -fin.length).trimEnd() : t);
 /** Les conditions chez Meta, une par ligne ; le numéro fourni, en gras à la fin, pour qu'on le voie avant tout. */
 const prerequisMeta = (langue: 'fr' | 'en'): string => {
-  const fin = { fr: 'Sans numéro, nous vous en fournissons un.', en: 'No number? We provide one.' }[langue];
+  const fin = FIN_DES_PREREQUIS[langue];
   const etapes = PREREQUIS_META.map((e, i) => (i === PREREQUIS_META.length - 1 ? { ...e, [langue]: sansFin(e[langue], fin) } : e));
   const gras = { fr: '**Vous n’avez pas de numéro ? Nous vous en fournissons un !**', en: '**No number? We provide one!**' }[langue];
   return `${enUnBloc(etapes, langue)}\n${gras}`;
@@ -211,7 +217,7 @@ export const FAQ: readonly EntreeFaq[] = [
       fr: 'L’objet du message, pas son ton. Utility : sans aucune promotion, et lié à ce que la personne a fait ou demandé (sa commande, son rendez-vous, son compte, son paiement, la confirmation de son inscription), factuel et précis. Marketing : tout le reste, une offre, un code promo, une nouveauté, une lettre d’information, une bienvenue qui présente l’entreprise, une relance de panier, une enquête générale ; un modèle qui mêle une information de commande et une promotion est marketing. Le marketing coûte plus cher : Claude vous dit la catégorie et son prix avant de soumettre un modèle. Un modèle déclaré utility qui ne l’est pas est approuvé en marketing par Meta, et un abus répété limite les modèles utility du compte.',
       en: 'What the message is for, not its tone. Utility: no promotion at all, and about something the person did or asked for (their order, booking, account, payment, the confirmation of their sign-up), factual and specific. Marketing: everything else, an offer, a promo code, something new, a newsletter, a welcome that presents the business, an abandoned cart reminder, a general survey; a template that mixes order information and a promotion is marketing. Marketing costs more: Claude tells you the category and its price before submitting a template. A template declared utility that is not is approved as marketing by Meta, and repeated misuse limits the account’s utility templates.',
     },
-    source: 'les pages de Meta « Template categorization » et « new-template-guidelines », relues le 2026-11-06 ; plugin/skills/regles-whatsapp/SKILL.md',
+    source: 'les pages de Meta « Template categorization » et « new-template-guidelines », relues le 2026-11-06 ; src/aide/regles-whatsapp.ts (la skill regles-whatsapp)',
   },
   {
     id: 'modele-refuse',
@@ -369,3 +375,21 @@ export const FAQ: readonly EntreeFaq[] = [
     source: 'Claude Code, journal de débogage lu le 2026-10-13 (« Suppressing plugin MCP server … duplicates manually-configured »)',
   },
 ];
+
+/**
+ * L'index de la FAQ, en français, tel que le CSM de la console le lit (`lire_faq`, parité des deux CSM, lot 2) : chaque
+ * entrée sous son identifiant et sa question, sans réponse. Un refus le rend aussi : le CSM choisit une entrée qui existe,
+ * jamais une réponse approchée.
+ */
+export function indexDeLaFaq(): string {
+  return [
+    'La FAQ de Messaging Me, une entrée par ligne : son identifiant, puis sa question.',
+    ...FAQ.map((e) => `- \`${e.id}\` : ${e.question.fr}`),
+  ].join('\n');
+}
+
+/** Une entrée de la FAQ, en français, telle qu'écrite : sa question, puis sa réponse ; `null` pour un identifiant inconnu. */
+export function entreeDeLaFaq(id: string): string | null {
+  const e = FAQ.find((x) => x.id === id);
+  return e === undefined ? null : `${e.question.fr}\n\n${e.reponse.fr}`;
+}

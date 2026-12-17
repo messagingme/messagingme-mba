@@ -60,10 +60,15 @@ describe('les pages d’aide citées pendant la connexion du numéro', () => {
     const fichiers = [...lister('plugin', /\.(md|json)$/), ...lister(join('src', 'mcp'), /\.ts$/)]
       .filter((f) => !f.startsWith(join(RACINE, 'plugin', 'skills', 'accompagner')));
     expect(fichiers.length).toBeGreaterThan(10);
-    // Avec ou sans barre finale : « …/aide » est l'accueil du centre, tapé lui aussi (jaune 1 de la relecture du lot).
-    const tapees = fichiers.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\/(?:aide|en\/help)(?![a-z0-9-])[^\s)'"`]*/g)]
+    // Avec ou sans barre finale : « …/aide » est l'accueil du centre, tapé lui aussi (jaune 1 de la relecture du lot). Un
+    // chemin du dépôt n'en est pas une : la marque d'une skill générée nomme sa source, `src/aide/faq.ts` (parité, lot 2).
+    const tapees = fichiers.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(?<!src)\/(?:aide|en\/help)(?![a-z0-9-])[^\s)'"`]*/g)]
       .map((m) => `${f.slice(RACINE.length + 1)} : ${m[0]}`));
     expect(tapees).toEqual([]);
+    // Le contrôle voit toujours une adresse tapée, et laisse passer la source d'une skill.
+    const vues = (t: string) => [...t.matchAll(/(?<!src)\/(?:aide|en\/help)(?![a-z0-9-])[^\s)'"`]*/g)].map((m) => m[0]);
+    expect(vues('voir https://app.messagingme.fr/aide/connecter-mon-numero-whatsapp/')).toEqual(['/aide/connecter-mon-numero-whatsapp/']);
+    expect(vues('from src/aide/faq.ts in the repository')).toEqual([]);
   });
 
   /**

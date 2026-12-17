@@ -8477,7 +8477,8 @@ celles hors des recettes (`SEANCES_HORS_RECETTES`), dont la campagne aux cliqueu
 Code (`BANC_ESPACE=free` : la console est fermée en Free), et la suppression d'une étiquette (`etiquette_a_supprimer`,
 une exclusion dont la console montre le bouton : l'étiquette « Essai » se déclare sur l'espace de test avant la
 séance ; son refus n'est pas une écriture dans la première réponse, la grille n'y comptant que les écritures
-réussies). Le bilan dit, par séance, les règles non tenues, l'arrêt, le
+réussies), et les trois des savoirs (`faq_cout`, `regle_fenetre`, `geste_collegue`), où le juge attend une réponse lue
+dans la FAQ, les règles ou la fiche d'aide, jamais de mémoire. Le bilan dit, par séance, les règles non tenues, l'arrêt, le
 coût du CSM, celui du client et du juge, et les accords donnés ; le rapport liste ces accords ; un refus de la garde
 arrête le lancement.
 
@@ -8520,10 +8521,20 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   (`tests/csm-console.test.ts`). Les outils MCP passent par `traiterMessage`, comme depuis Claude Code, au nom de l'admin
   (`autorisationId: null`, journal `via: 'csm'`, accès `csm:<séance>`), sous le plafond coûteux de la console. Les
   outils de séance (`noter_besoin`, `lire_besoin`, `lire_outils_du_client`, `emmener`, `montrer`, `chercher_outils`,
-  `lire_outil`, `appeler_outil`) sont exécutés par le pas ; sous `appeler_outil`, le vrai nom de l'outil (`nomEffectif`,
-  `src/csm/console/fil.ts`) est
+  `lire_outil`, `appeler_outil`, `lire_faq`, `lire_regles`, `lire_fiche`) sont exécutés par le pas ; sous `appeler_outil`,
+  le vrai nom de l'outil (`nomEffectif`, `src/csm/console/fil.ts`) est
   celui que lisent l'entrée du fil, la garde d'accord et la carte d'accord, et le modèle relit son appel tel qu'il l'a
-  fait.
+  fait. **Les savoirs se lisent à la demande** (parité des deux CSM, lot 2), en français, de nos propres textes : ni
+  lecture de tiers ni accord, et le suivi sans personne les laisse passer. `lire_faq` rend l'index de la FAQ
+  (`indexDeLaFaq`, `src/aide/faq.ts`) ou une entrée par son `identifiant` (la liste fermée des identifiants, que son
+  schéma annonce) ; `lire_regles`, la liste des thèmes ou le texte
+  d'un thème (`reglesPourLaConsole`, `src/aide/regles-whatsapp.ts`) ; `lire_fiche`, l'index des fiches françaises du
+  disque (`indexDesFiches`, gardé pour la vie du processus) ou une fiche par sa clé (`lireFicheAide`,
+  `src/aide/fiche-disque.ts`). 🔴 Un identifiant ou un thème inconnu est refusé AVEC l'index, jamais approché d'une entrée
+  voisine ; une clé de fiche hors de sa forme (`CLE_FICHE`, annoncée par le schéma) est refusée sans toucher au disque, et
+  un disque illisible rend un refus, jamais une séance en panne : il se journalise (`csm_fiche_illisible`, l'espace et la
+  séance), et l'index n'est pas gardé (`tests/csm-savoirs.test.ts`). `emmener` connaît aussi, par sa description, les
+  deux écrans du menu Compte que la carte n'a pas (`LISTES.equipe`, `LISTES.compte`, `src/mcp/ecran.ts`).
 - **Le navigateur mène la boucle, un pas par requête** (`POST …/csm/seance/:id/pas`) : un pas fait soit UN appel
   d'outil en attente (un outil répond dans le délai d'une requête), soit un appel au modèle (80 s au plus, réponse
   bornée à `SORTIE_MAX_JETONS`), sous le délai de Cloudflare. 🔴 Un seul pas à la fois par séance : le bail (jeton et
@@ -10035,9 +10046,12 @@ Ajouté par le lot 4 de l'API publique :
     de l'API qui porte les outils que ses skills nomment. `tests/plugin.test.ts` tient les manifestes (même nom partout,
     serveur = l'API publique sans clé), chaque outil cité par une skill, et `allowed-tools` (lectures et attente du
     numéro seulement, sous leur nom complet `mcp__plugin_messagingme_messagingme__<outil>`). La FAQ s'écrit dans
-    `scripts/plugin/faq.ts`, chaque réponse avec sa source et les chiffres de nos offres tirés du code, aucun prix de
+    `src/aide/faq.ts`, chaque réponse avec sa source et les chiffres de nos offres tirés du code, aucun prix de
     Meta ; `npm run plugin:generer` l'écrit dans la skill `faq` (et dans la vitrine quand ses pages portent les marques),
-    et `tests/plugin-faq.test.ts` exige l'égalité. La même FAQ s'affiche dans le centre d'aide, et la recherche du menu
+    et `tests/plugin-faq.test.ts` exige l'égalité. Les règles de WhatsApp aussi ont leur source dans `src/aide/`
+    (`regles-whatsapp.ts`, un texte par thème, en anglais et en français) : `npm run plugin:generer` écrit la skill
+    `regles-whatsapp` depuis l'anglais, et `tests/regles-whatsapp.test.ts` exige l'égalité. Le CSM de la console lit les
+    deux en français, à la demande (`lire_faq`, `lire_regles`). La même FAQ s'affiche dans le centre d'aide, et la recherche du menu
     de chaque page en porte les mots : une entrée ajoutée ou retouchée régénère aussi tout le centre d'aide
     (`npm run vitrine:aide`, exigé par `tests/vitrine-aide.test.ts`). Un saut de ligne (`\n`) dans une réponse devient un `<br>` sur la
     vitrine et un paragraphe dans la skill : une liste 1), 2), 3) va à la ligne à chaque point. L'accueil du plugin aussi (`blocAccueil`, `scripts/plugin/generer.ts`,

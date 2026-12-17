@@ -332,8 +332,7 @@ export function besoinsDe(options: OptionsConsigne = {}): BesoinEcrit[] {
 
 /** Le format de la fiche de besoin, et ce qu'on en fait. */
 const sectionDeLaFiche = (): string[] => [
-  'Tenez-la au fil de l’entretien, à ce format ; montrez-la au récapitulatif, et joignez-la au Support pour un besoin',
-  'hors du catalogue.',
+  'Tenez-la au fil de l’entretien, à ce format ; montrez-la au récapitulatif, et joignez-la à une demande au Support.',
   '',
   '```json',
   JSON.stringify(SCHEMA_FICHE_BESOIN, null, 2),
@@ -405,7 +404,7 @@ export function skillDuCsm(options: OptionsConsigne = {}): string {
     '## La fiche de besoin',
     '',
     'Tenez-la au fil de l’entretien, au format de `fiche-besoin.md`, dans le dossier de cette compétence : lisez-le avant',
-    'de la remplir. Montrez-la au récapitulatif, et joignez-la au Support pour un besoin hors du catalogue.',
+    'de la remplir. Montrez-la au récapitulatif, et joignez-la à une demande au Support.',
     '',
     '## Le catalogue de solutions',
     '',
@@ -585,8 +584,8 @@ export function consigneDeLaConsole(options: OptionsConsigne = {}): string {
     '',
     'Tenez-la par `noter_besoin`, au fil de l’entretien : la demande telle qu’elle l’a dite, le besoin reconnu, les',
     'prérequis vérifiés, les niveaux proposés, celui qu’elle choisit, le plan, et chaque action avec son état (proposé,',
-    'validé, construit, testé, en ligne). Le panneau l’affiche à mesure : elle sert de récapitulatif, et se joint au',
-    'Support pour un besoin hors du catalogue.',
+    'validé, construit, testé, en ligne). Le panneau l’affiche à mesure : elle sert de récapitulatif, et part avec une',
+    'demande au Support.',
     '',
     '## Le catalogue de solutions',
     '',

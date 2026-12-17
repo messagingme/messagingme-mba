@@ -2,7 +2,7 @@
 // LES PAGES DU CENTRE COMPOSÉES DE SOURCES (lot 4a-2 de l'aide à la connexion, spec `2026-11-08-aide-connexion-numero-
 // design.md`, « Démarrer avec Claude Code ou Codex », 6 et 7) : « Payer Meta » et « Les modèles WhatsApp ». Comme le
 // dépannage, aucune phrase n'y est recopiée : chaque section cite une réponse de la FAQ du plugin
-// (`scripts/plugin/faq.ts`), les étapes de la carte chez Meta et ce que Meta facture selon le chemin
+// (`src/aide/faq.ts`), les étapes de la carte chez Meta et ce que Meta facture selon le chemin
 // (`web/lib/partage/etapes-meta.ts`), ou la carte du Crédit WhatsApp (`web/lib/questions-numero.ts`). Seuls les titres
 // des sections et les chapeaux sont écrits ici. `tests/vitrine-aide-sources.test.ts` tient chaque citation égale à sa
 // source.
@@ -13,7 +13,7 @@
 import type { Rubrique } from '../../src/aide/fiches';
 import { CE_QUI_EST_FACTURE, ETAPES_CARTE_META } from '../../web/lib/partage/etapes-meta';
 import { NOTE_CARTE_APPLICATION, QUESTION_PAIEMENT } from '../../web/lib/questions-numero';
-import { FAQ, GRILLE_META, texteBrut } from '../plugin/faq';
+import { FAQ, GRILLE_META, texteBrut } from '../../src/aide/faq';
 import { OFFRE_CREDIT_WHATSAPP } from './tunnel-textes';
 import type { Bilingue } from './aide-claude-textes';
 

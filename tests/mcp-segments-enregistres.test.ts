@@ -15,7 +15,7 @@ import type { SuiviSegments } from '../src/crm/segments';
 import { parseFilters } from '../src/http/import';
 import { filtersToQuery } from '../web/lib/contact-filters';
 import { OUTILS_MCP } from '../web/lib/mcp-outils';
-import { FAQ } from '../scripts/plugin/faq';
+import { FAQ } from '../src/aide/faq';
 import { CRITERES, EXEMPLES_MCP } from './parite/criteres';
 import { ADRESSES } from './parite/adresses';
 import { CHAMPS } from './parite/champs';

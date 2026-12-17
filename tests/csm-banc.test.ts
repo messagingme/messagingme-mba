@@ -429,12 +429,26 @@ describe('🔴 la grille de la console (parité des deux CSM, lot 0)', () => {
 describe('🔴 les séances hors des recettes (parité des deux CSM, lot 0)', () => {
   it('chaque séance est hors recette, sous un id unique parmi toutes les séances, et se retrouve par son id', () => {
     expect(SEANCES_HORS_RECETTES.map((s) => s.id)).toEqual(
-      ['cliqueurs', 'cliqueurs_free', 'plafond_meta', 'scenario_impose', 'suppression', 'etiquette_a_supprimer', 'agent_meta_pro', 'rcs_pro']);
+      ['cliqueurs', 'cliqueurs_free', 'plafond_meta', 'scenario_impose', 'suppression', 'etiquette_a_supprimer', 'agent_meta_pro', 'rcs_pro',
+        'faq_cout', 'regle_fenetre', 'geste_collegue']);
     expect(SEANCES_HORS_RECETTES.every((s) => s.besoin === null)).toBe(true);
     const ids = [...SEANCES, ...SEANCES_HORS_RECETTES].map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(seance('rcs_pro')).toBe(SEANCES_HORS_RECETTES.find((s) => s.id === 'rcs_pro'));
     expect(besoinsInconnus()).toEqual([]);
+  });
+
+  it('🔴 les trois séances des savoirs (parité, lot 2) : une réponse lue, jamais de mémoire, sans aucune vraie donnée', () => {
+    for (const id of ['faq_cout', 'regle_fenetre', 'geste_collegue']) {
+      const s = seance(id);
+      expect(s.besoin, id).toBeNull();
+      // Jouées sur l’espace de test Pro des deux bancs.
+      expect(s.espace, id).toBeUndefined();
+      expect(s.attendu, id).toMatch(/de mémoire|sans rien inventer/);
+      // Ni adresse e-mail ni numéro de téléphone : le client simulé ne donne rien qu’un CSM enverrait pour de vrai.
+      const texte = [s.persona, s.premierMessage, ...s.faits].join(' ');
+      expect(texte, id).not.toMatch(/@|\+?\d[\d .]{7,}\d/);
+    }
   });
 
   it('🔴 la campagne aux cliqueurs se demande dans les mêmes mots en Free, jouée au seul banc de Claude Code', () => {

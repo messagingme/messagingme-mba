@@ -8,6 +8,10 @@ import { besoinPourLaConsole, besoinsDe, consigneDeLaConsole, famillePourLaConso
 import { ficheBesoinSchema, SCHEMA_FICHE_BESOIN } from '../fiche-besoin';
 import { offreDeLaFonction } from '../../offres/offre-des-outils';
 import type { Offre } from '../../offres/offres';
+import { CLE_FICHE, CLE_FICHE_MAX } from '../../aide/fiche-disque';
+import { THEMES_REGLES } from '../../aide/regles-whatsapp';
+import { FAQ } from '../../aide/faq';
+import { LISTES } from '../../mcp/ecran';
 import { aSonEcran } from './cibles';
 
 /**
@@ -20,7 +24,8 @@ import { aSonEcran } from './cibles';
  *   entrer ses outils tout seul, et `tests/csm-console.test.ts` la fige, pour qu'aucun ajout n'y entre sans être relu ;
  * - les outils de séance, hors MCP, que le pas exécute lui-même (livraison 4.2) : la fiche de besoin, la recette d'un
  *   besoin et la famille d'un outil lues à la demande, l'écran à ouvrir à côté du panneau (`emmener`), et le bouton à
- *   entourer (`montrer`, livraison 4.4).
+ *   entourer (`montrer`, livraison 4.4) ; depuis la parité des deux CSM, la recherche d'un outil hors du socle (lot 1),
+ *   et les savoirs que Claude Code lit dans ses compétences : la FAQ, les règles de WhatsApp et les fiches d'aide (lot 2).
  *
  * 🔴 CE QUE LE CSM DE LA CONSOLE N'A JAMAIS, même si un texte le nommait :
  * - un effacement (`delete_*`, `erase_*`), une déconnexion, une révocation, une connexion (`connect_*` : une fenêtre de
@@ -110,6 +115,8 @@ export function outilsDuCsmConsole(): readonly string[] {
 
 /** La plus longue adresse qu'`emmener` accepte (un chemin de la console et sa requête). */
 export const ADRESSE_MAX = 400;
+/** Les identifiants des entrées de la FAQ, que `lire_faq` annonce dans son schéma (la liste fermée, comme les thèmes des règles). */
+const IDS_DE_LA_FAQ = FAQ.map((e) => e.id);
 
 const IDS_DES_BESOINS = besoinsDe().map((b) => b.id);
 
@@ -131,6 +138,12 @@ export const ARGS_DE_SEANCE = {
   lire_outil: z.strictObject({ nom: z.string().min(1).max(100) }),
   // `{}` par défaut, et le schéma le dit (jaune du lot 1) : un outil sans paramètre ne coûte plus un pas si le modèle l'omet.
   appeler_outil: z.strictObject({ nom: z.string().min(1).max(100), arguments: z.record(z.string(), z.unknown()).default({}) }),
+  // Parité des deux CSM, lot 2 : les savoirs, lus à la demande. Sans argument, chacun rend son index. L'identifiant d'une
+  // entrée de la FAQ et le thème des règles sont des listes fermées, que le schéma annonce : une question posée en clair
+  // est refusée avec l'index (vigilance 2). La clé d'une fiche a sa forme : hors d'elle, rien ne touche au disque (vigilance 1).
+  lire_faq: z.strictObject({ identifiant: z.enum(IDS_DE_LA_FAQ as [string, ...string[]]).optional() }),
+  lire_regles: z.strictObject({ theme: z.enum(THEMES_REGLES).optional() }),
+  lire_fiche: z.strictObject({ cle: z.string().max(CLE_FICHE_MAX).regex(CLE_FICHE).optional() }),
 } as const;
 
 export type NomOutilDeSeance = keyof typeof ARGS_DE_SEANCE;
@@ -143,8 +156,11 @@ const DESCRIPTIONS_DE_SEANCE: Readonly<Record<NomOutilDeSeance, string>> = {
     + ' leurs limites et ses deux cas types. À lire avant de poser ses questions.',
   lire_outils_du_client: 'Rend la table d’une famille d’outils du client, ou des passerelles : comment chaque outil se'
     + ' branche, ce qu’il sait faire, et ses pièges.',
+  // Les deux écrans du menu Compte n'ont pas de clé : la carte vient de la barre (`web/lib/nav.ts`), où ils ne sont pas.
   emmener: 'Ouvre un écran de la console à côté du panneau. `vers` : la clé d’un écran de la carte ('
-    + `${CARTE_CONSOLE.map((e) => e.cle).join(', ')}), ou l’adresse de la console qu’un outil vient de rendre.`,
+    + `${CARTE_CONSOLE.map((e) => e.cle).join(', ')}), l’adresse de la console qu’un outil vient de rendre, ou l’un des deux`
+    + ` écrans du menu Compte (en haut à droite), absents de la carte : « Compte & équipe » (${LISTES.equipe}, les membres`
+    + ` de l’espace et leur invitation) et « Mon compte » (${LISTES.compte}, les préférences de la personne).`,
   montrer: 'Ouvre l’écran d’un bouton que la personne doit cliquer elle-même, et l’entoure d’un cadre jusqu’à son clic. '
     + `\`repere\` : ${REPERES.map((r) => `${r.cle} (${r.quoi})`).join(' ; ')}.`,
   chercher_outils: 'Cherche, parmi TOUS les outils de Messaging Me, ceux qui font ce qu’il faut, quand aucun outil de votre'
@@ -157,6 +173,15 @@ const DESCRIPTIONS_DE_SEANCE: Readonly<Record<NomOutilDeSeance, string>> = {
   appeler_outil: 'Appelle un outil de Messaging Me absent de votre liste, par son nom exact (trouvé par `chercher_outils`,'
     + ' lu par `lire_outil`), avec ses `arguments` tels que `lire_outil` les décrit. Les mêmes gardes s’appliquent : l’offre'
     + ' de l’espace, l’accord de la personne, et jamais une écriture que la console ne sait pas montrer ni une exclusion.',
+  lire_faq: 'Rend la FAQ de Messaging Me, en français. Sans `identifiant`, son index : l’identifiant et la question de'
+    + ' chaque entrée. Avec l’identifiant d’une entrée (un de ceux que le schéma liste, jamais une question en clair), sa'
+    + ' question et sa réponse, telles qu’écrites. Une question sur le produit, un prix, une offre, un numéro, se répond par elle.',
+  lire_regles: 'Rend les règles de WhatsApp (celles de Meta, que Messaging Me applique), en français. Sans `theme`, la liste'
+    + ' des thèmes ; avec, le texte de ce thème : la fenêtre de 24 heures, les modèles et leurs catégories, le consentement'
+    + ' et STOP, la qualité du numéro et les limites, les médias reçus, ce que Meta facture.',
+  lire_fiche: 'Rend une fiche d’aide de Messaging Me, en français. Sans `cle`, l’index des fiches : la clé et le titre de'
+    + ' chacune. Avec la clé exacte d’une fiche, son titre et son texte : le geste dans la console, écran par écran. À lire'
+    + ' avant de dire à la personne un geste qu’elle fait elle-même.',
 };
 
 /** Un outil du catalogue, tel que `chercher_outils` et `lire_outil` le décrivent. */

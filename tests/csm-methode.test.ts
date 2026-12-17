@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { OUTILS } from '../src/mcp/outils';
+import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { CATALOGUE_MCP } from '../web/lib/partage/catalogue-mcp';
 import { TYPES_ACTION, TYPES_ENVOI } from '../web/lib/partage/mise-en-ligne';
 import { AVERTISSEMENTS, OUTILS_DE_L_ETAPE, bienDemarrerDe, etatMiseEnService } from '../src/mcp/mise-en-service';
@@ -20,6 +20,8 @@ import { MESSAGE_MAX } from '../src/http/support';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { offreDeLaCarte } from '../scripts/vitrine/offres-outils';
+import { besoinPourLaConsole } from '../src/csm/consigne';
+import { FAQ } from '../src/aide/faq';
 
 /**
  * LA MÉTHODE, LA FICHE DE BESOIN ET LA CONSIGNE DU CSM (lot 2 du CSM virtuel, livraison 2). Ce que la compétence générée
@@ -465,6 +467,85 @@ describe('la compétence en fichiers (relecture du code du lot 2)', () => {
 
   it('🔴 la compétence en fichiers est déterministe', () => {
     expect(fichiersDuCsm()).toEqual(fichiersDuCsm());
+  });
+});
+
+describe('🔴 la méthode commune aux deux CSM (parité des deux CSM, lot 2)', () => {
+  const VARIANTES = [['Claude Code', methode('claude_code')], ['la console', methode('console')]] as const;
+  /** Une partie d'une variante, de son titre au suivant. */
+  const partie = (m: string, titre: string): string => {
+    const i = m.indexOf(`## ${titre}\n`);
+    expect(i, titre).toBeGreaterThanOrEqual(0);
+    const j = m.indexOf('\n## ', i + 1);
+    return m.slice(i, j < 0 ? undefined : j);
+  };
+
+  it('ne rien pousser : un besoin se reconnaît à ce que la personne dit, une option accessoire attend qu’elle la soulève', () => {
+    for (const [nom, m] of VARIANTES) {
+      const entretien = partie(m, 'Mener l’entretien');
+      expect(entretien, nom).toContain('**Ne rien pousser**');
+      expect(entretien, nom).toContain('un besoin se reconnaît à ce qu’elle dit');
+      expect(entretien, nom).toContain('une option accessoire');
+      expect(entretien, nom).toContain('ne se dit que quand elle la soulève');
+    }
+  });
+
+  it('l’offre et ses limites d’abord : la plus petite offre qui ouvre la demande, même deux crans au-dessus, avec son prix', () => {
+    for (const [nom, m] of VARIANTES) {
+      const offre = partie(m, 'L’offre d’un niveau');
+      expect(offre, nom).toContain('**L’offre et ses limites d’abord**');
+      expect(offre, nom).toContain('la plus petite offre qui l’ouvre, même deux crans au-dessus');
+      expect(offre, nom).toContain('« sur devis »');
+      // Une offre au plus au-dessus ne vaut plus que pour ce qu'une recette propose d'elle-même (décision 16), écrit au positif.
+      expect(offre, nom).toContain('ce qu’une recette propose d’elle-même reste à une offre au plus au-dessus, celle qui');
+      expect(offre, nom).not.toContain('« une offre au plus au-dessus »');
+      expect(offre, nom).toContain('`get_plan`');
+    }
+  });
+
+  it('hors du catalogue, le CSM construit : les recettes sont les chemins éprouvés, le Support ce qu’aucun outil ne fait', () => {
+    for (const [nom, m] of VARIANTES) {
+      const hors = partie(m, 'Hors du catalogue');
+      expect(hors, nom).toContain('les chemins éprouvés');
+      expect(hors, nom).toContain('construisez avec les outils, avec la même rigueur');
+      expect(hors, nom).toContain('Le Support ne reste que pour ce qu’aucun outil ne fait, ou quand la personne le demande');
+      expect(hors, nom).not.toContain('ne s’improvise pas');
+    }
+    // La console fait faire ce qu'elle ne sait pas encore montrer, le geste lu dans sa fiche (décision 2).
+    expect(methode('console')).toContain('vous le ferez bientôt vous-même');
+    expect(methode('console')).toContain('`lire_fiche`');
+  });
+
+  it('🔴 la console répond aux questions par ses lectures, jamais de mémoire : la FAQ, les règles, les fiches', () => {
+    const console_ = methode('console');
+    for (const outil of ['lire_faq', 'lire_regles', 'lire_fiche']) {
+      expect(console_, outil).toContain(`\`${outil}\``);
+      // Claude Code n'a pas ces outils : il lit les compétences `faq` et `regles-whatsapp`.
+      expect(methode('claude_code'), outil).not.toContain(`\`${outil}\``);
+    }
+    expect(partie(console_, 'Hors du catalogue')).toContain('jamais de mémoire');
+    // Le budget des messages se répond par la FAQ, et les entrées que la console cite existent.
+    for (const id of ['plafonner-ce-que-meta-facture', 'numero-britannique']) {
+      expect(console_, id).toContain(`\`${id}\``);
+      expect(FAQ.map((e) => e.id), id).toContain(id);
+    }
+    expect(console_).not.toContain('`set_message_budget`');
+    // Ce que la FAQ ne dit pas de lui-même, à côté de son renvoi : l’arrêt au plafond, avant un budget serré.
+    expect(partie(console_, 'Hors du catalogue')).toContain('plus aucun message facturé ne part et une campagne s’arrête, à dire avant un budget serré');
+  });
+
+  it('🔴 la limite du budget dans la recette du rappel ne se dit que si get_message_budget montre un budget posé qui s’applique', async () => {
+    const rappel = besoinPourLaConsole('rappel_rendez_vous') ?? '';
+    const condition = 'seulement si `get_message_budget` montre un budget posé qui s’applique (amount_eur renseigné, et '
+      + 'number_billing à card';
+    expect(rappel).toContain(condition);
+    const fichier = fichiersDuCsm().find((f) => f.chemin === 'besoins/rappel_rendez_vous.md')!.contenu;
+    expect(fichier).toContain(condition);
+    // Les champs et la valeur que la recette nomme sont ceux que rend le VRAI outil, sur un budget posé et payé par carte.
+    const lu = await OUTILS.find((o) => o.nom === 'get_message_budget')!.executer({
+      budgetMessages: { lire: async () => ({ montantEuros: 20, mois: '2026-12', consommeEuros: 0, restantEuros: 20, depuis: '2026-12-01T00:00:00.000Z', numero: 'carte' }) },
+    } as unknown as DepsMcp, 't', {}, null) as Record<string, unknown>;
+    expect(lu).toMatchObject({ amount_eur: 20, number_billing: 'card' });
   });
 });
 

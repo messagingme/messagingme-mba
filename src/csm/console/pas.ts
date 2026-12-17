@@ -25,6 +25,9 @@ import { avecLaFiche, ficheJointe, LIGNE_RENDEZ_VOUS, OUTIL_DE_L_ESCALADE } from
 import { ficheBesoinSchema } from '../fiche-besoin';
 import { pageDeRendezVous } from '../../../web/lib/partage/rendez-vous';
 import { NOMS_OFFRES } from '../../offres/offre-des-outils';
+import { entreeDeLaFaq, indexDeLaFaq } from '../../aide/faq';
+import { reglesPourLaConsole } from '../../aide/regles-whatsapp';
+import { indexDesFiches, lireFicheAide, type FicheIndexee } from '../../aide/fiche-disque';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2). Le navigateur mène la boucle, un pas par requête : un pas fait SOIT
@@ -441,7 +444,7 @@ async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelD
     return b === undefined ? refus(juge.refus) : { ...refus(juge.refus), emmener: b.chemin, ...(b.testid === null ? {} : { montrer: b.testid }) };
   }
   const { nom, args } = juge;
-  if (estNomDeSeance(nom)) return await outilDeSeance(deps, nom, args);
+  if (estNomDeSeance(nom)) return await outilDeSeance(deps, qui, nom, args);
   const escalade = nom === OUTIL_DE_L_ESCALADE;
   // Une fiche notée mais illisible (une énumération du code a changé depuis) ne part pas : la demande part seule, et le
   // journal le dit (relecture de la 4.6 a : elle disparaissait sans trace).
@@ -507,7 +510,32 @@ export function lectureDeLOutil(o: OutilExpose): string {
   return JSON.stringify({ ...pourLeModele(decrireOutil(o)), description: o.description, parametres: o.parameters });
 }
 
-async function outilDeSeance(deps: DepsPasCsm, nom: NomOutilDeSeance, args: Record<string, unknown>): Promise<ResultatDuPas> {
+/** L'index des fiches d'aide tel que le modèle le lit (`lire_fiche` sans clé, et le refus d'une clé inconnue). */
+const texteDeLIndexDesFiches = (index: ReadonlyArray<FicheIndexee>): string => [
+  'Les fiches d’aide de Messaging Me, une par ligne : sa clé, puis son titre.',
+  ...index.map((f) => `- \`${f.cle}\` : ${f.titre}`),
+].join('\n');
+
+/**
+ * Une fiche d'aide, ou l'index des fiches, lus sur le disque (`lire_fiche`, parité des deux CSM, lot 2). La clé a passé son
+ * schéma (sa forme, sa longueur) : une clé hors du format n'arrive jamais ici, et ne touche pas au disque. Un disque
+ * illisible n'arrête pas la séance : le CSM continue sans la fiche, et le journal le dit.
+ */
+async function lireUneFiche(deps: DepsPasCsm, qui: AppelantCsm, cle: string | undefined): Promise<ResultatDuPas> {
+  try {
+    if (cle === undefined) return { texte: texteDeLIndexDesFiches(await indexDesFiches()), erreur: false, ecran: null };
+    const f = await lireFicheAide(cle, 'fr');
+    if (f !== null) return { texte: `# ${f.titre}\n\n${f.corps}`, erreur: false, ecran: null };
+    return refus(`Pas une fiche d’aide : ${cle}. Passez la clé exacte d’une fiche de l’index :\n${texteDeLIndexDesFiches(await indexDesFiches())}`);
+  } catch (err) {
+    deps.journaliser('csm_fiche_illisible', { err, tenantId: qui.tenantId, seanceId: qui.seanceId, cle: cle ?? null });
+    return refus('Les fiches d’aide n’ont pas pu être lues : continuez sans elles.');
+  }
+}
+
+async function outilDeSeance(
+  deps: DepsPasCsm, qui: AppelantCsm, nom: NomOutilDeSeance, args: Record<string, unknown>,
+): Promise<ResultatDuPas> {
   switch (nom) {
     case 'noter_besoin': {
       const lu = ARGS_DE_SEANCE.noter_besoin.safeParse(args);
@@ -561,6 +589,31 @@ async function outilDeSeance(deps: DepsPasCsm, nom: NomOutilDeSeance, args: Reco
       const o = (await deps.outils.catalogue()).find((x) => x.name === lu.data.nom);
       if (o === undefined) return refus(`Outil inconnu du catalogue : ${lu.data.nom}. Cherchez-le par chercher_outils.`);
       return { texte: lectureDeLOutil(o), erreur: false, ecran: null };
+    }
+    // Parité des deux CSM, lot 2 : les savoirs. 🔴 Un identifiant ou un thème inconnu est refusé AVEC l'index, jamais
+    // approché d'une entrée voisine (vigilance 2) : le CSM choisit dans ce qui existe, ou dit qu'il ne sait pas.
+    case 'lire_faq': {
+      const lu = ARGS_DE_SEANCE.lire_faq.safeParse(args);
+      // Un identifiant hors de la liste (une question posée en clair comprise) : le schéma le refuse, et l'index revient.
+      if (!lu.success) {
+        return refus(`Pas une entrée de la FAQ : passez l’identifiant exact d’une entrée de l’index, jamais une question en `
+          + `clair ; sans entrée qui réponde, dites que la FAQ n’en parle pas. ${erreursDe(lu.error.issues)}.\n${indexDeLaFaq()}`);
+      }
+      if (lu.data.identifiant === undefined) return { texte: indexDeLaFaq(), erreur: false, ecran: null };
+      const entree = entreeDeLaFaq(lu.data.identifiant);
+      return entree === null ? refus(`Pas une entrée de la FAQ.\n${indexDeLaFaq()}`) : { texte: entree, erreur: false, ecran: null };
+    }
+    case 'lire_regles': {
+      const lu = ARGS_DE_SEANCE.lire_regles.safeParse(args);
+      if (!lu.success) return refus(`Thème inconnu : ${erreursDe(lu.error.issues)}. Passez l’identifiant d’un thème :\n${reglesPourLaConsole()}`);
+      return { texte: reglesPourLaConsole(lu.data.theme), erreur: false, ecran: null };
+    }
+    case 'lire_fiche': {
+      const lu = ARGS_DE_SEANCE.lire_fiche.safeParse(args);
+      if (!lu.success) {
+        return refus(`Clé de fiche illisible, rien n’est lu : ${erreursDe(lu.error.issues)}. L’index des fiches et leurs clés : \`lire_fiche\` sans clé.`);
+      }
+      return lireUneFiche(deps, qui, lu.data.cle);
     }
   }
 }

@@ -21,7 +21,7 @@ import { DEPOT_PLUGIN } from '../../web/lib/demarrer';
 import { ACCUEIL, fichierDe, fil, page, titreMarque } from './cas';
 import { insecables } from './guide-meta';
 import { versionnee } from './images';
-import { FAQ, texteBrut } from '../plugin/faq';
+import { FAQ, texteBrut } from '../../src/aide/faq';
 import { enHtml as reponseFaqEnHtml } from '../plugin/generer';
 import { PAGES_CLAUDE, type PageClaude } from './aide-claude-textes';
 import { FILMS_AIDE, type FilmAide } from './aide-films';
@@ -233,7 +233,7 @@ function filAide(langue: Langue, principale: Rubrique, places: ReadonlyArray<{ r
 }
 
 /**
- * LA FAQ DANS LE CENTRE D'AIDE (Julien, 2026-11-13) : la même que celle des pages développeurs (`scripts/plugin/faq.ts`),
+ * LA FAQ DANS LE CENTRE D'AIDE (Julien, 2026-11-13) : la même que celle des pages développeurs (`src/aide/faq.ts`),
  * dépliable sur l'accueil du centre, et trouvée par sa recherche.
  */
 const ANCRE_FAQ = 'questions-frequentes';

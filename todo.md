@@ -445,19 +445,15 @@ n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
 
 ## 🟡 Parité des deux CSM : ce que les relectures des lots 0 et 1 ont laissé (2026-12-16)
 
-Plan : `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lots-0-1.md`. À emporter avec le lot 2 (les savoirs et la
-méthode), jamais en lot de jaunes.
+Plan : `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lots-0-1.md`. À emporter avec un lot de fonctionnalité du
+chantier, jamais en lot de jaunes.
 
-- **`features.md` et la fiche publique `se-faire-accompagner`** : le socle, chercher, lire, appeler, et « ce qu'il ne
-  sait pas encore montrer, il le fait faire » n'y sont pas encore ; le lot 2 réécrit cette section (hors du catalogue, il
-  construit) : une seule retouche de la fiche, de sa page de la vitrine et de sa version anglaise.
 - **L'accord est demandé avant les refus d'exclusion et de politique** (`executerLesAppels`) : un clic pour rien dans la
   console ; dans une séance de suivi sans personne, une écriture après une lecture de tiers resterait en `a_accorder`
   (signalé à la session CSM pour la 6.2).
 - **Les outils de séance échappent à la politique** (`noter_besoin`, `emmener`, `montrer`, `chercher_outils`,
   `lire_outil`) : voulu pour la console, à décider pour le suivi.
 - **Les `outils_suggeres` de `get_setup_state`** appelés par leur nom coûtent un pas (le renvoi à `appeler_outil`).
-- **Le libellé du panneau** pour `chercher_outils` et `lire_outil` est celui par défaut (« Je consulte votre espace »).
 - **Le banc** : la séance « reprise » de la console rouvre la même séance (un client qui revient au panneau), plus
   facile qu'au banc de Claude Code ; les séances peuvent écrire au Support pour de vrai (l'accord donné au nom du
   client).
@@ -477,6 +473,17 @@ Ce que la relecture du premier lot de cartographie (les campagnes, 2026-12-17) a
   « Essai ».
 - **La mesure du banc** : la séance « cliqueurs » passe de « faire faire » à « faire lui-même » (`prepare_campaign`
   cartographiée), donc sa hausse de coût est construite. La comparaison est à décider avec Julien avant la mesure.
+
+Ce que la relecture du lot 2 (les savoirs et la méthode, 2026-12-17) a laissé, plan
+`docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md` :
+
+- **La famille « équipe » à cartographier** : le bouton d'invitation de « Compte & équipe » (`/admin`) entouré, et
+  `invite_member` montré comme un geste de la personne (une exclusion, aujourd'hui « à faire faire » sans bouton
+  entouré ; `emmener` ne connaît cet écran que par sa description).
+- **Deux marges au bord** : `plugin/skills/accompagner/SKILL.md` tient à quelques dizaines de caractères de son plafond
+  de 20 000 (`tests/csm-methode.test.ts`), et le socle plus les outils de séance font exactement 30, la borne de
+  `tests/csm-console.test.ts`. Le prochain ajout à la méthode commune ou aux outils de séance devra d'abord faire de la
+  place, sans retirer de règle.
 
 ## 🟡 Le CSM de la console, essai 372 : ce qui reste (2026-12-15)
 
@@ -4145,7 +4152,7 @@ voie par QR code (plan `docs/superpowers/plans/2026-10-30-tunnel-numero-console-
   plafond de 100 € le vide à elle seule et coupe l'IA de tous les clients. À relever chez Vercel au-dessus de la somme
   des plafonds des Entreprises qui ont une clé (trois, donc au moins 300 $ ; chaque Entreprise qui ouvre une clé ajoute
   environ 100 $) avant que des Entreprises consomment vraiment ; la jauge le relit (`lireConsommationEquipe`).
-- 🟡 La FAQ du plugin (`scripts/plugin/faq.ts`, « Mon agent IA ne répond plus ») dit encore « le crédit IA est épuisé :
+- 🟡 La FAQ du plugin (`src/aide/faq.ts`, « Mon agent IA ne répond plus ») dit encore « le crédit IA est épuisé :
   get_credit, puis buy_credit » sans l'exception de l'Entreprise : elle est PUBLIÉE sur la page Développeurs de la vitrine
   (deux langues), donc elle attend la même décision que les fiches publiques ci-dessous. La fiche de mise en service du
   plugin, elle, documente `plafond_ia_atteint` et `credit_illimite` (lot C, plugin 0.3.23).
@@ -4695,7 +4702,7 @@ levait sans rien prouver, et le mot « coexistence » de la doc publique d'un ou
    l'Entreprise avec un agent RCS encore branché recevrait les réponses d'un inconnu.
 4. **Les textes publics qui disent encore « 100 contacts créés, les contacts entrants sont illimités »** sont à la
    session Vitrine : la page Tarifs (FR et EN, `scripts/vitrine/anglais/tarifs.json`), les pages développeurs, les cas
-   d'usage, la page Shopify, et le plugin (`scripts/plugin/generer.ts`, `scripts/plugin/faq.ts`, puis
+   d'usage, la page Shopify, et le plugin (`scripts/plugin/generer.ts`, `src/aide/faq.ts`, puis
    `npm run plugin:generer` et une montée de version). Les deux fiches d'aide qui citent les sections changées
    (« Choisir mon offre », « Recevoir les e-mails de Messaging Me ») ont suivi dans le lot.
 5. **Les échos de l'agent de Meta** (`recordAgentMessage`, `src/worker.ts`) : un `standby` d'un inconnu à une Free pleine

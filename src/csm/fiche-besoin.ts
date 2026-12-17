@@ -8,7 +8,8 @@ import { FAMILLES_OUTIL } from './outils-du-client';
 /**
  * LA FICHE DE BESOIN DU CSM (lot 2 du CSM virtuel, livraison 2 ; cadrage, « Catalogue de solutions, méthode d'entretien,
  * fiche de besoin ») : ce que le CSM note au fil de l'entretien, du premier mot de la personne au récapitulatif. Elle lui
- * sert de mémoire, part au Support avec un besoin hors du catalogue (décision 6), et sera l'entrée de `noter_besoin` au
+ * sert de mémoire, part avec une demande au Support (décision 6 ; ce qu'aucun outil ne fait, ou à la demande de la
+ * personne, depuis la parité des deux CSM), et sera l'entrée de `noter_besoin` au
  * lot 4, comme la grille du banc au lot 3. Aujourd'hui, Claude Code la tient dans la conversation, au format que la
  * compétence générée montre : son JSON Schema, DÉRIVÉ de ce schéma Zod, jamais écrit à côté.
  *

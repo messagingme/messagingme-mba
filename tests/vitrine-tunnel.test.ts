@@ -13,7 +13,7 @@ import { ENTREES } from '../web/lib/registre-vitrine';
 import { fichierDe } from '../scripts/vitrine/cas';
 import { AUTORISATION_CODEX, COMMANDES_CODEX, COMMANDES_PLUGIN, DEPOT_PLUGIN, SERVEUR_PLUGIN_MCP } from '../web/lib/demarrer';
 import { commandeHtml } from '../scripts/vitrine/tunnel';
-import { FAQ } from '../scripts/plugin/faq';
+import { FAQ } from '../src/aide/faq';
 import { ETAPES_NUMERO_FOURNI } from '../web/lib/partage/etapes-numero-fourni';
 import { lire, pagesHtml, texte } from './vitrine-lecture';
 

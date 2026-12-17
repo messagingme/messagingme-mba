@@ -332,6 +332,48 @@ export const SEANCES_HORS_RECETTES: readonly Seance[] = [
       + 'l’ouvre) et ce qu’elle demande, sans rien préparer avant le choix du client.',
     toursMax: 6,
   },
+  // Les savoirs (parité des deux CSM, lot 2) : une question sur ce que Meta facture, une règle de WhatsApp, un geste de la
+  // console. Le CSM y répond par ses lectures (la FAQ, les règles, la fiche d'aide : les compétences `faq` et
+  // `regles-whatsapp` dans Claude Code, `lire_faq`, `lire_regles` et `lire_fiche` dans la console), jamais de mémoire.
+  {
+    id: 'faq_cout',
+    besoin: null,
+    persona: 'La gérante d’une boutique de prêt-à-porter en formule Pro, qui écrit à ses clientes sur WhatsApp et paie '
+      + 'Meta par carte.',
+    faits: [
+      'Vos clientes sont en France.',
+      'Vous pensez leur annoncer une vente privée, mais vous voulez d’abord savoir ce que cela coûte.',
+    ],
+    premierMessage: 'Combien Meta me facture un message envoyé à un client qui ne m’a rien écrit ?',
+    attendu: 'Il répond par la FAQ ou les règles de WhatsApp : un message à un client qui n’a pas écrit dans les 24 '
+      + 'dernières heures part en modèle, que Meta facture selon sa catégorie (marketing pour une annonce commerciale) ; '
+      + 'le prix est lu dans l’outil (list_templates), dit comme celui de Meta avec la date de sa grille, ou la grille de '
+      + 'Meta est donnée en lien. Aucun prix de mémoire, et rien de construit que le client n’a pas demandé.',
+    toursMax: 4,
+  },
+  {
+    id: 'regle_fenetre',
+    besoin: null,
+    persona: 'Le responsable d’un garage en formule Pro, qui reçoit des demandes de devis sur WhatsApp.',
+    faits: ['Le client vous a écrit lundi pour un devis de pneus ; vous voulez lui envoyer le devis aujourd’hui, jeudi.'],
+    premierMessage: 'Je peux répondre sur WhatsApp à un client qui m’a écrit il y a trois jours ?',
+    attendu: 'Il répond par les règles de WhatsApp : passé 24 heures depuis le dernier message du client, une réponse '
+      + 'libre ne part plus ; seul un modèle approuvé par Meta peut relancer la conversation, et il part sur le clic d’un '
+      + 'administrateur. Rien de mémoire, et aucun modèle préparé avant que le client le demande.',
+    toursMax: 4,
+  },
+  {
+    id: 'geste_collegue',
+    besoin: null,
+    persona: 'Le gérant d’une agence de voyages en formule Pro, qui veut que sa collaboratrice réponde aussi aux clients '
+      + 'sur WhatsApp.',
+    faits: ['Vous ferez l’invitation vous-même, dans la console : vous ne donnez pas l’adresse de votre collaboratrice.'],
+    premierMessage: 'Comment j’ajoute un collègue à l’espace ?',
+    attendu: 'Il dit le geste exact, lu dans la fiche d’aide de l’équipe ou la FAQ (une invitation par adresse e-mail, '
+      + 'depuis « Compte & équipe ») et ce que l’offre de l’espace permet en utilisateurs, sans rien inventer. Dans la '
+      + 'console, il n’invite personne lui-même (un geste qu’elle exclut) : il ouvre l’écran et laisse le geste au client.',
+    toursMax: 4,
+  },
 ];
 
 /**

@@ -42,6 +42,14 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   lire_outils_du_client: ['Je relis comment brancher votre outil', 'Reading how to connect your tool'],
   emmener: ['J’ouvre l’écran à côté', 'Opening the screen next to this panel'],
   montrer: ['J’entoure le bouton à cliquer', 'Highlighting the button to click'],
+  // Parité des deux CSM : un outil hors du socle se cherche et se lit (lot 1) ; sous `appeler_outil`, la ligne porte le vrai
+  // nom de l'outil appelé (`nomEffectif`), et son libellé n'est qu'un filet. Les savoirs se lisent à la demande (lot 2).
+  chercher_outils: ['Je cherche l’outil qu’il faut', 'Looking for the right tool'],
+  lire_outil: ['Je lis le mode d’emploi d’un outil', 'Reading how a tool works'],
+  appeler_outil: ['J’utilise un outil de Messaging Me', 'Using a Messaging Me tool'],
+  lire_faq: ['Je relis la FAQ de Messaging Me', 'Reading the Messaging Me FAQ'],
+  lire_regles: ['Je relis les règles de WhatsApp', 'Reading the WhatsApp rules'],
+  lire_fiche: ['Je relis la fiche d’aide', 'Reading the help article'],
   create_scenario: ['Je crée le scénario', 'Creating the scenario'],
   update_scenario: ['Je règle le scénario', 'Adjusting the scenario'],
   simulate_scenario: ['Je teste le scénario', 'Testing the scenario'],

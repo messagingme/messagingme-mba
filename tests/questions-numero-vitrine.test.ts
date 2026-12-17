@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OFFRE_CREDIT_WHATSAPP, TEXTES_TUNNEL, type Voie } from '../scripts/vitrine/tunnel-textes';
-import { FAQ } from '../scripts/plugin/faq';
+import { FAQ } from '../src/aide/faq';
 import {
   CARTES_MEME_NUMERO, CARTES_OFFRE, DEPLOIEMENT_SECOND, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, MAGASINS_APPLICATION, META_BUSINESS_URL,
   NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, PRIX_NUMERO_FOURNI, QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO,

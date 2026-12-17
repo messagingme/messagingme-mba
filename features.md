@@ -2893,6 +2893,22 @@ avant d'être mis en ligne.
   ligne garde un « voir » qui y ramène. Il ne quitte jamais une page qui porte une saisie non enregistrée : l'écran
   attend, et le « voir » y mène ensuite.
 - **Une question à la fois** : il ne pose qu'une question par message, et attend la réponse.
+- **L'offre d'abord, et rien de poussé** : avant de rien concevoir, il lit ce que l'offre de l'espace permet. Une demande
+  qu'elle n'ouvre pas, il vous le dit tout de suite, avec la plus petite offre qui l'ouvre (même deux crans au-dessus) et
+  son prix, ou « sur devis ». Il ne vous propose ni un besoin ni une option (des rendez-vous, un budget) que vous n'avez
+  pas évoqués.
+- **Hors du catalogue, il construit** : les besoins du catalogue sont ses chemins éprouvés ; au-delà, il cherche parmi
+  tous les outils de Messaging Me celui qui fait ce que vous demandez, le lit, puis s'en sert, avec la même rigueur
+  (l'offre d'abord, le plan annoncé, le brouillon, le test, le bouton du oui) et les mêmes gardes. Ce que la console ne
+  sait pas encore montrer, il vous le fait faire en montrant : il ouvre l'écran, vous dit le geste exact d'après la fiche
+  d'aide, et le fera bientôt lui-même.
+- **Il répond par la FAQ, les règles de WhatsApp et les fiches d'aide**, qu'il lit à la demande, jamais de mémoire : une
+  offre, un prix, ce que Meta facture, le numéro fourni, la fenêtre de 24 heures, le geste d'un écran.
+- **Les campagnes, leurs audiences et les étiquettes** : il prépare lui-même une campagne (l'audience comptée, sans rien
+  envoyer) et entoure « Envoyer à N contacts » sur la page du oui ; la campagne, le segment ou l'étiquette qu'il prépare
+  ou retouche, il en ouvre la ligne et l'entoure. Supprimer une campagne, un segment ou une étiquette, et arrêter une
+  campagne, restent vos gestes : il ouvre l'écran et entoure le bouton exact que vous cliquez, sans jamais le faire
+  lui-même.
 - **Il ne clique jamais à votre place** : ce qui fait répondre un robot, publie un scénario ou allume une automation
   attend votre clic, sur la page qu'il ouvre ; la retouche d'un agent déjà en ligne s'applique dès votre oui dans la
   conversation. Avant un réglage qui suit la lecture de contenus venus de l'extérieur (messages ou fiches de vos
@@ -2902,9 +2918,9 @@ avant d'être mis en ligne.
   résultat, sans vous demander ce que vous voyez.
 - **Le numéro WhatsApp se branche sur sa page** : il ouvre « Connecter WhatsApp » et l'accompagne question par question,
   en expliquant chacune en mots simples et en entourant les réponses possibles ; il ne choisit jamais pour vous.
-- **Un besoin hors du catalogue part à l'équipe** : avec votre accord, il écrit au Support, et la fiche de besoin de la
-  séance part avec la demande. Quand l'équipe propose des rendez-vous, le bouton « Prendre rendez-vous avec l'équipe »
-  s'affiche sous la demande.
+- **Ce qu'aucun outil ne fait part à l'équipe**, ou ce que vous lui confiez : avec votre accord, il écrit au Support, et
+  la fiche de besoin de la séance part avec la demande. Quand l'équipe propose des rendez-vous, le bouton « Prendre
+  rendez-vous avec l'équipe » s'affiche sous la demande.
 - **Ce qu'il ne fait jamais** : effacer de lui-même, connecter ou déconnecter un compte, gérer les membres de l'espace, manier un
   secret (une clé d'API, le secret d'un webhook, un serveur MCP), écrire à un contact sans votre clic.
 - **« Votre besoin »**, en tête du panneau, se tient à jour au fil de l'échange (la demande, la solution choisie, les
@@ -7064,8 +7080,9 @@ pose ses questions, propose deux ou trois niveaux avec leurs limites et leur off
 choisit, le teste, et demande son oui avant tout ce qui part : publier un scénario, allumer une automation ou un
 répondeur, lancer une campagne passent par la page où un administrateur clique. Sept besoins sont au catalogue
 (prendre rendez-vous, qualifier ses prospects, relancer un devis ou un panier, rappeler un rendez-vous, répondre hors
-horaires, démarrer avec sa boutique Shopify, répondre avec les données du client) ; une demande hors du catalogue ne
-s'improvise pas : Claude tient sa fiche de besoin et propose d'écrire au Support.
+horaires, démarrer avec sa boutique Shopify, répondre avec les données du client) ; au-delà, Claude construit avec les
+outils, avec la même rigueur (l'offre d'abord, le plan, le brouillon, le test, le bouton du oui), et le Support ne garde
+que ce qu'aucun outil ne fait, ou ce que la personne lui confie, sa fiche de besoin jointe.
 La page `/demarrer`, les pages développeurs de la vitrine et l'écran Serveur MCP montrent ses commandes ; un serveur
 déjà branché à la main à la même adresse est gardé par Claude Code, qui met celui du plugin de côté (aucun outil en
 double). Le plugin ne se met pas à jour tout seul chez les gens : la FAQ dit comment.

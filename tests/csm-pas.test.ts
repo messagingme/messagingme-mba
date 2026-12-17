@@ -39,7 +39,7 @@ describe('un tour du CSM, à faux modèle', () => {
     expect(appel.messages[0]?.content).not.toContain('/accueil');
     expect(appel.outils?.map((o) => o.name)).toEqual([
       'get_setup_state', 'noter_besoin', 'lire_besoin', 'lire_outils_du_client', 'emmener', 'montrer',
-      'chercher_outils', 'lire_outil', 'appeler_outil',
+      'chercher_outils', 'lire_outil', 'appeler_outil', 'lire_faq', 'lire_regles', 'lire_fiche',
     ]);
     const dernier = appelsDuDernierCsm(await filDe(m, qui));
     expect(dernier).toMatchObject({ texte: 'Bonjour, que voulez-vous mettre en place ?', appels: [], usage: { entree: 1000, caches: 0, dollars: 0.01 } });

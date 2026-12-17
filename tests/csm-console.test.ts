@@ -14,6 +14,9 @@ import { aSonEcran } from '../src/csm/console/cibles';
 import { creerExecuteurCsm } from '../src/csm/console/executeur';
 import { OUTILS_DE_L_ETAPE } from '../src/mcp/mise-en-service';
 import { AIDE_NUMERO_FOURNI } from '../web/lib/partage/aide-connexion';
+import { LISTES } from '../src/mcp/ecran';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 /**
  * LE CSM DE LA CONSOLE, SA CONSIGNE ET SES OUTILS (lot 4, livraison 4.1). La compétence de Claude Code, elle, est gardée
@@ -117,6 +120,8 @@ describe('les outils MCP que les textes du CSM de la console nomment (par le soc
   const liste = outilsDesTextesConsole();
 
   it('sont figés : un outil n’y entre ni n’en sort sans que ce test, relu, le dise', () => {
+    // `set_message_budget` en est sorti au lot 2 de la parité des deux CSM : le budget des messages se répond par la FAQ
+    // (`lire_faq`), et l’outil reste appelable par `appeler_outil` (une écriture sans cible motivée, `ECRITURES_SANS_CIBLE`).
     expect(liste).toEqual([
       'activate_agent', 'activate_number', 'add_agent_tool', 'add_knowledge', 'attach_connector_call', 'contact_support',
       'control_conversation', 'create_agent', 'create_automation', 'create_connector_call', 'create_connector_system',
@@ -129,7 +134,7 @@ describe('les outils MCP que les textes du CSM de la console nomment (par le soc
       'list_connector_systems', 'list_conversations', 'list_delivery_errors', 'list_fields', 'list_incoming_webhooks',
       'list_scenarios', 'list_system_errors', 'list_tags', 'list_templates', 'list_whatsapp_forms', 'preview_contacts_import',
       'preview_site', 'propose_go_live', 'publish_whatsapp_form', 'request_number_code', 'send_template_to_contact',
-      'set_agent_tools', 'set_business_hours', 'set_default_responder', 'set_message_budget', 'set_meta_agent_active', 'set_transfer_mode',
+      'set_agent_tools', 'set_business_hours', 'set_default_responder', 'set_meta_agent_active', 'set_transfer_mode',
       'simulate_scenario', 'subscribe_pro', 'test_agent', 'test_connector_call',
       'test_connector_system', 'update_agent', 'update_agent_tool', 'update_automation', 'update_connector_system',
       'update_incoming_webhook', 'update_scenario',
@@ -183,9 +188,11 @@ describe('les outils MCP que les textes du CSM de la console nomment (par le soc
 describe('les outils de séance', () => {
   const exposes = outilsDeSeanceExposes();
 
-  it('sont huit, aucun ne porte le nom d’un outil MCP, et chacun a un schéma objet', () => {
+  it('sont onze, aucun ne porte le nom d’un outil MCP, et chacun a un schéma objet', () => {
+    // Les trois derniers depuis la parité des deux CSM, lot 2 : la FAQ, les règles de WhatsApp et les fiches d’aide.
     expect(exposes.map((o) => o.name)).toEqual([
       'noter_besoin', 'lire_besoin', 'lire_outils_du_client', 'emmener', 'montrer', 'chercher_outils', 'lire_outil', 'appeler_outil',
+      'lire_faq', 'lire_regles', 'lire_fiche',
     ]);
     for (const o of exposes) {
       expect(NOMS_MCP.has(o.name), o.name).toBe(false);
@@ -206,6 +213,19 @@ describe('les outils de séance', () => {
     for (const r of REPERES) {
       expect(schema('montrer'), r.cle).toContain(`"${r.cle}"`);
       expect(outil('montrer')?.description, r.cle).toContain(`${r.cle} (${r.quoi})`);
+    }
+  });
+
+  it('🔴 emmener nomme les deux écrans du menu Compte, absents de la carte, sous leur libellé et leur adresse (séance geste_collegue)', () => {
+    const description = exposes.find((o) => o.name === 'emmener')!.description;
+    const menu = readFileSync(resolve(__dirname, '..', 'web', 'components', 'AccountMenu.tsx'), 'utf8');
+    for (const [libelle, adresse] of [['Compte & équipe', LISTES.equipe], ['Mon compte', LISTES.compte]] as const) {
+      expect(description, libelle).toContain(`« ${libelle} » (${adresse},`);
+      // Le libellé est celui du menu, et l’adresse, celle de son lien ; la carte ne la porte pas, d’où sa place ici.
+      expect(menu, libelle).toContain(`href="${adresse}"`);
+      expect(menu, libelle).toContain(`t('${libelle}'`);
+      expect(CARTE_CONSOLE.map((e) => e.href), libelle).not.toContain(adresse);
+      expect(cheminDEmmener(adresse, 'https://console.messagingme.app'), libelle).toBe(adresse);
     }
   });
 

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { CE_QUI_EST_FACTURE, ETAPES_CARTE_META, PREREQUIS_META, WHATSAPP_ORDINAIRE } from '../web/lib/partage/etapes-meta';
-import { FAQ } from '../scripts/plugin/faq';
+import { FAQ } from '../src/aide/faq';
 import { PREREQUIS_LIGNE } from '../web/lib/questions-numero';
 import { blocGuideMeta } from '../scripts/vitrine/guide-meta';
 import { etatMiseEnService, type LecturesMiseEnService } from '../src/mcp/mise-en-service';

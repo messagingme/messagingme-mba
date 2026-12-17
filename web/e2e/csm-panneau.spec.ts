@@ -301,6 +301,18 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     ]);
   });
 
+  test('les lignes de la recherche d’un outil et des savoirs disent ce que le CSM lit (parité des deux CSM, lot 2)', async ({ page }) => {
+    const fil = [client('c1', 'Pourquoi un numéro britannique ?'), outil('o1', 'chercher_outils'), outil('o2', 'lire_outil'),
+      outil('o3', 'lire_faq'), outil('o4', 'lire_regles'), outil('o5', 'lire_fiche'), csm('m1', 'Voici.')];
+    await monter(page, { depart: seance(fil) });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-outil')).toHaveText([
+      /Je cherche l’outil qu’il faut/, /Je lis le mode d’emploi d’un outil/, /Je relis la FAQ de Messaging Me/,
+      /Je relis les règles de WhatsApp/, /Je relis la fiche d’aide/,
+    ]);
+  });
+
   test('le guide « Bien démarrer » s’efface sous le panneau ouvert, et revient à sa fermeture', async ({ page }) => {
     await monter(page);
     await page.addInitScript(() => {

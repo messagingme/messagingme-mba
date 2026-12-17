@@ -1,6 +1,6 @@
 // scripts/vitrine/aide-claude-textes.ts
 // Les pages « Depuis Claude Code » de la doc développeurs (plan du centre d'aide, tâche 7) : UNE source, en français et
-// en anglais, sur le modèle de la FAQ du plugin (`scripts/plugin/faq.ts`). `npm run vitrine:aide` les écrit sur le
+// en anglais, sur le modèle de la FAQ du plugin (`src/aide/faq.ts`). `npm run vitrine:aide` les écrit sur le
 // gabarit du centre d'aide ; `tests/vitrine-aide.test.ts` exige que chaque outil cité existe dans le catalogue MCP.
 //
 // 🔴 Chaque étape dit ce qu'on dit à Claude, les outils qu'il appelle (leurs vrais noms, `web/lib/partage/catalogue-mcp.ts`)
@@ -43,7 +43,7 @@ export interface PageClaude {
    * dans « Depuis Claude Code ».
    */
   readonly demarrer?: number;
-  /** Des questions de la FAQ du plugin (`scripts/plugin/faq.ts`), par leur identifiant, données telles quelles après les étapes. */
+  /** Des questions de la FAQ du plugin (`src/aide/faq.ts`), par leur identifiant, données telles quelles après les étapes. */
   readonly faq?: readonly string[];
 }
 

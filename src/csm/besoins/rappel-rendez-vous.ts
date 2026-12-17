@@ -126,8 +126,12 @@ const LIMITES_DU_RAPPEL = [
     + 'conversation du client : il y renonce après un court délai.',
   'Chaque client compte dans la limite de contacts de l’offre : un fichier qui la dépasserait n’entre pas, et un '
     + 'client reçu au-delà n’a ni fiche ni rappel.',
-  'Avec un budget mensuel des messages WhatsApp, un rappel facturé qui le dépasserait ne part pas, jusqu’au 1er du mois '
-    + 'suivant ou à un budget relevé.',
+  // Parité des deux CSM, lot 2 : une limite qui ne se dit qu'à l'espace qu'elle concerne (ne rien pousser, décision du
+  // 2026-12-16) ; le budget lui-même se répond par la FAQ. Les champs nommés sont ceux que rend `get_message_budget`
+  // (`vueBudgetMcp`, `src/mcp/outils-offre.ts`) : `tests/csm-methode.test.ts` les relit sur le vrai outil.
+  'À dire seulement si `get_message_budget` montre un budget posé qui s’applique (amount_eur renseigné, et '
+    + 'number_billing à card : le numéro payé par carte chez Meta) : un rappel facturé qui dépasserait le budget mensuel '
+    + 'des messages WhatsApp ne part pas, jusqu’au 1er du mois suivant ou à un budget relevé.',
 ] as const;
 
 /** La fin du test des niveaux 1 et 2 : le scénario publié, l'automation allumée, les premiers rappels relus. */

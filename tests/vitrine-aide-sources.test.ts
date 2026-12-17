@@ -5,7 +5,7 @@ import { PAGES_SOURCES } from '../scripts/vitrine/aide-sources-textes';
 import { PAGES_CLAUDE } from '../scripts/vitrine/aide-claude-textes';
 import { jumellesAide } from '../scripts/vitrine/aide-pages';
 import { OFFRE_CREDIT_WHATSAPP, TEXTES_TUNNEL } from '../scripts/vitrine/tunnel-textes';
-import { FAQ } from '../scripts/plugin/faq';
+import { FAQ } from '../src/aide/faq';
 import { AUTORISATION_CODEX, COMMANDES_CODEX } from '../web/lib/demarrer';
 import { CE_QUI_EST_FACTURE, ETAPES_CARTE_META } from '../web/lib/partage/etapes-meta';
 import { NOTE_CARTE_APPLICATION, QUESTION_PAIEMENT } from '../web/lib/questions-numero';

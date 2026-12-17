@@ -9,7 +9,7 @@ import { ENTREES } from '../web/lib/registre-vitrine';
 import { fichierDe } from '../scripts/vitrine/cas';
 import { JUMELLES_PT } from '../scripts/vitrine/jumelles-pt';
 import { SITE, lire, pagesHtml, texte } from './vitrine-lecture';
-import { FAQ } from '../scripts/plugin/faq';
+import { FAQ } from '../src/aide/faq';
 import { OUTILS } from '../src/mcp/outils';
 import { DROITS, ESSAI_PRO_JOURS, PRIX_PRO_HT_CENTIMES, type Offre } from '../src/offres/offres';
 import { etiquetteDOffre } from '../scripts/vitrine/offres-outils';

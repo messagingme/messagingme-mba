@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: 6e154f
+traduit_de: fa8105
 ---
 # Get guided in the console
 
@@ -17,6 +17,15 @@ and highlights the exact place to act, with an arrow drawn from its sentence. Ea
 and its line keeps a "view" link to go back there. "Your need", at the top of the panel, sums up the request and the
 chosen solution.
 
+- It first tells you what your plan allows: for a request your plan does not cover, the smallest plan that covers it and
+  its price, or "on quote". It suggests no need and no option (appointments, a budget) you have not brought up.
+- Beyond the needs it knows, it finds the right tool itself and builds with you, with the same care. For example, it
+  prepares a campaign for the audience you describe, without sending anything: it goes out when you click the
+  "Envoyer à N contacts" button, which it highlights. A campaign, segment or tag it prepares or changes, it opens its line
+  and highlights it.
+- Your questions about Messaging Me, its plans or the WhatsApp rules, it answers from the FAQ, the rules and the help
+  articles, never from memory.
+
 **3. Stay in control.** The assistant never clicks for you: what makes a bot answer, publishes a scenario or turns on an
 automation waits for your click, on the page it opens; a change to an agent already live applies as soon as you say yes.
 
@@ -24,14 +33,17 @@ automation waits for your click, on the page it opens; a change to an agent alre
   website or trying one of your systems, it asks for your consent ("Allow" or "Refuse") and shows the details of what
   will be sent.
 - It deletes nothing on its own, connects no account, asks you for no key or password, and writes to no contact without
-  your click.
+  your click. To delete a campaign, segment or tag, or to stop a campaign, it opens the screen and highlights the exact
+  button: you are the one who clicks.
 
-**4. Special cases.** Three moments where the assistant works differently:
+**4. Special cases.** Four moments where the assistant works differently:
 
 - A test: when it has you click "Try" on a connector call, it reads the result itself.
 - The WhatsApp number: it opens "Connect WhatsApp" and guides you question by question; you are the one who answers.
-- A need it cannot cover: with your consent, it writes to the Messaging Me team, your need attached; the "Book a meeting
-  with the team" button shows when the team offers meetings.
+- A setting it cannot make yet in the console: it opens the screen and tells you the exact step, from the help article;
+  it will soon be able to do it itself.
+- What no tool does, or what you ask it to: with your consent, it writes to the Messaging Me team, your need attached;
+  the "Book a meeting with the team" button shows when the team offers meetings.
 
 **What it costs.** Messaging Me offers €10 of guidance per workspace, once. Beyond that, the session continues on your
 workspace's AI credit, at your plan's price. Tests of your AI agent and the import of its knowledge, which it starts for

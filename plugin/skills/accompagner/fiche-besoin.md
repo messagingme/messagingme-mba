@@ -2,8 +2,7 @@
 
 # La fiche de besoin
 
-Tenez-la au fil de l’entretien, à ce format ; montrez-la au récapitulatif, et joignez-la au Support pour un besoin
-hors du catalogue.
+Tenez-la au fil de l’entretien, à ce format ; montrez-la au récapitulatif, et joignez-la à une demande au Support.
 
 ```json
 {
