@@ -1,7 +1,7 @@
 ---
 description: Get a number provided by Messaging Me, connected through Meta’s window or put in your WhatsApp Business app: the video, then the six steps.
 slug: get-a-number-provided-by-messaging-me
-traduit_de: 9d26fe
+traduit_de: 399001
 bouton_claude: Get my number from Claude Code
 bouton_console: Get my number in the console
 ---
@@ -23,12 +23,12 @@ than the app, and no number of yours: Claude offers you a provided number.
 The video stays on the Free plan: Meta bills your templates to a card, which you add once the number is connected. Do
 you have the WhatsApp Business app? The provided number can go in it: see “With your WhatsApp Business app”, below.
 
-**2. [console] Choose “Provide me a number”.** Answer the page’s questions, then choose “Provide me a number”: a
-dedicated number, ready for WhatsApp.
+**2. [console] Answer “Yes, Messaging Me provides a number”.** Answer the page’s questions: a dedicated number, ready
+for WhatsApp, opens under your answers.
 
 Answer “No” to “Do you use the WhatsApp Business app?”, “Through the API” to “How do you want to use WhatsApp?”, then
-“No” to “Do you already have a number you could use?”. To put it in your WhatsApp Business app, see “With your WhatsApp Business app”,
-below.
+“Yes, Messaging Me provides a number” to “Would you like us to provide a number?”. To put it in your WhatsApp Business
+app, see “With your WhatsApp Business app”, below.
 
 **3. Pay for the number, then open Meta’s window.** On the “Connect WhatsApp” page, pay €3.50 a month (with the Pro
 plan, “Get my number”, with nothing to pay; during its trial, €3.50, deducted from your first Pro plan invoice, and

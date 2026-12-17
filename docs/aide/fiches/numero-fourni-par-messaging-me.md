@@ -31,12 +31,12 @@ La vidéo reste sur la formule Free : Meta facture vos modèles sur une carte, q
 relié. Vous avez l'application WhatsApp Business ? Le numéro fourni peut y aller : voir « Avec votre application
 WhatsApp Business », plus bas.
 
-**2. [console] Choisir « Fournissez-moi un numéro ».** Répondez aux questions de la page, puis choisissez « Fournissez-moi
-un numéro » : un numéro dédié, prêt pour WhatsApp.
+**2. [console] Répondre « Oui, Messaging Me fournit un numéro ».** Répondez aux questions de la page : un numéro dédié,
+prêt pour WhatsApp, s'ouvre sous vos réponses.
 
 Répondez « Non » à « Utilisez-vous l'application WhatsApp Business ? », « Par l'API » à « Comment voulez-vous
-utiliser WhatsApp ? », puis « Non » à « Avez-vous déjà un numéro que vous pourriez utiliser ? ». Pour le mettre dans votre application WhatsApp Business,
-voir « Avec votre application WhatsApp Business », plus bas.
+utiliser WhatsApp ? », puis « Oui, Messaging Me fournit un numéro » à « Souhaitez-vous qu'on vous fournisse un numéro ? ».
+Pour le mettre dans votre application WhatsApp Business, voir « Avec votre application WhatsApp Business », plus bas.
 
 **3. Payer le numéro, puis ouvrir la fenêtre de Meta.** Sur la page « Connecter WhatsApp », payez 3,50 € par mois (en
 formule Pro, « Obtenir mon numéro », sans rien payer ; pendant son essai, 3,50 €, déduits de votre première facture de formule Pro, et non

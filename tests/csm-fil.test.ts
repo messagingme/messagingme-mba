@@ -260,7 +260,7 @@ describe('l’étape de la page du numéro (4.5)', () => {
     expect(t).toContain('Étape affichée : application');
     expect(t).toContain('Déjà répondu sur la page : compte = non');
     expect(t).toContain('application-oui « Oui »');
-    expect(texteDuTunnel({ etape: 'numero_api', deja: {}, question: null, boutons: ['choix-apporte'] })).toContain('Boutons que ce chemin peut afficher (l’écran n’a dit ni lesquels ni leurs libellés ; clés de zone) : choix-apporte');
+    expect(texteDuTunnel({ etape: 'numero_api', deja: {}, question: null, boutons: ['fenetre-meta'] })).toContain('Boutons que ce chemin peut afficher (l’écran n’a dit ni lesquels ni leurs libellés ; clés de zone) : fenetre-meta');
   });
 
   it('🔴 ce qui se clique à l’écran, son libellé exact et la réponse choisie, prime sur les boutons que le chemin peut afficher (essai 372)', () => {

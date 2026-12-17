@@ -159,7 +159,8 @@ describe('l’étape que la page annonce', () => {
     // Plus d'étape `issue_api` (2026-12-17) : « Oui » au compte mène à l'application, comme Non.
     expect(vues.map((v) => v.etape)).not.toContain('issue_api');
     expect(vues.find((v) => v.etape === 'application' && v.deja.compte === 'oui')?.question?.reponses.map((x) => x.zone)).toEqual(['application-oui', 'application-non']);
-    expect(vues.find((v) => v.etape === 'numero_api' && v.question === null)?.boutons).toEqual(['choix-apporte', 'choix-coexistence']);
+    // La réponse ouvre son issue sous les questions (suivi du lot 1, 2026-12-17) : plus de carte entre les deux.
+    expect(vues.find((v) => v.etape === 'numero_api' && v.question === null)?.boutons).toEqual([]);
     expect(vues.find((v) => v.etape === 'numero_api' && v.question === null)?.deja).toMatchObject({ compte: 'non', deploiement: 'api', numero: 'oui' });
     expect(etapeAffichee(QUESTIONS_NUMERO_INITIALES, 'apporte', fr)).toMatchObject({ etape: 'choix:apporte', question: null, boutons: BOUTONS_DU_CHOIX.apporte });
   });
@@ -213,7 +214,6 @@ describe('des alternatives liées ensemble', () => {
   it('🔴 deux réponses d’une même question : leur bloc, et le rang du premier de leurs liens (relecture de la 4.5 : la première était entourée, choisie pour la personne)', () => {
     expect(blocDesAlternatives(['compte-oui', 'compte-non'])).toEqual({ bloc: 'compte', rang: 0 });
     expect(blocDesAlternatives([null, 'paiement-carte', 'fenetre-meta', 'paiement-ligne'])).toEqual({ bloc: 'paiement', rang: 1 });
-    expect(blocDesAlternatives(['choix-apporte', 'choix-coexistence'])).toEqual({ bloc: 'issue-api', rang: 0 });
     // La même réponse deux fois, ou deux questions différentes : pas des alternatives.
     expect(blocDesAlternatives(['compte-oui', 'compte-oui'])).toBeNull();
     expect(blocDesAlternatives(['compte-oui', 'application-non'])).toBeNull();

@@ -310,11 +310,11 @@ export const DEPLOIEMENT_SECOND: CarteChoix = {
 export const BULLE_WHATSAPP_BUSINESS = {
   terme: { fr: 'WhatsApp Business', en: 'WhatsApp Business' },
   texte: {
-    fr: 'L’application WhatsApp des professionnels, gratuite : son logo est la bulle verte de WhatsApp, marquée d’un B. Elle est distincte de WhatsApp, l’application ordinaire.',
-    en: 'WhatsApp’s app for businesses, free: its logo is WhatsApp’s green bubble, marked with a B. It is separate from WhatsApp, the regular app.',
+    fr: 'L’application WhatsApp des professionnels, gratuite : son logo est la bulle verte de WhatsApp, marquée d’un +. Elle est distincte de WhatsApp, l’application ordinaire.',
+    en: 'WhatsApp’s app for businesses, free: its logo is WhatsApp’s green bubble, marked with a +. It is separate from WhatsApp, the regular app.',
   },
 } as const satisfies Record<string, Texte>;
-/** Le logo de l'application WhatsApp Business, celui de la vitrine (`site/img/logos/whatsapp-business.png`). */
+/** Le logo de l'application WhatsApp Business, celui de la vitrine (`site/img/logos/whatsapp-business.png`, la bulle et son +, comme sur Android : Julien, 2026-12-17). */
 export const LOGO_WHATSAPP_BUSINESS = '/logos/whatsapp-business.png';
 
 /**
@@ -352,11 +352,19 @@ export const ISSUE_FOURNI = {
  * Oui, un numéro de chez nous mis DANS l'application (`ISSUE_FOURNI_APPLICATION`, mode `fourni_application`) ; Non, un
  * numéro à soi qu'on y installe (`ISSUE_INSTALLER`). Dans les deux cas, la fenêtre de Meta garde ensuite l'application.
  */
+/**
+ * Les deux réponses de « Souhaitez-vous qu'on vous fournisse un numéro ? », sur l'application comme sur l'API (Julien,
+ * 2026-12-17 : « on sait pas si vraiment on propose de fournir ou pas un numéro », des réponses qui disent ce qu'elles
+ * font).
+ */
+const FOURNIR_OUI: Texte = { fr: 'Oui, Messaging Me fournit un numéro', en: 'Yes, Messaging Me provides a number' };
+const FOURNIR_NON: Texte = { fr: 'Non merci, je fournis moi-même un numéro', en: 'No thanks, I provide my own number' };
+
 export const QUESTION_FOURNIR = {
   texte: { fr: 'Souhaitez-vous qu’on vous fournisse un numéro ?', en: 'Would you like us to provide a number?' },
   precision: { fr: 'Un numéro britannique dédié, que vous mettez dans votre application WhatsApp Business.', en: 'A dedicated UK number, which you put in your WhatsApp Business app.' },
-  oui: { fr: 'Oui', en: 'Yes' },
-  non: { fr: 'Non', en: 'No' },
+  oui: FOURNIR_OUI,
+  non: FOURNIR_NON,
 } as const satisfies Record<string, Texte>;
 
 /** La suite commune des deux issues qui gardent l'application après y avoir mis un numéro (la vitrine, `relierEnGardant`). */
@@ -389,14 +397,32 @@ export const PRIX_NUMERO_FOURNI = {
   inclus: { fr: 'Inclus dans votre offre : rien à payer.', en: 'Included in your plan: nothing to pay.' },
 } as const satisfies Record<string, Texte>;
 
-/** Un numéro à soi installé dans l'application, puis gardée : le titre et les deux premières phrases de l'issue. */
+/**
+ * Un numéro à soi installé dans l'application, puis gardée : le titre de l'issue de la vitrine, et un avertissement d'une
+ * ligne (Julien, 2026-12-17 : « c'est du blabla long à lire, mets un point d'exclamation, et puis c'est tout »).
+ */
 export const ISSUE_INSTALLER = {
   titre: { fr: 'Mettez un numéro à vous dans l’application', en: 'Put a number of yours in the app' },
   texte: {
-    fr: 'Installez un numéro à vous dans votre application WhatsApp Business : une ligne mobile, qui reçoit le code de WhatsApp par SMS ou par appel.',
-    en: 'Install a number of yours in your WhatsApp Business app: a mobile line that receives WhatsApp’s code by text or by call.',
+    fr: 'Avant d’appuyer sur « Ouvrir la fenêtre de Meta », assurez-vous que votre numéro est enregistré sur votre application WhatsApp Business.',
+    en: 'Before pressing “Open the Meta window”, make sure your number is registered in your WhatsApp Business app.',
   },
-  suite: RELIER_EN_GARDANT,
+} as const satisfies Record<string, Texte>;
+
+/**
+ * Le bloc qui garde l'application, dans la console (Julien, 2026-12-17 : « garde juste, si le mec n'a pas de compte Meta,
+ * qu'il se crée en chemin ; et dans tous les cas, saisissez votre numéro, puis suivez les écrans »). Claude garde ses
+ * phrases (`COEXISTENCE_PHRASES`), qu'il dit de vive voix.
+ */
+export const GARDER_APPLICATION_COURT = {
+  sansCompte: {
+    fr: 'Pas encore de compte Meta Business ? La fenêtre de Meta permettra de le créer en chemin.',
+    en: 'No Meta Business account yet? Meta’s window will let you create it along the way.',
+  },
+  numero: {
+    fr: 'Saisissez votre numéro dans « Saisir un nouveau numéro de téléphone », puis suivez les écrans.',
+    en: 'Enter your number under “Enter a new phone number”, then follow the screens.',
+  },
 } as const satisfies Record<string, Texte>;
 
 /** WHATSAPP ORDINAIRE (lot 3a) : la phrase vit dans la source partagée, que lisent aussi la 3e condition chez Meta et Claude. */
@@ -412,15 +438,16 @@ export const MAGASINS_APPLICATION = [
 ] as const;
 
 /**
- * Après le choix de l'API (`QUESTION_DEPLOIEMENT`, Julien, 2026-11-17, lot 4) : a-t-on un numéro ? Oui, le sien seul, en
- * numéro API, sans proposer d'en fournir un (Julien : « il ne faut pas lui proposer de lui fournir un numéro ») ; Non, un
- * numéro de chez nous relié par la fenêtre de Meta (`ISSUE_FOURNI`).
+ * Après le choix de l'API (`QUESTION_DEPLOIEMENT`, Julien, 2026-11-17, lot 4), la même question que sur l'application
+ * depuis le 2026-12-17 (Julien : « on sait pas si vraiment on propose de fournir ou pas un numéro ») : Oui, un numéro de
+ * chez nous relié par la fenêtre de Meta (`ISSUE_FOURNI`) ; Non, le sien, en numéro API. La réponse `oui` veut donc dire
+ * « fournissez-moi » ; avant ce jour elle voulait dire « j'ai le mien » (la mémoire de l'onglet est passée en version 2).
  */
 export const QUESTION_NUMERO = {
-  texte: { fr: 'Avez-vous déjà un numéro que vous pourriez utiliser ?', en: 'Do you already have a number you could use?' },
-  precision: { fr: 'Le numéro de votre entreprise, relié à l’API officielle de WhatsApp.', en: 'Your business’s number, connected to the official WhatsApp API.' },
-  oui: { fr: 'Oui', en: 'Yes' },
-  non: { fr: 'Non', en: 'No' },
+  texte: QUESTION_FOURNIR.texte,
+  precision: { fr: 'Un numéro britannique dédié, relié à l’API officielle de WhatsApp.', en: 'A dedicated UK number, connected to the official WhatsApp API.' },
+  oui: FOURNIR_OUI,
+  non: FOURNIR_NON,
 } as const satisfies Record<string, Texte>;
 
 /**
@@ -520,7 +547,7 @@ export const FENETRE_NOM = {
 
 /** L'iPhone de « Utilisez-vous l'application WhatsApp Business ? » : laquelle des deux icônes est la bonne. */
 export const IPHONE_WHATSAPP_BUSINESS = {
-  oui: { fr: 'L’icône avec un B : WhatsApp Business', en: 'The icon with a B: WhatsApp Business' },
+  oui: { fr: 'L’icône avec un + : WhatsApp Business', en: 'The icon with a +: WhatsApp Business' },
   non: { fr: 'Pas WhatsApp, l’application ordinaire', en: 'Not WhatsApp, the regular app' },
   alt: {
     fr: 'Un iPhone : l’icône WA Business entourée, l’icône WhatsApp barrée.',

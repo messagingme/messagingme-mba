@@ -28,6 +28,10 @@ l'onglet, ce qu'il reste à faire une fois connecté) est poussé le 2026-12-17,
 - **l'essai réel du lot 1** par Julien (un espace Free, puis un Pro, jusqu'à la fenêtre de Meta ; le détour par Support) ;
 - **le lot 2**, les fenêtres d'explication (le compte Meta Business, le moyen de paiement, l'iPhone de l'application,
   le nom affiché, les prix de la grille) : poussé le 2026-12-17, son essai réel par Julien ;
+- **le suivi du lot 1** (plan `docs/superpowers/plans/2026-12-17-tunnel-numero-suivi-lot-1.md`) : « Souhaitez-vous qu'on
+  vous fournisse un numéro ? » aussi sur l'API, des réponses qui disent ce qu'elles font, l'avertissement d'une ligne, le
+  bloc « garder l'application » à deux lignes, l'historique qui reste à l'écran, la légende de l'icône WhatsApp Business (un +, pas un B) :
+  son essai réel par Julien ;
 - **le lot 3**, la fenêtre de Meta accompagnée (le bouton orange puis rouge, le mode opératoire en captures à côté de la
   fenêtre, dont l'écran « Saisir un nouveau numéro de téléphone » et le « Connect » du message Facebook Business dans
   l'application) ;

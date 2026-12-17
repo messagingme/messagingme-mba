@@ -107,9 +107,9 @@ Then `/messagingme:demarrer` asks you, one question at a time, the same question
 6. With the app, **Would you like us to provide a number?** Yes: we provide one, which you put in your app, its
    verification code shown on the setup page. No: you put a number of yours in the app. Either way, Meta's window
    then connects the app, and you keep it.
-7. Through the API, **Do you already have a number you could use?** Yes: your own number becomes your API number,
-   connected through Meta's window, which creates your Meta Business account along the way. No: we provide one,
-   connected the same way, its verification code shown on the setup page.
+7. Through the API, the same **Would you like us to provide a number?** Yes: we provide one, connected through
+   Meta's window, which creates your Meta Business account along the way, its verification code shown on the setup
+   page. No: your own number becomes your API number, connected the same way.
 
 The price of a provided number is under [What it costs](#what-it-costs).
 

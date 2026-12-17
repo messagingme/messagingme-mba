@@ -3096,12 +3096,20 @@ scénario, comment importer des contacts.
     puis « Ouvrir la fenêtre de Meta » (le bouton s'appelait « Garder mon application WhatsApp Business » jusqu'au
     2026-11-17) relie l'application en la gardant.
     La page retient cette voie, la seule où le code venu de l'application s'affiche.
-  - **Non au numéro fourni** : « Mettez un numéro à vous dans l'application » (une ligne mobile, qui reçoit le code de
-    WhatsApp par SMS ou par appel), puis le même bouton garde l'application.
-  - **Par l'API** : « Avez-vous déjà un numéro que vous pourriez utiliser ? ». Oui : le numéro API, le sien seul (« J'ai
-    déjà un numéro », avec « Vous pouvez le garder »), sans « Fournissez-moi un numéro » (Julien, 2026-11-17). Non : un
-    numéro de chez nous, relié par la fenêtre de Meta (« Fournissez-moi un numéro »), qui fait créer le compte Meta
-    Business en chemin.
+  - **Non au numéro fourni** : un avertissement d'une ligne, avec son point d'exclamation (« Avant d'appuyer sur « Ouvrir
+    la fenêtre de Meta », assurez-vous que votre numéro est enregistré sur votre application WhatsApp Business. »), puis
+    le même bouton garde l'application.
+  - **Par l'API** (depuis le 2026-12-17) : la même question, « Souhaitez-vous qu'on vous fournisse un numéro ? », et les
+    mêmes réponses des deux côtés, « Oui, Messaging Me fournit un numéro » et « Non merci, je fournis moi-même un
+    numéro ». Oui : un numéro de chez nous, relié par la fenêtre de Meta, qui fait créer le compte Meta Business en
+    chemin. Non merci : son propre numéro en numéro API, la fenêtre de Meta tout de suite, avec « Vous pouvez le garder »
+    pour qui veut garder son application.
+  - **L'historique reste à l'écran** (2026-12-17) : la dernière réponse ouvre sa suite directement sous les questions,
+    sans carte qui la redemande, et les questions répondues restent au-dessus ; une autre réponse change la suite. Plus
+    de bouton « Retour ».
+  - **Garder son application** : deux lignes et un gros bouton « Ouvrir la fenêtre de Meta » : sans compte Meta Business,
+    la fenêtre de Meta le fera créer en chemin ; dans tous les cas, saisir son numéro dans « Saisir un nouveau numéro de
+    téléphone », puis suivre les écrans.
   - **Les étapes à venir, grisées** (2026-11-17) : sous le bouton qui paie ou obtient le numéro fourni, la première
     étape en cours (« Payer le numéro », ou « Obtenir le numéro » quand il n'y a rien à payer), puis les suivantes en
     gris, celles de sa voie : le numéro et son code, puis la fenêtre de Meta ; ou le numéro ajouté dans l'application,
@@ -7209,9 +7217,9 @@ y fonctionne déjà, si c'est celui-là, la garde (mode `coexistence`). Sinon, e
 2e compte, deux au plus, pour un autre numéro que le sien) ou l'API. L'application mène à « Souhaitez-vous qu'on vous
 fournisse un numéro ? » : Oui, un numéro fourni mis DANS l'application (mode `fourni_application` : son code de
 vérification relayé par Claude, puis la fenêtre de Meta en coexistence), Non, un numéro à soi qu'on y installe avant de
-la garder (mode `coexistence`). L'API mène à « Avez-vous déjà un numéro que vous pourriez utiliser ? » : Oui, son
-propre numéro seul en numéro API (mode `apporte`, sans proposer d'en fournir un), Non, un numéro fourni par la fenêtre
-de Meta (mode `fourni`), le compte Meta Business créé en chemin. Le mode `fourni_application`, retiré le 2026-11-12, est
+la garder (mode `coexistence`). L'API mène à la même question depuis le 2026-12-17 : Oui, un numéro fourni par la
+fenêtre de Meta (mode `fourni`), le compte Meta Business créé en chemin ; Non merci, son propre numéro seul en numéro
+API (mode `apporte`). Le mode `fourni_application`, retiré le 2026-11-12, est
 de nouveau proposé depuis le 2026-11-17 ; il reprend aussi une connexion commencée ainsi.
 
 **Sans carte chez Meta (2026-11-11, lot 3v-2b).** L'option Ligne de crédit payée et aucun numéro encore, le lien ouvre

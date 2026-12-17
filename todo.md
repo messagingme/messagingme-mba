@@ -1,5 +1,15 @@
 # todo.md : backlog
 
+
+## Le tunnel du numéro : les jaunes de la relecture du suivi du lot 1 (2026-12-17)
+
+- Une réponse cliquée dans l'arbre APRÈS l'attribution du numéro fourni efface la carte du numéro (`repondreA`,
+  `web/components/ParcoursNumero.tsx`) : ne rien effacer tant que `numero !== null` (un rechargement le reprend).
+- « Oui » puis « Non » très vite à « Souhaitez-vous qu'on vous fournisse un numéro ? » côté application : le `.then` de
+  `choisirFourniApplication` peut rouvrir le numéro fourni sous un « Non » ; l'ignorer si la réponse a changé.
+- « Non merci » sur l'API ouvre la fenêtre de Meta sans demander si le numéro sert déjà dans WhatsApp (la skill le
+  demande) : seule la ligne « Vous pouvez le garder » mène à la coexistence. À trancher avec Julien.
+
 ## 🟡 Le tunnel de la fenêtre de Meta : ce que la relecture des lots A à C a laissé (2026-12-17, aucun rouge)
 - **La consigne 3441072 se relit une heure** (`src/mcp/connexion-numero.ts`) : la garde `mode !== 'coexistence'` ne
   coupe la boucle que si l'attente reçoit ce mode ; une attente sans mode, ou une relance volontaire en `apporte` avec un

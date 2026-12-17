@@ -1,7 +1,7 @@
 ---
 description: Connect your WhatsApp number step by step: the plan, paying for your Meta messages, your number or ours, Meta's window, then the number's status.
 slug: connect-my-whatsapp-number
-traduit_de: f0eef7
+traduit_de: 6f6788
 ---
 # Connect my WhatsApp number, and read its status
 
@@ -29,8 +29,9 @@ and on Enterprise it is invoiced. See “Pay for your messages without a card at
 WhatsApp Business app stays on your payment method at Meta.
 
 **3. Your number, or ours.** A few questions decide the path: do you have a Meta Business account, do you use the
-WhatsApp Business app, do you want the app or the API, do you have a number of your own. You have a number: you connect it. You
-don't: “Provide me a number” gives you a dedicated UK number, included in the Pro plan, and €3.50 a month without it.
+WhatsApp Business app, do you want the app or the API, would you like us to provide a number. “No thanks”: you connect
+yours. “Yes, Messaging Me provides a number”: a dedicated UK number, included in the Pro plan, and €3.50
+a month without it.
 
 “How do you want to use WhatsApp?” lets you choose, unless you keep your app's number. “With the app”: the number,
 yours or ours, goes in your WhatsApp Business app (to install first if you don't have it, two accounts at most per

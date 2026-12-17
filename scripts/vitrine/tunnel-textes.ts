@@ -396,21 +396,22 @@ const fr = (): TexteTunnel => {
         reponses: [{ libelle: 'Oui', vers: 'garder' }, { libelle: 'Non', vers: 'deploiement-second' }],
       },
       // Comment utiliser WhatsApp (Julien, 2026-11-17, lot 4), posée à deux endroits depuis le 2026-12-17 : sans
-      // l'application, qu'on installe d'abord si on la choisit ; pour un 2e compte. L'application mène à « Souhaitez-vous
-      // qu'on vous fournisse un numéro ? », l'API à « Avez-vous déjà un numéro que vous pourriez utiliser ? ».
+      // l'application, qu'on installe d'abord si on la choisit ; pour un 2e compte. Les deux mènent à « Souhaitez-vous
+      // qu'on vous fournisse un numéro ? » (l'API aussi depuis le 2026-12-17).
       deploiement('deploiement', voieApplication('Avec l’application WhatsApp Business'), 'Installez d’abord WhatsApp Business sur votre téléphone : elle est gratuite.'),
       deploiement('deploiement-second', voieApplication('Un 2e compte dans l’application WhatsApp Business', 'Une application WhatsApp Business porte deux comptes au plus.')),
       {
         // Julien, 2026-11-17, lot 3 : Oui, un numéro de chez nous mis DANS l'application, puis gardée par la fenêtre de
         // Meta ; Non, un numéro à soi installé dans l'application, gardée de même.
         id: 'fournir', texte: 'Souhaitez-vous qu’on vous fournisse un numéro ?', precision: 'Un numéro britannique dédié, que vous mettez dans votre application WhatsApp Business.',
-        reponses: [{ libelle: 'Oui', vers: 'fourni-application' }, { libelle: 'Non', vers: 'installer' }],
+        reponses: [{ libelle: 'Oui, Messaging Me fournit un numéro', vers: 'fourni-application' }, { libelle: 'Non merci, je fournis moi-même un numéro', vers: 'installer' }],
       },
       {
-        // Après le choix de l'API (lot 4 du 2026-11-17) : un numéro mène au sien seul, en numéro API, sans proposer d'en
-        // fournir un (Julien) ; aucun, à un numéro de chez nous, relié par la fenêtre de Meta.
-        id: 'numero', texte: 'Avez-vous déjà un numéro que vous pourriez utiliser ?', precision: 'Le numéro de votre entreprise, relié à l’API officielle de WhatsApp.',
-        reponses: [{ libelle: 'Oui', vers: 'api-mien' }, { libelle: 'Non', vers: 'fourni' }],
+        // Après le choix de l'API (lot 4 du 2026-11-17), la même question que sur l'application depuis le 2026-12-17
+        // (Julien : « on sait pas si vraiment on propose de fournir ou pas un numéro ») : Oui, un numéro de chez nous,
+        // relié par la fenêtre de Meta ; Non, le sien, en numéro API.
+        id: 'numero', texte: 'Souhaitez-vous qu’on vous fournisse un numéro ?', precision: 'Un numéro britannique dédié, relié à l’API officielle de WhatsApp.',
+        reponses: [{ libelle: 'Oui, Messaging Me fournit un numéro', vers: 'fourni' }, { libelle: 'Non merci, je fournis moi-même un numéro', vers: 'api-mien' }],
       },
     ],
     issues: [
@@ -462,8 +463,8 @@ const fr = (): TexteTunnel => {
         // sien, puis la fenêtre de Meta la garde.
         id: 'installer', situation: 'Avec l’application WhatsApp Business, et un numéro à vous', titre: 'Mettez un numéro à vous dans l’application',
         textes: [
-          'Installez un numéro à vous dans votre application WhatsApp Business : une ligne mobile, qui reçoit le code de WhatsApp par SMS ou par appel.',
-          relierEnGardant,
+          // Un avertissement d'une ligne (Julien, 2026-12-17 : « et puis c'est tout »).
+          'Avant d’appuyer sur « Ouvrir la fenêtre de Meta », assurez-vous que votre numéro est enregistré sur votre application WhatsApp Business.',
           garder,
           carteAvecApplication,
         ],
@@ -740,11 +741,11 @@ const en = (): TexteTunnel => {
       deploiement('deploiement-second', voieApplication('A 2nd account in the WhatsApp Business app', 'A WhatsApp Business app holds two accounts at most.')),
       {
         id: 'fournir', texte: 'Would you like us to provide a number?', precision: 'A dedicated UK number, which you put in your WhatsApp Business app.',
-        reponses: [{ libelle: 'Yes', vers: 'fourni-application' }, { libelle: 'No', vers: 'installer' }],
+        reponses: [{ libelle: 'Yes, Messaging Me provides a number', vers: 'fourni-application' }, { libelle: 'No thanks, I provide my own number', vers: 'installer' }],
       },
       {
-        id: 'numero', texte: 'Do you already have a number you could use?', precision: 'Your business’s number, connected to the official WhatsApp API.',
-        reponses: [{ libelle: 'Yes', vers: 'api-mien' }, { libelle: 'No', vers: 'fourni' }],
+        id: 'numero', texte: 'Would you like us to provide a number?', precision: 'A dedicated UK number, connected to the official WhatsApp API.',
+        reponses: [{ libelle: 'Yes, Messaging Me provides a number', vers: 'fourni' }, { libelle: 'No thanks, I provide my own number', vers: 'api-mien' }],
       },
     ],
     issues: [
@@ -790,8 +791,7 @@ const en = (): TexteTunnel => {
       {
         id: 'installer', situation: 'With the WhatsApp Business app, and a number of yours', titre: 'Put a number of yours in the app',
         textes: [
-          'Install a number of yours in your WhatsApp Business app: a mobile line that receives WhatsApp’s code by text or by call.',
-          relierEnGardant,
+          'Before pressing “Open the Meta window”, make sure your number is registered in your WhatsApp Business app.',
           garder,
           carteAvecApplication,
         ],

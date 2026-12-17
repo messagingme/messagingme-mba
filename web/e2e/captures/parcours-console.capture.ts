@@ -41,13 +41,14 @@ for (const locale of ['fr', 'en'] as Locale[]) {
       await page.getByTestId('carte-meta-choisir').click();
       await page.getByTestId('question-compte-oui').click();
       await page.locator('main').evaluate((m) => { (m as HTMLElement).style.paddingBottom = '320px'; });
-      // 2. « Fournissez-moi un numéro » : pas l'application, l'API, pas de numéro à soi (2026-12-17).
+      // 2. « Oui, Messaging Me fournit un numéro » : pas l'application, l'API, puis la réponse qui ouvre le numéro sous les
+      // questions (suivi du lot 1, 2026-12-17). La question et sa suite, dans le même cadre.
       await page.getByTestId('question-application-non').click();
       await page.getByTestId('question-deploiement-api').click();
-      await page.getByTestId('question-numero-non').click();
+      await page.getByTestId('question-numero-oui').click();
       const fourni = page.getByTestId('issue-fourni');
       await expect(fourni).toBeVisible();
-      await capturer(page, FOURNI, '2-console', locale, fourni, 'haut', page.getByTestId('choix-issue-fourni'));
+      await capturer(page, FOURNI, '2-console', locale, page.getByTestId('tunnel-numero-meta'), 'bas', page.getByTestId('question-numero-oui'));
       // Garder : « Oui » à l'application, « Oui » à ce numéro-là, puis le bouton qui ouvre la fenêtre de Meta.
       await page.getByTestId('question-application-oui').click();
       await page.getByTestId('question-meme-numero-oui').click();

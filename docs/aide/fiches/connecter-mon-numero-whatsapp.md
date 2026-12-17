@@ -36,8 +36,8 @@ rechargez par carte dans Messaging Me, et en Entreprise elle se règle sur factu
 carte chez Meta ». Un numéro qui garde l'application WhatsApp Business reste sur votre moyen de paiement chez Meta.
 
 **3. Votre numéro, ou le nôtre.** Quelques questions décident du chemin : avez-vous un compte Meta Business,
-utilisez-vous l'application WhatsApp Business, voulez-vous l'application ou l'API, avez-vous un numéro à vous. Vous avez un numéro :
-vous le connectez. Vous n'en avez pas : « Fournissez-moi un numéro » vous donne un numéro britannique dédié, inclus dans
+utilisez-vous l'application WhatsApp Business, voulez-vous l'application ou l'API, souhaitez-vous qu'on vous fournisse un numéro.
+« Non merci » : vous connectez le vôtre. « Oui, Messaging Me fournit un numéro » : un numéro britannique dédié, inclus dans
 la formule Pro, et à 3,50 € par mois sans elle.
 
 « Comment voulez-vous utiliser WhatsApp ? » vous fait choisir, sauf si vous gardez le numéro de votre application.

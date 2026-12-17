@@ -156,8 +156,10 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
         const x = issue(id);
         expect(console.titre[langue], id).toBe(texte(x.titre));
         expect(console.texte[langue], id).toBe(texte(x.textes[0]!));
-        expect(console.suite[langue], id).toBe(texte(x.textes[1]!));
       }
+      expect(ISSUE_FOURNI_APPLICATION.suite[langue]).toBe(texte(issue('fourni-application').textes[1]!));
+      // Un numéro à soi dans l'application : un avertissement d'une ligne, sans la longue suite (Julien, 2026-12-17).
+      expect(issue('installer').textes.map(texte)).not.toContain(RELIER_EN_GARDANT[langue]);
       expect(RELIER_EN_GARDANT).toBe(ISSUE_FOURNI_APPLICATION.suite);
     });
 
@@ -168,13 +170,15 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
       expect(MAGASINS_APPLICATION.map((m) => ({ libelle: m.libelle[langue], href: m.href }))).toEqual(garder.liens);
     });
 
-    it(`${langue} : « Avez-vous déjà un numéro que vous pourriez utiliser ? », Oui mène à son numéro seul, Non le fait fournir par Meta (lot 4)`, () => {
+    it(`${langue} : sur l’API aussi, « Souhaitez-vous qu’on vous fournisse un numéro ? » : Oui, le nôtre ; Non merci, le sien seul (2026-12-17)`, () => {
       const q = question('numero');
       expect(QUESTION_NUMERO.texte[langue]).toBe(texte(q.texte));
       expect(QUESTION_NUMERO.precision[langue]).toBe(texte(q.precision!));
       expect(QUESTION_NUMERO.precision[langue]).not.toMatch(/application|\bapp\b/);
       expect([QUESTION_NUMERO.oui, QUESTION_NUMERO.non].map((r) => r[langue])).toEqual(q.reponses.map((r) => r.libelle));
-      expect(q.reponses.map((r) => r.vers)).toEqual(['api-mien', 'fourni']);
+      expect(q.reponses.map((r) => r.vers)).toEqual(['fourni', 'api-mien']);
+      expect(QUESTION_NUMERO.texte).toEqual(QUESTION_FOURNIR.texte);
+      expect([QUESTION_NUMERO.oui, QUESTION_NUMERO.non]).toEqual([QUESTION_FOURNIR.oui, QUESTION_FOURNIR.non]);
       // Son numéro seul : la même tête que le numéro API de la console, et la ligne qui rappelle qu'on peut le garder.
       const mien = issue('api-mien');
       expect(ISSUE_API.titre[langue]).toBe(texte(mien.titre));
@@ -213,7 +217,9 @@ describe('le plugin pose les mêmes questions, sans QR code', () => {
   it('🔴 la skill de mise en service : l’offre, le compte Meta Business, l’application, ce numéro-là, comment utiliser WhatsApp, en fournir un, dans cet ordre', () => {
     const skill = lire('plugin/skills/mise-en-service/SKILL.md');
     const rangs = ['**The plan: Free or Pro?**', `**"${q('paiement')}"**`, `**"${q('compte')}"**`, `**"${q('application')}"**`,
-      `**"${q('meme-numero')}"**`, `**"${q('deploiement')}"**`, `**"${q('fournir')}"**`, `**"${q('numero')}"**`].map((m) => skill.indexOf(m));
+      `**"${q('meme-numero')}"**`, `**"${q('deploiement')}"**`, `**"${q('fournir')}"**`].map((m) => skill.indexOf(m));
+    // Le chemin de l'API pose la même question que l'application depuis le 2026-12-17 : sa seconde occurrence, après.
+    rangs.push(skill.indexOf(`**"${q('numero')}"**`, rangs[rangs.length - 1]! + 1));
     expect(rangs.every((r) => r > 0), rangs.join(',')).toBe(true);
     expect([...rangs].sort((a, b) => a - b)).toEqual(rangs);
     // 🔴 Chaque question se pose, aucune ne se suppose (vu le 2026-11-11 : la question du numéro sautée sur un numéro

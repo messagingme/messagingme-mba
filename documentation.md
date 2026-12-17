@@ -7353,12 +7353,18 @@ payées, une vivante par espace), et sur `tenants` la commission des messages d'
   ailleurs, sans ligne payée, il s'ajoute au-dessus d'elles. Chaque voie tient sur une rangée, son geste à gauche et ce
   qu'il faut savoir à droite (`CARTE_APRES_CONNEXION`, lisible avant le choix) ; la carte choisie, la ligne de crédit
   passe en retrait. Les réponses de tout le tunnel (la voie, la réponse de la ligne, les questions du numéro, l'issue)
-  vivent dans l'onglet (`web/lib/tunnel-garde.ts`, `sessionStorage`, clé `mba.tunnel-numero.<espace>`, `v: 1`) : les
+  vivent dans l'onglet (`web/lib/tunnel-garde.ts`, `sessionStorage`, clé `mba.tunnel-numero.<espace>`, `v: 2` depuis que la réponse `oui` au numéro de l'API veut dire « fournissez-m'en
+  un », une mémoire `v: 1` repartant de zéro) : les
   questions se rejouent par le réducteur (`rejouer`, `web/lib/parcours-numero.ts`, une réponse d'un ancien arbre
   ignorée), la page les efface une fois le numéro connecté, et ce que le serveur reprend (le retour de Stripe, un numéro
   attribué) se lit après elles et l'emporte. L'arbre lui-même (`repondreAuxQuestionsNumero`) : chaque réponse au compte
   Meta Business mène à l'application (2026-12-17), « Oui » à l'application à « Voulez-vous utiliser ce numéro-là ? » ;
   ses réponses sont des boutons `choix` (`web/components/Bouton.tsx`), celles des cartes à puces des `CarteDeChoix`.
+  Dans la console, l'arbre reste affiché quand une issue s'ouvre : l'issue (`choix`) se rend DESSOUS, et la dernière
+  réponse l'ouvre elle-même (`repondreA` dans `ParcoursNumero.tsx` : la question du numéro, sur l'API comme sur
+  l'application, « Oui » le numéro fourni, « Non merci » son numéro) ; toute autre réponse efface l'issue. Le lien de
+  Claude (`choixInitial`) n'a pas d'arbre et ne rend que l'issue. La table des zones du CSM (`tunnel-csm.ts`) ne garde que
+  les boutons que la page porte, ce que `tests/csm-tunnel.test.ts` vérifie sur le texte du composant.
   Les explications du lot 2 (2026-12-17) sont des fenêtres de la modale unique (`web/components/FenetresExplication.tsx` :
   le paiement, le compte Meta Business, le nom affiché), leurs textes dans `questions-numero.ts` (`FENETRE_*`) ; les
   téléphones dessinés (l'iPhone, la liste des conversations) vivent dans `web/components/MaquettesTelephone.tsx`, seul

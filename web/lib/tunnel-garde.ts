@@ -20,7 +20,11 @@ export interface TunnelGarde {
   choix: ModeNumero | null;
 }
 
-const VERSION = 1;
+/**
+ * 2 depuis le 2026-12-17 : la réponse `oui` à la question du numéro de l'API a changé de sens (« fournissez-moi un
+ * numéro », elle voulait dire « j'ai le mien »). Une mémoire de la version 1 repart de zéro plutôt que d'être rejouée.
+ */
+const VERSION = 2;
 const cle = (tenantId: string) => `mba.tunnel-numero.${tenantId}`;
 const VIDE: TunnelGarde = { carte: null, ligne: null, reponses: [], choix: null };
 

@@ -40,14 +40,11 @@ export const BOUTONS_DU_TUNNEL = {
   'ligne-mien': 'ligne-numero-mien',
   'ligne-notre': 'ligne-numero-notre',
   'ligne-connecter': 'carte-credit-wa-connecter-ligne',
-  'choix-apporte': 'choix-apporte',
   'choix-coexistence': 'choix-coexistence',
   'fenetre-meta': 'ouvrir-fenetre-meta',
   'fenetre-coexistence': 'ouvrir-fenetre-coexistence',
   'obtenir-numero': 'obtenir-numero',
   'payer-numero': 'payer-numero',
-  'choix-issue-fourni': 'choix-issue-fourni',
-  'choix-fourni-application': 'choix-fourni-application',
   'video-numero-fourni': 'video-numero-fourni',
 } as const;
 export type BoutonDuTunnel = keyof typeof BOUTONS_DU_TUNNEL;
@@ -60,7 +57,6 @@ export type BoutonDuTunnel = keyof typeof BOUTONS_DU_TUNNEL;
 export const BLOCS_DU_TUNNEL = {
   paiement: 'qui-regle-meta',
   ligne: 'ligne-numero',
-  'issue-api': 'issue-api',
 } as const;
 
 /** Toutes les zones désignables : chaque question, chacune de ses réponses (`<question>-<réponse>`), chaque bouton, chaque bloc. */
@@ -82,7 +78,6 @@ const BLOC_DES_ALTERNATIVES: Readonly<Record<string, string>> = Object.fromEntri
   ...(Object.keys(QUESTIONS_DU_TUNNEL) as QuestionDuTunnel[]).flatMap((q) => QUESTIONS_DU_TUNNEL[q].map((r) => [`${q}-${r}`, q] as const)),
   ['paiement-carte', 'paiement'], ['paiement-ligne', 'paiement'],
   ['ligne-mien', 'ligne'], ['ligne-notre', 'ligne'],
-  ['choix-apporte', 'issue-api'], ['choix-coexistence', 'issue-api'],
 ]);
 
 /**
@@ -119,7 +114,8 @@ export type EtapeDuTunnel = (typeof ETAPES_DU_TUNNEL)[number];
 /** Les boutons de chaque chemin choisi (`choix:<mode>`), par leur clé de zone : ceux que sa carte peut afficher. */
 export const BOUTONS_DU_CHOIX: Readonly<Record<ModeNumero, readonly BoutonDuTunnel[]>> = {
   coexistence: ['fenetre-coexistence'],
-  apporte: ['fenetre-meta'],
+  // Dans la console, la ligne qui rappelle qu'on peut garder son application (« Vous pouvez le garder »).
+  apporte: ['fenetre-meta', 'choix-coexistence'],
   fourni: ['obtenir-numero', 'payer-numero', 'video-numero-fourni', 'fenetre-meta'],
   fourni_application: ['obtenir-numero', 'payer-numero'],
 };

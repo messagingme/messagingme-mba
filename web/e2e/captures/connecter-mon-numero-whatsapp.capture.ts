@@ -64,9 +64,10 @@ for (const locale of ['fr', 'en'] as Locale[]) {
       await page.getByTestId('question-compte-oui').click();
       await page.getByTestId('question-application-non').click();
       await page.getByTestId('question-deploiement-api').click();
-      await page.getByTestId('question-numero-non').click();
+      // « Oui, Messaging Me fournit un numéro » ouvre le numéro sous les questions (suivi du lot 1, 2026-12-17).
+      await page.getByTestId('question-numero-oui').click();
       await page.locator('main').evaluate((m) => { (m as HTMLElement).style.paddingBottom = '160px'; });
-      await capturer(page, CLE, 3, locale, page.getByTestId('tunnel-numero-meta'), 'bas', page.getByTestId('choix-issue-fourni'));
+      await capturer(page, CLE, 3, locale, page.getByTestId('tunnel-numero-meta'), 'bas', page.getByTestId('question-numero-oui'));
     });
 
     test(`${CLE} (${locale}) : numéro connecté`, async ({ page }) => {

@@ -90,14 +90,14 @@ async function simulerNumeroFourni(page: Page, o: {
 
 /**
  * Le chemin du numéro fourni par la fenêtre de Meta depuis le 2026-12-17 : « Oui » au compte Meta Business ne mène plus
- * à l'API (Julien), on y arrive par « Non » à l'application, « Par l'API », puis « Non » au numéro.
+ * à l'API (Julien), on y arrive par « Non » à l'application, « Par l'API », puis « Oui, Messaging Me fournit un numéro »,
+ * qui ouvre le numéro tout de suite (le suivi du lot 1, le même jour : plus de carte qui le redemande).
  */
 async function allerAuNumeroFourni(page: Page): Promise<void> {
   await page.getByTestId('question-compte-oui').click();
   await page.getByTestId('question-application-non').click();
   await page.getByTestId('question-deploiement-api').click();
-  await page.getByTestId('question-numero-non').click();
-  await page.getByTestId('choix-issue-fourni').click();
+  await page.getByTestId('question-numero-oui').click();
 }
 
 test('🔴 les réponses ont l’air de boutons avant d’être choisies, et le compte Meta Business s’explique à côté (Julien, 2026-12-17)', async ({ page }) => {
@@ -153,7 +153,7 @@ test('🔴 « Utilisez-vous l’application WhatsApp Business ? » : l’iPhone 
   const question = page.getByTestId('question-application');
   const iphone = question.getByTestId('iphone-whatsapp-business');
   await expect(iphone).toBeVisible();
-  await expect(iphone).toContainText('L’icône avec un B : WhatsApp Business');
+  await expect(iphone).toContainText('L’icône avec un + : WhatsApp Business');
   await expect(iphone).toContainText('Pas WhatsApp, l’application ordinaire');
   // À côté des réponses sur l'ordinateur ; dessous au téléphone, sans déborder.
   const [r, i] = [await question.getByTestId('question-application-oui').boundingBox(), await iphone.boundingBox()];
@@ -294,10 +294,10 @@ test('🔴 en Pro (lot 6, B2b) : le numéro est inclus, « Obtenir mon numéro �
   await page.getByTestId('question-compte-oui').click();
   await page.getByTestId('question-application-non').click();
   await page.getByTestId('question-deploiement-api').click();
-  await page.getByTestId('question-numero-non').click();
-  await expect(page.getByTestId('prix-numero-fourni')).toContainText('Inclus dans votre offre');
-  await page.getByTestId('choix-issue-fourni').click();
-  await expect(page.getByTestId('numero-inclus')).toBeVisible();
+  await page.getByTestId('question-numero-oui').click();
+  await expect(page.getByTestId('numero-inclus')).toHaveText('Inclus dans votre offre : rien à payer.');
+  // Dit une fois : pas aussi en ligne de prix au-dessus (suivi du lot 1).
+  await expect(page.getByTestId('prix-numero-fourni')).toHaveCount(0);
   await expect(page.getByTestId('payer-numero')).toHaveCount(0);
   await page.getByTestId('obtenir-numero').click();
   await expect(page.getByText('+441235619343').first()).toBeVisible();
@@ -455,32 +455,37 @@ test('🔴 sans compte Meta Business ni application, par l’API, avec un numér
   await expect(page.getByTestId('question-numero')).toHaveCount(0);
   await page.getByTestId('question-deploiement-api').click();
   // 🔴 Par l'API, rien à télécharger : ni « installez d'abord », ni magasins à l'écran.
-  await expect(page.getByTestId('question-numero')).toContainText('Avez-vous déjà un numéro que vous pourriez utiliser ?');
-  await expect(page.getByTestId('question-numero')).toContainText('Le numéro de votre entreprise, relié à l’API officielle de WhatsApp.');
+  // 🔴 La même question que sur l'application, des réponses qui disent ce qu'elles font (Julien, 2026-12-17 : « on sait
+  // pas si vraiment on propose de fournir ou pas un numéro »).
+  await expect(page.getByTestId('question-numero')).toContainText('Souhaitez-vous qu’on vous fournisse un numéro ?');
+  await expect(page.getByTestId('question-numero')).toContainText('Un numéro britannique dédié, relié à l’API officielle de WhatsApp.');
+  await expect(page.getByTestId('question-numero-oui')).toHaveText('Oui, Messaging Me fournit un numéro');
+  await expect(page.getByTestId('question-numero-non')).toHaveText('Non merci, je fournis moi-même un numéro');
   await expect(page.getByTestId('note-installer-application')).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText(/télécharger|Téléchargez|App Store|Google Play/, { useInnerText: true });
-  await expect(page.getByTestId('issue-api')).toHaveCount(0);
-  await page.getByTestId('question-numero-oui').click();
-  // Le numéro API, comme avec un compte : le sien par la fenêtre de Meta, et la ligne pour garder son application.
-  await expect(page.getByTestId('issue-api')).toContainText('Votre numéro API');
-  await expect(page.getByTestId('choix-apporte')).toBeVisible();
-  await expect(page.getByTestId('issue-api')).toContainText('Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ?');
-  await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toHaveCount(0);
-  await expect(page.locator('main')).not.toContainText(/QR|télécharger|Téléchargez/);
-  await page.getByTestId('choix-apporte').click();
+  await expect(page.getByTestId('choix-apporte-ouvert')).toHaveCount(0);
+  await page.getByTestId('question-numero-non').click();
+  // 🔴 Son numéro : la fenêtre de Meta tout de suite, sans carte qui redemande « J’ai déjà un numéro » (suivi du lot 1),
+  // et la ligne pour garder son application.
   await expect(page.getByTestId('choix-apporte-ouvert')).toContainText('Dans la fenêtre de Meta, choisissez votre entreprise');
   await expect(page.getByTestId('ouvrir-fenetre-meta')).toBeVisible();
-  // « Retour » ramène aux questions, les réponses gardées ; une autre réponse change la suite.
-  await page.getByRole('button', { name: 'Retour' }).click();
+  await expect(page.getByTestId('choix-apporte')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('Votre numéro API');
+  await expect(page.getByTestId('choix-apporte-ouvert')).toContainText('Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ?');
+  await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText(/QR|télécharger|Téléchargez/);
+  // 🔴 L'historique reste au-dessus (Julien, 2026-12-17 : « toute l'étape 2 disparaît ») : chaque réponse en évidence, et
+  // plus de « Retour », une autre réponse change la suite.
+  await expect(page.getByRole('button', { name: 'Retour' })).toHaveCount(0);
   await expect(page.getByTestId('question-compte-non')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('question-compte-oui')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('question-application-non')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('question-deploiement-api')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('question-numero-oui')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('question-numero-non')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('question-application-oui').click();
   await expect(page.getByTestId('question-deploiement')).toHaveCount(0);
   await expect(page.getByTestId('question-numero')).toHaveCount(0);
-  await expect(page.getByTestId('issue-api')).toHaveCount(0);
+  await expect(page.getByTestId('choix-apporte-ouvert')).toHaveCount(0);
   // Avec l'application, ce numéro-là ? (Julien, 2026-12-17 : qui l'utilise y a un numéro) : rien ne s'ouvre avant la
   // réponse.
   await expect(page.getByTestId('question-meme-numero')).toBeVisible();
@@ -502,6 +507,15 @@ test('« Je ne sais pas » : où le vérifier, puis l’application gardée', as
   await page.getByTestId('question-meme-numero-oui').click();
   await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
   await expect(page.locator('main')).not.toContainText(/télécharger|Téléchargez/);
+  // 🔴 Deux lignes et un gros bouton (Julien, 2026-12-17 : « c'est quoi ce blabla indigeste ») : sans compte, qu'il se crée
+  // en chemin ; dans tous les cas, où saisir son numéro.
+  const carte = page.getByTestId('choix-coexistence-ouvert');
+  await expect(carte.getByTestId('coexistence-sans-compte')).toHaveText('Pas encore de compte Meta Business ? La fenêtre de Meta permettra de le créer en chemin.');
+  await expect(carte.getByTestId('coexistence-numero')).toHaveText('Saisissez votre numéro dans « Saisir un nouveau numéro de téléphone », puis suivez les écrans.');
+  // Rien d'autre à lire : ni ce que l'application perd, ni le moyen de paiement (Claude les dit).
+  await expect(carte).not.toContainText(/listes de diffusion|appareils liés|moyen de paiement/);
+  await expect(carte.getByTestId('note-carte-application')).toHaveCount(0);
+  await expect(carte.getByTestId('ouvrir-fenetre-coexistence')).toHaveClass(/text-base/);
 });
 
 test('🔴 avec un compte Meta Business : la question de l’application, et l’application gardée possible (Julien, 2026-12-17)', async ({ page }) => {
@@ -512,11 +526,13 @@ test('🔴 avec un compte Meta Business : la question de l’application, et l�
   await page.getByTestId('question-compte-oui').click();
   // Plus de raccourci vers l'API : comme sans compte, la question de l'application, et rien de l'API avant elle.
   await expect(page.getByTestId('question-application')).toBeVisible();
-  await expect(page.getByTestId('issue-api')).toHaveCount(0);
-  await expect(page.getByTestId('choix-apporte')).toHaveCount(0);
+  await expect(page.getByTestId('choix-apporte-ouvert')).toHaveCount(0);
   await page.getByTestId('question-application-oui').click();
   await page.getByTestId('question-meme-numero-oui').click();
   await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
+  // Un compte déjà là : seule la ligne du numéro.
+  await expect(page.getByTestId('coexistence-sans-compte')).toHaveCount(0);
+  await expect(page.getByTestId('coexistence-numero')).toBeVisible();
   // Changer la réponse au compte garde la suite : elle ne fait que préparer.
   await page.getByTestId('question-compte-non').click();
   await expect(page.getByTestId('question-compte-non')).toHaveAttribute('aria-pressed', 'true');
@@ -524,7 +540,7 @@ test('🔴 avec un compte Meta Business : la question de l’application, et l�
   await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
 });
 
-test('par l’API avec son numéro : « Vous pouvez le garder » mène à l’application gardée, WhatsApp ordinaire compris, et « Retour » ramène aux questions', async ({ page }) => {
+test('par l’API avec son numéro : « Vous pouvez le garder » mène à l’application gardée, WhatsApp ordinaire compris, sous les questions', async ({ page }) => {
   await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
   await simulerNumeroFourni(page, { abonnement: null });
   await page.goto('/connecter-whatsapp');
@@ -532,10 +548,8 @@ test('par l’API avec son numéro : « Vous pouvez le garder » mène à l’ap
   await page.getByTestId('question-compte-oui').click();
   await page.getByTestId('question-application-non').click();
   await page.getByTestId('question-deploiement-api').click();
-  await page.getByTestId('question-numero-oui').click();
-  await expect(page.getByTestId('issue-api')).toContainText('Votre numéro API');
-  await expect(page.getByTestId('choix-apporte')).toBeVisible();
-  await expect(page.getByTestId('issue-api')).toContainText('Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ?');
+  await page.getByTestId('question-numero-non').click();
+  await expect(page.getByTestId('choix-apporte-ouvert')).toContainText('Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ?');
   await page.getByTestId('choix-coexistence').click();
   await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
   await expect(page.getByTestId('whatsapp-ordinaire')).toContainText('elle vous propose de reprendre ce numéro, avec vos conversations');
@@ -544,13 +558,16 @@ test('par l’API avec son numéro : « Vous pouvez le garder » mène à l’ap
   await expect(ordinaire.getByRole('link', { name: 'App Store (iPhone)' })).toHaveAttribute('href', /id1386412985/);
   await expect(ordinaire.getByRole('link', { name: 'Google Play (Android)' })).toHaveAttribute('href', /com\.whatsapp\.w4b/);
   await expect(ordinaire.getByRole('link').locator('svg')).toHaveCount(2);
-  // « Retour » ramène aux questions, la réponse gardée en évidence ; une autre réponse change la suite.
-  await page.getByRole('button', { name: 'Retour' }).click();
-  await expect(page.getByTestId('question-numero-oui')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('issue-api')).toBeVisible();
-  await page.getByTestId('question-numero-non').click();
-  await expect(page.getByTestId('issue-api')).toHaveCount(0);
+  // Les questions restent au-dessus, la réponse en évidence ; une autre réponse change la suite.
+  await expect(page.getByTestId('question-numero-non')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('choix-apporte-ouvert')).toHaveCount(0);
+  await page.getByTestId('question-numero-oui').click();
+  await expect(page.getByTestId('choix-coexistence-ouvert')).toHaveCount(0);
   await expect(page.getByTestId('issue-fourni')).toBeVisible();
+  // Et « Non merci » rouvre son numéro.
+  await page.getByTestId('question-numero-non').click();
+  await expect(page.getByTestId('issue-fourni')).toHaveCount(0);
+  await expect(page.getByTestId('choix-apporte-ouvert')).toBeVisible();
 });
 
 test('🔴 sans compte ni application, par l’API, sans numéro : un numéro de chez nous, relié par la fenêtre de Meta, jamais dans l’application (2026-11-12, lot 4)', async ({ page }) => {
@@ -561,17 +578,19 @@ test('🔴 sans compte ni application, par l’API, sans numéro : un numéro de
   await page.getByTestId('question-compte-non').click();
   await page.getByTestId('question-application-non').click();
   await page.getByTestId('question-deploiement-api').click();
-  await page.getByTestId('question-numero-non').click();
+  await page.getByTestId('question-numero-oui').click();
   const issue = page.getByTestId('issue-fourni');
   await expect(issue).toContainText('Un numéro de chez nous, relié par Meta');
   await expect(issue).toContainText('la fenêtre de Meta le relie à l’API officielle de WhatsApp');
   // 🔴 Rien sur l'application : ni à télécharger, ni à garder, ni ses magasins.
   await expect(issue).not.toContainText(/application|Téléchargez|App Store|Google Play/);
-  await expect(page.getByTestId('issue-api')).toHaveCount(0);
-  await page.getByTestId('choix-issue-fourni').click();
+  await expect(page.getByTestId('choix-apporte-ouvert')).toHaveCount(0);
+  // 🔴 Plus de « Fournissez-moi un numéro » après « Oui, Messaging Me fournit un numéro » (suivi du lot 1).
+  await expect(page.getByTestId('choix-issue-fourni')).toHaveCount(0);
+  await expect(page.getByTestId('question-numero-oui')).toHaveAttribute('aria-pressed', 'true');
   // 🔴 La voie retenue chez le serveur (lot 3 du 2026-11-17) : la fenêtre de Meta, jamais l'application.
   await expect.poll(() => etat.destinations).toEqual([{ destination: 'api' }]);
-  await expect(page.getByTestId('choix-fourni-ouvert')).toContainText('que vous connecterez dans la fenêtre de Meta');
+  await expect(page.getByTestId('choix-fourni-ouvert').getByTestId('issue-fourni')).toContainText('la fenêtre de Meta le relie');
   // 🔴 Le tunnel de la console n'a pas l'encadré « Avant de commencer » : les questions le disent une à une (2026-11-17).
   await expect(page.getByTestId('prerequis-meta')).toHaveCount(0);
   await page.getByTestId('obtenir-numero').click();
@@ -666,6 +685,8 @@ test('🔴 le cas 4 : l’application, pas ce numéro-là, un 2e compte, un num�
   // Le 2e compte se crée dans l'application qu'on a déjà : rien à installer.
   await expect(page.getByTestId('note-installer-application')).toHaveCount(0);
   await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toHaveCount(0);
+  await expect(page.getByTestId('question-fournir-oui')).toHaveText('Oui, Messaging Me fournit un numéro');
+  await expect(page.getByTestId('question-fournir-non')).toHaveText('Non merci, je fournis moi-même un numéro');
   await page.getByTestId('question-fournir-oui').click();
   const issue = page.getByTestId('issue-fourni-application');
   await expect(issue).toContainText('Un numéro de chez nous, dans votre application WhatsApp Business');
@@ -693,10 +714,11 @@ test('🔴 le cas 4 : l’application, pas ce numéro-là, un 2e compte, un num�
   await page.getByTestId('question-deploiement-application').click();
   await expect(page.getByTestId('question-fournir-oui')).toHaveAttribute('aria-pressed', 'false');
   await page.getByTestId('question-fournir-oui').click();
-  await page.getByTestId('choix-fourni-application').click();
-  // 🔴 La voie de l'application, retenue chez le serveur : sans elle, il ne montrerait pas le code de l'application.
-  await expect.poll(() => etat.destinations).toEqual([{ destination: 'application' }]);
-  await expect(page.getByTestId('choix-fourni-ouvert')).toContainText('que vous ajouterez dans l’application WhatsApp Business');
+  // 🔴 La voie de l'application, retenue chez le serveur dès la réponse : sans elle, il ne montrerait pas le code de
+  // l'application. Deux fois « Oui », deux fois retenue.
+  await expect.poll(() => etat.destinations).toEqual([{ destination: 'application' }, { destination: 'application' }]);
+  // Ce qu'est ce numéro, dit une fois en tête de sa carte, sous les questions.
+  await expect(page.getByTestId('choix-fourni-ouvert').getByTestId('issue-fourni-application')).toContainText('Vous l’ajoutez dans votre application WhatsApp Business');
   // 🔴 Le tunnel de la console n'a pas l'encadré « Avant de commencer » : les questions le disent une à une (2026-11-17).
   await expect(page.getByTestId('prerequis-meta')).toHaveCount(0);
   await page.getByTestId('obtenir-numero').click();
@@ -729,12 +751,11 @@ test('🔴 la voie de l’application refusée par le serveur (une API d’avant
   await page.getByTestId('question-meme-numero-non').click();
   await page.getByTestId('question-deploiement-application').click();
   await page.getByTestId('question-fournir-oui').click();
-  await page.getByTestId('choix-fourni-application').click();
   await expect.poll(() => etat.destinations).toEqual([{ destination: 'application' }]);
   // Sans la voie retenue, le code de l'application serait caché : la page ne mène pas au paiement du numéro.
   await expect(page.getByTestId('erreur-connexion')).toContainText('Ce choix n’a pas pu être enregistré. Réessayez dans quelques minutes.');
   await expect(page.getByTestId('choix-fourni-ouvert')).toHaveCount(0);
-  await expect(page.getByTestId('issue-fourni-application')).toBeVisible();
+  await expect(page.getByTestId('issue-fourni-application')).toHaveCount(0);
   expect(etat.gestes).toEqual([]);
 });
 
@@ -755,13 +776,15 @@ test('🔴 pas ce numéro-là, « Avec l’application » : « Non » au numéro
   await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toHaveCount(0);
   await page.getByTestId('question-fournir-non').click();
   const installer = page.getByTestId('issue-installer');
-  await expect(installer).toContainText('Mettez un numéro à vous dans l’application');
-  await expect(installer).toContainText('une ligne mobile, qui reçoit le code de WhatsApp par SMS ou par appel');
-  await expect(installer).toContainText('appuyez sur le bouton « Ouvrir la fenêtre de Meta », qui relie ainsi votre application à Messaging Me');
-  // Sous l'issue, la carte qui garde l'application : son bouton et le moyen de paiement chez Meta, ni magasins ni QR code.
+  // 🔴 Un avertissement d'une ligne, avec son point d'exclamation (Julien, 2026-12-17 : « et puis c'est tout ») : ni titre
+  // ni paragraphes.
+  await expect(installer.getByTestId('avertissement-installer')).toHaveText('Avant d’appuyer sur « Ouvrir la fenêtre de Meta », assurez-vous que votre numéro est enregistré sur votre application WhatsApp Business.');
+  await expect(installer.getByTestId('avertissement-installer').locator('svg')).toHaveCount(1);
+  await expect(installer).not.toContainText(/Mettez un numéro à vous|une ligne mobile|qui relie ainsi votre application/);
+  // Sous l'avertissement, la carte qui garde l'application : ses deux lignes et son bouton, ni magasins ni QR code.
   await expect(installer.getByTestId('choix-coexistence-ouvert')).toBeVisible();
   await expect(installer.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
-  await expect(installer.getByTestId('note-carte-application')).toBeVisible();
+  await expect(installer.getByTestId('note-carte-application')).toHaveCount(0);
   await expect(page.getByTestId('whatsapp-ordinaire')).toHaveCount(0);
   await expect(installer).not.toContainText(/QR|scann|App Store|Google Play/);
   await expect(page.getByTestId('issue-fourni-application')).toHaveCount(0);
@@ -776,9 +799,10 @@ test('🔴 pas ce numéro-là, « Avec l’application » : « Non » au numéro
   await expect(page.getByTestId('question-deploiement')).toHaveCount(0);
   await expect(page.getByTestId('question-fournir')).toHaveCount(0);
   await expect(page.getByTestId('issue-fourni-application')).toHaveCount(0);
-  // Répondre ne retient ni n'attribue rien : seul le bouton d'une issue le fait.
+  await expect(page.getByTestId('choix-fourni-ouvert')).toHaveCount(0);
+  // Répondre n'attribue ni ne fait payer rien : seul le bouton du numéro le fait. « Oui » a retenu la voie.
   expect(etat.gestes).toEqual([]);
-  expect(etat.destinations).toEqual([]);
+  expect(etat.destinations).toEqual([{ destination: 'application' }]);
 });
 
 /*
@@ -809,7 +833,7 @@ async function cartesDeploiement(page: Page, application: { titre: string; pied?
   await expect(page.getByTestId('question-deploiement')).not.toContainText('Ce que ça change');
 }
 
-test('🔴 « Non » à l’application, « Par l’API », « Oui » au numéro : le sien seul, jamais « Fournissez-moi un numéro » (lot 4)', async ({ page }) => {
+test('🔴 « Non » à l’application, « Par l’API », « Non merci » au numéro fourni : le sien seul, la fenêtre de Meta tout de suite (lot 4, suivi du lot 1)', async ({ page }) => {
   // Julien, 2026-11-17 : à qui répond avoir un numéro qu'il pourrait utiliser, « il ne faut pas lui proposer de lui
   // fournir un numéro ».
   await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
@@ -819,18 +843,14 @@ test('🔴 « Non » à l’application, « Par l’API », « Oui » au numéro
   await page.getByTestId('question-compte-non').click();
   await page.getByTestId('question-application-non').click();
   await page.getByTestId('question-deploiement-api').click();
-  await page.getByTestId('question-numero-oui').click();
-  const issue = page.getByTestId('issue-api');
-  await expect(issue).toContainText('Votre numéro API');
-  await expect(issue.getByTestId('choix-apporte')).toBeVisible();
-  await expect(page.getByTestId('choix-issue-fourni')).toHaveCount(0);
-  await expect(issue).not.toContainText('Fournissez-moi un numéro');
+  await page.getByTestId('question-numero-non').click();
+  const issue = page.getByTestId('choix-apporte-ouvert');
+  await expect(issue.getByTestId('ouvrir-fenetre-meta')).toBeVisible();
+  await expect(page.getByTestId('issue-fourni')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('Fournissez-moi un numéro');
   // Garder son application reste possible, d'un lien.
   await expect(issue.getByTestId('choix-coexistence')).toBeVisible();
   // Son numéro passe par la fenêtre de Meta : rien n'est attribué, payé ni retenu.
-  await issue.getByTestId('choix-apporte').click();
-  await expect(page.getByTestId('choix-apporte-ouvert')).toBeVisible();
-  await expect(page.getByTestId('ouvrir-fenetre-meta')).toBeVisible();
   expect(etat.gestes).toEqual([]);
   expect(etat.destinations).toEqual([]);
 });
@@ -871,7 +891,7 @@ test('🔴 sans l’application : « Comment voulez-vous utiliser WhatsApp ? »,
   await page.getByTestId('question-deploiement-api').click();
   await expect(page.getByTestId('note-installer-application')).toHaveCount(0);
   await expect(page.getByTestId('question-fournir')).toHaveCount(0);
-  await expect(page.getByTestId('question-numero')).toContainText('Avez-vous déjà un numéro que vous pourriez utiliser ?');
+  await expect(page.getByTestId('question-numero')).toContainText('Souhaitez-vous qu’on vous fournisse un numéro ?');
   // Répondre ne retient ni n'attribue rien.
   expect(etat.gestes).toEqual([]);
   expect(etat.destinations).toEqual([]);
@@ -925,7 +945,7 @@ test('🟡 la bulle de « WhatsApp Business » : le logo de l’application, ce 
   await terme.hover();
   await expect(bulle).toBeVisible();
   await expect(terme).toHaveAttribute('aria-expanded', 'true');
-  await expect(bulle).toContainText('L’application WhatsApp des professionnels, gratuite : son logo est la bulle verte de WhatsApp, marquée d’un B. Elle est distincte de WhatsApp, l’application ordinaire.');
+  await expect(bulle).toContainText('L’application WhatsApp des professionnels, gratuite : son logo est la bulle verte de WhatsApp, marquée d’un +. Elle est distincte de WhatsApp, l’application ordinaire.');
   // Le logo de l'application, celui de la vitrine, et il se charge : un fichier oublié dans `web/public/` laisserait un
   // cadre vide.
   const logo = bulle.locator('img');
@@ -979,8 +999,7 @@ test.describe('les étapes à venir, grisées, sous le paiement du numéro fourn
     await page.getByTestId('question-compte-non').click();
     await page.getByTestId('question-application-non').click();
     await page.getByTestId('question-deploiement-api').click();
-    await page.getByTestId('question-numero-non').click();
-    await page.getByTestId('choix-issue-fourni').click();
+    await page.getByTestId('question-numero-oui').click();
     await expect(page.getByTestId('payer-numero')).toBeVisible();
     await etapesAVenir(page, 'Payer le numéro', ETAPES_FENETRE_META);
   });
@@ -994,7 +1013,6 @@ test.describe('les étapes à venir, grisées, sous le paiement du numéro fourn
     await page.getByTestId('question-application-non').click();
     await page.getByTestId('question-deploiement-application').click();
     await page.getByTestId('question-fournir-oui').click();
-    await page.getByTestId('choix-fourni-application').click();
     await expect.poll(() => etat.destinations).toEqual([{ destination: 'application' }]);
     await expect(page.getByTestId('payer-numero')).toBeVisible();
     await etapesAVenir(page, 'Payer le numéro', ETAPES_APPLICATION);
@@ -1033,7 +1051,8 @@ test.describe('l’arbre de la console défile seul (lot 4)', () => {
       ['question-compte-non', 'question-application'],
       ['question-application-non', 'question-deploiement'],
       ['question-deploiement-api', 'question-numero'],
-      ['question-numero-oui', 'issue-api'],
+      // La dernière réponse ouvre sa suite sous les questions : elle vient à l'écran elle aussi (suivi du lot 1).
+      ['question-numero-non', 'choix-apporte-ouvert'],
       // Une réponse plus haut change de branche : l'application, pas ce numéro-là, un 2e compte, un numéro fourni.
       ['question-application-oui', 'question-meme-numero'],
       ['question-meme-numero-non', 'question-deploiement'],

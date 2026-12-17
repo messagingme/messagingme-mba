@@ -6,7 +6,23 @@
 > tranchent, jamais ce fichier.
 
 
-## 2026-12-17 : le tunnel du numéro accompagné, lot 2 (les fenêtres d'explication et l'iPhone)
+## 2026-12-17 : le tunnel du numéro accompagné, suivi du lot 1 (moins de texte, l'historique qui reste)
+
+- **Ce qui part** : quatre retours de Julien devant l'écran. Sur l'API aussi, « Souhaitez-vous qu'on vous fournisse un
+  numéro ? », avec des deux côtés « Oui, Messaging Me fournit un numéro » et « Non merci, je fournis moi-même un
+  numéro » (« on sait pas si vraiment on propose de fournir ou pas un numéro »). Un numéro à soi dans l'application : un
+  avertissement d'une ligne avec un point d'exclamation, à la place d'un titre et de deux paragraphes. Garder
+  l'application : deux lignes (le compte à créer en chemin, seulement sans compte ; où saisir son numéro) et un gros
+  bouton, à la place de trois paragraphes. Et la dernière réponse ouvre sa suite DIRECTEMENT, sous les questions, qui
+  restent : plus de carte « Votre numéro API / J'ai déjà un numéro » ni « Fournissez-moi un numéro » qui redemandaient
+  ce qui venait d'être dit, plus de « Retour ». La légende de l'iPhone et la bulle de « WhatsApp Business » disaient « l'icône avec un B » :
+  c'est un « + » (Julien, 2026-12-17, sur Android), la légende et la bulle le disent ; le logo n'a pas changé. Plan :
+  `docs/superpowers/plans/2026-12-17-tunnel-numero-suivi-lot-1.md`.
+- **Le piège évité** : la réponse `oui` à la question du numéro de l'API a changé de SENS (« j'ai le mien » devient
+  « fournissez-m'en un »). La mémoire de l'onglet passe en version 2 : rejouer une version 1 aurait ouvert le paiement
+  d'un numéro à qui avait dit le contraire. La table des zones du CSM perd les quatre boutons que la page ne porte plus
+  (son test exige que chaque zone soit dans le composant) ; le serveur accepte le sous-ensemble sans déploiement d'ordre.
+- **Reste** : l'essai réel de Julien ; les lots 3 et 4.
 
 - **Ce qui part** : sur « Connecter WhatsApp », « Pourquoi un moyen de paiement ? » ouvre une fenêtre : les trois
   catégories de Meta à leurs prix en France (marketing, utilitaire, authentification), la franchise de 1 000 réponses par

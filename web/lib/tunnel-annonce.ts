@@ -42,9 +42,6 @@ function avecLesCartes(q: ReturnType<typeof laQuestion>, t: Traduire, cartes: re
   return { ...q, precision: [q.precision, ...cartes.map((c) => carteEnLigne(t, c))].filter((l): l is string => l !== null && l !== '').join('\n') };
 }
 
-/** Les boutons de l'issue de l'API, après « Oui » à « un numéro que vous pourriez utiliser ? » : son propre numéro seul. */
-const ISSUE_API_SIENNE = ['choix-apporte', 'choix-coexistence'] as const;
-
 export function etapeAffichee(e: EtatQuestionsNumero, choix: ModeNumero | null, t: Traduire): EtapeAffichee {
   const r = reponsesDesQuestionsNumero(e);
   const deja = Object.fromEntries(Object.entries(r).filter((x): x is [string, string] => typeof x[1] === 'string'));
@@ -74,12 +71,15 @@ export function etapeAffichee(e: EtatQuestionsNumero, choix: ModeNumero | null, 
       if (e.fournir === null) {
         return etape('fournir', laQuestion(t, QUESTION_FOURNIR, [['fournir-oui', QUESTION_FOURNIR.oui], ['fournir-non', QUESTION_FOURNIR.non]]));
       }
-      return etape('fournir', null, e.fournir === 'oui' ? ['choix-fourni-application'] : ['fenetre-coexistence']);
+      // « Oui » ouvre le numéro fourni sous les questions (`choix:fourni_application`) : répondu sans issue ouverte (son
+      // choix refusé par le serveur), rien ne se clique ; « Non merci » garde l'application ici.
+      return etape('fournir', null, e.fournir === 'oui' ? [] : ['fenetre-coexistence']);
     case 'numero_api':
       if (e.numero === null) {
         return etape('numero_api', laQuestion(t, QUESTION_NUMERO, [['numero-oui', QUESTION_NUMERO.oui], ['numero-non', QUESTION_NUMERO.non]]));
       }
-      return etape('numero_api', null, e.numero === 'oui' ? ISSUE_API_SIENNE : ['choix-issue-fourni']);
+      // La réponse ouvre son issue sous les questions (`choix:fourni` ou `choix:apporte`, suivi du lot 1) : sans elle, rien.
+      return etape('numero_api', null, []);
   }
 }
 

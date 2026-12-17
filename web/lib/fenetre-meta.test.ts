@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { COEXISTENCE_BOUTON, COEXISTENCE_PHRASES, optionsFenetreMeta } from './fenetre-meta';
 import { PREREQUIS_META } from './partage/etapes-meta';
+import { GARDER_APPLICATION_COURT } from './questions-numero';
 import { LocaleFixe } from './i18n';
 import { ParcoursNumero } from '@/components/ParcoursNumero';
 import type { ApiConnexionNumero } from './api/connexion-numero';
@@ -43,12 +44,15 @@ function rendre(locale: 'fr' | 'en'): string {
 }
 
 describe('le parcours en coexistence', () => {
-  it('🔴 le choix déjà fait montre le bouton et ses deux phrases, et rien des autres choix', () => {
+  it('🔴 le choix déjà fait montre le bouton et où saisir son numéro, sans les phrases que Claude dit (Julien, 2026-12-17), et rien des autres choix', () => {
     const html = rendre('fr');
     const carte = html.slice(html.indexOf('data-testid="choix-coexistence-ouvert"'));
     expect(carte).not.toBe('');
     expect(carte).toContain(COEXISTENCE_BOUTON.fr);
-    for (const p of COEXISTENCE_PHRASES) expect(carte).toContain(p.fr);
+    expect(carte).toContain(GARDER_APPLICATION_COURT.numero.fr.replace(/'/g, '&#x27;'));
+    // Le lien de Claude ne dit pas si un compte existe : pas la ligne du compte à créer en chemin.
+    expect(carte).not.toContain(GARDER_APPLICATION_COURT.sansCompte.fr);
+    for (const p of COEXISTENCE_PHRASES) expect(carte).not.toContain(p.fr);
     expect(html).not.toContain('data-testid="choix-fourni"');
     expect(html).not.toContain('data-testid="choix-apporte-ouvert"');
     // Le prérequis du numéro n'est pas dit : le numéro de l'application est déjà choisi.
@@ -58,7 +62,7 @@ describe('le parcours en coexistence', () => {
   it('les mêmes, en anglais', () => {
     const html = rendre('en');
     expect(html).toContain(COEXISTENCE_BOUTON.en);
-    for (const p of COEXISTENCE_PHRASES) expect(html).toContain(p.en.replace(/'/g, '&#x27;'));
+    expect(html).toContain(GARDER_APPLICATION_COURT.numero.en);
   });
 
   it('🔴 le troisième prérequis de Meta cite ce bouton sous son nom exact', () => {

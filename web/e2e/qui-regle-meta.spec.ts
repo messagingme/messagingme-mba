@@ -394,7 +394,7 @@ test.describe('Connecter WhatsApp : « Qui paie vos messages à Meta ? »', () =
     await expect(page.getByTestId('question-compte')).toHaveCount(0);
   });
 
-  test('🔴 garder l’application, c’est payer Meta avec sa carte : la carte du guide le dit', async ({ page }) => {
+  test('🔴 garder l’application après la carte : deux lignes, sans la note du moyen de paiement (Julien, 2026-12-17)', async ({ page }) => {
     await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
     await simuler(page);
     await page.goto('/connecter-whatsapp');
@@ -402,7 +402,10 @@ test.describe('Connecter WhatsApp : « Qui paie vos messages à Meta ? »', () =
     await page.getByTestId('question-compte-non').click();
     await page.getByTestId('question-application-oui').click();
     await page.getByTestId('question-meme-numero-oui').click();
-    await expect(page.getByTestId('note-carte-application')).toHaveText('Vous payez Meta avec votre carte : la ligne de crédit n’est pas possible avec l’application.');
+    // On y vient en ayant choisi la carte : la note qui le redisait est partie avec le blabla.
+    await expect(page.getByTestId('note-carte-application')).toHaveCount(0);
+    await expect(page.getByTestId('coexistence-sans-compte')).toBeVisible();
+    await expect(page.getByTestId('coexistence-numero')).toBeVisible();
   });
 });
 

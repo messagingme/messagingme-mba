@@ -145,7 +145,7 @@ describe('le tunnel du numéro WhatsApp', () => {
       for (const x of questions) expect(`${x.texte} ${x.precision ?? ''}`, `${langue} ${x.id}`).not.toMatch(/coexist/i);
       // 🔴 Un numéro à soi : le sien seul, en numéro API, sans proposer d'en fournir un (Julien, 2026-11-17, lot 4) ;
       // aucun : un numéro de chez nous, relié par la fenêtre de Meta.
-      expect(q('numero').reponses.map((r) => r.vers), langue).toEqual(['api-mien', 'fourni']);
+      expect(q('numero').reponses.map((r) => r.vers), langue).toEqual(['fourni', 'api-mien']);
       const mien = TEXTES_TUNNEL[langue].issues.find((x) => x.id === 'api-mien')!;
       expect([...mien.textes, ...Object.values(mien.numero ?? {})].join(' '), langue).not.toMatch(/fourni|provide/i);
       expect(TEXTES_TUNNEL[langue].issues.map((x) => x.id), langue).not.toContain('telecharger');

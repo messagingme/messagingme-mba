@@ -36,10 +36,12 @@ describe('le tunnel gardé dans l’onglet (2026-12-17)', () => {
   it('une version inconnue, un champ illisible ou un JSON cassé valent null', () => {
     const s = stockage();
     vi.stubGlobal('sessionStorage', s);
-    const bon = { v: 1, carte: true, ligne: null, reponses: [], choix: null };
+    const bon = { v: 2, carte: true, ligne: null, reponses: [], choix: null };
     s.setItem('mba.tunnel-numero.t1', JSON.stringify(bon));
     expect(lireTunnel('t1')).not.toBeNull();
-    for (const casse of [{ ...bon, v: 2 }, { ...bon, carte: 'oui' }, { ...bon, ligne: 'leur' }, { ...bon, choix: 'inconnu' }, { ...bon, reponses: 'non' }]) {
+    // 🔴 La version 1 aussi : son « Oui » au numéro de l'API voulait dire « j'ai le mien », il veut dire « fournissez-m'en
+    // un » depuis le 2026-12-17 ; la rejouer ferait payer un numéro à qui avait dit le contraire.
+    for (const casse of [{ ...bon, v: 1 }, { ...bon, v: 3 }, { ...bon, carte: 'oui' }, { ...bon, ligne: 'leur' }, { ...bon, choix: 'inconnu' }, { ...bon, reponses: 'non' }]) {
       s.setItem('mba.tunnel-numero.t1', JSON.stringify(casse));
       expect(lireTunnel('t1'), JSON.stringify(casse)).toBeNull();
     }
@@ -51,7 +53,7 @@ describe('le tunnel gardé dans l’onglet (2026-12-17)', () => {
     const s = stockage();
     vi.stubGlobal('sessionStorage', s);
     s.setItem('mba.tunnel-numero.t1', JSON.stringify({
-      v: 1, carte: null, ligne: null, choix: null,
+      v: 2, carte: null, ligne: null, choix: null,
       reponses: [{ question: 'compte', reponse: 'non' }, { question: 'numero_application', reponse: 'oui' }, 3],
     }));
     expect(lireTunnel('t1')?.reponses).toEqual([{ question: 'compte', reponse: 'non' }]);

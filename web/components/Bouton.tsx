@@ -22,7 +22,7 @@ import type { ComponentPropsWithRef } from 'react';
  * toujours `disabled` qui décide.
  */
 export type VarianteBouton = 'principal' | 'secondaire' | 'discret' | 'choix';
-export type TailleBouton = 'normale' | 'petite';
+export type TailleBouton = 'normale' | 'petite' | 'grande';
 
 // `bouton` n'est pas une classe Tailwind : c'est la marque que `globals.css` lit pour ne pas ajouter son retour
 // de clic générique (une opacité) à celui du composant (sa couleur de fond qui fonce).
@@ -48,6 +48,8 @@ const VARIANTES: Record<VarianteBouton, string> = {
 const TAILLES: Record<TailleBouton, string> = {
   normale: 'px-4 py-2 text-sm',
   petite: 'px-3 py-1.5 text-xs',
+  // Le geste d'une étape entière, qu'on ne doit pas chercher (la fenêtre de Meta qui garde l'application, 2026-12-17).
+  grande: 'px-6 py-3 text-base',
 };
 
 const EN_COURS = 'cursor-progress disabled:cursor-progress';
