@@ -87,6 +87,7 @@ export const NOMS_ICONES = [
   'googleplay',
   'boutique',
   'montrer',
+  'designer',
 ] as const;
 
 export type NomIcone = (typeof NOMS_ICONES)[number];

@@ -15,8 +15,10 @@ import { repriseDuNumeroFourni } from '@/lib/lien-numero';
 import { ETAPES_NUMERO_FOURNI, SI_SEUL_TEXT_MESSAGE } from '@/lib/partage/etapes-numero-fourni';
 import { PREREQUIS_META } from '@/lib/partage/etapes-meta';
 import { ETAPES_COMPTE_FOURNI } from '@/lib/partage/etapes-application';
-import { AIDE_COMPTE_META_BUSINESS, AIDE_GARDER_APPLICATION, AIDE_NUMERO_FOURNI } from '@/lib/partage/aide-connexion';
+import { AIDE_GARDER_APPLICATION, AIDE_NUMERO_FOURNI } from '@/lib/partage/aide-connexion';
 import { CarteDeChoix } from '@/components/CarteDeChoix';
+import { FenetreCompteMeta, FenetreNomAffiche } from '@/components/FenetresExplication';
+import { IphoneWhatsAppBusiness } from '@/components/MaquettesTelephone';
 import {
   prixDuNumero, type DestinationNumeroFourni, type FiliereNumero, type ModeNumero,
 } from '@/lib/partage/parcours-numero';
@@ -29,7 +31,7 @@ import { QrApplication } from '@/components/QrApplication';
 import { TESTID_TUNNEL } from '@/lib/partage/tunnel-csm';
 import { annoncerEtape, etapeAffichee } from '@/lib/tunnel-annonce';
 import {
-  BULLE_WHATSAPP_BUSINESS, CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, ETAPES_A_VENIR, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, LOGO_WHATSAPP_BUSINESS, PRIX_NUMERO_FOURNI,
+  BULLE_WHATSAPP_BUSINESS, CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, NOM_AFFICHE, NUMERO_VU, ETAPES_A_VENIR, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, LOGO_WHATSAPP_BUSINESS, PRIX_NUMERO_FOURNI,
   MAGASINS_APPLICATION, META_BUSINESS_URL, NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, QUESTION_APPLICATION,
   QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO, QUESTION_NUMERO, SUITE_FOURNI_APPLICATION,
   WHATSAPP_ORDINAIRE,
@@ -137,6 +139,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const [essaiPro, setEssaiPro] = useState(false);
   /** Filière application, numéro fourni : le QR code s'affiche une fois le compte créé dans l'application. */
   const [qrDemande, setQrDemande] = useState(false);
+  /** « Qu'est-ce qu'un compte Meta Business ? » ouverte (lot 2, 2026-12-17). */
+  const [fenetreCompte, setFenetreCompte] = useState(false);
   /**
    * Le questionnaire est un seul état valide. Le réducteur possède l'ordre des questions et retire toute ancienne
    * descendance quand une réponse parente change ; le rendu ne remet plus sept états indépendants à zéro.
@@ -520,6 +524,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
         // avec son choix (donc jamais sur la filière application). Comme sur la vitrine (Julien, 2026-10-30 : « on garde
         // le carré sélectionné et on passe à la question suivante plus bas »), une question répondue reste affichée, sa
         // réponse en évidence, et une autre réponse change la suite.
+        <>
+        {fenetreCompte && <FenetreCompteMeta onClose={() => setFenetreCompte(false)} />}
         <div ref={arbre} className="mt-6 space-y-3">
           <Question
             testid={TESTID_TUNNEL.question('compte')}
@@ -528,10 +534,10 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
             choisie={compte}
             reponses={(['oui', 'non', 'nsp'] as const).map((r) => ({ cle: r, libelle: QUESTION_COMPTE[r], choisir: () => repondre({ question: 'compte', reponse: r }) }))}
             aCote={(
-              // À côté des réponses (Julien, 2026-12-17) : ce qu'est un compte Meta Business, la fiche (une fenêtre au lot 2).
-              <a data-testid="compte-meta-quoi" href={t(AIDE_COMPTE_META_BUSINESS.fr, AIDE_COMPTE_META_BUSINESS.en)} target="_blank" rel="noopener noreferrer" className="ml-1 text-sm font-semibold text-ink-900 underline">
+              // À côté des réponses (Julien, 2026-12-17) : ce qu'est un compte Meta Business, dans sa fenêtre (lot 2).
+              <button type="button" data-testid="compte-meta-quoi" onClick={() => setFenetreCompte(true)} className="ml-1 text-sm font-semibold text-ink-900 underline">
                 {t('Qu’est-ce qu’un compte Meta Business ?', 'What is a Meta Business account?')}
-              </a>
+              </button>
             )}
           />
           {compte === 'non' && <p data-testid="note-compte" className="text-sm text-ink-700">{t(QUESTION_COMPTE.noteNon.fr, QUESTION_COMPTE.noteNon.en)}</p>}
@@ -546,6 +552,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
             <>
               <Question
                 testid={TESTID_TUNNEL.question('application')}
+                illustration={<IphoneWhatsAppBusiness />}
                 texte={QUESTION_APPLICATION.texte}
                 precision={QUESTION_APPLICATION.precision}
                 choisie={appli}
@@ -580,6 +587,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
             </>
           )}
         </div>
+        </>
       ) : choix === 'coexistence' ? (
         carteCoexistence(boutonRetour, true)
       ) : choix === 'apporte' && application ? (
@@ -808,6 +816,12 @@ function Bulle({ declencheur, testid, children, auDessus = false }: { declencheu
 }
 
 /**
+ * Les puces qui disent ce que le client voit (son numéro, ou le nom de l'entreprise) : elles ouvrent la fenêtre « Ce que
+ * vos clients voient » (lot 2, 2026-12-17), deux téléphones côte à côte.
+ */
+const PUCES_DU_NOM: readonly string[] = [NOM_AFFICHE.fr, NUMERO_VU.fr];
+
+/**
  * « Comment voulez-vous utiliser WhatsApp ? » (Julien, 2026-11-17, lot 4) : deux cartes à puces depuis le 2026-12-17
  * (`CarteDeChoix`), la réponse sous chaque carte, comme les cartes de la vitrine. `second` : la carte de l'application dit
  * « un 2e compte », deux au plus. La carte de l'application mène à la fiche de l'application gardée.
@@ -818,6 +832,7 @@ function QuestionDeploiement({ variante, choisie, choisir }: {
   choisir(r: 'application' | 'api'): void;
 }) {
   const t = useT();
+  const [nomOuvert, setNomOuvert] = useState(false);
   const cartes = [
     { cle: 'application' as const, carte: variante === 'second' ? DEPLOIEMENT_SECOND : QUESTION_DEPLOIEMENT.application, enSavoirPlus: t(AIDE_GARDER_APPLICATION.fr, AIDE_GARDER_APPLICATION.en) },
     { cle: 'api' as const, carte: QUESTION_DEPLOIEMENT.api, enSavoirPlus: undefined },
@@ -836,9 +851,12 @@ function QuestionDeploiement({ variante, choisie, choisir }: {
             testid={`deploiement-${c.cle}`}
             testidReponse={TESTID_TUNNEL.reponse('deploiement', c.cle)}
             enSavoirPlus={c.enSavoirPlus}
+            voirSur={PUCES_DU_NOM}
+            surVoir={() => setNomOuvert(true)}
           />
         ))}
       </div>
+      {nomOuvert && <FenetreNomAffiche onClose={() => setNomOuvert(false)} />}
     </div>
   );
 }
@@ -849,6 +867,7 @@ function QuestionDeploiement({ variante, choisie, choisir }: {
  */
 function QuestionMemeNumero({ choisie, choisir }: { choisie: 'oui' | 'non' | null; choisir(r: 'oui' | 'non'): void }) {
   const t = useT();
+  const [nomOuvert, setNomOuvert] = useState(false);
   return (
     <div data-testid={TESTID_TUNNEL.question('meme-numero')} className="rounded-carte border border-ink-200 bg-white p-5">
       <div className="text-base font-semibold text-ink-900">{t(QUESTION_MEME_NUMERO.texte.fr, QUESTION_MEME_NUMERO.texte.en)}</div>
@@ -863,9 +882,12 @@ function QuestionMemeNumero({ choisie, choisir }: { choisie: 'oui' | 'non' | nul
             testid={`meme-numero-${r}`}
             testidReponse={TESTID_TUNNEL.reponse('meme-numero', r)}
             enSavoirPlus={r === 'oui' ? t(AIDE_GARDER_APPLICATION.fr, AIDE_GARDER_APPLICATION.en) : undefined}
+            voirSur={PUCES_DU_NOM}
+            surVoir={() => setNomOuvert(true)}
           />
         ))}
       </div>
+      {nomOuvert && <FenetreNomAffiche onClose={() => setNomOuvert(false)} />}
     </div>
   );
 }
@@ -875,7 +897,7 @@ function QuestionMemeNumero({ choisie, choisir }: { choisie: 'oui' | 'non' | nul
  * (`aria-pressed`) et les autres estompées mais cliquables, pour changer de chemin. `bulle` : un terme du titre qui ouvre
  * une bulle (« WhatsApp Business », lot 4 du 2026-11-17).
  */
-function Question({ testid, texte, precision, choisie, reponses, bulle, aCote }: {
+function Question({ testid, texte, precision, choisie, reponses, bulle, aCote, illustration }: {
   testid: string;
   texte: Texte;
   precision: Texte;
@@ -884,13 +906,16 @@ function Question({ testid, texte, precision, choisie, reponses, bulle, aCote }:
   bulle?: { terme: Texte; testid: string; contenu: ReactNode };
   /** Posé dans la rangée des réponses, après elles : une explication à un clic (le compte Meta Business, 2026-12-17). */
   aCote?: ReactNode;
+  /** Un visuel à droite de la question sur l'ordinateur, dessous au téléphone (l'iPhone de WhatsApp Business, lot 2). */
+  illustration?: ReactNode;
 }) {
   const t = useT();
   const titre = t(texte.fr, texte.en);
   const terme = bulle ? t(bulle.terme.fr, bulle.terme.en) : '';
   const rang = bulle ? titre.indexOf(terme) : -1;
   return (
-    <div data-testid={testid} className="rounded-carte border border-ink-200 bg-white p-5">
+    <div data-testid={testid} className={`rounded-carte border border-ink-200 bg-white p-5 ${illustration ? 'sm:flex sm:items-start sm:justify-between sm:gap-6' : ''}`}>
+      <div className="min-w-0 flex-1">
       <div className="text-base font-semibold text-ink-900">
         {bulle && rang >= 0 ? (
           <>
@@ -917,6 +942,8 @@ function Question({ testid, texte, precision, choisie, reponses, bulle, aCote }:
         ))}
         {aCote}
       </div>
+      </div>
+      {illustration && <div className="mt-4 flex justify-center sm:mt-0">{illustration}</div>}
     </div>
   );
 }

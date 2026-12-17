@@ -1,5 +1,7 @@
 import { test, expect, type Page } from './aide/test';
 import { mockAccueil } from './support/accueil';
+import { GRILLE_META_FRANCE } from '../lib/partage/grille-meta-france';
+import { dateDeLaGrille, prixEnEuros } from '../lib/grille-meta';
 
 /**
  * « QUI PAIE VOS MESSAGES À META ? » (révision du Crédit WhatsApp du 2026-11-04, lot B) : les deux cartes de Connecter
@@ -91,8 +93,13 @@ test.describe('Connecter WhatsApp : « Qui paie vos messages à Meta ? »', () =
     await expect(page.getByTestId('carte-meta-choisir')).toHaveText('Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business');
     await expect(carteMeta).toContainText('Vous le poserez après la connexion, avant vos premiers modèles.');
     await expect(carteMeta).not.toContainText('Je mettrai un moyen de paiement');
-    await expect(carteMeta.getByRole('link', { name: 'Pourquoi un moyen de paiement ?' })).toHaveAttribute('href', /\/aide\/payer-meta-poser-votre-carte\/$/);
-    await expect(carteMeta.getByRole('link', { name: 'Qu’est-ce qu’un compte Meta Business ?' })).toHaveAttribute('href', /\/aide\/ce-qu-il-faut-chez-meta\/$/);
+    // Depuis le lot 2 (2026-12-17), chacun ouvre sa fenêtre, qui garde le lien de sa fiche.
+    await carteMeta.getByRole('button', { name: 'Pourquoi un moyen de paiement ?' }).click();
+    await expect(page.getByTestId('fenetre-paiement').getByRole('link')).toHaveAttribute('href', /\/aide\/payer-meta-poser-votre-carte\/$/);
+    await page.keyboard.press('Escape');
+    await carteMeta.getByRole('button', { name: 'Qu’est-ce qu’un compte Meta Business ?' }).click();
+    await expect(page.getByTestId('fenetre-compte-meta').getByRole('link')).toHaveAttribute('href', /\/aide\/ce-qu-il-faut-chez-meta\/$/);
+    await page.keyboard.press('Escape');
     await page.getByTestId('carte-meta-choisir').click();
     await expect(page.getByTestId('carte-meta-choisir')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('qui-regle-meta')).toHaveAttribute('data-statut', 'fait');
@@ -115,7 +122,7 @@ test.describe('Connecter WhatsApp : « Qui paie vos messages à Meta ? »', () =
     const rangee = page.getByTestId('rangee-meta');
     const bouton = rangee.getByTestId('carte-meta-choisir');
     const infos = rangee.getByTestId('carte-meta');
-    await expect(infos.getByTestId('carte-meta-liens').getByRole('link')).toHaveCount(2);
+    await expect(infos.getByTestId('carte-meta-liens').getByRole('button')).toHaveCount(2);
     const [b, i] = [await bouton.boundingBox(), await infos.boundingBox()];
     expect(b !== null && i !== null && b.x + b.width <= i.x).toBe(true);
     // Au téléphone : le bouton d'abord, son long titre passe à la ligne sans déborder.
@@ -406,6 +413,34 @@ test.describe('Connecter WhatsApp : « Qui paie vos messages à Meta ? »', () =
  */
 const SDK_QUI_RETIENT = 'window.FB={init:function(){},login:function(cb,o){window.__optionsFb=o;setTimeout(function(){cb({authResponse:{code:"code-e2e"}})},10)}};';
 const CONNECTE = { connected: true, wabaId: 'w-e2e', phoneNumberId: 'pn-e2e', displayPhoneNumber: '+33 6 00 00 00 00' };
+
+test('🔴 « Pourquoi un moyen de paiement ? » : les trois catégories aux prix de la grille, les 1 000 réponses, sa date (lot 2)', async ({ page }) => {
+  await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+  await simuler(page, { etats: [{ etat: 'a_prendre', enVente: true }] });
+  await page.goto('/connecter-whatsapp');
+  await page.getByTestId('carte-meta-liens').getByRole('button', { name: 'Pourquoi un moyen de paiement ?' }).click();
+  const f = page.getByTestId('fenetre-paiement');
+  const p = GRILLE_META_FRANCE.prix;
+  // Les prix de la copie de la grille, jamais écrits à la main.
+  await expect(f.getByTestId('fenetre-paiement-marketing')).toContainText(prixEnEuros(p.marketing, 'fr'));
+  await expect(f.getByTestId('fenetre-paiement-utility')).toContainText(prixEnEuros(p.utility, 'fr'));
+  await expect(f.getByTestId('fenetre-paiement-authentication')).toContainText(prixEnEuros(p.authentication, 'fr'));
+  await expect(f.getByTestId('fenetre-paiement-franchise')).toHaveText(`1 000 réponses gratuites par mois et par numéro, puis ${prixEnEuros(p.service, 'fr')} la réponse`);
+  await expect(f.getByTestId('fenetre-paiement-date')).toHaveText(`Tarifs de Meta en France au ${dateDeLaGrille(GRILLE_META_FRANCE.enVigueurLe, 'fr')}.`);
+  await expect(f.getByTestId('fenetre-paiement-ligne')).toBeVisible();
+  await expect(f.getByRole('link', { name: 'Poser votre carte, pas à pas' })).toHaveAttribute('href', /\/aide\/payer-meta-poser-votre-carte\/$/);
+  await page.keyboard.press('Escape');
+  await expect(f).toHaveCount(0);
+});
+
+test('« Pourquoi un moyen de paiement ? » hors vente : la ligne de crédit n’y est pas proposée (relecture du lot 2)', async ({ page }) => {
+  await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+  await simuler(page, { etats: [{ etat: 'a_prendre', enVente: false }] });
+  await page.goto('/connecter-whatsapp');
+  await page.getByTestId('carte-meta-liens').getByRole('button', { name: 'Pourquoi un moyen de paiement ?' }).click();
+  await expect(page.getByTestId('fenetre-paiement-franchise')).toBeVisible();
+  await expect(page.getByTestId('fenetre-paiement-ligne')).toHaveCount(0);
+});
 
 test('🔴 la carte gardée dans l’onglet ne survit pas au paiement de l’option : au retour de Stripe, le fil de la ligne (relecture du lot 1, 2026-12-17)', async ({ page }) => {
   await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });

@@ -1,7 +1,7 @@
 ---
 ecran: accueil
 source_section: Accueil (1re entrée du menu)
-source_empreinte: 876d38
+source_empreinte: 64df35
 ---
 # Renouveler la connexion Meta, ou déconnecter le numéro
 

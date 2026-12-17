@@ -6,6 +6,28 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-17 : le tunnel du numéro accompagné, lot 2 (les fenêtres d'explication et l'iPhone)
+
+- **Ce qui part** : sur « Connecter WhatsApp », « Pourquoi un moyen de paiement ? » ouvre une fenêtre : les trois
+  catégories de Meta à leurs prix en France (marketing, utilitaire, authentification), la franchise de 1 000 réponses par
+  mois et par numéro puis le prix du service, la date de la grille, et la ligne de crédit là où elle se prend.
+  « Qu'est-ce qu'un compte Meta Business ? » montre la capture de Julien (l'accueil de Meta Business Suite, recadré sans
+  la liste « To-do »), le nom du compte entouré, le menu fléché. « Voir », dans les puces du nom, ouvre deux téléphones
+  (« +33 6 39 98 12 34 » avec l'application, « Boulangerie Martin » par l'API). Un iPhone dessiné se pose à côté de
+  « Utilisez-vous l'application WhatsApp Business ? » (dessous au téléphone) : WA Business entourée d'un anneau qui
+  pulse, WhatsApp barrée. Plan : `docs/superpowers/plans/2026-12-17-tunnel-numero-lot-2.md`.
+- **Comment** : les prix viennent d'une copie de la grille de la vitrine (`web/lib/partage/grille-meta-france.ts`), que
+  `npm run vitrine:grille` écrit avec elle et qu'un test tient égale ; les dessins vivent dans un seul fichier de
+  maquettes (`web/components/MaquettesTelephone.tsx`), déclaré dans le test des icônes.
+- **La relecture** (un relecteur indépendant) : aucun rouge. Corrigés dans le lot : la date de la grille écrite en dur
+  dans un e2e (rouge au prochain trimestre), les fenêtres rendues dans le bloc que le CSM lit, la ligne de crédit dite en
+  Entreprise et hors vente, un voile qui laissait 12 px d'écran cliquable, deux copies (le glyphe de WhatsApp, le logo).
+- **Les preuves** : les quatre e2e du lot vus rouges sur la console du lot 1, verts sur la sienne ; console 1 507 tests,
+  lint et typage verts ; tests ciblés racine 1 804.
+- **Reste** : l'essai réel de Julien ; les lots 3 (la fenêtre de Meta accompagnée) et 4 (l'aide pendant la connexion) ;
+  le suivi du lot 1 demandé le même jour (la question du numéro fourni sur l'API, l'avertissement d'une ligne, le bloc
+  « garder l'application » réduit, l'historique des réponses qui reste à l'écran).
+
 ## 2026-12-17 : le tunnel du numéro accompagné, lot 1 (Free, l'arbre, les cartes, la mémoire de l'onglet)
 
 - **Ce qui part** : sur « Connecter WhatsApp », la formule Free ne voit plus l'étape du paiement (Free n'a que la carte

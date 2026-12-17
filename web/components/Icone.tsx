@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  AddressBookIcon, AppleLogoIcon, ArrowBendDownRightIcon, ArrowUpRightIcon, CardsThreeIcon, GpsFixIcon, ListBulletsIcon, ArrowBendUpLeftIcon, BookOpenIcon, BuildingsIcon, CalendarBlankIcon, CaretDownIcon,
+  AddressBookIcon, AppleLogoIcon, ArrowBendDownRightIcon, ArrowLeftIcon, ArrowUpRightIcon, CardsThreeIcon, GpsFixIcon, ListBulletsIcon, ArrowBendUpLeftIcon, BookOpenIcon, BuildingsIcon, CalendarBlankIcon, CaretDownIcon,
   CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatCircleDotsIcon, ChatCircleIcon, CheckCircleIcon,
   ClipboardTextIcon, CodeIcon, CopyIcon, CursorClickIcon, DeviceMobileIcon, EnvelopeSimpleIcon, EyeIcon, FileArrowUpIcon, FlagIcon,
   FileTextIcon, FlowArrowIcon, FunctionIcon, GearIcon, GitBranchIcon, GooglePlayLogoIcon, HeadsetIcon, HourglassMediumIcon, HouseIcon,
@@ -129,6 +129,8 @@ const ICONES = {
   boutique: StorefrontIcon,
   // La phrase du CSM qui montre un endroit de l'écran (essai 372 : soulignée, elle se lisait comme un lien d'action).
   montrer: ArrowUpRightIcon,
+  // La flèche posée sur une capture, qui désigne un endroit de l'écran (le menu d'un compte Meta Business, 2026-12-17).
+  designer: ArrowLeftIcon,
 } satisfies Record<NomIcone, Icon>;
 
 export type { NomIcone };

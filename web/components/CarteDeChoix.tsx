@@ -14,7 +14,7 @@ import type { CarteChoix } from '@/lib/questions-numero';
  * `choisie` : `null` tant qu'aucune carte de la question n'est choisie ; sinon, la carte choisie est encadrée et les
  * autres passent en retrait, toujours cliquables pour changer de chemin (règle du tunnel, 2026-11-17).
  */
-export function CarteDeChoix({ carte, choisie, choisir, testid, testidReponse, enSavoirPlus }: {
+export function CarteDeChoix({ carte, choisie, choisir, testid, testidReponse, enSavoirPlus, voirSur, surVoir }: {
   carte: CarteChoix;
   choisie: boolean | null;
   choisir(): void;
@@ -24,8 +24,17 @@ export function CarteDeChoix({ carte, choisie, choisir, testid, testidReponse, e
   testidReponse: string;
   /** L'adresse de la fiche qui détaille, ouverte dans un nouvel onglet. */
   enSavoirPlus?: string;
+  /** Les puces (leur texte français) qui portent un lien « Voir » vers une fenêtre (le nom affiché, lot 2, 2026-12-17). */
+  voirSur?: readonly string[];
+  surVoir?: () => void;
 }) {
   const t = useT();
+  const voir = (fr: string) => (surVoir && voirSur?.includes(fr) ? (
+    <>
+      {' '}
+      <button type="button" onClick={surVoir} className="font-semibold text-ink-900 underline">{t('Voir', 'See')}</button>
+    </>
+  ) : null);
   return (
     <div
       data-testid={testid}
@@ -37,13 +46,13 @@ export function CarteDeChoix({ carte, choisie, choisir, testid, testidReponse, e
           {carte.plus.map((p) => (
             <li key={p.fr} className="flex gap-2 text-ink-700">
               <Icone nom="valide" taille="ligne" className="mt-0.5 shrink-0 text-succes" titre={t('Oui', 'Yes')} />
-              <span>{t(p.fr, p.en)}</span>
+              <span>{t(p.fr, p.en)}{voir(p.fr)}</span>
             </li>
           ))}
           {carte.moins.map((m) => (
             <li key={m.fr} className="flex gap-2 text-ink-500">
               <Icone nom="refuse" taille="ligne" className="mt-0.5 shrink-0 text-ink-500" titre={t('Non', 'No')} />
-              <span>{t(m.fr, m.en)}</span>
+              <span>{t(m.fr, m.en)}{voir(m.fr)}</span>
             </li>
           ))}
         </ul>

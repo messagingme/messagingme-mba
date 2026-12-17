@@ -7358,7 +7358,13 @@ payées, une vivante par espace), et sur `tenants` la commission des messages d'
   ignorée), la page les efface une fois le numéro connecté, et ce que le serveur reprend (le retour de Stripe, un numéro
   attribué) se lit après elles et l'emporte. L'arbre lui-même (`repondreAuxQuestionsNumero`) : chaque réponse au compte
   Meta Business mène à l'application (2026-12-17), « Oui » à l'application à « Voulez-vous utiliser ce numéro-là ? » ;
-  ses réponses sont des boutons `choix` (`web/components/Bouton.tsx`), celles des cartes à puces des `CarteDeChoix`. L'encadré « Avant de commencer,
+  ses réponses sont des boutons `choix` (`web/components/Bouton.tsx`), celles des cartes à puces des `CarteDeChoix`.
+  Les explications du lot 2 (2026-12-17) sont des fenêtres de la modale unique (`web/components/FenetresExplication.tsx` :
+  le paiement, le compte Meta Business, le nom affiché), leurs textes dans `questions-numero.ts` (`FENETRE_*`) ; les
+  téléphones dessinés (l'iPhone, la liste des conversations) vivent dans `web/components/MaquettesTelephone.tsx`, seul
+  fichier du tunnel permis à porter des `<svg>` (`tests/web-icones.test.ts`). Les prix de la fenêtre du paiement sont
+  ceux de la France dans `web/lib/partage/grille-meta-france.ts`, que `npm run vitrine:grille` écrit avec la grille de la
+  vitrine (`tests/grille-meta-console.test.ts` les tient égales) ; jamais un prix écrit à la main. L'encadré « Avant de commencer,
   chez Meta » (`EncadreChezMeta`) n'est pas dans ce tunnel (`choixInitial` nul) : ses questions le disent une à une ;
   il reste sur `/brancher` et sur la voie de la ligne. Elle cède la place quand une ligne est payée ou posée. 🔴 « Crédit WhatsApp » reste grisée « sur demande » tant que l'option n'est
   pas en vente, dans TOUS les états, essai compris : jamais « Prendre l'option » pour une option qui ne se prend pas en

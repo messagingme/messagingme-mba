@@ -58,6 +58,8 @@ describe('Les icônes de la console', () => {
       'components/ConversationAnalysisCard.tsx', 'components/analytics/PerformanceCourbe.tsx', 'components/analytics/CourbeRoi.tsx',
       // Maquettes de ce que le destinataire verra.
       'components/WhatsAppPreview.tsx', 'components/PubApercu.tsx',
+      // Les téléphones du tunnel du numéro : l'iPhone de WhatsApp Business et la liste des conversations (lot 2, 2026-12-17).
+      'components/MaquettesTelephone.tsx',
       // La flèche que le CSM tire d'une phrase du panneau vers une zone de l'écran : un tracé calculé, pas une icône.
       'components/FlecheRepere.tsx',
     ]);

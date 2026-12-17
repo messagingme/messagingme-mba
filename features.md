@@ -3064,7 +3064,11 @@ scénario, comment importer des contacts.
   (2026-12-17 : avec un compte, beaucoup veulent garder leur application, et « Oui » ne leur montrait que l'API), dont le
   titre ouvre une bulle sur « WhatsApp Business » (2026-11-17 : le logo de l'application, ce qu'elle est, ses deux
   magasins). Les réponses ont l'air de boutons avant d'être choisies : un bord de la couleur de la marque, le texte en
-  gras (2026-12-17).
+  gras (2026-12-17). Depuis le lot 2 (2026-12-17), « Qu'est-ce qu'un compte Meta Business ? » ouvre sa fenêtre (la
+  capture d'un vrai compte), et un iPhone dessiné se pose à côté de « Utilisez-vous l'application WhatsApp Business ? »
+  (dessous au téléphone) : l'icône WA Business entourée d'un anneau qui pulse, WhatsApp barrée d'une croix rouge. Dans les
+  puces du nom (le numéro vu, le nom affiché), « Voir » ouvre « Ce que vos clients voient » : deux téléphones, le numéro avec l'application, le nom de
+  l'entreprise par l'API.
   L'offre, la première question de la vitrine, est celle de l'espace. Comme sur la vitrine (2026-10-31), une question
   répondue reste affichée, la réponse choisie en évidence et les autres estompées, la suite s'affiche dessous, et
   cliquer une autre réponse change de chemin ; chaque nouvelle question vient à l'écran d'elle-même (2026-11-17), sans
@@ -3312,7 +3316,10 @@ scénario, comment importer des contacts.
   sait pas sur quoi cliquer »). « Je mettrai un moyen de paiement
   (Visa / Mastercard) sur mon compte Meta Business » (2026-11-10, au futur depuis le 2026-12-17) : le numéro se
   connecte, et Meta facture les modèles sur ce moyen de paiement, posé après la connexion, avant les premiers modèles
-  (deux liens : pourquoi un moyen de paiement, ce qu'est un compte Meta Business). En Free, pas de question (2026-12-17) :
+  (deux liens : pourquoi un moyen de paiement, ce qu'est un compte Meta Business ; depuis le lot 2 du 2026-12-17, chacun
+  ouvre sa fenêtre : les trois catégories de Meta à leurs prix de la grille, avec sa date, et les 1 000 réponses
+  gratuites par mois et par numéro ; la capture d'un vrai compte Meta Business, son nom entouré, son menu fléché). En
+  Free, pas de question (2026-12-17) :
   l'étape 1, la formule, porte « Changer de formule », et le numéro vient en étape 2. Une fois le numéro connecté sans
   ligne de crédit, l'écran dit « Ce qu'il vous reste à faire pour envoyer des messages via l'API : mettre un moyen de
   paiement », un bouton « Mettre un moyen de paiement » qui ouvre le Gestionnaire WhatsApp de Meta, le chemin chez Meta en

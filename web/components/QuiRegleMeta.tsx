@@ -3,6 +3,7 @@
 import { ValidationConnexion, VALIDATION_BOUTON } from '@/components/ValidationConnexion';
 import { AideErreurMeta } from '@/components/AideErreurMeta';
 import { ContactPerdu } from '@/components/ContactPerdu';
+import { FenetreCompteMeta, FenetrePaiement } from '@/components/FenetresExplication';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Bouton, classesBouton } from '@/components/Bouton';
@@ -163,6 +164,8 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
    */
   const gardeIci = lieu === 'connecter' && !connecte;
   const [carte, setCarte] = useState<boolean | null>(() => (gardeIci ? lireTunnel(tenantId)?.carte ?? null : null));
+  /** La fenêtre d'explication ouverte d'un des deux liens de la carte (lot 2, 2026-12-17). */
+  const [fenetreAide, setFenetreAide] = useState<'paiement' | 'compte' | null>(null);
   const [geste, setGeste] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   /** La réponse à « Votre numéro, ou le nôtre ? » (lot 3v), la fenêtre du partenaire ouverte. */
@@ -414,12 +417,13 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
       {fenetrePartenaire && (
         <p className="mt-2 text-sm text-alerte-700" data-testid="carte-meta-avertissement-ligne">{t(AVERTISSEMENT_CARTE.fr, AVERTISSEMENT_CARTE.en)}</p>
       )}
-      {/* Ses deux liens (lot 3a) : pourquoi un moyen de paiement, et ce qu'est un compte Meta Business. */}
+      {/* Ses deux liens (lot 3a) : pourquoi un moyen de paiement, et ce qu'est un compte Meta Business. Depuis le lot 2
+          (2026-12-17), chacun ouvre sa fenêtre, qui garde le lien de la fiche. */}
       <p data-testid="carte-meta-liens" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {QUESTION_PAIEMENT.carte.liens.map((l) => (
-          <a key={l.href.fr} href={t(l.href.fr, l.href.en)} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink-900 underline">
+          <button key={l.href.fr} type="button" onClick={() => setFenetreAide(l.fenetre)} className="text-left font-semibold text-ink-900 underline">
             {t(l.libelle.fr, l.libelle.en)}
-          </a>
+          </button>
         ))}
       </p>
     </div>
@@ -529,6 +533,13 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
           {rangee(gesteLigne, carteLigne, 'rangee-ligne')}
         </div>
       )}
+      {/* Hors de `carte-meta`, que le CSM lit à l'écran : une fenêtre ouverte n'entre pas dans ce que la carte affiche.
+          La ligne de crédit n'y est dite que là où elle se prend en ligne (ni en Free, ni hors vente, ni en Entreprise,
+          dont le contrat dit autre chose), relecture du lot 2. */}
+      {fenetreAide === 'paiement' && (
+        <FenetrePaiement ligneDeCredit={etat !== 'free' && vue?.enVente === true && offre !== 'entreprise'} onClose={() => setFenetreAide(null)} />
+      )}
+      {fenetreAide === 'compte' && <FenetreCompteMeta onClose={() => setFenetreAide(null)} />}
       {erreur && <p className="mt-3 text-sm text-danger" data-testid="carte-credit-wa-erreur">{erreur}</p>}
     </>
   );

@@ -1,7 +1,7 @@
 ---
 ecran: accueil
 source_section: Accueil (1re entrée du menu)
-source_empreinte: 876d38
+source_empreinte: 64df35
 ---
 # Les canaux et services de l'espace : allumer, éteindre, délier
 

@@ -117,13 +117,65 @@ test('🔴 les réponses ont l’air de boutons avant d’être choisies, et le 
   // « Qu’est-ce qu’un compte Meta Business ? » à côté des réponses, vers la fiche (une fenêtre au lot 2).
   const lien = page.getByTestId('question-compte').getByTestId('compte-meta-quoi');
   await expect(lien).toHaveText('Qu’est-ce qu’un compte Meta Business ?');
-  await expect(lien).toHaveAttribute('href', /\/aide\/ce-qu-il-faut-chez-meta\/$/);
+  // Il ouvre sa fenêtre (lot 2) : la capture d'un compte, et le lien de la fiche.
+  await lien.click();
+  await expect(page.getByTestId('fenetre-compte-meta').getByRole('link', { name: 'Ce qu’il faut chez Meta' })).toHaveAttribute('href', /\/aide\/ce-qu-il-faut-chez-meta\/$/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fenetre-compte-meta')).toHaveCount(0);
   // Choisie, la réponse est pleine ; les autres restent des boutons, en retrait.
   await oui.click();
   await expect(oui).toHaveAttribute('aria-pressed', 'true');
   await page.mouse.move(0, 0);
   await expect(oui).toHaveCSS('background-color', 'rgb(0, 102, 170)');
   await expect(page.getByTestId('question-compte-non')).toHaveClass(/opacity-60/);
+});
+
+test('🔴 « Qu’est-ce qu’un compte Meta Business ? » montre un vrai compte : la capture, son rond, sa flèche, trois lignes (lot 2)', async ({ page }) => {
+  await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+  await simulerNumeroFourni(page, { abonnement: null });
+  await page.goto('/connecter-whatsapp');
+  await page.getByTestId('carte-meta-liens').getByRole('button', { name: 'Qu’est-ce qu’un compte Meta Business ?' }).click();
+  const f = page.getByTestId('fenetre-compte-meta');
+  await expect(f.getByRole('img')).toHaveAttribute('src', '/aide/compte-meta-business.webp');
+  await expect(f.getByTestId('repere-portefeuille')).toBeVisible();
+  await expect(f.getByTestId('repere-menu')).toBeVisible();
+  await expect(f.locator('li')).toHaveCount(3);
+  await expect(f.locator('li').nth(1)).toHaveText('Il réunit votre page Facebook, votre Instagram, vos publicités et votre compte WhatsApp.');
+});
+
+test('🔴 « Utilisez-vous l’application WhatsApp Business ? » : l’iPhone à côté, WhatsApp barrée, WA Business entourée (lot 2)', async ({ page }) => {
+  await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+  await simulerNumeroFourni(page, { abonnement: null });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/connecter-whatsapp');
+  await page.getByTestId('carte-meta-choisir').click();
+  await page.getByTestId('question-compte-non').click();
+  const question = page.getByTestId('question-application');
+  const iphone = question.getByTestId('iphone-whatsapp-business');
+  await expect(iphone).toBeVisible();
+  await expect(iphone).toContainText('L’icône avec un B : WhatsApp Business');
+  await expect(iphone).toContainText('Pas WhatsApp, l’application ordinaire');
+  // À côté des réponses sur l'ordinateur ; dessous au téléphone, sans déborder.
+  const [r, i] = [await question.getByTestId('question-application-oui').boundingBox(), await iphone.boundingBox()];
+  expect(r !== null && i !== null && i.x > r.x + r.width).toBe(true);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const [r2, i2] = [await question.getByTestId('question-application-oui').boundingBox(), await iphone.boundingBox()];
+  expect(r2 !== null && i2 !== null && i2.y > r2.y).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+});
+
+test('🔴 « Voir » sous la carte de l’API : deux téléphones, le numéro d’un côté, le nom de l’autre (lot 2)', async ({ page }) => {
+  await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+  await simulerNumeroFourni(page, { abonnement: null });
+  await page.goto('/connecter-whatsapp');
+  await page.getByTestId('carte-meta-choisir').click();
+  await page.getByTestId('question-compte-non').click();
+  await page.getByTestId('question-application-non').click();
+  await page.getByTestId('deploiement-api').getByRole('button', { name: 'Voir' }).click();
+  const f = page.getByTestId('fenetre-nom-affiche');
+  await expect(f.getByTestId('telephone-application')).toContainText('+33 6 39 98 12 34');
+  await expect(f.getByTestId('telephone-api')).toContainText('Boulangerie Martin');
+  await expect(f).toContainText('Le nom affiché se choisit chez Meta, qui le relit.');
 });
 
 /** Jusqu'à « Voulez-vous utiliser ce numéro-là ? » : la carte chez Meta, pas de compte Meta Business, l'application. */

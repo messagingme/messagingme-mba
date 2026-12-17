@@ -82,8 +82,8 @@ export const QUESTION_PAIEMENT = {
     texte: { fr: 'Meta vous facture vos modèles sur ce moyen de paiement.', en: 'Meta bills your templates to this payment method.' },
     /** Ses deux liens, les fiches de la vitrine (`AIDE_PAYER_META`, `AIDE_COMPTE_META_BUSINESS`). */
     liens: [
-      { libelle: { fr: 'Pourquoi un moyen de paiement ?', en: 'Why a payment method?' }, href: AIDE_PAYER_META },
-      { libelle: { fr: 'Qu’est-ce qu’un compte Meta Business ?', en: 'What is a Meta Business account?' }, href: AIDE_COMPTE_META_BUSINESS },
+      { libelle: { fr: 'Pourquoi un moyen de paiement ?', en: 'Why a payment method?' }, href: AIDE_PAYER_META, fenetre: 'paiement' },
+      { libelle: { fr: 'Qu’est-ce qu’un compte Meta Business ?', en: 'What is a Meta Business account?' }, href: AIDE_COMPTE_META_BUSINESS, fenetre: 'compte' },
     ],
   },
   credit: {
@@ -185,7 +185,10 @@ export interface CarteChoix {
  * Avec l'application, ou en la gardant, les clients voient le numéro et pas le nom de l'entreprise ; par l'API, le nom
  * (vérifié sur un téléphone par Julien, 2026-12-17, décision 8 de la conception).
  */
-const NUMERO_VU: Texte = {
+/** Par l'API, le nom de l'entreprise remplace le numéro (décision 8) : la puce qui ouvre « Ce que vos clients voient ». */
+export const NOM_AFFICHE: Texte = { fr: 'Le nom de votre entreprise s’affiche à la place du numéro.', en: 'Your business name shows instead of the number.' };
+
+export const NUMERO_VU: Texte = {
   fr: 'Vos clients voient votre numéro, pas le nom de votre entreprise.',
   en: 'Your customers see your number, not your business name.',
 };
@@ -277,7 +280,7 @@ export const QUESTION_DEPLOIEMENT = {
     titre: { fr: 'Directement par l’API officielle', en: 'Directly through the official API' },
     plus: [
       { fr: 'Toutes vos réponses et vos envois se font dans Messaging Me.', en: 'All your replies and sends happen in Messaging Me.' },
-      { fr: 'Le nom de votre entreprise s’affiche à la place du numéro.', en: 'Your business name shows instead of the number.' },
+      NOM_AFFICHE,
     ],
     moins: [{ fr: 'Pas d’application pour répondre depuis votre téléphone.', en: 'No app to reply from your phone.' }],
     libelle: { fr: 'Par l’API', en: 'Through the API' },
@@ -443,3 +446,84 @@ export const SUITE_FOURNI_APPLICATION: Texte = {
 
 /** La réponse à la question du compte Meta Business. */
 export type ReponseCompte = 'oui' | 'non' | 'nsp';
+
+/**
+ * LES FENÊTRES D'EXPLICATION DU TUNNEL (lot 2, Julien, 2026-12-17 : « je veux un truc visuel, qu'on comprenne en un
+ * coup d'œil »). Texte court, l'image d'abord, un lien vers la fiche qui détaille. Les prix ne s'écrivent pas ici : ils
+ * viennent de la copie de la grille (`grille-meta.ts`). `{prix}` et `{date}` se remplacent à l'affichage.
+ */
+export const FENETRE_PAIEMENT = {
+  titre: { fr: 'Pourquoi un moyen de paiement ?', en: 'Why a payment method?' },
+  tete: {
+    fr: 'Meta facture les messages que votre entreprise envoie, sur la carte de votre compte Meta Business.',
+    en: 'Meta bills the messages your business sends, to the card on your Meta Business account.',
+  },
+  premier: { fr: 'Vous écrivez en premier : un modèle, validé par Meta', en: 'You write first: a template, approved by Meta' },
+  categories: [
+    { cle: 'marketing', nom: { fr: 'Marketing', en: 'Marketing' }, exemples: { fr: 'promo, relance', en: 'promotion, follow-up' } },
+    { cle: 'utility', nom: { fr: 'Utilitaire', en: 'Utility' }, exemples: { fr: 'confirmation, rappel', en: 'confirmation, reminder' } },
+    { cle: 'authentication', nom: { fr: 'Authentification', en: 'Authentication' }, exemples: { fr: 'code de connexion', en: 'login code' } },
+  ],
+  reponse: { fr: 'Votre client vous écrit : vous répondez dans les 24 h', en: 'Your customer writes to you: you reply within 24 hours' },
+  franchise: {
+    fr: '1 000 réponses gratuites par mois et par numéro, puis {prix} la réponse',
+    en: '1,000 free replies per month per number, then {prix} per reply',
+  },
+  sansCarte: {
+    fr: 'Sans carte, vos modèles ne partent pas ; vos réponses dans les 24 h, si.',
+    en: 'Without a card, your templates don’t go out; your replies within 24 hours do.',
+  },
+  ligne: {
+    fr: 'Ou la ligne de crédit : vous prépayez chez Messaging Me, sans carte chez Meta.',
+    en: 'Or the credit line: you prepay at Messaging Me, with no card at Meta.',
+  },
+  date: { fr: 'Tarifs de Meta en France au {date}.', en: 'Meta’s rates in France as of {date}.' },
+  lien: { fr: 'Poser votre carte, pas à pas', en: 'Add your card, step by step' },
+} as const;
+
+/** « Qu'est-ce qu'un compte Meta Business ? » : la capture de Julien (le portefeuille « Messaging Me »), recadrée. */
+export const FENETRE_COMPTE_META = {
+  titre: { fr: 'Qu’est-ce qu’un compte Meta Business ?', en: 'What is a Meta Business account?' },
+  image: '/aide/compte-meta-business.webp',
+  alt: {
+    fr: 'L’accueil de Meta Business Suite : le nom du compte en haut, son menu à gauche.',
+    en: 'The Meta Business Suite home: the account name at the top, its menu on the left.',
+  },
+  lignes: [
+    {
+      fr: 'Le compte de votre entreprise chez Meta, sur business.facebook.com (l’ancien Business Manager).',
+      en: 'Your business’s account at Meta, on business.facebook.com (formerly Business Manager).',
+    },
+    {
+      fr: 'Il réunit votre page Facebook, votre Instagram, vos publicités et votre compte WhatsApp.',
+      en: 'It brings together your Facebook page, your Instagram, your ads and your WhatsApp account.',
+    },
+    { fr: 'Pas de compte ? La fenêtre de Meta vous le fait créer en chemin.', en: 'No account? Meta’s window has you create it along the way.' },
+  ],
+  lien: { fr: 'Ce qu’il faut chez Meta', en: 'What you need at Meta' },
+} as const;
+
+/**
+ * Le nom affiché (décision 8, vérifiée par Julien sur un téléphone, contact non enregistré) : avec l'application, ou en
+ * la gardant, le numéro ; par l'API, le nom de l'entreprise. Le numéro est un numéro de fiction (plage réservée par
+ * l'ARCEP), le nom est inventé.
+ */
+export const FENETRE_NOM = {
+  titre: { fr: 'Ce que vos clients voient', en: 'What your customers see' },
+  application: { fr: 'Avec l’application', en: 'With the app' },
+  api: { fr: 'Par l’API', en: 'Through the API' },
+  numero: '+33 6 39 98 12 34',
+  nom: 'Boulangerie Martin',
+  message: { fr: 'Votre commande est prête.', en: 'Your order is ready.' },
+  legende: { fr: 'Le nom affiché se choisit chez Meta, qui le relit.', en: 'The display name is chosen at Meta, which reviews it.' },
+} as const;
+
+/** L'iPhone de « Utilisez-vous l'application WhatsApp Business ? » : laquelle des deux icônes est la bonne. */
+export const IPHONE_WHATSAPP_BUSINESS = {
+  oui: { fr: 'L’icône avec un B : WhatsApp Business', en: 'The icon with a B: WhatsApp Business' },
+  non: { fr: 'Pas WhatsApp, l’application ordinaire', en: 'Not WhatsApp, the regular app' },
+  alt: {
+    fr: 'Un iPhone : l’icône WA Business entourée, l’icône WhatsApp barrée.',
+    en: 'An iPhone: the WA Business icon circled, the WhatsApp icon crossed out.',
+  },
+} as const;
