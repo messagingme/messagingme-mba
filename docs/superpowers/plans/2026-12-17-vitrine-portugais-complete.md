@@ -31,6 +31,9 @@ signalés et non inventés). Un script rebâtit les dictionnaires ; le générat
 critères mécaniques (aucun reste de français, chaque entrée sert, chaque page égale à sa génération, hreflang
 réciproque) ; seule la qualité de la langue demande un œil, d'où la relecture.
 
+L'essai réel qui clôt : Julien ouvre les pages portugaises sur son téléphone et envoie le formulaire de contact portugais
+(détail ci-dessous).
+
 ## Tests
 
 `tests/vitrine-portugais.test.ts` couvre déjà la génération, les restes et les entrées mortes, pour toute page de
