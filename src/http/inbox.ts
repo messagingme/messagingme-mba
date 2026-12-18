@@ -523,7 +523,7 @@ export function registerInbox(
     // filtre mal formé doit rendre la page normale, jamais une page vide qui se lirait « aucune conversation ».
     const q = (req.query ?? {}) as {
       limit?: unknown; beforeAt?: unknown; beforeId?: unknown; beforeUrgente?: unknown; id?: unknown;
-      aTraiter?: unknown; urgentes?: unknown; signalees?: unknown; archivees?: unknown; traitees?: unknown; affectee?: unknown;
+      aTraiter?: unknown; urgentes?: unknown; repondues?: unknown; signalees?: unknown; archivees?: unknown; traitees?: unknown; affectee?: unknown;
       q?: unknown; groupe?: unknown;
     };
     const opts: ListConversationsOptions = {};
@@ -538,6 +538,8 @@ export function registerInbox(
     if (q.aTraiter === '1' || q.aTraiter === 'true') opts.aTraiter = true;
     // Le dossier « Urgent » (migration 0216).
     if (q.urgentes === '1' || q.urgentes === 'true') opts.urgentes = true;
+    // Le dossier « Le client a répondu » (`CLIENT_A_REPONDU_SQL`).
+    if (q.repondues === '1' || q.repondues === 'true') opts.repondues = true;
     if (q.signalees === '1' || q.signalees === 'true') opts.signalees = true;
     // Le dossier archivé. Absent = les dossiers ordinaires, qui excluent les archivées : c'est le défaut,
     // et c'est celui qu'un appelant qui ne connaît pas ce paramètre doit obtenir.

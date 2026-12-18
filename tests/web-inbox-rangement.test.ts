@@ -79,10 +79,22 @@ describe('Inbox, les destinations proposées à une sélection', () => {
     expect(destinationsEnLot('nonAffectees', false, false, true)).toEqual(['a-traiter', 'traiter', 'signaler', 'archiver']);
   });
 
+  it('« Le client a répondu » se range comme « Tout », dont il n’est qu’un tri', () => {
+    // Un filtre sur ce que le client a fait, pas un statut qu'on pose : chaque geste y a le même effet visible que dans
+    // « Tout » (la pastille change, l'archivage fait sortir la ligne), donc les mêmes destinations, dans tous les cas.
+    for (const manuel of [false, true]) {
+      for (const traitee of [false, true]) {
+        for (const nonTraitee of [false, true]) {
+          expect(destinationsEnLot('repondues', manuel, traitee, nonTraitee)).toEqual(destinationsEnLot('toutes', manuel, traitee, nonTraitee));
+        }
+      }
+    }
+  });
+
   it('🔴 l’urgence (RC2) ne se propose JAMAIS en lot, et le dossier « Urgent » se range comme un dossier ordinaire', () => {
     // Un jugement sur UNE conversation, posé depuis celle qu'on lit. « Traité » et « Archivé » y lèvent l'urgence.
     expect(destinationsEnLot('urgentes', false, false, true)).toEqual(['a-traiter', 'traiter', 'signaler', 'archiver']);
-    for (const d of ['toutes', 'aTraiter', 'urgentes', 'traitees', 'signalees', 'archivees'] as const) {
+    for (const d of ['toutes', 'repondues', 'aTraiter', 'urgentes', 'traitees', 'signalees', 'archivees'] as const) {
       for (const drapeau of [false, true]) {
         const dest = destinationsEnLot(d, drapeau, drapeau, true);
         expect(dest, d).not.toContain('urgent');
@@ -92,7 +104,7 @@ describe('Inbox, les destinations proposées à une sélection', () => {
   });
 
   it('aucune destination n’est proposée deux fois', () => {
-    const dossiers: DossierLike[] = ['toutes', 'aTraiter', 'urgentes', 'traitees', 'signalees', 'archivees', 'nonAffectees', { membre: 'u1' }];
+    const dossiers: DossierLike[] = ['toutes', 'repondues', 'aTraiter', 'urgentes', 'traitees', 'signalees', 'archivees', 'nonAffectees', { membre: 'u1' }];
     for (const d of dossiers) {
       for (const manuel of [false, true]) {
         for (const traitee of [false, true]) {

@@ -132,8 +132,9 @@ async function appliquerRangement(tenantId: string, conversationId: string, acti
   return null;
 }
 
-function dossierEnParams(d: DossierInbox): { aTraiter?: boolean; urgentes?: boolean; traitees?: boolean; signalees?: boolean; archivees?: boolean; affectee?: string | 'aucune'; groupe?: string } {
+function dossierEnParams(d: DossierInbox): { aTraiter?: boolean; urgentes?: boolean; repondues?: boolean; traitees?: boolean; signalees?: boolean; archivees?: boolean; affectee?: string | 'aucune'; groupe?: string } {
   if (typeof d === 'object') return 'membre' in d ? { affectee: d.membre } : { groupe: d.groupe };
+  if (d === 'repondues') return { repondues: true };
   if (d === 'aTraiter') return { aTraiter: true };
   if (d === 'urgentes') return { urgentes: true };
   if (d === 'traitees') return { traitees: true };
@@ -424,6 +425,11 @@ function InboxInner({ session }: { session: Session }) {
   // ferait ranger des conversations qu'on ne voit pas.
   // Même règle pour la loupe : une ligne cochée puis masquée par la recherche serait rangée sans être vue.
   useEffect(() => { setCochees(new Set()); }, [dossier, rechercheAppliquee]);
+  // « Le client a répondu » ouvert, puis des compteurs qui ne le rendent plus (une API revenue en arrière, une copie
+  // ancienne pendant un déploiement) : cette API ignore le filtre et montrerait tout sous ce nom. Retour à « Tout ».
+  useEffect(() => {
+    if (dossier === 'repondues' && compteurs.repondues === undefined) setDossier('toutes');
+  }, [dossier, compteurs.repondues]);
 
   /** Coche ou décoche une ligne. */
   function basculerCoche(id: string): void {
@@ -707,6 +713,8 @@ function InboxInner({ session }: { session: Session }) {
           <div className="px-4 py-10 text-center text-sm text-ink-500">
             {rechercheAppliquee !== ''
               ? t(`Aucune conversation ne correspond à « ${rechercheAppliquee} ».`, `No conversation matches “${rechercheAppliquee}”.`)
+              : dossier === 'repondues'
+              ? t('Aucune réponse de client : une conversation entre ici dès que le client vous écrit.', 'No customer reply yet: a conversation lands here as soon as the customer writes to you.')
               : dossier === 'aTraiter'
               ? t('Rien à traiter : toutes les conversations sont gérées par le scénario.', 'Nothing to handle: every conversation is handled by the scenario.')
               : dossier === 'urgentes'

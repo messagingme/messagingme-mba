@@ -455,7 +455,7 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
     try {
       const c = await store.compterConversations(autre, TOUT_L_ESPACE);
       // `parGroupe` (lot 3 des groupes) : aucun groupe d'un autre espace n'y apparaît non plus.
-      expect(c).toEqual({ tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, voitNonAffectees: true, parMembre: [], parGroupe: [] });
+      expect(c).toEqual({ tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, voitNonAffectees: true, parMembre: [], parGroupe: [] });
     } finally {
       await pool.query('delete from tenants where id = $1', [autre]);
     }
@@ -567,5 +567,120 @@ describe.skipIf(!url)('signalement manuel : deux sources, une union', () => {
 
   it('une conversation d’un AUTRE espace ne se signale pas', async () => {
     expect(await store.signalerConversation('00000000-0000-4000-8000-000000000000', parHumain, true, { collaborateur: operateur })).toBe(false);
+  });
+});
+
+/**
+ * LE DOSSIER « LE CLIENT A RÉPONDU » (`CLIENT_A_REPONDU_SQL`, retour client du 2026-12-17).
+ *
+ * 🔴 CE QUE CES TESTS PROTÈGENT. Chez un espace qui envoie des campagnes en masse, « Tout » noie les quelques
+ * conversations où le client a écrit, et « À traiter » perd celles auxquelles l'agent de Meta ou un collègue a DÉJÀ
+ * répondu. Ce dossier dit « le client a écrit au moins une fois », quel que soit qui a parlé en dernier : la réponse
+ * de l'agent ne doit donc PAS l'en faire sortir, contrairement à « À traiter ». Et le compteur dit exactement ce que
+ * la liste montre.
+ *
+ * ⚠️ PAR LE VRAI CODE D'ÉCRITURE (`recordOutboundByWaId` pour la campagne, `recordInbound` pour le client,
+ * `recordOutbound` pour la réponse) : un `insert` recopié vérifierait sa propre fixture. Dans son PROPRE espace, pour
+ * ne pas déplacer les compteurs des tests voisins.
+ */
+describe.skipIf(!url)('le dossier « Le client a répondu »', () => {
+  let pool: Pool;
+  let store: PgInboxStore;
+  let espace = '';
+
+  /** Un contact et la campagne qu'il reçoit : sa conversation naît d'un envoi, sans aucun message du client. */
+  async function campagne(waId: string, opts: { bloque?: boolean } = {}): Promise<string> {
+    await pool.query(
+      `insert into contacts (tenant_id, phone_e164, blocked_at) values ($1, $2, ${opts.bloque ? 'now()' : 'null'})`,
+      [espace, `+${waId}`],
+    );
+    await store.recordOutboundByWaId(espace, waId, { body: 'Nos offres de décembre', messageId: `m-${waId}-camp`, origine: 'campagne' });
+    return (await pool.query<{ id: string }>('select id from conversations where tenant_id = $1 and wa_id = $2', [espace, waId])).rows[0]!.id;
+  }
+  /** Le client écrit (ou réagit) dans son fil. */
+  const ecrit = (waId: string, type: 'text' | 'reaction' = 'text') => store.recordInbound(espace, {
+    phoneNumberId: 'pn', waId, messageId: `m-${waId}-${type}`, type,
+    body: type === 'text' ? 'oui ça m’intéresse' : '👍', buttonPayload: null, profileName: null, field: 'messages',
+  });
+  const dossier = async (): Promise<string[]> => (await store.listConversations(espace, { repondues: true, limit: 200 })).map((c) => c.id);
+
+  let silencieux = '';
+  let repondu = '';
+  let reponduPuisAgent = '';
+  let reaction = '';
+  let archive = '';
+  let bloque = '';
+
+  beforeAll(async () => {
+    pool = new Pool({ connectionString: url, ssl: pgSsl() });
+    store = new PgInboxStore(pool);
+    espace = (await pool.query<{ id: string }>(
+      `insert into tenants (name) values ('itest-inbox-repondues') returning id`,
+    )).rows[0]!.id;
+    silencieux = await campagne('33620000001');
+    repondu = await campagne('33620000002');
+    await ecrit('33620000002');
+    // Un fil que l'agent de Meta tient (le cas du client qui a demandé ce dossier) et où le client vient d'écrire.
+    reponduPuisAgent = await campagne('33620000003');
+    await pool.query(`update conversations set control_owner = 'mba' where id = $1`, [reponduPuisAgent]);
+    await ecrit('33620000003');
+    reaction = await campagne('33620000004');
+    await ecrit('33620000004', 'reaction');
+    archive = await campagne('33620000005');
+    await ecrit('33620000005');
+    await store.archiverConversation(espace, archive, true, { cause: 'itest' });
+    bloque = await campagne('33620000006', { bloque: true });
+    await ecrit('33620000006');
+  });
+
+  afterAll(async () => {
+    if (espace) await pool.query('delete from tenants where id = $1', [espace]);
+    await pool.end();
+  });
+
+  it('🔴 un fil de campagne SANS réponse n’y est pas ; un fil où le client a écrit y est', async () => {
+    const ids = await dossier();
+    expect(ids).not.toContain(silencieux);
+    expect(ids).toContain(repondu);
+  });
+
+  it('🔴 il y RESTE quand l’agent répond après le client, alors qu’il sort de « À traiter »', async () => {
+    const aTraiter = async () => (await store.listConversations(espace, { aTraiter: true, limit: 200 })).map((c) => c.id);
+    // Avant la réponse de l'agent, les deux dossiers le montrent : le contraste qui suit n'est pas un hasard de fixture.
+    expect(await aTraiter()).toContain(reponduPuisAgent);
+    expect(await dossier()).toContain(reponduPuisAgent);
+    await store.recordOutbound(reponduPuisAgent, 'Bien sûr, voici le détail', 'm-33620000003-mba', 'mba');
+    expect(await aTraiter()).not.toContain(reponduPuisAgent);
+    expect(await dossier()).toContain(reponduPuisAgent);
+  });
+
+  it('une réaction du client (👍) l’y fait entrer : c’est un message de lui', async () => {
+    expect(await dossier()).toContain(reaction);
+  });
+
+  it('⚠️ archivé, il en sort comme de tout dossier ordinaire ; bloqué, il n’apparaît nulle part', async () => {
+    const ids = await dossier();
+    expect(ids).not.toContain(archive);
+    expect(ids).not.toContain(bloque);
+  });
+
+  it('🔴 le compteur dit exactement ce que la liste montre, et reste une partie de « Tout »', async () => {
+    const c = await store.compterConversations(espace, TOUT_L_ESPACE);
+    expect([...await dossier()].sort()).toEqual([repondu, reponduPuisAgent, reaction].sort());
+    expect(c.repondues).toBe(3);
+    // « Tout » : les cinq non bloquées moins l'archivée. Le dossier n'en est qu'une partie, il n'exclut rien de « Tout ».
+    expect(c.tout).toBe(4);
+  });
+
+  it('🔴 un AUTRE espace ne voit rien de celui-ci', async () => {
+    const autre = (await pool.query<{ id: string }>(
+      `insert into tenants (name) values ('itest-inbox-repondues-autre') returning id`,
+    )).rows[0]!.id;
+    try {
+      expect(await store.listConversations(autre, { repondues: true })).toEqual([]);
+      expect((await store.compterConversations(autre, TOUT_L_ESPACE)).repondues).toBe(0);
+    } finally {
+      await pool.query('delete from tenants where id = $1', [autre]);
+    }
   });
 });

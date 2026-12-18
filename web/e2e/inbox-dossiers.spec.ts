@@ -127,6 +127,49 @@ test.describe('Inbox : le menu de dossiers', () => {
     await expect(page.getByTestId('inbox-titre-dossier')).toHaveText('Traité');
   });
 
+  test('🔴 « Le client a répondu » demande son filtre au serveur, sous « Tout », avec son compteur', async ({ page }) => {
+    const appels: Appel[] = [];
+    await mock(page, ADMIN, appels, { ...COMPTEURS, repondues: 0 });
+    await page.goto('/inbox');
+    // Son compteur, y compris à zéro (« rien n'a répondu » est une information), et sa place juste sous « Tout ».
+    await expect(page.getByTestId('dossier-n-repondues')).toHaveText('(0)');
+    const ordre = await page.getByTestId('inbox-dossiers').locator('[data-testid^="dossier-"]:not([data-testid^="dossier-n-"])').evaluateAll(
+      (els) => els.map((e) => e.getAttribute('data-testid')),
+    );
+    expect(ordre.slice(0, 3)).toEqual(['dossier-toutes', 'dossier-repondues', 'dossier-aTraiter']);
+    await page.getByTestId('dossier-repondues').click();
+    await expect.poll(() => appels.some((a) => /\/conversations\?.*repondues=1/.test(a.url)), { timeout: 5000 }).toBe(true);
+    await expect(page.getByTestId('inbox-titre-dossier')).toHaveText('Le client a répondu');
+  });
+
+  test('🔴 une API qui ne rend pas son compteur (pas encore déployée) ne montre PAS le dossier', async ({ page }) => {
+    // Elle ignorerait `?repondues=1` et rendrait TOUTES les conversations sous « Le client a répondu » : un mensonge
+    // sur la question même que le dossier pose. Le menu le cache donc, au lieu de l'afficher à zéro.
+    await mock(page, ADMIN);
+    await page.goto('/inbox');
+    await expect(page.getByTestId('dossier-n-toutes')).toHaveText('(2)');
+    await expect(page.getByTestId('dossier-repondues')).toHaveCount(0);
+  });
+
+  test('🔴 des compteurs qui ne rendent plus le dossier pendant qu’on le lit ramènent à « Tout »', async ({ page }) => {
+    // Une API revenue en arrière (ou une copie ancienne pendant un déploiement) ignore le filtre : rester sur le dossier
+    // montrerait toutes les conversations sous « Le client a répondu ».
+    let ancienneApi = false;
+    const appels: Appel[] = [];
+    await mock(page, ADMIN, appels, { ...COMPTEURS, repondues: 1 });
+    await page.route('**/conversations/counts', (route) => route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify(ancienneApi ? COMPTEURS : { ...COMPTEURS, repondues: 1 }),
+    }));
+    await page.goto('/inbox');
+    await expect(page.getByTestId('dossier-n-repondues')).toHaveText('(1)');
+    ancienneApi = true;
+    await page.getByTestId('dossier-repondues').click();
+    // Le clic a bien ouvert le dossier (sa liste est demandée) : le retour qui suit n'est pas un clic manqué.
+    await expect.poll(() => appels.some((a) => /\/conversations\?.*repondues=1/.test(a.url)), { timeout: 5000 }).toBe(true);
+    await expect(page.getByTestId('dossier-repondues')).toHaveCount(0);
+    await expect(page.getByTestId('inbox-titre-dossier')).toHaveText('Tout');
+  });
+
   test('🔴 dans « Tout », une conversation traitée porte sa pastille, et elle seule', async ({ page }) => {
     // L'arbitrage de Julien du 2026-09-19 : « Traité » reste dans « Tout » AVEC une pastille. Sans elle, rien
     // ne distinguerait une conversation close d'une conversation qui attend.

@@ -3360,6 +3360,13 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   signalement humain (`signalee_le`, migration 0123). ⚠️ Les deux sources restent SÉPARÉES : `abusive` est
   recalculé à chaque ré-analyse, un signalement humain écrit dedans disparaîtrait au passage suivant. La
   liste rend `signaleeMain` pour que l'écran sache quoi proposer.
+- 🔴 **« LE CLIENT A RÉPONDU » EST UN TRI, PAS UN ÉTAT** (`CLIENT_A_REPONDU_SQL`, `src/inbox/store.pg.ts`, `?repondues=1`) :
+  au moins un message entrant dans le fil (réaction comprise), quel que soit qui a parlé en dernier, donc une
+  conversation n'en sort qu'archivée, bloquée ou purgée. Rien ne s'y range, aucune pastille ne le dit sur la ligne, et
+  les destinations en lot y sont celles de « Tout ». Le fragment est servi par l'index partiel 0092
+  (`conversation_messages_unread_idx`, `where direction = 'in'`) : le réécrire en `in (select ...)` ou sur une autre
+  colonne sort de ce contrat sans erreur. ⚠️ La console ne montre le dossier que si `/conversations/counts` rend
+  `repondues` : une API d'avant ignorerait le filtre et lui ferait montrer tout.
 - 🔴 **L'ÉTIQUETTE D'UNE LIGNE DIT SON DOSSIER, PAR LA MÊME CONDITION.** `listConversations` rend aussi `aTraiter`
   (`archived_at is null` et `A_TRAITER_SQL`, comme le compteur), `signalee` (l'union des deux sources ci-dessus, comme le
   filtre) et `archivee` ; la console en tire les pastilles de chaque ligne et de l'en-tête du fil par une seule règle

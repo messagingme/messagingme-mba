@@ -512,7 +512,7 @@ const MOTIF_AFFECTEE = '^(aucune|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
  * la loupe est refusée au-delà de la borne que le magasin couperait, jamais coupée en silence. Un dossier à `null` est
  * absent, comme les autres arguments de la liste (`booleen` le refuserait, relecture de la 8b).
  */
-function dossiersDeLaListe(args: Record<string, unknown>): Pick<ListConversationsOptions, 'urgentes' | 'signalees' | 'archivees' | 'traitees' | 'affectee' | 'groupe' | 'recherche'> {
+function dossiersDeLaListe(args: Record<string, unknown>): Pick<ListConversationsOptions, 'urgentes' | 'repondues' | 'signalees' | 'archivees' | 'traitees' | 'affectee' | 'groupe' | 'recherche'> {
   const oui = (cle: string): boolean => args[cle] !== null && booleen(args, cle) === true;
   const affectee = args.assigned_to;
   if (affectee !== undefined && affectee !== null && affectee !== 'aucune' && !estUuid(affectee)) {
@@ -530,6 +530,7 @@ function dossiersDeLaListe(args: Record<string, unknown>): Pick<ListConversation
   return {
     ...(typeof groupe === 'string' ? { groupe } : {}),
     ...(oui('urgent') ? { urgentes: true } : {}),
+    ...(oui('customer_replied') ? { repondues: true } : {}),
     ...(oui('flagged') ? { signalees: true } : {}),
     ...(oui('archived') ? { archivees: true } : {}),
     ...(oui('done') ? { traitees: true } : {}),
@@ -778,6 +779,7 @@ export const OUTILS: OutilMcp[] = [
         limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Number of conversations (1 to 200, default 50).' },
         a_traiter: { type: 'boolean', description: 'true keeps only the conversations to handle.' },
         urgent: { type: 'boolean', description: 'true keeps only the conversations marked urgent (the Urgent folder).' },
+        customer_replied: { type: 'boolean', description: 'true keeps only the conversations where the customer has written at least once, whoever wrote last (the Customer replied folder).' },
         flagged: { type: 'boolean', description: 'true keeps only the flagged conversations (the Flagged folder): flagged by hand, or found abusive by the analysis.' },
         done: { type: 'boolean', description: 'true keeps only the conversations marked done (the Done folder).' },
         archived: { type: 'boolean', description: 'true lists the ARCHIVED conversations instead of the others (the Archived folder).' },

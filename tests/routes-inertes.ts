@@ -342,7 +342,7 @@ export const champsInertes: Pick<FieldsRouteDeps, 'tenantCode' | 'contacts'> = {
 export const priseDeFilSansEffet = async (): Promise<void> => {};
 
 /** `compterConversations` absente : la route rendait ces zéros. */
-export const COMPTEURS_VIDES = { tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, parMembre: [] };
+export const COMPTEURS_VIDES = { tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, parMembre: [] };
 
 export const inboxInerte: Pick<InboxRouteDeps,
   'audit' | 'ouvrirConversation' | 'agentsPeuventPrendre' | 'takeControl' | 'filTenuParLApplication' | 'application' | 'ecrirePremier' | 'reprendreLaMain' | 'releaseControl'

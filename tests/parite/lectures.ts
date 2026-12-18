@@ -72,6 +72,7 @@ export const LECTURES: Readonly<Record<string, Readonly<Record<string, DecisionL
     // Les dossiers, le membre et la loupe (B10, livraison 8b) : les options mêmes du magasin, sous les noms anglais des
     // marques que pose `update_conversation`.
     urgentes: outil('list_conversations', 'urgent'),
+    repondues: outil('list_conversations', 'customer_replied'),
     signalees: outil('list_conversations', 'flagged'),
     archivees: outil('list_conversations', 'archived'),
     // Le dossier d'un groupe (lot 3 des groupes de l'Inbox) : l'identifiant que `list_groups` rend.

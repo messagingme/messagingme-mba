@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: 6bbd92
+traduit_de: 3435e5
 ---
 # Reply to a customer in the Inbox
 
@@ -83,6 +83,9 @@ keeps; an agent outside the group who sees them finds the group’s name in plac
 ## The folders
 
 - **All**: every conversation, except those you have archived.
+- **Customer replied**: those where the customer has written to you at least once, whether replying to a campaign
+  or writing to you first, even if the bot or a colleague has already answered. When your campaigns fill “All”, their
+  replies no longer get lost there. An emoji reaction (👍) counts too.
 - **To handle**: those where the ball is in your court. A conversation leaves it as soon as someone on your side,
   or the bot, has replied: you are then waiting for the customer, there is nothing more to do.
 - **Done**: those you marked “Done” because there is nothing left to reply, even if the customer wrote last

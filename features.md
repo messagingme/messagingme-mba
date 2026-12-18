@@ -2127,6 +2127,16 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 
 ## Inbox
 
+- **LE DOSSIER « LE CLIENT A RÉPONDU »** (2026-12-18, retour d'un client qui envoie des campagnes en masse : « Tout »
+  y montrait près d'un millier de conversations pour quelques dizaines de réponses). Dans le menu de dossiers, juste
+  sous **Tout** : les conversations non archivées où le client a écrit au moins une fois, qu'il réponde à une campagne
+  ou qu'il ait écrit le premier, quel que soit qui a parlé en dernier. Contrairement à « À traiter », il ne perd pas une
+  conversation à laquelle l'agent de Meta ou un collègue a déjà répondu. Une réaction emoji compte. Il porte son
+  nombre, zéro compris, et se combine à la loupe. Comme « Urgent » et « Traité », il n'exclut rien de « Tout », et la
+  ligne ne porte pas de pastille de plus : c'est un tri, pas un statut qu'on pose. Claude lit le même dossier
+  (`list_conversations`, argument `customer_replied`). ⚠️ Une console servie par une API d'avant ce dossier ne le
+  montre pas : l'API ignorerait le filtre et la liste montrerait tout.
+
 - **JOINDRE UN FICHIER À UNE RÉPONSE** (2026-12-09, demande de Julien, en ligne). Fenêtre de 24 h
   ouverte, le trombone de la barre de réponse (« Joindre un fichier ») ouvre une fenêtre : le fichier vient **de
   l'ordinateur** (il entre alors dans la médiathèque, sous son quota) ou **de la médiathèque**. Une image JPEG ou PNG

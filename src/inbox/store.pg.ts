@@ -109,6 +109,8 @@ export interface CompteursInbox {
   aTraiterNonLues: number;
   /** Non archivées et marquées urgentes (migration 0216). Elles sont aussi comptées dans `tout`. */
   urgentes: number;
+  /** Non archivées, où le client a écrit au moins une fois (`CLIENT_A_REPONDU_SQL`). Elles sont aussi comptées dans `tout`. */
+  repondues: number;
   signalees: number;
   archivees: number;
   /** Non archivées et marquées « Traité ». Elles sont aussi comptées dans `tout`. */
@@ -149,6 +151,11 @@ export interface ListConversationsOptions {
   aTraiter?: boolean;
   /** Le dossier « Urgent » : non archivées, marquées urgentes. Pas exclusif : elles restent dans « Tout ». */
   urgentes?: boolean;
+  /**
+   * Le dossier « Le client a répondu » (`CLIENT_A_REPONDU_SQL`) : non archivées, où le client a écrit au moins une fois,
+   * quel que soit qui a parlé en dernier. Pas exclusif : elles restent dans « Tout ».
+   */
+  repondues?: boolean;
   /** Le dossier archivé. Absent ou faux = les dossiers ordinaires, qui excluent les archivées. */
   archivees?: boolean;
   /** Le dossier « Traité » : non archivées, marquées « Traité ». Pas exclusif : elles restent dans « Tout ». */
@@ -289,6 +296,21 @@ const UNREAD_SQL = `exists (
  *    (👍) non.
  */
 export const A_TRAITER_SQL = `c.control_owner <> 'app_workflow' and ((c.last_direction is not null and c.last_direction <> 'out') or c.escaladee_le is not null) and c.traitee_le is null`;
+
+/**
+ * Le dossier « Le client a répondu », défini une fois : le client a écrit AU MOINS UNE FOIS dans ce fil, qu'il réponde à
+ * une campagne ou qu'il ait écrit le premier, et quel que soit qui a parlé en dernier (retour client du 2026-12-17 :
+ * chez un espace qui envoie des campagnes en masse, « Tout » noie les réponses, et « À traiter » perd celles auxquelles
+ * l'agent de Meta a déjà répondu). Une réaction compte : c'est un message du client, comme pour `derniere_reponse_le`.
+ * Fragment partagé par la liste et le compteur. `c` = alias de `conversations`. ⚠️ À ne pas confondre avec le
+ * `CLIENT_A_ECRIT_SQL` privé de l'analyse (`src/analysis/store.pg.ts`) : lui ne compte que depuis la dernière analyse et
+ * sans les réactions, parce qu'il décide s'il y a une nouvelle demande à analyser ; ce dossier dit si le client a écrit.
+ *
+ * 🔴 SERVI PAR L'INDEX PARTIEL `conversation_messages_unread_idx` (0092, `(conversation_id, created_at) where direction =
+ * 'in'`) : son prédicat est impliqué par `m.direction = 'in'`, donc une sonde par conversation. Réécrire ce test sur une
+ * autre colonne, ou en `in (select ...)` (un hachage de tous les entrants de la base), sort de ce contrat sans erreur.
+ */
+export const CLIENT_A_REPONDU_SQL = `exists (select 1 from conversation_messages m where m.conversation_id = c.id and m.direction = 'in')`;
 
 /**
  * Ce qu'on lit d'un message du fil, et sa traduction en `ConversationMessage`, écrits UNE fois pour
@@ -1178,6 +1200,7 @@ export class PgInboxStore implements InboxStore {
       where.push(`(c.signalee_le is not null or exists (select 1 from conversation_analysis a where a.conversation_id = c.id and a.abusive))`);
     }
     if (opts.traitees === true) where.push('c.traitee_le is not null');
+    if (opts.repondues === true) where.push(CLIENT_A_REPONDU_SQL);
     const recherche = (opts.recherche ?? '').trim().slice(0, RECHERCHE_CONVERSATIONS_MAX);
     if (recherche !== '') {
       params.push(motifLitteral(recherche));
@@ -1396,13 +1419,14 @@ export class PgInboxStore implements InboxStore {
     const visible = visibiliteSql(portee, params);
     const lignes = lignesVisibles(portee);
     const res = await this.pool.query<{
-      tout: string; a_traiter: string; a_traiter_non_lues: string; urgentes: string; signalees: string; archivees: string; traitees: string; non_affectees: string;
+      tout: string; a_traiter: string; a_traiter_non_lues: string; urgentes: string; repondues: string; signalees: string; archivees: string; traitees: string; non_affectees: string;
     }>(
       `select
          count(*) filter (where c.archived_at is null)::text as tout,
          count(*) filter (where c.archived_at is null and ${A_TRAITER_SQL})::text as a_traiter,
          count(*) filter (where c.archived_at is null and ${A_TRAITER_SQL} and ${UNREAD_SQL})::text as a_traiter_non_lues,
          count(*) filter (where c.archived_at is null and c.urgente_le is not null)::text as urgentes,
+         count(*) filter (where c.archived_at is null and ${CLIENT_A_REPONDU_SQL})::text as repondues,
          count(*) filter (where c.archived_at is null and (c.signalee_le is not null or exists (
            select 1 from conversation_analysis a where a.conversation_id = c.id and a.abusive)))::text as signalees,
          count(*) filter (where c.archived_at is not null)::text as archivees,
@@ -1455,6 +1479,7 @@ export class PgInboxStore implements InboxStore {
       aTraiter: Number(r?.a_traiter ?? 0),
       aTraiterNonLues: Number(r?.a_traiter_non_lues ?? 0),
       urgentes: Number(r?.urgentes ?? 0),
+      repondues: Number(r?.repondues ?? 0),
       signalees: Number(r?.signalees ?? 0),
       archivees: Number(r?.archivees ?? 0),
       traitees: Number(r?.traitees ?? 0),

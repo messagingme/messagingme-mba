@@ -6,6 +6,24 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-18 : le dossier « Le client a répondu » de l'Inbox
+
+- **La demande** (MUTAC, 2026-12-17) : « Tout » noie les réponses sous les campagnes, et « À traiter » perd celles
+  auxquelles l'agent de Meta a déjà répondu. Le dossier liste les conversations non archivées où le client a écrit au
+  moins une fois (`CLIENT_A_REPONDU_SQL`, `src/inbox/store.pg.ts`), lu par la liste (`?repondues=1`) et le compteur,
+  et par Claude (`list_conversations`, argument `customer_replied`, exigé par la table de parité des lectures).
+  Plan : `docs/superpowers/plans/2026-12-18-inbox-le-client-a-repondu.md`.
+- **Aucune migration** : l'index partiel `conversation_messages_unread_idx` (0092, `where direction = 'in'`) le sert.
+  EXPLAIN (ANALYZE) en lecture seule sur la production, texte SQL capturé du vrai module : chez MUTAC, 918 conversations
+  non archivées dont 71 avec un message du client, liste en 5 ms et compteurs en 30 ms ; sur le plus gros espace
+  (10 027 conversations, 66 avec réponse), liste en 28 ms (elle parcourt tout l'espace pour trouver ses 66 lignes) et
+  la sonde de ce dossier ajoute environ 20 ms aux compteurs (139 ms au total), servis par leur cache. Les deux par
+  `Index Only Scan using conversation_messages_unread_idx`.
+- **La fenêtre console neuve, API ancienne** : le menu ne montre le dossier que si `/conversations/counts` rend
+  `repondues`. Une ancienne API ignorerait `?repondues=1` et montrerait tout sous ce nom.
+- **Les preuves** : le test d'intégration du dossier joué au banc PGlite (29 verts), puis vu rouge sans
+  `m.direction = 'in'` (le fil de campagne silencieux y entre, deux tests rougissent avec ce symptôme).
+
 ## 2026-12-18 : l'ancien bouton d'un modèle rejoue sa branche, une fois son parcours fini (MUTAC)
 
 Plan `docs/superpowers/plans/2026-12-18-bouton-apres-parcours.md`.

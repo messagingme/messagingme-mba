@@ -23,7 +23,7 @@ import type { CompteursInbox } from '@/lib/api/inbox';
  * d'utilisateur qui vaudrait « archivees » changerait de dossier, et rien ne le signalerait.
  */
 export type DossierInbox =
-  | 'toutes' | 'aTraiter' | 'urgentes' | 'traitees' | 'signalees' | 'archivees' | 'nonAffectees'
+  | 'toutes' | 'repondues' | 'aTraiter' | 'urgentes' | 'traitees' | 'signalees' | 'archivees' | 'nonAffectees'
   | { membre: string } | { groupe: string };
 
 /** Deux dossiers sont-ils le même ? Les objets ne se comparent pas avec `===`. */
@@ -53,6 +53,8 @@ export function libelleDossier(d: DossierInbox, compteurs: CompteursInbox, t: (f
   }
   const table: Record<Exclude<DossierInbox, object>, string> = {
     toutes: t('Tout', 'All'),
+    // Ce que le client a fait, avec ses mots, jamais notre mécanique (règle de Julien sur les libellés de filtre).
+    repondues: t('Le client a répondu', 'Customer replied'),
     aTraiter: t('À traiter', 'To handle'),
     urgentes: t('Urgent', 'Urgent'),
     traitees: t('Traité', 'Done'),
@@ -122,6 +124,10 @@ export function InboxDossiers({ dossier, compteurs, peutVoirAffectation, onChang
             de la colonne voisine, et deux copies auraient divergé au premier renommage. */}
         {([
           ['toutes', compteurs.tout],
+          // « Le client a répondu » juste sous « Tout », dont il est le tri : les conversations où le client a écrit au
+          // moins une fois, que noient les campagnes de masse (retour client du 2026-12-17). Absent d'une API d'avant ce
+          // dossier, il est CACHÉ, jamais montré à zéro (`CompteursInbox.repondues`).
+          ...(compteurs.repondues !== undefined ? [['repondues', compteurs.repondues] as const] : []),
           ['aTraiter', compteurs.aTraiter],
           // « Urgent » juste sous « À traiter » (RC2, décision de Julien du 2026-10-06) : ce qui presse se lit en premier.
           ['urgentes', compteurs.urgentes],

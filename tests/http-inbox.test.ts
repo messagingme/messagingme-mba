@@ -738,6 +738,18 @@ describe('GET /conversations — pagination et filtre', () => {
     await a.close();
   });
 
+  it('🔴 le dossier « Le client a répondu » passe au magasin, et une autre valeur ne filtre rien', async () => {
+    const { a, recus } = espion();
+    await a.inject({ method: 'GET', url: '/tenants/t1/conversations?repondues=1', ...auth() });
+    await a.inject({ method: 'GET', url: '/tenants/t1/conversations?repondues=true', ...auth() });
+    await a.inject({ method: 'GET', url: '/tenants/t1/conversations?repondues=0', ...auth() });
+    expect(recus[0]).toEqual({ repondues: true });
+    expect(recus[1]).toEqual({ repondues: true });
+    // Mal formé, il est ignoré : la page normale, jamais une page vide qui se lirait « aucune réponse ».
+    expect(recus[2]).toEqual({});
+    await a.close();
+  });
+
   it('🔴 un curseur À MOITIÉ fourni est IGNORÉ (une moitié rendrait une page arbitraire)', async () => {
     const { a, recus } = espion();
     await a.inject({ method: 'GET', url: '/tenants/t1/conversations?beforeAt=2026-08-21T10:00:00.000Z', ...auth() });
@@ -874,7 +886,7 @@ describe('affectation des conversations', () => {
         setAssignee: async () => true,
         compterConversations: async () => {
           lectures += 1;
-          return { tout: 1, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 1, parMembre: [] };
+          return { tout: 1, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 1, parMembre: [] };
         },
       },
     });
@@ -1307,7 +1319,7 @@ describe('marquer « Traité », à la main (migration 0160)', () => {
         marquerTraitee: async () => true,
         compterConversations: async () => {
           lectures += 1;
-          return { tout: 1, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, parMembre: [] };
+          return { tout: 1, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, parMembre: [] };
         },
       },
     });

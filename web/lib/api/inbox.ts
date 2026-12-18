@@ -192,6 +192,8 @@ export function listConversations(
      */
     before?: { at: string; id: string; urgente?: boolean };
     aTraiter?: boolean; urgentes?: boolean; affectee?: string | 'aucune'; signalees?: boolean; archivees?: boolean; traitees?: boolean; id?: string;
+    /** Le dossier « Le client a répondu » : le client a écrit au moins une fois. Il n'exclut PAS de « Tout ». */
+    repondues?: boolean;
     /** Le dossier d'un groupe (lot 3 des groupes) : les conversations qu'il garde. */
     groupe?: string;
     /** La loupe : nom, numéro ou dernier message. Combinée au dossier. */
@@ -215,6 +217,7 @@ export function listConversations(
   if (opts.aTraiter) p.set('aTraiter', '1');
   // Le dossier « Urgent » (migration 0216). Il n'exclut PAS de « Tout ».
   if (opts.urgentes) p.set('urgentes', '1');
+  if (opts.repondues) p.set('repondues', '1');
   if (opts.affectee !== undefined) p.set('affectee', opts.affectee);
   if (opts.groupe !== undefined) p.set('groupe', opts.groupe);
   if (opts.signalees) p.set('signalees', '1');
@@ -459,6 +462,14 @@ export interface CompteursInbox {
   aTraiterNonLues: number;
   /** Marquées urgentes et non archivées (migration 0216). Elles sont AUSSI dans `tout`. */
   urgentes: number;
+  /**
+   * Non archivées, où le client a écrit au moins une fois. Elles sont AUSSI dans `tout`.
+   *
+   * 🔴 ABSENT = UNE API D'AVANT CE DOSSIER, ET LE MENU LE CACHE ALORS. Vercel publie la console au push, l'API attend son
+   * déploiement : une ancienne API ignore `?repondues=1` et rendrait TOUTES les conversations sous un « Le client a
+   * répondu (0) », soit un mensonge sur la question même que le dossier pose. Jamais remplacé par zéro.
+   */
+  repondues?: number;
   signalees: number;
   archivees: number;
   /** Marquées « Traité » et non archivées. Elles sont AUSSI dans `tout`. */
@@ -485,6 +496,8 @@ export async function countConversationsParDossier(tenantId: string): Promise<Co
   return {
     tout: n(r?.tout), aTraiter: n(r?.aTraiter), aTraiterNonLues: n(r?.aTraiterNonLues), urgentes: n(r?.urgentes), signalees: n(r?.signalees),
     archivees: n(r?.archivees), traitees: n(r?.traitees), nonAffectees: n(r?.nonAffectees),
+    // Absent d'une API d'avant ce dossier : la clé reste absente, et le menu ne le montre pas (cf. `repondues`).
+    ...(typeof r?.repondues === 'number' && Number.isFinite(r.repondues) ? { repondues: r.repondues } : {}),
     ...(typeof r?.voitNonAffectees === 'boolean' ? { voitNonAffectees: r.voitNonAffectees } : {}),
     // Vérifié et non casté : ce tableau vient du réseau, et l'écran fait `.map` dessus pendant le rendu.
     parMembre: Array.isArray(r?.parMembre) ? r.parMembre.map((m) => ({ ...m, nonLues: n((m as { nonLues?: unknown }).nonLues) })) : [],

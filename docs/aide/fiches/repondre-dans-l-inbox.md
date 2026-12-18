@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: 3876f9
+source_empreinte: 5c0465
 publique: oui
 rubrique: parler-aux-clients
 rang: 1
@@ -95,6 +95,9 @@ place de la zone de réponse.
 ## Les dossiers
 
 - **Tout** : toutes les conversations, sauf celles que vous avez archivées.
+- **Le client a répondu** : celles où le client vous a écrit au moins une fois, qu'il réponde à une campagne ou
+  qu'il vous ait écrit le premier, même si le robot ou un collègue lui a déjà répondu. Quand vos campagnes remplissent
+  « Tout », ses réponses ne s'y perdent plus. Une réaction emoji (👍) compte aussi.
 - **À traiter** : celles où la balle est dans votre camp. Une conversation en sort dès que quelqu'un de
   chez vous, ou le robot, a répondu : on attend alors le client, il n'y a plus rien à faire.
 - **Traité** : celles que vous avez marquées « Traité » parce qu'il n'y a plus rien à répondre, même si le
