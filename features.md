@@ -2127,8 +2127,8 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 
 ## Inbox
 
-- **LE DOSSIER « LE CLIENT A RÉPONDU »** (2026-12-18, retour d'un client qui envoie des campagnes en masse : « Tout »
-  y montrait près d'un millier de conversations pour quelques dizaines de réponses). Dans le menu de dossiers, juste
+- **LE DOSSIER « LE CLIENT A RÉPONDU »** (2026-12-18, en ligne ; retour d'un client qui envoie des campagnes en
+  masse : « Tout » y montrait près d'un millier de conversations pour quelques dizaines de réponses). Dans le menu de dossiers, juste
   sous **Tout** : les conversations non archivées où le client a écrit au moins une fois, qu'il réponde à une campagne
   ou qu'il ait écrit le premier, quel que soit qui a parlé en dernier. Contrairement à « À traiter », il ne perd pas une
   conversation à laquelle l'agent de Meta ou un collègue a déjà répondu. Une réaction emoji compte. Il porte son

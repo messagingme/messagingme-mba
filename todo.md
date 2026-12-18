@@ -1,6 +1,15 @@
 # todo.md : backlog
 
 
+## 🟡 Le dossier « Le client a répondu » : ce que la relecture a laissé (2026-12-18, aucun rouge)
+
+- **Les captures de la fiche d'aide de l'Inbox montrent le menu sans le dossier** : le faux serveur de
+  `web/e2e/captures/repondre-dans-l-inbox.capture.ts` ne rend pas `repondues`, donc l'étape 1 (le menu) date d'avant.
+  Ajouter `repondues` à son compteur et refaire les captures (`npm run aide:captures`) au prochain lot qui touche l'Inbox.
+- **Le contrat avec l'index partiel 0092 n'est tenu que par un commentaire** (`CLIENT_A_REPONDU_SQL`,
+  `src/inbox/store.pg.ts`) : aucun test ne refuse une réécriture en `in (select …)` ou sur une autre colonne, qui ferait
+  balayer les entrants de toute la base sans erreur.
+
 ## 🟡 L'ancien bouton d'un modèle : ce que la relecture a laissé (2026-12-18, son rouge corrigé dans le lot)
 
 Plan `docs/superpowers/plans/2026-12-18-bouton-apres-parcours.md`. En production (`c23f17e14`), essai réel 396 passé.

@@ -135,9 +135,9 @@ silence. Même piège pour toute variable `NEXT_PUBLIC_*`.
 
 🔴 **UN ÉCRAN QUI APPELLE UNE ROUTE NEUVE CASSE DÈS LE PUSH, PAS AU DÉPLOIEMENT** (2026-09-21). Vercel publie
 la console à chaque `git push`, l'API attend sa revue et son déploiement : entre les deux, l'écran appelle une route
-que la production n'a pas. Même ordre pour une GARDE côté serveur que l'écran suppose (l'accord du CSM, 2026-12-09) :
-un écran qui tolère l'API d'avant expose ce que la garde protège. La parade : pousser l'écran APRÈS le déploiement de
-l'API, ou le faire tolérer l'absence de la route ; sinon, dire la fenêtre dans le plan et la réduire.
+que la production n'a pas. Même ordre pour une GARDE serveur que l'écran suppose (accord du CSM, 2026-12-09) : tolérer
+l'API d'avant expose ce qu'elle protège. Parade : l'écran APRÈS l'API, ou tolérant son absence, sinon dire et réduire
+la fenêtre. Un PARAMÈTRE neuf ne casse pas, il MENT (ignoré, 200 non filtré) : n'afficher que sur un signal de l'API.
 
 🔴 **AUCUNE GARDE MÉCANIQUE NE BLOQUE UN DÉPLOIEMENT, et c'est décidé** (Julien, 2026-09-24). Le hook
 `~/.claude/hooks/deploiement-garde.js` (et sa configuration `.claude/deploy.json`) existe mais n'est branché
