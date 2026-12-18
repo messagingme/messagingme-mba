@@ -6,6 +6,28 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-18 : le PDF propre à chaque destinataire dans POST /v1/sends (ACTIFF TRANSPORT)
+
+- **La demande** (ACTIFF TRANSPORT, espace warxg3, Free) : un bon de réservation en PDF par dossier, dans l'en-tête
+  Document d'un modèle utilitaire, envoyé depuis WordPress. L'API envoyait le fichier d'exemple du modèle, le même pour
+  tous. Plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md` ; décisions de Julien : toutes les offres,
+  un destinataire par appel dès qu'il porte un document, la marque « document par destinataire », 5 Mo.
+- **Lot A** (`664b05725`) : la migration 0364, `campaign_recipients.document_code` nulle et sans défaut, poussée seule et
+  appliquée en `migration=avant` (run 50259864345), relue en base (colonne, type, nullabilité, lecture du chemin chaud).
+- **Lot B** (`28ba054ff`, déployé par le run 50302520026, `migration=aucune`) : `recipients[0].document` recopié pendant
+  l'appel par le transport gardé (`recopierDocumentDonne`), son code posé sur la ligne du destinataire, déposé par le
+  moteur pour ce destinataire (`preparerDocumentDuContact`). La marque (indice de position 0, source `variable`) se pose à
+  la création (`perRecipientDocument`) ou par `PATCH /v1/templates/{name}` ; marqué, le fichier d'exemple ne part par
+  aucun chemin, et chaque chemin pose la même question (`enteteParDestinataire`). Relecture indépendante : aucun rouge,
+  sept jaunes au backlog. Un e2e de la doc comptait deux commandes `curl` sur la page Modèles (`f194c1394`).
+- **L'essai réel** (Julien, SANDBOX, 15 h 10) : un modèle créé par l'API avec la marque (201), approuvé par Meta en quinze
+  minutes, envoyé avec un PDF (201, livré, reçu sur le téléphone sous le nom « Bon de reservation ESSAI.pdf »), puis
+  sans PDF (422 `unsendable_target`, rien n'est parti).
+- **Ce qui a coûté** : le script d'essai déclarait `$entetes` et un paramètre `$EnTetes`. PowerShell ignore la casse des
+  noms de variables : le paramètre vide remplaçait les en-têtes, aucune requête ne portait la clé, et quatre clés ont
+  été créées pour rien. Un essai à blanc passé par la fonction elle-même l'aurait montré dès le premier 401.
+
+
 ## 2026-12-18 : le dossier « Le client a répondu » de l'Inbox
 
 - **La demande** (MUTAC, 2026-12-17) : « Tout » noie les réponses sous les campagnes, et « À traiter » perd celles

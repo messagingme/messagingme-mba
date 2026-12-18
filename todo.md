@@ -1,6 +1,29 @@
 # todo.md : backlog
 
 
+## 🟡 Le PDF par destinataire de l'API : le lot C et ce que la relecture a laissé (2026-12-18, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`. Lots A et B en production, essai réel passé.
+
+- **Lot C, ce que la fonction embarque** : `send_template_to_contact` (et `create_template`) gagnent le document et la
+  marque, avec leur description, le dictionnaire et la table de parité ; la fiche d'aide et ses traductions ;
+  `features.md` et l'empreinte de sa fiche ; `documentation.md` (le refus de l'API publique du plan du 2026-11-12 n'est
+  plus vrai) ; la FAQ du plugin et sa version.
+- **L'idempotence et une adresse re-signée** (`envoi-public.ts`, `empreinteCorps`) : un rejeu avec la même clé mais une
+  adresse de PDF renouvelée rend 422 `idempotency_key_reused`. Cas WordPress plausible : le dire dans la doc, ou sortir
+  `document.url` de l'empreinte.
+- **Le numéro du dépôt** (`wiring.ts`, `numeroDeLEspace`) : le PDF est déposé sur le numéro par défaut de l'espace ; un
+  envoi avec un autre `phoneNumberId` échouerait chez Meta (rien d'autre ne part). Préexistant pour les en-têtes.
+- **Un échec passager du dépôt chez Meta** se lit « introuvable ou effacé (30 jours) » : le motif est faux, un renvoi passe.
+- **Le dédoublonnage** (`documents/store.pg.ts`) : le même PDF vers le même numéro garde le nom du premier dépôt ; le
+  `filename` du second est ignoré.
+- **Une marque restée sur un modèle sans en-tête Document** le fait refuser partout, alors que le catalogue dit
+  `perRecipientDocument: false`. `PATCH ... false` répare.
+- **Le nom du fichier** ne retire pas les caractères de sens d'écriture (U+202E) : usurpation d'extension possible.
+- **Tests** : les faux `indices.get` et `enteteDocument` de l'API ignorent nom et langue ; la marque d'une autre langue
+  n'y est pas testée. `prepare_campaign` crée encore une campagne d'un modèle marqué, refusée ensuite par le worker, et
+  `hubspot-workflow.ts` accepte un scénario dont le modèle d'ouverture est marqué par l'API, refusé ensuite par le bloc.
+
 ## 🟡 Les inscriptions du 18 décembre : ce qui reste à décider (2026-12-18)
 
 Relevé sur quatre espaces Free bloqués à la connexion du numéro (j36tzy, gp25r4, axytq8, 356wn9).
