@@ -1,8 +1,9 @@
 /**
- * LES QUESTIONS DU NUMÉRO DANS LA CONSOLE (2026-10-30, plan `docs/superpowers/plans/2026-10-30-tunnel-numero-console-plugin.md`) :
- * celles du tunnel de la vitrine (`scripts/vitrine/tunnel-textes.ts`, l'arbre de Julien), à partir de la deuxième, car
- * l'espace a déjà son offre. `tests/questions-numero-vitrine.test.ts` les tient égales à la vitrine, au mot près, et la
- * skill `mise-en-service` du plugin pose les mêmes. Plus aucune voie par QR code.
+ * LES MOTS COMMUNS DU PARCOURS DU NUMÉRO (plan `docs/superpowers/plans/2026-10-30-tunnel-numero-console-plugin.md`).
+ * La vitrine lit ici les questions et les cartes qu'elle partage avec la console ; ses textes HTML et les variantes
+ * propres à chaque écran restent dans leurs rendus. Les branches communes vivent dans `partage/parcours-numero.ts`.
+ * `tests/questions-numero-vitrine.test.ts` garde les deux présentations et la skill `mise-en-service` alignées.
+ * Plus aucune voie par QR code.
  */
 import { AIDE_COMPTE_META_BUSINESS, AIDE_PAYER_META } from './partage/aide-connexion';
 

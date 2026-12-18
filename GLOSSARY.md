@@ -15,3 +15,7 @@ Ce vocabulaire décrit les campagnes créées dans un espace et les contacts qu'
 # Connecteurs
 
 **Connecteur HTTP** : Accès configuré par un espace vers le système HTTP d'un client. L'appelant prépare la cible, l'authentification et les données à envoyer ; le transport commun applique les gardes réseau (adresse publique, refus des redirections, délai et taille maximale de réponse). Ce terme ne désigne pas un connecteur MCP.
+
+# Numéro WhatsApp
+
+**Parcours du numéro** : Suite de choix qui détermine comment un espace relie son numéro à Messaging Me : numéro déjà utilisé dans l'application WhatsApp Business, numéro fourni par Messaging Me ou numéro apporté par l'espace. La vitrine et la console présentent ce même choix à des moments différents.

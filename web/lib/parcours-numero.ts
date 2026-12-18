@@ -1,3 +1,7 @@
+import { ARBRE_NUMERO } from './partage/parcours-numero';
+
+const suiteInconnue = (suite: never): never => { throw new Error(`suite du parcours du numéro inconnue : ${suite}`); };
+
 /**
  * L'ARBRE DES QUESTIONS DU PARCOURS NUMÉRO.
  *
@@ -82,25 +86,33 @@ export function reponsesDesQuestionsNumero(e: EtatQuestionsNumero): ReponsesQues
 /** Une réponse hors de la branche courante est ignorée ; une réponse parente remplace toute sa descendance. */
 export function repondreAuxQuestionsNumero(e: EtatQuestionsNumero, action: ReponseQuestionNumero): EtatQuestionsNumero {
   switch (action.question) {
-    case 'compte':
+    case 'compte': {
       // Elle n'aiguille plus (2026-12-17) : changée, elle garde la suite déjà répondue.
+      const suite = ARBRE_NUMERO.compte[action.reponse];
+      if (suite !== 'application') return suiteInconnue(suite);
       return e.compte === null ? { etape: 'application', compte: action.reponse, application: null } : { ...e, compte: action.reponse };
-    case 'application':
+    }
+    case 'application': {
       if (e.compte === null) return e;
-      return action.reponse === 'oui'
-        ? { etape: 'meme_numero', compte: e.compte, application: 'oui', memeNumero: null }
-        : { etape: 'deploiement', compte: e.compte, application: 'non', variante: 'sans', deploiement: null };
-    case 'meme_numero':
+      const suite = ARBRE_NUMERO.application[action.reponse];
+      if (suite === 'meme-numero') return { etape: 'meme_numero', compte: e.compte, application: 'oui', memeNumero: null };
+      if (suite === 'deploiement') return { etape: 'deploiement', compte: e.compte, application: 'non', variante: 'sans', deploiement: null };
+      return suiteInconnue(suite);
+    }
+    case 'meme_numero': {
       if (!('application' in e) || e.application !== 'oui') return e;
-      return action.reponse === 'oui'
-        ? { etape: 'coexistence', compte: e.compte, application: 'oui', memeNumero: 'oui' }
-        : { etape: 'deploiement', compte: e.compte, application: 'oui', memeNumero: 'non', variante: 'second', deploiement: null };
+      const suite = ARBRE_NUMERO.memeNumero[action.reponse];
+      if (suite === 'garder') return { etape: 'coexistence', compte: e.compte, application: 'oui', memeNumero: 'oui' };
+      if (suite === 'deploiement-second') return { etape: 'deploiement', compte: e.compte, application: 'oui', memeNumero: 'non', variante: 'second', deploiement: null };
+      return suiteInconnue(suite);
+    }
     case 'deploiement': {
       const origine = origineDe(e);
       if (origine === null) return e;
-      return action.reponse === 'application'
-        ? { ...origine, etape: 'fournir', deploiement: 'application', fournir: null }
-        : { ...origine, etape: 'numero_api', deploiement: 'api', numero: null, sert: null };
+      const suite = ARBRE_NUMERO.deploiement[action.reponse];
+      if (suite === 'fournir') return { ...origine, etape: 'fournir', deploiement: 'application', fournir: null };
+      if (suite === 'numero') return { ...origine, etape: 'numero_api', deploiement: 'api', numero: null, sert: null };
+      return suiteInconnue(suite);
     }
     case 'fournir':
       return e.etape === 'fournir' ? { ...e, fournir: action.reponse } : e;

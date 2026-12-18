@@ -14,6 +14,20 @@ export type FiliereNumero = (typeof FILIERES_NUMERO)[number];
 export type DestinationNumeroFourni = 'api' | 'application';
 export type PrixNumero = 'inclus' | 'essai' | 'payant';
 
+/**
+ * Les décisions communes au tunnel de la vitrine et à celui de la console.
+ * Chaque rendu choisit ses mots et son écran ; le sens d'une réponse reste ici.
+ * La console pose en plus « Où sert déjà votre numéro ? », après `numero.non`.
+ */
+export const ARBRE_NUMERO = {
+  compte: { oui: 'application', non: 'application', nsp: 'application' },
+  application: { oui: 'meme-numero', non: 'deploiement' },
+  memeNumero: { oui: 'garder', non: 'deploiement-second' },
+  deploiement: { application: 'fournir', api: 'numero' },
+  fournir: { oui: 'fourni-application', non: 'installer' },
+  numero: { oui: 'fourni', non: 'api-mien' },
+} as const;
+
 export function estModeNumero(x: unknown): x is ModeNumero {
   return typeof x === 'string' && (MODES_NUMERO as readonly string[]).includes(x);
 }
