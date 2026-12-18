@@ -44,7 +44,11 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
         const v = q.voies![i]!;
         expect(c.libelle[langue], c.offre).toBe(texte(avecFormule[i]!.libelle));
         expect(c.titre[langue], c.offre).toBe(texte(v.titre));
-        expect(c.badge?.[langue], c.offre).toBe(v.badge === undefined ? undefined : texte(v.badge));
+        // La vitrine ajoute « sans carte » au badge (Julien, 2026-12-18) ; la console le dit à côté, par son propre
+        // témoin (`offre-sans-carte`, `ChoixOffre.tsx`), et seulement quand l'essai sans carte est ouvert à l'espace.
+        const sansCarte = { fr: ', sans carte', en: ', no card' }[langue];
+        if (v.badge !== undefined) expect(texte(v.badge), c.offre).toMatch(new RegExp(`${sansCarte}$`));
+        expect(c.badge?.[langue], c.offre).toBe(v.badge === undefined ? undefined : texte(v.badge).replace(sansCarte, ''));
         // Le prix, son unité et la mention au pied (2026-11-13) ; la vitrine y met les logos de Claude Code et de Codex.
         expect(c.prix[langue], c.offre).toBe(texte(v.prix!));
         expect(c.unite?.[langue], c.offre).toBe(v.unite === undefined ? undefined : texte(v.unite));

@@ -261,8 +261,8 @@ describe('le tunnel du numéro WhatsApp', () => {
     expect(css).toContain('.bt-voie-choix:has([aria-pressed="true"]) .bt-voie{');
   });
 
-  it('🔴 la carte Pro dit son essai sous son prix, le titre aligné sur les autres (2026-11-13) ; le Solo aussi, 7 jours (2026-12-17)', () => {
-    for (const [langue, essai, essaiSolo] of [['fr', /^14&nbsp;jours d’essai gratuit$/, /^7&nbsp;jours d’essai gratuit$/], ['en', /^14-day free trial$/, /^7-day free trial$/]] as const) {
+  it('🔴 la carte Pro dit son essai sous son prix, le titre aligné sur les autres (2026-11-13) ; le Solo aussi, 7 jours (2026-12-17), et « sans carte » sur les deux (2026-12-18)', () => {
+    for (const [langue, essai, essaiSolo] of [['fr', /^14&nbsp;jours d’essai gratuit, sans carte$/, /^7&nbsp;jours d’essai gratuit, sans carte$/], ['en', /^14-day free trial, no card$/, /^7-day free trial, no card$/]] as const) {
       const cartes = TEXTES_TUNNEL[langue].questions.find((x) => x.id === 'offre')!.voies!;
       expect(cartes.map((c) => Boolean(c.badge)), langue).toEqual([false, true, true, false, false]);
       expect(cartes[1]!.badge, langue).toMatch(essaiSolo);

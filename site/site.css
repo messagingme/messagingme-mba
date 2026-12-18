@@ -970,7 +970,7 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 [data-question="offre"] .bt-ide,.bt-question.repondue .bt-voie-choix:has([aria-pressed="true"]) .bt-ide{color:#0B0E24}
 .bt-question.repondue .bt-voie-note{justify-content:center}
 [data-question="offre"] .bt-badge,.bt-question.repondue .bt-voie-choix:has([aria-pressed="true"]) .bt-badge{background:#E6F8EE;color:#0E7A3C}
-[data-question="offre"] .bt-badge{margin:12px 0 0;text-align:center;white-space:nowrap}
+[data-question="offre"] .bt-badge{margin:12px 0 0;border-radius:12px;text-align:center;text-wrap:balance}
 /* Le nom de la formule en pastille de couleur (Julien, 2026-11-13 : « faut que ça pète ») : une couleur par formule. */
 [data-question="offre"] .bt-voie :is(h2,h3){display:inline-block;margin:0 0 12px;padding:5px 14px;border-radius:999px;background:#0B0E24;color:#fff;font-size:.82rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 [data-question="offre"] .bt-voie-choix:nth-child(1) .bt-voie :is(h2,h3){background:#5B6178}
@@ -1189,7 +1189,7 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
    au max de la taille de l'écran, mégote pas ») ; les textes des issues gardent une largeur de lecture. */
 @media (min-width:721px){
   .bt-guide,.demarrer-une .bt-guide{max-width:none;width:min(calc(100vw - 64px),1600px);margin-left:calc(50% - min(50vw - 32px,800px))}
-  .bt-chemin > p,.bt-chemin .bt-demande,.bt-chemin .bt-etapes-fin p,.bt-question .bt-note-reponse,.bt-question .bt-aide{max-width:860px}
+  .bt-chemin .bt-demande,.bt-chemin .bt-etapes-fin p,.bt-question .bt-note-reponse,.bt-question .bt-aide{max-width:860px}
 }
 .bt-voie{height:100%;padding:22px;border:1px solid rgb(255 255 255 / .16);border-radius:16px;background:rgb(255 255 255 / .04)}
 .bt-voie :is(h2,h3){margin:0 0 10px;font-size:1rem}

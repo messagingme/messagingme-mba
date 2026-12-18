@@ -240,9 +240,9 @@ const fr = (): TexteTunnel => {
     // Le nom et le prix, rien d'autre (Julien, 2026-11-13 : « pas clair, pas vendeur ; on va éviter les textes qui
     // décrivent les options ») ; Free dit seulement ce qu'il faut pour s'en servir. Les prix sont ceux du code.
     { titre: 'Free', prix: '0&nbsp;€', unite: 'sans limite de durée', note: 'Besoin d’un IDE ou de {claude} / {codex}', plus: [], moins: [] },
-    // L'essai sans carte (2026-12-17) : le Solo a le sien, 7 jours ; « sans carte » se dit dans l'issue et sur la page Tarifs.
-    { titre: 'Solo', badge: `${ESSAI_SOLO_JOURS}&nbsp;jours d’essai gratuit`, prix: euros(PRIX_SOLO_HT_CENTIMES.mois, 'fr'), unite: 'par mois', note: 'Pour un seul utilisateur', plus: [], moins: [] },
-    { titre: 'Pro', badge: `${ESSAI_PRO_JOURS}&nbsp;jours d’essai gratuit`, prix: euros(PRIX_PRO_HT_CENTIMES.mois, 'fr'), unite: 'par mois', plus: [], moins: [] },
+    // L'essai sans carte (2026-12-17) : le Solo a le sien, 7 jours ; « sans carte » se dit sur la carte (Julien, 2026-12-18), dans l'issue et sur la page Tarifs.
+    { titre: 'Solo', badge: `${ESSAI_SOLO_JOURS}&nbsp;jours d’essai gratuit, sans carte`, prix: euros(PRIX_SOLO_HT_CENTIMES.mois, 'fr'), unite: 'par mois', note: 'Pour un seul utilisateur', plus: [], moins: [] },
+    { titre: 'Pro', badge: `${ESSAI_PRO_JOURS}&nbsp;jours d’essai gratuit, sans carte`, prix: euros(PRIX_PRO_HT_CENTIMES.mois, 'fr'), unite: 'par mois', plus: [], moins: [] },
     { titre: 'Business', prix: euros(PRIX_BUSINESS_HT_CENTIMES.mois, 'fr'), unite: 'par mois', plus: [], moins: [] },
     { titre: 'Entreprise', prix: 'Sur devis', plus: [], moins: [] },
   ];
@@ -363,7 +363,7 @@ const fr = (): TexteTunnel => {
       {
         // Le Pro a la console ET Claude Code (Julien, 2026-11-09, lot 3c) : la console finit ici, Claude Code suit l'arbre.
         id: 'pilote', texte: 'Où voulez-vous construire ?',
-        reponses: [{ libelle: 'La console', vers: 'console' }, { libelle: 'Claude Code ou Codex', vers: 'paiement', assistants: true }],
+        reponses: [{ libelle: 'La console Messaging Me', vers: 'console' }, { libelle: 'Claude Code ou Codex', vers: 'paiement', assistants: true }],
       },
       {
         // Le Crédit WhatsApp ne se prend pas ici : depuis l'ouverture de la vente (2026-11-11, lot 3v-2), dans la console, dès
@@ -510,16 +510,18 @@ const fr = (): TexteTunnel => {
       },
       {
         // Le Pro par la console (lot 3c) : la console pose elle-même les questions du numéro.
-        id: 'console', situation: 'En formule Pro, depuis la console', titre: 'Créez votre espace : la console vous guide', console: true,
+        id: 'console', situation: 'En formule Pro, depuis la console', titre: 'Créez votre espace : la console Messaging Me vous guide', console: true,
         textes: [
-          'La console vous pose les mêmes questions, puis ouvre la fenêtre de Meta : votre numéro, ou un numéro fourni.',
+          'Suivez le parcours proposé. Si vous avez besoin d’un numéro, nous pourrons vous en fournir un.',
         ],
         parOffre: {
           // L'essai sans carte (2026-12-17) : un clic dans la console, ni carte ni page de paiement.
           pro: [`Une fois votre espace créé, choisissez « Essayer Pro ${ESSAI_PRO_JOURS}&nbsp;jours » : l’essai gratuit démarre tout de suite, sans carte ni page de paiement. Pour garder la formule ensuite, vous la payez depuis la page Offre, au mois ou à l’année.`],
           solo: [`Une fois votre espace créé, choisissez « Essayer Solo ${ESSAI_SOLO_JOURS}&nbsp;jours » à « Quelle formule voulez-vous ? » : l’essai gratuit démarre tout de suite, sans carte. Ensuite, ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'fr')} par mois.`],
         },
-        prix: { apres: 0, pro: prixEssai, solo: prixSolo },
+        // Le numéro fourni, dit comme une offre (Julien, 2026-12-18). Le prix du Pro reste mot pour mot celui de la
+        // console (`PRIX_NUMERO_FOURNI`, `tests/questions-numero-vitrine.test.ts`).
+        prix: { apres: 0, pro: prixEssai, solo: `Ce numéro coûte ${numero} HT par mois.` },
         pasAPas: '/aide/connecter-mon-numero-whatsapp/',
       },
       {
@@ -618,8 +620,8 @@ const en = (): TexteTunnel => {
   const numero = euros(PRIX_NUMERO_AFFICHE_HT_CENTIMES, 'en');
   const offres: readonly Voie[] = [
     { titre: 'Free', prix: '€0', unite: 'with no time limit', note: 'Needs an IDE or {claude} / {codex}', plus: [], moins: [] },
-    { titre: 'Solo', badge: `${ESSAI_SOLO_JOURS}-day free trial`, prix: euros(PRIX_SOLO_HT_CENTIMES.mois, 'en'), unite: 'a month', note: 'For a single user', plus: [], moins: [] },
-    { titre: 'Pro', badge: `${ESSAI_PRO_JOURS}-day free trial`, prix: euros(PRIX_PRO_HT_CENTIMES.mois, 'en'), unite: 'a month', plus: [], moins: [] },
+    { titre: 'Solo', badge: `${ESSAI_SOLO_JOURS}-day free trial, no card`, prix: euros(PRIX_SOLO_HT_CENTIMES.mois, 'en'), unite: 'a month', note: 'For a single user', plus: [], moins: [] },
+    { titre: 'Pro', badge: `${ESSAI_PRO_JOURS}-day free trial, no card`, prix: euros(PRIX_PRO_HT_CENTIMES.mois, 'en'), unite: 'a month', plus: [], moins: [] },
     { titre: 'Business', prix: euros(PRIX_BUSINESS_HT_CENTIMES.mois, 'en'), unite: 'a month', plus: [], moins: [] },
     { titre: 'Enterprise', prix: 'On quote', plus: [], moins: [] },
   ];
@@ -724,7 +726,7 @@ const en = (): TexteTunnel => {
       },
       {
         id: 'pilote', texte: 'Where do you want to build?',
-        reponses: [{ libelle: 'The console', vers: 'console' }, { libelle: 'Claude Code or Codex', vers: 'paiement', assistants: true }],
+        reponses: [{ libelle: 'The Messaging Me console', vers: 'console' }, { libelle: 'Claude Code or Codex', vers: 'paiement', assistants: true }],
       },
       {
         id: 'paiement', texte: 'How do you want to pay for your Meta messages?', precision: 'Yes, Meta bills each template you send 💸',
@@ -842,15 +844,15 @@ const en = (): TexteTunnel => {
         pasAPas: '/en/help/pay-for-your-messages-without-a-card-at-meta/',
       },
       {
-        id: 'console', situation: 'With the Pro plan, from the console', titre: 'Create your workspace: the console guides you', console: true,
+        id: 'console', situation: 'With the Pro plan, from the console', titre: 'Create your workspace: the Messaging Me console guides you', console: true,
         textes: [
-          'The console asks you the same questions, then opens Meta’s window: your number, or a provided number.',
+          'Follow the steps it offers. If you need a number, we can provide one.',
         ],
         parOffre: {
           pro: [`Once your workspace is created, choose “Try Pro for ${ESSAI_PRO_JOURS} days”: the free trial starts at once, with no card and no payment page. To keep the plan afterwards, you pay for it from the Plan page, monthly or yearly.`],
           solo: [`Once your workspace is created, choose “Try Solo for ${ESSAI_SOLO_JOURS} days” under “Which plan do you want?”: the free trial starts at once, with no card. Then ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'en')} a month.`],
         },
-        prix: { apres: 0, pro: prixEssai, solo: prixSolo },
+        prix: { apres: 0, pro: prixEssai, solo: `This number costs ${numero} a month, excluding VAT.` },
         pasAPas: '/en/help/connect-my-whatsapp-number/',
       },
       {
