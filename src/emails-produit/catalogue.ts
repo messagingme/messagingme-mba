@@ -257,7 +257,7 @@ export const CATALOGUE = [
     },
   },
   {
-    // La fenêtre de Meta revenue deux fois sans retour en une demi-heure, sans numéro relié (plan
+    // La fenêtre de Meta revenue deux fois sans retour en sept jours, sans numéro relié (plan
     // `2026-12-17-tunnel-fenetre-meta.md`, lot C) : le lien entre la fenêtre et la console casse, le plus souvent sur un
     // téléphone, quand la personne passe dans WhatsApp Business. Une fois par espace (occasion `aide_connexion`). Service, et
     // non commercial (décision de Julien, 2026-12-17) : il aide à finir un geste en cours, il part aussi à qui s'est désinscrit.
@@ -265,7 +265,7 @@ export const CATALOGUE = [
     categorie: 'service',
     aide: LIGNES_AIDE.depannage,
     nom: 'Connexion du numéro : la fenêtre de Meta n’a pas abouti',
-    quand: 'La fenêtre de Meta revient deux fois sans réponse à la console en 30 minutes, et l’espace n’a toujours pas de numéro. Une fois par espace.',
+    quand: 'La fenêtre de Meta revient deux fois sans réponse à la console en 7 jours, et l’espace n’a toujours pas de numéro. Une fois par espace.',
     variables: { lien_numero: LIEN_NUMERO, lien_support: LIEN_SUPPORT },
     textes: {
       fr: {

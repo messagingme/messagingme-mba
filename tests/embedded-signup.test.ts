@@ -196,10 +196,10 @@ describe('POST /embedded-signup/complete', () => {
     await directe.server.close();
   });
 
-  it('🔴 un enregistrement refusé ou en panne après la fenêtre se journalise dans l’espace, son statut seul (le parcours disséqué)', async () => {
+  it('🔴 un enregistrement refusé ou en panne après la fenêtre se journalise dans l’espace, son statut et la cause du refus (le parcours disséqué)', async () => {
     const refuse = app({ verifyWaba: async () => { throw new Error('pas à vous'); } });
     const r = await refuse.server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: BODY });
-    expect(refuse.cap.audits).toEqual([{ action: 'numero.connexion_echouee', detail: { statut: r.statusCode, parLaLigne: false } }]);
+    expect(refuse.cap.audits).toEqual([{ action: 'numero.connexion_echouee', detail: { statut: r.statusCode, parLaLigne: false, cause: 'acces_refuse' } }]);
     await refuse.server.close();
     const enPanne = app({}, async () => { throw new Error('base indisponible'); });
     expect((await enPanne.server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: BODY })).statusCode).toBe(500);
@@ -224,6 +224,7 @@ describe('POST /embedded-signup/complete', () => {
     const { server, cap } = app({}, undefined, undefined, undefined, async () => '360dialog');
     const res = await server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: BODY });
     expect(res.statusCode).toBe(409);
+    expect(cap.audits.map((a) => a.detail)).toEqual([{ statut: 409, parLaLigne: false, cause: 'numero_360dialog' }]);
     expect([cap.exchanged, cap.linked, cap.saved]).toEqual([[], [], []]);
     await server.close();
   });
@@ -251,6 +252,8 @@ describe('POST /embedded-signup/complete', () => {
     const { server, cap } = app({}, async () => { throw new TenantConflictError('phone_number', 'pn-1'); });
     const res = await server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: BODY });
     expect(res.statusCode).toBe(409);
+    // Le journal de l'espace dit POURQUOI (axytq8, 2026-12-18 : un 409 sans cause, cinq motifs possibles).
+    expect(cap.audits).toEqual([{ action: 'numero.connexion_echouee', detail: { statut: 409, parLaLigne: false, cause: 'rattache_ailleurs' } }]);
     // le conflit interrompt AVANT les étapes suivantes : rien n'est abonné, registré, ni sauvegardé.
     expect(cap.subscribed).toHaveLength(0);
     expect(cap.registered).toHaveLength(0);
@@ -387,12 +390,14 @@ describe('POST /embedded-signup/complete sans identifiants (parcours déjà abou
     const deuxWabas = app({ ...repechage, ...sansNumeroActuel, wabasForToken: async () => ['w1', 'w2'] });
     const r1 = await deuxWabas.server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: JSON.stringify({ code: 'c' }) });
     expect(r1.statusCode).toBe(409);
+    expect(deuxWabas.cap.audits.map((a) => a.detail)).toEqual([{ statut: 409, parLaLigne: false, cause: 'plusieurs_comptes' }]);
     expect(deuxWabas.cap.linked).toHaveLength(0);
     await deuxWabas.server.close();
 
     const deuxNums = app({ ...repechage, ...sansNumeroActuel, listPhones: async () => [{ id: 'a' }, { id: 'b' }] });
     const r2 = await deuxNums.server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: JSON.stringify({ code: 'c' }) });
     expect(r2.statusCode).toBe(409);
+    expect(deuxNums.cap.audits.map((a) => a.detail)).toEqual([{ statut: 409, parLaLigne: false, cause: 'plusieurs_numeros' }]);
     expect(deuxNums.cap.linked).toHaveLength(0);
     await deuxNums.server.close();
   });

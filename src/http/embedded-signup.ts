@@ -16,6 +16,7 @@ import {
   activerNumero,
   connecterNumero,
   demanderCodeNumero,
+  type CauseRefusConnexion,
   type DepsActivationNumero,
   type DepsConnexionNumero,
   type DepsDemandeCodeNumero,
@@ -112,11 +113,17 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
   aideApresContactsPerdus(tenantId: string): Promise<void>;
 }
 
-/** Combien de fenêtres sans retour, dans la demi-heure de la retenue, avant l'e-mail d'aide au client. */
+/** Combien de fenêtres sans retour, dans `FENETRE_AIDE_CONNEXION_MS`, avant l'e-mail d'aide au client. */
 export const CONTACTS_PERDUS_AVANT_AIDE = 2;
+/**
+ * Sur combien de temps ces fenêtres se comptent : sept jours, et plus la demi-heure de la retenue de l'alerte. Un client qui
+ * revient une heure et demie après son premier essai manqué n'était pas aidé (gp25r4, 2026-12-18 : un contact perdu à
+ * 7 h 07, une page quittée à 8 h 37, sur un téléphone). L'e-mail reste unique par espace (son occasion en base).
+ */
+export const FENETRE_AIDE_CONNEXION_MS = 7 * 24 * 60 * 60_000;
 
 export interface DepsAideConnexion {
-  /** Les fenêtres sans retour de l'espace (`ACTIONS_SANS_RETOUR`) depuis `RETENUE_ALERTE_CONTACT_PERDU_MS`, celle qui vient d'arriver comprise. */
+  /** Les fenêtres sans retour de l'espace (`ACTIONS_SANS_RETOUR`) depuis `FENETRE_AIDE_CONNEXION_MS`, celle qui vient d'arriver comprise. */
   compter(tenantId: string): Promise<number>;
   /** L'espace a-t-il un numéro relié ? Alors l'aide n'a plus d'objet. */
   numeroRelie(tenantId: string): Promise<boolean>;
@@ -126,8 +133,8 @@ export interface DepsAideConnexion {
 
 /**
  * L'AIDE AU CLIENT APRÈS DES FENÊTRES DE META SANS RETOUR (plan `2026-12-17-tunnel-fenetre-meta.md`, lot C) : Julien était
- * seul prévenu ; le client, sur son téléphone, recommençait cinq fois (pvksg2, 2026-12-17). Au deuxième contact perdu de la
- * demi-heure, sans numéro relié, l'e-mail `aide_connexion` part aux admins, une fois par espace : l'occasion est la
+ * seul prévenu ; le client, sur son téléphone, recommençait cinq fois (pvksg2, 2026-12-17). À la deuxième fenêtre sans retour
+ * en sept jours (`FENETRE_AIDE_CONNEXION_MS`), sans numéro relié, l'e-mail `aide_connexion` part aux admins, une fois par espace : l'occasion est la
  * réservation en base (`creerEmetteurEmails`), quel que soit le nombre de copies de l'API. Ne lève jamais.
  */
 export async function envoyerAideConnexion(d: DepsAideConnexion, tenant: string): Promise<void> {
@@ -393,11 +400,14 @@ export function registerEmbeddedSignup(
   // l'import ou l'aperçu de site.
   const couteux = gardeEtendue(garde, limiteCouteuse);
   /**
-   * L'enregistrement refusé après la fenêtre de Meta (lot 2 du parcours disséqué) : son statut seul, jamais le message,
-   * qui peut reprendre ce que le corps disait. Au mieux (`makeJournal`) : il ne remplace jamais l'erreur de la connexion.
+   * L'enregistrement refusé après la fenêtre de Meta (lot 2 du parcours disséqué) : son statut et la cause du refus, en
+   * liste fermée (`CAUSES_REFUS_CONNEXION`), jamais le message, qui peut reprendre ce que le corps disait. Une panne (500)
+   * n'a pas de cause. Au mieux (`makeJournal`) : il ne remplace jamais l'erreur de la connexion.
    */
-  const journalEchec = (tenant: string, req: { auth?: { userId: string; viaLien?: true } }, statut: number, parLaLigne: boolean): Promise<void> =>
-    journal(tenant, req, 'numero.connexion_echouee', { kind: 'tenant', id: tenant }, { statut, parLaLigne });
+  const journalEchec = (
+    tenant: string, req: { auth?: { userId: string; viaLien?: true } }, statut: number, parLaLigne: boolean, cause?: CauseRefusConnexion,
+  ): Promise<void> =>
+    journal(tenant, req, 'numero.connexion_echouee', { kind: 'tenant', id: tenant }, { statut, parLaLigne, ...(cause ? { cause } : {}) });
 
   app.get('/tenants/:tenantId/embedded-signup/config', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
@@ -470,7 +480,7 @@ export function registerEmbeddedSignup(
       throw err;
     }
     if (!r.ok) {
-      await journalEchec(tenant, req, r.statut, parLaLigne);
+      await journalEchec(tenant, req, r.statut, parLaLigne, r.cause);
       // La fenêtre du partenaire a fini chez Meta : le compte est peut-être déjà partagé avec lui, même refusé ici (relecture
       // du lot E, jaune 1). Julien est alerté ; la réponse d'erreur part de toute façon, avec son message.
       if (parLaLigne) {

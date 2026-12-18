@@ -8968,7 +8968,8 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   `lireEcranDeFermetureEs`), `numero.fenetre_erreur` (le code de Meta) et `numero.fenetre_quittee` (la page déchargée,
   `pagehide`, pendant qu'une fenêtre de Meta est ouverte sans retour ; toutes les étapes partent en `keepalive`). ⚠️ Pas de « fenêtre bloquée » :
   `peutEtreBloquee` vaut vrai dès que la fenêtre reste ouverte cinq secondes. Le serveur écrit `numero.connexion_echouee`
-  quand l'enregistrement après la fenêtre échoue (son statut seul, jamais le message, qui peut reprendre le corps). S'y
+  quand l'enregistrement après la fenêtre échoue (son statut et la cause du refus en liste fermée, `CAUSES_REFUS_CONNEXION`,
+  jamais le message, qui peut reprendre le corps). S'y
   ajoutent les traces d'avant : `numero.contact_perdu`, `compte.relie_sans_numero`, `numero.connecte`, `numero.active`, et
   `mcp.ecriture` des outils du parcours (`OUTILS_PARCOURS`, chaque appel de l'attente compris), dont celle de
   `start_whatsapp_connection` porte le `mode` demandé (`detailTrace` de l'outil, une liste fermée, jamais un argument
@@ -8979,8 +8980,8 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   (`NUMERO_DE_L_APPLICATION`, `web/lib/partage/erreurs-meta.ts`) ; l'état de la connexion le porte une heure
   (`numeroDeLApplication`, `PgAuditStore.derniereErreurFenetre`), et l'attente de Claude le fait relancer en coexistence,
   sauf si elle attend déjà dans ce mode.
-- **L'aide au client après des fenêtres sans retour** (même plan, lot C) : à la deuxième fenêtre sans retour de la
-  demi-heure sans numéro relié, `envoyerAideConnexion` émet l'e-mail de service `aide_connexion` aux admins, une fois par
+- **L'aide au client après des fenêtres sans retour** (même plan, lot C) : à la deuxième fenêtre sans retour en sept
+  jours (`FENETRE_AIDE_CONNEXION_MS`, et non la demi-heure de la retenue de l'alerte) sans numéro relié, `envoyerAideConnexion` émet l'e-mail de service `aide_connexion` aux admins, une fois par
   espace (occasion en base), après la trace et avant la retenue de l'alerte à Julien.
 - 🔴 **Une fenêtre sans retour, c'est le contact perdu OU la page quittée pendant la fenêtre** (`ACTIONS_SANS_RETOUR`,
   plan `docs/superpowers/plans/2026-12-17-page-quittee-alerte.md`). Une page déchargée fenêtre ouverte ne recevra jamais

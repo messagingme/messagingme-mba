@@ -100,7 +100,18 @@ export type TraceConnexionNumero =
 
 export type TracerConnexionNumero = (trace: TraceConnexionNumero) => Promise<void>;
 
-type RefusConnexion = { ok: false; statut: 409 | 422; error: string };
+/**
+ * Pourquoi l'enregistrement est refusé après la fenêtre de Meta, en liste fermée : c'est ce que le journal de l'espace
+ * garde (`numero.connexion_echouee`), le message pouvant reprendre un compte ou un numéro. Sans elle, un 409 ne disait
+ * pas lequel de ses cinq motifs avait arrêté le client (axytq8, 2026-12-18).
+ */
+export const CAUSES_REFUS_CONNEXION = [
+  'numero_360dialog', 'echange_code', 'aucun_compte', 'plusieurs_comptes', 'plusieurs_numeros', 'lecture_compte',
+  'acces_refuse', 'rattache_ailleurs', 'second_numero',
+] as const;
+export type CauseRefusConnexion = (typeof CAUSES_REFUS_CONNEXION)[number];
+
+type RefusConnexion = { ok: false; statut: 409 | 422; cause: CauseRefusConnexion; error: string };
 
 export type IssueConnexionNumero = RefusConnexion | {
   ok: true;
@@ -211,7 +222,7 @@ export async function connecterNumero(
 ): Promise<IssueConnexionNumero> {
   const tenant = input.tenantId;
   if ((await deps.fournisseurDeLEspace(tenant)) === '360dialog') {
-    return { ok: false, statut: 409, error: 'Le numéro de cet espace est relié par 360dialog : la connexion Meta le remplacerait. Déconnectez-le d’abord.' };
+    return { ok: false, statut: 409, cause: 'numero_360dialog', error: 'Le numéro de cet espace est relié par 360dialog : la connexion Meta le remplacerait. Déconnectez-le d’abord.' };
   }
 
   let businessToken: string;
@@ -221,7 +232,7 @@ export async function connecterNumero(
     const msg = texteDe(err);
     // eslint-disable-next-line no-console
     console.error(`embedded-signup: échange du code impossible (tenant ${tenant}) : ${msg}`);
-    return { ok: false, statut: 422, error: `échange du code Meta échoué : ${msg}` };
+    return { ok: false, statut: 422, cause: 'echange_code', error: `échange du code Meta échoué : ${msg}` };
   }
 
   let wabaId = input.wabaId?.trim() ?? '';
@@ -238,12 +249,12 @@ export async function connecterNumero(
         if (wabas.length === 0) {
           // eslint-disable-next-line no-console
           console.error(`embedded-signup: le token du tenant ${tenant} n'expose aucun compte WhatsApp (granular_scopes sans cible)`);
-          return { ok: false, statut: 422, error: 'le compte Meta connecté n’expose aucun compte WhatsApp. Termine le parcours Meta jusqu’au bout, en partageant bien ton compte WhatsApp avec l’application.' };
+          return { ok: false, statut: 422, cause: 'aucun_compte', error: 'le compte Meta connecté n’expose aucun compte WhatsApp. Termine le parcours Meta jusqu’au bout, en partageant bien ton compte WhatsApp avec l’application.' };
         }
         if (wabas.length > 1) {
           const porteur = await compteQuiPorte(deps.meta, wabas, await numeroActuel(), businessToken);
           if (porteur === null) {
-            return { ok: false, statut: 409, error: `ce compte Meta donne accès à ${wabas.length} comptes WhatsApp : impossible de deviner lequel rattacher.` };
+            return { ok: false, statut: 409, cause: 'plusieurs_comptes', error: `ce compte Meta donne accès à ${wabas.length} comptes WhatsApp : impossible de deviner lequel rattacher.` };
           }
           wabaId = porteur;
         } else {
@@ -255,7 +266,7 @@ export async function connecterNumero(
         if (phones.length > 1) {
           const n = await numeroActuel();
           if (n === null || !phones.some((p) => p.id === n)) {
-            return { ok: false, statut: 409, error: `ce compte WhatsApp contient ${phones.length} numéros : impossible de deviner lequel rattacher.` };
+            return { ok: false, statut: 409, cause: 'plusieurs_numeros', error: `ce compte WhatsApp contient ${phones.length} numéros : impossible de deviner lequel rattacher.` };
           }
           phoneNumberId = n;
         } else if (phones.length === 0) {
@@ -270,7 +281,7 @@ export async function connecterNumero(
       const msg = texteDe(err);
       // eslint-disable-next-line no-console
       console.error(`embedded-signup: repêchage des identifiants impossible (tenant ${tenant}) : ${msg}`);
-      return { ok: false, statut: 422, error: `lecture du compte WhatsApp impossible : ${msg}` };
+      return { ok: false, statut: 422, cause: 'lecture_compte', error: `lecture du compte WhatsApp impossible : ${msg}` };
     }
   }
 
@@ -281,16 +292,16 @@ export async function connecterNumero(
       const msg = texteDe(err);
       // eslint-disable-next-line no-console
       console.error(`embedded-signup: preuve d'appartenance refusée (tenant ${tenant}, waba ${wabaId}, sans numéro) : ${msg}`);
-      return { ok: false, statut: 422, error: `le compte Meta connecté ne donne pas accès à ce compte WhatsApp : ${msg}` };
+      return { ok: false, statut: 422, cause: 'acces_refuse', error: `le compte Meta connecté ne donne pas accès à ce compte WhatsApp : ${msg}` };
     }
     try {
       await deps.inscriptions.lierCompteSansNumero({ tenantId: tenant, wabaId });
     } catch (err) {
       if (err instanceof TenantConflictError) {
-        return { ok: false, statut: 409, error: 'ce compte WhatsApp est déjà rattaché à un autre workspace' };
+        return { ok: false, statut: 409, cause: 'rattache_ailleurs', error: 'ce compte WhatsApp est déjà rattaché à un autre workspace' };
       }
       if (err instanceof SecondNumeroRefuseError) {
-        return { ok: false, statut: 409, error: messageSecondNumero(err) };
+        return { ok: false, statut: 409, cause: 'second_numero', error: messageSecondNumero(err) };
       }
       throw err;
     }
@@ -325,7 +336,7 @@ export async function connecterNumero(
     const msg = texteDe(err);
     // eslint-disable-next-line no-console
     console.error(`embedded-signup: preuve d'appartenance refusée (tenant ${tenant}, waba ${wabaId}, numéro ${phoneNumberId}) : ${msg}`);
-    return { ok: false, statut: 422, error: `le compte Meta connecté ne donne pas accès à ce numéro/WABA : ${msg}` };
+    return { ok: false, statut: 422, cause: 'acces_refuse', error: `le compte Meta connecté ne donne pas accès à ce numéro/WABA : ${msg}` };
   }
 
   // 🔴 La coexistence (plan 2026-10-24). Meta est TOUJOURS interrogé sur le numéro, une fois, dans un appel à part qui ne
@@ -361,10 +372,10 @@ export async function connecterNumero(
     });
   } catch (err) {
     if (err instanceof TenantConflictError) {
-      return { ok: false, statut: 409, error: 'ce numéro ou ce WABA est déjà rattaché à un autre workspace' };
+      return { ok: false, statut: 409, cause: 'rattache_ailleurs', error: 'ce numéro ou ce WABA est déjà rattaché à un autre workspace' };
     }
     if (err instanceof SecondNumeroRefuseError) {
-      return { ok: false, statut: 409, error: messageSecondNumero(err) };
+      return { ok: false, statut: 409, cause: 'second_numero', error: messageSecondNumero(err) };
     }
     throw err;
   }

@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import {
-  CONTACTS_PERDUS_AVANT_AIDE, RETENUE_ALERTE_CONTACT_PERDU_MS, envoyerAideConnexion, signalerContactPerdu,
+  CONTACTS_PERDUS_AVANT_AIDE, FENETRE_AIDE_CONNEXION_MS, RETENUE_ALERTE_CONTACT_PERDU_MS, envoyerAideConnexion, signalerContactPerdu,
   type DepsAideConnexion, type EmbeddedSignupRouteDeps,
 } from '../src/http/embedded-signup';
 import type { IssueTelegram } from '../src/ops/telegram';
@@ -232,6 +233,14 @@ describe('envoyerAideConnexion : l’e-mail d’aide au client (lot C du 2026-12
       cle: 'aide_connexion', tenantId: T, occasion: 'aide_connexion', a: 'admins',
       valeurs: { lien_numero: 'https://console.exemple.test/connecter-whatsapp', lien_support: 'https://console.exemple.test/support' },
     }]);
+  });
+
+  it('🔴 les deux fenêtres se comptent sur sept jours, pas sur la demi-heure de l’alerte, et le câblage passe cette durée', () => {
+    // gp25r4, 2026-12-18 : un contact perdu puis une page quittée à une heure et demie d'écart, sur un téléphone, et aucun e-mail.
+    expect(FENETRE_AIDE_CONNEXION_MS).toBe(7 * 24 * 60 * 60_000);
+    expect(FENETRE_AIDE_CONNEXION_MS).toBeGreaterThan(RETENUE_ALERTE_CONTACT_PERDU_MS);
+    const cablage = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
+    expect(cablage).toContain('auditStore.compterDepuis(t, ACTIONS_SANS_RETOUR, FENETRE_AIDE_CONNEXION_MS)');
   });
 
   it('🔴 rien si un numéro est relié, et une panne ne lève pas', async () => {

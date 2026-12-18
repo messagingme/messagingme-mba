@@ -231,7 +231,7 @@ import type { ChampsFiche } from './campaign/build';
 import { RateLimiter } from './auth/rate-limit';
 import { resolveTenantCode } from './ids/tenant-code';
 import { MetaEmbeddedSignupClient } from './meta/embedded-signup';
-import { ACTIONS_SANS_RETOUR, envoyerAideConnexion, RETENUE_ALERTE_CONTACT_PERDU_MS } from './http/embedded-signup';
+import { ACTIONS_SANS_RETOUR, envoyerAideConnexion, FENETRE_AIDE_CONNEXION_MS } from './http/embedded-signup';
 import { setTimeout as dormir } from 'node:timers/promises';
 import { activationPour, type MbaRouteDeps } from './http/mba';
 import { listerOutilsMba, type MbaOutilsDeps } from './http/mba-outils';
@@ -2988,10 +2988,10 @@ async function main(): Promise<void> {
         fenetreRefuseeParLaLigne(fenetreDuPartenaire, tenant, i),
       // La fenêtre de Meta rendue sans code et sans annonce (`signalerContactPerdu`, 2026-12-15) : Julien est alerté.
       alerter: (texte: string) => envoyerTelegram(`[mba-${NOM_API}] ${texte}`),
-      // Et le client, à la deuxième fenêtre sans retour de la demi-heure (contact perdu ou page quittée) sans numéro relié
+      // Et le client, à la deuxième fenêtre sans retour en sept jours (contact perdu ou page quittée) sans numéro relié
       // (lot C du 2026-12-17) : l'e-mail `aide_connexion`.
       aideApresContactsPerdus: (tenant: string) => envoyerAideConnexion({
-        compter: (t) => auditStore.compterDepuis(t, ACTIONS_SANS_RETOUR, RETENUE_ALERTE_CONTACT_PERDU_MS),
+        compter: (t) => auditStore.compterDepuis(t, ACTIONS_SANS_RETOUR, FENETRE_AIDE_CONNEXION_MS),
         numeroRelie: async (t) => (await numeroConnecte(t)) !== null,
         emettre: (e) => emetteurEmails.emettre(e),
         pages: {
