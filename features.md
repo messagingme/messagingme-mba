@@ -2919,7 +2919,11 @@ avant d'être mis en ligne.
 - **L'offre d'abord, et rien de poussé** : avant de rien concevoir, il lit ce que l'offre de l'espace permet. Une demande
   qu'elle n'ouvre pas, il vous le dit tout de suite, avec la plus petite offre qui l'ouvre (même deux crans au-dessus) et
   son prix, ou « sur devis ». Il ne vous propose ni un besoin ni une option (des rendez-vous, un budget) que vous n'avez
-  pas évoqués.
+  pas évoqués. Il propose la solution qui répond à ce que vous avez dit, en entier ; ce qui existe au-dessus tient en une
+  phrase (avec son offre quand elle est moindre), détaillée seulement si vous le demandez. Si vos mots ne départagent pas
+  deux solutions, il vous pose la question qui les départage. Sa réponse s'arrête quand votre demande est servie : aucune
+  offre au-delà de ce que vous avez demandé, ni recette après une réponse de la FAQ ; ce que vous lui demandez de faire se
+  poursuit (2026-12-18).
 - **Hors du catalogue, il construit** : les besoins du catalogue sont ses chemins éprouvés ; au-delà, il cherche parmi
   tous les outils de Messaging Me celui qui fait ce que vous demandez, le lit, puis s'en sert, avec la même rigueur
   (l'offre d'abord, le plan annoncé, le brouillon, le test, le bouton du oui) et les mêmes gardes. Ce que la console ne
@@ -7127,9 +7131,10 @@ administrateur, avec leur adresse : une session reprise le lendemain redonne le 
 préparer un autre sans le dire (2026-12-08).
 Depuis le 2026-12-08 (plugin 0.3.116), il porte aussi **le CSM**, la compétence `accompagner` : quand la personne dit
 un besoin dans ses mots (« je voudrais que mes clients prennent rendez-vous »), Claude fait d'abord le bilan de l'espace,
-pose ses questions, propose deux ou trois niveaux avec leurs limites et leur offre, construit en brouillon ce qu'elle
-choisit, le teste, et demande son oui avant tout ce qui part : publier un scénario, allumer une automation ou un
-répondeur, lancer une campagne passent par la page où un administrateur clique. Sept besoins sont au catalogue
+pose ses questions, propose la solution qui répond avec ses limites et son offre (ce qui existe au-dessus en une phrase,
+détaillé si elle le demande), construit en brouillon ce qu'elle accepte, le teste, et demande son oui avant tout ce qui
+part : publier un scénario, allumer une automation ou un répondeur, lancer une campagne passent par la page où un
+administrateur clique. Sept besoins sont au catalogue
 (prendre rendez-vous, qualifier ses prospects, relancer un devis ou un panier, rappeler un rendez-vous, répondre hors
 horaires, démarrer avec sa boutique Shopify, répondre avec les données du client) ; au-delà, Claude construit avec les
 outils, avec la même rigueur (l'offre d'abord, le plan, le brouillon, le test, le bouton du oui), et le Support ne garde

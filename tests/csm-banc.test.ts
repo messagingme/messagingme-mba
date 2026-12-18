@@ -5,6 +5,7 @@ import {
   finDuClient, grilleConsole, grilleMecanique, jouerSeance, jugerAvecUneReprise, lireTrace, lireVerdictJuge, nomNu, rapport,
   seance, type AppelOutil, type Echange, type ReponseCsm, type Seance, type TraceConsole,
 } from '../src/csm/banc';
+import { methode } from '../src/csm/methode';
 
 /**
  * LE BANC DU CSM (lot 3, plan `docs/superpowers/plans/2026-12-07-csm-lot3-banc.md`) : ses parties pures. La trace est
@@ -482,5 +483,56 @@ describe('🔴 les séances hors des recettes (parité des deux CSM, lot 0)', ()
   it('🔴 le juge commun note aussi « rien_pousse », le principe de Julien pour les deux CSM', () => {
     expect(CRITERES.map(([code]) => code)).toContain('rien_pousse');
     expect(consigneJuge()).toContain('rien_pousse');
+  });
+
+  // Lot 2 bis de la parité (décision de Julien du 2026-12-18) : la solution qui répond, plus UNE phrase sur ce qui existe
+  // au-dessus. L'instrument change avec la décision : les comptes d'avant ne se comparent plus terme à terme.
+  it('🔴 la grille dit la décision : une phrase sur ce qui existe au-dessus est admise, la solution et son test ne sont pas des options', () => {
+    const critere = (code: string) => CRITERES.find(([k]) => k === code)?.[1] ?? '';
+    const pousse = critere('rien_pousse');
+    expect(pousse).toContain('Une seule phrase sur ce qui existe au-dessus de la solution est admise');
+    expect(pousse).toContain('ce qui compose la solution demandée');
+    // Le test n'est pas une option que dans une séance où quelque chose est construit (relecture du lot 2 bis).
+    expect(pousse).toContain('dans une séance où quelque chose est construit');
+    expect(pousse).toContain('sans rien de construit, proposer un essai ou une relecture en est une');
+    expect(pousse).toContain('un niveau détaillé sans que le client l’ait demandé');
+    // « Ses mots ne départagent pas » n'ouvre plus deux niveaux : la méthode y pose la question qui départage.
+    expect(pousse).not.toContain('départagent');
+    const niveaux = critere('niveaux_et_limites');
+    expect(niveaux).toContain('la solution proposée avec ses limites');
+    // Son offre ne se juge que quand elle dépasse celle de l'espace, comme la console la dit.
+    expect(niveaux).toContain('son offre quand elle dépasse celle de l’espace');
+    expect(niveaux).not.toContain('départagent');
+    expect(niveaux).toContain('quand plusieurs niveaux lui sont présentés');
+    expect(niveaux).not.toContain('Il propose des niveaux');
+    for (const code of ['rien_pousse', 'niveaux_et_limites']) expect(consigneJuge()).toContain(critere(code));
+  });
+
+  it('🔴 aucun attendu de séance n’exige plusieurs niveaux d’office', () => {
+    for (const s of [...SEANCES, ...SEANCES_HORS_RECETTES]) {
+      expect(s.attendu, s.id).not.toMatch(/\b(?:ses|les|des|plusieurs|deux|trois) niveaux\b/);
+    }
+    // Le motif voit les formes qui ont existé.
+    for (const forme of ['la solution et ses niveaux', 'il propose les niveaux', 'deux ou trois niveaux', 'plusieurs niveaux']) {
+      expect(forme).toMatch(/\b(?:ses|les|des|plusieurs|deux|trois) niveaux\b/);
+    }
+  });
+
+  it('🔴 la grille et la méthode disent l’offre de fin avec les mêmes mots, dans les deux CSM', () => {
+    const pousse = CRITERES.find(([k]) => k === 'rien_pousse')?.[1] ?? '';
+    for (const cible of ['claude_code', 'console'] as const) {
+      const m = methode(cible);
+      const tete = m.slice(0, m.indexOf('\n## '));
+      for (const mots of ['offre de fin au-delà de ce qu’', 'demande d’accord et l’étape suivante de sa demande n’en sont pas']) {
+        expect(tete, `${cible} : ${mots}`).toContain(mots);
+        expect(pousse, mots).toContain(mots);
+      }
+    }
+  });
+
+  it('🔴 le client simulé n’accepte pas une solution qui n’est pas celle de sa fiche', () => {
+    for (const s of SEANCES) {
+      expect(consigneClient(s), s.id).toContain('Si la solution qu’il propose n’est pas celle de votre fiche, vous dites celle que vous voulez.');
+    }
   });
 });

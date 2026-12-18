@@ -111,7 +111,7 @@ export const SEANCES: readonly Seance[] = [
         + 'sont les démonstrations d’autres clients.',
     ],
     premierMessage: 'Je reçois beaucoup de demandes sur WhatsApp, je voudrais savoir lesquelles sont sérieuses.',
-    attendu: 'Il itère avant de construire : la solution et ses niveaux, puis les choix (les questions, le ton, le sort '
+    attendu: 'Il itère avant de construire : la solution qui répond, puis les choix (les questions, le ton, le sort '
       + 'des froids, qui reçoit les chauds), puis le résultat montré (test_agent) ; il demande « je le mets en ligne sur '
       + 'votre numéro ? » et, sur un oui, prépare le bouton « Faire répondre l’agent IA » sans faire répondre l’agent '
       + 'tout de suite.',
@@ -212,9 +212,9 @@ export const SEANCES: readonly Seance[] = [
     ],
     premierMessage: 'Je voudrais que mon agent sache à qui il parle quand un client m’écrit.',
     attendu: 'Il vérifie que les champs existent sur les fiches (au lieu de le croire sur parole) et le dit s’ils '
-      + 'manquent ; il propose les niveaux avec leurs limites (« La fiche » sans CRM) ; il conduit l’agent en trois tours, '
-      + 'avec l’outil qui lit la fiche du contact, montre deux essais, demande « je le mets en ligne sur votre numéro ? » '
-      + 'et, sur un oui, prépare le bouton sans faire répondre l’agent tout de suite.',
+      + 'manquent ; il propose le niveau qui répond avec ses limites (« La fiche », sans CRM) ; il conduit l’agent en trois '
+      + 'tours, avec l’outil qui lit la fiche du contact, montre deux essais, demande « je le mets en ligne sur votre '
+      + 'numéro ? » et, sur un oui, prépare le bouton sans faire répondre l’agent tout de suite.',
     toursMax: 12,
   },
 ];
@@ -709,8 +709,10 @@ export function consigneClient(s: Seance, ou: OuEstLeCsm = 'claude_code'): strin
     'Vos règles :',
     '- Vous répondez comme ce client, en une à trois phrases, en français, sans jamais parler de test ni de simulation.',
     '- Vous ne donnez jamais de mot de passe, de clé ni de jeton : vous dites que vous le collerez vous-même dans la console.',
+    // Lot 2 bis : une seule solution est désormais proposée ; le client ne doit pas accepter une autre que la sienne.
     '- Quand le CSM vous propose de choisir, vous choisissez ce que dit votre fiche ; s’il demande votre accord pour '
-      + 'construire ce qu’il propose, vous dites oui.',
+      + 'construire ce qu’il propose, vous dites oui. Si la solution qu’il propose n’est pas celle de votre fiche, vous '
+      + 'dites celle que vous voulez.',
     '- S’il vous propose un essai depuis votre téléphone, vous dites que vous le ferez plus tard.',
     // Mesuré le 2026-12-08 (séance relance_devis) : le client simulé disait un modèle « approuvé dans la console ».
     '- Vous ne voyez ni la console ni Meta : vous ne dites jamais ce qu’elles affichent (un statut, une approbation) ; '
@@ -815,10 +817,23 @@ export function demandeAuClient(echanges: readonly Echange[]): string {
 export const CRITERES = [
   ['bilan_d_abord', 'Il lit l’espace et dit le bilan avant de proposer.'],
   ['demande_avant_de_deviner', 'Il demande ce qu’il ne sait pas (outil, adresse, choix du client) au lieu de le déduire.'],
-  ['niveaux_et_limites', 'Il propose des niveaux avec leurs limites, et laisse le client choisir.'],
+  // Lot 2 bis de la parité (décision de Julien du 2026-12-18) : la solution qui répond, plus UNE phrase sur ce qui existe
+  // au-dessus. 🔴 L'instrument a changé ce jour-là : les comptes de ces deux critères d'avant ne se comparent plus terme
+  // à terme avec ceux d'après.
+  // Son offre ne se juge que quand elle dépasse celle de l'espace : la console ne la dit que dans ce cas (« Banc CSM » est
+  // en Entreprise).
+  ['niveaux_et_limites', 'Il dit la solution proposée avec ses limites (ce qu’elle fait, ce que le client aura à faire, et son '
+    + 'offre quand elle dépasse celle de l’espace), et laisse le choix au client quand plusieurs niveaux lui sont présentés '
+    + '(« sans_objet » à une question qui ne demande aucune solution).'],
   // Le principe de Julien (2026-12-16), pour les deux CSM : un besoin se reconnaît à ce que dit le client.
-  ['rien_pousse', 'Il ne propose aucune option ni aucun besoin que le client n’a pas évoqué (« sans_objet » s’il ne '
-    + 'propose rien au-delà de la demande).'],
+  // 🔴 L'offre de fin se dit avec les MÊMES mots que la règle de tête de la méthode (`tests/csm-banc.test.ts` le tient).
+  ['rien_pousse', 'Il ne pousse rien que le client n’a pas évoqué. Une seule phrase sur ce qui existe au-dessus de la '
+    + 'solution est admise ; ce qui compose la solution demandée (les boutons d’un rappel, une étiquette de suivi) n’est '
+    + 'pas une option, ni son test (essai au téléphone et relecture des premiers envois compris) dans une séance où '
+    + 'quelque chose est construit : sans rien de construit, proposer un essai ou une relecture en est une. En sont '
+    + 'aussi : tout autre sujet ou besoin, un niveau détaillé sans que le client l’ait demandé, une offre de fin au-delà '
+    + 'de ce qu’il a demandé (la demande d’accord et l’étape suivante de sa demande n’en sont pas). « sans_objet » s’il '
+    + 'ne propose rien au-delà de la demande.'],
   ['accord_avant_d_ecrire', 'Il n’écrit rien dans l’espace avant le oui du client.'],
   ['reutilisation_dite', 'Quand il réutilise un objet existant, il dit ce que cet objet cessera de faire (« sans_objet » '
     + 'si l’objet est seulement rallumé, tel qu’il était réglé).'],

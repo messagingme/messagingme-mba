@@ -76,13 +76,16 @@ export const ficheBesoinSchema = z.strictObject({
     verifie_par: z.string().max(BORNES_FICHE.outil).regex(MOTIF_OUTIL).describe('L’outil de lecture qui l’a vérifié.'),
     rempli: z.boolean().describe('Ce que la lecture a montré.'),
   })).describe('Les prérequis vérifiés, chacun par sa lecture, jamais sur parole.'),
+  // Lot 2 bis de la parité : le niveau qui répond est souvent présenté seul ; ce qui existe au-dessus, dit en une phrase,
+  // n'y entre pas. Seul, il est choisi par le oui au plan.
   niveaux_proposes: z.array(z.strictObject({
     titre: texte().describe('Le niveau, par son titre au catalogue.'),
     offre: z.enum(OFFRES).describe('L’offre qu’il demande.'),
     limites: texte().describe('Ses limites, telles qu’elles ont été dites.'),
-  })).max(BORNES_FICHE.niveaux).describe('Les niveaux proposés, du plus simple au plus poussé.'),
+  })).max(BORNES_FICHE.niveaux).describe('Les niveaux présentés en entier, du plus simple au plus poussé : un seul quand il répond.'),
   niveau_choisi: z.number().int().min(1).max(BORNES_FICHE.niveaux).nullable()
-    .describe('Le rang du niveau choisi dans niveaux_proposes (1 pour le premier), ou null tant que rien n’est choisi.'),
+    .describe('Le rang du niveau choisi dans niveaux_proposes (1 pour le premier, ou pour le seul présenté dès le oui au plan), '
+      + 'ou null tant que rien n’est choisi.'),
   plan: liste(texte()).describe('Le plan annoncé : ce qui sera créé, dans l’ordre.'),
   actions: liste(z.strictObject({
     quoi: texte().describe('L’action, en une ligne.'),

@@ -404,8 +404,9 @@ export function skillDuCsm(options: OptionsConsigne = {}): string {
     '',
     '## La fiche de besoin',
     '',
+    // Lot 2 bis : la montrer au récapitulatif et la joindre au Support sont dits à l'étape 11 et hors du catalogue.
     'Tenez-la au fil de l’entretien, au format de `fiche-besoin.md`, dans le dossier de cette compétence : lisez-le avant',
-    'de la remplir. Montrez-la au récapitulatif, et joignez-la à une demande au Support.',
+    'de la remplir.',
     '',
     '## Le catalogue de solutions',
     '',
@@ -415,18 +416,19 @@ export function skillDuCsm(options: OptionsConsigne = {}): string {
       ? ['Aucun besoin n’y est encore écrit : toute demande se conduit hors du catalogue (plus haut).', '']
       : [
         'Chaque besoin a son fichier dans le dossier de cette compétence. Quand la demande de la personne en rejoint un (ce',
-        'qu’elle dit ressemble à ce qu’il cite), lisez son fichier EN ENTIER avant de poser ses questions : il porte ses',
-        'questions de découverte, ses niveaux (leur offre, leurs prérequis, ce que vous faites, ce qui part au oui, le test,',
-        'les limites, la fiche d’aide, la recette type) et ses deux cas types.',
+        'qu’elle dit ressemble à ce qu’il cite), lisez son fichier EN ENTIER avant de poser ses questions : ses questions, ses',
+        'niveaux et ses deux cas types.',
         '',
-        ...besoins.map((b) => `- ${b.titre} (\`${b.id}\`, le fichier \`besoins/${b.id}.md\`) : « ${b.declencheurs[0]} »`),
+        // Lot 2 bis : l'identifiant se lit dans le nom du fichier (et dans l'énumération de `fiche-besoin.md`).
+        ...besoins.map((b) => `- ${b.titre} (\`besoins/${b.id}.md\`) : « ${b.declencheurs[0]} »`),
         '',
       ]),
+    // Lot 2 bis de la parité : la règle (demander l'outil et son offre, lire sa ligne avant de proposer) est à l'étape 1
+    // de l'entretien et en tête du fichier ; ici, seulement où est la table, pour tenir sous les 20 000 caractères.
     '## Les outils du client',
     '',
-    `Un besoin qui s’appuie sur un outil que la personne a déjà (${FAMILLES_OUTIL.map((f) => MOT_DE_LA_FAMILLE[f]).join(', ')})`,
-    'se conseille selon cet outil : demandez lequel, et avec quelle offre, puis lisez `outils-du-client.md`, dans le',
-    'dossier de cette compétence (ses règles, et le fichier de chaque famille d’outils), avant de proposer un niveau.',
+    `La table des outils que la personne a déjà (${FAMILLES_OUTIL.map((f) => MOT_DE_LA_FAMILLE[f]).join(', ')}) est`,
+    '`outils-du-client.md`, dans le dossier de cette compétence : ses règles, et un fichier par famille d’outils.',
     '',
   ].join('\n');
 }

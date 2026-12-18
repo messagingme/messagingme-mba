@@ -290,9 +290,10 @@ export function readmeAJour(md: string): string {
     '- skills: the setup (`mise-en-service`), the Shopify store connection (`shopify`), the WhatsApp rules (`regles-whatsapp`) and the FAQ (`faq`);',
     // La compétence du CSM (livraison 9 du lot 2) : elle conseille avant de construire, et demande le oui avant tout ce
     // qui part ; certains niveaux agissent sur ce oui même (un outil de l'agent), la mise en ligne passe par un clic.
+    // Lot 2 bis de la parité : la solution qui répond, plus une phrase sur ce qui existe au-dessus.
     '- `accompagner`, an advisor that turns a need into a working WhatsApp setup: it asks before it guesses, proposes '
-      + 'levels with their limits, builds what you choose, and asks your yes before anything goes live; publishing a '
-      + 'scenario, switching on an automation or a responder, or launching a campaign takes one click of an '
+      + 'the solution that fits, with its limits, builds what you accept, and asks your yes before anything goes live; '
+      + 'publishing a scenario, switching on an automation or a responder, or launching a campaign takes one click of an '
       + 'administrator in the console.',
   ].join('\n');
   const outils = FAMILLES_OUTILS.map((f) => `- **${f.titre}**: ${f.outils.map((o) => `\`${o}\``).join(', ')}`).join('\n');

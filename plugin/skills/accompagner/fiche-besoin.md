@@ -227,7 +227,7 @@ Tenez-la au fil de l’entretien, à ce format ; montrez-la au récapitulatif, e
         ],
         "additionalProperties": false
       },
-      "description": "Les niveaux proposés, du plus simple au plus poussé."
+      "description": "Les niveaux présentés en entier, du plus simple au plus poussé : un seul quand il répond."
     },
     "niveau_choisi": {
       "anyOf": [
@@ -240,7 +240,7 @@ Tenez-la au fil de l’entretien, à ce format ; montrez-la au récapitulatif, e
           "type": "null"
         }
       ],
-      "description": "Le rang du niveau choisi dans niveaux_proposes (1 pour le premier), ou null tant que rien n’est choisi."
+      "description": "Le rang du niveau choisi dans niveaux_proposes (1 pour le premier, ou pour le seul présenté dès le oui au plan), ou null tant que rien n’est choisi."
     },
     "plan": {
       "maxItems": 12,

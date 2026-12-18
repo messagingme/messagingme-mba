@@ -149,9 +149,10 @@ describe('ce que la consigne nomme', () => {
         '« Allumer l’automation »', '« Faire répondre l’agent IA »', '« Faire répondre l’agent de Meta »',
         // Point 1 de B1 : allumer l'agent de Meta quand l'équipe répond se prépare aussi ; le dernier bouton remplace l'ancien.
         '`set_meta_agent_active`', 'un nouveau bouton qui règle le répondeur remplace',
-        // Le banc du lot 3 (essai C1 rejoué) : un seul niveau détaillé au répondeur ; des heures dites en UTC à la main.
-        'même celui que vous ne recommandez pas', 'jamais en UTC',
-        // Relecture du lot 3 : « seulement un prérequis manquant » contredisait les besoins à quatre niveaux.
+        // Le banc du lot 3 (essai C1 rejoué) : des heures dites en UTC à la main.
+        'jamais en UTC',
+        // Relecture du lot 3 : « seulement un prérequis manquant » contredisait les besoins à quatre niveaux. Le niveau
+        // écarté se dit toujours, quand c'est lui qui aurait répondu (lot 2 bis de la parité).
         'ne s’applique pas à elle',
       ],
       'Construire un agent IA': [
@@ -488,6 +489,64 @@ describe('🔴 la méthode commune aux deux CSM (parité des deux CSM, lot 2)', 
       expect(entretien, nom).toContain('une option accessoire');
       expect(entretien, nom).toContain('ne se dit que quand elle la soulève');
     }
+  });
+
+  // Lot 2 bis (décision de Julien du 2026-12-18) : l'étape 3 commandait « deux ou trois niveaux, chacun en entier », et
+  // la phrase de l'étape 1 ne départageait pas contre elle (banc du 17 : non tenu dans 6 séances sur 11).
+  it('🔴 proposer ce qui répond : le plus petit niveau en entier, une phrase sur ce qui existe au-dessus, le reste sur demande', () => {
+    for (const [nom, m] of VARIANTES) {
+      const entretien = partie(m, 'Mener l’entretien');
+      expect(entretien, nom).toContain('3. **Proposer ce qui répond**');
+      expect(entretien, nom).toContain('le plus petit niveau qui couvre ce qu’elle a dit, en entier');
+      expect(entretien, nom).toContain('tient en une phrase sans');
+      expect(entretien, nom).toContain('« il existe aussi une version avec un agent IA, dites-le-moi si elle vous intéresse »');
+      // L'offre de ce qui existe au-dessus se dit quand elle est moindre : le catalogue n'est pas monotone en offre.
+      expect(entretien, nom).toContain('dites-le-moi si elle vous intéresse »), avec son offre si');
+      expect(entretien, nom).toContain('elle est moindre (« comprise dans votre offre »)');
+      // Des mots qui ne départagent pas : LA question qui départage, jamais « voici deux façons » (relecture du lot 2 bis).
+      expect(entretien, nom).toContain('Si ses mots ne départagent pas deux niveaux, posez la question qui');
+      expect(entretien, nom).toContain('Un autre niveau ne se détaille que si elle le demande.');
+      expect(entretien, nom).not.toContain('ces deux-là');
+      // Étape 1 : seulement les questions que ses mots laissent ouvertes (celles qui nomment un niveau du dessus poussaient).
+      expect(entretien, nom).toContain('posez celles de ses questions que ses mots laissent');
+      expect(entretien, nom).not.toContain('posez ses questions de découverte');
+      expect(entretien, nom).toContain('quand c’est lui qui aurait répondu');
+      expect(entretien, nom).toContain('quand plusieurs niveaux lui sont présentés');
+      expect(entretien, nom).toContain('son oui porte sur le plan');
+      // L'ancienne commande a disparu de toute la méthode, et l'agent IA ne la redit pas.
+      for (const ancien of ['deux ou trois niveaux', 'chacun en entier', 'même celui que vous ne recommandez pas']) {
+        expect(m, `${nom} : ${ancien}`).not.toContain(ancien);
+      }
+      expect(partie(m, 'Construire un agent IA'), nom).not.toContain('ses niveaux');
+      expect(partie(m, 'Construire un agent IA'), nom).toContain('1. La solution qui répond (étape 3), en une phrase, puis ses limites.');
+    }
+  });
+
+  it('🔴 une réponse s’arrête quand la demande est servie : aucune offre de fin, la suite de sa demande dite comme une étape', () => {
+    for (const [nom, m] of VARIANTES) {
+      // Avant toute partie : la règle vaut pour chaque réponse, une question comme un projet.
+      const tete = m.slice(0, m.indexOf('\n## '));
+      expect(tete, nom).toContain('**Une réponse s’arrête quand sa demande est servie**');
+      expect(tete, nom).toContain('aucune offre de fin au-delà de ce qu’elle a demandé');
+      // Le mandat borné reste dans l'ouverture : après une compaction, Claude Code ne garde que le début de la compétence.
+      expect(tete, nom).toContain('elle garde ce qui engage son identité, son argent ou sa responsabilité');
+      expect(tete, nom).toContain('La demande d’accord et l’étape suivante de sa demande n’en sont pas');
+      // L'exception que l'étape 3 commande est nommée dans la règle de tête, et c'est bien l'étape 3 qui la porte.
+      expect(tete, nom).toContain('hors la phrase de l’étape 3 sur ce qui existe au-dessus');
+      const entretien = partie(m, 'Mener l’entretien');
+      const etape3 = entretien.slice(entretien.indexOf('\n3. '), entretien.indexOf('\n4. '));
+      expect(etape3, nom).toContain('Ce qui existe au-dessus, pour ce besoin, tient en une phrase');
+      expect(etape3, nom).toContain('dites-le-moi si elle vous intéresse');
+      // L'essai au téléphone reste proposé, comme la suite du test.
+      expect(partie(m, 'Mener l’entretien'), nom).toContain('Proposez ensuite l’essai au téléphone');
+    }
+  });
+
+  it('🔴 la console arrête sa réponse à une question du produit après sa lecture ; ce qu’elle demande de faire se poursuit', () => {
+    const hors = partie(methode('console'), 'Hors du catalogue');
+    // Ce que la personne demande de FAIRE continue : plafond_meta attend le montant, la pose après le oui, la relecture.
+    expect(hors).toContain('ni recette ni autre sujet ne suivent la réponse, mais ce qu’elle demande de faire se poursuit');
+    expect(hors).not.toContain('la réponse s’arrête là');
   });
 
   it('l’offre et ses limites d’abord : la plus petite offre qui ouvre la demande, même deux crans au-dessus, avec son prix', () => {
