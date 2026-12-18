@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { casDuModeOperatoire, MODE_OPERATOIRE, morceauxDeConsigne, NOM_DU_CAS, type CasModeOperatoire } from './mode-operatoire';
+import { casDuModeOperatoire, MODE_OPERATOIRE, morceauxDeConsigne, NOM_DU_CAS, type CasModeOperatoire } from './partage/mode-operatoire';
 
-const PUBLIC = join(__dirname, '..', '..', 'public', 'mode-operatoire');
+// Hors de `lib/partage/`, qui n'importe que lui-même (`tests/partage.test.ts`).
+const PUBLIC = join(__dirname, '..', 'public', 'mode-operatoire');
 const CAS = Object.keys(MODE_OPERATOIRE) as CasModeOperatoire[];
 
 describe('le mode opératoire de la fenêtre de Meta', () => {
