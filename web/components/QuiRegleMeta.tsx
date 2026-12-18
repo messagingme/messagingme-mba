@@ -571,7 +571,13 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
         {!enLecture && !sansPaiement && (
           <EtapeTunnel
             testid="qui-regle-meta" numero={1 + decalage} statut={carteActive ? 'fait' : 'en_cours'}
-            titre={t(QUESTION_PAIEMENT.texte.fr, QUESTION_PAIEMENT.texte.en)} detail={t(QUESTION_PAIEMENT.precision.fr, QUESTION_PAIEMENT.precision.en)}
+            titre={t(QUESTION_PAIEMENT.texte.fr, QUESTION_PAIEMENT.texte.en)}
+            detail={(
+              <>
+                {t(QUESTION_PAIEMENT.precision.fr, QUESTION_PAIEMENT.precision.en)}
+                <span className="mt-1 block text-ink-500" data-testid="paiement-application-gratuite">{t(QUESTION_PAIEMENT.gratuit.fr, QUESTION_PAIEMENT.gratuit.en)}</span>
+              </>
+            )}
           >
             {contenu}
           </EtapeTunnel>
@@ -603,6 +609,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
       <div data-testid="qui-regle-meta" className="rounded-carte border border-ink-200 bg-white p-5">
         <div className="text-base font-semibold text-ink-900">{t(QUESTION_PAIEMENT.texte.fr, QUESTION_PAIEMENT.texte.en)}</div>
         <p className="mt-1 text-xs text-ink-500">{t(QUESTION_PAIEMENT.precision.fr, QUESTION_PAIEMENT.precision.en)}</p>
+        <p className="mt-1 text-xs text-ink-500" data-testid="paiement-application-gratuite">{t(QUESTION_PAIEMENT.gratuit.fr, QUESTION_PAIEMENT.gratuit.en)}</p>
         {contenu}
       </div>
       {lieu === 'connecter' && carteActive && children}

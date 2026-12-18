@@ -206,7 +206,7 @@ describe('l’étape que la page annonce', () => {
     expect(e.question?.precision).toContain('30 € par numéro et par mois');
     expect(e.question?.precision).toContain('Meta vous facture vos modèles');
     // Une rangée absente de l'écran ne laisse pas de ligne vide.
-    expect(etapeDuPaiement(fr, { carte: '', ligne: '' }).question?.precision).toBe('Eh oui, Meta facture chaque modèle que vous envoyez');
+    expect(etapeDuPaiement(fr, { carte: '', ligne: '' }).question?.precision).toBe('Eh oui, Meta facture chaque modèle que vous envoyez 💸');
   });
 });
 

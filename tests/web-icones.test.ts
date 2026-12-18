@@ -40,6 +40,9 @@ describe('Les icônes de la console', () => {
     const CONTENU = new Set([
       'lib/emojis.ts', 'components/SelecteurEmojis.tsx', 'components/CarouselForm.tsx', 'components/TemplateForm.tsx',
       'components/PubApercu.tsx',
+      // La boutade de la question du paiement (« Eh oui, Meta facture chaque modèle que vous envoyez », Julien,
+      // 2026-12-18) : un clin d'œil en fin de phrase, le même que la vitrine, pas une icône.
+      'lib/questions-numero.ts',
     ]);
     const fautifs: string[] = [];
     for (const f of SOURCES) {

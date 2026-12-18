@@ -81,6 +81,9 @@ test.describe('Connecter WhatsApp : « Qui paie vos messages à Meta ? »', () =
     await simuler(page, { etats: [{ etat: 'a_prendre', enVente: false }] });
     await page.goto('/connecter-whatsapp');
     await expect(page.getByTestId('qui-regle-meta')).toContainText('Quelle solution pour payer vos messages Meta ?');
+    // La boutade et son clin d'œil, puis ce qui reste gratuit (Julien, 2026-12-18).
+    await expect(page.getByTestId('qui-regle-meta')).toContainText('Eh oui, Meta facture chaque modèle que vous envoyez 💸');
+    await expect(page.getByTestId('paiement-application-gratuite')).toHaveText('Si vous utilisez l’application WhatsApp Business, tous les envois que vous ferez depuis l’application continueront toutefois d’être gratuits.');
     // 🔴 Rien de choisi, rien de la suite tant que la question n'a pas de réponse (Julien, 2026-11-17 : le bouton de la
     // carte, déjà choisi d'avance, « ne faisait rien »).
     await expect(page.getByTestId('carte-meta-choisir')).toHaveAttribute('aria-pressed', 'false');

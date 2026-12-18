@@ -81,8 +81,14 @@ export const CARTES_OFFRE: ReadonlyArray<{
  */
 export const QUESTION_PAIEMENT = {
   texte: { fr: 'Quelle solution pour payer vos messages Meta ?', en: 'How do you want to pay for your Meta messages?' },
-  // La console n'a pas d'emoji (tests/web-icones.test.ts) : la vitrine ajoute le sien.
-  precision: { fr: 'Eh oui, Meta facture chaque modèle que vous envoyez', en: 'Yes, Meta bills each template you send' },
+  // Une boutade, pas une icône (Julien, 2026-12-18 : « mets un emoji à la fin, c'est censé être une boutade ») : le même
+  // clin d'œil que la vitrine, seul emoji de la console hors contenu, déclaré dans `tests/web-icones.test.ts`.
+  precision: { fr: 'Eh oui, Meta facture chaque modèle que vous envoyez 💸', en: 'Yes, Meta bills each template you send 💸' },
+  /** Ce qui reste gratuit, dit sous la boutade (Julien, 2026-12-18) : les envois faits depuis l'application. */
+  gratuit: {
+    fr: 'Si vous utilisez l’application WhatsApp Business, tous les envois que vous ferez depuis l’application continueront toutefois d’être gratuits.',
+    en: 'If you use the WhatsApp Business app, everything you send from the app will still be free.',
+  },
   carte: {
     titre: {
       fr: 'Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business',

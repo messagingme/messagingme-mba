@@ -64,7 +64,8 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
       const q = question('paiement');
       expect(QUESTION_PAIEMENT.texte[langue]).toBe(texte(q.texte));
       // La vitrine y met un emoji, que la console n'a pas (tests/web-icones.test.ts).
-      expect(QUESTION_PAIEMENT.precision[langue]).toBe(texte(q.precision!).replace(/\s*\p{Extended_Pictographic}/gu, ''));
+      // La boutade porte le même clin d'œil des deux côtés (Julien, 2026-12-18).
+      expect(QUESTION_PAIEMENT.precision[langue]).toBe(texte(q.precision!));
       const cartes = [QUESTION_PAIEMENT.carte, QUESTION_PAIEMENT.credit];
       expect(q.voies!.map((x) => texte(x.titre))).toEqual(cartes.map((c) => c.titre[langue]));
       expect(q.voies!.map((x) => texte(x.plus[0]!))).toEqual(cartes.map((c) => c.texte[langue]));
