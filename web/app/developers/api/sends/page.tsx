@@ -230,6 +230,7 @@ function Envois() {
         <Bloc legende={t('Corps : scénario qui ouvre par un template (ses deux params)', 'Body: scenario opening with a template (its two params)')}>{json(EXEMPLES_CORPS.envoiScenario.corps)}</Bloc>
         <Bloc legende={t('Corps : bloc, dans la fenêtre', 'Body: block, within the window')}>{json(EXEMPLES_CORPS.envoiBloc.corps)}</Bloc>
         <Bloc legende={t('Commande : message RCS de la bibliothèque', 'Command: RCS message from the library')}>{curl('/v1/sends', EXEMPLES_CORPS.envoiRcs.corps)}</Bloc>
+        <Bloc legende={t('Corps : template à en-tête Document, avec le PDF propre au destinataire (un seul destinataire par appel ; un rejeu renvoie le même corps, adresse du PDF comprise)', 'Body: template with a Document header, with the recipient’s own PDF (one recipient per call; a replay sends the same body, PDF address included)')}>{json(EXEMPLES_CORPS.envoiDocument.corps)}</Bloc>
       </Route>
 
       <Route ep="GET /v1/sends/{sendId}">

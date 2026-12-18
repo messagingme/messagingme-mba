@@ -315,6 +315,48 @@ curl -X POST https://api.messagingme.app/v1/sends \
 }'
 ```
 
+_Body: template with a Document header, with the recipient’s own PDF (one recipient per call; a replay sends the same body, PDF address included)_
+
+```
+{
+  "idempotencyKey": "reservation-2041-confirmee",
+  "target": {
+    "template": {
+      "name": "bon_de_reservation",
+      "language": "fr"
+    }
+  },
+  "recipients": [
+    {
+      "phone": "+33612345678",
+      "document": {
+        "url": "https://www.exemple.fr/bons/2041.pdf?signature=a1b2c3",
+        "filename": "Bon de réservation 2041.pdf"
+      },
+      "variables": {
+        "dossier": "2041"
+      }
+    }
+  ],
+  "params": [
+    {
+      "position": 1,
+      "source": {
+        "type": "field",
+        "key": "prenom"
+      }
+    },
+    {
+      "position": 2,
+      "source": {
+        "type": "variable",
+        "key": "dossier"
+      }
+    }
+  ]
+}
+```
+
 <a id="suivi"></a>
 
 ## GET /v1/sends/{sendId}

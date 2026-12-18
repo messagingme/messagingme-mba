@@ -32,7 +32,7 @@ import { destinataireAvecVariablesInterdites } from '../src/api/variables';
 import { cleIdempotence, CLE_IDEMPOTENCE_MAX, DUREE_CLE_EN_COURS_MAX_MS, DUREE_CLE_IDEMPOTENCE_MS } from '../src/api/idempotence';
 import { MAX_OPT_IN_SOURCE, MAX_PAR_FICHE, MAX_PAR_FICHE_EN_LOT } from '../src/api/contacts-upsert';
 import { VALEUR_VARIABLE_MAX, VARIABLES_MAX } from '../src/api/variables';
-import { NOM_DOCUMENT_API_MAX } from '../src/api/envoi-public';
+import { NOM_DOCUMENT_API_MAX, documentDemande } from '../src/api/envoi-public';
 import { PLAFOND_DOCUMENT_API } from '../src/documents/recopie';
 import { STATUT_PAR_CODE, type CodeApi } from '../src/api/erreurs';
 import { PLAFOND_API_DEFAUT } from '../src/auth/plafond-espace';
@@ -107,6 +107,9 @@ const VALIDATEURS: Record<RouteAvecCorps, (corps: unknown) => Verdict> = {
     const cible = lireCible(lu.data, params);
     if ('message' in cible) return { ok: false, raison: cible.message };
     // Les destinataires TELS QUE REÇUS, comme la route : le refus tombe avant qu'aucun ne soit validé.
+    // Le document d'un destinataire : un template, un seul destinataire, une adresse https (`documentDemande`).
+    const doc = documentDemande(cible.kind, lu.data.recipients);
+    if ('message' in doc) return { ok: false, raison: doc.message };
     const fautif = destinataireAvecVariablesInterdites(cible.kind, lu.data.recipients);
     if (fautif !== null) return { ok: false, raison: `recipients.${fautif}.variables : refusées sur un scénario ou un bloc` };
     for (const [i, brut] of lu.data.recipients.entries()) {

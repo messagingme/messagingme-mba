@@ -144,6 +144,24 @@ export const EXEMPLES_CORPS = {
       recipients: [{ contactId: CONTACT_ID }],
     },
   },
+  // Un modèle à en-tête Document marqué « document par destinataire » (`PATCH /v1/templates/{name}`, le même
+  // `bon_de_reservation`) : un seul destinataire par appel, son PDF dans `document`, recopié pendant l'appel.
+  envoiDocument: {
+    route: 'POST /v1/sends',
+    corps: {
+      idempotencyKey: 'reservation-2041-confirmee',
+      target: { template: { name: 'bon_de_reservation', language: 'fr' } },
+      recipients: [{
+        phone: '+33612345678',
+        document: { url: 'https://www.exemple.fr/bons/2041.pdf?signature=a1b2c3', filename: 'Bon de réservation 2041.pdf' },
+        variables: { dossier: '2041' },
+      }],
+      params: [
+        { position: 1, source: { type: 'field', key: 'prenom' } },
+        { position: 2, source: { type: 'variable', key: 'dossier' } },
+      ],
+    },
+  },
   envoiRcs: {
     route: 'POST /v1/sends',
     corps: {
