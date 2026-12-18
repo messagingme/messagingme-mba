@@ -126,6 +126,8 @@ describe.skipIf(!url)('la campagne de scénario figée sur son modèle d’ouver
       contacts: { contactIdsForTarget: async (_t: string, cible: BulkTarget) => ('ids' in cible ? cible.ids : []) },
       agentIa: { reglages },
       scenariosApi: { scenarios },
+      // `prepare_campaign` lit la marque « document par destinataire » du modèle (lot C du plan du 2026-12-18).
+      modeles: { modeles: { indices: { get: async () => [] } }, lister: async () => [] },
       campagnes: {
         route: route(),
         modeles: { lireModele: async () => ({ statut: 'approuve', categorie: 'utility', variables: 0 }), repo },

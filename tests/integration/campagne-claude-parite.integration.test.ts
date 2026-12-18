@@ -100,6 +100,8 @@ describe.skipIf(!url)('les fiches décochées et les échecs au-delà de 100, su
       contacts,
       agentIa: { reglages },
       scenariosApi: { scenarios },
+      // `prepare_campaign` lit la marque « document par destinataire » du modèle (lot C du plan du 2026-12-18).
+      modeles: { modeles: { indices: { get: async () => [] } }, lister: async () => [] },
       campagnes: {
         route: route(),
         modeles: { lireModele: async () => ({ statut: 'approuve', categorie: 'utility', variables: 0 }), repo },

@@ -107,6 +107,8 @@ describe.skipIf(!url)('la campagne de scénario préparée par Claude (B10, livr
       contacts: { contactIdsForTarget: parIds },
       agentIa: { reglages },
       scenariosApi: { scenarios },
+      // `prepare_campaign` lit la marque « document par destinataire » du modèle (lot C du plan du 2026-12-18).
+      modeles: { modeles: { indices: { get: async () => [] } }, lister: async () => [] },
       campagnes: {
         route,
         modeles: { lireModele: async () => ({ statut: 'approuve', categorie: 'utility', variables: 0 }), repo },
