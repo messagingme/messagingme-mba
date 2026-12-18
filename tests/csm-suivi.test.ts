@@ -13,6 +13,7 @@ import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numer
 import { LimiteOffreError } from '../src/offres/refus';
 import { refusDeModeleIllisible } from '../src/campaign/guardrails';
 import { REFUS_MBA_NON_RETIRE, REFUS_RCS_INJOIGNABLE } from '../src/workflow/executor';
+import { motifEchecScenario } from '../src/csm/suivi/motifs-echec';
 
 /**
  * LE CONTRÔLE DU SUIVI APRÈS SÉANCE (CSM virtuel, lot 6, livraison 6.1) : les objets d'une mise en ligne, ce qui n'est pas
@@ -147,6 +148,24 @@ describe('la règle unique des échecs', () => {
 
 describe('les défauts d’un objet', () => {
   const scenario: ObjetSuivi = { type: 'scenario', id: 'S1', nom: 'Accueil' };
+
+  it('les nouvelles catégories donnent la même décision que le texte historique', async () => {
+    const exemples = [
+      refusDuBloc(MESSAGE_REFUS_CREDIT.solde),
+      'Connection terminated unexpectedly',
+      'template « relance » : (#131049) not delivered',
+      'bloc « Paiement » cassé',
+    ];
+    expect(exemples.map(motifEchecScenario)).toEqual(['refus_normal', 'panne_passagere', 'meta_normal', 'defaut']);
+    const avecMotif = await defautsDeLObjet(lectures({ echecsDuScenario: async () => ({
+      echecs: exemples.map((erreur) => ({ erreur, motif: motifEchecScenario(erreur), nombre: 2, le: LE })), contactsServis: 0,
+    }) }), T, scenario, LE);
+    const anciennesLignes = await defautsDeLObjet(lectures({ echecsDuScenario: async () => ({
+      echecs: exemples.map((erreur) => ({ erreur, motif: null, nombre: 2, le: LE })), contactsServis: 0,
+    }) }), T, scenario, LE);
+    expect(avecMotif).toEqual(anciennesLignes);
+    expect(avecMotif.map((d) => d.quoi)).toEqual(['bloc « Paiement » cassé']);
+  });
 
   it('scénario : écarte les refus normaux, juge chaque texte contre les contacts servis', async () => {
     const pause = 'template « relance » : (#132015) Template is paused';
