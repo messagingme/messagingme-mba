@@ -15,6 +15,11 @@ import type { Offre } from './offres';
  * worker ne l'a pas. Cas rare (un essai Pro qui l'a prise sans jamais payer la formule) : Julien la résilie à la main.
  */
 export interface DepsFinEssai {
+  /**
+   * Lance les essais EN ATTENTE dont l'espace a désormais son numéro (`PgEssaisStore.lancerEnAttente`, 2026-12-18 :
+   * « l'essai démarre quand il a branché un numéro »).
+   */
+  lancerEnAttente(): Promise<EssaiATraiter[]>;
   reclamerUneFin(): Promise<EssaiATraiter | null>;
   reclamerUnRappel(): Promise<EssaiATraiter | null>;
   /** L'offre relue SANS cache : à la fin de l'essai, elle vient de changer. */
@@ -29,8 +34,17 @@ export interface DepsFinEssai {
 
 const nom = (f: EssaiATraiter['formule']): string => (f === 'solo' ? 'Solo' : 'Pro');
 
-/** Un passage : au plus `max` fins traitées, puis au plus `max` rappels. Rend ce qui a été fait, pour le journal. */
-export async function balayerEssais(d: DepsFinEssai, max = 50): Promise<{ fins: number; rappels: number }> {
+/**
+ * Un passage : les essais en attente lancés (leur numéro connecté), au plus `max` fins traitées, puis au plus `max`
+ * rappels. Rend ce qui a été fait, pour le journal.
+ */
+export async function balayerEssais(d: DepsFinEssai, max = 50): Promise<{ lances: number; fins: number; rappels: number }> {
+  const lances = await d.lancerEnAttente();
+  for (const e of lances) {
+    // L'essai est lancé en base : une alerte qui échoue (Telegram) ne doit ni le défaire ni retenir les fins qui suivent.
+    await d.alerter(`Essai ${nom(e.formule)} lancé : le numéro de l’espace ${e.tenantId} est connecté, essai jusqu’au ${e.finLe.toISOString().slice(0, 10)}.`, e.tenantId)
+      .catch((err: unknown) => journaliser('warn', 'essai_lance_alerte_perdue', { tenantId: e.tenantId, err: String(err) }));
+  }
   let fins = 0;
   for (; fins < max; fins += 1) {
     const e = await d.reclamerUneFin();
@@ -46,7 +60,7 @@ export async function balayerEssais(d: DepsFinEssai, max = 50): Promise<{ fins: 
       valeurs: { formule: nom(e.formule), date_fin_essai: e.finLe.toISOString(), lien_offre: d.lienOffre },
     });
   }
-  return { fins, rappels };
+  return { lances: lances.length, fins, rappels };
 }
 
 async function traiterUneFin(d: DepsFinEssai, e: EssaiATraiter): Promise<void> {

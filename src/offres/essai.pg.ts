@@ -2,8 +2,22 @@ import type { Pool } from 'pg';
 import type { FormulePayee } from './offres';
 import type { EssaiEspace } from './essai';
 
-interface LigneEssai { essai_formule: FormulePayee; essai_debut_le: Date; essai_fin_le: Date }
+interface LigneEssai { essai_formule: FormulePayee; essai_debut_le: Date; essai_fin_le: Date | null }
 const versEssai = (l: LigneEssai): EssaiEspace => ({ formule: l.essai_formule, debutLe: l.essai_debut_le, finLe: l.essai_fin_le });
+/**
+ * Un essai EN ATTENTE du numéro a pour fin `'infinity'` (Julien, 2026-12-18 : « l'essai démarre quand il a branché un
+ * numéro ») : `offre_de_l_espace` le voit en cours, et les réclamations de fin et de rappel ne l'atteignent jamais. Elle
+ * sort d'ici en `null` (`nullif`) : le pilote `pg` la lirait en nombre, pas en date.
+ */
+const COLONNES = `essai_formule, essai_debut_le, nullif(essai_fin_le, 'infinity') as essai_fin_le`;
+/** L'espace a-t-il un numéro rattaché (`phone_numbers`, délié compris, la règle de l'Accueil) ? */
+const A_SON_NUMERO = `exists (select 1 from phone_numbers p where p.tenant_id = tenants.id)`;
+/**
+ * 🔴 La ligne de crédit vivante de l'espace, prise pendant un essai Pro EN ATTENTE (relecture du 2026-12-18) : elle demande
+ * la formule Pro, et `finisAvecOption` ne la retrouve qu'à la fin d'un essai PRO. Changer l'essai de formule ou revenir en
+ * Free la laisserait payée sans droit, sans que rien ne la termine : tant qu'elle vit, l'essai en attente ne bouge plus.
+ */
+const SANS_LIGNE = `not exists (select 1 from options_credit_whatsapp o where o.tenant_id = tenants.id and o.fini_le is null)`;
 
 /** Un essai échu à traiter, ou proche de sa fin à rappeler, avec ce que l'e-mail dit. */
 export interface EssaiATraiter { tenantId: string; formule: FormulePayee; finLe: Date }
@@ -17,30 +31,69 @@ export class PgEssaisStore {
   constructor(private readonly pool: Pool) {}
 
   /**
-   * Pose l'essai si l'espace n'en a jamais eu (`essai_formule is null`), en UN `update` : deux clics simultanés n'en posent
-   * qu'un, et un essai pris n'est jamais repoussé. Rend l'essai de l'espace, posé ou existant ; un espace inconnu lève.
+   * Pose l'essai si l'espace n'en a jamais eu, ou change la formule d'un essai EN ATTENTE, en UN `update` : deux clics
+   * simultanés n'en posent qu'un, et un essai lancé n'est jamais repoussé. Lancé tout de suite si l'espace a déjà son
+   * numéro ; sinon en attente (fin `'infinity'`), lancé par le worker à la connexion (`lancerEnAttente`). Rend l'essai de
+   * l'espace, posé ou existant ; un espace inconnu lève.
    */
-  async demarrer(tenantId: string, formule: FormulePayee, jours: number): Promise<{ pose: boolean; essai: EssaiEspace }> {
+  async demarrer(tenantId: string, formule: FormulePayee, jours: number): Promise<{ pose: boolean; essai: EssaiEspace; ligne?: true }> {
     const pose = await this.pool.query<LigneEssai>(
-      `update tenants set essai_formule = $2, essai_debut_le = now(), essai_fin_le = now() + make_interval(days => $3::int),
+      `update tenants set essai_formule = $2, essai_debut_le = now(),
+              essai_fin_le = case when ${A_SON_NUMERO} then now() + make_interval(days => $3::int) else 'infinity'::timestamptz end,
               essai_rappel_le = null, essai_fin_traitee_le = null
-        where id = $1::uuid and essai_formule is null
-        returning essai_formule, essai_debut_le, essai_fin_le`,
+        where id = $1::uuid
+          and (essai_formule is null or (essai_fin_le = 'infinity' and essai_formule <> $2 and ${SANS_LIGNE}))
+        returning ${COLONNES}`,
       [tenantId, formule, jours],
     );
     if (pose.rows[0]) return { pose: true, essai: versEssai(pose.rows[0]) };
     const existant = await this.essaiDe(tenantId);
     if (!existant) throw new Error(`essai : espace inconnu ${tenantId}`);
+    if (existant.finLe === null && existant.formule !== formule && await this.aUneLigne(tenantId)) return { pose: false, essai: existant, ligne: true };
     return { pose: false, essai: existant };
   }
 
   /** L'essai de l'espace, en cours ou fini ; `null` s'il n'en a jamais eu. */
   async essaiDe(tenantId: string): Promise<EssaiEspace | null> {
     const r = await this.pool.query<LigneEssai>(
-      `select essai_formule, essai_debut_le, essai_fin_le from tenants where id = $1::uuid and essai_formule is not null`,
+      `select ${COLONNES} from tenants where id = $1::uuid and essai_formule is not null`,
       [tenantId],
     );
     return r.rows[0] ? versEssai(r.rows[0]) : null;
+  }
+
+  /** Efface un essai EN ATTENTE (le retour en Free dans le tunnel) ; sinon dit s'il est lancé ou absent. */
+  async abandonner(tenantId: string): Promise<'abandonne' | 'lance' | 'aucun' | 'ligne'> {
+    const r = await this.pool.query(
+      `update tenants set essai_formule = null, essai_debut_le = null, essai_fin_le = null, essai_rappel_le = null, essai_fin_traitee_le = null
+        where id = $1::uuid and essai_fin_le = 'infinity' and ${SANS_LIGNE}`,
+      [tenantId],
+    );
+    if ((r.rowCount ?? 0) > 0) return 'abandonne';
+    const e = await this.essaiDe(tenantId);
+    if (e === null) return 'aucun';
+    return e.finLe === null ? 'ligne' : 'lance';
+  }
+
+  private async aUneLigne(tenantId: string): Promise<boolean> {
+    const r = await this.pool.query(`select 1 from options_credit_whatsapp where tenant_id = $1::uuid and fini_le is null`, [tenantId]);
+    return (r.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Lance les essais EN ATTENTE dont l'espace a désormais son numéro : début maintenant, fin dans les jours de sa formule.
+   * Appelé par la tâche du worker chaque minute : un seul endroit pour tous les chemins de connexion (fenêtre de Meta, du
+   * partenaire, rattachement par code). Un `update` : deux workers ne lancent pas deux fois.
+   */
+  async lancerEnAttente(jours: Readonly<Record<FormulePayee, number>>): Promise<EssaiATraiter[]> {
+    const r = await this.pool.query<{ id: string; essai_formule: FormulePayee; essai_fin_le: Date }>(
+      `update tenants set essai_debut_le = now(),
+              essai_fin_le = now() + make_interval(days => case when essai_formule = 'solo' then $1::int else $2::int end)
+        where essai_fin_le = 'infinity' and ${A_SON_NUMERO}
+        returning id, essai_formule, essai_fin_le`,
+      [jours.solo, jours.pro],
+    );
+    return r.rows.map((l) => ({ tenantId: l.id, formule: l.essai_formule, finLe: l.essai_fin_le }));
   }
 
   /**

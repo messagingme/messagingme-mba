@@ -205,6 +205,16 @@ describe('le paiement après l’essai sans carte', () => {
     expect(enCours.transport.posts.some((p) => p.url.endsWith('/checkout/sessions'))).toBe(true);
   });
 
+  it('🔴 en essai Solo EN ATTENTE du numéro (2026-12-18), « Payer le Pro » paie : l’essai n’est pas même demandé, il ne bascule pas', async () => {
+    let demandes = 0;
+    const { d, transport } = deps({ offre: 'solo', essai: 'nouveau' });
+    const origine = d.essai;
+    d.essai = async (t, f) => { demandes += 1; return origine(t, f); };
+    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'pro')).toMatchObject({ ok: true, valeur: { portail: false } });
+    expect(demandes).toBe(0);
+    expect(transport.posts.some((p) => p.url.endsWith('/checkout/sessions'))).toBe(true);
+  });
+
   it('🔴 jamais d’essai pour une filière application, une Entreprise, un Business ou une formule déjà vivante : le refus d’avant, l’essai pas même demandé', async () => {
     for (const o of [{ filiere: 'application' as const }, { offre: 'entreprise' as const }, { offre: 'business' as const }, { formuleVivante: 'solo' as const, offre: 'entreprise' as const }]) {
       let demandes = 0;

@@ -189,6 +189,7 @@ import { servirLAttente } from './numero/reserve';
 import { PgAbonnementsNumeroStore } from './stripe/abonnements.pg';
 import { PgEssaisStore } from './offres/essai.pg';
 import { balayerEssais } from './offres/fin-essai';
+import { JOURS_D_ESSAI } from './offres/essai';
 import { PgOptionsCreditStore } from './credit-whatsapp/options.pg';
 import { PgLiberationStore } from './numero/liberation.pg';
 import { creerAvisAbonnement } from './numero/avis-abonnement';
@@ -1954,6 +1955,8 @@ export async function demarrerWorker(): Promise<void> {
   const optionsDeLaLigne = new PgOptionsCreditStore(pool);
   taches.programmer('essais-sans-carte', 60_000, async () => {
     const r = await balayerEssais({
+      // L'essai en attente démarre à la connexion du numéro (2026-12-18), quel que soit le chemin qui l'a connecté.
+      lancerEnAttente: () => essaisSansCarte.lancerEnAttente(JOURS_D_ESSAI),
       reclamerUneFin: () => essaisSansCarte.reclamerUneFin(),
       reclamerUnRappel: () => essaisSansCarte.reclamerUnRappel(),
       offreDe: async (t) => (await usageDesOffres.offreDe(t)).offre,
@@ -1964,7 +1967,7 @@ export async function demarrerWorker(): Promise<void> {
       lienOffre: `${config.APP_URL.trim().replace(/\/+$/, '')}/offre`,
     });
     // eslint-disable-next-line no-console
-    if (r.fins + r.rappels > 0) console.log(`essais-sans-carte : ${r.fins} fin(s), ${r.rappels} rappel(s)`);
+    if (r.lances + r.fins + r.rappels > 0) console.log(`essais-sans-carte : ${r.lances} lancé(s), ${r.fins} fin(s), ${r.rappels} rappel(s)`);
   }, { enEchec: echecDeBalayage('essais-sans-carte', 'sweeper:essais-sans-carte', 'balayage des essais sans carte') });
 
   taches.programmer('abonnements-numero', 15 * 60_000, () => balayerAbonnements({

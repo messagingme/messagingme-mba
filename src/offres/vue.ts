@@ -98,6 +98,11 @@ export interface VueOffre {
     /** La formule de l'essai sans carte qui COURT (2026-12-17), `null` hors essai sans carte ; `finLe` dit alors sa fin. */
     formule: 'solo' | 'pro' | null;
     /**
+     * L'essai choisi attend la connexion du numéro (2026-12-18) : il ne démarre, et `finLe` n'a de date, qu'à ce moment ;
+     * sa formule se change encore (`possible`). Absent hors attente.
+     */
+    enAttente?: true;
+    /**
      * L'essai sans carte TERMINÉ sans paiement (2026-12-18) : sa formule et sa fin, pour un espace revenu en Free qui n'a
      * jamais payé de formule. La console en fait l'écran « Votre essai est terminé » et son bandeau. `null` pendant
      * l'essai, sans essai, après une formule payée (même finie), ou sous une offre posée par notre équipe.
@@ -217,7 +222,7 @@ export interface DepsVueOffre {
   /** L'onglet Crédit WhatsApp s'affiche-t-il (`ongletCreditWhatsapp`, `src/credit-whatsapp/achat-permis.ts`) ? */
   ongletCreditWhatsapp(tenantId: string): Promise<boolean>;
   /** L'essai sans carte de l'espace, en cours ou fini (`PgEssaisStore.essaiDe`, 2026-12-17) ; `null` s'il n'en a jamais eu. */
-  essaiSansCarte(tenantId: string): Promise<{ formule: 'solo' | 'pro'; finLe: Date } | null>;
+  essaiSansCarte(tenantId: string): Promise<{ formule: 'solo' | 'pro'; finLe: Date | null } | null>;
 }
 
 /**
@@ -236,7 +241,9 @@ export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<Vu
       d.offres.offreDe(tenantId), d.usage(tenantId), d.modelesDuMois.etatDuMois(tenantId), d.suiteDuNumero(tenantId), d.abonnement(tenantId),
       d.ongletCreditWhatsapp(tenantId), d.essaiSansCarte(tenantId),
     ]);
-    const essaiEnCours = essai !== null && essai.finLe.getTime() > Date.now() ? essai : null;
+    // Un essai EN ATTENTE du numéro (fin nulle) court : il fait la formule, sans échéance.
+    const essaiEnCours = essai !== null && (essai.finLe === null || essai.finLe.getTime() > Date.now()) ? essai : null;
+    const enAttente = essaiEnCours !== null && essaiEnCours.finLe === null;
     const vueAbonnement = abonnement === null ? null : abonnementProVue(abonnement, Date.now());
     return {
       offre: offrePublique(offre),
@@ -255,11 +262,13 @@ export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<Vu
       essai: {
         jours: ESSAI_PRO_JOURS,
         // Un seul essai par espace (2026-12-17) : un abonnement, même fini, ou un essai sans carte, même fini, l'a consommé.
-        possible: offre === 'base' && d.proEnVente && abonnement === null && essai === null,
-        finLe: essaiEnCours ? essaiEnCours.finLe.toISOString() : (vueAbonnement?.essaiFinLe ?? null),
+        // En attente du numéro (2026-12-18), il n'est pas encore consommé : la formule se change dans le tunnel.
+        possible: d.proEnVente && abonnement === null && (enAttente || (offre === 'base' && essai === null)),
+        finLe: essaiEnCours ? (essaiEnCours.finLe?.toISOString() ?? null) : (vueAbonnement?.essaiFinLe ?? null),
         joursSolo: ESSAI_SOLO_JOURS,
         formule: essaiEnCours ? essaiEnCours.formule : null,
-        termine: essai !== null && essaiEnCours === null && offre === 'base' && abonnement === null
+        ...(enAttente ? { enAttente: true as const } : {}),
+        termine: essai !== null && essai.finLe !== null && essaiEnCours === null && offre === 'base' && abonnement === null
           ? { formule: essai.formule, finLe: essai.finLe.toISOString() } : null,
       },
       sieges: offre === 'pro' && pro

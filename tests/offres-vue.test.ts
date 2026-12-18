@@ -17,7 +17,7 @@ function sansMarge(l: Limites): Omit<Limites, 'commissionPct'> {
 }
 function vue(
   offre: Offre, mois: { max: number; reste: number } | null, proEnVente = true, suite: { finPrevueLe: Date | null; rendreNumero: boolean } | null = null,
-  abonnement: ResumePro | null = null, essai: { formule: 'solo' | 'pro'; finLe: Date } | null = null,
+  abonnement: ResumePro | null = null, essai: { formule: 'solo' | 'pro'; finLe: Date | null } | null = null,
 ) {
   return creerVueOffre({
     offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
@@ -162,6 +162,13 @@ describe('l’essai du Pro dans la vue', () => {
     };
     expect((await vue('pro', null, true, null, enEssai)('t1')).essai)
       .toEqual({ jours: 14, possible: false, finLe: '2099-11-02T09:00:00.000Z', joursSolo: 7, formule: null, termine: null });
+  });
+
+  it('🔴 2026-12-18 : l’essai EN ATTENTE du numéro court, sans fin, et sa formule se change encore (possible)', async () => {
+    expect((await vue('pro', null, true, null, null, { formule: 'pro', finLe: null })('t1')).essai)
+      .toEqual({ jours: 14, possible: true, finLe: null, joursSolo: 7, formule: 'pro', enAttente: true, termine: null });
+    // Lancé, il ne se change plus.
+    expect((await vue('pro', null, true, null, null, { formule: 'pro', finLe: new Date('2099-01-01T00:00:00Z') })('t1')).essai.possible).toBe(false);
   });
 
   it('🔴 2026-12-17 : l’essai sans carte qui court dit sa formule et sa fin ; pris, même fini, plus aucun essai possible', async () => {

@@ -11,11 +11,15 @@ import { ESSAI_PRO_JOURS, ESSAI_SOLO_JOURS, type FormulePayee, type Offre } from
  */
 export const JOURS_D_ESSAI: Readonly<Record<FormulePayee, number>> = { solo: ESSAI_SOLO_JOURS, pro: ESSAI_PRO_JOURS };
 
-/** L'essai d'un espace, en base : la formule essayée, son début et sa fin (passée ou à venir). */
+/**
+ * L'essai d'un espace, en base : la formule essayée, son début et sa fin (passée ou à venir). `finLe` nul : l'essai est
+ * EN ATTENTE, choisi mais pas encore lancé, faute de numéro rattaché (Julien, 2026-12-18 : « l'essai démarre quand il a
+ * branché un numéro, pas avant »). Il compte alors comme en cours, sans échéance ; sa formule se change encore.
+ */
 export interface EssaiEspace {
   formule: FormulePayee;
   debutLe: Date;
-  finLe: Date;
+  finLe: Date | null;
 }
 
 /**
@@ -37,8 +41,16 @@ export interface DepsEssai {
   dejaEuUnAbonnement(tenantId: string): Promise<boolean>;
   /** La filière du numéro de l'espace (`ComptesApplication.filiereDe`) : `application`, un numéro relié par QR code. */
   filiereDe(tenantId: string): Promise<Filiere | null>;
-  /** `PgEssaisStore.demarrer` : pose l'essai si l'espace n'en a jamais eu, rend l'essai existant sinon. */
-  demarrer(tenantId: string, formule: FormulePayee, jours: number): Promise<{ pose: boolean; essai: EssaiEspace }>;
+  /**
+   * `PgEssaisStore.demarrer` : pose l'essai si l'espace n'en a jamais eu, ou change la formule d'un essai EN ATTENTE ;
+   * lancé tout de suite si l'espace a déjà son numéro. Rend l'essai existant sinon.
+   */
+  demarrer(tenantId: string, formule: FormulePayee, jours: number): Promise<{ pose: boolean; essai: EssaiEspace; ligne?: true }>;
+  /**
+   * `PgEssaisStore.abandonner` : efface un essai EN ATTENTE (le retour en Free) ; sinon dit s'il est lancé, absent, ou
+   * retenu par une ligne de crédit vivante (`ligne`).
+   */
+  abandonner(tenantId: string): Promise<'abandonne' | 'lance' | 'aucun' | 'ligne'>;
   /** L'offre en cache de cette copie, vidée pour que la console lise tout de suite la formule essayée. */
   invalider(tenantId: string): void;
   alerter(texte: string): Promise<void>;
@@ -46,10 +58,22 @@ export interface DepsEssai {
 }
 
 /**
- * Ouvre l'essai d'une formule. Idempotent : le même essai, encore en cours, se rend tel quel (deux clics, deux onglets,
- * Claude et la console), sa fin jamais repoussée. Tout autre essai déjà pris (fini, ou d'une autre formule) est refusé.
+ * Une ligne de crédit vivante retient l'essai Pro EN ATTENTE (relecture du 2026-12-18) : elle demande la formule Pro, la
+ * quitter la laisserait payée sans droit.
  */
-export async function ouvrirEssai(d: DepsEssai, tenantId: string, formule: FormulePayee): Promise<Issue<{ formule: FormulePayee; finLe: string; nouveau: boolean }>> {
+const REFUS_LIGNE = refus(409, 'Votre ligne de crédit demande la formule Pro : pour changer de formule, résiliez-la d’abord depuis l’onglet Ligne de crédit.', { code: 'ligne_de_credit' });
+
+/** L'essai court : en attente du numéro (sans échéance), ou lancé et pas encore fini. */
+export function essaiCourt(e: EssaiEspace, maintenant: number): boolean {
+  return e.finLe === null || e.finLe.getTime() > maintenant;
+}
+
+/**
+ * Ouvre l'essai d'une formule. Idempotent : le même essai, encore en cours, se rend tel quel (deux clics, deux onglets,
+ * Claude et la console), sa fin jamais repoussée. En attente du numéro, une autre formule le remplace (le tunnel laisse
+ * changer). Tout autre essai déjà pris (lancé, fini) est refusé. `finLe` nul : l'essai démarrera à la connexion du numéro.
+ */
+export async function ouvrirEssai(d: DepsEssai, tenantId: string, formule: FormulePayee): Promise<Issue<{ formule: FormulePayee; finLe: string | null; nouveau: boolean }>> {
   if (!d.enVente(formule)) {
     return refus(503, `La formule ${formule === 'solo' ? 'Solo' : 'Pro'} n’est pas encore proposée en ligne : contactez-nous.`, { code: `${formule}_indisponible` });
   }
@@ -63,15 +87,30 @@ export async function ouvrirEssai(d: DepsEssai, tenantId: string, formule: Formu
   if (await d.dejaEuUnAbonnement(tenantId)) {
     return refus(409, 'Votre espace a déjà eu une formule payée : l’essai gratuit n’est plus proposé. Vous pouvez reprendre la formule depuis la page Offre.', { code: 'deja_abonne' });
   }
-  const { pose, essai } = await d.demarrer(tenantId, formule, JOURS_D_ESSAI[formule]);
-  const enCours = essai.finLe.getTime() > d.maintenant();
-  if (!pose && !(enCours && essai.formule === formule)) {
+  const { pose, essai, ligne } = await d.demarrer(tenantId, formule, JOURS_D_ESSAI[formule]);
+  if (ligne) return REFUS_LIGNE;
+  if (!pose && !(essaiCourt(essai, d.maintenant()) && essai.formule === formule)) {
     return refus(409, 'Votre espace a déjà eu son essai gratuit : la formule se paie depuis la page Offre.', { code: 'essai_deja_pris' });
   }
   d.invalider(tenantId);
   if (pose) {
-    await d.alerter(`Nouvel essai ${formule === 'solo' ? 'Solo' : 'Pro'} sans carte : espace ${tenantId}, jusqu'au ${essai.finLe.toISOString().slice(0, 10)}.`);
+    const quand = essai.finLe === null ? 'il démarrera à la connexion du numéro' : `jusqu'au ${essai.finLe.toISOString().slice(0, 10)}`;
+    await d.alerter(`Nouvel essai ${formule === 'solo' ? 'Solo' : 'Pro'} sans carte : espace ${tenantId}, ${quand}.`);
   }
   // `nouveau` : posé par CET appel. Claude ouvre le paiement quand l'essai court déjà (le client veut payer).
-  return { ok: true, valeur: { formule: essai.formule, finLe: essai.finLe.toISOString(), nouveau: pose } };
+  return { ok: true, valeur: { formule: essai.formule, finLe: essai.finLe === null ? null : essai.finLe.toISOString(), nouveau: pose } };
+}
+
+/**
+ * Le retour en Free pendant le tunnel : l'essai EN ATTENTE s'efface, sans rien consommer (il n'a pas démarré). Lancé, il
+ * est unique et ne s'abandonne pas (sa fin rend la Free d'elle-même). Sans essai, rien à faire.
+ */
+export async function abandonnerEssai(d: Pick<DepsEssai, 'abandonner' | 'invalider'>, tenantId: string): Promise<Issue<{ abandonne: boolean }>> {
+  const r = await d.abandonner(tenantId);
+  if (r === 'ligne') return REFUS_LIGNE;
+  if (r === 'lance') {
+    return refus(409, 'Votre essai a démarré avec la connexion de votre numéro : il va jusqu’à son terme, puis votre espace revient en Free de lui-même.', { code: 'essai_demarre' });
+  }
+  if (r === 'abandonne') d.invalider(tenantId);
+  return { ok: true, valeur: { abandonne: r === 'abandonne' } };
 }

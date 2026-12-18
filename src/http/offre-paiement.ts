@@ -19,7 +19,7 @@ import { makeJournal, type AuditSink } from '../audit/journal';
  */
 export interface OffrePaiementRouteDeps {
   /** `ouvrirPro` (`src/stripe/pro.ts`) : un espace déjà Pro reçoit l'adresse du portail (`portail: true`). */
-  ouvrir(tenantId: string, periodicite: PeriodicitePro, payeur: string, formule: FormulePayee): Promise<Issue<{ url: string; portail: boolean; essai?: { finLe: string } }>>;
+  ouvrir(tenantId: string, periodicite: PeriodicitePro, payeur: string, formule: FormulePayee): Promise<Issue<{ url: string; portail: boolean; essai?: { finLe: string | null } }>>;
   /** `ouvrirPortailPro` : carte, factures, périodicité, résiliation. */
   portail(tenantId: string, payeur: string): Promise<Issue<{ url: string }>>;
   /**
@@ -55,7 +55,9 @@ export interface OffrePaiementRouteDeps {
    * L'essai gratuit sans carte (`ouvrirEssai`, `src/offres/essai.ts`, 2026-12-17) : la formule tout de suite, sans Stripe,
    * une fois par espace ; le même essai en cours se rend tel quel.
    */
-  essai(tenantId: string, formule: FormulePayee): Promise<Issue<{ formule: FormulePayee; finLe: string; nouveau: boolean }>>;
+  essai(tenantId: string, formule: FormulePayee): Promise<Issue<{ formule: FormulePayee; finLe: string | null; nouveau: boolean }>>;
+  /** Le retour en Free dans le tunnel (`abandonnerEssai`, 2026-12-18) : l'essai EN ATTENTE du numéro s'efface. */
+  abandonnerEssai(tenantId: string): Promise<Issue<{ abandonne: boolean }>>;
   /**
    * Le journal d'audit (lot J2) : chaque geste d'écriture de cette page, au clic, après son succès. Ce que Stripe confirme
    * ensuite arrive par le webhook, sans personne derrière, et vit dans les tables d'abonnement.
@@ -114,6 +116,18 @@ export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementR
     const r = await deps.essai(tenant, lu.data.formule);
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     await journal(tenant, req, 'offre.essai_ouvert', espace(tenant), { formule: r.valeur.formule, finLe: r.valeur.finLe });
+    return reply.code(200).send(r.valeur);
+  });
+
+  /**
+   * Le retour en Free dans le tunnel (2026-12-18) : l'essai EN ATTENTE du numéro s'efface, sans être consommé. 409
+   * `essai_demarre` une fois le numéro connecté : l'essai lancé va à son terme.
+   */
+  app.delete('/tenants/:tenantId/offre/essai', { preHandler: garde }, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const r = await deps.abandonnerEssai(tenant);
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    if (r.valeur.abandonne) await journal(tenant, req, 'offre.essai_abandonne', espace(tenant), {});
     return reply.code(200).send(r.valeur);
   });
 

@@ -70,7 +70,7 @@ import { QuotaSuppressions, creerModelesDuLancement } from './offres/compteurs';
 import { PgOffresStore } from './offres/offre.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { PgEssaisStore } from './offres/essai.pg';
-import { ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
+import { abandonnerEssai, ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
 import { etatPourLeSupport } from './http/support-connexion';
 import { ouvrirPro, ouvrirPortailPro, type DepsPro } from './stripe/pro';
@@ -553,7 +553,8 @@ async function main(): Promise<void> {
    */
   const essaiProSansCarteEnCours = async (tenant: string): Promise<boolean> => {
     const e = await essais.essaiDe(tenant);
-    return e !== null && e.formule === 'pro' && e.finLe.getTime() > Date.now();
+    // En attente du numéro (fin nulle, 2026-12-18), l'essai court : le numéro fourni s'y paie 3,50 € comme pendant l'essai.
+    return e !== null && e.formule === 'pro' && (e.finLe === null || e.finLe.getTime() > Date.now());
   };
   const essaiProEnCours = async (tenant: string): Promise<boolean> =>
     (await abonnementsOffre.enEssai(tenant)) !== null || essaiProSansCarteEnCours(tenant);
@@ -1477,6 +1478,7 @@ async function main(): Promise<void> {
     dejaEuUnAbonnement: async (tenant) => (await abonnementsOffre.deLEspace(tenant)) !== null,
     filiereDe: (tenant) => comptesApplication.filiereDe(tenant),
     demarrer: (tenant, formule, jours) => essais.demarrer(tenant, formule, jours),
+    abandonner: (tenant) => essais.abandonner(tenant),
     invalider: (tenant) => offres.invalider(tenant),
     alerter: async (texte) => { await sendTelegram(`[mba-${NOM_API}] ${texte}`); },
     maintenant: () => Date.now(),
@@ -3561,6 +3563,7 @@ async function main(): Promise<void> {
       ouvrir: (tenant, periodicite, payeur, formule) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, 'offre', formule),
       portail: (tenant, payeur) => ouvrirPortailPro(proDeLaConsole, tenant, payeur),
       essai: (tenant, formule) => ouvrirEssai(essaiOffreDeLaConsole, tenant, formule),
+      abandonnerEssai: (tenant) => abandonnerEssai(essaiOffreDeLaConsole, tenant),
       // Rendre le numéro fourni à la fin du Pro (lot 6, B2b).
       rendreLeNumero: (tenant, rendre) => abonnementsOffre.rendreLeNumero(tenant, rendre),
       // Sièges, packs, résiliation, démarrage, factures et tarif : les MÊMES fonctions que le oui de Claude (B10, livraison 6a).

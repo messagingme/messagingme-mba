@@ -41,7 +41,7 @@ export interface DepsPro extends DepsPortail {
    */
   remiseNumero(tenantId: string): Promise<string | null>;
   /** L'essai sans carte (`ouvrirEssai`, `src/offres/essai.ts`) : `nouveau` quand CET appel l'a posé. */
-  essai(tenantId: string, formule: FormulePayee): Promise<Issue<{ formule: FormulePayee; finLe: string; nouveau: boolean }>>;
+  essai(tenantId: string, formule: FormulePayee): Promise<Issue<{ formule: FormulePayee; finLe: string | null; nouveau: boolean }>>;
   /**
    * La filière de l'espace (2026-10-22). Le Pro passe par l'API WhatsApp officielle : un espace de la filière application
    * n'y entre qu'en reliant son numéro en coexistence (plan 2026-10-24), qui le fait passer sur l'API. Requise : un câblage
@@ -111,8 +111,10 @@ export async function ouvrirPro(
   // essaie, QUELLE QUE SOIT la console qui appelle. Une console d'avant, restée ouverte, promet « Essayer Pro 14 jours » et
   // appelle cette route : sans cette porte, Stripe prélèverait tout de suite. Elle reçoit l'adresse du retour, comme après
   // un paiement, sans page de Stripe. Un essai qui court déjà, ou déjà pris, laisse payer (`nouveau` faux, ou refus).
-  const essai = await d.essai(tenantId, formule);
-  if (essai.ok && essai.valeur.nouveau) {
+  // Seulement en Free : un essai EN ATTENTE du numéro (2026-12-18) fait déjà la formule, et « Payer » y veut payer, pas
+  // changer l'essai de formule (`ouvrirEssai` le ferait).
+  const essai = offre === 'base' ? await d.essai(tenantId, formule) : null;
+  if (essai?.ok && essai.valeur.nouveau) {
     journaliser('info', 'essai_sans_carte_ouvert', { tenantId, formule, finLe: essai.valeur.finLe, retour });
     return { ok: true, valeur: { url: urlSucces, portail: false, essai: { finLe: essai.valeur.finLe } } };
   }
@@ -164,7 +166,7 @@ export async function ouvrirPortailPro(d: DepsPro, tenantId: string, payeur: str
 
 type StripePro = NonNullable<DepsPro['stripe']>;
 /** `essai` : rien n'a été ouvert chez Stripe, l'essai sans carte vient de commencer (`url` : la page du retour). */
-type Ouverture = Issue<{ url: string; portail: boolean; essai?: { finLe: string }; montee?: { enAttente: boolean }; descenteLe?: string }>;
+type Ouverture = Issue<{ url: string; portail: boolean; essai?: { finLe: string | null }; montee?: { enAttente: boolean }; descenteLe?: string }>;
 
 /**
  * MONTER DU SOLO AU PRO, TOUT DE SUITE (spec Solo, lot 1b, décision de Julien) : le prix de la ligne du Solo passe au prix

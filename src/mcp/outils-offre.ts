@@ -40,7 +40,7 @@ export interface DepsOffreMcp {
   /** Le paiement du Pro, la MÊME ouverture que `POST /offre/paiement` (`ouvrirPro`, `src/stripe/pro.ts`). */
   ouvrir(
     tenantId: string, periodicite: PeriodicitePro, payeur: string, retour: RetourPro, formule: FormulePayee,
-  ): Promise<Issue<{ url: string; portail: boolean; essai?: { finLe: string }; montee?: { enAttente: boolean }; descenteLe?: string }>>;
+  ): Promise<Issue<{ url: string; portail: boolean; essai?: { finLe: string | null }; montee?: { enAttente: boolean }; descenteLe?: string }>>;
 }
 
 /**
@@ -135,7 +135,8 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       + 'once Stripe has confirmed it (get_plan). A workspace that never had a paid plan nor a trial gets a FREE TRIAL '
       + 'instead, with no card and no payment page: Pro 14 days, Solo 7 days; the plan opens at once and the result is '
       + 'essai: true with essai_fin_le, and no url (nothing to pay; at the end, without payment, the workspace goes back to '
-      + 'Free). Called again during that trial, or once a trial was taken, it opens the payment, charged at once (no trial '
+      + 'Free). The trial STARTS when the WhatsApp number is connected: until then essai_fin_le is null and the trial does not '
+      + 'run out. Called again during that trial, or once a trial was taken, it opens the payment, charged at once (no trial '
       + 'on Stripe). A Business or Entreprise workspace is refused: its plan is set by '
       + 'Messaging Me, not paid online. A workspace already on Pro gets its Stripe portal instead (portail: true); '
       + 'an Entreprise workspace is refused. '

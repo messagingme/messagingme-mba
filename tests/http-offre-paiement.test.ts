@@ -25,6 +25,8 @@ function monter(o: {
   ouvrir?: OffrePaiementRouteDeps['ouvrir']; portail?: OffrePaiementRouteDeps['portail']; proVivant?: boolean; sieges?: OffrePaiementRouteDeps['sieges'];
   packsContacts?: OffrePaiementRouteDeps['packsContacts']; resiliation?: OffrePaiementRouteDeps['resiliation']; demarrerPro?: OffrePaiementRouteDeps['demarrerPro'];
   essaiPris?: boolean;
+  /** L'essai de l'espace, pour le retour en Free : en attente (abandonnable), lancé, ou aucun. */
+  essaiEtat?: 'attente' | 'lance' | 'aucun';
 } = {}) {
   const cap = {
     ouvertures: [] as Array<{ tenantId: string; periodicite: PeriodicitePro; payeur: string }>, portails: [] as string[],
@@ -34,6 +36,7 @@ function monter(o: {
     resiliations: [] as Array<{ tenantId: string; resilier: boolean; payeur: string }>, factures: [] as Array<{ tenantId: string; payeur: string }>,
     demarrages: [] as Array<{ tenantId: string; payeur: string }>,
     essais: [] as Array<{ tenantId: string; formule: string }>,
+    abandons: [] as string[],
     journal: [] as Array<{ tenant: string; userId: string | null; action: string; detail: unknown }>,
   };
   const server = buildServer({
@@ -60,12 +63,43 @@ function monter(o: {
         return formule === 'solo' && o.essaiPris ? { ok: false, statut: 409, erreur: 'déjà pris', details: { code: 'essai_deja_pris' } }
           : { ok: true, valeur: { formule, finLe: '2026-12-31T12:00:00.000Z', nouveau: true } };
       },
+      abandonnerEssai: async (tenantId) => {
+        cap.abandons.push(tenantId);
+        const etat = o.essaiEtat ?? 'attente';
+        return etat === 'lance' ? { ok: false, statut: 409, erreur: 'démarré', details: { code: 'essai_demarre' } }
+          : { ok: true, valeur: { abandonne: etat === 'attente' } };
+      },
     },
   });
   return { server, cap };
 }
 const poster = (server: ReturnType<typeof buildServer>, url: string, jeton: string, payload?: unknown) =>
   server.inject({ method: 'POST', url, headers: { authorization: `Bearer ${jeton}`, 'content-type': 'application/json' }, payload: JSON.stringify(payload ?? {}) });
+
+describe('DELETE /tenants/:tenantId/offre/essai : le retour en Free dans le tunnel (2026-12-18)', () => {
+  const effacer = (server: ReturnType<typeof buildServer>, jeton: string) =>
+    server.inject({ method: 'DELETE', url: '/tenants/t1/offre/essai', headers: { authorization: `Bearer ${jeton}` } });
+
+  it('🔴 l’essai en attente s’efface et se journalise ; lancé, 409 ; sans essai, rien au journal ; un agent, 403', async () => {
+    const attente = monter();
+    const r = await effacer(attente.server, admin);
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ abandonne: true });
+    expect(attente.cap.journal).toEqual([expect.objectContaining({ tenant: 't1', action: 'offre.essai_abandonne' })]);
+    expect((await effacer(attente.server, agent)).statusCode).toBe(403);
+    await attente.server.close();
+    const lance = monter({ essaiEtat: 'lance' });
+    const r2 = await effacer(lance.server, admin);
+    expect(r2.statusCode).toBe(409);
+    expect(r2.json()).toMatchObject({ code: 'essai_demarre' });
+    expect(lance.cap.journal).toEqual([]);
+    await lance.server.close();
+    const aucun = monter({ essaiEtat: 'aucun' });
+    expect((await effacer(aucun.server, admin)).json()).toEqual({ abandonne: false });
+    expect(aucun.cap.journal).toEqual([]);
+    await aucun.server.close();
+  });
+});
 
 describe('POST /tenants/:tenantId/offre/essai (2026-12-17)', () => {
   it('🔴 l’essai d’une formule, sans Stripe : sa fin, et la ligne du journal', async () => {

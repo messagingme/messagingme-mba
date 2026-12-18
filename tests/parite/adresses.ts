@@ -315,6 +315,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /offre/paiement': outil('subscribe_pro'),
   // L'essai sans carte (2026-12-17) : `subscribe_pro` l'ouvre quand l'espace y a droit, par la même fonction.
   'POST /offre/essai': outil('subscribe_pro'),
+  'DELETE /offre/essai': humain('le retour en Free dans le tunnel de la console, avant la connexion du numéro (2026-12-18) : par Claude, l’essai se choisit (subscribe_pro), et rester en Free ne demande aucun geste'),
   // Le portail d'un Pro : subscribe_pro le rend à un espace déjà Pro (portail: true), la personne y agit (B10, livraison 6a).
   'POST /offre/portail': outil('subscribe_pro'),
   // Un siège, un pack ou une place se paient sur la carte dès le clic : depuis Claude, ils passent au oui d'un admin (6a).

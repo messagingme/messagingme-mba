@@ -698,10 +698,12 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
       const premier = await essais.demarrer(t, 'pro', 14);
       expect(premier.pose).toBe(true);
       expect(premier.essai.formule).toBe('pro');
-      expect(Math.round((premier.essai.finLe.getTime() - premier.essai.debutLe.getTime()) / 86_400_000)).toBe(14);
+      // Sans numéro, il attend : ce test-ci suit un essai LANCÉ (la connexion simulée par sa fin posée).
+      await pool.query(`update tenants set essai_fin_le = essai_debut_le + interval '14 days' where id = $1`, [t]);
+      expect(Math.round(((await essais.essaiDe(t))!.finLe!.getTime() - premier.essai.debutLe.getTime()) / 86_400_000)).toBe(14);
       // Un second appel, même d'une autre formule, ne pose rien et rend l'essai tel qu'il est.
       const second = await essais.demarrer(t, 'solo', 7);
-      expect(second).toEqual({ pose: false, essai: premier.essai });
+      expect(second).toEqual({ pose: false, essai: await essais.essaiDe(t) });
       expect((await offres.offreDe(t)).offre).toBe('pro');
       // Le rappel : seulement à moins de 48 h de la fin, et une seule fois.
       const mien = async (reclamer: () => Promise<{ tenantId: string } | null>) => {
@@ -726,9 +728,66 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
       await essais.demarrer(paye, 'solo', 7);
       expect(await essais.terminer(paye)).toBe(true);
       expect(await essais.terminer(paye)).toBe(false);
-      expect((await essais.essaiDe(paye))!.finLe.getTime()).toBeLessThanOrEqual(Date.now() + 2000);
+      expect((await essais.essaiDe(paye))!.finLe!.getTime()).toBeLessThanOrEqual(Date.now() + 2000);
       expect(await mien(async () => { const e = await essais.reclamerUneFin(); return e && e.tenantId === paye ? e : null; })).toEqual([]);
       expect(await essais.terminer(t)).toBe(false);
+    });
+
+    it('🔴 2026-12-18 : l’essai démarre à la connexion du numéro ; en attente, il se change ou s’abandonne, n’expire ni ne se rappelle', async () => {
+      const t = await espace('itest-essai-attente');
+      const essais = new PgEssaisStore(pool);
+      const mien = async (reclamer: () => Promise<{ tenantId: string } | null>) => {
+        const pris: string[] = [];
+        for (let e = await reclamer(); e !== null; e = await reclamer()) pris.push(e.tenantId);
+        return pris.filter((x) => x === t);
+      };
+      // Sans numéro : en attente, sans fin ; l'espace a déjà la formule choisie.
+      const solo = await essais.demarrer(t, 'solo', 7);
+      expect(solo).toMatchObject({ pose: true, essai: { formule: 'solo', finLe: null } });
+      expect((await offres.offreDe(t)).offre).toBe('solo');
+      // La même formule ne repose rien ; une autre la remplace.
+      expect((await essais.demarrer(t, 'solo', 7)).pose).toBe(false);
+      expect(await essais.demarrer(t, 'pro', 14)).toMatchObject({ pose: true, essai: { formule: 'pro', finLe: null } });
+      expect((await offres.offreDe(t)).offre).toBe('pro');
+      // Ni fin, ni rappel, ni ligne de crédit à libérer tant qu'il attend.
+      expect(await mien(() => essais.reclamerUneFin())).toEqual([]);
+      expect(await mien(() => essais.reclamerUnRappel())).toEqual([]);
+      expect((await essais.finisAvecOption(50)).filter((x) => x === t)).toEqual([]);
+      // Le retour en Free efface l'essai en attente, sans le consommer.
+      expect(await essais.abandonner(t)).toBe('abandonne');
+      expect(await essais.essaiDe(t)).toBeNull();
+      expect((await offres.offreDe(t)).offre).toBe('base');
+      expect(await essais.abandonner(t)).toBe('aucun');
+      // Rechoisi, puis le numéro connecté : le worker le lance, 14 jours à partir de maintenant.
+      await essais.demarrer(t, 'pro', 14);
+      expect((await essais.lancerEnAttente({ solo: 7, pro: 14 })).filter((e) => e.tenantId === t)).toEqual([]);
+      await pool.query(`insert into waba (id, tenant_id, name) values ('itest-essai-attente-waba', $1, 'itest')`, [t]);
+      await pool.query(`insert into phone_numbers (id, tenant_id, waba_id, display_phone_number, status) values ('itest-essai-attente-pn', $1, 'itest-essai-attente-waba', '+33 6 00 00 00 01', 'CONNECTED')`, [t]);
+      const lances = (await essais.lancerEnAttente({ solo: 7, pro: 14 })).filter((e) => e.tenantId === t);
+      expect(lances).toHaveLength(1);
+      const lance = (await essais.essaiDe(t))!;
+      expect(Math.round((lance.finLe!.getTime() - Date.now()) / 86_400_000)).toBe(14);
+      expect((await essais.lancerEnAttente({ solo: 7, pro: 14 })).filter((e) => e.tenantId === t)).toEqual([]);
+      // Lancé, il est unique : ni changé, ni abandonné.
+      expect((await essais.demarrer(t, 'solo', 7)).pose).toBe(false);
+      expect(await essais.abandonner(t)).toBe('lance');
+      // Un espace qui a déjà son numéro : l'essai part tout de suite.
+      const avecNumero = await espace('itest-essai-numero-deja');
+      await pool.query(`insert into waba (id, tenant_id, name) values ('itest-essai-deja-waba', $1, 'itest')`, [avecNumero]);
+      await pool.query(`insert into phone_numbers (id, tenant_id, waba_id, display_phone_number, status) values ('itest-essai-deja-pn', $1, 'itest-essai-deja-waba', '+33 6 00 00 00 02', 'CONNECTED')`, [avecNumero]);
+      expect((await essais.demarrer(avecNumero, 'solo', 7)).essai.finLe).not.toBeNull();
+      // 🔴 Une ligne de crédit prise pendant un essai Pro en attente le retient : ni Solo, ni Free (relecture du 2026-12-18).
+      const ligne = await espace('itest-essai-attente-ligne');
+      await essais.demarrer(ligne, 'pro', 14);
+      await pool.query(`insert into options_credit_whatsapp (stripe_subscription_id, tenant_id, livemode, places, cree_le) values ('sub_itestessaiattente', $1, true, 1, now())`, [ligne]);
+      expect(await essais.demarrer(ligne, 'solo', 7)).toMatchObject({ pose: false, ligne: true, essai: { formule: 'pro' } });
+      expect(await essais.abandonner(ligne)).toBe('ligne');
+      expect((await offres.offreDe(ligne)).offre).toBe('pro');
+      // Payé pendant l'attente : l'essai se termine.
+      const paye = await espace('itest-essai-attente-paye');
+      await essais.demarrer(paye, 'pro', 14);
+      expect(await essais.terminer(paye)).toBe(true);
+      expect((await essais.essaiDe(paye))!.finLe!.getTime()).toBeLessThanOrEqual(Date.now() + 2000);
     });
 
     it('🔴 2026-12-18 : la ligne de crédit d’un essai PRO terminé sans paiement se retrouve ; jamais pendant l’essai, pour un espace qui paie, ni pour une option née après la fin', async () => {

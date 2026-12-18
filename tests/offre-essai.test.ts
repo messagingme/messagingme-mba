@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ouvrirEssai, type DepsEssai, type EssaiEspace } from '../src/offres/essai';
+import { abandonnerEssai, ouvrirEssai, type DepsEssai, type EssaiEspace } from '../src/offres/essai';
 import type { Offre } from '../src/offres/offres';
 
 const T = '11111111-1111-4111-8111-111111111111';
@@ -7,8 +7,10 @@ const MAINTENANT = Date.parse('2026-12-17T12:00:00Z');
 const jours = (n: number) => new Date(MAINTENANT + n * 86_400_000);
 
 /** Un faux magasin qui tient UN essai, comme la colonne : posé une fois, jamais repoussé. */
-function monter(o: { offre?: Offre; dejaAbonne?: boolean; essai?: EssaiEspace | null; soloEnVente?: boolean; application?: boolean } = {}) {
+function monter(o: { offre?: Offre; dejaAbonne?: boolean; essai?: EssaiEspace | null; soloEnVente?: boolean; application?: boolean; numero?: boolean } = {}) {
   let essai = o.essai ?? null;
+  // Un numéro rattaché : l'essai part tout de suite ; sans lui, il attend (`finLe` nul) et sa formule se change.
+  const numero = o.numero ?? true;
   const cap = { alertes: [] as string[], invalides: [] as string[], poses: 0 };
   const d: DepsEssai = {
     enVente: (f) => f === 'pro' || (o.soloEnVente ?? true),
@@ -16,10 +18,16 @@ function monter(o: { offre?: Offre; dejaAbonne?: boolean; essai?: EssaiEspace | 
     dejaEuUnAbonnement: async () => o.dejaAbonne ?? false,
     filiereDe: async () => (o.application ? 'application' : 'api'),
     demarrer: async (_t, formule, n) => {
-      if (essai) return { pose: false, essai };
-      essai = { formule, debutLe: new Date(MAINTENANT), finLe: jours(n) };
+      if (essai && (essai.finLe !== null || essai.formule === formule)) return { pose: false, essai };
+      essai = { formule, debutLe: new Date(MAINTENANT), finLe: numero ? jours(n) : null };
       cap.poses += 1;
       return { pose: true, essai };
+    },
+    abandonner: async () => {
+      if (!essai) return 'aucun';
+      if (essai.finLe !== null) return 'lance';
+      essai = null;
+      return 'abandonne';
     },
     invalider: (t) => { cap.invalides.push(t); },
     alerter: async (texte) => { cap.alertes.push(texte); },
@@ -77,5 +85,32 @@ describe('l’essai gratuit sans carte (2026-12-17)', () => {
     expect(await ouvrirEssai(monter({ dejaAbonne: true }).d, T, 'pro')).toMatchObject({ ok: false, details: { code: 'deja_abonne' } });
     expect(await ouvrirEssai(monter({ offre: 'business' }).d, T, 'pro')).toMatchObject({ ok: false, details: { code: 'offre_manuelle' } });
     expect(await ouvrirEssai(monter({ offre: 'entreprise' }).d, T, 'solo')).toMatchObject({ ok: false, details: { code: 'offre_manuelle' } });
+  });
+});
+
+describe('l’essai démarre à la connexion du numéro (Julien, 2026-12-18)', () => {
+  it('🔴 sans numéro, l’essai attend : sa fin est nulle, il ne court pas encore', async () => {
+    const { d, cap } = monter({ numero: false });
+    expect(await ouvrirEssai(d, T, 'pro')).toEqual({ ok: true, valeur: { formule: 'pro', finLe: null, nouveau: true } });
+    expect(cap.alertes).toEqual([expect.stringContaining('démarrera à la connexion du numéro')]);
+  });
+
+  it('🔴 en attente, la formule se change, et revient en Free ; deux clics sur la même ne posent rien', async () => {
+    const { d, cap } = monter({ numero: false });
+    await ouvrirEssai(d, T, 'solo');
+    expect(await ouvrirEssai(d, T, 'solo')).toMatchObject({ ok: true, valeur: { formule: 'solo', nouveau: false } });
+    expect(await ouvrirEssai(d, T, 'pro')).toEqual({ ok: true, valeur: { formule: 'pro', finLe: null, nouveau: true } });
+    expect(cap.poses).toBe(2);
+    expect(await abandonnerEssai(d, T)).toEqual({ ok: true, valeur: { abandonne: true } });
+    expect(cap.invalides.at(-1)).toBe(T);
+    expect(await ouvrirEssai(d, T, 'solo')).toMatchObject({ ok: true, valeur: { formule: 'solo', nouveau: true } });
+  });
+
+  it('🔴 lancé, l’essai est unique : ni changé, ni abandonné', async () => {
+    const lance = monter({ essai: { formule: 'solo', debutLe: jours(-1), finLe: jours(6) } });
+    expect(await ouvrirEssai(lance.d, T, 'pro')).toMatchObject({ ok: false, statut: 409, details: { code: 'essai_deja_pris' } });
+    expect(await abandonnerEssai(lance.d, T)).toMatchObject({ ok: false, statut: 409, details: { code: 'essai_demarre' } });
+    // Sans essai, revenir en Free ne fait rien, et le dit.
+    expect(await abandonnerEssai(monter().d, T)).toEqual({ ok: true, valeur: { abandonne: false } });
   });
 });
