@@ -1,7 +1,7 @@
 ---
 description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: b209a9
+traduit_de: 607af5
 ---
 # Choose my plan
 
@@ -20,6 +20,10 @@ To keep the plan, pay for it before that date, from the banner (“Pay for the P
 monthly” or “Pay Pro yearly” opens Stripe’s secure page. Without payment, your workspace goes back to Free that day,
 keeping all its contacts; its admins get an email two days before, then on that day. The free trial is offered once
 per workspace, for Pro or for Solo.
+
+**The trial starts when your number is connected.** Chosen before that, it waits: its days only count from the moment
+your WhatsApp number is connected. Until then, on the “Connect WhatsApp” page, “Change plan” lets you switch between
+Solo and Pro, or go back to Free, without using it up.
 
 With no trial left to take, “Monthly” or “Yearly” opens Stripe’s secure page, where a promo code can be entered, and
 your workspace switches to Pro as soon as the payment is confirmed, usually within the minute. If these buttons do not

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 import { useT } from '@/lib/i18n';
-import { demarrerEssai, payerPro } from '@/lib/api/offre';
+import { abandonnerEssai, demarrerEssai, payerPro } from '@/lib/api/offre';
 import { ApiError, erreurDeChargement } from '@/lib/http';
 import { essaiOffert, type VueOffre } from '@/lib/offre';
 import { relireOffre } from '@/lib/use-offre';
@@ -39,8 +39,8 @@ const SORTIE_MS = 450;
 
 export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
   tenantId: string; vue: VueOffre; surFree: () => void;
-  /** L'essai sans carte vient de s'ouvrir : sa formule et sa fin, que l'étape 1 dit. */
-  surEssai: (formule: 'pro' | 'solo', finLe: string) => void;
+  /** L'essai sans carte vient de s'ouvrir : sa formule et sa fin, que l'étape 1 dit (nulle : il attend le numéro). */
+  surEssai: (formule: 'pro' | 'solo', finLe: string | null) => void;
 }) {
   const t = useT();
   const [enCours, setEnCours] = useState(false);
@@ -78,7 +78,8 @@ export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
     try {
       const r = await demarrerEssai(tenantId, formule);
       // Une réponse sans fin lisible : l'essai est ouvert, l'offre relue le dira (jamais « Invalid Date » à l'étape 1).
-      if ((r.formule !== 'pro' && r.formule !== 'solo') || typeof r.finLe !== 'string' || Number.isNaN(Date.parse(r.finLe))) {
+      // Une fin NULLE est lisible : l'essai attend la connexion du numéro (2026-12-18).
+      if ((r.formule !== 'pro' && r.formule !== 'solo') || (r.finLe !== null && (typeof r.finLe !== 'string' || Number.isNaN(Date.parse(r.finLe))))) {
         await relireOffre(tenantId);
         setEnCours(false);
         return;
@@ -107,7 +108,19 @@ export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
     setPartie({ offre, decalage });
     window.setTimeout(passer, SORTIE_MS);
   }
-  const choisirFree = () => partir('free', surFree);
+  /**
+   * La Free. Pendant un essai EN ATTENTE du numéro (2026-12-18), elle l'efface d'abord chez le serveur : sans cela, l'espace
+   * garderait la formule essayée. Un refus se dit, rien ne bouge.
+   */
+  const choisirFree = () => {
+    if (vue.essai?.enAttente !== true) { partir('free', surFree); return; }
+    setEnCours(true);
+    setErreur(null);
+    abandonnerEssai(tenantId).then(
+      async () => { await relireOffre(tenantId); setEnCours(false); partir('free', surFree); },
+      (err: unknown) => { setEnCours(false); setErreur(erreurDeChargement(err, t)); },
+    );
+  };
 
   const geste = (offre: FormuleChoisie) => {
     if (offre === 'free') {

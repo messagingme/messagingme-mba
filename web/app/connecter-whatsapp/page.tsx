@@ -16,7 +16,7 @@ import { getAccountStatus, type AccountStatusResponse } from '@/lib/api';
 import { apiDeLaSession } from '@/lib/api/connexion-numero';
 import { CLE_FORMULE, CLE_SUITE, enSuiteDeDemarrage, SUITE_DEMARRER } from '@/lib/demarrer';
 import { relireOffre, useOffre } from '@/lib/use-offre';
-import { essaiEnCours, jourDeFin, nomDeLOffre } from '@/lib/offre';
+import { essaiEnCours, jourDeFin, joursDEssai, nomDeLOffre } from '@/lib/offre';
 import { oublierTunnel } from '@/lib/tunnel-garde';
 
 /**
@@ -91,8 +91,8 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
    * l'offre se relit. L'onglet rechargé, elles viennent de l'offre elle-même (`essaiEnCours`) : rien n'est gardé.
    */
   const router = useRouter();
-  const [essaiOuvert, setEssaiOuvert] = useState<{ formule: 'pro' | 'solo'; finLe: string } | null>(null);
-  const surEssai = (formule: 'pro' | 'solo', finLe: string) => {
+  const [essaiOuvert, setEssaiOuvert] = useState<{ formule: 'pro' | 'solo'; finLe: string | null } | null>(null);
+  const surEssai = (formule: 'pro' | 'solo', finLe: string | null) => {
     setEssaiOuvert({ formule, finLe });
     setChoisirFormule(false);
     void relireOffre(tenantId);
@@ -101,6 +101,8 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
   const choisirFree = () => {
     try { window.sessionStorage.setItem(CLE_FORMULE, `${tenantId}:free`); } catch { /* idem */ }
     setFormuleGardee('free');
+    // Un essai en attente vient d'être effacé (`ChoixOffre`) : l'étape ne le dit plus.
+    setEssaiOuvert(null);
     setChoisirFormule(false);
   };
   /**
@@ -120,15 +122,24 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
   const offreDite = essai ? essai.formule : proRetour === 'recu' || formuleGardee === 'pro' ? 'pro' : vue?.offre;
   const formule = offreDite === undefined ? null
     // Un essai sans carte : rien n'est souscrit, l'étape dit l'essai et sa fin.
-    : essai ? t(`Formule ${nomDeLOffre(essai.formule, t)}, essai gratuit jusqu’au ${jourDeFin(essai.finLe, 'fr')}`,
-      `${nomDeLOffre(essai.formule, t)} plan, free trial until ${jourDeFin(essai.finLe, 'en')}`)
+    : essai ? (essai.finLe === null
+      // En attente du numéro (2026-12-18) : l'essai démarrera à sa connexion, la formule se change encore.
+      ? t(`Formule ${nomDeLOffre(essai.formule, t)}, essai gratuit de ${joursDEssai(vue, essai.formule)} jours dès la connexion de votre numéro`,
+        `${nomDeLOffre(essai.formule, t)} plan, ${joursDEssai(vue, essai.formule)}-day free trial from when your number is connected`)
+      : t(`Formule ${nomDeLOffre(essai.formule, t)}, essai gratuit jusqu’au ${jourDeFin(essai.finLe, 'fr')}`,
+        `${nomDeLOffre(essai.formule, t)} plan, free trial until ${jourDeFin(essai.finLe, 'en')}`))
       : offreDite === 'free'
         ? t('Formule Free choisie', 'Free plan chosen')
         : t(`Formule ${nomDeLOffre(offreDite, t)} souscrite`, `${nomDeLOffre(offreDite, t)} plan subscribed`);
-  const formuleAChoisir = (tunnel || choisirFormule) && isAdmin && compte !== null && !connecte && vue !== undefined && vue !== null
-    && vue.offre === 'free' && proRetour !== 'recu' && formuleGardee === null && essaiOuvert === null;
-  // Pendant un essai, « Changer de formule » mène à la page Offre : la formule s'y paie, ou s'y change.
-  const surChangerFormule = offreDite === 'free' ? changerFormule : essai ? () => router.push('/offre') : undefined;
+  /** L'essai choisi attend la connexion du numéro (2026-12-18) : la formule se change encore, par les cartes. */
+  const essaiEnAttente = essai !== null && essai.finLe === null;
+  const formuleAChoisir = isAdmin && compte !== null && !connecte && vue !== undefined && vue !== null && proRetour !== 'recu'
+    && (choisirFormule
+      // « Changer de formule » : les cartes, en Free comme pendant un essai qui attend le numéro.
+      ? vue.offre === 'free' || essaiEnAttente
+      : tunnel && vue.offre === 'free' && formuleGardee === null && essaiOuvert === null);
+  // L'essai lancé (le numéro connecté) : « Changer de formule » mène à la page Offre, où la formule se paie.
+  const surChangerFormule = offreDite === 'free' || essaiEnAttente ? changerFormule : essai ? () => router.push('/offre') : undefined;
   // Le temps de lire le compte et l'offre, rien : ni la question, ni « Qui paie vos messages à Meta ? » qu'elle précède.
   const formuleEnLecture = tunnel && isAdmin && !connecte && ((compte === null && !compteIllisible) || vue === undefined);
   /** Après une connexion, par la carte chez Meta comme par la ligne du partenaire : ses avertissements, puis le compte relu. */

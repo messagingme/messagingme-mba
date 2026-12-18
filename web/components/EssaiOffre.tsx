@@ -5,7 +5,7 @@ import { Bouton } from '@/components/Bouton';
 import { useLocale, useT } from '@/lib/i18n';
 import { payerPro } from '@/lib/api/offre';
 import { erreurDeChargement } from '@/lib/http';
-import { essaiEnCours, jourDeFin, nomDeLOffre, type VueOffre } from '@/lib/offre';
+import { essaiEnCours, jourDeFin, joursDEssai, nomDeLOffre, type VueOffre } from '@/lib/offre';
 
 /** Un prix en euros, sans centimes quand il n'en a pas (« 49 € », « 490 € »), comme la page Offre. */
 const euros = (centimes: number): string => `${(centimes / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
@@ -41,13 +41,28 @@ export function EssaiOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre 
 
   return (
     <section id="payer" className="scroll-mt-24 rounded-carte border border-brand-200 bg-brand-50 p-5" data-testid="offre-essai-en-cours" data-formule={essai.formule}>
-      <h2 className="text-sm font-semibold text-ink-900">
-        {t(`Essai gratuit de la formule ${nom} jusqu’au ${jourDeFin(essai.finLe, locale)}`, `Free trial of the ${nom} plan until ${jourDeFin(essai.finLe, locale)}`)}
-      </h2>
-      <p className="mt-1 text-sm text-ink-700">
-        {t(`Aucune carte ne vous a été demandée et rien n’est prélevé. Pour garder la formule ${nom}, payez-la avant cette date : sinon votre espace repasse en formule Free ce jour-là, sans rien perdre de ses contacts.`,
-          `No card was asked for and nothing is charged. To keep the ${nom} plan, pay for it before that date: otherwise your workspace goes back to the Free plan that day, keeping all its contacts.`)}
-      </p>
+      {essai.finLe === null ? (
+        <>
+          <h2 className="text-sm font-semibold text-ink-900">
+            {t(`Formule ${nom} : essai gratuit de ${joursDEssai(vue, essai.formule)} jours, qui démarrera à la connexion de votre numéro`,
+              `${nom} plan: ${joursDEssai(vue, essai.formule)}-day free trial, starting when your number is connected`)}
+          </h2>
+          <p className="mt-1 text-sm text-ink-700">
+            {t('Aucune carte ne vous a été demandée et rien n’est prélevé. L’essai compte ses jours à partir de la connexion de votre numéro WhatsApp ; d’ici là, sur la page « Connecter WhatsApp », vous pouvez encore changer de formule.',
+              'No card was asked for and nothing is charged. The trial counts its days from when your WhatsApp number is connected; until then, on the “Connect WhatsApp” page, you can still change plans.')}
+          </p>
+        </>
+      ) : (
+        <>
+          <h2 className="text-sm font-semibold text-ink-900">
+            {t(`Essai gratuit de la formule ${nom} jusqu’au ${jourDeFin(essai.finLe, locale)}`, `Free trial of the ${nom} plan until ${jourDeFin(essai.finLe, locale)}`)}
+          </h2>
+          <p className="mt-1 text-sm text-ink-700">
+            {t(`Aucune carte ne vous a été demandée et rien n’est prélevé. Pour garder la formule ${nom}, payez-la avant cette date : sinon votre espace repasse en formule Free ce jour-là, sans rien perdre de ses contacts.`,
+              `No card was asked for and nothing is charged. To keep the ${nom} plan, pay for it before that date: otherwise your workspace goes back to the Free plan that day, keeping all its contacts.`)}
+          </p>
+        </>
+      )}
       {prix && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Bouton onClick={() => void payer('mois', 'mois', essai.formule)} enCours={enCours === 'mois'} disabled={enCours !== null} data-testid="offre-essai-payer-mois">

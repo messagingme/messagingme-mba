@@ -33,8 +33,16 @@ export function payerPro(
  * Ouvre l'essai gratuit sans carte d'une formule (2026-12-17) : rien à payer, aucune page de Stripe. 409 quand l'espace a
  * déjà eu son essai ou une formule payée ; la console ne l'appelle que sur une API qui le sert (`essaiOffert`).
  */
-export function demarrerEssai(tenantId: string, formule: 'pro' | 'solo'): Promise<{ formule: 'pro' | 'solo'; finLe: string; nouveau: boolean }> {
+export function demarrerEssai(tenantId: string, formule: 'pro' | 'solo'): Promise<{ formule: 'pro' | 'solo'; finLe: string | null; nouveau: boolean }> {
   return request(`/tenants/${tenantId}/offre/essai`, { method: 'POST', body: JSON.stringify({ formule }) });
+}
+
+/**
+ * Le retour en Free dans le tunnel (2026-12-18) : l'essai EN ATTENTE du numéro s'efface, sans être consommé. 409
+ * `essai_demarre` une fois le numéro connecté.
+ */
+export function abandonnerEssai(tenantId: string): Promise<{ abandonne: boolean }> {
+  return request(`/tenants/${tenantId}/offre/essai`, { method: 'DELETE' });
 }
 
 /** Le portail de Stripe de l'espace : carte, factures, passage du mensuel à l'annuel, résiliation. */

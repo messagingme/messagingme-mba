@@ -102,6 +102,11 @@ export interface VueOffre {
     jours: number; possible: boolean; finLe: string | null;
     /** L'essai du Solo, en jours, et la formule de l'essai sans carte qui court (2026-12-17) ; absents d'une API d'avant. */
     joursSolo?: number; formule?: 'solo' | 'pro' | null;
+    /**
+     * L'essai choisi attend la connexion du numéro (2026-12-18) : il ne démarre, et `finLe` n'a de date, qu'à ce moment ;
+     * sa formule se change encore. Absent hors attente, ou d'une API d'avant.
+     */
+    enAttente?: true;
     /** L'essai sans carte terminé sans paiement (2026-12-18), sa formule et sa fin ; absent d'une API d'avant. */
     termine?: { formule: 'solo' | 'pro'; finLe: string } | null;
   } | null;
@@ -300,7 +305,10 @@ function lireEssai(v: unknown): VueOffre['essai'] {
   const formuleFinie: 'solo' | 'pro' | null = !estObjet(f) ? null : f.formule === 'solo' ? 'solo' : f.formule === 'pro' ? 'pro' : null;
   const termine = estObjet(f) && formuleFinie !== null && typeof f.finLe === 'string' && !Number.isNaN(Date.parse(f.finLe))
     ? { formule: formuleFinie, finLe: f.finLe } : null;
-  return { jours: v.jours, possible: v.possible, finLe: v.finLe, ...(entier(v.joursSolo) ? { joursSolo: v.joursSolo } : {}), formule, ...(termine ? { termine } : {}) };
+  return {
+    jours: v.jours, possible: v.possible, finLe: v.finLe, ...(entier(v.joursSolo) ? { joursSolo: v.joursSolo } : {}), formule,
+    ...(v.enAttente === true && formule !== null && v.finLe === null ? { enAttente: true as const } : {}), ...(termine ? { termine } : {}),
+  };
 }
 
 /**
@@ -315,10 +323,21 @@ export function essaiOffert(vue: VueOffre | null | undefined): boolean {
   return vue?.essai?.possible === true && vue.essai.joursSolo !== undefined;
 }
 
-export function essaiEnCours(vue: VueOffre | null | undefined, maintenant = Date.now()): { formule: 'solo' | 'pro'; finLe: string } | null {
+/**
+ * L'essai sans carte qui court : sa formule et sa fin. `finLe` nul : il attend la connexion du numéro (2026-12-18), sans
+ * échéance, et sa formule se change encore dans le tunnel.
+ */
+/** Les jours de l'essai d'une formule, lus dans la vue (14 pour le Pro, 7 pour le Solo par défaut). */
+export function joursDEssai(vue: VueOffre | null | undefined, formule: 'solo' | 'pro'): number {
+  return formule === 'solo' ? (vue?.essai?.joursSolo ?? 7) : (vue?.essai?.jours ?? 14);
+}
+
+export function essaiEnCours(vue: VueOffre | null | undefined, maintenant = Date.now()): { formule: 'solo' | 'pro'; finLe: string | null } | null {
   const e = vue?.essai;
-  if (!vue || !e || !e.formule || !e.finLe || !(Date.parse(e.finLe) > maintenant)) return null;
+  if (!vue || !e || !e.formule) return null;
   if (vue.abonnement || vue.offre !== e.formule) return null;
+  if (e.enAttente === true) return { formule: e.formule, finLe: null };
+  if (!e.finLe || !(Date.parse(e.finLe) > maintenant)) return null;
   return { formule: e.formule, finLe: e.finLe };
 }
 

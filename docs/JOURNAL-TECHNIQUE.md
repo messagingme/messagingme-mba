@@ -210,6 +210,19 @@ Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
   Le bilan chiffré : `docs/prive/banc-csm/LOT2-2026-12-17.md`. La suite (corriger cette règle et la remesurer, ou passer
   au lot 3) est à trancher par Julien. Essais réels 393 (ce lot) et 394 (la cartographie) à faire.
 
+## 2026-12-18 : l'essai sans carte démarre à la connexion du numéro
+
+- **La demande** (Julien, voyant « Changer de formule » mener à la page Offre pendant un essai Solo) : « le démarrage de
+  l'essai démarre quand il a branché un numéro, pas avant ; tant qu'il est dans le tunnel, on peut lui laisser changer de
+  formule ; une fois enclenché, un seul ». Plan `docs/superpowers/plans/2026-12-18-essai-demarre-au-numero.md`.
+- **Sans migration** : la fin `'infinity'` marque l'essai en attente ; `offre_de_l_espace`, le balayage de fin, les
+  rappels et la purge la traitent d'eux-mêmes (`infinity > now()` vrai, `<= now()` faux). Elle sort du magasin en `null`
+  (`nullif`) : le pilote `pg` la lirait en nombre. Le lancement est fait par la tâche du worker (chaque minute), un seul
+  endroit pour tous les chemins de connexion. Serveur `dbc202f22`, déployé avant la console.
+- **Ce que la relecture a attrapé** : une ligne de crédit prise pendant un essai Pro en attente restait payée sans droit
+  si la personne revenait en Free ou passait en Solo ; l'essai en attente est désormais retenu par elle. Et un retour
+  arrière d'image vers une version d'avant lèverait sur ces essais : la requête qui les date est dans le plan.
+
 ## 2026-12-18 : le tunnel du numéro, lot 3 : la fenêtre de Meta accompagnée
 
 - **Ce qui part** : le bouton bleu, orange, rouge, sur les trois boutons qui ouvrent la fenêtre ; le panneau « Dans la

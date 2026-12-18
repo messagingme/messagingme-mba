@@ -119,6 +119,15 @@ l'ouverture de l'essai, une fin d'essai illisible dans la réponse.
 - « Sans carte bancaire » reste propre aux cartes de la console : sur la vitrine, « sans carte » se lit sur la page Tarifs
   et dans l'issue du tunnel, pas sous le badge de la carte (il est en `nowrap`, une mention de plus le ferait déborder).
 
+## 🟡 L'essai qui démarre à la connexion du numéro : ce que la relecture a laissé (2026-12-18)
+
+- Un essai en attente n'expire jamais : un espace qui ne connecte jamais de numéro garde la formule choisie. Voulu
+  (« l'essai démarre au numéro ») ; à surveiller si des espaces s'en servent sans numéro.
+- `A_SON_NUMERO` compte toute ligne de `phone_numbers`, même posée avant la vérification du numéro par Meta.
+- Sur la page Offre, pendant l'attente, « Essayer Pro » change l'essai de formule (cohérent avec la règle) ; le texte
+  « la carte est demandée sur la page de Stripe » y reste à relire.
+- Une console d'avant (onglet resté ouvert) contre l'API neuve dit « Formule Solo souscrite » pendant l'attente.
+
 ## 🟡 Le tunnel du numéro, lot 3, la fenêtre de Meta accompagnée : ce que la relecture a laissé (2026-12-18)
 
 Corrigés dans le lot : le panneau fixé qui couvrait « Rouvrir » et « Reprendre » une fois la fenêtre fermée (il revient

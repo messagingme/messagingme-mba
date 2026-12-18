@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useLocale, useT } from '@/lib/i18n';
-import { essaiEnCours, essaiTermineRecent, jourDeFin, nomDeLOffre, type VueOffre } from '@/lib/offre';
+import { essaiEnCours, essaiTermineRecent, jourDeFin, joursDEssai, nomDeLOffre, type VueOffre } from '@/lib/offre';
 
 /**
  * LE BANDEAU DE L'ESSAI GRATUIT SANS CARTE (Julien, 2026-12-17 : un bandeau et deux e-mails), sur toutes les pages de la
@@ -43,12 +43,17 @@ export function BandeauEssai({ vue, admin, pageFermee = false }: {
   }
   if (essai === null) return null;
   const nom = nomDeLOffre(essai.formule, t);
+  const jours = joursDEssai(vue, essai.formule);
   return (
     <div className="shrink-0 border-b border-brand-200 bg-brand-50 px-4 py-2 text-ink-900 sm:px-6" data-testid="bandeau-essai" data-etat="en_cours" data-formule={essai.formule}>
       <div className="mx-auto flex w-full max-w-liste flex-wrap items-center gap-3 text-sm">
         <span>
-          {t(`Essai gratuit de la formule ${nom} jusqu’au ${jourDeFin(essai.finLe, locale)}, sans carte. Sans paiement d’ici là, votre espace repasse en formule Free.`,
-            `Free trial of the ${nom} plan until ${jourDeFin(essai.finLe, locale)}, no card needed. Without payment by then, your workspace goes back to the Free plan.`)}
+          {essai.finLe === null
+            // En attente du numéro (2026-12-18) : l'essai ne compte pas encore ses jours.
+            ? t(`Formule ${nom} choisie : votre essai gratuit de ${jours} jours, sans carte, démarrera à la connexion de votre numéro WhatsApp.`,
+              `${nom} plan chosen: your ${jours}-day free trial, no card needed, will start when your WhatsApp number is connected.`)
+            : t(`Essai gratuit de la formule ${nom} jusqu’au ${jourDeFin(essai.finLe, locale)}, sans carte. Sans paiement d’ici là, votre espace repasse en formule Free.`,
+              `Free trial of the ${nom} plan until ${jourDeFin(essai.finLe, locale)}, no card needed. Without payment by then, your workspace goes back to the Free plan.`)}
         </span>
         {admin && (
           <Link href="/offre#payer" data-testid="bandeau-essai-payer"

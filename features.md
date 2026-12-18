@@ -6365,7 +6365,11 @@ du 2026-10-27.
   d'une résiliation programmée. En retard ou suspendu, c'est le bandeau de chaque page qui porte le geste.
   ✅ **Un essai gratuit sans carte** (2026-12-17) : formule Pro 14 jours, formule Solo 7 jours, pour un espace qui n'a
   jamais eu ni essai ni formule payée. Aucune carte, aucune page de Stripe : la formule est ouverte tout de suite, et la
-  page Offre, comme Claude, dit la date de fin. Un seul essai par espace, Solo ou Pro. Payer la formule, pendant l'essai
+  page Offre, comme Claude, dit la date de fin. **L'essai démarre à la connexion du numéro** (2026-12-18) : choisi avant,
+  il attend, sans échéance ; l'étape 1 de « Connecter WhatsApp » et le bandeau disent « dès la connexion de votre
+  numéro », et « Changer de formule » rouvre les cartes sur la même page (Solo, Pro, ou retour en Free, qui l'efface).
+  Dans la minute qui suit la connexion du numéro, ses 7 ou 14 jours commencent ; dès lors « Changer de formule » mène à
+  la page Offre. Un seul essai par espace, Solo ou Pro, une fois lancé. Payer la formule, pendant l'essai
   ou après, prélève tout de suite et met fin à l'essai. À la fin d'un essai sans paiement, l'espace revient en Free de
   lui-même ; ses administrateurs reçoivent un e-mail deux jours avant, puis le jour du retour, avec le lien de la page
   Offre. La console, alors fermée, dit « Votre essai de la formule Pro est terminé », que rien n'est effacé, et propose

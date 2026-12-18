@@ -18,7 +18,9 @@ const LIMITES = {
 type Option = {
   offre?: string; prixPro?: unknown; essaiPossible?: boolean; paiement?: { status: number; body: unknown }; solo?: boolean;
   /** L'API de l'essai sans carte (2026-12-17) : la vue porte `joursSolo`, et `POST /offre/essai` existe. */
-  sansCarte?: boolean; essaiEnCours?: { formule: 'solo' | 'pro'; finLe: string };
+  sansCarte?: boolean; essaiEnCours?: { formule: 'solo' | 'pro'; finLe: string | null };
+  /** Aucun numéro rattaché : l'essai choisi attend sa connexion (2026-12-18), sans fin, et sa formule se change. */
+  attente?: boolean;
 };
 /** À midi UTC, dans `n` jours : le même jour du calendrier pour le navigateur et pour ce fichier, quel que soit le fuseau. */
 const dans = (n: number): string => {
@@ -38,7 +40,9 @@ const vueOffre = (o: Option) => ({
   },
   prixPro: o.prixPro === undefined ? { moisCentimes: 4900, anCentimes: 49000 } : o.prixPro,
   prixSolo: o.solo ? { moisCentimes: 1500, anCentimes: 15000 } : null,
-  essai: o.essaiEnCours
+  essai: o.essaiEnCours && o.essaiEnCours.finLe === null
+    ? { jours: 14, joursSolo: 7, possible: true, finLe: null, formule: o.essaiEnCours.formule, enAttente: true }
+    : o.essaiEnCours
     ? { jours: 14, joursSolo: 7, possible: false, finLe: o.essaiEnCours.finLe, formule: o.essaiEnCours.formule }
     : { jours: 14, possible: o.essaiPossible ?? true, finLe: null, ...(o.sansCarte ? { joursSolo: 7, formule: null } : {}) },
   sieges: null, suiteDuNumero: null, abonnement: null,
@@ -50,6 +54,7 @@ async function simuler(page: Page, depart: Option = {}) {
   let o = depart;
   const paiements: unknown[] = [];
   const essais: unknown[] = [];
+  const abandons: unknown[] = [];
   await page.route(`${PAGE_STRIPE}**`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Stripe Checkout (e2e)</h1>' }));
   await page.route((url) => url.pathname.startsWith('/api/backend/'), async (route) => {
     const req = route.request();
@@ -58,9 +63,14 @@ async function simuler(page: Page, depart: Option = {}) {
     if (chemin.endsWith('/offre/essai') && req.method() === 'POST') {
       const corps = req.postDataJSON() as { formule: 'solo' | 'pro' };
       essais.push(corps);
-      const finLe = dans(corps.formule === 'solo' ? 7 : 14);
+      const finLe = o.attente ? null : dans(corps.formule === 'solo' ? 7 : 14);
       o = { ...o, offre: corps.formule, essaiEnCours: { formule: corps.formule, finLe } };
       return json({ formule: corps.formule, finLe, nouveau: true });
+    }
+    if (chemin.endsWith('/offre/essai') && req.method() === 'DELETE') {
+      abandons.push(1);
+      o = { ...o, offre: 'base', essaiEnCours: undefined };
+      return json({ abandonne: true });
     }
     if (chemin.endsWith('/offre/paiement') && req.method() === 'POST') {
       paiements.push(req.postDataJSON());
@@ -71,7 +81,7 @@ async function simuler(page: Page, depart: Option = {}) {
     if (chemin.endsWith('/offre')) return json(vueOffre(o));
     return route.fallback();
   });
-  return { paiements, essais };
+  return { paiements, essais, abandons };
 }
 
 async function monter(page: Page, o: Option = {}) {
@@ -286,6 +296,29 @@ test('🔴 l’essai sans carte (2026-12-17) : « Essayer Pro 14 jours » n’ou
   // « Changer de formule », pendant un essai : la page Offre, où la formule se paie ou se change.
   await page.getByTestId('changer-formule').click();
   await expect(page).toHaveURL(/\/offre/);
+});
+
+test('🔴 l’essai démarre à la connexion du numéro : avant, « Changer de formule » rouvre les cartes, Solo, Pro, puis Free (Julien, 2026-12-18)', async ({ page }) => {
+  const { paiements, essais, abandons } = await monter(page, { solo: true, sansCarte: true, attente: true });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  await page.getByTestId('offre-choisir-solo').click();
+  const etape = page.getByTestId('tunnel-formule');
+  await expect(etape).toContainText('Formule Solo, essai gratuit de 7 jours dès la connexion de votre numéro');
+  await expect(page.getByTestId('bandeau-essai')).toContainText('démarrera à la connexion de votre numéro WhatsApp');
+  // Le numéro pas encore connecté : les cartes reviennent, sur la même page.
+  await page.getByTestId('changer-formule').click();
+  await expect(page.getByTestId('choix-offre')).toBeVisible();
+  await expect(page).toHaveURL(/\/connecter-whatsapp/);
+  await page.getByTestId('offre-choisir-pro').click();
+  await expect(etape).toContainText('Formule Pro, essai gratuit de 14 jours dès la connexion de votre numéro');
+  expect(essais).toEqual([{ formule: 'solo' }, { formule: 'pro' }]);
+  // Et la Free : l'essai en attente s'efface chez le serveur.
+  await page.getByTestId('changer-formule').click();
+  await page.getByTestId('offre-choisir-free').click();
+  await expect(etape).toContainText('Formule Free choisie');
+  expect(abandons).toHaveLength(1);
+  await expect(page.getByTestId('bandeau-essai')).toHaveCount(0);
+  expect(paiements).toEqual([]);
 });
 
 test('🔴 « Essayer Solo 7 jours » : l’essai du Solo, un seul appel, l’étape 1', async ({ page }) => {
