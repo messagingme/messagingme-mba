@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgEtiquettesStore } from '../../src/shopify/etiquettes.pg';
+import { PgShopifyStore } from '../../src/shopify/store.pg';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -111,6 +112,52 @@ describe.skipIf(!url)('la fusion de deux clients Shopify (Postgres)', () => {
     expect(await magasin.fusionnerClients(ici, '6001', '6001')).toEqual({ liens: 0, etiquettes: 0, commandes: 0 });
     expect(await magasin.fusionnerClients(ici, '6001', '9999')).toEqual({ liens: 0, etiquettes: 0, commandes: 0 });
     expect(await liens(ici)).toEqual([`6001>${A}`, `6001>${B}`, `6002>${S}`].sort());
+  });
+
+  it('un orders/paid tardif de l’absorbé ne réattribue pas la commande déjà passée au gardé', async () => {
+    const shopify = new PgShopifyStore(pool, 'cle-test');
+    await shopify.lierCommande(ici, 'c1', '6002', B);
+    await shopify.lierCommande(ici, 'c3', '6001', A);
+    expect(await commandes(ici)).toEqual(['c1>6001', 'c2>6001', 'c3>6001']);
+  });
+
+  it('un lien créé par la synchronisation avant son commit est lu après le verrou, puis fusionné', async () => {
+    const C = (await pool.query<{ id: string }>(
+      `insert into contacts (tenant_id, phone_e164) values ($1, '+33600680004') returning id`, [ici],
+    )).rows[0]!.id;
+    const ecriture = await pool.connect();
+    let transactionOuverte = false;
+    try {
+      await ecriture.query('begin');
+      transactionOuverte = true;
+      // Même verrou que tenir() dans ecrireRecherche : la fusion doit l'attendre AVANT de lire les liens.
+      await ecriture.query('select 1 from shopify_etiquettes_synchro where tenant_id = $1 for update', [ici]);
+      await ecriture.query(
+        `insert into shopify_clients (tenant_id, client_id, contact_id) values ($1, '6002', $2)`, [ici, C],
+      );
+      const fusion = magasin.fusionnerClients(ici, '6001', '6002');
+      await new Promise((resolve) => setTimeout(resolve, 75));
+      await ecriture.query('commit');
+      transactionOuverte = false;
+      expect(await fusion).toMatchObject({ liens: 1 });
+      expect(await liens(ici)).toContain(`6001>${C}`);
+      expect(await liens(ici)).not.toContain(`6002>${C}`);
+    } finally {
+      if (transactionOuverte) await ecriture.query('rollback');
+      ecriture.release();
+    }
+  });
+
+  it('une fusion reçue après extinction du suivi ou descente en Free ne change aucune donnée', async () => {
+    await magasin.regler(ailleurs, false);
+    expect(await magasin.fusionnerClients(ailleurs, '6001', '6002')).toEqual({ liens: 0, etiquettes: 0, commandes: 0 });
+    expect(await liens(ailleurs)).toEqual([`6002>${X}`]);
+    expect(await commandes(ailleurs)).toEqual(['c1>6002']);
+    await magasin.regler(ailleurs, true);
+    await pool.query('update tenants set offre_business = false where id = $1', [ailleurs]);
+    expect(await magasin.fusionnerClients(ailleurs, '6001', '6002')).toEqual({ liens: 0, etiquettes: 0, commandes: 0 });
+    expect(await liens(ailleurs)).toEqual([`6002>${X}`]);
+    expect(await commandes(ailleurs)).toEqual(['c1>6002']);
   });
 
   it('🔴 un espace sans ligne de synchronisation (jamais synchronisé, ou branchement effacé) : rien ne fusionne', async () => {

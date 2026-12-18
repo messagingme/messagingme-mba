@@ -708,14 +708,22 @@ export class PgEtiquettesStore implements MagasinEtiquettes {
    * 🔴 La ligne de synchronisation de l'espace se verrouille D'ABORD (`for share`), comme le fait toute écriture de la
    * synchronisation (`for update`) : sans cela, une recherche par téléphone qui retire puis insère des liens et la fusion
    * qui insère puis retire s'interbloqueraient, et un effacement du branchement concurrent laisserait survivre les liens
-   * neufs (relecture du lot). Sans cette ligne, l'espace n'a jamais synchronisé : rien à fusionner.
+   * neufs (relecture du lot). Ce verrou est acquis AVANT de lire les liens de l'absorbé : `ecrireRecherche`, seul écrivain
+   * de ces liens, prend `for update` sur la même ligne avant son insertion. Un lien inséré concurrentement est donc lu
+   * après le commit de la recherche, ou attend la fin de la fusion. Sans cette ligne, rien à fusionner.
    * La relecture par numéro fait foi : un lien recopié ici sur une fiche dont le numéro n'est pas resté dans le client
    * fusionné disparaît à la recherche suivante.
    */
   async fusionnerClients(tenantId: string, garde: string, absorbe: string): Promise<{ liens: number; etiquettes: number; commandes: number }> {
     if (garde === absorbe) return { liens: 0, etiquettes: 0, commandes: 0 };
     return enTransaction(this.pool, async (client) => {
-      const synchro = await client.query('select 1 from shopify_etiquettes_synchro where tenant_id = $1 for share', [tenantId]);
+      // L'abonnement Shopify peut survivre à une descente en Free ou à l'extinction du suivi : le webhook reçu
+      // alors ne doit plus déplacer les liens, les étiquettes ni les commandes de cet espace.
+      const synchro = await client.query(
+        `select 1 from shopify_etiquettes_synchro
+          where tenant_id = $1 and allumee and offre_de_l_espace($1) <> 'base' for share`,
+        [tenantId],
+      );
       if ((synchro.rowCount ?? 0) === 0) return { liens: 0, etiquettes: 0, commandes: 0 };
       const fiches = (await client.query<{ contact_id: string }>(
         'select contact_id from shopify_clients where tenant_id = $1 and client_id = $2',
