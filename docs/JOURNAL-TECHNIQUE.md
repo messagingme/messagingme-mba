@@ -6,6 +6,38 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-18 : le CSM mène une campagne de bout en bout et construit un parcours de conversation (parité des deux CSM, lot 4, `2f1f6ee1e`)
+
+Plan `docs/superpowers/plans/2026-12-18-parite-campagne-de-bout-en-bout.md`. Julien, le même jour : « il faut absolument
+qu'il sache faire des campagnes avec tout ce que ça peut comporter », l'audience affinée par Shopify quand il est
+branché, et une sous-recette pour les scénarios conversationnels (une étiquette, deux choix, un appel d'API).
+
+- **Ce qui part** : deux besoins neufs, servis par les deux CSM (neuf au catalogue). « Mener une campagne » : le modèle
+  (repris ou créé, sa catégorie, le prix de Meta, l'attente de l'approbation, corrigé s'il est refusé), la suite de ses
+  boutons, l'audience PROPOSÉE (deux ou trois, chacune avec son nombre au plus, affinées par Shopify, WooCommerce ou
+  Klaviyo quand ils sont branchés), la campagne et son coût, le bouton. « Construire un parcours de conversation » :
+  écouter branche par branche, traduire chaque souhait en étape de la recette de scénario, l'appel d'API déclaré et
+  essayé avant le scénario, construire, simuler, publier, l'accrocher à une campagne. Cinq écritures du chemin
+  cartographiées dans la console ; `add_media` demande l'accord « sortie ».
+- **Relecture** : un rouge, corrigé dans le lot : le coût dit avant le clic prenait le prix France de Meta, faux sur la
+  ligne de crédit (la commission manque, et le solde décide du lancement) et hors de France. Il se lit désormais dans
+  le récapitulatif de `prepare_campaign` sur la ligne, et se dit valable pour des numéros français sinon. Six jaunes
+  corrigés (le prérequis de paiement, la question qui poussait l'agent IA, le nombre d'audience qui est un maximum…),
+  trois au backlog.
+- **Les deux besoins passent à l'état « relu »** sur la parole de Julien du 2026-12-18 (« Oui, publie-les »).
+- **Déploiement** `50371748501` (sans migration), santé 200, workers sur `2f1f6ee1e`, `aide:charger` (426 lignes, aucune
+  retirée) ; plugin 0.3.143 publié et relu fichier par fichier. Relu par sonde : neuf besoins servis, la consigne de la
+  console nomme les deux neufs. Essai réel 395 (Julien, dans la console) à faire.
+
+## 2026-12-18 : chaque outil fermé dit l'offre qui l'ouvre, et le plugin nomme le Solo (parité des deux CSM, lot 3, `c09bc51c7`)
+
+- **Ce qui part** : dans `tools/list`, un outil fermé à la Free finit sa description par « Plan: Solo or above. » (ou
+  Business, Enterprise), dérivé de `DROITS`, le Solo seulement en vente, rien pour le catalogue sans vente d'OpenAI ; la
+  recherche d'outils du CSM ignore la phrase. La compétence du plugin nomme le Solo dans sa liste des offres.
+- Relecture sans rouge, six jaunes corrigés, deux au backlog. Déploiement `50346754529`, plugin 0.3.141. Relu en
+  production par le vrai `tools/list` : 345 outils, 146 sans phrase, 109 Solo, 45 Business, 45 Entreprise ; aucune
+  phrase pour un client d'OpenAI.
+
 ## 2026-12-18 : le CSM propose la solution qui répond, et finit sa réponse quand la demande est servie (parité des deux CSM, lot 2 bis, `4d97636fb`)
 
 Plan `docs/superpowers/plans/2026-12-18-parite-ne-rien-pousser.md`. Déclencheur : la mesure du banc après le lot 2,
