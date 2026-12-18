@@ -45,6 +45,10 @@ une flèche vers le bloc qui suit.
 - Carousel : chaque réponse rapide de chaque carte a son point, marqué C1, C2…
 - Un point rouge est un bouton relié à rien. S'il est tapé, le contact passe par « Toute autre réponse » si elle est
   reliée ; sinon, il ne reçoit rien et la conversation passe à votre équipe, dans « À traiter ».
+- Un bouton tapé après la fin du scénario joue encore sa branche : le client qui a tapé un premier bouton puis, plus
+  tard, un second reçoit la suite du second. Jusqu'à 30 jours après l'envoi, si aucun autre scénario ni agent IA ne lui
+  parle déjà et si le bloc envoie toujours ce template. Un conseiller qui a pris la conversation la garde, et un même
+  bouton retapé dans les 2 minutes ne renvoie rien.
 
 **4. Prévoir les autres réponses.** Le point « Toute autre réponse » sert quand le contact écrit au lieu de taper un
 bouton.

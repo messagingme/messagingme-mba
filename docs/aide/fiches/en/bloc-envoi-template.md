@@ -1,7 +1,7 @@
 ---
 description: The Send template block of a WhatsApp scenario: choose the approved template, connect its variables, its buttons and what follows.
 slug: send-template-block
-traduit_de: 588d4f
+traduit_de: 7fc083
 ---
 # The Send template block
 
@@ -41,6 +41,10 @@ arrow to the next block.
 - Carousel: each quick reply of each card has its dot, marked C1, C2…
 - A red dot is a button connected to nothing. If it is tapped, the contact goes through "Any other reply" if it is
   connected; otherwise, they get nothing and the conversation goes to your team, in "To handle".
+- A button tapped after the scenario has ended still plays its branch: a customer who tapped a first button and, later,
+  a second one gets what follows the second. Up to 30 days after the send, if no other scenario or AI agent is already
+  talking to them and if the block still sends this template. An advisor who took over the conversation keeps it, and the
+  same button tapped again within 2 minutes sends nothing.
 
 **4. Plan for other replies.** The "Any other reply" dot is used when the contact writes instead of tapping a button.
 
