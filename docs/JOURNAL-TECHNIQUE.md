@@ -109,6 +109,9 @@ Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
   page, le bandeau borné à trente jours, le recours au Support quand la formule n'est pas en vente. La requête du
   balayage vérifiée dans les deux sens sur le banc (deux mutations). La console lit `essai.termine` dans la vue et garde
   le verrou ordinaire sur une API d'avant : elle part avec le code serveur, avant le déploiement.
+  En production le même jour (`da184542f`, run 50254170655, `migration=aucune`) : santé 200, workers sur `da184542f`,
+  `finisAvecOption` jouée par le vrai code en lecture seule (aucun espace à finir ; aucun essai n'a encore été pris,
+  aucune option vivante).
 - **Le plan du lot 4 du tunnel du numéro** (« Écrivez-nous » pendant la connexion) est écrit, pas commencé :
   `docs/superpowers/plans/2026-12-18-tunnel-numero-lot-4.md`.
 

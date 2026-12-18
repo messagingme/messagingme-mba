@@ -47,7 +47,7 @@ l'espace ; à la fin sans paiement, retour en Free.
   plugin 0.3.139) poussé et publié (`44053a46c`), le bot d'aide rechargé.
 - **Essai réel 392** de Julien (`docs/prive/ESSAIS-REELS.md`).
 - **Décidé par Julien le 2026-12-18** (« pousse les deux ») : l'écran de fin d'essai et son bandeau, et la ligne de
-  crédit d'un essai Pro terminé, que l'API résilie par la fin de droit ordinaire. Poussés ; l'API à déployer.
+  crédit d'un essai Pro terminé, que l'API résilie par la fin de droit ordinaire. En production (`da184542f`).
 - `src/csm/consigne.ts` (« essai de 14 jours sans carte ») part au prochain déploiement de l'API.
 
 ## L'OFFRE SOLO (EN VENTE DEPUIS LE 2026-12-16 ; RESTENT L'ANNONCE AUX FREE ET L'ESSAI RÉEL)
