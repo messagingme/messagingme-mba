@@ -46,6 +46,18 @@ entier », et rien n'arrêtait les offres de fin de réponse.
 - **L'essai réel** (Julien, SANDBOX, 15 h 10) : un modèle créé par l'API avec la marque (201), approuvé par Meta en quinze
   minutes, envoyé avec un PDF (201, livré, reçu sur le téléphone sous le nom « Bon de reservation ESSAI.pdf »), puis
   sans PDF (422 `unsendable_target`, rien n'est parti).
+- **Lot C** (`9e2c5d04a`, déployé par le run 50360613381, plugin 0.3.142) : Claude envoie le PDF du destinataire
+  (`send_template_to_contact`, `document_url`) ; le PDF est recopié à la préparation, seuls son code et son nom attendent
+  le clic de l'administrateur, et ils s'effacent à la fermeture du oui. `create_template` pose la marque, l'outil neuf
+  `set_template_per_recipient_document` la pose ou la retire. Avec lui, quatre jaunes du lot B (nom de fichier, refus
+  immédiats de `prepare_campaign` et du workflow HubSpot, doc de l'idempotence). Relecture indépendante : aucun rouge.
+  Cinq fixtures d'intégration de `prepare_campaign`, forcées par `as unknown as DepsMcp`, n'avaient pas la lecture de la
+  marque : CI `integration` rouge sur `9e2c5d04a`, corrigée par `3f8ba8f37` (tests seuls). Essai réel par Claude
+  (18 h 41) : sans document, refusé avec sa raison ; avec, oui cliqué, PDF reçu sous son nom, détail du oui effacé.
+- **Le lot C a été rejoué trois fois** sur une tête d'origin qui bougeait (deux montées de version du plugin chez des
+  pairs, des fiches d'aide retouchées) : un script a fini par reprendre la tête, rejouer les sources, régénérer les pages,
+  tout vérifier et pousser seul si personne n'avait poussé entre-temps. Les pages générées ne se fusionnent pas : elles
+  se régénèrent sur la tête.
 - **Ce qui a coûté** : le script d'essai déclarait `$entetes` et un paramètre `$EnTetes`. PowerShell ignore la casse des
   noms de variables : le paramètre vide remplaçait les en-têtes, aucune requête ne portait la clé, et quatre clés ont
   été créées pour rien. Un essai à blanc passé par la fonction elle-même l'aurait montré dès le premier 401.
