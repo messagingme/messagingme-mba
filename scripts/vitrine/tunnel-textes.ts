@@ -516,7 +516,9 @@ const fr = (): TexteTunnel => {
         ],
         parOffre: {
           // L'essai sans carte (2026-12-17) : un clic dans la console, ni carte ni page de paiement.
-          pro: [`Une fois votre espace créé, choisissez « Essayer Pro ${ESSAI_PRO_JOURS}&nbsp;jours » : l’essai gratuit démarre tout de suite, sans carte ni page de paiement. Pour garder la formule ensuite, vous la payez depuis la page Offre, au mois ou à l’année.`],
+          pro: [`Une fois votre espace créé, choisissez « Essayer Pro ${ESSAI_PRO_JOURS}&nbsp;jours » : l’essai gratuit démarre tout de suite, sans carte ni page de paiement. Pour garder la formule ensuite, vous la payez depuis la page Offre, au mois ou à l’année.`,
+            // La ligne de crédit pendant l'essai (décisions de Julien du 2026-11-10 et du 2026-12-17, `fin-essai-option.ts`).
+            `Pendant l’essai, vous pouvez déjà prendre l’option Ligne de crédit, pour prépayer vos messages WhatsApp chez nous sans carte chez Meta : elle se paie dès sa prise, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'fr')} par numéro et par mois. Sans formule Pro au bout de l’essai, elle s’arrête, sans remboursement du mois entamé.`],
           solo: [`Une fois votre espace créé, choisissez « Essayer Solo ${ESSAI_SOLO_JOURS}&nbsp;jours » à « Quelle formule voulez-vous ? » : l’essai gratuit démarre tout de suite, sans carte. Ensuite, ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'fr')} par mois.`],
         },
         // Le numéro fourni, dit comme une offre (Julien, 2026-12-18). Le prix du Pro reste mot pour mot celui de la
@@ -849,7 +851,8 @@ const en = (): TexteTunnel => {
           'Follow the steps it offers. If you need a number, we can provide one.',
         ],
         parOffre: {
-          pro: [`Once your workspace is created, choose “Try Pro for ${ESSAI_PRO_JOURS} days”: the free trial starts at once, with no card and no payment page. To keep the plan afterwards, you pay for it from the Plan page, monthly or yearly.`],
+          pro: [`Once your workspace is created, choose “Try Pro for ${ESSAI_PRO_JOURS} days”: the free trial starts at once, with no card and no payment page. To keep the plan afterwards, you pay for it from the Plan page, monthly or yearly.`,
+            `During the trial, you can already take the Credit line option, to prepay your WhatsApp messages with us with no card at Meta: it is paid when taken, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'en')} per number per month. Without the Pro plan at the end of the trial, it stops, with no refund of the month started.`],
           solo: [`Once your workspace is created, choose “Try Solo for ${ESSAI_SOLO_JOURS} days” under “Which plan do you want?”: the free trial starts at once, with no card. Then ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'en')} a month.`],
         },
         prix: { apres: 0, pro: prixEssai, solo: `This number costs ${numero} a month, excluding VAT.` },
