@@ -176,8 +176,9 @@ describe.skipIf(!url)('l’activation des espaces (lot 0 du CSM virtuel)', () =>
     try {
       await pool.query(
         `insert into audit_log (tenant_id, at, actor_email, action, target_kind, target_id, detail, canal)
-         values ($1, $2, 'secret@exemple.test', 'numero.contact_perdu', 'tenant', $1::text, '{"via":"console"}'::jsonb, 'console')`,
-        [t, D(2)],
+         values ($1, $2, 'secret@exemple.test', 'numero.contact_perdu', 'tenant', $3, '{"via":"console"}'::jsonb, 'console')`,
+        // `$3` à part : un même `$1` lu en uuid ET en texte rend 42P08 (« inconsistent types deduced »).
+        [t, D(2), t],
       );
       await pool.query(
         `insert into emails_produit_envois (tenant_id, cle, identity_id, occasion, statut, cree_le, envoye_le, livre_le, ouvert_le, clique_le)
