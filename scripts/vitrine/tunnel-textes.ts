@@ -117,7 +117,9 @@ export interface Reponse {
 }
 /** `voies` : des cartes côte à côte, et SOUS chacune la réponse de même rang (Julien, 2026-10-27 : sinon on ne sait
  * pas quel bouton va avec quelle carte) ; une réponse sans `vers` (« Je ne sais pas ») reste dessous. */
-export interface Question { readonly id: string; readonly texte: string; readonly precision?: string; readonly aide?: string; readonly reponses: readonly Reponse[]; readonly voies?: readonly Voie[]; readonly logo?: string }
+export interface Question { readonly id: string; readonly texte: string; readonly precision?: string;
+  /** Une seconde ligne sous la précision, du même gris (« ce qui reste gratuit » sous la boutade du paiement, 2026-12-18). */
+  readonly complement?: string; readonly aide?: string; readonly reponses: readonly Reponse[]; readonly voies?: readonly Voie[]; readonly logo?: string }
 /**
  * Une carte d'un choix (une offre), avec ce qu'elle apporte et ce qu'elle coûte. `liens` : des liens texte sous ses
  * lignes (la carte du moyen de paiement chez Meta, aide à la connexion, lot 3a).
@@ -369,6 +371,7 @@ const fr = (): TexteTunnel => {
         // Le Crédit WhatsApp ne se prend pas ici : depuis l'ouverture de la vente (2026-11-11, lot 3v-2), dans la console, dès
         // l'essai de la formule Pro ; sa réponse dit où, et la Free, qu'il vient avec la formule Pro.
         id: 'paiement', texte: 'Quelle solution pour payer vos messages Meta ?', precision: 'Eh oui, Meta facture chaque modèle que vous envoyez 💸',
+        complement: 'Si vous utilisez l’application WhatsApp Business, tous les envois que vous ferez depuis l’application continueront toutefois d’être gratuits.',
         voies: paiement,
         reponses: [
           { libelle: 'Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business', vers: 'compte' },
@@ -732,6 +735,7 @@ const en = (): TexteTunnel => {
       },
       {
         id: 'paiement', texte: 'How do you want to pay for your Meta messages?', precision: 'Yes, Meta bills each template you send 💸',
+        complement: 'If you use the WhatsApp Business app, everything you send from the app will still be free.',
         voies: paiement,
         reponses: [
           { libelle: 'I will add a payment method (Visa / Mastercard) to my Meta Business account', vers: 'compte' },
