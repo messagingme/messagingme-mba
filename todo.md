@@ -642,6 +642,12 @@ Ce que la relecture du lot 2 (les savoirs et la méthode, 2026-12-17) a laissé,
   `npm run vitrine:cas`.
 - **La recherche d'outils de Claude Code**, côté client, voit la phrase « Plan: … or above. » de 199 outils : un
   mot-clé « solo » ou « business » y gagne du bruit. Celle du CSM de la console l'ignore (`sansPhraseDOffre`).
+- **Ce que la relecture du lot 4 (la campagne de bout en bout, 2026-12-18) a laissé** : la raison de la règle 3 de
+  nommage (« un geste dit que la situation s'est produite, pas qu'elle a abouti »), retirée de la compétence faute de
+  place, à rendre en reprenant la place ailleurs ; les deux phrases que la personne voit sur la page du oui (« remplacée »,
+  « Une demande plus récente… »), parties pour la même raison ; les séances `cliqueurs` et `cliqueurs_free` du banc,
+  encore classées « hors des recettes » alors que la recette `campagne` les couvre, et le commentaire « sept besoins »
+  de `src/csm/banc.ts`.
 
 ## 🟡 Le CSM de la console, essai 372 : ce qui reste (2026-12-15)
 

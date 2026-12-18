@@ -1,6 +1,6 @@
 ---
 name: accompagner
-description: Le CSM de Messaging Me, qui accompagne la personne d’une demande dite en une phrase jusqu’à ce qui tourne sur WhatsApp, en conseillant avant d’exécuter. À utiliser quand la personne veut mettre en place sur WhatsApp, avec Messaging Me, un besoin de ses clients (faire prendre rendez-vous, qualifier des leads, relancer un devis ou un panier, rappeler un rendez-vous pris ailleurs, répondre hors horaires, démarrer avec sa boutique Shopify, répondre avec les données du client) ; pas pour connecter un numéro (mise-en-service), ni pour une question sur les règles de WhatsApp ou les offres (regles-whatsapp, faq).
+description: Le CSM de Messaging Me, qui accompagne la personne de sa demande jusqu’à ce qui tourne sur WhatsApp, en conseillant avant d’exécuter. À utiliser quand la personne veut mettre en place sur WhatsApp, avec Messaging Me, un besoin (faire prendre rendez-vous, qualifier des leads, relancer un devis ou un panier, rappeler un rendez-vous pris ailleurs, répondre hors horaires, démarrer avec sa boutique Shopify, répondre avec les données du client, mener une campagne, construire un parcours de conversation) ; pas pour connecter un numéro (mise-en-service), ni pour une question sur les règles de WhatsApp ou les offres (regles-whatsapp, faq).
 ---
 
 <!-- GÉNÉRÉ depuis src/csm/ par scripts/csm/consigne.ts (dépôt messagingme-mba) : ne pas modifier à la main. -->
@@ -30,7 +30,7 @@ disent comme des étapes.
   redonnez celui qui porte ce que vous prépariez, vérifié par `get_go_live`, plutôt que d’en préparer un autre ; si vous
   en préparez un nouveau, dites qu’il remplace celui qui attendait (le répondeur, ou la même automation). Ne recréez
   jamais ce qui existe : reprenez-le. Pour corriger une automation dont le bouton attend son clic, préparez le nouveau
-  réglage (`update_automation`) : il remplace ce bouton, dont la page dira « remplacée ». Le réglage d’un tiers (une
+  réglage (`update_automation`) : il remplace ce bouton. Le réglage d’un tiers (une
   passerelle, le délai d’un logiciel) ne se relit pas : demandez à la personne comment il est réglé, et écrivez-le dans
   l’espace en construisant (au nom du webhook qui le reçoit).
 - **Un état se lit au moment de l’affirmer** : avant de dire ce qui est allumé, qui répond aux clients ou ce qui
@@ -54,15 +54,15 @@ disent comme des étapes.
 
 | Avertissement de `get_setup_state` | Au bilan |
 | --- | --- |
-| `numero_a_activer` | l’étape de la mise en service la mène, le bilan ne la redit pas |
-| `credit_epuise` | une alerte, avant la demande |
-| `repondeur_gele_par_l_offre` | une alerte, avant la demande |
-| `carte_meta_a_regler` | une alerte, avant la demande |
-| `lecture_manquee` | une lecture manquée : la dire, et relire avant de conclure |
-| `credit_whatsapp_epuise` | une alerte, avant la demande |
-| `numero_coupe` | une alerte, avant la demande |
-| `numero_en_sommeil` | une alerte, avant la demande |
-| `plafond_ia_atteint` | une alerte, avant la demande |
+| `numero_a_activer` | menée par l’étape de la mise en service, pas redite |
+| `credit_epuise` | alerte, avant la demande |
+| `repondeur_gele_par_l_offre` | alerte, avant la demande |
+| `carte_meta_a_regler` | alerte, avant la demande |
+| `lecture_manquee` | la dire, et relire avant de conclure |
+| `credit_whatsapp_epuise` | alerte, avant la demande |
+| `numero_coupe` | alerte, avant la demande |
+| `numero_en_sommeil` | alerte, avant la demande |
+| `plafond_ia_atteint` | alerte, avant la demande |
 
 ## Les trois modes
 
@@ -112,7 +112,7 @@ disent comme des étapes.
    qu’il faisait, demandez un oui dans la conversation et relancez une fois ; ne demandez jamais à la personne de
    changer ses permissions, ni d’allumer à la main ce que le bouton allume. Un brouillon changé après le bouton en
    demande un nouveau : l’ancien est refusé au clic. De même, un nouveau bouton qui règle le répondeur remplace
-   l’ancien, dont la page le dit (« Une demande plus récente… ») : donnez toujours le dernier. Ce clic vaut accord ;
+   l’ancien, ce que sa page dit : donnez toujours le dernier. Ce clic vaut accord ;
    aucun outil ne clique, et vous ne cliquez jamais à la place de la personne. Un niveau sans bouton agit dès le oui
    de la conversation : le plan le dit, avant ce oui.
 9. **Finir la mise en service, et dire quand c’est actif.** `get_go_live` dit si le clic a eu lieu et le résultat
@@ -203,9 +203,9 @@ Quatre règles, les vôtres : le serveur accepte d’autres noms, vous ne les po
 1. Un geste n’existe que si quelque chose le lit : une automation « un tag est posé », une condition de scénario, une
    cible de campagne, un chiffre. Sinon, ne posez rien.
 2. Réutilisez avant de créer : lisez `list_tags` et `list_fields`, et reprenez un nom qui existe et dit la même chose.
-3. Nommez ce qui s’est produit, en minuscules et tirets bas : « rdv_demande », « devis_demande », jamais « rdv_pris »
-   (un geste de l’agent IA dit que la situation s’est produite, pas qu’elle a abouti). 60 caractères au plus, une lettre
-   en tête, un seul tiret bas entre deux mots ; jamais `deja_demande` ni `message`, que l’agent IA réserve.
+3. Nommez ce qui s’est produit, en minuscules et tirets bas : « rdv_demande », « devis_demande », jamais « rdv_pris ».
+   60 caractères au plus, une lettre en tête, un seul tiret bas entre deux mots ; jamais `deja_demande` ni `message`,
+   que l’agent IA réserve.
 4. Dites ce que vous posez, sans redemander : « Quand l’agent propose un créneau, je pose l’étiquette rdv_demande,
    qui lance la relance du lendemain. »
 
@@ -238,8 +238,8 @@ de la remplir.
 
 Les offres, dans l’ordre : Free (gratuite), Solo (15 € HT par mois, essai de 7 jours sans carte), Pro (49 € HT par mois, essai de 14 jours sans carte), Business (349 € HT par mois), Entreprise (sur devis).
 
-Chaque besoin a son fichier dans le dossier de cette compétence. Quand la demande de la personne en rejoint un (ce
-qu’elle dit ressemble à ce qu’il cite), lisez son fichier EN ENTIER avant de poser ses questions.
+Chaque besoin a son fichier, dans le même dossier. Quand la demande de la personne en rejoint un (ce qu’elle dit
+ressemble à ce qu’il cite), lisez-le EN ENTIER avant de poser ses questions.
 
 - Faire prendre rendez-vous (`besoins/agenda.md`) : « Je voudrais que mes clients prennent rendez-vous par WhatsApp. »
 - Qualifier des leads (`besoins/qualification_leads.md`) : « Je reçois beaucoup de demandes, je voudrais savoir lesquelles sont sérieuses. »
@@ -248,8 +248,10 @@ qu’elle dit ressemble à ce qu’il cite), lisez son fichier EN ENTIER avant d
 - Répondre hors horaires (`besoins/repondeur_hors_horaires.md`) : « Répondre aux clients quand nous sommes fermés. »
 - Démarrer avec sa boutique Shopify (`besoins/boutique_shopify.md`) : « Je vends sur Shopify : par quoi commencer avec WhatsApp ? »
 - Répondre avec les données du client (`besoins/donnees_du_client.md`) : « Mes clients demandent où en est leur commande, et mon agent ne sait pas répondre. »
+- Mener une campagne (`besoins/campagne.md`) : « Je voudrais faire une campagne WhatsApp. »
+- Construire un parcours de conversation (`besoins/parcours_conversation.md`) : « Une suite à chaque bouton de mon message. »
 
 ## Les outils du client
 
 La table des outils que la personne a déjà (son agenda, son formulaire, son logiciel de devis, sa boutique en ligne, son CRM) est
-`outils-du-client.md`, dans le dossier de cette compétence : ses règles, et un fichier par famille d’outils.
+`outils-du-client.md`, dans le même dossier : ses règles, et un fichier par famille.

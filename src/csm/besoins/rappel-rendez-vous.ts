@@ -108,7 +108,8 @@ const RAPPEL_BRANCHE: Etape = {
 };
 
 const NUMERO = { quoi: 'Un numéro WhatsApp connecté et activé', verifiePar: 'get_setup_state' } as const;
-const PAIEMENT = {
+// Exporté pour la campagne de bout en bout (`campagne.ts`, parité des deux CSM, lot 4) : le même prérequis, jamais recopié.
+export const PAIEMENT = {
   quoi: 'Des modèles qui peuvent partir : un moyen de paiement chez Meta, ou la ligne de crédit et son crédit '
     + 'WhatsApp',
   verifiePar: 'get_setup_state',

@@ -29,7 +29,10 @@ const TERMINAUX: ReadonlySet<EtatAppel> = new Set(['fait', 'inconnu', 'refuse', 
  * comme Claude Code demande sa permission. Raison (relecture de la 4.1) : la séance lit du texte de tiers (les messages
  * des contacts) et des données de contacts ; sans humain dans la boucle, une injection pourrait les faire sortir.
  */
-export const OUTILS_QUI_SORTENT: ReadonlySet<string> = new Set(['preview_site', 'import_site', 'test_connector_system', 'test_connector_call']);
+// `add_media` (lot 4 de la parité) : le serveur télécharge le fichier à l'adresse que la conversation lui donne.
+export const OUTILS_QUI_SORTENT: ReadonlySet<string> = new Set([
+  'preview_site', 'import_site', 'test_connector_system', 'test_connector_call', 'add_media',
+]);
 
 /**
  * Les lectures qui rendent un texte que des TIERS ont écrit : les messages et les fiches des contacts (un nom de profil

@@ -19,6 +19,14 @@ describe('la compétence du CSM dans le plugin', () => {
     for (const f of dossierDuCsm()) expect(readFileSync(resolve(PLUGIN, f.chemin), 'utf8'), f.chemin).toBe(f.contenu);
   });
 
+  it('🔴 le SKILL.md PUBLIÉ tient sous 20 000 caractères et 500 lignes (lot 4 de la parité)', () => {
+    // `tests/csm-methode.test.ts` mesure la compétence générée sans le Solo (la configuration du poste) ; la publiée le
+    // nomme dans la ligne des offres (`soloEnVente`, lot 3), donc pèse plus : c'est elle que Claude Code charge.
+    const skill = dossierDuCsm().find((f) => f.chemin === `${DOSSIER_DU_CSM}/SKILL.md`)!.contenu;
+    expect(skill.length).toBeLessThan(20_000);
+    expect(skill.split('\n').length).toBeLessThan(500);
+  });
+
   it('🔴 aucun fichier de plus : le fichier d’un besoin retiré partirait chez tout le monde', () => {
     const attendus = new Set(dossierDuCsm().map((f) => f.chemin));
     for (const f of lister(resolve(PLUGIN, DOSSIER_DU_CSM))) expect(attendus.has(relative(PLUGIN, f).replace(/\\/g, '/')), f).toBe(true);

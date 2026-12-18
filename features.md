@@ -2938,11 +2938,17 @@ avant d'être mis en ligne.
   d'aide, et le fera bientôt lui-même.
 - **Il répond par la FAQ, les règles de WhatsApp et les fiches d'aide**, qu'il lit à la demande, jamais de mémoire : une
   offre, un prix, ce que Meta facture, le numéro fourni, la fenêtre de 24 heures, le geste d'un écran.
-- **Les campagnes, leurs audiences et les étiquettes** : il prépare lui-même une campagne (l'audience comptée, sans rien
-  envoyer) et entoure « Envoyer à N contacts » sur la page du oui ; la campagne, le segment ou l'étiquette qu'il prépare
-  ou retouche, il en ouvre la ligne et l'entoure. Supprimer une campagne, un segment ou une étiquette, et arrêter une
-  campagne, restent vos gestes : il ouvre l'écran et entoure le bouton exact que vous cliquez, sans jamais le faire
-  lui-même.
+- **Les campagnes, de bout en bout** (2026-12-18) : le message (un modèle repris, ou créé, et corrigé s'il est refusé),
+  la suite de ses boutons s'il en a (un parcours qu'il construit avec vous, branche par branche, et publie à votre clic),
+  puis les audiences qu'il vous propose, chacune avec son nombre de contacts au plus et affinée par votre boutique ou
+  Klaviyo quand ils sont branchés, et la campagne avec son coût estimé (ce que votre ligne de crédit paiera, commission
+  comprise, ou le prix de Meta pour des numéros français), sans rien envoyer : il entoure « Envoyer à N contacts » sur la
+  page du oui. Des contacts sans accord marketing que vous avez recueilli : il prépare votre déclaration, qui ne vaut qu'à votre
+  clic (« Passer N contacts en opt-in »).
+- **Ce qu'il prépare ou retouche, il en ouvre la ligne et l'entoure** : la campagne, le segment ou l'étiquette, le modèle
+  corrigé, le scénario dupliqué ou dont il annule la publication programmée ; un fichier ajouté, la médiathèque.
+  Supprimer une campagne, un segment ou une étiquette, et arrêter une campagne, restent vos gestes : il ouvre l'écran et
+  entoure le bouton exact que vous cliquez, sans jamais le faire lui-même.
 - **Il ne clique jamais à votre place** : ce qui fait répondre un robot, publie un scénario ou allume une automation
   attend votre clic, sur la page qu'il ouvre ; la retouche d'un agent déjà en ligne s'applique dès votre oui dans la
   conversation. Avant un réglage qui suit la lecture de contenus venus de l'extérieur (messages ou fiches de vos
@@ -7149,9 +7155,16 @@ un besoin dans ses mots (« je voudrais que mes clients prennent rendez-vous »)
 pose ses questions, propose la solution qui répond avec ses limites et son offre (ce qui existe au-dessus en une phrase,
 détaillé si elle le demande), construit en brouillon ce qu'elle accepte, le teste, et demande son oui avant tout ce qui
 part : publier un scénario, allumer une automation ou un répondeur, lancer une campagne passent par la page où un
-administrateur clique. Sept besoins sont au catalogue
+administrateur clique. Neuf besoins sont au catalogue
 (prendre rendez-vous, qualifier ses prospects, relancer un devis ou un panier, rappeler un rendez-vous, répondre hors
-horaires, démarrer avec sa boutique Shopify, répondre avec les données du client) ; au-delà, Claude construit avec les
+horaires, démarrer avec sa boutique Shopify, répondre avec les données du client, mener une campagne, construire un
+parcours de conversation). Une campagne se mène de bout en bout (2026-12-18) : le message (un modèle repris, ou créé et
+corrigé s'il est refusé), la suite de ses boutons s'il en a, les audiences que Claude propose, chacune avec son nombre de
+contacts au plus et affinée par la boutique (Shopify, WooCommerce) ou Klaviyo quand ils sont branchés, la campagne et son
+coût estimé (ce que la ligne de crédit paiera, commission comprise, ou le prix de Meta pour des numéros français), puis
+le bouton « Envoyer à N contacts ». Le parcours de conversation s'écoute branche par branche (une étiquette, une
+réponse, des choix en un clic, une question, un appel d'API essayé avant d'entrer dans le scénario, l'équipe), se
+simule, se publie au clic, et s'accroche au modèle d'une campagne. Au-delà du catalogue, Claude construit avec les
 outils, avec la même rigueur (l'offre d'abord, le plan, le brouillon, le test, le bouton du oui), et le Support ne garde
 que ce qu'aucun outil ne fait, ou ce que la personne lui confie, sa fiche de besoin jointe.
 La page `/demarrer`, les pages développeurs de la vitrine et l'écran Serveur MCP montrent ses commandes ; un serveur

@@ -25,7 +25,9 @@ Tenez-la au fil de l’entretien, à ce format ; montrez-la au récapitulatif, e
             "rappel_rendez_vous",
             "repondeur_hors_horaires",
             "boutique_shopify",
-            "donnees_du_client"
+            "donnees_du_client",
+            "campagne",
+            "parcours_conversation"
           ]
         },
         {

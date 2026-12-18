@@ -26,17 +26,18 @@ import type { Besoin, Niveau, Prerequis } from '../types';
  * `src/shopify/envoi.ts`), et l'offre dérivée du niveau 2 la dirait gratuite.
  */
 
-const NUMERO_API: Prerequis = {
+// Exportés pour la campagne de bout en bout (`campagne.ts`, parité des deux CSM, lot 4) : les mêmes phrases, jamais recopiées.
+export const NUMERO_API: Prerequis = {
   quoi: 'Un numéro WhatsApp connecté par l’API officielle, pas relié par QR code',
   verifiePar: 'get_setup_state',
 };
 const BOUTIQUE: Prerequis = { quoi: 'La boutique Shopify branchée à l’espace', verifiePar: 'get_shopify_state' };
 
-const GESTE_CLIC_CAMPAGNE = 'Cliquer le bouton de chaque campagne, en administrateur, dans la console : rien ne '
+export const GESTE_CLIC_CAMPAGNE = 'Cliquer le bouton de chaque campagne, en administrateur, dans la console : rien ne '
   + 'part avant ce clic.';
-const LIMITE_CAMPAGNE_UNE_FOIS = 'Une campagne part une fois, sur votre clic : rien ne part tout seul ensuite ; la '
+export const LIMITE_CAMPAGNE_UNE_FOIS = 'Une campagne part une fois, sur votre clic : rien ne part tout seul ensuite ; la '
   + 'cible gardée sous un nom se relance d’un mot, chaque fois sur votre clic.';
-const LIMITE_OFFRE_MARKETING = 'Une offre est un message Marketing : elle ne part qu’aux clients qui ont accepté vos '
+export const LIMITE_OFFRE_MARKETING = 'Une offre est un message Marketing : elle ne part qu’aux clients qui ont accepté vos '
   + 'messages, jamais à qui a dit STOP, et chaque campagne compte dans les modèles du mois de votre offre.';
 
 const MESSAGES_DE_COMMANDE: Niveau = {

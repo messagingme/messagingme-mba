@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: e39207
+source_empreinte: ae86dd
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -24,10 +24,12 @@ garde un « voir » pour y revenir. « Votre besoin », en tête du panneau, ré
 - Il vous dit d'abord ce que votre formule permet : pour une demande qu'elle n'ouvre pas, la plus petite formule qui
   l'ouvre et son prix, ou « sur devis ». Il ne vous propose ni un besoin ni une option (des rendez-vous, un budget) que
   vous n'avez pas évoqués.
+- Il mène une campagne de bout en bout : le message, la suite de ses boutons s'il en a, puis les audiences qu'il vous
+  propose, chacune avec son nombre de contacts au plus et affinée par votre boutique ou Klaviyo quand ils sont branchés,
+  et le coût estimé (ce que votre ligne de crédit paiera, ou le prix de Meta pour des numéros français). Rien ne part avant votre clic sur « Envoyer à N contacts », qu'il entoure. Une campagne, un segment ou une étiquette
+  qu'il prépare ou retouche, il en ouvre la ligne et l'entoure.
 - Au-delà des besoins qu'il connaît, il cherche lui-même l'outil qu'il faut et construit avec vous, avec la même
-  rigueur. Il prépare par exemple une campagne pour l'audience que vous décrivez, sans rien envoyer : elle part quand
-  vous cliquez « Envoyer à N contacts », qu'il entoure. Une campagne, un segment ou une étiquette qu'il prépare ou
-  retouche, il en ouvre la ligne et l'entoure.
+  rigueur.
 - Vos questions sur Messaging Me, ses formules ou les règles de WhatsApp, il y répond par la FAQ, les règles et les
   fiches d'aide, jamais de mémoire.
 

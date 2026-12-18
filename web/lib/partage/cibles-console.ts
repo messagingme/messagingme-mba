@@ -212,6 +212,8 @@ export const CHEMIN_CSM = {
   etiquettes: ETIQUETTES,
   /** Un segment enregistré : la page des contacts ouvre ses filtres et l'applique (`?segment=`). */
   segment: (id: string): string => `${CONTACTS}?segment=${enc(id)}`,
+  /** La médiathèque (parité des deux CSM, lot 4) : dérivée de la carte, comme les campagnes. */
+  medias: ecranDeLaCarte('parametres-medias'),
 } as const;
 
 /**

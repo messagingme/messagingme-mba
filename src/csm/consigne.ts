@@ -379,9 +379,9 @@ function description(besoins: readonly Besoin[]): string {
   const veut = besoins.map((b) => b.titre.charAt(0).toLowerCase() + b.titre.slice(1)).join(', ');
   // Liée à WhatsApp et à Messaging Me (relecture de la livraison 9) : « qualifier des leads » seul se déclencherait dans un
   // projet sans rapport, et « comment faire quelque chose » chevauchait la FAQ, les règles et la mise en service.
-  return 'Le CSM de Messaging Me, qui accompagne la personne d’une demande dite en une phrase jusqu’à ce qui tourne sur '
+  return 'Le CSM de Messaging Me, qui accompagne la personne de sa demande jusqu’à ce qui tourne sur '
     + 'WhatsApp, en conseillant avant d’exécuter. À utiliser quand la personne veut mettre en place sur WhatsApp, avec '
-    + `Messaging Me, un besoin de ses clients${veut === '' ? '' : ` (${veut})`} ; pas pour connecter un numéro `
+    + `Messaging Me, un besoin${veut === '' ? '' : ` (${veut})`} ; pas pour connecter un numéro `
     + '(mise-en-service), ni pour une question sur les règles de WhatsApp ou les offres (regles-whatsapp, faq).';
 }
 
@@ -424,8 +424,8 @@ export function skillDuCsm(options: OptionsConsigne = {}): string {
       : [
         // Lot 3 de la parité : la place du Solo dans la ligne des offres se reprend ici (ce que porte le fichier d'un besoin
         // se lit dans le fichier lui-même, la règle « EN ENTIER » reste).
-        'Chaque besoin a son fichier dans le dossier de cette compétence. Quand la demande de la personne en rejoint un (ce',
-        'qu’elle dit ressemble à ce qu’il cite), lisez son fichier EN ENTIER avant de poser ses questions.',
+        'Chaque besoin a son fichier, dans le même dossier. Quand la demande de la personne en rejoint un (ce qu’elle dit',
+        'ressemble à ce qu’il cite), lisez-le EN ENTIER avant de poser ses questions.',
         '',
         // Lot 2 bis : l'identifiant se lit dans le nom du fichier (et dans l'énumération de `fiche-besoin.md`).
         ...besoins.map((b) => `- ${b.titre} (\`besoins/${b.id}.md\`) : « ${b.declencheurs[0]} »`),
@@ -436,7 +436,7 @@ export function skillDuCsm(options: OptionsConsigne = {}): string {
     '## Les outils du client',
     '',
     `La table des outils que la personne a déjà (${FAMILLES_OUTIL.map((f) => MOT_DE_LA_FAMILLE[f]).join(', ')}) est`,
-    '`outils-du-client.md`, dans le dossier de cette compétence : ses règles, et un fichier par famille d’outils.',
+    '`outils-du-client.md`, dans le même dossier : ses règles, et un fichier par famille.',
     '',
   ].join('\n');
 }

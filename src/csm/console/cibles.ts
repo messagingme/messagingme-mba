@@ -98,6 +98,17 @@ const ligneDEtiquette = (cle: string | null): CibleConsole =>
 const segment = (id: string | null): CibleConsole =>
   (id === null ? page(CHEMIN_CSM.contacts) : { chemin: CHEMIN_CSM.segment(id), testid: TESTID_CSM.segmentApplique(id) });
 
+/**
+ * Un modèle de message, sa ligne par son nom et sa langue. L'outil prend `template: { name, language }` ; son résultat les
+ * porte au premier niveau (relecture de la 4.4 c). La création et la correction (`update_template`, lot 4 de la parité)
+ * ont la même forme d'arguments et de résultat.
+ */
+const modele: LecteurDeCible = (args, v) => {
+  const nom = cle(lu(v, 'name'), lu(args, 'template', 'name'));
+  const langue = cle(lu(v, 'language'), lu(args, 'template', 'language'));
+  return nom === null || langue === null ? page(CHEMIN_CSM.modeles) : { chemin: CHEMIN_CSM.modeles, testid: TESTID_CSM.modeleLigne(nom, langue) };
+};
+
 /** Le premier élément d'une liste d'étiquettes, s'il en est une. */
 const premiere = (v: unknown): unknown => (Array.isArray(v) ? v[0] : undefined);
 
@@ -131,6 +142,10 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
     const m = uuid(lu(v, 'id'), lu(v, 'go_live_id'));
     return m === null ? page(CHEMIN_CSM.scenarios) : { chemin: CHEMIN_CSM.miseEnLigne(m), testid: TESTID_DES_REPERES.boutonDuOui };
   },
+  // Le chemin de la campagne (parité des deux CSM, lot 4) : la copie d'un scénario, sa ligne (elle naît en brouillon) ; une
+  // publication programmée annulée, la ligne du scénario, qu'on désigne par son identifiant ou son code `scn_`.
+  duplicate_scenario: (_args, v) => ligne(CHEMIN_CSM.scenarios, TESTID_CSM.scenarioLigne, uuid(lu(v, 'id'))),
+  cancel_scheduled_publication: (args, v) => ligne(CHEMIN_CSM.scenarios, TESTID_CSM.scenarioLigne, uuid(lu(v, 'scenario'), args.scenario)),
 
   // L'Accueil : qui répond (réglé tout de suite pour l'équipe et l'application), le numéro, l'agent de Meta.
   set_default_responder: () => ({ chemin: CHEMIN_CSM.accueil, testid: TESTID_DES_REPERES.quiRepond }),
@@ -146,6 +161,9 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   // Les contacts : la ligne du contact créé ; la liste, après un import.
   create_contact: (_args, v) => ligne(CHEMIN_CSM.contacts, TESTID_CSM.contactLigne, uuid(lu(v, 'contact_id'))),
   import_contacts: () => ({ chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactsListe }),
+  // Le consentement déclaré en masse (lot 4 de la parité) rend son bouton du oui, « Passer N contacts en opt-in » : la règle
+  // commune l'ouvre d'abord ; sans lui, la liste des contacts.
+  set_contacts_consent: () => ({ chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactsListe }),
 
   create_incoming_webhook: (_args, v) => ligne(CHEMIN_CSM.webhooks, TESTID_CSM.webhookLigne, uuid(lu(v, 'webhook_id'), lu(v, 'webhook', 'id'))),
   update_incoming_webhook: (args, v) => ligne(CHEMIN_CSM.webhooks, TESTID_CSM.webhookLigne, uuid(args.webhook_id, lu(v, 'webhook', 'id'))),
@@ -154,13 +172,13 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   create_automation: (_args, v) => ligne(CHEMIN_CSM.automations, TESTID_CSM.automationLigne, uuid(lu(v, 'automation', 'id'))),
   update_automation: (args, v) => ligne(CHEMIN_CSM.automations, TESTID_CSM.automationLigne, uuid(args.automation_id, lu(v, 'automation', 'id'))),
   create_widget: (_args, v) => ligne(CHEMIN_CSM.widgets, TESTID_CSM.widgetCarte, cle(lu(v, 'widget', 'code'))),
-  // L'outil prend `template: { name, language }` ; son résultat les porte au premier niveau (relecture de la 4.4 c).
-  create_template: (args, v) => {
-    const nom = cle(lu(v, 'name'), lu(args, 'template', 'name'));
-    const langue = cle(lu(v, 'language'), lu(args, 'template', 'language'));
-    return nom === null || langue === null ? page(CHEMIN_CSM.modeles) : { chemin: CHEMIN_CSM.modeles, testid: TESTID_CSM.modeleLigne(nom, langue) };
-  },
+  create_template: modele,
+  // Corrigé, un modèle repart en revue chez Meta : sa ligne, comme à sa création (lot 4 de la parité).
+  update_template: modele,
   create_field: (_args, v) => ligne(CHEMIN_CSM.champs, TESTID_CSM.champLigne, cle(lu(v, 'key'))),
+  // Un fichier ajouté à la médiathèque (lot 4 de la parité) : la page seule, où il s'affiche en tête de liste (les plus
+  // récents d'abord). Sa ligne n'a pas d'identifiant par fichier : son `medias-ligne`, visé par les e2e, est le même pour toutes.
+  add_media: () => page(CHEMIN_CSM.medias),
   set_business_hours: () => ({ chemin: CHEMIN_CSM.parametres, testid: TESTID_CSM.horaires }),
 
   // La conversation : son en-tête, qui dit qui la tient ; le fil où le modèle part, quand l'outil le dit.
@@ -223,7 +241,7 @@ export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
  */
 export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
   // Les audiences voisines des campagnes, pour le lot de leur famille (décision 2).
-  'block_contact', 'import_hubspot_list', 'import_shopify_customers', 'set_contact_field', 'set_contacts_consent',
+  'block_contact', 'import_hubspot_list', 'import_shopify_customers', 'set_contact_field',
   'sync_klaviyo_segments', 'sync_shopify_customer_tags', 'update_contact', 'update_field',
   // L'agent de Meta.
   'add_meta_agent_faq', 'add_meta_agent_file', 'add_meta_agent_mcp_tool', 'add_meta_agent_skill', 'add_meta_agent_tool',
@@ -236,9 +254,9 @@ export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
   'set_hubspot_sync', 'import_shopify_order_history', 'import_woocommerce_order_history', 'resume_shopify_store',
   'set_shopify_message', 'set_woocommerce_automation', 'withdraw_shopify_consent',
   // Le reste du catalogue.
-  'add_media', 'assign_conversation', 'buy_credit', 'cancel_scheduled_publication', 'change_plan_quantity',
+  'assign_conversation', 'buy_credit', 'change_plan_quantity',
   'create_ad_draft', 'create_channel_link', 'create_email_template', 'create_group', 'create_rcs_message',
-  'create_scenario_report', 'duplicate_scenario', 'duplicate_whatsapp_form', 'import_mcp_tools',
+  'create_scenario_report', 'duplicate_whatsapp_form', 'import_mcp_tools',
   'manage_number_subscription', 'pause_ad', 'prepare_channel_post', 'preview_mcp_import', 'refresh_whatsapp_forms',
   'rename_scenario', 'rename_workspace', 'replay_failed_deliveries', 'replay_webhook_delivery',
   'request_channel_activation', 'resubscribe_number', 'return_number_at_plan_end', 'send_scenario_to_contact',
@@ -246,7 +264,7 @@ export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
   'set_email_preferences', 'set_mcp_tool_proposed', 'set_number_link', 'set_optout_push', 'set_pro_cancellation',
   'start_pro_now', 'take_credit_line', 'test_email_account', 'transcribe_message', 'update_ad_draft',
   'update_connector_call', 'update_conversation', 'update_email_template', 'update_group', 'update_inbox_settings',
-  'update_knowledge', 'update_mcp_tool', 'update_rcs_message', 'update_scenario_report', 'update_template',
+  'update_knowledge', 'update_mcp_tool', 'update_rcs_message', 'update_scenario_report',
   // La marque « un document par destinataire » (lot C du plan du 2026-12-18) : l'écran Modèles ne la montre pas.
   'set_template_per_recipient_document',
   'update_whatsapp_form', 'update_widget',

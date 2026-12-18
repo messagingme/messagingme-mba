@@ -59,7 +59,7 @@ const ARGS = {
 const VALEUR = {
   id: ID, agent: { id: ID }, systeme: { id: ID }, appel: { sourceId: ID }, contact_id: ID, webhook_id: ID,
   webhook: { id: ID }, formulaire: { id: '1234567890' }, automation: { id: ID }, widget: { code: 'w8k2p' }, key: 'code_postal',
-  conversation_id: ID, name: 'relance_devis', language: 'fr', campaign_id: ID, campaignId: ID, tag: 'Clients VIP',
+  conversation_id: ID, name: 'relance_devis', language: 'fr', campaign_id: ID, campaignId: ID, tag: 'Clients VIP', scenario: ID,
 };
 
 /**
@@ -102,8 +102,9 @@ describe('les cibles des écritures du CSM de la console', () => {
       'prepare_campaign', 'launch_campaign', 'control_campaign', 'archive_campaign', 'retry_campaign_recipient', 'create_saved_segment',
       'update_saved_segment', 'create_tag', 'rename_tag', 'tag_contacts', 'tag_conversation',
     ]) expect(Object.hasOwn(CIBLES_DES_ECRITURES, nom), nom).toBe(true);
-    // Les voisines des audiences attendent le lot de leur famille (décision 2).
-    for (const nom of ['set_contact_field', 'set_contacts_consent', 'sync_shopify_customer_tags', 'sync_klaviyo_segments', 'import_hubspot_list']) {
+    // Les voisines des audiences attendent le lot de leur famille (décision 2) ; le consentement en masse en est sorti avec
+    // le chemin de la campagne (lot 4 de la parité, plus bas).
+    for (const nom of ['set_contact_field', 'sync_shopify_customer_tags', 'sync_klaviyo_segments', 'import_hubspot_list']) {
       expect(ECRITURES_A_CARTOGRAPHIER.has(nom), nom).toBe(true);
     }
   });
@@ -143,7 +144,7 @@ describe('les cibles des écritures du CSM de la console', () => {
     const valeur = {
       id: piege, agent: { id: piege }, systeme: { id: piege }, appel: { sourceId: piege }, contact_id: piege, webhook_id: piege,
       webhook: { id: piege }, formulaire: { id: piege }, automation: { id: piege }, widget: { code: piege }, key: piege,
-      conversation_id: piege, go_live: { go_live_id: piege }, campaign_id: piege, campaignId: piege, tag: piege,
+      conversation_id: piege, go_live: { go_live_id: piege }, campaign_id: piege, campaignId: piege, tag: piege, scenario: piege,
     };
     for (const nom of Object.keys(CIBLES_DES_ECRITURES)) {
       const c = cibleDeLEcriture(nom, args, valeur);
@@ -251,6 +252,47 @@ describe('🔴 la famille des campagnes, de leurs audiences et des étiquettes (
     expect(CHEMIN_CSM.etiquettes).toBe(ECRANS_CONSOLE.tags);
     expect(CHEMIN_CSM.segment(ID)).toBe(`${ECRANS_CONSOLE.contacts}?segment=${ID}`);
     expect(CHEMIN_CSM.campagne(ID, true)).toBe(`${ECRANS_CONSOLE.campagnes}?id=${ID}&archivee=1`);
+  });
+});
+
+describe('🔴 les cinq écritures du chemin de la campagne (parité des deux CSM, lot 4)', () => {
+  const CINQ = ['update_template', 'duplicate_scenario', 'add_media', 'cancel_scheduled_publication', 'set_contacts_consent'];
+
+  it('chacune a sa cible, et a quitté ce qui reste à cartographier : le CSM de la console les fait, il ne les fait plus faire', () => {
+    for (const nom of CINQ) {
+      expect(Object.hasOwn(CIBLES_DES_ECRITURES, nom), nom).toBe(true);
+      expect(ECRITURES_A_CARTOGRAPHIER.has(nom), nom).toBe(false);
+      expect(ECRITURES_PERMISES, nom).toContain(nom);
+    }
+  });
+
+  it('un modèle corrigé : sa ligne, par son nom et sa langue, comme à sa création', () => {
+    const args = { template: { name: 'annonce_offre', language: 'fr' } };
+    const attendu = { chemin: '/templates', testid: 'modele-ligne-annonce_offre-fr' };
+    expect(cibleDeLEcriture('update_template', args, { name: 'annonce_offre', language: 'fr', status: 'pending' })).toEqual(attendu);
+    expect(cibleDeLEcriture('update_template', args, {})).toEqual(attendu);
+    expect(cibleDeLEcriture('update_template', {}, {})).toEqual({ chemin: '/templates', testid: null });
+  });
+
+  it('un scénario copié, ou dont la publication programmée est annulée : sa ligne ; désigné par son code, la liste', () => {
+    expect(cibleDeLEcriture('duplicate_scenario', { scenario: 'scn_t1_4' }, { id: ID, name: 'Annonce (copie)' }))
+      .toEqual({ chemin: '/workflows', testid: `scenario-ligne-${ID}` });
+    expect(cibleDeLEcriture('cancel_scheduled_publication', { scenario: 'scn_t1_4' }, { scenario: ID, annulee: true }))
+      .toEqual({ chemin: '/workflows', testid: `scenario-ligne-${ID}` });
+    expect(cibleDeLEcriture('cancel_scheduled_publication', { scenario: ID }, {})?.testid).toBe(`scenario-ligne-${ID}`);
+    expect(cibleDeLEcriture('cancel_scheduled_publication', { scenario: 'scn_t1_4' }, {})).toEqual({ chemin: '/workflows', testid: null });
+  });
+
+  it('🔴 le consentement en masse montre son bouton du oui, « Passer N contacts en opt-in », avant tout le reste', () => {
+    expect(cibleDeLEcriture('set_contacts_consent', { consent: 'opted_in', tags: ['vip'] }, { count: 3, go_live: { go_live_id: OUI } }))
+      .toEqual({ chemin: `/mise-en-ligne?id=${OUI}`, testid: 'mise-en-ligne-bouton' });
+    expect(cibleDeLEcriture('set_contacts_consent', { consent: 'opted_in' }, {})).toEqual({ chemin: '/contacts', testid: 'contacts-liste' });
+  });
+
+  it('un fichier ajouté : la médiathèque, dérivée de la carte de la console, la page seule', () => {
+    expect(CHEMIN_CSM.medias).toBe(ECRANS_CONSOLE['parametres-medias']);
+    expect(cibleDeLEcriture('add_media', { url: 'https://exemple.fr/brochure.pdf' }, { file: { code: 'x' }, existing: false }))
+      .toEqual({ chemin: '/parametres/medias', testid: null });
   });
 });
 

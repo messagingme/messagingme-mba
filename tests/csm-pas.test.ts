@@ -213,6 +213,16 @@ describe('l’accord de l’admin avant une sortie', () => {
     expect(m.appelsOutils.map((a) => a.nom)).toEqual(['preview_site']);
   });
 
+  it('🔴 un fichier ajouté à la médiathèque attend l’accord, l’adresse qu’il ira chercher montrée (lot 4 de la parité)', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(null, [{ nom: 'appeler_outil', brut: '{"nom":"add_media","arguments":{"url":"https://exemple.fr/brochure.pdf"}}' }]));
+    await ecrireMessage(m.deps, qui, 'Ajoutez ma brochure', null);
+    expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
+    expect(m.appelsOutils).toEqual([]);
+    expect((await vue(m, qui.seanceId)).accord).toMatchObject({ outil: 'add_media', destination: 'https://exemple.fr/brochure.pdf', raison: 'sortie' });
+  });
+
   it('un essai de connecteur montre l’adresse du système, lue côté serveur, et pas une adresse prise dans ses arguments', async () => {
     const m = monter();
     const qui = await ouvrir(m);

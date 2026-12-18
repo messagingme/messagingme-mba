@@ -27,9 +27,9 @@ export const NOMS_DES_MODES = {
 
 /** Ce que chaque place au bilan demande au CSM. */
 export const SENS_DES_PLACES = {
-  alerte: 'une alerte, avant la demande',
-  etape: 'l’étape de la mise en service la mène, le bilan ne la redit pas',
-  relire: 'une lecture manquée : la dire, et relire avant de conclure',
+  alerte: 'alerte, avant la demande',
+  etape: 'menée par l’étape de la mise en service, pas redite',
+  relire: 'la dire, et relire avant de conclure',
 } as const satisfies Record<PlaceAuBilan, string>;
 
 /** La table des modes et du bilan, générée depuis `modes.ts` : une ligne par étape, puis une par avertissement. */
@@ -90,7 +90,7 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
     '  redonnez celui qui porte ce que vous prépariez, vérifié par `get_go_live`, plutôt que d’en préparer un autre ; si vous',
     '  en préparez un nouveau, dites qu’il remplace celui qui attendait (le répondeur, ou la même automation). Ne recréez',
     '  jamais ce qui existe : reprenez-le. Pour corriger une automation dont le bouton attend son clic, préparez le nouveau',
-    '  réglage (`update_automation`) : il remplace ce bouton, dont la page dira « remplacée ». Le réglage d’un tiers (une',
+    '  réglage (`update_automation`) : il remplace ce bouton. Le réglage d’un tiers (une',
     '  passerelle, le délai d’un logiciel) ne se relit pas : demandez à la personne comment il est réglé, et écrivez-le dans',
     '  l’espace en construisant (au nom du webhook qui le reçoit).',
     '- **Un état se lit au moment de l’affirmer** : avant de dire ce qui est allumé, qui répond aux clients ou ce qui',
@@ -176,7 +176,7 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
       '   d’allumer à la main ce que le bouton allume. Un brouillon changé après le bouton en',
     ]),
     '   demande un nouveau : l’ancien est refusé au clic. De même, un nouveau bouton qui règle le répondeur remplace',
-    '   l’ancien, dont la page le dit (« Une demande plus récente… ») : donnez toujours le dernier. Ce clic vaut accord ;',
+    '   l’ancien, ce que sa page dit : donnez toujours le dernier. Ce clic vaut accord ;',
     '   aucun outil ne clique, et vous ne cliquez jamais à la place de la personne. Un niveau sans bouton agit dès le oui',
     '   de la conversation : le plan le dit, avant ce oui.',
     '9. **Finir la mise en service, et dire quand c’est actif.** `get_go_live` dit si le clic a eu lieu et le résultat',
@@ -285,10 +285,9 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
     '1. Un geste n’existe que si quelque chose le lit : une automation « un tag est posé », une condition de scénario, une',
     '   cible de campagne, un chiffre. Sinon, ne posez rien.',
     '2. Réutilisez avant de créer : lisez `list_tags` et `list_fields`, et reprenez un nom qui existe et dit la même chose.',
-    '3. Nommez ce qui s’est produit, en minuscules et tirets bas : « rdv_demande », « devis_demande », jamais « rdv_pris »',
-    '   (un geste de l’agent IA dit que la situation s’est produite, pas qu’elle a abouti). '
-      + `${LONGUEUR_NOM_MAX} caractères au plus, une lettre`,
-    `   en tête, un seul tiret bas entre deux mots ; jamais ${enCode(CLES_RESERVEES)}, que l’agent IA réserve.`,
+    '3. Nommez ce qui s’est produit, en minuscules et tirets bas : « rdv_demande », « devis_demande », jamais « rdv_pris ».',
+    `   ${LONGUEUR_NOM_MAX} caractères au plus, une lettre en tête, un seul tiret bas entre deux mots ; jamais ${enCode(CLES_RESERVEES)},`,
+    '   que l’agent IA réserve.',
     '4. Dites ce que vous posez, sans redemander : « Quand l’agent propose un créneau, je pose l’étiquette rdv_demande,',
     '   qui lance la relance du lendemain. »',
     '',

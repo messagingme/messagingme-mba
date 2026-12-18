@@ -120,24 +120,29 @@ describe('les outils MCP que les textes du CSM de la console nomment (par le soc
   const liste = outilsDesTextesConsole();
 
   it('sont figés : un outil n’y entre ni n’en sort sans que ce test, relu, le dise', () => {
+    // Le lot 4 de la parité (la campagne de bout en bout et le parcours de conversation) y fait entrer la famille des
+    // campagnes, les audiences de Shopify, WooCommerce et Klaviyo, et les cinq écritures de son chemin, cartographiées.
     // `set_message_budget` en est sorti au lot 2 de la parité des deux CSM : le budget des messages se répond par la FAQ
     // (`lire_faq`), et l’outil reste appelable par `appeler_outil` (une écriture sans cible motivée, `ECRITURES_SANS_CIBLE`).
     expect(liste).toEqual([
-      'activate_agent', 'activate_number', 'add_agent_tool', 'add_knowledge', 'attach_connector_call', 'contact_support',
-      'control_conversation', 'create_agent', 'create_automation', 'create_connector_call', 'create_connector_system',
-      'create_contact', 'create_field', 'create_incoming_webhook', 'create_scenario', 'create_template',
-      'create_whatsapp_form', 'create_widget', 'find_contacts', 'get_account_status', 'get_agent', 'get_business_hours',
-      'get_calendly_state', 'get_contact', 'get_contact_journey', 'get_conversation', 'get_credit', 'get_go_live',
-      'get_incoming_webhook', 'get_message_budget', 'get_messages', 'get_plan', 'get_scenario', 'get_scenario_templates', 'get_scenario_test_link',
-      'get_setup_state', 'get_shopify_purchases', 'get_shopify_state', 'get_template_status', 'import_contacts',
-      'import_document_text', 'import_site', 'list_agents', 'list_automations', 'list_connector_calls',
-      'list_connector_systems', 'list_conversations', 'list_delivery_errors', 'list_fields', 'list_incoming_webhooks',
-      'list_scenarios', 'list_system_errors', 'list_tags', 'list_templates', 'list_whatsapp_forms', 'preview_contacts_import',
-      'preview_site', 'propose_go_live', 'publish_whatsapp_form', 'request_number_code', 'send_template_to_contact',
-      'set_agent_tools', 'set_business_hours', 'set_default_responder', 'set_meta_agent_active', 'set_transfer_mode',
-      'simulate_scenario', 'subscribe_pro', 'test_agent', 'test_connector_call',
-      'test_connector_system', 'update_agent', 'update_agent_tool', 'update_automation', 'update_connector_system',
-      'update_incoming_webhook', 'update_scenario',
+      'activate_agent', 'activate_number', 'add_agent_tool', 'add_knowledge', 'add_media', 'attach_connector_call',
+      'cancel_scheduled_publication', 'contact_support', 'control_conversation', 'create_agent', 'create_automation',
+      'create_connector_call', 'create_connector_system', 'create_contact', 'create_field', 'create_incoming_webhook',
+      'create_saved_segment', 'create_scenario', 'create_template', 'create_whatsapp_form', 'create_widget',
+      'duplicate_scenario', 'find_contacts', 'get_account_status', 'get_agent', 'get_business_hours',
+      'get_calendly_state', 'get_campaign', 'get_campaign_stats', 'get_contact', 'get_contact_journey',
+      'get_conversation', 'get_credit', 'get_go_live', 'get_incoming_webhook', 'get_klaviyo_state',
+      'get_message_budget', 'get_messages', 'get_plan', 'get_scenario', 'get_scenario_templates',
+      'get_scenario_test_link', 'get_setup_state', 'get_shopify_purchases', 'get_shopify_state', 'get_template_status',
+      'get_woocommerce_state', 'import_contacts', 'import_document_text', 'import_site', 'launch_campaign',
+      'list_agents', 'list_automations', 'list_connector_calls', 'list_connector_systems', 'list_conversations',
+      'list_delivery_errors', 'list_fields', 'list_incoming_webhooks', 'list_saved_segments', 'list_scenarios',
+      'list_system_errors', 'list_tags', 'list_templates', 'list_whatsapp_forms', 'prepare_campaign',
+      'preview_contacts_import', 'preview_site', 'propose_go_live', 'publish_whatsapp_form', 'request_number_code',
+      'send_template_to_contact', 'set_agent_tools', 'set_business_hours', 'set_contacts_consent',
+      'set_default_responder', 'set_meta_agent_active', 'set_transfer_mode', 'simulate_scenario', 'subscribe_pro',
+      'test_agent', 'test_connector_call', 'test_connector_system', 'update_agent', 'update_agent_tool',
+      'update_automation', 'update_connector_system', 'update_incoming_webhook', 'update_scenario', 'update_template',
     ]);
   });
 

@@ -5,7 +5,9 @@ import { LONGUEUR_MAX_ETIQUETTE } from '../crm/poser-etiquette';
 import { LONGUEUR_CHAMP_MAX } from '../workflow/recette';
 import { AGENDA } from './besoins/agenda';
 import { BOUTIQUE_SHOPIFY } from './besoins/boutique-shopify';
+import { CAMPAGNE } from './besoins/campagne';
 import { DONNEES_DU_CLIENT } from './besoins/donnees-du-client';
+import { PARCOURS_CONVERSATION } from './besoins/parcours-conversation';
 import { QUALIFICATION_LEADS } from './besoins/qualification-leads';
 import { RAPPEL_RENDEZ_VOUS } from './besoins/rappel-rendez-vous';
 import { RELANCE_DEVIS_PANIER } from './besoins/relance-devis-panier';
@@ -16,7 +18,8 @@ import type { Besoin } from './types';
  * LE CATALOGUE DE SOLUTIONS DU CSM (lot 2) : les cinq premiers besoins de la décision 1 de Julien (2026-12-03), dans
  * l'ordre du cadrage, un fichier chacun dans `besoins/`. Déclarés `a_ecrire` à la livraison 1, écrits aux livraisons 3 à
  * 7. Puis un sixième, décidé par Julien le 2026-12-03 au soir : démarrer avec sa boutique Shopify ; et un septième, le
- * 2026-12-04 : répondre avec les données du client (sa fiche, son CRM). Les suivants (le catalogue en vise vingt)
+ * 2026-12-04 : répondre avec les données du client (sa fiche, son CRM) ; puis, le 2026-12-18, la campagne de bout en bout et
+ * le parcours de conversation. Les suivants (le catalogue en vise vingt)
  * attendent le banc du lot 3 (décision 8). `tests/csm-catalogue.test.ts` garde chacun.
  */
 export const CATALOGUE: readonly Besoin[] = [
@@ -25,6 +28,9 @@ export const CATALOGUE: readonly Besoin[] = [
   BOUTIQUE_SHOPIFY,
   // Le septième, décidé par Julien le 2026-12-04 : « que le bot soit au courant », sa fiche et son CRM.
   DONNEES_DU_CLIENT,
+  // Le huitième et sa sous-recette, le 2026-12-18 (parité des deux CSM, lot 4) : la campagne de bout en bout, et le parcours
+  // de conversation qu'elle lance, qui sert aussi seul.
+  CAMPAGNE, PARCOURS_CONVERSATION,
 ];
 
 /**

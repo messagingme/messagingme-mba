@@ -146,6 +146,8 @@ describe('l’accord après une lecture de tiers (relecture de la 4.2)', () => {
   it('une sortie attend toujours ; une écriture, seulement après une lecture de tiers ; une lecture ou un outil de séance, jamais', () => {
     const lu = [csm('m1', [['a1', 'get_conversation']]), lecture('o1', 'a1', 'get_conversation')];
     expect(raisonDAccord('preview_site', [])).toBe('sortie');
+    // Un fichier ajouté à la médiathèque (lot 4 de la parité) : le serveur va chercher l'adresse que la conversation donne.
+    expect(raisonDAccord('add_media', [])).toBe('sortie');
     expect(raisonDAccord('create_scenario', [])).toBeNull();
     expect(raisonDAccord('create_scenario', lu)).toBe('ecriture_apres_lecture');
     expect(raisonDAccord('update_agent', lu)).toBe('ecriture_apres_lecture');

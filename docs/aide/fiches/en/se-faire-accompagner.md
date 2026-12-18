@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: fa8105
+traduit_de: ded294
 ---
 # Get guided in the console
 
@@ -19,10 +19,11 @@ chosen solution.
 
 - It first tells you what your plan allows: for a request your plan does not cover, the smallest plan that covers it and
   its price, or "on quote". It suggests no need and no option (appointments, a budget) you have not brought up.
-- Beyond the needs it knows, it finds the right tool itself and builds with you, with the same care. For example, it
-  prepares a campaign for the audience you describe, without sending anything: it goes out when you click the
-  "Envoyer à N contacts" button, which it highlights. A campaign, segment or tag it prepares or changes, it opens its line
-  and highlights it.
+- It runs a campaign end to end: the message, what follows its buttons if it has any, then the audiences it suggests,
+  each with its maximum count and refined by your store or Klaviyo when they are connected, and the estimated cost (what
+  your credit line will pay, or Meta's price for French numbers). Nothing goes out before you click the "Envoyer à N contacts" button, which it highlights. A campaign, segment or tag it prepares or
+  changes, it opens its line and highlights it.
+- Beyond the needs it knows, it finds the right tool itself and builds with you, with the same care.
 - Your questions about Messaging Me, its plans or the WhatsApp rules, it answers from the FAQ, the rules and the help
   articles, never from memory.
 

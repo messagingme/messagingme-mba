@@ -334,7 +334,7 @@ describe('la garde d’un besoin, prouvée sur un besoin de démonstration', () 
 });
 
 describe('le catalogue', () => {
-  it('les sept besoins, chacun une fois : la décision 1 dans l’ordre du cadrage, puis les 2026-12-03 et 04', () => {
+  it('les neuf besoins, chacun une fois : la décision 1 dans l’ordre du cadrage, puis les 2026-12-03, 04 et 18', () => {
     const ids = CATALOGUE.map((b) => b.id);
     expect(ids).toEqual([
       'agenda', 'qualification_leads', 'relance_devis_panier', 'rappel_rendez_vous', 'repondeur_hors_horaires',
@@ -342,6 +342,8 @@ describe('le catalogue', () => {
       'boutique_shopify',
       // Le septième, le 2026-12-04 : répondre avec les données du client, sa fiche et son CRM.
       'donnees_du_client',
+      // Le huitième et sa sous-recette, le 2026-12-18 : la campagne de bout en bout, et le parcours de conversation.
+      'campagne', 'parcours_conversation',
     ]);
     expect(new Set(ids).size).toBe(ids.length);
   });
