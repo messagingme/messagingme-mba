@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { CAPTURE_MAX_OCTETS, CAPTURES_MAX, MESSAGE_CONNEXION_MAX, corpsConnexion, etatPourLeSupport, imageReconnue, lireCapture } from '../src/http/support-connexion';
 import type { EtatConnexion } from '../src/otp/etat-connexion';
+import { contexteConnexion } from '../src/http/support-connexion';
+import * as console_ from '../web/lib/support-connexion';
 import { MESSAGE_MAX } from '../src/http/support';
 
 /**
@@ -94,5 +96,22 @@ describe('l’état de l’espace joint à l’e-mail', () => {
     expect(sansOffre).toMatchObject({ offre: 'indisponible', numero: { fourni: '+447700900123' } });
     const sansNumero = JSON.parse(await etatPourLeSupport({ offre: async () => 'solo', numero: async () => { throw new Error('meta'); } }));
     expect(sansNumero).toEqual({ offre: 'solo', numero: 'indisponible' });
+  });
+});
+
+describe('la console et le serveur tiennent les mêmes bornes', () => {
+  it('🔴 les captures et le message : la console refuse ou coupe là où le serveur refuserait', () => {
+    expect(console_.CAPTURES_MAX).toBe(CAPTURES_MAX);
+    expect(console_.MESSAGE_MAX).toBe(MESSAGE_CONNEXION_MAX);
+    expect(console_.CAPTURE_MAX_OCTETS).toBe(CAPTURE_MAX_OCTETS);
+  });
+
+  it('🔴 chaque champ du contexte : à la borne de la console le serveur accepte, un caractère de plus il refuse', () => {
+    for (const [cle, max] of Object.entries(console_.BORNES_CONTEXTE)) {
+      expect(contexteConnexion.safeParse({ [cle]: 'x'.repeat(max) }).success, cle).toBe(true);
+      expect(contexteConnexion.safeParse({ [cle]: 'x'.repeat(max + 1) }).success, cle).toBe(false);
+    }
+    // La console n'envoie pas la formule : le serveur la lit lui-même. Tout le reste du schéma est déclaré par elle.
+    expect(Object.keys(contexteConnexion.shape).filter((c) => c !== 'formule').sort()).toEqual(Object.keys(console_.BORNES_CONTEXTE).sort());
   });
 });

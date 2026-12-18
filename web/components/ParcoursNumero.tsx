@@ -4,10 +4,11 @@ import { ValidationConnexion, VALIDATION_BOUTON } from '@/components/ValidationC
 import { AideErreurMeta } from '@/components/AideErreurMeta';
 import { ContactPerdu } from '@/components/ContactPerdu';
 import { ConseilOrdinateur } from '@/components/ConseilOrdinateur';
+import { EcrireAuSupport } from '@/components/EcrireAuSupport';
 import { useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Bouton, classesBouton, type TailleBouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
-import { useT } from '@/lib/i18n';
+import { useLocale, useT } from '@/lib/i18n';
 import { useConnexionNumero, useSignalerPageOuverte } from '@/lib/connexion-numero';
 import type { ApiConnexionNumero } from '@/lib/api/connexion-numero';
 import { COEXISTENCE_BOUTON, COEXISTENCE_PHRASES, FENETRE_BLOQUEE } from '@/lib/fenetre-meta';
@@ -30,6 +31,7 @@ import { garderTunnel, lireTunnel } from '@/lib/tunnel-garde';
 import { QrApplication } from '@/components/QrApplication';
 import { TESTID_TUNNEL } from '@/lib/partage/tunnel-csm';
 import { annoncerEtape, etapeAffichee } from '@/lib/tunnel-annonce';
+import { contexteDeclare, ECRIRE_SUPPORT_EVENT } from '@/lib/support-connexion';
 import {
   BULLE_WHATSAPP_BUSINESS, CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, GARDER_APPLICATION_COURT, NOM_AFFICHE, NUMERO_VU, ETAPES_A_VENIR, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, LOGO_WHATSAPP_BUSINESS, PRIX_NUMERO_FOURNI,
   MAGASINS_APPLICATION, META_BUSINESS_URL, NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, QUESTION_APPLICATION,
@@ -141,6 +143,9 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const [qrDemande, setQrDemande] = useState(false);
   /** « Qu'est-ce qu'un compte Meta Business ? » ouverte (lot 2, 2026-12-17). */
   const [fenetreCompte, setFenetreCompte] = useState(false);
+  /** « Écrivez-nous » ouverte (lot 4 du tunnel) : par le lien sous l'issue, ou par celui de la bulle d'aide. */
+  const [ecrire, setEcrire] = useState(false);
+  const { locale } = useLocale();
   /**
    * Le questionnaire est un seul état valide. Le réducteur possède l'ordre des questions et retire toute ancienne
    * descendance quand une réponse parente change ; le rendu ne remet plus sept états indépendants à zéro.
@@ -243,6 +248,17 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const connexion = useConnexionNumero(tenantId, api, surConnexion);
   // La page de connexion montrée sans numéro relié (le parcours disséqué) : `/brancher`, `/connecter-whatsapp`.
   useSignalerPageOuverte(tenantId, api, !connecte);
+  /** La session de la console seule sait écrire au support (`ApiConnexionNumero.ecrireAuSupport`, lot 4 du tunnel). */
+  const ecrireAuSupport = api.ecrireAuSupport?.bind(api);
+  // Le lien « la page Support » de la bulle d'aide ouvre la fenêtre au lieu de quitter la page : cet écran prend
+  // l'événement (`preventDefault`), une fois une issue ouverte. Avant, le lien mène à la page Support, comme partout.
+  const peutEcrire = ecrireAuSupport !== undefined && choix !== null;
+  useEffect(() => {
+    if (!peutEcrire) return;
+    const ouvrir = (e: Event) => { e.preventDefault(); setEcrire(true); };
+    window.addEventListener(ECRIRE_SUPPORT_EVENT, ouvrir);
+    return () => window.removeEventListener(ECRIRE_SUPPORT_EVENT, ouvrir);
+  }, [peutEcrire]);
   const ligne = parLaLigne === true || (parLaLigne === 'si-ouverte' && filiere === 'api'
     && (connexion.cfg?.solutionId ?? null) !== null && (choix === 'apporte' || choix === 'fourni'));
   /** Le lien de Claude, la configuration pas encore lue : ni les conditions de la carte, ni celles de la ligne. */
@@ -765,6 +781,29 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
           ligne de crédit exclut l'application : pas de bouton par elle. */}
       <AideErreurMeta code={connexion.erreurMeta} garder={ligne || choix === 'fourni' ? undefined : () => { void connexion.connect({ coexistence: true }); }} />
       <ContactPerdu connexion={connexion} avantDeReprendre={oublierCode} />
+      {/* Lot 4 du tunnel : écrire au support sans quitter la page. La session de la console seule (le lien de Claude a
+          `contact_support`), et seulement une fois une issue ouverte : avant, il n'y a que des questions à lire. */}
+      {ecrireAuSupport && choix !== null && (
+        <p className="mt-6 text-sm text-ink-700">
+          {t('Besoin d’aide ? ', 'Need help? ')}
+          <button type="button" onClick={() => setEcrire(true)} data-testid="ecrire-au-support" className="font-semibold text-brand-600 hover:underline">
+            {t('Écrivez-nous', 'Write to us')}
+          </button>
+        </p>
+      )}
+      {ecrireAuSupport && ecrire && (
+        <EcrireAuSupport
+          envoyer={ecrireAuSupport}
+          contexte={() => contexteDeclare({
+            reponses: reponsesDeLEtat(questions), choix, filiere, parLaLigne: ligne,
+            erreur: erreur ?? connexion.error, erreurMeta: connexion.erreurMeta, contactPerdu: connexion.contactPerdu,
+            fenetreBloquee: connexion.peutEtreBloquee, numeroFourni: numero !== null, codeRecu: code !== null,
+            langue: locale, navigateur: window.navigator.userAgent, largeur: window.innerWidth, hauteur: window.innerHeight,
+            page: window.location.pathname,
+          })}
+          onClose={() => setEcrire(false)}
+        />
+      )}
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { BASE, ApiError, messageDErreur, langue, request } from '../http';
 import type { DestinationNumeroFourni } from '../partage/parcours-numero';
 import type { SignalEtape } from '../partage/parcours-connexion';
+import type { DemandeSupportConnexion } from '../support-connexion';
 import {
   obtenirNumeroFourni, lireNumeroFourni, remplacerNumeroFourni, abandonnerNumeroFourni, getEsConfig, completeEmbeddedSignup,
   type EsConfig, type EsCompleteResult, type NumeroFourniEtat,
@@ -42,6 +43,11 @@ export interface ApiConnexionNumero {
    * (`start_whatsapp_connection`).
    */
   retenirDestination?(destination: DestinationNumeroFourni): Promise<unknown>;
+  /**
+   * « Écrivez-nous » pendant la connexion (lot 4 du tunnel, `POST /tenants/:tenantId/support/connexion`) : la session de
+   * la console SEULE. Le serveur répond à l'adresse du compte, que le lien de Claude n'a pas : Claude a `contact_support`.
+   */
+  ecrireAuSupport?(demande: DemandeSupportConnexion): Promise<{ ok: boolean; reponseA?: string | null }>;
   /** La filière application (2026-10-22) : ouvrir la session du compte, qui produit le QR code. */
   relierApplication(): Promise<{ ok: true }>;
   /** Le QR code en image (`data:`), jusqu'à « relié ». */
@@ -71,6 +77,7 @@ export function apiDeLaSession(tenantId: string): ApiConnexionNumero {
     payer: (retour) => request(`/tenants/${tenantId}/numero-fourni/abonnement`, { method: 'POST', body: JSON.stringify({ retour }) }),
     portail: () => request(`/tenants/${tenantId}/numero-fourni/portail`, { method: 'POST', body: '{}' }),
     retenirDestination: (destination) => request(`/tenants/${tenantId}/numero-fourni/destination`, { method: 'POST', body: JSON.stringify({ destination }) }),
+    ecrireAuSupport: (demande) => request(`/tenants/${tenantId}/support/connexion`, { method: 'POST', body: JSON.stringify(demande) }),
     relierApplication: () => request(`/tenants/${tenantId}/application/relier`, { method: 'POST', body: '{}' }),
     qrApplication: () => request(`/tenants/${tenantId}/application/qr`),
   };

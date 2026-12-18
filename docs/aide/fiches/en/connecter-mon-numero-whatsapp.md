@@ -1,7 +1,7 @@
 ---
 description: Connect your WhatsApp number step by step: the plan, paying for your Meta messages, your number or ours, Meta's window, then the number's status.
 slug: connect-my-whatsapp-number
-traduit_de: dd9efc
+traduit_de: 32ff7c
 ---
 # Connect my WhatsApp number, and read its status
 
@@ -57,6 +57,11 @@ works: you find the existing account and number. When Meta refuses, its own reas
 
 Sometimes Meta finishes without having verified the number: the number card says so, and “Activate the number” gets
 you a code. Meta only tolerates ten code requests per number over 72 hours: the screen never retries on its own.
+
+**Stuck along the way?** Under the path you opened, “Need help? Write to us” opens a window without leaving the page:
+say where you are stuck, paste up to three screenshots (Ctrl+V), and send. Your answers on the page and the history of
+your connection go with the message, so you do not have to repeat yourself. We reply within 4 business hours, at your
+account's address.
 
 **5. Read the number's status.** The number card shows your WhatsApp profile picture, the account status as a
 coloured badge, the number's quality, your display name and how many customers you can write to per 24 hours.

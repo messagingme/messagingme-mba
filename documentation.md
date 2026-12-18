@@ -9002,6 +9002,15 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   demande. L'e-mail part par Resend avec ses pièces jointes (`piecesJointes`, `src/support/resend.ts`) ; un envoi refusé
   rend 422 et ne trace rien. La demande s'écrit au journal (`numero.support_ecrit`, le nombre de captures, jamais le
   message) et entre dans le parcours (`ACTIONS_PARCOURS`) : la frise de `/ops` la montre.
+  **Côté console** : la fenêtre `web/components/EcrireAuSupport.tsx`, montée par `ParcoursNumero` une fois une issue
+  ouverte, pour la session de la console seule (`ApiConnexionNumero.ecrireAuSupport`, absente du lien de Claude, qui a
+  `contact_support`). Une capture collée, glissée ou choisie passe par `reduireImage` (`web/lib/reduire-image.ts` :
+  1 600 px au plus, JPEG, fond blanc) ; le contexte déclaré se fabrique dans `contexteDeclare`
+  (`web/lib/support-connexion.ts`), coupé aux bornes du serveur, que `tests/support-connexion.test.ts` tient égales des
+  deux côtés. La formule n'est pas déclarée : le serveur la lit. Le lien « la page Support » de la bulle d'aide émet
+  `ECRIRE_SUPPORT_EVENT`, annulable : l'écran qui ouvre sa fenêtre l'annule et le lien reste sur la page ; sans écouteur,
+  il mène à `/support`. Une API d'avant la route (404) : la fenêtre renvoie à la page Support, le message gardé à l'écran.
+  ⚠️ Le lien n'est PAS une zone du tunnel (`tunnel-csm.ts`) : le CSM ne le reçoit pas et ne le montre pas.
 - **Ce qui se lit** (`src/ops/parcours-connexion.pg.ts`, module `src/http/ops-parcours.ts`, entrée `opsParcours`,
   `session-ops`) : `GET /ops/parcours-connexion?jours=1|7|30` (7 par défaut), les espaces dont le parcours a bougé, ceux
   qui ne sont pas encore connectés en tête (la date de connexion lue sur TOUT le journal de l'espace), avec leurs échecs

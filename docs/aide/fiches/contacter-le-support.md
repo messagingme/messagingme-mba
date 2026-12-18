@@ -1,7 +1,7 @@
 ---
 ecran: support
 source_section: Support (menu Support)
-source_empreinte: 801f1c
+source_empreinte: cf33f1
 ---
 # Nous écrire depuis la console
 
@@ -21,3 +21,8 @@ le droit de nous demander.
 
 Pour qu'on vous réponde vite, dites dans le sujet de quel écran vous parlez, et dans le message ce que vous
 attendiez et ce qui s'est passé à la place.
+
+**Pendant la connexion de votre numéro, inutile de venir jusqu'ici.** Sur la page « Connecter WhatsApp », une fois
+votre chemin ouvert, « Besoin d'aide ? Écrivez-nous » ouvre une fenêtre sur place : votre message, et jusqu'à trois
+captures d'écran, collées (Ctrl+V), glissées ou choisies. Vos réponses sur la page et l'historique de votre connexion
+partent avec, pour ne pas vous faire répéter. Nous répondons sous 4 h ouvrées, à l'adresse de votre compte.

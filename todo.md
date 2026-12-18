@@ -70,6 +70,23 @@ le typage, les deux lectures de l'état rendues indépendantes, le nom de l'espa
   rendrait « indisponible » à la place.
 - La garde est un `preHandler` : Fastify lit jusqu'à 8,6 Mo de JSON avant de refuser une requête sans session (comme les
   routes des médias et des Flows).
+- Le lien « Écrivez-nous » n'est pas une zone du tunnel : le CSM de la console ne peut pas le montrer. L'y déclarer
+  (`BOUTONS_DU_TUNNEL`) le fait partir au CSM à chaque étape ; à décider avec un essai du CSM, et à déployer côté API
+  avant la console (une zone inconnue de l'API est écartée de l'écran lu, mais refusée comme bouton d'étape).
+- Le lien « Écrivez-nous » en pied du panneau du lot 3 (la fenêtre de Meta accompagnée), quand ce lot existera.
+
+La fenêtre de la console (relecture du 2026-12-18, aucun rouge) :
+
+- « Envoyer » cliqué pendant qu'une capture se réduit encore (une fraction de seconde après le collage) : le message
+  part sans elle, sans le dire. Fermer « Envoyer » tant qu'une réduction est en cours (`compte.current` contre
+  `captures.length`, à passer en état).
+- Le lien « la page Support » de la bulle d'aide détourne aussi Ctrl+clic : il ouvre la fenêtre au lieu d'un onglet.
+  Ne détourner que le clic simple.
+- « Message envoyé » : le champ qui avait le focus disparaît, le focus retombe sur la page ; le donner à « Fermer ».
+- Deux clics sur « Envoyer » dans le même instant passent la garde (`enCours` est un état) ; le plafond de cinq par
+  minute borne le doublon.
+- Sous la ligne de crédit (`QuiRegleMeta`, `choixInitial="fourni"`), le lien est là dès l'ouverture du parcours : voulu,
+  mais le commentaire de `ParcoursNumero` dit « une fois une issue ouverte ».
 
 ## 🟡 L'essai sans carte, lot C (vitrine, aide, plugin) : ce que la relecture a laissé (2026-12-17, aucun rouge)
 

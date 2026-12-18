@@ -89,6 +89,21 @@ Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
   Le bilan chiffré : `docs/prive/banc-csm/LOT2-2026-12-17.md`. La suite (corriger cette règle et la remesurer, ou passer
   au lot 3) est à trancher par Julien. Essais réels 393 (ce lot) et 394 (la cartographie) à faire.
 
+## 2026-12-18 : le tunnel du numéro, lot 4, livraison 2 : la fenêtre « Écrivez-nous » dans la console
+
+- **Ce qui part** : la fenêtre (`EcrireAuSupport`), la réduction des captures dans le navigateur, le lien sous l'issue
+  ouverte, le lien de la bulle d'aide qui l'ouvre sur place, la vue produit et les
+  fiches d'aide (« Nous écrire », « Connecter mon numéro » en trois langues). Poussée après le déploiement de la route
+  (`54b3b828a`) : l'écran tolère de toute façon son absence (404, renvoi à la page Support).
+- **Quatre écarts au plan, décidés en chemin.** La fenêtre vit dans `ParcoursNumero`, pas dans la page : lui seul connaît
+  les réponses, l'issue et l'état de la connexion ; avant qu'une issue soit ouverte, le lien de la bulle d'aide mène à la
+  page Support comme partout. La formule n'est pas déclarée par le navigateur : le serveur la lit, plus sûrement. Le lien
+  en pied du panneau du lot 3 attend ce lot, qui n'existe pas encore.
+- **Le lien n'est pas devenu une zone du tunnel** (le quatrième écart). Déclaré dans `BOUTONS_DU_TUNNEL`, il partait au
+  CSM à chaque étape, dans ce qui se lit à l'écran : deux e2e du CSM (« ne reçoit que ce que l'écran affiche ») l'ont
+  dit tout de suite. Ce que le CSM voit et propose se change par un essai à lui, pas par l'effet de bord d'un lot
+  d'écran : retiré, noté au backlog.
+
 ## 2026-12-18 : le tunnel du numéro, lot 4, livraison 1 : la route « Écrivez-nous » pendant la connexion
 
 - **Ce qui part** : `POST /tenants/:tenantId/support/connexion`, les pièces jointes dans le client Resend, la trace

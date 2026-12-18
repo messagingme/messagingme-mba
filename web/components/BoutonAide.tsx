@@ -1,6 +1,7 @@
 'use client';
 
 import { BIENVENUE_EVENT, VISITE_EVENT } from '@/lib/accueil-console';
+import { demanderEcrireAuSupport } from '@/lib/support-connexion';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useT, useLocale } from '@/lib/i18n';
@@ -166,7 +167,10 @@ export function BoutonAide({ tenantId, ecranCourant, role, bienDemarrer = false,
   const recours = (
     <p className="mt-2 text-xs text-ink-500">
       {t('Écrivez-nous depuis ', 'Write to us from ')}
-      <Link href="/support" className="font-medium text-brand-600 hover:underline" data-testid="aide-recours">
+      {/* Sur un écran qui sait ouvrir sa fenêtre « Écrivez-nous » (la connexion du numéro, lot 4 du tunnel), le lien y
+          mène sans quitter la page ; ailleurs, personne ne prend l'événement et il mène à la page Support. */}
+      <Link href="/support" className="font-medium text-brand-600 hover:underline" data-testid="aide-recours"
+        onClick={(e) => { if (demanderEcrireAuSupport()) { e.preventDefault(); setOuvert(false); } }}>
         {t('la page Support', 'the Support page')}
       </Link>
       {t(', une personne vous répondra.', ', someone will get back to you.')}

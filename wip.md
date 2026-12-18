@@ -37,7 +37,8 @@ l'onglet, ce qu'il reste à faire une fois connecté) est poussé le 2026-12-17,
   l'application) ;
 - **le lot 4**, l'aide pendant la connexion (la fenêtre du Support avec capture et journaux, « Réponse sous 4 h ouvrées ») :
   plan validé par Julien le 2026-12-18 (`docs/superpowers/plans/2026-12-18-tunnel-numero-lot-4.md`). Livraison 1 (la
-  route `POST …/support/connexion`) écrite et relue ; livraison 2 (la fenêtre de la console) après le déploiement de l'API.
+  route `POST …/support/connexion`) en production ; livraison 2 (la fenêtre de la console) poussée après elle. Reste
+  l'essai réel de Julien (`docs/prive/ESSAIS-REELS.md`).
 
 ## L'ESSAI GRATUIT SANS CARTE, SOLO ET PRO (EN PRODUCTION LE 2026-12-18 ; RESTENT L'ESSAI RÉEL ET DEUX DÉCISIONS)
 

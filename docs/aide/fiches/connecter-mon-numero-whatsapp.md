@@ -67,6 +67,11 @@ Il arrive que Meta termine sans avoir vérifié le numéro : la carte du numéro
 fait recevoir un code. Meta ne tolère que dix demandes de code par numéro sur 72 heures : l'écran ne réessaie jamais
 tout seul.
 
+**Bloqué en chemin ?** Sous le chemin ouvert, « Besoin d'aide ? Écrivez-nous » ouvre une fenêtre sans quitter la
+page : dites où vous bloquez, collez jusqu'à trois captures d'écran (Ctrl+V), et envoyez. Vos réponses sur la page et
+l'historique de votre connexion partent avec le message, pour ne pas vous faire répéter. Nous répondons sous 4 h
+ouvrées, à l'adresse de votre compte.
+
 **5. Lire l'état du numéro.** La carte du numéro affiche votre photo de profil WhatsApp, le statut du compte en
 pastille de couleur, la qualité du numéro, votre nom d'affichage et le nombre de clients à qui vous pouvez écrire
 par tranche de 24 heures.

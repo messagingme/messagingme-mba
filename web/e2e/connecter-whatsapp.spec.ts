@@ -1086,3 +1086,185 @@ test.describe('l’arbre de la console défile seul (lot 4)', () => {
     }
   });
 });
+
+// --- « Écrivez-nous » pendant la connexion (lot 4 du tunnel, spec § 10) ---
+
+/** L'issue « son propre numéro, par la fenêtre de Meta » ouverte : le lien « Écrivez-nous » est dessous. */
+async function ouvrirUneIssue(page: Page): Promise<void> {
+  await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+  await simulerNumeroFourni(page, { abonnement: null });
+  await page.goto('/connecter-whatsapp');
+  await page.getByTestId('carte-meta-choisir').click();
+  await page.getByTestId('question-compte-non').click();
+  await page.getByTestId('question-application-non').click();
+  await page.getByTestId('question-deploiement-api').click();
+  // Le lien n'existe pas tant qu'il n'y a que des questions à lire.
+  await expect(page.getByTestId('ecrire-au-support')).toHaveCount(0);
+  await page.getByTestId('question-numero-non').click();
+  await page.getByTestId('question-sert-libre').click();
+  await expect(page.getByTestId('choix-apporte-ouvert')).toBeVisible();
+}
+
+/** La route du support : ce qu'elle a reçu, et ce qu'elle répond. */
+async function simulerSupportConnexion(page: Page, reponse: { status: number; body: unknown } = { status: 200, body: { ok: true, reponseA: 'admin@e2e.test' } }) {
+  const recus: Array<{ message: string; captures: Array<{ donnees: string }>; contexte: Record<string, string> }> = [];
+  await page.route('**/api/backend/tenants/*/support/connexion', (route) => {
+    recus.push(route.request().postDataJSON() as (typeof recus)[number]);
+    return route.fulfill({ status: reponse.status, contentType: 'application/json', body: JSON.stringify(reponse.body) });
+  });
+  return recus;
+}
+
+/** Une vraie image PNG, fabriquée par le navigateur du test : `largeur` × `hauteur`, en base64 nu. */
+function pngDeTest(page: Page, largeur: number, hauteur: number): Promise<string> {
+  return page.evaluate(([l, h]) => {
+    const toile = document.createElement('canvas');
+    toile.width = l!;
+    toile.height = h!;
+    const d = toile.getContext('2d')!;
+    d.fillStyle = '#25d366';
+    d.fillRect(0, 0, l!, h!);
+    d.fillStyle = '#111111';
+    d.fillRect(20, 20, l! / 2, h! / 3);
+    return toile.toDataURL('image/png').split(',')[1]!;
+  }, [largeur, hauteur]);
+}
+
+/** Colle une image dans la fenêtre, comme Ctrl+V après une capture d'écran. */
+async function collerUneImage(page: Page, base64: string): Promise<void> {
+  // Les octets décodés sur place : un `fetch('data:…')` serait refusé par la CSP de la console, à raison.
+  await page.getByTestId('support-connexion-zone').evaluate((zone, b64) => {
+    const octets = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const presse = new DataTransfer();
+    presse.items.add(new File([octets], 'Capture d’écran.png', { type: 'image/png' }));
+    zone.dispatchEvent(new ClipboardEvent('paste', { clipboardData: presse, bubbles: true, cancelable: true }));
+  }, base64);
+}
+
+test('🔴 « Écrivez-nous » : le message part avec les captures réduites et ce que la page sait, et dit où la réponse arrivera (lot 4)', async ({ page }) => {
+  await ouvrirUneIssue(page);
+  const recus = await simulerSupportConnexion(page);
+  await page.getByTestId('ecrire-au-support').click();
+  const fenetre = page.getByTestId('support-connexion');
+  await expect(fenetre).toContainText('Réponse sous 4 h ouvrées');
+  // Rien à envoyer tant que rien n'est écrit.
+  await expect(page.getByTestId('support-connexion-envoyer')).toBeDisabled();
+
+  // Ce qui part avec le message se lit avant l'envoi, en clair : jamais les clés que l'équipe reçoit.
+  const joint = page.getByTestId('support-connexion-joint');
+  await joint.locator('summary').click();
+  await expect(joint.locator('li')).toHaveText([
+    'Vos réponses aux questions de cette page, et le chemin que vous avez ouvert.',
+    'Le dernier état de la connexion : une erreur affichée, par exemple.',
+    'La page, la langue, la taille de votre écran et votre navigateur.',
+    'Votre formule, l’état de votre numéro et l’historique de votre connexion sur 30 jours.',
+  ]);
+  await expect(joint).toContainText('Aucun mot de passe, aucun code de vérification.');
+  await expect(joint).not.toContainText('compte=non');
+
+  // Une capture collée, une choisie : deux vignettes. Le retrait en enlève une.
+  const grande = await pngDeTest(page, 3200, 1800);
+  await collerUneImage(page, grande);
+  await expect(page.getByTestId('support-connexion-capture')).toHaveCount(1);
+  const petite = Buffer.from(await pngDeTest(page, 400, 300), 'base64');
+  await page.getByTestId('support-connexion-fichier').setInputFiles({ name: 'ecran.png', mimeType: 'image/png', buffer: petite });
+  await expect(page.getByTestId('support-connexion-capture')).toHaveCount(2);
+  await page.getByTestId('support-connexion-retirer').first().click();
+  await expect(page.getByTestId('support-connexion-capture')).toHaveCount(1);
+  // Un fichier qui n'est pas une image est refusé, et le dit.
+  await page.getByTestId('support-connexion-fichier').setInputFiles({ name: 'faux.png', mimeType: 'image/png', buffer: Buffer.from('<html>pas une image</html>') });
+  await expect(page.getByTestId('support-connexion-erreur')).toContainText('n’est pas une image');
+  await expect(page.getByTestId('support-connexion-capture')).toHaveCount(1);
+  // Trois au plus : la quatrième est refusée, le bouton se ferme.
+  await collerUneImage(page, grande);
+  await collerUneImage(page, grande);
+  await expect(page.getByTestId('support-connexion-capture')).toHaveCount(3);
+  await expect(page.getByTestId('support-connexion-ajouter')).toBeDisabled();
+  await collerUneImage(page, grande);
+  await expect(page.getByTestId('support-connexion-erreur')).toHaveText('Trois captures au plus.');
+  await expect(page.getByTestId('support-connexion-capture')).toHaveCount(3);
+
+  await page.getByTestId('support-connexion-message').fill('  La fenêtre de Meta se ferme après le code.  ');
+  await page.getByTestId('support-connexion-envoyer').click();
+  await expect(page.getByTestId('support-connexion-envoye')).toHaveText('Message envoyé. Nous vous répondons sous 4 h ouvrées, à admin@e2e.test.');
+
+  expect(recus).toHaveLength(1);
+  const recu = recus[0]!;
+  expect(recu.message).toBe('La fenêtre de Meta se ferme après le code.');
+  expect(Object.keys(recu).sort()).toEqual(['captures', 'contexte', 'message']);
+  expect(recu.captures).toHaveLength(3);
+  // Chaque capture est un JPEG (ses premiers octets), sans nom ni type déclaré, et la grande a été ramenée à 1 600 px.
+  for (const c of recu.captures) {
+    expect(Object.keys(c)).toEqual(['donnees']);
+    expect(Buffer.from(c.donnees, 'base64').subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
+  }
+  const tailles = await page.evaluate(async (captures) => Promise.all(captures.map(async (c) => {
+    const octets = Uint8Array.from(atob(c.donnees), (x) => x.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([octets], { type: 'image/jpeg' }));
+    return `${image.width}x${image.height}`;
+  })), recu.captures);
+  expect(tailles).toEqual(['400x300', '1600x900', '1600x900']);
+  expect(recu.contexte).toMatchObject({
+    reponses: 'compte=non, application=non, deploiement=api, numero=non, sert=libre', cas: 'apporte (filière api)', page: '/connecter-whatsapp', langue: 'fr',
+  });
+  expect(recu.contexte.ecran).toMatch(/^\d+x\d+$/);
+  expect(recu.contexte.navigateur).toContain('Mozilla');
+  // La formule n'est pas déclarée par le navigateur : le serveur la lit.
+  expect(recu.contexte).not.toHaveProperty('formule');
+
+  await page.getByTestId('support-connexion-fermer').click();
+  await expect(fenetre).toHaveCount(0);
+  // Le parcours n'a pas bougé : l'issue est toujours ouverte.
+  await expect(page.getByTestId('choix-apporte-ouvert')).toBeVisible();
+});
+
+test('🔴 « Écrivez-nous » : un refus se dit sans perdre le message ni les captures, et le second essai part (lot 4)', async ({ page }) => {
+  await ouvrirUneIssue(page);
+  let refuse = true;
+  const recus: unknown[] = [];
+  await page.route('**/api/backend/tenants/*/support/connexion', (route) => {
+    recus.push(route.request().postDataJSON());
+    if (refuse) return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: 'envoi impossible pour le moment, réessayez plus tard' }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, reponseA: null }) });
+  });
+  await page.getByTestId('ecrire-au-support').click();
+  await collerUneImage(page, await pngDeTest(page, 800, 600));
+  await page.getByTestId('support-connexion-message').fill('Je ne reçois pas le code.');
+  await page.getByTestId('support-connexion-envoyer').click();
+  await expect(page.getByTestId('support-connexion-erreur')).toHaveText('Votre message n’est pas parti. Réessayez dans quelques minutes.');
+  await expect(page.getByTestId('support-connexion-message')).toHaveValue('Je ne reçois pas le code.');
+  await expect(page.getByTestId('support-connexion-capture')).toHaveCount(1);
+  // Un message écrit ne se perd pas d'un clic à côté de la fenêtre.
+  await page.mouse.click(5, 5);
+  await expect(page.getByTestId('support-connexion-message')).toHaveValue('Je ne reçois pas le code.');
+  refuse = false;
+  await page.getByTestId('support-connexion-envoyer').click();
+  // Sans adresse rendue par le serveur, la phrase reste vraie.
+  await expect(page.getByTestId('support-connexion-envoye')).toHaveText('Message envoyé. Nous vous répondons sous 4 h ouvrées, à l’adresse de votre compte.');
+  expect(recus).toHaveLength(2);
+});
+
+test('🔴 « Écrivez-nous » sur une API d’avant la route (404) : la page Support prend le relais, le message reste affiché (lot 4)', async ({ page }) => {
+  await ouvrirUneIssue(page);
+  await simulerSupportConnexion(page, { status: 404, body: { error: 'Not Found' } });
+  await page.getByTestId('ecrire-au-support').click();
+  await page.getByTestId('support-connexion-message').fill('Bloqué à l’étape du code.');
+  await page.getByTestId('support-connexion-envoyer').click();
+  const relais = page.getByTestId('support-connexion-ancienne');
+  await expect(relais).toContainText('Copiez votre message');
+  await expect(relais.getByRole('link', { name: 'la page Support' })).toHaveAttribute('href', '/support');
+  await expect(page.getByTestId('support-connexion-message')).toHaveValue('Bloqué à l’étape du code.');
+  await expect(page.getByTestId('support-connexion-envoye')).toHaveCount(0);
+});
+
+test('🔴 le lien « la page Support » de la bulle d’aide ouvre la fenêtre sans quitter la page, une fois une issue ouverte (lot 4)', async ({ page }) => {
+  await ouvrirUneIssue(page);
+  // L'aide en panne : le panneau propose le recours humain.
+  await page.route('**/api/backend/tenants/*/aide', (route) => route.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"x"}' }));
+  await page.getByTestId('aide-bouton').click();
+  await page.getByTestId('aide-question').fill('je suis bloqué');
+  await page.getByTestId('aide-envoyer').click();
+  await page.getByTestId('aide-recours').click();
+  await expect(page.getByTestId('support-connexion')).toBeVisible();
+  await expect(page).toHaveURL(/\/connecter-whatsapp/);
+});

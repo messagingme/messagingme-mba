@@ -3069,6 +3069,14 @@ scénario, comment importer des contacts.
   **5 envois par minute et par compte** ; au-delà, un message invite à réessayer plus tard.
   Domaine `messagingme.app` **vérifié** (hors mode test) : les emails partent réellement (support, invitations,
   réinitialisation de mot de passe).
+- ✅ **« Écrivez-nous » pendant la connexion du numéro** (2026-12-18). Sur la page « Connecter WhatsApp », une fois un
+  chemin ouvert (son numéro, le nôtre, l'application gardée), le lien « Besoin d'aide ? Écrivez-nous » ouvre une fenêtre
+  sans quitter la page : un message, et jusqu'à trois captures d'écran collées (Ctrl+V), glissées ou choisies, réduites
+  dans le navigateur avant de partir. Le message arrive à l'équipe avec les réponses données sur la page, le chemin
+  ouvert, le dernier état de la connexion, et, lus par nos serveurs, la formule, l'état du numéro et l'historique de la
+  connexion sur 30 jours ; « Ce que nous joignons » le montre avant l'envoi. Aucun mot de passe ni code de vérification
+  n'y figure. La réponse part vers l'adresse du compte, sous 4 h ouvrées. Sur cette page, le lien « la page Support » de
+  la bulle d'aide ouvre la même fenêtre. Par Claude, l'outil reste `contact_support`.
 
 ## Ce qu'il faut chez Meta (avant de connecter un numéro)
 
