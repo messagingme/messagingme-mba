@@ -1,6 +1,22 @@
 # todo.md : backlog
 
 
+## 🟡 Les inscriptions du 18 décembre : ce qui reste à décider (2026-12-18)
+
+Relevé sur quatre espaces Free bloqués à la connexion du numéro (j36tzy, gp25r4, axytq8, 356wn9).
+
+- **Le refus « déjà rattaché à un autre workspace »** (`src/account/connexion-numero.ts`) : un mot anglais dans une
+  console française, et il ne dit ni quel espace ni « connectez-vous avec l'autre adresse ». Ed Smart Home s'était
+  inscrit une deuxième fois avec une autre adresse ; la cause `rattache_ailleurs` permet désormais de reconnaître ce cas.
+- **Le téléphone convertit mal** : sur 7 jours, 2 espaces sur 8 inscrits au téléphone ont relié un numéro, contre 14 sur
+  22 à l'ordinateur (quelques espaces de test inclus). Çağla Dijital (iPhone) n'a même pas ouvert la fenêtre de Meta.
+  Dire dès la page, au téléphone, de finir sur un ordinateur, et proposer de s'envoyer le lien.
+- **Les ouvertures et les clics des e-mails produit ne remontent pas** : 0 sur 257 e-mails livrés en 30 jours
+  (`emails_produit_envois.ouvert_le`, `clique_le`). Vérifier que Resend suit les ouvertures et les clics et envoie
+  `email.opened` et `email.clicked` au webhook ; sans cela, l'effet des relances ne se mesure pas.
+- **La bienvenue arrive après la difficulté** : 4 à 25 minutes après l'inscription (balayage), alors que les quatre
+  clients ont buté sur le numéro dans les 2 à 15 premières minutes.
+
 ## 🟡 Les alertes Telegram en IPv4 avec nouvelles tentatives : ce que la relecture a laissé (2026-12-18, aucun rouge)
 
 - Une panne franche (DNS mort, connexion refusée) coûte trois essais rapprochés au lieu d'un, sans pause
@@ -129,8 +145,8 @@ de paiement.
   l'ajouter à la section « Garder son application WhatsApp Business » ou à la fiche de dépannage, relire la fiche et son
   empreinte, puis `vitrine:aide`, `vitrine:anglais`, `vitrine:portugais` et `aide:charger`. Avec la session des fiches
   de connexion (tunnel du numéro).
-- **Deux fermetures volontaires par la croix en 30 minutes déclenchent l'e-mail d'aide** : voulu (une fois par espace,
-  texte juste), à revoir si des clients s'en étonnent.
+- **Deux fermetures volontaires par la croix en 7 jours déclenchent l'e-mail d'aide** (`FENETRE_AIDE_CONNEXION_MS`,
+  depuis 473f6bad2, au lieu de 30 minutes) : voulu (une fois par espace, texte juste), à revoir si des clients s'en étonnent.
 
 ## 🟡 Le tunnel du numéro, lot 1 : ce que la relecture a laissé (2026-12-17, aucun rouge, à prendre avec le lot 2)
 

@@ -6,6 +6,21 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-18 : le refus après la fenêtre de Meta dit sa cause, et l'e-mail d'aide compte sur sept jours (`473f6bad2`)
+
+- **Le constat** (sondes en lecture seule dans `mba-worker`) : quatre inscriptions Free en 15 heures, toutes arrêtées à
+  la connexion du numéro. j36tzy (iPhone) n'a jamais ouvert la fenêtre de Meta ; gp25r4 (Android, coexistence) a eu
+  deux fenêtres sans retour à 1 h 30 d'écart, donc pas d'e-mail d'aide (il fallait deux en 30 minutes) ; axytq8 est
+  allé au bout chez Meta et notre serveur a rendu 409, sans que le journal dise lequel des cinq motifs ; 356wn9 a reçu
+  l'e-mail d'aide et relié son numéro une heure plus tard. Le 409 d'axytq8 : la même personne avait déjà relié ce
+  numéro à son espace x9d56t, créé le 10 décembre avec une autre adresse. axytq8, vide, a été supprimé par `/ops`.
+- **Ce qui part** : `numero.connexion_echouee` porte la cause du refus en liste fermée (`CAUSES_REFUS_CONNEXION`,
+  jamais le message) ; l'e-mail `aide_connexion` compte les fenêtres sans retour sur sept jours
+  (`FENETRE_AIDE_CONNEXION_MS`), toujours une fois par espace.
+- **Les preuves** : typecheck, lint et 108 tests verts ; avec l'ancien code remis, les trois tests concernés échouent
+  (la cause absente, le câblage sur la demi-heure). CI verte sur ses trois jobs ; déployé seul côté API (run
+  50290869831, sans migration), le worker sert `473f6bad2`.
+
 ## 2026-12-18 : les alertes Telegram ne se perdent plus au premier paquet perdu
 
 - **Le constat** (sondes en lecture seule dans `mba-worker`, 2026-12-17 au soir) : aucune alerte n'arrivait à Julien
