@@ -6367,7 +6367,7 @@ du 2026-10-27.
   jamais eu ni essai ni formule payée. Aucune carte, aucune page de Stripe : la formule est ouverte tout de suite, et la
   page Offre, comme Claude, dit la date de fin. **L'essai démarre à la connexion du numéro** (2026-12-18) : choisi avant,
   il attend, sans échéance ; l'étape 1 de « Connecter WhatsApp » et le bandeau disent « dès la connexion de votre
-  numéro », et « Changer de formule » rouvre les cartes sur la même page (Solo, Pro, ou retour en Free, qui l'efface).
+  numéro », et « Changer de formule » rouvre les cartes sur la même page (Solo, Pro, ou la formule Free, qui l'efface).
   Dans la minute qui suit la connexion du numéro, ses 7 ou 14 jours commencent ; dès lors « Changer de formule » mène à
   la page Offre. Un seul essai par espace, Solo ou Pro, une fois lancé. Payer la formule, pendant l'essai
   ou après, prélève tout de suite et met fin à l'essai. À la fin d'un essai sans paiement, l'espace revient en Free de

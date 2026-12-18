@@ -1,7 +1,7 @@
 ---
 description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: 607af5
+traduit_de: df37d2
 ---
 # Choose my plan
 

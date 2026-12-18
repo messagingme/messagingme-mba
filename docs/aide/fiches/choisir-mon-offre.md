@@ -2,7 +2,7 @@
 description: Free, Solo, Pro, Business ou Entreprise : ce que chaque offre de Messaging Me ouvre, ses limites, et comment changer d'offre ou gérer l'abonnement.
 ecran: offre
 source_section: Offres (menu « Paramètres » > Offre)
-source_empreinte: f5c528
+source_empreinte: b99350
 publique: oui
 rubrique: demarrer-console
 rang: 1
@@ -30,7 +30,7 @@ ce jour-là. L'essai gratuit n'est proposé qu'une fois par espace, pour la form
 
 **L'essai démarre à la connexion de votre numéro.** Choisi avant, il attend : ses jours ne comptent qu'à partir du moment
 où votre numéro WhatsApp est connecté. D'ici là, sur la page « Connecter WhatsApp », « Changer de formule » vous laisse
-passer de Solo à Pro, ou revenir en Free, sans rien consommer.
+passer de la formule Solo à la formule Pro, ou revenir à la formule Free, sans rien consommer.
 
 Sans essai à prendre, « Mensuel » ou « Annuel » ouvre la page sécurisée de Stripe, où un code promo se saisit, et votre
 espace passe en formule Pro dès que le paiement est confirmé, en général dans la minute. Si ces boutons n'apparaissent pas,
