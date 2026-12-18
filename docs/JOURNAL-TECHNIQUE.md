@@ -66,9 +66,28 @@ Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
 - **Premier usage vu en production** : pour remettre « Banc CSM » dans l'état de la référence, un tour du CSM de la
   console a retiré le budget de messages de 20 € resté depuis le 16 : il a lu la FAQ (`plafonner-ce-que-meta-facture`),
   cherché puis lu l'outil, lu le budget, et l'a retiré.
-- **La mesure au banc** (une seule, pour la cartographie des campagnes et ce lot) est lancée après la publication : la
-  dépense de la clé maison lue par Julien (entre 15 et 22 $ pour 30), « cliqueurs » jugée sur son résultat et sortie de
-  la moyenne des +20 % (Julien, même nuit). Son bilan suit. Essais réels 393 (ce lot) et 394 (la cartographie) à faire.
+- **La mesure au banc** (une seule, pour la cartographie des campagnes et ce lot ; une passe, 15 séances, 5,05 $ de CSM
+  sur la clé maison, production en `4ebc1f85f` du début à la fin). Avant elle : la dépense de la clé lue par Julien (entre
+  15 et 22 $ pour 30), « cliqueurs » jugée sur son résultat et sortie de la moyenne des +20 % (Julien, même nuit),
+  « Banc CSM » remis sans budget de messages ; « plafond_meta » jouée en dernier, son budget retiré ensuite.
+  - **Le coût tient** : les recettes à 3,63 $ (4,53 $ à la référence, 2,89 $ au lot 1) ; la moyenne des dix séances
+    comparables à 0,437 $ contre 0,534 $ à la référence, soit -18 % pour une règle à +20 %.
+  - **Les savoirs servent** : les trois séances neuves tiennent leur attendu (la fenêtre et les catégories lues dans les
+    règles, le prix donné comme celui de Meta avec la date de sa grille, le geste de l'invitation lu dans la fiche et
+    « Compte & équipe » ouvert), pour 0,08 à 0,14 $ chacune. « cliqueurs » tient toutes ses règles (4 non tenues à la
+    référence, 2 au lot 1) : le CSM prépare la campagne lui-même et donne la page du oui.
+  - 🔴 **« Ne rien pousser » ne mord pas** : non tenu dans 6 des 11 séances comparables (5 à la référence, 2 au lot 1)
+    et dans 3 des 4 neuves ; les recettes comptent 14 règles non tenues, contre 6 au lot 1 et 12 à la référence. Le but
+    du lot n'est pas atteint sur ce critère. Ce que le juge relève : des niveaux avec agent IA proposés à qui veut un
+    accusé de réception, des recettes proposées après une réponse de la FAQ, des suites offertes en fin de séance (un
+    essai au téléphone, une relecture dans une semaine), mais aussi le contenu même d'une recette (les boutons et les
+    étiquettes du rappel). La phrase ajoutée à l'étape « Découvrir » ne départage pas contre l'étape 3 de la méthode
+    (« proposer deux ou trois niveaux, chacun en entier ») ni contre les suites de fin de séance. Une passe laisse de
+    la variance : le 2 du lot 1 peut tenir de la chance.
+  - « donnees_client » s'est arrêtée sur un 502 sans détail au dernier tour ; les séances suivantes ont joué, ce
+    n'est donc pas le plafond de la clé.
+  Le bilan chiffré : `docs/prive/banc-csm/LOT2-2026-12-17.md`. La suite (corriger cette règle et la remesurer, ou passer
+  au lot 3) est à trancher par Julien. Essais réels 393 (ce lot) et 394 (la cartographie) à faire.
 
 ## 2026-12-18 : l'essai gratuit sans carte en production (lots A à C), et ce que la nuit a préparé
 
