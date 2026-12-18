@@ -2,7 +2,7 @@
 description: Créer un modèle de message WhatsApp et le faire approuver par Meta : le texte, les variables, la durée de validité, la langue, puis la soumission.
 ecran: templates
 source_section: Templates WhatsApp (menu Contenu)
-source_empreinte: 29f24f
+source_empreinte: ac3786
 publique: oui
 rubrique: parler-aux-clients
 rang: 3
@@ -15,9 +15,8 @@ Un modèle est un message que WhatsApp valide avant que vous ayez le droit de l'
 obligé pour écrire à quelqu'un qui ne vous a pas répondu récemment.
 
 **1. Composer le message.** Dans l'écran Templates (menu Contenu > WhatsApp), écrivez le corps du texte, puis ajoutez si besoin un en-tête
-(texte, image, vidéo ou document PDF), un pied de page et des boutons. Un en-tête Document peut envoyer à chaque contact
-son propre PDF (son devis, recopié de HubSpot) : voyez « Intégrer WhatsApp à HubSpot » ; un tel modèle ne part que
-depuis un scénario.
+(texte, image, vidéo ou document PDF), un pied de page et des boutons. Un en-tête Document peut aussi envoyer à chaque
+contact son propre PDF : voyez ci-dessous, et « Intégrer WhatsApp à HubSpot » pour un devis.
 
 Le fichier d'un en-tête image, vidéo ou document vient de votre ordinateur, ou de la médiathèque par « Choisir dans la
 médiathèque ». L'en-tête texte et le pied de page sont limités à soixante caractères et n'acceptent pas de variable. Sous
@@ -25,6 +24,13 @@ chaque champ limité, un compteur dit combien de caractères il vous reste : le 
 d'un bouton 25. Un corps trop long passe en rouge, et le modèle ne part pas tant qu'il dépasse. Vous pouvez
 aussi créer un carousel : un message d'introduction commun, puis de deux à dix cartes avec image (160
 caractères de texte chacune), chacune portant les mêmes boutons.
+
+**Un PDF propre à chaque destinataire** : un bon de réservation, une facture ou un devis, différent pour chacun.
+Créez le modèle avec un en-tête Document et un PDF d'exemple, puis marquez-le « un document par destinataire », par
+l'API (à sa création, ou plus tard) ou en le demandant à Claude. Chaque envoi porte alors le PDF de son destinataire,
+de 5 Mo au plus : votre site le donne par l'API, un destinataire par appel, ou Claude le reçoit par son adresse et le
+télécharge en préparant l'envoi, qui part au clic d'un administrateur. Le PDF d'exemple ne part plus jamais : un
+envoi sans document est refusé, depuis l'Inbox, une campagne ou un scénario.
 
 **2. Personnaliser avec des variables.** Notez une variable entre doubles accolades : elle est remplacée au
 départ par ce qu'il y a dans la fiche du contact.

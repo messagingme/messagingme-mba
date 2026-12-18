@@ -336,6 +336,27 @@ describe('inventaire : le PDF d’un destinataire de l’API passe par le télé
     expect(src).toMatch(/const recopieDocuments = \{\s*telecharger: telechargerDocumentProduction,/);
     expect(src).toMatch(/documents: \{[\s\S]{0,600}?recopie: recopieDocuments,\s*places: placesDeTelechargement,\s*\},/);
   });
+
+  /**
+   * LE MÊME PDF, DONNÉ À CLAUDE (`document_url` de `send_template_to_contact`, lot C du plan du 2026-12-18) : un chemin de
+   * plus où une adresse de client finit dans un `fetch`, à la préparation d'un oui. Il emprunte la MÊME recopie, et le
+   * câblage lui donne la MÊME recopie de production. 🔴 Et il TRANSMET les deux options du oui : une flèche à deux
+   * paramètres est assignable à un contrat qui en déclare trois, et le troisième serait avalé en silence (le code du PDF
+   * ne partirait pas, et un modèle marqué serait refusé au clic).
+   */
+  it('🔴 le oui d’un envoi de Claude ne lit l’adresse que par la recopie, sans aucun fetch à lui', () => {
+    const src = sansCommentairesNiImports('src/mise-en-ligne/envois.ts');
+    expect(src).toMatch(/recopierDocumentDonne\(deps\.individuels\.documents\.recopie, \{/);
+    expect(src).not.toMatch(/resolutionPublique|fetchPublic|(?<![\w.])fetch\(/);
+  });
+
+  it('🔴 le câblage du oui lui donne la recopie de production, et transmet ses deux options', () => {
+    const src = sansCommentairesNiImports('src/index.ts');
+    const bloc = src.slice(src.indexOf('individuels: {'), src.indexOf('individuels: {') + 900);
+    expect(bloc).toMatch(/jugerCible: \(tenant, corps, options\) => jugerCible\(depsEnvois, tenant, corps, options\),/);
+    expect(bloc).toMatch(/envoyer: \(tenant, corps, options\) => lancerEnvoiPublic\(depsEnvois, tenant, corps, undefined, async \(\) => true,\s*options\.documentRecopie === null \? \{\} : \{ documentRecopie: options\.documentRecopie \}\),/);
+    expect(bloc).toMatch(/documents: \{ recopie: recopieDocuments, places: placesDeTelechargement \},/);
+  });
 });
 
 /**

@@ -722,6 +722,10 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
   individuels: {
     jugerCible: neDevraitPasEtreAppelee('envois.individuels.jugerCible'),
     envoyer: neDevraitPasEtreAppelee('envois.individuels.envoyer'),
+    documents: {
+      recopie: { telecharger: neDevraitPasEtreAppelee('envois.individuels.telecharger'), deposer: neDevraitPasEtreAppelee('envois.individuels.deposer') },
+      places: { prendre: neDevraitPasEtreAppelee('envois.individuels.places') },
+    },
     contacts: { getById: neDevraitPasEtreAppelee('envois.individuels.getById'), findByPhone: neDevraitPasEtreAppelee('envois.individuels.findByPhone') },
     scenarios: { lireParApi: neDevraitPasEtreAppelee('envois.individuels.lireParApi') },
   },

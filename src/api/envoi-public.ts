@@ -207,7 +207,7 @@ export const NOM_DOCUMENT_API_MAX = 100;
  */
 export const schemaDocument = z.strictObject({
   url: z.string().trim().max(ADRESSE_DOCUMENT_API_MAX).regex(/^https:\/\/\S+$/, 'une adresse https:// est attendue, sans espace')
-    .describe('The https address of the PDF, final (no redirect is followed), 5 MB at most. It is downloaded during the call and never stored: a short-lived signed address is fine.'),
+    .describe('The https address of the PDF, final (no redirect is followed), 5 MB at most. It is downloaded during the call and never stored: a short-lived signed address is fine. A retry under the same idempotency key must send the same body, this address included: an address signed again is refused (422 idempotency_key_reused), so keep the first one for the retries of a call.'),
   filename: z.string().trim().min(1).max(NOM_DOCUMENT_API_MAX).optional()
     .describe('The name the recipient sees. Omitted: the last segment of the address.'),
 });
@@ -526,6 +526,31 @@ export interface OptionsEnvoiPublic {
    * ces fiches-là. JAMAIS lu du corps HTTP : un appelant de l'API publique ne marque pas une fiche supprimable.
    */
   neeDe?: NeeDe;
+  /**
+   * 🔴 INTERNE (le oui d'un envoi de Claude, `send_template_to_contact`, lot C du plan du 2026-12-18) : le code `doc_…`
+   * d'un PDF DÉJÀ recopié pour l'unique destinataire, à la préparation, quand son adresse signée était encore valable. Il
+   * tient lieu de `recipients[0].document` : une cible `template`, un seul destinataire, jamais avec un document dans le
+   * corps. JAMAIS lu du corps HTTP : un appelant de l'API publique ne désigne pas un document rangé par un autre, et le
+   * moteur ne dépose de toute façon qu'un document de CET espace et de CE numéro (`preparerDocumentDuContact`).
+   */
+  documentRecopie?: string;
+}
+
+/**
+ * Le document d'un envoi : celui du corps (`documentDemande`), ou un document déjà recopié hors du corps (`horsCorps`,
+ * le oui d'un envoi de Claude), soumis aux MÊMES règles : une cible `template` et un seul destinataire, et jamais les
+ * deux à la fois. `avecDocument` : la cible doit avoir un en-tête Document, et un modèle marqué peut partir.
+ */
+function documentDeLEnvoi(
+  cible: TypeDeCible, destinataires: readonly unknown[], horsCorps: boolean,
+): { document: DocumentDonne | null; avecDocument: boolean } | { message: string } {
+  const doc = documentDemande(cible, destinataires);
+  if ('message' in doc) return doc;
+  if (!horsCorps) return { document: doc.document, avecDocument: doc.document !== null };
+  if (doc.document !== null || cible !== 'template' || destinataires.length !== 1) {
+    return { message: 'le document recopié à la préparation ne vaut que pour un template, un seul destinataire, sans recipients.0.document' };
+  }
+  return { document: null, avecDocument: true };
 }
 
 /** La même enveloppe que `refuser` (`{ error, code }`), rendue au lieu d'être envoyée. */
@@ -544,14 +569,18 @@ export type CibleJugee =
  * celui que l'envoi rendrait. Le numéro, le Crédit WhatsApp, les modèles du mois et les destinataires, qui peuvent
  * changer d'ici au clic, restent jugés par l'envoi lui-même, qui reste la seule garde.
  */
-export async function jugerCible(deps: DepsEnvoiPublic, tenantId: string, brut: unknown): Promise<CibleJugee> {
+export async function jugerCible(
+  deps: DepsEnvoiPublic, tenantId: string, brut: unknown,
+  /** `documentHorsCorps` : le destinataire portera un document déjà recopié (`OptionsEnvoiPublic.documentRecopie`). */
+  options: { documentHorsCorps?: boolean } = {},
+): Promise<CibleJugee> {
   const lu = schemaCorps.safeParse(brut);
   if (!lu.success) return { ok: false, reponse: repondre(400, 'invalid_body', messageDeForme(lu.error, PRECISIONS)) };
   const params = validateParamMapping(lu.data.params ?? [], { accepterVariables: true });
   if (params === null) return { ok: false, reponse: repondre(400, 'invalid_body', 'params : positions 1..N contiguës et sources valides attendues') };
   const demandee = lireCible(lu.data, params);
   if ('message' in demandee) return { ok: false, reponse: repondre(400, 'invalid_body', demandee.message) };
-  const doc = documentDemande(demandee.kind, lu.data.recipients);
+  const doc = documentDeLEnvoi(demandee.kind, lu.data.recipients, options.documentHorsCorps === true);
   if ('message' in doc) return { ok: false, reponse: repondre(400, 'invalid_body', doc.message) };
   if ((demandee.kind === 'scenario' || demandee.kind === 'node') && !(await deps.offres.offreDe(tenantId)).droits.fonctions.has('scenarios')) {
     return { ok: false, reponse: { statut: STATUT_REFUS_OFFRE, corps: corpsRefusFonction('scenarios') } };
@@ -561,7 +590,7 @@ export async function jugerCible(deps: DepsEnvoiPublic, tenantId: string, brut: 
     const numero = await numeroDEnvoi(deps, tenantId, lu.data.phoneNumberId);
     if ('refus' in numero) return { ok: false, reponse: repondre(numero.refus.statut, numero.refus.code, numero.refus.message) };
   }
-  const cible = await resoudreCible(deps, tenantId, demandee, params, 'general', doc.document !== null);
+  const cible = await resoudreCible(deps, tenantId, demandee, params, 'general', doc.avecDocument);
   if ('refus' in cible) return { ok: false, reponse: repondre(cible.refus.statut, cible.refus.code, cible.refus.message) };
   return { ok: true, categorie: cible.category, label: cible.label, workflowId: cible.workflowId ?? null };
 }
@@ -607,7 +636,7 @@ export async function lancerEnvoiPublic(
   }
   // Le PDF propre à un destinataire : sa cible, son unique destinataire et sa forme, refusés ici aussi, avant le compteur
   // et la clé. Le modèle (en-tête Document, marque) et le fichier lui-même se jugent après la clé, qui est alors libérée.
-  const doc = documentDemande(demandee.kind, corps.recipients);
+  const doc = documentDeLEnvoi(demandee.kind, corps.recipients, options.documentRecopie !== undefined);
   if ('message' in doc) return repondre(400, 'invalid_body', doc.message);
   // Hors offre (lot 6, B2a) : un scénario ou un bloc ne démarre plus de parcours. Refusé avant le compteur et la clé,
   // comme les variables : sinon l'envoi serait accepté (202), puis chaque destinataire finirait « non démarré ».
@@ -668,7 +697,7 @@ export async function lancerEnvoiPublic(
     // fourni est ignoré (`numeroDEnvoi` rendrait sinon 409 `no_whatsapp_number` à un espace qui n'a que le RCS).
     const numero = demandee.kind === 'rcsMessage' ? { phoneNumberId: '' } : await numeroDEnvoi(deps, tenantId, corps.phoneNumberId);
     if ('refus' in numero) return await libererEtRefuser(numero.refus);
-    const cible = await resoudreCible(deps, tenantId, demandee, params, options.rayonDuScenario ?? 'general', doc.document !== null);
+    const cible = await resoudreCible(deps, tenantId, demandee, params, options.rayonDuScenario ?? 'general', doc.avecDocument);
     if ('refus' in cible) return await libererEtRefuser(cible.refus);
     // Le mapping de l'envoi : `params` fourni, ou les champs du bloc d'ouverture d'un scénario appelé sans.
     const mapping = cible.params ?? params;
@@ -788,6 +817,10 @@ export async function lancerEnvoiPublic(
         return await libererEtRefuser({ statut: 422, code: 'invalid_header_media', message: `recipients.0.document : ${copie.refus}` });
       }
       aEnvoyer = [{ ...premier, documentCode: copie.code }];
+    } else if (options.documentRecopie !== undefined && premier !== undefined) {
+      // Déjà recopié à la préparation (le oui d'un envoi de Claude) : seul son code voyage. Rangé sous un autre numéro ou
+      // un autre espace, le moteur ne le trouve pas, et le destinataire échoue avec sa raison, sans autre fichier.
+      aEnvoyer = [{ ...premier, documentCode: options.documentRecopie }];
     }
     report = {
       sendId: '',

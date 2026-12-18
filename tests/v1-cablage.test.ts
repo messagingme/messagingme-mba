@@ -94,7 +94,8 @@ describe('câblage de /v1/templates', () => {
     // Livraison B, au oui depuis B8 : le clic d'un envoi à une personne part par le MÊME cœur que `POST /v1/sends`, sur les
     // MÊMES dépendances, sans compteur (un envoi de la console), et la préparation juge sa cible par les mêmes pièces.
     expect(source).toMatch(/sends: depsEnvois,/);
-    expect(source).toMatch(/jugerCible: \(tenant, corps\) => jugerCible\(depsEnvois, tenant, corps\),\s*envoyer: \(tenant, corps\) => lancerEnvoiPublic\(depsEnvois, tenant, corps, undefined, async \(\) => true\),/);
+    // Le PDF d'un envoi de Claude (lot C du 2026-12-18) : les deux options du oui sont transmises (`tests/lib-adresse-privee.test.ts`).
+    expect(source).toMatch(/jugerCible: \(tenant, corps, options\) => jugerCible\(depsEnvois, tenant, corps, options\),\s*envoyer: \(tenant, corps, options\) => lancerEnvoiPublic\(depsEnvois, tenant, corps, undefined, async \(\) => true,\s*options\.documentRecopie === null \? \{\} : \{ documentRecopie: options\.documentRecopie \}\),/);
     expect(sansCommentaires('../src/mcp/outils.ts')).not.toMatch(/http\/v1-sends/);
     expect(source).toMatch(/telechargerEntete: telechargerEnteteProduction,\s*deposerEntete: enteteDeModele,\s*placesEntete: placesDeTelechargement,/);
     // La médiathèque de Claude (B10, livraison 7e-2) : le MÊME téléchargement gardé, et le MÊME câblage que l'écran Médias.

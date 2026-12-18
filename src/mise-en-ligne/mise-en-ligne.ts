@@ -260,7 +260,11 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'campagne': return { type: 'campagne', campagne: g.campagne };
     case 'suppression': return { type: 'suppression', contacts: g.contacts };
     case 'consentement_contacts': return { type: 'consentement_contacts', contacts: g.contacts, accord: g.accord };
-    case 'modele': return { type: 'modele', modele: g.modele, langue: g.langue, valeurs: g.valeurs, declarePar: g.declarePar, ...personneDe(g) };
+    // Le PDF de la personne, déjà recopié à la préparation : le clic l'envoie par son code, sans relire aucune adresse.
+    case 'modele': return {
+      type: 'modele', modele: g.modele, langue: g.langue, valeurs: g.valeurs, declarePar: g.declarePar, ...personneDe(g),
+      ...(g.document === undefined ? {} : { document: { code: g.document.code, nom: g.document.nom } }),
+    };
     case 'envoi_scenario': return { type: 'envoi_scenario', scenario: g.scenario, valeurs: g.valeurs, declarePar: g.declarePar, ...personneDe(g) };
     case 'poussee_optout': return { type: 'poussee_optout', requete: g.requete };
     case 'effacement_messages': return { type: 'effacement_messages', conversation: g.conversation };

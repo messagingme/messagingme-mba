@@ -3424,7 +3424,7 @@ export interface operations {
                         };
                         /** @description Template target with a DOCUMENT header only, and a single recipient per call: the PDF of this recipient, sent in place of the template’s file. */
                         document?: {
-                            /** @description The https address of the PDF, final (no redirect is followed), 5 MB at most. It is downloaded during the call and never stored: a short-lived signed address is fine. */
+                            /** @description The https address of the PDF, final (no redirect is followed), 5 MB at most. It is downloaded during the call and never stored: a short-lived signed address is fine. A retry under the same idempotency key must send the same body, this address included: an address signed again is refused (422 idempotency_key_reused), so keep the first one for the retries of a call. */
                             url: string;
                             /** @description The name the recipient sees. Omitted: the last segment of the address. */
                             filename?: string;

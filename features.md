@@ -1008,6 +1008,13 @@ En haut de l'onglet **Historique** d'une fiche contact, deux chiffres face à fa
   (HubSpot) »). Chaque contact reçoit alors son propre document, à son nom. Un tel modèle ne part que depuis un
   **scénario** : une campagne, l'Inbox et la carte HubSpot le refusent (son fichier d'exemple partirait à tous), et
   rien ne part à un contact dont la fiche n'a pas de document.
+- ✅ **En-tête Document : le PDF donné à chaque envoi, par l'API ou par Claude** (2026-12-18). Un modèle à en-tête
+  Document se marque « un document par destinataire » (par l'API, à sa création ou plus tard, ou en le demandant à
+  Claude) : son PDF d'exemple ne part plus jamais, et chaque envoi porte le PDF de SON destinataire (un bon de
+  réservation, une facture), 5 Mo au plus, recopié chez nous au moment de l'envoi et gardé 30 jours. Par l'API, un
+  destinataire par appel ; par Claude, qui télécharge le PDF en préparant l'envoi, celui-ci part au clic d'un
+  administrateur, le document nommé sur la page du clic. Un tel modèle part donc aussi **par l'API et par Claude** ;
+  l'Inbox, la carte HubSpot, une campagne et un scénario le refusent, et Claude refuse d'en préparer une campagne.
 - ✅ **Chaque champ limité dit ce qui lui reste** (2026-10-13) : « 45 caractères restants » sous le titre, le corps,
   le pied de page, le texte de chaque bouton et celui de chaque carte d'un carousel, aux limites de Meta (titre et
   pied 60, corps 1 024, bouton 25, carte 160). Un corps trop long passe en rouge (« 6 caractères de trop ») et

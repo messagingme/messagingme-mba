@@ -1,12 +1,15 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
-import { META_TEMPLATE_LANGUAGES } from '../../web/lib/partage/langues-modeles';
+import { META_TEMPLATE_LANGUAGES, isValidTemplateLanguage } from '../../web/lib/partage/langues-modeles';
 import { DUREE_PAR_DEFAUT, dureeAffichee } from '../../web/lib/partage/duree-validite';
 import type { AnnotationsMcp, DepsMcp, OutilMcp, PersonneMcp, ProprieteEntree } from './outils';
 import { RefusOutil, entierBorne, familleDuRefus, refusDuCoeur, refusDuPlafond, valeurOuRefus } from './saisie';
 import { journaliser } from '../lib/journal';
 import { messageDeForme } from '../api/forme';
 import { BORNES_DUREE, BORNES_MODELE, MOTIF_NOM_MODELE, schemaModeleMeta, versModeleConsole } from '../api/modele-meta';
-import { creerModeleDepuisMeta, estNomDeModele, refusDeMeta, statutsDuModele, type DepsCreationModele, type StatutLangue } from '../api/creer-modele';
+import { creerModeleDepuisMeta, estNomDeModele, marquerModele, refusDeMeta, statutsDuModele, type DepsCreationModele, type StatutLangue } from '../api/creer-modele';
+import { ADRESSE_DOCUMENT_API_MAX, NOM_DOCUMENT_API_MAX, schemaDocument } from '../api/envoi-public';
+import { PLAFOND_DOCUMENT_API } from '../documents/recopie';
+import { enteteParDestinataire } from '../documents/entete';
 import { modifierUnModele, supprimerUnModele, type RefusGestionModele } from '../templates/gestion';
 import { codeDuLienTrace } from '../links/rewrite';
 import type { TemplateSummary } from '../meta/templates';
@@ -197,6 +200,10 @@ async function ceQueCeFormatPerdrait(
  * et refuse d'y lever un STOP (`appliquerConsentement`) ; une personne qui a dit STOP est refusée dès la préparation.
  * Le plafond des opérations coûteuses se compte ici, à la préparation ; le clic ne compte ni lui ni le quota du jour de
  * l'API : c'est un envoi de la console.
+ * 🔴 LE PDF PROPRE À LA PERSONNE (`document_url`, `document_filename`, lot C du plan du 2026-12-18) : jugé ici sur sa forme
+ * (`schemaDocument`, celle de `recipients[0].document`), puis TÉLÉCHARGÉ à la préparation par le oui (`documentDeLaPersonne`,
+ * `src/mise-en-ligne/envois.ts`), une fois le modèle jugé : l'adresse est signée et courte, le clic d'un admin viendra
+ * trop tard pour la lire. Seul son code attend le clic.
  */
 export async function preparerEnvoiIndividuel(
   deps: DepsMcp, tenantId: string, args: Record<string, unknown>, personne: PersonneMcp | null,
@@ -214,10 +221,13 @@ export async function preparerEnvoiIndividuel(
   if (values.some((v) => !VALEUR_ACCEPTEE.test(v as string))) {
     throw new RefusOutil('values : ni retour à la ligne, ni tabulation, ni plus de quatre espaces de suite (Meta refuserait le message)', 'invalid_args');
   }
+  const document = documentDonne(args, cible.type === 'modele');
   await plafondCouteux(deps, tenantId);
   const destinataire: PersonneDEnvoi = phone !== undefined ? { telephone: phone } : { contact: contactId as string };
   const commun = { valeurs: values as string[], declarePar: qui.userId, ...destinataire };
-  const demande: DemandeAction = cible.type === 'modele' ? { ...cible, ...commun } : { ...cible, ...commun };
+  const demande: DemandeAction = cible.type === 'modele'
+    ? { ...cible, ...commun, ...(document === null ? {} : { document }) }
+    : { ...cible, ...commun };
   const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, qui, [demande]));
   return {
     recapitulatif: oui.recapitulatif,
@@ -226,6 +236,27 @@ export async function preparerEnvoiIndividuel(
       + `${oui.libelle} » dans la console, et le message part à ce clic, une seule fois. Après le clic, get_go_live avec `
       + 'go_live_id rend send_id (resultat.envoi de l’action).',
   };
+}
+
+/**
+ * Le PDF propre à la personne, lu sur `document_url` et `document_filename` par la forme de `recipients[0].document`
+ * (`schemaDocument`) : une adresse `https` sans espace, et un nom de 100 caractères au plus. `null` : aucun document. Un
+ * nom sans adresse, ou un document pour un scénario (qui lit le sien sur la fiche), est refusé, jamais ignoré.
+ */
+function documentDonne(args: Record<string, unknown>, modele: boolean): { url: string; nom?: string } | null {
+  const url = args.document_url;
+  const nom = args.document_filename;
+  if (url === undefined || url === null) {
+    if (nom !== undefined && nom !== null) throw new RefusOutil('document_filename : seulement avec document_url', 'invalid_args');
+    return null;
+  }
+  if (!modele) throw new RefusOutil('document_url : seulement pour un modèle à en-tête Document', 'invalid_args');
+  const lu = schemaDocument.safeParse({ url, ...(nom === undefined || nom === null ? {} : { filename: nom }) });
+  if (!lu.success) {
+    const champ = lu.error.issues[0]?.path[0] === 'filename' ? 'document_filename' : 'document_url';
+    throw new RefusOutil(`${champ} : ${messageDeForme(lu.error).replace(/^(url|filename) : /, '')}`, 'invalid_args');
+  }
+  return { url: lu.data.url, ...(lu.data.filename !== undefined ? { nom: lu.data.filename } : {}) };
 }
 
 const NOM = { type: 'string' as const, minLength: 1, maxLength: BORNES_MODELE.nom, pattern: '^[a-z0-9_]+$', description: 'The template name (lowercase letters, digits and _).' };
@@ -467,7 +498,11 @@ export const OUTILS_MODELES: OutilMcp[] = [
       + 'campaign or a scenario sends it, as the console Templates page sets it: { position, source }, the source being a '
       + 'contact field ({ type: "field", key }), a contact attribute ({ type: "attribute", key: "name", "phone"... }), the '
       + 'current date ({ type: "now" }) or a fixed text ({ type: "literal", value }); empty when nothing is set. Position 0 '
-      + 'is not a variable: it is the document of a Document header taken from a contact field. And each language gives '
+      + 'is not a variable: it is the document of a Document header, taken from a contact field ({ type: "field" }, sent by a '
+      + 'scenario), or given at each send ({ type: "variable", key: "document" }). per_recipient_document says whether the '
+      + 'language has one: true, its sample file is never sent, and each send needs the PDF of its recipient '
+      + '(send_template_to_contact with document_url, or a scenario for a contact field); '
+      + 'set_template_per_recipient_document sets or removes it. And each language gives '
       + 'message_send_ttl_seconds, its validity period in seconds as create_template and update_template take it, read '
       + 'from Meta\'s template list, the one of list_templates, as the console Templates editor shows it: without a period '
       + `at Meta, the default of the category, ${DUREE_PAR_DEFAUT.UTILITY} (30 days) for UTILITY or `
@@ -510,7 +545,10 @@ export const OUTILS_MODELES: OutilMcp[] = [
         const retard = liste !== null && listeEnRetard(resume, l);
         if (retard) enRetard = true;
         const inconnue = resume === undefined || retard;
-        return { ...l, ...(inconnue ? DUREE_INCONNUE : dureeRelue(resume)), contenu: inconnue ? null : contenuRelu(resume) };
+        return {
+          ...l, per_recipient_document: enteteParDestinataire(l.paramHints),
+          ...(inconnue ? DUREE_INCONNUE : dureeRelue(resume)), contenu: inconnue ? null : contenuRelu(resume),
+        };
       });
       // La liste dit autre chose que Meta à l'instant : elle s'oublie, et le prochain lecteur la relit (relecture de la 9g).
       if (enRetard) await oublierLaListe(deps, tenantId);
@@ -530,15 +568,27 @@ export const OUTILS_MODELES: OutilMcp[] = [
       + '[[one value per variable, 200 characters]]). FOOTER (60 characters, no variable). BUTTONS (10 at most, text of 25 '
       + 'characters): QUICK_REPLY, or URL (2 at most, https address without {{1}}, tracked by us). message_send_ttl_seconds: '
       + 'how long WhatsApp keeps trying to deliver a message of this template, by category (UTILITY: 30 to 43200 seconds, '
-      + 'or -1 for 30 days; MARKETING: 43200 to 2592000); omitted, Meta\'s default, 30 days. Returns the initial status '
-      + '(often pending), which get_template_status follows up. Counts toward the workspace\'s heavy operations.',
+      + 'or -1 for 30 days; MARKETING: 43200 to 2592000); omitted, Meta\'s default, 30 days. per_recipient_document (DOCUMENT '
+      + 'header only, outside template): true marks the template "one document per recipient", for a quote, a booking '
+      + 'form or an invoice of its own to each person: its sample file is then never sent, and each send needs the PDF of '
+      + 'its recipient (send_template_to_contact with document_url, or POST /v1/sends). Returns the initial status (often '
+      + 'pending), which get_template_status follows up, and per_recipient_document as recorded. Counts toward the '
+      + 'workspace\'s heavy operations.',
     // Monde ouvert : le modèle part chez Meta et y reste (le supprimer est un autre geste, depuis la console).
     // Destructrice pour la règle du répertoire de Claude (voir `AnnotationsMcp`).
     annotations: { title: 'Create a template', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     // Le format de Meta, annoncé (B10, livraison 9a) : `MODELE_ANNONCE`, tenu au schéma Zod qui le juge.
     entree: {
       type: 'object',
-      properties: { template: MODELE_ANNONCE },
+      properties: {
+        template: MODELE_ANNONCE,
+        // NOTRE marque (lot C du plan du 2026-12-18), hors de `template` : elle ne part jamais chez Meta.
+        per_recipient_document: {
+          type: 'boolean',
+          description: 'DOCUMENT header only. true: each send of this template carries the PDF of its recipient, and the '
+            + 'sample file given in example.header_url is never sent. Not sent to Meta. Omitted: false.',
+        },
+      },
       required: ['template'],
       additionalProperties: false,
     },
@@ -546,9 +596,15 @@ export const OUTILS_MODELES: OutilMcp[] = [
     async executer(deps: DepsMcp, tenantId, args, personne) {
       const lu = schemaModeleMeta.safeParse(args.template);
       if (!lu.success) throw new RefusOutil(`modèle invalide : ${messageDeForme(lu.error)}`, 'invalid_args');
+      const marque = args.per_recipient_document ?? false;
+      if (typeof marque !== 'boolean') throw new RefusOutil('per_recipient_document : true ou false', 'invalid_args');
+      // La règle de `POST /v1/templates` (`schemaCreationModeleV1`) : la marque n'a de sens que sur un en-tête Document.
+      if (marque && !lu.data.components.some((c) => c.type === 'HEADER' && c.format === 'DOCUMENT')) {
+        throw new RefusOutil('per_recipient_document : seulement sur un modèle à en-tête DOCUMENT', 'invalid_args');
+      }
       const c = await deps.couteux.consommer(tenantId);
       if (!c.accepte) throw refusDuPlafond(c.attenteMs);
-      const r = await creerModeleDepuisMeta(deps.modeles, tenantId, lu.data);
+      const r = await creerModeleDepuisMeta(deps.modeles, tenantId, lu.data, marque);
       if ('refus' in r) throw refusDuCoeur(r.refus);
       await oublierLaListe(deps, tenantId);
       journaliser('info', 'mcp_modele_cree', { tenantId, userId: personne?.userId ?? null, nom: r.modele.name, langue: r.modele.language });
@@ -577,7 +633,12 @@ export const OUTILS_MODELES: OutilMcp[] = [
       + 'the person agreed to receive their messages: the record becomes opted in (marketing included), with who declared '
       + 'it; consent is not a parameter. A person who sent STOP is refused. The person is designated by phone (with the '
       + 'country code: +33612345678) or contact_id; an unknown number creates its contact record at the click. values: one '
-      + 'value per variable {{1}}, {{2}}... of the body, in order. After the click, get_go_live with go_live_id returns '
+      + 'value per variable {{1}}, {{2}}... of the body, in order. A DOCUMENT header sends the template\'s own file, unless '
+      + 'document_url gives the PDF of this person (a quote, a booking form, an invoice), sent in its place under '
+      + 'document_filename: REQUIRED when the template is marked per_recipient_document (get_template_status), refused on a '
+      + `template without a Document header. The PDF (an https address, final, without redirect, ${PLAFOND_DOCUMENT_API / (1024 * 1024)} MB at most) is `
+      + 'downloaded NOW, while preparing, so a short-lived signed address is fine: only its copy waits for the click, and '
+      + 'the summary names it. After the click, get_go_live with go_live_id returns '
       + 'send_id. It does not take a conversation escalated to the team out of "To handle": once the person has answered, '
       + `control_conversation (hand_back) does. ${LOURDE}`,
     // Rien ne part avant le clic d'un admin ; chaque appel prépare un nouveau oui : pas idempotente, rien chez un tiers.
@@ -595,6 +656,16 @@ export const OUTILS_MODELES: OutilMcp[] = [
           items: { type: 'string', minLength: 1, maxLength: 1024, pattern: VALEUR_ACCEPTEE.source },
           description: 'One value per body variable, in order ({{1}} then {{2}}...), without line breaks, tabs or more '
             + 'than four spaces in a row (Meta refuses them). Empty if the body has none.',
+        },
+        // Le PDF propre à la personne (lot C du plan du 2026-12-18) : la forme de `recipients[0].document` (`schemaDocument`).
+        document_url: {
+          type: 'string', minLength: 9, maxLength: ADRESSE_DOCUMENT_API_MAX, pattern: '^https://\\S+$',
+          description: 'DOCUMENT header only: the https address of this person\'s PDF, final (no redirect is followed), '
+            + `${PLAFOND_DOCUMENT_API / (1024 * 1024)} MB at most, downloaded while preparing. Required when the template is marked per_recipient_document.`,
+        },
+        document_filename: {
+          type: 'string', minLength: 1, maxLength: NOM_DOCUMENT_API_MAX,
+          description: 'With document_url only: the name the person sees (".pdf" is added). Omitted: the last segment of the address.',
         },
       },
       required: ['name', 'language'],
@@ -670,6 +741,51 @@ export const OUTILS_MODELES: OutilMcp[] = [
       await oublierLaListe(deps, tenantId);
       journaliser('info', 'mcp_modele_modifie', { tenantId, userId: personne?.userId ?? null, nom: name, langue: language });
       return { name, language, status: 'pending' };
+    },
+  },
+  /*
+   * LA MARQUE « UN DOCUMENT PAR DESTINATAIRE » D'UN MODÈLE EXISTANT (lot C du plan du 2026-12-18) : la MÊME fonction que
+   * `PATCH /v1/templates/{name}` (`marquerModele`). Un outil à part : `update_template` renvoie le modèle chez Meta, qui le
+   * revalide, et refuse justement un en-tête Document ; la marque, elle, ne part pas chez Meta. Directe, comme la route :
+   * posée, elle ne fait que REFUSER (le fichier d'exemple ne part plus) ; retirée, le fichier du modèle repart, ce que la
+   * description dit.
+   */
+  {
+    ...ficheOutilMcp('set_template_per_recipient_document'),
+    fonction: null,
+    description:
+      'Sets or removes, on ONE language of an existing template with a DOCUMENT header, the mark "one document per '
+      + 'recipient": true, its sample file (a sample quote or booking form) is never sent again by any path, and each send '
+      + 'needs the PDF of its recipient (send_template_to_contact with document_url, or POST /v1/sends); the Inbox, a '
+      + 'campaign or a scenario refuse it. false: the template\'s own file is sent again, to everyone. Nothing is sent to '
+      + 'Meta and the template is not reviewed again; it is read at Meta, whatever its status. Refused on a template '
+      + 'without a Document header (removing it is always allowed), and on a template whose document comes from a contact '
+      + 'field, chosen in the console Templates page (that one is already per recipient, sent by a scenario). '
+      + 'get_template_status says per_recipient_document. ' + LOURDE,
+    // Rien chez un tiers ; poser deux fois la même marque ne change rien. Destructrice pour la règle du répertoire de Claude.
+    annotations: ecriture('Mark a template one document per recipient', true, false),
+    entree: {
+      type: 'object',
+      properties: {
+        name: NOM,
+        language: { type: 'string', enum: META_TEMPLATE_LANGUAGES.map((l) => l.code), description: 'The language to mark (fr, en_US...).' },
+        per_recipient_document: { type: 'boolean', description: 'true: one document per recipient. false: the template\'s own file again.' },
+      },
+      required: ['name', 'language', 'per_recipient_document'],
+      additionalProperties: false,
+    },
+    ecran: () => LISTES.modeles,
+    async executer(deps: DepsMcp, tenantId, args, personne) {
+      const name = typeof args.name === 'string' ? args.name : '';
+      const language = typeof args.language === 'string' ? args.language : '';
+      if (!estNomDeModele(name)) throw new RefusOutil('name : un nom de modèle, en lettres minuscules, chiffres et _', 'invalid_args');
+      if (!isValidTemplateLanguage(language)) throw new RefusOutil('language : une langue de la liste WhatsApp (fr, en_US, es…)', 'invalid_args');
+      if (typeof args.per_recipient_document !== 'boolean') throw new RefusOutil('per_recipient_document : true ou false', 'invalid_args');
+      await plafondCouteux(deps, tenantId);
+      const r = await marquerModele(deps.modeles, tenantId, name, { language, perRecipientDocument: args.per_recipient_document });
+      if ('refus' in r) throw refusDuCoeur(r.refus);
+      journaliser('info', 'mcp_modele_marque', { tenantId, userId: personne?.userId ?? null, nom: name, langue: language, marque: r.perRecipientDocument });
+      return { name: r.name, language: r.language, per_recipient_document: r.perRecipientDocument };
     },
   },
   {

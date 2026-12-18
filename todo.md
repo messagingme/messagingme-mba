@@ -24,28 +24,30 @@ Plan `docs/superpowers/plans/2026-12-18-bouton-apres-parcours.md`. En production
 - **Le graphe publié est lu deux fois** (le module, puis `lancer`) : une republication entre les deux ferait jouer une
   version que la garde du modèle n'a pas lue. Négligeable.
 
-## 🟡 Le PDF par destinataire de l'API : le lot C et ce que la relecture a laissé (2026-12-18, aucun rouge)
+## 🟡 Le PDF par destinataire : ce que les relectures ont laissé (2026-12-18, lots B et C, aucun rouge)
 
-Plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`. Lots A et B en production, essai réel passé.
+Plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`. Lots A, B et C en production.
 
-- **Lot C, ce que la fonction embarque** : `send_template_to_contact` (et `create_template`) gagnent le document et la
-  marque, avec leur description, le dictionnaire et la table de parité ; la fiche d'aide et ses traductions ;
-  `features.md` et l'empreinte de sa fiche ; `documentation.md` (le refus de l'API publique du plan du 2026-11-12 n'est
-  plus vrai) ; la FAQ du plugin et sa version.
-- **L'idempotence et une adresse re-signée** (`envoi-public.ts`, `empreinteCorps`) : un rejeu avec la même clé mais une
-  adresse de PDF renouvelée rend 422 `idempotency_key_reused`. Cas WordPress plausible : le dire dans la doc, ou sortir
-  `document.url` de l'empreinte.
+- **Le oui de Claude ne se dédoublonne plus avec un document** (`mise-en-ligne.ts`, `trouverProposee`) : l'empreinte porte
+  le code `doc_…`, neuf à chaque recopie, donc un `send_template_to_contact` rejoué fait un second bouton. Un envoi
+  double exige qu'un administrateur clique les deux. Sortir `document` de l'empreinte du dédoublonnage.
+- **Les copies d'un oui jamais cliqué** restent rangées sous le numéro jusqu'au balayage à 30 jours, comme pour l'API.
+- **`prepare_campaign`** répond « échec interne » si la liste de Meta est en panne pour un modèle marqué
+  (`outils-campagnes.ts`), au lieu de son refus.
+- **Au clic du oui**, un refus de l'envoi garde les mots de l'API (`recipients.0.document`) au lieu de `document_url`.
+- **`per_recipient_document`** de `get_template_status` vaut aussi `true` pour un document pris sur la fiche : le dire
+  dans la description de l'outil.
+- **Le nom du fichier** garde U+200B, U+FEFF, U+2028 et U+2029 (invisibles, sans usurpation d'extension).
 - **Le numéro du dépôt** (`wiring.ts`, `numeroDeLEspace`) : le PDF est déposé sur le numéro par défaut de l'espace ; un
   envoi avec un autre `phoneNumberId` échouerait chez Meta (rien d'autre ne part). Préexistant pour les en-têtes.
 - **Un échec passager du dépôt chez Meta** se lit « introuvable ou effacé (30 jours) » : le motif est faux, un renvoi passe.
 - **Le dédoublonnage** (`documents/store.pg.ts`) : le même PDF vers le même numéro garde le nom du premier dépôt ; le
-  `filename` du second est ignoré.
+  `filename` du second est ignoré, et le récapitulatif du oui de Claude peut montrer un autre nom.
 - **Une marque restée sur un modèle sans en-tête Document** le fait refuser partout, alors que le catalogue dit
   `perRecipientDocument: false`. `PATCH ... false` répare.
-- **Le nom du fichier** ne retire pas les caractères de sens d'écriture (U+202E) : usurpation d'extension possible.
 - **Tests** : les faux `indices.get` et `enteteDocument` de l'API ignorent nom et langue ; la marque d'une autre langue
-  n'y est pas testée. `prepare_campaign` crée encore une campagne d'un modèle marqué, refusée ensuite par le worker, et
-  `hubspot-workflow.ts` accepte un scénario dont le modèle d'ouverture est marqué par l'API, refusé ensuite par le bloc.
+  n'y est pas testée. `tests/integration/mises-en-ligne.integration.test.ts` ne vérifie pas que `document` s'efface à
+  la fermeture du oui. La route `/hubspot/workflow/scenario` ne vérifie pas le document au lancement (le bloc refuse).
 
 ## 🟡 Les inscriptions du 18 décembre : ce qui reste à décider (2026-12-18)
 

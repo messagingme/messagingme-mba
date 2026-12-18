@@ -1427,7 +1427,15 @@ la route de la console accepte. Le câblage passe au oui les MÊMES objets que l
   retrouve le rapport de l'envoi fait, et une clé encore « en cours » est une panne (le oui reste à reprendre), pas un
   refus. 🔴 La clé vit 24 heures : au-delà de `DELAI_DE_REPRISE_INDIVIDUELLE_MS` (23 heures) après le clic, une
   reprise est refusée (`trop_tard`), elle pourrait envoyer une seconde fois ;
-- 🔴 le numéro, les valeurs et le numéro masqué montré ne vivent dans le oui que le temps du clic : `terminer` les
+- 🔴 le PDF propre à la personne d'un modèle (`document_url` de `send_template_to_contact`) se TÉLÉCHARGE À LA
+  PRÉPARATION, jamais au clic : son adresse est signée et courte. `documentDeLaPersonne` le recopie après le jugement
+  de la cible (`jugerCible` avec `documentHorsCorps` : un en-tête Document exigé, un modèle marqué accepté), par la MÊME
+  recopie que `POST /v1/sends` (`recopierDocumentDonne`, 5 Mo, sous une place de téléchargement), rangée sous le
+  numéro que l'envoi visera (`waIdOfTarget` du numéro donné, ou de celui de la fiche, sinon son BSUID). Le oui ne garde
+  que `document: { code, nom }`, que le récapitulatif nomme ; le clic l'envoie par l'option interne
+  `documentRecopie` de `lancerEnvoiPublic` (les règles de `recipients[0].document` : un template, un destinataire),
+  sans relire d'adresse. 🔴 Le câblage transmet les deux options (`tests/lib-adresse-privee.test.ts`) ;
+- 🔴 le numéro, les valeurs, le numéro masqué montré et le document ne vivent dans le oui que le temps du clic : `terminer` les
   efface (avec le récapitulatif et l'empreinte) dans la requête qui ferme le oui, et le balayage horaire du worker
   (`expurgerEchues`, tâche `mises-en-ligne-expurgees`) quand le bouton a expiré ou que le clic est trop ancien pour
   reprendre. Une campagne et une suppression ne gardent aucune donnée de contact : des identifiants, et pour une
@@ -5422,12 +5430,23 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   5, de 40 caractères, `schemaDebutsDocument`), transmis tels quels au connecteur, qui retient la pièce jointe dont le
   nom commence par l'un d'eux, et relus à la lecture (`champLibelle`). ⚠️ Tant que l'écran Intégrations ne les gère pas,
   un enregistrement depuis la console les efface (la liste entière est remplacée).
+- **L'en-tête DOCUMENT propre à chaque destinataire** (`src/documents/entete.ts`) : deux sources à la POSITION 0 des
+  sources du modèle, le champ de la fiche (ci-dessous) et la marque de l'API (`{ type: 'variable', key: 'document' }`,
+  `perRecipientDocument` de `POST /v1/templates` et `PATCH /v1/templates/{name}`, `create_template` et
+  `set_template_per_recipient_document` pour Claude, par `marquerDocumentParDestinataire`). Marqué, le modèle part avec
+  le PDF de son destinataire, jamais son fichier d'exemple : `POST /v1/sends` l'exige dans `recipients[0].document` (un
+  destinataire par appel, recopié pendant l'appel par `recopierDocumentDonne`, seul le code voyage dans
+  `campaign_recipients.document_code`), `send_template_to_contact` dans `document_url` (recopié à la préparation du
+  oui, ci-dessus) ; le moteur dépose CE document (`preparerDocumentDuContact`). Tout chemin qui n'a pas de document à
+  donner pose la question `enteteParDestinataire` et refuse : l'Inbox et la carte HubSpot (`header_from_contact`), la
+  campagne directe (`getTemplateHeaderMedia`), le bloc de scénario pour la marque de l'API, et, dès la préparation,
+  `prepare_campaign` (en-tête DOCUMENT hors carrousel) et l'action transaction d'un workflow HubSpot (`valeur_invalide`).
 - **L'en-tête DOCUMENT qui vient de la fiche** (lot B2, `src/documents/entete.ts`) : un modèle à en-tête Document peut
   dire que son document est celui d'un champ de la fiche (`enteteDepuisChamp` à la création ou à la modification d'un
   modèle, refusé ailleurs qu'un en-tête Document). La règle vit dans `template_param_hints` à la POSITION 0 (`POSITION_ENTETE`),
   qu'aucune résolution de variable ne voit (`resolveHintParams` parcourt 1..n, `parseParamHints` la refuse) ; un
   enregistrement des seules variables la GARDE (`sourcesAEnregistrer`), un modèle qui perd son en-tête Document la perd.
-  🔴 SEUL UN SCÉNARIO l'envoie (`enteteDeLaFiche`, `src/workflow/envois-bloc.ts`, les deux branches du bloc modèle) : le
+  🔴 Pour CETTE source, seul un scénario l'envoie (`enteteDeLaFiche`, `src/workflow/envois-bloc.ts`, les deux branches du bloc modèle) : le
   code lu sur la fiche, le document de CET espace et de CE numéro (`PgDocumentsContact.lire`), déposé chez Meta et envoyé
   par identifiant avec son nom (`headerFilename`) ; fiche sans document ou document effacé : le bloc refuse en le nommant.
   Partout ailleurs le modèle partirait avec son fichier d'exemple (un devis témoin), donc : la campagne directe est

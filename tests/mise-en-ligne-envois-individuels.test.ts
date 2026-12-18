@@ -47,10 +47,32 @@ function monterIndividuels(o: { offre?: Offre } = {}) {
     /** Un refus de l'envoi au clic. */
     refus: null as ReponseEnvoi | null,
   };
+  /** Le PDF de la personne (lot C) : l'option de chaque jugement, celle de chaque envoi, et les recopies faites. */
+  const doc = {
+    horsCorps: [] as boolean[],
+    recopiesEnvoyees: [] as Array<string | null>,
+    recopies: [] as Array<{ url: string; plafond?: number; tenantId?: string; waId?: string; nom?: string }>,
+    refus: null as string | null,
+    places: true,
+    rendues: 0,
+    /** Le modèle a un en-tête Document ; marqué, il exige le document. */
+    entete: false,
+    marque: false,
+  };
   const individuels: DepsEnvoisAuOui['individuels'] = {
-    jugerCible: async (_t, corps) => {
+    jugerCible: async (_t, corps, options) => {
       jugements.push(corps as Record<string, unknown>);
+      doc.horsCorps.push(options.documentHorsCorps);
       if (refusCible.valeur) return { ok: false, reponse: refusCible.valeur };
+      // La règle de `resoudreCible` sur l'en-tête Document, avec ses phrases.
+      if ((corps as { target: { template?: unknown } }).target.template !== undefined) {
+        if (options.documentHorsCorps && !doc.entete) {
+          return { ok: false, reponse: { statut: 422, corps: { error: 'le template commande_prete n’a pas d’en-tête Document : recipients.0.document n’a nulle part où aller', code: 'unsendable_target' } } };
+        }
+        if (!options.documentHorsCorps && doc.marque) {
+          return { ok: false, reponse: { statut: 422, corps: { error: 'le template commande_prete envoie un document propre à chaque destinataire : donnez-le dans recipients.0.document (un seul destinataire par appel)', code: 'unsendable_target' } } };
+        }
+      }
       const cible = (corps as { target: { scenario?: string; template?: { name: string } } }).target;
       if (cible.scenario !== undefined) {
         if (cible.scenario !== 'scn_relance' && cible.scenario !== 'Relance') {
@@ -60,7 +82,8 @@ function monterIndividuels(o: { offre?: Offre } = {}) {
       }
       return { ok: true, categorie: categorie.valeur, label: cible.template!.name, workflowId: null };
     },
-    envoyer: async (_t, corps) => {
+    envoyer: async (_t, corps, options) => {
+      doc.recopiesEnvoyees.push(options.documentRecopie);
       if (cycle.panneAvant) { cycle.panneAvant = false; throw new Error('coupure avant l’envoi'); }
       const lu = schemaCorps.safeParse(corps);
       if (!lu.success) return { statut: 400, corps: { error: 'corps invalide', code: 'invalid_body' } };
@@ -83,6 +106,16 @@ function monterIndividuels(o: { offre?: Offre } = {}) {
       if (cycle.panneApres) { cycle.panneApres = false; throw new Error('coupure après l’envoi'); }
       return { statut: 201, corps: rapport };
     },
+    documents: {
+      recopie: {
+        telecharger: async (url, plafond) => {
+          doc.recopies.push({ url, ...(plafond !== undefined ? { plafond } : {}) });
+          return doc.refus ? { refus: doc.refus } : { octets: Buffer.from('%PDF-1.7'), mime: 'application/pdf' };
+        },
+        deposer: async (e) => { Object.assign(doc.recopies[doc.recopies.length - 1]!, { tenantId: e.tenantId, waId: e.waId, nom: e.nom }); return 'doc_bon_4812'; },
+      },
+      places: { prendre: () => (doc.places ? () => { doc.rendues += 1; } : null) },
+    },
     contacts: {
       getById: async (t, id) => (t === T ? fiches.get(id) ?? null : null),
       findByPhone: async (t, tel) => (t === T ? [...fiches.values()].find((f) => f.phoneE164 === tel) ?? null : null),
@@ -94,7 +127,7 @@ function monterIndividuels(o: { offre?: Offre } = {}) {
     },
   };
   const m = monter({ envois: { ...envoisAuOuiInertes, individuels }, ...(o.offre ? { offre: o.offre } : {}) });
-  return { ...m, fiches, categorie, refusCible, jugements, partis, cycle, cles };
+  return { ...m, fiches, categorie, refusCible, jugements, partis, cycle, cles, doc };
 }
 
 const MODELE: DemandeAction = { type: 'modele', modele: 'commande_prete', langue: 'fr', valeurs: ['Claire', '8412'], declarePar: CSM.userId, telephone: NUMERO };
@@ -320,5 +353,104 @@ describe('le oui d’un scénario envoyé à une personne (CSM, B8, livraison 2)
     m.offre.valeur = 'base';
     expect(await accepter(m.deps, T, id, ADMIN)).toMatchObject({ ok: false, statut: 409, details: { code: 'impossible' } });
     expect(m.partis).toEqual([]);
+  });
+});
+
+/**
+ * 🔴 LE PDF PROPRE À LA PERSONNE D'UN MODÈLE ENVOYÉ PAR CLAUDE (lot C du plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`).
+ * Son adresse est signée et courte : elle est lue à la PRÉPARATION, une fois le modèle jugé, et le oui ne garde que le
+ * code de la copie ; le clic l'envoie par ce code (`documentRecopie`), sans jamais relire une adresse.
+ */
+describe('le PDF de la personne, recopié à la préparation, envoyé par son code au clic', () => {
+  const URL_SIGNEE = 'https://bucket.exemple.fr/bons/4812.pdf?X-Amz-Signature=SECRET';
+  const AVEC_DOC = { ...MODELE, document: { url: URL_SIGNEE, nom: 'Bon de réservation 4812' } } as DemandeAction;
+
+  it('🔴 recopié une fois à la préparation, sous le numéro visé et la borne de 5 Mo ; le oui ne garde que le code et le nom, jamais l’adresse', async () => {
+    const m = monterIndividuels();
+    m.doc.entete = true;
+    const id = await propose(m, AVEC_DOC);
+    expect(m.doc.recopies).toEqual([{ url: URL_SIGNEE, plafond: 5 * 1024 * 1024, tenantId: T, waId: '33612345678', nom: 'Bon de réservation 4812.pdf' }]);
+    expect(m.doc.rendues).toBe(1);
+    // Le modèle est jugé AVANT le téléchargement, avec le document hors du corps.
+    expect(m.doc.horsCorps).toEqual([true]);
+    const l = await m.store.lire(T, id);
+    expect(l!.actions[0]).toMatchObject({ type: 'modele', document: { code: 'doc_bon_4812', nom: 'Bon de réservation 4812.pdf' } });
+    expect(JSON.stringify(l)).not.toContain('bucket.exemple.fr');
+    expect(JSON.stringify(l)).not.toContain('SECRET');
+    // L'admin qui clique sait quel document part.
+    expect(l!.recapitulatif.join(' ')).toContain('avec le document « Bon de réservation 4812.pdf » en en-tête');
+    expect(m.partis).toEqual([]);
+  });
+
+  it('🔴 le clic envoie par le code, sans rien relire ; le oui fermé ne garde plus le document', async () => {
+    const m = monterIndividuels();
+    m.doc.entete = true;
+    const id = await propose(m, AVEC_DOC);
+    const v = await accepter(m.deps, T, id, ADMIN);
+    expect(v.ok && v.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'envoye' } }] });
+    expect(m.doc.recopiesEnvoyees).toEqual(['doc_bon_4812']);
+    // Aucun second téléchargement au clic : l'adresse a pu expirer depuis.
+    expect(m.doc.recopies).toHaveLength(1);
+    // Le clic rejuge la cible, toujours avec le document hors du corps (un modèle marqué passe).
+    expect(m.doc.horsCorps).toEqual([true, true]);
+    // Le corps envoyé reste celui de POST /v1/sends, sans document : le code voyage à part.
+    expect(JSON.stringify(m.partis[0])).not.toContain('document');
+    const l = await m.store.lire(T, id);
+    expect(l!.actions[0]).not.toHaveProperty('document');
+  });
+
+  it('sans document : rien n’est téléchargé, et l’envoi ne porte aucun code', async () => {
+    const m = monterIndividuels();
+    const id = await propose(m);
+    await accepter(m.deps, T, id, ADMIN);
+    expect(m.doc.recopies).toEqual([]);
+    expect(m.doc.horsCorps).toEqual([false, false]);
+    expect(m.doc.recopiesEnvoyees).toEqual([null]);
+  });
+
+  it('🔴 un modèle marqué sans document, ou un document sur un modèle sans en-tête Document : refusés dès la préparation, avec les mots de Claude', async () => {
+    const m = monterIndividuels();
+    m.doc.entete = true;
+    m.doc.marque = true;
+    const sans = await proposer(m.deps, T, CSM, [MODELE]);
+    expect(sans).toMatchObject({ ok: false, statut: 422, details: { code: 'unsendable_target' } });
+    expect(!sans.ok && sans.erreur).toContain('donnez-le dans document_url');
+    const m2 = monterIndividuels();
+    const sansEntete = await proposer(m2.deps, T, CSM, [AVEC_DOC]);
+    expect(sansEntete).toMatchObject({ ok: false, statut: 422, details: { code: 'unsendable_target' } });
+    expect(!sansEntete.ok && sansEntete.erreur).toContain('document_url n’a nulle part où aller');
+    // Jugé AVANT : rien n'a été téléchargé.
+    expect(m2.doc.recopies).toEqual([]);
+  });
+
+  it('🔴 un PDF refusé (pas un PDF, trop lourd, adresse interne) : refusé avec son motif, aucun bouton', async () => {
+    const m = monterIndividuels();
+    m.doc.entete = true;
+    m.doc.refus = 'fichier trop lourd : 5 Mo au plus pour cet en-tête';
+    const r = await proposer(m.deps, T, CSM, [AVEC_DOC]);
+    expect(r).toMatchObject({ ok: false, statut: 422, erreur: 'document_url : fichier trop lourd : 5 Mo au plus pour cet en-tête', details: { code: 'invalid_header_media' } });
+    expect(m.doc.rendues).toBe(1);
+  });
+
+  it('toutes les places de téléchargement prises : un refus passager, rien n’est téléchargé', async () => {
+    const m = monterIndividuels();
+    m.doc.entete = true;
+    m.doc.places = false;
+    expect(await proposer(m.deps, T, CSM, [AVEC_DOC])).toMatchObject({ ok: false, statut: 503, details: { code: 'rate_limited' } });
+    expect(m.doc.recopies).toEqual([]);
+  });
+
+  it('🔴 par sa fiche : rangé sous le numéro de la fiche, sinon son BSUID, celui que l’envoi visera', async () => {
+    const { telephone: _t, ...sansNumero } = AVEC_DOC as DemandeAction & { telephone: string };
+    const m = monterIndividuels();
+    m.doc.entete = true;
+    m.fiches.set(FICHE, contact());
+    await propose(m, { ...sansNumero, contact: FICHE } as DemandeAction);
+    expect(m.doc.recopies[0]?.waId).toBe('33698765432');
+    const m2 = monterIndividuels();
+    m2.doc.entete = true;
+    m2.fiches.set(FICHE, contact({ phoneE164: null, bsuid: 'FR.12345' }));
+    await propose(m2, { ...sansNumero, contact: FICHE } as DemandeAction);
+    expect(m2.doc.recopies[0]?.waId).toBe('FR.12345');
   });
 });

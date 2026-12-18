@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { Pool } from 'pg';
-import { PLAFOND_DOCUMENT_API, nomDuDocument, recopierDocumentDonne, recopierDocumentRecu, type DepsRecopie } from '../src/documents/recopie';
+import { PLAFOND_DOCUMENT_API, nomDuDocument, nomDuDocumentDonne, recopierDocumentDonne, recopierDocumentRecu, type DepsRecopie } from '../src/documents/recopie';
 import { PLAFONDS_ENTETE, telechargerEntete, type DepsTelechargement } from '../src/api/entete-par-url';
 import { PgDocumentsContact } from '../src/documents/store.pg';
 import { schemaChampsGroupes } from '../src/hubspot-workflow/champs';
@@ -32,6 +32,34 @@ describe('nomDuDocument', () => {
     expect(nomDuDocument('https://exemple.fr/')).toBe('document.pdf');
     expect(nomDuDocument('pas une adresse')).toBe('document.pdf');
     expect(nomDuDocument('https://exemple.fr/a%2Fb%3A%22c.PDF')).toBe('abc.PDF');
+  });
+});
+
+/**
+ * 🔴 LES MARQUES DE SENS D'ÉCRITURE (relecture du lot B du 2026-12-18) : U+202E retourne l'affichage de ce qui le suit, et
+ * « facture‹U+202E›fdp.exe » se lisait « factureexe.pdf » chez le destinataire. Le nom donné par l'appelant et celui de
+ * l'adresse les perdent toutes, les onze, et rien d'autre ne change.
+ */
+describe('nomDuDocumentDonne : aucune marque de sens d’écriture', () => {
+  const MARQUES = ['\u200e', '\u200f', '\u202a', '\u202b', '\u202c', '\u202d', '\u202e', '\u2066', '\u2067', '\u2068', '\u2069'];
+
+  it('🔴 le nom donné les perd toutes, une par une', () => {
+    for (const m of MARQUES) {
+      expect(nomDuDocumentDonne(URL_SIGNEE, `facture${m}fdp.exe`), `U+${m.codePointAt(0)?.toString(16)}`).toBe('facturefdp.exe.pdf');
+    }
+    expect(nomDuDocumentDonne(URL_SIGNEE, MARQUES.join(''))).toBe('Madame CORNU SOPHIE-MUTAC.pdf');
+  });
+
+  it('🔴 le nom lu dans l’adresse aussi, et un nom propre reste tel quel', () => {
+    expect(nomDuDocumentDonne('https://exemple.fr/devis%E2%80%AEfdp.exe')).toBe('devisfdp.exe.pdf');
+    expect(nomDuDocumentDonne(URL_SIGNEE, 'Bon de réservation 4812')).toBe('Bon de réservation 4812.pdf');
+    expect(nomDuDocumentDonne(URL_SIGNEE)).toBe('Madame CORNU SOPHIE-MUTAC.pdf');
+  });
+
+  it('🔴 la recopie range le nom nettoyé', async () => {
+    const { d, appels } = deps();
+    await recopierDocumentDonne(d, { tenantId: 't1', waId: '336', url: URL_SIGNEE, nom: 'bon\u202efdp.exe' });
+    expect(appels.filter((a) => a.startsWith('deposer:'))).toEqual(['deposer:t1/336/bonfdp.exe.pdf']);
   });
 });
 

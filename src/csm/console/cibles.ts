@@ -247,6 +247,8 @@ export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
   'start_pro_now', 'take_credit_line', 'test_email_account', 'transcribe_message', 'update_ad_draft',
   'update_connector_call', 'update_conversation', 'update_email_template', 'update_group', 'update_inbox_settings',
   'update_knowledge', 'update_mcp_tool', 'update_rcs_message', 'update_scenario_report', 'update_template',
+  // La marque « un document par destinataire » (lot C du plan du 2026-12-18) : l'écran Modèles ne la montre pas.
+  'set_template_per_recipient_document',
   'update_whatsapp_form', 'update_widget',
 ]);
 

@@ -653,6 +653,25 @@ describe('l’action « Lancer un scénario (transaction) »', () => {
     await avec.server.close();
   });
 
+  it('🔴 un modèle d’ouverture marqué « un document par destinataire » par l’API : refusé tout de suite (valeur_invalide), rien ne part (lot C du 2026-12-18)', async () => {
+    // La marque de l'API (`perRecipientDocument`) : son document vient d'un appel de l'API, aucun champ de la fiche ne le
+    // donne, et le bloc du scénario le refuserait ensuite, après la clé et la campagne.
+    const MARQUE = { position: 0, source: { type: 'variable' as const, key: 'document' } };
+    const declarees = ['hs_contact_firstname', 'hs_calc_conseiller', 'hs_calc_document'];
+    const URL_SIGNEE = 'https://f.hubspotusercontent-eu1.net/hubfs/1/Devis.pdf?Signature=SECRET';
+    const corps = { ...LANCEMENT, champs: { ...LANCEMENT.champs, calcules: { ...LANCEMENT.champs.calcules, document: URL_SIGNEE } } };
+    const marque = appT({
+      fiche: null, sources: { suivi_devis: [...SOURCES.suivi_devis, MARQUE] }, declarees,
+      documents: { telecharger: async () => ({ octets: Buffer.from('%PDF-1.7'), mime: 'application/pdf' }), deposer: async () => 'doc_copie' },
+    });
+    // Même avec un document dans les champs reçus : la fiche n'est pas la source de ce modèle.
+    for (const c of [LANCEMENT, corps]) {
+      expect((await marque.server.inject(appel('transaction', c))).json()).toEqual({ issue: 'valeur_invalide' });
+    }
+    expect(marque.envois).toEqual([]);
+    await marque.server.close();
+  });
+
   it('🔴 l’ancienne forme `{ prenom, conseiller, lienAgenda }` est refusée (retirée le 2026-11-03), rien ne part', async () => {
     const { server, envois } = appT({ fiche: null, sources: SOURCES });
     for (const champs of [{ prenom: 'Claire', conseiller: 'Cédric Weiss', lienAgenda: LIEN }, {}]) {

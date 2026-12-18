@@ -1,7 +1,7 @@
 ---
 description: Create a WhatsApp message template and get it approved by Meta: the text, the variables, the validity period, the language, then submission.
 slug: get-a-template-approved
-traduit_de: c22096
+traduit_de: a6f6cb
 ---
 # Create a template and get it approved
 
@@ -9,8 +9,8 @@ A template is a message WhatsApp validates before you are allowed to send it. It
 someone who has not replied to you recently.
 
 **1. Write the message.** On the Templates screen (Content > WhatsApp menu), write the body text, then add if needed a header (text, image, video or PDF
-document), a footer and buttons. A Document header can send each contact their own PDF (their quote, copied from
-HubSpot): see “Integrate WhatsApp with HubSpot”; such a template is only sent from a scenario.
+document), a footer and buttons. A Document header can also send each contact their own PDF: see below, and
+“Integrate WhatsApp with HubSpot” for a quote.
 
 The file of an image, video or document header comes from your computer, or from the media library through “Pick
 from the media library”. The text header and the footer are limited to sixty characters and do not accept a variable. Under each limited
@@ -18,6 +18,13 @@ field, a counter tells you how many characters you have left: the body accepts 1
 that is too long turns red, and the template does not go out as long as it is over. You can also create a carousel:
 a shared introduction message, then two to ten cards with an image (160 characters of text each), each carrying the
 same buttons.
+
+**A PDF specific to each recipient**: a booking form, an invoice or a quote, different for each person. Create the
+template with a Document header and a sample PDF, then mark it “one document per recipient”, through the API (when
+creating it, or later) or by asking Claude. Each send then carries its recipient’s PDF, 5 MB at most: your site
+gives it through the API, one recipient per call, or Claude receives its address and downloads it while preparing the
+send, which goes out on an administrator’s click. The sample PDF is never sent again: a send without a document is
+refused, from the Inbox, a campaign or a scenario.
 
 **2. Personalise with variables.** Write a variable between double curly braces: when the message goes out, it is
 replaced by what is in the contact’s record.

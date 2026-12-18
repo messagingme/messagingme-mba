@@ -181,6 +181,14 @@ Claude reads the rejection reason (`get_template_status`), suggests a corrected 
 
 Claude lit le motif du refus (`get_template_status`), propose une version corrigée et la soumet de nouveau (`create_template`). Meta peut aussi changer la catégorie d’un modèle : `list_templates` montre celle qui s’applique.
 
+## How do I send each person their own PDF (booking form, invoice, quote)?
+
+With a template with a Document header marked “one document per recipient”: Claude creates it that way (`create_template`) or marks an existing template (`set_template_per_recipient_document`). Its sample PDF is then never sent. Each send carries the person’s PDF, 5 MB at most: Claude prepares it with its address (`send_template_to_contact`), downloads it right away, and it goes out on an administrator’s click; your site gives it through the API (POST /v1/sends, recipients[0].document, one recipient per call). A campaign, the Inbox and a scenario refuse such a template.
+
+**FR · Comment envoyer à chacun son propre PDF (bon, facture, devis) ?**
+
+Par un modèle à en-tête Document marqué « un document par destinataire » : Claude le crée ainsi (`create_template`) ou marque un modèle existant (`set_template_per_recipient_document`). Son PDF d’exemple ne part alors plus jamais. Chaque envoi porte le PDF de la personne, 5 Mo au plus : Claude le prépare avec son adresse (`send_template_to_contact`), le télécharge tout de suite, et il part au clic d’un administrateur ; votre site le donne par l’API (POST /v1/sends, recipients[0].document, un destinataire par appel). Une campagne, l’Inbox et un scénario refusent un tel modèle.
+
 ## My AI agent stopped answering.
 
 Four causes. The AI credit is used up: `get_credit`, then `buy_credit`. The agent was deactivated, or is no longer the one answering: `get_setup_state` tells. Someone replied by hand, Claude included (`reply_in_open_window`): replying takes over the conversation, and the agent stays silent until it gets it back, on its own after a delay without a new reply, or right away: `control_conversation` hands it back from Claude, or “Hand back” in the console Inbox. And on Free, a new customer who writes to a workspace that already has its 100 contacts does not get in, so the agent does not answer them: `get_plan` shows the count.

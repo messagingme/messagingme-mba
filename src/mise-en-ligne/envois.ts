@@ -21,7 +21,7 @@ import { horairesExploitables } from '../lib/heures-ouvrees';
 import type { PgTenantSettingsStore } from '../settings/store.pg';
 import type { CampaignCategory } from '../campaign/types';
 import { messageManqueCredit } from '../credit-whatsapp/estimation';
-import type { BulkTarget, FicheASupprimer, PgContactStore } from '../crm/contact-store.pg';
+import type { BulkTarget, ContactRow, FicheASupprimer, PgContactStore } from '../crm/contact-store.pg';
 import { effacerContacts, type DepsEffacement } from '../crm/effacement';
 import { issueDeLaTransition, type StatutConsentement } from '../crm/transition-consentement';
 import { basculerConsentementEnMasse, type ConsentementEnMasse } from '../http/contacts';
@@ -93,6 +93,8 @@ import type { AutorisationListee, CreationsDeLApplication } from '../oauth/store
 import { clientDeLAutorisation } from '../oauth/clients';
 import { provenanceClient, type MarqueClient } from '../../web/lib/partage/provenance-client';
 import { DROIT_RELAIS } from '../../web/lib/partage/droits-api';
+import { nomDuDocumentDonne, recopierDocumentDonne, type DepsRecopie } from '../documents/recopie';
+import { waIdOfTarget } from '../crm/identity';
 import {
   changerEtatMembre, changerRoleMembre, inviterMembre, lireInvitation, retirerMembre, type MembresDep, type UsersRouteDeps,
 } from '../http/users';
@@ -348,10 +350,24 @@ export interface DepsEnvoisAuOui {
   };
   /** Les envois à une personne (livraison 2) : le cycle de `POST /v1/sends`, ses MÊMES dépendances que l'API. */
   individuels: {
-    /** La cible jugée sans rien écrire (`jugerCible`) : à la préparation et au clic. */
-    jugerCible(tenantId: string, corps: unknown): Promise<CibleJugee>;
-    /** Le cycle de `POST /v1/sends`, sans compteur : un envoi parti sur le clic d'un admin est un envoi de la console. */
-    envoyer(tenantId: string, corps: unknown): Promise<ResultatEnvoiPublic>;
+    /**
+     * La cible jugée sans rien écrire (`jugerCible`) : à la préparation et au clic. `documentHorsCorps` : la personne
+     * reçoit un PDF recopié à la préparation (le modèle doit avoir un en-tête Document, et un modèle marqué peut partir).
+     * 🔴 Le câblage la TRANSMET (`tests/lib-adresse-privee.test.ts`) : une flèche qui l'oublierait compilerait.
+     */
+    jugerCible(tenantId: string, corps: unknown, options: { documentHorsCorps: boolean }): Promise<CibleJugee>;
+    /**
+     * Le cycle de `POST /v1/sends`, sans compteur : un envoi parti sur le clic d'un admin est un envoi de la console.
+     * `documentRecopie` : le code `doc_…` du PDF recopié à la préparation (`OptionsEnvoiPublic.documentRecopie`), ou
+     * null. 🔴 Transmis par le câblage, comme l'option de `jugerCible`.
+     */
+    envoyer(tenantId: string, corps: unknown, options: { documentRecopie: string | null }): Promise<ResultatEnvoiPublic>;
+    /**
+     * Le PDF propre à la personne (`document_url` de `send_template_to_contact`, lot C du plan du 2026-12-18) : la MÊME
+     * recopie que `POST /v1/sends` (le téléchargement gardé, 5 Mo au plus, rangé pour ce numéro) et ses places de
+     * téléchargement. Faite à la PRÉPARATION, pendant que l'adresse signée vaut encore : le oui ne garde que le code.
+     */
+    documents: { recopie: DepsRecopie; places: { prendre(): (() => void) | null } };
     /** Les fiches vivantes de l'espace (`PgContactStore`, passé entier : ses méthodes lisent `this`). */
     contacts: Pick<PgContactStore, 'getById' | 'findByPhone'>;
     /** Un scénario du Builder par son identifiant ou son code `scn_` (`PgWorkflowStore`, passé entier). */
@@ -363,11 +379,21 @@ export interface DepsEnvoisAuOui {
 export type PersonneDEnvoi = { telephone: string } | { contact: string };
 
 /**
+ * Le PDF propre à la personne d'un envoi de modèle (lot C du plan du 2026-12-18). À la préparation, son adresse (`url`,
+ * signée et courte) et le nom qu'il porte ; ensuite, et pour toujours, son seul code `doc_…` et son nom : l'adresse ne
+ * s'écrit nulle part, et un clic du lendemain ne relit jamais un lien expiré.
+ */
+export type DocumentDeLaPersonne = { url: string; nom?: string } | DocumentRecopie;
+/** Le PDF déjà recopié : ce que le oui garde, et ce que le clic envoie. */
+export interface DocumentRecopie { code: string; nom: string }
+
+/**
  * Ce qu'un envoi à une personne demande : `valeurs`, les variables du corps dans l'ordre ; `declarePar`, la personne qui a
- * préparé, au nom de qui l'accord du destinataire est déclaré (décision de Julien du 2026-10-25).
+ * préparé, au nom de qui l'accord du destinataire est déclaré (décision de Julien du 2026-10-25) ; `document`, le PDF
+ * propre à la personne, pour un modèle à en-tête Document.
  */
 type DemandeIndividuelle =
-  | ({ type: 'modele'; modele: string; langue: string; valeurs: string[]; declarePar: string } & PersonneDEnvoi)
+  | ({ type: 'modele'; modele: string; langue: string; valeurs: string[]; declarePar: string; document?: DocumentDeLaPersonne } & PersonneDEnvoi)
   | ({ type: 'envoi_scenario'; scenario: string; valeurs: string[]; declarePar: string } & PersonneDEnvoi);
 
 /**
@@ -376,7 +402,10 @@ type DemandeIndividuelle =
  * ne les porte plus (`ACTIONS_SANS_CONTACT`, `store.pg.ts`).
  */
 type EnvoiIndividuelGarde =
-  | ({ type: 'modele'; nom: string; modele: string; langue: string; categorie: CampaignCategory; valeurs: string[]; declarePar: string; destinataire: string } & PersonneDEnvoi)
+  | ({
+    type: 'modele'; nom: string; modele: string; langue: string; categorie: CampaignCategory; valeurs: string[]; declarePar: string;
+    destinataire: string; document?: DocumentRecopie;
+  } & PersonneDEnvoi)
   | ({ type: 'envoi_scenario'; nom: string; scenario: string; code: string; categorie: CampaignCategory; valeurs: string[]; declarePar: string; destinataire: string } & PersonneDEnvoi);
 
 /**
@@ -2797,16 +2826,47 @@ function corpsIndividuel(
 
 const STATUTS_DE_REFUS: ReadonlySet<number> = new Set([400, 402, 403, 404, 409, 413, 415, 422, 503]);
 
-/** Le refus que l'envoi rendrait (`{ error, code, upgradeUrl }`), avec sa phrase, son code et l'adresse de l'offre. */
-function refusDeLEnvoi(r: ReponseEnvoi): Issue<never> {
+/**
+ * Le refus que l'envoi rendrait (`{ error, code, upgradeUrl }`), avec sa phrase, son code et l'adresse de l'offre.
+ * `reformuler` : la phrase dite avec les mots de l'outil qui prépare.
+ */
+function refusDeLEnvoi(r: ReponseEnvoi, reformuler: (phrase: string) => string = (p) => p): Issue<never> {
   const c = r.corps as { error?: unknown; code?: unknown; upgradeUrl?: unknown } | null;
   const statut = (STATUTS_DE_REFUS.has(r.statut) ? r.statut : 422) as StatutRefus;
-  const phrase = typeof c?.error === 'string' ? c.error : `refus ${r.statut}`;
+  const phrase = typeof c?.error === 'string' ? reformuler(c.error) : `refus ${r.statut}`;
   const details = {
     ...(typeof c?.code === 'string' ? { code: c.code } : {}),
     ...(typeof c?.upgradeUrl === 'string' ? { upgradeUrl: c.upgradeUrl } : {}),
   };
   return Object.keys(details).length > 0 ? refus(statut, phrase, details) : refus(statut, phrase);
+}
+
+/**
+ * 🔴 LE PDF DE LA PERSONNE, RECOPIÉ À LA PRÉPARATION (lot C du plan du 2026-12-18). Son adresse est signée et courte : le
+ * clic d'un admin, des heures plus tard, tomberait sur un lien expiré. Elle est donc lue ICI, une fois, après que la cible
+ * a été jugée (un modèle sans en-tête Document ne télécharge rien), par la MÊME recopie que `POST /v1/sends` (le
+ * téléchargement gardé, 5 Mo au plus), rangée sous le numéro que l'envoi visera (`waIdOfTarget`, le numéro de la fiche
+ * sinon son BSUID, comme `buildRecipients`) ; le oui ne garde que son code et son nom. Au clic, le document arrive déjà
+ * recopié (`{ code, nom }`) : rien n'est relu. L'adresse ne s'écrit ni ne se journalise nulle part.
+ */
+async function documentDeLaPersonne(
+  deps: DepsEnvoisAuOui, tenant: string, personne: PersonneDEnvoi, fiche: ContactRow | null, d: DocumentDeLaPersonne,
+): Promise<DocumentRecopie | { refus: Issue<never> }> {
+  if ('code' in d) return { code: d.code, nom: d.nom };
+  const cible = 'telephone' in personne ? personne.telephone : fiche?.phoneE164 ?? fiche?.bsuid ?? null;
+  if (cible === null) return { refus: refus(422, 'cette fiche n’a ni numéro ni identifiant WhatsApp : rien ne peut lui partir', { code: 'no_phone' }) };
+  const rendre = deps.individuels.documents.places.prendre();
+  if (rendre === null) return { refus: refus(503, 'trop de documents en cours de téléchargement : réessayez dans un instant', { code: 'rate_limited' }) };
+  let copie: { code: string } | { refus: string };
+  try {
+    copie = await recopierDocumentDonne(deps.individuels.documents.recopie, {
+      tenantId: tenant, waId: waIdOfTarget(cible), url: d.url, ...(d.nom !== undefined ? { nom: d.nom } : {}),
+    });
+  } finally {
+    rendre();
+  }
+  if ('refus' in copie) return { refus: refus(422, `document_url : ${copie.refus}`, { code: 'invalid_header_media' }) };
+  return { code: copie.code, nom: nomDuDocumentDonne(d.url, d.nom) };
 }
 
 /**
@@ -2832,15 +2892,22 @@ async function releverIndividuel(
   const commun = { valeurs: [...d.valeurs], declarePar: d.declarePar, destinataire, ...personne };
   if (d.type === 'modele') {
     const cible = { type: 'modele' as const, modele: d.modele, langue: d.langue };
-    const j = await deps.individuels.jugerCible(tenant, corpsIndividuel(cible, personne, d.valeurs, d.declarePar));
-    if (!j.ok) return refusDeLEnvoi(j.reponse);
-    return { ok: true, valeur: { ...cible, nom: `le modèle « ${d.modele} » (${d.langue})`, categorie: j.categorie, ...commun } };
+    const avecDocument = d.document !== undefined;
+    const j = await deps.individuels.jugerCible(tenant, corpsIndividuel(cible, personne, d.valeurs, d.declarePar), { documentHorsCorps: avecDocument });
+    // Les mots de l'API (`recipients.0.document`) deviennent ceux de Claude, qui donne `document_url`.
+    if (!j.ok) return refusDeLEnvoi(j.reponse, (m) => m.replaceAll('recipients.0.document', 'document_url'));
+    const document = d.document === undefined ? null : await documentDeLaPersonne(deps, tenant, personne, fiche, d.document);
+    if (document !== null && 'refus' in document) return document.refus;
+    return {
+      ok: true,
+      valeur: { ...cible, nom: `le modèle « ${d.modele} » (${d.langue})`, categorie: j.categorie, ...commun, ...(document === null ? {} : { document }) },
+    };
   }
   // Le scénario par son identifiant ou son code ; un nom, l'envoi le résout. Puis son code, que l'envoi vise : une reprise
   // part vers le MÊME scénario (son nom, lui, entre dans l'empreinte : renommé avant le clic, le clic est refusé).
   const ref = estUuid(d.scenario) ? (await deps.individuels.scenarios.lireParApi(tenant, d.scenario))?.code ?? null : d.scenario;
   if (ref === null) return refus(404, SCENARIO_INCONNU, { code: 'scenario_not_found' });
-  const j = await deps.individuels.jugerCible(tenant, corpsIndividuel({ type: 'envoi_scenario', code: ref }, personne, d.valeurs, d.declarePar));
+  const j = await deps.individuels.jugerCible(tenant, corpsIndividuel({ type: 'envoi_scenario', code: ref }, personne, d.valeurs, d.declarePar), { documentHorsCorps: false });
   if (!j.ok) return refusDeLEnvoi(j.reponse);
   const ligne = j.workflowId === null ? null : await deps.individuels.scenarios.lireParApi(tenant, j.workflowId);
   if (!ligne?.code) return refus(404, SCENARIO_INCONNU, { code: 'scenario_not_found' });
@@ -2934,7 +3001,9 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       + 'celui qui a préparé cet envoi, sous la responsabilité de l’espace : sa fiche passe en « accepte » (marketing '
       + 'compris). Une personne qui a répondu STOP ne reçoit rien.';
     if (g.type === 'modele') {
-      return [`Le modèle « ${g.modele} » (${g.langue}, ${g.categorie}) part vers le ${g.destinataire}${avec}, dès votre clic. Un message parti ne se rattrape pas.`, accord];
+      // Le PDF propre à la personne, nommé : l'admin qui clique sait quel document part (lot C du plan du 2026-12-18).
+      const piece = g.document === undefined ? '' : `, avec le document « ${g.document.nom} » en en-tête`;
+      return [`Le modèle « ${g.modele} » (${g.langue}, ${g.categorie}) part vers le ${g.destinataire}${avec}${piece}, dès votre clic. Un message parti ne se rattrape pas.`, accord];
     }
     return [
       `Le ${g.nom.replace(/^le /, '')} démarre pour le ${g.destinataire}${avec}, dès votre clic : son premier message part (${g.categorie}), et les réponses suivent le scénario.`,
@@ -3665,7 +3734,9 @@ async function executerIndividuel(deps: DepsEnvoisAuOui, tenant: string, g: Envo
   // Une ligne effacée ne porte plus de quoi envoyer : rien ne part.
   if (!Array.isArray(g.valeurs) || !('telephone' in g || 'contact' in g)) return { ok: false, code: 'efface', message: RECAPITULATIF_EFFACE };
   const cible: CibleIndividuelle = g.type === 'modele' ? { type: 'modele', modele: g.modele, langue: g.langue } : { type: 'envoi_scenario', code: g.code };
-  const r = await deps.individuels.envoyer(tenant, corpsIndividuel(cible, personneDe(g), g.valeurs, g.declarePar, ctx.cle));
+  // Le PDF recopié à la préparation part par son seul code (`documentRecopie`) : l'envoi ne relit aucune adresse.
+  const documentRecopie = g.type === 'modele' && g.document !== undefined ? g.document.code : null;
+  const r = await deps.individuels.envoyer(tenant, corpsIndividuel(cible, personneDe(g), g.valeurs, g.declarePar, ctx.cle), { documentRecopie });
   // L'envoi du oui ne compte rien : un refus du compteur serait une erreur de câblage, pas un refus à montrer.
   if (compteurEnvoiRefuse(r)) throw new Error('compteur inattendu sur un envoi du oui');
   if (r.statut >= 400) {

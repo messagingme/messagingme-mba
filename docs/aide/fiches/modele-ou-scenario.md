@@ -1,7 +1,7 @@
 ---
 ecran: templates
 source_section: Templates WhatsApp (menu Contenu)
-source_empreinte: 29f24f
+source_empreinte: ac3786
 ---
 # Modèle ou scénario, lequel choisir
 

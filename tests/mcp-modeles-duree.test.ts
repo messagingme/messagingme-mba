@@ -101,11 +101,11 @@ describe('🔴 get_template_status rend la durée de validité de chaque langue 
     });
     expect(await lire(deps)).toEqual([
       {
-        language: 'fr', status: 'approved', category: 'utility', rejectedReason: null, paramHints: [],
+        language: 'fr', status: 'approved', category: 'utility', rejectedReason: null, paramHints: [], per_recipient_document: false,
         message_send_ttl_seconds: 3_600, message_send_ttl_default: false, contenu: BONJOUR,
       },
       {
-        language: 'en_US', status: 'pending', category: 'utility', rejectedReason: null, paramHints: [],
+        language: 'en_US', status: 'pending', category: 'utility', rejectedReason: null, paramHints: [], per_recipient_document: false,
         message_send_ttl_seconds: 21_600, message_send_ttl_default: false, contenu: BONJOUR,
       },
     ]);
@@ -225,7 +225,7 @@ describe('🔴 get_template_status rend la durée de validité de chaque langue 
       liste: [{ id: '1', name: 'essai', language: 'en_US', status: 'APPROVED', category: 'UTILITY', message_send_ttl_seconds: 3_600 }],
     });
     expect(await lire(deps)).toEqual([{
-      language: 'fr', status: 'pending', category: 'utility', rejectedReason: null, paramHints: [],
+      language: 'fr', status: 'pending', category: 'utility', rejectedReason: null, paramHints: [], per_recipient_document: false,
       message_send_ttl_seconds: null, message_send_ttl_default: null, contenu: null,
     }]);
     expect(oublis).toEqual([T]);
@@ -239,7 +239,7 @@ describe('🔴 get_template_status rend la durée de validité de chaque langue 
         liste: new Error('Meta ne répond pas'),
       });
       expect(await lire(deps)).toEqual([{
-        language: 'fr', status: 'rejected', category: 'utility', rejectedReason: 'INVALID_FORMAT', paramHints: [],
+        language: 'fr', status: 'rejected', category: 'utility', rejectedReason: 'INVALID_FORMAT', paramHints: [], per_recipient_document: false,
         message_send_ttl_seconds: null, message_send_ttl_default: null, contenu: null,
       }]);
       expect(listesLues).toEqual([T]);
@@ -272,7 +272,7 @@ describe('🔴 get_template_status rend la durée de validité de chaque langue 
       await vi.advanceTimersByTimeAsync(1);
       await unTour();
       expect(lues).toEqual([{
-        language: 'fr', status: 'approved', category: 'utility', rejectedReason: null, paramHints: [],
+        language: 'fr', status: 'approved', category: 'utility', rejectedReason: null, paramHints: [], per_recipient_document: false,
         message_send_ttl_seconds: null, message_send_ttl_default: null, contenu: null,
       }]);
       expect(espion).toHaveBeenCalledWith('warn', 'mcp_modeles_duree_illisible', { tenantId: T, erreur: `liste des modèles non lue en ${ATTENTE_DUREE_MS} ms` });

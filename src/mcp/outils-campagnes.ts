@@ -33,6 +33,7 @@ import { lienConversationConsole } from '../lib/lien-conversation';
 import { lireVue, proposer, reprendre, type VueMiseEnLigne } from '../mise-en-ligne/mise-en-ligne';
 import { boutonDuOui } from './outils-mise-en-ligne';
 import { SOCLE_FIELDS } from '../../web/lib/partage/champs';
+import { champDEntete, enteteParDestinataire } from '../documents/entete';
 
 /**
  * Ce que les outils de campagne lisent et écrivent, en plus des contacts et de l'Inbox du MCP. 🔴 Les MÊMES objets que
@@ -234,6 +235,31 @@ function lancementDuOui(campaignId: string, v: VueMiseEnLigne, enPause: boolean)
   }
   const status = r.etat === 'programmee' ? 'scheduled' : r.etat === 'reprise' ? 'resumed' : r.etat === 'deja_partie' ? 'already_launched' : 'sending';
   return { campaign_id: campaignId, status, recipients: 'destinataires' in r ? r.destinataires : null, summary: v.recapitulatif };
+}
+
+/**
+ * 🔴 UN MODÈLE « UN DOCUMENT PAR DESTINATAIRE » N'OUVRE PAS UNE CAMPAGNE (lot C du plan du 2026-12-18, relecture du lot B).
+ * Une campagne n'a pas de PDF propre à chaque contact : le moteur refuserait chacun APRÈS le clic (il ne prépare jamais le
+ * fichier d'exemple d'un modèle marqué), sur une campagne déjà créée. Refusé ici, avant le brouillon, par la MÊME question
+ * que les chemins d'envoi (`enteteParDestinataire`), et seulement quand elle mord : sur un en-tête DOCUMENT hors carrousel
+ * (la règle de `enteteDocument`, `src/index.ts`), lu sur la liste en cache de `list_templates` et seulement pour un
+ * modèle marqué. Un scénario envoie le document d'un champ de la fiche (`champDEntete`) : celui-là passe ; la marque de
+ * l'API, que le bloc refuse, non.
+ */
+async function refusDocumentParDestinataire(deps: DepsMcp, tenantId: string, name: string, language: string, quoi: 'modele' | 'scenario'): Promise<void> {
+  const indices = await deps.modeles.modeles.indices.get(tenantId, name, language);
+  if (!enteteParDestinataire(indices)) return;
+  const champ = champDEntete(indices);
+  if (quoi === 'scenario' && champ !== null) return;
+  // Une liste en retard qui ne le montre pas : refusé quand même, la marque est là.
+  const t = (await deps.modeles.lister(tenantId)).find((x) => x.name === name && x.language === language);
+  if (t !== undefined && (t.headerFormat !== 'DOCUMENT' || t.isCarousel)) return;
+  if (quoi === 'scenario') {
+    throw new RefusOutil(`scenario : son modèle d’ouverture « ${name} » (${language}) attend le PDF de chaque destinataire, donné à chaque envoi par l’API : un scénario n’en a pas à lui donner, et chaque contact serait refusé. Retirez la marque (set_template_per_recipient_document) pour envoyer son fichier à tous, ou choisissez un champ de la fiche pour son document dans la console (Modèles)`, 'conflict');
+  }
+  throw new RefusOutil(champ !== null
+    ? `le modèle « ${name} » (${language}) prend son document sur le champ « ${champ} » de la fiche : il ne part que d’un scénario, jamais d’une campagne`
+    : `le modèle « ${name} » (${language}) envoie un PDF propre à chaque destinataire : une campagne n’en a pas à donner, et chaque contact serait refusé. Il part un par un, avec le PDF de la personne (send_template_to_contact et document_url, ou POST /v1/sends), ou retirez la marque (set_template_per_recipient_document) pour envoyer son fichier à tous`, 'conflict');
 }
 
 export const OUTILS_CAMPAGNES: OutilMcp[] = [
@@ -674,6 +700,8 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
         ? await modeleEnvoyable(c.modeles, tenantId, templateName ?? '', templateLanguage ?? '', paramMapping, 'modèle')
         : await modeleEnvoyable(c.modeles, tenantId, scenario.ouverture.templateName, scenario.ouverture.language, paramMapping, 'modèle d’ouverture du scénario', scenario.ouverture.sources);
       if ('refus' in modele) refusDe(modele);
+      if (scenario === null) await refusDocumentParDestinataire(deps, tenantId, templateName ?? '', templateLanguage ?? '', 'modele');
+      else await refusDocumentParDestinataire(deps, tenantId, scenario.ouverture.templateName, scenario.ouverture.language, 'scenario');
       // 🔴 Les champs choisis dans le bloc d'ouverture passent le contrôle des variables données (relecture de la 9c) : un
       // champ supprimé depuis écarterait chaque destinataire « sans la valeur d'une variable », au lieu d'être nommé.
       if (modele.params) {

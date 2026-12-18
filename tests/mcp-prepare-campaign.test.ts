@@ -22,6 +22,8 @@ import { sansDisposition, type WorkflowGraph, type WorkflowNode } from '../src/w
 import { preparerCampagne, type PreparationCampagneDeps } from '../src/http/preparation-campagne';
 import { STATUT_REFUS_OFFRE } from '../src/offres/refus';
 import { APPEL_DECLARE, BOITE_EMAIL, MODELE_EMAIL } from './mise-en-ligne-fixtures';
+import type { ParamHint } from '../src/crm/template-hints.pg';
+import type { TemplateSummary } from '../src/meta/templates';
 
 /**
  * `prepare_campaign` (plan « Campagnes depuis Claude », tâche 7) : la campagne complète NON lancée, par le chemin de la
@@ -127,6 +129,10 @@ function deps(o: {
   champs?: string[];
   /** Les heures d'ouverture de l'espace (B10, livraison 9b) : par défaut, celles du serveur. */
   horaires?: BusinessHours;
+  /** Les sources de chaque modèle de l'espace (la position 0 : « un document par destinataire », lot C du 2026-12-18). */
+  indices?: Record<string, ParamHint[]>;
+  /** La liste des modèles en cache (`list_templates`) : l'en-tête de chacun. */
+  liste?: TemplateSummary[];
 } = {}) {
   const trace: string[] = [];
   const crees: CreateCampaignInput[] = [];
@@ -185,7 +191,22 @@ function deps(o: {
     apercuDestinataires: async () => ['Léa'],
     desabonnesParmiLesDestinataires: async () => 0,
   };
+  /** Les sources de modèle lues (lot C du 2026-12-18), par espace, nom et langue. */
+  const indicesLus: string[] = [];
   const d = {
+    // La marque « un document par destinataire » (lot C du 2026-12-18) : les sources du modèle, scopées à l'espace, et la
+    // liste en cache de list_templates, qui dit son en-tête.
+    modeles: {
+      modeles: {
+        indices: {
+          get: async (t: string, name: string, language: string) => {
+            indicesLus.push(`${t}/${name}/${language}`);
+            return (t === T ? o.indices?.[name] : undefined) ?? [];
+          },
+        },
+      },
+      lister: async () => o.liste ?? [],
+    },
     offres: { offreDe: async () => ({ droits: { fonctions: DROITS.pro.fonctions } }) },
     couteux: { consommer: async () => { trace.push('plafond'); return { accepte: true, attenteMs: 0 }; } },
     inbox: { contactIdsDesConversations: async () => [] },
@@ -241,7 +262,7 @@ function deps(o: {
     } as unknown as DepsEnvoisAuOui,
   });
   (d as unknown as { misesEnLigne: unknown }).misesEnLigne = oui.deps;
-  return { d, trace, crees, supprimes, poses, etats, oui, lus };
+  return { d, trace, crees, supprimes, poses, etats, oui, lus, indicesLus };
 }
 
 const VARIABLES = [{ position: 1, source: { type: 'attribute', key: 'name' } }];
@@ -1044,5 +1065,51 @@ describe('prepare_campaign : la campagne de scénario (B10, livraison 9c)', () =
   it('(9d) le schéma et la description disent qu’une autre ouverture ne part pas', () => {
     expect(outil.entree.properties.scenario?.description).toMatch(/as long as it opens with the same template; with another opening template, the next recipients receive nothing/);
     expect(outil.description).toMatch(/the campaign is frozen on that opening template: published again with another one, the next recipients receive nothing, and get_campaign says why/);
+  });
+});
+
+/**
+ * 🔴 UN MODÈLE « UN DOCUMENT PAR DESTINATAIRE » N'OUVRE PAS UNE CAMPAGNE (lot C du plan du 2026-12-18, relecture du lot B) :
+ * le moteur refusait chaque contact APRÈS le clic, sur une campagne créée. Refusé ici, avant le brouillon, et seulement
+ * quand la marque mord : un en-tête DOCUMENT hors carrousel.
+ */
+describe('prepare_campaign : un modèle marqué « un document par destinataire »', () => {
+  const MARQUE: ParamHint[] = [{ position: 0, source: { type: 'variable', key: 'document' } }];
+  const DE_FICHE: ParamHint[] = [{ position: 0, source: { type: 'field', key: 'hs_calc_document' } }];
+  const resume = (name: string, headerFormat: string | null, isCarousel = false) =>
+    ({ id: 'x', name, language: 'fr', status: 'APPROVED', category: 'UTILITY', body: 'x', headerFormat, isCarousel, editable: true }) as TemplateSummary;
+
+  it('🔴 marqué par l’API, à en-tête DOCUMENT : refusé avant le brouillon, la phrase dit comment l’envoyer ; ses sources lues dans l’espace du jeton', async () => {
+    const { d, crees, indicesLus } = deps({ indices: { retard_livraison: MARQUE }, liste: [resume('retard_livraison', 'DOCUMENT')] });
+    await expect(outil.executer(d, T, BASE, PERSONNE)).rejects.toThrow(expect.objectContaining({
+      code: 'conflict', message: expect.stringContaining('send_template_to_contact et document_url'),
+    }));
+    expect(crees).toEqual([]);
+    expect(indicesLus).toEqual([`${T}/retard_livraison/fr`]);
+  });
+
+  it('🔴 son document vient d’un champ de la fiche : refusé aussi, il ne part que d’un scénario', async () => {
+    const { d, crees } = deps({ indices: { retard_livraison: DE_FICHE }, liste: [resume('retard_livraison', 'DOCUMENT')] });
+    await expect(outil.executer(d, T, BASE, PERSONNE)).rejects.toThrow(/champ « hs_calc_document » de la fiche/);
+    expect(crees).toEqual([]);
+  });
+
+  it('une marque restée sur un modèle sans en-tête Document, ou un modèle sans marque : la campagne se prépare', async () => {
+    const reste = deps({ indices: { retard_livraison: MARQUE }, liste: [resume('retard_livraison', 'IMAGE')] });
+    await outil.executer(reste.d, T, BASE, PERSONNE);
+    expect(reste.crees).toHaveLength(1);
+    const sans = deps({ liste: [resume('retard_livraison', 'DOCUMENT')] });
+    await outil.executer(sans.d, T, BASE, PERSONNE);
+    expect(sans.crees).toHaveLength(1);
+  });
+
+  it('🔴 une campagne de scénario dont le modèle d’ouverture est marqué par l’API : refusée ; prise sur un champ de la fiche, elle passe', async () => {
+    const SCN = { tags: ['retard'], scenario: SC.relance, variables: VARIABLES };
+    const api = deps({ indices: { relance_panier: MARQUE }, liste: [resume('relance_panier', 'DOCUMENT')] });
+    await expect(outil.executer(api.d, T, SCN, PERSONNE)).rejects.toThrow(/son modèle d’ouverture « relance_panier » \(fr\) attend le PDF de chaque destinataire/);
+    expect(api.crees).toEqual([]);
+    const fiche = deps({ indices: { relance_panier: DE_FICHE }, liste: [resume('relance_panier', 'DOCUMENT')] });
+    await outil.executer(fiche.d, T, SCN, PERSONNE);
+    expect(fiche.crees).toHaveLength(1);
   });
 });

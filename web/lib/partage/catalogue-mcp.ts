@@ -298,6 +298,11 @@ export const CATALOGUE_MCP = {
   create_template: { scope: 'mcp:write', exigePersonne: true },
   /** Corriger et supprimer un modèle (2026-10-22), pour la même raison que la création : une personne, jamais une clé. */
   update_template: { scope: 'mcp:write', exigePersonne: true },
+  /**
+   * La marque « un document par destinataire » d'un modèle (lot C du plan du 2026-12-18), comme `PATCH /v1/templates` :
+   * une personne, pour la même raison que la création.
+   */
+  set_template_per_recipient_document: { scope: 'mcp:write', exigePersonne: true },
   delete_template: { scope: 'mcp:write', exigePersonne: true },
   /** Un envoi facturé à un contact exige également une personne OAuth. */
   send_template_to_contact: { scope: 'mcp:write', exigePersonne: true },

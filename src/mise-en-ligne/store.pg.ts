@@ -74,7 +74,8 @@ interface Ligne {
 /**
  * 🔴 UN ENVOI À UNE PERSONNE (B8, livraison 2) GARDE SON NUMÉRO, SES VALEURS ET LE NUMÉRO MASQUÉ MONTRÉ LE TEMPS DU CLIC
  * SEULEMENT, un geste de l'équipe (B10, livraison 6c) l'adresse et le nom du membre visé, et un geste du numéro
- * (livraison 6d) le numéro affiché (`destinataire`). Ils s'effacent de ses actions, avec le récapitulatif qui les montrait et l'empreinte qui les condense, quand
+ * (livraison 6d) le numéro affiché (`destinataire`), et un modèle envoyé par Claude le code et le nom du PDF propre à la
+ * personne (`document`, lot C du plan du 2026-12-18). Ils s'effacent de ses actions, avec le récapitulatif qui les montrait et l'empreinte qui les condense, quand
  * le oui se ferme (`terminer`) et, au balayage horaire du worker, quand le bouton a expiré ou que le clic est trop ancien
  * pour reprendre (`expurgerEchues`). Le reste demeure : le modèle ou le scénario, la fiche visée, le résultat.
  */
@@ -83,7 +84,7 @@ const PORTE_UN_CONTACT = `((actions @> '[{"type": "modele"}]' or actions @> '[{"
   or actions @> '[{"type": "reactivation_membre"}]' or actions @> '[{"type": "retrait_membre"}]'
   or actions @> '[{"type": "delier_numero"}]' or actions @> '[{"type": "relier_numero"}]'
   or actions @> '[{"type": "deconnexion_numero"}]') and empreinte <> 'expurgee')`;
-const ACTIONS_SANS_CONTACT = `(select jsonb_agg(a - 'telephone' - 'valeurs' - 'destinataire' order by n)
+const ACTIONS_SANS_CONTACT = `(select jsonb_agg(a - 'telephone' - 'valeurs' - 'destinataire' - 'document' order by n)
   from jsonb_array_elements(actions) with ordinality as t(a, n))`;
 
 const COLONNES = `id, libelle, recapitulatif, actions, empreinte, etat, expire_le,

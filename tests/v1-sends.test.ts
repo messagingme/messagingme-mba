@@ -2299,6 +2299,47 @@ describe('POST /v1/sends : le PDF propre au destinataire (`recipients[0].documen
     await a.server.close();
   });
 
+  /**
+   * 🔴 LE DOCUMENT DÉJÀ RECOPIÉ (lot C du 2026-12-18, le oui d'un envoi de Claude) : l'option INTERNE `documentRecopie` tient
+   * lieu de `recipients[0].document`, sous les MÊMES règles (un template, un destinataire, jamais avec un document dans le
+   * corps), et rien n'est téléchargé : le code voyage tel quel sur le destinataire.
+   */
+  it('🔴 `documentRecopie` : un modèle marqué part avec ce code, sans rien télécharger ; `jugerCible` le sait par `documentHorsCorps`', async () => {
+    const a = app({}, MARQUE);
+    const r = await lancerEnvoiPublic(a.sends, 't1', { ...TPL, recipients: [{ contactId: C1 }] }, 'i-recopie', async () => true, { documentRecopie: CODE });
+    expect(r).toMatchObject({ statut: 201 });
+    expect(a.cap.sends[0]!.recipients).toEqual([{ contactId: C1, toE164: PHONE(1), resolvedParams: [], documentCode: CODE }]);
+    expect([a.cap.telechargements, a.cap.depots]).toEqual([[], []]);
+    const corps = { idempotencyKey: 'j-recopie', ...TPL, recipients: [{ contactId: C1 }] };
+    expect(await jugerCible(a.sends, 't1', corps, { documentHorsCorps: true })).toMatchObject({ ok: true });
+    expect(await jugerCible(a.sends, 't1', corps)).toMatchObject({ ok: false, reponse: { statut: 422, corps: { code: 'unsendable_target' } } });
+    await a.server.close();
+    // Sans en-tête Document, il n'a nulle part où aller : refusé, rien n'est créé.
+    const sansEntete = app();
+    expect(await lancerEnvoiPublic(sansEntete.sends, 't1', { ...TPL, recipients: [{ contactId: C1 }] }, 'i-recopie-2', async () => true, { documentRecopie: CODE }))
+      .toMatchObject({ statut: 422, corps: { code: 'unsendable_target' } });
+    expect(await jugerCible(sansEntete.sends, 't1', corps, { documentHorsCorps: true })).toMatchObject({ ok: false, reponse: { statut: 422 } });
+    expect(sansEntete.cap.sends).toEqual([]);
+    await sansEntete.server.close();
+  });
+
+  it('🔴 `documentRecopie` refusé (400) sur un scénario, avec deux destinataires, ou avec un document dans le corps ; avant le compteur et la clé', async () => {
+    const cas: object[] = [
+      { ...SCN('scn_template'), recipients: [{ contactId: C1 }] },
+      { ...TPL, recipients: [{ contactId: C1 }, { contactId: C2 }] },
+      { ...TPL, recipients: [{ contactId: C1, document: DOC }] },
+    ];
+    for (const corps of cas) {
+      const a = app({}, MARQUE);
+      let comptes = 0;
+      const r = await lancerEnvoiPublic(a.sends, 't1', corps, 'i-recopie-forme', async () => { comptes += 1; return true; }, { documentRecopie: CODE });
+      expect(r, JSON.stringify(corps)).toMatchObject({ statut: 400, corps: { code: 'invalid_body', error: expect.stringContaining('recopié à la préparation') } });
+      expect(await jugerCible(a.sends, 't1', { idempotencyKey: 'j', ...corps }, { documentHorsCorps: true })).toMatchObject({ ok: false, reponse: { statut: 400 } });
+      expect([comptes, ...etat(a)]).toEqual([0, 0, 0, 0, 0]);
+      await a.server.close();
+    }
+  });
+
   it('les autres adaptateurs du cycle (Shopify, workflow HubSpot) butent sur la même garde : un modèle marqué n’y part pas', async () => {
     const a = app({}, MARQUE);
     const r = await lancerEnvoiPublic(a.sends, 't1', { ...TPL, recipients: [{ phone: PHONE(1) }] }, 'i-adaptateur', async () => true, { sansCampagneVide: true, serviceSeulement: true });

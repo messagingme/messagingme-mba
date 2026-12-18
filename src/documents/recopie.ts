@@ -31,9 +31,13 @@ export const telechargerDocumentProduction = (url: string, plafond?: number) => 
  */
 export const PLAFOND_DOCUMENT_API = 5 * 1024 * 1024;
 
-/** Un nom de fichier que le client verra : sans caractère de contrôle ni de chemin, en `.pdf` ; null s'il n'en reste rien. */
+/**
+ * Un nom de fichier que le client verra : sans caractère de contrôle ni de chemin, en `.pdf` ; null s'il n'en reste rien.
+ * 🔴 Ni marque de sens d'écriture (U+200E, U+200F, U+202A à U+202E, U+2066 à U+2069) : « facture », U+202E puis
+ * « fdp.exe » s'afficherait « factureexe.pdf », un nom donné par l'appelant ferait passer un fichier pour un autre.
+ */
 function nomPropre(brut: string): string | null {
-  const propre = brut.replace(/[\u0000-\u001f\\/:*?"<>|]/g, '').trim().slice(0, 120);
+  const propre = brut.replace(/[\u0000-\u001f\u200e\u200f\u202a-\u202e\u2066-\u2069\\/:*?"<>|]/g, '').trim().slice(0, 120);
   if (propre === '') return null;
   return /\.pdf$/i.test(propre) ? propre : `${propre}.pdf`;
 }
@@ -53,6 +57,14 @@ export function nomDuDocument(url: string): string {
 }
 
 /**
+ * Le nom sous lequel un PDF donné arrive : celui de l'appelant, nettoyé, sinon celui que porte l'adresse. C'est celui que
+ * `recopierDocumentDonne` range, et celui que le récapitulatif du oui d'un envoi de Claude montre.
+ */
+export function nomDuDocumentDonne(url: string, nom?: string): string {
+  return (nom === undefined ? null : nomPropre(nom)) ?? nomDuDocument(url);
+}
+
+/**
  * Recopie le PDF qu'un appel de l'API publique donne pour UN destinataire (plan
  * `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`) : téléchargé par le transport gardé, rangé pour ce
  * numéro, et seul son code `doc_…` voyage ensuite. Un refus du téléchargement (adresse interne, trop lourd, pas un PDF,
@@ -65,9 +77,7 @@ export async function recopierDocumentDonne(
 ): Promise<{ code: string } | { refus: string }> {
   const lu = await deps.telecharger(e.url, PLAFOND_DOCUMENT_API);
   if ('refus' in lu) return { refus: lu.refus };
-  // Le nom donné par l'appelant, sinon celui que porte l'adresse.
-  const nom = (e.nom === undefined ? null : nomPropre(e.nom)) ?? nomDuDocument(e.url);
-  return { code: await deps.deposer({ tenantId: e.tenantId, waId: e.waId, nom, octets: lu.octets }) };
+  return { code: await deps.deposer({ tenantId: e.tenantId, waId: e.waId, nom: nomDuDocumentDonne(e.url, e.nom), octets: lu.octets }) };
 }
 
 /**

@@ -869,7 +869,7 @@ describe('serveur MCP : cohérence du catalogue', () => {
     // et la facture de Meta (B10, livraison 7f-1) : une lecture aussi.
     expect(noms.filter((n) => /template/i.test(n) && !/email/i.test(n)).sort()).toEqual([
       'create_template', 'delete_template', 'get_scenario_templates', 'get_template_stats', 'get_template_status', 'list_templates',
-      'send_template_to_contact', 'update_template',
+      'send_template_to_contact', 'set_template_per_recipient_document', 'update_template',
     ]);
     expect(OUTILS.find((o) => o.nom === 'get_template_stats')!.scope).toBe('mcp:read');
     const envoi = OUTILS.find((o) => o.nom === 'send_template_to_contact')!;
@@ -1003,6 +1003,9 @@ describe('serveur MCP : cohérence du catalogue', () => {
       // La marche arrière (2026-10-22) : chaque correction use une des éditions que Meta compte ; supprimer deux fois ne
       // supprime rien de plus ; les deux se font chez Meta.
       update_template: [true, false, true],
+      // La marque « un document par destinataire » (lot C du plan du 2026-12-18) : poser deux fois la même ne change rien,
+      // rien ne part chez Meta (le modèle n'y est que lu).
+      set_template_per_recipient_document: [true, true, false],
       delete_template: [true, true, true],
       // Les scénarios par leur recette (2026-11-02) : un scénario de plus à chaque création ; remplacer par la même recette
       // ne change rien de plus ; rien ne part chez un tiers (la publication n'écrit à personne). Supprimer un scénario fait
@@ -1677,7 +1680,7 @@ describe('serveur MCP : les modèles (lot 13, domaine 3)', () => {
     const deps = { modeles: m.modeles, couteux: { consommer: async () => ({ accepte: true, attenteMs: 0 }) } } as unknown as DepsMcp;
     expect(await outil.executer(deps, 't1', { template: MODELE }, { userId: 'u1', autorisationId: 'aut-1' }))
       // `perRecipientDocument` : la marque « un document par destinataire » telle qu'elle est enregistrée (plan du
-      // 2026-12-18). L'outil ne sait pas encore la demander (lot C) : elle vaut toujours false ici.
+      // 2026-12-18) ; non demandée, elle vaut false.
       .toEqual({ id: 'tid', name: 'commande_prete', language: 'fr', category: 'utility', status: 'pending', perRecipientDocument: false, prix_meta: null });
     expect(m.corps).toHaveLength(1);
     // La liste en cache s'oublie : list_templates montre le modèle créé tout de suite.
@@ -1685,6 +1688,56 @@ describe('serveur MCP : les modèles (lot 13, domaine 3)', () => {
     await expect(outil.executer(deps, 't1', { template: { ...MODELE, category: 'AUTHENTICATION' } }, { userId: 'u1', autorisationId: 'aut-1' })).rejects.toThrow(/category/);
     expect(m.corps).toHaveLength(1);
     expect(m.oublis).toEqual(['t1']);
+  });
+
+  /**
+   * 🔴 LA MARQUE « UN DOCUMENT PAR DESTINATAIRE » À LA CRÉATION (lot C du plan du 2026-12-18) : la MÊME création que
+   * `POST /v1/templates` (`creerModeleDepuisMeta`, sa marque posée une fois le modèle accepté), jamais envoyée chez Meta.
+   */
+  it('🔴 create_template per_recipient_document : posée sur un en-tête DOCUMENT, absente du corps parti chez Meta ; refusée sans en-tête DOCUMENT', async () => {
+    const m = modeles({ id: 'tid', status: 'PENDING', category: 'UTILITY' });
+    const ecrites: Array<{ nom: string; hints: unknown }> = [];
+    m.modeles.modeles = {
+      ...m.modeles.modeles,
+      indices: { ...m.modeles.modeles.indices, get: async () => [], save: async (_t: string, nom: string, _l: string, hints: unknown) => { ecrites.push({ nom, hints }); } },
+    };
+    Object.assign(m.modeles, { telechargerEntete: async () => ({ octets: Buffer.from('%PDF-1.7'), mime: 'application/pdf' }) });
+    const outil = OUTILS.find((o) => o.nom === 'create_template')!;
+    const deps = { modeles: m.modeles, couteux: { consommer: async () => ({ accepte: true, attenteMs: 0 }) } } as unknown as DepsMcp;
+    const BON = {
+      name: 'bon_reservation', language: 'fr', category: 'UTILITY',
+      components: [
+        { type: 'HEADER', format: 'DOCUMENT', example: { header_url: ['https://exemple.fr/bon-temoin.pdf'] } },
+        { type: 'BODY', text: 'Votre bon de réservation est joint.' },
+      ],
+    };
+    expect(await outil.executer(deps, 't1', { template: BON, per_recipient_document: true }, { userId: 'u1', autorisationId: 'aut-1' }))
+      .toMatchObject({ name: 'bon_reservation', perRecipientDocument: true });
+    expect(ecrites).toEqual([{ nom: 'bon_reservation', hints: [{ position: 0, source: { type: 'variable', key: 'document' } }] }]);
+    // Notre marque ne part jamais chez Meta.
+    expect(JSON.stringify(m.corps)).not.toMatch(/per_?recipient/i);
+    const avant = m.corps.length;
+    await expect(outil.executer(deps, 't1', { template: MODELE, per_recipient_document: true }, { userId: 'u1', autorisationId: 'aut-1' }))
+      .rejects.toThrow(/seulement sur un modèle à en-tête DOCUMENT/);
+    await expect(outil.executer(deps, 't1', { template: BON, per_recipient_document: 'oui' }, { userId: 'u1', autorisationId: 'aut-1' }))
+      .rejects.toThrow(/true ou false/);
+    expect(m.corps).toHaveLength(avant);
+    expect(ecrites).toHaveLength(1);
+  });
+
+  it('🔴 get_template_status dit per_recipient_document, lu sur la position 0 de la langue (lot C du 2026-12-18)', async () => {
+    const m = modeles(
+      { data: [{ name: 'bon_reservation', language: 'fr', status: 'APPROVED', category: 'UTILITY' }] },
+      [{ id: '1', name: 'bon_reservation', language: 'fr', status: 'APPROVED', category: 'UTILITY', body: 'x', headerFormat: 'DOCUMENT', isCarousel: false, editable: true }],
+    );
+    m.modeles.modeles = {
+      ...m.modeles.modeles,
+      indices: { ...m.modeles.modeles.indices, get: async () => [{ position: 0, source: { type: 'variable' as const, key: 'document' } }] },
+    };
+    const { server } = app({ offres: base, modeles: m.modeles });
+    const statut = contenu(await server.inject({ method: 'POST', url: '/mcp', ...auth(CLE_LECTURE), payload: appeler('get_template_status', { name: 'bon_reservation' }) }));
+    expect(JSON.parse(statut.texte).languages).toMatchObject([{ language: 'fr', per_recipient_document: true }]);
+    await server.close();
   });
 
   it('get_template_status rend chaque langue, le motif d’un refus et sa durée de validité ; list_templates la liste en minuscules', async () => {
@@ -1714,6 +1767,8 @@ describe('serveur MCP : les modèles (lot 13, domaine 3)', () => {
       languages: [{
         language: 'fr', status: 'rejected', category: 'utility', rejectedReason: 'INVALID_FORMAT',
         paramHints: [{ position: 1, source: { type: 'field', key: 'prenom' } }],
+        // Aucune position 0 : la langue n'est pas « un document par destinataire » (lot C du plan du 2026-12-18).
+        per_recipient_document: false,
         message_send_ttl_seconds: 3_600, message_send_ttl_default: false,
         contenu: { corps: 'x', entete: null, pied: null, boutons: [] },
       }],
@@ -1843,6 +1898,49 @@ describe('serveur MCP : envoyer un modèle à un contact, au oui (lot 13, domain
     const motif = new RegExp((outil.entree.properties.values as { items: { pattern: string } }).items.pattern);
     expect(['Claire\nDupont', 'Claire     Dupont'].map((v) => motif.test(v))).toEqual([false, false]);
     expect(motif.test('Claire    Dupont')).toBe(true);
+  });
+
+  /**
+   * 🔴 LE PDF PROPRE À LA PERSONNE (lot C du plan du 2026-12-18) : jugé sur sa forme ici, téléchargé à la PRÉPARATION par le
+   * oui, et seul son code attend le clic. Le détail du oui (le modèle jugé avant, le clic par le code, l'effacement) est
+   * prouvé dans `tests/mise-en-ligne-envois-individuels.test.ts`.
+   */
+  const URL_PDF = 'https://bucket.exemple.fr/bons/4812.pdf?X-Amz-Signature=SECRET';
+
+  it('🔴 document_url : le PDF est recopié à la préparation, sous le numéro visé ; le oui ne garde que son code et son nom', async () => {
+    const { m, deps, horsCorps, recopies } = monterOuiIndividuel();
+    const r = await outil.executer(deps, 't1', { ...ARGS, document_url: URL_PDF, document_filename: 'Bon 4812' }, MOI) as { go_live: { go_live_id: string }; recapitulatif: string[] };
+    expect(recopies).toEqual([{ url: URL_PDF, waId: '33612345678', nom: 'Bon 4812.pdf' }]);
+    expect(horsCorps).toEqual([true]);
+    const l = await m.store.lire('t1', r.go_live.go_live_id);
+    expect(l!.actions).toMatchObject([{ type: 'modele', document: { code: 'doc_essai', nom: 'Bon 4812.pdf' } }]);
+    expect(JSON.stringify(l)).not.toContain('SECRET');
+    expect(r.recapitulatif.join(' ')).toContain('avec le document « Bon 4812.pdf » en en-tête');
+  });
+
+  it('🔴 une adresse qui n’est pas https, un nom sans adresse, un nom trop long : refusés avant tout jugement et tout téléchargement', async () => {
+    const { deps, jugements, recopies } = monterOuiIndividuel();
+    await expect(outil.executer(deps, 't1', { ...ARGS, document_url: 'http://exemple.fr/bon.pdf' }, MOI)).rejects.toThrow(/^document_url : /);
+    await expect(outil.executer(deps, 't1', { ...ARGS, document_url: 'https://exemple.fr/un bon.pdf' }, MOI)).rejects.toThrow(/^document_url : /);
+    await expect(outil.executer(deps, 't1', { ...ARGS, document_filename: 'Bon 4812' }, MOI)).rejects.toThrow(/document_filename : seulement avec document_url/);
+    await expect(outil.executer(deps, 't1', { ...ARGS, document_url: URL_PDF, document_filename: 'x'.repeat(101) }, MOI)).rejects.toThrow(/^document_filename : /);
+    expect([jugements, recopies]).toEqual([[], []]);
+    // Le schéma annonce les mêmes bornes.
+    expect(outil.entree.properties.document_url).toMatchObject({ maxLength: 4096, pattern: '^https://\\S+$' });
+    expect(outil.entree.properties.document_filename).toMatchObject({ maxLength: 100 });
+    expect(outil.description).toMatch(/REQUIRED when the template is marked per_recipient_document/);
+  });
+
+  it('🔴 un PDF refusé au téléchargement : refusé avec son motif, aucun bouton', async () => {
+    const { deps } = monterOuiIndividuel({ refusRecopie: 'le fichier n’est pas un document PDF' });
+    await expect(outil.executer(deps, 't1', { ...ARGS, document_url: URL_PDF }, MOI)).rejects.toThrow('document_url : le fichier n’est pas un document PDF');
+  });
+
+  it('🔴 un scénario ne prend pas de document : il lit le sien sur la fiche', async () => {
+    const { deps, jugements, recopies } = monterOuiIndividuel();
+    const scenario = OUTILS.find((o) => o.nom === 'send_scenario_to_contact')!;
+    await expect(scenario.executer(deps, 't1', { scenario: 'scn_relance', phone: '+33612345678', document_url: URL_PDF }, MOI)).rejects.toThrow(/document_url : seulement pour un modèle/);
+    expect([jugements, recopies]).toEqual([[], []]);
   });
 });
 

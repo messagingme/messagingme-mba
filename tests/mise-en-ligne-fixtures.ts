@@ -196,7 +196,7 @@ export class FauxMisesEnLigne {
     // La règle de `PgMisesEnLigne.terminer` : un envoi à une personne perd ce qu'il gardait de son destinataire.
     if (l.empreinte !== 'expurgee' && l.actions.some((a) => PORTENT_UNE_PERSONNE.includes(a.type))) {
       l.actions = l.actions.map((a) => {
-        const { telephone: _t, valeurs: _v, destinataire: _d, ...reste } = a as ActionGardee & { telephone?: string; valeurs?: string[]; destinataire?: string };
+        const { telephone: _t, valeurs: _v, destinataire: _d, document: _doc, ...reste } = a as ActionGardee & { telephone?: string; valeurs?: string[]; destinataire?: string; document?: unknown };
         return reste as ActionGardee;
       });
       Object.assign(l, { recapitulatif: [RECAPITULATIF_EFFACE], empreinte: 'expurgee' });

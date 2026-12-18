@@ -2824,8 +2824,13 @@ async function main(): Promise<void> {
       // entier (ses méthodes lisent `this`).
       consentement: contactStore,
       individuels: {
-        jugerCible: (tenant, corps) => jugerCible(depsEnvois, tenant, corps),
-        envoyer: (tenant, corps) => lancerEnvoiPublic(depsEnvois, tenant, corps, undefined, async () => true),
+        // Le PDF d'un envoi de Claude (lot C du plan du 2026-12-18) : recopié à la préparation, il voyage par son code. Les
+        // deux options sont TRANSMISES (une flèche qui les oublierait compilerait), tenu par `tests/lib-adresse-privee.test.ts`.
+        jugerCible: (tenant, corps, options) => jugerCible(depsEnvois, tenant, corps, options),
+        envoyer: (tenant, corps, options) => lancerEnvoiPublic(depsEnvois, tenant, corps, undefined, async () => true,
+          options.documentRecopie === null ? {} : { documentRecopie: options.documentRecopie }),
+        // La MÊME recopie et les MÊMES places que `POST /v1/sends` (le téléchargement gardé de production).
+        documents: { recopie: recopieDocuments, places: placesDeTelechargement },
         contacts: contactStore,
         scenarios: workflowStore,
       },

@@ -1,4 +1,4 @@
-import { champDEntete } from '../documents/entete';
+import { champDEntete, enteteParDestinataire } from '../documents/entete';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { verifyRequest } from '../lib/signature';
@@ -462,6 +462,10 @@ export function registerHubspotWorkflow(app: FastifyInstance, deps: HubspotWorkf
     // sans document (`valeur_invalide`, que l'historique du workflow montre) : jamais « voici votre devis » sans devis.
     const champDocument = champDEntete(duModele);
     if (champDocument !== null && !vue.fields?.[champDocument]) return reply.code(200).send({ issue: 'valeur_invalide' });
+    // 🔴 Le même refus, tout de suite, pour un modèle d'ouverture marqué « un document par destinataire » par l'API (plan
+    // du 2026-12-18, source `variable`) : son document vient d'un appel de l'API, et le bloc du scénario le refuserait
+    // ensuite, après la clé et la campagne. Aucun champ de la fiche ne peut le donner.
+    if (champDocument === null && enteteParDestinataire(duModele)) return reply.code(200).send({ issue: 'valeur_invalide' });
     const sources = sourcesDuBloc(duModele, g.lancable.sourcesDuBloc);
     const remplies = resolveHintParams(sources, g.lancable.variables, vue, { now: new Date(now()) });
     if (remplies.missing.length > 0) return reply.code(200).send({ issue: 'valeur_invalide' });

@@ -266,3 +266,71 @@ describe('corriger et supprimer un modèle depuis Claude (marche arrière, tâch
     expect(lourds()).toBe(0);
   });
 });
+
+/**
+ * 🔴 LA MARQUE « UN DOCUMENT PAR DESTINATAIRE » D'UN MODÈLE EXISTANT, DEPUIS CLAUDE (lot C du plan
+ * `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`) : la MÊME fonction que `PATCH /v1/templates/{name}`
+ * (`marquerModele`). Rien ne part chez Meta ; le modèle n'y est que lu. `update_template` ne peut pas la porter : il
+ * renvoie le modèle en validation et refuse un en-tête Document.
+ */
+describe('set_template_per_recipient_document : la marque depuis Claude (lot C du 2026-12-18)', () => {
+  const marque = outil('set_template_per_recipient_document');
+  const MARQUE = { position: 0, source: { type: 'variable', key: 'document' } };
+
+  function avecIndices(o: Parameters<typeof deps>[0] & { initiales?: unknown[] } = {}) {
+    const base = deps(o);
+    const ecrites: Array<{ t: string; nom: string; langue: string; hints: unknown[] }> = [];
+    const lus: string[] = [];
+    const gestion = (base.d as unknown as { modeles: { modeles: { indices: unknown } } }).modeles.modeles;
+    gestion.indices = {
+      get: async (t: string, nom: string, langue: string) => { lus.push(`${t}/${nom}/${langue}`); return o.initiales ?? []; },
+      save: async (t: string, nom: string, langue: string, hints: unknown[]) => { ecrites.push({ t, nom, langue, hints }); },
+      removeByName: async () => {},
+    };
+    return { ...base, ecrites, lus };
+  }
+
+  it('🔴 au nom d’une personne, dans toutes les offres ; une écriture idempotente, rien chez un tiers', () => {
+    expect(marque.exigePersonne).toBe(true);
+    expect(marque.fonction).toBeNull();
+    expect(outilsPour({ scopes: ['mcp:read', 'mcp:write'], personne: null }).map((o) => o.nom)).not.toContain('set_template_per_recipient_document');
+    expect(marque.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false });
+  });
+
+  it('🔴 posée sur un modèle à en-tête DOCUMENT : la position 0 s’ajoute aux variables, rien ne part chez Meta', async () => {
+    const VAR = { position: 1, source: { type: 'field', key: 'prenom' } };
+    const { d, ecrites, editions, lourds, lus } = avecIndices({ resume: { headerFormat: 'DOCUMENT', status: 'APPROVED' }, initiales: [VAR] });
+    expect(await marque.executer(d, T, { name: 'commande_prete', language: 'fr', per_recipient_document: true }, MOI))
+      .toEqual({ name: 'commande_prete', language: 'fr', per_recipient_document: true });
+    expect(ecrites).toEqual([{ t: T, nom: 'commande_prete', langue: 'fr', hints: [VAR, MARQUE] }]);
+    expect(lus).toEqual([`${T}/commande_prete/fr`]);
+    expect(editions).toEqual([]);
+    expect(lourds()).toBe(1);
+  });
+
+  it('🔴 retirée : les variables restent, la position 0 part ; permise sur tout modèle', async () => {
+    const VAR = { position: 1, source: { type: 'field', key: 'prenom' } };
+    const { d, ecrites } = avecIndices({ resume: { headerFormat: null }, initiales: [VAR, MARQUE] });
+    expect(await marque.executer(d, T, { name: 'commande_prete', language: 'fr', per_recipient_document: false }, MOI))
+      .toEqual({ name: 'commande_prete', language: 'fr', per_recipient_document: false });
+    expect(ecrites).toEqual([{ t: T, nom: 'commande_prete', langue: 'fr', hints: [VAR] }]);
+  });
+
+  it('🔴 refusée : sans en-tête DOCUMENT, sur un document pris d’un champ de la fiche, sur un modèle inconnu ; rien n’est écrit', async () => {
+    const sansDoc = avecIndices({ resume: { headerFormat: 'IMAGE' } });
+    await expect(marque.executer(sansDoc.d, T, { name: 'commande_prete', language: 'fr', per_recipient_document: true }, MOI)).rejects.toThrow(/en-tête DOCUMENT/);
+    const deFiche = avecIndices({ resume: { headerFormat: 'DOCUMENT' }, initiales: [{ position: 0, source: { type: 'field', key: 'hs_calc_document' } }] });
+    await expect(marque.executer(deFiche.d, T, { name: 'commande_prete', language: 'fr', per_recipient_document: false }, MOI)).rejects.toThrow(/champ de la fiche/);
+    const inconnu = avecIndices({ resume: { headerFormat: 'DOCUMENT' } });
+    await expect(marque.executer(inconnu.d, T, { name: 'commande_prete', language: 'en', per_recipient_document: true }, MOI)).rejects.toThrow(/modèle inconnu/);
+    expect([sansDoc.ecrites, deFiche.ecrites, inconnu.ecrites]).toEqual([[], [], []]);
+  });
+
+  it('un nom, une langue ou une marque mal formés : refusés avant toute lecture, sans compter le plafond', async () => {
+    const { d, lectures, lourds } = avecIndices({ resume: { headerFormat: 'DOCUMENT' } });
+    await expect(marque.executer(d, T, { name: 'Pas Un Nom', language: 'fr', per_recipient_document: true }, MOI)).rejects.toThrow(/name/);
+    await expect(marque.executer(d, T, { name: 'commande_prete', language: 'klingon', per_recipient_document: true }, MOI)).rejects.toThrow(/language/);
+    await expect(marque.executer(d, T, { name: 'commande_prete', language: 'fr', per_recipient_document: 'oui' }, MOI)).rejects.toThrow(/true ou false/);
+    expect([lectures(), lourds()]).toEqual([0, 0]);
+  });
+});
