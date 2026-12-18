@@ -60,6 +60,10 @@ votre numéro. Sans code au bout de 45 secondes, redemandez-le, toujours par « 
 **4. La fenêtre de Meta.** Vous y choisissez votre compte professionnel et votre numéro, Meta vous envoie un code,
 vous le saisissez, et vous allez jusqu'au dernier écran (« Finish »).
 
+À gauche de l'écran, le panneau « Dans la fenêtre de Meta » montre chacun de ses écrans, dans l'ordre, avec le geste à
+faire : faites-le défiler à la molette, sans cliquer dans la page, sinon la fenêtre de Meta passe derrière (retrouvez-la
+alors dans la barre des tâches). Le bouton passe à l'orange tant qu'elle est ouverte, au rouge s'il faut la rouvrir.
+
 Pas de compte Meta Business ? La fenêtre vous le fait créer en chemin. Si vous aviez déjà commencé, recommencer
 fonctionne : vous retrouvez le compte et le numéro existants. Quand Meta refuse, c'est son motif qui s'affiche.
 

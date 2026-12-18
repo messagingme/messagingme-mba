@@ -64,7 +64,9 @@ describe('les zones de la page du numéro', () => {
 
   it('🔴 chaque bouton des issues, et chaque bloc, est porté par la page, sous la valeur que la table vise', () => {
     for (const [cle, testid] of Object.entries({ ...BOUTONS_DU_TUNNEL, ...BLOCS_DU_TUNNEL })) {
-      expect(PAGE.includes(`data-testid="${testid}"`) || PAGE.includes(`'${testid}'`), cle).toBe(true);
+      // `testid="…"` : les boutons qui ouvrent la fenêtre de Meta passent par `BoutonFenetreMeta` (lot 3 du tunnel), qui le
+      // pose en `data-testid`.
+      expect(PAGE.includes(`data-testid="${testid}"`) || PAGE.includes(` testid="${testid}"`) || PAGE.includes(`'${testid}'`), cle).toBe(true);
     }
   });
 

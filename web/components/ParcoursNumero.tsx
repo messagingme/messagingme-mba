@@ -5,8 +5,11 @@ import { AideErreurMeta } from '@/components/AideErreurMeta';
 import { ContactPerdu } from '@/components/ContactPerdu';
 import { ConseilOrdinateur } from '@/components/ConseilOrdinateur';
 import { EcrireAuSupport } from '@/components/EcrireAuSupport';
+import { ModeOperatoire } from '@/components/ModeOperatoire';
+import { casDuModeOperatoire } from '@/lib/partage/mode-operatoire';
 import { useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Bouton, classesBouton, type TailleBouton } from '@/components/Bouton';
+import { BoutonFenetreMeta } from '@/components/BoutonFenetreMeta';
 import { Icone } from '@/components/Icone';
 import { useLocale, useT } from '@/lib/i18n';
 import { useConnexionNumero, useSignalerPageOuverte } from '@/lib/connexion-numero';
@@ -246,13 +249,19 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   /** Le numéro fourni va dans l'application : relié par le QR code (filière application), ou gardé en coexistence. */
   const dansApplication = application || choix === 'fourni_application';
   const connexion = useConnexionNumero(tenantId, api, surConnexion);
+  /**
+   * L'issue ouverte sous les questions. La carte qui garde l'application s'affiche aussi SANS issue notée : « Oui » à
+   * « Voulez-vous utiliser ce numéro-là ? », ou l'application à installer pour un numéro à soi. C'est la même issue
+   * (`coexistence`) pour le panneau de Meta et pour « Écrivez-nous ».
+   */
+  const issue = choix ?? (memeNumero === 'oui' || (deploiement === 'application' && fournir === 'non') ? 'coexistence' : null);
   // La page de connexion montrée sans numéro relié (le parcours disséqué) : `/brancher`, `/connecter-whatsapp`.
   useSignalerPageOuverte(tenantId, api, !connecte);
   /** La session de la console seule sait écrire au support (`ApiConnexionNumero.ecrireAuSupport`, lot 4 du tunnel). */
   const ecrireAuSupport = api.ecrireAuSupport?.bind(api);
   // Le lien « la page Support » de la bulle d'aide ouvre la fenêtre au lieu de quitter la page : cet écran prend
   // l'événement (`preventDefault`), une fois une issue ouverte. Avant, le lien mène à la page Support, comme partout.
-  const peutEcrire = ecrireAuSupport !== undefined && choix !== null;
+  const peutEcrire = ecrireAuSupport !== undefined && issue !== null;
   useEffect(() => {
     if (!peutEcrire) return;
     const ouvrir = (e: Event) => { e.preventDefault(); setEcrire(true); };
@@ -261,6 +270,17 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   }, [peutEcrire]);
   const ligne = parLaLigne === true || (parLaLigne === 'si-ouverte' && filiere === 'api'
     && (connexion.cfg?.solutionId ?? null) !== null && (choix === 'apporte' || choix === 'fourni'));
+  /**
+   * « Dans la fenêtre de Meta » (lot 3 du tunnel) : le panneau s'ouvre avec la fenêtre, reste après un échec pour
+   * réessayer guidé, se ferme à la connexion ou par « Masquer » ; « Revoir les étapes de Meta » le rouvre. Pas pour la
+   * ligne de crédit, dont la fenêtre diffère (`casDuModeOperatoire`).
+   */
+  const casMeta = filiere === 'api' ? casDuModeOperatoire(issue, ligne) : null;
+  const [panneauMeta, setPanneauMeta] = useState(false);
+  useEffect(() => { if (connexion.busy) setPanneauMeta(true); }, [connexion.busy]);
+  useEffect(() => { if (connecte) setPanneauMeta(false); }, [connecte]);
+  // Une autre réponse change le cas : l'ancien panneau ne reste pas affiché sans qu'on l'ait demandé.
+  useEffect(() => { setPanneauMeta(false); }, [casMeta]);
   /** Le lien de Claude, la configuration pas encore lue : ni les conditions de la carte, ni celles de la ligne. */
   const conditionsEnLecture = parLaLigne === 'si-ouverte' && connexion.cfg === null;
   useEffect(() => { surOccupe?.(connexion.busy); }, [connexion.busy, surOccupe]);
@@ -385,9 +405,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   // Par la ligne (lot 3v), la fenêtre attend la solution du partenaire : sans elle, rien ne s'ouvre par la carte chez Meta.
   const pret = connexion.cfg?.enabled === true && (!ligne || (connexion.cfg.solutionId ?? null) !== null);
   const boutonFenetre = (
-    <Bouton type="button" enCours={connexion.busy} disabled={!pret || connexion.busy} onClick={ouvrir} data-testid="ouvrir-fenetre-meta">
-      {connexion.validation ? t(VALIDATION_BOUTON.fr, VALIDATION_BOUTON.en) : connexion.busy ? t('Fenêtre de Meta ouverte…', 'Meta window open…') : t('Ouvrir la fenêtre de Meta', 'Open the Meta window')}
-    </Bouton>
+    <BoutonFenetreMeta connexion={connexion} pret={pret} onClick={ouvrir} testid="ouvrir-fenetre-meta"
+      aFaire={{ fr: 'Ouvrir la fenêtre de Meta', en: 'Open the Meta window' }} />
   );
   // Le numéro fourni par la fenêtre de Meta, en vidéo (lot 6 de l'aide à la connexion) : pas pour l'application, ni pour
   // la ligne, dont la fenêtre n'est pas celle que montre le film.
@@ -409,9 +428,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
     : choix === 'coexistence' || choix === 'fourni_application' ? PREREQUIS_META.slice(0, 1)
       : choix === 'fourni' ? PREREQUIS_META.slice(0, 2) : PREREQUIS_META;
   const boutonCoexistence = (taille: TailleBouton = 'normale') => (
-    <Bouton type="button" taille={taille} enCours={connexion.busy} disabled={!pret || connexion.busy} onClick={() => { void connexion.connect({ coexistence: true }); }} data-testid="ouvrir-fenetre-coexistence">
-      {connexion.validation ? t(VALIDATION_BOUTON.fr, VALIDATION_BOUTON.en) : connexion.busy ? t('Fenêtre de Meta ouverte…', 'Meta window open…') : t(COEXISTENCE_BOUTON.fr, COEXISTENCE_BOUTON.en)}
-    </Bouton>
+    <BoutonFenetreMeta connexion={connexion} pret={pret} taille={taille} testid="ouvrir-fenetre-coexistence" aFaire={COEXISTENCE_BOUTON}
+      onClick={() => { void connexion.connect({ coexistence: true }); }} />
   );
   /**
    * La carte qui garde l'application WhatsApp Business : ouverte par un lien de Claude, par « Vous pouvez le garder », ou
@@ -781,9 +799,19 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
           ligne de crédit exclut l'application : pas de bouton par elle. */}
       <AideErreurMeta code={connexion.erreurMeta} garder={ligne || choix === 'fourni' ? undefined : () => { void connexion.connect({ coexistence: true }); }} />
       <ContactPerdu connexion={connexion} avantDeReprendre={oublierCode} />
+      {casMeta && !connecte && (panneauMeta ? (
+        <ModeOperatoire cas={casMeta} fenetreOuverte={connexion.busy} numero={choix === 'fourni' ? numero : null} code={choix === 'fourni' ? code : null}
+          onMasquer={() => setPanneauMeta(false)} onEcrire={ecrireAuSupport ? () => setEcrire(true) : undefined} />
+      ) : (
+        <p className="mt-4 text-sm">
+          <button type="button" onClick={() => setPanneauMeta(true)} data-testid="revoir-etapes-meta" className="font-medium text-brand-600 hover:underline">
+            {t('Revoir les étapes de Meta', 'See Meta’s steps again')}
+          </button>
+        </p>
+      ))}
       {/* Lot 4 du tunnel : écrire au support sans quitter la page. La session de la console seule (le lien de Claude a
           `contact_support`), et seulement une fois une issue ouverte : avant, il n'y a que des questions à lire. */}
-      {ecrireAuSupport && choix !== null && (
+      {ecrireAuSupport && issue !== null && (
         <p className="mt-6 text-sm text-ink-700">
           {t('Besoin d’aide ? ', 'Need help? ')}
           <button type="button" onClick={() => setEcrire(true)} data-testid="ecrire-au-support" className="font-semibold text-brand-600 hover:underline">
@@ -795,7 +823,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
         <EcrireAuSupport
           envoyer={ecrireAuSupport}
           contexte={() => contexteDeclare({
-            reponses: reponsesDeLEtat(questions), choix, filiere, parLaLigne: ligne,
+            reponses: reponsesDeLEtat(questions), choix: issue, filiere, parLaLigne: ligne,
             erreur: erreur ?? connexion.error, erreurMeta: connexion.erreurMeta, contactPerdu: connexion.contactPerdu,
             fenetreBloquee: connexion.peutEtreBloquee, numeroFourni: numero !== null, codeRecu: code !== null,
             langue: locale, navigateur: window.navigator.userAgent, largeur: window.innerWidth, hauteur: window.innerHeight,

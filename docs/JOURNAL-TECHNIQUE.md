@@ -149,6 +149,22 @@ Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
   Le bilan chiffré : `docs/prive/banc-csm/LOT2-2026-12-17.md`. La suite (corriger cette règle et la remesurer, ou passer
   au lot 3) est à trancher par Julien. Essais réels 393 (ce lot) et 394 (la cartographie) à faire.
 
+## 2026-12-18 : le tunnel du numéro, lot 3 : la fenêtre de Meta accompagnée
+
+- **Ce qui part** : le bouton bleu, orange, rouge, sur les trois boutons qui ouvrent la fenêtre ; le panneau « Dans la
+  fenêtre de Meta » pour le numéro fourni, son numéro et l'application gardée, avec le code en direct au numéro fourni.
+  Console seule. Plan `docs/superpowers/plans/2026-12-18-tunnel-numero-lot-3.md`.
+- **Décisions en chemin** : la mesure « le clic fait passer la fenêtre derrière, la molette non » est laissée à l'essai
+  réel (une vraie fenêtre du système, qu'un navigateur piloté ne reproduit pas) ; pas de panneau pour la ligne de crédit
+  tant que ses captures manquent ; les captures « anglaises » des fiches montraient la fenêtre de Meta en français, une
+  seule capture par écran.
+- **Les captures** : celles des fiches d'aide (1 280 × 800), recadrées sur le contenu de la boîte de Meta et resserrées
+  sur leurs vides, pour qu'un texte de Meta reste lisible dans un panneau de 380 px.
+- **Un trou du lot 4, vu en chemin** : « Oui » à « Voulez-vous utiliser ce numéro-là ? » (et l'application à installer
+  pour un numéro à soi) affiche la carte qui garde l'application SANS noter d'issue ; « Écrivez-nous » n'y apparaissait
+  pas, le panneau non plus. L'issue se dérive désormais aussi de ces réponses (`issue` dans `ParcoursNumero`) ; un e2e,
+  vu rouge sur l'ancien code, le tient.
+
 ## 2026-12-18 : le tunnel du numéro, lot 4, livraison 2 : la fenêtre « Écrivez-nous » dans la console
 
 - **Ce qui part** : la fenêtre (`EcrireAuSupport`), la réduction des captures dans le navigateur, le lien sous l'issue

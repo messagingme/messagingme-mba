@@ -77,6 +77,18 @@ function waitFor<T>(get: () => T | undefined, timeoutMs: number): Promise<T | nu
  * l'en ferait sortir (plan de la coexistence, relecture du lot 1). Un compte lu d'une API plus ancienne (sans le champ) :
  * la fenêtre ordinaire, comme avant.
  */
+/** Où en est la fenêtre de Meta, pour le bouton qui l'ouvre (lot 3 du tunnel, spec § 9.1). */
+export type EtatDuBouton = 'a_faire' | 'ouverte' | 'validation' | 'a_reprendre';
+
+/**
+ * Bleu à faire, orange fenêtre ouverte puis validation, rouge à reprendre (une erreur, un code de Meta, un contact perdu,
+ * fenêtre fermée). Rouverte après un échec, elle redevient orange.
+ */
+export function etatDuBouton(c: Pick<ConnexionNumero, 'busy' | 'validation' | 'error' | 'erreurMeta' | 'contactPerdu'>): EtatDuBouton {
+  if (c.busy) return c.validation ? 'validation' : 'ouverte';
+  return c.error !== null || c.erreurMeta !== null || c.contactPerdu ? 'a_reprendre' : 'a_faire';
+}
+
 export function optionsDeRenouvellement(compte: { coexistence?: boolean } | null | undefined): { coexistence?: boolean } {
   return compte?.coexistence === true ? { coexistence: true } : {};
 }

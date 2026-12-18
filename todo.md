@@ -73,6 +73,19 @@ l'ouverture de l'essai, une fin d'essai illisible dans la réponse.
 - « Sans carte bancaire » reste propre aux cartes de la console : sur la vitrine, « sans carte » se lit sur la page Tarifs
   et dans l'issue du tunnel, pas sous le badge de la carte (il est en `nowrap`, une mention de plus le ferait déborder).
 
+## 🟡 Le tunnel du numéro, lot 3, la fenêtre de Meta accompagnée : ce que la relecture a laissé (2026-12-18)
+
+Corrigés dans le lot : le panneau fixé qui couvrait « Rouvrir » et « Reprendre » une fois la fenêtre fermée (il revient
+dans la page), le panneau d'un autre cas resté ouvert après un changement de réponse.
+
+- Le panneau de la ligne de crédit, quand Julien aura capturé la fenêtre du partenaire (ses deux réponses).
+- Sur la ligne de crédit sans solution du partenaire, `connect` pose une erreur sans ouvrir de fenêtre : le bouton passe
+  au rouge « Rouvrir la fenêtre de Meta » avec « rechargez la page ». Cosmétique.
+- Les textes du MCP et de la FAQ disent « Ouvrir la fenêtre de Meta » ; après un échec, l'écran dit « Rouvrir ». Juste,
+  mais le CSM pourrait le dire.
+- La connexion Facebook et l'écran du code n'ont pas de capture (consigne seule) : à tirer des rushes de
+  `~/messagingme-videos`.
+
 ## 🟡 Le tunnel du numéro, lot 4, la route « Écrivez-nous » : ce que la relecture a laissé (2026-12-18)
 
 Corrigés dans la livraison : le code de vérification du numéro qui partait dans l'e-mail, un faux de test qui aurait cassé

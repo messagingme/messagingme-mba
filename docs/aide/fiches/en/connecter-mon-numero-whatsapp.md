@@ -1,7 +1,7 @@
 ---
 description: Connect your WhatsApp number step by step: the plan, paying for your Meta messages, your number or ours, Meta's window, then the number's status.
 slug: connect-my-whatsapp-number
-traduit_de: 32ff7c
+traduit_de: 08468c
 ---
 # Connect my WhatsApp number, and read its status
 
@@ -51,6 +51,10 @@ one” gives you a new one.
 
 **4. Meta's window.** There you choose your business account and your number, Meta sends you a code, you enter it,
 and you go to the last screen (“Finish”).
+
+On the left of the screen, the “In Meta’s window” panel shows each of its screens, in order, with what to do: scroll it
+with the mouse wheel, without clicking in the page, otherwise Meta's window goes behind (find it again in the taskbar).
+The button turns orange while it is open, red if it needs reopening.
 
 No Meta Business account? The window has you create it along the way. If you had already started, starting again
 works: you find the existing account and number. When Meta refuses, its own reason shows.

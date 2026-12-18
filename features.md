@@ -3177,6 +3177,16 @@ scénario, comment importer des contacts.
     numéro que vous pourriez utiliser ? » (jusqu'au 2026-11-17) ; « Oui » au compte Meta Business menait droit à l'API,
     et « Avez-vous déjà un numéro qui fonctionne sur cette application ? » suivait « Oui » à l'application (jusqu'au
     2026-12-17).
+  - **La fenêtre de Meta accompagnée** (2026-12-18). Le bouton qui l'ouvre dit où on en est : bleu « Ouvrir la fenêtre
+    de Meta », orange « Fenêtre de Meta ouverte » puis la validation, rouge « Rouvrir la fenêtre de Meta » après une
+    erreur, une annulation ou un contact perdu (aussi sur la ligne de crédit et sur la page du lien de Claude). Avec la
+    fenêtre s'ouvre, à gauche de l'écran sur ordinateur et dans la page au téléphone, le panneau « Dans la fenêtre de
+    Meta » : chacun des écrans que Meta va montrer, dans l'ordre, le geste en gras et la capture avec ses repères, tous
+    dépliés pour se lire à la molette sans cliquer (un clic dans la page ferait passer la fenêtre de Meta derrière, ce
+    que le panneau dit en tête). Au numéro fourni, le code s'y affiche en direct. Le panneau reste après un échec, se
+    ferme à la connexion ou par « Masquer » ; « Revoir les étapes de Meta » le rouvre ; « Bloqué ? Écrivez-nous » en
+    pied. Trois cas : le numéro fourni, son propre numéro, l'application gardée (le numéro fourni mis dans l'application
+    compris). Pas de panneau pour la ligne de crédit, dont la fenêtre diffère.
 - ✅ **La carte chez Meta, juste après la connexion.** Dans notre montage, Meta facture le client directement : sans
   carte valable (Visa ou Mastercard), seules les réponses dans la fenêtre de 24 heures partent, les modèles sont
   bloqués. Messaging Me le détecte (la santé du compte, relue en général toutes les 20 minutes, et à chaque ouverture

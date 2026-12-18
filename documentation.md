@@ -9019,6 +9019,16 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   Telegram, sous UNE clé de retenue par espace (une alerte par demi-heure, quelle que soit la cause, le texte la dit). Les
   deux nourrissent aussi l'état que lit l'attente de Claude (`fenetreSansRetour`) et le bilan d'échecs de `/ops`. Le
   téléphone d'une page quittée se lit sur `audit_log.agent_utilisateur` (0351), pas dans le signal.
+- **La fenêtre de Meta accompagnée** (lot 3 du tunnel, spec § 9). Les trois boutons qui l'ouvrent (son numéro,
+  l'application gardée, la ligne de crédit) passent par `web/components/BoutonFenetreMeta.tsx` : sa couleur et son
+  libellé se dérivent de `etatDuBouton` (`web/lib/connexion-numero.ts`, depuis `busy`, `validation`, `error`,
+  `erreurMeta`, `contactPerdu`), variantes `attente` et `echec` du `Bouton`. Le panneau `web/components/ModeOperatoire.tsx`
+  lit une source unique, `web/lib/partage/mode-operatoire.ts` (les écrans par cas, `casDuModeOperatoire` depuis l'issue
+  ouverte ; aucun pour la ligne de crédit), et des captures recadrées par `scripts/mode-operatoire/recadrer.py` depuis
+  celles des fiches d'aide (`web/public/mode-operatoire/`). `ParcoursNumero` l'ouvre quand `busy` passe à vrai, le
+  ferme à la connexion ; il est `fixed` à gauche à partir de `lg`, dans la page en dessous. 🔴 Aucun clic n'y est
+  nécessaire fenêtre ouverte (un clic ramène la page devant) : tout est déplié, et l'agrandissement d'une capture n'existe
+  que fenêtre fermée.
 - **« Écrivez-nous » pendant la connexion** (`POST /tenants/:tenantId/support/connexion`, dans `src/http/support.ts` à
   côté du formulaire de support, sous sa garde et son plafond de cinq demandes par minute et par personne ; le corps et
   les fonctions pures dans `src/http/support-connexion.ts`, spec du tunnel § 10). Le client envoie un message, zéro à

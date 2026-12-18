@@ -1268,3 +1268,83 @@ test('🔴 le lien « la page Support » de la bulle d’aide ouvre la fenêtre 
   await expect(page.getByTestId('support-connexion')).toBeVisible();
   await expect(page).toHaveURL(/\/connecter-whatsapp/);
 });
+
+// --- La fenêtre de Meta accompagnée (lot 3 du tunnel, spec § 9) ---
+
+/** Un SDK de Meta dont la fenêtre reste ouverte jusqu'à ce que le test la ferme (`window.__fermerMeta(réponse)`). */
+const SDK_FENETRE_TENUE = 'window.FB={init:function(){},login:function(cb){window.__fermerMeta=function(r){cb(r)}}};';
+
+test('🔴 la fenêtre de Meta accompagnée : bouton orange, panneau à gauche avec le code en direct, puis rouge et le panneau reste (lot 3)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_FENETRE_TENUE }));
+  await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+  await simulerNumeroFourni(page, { lecturesAvantCode: 1 });
+  await page.goto('/connecter-whatsapp');
+  await page.getByTestId('carte-meta-choisir').click();
+  await allerAuNumeroFourni(page);
+  await page.getByTestId('obtenir-numero').click();
+  const bouton = page.getByTestId('ouvrir-fenetre-meta');
+  await expect(bouton).toHaveAttribute('data-etat', 'a_faire');
+  // Avant la fenêtre : le panneau se consulte sur demande, il ne s'impose pas.
+  await expect(page.getByTestId('mode-operatoire')).toHaveCount(0);
+  await expect(page.getByTestId('revoir-etapes-meta')).toBeVisible();
+
+  await bouton.click();
+  await expect(bouton).toHaveAttribute('data-etat', 'ouverte');
+  await expect(bouton).toHaveText('Fenêtre de Meta ouverte…');
+  const panneau = page.getByTestId('mode-operatoire');
+  await expect(panneau).toBeVisible();
+  await expect(panneau).toHaveAttribute('data-cas', 'fourni');
+  // À gauche de l'écran, sur toute la hauteur.
+  const boite = (await panneau.boundingBox())!;
+  expect(boite.x).toBe(0);
+  expect(boite.height).toBeGreaterThanOrEqual(850);
+  // Tous les écrans dépliés, dans l'ordre ; le numéro rappelé, le geste en gras.
+  await expect(panneau.locator('li[data-testid^="mode-operatoire-ecran-"]')).toHaveCount(7);
+  await expect(page.getByTestId('mode-operatoire-numero')).toHaveText('+441235619343');
+  await expect(page.getByTestId('mode-operatoire-ecran-numero').locator('strong', { hasText: '« Appel téléphonique »' })).toHaveCount(1);
+  await expect(panneau.getByTestId('mode-operatoire-repere').first()).toBeAttached();
+  // Le code arrive dans le panneau, sans un clic.
+  await expect(page.getByTestId('mode-operatoire-code')).toContainText('345679', { timeout: 12_000 });
+  // Fenêtre ouverte, rien à cliquer dans le panneau pour lire : pas de « Voir en grand ».
+  await expect(panneau.getByText('Voir en grand')).toHaveCount(0);
+
+  // La fenêtre rend sans code : le bouton passe au rouge, le panneau reste pour réessayer guidé.
+  await page.evaluate(() => (window as unknown as { __fermerMeta(r: unknown): void }).__fermerMeta({}));
+  await expect(bouton).toHaveAttribute('data-etat', 'a_reprendre');
+  await expect(bouton).toHaveText('Rouvrir la fenêtre de Meta');
+  await expect(panneau).toBeVisible();
+  // Fenêtre fermée, le panneau revient dans la page : il ne couvre plus le bouton rouge.
+  await expect(panneau).toHaveCSS('position', 'static');
+  await bouton.click({ trial: true });
+  await expect(panneau.getByText('Voir en grand').first()).toBeVisible();
+
+  // « Masquer », puis « Revoir les étapes de Meta ».
+  await page.getByTestId('mode-operatoire-masquer').click();
+  await expect(panneau).toHaveCount(0);
+  await page.getByTestId('revoir-etapes-meta').click();
+  await expect(page.getByTestId('mode-operatoire')).toBeVisible();
+  // Son pied ouvre « Écrivez-nous » (lot 4).
+  await page.getByTestId('mode-operatoire-ecrire').click();
+  await expect(page.getByTestId('support-connexion')).toBeVisible();
+});
+
+test('🔴 l’application gardée : le panneau de la coexistence, avec le code QR ; au téléphone, il est dans la page (lot 3)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_FENETRE_TENUE }));
+  await jusquAuMemeNumero(page);
+  await page.getByTestId('question-meme-numero-oui').click();
+  await page.getByTestId('ouvrir-fenetre-coexistence').click();
+  const panneau = page.getByTestId('mode-operatoire');
+  await expect(panneau).toHaveAttribute('data-cas', 'coexistence');
+  await expect(page.getByTestId('mode-operatoire-ecran-qr')).toBeVisible();
+  await expect(page.getByTestId('mode-operatoire-code')).toHaveCount(0);
+  await expect(panneau).toHaveCSS('position', 'static');
+});
+
+test('🔴 « Oui » à « ce numéro-là » : la carte qui garde l’application porte aussi « Écrivez-nous » (lot 4, vu au lot 3)', async ({ page }) => {
+  await jusquAuMemeNumero(page);
+  await expect(page.getByTestId('ecrire-au-support')).toHaveCount(0);
+  await page.getByTestId('question-meme-numero-oui').click();
+  await expect(page.getByTestId('ecrire-au-support')).toBeVisible();
+});

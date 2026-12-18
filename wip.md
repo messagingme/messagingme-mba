@@ -32,9 +32,9 @@ l'onglet, ce qu'il reste à faire une fois connecté) est poussé le 2026-12-17,
   vous fournisse un numéro ? » aussi sur l'API, des réponses qui disent ce qu'elles font, l'avertissement d'une ligne, le
   bloc « garder l'application » à deux lignes, l'historique qui reste à l'écran, la légende de l'icône WhatsApp Business (un +, pas un B) :
   son essai réel par Julien ;
-- **le lot 3**, la fenêtre de Meta accompagnée (le bouton orange puis rouge, le mode opératoire en captures à côté de la
-  fenêtre, dont l'écran « Saisir un nouveau numéro de téléphone » et le « Connect » du message Facebook Business dans
-  l'application).
+- **le lot 3**, la fenêtre de Meta accompagnée : le bouton et le panneau livrés le 2026-12-18 (plan
+  `docs/superpowers/plans/2026-12-18-tunnel-numero-lot-3.md`) ; restent l'essai réel de Julien sous Windows (Chrome, Edge)
+  et le panneau de la ligne de crédit, qui attend ses captures de la fenêtre du partenaire.
 
 ## L'ESSAI GRATUIT SANS CARTE, SOLO ET PRO (EN PRODUCTION LE 2026-12-18 ; RESTENT L'ESSAI RÉEL ET DEUX DÉCISIONS)
 

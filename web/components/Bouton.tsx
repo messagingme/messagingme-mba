@@ -21,7 +21,7 @@ import type { ComponentPropsWithRef } from 'react';
  * curseur d'attente, au lieu de pâlir comme un bouton simplement indisponible. Il ne désactive RIEN : c'est
  * toujours `disabled` qui décide.
  */
-export type VarianteBouton = 'principal' | 'secondaire' | 'discret' | 'choix';
+export type VarianteBouton = 'principal' | 'secondaire' | 'discret' | 'choix' | 'attente' | 'echec';
 export type TailleBouton = 'normale' | 'petite' | 'grande';
 
 // `bouton` n'est pas une classe Tailwind : c'est la marque que `globals.css` lit pour ne pas ajouter son retour
@@ -43,6 +43,10 @@ const VARIANTES: Record<VarianteBouton, string> = {
   secondaire: 'border border-ink-200 bg-white text-ink-900 hover:bg-ink-50 active:bg-ink-100 disabled:hover:bg-white',
   discret: 'text-brand-600 hover:bg-brand-50 active:bg-brand-100 disabled:hover:bg-transparent',
   choix: 'border-2 border-brand-600 bg-white font-semibold text-brand-700 hover:bg-brand-50 active:bg-brand-100 disabled:hover:bg-white',
+  // La fenêtre de Meta ouverte, puis à reprendre (lot 3 du tunnel) : l'état se lit à la couleur, comme un voyant.
+  // Le texte foncé sur l'or : en blanc, il ne se lirait pas (contraste sous 2,5).
+  attente: 'bg-alerte-500 text-ink-900 hover:bg-alerte-400 active:bg-alerte-600 disabled:hover:bg-alerte-500',
+  echec: 'bg-danger-600 text-white hover:bg-danger-700 active:bg-danger-800 disabled:hover:bg-danger-600',
 };
 
 const TAILLES: Record<TailleBouton, string> = {
