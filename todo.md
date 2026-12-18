@@ -57,6 +57,20 @@ l'ouverture de l'essai, une fin d'essai illisible dans la réponse.
 - « Sans carte bancaire » reste propre aux cartes de la console : sur la vitrine, « sans carte » se lit sur la page Tarifs
   et dans l'issue du tunnel, pas sous le badge de la carte (il est en `nowrap`, une mention de plus le ferait déborder).
 
+## 🟡 Le tunnel du numéro, lot 4, la route « Écrivez-nous » : ce que la relecture a laissé (2026-12-18)
+
+Corrigés dans la livraison : le code de vérification du numéro qui partait dans l'e-mail, un faux de test qui aurait cassé
+le typage, les deux lectures de l'état rendues indépendantes, le nom de l'espace coupé dans le sujet.
+
+- Dans l'onglet Connexions de `/ops`, une demande de support devient la « dernière étape » de l'espace : elle le remonte
+  en tête et masque, dans la LISTE, une erreur plus ancienne (la frise la montre toujours). À juger à l'usage.
+- Un délai de Resend (30 s) rend 422 alors que l'e-mail est peut-être parti : un second essai fait un doublon. Le client
+  Resend sait déjà porter une clé d'idempotence (`cleIdempotence`), à dériver du message et de la taille des captures.
+- La lecture de la frise a un délai de 20 s : lente, elle retarde la réponse d'autant. Une course à cinq secondes
+  rendrait « indisponible » à la place.
+- La garde est un `preHandler` : Fastify lit jusqu'à 8,6 Mo de JSON avant de refuser une requête sans session (comme les
+  routes des médias et des Flows).
+
 ## 🟡 L'essai sans carte, lot C (vitrine, aide, plugin) : ce que la relecture a laissé (2026-12-17, aucun rouge)
 
 Corrigé dans le lot : deux phrases de la skill de mise en service qui disaient encore que `subscribe_pro` rend un lien

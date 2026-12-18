@@ -139,6 +139,7 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'numero.fenetre_annulee': ['Fenêtre de Meta fermée sans aller au bout', 'Meta window closed before the end'],
   'numero.fenetre_erreur': ['Fenêtre de Meta fermée sur une erreur', 'Meta window closed on an error'],
   'numero.fenetre_quittee': ['Page quittée, fenêtre de Meta ouverte', 'Page left, Meta window open'],
+  'numero.support_ecrit': ['Support écrit pendant la connexion', 'Support contacted during the connection'],
   'numero.connexion_echouee': ['Connexion du numéro refusée après la fenêtre de Meta', 'Number connection refused after Meta’s window'],
   'numero.active': ['Numéro WhatsApp activé', 'WhatsApp number activated'],
   'contact.exporte': ['Historique d’un contact exporté', 'Contact history exported'],

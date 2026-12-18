@@ -347,6 +347,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
 
   // Le Support (support)
   'POST /support': outil('contact_support'),
+  'POST /support/connexion': humain('« Écrivez-nous » pendant la connexion du numéro : la personne colle ses captures d’écran dans la console ; '
+    + 'par Claude, `contact_support` écrit au support avec l’état de l’espace'),
 
   // Le rangement en dossiers (dossiers)
   'GET /dossiers': ecran('le rangement des scénarios et des modèles en dossiers'),

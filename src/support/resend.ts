@@ -29,6 +29,11 @@ export interface SendEmailInput {
   tags?: Array<{ name: string; value: string }>;
   /** En-tête `Idempotency-Key` (lot 7) : la même clé pendant 24 h rend la même réponse, sans second envoi. */
   cleIdempotence?: string;
+  /**
+   * Les pièces jointes (lot 4 du tunnel du numéro, 2026-12-18 : les captures d'un client bloqué). Le nom et le type sont
+   * ceux que l'APPELANT a fabriqués et vérifiés, jamais ceux d'un client ; le contenu part en base64, comme Resend l'attend.
+   */
+  piecesJointes?: ReadonlyArray<{ nom: string; type: string; contenu: Buffer }>;
 }
 
 export type MessageResend = Omit<SendEmailInput, 'from'>;
@@ -87,6 +92,9 @@ export class ResendClient {
           ...(input.replyTo ? { reply_to: input.replyTo } : {}),
           ...(input.headers && Object.keys(input.headers).length > 0 ? { headers: input.headers } : {}),
           ...(input.tags && input.tags.length > 0 ? { tags: input.tags } : {}),
+          ...(input.piecesJointes && input.piecesJointes.length > 0
+            ? { attachments: input.piecesJointes.map((p) => ({ filename: p.nom, content: p.contenu.toString('base64'), content_type: p.type })) }
+            : {}),
         }),
       });
     } catch (err) {

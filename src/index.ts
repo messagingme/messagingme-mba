@@ -72,6 +72,7 @@ import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { PgEssaisStore } from './offres/essai.pg';
 import { ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
+import { etatPourLeSupport } from './http/support-connexion';
 import { ouvrirPro, ouvrirPortailPro, type DepsPro } from './stripe/pro';
 import { creerSoloApresDescente } from './stripe/descente-solo';
 import { changerSieges, siegesChezStripe, type DepsSieges } from './stripe/sieges';
@@ -2917,11 +2918,13 @@ async function main(): Promise<void> {
     })
     : null;
 
+  /** L'état de la connexion du numéro : la lecture de `get_setup_state`, et, SANS son effet (le crédit servi), celle du support. */
+  const depsEtatConnexion = {
+    numeros: numerosFournis, numeroConnecte, abonnements: abonnementsNumero,
+    offre: offreQuiInclutLeNumero, application: connexionApplication, fenetreSansRetour, erreurNumeroDeLApplication,
+  };
   const lireEtatNumeroMcp = async (tenant: string) => servirLeCreditSiRelie(
-    await lireEtatConnexion({
-      numeros: numerosFournis, numeroConnecte, abonnements: abonnementsNumero,
-      offre: offreQuiInclutLeNumero, application: connexionApplication, fenetreSansRetour, erreurNumeroDeLApplication,
-    }, tenant),
+    await lireEtatConnexion(depsEtatConnexion, tenant),
     tenant, (t) => connexionApplication.offrirCredit(t),
   );
   const connexionNumeroMcp = creerAccompagnementConnexionNumeroMcp({
@@ -3178,12 +3181,27 @@ async function main(): Promise<void> {
       : {}),
   };
 
+  /** La frise du parcours de connexion : l'onglet Connexions de `/ops`, et l'historique joint à une demande de support. */
+  const lecteurParcours = new PgParcoursConnexionStore(pool);
   const depsSupport: NonNullable<DepsServeur['support']> = {
     enabled: envoisResend !== null && !!config.SUPPORT_TO,
     getUserEmail: async (userId) => (await userStore.getById(userId))?.email ?? null,
+    // « Écrivez-nous » pendant la connexion du numéro (lot 4 du tunnel) : ce que le SERVEUR lit pour l'équipe.
+    nomDeLEspace: (tenant) => opsStore.getTenantName(tenant),
+    // L'offre relue sans cache et l'état de la connexion, sans l'effet de la lecture de Claude (aucun crédit servi d'ici),
+    // et sans le code de vérification du numéro (`etatPourLeSupport`).
+    etatDeLEspace: (tenant) => etatPourLeSupport({
+      offre: async () => (await offresSansCache.offreDe(tenant)).offre,
+      numero: () => lireEtatConnexion(depsEtatConnexion, tenant),
+    }),
+    historiqueDeConnexion: async (tenant) => (await lecteurParcours.frise(tenant)).etapes.map((e) => {
+      const detail = Object.keys(e.detail).length > 0 ? ` ${JSON.stringify(e.detail)}` : '';
+      return `${e.at} ${e.action} (${e.passage})${e.repetitions ? ` x${e.repetitions}` : ''}${detail}`;
+    }),
+    audit: auditSink,
     // Le support d'un Business est prioritaire (spec Business) : l'offre en cache suffit, le sujet le dit à l'équipe.
     prioritaire: async (tenant) => (await offres.offreDe(tenant)).offre === 'business',
-    sendSupport: async ({ tenantId, userId, email, subject, message }) => {
+    sendSupport: async ({ tenantId, userId, email, subject, message, piecesJointes }) => {
       const text = [
         'Nouveau message de support (console MBA)',
         '',
@@ -3201,6 +3219,8 @@ async function main(): Promise<void> {
         subject: `[Support MBA] ${subject}`,
         text,
         ...(email ? { replyTo: email } : {}),
+        // Les captures de « Écrivez-nous » : Resend refuse-t-il une pièce jointe, tout l'envoi échoue, et l'écran le dit.
+        ...(piecesJointes && piecesJointes.length > 0 ? { piecesJointes } : {}),
       });
     },
   };
@@ -4790,7 +4810,7 @@ async function main(): Promise<void> {
     },
     // L'activation des espaces dans `/ops` (lot 0 du CSM virtuel) : une lecture seule, bornée et sous délai.
     opsActivation: { lecteur: new PgActivationStore(pool) },
-    opsParcours: { lecteur: new PgParcoursConnexionStore(pool) },
+    opsParcours: { lecteur: lecteurParcours },
     support: depsSupport,
     // Le contrat OpenAPI (lot 16) : il ne dépend que du code, `GET /openapi.json` le sert tel quel.
     openapi: { contrat: contratOpenapi },

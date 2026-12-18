@@ -46,6 +46,8 @@ export const ACTIONS_PARCOURS = [
   'numero.page_ouverte', 'numero.fenetre_ouverte', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_quittee',
   'numero.contact_perdu',
   'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte', 'numero.active',
+  // Le client a écrit au support pendant sa connexion (« Écrivez-nous », lot 4 du tunnel) : la frise le montre.
+  'numero.support_ecrit',
 ] as const;
 /** Un échec : la page quittée pendant la fenêtre en est un, comme le contact perdu (le code n'a plus où arriver, 2026-12-17). */
 export const ACTIONS_ECHEC = ['numero.fenetre_erreur', 'numero.contact_perdu', 'numero.fenetre_quittee', 'numero.connexion_echouee'] as const;

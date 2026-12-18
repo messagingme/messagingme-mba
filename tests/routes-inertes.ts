@@ -539,10 +539,14 @@ export const analysesInertes: Pick<AnalysesDep, 'getNuageQualitatif' | 'joursAna
   joursAnalyse: async () => [],
 };
 
-export const supportInerte: Pick<SupportRouteDeps, 'getUserEmail' | 'prioritaire'> = {
+export const supportInerte: Pick<SupportRouteDeps, 'getUserEmail' | 'prioritaire' | 'nomDeLEspace' | 'etatDeLEspace' | 'historiqueDeConnexion'> = {
   prioritaire: async () => false,
   // Absente : pas de reply-to.
   getUserEmail: async () => null,
+  // « Écrivez-nous » pendant la connexion (lot 4 du tunnel) : un espace sans nom lu, sans état ni étape.
+  nomDeLEspace: async () => null,
+  etatDeLEspace: async () => 'indisponible',
+  historiqueDeConnexion: async () => [],
 };
 
 export const modelesInertes: Pick<DepsGestionModeles, 'getPublishedFlow' | 'indices' | 'tracking' | 'champsDeclares'> = {
@@ -890,10 +894,7 @@ export const mcpPrerequisInerte: Pick<DepsMcp, 'prerequis'> = {
     etatDuCompte: neDevraitPasEtreAppelee('prerequis.etatDuCompte'),
     demanderCode: neDevraitPasEtreAppelee('prerequis.demanderCode'),
     activer: neDevraitPasEtreAppelee('prerequis.activer'),
-    support: {
-      enabled: false, sendSupport: neDevraitPasEtreAppelee('prerequis.support.sendSupport'),
-      getUserEmail: async () => null, prioritaire: async () => false,
-    },
+    support: { ...supportInerte, enabled: false, sendSupport: neDevraitPasEtreAppelee('prerequis.support.sendSupport') },
   },
 };
 

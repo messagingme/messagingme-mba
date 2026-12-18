@@ -89,6 +89,23 @@ Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
   Le bilan chiffré : `docs/prive/banc-csm/LOT2-2026-12-17.md`. La suite (corriger cette règle et la remesurer, ou passer
   au lot 3) est à trancher par Julien. Essais réels 393 (ce lot) et 394 (la cartographie) à faire.
 
+## 2026-12-18 : le tunnel du numéro, lot 4, livraison 1 : la route « Écrivez-nous » pendant la connexion
+
+- **Ce qui part** : `POST /tenants/:tenantId/support/connexion`, les pièces jointes dans le client Resend, la trace
+  `numero.support_ecrit` dans le parcours de `/ops`. L'écran (la fenêtre de la console) vient après le déploiement de
+  l'API : une API d'avant ignorerait les captures sans rien dire. Plan
+  `docs/superpowers/plans/2026-12-18-tunnel-numero-lot-4.md`.
+- **Un écart au plan, décidé en chemin** : l'état joint à l'e-mail est l'offre et la connexion du numéro, pas toute la
+  lecture de `get_setup_state`. Le câblage du MCP est une littérale en ligne de `buildServer` ; la hisser pour cette
+  route aurait déplacé deux cents lignes d'un fichier de câblage partagé. Ce qu'on y perd : les agents et le répondeur,
+  sans rapport avec un blocage de connexion.
+- **Ce que la relecture indépendante a attrapé** : `lireEtatConnexion` rend le code de vérification du numéro, encore
+  valable, et l'état partait tel quel dans l'e-mail (Resend, puis les boîtes de l'équipe). `etatPourLeSupport` ne dit
+  plus qu'« un code est arrivé, à telle heure » ; test vu rouge avant. Et un faux de test (`mcpPrerequisInerte`) qui
+  construisait les dépendances du support à la main aurait cassé le typage en CI : il étale désormais `supportInerte`.
+- **Leçon locale** : une lecture « d'état » réutilisée pour un autre canal (un e-mail au lieu de l'écran du client)
+  transporte ce que le premier canal avait le droit de voir. Avant de la brancher ailleurs, lire son type champ par champ.
+
 ## 2026-12-18 : l'essai gratuit sans carte en production (lots A à C), et ce que la nuit a préparé
 
 - **En production** : l'API et les workers sur `64f06d4c5` (run 50140400218, `migration=aucune`, approuvé par Julien).

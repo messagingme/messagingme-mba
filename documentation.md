@@ -8989,6 +8989,19 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   Telegram, sous UNE clé de retenue par espace (une alerte par demi-heure, quelle que soit la cause, le texte la dit). Les
   deux nourrissent aussi l'état que lit l'attente de Claude (`fenetreSansRetour`) et le bilan d'échecs de `/ops`. Le
   téléphone d'une page quittée se lit sur `audit_log.agent_utilisateur` (0351), pas dans le signal.
+- **« Écrivez-nous » pendant la connexion** (`POST /tenants/:tenantId/support/connexion`, dans `src/http/support.ts` à
+  côté du formulaire de support, sous sa garde et son plafond de cinq demandes par minute et par personne ; le corps et
+  les fonctions pures dans `src/http/support-connexion.ts`, spec du tunnel § 10). Le client envoie un message, zéro à
+  trois captures en base64 et un contexte déclaré par son navigateur, lus par un schéma strict. 🔴 Rien de ce qu'il déclare
+  ne décide : une image se reconnaît à ses premiers octets (`imageReconnue` : PNG, JPEG, WebP ; tout le reste, 422 et rien
+  ne part), son nom de pièce jointe est fabriqué par le serveur (`capture-1.png`), et le schéma refuse qu'on envoie un nom,
+  un type ou une adresse de réponse. La borne de 2 Mo se compte sur les octets décodés, la limite de corps de la route
+  (`CORPS_MAX_OCTETS`) sur le base64. Le serveur lit lui-même l'adresse de réponse, le nom de l'espace, son état
+  (`etatPourLeSupport` : l'offre et `lireEtatConnexion`, 🔴 sans le code de vérification du numéro, qui n'est jamais
+  écrit dans un e-mail) et l'historique de sa connexion (la frise ci-dessous) ; une lecture en panne ne retient pas la
+  demande. L'e-mail part par Resend avec ses pièces jointes (`piecesJointes`, `src/support/resend.ts`) ; un envoi refusé
+  rend 422 et ne trace rien. La demande s'écrit au journal (`numero.support_ecrit`, le nombre de captures, jamais le
+  message) et entre dans le parcours (`ACTIONS_PARCOURS`) : la frise de `/ops` la montre.
 - **Ce qui se lit** (`src/ops/parcours-connexion.pg.ts`, module `src/http/ops-parcours.ts`, entrée `opsParcours`,
   `session-ops`) : `GET /ops/parcours-connexion?jours=1|7|30` (7 par défaut), les espaces dont le parcours a bougé, ceux
   qui ne sont pas encore connectés en tête (la date de connexion lue sur TOUT le journal de l'espace), avec leurs échecs
