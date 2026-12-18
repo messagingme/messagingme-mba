@@ -45,6 +45,10 @@
   `repondues`. Une ancienne API ignorerait `?repondues=1` et montrerait tout sous ce nom.
 - **Les preuves** : le test d'intégration du dossier joué au banc PGlite (29 verts), puis vu rouge sans
   `m.direction = 'in'` (le fil de campagne silencieux y entre, deux tests rougissent avec ce symptôme).
+- **En production** le 2026-12-18 : run 50314385152 (`f80e8bf5b`, aucune migration), après celui de `c23f17e14`.
+  Essai réel par une sonde en lecture seule sur le code en service : chez MUTAC, 74 conversations dans le dossier et un
+  compteur à 74 (sur 923 dans « Tout »), aucune listée sans message du client, aucune visible hors du dossier qui en
+  porte un ; 69 des 74 ne sont pas dans « À traiter », la plupart tenues par l'agent de Meta qui a répondu en dernier.
 
 ## 2026-12-18 : l'ancien bouton d'un modèle rejoue sa branche, une fois son parcours fini (MUTAC)
 
