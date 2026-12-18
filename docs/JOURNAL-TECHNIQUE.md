@@ -115,6 +115,22 @@ Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
 - **Le plan du lot 4 du tunnel du numéro** (« Écrivez-nous » pendant la connexion) est écrit, pas commencé :
   `docs/superpowers/plans/2026-12-18-tunnel-numero-lot-4.md`.
 
+## 2026-12-18 : la planète des langues, le titre portugais et les téléphones qui bougent (vitrine, `90f2d6bfd`, `0a6119a4a`)
+
+- **La planète** (`90f2d6bfd`) : les drapeaux côte à côte de l'en-tête deviennent un bouton rond (un globe au trait) qui
+  ouvre la liste Français, English, Português, dans la barre et dans le burger. Gabarits `entete.<langue>.html` et
+  `entete.ts` modifiés, puis les pages régénérées (`npm run vitrine:entete`). Vérifié au navigateur, à l'ordinateur
+  (survol, descente de la planète vers la liste sans fermeture) et en vue mobile (burger), en ligne sur `/en/`,
+  `/pt/precos/` et `/tarifs/`.
+- **Le titre portugais** (`0a6119a4a`) : sur `/pt/`, la seconde ligne du titre passait sur le téléphone. Le texte est
+  raccourci (« em alavanca de desempenho. »), ce qui ne suffisait pas (13 px de trop en local), puis le corps est réduit
+  en portugais au bureau. En ligne à 1440 px : le titre finit à 754 px, le téléphone commence à 826.
+- **Les téléphones de la une** (`0a6119a4a`) : ils flottent et penchent vers la souris, à la demande de Julien (« comme
+  sur getwax.io », site non consulté : c'est une interprétation, validée par lui à l'œil le 2026-12-18).
+- **Non essayé** : un vrai téléphone, un clic réel de souris sur une langue (les liens sont vérifiés par leurs adresses).
+- **La sonde faussée** : après le second push, la sonde cherchait « flotte » dans le CSS en ligne, mot que l'ancienne
+  version contenait déjà ; elle a dit « déployé » sur l'ancienne page. Refaite sur le titre de `/pt/`.
+
 ## 2026-12-17 : la page quittée pendant la fenêtre de Meta alerte comme le contact perdu
 
 - **Le cas** : l'espace warxg3 (ACTIFF TRANSPORT, venu par ChatGPT, Free, coexistence). Il a ouvert trois fenêtres de

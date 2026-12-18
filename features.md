@@ -26,12 +26,16 @@ répondre en parallèle, comme secours et pour toutes les adresses déjà distri
 webhook Meta, MCP). Rien de ce qui a été envoyé à un client ne cesse de fonctionner.
 
 ✅ **La vitrine existe en anglais** (2026-10-16) : chaque page a sa jumelle sous `app.messagingme.fr/en/`
-(`/en/features/…`, `/en/contact/`), et le drapeau anglais de l'en-tête mène à la jumelle de la page affichée, le
-français à l'inverse. Les chiffres et les opérateurs restent ceux de la France. Le formulaire de contact anglais
+(`/en/features/…`, `/en/contact/`), et le menu des langues de l'en-tête (une planète, qui ouvre la liste Français, English, Português,
+la langue courante cochée) mène à la jumelle de la page affichée. Les chiffres et les opérateurs restent ceux de la France. Le formulaire de contact anglais
 répond en anglais (ses erreurs, sa page de remerciement), et l'équipe reçoit la demande avec la mention de la langue.
 Les liens vers le site institutionnel, qui n'existe qu'en français, le disent (« in French »). Les films (ceux de
 l'accueil, sur une nouvelle musique, et les six courts films des fonctionnalités) et les écrans de la console montrés
 sur les pages existent dans les deux langues. La page « introuvable » parle anglais sous `/en/`.
+
+✅ **Les téléphones de l'accueil bougent** (2026-12-18) : les deux téléphones de la une flottent doucement, en décalé,
+et penchent de quelques degrés vers la souris, celui de devant un peu plus que celui du fond. Dans les trois langues,
+à l'ordinateur et à la souris seulement ; coupé pour qui a demandé moins d'animations.
 
 ✅ **La vitrine a sa page développeurs** (2026-10-12, lot 18), devenue « Avec votre IA » : `app.messagingme.fr/buildwithyourai/`
 (adresse `/developpeurs/` jusqu'au 2026-12-16), et sa jumelle en anglais `/en/buildwithyourai/`. Pour qui construit avec Claude Code, Cursor ou Lovable :
@@ -293,7 +297,7 @@ ses trois branchements, ce que coûtent l'abonnement et les messages. Chaque pag
 mêmes pages commerciales que l'anglais (accueil, prix, les sept fonctionnalités, les secteurs et les intégrations CRM,
 les cas d'usage, « Com a sua IA » et la doc développeurs, Começar, la Central de confiança, les outils gratuits, les
 guides, le contact et le livre blanc), générées depuis le français (`npm run vitrine:portugais`). Le même menu et le même
-pied que l'anglais, trois drapeaux (France, Royaume-Uni, Brésil) sur chaque page et ses jumelles, la bannière des
+pied que l'anglais, la planète des langues (Français, English, Português) sur chaque page et ses jumelles, la bannière des
 cookies, la page 404 et les messages du formulaire en portugais. Elles montrent les films et les captures de la vitrine
 anglaise, ouvrent la console en anglais (la console ne parle que français et anglais), gardent les prix en euros, et le
 simulateur de coûts s'ouvre sur le Brésil. Le formulaire de contact et celui du livre blanc reviennent sur leurs pages

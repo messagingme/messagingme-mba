@@ -146,6 +146,9 @@ de paiement.
 - **La recherche du menu de l'aide portugaise** ne lit que le titre d'un article (`motsPt` recalcule sur le texte affiché),
   là où le français et l'anglais lisent aussi son chapeau ; le lien « Perguntas frequentes » du menu ne porte que ces deux
   mots. Les cartes et la FAQ de l'accueil de l'aide, elles, sont complètes. À reprendre en traduisant les chapeaux.
+- **Le titre de la une passe sur le téléphone entre 961 et 1180 px de large environ** (2026-12-18) : mesuré en portugais
+  (à 1000 px, le titre finit à 544 px et le téléphone commence à 460), et le français y passe aussi vers 1000 px d'après
+  le calcul, non mesuré. Au-delà, le corps réduit du portugais (`.une h1:lang(pt)`) suffit.
 
 ## Plugin OpenAI : la suppression de contacts décrite à l'ancienne (2026-12-17)
 
