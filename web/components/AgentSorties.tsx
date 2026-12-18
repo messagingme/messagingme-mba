@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { inputClsAuto } from '@/lib/ui';
 import type { SortieAgent } from '@/lib/api-agent';
-import { MAX_SORTIES, normaliserCodeSortie } from '@/lib/partage/sorties-agent';
+import { estCodeSortieReservee, MAX_SORTIES, normaliserCodeSortie } from '@/lib/partage/sorties-agent';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 
@@ -33,8 +33,9 @@ export function CodeSortieInput({ sorties, busy, onChange }: {
 
   const codeNormalise = normaliserCodeSortie(code);
   const deja = sorties.some((s) => s.code === codeNormalise);
+  const reserve = estCodeSortieReservee(codeNormalise);
   const plein = sorties.length >= MAX_SORTIES;
-  const peutAjouter = !busy && !plein && !deja && codeNormalise !== '' && label.trim() !== '';
+  const peutAjouter = !busy && !plein && !deja && !reserve && codeNormalise !== '' && label.trim() !== '';
 
   function ajouter() {
     if (!peutAjouter) return;
@@ -98,6 +99,7 @@ export function CodeSortieInput({ sorties, busy, onChange }: {
               <span data-testid="agent-sortie-code-normalise" className="font-mono text-xs text-ink-500">{codeNormalise}</span>
             )}
             {deja && <span className="text-xs text-danger">{t('déjà utilisé', 'already used')}</span>}
+            {reserve && <span className="text-xs text-danger">{t('code réservé à une sortie automatique', 'code reserved for an automatic output')}</span>}
           </div>
           <input
             data-testid="agent-sortie-label"

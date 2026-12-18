@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { sortiesDeLaFiche } from '../src/agent/agent-store.pg';
+import { PgAgentStore, sortiesDeLaFiche } from '../src/agent/agent-store.pg';
 import { ficheAgentSchema, fichePatchSchema } from '../src/agent/fiche';
+import { CODES_SORTIES_RESERVES } from '../web/lib/partage/sorties-agent';
 
 /**
  * Lecture des règles d'arrêt d'une fiche d'agent. `fiche` est du jsonb écrit par l'IA de construction, donc
@@ -42,11 +43,43 @@ describe('sortiesDeLaFiche', () => {
       .toEqual([{ code: 'rdv', label: 'Premier' }]);
   });
 
+  it('écarte les cinq codes de la plateforme, même dans une ancienne fiche', () => {
+    expect(sortiesDeLaFiche({ sorties: [
+      ...CODES_SORTIES_RESERVES.map((code) => ({ code, label: 'Ancienne règle' })),
+      { code: 'RDV', label: 'Rendez-vous' },
+    ] })).toEqual([{ code: 'rdv', label: 'Rendez-vous' }]);
+  });
+
   it('une fiche vide, absente ou d une forme inattendue ne LÈVE jamais', () => {
     // Le builder tomberait, et le client ne pourrait plus éditer AUCUN bloc de son scénario.
     for (const fiche of [null, undefined, {}, { sorties: null }, { sorties: 'texte' }, { sorties: [null, 3, 'x'] }, 'pas un objet', 42]) {
       expect(sortiesDeLaFiche(fiche)).toEqual([]);
     }
+  });
+});
+
+describe('lecture d’une fiche ancienne', () => {
+  it('garde les autres champs et les sorties valables en écartant un code devenu réservé', async () => {
+    class PoolDeLecture {
+      readonly ligne = {
+        id: 'agent-1', label: 'Accueil', status: 'draft', mention_ia: 'Je suis une IA.',
+        modele: 'test', max_tours: 10, max_appels_outils: 4, budget_micro_eur: '1000',
+        inactivite_minutes: 30, contact_inconnu: 'aucun_outil', transfert_mode: null,
+        fiche: { objectif: 'Qualifier les demandes', sorties: [
+          { code: 'humain', label: 'Ancienne règle' }, { code: 'rdv', label: 'Rendez-vous' },
+        ] },
+        fiche_version: 3,
+      };
+
+      async query() { return { rows: [this.ligne] }; }
+    }
+
+    const pool = new PoolDeLecture();
+    const store = new PgAgentStore(pool as unknown as ConstructorParameters<typeof PgAgentStore>[0]);
+    const agent = await store.complet('espace-1', 'agent-1');
+    expect(agent?.contenu.objectif).toBe('Qualifier les demandes');
+    expect(agent?.contenu.sorties).toEqual([{ code: 'rdv', label: 'Rendez-vous' }]);
+    expect(agent?.ficheVersion).toBe(3);
   });
 });
 
@@ -93,6 +126,13 @@ describe('ficheAgentSchema contre fichePatchSchema', () => {
     expect(fichePatchSchema.safeParse({ sorties: [{ code: 'rdv', label: 'a' }, { code: 'rdv', label: 'b' }] }).success).toBe(false);
     const treize = Array.from({ length: 13 }, (_, i) => ({ code: `s${i}`, label: `S${i}` }));
     expect(fichePatchSchema.safeParse({ sorties: treize }).success).toBe(false);
+  });
+
+  it('refuse chaque code réservé à l’écriture, sans refuser un code ordinaire', () => {
+    for (const code of CODES_SORTIES_RESERVES) {
+      expect(fichePatchSchema.safeParse({ sorties: [{ code, label: 'Règle' }] }).success, code).toBe(false);
+    }
+    expect(fichePatchSchema.safeParse({ sorties: [{ code: 'rdv', label: 'Rendez-vous' }] }).success).toBe(true);
   });
 
   it('un patch vide est valide, et ne porte rien', () => {
