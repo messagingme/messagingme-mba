@@ -171,6 +171,30 @@ export const schemaModeleMeta = z.strictObject({
 
 export type ModeleMeta = z.infer<typeof schemaModeleMeta>;
 
+/**
+ * Le corps de `POST /v1/templates` : celui de Meta, plus NOTRE marque `perRecipientDocument` (plan
+ * `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`), qui ne part jamais chez Meta. Posée, chaque envoi du
+ * modèle exige le PDF de son destinataire (`recipients[0].document` de `POST /v1/sends`), et le fichier d'exemple donné
+ * ici ne part plus par aucun chemin. Seulement sur un en-tête DOCUMENT. À part de `schemaModeleMeta`, que les outils
+ * `create_template` et `update_template` annoncent tel quel.
+ */
+export const schemaCreationModeleV1 = schemaModeleMeta.safeExtend({
+  perRecipientDocument: z.boolean().optional()
+    .describe('DOCUMENT header only. true: every send of this template must carry the PDF of its recipient '
+      + '(recipients[0].document of POST /v1/sends), and the sample file given here is never sent. Not sent to Meta.'),
+}).superRefine((m, ctx) => {
+  if (m.perRecipientDocument === true && !m.components.some((c) => c.type === 'HEADER' && c.format === 'DOCUMENT')) {
+    ctx.addIssue({ code: 'custom', path: ['perRecipientDocument'], message: 'seulement sur un modèle à en-tête DOCUMENT' });
+  }
+});
+
+/** Le corps de `PATCH /v1/templates/{name}` : poser ou retirer la marque d'une langue d'un modèle existant. */
+export const schemaMarqueModeleV1 = z.strictObject({
+  language: z.string().refine(isValidTemplateLanguage, { message: 'langue hors de la liste WhatsApp (fr, en_US, es…)' }),
+  perRecipientDocument: z.boolean()
+    .describe('true: every send of this template must carry the PDF of its recipient. false: the template’s own file is sent again.'),
+});
+
 /** Ce que la console sait créer, plus l'en-tête média qui reste à déposer chez Meta avant (`entete-par-url.ts`). */
 export interface ModeleTraduit {
   input: CreateTemplateInput;

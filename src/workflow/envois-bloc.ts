@@ -1,4 +1,4 @@
-import { champDEntete } from '../documents/entete';
+import { champDEntete, enteteParDestinataire } from '../documents/entete';
 import type { WorkflowExecutorDeps } from './executor';
 import { LimiteOffreError } from '../offres/refus';
 import { problemeLienBouton, type LienAEnvoyer } from './engine';
@@ -189,12 +189,18 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
   /**
    * L'en-tête DOCUMENT tiré de la fiche (lot B2) : null quand le modèle n'en a pas (son fichier part, comme avant), sinon
    * le document de CE contact, ou le refus. 🔴 Jamais le fichier d'exemple du modèle à la place : un devis témoin
-   * partirait au client.
+   * partirait au client. Un modèle marqué « document par destinataire » par l'API publique (plan du 2026-12-18) est
+   * REFUSÉ ici : son document vient de l'appel de l'API, la fiche n'en a pas à lui donner.
    */
   const enteteDeLaFiche = async (tenant: string, waId: string, name: string, language: string, info: TplInfo | null): Promise<{ refus: string } | VisuelsEnvoi | null> => {
     if (info?.headerFormat !== 'DOCUMENT' || info.carousel) return null;
-    const champ = champDEntete(await hintStore.get(tenant, name, language));
-    if (champ === null) return null;
+    const indices = await hintStore.get(tenant, name, language);
+    const champ = champDEntete(indices);
+    if (champ === null) {
+      return enteteParDestinataire(indices)
+        ? { refus: 'ce modèle attend un document propre à chaque destinataire, donné par l’API (recipients[0].document) : un scénario n’en a pas à lui donner' }
+        : null;
+    }
     const fiche = await contactStore.getResolvableByPhone(tenant, waId);
     const code = fiche?.fields?.[champ];
     if (typeof code !== 'string' || code === '') return { refus: `ce contact n'a pas de document pour l'en-tête (champ « ${champ} »)` };

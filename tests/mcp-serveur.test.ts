@@ -1676,7 +1676,9 @@ describe('serveur MCP : les modèles (lot 13, domaine 3)', () => {
     const outil = OUTILS.find((o) => o.nom === 'create_template')!;
     const deps = { modeles: m.modeles, couteux: { consommer: async () => ({ accepte: true, attenteMs: 0 }) } } as unknown as DepsMcp;
     expect(await outil.executer(deps, 't1', { template: MODELE }, { userId: 'u1', autorisationId: 'aut-1' }))
-      .toEqual({ id: 'tid', name: 'commande_prete', language: 'fr', category: 'utility', status: 'pending', prix_meta: null });
+      // `perRecipientDocument` : la marque « un document par destinataire » telle qu'elle est enregistrée (plan du
+      // 2026-12-18). L'outil ne sait pas encore la demander (lot C) : elle vaut toujours false ici.
+      .toEqual({ id: 'tid', name: 'commande_prete', language: 'fr', category: 'utility', status: 'pending', perRecipientDocument: false, prix_meta: null });
     expect(m.corps).toHaveLength(1);
     // La liste en cache s'oublie : list_templates montre le modèle créé tout de suite.
     expect(m.oublis).toEqual(['t1']);

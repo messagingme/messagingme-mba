@@ -11,6 +11,9 @@ import type { CodeApi } from './erreurs';
 import { classerErreurMeta } from './refus-meta';
 import { versModeleConsole, type ModeleMeta } from './modele-meta';
 import type { FormatEntete } from './entete-par-url';
+import { POSITION_ENTETE, SOURCE_DOCUMENT_API } from '../documents/entete';
+import { journaliser } from '../lib/journal';
+import { texteDe } from '../lib/erreur';
 
 /**
  * LES MODÈLES PAR L'API ET PAR CLAUDE (lot 13, domaine 3) : `POST /v1/templates` et l'outil `create_template` partagent
@@ -53,6 +56,33 @@ export interface ModeleCree {
   category: string;
   /** `pending`, `approved` ou `rejected` à la création. */
   status: string;
+  /**
+   * La marque « un document par destinataire », telle qu'elle est ENREGISTRÉE : `false` si elle a été demandée et n'a
+   * pas pu s'écrire (le modèle, lui, est déjà chez Meta), à poser alors par `PATCH /v1/templates/{name}`.
+   */
+  perRecipientDocument: boolean;
+}
+
+/** Ce que la marque « un document par destinataire » a fait, ou pourquoi elle ne se pose pas. */
+export type IssueMarque = 'posee' | 'retiree' | 'inchangee' | 'champ_de_fiche';
+
+/**
+ * Pose ou retire la marque « un document par destinataire » d'un modèle (la position 0 de ses indices,
+ * `SOURCE_DOCUMENT_API`), sans toucher aux sources de ses variables ni rien envoyer à Meta. Le store REMPLACE toutes les
+ * sources d'un modèle : elles sont relues, puis réécrites avec ou sans la position 0.
+ * 🔴 `champ_de_fiche` : la position 0 porte le champ de fiche choisi dans la console (le document vient d'un scénario).
+ * Elle n'est ni écrasée ni retirée d'ici : ce modèle est déjà « un document par destinataire », réglé ailleurs.
+ */
+export async function marquerDocumentParDestinataire(
+  indices: DepsGestionModeles['indices'], tenantId: string, name: string, language: string, marque: boolean,
+): Promise<IssueMarque> {
+  const existantes = await indices.get(tenantId, name, language);
+  const zero = existantes.find((h) => h.position === POSITION_ENTETE);
+  if (zero?.source.type === 'field') return 'champ_de_fiche';
+  if (marque === (zero !== undefined)) return 'inchangee';
+  const variables = existantes.filter((h) => h.position !== POSITION_ENTETE);
+  await indices.save(tenantId, name, language, marque ? [...variables, { position: POSITION_ENTETE, source: SOURCE_DOCUMENT_API }] : variables);
+  return marque ? 'posee' : 'retiree';
 }
 
 /**
@@ -104,8 +134,15 @@ async function deposerLEntete(deps: DepsCreationModele, tenantId: string, format
   }
 }
 
-/** Crée le modèle, corps déjà validé par `schemaModeleMeta`. Une erreur de Meta connue devient un refus, une panne lève. */
-export async function creerModeleDepuisMeta(deps: DepsCreationModele, tenantId: string, lu: ModeleMeta): Promise<{ refus: RefusModele } | { modele: ModeleCree }> {
+/**
+ * Crée le modèle, corps déjà validé par `schemaModeleMeta`. Une erreur de Meta connue devient un refus, une panne lève.
+ * `marque` (`perRecipientDocument` de `POST /v1/templates`, déjà jugé : en-tête DOCUMENT seulement) : la marque « un
+ * document par destinataire » est posée une fois le modèle accepté par Meta. Écrite ICI et pas par les indices de
+ * `creerUnModele`, dont l'écriture en échec se tait : la réponse dit ce qui est réellement enregistré.
+ */
+export async function creerModeleDepuisMeta(
+  deps: DepsCreationModele, tenantId: string, lu: ModeleMeta, marque = false,
+): Promise<{ refus: RefusModele } | { modele: ModeleCree }> {
   const { input, enteteMedia } = versModeleConsole(lu);
   // Avant de télécharger quoi que ce soit : le même pré-contrôle que la création finale (compte, champs et Flow).
   const avant = await verifierCreationModele(deps.modeles, tenantId, input);
@@ -127,10 +164,23 @@ export async function creerModeleDepuisMeta(deps: DepsCreationModele, tenantId: 
       if (issue.motif === 'champs') return { refus: refusDeLaConsole(issue) };
       return { refus: { statut: issue.statut, code: issue.statut === 400 ? 'invalid_body' : 'template_rejected', message: issue.error } };
     }
+    let marquee = false;
+    if (marque) {
+      try {
+        // Un modèle neuf : `champ_de_fiche` ne se présente que si des indices d'un homonyme traînent, et il est alors
+        // déjà « un document par destinataire ».
+        await marquerDocumentParDestinataire(deps.modeles.indices, tenantId, input.name, input.language, true);
+        marquee = true;
+      } catch (err) {
+        // Le modèle est chez Meta, on ne peut plus le défaire : la réponse dit `perRecipientDocument: false`.
+        journaliser('error', 'modele_marque_non_ecrite', { tenantId, modele: input.name, langue: input.language, raison: texteDe(err).slice(0, 200) });
+      }
+    }
     return {
       modele: {
         id: issue.res.id, name: input.name, language: input.language,
         category: issue.res.category.toLowerCase(), status: issue.res.status.toLowerCase(),
+        perRecipientDocument: marquee,
       },
     };
   } catch (err) {
@@ -138,6 +188,42 @@ export async function creerModeleDepuisMeta(deps: DepsCreationModele, tenantId: 
     if (refus !== null) return { refus };
     throw err;
   }
+}
+
+/** Ce que `PATCH /v1/templates/{name}` rend : la marque telle qu'elle est enregistrée. */
+export interface MarqueModele { name: string; language: string; perRecipientDocument: boolean }
+
+/**
+ * Pose ou retire la marque « un document par destinataire » d'une langue d'un modèle EXISTANT (plan du 2026-12-18 :
+ * les modèles déjà soumis). Rien ne part chez Meta : le modèle y est seulement LU, quel que soit son statut, pour
+ * savoir qu'il existe dans cet espace (404 sinon) et qu'il a un en-tête DOCUMENT (422 pour la poser ; la retirer est
+ * toujours permis, un modèle dont l'en-tête a changé ne doit pas rester marqué).
+ */
+export async function marquerModele(
+  deps: Pick<DepsCreationModele, 'modeles'>, tenantId: string, name: string, e: { language: string; perRecipientDocument: boolean },
+): Promise<{ refus: RefusModele } | MarqueModele> {
+  const inconnu: RefusModele = { statut: 404, code: 'template_not_found', message: 'modèle inconnu dans cette langue' };
+  if (!estNomDeModele(name)) return { refus: inconnu };
+  const wabaId = await deps.modeles.repo.getTenantWabaId(tenantId);
+  if (!wabaId) return { refus: AUCUN_COMPTE };
+  let modele;
+  try {
+    const liste = await (await deps.modeles.meta.templateClientForTenant(tenantId)).list(wabaId);
+    modele = liste.find((t) => t.name === name && t.language === e.language);
+  } catch (err) {
+    const refus = refusDeMeta(err);
+    if (refus !== null) return { refus };
+    throw err;
+  }
+  if (!modele) return { refus: inconnu };
+  if (e.perRecipientDocument && (modele.headerFormat !== 'DOCUMENT' || modele.carousel || modele.isCarousel)) {
+    return { refus: { statut: 422, code: 'template_rejected', message: 'perRecipientDocument : seulement sur un modèle à en-tête DOCUMENT' } };
+  }
+  const issue = await marquerDocumentParDestinataire(deps.modeles.indices, tenantId, name, e.language, e.perRecipientDocument);
+  if (issue === 'champ_de_fiche') {
+    return { refus: { statut: 422, code: 'template_rejected', message: 'ce modèle prend déjà son document sur un champ de la fiche du contact, choisi dans la console : il ne part que d’un scénario, et ce réglage se change dans la console' } };
+  }
+  return { name, language: e.language, perRecipientDocument: e.perRecipientDocument };
 }
 
 /** Le statut d'une langue, tel que l'API et Claude le rendent. */

@@ -33,15 +33,18 @@ export interface DepsEnvoiModeleInbox {
    * de scénario et la campagne envoyaient déjà le `media id` ; l'Inbox, non.
    */
   mediaDuModele(tenantId: string, name: string, language: string): Promise<string | null>;
-  /** L'en-tête DOCUMENT de ce modèle vient-il de la fiche (position 0 de ses sources, plan du 2026-11-12) ? */
-  enteteDeLaFiche(tenantId: string, name: string, language: string): Promise<boolean>;
+  /**
+   * Ce modèle exige-t-il un document propre à chaque destinataire (`enteteParDestinataire`, position 0 de ses sources :
+   * tiré de la fiche, plan du 2026-11-12, ou donné par l'API publique, plan du 2026-12-18) ?
+   */
+  enteteParDestinataire(tenantId: string, name: string, language: string): Promise<boolean>;
 }
 
 export function creerEnvoiModeleInbox(deps: DepsEnvoiModeleInbox): InboxRouteDeps['sendTemplateMessage'] {
   return async (tenant, phoneNumberId, to, tpl) => {
-    // 🔴 Avant tout : un modèle dont l'en-tête vient de la fiche ne part que d'un scénario. Lue sans `try` : une lecture
-    // en échec ne laisse pas partir le fichier d'exemple, elle fait échouer l'envoi.
-    if (!tpl.carousel && (await deps.enteteDeLaFiche(tenant, tpl.name, tpl.language))) throw new EnteteDeLaFicheRefusee();
+    // 🔴 Avant tout : un modèle dont l'en-tête est propre à chaque destinataire ne part pas d'ici, ce chemin n'a que le
+    // fichier d'exemple. Lue sans `try` : une lecture en échec ne laisse pas partir ce fichier, elle fait échouer l'envoi.
+    if (!tpl.carousel && (await deps.enteteParDestinataire(tenant, tpl.name, tpl.language))) throw new EnteteDeLaFicheRefusee();
     const client = await deps.client(tenant, phoneNumberId);
     let suffixes: { suffixesBoutons?: Record<number, string> } = {};
     try {

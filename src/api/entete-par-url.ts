@@ -62,13 +62,18 @@ const ATTENDU: Readonly<Record<FormatEntete, string>> = {
   DOCUMENT: 'un document PDF',
 };
 
-/** Télécharge le fichier d'en-tête, ou dit pourquoi on ne le fait pas. Ne lève jamais : un refus est une réponse. */
+/**
+ * Télécharge le fichier d'en-tête, ou dit pourquoi on ne le fait pas. Ne lève jamais : un refus est une réponse.
+ * `plafond` : une borne plus basse que celle du format (le PDF d'un destinataire donné par l'API publique, 5 Mo), jamais
+ * plus haute (le plus petit des deux est retenu).
+ */
 export async function telechargerEntete(
   deps: DepsTelechargement,
   format: FormatEntete,
   url: string,
+  plafond: number = PLAFONDS_ENTETE[format],
 ): Promise<{ octets: Buffer; mime: string } | { refus: string }> {
-  const lu = await telechargerOctets(deps, url, PLAFONDS_ENTETE[format], ' pour cet en-tête');
+  const lu = await telechargerOctets(deps, url, Math.min(plafond, PLAFONDS_ENTETE[format]), ' pour cet en-tête');
   if ('refus' in lu) return lu;
   const mime = typeReel(format, lu.octets);
   if (mime === null) return { refus: `le fichier n’est pas ${ATTENDU[format]}` };
@@ -141,8 +146,8 @@ export const placesDeTelechargement = {
  * 🔴 Le téléchargement de production : `fetchPublic` et `resolutionPublique`, câblés ICI et non par l'appelant, qui ne
  * peut donc pas les oublier.
  */
-export function telechargerEnteteProduction(format: FormatEntete, url: string): Promise<{ octets: Buffer; mime: string } | { refus: string }> {
-  return telechargerEntete({ fetch: fetchPublic, verifier: (u) => resolutionPublique(u) }, format, url);
+export function telechargerEnteteProduction(format: FormatEntete, url: string, plafond?: number): Promise<{ octets: Buffer; mime: string } | { refus: string }> {
+  return telechargerEntete({ fetch: fetchPublic, verifier: (u) => resolutionPublique(u) }, format, url, plafond);
 }
 
 /** 🔴 Le téléchargement de production d'un fichier de la médiathèque : les MÊMES gardes, câblées ici aussi. */

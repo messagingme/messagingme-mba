@@ -378,7 +378,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Marks or unmarks a template as "one document per recipient", without sending anything to Meta.
+         * @description Requires the templates:write scope.
+         */
+        patch: operations["setTemplatePerRecipientDocument"];
         trace?: never;
     };
     "/v1/scenarios": {
@@ -3418,6 +3422,13 @@ export interface operations {
                         variables?: {
                             [key: string]: string;
                         };
+                        /** @description Template target with a DOCUMENT header only, and a single recipient per call: the PDF of this recipient, sent in place of the template’s file. */
+                        document?: {
+                            /** @description The https address of the PDF, final (no redirect is followed), 5 MB at most. It is downloaded during the call and never stored: a short-lived signed address is fine. */
+                            url: string;
+                            /** @description The name the recipient sees. Omitted: the last segment of the address. */
+                            filename?: string;
+                        };
                     }[];
                     /** @description Template parameters: positions run from 1 to N, with no gap and no repeat. On a scenario target, omitted or empty = the fields chosen in its opening block, when they cover every variable of its template. */
                     params?: {
@@ -3529,7 +3540,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: idempotency_key_reused, template_category_unknown, unsendable_target. */
+            /** @description Error: idempotency_key_reused, template_category_unknown, unsendable_target, invalid_header_media. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -3849,6 +3860,8 @@ export interface operations {
                             category: "marketing" | "utility";
                             /** @enum {string} */
                             header: "none" | "text" | "image" | "video" | "document";
+                            /** @description true: every send must carry the PDF of its recipient (recipients[0].document, one recipient per call), or it is refused. */
+                            perRecipientDocument: boolean;
                             variables: {
                                 position: number;
                                 source: ({
@@ -3989,6 +4002,8 @@ export interface operations {
                     })[];
                     /** @description The validity period in seconds: past it, WhatsApp abandons a message it could not deliver. UTILITY: 30 to 43200 (12 hours), or -1 for 30 days, the default. MARKETING: 43200 (12 hours) to 2592000 (30 days, the default). Omitted or null: none is sent, and Meta applies its default. */
                     message_send_ttl_seconds?: number | null;
+                    /** @description DOCUMENT header only. true: every send of this template must carry the PDF of its recipient (recipients[0].document of POST /v1/sends), and the sample file given here is never sent. Not sent to Meta. */
+                    perRecipientDocument?: boolean;
                 };
             };
         };
@@ -4005,6 +4020,8 @@ export interface operations {
                         language: string;
                         category: string;
                         status: string;
+                        /** @description Whether the template is marked "one document per recipient", as recorded. false after asking for it: set it with PATCH /v1/templates/{name}. */
+                        perRecipientDocument: boolean;
                     };
                 };
             };
@@ -4151,6 +4168,114 @@ export interface operations {
                 };
             };
             /** @description Error: meta_rejected. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: internal_error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setTemplatePerRecipientDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    language: string;
+                    /** @description true: every send of this template must carry the PDF of its recipient. false: the template’s own file is sent again. */
+                    perRecipientDocument: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        language: string;
+                        perRecipientDocument: boolean;
+                    };
+                };
+            };
+            /** @description Error: invalid_body. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: missing_scope, tenant_locked. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: template_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: meta_auth_failed, no_whatsapp_number. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: template_rejected, meta_rejected. */
             422: {
                 headers: {
                     [name: string]: unknown;

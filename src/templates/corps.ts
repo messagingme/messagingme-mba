@@ -252,6 +252,11 @@ export function enteteDe(b: Record<string, unknown>, header: TemplateHeader | un
  * Les sources à enregistrer : les variables (reçues, ou celles déjà posées) et la position 0 de l'en-tête. 🔴 Le store
  * REMPLACE toutes les sources d'un modèle : un enregistrement des seules variables garde la source d'en-tête déjà posée,
  * et un modèle qui n'a plus d'en-tête DOCUMENT la perd. `undefined` quand rien ne change (aucune écriture).
+ *
+ * 🔴 La marque posée par l'API publique (`{ type: 'variable' }`, `PATCH /v1/templates/{name}`, plan du 2026-12-18) est
+ * CONSERVÉE quoi que dise `enteteDepuisChamp` : la console ne sait ni la montrer ni la choisir, et « le fichier du
+ * modèle » (`null`) ou un champ de fiche l'effaceraient sans que personne l'ait voulu. Le fichier d'exemple repartirait
+ * alors à la place du PDF de chaque destinataire. Elle ne se retire que par la route qui l'a posée.
  */
 export async function sourcesAEnregistrer(
   deps: DepsGestionModeles, tenant: string, name: string, language: string,
@@ -260,7 +265,7 @@ export async function sourcesAEnregistrer(
   const existantes = await deps.indices.get(tenant, name, language);
   const zeroExistant = existantes.find((h) => h.position === POSITION_ENTETE);
   const zero = header?.format !== 'DOCUMENT' ? undefined
-    : entete === undefined ? zeroExistant
+    : entete === undefined || zeroExistant?.source.type === 'variable' ? zeroExistant
       : entete === null ? undefined : { position: POSITION_ENTETE, source: { type: 'field' as const, key: entete } };
   if (indices === undefined && JSON.stringify(zero) === JSON.stringify(zeroExistant)) return undefined;
   const variables = indices ?? existantes.filter((h) => h.position !== POSITION_ENTETE);

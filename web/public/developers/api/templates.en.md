@@ -10,6 +10,7 @@ On this page
 | --- | --- |
 | POST | [/v1/templates](https://console.messagingme.app/developers/api/templates.en.md#creer) : Creates a template in Meta’s format and submits it for review. |
 | GET | [/v1/templates/{name}](https://console.messagingme.app/developers/api/templates.en.md#statut) : Reads a template’s status at Meta, language by language. |
+| PATCH | [/v1/templates/{name}](https://console.messagingme.app/developers/api/templates.en.md#marque) : Marks or unmarks a template as "one document per recipient", without sending anything to Meta. |
 
 <a id="creer"></a>
 
@@ -94,7 +95,8 @@ _JSON_
   "name": "commande_prete",
   "language": "fr",
   "category": "utility",
-  "status": "pending"
+  "status": "pending",
+  "perRecipientDocument": false
 }
 ```
 
@@ -173,3 +175,49 @@ _JSON_
 | 400 | `invalid_body` | Language outside the WhatsApp list. |
 | 409 | `no_whatsapp_number` | Workspace without a WhatsApp account. |
 | 404 | `template_not_found` | No template with this name, or not in this language. |
+
+<a id="marque"></a>
+
+## PATCH /v1/templates/{name}
+
+Marks or unmarks a template as "one document per recipient", without sending anything to Meta.
+
+Scope: `templates:write`
+
+For a template with a Document header whose PDF changes with each recipient (a booking voucher, a quote). Once marked, every send of the template must carry the PDF of its recipient, and the file given when the template was created is no longer sent, through any path: a send without a document is refused. The mark applies to one language, can be set on a template already submitted, and changes nothing at Meta.
+
+_Command_
+
+```
+curl -X PATCH https://api.messagingme.app/v1/templates/bon_de_reservation \
+  -H "Authorization: Bearer mba_xxxxxxxxxxxxxxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "language": "fr",
+  "perRecipientDocument": true
+}'
+```
+
+### 200 response
+
+_JSON_
+
+```
+{
+  "name": "bon_de_reservation",
+  "language": "fr",
+  "perRecipientDocument": true
+}
+```
+
+- perRecipientDocument: true sets the mark, false removes it (the template’s own file is sent again).
+- At creation, the same perRecipientDocument field in the body of POST /v1/templates sets the mark from the start.
+
+### Errors
+
+| Status | Code | Cause |
+| --- | --- | --- |
+| 400 | `invalid_body` | Body outside the format, or language outside the WhatsApp list. |
+| 409 | `no_whatsapp_number` | Workspace without a WhatsApp account. |
+| 404 | `template_not_found` | No template with this name in this language. |
+| 422 | `template_rejected` | The template has no Document header, or its document already comes from a contact field, set in the console. |

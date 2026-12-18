@@ -771,6 +771,33 @@ describe('routes templates — indices variable->champ (paramHints)', () => {
       await s2.close();
     });
 
+    it('🔴 la marque posée par l’API (`variable`, plan du 2026-12-18) est CONSERVÉE par la console, quoi que dise `enteteDepuisChamp`', async () => {
+      // La console ne sait ni montrer ni choisir cette marque : « le fichier du modèle » (`null`), un champ de fiche ou un
+      // simple enregistrement des variables ne doivent pas l'effacer, sinon le fichier d'exemple repartirait.
+      const MARQUE_API = { position: 0, source: { type: 'variable', key: 'document' } };
+      const deja = async () => [PRENOM, MARQUE_API];
+      const autre = { position: 1, source: { type: 'attribute', key: 'name' } };
+      for (const [corps, attendu] of [
+        [{ header: DOCUMENT, paramHints: [autre] }, [autre, MARQUE_API]],
+        [{ header: DOCUMENT, paramHints: [autre], enteteDepuisChamp: null }, [autre, MARQUE_API]],
+        [{ header: DOCUMENT, paramHints: [autre], enteteDepuisChamp: 'hs_calc_document' }, [autre, MARQUE_API]],
+      ] as const) {
+        const cap: HintCap = { saved: [], removed: [] };
+        const server = appHints(makeFetch([{ ok: true, status: 200, json: { id: 'tid', status: 'PENDING' } }]).fn, cap, deja);
+        expect((await creer(server, corps)).statusCode, JSON.stringify(corps)).toBe(201);
+        expect(cap.saved, JSON.stringify(corps)).toEqual([{ name: 'devis', language: 'fr', hints: attendu }]);
+        await server.close();
+      }
+      // Rien à écrire quand rien ne change : ni `null` ni un champ ne touchent aux sources d'un modèle marqué par l'API.
+      for (const entete of [null, 'hs_calc_document']) {
+        const cap: HintCap = { saved: [], removed: [] };
+        const server = appHints(makeFetch([{ ok: true, status: 200, json: { id: 'tid', status: 'PENDING' } }]).fn, cap, deja);
+        expect((await creer(server, { header: DOCUMENT, enteteDepuisChamp: entete })).statusCode).toBe(201);
+        expect(cap.saved).toEqual([]);
+        await server.close();
+      }
+    });
+
     it('un modèle qui n’a plus d’en-tête Document perd sa source d’en-tête', async () => {
       const cap: HintCap = { saved: [], removed: [] };
       const server = appHints(makeFetch([{ ok: true, status: 200, json: { id: 'tid', status: 'PENDING' } }]).fn, cap, async () => [PRENOM, ZERO]);

@@ -21,7 +21,7 @@ function envoi(
   liens: () => Promise<LienTrace[]>,
   jeton: () => Promise<string | null> = async () => JETON,
   media: (tenant: string, name: string, language: string) => Promise<string | null> = async () => null,
-  enteteDeLaFiche: () => Promise<boolean> = async () => false,
+  enteteParDestinataire: () => Promise<boolean> = async () => false,
 ) {
   const envoyes: Array<{ to: string; spec: TemplateSpec }> = [];
   const marketing: MarketingParams[] = [];
@@ -36,7 +36,7 @@ function envoi(
       jetonPourE164: async (tenant, e164) => { lectures.push({ tenant, e164 }); return jeton(); },
     },
     mediaDuModele: media,
-    enteteDeLaFiche,
+    enteteParDestinataire,
   });
   return { send, envoyes, marketing, lectures };
 }
@@ -146,7 +146,7 @@ describe('envoi manuel d’un template depuis l’Inbox : le visuel du modèle',
   });
 });
 
-describe('un modèle dont l’en-tête DOCUMENT vient de la fiche (plan du 2026-11-12, relecture du lot B2)', () => {
+describe('un modèle dont l’en-tête DOCUMENT est propre à chaque destinataire (tiré de la fiche, plan du 2026-11-12, ou donné par l’API, plan du 2026-12-18)', () => {
   it('🔴 l’envoi à la main est REFUSÉ avant tout appel à Meta, même quand le corps porte l’adresse du fichier d’exemple', async () => {
     const preparations: string[] = [];
     const { send, envoyes, marketing } = envoi(async () => [], async () => JETON, async (_t, n) => { preparations.push(n); return null; }, async () => true);

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { NeeDe } from '../src/crm/contact-store.pg';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
@@ -118,6 +118,12 @@ interface Monde {
   /** wa_id -> fenêtre ouverte. Absent = fermée. */
   fenetre: Map<string, boolean>;
   modele: LectureModele;
+  /** L'en-tête DOCUMENT du modèle visé : `null` (le défaut) = il n'en a pas ; sinon marqué ou non « document par destinataire ». */
+  entete: { parDestinataire: boolean } | null;
+  /** Ce que le téléchargement du PDF d'un destinataire rend. */
+  telechargement: { octets: Buffer; mime: string } | { refus: string };
+  /** `false` : toutes les places de téléchargement de la copie sont prises. */
+  places: boolean;
 }
 
 /** Le client de transaction que les faux dépôts passent à la confirmation : opaque, aucun faux ne le lit. */
@@ -136,6 +142,9 @@ function app(over: Surcharges = {}, monde: Partial<Monde> = {}) {
     fiches: new Map([[C1, fiche(C1, 1)], [C2, fiche(C2, 2)]]),
     fenetre: new Map([['33612345001', true], ['33612345002', true]]),
     modele: { statut: 'approuve', categorie: 'utility', variables: 0 },
+    entete: null,
+    telechargement: { octets: Buffer.from('%PDF-1.7 bon'), mime: 'application/pdf' },
+    places: true,
     ...monde,
   };
   const cap = {
@@ -151,6 +160,11 @@ function app(over: Surcharges = {}, monde: Partial<Monde> = {}) {
     lectures: 0,
     fenetresDemandees: [] as string[][],
     champsFiche: [] as Array<{ tx: unknown; tenant: string; contactId: string; champs: ChampsFiche }>,
+    /** Le PDF d'un destinataire : ce qui a été téléchargé (adresse, borne), rangé (espace, numéro, nom), et les places. */
+    telechargements: [] as Array<{ url: string; plafond: number | undefined }>,
+    depots: [] as Array<{ tenantId: string; waId: string; nom: string; taille: number }>,
+    places: { prises: 0, rendues: 0 },
+    lecturesEntete: 0,
   };
   const idem = new Map<string, { hash: string; jeton?: string; sendId?: string; response?: unknown }>();
   const keys = new FakeApiKeys()
@@ -274,6 +288,21 @@ function app(over: Surcharges = {}, monde: Partial<Monde> = {}) {
       },
       agents: {
         agentIdForTenant: async () => 'agent-1',
+      },
+    },
+    // Le PDF propre à un destinataire (plan du 2026-12-18) : par défaut le modèle n'a pas d'en-tête Document.
+    documents: {
+      enteteDocument: async () => { cap.lecturesEntete += 1; return m.entete; },
+      recopie: {
+        telecharger: async (url, plafond) => { cap.telechargements.push({ url, plafond }); return m.telechargement; },
+        deposer: async (e) => { cap.depots.push({ tenantId: e.tenantId, waId: e.waId, nom: e.nom, taille: e.octets.length }); return 'doc_0123456789abcdef0123456789abcdef'; },
+      },
+      places: {
+        prendre: () => {
+          if (!m.places) return null;
+          cap.places.prises += 1;
+          return () => { cap.places.rendues += 1; };
+        },
       },
     },
     sleep: async () => {}, // pas de temporisation réelle dans les tests de retry
@@ -2097,5 +2126,184 @@ describe('jugerCible : la cible d’un envoi, jugée sans rien écrire (CSM, B8)
   it('un corps mal formé : le 400 de l’envoi', async () => {
     const { sends } = app();
     expect(await jugerCible(sends, 't1', { ...TPL, recipients: [] })).toMatchObject({ ok: false, reponse: { statut: 400, corps: { code: 'invalid_body' } } });
+  });
+});
+
+/**
+ * LE PDF PROPRE À UN DESTINATAIRE (plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`, lot B).
+ * 🔴 L'invariant vu d'ici : un modèle MARQUÉ « document par destinataire » ne part jamais sans le PDF de son destinataire,
+ * et l'adresse du PDF (signée, courte) n'est ni écrite ni journalisée : seul le code `doc_…` voyage, sur le destinataire.
+ */
+describe('POST /v1/sends : le PDF propre au destinataire (`recipients[0].document`)', () => {
+  const ADRESSE = 'https://wp.actiff.example/bons/Bon%20de%20r%C3%A9servation%204812.pdf?Expires=1&Signature=SECRET';
+  const CODE = 'doc_0123456789abcdef0123456789abcdef';
+  const DOC = { url: ADRESSE };
+  const SANS_MARQUE = { entete: { parDestinataire: false } };
+  const MARQUE = { entete: { parDestinataire: true } };
+  const etat = (a: ReturnType<typeof app>) => [a.idem.size, a.cap.sends.length, a.cap.telechargements.length, a.cap.depots.length];
+
+  it('201 : le PDF est recopié PENDANT l’appel (5 Mo au plus), rangé au numéro, et seul son code voyage sur le destinataire', async () => {
+    const a = app({}, MARQUE);
+    const res = await envoyer(a.server, { ...TPL, recipients: [{ contactId: C1, document: { ...DOC, filename: 'Bon 4812' } }] }, 'i-doc');
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toEqual({ sendId: 'camp1', opening: 'whatsapp_template', recipientCount: 1, created: 0, matched: 1, skipped: [], skippedTotal: 0 });
+    expect(a.cap.telechargements).toEqual([{ url: ADRESSE, plafond: 5 * 1024 * 1024 }]);
+    // Sous le wa_id que le moteur relira (`waIdOfTarget`) : les chiffres nus du numéro.
+    expect(a.cap.depots).toEqual([{ tenantId: 't1', waId: '33612345001', nom: 'Bon 4812.pdf', taille: 12 }]);
+    expect(a.cap.sends[0]!.recipients).toEqual([{ contactId: C1, toE164: PHONE(1), resolvedParams: [], documentCode: CODE }]);
+    expect(a.cap.places).toEqual({ prises: 1, rendues: 1 });
+    // 🔴 L'adresse ne s'écrit nulle part : ni sur la campagne, ni sur le destinataire, ni dans le rapport scellé.
+    expect(JSON.stringify([a.cap.sends, [...a.idem.values()], a.cap.resolutions])).not.toContain('Signature');
+    await a.server.close();
+  });
+
+  it('sans `filename`, le nom est celui que porte l’adresse ; un modèle à en-tête Document NON marqué accepte aussi le document', async () => {
+    const a = app({}, SANS_MARQUE);
+    expect((await envoyer(a.server, { ...TPL, recipients: [{ phone: PHONE(1), document: DOC }] }, 'i-doc-nom')).statusCode).toBe(201);
+    expect(a.cap.depots.map((d) => d.nom)).toEqual(['Bon de réservation 4812.pdf']);
+    expect(a.cap.sends[0]!.recipients[0]!.documentCode).toBe(CODE);
+    await a.server.close();
+  });
+
+  it('🔴 un modèle MARQUÉ sans document : 422 `unsendable_target`, rien n’est créé, la clé est rendue', async () => {
+    for (const recipients of [[{ contactId: C1 }], [{ contactId: C1 }, { contactId: C2 }], [{ contactId: C1, document: null }]]) {
+      const a = app({}, MARQUE);
+      const res = await envoyer(a.server, { ...TPL, recipients }, 'i-marque');
+      expect(res.statusCode, JSON.stringify(recipients)).toBe(422);
+      expect(res.json()).toMatchObject({ code: 'unsendable_target', error: expect.stringContaining('document propre à chaque destinataire') });
+      expect(etat(a)).toEqual([0, 0, 0, 0]);
+      // Avant la résolution des destinataires : aucune fiche n'est créée pour un envoi qui ne partira pas.
+      expect(a.cap.resolutions).toHaveLength(0);
+      await a.server.close();
+    }
+  });
+
+  it('un modèle à en-tête Document NON marqué, sans document : il part avec le fichier du modèle, comme avant', async () => {
+    const a = app({}, SANS_MARQUE);
+    expect((await envoyer(a.server, { ...TPL, recipients: [{ contactId: C1 }, { contactId: C2 }] }, 'i-fichier-du-modele')).statusCode).toBe(201);
+    expect(a.cap.sends[0]!.recipients.map((r) => r.documentCode)).toEqual([undefined, undefined]);
+    expect(a.cap.telechargements).toHaveLength(0);
+    await a.server.close();
+  });
+
+  it('🔴 un document sur un modèle SANS en-tête Document : 422 `unsendable_target`, rien n’est téléchargé', async () => {
+    const a = app();
+    const res = await envoyer(a.server, { ...TPL, recipients: [{ contactId: C1, document: DOC }] }, 'i-sans-entete');
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toMatchObject({ code: 'unsendable_target', error: expect.stringContaining('n’a pas d’en-tête Document') });
+    expect(etat(a)).toEqual([0, 0, 0, 0]);
+    await a.server.close();
+  });
+
+  it('🔴 les refus de forme (400 `invalid_body`) tombent AVANT le compteur d’usage et la clé d’idempotence', async () => {
+    const cas: Array<[string, object, string]> = [
+      ['un scénario', { ...SCN('scn_template'), recipients: [{ contactId: C1, document: DOC }] }, 'recipients.0.document : n’a de sens que sur un template'],
+      ['un bloc', { ...NODE('nod_tpl'), recipients: [{ contactId: C1, document: DOC }] }, 'recipients.0.document : n’a de sens que sur un template'],
+      ['un message RCS', { target: { rcsMessage: 'relance-panier' }, category: 'utility', recipients: [{ contactId: C1, document: DOC }] }, 'recipients.0.document : n’a de sens que sur un template'],
+      ['deux destinataires', { ...TPL, recipients: [{ contactId: C1 }, { contactId: C2, document: DOC }] }, 'recipients.1.document : un seul destinataire par appel'],
+      ['une adresse http', { ...TPL, recipients: [{ contactId: C1, document: { url: 'http://exemple.fr/a.pdf' } }] }, 'recipients.0.document.url : une adresse https:// est attendue'],
+      ['une adresse de plus de 4 096 caractères', { ...TPL, recipients: [{ contactId: C1, document: { url: `https://exemple.fr/${'a'.repeat(4096)}` } }] }, 'recipients.0.document.url : 4096 caractère(s) au plus'],
+      ['un nom de plus de 100 caractères', { ...TPL, recipients: [{ contactId: C1, document: { ...DOC, filename: 'a'.repeat(101) } }] }, 'recipients.0.document.filename : 100 caractère(s) au plus'],
+      ['une clé inconnue', { ...TPL, recipients: [{ contactId: C1, document: { ...DOC, fileName: 'x' } }] }, 'recipients.0.document : champ inconnu (fileName)'],
+      ['une chaîne au lieu d’un objet', { ...TPL, recipients: [{ contactId: C1, document: ADRESSE }] }, 'recipients.0.document : objet attendu'],
+      ['sans adresse', { ...TPL, recipients: [{ contactId: C1, document: { filename: 'x.pdf' } }] }, 'recipients.0.document.url : texte attendu'],
+    ];
+    for (const [quoi, corps, debut] of cas) {
+      const a = app({}, MARQUE);
+      let comptes = 0;
+      const r = await lancerEnvoiPublic(a.sends, 't1', corps, 'i-forme', async () => { comptes += 1; return true; });
+      expect(r, quoi).toMatchObject({ statut: 400, corps: { code: 'invalid_body' } });
+      expect((r as { corps: { error: string } }).corps.error, quoi).toContain(debut);
+      expect([comptes, ...etat(a), a.cap.lecturesEntete], quoi).toEqual([0, 0, 0, 0, 0, 0]);
+      await a.server.close();
+    }
+  });
+
+  it('🔴 un PDF refusé (adresse interne, plus de 5 Mo, pas un PDF, délai) : 422 `invalid_header_media` avec son motif, rien n’est créé, la clé et la place sont rendues', async () => {
+    for (const refus of ['ce nom pointe vers une adresse interne', 'fichier trop lourd : 5 Mo au plus pour cet en-tête', 'le fichier n’est pas un document PDF', 'pas de réponse en 20 s']) {
+      const a = app({}, { ...MARQUE, telechargement: { refus } });
+      const res = await envoyer(a.server, { ...TPL, recipients: [{ contactId: C1, document: DOC }] }, 'i-refus');
+      expect(res.statusCode, refus).toBe(422);
+      expect(res.json()).toEqual({ code: 'invalid_header_media', error: `recipients.0.document : ${refus}` });
+      expect([a.idem.size, a.cap.sends.length, a.cap.depots.length, a.cap.enqueued.length]).toEqual([0, 0, 0, 0]);
+      expect(a.cap.places).toEqual({ prises: 1, rendues: 1 });
+      await a.server.close();
+    }
+  });
+
+  it('toutes les places de téléchargement prises : 429 `rate_limited` avec `Retry-After`, rien n’est téléchargé, la clé est rendue', async () => {
+    const a = app({}, { ...MARQUE, places: false });
+    const res = await envoyer(a.server, { ...TPL, recipients: [{ contactId: C1, document: DOC }] }, 'i-occupe');
+    expect(res.statusCode).toBe(429);
+    expect(res.json()).toMatchObject({ code: 'rate_limited' });
+    expect(res.headers['retry-after']).toBe('2');
+    expect(etat(a)).toEqual([0, 0, 0, 0]);
+    await a.server.close();
+  });
+
+  it('une panne du rangement : l’erreur remonte, la clé et la place sont rendues, rien n’est créé', async () => {
+    const a = app({}, MARQUE);
+    a.sends.documents.recopie.deposer = async () => { throw new Error('bucket muet'); };
+    await expect(lancerEnvoiPublic(a.sends, 't1', { ...TPL, recipients: [{ contactId: C1, document: DOC }] }, 'i-panne', async () => true)).rejects.toThrow('bucket muet');
+    expect([a.idem.size, a.cap.sends.length]).toEqual([0, 0]);
+    expect(a.cap.places).toEqual({ prises: 1, rendues: 1 });
+    await a.server.close();
+  });
+
+  it('🔴 un destinataire écarté (désabonné) : rien n’est téléchargé ni rangé, et l’envoi le rapporte', async () => {
+    const a = app({}, { ...MARQUE, fiches: new Map([[C1, fiche(C1, 1, { optInStatus: 'opted_out' })]]) });
+    const res = await envoyer(a.server, { ...TPL, recipients: [{ contactId: C1, document: DOC }] }, 'i-ecarte');
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ recipientCount: 0, skipped: [{ index: 0, reason: 'opted_out' }] });
+    expect([a.cap.telechargements.length, a.cap.depots.length]).toEqual([0, 0]);
+    await a.server.close();
+  });
+
+  it('un rejeu de la même clé rend le rapport scellé sans rien retélécharger (l’adresse signée a pu expirer)', async () => {
+    const a = app({}, MARQUE);
+    const corps = { ...TPL, recipients: [{ contactId: C1, document: DOC }] };
+    const premier = await envoyer(a.server, corps, 'i-rejeu');
+    const rejeu = await envoyer(a.server, corps, 'i-rejeu');
+    expect([premier.statusCode, rejeu.statusCode]).toEqual([201, 201]);
+    expect(rejeu.json()).toEqual(premier.json());
+    expect([a.cap.telechargements.length, a.cap.sends.length]).toEqual([1, 1]);
+    await a.server.close();
+  });
+
+  it('🔴 l’adresse du PDF n’est jamais journalisée, même quand tout échoue', async () => {
+    const lignes: string[] = [];
+    const espions = (['error', 'warn', 'log', 'info'] as const).map((n) => vi.spyOn(console, n).mockImplementation((...x) => { lignes.push(x.map(String).join(' ')); }));
+    try {
+      const refuse = app({}, { ...MARQUE, telechargement: { refus: 'le serveur du fichier a répondu HTTP 403' } });
+      await envoyer(refuse.server, { ...TPL, recipients: [{ contactId: C1, document: DOC }] }, 'i-journal-1');
+      const panne = app({}, MARQUE);
+      panne.sends.documents.recopie.deposer = async () => { throw new Error('bucket muet'); };
+      await envoyer(panne.server, { ...TPL, recipients: [{ contactId: C1, document: DOC }] }, 'i-journal-2');
+      await refuse.server.close();
+      await panne.server.close();
+    } finally {
+      for (const e of espions) e.mockRestore();
+    }
+    expect(lignes.join('\n')).not.toContain('Signature');
+    expect(lignes.join('\n')).not.toContain('actiff');
+  });
+
+  it('🔴 `jugerCible` (le oui d’un envoi à une personne) refuse un modèle marqué sans document, et un document mal placé', async () => {
+    const corps = (cible: object, recipients: unknown[] = [{ contactId: C1 }]) => ({ idempotencyKey: 'j-doc', ...cible, recipients });
+    const a = app({}, MARQUE);
+    expect(await jugerCible(a.sends, 't1', corps(TPL))).toMatchObject({ ok: false, reponse: { statut: 422, corps: { code: 'unsendable_target' } } });
+    expect(await jugerCible(a.sends, 't1', corps(TPL, [{ contactId: C1, document: DOC }]))).toMatchObject({ ok: true });
+    expect(await jugerCible(a.sends, 't1', corps(SCN('scn_template'), [{ contactId: C1, document: DOC }]))).toMatchObject({ ok: false, reponse: { statut: 400, corps: { code: 'invalid_body' } } });
+    // Jugée sans rien écrire ni télécharger.
+    expect(etat(a)).toEqual([0, 0, 0, 0]);
+    await a.server.close();
+  });
+
+  it('les autres adaptateurs du cycle (Shopify, workflow HubSpot) butent sur la même garde : un modèle marqué n’y part pas', async () => {
+    const a = app({}, MARQUE);
+    const r = await lancerEnvoiPublic(a.sends, 't1', { ...TPL, recipients: [{ phone: PHONE(1) }] }, 'i-adaptateur', async () => true, { sansCampagneVide: true, serviceSeulement: true });
+    expect(r).toMatchObject({ statut: 422, corps: { code: 'unsendable_target' } });
+    expect(etat(a)).toEqual([0, 0, 0, 0]);
+    await a.server.close();
   });
 });

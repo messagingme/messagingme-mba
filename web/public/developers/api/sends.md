@@ -117,6 +117,7 @@ Chaque élément de recipients :
 | `consent` : string | Non | Écrit sur la fiche avant le tri. opted_out désabonne et écarte ce destinataire. Valeurs : `opted_in` , `opted_out`. [Consentement et STOP](https://console.messagingme.app/developers/api/concepts.md#consentement) |
 | `consentSource` : string | Non | D’où vient le consentement, 100 caractères au plus. Absent : api. |
 | `variables` : object | Non | Des valeurs propres à ce destinataire, jamais écrites sur la fiche. 50 au plus, de 1024 caractères au plus ; noms en lettres, chiffres, _, . ou -. |
+| `document` : object | Non | Sur un template à en-tête Document, et avec un seul destinataire par appel : { url, filename }, le PDF de ce destinataire, envoyé à la place du fichier du modèle. url : son adresse https, finale (aucune redirection n’est suivie), 5 Mo au plus ; elle est lue pendant l’appel et n’est pas gardée. filename (facultatif) : le nom que le destinataire voit, 100 caractères au plus. Requis quand le modèle est marqué « un document par destinataire ». |
 
 Une clé inconnue est ignorée.
 

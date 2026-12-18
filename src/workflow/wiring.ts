@@ -281,7 +281,8 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
   const prepareFichierDuBloc = (tenant: string, url: string) => templateMedia.prepareFichier(tenant, url);
   // Le PDF propre au contact (plan du 2026-11-12, lot B2) : lu dans la copie de CET espace et de CE numéro, puis déposé
   // chez Meta pour l'en-tête. Un dépôt par envoi : le document est propre au contact, rien à mettre en commun. Ne lève
-  // jamais : null fait refuser le bloc en le nommant.
+  // jamais : null fait refuser le bloc en le nommant. Le moteur de campagne l'emprunte pour le PDF qu'un appel de l'API
+  // publique donne à un destinataire (plan du 2026-12-18) : la même lecture, donc la même garde d'espace et de numéro.
   const documentsContact = new PgDocumentsContact(pool, deps.magasinObjets);
   const preparerDocumentDuContact = async (tenant: string, waId: string, code: string): Promise<{ mediaId: string; nom: string } | null> => {
     try {
@@ -784,5 +785,5 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
   const lancements = creerLancements({ executor: workflowExecutor, scenarios: workflowStore, contacts: contactStore, offres });
 
   // `ecrituresDeFiche` : le rangement d'un formulaire par le bloc qui l'a envoyé écrit comme l'exécuteur, HubSpot compris.
-  return { executor: workflowExecutor, reveilCourt, lancements, runStore, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, prepareFichierDuBloc, buildEvalContext, rcsStack, agentSessions, envoyerTexteAgent, poserTagDepuisAgent, etiquettes, ecrituresDeFiche };
+  return { executor: workflowExecutor, reveilCourt, lancements, runStore, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, prepareFichierDuBloc, preparerDocumentDuContact, buildEvalContext, rcsStack, agentSessions, envoyerTexteAgent, poserTagDepuisAgent, etiquettes, ecrituresDeFiche };
 }

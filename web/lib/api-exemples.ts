@@ -34,6 +34,7 @@ export type RouteAvecCorps =
   | 'POST /v1/messages'
   | 'POST /v1/messages/rcs'
   | 'POST /v1/templates'
+  | 'PATCH /v1/templates/{name}'
   | 'POST /v1/fields'
   | 'POST /v1/webhooks'
   | 'PATCH /v1/webhooks/{webhookId}'
@@ -215,6 +216,8 @@ export const EXEMPLES_CORPS = {
       },
     },
   },
+  // La marque « un document par destinataire » d'un modèle existant, à en-tête Document.
+  modeleMarque: { route: 'PATCH /v1/templates/{name}', corps: { language: 'fr', perRecipientDocument: true } },
   // Un modèle au format de Meta (lot 13, domaine 3) : une image d'en-tête par son adresse, une variable, deux boutons.
   modeleMeta: {
     route: 'POST /v1/templates',
@@ -390,6 +393,7 @@ export const EXEMPLES_REPONSES = {
       language: 'fr',
       category: 'utility',
       header: 'none',
+      perRecipientDocument: false,
       variables: [
         { position: 1, source: { type: 'field', key: 'prenom' } },
         { position: 2, source: null },
@@ -434,7 +438,9 @@ export const EXEMPLES_REPONSES = {
     nextBefore: null,
   },
   // Les modèles (lot 13, domaine 3) : tenus aux formes du serveur par `tests/api-exemples.test.ts`.
-  modeleCree: { id: '1489201163476524', name: 'commande_prete', language: 'fr', category: 'utility', status: 'pending' },
+  modeleCree: { id: '1489201163476524', name: 'commande_prete', language: 'fr', category: 'utility', status: 'pending', perRecipientDocument: false },
+  // La marque « un document par destinataire » d'un modèle à en-tête Document, telle que `PATCH /v1/templates/{name}` la rend.
+  modeleMarque: { name: 'bon_de_reservation', language: 'fr', perRecipientDocument: true },
   scenarioCree: {
     id: '7d2e4c1a-3b5f-4e6d-8a9b-0c1d2e3f4a5b',
     code: 'scn_k7m2p3_01JCZ5Q8V9X3B2N4M6P7R8S9T0',
@@ -598,4 +604,7 @@ export const BORNES = {
   cleIdempotence: 255,
   variablesParDestinataire: 50,
   valeurVariable: 1024,
+  /** Le PDF propre à un destinataire (`recipients[0].document`) : son poids en Mo, et le nom que le destinataire voit. */
+  documentMo: 5,
+  nomDocument: 100,
 } as const;

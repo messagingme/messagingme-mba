@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Guard } from '../auth/middleware';
+import { enteteParDestinataire } from '../documents/entete';
 import type { TemplateSummary } from '../meta/templates';
 import { parseParamHints } from '../crm/template';
 import type { ParamSource } from '../crm/template';
@@ -53,6 +54,11 @@ export interface TemplateCatalogue {
   category: 'marketing' | 'utility';
   /** Un carrousel a ses visuels par carte, sans en-tête de premier niveau : il vaut `none`. */
   header: EnteteTemplate;
+  /**
+   * Ce modèle exige le PDF de chaque destinataire (`recipients[0].document` de `POST /v1/sends`, un destinataire par
+   * appel) : sans lui, l'envoi est refusé en 422. Toujours `false` hors d'un en-tête `document`.
+   */
+  perRecipientDocument: boolean;
   variables: VariableDeTemplate[];
 }
 
@@ -89,6 +95,8 @@ export function catalogueTemplates(
   indices: readonly IndiceDuTemplate[],
 ): TemplateCatalogue[] {
   const sources = new Map<string, Map<number, ParamSource>>();
+  // La marque « un document par destinataire » (la position 0, que `parseParamHints` écarte des variables ci-dessous).
+  const marques = new Set(indices.filter((i) => enteteParDestinataire([i])).map((i) => cleTemplate(i.name, i.language)));
   for (const i of indices) {
     // Relu par le même validateur qu'à l'écriture : la colonne est un jsonb, et ce qui en sort part vers un
     // tiers. Un indice illisible devient « aucune source connue », jamais une valeur inventée.
@@ -117,6 +125,7 @@ export function catalogueTemplates(
       language: t.language,
       category: verdict.categorie,
       header,
+      perRecipientDocument: header === 'document' && marques.has(cleTemplate(t.name, t.language)),
       variables: Array.from({ length: verdict.variables }, (_, k) => ({
         position: k + 1,
         source: parPosition?.get(k + 1) ?? null,

@@ -26,6 +26,8 @@ export function registerV1Sends(app: FastifyInstance, deps: V1SendsRouteDeps, ga
       (unites) => compterOuRefuser(deps.usage, req, reply, 'sends.create', unites),
     );
     if (compteurEnvoiRefuse(r)) return reply;
+    // Un refus passager (les places de téléchargement d'un document toutes prises) : sans délai, un client réessaie aussitôt.
+    if (r.reessayerDansS !== undefined) reply.header('retry-after', String(r.reessayerDansS));
     return reply.code(r.statut).send(r.corps);
   });
 

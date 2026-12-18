@@ -32,6 +32,12 @@ export interface BuiltRecipient {
   resolvedParams: string[];
   /** Gardées avec le destinataire : relues à l'envoi d'un message RCS et au renvoi. */
   variables?: Readonly<Record<string, string>>;
+  /**
+   * Le code `doc_…` du PDF propre à ce destinataire, recopié pendant l'appel de l'API publique (plan
+   * `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`) : le moteur dépose CE document en en-tête, jamais le
+   * fichier du modèle. Posé par `lancerEnvoiPublic` seulement, écrit dans `campaign_recipients.document_code`.
+   */
+  documentCode?: string;
 }
 
 /**

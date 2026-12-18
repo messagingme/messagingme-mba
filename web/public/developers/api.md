@@ -163,6 +163,7 @@ En TypeScript, le client généré depuis ce contrat : [SDK TypeScript](https://
 | --- | --- | --- |
 | POST | [/v1/templates](https://console.messagingme.app/developers/api/templates.md#creer) : Crée un modèle au format de Meta et le soumet à sa validation. | `templates:write` |
 | GET | [/v1/templates/{name}](https://console.messagingme.app/developers/api/templates.md#statut) : Lit le statut d’un modèle chez Meta, langue par langue. | `templates:write` |
+| PATCH | [/v1/templates/{name}](https://console.messagingme.app/developers/api/templates.md#marque) : Marque un modèle « un document par destinataire », ou retire cette marque, sans rien envoyer à Meta. | `templates:write` |
 
 ### Scénarios
 

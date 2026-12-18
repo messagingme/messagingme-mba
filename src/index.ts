@@ -1,4 +1,4 @@
-import { champDEntete } from './documents/entete';
+import { enteteParDestinataire } from './documents/entete';
 import './charger-env';
 import { PgActionsAgent } from './agent/actions.pg';
 import { messagesInteractifsDuFormulaire } from './mba/messages-interactifs';
@@ -2052,6 +2052,21 @@ async function main(): Promise<void> {
     idempotence: idempotencyStore,
     // La cible `rcsMessage` : la bibliothèque par son nom, et l'agent RCS de l'espace.
     rcs: { messages: rcsMessageStore, agents: workflowRuntime.rcsStack.agents },
+    /**
+     * Le PDF propre à un destinataire (plan du 2026-12-18). L'en-tête se lit par la lecture partagée et son cache, la
+     * marque dans les indices du modèle (`enteteParDestinataire`), sans `try` : illisible, l'envoi échoue. La recopie est
+     * celle des PDF de HubSpot (`recopieDocuments`) : 🔴 le MÊME téléchargement gardé (`telechargerDocumentProduction`,
+     * inventorié par `tests/lib-adresse-privee.test.ts`), borné à 5 Mo par `recopierDocumentDonne`.
+     */
+    documents: {
+      enteteDocument: async (tenant, name, language) => {
+        const info = await workflowRuntime.templateVarInfo(tenant, name, language);
+        if (info?.headerFormat !== 'DOCUMENT' || info.carousel) return null;
+        return { parDestinataire: enteteParDestinataire(await templateHintStore.get(tenant, name, language)) };
+      },
+      recopie: recopieDocuments,
+      places: placesDeTelechargement,
+    },
   };
 
   /**
@@ -2507,8 +2522,9 @@ async function main(): Promise<void> {
         const url = (await workflowRuntime.templateVarInfo(tenant, name, language))?.headerMediaUrl;
         return url ? workflowRuntime.prepareHeaderMedia(tenant, url) : null;
       },
-      // 🔴 Un en-tête DOCUMENT tiré de la fiche (plan du 2026-11-12) ne part que d'un scénario : l'envoi à la main le refuse.
-      enteteDeLaFiche: async (tenant, name, language) => champDEntete(await templateHintStore.get(tenant, name, language)) !== null,
+      // 🔴 Un en-tête DOCUMENT propre à chaque destinataire (tiré de la fiche, plan du 2026-11-12, ou donné par l'API,
+      // plan du 2026-12-18) : l'envoi à la main n'a pas ce document, il refuse plutôt que d'envoyer le fichier d'exemple.
+      enteteParDestinataire: async (tenant, name, language) => enteteParDestinataire(await templateHintStore.get(tenant, name, language)),
     }),
     /**
      * 🔴 La garde d'opt-out de l'envoi de modèle depuis l'Inbox, en deux morceaux : le statut du contact

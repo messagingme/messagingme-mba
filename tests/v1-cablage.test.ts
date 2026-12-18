@@ -44,6 +44,18 @@ describe('câblage de /v1/sends', () => {
     expect(source).toMatch(/verdictModele\(await workflowRuntime\.templateVarInfo\(tenant, name, language\), language\)/);
   });
 
+  it('🔴 le PDF propre à un destinataire : la marque du modèle se lit par `enteteParDestinataire`, sans repli, et la recopie est celle de production', () => {
+    // La marque est LA garde qui empêche le fichier d'exemple de partir sans document : lue par la fonction commune à
+    // tous les chemins (jamais `champDEntete`, qui rend null pour la marque de l'API), sur le modèle et la langue DEMANDÉS,
+    // et sans `try` (une lecture en échec doit faire échouer l'envoi, pas le laisser passer comme « non marqué »).
+    const bloc = envois.slice(envois.indexOf('documents: {'), envois.indexOf('places: placesDeTelechargement,'));
+    expect(bloc).toMatch(/enteteDocument: async \(tenant, name, language\) => \{\s*const info = await workflowRuntime\.templateVarInfo\(tenant, name, language\);/);
+    expect(bloc).toMatch(/if \(info\?\.headerFormat !== 'DOCUMENT' \|\| info\.carousel\) return null;/);
+    expect(bloc).toMatch(/return \{ parDestinataire: enteteParDestinataire\(await templateHintStore\.get\(tenant, name, language\)\) \};/);
+    expect(bloc).not.toMatch(/\btry\b|\bcatch\b|champDEntete/);
+    expect(bloc).toMatch(/recopie: recopieDocuments,/);
+  });
+
   it('🔴 le numéro délié est lu par la garde de CE process, celle dont « Délier » et « Relier » vident le cache', () => {
     // Une autre instance (ou une lecture sans cache recopiée ici) ne serait pas vidée par le geste : l'API
     // refuserait encore quelques secondes après « Relier », ou accepterait après « Délier ».

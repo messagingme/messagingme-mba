@@ -165,6 +165,7 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'GET /v1/templates': V1,
   'POST /v1/templates': V1,
   'GET /v1/templates/:name': V1,
+  'PATCH /v1/templates/:name': V1,
   'GET /v1/webhooks': V1,
   'POST /v1/webhooks': V1,
   'GET /v1/webhooks/:webhookId': V1,

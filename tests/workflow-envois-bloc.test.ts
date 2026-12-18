@@ -313,6 +313,20 @@ describe('sendTemplate, branche « variables déjà résolues » (campagne de sc
       expect(efface.deps.prepareHeaderMedia).not.toHaveBeenCalled();
     });
 
+    it('🔴 un modèle marqué « document par destinataire » par l’API (plan du 2026-12-18) : refus nommé dans les deux branches, rien ne part, et jamais le fichier du modèle', async () => {
+      // La marque de l'API n'est pas un champ de fiche : `champDEntete` rend null, et sans cette garde le bloc retombait
+      // sur le fichier d'exemple du modèle (un bon de réservation témoin, envoyé au contact).
+      const MARQUE_API = [{ position: 0, source: { type: 'variable' as const, key: 'document' } }];
+      for (const explicites of [[], undefined] as const) {
+        const { envois, deps, appels } = monter({ templateVarInfo: vi.fn(async () => DOC), hintStore: { get: vi.fn(async () => MARQUE_API) }, contactStore: { getResolvableByPhone: fiche('doc_abc') } });
+        expect(await envois.sendTemplate(T, W, NOM, LANGUE, [], explicites === undefined ? undefined : [...explicites]))
+          .toBe(`template « ${NOM} » : ce modèle attend un document propre à chaque destinataire, donné par l’API (recipients[0].document) : un scénario n’en a pas à lui donner`);
+        expect(appels).toEqual([]);
+        expect(deps.prepareHeaderMedia).not.toHaveBeenCalled();
+        expect(deps.preparerDocumentDuContact).not.toHaveBeenCalled();
+      }
+    });
+
     it('sans source d’en-tête, ou pour une image : le fichier du modèle part comme avant', async () => {
       const sansSource = monter({ templateVarInfo: vi.fn(async () => DOC) });
       await sansSource.envois.sendTemplate(T, W, NOM, LANGUE, [], []);

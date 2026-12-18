@@ -89,7 +89,7 @@ export const PAGES_DOC = [
     // Les modèles (lot 13, domaine 3) : créer au format de Meta, suivre la validation.
     cle: 'templates', href: '/developers/api/templates', fichier: 'web/app/developers/api/templates/page.tsx', groupe: 'reference-api',
     nav: ['Modèles', 'Templates'], titre: ['Modèles', 'Templates'],
-    ancres: ['creer', 'statut'],
+    ancres: ['creer', 'statut', 'marque'],
   },
   {
     // Les scénarios par l'API (spec 2026-11-02) : une recette, compilée et publiée aussitôt.

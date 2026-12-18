@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { sha256Hex } from '../src/lib/signature';
@@ -30,7 +30,11 @@ interface Options {
   telechargement?: { octets: Buffer; mime: string } | { refus: string };
   /** `false` : toutes les places d'en-tête de la copie sont prises. */
   places?: boolean;
+  /** Les indices déjà enregistrés du modèle (`template_param_hints`), et une écriture qui lève. */
+  indices?: Indice[];
+  ecritureLeve?: boolean;
 }
+type Indice = { position: number; source: { type: string; key?: string; value?: string } };
 
 function monter(o: Options = {}) {
   const appelsMeta: Array<{ url: string; corps: Record<string, unknown> | null }> = [];
@@ -45,6 +49,7 @@ function monter(o: Options = {}) {
   const telechargements: string[] = [];
   const depots: Array<{ taille: number; mime: string }> = [];
   const places = { prises: 0, rendues: 0 };
+  const sauves: Array<{ tenant: string; name: string; language: string; hints: Indice[] }> = [];
   const usage = new GardeUsageMemoire();
   const keys = new FakeApiKeys()
     .add(AUTEUR, { id: 'k1', tenantId: 't1', scopes: ['templates:write'] })
@@ -59,6 +64,14 @@ function monter(o: Options = {}) {
       templates: {
         modeles: {
           ...modelesInertes,
+          indices: {
+            get: async () => (o.indices ?? []) as never,
+            save: async (tenant, name, language, hints) => {
+              if (o.ecritureLeve) throw new Error('base muette');
+              sauves.push({ tenant, name, language, hints });
+            },
+            removeByName: async () => {},
+          },
           meta: { templateClientForTenant: async () => new MetaTemplateClient('tok', 'v23.0', fetchMeta) },
           repo: { getTenantWabaId: async () => (o.waba === undefined ? 'waba1' : o.waba), listActiveCampaignsForTemplate: aucuneCampagneActive },
         },
@@ -86,7 +99,10 @@ function monter(o: Options = {}) {
     method: 'POST', url: '/v1/templates', headers: { authorization: `Bearer ${cle}`, 'content-type': 'application/json' }, payload: corps as object,
   });
   const lire = (url: string, cle = AUTEUR) => server.inject({ method: 'GET', url, headers: { authorization: `Bearer ${cle}` } });
-  return { server, poster, lire, appelsMeta, telechargements, depots, usage, places };
+  const marquer = (nom: string, corps: unknown, cle = AUTEUR) => server.inject({
+    method: 'PATCH', url: `/v1/templates/${nom}`, headers: { authorization: `Bearer ${cle}`, 'content-type': 'application/json' }, payload: corps as object,
+  });
+  return { server, poster, lire, marquer, appelsMeta, telechargements, depots, usage, places, sauves };
 }
 
 const MODELE = {
@@ -102,7 +118,7 @@ describe('POST /v1/templates', () => {
     const { poster, appelsMeta, server } = monter();
     const res = await poster(MODELE);
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toEqual({ id: 'tid', name: 'commande_prete', language: 'fr', category: 'utility', status: 'pending' });
+    expect(res.json()).toEqual({ id: 'tid', name: 'commande_prete', language: 'fr', category: 'utility', status: 'pending', perRecipientDocument: false });
     expect(appelsMeta).toHaveLength(1);
     expect(appelsMeta[0]!.url).toMatch(/\/waba1\/message_templates$/);
     expect(appelsMeta[0]!.corps).toMatchObject({
@@ -313,5 +329,183 @@ describe('GET /v1/templates/{name}', () => {
     const { lire, server } = monter({ meta: [{ ok: true, status: 200, json: STATUTS }] });
     expect((await lire('/v1/templates/commande_prete', ENVOYEUR)).statusCode).toBe(403);
     await server.close();
+  });
+});
+
+/**
+ * LA MARQUE « UN DOCUMENT PAR DESTINATAIRE » (plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`, lot B) :
+ * la position 0 des indices du modèle, de source `{ type: 'variable', key: 'document' }`. Posée, chaque envoi exige le
+ * PDF de son destinataire et le fichier du modèle ne part plus. Elle ne part jamais chez Meta.
+ */
+describe('la marque « un document par destinataire »', () => {
+  const PDF = Buffer.from('%PDF-1.7 bon témoin');
+  const MARQUE = { position: 0, source: { type: 'variable', key: 'document' } };
+  const PRENOM = { position: 1, source: { type: 'field', key: 'prenom' } };
+  const BON = {
+    name: 'bon_de_reservation', language: 'fr', category: 'UTILITY',
+    components: [
+      { type: 'HEADER', format: 'DOCUMENT', example: { header_url: ['https://www.exemple.fr/bon-temoin.pdf'] } },
+      { type: 'BODY', text: 'Bonjour {{1}}, voici votre bon de réservation.', example: { body_text: [['Marie']] } },
+    ],
+  };
+  /** La liste des modèles telle que Meta la rend : `bon_de_reservation` (Document, en validation) et `commande_prete` (sans en-tête). */
+  const LISTE = {
+    ok: true, status: 200,
+    json: {
+      data: [
+        { id: 'T1', name: 'bon_de_reservation', status: 'PENDING', category: 'UTILITY', language: 'fr', components: [{ type: 'HEADER', format: 'DOCUMENT', example: { header_handle: ['https://cdn.meta/bon-temoin.pdf'] } }, { type: 'BODY', text: 'Bonjour {{1}}' }] },
+        { id: 'T2', name: 'commande_prete', status: 'APPROVED', category: 'UTILITY', language: 'fr', components: [{ type: 'BODY', text: 'Bonjour {{1}}' }] },
+      ],
+    },
+  };
+
+  describe('POST /v1/templates avec perRecipientDocument', () => {
+    it('🔴 sur un en-tête DOCUMENT : la marque est enregistrée, la réponse la dit, et elle ne part PAS chez Meta', async () => {
+      const { poster, appelsMeta, sauves, server } = monter({ telechargement: { octets: PDF, mime: 'application/pdf' } });
+      const res = await poster({ ...BON, perRecipientDocument: true });
+      expect(res.statusCode).toBe(201);
+      expect(res.json()).toEqual({ id: 'tid', name: 'bon_de_reservation', language: 'fr', category: 'utility', status: 'pending', perRecipientDocument: true });
+      expect(sauves).toEqual([{ tenant: 't1', name: 'bon_de_reservation', language: 'fr', hints: [MARQUE] }]);
+      expect(JSON.stringify(appelsMeta)).not.toContain('perRecipientDocument');
+      await server.close();
+    });
+
+    it('absente ou fausse : aucune marque, la réponse dit false', async () => {
+      for (const corps of [BON, { ...BON, perRecipientDocument: false }]) {
+        const { poster, sauves, server } = monter({ telechargement: { octets: PDF, mime: 'application/pdf' } });
+        expect((await poster(corps)).json()).toMatchObject({ perRecipientDocument: false });
+        expect(sauves).toEqual([]);
+        await server.close();
+      }
+    });
+
+    it('🔴 hors d’un en-tête DOCUMENT (image, texte, sans en-tête), ou autre chose qu’un booléen : 400 lisible, rien chez Meta', async () => {
+      const image = { ...BON, components: [{ type: 'HEADER', format: 'IMAGE', example: { header_url: ['https://www.exemple.fr/a.jpg'] } }, BON.components[1]] };
+      for (const corps of [{ ...MODELE, perRecipientDocument: true }, { ...image, perRecipientDocument: true }]) {
+        const { poster, appelsMeta, sauves, telechargements, server } = monter();
+        const res = await poster(corps);
+        expect(res.statusCode).toBe(400);
+        expect(res.json()).toEqual({ code: 'invalid_body', error: 'perRecipientDocument : seulement sur un modèle à en-tête DOCUMENT' });
+        expect([appelsMeta.length, sauves.length, telechargements.length]).toEqual([0, 0, 0]);
+        await server.close();
+      }
+      const { poster, appelsMeta, server } = monter();
+      const res = await poster({ ...BON, perRecipientDocument: 'oui' });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toMatchObject({ code: 'invalid_body', error: expect.stringMatching(/^perRecipientDocument/) });
+      expect(appelsMeta).toHaveLength(0);
+      await server.close();
+    });
+
+    it('le format de Meta reste strict : la marque est le seul champ ajouté, et les règles du corps tiennent', async () => {
+      const { poster, server } = monter();
+      expect((await poster({ ...BON, perRecipientDocument: true, autre: 1 })).statusCode).toBe(400);
+      expect((await poster({ ...BON, perRecipientDocument: true, components: [BON.components[0]] })).json()).toMatchObject({ code: 'invalid_body', error: expect.stringMatching(/BODY/) });
+      await server.close();
+    });
+
+    it('🔴 une marque qui ne s’écrit pas : le modèle est chez Meta, la réponse dit perRecipientDocument false au lieu de mentir', async () => {
+      const lignes: string[] = [];
+      const espion = vi.spyOn(console, 'error').mockImplementation((...a) => { lignes.push(a.map(String).join(' ')); });
+      try {
+        const { poster, server } = monter({ telechargement: { octets: PDF, mime: 'application/pdf' }, ecritureLeve: true });
+        const res = await poster({ ...BON, perRecipientDocument: true });
+        expect(res.statusCode).toBe(201);
+        expect(res.json()).toMatchObject({ id: 'tid', perRecipientDocument: false });
+        await server.close();
+      } finally {
+        espion.mockRestore();
+      }
+      expect(lignes.join('\n')).toContain('modele_marque_non_ecrite');
+    });
+  });
+
+  describe('PATCH /v1/templates/{name}', () => {
+    it('🔴 pose la marque d’un modèle existant, en validation compris, sans rien ÉCRIRE chez Meta, et garde les sources des variables', async () => {
+      const { marquer, appelsMeta, sauves, usage, server } = monter({ meta: [LISTE], indices: [PRENOM] });
+      const res = await marquer('bon_de_reservation', { language: 'fr', perRecipientDocument: true });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ name: 'bon_de_reservation', language: 'fr', perRecipientDocument: true });
+      expect(sauves).toEqual([{ tenant: 't1', name: 'bon_de_reservation', language: 'fr', hints: [PRENOM, MARQUE] }]);
+      // Une seule lecture (la liste), aucun corps envoyé à Meta.
+      expect(appelsMeta.map((a) => a.corps)).toEqual([null]);
+      expect((await usage.compteurs()).find((c) => c.operation === 'templates.create')).toMatchObject({ appels: 1, unites: 1 });
+      await server.close();
+    });
+
+    it('la retire (false) en gardant les variables ; déjà dans l’état demandé, rien n’est écrit', async () => {
+      const retire = monter({ meta: [LISTE], indices: [PRENOM, MARQUE] });
+      expect((await retire.marquer('bon_de_reservation', { language: 'fr', perRecipientDocument: false })).json())
+        .toEqual({ name: 'bon_de_reservation', language: 'fr', perRecipientDocument: false });
+      expect(retire.sauves).toEqual([{ tenant: 't1', name: 'bon_de_reservation', language: 'fr', hints: [PRENOM] }]);
+      await retire.server.close();
+      for (const [indices, marque] of [[[PRENOM, MARQUE], true], [[PRENOM], false]] as const) {
+        const deja = monter({ meta: [LISTE], indices: [...indices] });
+        expect((await deja.marquer('bon_de_reservation', { language: 'fr', perRecipientDocument: marque })).statusCode).toBe(200);
+        expect(deja.sauves).toEqual([]);
+        await deja.server.close();
+      }
+    });
+
+    it('🔴 404 `template_not_found` : un modèle inconnu de l’espace, une autre langue, un nom impossible, ou aucun compte (409)', async () => {
+      const { marquer, sauves, server } = monter({ meta: [LISTE] });
+      for (const [nom, langue] of [['inconnu', 'fr'], ['bon_de_reservation', 'en_US'], ['Pas-Un-Nom', 'fr']] as const) {
+        const res = await marquer(nom, { language: langue, perRecipientDocument: true });
+        expect(res.statusCode, nom).toBe(404);
+        expect(res.json()).toMatchObject({ code: 'template_not_found' });
+      }
+      expect(sauves).toEqual([]);
+      await server.close();
+      const sansCompte = monter({ waba: null });
+      expect((await sansCompte.marquer('bon_de_reservation', { language: 'fr', perRecipientDocument: true })).json()).toMatchObject({ code: 'no_whatsapp_number' });
+      await sansCompte.server.close();
+    });
+
+    it('🔴 422 sans en-tête DOCUMENT : la marque ne se pose pas ; la retirer reste permis', async () => {
+      const { marquer, sauves, server } = monter({ meta: [LISTE], indices: [MARQUE] });
+      const res = await marquer('commande_prete', { language: 'fr', perRecipientDocument: true });
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toEqual({ code: 'template_rejected', error: 'perRecipientDocument : seulement sur un modèle à en-tête DOCUMENT' });
+      expect(sauves).toEqual([]);
+      // Un modèle dont l'en-tête a changé ne doit pas rester marqué : la retirer n'exige pas l'en-tête.
+      expect((await marquer('commande_prete', { language: 'fr', perRecipientDocument: false })).statusCode).toBe(200);
+      expect(sauves).toEqual([{ tenant: 't1', name: 'commande_prete', language: 'fr', hints: [] }]);
+      await server.close();
+    });
+
+    it('🔴 la position 0 posée par la console (un champ de fiche) n’est ni écrasée ni retirée : 422 lisible, rien n’est écrit', async () => {
+      const CHAMP = { position: 0, source: { type: 'field', key: 'hs_calc_document' } };
+      for (const marque of [true, false]) {
+        const { marquer, sauves, server } = monter({ meta: [LISTE], indices: [PRENOM, CHAMP] });
+        const res = await marquer('bon_de_reservation', { language: 'fr', perRecipientDocument: marque });
+        expect(res.statusCode).toBe(422);
+        expect(res.json()).toMatchObject({ code: 'template_rejected', error: expect.stringContaining('champ de la fiche') });
+        expect(sauves).toEqual([]);
+        await server.close();
+      }
+    });
+
+    it('un corps mal formé : 400 `invalid_body` ; le droit templates:write est exigé', async () => {
+      const { marquer, appelsMeta, sauves, server } = monter({ meta: [LISTE] });
+      for (const corps of [{ language: 'fr' }, { perRecipientDocument: true }, { language: 'klingon', perRecipientDocument: true }, { language: 'fr', perRecipientDocument: 'oui' }, { language: 'fr', perRecipientDocument: true, autre: 1 }]) {
+        const res = await marquer('bon_de_reservation', corps);
+        expect(res.statusCode, JSON.stringify(corps)).toBe(400);
+        expect(res.json()).toMatchObject({ code: 'invalid_body' });
+      }
+      const sansDroit = await marquer('bon_de_reservation', { language: 'fr', perRecipientDocument: true }, ENVOYEUR);
+      expect(sansDroit.statusCode).toBe(403);
+      expect(sansDroit.json()).toMatchObject({ code: 'missing_scope' });
+      expect([appelsMeta.length, sauves.length]).toEqual([0, 0]);
+      await server.close();
+    });
+
+    it('Meta refuse le jeton de l’espace : 409 `meta_auth_failed`, rien n’est écrit', async () => {
+      const { marquer, sauves, server } = monter({ meta: [{ ok: false, status: 401, json: { error: { code: 190, message: 'Invalid OAuth access token' } } }] });
+      const res = await marquer('bon_de_reservation', { language: 'fr', perRecipientDocument: true });
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({ code: 'meta_auth_failed' });
+      expect(sauves).toEqual([]);
+      await server.close();
+    });
   });
 });

@@ -216,6 +216,14 @@ export interface EngineDeps {
     language: string,
   ) => Promise<{ headerFormat: 'IMAGE' | 'VIDEO' | 'DOCUMENT'; mediaId: string | null } | null>;
   /**
+   * Le PDF propre à un destinataire (`Recipient.documentCode`, API publique, plan du 2026-12-18), déposé chez Meta pour
+   * l'en-tête : la dépendance du bloc de scénario (`preparerDocumentDuContact`, `src/workflow/wiring.ts`), qui ne lit qu'un
+   * document de CET espace et de CE numéro. `null` = introuvable, effacé (30 jours) ou non déposé.
+   * 🔴 Un destinataire qui porte un code ne part JAMAIS avec autre chose : `null`, ou cette capacité absente, et il échoue
+   * avec sa raison, sans retomber sur le fichier du modèle.
+   */
+  preparerDocumentDuContact?: (tenantId: string, waId: string, code: string) => Promise<{ mediaId: string; nom: string } | null>;
+  /**
    * La catégorie que Meta donne au template (`marketing`, `utility`...), lue une fois par run. C'est ELLE qui choisit
    * `sendMarketing`, donc la Marketing Messages API quand `META_MM_LITE` est allumé (plan du 2026-10-14), jamais
    * `campaign.category` : celle-ci est un choix de CONSENTEMENT, coché à la main et « Marketing » par défaut dans
@@ -456,6 +464,19 @@ const PAUSE_DU_REFUS_CREDIT: Readonly<Record<MotifRefusCredit, 'credit_whatsapp_
 export const RAISON_BUDGET_CAMPAGNE =
   'Budget mensuel des messages WhatsApp atteint : ce message n’est pas parti, et la campagne s’est arrêtée là pour ses destinataires WhatsApp.';
 
+/**
+ * Le PDF propre à un destinataire (`Recipient.documentCode`) n'a pas pu être préparé : levée dans l'envoi du modèle,
+ * attrapée par le moteur, qui marque le destinataire en échec avec cette raison. Rien n'est parti.
+ */
+export const RAISON_DOCUMENT_ABSENT =
+  'Le document de ce destinataire est introuvable ou effacé (il est gardé 30 jours) : rien n’est parti. Refaites l’envoi avec son document.';
+class DocumentDuDestinataireAbsent extends Error {
+  constructor() {
+    super(RAISON_DOCUMENT_ABSENT);
+    this.name = 'DocumentDuDestinataireAbsent';
+  }
+}
+
 export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise<RunReport> {
   const now = deps.now ?? (() => Date.now());
   const t = deps.thresholds ?? DEFAULT_THRESHOLDS;
@@ -640,7 +661,13 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
    * d'avoir commencé. Le refus ne vise que les destinataires de l'étage WhatsApp, les autres (repli RCS) repartent dans
    * la boucle normale. Il est traité ici et pas dans la boucle, sinon la porte de qualité verrait 100 % d'échecs et
    * mettrait la campagne en pause avec un diagnostic trompeur.
+   *
+   * 🔴 Un destinataire qui porte SON document (`documentCode`, API publique) n'a pas besoin de l'en-tête du modèle : un
+   * refus qui ne tient qu'à cet en-tête (`headerBlocked`, dont le modèle marqué « document par destinataire ») ne le vise
+   * pas, il part dans la boucle avec son PDF. Tous les autres restent refusés ici : le fichier du modèle ne part pas.
    */
+  const porteSonDocument = (r: Recipient): boolean => typeof r.documentCode === 'string' && r.documentCode !== '';
+  const refusDEnteteSeul = !sansContenu && carouselBlocked === null && headerBlocked !== null;
   let aTraiter = pending;
   if (sansContenu || carouselBlocked !== null || headerBlocked !== null) {
     const reason = sansContenu
@@ -650,6 +677,7 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
     for (const r of pending) {
       if (r.status === 'sent') continue;
       if (etageServable(campaign, r.etageCourant, canauxServis).canal !== 'whatsapp') { restants.push(r); continue; }
+      if (refusDEnteteSeul && porteSonDocument(r)) { restants.push(r); continue; }
       const reserve = await deps.recipients.claim(r.id);
       if (reserve === false) continue;
       // Un contact qui a dit STOP est écarté, pas mis en échec : le modèle n'y est pour rien.
@@ -925,14 +953,29 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
         else if (started === false) notStarted = 'scénario non lançable (ouverture hors fenêtre 24 h, ou scénario supprimé)';
         res = { messageId: `wf-${contenu.workflowId}` };
       } else {
+        /**
+         * L'en-tête de CE destinataire. Il porte son document (API publique) : c'est lui qui part, déposé chez Meta sous
+         * son nom, jamais le fichier du modèle ; introuvable, effacé ou non déposé, le destinataire échoue avec sa raison
+         * et rien ne part (`DocumentDuDestinataireAbsent`, plus bas). Sinon l'en-tête du modèle, préparé une fois par run.
+         */
+        let entete: { headerMediaId?: string; headerFormat?: 'IMAGE' | 'VIDEO' | 'DOCUMENT'; headerFilename?: string } = {};
+        if (porteSonDocument(r)) {
+          const doc = deps.preparerDocumentDuContact
+            ? await deps.preparerDocumentDuContact(campaign.tenantId, waIdOfTarget(r.toE164), r.documentCode as string)
+            : null;
+          if (doc === null) throw new DocumentDuDestinataireAbsent();
+          entete = { headerMediaId: doc.mediaId, headerFormat: 'DOCUMENT', headerFilename: doc.nom };
+        } else if (headerMedia?.mediaId) {
+          // `mediaId` non nul garanti par le refus pré-boucle : `headerMediaSendBlocker` a déjà arrêté le run.
+          entete = { headerMediaId: headerMedia.mediaId, headerFormat: headerMedia.headerFormat };
+        }
         const tpl: TemplateSpec = {
           name: contenu.templateName,
           language: contenu.templateLanguage,
           components: buildTemplateComponents({
             bodyParams: params,
             ...(carousel ? { carousel } : {}),
-            // `mediaId` non nul garanti par le refus pré-boucle : `headerMediaSendBlocker` a déjà arrêté le run.
-            ...(headerMedia?.mediaId ? { headerMediaId: headerMedia.mediaId, headerFormat: headerMedia.headerFormat } : {}),
+            ...entete,
             // Le suffixe de ce destinataire sur chaque bouton tracé (anonyme sans jeton).
             ...suffixesPourDestinataire(boutonsAJeton, r.contactId ? jetons.get(r.contactId) : undefined),
           }),
@@ -999,6 +1042,13 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
       if (err instanceof CreditWhatsappRefus) {
         await deps.recipients.relacher(r.id);
         return arreterSurCredit(err);
+      }
+      // Le PDF propre à ce destinataire n'a pas pu être déposé (introuvable, effacé après 30 jours, d'un autre numéro) :
+      // un échec avec sa raison, rien n'est parti, et surtout pas le fichier du modèle à sa place.
+      if (err instanceof DocumentDuDestinataireAbsent) {
+        await resoudre(r, { status: 'failed', error: err.message });
+        report.failed += 1;
+        continue;
       }
       // 🔴 Le scénario de la campagne ouvre maintenant autrement (B10, livraison 9d) : un refus DÉFINITIF, que le code
       // interne marque pour que ni la bascule d'une chaîne de repli ni un réessai ne le reprennent (`decider`, relecture

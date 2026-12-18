@@ -10,6 +10,7 @@ Sur cette page
 | --- | --- |
 | POST | [/v1/templates](https://console.messagingme.app/developers/api/templates.md#creer) : Crée un modèle au format de Meta et le soumet à sa validation. |
 | GET | [/v1/templates/{name}](https://console.messagingme.app/developers/api/templates.md#statut) : Lit le statut d’un modèle chez Meta, langue par langue. |
+| PATCH | [/v1/templates/{name}](https://console.messagingme.app/developers/api/templates.md#marque) : Marque un modèle « un document par destinataire », ou retire cette marque, sans rien envoyer à Meta. |
 
 <a id="creer"></a>
 
@@ -94,7 +95,8 @@ _JSON_
   "name": "commande_prete",
   "language": "fr",
   "category": "utility",
-  "status": "pending"
+  "status": "pending",
+  "perRecipientDocument": false
 }
 ```
 
@@ -173,3 +175,49 @@ _JSON_
 | 400 | `invalid_body` | Langue hors de la liste WhatsApp. |
 | 409 | `no_whatsapp_number` | Espace sans compte WhatsApp. |
 | 404 | `template_not_found` | Aucun modèle de ce nom, ou pas dans cette langue. |
+
+<a id="marque"></a>
+
+## PATCH /v1/templates/{name}
+
+Marque un modèle « un document par destinataire », ou retire cette marque, sans rien envoyer à Meta.
+
+Droit : `templates:write`
+
+Pour un modèle à en-tête Document dont le PDF change à chaque destinataire (un bon de réservation, un devis). Marqué, chaque envoi du modèle doit porter le PDF de son destinataire, et le fichier donné à la création du modèle ne part plus, par aucun chemin : un envoi sans document est refusé. La marque vaut pour une langue, se pose sur un modèle déjà soumis, et ne change rien chez Meta.
+
+_Commande_
+
+```
+curl -X PATCH https://api.messagingme.app/v1/templates/bon_de_reservation \
+  -H "Authorization: Bearer mba_xxxxxxxxxxxxxxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "language": "fr",
+  "perRecipientDocument": true
+}'
+```
+
+### Réponse 200
+
+_JSON_
+
+```
+{
+  "name": "bon_de_reservation",
+  "language": "fr",
+  "perRecipientDocument": true
+}
+```
+
+- perRecipientDocument : true pose la marque, false la retire (le fichier du modèle part de nouveau).
+- À la création, le même champ perRecipientDocument dans le corps de POST /v1/templates pose la marque d’emblée.
+
+### Erreurs
+
+| Statut | Code | Cause |
+| --- | --- | --- |
+| 400 | `invalid_body` | Corps hors du format, ou langue hors de la liste WhatsApp. |
+| 409 | `no_whatsapp_number` | Espace sans compte WhatsApp. |
+| 404 | `template_not_found` | Aucun modèle de ce nom dans cette langue. |
+| 422 | `template_rejected` | Le modèle n’a pas d’en-tête Document, ou son document vient déjà d’un champ de la fiche, réglé dans la console. |

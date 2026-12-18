@@ -1,4 +1,4 @@
-import { POSITION_ENTETE } from '../documents/entete';
+import { enteteParDestinataire } from '../documents/entete';
 import type { TemplateSummary } from '../meta/templates';
 import type { IndiceDuTemplate } from '../crm/template-hints.pg';
 import { resolveHintParams, type ParamSource, type ResolvableContact } from '../crm/template';
@@ -99,9 +99,10 @@ export function modelesPourLeContact(
   contact: { optIn: string; fiche: ResolvableContact },
   now: Date,
 ): ModelePropose[] {
-  // 🔴 Un modèle dont l'en-tête DOCUMENT vient de la fiche (plan du 2026-11-12) ne part que d'un scénario : la carte ne le
-  // propose pas (son fichier d'exemple, un devis témoin, partirait au contact).
-  const enteteDeFiche = new Set(indices.filter((i) => i.position === POSITION_ENTETE).map((i) => JSON.stringify([i.name, i.language])));
+  // 🔴 Un modèle dont l'en-tête DOCUMENT est propre à chaque destinataire (tiré de la fiche, plan du 2026-11-12, ou donné
+  // par l'API, plan du 2026-12-18) ne part pas de la carte, qui ne le propose pas : son fichier d'exemple, un devis
+  // témoin, partirait au contact.
+  const enteteDeFiche = new Set(indices.filter((i) => enteteParDestinataire([i])).map((i) => JSON.stringify([i.name, i.language])));
   const sansCarrousel = templates.filter((t) => !t.carousel && !t.isCarousel && !enteteDeFiche.has(JSON.stringify([t.name, t.language])));
   const corps = new Map(sansCarrousel.map((t) => [JSON.stringify([t.name, t.language]), t.body]));
   const consentement = { optInStatus: statutConsentement(contact.optIn) };

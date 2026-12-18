@@ -131,6 +131,10 @@ export const ENDPOINTS = [
     resume: ['Lit le statut d’un modèle chez Meta, langue par langue.', 'Reads a template’s status at Meta, language by language.'],
   },
   {
+    methode: 'PATCH', chemin: '/v1/templates/{name}', droit: 'templates:write', groupe: 'modeles', lien: { page: 'templates', ancre: 'marque' },
+    resume: ['Marque un modèle « un document par destinataire », ou retire cette marque, sans rien envoyer à Meta.', 'Marks or unmarks a template as "one document per recipient", without sending anything to Meta.'],
+  },
+  {
     methode: 'POST', chemin: '/v1/scenarios', droit: 'scenarios:write', groupe: 'scenarios', lien: { page: 'scenarios', ancre: 'creer' },
     resume: ['Crée un scénario depuis une recette et le publie aussitôt.', 'Creates a scenario from a recipe and publishes it at once.'],
   },

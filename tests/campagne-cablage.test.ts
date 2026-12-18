@@ -109,6 +109,10 @@ describe('câblage des capacités du moteur de campagne', () => {
     for (const capacite of ['boutonsTraces', 'jetonsPourContacts', 'getTemplateCarousel', 'getTemplateHeaderMedia', 'categorieDuModele', 'mesurerEnvoiDuBloc', 'naitreParcoursEvenement']) {
       expect(bloc, `${capacite} doit être dans le bloc gardé`).toContain(`${capacite}:`);
     }
+    // Le PDF propre à un destinataire (plan du 2026-12-18) : la préparation du bloc de scénario, passée TELLE QUELLE (la
+    // même lecture bornée à l'espace et au numéro). Sans elle, chaque envoi de l'API qui porte un document échouerait.
+    expect(bloc, 'preparerDocumentDuContact doit être dans le bloc gardé').toMatch(/^\s*preparerDocumentDuContact,$/m);
+    expect(workerSansCommentaires, 'elle vient du socle des scénarios, pas d’une copie').toMatch(/prepareHeaderMedia, preparerDocumentDuContact, buildEvalContext,[^}]*\} = workflowRuntime;/);
   });
 });
 

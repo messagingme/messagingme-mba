@@ -104,6 +104,31 @@ function Modeles() {
           ]}
         />
       </Route>
+
+      <Route ep="PATCH /v1/templates/{name}">
+        <p>
+          {t(
+            'Pour un modèle à en-tête Document dont le PDF change à chaque destinataire (un bon de réservation, un devis). Marqué, chaque envoi du modèle doit porter le PDF de son destinataire, et le fichier donné à la création du modèle ne part plus, par aucun chemin : un envoi sans document est refusé. La marque vaut pour une langue, se pose sur un modèle déjà soumis, et ne change rien chez Meta.',
+            'For a template with a Document header whose PDF changes with each recipient (a booking voucher, a quote). Once marked, every send of the template must carry the PDF of its recipient, and the file given when the template was created is no longer sent, through any path: a send without a document is refused. The mark applies to one language, can be set on a template already submitted, and changes nothing at Meta.',
+          )}
+        </p>
+        <Bloc legende={commande}>{curl('/v1/templates/bon_de_reservation', EXEMPLES_CORPS.modeleMarque.corps, 'PATCH')}</Bloc>
+        <Sous>{t('Réponse 200', '200 response')}</Sous>
+        <Bloc legende="JSON">{json(EXEMPLES_REPONSES.modeleMarque)}</Bloc>
+        <Liste>
+          <li>{t('perRecipientDocument : true pose la marque, false la retire (le fichier du modèle part de nouveau).', 'perRecipientDocument: true sets the mark, false removes it (the template’s own file is sent again).')}</li>
+          <li>{t('À la création, le même champ perRecipientDocument dans le corps de POST /v1/templates pose la marque d’emblée.', 'At creation, the same perRecipientDocument field in the body of POST /v1/templates sets the mark from the start.')}</li>
+        </Liste>
+        <Sous>{erreurs}</Sous>
+        <Erreurs
+          lignes={[
+            ['invalid_body', t('Corps hors du format, ou langue hors de la liste WhatsApp.', 'Body outside the format, or language outside the WhatsApp list.')],
+            ['no_whatsapp_number', t('Espace sans compte WhatsApp.', 'Workspace without a WhatsApp account.')],
+            ['template_not_found', t('Aucun modèle de ce nom dans cette langue.', 'No template with this name in this language.')],
+            ['template_rejected', t('Le modèle n’a pas d’en-tête Document, ou son document vient déjà d’un champ de la fiche, réglé dans la console.', 'The template has no Document header, or its document already comes from a contact field, set in the console.')],
+          ]}
+        />
+      </Route>
     </>
   );
 }

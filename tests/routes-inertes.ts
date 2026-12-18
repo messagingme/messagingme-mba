@@ -29,6 +29,7 @@ import type { ReglagesDep, SettingsRouteDeps } from '../src/http/settings';
 import type { AnalysesDep, StatsRouteDeps } from '../src/http/stats';
 import type { SupportRouteDeps } from '../src/http/support';
 import type { DepsGestionModeles } from '../src/templates/gestion';
+import type { DepsEnvoiPublic } from '../src/api/envoi-public';
 import type { MembresDep, UsersRouteDeps } from '../src/http/users';
 import type { ScenariosDep, WorkflowRouteDeps } from '../src/http/workflows';
 import type { DepsMcp } from '../src/mcp/outils';
@@ -575,6 +576,17 @@ export const modelesInertes: Pick<DepsGestionModeles, 'getPublishedFlow' | 'indi
 
 /** `listActiveCampaignsForTemplate` absente : pas de garde-fou, donc aucune campagne active. */
 export const aucuneCampagneActive = async (): Promise<[]> => [];
+
+/**
+ * Le PDF propre à un destinataire de `POST /v1/sends` (plan du 2026-12-18), pour les fixtures qui n'en parlent pas :
+ * aucun modèle n'a d'en-tête Document (donc aucun n'est marqué « document par destinataire »), et rien n'est recopié.
+ * L'hypothèse est DITE ici plutôt que cachée derrière une dépendance optionnelle.
+ */
+export const documentsInertes: DepsEnvoiPublic['documents'] = {
+  enteteDocument: async () => null,
+  recopie: { telecharger: neDevraitPasEtreAppelee('documents.recopie.telecharger'), deposer: neDevraitPasEtreAppelee('documents.recopie.deposer') },
+  places: { prendre: neDevraitPasEtreAppelee('documents.places.prendre') },
+};
 
 export const membresInertes: Pick<UsersRouteDeps, 'audit' | 'createInviteToken' | 'lienInvitation' | 'mfa' | 'appUrl' | 'opsEmails'> = {
   audit: journalMuet,

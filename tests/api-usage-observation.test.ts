@@ -9,7 +9,7 @@ import type { PoolClient } from 'pg';
 import type { V1SendsRouteDeps } from '../src/http/v1-sends';
 import type { DepsMcp } from '../src/mcp/outils';
 import { contactsV1Muets } from './aide/contacts-v1';
-import { exploitationInerte, opsInerte } from './routes-inertes';
+import { documentsInertes, exploitationInerte, opsInerte } from './routes-inertes';
 import { accesOps } from './acces-ops';
 import { offresToutOuvert } from './gardes';
 
@@ -75,6 +75,7 @@ const sendsMuets: Omit<V1SendsRouteDeps, 'usage'> = {
     release: async () => { /* rien */ },
   },
   rcs: { messages: { getByName: async () => null }, agents: { agentIdForTenant: async () => null } },
+  documents: documentsInertes,
 };
 
 function monter() {

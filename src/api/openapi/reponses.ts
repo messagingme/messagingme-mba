@@ -156,7 +156,12 @@ export const suiviEnvoi = z.object({
   })),
 });
 
-export const modeleCree = z.object({ id: z.string(), name: z.string(), language: z.string(), category: z.string(), status: z.string() });
+export const modeleCree = z.object({
+  id: z.string(), name: z.string(), language: z.string(), category: z.string(), status: z.string(),
+  perRecipientDocument: z.boolean().describe('Whether the template is marked "one document per recipient", as recorded. false after asking for it: set it with PATCH /v1/templates/{name}.'),
+});
+/** La marque « un document par destinataire » d'un modèle (`MarqueModele`, `src/api/creer-modele.ts`). */
+export const marqueModele = z.object({ name: z.string(), language: z.string(), perRecipientDocument: z.boolean() });
 export const statutLangue = z.object({ language: z.string(), status: z.string(), category: z.string().nullable(), rejectedReason: z.string().nullable() });
 export const statutModele = z.object({ name: z.string(), languages: z.array(statutLangue) });
 
@@ -174,6 +179,7 @@ export const templateCatalogue = z.object({
   language: z.string(),
   category: z.enum(['marketing', 'utility']),
   header: z.enum(['none', 'text', 'image', 'video', 'document']),
+  perRecipientDocument: z.boolean().describe('true: every send must carry the PDF of its recipient (recipients[0].document, one recipient per call), or it is refused.'),
   variables: z.array(z.object({ position: z.number(), source: paramSource.nullable() })),
 });
 export const scenarioCatalogue = z.object({

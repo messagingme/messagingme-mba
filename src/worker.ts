@@ -1,4 +1,4 @@
-import { champDEntete } from './documents/entete';
+import { enteteParDestinataire } from './documents/entete';
 import { config } from './config';
 import { PgBossQueue } from './queue/pgboss';
 import { pool, mesureAttentePool } from './db/pool';
@@ -441,7 +441,7 @@ export async function demarrerWorker(): Promise<void> {
   // l'Inbox avec la même sémantique. Tout lancement passe par `lancements` (`src/workflow/lancements.ts`) : un
   // câblage choisit un TYPE, jamais un réglage de démarrage.
   const {
-    executor: workflowExecutor, reveilCourt, lancements, runStore, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, buildEvalContext, rcsStack, ecrituresDeFiche,
+    executor: workflowExecutor, reveilCourt, lancements, runStore, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, preparerDocumentDuContact, buildEvalContext, rcsStack, ecrituresDeFiche,
     agentSessions, envoyerTexteAgent, poserTagDepuisAgent, etiquettes,
   } = workflowRuntime;
 
@@ -1294,12 +1294,17 @@ export async function demarrerWorker(): Promise<void> {
         getTemplateHeaderMedia: async (tenant: string, name: string, language: string) => {
           const info = await templateVarInfo(tenant, name, language);
           if (!info?.headerFormat) return null;
-          // 🔴 Un en-tête DOCUMENT tiré de la fiche (plan du 2026-11-12) ne part que d'un scénario : la campagne directe est
-          // refusée entière (`mediaId: null`), jamais le fichier d'exemple du modèle à chaque destinataire.
-          if (champDEntete(await indicesDesModeles.get(tenant, name, language)) !== null) return { headerFormat: info.headerFormat, mediaId: null };
+          // 🔴 Un en-tête DOCUMENT propre à chaque destinataire (plans du 2026-11-12 et du 2026-12-18) : le fichier du modèle
+          // n'est JAMAIS préparé (`mediaId: null`). La campagne directe est refusée pour tout destinataire qui ne porte pas
+          // son document ; celui d'un envoi de l'API qui le porte part avec (`preparerDocumentDuContact`, ci-dessous).
+          if (enteteParDestinataire(await indicesDesModeles.get(tenant, name, language))) return { headerFormat: info.headerFormat, mediaId: null };
           const mediaId = info.headerMediaUrl ? await prepareHeaderMedia(tenant, info.headerMediaUrl) : null;
           return { headerFormat: info.headerFormat, mediaId };
         },
+        // Le PDF qu'un appel de l'API publique donne à un destinataire (`campaign_recipients.document_code`) : la lecture du
+        // bloc de scénario, bornée à CET espace et à CE numéro, puis le dépôt chez Meta. Dans le bloc non-DRY_RUN : elle
+        // appelle Meta ; en DRY_RUN un tel destinataire échoue avec sa raison plutôt que de partir sans son document.
+        preparerDocumentDuContact,
         // La catégorie du template chez Meta, par le même cache : elle choisit `sendMarketing` (plan du 2026-10-14).
         categorieDuModele: async (tenant: string, name: string, language: string) =>
           (await templateVarInfo(tenant, name, language))?.category ?? null,

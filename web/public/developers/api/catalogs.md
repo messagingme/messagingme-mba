@@ -39,6 +39,7 @@ _JSON_
       "language": "fr",
       "category": "utility",
       "header": "none",
+      "perRecipientDocument": false,
       "variables": [
         {
           "position": 1,

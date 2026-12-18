@@ -216,6 +216,27 @@ describe('GET /v1/templates : ce qui entre au catalogue', () => {
     expect(t!.variables[0]).toEqual({ position: 1, source: null });
   });
 
+  it('🔴 `perRecipientDocument` : la position 0 d’un modèle à en-tête Document, que ce soit la marque de l’API ou un champ de fiche ; jamais une variable', () => {
+    const document = (name: string) => modele({ name, body: 'Bonjour {{1}}', headerFormat: 'DOCUMENT', headerMediaUrl: 'https://cdn.meta/temoin.pdf' });
+    const indices: IndiceDuTemplate[] = [
+      { name: 'bon', language: 'fr', position: 0, source: { type: 'variable', key: 'document' } },
+      { name: 'bon', language: 'fr', position: 1, source: { type: 'field', key: 'prenom' } },
+      { name: 'devis', language: 'fr', position: 0, source: { type: 'field', key: 'hs_calc_document' } },
+      // Une position 0 qui traînerait sur un modèle SANS en-tête Document ne le marque pas : il n'a pas de fichier à garder.
+      { name: 'sans_entete', language: 'fr', position: 0, source: { type: 'variable', key: 'document' } },
+      // La marque d'une AUTRE langue ne déborde pas.
+      { name: 'plaquette', language: 'en', position: 0, source: { type: 'variable', key: 'document' } },
+    ];
+    const sortie = catalogueTemplates([document('bon'), document('devis'), document('plaquette'), modele({ name: 'sans_entete', body: 'Bonjour {{1}}' })], indices);
+    expect(sortie.map((t) => [t.name, t.header, t.perRecipientDocument])).toEqual([
+      ['bon', 'document', true], ['devis', 'document', true], ['plaquette', 'document', false], ['sans_entete', 'none', false],
+    ]);
+    // La position 0 n'entre dans aucune variable : `{{1}}` garde sa source, ou null.
+    expect(sortie.map((t) => t.variables)).toEqual([
+      [{ position: 1, source: { type: 'field', key: 'prenom' } }], [{ position: 1, source: null }], [{ position: 1, source: null }], [{ position: 1, source: null }],
+    ]);
+  });
+
   it('un corps sans variable rend une liste vide, et le catalogue est trié par nom puis langue', () => {
     const sortie = catalogueTemplates([
       modele({ name: 'b', language: 'fr', body: 'Merci.' }),
@@ -436,7 +457,7 @@ describe('les trois routes des catalogues', () => {
     expect([tpl.statusCode, scn.statusCode, rcs.statusCode]).toEqual([200, 200, 200]);
     expect(tpl.json()).toEqual({
       templates: [{
-        name: 'confirmation_commande', language: 'fr', category: 'utility', header: 'none',
+        name: 'confirmation_commande', language: 'fr', category: 'utility', header: 'none', perRecipientDocument: false,
         variables: [{ position: 1, source: { type: 'field', key: 'prenom' } }, { position: 2, source: null }],
       }],
     });

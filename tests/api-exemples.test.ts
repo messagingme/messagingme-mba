@@ -21,7 +21,7 @@ import {
 } from '../src/api/envoi-public';
 import type { ReponseMessageSimple } from '../src/http/v1-messages';
 import { schemaMessageMeta } from '../src/api/message-meta';
-import { schemaModeleMeta } from '../src/api/modele-meta';
+import { schemaCreationModeleV1, schemaMarqueModeleV1 } from '../src/api/modele-meta';
 import { lireRecette } from '../src/workflow/recette';
 import { saisieCreation, saisieModification } from '../src/evenements/gestion';
 import type { DeliveryV1, WebhookV1 } from '../src/http/v1-webhooks';
@@ -32,6 +32,8 @@ import { destinataireAvecVariablesInterdites } from '../src/api/variables';
 import { cleIdempotence, CLE_IDEMPOTENCE_MAX, DUREE_CLE_EN_COURS_MAX_MS, DUREE_CLE_IDEMPOTENCE_MS } from '../src/api/idempotence';
 import { MAX_OPT_IN_SOURCE, MAX_PAR_FICHE, MAX_PAR_FICHE_EN_LOT } from '../src/api/contacts-upsert';
 import { VALEUR_VARIABLE_MAX, VARIABLES_MAX } from '../src/api/variables';
+import { NOM_DOCUMENT_API_MAX } from '../src/api/envoi-public';
+import { PLAFOND_DOCUMENT_API } from '../src/documents/recopie';
 import { STATUT_PAR_CODE, type CodeApi } from '../src/api/erreurs';
 import { PLAFOND_API_DEFAUT } from '../src/auth/plafond-espace';
 import { QUOTAS_API_DEFAUT } from '../src/api/quotas';
@@ -116,7 +118,8 @@ const VALIDATEURS: Record<RouteAvecCorps, (corps: unknown) => Verdict> = {
   'POST /v1/messages/whatsapp': (c) => depuis(schemaMessageWhatsapp.safeParse(c)),
   'POST /v1/messages': (c) => depuis(schemaMessageMeta.safeParse(c)),
   'POST /v1/messages/rcs': (c) => depuis(schemaMessageRcs.safeParse(c)),
-  'POST /v1/templates': (c) => depuis(schemaModeleMeta.safeParse(c)),
+  'POST /v1/templates': (c) => depuis(schemaCreationModeleV1.safeParse(c)),
+  'PATCH /v1/templates/{name}': (c) => depuis(schemaMarqueModeleV1.safeParse(c)),
   'POST /v1/fields': (c) => depuis(corpsChamp.safeParse(c)),
   // La lecture de la route, jamais une copie : `lireRecette` est le seul juge d'une recette.
   'POST /v1/scenarios': (c) => { const r = lireRecette(c); return r.ok ? { ok: true } : { ok: false, raison: r.message }; },
@@ -227,6 +230,15 @@ describe('les bornes affichées sont celles des routes', () => {
     expect(schemaDestinataireEnvoi.safeParse({ ...un, variables: variables(BORNES.variablesParDestinataire + 1) }).success).toBe(false);
     expect(cleIdempotence('k'.repeat(BORNES.cleIdempotence), {}).ok).toBe(true);
     expect(cleIdempotence('k'.repeat(BORNES.cleIdempotence + 1), {}).ok).toBe(false);
+  });
+
+  it('le PDF propre à un destinataire : son poids et la longueur de son nom, les constantes de l’envoi', () => {
+    expect(BORNES.documentMo * 1024 * 1024).toBe(PLAFOND_DOCUMENT_API);
+    expect(BORNES.nomDocument).toBe(NOM_DOCUMENT_API_MAX);
+    const un = EXEMPLES_CORPS.envoiTemplate.corps.recipients[0];
+    const avec = (filename: string) => ({ ...un, document: { url: 'https://www.exemple.fr/bon.pdf', filename } });
+    expect(schemaDestinataireEnvoi.safeParse(avec('x'.repeat(BORNES.nomDocument))).success).toBe(true);
+    expect(schemaDestinataireEnvoi.safeParse(avec('x'.repeat(BORNES.nomDocument + 1))).success).toBe(false);
   });
 
   it('🔴 les plafonds d’appels et les quotas d’envoi ne sont pas dans la doc publique (limites invisibles, spec offres v2)', () => {

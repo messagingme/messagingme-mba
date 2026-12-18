@@ -256,6 +256,13 @@ export const CHAMPS = {
           `Values specific to this recipient, never written on the record. ${BORNES.variablesParDestinataire} at most, of ${BORNES.valeurVariable} characters at most; names in letters, digits, _, . or -.`,
         ],
       },
+      {
+        nom: 'document', type: 'object', obligatoire: 'non',
+        quoi: [
+          `Sur un template à en-tête Document, et avec un seul destinataire par appel : { url, filename }, le PDF de ce destinataire, envoyé à la place du fichier du modèle. url : son adresse https, finale (aucune redirection n’est suivie), ${BORNES.documentMo} Mo au plus ; elle est lue pendant l’appel et n’est pas gardée. filename (facultatif) : le nom que le destinataire voit, ${BORNES.nomDocument} caractères au plus. Requis quand le modèle est marqué « un document par destinataire ».`,
+          `On a template with a Document header, and with a single recipient per call: { url, filename }, the PDF of this recipient, sent in place of the template’s file. url: its https address, final (no redirect is followed), ${BORNES.documentMo} MB at most; it is read during the call and not kept. filename (optional): the name the recipient sees, ${BORNES.nomDocument} characters at most. Required when the template is marked "one document per recipient".`,
+        ],
+      },
     ],
     inconnues: 'ignorees',
   },

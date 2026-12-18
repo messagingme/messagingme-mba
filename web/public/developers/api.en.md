@@ -163,6 +163,7 @@ In TypeScript, the client generated from this contract: [TypeScript SDK](https:/
 | --- | --- | --- |
 | POST | [/v1/templates](https://console.messagingme.app/developers/api/templates.en.md#creer) : Creates a template in Meta’s format and submits it for review. | `templates:write` |
 | GET | [/v1/templates/{name}](https://console.messagingme.app/developers/api/templates.en.md#statut) : Reads a template’s status at Meta, language by language. | `templates:write` |
+| PATCH | [/v1/templates/{name}](https://console.messagingme.app/developers/api/templates.en.md#marque) : Marks or unmarks a template as "one document per recipient", without sending anything to Meta. | `templates:write` |
 
 ### Scenarios
 

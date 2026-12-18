@@ -941,6 +941,7 @@ export class PgCampaignRepo {
     // l'API serait toujours manquante au renvoi.
     }, { now: new Date(), ...(row.variables ? { variables: row.variables } : {}) });
     if (missing.length > 0) return { result: 'missing_var', missing };
+    // `document_code` (0364) n'est pas touché : le destinataire repart avec le PDF de son premier envoi, que le run relit.
     const upd = await this.pool.query(
       `update campaign_recipients set status = 'pending', resolved_params = $2::jsonb, error = null, error_code = null, claimed_at = null
        where id = $1 and status = 'failed'`,
@@ -1920,12 +1921,14 @@ async function bulkInsertRecipients(
   // null (et pas '{}') pour un destinataire sans variables : « il n'en porte pas » reste distinguable d'un
   // objet vide.
   const variables = recipients.map((r) => (r.variables ? JSON.stringify(r.variables) : null));
+  // Le code du PDF propre au destinataire (API publique, migration 0364), null pour tous les autres.
+  const documents = recipients.map((r) => r.documentCode ?? null);
   const res = await q.query(
-    `insert into campaign_recipients (campaign_id, contact_id, to_e164, resolved_params, variables)
-     select $1, c, t, p::jsonb, v::jsonb
-     from unnest($2::uuid[], $3::text[], $4::text[], $5::text[]) as u(c, t, p, v)
+    `insert into campaign_recipients (campaign_id, contact_id, to_e164, resolved_params, variables, document_code)
+     select $1, c, t, p::jsonb, v::jsonb, d
+     from unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[]) as u(c, t, p, v, d)
      on conflict (campaign_id, contact_id) do nothing`,
-    [campaignId, contactIds, toE164s, params, variables],
+    [campaignId, contactIds, toE164s, params, variables, documents],
   );
   return res.rowCount ?? 0;
 }
@@ -2090,10 +2093,12 @@ export class PgRecipientStore implements RecipientStore, DeliveryStore {
       status: Recipient['status'];
       etage_courant: number;
       variables: Record<string, string> | null;
+      document_code: string | null;
     }>(
       // `etage_courant` est relu ici parce que c'est le moteur qui décide quoi envoyer : sans lui, le run
-      // repartirait sur le contenu du rang 1. La colonne est `not null default 1`.
-      `select id, contact_id, to_e164, resolved_params, status, etage_courant, variables
+      // repartirait sur le contenu du rang 1. La colonne est `not null default 1`. `document_code` aussi (0364) : sans
+      // lui, le PDF propre au destinataire ne partirait pas, au premier envoi comme à un renvoi.
+      `select id, contact_id, to_e164, resolved_params, status, etage_courant, variables, document_code
        from campaign_recipients
        where campaign_id = $1 and status = 'pending'
        order by id`,
@@ -2107,6 +2112,7 @@ export class PgRecipientStore implements RecipientStore, DeliveryStore {
       status: r.status,
       etageCourant: r.etage_courant,
       variables: r.variables,
+      documentCode: r.document_code,
     }));
   }
 

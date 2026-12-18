@@ -83,6 +83,8 @@ interface Options {
   relu?: (name: string) => ModeleRelu;
   /** La préparation de l'en-tête : un `media id`, un échec (`null`), ou jamais finie. */
   entete?: 'ok' | 'echec' | 'jamais';
+  /** Les indices des modèles de l'espace (défaut : la source de `{{1}}` de `suivi_devis`). */
+  indices?: Array<{ name: string; language: string; position: number; source: { type: 'field'; key: string } | { type: 'variable'; key: string } | { type: 'attribute'; key: 'name' } }>;
   /** L'envoi d'un modèle lève cette erreur. */
   envoiModeleLeve?: Error;
   /** Le plafond des modèles par personne (défaut : sans limite pratique). */
@@ -207,7 +209,7 @@ function app(o: Options = {}) {
     modeles: {
       branches: async () => o.modeles ?? true,
       catalogue: async () => o.catalogue ?? CATALOGUE,
-      indices: async () => [{ name: 'suivi_devis', language: 'fr', position: 1, source: { type: 'attribute', key: 'name' } }],
+      indices: async () => o.indices ?? [{ name: 'suivi_devis', language: 'fr', position: 1, source: { type: 'attribute', key: 'name' } }],
       fiche: async () => ({ optIn: o.optIn ?? 'unknown', fiche: { profile_name: 'Julien', phone_e164: '+33600000001', fields: {} } }),
       lire: async (_t, name) => (o.relu ?? reluDe(o.catalogue ?? CATALOGUE))(name),
       preparerEntete: async (_t, url) => {
@@ -930,6 +932,22 @@ describe('les modèles de la carte : l’envoi', () => {
     expect([r2.statusCode, r2.json<{ code: string }>().code]).toEqual([422, 'header_media_unavailable']);
     expect(echec.modelesEnvoyes).toEqual([]);
     await echec.server.close();
+  });
+
+  it('🔴 un en-tête Document propre à chaque destinataire (champ de fiche, ou marque de l’API) : 422 `header_from_contact`, rien ne part, le fichier d’exemple n’est même pas préparé', async () => {
+    const document = (name: string) => ({ ...reluDe(CATALOGUE)(name), entete: { url: 'https://cdn.meta.example/bon-temoin.pdf', format: 'DOCUMENT' as const } });
+    for (const source of [{ type: 'field' as const, key: 'hs_calc_document' }, { type: 'variable' as const, key: 'document' }]) {
+      const { server, modelesEnvoyes, cles, preparations } = app({ relu: document, indices: [{ name: 'suivi_devis', language: 'fr', position: 0, source }] });
+      const res = await server.inject(envoi('modele', SERVICE));
+      expect([res.statusCode, res.json<{ code: string }>().code], source.type).toEqual([422, 'header_from_contact']);
+      expect([modelesEnvoyes, cles.size, preparations]).toEqual([[], 0, []]);
+      await server.close();
+    }
+    // La marque d'une AUTRE langue, ou d'un autre modèle, ne refuse pas celui-ci : son fichier part comme avant.
+    const ailleurs = app({ relu: document, indices: [{ name: 'suivi_devis', language: 'en', position: 0, source: { type: 'variable', key: 'document' } }, { name: 'autre', language: 'fr', position: 0, source: { type: 'variable', key: 'document' } }] });
+    expect((await ailleurs.server.inject(envoi('modele', SERVICE))).statusCode).toBe(200);
+    expect(ailleurs.modelesEnvoyes).toHaveLength(1);
+    await ailleurs.server.close();
   });
 
   it('🔴 un refus levé avant Meta (numéro délié, limite du mois) rend la clé avec son code ; une coupure la garde', async () => {

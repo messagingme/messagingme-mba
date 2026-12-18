@@ -2402,9 +2402,10 @@ export class PgContactStore implements ContactStore {
 
       // La ligne de campagne reste (statut, horodatage, livraison) ; son numéro et ses variables partent :
       // `resolved_params` porte les valeurs injectées (typiquement le prénom), `variables` ce que l'intégrateur a
-      // passé pour ce destinataire. `null` et pas '{}' : « n'en porte pas ».
+      // passé pour ce destinataire. `null` et pas '{}' : « n'en porte pas ». Le code de son PDF (0364) part aussi : le
+      // document vient d'être marqué à effacer, la ligne ne doit plus le nommer.
       await client.query(
-        `update campaign_recipients set to_e164 = 'anonyme', resolved_params = '{}'::jsonb, variables = null
+        `update campaign_recipients set to_e164 = 'anonyme', resolved_params = '{}'::jsonb, variables = null, document_code = null
           where contact_id = any($1::uuid[])`,
         [ids],
       );

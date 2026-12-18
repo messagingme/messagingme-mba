@@ -155,7 +155,7 @@ describe.skipIf(!url)('purge RGPD — ce qui part et ce qui reste', () => {
     // Une ligne d'échec est posée AUSSI chez le voisin, sur le même numéro : elle prouve le cloisonnement.
     await new PgCampaignRepo(pool).createWithRecipients(
       { tenantId, phoneNumberId: '', name: 'itest-purge-variables', category: 'utility', templateName: 'confirmation', templateLanguage: 'fr', paramMapping: [] },
-      [{ contactId, toE164: E164, resolvedParams: ['8412'], variables: { commande: '8412' } }],
+      [{ contactId, toE164: E164, resolvedParams: ['8412'], variables: { commande: '8412' }, documentCode: 'doc_itestpurge' }],
     );
     await pool.query(
       `insert into echecs_messages (tenant_id, message_id, wa_id, canal, motif)
@@ -343,11 +343,11 @@ describe.skipIf(!url)('purge RGPD — ce qui part et ce qui reste', () => {
     expect(r.rows).toEqual([{ commande_id: null, montant: '49.900', devise: 'EUR', source: 'agent' }]);
   });
 
-  it('🔴 les VARIABLES du destinataire partent (migration 0174), la ligne de campagne reste', async () => {
-    const r = await pool.query<{ to_e164: string; variables: unknown }>(
-      'select to_e164, variables from campaign_recipients where contact_id = $1', [contactId],
+  it('🔴 les VARIABLES du destinataire partent (migration 0174), et le code de son PDF (0364) ; la ligne de campagne reste', async () => {
+    const r = await pool.query<{ to_e164: string; variables: unknown; document_code: string | null }>(
+      'select to_e164, variables, document_code from campaign_recipients where contact_id = $1', [contactId],
     );
-    expect(r.rows).toEqual([{ to_e164: 'anonyme', variables: null }]);
+    expect(r.rows).toEqual([{ to_e164: 'anonyme', variables: null, document_code: null }]);
   });
 
   it('🔴 l’échec d’un message libre de la personne est effacé, pas celui d’un autre espace (migration 0175)', async () => {

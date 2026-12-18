@@ -304,6 +304,41 @@ describe('le Connecteur HTTP impose son transport complet à ses trois consommat
 });
 
 /**
+ * 🔴 LE PDF D'UN DESTINATAIRE, DONNÉ PAR L'API PUBLIQUE (`recipients[0].document` de `POST /v1/sends`, plan
+ * `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`). C'est un chemin de plus où une adresse de client
+ * finit dans un `fetch`, pendant l'appel. Il n'a pas de transport à lui : il emprunte celui des en-têtes de modèle
+ * (`src/api/entete-par-url.ts`, inventorié ci-dessus et ci-dessous), par la recopie des documents. Ce bloc tient les
+ * trois maillons, lus dans la source : le cycle d'envoi ne télécharge que par la recopie, la recopie que par le
+ * téléchargement gardé de production, et le câblage ne lui donne que celui-là.
+ */
+describe('inventaire : le PDF d’un destinataire de l’API passe par le téléchargement gardé des en-têtes', () => {
+  const sansCommentairesNiImports = (fichier: string): string =>
+    readFileSync(new URL(`../${fichier}`, import.meta.url), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '')
+      .replace(/^\s*import .*$/gm, '');
+
+  it('🔴 le cycle d’envoi public ne lit l’adresse que par la recopie, sans aucun fetch à lui', () => {
+    const src = sansCommentairesNiImports('src/api/envoi-public.ts');
+    expect(src).toMatch(/recopierDocumentDonne\(deps\.documents\.recopie, \{/);
+    expect(src).not.toMatch(/resolutionPublique|fetchPublic|(?<![\w.])fetch\(/);
+  });
+
+  it('🔴 la recopie n’a qu’un téléchargement de production, celui des en-têtes, et aucun fetch à elle', () => {
+    const src = sansCommentairesNiImports('src/documents/recopie.ts');
+    expect(src).toMatch(/telechargerDocumentProduction = \(url: string, plafond\?: number\) => telechargerEnteteProduction\('DOCUMENT', url, plafond\)/);
+    expect(src).toMatch(/deps\.telecharger\(e\.url, PLAFOND_DOCUMENT_API\)/);
+    expect(src).not.toMatch(/resolutionPublique|fetchPublic|(?<![\w.])fetch\(/);
+  });
+
+  it('🔴 le câblage de l’API donne à l’envoi la recopie de production, et elle seule', () => {
+    const src = sansCommentairesNiImports('src/index.ts');
+    expect(src).toMatch(/const recopieDocuments = \{\s*telecharger: telechargerDocumentProduction,/);
+    expect(src).toMatch(/documents: \{[\s\S]{0,600}?recopie: recopieDocuments,\s*places: placesDeTelechargement,\s*\},/);
+  });
+});
+
+/**
  * 🔴 LA SECONDE GARDE : LE `fetch` VÉRIFIÉ À LA CONNEXION (2026-09-21, DNS rebinding).
  *
  * La vérification préalable ci-dessus et la connexion faisaient deux résolutions distinctes ; un DNS hostile

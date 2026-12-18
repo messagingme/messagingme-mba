@@ -23,7 +23,9 @@ import { categoriePlusStricte, modeleEnvoyable, numeroDEnvoi, type LectureModele
 import { messageDeForme } from './forme';
 import type { RcsOutbound } from '../rcs/types';
 import { PREFIXE_ENVOI_API, resoudreCibleRcs, schemaCibleRcs, type DepsCibleRcs } from './cible-rcs';
-import { destinataireAvecVariablesInterdites, schemaVariables } from './variables';
+import { destinataireAvecVariablesInterdites, schemaVariables, type TypeDeCible } from './variables';
+import { waIdOfTarget } from '../crm/identity';
+import { recopierDocumentDonne, type DepsRecopie } from '../documents/recopie';
 import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU } from '../meta/numero-delie';
 import { messageDe } from '../lib/erreur';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusFonction, corpsRefusLimite } from '../offres/refus';
@@ -139,6 +141,21 @@ export interface DepsEnvoiPublic {
   };
   /** La cible `rcsMessage` : un message de la bibliothèque par son nom, et l'agent RCS de l'espace. */
   rcs: DepsCibleRcs;
+  /**
+   * Le PDF propre à un destinataire (`recipients[0].document`, plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`).
+   * Requise : absente, un modèle marqué « document par destinataire » serait accepté sans son document.
+   */
+  documents: {
+    /**
+     * L'en-tête DOCUMENT du modèle : `null` s'il n'en a pas, sinon s'il est marqué « un document par destinataire »
+     * (`enteteParDestinataire`). Lue sans repli : une lecture en échec fait échouer l'envoi, elle ne laisse rien partir.
+     */
+    enteteDocument(tenantId: string, name: string, language: string): Promise<{ parDestinataire: boolean } | null>;
+    /** Le téléchargement gardé du PDF et son rangement pour ce numéro (`recopierDocumentDonne`, 5 Mo au plus). */
+    recopie: DepsRecopie;
+    /** Les places de téléchargement de la copie (`placesDeTelechargement`) : le PDF tient en mémoire le temps de la recopie. */
+    places: { prendre(): (() => void) | null };
+  };
   /** Attente entre deux tentatives d'enqueue. Injectable pour tester le retry sans temporisation réelle. */
   sleep?(ms: number): Promise<void>;
 }
@@ -180,6 +197,22 @@ export const schemaCorps = z.strictObject({
   phoneNumberId: z.preprocess(videEnAbsent, z.string().trim().min(1).max(64).optional()),
 });
 
+/** Les bornes du document d'un destinataire : l'adresse (signée, donc longue) et le nom que le client verra. */
+export const ADRESSE_DOCUMENT_API_MAX = 4096;
+export const NOM_DOCUMENT_API_MAX = 100;
+
+/**
+ * Le PDF propre à un destinataire : son adresse `https`, FINALE (aucune redirection n'est suivie), et le nom sous lequel
+ * il arrive. Strict : une clé mal orthographiée (`fileName`) ne doit pas faire partir le document sous un autre nom.
+ */
+export const schemaDocument = z.strictObject({
+  url: z.string().trim().max(ADRESSE_DOCUMENT_API_MAX).regex(/^https:\/\/\S+$/, 'une adresse https:// est attendue, sans espace')
+    .describe('The https address of the PDF, final (no redirect is followed), 5 MB at most. It is downloaded during the call and never stored: a short-lived signed address is fine.'),
+  filename: z.string().trim().min(1).max(NOM_DOCUMENT_API_MAX).optional()
+    .describe('The name the recipient sees. Omitted: the last segment of the address.'),
+});
+export type DocumentDonne = z.infer<typeof schemaDocument>;
+
 /**
  * Un destinataire : les clés de fiche plus son consentement. Ses clés inconnues sont écartées, pas refusées
  * (l'outil de l'appelant peut y laisser des données de son profil). Un `consent` ou `consentSource` vide vaut
@@ -191,7 +224,40 @@ export const schemaDestinataire = schemaClesFiche.extend({
   // Des valeurs propres à ce destinataire, jamais écrites sur sa fiche. Mal formées, elles écartent le
   // destinataire (`invalid_recipient`), comme toute autre clé fautive.
   variables: schemaVariables.optional(),
+  // Le PDF propre à ce destinataire, pour l'en-tête Document d'un template. Sa forme est jugée AVANT, sur tout l'envoi
+  // (`documentDemande`) : ici il n'est déclaré que pour le contrat, et retiré des clés de fiche.
+  document: schemaDocument.optional()
+    .describe('Template target with a DOCUMENT header only, and a single recipient per call: the PDF of this recipient, sent in place of the template’s file.'),
 });
+
+/**
+ * Le document que porte un envoi, lu sur les destinataires TELS QUE REÇUS, comme les variables interdites : ces refus
+ * (400) tombent avant le compteur d'usage et la clé d'idempotence, alors que chaque destinataire n'est validé qu'après.
+ * `null` ou absent = pas de document. Trois règles : une cible `template` seulement (un scénario lit le document sur la
+ * fiche, un RCS n'a pas d'en-tête) ; UN destinataire par appel dès qu'il en porte un (décision de Julien du
+ * 2026-12-18 : le PDF est téléchargé pendant l'appel) ; et sa forme (`schemaDocument`).
+ */
+export function documentDemande(cible: TypeDeCible, destinataires: readonly unknown[]): { document: DocumentDonne | null } | { message: string } {
+  const i = destinataires.findIndex((d) => {
+    if (typeof d !== 'object' || d === null || !Object.hasOwn(d, 'document')) return false;
+    const v = (d as { document?: unknown }).document;
+    return v !== undefined && v !== null;
+  });
+  if (i === -1) return { document: null };
+  if (cible !== 'template') {
+    return { message: `recipients.${i}.document : n’a de sens que sur un template à en-tête Document (un scénario lit le document sur la fiche, un message RCS n’a pas d’en-tête)` };
+  }
+  if (destinataires.length !== 1) {
+    return { message: `recipients.${i}.document : un seul destinataire par appel dès qu’il porte un document (le PDF est téléchargé pendant l’appel)` };
+  }
+  const lu = schemaDocument.safeParse((destinataires[i] as { document: unknown }).document);
+  if (!lu.success) {
+    // `messageDeForme` rend « url : … », ou « corps : … » quand c'est le document lui-même qui n'est pas un objet.
+    const forme = messageDeForme(lu.error);
+    return { message: `recipients.${i}.document${forme.startsWith('corps : ') ? forme.slice('corps'.length) : `.${forme}`}` };
+  }
+  return { document: lu.data };
+}
 
 const PRECISIONS = {
   target: 'une cible parmi { "template": { "name", "language" } }, { "scenario": "scn_…" ou un nom }, { "node": "nod_…" } et { "rcsMessage": "<nom d’un message RCS>" }',
@@ -272,10 +338,24 @@ export function lireCible(corps: Corps, params: TemplateParam[]): CibleDemandee 
  */
 async function resoudreCible(
   deps: DepsEnvoiPublic, tenantId: string, c: CibleDemandee, params: TemplateParam[], rayon: Rayon,
+  /** Un destinataire porte son document (`documentDemande`) : la cible `template` doit avoir un en-tête Document. */
+  avecDocument: boolean,
 ): Promise<CibleResolue | Refus> {
   if (c.kind === 'template') {
     const m = await modeleEnvoyable(deps, tenantId, c.name, c.language, params, 'template');
     if ('refus' in m) return m;
+    /**
+     * 🔴 Le PDF propre au destinataire (plan du 2026-12-18). Un document sans en-tête Document n'a nulle part où aller. Et
+     * un modèle MARQUÉ « document par destinataire » ne part jamais sans : accepté, le moteur refuserait ensuite chaque
+     * destinataire (il ne prépare pas le fichier d'exemple d'un modèle marqué), après un 201.
+     */
+    const entete = await deps.documents.enteteDocument(tenantId, c.name, c.language);
+    if (avecDocument && entete === null) {
+      return { refus: { statut: 422, code: 'unsendable_target', message: `le template ${c.name} n’a pas d’en-tête Document : recipients.0.document n’a nulle part où aller` } };
+    }
+    if (!avecDocument && entete?.parDestinataire === true) {
+      return { refus: { statut: 422, code: 'unsendable_target', message: `le template ${c.name} envoie un document propre à chaque destinataire : donnez-le dans recipients.0.document (un seul destinataire par appel)` } };
+    }
     return { ouverture: 'whatsapp_template', category: m.categorie, categorieMeta: m.categorie, label: c.name, templateName: c.name, templateLanguage: c.language };
   }
   if (c.kind === 'rcsMessage') {
@@ -357,8 +437,9 @@ async function resoudreDestinataires(
   for (const [index, brut] of bruts.entries()) {
     const d = schemaDestinataire.safeParse(brut);
     if (!d.success) { resolus.push({ index, ecart: 'invalid_recipient' }); continue; }
-    // `variables` est retiré des clés : `resoudreFiche` ne les voit pas, et elles ne touchent jamais la fiche.
-    const { consent, consentSource, variables, ...cles } = d.data;
+    // `variables` est retiré des clés : `resoudreFiche` ne les voit pas, et elles ne touchent jamais la fiche. `document`
+    // aussi : il a été lu avant, sur tout l'envoi (`documentDemande`).
+    const { consent, consentSource, variables, document: _document, ...cles } = d.data;
     const r = await deps.resoudreFiche(tenantId, cles, { creer, ...(neeDe ? { neeDe } : {}) });
     if (!r.ok) { resolus.push({ index, ecart: r.code }); continue; }
     if (r.cree) created += 1; else matched += 1;
@@ -385,8 +466,11 @@ async function fenetresParContact(deps: DepsEnvoiPublic, tenantId: string, conta
 /** Une clé abandonnée (traitement trop long) puis reprise : réessayer rend le rapport de l'appel qui a repris. */
 const MESSAGE_CLE_REPRISE = 'un autre appel a repris cette clé d’idempotence et traite l’envoi : réessayez dans un instant pour lire son rapport';
 
-/** Une réponse de l'envoi : son statut et son corps, que la route envoie et que l'outil de Claude traduit. */
-export interface ReponseEnvoi { statut: number; corps: unknown }
+/**
+ * Une réponse de l'envoi : son statut et son corps, que la route envoie et que l'outil de Claude traduit.
+ * `reessayerDansS` : un refus passager (429), que la route accompagne d'un `Retry-After`.
+ */
+export interface ReponseEnvoi { statut: number; corps: unknown; reessayerDansS?: number }
 
 /** Le compteur de l'adaptateur a refusé l'opération et a déjà produit sa propre réponse. */
 export interface CompteurEnvoiRefuse { type: 'compteur_envoi_refuse' }
@@ -467,6 +551,8 @@ export async function jugerCible(deps: DepsEnvoiPublic, tenantId: string, brut: 
   if (params === null) return { ok: false, reponse: repondre(400, 'invalid_body', 'params : positions 1..N contiguës et sources valides attendues') };
   const demandee = lireCible(lu.data, params);
   if ('message' in demandee) return { ok: false, reponse: repondre(400, 'invalid_body', demandee.message) };
+  const doc = documentDemande(demandee.kind, lu.data.recipients);
+  if ('message' in doc) return { ok: false, reponse: repondre(400, 'invalid_body', doc.message) };
   if ((demandee.kind === 'scenario' || demandee.kind === 'node') && !(await deps.offres.offreDe(tenantId)).droits.fonctions.has('scenarios')) {
     return { ok: false, reponse: { statut: STATUT_REFUS_OFFRE, corps: corpsRefusFonction('scenarios') } };
   }
@@ -475,7 +561,7 @@ export async function jugerCible(deps: DepsEnvoiPublic, tenantId: string, brut: 
     const numero = await numeroDEnvoi(deps, tenantId, lu.data.phoneNumberId);
     if ('refus' in numero) return { ok: false, reponse: repondre(numero.refus.statut, numero.refus.code, numero.refus.message) };
   }
-  const cible = await resoudreCible(deps, tenantId, demandee, params, 'general');
+  const cible = await resoudreCible(deps, tenantId, demandee, params, 'general', doc.document !== null);
   if ('refus' in cible) return { ok: false, reponse: repondre(cible.refus.statut, cible.refus.code, cible.refus.message) };
   return { ok: true, categorie: cible.category, label: cible.label, workflowId: cible.workflowId ?? null };
 }
@@ -519,6 +605,10 @@ export async function lancerEnvoiPublic(
   if (fautif !== null) {
     return repondre(400, 'invalid_body', `recipients.${fautif}.variables : un scénario ou un bloc n’a aucun endroit où ranger des variables par destinataire`);
   }
+  // Le PDF propre à un destinataire : sa cible, son unique destinataire et sa forme, refusés ici aussi, avant le compteur
+  // et la clé. Le modèle (en-tête Document, marque) et le fichier lui-même se jugent après la clé, qui est alors libérée.
+  const doc = documentDemande(demandee.kind, corps.recipients);
+  if ('message' in doc) return repondre(400, 'invalid_body', doc.message);
   // Hors offre (lot 6, B2a) : un scénario ou un bloc ne démarre plus de parcours. Refusé avant le compteur et la clé,
   // comme les variables : sinon l'envoi serait accepté (202), puis chaque destinataire finirait « non démarré ».
   if ((demandee.kind === 'scenario' || demandee.kind === 'node') && !(await deps.offres.offreDe(tenantId)).droits.fonctions.has('scenarios')) {
@@ -578,7 +668,7 @@ export async function lancerEnvoiPublic(
     // fourni est ignoré (`numeroDEnvoi` rendrait sinon 409 `no_whatsapp_number` à un espace qui n'a que le RCS).
     const numero = demandee.kind === 'rcsMessage' ? { phoneNumberId: '' } : await numeroDEnvoi(deps, tenantId, corps.phoneNumberId);
     if ('refus' in numero) return await libererEtRefuser(numero.refus);
-    const cible = await resoudreCible(deps, tenantId, demandee, params, options.rayonDuScenario ?? 'general');
+    const cible = await resoudreCible(deps, tenantId, demandee, params, options.rayonDuScenario ?? 'general', doc.document !== null);
     if ('refus' in cible) return await libererEtRefuser(cible.refus);
     // Le mapping de l'envoi : `params` fourni, ou les champs du bloc d'ouverture d'un scénario appelé sans.
     const mapping = cible.params ?? params;
@@ -670,6 +760,35 @@ export async function lancerEnvoiPublic(
         return repondre(credit.statusCode, credit.code, credit.message);
       }
     }
+    /**
+     * 🔴 LE PDF PROPRE AU DESTINATAIRE, RECOPIÉ PENDANT L'APPEL (plan du 2026-12-18) : son adresse est signée et courte, la
+     * lire plus tard (dans le worker, à un renvoi) tomberait sur un lien expiré. Après tous les refus qui ne coûtent rien,
+     * et seulement si le destinataire part vraiment (écarté, rien n'est téléchargé). Seul le code `doc_…` voyage ensuite,
+     * sur le destinataire ; l'adresse n'est ni écrite ni journalisée. Un PDF refusé (adresse interne, plus de 5 Mo, pas
+     * un PDF, délai) : 422 avec son motif, rien n'est créé, la clé est rendue. Le document est rangé sous le numéro que le
+     * moteur relira (`waIdOfTarget`) : un code ne sert qu'à CE numéro de CET espace.
+     */
+    let aEnvoyer = recipients;
+    if (doc.document !== null && premier !== undefined) {
+      const rendre = deps.documents.places.prendre();
+      if (rendre === null) {
+        await deps.idempotence.release(tenantId, idem.cle, jeton);
+        return { ...repondre(429, 'rate_limited', 'trop de documents en cours de téléchargement, réessayez dans un instant'), reessayerDansS: 2 };
+      }
+      let copie: { code: string } | { refus: string };
+      try {
+        copie = await recopierDocumentDonne(deps.documents.recopie, {
+          tenantId, waId: waIdOfTarget(premier.toE164), url: doc.document.url,
+          ...(doc.document.filename !== undefined ? { nom: doc.document.filename } : {}),
+        });
+      } finally {
+        rendre();
+      }
+      if ('refus' in copie) {
+        return await libererEtRefuser({ statut: 422, code: 'invalid_header_media', message: `recipients.0.document : ${copie.refus}` });
+      }
+      aEnvoyer = [{ ...premier, documentCode: copie.code }];
+    }
     report = {
       sendId: '',
       opening: cible.ouverture,
@@ -712,7 +831,7 @@ export async function lancerEnvoiPublic(
         ...(cible.rcs ? { channel: 'rcs' as const, rcsAgentId: cible.rcs.agentId, rcsMessage: cible.rcs.contenu } : {}),
         ...(options.parcoursEvenement && !cible.workflowId && !cible.rcs ? { parcoursEvenement: options.parcoursEvenement } : {}),
       },
-      recipients,
+      aEnvoyer,
       async (tx, campaignId) => {
         report.sendId = campaignId;
         // Par le même `tx` : annulés avec la campagne si la clé n'est plus à nous (`complete` rend faux).

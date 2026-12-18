@@ -117,6 +117,7 @@ Each item of recipients:
 | `consent` : string | No | Written on the record before filtering. opted_out opts the record out and skips this recipient. Values: `opted_in` , `opted_out`. [Consent and STOP](https://console.messagingme.app/developers/api/concepts.en.md#consentement) |
 | `consentSource` : string | No | Where the consent comes from, 100 characters at most. Missing: api. |
 | `variables` : object | No | Values specific to this recipient, never written on the record. 50 at most, of 1024 characters at most; names in letters, digits, _, . or -. |
+| `document` : object | No | On a template with a Document header, and with a single recipient per call: { url, filename }, the PDF of this recipient, sent in place of the template’s file. url: its https address, final (no redirect is followed), 5 MB at most; it is read during the call and not kept. filename (optional): the name the recipient sees, 100 characters at most. Required when the template is marked "one document per recipient". |
 
 An unknown key is ignored.
 

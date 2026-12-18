@@ -19,7 +19,7 @@ import { WorkflowExecutor } from '../src/workflow/executor';
 import type { WorkflowGraph } from '../src/workflow/graph';
 import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
 import { jamaisDesabonne, toujoursDAccord } from './consentement';
-import { RAISON_BUDGET_CAMPAGNE, RAISON_CREDIT_RECHARGE_ENTRE_TEMPS } from '../src/campaign/engine';
+import { RAISON_BUDGET_CAMPAGNE, RAISON_CREDIT_RECHARGE_ENTRE_TEMPS, RAISON_DOCUMENT_ABSENT } from '../src/campaign/engine';
 import { OuvertureChangee } from '../src/workflow/ouverture-api';
 import { CODE_REFUS_DEFINITIF } from '../src/campaign/echecs-sql';
 
@@ -891,6 +891,119 @@ describe('runCampaign : en-tête média du template', () => {
       getTemplateHeaderMedia: lecture,
     }));
     expect(reads).toBe(0);
+  });
+});
+
+/**
+ * LE PDF PROPRE À UN DESTINATAIRE (plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`, lot B). Un envoi
+ * de l'API publique pose sur son destinataire le code `doc_…` du PDF recopié pendant l'appel (`documentCode`).
+ * 🔴 L'INVARIANT : le fichier du modèle (`EXEMPLE`, un bon de réservation témoin) ne part JAMAIS à la place du document
+ * d'un destinataire, ni d'un modèle marqué « document par destinataire » (que le worker rend avec `mediaId: null`).
+ */
+describe('runCampaign : le document propre au destinataire', () => {
+  const avecDoc = (id: string, to: string, code = `doc_${id}`): Recipient => ({ ...rec(id, to), documentCode: code });
+  const EN_TETE_DOC = (id: string, nom: string) => ({ type: 'header', parameters: [{ type: 'document', document: { id, filename: nom } }] });
+  /** Le worker pour un modèle marqué : l'en-tête est un DOCUMENT, et le fichier du modèle n'est jamais préparé. */
+  const MARQUE = async () => ({ headerFormat: 'DOCUMENT' as const, mediaId: null });
+  /** Un modèle à en-tête Document NON marqué : son fichier est préparé une fois par run. */
+  const NON_MARQUE = async () => ({ headerFormat: 'DOCUMENT' as const, mediaId: 'EXEMPLE' });
+
+  function preparateur(connus: Record<string, { mediaId: string; nom: string }>) {
+    const appels: Array<[string, string, string]> = [];
+    return {
+      appels,
+      preparerDocumentDuContact: async (tenant: string, waId: string, code: string) => { appels.push([tenant, waId, code]); return connus[`${waId}/${code}`] ?? null; },
+    };
+  }
+
+  it('🔴 CE document part, déposé pour CE numéro, sous son nom ; le modèle marqué n’arrête pas un destinataire qui le porte', async () => {
+    const sender = new CapturingSender();
+    const recipients = new FakeRecipients([avecDoc('r1', '+33611'), avecDoc('r2', '+33622')]);
+    const p = preparateur({ '33611/doc_r1': { mediaId: 'MID-R1', nom: 'Bon 4812.pdf' }, '33622/doc_r2': { mediaId: 'MID-R2', nom: 'Bon 4813.pdf' } });
+    const report = await lancerCampagne(campaign, deps({ recipients, sender, getTemplateHeaderMedia: MARQUE, preparerDocumentDuContact: p.preparerDocumentDuContact }));
+    expect(report).toMatchObject({ sent: 2, failed: 0 });
+    // Le wa_id est le numéro en chiffres nus (`waIdOfTarget`), celui sous lequel l'appel de l'API a rangé le document.
+    expect(p.appels).toEqual([['t1', '33611', 'doc_r1'], ['t1', '33622', 'doc_r2']]);
+    expect(sender.specs[0]!.components).toContainEqual(EN_TETE_DOC('MID-R1', 'Bon 4812.pdf'));
+    expect(sender.specs[1]!.components).toContainEqual(EN_TETE_DOC('MID-R2', 'Bon 4813.pdf'));
+  });
+
+  it('🔴 modèle marqué : le destinataire SANS document est refusé avant la boucle, celui qui porte le sien part, et le fichier du modèle ne part à personne', async () => {
+    const sender = new CapturingSender();
+    const recipients = new FakeRecipients([rec('sans', '+33611'), avecDoc('avec', '+33622')]);
+    const p = preparateur({ '33622/doc_avec': { mediaId: 'MID-AVEC', nom: 'Bon.pdf' } });
+    const report = await lancerCampagne(campaign, deps({ recipients, sender, getTemplateHeaderMedia: MARQUE, preparerDocumentDuContact: p.preparerDocumentDuContact }));
+    expect(report).toMatchObject({ sent: 1, failed: 1, paused: false });
+    expect(recipients.results.get('sans')).toMatchObject({ status: 'failed', error: expect.stringContaining('Template non envoyable') });
+    expect(recipients.results.get('avec')?.status).toBe('sent');
+    expect(sender.specs).toHaveLength(1);
+    expect(sender.specs[0]!.components).toContainEqual(EN_TETE_DOC('MID-AVEC', 'Bon.pdf'));
+  });
+
+  it('🔴 un run d’un modèle marqué sans AUCUN document reste refusé entier (la campagne de la console)', async () => {
+    const sender = new CapturingSender();
+    const recipients = new FakeRecipients([rec('r1', '+33611'), rec('r2', '+33622')]);
+    const p = preparateur({});
+    const report = await lancerCampagne(campaign, deps({ recipients, sender, getTemplateHeaderMedia: MARQUE, preparerDocumentDuContact: p.preparerDocumentDuContact }));
+    expect(report).toMatchObject({ sent: 0, failed: 2 });
+    expect(sender.specs).toHaveLength(0);
+    expect(p.appels).toHaveLength(0);
+  });
+
+  it('🔴 document introuvable, effacé, d’un autre numéro ou d’un autre espace : le destinataire échoue avec sa raison, RIEN ne part, jamais le fichier du modèle', async () => {
+    const sender = new CapturingSender();
+    // `doc_autre` existe, mais pour le 33699 : la lecture bornée à (espace, numéro) du préparateur le rend introuvable ici.
+    const recipients = new FakeRecipients([avecDoc('efface', '+33611'), avecDoc('voisin', '+33622', 'doc_autre'), avecDoc('ok', '+33633')]);
+    const p = preparateur({ '33699/doc_autre': { mediaId: 'MID-AUTRE', nom: 'Autre.pdf' }, '33633/doc_ok': { mediaId: 'MID-OK', nom: 'Ok.pdf' } });
+    // Le modèle n'est PAS marqué : son fichier d'exemple est prêt. Il ne doit pas servir de repli.
+    const report = await lancerCampagne(campaign, deps({ recipients, sender, getTemplateHeaderMedia: NON_MARQUE, preparerDocumentDuContact: p.preparerDocumentDuContact }));
+    expect(report).toMatchObject({ sent: 1, failed: 2, paused: false });
+    for (const id of ['efface', 'voisin']) expect(recipients.results.get(id)).toEqual({ status: 'failed', error: RAISON_DOCUMENT_ABSENT });
+    expect(sender.specs).toHaveLength(1);
+    expect(JSON.stringify(sender.specs)).not.toContain('EXEMPLE');
+    expect(JSON.stringify(sender.specs)).not.toContain('MID-AUTRE');
+    expect(sender.specs[0]!.components).toContainEqual(EN_TETE_DOC('MID-OK', 'Ok.pdf'));
+  });
+
+  it('🔴 la capacité absente (câblage oublié, DRY_RUN) : un destinataire qui porte un document échoue, il ne part pas avec le fichier du modèle', async () => {
+    const sender = new CapturingSender();
+    const recipients = new FakeRecipients([avecDoc('r1', '+33611'), rec('r2', '+33622')]);
+    const report = await lancerCampagne(campaign, deps({ recipients, sender, getTemplateHeaderMedia: NON_MARQUE }));
+    expect(report).toMatchObject({ sent: 1, failed: 1 });
+    expect(recipients.results.get('r1')).toEqual({ status: 'failed', error: RAISON_DOCUMENT_ABSENT });
+    // Le destinataire sans document d'un modèle NON marqué reçoit le fichier du modèle, comme avant.
+    expect(sender.specs).toHaveLength(1);
+    expect(sender.specs[0]!.components).toContainEqual({ type: 'header', parameters: [{ type: 'document', document: { id: 'EXEMPLE' } }] });
+  });
+
+  it('un renvoi (le même destinataire remis en attente) repart avec SON document ; effacé entre-temps, il échoue avec sa raison', async () => {
+    const sender = new CapturingSender();
+    const connus: Record<string, { mediaId: string; nom: string }> = { '33611/doc_r1': { mediaId: 'MID-1', nom: 'Bon.pdf' } };
+    const p = preparateur(connus);
+    const cablage = { sender, getTemplateHeaderMedia: MARQUE, preparerDocumentDuContact: p.preparerDocumentDuContact };
+    // Le premier envoi, puis le renvoi : la ligne relue porte toujours son `document_code` (`listPending`).
+    await lancerCampagne(campaign, deps({ recipients: new FakeRecipients([avecDoc('r1', '+33611')]), ...cablage }));
+    const renvoi = new FakeRecipients([avecDoc('r1', '+33611')]);
+    expect(await lancerCampagne(campaign, deps({ recipients: renvoi, ...cablage }))).toMatchObject({ sent: 1, failed: 0 });
+    expect(p.appels).toEqual([['t1', '33611', 'doc_r1'], ['t1', '33611', 'doc_r1']]);
+    expect(sender.specs).toHaveLength(2);
+    for (const spec of sender.specs) expect(spec.components).toContainEqual(EN_TETE_DOC('MID-1', 'Bon.pdf'));
+    // Au-delà de 30 jours, le balayage a effacé le document : le renvoi ne retombe sur rien.
+    delete connus['33611/doc_r1'];
+    const tardif = new FakeRecipients([avecDoc('r1', '+33611')]);
+    expect(await lancerCampagne(campaign, deps({ recipients: tardif, ...cablage }))).toMatchObject({ sent: 0, failed: 1 });
+    expect(tardif.results.get('r1')).toEqual({ status: 'failed', error: RAISON_DOCUMENT_ABSENT });
+    expect(sender.specs).toHaveLength(2);
+  });
+
+  it('un `documentCode` nul ou vide (toute campagne de la console) ne change rien : l’en-tête du modèle, lu une fois', async () => {
+    const sender = new CapturingSender();
+    const recipients = new FakeRecipients([{ ...rec('r1', '+33611'), documentCode: null }, { ...rec('r2', '+33622'), documentCode: '' }]);
+    const p = preparateur({});
+    const report = await lancerCampagne(campaign, deps({ recipients, sender, getTemplateHeaderMedia: NON_MARQUE, preparerDocumentDuContact: p.preparerDocumentDuContact }));
+    expect(report).toMatchObject({ sent: 2, failed: 0 });
+    expect(p.appels).toHaveLength(0);
+    for (const spec of sender.specs) expect(spec.components).toContainEqual({ type: 'header', parameters: [{ type: 'document', document: { id: 'EXEMPLE' } }] });
   });
 });
 

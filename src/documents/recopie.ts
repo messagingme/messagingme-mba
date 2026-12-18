@@ -13,7 +13,8 @@ import { CHAMP_DOCUMENT } from './store.pg';
 
 /** Ce que la recopie demande : télécharger un PDF par son adresse, puis le ranger pour ce numéro. */
 export interface DepsRecopie {
-  telecharger(url: string): Promise<{ octets: Buffer; mime: string } | { refus: string }>;
+  /** `plafond` : une borne en octets plus basse que celle du format (16 Mo), posée par la recopie d'un PDF donné par l'API. */
+  telecharger(url: string, plafond?: number): Promise<{ octets: Buffer; mime: string } | { refus: string }>;
   deposer(e: { tenantId: string; waId: string; nom: string; octets: Buffer }): Promise<string>;
 }
 
@@ -22,7 +23,20 @@ export interface DepsRecopie {
  * adresse venue de l'extérieur (https, hôte public vérifié, connexion vérifiée, aucune redirection suivie, 16 Mo au plus,
  * signature `%PDF-`), et il est inventorié par `tests/lib-adresse-privee.test.ts`.
  */
-export const telechargerDocumentProduction = (url: string) => telechargerEnteteProduction('DOCUMENT', url);
+export const telechargerDocumentProduction = (url: string, plafond?: number) => telechargerEnteteProduction('DOCUMENT', url, plafond);
+
+/**
+ * Le plafond d'un PDF donné par l'API publique (`recipients[0].document`, décision de Julien du 2026-12-18) : il est
+ * téléchargé PENDANT l'appel, sous une place de téléchargement. La recopie depuis HubSpot garde le plafond du format.
+ */
+export const PLAFOND_DOCUMENT_API = 5 * 1024 * 1024;
+
+/** Un nom de fichier que le client verra : sans caractère de contrôle ni de chemin, en `.pdf` ; null s'il n'en reste rien. */
+function nomPropre(brut: string): string | null {
+  const propre = brut.replace(/[\u0000-\u001f\\/:*?"<>|]/g, '').trim().slice(0, 120);
+  if (propre === '') return null;
+  return /\.pdf$/i.test(propre) ? propre : `${propre}.pdf`;
+}
 
 /**
  * Le nom d'origine du fichier, lu dans le dernier segment du chemin de l'adresse (les adresses de fichiers de HubSpot
@@ -35,9 +49,25 @@ export function nomDuDocument(url: string): string {
   } catch {
     segment = '';
   }
-  const propre = segment.replace(/[\u0000-\u001f\\/:*?"<>|]/g, '').trim().slice(0, 120);
-  if (propre === '') return 'document.pdf';
-  return /\.pdf$/i.test(propre) ? propre : `${propre}.pdf`;
+  return nomPropre(segment) ?? 'document.pdf';
+}
+
+/**
+ * Recopie le PDF qu'un appel de l'API publique donne pour UN destinataire (plan
+ * `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`) : téléchargé par le transport gardé, rangé pour ce
+ * numéro, et seul son code `doc_…` voyage ensuite. Un refus du téléchargement (adresse interne, trop lourd, pas un PDF,
+ * délai) est RENDU avec son motif, que l'API répond en 422 ; une panne du rangement lève. 🔴 Rien n'est journalisé ici :
+ * l'adresse est signée, et le motif part dans la réponse.
+ */
+export async function recopierDocumentDonne(
+  deps: DepsRecopie,
+  e: { tenantId: string; waId: string; url: string; nom?: string },
+): Promise<{ code: string } | { refus: string }> {
+  const lu = await deps.telecharger(e.url, PLAFOND_DOCUMENT_API);
+  if ('refus' in lu) return { refus: lu.refus };
+  // Le nom donné par l'appelant, sinon celui que porte l'adresse.
+  const nom = (e.nom === undefined ? null : nomPropre(e.nom)) ?? nomDuDocument(e.url);
+  return { code: await deps.deposer({ tenantId: e.tenantId, waId: e.waId, nom, octets: lu.octets }) };
 }
 
 /**

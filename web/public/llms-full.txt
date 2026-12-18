@@ -163,6 +163,7 @@ En TypeScript, le client généré depuis ce contrat : [SDK TypeScript](https://
 | --- | --- | --- |
 | POST | [/v1/templates](https://console.messagingme.app/developers/api/templates.md#creer) : Crée un modèle au format de Meta et le soumet à sa validation. | `templates:write` |
 | GET | [/v1/templates/{name}](https://console.messagingme.app/developers/api/templates.md#statut) : Lit le statut d’un modèle chez Meta, langue par langue. | `templates:write` |
+| PATCH | [/v1/templates/{name}](https://console.messagingme.app/developers/api/templates.md#marque) : Marque un modèle « un document par destinataire », ou retire cette marque, sans rien envoyer à Meta. | `templates:write` |
 
 ### Scénarios
 
@@ -1606,6 +1607,7 @@ Chaque élément de recipients :
 | `consent` : string | Non | Écrit sur la fiche avant le tri. opted_out désabonne et écarte ce destinataire. Valeurs : `opted_in` , `opted_out`. [Consentement et STOP](https://console.messagingme.app/developers/api/concepts.md#consentement) |
 | `consentSource` : string | Non | D’où vient le consentement, 100 caractères au plus. Absent : api. |
 | `variables` : object | Non | Des valeurs propres à ce destinataire, jamais écrites sur la fiche. 50 au plus, de 1024 caractères au plus ; noms en lettres, chiffres, _, . ou -. |
+| `document` : object | Non | Sur un template à en-tête Document, et avec un seul destinataire par appel : { url, filename }, le PDF de ce destinataire, envoyé à la place du fichier du modèle. url : son adresse https, finale (aucune redirection n’est suivie), 5 Mo au plus ; elle est lue pendant l’appel et n’est pas gardée. filename (facultatif) : le nom que le destinataire voit, 100 caractères au plus. Requis quand le modèle est marqué « un document par destinataire ». |
 
 Une clé inconnue est ignorée.
 
@@ -1971,6 +1973,7 @@ Sur cette page
 | --- | --- |
 | POST | [/v1/templates](https://console.messagingme.app/developers/api/templates.md#creer) : Crée un modèle au format de Meta et le soumet à sa validation. |
 | GET | [/v1/templates/{name}](https://console.messagingme.app/developers/api/templates.md#statut) : Lit le statut d’un modèle chez Meta, langue par langue. |
+| PATCH | [/v1/templates/{name}](https://console.messagingme.app/developers/api/templates.md#marque) : Marque un modèle « un document par destinataire », ou retire cette marque, sans rien envoyer à Meta. |
 
 <a id="creer"></a>
 
@@ -2055,7 +2058,8 @@ _JSON_
   "name": "commande_prete",
   "language": "fr",
   "category": "utility",
-  "status": "pending"
+  "status": "pending",
+  "perRecipientDocument": false
 }
 ```
 
@@ -2134,6 +2138,52 @@ _JSON_
 | 400 | `invalid_body` | Langue hors de la liste WhatsApp. |
 | 409 | `no_whatsapp_number` | Espace sans compte WhatsApp. |
 | 404 | `template_not_found` | Aucun modèle de ce nom, ou pas dans cette langue. |
+
+<a id="marque"></a>
+
+## PATCH /v1/templates/{name}
+
+Marque un modèle « un document par destinataire », ou retire cette marque, sans rien envoyer à Meta.
+
+Droit : `templates:write`
+
+Pour un modèle à en-tête Document dont le PDF change à chaque destinataire (un bon de réservation, un devis). Marqué, chaque envoi du modèle doit porter le PDF de son destinataire, et le fichier donné à la création du modèle ne part plus, par aucun chemin : un envoi sans document est refusé. La marque vaut pour une langue, se pose sur un modèle déjà soumis, et ne change rien chez Meta.
+
+_Commande_
+
+```
+curl -X PATCH https://api.messagingme.app/v1/templates/bon_de_reservation \
+  -H "Authorization: Bearer mba_xxxxxxxxxxxxxxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "language": "fr",
+  "perRecipientDocument": true
+}'
+```
+
+### Réponse 200
+
+_JSON_
+
+```
+{
+  "name": "bon_de_reservation",
+  "language": "fr",
+  "perRecipientDocument": true
+}
+```
+
+- perRecipientDocument : true pose la marque, false la retire (le fichier du modèle part de nouveau).
+- À la création, le même champ perRecipientDocument dans le corps de POST /v1/templates pose la marque d’emblée.
+
+### Erreurs
+
+| Statut | Code | Cause |
+| --- | --- | --- |
+| 400 | `invalid_body` | Corps hors du format, ou langue hors de la liste WhatsApp. |
+| 409 | `no_whatsapp_number` | Espace sans compte WhatsApp. |
+| 404 | `template_not_found` | Aucun modèle de ce nom dans cette langue. |
+| 422 | `template_rejected` | Le modèle n’a pas d’en-tête Document, ou son document vient déjà d’un champ de la fiche, réglé dans la console. |
 
 ---
 
@@ -2848,6 +2898,7 @@ _JSON_
       "language": "fr",
       "category": "utility",
       "header": "none",
+      "perRecipientDocument": false,
       "variables": [
         {
           "position": 1,
@@ -4397,7 +4448,7 @@ Authorization: Bearer mba_xxxxxxxxxxxxxxxx
 | `contacts:read` | Lire et chercher des fiches. | GET /v1/contacts/{contactId} POST /v1/contacts/search GET /v1/fields |
 | `sends:create` | Envoyer, suivre un envoi, lire les catalogues, lire le budget mensuel des messages WhatsApp, le poser ou le baisser. | POST /v1/messages POST /v1/messages/whatsapp POST /v1/messages/rcs POST /v1/sends GET /v1/sends/{sendId} GET /v1/message-budget PATCH /v1/message-budget GET /v1/templates GET /v1/scenarios GET /v1/rcs-messages |
 | `conversations:read` | Lire les conversations, leurs messages et les fichiers reçus. | GET /v1/conversations GET /v1/conversations/{conversationId} GET /v1/conversations/{conversationId}/messages GET /v1/messages/{messageId} GET /v1/messages/{messageId}/media |
-| `templates:write` | Créer des modèles et suivre leur validation par Meta. | POST /v1/templates GET /v1/templates/{name} |
+| `templates:write` | Créer des modèles et suivre leur validation par Meta. | POST /v1/templates GET /v1/templates/{name} PATCH /v1/templates/{name} |
 | `contacts:admin` | Créer des champs personnalisés et effacer une fiche pour de vrai (RGPD). | DELETE /v1/contacts/{contactId} POST /v1/fields |
 | `webhooks:write` | Gérer les webhooks sortants, lire et rejouer leur journal (il porte des données de contacts). | GET /v1/webhooks POST /v1/webhooks GET /v1/webhooks/{webhookId} PATCH /v1/webhooks/{webhookId} POST /v1/webhooks/{webhookId}/rotate-secret DELETE /v1/webhooks/{webhookId} POST /v1/webhooks/{webhookId}/test GET /v1/webhooks/{webhookId}/deliveries POST /v1/webhooks/deliveries/{deliveryId}/replay POST /v1/webhooks/{webhookId}/replay-failures |
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { Pool } from 'pg';
-import { nomDuDocument, recopierDocumentRecu, type DepsRecopie } from '../src/documents/recopie';
+import { PLAFOND_DOCUMENT_API, nomDuDocument, recopierDocumentDonne, recopierDocumentRecu, type DepsRecopie } from '../src/documents/recopie';
+import { PLAFONDS_ENTETE, telechargerEntete, type DepsTelechargement } from '../src/api/entete-par-url';
 import { PgDocumentsContact } from '../src/documents/store.pg';
 import { schemaChampsGroupes } from '../src/hubspot-workflow/champs';
 import type { MagasinObjets } from '../src/lib/magasin-objets';
@@ -70,6 +71,82 @@ describe('recopierDocumentRecu', () => {
       espionW.mockRestore();
       espionL.mockRestore();
     }
+  });
+});
+
+/**
+ * LE PDF DONNÉ PAR L'API PUBLIQUE POUR UN DESTINATAIRE (plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`).
+ * 🔴 5 Mo au plus (la recopie depuis HubSpot garde 16 Mo), un refus RENDU avec son motif, et l'adresse jamais journalisée.
+ */
+describe('recopierDocumentDonne', () => {
+  it('🔴 télécharge sous la borne de 5 Mo, range au numéro, et rend le code ; le nom donné prime, nettoyé', async () => {
+    const bornes: Array<number | undefined> = [];
+    const { d, appels } = deps({ telecharger: async (_url, plafond) => { bornes.push(plafond); return { octets: PDF, mime: 'application/pdf' }; } });
+    expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '33600000001', url: URL_SIGNEE, nom: ' Bon de réservation 4812 ' })).toEqual({ code: 'doc_abc' });
+    expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '33600000001', url: URL_SIGNEE, nom: '../../etc/passwd' })).toEqual({ code: 'doc_abc' });
+    expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '33600000001', url: URL_SIGNEE })).toEqual({ code: 'doc_abc' });
+    // Un nom dont il ne reste rien une fois nettoyé : celui de l'adresse.
+    expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '33600000001', url: URL_SIGNEE, nom: '///' })).toEqual({ code: 'doc_abc' });
+    expect(bornes).toEqual([PLAFOND_DOCUMENT_API, PLAFOND_DOCUMENT_API, PLAFOND_DOCUMENT_API, PLAFOND_DOCUMENT_API]);
+    expect(PLAFOND_DOCUMENT_API).toBe(5 * 1024 * 1024);
+    expect(appels).toEqual([
+      'deposer:t1/33600000001/Bon de réservation 4812.pdf',
+      'deposer:t1/33600000001/....etcpasswd.pdf',
+      'deposer:t1/33600000001/Madame CORNU SOPHIE-MUTAC.pdf',
+      'deposer:t1/33600000001/Madame CORNU SOPHIE-MUTAC.pdf',
+    ]);
+  });
+
+  it('🔴 un refus du téléchargement est RENDU avec son motif, rien n’est rangé, et rien n’est journalisé', async () => {
+    const lignes: string[] = [];
+    const espions = (['error', 'warn', 'log', 'info'] as const).map((n) => vi.spyOn(console, n).mockImplementation((...a) => { lignes.push(a.join(' ')); }));
+    try {
+      const { d, appels } = deps({ telecharger: async () => ({ refus: 'fichier trop lourd : 5 Mo au plus pour cet en-tête' }) });
+      expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '336', url: URL_SIGNEE })).toEqual({ refus: 'fichier trop lourd : 5 Mo au plus pour cet en-tête' });
+      expect(appels).toEqual([]);
+      expect(lignes).toEqual([]);
+    } finally {
+      for (const e of espions) e.mockRestore();
+    }
+  });
+
+  it('une panne du rangement lève : l’appelant libère sa clé et répond en erreur', async () => {
+    const { d } = deps({ deposer: async () => { throw new Error('bucket muet'); } });
+    await expect(recopierDocumentDonne(d, { tenantId: 't1', waId: '336', url: URL_SIGNEE })).rejects.toThrow('bucket muet');
+  });
+
+  /** Le VRAI téléchargement gardé, avec la borne que `recopierDocumentDonne` lui passe : le transport de production. */
+  const transport = (octets: Buffer): DepsTelechargement => ({
+    verifier: async () => ({ ok: true }),
+    fetch: (async () => new Response(new Uint8Array(octets))) as unknown as typeof fetch,
+  });
+  const pdfDe = (taille: number): Buffer => Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(taille - 5)]);
+
+  it('🔴 5 Mo passent, 5 Mo plus un octet sont refusés ; sans la borne (HubSpot), le même fichier passe encore', async () => {
+    const telecharger = (octets: Buffer) => (url: string, plafond?: number) => telechargerEntete(transport(octets), 'DOCUMENT', url, plafond);
+    const rangés: number[] = [];
+    const deposer: DepsRecopie['deposer'] = async (e) => { rangés.push(e.octets.length); return 'doc_abc'; };
+    expect(await recopierDocumentDonne({ telecharger: telecharger(pdfDe(PLAFOND_DOCUMENT_API)), deposer }, { tenantId: 't1', waId: '336', url: URL_SIGNEE }))
+      .toEqual({ code: 'doc_abc' });
+    expect(await recopierDocumentDonne({ telecharger: telecharger(pdfDe(PLAFOND_DOCUMENT_API + 1)), deposer }, { tenantId: 't1', waId: '336', url: URL_SIGNEE }))
+      .toEqual({ refus: 'fichier trop lourd : 5 Mo au plus pour cet en-tête' });
+    expect(rangés).toEqual([PLAFOND_DOCUMENT_API]);
+    // La recopie depuis HubSpot n'a pas cette borne : le plafond du format (16 Mo) reste le sien.
+    expect(await telechargerEntete(transport(pdfDe(PLAFOND_DOCUMENT_API + 1)), 'DOCUMENT', URL_SIGNEE)).toMatchObject({ mime: 'application/pdf' });
+    // Et une borne demandée plus haute que celle du format ne l'élargit pas.
+    expect(await telechargerEntete(transport(pdfDe(PLAFONDS_ENTETE.DOCUMENT + 1)), 'DOCUMENT', URL_SIGNEE, PLAFONDS_ENTETE.DOCUMENT * 2))
+      .toEqual({ refus: 'fichier trop lourd : 16 Mo au plus pour cet en-tête' });
+  });
+
+  it('pas un PDF, adresse interne : le motif du transport gardé', async () => {
+    const deposer: DepsRecopie['deposer'] = async () => 'doc_abc';
+    const pasPdf = (url: string, plafond?: number) => telechargerEntete(transport(Buffer.from('<html>')), 'DOCUMENT', url, plafond);
+    expect(await recopierDocumentDonne({ telecharger: pasPdf, deposer }, { tenantId: 't1', waId: '336', url: URL_SIGNEE })).toEqual({ refus: 'le fichier n’est pas un document PDF' });
+    const interne = (url: string, plafond?: number) => telechargerEntete(
+      { verifier: async () => ({ ok: false, raison: 'ce nom pointe vers une adresse interne' }), fetch: (async () => { throw new Error('jamais appelé'); }) as unknown as typeof fetch },
+      'DOCUMENT', url, plafond,
+    );
+    expect(await recopierDocumentDonne({ telecharger: interne, deposer }, { tenantId: 't1', waId: '336', url: URL_SIGNEE })).toEqual({ refus: 'ce nom pointe vers une adresse interne' });
   });
 });
 

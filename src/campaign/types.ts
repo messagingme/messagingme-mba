@@ -95,6 +95,11 @@ export interface Recipient {
    * aucune, le cas de toute campagne de la console. Relues par l'envoi d'un message RCS.
    */
   variables?: Readonly<Record<string, string>> | null;
+  /**
+   * Le code `doc_…` du PDF propre à ce destinataire (API publique, `campaign_recipients.document_code`). `null` ou absent
+   * = aucun, le cas de toute campagne de la console. Porté, le moteur dépose CE document en en-tête du modèle.
+   */
+  documentCode?: string | null;
 }
 
 export interface GuardrailThresholds {

@@ -25,7 +25,7 @@ Authorization: Bearer mba_xxxxxxxxxxxxxxxx
 | `contacts:read` | Read and find records. | GET /v1/contacts/{contactId} POST /v1/contacts/search GET /v1/fields |
 | `sends:create` | Send, follow a send, read the catalogs, read the monthly WhatsApp message budget, set or lower it. | POST /v1/messages POST /v1/messages/whatsapp POST /v1/messages/rcs POST /v1/sends GET /v1/sends/{sendId} GET /v1/message-budget PATCH /v1/message-budget GET /v1/templates GET /v1/scenarios GET /v1/rcs-messages |
 | `conversations:read` | Read conversations, their messages and received files. | GET /v1/conversations GET /v1/conversations/{conversationId} GET /v1/conversations/{conversationId}/messages GET /v1/messages/{messageId} GET /v1/messages/{messageId}/media |
-| `templates:write` | Create templates and follow their review by Meta. | POST /v1/templates GET /v1/templates/{name} |
+| `templates:write` | Create templates and follow their review by Meta. | POST /v1/templates GET /v1/templates/{name} PATCH /v1/templates/{name} |
 | `contacts:admin` | Create custom fields and erase a record for good (GDPR). | DELETE /v1/contacts/{contactId} POST /v1/fields |
 | `webhooks:write` | Manage outgoing webhooks, read and replay their log (it carries contact data). | GET /v1/webhooks POST /v1/webhooks GET /v1/webhooks/{webhookId} PATCH /v1/webhooks/{webhookId} POST /v1/webhooks/{webhookId}/rotate-secret DELETE /v1/webhooks/{webhookId} POST /v1/webhooks/{webhookId}/test GET /v1/webhooks/{webhookId}/deliveries POST /v1/webhooks/deliveries/{deliveryId}/replay POST /v1/webhooks/{webhookId}/replay-failures |
 

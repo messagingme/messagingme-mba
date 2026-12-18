@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { schemaContactV1, schemaPatchContactV1, schemaRechercheContactV1 } from '../contacts-v1';
 import { LIMITE_PAGE_DEFAUT, LIMITE_PAGE_MAX } from '../conversations-v1';
 import { schemaMessageMeta } from '../message-meta';
-import { schemaModeleMeta } from '../modele-meta';
+import { schemaCreationModeleV1, schemaMarqueModeleV1 } from '../modele-meta';
 import {
   corpsChamp, corpsLotDeFiches, corpsRejeu, requeteJournal, requeteStatutModele, schemaMessageRcs,
   schemaMessageWhatsapp,
@@ -13,7 +13,7 @@ import type { CodeApi } from '../erreurs';
 import type { RouteOpenapi } from './document';
 import {
   champV1, champs, contactEcrit, contactModifie, contactTrouve, contactsLot, conversationV1, essaiWebhook, ficheApi,
-  ficheEffacee, journalWebhook, listeWebhooks, messageV1, modeleCree, pageV1, paramSource, rapportEnvoi, rejeu, rejeuEchecs,
+  ficheEffacee, journalWebhook, listeWebhooks, marqueModele, messageV1, modeleCree, pageV1, paramSource, rapportEnvoi, rejeu, rejeuEchecs,
   reponseMessageEnFile, reponseMessageSimple, reponseMessagesRcs, reponseScenarios, reponseTemplates, scenarioSupprime, secretTourne,
   statutModele, suiviEnvoi, vueScenario, webhookCree, webhookV1,
 } from './reponses';
@@ -170,8 +170,8 @@ export const ROUTES_V1: readonly RouteOpenapi[] = [
     succes: { statut: 201, schema: rapportEnvoi },
     erreurs: [
       'invalid_body', 'idempotency_key_required', 'idempotency_in_progress', 'idempotency_key_reused', ...NUMERO,
-      'template_not_found', 'template_category_unknown', 'unsendable_target', 'scenario_not_found', 'scenario_ambiguous',
-      'node_not_found', 'rcs_message_not_found', 'rcs_not_enabled', 'plan_feature_unavailable', 'plan_limit_reached',
+      'template_not_found', 'template_category_unknown', 'unsendable_target', 'invalid_header_media', 'scenario_not_found',
+      'scenario_ambiguous', 'node_not_found', 'rcs_message_not_found', 'rcs_not_enabled', 'plan_feature_unavailable', 'plan_limit_reached',
     ],
   },
   {
@@ -192,9 +192,15 @@ export const ROUTES_V1: readonly RouteOpenapi[] = [
   },
   {
     methode: 'POST', chemin: '/v1/templates', droit: 'templates:write', groupe: T, operationId: 'createTemplate',
-    resume: 'Creates a template in Meta’s format and submits it for review.', corps: schemaModeleMeta,
+    resume: 'Creates a template in Meta’s format and submits it for review.', corps: schemaCreationModeleV1,
     succes: { statut: 201, schema: modeleCree },
     erreurs: ['invalid_body', 'invalid_header_media', 'template_rejected', 'meta_rejected', 'meta_auth_failed', 'no_whatsapp_number'],
+  },
+  {
+    methode: 'PATCH', chemin: '/v1/templates/{name}', droit: 'templates:write', groupe: T, operationId: 'setTemplatePerRecipientDocument',
+    resume: 'Marks or unmarks a template as "one document per recipient", without sending anything to Meta.', corps: schemaMarqueModeleV1,
+    succes: { statut: 200, schema: marqueModele },
+    erreurs: ['invalid_body', 'template_not_found', 'template_rejected', 'meta_rejected', 'meta_auth_failed', 'no_whatsapp_number'],
   },
   {
     methode: 'GET', chemin: '/v1/templates/{name}', droit: 'templates:write', groupe: T, operationId: 'getTemplateStatus',

@@ -4611,6 +4611,28 @@
                           "additionalProperties": {
                             "type": "string"
                           }
+                        },
+                        "document": {
+                          "description": "Template target with a DOCUMENT header only, and a single recipient per call: the PDF of this recipient, sent in place of the template’s file.",
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                              "maxLength": 4096,
+                              "pattern": "^https:\\/\\/\\S+$",
+                              "description": "The https address of the PDF, final (no redirect is followed), 5 MB at most. It is downloaded during the call and never stored: a short-lived signed address is fine."
+                            },
+                            "filename": {
+                              "description": "The name the recipient sees. Omitted: the last segment of the address.",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            }
+                          },
+                          "required": [
+                            "url"
+                          ],
+                          "additionalProperties": false
                         }
                       }
                     }
@@ -4889,7 +4911,7 @@
             }
           },
           "422": {
-            "description": "Error: idempotency_key_reused, template_category_unknown, unsendable_target.",
+            "description": "Error: idempotency_key_reused, template_category_unknown, unsendable_target, invalid_header_media.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5765,6 +5787,10 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "perRecipientDocument": {
+                    "description": "DOCUMENT header only. true: every send of this template must carry the PDF of its recipient (recipients[0].document of POST /v1/sends), and the sample file given here is never sent. Not sent to Meta.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5800,6 +5826,10 @@
                     },
                     "status": {
                       "type": "string"
+                    },
+                    "perRecipientDocument": {
+                      "type": "boolean",
+                      "description": "Whether the template is marked \"one document per recipient\", as recorded. false after asking for it: set it with PATCH /v1/templates/{name}."
                     }
                   },
                   "required": [
@@ -5807,7 +5837,8 @@
                     "name",
                     "language",
                     "category",
-                    "status"
+                    "status",
+                    "perRecipientDocument"
                   ]
                 }
               }
@@ -5942,6 +5973,10 @@
                               "document"
                             ]
                           },
+                          "perRecipientDocument": {
+                            "type": "boolean",
+                            "description": "true: every send must carry the PDF of its recipient (recipients[0].document, one recipient per call), or it is refused."
+                          },
                           "variables": {
                             "type": "array",
                             "items": {
@@ -6056,6 +6091,7 @@
                           "language",
                           "category",
                           "header",
+                          "perRecipientDocument",
                           "variables"
                         ]
                       }
@@ -6140,6 +6176,170 @@
       }
     },
     "/v1/templates/{name}": {
+      "patch": {
+        "operationId": "setTemplatePerRecipientDocument",
+        "summary": "Marks or unmarks a template as \"one document per recipient\", without sending anything to Meta.",
+        "tags": [
+          "Templates"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-required-scope": "templates:write",
+        "description": "Requires the templates:write scope.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "language": {
+                    "type": "string"
+                  },
+                  "perRecipientDocument": {
+                    "type": "boolean",
+                    "description": "true: every send of this template must carry the PDF of its recipient. false: the template’s own file is sent again."
+                  }
+                },
+                "required": [
+                  "language",
+                  "perRecipientDocument"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "language": {
+                      "type": "string"
+                    },
+                    "perRecipientDocument": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "language",
+                    "perRecipientDocument"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: invalid_body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error: unauthorized.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error: missing_scope, tenant_locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: template_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: meta_auth_failed, no_whatsapp_number.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error: template_rejected, meta_rejected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: internal_error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "operationId": "getTemplateStatus",
         "summary": "Reads a template’s status at Meta, language by language.",
