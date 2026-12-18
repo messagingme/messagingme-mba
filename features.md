@@ -3183,7 +3183,8 @@ scénario, comment importer des contacts.
     2026-12-17).
   - **La fenêtre de Meta accompagnée** (2026-12-18). Le bouton qui l'ouvre dit où on en est : bleu « Ouvrir la fenêtre
     de Meta », orange « Fenêtre de Meta ouverte » puis la validation, rouge « Rouvrir la fenêtre de Meta » après une
-    erreur, une annulation ou un contact perdu (aussi sur la ligne de crédit et sur la page du lien de Claude). Avec la
+    erreur ou une annulation (aussi sur la ligne de crédit et sur la page du lien de Claude). Au contact perdu, le
+    bouton s'efface : l'encadré « Reprendre la connexion » porte seul le geste et son mode d'emploi. Avec la
     fenêtre s'ouvre, à gauche de l'écran sur ordinateur et dans la page au téléphone, le panneau « Dans la fenêtre de
     Meta » : chacun des écrans que Meta va montrer, dans l'ordre, le geste en gras et la capture avec ses repères, tous
     dépliés pour se lire à la molette sans cliquer (un clic dans la page ferait passer la fenêtre de Meta derrière, ce

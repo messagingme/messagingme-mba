@@ -1309,14 +1309,17 @@ test('🔴 la fenêtre de Meta accompagnée : bouton orange, panneau à gauche a
   // Fenêtre ouverte, rien à cliquer dans le panneau pour lire : pas de « Voir en grand ».
   await expect(panneau.getByText('Voir en grand')).toHaveCount(0);
 
-  // La fenêtre rend sans code : le bouton passe au rouge, le panneau reste pour réessayer guidé.
+  // La fenêtre rend sans code (le contact perdu) : un seul geste, « Reprendre la connexion » dans son encadré ; le bouton
+  // rouge, qui ferait la même chose, s'efface (Julien, 2026-12-18). Le panneau reste pour réessayer guidé.
   await page.evaluate(() => (window as unknown as { __fermerMeta(r: unknown): void }).__fermerMeta({}));
-  await expect(bouton).toHaveAttribute('data-etat', 'a_reprendre');
-  await expect(bouton).toHaveText('Rouvrir la fenêtre de Meta');
+  const reprendre = page.getByTestId('reprendre-connexion');
+  await expect(reprendre).toBeVisible();
+  await expect(bouton).toHaveCount(0);
+  await expect(page.getByText('Rouvrir la fenêtre de Meta')).toHaveCount(0);
   await expect(panneau).toBeVisible();
-  // Fenêtre fermée, le panneau revient dans la page : il ne couvre plus le bouton rouge.
+  // Fenêtre fermée, le panneau revient dans la page : il ne couvre pas « Reprendre la connexion ».
   await expect(panneau).toHaveCSS('position', 'static');
-  await bouton.click({ trial: true });
+  await reprendre.click({ trial: true });
   await expect(panneau.getByText('Voir en grand').first()).toBeVisible();
 
   // « Masquer », puis « Revoir les étapes de Meta ».

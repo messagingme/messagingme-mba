@@ -28,6 +28,10 @@ export function BoutonFenetreMeta({ connexion, aFaire, pret, onClick, testid, ta
 }) {
   const t = useT();
   const etat = etatDuBouton(connexion);
+  // Le contact perdu avec la fenêtre : l'encadré « Reprendre la connexion » (`ContactPerdu`) porte le geste et son mode
+  // d'emploi, sous ce bouton ; un « Rouvrir » rouge ferait la même chose à côté (Julien, 2026-12-18 : « le plus logique
+  // possible »). Les autres échecs (annulation, erreur de Meta) n'ont pas d'encadré : le bouton rouge y reste.
+  if (etat === 'a_reprendre' && connexion.contactPerdu) return null;
   const libelle = etat === 'validation' ? VALIDATION_BOUTON : etat === 'ouverte' ? FENETRE_OUVERTE : etat === 'a_reprendre' ? ROUVRIR_FENETRE : aFaire;
   return (
     <Bouton type="button" variante={VARIANTE[etat]} taille={taille} enCours={connexion.busy} disabled={!pret || connexion.busy}
