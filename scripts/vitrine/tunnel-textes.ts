@@ -21,10 +21,24 @@ import { DROITS, ESSAI_PRO_JOURS, ESSAI_SOLO_JOURS, PRIX_BUSINESS_HT_CENTIMES, P
 import { PRIX_OPTION_WA_HT_CENTIMES } from '../../src/stripe/option-credit-whatsapp';
 import { AIDE_COMPTE_META_BUSINESS, AIDE_PAYER_META } from '../../web/lib/partage/aide-connexion';
 import { ETAPES_NUMERO_FOURNI } from '../../web/lib/partage/etapes-numero-fourni';
+import { ARBRE_NUMERO } from '../../web/lib/partage/parcours-numero';
+import {
+  CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER,
+  MAGASINS_APPLICATION, NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, NUMERO_VU, QUESTION_APPLICATION,
+  QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO, QUESTION_NUMERO, QUESTION_OFFRE,
+  QUESTION_PAIEMENT, RELIER_EN_GARDANT, WHATSAPP_ORDINAIRE, type CarteChoix,
+} from '../../web/lib/questions-numero';
 import type { Langue } from './cas-textes';
 
 /** Le chemin d'une page de la vitrine, depuis son adresse partagée avec la console et Claude (lot 4b). */
 const chemin = (adresse: string): string => new URL(adresse).pathname;
+const mot = (texte: { readonly fr: string; readonly en: string }, langue: Langue): string => texte[langue];
+/** Une carte commune présentée en HTML par la vitrine. */
+const voieDeCarte = (carte: CarteChoix, langue: Langue): Voie => ({
+  titre: mot(carte.titre, langue), plus: carte.plus.map((x) => mot(x, langue)),
+  moins: carte.moins.map((x) => mot(x, langue)),
+  ...(carte.pied ? { note: mot(carte.pied, langue) } : {}),
+});
 
 /**
  * L'onglet Crédit WhatsApp de la page Offre de la console, où l'option se prend depuis l'ouverture de la vente (lot 3v-2).
@@ -253,8 +267,8 @@ const fr = (): TexteTunnel => {
   // La carte chez Meta, dite par Julien le 2026-11-09 (aide à la connexion, lot 3a), avec ses deux liens.
   const paiement: readonly Voie[] = [
     {
-      titre: 'Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business', court: 'Je mettrai un moyen de paiement', courtPrecision: 'Étape à réaliser en toute fin',
-      plus: ['Meta vous facture vos modèles sur ce moyen de paiement.', 'Une étape à faire tout à la fin, une fois votre numéro connecté.'],
+      titre: QUESTION_PAIEMENT.carte.titre.fr, court: 'Je mettrai un moyen de paiement', courtPrecision: 'Étape à réaliser en toute fin',
+      plus: [QUESTION_PAIEMENT.carte.texte.fr, 'Une étape à faire tout à la fin, une fois votre numéro connecté.'],
       moins: [],
       liens: [
         {
@@ -268,19 +282,19 @@ const fr = (): TexteTunnel => {
       ],
     },
     {
-      titre: 'Ligne de crédit', court: 'Je veux une ligne de crédit',
+      titre: QUESTION_PAIEMENT.credit.titre.fr, court: 'Je veux une ligne de crédit',
       plus: [`Vous prépayez vos messages chez Messaging Me, sans carte chez Meta : ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'fr')} par numéro et par mois, avec la formule Pro ou Business.`],
       moins: [],
     },
   ];
-  const carteAvecApplication = 'Vous payez Meta avec votre carte : la ligne de crédit n’est pas possible avec l’application.';
+  const carteAvecApplication = NOTE_CARTE_APPLICATION.fr;
   // WhatsApp ordinaire (Julien, 2026-11-08, lot 3a) : le numéro passe dans WhatsApp Business, qui le reprend, puis se garde.
-  const whatsappOrdinaire = 'Votre numéro sert dans WhatsApp, l’application ordinaire ? Installez WhatsApp Business sur le même téléphone : elle vous propose de reprendre ce numéro, avec vos conversations.';
-  const magasins: readonly Lien[] = [{ libelle: 'App Store (iPhone)', href: MAGASINS.appStore }, { libelle: 'Google Play (Android)', href: MAGASINS.googlePlay }];
+  const whatsappOrdinaire = WHATSAPP_ORDINAIRE.fr;
+  const magasins: readonly Lien[] = MAGASINS_APPLICATION.map((m) => ({ libelle: m.libelle.fr, href: m.href }));
   // Un numéro de chez nous, relié par la fenêtre de Meta : le cas 4 et, sans compte ni application ni numéro, l'issue
   // `fourni` (2026-11-12) ; le cas 4 y ajoute ce que garde l'application.
-  const deChezNous = 'Un numéro de chez nous, relié par Meta';
-  const numeroDeChezNous = 'Nous vous fournissons un numéro dédié : la fenêtre de Meta le relie à l’API officielle de WhatsApp, il envoie vos messages, et votre agent IA répond.';
+  const deChezNous = ISSUE_FOURNI.titre.fr;
+  const numeroDeChezNous = ISSUE_FOURNI.texte.fr;
   // Le prix du numéro fourni, selon la formule (lot 5) : la console dit les mêmes mots (`PRIX_NUMERO_FOURNI`).
   const prixEssai = `Pendant les ${ESSAI_PRO_JOURS}&nbsp;jours d’essai de la formule Pro, ce numéro se paie ${numero}, déduits de votre première facture de formule Pro (${euros(PRIX_PRO_HT_CENTIMES.mois, 'fr')} par mois, ou ${euros(PRIX_PRO_HT_CENTIMES.an, 'fr')} à l’année). Sans formule Pro au bout de l’essai, ces ${numero} ne vous sont pas remboursés.`;
   const prixSolo = `Ce numéro coûte ${numero} par mois en formule Solo, et il est inclus en formule Pro.`;
@@ -288,37 +302,23 @@ const fr = (): TexteTunnel => {
   const metaFacture = 'Meta facture vos messages, et les réponses au-delà d’une franchise mensuelle : un moyen de paiement s’ajoute chez Meta.';
   // L'application gardée (Julien, 2026-11-17, lot 3) : la suite commune du numéro fourni mis dans l'application et du
   // numéro à soi qu'on y installe.
-  const relierEnGardant = 'Puis, une fois cette opération faite, appuyez sur le bouton « Ouvrir la fenêtre de Meta », qui relie ainsi votre application à Messaging Me. Vous gardez donc votre numéro : vous répondez depuis votre téléphone, et vos confirmations, rappels, relances et tous vos messages automatiques partent de Messaging Me.';
+  const relierEnGardant = RELIER_EN_GARDANT.fr;
   // Les cartes à puces (Julien, 2026-12-17) de « Comment voulez-vous utiliser WhatsApp ? » et de « Voulez-vous utiliser ce
   // numéro-là ? » : ce qu'on gagne, ce qu'on n'a pas, une ligne au pied. La console dit les mêmes mots
   // (`QUESTION_DEPLOIEMENT`, `DEPLOIEMENT_SECOND`, `CARTES_MEME_NUMERO`) ; les faits de l'ancienne bulle « Ce que ça
   // change » restent dans la fiche de l'application gardée, où mène « En savoir plus ».
-  const numeroVu = 'Vos clients voient votre numéro, pas le nom de votre entreprise.';
+  const numeroVu = NUMERO_VU.fr;
   const voieApplication = (titre: string, note?: string): Voie => ({
-    titre,
-    plus: ['Vous utilisez l’application au quotidien pour répondre et envoyer vos messages.', 'Vous automatisez aussi vos envois et vos réponses avec Messaging Me.'],
-    moins: [numeroVu],
+    ...voieDeCarte(QUESTION_DEPLOIEMENT.application, 'fr'), titre,
     ...(note ? { note } : {}),
     liens: [{ libelle: 'En savoir plus', href: '/aide/garder-mon-application-whatsapp-business/' }],
   });
-  const voieApi: Voie = {
-    titre: 'Directement par l’API officielle',
-    plus: ['Toutes vos réponses et vos envois se font dans Messaging Me.', 'Le nom de votre entreprise s’affiche à la place du numéro.'],
-    moins: ['Pas d’application pour répondre depuis votre téléphone.'],
-  };
-  const voiesMemeNumero: readonly Voie[] = [
-    {
-      titre: 'Oui, ce numéro-là',
-      plus: ['Vous continuez à parler à vos clients depuis l’application WhatsApp Business.', 'Vous automatisez aussi vos messages (envois et réponses) avec Messaging Me.'],
-      moins: [numeroVu],
-      note: 'Messaging Me relie votre numéro de l’application à l’API officielle de WhatsApp, par la coexistence de Meta.',
-    },
-    { titre: 'Non, un autre numéro', plus: [], moins: [], note: 'Vous choisirez ensuite : un 2e compte dans l’application, ou l’API officielle.' },
-  ];
+  const voieApi = voieDeCarte(QUESTION_DEPLOIEMENT.api, 'fr');
+  const voiesMemeNumero: readonly Voie[] = [voieDeCarte(CARTES_MEME_NUMERO.oui, 'fr'), voieDeCarte(CARTES_MEME_NUMERO.non, 'fr')];
   const deploiement = (id: string, application: Voie, note?: string): Question => ({
-    id, texte: 'Comment voulez-vous utiliser WhatsApp ?', precision: 'Deux façons de relier votre numéro à Messaging Me.',
+    id, texte: QUESTION_DEPLOIEMENT.texte.fr, precision: QUESTION_DEPLOIEMENT.precision.fr,
     voies: [application, voieApi],
-    reponses: [{ libelle: 'Avec l’application', vers: 'fournir', ...(note ? { note } : {}) }, { libelle: 'Par l’API', vers: 'numero' }],
+    reponses: [{ libelle: QUESTION_DEPLOIEMENT.application.libelle.fr, vers: ARBRE_NUMERO.deploiement.application, ...(note ? { note } : {}) }, { libelle: QUESTION_DEPLOIEMENT.api.libelle.fr, vers: ARBRE_NUMERO.deploiement.api }],
   });
   return {
     surtitre: 'Votre numéro WhatsApp',
@@ -352,7 +352,7 @@ const fr = (): TexteTunnel => {
     // juste après l'offre ; et du 2026-11-12 : sans application, plus rien à télécharger, le numéro se relie par Meta.
     questions: [
       {
-        id: 'offre', texte: 'Quelle formule voulez-vous ?', precision: '<a href="/tarifs/">Pour comparer les formules</a>',
+        id: 'offre', texte: QUESTION_OFFRE.texte.fr, precision: `<a href="/tarifs/">${QUESTION_OFFRE.precision.fr}</a>`,
         voies: offres,
         reponses: [
           { libelle: 'Free', vers: 'compte', offre: 'free' },
@@ -370,13 +370,13 @@ const fr = (): TexteTunnel => {
       {
         // Le Crédit WhatsApp ne se prend pas ici : depuis l'ouverture de la vente (2026-11-11, lot 3v-2), dans la console, dès
         // l'essai de la formule Pro ; sa réponse dit où, et la Free, qu'il vient avec la formule Pro.
-        id: 'paiement', texte: 'Quelle solution pour payer vos messages Meta ?', precision: 'Eh oui, Meta facture chaque modèle que vous envoyez 💸',
+        id: 'paiement', texte: QUESTION_PAIEMENT.texte.fr, precision: QUESTION_PAIEMENT.precision.fr,
         complement: 'Si vous utilisez l’application WhatsApp Business, tous les envois que vous ferez depuis l’application continueront toutefois d’être gratuits.',
         voies: paiement,
         reponses: [
-          { libelle: 'Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business', vers: 'compte' },
+          { libelle: QUESTION_PAIEMENT.carte.titre.fr, vers: 'compte' },
           // Depuis Claude en formule Pro (plan 2026-11-13) : l'option se prend par Claude, avant le lien ; la Free la voit grisée.
-          { libelle: 'Ligne de crédit', vers: 'numero-ligne', grisee: { free: 'Avec la formule Pro.', solo: 'Avec la formule Pro.' } },
+          { libelle: QUESTION_PAIEMENT.credit.titre.fr, vers: 'numero-ligne', grisee: { free: QUESTION_PAIEMENT.grisee.free.fr, solo: QUESTION_PAIEMENT.grisee.free.fr } },
         ],
       },
       {
@@ -386,55 +386,55 @@ const fr = (): TexteTunnel => {
         reponses: [{ libelle: 'Un numéro à moi', vers: 'ligne-mien' }, { libelle: 'Un numéro de chez vous', vers: 'ligne-fourni' }],
       },
       {
-        id: 'compte', texte: 'Avez-vous un compte Meta Business ?', precision: 'L’ancien Business Manager : le compte de votre entreprise chez Meta.', logo: LOGO_META,
+        id: 'compte', texte: QUESTION_COMPTE.texte.fr, precision: QUESTION_COMPTE.precision.fr, logo: LOGO_META,
         reponses: [
-          { libelle: 'Oui', vers: 'application' },
-          { libelle: 'Non', vers: 'application', note: 'Rien à préparer : la fenêtre de Meta vous le fera créer en chemin.' },
-          { libelle: 'Je ne sais pas', vers: 'application', note: `Pour le vérifier : ${META_BUSINESS}. Si vous faites de la publicité sur Facebook ou Instagram, vous en avez sans doute un. Sinon, la fenêtre de Meta vous le fera créer en chemin.` },
+          { libelle: QUESTION_COMPTE.oui.fr, vers: ARBRE_NUMERO.compte.oui },
+          { libelle: QUESTION_COMPTE.non.fr, vers: ARBRE_NUMERO.compte.non, note: QUESTION_COMPTE.noteNon.fr },
+          { libelle: QUESTION_COMPTE.nsp.fr, vers: ARBRE_NUMERO.compte.nsp, note: `${QUESTION_COMPTE.noteNsp.avant.fr}${META_BUSINESS}${QUESTION_COMPTE.noteNsp.apres.fr}` },
         ],
       },
       {
-        id: 'application', texte: 'Utilisez-vous l’application WhatsApp Business ?', precision: 'L’application des professionnels, distincte de WhatsApp.', logo: LOGO_APPLICATION,
+        id: 'application', texte: QUESTION_APPLICATION.texte.fr, precision: QUESTION_APPLICATION.precision.fr, logo: LOGO_APPLICATION,
         // Qui l'utilise y a un numéro (Julien, 2026-12-17) : on demande si c'est celui-là. Sans elle (lot 4 du 2026-11-17) :
         // comment utiliser WhatsApp, l'application étant alors à installer.
-        reponses: [{ libelle: 'Oui', vers: 'meme-numero' }, { libelle: 'Non', vers: 'deploiement' }],
+        reponses: [{ libelle: QUESTION_APPLICATION.oui.fr, vers: ARBRE_NUMERO.application.oui }, { libelle: QUESTION_APPLICATION.non.fr, vers: ARBRE_NUMERO.application.non }],
       },
       {
         // Le cas 4 (Julien, 2026-11-08, lot 3a) : l'application, mais pas pour ce numéro-là ; depuis le lot 4 du 2026-11-17,
         // un 2e compte dans l'application (deux au plus), ou l'API.
-        id: 'meme-numero', texte: 'Voulez-vous utiliser ce numéro-là ?', precision: 'Celui de votre application WhatsApp Business.',
+        id: 'meme-numero', texte: QUESTION_MEME_NUMERO.texte.fr, precision: QUESTION_MEME_NUMERO.precision.fr,
         voies: voiesMemeNumero,
-        reponses: [{ libelle: 'Oui', vers: 'garder' }, { libelle: 'Non', vers: 'deploiement-second' }],
+        reponses: [{ libelle: QUESTION_MEME_NUMERO.oui.fr, vers: ARBRE_NUMERO.memeNumero.oui }, { libelle: QUESTION_MEME_NUMERO.non.fr, vers: ARBRE_NUMERO.memeNumero.non }],
       },
       // Comment utiliser WhatsApp (Julien, 2026-11-17, lot 4), posée à deux endroits depuis le 2026-12-17 : sans
       // l'application, qu'on installe d'abord si on la choisit ; pour un 2e compte. Les deux mènent à « Souhaitez-vous
       // qu'on vous fournisse un numéro ? » (l'API aussi depuis le 2026-12-17).
-      deploiement('deploiement', voieApplication('Avec l’application WhatsApp Business'), 'Installez d’abord WhatsApp Business sur votre téléphone : elle est gratuite.'),
-      deploiement('deploiement-second', voieApplication('Un 2e compte dans l’application WhatsApp Business', 'Une application WhatsApp Business porte deux comptes au plus.')),
+      deploiement('deploiement', voieApplication(QUESTION_DEPLOIEMENT.application.titre.fr), NOTE_INSTALLER_APPLICATION.fr),
+      deploiement('deploiement-second', voieApplication(DEPLOIEMENT_SECOND.titre.fr, DEPLOIEMENT_SECOND.pied!.fr)),
       {
         // Julien, 2026-11-17, lot 3 : Oui, un numéro de chez nous mis DANS l'application, puis gardée par la fenêtre de
         // Meta ; Non, un numéro à soi installé dans l'application, gardée de même.
-        id: 'fournir', texte: 'Souhaitez-vous qu’on vous fournisse un numéro ?', precision: 'Un numéro britannique dédié, que vous mettez dans votre application WhatsApp Business.',
-        reponses: [{ libelle: 'Oui, Messaging Me fournit un numéro', vers: 'fourni-application' }, { libelle: 'Non merci, je fournis moi-même un numéro', vers: 'installer' }],
+        id: 'fournir', texte: QUESTION_FOURNIR.texte.fr, precision: QUESTION_FOURNIR.precision.fr,
+        reponses: [{ libelle: QUESTION_FOURNIR.oui.fr, vers: ARBRE_NUMERO.fournir.oui }, { libelle: QUESTION_FOURNIR.non.fr, vers: ARBRE_NUMERO.fournir.non }],
       },
       {
         // Après le choix de l'API (lot 4 du 2026-11-17), la même question que sur l'application depuis le 2026-12-17
         // (Julien : « on sait pas si vraiment on propose de fournir ou pas un numéro ») : Oui, un numéro de chez nous,
         // relié par la fenêtre de Meta ; Non, le sien, en numéro API.
-        id: 'numero', texte: 'Souhaitez-vous qu’on vous fournisse un numéro ?', precision: 'Un numéro britannique dédié, relié à l’API officielle de WhatsApp.',
-        reponses: [{ libelle: 'Oui, Messaging Me fournit un numéro', vers: 'fourni' }, { libelle: 'Non merci, je fournis moi-même un numéro', vers: 'api-mien' }],
+        id: 'numero', texte: QUESTION_NUMERO.texte.fr, precision: QUESTION_NUMERO.precision.fr,
+        reponses: [{ libelle: QUESTION_NUMERO.oui.fr, vers: ARBRE_NUMERO.numero.oui }, { libelle: QUESTION_NUMERO.non.fr, vers: ARBRE_NUMERO.numero.non }],
       },
     ],
     issues: [
       {
         // Par l'API, avec un numéro à soi (Julien, 2026-11-17, lot 4) : le sien seul, sans proposer d'en fournir un.
-        id: 'api-mien', situation: 'Par l’API, avec un numéro à vous', titre: 'Votre numéro API',
+        id: 'api-mien', situation: 'Par l’API, avec un numéro à vous', titre: ISSUE_API.titre.fr,
         textes: [
           'La fenêtre de Meta prend votre compte Meta Business, ou vous le fait créer en chemin, et relie votre numéro à l’API officielle de WhatsApp : il envoie vos messages, et votre agent IA répond.',
           'Un numéro libre, qui ne sert dans aucune application WhatsApp, devient votre numéro API ; un numéro qui sert déjà dans WhatsApp ou dans l’application WhatsApp Business se garde dans l’application (ci-dessous).',
           metaFacture,
         ],
-        autre: { question: 'Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ?', lien: 'Vous pouvez le garder', vers: 'garder' },
+        autre: { question: ISSUE_API.garder.fr, lien: ISSUE_API.lien.fr, vers: 'garder' },
         numero: memes('Relie mon numéro libre par Meta en numéro API ; s’il me manque un compte Meta Business, guide-moi pour le créer en chemin.'),
         pasAPas: '/aide/connecter-mon-numero-whatsapp/',
       },
@@ -455,9 +455,9 @@ const fr = (): TexteTunnel => {
       {
         // L'application, et un numéro de chez nous qu'on y met (Julien, 2026-11-17, lot 3 : le parcours `fourni_application`,
         // de nouveau proposé) : le code de création du compte s'affiche sur la page, puis la fenêtre de Meta la garde.
-        id: 'fourni-application', situation: 'Avec l’application WhatsApp Business, et un numéro de chez nous', titre: 'Un numéro de chez nous, dans votre application WhatsApp Business',
+        id: 'fourni-application', situation: 'Avec l’application WhatsApp Business, et un numéro de chez nous', titre: ISSUE_FOURNI_APPLICATION.titre.fr,
         textes: [
-          'Nous vous fournissons un numéro dédié. Vous l’ajoutez dans votre application WhatsApp Business : le code de vérification s’affiche sur la page de connexion.',
+          ISSUE_FOURNI_APPLICATION.texte.fr,
           relierEnGardant,
           garder,
           carteAvecApplication,
@@ -473,10 +473,10 @@ const fr = (): TexteTunnel => {
       {
         // L'application, sans numéro dedans, et sans numéro de chez nous (Julien, 2026-11-17, lot 3) : on y installe le
         // sien, puis la fenêtre de Meta la garde.
-        id: 'installer', situation: 'Avec l’application WhatsApp Business, et un numéro à vous', titre: 'Mettez un numéro à vous dans l’application',
+        id: 'installer', situation: 'Avec l’application WhatsApp Business, et un numéro à vous', titre: ISSUE_INSTALLER.titre.fr,
         textes: [
           // Un avertissement d'une ligne (Julien, 2026-12-17 : « et puis c'est tout »).
-          'Avant d’appuyer sur « Ouvrir la fenêtre de Meta », assurez-vous que votre numéro est enregistré sur votre application WhatsApp Business.',
+          ISSUE_INSTALLER.texte.fr,
           garder,
           carteAvecApplication,
         ],
@@ -633,8 +633,8 @@ const en = (): TexteTunnel => {
   const garder = 'No Meta Business account? Meta’s window creates it along the way, with your Facebook profile, then offers a payment method.';
   const paiement: readonly Voie[] = [
     {
-      titre: 'I will add a payment method (Visa / Mastercard) to my Meta Business account', court: 'I will add a payment method', courtPrecision: 'A step for the very end',
-      plus: ['Meta bills your templates to this payment method.', 'A step for the very end, once your number is connected.'],
+      titre: QUESTION_PAIEMENT.carte.titre.en, court: 'I will add a payment method', courtPrecision: 'A step for the very end',
+      plus: [QUESTION_PAIEMENT.carte.texte.en, 'A step for the very end, once your number is connected.'],
       moins: [],
       liens: [
         {
@@ -648,47 +648,33 @@ const en = (): TexteTunnel => {
       ],
     },
     {
-      titre: 'Credit line', court: 'I want a credit line',
+      titre: QUESTION_PAIEMENT.credit.titre.en, court: 'I want a credit line',
       plus: [`You prepay your messages at Messaging Me, with no card at Meta: ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'en')} per number per month, with the Pro or Business plan.`],
       moins: [],
     },
   ];
-  const carteAvecApplication = 'You pay Meta with your card: the credit line is not possible with the app.';
-  const whatsappOrdinaire = 'Is your number used in WhatsApp, the regular app? Install WhatsApp Business on the same phone: it offers to take over that number, with your chats.';
-  const magasins: readonly Lien[] = [{ libelle: 'App Store (iPhone)', href: MAGASINS.appStore }, { libelle: 'Google Play (Android)', href: MAGASINS.googlePlay }];
-  const deChezNous = 'A number from us, connected through Meta';
-  const numeroDeChezNous = 'We provide a dedicated number: Meta’s window connects it to the official WhatsApp API, it sends your messages, and your AI agent answers.';
+  const carteAvecApplication = NOTE_CARTE_APPLICATION.en;
+  const whatsappOrdinaire = WHATSAPP_ORDINAIRE.en;
+  const magasins: readonly Lien[] = MAGASINS_APPLICATION.map((m) => ({ libelle: m.libelle.en, href: m.href }));
+  const deChezNous = ISSUE_FOURNI.titre.en;
+  const numeroDeChezNous = ISSUE_FOURNI.texte.en;
   const prixEssai = `During the ${ESSAI_PRO_JOURS}-day Pro trial, this number costs ${numero}, deducted from your first Pro plan invoice (${euros(PRIX_PRO_HT_CENTIMES.mois, 'en')} a month, or ${euros(PRIX_PRO_HT_CENTIMES.an, 'en')} a year). Without the Pro plan at the end of the trial, these ${numero} are not refunded.`;
   const prixSolo = `This number costs ${numero} a month with the Solo plan, and is included in Pro.`;
   const prixNumero = (apres: number): NonNullable<Issue['prix']> => ({ apres, free: `This number costs ${numero} a month with the Free plan, and is included in Pro.`, pro: prixEssai, solo: prixSolo });
   const metaFacture = 'Meta bills your messages, and replies beyond a monthly allowance: a payment method is added at Meta.';
-  const relierEnGardant = 'Then, once this is done, press the “Open the Meta window” button, which connects your app to Messaging Me. You keep your number: you reply from your phone, and your confirmations, reminders, follow-ups and all your automatic messages go out from Messaging Me.';
-  const numeroVu = 'Your customers see your number, not your business name.';
+  const relierEnGardant = RELIER_EN_GARDANT.en;
+  const numeroVu = NUMERO_VU.en;
   const voieApplication = (titre: string, note?: string): Voie => ({
-    titre,
-    plus: ['You use the app every day to reply and send your messages.', 'You also automate your sending and replies with Messaging Me.'],
-    moins: [numeroVu],
+    ...voieDeCarte(QUESTION_DEPLOIEMENT.application, 'en'), titre,
     ...(note ? { note } : {}),
     liens: [{ libelle: 'Learn more', href: '/en/help/keep-my-whatsapp-business-app/' }],
   });
-  const voieApi: Voie = {
-    titre: 'Directly through the official API',
-    plus: ['All your replies and sends happen in Messaging Me.', 'Your business name shows instead of the number.'],
-    moins: ['No app to reply from your phone.'],
-  };
-  const voiesMemeNumero: readonly Voie[] = [
-    {
-      titre: 'Yes, that number',
-      plus: ['You keep talking to your customers from the WhatsApp Business app.', 'You also automate your messages (sending and replies) with Messaging Me.'],
-      moins: [numeroVu],
-      note: 'Messaging Me connects your app number to the official WhatsApp API, through Meta’s coexistence.',
-    },
-    { titre: 'No, another number', plus: [], moins: [], note: 'You will then choose: a 2nd account in the app, or the official API.' },
-  ];
+  const voieApi = voieDeCarte(QUESTION_DEPLOIEMENT.api, 'en');
+  const voiesMemeNumero: readonly Voie[] = [voieDeCarte(CARTES_MEME_NUMERO.oui, 'en'), voieDeCarte(CARTES_MEME_NUMERO.non, 'en')];
   const deploiement = (id: string, application: Voie, note?: string): Question => ({
-    id, texte: 'How do you want to use WhatsApp?', precision: 'Two ways to connect your number to Messaging Me.',
+    id, texte: QUESTION_DEPLOIEMENT.texte.en, precision: QUESTION_DEPLOIEMENT.precision.en,
     voies: [application, voieApi],
-    reponses: [{ libelle: 'With the app', vers: 'fournir', ...(note ? { note } : {}) }, { libelle: 'Through the API', vers: 'numero' }],
+    reponses: [{ libelle: QUESTION_DEPLOIEMENT.application.libelle.en, vers: ARBRE_NUMERO.deploiement.application, ...(note ? { note } : {}) }, { libelle: QUESTION_DEPLOIEMENT.api.libelle.en, vers: ARBRE_NUMERO.deploiement.api }],
   });
   return {
     surtitre: 'Your WhatsApp number',
@@ -719,7 +705,7 @@ const en = (): TexteTunnel => {
     },
     questions: [
       {
-        id: 'offre', texte: 'Which plan do you want?', precision: '<a href="/en/pricing/">Compare the plans</a>',
+        id: 'offre', texte: QUESTION_OFFRE.texte.en, precision: `<a href="/en/pricing/">${QUESTION_OFFRE.precision.en}</a>`,
         voies: offres,
         reponses: [
           { libelle: 'Free', vers: 'compte', offre: 'free' },
@@ -734,12 +720,12 @@ const en = (): TexteTunnel => {
         reponses: [{ libelle: 'The Messaging Me console', vers: 'console' }, { libelle: 'Claude Code or Codex', vers: 'paiement', assistants: true }],
       },
       {
-        id: 'paiement', texte: 'How do you want to pay for your Meta messages?', precision: 'Yes, Meta bills each template you send 💸',
+        id: 'paiement', texte: QUESTION_PAIEMENT.texte.en, precision: QUESTION_PAIEMENT.precision.en,
         complement: 'If you use the WhatsApp Business app, everything you send from the app will still be free.',
         voies: paiement,
         reponses: [
-          { libelle: 'I will add a payment method (Visa / Mastercard) to my Meta Business account', vers: 'compte' },
-          { libelle: 'Credit line', vers: 'numero-ligne', grisee: { free: 'With the Pro plan.', solo: 'With the Pro plan.' } },
+          { libelle: QUESTION_PAIEMENT.carte.titre.en, vers: 'compte' },
+          { libelle: QUESTION_PAIEMENT.credit.titre.en, vers: 'numero-ligne', grisee: { free: QUESTION_PAIEMENT.grisee.free.en, solo: QUESTION_PAIEMENT.grisee.free.en } },
         ],
       },
       {
@@ -747,42 +733,42 @@ const en = (): TexteTunnel => {
         reponses: [{ libelle: 'A number of mine', vers: 'ligne-mien' }, { libelle: 'A number from you', vers: 'ligne-fourni' }],
       },
       {
-        id: 'compte', texte: 'Do you have a Meta Business account?', precision: 'Formerly Business Manager: your business’s account at Meta.', logo: LOGO_META,
+        id: 'compte', texte: QUESTION_COMPTE.texte.en, precision: QUESTION_COMPTE.precision.en, logo: LOGO_META,
         reponses: [
-          { libelle: 'Yes', vers: 'application' },
-          { libelle: 'No', vers: 'application', note: 'Nothing to prepare: Meta’s window will have you create it along the way.' },
-          { libelle: 'I don’t know', vers: 'application', note: `To check: ${META_BUSINESS}. If you advertise on Facebook or Instagram, you probably have one. Otherwise, Meta’s window will have you create it along the way.` },
+          { libelle: QUESTION_COMPTE.oui.en, vers: ARBRE_NUMERO.compte.oui },
+          { libelle: QUESTION_COMPTE.non.en, vers: ARBRE_NUMERO.compte.non, note: QUESTION_COMPTE.noteNon.en },
+          { libelle: QUESTION_COMPTE.nsp.en, vers: ARBRE_NUMERO.compte.nsp, note: `${QUESTION_COMPTE.noteNsp.avant.en}${META_BUSINESS}${QUESTION_COMPTE.noteNsp.apres.en}` },
         ],
       },
       {
-        id: 'application', texte: 'Do you use the WhatsApp Business app?', precision: 'The app for businesses, separate from WhatsApp.', logo: LOGO_APPLICATION,
-        reponses: [{ libelle: 'Yes', vers: 'meme-numero' }, { libelle: 'No', vers: 'deploiement' }],
+        id: 'application', texte: QUESTION_APPLICATION.texte.en, precision: QUESTION_APPLICATION.precision.en, logo: LOGO_APPLICATION,
+        reponses: [{ libelle: QUESTION_APPLICATION.oui.en, vers: ARBRE_NUMERO.application.oui }, { libelle: QUESTION_APPLICATION.non.en, vers: ARBRE_NUMERO.application.non }],
       },
       {
-        id: 'meme-numero', texte: 'Do you want to use that number?', precision: 'The one in your WhatsApp Business app.',
+        id: 'meme-numero', texte: QUESTION_MEME_NUMERO.texte.en, precision: QUESTION_MEME_NUMERO.precision.en,
         voies: voiesMemeNumero,
-        reponses: [{ libelle: 'Yes', vers: 'garder' }, { libelle: 'No', vers: 'deploiement-second' }],
+        reponses: [{ libelle: QUESTION_MEME_NUMERO.oui.en, vers: ARBRE_NUMERO.memeNumero.oui }, { libelle: QUESTION_MEME_NUMERO.non.en, vers: ARBRE_NUMERO.memeNumero.non }],
       },
-      deploiement('deploiement', voieApplication('With the WhatsApp Business app'), 'First install WhatsApp Business on your phone: it is free.'),
-      deploiement('deploiement-second', voieApplication('A 2nd account in the WhatsApp Business app', 'A WhatsApp Business app holds two accounts at most.')),
+      deploiement('deploiement', voieApplication(QUESTION_DEPLOIEMENT.application.titre.en), NOTE_INSTALLER_APPLICATION.en),
+      deploiement('deploiement-second', voieApplication(DEPLOIEMENT_SECOND.titre.en, DEPLOIEMENT_SECOND.pied!.en)),
       {
-        id: 'fournir', texte: 'Would you like us to provide a number?', precision: 'A dedicated UK number, which you put in your WhatsApp Business app.',
-        reponses: [{ libelle: 'Yes, Messaging Me provides a number', vers: 'fourni-application' }, { libelle: 'No thanks, I provide my own number', vers: 'installer' }],
+        id: 'fournir', texte: QUESTION_FOURNIR.texte.en, precision: QUESTION_FOURNIR.precision.en,
+        reponses: [{ libelle: QUESTION_FOURNIR.oui.en, vers: ARBRE_NUMERO.fournir.oui }, { libelle: QUESTION_FOURNIR.non.en, vers: ARBRE_NUMERO.fournir.non }],
       },
       {
-        id: 'numero', texte: 'Would you like us to provide a number?', precision: 'A dedicated UK number, connected to the official WhatsApp API.',
-        reponses: [{ libelle: 'Yes, Messaging Me provides a number', vers: 'fourni' }, { libelle: 'No thanks, I provide my own number', vers: 'api-mien' }],
+        id: 'numero', texte: QUESTION_NUMERO.texte.en, precision: QUESTION_NUMERO.precision.en,
+        reponses: [{ libelle: QUESTION_NUMERO.oui.en, vers: ARBRE_NUMERO.numero.oui }, { libelle: QUESTION_NUMERO.non.en, vers: ARBRE_NUMERO.numero.non }],
       },
     ],
     issues: [
       {
-        id: 'api-mien', situation: 'Through the API, with a number of yours', titre: 'Your API number',
+        id: 'api-mien', situation: 'Through the API, with a number of yours', titre: ISSUE_API.titre.en,
         textes: [
           'Meta’s window takes your Meta Business account, or has you create it along the way, and connects your number to the official WhatsApp API: it sends your messages, and your AI agent answers.',
           'An available number, not used in any WhatsApp app, becomes your API number; a number already used in WhatsApp or in the WhatsApp Business app is kept in the app (below).',
           metaFacture,
         ],
-        autre: { question: 'Is your number already used in WhatsApp or in the WhatsApp Business app?', lien: 'You can keep it', vers: 'garder' },
+        autre: { question: ISSUE_API.garder.en, lien: ISSUE_API.lien.en, vers: 'garder' },
         numero: memes('Connect my available number through Meta as an API number; if I lack a Meta Business account, walk me through creating it along the way.'),
         pasAPas: '/en/help/connect-my-whatsapp-number/',
       },
@@ -800,9 +786,9 @@ const en = (): TexteTunnel => {
         pasAPas: '/en/help/keep-my-whatsapp-business-app/',
       },
       {
-        id: 'fourni-application', situation: 'With the WhatsApp Business app, and a number from us', titre: 'A number from us, in your WhatsApp Business app',
+        id: 'fourni-application', situation: 'With the WhatsApp Business app, and a number from us', titre: ISSUE_FOURNI_APPLICATION.titre.en,
         textes: [
-          'We provide a dedicated number. You add it in your WhatsApp Business app: the verification code shows on the connection page.',
+          ISSUE_FOURNI_APPLICATION.texte.en,
           relierEnGardant,
           garder,
           carteAvecApplication,
@@ -816,9 +802,9 @@ const en = (): TexteTunnel => {
         pasAPas: '/en/help/get-a-number-provided-by-messaging-me/',
       },
       {
-        id: 'installer', situation: 'With the WhatsApp Business app, and a number of yours', titre: 'Put a number of yours in the app',
+        id: 'installer', situation: 'With the WhatsApp Business app, and a number of yours', titre: ISSUE_INSTALLER.titre.en,
         textes: [
-          'Before pressing “Open the Meta window”, make sure your number is registered in your WhatsApp Business app.',
+          ISSUE_INSTALLER.texte.en,
           garder,
           carteAvecApplication,
         ],

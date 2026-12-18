@@ -24,7 +24,7 @@ import { CarteDeChoix } from '@/components/CarteDeChoix';
 import { FenetreCompteMeta, FenetreNomAffiche } from '@/components/FenetresExplication';
 import { IphoneWhatsAppBusiness } from '@/components/MaquettesTelephone';
 import {
-  prixDuNumero, type DestinationNumeroFourni, type FiliereNumero, type ModeNumero,
+  ARBRE_NUMERO, prixDuNumero, type DestinationNumeroFourni, type FiliereNumero, type ModeNumero,
 } from '@/lib/partage/parcours-numero';
 import {
   QUESTIONS_NUMERO_INITIALES, rejouer, repondreAuxQuestionsNumero, reponsesDeLEtat, reponsesDesQuestionsNumero,
@@ -172,11 +172,20 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
    */
   const repondreA = (action: Parameters<typeof repondre>[0]) => {
     repondre(action);
-    if (action.question === 'numero' && action.reponse === 'oui') choisirFourni();
-    else if (action.question === 'sert') setChoix(action.reponse === 'libre' ? 'apporte' : 'coexistence');
-    else if (action.question === 'fournir' && action.reponse === 'oui') {
-      setChoix(null);
-      choisirFourniApplication();
+    if (action.question === 'numero') {
+      const suite = ARBRE_NUMERO.numero[action.reponse];
+      if (suite === 'fourni') choisirFourni();
+      else if (suite === 'api-mien') setChoix(null);
+      else { const inconnue: never = suite; throw new Error(`suite du numéro inconnue : ${inconnue}`); }
+    } else if (action.question === 'sert') {
+      setChoix(action.reponse === 'libre' ? 'apporte' : 'coexistence');
+    } else if (action.question === 'fournir') {
+      const suite = ARBRE_NUMERO.fournir[action.reponse];
+      if (suite === 'fourni-application') {
+        setChoix(null);
+        choisirFourniApplication();
+      } else if (suite === 'installer') setChoix(null);
+      else { const inconnue: never = suite; throw new Error(`suite du numéro inconnue : ${inconnue}`); }
     } else setChoix(null);
   };
   /**
