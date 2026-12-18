@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { config } from '../src/config';
 import type { OutilExpose } from '../src/agent/llm/chat-client';
 import { aSonEcran } from '../src/csm/console/cibles';
 import { creerExecuteurCsm, executeurSansOutils } from '../src/csm/console/executeur';
@@ -14,6 +15,20 @@ import { filDe, monter, ouvrir, reponse, tour } from './csm-fixtures';
  * il trouve un outil hors du socle par des mots-clés (`chercher_outils`), le lit (`lire_outil`), puis l'appelle.
  */
 const CATALOGUE: OutilExpose[] = OUTILS.map((o) => ({ name: o.nom, description: o.description, parameters: { type: 'object' } }));
+
+// L'offre rendue est celle que `tools/list` annonce (lot 3 de la parité) : le Solo seulement en vente. Il l'est en production ;
+// ces tests le posent, comme `tests/offre-solo.test.ts`, puis rendent la configuration.
+const avant = { cle: config.STRIPE_SECRET_KEY, mois: config.STRIPE_PRIX_SOLO_MOIS, an: config.STRIPE_PRIX_SOLO_AN };
+beforeEach(() => {
+  config.STRIPE_SECRET_KEY = 'sk_test_chercher';
+  config.STRIPE_PRIX_SOLO_MOIS = 'price_solo_mois';
+  config.STRIPE_PRIX_SOLO_AN = 'price_solo_an';
+});
+afterEach(() => {
+  config.STRIPE_SECRET_KEY = avant.cle;
+  config.STRIPE_PRIX_SOLO_MOIS = avant.mois;
+  config.STRIPE_PRIX_SOLO_AN = avant.an;
+});
 
 describe('🔴 chercher un outil dans le catalogue entier', () => {
   it('« campaign » trouve prepare_campaign : la plus petite offre qui l’ouvre, et son écran depuis la cartographie des campagnes', () => {

@@ -7133,6 +7133,9 @@ aux étapes du numéro, il donne aussi les pages d'aide (le guide, le dépannage
 que Claude cite quand la personne hésite ou bloque (2026-11-11). Il dit aussi quels boutons attendent encore le clic d'un
 administrateur, avec leur adresse : une session reprise le lendemain redonne le bouton de la veille au lieu d'en
 préparer un autre sans le dire (2026-12-08).
+Chaque outil fermé à la Free dit dans sa description la plus petite offre qui l'ouvre (« Plan: Solo or above. »),
+le Solo seulement quand il est en vente : Claude peut dire l'offre AVANT de construire, au lieu de l'apprendre au refus
+(2026-12-18). Le catalogue présenté à ChatGPT et Codex, sans vente, ne l'annonce pas.
 Depuis le 2026-12-08 (plugin 0.3.116), il porte aussi **le CSM**, la compétence `accompagner` : quand la personne dit
 un besoin dans ses mots (« je voudrais que mes clients prennent rendez-vous »), Claude fait d'abord le bilan de l'espace,
 pose ses questions, propose la solution qui répond avec ses limites et son offre (ce qui existe au-dessus en une phrase,

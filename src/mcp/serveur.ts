@@ -1,7 +1,8 @@
 import { outilsPour, RefusOutil, type DepsMcp, type OutilMcp, type PersonneMcp, type SchemaEntree } from './outils';
 import { messageDe } from '../lib/erreur';
 import { rappelDeLAbonnement, rappelDeLaSuiteDuPro } from './outils-numero';
-import { corpsRefusFonction } from '../offres/refus';
+import { corpsRefusFonction, soloEnVente } from '../offres/refus';
+import { offreAnnonceeDeLaFonction, phraseDOffre } from '../offres/offre-des-outils';
 import { phraseOutilSansObjet, sansObjetSurApplication } from '../application/garde-outils';
 import { FiltreContactInvalide } from '../crm/contact-filters';
 import { BlocsMcp, type CodeRefus, type PrecisionsRefus } from './saisie';
@@ -86,7 +87,16 @@ function ko(id: string | number, code: number, message: string): ReponseRpc {
  * La description d'un outil telle que MCP l'attend dans `tools/list`. `title` est aussi au premier niveau : c'est là
  * que la spécification 2025-06-18 le lit en premier, l'annotation n'étant que son repli. La description et le schéma
  * sont ceux de l'instance quand l'outil les ajuste (`selonInstance`).
+ * 🔴 Un outil fermé à la Free DIT la plus petite offre qui l'ouvre (parité des deux CSM, lot 3) : sans elle, un client ne
+ * l'apprenait qu'au refus, après avoir construit autour. La phrase se dérive de `DROITS`, jamais écrite à la main, et
+ * ne s'ajoute ni pour un client d'OpenAI (catalogue sans vente) ni pour une offre qui n'est pas en vente.
  */
+export function phraseDeLOffre(o: Pick<OutilMcp, 'fonction'>, sansVente: boolean): string {
+  if (o.fonction === null || sansVente) return '';
+  const offre = offreAnnonceeDeLaFonction(o.fonction, soloEnVente());
+  return offre === null ? '' : phraseDOffre(offre);
+}
+
 function descriptionOutil(o: OutilMcp, deps: DepsMcp, sansVente: boolean): Record<string, unknown> {
   const brut = o.selonInstance?.(deps) ?? o;
   // Sans vente (un client d'OpenAI) : les modes payants de la connexion du numéro ne s'annoncent pas (`src/mcp/vente.ts`).
@@ -96,7 +106,9 @@ function descriptionOutil(o: OutilMcp, deps: DepsMcp, sansVente: boolean): Recor
   // `destructiveHint: false` DIT sur chaque lecture : l'annuaire de plugins d'OpenAI exige les trois indices en booléens
   // explicites sur chaque outil (le défaut de la spécification, `true`, n'y vaut pas), et une lecture ne détruit rien.
   const annotations = o.annotations.readOnlyHint ? { ...o.annotations, destructiveHint: false } : o.annotations;
-  return { name: o.nom, title: o.annotations.title, description, inputSchema: { ...entree, additionalProperties: false }, annotations };
+  // La phrase de l'offre s'ajoute seulement quand elle existe : la description d'un outil ouvert reste telle quelle.
+  const offre = phraseDeLOffre(o, sansVente);
+  return { name: o.nom, title: o.annotations.title, description: offre === '' ? description : `${description}${offre}`, inputSchema: { ...entree, additionalProperties: false }, annotations };
 }
 
 /**

@@ -28,6 +28,27 @@ export function offreDeLaFonction(fonction: Fonction | null): Offre {
   return offre;
 }
 
+/**
+ * La plus petite offre qu'on peut PROPOSER pour cette fonction (parité des deux CSM, lot 3) : la règle des refus, le Solo
+ * seulement s'il est en vente (`soloEnVente`, `src/offres/refus.ts`), une offre qui ne s'achète pas ne s'annonçant pas.
+ * `null` : la fonction est ouverte à la Free, il n'y a rien à annoncer.
+ */
+export function offreAnnonceeDeLaFonction(fonction: Fonction, soloEnVente: boolean): Exclude<Offre, 'base'> | null {
+  const offre = ORDRE.find((o) => (o !== 'solo' || soloEnVente) && DROITS[o].fonctions.has(fonction));
+  if (!offre) throw new Error(`offres-outils : aucune offre n'ouvre ${fonction}`);
+  return offre === 'base' ? null : offre;
+}
+
+/** La phrase que `tools/list` ajoute à la description d'un outil fermé (`phraseDeLOffre`, `src/mcp/serveur.ts`). */
+export const phraseDOffre = (offre: Exclude<Offre, 'base'>): string => ` Plan: ${NOMS_OFFRES.en[offre]} or above.`;
+
+/**
+ * La description sans cette phrase : la recherche du CSM (`chercherOutils`) ne doit pas noter « plan », « solo »,
+ * « business » ou « above » dans 199 outils (relecture du lot 3 : « solo » ne trouvait plus `subscribe_pro`).
+ */
+export const sansPhraseDOffre = (description: string): string =>
+  description.replace(/ Plan: (?:Solo|Pro|Business|Enterprise) or above\.$/, '');
+
 export function offreDeLOutil(nom: NomOutilMcp): Offre {
   const outil = OUTILS.find((o) => o.nom === nom);
   if (!outil) throw new Error(`offres-outils : ${nom} n'est pas au catalogue du serveur MCP`);

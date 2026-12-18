@@ -530,6 +530,9 @@ Le run n'a d'effet que si le secret `SDK_DEPLOY_KEY` existe (commande de créati
 
 ## 🔴 Le plugin Claude Code se publie APRÈS le déploiement de l'API, à la main
 
+⚠️ La compétence `accompagner` nomme le Solo quel que soit le poste qui la génère (`dossierDuCsm`, `soloEnVente: true`,
+lot 3 de la parité) : retirer le Solo de la vente, c'est aussi y poser `false` et republier le plugin.
+
 Ses skills nomment des outils du serveur MCP : publié avant le `up` de l'API qui les porte, le plugin les appellerait
 en vain. Donc, quand `plugin/` change :
 

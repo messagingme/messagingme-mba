@@ -236,11 +236,10 @@ de la remplir.
 
 ## Le catalogue de solutions
 
-Les offres, dans l’ordre : Free (gratuite), Pro (49 € HT par mois, essai de 14 jours sans carte), Business (349 € HT par mois), Entreprise (sur devis).
+Les offres, dans l’ordre : Free (gratuite), Solo (15 € HT par mois, essai de 7 jours sans carte), Pro (49 € HT par mois, essai de 14 jours sans carte), Business (349 € HT par mois), Entreprise (sur devis).
 
 Chaque besoin a son fichier dans le dossier de cette compétence. Quand la demande de la personne en rejoint un (ce
-qu’elle dit ressemble à ce qu’il cite), lisez son fichier EN ENTIER avant de poser ses questions : ses questions, ses
-niveaux et ses deux cas types.
+qu’elle dit ressemble à ce qu’il cite), lisez son fichier EN ENTIER avant de poser ses questions.
 
 - Faire prendre rendez-vous (`besoins/agenda.md`) : « Je voudrais que mes clients prennent rendez-vous par WhatsApp. »
 - Qualifier des leads (`besoins/qualification_leads.md`) : « Je reçois beaucoup de demandes, je voudrais savoir lesquelles sont sérieuses. »

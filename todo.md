@@ -633,6 +633,13 @@ Ce que la relecture du lot 2 (les savoirs et la méthode, 2026-12-17) a laissé,
   de 20 000 (`tests/csm-methode.test.ts`), et le socle plus les outils de séance font exactement 30, la borne de
   `tests/csm-console.test.ts`. Le prochain ajout à la méthode commune ou aux outils de séance devra d'abord faire de la
   place, sans retirer de règle.
+- **Quatre descriptions d'outils disent « Pro » là où le Solo ouvre** (relecture du lot 3, 2026-12-18) : `set_hubspot_inbox`
+  (« Plugging needs the Pro plan or above »), `get_hubspot_state` et `set_hubspot_features` (« Pro plan and above »),
+  peut-être `sync_klaviyo_segments`. Leur phrase « Plan: Solo or above. » de `tools/list` dit vrai ; le texte écrit est
+  resté d'avant la mise en vente du Solo. Corriger le texte (lire la garde de chacun), puis `npm run doc:md` et
+  `npm run vitrine:cas`.
+- **La recherche d'outils de Claude Code**, côté client, voit la phrase « Plan: … or above. » de 199 outils : un
+  mot-clé « solo » ou « business » y gagne du bruit. Celle du CSM de la console l'ignore (`sansPhraseDOffre`).
 
 ## 🟡 Le CSM de la console, essai 372 : ce qui reste (2026-12-15)
 

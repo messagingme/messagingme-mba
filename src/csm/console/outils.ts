@@ -6,7 +6,8 @@ import { OUTILS_DE_L_ETAPE } from '../../mcp/mise-en-service';
 import type { OutilExpose } from '../../agent/llm/chat-client';
 import { besoinPourLaConsole, besoinsDe, consigneDeLaConsole, famillePourLaConsole, FAMILLES_LISIBLES } from '../consigne';
 import { ficheBesoinSchema, SCHEMA_FICHE_BESOIN } from '../fiche-besoin';
-import { offreDeLaFonction } from '../../offres/offre-des-outils';
+import { offreAnnonceeDeLaFonction, sansPhraseDOffre } from '../../offres/offre-des-outils';
+import { soloEnVente } from '../../offres/refus';
 import type { Offre } from '../../offres/offres';
 import { CLE_FICHE, CLE_FICHE_MAX } from '../../aide/fiche-disque';
 import { THEMES_REGLES } from '../../aide/regles-whatsapp';
@@ -208,7 +209,8 @@ export function decrireOutil(o: OutilExpose): OutilTrouve {
     nom: o.name,
     titre: mcp?.annotations.title ?? o.name,
     ligne,
-    offre: offreDeLaFonction(mcp?.fonction ?? null),
+    // L'offre que `tools/list` annonce (lot 3 de la parité) : la plus petite PROPOSABLE, le Solo seulement en vente.
+    offre: mcp === undefined || mcp.fonction === null ? 'base' : offreAnnonceeDeLaFonction(mcp.fonction, soloEnVente()) ?? 'base',
     ecran: mcp === undefined || mcp.annotations.readOnlyHint || aSonEcran(o.name),
     aFaireFaire: jamaisDansLaConsole(o.name),
   };
@@ -228,7 +230,7 @@ export function chercherOutils(mots: string, catalogue: readonly OutilExpose[], 
   const notes = catalogue.map((o) => {
     const nom = o.name.toLowerCase();
     const titre = (OUTIL_PAR_NOM.get(o.name)?.annotations.title ?? '').toLowerCase();
-    const description = o.description.toLowerCase();
+    const description = sansPhraseDOffre(o.description).toLowerCase();
     const note = termes.reduce((n, t) => n + (nom.includes(t) ? 3 : titre.includes(t) ? 2 : description.includes(t) ? 1 : 0), 0);
     return { o, note };
   });

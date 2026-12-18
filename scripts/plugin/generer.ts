@@ -101,7 +101,9 @@ export const DOSSIER_DU_CSM = 'skills/accompagner';
  * seuls (sans les premiers jets), tels que `npm run csm:consigne` les écrit dans un dossier d'essai.
  */
 export function dossierDuCsm(): FichierGenere[] {
-  return fichiersDuCsm().map((f) => ({ chemin: `${DOSSIER_DU_CSM}/${f.chemin}`, contenu: f.contenu }));
+  // Le plugin parle au service de production, où le Solo est en vente (parité des deux CSM, lot 3) : sa liste des offres le
+  // nomme, quelle que soit la configuration du poste qui le génère.
+  return fichiersDuCsm({ soloEnVente: true }).map((f) => ({ chemin: `${DOSSIER_DU_CSM}/${f.chemin}`, contenu: f.contenu }));
 }
 
 type Langue = 'fr' | 'en';

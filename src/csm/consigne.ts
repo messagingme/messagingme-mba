@@ -34,6 +34,12 @@ export interface OptionsConsigne {
   premiersJets?: boolean;
   /** Le catalogue assemblé : le vrai par défaut. */
   catalogue?: readonly Besoin[];
+  /**
+   * Le Solo est-il en vente ? Par défaut, ce que dit la configuration (Stripe et ses deux prix, `soloEnVente`) : la console
+   * ne propose pas une offre que son instance ne vend pas. Le plugin le pose (parité des deux CSM, lot 3) : il se génère
+   * sur le poste, sans les prix de Stripe, et parle au service de production, où le Solo est en vente depuis le 2026-12-16.
+   */
+  soloEnVente?: boolean;
 }
 
 /** Un prix en euros, à la française : « 49 € », « 3,50 € ». */
@@ -55,9 +61,10 @@ const PRIX_DE_L_OFFRE = {
 /**
  * Les offres que le CSM annonce : toutes, sauf le Solo tant qu'il n'est pas en vente (spec du 2026-12-16) ; le CSM ne
  * propose pas une offre qui ne s'achète pas. ⚠️ La compétence du plugin se GÉNÈRE (`npm run plugin:generer`) sur la
- * configuration du poste, sans les prix de Stripe : le Solo y entrera au lot 3 par un choix explicite, pas par cette lecture.
+ * configuration du poste, sans les prix de Stripe : elle pose `soloEnVente` (`OptionsConsigne`, lot 3 de la parité).
  */
-const offresAnnoncees = (): Offre[] => ORDRE_DES_OFFRES.filter((o) => o !== 'solo' || soloEnVente());
+const offresAnnoncees = (options: OptionsConsigne): Offre[] =>
+  ORDRE_DES_OFFRES.filter((o) => o !== 'solo' || (options.soloEnVente ?? soloEnVente()));
 
 /** Une offre et son prix : « Pro (49 € HT par mois, essai de 14 jours sans carte) ». */
 export const offreEtPrix = (offre: Offre): string => `${NOMS_OFFRES.fr[offre]} (${PRIX_DE_L_OFFRE[offre]})`;
@@ -343,7 +350,7 @@ const sectionDeLaFiche = (): string[] => [
 /** La consigne du CSM, d'un seul tenant (le banc du lot 3, l'agent du lot 4) : la méthode, la fiche, puis les besoins. */
 export function consigneDuCsm(options: OptionsConsigne = {}): string {
   const besoins = besoinsDe(options);
-  const offres = offresAnnoncees().map(offreEtPrix).join(', ');
+  const offres = offresAnnoncees(options).map(offreEtPrix).join(', ');
   return [
     '# Accompagner : le CSM de Messaging Me',
     '',
@@ -389,7 +396,7 @@ const GENERE = '<!-- GÉNÉRÉ depuis src/csm/ par scripts/csm/consigne.ts (dép
  */
 export function skillDuCsm(options: OptionsConsigne = {}): string {
   const besoins = besoinsDe(options);
-  const offres = offresAnnoncees().map(offreEtPrix).join(', ');
+  const offres = offresAnnoncees(options).map(offreEtPrix).join(', ');
   return [
     '---',
     'name: accompagner',
@@ -415,9 +422,10 @@ export function skillDuCsm(options: OptionsConsigne = {}): string {
     ...(besoins.length === 0
       ? ['Aucun besoin n’y est encore écrit : toute demande se conduit hors du catalogue (plus haut).', '']
       : [
+        // Lot 3 de la parité : la place du Solo dans la ligne des offres se reprend ici (ce que porte le fichier d'un besoin
+        // se lit dans le fichier lui-même, la règle « EN ENTIER » reste).
         'Chaque besoin a son fichier dans le dossier de cette compétence. Quand la demande de la personne en rejoint un (ce',
-        'qu’elle dit ressemble à ce qu’il cite), lisez son fichier EN ENTIER avant de poser ses questions : ses questions, ses',
-        'niveaux et ses deux cas types.',
+        'qu’elle dit ressemble à ce qu’il cite), lisez son fichier EN ENTIER avant de poser ses questions.',
         '',
         // Lot 2 bis : l'identifiant se lit dans le nom du fichier (et dans l'énumération de `fiche-besoin.md`).
         ...besoins.map((b) => `- ${b.titre} (\`besoins/${b.id}.md\`) : « ${b.declencheurs[0]} »`),
@@ -480,7 +488,7 @@ export function fichiersDuCsm(options: OptionsConsigne = {}): FichierDeCompetenc
  */
 export function consigneDeLaConsole(options: OptionsConsigne = {}): string {
   const besoins = besoinsDe(options);
-  const offres = offresAnnoncees().map(offreEtPrix).join(', ');
+  const offres = offresAnnoncees(options).map(offreEtPrix).join(', ');
   return [
     '# Le CSM de Messaging Me, dans la console',
     '',
