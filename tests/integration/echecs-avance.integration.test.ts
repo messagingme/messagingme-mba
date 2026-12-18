@@ -44,6 +44,10 @@ describe.skipIf(!url)('échecs d’avance de scénario (Postgres)', () => {
     // Pas de campagne derrière : le dire avec `null` plutôt qu'avec une chaîne vide qui ressemblerait à un nom.
     expect(ligne!.campaignId).toBeNull();
     expect(ligne!.code).toBeNull();
+    const categorie = await pool.query<{ motif: string }>(
+      'select motif from workflow_advance_failures where tenant_id = $1 and wa_id = $2', [tenantId, '33600000301'],
+    );
+    expect(categorie.rows[0]?.motif).toBe('defaut');
   });
 
   it('🔴 le contact est rattaché par la règle de routage des ENTRANTS, pas par une colonne wa_id', async () => {

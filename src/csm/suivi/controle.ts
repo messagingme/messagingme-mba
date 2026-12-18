@@ -1,9 +1,10 @@
 import type { ActionGardee } from '../../mise-en-ligne/mise-en-ligne';
-import { MESSAGE_GRILLE_ABSENTE, MESSAGE_PLACE_MANQUANTE, MESSAGE_REFUS_CREDIT } from '../../credit-whatsapp/refus';
-import { RAISON_BUDGET_CAMPAGNE } from '../../campaign/engine';
-import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU } from '../../meta/numero-delie';
-import { REFUS_MBA_NON_RETIRE, REFUS_RCS_INJOIGNABLE } from '../../workflow/executor';
+import { CODES_META_NORMAUX, estUnRefusNormal, estUnRefusNormalDuJournal } from './motifs-echec';
 import { texteDe } from '../../lib/erreur';
+export {
+  CODES_META_NORMAUX, DEBUT_LIMITE_OFFRE, DEBUT_MBA_NON_CONFIE, REFUS_SANS_NUMERO,
+  REFUS_NORMAUX, PANNES_PASSAGERES, estUnRefusNormal,
+} from './motifs-echec';
 
 /**
  * LE CONTRÔLE DU SUIVI APRÈS SÉANCE (CSM virtuel, lot 6, livraison 6.1 ; plan
@@ -105,78 +106,6 @@ export function objetsDeLaMiseEnLigne(actions: readonly ActionGardee[]): ObjetSu
 }
 
 /**
- * Le début du refus d'une limite d'offre (`phraseLimite`, `src/offres/refus.ts`, qui n'exporte pas ce morceau) ; le bloc
- * le compose derrière le nom de son modèle. Tenu par un test qui construit un vrai `LimiteOffreError`.
- */
-export const DEBUT_LIMITE_OFFRE = 'Limite de votre offre atteinte';
-
-/** Le refus d'un envoi sans numéro rattaché (`src/workflow/wiring.ts`, en dur là-bas ; tenu par un test). */
-export const REFUS_SANS_NUMERO = 'aucun numéro WhatsApp rattaché à ce workspace';
-
-/**
- * Le texte commun du bloc « Envoyer au MBA » quand le contact n'a pas pu être confié (`src/workflow/wiring.ts`, en dur
- * là-bas ; tenu par un test) : il mêle un STOP, un contact bloqué, l'absence de numéro et un refus de Meta, sans dire
- * lequel. Le texte de l'agent de Meta ÉTEINT, lui, reste un défaut : le scénario confie à un agent qui ne répond pas.
- */
-export const DEBUT_MBA_NON_CONFIE = 'bloc « Envoyer au MBA » : le contact n’a pas pu être confié à l’agent de Meta';
-
-/**
- * CE QUI N'EST PAS UN DÉFAUT, liste fermée, chacun avec sa raison. Les textes importés le sont de leur source : un texte
- * changé là-bas est suivi ici sans rien toucher ; ceux écrits en dur ici sont tenus par `tests/csm-suivi.test.ts`.
- */
-export const REFUS_NORMAUX: ReadonlyArray<{ texte: string; raison: string }> = [
-  ...Object.values(MESSAGE_REFUS_CREDIT).map((texte) => ({
-    texte, raison: 'la ligne de crédit ou le budget des messages : un réglage de l’espace, pas ce qui a été mis en ligne',
-  })),
-  { texte: MESSAGE_PLACE_MANQUANTE, raison: 'une place de la ligne de crédit : un réglage de l’offre' },
-  { texte: MESSAGE_GRILLE_ABSENTE, raison: 'les tarifs de Meta non chargés : notre panne, que l’alarme du budget suit' },
-  { texte: RAISON_BUDGET_CAMPAGNE, raison: 'le budget des messages arrête la campagne : un réglage de l’espace' },
-  { texte: MESSAGE_NUMERO_DELIE, raison: 'le numéro de l’espace délié : un geste d’administrateur à l’Accueil' },
-  { texte: MESSAGE_NUMERO_SUSPENDU, raison: 'l’abonnement du numéro impayé ou terminé : l’offre, pas ce qui a été mis en ligne' },
-  { texte: DEBUT_LIMITE_OFFRE, raison: 'une limite de l’offre : elle se lève en changeant d’offre, pas en corrigeant' },
-  { texte: REFUS_SANS_NUMERO, raison: 'aucun numéro rattaché à l’espace : un réglage de l’espace' },
-  { texte: DEBUT_MBA_NON_CONFIE, raison: 'un STOP, un contact bloqué ou un refus de Meta, que le texte ne distingue pas' },
-  { texte: REFUS_MBA_NON_RETIRE, raison: 'Meta n’a pas lâché le contact de la liste de son agent : une panne de Meta' },
-  { texte: REFUS_RCS_INJOIGNABLE, raison: 'la messagerie du contact ne reçoit pas le RCS' },
-];
-
-/**
- * Nos pannes passagères et celles de Meta, telles que `processWorkflowAdvance` les journalise (le texte de l'exception) :
- * une coupure de la base, un 5xx de Meta sans corps (`MetaApiError`).
- */
-export const PANNES_PASSAGERES: ReadonlyArray<{ motif: RegExp; raison: string }> = [
-  { motif: /Connection terminated|ECONNRESET|ECONNREFUSED|ETIMEDOUT|socket hang up|timeout exceeded when trying to connect/u, raison: 'une coupure réseau ou de la base' },
-  { motif: /Meta API error \(HTTP 5\d\d\)/u, raison: 'Meta indisponible' },
-];
-
-/** Les codes de Meta qui disent la vie normale d'un envoi ou du compte, pas un défaut de ce qui a été mis en ligne. */
-export const CODES_META_NORMAUX: ReadonlyMap<number, string> = new Map([
-  [131026, 'le destinataire n’a pas pu recevoir le message (pas de WhatsApp, version trop ancienne)'],
-  [131049, 'la limite des messages marketing que Meta fixe par personne'],
-  [131050, 'le contact a arrêté les messages marketing'],
-  [130429, 'le débit d’envoi de Meta atteint, passager'],
-  [131016, 'Meta momentanément indisponible'],
-  [131056, 'trop de messages au même contact en peu de temps'],
-  [131000, 'une erreur inconnue de Meta, passagère'],
-  [131042, 'le moyen de paiement du compte chez Meta : le compte, pas ce qui a été mis en ligne'],
-  [131031, 'le compte bloqué par Meta'],
-  [130497, 'un pays où Meta interdit au compte d’écrire'],
-  [131048, 'le plafond anti-spam du numéro : sa qualité, pas ce qui a été mis en ligne'],
-]);
-
-/** Les codes de Meta d'un texte d'erreur (`(#131049) …`) : six chiffres qui commencent par 13. */
-function codesDuTexte(texte: string): number[] {
-  return [...texte.matchAll(/(?<!\d)(13\d{4})(?!\d)/gu)].map((m) => Number(m[1]));
-}
-
-/** Un échec qui n'est pas un défaut : un refus de la liste fermée, une panne passagère, un code de Meta de la vie normale. */
-export function estUnRefusNormal(texte: string): boolean {
-  if (REFUS_NORMAUX.some((r) => texte.includes(r.texte))) return true;
-  if (PANNES_PASSAGERES.some((p) => p.motif.test(texte))) return true;
-  return codesDuTexte(texte).some((c) => CODES_META_NORMAUX.has(c));
-}
-
-/**
  * Un texte de journal sans adresse e-mail ni numéro de téléphone : neuf chiffres et plus, séparés au plus par une espace,
  * un point ou un tiret (un code de Meta en a six, une date huit).
  */
@@ -230,7 +159,7 @@ export interface LecturesDuControle {
    * du scénario.
    */
   echecsDuScenario(tenantId: string, workflowId: string, depuis: Date): Promise<{
-    echecs: Array<{ erreur: string; nombre: number; le: Date }>; contactsServis: number;
+    echecs: Array<{ erreur: string; motif?: string | null; nombre: number; le: Date }>; contactsServis: number;
   }>;
   /** Les blocs « Appel API » du scénario publié : leurs appels, par libellé (jamais le texte de la réponse). */
   appelsDuScenario(tenantId: string, workflowId: string, depuis: Date): Promise<AppelsEnEchec[]>;
@@ -276,7 +205,7 @@ export async function defautsDeLObjet(lectures: LecturesDuControle, tenantId: st
   if (o.type === 'scenario') {
     const s = await lectures.echecsDuScenario(tenantId, o.id, depuis);
     const envois = defautsDuGroupe('envoi', o, s.contactsServis, s.echecs
-      .filter((e) => !estUnRefusNormal(e.erreur))
+      .filter((e) => !estUnRefusNormalDuJournal(e.motif ?? null, e.erreur))
       .map((e) => ({ quoi: e.erreur, nombre: e.nombre, le: e.le })));
     // Chaque appel se juge contre ses propres réussites.
     const appels = (await lectures.appelsDuScenario(tenantId, o.id, depuis))

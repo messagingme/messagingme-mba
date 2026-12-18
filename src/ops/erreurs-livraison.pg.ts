@@ -4,6 +4,7 @@ import { RECIPIENT_FAILED_SQL, INSTANT_ECHEC_SQL, codeMeta } from '../campaign/e
 import { STATS_TZ } from '../stats/range';
 import { PgEchecsMessagesStore } from '../delivery/echecs-messages.pg';
 import { messageDe } from '../lib/erreur';
+import { motifEchecScenario } from '../csm/suivi/motifs-echec';
 
 /**
  * Le journal des erreurs de livraison : ce que Meta nous a répondu quand un message n'est pas parti, ou n'est
@@ -301,10 +302,11 @@ export class PgErreursLivraisonStore {
     tenantId: string; waId: string; erreur: string;
     messageId?: string | null; workflowId?: string | null; runId?: string | null; canal?: string | null;
   }): Promise<void> {
+    const erreur = e.erreur.slice(0, 2000);
     await this.pool.query(
-      `insert into workflow_advance_failures (tenant_id, wa_id, message_id, workflow_id, run_id, canal, erreur)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [e.tenantId, e.waId, e.messageId ?? null, e.workflowId ?? null, e.runId ?? null, e.canal ?? null, e.erreur.slice(0, 2000)],
+      `insert into workflow_advance_failures (tenant_id, wa_id, message_id, workflow_id, run_id, canal, erreur, motif)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [e.tenantId, e.waId, e.messageId ?? null, e.workflowId ?? null, e.runId ?? null, e.canal ?? null, erreur, motifEchecScenario(erreur)],
     );
   }
 
@@ -316,14 +318,15 @@ export class PgErreursLivraisonStore {
    * sans conséquence. Les paramètres sont typés dans la sélection, où rien ne les déduit.
    */
   async enregistrerRefusDeDepart(e: { tenantId: string; waId: string; workflowId: string; erreur: string }): Promise<void> {
+    const erreur = e.erreur.slice(0, 2000);
     await this.pool.query(
-      `insert into workflow_advance_failures (tenant_id, wa_id, workflow_id, erreur)
-       select $1::uuid, $2::text, $3::uuid, $4::text
+      `insert into workflow_advance_failures (tenant_id, wa_id, workflow_id, erreur, motif)
+       select $1::uuid, $2::text, $3::uuid, $4::text, $5::text
         where not exists (
           select 1 from workflow_advance_failures
            where tenant_id = $1::uuid and workflow_id = $3::uuid and erreur = $4::text
              and at > now() - interval '1 hour')`,
-      [e.tenantId, e.waId, e.workflowId, e.erreur.slice(0, 2000)],
+      [e.tenantId, e.waId, e.workflowId, erreur, motifEchecScenario(erreur)],
     );
   }
 

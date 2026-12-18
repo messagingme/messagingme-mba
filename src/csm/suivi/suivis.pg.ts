@@ -73,13 +73,17 @@ export class PgSuivisCsm implements MagasinDesSuivis {
 
   /**
    * Les échecs consignés du scénario, comptés par texte (le plafond porte sur les textes, jamais sur le compte), et les
-   * contacts à qui il a envoyé au moins un message sur la période.
+   * contacts à qui il a envoyé au moins un message sur la période. Une ancienne ligne sans motif et une nouvelle de
+   * même texte restent dans le même groupe : sinon deux échecs deviendraient deux groupes d'un seul et échapperaient
+   * au seuil du suivi. Des motifs contradictoires pour un même texte retombent sur la classification historique.
    */
   async echecsDuScenario(tenantId: string, workflowId: string, depuis: Date): Promise<{
-    echecs: Array<{ erreur: string; nombre: number; le: Date }>; contactsServis: number;
+    echecs: Array<{ erreur: string; motif: string | null; nombre: number; le: Date }>; contactsServis: number;
   }> {
-    const echecs = await this.pool.query<{ erreur: string; nombre: number; le: Date }>(
-      `select erreur, count(*)::int as nombre, max(at) as le from workflow_advance_failures
+    const echecs = await this.pool.query<{ erreur: string; motif: string | null; nombre: number; le: Date }>(
+      `select erreur,
+              case when count(distinct motif) = 1 then min(motif) else null end as motif,
+              count(*)::int as nombre, max(at) as le from workflow_advance_failures
         where tenant_id = $1 and workflow_id = $2 and at >= $3
         group by erreur
         order by count(*) desc, max(at) desc
