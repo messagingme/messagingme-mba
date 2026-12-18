@@ -1,6 +1,20 @@
 # todo.md : backlog
 
 
+## 🟡 L'ancien bouton d'un modèle : ce que la relecture a laissé (2026-12-18, son rouge corrigé dans le lot)
+
+Plan `docs/superpowers/plans/2026-12-18-bouton-apres-parcours.md`. En production (`c23f17e14`), essai réel 396 passé.
+
+- **La langue du modèle n'est pas comparée** (`src/workflow/bouton-apres-parcours.ts`) : `conversation_messages` ne garde
+  que le nom du modèle parti. Un bloc republié sur le même nom dans une autre langue passe la garde, alors que
+  `gardesDuBlocDejaEnvoye` compare les deux.
+- **Les messages rapides et les menus d'une Question ne sont pas couverts** : seuls les boutons de modèle (`btn:`, `card:`)
+  rejouent leur branche après la fin du parcours. À reprendre si un client le demande.
+- **Un clic arrivé en `standby` ne rejoue jamais** : le contact sur la liste de l'agent de Meta, ou un espace en audience
+  « tout le monde » sans le routage des réponses aux modèles vers nous. MUTAC a ce routage.
+- **Le graphe publié est lu deux fois** (le module, puis `lancer`) : une republication entre les deux ferait jouer une
+  version que la garde du modèle n'a pas lue. Négligeable.
+
 ## 🟡 Le PDF par destinataire de l'API : le lot C et ce que la relecture a laissé (2026-12-18, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`. Lots A et B en production, essai réel passé.

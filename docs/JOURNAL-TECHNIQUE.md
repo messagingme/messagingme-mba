@@ -73,6 +73,14 @@ entier », et rien n'arrêtait les offres de fin de réponse.
   compteur à 74 (sur 923 dans « Tout »), aucune listée sans message du client, aucune visible hors du dossier qui en
   porte un ; 69 des 74 ne sont pas dans « À traiter », la plupart tenues par l'agent de Meta qui a répondu en dernier.
 
+## 2026-12-18 : la fiche du bloc Envoi template dit l'ancien bouton (`f25bfed0f`)
+
+- **Ce qui part** : l'étape 3 de la fiche publique `bloc-envoi-template` dit qu'un bouton tapé après la fin du scénario
+  joue encore sa branche (30 jours, sans autre scénario ni agent IA en cours, le conseiller qui garde la conversation,
+  le double appui ignoré), en français, en anglais (`traduit_de` reposé) et en portugais (une entrée de
+  `scripts/vitrine/portugais/aide-7.json`). Trois pages régénérées, second passage des générateurs sans changement,
+  tests de la vitrine et de l'aide verts. Le bot d'aide la lit au déploiement suivant de l'API.
+
 ## 2026-12-18 : l'ancien bouton d'un modèle rejoue sa branche, une fois son parcours fini (MUTAC)
 
 Plan `docs/superpowers/plans/2026-12-18-bouton-apres-parcours.md`.
