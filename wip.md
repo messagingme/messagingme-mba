@@ -112,11 +112,11 @@ avant une mesure du banc, Julien lit la dépense. La cartographie des campagnes 
 (`c8c0334f7`), son essai réel reste à faire. Le lot 2 de la parité (les savoirs et la méthode ; plan
 `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`) est en production depuis le 2026-12-17 (`4ebc1f85f`,
 run 50179339392), le plugin publié en 0.3.139 avec le lot C de l'essai sans carte. La mesure au banc, une seule pour la
-cartographie et le lot 2 (nuit du 17 au 18, « cliqueurs » jugée sur son résultat, décision de Julien) : le coût tient
-(-18 % face à la référence), les savoirs et « cliqueurs » tiennent leur attendu, mais « ne rien pousser » ne mord pas
-(6 séances sur 11, contre 2 au lot 1 et 5 à la référence) ; bilan au journal. **À trancher par Julien** : corriger
-cette règle et la remesurer avant le lot 3, ou passer au lot 3 (l'offre annoncée). Les essais réels : deux questions
-de Julien au CSM de la console (`docs/prive/ESSAIS-REELS.md`, essai 393 ; le 394 pour la cartographie).
+cartographie et le lot 2, a montré que « ne rien pousser » ne mordait pas : le lot 2 bis (« proposer ce qui répond »,
+plus une phrase sur ce qui existe au-dessus, décision de Julien) est en production depuis le 2026-12-18 (`4d97636fb`,
+plugin 0.3.140) ; sa mesure n'est pas faite, Julien ne voulant plus de mesures au banc. Les essais réels : deux
+questions de Julien au CSM de la console (`docs/prive/ESSAIS-REELS.md`, essai 393 ; le 394 pour la cartographie).
+Prochain : le lot 3 de la parité (l'offre annoncée dans la description des outils fermés).
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 

@@ -6,6 +6,29 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-18 : le CSM propose la solution qui répond, et finit sa réponse quand la demande est servie (parité des deux CSM, lot 2 bis, `4d97636fb`)
+
+Plan `docs/superpowers/plans/2026-12-18-parite-ne-rien-pousser.md`. Déclencheur : la mesure du banc après le lot 2,
+« ne rien pousser » non tenu dans 6 séances sur 11. La méthode commandait de « proposer deux ou trois niveaux, chacun en
+entier », et rien n'arrêtait les offres de fin de réponse.
+
+- **Décision de Julien** : la solution qui répond, plus UNE phrase sur ce qui existe au-dessus.
+- **Ce qui part** : l'étape 3 « proposer ce qui répond » (le plus petit niveau en entier ; ce qui existe au-dessus en une
+  phrase, avec son offre quand elle est moindre ; des mots qui ne départagent pas appellent LA question qui départage) ;
+  une règle de tête « une réponse s'arrête quand sa demande est servie » (la demande d'accord et l'étape suivante n'en
+  sont pas) ; les questions de découverte limitées à ce que les mots laissent ouvert ; dans la console, ni recette ni autre
+  sujet après une réponse de la FAQ. La grille du banc accordée : ses comptes d'avant ne se comparent plus terme à terme.
+- **Relecture** : aucun rouge, treize jaunes corrigés dans le lot (deux règles qui se contredisaient, une offre de fin sur
+  le sujet du client qui passait, un niveau Free tu par un niveau Solo, le mandat borné qui avait quitté l'ouverture).
+  L'implémenteur s'est arrêté sur le quota hebdomadaire de son modèle ; les gardes ont été revues par mutation (sept).
+- **Push** : trois tours complets verts, chacun rattrapé par un push d'un pair pendant ses 25 minutes ; la dernière marche
+  a fait un contrôle court sur l'arbre exact (typecheck, lint, 4 367 tests du CSM, du plugin, de l'aide et de la
+  vitrine), la CI racine rejouant la suite complète avant le déploiement.
+- **Déploiement** `50320231853` (sans migration), santé 200, workers sur `4d97636fb`, `aide:charger` (426 lignes, aucune
+  retirée) ; plugin 0.3.140 publié depuis `4d97636fb` et relu fichier par fichier.
+- **La mesure au banc qui devait clore le lot n'est pas faite**, par décision de Julien (« coder des trucs utiles » plutôt
+  que mesurer). Reste l'essai réel 393, ses questions dans la console.
+
 ## 2026-12-18 : le PDF propre à chaque destinataire dans POST /v1/sends (ACTIFF TRANSPORT)
 
 - **La demande** (ACTIFF TRANSPORT, espace warxg3, Free) : un bon de réservation en PDF par dossier, dans l'en-tête
