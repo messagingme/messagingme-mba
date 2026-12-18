@@ -6,6 +6,33 @@
 > tranchent, jamais ce fichier.
 
 
+## 2026-12-18 : l'ancien bouton d'un modèle rejoue sa branche, une fois son parcours fini (MUTAC)
+
+Plan `docs/superpowers/plans/2026-12-18-bouton-apres-parcours.md`.
+
+- **Le défaut** (MUTAC, 2026-12-17, conversation de M. Aidara) : `devis_avec_pdf` envoie `relance_pdf` à deux boutons. Le
+  client clique « Vous avez une question ? », le parcours finit par « Envoyer au MBA » ; douze secondes plus tard il clique
+  « Prendre RDV ». Aucun parcours n'attend ce clic : la remise le donne à l'agent de Meta comme le texte « Prendre RDV »,
+  et l'agent le passe à un conseiller au lieu d'envoyer le lien d'agenda.
+- **Les décisions de Julien** (AskUserQuestion du 2026-12-18) : 30 jours au plus depuis l'envoi du modèle ; un conseiller
+  qui tient la conversation la garde ; la version publiée du jour si le bloc envoie encore ce modèle ; un parcours en
+  cours garde le clic. Après la relecture : le double appui sous 2 minutes est ignoré, et l'équipe garde la conversation
+  même son délai de reprise écoulé.
+- **La relecture** (indépendante, unique) : un rouge, le double appui (le second appui, lu après la fin du parcours,
+  rejouait la branche entière, appel d'API et modèle facturé compris ; les webhooks d'un espace se traitent l'un après
+  l'autre, c'est donc le cas nominal), corrigé par la décision ci-dessus. Pris parmi les jaunes : le modèle lu seulement
+  d'un envoi de scénario (le premier modèle d'un événement non né se serait rejoué sans son événement), le refus du crédit
+  après un effet qui prend le message, le retour du fil à l'agent de Meta vérifié en fin de branche.
+- **Ce qui part** : `src/workflow/bouton-apres-parcours.ts` (les gardes du clic), sa requête unique
+  `bouton-apres-parcours.pg.ts` (aucune migration, chaque sous-requête sur un index existant), le type de lancement
+  `bouton_apres_parcours` dans la table, et la tentative dans `avanceDuParcours`, dépendance requise, avant la remise.
+- **Les preuves** : chaque garde du module vue rouge sous sa mutation puis restaurée (délai, parcours en cours,
+  événement, type de bloc, modèle, redélivrance, issue du lancement, garde « parcours en attente » de l'avance) ; le cas
+  MUTAC sur le vrai exécuteur, la vraie entrée des lancements et le vrai contrôle du fil (le fil repris à l'agent de Meta,
+  le lien part ; un conseiller garde la main ; Base gelée) ; la requête sur le banc PGlite, toutes migrations jouées,
+  quatre mutations de filtre rouges et un cas ajouté pour la cinquième. La ligne neuve est dans chaque table de
+  `tests/workflow-lancements.test.ts`.
+
 ## 2026-12-18 : le refus après la fenêtre de Meta dit sa cause, et l'e-mail d'aide compte sur sept jours (`473f6bad2`)
 
 - **Le constat** (sondes en lecture seule dans `mba-worker`) : quatre inscriptions Free en 15 heures, toutes arrêtées à

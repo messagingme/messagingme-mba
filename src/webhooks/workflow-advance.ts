@@ -1,6 +1,7 @@
 import { messageDe, texteDe } from '../lib/erreur';
 import type { EntrantRattache } from './rattachement';
 import type { EntrantAvance } from '../workflow/executor';
+import type { BoutonApresParcours } from '../workflow/bouton-apres-parcours';
 
 /** Fait avancer le run de workflow en attente d'un contact quand il envoie un message entrant. */
 export interface WorkflowAdvanceDeps {
@@ -72,6 +73,13 @@ export function avanceDuParcours(d: {
    * d'un autre, un opérateur, un gel, un clic sur un parcours plus voulu) ; rien, la règle d'avant (« à nous »).
    */
   avancer(tenantId: string, waId: string, messageId: string, buttonPayload: string | null, entrant: EntrantAvance): Promise<boolean | void>;
+  /**
+   * 🔴 L'ancien bouton d'un modèle dont le parcours est fini (`src/workflow/bouton-apres-parcours.ts`, MUTAC 2026-12-17) :
+   * `true` = sa branche est partie, le message est pris. Tentée seulement quand aucun parcours n'attendait le contact et
+   * que l'exécuteur n'a rien décidé. REQUISE : optionnelle, un câblage qui l'oublierait compilerait, et le clic repartirait
+   * chez le répondeur comme un texte, sans un mot.
+   */
+  boutonApresParcours: BoutonApresParcours;
 }): WorkflowAdvanceDeps['advance'] {
   return async (tenantId, waId, messageId, buttonPayload, entrant) => {
     const enAttente = (await d.trouverEnAttente(tenantId, waId)) !== null;
@@ -82,6 +90,8 @@ export function avanceDuParcours(d: {
     if (verdict === false) return false;
     // Lot 5 (jaune de 4a) : pris, il reste au parcours même si le fil est revenu à l'agent de Meta pendant l'avance.
     if (verdict === true) return true;
+    // Aucun parcours n'attendait : un clic sur un ancien bouton de modèle rejoue sa branche plutôt que de partir à la remise.
+    if (!enAttente && (await d.boutonApresParcours(tenantId, waId, messageId, buttonPayload, entrant))) return true;
     // 🔴 Lot 4 : un parcours d'événement reprend PENDANT l'avance un fil que tenait l'agent de Meta (décision 20). Le message
     // est alors à lui : la remise ne doit pas le donner aussi à l'agent (deux voix). Relu seulement quand il n'était pas à
     // nous ; un parcours ordinaire gelé ne reprend rien, sa réponse ne change pas.

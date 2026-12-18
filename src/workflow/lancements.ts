@@ -99,6 +99,13 @@ export const TYPES_DE_LANCEMENT = [
    * événement Shopify, par le même pont, sur le premier bloc d'un scénario du rayon `woocommerce`.
    */
   'evenement_woocommerce',
+  /**
+   * Le client clique un bouton d'un modèle APRÈS la fin du parcours qui l'a envoyé (MUTAC, 2026-12-17, plan
+   * `docs/superpowers/plans/2026-12-18-bouton-apres-parcours.md`) : la branche de CE bouton part, depuis la cible de sa
+   * flèche, au lieu que le clic parte au répondeur comme un texte. Lancé par `src/workflow/bouton-apres-parcours.ts`, qui
+   * porte les gardes du clic (délai, parcours en cours, modèle encore envoyé par le bloc).
+   */
+  'bouton_apres_parcours',
 ] as const;
 export type TypeDeLancement = (typeof TYPES_DE_LANCEMENT)[number];
 
@@ -357,6 +364,21 @@ export const POLITIQUE_DE_LANCEMENT = {
   evenement_hubspot: { reprise: 'sauf_operateur', publieLesEtiquettes: true, graphe: 'publie', fenetre: 'gardee', sessionRemplacee: 'interrompue', horsOffre: 'gele', marketing: 'accord_fiche', rayons: ['hubspot'], devantUnEvenement: 'cede' },
   /** Le parcours d'une commande WooCommerce (lot 2) : la ligne de Shopify, mot pour mot, sur le rayon `woocommerce`. */
   evenement_woocommerce: { reprise: 'sauf_operateur', publieLesEtiquettes: true, graphe: 'publie', fenetre: 'gardee', sessionRemplacee: 'interrompue', horsOffre: 'gele', marketing: 'accord_fiche', rayons: ['woocommerce'], devantUnEvenement: 'cede' },
+  /**
+   * L'ancien bouton d'un modèle, une fois son parcours fini (décisions de Julien du 2026-12-18) :
+   * - `reprise: 'sauf_operateur'` : c'est le client qui clique, comme sur une publicité ; un conseiller qui tient la
+   *   conversation la garde, et le clic lui arrive par la remise, comme avant ;
+   * - étiquettes publiées : un client, un clic ;
+   * - `graphe: 'publie'` : la version du jour, que le module n'accepte que si le bloc envoie encore le modèle parti ;
+   * - `fenetre: 'levee'` : le clic est un message entrant, il vient d'ouvrir la fenêtre de service ;
+   * - `marketing: 'accord_fiche'` : le parcours d'origine n'est pas relu, donc la règle la plus stricte ; un modèle
+   *   Marketing de la branche ne part qu'à une fiche `opted_in` ;
+   * - tous les rayons : le clic rejoue le scénario qui a envoyé le modèle, quel qu'il soit (un scénario d'événement est
+   *   écarté avant, par le module : ses variables ne renaissent pas) ;
+   * - `cede` : le module n'appelle qu'en l'absence de tout parcours en cours ; un parcours d'événement né entre-temps garde
+   *   sa place.
+   */
+  bouton_apres_parcours: { reprise: 'sauf_operateur', publieLesEtiquettes: true, graphe: 'publie', fenetre: 'levee', sessionRemplacee: 'interrompue', horsOffre: 'gele', marketing: 'accord_fiche', rayons: RAYONS, devantUnEvenement: 'cede' },
 } as const satisfies Record<TypeDeLancement, PolitiqueDeLancement>;
 
 /**
@@ -507,6 +529,11 @@ export type DemandeDeLancement =
    * est celui que porte le pont (Shopify ou HubSpot, lot 6), et il décide du rayon admis.
    */
   | (DemandeDeBase & { type: TypeDeLancementEvenement; waId: string; contactId: string | null; noeudId: string; modele: { nom: string; langue: string }; evenement: EvenementDuParcours })
+  /**
+   * L'ancien bouton d'un modèle (`src/workflow/bouton-apres-parcours.ts`) : `noeudId` est la CIBLE de la flèche du bouton,
+   * `messageDeclencheur` le clic, inscrit comme déjà reçu (redélivré par Meta, il n'est pas une réponse au parcours neuf).
+   */
+  | (DemandeDeBase & { type: 'bouton_apres_parcours'; waId: string; noeudId: string; messageDeclencheur: string })
   | DemandeRepondeur;
 
 export interface DepsLancements {
@@ -572,6 +599,8 @@ function departDe(demande: Exclude<DemandeDeLancement, DemandeEnvoiDeBloc | Dema
     case 'evenement_hubspot':
     case 'evenement_woocommerce':
       return { depuis: 'deja_envoye', noeudId: demande.noeudId, modele: demande.modele, evenement: demande.evenement };
+    case 'bouton_apres_parcours':
+      return { depuis: 'bloc', noeudId: demande.noeudId, messageDeclencheur: demande.messageDeclencheur };
   }
 }
 

@@ -759,6 +759,28 @@ par espace, `blocDuMessage`) et, s'il s'agit d'un AUTRE bloc que celui où le pa
 réponse écrite. Message inconnu ou lecture en panne : la lecture positionnelle d'avant. Les payloads ne changent pas :
 l'API publique les expose tels quels (`buttonPayload`).
 
+🔴 **L'ancien bouton d'un modèle, une fois son parcours FINI, rejoue sa branche** (MUTAC, 2026-12-17 ; décisions de Julien
+du 2026-12-18 ; `src/workflow/bouton-apres-parcours.ts`). Quand aucun parcours n'attend le contact et que l'exécuteur n'a
+rien décidé, `avanceDuParcours` tente cette relance (dépendance requise) avant la remise : un clic `btn:` ou `card:` qui
+cite un message, ni réaction, ni formulaire, ni signal de bloc, ni redélivrance. UNE requête
+(`PgBoutonApresParcours.contexteDuClic`, chaque table filtrée par l'espace ET le contact) rend le bloc qui a envoyé le
+message à ce contact et quand, le modèle parti (`conversation_messages.template_name`), un parcours du contact en cours
+(attend ou dort), un parcours d'événement de ce scénario. La branche part seulement si : envoyé il y a 30 jours au plus
+(`DELAI_BOUTON_APRES_PARCOURS_MS`), aucun parcours en cours (il garde le clic, selon ses propres règles), pas un scénario
+d'événement (son origine est déjà née, ses variables ne renaissent pas), et dans la version PUBLIÉE du jour le bloc est
+encore un bloc template qui envoie ce modèle, une flèche partant de ce bouton. Le modèle parti ne se lit que d'un envoi de
+SCÉNARIO (origine `scenario`) : le premier modèle d'un événement part du moteur de campagne (origine `campagne`) et garde
+sa mesure `sent` même quand son parcours n'est pas né. Le DOUBLE APPUI (décision du 2026-12-18) : ce bouton de ce bloc
+déjà mesuré `reply_button` pour ce contact depuis moins de 2 minutes (`DOUBLE_APPUI_MS`), le clic est pris et rien ne
+part. Le départ se fait sur la CIBLE de la flèche, par le type de lancement `bouton_apres_parcours`
+(`src/workflow/lancements.ts`) : reprise `sauf_operateur` (l'équipe qui tient la conversation la garde, délai de reprise
+écoulé compris, et le clic lui arrive par la remise), fenêtre levée (le clic l'a ouverte), garde marketing `accord_fiche`
+(le parcours d'origine n'est pas relu), gelé hors offre, tous les rayons. Le clic est inscrit comme déjà reçu et mesuré
+`reply_button` sur le bloc du modèle ; un refus du crédit WhatsApp après un effet de la branche prend le message. Toute
+autre issue : le chemin d'avant. Non couverts : les messages rapides et les menus d'une Question, et un clic arrivé en
+`standby` (le contact sur la liste de l'agent de Meta, ou l'audience « tout le monde » sans le routage des réponses aux
+modèles vers nous), qui n'atteint jamais l'avance.
+
 🔴 **La réponse rangée d'un bloc Question, et la pièce jointe** (spec `docs/superpowers/specs/2026-11-02-question-fichier-champ-design.md`).
 Les réglages vivent dans `node.data` (`champReponse`, `rangerLigne`, `attendreFichier`, `genresFichier`), lus par
 `reglagesQuestion` (`src/workflow/question-piece.ts`) ; un bloc sans eux ne range rien. Dans `advance`, une pièce se

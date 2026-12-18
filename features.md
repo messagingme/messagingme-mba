@@ -1612,6 +1612,12 @@ de scénario envoie un mail à l'adresse portée par la fiche du contact.
 - ✅ **Sortie par bouton** : un bloc « envoi template » affiche **une sortie par bouton de réponse rapide**
   (à relier vers le bloc suivant) ; les boutons lien/formulaire sont montrés grisés (ils sortent de WhatsApp,
   non reliables). Un bloc sans réponse rapide garde une sortie unique.
+- ✅ **Un bouton cliqué après la fin du scénario joue encore sa branche** (2026-12-18, MUTAC) : le client a cliqué un
+  premier bouton, le scénario est fini, puis il clique un autre bouton du même template. La suite de CE bouton part
+  (le lien d'agenda de « Prendre RDV »), au lieu que le clic arrive à l'agent de Meta comme un simple texte. Seulement
+  dans les 30 jours après l'envoi du template, quand aucun autre scénario ni agent IA ne parle déjà au client, et
+  quand le bloc envoie toujours ce template dans la version publiée. Un conseiller qui tient la conversation la garde :
+  le clic lui arrive, comme avant. Un double appui (le même bouton repris dans les 2 minutes) ne renvoie rien.
 - ✅ **« Pas de réponse après X » sur le bloc template** (2026-11-18, menu « Scénario », lot 2) : sous « Si le contact
   ne répond pas », un délai (minutes, heures ou jours, 30 jours maximum) fait apparaître une sortie « Pas de
   réponse », comme sur la Question. Passé ce délai sans réponse, le parcours part par là : c'est la relance

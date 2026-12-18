@@ -8,6 +8,7 @@ import type { IssueLancementScenario, IssueReclamation } from '../src/repondeur/
 import type { ModeRepondeur } from '../src/repondeur/mode';
 import { DROITS, type Offre } from '../src/offres/offres';
 import type { RepondeurDeLaReponse } from '../src/campaign/etages';
+import type { BoutonApresParcours } from '../src/workflow/bouton-apres-parcours';
 
 /**
  * LE BANC DU CONTRÔLE DU FIL : le VRAI module (`src/inbox/fil.ts`) et la VRAIE liste de l'agent de Meta
@@ -144,6 +145,13 @@ export const aucunRepondeur: DepsControleDuFil['repondeur'] = {
  * campagne DIT cette hypothèse avec lui, au lieu de la cacher dans un objet vide.
  */
 export const aucuneCampagneNeDesigne: DepsControleDuFil['campagnes'] = { repondeurDeLaReponse: async () => null };
+
+/**
+ * Aucun ancien bouton de modèle ne rejoue sa branche (`src/workflow/bouton-apres-parcours.ts`) : un clic qu'aucun parcours
+ * n'attend suit la remise, le comportement d'avant. La dépendance est REQUISE (`avanceDuParcours`) : une fixture qui ne
+ * parle pas d'ancien bouton DIT cette hypothèse avec lui.
+ */
+export const aucunAncienBouton: BoutonApresParcours = async () => false;
 
 /** L'identifiant que le faux Meta donne à l'entrée d'un contact : on retrouve le contact en le lisant. */
 export const entreeDe = (waId: string): string => `entree-${waId}`;

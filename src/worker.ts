@@ -66,6 +66,8 @@ import { runWorkflowWakeSweep } from './workflow/wake-sweep';
 import { ATTENTE_REVEIL_COURT_A_L_ARRET_MS } from './workflow/reveil-court';
 import { creerSeTaitApresEscalade } from './workflow/branche-humain';
 import { creerLivraisonTemplates } from './workflow/livraison-template';
+import { creerBoutonApresParcours } from './workflow/bouton-apres-parcours';
+import { PgBoutonApresParcours } from './workflow/bouton-apres-parcours.pg';
 import { runTourBloqueSweep } from './agent/tour-bloque-sweep';
 import { SORTIE_ECHEC } from '../web/lib/partage/sorties-agent';
 import { matinDansLeFuseau, runRetrySweep } from './campaign/retry-sweep';
@@ -573,6 +575,7 @@ export async function demarrerWorker(): Promise<void> {
    * L'avance du parcours en attente d'un contact, la même pour la réception de Meta et pour celle de la filière
    * application (un agent IA qui converse est un parcours en attente : essai réel du 2026-10-22).
    */
+  const boutonApresParcoursStore = new PgBoutonApresParcours(pool);
   const avanceDesParcours: WorkflowAdvanceDeps = {
     // `true` si un parcours attendait ce contact ET que le fil est à nous (`avanceDuParcours`) : la remise, dans le
     // même job, laisse alors ce message au parcours. `entrant` dit si c'est une réaction : un agent IA en pleine
@@ -581,6 +584,15 @@ export async function demarrerWorker(): Promise<void> {
       trouverEnAttente: (t, w) => runStore.findWaitingByWaId(t, w),
       peutAgir: (t, w) => fil.peutAgir(t, w),
       avancer: (t, w, m, bp, entrant) => workflowExecutor.advance(t, w, m, bp, 'whatsapp', entrant),
+      // L'ancien bouton d'un modèle dont le parcours est fini rejoue sa branche (MUTAC, 2026-12-17), par l'entrée des
+      // lancements : le gel hors offre et le rayon s'y appliquent comme à tout démarrage.
+      boutonApresParcours: creerBoutonApresParcours({
+        contexteDuClic: (t, w, cite, bouton, doubleAppuiMs) => boutonApresParcoursStore.contexteDuClic(t, w, cite, bouton, doubleAppuiMs),
+        graphePublie: async (t, id) => (await workflowStore.getById(id, t))?.graph ?? null,
+        lancer: (demande) => lancements.lancer(demande),
+        mesurer: (e) => nodeEventStore.record(e),
+        now: () => new Date(),
+      }),
     }),
     // Une avance qui échoue atterrit dans le journal des erreurs que l'écran montre : sinon le job finirait en
     // succès, sans rejeu ni trace, et le contact resterait bloqué sur son bloc.

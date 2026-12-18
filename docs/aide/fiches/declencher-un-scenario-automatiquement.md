@@ -1,7 +1,7 @@
 ---
 ecran: automations
 source_section: Automation (menu « Scénario » > Automation > Autres) | Rappels avant ou après une date (menu « Scénario » > Automation > Autres) | Automatisations (menu « Scénario », ex-« Flow ») | Calendly : relancer les invités qui n'ont pas réservé (pilote Calendly du CSM)
-source_empreinte: d95e51 | 19c9db | 814037 | 52f764
+source_empreinte: d95e51 | 19c9db | d11379 | 52f764
 ---
 # Lancer un scénario tout seul, sans campagne
 

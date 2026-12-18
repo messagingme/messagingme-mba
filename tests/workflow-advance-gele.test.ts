@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { avanceDuParcours } from '../src/webhooks/workflow-advance';
+import { aucunAncienBouton } from './banc-du-fil';
 
 /**
  * UN PARCOURS GELÉ N'AVALE PLUS LE MESSAGE (relecture des correctifs de la filière application, 2026-10-22). Après une
@@ -16,6 +17,7 @@ function banc(o: { enAttente: boolean; aNous: boolean }) {
     trouverEnAttente: async () => (o.enAttente ? { id: 'run-1' } : null),
     peutAgir: async () => { lus.push('peutAgir'); return o.aNous; },
     avancer: async (_t, _w, m) => { avances.push(m); },
+    boutonApresParcours: aucunAncienBouton,
   });
   return { avance, avances, lus };
 }
@@ -40,6 +42,7 @@ describe('l’avance du parcours en attente', () => {
       trouverEnAttente: async () => ({ id: 'run-evt' }),
       peutAgir: async () => repris,
       avancer: async () => { repris = true; },
+      boutonApresParcours: aucunAncienBouton,
     });
     expect(await avance('t1', '33612345678', 'M1', 'btn:0', ENTRANT)).toBe(true);
   });
@@ -49,6 +52,7 @@ describe('l’avance du parcours en attente', () => {
       trouverEnAttente: async () => ({ id: 'run-evt' }),
       peutAgir: async () => true,
       avancer: async () => false,
+      boutonApresParcours: aucunAncienBouton,
     });
     expect(await avance('t1', '33612345678', 'M1', 'btn:0', ENTRANT)).toBe(false);
   });
@@ -58,8 +62,48 @@ describe('l’avance du parcours en attente', () => {
       trouverEnAttente: async () => ({ id: 'run-evt' }),
       peutAgir: async () => false,
       avancer: async () => true,
+      boutonApresParcours: aucunAncienBouton,
     });
     expect(await avance('t1', '33612345678', 'M1', 'btn:0', ENTRANT)).toBe(true);
+  });
+
+  describe('🔴 l’ancien bouton d’un modèle dont le parcours est fini (MUTAC, 2026-12-17)', () => {
+    function avecBouton(o: { enAttente: boolean; verdict: boolean | void; relance: boolean }) {
+      const relances: string[] = [];
+      const avance = avanceDuParcours({
+        trouverEnAttente: async () => (o.enAttente ? { id: 'run-1' } : null),
+        peutAgir: async () => true,
+        avancer: async () => o.verdict,
+        boutonApresParcours: async (_t, _w, m) => { relances.push(m); return o.relance; },
+      });
+      return { avance, relances };
+    }
+
+    it('aucun parcours n’attendait, l’exécuteur n’a rien décidé : la relance est tentée, et partie, le message est pris', async () => {
+      const b = avecBouton({ enAttente: false, verdict: undefined, relance: true });
+      expect(await b.avance('t1', '33612345678', 'M1', 'btn:0', ENTRANT)).toBe(true);
+      expect(b.relances).toEqual(['M1']);
+    });
+
+    it('la relance n’est pas partie : faux, la remise décide comme avant', async () => {
+      const b = avecBouton({ enAttente: false, verdict: undefined, relance: false });
+      expect(await b.avance('t1', '33612345678', 'M1', 'btn:0', ENTRANT)).toBe(false);
+      expect(b.relances).toEqual(['M1']);
+    });
+
+    it('un parcours attendait le contact : jamais de relance, il garde le clic (décision de Julien)', async () => {
+      const b = avecBouton({ enAttente: true, verdict: undefined, relance: true });
+      await b.avance('t1', '33612345678', 'M1', 'btn:0', ENTRANT);
+      expect(b.relances).toEqual([]);
+    });
+
+    it('l’exécuteur a tranché (un parcours d’événement endormi a pris ou rendu le message) : jamais de relance', async () => {
+      for (const verdict of [true, false]) {
+        const b = avecBouton({ enAttente: false, verdict, relance: true });
+        expect(await b.avance('t1', '33612345678', 'M1', 'btn:0', ENTRANT)).toBe(verdict);
+        expect(b.relances).toEqual([]);
+      }
+    });
   });
 
   it('sans parcours en attente : faux, et le détenteur du fil n’est pas lu', async () => {

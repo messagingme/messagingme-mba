@@ -21,7 +21,7 @@ import { avanceDuParcours, processWorkflowAdvance } from '../src/webhooks/workfl
 import { requalifierLesStandby } from '../src/webhooks/standby-hors-liste';
 import { runControlSweep } from '../src/inbox/control-sweep';
 import { modeEffectif, standbyPourNous } from '../src/repondeur/mode';
-import { aucunRepondeur } from './banc-du-fil';
+import { aucunAncienBouton, aucunRepondeur } from './banc-du-fil';
 import { offresToutOuvert } from './gardes';
 
 /**
@@ -403,6 +403,7 @@ function bout(o: OptionsBanc = {}) {
         trouverEnAttente: (t, w) => mo.runs.findWaitingByWaId(t, w),
         peutAgir: (t, w) => b.fil.peutAgir(t, w),
         avancer: (t, w, id, bp, entrant) => executor.advance(t, w, id, bp, 'whatsapp', entrant),
+        boutonApresParcours: aucunAncienBouton,
       }),
     });
     await processRemiseMbaEntrant(entrants, { remettre: b.fil.remettreSiPersonneNeSuit }, pris, new Set(), dejaVus);

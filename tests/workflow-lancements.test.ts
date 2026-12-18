@@ -149,6 +149,10 @@ const ATTENDU: Record<TypeDeLancement, { reprise: Reprise; publie: boolean; grap
   evenement_hubspot: { reprise: 'reprend_sauf_operateur', publie: true, graphe: 'publie', fenetre: 'gardee' },
   // Intégration WooCommerce, lot 2 : la commande payée ou expédiée. La ligne de Shopify, mot pour mot.
   evenement_woocommerce: { reprise: 'reprend_sauf_operateur', publie: true, graphe: 'publie', fenetre: 'gardee' },
+  // L'ancien bouton d'un modèle dont le parcours est fini (MUTAC, 2026-12-18) : une ligne neuve. Le client clique, comme sur
+  // une publicité : jamais à un conseiller (décision de Julien) ; un client, un clic : ses étiquettes publient ; la version
+  // publiée du jour (décision) ; la fenêtre levée, le clic vient de l'ouvrir.
+  bouton_apres_parcours: { reprise: 'reprend_sauf_operateur', publie: true, graphe: 'publie', fenetre: 'levee' },
 };
 
 /** Les deux types du saut : l'exécuteur les lance lui-même (`sauter`), sans demande à l'entrée de lancement. */
@@ -213,6 +217,9 @@ function demandeDe(type: Exclude<TypeDeLancement, TypeDuSaut>, v: Variante): Dem
           variables: {},
         },
       };
+    case 'bouton_apres_parcours':
+      // Toujours au bloc : la cible de la flèche du bouton cliqué, le clic inscrit comme déjà reçu.
+      return { ...base, type, waId: WA, noeudId: bloc, messageDeclencheur: 'wamid.clic' };
   }
 }
 
@@ -506,6 +513,7 @@ describe('la garde de fenêtre de 24 h', () => {
     evenement_shopify: [],
     evenement_hubspot: [],
     evenement_woocommerce: [],
+    bouton_apres_parcours: [{ workflowId: 'wf-session', auBloc: true }],
   };
   /** La règle du plan, écrite à part de `fenetreLevee` : la comparer à elle-même ne prouverait rien. */
   const levee = (regle: Fenetre, v: Variante): boolean =>
@@ -579,7 +587,8 @@ describe('ce que l’entrée lit, et ce qu’elle transmet', () => {
       else {
         // L'Inbox aussi : un opérateur relance UN contact par un scénario Shopify ou HubSpot (Julien, 2026-11-26). Et la
         // campagne, le même jour : sans commande derrière elle (les variables du parcours y sont refusées à la création).
-        const attendus = type === 'lien_de_test' || type === 'inbox' || type === 'campagne_scenario' ? [...RAYONS].sort()
+        // L'ancien bouton d'un modèle rejoue le scénario qui l'a envoyé, quel que soit son rayon (2026-12-18).
+        const attendus = type === 'lien_de_test' || type === 'inbox' || type === 'campagne_scenario' || type === 'bouton_apres_parcours' ? [...RAYONS].sort()
           : type === 'evenement_shopify' ? ['shopify'] : type === 'evenement_hubspot' || type === 'workflow_hubspot' ? ['hubspot']
             : type === 'evenement_woocommerce' ? ['woocommerce'] : ['general'];
         expect([...r].sort(), type).toEqual(attendus);
@@ -820,6 +829,7 @@ const GELE_EN_BASE: Record<Exclude<TypeDeLancement, TypeDuSaut>, boolean> = {
   automatisme_ordinaire: false, automatisme_chaine: false, automatisme_publicite_ou_widget: false,
   lien_de_test: true, campagne_scenario: true, campagne_bloc: true, workflow_hubspot: true,
   repondeur: false, repondeur_scenario: true, evenement_shopify: true, evenement_hubspot: true, evenement_woocommerce: true,
+  bouton_apres_parcours: true,
 };
 
 describe('le gel au retour en Base (lot 6, B2a)', () => {
@@ -870,6 +880,8 @@ const MARKETING_ATTENDU: Record<TypeDeLancement, PolitiqueDeLancement['marketing
   lien_de_test: 'libre', campagne_scenario: 'accord_fiche_sauf_ouverture', campagne_bloc: 'libre', workflow_hubspot: 'libre',
   repondeur: 'libre', repondeur_scenario: 'libre', aller_a: 'libre', aller_a_masse: 'libre', evenement_shopify: 'accord_fiche',
   evenement_hubspot: 'accord_fiche', evenement_woocommerce: 'accord_fiche',
+  // Le parcours d'origine n'est pas relu : la règle la plus stricte (plan du 2026-12-18).
+  bouton_apres_parcours: 'accord_fiche',
 };
 
 /** La catégorie que Meta rend pour le modèle du scénario : c'est elle que la garde lit, sur le cache de l'envoi. */
@@ -971,6 +983,8 @@ const DEVANT_UN_EVENEMENT_ATTENDU: Record<TypeDeLancement, PolitiqueDeLancement[
   automatisme_ordinaire: 'cede', evenement_shopify: 'cede', evenement_hubspot: 'cede', evenement_woocommerce: 'cede',
   repondeur: 'coexiste', repondeur_scenario: 'coexiste', agent_meta_scenario: 'coexiste', agent_meta_bloc: 'coexiste',
   agent_ia_scenario: 'coexiste', aller_a: 'coexiste', aller_a_masse: 'coexiste',
+  // Appelé seulement sans aucun parcours en cours : un parcours d'événement né entre-temps garde sa place (2026-12-18).
+  bouton_apres_parcours: 'cede',
 };
 
 describe('devant un parcours d’événement : la colonne, type par type (décision 28)', () => {

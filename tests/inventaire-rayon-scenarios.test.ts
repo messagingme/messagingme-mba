@@ -65,6 +65,8 @@ const LIGNES_TOUS_RAYONS: Record<string, Record<string, string>> = {
   'src/worker.ts': {
     'graphe: async (t, id) => (await workflowStore.getById(id, t))?.graph ?? null,':
       'la relecture du graphe d’un parcours en cours (le rangement d’un formulaire)',
+    'graphePublie: async (t, id) => (await workflowStore.getById(id, t))?.graph ?? null,':
+      'l’ancien bouton d’un modèle : le scénario qui a envoyé le message cité, quel que soit son rayon, comme `POLITIQUE_DE_LANCEMENT.bouton_apres_parcours` ; `lancer` relit la ligne et juge le rayon',
   },
   'src/index.ts': {
     'getWorkflowGraph: async (wfId, tenant) => (await workflowStore.getById(wfId, tenant))?.graph ?? null,':

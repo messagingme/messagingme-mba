@@ -678,9 +678,10 @@ export interface EntrantAvance {
  *
  * UNE SEULE DEFINITION, et toutes les gardes d'`advance` la lisent : « est-ce que ca se mesure comme une reponse ? »,
  * « est-ce que ca se transmet a l'agent de Meta ? », « est-ce que ca se remet hors parcours ? » ont la meme reponse
- * pour les deux, et une liste tenue a la main aurait oublie le second signal au premier ajout.
+ * pour les deux, et une liste tenue a la main aurait oublie le second signal au premier ajout. La relance d'un ancien
+ * bouton (`./bouton-apres-parcours.ts`) la lit aussi : un signal n'est jamais un clic du contact.
  */
-function signalDeBloc(entrant: EntrantAvance): BlocDuMessage | undefined {
+export function signalDeBloc(entrant: EntrantAvance): BlocDuMessage | undefined {
   return entrant.livraison?.bloc ?? entrant.clicLien?.bloc;
 }
 
