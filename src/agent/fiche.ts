@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { CODE_SORTIE_RE, LONGUEUR_CODE_SORTIE, MAX_SORTIES } from '../../web/lib/partage/sorties-agent';
+import { CODE_SORTIE_RE, estCodeSortieReservee, LONGUEUR_CODE_SORTIE, MAX_SORTIES } from '../../web/lib/partage/sorties-agent';
 import { asArray, asRecord } from '../webhooks/json';
 import type { SortieAgent } from './agent-store';
 
 /** La règle du code d'une règle d'arrêt est partagée avec la console, qui l'applique sous les yeux du client. */
-export { CODE_SORTIE_RE, MAX_SORTIES, normaliserCodeSortie } from '../../web/lib/partage/sorties-agent';
+export { CODE_SORTIE_RE, estCodeSortieReservee, MAX_SORTIES, normaliserCodeSortie } from '../../web/lib/partage/sorties-agent';
 
 /**
  * La fiche d'un agent : tout ce que le client décrit de son agent, et rien d'autre.
@@ -34,7 +34,7 @@ export const BORNES_FICHE = {
  * recopiée en base, sinon l'agent rendrait un code que le graphe ne sait pas router.
  */
 export const sortieAgentSchema = z.object({
-  code: z.string().regex(CODE_SORTIE_RE),
+  code: z.string().regex(CODE_SORTIE_RE).refine((code) => !estCodeSortieReservee(code), 'code réservé à une sortie automatique'),
   label: z.string().trim().min(1).max(BORNES_FICHE.label),
   /**
    * « Elle passe à un humain » (`SortieAgent.humain`). Absente d'une écriture qui remplace la liste (l'assistant de
@@ -110,7 +110,7 @@ export function sortiesDeLaFiche(fiche: unknown): SortieAgent[] {
   for (const brut of asArray(asRecord(fiche).sorties)) {
     const o = asRecord(brut);
     const code = typeof o.code === 'string' ? o.code.trim().toLowerCase() : '';
-    if (!CODE_SORTIE_RE.test(code) || vus.has(code)) continue;
+    if (!CODE_SORTIE_RE.test(code) || estCodeSortieReservee(code) || vus.has(code)) continue;
     vus.add(code);
     out.push({
       code, label: typeof o.label === 'string' && o.label.trim() !== '' ? o.label.trim() : code,

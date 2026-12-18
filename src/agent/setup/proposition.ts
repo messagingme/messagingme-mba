@@ -10,7 +10,7 @@ const LIBELLES_TRANSFERT: Record<ModeTransfert, string> = {
   never: 'Jamais en direct',
 };
 import {
-  BORNES_FICHE, CODE_SORTIE_RE, fichePatchSchema, MAX_SORTIES, normaliserCodeSortie,
+  BORNES_FICHE, CODE_SORTIE_RE, estCodeSortieReservee, fichePatchSchema, MAX_SORTIES, normaliserCodeSortie,
   type FicheAgentContenu,
 } from '../fiche';
 import { OUTILS_MAISON, exigeUneCible } from '../outils-maison';
@@ -279,7 +279,7 @@ export function assainirProposition(brut: unknown): unknown {
       delete s.humain;
       if (typeof s.code === 'string') s.code = normaliserCodeSortie(s.code);
       couper(s, 'label', BORNES_FICHE.label);
-      if (typeof s.code !== 'string' || !CODE_SORTIE_RE.test(s.code) || s.label === '') return null;
+      if (typeof s.code !== 'string' || !CODE_SORTIE_RE.test(s.code) || estCodeSortieReservee(s.code) || s.label === '') return null;
       if (vus.has(s.code)) return null;
       vus.add(s.code);
       return s;

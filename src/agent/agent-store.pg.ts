@@ -273,8 +273,11 @@ interface LigneComplete {
 
 function versComplet(r: LigneComplete): AgentComplet {
   // Fiche jsonb : une ligne ancienne ou mal formée ne doit pas rendre l'écran inéditable. `safeParse` avec
-  // repli sur une fiche vide.
-  const parse = ficheAgentSchema.safeParse(r.fiche ?? {});
+  // repli sur une fiche vide. Une ancienne règle au code désormais réservé est retirée sans perdre les autres champs.
+  const fiche = r.fiche !== null && typeof r.fiche === 'object' && !Array.isArray(r.fiche)
+    ? { ...r.fiche, sorties: sortiesDeLaFiche(r.fiche) }
+    : r.fiche;
+  const parse = ficheAgentSchema.safeParse(fiche ?? {});
   return {
     id: r.id,
     label: r.label,
