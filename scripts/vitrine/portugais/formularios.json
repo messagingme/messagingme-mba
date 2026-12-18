@@ -7,5 +7,8 @@
  {"contexte": "<label for=\"lb-fonction\">Fonction</label>", "pt": "<label for=\"lb-fonction\">Cargo</label>"},
  {"contexte": "/img/partage/developpeurs.jpg", "pt": "/img/partage/developers-en.jpg"},
  {"contexte": "data-progression=\"Question {n} sur 8 au plus\" data-max=\"8\" data-fin=\"Votre chemin\"", "pt": "data-progression=\"Pergunta {n} de 8, no máximo\" data-max=\"8\" data-fin=\"Seu caminho\""},
- {"contexte": "data-progression=\"Question {n} sur 6 au plus\" data-max=\"6\" data-fin=\"Votre chemin\"", "pt": "data-progression=\"Pergunta {n} de 6, no máximo\" data-max=\"6\" data-fin=\"Seu caminho\""}
+ {"contexte": "data-progression=\"Question {n} sur 6 au plus\" data-max=\"6\" data-fin=\"Votre chemin\"", "pt": "data-progression=\"Pergunta {n} de 6, no máximo\" data-max=\"6\" data-fin=\"Seu caminho\""},
+ {"contexte": "</svg>Campagnes et scénarios</span> Vos campagnes ouvrent des conversations. Vos scénarios y répondent.</h1>", "pt": "</svg>Disparo em massa e automação</span> Suas campanhas abrem conversas. Seus cenários respondem.</h1>"},
+ {"contexte": "</svg>Inbox partagée</span> Une seule Inbox pour toute votre équipe.</h1>", "pt": "</svg>Multiatendimento WhatsApp</span> Uma só Inbox para toda a sua equipe.</h1>"},
+ {"contexte": "</svg>Intégrations</span> Messaging Me se branche aux outils que vous utilisez déjà.</h1>", "pt": "</svg>CRM e integrações</span> A Messaging Me se conecta às ferramentas que você já usa.</h1>"}
 ]
