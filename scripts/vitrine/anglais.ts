@@ -77,6 +77,7 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/guides/': '/en/guides/',
   '/comparatif-rcs-sms-whatsapp/': '/en/rcs-sms-whatsapp-comparison/',
   '/opt-in-whatsapp/': '/en/whatsapp-opt-in/',
+  '/facturation-messages-whatsapp/': '/en/whatsapp-message-pricing/',
   '/coexistence-whatsapp/': '/en/whatsapp-coexistence/',
   // Le guide MCP WhatsApp (2026-12-15, recherche de mots-clés OpenSEO : « mcp whatsapp »).
   '/mcp-whatsapp/': '/en/whatsapp-mcp/',

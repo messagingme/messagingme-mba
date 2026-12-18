@@ -67,6 +67,7 @@ export const JUMELLES_PT: Readonly<Record<string, string>> = {
   '/guides/': '/pt/guias/',
   '/comparatif-rcs-sms-whatsapp/': '/pt/comparativo-rcs-sms-whatsapp/',
   '/opt-in-whatsapp/': '/pt/opt-in-whatsapp/',
+  '/facturation-messages-whatsapp/': '/pt/nova-cobranca-whatsapp/',
   '/outils/': '/pt/ferramentas/',
   '/outils/widget-whatsapp/': '/pt/ferramentas/widget-whatsapp/',
   '/outils/simulateur-couts-whatsapp/': '/pt/ferramentas/calculadora-de-custos-whatsapp/',

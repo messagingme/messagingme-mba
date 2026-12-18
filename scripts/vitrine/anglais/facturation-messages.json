@@ -1,0 +1,178 @@
+[
+  {
+    "fr": "WhatsApp facture les réponses : ce qui change en 2026",
+    "en": "WhatsApp now charges for replies: what changes in 2026"
+  },
+  {
+    "fr": "Depuis octobre 2026, Meta facture les réponses WhatsApp au-delà de 1 000 par mois et par numéro. Ce qui change, ce qui reste offert, et comment payer moins.",
+    "en": "Since October 2026, Meta charges WhatsApp replies beyond 1,000 a month per number. What changes, what stays free, and how to pay less."
+  },
+  {
+    "fr": "Facturation WhatsApp",
+    "en": "WhatsApp pricing"
+  },
+  {
+    "fr": "WhatsApp facture désormais les réponses&nbsp;: ce qui change.",
+    "en": "WhatsApp now charges for replies: what changes."
+  },
+  {
+    "fr": "Depuis le 1er&nbsp;octobre&nbsp;2026, une réponse envoyée par l’API WhatsApp dans la fenêtre de 24&nbsp;heures n’est plus toujours gratuite. Ce que Meta facture, ce qui reste offert, et comment garder la facture sous contrôle.",
+    "en": "Since 1&nbsp;October&nbsp;2026, a reply sent through the WhatsApp API within the 24-hour window is no longer always free. What Meta charges, what stays free, and how to keep the bill under control."
+  },
+  {
+    "fr": "Mis à jour le 18&nbsp;décembre&nbsp;2026",
+    "en": "Updated on 18&nbsp;December&nbsp;2026"
+  },
+  {
+    "fr": "Ce qui a changé le 1er&nbsp;octobre&nbsp;2026",
+    "en": "What changed on 1&nbsp;October&nbsp;2026"
+  },
+  {
+    "fr": "Jusqu’au 30&nbsp;septembre&nbsp;2026, répondre à un client qui vous avait écrit était gratuit pendant 24&nbsp;heures. Depuis le 1er&nbsp;octobre, Meta facture aussi ces réponses, qu’il appelle messages de service, au-delà d’une franchise mensuelle.",
+    "en": "Until 30&nbsp;September&nbsp;2026, replying to a customer who had written to you was free for 24&nbsp;hours. Since 1&nbsp;October, Meta also charges for these replies, which it calls service messages, beyond a monthly free allowance."
+  },
+  {
+    "fr": "Les modèles, ces messages approuvés par Meta qui vous permettent d’écrire en premier, restent facturés à chaque message livré, selon leur catégorie&nbsp;: marketing, utilitaire ou authentification.",
+    "en": "Templates, the Meta-approved messages that let you write first, are still charged for each message delivered, according to their category: marketing, utility or authentication."
+  },
+  {
+    "fr": "Le contexte de cette réforme est dans ",
+    "en": "The background to this change is in "
+  },
+  {
+    "fr": "notre article du 3&nbsp;septembre&nbsp;2026",
+    "en": "our article of 3&nbsp;September&nbsp;2026 (in French)"
+  },
+  {
+    "fr": "Ce qui reste offert",
+    "en": "What stays free"
+  },
+  {
+    "fr": "Les 1&nbsp;000 premières réponses de chaque mois",
+    "en": "The first 1,000 replies each month"
+  },
+  {
+    "fr": ", pour chaque numéro. Ce qui n’est pas utilisé ne se reporte pas.",
+    "en": ", for each number. What you do not use does not carry over."
+  },
+  {
+    "fr": "Les conversations ouvertes par une publicité",
+    "en": "Conversations opened from a"
+  },
+  {
+    "fr": "&nbsp;: les messages sont offerts pendant 72&nbsp;heures.",
+    "en": " ad: messages are free for 72&nbsp;hours."
+  },
+  {
+    "fr": "L’application WhatsApp Business",
+    "en": "The WhatsApp Business app"
+  },
+  {
+    "fr": "&nbsp;: seule l’API est concernée.",
+    "en": ": only the API is affected."
+  },
+  {
+    "fr": "Les administrations et les associations",
+    "en": "Government bodies and non-profits"
+  },
+  {
+    "fr": "que Meta a reconnues&nbsp;: leurs réponses restent gratuites jusqu’au 31&nbsp;décembre&nbsp;2027.",
+    "en": " recognised by Meta: their replies stay free until 31&nbsp;December&nbsp;2027."
+  },
+  {
+    "fr": "Combien coûte une réponse",
+    "en": "How much a reply costs"
+  },
+  {
+    "fr": "Au-delà de la franchise, chaque réponse livrée est facturée selon la grille de Meta et le pays de la personne. En France, une réponse coûte le prix d’un modèle utilitaire, 0,0248&nbsp;€.",
+    "en": "Beyond the allowance, each reply delivered is charged according to Meta’s rate card and the person’s country. In France, a reply costs the price of a utility template, €0.0248."
+  },
+  {
+    "fr": "Meta facture un message à sa livraison&nbsp;: un message qui échoue ne coûte rien. Ses grilles changent au début d’un trimestre, avec un mois de préavis.",
+    "en": "Meta charges a message when it is delivered: a message that fails costs nothing. Its rate cards change at the start of a quarter, with a month’s notice."
+  },
+  {
+    "fr": "Comment payer moins",
+    "en": "How to pay less"
+  },
+  {
+    "fr": "Répondre en un message plutôt qu’en trois&nbsp;: chaque message livré compte.",
+    "en": "Reply in one message rather than three: every message delivered counts."
+  },
+  {
+    "fr": "Laisser l’agent IA régler les questions simples en une réponse, et passer la main à votre équipe pour le reste.",
+    "en": "Let the AI agent settle simple questions in one reply, and hand over to your team for the rest."
+  },
+  {
+    "fr": "Faire venir vos prospects par une publicité Click-to-WhatsApp, pour profiter des 72&nbsp;heures offertes.",
+    "en": "Bring in your prospects with a Click-to-WhatsApp ad, to use the 72 free hours."
+  },
+  {
+    "fr": "Fixer un",
+    "en": "Set a"
+  },
+  {
+    "fr": "budget mensuel des messages",
+    "en": "monthly message budget"
+  },
+  {
+    "fr": ", pour ne jamais dépasser ce que vous avez prévu.",
+    "en": ", so you never spend more than you planned."
+  },
+  {
+    "fr": "Le coût de chaque message, franchise déduite, s’affiche dans la console.",
+    "en": "The cost of each message, net of the allowance, shows in the console."
+  },
+  {
+    "fr": "Un budget mensuel empêche de partir tout message facturé qui le dépasserait.",
+    "en": "A monthly budget stops any charged message that would exceed it from being sent."
+  },
+  {
+    "fr": "Le simulateur de coûts calcule ce que Meta vous facturera, pays par pays.",
+    "en": "The cost calculator works out what Meta will charge you, country by country."
+  },
+  {
+    "fr": "Simuler mes coûts",
+    "en": "Estimate my costs"
+  },
+  {
+    "fr": "Le budget des messages",
+    "en": "The message budget"
+  },
+  {
+    "fr": "Les réponses WhatsApp sont-elles payantes ?",
+    "en": "Are WhatsApp replies charged?"
+  },
+  {
+    "fr": "Oui, depuis le 1er octobre 2026, au-delà de 1 000 réponses par mois et par numéro. En dessous de ce seuil, elles restent gratuites.",
+    "en": "Yes, since 1 October 2026, beyond 1,000 replies a month per number. Below that threshold, they stay free."
+  },
+  {
+    "fr": "L’application WhatsApp Business est-elle concernée ?",
+    "en": "Is the WhatsApp Business app affected?"
+  },
+  {
+    "fr": "Non. Seule l’API WhatsApp Business est facturée par Meta ; l’application reste gratuite.",
+    "en": "No. Meta only charges the WhatsApp Business API; the app stays free."
+  },
+  {
+    "fr": "Un message qui n’arrive pas est-il facturé ?",
+    "en": "Is a message that is not delivered charged?"
+  },
+  {
+    "fr": "Non. Meta facture un message à sa livraison : un message qui échoue ne coûte rien.",
+    "en": "No. Meta charges a message when it is delivered: a message that fails costs nothing."
+  },
+  {
+    "fr": "Comment payer moins ?",
+    "en": "How can I pay less?"
+  },
+  {
+    "fr": "Répondez en moins de messages, profitez des 72 heures offertes après une publicité Click-to-WhatsApp, et fixez un budget mensuel des messages.",
+    "en": "Reply in fewer messages, use the 72 free hours after a Click-to-WhatsApp ad, and set a monthly message budget."
+  },
+  {
+    "fr": "Ce que Meta facture depuis octobre 2026, ce qui reste offert, et comment payer moins.",
+    "en": "What Meta charges since October 2026, what stays free, and how to pay less."
+  }
+]
