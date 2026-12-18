@@ -118,7 +118,7 @@ plugin 0.3.140) ; sa mesure n'est pas faite, Julien ne voulant plus de mesures a
 questions de Julien au CSM de la console (`docs/prive/ESSAIS-REELS.md`, essai 393 ; le 394 pour la cartographie).
 Le lot 3 (l'offre annoncée dans `tools/list`, `c09bc51c7`, plugin 0.3.141) et le lot 4 (la campagne de bout en
 bout et le parcours de conversation, deux besoins neufs servis par les deux CSM, `2f1f6ee1e`, plugin 0.3.143) sont en
-production depuis le 2026-12-18. Essai réel 395 (Julien, une campagne avec un parcours dans la console). Le lot 5 du CSM
+production depuis le 2026-12-18. Essai réel 401 (Julien, une campagne avec un parcours dans la console). Le lot 5 du CSM
 virtuel (la voix) est GELÉ (Julien, 2026-12-18). Reste de la parité : la cartographie des autres familles d'écritures
 (agent de Meta, intégrations, compte et offre, Inbox), les jaunes au backlog.
 

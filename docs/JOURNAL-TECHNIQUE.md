@@ -27,7 +27,7 @@ branché, et une sous-recette pour les scénarios conversationnels (une étiquet
 - **Les deux besoins passent à l'état « relu »** sur la parole de Julien du 2026-12-18 (« Oui, publie-les »).
 - **Déploiement** `50371748501` (sans migration), santé 200, workers sur `2f1f6ee1e`, `aide:charger` (426 lignes, aucune
   retirée) ; plugin 0.3.143 publié et relu fichier par fichier. Relu par sonde : neuf besoins servis, la consigne de la
-  console nomme les deux neufs. Essai réel 395 (Julien, dans la console) à faire.
+  console nomme les deux neufs. Essai réel 401 (Julien, dans la console) à faire.
 
 ## 2026-12-18 : chaque outil fermé dit l'offre qui l'ouvre, et le plugin nomme le Solo (parité des deux CSM, lot 3, `c09bc51c7`)
 
