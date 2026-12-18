@@ -9000,6 +9000,15 @@ espaces s'écrivent une fois, dans `web/lib/partage/activation.ts`, que le serve
   tranchés (convertis sur convertis et perdus).
 - Nos espaces (`notre`) : jugé en base, un membre actif à l'adresse `DOMAINE_INTERNE` ; les adresses ne sortent pas du
   serveur. Aucun drapeau ne distingue en base les autres espaces d'essai.
+- **Le fil d'un espace** (plan `docs/superpowers/plans/2026-12-18-fil-d-un-espace-ops.md`) : `GET
+  /ops/activation/:code/fil`, même module, même garde, même transaction bornée. L'espace par son code public ou son
+  identifiant (deux paramètres de types distincts), puis, fusionnés du plus récent au plus ancien par `fusionnerFil` :
+  sa création, ses `LIMITE_FIL_ACTIONS` dernières lignes de `audit_log` (jamais `actor_email`) et ses
+  `LIMITE_FIL_EMAILS` derniers e-mails du produit, chacun à son envoi avec son état, plus une ligne à l'heure de chaque
+  ouverture, clic, rebond ou plainte. L'écran (`web/components/OpsFilEspace.tsx`) s'ouvre par un clic sur le code d'une
+  ligne ou par le champ « Fil d'un espace ». ⚠️ Une ouverture est un indice (Apple Mail la compte à la réception,
+  d'autres messageries bloquent l'image), un clic la preuve ; et Resend ne compte l'une et l'autre que si leur suivi est
+  allumé sur le domaine d'envoi : sans lui, `ouvert_le` et `clique_le` restent nuls pour tout le monde.
 Tenu par `tests/ops-activation.test.ts`, `tests/integration/ops-activation.integration.test.ts` et
 `web/e2e/ops-activation.spec.ts`.
 

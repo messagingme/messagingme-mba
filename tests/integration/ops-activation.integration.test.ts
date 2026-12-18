@@ -165,4 +165,41 @@ describe.skipIf(!url)('l’activation des espaces (lot 0 du CSM virtuel)', () =>
     expect(await lire(ancien, 90)).toBeUndefined();
     expect(await lire(ancien, 365)).toBeDefined();
   });
+
+  it('🔴 le fil : l’espace par son code, ses actions et ses e-mails à leur heure, sans l’adresse du membre', async () => {
+    const t = await espace('itest-fil');
+    const code = `it${randomUUID().slice(0, 4)}`;
+    await pool.query(`update tenants set public_code = $2, created_at = $3 where id = $1`, [t, code, D(1)]);
+    const identite = (await pool.query<{ id: string }>(
+      `insert into identities (email) values ($1) returning id`, [`itest-fil-${randomUUID()}@exemple.test`],
+    )).rows[0]!.id;
+    try {
+      await pool.query(
+        `insert into audit_log (tenant_id, at, actor_email, action, target_kind, target_id, detail, canal)
+         values ($1, $2, 'secret@exemple.test', 'numero.contact_perdu', 'tenant', $1::text, '{"via":"console"}'::jsonb, 'console')`,
+        [t, D(2)],
+      );
+      await pool.query(
+        `insert into emails_produit_envois (tenant_id, cle, identity_id, occasion, statut, cree_le, envoye_le, livre_le, ouvert_le, clique_le)
+         values ($1, 'bienvenue', $2, 'bienvenue', 'envoye', $3, $3, $4, $5, $6)`,
+        [t, identite, D(3), D(3, 11), D(4), D(4, 11)],
+      );
+      const vue = await new PgActivationStore(pool).fil(code.toUpperCase());
+      expect(vue).toMatchObject({ code, nom: 'itest-fil', origine: 'console', tronque: false });
+      expect(vue!.evenements.map((e) => [e.genre, e.quoi, e.le])).toEqual([
+        ['email_clique', 'bienvenue', D(4, 11).toISOString()],
+        ['email_ouvert', 'bienvenue', D(4).toISOString()],
+        ['email', 'bienvenue', D(3).toISOString()],
+        ['action', 'numero.contact_perdu', D(2).toISOString()],
+        ['espace', 'espace.cree', D(1).toISOString()],
+      ]);
+      expect(vue!.evenements[3]).toMatchObject({ canal: 'console', detail: { via: 'console' } });
+      expect(JSON.stringify(vue)).not.toContain('@exemple.test');
+      // Par son identifiant aussi ; un code que personne ne porte : rien.
+      expect((await new PgActivationStore(pool).fil(t))?.code).toBe(code);
+      expect(await new PgActivationStore(pool).fil('zz9zz9')).toBeNull();
+    } finally {
+      await pool.query('delete from identities where id = $1', [identite]);
+    }
+  });
 });

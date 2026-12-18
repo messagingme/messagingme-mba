@@ -7,8 +7,11 @@ import { useT, useLocale } from '@/lib/i18n';
 import type { Locale } from '@/lib/locale';
 import { Squelette } from '@/components/Squelette';
 import { MbaNotice } from '@/components/MbaNotice';
+import { Bouton } from '@/components/Bouton';
+import { OpsFilEspace } from '@/components/OpsFilEspace';
+import { inputClsAuto } from '@/lib/ui';
 import {
-  COHORTE_PAR_DEFAUT, COHORTES_JOURS, DOMAINE_INTERNE, ETAPES_ACTIVATION, LIMITE_ESPACES_ACTIVATION, bilanDesEssais, entonnoir,
+  CODE_FIL_RE, COHORTE_PAR_DEFAUT, COHORTES_JOURS, DOMAINE_INTERNE, ETAPES_ACTIVATION, LIMITE_ESPACES_ACTIVATION, bilanDesEssais, entonnoir,
   joursEntre, type CohorteJours, type EtatEssai, type LigneActivation, type VueActivation,
 } from '@/lib/partage/activation';
 
@@ -26,6 +29,9 @@ export function OpsActivation({ jeton, onPerdue }: { jeton: string; onPerdue: ()
   const [erreur, setErreur] = useState<string | null>(null);
   const [masquerLesNotres, setMasquerLesNotres] = useState(true);
   const [essaisSeulement, setEssaisSeulement] = useState(false);
+  /** Le fil ouvert (plan 2026-12-18) : par le champ ou par un clic sur le code d'une ligne. */
+  const [filCode, setFilCode] = useState<string | null>(null);
+  const [saisie, setSaisie] = useState('');
 
   useEffect(() => {
     let vivant = true;
@@ -71,6 +77,27 @@ export function OpsActivation({ jeton, onPerdue }: { jeton: string; onPerdue: ()
           {t('Seulement ceux qui ont pris la formule Pro', 'Only those who took Pro')}
         </label>
       </div>
+
+      <form
+        className="flex flex-wrap items-center gap-2 text-sm text-ink-700"
+        onSubmit={(e) => { e.preventDefault(); const c = saisie.trim(); if (CODE_FIL_RE.test(c)) setFilCode(c.toLowerCase()); }}
+      >
+        <label className="flex items-center gap-2">
+          {t('Fil d’un espace', 'Workspace thread')}
+          <input
+            className={inputClsAuto}
+            value={saisie}
+            onChange={(e) => setSaisie(e.target.value)}
+            placeholder={t('code, ex. skhk0c', 'code, e.g. skhk0c')}
+            data-testid="ops-fil-code"
+          />
+        </label>
+        <Bouton type="submit" variante="secondaire" taille="petite" disabled={!CODE_FIL_RE.test(saisie.trim())} data-testid="ops-fil-ouvrir">
+          {t('Voir le fil', 'Show thread')}
+        </Bouton>
+      </form>
+
+      {filCode && <OpsFilEspace key={filCode} jeton={jeton} code={filCode} onPerdue={onPerdue} onFermer={() => setFilCode(null)} />}
 
       {erreur && <MbaNotice kind="error" testid="ops-activation-erreur">{erreur}</MbaNotice>}
       {!erreur && !vue && <Squelette forme="carte" />}
@@ -156,7 +183,7 @@ export function OpsActivation({ jeton, onPerdue }: { jeton: string; onPerdue: ()
                     {t('Aucun espace dans cette fenêtre.', 'No workspace in this window.')}
                   </td></tr>
                 )}
-                {affiches.map((l) => <Ligne key={l.id} l={l} genereLe={vue.genereLe} />)}
+                {affiches.map((l) => <Ligne key={l.id} l={l} genereLe={vue.genereLe} onFil={setFilCode} />)}
               </tbody>
             </table>
           </div>
@@ -166,14 +193,17 @@ export function OpsActivation({ jeton, onPerdue }: { jeton: string; onPerdue: ()
   );
 }
 
-function Ligne({ l, genereLe }: { l: LigneActivation; genereLe: string }) {
+function Ligne({ l, genereLe, onFil }: { l: LigneActivation; genereLe: string; onFil: (code: string) => void }) {
   const t = useT();
   const { locale } = useLocale();
   return (
     <tr data-testid={`ops-activation-ligne-${l.id}`}>
       <td className="px-4 py-3">
         <div className="font-medium text-ink-900">{l.nom}</div>
-        <div className="text-xs text-ink-500">{l.code} · {nomOffre(l.offre, t)}{l.numeroStatut ? ` · ${l.numeroStatut}` : ''}</div>
+        <div className="text-xs text-ink-500">
+          <button type="button" className="text-brand-600 underline-offset-2 hover:underline" onClick={() => onFil(l.code)}
+            title={t('Voir le fil de cet espace', 'Show this workspace’s thread')} data-testid="ops-activation-fil">{l.code}</button>
+          {' · '}{nomOffre(l.offre, t)}{l.numeroStatut ? ` · ${l.numeroStatut}` : ''}</div>
       </td>
       <td className="px-3 py-3 text-xs text-ink-700">
         <div>{date(l.creeLe, locale)}</div>

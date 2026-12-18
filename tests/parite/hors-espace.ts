@@ -221,6 +221,8 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'POST /ops/numeros-fournis/:id/sortir': OPS,
   // L'activation des espaces (lot 0 du CSM virtuel), en lecture seule.
   'GET /ops/activation': OPS,
+  // Le fil d'un espace (plan 2026-12-18) : ses actions et ses e-mails, en lecture seule.
+  'GET /ops/activation/:code/fil': OPS,
   // L'onglet « Connexions » (le parcours disséqué) : la liste des parcours et la frise d'un espace.
   'GET /ops/parcours-connexion': OPS,
   'GET /ops/parcours-connexion/:tenantId': OPS,

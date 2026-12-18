@@ -28,6 +28,19 @@ const NOTRE = {
   essai: { etat: 'converti', finLe: '2026-11-15T09:00:00.000Z' },
   etapes: { ...VIDE, numero: '2026-11-01T10:00:00.000Z', agent: '2026-11-02T10:00:00.000Z' },
 };
+const FIL = {
+  code: 'BOUL', nom: 'Boulangerie Martin', creeLe: '2026-11-20T09:00:00.000Z', origine: 'client_mcp', genereLe: GENERE,
+  tronque: false,
+  evenements: [
+    { le: '2026-11-20T10:05:00.000Z', genre: 'email_ouvert', quoi: 'bienvenue', cible: null, canal: null, detail: { occasion: 'bienvenue' }, email: null },
+    { le: '2026-11-20T09:58:00.000Z', genre: 'action', quoi: 'numero.contact_perdu', cible: 'tenant:t-boulangerie', canal: 'console', detail: { via: 'console' }, email: null },
+    {
+      le: '2026-11-20T09:56:00.000Z', genre: 'email', quoi: 'bienvenue', cible: null, canal: null, detail: { occasion: 'bienvenue' },
+      email: { statut: 'envoye', livreLe: '2026-11-20T09:56:05.000Z', ouvertLe: '2026-11-20T10:05:00.000Z', cliqueLe: null, rebondLe: null, plainteLe: null },
+    },
+    { le: '2026-11-20T09:00:00.000Z', genre: 'espace', quoi: 'espace.cree', cible: null, canal: null, detail: null, email: null },
+  ],
+};
 const vue = (jours: number) => ({ jours, genereLe: GENERE, tronquee: false, espaces: [CLIENT, PERDU, NOTRE] });
 
 async function ouvrir(page: import('@playwright/test').Page, o: { status?: number; body?: unknown } = {}) {
@@ -36,6 +49,8 @@ async function ouvrir(page: import('@playwright/test').Page, o: { status?: numbe
   await page.route('**/api/backend/**', async (route) => {
     const url = new URL(route.request().url());
     const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+    if (url.pathname.endsWith('/ops/activation/BOUL/fil')) return json(FIL);
+    if (url.pathname.endsWith('/fil')) return json({ error: 'aucun espace ne porte ce code' }, 404);
     if (url.pathname.endsWith('/ops/activation')) {
       const jours = url.searchParams.get('jours') ?? '';
       fenetres.push(jours);
@@ -88,5 +103,25 @@ test.describe('Ops : l’onglet Activation', () => {
   test('une API plus ancienne (404) : « pas encore disponible », pas une erreur brute', async ({ page }) => {
     await ouvrir(page, { status: 404, body: { message: 'Route GET:/ops/activation not found' } });
     await expect(page.getByTestId('ops-activation-erreur')).toContainText(/pas encore disponible/);
+  });
+
+  test('🔴 le fil d’un espace : un clic sur son code montre ses actions et ses e-mails, ouverture comprise', async ({ page }) => {
+    await ouvrir(page);
+    await page.getByTestId('ops-activation-ligne-t-boulangerie').getByTestId('ops-activation-fil').click();
+    const fil = page.getByTestId('ops-fil');
+    await expect(fil).toContainText('Boulangerie Martin · BOUL');
+    await expect(fil.getByTestId('ops-fil-email_ouvert')).toContainText('A ouvert l’e-mail « bienvenue »');
+    await expect(fil.getByTestId('ops-fil-action')).toContainText('numero.contact_perdu');
+    await expect(fil.getByTestId('ops-fil-etat-email')).toContainText('ouvert');
+    await expect(fil.getByTestId('ops-fil-etat-email')).toContainText('cliqué ·');
+    await fil.getByTestId('ops-fil-fermer').click();
+    await expect(page.getByTestId('ops-fil')).toHaveCount(0);
+  });
+
+  test('le fil par son code saisi ; un code que personne ne porte : l’écran le dit', async ({ page }) => {
+    await ouvrir(page);
+    await page.getByTestId('ops-fil-code').fill('zz9zz9');
+    await page.getByTestId('ops-fil-ouvrir').click();
+    await expect(page.getByTestId('ops-fil-erreur')).toContainText('Aucun espace ne porte le code « zz9zz9 »');
   });
 });

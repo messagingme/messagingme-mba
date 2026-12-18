@@ -2,8 +2,9 @@ import type { Pool } from 'pg';
 import { enTransaction } from '../db/transaction';
 import { codeDEspace } from '../ids/code';
 import {
-  DOMAINE_INTERNE, LIMITE_ESPACES_ACTIVATION, etatDeLEssai,
-  type AbonnementLu, type CohorteJours, type LigneActivation, type OffreDeLEspace, type VueActivation,
+  DOMAINE_INTERNE, LIMITE_ESPACES_ACTIVATION, LIMITE_FIL_ACTIONS, LIMITE_FIL_EMAILS, etatDeLEssai,
+  type AbonnementLu, type CohorteJours, type EvenementFil, type LigneActivation, type OffreDeLEspace, type VueActivation,
+  type VueFil,
 } from '../../web/lib/partage/activation';
 
 /**
@@ -127,4 +128,105 @@ export class PgActivationStore {
     }));
     return { jours, genereLe: maintenant.toISOString(), tronquee, espaces };
   }
+
+  /**
+   * LE FIL D'UN ESPACE (plan `docs/superpowers/plans/2026-12-18-fil-d-un-espace-ops.md`) : l'espace par son code public ou
+   * son identifiant, puis ses dernières actions et ses derniers e-mails du produit, fusionnés par `fusionnerFil`. Même
+   * transaction en lecture seule et même délai que `lire`. `null` : aucun espace ne porte ce code. Jamais l'adresse d'un
+   * membre (`actor_email` n'est pas lu).
+   */
+  async fil(code: string, o: { maintenant?: Date } = {}): Promise<VueFil | null> {
+    const maintenant = o.maintenant ?? new Date();
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(code) ? code : null;
+    return enTransaction(this.pool, async (client) => {
+      await client.query('set transaction read only');
+      await client.query(`set local statement_timeout = '20s'`);
+      // Deux paramètres de types distincts : un seul `$1` lu en texte ET en uuid rendrait 42P08.
+      const espace = (await client.query<{ id: string; name: string; public_code: string | null; origine: string | null; created_at: Date }>(
+        `select id, name, public_code, origine, created_at from tenants
+          where public_code = lower($1::text) or id = $2::uuid
+          limit 1`,
+        [code, uuid],
+      )).rows[0];
+      if (!espace) return null;
+      const actions = (await client.query<LigneAction>(
+        `select at, action, target_kind, target_id, canal, detail from audit_log
+          where tenant_id = $1 order by at desc limit $2`,
+        [espace.id, LIMITE_FIL_ACTIONS + 1],
+      )).rows;
+      const emails = (await client.query<LigneEmail>(
+        `select cle, occasion, statut, cree_le, envoye_le, livre_le, ouvert_le, clique_le, rebond_le, plainte_le
+           from emails_produit_envois where tenant_id = $1 order by cree_le desc limit $2`,
+        [espace.id, LIMITE_FIL_EMAILS + 1],
+      )).rows;
+      return {
+        code: codeDEspace(espace.id, espace.public_code),
+        nom: espace.name,
+        creeLe: espace.created_at.toISOString(),
+        origine: espace.origine,
+        genereLe: maintenant.toISOString(),
+        tronque: actions.length > LIMITE_FIL_ACTIONS || emails.length > LIMITE_FIL_EMAILS,
+        evenements: fusionnerFil(espace.created_at, actions.slice(0, LIMITE_FIL_ACTIONS), emails.slice(0, LIMITE_FIL_EMAILS)),
+      };
+    });
+  }
+}
+
+export interface LigneAction {
+  at: Date;
+  action: string;
+  target_kind: string;
+  target_id: string;
+  canal: string | null;
+  detail: Record<string, unknown> | null;
+}
+
+export interface LigneEmail {
+  cle: string;
+  occasion: string;
+  statut: string;
+  cree_le: Date;
+  envoye_le: Date | null;
+  livre_le: Date | null;
+  ouvert_le: Date | null;
+  clique_le: Date | null;
+  rebond_le: Date | null;
+  plainte_le: Date | null;
+}
+
+/**
+ * La fusion du fil, du plus récent au plus ancien : la création de l'espace, chaque action, chaque e-mail à son envoi
+ * (ou à sa réservation s'il n'est pas parti) avec son état, puis une ligne à part pour chaque ouverture, clic, rebond ou
+ * plainte qui a une date : c'est à cette heure-là que la personne a agi.
+ */
+export function fusionnerFil(creeLe: Date, actions: readonly LigneAction[], emails: readonly LigneEmail[]): EvenementFil[] {
+  const ev: EvenementFil[] = [
+    { le: creeLe.toISOString(), genre: 'espace', quoi: 'espace.cree', cible: null, canal: null, detail: null, email: null },
+  ];
+  for (const a of actions) {
+    ev.push({
+      le: a.at.toISOString(), genre: 'action', quoi: a.action, cible: `${a.target_kind}:${a.target_id}`,
+      canal: a.canal, detail: a.detail && Object.keys(a.detail).length > 0 ? a.detail : null, email: null,
+    });
+  }
+  const suites = [
+    ['ouvert_le', 'email_ouvert'], ['clique_le', 'email_clique'], ['rebond_le', 'email_rebond'], ['plainte_le', 'email_plainte'],
+  ] as const;
+  for (const e of emails) {
+    // Les suites d'abord : à la même milliseconde que l'envoi, le tri stable les garde AU-DESSUS de lui.
+    for (const [colonne, genre] of suites) {
+      const d = e[colonne];
+      if (d) ev.push({ le: d.toISOString(), genre, quoi: e.cle, cible: null, canal: null, detail: { occasion: e.occasion }, email: null });
+    }
+    ev.push({
+      le: (e.envoye_le ?? e.cree_le).toISOString(), genre: 'email', quoi: e.cle, cible: null, canal: null,
+      detail: { occasion: e.occasion },
+      email: {
+        statut: e.statut, livreLe: iso(e.livre_le), ouvertLe: iso(e.ouvert_le), cliqueLe: iso(e.clique_le),
+        rebondLe: iso(e.rebond_le), plainteLe: iso(e.plainte_le),
+      },
+    });
+  }
+  // Tri stable du plus récent au plus ancien : deux lignes à la même milliseconde gardent l'ordre d'insertion.
+  return ev.sort((x, y) => Date.parse(y.le) - Date.parse(x.le));
 }

@@ -3,10 +3,10 @@ import { buildServer } from '../src/server';
 import { accesOps } from './acces-ops';
 import { FakeQueue } from './fake-queue';
 import type { OpsActivationDeps } from '../src/http/ops-activation';
-import { PgActivationStore } from '../src/ops/activation.pg';
+import { PgActivationStore, fusionnerFil, type LigneEmail } from '../src/ops/activation.pg';
 import {
   aPaye, bilanDesEssais, entonnoir, etatDeLEssai, joursEntre,
-  type AbonnementLu, type CohorteJours, type LigneActivation, type VueActivation,
+  type AbonnementLu, type CohorteJours, type LigneActivation, type VueActivation, type VueFil,
 } from '../web/lib/partage/activation';
 
 /**
@@ -175,7 +175,9 @@ describe('GET /ops/activation', () => {
 
   function monter(lire: (jours: CohorteJours) => Promise<VueActivation>) {
     const demandes: CohorteJours[] = [];
-    const deps: OpsActivationDeps = { lecteur: { lire: async (jours) => { demandes.push(jours); return lire(jours); } } };
+    const deps: OpsActivationDeps = {
+      lecteur: { lire: async (jours) => { demandes.push(jours); return lire(jours); }, fil: async () => null },
+    };
     return { server: buildServer({ queue: new FakeQueue(), auth: acces.auth, opsActivation: deps }), demandes };
   }
   const vue = (jours: CohorteJours): VueActivation => ({ jours, genereLe: MAINTENANT.toISOString(), tronquee: false, espaces: [ligne({ id: 'a' })] });
@@ -219,6 +221,133 @@ describe('GET /ops/activation', () => {
   it('sans lecteur, la route n’existe pas (l’écran le dit, comme les autres onglets)', async () => {
     const server = buildServer({ queue: new FakeQueue(), auth: acces.auth });
     expect((await server.inject({ method: 'GET', url: '/ops/activation', headers: ops })).statusCode).toBe(404);
+    await server.close();
+  });
+});
+
+describe('le fil d’un espace : la fusion', () => {
+  const t = (min: number): Date => new Date(MAINTENANT.getTime() + min * 60_000);
+  const email = (o: Partial<LigneEmail>): LigneEmail => ({
+    cle: 'bienvenue', occasion: 'bienvenue', statut: 'envoye', cree_le: t(10), envoye_le: t(11), livre_le: t(12),
+    ouvert_le: null, clique_le: null, rebond_le: null, plainte_le: null, ...o,
+  });
+
+  it('du plus récent au plus ancien : création, actions, e-mails à leur envoi avec leur état', () => {
+    const fil = fusionnerFil(t(0), [
+      { at: t(5), action: 'numero.fenetre_ouverte', target_kind: 'tenant', target_id: 'x', canal: 'console', detail: { coexistence: true } },
+      { at: t(15), action: 'numero.contact_perdu', target_kind: 'tenant', target_id: 'x', canal: 'console', detail: {} },
+    ], [email({})]);
+    expect(fil.map((e) => `${e.genre}:${e.quoi}`)).toEqual([
+      'action:numero.contact_perdu', 'email:bienvenue', 'action:numero.fenetre_ouverte', 'espace:espace.cree',
+    ]);
+    const e = fil.find((x) => x.genre === 'email')!;
+    expect(e.le).toBe(t(11).toISOString());
+    expect(e.email).toEqual({ statut: 'envoye', livreLe: t(12).toISOString(), ouvertLe: null, cliqueLe: null, rebondLe: null, plainteLe: null });
+    // Un détail vide ne s'affiche pas ; un détail plein passe tel quel.
+    expect(fil[0]!.detail).toBeNull();
+    expect(fil[2]!.detail).toEqual({ coexistence: true });
+  });
+
+  it('🔴 une ligne d’ouverture et de clic à LEUR heure, et seulement si la date existe', () => {
+    const sans = fusionnerFil(t(0), [], [email({})]);
+    expect(sans.filter((e) => e.genre !== 'espace' && e.genre !== 'email')).toEqual([]);
+    const avec = fusionnerFil(t(0), [], [email({ ouvert_le: t(30), clique_le: t(31) })]);
+    expect(avec.slice(0, 2).map((e) => [e.genre, e.le])).toEqual([
+      ['email_clique', t(31).toISOString()], ['email_ouvert', t(30).toISOString()],
+    ]);
+  });
+
+  it('un e-mail pas encore parti se place à sa réservation', () => {
+    const fil = fusionnerFil(t(0), [], [email({ envoye_le: null, livre_le: null, statut: 'a_envoyer' })]);
+    expect(fil[0]).toMatchObject({ genre: 'email', le: t(10).toISOString() });
+  });
+});
+
+describe('le fil d’un espace : la lecture', () => {
+  it('🔴 l’adresse d’un membre n’est jamais lue, deux paramètres de types distincts, tronqué au-delà des limites', async () => {
+    const requetes: { sql: string; params?: unknown[] }[] = [];
+    const pool = {
+      connect: async () => ({
+        query: async (sql: string, params?: unknown[]) => {
+          requetes.push({ sql, params });
+          if (sql.includes('from tenants')) {
+            return { rows: [{ id: 'e1', name: 'Espace', public_code: 'skhk0c', origine: 'client_mcp', created_at: MAINTENANT }] };
+          }
+          if (sql.includes('from audit_log')) return { rows: [] };
+          if (sql.includes('from emails_produit_envois')) {
+            return { rows: Array.from({ length: 101 }, () => ({
+              cle: 'b', occasion: 'b', statut: 'envoye', cree_le: MAINTENANT, envoye_le: null, livre_le: null,
+              ouvert_le: null, clique_le: null, rebond_le: null, plainte_le: null,
+            })) };
+          }
+          return { rows: [] };
+        },
+        release: () => {},
+      }),
+    };
+    const vue = await new PgActivationStore(pool as never).fil('SKHK0C', { maintenant: MAINTENANT });
+    expect(vue).toMatchObject({ code: 'skhk0c', nom: 'Espace', origine: 'client_mcp', tronque: true });
+    expect(vue!.evenements.filter((e) => e.genre === 'email')).toHaveLength(100);
+    const tenant = requetes.find((r) => r.sql.includes('from tenants'))!;
+    expect(tenant.params).toEqual(['SKHK0C', null]);
+    expect(requetes.map((r) => r.sql).join('\n')).not.toMatch(/actor_email|email from|i\.email/);
+    expect(requetes.slice(0, 3).map((r) => r.sql)).toEqual(['begin', 'set transaction read only', `set local statement_timeout = '20s'`]);
+  });
+
+  it('un identifiant d’espace passe en second paramètre ; aucun espace : `null`', async () => {
+    const params: unknown[][] = [];
+    const pool = { connect: async () => ({ query: async (_s: string, p?: unknown[]) => { if (p) params.push(p); return { rows: [] }; }, release: () => {} }) };
+    const id = '21606f39-a921-4abb-9c9d-05423fa42dd3';
+    expect(await new PgActivationStore(pool as never).fil(id)).toBeNull();
+    expect(params).toEqual([[id, id]]);
+  });
+});
+
+describe('GET /ops/activation/:code/fil', () => {
+  const acces = accesOps();
+  const ops: Record<string, string> = {};
+  beforeAll(async () => {
+    const s = buildServer({ queue: new FakeQueue(), auth: acces.auth });
+    ops.authorization = `Bearer ${await acces.jeton(s)}`;
+    await s.close();
+  });
+  const vueFil: VueFil = {
+    code: 'skhk0c', nom: 'Espace', creeLe: MAINTENANT.toISOString(), origine: null, genereLe: MAINTENANT.toISOString(),
+    tronque: false, evenements: [],
+  };
+  function monter(fil: (code: string) => Promise<VueFil | null>) {
+    const demandes: string[] = [];
+    const deps: OpsActivationDeps = {
+      lecteur: { lire: async () => { throw new Error('non attendu'); }, fil: async (c) => { demandes.push(c); return fil(c); } },
+    };
+    return { server: buildServer({ queue: new FakeQueue(), auth: acces.auth, opsActivation: deps }), demandes };
+  }
+
+  it('🔴 sans session d’exploitation : refusée, rien n’est lu', async () => {
+    const { server, demandes } = monter(async () => vueFil);
+    expect((await server.inject({ method: 'GET', url: '/ops/activation/skhk0c/fil' })).statusCode).toBe(401);
+    expect(demandes).toEqual([]);
+    await server.close();
+  });
+
+  it('la vue passe telle quelle ; un espace inconnu : 404 ; un code mal formé : 400 sans lecture', async () => {
+    const { server, demandes } = monter(async (c) => (c === 'skhk0c' ? vueFil : null));
+    const r = await server.inject({ method: 'GET', url: '/ops/activation/skhk0c/fil', headers: ops });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual(vueFil);
+    expect((await server.inject({ method: 'GET', url: '/ops/activation/zzzzzz/fil', headers: ops })).statusCode).toBe(404);
+    for (const c of ['ab', '%27or%201', 'a'.repeat(65)]) {
+      expect((await server.inject({ method: 'GET', url: `/ops/activation/${c}/fil`, headers: ops })).statusCode, c).toBe(400);
+    }
+    expect(demandes).toEqual(['skhk0c', 'zzzzzz']);
+    await server.close();
+  });
+
+  it('une lecture en échec : 503 sans détail de la requête', async () => {
+    const { server } = monter(async () => { throw new Error('canceling statement due to statement timeout'); });
+    const r = await server.inject({ method: 'GET', url: '/ops/activation/skhk0c/fil', headers: ops });
+    expect(r.statusCode).toBe(503);
+    expect(r.body).not.toContain('statement');
     await server.close();
   });
 });

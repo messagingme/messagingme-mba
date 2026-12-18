@@ -140,3 +140,54 @@ export function bilanDesEssais(lignes: readonly Pick<LigneActivation, 'essai'>[]
 /** Jours entiers écoulés entre deux instants ISO (J+0 le jour même) ; sert à dire « numéro relié à J+3 ». */
 export const joursEntre = (depuis: string, jusqua: string): number =>
   Math.max(0, Math.floor((Date.parse(jusqua) - Date.parse(depuis)) / UN_JOUR_MS));
+
+/**
+ * LE FIL D'UN ESPACE (plan `docs/superpowers/plans/2026-12-18-fil-d-un-espace-ops.md`) : dans l'ordre, ce que l'espace a
+ * fait (`audit_log`) et les e-mails du produit qu'on lui a envoyés, avec leur état. Lu par `PgActivationStore.fil`,
+ * montré dans l'onglet « Activation ». ⚠️ Une ouverture est un INDICE (Apple Mail la compte à la réception, d'autres
+ * messageries bloquent l'image), un clic est la preuve ; et Resend ne compte l'une et l'autre que depuis que leur suivi
+ * est allumé sur le domaine d'envoi.
+ */
+export const LIMITE_FIL_ACTIONS = 300;
+export const LIMITE_FIL_EMAILS = 100;
+/** Un code public (6 caractères) ou un identifiant d'espace : tout le reste est refusé avant la base. */
+export const CODE_FIL_RE = /^[a-z0-9-]{4,64}$/i;
+
+export type GenreEvenementFil =
+  | 'espace' | 'action' | 'email' | 'email_ouvert' | 'email_clique' | 'email_rebond' | 'email_plainte';
+
+export interface EtatEmailFil {
+  statut: string;
+  livreLe: string | null;
+  ouvertLe: string | null;
+  cliqueLe: string | null;
+  rebondLe: string | null;
+  plainteLe: string | null;
+}
+
+export interface EvenementFil {
+  le: string;
+  genre: GenreEvenementFil;
+  /** L'action (`numero.contact_perdu`) ou le modèle de l'e-mail (`bienvenue`). */
+  quoi: string;
+  /** `genre:identifiant` de la cible d'une action ; `null` ailleurs. */
+  cible: string | null;
+  /** console, api, mcp ; `null` quand la ligne ne le dit pas. */
+  canal: string | null;
+  /** Le détail NON identifiant de l'action, ou l'occasion de l'e-mail. */
+  detail: Record<string, unknown> | null;
+  /** L'état de l'e-mail, sur sa ligne d'envoi seulement. */
+  email: EtatEmailFil | null;
+}
+
+export interface VueFil {
+  code: string;
+  nom: string;
+  creeLe: string;
+  origine: string | null;
+  genereLe: string;
+  /** Une des deux limites a été atteinte : les plus anciennes lignes manquent. */
+  tronque: boolean;
+  /** Du plus récent au plus ancien. */
+  evenements: EvenementFil[];
+}
