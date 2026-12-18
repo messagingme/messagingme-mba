@@ -72,6 +72,10 @@ Plan `docs/superpowers/plans/2026-12-18-bouton-apres-parcours.md`.
   le lien part ; un conseiller garde la main ; Base gelée) ; la requête sur le banc PGlite, toutes migrations jouées,
   quatre mutations de filtre rouges et un cas ajouté pour la cinquième. La ligne neuve est dans chaque table de
   `tests/workflow-lancements.test.ts`.
+- **En production** : `c23f17e14`, CI 50305986692 verte job par job (unit, intégration, sécurité), déploiement 50307413892
+  (`migration=aucune`, approuvé par Julien), `/health` à 200, le worker sert `c23f17e14`. **Essai réel 396 passé** le
+  2026-12-18 à 15 h 27 sur la SANDBOX, depuis le téléphone de Julien : « J'ai une question » finit le parcours, puis
+  « Je valide le devis », tapé 10 s plus tard, reçoit sa branche en une seconde, mesuré `reply_button` `btn:0` sur le bloc.
 
 ## 2026-12-18 : le refus après la fenêtre de Meta dit sa cause, et l'e-mail d'aide compte sur sept jours (`473f6bad2`)
 
