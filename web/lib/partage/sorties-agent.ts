@@ -28,6 +28,16 @@ export const SORTIE_ECHEC = 'echec';
  */
 export const SORTIE_SANS_SOURCE = 'sans_source';
 
+/** Un client ne peut pas donner à sa règle le même handle qu'une sortie de la plateforme. */
+export const CODES_SORTIES_RESERVES = [
+  SORTIE_TIMEOUT, SORTIE_PLAFOND, SORTIE_HUMAIN, SORTIE_ECHEC, SORTIE_SANS_SOURCE,
+] as const;
+const codesReserves: ReadonlySet<string> = new Set(CODES_SORTIES_RESERVES);
+
+export function estCodeSortieReservee(code: string): boolean {
+  return codesReserves.has(code);
+}
+
 /**
  * Le code d'une règle d'arrêt, que le client déclare sur la fiche de son agent. Même alphabet que les noms d'outils,
  * parce qu'il finit dans un handle d'arête `sortie:<code>` du builder. Ni souligné en tête ni en queue :

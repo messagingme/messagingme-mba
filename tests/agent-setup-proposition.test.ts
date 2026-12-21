@@ -191,6 +191,14 @@ describe('SCHEMA_PROPOSITION', () => {
     expect(r.success ? r.data.fiche?.sorties : null).toEqual([{ code: 'conseiller', label: 'Conseiller' }]);
   });
 
+  it('écarte un code de sortie automatique proposé par l’assistant sans perdre une règle valable', () => {
+    const brut = { message: 'Voici.', fiche: { sorties: [
+      { code: 'Humain', label: 'Collision' }, { code: 'rdv', label: 'Rendez-vous' },
+    ] } };
+    const r = propositionSchema.safeParse(assainirProposition(brut));
+    expect(r.success ? r.data.fiche?.sorties : null).toEqual([{ code: 'rdv', label: 'Rendez-vous' }]);
+  });
+
   it('ne porte aucun bruit numérique', () => {
     // Même garde qu'en tâche 15 : un schéma dérivé d'un schéma Zod produit `minimum: -9007199254740991` et
     // consorts, qu'on paie dans le prompt à CHAQUE tour.
