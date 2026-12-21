@@ -120,7 +120,9 @@ Le lot 3 (l'offre annoncée dans `tools/list`, `c09bc51c7`, plugin 0.3.141) et l
 bout et le parcours de conversation, deux besoins neufs servis par les deux CSM, `2f1f6ee1e`, plugin 0.3.143) sont en
 production depuis le 2026-12-18. Essai réel 401 (Julien, une campagne avec un parcours dans la console). Le lot 5 du CSM
 virtuel (la voix) est GELÉ (Julien, 2026-12-18). Le lot 5 (les synchronisations et imports des outils branchés pour
-l'audience, `646443c44`, plugin 0.3.144) est en production depuis le 2026-12-21. Reste de la parité : la cartographie des
+l'audience, `646443c44`, plugin 0.3.144) est en production depuis le 2026-12-21. L'essai 401 est passé (Julien,
+2026-12-21) ; ses sept retours (lot 6, `5dc893340`, plugin 0.3.145) sont en production le même jour : à rejouer par
+Julien dans la console. Reste de la parité : la cartographie des
 autres familles d'écritures (agent de Meta, HubSpot hors listes, compte et offre, Inbox), les jaunes au backlog.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)

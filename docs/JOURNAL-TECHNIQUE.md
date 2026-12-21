@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-21 : les retours de l'essai 401 : la médiathèque depuis le panneau, des liens cliquables, le CSM qui avance seul après le clic (parité des deux CSM, lot 6, `5dc893340`)
+
+Plan `docs/superpowers/plans/2026-12-21-parite-retours-essai-401.md`. L'essai 401 de Julien (la campagne de bout en bout
+dans la console, SANDBOX) : « ça a globalement bien marché », la campagne n'est partie qu'à son téléphone. Ses sept
+retours, tous livrés :
+
+- un bouton « Ajouter un document à la médiathèque » dans le panneau (la route et les bornes de l'écran Médiathèque) ;
+- les liens de la console écrits par le CSM sont cliquables (une page hors de la coquille ne l'est jamais) ;
+- une publication simple (un scénario, rien hors de WhatsApp, aucun contact perdu) ouvre l'éditeur, la flèche sur
+  « Publier » ; toute autre reste sur la page du oui, qui récapitule ;
+- le bouton du résumé vise le dernier bouton qui attend et se grise après ;
+- la page de l'envoi d'essai ne s'ouvrait pas : la page du oui lisait son identifiant UNE fois au montage, et le
+  panneau la rouvrait sur le même chemin ; elle se remonte désormais à chaque identifiant ;
+- le CSM avance seul après le clic (`POST /tenants/:tenantId/csm/seance/:id/oui`) : le serveur relit lui-même ce qui a
+  été fait, un seul passage par bouton, jamais pendant un pas ou un accord ;
+- l'audience se propose par l'usage (commandé, écrit, cliqué récemment, inactifs depuis une date dite).
+
+- **Relecture** : un rouge corrigé dans le lot : la commande de retour arrière de `DEPLOY.md` cherchait `"role":"oui"`
+  dans le texte d'un jsonb, qui s'écrit avec une espace (`"role": "oui"`) : elle ne fermait aucune séance. Elle passe par
+  `@>`, tenue par un test. Onze jaunes corrigés.
+- **Déploiement** `50849673788` (sans migration), santé 200, workers sur `5dc893340`, `aide:charger` ; plugin 0.3.145.
+  Relu par sonde : la publication simple ouvre l'éditeur, une autre la page du oui ; la route du clic répond 401 sans
+  session. 339 e2e verts sur un build de production avant le push.
+
 ## 2026-12-21 : la fenêtre de Meta restée sans issue, l'appareil dans /ops, l'aide qui nomme le code QR
 
 Plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`.
