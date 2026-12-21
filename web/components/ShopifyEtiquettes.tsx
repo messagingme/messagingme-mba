@@ -10,6 +10,7 @@ import {
   lireSynchroEtiquettesShopify, reglerEtiquettesShopify, synchroniserEtiquettesShopify, type GesteEtiquettesShopify,
 } from '@/lib/api-shopify';
 import type { SynchroEtiquettesVue } from '@/lib/partage/segments';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** Une synchronisation qui tourne : la carte la relit à ce rythme, jusqu'à sa fin. */
 const RELECTURE_MS = 10_000;
@@ -85,7 +86,7 @@ export function ShopifyEtiquettes({ tenantId, onMessage, relire: aRelire = 0, on
 
   return (
     <LigneShopify
-      testid="integration-shopify-etiquettes"
+      testid={TESTID_CSM.shopifyEtiquettes}
       libelle={t('Synchroniser les étiquettes Shopify de vos clients', 'Sync the Shopify tags of your customers')}
       detail={(
         <>

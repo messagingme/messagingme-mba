@@ -10,6 +10,7 @@ import { routeInconnue } from '@/lib/canaux-services';
 import { apercuRattrapageShopify, lancerRattrapageShopify, lireRattrapageShopify } from '@/lib/api-shopify';
 import { apercuRattrapageWoo, lancerRattrapageWoo, lireRattrapageWoo } from '@/lib/api-woocommerce';
 import type { ApercuRepriseVue, RepriseShopifyVue } from '@/lib/partage/reprise-shopify';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * La plateforme de la boutique (lot 3 de WooCommerce) : le MÊME écran, sur les routes de sa carte. Shopify garde ses
@@ -83,7 +84,7 @@ export function ShopifyRattrapage({ tenantId, onLance, plateforme = 'shopify' }:
     : `, ${nombre(comptes.fichesCreees, ['fiche d’acheteur créée', 'fiches d’acheteurs créées'], ['buyer record created', 'buyer records created'])}`;
 
   return (
-    <div data-testid={`integration-${plateforme}-rattrapage`}>
+    <div data-testid={TESTID_CSM.rattrapage(plateforme)}>
       <LigneShopify
         libelle={r === null
           ? t(

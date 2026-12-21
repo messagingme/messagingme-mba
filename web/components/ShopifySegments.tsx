@@ -8,6 +8,7 @@ import { LigneShopify } from '@/components/LigneShopify';
 import { routeInconnue } from '@/lib/canaux-services';
 import { lireSegmentsShopifyCarte, suivreSegmentsShopify } from '@/lib/api-shopify';
 import { BORNES_SEGMENTS, type SegmentsShopifyLusVue } from '@/lib/partage/segments';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** Une synchronisation qui tourne : la carte la relit à ce rythme, jusqu'à sa fin. */
 const RELECTURE_MS = 10_000;
@@ -90,7 +91,7 @@ export function ShopifySegments({ tenantId, onMessage, relire: aRelire = 0, onSy
 
   return (
     <LigneShopify
-      testid="integration-shopify-segments"
+      testid={TESTID_CSM.shopifySegments}
       libelle={t(`Segments Shopify à suivre, ${BORNES_SEGMENTS.segmentsShopifyMax} au plus`, `Shopify segments to follow, ${BORNES_SEGMENTS.segmentsShopifyMax} at most`)}
       detail={(
         <>

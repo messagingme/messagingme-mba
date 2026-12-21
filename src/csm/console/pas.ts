@@ -3,8 +3,8 @@ import { besoinPourLaConsole, consigneDeLaConsole, famillePourLaConsole } from '
 import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudgetCsm } from './budget';
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
 import {
-  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, borneDuResultat, estLectureDeTiers,
-  filVersMessages, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUTILS_QUI_SORTENT, raisonDAccord, reduireLesAnciens,
+  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, argumentsLus, borneDuResultat, estLectureDeTiers,
+  filVersMessages, IMPORTS_AU_OUI, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUTILS_QUI_SORTENT, raisonDAccord, reduireLesAnciens,
   RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
   type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
   type VueEntree,
@@ -250,7 +250,7 @@ async function executerLesAppels(
         await ecrire({ fil });
         return { issue: 'ok', suite: true };
       }
-      if (raisonDAccord(nomEffectif(a.appel), fil) !== null) {
+      if (raisonDAccord(nomEffectif(a.appel), fil, argumentsLus(a.appel)) !== null) {
         fil = [...fil, entreeOutil(a.appel, 'a_accorder', le)];
         await ecrire({ fil });
         return { issue: 'ok', suite: false };
@@ -766,6 +766,8 @@ export interface VueSeanceCsm {
    */
   accord: {
     appel_id: string; outil: string; arguments: string; destination: string | null; raison: RaisonDAccord; fiche_jointe: string | null;
+    /** Un rattrapage des commandes qui enregistre aussi l'attestation du marchand (`customers_consent_attested: true`). */
+    attestation: boolean;
   } | null;
   budget: EtatBudgetCsm;
   /**
@@ -827,7 +829,7 @@ function argumentsMontres(texte: string): string {
 function prochainOutil(fil: readonly EntreeFil[]): string | null {
   const a = appelsEnAttente(fil)[0];
   if (a === undefined) return null;
-  const part = a.entree?.etat === 'accorde' || (a.entree === null && raisonDAccord(nomEffectif(a.appel), fil) === null);
+  const part = a.entree?.etat === 'accorde' || (a.entree === null && raisonDAccord(nomEffectif(a.appel), fil, argumentsLus(a.appel)) === null);
   return part ? nomEffectif(a.appel) : null;
 }
 
@@ -847,8 +849,10 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
     accord: a === null ? null : {
       // L'administrateur accorde ce qui partira vraiment : sous `appeler_outil`, l'outil appelé et ses arguments (tâche 1.1).
       appel_id: a.appel.id, outil: nomEffectif(a.appel), arguments: argumentsMontres(argumentsEffectifs(a.appel)), destination,
-      // Un appel en attente d'accord qui ne sort pas est une écriture après une lecture de tiers (`raisonDAccord`).
-      raison: raisonDAccord(nomEffectif(a.appel), seance.fil) ?? 'ecriture_apres_lecture',
+      // Un appel en attente d'accord qui ne sort pas et n'importe rien est une écriture après une lecture de tiers.
+      raison: raisonDAccord(nomEffectif(a.appel), seance.fil, argumentsLus(a.appel)) ?? 'ecriture_apres_lecture',
+      // 🔴 Un rattrapage qui enregistre en plus l'attestation du marchand (`customers_consent_attested`) : l'accord le dit.
+      attestation: IMPORTS_AU_OUI.has(nomEffectif(a.appel)) && argumentsLus(a.appel).customers_consent_attested === true,
       fiche_jointe: nomEffectif(a.appel) === OUTIL_DE_L_ESCALADE ? ficheJointe(argumentsEffectifs(a.appel), seance.fiche) : null,
     },
     budget: await etatDuBudget(deps.budget, seance.tenantId),

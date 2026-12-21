@@ -409,6 +409,12 @@ export async function apercuImportClients(deps: DepsGestionShopify, tenantId: st
   };
 }
 
+/**
+ * Un import qui effacerait plus de contacts parmi les plus anciens que le client n'en accepte (`effacementsAcceptes`) :
+ * refusé AVANT d'écrire, avec leur nombre, que l'outil redemande (`delete_oldest`).
+ */
+export type RefusEffacements = { ok: false; statut: 409; message: string; effacements: number };
+
 export interface BilanImport {
   importes: number;
   /** Des numéros qu'une fiche supprimée portait : l'import les rétablit, comme l'import d'un fichier. */
@@ -429,10 +435,14 @@ export interface BilanImport {
  * n'est pas un accord WhatsApp). Dans les deux cas, l'autorité
  * `import` ne lève jamais un STOP. Un maximum au-delà des places libres est refusé : le marchand gère sa limite, rien
  * ne s'écrit à moitié.
+ * 🔴 LE PLUS ANCIEN LAISSE SA PLACE (option du 2026-11-24) : au-delà des places libres, l'import efface pour de bon les
+ * contacts les plus anciens. `effacementsAcceptes` : pour l'outil, le nombre que le client a accepté (`delete_oldest`,
+ * 0 s'il n'en a dit aucun), et l'import qui en effacerait plus est refusé avec leur nombre, comme `import_contacts` et
+ * `import_hubspot_list` ; `null` pour la route de la console, dont l'écran les annonce avant le clic.
  */
 export async function importerClients(
-  deps: DepsGestionShopify, tenantId: string, maximum: unknown, declarePar: string | null,
-): Promise<Issue<BilanImport>> {
+  deps: DepsGestionShopify, tenantId: string, maximum: unknown, declarePar: string | null, effacementsAcceptes: number | null,
+): Promise<Issue<BilanImport> | RefusEffacements> {
   if (typeof maximum !== 'number' || !Number.isInteger(maximum) || maximum < 1 || maximum > IMPORT_MAX) {
     return refus(400, `max_contacts : un entier de 1 à ${IMPORT_MAX}, le nombre de clients que le marchand a choisi d’importer.`);
   }
@@ -444,6 +454,15 @@ export async function importerClients(
   // fait purger les plus anciens, comme l'aperçu l'a annoncé.
   if (plafond !== null && Math.min(maximum, nouveaux.length) > plafond) {
     return refus(402, `L’offre ne laisse que ${plafond} place${plafond > 1 ? 's' : ''} de contacts : importez au plus ${plafond} clients, ou passez à l’offre supérieure.`);
+  }
+  // Le même calcul que l'aperçu (`apercuImportClients`), sur ce qui serait écrit : sans l'option, le refus ci-dessus a déjà
+  // gardé l'import dans les places libres, et rien ne s'efface.
+  const effacements = libres === null ? 0 : Math.max(0, Math.min(maximum, nouveaux.length) - libres);
+  if (effacementsAcceptes !== null && effacements > effacementsAcceptes) {
+    return {
+      ok: false, statut: 409, effacements,
+      message: `Cet import effacerait pour de bon ${effacements} contact${effacements > 1 ? 's' : ''} parmi les plus anciens de l’espace.`,
+    };
   }
   const choisis = nouveaux.slice(0, maximum);
   let rapport: ImportReport = { created: 0, updated: 0, skipped: 0, errors: [] };

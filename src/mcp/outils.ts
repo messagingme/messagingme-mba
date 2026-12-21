@@ -1,4 +1,5 @@
 import { ficheOutilMcp, MAX_MESSAGES_MCP as LIMITE_MESSAGES_MCP, type ScopeMcp } from '../../web/lib/partage/catalogue-mcp';
+import type { ViaMcp } from './via';
 import { OUTILS_DE_VENTE } from './vente';
 import type { ConversationSummary, ConversationMessage, ListConversationsOptions, ControlOwner } from '../inbox/store.pg';
 import { RECHERCHE_CONVERSATIONS_MAX } from '../inbox/store.pg';
@@ -474,9 +475,10 @@ export interface OutilMcp {
   /**
    * Rend l'objet à sérialiser pour l'agent, ou lève `RefusOutil` pour un refus explicable. `personne` : qui signe
    * une écriture faite avec un jeton OAuth, `null` avec une clé. Seuls les outils qui écrivent au nom de quelqu'un
-   * la déclarent.
+   * la déclarent. `via` : par où l'appel arrive (le serveur le passe toujours) ; seuls les outils qui enregistrent une
+   * attestation le lisent (`origineDuVia`).
    */
-  executer(deps: DepsMcp, tenantId: string, args: Record<string, unknown>, personne: PersonneMcp | null): Promise<unknown>;
+  executer(deps: DepsMcp, tenantId: string, args: Record<string, unknown>, personne: PersonneMcp | null, via?: ViaMcp): Promise<unknown>;
 }
 
 /**

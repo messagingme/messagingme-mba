@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './aide/test';
+import { CHEMIN_CSM, TESTID_CSM } from '../lib/partage/cibles-console';
 
 /**
  * LE PANNEAU DU CSM DE LA CONSOLE (lot 4 du CSM virtuel, livraison 4.3), à API simulée. Ce que seul un test de bout en bout
@@ -31,6 +32,12 @@ const seance = (fil: Entree[], o: Record<string, unknown> = {}): Seance => ({
 });
 
 type Pas = { status: number; body: unknown };
+
+/** Klaviyo branché (Tools > Intégrations), sans segment lu : la carte porte ses segments (parité des deux CSM, lot 5). */
+const KLAVIYO_BRANCHE = {
+  branchee: true, etat: 'branchee', brancheeLe: LE, attestation: null, texteAttestation: { fr: '', en: '' },
+  synchro: { synchroLe: LE, enCours: false, refus: null, profilsLus: 0, fichesCreees: 0 }, segments: [], segmentsMax: 20, signaux: null,
+};
 
 async function monter(page: Page, o: {
   role?: 'admin' | 'agent'; offre?: string; depart?: Seance; ouvrir?: 'absente'; apresMessage?: Seance; pas?: Pas[]; apresAccord?: Seance;
@@ -97,6 +104,7 @@ async function monter(page: Page, o: {
     if (url.endsWith('/workflows')) return json({ workflows: [] });
     if (url.includes('/user-fields')) return json({ fields: [] });
     if (url.includes('/tags')) return json({ tags: [] });
+    if (url.includes('/integrations/klaviyo')) return json(KLAVIYO_BRANCHE);
     if (url.endsWith('/settings')) return json({ mbaEnabled: false, hubspotListsEnabled: false, campaignsPaused: false, autoRetryEnabled: false, controlHandbackSeconds: null, mbaHandoffMode: null, timezone: 'Europe/Paris', businessHours: {} });
     // La page du oui (4.4 f) : une mise en ligne introuvable, que la page dit sans tomber.
     if (url.includes('/mises-en-ligne/')) return json({ error: 'mise en ligne introuvable' }, 404);
@@ -171,6 +179,38 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect.poll(() => vu.accords).toEqual([{ appel_id: 'a1', accorde: true }]);
     await expect(page.getByTestId('csm-message-csm')).toHaveText('Votre site parle de rendez-vous.');
     await expect(page.getByTestId('csm-accord')).toHaveCount(0);
+  });
+
+  test('🔴 parité, lot 5 : l’accord d’un import dit son effet en clair, et l’attestation qu’il enregistre quand il en porte une', async ({ page }) => {
+    const c1 = client('c1', 'Rattrapez mes commandes');
+    const args = '{"customers_consent_attested":true}';
+    await monter(page, {
+      depart: seance([c1], {
+        accord: { appel_id: 'a1', outil: 'import_shopify_order_history', arguments: args, destination: null, raison: 'import', attestation: true },
+      }),
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    const accord = page.getByTestId('csm-accord');
+    await expect(accord).toContainText('Cet import crée ou complète des fiches de contacts');
+    await expect(accord).toContainText('prennent des places de votre offre');
+    await expect(accord).toContainText('Je rattrape les commandes passées de votre boutique Shopify');
+    // Ni la phrase des lectures de tiers, ni celle des sorties.
+    await expect(accord).not.toContainText('a lu des messages');
+    await expect(page.getByTestId('csm-accord-attestation')).toContainText('l’attestation que les clients de votre boutique ont accepté');
+  });
+
+  test('parité, lot 5 : sans attestation portée par l’appel, l’accord d’un import n’en annonce aucune', async ({ page }) => {
+    const c1 = client('c1', 'Importez mes clients');
+    await monter(page, {
+      depart: seance([c1], {
+        accord: { appel_id: 'a1', outil: 'import_shopify_customers', arguments: '{"max_contacts":50}', destination: null, raison: 'import', attestation: false },
+      }),
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-accord')).toContainText('Cet import crée ou complète des fiches de contacts');
+    await expect(page.getByTestId('csm-accord-attestation')).toHaveCount(0);
   });
 
   test('🔴 4.6 a : une demande au Support partie montre le bouton de rendez-vous de l’équipe, dans un autre onglet ; jamais une adresse hors https', async ({ page }) => {
@@ -432,6 +472,39 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     // changement d'écran qui remonte le panneau.
     expect(vu.instants).toHaveLength(2);
     expect(vu.instants[1]! - vu.instants[0]!).toBeGreaterThanOrEqual(2500);
+  });
+
+  test('🔴 parité, lot 5 : sur l’écran déjà ouvert, une écriture dont la ligne est dans un volet replié le déplie, puis l’entoure', async ({ page }) => {
+    const c1 = client('c1', 'Suivez mon segment Klaviyo VIP');
+    // Le pas l'a posée telle que la table la cible : la carte Klaviyo, par son ancre, et sa liste de segments.
+    const ecrit = outil('o1', 'sync_klaviyo_segments', { emmener: CHEMIN_CSM.integration('klaviyo'), montrer: TESTID_CSM.klaviyoSegments });
+    await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, ecrit], { suite_due: true }), true), ok(seance([c1, ecrit, csm('m1', 'Le segment VIP est suivi.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    // L'écran Intégrations ouvert SANS ancre : tous les volets repliés. Le routeur change ensuite l'ancre sans la dire au
+    // volet ; c'est le cadre qui le déplie.
+    await page.goto('/integrations');
+    await expect(page.getByTestId('volet-klaviyo')).toHaveAttribute('open', '');
+    const ligne = page.getByTestId(TESTID_CSM.klaviyoSegments);
+    await expect(ligne).toBeVisible();
+    const cadre = page.getByTestId('csm-cadre');
+    await expect(cadre).toHaveAttribute('data-cible', TESTID_CSM.klaviyoSegments);
+    // 🔴 Le cadre est SUR la ligne : Chromium mesure le contenu d'un volet replié comme s'il était affiché, et un cadre se
+    // posait sur du vide, volet fermé (mesuré). Le défilement vers la ligne le fait suivre.
+    await expect.poll(async () => {
+      const [c, l] = [await cadre.boundingBox(), await ligne.boundingBox()];
+      return c !== null && l !== null && Math.abs(c.y - l.y) < 4 && Math.abs(c.x - l.x) < 4;
+    }).toBe(true);
+    // Un seul volet déplié : celui de l'élément entouré.
+    await expect(page.getByTestId('volet-shopify')).not.toHaveAttribute('open', /.*/);
+    // 🔴 La personne referme le volet : il reste fermé (le cadre ne le déplie qu'à la première apparition), et le cadre
+    // s'efface avec la ligne qu'il cachait, au lieu de se poser sur du vide.
+    await page.getByTestId('volet-klaviyo').locator('summary').click();
+    await page.waitForTimeout(1200);
+    await expect(page.getByTestId('volet-klaviyo')).not.toHaveAttribute('open', /.*/);
+    await expect(cadre).toHaveCount(0);
   });
 
   test('🔴 4.4 c : une écriture ne quitte pas une page où la personne a saisi quelque chose, même sans le focus ; le « voir » reste', async ({ page }) => {

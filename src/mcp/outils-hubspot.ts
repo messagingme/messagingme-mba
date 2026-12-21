@@ -27,7 +27,7 @@ import {
 } from '../http/hubspot-import';
 import { CHAMPS_HUBSPOT_MAX, cleChampHubspot, type ChampLibelle } from '../hubspot-workflow/champs';
 import { plafondCouteux, signataire } from './outils-agent';
-import { effacementsAcceptes } from './outils-fiches';
+import { effacementsAcceptes, refusDesEffacements } from './outils-fiches';
 import { LimiteOffreError, corpsRefusLimite } from '../offres/refus';
 
 /**
@@ -882,15 +882,7 @@ export const OUTILS_HUBSPOT_DONNEES: OutilMcp[] = [
       }
       if (!r.ok) {
         const { corps } = r;
-        if (corps.effacements !== undefined) {
-          const n = corps.effacements;
-          throw new RefusOutil(
-            `Cet import effacerait pour de bon ${n === 1 ? 'le contact le plus ancien' : `les ${n} contacts les plus anciens`} `
-            + `de l’espace, avec ${n === 1 ? 'ses' : 'leurs'} conversations, pour faire de la place (l’espace est plein et le `
-            + `plus ancien y laisse sa place) : dites-le au client, et relancez avec delete_oldest: ${n} s’il l’accepte.`,
-            'conflict', { cause: 'effacements_a_accepter' },
-          );
-        }
+        if (corps.effacements !== undefined) throw refusDesEffacements(corps.effacements);
         if (corps.reason === 'paused') {
           throw new RefusOutil('La synchronisation HubSpot d’un numéro est en pause : aucune liste ne s’importe. set_hubspot_sync avec active true la reprend, pour chaque numéro en pause.', 'conflict', { cause: 'paused' });
         }

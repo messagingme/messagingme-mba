@@ -12,9 +12,25 @@ import { LARGEUR_GUIDAGE_MIN } from '@/components/FlecheRepere';
  */
 const RELECTURE_MS = 400;
 
+/** L'élément d'un `data-testid`, présent dans la page, affiché ou non. */
+const present = (testid: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(testid)}"]`);
+
+/**
+ * Déplie les volets repliés (des `<details>` fermés, la carte d'un outil de Tools > Intégrations) qui cachent l'élément.
+ * Son ancre ne déplie un volet qu'au chargement de l'écran ; déjà ouvert, le routeur la change sans rien annoncer (parité
+ * des deux CSM, lot 5).
+ */
+function deplierSesVolets(el: HTMLElement): void {
+  for (let v = el.closest('details:not([open])'); v instanceof HTMLDetailsElement; v = el.closest('details:not([open])')) v.open = true;
+}
+
+/**
+ * L'élément, s'il est AFFICHÉ. ⚠️ Pas sur la seule taille : Chromium mesure le contenu d'un volet replié comme s'il était
+ * affiché (mesuré à l'e2e, 566 × 80 sous un volet fermé), et le cadre se posait sur du vide.
+ */
 function element(testid: string): HTMLElement | null {
-  const el = document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(testid)}"]`);
-  if (!el) return null;
+  const el = present(testid);
+  if (!el || (typeof el.checkVisibility === 'function' && !el.checkVisibility())) return null;
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0 ? el : null;
 }
@@ -30,9 +46,20 @@ export function CadreRepere({ testid, jusqua, defiler = true, onFini }: {
 
   useEffect(() => {
     let premierVu = false;
+    // 🔴 Le volet ne se déplie qu'à la PREMIÈRE apparition de l'élément : la personne qui le referme le garde fermé, et le
+    // cadre s'efface avec ce qu'il cachait (relecture du lot 5 de la parité : il se rouvrait toutes les 400 ms).
+    let deplie = false;
     const tic = () => {
       // Sous 1024 px, le panneau couvre la page : un cadre s'y poserait sur une zone cachée (relecture de la 4.4 b).
-      const el = window.innerWidth >= LARGEUR_GUIDAGE_MIN ? element(testid) : null;
+      const large = window.innerWidth >= LARGEUR_GUIDAGE_MIN;
+      if (large && !deplie) {
+        const vu = present(testid);
+        if (vu !== null) {
+          deplierSesVolets(vu);
+          deplie = true;
+        }
+      }
+      const el = large ? element(testid) : null;
       const r = el ? el.getBoundingClientRect() : null;
       if (r !== null && !premierVu) {
         premierVu = true;

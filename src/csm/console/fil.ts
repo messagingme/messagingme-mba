@@ -35,6 +35,30 @@ export const OUTILS_QUI_SORTENT: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * 🔴 LES IMPORTS QUI CRÉENT DES FICHES CONSENTANTES ATTENDENT TOUJOURS L'ACCORD DE L'ADMIN (parité des deux CSM, lot 5),
+ * que le fil porte une lecture de tiers ou non. Ils créent des fiches de contacts, les déclarent consentantes sous
+ * l'attestation de la boutique ou de l'outil (le consentement géré dans HubSpot pour une liste HubSpot), et prennent des
+ * places de l'offre. Décision de Julien du 2026-11-24 : l'attestation du marchand suffit, aucune question de consentement
+ * par client au-delà d'elle ; le oui de la personne porte sur l'import, et l'accord dit cet effet en clair (`'import'`).
+ * Ils lisent le compte déjà branché, à son adresse connue : ce ne sont pas des sorties.
+ */
+export const IMPORTS_AU_OUI: ReadonlySet<string> = new Set([
+  'import_shopify_customers', 'import_shopify_order_history', 'import_woocommerce_order_history', 'sync_klaviyo_segments',
+  'import_hubspot_list',
+]);
+
+/**
+ * Cet appel importe-t-il des fiches consentantes ? Oui pour chaque import de `IMPORTS_AU_OUI`, quels que soient ses
+ * arguments (`null`, `''` ne contournent rien), sauf `sync_klaviyo_segments` avec `segments: []`, qui ne suit plus aucun
+ * segment et ne crée rien. Sans `segments`, il relit les segments suivis et crée les fiches de leurs nouveaux membres :
+ * un import, donc.
+ */
+export function importeDesFiches(outil: string, args: Readonly<Record<string, unknown>>): boolean {
+  if (!IMPORTS_AU_OUI.has(outil)) return false;
+  return !(outil === 'sync_klaviyo_segments' && Array.isArray(args.segments) && args.segments.length === 0);
+}
+
+/**
  * Les lectures qui rendent un texte que des TIERS ont écrit : les messages et les fiches des contacts (un nom de profil
  * WhatsApp compris), le contenu qu'un webhook a reçu, une commande. Une injection y passe ; tant qu'un de ces résultats
  * reste entier dans le contexte du modèle, toute écriture attend l'accord de l'admin (relecture de la 4.2 : un message
@@ -78,6 +102,12 @@ export const LECTURES_SANS_TIERS: ReadonlySet<string> = new Set([
   'get_google_sheets_state', 'get_hubspot_deal_stages', 'get_hubspot_fields', 'get_hubspot_state', 'get_inbox_settings',
   'get_klaviyo_state', 'get_number_subscription', 'get_optout_push', 'get_rcs_channel', 'get_settings_history',
   'get_woocommerce_state', 'get_field_usage',
+  // Les aperçus et le suivi des imports des outils branchés (parité des deux CSM, lot 5) : des comptes, des dates, un état,
+  // et nos phrases (avec, pour un rattrapage arrêté, le refus de l'API de la boutique), jamais le texte d'un client ; les
+  // listes HubSpot, leur nom et leur taille, que l'équipe du client écrit. Rangés d'abord en lectures de tiers (relecture
+  // du lot 1, sur leur nom), ils faisaient attendre un accord à l'écriture suivante pour un texte qu'ils ne rendent pas.
+  'preview_shopify_customers', 'preview_shopify_order_history', 'preview_woocommerce_order_history',
+  'get_shopify_order_history', 'get_woocommerce_order_history', 'list_hubspot_lists',
   // L'agent de Meta, tel que ses administrateurs le règlent.
   'get_meta_agent', 'get_meta_agent_budget', 'get_meta_agent_business_info', 'get_meta_agent_publication',
   'list_meta_agent_interactive_messages', 'list_meta_agent_skills', 'list_meta_agent_tool_blocks', 'list_meta_agent_tools',
@@ -100,8 +130,8 @@ export function estLectureDeTiers(outil: string): boolean {
   return LECTURES_DE_TIERS.has(outil) || (LECTURES_MCP.has(outil) && !LECTURES_SANS_TIERS.has(outil));
 }
 
-/** Pourquoi un appel attend l'accord de l'admin : il sort, ou il écrit après une lecture de tiers. */
-export type RaisonDAccord = 'sortie' | 'ecriture_apres_lecture';
+/** Pourquoi un appel attend l'accord de l'admin : il sort, il importe des fiches consentantes, ou il écrit après une lecture de tiers. */
+export type RaisonDAccord = 'sortie' | 'import' | 'ecriture_apres_lecture';
 
 /** Bornes du fil. Au-delà de `MAX_ENTREES`, la séance se ferme pour en ouvrir une autre (un fil sans fin coûte à chaque pas). */
 export const MAX_ENTREES = 600;
@@ -203,6 +233,17 @@ export function argumentsEffectifs(appel: AppelDuCsm): string {
   return typeof a === 'object' && a !== null && !Array.isArray(a) ? JSON.stringify(a) : '{}';
 }
 
+/** Les arguments qui partiront vraiment, lus : un objet, sinon `{}` (des arguments illisibles sont refusés avant l'appel). */
+export function argumentsLus(appel: AppelDuCsm): Record<string, unknown> {
+  const texte = argumentsEffectifs(appel);
+  try {
+    const v: unknown = JSON.parse(texte === '' ? '{}' : texte);
+    return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
 /** L'appel d'un message du CSM, et ce qu'il est devenu (`null` : pas encore touché). */
 export interface AppelEnAttente { appel: AppelDuCsm; entree: EntreeOutil | null }
 
@@ -231,12 +272,15 @@ export function texteDeTiersEnContexte(fil: readonly EntreeFil[]): boolean {
 }
 
 /**
- * Pourquoi cet appel attend l'accord de l'admin, ou `null` : il sort vers une adresse prise dans la conversation, ou c'est
- * une écriture (un outil MCP de portée `mcp:write`) alors qu'une lecture de tiers est encore dans le contexte. Les outils
- * de séance n'écrivent rien chez le client (la fiche de la séance, l'écran à ouvrir) : jamais.
+ * Pourquoi cet appel attend l'accord de l'admin, ou `null` : il sort vers une adresse prise dans la conversation, il
+ * importe des fiches consentantes (`importeDesFiches`, fil vide ou non), ou c'est une écriture (un outil MCP de portée
+ * `mcp:write`) alors qu'une lecture de tiers est encore dans le contexte. Les outils de séance n'écrivent rien chez le
+ * client (la fiche de la séance, l'écran à ouvrir) : jamais. `args` : ceux qui partiront (`argumentsLus`) ; omis, `{}`,
+ * qui fait attendre tout import.
  */
-export function raisonDAccord(outil: string, fil: readonly EntreeFil[]): RaisonDAccord | null {
+export function raisonDAccord(outil: string, fil: readonly EntreeFil[], args: Readonly<Record<string, unknown>> = {}): RaisonDAccord | null {
   if (OUTILS_QUI_SORTENT.has(outil)) return 'sortie';
+  if (importeDesFiches(outil, args)) return 'import';
   const fiche: { scope?: string } | undefined = Object.hasOwn(CATALOGUE_MCP, outil)
     ? (CATALOGUE_MCP as Record<string, { scope?: string }>)[outil] : undefined;
   return fiche?.scope === 'mcp:write' && texteDeTiersEnContexte(fil) ? 'ecriture_apres_lecture' : null;

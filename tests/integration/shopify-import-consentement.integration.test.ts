@@ -96,7 +96,7 @@ describe.skipIf(!url)('le consentement d’un import de clients Shopify, dans le
     const audits: Array<Record<string, unknown> | undefined> = [];
     const r = await importerLesClients(
       { gestion: gestion(e.abonnes), audit: async (_t, _a, _action, _c, detail) => { audits.push(detail); } },
-      e.t, 10, 'u1', { auth: { userId: 'u1' } },
+      e.t, 10, 'u1', { auth: { userId: 'u1' } }, null,
     );
     // Créées : la neuve, l'effacée et celle du STOP ; rétablie : l'ancienne supprimée ; la présente n'est pas comptée.
     expect(r).toMatchObject({ ok: true, valeur: { importes: 3, retablis: 1, restent: 0 } });
@@ -114,7 +114,7 @@ describe.skipIf(!url)('le consentement d’un import de clients Shopify, dans le
     const audits: Array<Record<string, unknown> | undefined> = [];
     const r = await importerLesClients(
       { gestion: gestion(e.abonnes), audit: async (_t, _a, _action, _c, detail) => { audits.push(detail); } },
-      e.t, 10, null, { auth: { userId: 'u1' } },
+      e.t, 10, null, { auth: { userId: 'u1' } }, null,
     );
     expect(r).toMatchObject({ ok: true, valeur: { importes: 3, retablis: 1, restent: 0 } });
     expect(audits).toEqual([{ importes: 3, retablis: 1, consentement: 'aucun' }]);
@@ -128,7 +128,7 @@ describe.skipIf(!url)('le consentement d’un import de clients Shopify, dans le
   it('🔴 un consentement déjà donné ne recule pas par un import sans consentement : une ancienne fiche consentante le garde', async () => {
     const e = await preparer('itest-shopify-import-garde');
     await pool.query("update contacts set opt_in_status = 'opted_in', opt_in_source = 'formulaire' where tenant_id = $1 and phone_e164 = $2", [e.t, e.ancienne]);
-    await importerLesClients({ gestion: gestion(e.abonnes), audit: async () => undefined }, e.t, 10, null, {});
+    await importerLesClients({ gestion: gestion(e.abonnes), audit: async () => undefined }, e.t, 10, null, {}, null);
     expect(await fiche(e.t, e.ancienne)).toMatchObject({ opt_in_status: 'opted_in', opt_in_source: 'formulaire', tags: ['Shopify'] });
   });
 });

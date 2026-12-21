@@ -12,6 +12,8 @@ import { MAX_REPONSES_RAPIDES, MAX_TEXTE_REPONSE_RAPIDE } from '../web/lib/parta
 import { FORMES_ETAPE, LIGNES_MENU_MAX, sousEtapes, type Etape } from '../src/workflow/recette';
 import { besoinPourLaConsole, fichiersDuCsm } from '../src/csm/consigne';
 import type { BesoinEcrit, Niveau } from '../src/csm/types';
+import { RESULTAT_MAX } from '../src/csm/console/fil';
+import { offreDeLaCarte } from '../src/offres/offre-des-outils';
 
 /**
  * LA CAMPAGNE DE BOUT EN BOUT ET SA SOUS-RECETTE, LE PARCOURS DE CONVERSATION (parité des deux CSM, lot 4, plan
@@ -70,7 +72,7 @@ describe('la campagne de bout en bout', () => {
     const audience = PARCOURS_DE_LA_CAMPAGNE[2];
     for (const mot of [
       '`get_shopify_state`', '`get_woocommerce_state`', '`get_klaviyo_state`', 'Une boutique branchée affine l’audience',
-      'Klaviyo, par ses segments suivis', 'Sans eux, les critères de Messaging Me', 'CHACUNE AVEC SON NOMBRE',
+      'Klaviyo, par ses segments suivis', 'Sans outil branché, les critères de Messaging Me', 'CHACUNE AVEC SON NOMBRE',
       '`find_contacts`', '`opted_in`', 'c’est la question qui départage, pas une option poussée', '`create_saved_segment`',
       // Ne rien pousser (la méthode) : une audience qu'elle a déjà dite se compte, sans en proposer d'autres.
       'se compte telle quelle, sans en proposer d’autres',
@@ -136,6 +138,70 @@ describe('la campagne de bout en bout', () => {
     ]) {
       expect(sources.split(fragment).length - 1, fragment).toBe(1);
     }
+  });
+});
+
+describe('🔴 les outils branchés, lus d’abord quand ils ne l’ont jamais été (parité des deux CSM, lot 5)', () => {
+  const audience = PARCOURS_DE_LA_CAMPAGNE[2];
+  /** Chaque import et l'aperçu qui le précède. */
+  const APERCUS = [
+    ['preview_shopify_order_history', 'import_shopify_order_history'],
+    ['preview_woocommerce_order_history', 'import_woocommerce_order_history'],
+    ['preview_shopify_customers', 'import_shopify_customers'],
+    ['list_hubspot_lists', 'import_hubspot_list'],
+  ] as const;
+
+  it('🔴 l’étape de l’audience les nomme, chaque aperçu AVANT son import, lu et dit chiffres compris, avant de compter', () => {
+    for (const nom of ['sync_shopify_customer_tags', 'sync_klaviyo_segments', 'resume_shopify_store', ...APERCUS.flat()]) {
+      expect(audience, nom).toContain(`\`${nom}\``);
+    }
+    for (const [apercu, ecriture] of APERCUS) {
+      expect(audience.indexOf(`\`${apercu}\``), apercu).toBeLessThan(audience.indexOf(`\`${ecriture}\``));
+    }
+    for (const mot of [
+      'Un outil branché pas encore lu se propose d’abord, s’il sert l’objectif', 'L’aperçu se lit et se dit AVANT, chiffres compris',
+      // Ce que les aperçus rendent et qui compte (relecture du lot 5) : les dernières places, les plus anciens effacés.
+      '« fills_free_places » d’un rattrapage', '« oldest_deleted » d’un import de clients', 'passés en `delete_oldest` une fois qu’elle l’accepte',
+      // Klaviyo n'a pas d'aperçu, et sa liste remplace celle des segments suivis.
+      'Klaviyo n’a pas d’aperçu : dites les segments suivis et leurs profils', 'ceux déjà suivis compris',
+      // Un rattrapage long ne se relit pas en boucle.
+      'un rattrapage se lit une fois', 'puis se dit en cours, sans le relire en boucle',
+    ]) expect(audience, mot).toContain(mot);
+    // Les aperçus rendent bien ces deux comptes : un nom changé là-bas laisserait la recette citer un champ absent.
+    const outils = ['outils-shopify.ts', 'outils-woocommerce.ts'].map((f) => readFileSync(resolve(__dirname, '..', 'src', 'mcp', f), 'utf8')).join('\n');
+    for (const champ of ['fills_free_places', 'oldest_deleted']) expect(outils, champ).toContain(`${champ}: `);
+    // La synchronisation se suit jusqu'au bout avant le compte de l'audience (`find_contacts`), qui vient après.
+    expect(audience.indexOf('avant de compter')).toBeLessThan(audience.indexOf('`find_contacts`'));
+  });
+
+  it('🔴 l’import déclare le consentement sous l’attestation (décision de Julien du 2026-11-24), dit avant son oui ; l’attestation, sur sa parole', () => {
+    for (const mot of [
+      'Chaque import déclare le consentement des fiches qu’il crée sous l’attestation de la boutique ou de l’outil',
+      'pour une liste HubSpot, le consentement géré dans HubSpot', 'sans question client par client : dites-le avant son oui',
+      // Julien, 2026-12-21 : « si dans le CSM le mec dit qu'on peut importer, il donne par défaut son consentement ».
+      'son oui à l’import vaut aussi l’attestation du marchand (`customers_consent_attested`, cochée avec lui), sans '
+        + 'seconde question',
+      'dans la console, chaque import attend aussi son accord dans le panneau',
+    ]) expect(audience, mot).toContain(mot);
+    // L'attestation suffit : aucune question de consentement à poser client par client, ni de valeur à ne poser que sur parole.
+    expect(audience).not.toContain('`declared` seulement');
+    for (const n of campagne.niveaux) {
+      expect(n.gestesDeLaPersonne.some((g) => g.startsWith('Si un outil branché n’a jamais été lu') && g.includes('qu’elle seule donne')), n.titre).toBe(true);
+    }
+  });
+
+  it('🔴 à chaque niveau, les outils branchés lus avant le compte, chaque aperçu avant son import ; HubSpot hors des outils, l’offre intacte', () => {
+    for (const n of campagne.niveaux) {
+      dansLOrdre(n, 'get_shopify_state', 'resume_shopify_store', 'sync_shopify_customer_tags', 'sync_klaviyo_segments', 'find_contacts');
+      for (const [apercu, ecriture] of APERCUS.slice(0, 3)) dansLOrdre(n, 'get_klaviyo_state', apercu, ecriture, 'find_contacts');
+      // La fonction `crm` de HubSpot ferait passer chaque niveau à l'Entreprise : nommé par le parcours, jamais dans ses outils.
+      expect(n.outils, n.titre).not.toContain('import_hubspot_list');
+      expect(offreDeLaCarte({ outils: n.outils }), n.titre).toBe(offreDeLaCarte({ outils: n.outils.filter((o) => !/^(sync|preview|import|resume)_/.test(o)) }));
+    }
+  });
+
+  it('🔴 la recette que le CSM de la console lit tient entière dans un résultat : lire_besoin ne la coupe pas', () => {
+    for (const b of [campagne, parcours]) expect(besoinPourLaConsole(b.id)!.length, b.id).toBeLessThan(RESULTAT_MAX);
   });
 });
 

@@ -124,6 +124,8 @@ describe('les outils MCP que les textes du CSM de la console nomment (par le soc
     // campagnes, les audiences de Shopify, WooCommerce et Klaviyo, et les cinq écritures de son chemin, cartographiées.
     // `set_message_budget` en est sorti au lot 2 de la parité des deux CSM : le budget des messages se répond par la FAQ
     // (`lire_faq`), et l’outil reste appelable par `appeler_outil` (une écriture sans cible motivée, `ECRITURES_SANS_CIBLE`).
+    // Le lot 5 de la parité y fait entrer les outils branchés au service des audiences : synchroniser, rattraper, importer
+    // (leurs aperçus et leur suivi compris), une liste HubSpot, la reprise d'une boutique en pause, tous cartographiés.
     expect(liste).toEqual([
       'activate_agent', 'activate_number', 'add_agent_tool', 'add_knowledge', 'add_media', 'attach_connector_call',
       'cancel_scheduled_publication', 'contact_support', 'control_conversation', 'create_agent', 'create_automation',
@@ -133,16 +135,19 @@ describe('les outils MCP que les textes du CSM de la console nomment (par le soc
       'get_calendly_state', 'get_campaign', 'get_campaign_stats', 'get_contact', 'get_contact_journey',
       'get_conversation', 'get_credit', 'get_go_live', 'get_incoming_webhook', 'get_klaviyo_state',
       'get_message_budget', 'get_messages', 'get_plan', 'get_scenario', 'get_scenario_templates',
-      'get_scenario_test_link', 'get_setup_state', 'get_shopify_purchases', 'get_shopify_state', 'get_template_status',
-      'get_woocommerce_state', 'import_contacts', 'import_document_text', 'import_site', 'launch_campaign',
-      'list_agents', 'list_automations', 'list_connector_calls', 'list_connector_systems', 'list_conversations',
-      'list_delivery_errors', 'list_fields', 'list_incoming_webhooks', 'list_saved_segments', 'list_scenarios',
-      'list_system_errors', 'list_tags', 'list_templates', 'list_whatsapp_forms', 'prepare_campaign',
-      'preview_contacts_import', 'preview_site', 'propose_go_live', 'publish_whatsapp_form', 'request_number_code',
-      'send_template_to_contact', 'set_agent_tools', 'set_business_hours', 'set_contacts_consent',
-      'set_default_responder', 'set_meta_agent_active', 'set_transfer_mode', 'simulate_scenario', 'subscribe_pro',
-      'test_agent', 'test_connector_call', 'test_connector_system', 'update_agent', 'update_agent_tool',
-      'update_automation', 'update_connector_system', 'update_incoming_webhook', 'update_scenario', 'update_template',
+      'get_scenario_test_link', 'get_setup_state', 'get_shopify_order_history', 'get_shopify_purchases', 'get_shopify_state',
+      'get_template_status', 'get_woocommerce_order_history', 'get_woocommerce_state', 'import_contacts', 'import_document_text',
+      'import_hubspot_list', 'import_shopify_customers', 'import_shopify_order_history', 'import_site',
+      'import_woocommerce_order_history', 'launch_campaign', 'list_agents', 'list_automations', 'list_connector_calls',
+      'list_connector_systems', 'list_conversations', 'list_delivery_errors', 'list_fields', 'list_hubspot_lists',
+      'list_incoming_webhooks', 'list_saved_segments', 'list_scenarios', 'list_system_errors', 'list_tags', 'list_templates',
+      'list_whatsapp_forms', 'prepare_campaign', 'preview_contacts_import', 'preview_shopify_customers',
+      'preview_shopify_order_history', 'preview_site', 'preview_woocommerce_order_history', 'propose_go_live',
+      'publish_whatsapp_form', 'request_number_code', 'resume_shopify_store', 'send_template_to_contact', 'set_agent_tools',
+      'set_business_hours', 'set_contacts_consent', 'set_default_responder', 'set_meta_agent_active', 'set_transfer_mode',
+      'simulate_scenario', 'subscribe_pro', 'sync_klaviyo_segments', 'sync_shopify_customer_tags', 'test_agent',
+      'test_connector_call', 'test_connector_system', 'update_agent', 'update_agent_tool', 'update_automation',
+      'update_connector_system', 'update_incoming_webhook', 'update_scenario', 'update_template',
     ]);
   });
 

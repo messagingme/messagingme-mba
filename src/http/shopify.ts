@@ -5,7 +5,7 @@ import { makeJournal, type AuditSink } from '../audit/journal';
 import { espaceVerifie } from './scope';
 import {
   apercuImportClients, connecterShopify, couperShopify, etatShopify, importerClients, type BilanImport, type DepsGestionShopify,
-  type Issue as IssueGestion,
+  type Issue as IssueGestion, type RefusEffacements,
 } from '../shopify/gestion';
 import { AUTOMATIONS_DISPONIBLES, estAutomationShopify } from '../shopify/donnees';
 import { reglerAttestation, reglerLigne, reglerPause, type Issue } from '../shopify/lignes-gestion';
@@ -97,11 +97,13 @@ export async function attesterOuRetirer(
  * L'import des clients abonnés, journalisé (`shopify.import`) : la route et `import_shopify_customers` (lot « parité du
  * lot 1 », point 3) passent par lui. `declarePar` : la personne de Claude qui déclare l'accord des clients, ou `null`,
  * aucun consentement (la console, et Claude quand la personne le choisit). Le journal dit lequel des deux.
+ * `effacementsAcceptes` : ceux que le client accepte (l'outil), ou `null` (la route, dont l'écran les annonce).
  */
 export async function importerLesClients(
   deps: ShopifyRouteDeps, tenant: string, maximum: unknown, declarePar: string | null, auteur: Auteur,
-): Promise<IssueGestion<BilanImport>> {
-  const r = await importerClients(deps.gestion, tenant, maximum, declarePar);
+  effacementsAcceptes: number | null,
+): Promise<IssueGestion<BilanImport> | RefusEffacements> {
+  const r = await importerClients(deps.gestion, tenant, maximum, declarePar, effacementsAcceptes);
   if (r.ok) {
     await makeJournal(deps.audit)(tenant, auteur, 'shopify.import', CIBLE, {
       importes: r.valeur.importes, retablis: r.valeur.retablis, consentement: declarePar === null ? 'aucun' : 'declare',
@@ -206,7 +208,7 @@ export function registerShopify(app: FastifyInstance, deps: ShopifyRouteDeps, ga
     const tenant = espaceVerifie(req);
     const corps = corpsImport.safeParse(req.body ?? {});
     if (!corps.success) return reply.code(400).send({ error: raisonCorps(corps.error) });
-    const r = await importerLesClients(deps, tenant, corps.data.maximum, null, req);
+    const r = await importerLesClients(deps, tenant, corps.data.maximum, null, req, null);
     if (!r.ok) return reply.code(r.statut).send({ error: r.message });
     return reply.code(200).send(r.valeur);
   });

@@ -220,7 +220,7 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
         // Sur le schéma que `tools/list` annonce (celui de l'instance), avant l'outil : rien ne part avec une clé inconnue.
         const refus = refusDesClesInconnues(outil, (outil.selonInstance?.(deps) ?? outil).entree, args);
         if (refus !== null) return refuser(refus, 'invalid_args');
-        const resultat = await outil.executer(deps, ctx.tenantId, args, ctx.personne);
+        const resultat = await outil.executer(deps, ctx.tenantId, args, ctx.personne, ctx.via ?? 'mcp');
         // L'écran de ce qui vient d'être fait (B0b), entre le résultat et les rappels : le résultat lui-même ne change pas.
         // 🔴 Sans panne possible : une écriture FAITE ne revient jamais en « échec interne » (l'agent la rejouerait) parce
         // que son écran n'a pas pu se calculer ; elle revient alors sans écran.

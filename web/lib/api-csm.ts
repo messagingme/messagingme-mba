@@ -56,9 +56,13 @@ export interface SeanceCsm {
   en_cours: boolean;
   suite_due: boolean;
   accord: {
-    appel_id: string; outil: string; arguments: string; destination: string | null; raison: 'sortie' | 'ecriture_apres_lecture';
+    appel_id: string; outil: string; arguments: string; destination: string | null;
+    /** `import` : un import qui crée des fiches consentantes, toujours soumis à l'accord (parité des deux CSM, lot 5). */
+    raison: 'sortie' | 'import' | 'ecriture_apres_lecture';
     /** La fiche de besoin qui part avec une demande au Support (4.6 a), telle qu'elle partira ; absente d'une API d'avant. */
     fiche_jointe?: string | null;
+    /** Un rattrapage des commandes qui enregistre aussi l'attestation du marchand ; absent d'une API d'avant le lot 5. */
+    attestation?: boolean;
   } | null;
   budget: { offert_restant_eur: number; sur_credit: boolean };
   /** L'outil que le prochain pas exécutera, pour dire l'activité en clair ; `null` : le modèle réfléchit. */

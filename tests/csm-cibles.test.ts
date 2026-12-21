@@ -9,6 +9,11 @@ import {
   BOUTONS_DES_EXCLUSIONS, boutonDeLExclusion, CIBLES_DES_ECRITURES, cibleDeLEcriture, ECRITURES_A_CARTOGRAPHIER, ECRITURES_SANS_CIBLE,
   ESSAI_DANS_LA_CONSOLE, exclusionParSesArguments, GESTES_DES_ECRITURES, gesteDeLEcriture,
 } from '../src/csm/console/cibles';
+import { ecrireMessage, vueDeLaSeance } from '../src/csm/console/pas';
+import {
+  estLectureDeTiers, importeDesFiches, IMPORTS_AU_OUI, OUTILS_QUI_SORTENT, raisonDAccord, type EntreeFil,
+} from '../src/csm/console/fil';
+import { monter, ouvrir, reponse, tour } from './csm-fixtures';
 import {
   CHEMIN_CSM, cleDEtiquette, estCleSure, estUnGeste, lieLAppel, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm,
 } from '../web/lib/partage/cibles-console';
@@ -103,10 +108,8 @@ describe('les cibles des écritures du CSM de la console', () => {
       'update_saved_segment', 'create_tag', 'rename_tag', 'tag_contacts', 'tag_conversation',
     ]) expect(Object.hasOwn(CIBLES_DES_ECRITURES, nom), nom).toBe(true);
     // Les voisines des audiences attendent le lot de leur famille (décision 2) ; le consentement en masse en est sorti avec
-    // le chemin de la campagne (lot 4 de la parité, plus bas).
-    for (const nom of ['set_contact_field', 'sync_shopify_customer_tags', 'sync_klaviyo_segments', 'import_hubspot_list']) {
-      expect(ECRITURES_A_CARTOGRAPHIER.has(nom), nom).toBe(true);
-    }
+    // le chemin de la campagne (lot 4 de la parité), les synchronisations et les imports des outils branchés au lot 5 (plus bas).
+    for (const nom of ['set_contact_field', 'update_contact', 'block_contact']) expect(ECRITURES_A_CARTOGRAPHIER.has(nom), nom).toBe(true);
   });
 
   it('🔴 chaque cible ouvre un écran qui existe, et vise un élément que la table sait construire', () => {
@@ -293,6 +296,143 @@ describe('🔴 les cinq écritures du chemin de la campagne (parité des deux CS
     expect(CHEMIN_CSM.medias).toBe(ECRANS_CONSOLE['parametres-medias']);
     expect(cibleDeLEcriture('add_media', { url: 'https://exemple.fr/brochure.pdf' }, { file: { code: 'x' }, existing: false }))
       .toEqual({ chemin: '/parametres/medias', testid: null });
+  });
+});
+
+describe('🔴 les outils branchés au service des audiences (parité des deux CSM, lot 5)', () => {
+  const SEPT = [
+    'sync_shopify_customer_tags', 'sync_klaviyo_segments', 'import_shopify_order_history', 'import_woocommerce_order_history',
+    'import_shopify_customers', 'import_hubspot_list', 'resume_shopify_store',
+  ];
+  type Propriete = { type?: string; enum?: unknown[] };
+  const SCHEMAS = new Map((OUTILS as ReadonlyArray<{ nom: string; entree?: { properties?: Record<string, Propriete>; required?: string[] } }>)
+    .map((o) => [o.nom, o.entree ?? {}]));
+
+  it('chacune a sa cible et a quitté ce qui reste à cartographier : le CSM de la console les fait, il ne les fait plus faire', () => {
+    for (const nom of SEPT) {
+      expect(Object.hasOwn(CIBLES_DES_ECRITURES, nom), nom).toBe(true);
+      expect(ECRITURES_A_CARTOGRAPHIER.has(nom), nom).toBe(false);
+      expect(ECRITURES_PERMISES, nom).toContain(nom);
+    }
+    // Chaque import soumis à l'accord est une écriture que la console sait montrer.
+    for (const nom of IMPORTS_AU_OUI) expect(Object.hasOwn(CIBLES_DES_ECRITURES, nom), nom).toBe(true);
+  });
+
+  it('chacune montre sa ligne sur la carte de son outil, son volet déplié par l’ancre ; une liste HubSpot, la liste des contacts', () => {
+    const shopify = '/integrations#integration-shopify';
+    expect(cibleDeLEcriture('sync_shopify_customer_tags', { enabled: true }, {})).toEqual({ chemin: shopify, testid: 'integration-shopify-etiquettes' });
+    // Le choix des segments (la même synchronisation) montre leur ligne, même pour n'en plus suivre aucun.
+    expect(cibleDeLEcriture('sync_shopify_customer_tags', { segments: ['123'] }, {})?.testid).toBe('integration-shopify-segments');
+    expect(cibleDeLEcriture('sync_shopify_customer_tags', { segments: [] }, {})?.testid).toBe('integration-shopify-segments');
+    expect(cibleDeLEcriture('import_shopify_customers', { max_contacts: 50 }, { imported: 50 })).toEqual({ chemin: shopify, testid: 'integration-shopify-import' });
+    expect(cibleDeLEcriture('import_shopify_order_history', {}, {})).toEqual({ chemin: shopify, testid: 'integration-shopify-rattrapage' });
+    expect(cibleDeLEcriture('resume_shopify_store', {}, { resumed: true })).toEqual({ chemin: shopify, testid: 'integration-shopify-entete' });
+    expect(cibleDeLEcriture('import_woocommerce_order_history', {}, {}))
+      .toEqual({ chemin: '/integrations#integration-woocommerce', testid: 'integration-woocommerce-rattrapage' });
+    expect(cibleDeLEcriture('sync_klaviyo_segments', { segments: ['Vip01'] }, {}))
+      .toEqual({ chemin: '/integrations#integration-klaviyo', testid: 'klaviyo-segments' });
+    expect(cibleDeLEcriture('import_hubspot_list', { list_id: '42' }, { created: 3 })).toEqual({ chemin: '/contacts', testid: 'contacts-liste' });
+    // L'écran dérive de la carte de la console, l'ancre est celle que l'Accueil, les guides et les repères nomment.
+    expect(CHEMIN_CSM.integration('shopify')).toBe(`${ECRANS_CONSOLE.integrations}#integration-shopify`);
+  });
+
+  it('🔴 sur un fil VIDE, chaque import attend l’accord, sous sa raison à lui ; la synchronisation Shopify et la reprise n’en attendent aucun', () => {
+    for (const nom of IMPORTS_AU_OUI) expect(raisonDAccord(nom, [], {}), nom).toBe('import');
+    // Les deux autres écritures du lot ne créent aucune fiche : sur un fil vide, rien n'est attendu (`null`, pas une sortie).
+    for (const nom of ['sync_shopify_customer_tags', 'resume_shopify_store']) expect(raisonDAccord(nom, [], {}), nom).toBeNull();
+    // Aucune n'est une sortie : elles lisent le compte déjà branché, jamais une adresse prise dans la conversation.
+    for (const nom of SEPT) expect(OUTILS_QUI_SORTENT.has(nom), nom).toBe(false);
+  });
+
+  it('🔴 null et \'\' ne contournent rien ; seul un sync_klaviyo_segments qui ne suit plus aucun segment ([]) passe sans accord', () => {
+    for (const v of [null, '', undefined, 'none', 'declared']) {
+      expect(raisonDAccord('import_shopify_customers', [], { max_contacts: 5, whatsapp_consent: v }), String(v)).toBe('import');
+    }
+    for (const v of [null, '', false, true]) {
+      expect(raisonDAccord('import_shopify_order_history', [], { customers_consent_attested: v }), String(v)).toBe('import');
+    }
+    for (const v of [null, '', undefined, ['Vip01'], 'Vip01']) {
+      expect(raisonDAccord('sync_klaviyo_segments', [], v === undefined ? {} : { segments: v }), JSON.stringify(v)).toBe('import');
+    }
+    expect(raisonDAccord('sync_klaviyo_segments', [], { segments: [] })).toBeNull();
+    // Sans arguments donnés, l'import attend : l'oubli d'un appelant ne lève pas la garde.
+    expect(raisonDAccord('sync_klaviyo_segments', [])).toBe('import');
+    expect(importeDesFiches('find_contacts', {})).toBe(false);
+  });
+
+  it('🔴 dans le pas, l’import seul, appelé d’emblée par appeler_outil, attend l’accord : rien ne part, et l’accord dit son effet', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(
+      reponse(null, [{ nom: 'appeler_outil', args: { nom: 'import_shopify_order_history', arguments: { customers_consent_attested: true } } }]),
+      reponse('Fait.'),
+    );
+    await ecrireMessage(m.deps, qui, 'Rattrapez mes commandes', null);
+    expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
+    expect(m.appelsOutils).toEqual([]);
+    const v = await vueDeLaSeance(m.deps, (await m.seances.lire(qui.tenantId, qui.userId, qui.seanceId))!);
+    // L'attestation qu'il enregistrerait se montre à l'accord, à part.
+    expect(v.accord).toMatchObject({ outil: 'import_shopify_order_history', raison: 'import', attestation: true });
+  });
+
+  it('🔴 l’accord ne dit une attestation que si l’appel la porte à true', async () => {
+    for (const [args, attestation] of [
+      [{}, false], [{ customers_consent_attested: false }, false], [{ customers_consent_attested: 'true' }, false], [{ customers_consent_attested: true }, true],
+    ] as const) {
+      const m = monter();
+      const qui = await ouvrir(m);
+      m.reponses.push(reponse(null, [{ nom: 'appeler_outil', args: { nom: 'import_woocommerce_order_history', arguments: args } }]));
+      await ecrireMessage(m.deps, qui, 'Rattrapez mes commandes', null);
+      await tour(m, qui);
+      const v = await vueDeLaSeance(m.deps, (await m.seances.lire(qui.tenantId, qui.userId, qui.seanceId))!);
+      expect(v.accord?.attestation, JSON.stringify(args)).toBe(attestation);
+    }
+  });
+
+  it('🔴 les aperçus et le suivi des imports sont des lectures sans tiers : l’écriture suivante n’attend plus un accord pour eux', () => {
+    const lu = (outil: string): EntreeFil => ({
+      id: 'e1', role: 'outil', appel_id: 'a0', outil, etat: 'fait', resultat: '{"new":12}', ecran: null, erreur: false, emmener: null,
+      montrer: null, rendez_vous: null, le: '2026-12-21T10:00:00.000Z',
+    });
+    for (const nom of [
+      'preview_shopify_customers', 'preview_shopify_order_history', 'preview_woocommerce_order_history', 'get_shopify_order_history',
+      'get_woocommerce_order_history', 'list_hubspot_lists',
+    ]) {
+      expect(estLectureDeTiers(nom), nom).toBe(false);
+      expect(raisonDAccord('create_saved_segment', [lu(nom)], {}), nom).toBeNull();
+    }
+  });
+
+  it('🔴 chaque argument de consentement d’une écriture cartographiée est classé, `opt_in` compris : un neuf tombe ici', () => {
+    /**
+     * Ce que chacun fait du consentement : un filtre sur les fiches (rien de déclaré) ; une déclaration EXIGÉE par le serveur
+     * (`required`, jamais par défaut) ; omis, rien ne change ; au oui (sa page du oui) ; ou sous l'accord d'un import
+     * (`IMPORTS_AU_OUI`) : le consentement de `import_shopify_customers` déclaré par défaut, l'attestation d'un rattrapage.
+     */
+    const CLASSES: Record<string, 'filtre' | 'requis' | 'inchange_si_omis' | 'au_oui' | 'accord'> = {
+      'tag_contacts.opt_in': 'filtre', 'prepare_campaign.opt_in': 'filtre', 'create_saved_segment.opt_in': 'filtre',
+      'update_saved_segment.opt_in': 'filtre', 'set_contacts_consent.opt_in': 'filtre',
+      'create_contact.opt_in': 'requis', 'import_contacts.opt_in': 'requis', 'create_incoming_webhook.opt_in': 'requis',
+      'update_incoming_webhook.opt_in': 'inchange_si_omis', 'set_contacts_consent.consent': 'au_oui',
+      'import_shopify_customers.whatsapp_consent': 'accord', 'import_shopify_order_history.customers_consent_attested': 'accord',
+      'import_woocommerce_order_history.customers_consent_attested': 'accord',
+    };
+    const trouves = Object.keys(CIBLES_DES_ECRITURES).flatMap((nom) => Object.keys(SCHEMAS.get(nom)?.properties ?? {})
+      .filter((p) => /consent|opt_?in|attest/i.test(p)).map((p) => `${nom}.${p}`));
+    expect(trouves.filter((c) => !Object.hasOwn(CLASSES, c))).toEqual([]);
+    expect(Object.keys(CLASSES).filter((c) => !trouves.includes(c))).toEqual([]);
+    for (const [cle, classe] of Object.entries(CLASSES)) {
+      const [nom, prop] = cle.split('.') as [string, string];
+      if (classe === 'requis') expect(SCHEMAS.get(nom)!.required, cle).toContain(prop);
+      if (classe === 'accord') expect(IMPORTS_AU_OUI.has(nom), cle).toBe(true);
+      if (classe === 'au_oui') expect(cibleDeLEcriture(nom, {}, { go_live: { go_live_id: OUI } })?.testid, cle).toBe('mise-en-ligne-bouton');
+    }
+    // HubSpot et Klaviyo n'ont pas d'argument de consentement : géré dans HubSpot, attesté au branchement de Klaviyo. L'accord
+    // les couvre.
+    for (const nom of ['import_hubspot_list', 'sync_klaviyo_segments']) {
+      expect(trouves.filter((c) => c.startsWith(`${nom}.`)), nom).toEqual([]);
+      expect(IMPORTS_AU_OUI.has(nom), nom).toBe(true);
+    }
   });
 });
 

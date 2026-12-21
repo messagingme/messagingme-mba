@@ -840,6 +840,30 @@ describe('les outils MCP du rattrapage', () => {
     expect(lignes).toHaveLength(1);
   });
 
+  it('🔴 parité, lot 5 : l’attestation ne s’enregistre qu’à true, jamais par défaut ; son origine dérive de via (la console pour son CSM)', async () => {
+    const lancer = async (args: Record<string, unknown>, via?: 'mcp' | 'csm') => {
+      const { deps } = monterReprise({ attestation: null });
+      const attestations: Array<{ coche: boolean; origine: string }> = [];
+      const store = {
+        lire: async () => ({ domaine: BOUTIQUE_REPRISE.domaine, etat: 'connectee' }),
+        attester: async (_t: string, a: { coche: boolean; origine: string }) => {
+          attestations.push({ coche: a.coche, origine: a.origine });
+          deps.attestation = async () => ATTESTATION_REPRISE;
+        },
+        attestation: async () => ATTESTATION_REPRISE,
+      };
+      await outil('import_shopify_order_history').executer(mcp(deps, true, { store }), T, args, PERSONNE, via).catch(() => undefined);
+      return attestations;
+    };
+    // Le CSM de la console (`via: 'csm'`) : l'attestation est celle de la console, jamais `claude_code`.
+    expect(await lancer({ customers_consent_attested: true }, 'csm')).toEqual([{ coche: true, origine: 'console' }]);
+    expect(await lancer({ customers_consent_attested: true }, 'mcp')).toEqual([{ coche: true, origine: 'claude_code' }]);
+    // Omise, fausse, nulle ou vide : rien n'est attesté (le rattrapage se refuse alors, sans attestation déjà donnée).
+    for (const v of [undefined, false, null, '', 'true']) {
+      expect(await lancer(v === undefined ? {} : { customers_consent_attested: v }, 'csm'), String(v)).toEqual([]);
+    }
+  });
+
   it('un refus de la gestion devient le refus de l’outil, avec sa phrase', async () => {
     const { deps } = monterReprise({ boutique: null });
     await expect(outil('preview_shopify_order_history').executer(mcp(deps), T, {}, PERSONNE)).rejects.toThrow(/Aucune boutique Shopify/);

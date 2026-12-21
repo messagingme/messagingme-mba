@@ -139,6 +139,20 @@ export const TESTID_CSM = {
   segmentApplique: (id: string): string => `segment-applique-${id}`,
   segmentRenommer: (id: string): string => `segment-renommer-${id}`,
   segmentSupprimer: (id: string): string => `segment-supprimer-${id}`,
+  // Les lignes de la carte d'un outil branché, dans Tools > Intégrations (parité des deux CSM, lot 5) : ce qu'une
+  // synchronisation ou un import du CSM a fait. La carte vit dans un volet replié : son adresse le déplie
+  // (`CHEMIN_CSM.integration`), et le cadre aussi, sur l'écran déjà ouvert (`CadreRepere`).
+  /** L'en-tête de la carte Shopify, la boutique et son état : seul à rester après la reprise d'une boutique en pause. */
+  shopifyEntete: 'integration-shopify-entete',
+  /** La ligne « Importer » des clients de la boutique Shopify abonnés à son marketing. */
+  shopifyImport: 'integration-shopify-import',
+  /** La synchronisation des étiquettes des clients Shopify, et les segments Shopify suivis, la même synchronisation. */
+  shopifyEtiquettes: 'integration-shopify-etiquettes',
+  shopifySegments: 'integration-shopify-segments',
+  /** Le rattrapage des commandes passées d'une boutique, par sa plateforme (`shopify`, `woocommerce`). */
+  rattrapage: (plateforme: string): string => `integration-${plateforme}-rattrapage`,
+  /** Les segments Klaviyo à suivre, et ce que la dernière lecture de chacun a trouvé. */
+  klaviyoSegments: 'klaviyo-segments',
   /** La carte du numéro WhatsApp de l'Accueil, quand l'espace en a un. */
   carteNumero: 'numero-card',
   /** La carte de l'agent de Meta de l'Accueil, son interrupteur compris. */
@@ -214,6 +228,11 @@ export const CHEMIN_CSM = {
   segment: (id: string): string => `${CONTACTS}?segment=${enc(id)}`,
   /** La médiathèque (parité des deux CSM, lot 4) : dérivée de la carte, comme les campagnes. */
   medias: ecranDeLaCarte('parametres-medias'),
+  /**
+   * La carte d'un outil branché dans Tools > Intégrations (parité des deux CSM, lot 5) : son ancre déplie son volet au
+   * chargement (`VoletIntegration`), celle que l'Accueil, les guides et les repères nomment déjà.
+   */
+  integration: (outil: 'shopify' | 'woocommerce' | 'klaviyo'): string => `${ecranDeLaCarte('integrations')}#integration-${outil}`,
 } as const;
 
 /**

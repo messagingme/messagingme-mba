@@ -1,5 +1,7 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { DepsMcp, OutilMcp } from './outils';
+import { origineDuVia, type ViaMcp } from './via';
+import { effacementsAcceptes, refusDesEffacements } from './outils-fiches';
 import { RefusOutil, entierBorne, familleDuRefus, refusDuCoeur, refusDuPlafond, texteObligatoire } from './saisie';
 import { signataire } from './outils-agent';
 import { attesterOuRetirer, importerLesClients, mettreEnPause } from '../http/shopify';
@@ -209,9 +211,9 @@ function versAutomation(l: EtatLigne, scenarios: boolean) {
  * Par le MÊME geste que la case de la console et que `withdraw_shopify_consent` (`attesterOuRetirer`) : journalisée comme
  * eux (relecture de la 7f-2, un audit sur `shopify.attestation` voyait les retraits de Claude et jamais ses cochages).
  */
-async function attester(deps: DepsMcp, tenantId: string, par: string | null): Promise<void> {
+async function attester(deps: DepsMcp, tenantId: string, par: string | null, via: ViaMcp | undefined): Promise<void> {
   valeur(await attesterOuRetirer(
-    { gestion: deps.shopify, audit: deps.journal }, tenantId, { coche: true, langue: 'fr', origine: 'claude_code' },
+    { gestion: deps.shopify, audit: deps.journal }, tenantId, { coche: true, langue: 'fr', origine: origineDuVia(via) },
     par === null ? {} : { auth: { userId: par } },
   ));
 }
@@ -283,12 +285,12 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
       additionalProperties: false,
     },
     ecran: () => LISTES.integrations,
-    async executer(deps: DepsMcp, tenantId, args, personne) {
+    async executer(deps: DepsMcp, tenantId, args, personne, via) {
       const c = await deps.couteux.consommer(tenantId);
       if (!c.accepte) throw refusDuPlafond(c.attenteMs);
       const vue = valeur(await connecterShopify(deps.shopify, tenantId, { boutique: args.store, clientId: args.client_id, secret: args.client_secret }, personne?.userId ?? null, 'claude_code'));
       journaliser('info', 'mcp_shopify_connectee', { tenantId, userId: personne?.userId ?? null, boutique: vue.domaine });
-      if (args.customers_consent_attested === true) await attester(deps, tenantId, personne?.userId ?? null);
+      if (args.customers_consent_attested === true) await attester(deps, tenantId, personne?.userId ?? null, via);
       return { store: vue.domaine, name: vue.nom, country: vue.pays, currency: vue.devise, state: vue.etat };
     },
   },
@@ -352,11 +354,11 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
       additionalProperties: false,
     },
     ecran: () => LISTES.messagesShopify,
-    async executer(deps: DepsMcp, tenantId, args, personne) {
+    async executer(deps: DepsMcp, tenantId, args, personne, via) {
       // Un plugin d'avant le 2026-10-26 envoie encore `customers_consented` : hors schéma, le serveur la refuse avant
       // l'outil depuis le 2026-11-04 (`refusDesClesInconnues`), avec le refus générique (`todo.md`).
       // L'attestation du marchand d'abord (2026-11-20) : sans elle, aucun allumage ne passe.
-      if (args.customers_consent_attested === true) await attester(deps, tenantId, personne?.userId ?? null);
+      if (args.customers_consent_attested === true) await attester(deps, tenantId, personne?.userId ?? null, via);
       const r = valeur(await brancherMessage(deps.shopify, tenantId, {
         evenement: args.event, modele: args.template, langue: args.language, variables: args.variables, actif: args.active,
         delaiMinutes: args.delay_minutes, agentId: args.agent_id,
@@ -556,7 +558,7 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
       + 'the numbers the merchant chooses from (up to the free places, or a higher plan) before import_shopify_customers. '
       + 'When the workspace replaces its oldest contacts once full (a Business or Entreprise option), importable goes up to '
       + 'the whole limit and oldest_deleted tells how many of the oldest contacts the import would permanently delete: say it '
-      + 'before importing. Counts toward the workspace\'s heavy operations.',
+      + 'before importing, and pass it as delete_oldest once the user accepts. Counts toward the workspace\'s heavy operations.',
     annotations: { title: 'Count the Shopify customers to import', readOnlyHint: true, openWorldHint: true },
     entree: { type: 'object', properties: {} },
     async executer(deps: DepsMcp, tenantId) {
@@ -582,8 +584,11 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
       + 'SMS agreement is not a WhatsApp one): they then get no marketing template until they agree. Either way a number '
       + 'that said STOP stays opted out, even when its record was deleted since. A max_contacts '
       + `above the plan's free places is refused, nothing is written halfway. At most ${IMPORT_MAX} per call; calling again imports the `
-      + 'next ones without duplicates. Records already in the workspace are left untouched. Written to the audit log. Counts '
-      + 'toward the workspace\'s heavy operations.',
+      + 'next ones without duplicates. Records already in the workspace are left untouched. On a full Business or Enterprise '
+      + 'workspace set so that the oldest contact makes room, the import would delete the oldest contacts for good, with '
+      + 'their conversations: it is then refused with their number, and passes only with delete_oldest set to at least that '
+      + 'number, the deletions the user accepted (preview_shopify_customers gives it: oldest_deleted). Written to the audit '
+      + 'log. Counts toward the workspace\'s heavy operations.',
     annotations: { title: 'Import the Shopify customers', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     entree: {
       type: 'object',
@@ -594,6 +599,7 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
           description: 'declared (default): the user declares that these customers agreed to receive their WhatsApp messages, '
             + 'and they are opted in; none: imported without WhatsApp consent, as the console card does, for a user who wants that.',
         },
+        delete_oldest: { type: 'integer', minimum: 0, description: 'Only when the workspace makes room: how many of the oldest contacts the user accepts to delete for good (oldest_deleted of preview_shopify_customers, or the number the refusal gave).' },
       },
       required: ['max_contacts'],
       additionalProperties: false,
@@ -607,13 +613,18 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
       if (typeof choix !== 'string' || !(CONSENTEMENTS_IMPORT as readonly string[]).includes(choix)) {
         throw new RefusOutil('whatsapp_consent : declared (les clients déclarés consentants par la personne) ou none (sans consentement, comme la console)', 'invalid_args');
       }
+      const accepte = effacementsAcceptes(args.delete_oldest);
       const c = await deps.couteux.consommer(tenantId);
       if (!c.accepte) throw refusDuPlafond(c.attenteMs);
       const userId = signataire(personne);
       const declarePar = choix === 'declared' ? userId : null;
-      const b = valeur(await importerLesClients(
-        { gestion: deps.shopify, audit: deps.journal }, tenantId, args.max_contacts, declarePar, { auth: { userId } },
-      ));
+      // 🔴 LE PLUS ANCIEN LAISSE SA PLACE : un import qui effacerait des contacts l'annonce AVANT d'écrire, et ne passe qu'avec
+      // l'accord dit de ce nombre (`delete_oldest`), comme `import_contacts` et `import_hubspot_list`.
+      const r = await importerLesClients(
+        { gestion: deps.shopify, audit: deps.journal }, tenantId, args.max_contacts, declarePar, { auth: { userId } }, accepte ?? 0,
+      );
+      if (!r.ok && 'effacements' in r) throw refusDesEffacements(r.effacements);
+      const b = valeur(r);
       journaliser('info', 'mcp_shopify_clients_importes', { tenantId, userId, importes: b.importes, retablis: b.retablis, consentement: choix });
       return {
         imported: b.importes, restored: b.retablis, left_out: b.restent, free_places_left: b.placesLibres, tag: b.etiquette,
@@ -688,11 +699,11 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
       additionalProperties: false,
     },
     ecran: () => LISTES.integrations,
-    async executer(deps: DepsMcp, tenantId, args, personne) {
+    async executer(deps: DepsMcp, tenantId, args, personne, via) {
       const c = await deps.couteux.consommer(tenantId);
       if (!c.accepte) throw refusDuPlafond(c.attenteMs);
       // L'attestation du marchand d'abord (lot 5b) : sans elle, le rattrapage ne crée aucune fiche et se refuse.
-      if (args.customers_consent_attested === true) await attester(deps, tenantId, personne?.userId ?? null);
+      if (args.customers_consent_attested === true) await attester(deps, tenantId, personne?.userId ?? null, via);
       const r = valeurDuRattrapage(await lancerReprise(deps.shopify.reprise, tenantId, personne?.userId ?? null));
       journaliser('info', 'mcp_shopify_rattrapage', { tenantId, userId: personne?.userId ?? null, reprise: r.id });
       return { ...versRattrapage(r), next_step: 'get_shopify_order_history follows it: a few minutes for most stores, over an hour for the largest' };
@@ -769,10 +780,10 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
     entree: { type: 'object', properties: {}, additionalProperties: false },
     // La case de l'attestation et les automations qu'elle éteint sont en tête de Scénario > Automation > Shopify.
     ecran: () => LISTES.messagesShopify,
-    async executer(deps: DepsMcp, tenantId, _args, personne) {
+    async executer(deps: DepsMcp, tenantId, _args, personne, via) {
       const auteur = { auth: { userId: signataire(personne) } };
       const a = valeur(await attesterOuRetirer(
-        { gestion: deps.shopify, audit: deps.journal }, tenantId, { coche: false, langue: 'fr', origine: 'claude_code' }, auteur,
+        { gestion: deps.shopify, audit: deps.journal }, tenantId, { coche: false, langue: 'fr', origine: origineDuVia(via) }, auteur,
       ));
       return { customers_consent_attested: a?.coche === true };
     },

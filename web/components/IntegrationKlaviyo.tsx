@@ -12,6 +12,7 @@ import {
   brancherKlaviyo, debrancherKlaviyo, lireKlaviyo, reglerSignauxKlaviyo, suivreSegmentsKlaviyo, synchroniserKlaviyo,
   type IntegrationKlaviyoVue, type SignauxKlaviyoVue,
 } from '@/lib/api-klaviyo';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** Une synchronisation qui tourne : le volet la relit à ce rythme, jusqu'à sa fin. */
 const RELECTURE_MS = 10_000;
@@ -261,7 +262,7 @@ function SegmentsKlaviyo({ tenantId }: { tenantId: string }) {
           </p>
         )}
 
-        <div className="space-y-1" data-testid="klaviyo-segments">
+        <div className="space-y-1" data-testid={TESTID_CSM.klaviyoSegments}>
           <p className="text-sm font-medium text-ink-900">
             {t(`Segments Klaviyo à suivre, ${v.segmentsMax} au plus`, `Klaviyo segments to follow, ${v.segmentsMax} at most`)}
           </p>

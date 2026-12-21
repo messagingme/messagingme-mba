@@ -218,6 +218,26 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
     const c = uuid(args.conversation_id, lu(v, 'conversation_id'));
     return c === null ? page(CHEMIN_CSM.inbox) : { chemin: CHEMIN_CSM.conversation(c), testid: TESTID_CSM.conversationEtiquettes(c) };
   },
+
+  // 🔴 LES OUTILS BRANCHÉS, AU SERVICE DES AUDIENCES (parité des deux CSM, lot 5) : chaque synchronisation ou import montre
+  // sa ligne sur la carte de son outil, dans Tools > Intégrations, son volet déplié. Ceux qui créent des fiches consentantes
+  // attendent toujours l'accord de l'admin, qui dit cet effet (`IMPORTS_AU_OUI`, `src/csm/console/fil.ts`).
+  // Les étiquettes et les segments Shopify sont une même synchronisation : le choix des segments montre leur ligne.
+  sync_shopify_customer_tags: (args) => ({
+    chemin: CHEMIN_CSM.integration('shopify'),
+    testid: args.segments === undefined ? TESTID_CSM.shopifyEtiquettes : TESTID_CSM.shopifySegments,
+  }),
+  import_shopify_customers: () => ({ chemin: CHEMIN_CSM.integration('shopify'), testid: TESTID_CSM.shopifyImport }),
+  import_shopify_order_history: () => ({ chemin: CHEMIN_CSM.integration('shopify'), testid: TESTID_CSM.rattrapage('shopify') }),
+  import_woocommerce_order_history: () => ({ chemin: CHEMIN_CSM.integration('woocommerce'), testid: TESTID_CSM.rattrapage('woocommerce') }),
+  // Reprise, la boutique perd sa ligne « En pause » : son en-tête dit qu'elle est branchée.
+  resume_shopify_store: () => ({ chemin: CHEMIN_CSM.integration('shopify'), testid: TESTID_CSM.shopifyEntete }),
+  // Un segment suivi crée des fiches consentantes sur l'attestation donnée au branchement de Klaviyo (un geste de la
+  // personne : `connect_klaviyo` est une exclusion) ; ses segments, et ce que leur lecture a trouvé.
+  sync_klaviyo_segments: () => ({ chemin: CHEMIN_CSM.integration('klaviyo'), testid: TESTID_CSM.klaviyoSegments }),
+  // Une liste HubSpot s'importe depuis l'audience d'une campagne, sans carte : ses contacts, dans la liste, comme un import.
+  // Ils arrivent consentants, le consentement étant géré dans HubSpot (`importerContactsListeHubspot`), comme dans la console.
+  import_hubspot_list: () => ({ chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactsListe }),
 };
 
 /** Les écritures qui n'ouvrent rien, chacune avec sa raison (le test l'exige). */
@@ -241,8 +261,7 @@ export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
  */
 export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
   // Les audiences voisines des campagnes, pour le lot de leur famille (décision 2).
-  'block_contact', 'import_hubspot_list', 'import_shopify_customers', 'set_contact_field',
-  'sync_klaviyo_segments', 'sync_shopify_customer_tags', 'update_contact', 'update_field',
+  'block_contact', 'set_contact_field', 'update_contact', 'update_field',
   // L'agent de Meta.
   'add_meta_agent_faq', 'add_meta_agent_file', 'add_meta_agent_mcp_tool', 'add_meta_agent_skill', 'add_meta_agent_tool',
   'add_meta_agent_website', 'create_meta_agent_interactive_message', 'import_meta_agent_faq', 'publish_meta_agent_tools',
@@ -251,8 +270,7 @@ export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
   'update_meta_agent_settings', 'update_meta_agent_skill', 'update_meta_agent_tool',
   // HubSpot, Shopify et WooCommerce.
   'create_hubspot_line', 'set_hubspot_features', 'set_hubspot_fields', 'set_hubspot_inbox', 'set_hubspot_line',
-  'set_hubspot_sync', 'import_shopify_order_history', 'import_woocommerce_order_history', 'resume_shopify_store',
-  'set_shopify_message', 'set_woocommerce_automation', 'withdraw_shopify_consent',
+  'set_hubspot_sync', 'set_shopify_message', 'set_woocommerce_automation', 'withdraw_shopify_consent',
   // Le reste du catalogue.
   'assign_conversation', 'buy_credit', 'change_plan_quantity',
   'create_ad_draft', 'create_channel_link', 'create_email_template', 'create_group', 'create_rcs_message',

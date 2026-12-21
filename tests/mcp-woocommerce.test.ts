@@ -155,6 +155,24 @@ describe('les outils WooCommerce de Claude', () => {
     });
   });
 
+  it('🔴 parité, lot 5 : l’attestation d’un rattrapage ne s’enregistre qu’à true ; son origine dérive de via (la console pour son CSM)', async () => {
+    const csm = monter();
+    csm.store.vue = BRANCHEE;
+    await outil('import_woocommerce_order_history').executer(csm.deps, T, { customers_consent_attested: true }, personne, 'csm');
+    expect(csm.store.attestations).toEqual([expect.objectContaining({ coche: true, origine: 'console' })]);
+    // Omise : rien n'est attesté ; nulle ou vide : refusée avant tout.
+    const omise = monter();
+    omise.store.vue = BRANCHEE;
+    await outil('import_woocommerce_order_history').executer(omise.deps, T, {}, personne, 'csm').catch(() => undefined);
+    expect(omise.store.attestations).toEqual([]);
+    for (const v of [null, '']) {
+      const m = monter();
+      m.store.vue = BRANCHEE;
+      await expect(outil('import_woocommerce_order_history').executer(m.deps, T, { customers_consent_attested: v }, personne, 'csm'), String(v)).rejects.toThrow(/true ou false/);
+      expect(m.store.attestations, String(v)).toEqual([]);
+    }
+  });
+
   it('lot 3 : le plafond des opérations lourdes refuse l’aperçu et l’import avant tout ; un drapeau faux refuse sans rien écrire', async () => {
     const m = monter({ plafond: true });
     m.store.vue = BRANCHEE;

@@ -13,6 +13,7 @@ import { ShopifyImport } from '@/components/ShopifyImport';
 import { ShopifyRattrapage } from '@/components/ShopifyRattrapage';
 import { ShopifyEtiquettes } from '@/components/ShopifyEtiquettes';
 import { ShopifySegments } from '@/components/ShopifySegments';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * TOOLS > INTÉGRATIONS > SHOPIFY : brancher la boutique, la débrancher, importer ses clients abonnés, rattraper ses
@@ -123,7 +124,7 @@ export function ReglageShopify({ tenantId, siAbsente = null }: { tenantId: strin
       {b !== null && (
         <div className="mt-2 space-y-4 text-sm">
           <LigneShopify
-            grand testid="integration-shopify-entete"
+            grand testid={TESTID_CSM.shopifyEntete}
             libelle={<span data-testid="integration-shopify-nom">{b.nom ?? b.domaine}</span>}
             detail={(
               <p className={branche ? 'text-ink-500' : 'text-danger'} data-testid="integration-shopify-etat">
@@ -171,7 +172,7 @@ export function ReglageShopify({ tenantId, siAbsente = null }: { tenantId: strin
           )}
           {branche && (
             <LigneShopify
-              testid="integration-shopify-import"
+              testid={TESTID_CSM.shopifyImport}
               libelle={t('Vos clients abonnés à votre marketing dans Shopify peuvent entrer dans vos contacts.', 'Your customers subscribed to your marketing in Shopify can join your contacts.')}
               bouton={(
                 <Bouton type="button" taille="petite" variante="secondaire" className="w-full" onClick={() => setImportOuvert(true)} data-testid="integration-shopify-importer">

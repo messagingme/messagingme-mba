@@ -75,7 +75,7 @@ export function HubspotListImport({ tenantId, onImported, onBusyChange }: {
         <h2 className="text-base font-semibold text-ink-900">{t('Importer une liste HubSpot', 'Import a HubSpot list')}</h2>
         {!loading && <button onClick={() => void load()} className="text-xs text-brand-600 hover:underline">{t('Rafraîchir', 'Refresh')}</button>}
       </div>
-      <p className="mt-1 text-xs text-ink-500">{t('Les contacts de la liste choisie sont importés une fois dans votre mini-CRM, étiquetés, puis ciblables. L’opt-in n’est jamais présumé.', 'The chosen list contacts are imported into your mini-CRM (one-off), tagged, then targetable as recipients. Opt-in is never assumed.')}</p>
+      <p className="mt-1 text-xs text-ink-500">{t('Les contacts de la liste choisie sont importés une fois dans votre mini-CRM, étiquetés et consentants (le consentement est géré dans HubSpot), puis ciblables. Un contact qui a dit STOP le reste.', 'The chosen list contacts are imported into your mini-CRM (one-off), tagged and opted in (consent is managed in HubSpot), then targetable as recipients. A contact who said STOP stays opted out.')}</p>
 
       {loading ? (
         <p className="mt-4 text-sm text-ink-500">{t('Chargement des listes…', 'Loading lists…')}</p>

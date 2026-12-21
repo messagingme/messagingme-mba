@@ -8577,7 +8577,16 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   la console fait faire, et qui ne fait que diminuer, lot de famille après lot de famille). 🔴 **Un outil d'écriture
   ajouté au catalogue MCP choisit sa table dans le même commit** : sans elle, `tests/csm-cibles.test.ts` échoue en le
   nommant et dit où le ranger. Les écritures que ses textes nomment (`outilsDesTextesConsole`) ont toutes leur écran
-  (`tests/csm-console.test.ts`). Les outils MCP passent par `traiterMessage`, comme depuis Claude Code, au nom de l'admin
+  (`tests/csm-console.test.ts`). 🔴 **Un import qui crée des fiches consentantes attend TOUJOURS l'accord de l'admin**
+  (parité des deux CSM, lot 5), fil vide ou non : `IMPORTS_AU_OUI` (`src/csm/console/fil.ts`), raison `import`, que le
+  panneau dit en clair (des fiches créées, déclarées consentantes sous l'attestation de la boutique ou de l'outil, des
+  places de l'offre prises) ; seul `sync_klaviyo_segments` avec `segments: []`, qui ne crée rien, y échappe. L'attestation
+  suffit (décision du 2026-11-24) : aucun argument de consentement n'est exigé de plus. Un rattrapage qui porte
+  `customers_consent_attested: true` enregistre l'attestation du marchand, que l'accord montre à part (`attestation`) ;
+  son origine dérive de `via` (`origineDuVia`, `src/mcp/via.ts`) : `console` pour le CSM, jamais `claude_code`. Les
+  aperçus et le suivi des imports sont des lectures sans tiers. Une ligne dans un volet replié (la carte d'un outil de
+  Tools > Intégrations) : le cadre le déplie à sa première apparition seulement (`CadreRepere`), l'ancre ne le faisant
+  qu'au chargement de l'écran ; refermé, le volet le reste et le cadre s'efface (`checkVisibility`). Les outils MCP passent par `traiterMessage`, comme depuis Claude Code, au nom de l'admin
   (`autorisationId: null`, journal `via: 'csm'`, accès `csm:<séance>`), sous le plafond coûteux de la console. Les
   outils de séance (`noter_besoin`, `lire_besoin`, `lire_outils_du_client`, `emmener`, `montrer`, `chercher_outils`,
   `lire_outil`, `appeler_outil`, `lire_faq`, `lire_regles`, `lire_fiche`) sont exécutés par le pas ; sous `appeler_outil`,

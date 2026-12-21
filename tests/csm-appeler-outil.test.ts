@@ -366,9 +366,12 @@ describe('🔴 la lecture de tiers, garde FERMÉE sur tout le catalogue (tâche 
     const deContacts = [
       'list_possible_refusals', 'get_contact_history', 'export_contact_history', 'search_contacts', 'get_contact_report',
       'list_analyzed_conversations', 'get_conversation_insights', 'list_unsubscribed_contacts', 'list_blocked_contacts',
-      'list_error_contacts', 'list_campaign_failures', 'get_webhook_deliveries', 'get_shopify_order_history',
-      'get_woocommerce_order_history', 'preview_shopify_customers', 'list_knowledge', 'list_mcp_server_tools', 'get_message_media',
+      'list_error_contacts', 'list_campaign_failures', 'get_webhook_deliveries', 'list_knowledge', 'list_mcp_server_tools',
+      'get_message_media',
     ];
+    // `get_shopify_order_history`, `get_woocommerce_order_history` et `preview_shopify_customers` en sont sortis au lot 5 de la
+    // parité : relus, ils ne rendent que des comptes, des dates, un état et nos phrases, jamais le texte d'un client
+    // (`tests/csm-cibles.test.ts`, les aperçus et le suivi des imports).
     for (const nom of deContacts) {
       expect(LECTURES_SANS_TIERS.has(nom), `${nom} déclaré sûr`).toBe(false);
       expect(estLectureDeTiers(nom), nom).toBe(true);

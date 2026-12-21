@@ -658,6 +658,9 @@ Ce que la relecture du lot 2 (les savoirs et la méthode, 2026-12-17) a laissé,
   « Une demande plus récente… »), parties pour la même raison ; les séances `cliqueurs` et `cliqueurs_free` du banc,
   encore classées « hors des recettes » alors que la recette `campagne` les couvre, et le commentaire « sept besoins »
   de `src/csm/banc.ts`.
+- **Ce que la relecture du lot 5 (les synchronisations d'audience, 2026-12-21) a laissé** : `optInSource` écrit encore
+  « déclaré dans Claude » pour un import des clients Shopify lancé par le CSM de la console (l'attestation, elle, dit
+  `console`) ; une liste HubSpot importée ouvre `/contacts` sans filtre sur son étiquette.
 
 ## 🟡 Le CSM de la console, essai 372 : ce qui reste (2026-12-15)
 

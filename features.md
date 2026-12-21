@@ -2945,8 +2945,19 @@ avant d'être mis en ligne.
   comprise, ou le prix de Meta pour des numéros français), sans rien envoyer : il entoure « Envoyer à N contacts » sur la
   page du oui. Des contacts sans accord marketing que vous avez recueilli : il prépare votre déclaration, qui ne vaut qu'à votre
   clic (« Passer N contacts en opt-in »).
+- **Vos outils branchés, lus avant de compter** (2026-12-21) : un outil branché pas encore lu, il vous propose de le lire
+  d'abord, si l'audience en a besoin : synchroniser les étiquettes et les segments de vos clients Shopify, suivre des
+  segments Klaviyo, rattraper les commandes passées de votre boutique (Shopify, WooCommerce), importer vos clients Shopify
+  abonnés à votre marketing ou une liste HubSpot, reprendre une boutique Shopify en pause. Il vous dit d'abord son aperçu,
+  chiffres compris (les fiches créées, les places de votre offre qu'elles prennent, les plus anciens contacts effacés
+  d'un espace plein), puis compte l'audience une fois la lecture faite ; un long rattrapage se dit en cours. Chaque import
+  attend votre accord dans le panneau, qui dit son effet : des fiches créées, déclarées consentantes sous l'attestation de
+  votre boutique ou de votre outil (le consentement géré dans HubSpot pour une liste HubSpot), sans question client par
+  client ; l'attestation de la boutique, il ne la coche que si vous la lui avez dite, et l'accord le montre.
 - **Ce qu'il prépare ou retouche, il en ouvre la ligne et l'entoure** : la campagne, le segment ou l'étiquette, le modèle
-  corrigé, le scénario dupliqué ou dont il annule la publication programmée ; un fichier ajouté, la médiathèque.
+  corrigé, le scénario dupliqué ou dont il annule la publication programmée ; un fichier ajouté, la médiathèque ; une
+  synchronisation ou un import d'un outil branché, sa ligne sur la carte de l'outil dans Intégrations (la liste des contacts
+  pour une liste HubSpot).
   Supprimer une campagne, un segment ou une étiquette, et arrêter une campagne, restent vos gestes : il ouvre l'écran et
   entoure le bouton exact que vous cliquez, sans jamais le faire lui-même.
 - **Il ne clique jamais à votre place** : ce qui fait répondre un robot, publie un scénario ou allume une automation

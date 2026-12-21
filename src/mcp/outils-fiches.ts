@@ -176,6 +176,20 @@ async function lectureCsv<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Le refus d'un import qui effacerait pour de bon `n` contacts parmi les plus anciens (l'espace plein, où le plus ancien
+ * laisse sa place) : le dire au client, et relancer avec `delete_oldest` s'il l'accepte. Celui d'une liste HubSpot et des
+ * clients Shopify ; `import_contacts` garde le sien, sans cause.
+ */
+export function refusDesEffacements(n: number): RefusOutil {
+  return new RefusOutil(
+    `Cet import effacerait pour de bon ${n === 1 ? 'le contact le plus ancien' : `les ${n} contacts les plus anciens`} `
+    + `de l’espace, avec ${n === 1 ? 'ses' : 'leurs'} conversations, pour faire de la place (l’espace est plein et le `
+    + `plus ancien y laisse sa place) : dites-le au client, et relancez avec delete_oldest: ${n} s’il l’accepte.`,
+    'conflict', { cause: 'effacements_a_accepter' },
+  );
+}
+
 /** Le nombre d'effacements que le client accepte (`delete_oldest`), s'il en donne un. */
 export function effacementsAcceptes(v: unknown): number | undefined {
   if (v === undefined) return undefined;

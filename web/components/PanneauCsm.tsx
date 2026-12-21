@@ -59,6 +59,14 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   test_agent: ['J’essaie l’agent IA', 'Trying the AI agent'],
   preview_site: ['Je lis votre site', 'Reading your website'],
   import_site: ['J’importe votre site dans la connaissance de l’agent', 'Importing your website into the agent’s knowledge'],
+  // Les outils branchés au service des audiences (parité des deux CSM, lot 5).
+  sync_shopify_customer_tags: ['Je synchronise les étiquettes et les segments de vos clients Shopify', 'Syncing your Shopify customers’ tags and segments'],
+  import_shopify_customers: ['J’importe vos clients Shopify abonnés', 'Importing your subscribed Shopify customers'],
+  import_shopify_order_history: ['Je rattrape les commandes passées de votre boutique Shopify', 'Catching up your Shopify store’s past orders'],
+  import_woocommerce_order_history: ['Je rattrape les commandes passées de votre boutique WooCommerce', 'Catching up your WooCommerce store’s past orders'],
+  sync_klaviyo_segments: ['Je synchronise vos segments Klaviyo', 'Syncing your Klaviyo segments'],
+  import_hubspot_list: ['J’importe une liste HubSpot', 'Importing a HubSpot list'],
+  resume_shopify_store: ['Je reprends votre boutique Shopify', 'Resuming your Shopify store'],
   propose_go_live: ['Je prépare le bouton de mise en ligne', 'Preparing the go-live button'],
   create_automation: ['Je prépare une automation', 'Preparing an automation'],
   update_automation: ['Je règle l’automation', 'Adjusting the automation'],
@@ -944,11 +952,22 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
           <p className="font-medium text-alerte-900">
             {seance.accord.raison === 'sortie'
               ? t('Le CSM veut appeler une adresse hors de Messaging Me :', 'The assistant wants to call an address outside Messaging Me:')
-              : t('Le CSM a lu des messages ou des fiches de vos contacts ; avant de faire ce réglage, il vous demande votre accord :',
-                'The assistant read your contacts’ messages or records; before making this change, it asks for your consent:')}
+              : seance.accord.raison === 'import'
+                // Parité des deux CSM, lot 5 : l'effet en clair, ce que l'import crée et ce qu'il déclare.
+                ? t('Cet import crée ou complète des fiches de contacts, déclarées consentantes à vos messages WhatsApp sous l’attestation donnée pour votre boutique ou votre outil (pour une liste HubSpot, le consentement géré dans HubSpot) ; les fiches créées prennent des places de votre offre. Il attend votre accord :',
+                  'This import creates or updates contact records, declared as consenting to your WhatsApp messages under the attestation given for your store or tool (for a HubSpot list, the consent managed in HubSpot); the records created take places in your plan. It waits for your consent:')
+                : t('Le CSM a lu des messages ou des fiches de vos contacts ; avant de faire ce réglage, il vous demande votre accord :',
+                  'The assistant read your contacts’ messages or records; before making this change, it asks for your consent:')}
           </p>
           <p className="mt-1 text-ink-900">{libelleOutil(seance.accord.outil, t)}</p>
           {seance.accord.destination && <p className="mt-1 break-all font-medium text-ink-900" data-testid="csm-accord-destination">{seance.accord.destination}</p>}
+          {/* 🔴 L'attestation légale que ce rattrapage enregistre en votre nom : posée seulement si vous l'avez dite au CSM. */}
+          {seance.accord.attestation === true && (
+            <p className="mt-1 font-medium text-ink-900" data-testid="csm-accord-attestation">
+              {t('Il enregistre aussi, en votre nom, l’attestation que les clients de votre boutique ont accepté vos messages WhatsApp, offres comprises.',
+                'It also records, in your name, the attestation that your store’s customers agreed to receive your WhatsApp messages, offers included.')}
+            </p>
+          )}
           {/* 4.6 a : ce qui part en plus du message, quand quelque chose part, et ce que c'est (relecture de la 4.6 a : l'admin
               accorde ce qu'il voit, fiche comprise). */}
           {seance.accord.fiche_jointe && (

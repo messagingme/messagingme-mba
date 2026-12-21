@@ -673,7 +673,7 @@ describe('l’import des clients abonnés (lot 3)', () => {
 
   it('🔴 depuis la console : les nouveaux les plus récents, au nombre choisi, SANS consentement, autorité import, étiquette Shopify', async () => {
     const { deps, journal } = monterImport();
-    expect(await importerClients(deps, T, 2, null)).toEqual({ ok: true, valeur: {
+    expect(await importerClients(deps, T, 2, null, null)).toEqual({ ok: true, valeur: {
       importes: 2, retablis: 0, restent: 1, placesLibres: 8, etiquette: 'Shopify', complet: true,
     } });
     expect(journal.imports).toEqual([{
@@ -687,7 +687,7 @@ describe('l’import des clients abonnés (lot 3)', () => {
     // Décision de Julien du 2026-10-25 : « par principe, sur Claude Code, les contacts importés sont opt in », la
     // responsabilité du client. L'autorité `import` ne lève toujours pas un STOP (`importContacts`).
     const { deps, journal } = monterImport();
-    expect(await importerClients(deps, T, 2, 'u1')).toMatchObject({ ok: true, valeur: { importes: 2 } });
+    expect(await importerClients(deps, T, 2, 'u1', null)).toMatchObject({ ok: true, valeur: { importes: 2 } });
     expect(journal.imports).toEqual([{
       rows: [{ phone: '+33600000001', name: 'Le plus récent' }, { phone: '+33600000003', name: '' }],
       mapping: { columns: { phone: { target: 'phone' }, name: { target: 'name' } } },
@@ -731,7 +731,7 @@ describe('l’import des clients abonnés (lot 3)', () => {
     const r = await outil.executer(m.depsMcp, T, { max_contacts: 2, whatsapp_consent: 'none' }, { userId: 'u1', autorisationId: 'aut-1' }) as {
       consent: string; imported: number;
     };
-    // L'écriture même de la route de la console (`importerClients(…, null)`) : aucun consentement, aucune source.
+    // L'écriture même de la route de la console (`importerClients(…, null, null)`) : aucun consentement, aucune source.
     expect(journal.imports).toEqual([{
       rows: [{ phone: '+33600000001', name: 'Le plus récent' }, { phone: '+33600000003', name: '' }],
       mapping: { columns: { phone: { target: 'phone' }, name: { target: 'name' } } },
@@ -743,7 +743,7 @@ describe('l’import des clients abonnés (lot 3)', () => {
     const parLaConsole = monterImport();
     const audits: Array<[string, Record<string, unknown> | undefined]> = [];
     const sink: AuditSink = async (_t, _a, action, _c, detail) => { audits.push([action, detail]); };
-    expect(await importerLesClients({ gestion: parLaConsole.deps, audit: sink }, T, 2, null, {})).toMatchObject({ ok: true });
+    expect(await importerLesClients({ gestion: parLaConsole.deps, audit: sink }, T, 2, null, {}, null)).toMatchObject({ ok: true });
     expect(audits).toEqual([['shopify.import', { importes: 2, retablis: 0, consentement: 'aucun' }]]);
   });
 
@@ -768,45 +768,77 @@ describe('l’import des clients abonnés (lot 3)', () => {
 
   it('🔴 au-delà des places libres : refusé, rien n’est écrit ; le marchand gère sa limite', async () => {
     const { deps, journal } = monterImport({ comptees: 99 });
-    const r = await importerClients(deps, T, 2, null);
+    const r = await importerClients(deps, T, 2, null, null);
     expect(r).toMatchObject({ ok: false, statut: 402 });
     expect((r as { message: string }).message).toContain('1 place de contacts');
     expect(journal.imports).toEqual([]);
     // Ce qui serait ÉCRIT compte, pas le nombre demandé : 100 demandés pour 1 nouveau et 1 place, ça passe.
     const un = monterImport({ comptees: 99, lecture: { ok: true, abonnes: [ABONNES[0]!], sansTelephone: 0, complet: true } });
-    expect(await importerClients(un.deps, T, 100, null)).toMatchObject({ ok: true, valeur: { importes: 1, placesLibres: 0 } });
+    expect(await importerClients(un.deps, T, 100, null, null)).toMatchObject({ ok: true, valeur: { importes: 1, placesLibres: 0 } });
     // Deux écritures à la dernière place : le refus de l'import est rendu, pas une panne.
     const course = monterImport({ importerLeve: new LimiteOffreError(T, 'contacts', 100) });
-    expect(await importerClients(course.deps, T, 1, null)).toMatchObject({ ok: false, statut: 402 });
+    expect(await importerClients(course.deps, T, 1, null, null)).toMatchObject({ ok: false, statut: 402 });
   });
 
   it('🔴 « le plus ancien laisse sa place » (lot 2 du 2026-11-24) : l’aperçu annonce les effacements, l’import passe dans la limite entière', async () => {
     // Plein (100 sur 100), l'option cochée : les 3 nouveaux s'importent, en effaçant les 3 plus anciens.
     const plein = monterImport({ comptees: 100, remplacer: true });
     expect(await apercuImportClients(plein.deps, T)).toMatchObject({ ok: true, valeur: { placesLibres: 0, importables: 3, effacements: 3 } });
-    expect(await importerClients(plein.deps, T, 3, null)).toMatchObject({ ok: true, valeur: { importes: 3 } });
+    expect(await importerClients(plein.deps, T, 3, null, null)).toMatchObject({ ok: true, valeur: { importes: 3 } });
     expect(plein.journal.imports).toHaveLength(1);
     // Une place libre sur deux nouveaux importés : un seul effacé. Jamais au-delà de la limite entière.
     expect(await apercuImportClients(monterImport({ comptees: 99, remplacer: true }).deps, T)).toMatchObject({ ok: true, valeur: { importables: 3, effacements: 2 } });
     expect(await apercuImportClients(monterImport({ limite: 2, comptees: 2, remplacer: true }).deps, T)).toMatchObject({ ok: true, valeur: { importables: 2, effacements: 2 } });
     const trop = monterImport({ limite: 2, comptees: 2, remplacer: true });
-    expect(await importerClients(trop.deps, T, 3, null)).toMatchObject({ ok: false, statut: 402 });
+    expect(await importerClients(trop.deps, T, 3, null, null)).toMatchObject({ ok: false, statut: 402 });
     expect(trop.journal.imports).toEqual([]);
+  });
+
+  it('🔴 l’outil n’efface les plus anciens qu’avec delete_oldest, leur nombre accepté ; la route de la console, dont l’écran les annonce, sans', async () => {
+    // Plein (100 sur 100), l'option cochée : importer 3 nouveaux efface les 3 plus anciens.
+    const refuse = monterImport({ comptees: 100, remplacer: true });
+    expect(await importerClients(refuse.deps, T, 3, 'u1', 2)).toMatchObject({ ok: false, statut: 409, effacements: 3 });
+    expect(refuse.journal.imports).toEqual([]);
+    expect(await importerClients(refuse.deps, T, 3, 'u1', 3)).toMatchObject({ ok: true, valeur: { importes: 3 } });
+    // Une place libre sur deux : un seul effacement, à accepter ; sans l'option, rien ne s'efface (0 suffit).
+    expect(await importerClients(monterImport({ comptees: 99, remplacer: true }).deps, T, 2, 'u1', 0)).toMatchObject({ ok: false, effacements: 1 });
+    expect(await importerClients(monterImport().deps, T, 2, 'u1', 0)).toMatchObject({ ok: true });
+    // La route : `null`, comme celle d'une liste HubSpot.
+    expect(await importerClients(monterImport({ comptees: 100, remplacer: true }).deps, T, 3, null, null)).toMatchObject({ ok: true });
+
+    const outil = OUTILS.find((o) => o.nom === 'import_shopify_customers')!;
+    const PERSONNE_CSM = { userId: 'u1', autorisationId: null };
+    const sans = monterImport({ comptees: 100, remplacer: true });
+    const m = mcpImport(sans.deps);
+    await expect(outil.executer(m.depsMcp, T, { max_contacts: 3 }, PERSONNE_CSM)).rejects.toThrow(/delete_oldest: 3/);
+    expect([sans.journal.imports, m.audits]).toEqual([[], []]);
+    const avec = monterImport({ comptees: 100, remplacer: true });
+    await outil.executer(mcpImport(avec.deps).depsMcp, T, { max_contacts: 3, delete_oldest: 3 }, PERSONNE_CSM);
+    expect(avec.journal.imports).toHaveLength(1);
+    // Un nombre illisible est refusé avant de compter l'opération, et le schéma annonce l'argument.
+    for (const v of [-1, 1.5, '3', null]) {
+      const { deps, journal } = monterImport({ comptees: 100, remplacer: true });
+      const mm = mcpImport(deps);
+      await expect(outil.executer(mm.depsMcp, T, { max_contacts: 3, delete_oldest: v }, PERSONNE_CSM), String(v)).rejects.toThrow(/delete_oldest/);
+      expect([journal.lectures, mm.consommees()], String(v)).toEqual([[], 0]);
+    }
+    expect(outil.entree.properties.delete_oldest).toMatchObject({ type: 'integer', minimum: 0 });
+    expect(OUTILS.find((o) => o.nom === 'preview_shopify_customers')!.description).toContain('pass it as delete_oldest');
   });
 
   it('le nombre choisi est un entier de 1 à la borne d’un appel ; rien à importer ne lance rien', async () => {
     for (const m of [0, IMPORT_MAX + 1, 1.5, '3', undefined]) {
-      expect(await importerClients(monterImport().deps, T, m, null), String(m)).toMatchObject({ ok: false, statut: 400 });
+      expect(await importerClients(monterImport().deps, T, m, null, null), String(m)).toMatchObject({ ok: false, statut: 400 });
     }
     const vide = monterImport({ lecture: { ok: true, abonnes: [], sansTelephone: 0, complet: true } });
-    expect(await importerClients(vide.deps, T, 5, null)).toMatchObject({ ok: true, valeur: { importes: 0, restent: 0 } });
+    expect(await importerClients(vide.deps, T, 5, null, null)).toMatchObject({ ok: true, valeur: { importes: 0, restent: 0 } });
     expect(vide.journal.imports).toEqual([]);
   });
 
   it('sans boutique, boutique coupée, jeton refusé, accès aux clients refusé : chaque refus dit le geste', async () => {
     expect(await apercuImportClients(monterImport({ acces: null }).deps, T)).toMatchObject({ ok: false, statut: 409 });
     const coupee = monterImport({ acces: { domaine: 'b.myshopify.com', clientId: 'cid', secret: 's', pays: 'FR', etat: 'coupee', origine: 'claude_code' } });
-    expect(await importerClients(coupee.deps, T, 1, null)).toMatchObject({ ok: false, statut: 409, message: expect.stringContaining('coupée') });
+    expect(await importerClients(coupee.deps, T, 1, null, null)).toMatchObject({ ok: false, statut: 409, message: expect.stringContaining('coupée') });
     expect(coupee.journal.lectures).toEqual([]);
     const jeton = monterImport({ jeton: { ok: false, code: 'app_non_installee', message: 'Installez l’app.' } });
     expect(await apercuImportClients(jeton.deps, T)).toEqual({ ok: false, statut: 409, message: 'Installez l’app.' });

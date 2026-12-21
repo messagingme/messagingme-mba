@@ -1,5 +1,6 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { DepsMcp, OutilMcp } from './outils';
+import { origineDuVia } from './via';
 import { RefusOutil, refusDuCoeur, refusDuPlafond } from './saisie';
 import { journaliser } from '../lib/journal';
 import { LISTES } from './ecran';
@@ -195,7 +196,7 @@ export const OUTILS_WOOCOMMERCE: OutilMcp[] = [
       additionalProperties: false,
     },
     ecran: () => LISTES.integrations,
-    async executer(deps: DepsMcp, tenantId, args, personne) {
+    async executer(deps: DepsMcp, tenantId, args, personne, via) {
       const automation = args.automation === 'order_paid' ? 'commande_payee' : args.automation === 'order_completed' ? 'commande_expediee' : null;
       if (automation === null || !estAutomationWoo(automation)) throw new RefusOutil('paramètre « automation » : order_paid ou order_completed', 'invalid_args');
       if (args.active !== undefined && typeof args.active !== 'boolean') throw new RefusOutil('paramètre « active » : true ou false', 'invalid_args');
@@ -204,7 +205,7 @@ export const OUTILS_WOOCOMMERCE: OutilMcp[] = [
       }
       const par = personne?.userId ?? null;
       if (typeof args.customers_consent_attested === 'boolean') {
-        const a = await attesterWoo(deps.woocommerce.gestion, tenantId, { coche: args.customers_consent_attested, langue: 'fr', origine: 'claude_code' }, par);
+        const a = await attesterWoo(deps.woocommerce.gestion, tenantId, { coche: args.customers_consent_attested, langue: 'fr', origine: origineDuVia(via) }, par);
         if (!a.ok) throw refusDuCoeur(a);
         await apresAttestationWoo(deps.woocommerce.lignes, tenantId, args.customers_consent_attested, par);
       }
@@ -285,7 +286,7 @@ export const OUTILS_WOOCOMMERCE: OutilMcp[] = [
       additionalProperties: false,
     },
     ecran: () => LISTES.integrations,
-    async executer(deps: DepsMcp, tenantId, args, personne) {
+    async executer(deps: DepsMcp, tenantId, args, personne, via) {
       if (args.customers_consent_attested !== undefined && typeof args.customers_consent_attested !== 'boolean') {
         throw new RefusOutil('paramètre « customers_consent_attested » : true ou false', 'invalid_args');
       }
@@ -294,7 +295,7 @@ export const OUTILS_WOOCOMMERCE: OutilMcp[] = [
       const par = personne?.userId ?? null;
       // L'attestation du marchand d'abord : sans elle, le rattrapage ne crée aucune fiche et se refuse.
       if (args.customers_consent_attested === true) {
-        const a = await attesterWoo(deps.woocommerce.gestion, tenantId, { coche: true, langue: 'fr', origine: 'claude_code' }, par);
+        const a = await attesterWoo(deps.woocommerce.gestion, tenantId, { coche: true, langue: 'fr', origine: origineDuVia(via) }, par);
         if (!a.ok) throw refusDuCoeur(a);
         await apresAttestationWoo(deps.woocommerce.lignes, tenantId, true, par);
       }

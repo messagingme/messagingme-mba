@@ -1,6 +1,7 @@
 import { jamaisDesabonne, toujoursDesabonne } from './consentement';
 import { describe, it, expect, vi } from 'vitest';
 import { buildServer } from '../src/server';
+import { traiterMessage } from '../src/mcp/serveur';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { FakeQueue } from './fake-queue';
 import { sha256Hex } from '../src/lib/signature';
@@ -2138,5 +2139,33 @@ describe('serveur MCP : un outil qui rend des blocs (B10, livraison 2c)', () => 
     expect(r.content).toHaveLength(2);
     expect(r.content[1]).toMatchObject({ type: 'text', text: expect.stringMatching(/resubscribe_number/) });
     await server.close();
+  });
+});
+
+describe('serveur MCP : par où l’appel arrive, passé à l’outil (parité des deux CSM, lot 5)', () => {
+  it('🔴 l’outil reçoit via : csm pour le CSM de la console, mcp sinon ; une attestation en dérive son origine', async () => {
+    // Des dépendances muettes : chaque appel rend une promesse de rien (les rappels des réponses en lisent).
+    const bouchon = (): unknown => new Proxy(function () {} as never, {
+      get: (_c, p) => (typeof p === 'symbol' || p === 'then' ? undefined : bouchon()),
+      apply: () => Promise.resolve(null),
+    });
+    const outil = OUTILS.find((o) => o.nom === 'resume_shopify_store')!;
+    const reel = outil.executer;
+    const vus: unknown[] = [];
+    outil.executer = async (_d, _t, _a, _p, via) => { vus.push(via); return { resumed: false }; };
+    try {
+      for (const via of ['csm', undefined] as const) {
+        const ctx = {
+          tenantId: 't', scopes: ['mcp:read', 'mcp:write'], personne: { userId: 'u', autorisationId: null }, acces: 'csm:s',
+          ...(via === undefined ? {} : { via }),
+        };
+        await traiterMessage(bouchon() as DepsMcp, ctx, {
+          jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'resume_shopify_store', arguments: {} },
+        });
+      }
+    } finally {
+      outil.executer = reel;
+    }
+    expect(vus).toEqual(['csm', 'mcp']);
   });
 });
