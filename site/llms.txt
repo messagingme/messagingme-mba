@@ -230,9 +230,11 @@
 
 - [Opt-in WhatsApp](https://app.messagingme.fr/opt-in-whatsapp/) : où recueillir l’accord, comment le formuler, le premier message, la preuve du consentement et le STOP.
 - [Facturation WhatsApp](https://app.messagingme.fr/facturation-messages-whatsapp/) : ce que Meta facture depuis le 1er octobre 2026 (les réponses au-delà de 1 000 par mois et par numéro), ce qui reste offert, et comment payer moins.
+- [API WhatsApp gratuite](https://app.messagingme.fr/api-whatsapp-gratuite/) : ce qui est vraiment gratuit (la formule Free, les messages tapés dans l’application, 1 000 réponses par mois), ce que Meta facture, et comment garder l’application WhatsApp Business et WhatsApp Web.
 
 - [WhatsApp opt-in (English)](https://app.messagingme.fr/en/whatsapp-opt-in/) : where to collect consent, how to word it, the first message, proof of consent and STOP.
 - [WhatsApp message pricing (English)](https://app.messagingme.fr/en/whatsapp-message-pricing/) : what Meta charges since 1 October 2026 (replies beyond 1,000 a month per number), what stays free, and how to pay less.
+- [Free WhatsApp API (English)](https://app.messagingme.fr/en/free-whatsapp-api/) : what is really free (the Free plan, messages typed in the app, 1,000 replies a month), what Meta charges, and how to keep the WhatsApp Business app and WhatsApp Web.
 
 - [Coexistence WhatsApp](https://app.messagingme.fr/coexistence-whatsapp/) : garder l’application WhatsApp Business et brancher l’API sur le même numéro, ce qui change, et quand choisir un numéro dédié.
 
@@ -370,6 +372,7 @@
 - [RCS, SMS ou WhatsApp: o comparativo](https://app.messagingme.fr/pt/comparativo-rcs-sms-whatsapp/) : Formatos, alcance, preço e consentimento: RCS, SMS e WhatsApp comparados para suas mensagens na França, e como enviar por WhatsApp e RCS com fallback.
 - [Opt-in no WhatsApp: coletar e comprovar o consentimento](https://app.messagingme.fr/pt/opt-in-whatsapp/) : Onde coletar o opt-in do WhatsApp, como redigi-lo, o que escrever na primeira mensagem e como comprovar o consentimento e respeitar o STOP.
 - [A nova cobrança do WhatsApp](https://app.messagingme.fr/pt/nova-cobranca-whatsapp/) : O que a Meta cobra desde 1º de outubro de 2026 (as respostas acima de 1.000 por mês e por número), o que segue grátis e como pagar menos.
+- [API WhatsApp gratuita](https://app.messagingme.fr/pt/api-whatsapp-gratuita/) : O que é grátis de verdade (o plano Free, as mensagens digitadas no aplicativo, 1.000 respostas por mês), o que a Meta cobra, e como manter o WhatsApp Business e o WhatsApp Web.
 - [Ferramentas de WhatsApp grátis, sem cadastro](https://app.messagingme.fr/pt/ferramentas/) : Crie um link do WhatsApp, um QR code ou um botão para o seu site, e estime o que a Meta cobra: grátis, sem cadastro.
 - [Widget do WhatsApp grátis para o seu site](https://app.messagingme.fr/pt/ferramentas/widget-whatsapp/) : Um widget do WhatsApp grátis para o seu site: um botão para colar, sem script, que abre a conversa com uma mensagem já escrita. WordPress, Shopify, Wix.
 - [Calculadora de custos do WhatsApp Business](https://app.messagingme.fr/pt/ferramentas/calculadora-de-custos-whatsapp/) : Quanto custam suas mensagens de WhatsApp? Escolha o país e o volume por categoria: a calculadora mostra o que a Meta cobra por mês.
