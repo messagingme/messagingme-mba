@@ -215,13 +215,13 @@ describe.skipIf(!url)('le suivi après séance en base', () => {
 
   it('les échecs du scénario comptés par texte, sur sa période et son espace, et ses contacts servis une fois chacun', async () => {
     await pool.query(
-      `insert into workflow_advance_failures (tenant_id, wa_id, workflow_id, erreur, at) values ($1, '33600000907', $2, 'autre panne', $3)`,
+      `insert into workflow_advance_failures (tenant_id, wa_id, workflow_id, erreur, motif, at) values ($1, '33600000907', $2, 'autre panne', 'defaut', $3)`,
       [t1, wf, il(4)],
     );
     const s = await m.echecsDuScenario(t1, wf, depuis);
     expect(s.echecs).toEqual([
-      { erreur: 'autre panne', nombre: 2, le: il(3) },
-      { erreur: 'bloc « Message » cassé', nombre: 1, le: il(2) },
+      { erreur: 'autre panne', motif: 'defaut', nombre: 2, le: il(3) },
+      { erreur: 'bloc « Message » cassé', motif: null, nombre: 1, le: il(2) },
     ]);
     expect(s.contactsServis).toBe(2);
     expect(await m.echecsDuScenario(t2, wfAutre, depuis)).toEqual({ echecs: [], contactsServis: 0 });
