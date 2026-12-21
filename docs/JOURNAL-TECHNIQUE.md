@@ -5,6 +5,28 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-21 : le CSM de la console synchronise et importe ce que les outils branchés savent, pour l'audience d'une campagne (parité des deux CSM, lot 5, `646443c44`)
+
+Plan `docs/superpowers/plans/2026-12-21-parite-synchronisations-audience.md`.
+
+- **Ce qui part** : sept écritures ouvertes au CSM de la console, chacune avec son écran et son repère (synchroniser
+  étiquettes et segments Shopify, suivre des segments Klaviyo, rattraper l'historique des commandes Shopify et
+  WooCommerce, importer les clients Shopify abonnés et une liste HubSpot, relancer une boutique en pause). La recette
+  « Mener une campagne » les propose quand un outil branché n'a jamais été lu, l'aperçu dit avant (les fiches créées,
+  les places prises, les plus anciens contacts effacés).
+- **Le consentement, selon Julien** (24 novembre : « l'attestation du marchand suffit » ; 21 décembre : « si dans le CSM
+  le mec dit qu'on peut importer, il donne par défaut son consentement ») : aucune question client par client ; les cinq
+  imports qui créent des fiches attendent TOUJOURS le oui de la personne dans le panneau, même sur un fil vide, et ce
+  oui vaut l'attestation, que le panneau dit en clair. L'origine d'une attestation se dérive du canal (`console`).
+- **Relecture** : trois rouges corrigés dans le lot. Une valeur nulle passait la garde de consentement d'alors ; un import
+  pouvait partir sans aperçu ni accord ; et, DÉJÀ EN PRODUCTION côté Claude Code, `import_shopify_customers` effaçait les
+  plus anciens contacts d'un espace plein sans `delete_oldest` (il a désormais la garde de ses deux voisins). Aussi : le
+  cadre qui entoure un repère ne déplie un volet replié qu'à sa première apparition et s'efface plutôt que de se poser sur
+  du vide (défaut déjà en production), et l'écran d'import HubSpot dit vrai (les contacts arrivent consentants).
+- **Déploiement** `50787163032` (sans migration), santé 200, workers sur `646443c44`, `aide:charger` (426 lignes) ;
+  plugin 0.3.144 publié et relu. Relu par sonde : les sept écritures ont leur écran, les cinq imports attendent l'accord
+  sur un fil vide. 135 e2e verts sur un build de production avant le push.
+
 ## 2026-12-18 : le fil d'un espace dans /ops (`50ce3695d`, `c58ea4dc3`), et le suivi des e-mails allumé (2026-12-21)
 
 **Le déclencheur.** L'espace `skhk0c`, né à 15 h 42 (Paris) par Codex (`origine = client_mcp`, OAuth du client
