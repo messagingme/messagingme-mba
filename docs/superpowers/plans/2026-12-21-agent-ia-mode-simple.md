@@ -39,6 +39,11 @@ sur notre clé et sous le plafond des assistants, avec un gabarit de repli.
   salue, réfléchit pendant un import, se réjouit à l'activation). Partout : écran de choix, chat Simple, « Construire
   en parlant », liste d'agents vide. **Trois maquettes d'abord**, Julien choisit.
 - **Claude Code ne suit pas** : `create_agent` et la skill `mise-en-service` restent tels quels.
+- **Variante retenue : A, « la bulle qui parle »** (Julien, 2026-12-21, après les trois maquettes). Le logo entier
+  sans retouche : deux yeux et un sourire dans la bulle, ses trois points quand elle réfléchit, les chevrons qui
+  saluent puis prennent de l'élan. Tracés et animations de référence : l'artefact privé « Mascotte Messaging Me, trois
+  maquettes », fichier `project/Main.dc.html` (yeux en `translate(150 180)` et `translate(310 180)`, viewBox
+  `-40 -70 940 570`).
 
 Hypothèses validées par Julien le même jour : la règle « quand transférer » devient la description de l'outil
 « Passer la main » ; le texte de réclamation est recopié TEL QUEL en règle prioritaire en tête de l'objectif ; le oui
