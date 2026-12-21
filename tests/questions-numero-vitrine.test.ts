@@ -13,10 +13,10 @@ import { AIDE_GARDER_APPLICATION, VITRINE_AIDE } from '../web/lib/partage/aide-c
 import { AIDE_NUMERO } from '../src/mcp/mise-en-service';
 
 /**
- * LA CONSOLE POSE LES QUESTIONS DE LA VITRINE (2026-10-30, plan `docs/superpowers/plans/2026-10-30-tunnel-numero-console-plugin.md`).
- * L'arbre de Julien vit dans `scripts/vitrine/tunnel-textes.ts` ; la page « Connecter WhatsApp » en reprend les questions 2
- * à 5 (`web/lib/questions-numero.ts`), qui ne peut pas importer la vitrine. Retoucher l'une sans l'autre ferait poser
- * deux arbres différents : ce test compare au mot près, balises et espaces insécables de la vitrine retirés.
+ * LE MÊME PARCOURS SUR LA VITRINE ET DANS LA CONSOLE. Les branches communes viennent de
+ * `web/lib/partage/parcours-numero.ts` et les mots communs de `web/lib/questions-numero.ts`.
+ * La vitrine ajoute son HTML et ses étapes avant la console. Ce test vérifie les sorties réellement produites,
+ * y compris les variantes qui restent propres à un rendu ; il ne se contente pas de comparer les sources.
  */
 const texte = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
 /** Une voie de la vitrine réduite à ce qu'une carte à puces de la console dit (2026-12-17) : titre, puces, pied. */
