@@ -21,6 +21,13 @@ import { ranger, SANS_DOSSIER } from '@/lib/api/dossiers';
 import type { Depart } from '@/lib/partage/fenetre-scenario';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
+/** Un champ de la page (hors du panneau du CSM) a-t-il le focus ? Une saisie dans l'éditeur ouvert ne se coupe jamais. */
+function saisieDansLaPage(): boolean {
+  const el = document.activeElement;
+  return el instanceof HTMLElement && el.closest('[data-testid="panneau-csm"]') === null
+    && (el.isContentEditable || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement);
+}
+
 export default function WorkflowsPage() {
   // Suspense : useSearchParams (deep-link ?open=) exige une frontière Suspense au build (Next 15).
   return (
@@ -77,7 +84,8 @@ function WorkflowsInner({ session }: { session: Session }) {
     iso && !Number.isNaN(Date.parse(iso)) ? `${formatDate(iso, locale)} ${hourMin(iso, locale)}` : '-';
   const searchParams = useSearchParams();
   const deepLinkId = searchParams.get('open');
-  const deepLinkApplied = useRef(false);
+  /** L'identifiant déjà ouvert par l'adresse : un autre (le CSM qui ouvre un second scénario, lot 6) s'ouvre à son tour. */
+  const deepLinkApplied = useRef<string | null>(null);
   /** Le lien de test d'un scénario de la liste (son menu « Tester le scénario »). */
   const test = useTestDeScenario(session.tenantId);
 
@@ -94,13 +102,17 @@ function WorkflowsInner({ session }: { session: Session }) {
 
   useEffect(() => { void load(); }, [load]);
 
-  // Deep-link ?open=<id> (depuis Contenu > Blocs, un e-mail, une automation Shopify) : ouvre le scénario une fois la liste
-  // chargée, une seule fois (pas de ré-ouverture après un retour manuel à la liste). 🔴 Un scénario d'automation (rayon
-  // Shopify, menu « Scénario », lot 5) n'est pas dans la liste du Builder : il s'ouvre par son identifiant, que la route lit
-  // quel que soit son rayon. Un identifiant inconnu le dit (« Ouverture impossible »), comme un scénario supprimé.
+  // Deep-link ?open=<id> (depuis Contenu > Blocs, un e-mail, une automation Shopify, le CSM qui fait publier un scénario) :
+  // ouvre le scénario une fois la liste chargée, une seule fois par identifiant (pas de ré-ouverture après un retour manuel
+  // à la liste). 🔴 L'éditeur d'un AUTRE scénario est ouvert (le CSM ouvre celui qu'il fait publier, lot 6) : celui de
+  // l'adresse le remplace si rien n'y est en cours de saisie (son brouillon part à la fermeture de l'éditeur) ; sinon le
+  // lien est ignoré, jamais différé à un retour à la liste. 🔴 Un scénario d'automation (rayon Shopify, menu « Scénario »,
+  // lot 5) n'est pas dans la liste du Builder : il s'ouvre par son identifiant, que la route lit quel que soit son rayon. Un
+  // identifiant inconnu le dit (« Ouverture impossible »), comme un scénario supprimé.
   useEffect(() => {
-    if (deepLinkApplied.current || !deepLinkId || editing || loading) return;
-    deepLinkApplied.current = true;
+    if (!deepLinkId || deepLinkApplied.current === deepLinkId || loading) return;
+    deepLinkApplied.current = deepLinkId;
+    if (editing && (editing.id === deepLinkId || saisieDansLaPage())) return;
     void open({ id: deepLinkId });
   }, [deepLinkId, editing, loading]);
 

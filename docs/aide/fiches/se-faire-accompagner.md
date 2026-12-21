@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: ea4eea
+source_empreinte: 0abb79
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -28,6 +28,9 @@ garde un « voir » pour y revenir. « Votre besoin », en tête du panneau, ré
   propose, chacune avec son nombre de contacts au plus et affinée par votre boutique ou Klaviyo quand ils sont branchés,
   et le coût estimé (ce que votre ligne de crédit paiera, ou le prix de Meta pour des numéros français). Rien ne part avant votre clic sur « Envoyer à N contacts », qu'il entoure. Une campagne, un segment ou une étiquette
   qu'il prépare ou retouche, il en ouvre la ligne et l'entoure.
+- Ses adresses se cliquent : celles de la console ouvrent l'écran à côté du panneau. Un document de votre poste (un PDF,
+  une image) entre dans la médiathèque par le bouton « Ajouter un document à la médiathèque », sous la conversation, et
+  le CSM reçoit son adresse.
 - Au-delà des besoins qu'il connaît, il cherche lui-même l'outil qu'il faut et construit avec vous, avec la même
   rigueur.
 - Vos questions sur Messaging Me, ses formules ou les règles de WhatsApp, il y répond par la FAQ, les règles et les
@@ -39,6 +42,9 @@ une automation attend votre clic, sur la page qu'il ouvre ; la retouche d'un age
 - Avant un réglage qui suit la lecture de messages ou de fiches de vos contacts, ou de données venues de vos outils, et
   avant de lire un site ou d'essayer un de vos systèmes, il vous demande votre accord (« Autoriser » ou « Refuser ») et
   montre le détail de ce qui partira.
+- Pour publier un scénario, il ouvre son éditeur et entoure « Publier », ou la page « Publier les modifications » quand
+  la publication emporte autre chose (un e-mail, un appel). Dès votre clic sur un bouton qu'il a préparé, il le sait et
+  passe à la suite, sans que vous ayez à le relancer.
 - Il n'efface rien de lui-même, ne connecte aucun compte, ne vous demande ni clé ni mot de passe, et n'écrit à aucun
   contact sans votre clic. Pour supprimer une campagne, un segment ou une étiquette, ou arrêter une campagne, il ouvre
   l'écran et entoure le bouton exact : c'est vous qui cliquez.

@@ -4,8 +4,8 @@ import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudg
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
 import {
   accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, argumentsLus, borneDuResultat, estLectureDeTiers,
-  filVersMessages, IMPORTS_AU_OUI, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUTILS_QUI_SORTENT, raisonDAccord, reduireLesAnciens,
-  RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
+  filVersMessages, IMPORTS_AU_OUI, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUI_MAX, OUTILS_QUI_SORTENT,
+  raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
   type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
   type VueEntree,
 } from './fil';
@@ -16,10 +16,13 @@ import {
 import type { ChangementSeance, SeanceCsm, SeanceCsmStore } from './seance-store.pg';
 import { cheminDuRepere, repere } from '../reperes';
 import {
-  aSonEcran, boutonDeLExclusion, BOUTONS_DES_EXCLUSIONS, cibleDeLEcriture, exclusionParSesArguments, gesteDeLEcriture, type BoutonMontre,
+  aSonEcran, boutonDeLExclusion, BOUTONS_DES_EXCLUSIONS, cibleDeLEcriture, exclusionParSesArguments, gesteDeLEcriture, lu,
+  ouiDeLEcriture, type BoutonMontre,
 } from './cibles';
 import { OUTILS } from '../../mcp/outils';
-import { demandeLEssai, type CibleConsole } from '../../../web/lib/partage/cibles-console';
+import {
+  demandeLEssai, ouiAttendu, TESTID_CSM, type CibleConsole, type GesteDeOui, type RefusDuOui,
+} from '../../../web/lib/partage/cibles-console';
 import { accompagneLeTunnel } from '../../../web/lib/partage/tunnel-csm';
 import { avecLaFiche, ficheJointe, LIGNE_RENDEZ_VOUS, OUTIL_DE_L_ESCALADE } from './escalade';
 import { ficheBesoinSchema } from '../fiche-besoin';
@@ -88,7 +91,11 @@ export type IssueCsm =
   | { issue: 'pleine' }
   | { issue: 'budget'; cause: 'credit' | 'plafond' }
   | { issue: 'modele' }
-  /** Un essai de la console que le dernier message du CSM n'a pas demandé (4.4 f) : rien n'entre, rien ne se paie. */
+  /**
+   * Un geste de la console que le CSM n'attend pas : un essai que son dernier message n'a pas demandé (4.4 f), une étape
+   * d'une page qu'il n'accompagne pas (4.5), un clic sur un bouton qu'il n'a pas préparé, déjà transmis ou pas abouti
+   * (lot 6). Rien n'entre, rien ne se paie.
+   */
   | { issue: 'non_demande' };
 
 /** Le bail d'un pas : plus long qu'un pas (au plus une minute et demie, `PAS_MAX_MS`), prolongé à chaque écriture. */
@@ -153,7 +160,7 @@ async function sousBail(
  */
 export async function ecrireMessage(deps: DepsPasCsm, qui: AppelantCsm, texte: string, ecran: EcranAffiche | null): Promise<IssueCsm> {
   const chemin = ecran === null ? null : cheminDeLaConsole(ecran.chemin, deps.appUrl);
-  return ajouterDeLaPersonne(deps, qui, null, (le) => ({ id: nouvelId(), role: 'client', texte, ecran: chemin, le }));
+  return ajouterDeLaPersonne(deps, qui, (_fil, le) => ({ id: nouvelId(), role: 'client', texte, ecran: chemin, le }));
 }
 
 /**
@@ -163,7 +170,7 @@ export async function ecrireMessage(deps: DepsPasCsm, qui: AppelantCsm, texte: s
  * aucun pas ne se paie.
  */
 export async function ecrireEssai(deps: DepsPasCsm, qui: AppelantCsm, essai: EssaiConsole): Promise<IssueCsm> {
-  return ajouterDeLaPersonne(deps, qui, (fil) => demandeLEssai(fil, essai.requete_id), (le) => ({
+  return ajouterDeLaPersonne(deps, qui, (fil, le) => (!demandeLEssai(fil, essai.requete_id) ? null : {
     id: nouvelId(), role: 'essai', requete_id: essai.requete_id, nom: essai.nom, ok: essai.ok, statut: essai.statut,
     resultat: texteDeLEssai(essai), le,
   }));
@@ -175,25 +182,121 @@ export async function ecrireEssai(deps: DepsPasCsm, qui: AppelantCsm, essai: Ess
  * ACCOMPAGNE LA PAGE (`accompagneLeTunnel`, la même règle que le panneau) : une page parcourue sans lui ne lui coûte rien.
  */
 export async function ecrireTunnel(deps: DepsPasCsm, qui: AppelantCsm, etape: EtapeTunnel): Promise<IssueCsm> {
-  return ajouterDeLaPersonne(deps, qui, accompagneLeTunnel, (le) => ({
+  return ajouterDeLaPersonne(deps, qui, (fil, le) => (!accompagneLeTunnel(fil) ? null : {
     id: nouvelId(), role: 'tunnel', etape: etape.etape, question: etape.question?.texte ?? null, resultat: texteDuTunnel(etape), le,
   }));
 }
 
+/** Les états d'un bouton du oui qui se transmettent au CSM : le clic a abouti, ou s'est arrêté sur un refus d'une action. */
+const OUI_TERMINES: ReadonlySet<string> = new Set(['faite', 'echouee']);
 /**
- * Ce qui vient de la personne (un message, un essai, une étape de la page du numéro) : les appels qui n'ont pas commencé
- * s'annulent (l'ordre que le modèle exige), les anciens résultats se réduisent (ici seulement : entre deux pas, le fil ne
- * change qu'à sa fin, et le cache le relit), et le compte des pas repart. `demande` : ce que le fil doit montrer pour que
- * l'entrée soit attendue (un geste que le CSM n'a pas demandé n'entre pas) ; `null` pour un message.
+ * Les états d'un bouton dont le clic a été REFUSÉ par la page (relecture du lot 6) : rien n'est parti, le bouton attend
+ * encore, a expiré ou a été remplacé. Seul un clic transmis comme refusé les accepte.
+ */
+const OUI_INTACTS: ReadonlySet<string> = new Set(['proposee', 'expiree', 'remplacee']);
+
+/** Ce que le CSM fait d'un clic refusé, selon le code de la page. */
+const SUITE_DU_REFUS: Readonly<Record<RefusDuOui, string>> = {
+  expiree: 'le bouton a expiré (24 heures après sa préparation) : préparez-le de nouveau',
+  remplacee: 'un bouton plus récent le remplace : donnez-lui le dernier',
+  modifiee: 'ce qui lui a été montré a changé depuis : préparez-le de nouveau, et redites ce qu’il fera',
+  impossible: 'ce qui lui a été montré n’est plus possible : relisez l’espace, puis préparez-le de nouveau',
+  indisponible: 'un service était indisponible : le même bouton resservira, qu’elle reclique dans un instant',
+  modele_en_validation: 'un modèle attend encore l’approbation de Meta : le même bouton resservira une fois approuvé',
+  autre: 'la page dit pourquoi : relisez le bouton (`get_go_live`) avant de rien proposer',
+};
+
+/**
+ * Ce que le serveur RELIT du clic transmis (parité des deux CSM, lot 6), jamais ce que le navigateur en dit : l'état du
+ * bouton par `get_go_live`, ou, pour le « Publier » de l'éditeur, la version en ligne du scénario par
+ * `list_scenario_versions`, qui doit avoir été publiée APRÈS la préparation du bouton (`prepareLe`). `null` : rien n'a
+ * abouti, ni n'a été refusé par la page (le bouton tourne encore, la lecture échoue, une publication d'avant), et rien n'entre.
+ */
+async function relireLeOui(
+  deps: DepsPasCsm, qui: AppelantCsm, geste: GesteDeOui, ouiId: string, prepareLe: string,
+): Promise<{ bouton: string; etat: string; texte: string } | null> {
+  try {
+    if ('go_live' in geste) {
+      const r = await deps.outils.appeler(qui, 'get_go_live', { id: ouiId });
+      const etat = lu(r.valeur, 'etat');
+      if (r.erreur || typeof etat !== 'string') return null;
+      const libelle = lu(r.valeur, 'libelle');
+      const bouton = typeof libelle === 'string' ? libelle.slice(0, 200) : 'Mettre en ligne';
+      if (OUI_TERMINES.has(etat)) {
+        return {
+          bouton, etat,
+          texte: tronquer(`Le bouton « ${bouton} » de la page du oui (go_live_id ${ouiId}), cliqué : ${etat}.\n${r.texte}`, OUI_MAX),
+        };
+      }
+      // 🔴 Un clic que la page a refusé (relecture du lot 6) : rien n'est parti, et le bouton relu le confirme.
+      if (geste.refus === undefined || !OUI_INTACTS.has(etat)) return null;
+      return {
+        bouton, etat: 'refuse',
+        texte: `La personne a cliqué le bouton « ${bouton} » de la page du oui (go_live_id ${ouiId}), et la page a refusé le`
+          + ` clic : rien n’est parti, le bouton est « ${etat} ». La suite : ${SUITE_DU_REFUS[geste.refus]}.`,
+      };
+    }
+    const r = await deps.outils.appeler(qui, 'list_scenario_versions', { scenario: geste.scenario });
+    const versions = lu(r.valeur, 'versions');
+    const enLigne = Array.isArray(versions) ? versions[0] : undefined;
+    const publieeLe = lu(enLigne, 'publiee_le');
+    const apres = typeof publieeLe === 'string' && Date.parse(publieeLe) > Date.parse(prepareLe);
+    if (r.erreur || lu(enLigne, 'en_ligne') !== true || !apres) return null;
+    const nom = lu(r.valeur, 'nom');
+    const numero = lu(enLigne, 'numero');
+    return {
+      bouton: 'Publier', etat: 'publie',
+      texte: `Le scénario${typeof nom === 'string' ? ` « ${nom.slice(0, 200)} »` : ''} (${geste.scenario}) vient d’être publié depuis`
+        + ` son éditeur (son bouton « Publier »), sans passer par la page du oui : sa version${typeof numero === 'number' ? ` ${numero}` : ''}`
+        + ` est en ligne depuis ${publieeLe}. Le bouton de la page du oui que vous aviez préparé (go_live_id ${ouiId}) ne sert`
+        + ' plus pour lui. La personne a pu le retoucher dans l’éditeur avant : relisez-le (`get_scenario`) avant d’en dire le détail.',
+    };
+  } catch (err) {
+    deps.journaliser('csm_oui_illisible', { err, tenantId: qui.tenantId, seanceId: qui.seanceId });
+    return null;
+  }
+}
+
+/**
+ * 🔴 LE CLIC DE LA PERSONNE SUR UN BOUTON QUE LE CSM A PRÉPARÉ (parité des deux CSM, lot 6, Julien à l'essai 401 : « j'ai
+ * appuyé sur Publier les modifications et le CSM aurait dû avancer ; c'est moi qui suis obligé de le relancer ») : il entre
+ * comme un geste d'elle, et le pas suivant fait enchaîner le modèle. Quatre gardes : le bouton a été préparé DANS CETTE
+ * SÉANCE et son clic n'est pas déjà entré (`ouiAttendu` : jamais deux fois pour le même clic, donc jamais en boucle) ;
+ * le serveur relit ce qui a été fait (`relireLeOui`), jamais ce que le navigateur en dit ; rien n'entre pendant qu'un pas
+ * tourne (le bail) ni quand un appel attend l'accord de l'admin (ses boutons à lui d'abord) ; et rien ne part sans son clic,
+ * puisque l'entrée ne fait que dire ce qu'il a fait. Un clic refusé par la page entre aussi (`refuse`), relu de même : rien
+ * n'est parti, et le CSM dit quoi faire ; il ne ferme pas le bouton, qui peut resservir.
+ */
+export async function ecrireOui(deps: DepsPasCsm, qui: AppelantCsm, geste: GesteDeOui): Promise<IssueCsm> {
+  return ajouterDeLaPersonne(deps, qui, async (fil, le) => {
+    const attendu = ouiAttendu(fil, geste);
+    if (attendu === null) return null;
+    const relu = await relireLeOui(deps, qui, geste, attendu.go_live, attendu.le);
+    return relu === null ? null : {
+      id: nouvelId(), role: 'oui', go_live: attendu.go_live, scenario: 'scenario' in geste ? geste.scenario : null,
+      bouton: relu.bouton, etat: relu.etat, resultat: relu.texte, le,
+    };
+  }, true);
+}
+
+/**
+ * Ce qui vient de la personne (un message, un essai, une étape de la page du numéro, un clic) : les appels qui n'ont pas
+ * commencé s'annulent (l'ordre que le modèle exige), les anciens résultats se réduisent (ici seulement : entre deux pas, le
+ * fil ne change qu'à sa fin, et le cache le relit), et le compte des pas repart. `entree` rend `null` quand le fil ne
+ * l'attend pas (un geste que le CSM n'a pas demandé n'entre pas). `apresLAccord` : un geste transmis par la console attend
+ * que l'admin ait répondu à l'accord en cours, au lieu d'annuler l'appel qui l'attend.
  */
 async function ajouterDeLaPersonne(
-  deps: DepsPasCsm, qui: AppelantCsm, demande: ((fil: readonly EntreeFil[]) => boolean) | null, entree: (le: string) => EntreeFil,
+  deps: DepsPasCsm, qui: AppelantCsm, entree: (fil: readonly EntreeFil[], le: string) => EntreeFil | null | Promise<EntreeFil | null>,
+  apresLAccord = false,
 ): Promise<IssueCsm> {
   return sousBail(deps, qui, async (seance, ecrire) => {
     if (seance.fil.length >= MAX_ENTREES) return { issue: 'pleine' };
-    if (demande !== null && !demande(seance.fil)) return { issue: 'non_demande' };
+    if (apresLAccord && accordAttendu(seance.fil) !== null) return { issue: 'occupee' };
     const le = maintenantDe(deps).toISOString();
-    const fil = reduireLesAnciens([...annulerLesAppelsEnAttente(seance.fil, le), entree(le)]);
+    const e = await entree(seance.fil, le);
+    if (e === null) return { issue: 'non_demande' };
+    const fil = reduireLesAnciens([...annulerLesAppelsEnAttente(seance.fil, le), e]);
     await ecrire({ fil, pasDepuisMessage: 0 });
     return { issue: 'ok', suite: true };
   });
@@ -263,7 +366,8 @@ async function executerLesAppels(
     const r = await executerUnAppel(deps, qui, a.appel, seance.fiche);
     const fait: EntreeOutil = {
       ...marque, etat: 'fait', resultat: tronquer(r.texte, borneDuResultat(marque.outil)), erreur: r.erreur, ecran: r.ecran,
-      emmener: r.emmener ?? null, montrer: r.montrer ?? null, rendez_vous: r.rendezVous ?? null, le: maintenantDe(deps).toISOString(),
+      emmener: r.emmener ?? null, montrer: r.montrer ?? null, rendez_vous: r.rendezVous ?? null, go_live: r.goLive ?? null,
+      le: maintenantDe(deps).toISOString(),
     };
     fil = remplacer(fil, marque.id, fait);
     await ecrire(r.fiche !== undefined ? { fil, fiche: r.fiche } : { fil });
@@ -276,7 +380,7 @@ async function executerLesAppels(
 function entreeOutil(appel: AppelDuCsm, etat: EntreeOutil['etat'], le: string): EntreeOutil {
   return {
     id: nouvelId(), role: 'outil', appel_id: appel.id, outil: nomEffectif(appel), etat, resultat: null, ecran: null, erreur: false,
-    emmener: null, montrer: null, rendez_vous: null, le,
+    emmener: null, montrer: null, rendez_vous: null, go_live: null, le,
   };
 }
 
@@ -284,7 +388,7 @@ function entreeOutil(appel: AppelDuCsm, etat: EntreeOutil['etat'], le: string): 
  * Ce qu'un appel rend au pas : le résultat, et pour un outil de séance l'écran à ouvrir ou la fiche notée ; pour une demande
  * au Support partie, la page de réservation que le panneau montre (4.6 a).
  */
-type ResultatDuPas = ResultatOutilCsm & { emmener?: string; montrer?: string; fiche?: unknown; rendezVous?: string };
+type ResultatDuPas = ResultatOutilCsm & { emmener?: string; montrer?: string; fiche?: unknown; rendezVous?: string; goLive?: string };
 
 const refus = (texte: string): ResultatDuPas => ({ texte, erreur: true, ecran: null });
 
@@ -479,12 +583,19 @@ function avecSaCible(outil: string, args: Record<string, unknown>, r0: ResultatO
   const geste = gesteDeLEcriture(outil, args, r0.valeur, r0.erreur ? r0.texte : null);
   const r: ResultatOutilCsm = geste === null ? r0 : { ...r0, texte: `${geste}\n${r0.texte}` };
   if (r.erreur) return r;
+  // Le bouton du oui préparé, gardé sur la ligne de l'outil (lot 6) : son clic se transmettra au CSM.
+  const oui = ouiDeLEcriture(outil, r.valeur);
+  const avecOui: ResultatDuPas = oui === null ? r : { ...r, goLive: oui };
   const c = cibleDeLEcriture(outil, args, r.valeur);
-  if (c === null) return r;
-  const dit = c.testid === null
-    ? `La console ouvre l’écran de cette action à côté du panneau (${c.chemin}) ; la ligne de l’action porte aussi un « voir ».`
-    : `La console ouvre l’écran de cette action à côté du panneau (${c.chemin}) et y entoure ce qui a été fait ; la ligne de l’action porte aussi un « voir ».`;
-  return { ...r, texte: `${dit}\n${r.texte}`, emmener: c.chemin, ...(c.testid === null ? {} : { montrer: c.testid }) };
+  if (c === null) return avecOui;
+  const dit = c.testid !== null && c.testid.startsWith(TESTID_CSM.scenarioPublier(''))
+    ? `La console ouvre l’éditeur du scénario à côté du panneau (${c.chemin}) et y entoure son bouton « Publier » : la`
+      + ' personne publie là d’un clic, ou par le lien de la page du oui, que vous lui écrivez aussi. Son clic, sur l’un ou'
+      + ' l’autre, vous sera transmis.'
+    : c.testid === null
+      ? `La console ouvre l’écran de cette action à côté du panneau (${c.chemin}) ; la ligne de l’action porte aussi un « voir ».`
+      : `La console ouvre l’écran de cette action à côté du panneau (${c.chemin}) et y entoure ce qui a été fait ; la ligne de l’action porte aussi un « voir ».`;
+  return { ...avecOui, texte: `${dit}\n${r.texte}`, emmener: c.chemin, ...(c.testid === null ? {} : { montrer: c.testid }) };
 }
 
 /**

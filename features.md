@@ -2940,8 +2940,11 @@ avant d'être mis en ligne.
   offre, un prix, ce que Meta facture, le numéro fourni, la fenêtre de 24 heures, le geste d'un écran.
 - **Les campagnes, de bout en bout** (2026-12-18) : le message (un modèle repris, ou créé, et corrigé s'il est refusé),
   la suite de ses boutons s'il en a (un parcours qu'il construit avec vous, branche par branche, et publie à votre clic),
-  puis les audiences qu'il vous propose, chacune avec son nombre de contacts au plus et affinée par votre boutique ou
-  Klaviyo quand ils sont branchés, et la campagne avec son coût estimé (ce que votre ligne de crédit paiera, commission
+  puis les audiences qu'il vous propose, dites par ce que vos clients ont fait (ceux qui ont commandé ces trente derniers
+  jours ou acheté un produit, avec une boutique ; ceux qui vous ont écrit ce mois-ci, qui ont cliqué un lien de vos
+  messages, vos inactifs depuis trois mois), vos étiquettes et segments en complément (depuis le 2026-12-21), chacune avec
+  son nombre de contacts au plus et affinée par votre boutique ou Klaviyo quand ils sont branchés, et la campagne avec son
+  coût estimé (ce que votre ligne de crédit paiera, commission
   comprise, ou le prix de Meta pour des numéros français), sans rien envoyer : il entoure « Envoyer à N contacts » sur la
   page du oui. Des contacts sans accord marketing que vous avez recueilli : il prépare votre déclaration, qui ne vaut qu'à votre
   clic (« Passer N contacts en opt-in »).
@@ -2962,9 +2965,27 @@ avant d'être mis en ligne.
   entoure le bouton exact que vous cliquez, sans jamais le faire lui-même.
 - **Il ne clique jamais à votre place** : ce qui fait répondre un robot, publie un scénario ou allume une automation
   attend votre clic, sur la page qu'il ouvre ; la retouche d'un agent déjà en ligne s'applique dès votre oui dans la
-  conversation. Avant un réglage qui suit la lecture de contenus venus de l'extérieur (messages ou fiches de vos
+  conversation. Pour publier un scénario qui ne fait rien partir hors de WhatsApp (ni e-mail, ni appel d'API) et ne fait
+  sortir aucun contact en cours, il ouvre son éditeur et entoure son bouton « Publier », en haut à droite, et vous donne
+  aussi le lien de la page « Publier les modifications » : l'un ou l'autre suffit ; une publication qui emporte autre
+  chose passe par cette page, qui vous le dit avant le clic (2026-12-21). Avant un réglage qui suit la lecture de contenus venus de l'extérieur (messages ou fiches de vos
   contacts, données reçues de vos outils), et avant de lire un site ou d'essayer directement un de vos systèmes, il
   demande votre accord dans le panneau (« Autoriser » ou « Refuser »), avec le détail de ce qui partira.
+- **Il avance dès votre clic** (2026-12-21) : quand vous cliquez le bouton d'une page qu'il a préparée (publier un
+  scénario, envoyer l'essai d'une campagne, la lancer) ou le « Publier » de l'éditeur qu'il vous a ouvert, il le sait,
+  vous dit ce qui a été fait et enchaîne sur la suite, sans que vous ayez à le relancer. Un clic que la page refuse (un
+  bouton expiré ou remplacé, ce qui vous a été montré qui a changé) lui parvient aussi, et il vous dit quoi faire. Un même
+  clic ne lui parvient qu'une fois, et rien de plus ne part sans un nouveau clic de votre part. Il n'ouvre pas d'office un
+  autre écran tant qu'une page de mise en ligne affichée attend votre clic. Le bouton « Ouvrir la page de mise en ligne »
+  du chantier mène au dernier bouton qui attend votre clic, et se grise quand aucun n'attend plus (cliqué, expiré ou
+  remplacé).
+- **Ses adresses se cliquent** (2026-12-21) : une adresse de la console qu'il écrit (la page de mise en ligne, un écran)
+  ouvre l'écran à côté du panneau, jamais une page de connexion ni d'invitation ; une page d'ailleurs s'ouvre dans un
+  nouvel onglet. Chaque page de mise en ligne qu'il
+  prépare s'ouvre d'elle-même, même quand la précédente est encore affichée.
+- **Un document de votre poste** (2026-12-21) : le bouton « Ajouter un document à la médiathèque », sous la conversation,
+  y dépose un fichier (image JPEG, PNG ou GIF jusqu'à 2 Mo, vidéo MP4 ou PDF jusqu'à 16 Mo, comme l'écran Médiathèque),
+  puis le dit au CSM avec son adresse, pour qu'il s'en serve sans vous la redemander.
 - **Les essais lui reviennent** : quand il vous fait cliquer « Essayer » sur un appel d'un connecteur, il lit lui-même le
   résultat, sans vous demander ce que vous voyez.
 - **Le numéro WhatsApp se branche sur sa page** : il ouvre « Connecter WhatsApp » et l'accompagne question par question,

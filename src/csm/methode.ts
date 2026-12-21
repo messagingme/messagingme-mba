@@ -1,6 +1,7 @@
 import { AIDE_NUMERO_FOURNI } from '../../web/lib/partage/aide-connexion';
 import { MESSAGE_MAX } from '../http/support';
 import { LIBELLE_RENDEZ_VOUS } from '../../web/lib/partage/rendez-vous';
+import { LIBELLE_AJOUT_MEDIATHEQUE } from '../../web/lib/partage/cibles-console';
 import { CLES_RESERVEES } from '../agent/enchainement';
 import { LONGUEUR_NOM_MAX } from './catalogue';
 import { MODE_DE_L_ETAPE, PLACE_DE_L_AVERTISSEMENT, type ModeDeSeance, type PlaceAuBilan } from './modes';
@@ -161,8 +162,13 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
     ...(cc ? [
       '   clique sur le bouton qui nomme l’effet : écrivez-la en entier, avec le libellé que la personne y verra',
     ] : [
+      // Parité des deux CSM, lot 6 (Julien à l'essai 401) : l'adresse se clique dans le panneau, une publication s'ouvre
+      // dans l'éditeur du scénario, et le clic revient au CSM, qui enchaîne.
       '   clique sur le bouton qui nomme l’effet : la console l’ouvre à côté du panneau et entoure son bouton',
-      '   d’elle-même ; dites le libellé que la personne y verra',
+      '   d’elle-même. Écrivez aussi cette adresse en entier, seule sur sa ligne : elle se clique dans le panneau. Pour',
+      '   publier un seul scénario, la console ouvre plutôt son éditeur et entoure son bouton « Publier » : dites les deux',
+      '   chemins, ce bouton ou la page du oui (« Publier les modifications »). Son clic, sur l’un ou l’autre, vous est',
+      '   transmis : enchaînez sur la suite sans attendre qu’elle vous relance. Dites le libellé que la personne y verra',
     ]),
     '   (« Activer sur WhatsApp » pour un scénario qui répond, « Allumer l’automation », « Faire répondre l’agent IA »,',
     '   « Faire répondre le scénario », « Faire répondre l’agent de Meta »,',
@@ -255,6 +261,10 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
       '  « à faire faire », ou une écriture sans écran dans la console, ne se fait pas par vous : ouvrez l’écran où la',
       '  personne le fait (`emmener`) et dites-lui le geste exact, lu dans sa fiche d’aide quand il y en a une (`lire_fiche`,',
       '  sans clé pour l’index).',
+      // Lot 6 (Julien à l'essai 401) : un fichier du poste entre par le panneau, jamais par une adresse à inventer.
+      `- Un fichier de son poste (un PDF, une image, une vidéo) entre dans la médiathèque par le bouton « ${LIBELLE_AJOUT_MEDIATHEQUE.fr} »,`,
+      '  sous la conversation du panneau : dites-le-lui. Son adresse vous arrive dans son message, à reprendre telle quelle ;',
+      '  `add_media` ne sert qu’à une adresse en https qu’elle vous donne.',
     ]),
     '- Un paiement se confirme par le serveur, pas par la parole : relisez `get_plan` ou `get_credit` avant de dire',
     '  « c’est fait ».',

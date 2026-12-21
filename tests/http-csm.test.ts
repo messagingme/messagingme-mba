@@ -250,3 +250,45 @@ describe('4.5 : l’étape de la page « Connecter WhatsApp », transmise au CSM
     expect(autreAdmin.statusCode).toBe(404);
   });
 });
+
+describe('lot 6 : le clic sur un bouton que le CSM a préparé, transmis à la séance', () => {
+  const OUI = '7d1e9b2c-3a4f-4b5c-9d6e-1f2a3b4c5d6e';
+
+  /**
+   * Une séance où le CSM a préparé une campagne d'essai, son bouton du oui gardé sur la ligne de l'outil. Le serveur de test
+   * n'a pas le câblage MCP (`executeurSansOutils`) : la relecture du bouton y échoue, et le chemin qui aboutit est éprouvé
+   * par `tests/csm-oui.test.ts`, au pas lui-même.
+   */
+  async function campagnePreparee() {
+    const { m, server } = app();
+    const id = await ouvrirParLaRoute(server);
+    const s = m.seances.lignes.get(id)!;
+    s.fil = [{
+      id: 'o1', role: 'outil', appel_id: 'a1', outil: 'prepare_campaign', etat: 'fait', resultat: '{}', ecran: null, erreur: false,
+      emmener: `/mise-en-ligne?id=${OUI}`, montrer: 'mise-en-ligne-bouton', rendez_vous: null, go_live: OUI, le: '2026-12-09T10:00:00.000Z',
+    }];
+    return { m, server, id };
+  }
+
+  it('🔴 la vue garde le bouton préparé sur la ligne de l’outil ; une relecture qui échoue ne fait rien entrer (409)', async () => {
+    const { m, server, id } = await campagnePreparee();
+    const lu = await server.inject({ method: 'GET', url: `/tenants/${T}/csm/seance/${id}`, ...h(adminTok) });
+    expect(lu.json()).toMatchObject({ seance: { fil: [{ role: 'outil', outil: 'prepare_campaign', go_live: OUI }] } });
+    const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/oui`, ...h(adminTok), payload: { go_live_id: OUI } });
+    expect(r.statusCode).toBe(409);
+    expect(r.json()).toMatchObject({ code: 'non_demande' });
+    expect((await m.seances.lire(T, U, id))!.fil).toHaveLength(1);
+  });
+
+  it('🔴 un corps qui n’est pas un identifiant seul est refusé ; l’admin d’un autre espace, ou un autre admin, n’y entre pas', async () => {
+    const { server, id } = await campagnePreparee();
+    for (const payload of [{}, { go_live_id: 'x' }, { go_live_id: OUI, scenario_id: OUI }, { go_live_id: OUI, etat: 'faite' }]) {
+      const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/oui`, ...h(adminTok), payload });
+      expect(r.statusCode, JSON.stringify(payload)).toBe(400);
+    }
+    const ailleurs = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/oui`, ...h(autreEspaceTok), payload: { go_live_id: OUI } });
+    expect([403, 404]).toContain(ailleurs.statusCode);
+    const autreAdmin = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/oui`, ...h(autreAdminTok), payload: { go_live_id: OUI } });
+    expect(autreAdmin.statusCode).toBe(404);
+  });
+});

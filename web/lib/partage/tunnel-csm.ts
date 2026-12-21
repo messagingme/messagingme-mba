@@ -170,8 +170,11 @@ export function corpsDuTunnel(e: EtapeAffichee) {
 /** Une entrée du fil, réduite à ce que les règles ci-dessous lisent (la vue du panneau comme le fil en base). */
 export interface EntreeLue { role: string; texte?: string | null; emmener?: string | null }
 
-/** Les rôles d'entrée qui viennent de la personne : un message, ou ce que la console transmet de son geste. */
-const DE_LA_PERSONNE: ReadonlySet<string> = new Set(['client', 'essai', 'tunnel']);
+/**
+ * Les rôles d'entrée qui viennent de la personne : un message, ou ce que la console transmet de son geste (un essai, une
+ * étape de la page du numéro, le clic sur un bouton que le CSM a préparé, parité des deux CSM, lot 6).
+ */
+const DE_LA_PERSONNE: ReadonlySet<string> = new Set(['client', 'essai', 'tunnel', 'oui']);
 
 /**
  * Ce que le CSM a fait depuis la dernière entrée de la personne : ses textes et les écrans qu'il a ouverts. Une réponse

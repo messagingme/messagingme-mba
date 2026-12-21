@@ -445,8 +445,16 @@ async function relancesAuOui(
   }
 }
 
-async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: readonly ActionGardee[]): Promise<string[]> {
+/**
+ * Le récapitulatif de la page du oui, et si la mise en ligne n'est que la publication d'UN scénario qui ne fait rien partir
+ * hors de WhatsApp et ne perd aucun contact en cours (`publicationSimple`, parité des deux CSM, lot 6) : seule celle-là peut
+ * se faire depuis l'éditeur du scénario, sans la page qui dit le reste avant le clic.
+ */
+async function recapitulatifDe(
+  deps: DepsMisesEnLigne, tenant: string, gardees: readonly ActionGardee[],
+): Promise<{ lignes: string[]; publicationSimple: boolean }> {
   const lignes: string[] = [];
+  let simple = gardees.length === 1;
   for (const g of gardees) {
     switch (g.type) {
       case 'configuration_automation':
@@ -457,12 +465,14 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
         // 🔴 Ce qui part vers un tiers se nomme au lieu du nombre de blocs (7g-8) : les appels, les e-mails, leurs données.
         const part = await ceQuiPart(deps.tiers, tenant, g.graphe);
         const tiers = part.length > 0 ? `il fait partir hors de WhatsApp ${part.join(' ; ')}` : null;
+        simple = simple && tiers === null && perdus === null;
         if (tiers !== null) lignes.push(`Le scénario « ${g.nom} » est publié${perdus === null ? ' tel qu’il a été préparé' : ''}, et ${tiers}.${perdus === null ? '' : ` ${perdus}`}`);
         else if (perdus !== null) lignes.push(`Le scénario « ${g.nom} » est publié (${blocs(g.graphe)}). ${perdus}`);
         else lignes.push(`Le scénario « ${g.nom} » est publié tel qu’il a été préparé (${blocs(g.graphe)}).`);
         break;
       }
       case 'restaurer': {
+        simple = false;
         const perdus = await contactsEnCoursPerdus(deps, tenant, g.scenario, g.graphe);
         const part = await ceQuiPart(deps.tiers, tenant, g.graphe);
         lignes.push(`Le scénario « ${g.nom} » revient à sa version ${g.version}, publiée le ${jour(g.publieeLe)} (${blocs(g.graphe)}).`
@@ -470,6 +480,7 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
         break;
       }
       case 'repondeur': {
+        simple = false;
         const actuel = await repondeurActuel(deps, tenant);
         lignes.push(`Le scénario « ${g.nom} » répond à qui vous écrit sur WhatsApp sans être déjà pris en charge, au plus une `
           + `fois toutes les ${heures(g.delaiS)} par contact. Aujourd’hui, c’est ${actuel.qui} qui répond.`);
@@ -478,6 +489,7 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       }
       // Le robot que `set_default_responder` prépare (B1) : tout est dans ce qui est gardé, relu au même moment.
       case 'configuration_repondeur':
+        simple = false;
         lignes.push(...recapitulatifRepondeur(g));
         break;
       case 'campagne':
@@ -514,11 +526,12 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'publication_chaine':
       case 'publication_mba':
       case 'configuration_connecteur':
+        simple = false;
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
   }
-  return lignes;
+  return { lignes, publicationSimple: simple };
 }
 
 export function vueDe(l: LigneMiseEnLigne): VueMiseEnLigne {
@@ -564,11 +577,12 @@ export async function proposer(
     const deja = await deps.store.trouverProposee(tenant, personne.userId, empreinte);
     if (deja !== null) return lireVue(deps, tenant, deja);
   }
+  const recap = await recapitulatifDe(deps, tenant, gardees);
   const { id } = await deps.store.inserer(tenant, {
     proposeePar: personne.userId,
     autorisationId: personne.autorisationId,
     libelle: libelleDe(gardees),
-    recapitulatif: await recapitulatifDe(deps, tenant, gardees),
+    recapitulatif: recap.lignes,
     actions: gardees,
     empreinte,
     expireLe: new Date(deps.maintenant() + DUREE_MISE_EN_LIGNE_MS),
@@ -579,7 +593,11 @@ export async function proposer(
   const repondeur = gardees.some((g) => g.type === 'configuration_repondeur' || g.type === 'repondeur');
   const remplacees = await deps.store.remplacerProposees(tenant, id, { automations, repondeur });
   const v = await lireVue(deps, tenant, id);
-  return v.ok && remplacees.length > 0 ? { ok: true, valeur: { ...v.valeur, remplacees } } : v;
+  if (!v.ok) return v;
+  return {
+    ok: true,
+    valeur: { ...v.valeur, ...(remplacees.length > 0 ? { remplacees } : {}), ...(recap.publicationSimple ? { publicationSimple: true } : {}) },
+  };
 }
 
 /** Une mise en ligne de l'espace, telle que la page et l'outil la montrent. */

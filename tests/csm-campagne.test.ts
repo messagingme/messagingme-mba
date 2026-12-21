@@ -84,6 +84,24 @@ describe('la campagne de bout en bout', () => {
     expect(PARCOURS_DE_LA_CAMPAGNE[4]).toContain('rien ne part avant le clic d’un administrateur');
   });
 
+  it('🔴 lot 6 (Julien à l’essai 401) : le CSM est force de proposition, des audiences dites par ce que les clients ont FAIT, les étiquettes en complément', () => {
+    const audience = PARCOURS_DE_LA_CAMPAGNE[2];
+    for (const mot of [
+      'soyez force de proposition', 'DITES PAR CE QUE SES CLIENTS ONT FAIT', 'ceux qui ont commandé ces trente derniers jours',
+      'les acheteurs d’un produit, avec une boutique', 'ceux qui lui ont écrit ce mois-ci', 'ceux qui ont cliqué un lien de ses messages récemment',
+      'ses inactifs depuis trois mois', 'Une étiquette ou un segment enregistré vient en complément', 'jamais par sa seule clé',
+      // Relecture du lot 6 : un espace récent gonfle les inactifs ; la date de suivi se dit avec le nombre.
+      '« activity_complete_since » de `find_contacts`', 'le nombre peut être gonflé',
+    ]) expect(audience, mot).toContain(mot);
+    // L'usage d'abord : les audiences par ce qu'ils ont fait sont dites AVANT les étiquettes en complément.
+    expect(audience.indexOf('DITES PAR CE QUE SES CLIENTS ONT FAIT')).toBeLessThan(audience.indexOf('vient en complément'));
+    // Ce que la recette propose, `find_contacts` le filtre (sa description le dit), sans critère inventé.
+    const outil = readFileSync(resolve(__dirname, '..', 'src', 'mcp', 'outils-campagnes.ts'), 'utf8');
+    for (const critere of ['days since the last one', 'bought, not bought', 'wrote within N days', 'clicked within N days', 'inactive_for_days', 'activity_complete_since']) {
+      expect(outil, critere).toContain(critere);
+    }
+  });
+
   it('🔴 le coût dit avant le clic : sur la ligne de crédit, le montant que rend prepare_campaign ; sinon le prix de Meta, français', () => {
     const cout = PARCOURS_DE_LA_CAMPAGNE[3];
     for (const mot of [

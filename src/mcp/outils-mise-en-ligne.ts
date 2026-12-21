@@ -158,6 +158,8 @@ export const OUTILS_MISE_EN_LIGNE: OutilMcp[] = [
       const lien = adresseEcran(ECRANS.miseEnLigne(v.id));
       return {
         ...vueOutil(v),
+        // Le seul cas où le CSM de la console ouvre l'éditeur du scénario au lieu de la page du oui (lot 6 de la parité).
+        ...(v.publicationSimple ? { publication_simple: true } : {}),
         lien,
         consigne: `Écris ce lien EN ENTIER à la personne, seul sur sa ligne, en texte simple : ${lien} . Elle seule peut `
           + `accepter : un administrateur de l’espace, connecté à la console, clique sur « ${v.libelle} ». Rien n’est fait avant.`,

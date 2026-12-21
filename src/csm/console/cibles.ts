@@ -19,8 +19,8 @@ import {
 /** Ce qu'une écriture montre, lu dans ses arguments et dans son résultat (`valeur`, le JSON que l'outil a rendu). */
 export type LecteurDeCible = (args: Record<string, unknown>, valeur: unknown) => CibleConsole;
 
-/** Une valeur au bout d'un chemin de clés, sans rien supposer de la forme du résultat. */
-function lu(v: unknown, ...chemin: readonly string[]): unknown {
+/** Une valeur au bout d'un chemin de clés, sans rien supposer de la forme du résultat (le pas la lit aussi, lot 6). */
+export function lu(v: unknown, ...chemin: readonly string[]): unknown {
   let x = v;
   for (const cle of chemin) {
     if (typeof x !== 'object' || x === null || !Object.hasOwn(x, cle)) return undefined;
@@ -138,8 +138,20 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   create_scenario: (_args, v) => ligne(CHEMIN_CSM.scenarios, TESTID_CSM.scenarioLigne, uuid(lu(v, 'id'))),
   update_scenario: (args, v) => ligne(CHEMIN_CSM.scenarios, TESTID_CSM.scenarioLigne, uuid(lu(v, 'id'), lu(args, 'scenario', 'id'))),
   // La page du oui et son bouton (les autres boutons du oui passent par la règle commune, `cibleDeLEcriture`).
-  propose_go_live: (_args, v) => {
+  // 🔴 LA PUBLICATION D'UN SEUL SCÉNARIO OUVRE SON ÉDITEUR, son bouton « Publier » entouré (parité des deux CSM, lot 6,
+  // Julien à l'essai 401 : « que le CSM ouvre carrément le scénario et que la flèche pointe vers le bouton Publier ») ; le
+  // CSM écrit en plus le lien de la page du oui, « Publier les modifications ». Le canevas s'ouvre ici, et seulement ici :
+  // le CSM a fini d'écrire le brouillon (un brouillon changé avant le clic fait refuser le bouton du oui), et une écriture
+  // suivante du CSM remet l'écran affiché à jour ou le retient pendant une saisie, comme pour tout écran. 🔴 Seulement pour
+  // une publication que le serveur dit SIMPLE (`publication_simple`, relecture du lot 6) : rien ne part hors de WhatsApp
+  // (un e-mail, un appel d'API) et aucun contact en cours n'est perdu, ce que seule la page du oui dit avant le clic. Une
+  // publication de plusieurs scénarios, une restauration, le répondeur, ou une réponse d'avant cet indicateur : la page.
+  propose_go_live: (args, v) => {
     const m = uuid(lu(v, 'id'), lu(v, 'go_live_id'));
+    const actions = Array.isArray(args.actions) ? args.actions : [];
+    const seul = lu(v, 'publication_simple') === true && actions.length === 1 && lu(actions[0], 'type') === 'publier'
+      ? uuid(lu(actions[0], 'scenario')) : null;
+    if (m !== null && seul !== null) return { chemin: CHEMIN_CSM.scenarioOuvert(seul), testid: TESTID_CSM.scenarioPublier(seul) };
     return m === null ? page(CHEMIN_CSM.scenarios) : { chemin: CHEMIN_CSM.miseEnLigne(m), testid: TESTID_DES_REPERES.boutonDuOui };
   },
   // Le chemin de la campagne (parité des deux CSM, lot 4) : la copie d'un scénario, sa ligne (elle naît en brouillon) ; une
@@ -301,13 +313,26 @@ export function aSonEcran(nom: string): boolean {
  * L'écran à ouvrir et l'élément à entourer après cette écriture réussie, ou `null` (un outil sans cible). 🔴 Une écriture
  * qui a préparé un bouton du oui (`go_live`, l'allumage d'une automation, un robot qui répondrait, une publication…)
  * montre d'abord CE bouton, sur sa page : c'est le geste qui reste à la personne, et rien n'a changé ailleurs avant lui.
+ * 🔴 TOUT `go_live` RENDU PAR UNE ÉCRITURE DE LA CONSOLE OUVRE SA PAGE (parité des deux CSM, lot 6, essai 401) : une
+ * écriture de `ECRITURES_SANS_CIBLE` comprise, qui n'a sinon rien à montrer. Une lecture (`get_go_live`) n'ouvre rien.
  */
 export function cibleDeLEcriture(outil: string, args: Record<string, unknown>, valeur: unknown): CibleConsole | null {
-  const lecteur = Object.hasOwn(CIBLES_DES_ECRITURES, outil) ? CIBLES_DES_ECRITURES[outil] : undefined;
-  if (lecteur === undefined) return null;
+  if (!aSonEcran(outil)) return null;
   const oui = uuid(lu(valeur, 'go_live', 'go_live_id'));
   if (oui !== null) return { chemin: CHEMIN_CSM.miseEnLigne(oui), testid: TESTID_DES_REPERES.boutonDuOui };
-  return lecteur(args, valeur);
+  const lecteur = Object.hasOwn(CIBLES_DES_ECRITURES, outil) ? CIBLES_DES_ECRITURES[outil] : undefined;
+  return lecteur === undefined ? null : lecteur(args, valeur);
+}
+
+/**
+ * Le bouton du oui qu'une écriture réussie a préparé, son identifiant : `go_live.go_live_id` de son résultat, ou celui que
+ * rend `propose_go_live` (`id`). `null` sinon. Le fil le garde sur la ligne de l'outil (parité des deux CSM, lot 6) : le
+ * panneau en grise le bouton du résumé une fois le clic fait, et le clic de la personne ne se transmet au CSM que pour un
+ * bouton qu'il a préparé dans cette séance.
+ */
+export function ouiDeLEcriture(outil: string, valeur: unknown): string | null {
+  if (!aSonEcran(outil)) return null;
+  return uuid(lu(valeur, 'go_live', 'go_live_id')) ?? (outil === 'propose_go_live' ? uuid(lu(valeur, 'id')) : null);
 }
 
 /**

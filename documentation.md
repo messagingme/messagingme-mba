@@ -8782,6 +8782,52 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   l'écran affiché se pose toujours ; un cadre ne se reprend que sur la page où il était attendu. Une étape ne part que
   tant que sa page est affichée ; refusée autrement que par `non_demande` (un autre onglet, la route absente), elle
   repart à l'occasion suivante.
+- **Le clic sur un bouton préparé remonte au CSM** (parité des deux CSM, lot 6, essai 401 : « le CSM aurait dû avancer »).
+  La ligne d'un outil qui a préparé un bouton du oui garde son identifiant (`go_live`, `ouiDeLEcriture` de
+  `src/csm/console/cibles.ts`). La page du oui annonce son clic (`CSM_OUI_EVENT`, `annoncerOuiAuCsm`) quand il a abouti
+  ou s'est arrêté sur le refus d'une action (`faite`, `echouee` ; un clic qui rend `en_cours` est relu jusqu'à son état
+  final, deux minutes au plus), et aussi quand elle a REFUSÉ le clic (409 ou 503 : `refus`, son code, `REFUS_DU_OUI`) ;
+  l'éditeur annonce son « Publier » réussi. Le panneau garde le clic (`EN_ATTENTE.oui`, dix minutes au plus) et le
+  transmet (`POST /tenants/:tenantId/csm/seance/:id/oui`, `{ go_live_id, refus? }` ou `{ scenario_id }`) quand le CSM ne
+  travaille pas et qu'aucun accord n'attend l'admin, si le bouton est attendu (`ouiAttendu`,
+  `web/lib/partage/cibles-console.ts`, la même règle au panneau et à la route : préparé dans cette séance, et pas déjà
+  fermé par un clic abouti, par l'un ou l'autre chemin ; un clic refusé ne ferme rien, le même bouton peut resservir). La
+  route relit elle-même ce qui a été fait, jamais la parole du navigateur : `get_go_live` (un état final ; un `refus`
+  n'est cru que si le bouton relu n'a rien fait, `proposee`, `expiree` ou `remplacee`), ou `list_scenario_versions` (la
+  version en ligne publiée APRÈS la préparation du bouton). Sinon 409 `non_demande`, et 409 `occupee` sous un pas ou un
+  accord en cours (le panneau le regarde à l'occasion suivante). Entrée `oui` du fil (`faite`, `echouee`, `publie`,
+  `refuse`), lue après une phrase fixe (`INTRO_OUI`) comme une donnée, réduite comme un résultat ; le modèle enchaîne sur la
+  suite, et ce qui part encore attend un nouveau clic. Le bouton « Ouvrir la page de mise en ligne » du chantier vise le
+  dernier bouton préparé qui ATTEND encore (les cinq plus récents lus par `GET …/mises-en-ligne/:id`) ; aucun n'attend :
+  le plus récent, grisé, avec ce qu'il est devenu (fait, refusé, expiré, remplacé). Un `emmener` du CSM ne quitte pas
+  d'office une page du oui dont un bouton attend encore son clic (la page les déclare, `data-oui-attend`), sauf vers
+  cette même page : le « voir » y mène.
+  ⚠️ Une image d'avant ne relit pas une séance qui porte une entrée `oui` (DEPLOY.md, retour arrière).
+- **La publication d'un scénario s'ouvre dans son éditeur** (lot 6) : `propose_go_live` dont le serveur dit la
+  publication SIMPLE (`publication_simple` : UN scénario, rien qui parte hors de WhatsApp, aucun contact en cours perdu,
+  `publicationSimple` de `recapitulatifDe`) ouvre `/workflows?open=<id>` et entoure son « Publier »
+  (`TESTID_CSM.scenarioPublier`, l'enveloppe du bouton, qui NOMME le scénario : l'éditeur d'un autre ne s'entoure jamais) ;
+  tout le reste (un e-mail, un appel d'API, un contact perdu, plusieurs scénarios, une restauration, le répondeur, une
+  réponse sans l'indicateur) ouvre la page du oui, qui le dit avant le clic. La liste des scénarios ouvre un `?open=`
+  qu'elle n'a pas encore ouvert ; si l'éditeur d'un autre scénario est ouvert, il est remplacé quand aucun champ de la
+  page n'a le focus (son brouillon part à la fermeture de l'éditeur), sinon le lien est ignoré, jamais différé à un
+  retour à la liste. Toute écriture de la console qui rend un `go_live` ouvre sa page, une écriture sans cible comprise.
+  🔴 La page du oui se remonte à chaque identifiant de son adresse (`MiseEnLigneParSonId`) : ouverte par `router.replace`
+  depuis une autre page du oui, elle gardait le bouton déjà cliqué (la cause du retour 5), et sa remontée réarme son
+  bouton (`useArme`).
+- **Les adresses du texte du CSM se cliquent** (lot 6, `segmentsDuCsm` et `destinationDuLien` de `web/lib/csm-texte.ts`) :
+  une adresse `http(s)` écrite en clair, un chemin, ou un libellé suivi de son adresse, en lien Markdown. Un chemin, ou une
+  adresse de la même origine, ne se lie que vers un écran de la liste (`ECRANS_LIABLES` : la carte, la page du oui, les
+  adresses que le CSM ouvre), jamais vers une page hors de la coquille (`HORS_DE_LA_COQUILLE` : la connexion, une
+  invitation, le consentement d'une application, l'exploitation) ; il s'ouvre à côté du panneau (`Link`). Une page
+  d'ailleurs, en `https` seulement, s'ouvre dans un nouvel onglet, son adresse toujours visible ; le reste reste du texte.
+  Le code reste du code, et une adresse ne compte jamais parmi les phrases liées (le rang des flèches ne bouge pas).
+- **Le bouton de la médiathèque du panneau** (lot 6) : « Ajouter un document à la médiathèque »
+  (`LIBELLE_AJOUT_MEDIATHEQUE`, le même texte dans la méthode de la console) dépose un fichier par la route et les bornes de
+  l'écran Médiathèque (`refusAvantEnvoi` en `tout`, `deposerDansLaMediatheque`, `POST /rcs/media`), puis écrit au CSM un
+  message de la personne qui nomme le document (`nomCite` : borné, sur une ligne, sans crochets ni guillemets) et son
+  adresse ; refusé (le CSM travaille encore), ce message reste dans la saisie. Un dépôt n'enregistre rien de la page
+  affichée (`ECRITURE_SANS_ENREGISTREMENT`).
 - **L'escalade vers l'équipe** (4.6 a, `src/csm/console/escalade.ts`). Une demande au Support (`contact_support`) partie du
   CSM de la console emporte la fiche de besoin de la séance, jointe par le pas après la demande du modèle (`avecLaFiche`,
   `ficheEnTexte` de `src/csm/fiche-besoin.ts`), le tout dans la borne de l'outil (`MESSAGE_MAX`) : coupée, la fiche le

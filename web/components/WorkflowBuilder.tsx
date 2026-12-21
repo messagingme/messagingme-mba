@@ -37,6 +37,8 @@ import { Bouton } from '@/components/Bouton';
 import { ink } from '@/lib/couleurs';
 import { Icone } from '@/components/Icone';
 import { VoileMenu } from '@/components/Flottant';
+import { annoncerOuiAuCsm } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** La clé locale de « Messages en entier » : une préférence de ce poste, jamais partagée. */
 const CLE_MESSAGES_EN_ENTIER = 'mba.builder.messagesEnEntier';
@@ -639,6 +641,8 @@ export function WorkflowBuilder({ tenantId, workflowId, initialGraph, brouillonI
       setPublication({ enCours: false, erreur: null });
       relireModeles();
       onPublie?.();
+      // Publié : le CSM qui a ouvert cet éditeur pour sa publication enchaîne de lui-même (parité des deux CSM, lot 6).
+      annoncerOuiAuCsm({ scenario_id: workflowId });
     } catch (err) {
       setPublication({ enCours: false, erreur: err instanceof Error ? err.message : t('Publication impossible', 'Could not publish') });
     }
@@ -904,15 +908,18 @@ export function WorkflowBuilder({ tenantId, workflowId, initialGraph, brouillonI
           {t('Messages en entier', 'Full messages')}
         </label>
         {enregistrement.aPublier ? (
-          <Bouton taille="petite" enCours={publication.enCours}
-            onClick={() => { void publier(); }}
-            disabled={publication.enCours}
-            data-testid="workflow-publier"
-            title={t('Met cette version en ligne. Les parcours en cours basculent dessus, et il n’y a pas de retour arrière.', 'Puts this version live. Runs in progress switch to it, and there is no going back.')}
-            className="shrink-0"
-          >
-            {publication.enCours ? t('Publication…', 'Publishing…') : t('Publier', 'Publish')}
-          </Bouton>
+          // L'enveloppe nomme le scénario : le CSM l'entoure quand il fait publier CE scénario (parité des deux CSM, lot 6).
+          <span className="inline-flex shrink-0" data-testid={TESTID_CSM.scenarioPublier(workflowId)}>
+            <Bouton taille="petite" enCours={publication.enCours}
+              onClick={() => { void publier(); }}
+              disabled={publication.enCours}
+              data-testid="workflow-publier"
+              title={t('Met cette version en ligne. Les parcours en cours basculent dessus, et il n’y a pas de retour arrière.', 'Puts this version live. Runs in progress switch to it, and there is no going back.')}
+              className="shrink-0"
+            >
+              {publication.enCours ? t('Publication…', 'Publishing…') : t('Publier', 'Publish')}
+            </Bouton>
+          </span>
         ) : (
           <span className="shrink-0 rounded-controle border border-ink-200 bg-white px-2.5 py-1 text-xs text-ink-500" data-testid="workflow-publie">
             {publieA

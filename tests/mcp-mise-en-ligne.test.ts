@@ -36,6 +36,13 @@ describe('propose_go_live', () => {
     expect([gardee.proposeePar, gardee.autorisationId]).toEqual([CSM.userId, CSM.autorisationId]);
     expect(m.publies).toEqual([]);
     expect(m.reglagesEcrits).toEqual([]);
+    // Publier ET le répondeur : pas une publication simple (lot 6 de la parité).
+    expect(r).not.toHaveProperty('publication_simple');
+  });
+
+  it('lot 6 de la parité : la publication simple d’UN scénario le dit (`publication_simple`), pour que la console ouvre son éditeur', async () => {
+    const { d } = deps();
+    expect(await outil('propose_go_live').executer(d, T, { actions: [{ type: 'publier', scenario: WF }] }, CSM)).toMatchObject({ publication_simple: true });
   });
 
   it('refuse une action mal écrite, avec un code d’arguments', async () => {

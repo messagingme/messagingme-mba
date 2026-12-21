@@ -47,9 +47,27 @@ async function monter(page: Page, o: {
   pasSansFin?: boolean;
   /** Un pas répond après ce délai : le temps de marquer l'écran avant qu'un outil ne l'écrive. */
   delaiPas?: number;
+  /** Les réponses de la route du clic transmis (lot 6), dans l'ordre ; absente : une API d'avant (404). */
+  ouis?: Pas[];
+  /** Les mises en ligne de la page du oui (lot 6), par identifiant ; leur clic les fait passer à `faite`. */
+  misesEnLigne?: Record<string, Record<string, unknown>>;
+  /** Le scénario `wf1`, un brouillon à publier, pour l'éditeur que le CSM ouvre (lot 6) ; `wf2` aussi, un second. */
+  scenario?: boolean;
+  /**
+   * Le clic sur une page du oui (relecture du lot 6) : refusé (son statut et son corps), ou `en_cours`, relu ensuite une
+   * fois en cours, puis fait. Absent : fait tout de suite.
+   */
+  clics?: Record<string, { status: number; body: unknown } | 'en_cours'>;
 } = {}) {
   /** `instants` : quand chaque pas est demandé (la pause après une action montrée, 4.4 c). */
-  const vu = { messages: [] as unknown[], accords: [] as unknown[], lectures: 0, ouvertures: 0, pas: 0, instants: [] as number[] };
+  const vu = {
+    messages: [] as unknown[], accords: [] as unknown[], lectures: 0, ouvertures: 0, pas: 0, instants: [] as number[],
+    ouis: [] as unknown[], depots: [] as Array<{ dataUrl: string; nom: string }>, acceptes: [] as string[], publications: 0,
+    relecturesEnCours: 0,
+  };
+  const ouis = [...(o.ouis ?? [])];
+  const mises = structuredClone(o.misesEnLigne ?? {});
+  const relecturesEnCours: Record<string, number> = {};
   let courante: Seance = o.depart ?? seance([]);
   const pas = [...(o.pas ?? [])];
   await page.addInitScript((r) => window.localStorage.setItem('mba.session', JSON.stringify({ token: 't', email: 'lea@e2e.test', role: r, tenantId: 't-e2e' })), o.role ?? 'admin');
@@ -67,6 +85,13 @@ async function monter(page: Page, o: {
         vu.messages.push(req.postDataJSON());
         courante = o.apresMessage ?? courante;
         return json({ seance: courante });
+      }
+      if (url.endsWith('/oui')) {
+        vu.ouis.push(req.postDataJSON());
+        const r = ouis.shift();
+        if (r === undefined) return json({ message: 'Route POST:/oui not found', error: 'Not Found', statusCode: 404 }, 404);
+        if (r.status === 200) courante = (r.body as { seance: Seance }).seance;
+        return json(r.body, r.status);
       }
       if (url.endsWith('/accord')) {
         vu.accords.push(req.postDataJSON());
@@ -101,13 +126,53 @@ async function monter(page: Page, o: {
     if (url.includes('/campaigns')) return json({ campaigns: [] });
     if (url.includes('/phone-numbers')) return json({ phoneNumbers: [] });
     if (url.includes('/templates')) return json({ templates: [] });
+    // L'éditeur du scénario que le CSM ouvre pour sa publication (lot 6) : un brouillon attend, « Publier » est là.
+    if (o.scenario && /\/workflows\/wf[12]\/publish$/.test(url)) {
+      vu.publications += 1;
+      return json({ id: 'wf1', graph: { nodes: [], edges: [] }, publishedAt: LE });
+    }
+    if (o.scenario && /\/workflows\/wf[12]$/.test(url)) {
+      const wid = url.endsWith('wf2') ? 'wf2' : 'wf1';
+      if (req.method() === 'PATCH') return json({ id: wid, brouillon: true });
+      const graphe = { nodes: [{ id: 't', type: 'template', position: { x: 0, y: 0 }, data: { templateName: 'promo' } }], edges: [] };
+      return json({ workflow: { id: wid, name: wid === 'wf1' ? 'Parcours Noël' : 'Parcours Soldes', graph: graphe, draftGraph: graphe, publishedAt: null, createdAt: '', updatedAt: '' } });
+    }
     if (url.endsWith('/workflows')) return json({ workflows: [] });
+    // La médiathèque (lot 6) : le dépôt du panneau, par la route de l'écran Médiathèque.
+    if (url.endsWith('/rcs/media') && req.method() === 'POST') {
+      const corps = req.postDataJSON() as { dataUrl: string; nom: string };
+      vu.depots.push(corps);
+      return json({ media: { id: 'md1', code: 'abc', mime: 'application/pdf', taille: 12, nom: corps.nom, createdAt: LE }, url: 'https://api.e2e.test/m/abc.pdf' });
+    }
     if (url.includes('/user-fields')) return json({ fields: [] });
     if (url.includes('/tags')) return json({ tags: [] });
     if (url.includes('/integrations/klaviyo')) return json(KLAVIYO_BRANCHE);
     if (url.endsWith('/settings')) return json({ mbaEnabled: false, hubspotListsEnabled: false, campaignsPaused: false, autoRetryEnabled: false, controlHandbackSeconds: null, mbaHandoffMode: null, timezone: 'Europe/Paris', businessHours: {} });
-    // La page du oui (4.4 f) : une mise en ligne introuvable, que la page dit sans tomber.
-    if (url.includes('/mises-en-ligne/')) return json({ error: 'mise en ligne introuvable' }, 404);
+    // La page du oui (4.4 f) : une mise en ligne introuvable, que la page dit sans tomber ; celles du test, lues et cliquées.
+    if (url.includes('/mises-en-ligne/')) {
+      const id = /\/mises-en-ligne\/([^/?]+)/.exec(url)?.[1] ?? '';
+      const m = mises[id];
+      if (m === undefined) return json({ error: 'mise en ligne introuvable' }, 404);
+      if (url.endsWith('/accepter')) {
+        vu.acceptes.push(id);
+        const clic = o.clics?.[id];
+        if (clic !== undefined && clic !== 'en_cours') return json(clic.body, clic.status);
+        if (clic === 'en_cours') {
+          relecturesEnCours[id] = 1;
+          mises[id] = { ...m, etat: 'en_cours', accepteeLe: LE };
+          return json(mises[id]);
+        }
+        mises[id] = { ...m, etat: 'faite', accepteeLe: LE, termineeLe: LE };
+      } else if ((relecturesEnCours[id] ?? 0) > 0) {
+        // Encore en cours à la première relecture qui suit le clic ; faite à la suivante.
+        relecturesEnCours[id] = 0;
+        vu.relecturesEnCours += 1;
+        const lue = mises[id]!;
+        mises[id] = { ...m, etat: 'faite', termineeLe: LE };
+        return json(lue);
+      }
+      return json(mises[id]);
+    }
     return json({});
   });
   return vu;
@@ -736,5 +801,252 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await page.goto('/accueil');
     await expect(page.getByTestId('onglets')).toBeVisible();
     await expect(page.getByTestId('bouton-csm')).toHaveCount(0);
+  });
+});
+
+/**
+ * LES RETOURS DE L'ESSAI 401 (parité des deux CSM, lot 6) : la campagne de bout en bout jouée par Julien dans la console.
+ * Les adresses du CSM se cliquent, la page du oui suivante s'ouvre vraiment, le bouton du résumé se grise une fois cliqué,
+ * le clic revient au CSM qui enchaîne, un document entre dans la médiathèque depuis le panneau, et une publication ouvre
+ * l'éditeur du scénario, son « Publier » entouré.
+ */
+test.describe(`Le panneau du CSM, les retours de l’essai 401 (${AG})`, () => {
+  const A = '0f8c2a4e-1b3d-4c5e-8f9a-0b1c2d3e4f5a';
+  const B = '7d1e9b2c-3a4f-4b5c-9d6e-1f2a3b4c5d6e';
+  const mise = (id: string, etat: string, nom: string) => ({
+    id, libelle: `Envoyer à 1 contact (${nom})`, recapitulatif: [`La campagne « ${nom} »`], etat,
+    expireLe: new Date(Date.now() + 3600_000).toISOString(), accepteeLe: null, termineeLe: null,
+    actions: [{ type: 'campagne', nom, resultat: null }],
+  });
+  const preparee = (id: string, go: string) => outil(id, 'prepare_campaign', { emmener: `/mise-en-ligne?id=${go}`, montrer: 'mise-en-ligne-bouton', go_live: go });
+
+  test('🔴 retour 2 : les adresses du CSM se cliquent, celles de la console à côté du panneau, les autres dans un nouvel onglet', async ({ page, baseURL }) => {
+    const texte = `Votre bouton :\n${baseURL}/campaigns .\nOu /mise-en-ligne?id=${A}, et la doc : https://exemple.fr/doc. Tapez /mcp dans Claude Code.`;
+    await monter(page, { depart: seance([client('c1', 'Où ?'), csm('m1', texte)]), misesEnLigne: { [A]: mise(A, 'proposee', 'Essai') } });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    const liens = page.getByTestId('csm-lien');
+    await expect(liens).toHaveCount(2);
+    await expect(liens.nth(0)).toHaveAttribute('href', '/campaigns');
+    await expect(liens.nth(1)).toHaveAttribute('href', `/mise-en-ligne?id=${A}`);
+    const externe = page.getByTestId('csm-lien-externe');
+    await expect(externe).toHaveAttribute('href', 'https://exemple.fr/doc');
+    await expect(externe).toHaveAttribute('target', '_blank');
+    await expect(page.getByTestId('csm-message-csm')).toContainText('Tapez /mcp dans Claude Code.');
+    await liens.nth(1).click();
+    await expect(page).toHaveURL(new RegExp(`/mise-en-ligne\\?id=${A}$`));
+    await expect(page.getByTestId('mise-en-ligne-bouton')).toHaveText('Envoyer à 1 contact (Essai)');
+    await expect(page.getByTestId('colonne-csm')).toBeVisible();
+  });
+
+  test('🔴 retour 5 : depuis une page du oui déjà cliquée, la suivante s’ouvre vraiment, son bouton entouré', async ({ page }) => {
+    const c1 = client('c1', 'Envoie-la-moi en test');
+    await monter(page, {
+      depart: seance([c1, preparee('o1', A), csm('m1', 'C’est publié.')], { suite_due: true }),
+      pas: [ok(seance([c1, preparee('o1', A), csm('m1', 'C’est publié.'), preparee('o2', B)], { suite_due: true }), true),
+        ok(seance([c1, preparee('o1', A), csm('m1', 'C’est publié.'), preparee('o2', B), csm('m2', 'Voici l’envoi d’essai.')]), false)],
+      misesEnLigne: { [A]: { ...mise(A, 'faite', 'Publication'), accepteeLe: LE, termineeLe: LE }, [B]: mise(B, 'proposee', 'Essai') },
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto(`/mise-en-ligne?id=${A}`);
+    await expect(page.getByTestId('mise-en-ligne-faite')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/mise-en-ligne\\?id=${B}$`), { timeout: 15_000 });
+    // La page a relu la mise en ligne de la nouvelle adresse : son récapitulatif, son bouton, entouré par le CSM.
+    await expect(page.getByTestId('mise-en-ligne-recapitulatif')).toHaveText('La campagne « Essai »');
+    await expect(page.getByTestId('mise-en-ligne-bouton')).toHaveText('Envoyer à 1 contact (Essai)');
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'mise-en-ligne-bouton');
+    await expect(page.getByTestId('mise-en-ligne-faite')).toHaveCount(0);
+  });
+
+  test('🔴 retours 4 et 6 : cliqué, le bouton du résumé se grise, le clic part une fois au CSM, qui enchaîne seul', async ({ page }) => {
+    const c1 = client('c1', 'En test');
+    const fil = [c1, preparee('o1', A), csm('m1', `Cliquez « Envoyer à 1 contact » : /mise-en-ligne?id=${A}`)];
+    const transmis = { id: 'q1', role: 'oui', go_live: A, scenario: null, bouton: 'Envoyer à 1 contact (Essai)', etat: 'faite', le: LE };
+    const vu = await monter(page, {
+      depart: seance(fil, { fiche: { demande: 'Une campagne de Noël', actions: [{ quoi: 'La campagne d’essai', etat: 'construit' }] } }),
+      misesEnLigne: { [A]: mise(A, 'proposee', 'Essai') },
+      ouis: [ok(seance([...fil, transmis], { suite_due: true }), true)],
+      pas: [ok(seance([...fil, transmis, csm('m2', 'C’est parti à votre téléphone. Passons à l’audience.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto(`/mise-en-ligne?id=${A}`);
+    await expect(page.getByTestId('csm-oui')).toHaveAttribute('href', `/mise-en-ligne?id=${A}`);
+    const bouton = page.getByTestId('mise-en-ligne-bouton');
+    await expect(bouton).toBeEnabled();
+    await bouton.click();
+    await expect(page.getByTestId('mise-en-ligne-faite')).toBeVisible();
+    await expect.poll(() => vu.ouis).toEqual([{ go_live_id: A }]);
+    await expect(page.getByTestId('csm-oui-transmis')).toHaveText('Vous avez cliqué « Envoyer à 1 contact (Essai) » : c’est fait.');
+    // Le CSM enchaîne de lui-même, sans que la personne le relance.
+    await expect(page.getByTestId('csm-message-csm').last()).toHaveText('C’est parti à votre téléphone. Passons à l’audience.');
+    expect(vu.messages).toEqual([]);
+    const resume = page.getByTestId('csm-oui');
+    await expect(resume).toHaveAttribute('aria-disabled', 'true');
+    await expect(resume).toHaveText('Mise en ligne faite');
+    // Jamais deux fois pour le même clic.
+    await page.waitForTimeout(1000);
+    expect(vu.ouis).toHaveLength(1);
+  });
+
+  for (const forme of ['absent', 'null'] as const) test(`🔴 retour 6 face à une API ou une ligne d’avant (go_live ${forme}) : aucun clic transmis, rien en erreur, le bouton se grise quand même`, async ({ page, baseURL }) => {
+    // Une API d'avant le lot 6 (`go_live` absent), ou une ligne écrite avant lui (`null`) : le bouton du résumé se replie
+    // sur `propose_go_live`, et aucun clic ne part.
+    const avant: Entree = {
+      id: 'o1', role: 'outil', outil: 'propose_go_live', etat: 'fait', erreur: false, ecran: `${baseURL}/mise-en-ligne?id=${A}`, emmener: `/mise-en-ligne?id=${A}`, le: LE,
+      ...(forme === 'null' ? { go_live: null } : {}),
+    };
+    const fil = [client('c1', 'Publie-le'), avant, csm('m1', 'Cliquez le bouton.')];
+    const vu = await monter(page, { depart: seance(fil, { fiche: { demande: 'Un parcours' } }), misesEnLigne: { [A]: mise(A, 'proposee', 'Essai') } });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto(`/mise-en-ligne?id=${A}`);
+    await expect(page.getByTestId('csm-oui')).toHaveAttribute('href', `/mise-en-ligne?id=${A}`);
+    await expect(page.getByTestId('mise-en-ligne-bouton')).toBeEnabled();
+    await page.getByTestId('mise-en-ligne-bouton').click();
+    await expect(page.getByTestId('csm-oui')).toHaveText('Mise en ligne faite');
+    await page.waitForTimeout(1000);
+    expect(vu.ouis).toEqual([]);
+    await expect(page.getByTestId('csm-erreur')).toHaveCount(0);
+    await expect(page.getByTestId('csm-note')).toHaveCount(0);
+  });
+
+  test('🔴 relecture du lot 6 : un clic refusé par la page part au CSM avec son code', async ({ page }) => {
+    const fil = [client('c1', 'En test'), preparee('o1', A), csm('m1', 'Cliquez.')];
+    const vu = await monter(page, {
+      depart: seance(fil), misesEnLigne: { [A]: mise(A, 'proposee', 'Essai') },
+      clics: { [A]: { status: 409, body: { error: 'ce bouton a expiré', code: 'expiree' } } },
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto(`/mise-en-ligne?id=${A}`);
+    await expect(page.getByTestId('mise-en-ligne-bouton')).toBeEnabled();
+    await page.getByTestId('mise-en-ligne-bouton').click();
+    await expect(page.getByTestId('mise-en-ligne-erreur')).toContainText('expiré');
+    await expect.poll(() => vu.ouis).toEqual([{ go_live_id: A, refus: 'expiree' }]);
+  });
+
+  test('🔴 relecture du lot 6 : un clic encore en cours est relu jusqu’à son état final avant de partir au CSM', async ({ page }) => {
+    const fil = [client('c1', 'Lance'), preparee('o2', B), csm('m1', 'Cliquez.')];
+    const vu = await monter(page, { depart: seance(fil), misesEnLigne: { [B]: mise(B, 'proposee', 'Campagne') }, clics: { [B]: 'en_cours' } });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto(`/mise-en-ligne?id=${B}`);
+    await expect(page.getByTestId('mise-en-ligne-bouton')).toBeEnabled();
+    await page.getByTestId('mise-en-ligne-bouton').click();
+    await expect(page.getByTestId('mise-en-ligne-faite')).toBeVisible({ timeout: 10_000 });
+    expect(vu.relecturesEnCours).toBe(1);
+    await expect.poll(() => vu.ouis).toEqual([{ go_live_id: B }]);
+  });
+
+  test('🔴 relecture du lot 6 : le bouton du résumé vise le dernier bouton qui ATTEND encore, pas le plus récent déjà cliqué', async ({ page }) => {
+    const fil = [client('c1', 'Publie puis teste'), preparee('o1', A), preparee('o2', B), csm('m1', 'Deux boutons.')];
+    await monter(page, {
+      depart: seance(fil, { fiche: { demande: 'Une campagne' } }),
+      misesEnLigne: { [A]: mise(A, 'proposee', 'Publication'), [B]: { ...mise(B, 'faite', 'Essai'), accepteeLe: LE, termineeLe: LE } },
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-oui')).toHaveAttribute('href', `/mise-en-ligne?id=${A}`);
+    await expect(page.getByTestId('csm-oui')).toHaveText('Ouvrir la page de mise en ligne');
+  });
+
+  test('🔴 relecture du lot 6 : un clic transmis qui a échoué dit « refusée », jamais « faite »', async ({ page }) => {
+    const fil = [client('c1', 'Lance'), preparee('o1', A), csm('m1', 'Cliquez.'), { id: 'q1', role: 'oui', go_live: A, scenario: null, bouton: 'Envoyer', etat: 'echouee', le: LE }];
+    await monter(page, { depart: seance(fil, { fiche: { demande: 'Une campagne' } }), misesEnLigne: { [A]: mise(A, 'proposee', 'Essai') } });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-oui')).toHaveText('Mise en ligne refusée');
+  });
+
+  test('🔴 relecture du lot 6 : une page du oui dont le bouton attend ne se quitte pas d’office ; la même page, si', async ({ page }) => {
+    const c1 = client('c1', 'Et après ?');
+    await monter(page, {
+      depart: seance([c1, preparee('o1', A), csm('m1', 'Cliquez.')], { suite_due: true }),
+      pas: [ok(seance([c1, preparee('o1', A), csm('m1', 'Cliquez.'), outil('o2', 'emmener', { emmener: '/campaigns' })]), false)],
+      misesEnLigne: { [A]: mise(A, 'proposee', 'Essai') },
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto(`/mise-en-ligne?id=${A}`);
+    await expect(page.getByTestId('csm-outil').last()).toContainText('J’ouvre l’écran à côté', { timeout: 15_000 });
+    await page.waitForTimeout(1000);
+    await expect(page).toHaveURL(new RegExp(`/mise-en-ligne\\?id=${A}$`));
+    await expect(page.getByTestId('mise-en-ligne-bouton')).toBeVisible();
+  });
+
+  test('🔴 relecture du lot 6 : `?open=` d’un autre scénario remplace l’éditeur ouvert, sauf pendant une saisie, et jamais plus tard', async ({ page }) => {
+    const vu = await monter(page, { scenario: true });
+    await page.goto('/workflows?open=wf1');
+    await expect(page.getByRole('heading', { name: 'Parcours Noël' })).toBeVisible();
+    // Une saisie dans la page (le focus sur un champ) : le lien vers wf2 est ignoré.
+    await page.getByTestId('workflow-messages-en-entier').focus();
+    // L'adresse change sans rechargement (le routeur de Next relit `pushState`), comme quand le CSM l'ouvre à côté.
+    await page.evaluate(() => window.history.pushState(null, '', '/workflows?open=wf2'));
+    await page.waitForTimeout(800);
+    await expect(page.getByRole('heading', { name: 'Parcours Noël' })).toBeVisible();
+    // Retour à la liste : rien ne s'ouvre après coup.
+    await page.getByTestId('workflow-retour').click();
+    await page.waitForTimeout(800);
+    await expect(page.getByRole('heading', { name: 'Parcours Soldes' })).toHaveCount(0);
+    expect(vu.publications).toBe(0);
+  });
+
+  test('🔴 relecture du lot 6 : sans saisie, `?open=` d’un autre scénario l’ouvre à la place de l’éditeur ouvert', async ({ page }) => {
+    const c1 = client('c1', 'Publie le second');
+    const publication = outil('o1', 'propose_go_live', { emmener: '/workflows?open=wf2', montrer: 'scenario-publier-wf2', go_live: B });
+    await monter(page, { scenario: true, depart: seance([c1], { suite_due: true }), pas: [ok(seance([c1, publication]), false)], delaiPas: 1500 });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/workflows?open=wf1');
+    await expect(page.getByRole('heading', { name: 'Parcours Noël' })).toBeVisible();
+    await expect(page).toHaveURL(/\/workflows\?open=wf2$/, { timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'Parcours Soldes' })).toBeVisible();
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'scenario-publier-wf2');
+  });
+
+  test('🔴 retour 6 : un bouton que le CSM n’a pas préparé dans la séance ne lui est jamais transmis', async ({ page }) => {
+    const vu = await monter(page, { depart: seance([client('c1', 'Bonjour'), csm('m1', 'Bonjour.')]), misesEnLigne: { [A]: mise(A, 'proposee', 'Essai') } });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto(`/mise-en-ligne?id=${A}`);
+    await expect(page.getByTestId('mise-en-ligne-bouton')).toBeEnabled();
+    await page.getByTestId('mise-en-ligne-bouton').click();
+    await expect(page.getByTestId('mise-en-ligne-faite')).toBeVisible();
+    await page.waitForTimeout(1000);
+    expect(vu.ouis).toEqual([]);
+  });
+
+  test('🔴 retour 1 : un document du poste entre dans la médiathèque depuis le panneau, et le CSM reçoit son adresse', async ({ page }) => {
+    const vu = await monter(page, { depart: seance([client('c1', 'Le PDF ?'), csm('m1', 'Ajoutez-le à la médiathèque.')]) });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-mediatheque')).toHaveText('Ajouter un document à la médiathèque');
+    // Un type que la médiathèque refuse : dit, et rien ne part.
+    await page.getByTestId('csm-mediatheque-fichier').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+    await expect(page.getByTestId('csm-note')).toContainText('« notes.txt » : Format non accepté');
+    expect(vu.depots).toEqual([]);
+    await page.getByTestId('csm-mediatheque-fichier').setInputFiles({ name: 'menu.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 x') });
+    await expect.poll(() => vu.depots.length).toBe(1);
+    expect(vu.depots[0]!.nom).toBe('menu.pdf');
+    expect(vu.depots[0]!.dataUrl.startsWith('data:application/pdf;base64,')).toBe(true);
+    await expect.poll(() => vu.messages).toEqual([{
+      texte: 'J’ai ajouté « menu.pdf » à la médiathèque, à cette adresse : https://api.e2e.test/m/abc.pdf', ecran: { cle: 'accueil', chemin: '/accueil' },
+    }]);
+  });
+
+  test('🔴 retour 3 : la publication d’un scénario ouvre son éditeur, « Publier » entouré ; son clic revient au CSM', async ({ page }) => {
+    const c1 = client('c1', 'Je le publie');
+    const publication = outil('o1', 'propose_go_live', { emmener: '/workflows?open=wf1', montrer: 'scenario-publier-wf1', go_live: B });
+    const fil = [c1, publication, csm('m1', `Cliquez « Publier », ou la page du oui : /mise-en-ligne?id=${B}`)];
+    const vu = await monter(page, {
+      scenario: true,
+      depart: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, publication], { suite_due: true }), true), ok(seance(fil), false)],
+      ouis: [ok(seance([...fil, { id: 'q1', role: 'oui', go_live: B, scenario: 'wf1', bouton: 'Publier', etat: 'publie', le: LE }]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page).toHaveURL(/\/workflows\?open=wf1$/, { timeout: 15_000 });
+    await expect(page.getByTestId('workflow-publier')).toBeVisible();
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'scenario-publier-wf1');
+    await expect(page.getByTestId('csm-fleche')).toHaveAttribute('data-cible', 'scenario-publier-wf1');
+    await page.getByTestId('workflow-publier').click();
+    await expect.poll(() => vu.publications).toBe(1);
+    await expect.poll(() => vu.ouis).toEqual([{ scenario_id: 'wf1' }]);
+    await expect(page.getByTestId('csm-oui-transmis')).toHaveText('Vous avez cliqué « Publier » : c’est fait.');
   });
 });

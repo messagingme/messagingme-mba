@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: ded294
+traduit_de: c2c58e
 ---
 # Get guided in the console
 
@@ -23,6 +23,9 @@ chosen solution.
   each with its maximum count and refined by your store or Klaviyo when they are connected, and the estimated cost (what
   your credit line will pay, or Meta's price for French numbers). Nothing goes out before you click the "Envoyer à N contacts" button, which it highlights. A campaign, segment or tag it prepares or
   changes, it opens its line and highlights it.
+- Its addresses are clickable: those of the console open the screen next to the panel. A document from your computer (a
+  PDF, an image) goes into the media library with the "Add a document to the media library" button, under the
+  conversation, and the assistant receives its address.
 - Beyond the needs it knows, it finds the right tool itself and builds with you, with the same care.
 - Your questions about Messaging Me, its plans or the WhatsApp rules, it answers from the FAQ, the rules and the help
   articles, never from memory.
@@ -33,6 +36,9 @@ automation waits for your click, on the page it opens; a change to an agent alre
 - Before a change that follows reading your contacts' messages or records, or data from your tools, and before reading a
   website or trying one of your systems, it asks for your consent ("Allow" or "Refuse") and shows the details of what
   will be sent.
+- To publish a scenario, it opens its editor and highlights "Publish", or the go-live page when publishing involves more
+  (an e-mail, a call). As soon as you click a button it prepared, it knows and moves on to what follows, without you
+  having to prompt it.
 - It deletes nothing on its own, connects no account, asks you for no key or password, and writes to no contact without
   your click. To delete a campaign, segment or tag, or to stop a campaign, it opens the screen and highlights the exact
   button: you are the one who clicks.

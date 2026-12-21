@@ -1,6 +1,7 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { META_N_A_PAS_TOUT_ACCEPTE } from '@/lib/partage/gestes-numero';
 import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
@@ -9,6 +10,8 @@ import { EspaceDuLien, type MessageDuLien } from '@/components/EspaceDuLien';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
 import { ApiError, accepterMiseEnLigne, lireMiseEnLigne } from '@/lib/api';
+import { annoncerOuiAuCsm } from '@/lib/api-csm';
+import { REFUS_DU_OUI, type RefusDuOui } from '@/lib/partage/cibles-console';
 import { useArme } from '@/lib/armement';
 import { useLocale, useT } from '@/lib/i18n';
 import type { ResultatAction, VueMiseEnLigne } from '@/lib/partage/mise-en-ligne';
@@ -31,7 +34,7 @@ export default function MiseEnLignePage() {
       {(session) => (
         <Suspense fallback={null}>
           <EspaceDuLien session={session} bascule={BASCULE} refus={REFUS}>
-            <MiseEnLigneInner session={session} />
+            <MiseEnLigneParSonId session={session} />
           </EspaceDuLien>
         </Suspense>
       )}
@@ -51,14 +54,42 @@ const REFUS: MessageDuLien = {
   testid: 'mise-en-ligne-lien-refuse',
 };
 
-function MiseEnLigneInner({ session }: { session: Session }) {
+/**
+ * 🔴 LA MISE EN LIGNE DE L'ADRESSE AFFICHÉE, REMONTÉE À CHAQUE IDENTIFIANT (parité des deux CSM, lot 6, la cause du retour 5
+ * de l'essai 401). Le panneau du CSM ouvre la page du oui suivante par `router.replace` sur le même chemin : la page n'était
+ * pas remontée, elle lisait son `id` une seule fois et gardait le bouton DÉJÀ CLIQUÉ, l'adresse changée sous elle (« cette
+ * fois-ci tu ne m'ouvres pas la page »). Remontée par sa clé, elle relit la nouvelle, et son bouton se réarme (`useArme`) :
+ * un clic parti vers l'ancienne ne tombe jamais sur la nouvelle.
+ */
+function MiseEnLigneParSonId({ session }: { session: Session }) {
+  const id = useSearchParams().get('id');
+  return <MiseEnLigneInner key={id ?? ''} session={session} id={id} />;
+}
+
+/** Le temps entre deux relectures d'une mise en ligne en cours, et leur nombre au plus (deux minutes) avant d'en rester là. */
+const RELECTURE_MS = 1500;
+const RELECTURES_MAX = 80;
+
+/** Le code d'un refus du clic, tel que le CSM le lit ; un code inconnu de cette console est `autre`. */
+function codeDuRefus(err: ApiError): RefusDuOui {
+  const corps: unknown = err.corps;
+  const code = typeof corps === 'object' && corps !== null && 'code' in corps ? corps.code : undefined;
+  return REFUS_DU_OUI.find((r) => r === code) ?? 'autre';
+}
+
+function MiseEnLigneInner({ session, id }: { session: Session; id: string | null }) {
   const t = useT();
   const { locale } = useLocale();
-  const [id, setId] = useState<string | null | undefined>(undefined);
   const [vue, setVue] = useState<VueMiseEnLigne | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
   const { arme, estArme } = useArme();
+  /** La page est-elle encore montée : une relecture en cours s'arrête quand on la quitte. */
+  const montee = useRef(true);
+  useEffect(() => {
+    montee.current = true;
+    return () => { montee.current = false; };
+  }, []);
 
   const motif = useCallback((err: unknown): string => {
     if (err instanceof ApiError && err.status === 403) {
@@ -74,16 +105,13 @@ function MiseEnLigneInner({ session }: { session: Session }) {
   }, [t]);
 
   useEffect(() => {
-    // Lu ici et pas au rendu : l'adresse n'existe pas côté serveur.
-    const lu = new URLSearchParams(window.location.search).get('id');
-    setId(lu);
-    if (!lu) return;
+    if (!id) return;
     let vivant = true;
-    lireMiseEnLigne(session.tenantId, lu)
+    lireMiseEnLigne(session.tenantId, id)
       .then((v) => { if (vivant) setVue(v); })
       .catch((err: unknown) => { if (vivant) setErreur(motif(err)); });
     return () => { vivant = false; };
-  }, [session.tenantId, motif]);
+  }, [session.tenantId, motif, id]);
 
   async function cliquer(): Promise<void> {
     // Relu dans le geste : un appui arrivé avant le rendu qui désactive le bouton ne part pas non plus.
@@ -91,10 +119,24 @@ function MiseEnLigneInner({ session }: { session: Session }) {
     setErreur(null);
     setEnCours(true);
     try {
-      setVue(await accepterMiseEnLigne(session.tenantId, id));
+      let v = await accepterMiseEnLigne(session.tenantId, id);
+      setVue(v);
+      // En cours (une autre copie l'exécute, ou elle dure) : relue jusqu'à son état final avant de rien annoncer (relecture
+      // du lot 6) ; quittée avant, elle n'annonce rien.
+      for (let i = 0; v.etat === 'en_cours' && i < RELECTURES_MAX; i++) {
+        await new Promise((r) => setTimeout(r, RELECTURE_MS));
+        if (!montee.current) return;
+        v = await lireMiseEnLigne(session.tenantId, id);
+        setVue(v);
+      }
+      // Le clic a abouti, ou s'est arrêté sur un refus d'une action : le CSM qui a préparé ce bouton enchaîne (lot 6).
+      if (v.etat === 'faite' || v.etat === 'echouee') annoncerOuiAuCsm({ go_live_id: id });
     } catch (err) {
       setErreur(motif(err));
-      // Un refus (échu, modifié depuis) : la page relit l'état pour montrer ce qui en est.
+      // Un refus du clic (échu, modifié depuis, un service indisponible) : rien n'est parti, et le CSM qui a préparé ce
+      // bouton le sait aussi, avec la raison (relecture du lot 6). Un autre espace (404) ou un membre (403) : rien.
+      if (err instanceof ApiError && (err.status === 409 || err.status === 503)) annoncerOuiAuCsm({ go_live_id: id, refus: codeDuRefus(err) });
+      // La page relit l'état pour montrer ce qui en est.
       lireMiseEnLigne(session.tenantId, id).then(setVue).catch(() => undefined);
     } finally {
       setEnCours(false);
@@ -217,8 +259,6 @@ function MiseEnLigneInner({ session }: { session: Session }) {
     }
   };
 
-  if (id === undefined) return <Squelette />;
-
   return (
     <div className="max-w-formulaire space-y-6">
       <div>
@@ -253,7 +293,8 @@ function MiseEnLigneInner({ session }: { session: Session }) {
 
           {vue.etat === 'proposee' && (
             <div className="space-y-2">
-              <Bouton enCours={enCours} disabled={enCours || !arme} onClick={() => { void cliquer(); }} data-testid="mise-en-ligne-bouton">
+              {/* Ce bouton attend un clic : le panneau du CSM ne quitte pas la page d'office (`data-oui-attend`, relecture du lot 6). */}
+              <Bouton enCours={enCours} disabled={enCours || !arme} onClick={() => { void cliquer(); }} data-testid="mise-en-ligne-bouton" data-oui-attend="">
                 {enCours ? t('En cours…', 'Working…') : vue.libelle}
               </Bouton>
               <p className="text-xs text-ink-500">
@@ -279,7 +320,7 @@ function MiseEnLigneInner({ session }: { session: Session }) {
               <p className="text-sm text-ink-700">
                 {t('Une panne l’a interrompu. Reprenez : il repart après la dernière action faite, sans rien refaire ni renvoyer.', 'An outage interrupted it. Resume: it starts again after the last action done, without redoing or resending anything.')}
               </p>
-              <Bouton enCours={enCours} disabled={enCours || !arme} onClick={() => { void cliquer(); }} data-testid="mise-en-ligne-reprendre">
+              <Bouton enCours={enCours} disabled={enCours || !arme} onClick={() => { void cliquer(); }} data-testid="mise-en-ligne-reprendre" data-oui-attend="">
                 {t('Reprendre', 'Resume')}
               </Bouton>
             </div>

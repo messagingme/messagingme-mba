@@ -1,4 +1,6 @@
 import { segmentsFiche } from './aide-fiche';
+import { CHEMIN_CSM, PAGE_DU_OUI } from './partage/cibles-console';
+import { ECRANS_CONSOLE } from './partage/ecrans-console';
 
 /**
  * LE TEXTE DU CSM, DÉCOUPÉ POUR LE PANNEAU (lot 4 du CSM virtuel, livraison 4.3). Le modèle écrit en Markdown léger, et une
@@ -63,8 +65,11 @@ export function blocsDuCsm(texte: string): BlocCsm[] {
   return blocs;
 }
 
-/** Un morceau de ligne du texte du CSM : du texte, du gras, du code, ou une phrase liée à une zone de la console. */
-export type SegmentCsm = { texte: string; gras?: true; code?: true; repere?: string };
+/**
+ * Un morceau de ligne du texte du CSM : du texte, du gras, du code, une phrase liée à une zone de la console, ou une
+ * ADRESSE (`lien`, parité des deux CSM, lot 6) : écrite en clair, ou sous un libellé (`[libellé](adresse)`, `etiquette`).
+ */
+export type SegmentCsm = { texte: string; gras?: true; code?: true; repere?: string; lien?: string; etiquette?: true };
 
 /**
  * Une phrase liée à une zone : `[personne ne répond](repere:choisir_repondeur)`, ou à un objet de l'espace (4.4 c) :
@@ -73,20 +78,106 @@ export type SegmentCsm = { texte: string; gras?: true; code?: true; repere?: str
  * objet se garde entière (`objet:agent:<uuid>`, `objet:champ:<clé>`) : lettres, chiffres, `_` et `-` seuls, rien qui puisse
  * sortir d'un sélecteur ni d'une adresse ; `zoneCsm` exige ensuite un uuid, ou une clé pour les objets qui en ont une.
  */
-const LIEN_REPERE = /\[([^\]\n]{1,200})\]\((?:repere:([a-z]+(?:_[a-z]+)*)|(objet:[a-z]+(?:_[a-z]+)*:[A-Za-z0-9][A-Za-z0-9_-]{0,79}))\)/g;
+// Une adresse sous un libellé, `[libellé](https://…)` ou `[libellé](/chemin)`, est la quatrième forme (lot 6).
+const LIEN_REPERE = /\[([^\]\n]{1,200})\]\((?:repere:([a-z]+(?:_[a-z]+)*)|(objet:[a-z]+(?:_[a-z]+)*:[A-Za-z0-9][A-Za-z0-9_-]{0,79})|(https?:\/\/[^\s()<>]{1,2000}|\/[a-z][^\s()<>]{0,2000}))\)/g;
 
-/** Les morceaux d'une ligne : les phrases liées d'abord, puis le gras et le code du reste (`segmentsFiche`). */
+/**
+ * Une adresse écrite EN CLAIR dans le texte (parité des deux CSM, lot 6, Julien à l'essai 401 : le lien de la page du oui
+ * « n'était pas un lien cliquable », « je dois faire un copié-collé dans la barre d'adresse ») : une adresse `http(s)`, ou
+ * un chemin de la console précédé d'un blanc, d'une parenthèse ou d'un guillemet. ⚠️ Sans `(?<=…)` : un vieux Safari ne
+ * le lit pas, et la regex casserait tout le panneau au chargement.
+ */
+const ADRESSE_EN_CLAIR = /(https?:\/\/[^\s<>"«»“”]+)|(^|[\s(«“])(\/[a-z][a-z0-9-]*(?:\/[A-Za-z0-9_-]+)*(?:\?[^\s<>"«»“”]*)?(?:#[^\s<>"«»“”]*)?)/g;
+/** La ponctuation qui finit la phrase, jamais l'adresse : « … ?id=x. » ne garde pas son point. */
+const PONCTUATION_FINALE = /[.,;:!?)\]}'’"]+$/;
+/** Le premier segment d'un chemin : `/mise-en-ligne?id=x` donne `mise-en-ligne`. */
+const premierSegment = (chemin: string): string => chemin.split(/[/?#]/)[1] ?? '';
+/**
+ * 🔴 Les pages HORS DE LA COQUILLE (la connexion, une invitation, le consentement d'une application, l'exploitation) : un
+ * texte du CSM, qu'un contenu de tiers peut avoir guidé, ne mène jamais là, quelle que soit la forme du lien.
+ */
+export const HORS_DE_LA_COQUILLE: ReadonlySet<string> = new Set(['autoriser', 'brancher', 'invite', 'login', 'reset', 'ops', 'signup', 'forgot']);
+/**
+ * Les écrans de la console qu'une adresse du texte du CSM peut ouvrir (la carte, la page du oui, et les adresses que le CSM
+ * ouvre), quelle que soit sa forme (en clair, sous un libellé, ou absolue) : `/mcp`, `24/7` ou `et/ou` restent du texte.
+ */
+const ECRANS_LIABLES: ReadonlySet<string> = new Set([
+  ...Object.values(ECRANS_CONSOLE), PAGE_DU_OUI, ...Object.values(CHEMIN_CSM).filter((c): c is string => typeof c === 'string'),
+].map(premierSegment).filter((s) => s !== '' && !HORS_DE_LA_COQUILLE.has(s)));
+/** Ce chemin mène-t-il à un écran liable de la console ? */
+const estLiable = (chemin: string): boolean => ECRANS_LIABLES.has(premierSegment(chemin));
+
+/** Le texte d'un morceau découpé en texte et en adresses écrites en clair, sa mise en forme (gras) gardée. */
+function adressesEnClair(seg: SegmentCsm): SegmentCsm[] {
+  if (seg.code) return [seg];
+  const out: SegmentCsm[] = [];
+  const garde = seg.gras ? { gras: true as const } : {};
+  let dernier = 0;
+  for (const m of seg.texte.matchAll(ADRESSE_EN_CLAIR)) {
+    const debut = (m.index ?? 0) + (m[1] !== undefined ? 0 : m[2]!.length);
+    const brute = m[1] ?? m[3]!;
+    const adresse = brute.replace(PONCTUATION_FINALE, '');
+    const liable = m[1] !== undefined ? /^https?:\/\/[^/?#\s]+/.test(adresse) : estLiable(adresse);
+    if (!liable) continue;
+    if (debut > dernier) out.push({ texte: seg.texte.slice(dernier, debut), ...garde });
+    out.push({ texte: adresse, lien: adresse, ...garde });
+    dernier = debut + adresse.length;
+  }
+  if (dernier === 0) return [seg];
+  if (dernier < seg.texte.length) out.push({ texte: seg.texte.slice(dernier), ...garde });
+  return out;
+}
+
+/** Le gras, le code et les adresses en clair d'un texte sans phrase liée. */
+const enLigne = (texte: string): SegmentCsm[] => segmentsFiche(texte).flatMap(adressesEnClair);
+
+/** Les morceaux d'une ligne : les phrases liées d'abord, puis le gras, le code et les adresses du reste (`segmentsFiche`). */
 export function segmentsDuCsm(ligne: string): SegmentCsm[] {
   const out: SegmentCsm[] = [];
   let dernier = 0;
   for (const m of ligne.matchAll(LIEN_REPERE)) {
     const debut = m.index ?? 0;
-    if (debut > dernier) out.push(...segmentsFiche(ligne.slice(dernier, debut)));
-    out.push({ texte: m[1]!, repere: m[2] ?? m[3]! });
+    if (debut > dernier) out.push(...enLigne(ligne.slice(dernier, debut)));
+    // Un chemin sous un libellé suit la même liste qu'un chemin en clair (relecture du lot 6) : hors d'elle, tout reste du texte.
+    if (m[4] !== undefined && m[4].startsWith('/') && !estLiable(m[4])) out.push(...enLigne(m[0]));
+    else out.push(m[4] !== undefined ? { texte: m[1]!, lien: m[4], etiquette: true } : { texte: m[1]!, repere: m[2] ?? m[3]! });
     dernier = debut + m[0].length;
   }
-  if (dernier < ligne.length) out.push(...segmentsFiche(ligne.slice(dernier)));
+  if (dernier < ligne.length) out.push(...enLigne(ligne.slice(dernier)));
   return out;
+}
+
+/** La longueur d'un nom de fichier cité au CSM. */
+export const NOM_CITE_MAX = 80;
+
+/**
+ * Un nom de fichier cité au CSM (le bouton de la médiathèque du panneau, relecture du lot 6) : le nom vient du poste de la
+ * personne, il ne doit rien pouvoir écrire d'autre dans son message. Sur une ligne, sans crochets, guillemets ni chevrons
+ * qui sortiraient de sa citation ou feraient un lien, borné ; vide, « document ».
+ */
+export function nomCite(nom: string): string {
+  const propre = nom.replace(/[[\]«»"“”`<>()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, NOM_CITE_MAX).trim();
+  return propre === '' ? 'document' : propre;
+}
+
+/**
+ * Où mène une adresse du texte du CSM (lot 6) : un écran liable de la console (`interne`, son chemin, que le panneau ouvre à
+ * côté de lui comme ses autres liens), une page d'ailleurs en `https` (`externe`, ouverte dans un nouvel onglet), ou `null`
+ * (une adresse illisible, un autre protocole, une page d'ailleurs en `http`, une page de la console hors de la liste, celles
+ * hors de la coquille comprises : elle reste du texte). `origine` : celle de la console.
+ */
+export function destinationDuLien(adresse: string, origine: string): { interne: string } | { externe: string } | null {
+  let url: URL;
+  try {
+    url = new URL(adresse, origine);
+  } catch {
+    return null;
+  }
+  if (url.origin === origine) {
+    return url.pathname.startsWith('/') && !url.pathname.startsWith('//') && estLiable(url.pathname)
+      ? { interne: `${url.pathname}${url.search}${url.hash}` } : null;
+  }
+  return url.protocol === 'https:' && !adresse.startsWith('/') ? { externe: url.href } : null;
 }
 
 /**

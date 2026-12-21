@@ -33,6 +33,18 @@ describe('la proposition : vérifie sans rien écrire', () => {
     expect(m.publies).toEqual([]);
     expect(m.reglagesEcrits).toEqual([]);
     expect(m.audit).toEqual([]);
+    // Lot 6 de la parité : publier ET le répondeur n'est pas une publication simple (l'éditeur n'en fait qu'une partie).
+    expect(r.valeur.publicationSimple).toBeUndefined();
+  });
+
+  it('🔴 lot 6 de la parité : seule la publication d’UN scénario, sans rien hors de WhatsApp ni contact perdu, est simple ; relue, elle ne l’est plus dite', async () => {
+    const m = monter();
+    const r = await proposer(m.deps, T, CSM, [{ type: 'publier', scenario: WF }]);
+    expect(r.ok && r.valeur.publicationSimple).toBe(true);
+    // Ce que la page relit ensuite ne le porte pas : il n'est dit qu'à la préparation.
+    const relue = r.ok ? await lireVue(m.deps, T, r.valeur.id) : null;
+    expect(relue?.ok).toBe(true);
+    expect(relue?.ok && 'publicationSimple' in relue.valeur).toBe(false);
   });
 
   it('🔴 ce qui part hors de WhatsApp se nomme au lieu du nombre de blocs : l’appel, son hôte, ses données ; l’e-mail, sa boîte, ses destinataires (7g-8)', async () => {
@@ -60,6 +72,8 @@ describe('la proposition : vérifie sans rien écrire', () => {
       + 'que le scénario y écrit lui-même (la réponse de l’appel « Chercher une commande ») ; '
       + 'un appel API qui n’existe plus dans Connecteurs API (son bloc ne fera rien) ; '
       + 'l’e-mail « Confirmation », de contact@boutique.fr à l’adresse du champ « email » du contact et ventes@boutique.fr, qui emporte {{prenom}} du modèle.');
+    // Lot 6 de la parité : ce qui part vers un tiers se dit sur la page du oui, jamais depuis l'éditeur.
+    expect(r.ok && r.valeur.publicationSimple).toBeUndefined();
     // Une lecture par appel, par boîte et par modèle distincts, dans l'espace de la mise en ligne : deux fois chacune, pour la
     // page et pour l'empreinte que le clic recalcule (relecture de la 7g-8).
     expect(m.lecturesTiers).toEqual([...Array(2)].flatMap(() => [`appel:${T}:${APPEL_DECLARE}`, `appel:${T}:77777777-1111-4222-8333-444444444444`, `boite:${T}:${BOITE_EMAIL}`, `modele:${T}:${MODELE_EMAIL}`]));
@@ -76,6 +90,8 @@ describe('la proposition : vérifie sans rien écrire', () => {
     const r = await proposer(m.deps, T, CSM, [{ type: 'publier', scenario: WF }]);
     expect(r.ok && r.valeur.recapitulatif[0]).toBe('Le scénario « Qualification » est publié (2 blocs). Attention : 1 bloc où un contact peut '
       + 'attendre (1 Attente) n’y est plus sous le même identifiant, retiré ou modifié et déplacé : un contact qui y attend au moment du clic sort du scénario.');
+    // Lot 6 de la parité : un contact perdu se dit sur la page du oui, jamais depuis l'éditeur.
+    expect(r.ok && r.valeur.publicationSimple).toBeUndefined();
     // Une restauration aussi : la version 1 n'a pas l'Attente qui est en ligne.
     m.ajouterVersion(WF, 1, V1);
     const v = await proposer(m.deps, T, CSM, [{ type: 'restaurer', scenario: WF, version: 1 }]);
@@ -84,6 +100,8 @@ describe('la proposition : vérifie sans rien écrire', () => {
     m.rows.get(WF)!.draftGraph = { nodes: [bloc('a', 'Bonjour'), { ...attente, data: { ...attente.data, delay: 2 } }], edges: [{ id: 'a>w', source: 'a', target: 'w' }] };
     const garde = await proposer(m.deps, T, CSM, [{ type: 'publier', scenario: WF }]);
     expect(garde.ok && garde.valeur.recapitulatif[0]).toBe('Le scénario « Qualification » est publié tel qu’il a été préparé (2 blocs).');
+    expect(garde.ok && garde.valeur.publicationSimple).toBe(true);
+    expect(v.ok && v.valeur.publicationSimple).toBeUndefined();
   });
 
   it('le libellé : « Restaurer la version N » pour une restauration seule, « Publier les modifications » sinon', () => {

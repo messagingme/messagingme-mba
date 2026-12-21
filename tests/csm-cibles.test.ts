@@ -7,7 +7,7 @@ import { contexte } from '../src/csm/console/executeur';
 import { ECRITURES_MCP } from '../src/csm/console/pas';
 import {
   BOUTONS_DES_EXCLUSIONS, boutonDeLExclusion, CIBLES_DES_ECRITURES, cibleDeLEcriture, ECRITURES_A_CARTOGRAPHIER, ECRITURES_SANS_CIBLE,
-  ESSAI_DANS_LA_CONSOLE, exclusionParSesArguments, GESTES_DES_ECRITURES, gesteDeLEcriture,
+  ESSAI_DANS_LA_CONSOLE, exclusionParSesArguments, GESTES_DES_ECRITURES, gesteDeLEcriture, ouiDeLEcriture,
 } from '../src/csm/console/cibles';
 import { ecrireMessage, vueDeLaSeance } from '../src/csm/console/pas';
 import {
@@ -167,6 +167,33 @@ describe('les cibles des écritures du CSM de la console', () => {
     expect(cibleDeLEcriture('set_default_responder', { mode: 'equipe' }, { mode: 'equipe' })).toEqual({ chemin: '/accueil', testid: 'qui-repond' });
     // Un outil hors de la table n'ouvre rien, même s'il rendait un bouton.
     expect(cibleDeLEcriture('get_go_live', {}, { go_live: { go_live_id: OUI } })).toBeNull();
+  });
+
+  it('🔴 lot 6 : tout go_live rendu par une écriture de la console ouvre sa page, une écriture sans cible comprise ; une lecture, jamais', () => {
+    const oui = { chemin: `/mise-en-ligne?id=${OUI}`, testid: 'mise-en-ligne-bouton' };
+    for (const nom of Object.keys(ECRITURES_SANS_CIBLE)) expect(cibleDeLEcriture(nom, {}, { go_live: { go_live_id: OUI } }), nom).toEqual(oui);
+    expect(ouiDeLEcriture('send_template_to_contact', { go_live: { go_live_id: OUI } })).toBe(OUI);
+    expect(ouiDeLEcriture('propose_go_live', { id: OUI })).toBe(OUI);
+    expect(ouiDeLEcriture('get_go_live', { id: OUI, go_live: { go_live_id: OUI } })).toBeNull();
+    expect(ouiDeLEcriture('create_agent', { agent: { id: ID } })).toBeNull();
+    expect(ouiDeLEcriture('send_template_to_contact', { go_live: { go_live_id: '"]<x>' } })).toBeNull();
+  });
+
+  it('🔴 lot 6 : la publication d’UN scénario, simple, ouvre son éditeur, son « Publier » à lui entouré ; le reste, la page du oui', () => {
+    const publier = (actions: unknown) => cibleDeLEcriture('propose_go_live', { actions }, { id: OUI, publication_simple: true });
+    expect(publier([{ type: 'publier', scenario: ID }])).toEqual({ chemin: `/workflows?open=${ID}`, testid: `scenario-publier-${ID}` });
+    const page = { chemin: `/mise-en-ligne?id=${OUI}`, testid: 'mise-en-ligne-bouton' };
+    // Deux scénarios, un répondeur, une restauration : l'éditeur n'en fait qu'une partie, la page du oui fait tout.
+    expect(publier([{ type: 'publier', scenario: ID }, { type: 'publier', scenario: OUI }])).toEqual(page);
+    expect(publier([{ type: 'publier', scenario: ID }, { type: 'repondeur', scenario: ID }])).toEqual(page);
+    expect(publier([{ type: 'restaurer', scenario: ID, version: 2 }])).toEqual(page);
+    expect(publier([{ type: 'publier', scenario: '"]<x>' }])).toEqual(page);
+    expect(cibleDeLEcriture('propose_go_live', { actions: [{ type: 'publier', scenario: ID }] }, {})).toEqual({ chemin: '/workflows', testid: null });
+    // Relecture du lot 6 : sans l'indicateur du serveur (un e-mail, un appel d'API, un contact en cours perdu, ou une API
+    // d'avant), la page du oui, qui le dit avant le clic ; « vrai » seulement, jamais une valeur qui y ressemble.
+    for (const indicateur of [undefined, false, 'true', 1]) {
+      expect(cibleDeLEcriture('propose_go_live', { actions: [{ type: 'publier', scenario: ID }] }, { id: OUI, publication_simple: indicateur }), String(indicateur)).toEqual(page);
+    }
   });
 
   it('une écriture absente de la table n’ouvre rien', () => {

@@ -4,16 +4,23 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useT } from '@/lib/i18n';
-import { blocsDuCsm, liensAOuvrir, segmentsDuCsm } from '@/lib/csm-texte';
-import { blocDuMessage, demandeLEssai, estUnGeste, PAGE_DU_OUI, zoneCsm } from '@/lib/partage/cibles-console';
+import { blocsDuCsm, destinationDuLien, liensAOuvrir, nomCite, segmentsDuCsm, type SegmentCsm } from '@/lib/csm-texte';
+import {
+  blocDuMessage, CHEMIN_CSM, demandeLEssai, estIdCsm, estUnGeste, LIBELLE_AJOUT_MEDIATHEQUE, ouiAttendu, PAGE_DU_OUI,
+  zoneCsm, type GesteDeOui,
+} from '@/lib/partage/cibles-console';
 import { accompagneLeTunnel, CSM_TUNNEL_EVENT, PAGE_DU_TUNNEL, type EtapeAffichee } from '@/lib/partage/tunnel-csm';
 import { LIBELLE_RENDEZ_VOUS, pageDeRendezVous } from '@/lib/partage/rendez-vous';
 import { inputCls } from '@/lib/ui';
 import { ApiError, ECRITURE_REUSSIE_EVENT } from '@/lib/http';
+import { lireMiseEnLigne } from '@/lib/api';
+import { refusAvantEnvoi, typesAcceptes } from '@/lib/champ-fichier';
+import { deposerDansLaMediatheque } from '@/lib/depot-mediatheque';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
 import {
-  accorderAuCsm, CSM_ECRAN_A_JOUR_EVENT, CSM_ESSAI_EVENT, ecrireAuCsm, essaiAuCsm, fermerSeanceCsm, lireSeanceCsm, ouvrirSeanceCsm,
-  pasDuCsm, tunnelAuCsm, type EcranCsm, type EntreeCsm, type EssaiCsm, type EtatActionCsm, type SeanceCsm,
+  accorderAuCsm, CSM_ECRAN_A_JOUR_EVENT, CSM_ESSAI_EVENT, CSM_OUI_EVENT, ecrireAuCsm, essaiAuCsm, fermerSeanceCsm, lireSeanceCsm,
+  ouiAuCsm, ouvrirSeanceCsm, pasDuCsm, tunnelAuCsm, type EcranCsm, type EntreeCsm, type EssaiCsm, type EtatActionCsm,
+  type GesteOuiCsm, type SeanceCsm,
 } from '@/lib/api-csm';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { CadreRepere } from '@/components/CadreRepere';
@@ -149,9 +156,26 @@ type Erreur = { texte: string; action: 'credit' | 'reprendre' | 'nouvelle' | nul
 
 const attendre = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
+/** Le style d'une adresse cliquable du texte du CSM. */
+const CLASSE_LIEN = 'break-all font-medium text-brand-700 underline hover:text-brand-800';
+
 /**
- * Le texte du CSM mis en forme (`blocsDuCsm` : paragraphes, listes à puces ou numérotées, titres ; gras, code, et les
- * phrases liées à une zone, `[phrase](repere:cle)`) ; jamais du HTML. Une phrase liée devient un bouton d'où part la
+ * Une adresse du texte du CSM (parité des deux CSM, lot 6, Julien à l'essai 401 : « le lien n'était pas cliquable ») : un
+ * écran de la console s'ouvre à côté du panneau, comme ses autres liens ; une page d'ailleurs, dans un nouvel onglet, son
+ * adresse toujours lisible (un libellé seul cacherait où il mène) ; une adresse illisible reste du texte.
+ */
+function LienDuCsm({ s }: { s: SegmentCsm & { lien: string } }) {
+  const d = typeof window === 'undefined' ? null : destinationDuLien(s.lien, window.location.origin);
+  const texte = s.gras ? <strong className="font-semibold">{s.texte}</strong> : s.texte;
+  if (d === null) return <>{texte}</>;
+  if ('interne' in d) return <Link href={d.interne} className={CLASSE_LIEN} data-testid="csm-lien">{texte}</Link>;
+  const lien = <a href={d.externe} target="_blank" rel="noopener noreferrer" className={CLASSE_LIEN} data-testid="csm-lien-externe">{s.etiquette ? d.externe : texte}</a>;
+  return s.etiquette ? <>{texte} ({lien})</> : lien;
+}
+
+/**
+ * Le texte du CSM mis en forme (`blocsDuCsm` : paragraphes, listes à puces ou numérotées, titres ; gras, code, adresses,
+ * et les phrases liées à une zone, `[phrase](repere:cle)`) ; jamais du HTML. Une phrase liée devient un bouton d'où part la
  * flèche (`data-fleche-source`, numérotée dans l'ordre du message) ; une clé inconnue reste du texte.
  */
 function TexteDuCsm({ texte, idMessage, onRepere, titre }: {
@@ -172,6 +196,7 @@ function TexteDuCsm({ texte, idMessage, onRepere, titre }: {
         </button>
       );
     }
+    if (s.lien !== undefined) return <LienDuCsm key={j} s={{ ...s, lien: s.lien }} />;
     return s.gras ? <strong key={j} className="font-semibold">{s.texte}</strong>
       : s.code ? <code key={j} className="rounded-controle bg-ink-100 px-1 text-xs">{s.texte}</code>
         : <Fragment key={j}>{s.texte}</Fragment>;
@@ -315,8 +340,11 @@ function pageModifiee(): boolean {
   });
 }
 
-/** Une écriture qui n'enregistre rien de la page : un essai, un aperçu, ou une route du CSM lui-même. */
-const ECRITURE_SANS_ENREGISTREMENT = /\/csm\/|\/(?:test|apercu|preview)(?:$|[/?])|\/embedded-signup\/(?:etape|contact-perdu)(?:$|[/?])/;
+/**
+ * Une écriture qui n'enregistre rien de la page : un essai, un aperçu, une route du CSM lui-même, ou un fichier déposé dans
+ * la médiathèque (le bouton du panneau, lot 6, ou le champ d'image d'un formulaire, que son « Enregistrer » garde ensuite).
+ */
+const ECRITURE_SANS_ENREGISTREMENT = /\/csm\/|\/(?:test|apercu|preview)(?:$|[/?])|\/embedded-signup\/(?:etape|contact-perdu)(?:$|[/?])|\/rcs\/media(?:$|[/?])/;
 
 /**
  * CE QUE LA CONSOLE A ANNONCÉ ET QUE LE PANNEAU N'A PAS ENCORE TRANSMIS (4.5) : le dernier essai d'un appel, et la dernière
@@ -327,7 +355,9 @@ const ECRITURE_SANS_ENREGISTREMENT = /\/csm\/|\/(?:test|apercu|preview)(?:$|[/?]
  */
 const EN_ATTENTE: {
   essai: { e: EssaiCsm; le: number } | null; etape: EtapeAffichee | null; etapeTransmise: string | null; prevenir: (() => void) | null;
-} = { essai: null, etape: null, etapeTransmise: null, prevenir: null };
+  /** Le dernier clic sur un bouton que le CSM a pu préparer (lot 6) : la page du oui, ou le « Publier » d'un scénario. */
+  oui: { g: GesteOuiCsm; le: number } | null;
+} = { essai: null, etape: null, etapeTransmise: null, prevenir: null, oui: null };
 const ESSAI_ATTENTE_MAX_MS = 10 * 60_000;
 /**
  * Une étape ne part qu'une fois l'écran posé (essai 372) : sans annonce nouvelle pendant ce délai. Un bouton qui en
@@ -344,6 +374,12 @@ if (typeof window !== 'undefined') {
     EN_ATTENTE.essai = { e: d, le: Date.now() };
     EN_ATTENTE.prevenir?.();
   });
+  window.addEventListener(CSM_OUI_EVENT, (ev) => {
+    const d = (ev as CustomEvent<GesteOuiCsm | undefined>).detail;
+    if (d === undefined) return;
+    EN_ATTENTE.oui = { g: d, le: Date.now() };
+    EN_ATTENTE.prevenir?.();
+  });
   window.addEventListener(CSM_TUNNEL_EVENT, (ev) => {
     const d = (ev as CustomEvent<EtapeAffichee | undefined>).detail;
     if (d === undefined) return;
@@ -352,6 +388,48 @@ if (typeof window !== 'undefined') {
     minuterieEtape = setTimeout(() => { minuterieEtape = null; EN_ATTENTE.prevenir?.(); }, ECRAN_STABLE_MS);
   });
 }
+
+/** Les états d'une mise en ligne qui ne changent plus : lus une fois, ils ne se relisent pas à chaque page. */
+const OUI_FIGES: ReadonlySet<string> = new Set(['faite', 'echouee', 'expiree', 'remplacee']);
+/** L'état lu de chaque bouton du oui du résumé, par son identifiant (lot 6) ; un état figé y reste. */
+const ETATS_DU_OUI = new Map<string, string>();
+
+/** Les boutons du oui du résumé lus au plus : les plus récents. */
+const OUIS_DU_RESUME_MAX = 5;
+
+/**
+ * Les boutons du oui que le CSM a préparés dans la séance, du plus récent au plus ancien, chacun une fois : son identifiant
+ * et sa page. Une ligne qui ne garde pas de bouton (`go_live` absent d'une API d'avant le lot 6, ou `null` sur une ligne
+ * écrite avant lui) se replie sur un `propose_go_live`, comme avant, son identifiant lu dans l'adresse de sa page.
+ */
+function ouisDuFil(fil: readonly EntreeCsm[]): Array<{ id: string; chemin: string }> {
+  const ouis: Array<{ id: string; chemin: string }> = [];
+  for (let i = fil.length - 1; i >= 0 && ouis.length < OUIS_DU_RESUME_MAX; i--) {
+    const e = fil[i]!;
+    if (e.role !== 'outil' || e.etat !== 'fait' || e.erreur) continue;
+    let oui: { id: string; chemin: string } | null = null;
+    if (typeof e.go_live === 'string') oui = { id: e.go_live, chemin: CHEMIN_CSM.miseEnLigne(e.go_live) };
+    else if (e.outil === 'propose_go_live' && e.ecran !== null) {
+      const chemin = cheminDe(e.ecran);
+      const id = chemin === null ? null : new URL(chemin, window.location.origin).searchParams.get('id');
+      if (chemin !== null) oui = { id: id ?? chemin, chemin };
+    }
+    if (oui !== null && !ouis.some((o) => o.id === oui.id)) ouis.push(oui);
+  }
+  return ouis;
+}
+
+/** Le geste transmis à la route, tel que la règle commune du clic le lit (`ouiAttendu`). */
+const gesteDe = (g: GesteOuiCsm): GesteDeOui => ('go_live_id' in g
+  ? { go_live: g.go_live_id, ...(g.refus === undefined ? {} : { refus: g.refus }) }
+  : { scenario: g.scenario_id });
+
+/**
+ * La page du oui affichée a-t-elle encore un bouton qui attend son clic (le oui, ou la reprise d'une interruption) ? La
+ * page les déclare (`data-oui-attend`), comme un formulaire déclare ses changements non enregistrés.
+ */
+const ouiQuiAttend = (): boolean => window.location.pathname === PAGE_DU_OUI
+  && Array.from(document.querySelectorAll('[data-oui-attend]')).some((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
 
 /** La zone est-elle, à l'écran, la réponse déjà choisie de sa question (`aria-pressed`) ? */
 function estChoisieALEcran(testid: string): boolean {
@@ -386,6 +464,17 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   const [cadres, setCadres] = useState<readonly Cadre[]>(() => cadresEnCours(tenantId));
   /** Les outils dont l'écran affiché a été remis à jour (la ligne du fil le dit). */
   const [aJour, setAJour] = useState<ReadonlySet<string>>(() => new Set());
+  /**
+   * L'état lu du bouton du oui du résumé (lot 6), par son identifiant : relu à chaque page tant qu'il peut encore changer,
+   * et dès qu'un clic sur une page du oui ou un « Publier » est annoncé (`CSM_OUI_EVENT`).
+   */
+  const [etatsDuOui, setEtatsDuOui] = useState<Readonly<Record<string, string>>>(() => Object.fromEntries(ETATS_DU_OUI));
+  const [clicsAnnonces, setClicsAnnonces] = useState(0);
+  useEffect(() => {
+    const clic = (): void => setClicsAnnonces((n) => n + 1);
+    window.addEventListener(CSM_OUI_EVENT, clic);
+    return () => window.removeEventListener(CSM_OUI_EVENT, clic);
+  }, []);
   /** Un cadre servi (son élément cliqué, son échéance), ou tous (`testid` absent) : chacun s'efface seul (essai 371). */
   const finDuCadre = useCallback((testid?: string) => {
     const reste = (l: readonly Cadre[]): readonly Cadre[] => (testid === undefined ? [] : l.filter((c) => c.testid !== testid));
@@ -582,7 +671,9 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
       const large = window.innerWidth >= LARGEUR_GUIDAGE_MIN;
       const montrable = demande || (large && !pageModifiee());
       const ailleurs = typeof e.emmener === 'string' && !memeAdresse(e.emmener);
-      const retenu = ailleurs && (saisieEnCours() || pageModifiee());
+      // Relecture du lot 6 : une page du oui dont le bouton attend encore son clic ne se quitte pas d'office ; le « voir » y
+      // mène ensuite. La même page, si : c'est elle que l'outil ouvre.
+      const retenu = ailleurs && (saisieEnCours() || pageModifiee() || ouiQuiAttend());
       const ouvert = Boolean(e.emmener) && montrable && !saisieEnCours() && !retenu;
       if (ouvert && e.emmener) {
         // Le même écran, un autre onglet ou volet : remplacé, pour que « retour » ne rejoue pas chaque pas.
@@ -664,6 +755,23 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   };
   useEffect(() => { demarrer.current(); }, [tenantId]);
 
+  // L'état des derniers boutons du oui, relus par la route de la page du oui (lot 6) ; un état figé ne se relit plus.
+  const idsDesOuis = seance ? ouisDuFil(seance.fil).map((o) => o.id).filter(estIdCsm).join(',') : '';
+  useEffect(() => {
+    const aLire = idsDesOuis === '' ? [] : idsDesOuis.split(',').filter((id) => !OUI_FIGES.has(ETATS_DU_OUI.get(id) ?? ''));
+    let vivant = true;
+    for (const id of aLire) {
+      lireMiseEnLigne(tenantId, id)
+        .then((v) => {
+          ETATS_DU_OUI.set(id, v.etat);
+          if (vivant) setEtatsDuOui((m) => ({ ...m, [id]: v.etat }));
+        })
+        // Illisible (la page du oui d'un autre espace, une panne) : le bouton reste ouvert, comme avant.
+        .catch(() => undefined);
+    }
+    return () => { vivant = false; };
+  }, [idsDesOuis, clicsAnnonces, tenantId]);
+
   // Le fil descend à son dernier message SANS faire défiler la page : `scrollIntoView` sur un élément du panneau (fixe)
   // déplaçait aussi le document, et annulait le défilement du cadre vers le geste demandé (rejeu de l'essai 372 : sur un
   // écran de 720 px, « Connecter mon numéro » restait sous la fenêtre, et sa flèche ne se tirait pas).
@@ -719,6 +827,18 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         void aLaSeance(() => essaiAuCsm(tenantId, s.id, essai.e), true);
         return;
       }
+    }
+    // Le clic sur un bouton que le CSM a préparé (lot 6, Julien à l'essai 401 : « le CSM aurait dû avancer ») : transmis s'il
+    // l'attend (`ouiAttendu`, la règle de la route), jamais pendant qu'un accord attend l'admin (ses boutons d'abord). Une
+    // séance occupée le garde pour la prochaine occasion ; une API d'avant (404), un clic qu'il n'attend pas : rien.
+    const oui = EN_ATTENTE.oui;
+    if (oui !== null && (Date.now() - oui.le > ESSAI_ATTENTE_MAX_MS || ouiAttendu(s.fil, gesteDe(oui.g)) === null)) EN_ATTENTE.oui = null;
+    else if (oui !== null && s.accord === null) {
+      EN_ATTENTE.oui = null;
+      void aLaSeance(() => ouiAuCsm(tenantId, s.id, oui.g), false, (err) => {
+        if (codeDuRefus(err) === 'occupee' && EN_ATTENTE.oui === null) EN_ATTENTE.oui = oui;
+      });
+      return;
     }
     // L'étape d'une page qu'on n'affiche plus est périmée (relecture de la 4.5 : la page parcourue seule, puis l'Inbox, et
     // l'écran du numéro retenu par une saisie, l'étape partait quand même) ; la page la réannonce à sa réouverture.
@@ -777,15 +897,69 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     }
   };
 
+  /**
+   * AJOUTER UN DOCUMENT À LA MÉDIATHÈQUE DEPUIS LE PANNEAU (parité des deux CSM, lot 6, Julien à l'essai 401 : « ce qui
+   * serait top c'est qu'on puisse le faire à partir de la fenêtre du CSM avec un petit bouton »). 🔴 La même route et les
+   * mêmes bornes que l'écran Médiathèque (`refusAvantEnvoi`, `deposerDansLaMediatheque`, les cinq types de `tout`), un
+   * fichier à la fois. Puis la séance le sait : un message de la personne qui nomme le document et son adresse, pour que
+   * le CSM s'en serve sans la redemander. Un message refusé (le CSM travaille encore) reste dans la saisie, à renvoyer.
+   */
+  const fichierRef = useRef<HTMLInputElement>(null);
+  const [depot, setDepot] = useState(false);
+  const deposer = async (f: File) => {
+    if (!seance || !seance.ouverte || travaille || depot) return;
+    const avant = refusAvantEnvoi(f, 'tout', t);
+    if (avant) {
+      setNote(`« ${f.name} » : ${avant}`);
+      return;
+    }
+    setDepot(true);
+    let r: Awaited<ReturnType<typeof deposerDansLaMediatheque>>;
+    try {
+      r = await deposerDansLaMediatheque(tenantId, f);
+    } catch (err) {
+      setNote(`« ${f.name} » : ${err instanceof Error && err.message ? err.message : t('dépôt impossible.', 'upload failed.')}`);
+      return;
+    } finally {
+      setDepot(false);
+    }
+    // Le nom vient du poste : cité borné, sur une ligne, sans rien qui sorte de sa citation (relecture du lot 6).
+    const nom = nomCite(r.media.nom ?? f.name);
+    const message = r.existant === true
+      ? t(`« ${nom} » est déjà dans la médiathèque, à cette adresse : ${r.url}`, `“${nom}” is already in the media library, at this address: ${r.url}`)
+      : t(`J’ai ajouté « ${nom} » à la médiathèque, à cette adresse : ${r.url}`, `I added “${nom}” to the media library, at this address: ${r.url}`);
+    try {
+      const lu = await ecrireAuCsm(tenantId, seance.id, message, ecran());
+      recevoir(lu.seance);
+      await avancer(lu.seance.id);
+    } catch (err) {
+      setTexte(message);
+      setErreur(erreurDe(err) ?? { texte: t('Le CSM travaille encore : renvoyez dans un instant.', 'The assistant is still working: send again in a moment.'), action: null });
+    }
+  };
+
   const fiche = seance?.fiche ?? null;
   const niveau = fiche?.niveau_choisi != null ? fiche.niveaux_proposes?.[fiche.niveau_choisi - 1] : undefined;
   const actions = (fiche?.actions ?? []).filter((a) => typeof a.quoi === 'string' && a.quoi !== '');
   const ecrans = (fiche?.ecrans ?? []).filter((e) => typeof e.quoi === 'string' && typeof e.ou === 'string');
   const questions = (fiche?.questions_ouvertes ?? []).filter((q) => typeof q === 'string' && q !== '');
-  // La page du oui : le dernier `propose_go_live` réussi, qu'on ouvre à côté du panneau ; le clic reste celui de l'admin.
-  const pageDuOui = [...(seance?.fil ?? [])].reverse()
-    .find((e) => e.role === 'outil' && e.outil === 'propose_go_live' && e.etat === 'fait' && !e.erreur && e.ecran !== null);
-  const cheminDuOui = pageDuOui && pageDuOui.role === 'outil' && pageDuOui.ecran ? cheminDe(pageDuOui.ecran) : null;
+  // La page du oui : le dernier bouton que le CSM a préparé ET qui attend encore son clic (relecture du lot 6 : un bouton
+  // récent déjà cliqué ne masque pas une publication plus ancienne qui attend), qu'on ouvre à côté du panneau ; le clic
+  // reste celui de l'admin. Aucun n'attend : le plus récent, grisé.
+  // 🔴 GRISÉ DÈS QUE LE CLIC EST FAIT, OU QUE LE BOUTON A EXPIRÉ OU ÉTÉ REMPLACÉ (lot 6, Julien à l'essai 401 : « une fois
+  // cliqué pour publier, le bouton est toujours apparent ; il devrait a minima être grisé ») : son clic transmis au CSM (ce
+  // que le serveur en a relu), ou son état relu (la même lecture que la page, qui marche avec une API d'avant).
+  const etatDe = (id: string): string | undefined => {
+    const transmis = [...(seance?.fil ?? [])].reverse().find((e) => e.role === 'oui' && e.go_live === id && e.etat !== 'refuse');
+    if (transmis !== undefined && transmis.role === 'oui') return transmis.etat === 'echouee' ? 'echouee' : 'faite';
+    return etatsDuOui[id];
+  };
+  const attend = (etat: string | undefined): boolean => etat === undefined || etat === 'proposee' || etat === 'interrompue';
+  const ouisDuResume = seance ? ouisDuFil(seance.fil) : [];
+  const ouiDuResume = ouisDuResume.find((o) => attend(etatDe(o.id))) ?? ouisDuResume[0] ?? null;
+  const cheminDuOui = ouiDuResume?.chemin ?? null;
+  const etatDuOui = ouiDuResume === null ? undefined : etatDe(ouiDuResume.id);
+  const ouiActif = attend(etatDuOui);
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="panneau-csm">
@@ -846,11 +1020,19 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
               })}
             </ul>
           )}
-          {cheminDuOui && (
+          {cheminDuOui && (ouiActif ? (
             <Link href={cheminDuOui} className="mt-2 inline-block rounded-controle bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700" data-testid="csm-oui">
               {t('Ouvrir la page de mise en ligne', 'Open the go-live page')}
             </Link>
-          )}
+          ) : (
+            <span aria-disabled="true" data-etat={etatDuOui} className="mt-2 inline-block cursor-default rounded-controle bg-ink-100 px-3 py-1.5 text-xs font-semibold text-ink-500" data-testid="csm-oui">
+              {etatDuOui === 'faite' ? t('Mise en ligne faite', 'Go-live done')
+                : etatDuOui === 'echouee' ? t('Mise en ligne refusée', 'Go-live refused')
+                  : etatDuOui === 'expiree' ? t('Bouton expiré', 'Button expired')
+                    : etatDuOui === 'remplacee' ? t('Bouton remplacé', 'Button replaced')
+                      : t('Mise en ligne en cours', 'Go-live in progress')}
+            </span>
+          ))}
         </div>
       )}
 
@@ -884,6 +1066,18 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
                   {e.question !== null
                     ? t(`La page vous demande : « ${e.question} »`, `The page asks you: “${e.question}”`)
                     : t('La page passe à l’étape suivante.', 'The page moves to the next step.')}
+                </p>
+              </div>
+            );
+          }
+          if (e.role === 'oui') {
+            // Le clic transmis (lot 6), du côté de la personne : le bouton qu'elle a cliqué, et ce que le serveur en a relu.
+            return (
+              <div key={e.id} className="flex justify-end">
+                <p className="max-w-[85%] rounded-carte bg-brand-50 px-3 py-2 text-xs text-ink-700" data-testid="csm-oui-transmis">
+                  {e.etat === 'echouee' || e.etat === 'refuse'
+                    ? t(`Vous avez cliqué « ${e.bouton} » : refusé, le CSM regarde pourquoi.`, `You clicked “${e.bouton}”: refused, the assistant is looking into why.`)
+                    : t(`Vous avez cliqué « ${e.bouton} » : c’est fait.`, `You clicked “${e.bouton}”: done.`)}
                 </p>
               </div>
             );
@@ -1002,7 +1196,22 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         </div>
       )}
 
-      <form className="flex gap-2 border-t border-ink-200 px-4 py-3" onSubmit={(ev) => { ev.preventDefault(); void envoyer(); }}>
+      <div className="flex items-center border-t border-ink-200 px-4 pt-2">
+        <button type="button" onClick={() => fichierRef.current?.click()} disabled={!seance || travaille || !seance.ouverte || depot}
+          className="inline-flex items-center gap-1 rounded-controle text-xs font-medium text-brand-700 hover:text-brand-800 disabled:cursor-default disabled:text-ink-400"
+          data-testid="csm-mediatheque">
+          <Icone nom="televerser" taille="petite" />
+          {depot ? t('Envoi du document…', 'Uploading the document…') : t(LIBELLE_AJOUT_MEDIATHEQUE.fr, LIBELLE_AJOUT_MEDIATHEQUE.en)}
+        </button>
+        <input ref={fichierRef} type="file" accept={typesAcceptes('tout')} className="hidden" data-testid="csm-mediatheque-fichier"
+          onChange={(ev) => {
+            const f = ev.target.files?.[0];
+            // Remis à zéro : sans ça, re-choisir LE MÊME fichier après un refus n'émet aucun événement.
+            ev.target.value = '';
+            if (f) void deposer(f);
+          }} />
+      </div>
+      <form className="flex gap-2 px-4 pb-3 pt-2" onSubmit={(ev) => { ev.preventDefault(); void envoyer(); }}>
         <textarea
           value={texte}
           onChange={(ev) => setTexte(ev.target.value)}

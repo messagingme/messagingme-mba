@@ -177,4 +177,10 @@ export interface VueMiseEnLigne {
    * le répondeur de l'espace), et ce que chacune changeait.
    */
   remplacees?: Array<{ id: string; libelle: string; change: string[] }>;
+  /**
+   * À la préparation seulement (parité des deux CSM, lot 6) : la publication d'UN scénario qui ne fait rien partir hors de
+   * WhatsApp et ne perd aucun contact en cours. Seule celle-là s'ouvre dans l'éditeur du scénario pour son « Publier » ;
+   * toute autre reste sur la page du oui, qui dit le reste avant le clic.
+   */
+  publicationSimple?: true;
 }

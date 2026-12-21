@@ -454,18 +454,27 @@ double, dans un sens comme dans l'autre. Rien d'autre à migrer : ce lot n'ajout
 
 ## ⚠️ Retour arrière d'une image d'avant l'essai transmis au CSM (lot 4 du CSM, livraison 4.4 f, 2026-12-10)
 
-Depuis cette livraison, le fil d'une séance du CSM de la console peut porter une entrée `"role":"essai"` (le clic de la
+Depuis cette livraison, le fil d'une séance du CSM de la console peut porter une entrée de rôle `essai` (le clic de la
 personne sur « Essayer », `src/csm/console/fil.ts`). Une image d'avant ne la relit pas : `filSchema` refuse le rôle, et
 `seance-store.pg.ts` lève une erreur, donc 500 à l'ouverture du panneau pour chaque admin dont la séance ouverte en porte
-une (et quelques 500 passagers pendant le déploiement lui-même, tant que d'anciennes copies tournent). Avant d'y revenir,
-fermer ces séances (commande pour Julien, depuis la machine des workers) : `update csm_seances set ouverte = false where
-ouverte and fil::text like '%"role":"essai"%'`. Le panneau en ouvre une neuve à la visite suivante ; rien d'autre à
-migrer, la livraison n'ajoute aucune colonne.
+une (et quelques 500 passagers pendant le déploiement lui-même, tant que d'anciennes copies tournent). Depuis la 4.5, le
+fil porte aussi le rôle `tunnel` (l'étape de la page « Connecter WhatsApp » transmise au CSM), et depuis le lot 6 de la
+parité des deux CSM (2026-12-21) le rôle `oui` (le clic de la personne sur un bouton que le CSM a préparé, transmis à la
+séance) : une image d'avant chacun les refuse de la même façon.
 
-**Depuis la 4.5, le fil porte aussi `"role":"tunnel"`** (l'étape de la page « Connecter WhatsApp » transmise au CSM), qu'une
-image de la 4.4 f refuse de la même façon. Un retour à la 4.4 f ferme celles qui portent l'un ou l'autre ; à une image
-d'avant la 4.4 f, la même commande convient : `update csm_seances set ouverte = false where ouverte and (fil::text like
-'%"role":"essai"%' or fil::text like '%"role":"tunnel"%')`.
+Avant un retour arrière à une image d'avant l'un d'eux, fermer les séances qui en portent un (commande pour Julien, depuis
+la machine des workers ; la même pour un retour à n'importe laquelle de ces images, fermer une séance de trop ne coûte
+qu'une séance neuve) :
+
+```sql
+update csm_seances set ouverte = false where ouverte and (fil @> '[{"role":"essai"}]' or fil @> '[{"role":"tunnel"}]' or fil @> '[{"role":"oui"}]');
+```
+
+🔴 `fil` est en `jsonb` : on le lit par `@>`, jamais en cherchant un motif dans son texte (`like`), qui ne trouve RIEN : le
+texte d'un `jsonb` s'écrit `"role": "oui"`, avec une espace après les deux-points (`tests/deploy-doc-csm.test.ts`).
+Le panneau ouvre une séance neuve à la visite suivante ; rien d'autre à migrer, aucune de ces livraisons n'ajoute de
+colonne. La clé `go_live` que le lot 6 pose sur la ligne d'un outil est ignorée par une image d'avant (le schéma d'un outil
+n'est pas strict) : rien à faire pour elle.
 
 ## ⚠️ Le rechargement nginx n'est plus nécessaire depuis le 2026-10-03, mais s'il sert, il vient APRÈS le `healthy`
 

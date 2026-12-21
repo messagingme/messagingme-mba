@@ -1,6 +1,7 @@
 import { request } from './http';
 import type { ResultatTest } from './api-agent-requetes';
 import { corpsDuTunnel, type EtapeAffichee } from './partage/tunnel-csm';
+import type { RefusDuOui } from './partage/cibles-console';
 
 /**
  * LA SÉANCE DU CSM DE LA CONSOLE (lot 4 du CSM virtuel) : les routes de `src/http/csm.ts`, sous la session de l'admin. Le
@@ -15,6 +16,12 @@ export type EntreeCsm =
   | { id: string; role: 'essai'; nom: string; ok: boolean; statut: number | null; le: string }
   /** Une étape de la page « Connecter WhatsApp », transmise pendant que le CSM l'accompagne (4.5) : la question affichée. */
   | { id: string; role: 'tunnel'; etape: string; question: string | null; le: string }
+  /**
+   * Le clic de la personne sur un bouton que le CSM a préparé, transmis à la séance (parité des deux CSM, lot 6) : le libellé
+   * du bouton et ce que le serveur a relu (`faite`, `echouee`, `publie` pour le « Publier » de l'éditeur, ou `refuse` : la
+   * page a refusé le clic, rien n'est parti).
+   */
+  | { id: string; role: 'oui'; go_live: string | null; scenario: string | null; bouton: string; etat: string; le: string }
   | {
     id: string; role: 'outil'; outil: string; etat: EtatAppelCsm; erreur: boolean;
     /** L'écran de ce que l'outil a fait, une adresse complète de la console. */
@@ -28,6 +35,8 @@ export type EntreeCsm =
      * ne l'ouvre que si elle est en https.
      */
     rendez_vous?: string | null;
+    /** Le bouton du oui que l'outil a préparé (lot 6) ; absent d'une API d'avant. */
+    go_live?: string | null;
     le: string;
   };
 
@@ -95,6 +104,23 @@ export interface EssaiCsm {
   resultat: ResultatTest;
 }
 
+/**
+ * La personne vient de cliquer un bouton que le CSM a pu préparer (parité des deux CSM, lot 6, Julien à l'essai 401 : « j'ai
+ * appuyé sur Publier les modifications et le CSM aurait dû avancer ») : le bouton d'une page du oui, après un clic qui a
+ * abouti ou s'est arrêté sur un refus, ou le « Publier » de l'éditeur d'un scénario. La page l'annonce, le panneau le
+ * transmet ; le serveur ne le prend que pour un bouton que le CSM a préparé dans la séance, et relit lui-même ce qui a été fait.
+ */
+export const CSM_OUI_EVENT = 'mm:csm-oui';
+/** `refus` : la page du oui a refusé le clic (le code de son refus) ; le serveur relit que rien n'est parti. */
+export type GesteOuiCsm = { go_live_id: string; refus?: RefusDuOui } | { scenario_id: string };
+
+/** Annonce le clic au panneau du CSM, qu'il soit ouvert ou non (il le garde et le transmet dès qu'il peut). */
+export function annoncerOuiAuCsm(geste: GesteOuiCsm): void {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent<GesteOuiCsm>(CSM_OUI_EVENT, { detail: geste }));
+  }
+}
+
 /** L'aperçu de la réponse transmis au CSM : le serveur n'en garde pas plus pour le modèle. */
 const APERCU_TRANSMIS_MAX = 6000;
 
@@ -139,6 +165,13 @@ export const essaiAuCsm = (tenantId: string, id: string, e: EssaiCsm): Promise<{
  */
 export const tunnelAuCsm = (tenantId: string, id: string, e: EtapeAffichee): Promise<{ seance: SeanceCsm }> =>
   request(`${base(tenantId)}/${encodeURIComponent(id)}/tunnel`, json(corpsDuTunnel(e)));
+
+/**
+ * Le clic transmis au CSM (lot 6) ; `non_demande` (409) dit qu'il ne l'attend pas, `occupee` (409) qu'il travaille ou attend
+ * un accord, et une route absente (404) une API d'avant : le panneau n'en dit rien.
+ */
+export const ouiAuCsm = (tenantId: string, id: string, geste: GesteOuiCsm): Promise<{ seance: SeanceCsm }> =>
+  request(`${base(tenantId)}/${encodeURIComponent(id)}/oui`, json(geste));
 
 /** Un pas : un appel d'outil en attente, ou un appel au modèle. `suite` : un autre pas est dû. */
 export const pasDuCsm = (tenantId: string, id: string): Promise<{ seance: SeanceCsm; suite: boolean }> =>

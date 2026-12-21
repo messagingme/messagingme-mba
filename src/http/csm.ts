@@ -3,10 +3,11 @@ import { z } from 'zod';
 import type { Guard } from '../auth/middleware';
 import { TEXTE_CLIENT_MAX, type EssaiConsole, type EtapeTunnel } from '../csm/console/fil';
 import {
-  accorder, ecrireEssai, ecrireMessage, ecrireTunnel, unPas, vueDeLaSeance, type DepsPasCsm, type IssueCsm,
+  accorder, ecrireEssai, ecrireMessage, ecrireOui, ecrireTunnel, unPas, vueDeLaSeance, type DepsPasCsm, type IssueCsm,
 } from '../csm/console/pas';
 import { estNomDeSecret, VALEUR_MASQUEE } from '../mcp/outils-appels';
 import { ECRAN_MAX, ETAPES_DU_TUNNEL, ZONES_DU_TUNNEL } from '../../web/lib/partage/tunnel-csm';
+import { REFUS_DU_OUI } from '../../web/lib/partage/cibles-console';
 import { espaceVerifie } from './scope';
 
 /**
@@ -45,6 +46,16 @@ const corpsEssai = z.strictObject({
     chemins: z.array(z.string().max(300)).max(200).optional(),
   }),
 });
+
+/**
+ * Le clic de la personne sur un bouton que le CSM a préparé (parité des deux CSM, lot 6) : le bouton d'une page du oui, ou
+ * le « Publier » de l'éditeur d'un scénario. Un identifiant seul : ce qui a été fait, le serveur le relit lui-même.
+ */
+const corpsOui = z.union([
+  // `refus` : la page du oui a refusé le clic (son code) ; le serveur relit que rien n'est parti avant de le croire.
+  z.strictObject({ go_live_id: idSchema, refus: z.enum(REFUS_DU_OUI).optional() }),
+  z.strictObject({ scenario_id: idSchema }),
+]);
 
 /**
  * L'adresse d'un essai telle que le modèle la lit : ses paramètres au nom de secret masqués, comme `test_connector_call` la
@@ -122,7 +133,7 @@ function refuser(reply: FastifyReply, issue: Exclude<IssueCsm, { issue: 'ok' }>)
     case 'modele':
       return reply.code(502).send({ error: 'le modèle ne répond pas : réessayez dans un instant', code: 'modele' });
     case 'non_demande':
-      return reply.code(409).send({ error: 'le CSM n’a pas demandé cet essai : dites-lui ce qu’il a donné', code: 'non_demande' });
+      return reply.code(409).send({ error: 'le CSM n’attend pas ce geste : dites-lui ce qu’il a donné', code: 'non_demande' });
   }
 }
 
@@ -185,6 +196,20 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     const corps = corpsTunnel.safeParse(req.body);
     if (!corps.success) return reply.code(400).send({ error: 'étape illisible' });
     const r = await ecrireTunnel(deps, q, etapeDuCorps(corps.data));
+    return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
+  });
+
+  // Le clic sur un bouton que le CSM a préparé (lot 6) : il n'entre que si le bouton est de cette séance, pas encore
+  // transmis, et que le serveur relit qu'il a abouti.
+  app.post('/tenants/:tenantId/csm/seance/:id/oui', opts, async (req, reply) => {
+    const q = qui(req);
+    if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
+    const corps = corpsOui.safeParse(req.body);
+    if (!corps.success) return reply.code(400).send({ error: 'go_live_id ou scenario_id attendu' });
+    const geste = 'go_live_id' in corps.data
+      ? { go_live: corps.data.go_live_id, ...(corps.data.refus === undefined ? {} : { refus: corps.data.refus }) }
+      : { scenario: corps.data.scenario_id };
+    const r = await ecrireOui(deps, q, geste);
     return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
   });
 

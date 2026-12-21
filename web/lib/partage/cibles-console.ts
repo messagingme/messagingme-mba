@@ -84,6 +84,13 @@ export const TESTID_CSM = {
   entreeDuMenu: (cle: string): string => `nav-entree-${cle}`,
   /** La ligne d'un scénario, dans la liste des scénarios. */
   scenarioLigne: (id: string): string => `scenario-ligne-${id}`,
+  /**
+   * Le bouton « Publier », en haut à droite de l'éditeur d'UN scénario (parité des deux CSM, lot 6, Julien à l'essai 401 :
+   * « que le CSM ouvre carrément le scénario et que la flèche pointe vers le bouton Publier »). 🔴 Il NOMME son scénario :
+   * l'éditeur d'un autre, resté ouvert, ne doit jamais être entouré à sa place (son « Publier » publierait l'autre). Posé
+   * sur l'enveloppe du bouton, qui garde son `workflow-publier`, visé par les e2e.
+   */
+  scenarioPublier: (id: string): string => `scenario-publier-${id}`,
   /** La ligne d'une automation. */
   automationLigne: (id: string): string => `automation-ligne-${id}`,
   /** La ligne d'un webhook entrant. */
@@ -201,6 +208,8 @@ export const CHEMIN_CSM = {
   agents: '/agents',
   agent: (id: string, onglet?: OngletAgentCsm): string => `/agents?id=${enc(id)}${onglet === undefined ? '' : `&tab=${onglet}`}`,
   scenarios: '/workflows',
+  /** L'éditeur d'un scénario, ouvert par son identifiant (`?open=`, que la liste des scénarios relit). */
+  scenarioOuvert: (id: string): string => `/workflows?open=${enc(id)}`,
   miseEnLigne: (id: string): string => `${PAGE_DU_OUI}?id=${enc(id)}`,
   automations: '/automations',
   webhooks: '/webhooks',
@@ -476,4 +485,62 @@ export function lieLAppel(texte: string, requeteId: string): boolean {
  */
 export function demandeLEssai(fil: readonly EntreeLue[], requeteId: string): boolean {
   return depuisLaPersonne(fil).textes.some((t) => lieLAppel(t, requeteId));
+}
+
+/**
+ * Le bouton du panneau du CSM qui dépose un fichier du poste dans la médiathèque (parité des deux CSM, lot 6) : le panneau
+ * l'affiche, la méthode de la console le nomme au CSM, du même texte.
+ */
+export const LIBELLE_AJOUT_MEDIATHEQUE = { fr: 'Ajouter un document à la médiathèque', en: 'Add a document to the media library' } as const;
+
+/** Le clic de la personne qu'une transmission désigne : le bouton d'une page du oui, ou le « Publier » d'un scénario. */
+/**
+ * Pourquoi la page du oui a refusé un clic (le `code` de son refus, `src/mise-en-ligne/mise-en-ligne.ts`) : le CSM le lit
+ * pour dire quoi faire (préparer de nouveau, donner le dernier bouton, attendre Meta, recliquer). `autre` : un code
+ * inconnu de cette console.
+ */
+export const REFUS_DU_OUI = ['expiree', 'remplacee', 'modifiee', 'impossible', 'indisponible', 'modele_en_validation', 'autre'] as const;
+export type RefusDuOui = (typeof REFUS_DU_OUI)[number];
+
+/**
+ * Le clic de la personne qu'une transmission désigne : le bouton d'une page du oui (et, s'il a été refusé, pourquoi), ou le
+ * « Publier » d'un scénario.
+ */
+export type GesteDeOui = { go_live: string; refus?: RefusDuOui } | { scenario: string };
+
+/** Une entrée du fil, réduite à ce que la règle du clic lit (la vue du panneau comme le fil en base). */
+export interface EntreeDuOui {
+  role: string;
+  outil?: string;
+  etat?: string;
+  erreur?: boolean;
+  emmener?: string | null;
+  go_live?: string | null;
+  le?: string;
+}
+
+/**
+ * 🔴 LE CLIC QUE LE CSM ATTEND (parité des deux CSM, lot 6, Julien à l'essai 401 : « j'ai appuyé sur Publier les
+ * modifications et le CSM aurait dû avancer ») : le bouton qu'un outil a préparé DANS CETTE SÉANCE (réussi, son `go_live`
+ * gardé sur sa ligne), son identifiant et l'instant de sa préparation, ou `null`. Pour le « Publier » de l'éditeur d'un
+ * scénario, la dernière publication de ce scénario seul que le CSM a préparée, l'éditeur ouvert par elle. 🔴 UN CLIC
+ * N'ENTRE QU'UNE FOIS : plus rien n'est attendu dès qu'une entrée `oui` qui a abouti (ou s'est arrêtée sur un refus d'une
+ * action) porte ce bouton, quel que soit le chemin du clic (la page du oui, ou l'éditeur pour la même publication). Un clic
+ * que la page a REFUSÉ (`refuse` : rien n'est parti) ne ferme rien : le même bouton peut resservir (un service
+ * indisponible, un modèle encore chez Meta). Un bouton préparé ailleurs (Claude Code, un e-mail du suivi) n'est jamais
+ * attendu. La même règle au panneau et à la route.
+ */
+export function ouiAttendu(fil: readonly EntreeDuOui[], geste: GesteDeOui): { go_live: string; le: string } | null {
+  const editeur = 'scenario' in geste ? CHEMIN_CSM.scenarioOuvert(geste.scenario) : null;
+  let prepare: { go_live: string; le: string } | null = null;
+  for (let i = fil.length - 1; i >= 0 && prepare === null; i--) {
+    const e = fil[i]!;
+    if (e.role !== 'outil' || e.etat !== 'fait' || e.erreur === true || typeof e.go_live !== 'string') continue;
+    if ('go_live' in geste ? e.go_live === geste.go_live : e.outil === 'propose_go_live' && e.emmener === editeur) {
+      prepare = { go_live: e.go_live, le: e.le ?? '' };
+    }
+  }
+  if (prepare === null) return null;
+  const oui = prepare.go_live;
+  return fil.some((e) => e.role === 'oui' && e.go_live === oui && e.etat !== 'refuse') ? null : prepare;
 }

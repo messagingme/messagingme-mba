@@ -8,6 +8,7 @@ import {
   outilsDesTextesConsole, outilsDuCsmConsole, SOCLE_CSM, textesDuCsmConsole,
 } from '../src/csm/console/outils';
 import { methode } from '../src/csm/methode';
+import { LIBELLE_AJOUT_MEDIATHEQUE } from '../web/lib/partage/cibles-console';
 import { REPERES } from '../src/csm/reperes';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { aSonEcran } from '../src/csm/console/cibles';
@@ -73,6 +74,17 @@ describe('la consigne de la console', () => {
   it('la méthode par défaut reste celle de Claude Code, et les deux variantes diffèrent', () => {
     expect(methode()).toBe(methode('claude_code'));
     expect(methode('console')).not.toBe(methode('claude_code'));
+    // Lot 6 (Julien à l'essai 401) : l'adresse du bouton se clique dans le panneau, une publication s'ouvre dans l'éditeur, le
+    // clic revient au CSM, et un fichier du poste entre par le bouton du panneau ; la console seule, Claude Code inchangé.
+    for (const mot of [
+      'Écrivez aussi cette adresse en entier, seule sur sa ligne : elle se clique dans le panneau',
+      'la console ouvre plutôt son éditeur et entoure son bouton « Publier »', '(« Publier les modifications »)',
+      'Son clic, sur l’un ou l’autre, vous est', 'enchaînez sur la suite sans attendre qu’elle vous relance',
+      `« ${LIBELLE_AJOUT_MEDIATHEQUE.fr} »`, '`add_media` ne sert qu’à une adresse en https',
+    ]) {
+      expect(methode('console'), mot).toContain(mot);
+      expect(methode('claude_code'), mot).not.toContain(mot);
+    }
     expect(methode('claude_code')).toContain('Si Claude Code refuse l’appel');
   });
 });
