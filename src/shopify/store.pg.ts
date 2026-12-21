@@ -711,7 +711,9 @@ export class PgShopifyStore {
       `insert into shopify_commandes (tenant_id, commande_id, client_id, contact_id, payee_le, montant, devise, test)
        values ($1, $2, $3, $4, coalesce($5::timestamptz, now()), $6::numeric, $7, coalesce($8::boolean, false))
        on conflict (tenant_id, commande_id) do update set
-         client_id = coalesce(excluded.client_id, shopify_commandes.client_id), contact_id = excluded.contact_id,
+         -- Une commande déjà rattachée au client gardé après customers/merge ne revient pas à l'absorbé
+         -- quand son ancien orders/paid arrive en retard. Une ligne née sans client peut encore être complétée.
+         client_id = coalesce(shopify_commandes.client_id, excluded.client_id), contact_id = excluded.contact_id,
          payee_le = case when $5::timestamptz is null then shopify_commandes.payee_le else excluded.payee_le end,
          montant = coalesce(excluded.montant, shopify_commandes.montant),
          devise = coalesce(excluded.devise, shopify_commandes.devise),
