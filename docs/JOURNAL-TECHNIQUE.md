@@ -19,6 +19,10 @@ Plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`.
   fenêtre est encore une ouverture, avec la suite d'une fenêtre sans retour (aide, alerte retenue) ; l'aide compte aussi
   les fenêtres annulées et sans issue (`ACTIONS_AIDE_CONNEXION`), son texte nomme le code QR ; la frise de `/ops` dit
   l'appareil de chaque étape et marque la dernière fenêtre « restée sans réponse ». Sans migration.
+- **Relecture** : aucun rouge ; un jaune corrigé dans le lot (la ligne sans issue porte l'appareil de la fenêtre
+  ABANDONNÉE, pas celui de la requête qui rouvre), le reste dans `todo.md`.
+- **Déploiement** `50827057782` (`84b044fab`, sans migration), santé 200, workers sur `84b044fab` avec le nouveau code
+  relu dans l'image. CI et CI console vertes. Essai réel à faire (voir le plan).
 
 ## 2026-12-21 : le CSM de la console synchronise et importe ce que les outils branchés savent, pour l'audience d'une campagne (parité des deux CSM, lot 5, `646443c44`)
 
