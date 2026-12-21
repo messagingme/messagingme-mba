@@ -231,7 +231,10 @@ import type { ChampsFiche } from './campaign/build';
 import { RateLimiter } from './auth/rate-limit';
 import { resolveTenantCode } from './ids/tenant-code';
 import { MetaEmbeddedSignupClient } from './meta/embedded-signup';
-import { ACTIONS_AIDE_CONNEXION, ACTIONS_SANS_RETOUR, envoyerAideConnexion, FENETRE_AIDE_CONNEXION_MS } from './http/embedded-signup';
+import {
+  ACTIONS_AIDE_CONNEXION, ACTIONS_SANS_RETOUR, annuleeParRedirection, connecterParRedirection, envoyerAideConnexion, FENETRE_AIDE_CONNEXION_MS,
+} from './http/embedded-signup';
+import { adresseDeMeta, signerEtat } from './http/embedded-signup-retour';
 import { ETAPES_FENETRE } from '../web/lib/partage/parcours-connexion';
 import { setTimeout as dormir } from 'node:timers/promises';
 import { activationPour, type MbaRouteDeps } from './http/mba';
@@ -2998,6 +3001,9 @@ async function main(): Promise<void> {
     // Ces cas d'usage et l'accès au compte Meta sont possédés par `src/pubs/acces-publicitaire.ts`.
     ...accesPublicitaire,
   };
+  // La connexion par redirection, sur téléphone (2026-12-21) : l'adresse où Meta renvoie l'onglet, déclarée dans l'app Meta
+  // (« Valid OAuth Redirect URIs ») et redonnée telle quelle à l'échange du code.
+  const adresseRetourEs = `${adressesApi.avecPrefixe}/embedded-signup/retour`;
   const depsEmbeddedSignup: NonNullable<DepsServeur['embeddedSignup']> = (() => {
     const esClient = new MetaEmbeddedSignupClient(
       config.META_APP_ID, config.META_APP_SECRET, config.META_GRAPH_VERSION, config.META_STOCKAGE_LOCAL,
@@ -3007,6 +3013,12 @@ async function main(): Promise<void> {
       configId: config.META_ES_CONFIG_ID,
       appId: config.META_APP_ID,
       graphVersion: config.META_GRAPH_VERSION,
+      lienRedirection: (e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean }) => (
+        config.META_ES_CONFIG_ID === '' || config.AUTH_SECRET === '' ? null : adresseDeMeta({
+          appId: config.META_APP_ID, configId: config.META_ES_CONFIG_ID, graphVersion: config.META_GRAPH_VERSION,
+          adresseRetour: adresseRetourEs, etat: signerEtat(config.AUTH_SECRET, e), coexistence: e.coexistence,
+        })
+      ),
       // La fenêtre du partenaire (lot E du Crédit WhatsApp) : l'identifiant de la solution, seulement à l'espace que sa
       // règle désigne, la connexion faite par elle signalée à Julien, et refusée chez nous aussi (relecture, jaune 1).
       solutionDuPartenaire: (tenant: string) => solutionDuPartenaire(fenetreDuPartenaire, tenant),
@@ -4460,6 +4472,24 @@ async function main(): Promise<void> {
       enVol: travauxEnVol,
     },
     embeddedSignup: depsEmbeddedSignup,
+    // Le retour de Meta après un départ par redirection (téléphone, 2026-12-21) : l'état signé autorise, la connexion est
+    // celle de la fenêtre.
+    embeddedSignupRetour: {
+      secret: config.AUTH_SECRET,
+      adresseRetour: adresseRetourEs,
+      adresseConsole: config.APP_URL,
+      terminer: (tenant, auteur, code, adresse, coexistence) => connecterParRedirection(depsEmbeddedSignup, tenant, auteur, code, adresse, coexistence),
+      // La même relecture que la garde d'une session ou du lien de Claude Code : membre actif de CET espace, espace non
+      // suspendu, dans l'offre, admin effectif (en Pro, tout membre l'est).
+      autorise: async (tenant, userId) => {
+        const [s, membre, horsOffre, o] = await Promise.all([
+          userStore.getAuthState(userId), userStore.getSessionUser(userId), gelMembres.horsOffre(tenant, userId), offres.offreDe(tenant),
+        ]);
+        return s !== null && !s.disabled && s.tenantStatus !== 'locked' && membre?.tenantId === tenant && !horsOffre
+          && roleEffectif(o.offre, s.role) === 'admin';
+      },
+      annulee: (tenant, auteur, raison) => annuleeParRedirection(depsEmbeddedSignup, tenant, auteur, raison),
+    },
     /**
      * Les publicités Click-to-WhatsApp.
      * 🔴 Le jeton est chiffré et déchiffré dans `src/pubs/connexion.ts`. La racine ne reçoit qu'une capacité

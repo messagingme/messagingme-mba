@@ -18,6 +18,7 @@ import { CLE_FORMULE, CLE_SUITE, enSuiteDeDemarrage, SUITE_DEMARRER } from '@/li
 import { relireOffre, useOffre } from '@/lib/use-offre';
 import { essaiEnCours, jourDeFin, joursDEssai, nomDeLOffre } from '@/lib/offre';
 import { oublierTunnel } from '@/lib/tunnel-garde';
+import type { IssueRetour } from '@/lib/partage/parcours-connexion';
 
 /**
  * « CONNECTER WHATSAPP » dans la console (lot 3b, spec `docs/superpowers/specs/2026-10-05-numero-fourni-design.md`).
@@ -28,6 +29,16 @@ import { oublierTunnel } from '@/lib/tunnel-garde';
  * carte chez Meta y mène, une fois choisie (aucune voie n'est choisie d'avance, Julien, 2026-11-17). Un numéro connecté garde les deux cartes, qui disent l'état de son Crédit
  * WhatsApp ; une fois l'option arrêtée, la carte chez Meta y rouvre le guide.
  */
+/** Ce que la page dit au retour de Meta (`?connexion=`, `ISSUES_RETOUR` de `src/http/embedded-signup-retour.ts`). */
+const RETOUR_META = {
+  ok: { genre: 'success', fr: 'Votre numéro WhatsApp est relié.', en: 'Your WhatsApp number is connected.' },
+  a_activer: { genre: 'success', fr: 'Votre numéro est relié. Il reste à l’activer : suivez l’étape ci-dessous.', en: 'Your number is connected. It still needs activating: follow the step below.' },
+  sans_numero: { genre: 'warning', fr: 'Votre compte WhatsApp est relié, sans numéro pour l’instant. Relancez la connexion et saisissez votre numéro chez Meta.', en: 'Your WhatsApp account is connected, without a number for now. Start the connection again and enter your number at Meta.' },
+  annulee: { genre: 'warning', fr: 'La connexion chez Meta n’est pas allée au bout. Vous pouvez la reprendre.', en: 'The connection at Meta did not finish. You can start it again.' },
+  echec: { genre: 'error', fr: 'La connexion n’a pas pu se terminer. Réessayez, ou écrivez-nous depuis la page Support.', en: 'The connection could not finish. Try again, or write to us from the Support page.' },
+  lien_invalide: { genre: 'error', fr: 'Ce retour de Meta n’est plus valable. Relancez la connexion.', en: 'This return from Meta is no longer valid. Start the connection again.' },
+} as const satisfies Record<IssueRetour, { genre: 'success' | 'warning' | 'error'; fr: string; en: string }>;
+
 export default function ConnecterWhatsappPage() {
   return <AppShell active="accueil">{(session) => <ConnecterWhatsapp session={session} />}</AppShell>;
 }
@@ -179,9 +190,26 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
       setNumeroFourniConnecte(fourni !== null && chiffres !== null && (chiffres === '' || chiffres === fourni));
     }).catch(() => {});
   }, [connecte, isAdmin, api]);
+  // Le retour de Meta après un départ par redirection (téléphone, 2026-12-21) : l'issue dans l'adresse, lue une fois, puis
+  // retirée de l'adresse pour qu'un rechargement ne la redise pas.
+  const [retourMeta, setRetourMeta] = useState<string | null>(null);
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const issue = p.get('connexion');
+    if (!issue) return;
+    setRetourMeta(issue);
+    p.delete('connexion');
+    p.delete('cause');
+    const reste = p.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${reste ? `?${reste}` : ''}`);
+  }, []);
+  const messageRetour = retourMeta === null ? null : RETOUR_META[retourMeta as keyof typeof RETOUR_META] ?? RETOUR_META.echec;
   return (
     <div className="mx-auto max-w-formulaire">
       <TitrePage>{t('Connecter WhatsApp', 'Connect WhatsApp')}</TitrePage>
+      {messageRetour && (
+        <div className="mt-4"><MbaNotice kind={messageRetour.genre} testid="retour-meta">{t(messageRetour.fr, messageRetour.en)}</MbaNotice></div>
+      )}
       <IntroPage>{t('Un numéro WhatsApp pour votre espace : le vôtre, ou un numéro que nous vous fournissons.', 'A WhatsApp number for your workspace: yours, or one we provide.')}</IntroPage>
       {proRetour === 'abandon' && formuleAChoisir && (
         <div className="mt-4"><MbaNotice kind="warning" testid="essai-pro-abandonne">

@@ -1,5 +1,15 @@
 # todo.md : backlog
 
+## 🟡 La connexion par redirection sur téléphone : ce que la relecture a laissé (2026-12-21, aucun rouge en production)
+
+Plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`.
+
+- **Un numéro pas encore listé par Meta** juste après la fin : le retour dit « sans numéro, relancez », et le client
+  refait tout. Un ou deux essais espacés de `listPhones` au retour coûteraient peu.
+- **Un durcissement du retour**, noté dans `docs/prive/` (le dépôt est public).
+- **Ouvrir à tous les téléphones** après l'essai réel : retirer la marque d'essai de `redirectionPossible`.
+- **Le lien de Claude Code** sur téléphone garde la fenêtre : son retour devrait mener à une page sans session.
+
 ## 🟡 Le PDF choisi dans le bloc Envoi template : ce que la relecture a laissé (2026-12-21, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-21-pdf-du-bloc-template.md`.

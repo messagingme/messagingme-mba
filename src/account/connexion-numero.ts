@@ -13,7 +13,8 @@ export const EVENEMENT_COEXISTENCE = 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING';
 
 /** Les appels Graph de l'inscription, faits avec le business token que le parcours vient d'obtenir. */
 export interface MetaInscriptionDep {
-  exchangeCode(code: string): Promise<string>;
+  /** `redirectUri` : celle de la connexion par redirection, à redonner telle quelle (sinon Meta refuse l'échange). */
+  exchangeCode(code: string, redirectUri?: string): Promise<string>;
   /** Preuve d'appartenance du WABA : lève si le jeton ne le possède pas. */
   verifyWaba(wabaId: string, businessToken: string): Promise<void>;
   /** Comptes WhatsApp auxquels le business token donne accès. */
@@ -217,7 +218,7 @@ async function retirerLAppareil(deps: Pick<DepsConnexionNumero, 'retirerCompteAp
  */
 export async function connecterNumero(
   deps: DepsConnexionNumero,
-  input: { tenantId: string; code: string; wabaId?: string; phoneNumberId?: string; evenement?: string },
+  input: { tenantId: string; code: string; wabaId?: string; phoneNumberId?: string; evenement?: string; redirectUri?: string },
   tracer: TracerConnexionNumero,
 ): Promise<IssueConnexionNumero> {
   const tenant = input.tenantId;
@@ -227,7 +228,7 @@ export async function connecterNumero(
 
   let businessToken: string;
   try {
-    businessToken = await deps.meta.exchangeCode(input.code);
+    businessToken = await deps.meta.exchangeCode(input.code, input.redirectUri);
   } catch (err) {
     const msg = texteDe(err);
     // eslint-disable-next-line no-console

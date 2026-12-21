@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { EsConfig } from '@/lib/api';
 import type { ApiConnexionNumero } from '@/lib/api/connexion-numero';
 import { ouvrirFenetreMeta, prechargerFbSdk, SdkFacebookIndisponible } from '@/lib/fb-sdk';
+import { estTelephone } from '@/lib/conseil-ordinateur';
 import { DELAI_FENETRE_BLOQUEE_MS, optionsFenetreMeta } from '@/lib/fenetre-meta';
 import { issueSansCode, lireEcranDeFermetureEs, lireErreurEs, lireFermetureEs, lireMessageEs, retenirMessageEs, type MessageEs } from '@/lib/message-es';
 import type { SignalEtape } from './partage/parcours-connexion';
@@ -102,7 +103,7 @@ export function optionsDeRenouvellement(compte: { coexistence?: boolean } | null
 export function useConnexionNumero(
   tenantId: string,
   /** L'autorité des appels : la session de la console (`apiDeLaSession`) ou le lien de Claude Code (`apiDuLien`, lot 3c). */
-  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu' | 'signalerEtape'>,
+  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu' | 'signalerEtape' | 'lienRedirection'>,
   onConnected: (avertissements: string[]) => void,
 ): ConnexionNumero {
   const t = useT();
@@ -134,6 +135,8 @@ export function useConnexionNumero(
   /** Une étape au journal du parcours (le parcours disséqué) : rien n'en dépend ici, une route absente ou une panne s'avalent. */
   const envoyer = (signal: SignalEtape): Promise<void> => Promise.resolve().then(() => apiRef.current.signalerEtape(signal)).then(() => {}, () => {});
   const signaler = (signal: SignalEtape) => { void envoyer(signal); };
+  // La marque d'essai de la redirection se lit dès l'arrivée : une navigation dans la console peut retirer `?essai=` avant le clic.
+  useEffect(() => { redirectionPossible(); }, []);
 
   useEffect(() => {
     apiRef.current.config().then(setCfg).catch(() => setCfg({ enabled: false, appId: '', configId: '', graphVersion: '' }));
@@ -212,6 +215,28 @@ export function useConnexionNumero(
       setError(t('La connexion sans carte chez Meta n’est pas encore ouverte : rechargez la page.', 'Connecting without a card at Meta is not open yet: reload the page.'));
       return;
     }
+    // 🔴 SUR TÉLÉPHONE, LA REDIRECTION (2026-12-21) : l'onglet part chez Meta et Meta le renvoie sur notre API avec le code,
+    // sans le lien entre deux onglets que le passage dans WhatsApp Business cassait. Pas pour la ligne de crédit (la
+    // fenêtre du partenaire), ni pour la page du lien de Claude Code (pas de `lienRedirection`).
+    if (solution === null && apiRef.current.lienRedirection && redirectionPossible()) {
+      optionsRef.current = o;
+      setBusy(true);
+      setError(null);
+      ouvertureRef.current += 1;
+      await envoyer({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: o.coexistence === true, parLaLigne: false, redirection: true });
+      try {
+        const { url } = await apiRef.current.lienRedirection(o.coexistence === true);
+        window.location.assign(url);
+      } catch (err) {
+        // Une API sans la route (404) ou sans la configuration (503) : la page revient à la fenêtre pour la suite de l'onglet.
+        oublierRedirection();
+        void envoyer({ etape: 'fenetre_non_ouverte', cause: 'autre' });
+        setError(t('La connexion n’a pas pu partir chez Meta : touchez de nouveau le bouton.', 'The connection could not leave for Meta: tap the button again.'));
+        setBusy(false);
+        void err;
+      }
+      return;
+    }
     optionsRef.current = o;
     setBusy(true);
     setError(null);
@@ -288,6 +313,27 @@ export function useConnexionNumero(
   const reprendre = () => { void connect(optionsRef.current); };
 
   return { cfg, busy, peutEtreBloquee, error, erreurMeta, validation, contactPerdu, reprendre, connect };
+}
+
+/** La marque d'essai de la redirection, gardée pour l'onglet (`?essai=redirection`), tant qu'elle n'est pas ouverte à tous. */
+const CLE_ESSAI_REDIRECTION = 'mm.essai.redirection';
+
+/**
+ * La redirection s'applique-t-elle à cet onglet ? Un téléphone, et, pendant l'essai, la marque `?essai=redirection` vue
+ * une fois dans l'onglet. Ouverte à tous les téléphones, la seconde condition disparaît.
+ */
+export function redirectionPossible(): boolean {
+  if (typeof window === 'undefined' || !estTelephone(window)) return false;
+  try {
+    if (new URLSearchParams(window.location.search).get('essai') === 'redirection') window.sessionStorage.setItem(CLE_ESSAI_REDIRECTION, '1');
+    return window.sessionStorage.getItem(CLE_ESSAI_REDIRECTION) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function oublierRedirection(): void {
+  try { window.sessionStorage.removeItem(CLE_ESSAI_REDIRECTION); } catch { /* stockage refusé : rien à oublier */ }
 }
 
 /** Une seule « page ouverte » par espace et par demi-heure et par onglet : l'Accueil se remonte à chaque navigation. */

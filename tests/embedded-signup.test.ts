@@ -3,7 +3,7 @@ import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
-import type { EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
+import { connecterParRedirection, type EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
 import type { MetaInscriptionDep } from '../src/account/connexion-numero';
 import { TenantConflictError, SecondNumeroRefuseError } from '../src/account/es-store.pg';
 import { capturerJournal } from './journal';
@@ -43,14 +43,17 @@ interface Cap {
 }
 
 function app(
-  over: Partial<MetaInscriptionDep> & { configId?: string; numeroDuTenant?: EmbeddedSignupRouteDeps['numeroDuTenant']; solution?: string | null } = {},
+  over: Partial<MetaInscriptionDep> & {
+    configId?: string; numeroDuTenant?: EmbeddedSignupRouteDeps['numeroDuTenant']; solution?: string | null;
+    lien?: EmbeddedSignupRouteDeps['lienRedirection'];
+  } = {},
   linkTenant?: EmbeddedSignupRouteDeps['inscriptions']['linkTenant'],
   offrirCredit?: EmbeddedSignupRouteDeps['offrirCredit'],
   lierCompteSansNumero?: EmbeddedSignupRouteDeps['inscriptions']['lierCompteSansNumero'],
   fournisseurDeLEspace?: EmbeddedSignupRouteDeps['fournisseurDeLEspace'],
 ) {
   const cap: Cap = { exchanged: [], verifiedWaba: [], linked: [], subscribed: [], registered: [], saved: [], offerts: [], sansNumero: [], coexistences: [], retraits: [], parLaLigne: [], refusees: [], audits: [] };
-  const { configId = 'cfg-123', numeroDuTenant, solution = null, ...meta } = over;
+  const { configId = 'cfg-123', numeroDuTenant, solution = null, lien, ...meta } = over;
   const deps: EmbeddedSignupRouteDeps = {
     ...signupInerte,
     configId,
@@ -97,11 +100,84 @@ function app(
     relierNumero: async () => { throw new Error('non attendu dans ce test'); },
     // La minute entre deux demandes de code : `tests/numero-activation.test.ts` l'éprouve. Ici, aucun chemin ne la prend.
     verrous: { prendre: async () => { throw new Error('non attendu dans ce test'); }, relacher: async () => {} },
+    ...(lien ? { lienRedirection: lien } : {}),
   };
-  return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, embeddedSignup: deps }), cap };
+  return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, embeddedSignup: deps }), cap, deps };
 }
 
 const BODY = { code: 'code-abc', wabaId: 'waba-1', phoneNumberId: 'pn-1' };
+
+describe('la connexion par redirection, sur téléphone (2026-12-21)', () => {
+  it('🔴 le lien de départ porte l’espace et le membre de la SESSION, et la coexistence demandée ; 503 sans configuration', async () => {
+    const demandes: unknown[] = [];
+    const { server } = app({ lien: (e) => { demandes.push(e); return 'https://www.facebook.com/v25.0/dialog/oauth?x=1'; } });
+    const res = await server.inject({ method: 'GET', url: '/tenants/t1/embedded-signup/lien?coexistence=1', ...h(adminTok) });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ url: 'https://www.facebook.com/v25.0/dialog/oauth?x=1' });
+    expect(demandes).toEqual([{ tenantId: 't1', userId: 'u1', viaLien: false, coexistence: true }]);
+    expect((await server.inject({ method: 'GET', url: '/tenants/t1/embedded-signup/lien', ...h(adminTok) })).statusCode).toBe(200);
+    expect(demandes[1]).toMatchObject({ coexistence: false });
+    // Un agent n'a pas la garde de la connexion ; un autre espace non plus.
+    expect((await server.inject({ method: 'GET', url: '/tenants/t1/embedded-signup/lien', ...h(agentTok) })).statusCode).toBe(403);
+    expect((await server.inject({ method: 'GET', url: '/tenants/t2/embedded-signup/lien', ...h(adminTok) })).statusCode).toBe(403);
+    expect(demandes).toHaveLength(2);
+    await server.close();
+    const sans = app();
+    expect((await sans.server.inject({ method: 'GET', url: '/tenants/t1/embedded-signup/lien', ...h(adminTok) })).statusCode).toBe(503);
+    await sans.server.close();
+  });
+
+  it('🔴 au retour, l’échange du code redonne l’adresse de retour, et la connexion se trace marquée « redirection »', async () => {
+    const adresses: Array<string | undefined> = [];
+    const { cap, deps, server } = app({
+      exchangeCode: async (code, adresse) => { cap.exchanged.push(code); adresses.push(adresse); return 'BIZ_TOKEN'; },
+      wabasForToken: async () => ['waba-1'],
+      listPhones: async () => [{ id: 'pn-1' }],
+    });
+    const r = await connecterParRedirection(deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://api.exemple.test/embedded-signup/retour');
+    expect(r).toEqual({ ok: true, connected: true, aActiver: false });
+    expect(adresses).toEqual(['https://api.exemple.test/embedded-signup/retour']);
+    expect(cap.linked).toEqual([expect.objectContaining({ tenantId: 't1', wabaId: 'waba-1', phoneNumberId: 'pn-1' })]);
+    expect(cap.audits).toContainEqual({ action: 'numero.connecte', detail: expect.objectContaining({ redirection: true, parLaLigne: false }) });
+    await server.close();
+  });
+
+  it('🔴 un départ en coexistence passe l’événement de fin : la coexistence tient même si Meta dément is_on_biz_app, sans /register', async () => {
+    const { cap, deps, server } = app({
+      wabasForToken: async () => ['waba-1'],
+      listPhones: async () => [{ id: 'pn-1' }],
+      getPhone: async () => ({ displayPhoneNumber: '+33600000000', verifiedName: 'X', status: 'PENDING', codeVerificationStatus: 'VERIFIED' }),
+      surApplication: async () => false,
+    });
+    await connecterParRedirection(deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r', true);
+    expect(cap.coexistences).toEqual([true]);
+    expect(cap.registered).toEqual([]);
+    await server.close();
+  });
+
+  it('un retour rejoué (code déjà échangé) sur un espace qui a son numéro : « relié », sans trace d’échec', async () => {
+    const { cap, deps, server } = app({
+      exchangeCode: async () => { throw new Error('code déjà utilisé'); },
+      numeroDuTenant: async () => 'pn-1',
+    });
+    expect(await connecterParRedirection(deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r')).toEqual({ ok: true, connected: true, aActiver: false });
+    expect(cap.audits.map((a) => a.action)).not.toContain('numero.connexion_echouee');
+    const sans = app({ exchangeCode: async () => { throw new Error('code déjà utilisé'); }, numeroDuTenant: async () => null });
+    expect(await connecterParRedirection(sans.deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r')).toEqual({ ok: false, cause: 'echange_code' });
+    expect(sans.cap.audits.map((a) => a.action)).toContain('numero.connexion_echouee');
+    await server.close();
+    await sans.server.close();
+  });
+
+  it('un refus au retour se trace comme celui de la fenêtre, marqué « redirection », et rend sa cause', async () => {
+    const { cap, deps, server } = app({}, undefined, undefined, undefined, async () => '360dialog');
+    const r = await connecterParRedirection(deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r');
+    expect(r).toEqual({ ok: false, cause: 'numero_360dialog' });
+    expect(cap.audits).toContainEqual({ action: 'numero.connexion_echouee', detail: { statut: 409, parLaLigne: false, redirection: true, cause: 'numero_360dialog' } });
+    expect(cap.exchanged).toEqual([]);
+    await server.close();
+  });
+});
 
 describe('GET /embedded-signup/config', () => {
   it('admin -> 200 avec appId/configId (enabled true)', async () => {

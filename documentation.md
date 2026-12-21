@@ -9128,6 +9128,19 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   `envoyerAideConnexion` émet l'e-mail de service `aide_connexion` aux admins, une fois par espace (occasion en base),
   après la trace et avant la retenue de l'alerte à Julien. L'e-mail nomme le code QR de l'application gardée (le chemin
   dans l'application, la saisie du code d'accès). Une fenêtre fermée avant la fin appelle l'aide sans alerter.
+- 🔴 **Sur téléphone, la connexion par redirection** (plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`) : la
+  fenêtre de Meta s'ouvre en onglet, et son code revient à la page par le lien entre deux onglets, que le passage dans
+  WhatsApp Business casse. Sur téléphone (`estTelephone`) ET, tant que l'essai dure, avec la marque `?essai=redirection`
+  gardée pour l'onglet (`redirectionPossible`), la console demande `GET /tenants/:tenantId/embedded-signup/lien` (session
+  d'admin seule) et envoie l'onglet vers `https://www.facebook.com/<v>/dialog/oauth` (`adresseDeMeta` : la configuration
+  et les `extras` de la fenêtre, `redirect_uri`, `state` signé par `signerEtat`). Meta renvoie sur `GET
+  /embedded-signup/retour` (module `embedded-signup-retour`, classe `code-url`) : l'état est relu (`lireEtat`), le membre
+  relu admin actif de l'espace, puis `connecterParRedirection` (le chemin de `/complete`, l'échange du code avec la MÊME
+  adresse de retour, l'événement de fin de la coexistence si le départ l'était), et 303 vers
+  `/connecter-whatsapp?connexion=<issue>` (`ISSUES_RETOUR`, liste partagée avec la page). L'adresse de retour est
+  `<PUBLIC_API_URL>/embedded-signup/retour`, déclarée dans l'app Meta (« Valid OAuth Redirect URIs »). Pas pour la ligne
+  de crédit ni la page du lien de Claude Code. En coexistence, `ConseilOrdinateur` dit alors la saisie du code d'accès
+  dans WhatsApp Business au lieu de renvoyer vers l'ordinateur.
 - 🔴 **La fenêtre restée sans issue** (plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`, l'espace azw1y0) :
   une fenêtre de Meta peut ne rien rendre du tout (ni code, ni annonce, ni page quittée : un iPhone qui change d'onglet
   ne décharge pas la page). À chaque `fenetre_ouverte`, le serveur lit la dernière étape de fenêtre de l'espace

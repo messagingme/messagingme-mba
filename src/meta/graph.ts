@@ -126,8 +126,12 @@ export abstract class ClientGraph {
    * Échange le code rendu par la fenêtre Meta (TTL 30 s) contre le jeton du client. Même appel pour l'inscription
    * et les publicités : seule la configuration qui a ouvert la fenêtre change (permissions, type de jeton).
    */
-  async exchangeCode(code: string): Promise<string> {
-    const qs = new URLSearchParams({ client_id: this.appId, client_secret: this.appSecret, code });
+  /**
+   * `redirectUri` : l'adresse de retour de la connexion par redirection (téléphone, 2026-12-21). Meta exige la MÊME qu'à
+   * l'aller ; sans elle, la requête d'avant, celle d'un code rendu par la fenêtre.
+   */
+  async exchangeCode(code: string, redirectUri?: string): Promise<string> {
+    const qs = new URLSearchParams({ client_id: this.appId, client_secret: this.appSecret, code, ...(redirectUri ? { redirect_uri: redirectUri } : {}) });
     const body = await this.call(`${this.baseUrl}/${this.version}/oauth/access_token?${qs.toString()}`);
     const token = body['access_token'];
     if (typeof token !== 'string' || token === '') throw new Error("échange du code : pas d'access_token dans la réponse");

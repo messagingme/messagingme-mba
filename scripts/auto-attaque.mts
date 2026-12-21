@@ -412,6 +412,16 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   // Le lien de désinscription (lot 7) : la vérification du jeton est la dépendance que la sonde 11 atteint ; elle ne
   // reconnaît aucun code, donc rien ne se désinscrit.
   desinscriptionEmails: inconnu('desinscriptionEmails'),
+  // Le retour de Meta (connexion par redirection, 2026-12-21) : un VRAI secret, sans quoi la vérification de l'état
+  // signé n'est jamais exercée. Un état absent ou faux doit renvoyer à la console sans rien relier ni annuler.
+  embeddedSignupRetour: {
+    secret: SECRET,
+    adresseRetour: 'https://api.exemple.test/embedded-signup/retour',
+    adresseConsole: 'https://console.exemple.test',
+    autorise: inconnu('embeddedSignupRetour'),
+    terminer: inconnu('embeddedSignupRetour'),
+    annulee: inconnu('embeddedSignupRetour'),
+  },
   // Les webhooks 360dialog : un VRAI secret, sans quoi la comparaison du Basic n'est jamais exercée. Un Basic faux ou
   // absent doit tomber avant la file (sonde 12).
   receiver360: { queue: new FakeQueue(), secret: SECRET_SERVICE } satisfies Receiver360Deps,
@@ -748,7 +758,19 @@ const CODE_INCONNU_SAUF: Readonly<Record<string, { attendu: string; juste: (r: R
   // erreur s'y lirait dans la console de son site. Un code inconnu rend donc 200 et le script inerte, octet pour
   // octet, qui n'exécute rien et ne dit pas plus qu'un 404 (un widget éteint rend la même chose).
   widgetPublic: { attendu: '200 et le script inerte', juste: (r) => r.statut === 200 && r.corps === SCRIPT_INERTE },
+  // Le retour de Meta (connexion par redirection, 2026-12-21) : le client arrive dans son NAVIGATEUR, la réponse est
+  // donc toujours une redirection vers la console, ici « lien invalide », sans rien relier.
+  embeddedSignupRetour: {
+    attendu: '303 vers la console, connexion=lien_invalide',
+    juste: (r) => r.statut === 303 && (r.entetes['location'] ?? '').endsWith('/connecter-whatsapp?connexion=lien_invalide'),
+  },
 };
+
+/**
+ * Les modules `code-url` dont l'autorité est un état SIGNÉ, vérifié en mémoire (un HMAC), et non un code cherché dans un
+ * magasin : la sonde 11 y exige l'INVERSE de la règle générale, aucune dépendance atteinte par un état non signé.
+ */
+const CODE_URL_SIGNE: ReadonlySet<string> = new Set(['embeddedSignupRetour']);
 
 /** Chemins qu'on n'envoie JAMAIS sur une cible distante : ils effacent ou dépensent pour de vrai. */
 const DESTRUCTRICES = /purge|\/run$|broadcast|\/send|\/stop$|\/archive$|import$/;
@@ -1026,6 +1048,10 @@ async function main(): Promise<void> {
     const modulesDeLaClasse = new Set([...classes.values()].filter((v) => v.classe === classe).map((v) => v.module));
     for (const m of modulesDeLaClasse) {
       const n = (interrogations.get(m) ?? 0) - (avant.get(m) ?? 0);
+      if (CODE_URL_SIGNE.has(m)) {
+        verifier(sonde, m, n === 0, 'aucune dépendance atteinte (état signé, refusé en mémoire)', String(n));
+        continue;
+      }
       verifier(sonde, m, n > 0, 'au moins une recherche dans son magasin', `${n} (${remede})`);
     }
   };

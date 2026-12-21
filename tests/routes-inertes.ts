@@ -300,7 +300,7 @@ export const historiqueContactInerte: Pick<ContactsRouteDeps['contactHistory'], 
   resumeContact: async () => null,
 };
 
-export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre'> = {
+export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre' | 'lienRedirection'> = {
   audit: journalMuet,
   // « Déconnecter le numéro » a son propre fichier (`tests/numero-deconnexion.test.ts`) : ailleurs, ces deux-là LÈVENT,
   // pour qu'un chemin d'inscription qui se mettrait à les appeler se voie.
@@ -324,6 +324,8 @@ export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconne
   aideApresContactsPerdus: async () => { throw new Error('non attendu dans ce test'); },
   // Aucune fenêtre antérieure : l'ouverture ne déduit rien (la fenêtre restée sans issue a ses tests, `tests/parcours-connexion.test.ts`).
   derniereEtapeFenetre: async () => null,
+  // La redirection non configurée : la route du lien rend 503 (ses tests, `tests/embedded-signup-retour.test.ts`).
+  lienRedirection: () => null,
 };
 
 export const metaInscriptionInerte: Pick<MetaInscriptionDep, 'wabasForToken' | 'listPhones' | 'surApplication'> = {

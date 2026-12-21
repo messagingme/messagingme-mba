@@ -17,12 +17,16 @@ import type { BilanDeconnexion, IssueDeconnexion } from '../account/deconnexion-
 import {
   activerNumero,
   connecterNumero,
+  EVENEMENT_COEXISTENCE,
   demanderCodeNumero,
   type CauseRefusConnexion,
   type DepsActivationNumero,
   type DepsConnexionNumero,
   type DepsDemandeCodeNumero,
+  type TracerConnexionNumero,
 } from '../account/connexion-numero';
+import type { IssueTerminer } from './embedded-signup-retour';
+import type { Journal } from '../audit/journal';
 
 export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemandeCodeNumero, DepsActivationNumero {
   /**
@@ -118,6 +122,15 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
    * elle. Lue à chaque ouverture de la fenêtre de Meta : une ouverture encore en dernier n'a rien rendu (2026-12-21).
    */
   derniereEtapeFenetre(tenantId: string): Promise<{ action: string; at: Date; agent: string | null } | null>;
+
+  // ----- La connexion par redirection, sur téléphone (plan 2026-12-21-redirection-mobile) -----
+
+  /**
+   * L'adresse de la boîte de dialogue de Meta pour un départ par redirection, l'état signé dedans (`adresseDeMeta`,
+   * `signerEtat`, `src/http/embedded-signup-retour.ts`) ; `null` quand la redirection n'est pas configurée (pas de
+   * secret, d'adresse de retour ou de configuration Meta).
+   */
+  lienRedirection(e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean }): string | null;
 }
 
 /** Combien de fenêtres qui n'ont pas abouti, dans `FENETRE_AIDE_CONNEXION_MS`, avant l'e-mail d'aide au client. */
@@ -257,7 +270,11 @@ async function suiteSansRetour(
 /** Ce que la page de connexion signale (`ETAPES_PAGE`), lu strictement : une étape inconnue, ou un champ de trop, est refusé. */
 export const corpsEtape = z.discriminatedUnion('etape', [
   z.object({ etape: z.literal('page_ouverte') }).strict(),
-  z.object({ etape: z.literal('fenetre_ouverte'), reprise: z.boolean(), coexistence: z.boolean(), parLaLigne: z.boolean() }).strict(),
+  z.object({
+    etape: z.literal('fenetre_ouverte'), reprise: z.boolean(), coexistence: z.boolean(), parLaLigne: z.boolean(),
+    // Le départ par redirection (téléphone, 2026-12-21) : absent, la fenêtre d'avant.
+    redirection: z.boolean().optional(),
+  }).strict(),
   z.object({ etape: z.literal('fenetre_annulee'), ecran: z.string().regex(ECRAN_META).optional() }).strict(),
   z.object({ etape: z.literal('fenetre_erreur'), code: z.string().regex(CODE_ERREUR_META) }).strict(),
   z.object({ etape: z.literal('fenetre_quittee') }).strict(),
@@ -348,6 +365,79 @@ const MESSAGE_ECHEC_DECONNEXION: Record<'purge' | 'detachement' | 'deja_detache'
   detachement: 'Le numéro n’a pas pu être détaché : il est toujours connecté, mais Meta a peut-être déjà été prévenu. Recommencez dans un instant.',
   deja_detache: 'Cet espace n’a plus de numéro : la déconnexion a déjà eu lieu.',
 };
+
+/**
+ * La trace d'une connexion réussie au journal de l'espace, la même pour la fenêtre (`/complete`) et la redirection : le
+ * compte relié sans numéro, ou le numéro connecté avec son compte, ses avertissements, la coexistence et la ligne.
+ */
+function traceurDeConnexion(
+  journal: Journal, tenant: string, auteur: { auth?: { userId: string; viaLien?: true } }, parLaLigne: boolean, redirection = false,
+): TracerConnexionNumero {
+  const parRedirection = redirection ? { redirection: true } : {};
+  return async (trace) => {
+    if (trace.action === 'compte.relie_sans_numero') {
+      await journal(tenant, auteur, trace.action, { kind: 'waba', id: trace.wabaId }, { avertissements: trace.avertissements, parLaLigne, ...parRedirection });
+      return;
+    }
+    if (trace.action === 'numero.connecte') {
+      await journal(tenant, auteur, trace.action, { kind: 'phone_number', id: trace.phoneNumberId }, {
+        wabaId: trace.wabaId,
+        avertissements: trace.avertissements,
+        coexistence: trace.coexistence,
+        parLaLigne,
+        ...parRedirection,
+      });
+    }
+  };
+}
+
+/**
+ * LA CONNEXION AU RETOUR DE META, PAR REDIRECTION (téléphone, 2026-12-21) : le chemin de `/complete` (`connecterNumero`),
+ * avec l'adresse de retour à redonner à l'échange du code, sans ligne de crédit (sa fenêtre est celle du partenaire, que
+ * la console n'envoie jamais par ici). L'échec se trace comme celui de la fenêtre, marqué `redirection`.
+ */
+export async function connecterParRedirection(
+  deps: EmbeddedSignupRouteDeps, tenant: string, auteur: { auth: { userId: string; viaLien?: true } }, code: string, adresseRetour: string,
+  coexistence = false,
+): Promise<IssueTerminer> {
+  const journal = makeJournal(deps.audit);
+  const echec = (statut: number, cause?: CauseRefusConnexion) =>
+    journal(tenant, auteur, 'numero.connexion_echouee', { kind: 'tenant', id: tenant }, { statut, parLaLigne: false, redirection: true, ...(cause ? { cause } : {}) });
+  let r: Awaited<ReturnType<typeof connecterNumero>>;
+  try {
+    // 🔴 En coexistence, l'événement de fin que la fenêtre aurait annoncé (relecture du lot) : sans lui, tout reposerait sur
+    // `is_on_biz_app`, que Meta peut rendre faux ou muet juste après l'inscription, et un `/register` interdit serait tenté.
+    // Le départ par la carte qui garde l'application ne mène qu'à la fenêtre de la coexistence.
+    r = await connecterNumero(deps, {
+      tenantId: tenant, code, redirectUri: adresseRetour, ...(coexistence ? { evenement: EVENEMENT_COEXISTENCE } : {}),
+    }, traceurDeConnexion(journal, tenant, auteur, false, true));
+  } catch (err) {
+    await echec(500);
+    throw err;
+  }
+  if (!r.ok) {
+    // Un retour rejoué (page rechargée, lien rouvert) présente un code déjà échangé : si l'espace a son numéro, c'est que
+    // le premier passage l'a relié, et la console le dit au lieu d'un échec (relecture du lot).
+    if (r.cause === 'echange_code' && (await deps.numeroDuTenant(tenant).catch(() => null)) !== null) {
+      return { ok: true, connected: true, aActiver: false };
+    }
+    await echec(r.statut, r.cause);
+    return { ok: false, cause: r.cause ?? null };
+  }
+  if (!r.connected) return { ok: true, connected: false };
+  return { ok: true, connected: true, aActiver: r.aActiver === true };
+}
+
+/** Le client a quitté le parcours chez Meta, revenu par la redirection : la trace d'une fenêtre fermée, et l'aide. */
+export async function annuleeParRedirection(
+  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'aideApresContactsPerdus'>,
+  tenant: string, auteur: { auth: { userId: string; viaLien?: true } }, raison: string | null,
+): Promise<void> {
+  await makeJournal(deps.audit)(tenant, auteur, 'numero.fenetre_annulee', { kind: 'tenant', id: tenant }, {
+    redirection: true, ...(raison !== null ? { raison } : {}),
+  });
+  await aiderSansLever(deps, tenant);
+}
 
 /** Ce que délier, relier et déconnecter demandent : les fonctions du câblage de l'inscription, et le journal. */
 export type DepsGestesNumero = Pick<EmbeddedSignupRouteDeps, 'delierNumero' | 'relierNumero' | 'bilanDeconnexion' | 'deconnecterNumero' | 'verrous'>
@@ -489,6 +579,22 @@ export function registerEmbeddedSignup(
     return reply.code(204).send();
   });
 
+  /**
+   * Le départ par redirection (téléphone, 2026-12-21) : l'adresse de Meta où la console envoie l'onglet, l'espace et le
+   * membre signés dedans. 503 quand la redirection n'est pas configurée : la console garde alors la fenêtre.
+   * 🔴 Session d'admin SEULE (`optsAdmin`), pas le lien de Claude Code : Meta renvoie le client sur `/connecter-whatsapp`,
+   * que la page du lien ne peut pas suivre (`tests/scope-tenant.test.ts`, `ROUTES_DU_LIEN`).
+   */
+  app.get('/tenants/:tenantId/embedded-signup/lien', optsAdmin, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const userId = req.auth?.userId;
+    if (!userId) return reply.code(401).send({ error: 'session requise' });
+    const coexistence = (req.query as { coexistence?: unknown } | undefined)?.coexistence === '1';
+    const url = deps.lienRedirection({ tenantId: tenant, userId, viaLien: req.auth?.viaLien === true, coexistence });
+    if (url === null) return reply.code(503).send({ error: 'connexion par redirection non configurée' });
+    return reply.code(200).send({ url });
+  });
+
   app.post('/tenants/:tenantId/embedded-signup/complete', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     if (deps.configId === '') return reply.code(503).send({ error: 'Embedded Signup non configuré (META_ES_CONFIG_ID)' });
@@ -508,20 +614,7 @@ export function registerEmbeddedSignup(
         ...(wabaDuCorps !== null ? { wabaId: wabaDuCorps } : {}),
         ...(numeroDuCorps !== null ? { phoneNumberId: numeroDuCorps } : {}),
         ...(typeof b.evenement === 'string' ? { evenement: b.evenement } : {}),
-      }, async (trace) => {
-        if (trace.action === 'compte.relie_sans_numero') {
-          await journal(tenant, req, trace.action, { kind: 'waba', id: trace.wabaId }, { avertissements: trace.avertissements, parLaLigne });
-          return;
-        }
-        if (trace.action === 'numero.connecte') {
-          await journal(tenant, req, trace.action, { kind: 'phone_number', id: trace.phoneNumberId }, {
-            wabaId: trace.wabaId,
-            avertissements: trace.avertissements,
-            coexistence: trace.coexistence,
-            parLaLigne,
-          });
-        }
-      });
+      }, traceurDeConnexion(journal, tenant, req, parLaLigne));
     } catch (err) {
       // Une erreur en route (le rattachement, le jeton, la trace) : la fenêtre du partenaire a fini chez Meta, le compte est
       // peut-être partagé avec lui et relié à moitié chez nous (relecture du lot E5, jaune 7). Julien est alerté, le numéro

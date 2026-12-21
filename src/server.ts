@@ -153,6 +153,7 @@ import { registerOpsEmails, type OpsEmailsDeps } from './http/ops-emails';
 import { registerOpsPages, type OpsPagesDeps } from './http/ops-pages';
 import { registerResendWebhook, type ResendWebhookRouteDeps } from './http/webhook-resend';
 import { registerDesinscriptionEmails, type DesinscriptionRouteDeps } from './http/emails-desinscription';
+import { registerEmbeddedSignupRetour, type EmbeddedSignupRetourDeps } from './http/embedded-signup-retour';
 import { registerPieceQuestion, type PieceQuestionRouteDeps } from './http/piece-question';
 import { registerEmailsMoi, type EmailsMoiDeps } from './http/emails-moi';
 import { registerOpsSuppression, type OpsSuppressionDeps } from './http/ops-suppression';
@@ -612,6 +613,8 @@ export interface ServerDeps {
   resendWebhook?: ResendWebhookRouteDeps;
   /** Le lien de désinscription des e-mails du produit (lot 7, `/e/desinscription/:code`). */
   desinscriptionEmails?: DesinscriptionRouteDeps;
+  /** Le retour de Meta après la connexion du numéro par redirection (téléphone, `/embedded-signup/retour`), `state` signé. */
+  embeddedSignupRetour?: EmbeddedSignupRetourDeps;
   /** Le fichier d'une pièce reçue par un bloc Question (2026-11-02, `/f/:code`), le lien d'un Appel API de scénario. */
   pieceQuestion?: PieceQuestionRouteDeps;
   /** La langue et les abonnements de la personne connectée (lot 7, `/tenants/:tenantId/moi/emails`). */
@@ -886,6 +889,7 @@ export function modulesDeRoutes(
     entree('links', 'code-url', deps.links, (app, d) => registerLinks(app, d)),
     // Le lien de désinscription d'un e-mail du produit (lot 7) : le jeton signé de l'adresse, pour une catégorie.
     entree('desinscriptionEmails', 'code-url', deps.desinscriptionEmails, (app, d) => registerDesinscriptionEmails(app, d)),
+    entree('embeddedSignupRetour', 'code-url', deps.embeddedSignupRetour, (app, d) => registerEmbeddedSignupRetour(app, d)),
     // Le fichier d'une pièce reçue par un bloc Question (2026-11-02) : le jeton signé de l'adresse, quinze minutes, pour
     // une pièce d'un espace. Souvent une pièce d'identité : un jeton refusé ne lit rien et ne dit pas pourquoi.
     entree('pieceQuestion', 'code-url', deps.pieceQuestion, (app, d) => registerPieceQuestion(app, d)),

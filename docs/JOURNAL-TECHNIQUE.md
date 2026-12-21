@@ -48,6 +48,20 @@ retours, tous livrés :
   Relu par sonde : la publication simple ouvre l'éditeur, une autre la page du oui ; la route du clic répond 401 sans
   session. 339 e2e verts sur un build de production avant le push.
 
+## 2026-12-21 : sur téléphone, la connexion du numéro par redirection (en essai)
+
+Plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`.
+
+- **Le déclencheur** : la connexion du numéro aboutissait moins souvent depuis un téléphone que depuis un ordinateur, et
+  les « sans retour » dominaient les échecs. Un relevé chez Meta l'a confirmé : ces échecs ont lieu AVANT la fin chez
+  Meta. Le lien entre l'onglet de la fenêtre et la console casse au passage dans WhatsApp Business.
+- **Ce qui part** : sur téléphone, avec `?essai=redirection`, l'onglet part chez Meta et revient sur l'API
+  (`/embedded-signup/retour`), qui relie le numéro par le chemin existant. Rien ne change pour les autres.
+- **Relecture** : aucun rouge pour la production ; un rouge de CI (l'auto-attaque sans fausse autorité pour la route
+  publique, et le 404 attendu d'une route à code, déclarés). Corrigés dans le lot : le rôle relu au retour, l'événement de
+  fin de la coexistence transmis, le retour rejoué, et le lien de départ fermé au jeton du lien de Claude Code (vu par
+  `tests/scope-tenant.test.ts`).
+
 ## 2026-12-21 : la fenêtre de Meta qui ne s'ouvre pas, tracée avec sa cause
 
 Suite du lot ci-dessous, même plan. L'espace `nbgpp1` (Windows, Firefox, langue anglaise) a ouvert la fenêtre de Meta

@@ -27,6 +27,14 @@ export const ETAPES_PAGE = [
   'page_ouverte', 'fenetre_ouverte', 'fenetre_annulee', 'fenetre_erreur', 'fenetre_quittee', 'fenetre_non_ouverte',
 ] as const;
 
+/**
+ * Ce que la console lit au retour de Meta après un départ par redirection (`?connexion=`, téléphone, 2026-12-21), une
+ * liste fermée : la route de retour (`src/http/embedded-signup-retour.ts`) n'écrit qu'elles, la page de connexion les dit
+ * toutes (sa table est typée sur cette liste).
+ */
+export const ISSUES_RETOUR = ['ok', 'a_activer', 'sans_numero', 'annulee', 'echec', 'lien_invalide'] as const;
+export type IssueRetour = (typeof ISSUES_RETOUR)[number];
+
 /** Pourquoi la fenêtre de Meta ne s'est pas ouverte : le SDK refusé, chargé sans `FB`, ou autre chose (liste fermée). */
 export const CAUSES_NON_OUVERTE = ['sdk_bloque', 'sdk_absent', 'autre'] as const;
 export type CauseNonOuverte = (typeof CAUSES_NON_OUVERTE)[number];
@@ -39,7 +47,7 @@ export const CODE_ERREUR_META = /^\d{1,12}$/;
 
 export type SignalEtape =
   | { etape: 'page_ouverte' }
-  | { etape: 'fenetre_ouverte'; reprise: boolean; coexistence: boolean; parLaLigne: boolean }
+  | { etape: 'fenetre_ouverte'; reprise: boolean; coexistence: boolean; parLaLigne: boolean; redirection?: boolean }
   | { etape: 'fenetre_annulee'; ecran?: string }
   | { etape: 'fenetre_erreur'; code: string }
   | { etape: 'fenetre_quittee' }

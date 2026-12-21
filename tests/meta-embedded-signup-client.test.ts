@@ -219,3 +219,13 @@ describe('câblage du stockage local', () => {
     expect(index).toMatch(/const esClient = new MetaEmbeddedSignupClient\([^)]*config\.META_STOCKAGE_LOCAL/);
   });
 });
+
+describe('exchangeCode et l’adresse de retour (connexion par redirection, 2026-12-21)', () => {
+  it('🔴 sans adresse : la requête de la fenêtre, sans redirect_uri ; avec : la même adresse, telle quelle', async () => {
+    const urls = fausseReponse({ access_token: 'BIZ' });
+    expect(await client().exchangeCode('code-1')).toBe('BIZ');
+    expect(urls[0]).not.toContain('redirect_uri');
+    await client().exchangeCode('code-2', 'https://api.exemple.test/embedded-signup/retour');
+    expect(new URL(urls[1]!).searchParams.get('redirect_uri')).toBe('https://api.exemple.test/embedded-signup/retour');
+  });
+});
