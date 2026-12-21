@@ -115,6 +115,10 @@
     {
       "source": "/maaf/api/devis/",
       "destination": "https://maaf-proposition.vercel.app/api/devis"
+    },
+    {
+      "source": "/msh/api/devis/",
+      "destination": "https://msh-proposition.vercel.app/api/devis"
     }
   ],
   "headers": [
