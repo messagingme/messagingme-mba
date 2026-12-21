@@ -5,6 +5,34 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-18 : le fil d'un espace dans /ops (`50ce3695d`, `c58ea4dc3`), et le suivi des e-mails allumé (2026-12-21)
+
+**Le déclencheur.** L'espace `skhk0c`, né à 15 h 42 (Paris) par Codex (`origine = client_mcp`, OAuth du client
+« Codex »), a ouvert deux fois la fenêtre de Meta en coexistence, et deux fois `numero.contact_perdu` (15 h 54,
+15 h 58), sans `connexion_echouee` : la fenêtre s'est fermée sans finir, cause invisible chez nous. Les e-mails de
+bienvenue et d'aide à la connexion sont partis et ont été livrés. Le récit disait « pas ouverts » : faux, le suivi des
+ouvertures et des clics n'était pas allumé chez Resend, 0 ouverture et 0 clic sur 355 e-mails au 2026-12-15. La
+colonne ne mesurait rien.
+
+**Ce qui a été livré.** `GET /ops/activation/:code/fil` (module `ops-activation`, garde nominative, transaction en
+lecture seule bornée à 20 s) et l'écran `OpsFilEspace` dans l'onglet Activation : création, `audit_log` (sans
+`actor_email`), e-mails du produit avec livré, ouvert, cliqué, et une ligne à l'heure de chaque ouverture ou clic.
+Plan `docs/superpowers/plans/2026-12-18-fil-d-un-espace-ops.md`, livré en direct, une relecture (aucun rouge, deux
+jaunes corrigés dans le lot : la route manquait à `tests/parite/hors-espace.ts`, et l'ordre à égalité de
+milliseconde ; trois au `todo.md`).
+
+**Ce que la CI a vu et le poste non.** Le test d'intégration du fil réutilisait `$1` en uuid et en texte dans son
+insertion d'`audit_log` : 42P08, rouge en CI seulement (le local n'a pas de base). Le code de la route, lui, avait
+déjà ses deux paramètres distincts. Correctif `c58ea4dc3`, poussé après la fin de la CI d'un pair.
+
+**Le déploiement.** Le run qui a tourné sur la tête `c58ea4dc3` était épinglé par un pair sur `9e2c5d04a` (journal :
+`SHA`), d'où un 404 sur la route après un « déploiement réussi ». Relancé épinglé sur `c58ea4dc3`, `migration=aucune`,
+approuvé par Julien ; la route répond 401 sans session.
+
+**Le suivi Resend, le 2026-12-21.** Julien a allumé l'ouverture et le clic sur `messagingme.app` (onglet
+Configuration du domaine), avec le sous-domaine `links.messagingme.app` (CNAME vers `links2.resend-dns.com`, créé
+d'abord en Proxied chez Cloudflare, repassé en DNS only, vérifié). Le webhook écoutait déjà `email.opened` et la suite.
+
 
 ## 2026-12-18 : le CSM mène une campagne de bout en bout et construit un parcours de conversation (parité des deux CSM, lot 4, `2f1f6ee1e`)
 

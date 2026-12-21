@@ -9007,8 +9007,11 @@ espaces s'écrivent une fois, dans `web/lib/partage/activation.ts`, que le serve
   `LIMITE_FIL_EMAILS` derniers e-mails du produit, chacun à son envoi avec son état, plus une ligne à l'heure de chaque
   ouverture, clic, rebond ou plainte. L'écran (`web/components/OpsFilEspace.tsx`) s'ouvre par un clic sur le code d'une
   ligne ou par le champ « Fil d'un espace ». ⚠️ Une ouverture est un indice (Apple Mail la compte à la réception,
-  d'autres messageries bloquent l'image), un clic la preuve ; et Resend ne compte l'une et l'autre que si leur suivi est
-  allumé sur le domaine d'envoi : sans lui, `ouvert_le` et `clique_le` restent nuls pour tout le monde.
+  d'autres messageries bloquent l'image), un clic la preuve. Resend ne compte l'une et l'autre que si leur suivi est
+  allumé sur le domaine d'envoi : il l'est sur `messagingme.app`, par le sous-domaine `links.messagingme.app` (CNAME vers
+  `links2.resend-dns.com`, en DNS only chez Cloudflare), par lequel passent désormais les liens des e-mails, et le
+  webhook écoute `email.opened` et `email.clicked`. Un e-mail parti avant l'allumage garde `ouvert_le` et `clique_le`
+  nuls : ce nul ne dit pas « pas lu ».
 Tenu par `tests/ops-activation.test.ts`, `tests/integration/ops-activation.integration.test.ts` et
 `web/e2e/ops-activation.spec.ts`.
 

@@ -1,5 +1,15 @@
 # todo.md : backlog
 
+## 🟡 Le fil d'un espace dans /ops : ce que la relecture a laissé (2026-12-18, aucun rouge)
+
+- **Un espace sans code public ne se trouve pas par le code que l'onglet affiche** : `fil` cherche `public_code` ou
+  l'uuid, alors qu'un espace d'avant 0031 sans `public_code` s'affiche sous son code dérivé (`codeDEspace`). Le 404
+  dit alors « aucun espace, ou API sans le fil ». Compter d'abord en base les espaces sans `public_code`.
+- **Pas d'index `(tenant_id, cree_le desc)` sur `emails_produit_envois`** : la lecture passe par l'index de la
+  contrainte unique puis trie. Sans conséquence au volume actuel.
+- **Le test « jamais d'adresse » ne lit que le SQL** (`tests/ops-activation.test.ts`), pas le contenu de `detail` :
+  aucune écriture d'audit n'y met d'adresse aujourd'hui, rien ne l'interdit.
+
 
 ## 🟡 Le dossier « Le client a répondu » : ce que la relecture a laissé (2026-12-18, aucun rouge)
 
