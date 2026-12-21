@@ -1,5 +1,23 @@
 # todo.md : backlog
 
+## 🟡 La fenêtre de Meta restée sans issue : ce que la relecture a laissé (2026-12-21, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`.
+
+- **Deux ouvertures simultanées** (deux onglets ou appareils) lisent la même ancienne ouverture : deux
+  `fenetre_sans_issue` pour un seul abandon, et l'aide peut partir dès lui. Une fenêtre encore vivante sur l'ordinateur
+  est déclarée sans issue si le téléphone en ouvre une autre. Borné : un e-mail par espace, une alerte par demi-heure.
+- **L'aide ne compte ni `fenetre_erreur` ni `connexion_echouee`**, plus nets qu'une annulation : deux fenêtres fermées
+  sur une erreur n'amènent jamais l'e-mail. À décider avec le texte de l'e-mail (il renvoie déjà au Support).
+- **`appareilDe`** : Edge sur Android (`EdgA/`) se lit Chrome, un iPad en version ordinateur se lit Mac, un client MCP
+  « Appareil inconnu ».
+- **« Restée sans réponse » à 30 minutes** marque aussi une fenêtre de coexistence encore en cours (lecture seule).
+- **Le câblage de `derniereEtapeFenetre`** n'est tenu que par un `toContain` sur `src/index.ts`.
+- **Le chemin de l'e-mail d'aide dans l'application** (« Paramètres, Compte, Plateforme Business ») reprend la fiche
+  d'aide ; le revérifier sur un vrai WhatsApp Business à l'essai réel.
+- **iPhone** : un signal quand la page revient au premier plan pendant une fenêtre qui n'a rien rendu (`pagehide` ne part
+  pas sur un simple changement d'onglet) dirait l'abandon sans attendre une réouverture.
+
 ## 🟡 Le fil d'un espace dans /ops : ce que la relecture a laissé (2026-12-18, aucun rouge)
 
 - **Un espace sans code public ne se trouve pas par le code que l'onglet affiche** : `fil` cherche `public_code` ou

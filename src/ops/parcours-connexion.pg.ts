@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { enTransaction } from '../db/transaction';
 import {
-  ACTIONS_ECHEC, ACTIONS_PARCOURS, OUTILS_PARCOURS, passageDe, regrouper,
+  ACTIONS_ECHEC, ACTIONS_PARCOURS, appareilDe, ETAPES_FENETRE, OUTILS_PARCOURS, passageDe, regrouper, SANS_REPONSE_APRES_MS,
   type EspaceParcours, type EtapeParcours, type JoursParcours, type Passage,
 } from '../../web/lib/partage/parcours-connexion';
 
@@ -40,6 +40,23 @@ interface LigneEtape {
   target_id: string | null;
   canal: string | null;
   detail: Record<string, unknown> | null;
+  agent_utilisateur: string | null;
+}
+
+/**
+ * LA DERNIÈRE FENÊTRE RESTÉE SANS RÉPONSE (2026-12-21, l'espace azw1y0 : une fenêtre ouverte sur iPhone, puis plus rien) :
+ * quand la dernière étape de fenêtre (`ETAPES_FENETRE`) est une ouverture vieille de `SANS_REPONSE_APRES_MS`, elle est
+ * marquée. Les précédentes n'en ont pas besoin : le serveur écrit `numero.fenetre_sans_issue` à la réouverture.
+ */
+export function marquerSansReponse(etapes: readonly EtapeParcours[], maintenant: number): EtapeParcours[] {
+  const fenetre = new Set<string>(ETAPES_FENETRE);
+  let derniere = -1;
+  for (let i = etapes.length - 1; i >= 0; i -= 1) {
+    if (fenetre.has(etapes[i]!.action)) { derniere = i; break; }
+  }
+  const e = etapes[derniere];
+  if (e === undefined || e.action !== 'numero.fenetre_ouverte' || maintenant - Date.parse(e.at) < SANS_REPONSE_APRES_MS) return [...etapes];
+  return etapes.map((x, i) => (i === derniere ? { ...x, sansReponse: true as const } : x));
 }
 
 const nomEtape = (action: string, cible: string | null): string => (action === 'mcp.ecriture' && cible !== null ? `mcp.${cible}` : action);
@@ -98,7 +115,7 @@ export class PgParcoursConnexionStore {
   async frise(tenantId: string): Promise<{ etapes: EtapeParcours[]; tronquee: boolean }> {
     const lignes = await this.lire<LigneEtape>(
       `select * from (
-         select a.at, a.action, a.target_id, a.canal, a.detail
+         select a.at, a.action, a.target_id, a.canal, a.detail, a.agent_utilisateur
            from audit_log a
           where a.tenant_id = $1 and a.at > now() - make_interval(days => $4)
             and ${FILTRE}
@@ -109,13 +126,15 @@ export class PgParcoursConnexionStore {
     );
     const tronquee = lignes.length > LIMITE_ETAPES_PARCOURS;
     const gardees = tronquee ? lignes.slice(1) : lignes;
-    return {
-      tronquee,
-      etapes: regrouper(gardees.map((l) => {
-        const detail = l.detail ?? {};
-        return { at: l.at.toISOString(), action: nomEtape(l.action, l.target_id), passage: passageDe(l.canal, detail), detail };
-      })),
-    };
+    const etapes = gardees.map((l): EtapeParcours => {
+      const detail = l.detail ?? {};
+      const appareil = appareilDe(l.agent_utilisateur);
+      return {
+        at: l.at.toISOString(), action: nomEtape(l.action, l.target_id), passage: passageDe(l.canal, detail), detail,
+        ...(appareil !== null ? { appareil } : {}),
+      };
+    });
+    return { tronquee, etapes: regrouper(marquerSansReponse(etapes, Date.now())) };
   }
 
   private async lire<T>(sql: string, params: unknown[]): Promise<T[]> {

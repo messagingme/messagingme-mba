@@ -153,6 +153,12 @@ function Frise({ tenantId, jeton, onPerdue, locale }: { tenantId: string; jeton:
             {s.repetitions ? ` × ${s.repetitions} ${t(`jusqu’à ${heure(s.jusqua ?? s.at, locale)}`, `until ${heure(s.jusqua ?? s.at, locale)}`)}` : ''}
           </span>
           {detailLisible(s) && <span className="font-mono text-ink-500">{detailLisible(s)}</span>}
+          {s.appareil && <span className="text-ink-500" data-testid="ops-frise-appareil">{s.appareil}</span>}
+          {s.sansReponse && (
+            <span className="font-semibold text-danger-700" data-testid="ops-frise-sans-reponse">
+              {t('restée sans réponse', 'left without an answer')}
+            </span>
+          )}
         </li>
       ))}
     </ol>

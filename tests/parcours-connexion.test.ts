@@ -7,8 +7,10 @@ import type { OpsParcoursDeps } from '../src/http/ops-parcours';
 import { corpsEtape, journaliserEtape, type EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
 import { ACTIONS_JOURNAL } from '../web/lib/partage/actions-journal';
 import {
-  ACTIONS_PARCOURS, ETAPES_PAGE, passageDe, regrouper, type EspaceParcours, type EtapeParcours, type JoursParcours,
+  ACTIONS_ECHEC, ACTIONS_PARCOURS, appareilDe, ETAPES_FENETRE, ETAPES_PAGE, passageDe, regrouper, SANS_REPONSE_APRES_MS,
+  type EspaceParcours, type EtapeParcours, type JoursParcours,
 } from '../web/lib/partage/parcours-connexion';
+import { marquerSansReponse } from '../src/ops/parcours-connexion.pg';
 import { lireEcranDeFermetureEs } from '../web/lib/message-es';
 import { verrousEnMemoire } from './verrous';
 
@@ -48,11 +50,12 @@ describe('les étapes de la page', () => {
   it('chaque étape s’écrit au journal de l’espace, avec son détail et la marque du lien de Claude Code', async () => {
     const lignes: Array<{ action: string; detail: unknown }> = [];
     const alertes: string[] = [];
-    const d: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus'> = {
+    const d: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre'> = {
       audit: async (_t, _a, action, _c, detail) => { lignes.push({ action, detail }); },
       verrous: verrousEnMemoire(),
       alerter: async (texte) => { alertes.push(texte); return 'recue'; },
       aideApresContactsPerdus: async () => {},
+      derniereEtapeFenetre: async () => null,
     };
     await journaliserEtape(d, T, { auth: { userId: 'u1' } }, { etape: 'fenetre_erreur', code: '2388386' });
     await journaliserEtape(d, T, { auth: { userId: 'u1', viaLien: true } }, { etape: 'fenetre_annulee', ecran: 'PHONE_NUMBER_SETUP' });
@@ -62,6 +65,76 @@ describe('les étapes de la page', () => {
     ]);
     // Ni l'erreur nommée par Meta ni l'annulation ne sont une fenêtre sans retour : aucune alerte.
     expect(alertes).toEqual([]);
+  });
+
+  describe('🔴 la fenêtre restée sans issue, et l’aide aux fenêtres qui n’aboutissent pas (2026-12-21, azw1y0)', () => {
+    const OUVERTE_LE = new Date('2026-12-20T14:38:24.046Z');
+    function monter(derniere: { action: string; at: Date; agent?: string | null } | null | Error) {
+      const lignes: Array<{ action: string; detail: unknown }> = [];
+      const alertes: string[] = [];
+      const aides: string[] = [];
+      const d: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre'> = {
+        audit: async (_t, _a, action, _c, detail) => { lignes.push({ action, detail }); },
+        verrous: verrousEnMemoire(),
+        alerter: async (texte) => { alertes.push(texte); return 'recue'; },
+        aideApresContactsPerdus: async (t) => { aides.push(t); },
+        derniereEtapeFenetre: async () => { if (derniere instanceof Error) throw derniere; return derniere && { agent: null, ...derniere }; },
+      };
+      return { d, lignes, alertes, aides };
+    }
+    const OUVERTURE = { etape: 'fenetre_ouverte', reprise: false, coexistence: true, parLaLigne: false } as const;
+
+    it('une réouverture après une ouverture restée en dernier : la trace AVANT la nouvelle ouverture, l’aide, l’alerte', async () => {
+      const m = monter({
+        action: 'numero.fenetre_ouverte', at: OUVERTE_LE,
+        agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1',
+      });
+      await journaliserEtape(m.d, T, { auth: { userId: 'u1' } }, OUVERTURE);
+      // L'appareil de la fenêtre abandonnée (l'iPhone), pas celui de la requête qui rouvre.
+      expect(m.lignes).toEqual([
+        { action: 'numero.fenetre_sans_issue', detail: { ouverteLe: OUVERTE_LE.toISOString(), appareil: 'iPhone · Safari' } },
+        { action: 'numero.fenetre_ouverte', detail: { reprise: false, coexistence: true, parLaLigne: false } },
+      ]);
+      expect(m.aides).toEqual([T]);
+      expect(m.alertes).toHaveLength(1);
+      expect(m.alertes[0]).toContain('restée sans issue');
+    });
+
+    it('après une issue, ou sans fenêtre avant, ou une lecture en panne : l’ouverture seule, sans aide ni alerte', async () => {
+      for (const derniere of [
+        null,
+        { action: 'numero.contact_perdu', at: OUVERTE_LE },
+        { action: 'numero.fenetre_annulee', at: OUVERTE_LE },
+        { action: 'numero.connecte', at: OUVERTE_LE },
+        new Error('base injoignable'),
+      ]) {
+        const m = monter(derniere);
+        await journaliserEtape(m.d, T, { auth: { userId: 'u1' } }, OUVERTURE);
+        expect(m.lignes.map((l) => l.action), String(derniere)).toEqual(['numero.fenetre_ouverte']);
+        expect(m.aides).toEqual([]);
+        expect(m.alertes).toEqual([]);
+      }
+    });
+
+    it('seule l’ouverture regarde la fenêtre d’avant : une autre étape ne déduit rien', async () => {
+      const m = monter({ action: 'numero.fenetre_ouverte', at: OUVERTE_LE });
+      await journaliserEtape(m.d, T, { auth: { userId: 'u1' } }, { etape: 'page_ouverte' });
+      expect(m.lignes.map((l) => l.action)).toEqual(['numero.page_ouverte']);
+    });
+
+    it('une fenêtre fermée avant la fin (le code QR) compte pour l’aide, sans alerte à Julien', async () => {
+      const m = monter(null);
+      await journaliserEtape(m.d, T, { auth: { userId: 'u1' } }, { etape: 'fenetre_annulee', ecran: 'WHATSAPP_BUSINESS_APP_ONBOARDING_QR_CODE' });
+      expect(m.aides).toEqual([T]);
+      expect(m.alertes).toEqual([]);
+    });
+
+    it('la nouvelle action est une étape du parcours, un échec, et une étape de fenêtre ; la page ouverte n’en est pas une', () => {
+      expect(ACTIONS_PARCOURS).toContain('numero.fenetre_sans_issue');
+      expect(ACTIONS_ECHEC).toContain('numero.fenetre_sans_issue');
+      expect(ETAPES_FENETRE).toContain('numero.fenetre_sans_issue');
+      expect(ETAPES_FENETRE).not.toContain('numero.page_ouverte' as never);
+    });
   });
 
   it('l’écran de la fermeture se lit sur l’annonce de Meta, et seulement là', () => {
@@ -96,6 +169,12 @@ describe('le passage et le regroupement', () => {
     // Les ouvertures de la page qui se suivent aussi (dix visites de l'Accueil sans ouvrir la fenêtre, l'espace AITZKA).
     expect(regrouper([e('1', 'numero.page_ouverte'), e('2', 'numero.page_ouverte'), e('3', 'numero.fenetre_ouverte')])
       .map((x) => [x.action, x.repetitions ?? 1])).toEqual([['numero.page_ouverte', 2], ['numero.fenetre_ouverte', 1]]);
+    // Jamais par-dessus un changement d'appareil (azw1y0 : iPhone, puis l'ordinateur).
+    expect(regrouper([
+      { ...e('1', 'numero.page_ouverte'), appareil: 'iPhone · Safari' },
+      { ...e('2', 'numero.page_ouverte'), appareil: 'Linux · Chrome' },
+      { ...e('3', 'numero.page_ouverte'), appareil: 'Linux · Chrome' },
+    ]).map((x) => [x.appareil, x.repetitions ?? 1])).toEqual([['iPhone · Safari', 1], ['Linux · Chrome', 2]]);
     expect(frise.map((x) => [x.action, x.repetitions ?? 1, x.jusqua ?? null])).toEqual([
       ['mcp.start_whatsapp_connection', 1, null],
       ['mcp.watch_whatsapp_connection', 3, '4'],
@@ -103,6 +182,43 @@ describe('le passage et le regroupement', () => {
       ['mcp.watch_whatsapp_connection', 1, null],
       ['numero.connecte', 1, null],
     ]);
+  });
+});
+
+describe('l’appareil et la fenêtre restée sans réponse, dans la frise (2026-12-21)', () => {
+  it('🔴 l’appareil en clair, sur les agents réels de l’espace azw1y0 et les cas courants', () => {
+    expect(appareilDe('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1'))
+      .toBe('iPhone · Safari');
+    expect(appareilDe('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36'))
+      .toBe('Linux (ou Android en version ordinateur) · Chrome');
+    expect(appareilDe('Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36'))
+      .toBe('Android · Samsung Internet');
+    expect(appareilDe('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0'))
+      .toBe('Windows · Edge');
+    expect(appareilDe('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15'))
+      .toBe('Mac · Safari');
+    expect(appareilDe('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 [FBAN/FBIOS;FBAV/490.0.0]'))
+      .toBe('iPhone · navigateur de Facebook ou Instagram');
+    expect(appareilDe('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1'))
+      .toBe('iPhone · Chrome');
+    expect(appareilDe(null)).toBeNull();
+    expect(appareilDe('')).toBeNull();
+  });
+
+  it('🔴 seule la DERNIÈRE fenêtre ouverte sans rien après, passé le délai, se lit restée sans réponse', () => {
+    const t0 = Date.parse('2026-12-20T14:38:24Z');
+    const e = (at: number, action: string): EtapeParcours => ({ at: new Date(at).toISOString(), action, passage: 'console', detail: {} });
+    const marquees = (etapes: EtapeParcours[], maintenant: number) => marquerSansReponse(etapes, maintenant).map((x) => x.sansReponse === true);
+    // azw1y0 : l'ouverture sur iPhone, puis une simple visite de la page, qui ne dit rien de la fenêtre.
+    const frise = [e(t0 - 60_000, 'numero.fenetre_annulee'), e(t0, 'numero.fenetre_ouverte'), e(t0 + 90 * 60_000, 'numero.page_ouverte')];
+    expect(marquees(frise, t0 + SANS_REPONSE_APRES_MS)).toEqual([false, true, false]);
+    // Pas encore le délai.
+    expect(marquees(frise, t0 + SANS_REPONSE_APRES_MS - 1)).toEqual([false, false, false]);
+    // Une issue après l'ouverture : rien.
+    expect(marquees([e(t0, 'numero.fenetre_ouverte'), e(t0 + 1000, 'numero.connecte')], t0 + 2 * SANS_REPONSE_APRES_MS)).toEqual([false, false]);
+    // Une ouverture plus ancienne suivie d'une autre ouverture : seule la dernière (le serveur a écrit l'autre).
+    expect(marquees([e(t0, 'numero.fenetre_ouverte'), e(t0 + 1000, 'numero.fenetre_ouverte')], t0 + 2 * SANS_REPONSE_APRES_MS)).toEqual([false, true]);
+    expect(marquerSansReponse([], t0)).toEqual([]);
   });
 });
 

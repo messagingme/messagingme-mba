@@ -44,13 +44,29 @@ export const OUTILS_PARCOURS = ['start_whatsapp_connection', 'watch_whatsapp_con
 /** Les actions du journal qui composent le parcours. Un échec compte dans le bilan d'un espace. */
 export const ACTIONS_PARCOURS = [
   'numero.page_ouverte', 'numero.fenetre_ouverte', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_quittee',
-  'numero.contact_perdu',
+  'numero.contact_perdu', 'numero.fenetre_sans_issue',
   'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte', 'numero.active',
   // Le client a écrit au support pendant sa connexion (« Écrivez-nous », lot 4 du tunnel) : la frise le montre.
   'numero.support_ecrit',
 ] as const;
 /** Un échec : la page quittée pendant la fenêtre en est un, comme le contact perdu (le code n'a plus où arriver, 2026-12-17). */
-export const ACTIONS_ECHEC = ['numero.fenetre_erreur', 'numero.contact_perdu', 'numero.fenetre_quittee', 'numero.connexion_echouee'] as const;
+export const ACTIONS_ECHEC = [
+  'numero.fenetre_erreur', 'numero.contact_perdu', 'numero.fenetre_quittee', 'numero.fenetre_sans_issue', 'numero.connexion_echouee',
+] as const;
+
+/**
+ * LES ÉTAPES QUI DISENT CE QU'EST DEVENUE UNE FENÊTRE DE META (2026-12-21, l'espace azw1y0), et son ouverture : sans
+ * `page_ouverte`, qui ne dit rien de la fenêtre. Quand la dernière d'entre elles est encore une ouverture, la fenêtre n'a
+ * rien rendu : le serveur l'écrit à la réouverture (`numero.fenetre_sans_issue`), la frise le déduit passé
+ * `SANS_REPONSE_APRES_MS`.
+ */
+export const ETAPES_FENETRE = [
+  'numero.fenetre_ouverte', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_quittee', 'numero.contact_perdu',
+  'numero.fenetre_sans_issue', 'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte',
+] as const;
+
+/** Une fenêtre ouverte sans rien après depuis ce délai se lit « restée sans réponse » dans la frise de `/ops`. */
+export const SANS_REPONSE_APRES_MS = 30 * 60_000;
 
 /** Par où l'étape est passée : la console (session), le lien de Claude Code, Claude lui-même (MCP), ou le serveur seul. */
 export type Passage = 'console' | 'lien' | 'claude' | 'autre';
@@ -66,6 +82,10 @@ export interface EtapeParcours {
   /** Des appels qui se suivent du même outil d'attente, regroupés : leur nombre, et l'heure du dernier. */
   repetitions?: number;
   jusqua?: string;
+  /** L'appareil et le navigateur de l'étape (`appareilDe`), absent quand le journal ne les a pas. */
+  appareil?: string;
+  /** La dernière fenêtre ouverte, sans rien après depuis `SANS_REPONSE_APRES_MS` (déduit à la lecture). */
+  sansReponse?: true;
 }
 
 /** Un espace qui a commencé à connecter son numéro dans la fenêtre lue. */
@@ -103,11 +123,40 @@ export function regrouper(etapes: readonly EtapeParcours[]): EtapeParcours[] {
   const sortie: EtapeParcours[] = [];
   for (const e of etapes) {
     const avant = sortie[sortie.length - 1];
-    if (REGROUPEES.has(e.action) && avant?.action === e.action) {
+    // Jamais par-dessus un changement d'appareil : passer du téléphone à l'ordinateur est justement ce qu'on veut voir.
+    if (REGROUPEES.has(e.action) && avant?.action === e.action && avant.appareil === e.appareil) {
       sortie[sortie.length - 1] = { ...avant, repetitions: (avant.repetitions ?? 1) + 1, jusqua: e.at };
       continue;
     }
     sortie.push(e);
   }
   return sortie;
+}
+
+/**
+ * L'APPAREIL D'UNE ÉTAPE, lu sur l'agent utilisateur que le journal garde (`audit_log.agent_utilisateur`, 2026-12-21) : le
+ * système puis le navigateur, en clair (« iPhone · Safari »). ⚠️ « Linux » sur un téléphone est fréquent : Chrome sur
+ * Android en « version pour ordinateur » s'annonce « X11; Linux x86_64 », d'où le libellé qui le dit. `null` sans agent.
+ */
+export function appareilDe(agent: string | null | undefined): string | null {
+  if (!agent) return null;
+  const systeme = /iPhone/.test(agent) ? 'iPhone'
+    : /iPad/.test(agent) ? 'iPad'
+      : /Android/.test(agent) ? 'Android'
+        : /CrOS/.test(agent) ? 'Chromebook'
+          : /Macintosh|Mac OS X/.test(agent) ? 'Mac'
+            : /Windows/.test(agent) ? 'Windows'
+              : /Linux/.test(agent) ? 'Linux (ou Android en version ordinateur)'
+                : 'Appareil inconnu';
+  // Le navigateur intégré de Facebook ou d'Instagram d'abord : il s'annonce aussi Chrome ou Safari, et c'est lui qui compte
+  // (un client venu d'une publicité y ouvre la fenêtre de Meta).
+  const navigateur = /FBAN|FBAV|Instagram/.test(agent) ? 'navigateur de Facebook ou Instagram'
+    : /Edg\//.test(agent) ? 'Edge'
+    : /SamsungBrowser\//.test(agent) ? 'Samsung Internet'
+      : /OPR\/|Opera/.test(agent) ? 'Opera'
+        : /Firefox\/|FxiOS\//.test(agent) ? 'Firefox'
+          : /CriOS\/|Chrome\//.test(agent) ? 'Chrome'
+            : /Safari\//.test(agent) ? 'Safari'
+              : null;
+  return navigateur === null ? systeme : `${systeme} · ${navigateur}`;
 }

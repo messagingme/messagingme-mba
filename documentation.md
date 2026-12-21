@@ -9049,9 +9049,22 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   (`NUMERO_DE_L_APPLICATION`, `web/lib/partage/erreurs-meta.ts`) ; l'état de la connexion le porte une heure
   (`numeroDeLApplication`, `PgAuditStore.derniereErreurFenetre`), et l'attente de Claude le fait relancer en coexistence,
   sauf si elle attend déjà dans ce mode.
-- **L'aide au client après des fenêtres sans retour** (même plan, lot C) : à la deuxième fenêtre sans retour en sept
-  jours (`FENETRE_AIDE_CONNEXION_MS`, et non la demi-heure de la retenue de l'alerte) sans numéro relié, `envoyerAideConnexion` émet l'e-mail de service `aide_connexion` aux admins, une fois par
-  espace (occasion en base), après la trace et avant la retenue de l'alerte à Julien.
+- **L'aide au client après des fenêtres qui n'aboutissent pas** (même plan, lot C, élargi le 2026-12-21) : à la deuxième
+  fenêtre qui n'aboutit pas en sept jours (`ACTIONS_AIDE_CONNEXION` : sans retour, restée sans issue, ou fermée avant la
+  fin ; `FENETRE_AIDE_CONNEXION_MS`, et non la demi-heure de la retenue de l'alerte) sans numéro relié,
+  `envoyerAideConnexion` émet l'e-mail de service `aide_connexion` aux admins, une fois par espace (occasion en base),
+  après la trace et avant la retenue de l'alerte à Julien. L'e-mail nomme le code QR de l'application gardée (le chemin
+  dans l'application, la saisie du code d'accès). Une fenêtre fermée avant la fin appelle l'aide sans alerter.
+- 🔴 **La fenêtre restée sans issue** (plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`, l'espace azw1y0) :
+  une fenêtre de Meta peut ne rien rendre du tout (ni code, ni annonce, ni page quittée : un iPhone qui change d'onglet
+  ne décharge pas la page). À chaque `fenetre_ouverte`, le serveur lit la dernière étape de fenêtre de l'espace
+  (`ETAPES_FENETRE`, sans `page_ouverte` ; `PgAuditStore.derniereParmi`) ; si c'est encore une ouverture, il écrit
+  `numero.fenetre_sans_issue` (l'heure de cette ouverture en détail) AVANT la nouvelle, puis la suite d'une fenêtre sans
+  retour (aide et alerte). Elle ne nourrit PAS `ACTIONS_SANS_RETOUR` (l'encadré de la page, l'attente de Claude) : elle
+  s'écrit au moment même où une nouvelle fenêtre s'ouvre. La dernière fenêtre sans réouverture se lit « restée sans
+  réponse » dans la frise de `/ops` passé `SANS_REPONSE_APRES_MS` (`marquerSansReponse`, déduit à la lecture), et chaque
+  étape y dit son appareil (`appareilDe`, sur `audit_log.agent_utilisateur` ; « Linux » peut être un Android en version
+  ordinateur). Deux pages ouvertes à la suite ne se regroupent pas si l'appareil change.
 - 🔴 **Une fenêtre sans retour, c'est le contact perdu OU la page quittée pendant la fenêtre** (`ACTIONS_SANS_RETOUR`,
   plan `docs/superpowers/plans/2026-12-17-page-quittee-alerte.md`). Une page déchargée fenêtre ouverte ne recevra jamais
   le code de Meta, même si le client va au bout chez Meta (warxg3 : page quittée la minute où Meta annonçait « association

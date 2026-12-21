@@ -231,7 +231,8 @@ import type { ChampsFiche } from './campaign/build';
 import { RateLimiter } from './auth/rate-limit';
 import { resolveTenantCode } from './ids/tenant-code';
 import { MetaEmbeddedSignupClient } from './meta/embedded-signup';
-import { ACTIONS_SANS_RETOUR, envoyerAideConnexion, FENETRE_AIDE_CONNEXION_MS } from './http/embedded-signup';
+import { ACTIONS_AIDE_CONNEXION, ACTIONS_SANS_RETOUR, envoyerAideConnexion, FENETRE_AIDE_CONNEXION_MS } from './http/embedded-signup';
+import { ETAPES_FENETRE } from '../web/lib/partage/parcours-connexion';
 import { setTimeout as dormir } from 'node:timers/promises';
 import { activationPour, type MbaRouteDeps } from './http/mba';
 import { listerOutilsMba, type MbaOutilsDeps } from './http/mba-outils';
@@ -3014,7 +3015,7 @@ async function main(): Promise<void> {
       // Et le client, à la deuxième fenêtre sans retour en sept jours (contact perdu ou page quittée) sans numéro relié
       // (lot C du 2026-12-17) : l'e-mail `aide_connexion`.
       aideApresContactsPerdus: (tenant: string) => envoyerAideConnexion({
-        compter: (t) => auditStore.compterDepuis(t, ACTIONS_SANS_RETOUR, FENETRE_AIDE_CONNEXION_MS),
+        compter: (t) => auditStore.compterDepuis(t, ACTIONS_AIDE_CONNEXION, FENETRE_AIDE_CONNEXION_MS),
         numeroRelie: async (t) => (await numeroConnecte(t)) !== null,
         emettre: (e) => emetteurEmails.emettre(e),
         pages: {
@@ -3022,6 +3023,8 @@ async function main(): Promise<void> {
           support: `${config.APP_URL.trim().replace(/\/+$/, '')}/support`,
         },
       }, tenant),
+      // La fenêtre restée sans issue (2026-12-21) : à chaque ouverture, la dernière étape de fenêtre de l'espace.
+      derniereEtapeFenetre: (tenant: string) => auditStore.derniereParmi(tenant, ETAPES_FENETRE, FENETRE_AIDE_CONNEXION_MS),
       meta: esClient,
       inscriptions: {
         linkTenant: (input) => esCredentialsStore.linkTenant(input),

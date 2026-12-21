@@ -173,6 +173,23 @@ export class PgAuditStore {
     return res.rows[0]?.at ?? null;
   }
 
+  /**
+   * La dernière ligne parmi `actions` de l'espace écrite depuis moins de `dansLesMs`, avec son action et son agent
+   * utilisateur, `null` sans elle
+   * (même index que `derniere`). Sert à savoir si la dernière fenêtre de Meta ouverte a rendu quelque chose (2026-12-21).
+   */
+  async derniereParmi(
+    tenantId: string, actions: readonly AuditAction[], dansLesMs: number,
+  ): Promise<{ action: string; at: Date; agent: string | null } | null> {
+    const res = await this.pool.query<{ action: string; at: Date; agent: string | null }>(
+      `select action, at, agent_utilisateur as agent from audit_log
+        where tenant_id = $1 and action = any($2::text[]) and at > now() - make_interval(secs => $3::double precision / 1000)
+        order by at desc limit 1`,
+      [tenantId, [...actions], dansLesMs],
+    );
+    return res.rows[0] ?? null;
+  }
+
   /** Le nombre de lignes `action` (une ou une liste) de l'espace écrites depuis moins de `dansLesMs` (même index que `derniere`). */
   async compterDepuis(tenantId: string, action: AuditAction | readonly AuditAction[], dansLesMs: number): Promise<number> {
     const res = await this.pool.query<{ n: number }>(

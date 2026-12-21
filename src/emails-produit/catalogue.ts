@@ -265,7 +265,7 @@ export const CATALOGUE = [
     categorie: 'service',
     aide: LIGNES_AIDE.depannage,
     nom: 'Connexion du numéro : la fenêtre de Meta n’a pas abouti',
-    quand: 'La fenêtre de Meta revient deux fois sans réponse à la console en 7 jours, et l’espace n’a toujours pas de numéro. Une fois par espace.',
+    quand: 'La fenêtre de Meta n’aboutit pas deux fois en 7 jours (sans réponse, laissée sans issue ou fermée avant la fin), et l’espace n’a toujours pas de numéro. Une fois par espace.',
     variables: { lien_numero: LIEN_NUMERO, lien_support: LIEN_SUPPORT },
     textes: {
       fr: {
@@ -276,7 +276,10 @@ export const CATALOGUE = [
           + '« Connecter WhatsApp » sur un ordinateur, et gardez votre téléphone seulement pour ce que Meta lui demande (scanner '
           + 'le code QR, ou recevoir le code). Dans la fenêtre de Meta, saisissez le numéro à relier, celui de votre application '
           + 'WhatsApp Business si vous la gardez (jamais un numéro virtuel), puis allez jusqu’au bouton « Terminer ». Meta reconnaît ce qui est déjà fait : vous ne recommencez '
-          + 'pas tout.\n\nSi Meta affiche une erreur, écrivez-nous depuis la page Support ({{lien_support}}) avec ce qu’elle dit : '
+          + 'pas tout.\n\nVous gardez votre application WhatsApp Business ? Quand la fenêtre montre le code QR, ouvrez '
+          + 'l’application sur votre téléphone : « Paramètres », « Compte », « Plateforme Business », puis « Se connecter à la '
+          + 'plateforme Business », et scannez le code affiché sur l’ordinateur. Si le scan ne passe pas, choisissez « Saisir plutôt '
+          + 'le code d’accès » et tapez le code que la fenêtre affiche.\n\nSi Meta affiche une erreur, écrivez-nous depuis la page Support ({{lien_support}}) avec ce qu’elle dit : '
           + 'nous regardons tout de suite.',
         bouton: { libelle: 'Ouvrir « Connecter WhatsApp »', lien: '{{lien_numero}}' },
       },
@@ -287,7 +290,10 @@ export const CATALOGUE = [
           + 'between Meta’s window and the console breaks.\n\nThe safest way: open the “Connect WhatsApp” page on a computer, '
           + 'and keep your phone only for what Meta asks of it (scanning the QR code, or receiving the code). In Meta’s window, '
           + 'enter the number to connect, the one of your WhatsApp Business app if you keep it (never a virtual number), then go all the way to the “Finish” button. Meta recognises what is already '
-          + 'done: you do not start over.\n\nIf Meta shows an error, write to us from the Support page ({{lien_support}}) with '
+          + 'done: you do not start over.\n\nKeeping your WhatsApp Business app? When the window shows the QR code, open the '
+          + 'app on your phone: “Settings”, “Account”, “Business Platform”, then “Connect to the Business Platform”, and scan the '
+          + 'code shown on the computer. If scanning does not work, choose to enter the access code instead and type the code the '
+          + 'window shows.\n\nIf Meta shows an error, write to us from the Support page ({{lien_support}}) with '
           + 'what it says: we look right away.',
         bouton: { libelle: 'Open “Connect WhatsApp”', lien: '{{lien_numero}}' },
       },

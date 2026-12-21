@@ -4,7 +4,7 @@ import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { espaceVerifie, nonEmpty } from './scope';
 import { objetOuNull } from '../webhooks/json';
 import { makeJournal, type AuditSink } from '../audit/journal';
-import { CODE_ERREUR_META, ECRAN_META, ETAPES_PAGE, type SignalEtape } from '../../web/lib/partage/parcours-connexion';
+import { appareilDe, CODE_ERREUR_META, ECRAN_META, ETAPES_PAGE, type SignalEtape } from '../../web/lib/partage/parcours-connexion';
 import { journaliser } from '../lib/journal';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import { MESSAGE_COEXISTENCE_COUPEE } from '../meta/numero-delie';
@@ -107,13 +107,18 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
   alerter(texte: string): Promise<IssueTelegram>;
   /**
    * L'e-mail d'aide au client après des fenêtres sans retour (`envoyerAideConnexion`, plan 2026-12-17, lot C), appelé à
-   * chaque fenêtre sans retour (contact perdu ou page quittée) : c'est lui qui compte et décide. Au mieux : sa panne ne
-   * coûte que lui.
+   * chaque fenêtre qui n'a pas abouti (contact perdu, page quittée, restée sans issue, annulée : `ACTIONS_AIDE_CONNEXION`) :
+   * c'est lui qui compte et décide. Au mieux : sa panne ne coûte que lui.
    */
   aideApresContactsPerdus(tenantId: string): Promise<void>;
+  /**
+   * La dernière étape de fenêtre de l'espace (`ETAPES_FENETRE`) sur `FENETRE_AIDE_CONNEXION_MS`, et son heure ; `null` sans
+   * elle. Lue à chaque ouverture de la fenêtre de Meta : une ouverture encore en dernier n'a rien rendu (2026-12-21).
+   */
+  derniereEtapeFenetre(tenantId: string): Promise<{ action: string; at: Date; agent: string | null } | null>;
 }
 
-/** Combien de fenêtres sans retour, dans `FENETRE_AIDE_CONNEXION_MS`, avant l'e-mail d'aide au client. */
+/** Combien de fenêtres qui n'ont pas abouti, dans `FENETRE_AIDE_CONNEXION_MS`, avant l'e-mail d'aide au client. */
 export const CONTACTS_PERDUS_AVANT_AIDE = 2;
 /**
  * Sur combien de temps ces fenêtres se comptent : sept jours, et plus la demi-heure de la retenue de l'alerte. Un client qui
@@ -123,7 +128,7 @@ export const CONTACTS_PERDUS_AVANT_AIDE = 2;
 export const FENETRE_AIDE_CONNEXION_MS = 7 * 24 * 60 * 60_000;
 
 export interface DepsAideConnexion {
-  /** Les fenêtres sans retour de l'espace (`ACTIONS_SANS_RETOUR`) depuis `FENETRE_AIDE_CONNEXION_MS`, celle qui vient d'arriver comprise. */
+  /** Les fenêtres qui n'ont pas abouti (`ACTIONS_AIDE_CONNEXION`) depuis `FENETRE_AIDE_CONNEXION_MS`, celle qui vient d'arriver comprise. */
   compter(tenantId: string): Promise<number>;
   /** L'espace a-t-il un numéro relié ? Alors l'aide n'a plus d'objet. */
   numeroRelie(tenantId: string): Promise<boolean>;
@@ -164,15 +169,26 @@ export const RETENUE_ALERTE_CONTACT_PERDU_MS = 30 * 60_000;
  */
 export const ACTIONS_SANS_RETOUR = ['numero.contact_perdu', 'numero.fenetre_quittee'] as const;
 
+/**
+ * CE QUE L'E-MAIL D'AIDE COMPTE (2026-12-21, l'espace azw1y0) : les fenêtres sans retour, plus celle restée sans issue et
+ * celle fermée avant la fin. azw1y0 s'est arrêté au code QR de la coexistence après un contact perdu et une fenêtre muette :
+ * le compte des seules fenêtres sans retour disait un, et l'aide n'est pas partie. `ACTIONS_SANS_RETOUR` reste à part : il
+ * porte l'encadré de la page et ce que dit l'attente de Claude, qu'une annulation ne doit pas allumer.
+ */
+export const ACTIONS_AIDE_CONNEXION = [...ACTIONS_SANS_RETOUR, 'numero.fenetre_sans_issue', 'numero.fenetre_annulee'] as const;
+
 /** Ce que l'alerte à Julien dit de la cause, par chemin. */
 const CAUSE_SANS_RETOUR = {
   contact_perdu: 'Fenêtre de Meta sans retour',
   page_quittee: 'Page de connexion quittée pendant que la fenêtre de Meta était ouverte',
+  sans_issue: 'Fenêtre de Meta restée sans issue (rouverte sans que la précédente ait rien rendu)',
 } as const;
 const SUITE_SANS_RETOUR = {
   contact_perdu: 'Le client voit « Reprendre la connexion » (fenêtre fermée par la croix, ou lien coupé par une page de Meta). ',
   page_quittee: 'Le code de Meta, s’il vient, n’a plus de page où arriver (téléphone qui passe dans WhatsApp Business, onglet '
     + 'fermé ou rechargé) ; rouvrir la fenêtre ne redemande que la confirmation. ',
+  sans_issue: 'Ni code, ni annonce, ni page quittée : le client a laissé la fenêtre, ou changé d’onglet ou d’appareil '
+    + '(onglet Connexions de /ops). ',
 } as const;
 
 /**
@@ -206,11 +222,7 @@ async function suiteSansRetour(
 ): Promise<void> {
   const viaLien = auteur.auth?.viaLien === true;
   // L'aide au client (lot C du 2026-12-17), APRÈS la trace qu'elle compte, et avant la retenue de l'alerte, qui l'aurait sautée.
-  try {
-    await deps.aideApresContactsPerdus(tenant);
-  } catch (err) {
-    journaliser('error', 'aide_connexion_impossible', { tenantId: tenant, err });
-  }
+  await aiderSansLever(deps, tenant);
   let prise: Prise | null = null;
   try {
     prise = await deps.verrous.prendre([[`numero.contact-perdu:${tenant}`, RETENUE_ALERTE_CONTACT_PERDU_MS]]);
@@ -257,14 +269,50 @@ export const corpsEtape = z.discriminatedUnion('etape', [
  * alerte, le client au support) : elle prend la suite du contact perdu, e-mail d'aide et alerte.
  */
 export async function journaliserEtape(
-  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus'>,
+  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre'>,
   tenant: string,
   auteur: { auth?: { userId: string; viaLien?: true } },
   signal: SignalEtape,
 ): Promise<void> {
   const { etape, ...detail } = signal;
+  // 🔴 LA FENÊTRE PRÉCÉDENTE N'A RIEN RENDU (2026-12-21, azw1y0) : à la réouverture, si la dernière étape de fenêtre est
+  // encore une ouverture, ni code, ni annonce, ni page quittée ne sont venus. Rien d'autre ne pouvait le dire : un iPhone
+  // qui change d'onglet ne décharge pas la page. Écrite AVANT la nouvelle ouverture, qu'elle précède dans la frise.
+  if (etape === 'fenetre_ouverte') await fenetreSansIssue(deps, tenant, auteur);
   await makeJournal(deps.audit)(tenant, auteur, `numero.${etape}` as const, { kind: 'tenant', id: tenant }, detail);
   if (etape === 'fenetre_quittee') await suiteSansRetour(deps, tenant, auteur, 'page_quittee');
+  // Fermée avant la fin (le code QR de la coexistence, le plus souvent) : elle compte pour l'aide, sans alerte à Julien.
+  if (etape === 'fenetre_annulee') await aiderSansLever(deps, tenant);
+}
+
+/** La trace de la fenêtre restée sans issue, puis sa suite (aide et alerte). Ne lève jamais : la page n'attend rien. */
+async function fenetreSansIssue(
+  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre'>,
+  tenant: string,
+  auteur: { auth?: { userId: string; viaLien?: true } },
+): Promise<void> {
+  let derniere: { action: string; at: Date; agent: string | null } | null;
+  try {
+    derniere = await deps.derniereEtapeFenetre(tenant);
+  } catch (err) {
+    journaliser('error', 'fenetre_sans_issue_illisible', { tenantId: tenant, err });
+    return;
+  }
+  if (derniere?.action !== 'numero.fenetre_ouverte') return;
+  // L'appareil de la fenêtre ABANDONNÉE : la ligne, elle, porte l'agent de la requête qui rouvre (relecture du lot).
+  const appareil = appareilDe(derniere.agent);
+  await makeJournal(deps.audit)(tenant, auteur, 'numero.fenetre_sans_issue', { kind: 'tenant', id: tenant }, {
+    ouverteLe: derniere.at.toISOString(), ...(appareil !== null ? { appareil } : {}),
+  });
+  await suiteSansRetour(deps, tenant, auteur, 'sans_issue');
+}
+
+async function aiderSansLever(deps: Pick<EmbeddedSignupRouteDeps, 'aideApresContactsPerdus'>, tenant: string): Promise<void> {
+  try {
+    await deps.aideApresContactsPerdus(tenant);
+  } catch (err) {
+    journaliser('error', 'aide_connexion_impossible', { tenantId: tenant, err });
+  }
 }
 
 /**

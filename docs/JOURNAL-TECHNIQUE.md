@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-21 : la fenêtre de Meta restée sans issue, l'appareil dans /ops, l'aide qui nomme le code QR
+
+Plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`.
+
+- **Le déclencheur** : l'espace `azw1y0` (20 décembre, langue anglaise) a ouvert quatre fois la fenêtre de Meta en
+  gardant son application, alternant un iPhone et un Chrome « X11; Linux x86_64 ». Il est allé jusqu'au code QR
+  (`fenetre_annulee` sur `WHATSAPP_BUSINESS_APP_ONBOARDING_QR_CODE`), mais deux de ses fenêtres n'ont rien laissé du
+  tout : la reprise après le contact perdu, et celle ouverte sur l'iPhone. L'e-mail d'aide comptait une seule fenêtre
+  sans retour et n'est pas parti ; seule la relance générique du lendemain est arrivée. Julien a écrit au client la
+  marche à suivre pour le code QR.
+- **Ce qui part** : `numero.fenetre_sans_issue`, écrite par le serveur à la réouverture quand la dernière étape de
+  fenêtre est encore une ouverture, avec la suite d'une fenêtre sans retour (aide, alerte retenue) ; l'aide compte aussi
+  les fenêtres annulées et sans issue (`ACTIONS_AIDE_CONNEXION`), son texte nomme le code QR ; la frise de `/ops` dit
+  l'appareil de chaque étape et marque la dernière fenêtre « restée sans réponse ». Sans migration.
+
 ## 2026-12-21 : le CSM de la console synchronise et importe ce que les outils branchés savent, pour l'audience d'une campagne (parité des deux CSM, lot 5, `646443c44`)
 
 Plan `docs/superpowers/plans/2026-12-21-parite-synchronisations-audience.md`.

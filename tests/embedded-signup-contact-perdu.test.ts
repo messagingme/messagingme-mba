@@ -5,7 +5,8 @@ import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import {
-  CONTACTS_PERDUS_AVANT_AIDE, FENETRE_AIDE_CONNEXION_MS, RETENUE_ALERTE_CONTACT_PERDU_MS, envoyerAideConnexion, signalerContactPerdu,
+  ACTIONS_AIDE_CONNEXION, ACTIONS_SANS_RETOUR, CONTACTS_PERDUS_AVANT_AIDE, FENETRE_AIDE_CONNEXION_MS, RETENUE_ALERTE_CONTACT_PERDU_MS,
+  envoyerAideConnexion, signalerContactPerdu,
   type DepsAideConnexion, type EmbeddedSignupRouteDeps,
 } from '../src/http/embedded-signup';
 import type { IssueTelegram } from '../src/ops/telegram';
@@ -193,13 +194,15 @@ describe('POST /tenants/:tenantId/embedded-signup/etape (le parcours disséqué)
     expect(cap.aides).toEqual([T, T, T]);
   });
 
-  it('les autres étapes n’alertent pas et n’appellent pas l’aide', async () => {
+  it('les autres étapes n’alertent pas ; seule la fenêtre fermée avant la fin appelle l’aide (2026-12-21, azw1y0 au code QR)', async () => {
     const { server, cap } = serveur();
-    for (const corps of [{ etape: 'page_ouverte' }, { etape: 'fenetre_annulee' }, { etape: 'fenetre_erreur', code: '2388386' }]) {
+    for (const corps of [{ etape: 'page_ouverte' }, { etape: 'fenetre_erreur', code: '2388386' }]) {
       expect((await poster(server, admin, corps)).statusCode).toBe(204);
     }
-    expect(cap.alertes).toEqual([]);
     expect(cap.aides).toEqual([]);
+    expect((await poster(server, admin, { etape: 'fenetre_annulee', ecran: 'WHATSAPP_BUSINESS_APP_ONBOARDING_QR_CODE' })).statusCode).toBe(204);
+    expect(cap.aides).toEqual([T]);
+    expect(cap.alertes).toEqual([]);
   });
 
   it('🔴 un agent, ou un autre espace : refusés par la garde de la connexion, rien d’écrit', async () => {
@@ -240,7 +243,14 @@ describe('envoyerAideConnexion : l’e-mail d’aide au client (lot C du 2026-12
     expect(FENETRE_AIDE_CONNEXION_MS).toBe(7 * 24 * 60 * 60_000);
     expect(FENETRE_AIDE_CONNEXION_MS).toBeGreaterThan(RETENUE_ALERTE_CONTACT_PERDU_MS);
     const cablage = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
-    expect(cablage).toContain('auditStore.compterDepuis(t, ACTIONS_SANS_RETOUR, FENETRE_AIDE_CONNEXION_MS)');
+    // 2026-12-21 (azw1y0) : l'aide compte aussi les fenêtres restées sans issue et celles fermées avant la fin.
+    expect(cablage).toContain('auditStore.compterDepuis(t, ACTIONS_AIDE_CONNEXION, FENETRE_AIDE_CONNEXION_MS)');
+    expect(cablage).toContain('auditStore.derniereParmi(tenant, ETAPES_FENETRE, FENETRE_AIDE_CONNEXION_MS)');
+    expect([...ACTIONS_AIDE_CONNEXION].sort()).toEqual([
+      'numero.contact_perdu', 'numero.fenetre_annulee', 'numero.fenetre_quittee', 'numero.fenetre_sans_issue',
+    ]);
+    // L'encadré de la page et l'attente de Claude ne s'allument pas sur une annulation.
+    expect([...ACTIONS_SANS_RETOUR].sort()).toEqual(['numero.contact_perdu', 'numero.fenetre_quittee']);
   });
 
   it('🔴 rien si un numéro est relié, et une panne ne lève pas', async () => {

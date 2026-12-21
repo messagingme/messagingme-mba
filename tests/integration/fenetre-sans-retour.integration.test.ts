@@ -5,6 +5,7 @@ import { pgSsl } from '../../src/db/ssl';
 import { PgAuditStore } from '../../src/audit/store.pg';
 import { CODES_NUMERO_DE_L_APPLICATION, FENETRE_SANS_RETOUR_DITE_MS } from '../../src/otp/etat-connexion';
 import { ACTIONS_SANS_RETOUR } from '../../src/http/embedded-signup';
+import { ETAPES_FENETRE } from '../../web/lib/partage/parcours-connexion';
 
 /**
  * LA DERNIÈRE FENÊTRE DE META SANS RETOUR SUR UNE VRAIE BASE (lot 1 du plan
@@ -77,6 +78,27 @@ describe.skipIf(!url)('la dernière fenêtre de Meta sans retour', () => {
     expect(await audit.compterDepuis(t, ACTIONS_SANS_RETOUR, 30 * 60_000)).toBe(2);
     // Une action seule se lit toujours comme avant.
     expect(await audit.compterDepuis(t, 'numero.fenetre_quittee', 30 * 60_000)).toBe(1);
+  });
+
+  it('🔴 la dernière étape de fenêtre, avec son action : la page ouverte n’en est pas une, l’autre espace non plus (2026-12-21)', async () => {
+    const t = await espace('itest-parcours-sans-issue');
+    const autre = await espace('itest-parcours-sans-issue-autre');
+    const audit = new PgAuditStore(pool);
+    const lire = (id: string) => audit.derniereParmi(id, ETAPES_FENETRE, 7 * 24 * 60 * 60_000);
+    expect(await lire(t)).toBeNull();
+    await ligne(t, 30, 'numero.contact_perdu');
+    await ligne(t, 20, 'numero.fenetre_ouverte');
+    // azw1y0 : la page revisitée après une fenêtre muette ne la rend pas close.
+    await ligne(t, 5, 'numero.page_ouverte');
+    await ligne(autre, 1, 'numero.connecte');
+    const d = await lire(t);
+    expect(d?.action).toBe('numero.fenetre_ouverte');
+    expect(Date.now() - d!.at.getTime()).toBeGreaterThan(19 * 60_000);
+    expect(Date.now() - d!.at.getTime()).toBeLessThan(21 * 60_000);
+    await ligne(t, 2, 'numero.fenetre_annulee', { ecran: 'WHATSAPP_BUSINESS_APP_ONBOARDING_QR_CODE' });
+    expect((await lire(t))?.action).toBe('numero.fenetre_annulee');
+    // Hors de la fenêtre de temps : rien.
+    expect(await audit.derniereParmi(t, ETAPES_FENETRE, 60_000)).toBeNull();
   });
 
   it('🔴 la dernière fenêtre fermée sur un numéro de l’application (#3441072), dans l’heure, de SON espace, par son code', async () => {
