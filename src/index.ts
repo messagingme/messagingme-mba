@@ -344,6 +344,10 @@ import { PgEntretienStore } from './agent/setup/entretien-store.pg';
 import { PgEntretienMbaStore } from './mba/assistant/entretien-store';
 import { lireInventaireMba } from './mba/assistant/inventaire';
 import { PgDepenseStore } from './assistant/budget';
+import type { AgentSimpleRouteDeps } from './http/agent-simple';
+import { boutiqueDeLEspace } from './agent/simple-boutique';
+import { lireDomainePublic } from './shopify/domaine-public';
+import type { IntegrationsFiche } from './agent/setup/couverture';
 import { PgHistoriqueStore } from './reglages/historique.pg';
 import { jetonsOAuth } from './agent/jeton-oauth';
 import { creerEprouverSource } from './agent/eprouver-source';
@@ -3268,6 +3272,48 @@ async function main(): Promise<void> {
     },
   };
   /**
+   * Les intégrations qui écrivent sur les fiches clients (point `donnees_client`, 2026-11-23) : la boutique Shopify, et les
+   * champs HubSpot importés (leur clé commence par `hs_`, `cleChampHubspot`). AU MIEUX : une donnée annexe illisible retire
+   * la question, elle ne coûte rien. Partagée par l'entretien (« Construire en parlant ») et le mode Simple.
+   */
+  const integrationsFiche = async (tenant: string): Promise<IntegrationsFiche> => {
+    const [boutique, champsDeclares] = await Promise.all([
+      shopifyStore.lire(tenant).catch(() => null),
+      fieldStore.list(tenant).catch(() => []),
+    ]);
+    return {
+      shopify: boutique !== null && boutique.etat !== 'coupee',
+      hubspot: champsDeclares
+        .filter((c) => /^hs_(contact|deal|calc)_/.test(c.key))
+        .map((c) => ({ cle: c.key, libelle: c.label.replace(/\s*\(HubSpot\)\s*$/, '') })),
+    };
+  };
+  /**
+   * Le mode Simple de l'agent IA (plan `2026-12-21-agent-ia-mode-simple.md`) : la gestion de la console, la boutique
+   * proposée d'office, les outils et la connaissance de l'agent, et la rédaction de l'objectif.
+   * 🔴 La rédaction passe par `gatewayAide`, NOTRE clé (décision du grill du 2026-12-21, comme les assistants de
+   * configuration), d'où la réservation sur l'enveloppe `ASSISTANT_PLAFOND_EUROS_MOIS` de l'espace. Sans clé : gabarit.
+   */
+  const depsAgentSimple: AgentSimpleRouteDeps = {
+    ...agentsDeLaConsole,
+    nomDeLEspace: async (tenant) => (await opsStore.getTenantName(tenant)) ?? '',
+    boutique: (tenant) => boutiqueDeLEspace({
+      shopify: shopifyStore,
+      jeton: (domaine, clientId, secret) => demanderJeton(domaine, clientId, secret),
+      domainePublic: (acces) => lireDomainePublic(acces),
+      woo: wooStore,
+    }, tenant),
+    integrations: integrationsFiche,
+    outils: toolCatalog,
+    sortiesDeLAgent: (tenant, agentId) => depsOutilsAgent.sortiesDeLAgent(tenant, agentId),
+    connaissance: connaissanceDeLaConsole.connaissance,
+    redaction: gatewayAide ? {
+      completer: (i) => gatewayAide.completer({ ...i, tenantId: AUCUN_ESPACE_PAYEUR }),
+      modele: config.AGENT_SETUP_MODEL || config.LLM_MODEL,
+      budget: { depenses: new PgDepenseStore(pool), plafondEuros: config.ASSISTANT_PLAFOND_EUROS_MOIS, tauxEurParDollar: config.EUR_PER_USD },
+    } : null,
+  };
+  /**
    * Les connecteurs MCP : les MÊMES dépendances pour leurs routes et leurs outils MCP (B10, livraison 4c). La route reste
    * un adaptateur HTTP ; le rafraîchissement possède la lecture sécurisée de la source, la session distante, le plan et
    * l'écriture transactionnelle.
@@ -4239,7 +4285,7 @@ async function main(): Promise<void> {
       etatCourant: async (tenant, agentId) => {
         const fiche = await agentStore.complet(tenant, agentId);
         if (!fiche) return null;
-        const [outils, fiches, sources, catalogue, offrables, boutique, champsDeclares] = await Promise.all([
+        const [outils, fiches, sources, catalogue, offrables, integrations] = await Promise.all([
           toolCatalog.listToutes(tenant, agentId),
           knowledgeStore.lister(tenant, agentId),
           // Les sources déclarées de l'espace, branchées sur cet agent ou non, pour répondre « vous avez
@@ -4255,17 +4301,11 @@ async function main(): Promise<void> {
           // Les intégrations qui écrivent sur les fiches (point `donnees_client`, 2026-11-23) : la boutique Shopify, et
           // les champs HubSpot importés (leur clé commence par `hs_`, `cleChampHubspot`). AU MIEUX : une donnée annexe
           // illisible retire la question, elle ne coûte pas le tour d'entretien.
-          shopifyStore.lire(tenant).catch(() => null),
-          fieldStore.list(tenant).catch(() => []),
+          integrationsFiche(tenant),
         ]);
         return {
           label: fiche.label,
-          integrations: {
-            shopify: boutique !== null && boutique.etat !== 'coupee',
-            hubspot: champsDeclares
-              .filter((c) => /^hs_(contact|deal|calc)_/.test(c.key))
-              .map((c) => ({ cle: c.key, libelle: c.label.replace(/\s*\(HubSpot\)\s*$/, '') })),
-          },
+          integrations,
           // Nommé dans le bloc « Pour finir » de l'entretien (`blocDeFin`) : le modèle est posé à la création.
           modele: fiche.modele,
           // Le régime d'annonce d'IA, que l'entretien pose : il vient de l'espace, pas de la fiche (la
@@ -4356,6 +4396,7 @@ async function main(): Promise<void> {
     // Outils d'un agent. L'activation et l'autonomie portent le nom de qui les a posées (exigé en base) :
     // c'est ce qui rend un incident instruisable.
     agentTools: depsOutilsAgent,
+    agentSimple: depsAgentSimple,
     // La bibliothèque d'outils de l'espace : les définitions, et qui s'en sert. Isolée par `scopeTenant` et
     // non par un agent dans l'URL, parce qu'une définition appartient à l'espace. Elle ne porte que la
     // lecture (la route n'appelle que `listCatalogue`) ; les routes de l'agent de Meta sont dans `mbaOutils`.

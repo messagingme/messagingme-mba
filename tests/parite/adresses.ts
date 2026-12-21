@@ -596,6 +596,10 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /agents/:agentId/consommation': outil('get_agent_usage'),
   'GET /agents/:agentId/messages': outil('get_agent_usage'),
   'GET /agents': outil('list_agents'),
+  // Le mode Simple (2026-12-21) : un parcours de console. Claude Code garde create_agent et son propre entretien (décision
+  // de Julien du 2026-12-21, grill du mode Simple).
+  'POST /agents/simple': exclue('le mode Simple est un parcours de console ; Claude Code garde create_agent et son entretien (décision de Julien du 2026-12-21)'),
+  'POST /agents/:agentId/simple/terminer': exclue('la fin du mode Simple, parcours de console ; depuis Claude, update_agent, set_agent_tools et activate_agent (décision de Julien du 2026-12-21)'),
   // Le mode, et la cible du mode qui répond vraiment : l'agent, le scénario et son délai, l'adresse de l'application (B10,
   // livraison 7g-1, relecture : get_setup_state ne rendait que l'agent).
   'GET /repondeur': outil('get_setup_state'),

@@ -256,7 +256,9 @@ export function registerAgents(app: FastifyInstance, deps: AgentsRouteDeps, gard
   app.get('/tenants/:tenantId/agents/modeles', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const modeles = await deps.modelesProposes(tenant);
-    return reply.code(200).send({ modeles });
+    // Le défaut du serveur (2026-12-21) : la console montre le logo Messaging Me tant qu'un agent tourne sur lui, et le
+    // logo du fournisseur dès qu'un autre modèle est choisi. Un ajout pur : une console plus ancienne l'ignore.
+    return reply.code(200).send({ modeles, parDefaut: deps.modeleParDefaut });
   });
 
   app.patch('/tenants/:tenantId/agents/:agentId', opts, async (req, reply) => {

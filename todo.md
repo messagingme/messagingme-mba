@@ -1,5 +1,23 @@
 # todo.md : backlog
 
+## 🟡 Le mode Simple de l'agent IA, lot 1 (API) : ce que la relecture a laissé (2026-12-21, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-21-agent-ia-mode-simple.md`. Corrigés dans le lot : le refus sans utilisateur
+identifié avant toute écriture, et le test « données oui sans intégration ».
+
+- **Chaque abandon laisse un brouillon « Assistant X »** : au vingtième, la création répond 409. Réutiliser un
+  brouillon « Assistant X » encore vide, ou purger les brouillons du mode Simple sans connaissance.
+- **La fin accepte tout brouillon de l'espace**, pas seulement ceux du mode Simple : un appel direct (administrateur,
+  exprès) sur un brouillon du mode complet écraserait son objectif et son ton. Un marqueur d'origine le fermerait.
+- **Deux fins simultanées** (deux onglets) passent toutes deux le contrôle du brouillon : deux rédactions payées sur
+  notre enveloppe, et la seconde peut répondre 409 sur un agent pourtant activé. La console désactive le bouton pendant
+  l'appel (lot 2) ; côté serveur, un verrou ou une relecture de l'agent sur ce 409.
+- **Les titres des fiches importées** partent dans la rédaction de la présentation, sans relecture humaine avant
+  l'activation : à reprendre si l'écran de fin montre un jour l'objectif.
+- **La création attend la lecture de la boutique** (jeton puis GraphQL, 10 s chacun au pire) : à mesurer.
+- **Aucun test HTTP propre au module `agent-simple`** (formes de réponse) : l'isolation est tenue par
+  `tests/scope-tenant.test.ts`, le câblage de `depsAgentSimple` par le typecheck seul.
+
 ## 🟡 La fenêtre de Meta restée sans issue : ce que la relecture a laissé (2026-12-21, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`.

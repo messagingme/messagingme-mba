@@ -41,6 +41,7 @@ import { registerUsers } from './http/users';
 import { registerGroupes, type GroupesRouteDeps } from './http/groupes';
 import { registerFlows } from './http/flows';
 import { registerAgents } from './http/agents';
+import { registerAgentSimple, type AgentSimpleRouteDeps } from './http/agent-simple';
 import { registerAgentKnowledge } from './http/agent-knowledge';
 import { registerAgentTools } from './http/agent-tools';
 import { registerAgentCatalogue } from './http/agent-catalogue';
@@ -397,6 +398,8 @@ export interface ServerDeps {
   agents?: AgentsRouteDeps;
   agentKnowledge?: AgentKnowledgeRouteDeps;
   agentTools?: AgentToolsRouteDeps;
+  /** Le mode Simple de l’agent IA : créer au premier clic, terminer à la fin du chat (plan du 2026-12-21). */
+  agentSimple?: AgentSimpleRouteDeps;
   /** La bibliothèque d'outils de l'espace : les définitions, et qui s'en sert. */
   agentCatalogue?: AgentCatalogueRouteDeps;
   /** Publication du catalogue d'outils chez Meta : l'aperçu, puis l'exécution. */
@@ -974,6 +977,7 @@ export function modulesDeRoutes(
     entree('groupes', 'tenant', deps.groupes, (app, d, g) => registerGroupes(app, d, g.admin), toutes('groupes')),
     entree('flows', 'tenant', deps.flows, (app, d, g) => registerFlows(app, d, g.admin), ecritures('scenarios')),
     entree('agents', 'tenant', deps.agents, (app, d, g) => registerAgents(app, d, g.admin)),
+    entree('agentSimple', 'tenant', deps.agentSimple, (app, d, g) => registerAgentSimple(app, d, g.admin)),
     // Admin comme le solde qu'elle recharge, et plafond coûteux : chaque clic crée des objets chez Stripe.
     entree('creditPaiement', 'tenant', deps.creditPaiement, (app, d, g) => registerCreditPaiement(app, d, g.admin, g.limiteCouteuse ?? SANS_PLAFOND)),
     entree('creditWhatsapp', 'tenant', deps.creditWhatsapp, (app, d, g) => registerCreditWhatsapp(app, d, g.auth, g.admin, g.limiteCouteuse ?? SANS_PLAFOND)),

@@ -59,6 +59,13 @@ export const MODELES_CHOISIS: ReadonlyArray<{ id: string; nom: string }> = [
  */
 export const MODELE_AGENT_CLAUDE_CODE = 'anthropic/claude-haiku-4.5';
 
+/**
+ * Le modèle d'un agent créé en mode Simple dans la console (décision de Julien du 2026-12-21) : le client n'y choisit
+ * pas son modèle, et le mode Simple repose sur le transfert à un humain, que la mesure du 2026-10-05 ci-dessus a vu
+ * fiable sur Claude Haiku 4.5 seulement. La même valeur que Claude Code, pour la même raison.
+ */
+export const MODELE_AGENT_SIMPLE = MODELE_AGENT_CLAUDE_CODE;
+
 /** Les identifiants seuls, pour la garde d'écriture. */
 export const IDS_MODELES_CHOISIS: ReadonlySet<string> = new Set(MODELES_CHOISIS.map((m) => m.id));
 
