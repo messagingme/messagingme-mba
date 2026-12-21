@@ -1134,6 +1134,9 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
       // Un délai « pas de réponse » ne se règle que dans la console (menu « Scénario », lot 2, décision 26) : la recette
       // ne sait pas le dire, et la recompiler l'effacerait en silence.
       if (delaiSansReponseMs(n) > 0) return indescriptible('un template qui attend une réponse avec un délai');
+      // Le PDF d'en-tête choisi dans le bloc, de même : la recette ne sait pas le dire, la recompiler l'effacerait et le
+      // fichier d'exemple du template repartirait à sa place.
+      if (typeof n.data.documentUrl === 'string' && n.data.documentUrl.trim() !== '') return indescriptible('un template dont le PDF d’en-tête est choisi dans le bloc');
       const etape: EtapeTemplate = { template: { nom, langue: String(n.data.language ?? 'fr') } };
       if (variables.length > 0) {
         const parPosition: Record<string, SourceRecette> = {};

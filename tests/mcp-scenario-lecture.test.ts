@@ -96,7 +96,7 @@ describe('get_scenario lit tout scénario (CSM, B10, livraison 7g-6)', () => {
       id: 'n1', code: 'nod_t1_01JD7Z8Y9X0W1V2Q3T4S5R6Q7P', type: 'template', name: 'Ouverture', summary: 'relance',
       content: {
         template: 'relance', language: 'fr', variables: [{ position: 1, field: 'prenom' }],
-        buttons: [{ type: 'QUICK_REPLY', text: 'Oui' }, { type: 'URL', text: 'Voir le panier' }], cards: [], no_answer_after: null,
+        buttons: [{ type: 'QUICK_REPLY', text: 'Oui' }, { type: 'URL', text: 'Voir le panier' }], cards: [], document: null, no_answer_after: null,
       },
       outputs: [{ output: 'btn:0', label: 'Oui', to: 'n2' }, { output: 'clic:btn:1', label: 'Voir le panier', to: 'n7' }],
     });

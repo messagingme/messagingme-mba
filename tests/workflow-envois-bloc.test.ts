@@ -338,6 +338,80 @@ describe('sendTemplate, branche « variables déjà résolues » (campagne de sc
     });
   });
 
+  describe('le PDF d’en-tête choisi dans le bloc (plan du 2026-12-21)', () => {
+    const DOC = { ...LECTURE, headerFormat: 'DOCUMENT' as const, headerMediaUrl: 'https://cdn.meta/exemple.pdf' };
+    const PDF_DU_BLOC = 'https://api.messagingme.app/m/abc123.pdf';
+    const pdf = (nom: string | null) => vi.fn(async () => ({ mediaId: 'media-du-bloc', type: 'document' as const, nom }));
+    /** Les deux branches de `sendTemplate`, le PDF du bloc en dernier argument. */
+    const envoyer = (envois: EnvoisDeBloc, explicites: string[] | undefined, document: string | undefined) =>
+      envois.sendTemplate(T, W, NOM, LANGUE, [], explicites, undefined, undefined, document);
+
+    it('🔴 les deux branches : le PDF du bloc part, à son nom, à la place du fichier du template', async () => {
+      for (const explicites of [[], undefined]) {
+        const { envois, deps, appels } = monter({ templateVarInfo: vi.fn(async () => DOC), prepareFichierDuBloc: pdf('Proposition MSH') });
+        await envoyer(envois, explicites, PDF_DU_BLOC);
+        expect(deps.prepareFichierDuBloc).toHaveBeenCalledWith(T, PDF_DU_BLOC);
+        expect(deps.prepareHeaderMedia).not.toHaveBeenCalled();
+        expect(appels).toEqual([['sendTemplate', W, { name: NOM, language: LANGUE, components: [
+          { type: 'header', parameters: [{ type: 'document', document: { id: 'media-du-bloc', filename: 'Proposition MSH.pdf' } }] },
+        ] }]]);
+      }
+    });
+
+    it('🔴 un PDF non préparé, ou un fichier qui n’est pas un PDF : refus nommé, rien ne part, et jamais le fichier du template', async () => {
+      for (const explicites of [[], undefined]) {
+        const absent = monter({ templateVarInfo: vi.fn(async () => DOC), prepareFichierDuBloc: vi.fn(async () => null) });
+        expect(await envoyer(absent.envois, explicites, PDF_DU_BLOC))
+          .toBe(`template « ${NOM} » : le PDF choisi dans le bloc n’a pas pu être préparé pour l’envoi (introuvable dans la médiathèque, ou illisible)`);
+        expect(absent.appels).toEqual([]);
+        expect(absent.deps.prepareHeaderMedia).not.toHaveBeenCalled();
+        const image = monter({ templateVarInfo: vi.fn(async () => DOC), prepareFichierDuBloc: vi.fn(async () => ({ mediaId: 'm', type: 'image' as const, nom: null })) });
+        expect(await envoyer(image.envois, explicites, 'https://api.messagingme.app/m/abc123.png'))
+          .toBe(`template « ${NOM} » : le fichier choisi dans le bloc n’est pas un PDF : l’en-tête de ce template attend un document`);
+        expect(image.appels).toEqual([]);
+        expect(image.deps.prepareHeaderMedia).not.toHaveBeenCalled();
+      }
+    });
+
+    it('🔴 le template relié à la fiche garde le PDF de chaque contact, et celui marqué par l’API reste refusé : le bloc n’y change rien', async () => {
+      const fiche = vi.fn(async () => ({ phone_e164: '+33600000001', bsuid: null, profile_name: null, fields: { hs_calc_document: 'doc_abc' } as Record<string, unknown> }));
+      const parFiche = monter({
+        templateVarInfo: vi.fn(async () => DOC), prepareFichierDuBloc: pdf('Proposition MSH'),
+        hintStore: { get: vi.fn(async () => [{ position: 0, source: { type: 'field' as const, key: 'hs_calc_document' } }]) }, contactStore: { getResolvableByPhone: fiche },
+      });
+      await envoyer(parFiche.envois, [], PDF_DU_BLOC);
+      expect(parFiche.deps.prepareFichierDuBloc).not.toHaveBeenCalled();
+      expect(parFiche.deps.preparerDocumentDuContact).toHaveBeenCalledWith(T, W, 'doc_abc');
+      const parApi = monter({
+        templateVarInfo: vi.fn(async () => DOC), prepareFichierDuBloc: pdf('Proposition MSH'),
+        hintStore: { get: vi.fn(async () => [{ position: 0, source: { type: 'variable' as const, key: 'document' } }]) },
+      });
+      expect(await envoyer(parApi.envois, [], PDF_DU_BLOC))
+        .toBe(`template « ${NOM} » : ce modèle attend un document propre à chaque destinataire, donné par l’API (recipients[0].document) : un scénario n’en a pas à lui donner`);
+      expect(parApi.appels).toEqual([]);
+      expect(parApi.deps.prepareFichierDuBloc).not.toHaveBeenCalled();
+    });
+
+    it('sans PDF au bloc, ou pour un template sans en-tête Document : rien ne change', async () => {
+      for (const vide of [undefined, '', '   ']) {
+        const sans = monter({ templateVarInfo: vi.fn(async () => DOC) });
+        await envoyer(sans.envois, [], vide);
+        expect(sans.deps.prepareFichierDuBloc).not.toHaveBeenCalled();
+        expect(sans.deps.prepareHeaderMedia).toHaveBeenCalledWith(T, 'https://cdn.meta/exemple.pdf');
+      }
+      const image = monter({ templateVarInfo: vi.fn(async () => ({ ...LECTURE, headerFormat: 'IMAGE' as const, headerMediaUrl: 'https://cdn.meta/x.jpg' })) });
+      await envoyer(image.envois, [], PDF_DU_BLOC);
+      expect(image.deps.prepareFichierDuBloc).not.toHaveBeenCalled();
+      expect(image.appels).toEqual([['sendTemplate', W, { name: NOM, language: LANGUE, components: [
+        { type: 'header', parameters: [{ type: 'image', image: { id: 'media-entete' } }] },
+      ] }]]);
+      const texte = monter();
+      await envoyer(texte.envois, undefined, PDF_DU_BLOC);
+      expect(texte.deps.prepareFichierDuBloc).not.toHaveBeenCalled();
+      expect(texte.appels).toEqual([['sendTemplate', W, { name: NOM, language: LANGUE }]]);
+    });
+  });
+
   it('un visuel non préparé refuse avec sa raison, sans appel', async () => {
     const { envois, appels, journal } = monter({
       templateVarInfo: vi.fn(async () => ({ ...LECTURE, headerFormat: 'IMAGE' as const, headerMediaUrl: 'https://cdn.meta/x.jpg' })),

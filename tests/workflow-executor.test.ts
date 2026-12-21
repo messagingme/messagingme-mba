@@ -480,6 +480,34 @@ describe('WorkflowExecutor', () => {
     expect(recus).toEqual([variables]);
   });
 
+  it('🔴 le PDF d’en-tête choisi dans le bloc arrive au 9e argument de sendTemplate, et un bloc sans PDF n’en donne aucun', async () => {
+    const pdf = 'https://api.messagingme.app/m/abc123.pdf';
+    const recus: unknown[] = [];
+    const jouer = async (data: Record<string, unknown>) => {
+      const g: WorkflowGraph = { nodes: [n('tpl', 'template', { templateName: 'promo', language: 'fr', ...data }), n('ib', 'inbox')], edges: [e('e1', 'tpl', 'ib')] };
+      const ex = new WorkflowExecutor({
+        ...depsInertes,
+        estDesabonne: jamaisDesabonne,
+        aAccordMarketing: toujoursDAccord,
+        runs: avecGardesDEtatInertes(new FakeRuns()),
+        getGraph: async () => g,
+        applyTag: async () => {},
+        setField: async () => {},
+        removeTag: async () => {},
+        clearField: async () => {},
+        sendTemplate: async (_t, _w, _name, _lang, _btns, _explicit, _sources, _variables, document) => { recus.push(document); },
+        sendQuickMessage: async () => {},
+        sendFlow: async () => {},
+        sendQuestion: async () => {},
+      });
+      await ex.demarrer('campagne_bloc', 't1', 'wf1', g, { waId: '33600', contactId: 'c1' }, { depuis: 'bloc', noeudId: 'tpl' });
+    };
+    await jouer({ documentUrl: ` ${pdf} ` });
+    await jouer({});
+    await jouer({ documentUrl: '  ' });
+    expect(recus).toEqual([pdf, undefined, undefined]);
+  });
+
   // `campagne_bloc` (cible node de /v1/sends, D-1) : démarre à un bloc ARBITRAIRE, SANS la garde fenêtre 24 h
   // (l'appelant a déjà écarté les contacts hors fenêtre). `campagne_scenario` garde la sienne : cf. tests plus haut.
   describe('démarrage au bloc (campagne_bloc)', () => {

@@ -169,6 +169,8 @@ export function copierGraphe(source: WorkflowGraph, codeClientDestination: strin
     for (const c of sort.champs) if (c !== '' && !isSystemFieldKey(c)) cles.add(c);
     if (sort.template) templates.set(`${sort.template.nom}\u0000${sort.template.langue}`, sort.template);
     if ((n.type === 'quick_message' || n.type === 'rcs_message') && estImageDeLEspace(n.data.imageUrl)) imagesSource.push(texte(n.data.imageUrl));
+    // Le PDF d'en-tête choisi dans un bloc « Envoi template » : un fichier de la médiathèque de l'espace source, lui aussi.
+    if (n.type === 'template' && estImageDeLEspace(n.data.documentUrl)) imagesSource.push(texte(n.data.documentUrl));
     return { ...n, data: { ...sort.data, code: undefined } };
   });
   const graphe = mintNodeCodes({ nodes, edges: source.edges }, codeClientDestination);

@@ -84,8 +84,9 @@ export type WorkflowAction =
    */
   | ({ kind: 'googleSheets' } & ReglageSheets)
   /** `sources` = champ choisi dans le bloc pour certaines variables, par-dessus ceux du template. Absent = ceux du
-   *  template seuls. */
-  | { kind: 'sendTemplate'; templateName: string; language: string; buttons: WorkflowButton[]; sources?: Array<{ position: number; source: ParamSource }> }
+   *  template seuls. `documentUrl` = le PDF choisi dans le bloc pour un en-tête Document (une adresse de la
+   *  médiathèque), à la place du fichier d'exemple du template ; absent = le fichier du template. */
+  | { kind: 'sendTemplate'; templateName: string; language: string; buttons: WorkflowButton[]; sources?: Array<{ position: number; source: ParamSource }>; documentUrl?: string }
   /** `mediaUrl` = visuel du bloc, hébergé chez nous (`/m/<code>.<ext>`), le même champ que le bloc RCS.
    *  Absent = message texte.
    *
@@ -903,9 +904,12 @@ export function actionOf(node: WorkflowNode, ctx?: EvalContext): WorkflowAction 
     // La source `variable` est admise ici seulement : elle lit les variables d'un parcours d'événement (lot 4) ; un parcours
     // ordinaire n'en a pas, et la position manque alors, refusée à l'envoi en nommant la variable.
     const sources = brut.flatMap((v) => parseParamHints([v], { accepterVariables: true }) ?? []);
+    // Le PDF d'en-tête choisi dans le bloc : l'envoi ne le lit que pour un template à en-tête Document.
+    const documentUrl = typeof node.data.documentUrl === 'string' ? node.data.documentUrl.trim() : '';
     return {
       kind: 'sendTemplate', templateName, language: String(node.data.language ?? 'fr'), buttons,
       ...(sources.length > 0 ? { sources } : {}),
+      ...(documentUrl !== '' ? { documentUrl } : {}),
     };
   }
   if (node.type === 'flow') {

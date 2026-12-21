@@ -113,6 +113,19 @@ const EXEMPLES: Readonly<Record<Entree, Exemple>> = {
       edges: [arete('t', 'h', 'btn:0'), ...(avec ? [arete('t', 'r', SORTIE_TIMEOUT)] : [])],
     }),
   },
+  pdf_du_template: {
+    motif: 'un template dont le PDF d’en-tête est choisi dans le bloc',
+    graphe: (avec) => ({
+      nodes: [
+        bloc('t', 'template', {
+          templateName: 'proposition', language: 'fr', variables: [], templateButtons: [{ type: 'QUICK_REPLY', text: 'Oui' }],
+          ...(avec ? { documentUrl: 'https://api.messagingme.app/m/abc123.pdf' } : {}),
+        }),
+        bloc('h', 'inbox'),
+      ],
+      edges: [arete('t', 'h', 'btn:0')],
+    }),
+  },
   puis_sans_attendre: {
     motif: 'une sortie de message inconnue',
     graphe: (avec) => ({

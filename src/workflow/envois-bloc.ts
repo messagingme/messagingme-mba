@@ -94,7 +94,8 @@ export interface DepsEnvoisDeBloc {
   prepareCarouselMedia(tenant: string, cards: OutboundCarouselCard[]): Promise<OutboundCarouselCard[]>;
   prepareHeaderMedia(tenant: string, mediaUrl: string): Promise<string | null>;
   /**
-   * Le fichier du bloc « message rapide » (image, vidéo ou PDF) prêt pour l'envoi (`prepareFichier`, `meta/template-media.ts`) :
+   * Le fichier du bloc « message rapide » (image, vidéo ou PDF), ou le PDF d'en-tête choisi dans un bloc « Envoi template »,
+   * prêt pour l'envoi (`prepareFichier`, `meta/template-media.ts`) :
    * une adresse de la médiathèque se lit par (espace, code), sans HTTP. null = non préparé, le bloc refuse.
    */
   prepareFichierDuBloc(tenant: string, url: string): Promise<FichierPrepare | null>;
@@ -208,9 +209,29 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
     if (doc === null) return { refus: `le document de ce contact (champ « ${champ} ») est introuvable ou effacé` };
     return { headerMediaId: doc.mediaId, headerFormat: 'DOCUMENT', headerFilename: doc.nom };
   };
-  const visuelsPourEnvoi = async (tenant: string, waId: string, name: string, language: string, info: TplInfo | null): Promise<{ refus: string } | VisuelsEnvoi> => {
+  /**
+   * L'en-tête DOCUMENT choisi dans le bloc (`documentUrl`, une adresse de la médiathèque) : null quand le bloc n'en a pas
+   * ou que le modèle n'a pas d'en-tête Document (son fichier part, comme avant), sinon ce PDF, ou le refus. Meta ne se
+   * sert du fichier d'exemple que pour valider le modèle : à l'envoi, le document est un paramètre. 🔴 Jamais le fichier
+   * d'exemple à la place d'un PDF choisi qui n'a pas pu être préparé : le client en a choisi un autre.
+   */
+  const enteteDuBloc = async (tenant: string, info: TplInfo | null, documentDuBloc: string | undefined): Promise<{ refus: string } | VisuelsEnvoi | null> => {
+    const url = (documentDuBloc ?? '').trim();
+    if (url === '' || info?.headerFormat !== 'DOCUMENT' || info.carousel) return null;
+    const prepare = await prepareFichierDuBloc(tenant, url);
+    if (prepare === null) return { refus: 'le PDF choisi dans le bloc n’a pas pu être préparé pour l’envoi (introuvable dans la médiathèque, ou illisible)' };
+    if (prepare.type !== 'document') return { refus: 'le fichier choisi dans le bloc n’est pas un PDF : l’en-tête de ce template attend un document' };
+    return { headerMediaId: prepare.mediaId, headerFormat: 'DOCUMENT', headerFilename: nomDuDocument(prepare.nom) };
+  };
+  /**
+   * Ordre de l'en-tête Document : le PDF de la fiche (ou le refus d'un modèle marqué par l'API) prime, parce que le
+   * modèle dit alors que chaque destinataire a le sien ; puis le PDF du bloc ; puis le fichier du modèle.
+   */
+  const visuelsPourEnvoi = async (tenant: string, waId: string, name: string, language: string, info: TplInfo | null, documentDuBloc: string | undefined): Promise<{ refus: string } | VisuelsEnvoi> => {
     const deLaFiche = await enteteDeLaFiche(tenant, waId, name, language, info);
     if (deLaFiche !== null) return deLaFiche;
+    const duBloc = await enteteDuBloc(tenant, info, documentDuBloc);
+    if (duBloc !== null) return duBloc;
     const carousel = info?.carousel ? { cards: await prepareCarouselMedia(tenant, info.carousel.cards) } : undefined;
     const refusCarousel = carousel ? carouselSendBlocker(carousel.cards) : null;
     if (refusCarousel !== null) return { refus: refusCarousel };
@@ -240,7 +261,7 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
   };
 
   return {
-    sendTemplate: async (tenant, waId, name, language, buttons, explicitParams, sources, variables) => {
+    sendTemplate: async (tenant, waId, name, language, buttons, explicitParams, sources, variables, documentDuBloc) => {
       if (dryRun) return; // DRY_RUN : aucun appel Meta
       const client = await clientWhatsApp(tenant, 'workflow sendTemplate', `template « ${name} » non envoyé`);
       if (typeof client === 'string') return client;
@@ -273,7 +294,7 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
         try {
           luCampagne = await templateVarInfo(tenant, name, language);
         } catch { /* best-effort */ }
-        const visuels = await visuelsPourEnvoi(tenant, waId, name, language, luCampagne);
+        const visuels = await visuelsPourEnvoi(tenant, waId, name, language, luCampagne, documentDuBloc);
         if ('refus' in visuels) {
           // eslint-disable-next-line no-console
           console.error(`workflow sendTemplate: « ${name} » non envoyé à ${waId} : ${visuels.refus}`);
@@ -339,7 +360,7 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
       // Payload contrôlé sur chaque bouton quick-reply (`btn:<index>`) : au tap, il sélectionne la branche.
       // Carousel non envoyable (carte sans image, variable de carte) : on ne laisse pas partir un payload que Meta
       // rejettera.
-      const visuels = await visuelsPourEnvoi(tenant, waId, name, language, info);
+      const visuels = await visuelsPourEnvoi(tenant, waId, name, language, info, documentDuBloc);
       if ('refus' in visuels) {
         // eslint-disable-next-line no-console
         console.error(`workflow sendTemplate: « ${name} » non envoyé à ${waId} : ${visuels.refus}`);

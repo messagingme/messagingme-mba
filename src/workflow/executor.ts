@@ -264,6 +264,11 @@ export interface WorkflowExecutorDeps {
     sources?: Array<{ position: number; source: ParamSource }>,
     /** Les variables du parcours d'événement (lot 4), lues par la source `variable` ; jamais par `explicitParams`. */
     variables?: Readonly<Record<string, string>>,
+    /**
+     * Le PDF choisi dans le bloc pour un en-tête Document (`documentUrl` de l'action), à la place du fichier d'exemple du
+     * template. Lu par les deux branches, `explicitParams` compris : une campagne à scénario envoie le même bloc.
+     */
+    documentDuBloc?: string,
   ): Promise<SendRefusal>;
   /**
    * Ce contact a-t-il demandé à ne plus être contacté ?
@@ -1152,7 +1157,7 @@ export class WorkflowExecutor {
               ? await this.deps.sendQuestion(tenantId, waId, await corpsAvecVariables(a.body), a.buttonLabel, a.rows)
               : a.kind === 'sendFlow'
                 ? await this.deps.sendFlow(tenantId, waId, a.flowId, a.body, a.cta)
-                : await this.deps.sendTemplate(tenantId, waId, a.templateName, a.language, a.buttons, firstTemplateParams, a.sources, evenement?.variables);
+                : await this.deps.sendTemplate(tenantId, waId, a.templateName, a.language, a.buttons, firstTemplateParams, a.sources, evenement?.variables, a.documentUrl);
         } catch (err) {
           /**
            * 🔴 Le Crédit WhatsApp à sec APRÈS un effet de cette liste : l'exception laisserait le parcours sur son bloc, et la

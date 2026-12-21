@@ -190,8 +190,13 @@ describe('lot 2 : les références du graphe, et son rebranchement sur les copie
       n('q1', 'quick_message', { imageUrl: 'https://api.messagingme.app/m/01j7zq8h3m4n5p6q7r8s9t0v1w.jpg' }),
       n('r2', 'rcs_message', { imageUrl: 'https://cdn.exemple.fr/image.png' }),
       n('r3', 'rcs_message', { imageUrl: 'https://autre-site.fr/m/photo.jpg' }),
+      // Le PDF d'en-tête choisi dans un bloc Envoi template (plan du 2026-12-21) est un fichier de la médiathèque, lui aussi.
+      n('t4', 'template', { templateName: 'proposition', documentUrl: 'https://api.messagingme.app/m/01j7zq8h3m4n5p6q7r8s9t0v2x.pdf' }),
     ]), DEST);
-    expect(r.imagesSource).toEqual(['https://api.messagingme.app/m/01j7zq8h3m4n5p6q7r8s9t0v1w.jpg']);
+    expect(r.imagesSource).toEqual([
+      'https://api.messagingme.app/m/01j7zq8h3m4n5p6q7r8s9t0v1w.jpg',
+      'https://api.messagingme.app/m/01j7zq8h3m4n5p6q7r8s9t0v2x.pdf',
+    ]);
   });
 
   it('rebrancher pose les copies sur leurs blocs ; un bloc sans copie reste vide et listé ; la copie d’origine ne bouge pas', () => {

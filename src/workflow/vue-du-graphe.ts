@@ -124,6 +124,8 @@ function contenu(n: WorkflowNode): Record<string, unknown> {
         // Un carrousel n'a aucun bouton de premier niveau : ceux de ses cartes, par leur carte, leur type et leur texte,
         // jamais un lien ni un média (relecture de la 7g-6).
         cards: liste(d.templateCards).map(objet).map((c) => ({ card: carteDe(texte(c.handle)), type: ouNull(c.type), text: texte(c.text) })),
+        // Le PDF d'en-tête choisi dans le bloc, à la place du fichier du template ; null = celui du template.
+        document: ouNull(d.documentUrl),
         no_answer_after: sansReponse(n),
       };
     case 'quick_message':

@@ -5455,6 +5455,17 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   `envoyerModeleDansLeFil`) : 🔴 ce chemin reçoit l'adresse d'en-tête dans le CORPS de la requête, un média non préparé y
   retomberait sur le lien du fichier d'exemple (rouge de la relecture du lot B2) ; la carte ne propose pas le modèle, et l'action transaction rend `valeur_invalide`
   quand la fiche n'aura pas de document.
+- **L'en-tête DOCUMENT choisi dans le bloc** (plan `docs/superpowers/plans/2026-12-21-pdf-du-bloc-template.md`) : le bloc
+  « Envoi template » porte `documentUrl`, une adresse de la médiathèque (« Document envoyé » dans son panneau), que
+  `actionOf` met dans l'action et que l'exécuteur passe au 9e argument de `sendTemplate`. Dans `visuelsPourEnvoi`
+  (`src/workflow/envois-bloc.ts`, les deux branches, campagne à scénario comprise), l'ordre est : la position 0 du
+  modèle d'abord (`enteteDeLaFiche` : le PDF de la fiche, ou le refus de la marque de l'API), puis le PDF du bloc
+  (`enteteDuBloc`, par `prepareFichierDuBloc`, le chemin du fichier d'un message rapide), puis le fichier du modèle. Un
+  modèle sans en-tête Document l'ignore. 🔴 Un PDF du bloc non préparé, ou qui n'est pas un PDF, fait refuser le bloc
+  en le nommant, jamais le fichier d'exemple à sa place. La recette ne le dit pas : `decompilerGraphe` rend
+  `scenario_not_describable` (`RESTE_A_L_EDITEUR`, `pdf_du_template`), sans quoi `update_scenario` l'effacerait ; la vue
+  de `get_scenario` le montre (`document`). La suppression d'un fichier de la médiathèque le voit déjà (recherche de son
+  adresse dans tout le graphe), la duplication d'espace le compte dans `imagesSource`.
 - **Un parcours qui écrit un champ HubSpot du CONTACT le remonte** (cadrage
   `~/mm-hubspot/docs/2026-11-06-remontee-champs-cadrage.md`) : les écritures de fiche de l'exécuteur (`setField`,
   `clearField`) sont enveloppées dans le câblage par `avecRemonteeHubspot` (`src/hubspot-workflow/remontee.ts`,
