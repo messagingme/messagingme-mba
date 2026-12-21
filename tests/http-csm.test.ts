@@ -86,6 +86,78 @@ describe('la séance de l’admin connecté', () => {
   });
 });
 
+describe('l’historique et la réouverture (plan 2026-12-21-csm-historique)', () => {
+  const ecrire = async (server: ReturnType<typeof app>['server'], id: string, texte: string, tok = adminTok) => {
+    const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/message`, ...h(tok), payload: { texte } });
+    expect(r.statusCode).toBe(200);
+  };
+  const fermer = async (server: ReturnType<typeof app>['server'], id: string, tok = adminTok) => {
+    const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/fermer`, ...h(tok), payload: {} });
+    expect(r.statusCode).toBe(204);
+  };
+  const liste = (server: ReturnType<typeof app>['server'], q = '', tok = adminTok) =>
+    server.inject({ method: 'GET', url: `/tenants/${T}/csm/seances${q === '' ? '' : `?q=${encodeURIComponent(q)}`}`, ...h(tok) });
+
+  it('🔴 la liste ne porte que les séances de l’admin connecté', async () => {
+    const { server } = app();
+    const premiere = await ouvrirParLaRoute(server);
+    await ecrire(server, premiere, 'Ouvrez les Paramètres');
+    await fermer(server, premiere);
+    const seconde = await ouvrirParLaRoute(server);
+    await ecrire(server, seconde, 'Un agent hors horaires');
+    const sienne = await ouvrirParLaRoute(server, autreAdminTok);
+    await ecrire(server, sienne, 'La séance de l’autre admin', autreAdminTok);
+
+    const r = await liste(server);
+    expect(r.statusCode).toBe(200);
+    const seances = (r.json() as { seances: Array<{ id: string; ouverte: boolean; titre: string }> }).seances;
+    expect(seances.map((s) => s.id)).toEqual([seconde, premiere]);
+    expect(seances[0]).toMatchObject({ ouverte: true, titre: 'Un agent hors horaires' });
+    const agent = await liste(server, '', agentTok);
+    expect(agent.statusCode).toBeGreaterThanOrEqual(401);
+    expect(agent.statusCode).toBeLessThan(500);
+    const ailleurs = await liste(server, '', autreEspaceTok);
+    expect(ailleurs.statusCode).toBeGreaterThanOrEqual(401);
+    expect(ailleurs.statusCode).toBeLessThan(500);
+    await server.close();
+  });
+
+  it('la recherche filtre et rend l’extrait ; une recherche de plus de 200 caractères est refusée', async () => {
+    const { server } = app();
+    const premiere = await ouvrirParLaRoute(server);
+    await ecrire(server, premiere, 'Ouvrez les Paramètres');
+    await fermer(server, premiere);
+    const seconde = await ouvrirParLaRoute(server);
+    await ecrire(server, seconde, 'Un agent hors horaires');
+    const r = await liste(server, 'parametres');
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ seances: [expect.objectContaining({ id: premiere, extrait: { avant: 'Ouvrez les ', trouve: 'Paramètres', apres: '' } })] });
+    expect((await liste(server, 'x'.repeat(201))).statusCode).toBe(400);
+    await server.close();
+  });
+
+  it('🔴 rouvrir rend la séance ouverte, et la précédente passe fermée ; celle d’un autre admin, ou un id illisible : 404', async () => {
+    const { m, server } = app();
+    const premiere = await ouvrirParLaRoute(server);
+    await ecrire(server, premiere, 'Bonjour');
+    await fermer(server, premiere);
+    const seconde = await ouvrirParLaRoute(server);
+    const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${premiere}/rouvrir`, ...h(adminTok), payload: {} });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ seance: { id: premiere, ouverte: true, fil: [{ role: 'client', texte: 'Bonjour' }] } });
+    expect((await m.seances.lire(T, U, seconde))!.ouverte).toBe(false);
+    expect(await ouvrirParLaRoute(server)).toBe(premiere);
+
+    for (const [tok, id] of [[autreAdminTok, premiere], [adminTok, 'pas-un-uuid']] as const) {
+      const refus = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/rouvrir`, ...h(tok), payload: {} });
+      expect(refus.statusCode).toBe(404);
+      expect(refus.json()).toMatchObject({ code: 'introuvable' });
+    }
+    expect((await m.seances.lire(T, U, premiere))!.ouverte).toBe(true);
+    await server.close();
+  });
+});
+
 describe('les corps refusés', () => {
   it('un message vide, trop long ou avec une clé inconnue ; un accord incomplet', async () => {
     const { server } = app();

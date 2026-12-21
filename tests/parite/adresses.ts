@@ -502,6 +502,10 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Le clic sur un bouton que le CSM a préparé, transmis à la séance (parité des deux CSM, lot 6) : Claude Code relit
   // lui-même le bouton (`get_go_live`) quand la personne lui dit avoir cliqué.
   'POST /csm/seance/:id/oui': CSM_DE_LA_CONSOLE,
+  // L'historique des séances et la réouverture de l'une d'elles (plan 2026-12-21-csm-historique) : Claude Code garde
+  // lui-même l'historique de ses conversations.
+  'GET /csm/seances': CSM_DE_LA_CONSOLE,
+  'POST /csm/seance/:id/rouvrir': CSM_DE_LA_CONSOLE,
 
   // L'assistant de construction de l'agent IA (agentSetup)
   'GET /agents/:agentId/setup': ASSISTANT,

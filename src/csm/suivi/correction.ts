@@ -7,7 +7,7 @@ import { ECRANS } from '../../mcp/ecran';
 import type { AppelantCsm, ExecuteurOutilsCsm } from '../console/executeur';
 import { accordAttendu, TEXTE_CLIENT_MAX, type EntreeFil } from '../console/fil';
 import { DEBUT_REFUS_DU_SUIVI, ecrireMessage, TEXTE_ARRET, unPas, type DepsPasCsm, type PolitiqueCsm } from '../console/pas';
-import type { ChangementSeance, SeanceCsm, SeanceCsmStore } from '../console/seance-store.pg';
+import type { ChangementSeance, LigneHistorique, SeanceCsm, SeanceCsmStore } from '../console/seance-store.pg';
 import type { Jalon } from './controle';
 
 /**
@@ -256,6 +256,15 @@ export class SeanceDuSuivi implements SeanceCsmStore {
     if (s === null || !s.ouverte) return false;
     s.ouverte = false;
     return true;
+  }
+
+  /** Une séance de suivi n'a pas d'historique : elle ne vit que le temps de la correction, et personne ne la rouvre. */
+  async historique(): Promise<LigneHistorique[]> {
+    return [];
+  }
+
+  async rouvrir(): Promise<SeanceCsm | null> {
+    return null;
   }
 
   async purgerInactives(): Promise<number> {

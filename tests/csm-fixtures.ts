@@ -6,7 +6,7 @@ import { unPas, type DepsPasCsm, type IssueCsm } from '../src/csm/console/pas';
 import { ESSAI_DANS_LA_CONSOLE } from '../src/csm/console/cibles';
 import { OUTILS } from '../src/mcp/outils';
 import { ARGS_DE_SEANCE, outilsDuCsmConsole } from '../src/csm/console/outils';
-import type { ChangementSeance, EnveloppeCsmStore, SeanceCsm, SeanceCsmStore } from '../src/csm/console/seance-store.pg';
+import type { ChangementSeance, EnveloppeCsmStore, LigneHistorique, SeanceCsm, SeanceCsmStore } from '../src/csm/console/seance-store.pg';
 
 /**
  * Les doubles du CSM de la console (lot 4, livraison 4.2), partagés par les tests du pas et des routes : un magasin en
@@ -23,15 +23,18 @@ export const SYSTEME_CREE = '6b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e';
 export const APPEL_QUI_ECRIT = '7c8d9e0f-1a2b-4c3d-9e4f-5a6b7c8d9e0f';
 
 export class FauxSeances implements SeanceCsmStore {
-  readonly lignes = new Map<string, SeanceCsm & { jeton: string | null }>();
+  readonly lignes = new Map<string, SeanceCsm & { jeton: string | null; majLe: Date }>();
   constructor(private readonly maintenant: () => Date) {}
+  /** L'horloge du faux est figée : chaque écriture avance d'une milliseconde, pour que « la plus récente » se décide. */
+  private tic = 0;
+  private maj(): Date { this.tic += 1; return new Date(this.maintenant().getTime() + this.tic); }
   private copie(s: SeanceCsm): SeanceCsm {
     return { ...structuredClone({ ...s, bailJusqua: null }), bailJusqua: s.bailJusqua };
   }
   async ouvrirOuReprendre(t: string, u: string): Promise<SeanceCsm> {
     const ouverte = [...this.lignes.values()].find((s) => s.tenantId === t && s.userId === u && s.ouverte);
     if (ouverte) return this.copie(ouverte);
-    const s = { id: randomUUID(), tenantId: t, userId: u, ouverte: true, fil: [], fiche: null, pasDepuisMessage: 0, bailJusqua: null, jeton: null };
+    const s = { id: randomUUID(), tenantId: t, userId: u, ouverte: true, fil: [], fiche: null, pasDepuisMessage: 0, bailJusqua: null, jeton: null, majLe: this.maj() };
     this.lignes.set(s.id, s);
     return this.copie(s);
   }
@@ -60,6 +63,7 @@ export class FauxSeances implements SeanceCsmStore {
     if (c.fiche !== undefined) s.fiche = structuredClone(c.fiche);
     if (c.pasDepuisMessage !== undefined) s.pasDepuisMessage = c.pasDepuisMessage;
     s.bailJusqua = new Date(this.maintenant().getTime() + secondes * 1000);
+    s.majLe = this.maj();
     return true;
   }
   async rendreBail(t: string, id: string, jeton: string): Promise<void> {
@@ -70,7 +74,31 @@ export class FauxSeances implements SeanceCsmStore {
     const s = this.lignes.get(id);
     if (!s || s.tenantId !== t || s.userId !== u || !s.ouverte) return false;
     s.ouverte = false;
+    s.majLe = this.maj();
     return true;
+  }
+  async historique(t: string, u: string, limite: number, avecTextes: boolean): Promise<LigneHistorique[]> {
+    return [...this.lignes.values()]
+      .filter((s) => s.tenantId === t && s.userId === u && s.fil.some((e) => e.role === 'client'))
+      .sort((a, b) => b.majLe.getTime() - a.majLe.getTime())
+      .slice(0, limite)
+      .map((s) => ({
+        id: s.id, ouverte: s.ouverte, majLe: s.majLe,
+        premier: s.fil.find((e) => e.role === 'client')?.texte ?? '',
+        textes: avecTextes
+          ? s.fil.flatMap((e) => ((e.role === 'client' || e.role === 'csm') && e.texte ? [{ id: e.id, role: e.role, texte: e.texte }] : []))
+          : [],
+      }));
+  }
+  async rouvrir(t: string, u: string, id: string): Promise<SeanceCsm | null> {
+    const cible = this.lignes.get(id);
+    if (!cible || cible.tenantId !== t || cible.userId !== u) return null;
+    for (const s of this.lignes.values()) {
+      if (s.tenantId === t && s.userId === u && s.ouverte && s.id !== id) { s.ouverte = false; s.majLe = this.maj(); }
+    }
+    cible.ouverte = true;
+    cible.majLe = this.maj();
+    return this.copie(cible);
   }
   async purgerInactives(): Promise<number> { return 0; }
 }

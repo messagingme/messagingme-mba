@@ -17,6 +17,25 @@ identifié avant toute écriture, et le test « données oui sans intégration �
 - **La création attend la lecture de la boutique** (jeton puis GraphQL, 10 s chacun au pire) : à mesurer.
 - **Aucun test HTTP propre au module `agent-simple`** (formes de réponse) : l'isolation est tenue par
   `tests/scope-tenant.test.ts`, le câblage de `depsAgentSimple` par le typecheck seul.
+## 🟡 L'historique des séances du CSM : ce que la relecture a laissé (2026-12-21, son rouge corrigé dans le lot)
+
+Plan `docs/superpowers/plans/2026-12-21-csm-historique.md`. Corrigés dans le lot : le rouge (une recherche sur un
+historique plein gelait la copie de l'API : bornes SQL et tri préalable), le « + » qui bouclait sur un 404, l'échec de
+réouverture invisible, la réouverture enregistrée avant de lire le fil, le libellé d'un 503.
+
+- **Une séance rouverte relance les appels qu'elle avait en attente** (`PanneauCsm.tsx`, `avancer` si `suite_due`) :
+  fermée en plein travail par le « + », puis rouverte des jours plus tard, elle exécute des écritures décidées dans un
+  autre état de l'espace, sans nouveau message, et paie un tour de modèle. Piste : annuler les appels pas encore partis
+  à la réouverture (`annulerLesAppelsEnAttente`, comme un message), sous le bail. À décider : ne plus reprendre la
+  boucle à la réouverture contredit « comme au montage » de la conception.
+- **Une réponse de réouverture en retard** peut remettre à l'écran une autre séance que l'ouverte : une boucle de
+  l'ancienne séance qui démarre pendant la requête (essai, oui ou étape transmis), ou un double clic sur deux séances.
+  Piste : figer la liste pendant la réouverture, et ignorer un `recevoir` d'une autre séance que la courante.
+- **`rouvrir` contre `ouvrirOuReprendre`** : le verrou consultatif ne sérialise que les réouvertures ; un autre onglet
+  qui crée une séance quand aucune n'est ouverte peut faire échouer `rouvrir` en 23505 (fenêtre étroite, une 500).
+- **La date de la liste n'est pas celle du dernier échange** : rouvrir pose `maj_le` sur la rouverte et sur la quittée,
+  donc relire une vieille séance la date d'aujourd'hui, et basculer entre deux séances prolonge leur conservation.
+  Piste : afficher le `le` du dernier message visible, et ne poser `maj_le` qu'à une écriture.
 
 ## 🟡 La fenêtre de Meta restée sans issue : ce que la relecture a laissé (2026-12-21, aucun rouge)
 

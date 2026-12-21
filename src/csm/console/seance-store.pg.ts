@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
+import { z } from 'zod';
 import { filSchema, type EntreeFil } from './fil';
 
 /**
@@ -23,6 +24,35 @@ export interface SeanceCsm {
   bailJusqua: Date | null;
 }
 
+/** Un texte que le panneau affiche : un message de la personne, ou la réponse du CSM (jamais un résultat d'outil). */
+export interface TexteVisible {
+  id: string;
+  role: 'client' | 'csm';
+  texte: string;
+}
+
+/** Une séance de l'historique, réduite à ce que la liste et la recherche lisent. */
+export interface LigneHistorique {
+  id: string;
+  ouverte: boolean;
+  majLe: Date;
+  /** Le premier message de la personne, coupé : le titre de la séance. */
+  premier: string;
+  /** Ses derniers textes visibles, chacun coupé ; vide quand on ne cherche pas. */
+  textes: TexteVisible[];
+}
+
+/**
+ * 🔴 LES BORNES DE L'HISTORIQUE (relecture du lot) : sans elles, un admin qui remplit ses 50 séances de messages de 4 000
+ * caractères faisait décoder et parcourir 120 millions de caractères à chaque recherche, la copie de l'API gelée pour
+ * tous les espaces. La recherche lit les derniers textes de chaque séance, chacun coupé.
+ */
+export const TEXTES_PAR_SEANCE = 100;
+export const TEXTE_HISTORIQUE_MAX = 1000;
+const PREMIER_MAX = 300;
+
+const textesSchema = z.array(z.object({ id: z.string(), role: z.enum(['client', 'csm']), texte: z.string() }));
+
 /** Ce qu'une écriture sous bail change : le fil toujours, la fiche et le compte des pas quand ils sont donnés. */
 export interface ChangementSeance {
   fil: EntreeFil[];
@@ -40,6 +70,13 @@ export interface SeanceCsmStore {
   ecrire(tenantId: string, id: string, jeton: string, changement: ChangementSeance, secondes: number): Promise<boolean>;
   rendreBail(tenantId: string, id: string, jeton: string): Promise<void>;
   fermer(tenantId: string, userId: string, id: string): Promise<boolean>;
+  /**
+   * L'historique de cette personne dans cet espace : ses séances qui portent au moins un message d'elle, les plus récentes
+   * d'abord, avec leurs seuls textes visibles (jamais le fil entier, jamais un résultat d'outil).
+   */
+  historique(tenantId: string, userId: string, limite: number, avecTextes: boolean): Promise<LigneHistorique[]>;
+  /** Ferme la séance ouverte de la personne (si c'en est une autre) et rouvre celle-ci ; `null` : pas à elle, ou absente. */
+  rouvrir(tenantId: string, userId: string, id: string): Promise<SeanceCsm | null>;
   /** Efface les séances sans activité depuis `jours` jours ; rend leur nombre. */
   purgerInactives(jours: number): Promise<number>;
 }
@@ -138,6 +175,75 @@ export class PgSeanceCsmStore implements SeanceCsmStore {
       [id, tenantId, userId],
     );
     return (r.rowCount ?? 0) > 0;
+  }
+
+  async historique(tenantId: string, userId: string, limite: number, avecTextes: boolean): Promise<LigneHistorique[]> {
+    const r = await this.pool.query<{ id: string; ouverte: boolean; maj_le: Date; premier: string | null; textes: unknown }>(
+      `select s.id, s.ouverte, s.maj_le,
+              (select left(e->>'texte', $5) from jsonb_array_elements(s.fil) with ordinality as x(e, n)
+                where e->>'role' = 'client' order by n limit 1) as premier,
+              case when $4::boolean then coalesce((
+                select jsonb_agg(jsonb_build_object('id', d.id, 'role', d.role, 'texte', d.texte) order by d.n)
+                  from (select e->>'id' as id, e->>'role' as role, left(e->>'texte', $6) as texte, n
+                          from jsonb_array_elements(s.fil) with ordinality as x(e, n)
+                         where e->>'role' in ('client', 'csm') and coalesce(e->>'texte', '') <> ''
+                         order by n desc
+                         limit $7) d), '[]'::jsonb)
+              else '[]'::jsonb end as textes
+         from csm_seances s
+        where s.tenant_id = $1 and s.user_id = $2
+          and exists (select 1 from jsonb_array_elements(s.fil) e where e->>'role' = 'client')
+        order by s.maj_le desc
+        limit $3`,
+      [tenantId, userId, Math.max(1, Math.floor(limite)), avecTextes, PREMIER_MAX, TEXTE_HISTORIQUE_MAX, TEXTES_PAR_SEANCE],
+    );
+    return r.rows.map((l) => {
+      const textes = textesSchema.safeParse(l.textes);
+      // Comme `seanceDe` : une ligne illisible est une panne, pas une séance vide.
+      if (!textes.success) throw new Error(`séance du CSM illisible (${l.id}) : ${textes.error.issues[0]?.message ?? 'textes invalides'}`);
+      return { id: l.id, ouverte: l.ouverte, majLe: l.maj_le, premier: l.premier ?? '', textes: textes.data };
+    });
+  }
+
+  async rouvrir(tenantId: string, userId: string, id: string): Promise<SeanceCsm | null> {
+    // 🔴 L'index partiel unique (une séance ouverte par personne) impose l'ordre : fermer, puis ouvrir. Deux rouvertures
+    // simultanées (un double clic sur deux séances) le heurteraient chacune après avoir fermé ce qu'elle voyait ouvert :
+    // le verrou de la personne les sérialise, et toute requête passe par le client qui le tient.
+    // Le bail n'est pas touché : une séance fermée en plein pas garde le sien jusqu'à son échéance, et deux pas ne
+    // tournent jamais ensemble sur elle.
+    const client = await this.pool.connect();
+    try {
+      await client.query('begin');
+      await client.query(`select pg_advisory_xact_lock(hashtext('csm-seance:' || $1::text || ':' || $2::text))`, [tenantId, userId]);
+      const cible = await client.query(`select id from csm_seances where id = $1 and tenant_id = $2 and user_id = $3 for update`, [id, tenantId, userId]);
+      if ((cible.rowCount ?? 0) === 0) {
+        await client.query('rollback');
+        return null;
+      }
+      await client.query(
+        `update csm_seances set ouverte = false, maj_le = now() where tenant_id = $1 and user_id = $2 and ouverte and id <> $3`,
+        [tenantId, userId, id],
+      );
+      const r = await client.query<LigneSeance>(
+        `update csm_seances set ouverte = true, maj_le = now() where id = $1 and tenant_id = $2 and user_id = $3 returning ${COLONNES}`,
+        [id, tenantId, userId],
+      );
+      const ligne = r.rows[0];
+      if (!ligne) {
+        await client.query('rollback');
+        return null;
+      }
+      // Le fil se lit AVANT de valider (relecture du lot) : une séance qu'une image ne sait pas lire ne devient jamais
+      // l'ouverte, sinon chaque ouverture du panneau répondrait 500.
+      const seance = seanceDe(ligne);
+      await client.query('commit');
+      return seance;
+    } catch (err) {
+      await client.query('rollback').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   async purgerInactives(jours: number): Promise<number> {

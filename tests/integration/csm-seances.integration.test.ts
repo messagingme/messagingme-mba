@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
-import { PgEnveloppeCsmStore, PgSeanceCsmStore } from '../../src/csm/console/seance-store.pg';
+import { PgEnveloppeCsmStore, PgSeanceCsmStore, TEXTE_HISTORIQUE_MAX, TEXTES_PAR_SEANCE } from '../../src/csm/console/seance-store.pg';
 
 /**
  * LA SÉANCE DU CSM DE LA CONSOLE ET SON ENVELOPPE, CONTRE UNE VRAIE BASE (lot 4, livraison 4.2 ; migration 0356).
@@ -122,6 +122,104 @@ describe.skipIf(!url)('la séance du CSM de la console, en base', () => {
     expect(await seancesA.purgerInactives(30)).toBeGreaterThanOrEqual(1);
     expect(await seancesA.lire(t, u, vieille.id)).toBeNull();
     expect(await seancesA.lire(t, u2, recente.id)).not.toBeNull();
+  });
+
+  // L'historique et la réouverture (plan 2026-12-21-csm-historique).
+  const client = (id: string, texte: string) => ({ id, role: 'client', texte, ecran: null, le: LE });
+  const csm = (id: string, texte: string | null) => ({ id, role: 'csm', texte, appels: [], le: LE });
+  const outil = (id: string) => ({
+    id, role: 'outil', appel_id: `a-${id}`, outil: 'get_contact', etat: 'fait', resultat: 'Jeanne Martin, 06 12 34 56 78',
+    ecran: null, erreur: false, emmener: null, le: LE,
+  });
+  const poserFil = async (id: string, fil: unknown[], ilYA: string) => {
+    await poolA.query(`update csm_seances set fil = $2::jsonb, maj_le = now() - $3::interval where id = $1`, [id, JSON.stringify(fil), ilYA]);
+  };
+
+  it('historique : les séances de la personne qui ont un message d’elle, les plus récentes d’abord, sans résultat d’outil', async () => {
+    const { t, u, u2 } = await espace('itest-csm-historique');
+    const vide = await seancesA.ouvrirOuReprendre(t, u);
+    await seancesA.fermer(t, u, vide.id);
+    const ancienne = await seancesA.ouvrirOuReprendre(t, u);
+    // Fermer d'abord : `fermer` remet `maj_le` à maintenant.
+    await seancesA.fermer(t, u, ancienne.id);
+    await poserFil(ancienne.id, [client('c1', 'Je veux relancer les paniers'), csm('m1', 'Voici les **Paramètres**'), outil('o1'), csm('m2', null)], '2 days');
+    const recente = await seancesA.ouvrirOuReprendre(t, u);
+    await poserFil(recente.id, [client('c2', 'Un agent hors horaires')], '1 hour');
+    // Une séance sans message de la personne (que des résultats) n'entre pas non plus.
+    await poserFil(vide.id, [csm('m3', 'Bonjour')], '1 minute');
+
+    const lignes = await seancesA.historique(t, u, 50, true);
+    expect(lignes.map((l) => l.id)).toEqual([recente.id, ancienne.id]);
+    expect(lignes[1]!.premier).toBe('Je veux relancer les paniers');
+    expect(lignes[0]!.ouverte).toBe(true);
+    expect(lignes[1]!.ouverte).toBe(false);
+    expect(lignes[1]!.majLe).toBeInstanceOf(Date);
+    expect(lignes[1]!.textes).toEqual([
+      { id: 'c1', role: 'client', texte: 'Je veux relancer les paniers' },
+      { id: 'm1', role: 'csm', texte: 'Voici les **Paramètres**' },
+    ]);
+    expect(await seancesA.historique(t, u, 1, true)).toHaveLength(1);
+    // Sans recherche, les textes ne voyagent pas : le titre suffit.
+    expect((await seancesA.historique(t, u, 50, false)).map((l) => l.textes)).toEqual([[], []]);
+    // L'autre admin, et la même personne dans un autre espace, ne voient rien.
+    expect(await seancesA.historique(t, u2, 50, true)).toEqual([]);
+    const autre = await espace('itest-csm-historique-autre');
+    expect(await seancesA.historique(autre.t, u, 50, true)).toEqual([]);
+  });
+
+  it('🔴 historique borné : les derniers textes de chaque séance, chacun coupé ; le titre reste le premier message', async () => {
+    const { t, u } = await espace('itest-csm-historique-borne');
+    const s = await seancesA.ouvrirOuReprendre(t, u);
+    const long = 'x'.repeat(TEXTE_HISTORIQUE_MAX + 500);
+    const fil = Array.from({ length: TEXTES_PAR_SEANCE + 20 }, (_, i) => client(`c${i}`, i === 0 ? `Premier ${long}` : long));
+    await poserFil(s.id, fil, '1 minute');
+    const [l] = await seancesA.historique(t, u, 50, true);
+    expect(l!.textes).toHaveLength(TEXTES_PAR_SEANCE);
+    expect(l!.textes[0]!.id).toBe('c20');
+    expect(l!.textes.at(-1)!.id).toBe(`c${TEXTES_PAR_SEANCE + 19}`);
+    expect(Math.max(...l!.textes.map((x) => x.texte.length))).toBe(TEXTE_HISTORIQUE_MAX);
+    expect(l!.premier.startsWith('Premier x')).toBe(true);
+    expect(l!.premier.length).toBeLessThanOrEqual(300);
+  });
+
+  it('🔴 rouvrir ferme l’ouverte et rouvre la cible ; deux rouvertures simultanées laissent une seule séance ouverte', async () => {
+    const { t, u, u2 } = await espace('itest-csm-rouvrir');
+    const a = await seancesA.ouvrirOuReprendre(t, u);
+    await seancesA.fermer(t, u, a.id);
+    const b = await seancesA.ouvrirOuReprendre(t, u);
+    await seancesA.fermer(t, u, b.id);
+    const c = await seancesA.ouvrirOuReprendre(t, u);
+    await poolA.query(`update csm_seances set maj_le = now() - interval '10 days' where id = $1`, [a.id]);
+    const avant = Date.now();
+
+    const rouverte = await seancesA.rouvrir(t, u, a.id);
+    expect(rouverte?.id).toBe(a.id);
+    expect(rouverte?.ouverte).toBe(true);
+    expect((await seancesA.lire(t, u, c.id))!.ouverte).toBe(false);
+    const maj = await poolA.query<{ maj_le: Date }>(`select maj_le from csm_seances where id = $1`, [a.id]);
+    expect(maj.rows[0]!.maj_le.getTime()).toBeGreaterThan(avant - 5_000);
+    // Rouvrir celle qui est déjà ouverte la rend telle quelle.
+    expect((await seancesA.rouvrir(t, u, a.id))?.ouverte).toBe(true);
+
+    // Un double clic sur deux séances : aucune erreur, une seule ouverte à la fin.
+    await Promise.all([seancesA.rouvrir(t, u, b.id), seancesB.rouvrir(t, u, c.id)]);
+    const ouvertes = await poolA.query<{ n: string }>(`select count(*) as n from csm_seances where tenant_id = $1 and user_id = $2 and ouverte`, [t, u]);
+    expect(Number(ouvertes.rows[0]!.n)).toBe(1);
+
+    // La séance d'un autre admin, ou d'un autre espace, ne se rouvre pas et ne ferme rien.
+    const ouverteAvant = (await seancesA.ouvrirOuReprendre(t, u)).id;
+    expect(await seancesA.rouvrir(t, u2, a.id)).toBeNull();
+    const autre = await espace('itest-csm-rouvrir-autre');
+    expect(await seancesA.rouvrir(autre.t, u, a.id)).toBeNull();
+    expect((await seancesA.lire(t, u, ouverteAvant))!.ouverte).toBe(true);
+
+    // Un fil illisible (une image d'avant un rôle neuf) : rien n'est enregistré, l'ouverte le reste.
+    const fermee = [a, b, c].find((x) => x.id !== ouverteAvant)!;
+    await poolA.query(`update csm_seances set fil = '[{"id":"x","role":"inconnu"}]'::jsonb where id = $1`, [fermee.id]);
+    await expect(seancesA.rouvrir(t, u, fermee.id)).rejects.toThrow(/illisible/);
+    expect((await seancesA.lire(t, u, ouverteAvant))!.ouverte).toBe(true);
+    const relue = await poolA.query<{ ouverte: boolean }>(`select ouverte from csm_seances where id = $1`, [fermee.id]);
+    expect(relue.rows[0]!.ouverte).toBe(false);
   });
 
   it('🔴 vingt réservations simultanées à un micro-euro du plafond : une seule passe ; un plafond nul ne réserve rien', async () => {

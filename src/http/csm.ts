@@ -5,6 +5,7 @@ import { TEXTE_CLIENT_MAX, type EssaiConsole, type EtapeTunnel } from '../csm/co
 import {
   accorder, ecrireEssai, ecrireMessage, ecrireOui, ecrireTunnel, unPas, vueDeLaSeance, type DepsPasCsm, type IssueCsm,
 } from '../csm/console/pas';
+import { elementsHistorique, HISTORIQUE_MAX } from '../csm/console/historique';
 import { estNomDeSecret, VALEUR_MASQUEE } from '../mcp/outils-appels';
 import { ECRAN_MAX, ETAPES_DU_TUNNEL, ZONES_DU_TUNNEL } from '../../web/lib/partage/tunnel-csm';
 import { REFUS_DU_OUI } from '../../web/lib/partage/cibles-console';
@@ -27,6 +28,8 @@ const corpsOuvrir = z.strictObject({ ecran: ecranSchema.optional() }).optional()
 const corpsMessage = z.strictObject({ texte: z.string().trim().min(1).max(TEXTE_CLIENT_MAX), ecran: ecranSchema.optional() });
 const corpsPas = z.strictObject({ ecran: ecranSchema.optional() }).optional();
 const corpsAccord = z.strictObject({ appel_id: z.string().min(1).max(200), accorde: z.boolean() });
+/** La recherche dans l'historique (plan 2026-12-21-csm-historique) : absente ou vide, toute la liste. */
+const requeteHistorique = z.object({ q: z.string().trim().max(200).optional() });
 /**
  * L'essai d'un appel fait dans la console (4.4 f) : ce que le panneau en transmet, jamais les en-têtes ni le corps envoyés.
  * Les bornes suivent ce que la route d'essai rend (un aperçu de 20 000 caractères, 200 chemins) ; le texte que le modèle lit
@@ -164,6 +167,20 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     return reply.send({ seance: await vueDeLaSeance(deps, s) });
   });
 
+  // L'historique de la personne connectée (plan 2026-12-21-csm-historique) : ses séances seulement, jamais celles d'un
+  // autre admin, la recherche faite sur le texte affiché (`elementsHistorique`).
+  app.get('/tenants/:tenantId/csm/seances', opts, async (req, reply) => {
+    const tenantId = espaceVerifie(req);
+    const userId = req.auth?.userId;
+    if (!userId) return reply.code(401).send({ error: 'authentification requise' });
+    const requete = requeteHistorique.safeParse(req.query ?? {});
+    if (!requete.success) return reply.code(400).send({ error: 'une recherche de 200 caractères au plus est attendue' });
+    const q = requete.data.q ?? '';
+    // Sans recherche, les textes ne voyagent pas : le titre suffit à la liste.
+    const lignes = await deps.seances.historique(tenantId, userId, HISTORIQUE_MAX, q !== '');
+    return reply.send({ seances: elementsHistorique(lignes, q) });
+  });
+
   app.get('/tenants/:tenantId/csm/seance/:id', opts, async (req, reply) => {
     const q = qui(req);
     if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
@@ -229,6 +246,15 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     if (!corps.success) return reply.code(400).send({ error: 'appel_id et accorde attendus' });
     const r = await accorder(deps, q, corps.data.appel_id, corps.data.accorde);
     return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
+  });
+
+  // Rouvrir une séance de l'historique : celle qui était ouverte passe dans l'historique (une seule ouverte par personne).
+  app.post('/tenants/:tenantId/csm/seance/:id/rouvrir', opts, async (req, reply) => {
+    const q = qui(req);
+    if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
+    const s = await deps.seances.rouvrir(q.tenantId, q.userId, q.seanceId);
+    if (s === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
+    return reply.send({ seance: await vueDeLaSeance(deps, s) });
   });
 
   app.post('/tenants/:tenantId/csm/seance/:id/fermer', opts, async (req, reply) => {

@@ -8559,6 +8559,19 @@ admin, fonction `assistants`), migration 0356. Une séance par admin et par espa
 unique sur les séances ouvertes), lue par l'espace ET la personne à chaque requête. Plan :
 `docs/superpowers/plans/2026-12-09-csm-lot4-agent-dans-la-console.md`.
 
+- **L'historique** (`GET …/csm/seances?q=` et `POST …/csm/seance/:id/rouvrir`, plan
+  `docs/superpowers/plans/2026-12-21-csm-historique.md`) : les séances de la personne qui portent un message d'elle, les
+  `HISTORIQUE_MAX` plus récentes (la rétention, 30 jours sans activité, borne le reste), réduites en SQL à leur premier
+  message (le titre) et, quand on cherche seulement, à leurs `TEXTES_PAR_SEANCE` derniers textes visibles coupés à
+  `TEXTE_HISTORIQUE_MAX` (les messages de la personne et les réponses du CSM, jamais un résultat d'outil). 🔴 Ces bornes
+  et le tri préalable sur le texte entier (seul le message trouvé paie la table caractère par caractère) empêchent un
+  historique plein de geler la copie de l'API à chaque recherche. La recherche se fait sur le
+  texte tel que le panneau l'affiche, sans accent ni casse (`elementsHistorique`, `src/csm/console/historique.ts`),
+  l'extrait pris dans le message le plus récent qui porte le mot. 🔴 Rouvrir ferme la séance ouverte puis rouvre la
+  cible, dans une transaction sous un verrou consultatif de la personne : l'index partiel unique impose cet ordre, et
+  deux rouvertures simultanées le heurteraient sans le verrou. Le bail n'est pas touché, et rouvrir pose `maj_le` (la
+  rétention repart). La séance de suivi (`SeanceDuSuivi`, en mémoire) n'a pas d'historique.
+
 - **La consigne** est celle de la compétence `accompagner` en variante `console` (`consigneDeLaConsole`,
   `src/csm/consigne.ts`) ; la recette d'un besoin et la famille d'un outil se lisent à la demande. **Les outils MCP** :
   le modèle ne reçoit que son socle (`SOCLE_CSM`, `src/csm/console/outils.ts` : l'état et l'offre, les listes des
