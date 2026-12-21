@@ -88,6 +88,8 @@ export const NOMS_ICONES = [
   'boutique',
   'montrer',
   'designer',
+  // L'historique des séances du CSM (plan 2026-12-21-csm-historique).
+  'historique',
 ] as const;
 
 export type NomIcone = (typeof NOMS_ICONES)[number];

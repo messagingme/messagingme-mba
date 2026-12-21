@@ -5,6 +5,29 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-21 : l'historique des séances du CSM de la console, et la recherche dedans
+
+Plan `docs/superpowers/plans/2026-12-21-csm-historique.md`, conception `docs/superpowers/specs/2026-12-21-csm-historique-design.md`.
+Julien : « on appuie à chaque fois sur un petit + » ; il veut garder l'historique de ces conversations et y chercher.
+Les séances fermées restaient déjà en base 30 jours, sans rien pour les retrouver.
+
+- L'horloge, à côté du « + », remplace le fil par la liste des séances de la personne (les 50 plus récentes, chacune
+  sous son premier message) et un champ de recherche ; un clic rouvre la séance, besoin compris, descend au message
+  trouvé et le surligne ; la séance en cours passe dans l'historique. Décisions de Julien : relire ET continuer,
+  rétention inchangée (30 jours), recherche sur le texte affiché seulement, chacun ses séances.
+- Serveur : `GET …/csm/seances?q=` et `POST …/csm/seance/:id/rouvrir`, aucune migration. La recherche se fait en JS sur
+  les textes visibles extraits en SQL, sans accent ni casse ; rouvrir sérialise les rouvertures d'une personne sous un
+  verrou consultatif (l'index partiel unique impose fermer puis ouvrir).
+- Deux pièges attrapés avant le push : la séance de suivi en mémoire implémente le même contrat (elle rend un historique
+  vide) ; et l'e2e a vu le défilement vers le bas du fil écraser le saut au message trouvé (la cible est devenue une
+  référence, l'e2e rouge avant, vert après).
+- **Relecture** : un rouge corrigé dans le lot. La recherche construisait une table caractère par caractère sur TOUT
+  l'historique, sans borne en base : un admin qui remplit ses 50 séances gelait la copie de l'API pour tous les espaces
+  (1,2 µs par caractère, 6,7 s mesurées sur 5 millions). La requête est bornée (`TEXTES_PAR_SEANCE`,
+  `TEXTE_HISTORIQUE_MAX`) et un tri bon marché passe d'abord. Quatre jaunes au backlog.
+- **Déploiement** de l'API `50883027592` (`308c2a0c6`, sans migration) le 21 au soir, les trois conteneurs dessus ;
+  sonde : les deux routes rendent 401 sans session, une adresse inexistante 404. La console part après.
+
 ## 2026-12-21 : le PDF d'en-tête choisi dans le bloc « Envoi template »
 
 Plan `docs/superpowers/plans/2026-12-21-pdf-du-bloc-template.md`. Julien, dans un scénario HubSpot (changement d'étape

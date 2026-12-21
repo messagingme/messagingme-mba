@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: 0abb79
+source_empreinte: bd7f9a
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -63,5 +63,7 @@ une automation attend votre clic, sur la page qu'il ouvre ; la retouche d'un age
 sur le crédit IA de votre espace, au prix de votre formule. Les essais de votre agent IA et l'import de sa connaissance,
 qu'il lance pour vous, se paient sur ce crédit dès le départ, comme quand vous les lancez vous-même.
 
-**Repartir de zéro.** Le bouton « + », en tête du panneau, ouvre une séance neuve ; une séance sans activité est effacée
-au bout de 30 jours.
+**Repartir de zéro, ou retrouver une séance.** Le bouton « + », en tête du panneau, ouvre une séance neuve. L'horloge, juste
+à côté, ouvre l'historique de vos séances des 30 derniers jours : tapez un mot dans la recherche (sans vous soucier des
+accents), puis cliquez une séance pour la rouvrir là où vous l'aviez laissée et y écrire de nouveau. Une séance sans
+activité est effacée au bout de 30 jours, et chacun ne voit que ses propres séances.

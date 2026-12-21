@@ -19,12 +19,13 @@ import { deposerDansLaMediatheque } from '@/lib/depot-mediatheque';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
 import {
   accorderAuCsm, CSM_ECRAN_A_JOUR_EVENT, CSM_ESSAI_EVENT, CSM_OUI_EVENT, ecrireAuCsm, essaiAuCsm, fermerSeanceCsm, lireSeanceCsm,
-  ouiAuCsm, ouvrirSeanceCsm, pasDuCsm, tunnelAuCsm, type EcranCsm, type EntreeCsm, type EssaiCsm, type EtatActionCsm,
-  type GesteOuiCsm, type SeanceCsm,
+  ouiAuCsm, ouvrirSeanceCsm, pasDuCsm, rouvrirSeanceCsm, tunnelAuCsm, type EcranCsm, type ElementHistoriqueCsm, type EntreeCsm,
+  type EssaiCsm, type EtatActionCsm, type GesteOuiCsm, type SeanceCsm,
 } from '@/lib/api-csm';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { CadreRepere } from '@/components/CadreRepere';
 import { FlecheRepere, LARGEUR_GUIDAGE_MIN } from '@/components/FlecheRepere';
+import { HistoriqueCsm } from '@/components/HistoriqueCsm';
 import { Icone } from '@/components/Icone';
 
 /**
@@ -452,6 +453,12 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   const [seance, setSeance] = useState<SeanceCsm | null>(null);
   const [erreur, setErreur] = useState<Erreur | null>(null);
   const [travaille, setTravaille] = useState(false);
+  // L'historique des séances (plan 2026-12-21-csm-historique) : la liste à la place du fil, le message trouvé à rejoindre
+  // une fois le fil affiché, puis surligné quelques secondes.
+  const [historiqueOuvert, setHistoriqueOuvert] = useState(false);
+  // Une référence, pas un état : la vider ne doit pas relancer le défilement, qui redescendrait alors en bas du fil.
+  const aRejoindre = useRef<string | null>(null);
+  const [surligne, setSurligne] = useState<string | null>(null);
   const [texte, setTexte] = useState('');
   /** Une réponse d'accord en vol : ses deux boutons se désactivent (un second clic rendrait un 404 trompeur). */
   const [accordEnCours, setAccordEnCours] = useState(false);
@@ -775,10 +782,27 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   // Le fil descend à son dernier message SANS faire défiler la page : `scrollIntoView` sur un élément du panneau (fixe)
   // déplaçait aussi le document, et annulait le défilement du cadre vers le geste demandé (rejeu de l'essai 372 : sur un
   // écran de 720 px, « Connecter mon numéro » restait sous la fenêtre, et sa flèche ne se tirait pas).
+  // 🔴 Le message trouvé dans l'historique passe avant le bas du fil : sans quoi ce défilement, relancé par le fil rouvert,
+  // l'emmènerait hors de la vue. Le décalage se mesure par les rectangles, jamais par `scrollIntoView` (ci-dessus).
   useEffect(() => {
     const fil = bas.current?.closest('[data-testid="csm-fil"]');
-    if (fil instanceof HTMLElement) fil.scrollTop = fil.scrollHeight;
-  }, [seance?.fil.length, travaille]);
+    if (!(fil instanceof HTMLElement)) return;
+    if (aRejoindre.current !== null) {
+      const cible = fil.querySelector(`[data-entree="${CSS.escape(aRejoindre.current)}"]`);
+      aRejoindre.current = null;
+      if (cible instanceof HTMLElement) {
+        fil.scrollTop += cible.getBoundingClientRect().top - fil.getBoundingClientRect().top - 12;
+        setSurligne(cible.dataset.entree ?? null);
+        return;
+      }
+    }
+    fil.scrollTop = fil.scrollHeight;
+  }, [seance?.id, seance?.fil.length, travaille, historiqueOuvert]);
+  useEffect(() => {
+    if (surligne === null) return;
+    const minuterie = setTimeout(() => setSurligne(null), 3000);
+    return () => clearTimeout(minuterie);
+  }, [surligne]);
 
   const ecran = (): EcranCsm => ({ cle: ecranCle, chemin: `${window.location.pathname}${window.location.search}` });
 
@@ -884,7 +908,13 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
 
   const nouvelleSeance = async () => {
     try {
-      if (seance?.ouverte) await fermerSeanceCsm(tenantId, seance.id);
+      // Déjà fermée (rouverte ailleurs depuis l'historique, un autre onglet) : 404, et on ouvre quand même la neuve, sinon
+      // chaque « + » échouerait sur la même séance (relecture du lot).
+      if (seance?.ouverte) {
+        await fermerSeanceCsm(tenantId, seance.id).catch((err: unknown) => {
+          if (!(err instanceof ApiError && err.status === 404)) throw err;
+        });
+      }
       PAUSE.jusqua = 0;
       traites.current = null;
       vusCsm.current = null;
@@ -892,8 +922,38 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
       const r = await ouvrirSeanceCsm(tenantId);
       recevoir(r.seance);
       setErreur(null);
+      setHistoriqueOuvert(false);
     } catch (err) {
       setErreur(erreurDe(err) ?? { texte: t('Séance non ouverte : réessayez.', 'Session not opened: try again.'), action: null });
+    }
+  };
+
+  /**
+   * Une séance choisie dans l'historique : rouverte (celle d'avant y passe), l'état local remis à zéro comme pour une
+   * séance neuve, puis le fil, descendu au message trouvé. La boucle reprend si la suite est due, comme au montage.
+   */
+  const choisirSeance = async (e: ElementHistoriqueCsm) => {
+    if (travaille) return;
+    if (seance?.id === e.id) {
+      aRejoindre.current = e.entree_id;
+      setHistoriqueOuvert(false);
+      return;
+    }
+    try {
+      const r = await rouvrirSeanceCsm(tenantId, e.id);
+      PAUSE.jusqua = 0;
+      traites.current = null;
+      vusCsm.current = null;
+      finDuCadre();
+      recevoir(r.seance);
+      setErreur(null);
+      aRejoindre.current = e.entree_id;
+      setHistoriqueOuvert(false);
+      if (r.seance.suite_due) void avancer(r.seance.id);
+    } catch (err) {
+      // Retour au fil : l'erreur ne s'affiche que là (relecture du lot : la liste restait ouverte, le clic semblait sans effet).
+      setHistoriqueOuvert(false);
+      setErreur(erreurDe(err) ?? { texte: t('Séance non rouverte : réessayez.', 'Session not reopened: try again.'), action: null });
     }
   };
 
@@ -980,6 +1040,11 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
             </p>
           )}
         </div>
+        {/* Fermé pendant un pas : la boucle en vol avancerait une séance que la réouverture vient de fermer. */}
+        <button type="button" onClick={() => setHistoriqueOuvert((o) => !o)} disabled={travaille} aria-pressed={historiqueOuvert}
+          className="rounded-controle p-1.5 text-ink-500 hover:bg-ink-100 disabled:cursor-default disabled:opacity-40" data-testid="csm-historique">
+          <Icone nom="historique" taille="petite" titre={t('Historique des séances', 'Session history')} />
+        </button>
         <button type="button" onClick={() => void nouvelleSeance()} className="rounded-controle p-1.5 text-ink-500 hover:bg-ink-100" data-testid="csm-nouvelle">
           <Icone nom="ajouter" taille="petite" titre={t('Nouvelle séance', 'New session')} />
         </button>
@@ -987,6 +1052,10 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
           <Icone nom="fermer" taille="petite" titre={t('Fermer le panneau', 'Close the panel')} />
         </button>
       </div>
+
+      {historiqueOuvert ? (
+        <HistoriqueCsm tenantId={tenantId} onChoisir={(e) => void choisirSeance(e)} onRetour={() => setHistoriqueOuvert(false)} />
+      ) : (<>
 
       {fiche && typeof fiche.demande === 'string' && (
         <details className="border-b border-ink-200 px-4 py-2 text-sm" data-testid="csm-fiche">
@@ -1047,13 +1116,15 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
           if (e.role === 'client') {
             return (
               <div key={e.id} className="flex justify-end">
-                <p className="max-w-[85%] whitespace-pre-wrap rounded-carte bg-brand-50 px-3 py-2 text-ink-900" data-testid="csm-message-client">{e.texte}</p>
+                <p className={`max-w-[85%] whitespace-pre-wrap rounded-carte bg-brand-50 px-3 py-2 text-ink-900${surligne === e.id ? ' ring-2 ring-brand-400' : ''}`}
+                  data-testid="csm-message-client" data-entree={e.id} data-trouve={surligne === e.id ? '1' : undefined}>{e.texte}</p>
               </div>
             );
           }
           if (e.role === 'csm') {
             return (
-              <div key={e.id} className="max-w-[85%] space-y-2 rounded-carte bg-ink-50 px-3 py-2 text-ink-900" data-testid="csm-message-csm">
+              <div key={e.id} className={`max-w-[85%] space-y-2 rounded-carte bg-ink-50 px-3 py-2 text-ink-900${surligne === e.id ? ' ring-2 ring-brand-400' : ''}`}
+                data-testid="csm-message-csm" data-entree={e.id} data-trouve={surligne === e.id ? '1' : undefined}>
                 <TexteDuCsm texte={e.texte} idMessage={e.id} onRepere={montrerRepere} titre={t('Montrer sur l’écran', 'Show on screen')} />
               </div>
             );
@@ -1227,6 +1298,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
           {t('Envoyer', 'Send')}
         </Bouton>
       </form>
+      </>)}
     </div>
   );
 }

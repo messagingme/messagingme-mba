@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: c2c58e
+traduit_de: 476ada
 ---
 # Get guided in the console
 
@@ -56,5 +56,7 @@ automation waits for your click, on the page it opens; a change to an agent alre
 workspace's AI credit, at your plan's price. Tests of your AI agent and the import of its knowledge, which it starts for
 you, are paid from that credit from the start, as when you start them yourself.
 
-**Start over.** The "+" button, at the top of the panel, opens a fresh session; a session with no activity is deleted
-after 30 days.
+**Start over, or find a session again.** The "+" button, at the top of the panel, opens a fresh session. The clock, right
+next to it, opens the history of your sessions from the last 30 days: type a word in the search (accents don't matter),
+then click a session to reopen it where you left it and write in it again. A session with no activity is deleted after
+30 days, and each person only sees their own sessions.

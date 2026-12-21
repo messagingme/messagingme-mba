@@ -3007,6 +3007,11 @@ avant d'être mis en ligne.
   questions ouvertes) : c'est le récapitulatif de la séance.
 - **La séance** reprend là où elle en était d'un écran à l'autre ; le bouton « + » (« Nouvelle séance ») repart de zéro,
   et une séance sans activité est effacée au bout de 30 jours.
+- **L'historique des séances** (l'horloge, à côté du « + ») liste vos séances des 30 derniers jours, la plus récente
+  d'abord, chacune sous votre premier message. Son champ de recherche trouve un mot dans vos messages et les réponses du
+  CSM, accents et majuscules ignorés, et montre la phrase où il apparaît. Un clic rouvre la séance là où vous l'aviez
+  laissée, besoin compris, et descend jusqu'au message trouvé : vous pouvez y écrire de nouveau, et la séance en cours
+  passe dans l'historique. Chacun ne voit que ses propres séances.
 
 ## Le suivi après séance
 

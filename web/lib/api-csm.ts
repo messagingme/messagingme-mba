@@ -127,6 +127,27 @@ const APERCU_TRANSMIS_MAX = 6000;
 const base = (tenantId: string): string => `/tenants/${encodeURIComponent(tenantId)}/csm/seance`;
 const json = (corps: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(corps), headers: { 'content-type': 'application/json' } });
 
+/**
+ * Une séance de l'historique (plan 2026-12-21-csm-historique) : son titre (le premier message de la personne), et, quand on
+ * cherche, le texte autour du mot trouvé et le message qui le porte.
+ */
+export interface ElementHistoriqueCsm {
+  id: string;
+  titre: string;
+  maj_le: string;
+  ouverte: boolean;
+  extrait: { avant: string; trouve: string; apres: string } | null;
+  entree_id: string | null;
+}
+
+/** Les séances de l'admin, les plus récentes d'abord ; `q` non vide ne garde que celles qui le contiennent. */
+export const historiqueCsm = (tenantId: string, q: string): Promise<{ seances: ElementHistoriqueCsm[] }> =>
+  request(`${base(tenantId)}s${q === '' ? '' : `?q=${encodeURIComponent(q)}`}`);
+
+/** Rouvre une séance de l'historique ; celle qui était ouverte y passe. */
+export const rouvrirSeanceCsm = (tenantId: string, id: string): Promise<{ seance: SeanceCsm }> =>
+  request(`${base(tenantId)}/${encodeURIComponent(id)}/rouvrir`, json({}));
+
 /** La séance ouverte de l'admin, créée s'il n'y en a pas. */
 export const ouvrirSeanceCsm = (tenantId: string): Promise<{ seance: SeanceCsm }> =>
   request(base(tenantId), json({}));
