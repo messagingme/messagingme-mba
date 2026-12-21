@@ -26,6 +26,19 @@ export interface FbLoginResponse {
   status?: string;
 }
 
+/**
+ * LE SDK DE FACEBOOK N'A PAS PU SE CHARGER (2026-12-21, l'espace nbgpp1 sous Firefox : trois clics en huit secondes, la
+ * fenêtre de Meta jamais ouverte, et rien au journal pour le dire). `raison` : le script refusé (`sdk_bloque`, un bloqueur
+ * de pub ou la protection anti-pistage du navigateur), ou chargé sans `FB` (`sdk_absent`). La page de connexion la signale
+ * (`fenetre_non_ouverte`).
+ */
+export class SdkFacebookIndisponible extends Error {
+  constructor(message: string, readonly raison: 'sdk_bloque' | 'sdk_absent') {
+    super(message);
+    this.name = 'SdkFacebookIndisponible';
+  }
+}
+
 let fbSdkLoading: Promise<void> | null = null;
 
 export function loadFbSdk(appId: string, version: string, t: (fr: string, en?: string) => string): Promise<void> {
@@ -37,11 +50,14 @@ export function loadFbSdk(appId: string, version: string, t: (fr: string, en?: s
     s.async = true;
     s.defer = true;
     s.onload = () => {
-      if (!window.FB) { fbSdkLoading = null; reject(new Error(t('SDK Facebook indisponible', 'Facebook SDK unavailable'))); return; }
+      if (!window.FB) { fbSdkLoading = null; reject(new SdkFacebookIndisponible(t('SDK Facebook indisponible', 'Facebook SDK unavailable'), 'sdk_absent')); return; }
       window.FB.init({ appId, autoLogAppEvents: false, xfbml: false, version });
       resolve();
     };
-    s.onerror = () => { fbSdkLoading = null; reject(new Error(t('chargement du SDK Facebook impossible (bloqueur de pub ?)', 'could not load the Facebook SDK (ad blocker?)'))); };
+    s.onerror = () => {
+      fbSdkLoading = null;
+      reject(new SdkFacebookIndisponible(t('chargement du SDK Facebook impossible (bloqueur de pub ?)', 'could not load the Facebook SDK (ad blocker?)'), 'sdk_bloque'));
+    };
     document.head.appendChild(s);
   });
   return fbSdkLoading;

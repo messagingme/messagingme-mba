@@ -45,6 +45,14 @@ L'essai réel qui clôt le lot est décrit à la fin du plan.
 API seule, sans migration (`migration=aucune`). La console part au push : son écran tolère l'API d'avant (les deux
 champs sont optionnels).
 
+## Suite le même jour : la fenêtre qui ne s'ouvre pas
+
+L'espace nbgpp1 (Windows, Firefox) a cliqué trois fois en huit secondes : la fenêtre de Meta ne s'est pas ouverte (le
+SDK de Facebook refusé, le plus souvent par la protection anti-pistage), et rien ne le disait. Avec le lot ci-dessus, ces
+clics auraient écrit deux « sans issue » à tort, donc l'aide et une alerte. La page signale désormais
+`fenetre_non_ouverte` et sa cause (`SdkFacebookIndisponible` porte `sdk_bloque` ou `sdk_absent`), et cette étape clôt
+la fenêtre (`ETAPES_FENETRE`). Même méthode (le chemin de la route `/etape`), une relecture courte.
+
 ## Essai réel qui clôt le lot
 
 Sur un espace de test sans numéro : ouvrir la fenêtre de Meta, la laisser, recharger la page et la rouvrir. Le journal

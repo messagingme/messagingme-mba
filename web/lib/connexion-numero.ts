@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EsConfig } from '@/lib/api';
 import type { ApiConnexionNumero } from '@/lib/api/connexion-numero';
-import { ouvrirFenetreMeta, prechargerFbSdk } from '@/lib/fb-sdk';
+import { ouvrirFenetreMeta, prechargerFbSdk, SdkFacebookIndisponible } from '@/lib/fb-sdk';
 import { DELAI_FENETRE_BLOQUEE_MS, optionsFenetreMeta } from '@/lib/fenetre-meta';
 import { issueSansCode, lireEcranDeFermetureEs, lireErreurEs, lireFermetureEs, lireMessageEs, retenirMessageEs, type MessageEs } from '@/lib/message-es';
 import type { SignalEtape } from './partage/parcours-connexion';
@@ -132,7 +132,8 @@ export function useConnexionNumero(
   const apiRef = useRef(api);
   apiRef.current = api;
   /** Une étape au journal du parcours (le parcours disséqué) : rien n'en dépend ici, une route absente ou une panne s'avalent. */
-  const signaler = (signal: SignalEtape) => { void Promise.resolve().then(() => apiRef.current.signalerEtape(signal)).catch(() => {}); };
+  const envoyer = (signal: SignalEtape): Promise<void> => Promise.resolve().then(() => apiRef.current.signalerEtape(signal)).then(() => {}, () => {});
+  const signaler = (signal: SignalEtape) => { void envoyer(signal); };
 
   useEffect(() => {
     apiRef.current.config().then(setCfg).catch(() => setCfg({ enabled: false, appId: '', configId: '', graphVersion: '' }));
@@ -221,7 +222,9 @@ export function useConnexionNumero(
     ecranRef.current = null;
     idsRef.current = undefined;
     ouvertureRef.current += 1;
-    signaler({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: o.coexistence === true, parLaLigne: solution !== null });
+    // Gardée : « pas ouverte » ne part qu'après elle, sinon le serveur pourrait écrire l'ouverture en dernier et lire la
+    // réouverture suivante comme une fenêtre « restée sans issue » (relecture du 2026-12-21).
+    const ouverture = envoyer({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: o.coexistence === true, parLaLigne: solution !== null });
     fenetreEnCoursRef.current = true;
     try {
       await ouvrirFenetreMeta(cfg.appId, cfg.graphVersion, t, () => window.FB!.login(
@@ -273,6 +276,10 @@ export function useConnexionNumero(
       ));
     } catch (err) {
       fenetreEnCoursRef.current = false;
+      // La fenêtre ne s'est pas ouverte (2026-12-21, nbgpp1) : la dire, avec sa cause, clôt l'ouverture signalée plus haut ;
+      // sans elle, le serveur lisait la réouverture suivante comme une fenêtre « restée sans issue ».
+      const cause = err instanceof SdkFacebookIndisponible ? err.raison : 'autre';
+      void ouverture.then(() => envoyer({ etape: 'fenetre_non_ouverte', cause }));
       setError(err instanceof Error ? err.message : t('Connexion impossible', 'Connection failed'));
       setBusy(false);
     }

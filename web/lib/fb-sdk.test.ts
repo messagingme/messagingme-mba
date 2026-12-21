@@ -18,6 +18,28 @@ describe('ouvrirFenetreMeta', () => {
     expect(ouvrir).toHaveBeenCalledTimes(1);
   });
 
+  it('🔴 le SDK refusé ou chargé sans FB : une erreur qui dit sa raison (nbgpp1, 2026-12-21)', async () => {
+    // Module neuf : la promesse de chargement est un singleton du module, qu'un autre cas a pu laisser résolue.
+    vi.resetModules();
+    const { ouvrirFenetreMeta: ouvrirNeuf, SdkFacebookIndisponible } = await import('./fb-sdk');
+    const scripts: Array<{ onload?: () => void; onerror?: () => void }> = [];
+    g.window = {};
+    g.document = {
+      createElement: () => { const s: { onload?: () => void; onerror?: () => void } = {}; scripts.push(s); return s; },
+      head: { appendChild: () => {} },
+    };
+    const ouvrir = vi.fn();
+    const bloque = ouvrirNeuf('app', 'v23.0', t, ouvrir);
+    scripts[0]!.onerror!();
+    await expect(bloque).rejects.toMatchObject({ raison: 'sdk_bloque' });
+    await expect(bloque).rejects.toBeInstanceOf(SdkFacebookIndisponible);
+    // Le chargeur est remis à zéro : le clic suivant retente, et un script chargé sans FB se dit autrement.
+    const absent = ouvrirNeuf('app', 'v23.0', t, ouvrir);
+    scripts[1]!.onload!();
+    await expect(absent).rejects.toMatchObject({ raison: 'sdk_absent' });
+    expect(ouvrir).not.toHaveBeenCalled();
+  });
+
   it('SDK absent : charge d’abord, puis ouvre', async () => {
     const scripts: Array<{ onload?: () => void }> = [];
     const fenetre: { FB?: unknown } = {};

@@ -142,6 +142,8 @@ const CATALOGUE_ACTIONS_AUDIT = {
   // Écrite par le serveur à la RÉOUVERTURE de la fenêtre (2026-12-21, l'espace azw1y0) : la précédente n'avait rien rendu,
   // ni code, ni annonce, ni page quittée. Le détail porte l'heure de cette ouverture restée sans issue.
   'numero.fenetre_sans_issue': ['Fenêtre de Meta restée sans issue', 'Meta window left without an outcome'],
+  // Signalée par la page (2026-12-21, nbgpp1) : la fenêtre n'a pas pu s'ouvrir ; le détail porte la cause (`CAUSES_NON_OUVERTE`).
+  'numero.fenetre_non_ouverte': ['Fenêtre de Meta pas ouverte', 'Meta window did not open'],
   'numero.support_ecrit': ['Support écrit pendant la connexion', 'Support contacted during the connection'],
   'numero.connexion_echouee': ['Connexion du numéro refusée après la fenêtre de Meta', 'Number connection refused after Meta’s window'],
   'numero.active': ['Numéro WhatsApp activé', 'WhatsApp number activated'],

@@ -17,6 +17,10 @@ Plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`.
   d'aide ; le revérifier sur un vrai WhatsApp Business à l'essai réel.
 - **iPhone** : un signal quand la page revient au premier plan pendant une fenêtre qui n'a rien rendu (`pagehide` ne part
   pas sur un simple changement d'onglet) dirait l'abandon sans attendre une réouverture.
+- **La fenêtre pas ouverte** (suite du même jour, aucun rouge) : aucun test de bout en bout ne joue « ouverture, pas
+  ouverte, réouverture » sur la vraie route avec un vrai lecteur du journal ; le cas n'est tenu que par la liste
+  `ETAPES_FENETRE` et un faux `derniereEtapeFenetre`. L'ordre des deux signaux côté page (« pas ouverte » attend la réponse
+  à l'ouverture) n'a pas de test : le hook de la page n'en a aucun.
 
 ## 🟡 Le fil d'un espace dans /ops : ce que la relecture a laissé (2026-12-18, aucun rouge)
 

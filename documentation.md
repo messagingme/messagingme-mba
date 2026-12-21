@@ -9092,7 +9092,10 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   le hook que l'Accueil monte pour tous ; une fois par demi-heure et par onglet, `useSignalerPageOuverte`),
   `numero.fenetre_ouverte` (reprise, coexistence, par la ligne), `numero.fenetre_annulee` (l'écran, `current_step`,
   `lireEcranDeFermetureEs`), `numero.fenetre_erreur` (le code de Meta) et `numero.fenetre_quittee` (la page déchargée,
-  `pagehide`, pendant qu'une fenêtre de Meta est ouverte sans retour ; toutes les étapes partent en `keepalive`). ⚠️ Pas de « fenêtre bloquée » :
+  `pagehide`, pendant qu'une fenêtre de Meta est ouverte sans retour ; toutes les étapes partent en `keepalive`) et
+  `numero.fenetre_non_ouverte` (la fenêtre n'a pas pu s'ouvrir, avec sa `cause` en liste fermée `CAUSES_NON_OUVERTE` :
+  le SDK de Facebook refusé, `sdk_bloque`, ou chargé sans `FB`, `sdk_absent`, lus sur `SdkFacebookIndisponible`, sinon
+  `autre`). Elle clôt l'ouverture signalée juste avant le clic : sans elle, la réouverture se lisait « sans issue ». ⚠️ Pas de « fenêtre bloquée » :
   `peutEtreBloquee` vaut vrai dès que la fenêtre reste ouverte cinq secondes. Le serveur écrit `numero.connexion_echouee`
   quand l'enregistrement après la fenêtre échoue (son statut et la cause du refus en liste fermée, `CAUSES_REFUS_CONNEXION`,
   jamais le message, qui peut reprendre le corps). S'y

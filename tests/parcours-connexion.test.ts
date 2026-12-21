@@ -36,6 +36,8 @@ describe('les étapes de la page', () => {
     expect(corpsEtape.safeParse({ etape: 'fenetre_annulee' }).success).toBe(true);
     expect(corpsEtape.safeParse({ etape: 'fenetre_erreur', code: '2388386' }).success).toBe(true);
     expect(corpsEtape.safeParse({ etape: 'fenetre_quittee' }).success).toBe(true);
+    expect(corpsEtape.safeParse({ etape: 'fenetre_non_ouverte', cause: 'sdk_bloque' }).success).toBe(true);
+    expect(corpsEtape.safeParse({ etape: 'fenetre_non_ouverte', cause: 'autre' }).success).toBe(true);
     for (const refus of [
       { etape: 'inconnue' }, {}, null, 'fenetre_bloquee',
       { etape: 'page_ouverte', telephone: '+33600000000' },
@@ -43,6 +45,8 @@ describe('les étapes de la page', () => {
       { etape: 'fenetre_annulee', ecran: 'écran libre' },
       { etape: 'fenetre_erreur', code: 'abc' },
       { etape: 'fenetre_quittee', depuis: 12 },
+      { etape: 'fenetre_non_ouverte' },
+      { etape: 'fenetre_non_ouverte', cause: 'le message du navigateur' },
       { etape: 'fenetre_ouverte', reprise: 'oui', coexistence: false, parLaLigne: false },
     ]) expect(corpsEtape.safeParse(refus).success, JSON.stringify(refus)).toBe(false);
   });
@@ -106,6 +110,8 @@ describe('les étapes de la page', () => {
         { action: 'numero.contact_perdu', at: OUVERTE_LE },
         { action: 'numero.fenetre_annulee', at: OUVERTE_LE },
         { action: 'numero.connecte', at: OUVERTE_LE },
+        // nbgpp1 (2026-12-21) : trois clics en huit secondes, la fenêtre jamais ouverte ; ce n'est pas une fenêtre muette.
+        { action: 'numero.fenetre_non_ouverte', at: OUVERTE_LE },
         new Error('base injoignable'),
       ]) {
         const m = monter(derniere);
@@ -127,6 +133,17 @@ describe('les étapes de la page', () => {
       await journaliserEtape(m.d, T, { auth: { userId: 'u1' } }, { etape: 'fenetre_annulee', ecran: 'WHATSAPP_BUSINESS_APP_ONBOARDING_QR_CODE' });
       expect(m.aides).toEqual([T]);
       expect(m.alertes).toEqual([]);
+    });
+
+    it('la fenêtre pas ouverte s’écrit avec sa cause, sans aide ni alerte, et clôt la fenêtre d’avant', async () => {
+      const m = monter({ action: 'numero.fenetre_ouverte', at: OUVERTE_LE });
+      await journaliserEtape(m.d, T, { auth: { userId: 'u1' } }, { etape: 'fenetre_non_ouverte', cause: 'sdk_bloque' });
+      expect(m.lignes).toEqual([{ action: 'numero.fenetre_non_ouverte', detail: { cause: 'sdk_bloque' } }]);
+      expect(m.aides).toEqual([]);
+      expect(m.alertes).toEqual([]);
+      expect(ACTIONS_PARCOURS).toContain('numero.fenetre_non_ouverte');
+      expect(ACTIONS_ECHEC).toContain('numero.fenetre_non_ouverte');
+      expect(ETAPES_FENETRE).toContain('numero.fenetre_non_ouverte');
     });
 
     it('la nouvelle action est une étape du parcours, un échec, et une étape de fenêtre ; la page ouverte n’en est pas une', () => {

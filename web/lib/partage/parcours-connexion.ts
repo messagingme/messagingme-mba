@@ -14,13 +14,22 @@
  * - `fenetre_erreur` : Meta a fermé sur une erreur qu'elle a nommée (`error_id`).
  * - `fenetre_quittee` : la page s'est déchargée (`pagehide`) pendant qu'une fenêtre de Meta était ouverte, avant tout
  *   retour : sans elle, une fenêtre abandonnée ne laissait aucune trace (yn00xf, 2026-12-17). Envoyée en `keepalive`.
+ * - `fenetre_non_ouverte` : la fenêtre n'a pas pu s'ouvrir (2026-12-21, nbgpp1 sous Firefox) ; `cause`, le SDK de Facebook
+ *   refusé ou absent (`CAUSES_NON_OUVERTE`). Elle clôt la fenêtre signalée juste avant : sans elle, la réouverture suivante
+ *   se lisait « restée sans issue ».
  * La fenêtre revenue sans retour garde sa propre route (`/embedded-signup/contact-perdu`), qui alerte aussi Julien.
  */
 /**
  * ⚠️ Pas de « fenêtre bloquée » : `peutEtreBloquee` vaut vrai dès que la fenêtre reste ouverte cinq secondes, donc à
  * presque chaque connexion réussie (relecture du lot 2). Un bloqueur ne se mesure pas d'ici.
  */
-export const ETAPES_PAGE = ['page_ouverte', 'fenetre_ouverte', 'fenetre_annulee', 'fenetre_erreur', 'fenetre_quittee'] as const;
+export const ETAPES_PAGE = [
+  'page_ouverte', 'fenetre_ouverte', 'fenetre_annulee', 'fenetre_erreur', 'fenetre_quittee', 'fenetre_non_ouverte',
+] as const;
+
+/** Pourquoi la fenêtre de Meta ne s'est pas ouverte : le SDK refusé, chargé sans `FB`, ou autre chose (liste fermée). */
+export const CAUSES_NON_OUVERTE = ['sdk_bloque', 'sdk_absent', 'autre'] as const;
+export type CauseNonOuverte = (typeof CAUSES_NON_OUVERTE)[number];
 export type EtapePage = (typeof ETAPES_PAGE)[number];
 
 /** Un écran de la fenêtre de Meta (`current_step`) : la forme de ses noms, rien d'autre ne passe. */
@@ -33,7 +42,8 @@ export type SignalEtape =
   | { etape: 'fenetre_ouverte'; reprise: boolean; coexistence: boolean; parLaLigne: boolean }
   | { etape: 'fenetre_annulee'; ecran?: string }
   | { etape: 'fenetre_erreur'; code: string }
-  | { etape: 'fenetre_quittee' };
+  | { etape: 'fenetre_quittee' }
+  | { etape: 'fenetre_non_ouverte'; cause: CauseNonOuverte };
 
 /**
  * Les outils de Claude qui font partie du parcours : leur trace est `mcp.ecriture`, l'outil en cible. L'attente
@@ -44,7 +54,7 @@ export const OUTILS_PARCOURS = ['start_whatsapp_connection', 'watch_whatsapp_con
 /** Les actions du journal qui composent le parcours. Un échec compte dans le bilan d'un espace. */
 export const ACTIONS_PARCOURS = [
   'numero.page_ouverte', 'numero.fenetre_ouverte', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_quittee',
-  'numero.contact_perdu', 'numero.fenetre_sans_issue',
+  'numero.contact_perdu', 'numero.fenetre_sans_issue', 'numero.fenetre_non_ouverte',
   'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte', 'numero.active',
   // Le client a écrit au support pendant sa connexion (« Écrivez-nous », lot 4 du tunnel) : la frise le montre.
   'numero.support_ecrit',
@@ -52,6 +62,7 @@ export const ACTIONS_PARCOURS = [
 /** Un échec : la page quittée pendant la fenêtre en est un, comme le contact perdu (le code n'a plus où arriver, 2026-12-17). */
 export const ACTIONS_ECHEC = [
   'numero.fenetre_erreur', 'numero.contact_perdu', 'numero.fenetre_quittee', 'numero.fenetre_sans_issue', 'numero.connexion_echouee',
+  'numero.fenetre_non_ouverte',
 ] as const;
 
 /**
@@ -63,6 +74,7 @@ export const ACTIONS_ECHEC = [
 export const ETAPES_FENETRE = [
   'numero.fenetre_ouverte', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_quittee', 'numero.contact_perdu',
   'numero.fenetre_sans_issue', 'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte',
+  'numero.fenetre_non_ouverte',
 ] as const;
 
 /** Une fenêtre ouverte sans rien après depuis ce délai se lit « restée sans réponse » dans la frise de `/ops`. */

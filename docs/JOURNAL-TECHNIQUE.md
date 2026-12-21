@@ -29,6 +29,14 @@ retours, tous livrés :
   Relu par sonde : la publication simple ouvre l'éditeur, une autre la page du oui ; la route du clic répond 401 sans
   session. 339 e2e verts sur un build de production avant le push.
 
+## 2026-12-21 : la fenêtre de Meta qui ne s'ouvre pas, tracée avec sa cause
+
+Suite du lot ci-dessous, même plan. L'espace `nbgpp1` (Windows, Firefox, langue anglaise) a ouvert la fenêtre de Meta
+trois fois en huit secondes sans qu'elle s'ouvre, puis, après un rechargement, l'a gardée une heure et fermée sur l'écran
+`ASSET_CREATION` (le portefeuille business et le compte WhatsApp, avant la saisie du numéro). L'échec à l'ouverture ne
+laissait aucune trace, et avec la « fenêtre restée sans issue » il aurait déclenché l'aide et l'alerte à tort. La page
+signale `numero.fenetre_non_ouverte` avec sa cause (`sdk_bloque`, `sdk_absent`, `autre`), qui clôt la fenêtre.
+
 ## 2026-12-21 : la fenêtre de Meta restée sans issue, l'appareil dans /ops, l'aide qui nomme le code QR
 
 Plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`.

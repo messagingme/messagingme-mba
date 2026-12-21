@@ -4,7 +4,9 @@ import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { espaceVerifie, nonEmpty } from './scope';
 import { objetOuNull } from '../webhooks/json';
 import { makeJournal, type AuditSink } from '../audit/journal';
-import { appareilDe, CODE_ERREUR_META, ECRAN_META, ETAPES_PAGE, type SignalEtape } from '../../web/lib/partage/parcours-connexion';
+import {
+  appareilDe, CAUSES_NON_OUVERTE, CODE_ERREUR_META, ECRAN_META, ETAPES_PAGE, type SignalEtape,
+} from '../../web/lib/partage/parcours-connexion';
 import { journaliser } from '../lib/journal';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import { MESSAGE_COEXISTENCE_COUPEE } from '../meta/numero-delie';
@@ -259,6 +261,7 @@ export const corpsEtape = z.discriminatedUnion('etape', [
   z.object({ etape: z.literal('fenetre_annulee'), ecran: z.string().regex(ECRAN_META).optional() }).strict(),
   z.object({ etape: z.literal('fenetre_erreur'), code: z.string().regex(CODE_ERREUR_META) }).strict(),
   z.object({ etape: z.literal('fenetre_quittee') }).strict(),
+  z.object({ etape: z.literal('fenetre_non_ouverte'), cause: z.enum(CAUSES_NON_OUVERTE) }).strict(),
 ]);
 
 /**
