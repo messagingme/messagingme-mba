@@ -5,6 +5,26 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : les écrans de Meta en anglais, pour qui lit la console et l'aide en anglais
+
+Demande de Julien : ses films de l'essai montrent la fenêtre de Meta en anglais, alors que la console anglaise et l'aide
+anglaise la montraient en français.
+
+- **Six écrans** tirés des films (le numéro, le profil, le portefeuille, le compte WhatsApp, le partage, la fin), le
+  numéro et le nom d'entreprise remplacés par des valeurs fictives. Le panneau de la console les prend par `captureEn`,
+  avec leurs propres repères ; les pages d'aide anglaise et portugaise prennent les mêmes.
+- **Restent en français**, faute d'avoir été filmés : le formulaire de l'entreprise, le code QR, et les écrans du numéro
+  fourni.
+- **Le bouton de fin s'appelle « Continue to feature setup »**, pas « Finish » : les consignes citent les deux.
+- **Le chemin périmé** (« Plateforme Business ») quitte aussi la fiche « Garder mon application », dans les trois langues.
+- **« Voir la vidéo » est un vrai bouton** dans l'encart du téléphone (un rond de lecture, le titre, la durée), et il lance le
+  film : la barre de texte ne disait pas qu'une vidéo s'ouvrait (Julien, le même soir).
+- **Le second essai réel de la redirection a relié le numéro**, mais l'onglet de départ, retrouvé à la main, montrait encore
+  le parcours : il fallait recharger. Sur téléphone, la page relit désormais l'état à chaque retour à l'écran, puis pendant
+  une minute.
+- **La redirection est ouverte à tous les téléphones** (accord de Julien, après cet essai), pour l'application gardée. Le
+  numéro fourni garde la fenêtre : son code s'affiche sur notre page. Pas encore éprouvée sur un iPhone.
+
 ## 2026-12-22 : le turc, septième langue de la console
 
 Demande de Julien, le jour où les six premières se terminaient. Ajouter une langue a coûté une entrée dans `LANGUES`, un

@@ -135,8 +135,6 @@ export function useConnexionNumero(
   /** Une étape au journal du parcours (le parcours disséqué) : rien n'en dépend ici, une route absente ou une panne s'avalent. */
   const envoyer = (signal: SignalEtape): Promise<void> => Promise.resolve().then(() => apiRef.current.signalerEtape(signal)).then(() => {}, () => {});
   const signaler = (signal: SignalEtape) => { void envoyer(signal); };
-  // La marque d'essai de la redirection se lit dès l'arrivée : une navigation dans la console peut retirer `?essai=` avant le clic.
-  useEffect(() => { redirectionPossible(); }, []);
 
   useEffect(() => {
     apiRef.current.config().then(setCfg).catch(() => setCfg({ enabled: false, appId: '', configId: '', graphVersion: '' }));
@@ -216,20 +214,23 @@ export function useConnexionNumero(
       return;
     }
     // 🔴 SUR TÉLÉPHONE, LA REDIRECTION (2026-12-21) : l'onglet part chez Meta et Meta le renvoie sur notre API avec le code,
-    // sans le lien entre deux onglets que le passage dans WhatsApp Business cassait. Pas pour la ligne de crédit (la
+    // sans le lien entre deux onglets que le passage dans WhatsApp Business cassait. Pour l'application gardée seulement :
+    // le code d'un numéro fourni s'affiche sur NOTRE page, que l'onglet quitterait. Pas pour la ligne de crédit (la
     // fenêtre du partenaire), ni pour la page du lien de Claude Code (pas de `lienRedirection`).
-    if (solution === null && apiRef.current.lienRedirection && redirectionPossible()) {
+    if (o.coexistence === true && solution === null && apiRef.current.lienRedirection && redirectionPossible()) {
       optionsRef.current = o;
       setBusy(true);
       setError(null);
       ouvertureRef.current += 1;
-      await envoyer({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: o.coexistence === true, parLaLigne: false, redirection: true });
+      await envoyer({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: true, parLaLigne: false, redirection: true });
       try {
-        const { url } = await apiRef.current.lienRedirection(o.coexistence === true);
+        const { url } = await apiRef.current.lienRedirection(true);
+        // Le retour en arrière depuis Meta rend la page telle qu'elle était (mémoire du navigateur) : le bouton doit resservir.
+        window.addEventListener('pageshow', (e) => { if (e.persisted) setBusy(false); }, { once: true });
         window.location.assign(url);
       } catch (err) {
         // Une API sans la route (404) ou sans la configuration (503) : la page revient à la fenêtre pour la suite de l'onglet.
-        oublierRedirection();
+        couperRedirection();
         void envoyer({ etape: 'fenetre_non_ouverte', cause: 'autre' });
         setError(t('La connexion n’a pas pu partir chez Meta : touchez de nouveau le bouton.', 'The connection could not leave for Meta: tap the button again.'));
         setBusy(false);
@@ -315,25 +316,24 @@ export function useConnexionNumero(
   return { cfg, busy, peutEtreBloquee, error, erreurMeta, validation, contactPerdu, reprendre, connect };
 }
 
-/** La marque d'essai de la redirection, gardée pour l'onglet (`?essai=redirection`), tant qu'elle n'est pas ouverte à tous. */
-const CLE_ESSAI_REDIRECTION = 'mm.essai.redirection';
+/** Un départ raté (l'API sans la route ou sans sa configuration) : la fenêtre de Meta sert pour la suite de l'onglet. */
+const CLE_REDIRECTION_COUPEE = 'mm.redirection.coupee';
 
 /**
- * La redirection s'applique-t-elle à cet onglet ? Un téléphone, et, pendant l'essai, la marque `?essai=redirection` vue
- * une fois dans l'onglet. Ouverte à tous les téléphones, la seconde condition disparaît.
+ * La redirection s'applique-t-elle à cet onglet ? Tout téléphone (Julien, 2026-12-22, après son essai réel), sauf après un
+ * départ raté dans l'onglet.
  */
 export function redirectionPossible(): boolean {
   if (typeof window === 'undefined' || !estTelephone(window)) return false;
   try {
-    if (new URLSearchParams(window.location.search).get('essai') === 'redirection') window.sessionStorage.setItem(CLE_ESSAI_REDIRECTION, '1');
-    return window.sessionStorage.getItem(CLE_ESSAI_REDIRECTION) === '1';
+    return window.sessionStorage.getItem(CLE_REDIRECTION_COUPEE) !== '1';
   } catch {
-    return false;
+    return true;
   }
 }
 
-function oublierRedirection(): void {
-  try { window.sessionStorage.removeItem(CLE_ESSAI_REDIRECTION); } catch { /* stockage refusé : rien à oublier */ }
+function couperRedirection(): void {
+  try { window.sessionStorage.setItem(CLE_REDIRECTION_COUPEE, '1'); } catch { /* stockage refusé : le bouton retentera */ }
 }
 
 /** Une seule « page ouverte » par espace et par demi-heure et par onglet : l'Accueil se remonte à chaque navigation. */

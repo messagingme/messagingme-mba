@@ -18,6 +18,7 @@ import { CLE_FORMULE, CLE_SUITE, enSuiteDeDemarrage, SUITE_DEMARRER } from '@/li
 import { relireOffre, useOffre } from '@/lib/use-offre';
 import { essaiEnCours, jourDeFin, joursDEssai, nomDeLOffre } from '@/lib/offre';
 import { oublierTunnel } from '@/lib/tunnel-garde';
+import { estTelephone } from '@/lib/conseil-ordinateur';
 import type { IssueRetour } from '@/lib/partage/parcours-connexion';
 
 /**
@@ -40,6 +41,10 @@ const RETOUR_META = {
   // Une cause de l'échec, pas une issue : la seule que le client règle lui-même, la fenêtre d'un ordinateur annonçant le bon compte.
   plusieurs_comptes: { genre: 'error', fr: 'Votre compte Meta porte plusieurs numéros WhatsApp, et nous n’avons pas pu savoir lequel relier. Refaites la connexion depuis un ordinateur : là, Meta nous dit lequel.', en: 'Your Meta account has several WhatsApp numbers, and we could not tell which one to connect. Connect again from a computer: there, Meta tells us which one.' },
 } as const satisfies Record<IssueRetour | 'plusieurs_comptes', { genre: 'success' | 'warning' | 'error'; fr: string; en: string }>;
+
+/** L'onglet de départ retrouvé (téléphone) : douze relectures, une toutes les cinq secondes, puis plus rien. */
+const RELECTURES_AU_RETOUR = 12;
+const RELECTURE_MS = 5_000;
 
 export default function ConnecterWhatsappPage() {
   return <AppShell active="accueil">{(session) => <ConnecterWhatsapp session={session} />}</AppShell>;
@@ -74,6 +79,23 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
   }, []);
 
   const connecte = compte?.hasNumber === true;
+  // Sur téléphone, Meta peut rendre la main dans un AUTRE onglet : celui d'où l'on est parti gardait le parcours, muet, jusqu'à
+  // un rechargement (essai de Julien, 2026-12-22). Il relit donc l'état chaque fois qu'il revient à l'écran, tant que rien
+  // n'est relié. Pas sur ordinateur : la fenêtre de Meta y rend la main à la page elle-même.
+  // La connexion peut finir juste après son retour : il relit encore pendant une minute.
+  useEffect(() => {
+    if (connecte || !estTelephone(window)) return;
+    let encore = 0;
+    const relire = () => { if (document.visibilityState === 'visible') { encore = RELECTURES_AU_RETOUR; chargerCompte(); } };
+    const minuterie = window.setInterval(() => {
+      if (encore <= 0 || document.visibilityState !== 'visible') return;
+      encore -= 1;
+      chargerCompte();
+    }, RELECTURE_MS);
+    document.addEventListener('visibilitychange', relire);
+    window.addEventListener('pageshow', relire);
+    return () => { window.clearInterval(minuterie); document.removeEventListener('visibilitychange', relire); window.removeEventListener('pageshow', relire); };
+  }, [connecte, chargerCompte]);
   // Le numéro connecté, les réponses gardées dans l'onglet n'ont plus rien à reprendre (2026-12-17).
   useEffect(() => { if (connecte) oublierTunnel(tenantId); }, [connecte, tenantId]);
   // Meta a coupé la coexistence du numéro (`account_update`) : il reste à l'espace, et le parcours ci-dessous la refait.

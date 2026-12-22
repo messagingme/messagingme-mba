@@ -1345,6 +1345,21 @@ test('🔴 l’application gardée : le panneau de la coexistence, avec le code 
   await expect(panneau).toHaveCSS('position', 'static');
 });
 
+test('🔴 en anglais, le panneau montre les écrans de Meta en anglais, tous servis ; les écrans pas encore filmés restent', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('mba_locale', 'en'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_FENETRE_TENUE }));
+  await jusquAuMemeNumero(page);
+  await page.getByTestId('question-meme-numero-oui').click();
+  await page.getByTestId('ouvrir-fenetre-coexistence').click();
+  const image = (cle: string) => page.getByTestId(`mode-operatoire-ecran-${cle}`).locator('img');
+  await expect(image('numero')).toHaveAttribute('src', '/mode-operatoire/numero-application.en.webp');
+  await expect(image('qr')).toHaveAttribute('src', '/mode-operatoire/qr.webp');
+  for (const img of await page.getByTestId('mode-operatoire').locator('img').all()) {
+    expect((await page.request.get((await img.getAttribute('src'))!)).ok()).toBe(true);
+  }
+});
+
 test('🔴 « Oui » à « ce numéro-là » : la carte qui garde l’application porte aussi « Écrivez-nous » (lot 4, vu au lot 3)', async ({ page }) => {
   await jusquAuMemeNumero(page);
   await expect(page.getByTestId('ecrire-au-support')).toHaveCount(0);
@@ -1352,7 +1367,7 @@ test('🔴 « Oui » à « ce numéro-là » : la carte qui garde l’applicatio
   await expect(page.getByTestId('ecrire-au-support')).toBeVisible();
 });
 
-test.describe('sur un téléphone, par la redirection (en essai, 2026-12-22)', () => {
+test.describe('sur un téléphone, par la redirection (2026-12-22)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   for (const [reponse, consigne] of [['oui', 'Choisissez votre compte Meta Business'], ['non', 'Créez votre compte Meta Business']] as const) {
@@ -1366,7 +1381,7 @@ test.describe('sur un téléphone, par la redirection (en essai, 2026-12-22)', (
         departs.push(new URL(route.request().url()).search);
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url: 'https://www.facebook.com/v25.0/dialog/oauth?state=e2e' }) });
       });
-      await page.goto('/connecter-whatsapp?essai=redirection');
+      await page.goto('/connecter-whatsapp');
       await page.getByTestId('carte-meta-choisir').click();
       await page.getByTestId(`question-compte-${reponse}`).click();
       await page.getByTestId('question-application-oui').click();
@@ -1376,8 +1391,11 @@ test.describe('sur un téléphone, par la redirection (en essai, 2026-12-22)', (
       await expect(encart.getByRole('listitem').first()).toContainText(consigne);
       await expect(encart).toContainText('Revenez ici, dans votre navigateur');
       await expect(page.getByTestId('conseil-ordinateur')).toHaveCount(0);
+      await expect(page.getByTestId('voir-film-connexion')).toContainText('Voir la vidéo');
       await page.getByTestId('voir-film-connexion').click();
       await expect(page.getByTestId('film-connexion-telephone')).toBeVisible();
+      // Le bouton lance le film, il ne le montre pas seulement.
+      await expect.poll(() => page.getByTestId('film-connexion-telephone').evaluate((v: HTMLVideoElement) => v.autoplay || !v.paused || v.error !== null)).toBe(true);
       const film = await page.request.get((await page.getByTestId('film-connexion-telephone').getAttribute('src'))!);
       expect(film.ok()).toBe(true);
       const bouton = page.getByTestId('ouvrir-fenetre-coexistence');
@@ -1387,6 +1405,48 @@ test.describe('sur un téléphone, par la redirection (en essai, 2026-12-22)', (
       expect(departs).toEqual(['?coexistence=1']);
     });
   }
+
+  test('🔴 l’onglet de départ, retrouvé après une connexion faite dans un autre, montre le numéro sans rechargement', async ({ page }) => {
+    let relie = false;
+    await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_FENETRE_TENUE }));
+    await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+    await simulerNumeroFourni(page, { abonnement: null });
+    await page.route('**/api/backend/tenants/*/account-status', (route) => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(relie ? { ...SANS_NUMERO, hasNumber: true, phoneNumberId: 'pn1', number: '+447700900123', numberStatus: 'CONNECTED', coexistence: true } : SANS_NUMERO),
+    }));
+    await page.goto('/connecter-whatsapp');
+    await expect(page.getByTestId('carte-meta-choisir')).toBeVisible();
+    // Il revient AVANT la fin : la relecture du retour ne voit rien, une des suivantes trouve le numéro.
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId('numero-connecte')).toHaveCount(0);
+    relie = true;
+    await expect(page.getByTestId('numero-connecte')).toContainText('+447700900123', { timeout: 8_000 });
+  });
+
+  test('un numéro sans application garde la fenêtre de Meta : l’onglet ne part pas', async ({ page }) => {
+    const departs: string[] = [];
+    await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_FENETRE_TENUE }));
+    await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+    await simulerNumeroFourni(page, { abonnement: null });
+    await page.route('**/api/backend/tenants/*/embedded-signup/lien**', (route) => {
+      departs.push(route.request().url());
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url: 'https://www.facebook.com/e2e' }) });
+    });
+    await page.goto('/connecter-whatsapp');
+    await page.getByTestId('carte-meta-choisir').click();
+    await page.getByTestId('question-compte-non').click();
+    await page.getByTestId('question-application-non').click();
+    await page.getByTestId('question-deploiement-api').click();
+    await page.getByTestId('question-numero-non').click();
+    await page.getByTestId('question-sert-libre').click();
+    const ouverture = page.waitForRequest((r) => r.url().includes('/embedded-signup/etape') && (r.postData() ?? '').includes('fenetre_ouverte'));
+    await page.getByTestId('choix-apporte-ouvert').getByTestId('ouvrir-fenetre-meta').click();
+    expect((await ouverture).postData()).not.toContain('redirection');
+    await expect(page).toHaveURL(/connecter-whatsapp/);
+    expect(departs).toEqual([]);
+  });
 
   test('au retour, plusieurs numéros possibles : la page dit de finir depuis un ordinateur', async ({ page }) => {
     await mockAccueil(page, { account: SANS_NUMERO });

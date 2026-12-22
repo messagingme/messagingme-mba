@@ -46,8 +46,8 @@ choisissez « Créez un portefeuille business » : il se crée en chemin.
 e-mail, le pays et votre site.
 
 **6. Relier votre application.** Dans l'application WhatsApp Business de votre téléphone, appuyez sur « Connect »
-dans le message du compte Facebook officiel, ou passez par le menu ⋮ : « Paramètres », « Compte », « Plateforme
-Business », puis « Se connecter à la plateforme Business ».
+dans le message du compte Facebook officiel, ou passez par le menu ⋮ : « Paramètres », « Compte »,
+« Applications et services professionnels ».
 
 Confirmez le partage de l'historique, puis scannez le code QR que montre la fenêtre. Si le scan ne passe pas, « Saisir plutôt le code d'accès » sur le téléphone, et tapez le code
 que la fenêtre affiche. Messaging Me ne reprend ni vos contacts ni vos anciennes conversations : ils restent dans

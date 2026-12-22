@@ -3,7 +3,7 @@
 import { Fragment } from 'react';
 import { Icone } from '@/components/Icone';
 import { useLocale, useT } from '@/lib/i18n';
-import { MODE_OPERATOIRE, morceauxDeConsigne, NOM_DU_CAS, type CasModeOperatoire, type EcranMeta } from '@/lib/partage/mode-operatoire';
+import { captureDe, MODE_OPERATOIRE, morceauxDeConsigne, NOM_DU_CAS, type CasModeOperatoire, type Repere } from '@/lib/partage/mode-operatoire';
 
 /**
  * « DANS LA FENÊTRE DE META » (lot 3 du tunnel, spec § 9.2) : à côté de la fenêtre de Meta, chacun de ses écrans, dans
@@ -69,7 +69,7 @@ export function ModeOperatoire({ cas, fenetreOuverte, numero, code, onMasquer, o
               <p data-testid="mode-operatoire-numero" className="mt-2 font-mono text-lg font-semibold text-ink-900">{numero}</p>
             )}
             {e.code && <CodeEnDirect code={code} />}
-            {e.capture && <Capture ecran={e} agrandissable={!fenetreOuverte} />}
+            {captureDe(e, l) && <Capture image={captureDe(e, l)!} titre={e.titre[l]} agrandissable={!fenetreOuverte} />}
           </li>
         ))}
       </ol>
@@ -104,15 +104,18 @@ function CodeEnDirect({ code }: { code: string | null }) {
 }
 
 /** La capture et ses repères (des cercles en pourcentage de l'image). Agrandissable seulement fenêtre fermée. */
-function Capture({ ecran, agrandissable }: { ecran: EcranMeta; agrandissable: boolean }) {
+function Capture({ image: { nom, reperes }, titre, agrandissable }: {
+  image: { nom: string; reperes: readonly Repere[] };
+  titre: string;
+  agrandissable: boolean;
+}) {
   const t = useT();
-  const titre = t(ecran.titre.fr, ecran.titre.en);
-  const src = `/mode-operatoire/${ecran.capture}.webp`;
+  const src = `/mode-operatoire/${nom}.webp`;
   const image = (
     <span className="relative block overflow-hidden rounded-controle border border-ink-200">
       {/* eslint-disable-next-line @next/next/no-img-element -- une capture statique, à sa taille : rien à optimiser */}
       <img src={src} alt={`${t('Écran de Meta', 'Meta screen')} : ${titre}`} className="block w-full" loading="lazy" />
-      {(ecran.reperes ?? []).map((r, k) => (
+      {reperes.map((r, k) => (
         <span key={k} aria-hidden data-testid="mode-operatoire-repere" className="pointer-events-none absolute rounded-full border-[3px] border-danger-500"
           style={{ left: `${r.x}%`, top: `${r.y}%`, width: `${r.l}%`, height: `${r.h}%` }} />
       ))}

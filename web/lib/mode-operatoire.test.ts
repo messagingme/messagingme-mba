@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { casDuModeOperatoire, MODE_OPERATOIRE, morceauxDeConsigne, NOM_DU_CAS, type CasModeOperatoire } from './partage/mode-operatoire';
+import { captureDe, casDuModeOperatoire, MODE_OPERATOIRE, morceauxDeConsigne, NOM_DU_CAS, type CasModeOperatoire } from './partage/mode-operatoire';
 
 // Hors de `lib/partage/`, qui n'importe que lui-même (`tests/partage.test.ts`).
 const PUBLIC = join(__dirname, '..', 'public', 'mode-operatoire');
@@ -29,13 +29,26 @@ describe('le mode opératoire de la fenêtre de Meta', () => {
   it('🔴 chaque capture citée existe, et chaque repère tient dans l’image', () => {
     for (const cas of CAS) {
       for (const e of MODE_OPERATOIRE[cas]) {
-        if (e.capture) expect(existsSync(join(PUBLIC, `${e.capture}.webp`)), `${cas}/${e.cle} : ${e.capture}.webp`).toBe(true);
-        for (const r of e.reperes ?? []) {
+        for (const nom of [e.capture, e.captureEn?.nom]) {
+          if (nom) expect(existsSync(join(PUBLIC, `${nom}.webp`)), `${cas}/${e.cle} : ${nom}.webp`).toBe(true);
+        }
+        for (const r of [...(e.reperes ?? []), ...(e.captureEn?.reperes ?? [])]) {
           expect(e.capture, `${cas}/${e.cle} : un repère sans capture`).toBeDefined();
           expect(r.x >= 0 && r.y >= 0 && r.l > 0 && r.h > 0 && r.x + r.l <= 100 && r.y + r.h <= 100, `${cas}/${e.cle}`).toBe(true);
         }
       }
     }
+  });
+
+  it('🔴 en anglais, l’image anglaise avec SES repères ; sinon la française, jamais les repères de l’une sur l’autre', () => {
+    const ecran = (cle: string) => MODE_OPERATOIRE.coexistence.find((e) => e.cle === cle)!;
+    expect(captureDe(ecran('numero'), 'fr')).toEqual({ nom: 'numero-application', reperes: ecran('numero').reperes });
+    expect(captureDe(ecran('numero'), 'en')).toEqual({ nom: 'numero-application.en', reperes: ecran('numero').captureEn!.reperes });
+    // Une image anglaise sans repère n'emprunte pas ceux de la française.
+    expect(captureDe({ ...ecran('numero'), captureEn: { nom: 'profil.en' } }, 'en')).toEqual({ nom: 'profil.en', reperes: [] });
+    // Pas encore filmés : l'image française.
+    for (const cle of ['entreprise', 'qr']) expect(captureDe(ecran(cle), 'en')?.nom, cle).toBe(ecran(cle).capture);
+    expect(captureDe(ecran('connexion'), 'en')).toBeNull();
   });
 
   it('🔴 le code en direct sur le seul numéro fourni ; « Appel téléphonique » y est exigé, jamais le SMS', () => {

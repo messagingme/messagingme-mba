@@ -1,7 +1,7 @@
 ---
 description: Keep your WhatsApp Business app and connect the same number to Messaging Me, screen by screen, with the Meta Business account created along the way if needed.
 slug: keep-my-whatsapp-business-app
-traduit_de: 394f16
+traduit_de: 6e7aa6
 bouton_claude: Keep my app from Claude Code, for free
 bouton_console: Keep my app in the console
 ---
@@ -36,8 +36,8 @@ choose “Create a business portfolio”: it is created along the way.
 and your website.
 
 **6. Link your app.** In the WhatsApp Business app on your phone, tap “Connect” in the message from the official
-Facebook business account, or go through the ⋮ menu: “Settings”, “Account”, “Business Platform”, then “Connect to
-the Business Platform”.
+Facebook business account, or go through the ⋮ menu: “Settings”, “Account”, “Business apps
+and services”.
 
 Confirm sharing your chat history, then scan the QR code the window shows. If scanning does
 not work, choose on the phone to enter the access code instead, and type the code the window shows. Messaging Me does not take
@@ -49,7 +49,7 @@ over your contacts or past conversations: they stay in the app.
 account, its conversations, and pass your account’s events on to Meta. Confirm.
 
 **9. Finish.** “Your account is connected to Messaging Me”: your WhatsApp account is created, and your portfolio if it
-is new. Click “Finish”; the payment method at Meta can wait for your first template. Your number shows on the Home
+is new. Click “Continue to feature setup” (or “Finish”); the payment method at Meta can wait for your first template. Your number shows on the Home
 screen. If not, press “Open the Meta window” again: the window picks up what is already created and completes
 the connection.
 

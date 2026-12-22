@@ -7,8 +7,9 @@
  *
  * Les consignes suivent les fiches d'aide (« Numéro fourni par Messaging Me », « Garder mon application WhatsApp
  * Business »). Le geste se met en gras entre `**`. Les captures viennent de `web/public/mode-operatoire/`, recadrées par
- * `scripts/mode-operatoire/recadrer.py` ; elles montrent la fenêtre de Meta en français, et la consigne anglaise cite les
- * libellés anglais de Meta. Un repère est un cercle en pourcentage de l'image : `x`, `y` (coin haut gauche), `l`, `h`.
+ * `scripts/mode-operatoire/recadrer.py`, en français ; un écran filmé en anglais a aussi `captureEn`, avec SES repères (la
+ * fenêtre du téléphone n'a pas les proportions de celle de l'ordinateur). Sans elle, la console anglaise garde l'image
+ * française, dont la consigne cite les libellés anglais de Meta. Un repère est un cercle en pourcentage de l'image : `x`, `y` (coin haut gauche), `l`, `h`.
  *
  * La ligne de crédit (la fenêtre du partenaire) n'a pas de mode opératoire : ses écrans diffèrent, et ses captures ne sont
  * pas encore faites. Le panneau ne s'y ouvre pas.
@@ -24,10 +25,18 @@ export interface EcranMeta {
   /** Le nom du fichier dans `web/public/mode-operatoire/`, sans extension. */
   readonly capture?: string;
   readonly reperes?: readonly Repere[];
+  /** Le même écran de Meta en anglais (`<nom>.en`), et ses propres repères ; absent : pas encore filmé. */
+  readonly captureEn?: { readonly nom: string; readonly reperes?: readonly Repere[] };
   /** L'écran où se tape le code : le panneau y montre le code capté, en direct (numéro fourni). */
   readonly code?: true;
   /** L'écran où se saisit le numéro fourni : le panneau le rappelle. */
   readonly numero?: true;
+}
+
+/** L'image d'un écran dans la langue du lecteur, avec les repères de CETTE image : jamais ceux de l'autre langue. */
+export function captureDe(ecran: EcranMeta, langue: 'fr' | 'en'): { nom: string; reperes: readonly Repere[] } | null {
+  if (langue === 'en' && ecran.captureEn) return { nom: ecran.captureEn.nom, reperes: ecran.captureEn.reperes ?? [] };
+  return ecran.capture ? { nom: ecran.capture, reperes: ecran.reperes ?? [] } : null;
 }
 
 export type CasModeOperatoire = 'fourni' | 'apporte' | 'coexistence';
@@ -50,7 +59,7 @@ const CONNEXION: EcranMeta = {
   },
 };
 
-const PORTEFEUILLE = (capture: string, reperes: readonly Repere[]): EcranMeta => ({
+const PORTEFEUILLE = (capture: string, reperes: readonly Repere[], captureEn?: EcranMeta['captureEn']): EcranMeta => ({
   cle: 'portefeuille',
   titre: { fr: 'Votre portefeuille business', en: 'Your business portfolio' },
   consigne: {
@@ -59,6 +68,7 @@ const PORTEFEUILLE = (capture: string, reperes: readonly Repere[]): EcranMeta =>
   },
   capture,
   reperes,
+  ...(captureEn ? { captureEn } : {}),
 });
 
 const ENTREPRISE: EcranMeta = {
@@ -80,7 +90,11 @@ const PARTAGE: EcranMeta = {
   },
   capture: 'partage',
   reperes: [{ x: 76, y: 89, l: 23, h: 9 }],
+  captureEn: { nom: 'partage.en', reperes: [{ x: 1, y: 92, l: 98, h: 7 }] },
 };
+
+/** La saisie d'un numéro, en anglais : le sien et celui de son application. Le numéro FOURNI n'est pas filmé. */
+const NUMERO_EN: EcranMeta['captureEn'] = { nom: 'numero-application.en', reperes: [{ x: 4, y: 42, l: 94, h: 13 }] };
 
 /** Le numéro, son code, puis le portefeuille : la fenêtre de Meta ordinaire (numéro fourni, ou le sien). */
 const FOURNI: readonly EcranMeta[] = [
@@ -132,6 +146,7 @@ const APPORTE: readonly EcranMeta[] = FOURNI.map((e): EcranMeta => {
       },
       capture: 'numero-application',
       reperes: [{ x: 3, y: 28, l: 95, h: 13 }],
+      captureEn: NUMERO_EN,
     };
   }
   if (e.cle === 'code') {
@@ -159,6 +174,7 @@ const COEXISTENCE: readonly EcranMeta[] = [
     },
     capture: 'numero-application',
     reperes: [{ x: 3, y: 28, l: 95, h: 13 }],
+    captureEn: NUMERO_EN,
   },
   {
     cle: 'profil',
@@ -168,8 +184,11 @@ const COEXISTENCE: readonly EcranMeta[] = [
       en: 'Meta shows your app’s profile: its name, photo and number. **If it matches, “Next”**; otherwise, go back and fix the number.',
     },
     capture: 'profil',
+    captureEn: { nom: 'profil.en' },
   },
-  PORTEFEUILLE('portefeuille-application', [{ x: 3, y: 43, l: 95, h: 14 }]),
+  PORTEFEUILLE('portefeuille-application', [{ x: 3, y: 43, l: 95, h: 14 }], {
+    nom: 'portefeuille-application.en', reperes: [{ x: 4, y: 36, l: 94, h: 13 }],
+  }),
   ENTREPRISE,
   {
     cle: 'qr',
@@ -189,6 +208,7 @@ const COEXISTENCE: readonly EcranMeta[] = [
       en: 'Check its name and time zone, then **“Next”**.',
     },
     capture: 'compte-whatsapp',
+    captureEn: { nom: 'compte-whatsapp.en' },
   },
   PARTAGE,
   {
@@ -196,10 +216,11 @@ const COEXISTENCE: readonly EcranMeta[] = [
     titre: { fr: 'Terminer', en: 'Finish' },
     consigne: {
       fr: '« Votre compte est associé à Messaging Me » : **« Terminer »**. Le moyen de paiement chez Meta peut attendre votre premier modèle.',
-      en: '“Your account is connected to Messaging Me”: **“Finish”**. Meta’s payment method can wait for your first template.',
+      en: '“Your account is connected to Messaging Me”: **“Continue to feature setup”** (or “Finish”). Meta’s payment method can wait for your first template.',
     },
     capture: 'terminer-application',
     reperes: [{ x: 78, y: 89, l: 20, h: 8 }],
+    captureEn: { nom: 'terminer-application.en', reperes: [{ x: 4, y: 88, l: 94, h: 10 }] },
   },
 ];
 

@@ -9254,8 +9254,9 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   dans l'application, la saisie du code d'accès). Une fenêtre fermée avant la fin appelle l'aide sans alerter.
 - 🔴 **Sur téléphone, la connexion par redirection** (plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`) : la
   fenêtre de Meta s'ouvre en onglet, et son code revient à la page par le lien entre deux onglets, que le passage dans
-  WhatsApp Business casse. Sur téléphone (`estTelephone`) ET, tant que l'essai dure, avec la marque `?essai=redirection`
-  gardée pour l'onglet (`redirectionPossible`), la console demande `GET /tenants/:tenantId/embedded-signup/lien` (session
+  WhatsApp Business casse. Sur tout téléphone (`redirectionPossible` : `estTelephone`, sauf après un départ raté dans
+  l'onglet, qui rend la fenêtre) et pour l'application gardée seulement (le code d'un numéro fourni s'affiche sur notre
+  page, que l'onglet quitterait), la console demande `GET /tenants/:tenantId/embedded-signup/lien` (session
   d'admin seule) et envoie l'onglet vers `https://www.facebook.com/<v>/dialog/oauth` (`adresseDeMeta` : la configuration
   et les `extras` de la fenêtre, `redirect_uri`, `state` signé par `signerEtat`). Meta renvoie sur `GET
   /embedded-signup/retour` (module `embedded-signup-retour`, classe `code-url`) : l'état est relu (`lireEtat`), le membre
@@ -9269,6 +9270,8 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   pas QUEL compte vient d'être partagé, et le jeton ouvre tous ceux du client : `seulComptePossible` ne choisit que s'il
   n'en reste qu'UN (pas dans un autre espace, un seul numéro, dans l'application ou non comme le départ le demandait), et
   refuse au moindre doute (`plusieurs_comptes`, la page renvoie à l'ordinateur). La fenêtre muette ne choisit jamais.
+  Sur téléphone, `/connecter-whatsapp` relit l'état du compte à chaque retour à l'écran, puis pendant une minute : le client
+  peut retrouver l'onglet d'avant la connexion.
 - 🔴 **La fenêtre restée sans issue** (plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`, l'espace azw1y0) :
   une fenêtre de Meta peut ne rien rendre du tout (ni code, ni annonce, ni page quittée : un iPhone qui change d'onglet
   ne décharge pas la page). À chaque `fenetre_ouverte`, le serveur lit la dernière étape de fenêtre de l'espace
@@ -9292,7 +9295,9 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   `erreurMeta`, `contactPerdu`), variantes `attente` et `echec` du `Bouton`. Le panneau `web/components/ModeOperatoire.tsx`
   lit une source unique, `web/lib/partage/mode-operatoire.ts` (les écrans par cas, `casDuModeOperatoire` depuis l'issue
   ouverte ; aucun pour la ligne de crédit), et des captures recadrées par `scripts/mode-operatoire/recadrer.py` depuis
-  celles des fiches d'aide (`web/public/mode-operatoire/`). `ParcoursNumero` l'ouvre quand `busy` passe à vrai, le
+  celles des fiches d'aide (`web/public/mode-operatoire/`). La console anglaise montre `captureEn` (`captureDe`), l'écran
+  de Meta en anglais avec SES repères ; à défaut (l'entreprise, le code QR, les écrans du numéro fourni), l'image
+  française. `ParcoursNumero` l'ouvre quand `busy` passe à vrai, le
   ferme à la connexion ; il est `fixed` à gauche à partir de `lg` fenêtre ouverte, dans la page sinon. Au contact
   perdu, `BoutonFenetreMeta` s'efface : l'encadré `ContactPerdu` porte seul « Reprendre la connexion ». 🔴 Aucun clic n'y est
   nécessaire fenêtre ouverte (un clic ramène la page devant) : tout est déplié, et l'agrandissement d'une capture n'existe

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bouton } from '@/components/Bouton';
 import { useT } from '@/lib/i18n';
 import { estTelephone } from '@/lib/conseil-ordinateur';
@@ -61,7 +61,10 @@ export const CONSEIL_ORDINATEUR = {
         },
       },
     ],
-    film: { fr: 'Voir les étapes en vidéo (1 min 25)', en: 'Watch the steps (1 min 25)' },
+    film: {
+      titre: { fr: 'Voir la vidéo', en: 'Watch the video' },
+      texte: { fr: 'Les étapes filmées sur un téléphone, 1 min 25', en: 'The steps filmed on a phone, 1 min 25' },
+    },
   },
   /** Sur la page du lien de Claude, l'adresse a perdu son jeton : le lien se redemande, depuis l'ordinateur. */
   texteLien: {
@@ -87,6 +90,7 @@ export function ConseilOrdinateur({ surLeLienDeClaude = false, compteMeta = 'nsp
   const [telephone, setTelephone] = useState(false);
   const [redirection, setRedirection] = useState(false);
   const [copie, setCopie] = useState(false);
+  const film = useRef<HTMLVideoElement>(null);
   useEffect(() => { setTelephone(estTelephone(window)); setRedirection(!surLeLienDeClaude && redirectionPossible()); }, [surLeLienDeClaude]);
   if (!telephone) return null;
   if (redirection) {
@@ -104,12 +108,19 @@ export function ConseilOrdinateur({ surLeLienDeClaude = false, compteMeta = 'nsp
             </li>
           ))}
         </ol>
-        {/* Replié : un film vertical déployé repousserait le bouton du départ hors de l'écran. */}
-        <details className="mt-4">
-          <summary data-testid="voir-film-connexion" className="cursor-pointer list-none rounded-controle bg-white px-3 py-2 text-center font-semibold text-brand-700">
-            {t(CONSEIL_ORDINATEUR.preparation.film.fr, CONSEIL_ORDINATEUR.preparation.film.en)}
+        {/* Replié : un film vertical déployé repousserait le bouton du départ hors de l'écran. Un vrai bouton, avec son
+            rond de lecture (Julien, 2026-12-22) : une barre de texte ne disait pas qu'une vidéo s'ouvrait. Il la lance. */}
+        <details className="mt-4" onToggle={(e) => { if (e.currentTarget.open) void film.current?.play().catch(() => undefined); else film.current?.pause(); }}>
+          <summary data-testid="voir-film-connexion" className="flex cursor-pointer list-none items-center gap-3 rounded-controle bg-white p-3 text-brand-700 shadow-mm-lg active:bg-brand-100 [&::-webkit-details-marker]:hidden">
+            <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-600">
+              <span className="ml-1 border-y-[10px] border-l-[16px] border-y-transparent border-l-white" />
+            </span>
+            <span>
+              <span className="block text-base font-bold">{t(CONSEIL_ORDINATEUR.preparation.film.titre.fr, CONSEIL_ORDINATEUR.preparation.film.titre.en)}</span>
+              <span className="block text-xs text-ink-700">{t(CONSEIL_ORDINATEUR.preparation.film.texte.fr, CONSEIL_ORDINATEUR.preparation.film.texte.en)}</span>
+            </span>
           </summary>
-          <video data-testid="film-connexion-telephone" className="mt-2 w-full rounded-controle bg-black" controls playsInline preload="none"
+          <video ref={film} data-testid="film-connexion-telephone" className="mt-2 w-full rounded-controle bg-black" controls muted playsInline preload="none"
             src={t('/films/connecter-telephone.mp4', '/films/connecter-telephone.en.mp4')}
             poster={t('/films/connecter-telephone.webp', '/films/connecter-telephone.en.webp')} />
         </details>
