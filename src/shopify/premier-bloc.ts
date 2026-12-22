@@ -93,6 +93,8 @@ export type PremierBloc =
     boutons: WorkflowButton[];
     /** Les sources effectives, par position : celles du template, remplacées par celles du bloc. */
     params: TemplateParam[];
+    /** Le PDF d'en-tête choisi dans le bloc (`documentUrl`), à la place du fichier du template ; absent, le fichier part. */
+    documentDuBloc?: string;
     /** Une flèche part du bloc : sans elle, le premier message part seul et aucun parcours ne naît. */
     aUneSuite: boolean;
   }
@@ -123,6 +125,7 @@ export async function premierBloc(
   return {
     etat: 'pret', workflowId, noeudId: bloc.id, modele: action.templateName, langue: action.language,
     boutons: action.buttons, params, aUneSuite: wf.graph.edges.some((e) => e.source === bloc.id),
+    ...(action.documentUrl !== undefined ? { documentDuBloc: action.documentUrl } : {}),
   };
 }
 

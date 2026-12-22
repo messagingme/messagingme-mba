@@ -1,6 +1,6 @@
 ---
 slug: integrate-whatsapp-with-hubspot
-traduit_de: b13b07
+traduit_de: 53ad6b
 description: WhatsApp in HubSpot: every analyzed conversation becomes an action, your lists become campaigns, you reply without leaving HubSpot.
 ---
 # Integrate WhatsApp with HubSpot, without Sales Hub
@@ -159,7 +159,8 @@ launch a scenario when a deal reaches a stage”. Then, in Scenario > Automation
 choose the pipeline and the stage.
 
 The scenario opens under the list; its first block, marked “first message”, is the
-Utility template sent to the deal's contact when the deal reaches that stage. Choose that template, link its variables
+template, Utility or Marketing, sent to the deal's contact when the deal reaches that stage. For a Marketing template,
+your contacts' consent is your responsibility. Choose that template, link its variables
 to the record's fields, publish, then switch the line on. Under “Appointment”, “Add an appointment” on a “date and time”
 field imported from HubSpot, with the delay before or after: an appointment reminder.
 

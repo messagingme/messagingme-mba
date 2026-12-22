@@ -59,6 +59,8 @@ export interface EnvoiShopify {
   sourceConsentement: string;
   /** L'origine d'une fiche que ce message crée : `shopify` par défaut, `woocommerce` pour une commande WooCommerce (lot 2). */
   neeDe?: NeeDe;
+  /** Le PDF d'en-tête choisi dans le premier bloc (`PremierBloc.documentDuBloc`). */
+  documentDuBloc?: string | undefined;
   /** Le pont du parcours d'événement (`pontDuPremierBloc`) ; absent, le premier message part seul. */
   parcoursEvenement?: ParcoursEvenementDeCampagne;
   /**
@@ -102,6 +104,7 @@ export async function envoyerShopify(envoyer: EnvoyerPublic, e: EnvoiShopify): P
     // `neeDe` : une fiche que ce message crée est née d'un envoi Shopify ; jamais écrite, le premier 131026 la supprime.
     nom: e.nomLigne, sansCampagneVide: true, neeDe: e.neeDe ?? 'shopify',
     ...(e.parcoursEvenement !== undefined ? { parcoursEvenement: e.parcoursEvenement } : {}),
+    ...(e.documentDuBloc !== undefined ? { documentDuBloc: e.documentDuBloc } : {}),
   });
   // Un 200 sans campagne (personne d'envoyable, `sansCampagneVide`) porte un `sendId` vide : rien à relier.
   const campagne = !compteurEnvoiRefuse(r) && (r.statut === 200 || r.statut === 201) ? (r.corps as RapportEnvoi).sendId : '';

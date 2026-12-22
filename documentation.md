@@ -5484,7 +5484,13 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   en le nommant, jamais le fichier d'exemple à sa place. La recette ne le dit pas : `decompilerGraphe` rend
   `scenario_not_describable` (`RESTE_A_L_EDITEUR`, `pdf_du_template`), sans quoi `update_scenario` l'effacerait ; la vue
   de `get_scenario` le montre (`document`). La suppression d'un fichier de la médiathèque le voit déjà (recherche de son
-  adresse dans tout le graphe), la duplication d'espace le compte dans `imagesSource`.
+  adresse dans tout le graphe), la duplication d'espace le compte dans `imagesSource`. 🔴 Le PREMIER bloc d'une automation
+  (HubSpot étape et rendez-vous, Shopify, WooCommerce) ne passe pas par l'exécuteur : `premierBloc` le lit et le cœur public
+  l'envoie. Le PDF y voyage par `documentDuBloc` (`PremierBloc`, puis `OptionsEnvoiPublic`), se range dans
+  `campaign_recipients.document_code` à la place d'un code `doc_…`, et le worker le prépare (`documentDuDestinataire`).
+- **Une ligne HubSpot envoie un premier template Service ou Marketing** (`src/hubspot/circuit.ts`) : le client l'a choisi et a
+  allumé la ligne, il en répond. Le destinataire porte `consent: opted_in`, source `hubspot:<ligne>`, comme pour Shopify ; un
+  STOP n'est jamais levé.
 - **Un parcours qui écrit un champ HubSpot du CONTACT le remonte** (cadrage
   `~/mm-hubspot/docs/2026-11-06-remontee-champs-cadrage.md`) : les écritures de fiche de l'exécuteur (`setField`,
   `clearField`) sont enveloppées dans le câblage par `avecRemonteeHubspot` (`src/hubspot-workflow/remontee.ts`,

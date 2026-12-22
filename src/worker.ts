@@ -1,4 +1,5 @@
 import { enteteParDestinataire } from './documents/entete';
+import { documentDuDestinataire } from './workflow/envois-bloc';
 import { config } from './config';
 import { PgBossQueue } from './queue/pgboss';
 import { pool, mesureAttentePool } from './db/pool';
@@ -444,7 +445,7 @@ export async function demarrerWorker(): Promise<void> {
   // l'Inbox avec la même sémantique. Tout lancement passe par `lancements` (`src/workflow/lancements.ts`) : un
   // câblage choisit un TYPE, jamais un réglage de démarrage.
   const {
-    executor: workflowExecutor, reveilCourt, lancements, runStore, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, preparerDocumentDuContact, buildEvalContext, rcsStack, ecrituresDeFiche,
+    executor: workflowExecutor, reveilCourt, lancements, runStore, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, prepareFichierDuBloc, preparerDocumentDuContact, buildEvalContext, rcsStack, ecrituresDeFiche,
     agentSessions, envoyerTexteAgent, poserTagDepuisAgent, etiquettes,
   } = workflowRuntime;
 
@@ -1317,7 +1318,8 @@ export async function demarrerWorker(): Promise<void> {
         // Le PDF qu'un appel de l'API publique donne à un destinataire (`campaign_recipients.document_code`) : la lecture du
         // bloc de scénario, bornée à CET espace et à CE numéro, puis le dépôt chez Meta. Dans le bloc non-DRY_RUN : elle
         // appelle Meta ; en DRY_RUN un tel destinataire échoue avec sa raison plutôt que de partir sans son document.
-        preparerDocumentDuContact,
+        // Ou le PDF choisi dans le premier bloc d'une automation, dont l'adresse voyage à la même place.
+        preparerDocumentDuContact: documentDuDestinataire({ prepareFichierDuBloc, preparerDocumentDuContact }),
         // La catégorie du template chez Meta, par le même cache : elle choisit `sendMarketing` (plan du 2026-10-14).
         categorieDuModele: async (tenant: string, name: string, language: string) =>
           (await templateVarInfo(tenant, name, language))?.category ?? null,

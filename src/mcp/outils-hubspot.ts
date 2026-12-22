@@ -540,7 +540,8 @@ export const OUTILS_HUBSPOT_LIGNES: OutilMcp[] = [
     description:
       'Sets the first message of a HubSpot automation and/or turns it on or off, as Scenario > Automation > HubSpot and its '
       + 'scenario builder do. template and language: an APPROVED template (create_template, then get_template_status); a '
-      + 'deal_stage or meeting line sends only a Utility template (it has no marketing consent), a workflow line may send '
+      + 'deal_stage or meeting line sends a Utility or a Marketing one (turning the line on is the customer\'s decision: the '
+      + 'contact is recorded as consenting, a STOP still wins), a workflow line may send '
       + 'a Marketing one when the HubSpot workflow ticks its marketing box (10 variables at most there). A carousel template is '
       + 'refused. variables: one source per variable of the '
       + 'template, in order ({{1}}, {{2}}...): { field: a field key of the workspace, e.g. the hs_ properties imported from '

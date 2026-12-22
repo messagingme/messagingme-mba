@@ -10,9 +10,9 @@ import type { LigneHubspot } from './lignes';
  * premier bloc PUBLIÉ du scénario de la ligne (un template marqué), envoyé par le cœur public qui ne coupe pas le fil, et le
  * pont du parcours d'événement (`evenement_hubspot`) quand le bloc a une suite. Le schéma de Shopify (`servir`), avec ce qui
  * change pour HubSpot :
- *   - 🔴 AUCUN consentement écrit (jamais le `consent: 'opted_in'` de Shopify) et Service seulement : HubSpot n'atteste
- *     l'accord marketing que par l'action d'un workflow (`accordMarketing`), qu'une ligne n'a pas. Un premier template
- *     Marketing est refusé sur la catégorie que Meta rend (`modele_refuse`) ;
+ *   - 🔴 le destinataire porte `consent: opted_in` et sa source, comme pour Shopify (décision de Julien du 2026-12-22) :
+ *     choisir le template et allumer la ligne, c'est la décision du client, Marketing compris, et il en répond. Aucune case,
+ *     aucune question. `appliquerConsentement` ne lève jamais un STOP : la fiche reste désabonnée, le tri l'écarte ;
  *   - les données du deal se lisent sur la FICHE (décision 38) : la route y a écrit les champs `hs_*` avant ; une source
  *     `variable` du premier bloc n'a donc rien à lire, et rien ne part (`donnee_manquante`) ;
  *   - 🔴 le plafond par ligne (décision 36) : une étape changée sur beaucoup de deals d'un coup est bornée par heure, comme le
@@ -99,10 +99,11 @@ export async function servirLigneHubspot(d: DepsCircuitHubspot, tenantId: string
         idempotencyKey: e.origine,
         target: { template: { name: bloc.modele, language: bloc.langue } },
         params: bloc.params.map((p) => ({ position: p.position, source: p.source })),
-        recipients: [{ phone: e.telephone }],
+        recipients: [{ phone: e.telephone, consent: 'opted_in', consentSource: `hubspot:${e.ligne.id}` }],
       };
       issue = issueDeLEnvoi(await d.envoyer(tenantId, corps, async () => true, {
-        nom: nomDansCampagnes(e.ligne), sansCampagneVide: true, serviceSeulement: true,
+        nom: nomDansCampagnes(e.ligne), sansCampagneVide: true,
+        ...(bloc.documentDuBloc !== undefined ? { documentDuBloc: bloc.documentDuBloc } : {}),
         ...(pont !== undefined ? { parcoursEvenement: pont } : {}),
       }));
     }

@@ -67,9 +67,25 @@ export type TplInfo = {
 };
 
 /** Le nom sous lequel un PDF arrive chez le contact : le sien, avec l'extension que WhatsApp lit pour l'icône. */
-function nomDuDocument(nom: string | null): string {
+export function nomDuDocument(nom: string | null): string {
   const n = (nom ?? '').trim() || 'document';
   return /\.pdf$/i.test(n) ? n : `${n}.pdf`;
+}
+
+/**
+ * Le PDF que porte un destinataire de campagne (`campaign_recipients.document_code`), prêt pour l'en-tête : une adresse, celle
+ * d'un PDF choisi dans le premier bloc d'une automation (`OptionsEnvoiPublic.documentDuBloc`), se prépare comme le fichier
+ * d'un bloc ; tout le reste est le code d'un document recopié pour CE numéro. 🔴 Pour le moteur de campagne seulement : le
+ * bloc de scénario lit un champ de la fiche, où une adresse n'a jamais valu document. null = non préparé, rien ne part.
+ */
+export function documentDuDestinataire(
+  deps: Pick<DepsEnvoisDeBloc, 'prepareFichierDuBloc' | 'preparerDocumentDuContact'>,
+): DepsEnvoisDeBloc['preparerDocumentDuContact'] {
+  return async (tenant, waId, code) => {
+    if (!/^https?:/i.test(code)) return deps.preparerDocumentDuContact(tenant, waId, code);
+    const pdf = await deps.prepareFichierDuBloc(tenant, code);
+    return pdf?.type === 'document' ? { mediaId: pdf.mediaId, nom: nomDuDocument(pdf.nom) } : null;
+  };
 }
 
 /** Les méthodes du client Meta que ces envois appellent, et elles seules. */

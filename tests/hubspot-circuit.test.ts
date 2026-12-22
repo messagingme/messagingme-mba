@@ -11,7 +11,7 @@ import { DROITS, type Offre } from '../src/offres/offres';
 
 /**
  * LE CIRCUIT D'UNE LIGNE HUBSPOT (menu « Scénario », lot 6b, tâches 1 et 2) : le premier bloc publié part par le cœur public,
- * sans consentement écrit et Service seulement, la clé est l'origine, le pont naît en `evenement_hubspot` quand le bloc a une
+ * avec l'accord du client (Marketing compris, 2026-12-22) et le PDF choisi dans le bloc, la clé est l'origine, le pont naît en `evenement_hubspot` quand le bloc a une
  * suite, et le plafond par ligne borne une étape changée en masse (décision 36).
  */
 const L1 = '11111111-1111-4111-8111-111111111111';
@@ -54,20 +54,29 @@ function monter(o: {
 const EV: EvenementDeLigne = { ligne: LIGNE, telephone: '+33612345678', waId: '33612345678', origine: ORIGINE };
 
 describe('le circuit d’une ligne HubSpot', () => {
-  it('🔴 le premier bloc part par le cœur public : clé = origine, aucun consentement, Service seulement, le pont en evenement_hubspot', async () => {
+  it('🔴 le premier bloc part par le cœur public : clé = origine, l’accord du client et sa source, le pont en evenement_hubspot', async () => {
     const m = monter();
     expect(await servirLigneHubspot(m.deps, 't1', EV)).toBe('envoye');
     expect(m.envois).toEqual([{
       t: 't1',
-      corps: { idempotencyKey: ORIGINE, target: { template: { name: 'bienvenue', language: 'fr' } }, params: [], recipients: [{ phone: '+33612345678' }] },
+      corps: { idempotencyKey: ORIGINE, target: { template: { name: 'bienvenue', language: 'fr' } }, params: [], recipients: [{ phone: '+33612345678', consent: 'opted_in', consentSource: `hubspot:${L1}` }] },
       options: {
-        nom: 'HubSpot · étape · Étape Gagné', sansCampagneVide: true, serviceSeulement: true,
+        nom: 'HubSpot · étape · Étape Gagné', sansCampagneVide: true,
         parcoursEvenement: { workflowId: 'wf-1', noeudId: 'depart', type: 'evenement_hubspot', origine: ORIGINE, boutons: [] },
       },
     }]);
-    expect(JSON.stringify(m.envois[0]!.corps)).not.toContain('consent');
     // Le tir est marqué avant l'envoi et GARDÉ : il compte au plafond.
     expect(m.tirs).toEqual([`compte:${L1}`, `tir:${L1}:33612345678:`]);
+  });
+
+  it('🔴 le PDF choisi dans le premier bloc part avec l’envoi ; sans choix, aucune option', async () => {
+    const pdf = 'https://fichiers.exemple.fr/m/abc123.pdf';
+    const m = monter({ graphe: graphe({ data: { documentUrl: pdf } }) });
+    expect(await servirLigneHubspot(m.deps, 't1', EV)).toBe('envoye');
+    expect(m.envois[0]!.options.documentDuBloc).toBe(pdf);
+    const sans = monter();
+    await servirLigneHubspot(sans.deps, 't1', EV);
+    expect(sans.envois[0]!.options).not.toHaveProperty('documentDuBloc');
   });
 
   it('sans suite, ou sur une offre sans `scenarios` : le premier message part seul, aucun parcours ne naît', async () => {
@@ -105,7 +114,7 @@ describe('le circuit d’une ligne HubSpot', () => {
     expect(m.tirs).toEqual([`compte:${L1}`, `tir:${L1}:33612345678:2026-11-20T09:00:00Z`]);
   });
 
-  it('🔴 rien n’est parti (STOP, Marketing refusé, numéro relié par QR code) : le tir est effacé, une tentative suivante le regagne', async () => {
+  it('🔴 rien n’est parti (STOP, modèle refusé, numéro relié par QR code) : le tir est effacé, une tentative suivante le regagne', async () => {
     const cas: Array<[ReturnType<typeof monter>, string]> = [
       [monter({ reponse: { statut: 200, corps: { sendId: '', recipientCount: 0, skipped: [{ index: 0, reason: 'opted_out' }] } } }), 'desabonne'],
       [monter({ reponse: { statut: 422, corps: { code: 'template_rejected', categorie: 'marketing' } } }), 'modele_refuse'],

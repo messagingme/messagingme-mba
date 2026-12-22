@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
-import { creerEnvoisDeBloc, type ClientDesEnvois, type DepsEnvoisDeBloc, type EnvoisDeBloc, type TplInfo } from '../src/workflow/envois-bloc';
+import { creerEnvoisDeBloc, documentDuDestinataire, type ClientDesEnvois, type DepsEnvoisDeBloc, type EnvoisDeBloc, type TplInfo } from '../src/workflow/envois-bloc';
 import { buildWorkflowRuntime } from '../src/workflow/wiring';
 import type { SendRefusal, WorkflowExecutorDeps } from '../src/workflow/executor';
 import { problemeLienBouton, type LienBouton } from '../src/workflow/engine';
@@ -336,6 +336,19 @@ describe('sendTemplate, branche « variables déjà résolues » (campagne de sc
       await image.envois.sendTemplate(T, W, NOM, LANGUE, [], []);
       expect(image.deps.preparerDocumentDuContact).not.toHaveBeenCalled();
     });
+  });
+
+  it('🔴 le PDF d’un destinataire de campagne : une adresse se prépare comme le fichier d’un bloc, un code reste le document du contact', async () => {
+    const prepareFichierDuBloc = vi.fn(async () => ({ mediaId: 'media-du-bloc', type: 'document' as const, nom: 'Proposition' }));
+    const preparerDocumentDuContact = vi.fn(async () => ({ mediaId: 'media-du-contact', nom: 'Devis.pdf' }));
+    const lire = documentDuDestinataire({ prepareFichierDuBloc, preparerDocumentDuContact });
+    expect(await lire(T, W, 'https://fichiers.exemple.fr/m/abc.pdf')).toEqual({ mediaId: 'media-du-bloc', nom: 'Proposition.pdf' });
+    expect(preparerDocumentDuContact).not.toHaveBeenCalled();
+    expect(await lire(T, W, 'doc_abc')).toEqual({ mediaId: 'media-du-contact', nom: 'Devis.pdf' });
+    expect(prepareFichierDuBloc).toHaveBeenCalledTimes(1);
+    // Non préparé, ou pas un PDF : null, le destinataire échoue avec sa raison, jamais le fichier du template.
+    expect(await documentDuDestinataire({ prepareFichierDuBloc: async () => null, preparerDocumentDuContact })(T, W, 'https://x.fr/a.pdf')).toBeNull();
+    expect(await documentDuDestinataire({ prepareFichierDuBloc: async () => ({ mediaId: 'm', type: 'image', nom: null }), preparerDocumentDuContact })(T, W, 'https://x.fr/a.png')).toBeNull();
   });
 
   describe('le PDF d’en-tête choisi dans le bloc (plan du 2026-12-21)', () => {

@@ -22,6 +22,7 @@ import {
 } from '../src/api/envoi-public';
 import { envoyerShopify, type EnvoiShopify } from '../src/shopify/envoi';
 import { envoyerPourWorkflow, type EnvoiWorkflow } from '../src/hubspot-workflow/envoi';
+import { servirLigneHubspot, type DepsCircuitHubspot } from '../src/hubspot/circuit';
 import type { BuiltRecipient, ChampsFiche, ContactEnvoi } from '../src/campaign/build';
 import type { EnvoiApiBrut } from '../src/campaign/store.pg';
 import type { ClesFiche, ModeCreation } from '../src/api/fiche';
@@ -2338,6 +2339,59 @@ describe('POST /v1/sends : le PDF propre au destinataire (`recipients[0].documen
       expect([comptes, ...etat(a)]).toEqual([0, 0, 0, 0, 0]);
       await a.server.close();
     }
+  });
+
+  /**
+   * 🔴 LE CAS DE JULIEN, DE BOUT EN BOUT (2026-12-22) : une transaction change d'étape, le premier bloc de l'automation porte
+   * un template MARKETING et un PDF choisi. Le vrai circuit sur le vrai cœur : la veille, chaque moitié était testée seule,
+   * et le message ne partait pas (Marketing refusé) puis serait parti avec le PDF du template (choix du bloc ignoré).
+   */
+  describe('une automation HubSpot : template Marketing et PDF choisi dans le bloc', () => {
+    const PDF = 'https://fichiers.exemple.fr/m/abc123.pdf';
+    const servir = (a: ReturnType<typeof app>, documentUrl: string | undefined) => {
+      const graph = { nodes: [{ id: 'depart', type: 'template', position: { x: 0, y: 0 }, data: { verrouille: true, templateName: 'proposition', language: 'fr', ...(documentUrl ? { documentUrl } : {}) } }], edges: [] };
+      const deps: DepsCircuitHubspot = {
+        envoyer: (t, corps, compter, options) => lancerEnvoiPublic(a.sends, t, corps, undefined, compter, options),
+        filiere: async () => 'api',
+        lectures: { workflows: { getById: async () => ({ id: 'wf-h', rayon: 'hubspot', graph }) as never }, indices: { get: async () => [] } },
+        offres: { offreDe: async () => ({ offre: 'entreprise', droits: DROITS.entreprise, retourEnBaseLe: null }) },
+        tirs: { firedSince: async () => 0, markFired: async () => true, clearFired: async () => {} }, plafondParHeure: 0,
+      };
+      return servirLigneHubspot(deps, 't1', {
+        ligne: { id: 'l1', famille: 'etape', config: { pipelineId: 'default', stageId: 's', stageLabel: 'RDV 2' }, actif: true, workflowId: 'wf-h', nom: 'RDV 2' },
+        telephone: PHONE(1), waId: PHONE(1).slice(1), origine: 'hubspot:etape:l1:42:s:2026-12-22',
+      });
+    };
+    const MARKETING: Partial<Monde> = { modele: { statut: 'approuve', categorie: 'marketing', variables: 0 }, entete: { parDestinataire: false } };
+    const inconnu = () => new Map([[C1, { ...fiche(C1, 1), optInStatus: 'unknown' as const }]]);
+
+    it('🔴 part à un contact sans accord connu, avec le PDF du bloc, sans rien télécharger', async () => {
+      const a = app({}, { ...MARKETING, fiches: inconnu() });
+      expect(await servir(a, PDF)).toBe('envoye');
+      expect(a.cap.sends[0]!.recipients).toMatchObject([{ toE164: PHONE(1), documentCode: PDF }]);
+      expect(a.cap.telechargements).toEqual([]);
+      await a.server.close();
+    });
+
+    it('🔴 un STOP reste infranchissable', async () => {
+      const a = app({}, { ...MARKETING, fiches: new Map([[C1, { ...fiche(C1, 1), optInStatus: 'opted_out' as const }]]) });
+      expect(await servir(a, PDF)).toBe('desabonne');
+      expect(a.cap.sends).toEqual([]);
+      await a.server.close();
+    });
+
+    it('sans PDF choisi, ou sur un template sans en-tête Document : le fichier du template, comme avant ; un template marqué reste refusé', async () => {
+      const sans = app({}, { ...MARKETING, fiches: inconnu() });
+      expect(await servir(sans, undefined)).toBe('envoye');
+      expect(sans.cap.sends[0]!.recipients[0]).not.toHaveProperty('documentCode');
+      const autre = app({}, { ...MARKETING, entete: null, fiches: inconnu() });
+      expect(await servir(autre, PDF)).toBe('envoye');
+      expect(autre.cap.sends[0]!.recipients[0]).not.toHaveProperty('documentCode');
+      const marque = app({}, { ...MARKETING, entete: { parDestinataire: true }, fiches: inconnu() });
+      expect(await servir(marque, PDF)).toBe('modele_refuse');
+      expect(marque.cap.sends).toEqual([]);
+      for (const x of [sans, autre, marque]) await x.server.close();
+    });
   });
 
   it('les autres adaptateurs du cycle (Shopify, workflow HubSpot) butent sur la même garde : un modèle marqué n’y part pas', async () => {

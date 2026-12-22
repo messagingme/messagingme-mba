@@ -144,7 +144,7 @@ async function servir(
           ? 'donnee_manquante'
           : await envoyerPremierBloc(deps, {
             tenantId: b.tenantId, cle: cleDEnvoi(cle), nomLigne: nomDansCampagnesWoo(automation, valeurs.order_number ?? `#${c.id}`),
-            modele: bloc.modele, langue: bloc.langue, params: bloc.params, valeurs, telephone,
+            modele: bloc.modele, langue: bloc.langue, params: bloc.params, documentDuBloc: bloc.documentDuBloc, valeurs, telephone,
             sourceConsentement: `woocommerce:${b.adresse}`.slice(0, MAX_OPT_IN_SOURCE), neeDe: 'woocommerce',
             parcoursEvenement: await pontSelonLOffre(deps.offres, b.tenantId, bloc, cle, 'evenement_woocommerce'),
           });

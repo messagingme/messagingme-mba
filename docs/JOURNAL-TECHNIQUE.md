@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : une automation HubSpot envoie un template Marketing, et le PDF choisi dans son premier bloc
+
+L'essai 403 de Julien n'est pas parti. Deux causes, trouvées en suivant l'événement jusqu'à la base : la ligne refusait tout
+template Marketing (`serviceSeulement`), sans rien au Journal des erreurs, et le PDF choisi dans le bloc, livré la veille,
+était ignoré par ce chemin.
+
+- **Marketing** : la garde est retirée, dans le circuit comme dans `set_hubspot_line`. Julien : le client prend la
+  responsabilité. L'accord s'écrit comme pour Shopify, sans case ni question ; un STOP tient.
+- **Le PDF** : le premier bloc d'une automation part par le cœur public, pas par l'exécuteur. La veille, le lot et sa
+  relecture avaient cherché qui APPELLE `sendTemplate`, jamais qui LIT ce bloc pour l'envoyer autrement : le cas demandé
+  (une automation HubSpot) était le seul non couvert. Corrigé pour HubSpot, Shopify et WooCommerce, et tenu par un test qui
+  joue le vrai circuit sur le vrai cœur (`tests/v1-sends.test.ts`).
+
 ## 2026-12-22 : créer un agent IA en mode Simple, la mascotte et le logo par défaut
 
 Plan `docs/superpowers/plans/2026-12-21-agent-ia-mode-simple.md`, décisions de Julien au grill du 21. « AI Agent > Créer »

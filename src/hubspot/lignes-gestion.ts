@@ -250,8 +250,7 @@ function avecLePremierMessage(famille: FamilleLigneHubspot, graphe: WorkflowGrap
  * LE PREMIER MESSAGE D'UNE LIGNE (lot 7 du CSM, livraison 7.9) : la mécanique de Shopify (`brancherLePremierBloc`) sur le
  * rayon `hubspot`, pour l'outil `set_hubspot_line`. Une ligne d'étape ou de rendez-vous reçoit le template dans son bloc
  * verrouillé, une ligne de workflow dans le template qui ouvre son scénario. Trois gardes :
- * - le template est APPROUVÉ chez Meta, et Service pour une étape ou un rendez-vous (le circuit refuse un Marketing à chaque
- *   envoi : ces lignes n'ont aucun accord marketing) ;
+ * - le template est APPROUVÉ chez Meta, Service ou Marketing (le client en répond, `./circuit.ts`) ;
  * - chaque variable a sa source, une fois, dans l'ordre ; sans `variables`, les associations de la console (les indices du
  *   template) doivent les couvrir toutes ;
  * - 🔴 la suite du scénario est gardée : un template dont les réponses rapides ne mènent plus aux mêmes branches est refusé.
@@ -279,9 +278,6 @@ export async function poserPremierMessage(
   if (tpl.isCarousel) return refus(422, `« ${m.modele} » est un carrousel : ses cartes se règlent dans le builder, pas ici.`);
   if (l.famille === 'workflow' && v.variables > VARIABLES_WORKFLOW_MAX) {
     return refus(422, `« ${m.modele} » a ${v.variables} variables : l'action de workflow HubSpot en envoie ${VARIABLES_WORKFLOW_MAX} au plus.`);
-  }
-  if (l.famille !== 'workflow' && v.categorie !== 'utility') {
-    return refus(422, `Une ligne d’étape ou de rendez-vous n’envoie qu’un template Service (Utility) : « ${m.modele} » est ${v.categorie}, et ces lignes n’ont aucun accord marketing.`);
   }
   // Les variables : une source par position, ou les associations de la console qui les couvrent toutes.
   if (m.variables !== undefined) {

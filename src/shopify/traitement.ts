@@ -515,7 +515,7 @@ async function servir(deps: DepsTraitementShopify, b: BoutiqueRecue, s: Service)
         ? 'donnee_manquante'
         : await envoyerPremierBloc(deps, {
           tenantId: b.tenantId, cle, nomLigne: `${PREFIXE_LIGNE_SHOPIFY}${LIBELLE[s.evenement]} · ${s.numero}`,
-          modele: bloc.modele, langue: bloc.langue, params: bloc.params, valeurs, telephone: s.telephone,
+          modele: bloc.modele, langue: bloc.langue, params: bloc.params, documentDuBloc: bloc.documentDuBloc, valeurs, telephone: s.telephone,
           // Bornée comme toute source de consentement (`MAX_OPT_IN_SOURCE`) : trop longue, le destinataire serait écarté.
           sourceConsentement: `shopify:${b.domaine}`.slice(0, MAX_OPT_IN_SOURCE),
           parcoursEvenement: await pontSelonLOffre(deps.offres, b.tenantId, bloc, cle, 'evenement_shopify'),

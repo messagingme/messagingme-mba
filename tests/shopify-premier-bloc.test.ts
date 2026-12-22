@@ -97,6 +97,11 @@ describe('le premier bloc d’une ligne Shopify', () => {
     expect(idx.lus).toEqual([[T, 'panier_relance', 'fr']]);
   });
 
+  it('🔴 le PDF d’en-tête choisi dans le bloc est rendu : l’envoi public ne lit pas le graphe, il ne le saurait pas', async () => {
+    const wf = scenario({ nodes: [verrouille({ ...BLOC, documentUrl: ' https://fichiers.exemple.fr/m/abc123.pdf ' })], edges: [] });
+    expect(await premierBloc(lectures(wf).l, T, W, 'shopify')).toMatchObject({ etat: 'pret', documentDuBloc: 'https://fichiers.exemple.fr/m/abc123.pdf' });
+  });
+
   it('les sources : celles du template, remplacées position par position par celles du bloc, dans l’ordre des positions', async () => {
     const indices: ParamHint[] = [
       { position: 2, source: { type: 'literal', value: 'x' } },

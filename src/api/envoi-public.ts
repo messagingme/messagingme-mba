@@ -280,6 +280,8 @@ interface CibleResolue {
   label: string;
   templateName: string;
   templateLanguage: string;
+  /** Cible `template` : le modèle a un en-tête Document (`documentDuBloc` n'a de place que là). */
+  enteteDocument?: boolean;
   /** La catégorie que Meta donne au modèle d'ouverture (une ouverture par modèle) : le prix du premier message en dépend. */
   categorieMeta?: CampaignCategory;
   workflowId?: string;
@@ -356,7 +358,7 @@ async function resoudreCible(
     if (!avecDocument && entete?.parDestinataire === true) {
       return { refus: { statut: 422, code: 'unsendable_target', message: `le template ${c.name} envoie un document propre à chaque destinataire : donnez-le dans recipients.0.document (un seul destinataire par appel)` } };
     }
-    return { ouverture: 'whatsapp_template', category: m.categorie, categorieMeta: m.categorie, label: c.name, templateName: c.name, templateLanguage: c.language };
+    return { ouverture: 'whatsapp_template', category: m.categorie, categorieMeta: m.categorie, label: c.name, templateName: c.name, templateLanguage: c.language, enteteDocument: entete !== null };
   }
   if (c.kind === 'rcsMessage') {
     const r = await resoudreCibleRcs(deps.rcs, tenantId, c.nom);
@@ -534,6 +536,13 @@ export interface OptionsEnvoiPublic {
    * moteur ne dépose de toute façon qu'un document de CET espace et de CE numéro (`preparerDocumentDuContact`).
    */
   documentRecopie?: string;
+  /**
+   * 🔴 INTERNE (premier bloc d'une automation HubSpot, Shopify ou WooCommerce, 2026-12-22) : le PDF d'en-tête choisi dans le
+   * bloc, une adresse de la médiathèque, le même pour tous. Il voyage à la place du code d'un document recopié et le worker
+   * le prépare comme le fichier d'un bloc (`pdfDuBloc`). Sans en-tête Document, ignoré ; un modèle marqué « document par
+   * destinataire » reste refusé avant. JAMAIS lu du corps HTTP.
+   */
+  documentDuBloc?: string;
 }
 
 /**
@@ -821,6 +830,9 @@ export async function lancerEnvoiPublic(
       // Déjà recopié à la préparation (le oui d'un envoi de Claude) : seul son code voyage. Rangé sous un autre numéro ou
       // un autre espace, le moteur ne le trouve pas, et le destinataire échoue avec sa raison, sans autre fichier.
       aEnvoyer = [{ ...premier, documentCode: options.documentRecopie }];
+    } else if (options.documentDuBloc !== undefined && cible.enteteDocument === true) {
+      const documentCode = options.documentDuBloc;
+      aEnvoyer = recipients.map((r) => ({ ...r, documentCode }));
     }
     report = {
       sendId: '',

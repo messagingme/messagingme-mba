@@ -3385,7 +3385,7 @@ scénario, comment importer des contacts.
   deal atteint une étape »** (2026-11-02 ; décochée, ouverte par l'offre qui relie HubSpot, déjà allumée pour un espace
   qui avait une automation « un deal HubSpot atteint une étape » ; éteinte, un changement d'étape ne déclenche rien ;
   allumée, un deal qui atteint l'étape d'une ligne allumée de Scénario > Automation > HubSpot (depuis le 2026-11-20, lot 6
-  du menu « Scénario » : son scénario, dont le premier bloc est un modèle Service, part au contact de la transaction, une
+  du menu « Scénario » : son scénario, dont le premier bloc est un modèle Service ou Marketing, part au contact de la transaction, une
   fois par deal et par étape et par jour, plafonné par ligne ; la même page règle les rappels de rendez-vous sur un champ
   date importé de HubSpot ; les automations « étape » des Autres sont éteintes par la bascule) lui crée sa fiche s'il
   n'en a pas, dans la limite de contacts de l'offre),
@@ -7603,7 +7603,7 @@ la synchro en pause et la reprend, et déconnecte, comme Tools > Intégrations >
   redemande l'accord dans HubSpot.
 - **Les automations HubSpot** (Entreprise) : Claude les liste, en crée (une étape de vente, un rendez-vous, ou un scénario
   qu'un workflow HubSpot lance), pose leur premier message, les allume, les éteint et les supprime, comme l'écran
-  Automation > HubSpot. Le premier message est un modèle approuvé, Service pour une étape ou un rendez-vous, chaque
+  Automation > HubSpot. Le premier message est un modèle approuvé, Service ou Marketing, chaque
   variable prise sur la fiche (les propriétés HubSpot importées, le nom, le téléphone, un texte fixe ou la date) ; la suite
   du scénario reste celle du builder, et un modèle qui déplacerait ses branches est refusé.
 - **Les champs importés** (Entreprise) : Claude lit les champs HubSpot que les workflows écrivent sur les fiches (avec

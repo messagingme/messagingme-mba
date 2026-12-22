@@ -1,5 +1,14 @@
 # todo.md : backlog
 
+## 🟡 Automation HubSpot, Marketing et PDF du bloc : ce que la relecture a laissé (2026-12-22, aucun rouge)
+
+- **Un refus d'une ligne HubSpot ne se voit nulle part** pour le client (l'issue n'est que journalisée) : l'inscrire au
+  Journal des erreurs, comme un refus de bloc. C'est ce silence qui a caché l'essai 403.
+- **Un template « PDF de la fiche du contact » est refusé en premier bloc d'une automation** (`unsendable_target`), alors que
+  le même bloc en cours de parcours l'envoie : lire la fiche sur ce chemin aussi.
+- **Un PDF de bloc non préparé dans une campagne** échoue avec la raison d'un document recopié (« gardé 30 jours »,
+  `DocumentDuDestinataireAbsent`) : une raison à lui.
+
 ## 🟡 La connexion par redirection sur téléphone : ce que la relecture a laissé (2026-12-21, aucun rouge en production)
 
 Plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`.

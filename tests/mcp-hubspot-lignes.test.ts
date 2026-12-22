@@ -175,16 +175,16 @@ describe('le premier message d’une automation', () => {
     expect(liste).toMatchObject({ connected: true, automations_off: false, workflows_off: false, lines: [{ id, template: 'rappel_rdv', family: 'meeting' }] });
   });
 
-  it('🔴 un template non approuvé, inconnu, ou Marketing sur un rendez-vous : refusé, rien d’écrit', async () => {
+  it('🔴 un template non approuvé ou inconnu : refusé, rien d’écrit ; un Marketing sur un rendez-vous est accepté (2026-12-22)', async () => {
     const m = monter();
     const id = await rendezVous(m);
     const avant = JSON.stringify(m.workflows.publie(m.lignes.lignes[0]!.workflowId));
     expect(await refusDe(outil('set_hubspot_line').executer(m.deps, T, { line_id: id, template: 'rappel_attente', language: 'fr', variables: [{ field: 'hs_firstname' }, { now: true }] }, MOI)))
       .toMatchObject({ code: 'conflict' });
     expect(await refusDe(outil('set_hubspot_line').executer(m.deps, T, { line_id: id, template: 'inconnu', language: 'fr' }, MOI))).toMatchObject({ code: 'invalid_args' });
-    expect(await refusDe(outil('set_hubspot_line').executer(m.deps, T, { line_id: id, template: 'promo', language: 'fr', variables: [{ text: 'Julie' }] }, MOI)))
-      .toMatchObject({ code: 'invalid_args', message: expect.stringContaining('Service') });
     expect(JSON.stringify(m.workflows.publie(m.lignes.lignes[0]!.workflowId))).toBe(avant);
+    expect(await outil('set_hubspot_line').executer(m.deps, T, { line_id: id, template: 'promo', language: 'fr', variables: [{ text: 'Julie' }] }, MOI))
+      .toMatchObject({ line: { template: 'promo' } });
   });
 
   it('🔴 une source par variable : le compte, un champ inconnu, un texte que Meta refuserait ; sans variables, les associations doivent tout couvrir', async () => {
