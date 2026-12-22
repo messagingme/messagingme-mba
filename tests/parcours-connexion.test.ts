@@ -7,6 +7,7 @@ import type { OpsParcoursDeps } from '../src/http/ops-parcours';
 import { corpsEtape, journaliserEtape, type EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
 import { ACTIONS_JOURNAL } from '../web/lib/partage/actions-journal';
 import {
+  finsDeFenetre,
   ACTIONS_ECHEC, ACTIONS_PARCOURS, appareilDe, ETAPES_FENETRE, ETAPES_PAGE, passageDe, regrouper, SANS_REPONSE_APRES_MS,
   type EspaceParcours, type EtapeParcours, type JoursParcours,
 } from '../web/lib/partage/parcours-connexion';
@@ -236,6 +237,38 @@ describe('l’appareil et la fenêtre restée sans réponse, dans la frise (2026
     // Une ouverture plus ancienne suivie d'une autre ouverture : seule la dernière (le serveur a écrit l'autre).
     expect(marquees([e(t0, 'numero.fenetre_ouverte'), e(t0 + 1000, 'numero.fenetre_ouverte')], t0 + 2 * SANS_REPONSE_APRES_MS)).toEqual([false, true]);
     expect(marquerSansReponse([], t0)).toEqual([]);
+  });
+});
+
+describe('la fin d’une fenêtre de Meta, dans la frise (2026-12-22)', () => {
+  const t0 = Date.parse('2026-12-22T10:27:06Z');
+  const e = (s: number, action: string, appareil = 'Windows · Chrome') => ({ at: new Date(t0 + s * 1000).toISOString(), action: `numero.${action}`, appareil });
+
+  it('🔴 à une heure pile, c’est Meta qui a coupé ; avant ou après, la durée seule', () => {
+    const fin = (s: number, action: string) => finsDeFenetre([e(0, 'fenetre_ouverte'), e(s, action)])[1];
+    expect(fin(3608, 'contact_perdu')).toEqual({ minutes: 60, coupee: true });
+    expect(fin(3604, 'fenetre_annulee')).toEqual({ minutes: 60, coupee: true });
+    expect(fin(706, 'fenetre_annulee')).toEqual({ minutes: 12, coupee: false });
+    expect(fin(4306, 'contact_perdu')).toEqual({ minutes: 72, coupee: false });
+    expect(fin(3610, 'connecte')).toEqual({ minutes: 60, coupee: false });
+  });
+
+  it('🔴 le téléphone laissé ouvert puis fermé n’est pas un essai de plus', () => {
+    const tel = 'Linux (ou Android en version ordinateur) · Chrome';
+    const frise = [
+      e(0, 'fenetre_ouverte', tel), e(707, 'fenetre_sans_issue'), e(708, 'fenetre_ouverte'), e(1429, 'fenetre_annulee'),
+      e(1433, 'fenetre_ouverte'), e(2139, 'fenetre_annulee'), e(3140, 'fenetre_quittee', tel),
+    ];
+    expect(finsDeFenetre(frise)).toEqual([
+      undefined, undefined, undefined, { minutes: 12, coupee: false }, undefined, { minutes: 12, coupee: false }, 'ancien_onglet',
+    ]);
+    // Pendant qu'une fenêtre est ouverte sur l'ordinateur : l'ancien onglet ne la clôt pas.
+    expect(finsDeFenetre([e(0, 'fenetre_ouverte'), e(60, 'fenetre_quittee', tel), e(300, 'connecte')]))
+      .toEqual([undefined, 'ancien_onglet', { minutes: 5, coupee: false }]);
+    // Finie par un échec du serveur : la page fermée ensuite n'en reçoit pas la durée.
+    expect(finsDeFenetre([e(0, 'fenetre_ouverte'), e(200, 'connexion_echouee'), e(900, 'fenetre_quittee')])[2]).toBe('ancien_onglet');
+    // La page de la fenêtre en cours, elle, se quitte pour de bon.
+    expect(finsDeFenetre([e(0, 'fenetre_ouverte'), e(120, 'fenetre_quittee')])[1]).toEqual({ minutes: 2, coupee: false });
   });
 });
 

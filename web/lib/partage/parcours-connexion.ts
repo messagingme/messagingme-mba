@@ -88,6 +88,45 @@ export const ETAPES_FENETRE = [
 /** Une fenêtre ouverte sans rien après depuis ce délai se lit « restée sans réponse » dans la frise de `/ops`. */
 export const SANS_REPONSE_APRES_MS = 30 * 60_000;
 
+/**
+ * META COUPE SA FENÊTRE AU BOUT D'UNE HEURE (2026-12-22) : quatre fenêtres abandonnées se sont finies à 3 600 s plus 4 à
+ * 8 s, annoncées par Meta comme une fermeture, ou perdues. La frise disait « fermée » d'un client qui n'avait rien fait.
+ */
+export const COUPURE_META_MS = 60 * 60_000;
+const TOLERANCE_COUPURE_MS = 60_000;
+
+/** Ce que la frise ajoute à la fin d'une fenêtre de Meta : sa durée, et si Meta l'a coupée ; ou un ancien onglet qui se ferme. */
+export type FinDeFenetre = { minutes: number; coupee: boolean } | 'ancien_onglet';
+
+const FINS = new Set(['numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_quittee', 'numero.contact_perdu', 'numero.connecte']);
+
+/**
+ * La fin de chaque fenêtre, étape par étape (`undefined` : rien à dire). Une page quittée SANS fenêtre en cours, ou depuis
+ * un autre appareil que celle en cours, est un ancien onglet qui se ferme : vécu le 2026-12-22, un téléphone laissé ouvert
+ * passait pour un essai de plus, une demi-heure après le dernier. Fonction pure, lue par l'écran de `/ops`.
+ */
+export function finsDeFenetre(etapes: readonly Pick<EtapeParcours, 'at' | 'action' | 'appareil'>[]): Array<FinDeFenetre | undefined> {
+  let ouverte: Pick<EtapeParcours, 'at' | 'appareil'> | null = null;
+  return etapes.map((e) => {
+    if (e.action === 'numero.fenetre_ouverte') { ouverte = e; return undefined; }
+    if (!FINS.has(e.action)) {
+      // Les autres étapes de fenêtre la closent sans durée à dire : « sans issue » s'écrit à la réouverture suivante, et un
+      // échec côté serveur suit la fenêtre, il ne la mesure pas.
+      if ((ETAPES_FENETRE as readonly string[]).includes(e.action)) ouverte = null;
+      return undefined;
+    }
+    const enCours: Pick<EtapeParcours, 'at' | 'appareil'> | null = ouverte;
+    if (e.action === 'numero.fenetre_quittee' && (enCours === null || enCours.appareil !== e.appareil)) return 'ancien_onglet';
+    if (enCours === null) return undefined;
+    ouverte = null;
+    const duree = Date.parse(e.at) - Date.parse(enCours.at);
+    return {
+      minutes: Math.round(duree / 60_000),
+      coupee: e.action !== 'numero.connecte' && duree >= COUPURE_META_MS && duree < COUPURE_META_MS + TOLERANCE_COUPURE_MS,
+    };
+  });
+}
+
 /** Par où l'étape est passée : la console (session), le lien de Claude Code, Claude lui-même (MCP), ou le serveur seul. */
 export type Passage = 'console' | 'lien' | 'claude' | 'autre';
 

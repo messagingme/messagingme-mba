@@ -5,7 +5,7 @@ import type { EsConfig } from '@/lib/api';
 import type { ApiConnexionNumero } from '@/lib/api/connexion-numero';
 import { ouvrirFenetreMeta, prechargerFbSdk, SdkFacebookIndisponible } from '@/lib/fb-sdk';
 import { estTelephone } from '@/lib/conseil-ordinateur';
-import { DELAI_FENETRE_BLOQUEE_MS, optionsFenetreMeta } from '@/lib/fenetre-meta';
+import { DELAI_FENETRE_BLOQUEE_MS, DELAI_TOUJOURS_LA_MS, optionsFenetreMeta } from '@/lib/fenetre-meta';
 import { issueSansCode, lireEcranDeFermetureEs, lireErreurEs, lireFermetureEs, lireMessageEs, retenirMessageEs, type MessageEs } from '@/lib/message-es';
 import type { SignalEtape } from './partage/parcours-connexion';
 import { useT } from '@/lib/i18n';
@@ -32,6 +32,8 @@ export interface ConnexionNumero {
    * réactive : la page ne sait pas distinguer une fenêtre bloquée d'une fenêtre ouverte où le client remplit ses écrans.
    */
   peutEtreBloquee: boolean;
+  /** La fenêtre est encore ouverte après `DELAI_TOUJOURS_LA_MS` : le panneau de Meta dit quoi faire, sans attendre sa fin. */
+  toujoursLa: boolean;
   error: string | null;
   /**
    * Le code de l'erreur sur laquelle la fenêtre de Meta s'est fermée (`CANCEL` avec `error_id`, essai 263) : la page
@@ -147,10 +149,12 @@ export function useConnexionNumero(
   }, [cfg]);
 
   const [peutEtreBloquee, setPeutEtreBloquee] = useState(false);
+  const [toujoursLa, setToujoursLa] = useState(false);
   useEffect(() => {
-    if (!busy) { setPeutEtreBloquee(false); return undefined; }
-    const minuterie = setTimeout(() => setPeutEtreBloquee(true), DELAI_FENETRE_BLOQUEE_MS);
-    return () => clearTimeout(minuterie);
+    if (!busy) { setPeutEtreBloquee(false); setToujoursLa(false); return undefined; }
+    const bloquee = setTimeout(() => setPeutEtreBloquee(true), DELAI_FENETRE_BLOQUEE_MS);
+    const longue = setTimeout(() => setToujoursLa(true), DELAI_TOUJOURS_LA_MS);
+    return () => { clearTimeout(bloquee); clearTimeout(longue); };
   }, [busy]);
 
   useEffect(() => {
@@ -313,7 +317,8 @@ export function useConnexionNumero(
 
   const reprendre = () => { void connect(optionsRef.current); };
 
-  return { cfg, busy, peutEtreBloquee, error, erreurMeta, validation, contactPerdu, reprendre, connect };
+  // La fenêtre finie, le serveur termine (`validation`) : la personne n'est plus bloquée.
+  return { cfg, busy, peutEtreBloquee, toujoursLa: toujoursLa && !validation, error, erreurMeta, validation, contactPerdu, reprendre, connect };
 }
 
 /** Un départ raté (l'API sans la route ou sans sa configuration) : la fenêtre de Meta sert pour la suite de l'onglet. */

@@ -34,7 +34,8 @@ export const WHATSAPP_ORDINAIRE: { readonly fr: string; readonly en: string } = 
  * sans explication. Le compte Meta Business est l'ancien Business Manager, que Meta appelle « portefeuille business »
  * dans ses écrans ; on y entre par Facebook ([0]), il se crée en chemin ([1]) ; le téléphone sert au numéro qui reçoit
  * le code ([2]), jamais au numéro fourni. En gardant l'application, la console ne montre que [0] et Claude ne lit aucune
- * condition : le téléphone s'y dit par les étapes de la fenêtre (`ETAPES_FENETRE_GARDER`, le code QR). L'après, la
+ * condition : le téléphone s'y dit par les étapes de la fenêtre (`ETAPES_FENETRE_GARDER`, le code QR) et, sur
+ * un ordinateur, par la carte avant de l'ouvrir (`GARDER_APPLICATION_COURT.aPortee`). L'après, la
  * carte, est `ETAPES_CARTE_META`.
  */
 export const PREREQUIS_META: ReadonlyArray<{ fr: string; en: string }> = [

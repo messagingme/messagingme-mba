@@ -1360,6 +1360,33 @@ test('🔴 en anglais, le panneau montre les écrans de Meta en anglais, tous se
   }
 });
 
+test('🔴 dix minutes dans la fenêtre de Meta : le panneau dit en tête quoi faire au code QR, même masqué (2026-12-22)', async ({ page }) => {
+  await page.clock.install();
+  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_FENETRE_TENUE }));
+  await jusquAuMemeNumero(page);
+  await page.getByTestId('question-meme-numero-oui').click();
+  // Sur un ordinateur, ce qu'il faut sous la main se dit AVANT d'ouvrir la fenêtre.
+  await expect(page.getByTestId('coexistence-a-portee')).toContainText('votre téléphone avec WhatsApp Business');
+  await page.getByTestId('ouvrir-fenetre-coexistence').click();
+  await expect(page.getByTestId('mode-operatoire')).toBeVisible();
+  await page.clock.fastForward('09:30');
+  await expect(page.getByTestId('toujours-la')).toHaveCount(0);
+  await page.getByTestId('mode-operatoire-masquer').click();
+  await expect(page.getByTestId('mode-operatoire')).toHaveCount(0);
+  await page.clock.fastForward('00:40');
+  const aide = page.getByTestId('toujours-la');
+  await expect(aide).toBeInViewport({ ratio: 1 });
+  await expect(aide).toContainText('scannez le code QR');
+  await expect(aide).toContainText('code d’accès');
+  await aide.getByTestId('toujours-la-ecrire').click();
+  await expect(page.getByTestId('support-connexion')).toBeVisible();
+  // La fenêtre finie sans retour : l'aide laisse la place à « Reprendre la connexion ».
+  await page.evaluate(() => (window as unknown as { __fermerMeta(r: unknown): void }).__fermerMeta({}));
+  await page.clock.runFor(2_000);
+  await expect(page.getByTestId('reprendre-connexion')).toBeVisible();
+  await expect(page.getByTestId('toujours-la')).toHaveCount(0);
+});
+
 test('🔴 « Oui » à « ce numéro-là » : la carte qui garde l’application porte aussi « Écrivez-nous » (lot 4, vu au lot 3)', async ({ page }) => {
   await jusquAuMemeNumero(page);
   await expect(page.getByTestId('ecrire-au-support')).toHaveCount(0);

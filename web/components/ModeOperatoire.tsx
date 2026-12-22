@@ -2,6 +2,7 @@
 
 import { Fragment } from 'react';
 import { Icone } from '@/components/Icone';
+import { TOUJOURS_LA } from '@/lib/fenetre-meta';
 import { useLocale, useT } from '@/lib/i18n';
 import { captureDe, MODE_OPERATOIRE, morceauxDeConsigne, NOM_DU_CAS, type CasModeOperatoire, type Repere } from '@/lib/partage/mode-operatoire';
 
@@ -14,9 +15,11 @@ import { captureDe, MODE_OPERATOIRE, morceauxDeConsigne, NOM_DU_CAS, type CasMod
  * 🔴 AUCUN CLIC NÉCESSAIRE TANT QUE LA FENÊTRE EST OUVERTE : un clic dans la page la ferait passer derrière. Tous les
  * écrans sont dépliés et se lisent à la molette ; une capture ne s'agrandit (lien vers l'image) que fenêtre fermée.
  */
-export function ModeOperatoire({ cas, fenetreOuverte, numero, code, onMasquer, onEcrire }: {
+export function ModeOperatoire({ cas, fenetreOuverte, toujoursLa = false, numero, code, onMasquer, onEcrire }: {
   cas: CasModeOperatoire;
   fenetreOuverte: boolean;
+  /** La fenêtre est ouverte depuis dix minutes (`ConnexionNumero.toujoursLa`) : l'aide passe en tête, sans un clic. */
+  toujoursLa?: boolean;
   /** Le numéro fourni, rappelé à l'écran du numéro. */
   numero: string | null;
   /** Le code capté, montré en direct à l'écran du code (numéro fourni). */
@@ -29,6 +32,7 @@ export function ModeOperatoire({ cas, fenetreOuverte, numero, code, onMasquer, o
   const { locale } = useLocale();
   const l = locale === 'en' ? 'en' : 'fr';
   const ecrans = MODE_OPERATOIRE[cas];
+  const qr = ecrans.find((e) => e.cle === 'qr');
   return (
     <aside
       data-testid="mode-operatoire"
@@ -54,6 +58,25 @@ export function ModeOperatoire({ cas, fenetreOuverte, numero, code, onMasquer, o
             'Meta’s window disappeared? It went behind: find it in the taskbar (or Alt+Tab, Cmd+Tab on a Mac).',
           )}
         </p>
+        {toujoursLa && (qr || onEcrire) && (
+          <div data-testid="toujours-la" role="status" className="mt-2 rounded-controle border-2 border-brand-500 bg-brand-50 px-3 py-2 text-xs text-ink-900">
+            <p className="text-sm font-semibold">{t(TOUJOURS_LA.titre.fr, TOUJOURS_LA.titre.en)}</p>
+            {qr && (
+              <>
+                <p className="mt-1"><strong className="font-semibold">{t(TOUJOURS_LA.qr.fr, TOUJOURS_LA.qr.en)}</strong> <Consigne texte={qr.consigne[l]} /></p>
+                <p className="mt-1">{t(TOUJOURS_LA.code.fr, TOUJOURS_LA.code.en)}</p>
+              </>
+            )}
+            {onEcrire && (
+              <p className="mt-1">
+                {qr && t(TOUJOURS_LA.autre.fr, TOUJOURS_LA.autre.en)}
+                <button type="button" onClick={onEcrire} data-testid="toujours-la-ecrire" className="font-semibold text-brand-600 hover:underline">
+                  {t('Écrivez-nous (réponse sous 4 h ouvrées)', 'Write to us (reply within 4 business hours)')}
+                </button>
+              </p>
+            )}
+          </div>
+        )}
       </div>
       <ol className="space-y-6 px-4 py-4">
         {ecrans.map((e, i) => (
@@ -63,7 +86,7 @@ export function ModeOperatoire({ cas, fenetreOuverte, numero, code, onMasquer, o
               {e.titre[l]}
             </p>
             <p className="mt-1 text-sm text-ink-700">
-              {morceauxDeConsigne(e.consigne[l]).map((m, k) => (m.gras ? <strong key={k} className="font-semibold text-ink-900">{m.texte}</strong> : <Fragment key={k}>{m.texte}</Fragment>))}
+              <Consigne texte={e.consigne[l]} />
             </p>
             {e.numero && numero && (
               <p data-testid="mode-operatoire-numero" className="mt-2 font-mono text-lg font-semibold text-ink-900">{numero}</p>
@@ -84,6 +107,11 @@ export function ModeOperatoire({ cas, fenetreOuverte, numero, code, onMasquer, o
       )}
     </aside>
   );
+}
+
+/** Une consigne, le geste en gras. */
+function Consigne({ texte }: { texte: string }) {
+  return <>{morceauxDeConsigne(texte).map((m, k) => (m.gras ? <strong key={k} className="font-semibold text-ink-900">{m.texte}</strong> : <Fragment key={k}>{m.texte}</Fragment>))}</>;
 }
 
 /** Le code capté, comme l'encadré de la page, que la fenêtre de Meta cache ; un point qui pulse en attendant. */

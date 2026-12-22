@@ -9273,6 +9273,10 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   `envoyerAideConnexion` émet l'e-mail de service `aide_connexion` aux admins, une fois par espace (occasion en base),
   après la trace et avant la retenue de l'alerte à Julien. L'e-mail nomme le code QR de l'application gardée (le chemin
   dans l'application, la saisie du code d'accès). Une fenêtre fermée avant la fin appelle l'aide sans alerter.
+- **Pendant la fenêtre et à sa fin** : Meta la coupe au bout d'une heure (`COUPURE_META_MS`), et rien n'arrive d'ici là.
+  Le hook rend donc `toujoursLa` après `DELAI_TOUJOURS_LA_MS` (dix minutes, jamais pendant la validation par le serveur),
+  et `ModeOperatoire` dit en tête quoi faire au code QR et comment nous écrire. La frise ajoute à chaque fin sa durée, la
+  coupure par Meta, et l'ancien onglet d'un autre appareil qui se ferme (`finsDeFenetre`, pure, lue par l'écran seul).
 - 🔴 **Sur téléphone, la connexion par redirection** (plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`) : la
   fenêtre de Meta s'ouvre en onglet, et son code revient à la page par le lien entre deux onglets, que le passage dans
   WhatsApp Business casse. Sur tout téléphone (`redirectionPossible` : `estTelephone`, sauf après un départ raté dans

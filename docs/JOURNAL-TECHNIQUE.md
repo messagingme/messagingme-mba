@@ -5,6 +5,28 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : dix minutes dans la fenêtre de Meta, la page le dit enfin
+
+**La question.** Quatre espaces n'ont pas abouti le même jour dans l'onglet « Connexions ». Julien : « vérifie qu'on n'ait
+pas un problème spécial pour eux, et si on a un trou dans la raquette ».
+
+**La mesure** (production, lecture seule, depuis le 15 décembre). Rien de spécial à ces quatre-là. Sur 25 espaces qui ont
+ouvert la fenêtre de Meta, 18 sont connectés. 19 connexions réussies : 5 minutes en médiane, 17 en moins de 13, la plus
+longue 27,5. Les abandons s'arrêtent surtout au code QR (quatre) et à la création du compte (trois). Et quatre fenêtres se
+sont finies à 3 600 s plus 4 à 8 s : c'est Meta qui coupe au bout d'une heure, la frise disait « fermée » ou « perdue ».
+
+**Le trou.** Entre l'ouverture et cette coupure, la page se taisait : « Bloqué ? Écrivez-nous » vivait au pied d'un panneau
+de sept ou huit écrans, et l'e-mail d'aide part à la fin de la fenêtre, donc une heure après le blocage.
+
+**Livré, console seule.** (1) `useConnexionNumero` rend `toujoursLa` après dix minutes de fenêtre ouverte : l'en-tête
+collant du panneau dit quoi faire au code QR, sa sortie par le code d'accès, et « Écrivez-nous » ; masqué, le panneau
+revient une fois. (2) Sur un ordinateur, la carte dit AVANT d'ouvrir la fenêtre ce qu'il faut sous la main. (3) La frise de
+`/ops` dit la durée de chaque fenêtre, celle que Meta a coupée, et l'ancien onglet d'un autre appareil qui se ferme
+(`finsDeFenetre`), qui passait pour un essai de plus.
+
+**La règle.** Une attente qui se passe chez un tiers se mesure d'ici : la page connaît l'heure du départ. L'aide se
+déclenche sur cette durée, pas sur le retour du tiers, qui arrive quand le client est déjà parti.
+
 ## 2026-12-23 : les agences et leurs espaces marchands, la base (migration 0367) puis le serveur, fermés à tous
 
 Une agence ouvre des espaces pour ses clients marchands, choisit leur formule et y met son équipe. Livré fermé : aucune agence

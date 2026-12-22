@@ -278,6 +278,9 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const casMeta = filiere === 'api' ? casDuModeOperatoire(issue, ligne) : null;
   const [panneauMeta, setPanneauMeta] = useState(false);
   useEffect(() => { if (connexion.busy) setPanneauMeta(true); }, [connexion.busy]);
+  // Masqué, il revient une fois au bout de dix minutes : c'est là que l'aide compte. Son propre effet : la fin de
+  // `toujoursLa`, quand le serveur valide, ne le rouvre pas.
+  useEffect(() => { if (connexion.toujoursLa) setPanneauMeta(true); }, [connexion.toujoursLa]);
   useEffect(() => { if (connecte) setPanneauMeta(false); }, [connecte]);
   // Une autre réponse change le cas : l'ancien panneau ne reste pas affiché sans qu'on l'ait demandé.
   useEffect(() => { setPanneauMeta(false); }, [casMeta]);
@@ -459,7 +462,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
    * Claude les dit (`COEXISTENCE_PHRASES`) ; les écrans de Meta, illustrés, viennent au lot 3.
    */
   const sansCompte = compte === 'non' || compte === 'nsp';
-  const carteCoexistence = (ordinaire: boolean) => (
+  const carteCoexistence = (ordinaire: boolean, aPortee = true) => (
     <div data-testid="choix-coexistence-ouvert" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
       {ordinaire && (
         <div data-testid="whatsapp-ordinaire" className="mb-4">
@@ -468,7 +471,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
         </div>
       )}
       {/* Sur un téléphone, le conseil de l'ordinateur (lot D du 2026-12-17) : il ne retire pas le bouton. */}
-      <ConseilOrdinateur surLeLienDeClaude={surLeLienDeClaude} compteMeta={compte ?? 'nsp'} />
+      <ConseilOrdinateur surLeLienDeClaude={surLeLienDeClaude} compteMeta={compte ?? 'nsp'} aPortee={aPortee} />
       {sansCompte && <p data-testid="coexistence-sans-compte" className="text-sm text-ink-700">{t(GARDER_APPLICATION_COURT.sansCompte.fr, GARDER_APPLICATION_COURT.sansCompte.en)}</p>}
       <p data-testid="coexistence-numero" className="mt-2 text-sm font-medium text-ink-900 first:mt-0">{t(GARDER_APPLICATION_COURT.numero.fr, GARDER_APPLICATION_COURT.numero.en)}</p>
       <div className="mt-4">{boutonCoexistence('grande')}</div>
@@ -531,7 +534,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
             <Icone nom="attention" className="mt-0.5 shrink-0 text-alerte-700" />
             <span>{t(ISSUE_INSTALLER.texte.fr, ISSUE_INSTALLER.texte.en)}</span>
           </p>
-          {carteCoexistence(false)}
+          {carteCoexistence(false, false)}
         </div>
       )}
       {deploiement === 'api' && (
@@ -803,7 +806,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       <AideErreurMeta code={connexion.erreurMeta} garder={ligne || choix === 'fourni' ? undefined : () => { void connexion.connect({ coexistence: true }); }} />
       <ContactPerdu connexion={connexion} avantDeReprendre={oublierCode} />
       {casMeta && !connecte && (panneauMeta ? (
-        <ModeOperatoire cas={casMeta} fenetreOuverte={connexion.busy && !redirection} numero={choix === 'fourni' ? numero : null} code={choix === 'fourni' ? code : null}
+        <ModeOperatoire cas={casMeta} fenetreOuverte={connexion.busy && !redirection} toujoursLa={connexion.toujoursLa} numero={choix === 'fourni' ? numero : null} code={choix === 'fourni' ? code : null}
           onMasquer={() => setPanneauMeta(false)} onEcrire={ecrireAuSupport ? () => setEcrire(true) : undefined} />
       ) : (
         <p className="mt-4 text-sm">

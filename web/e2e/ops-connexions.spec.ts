@@ -17,6 +17,7 @@ const P1XEL = {
 const FRISE = {
   tronquee: false,
   etapes: [
+    { at: '2026-12-15T17:08:04.000Z', action: 'numero.fenetre_ouverte', passage: 'console', detail: {} },
     { at: '2026-12-15T18:08:10.000Z', action: 'numero.fenetre_annulee', passage: 'console', detail: { ecran: 'PHONE_NUMBER_SETUP' } },
     { at: '2026-12-15T18:10:00.000Z', action: 'mcp.watch_whatsapp_connection', passage: 'claude', detail: { ecran: '/connecter-whatsapp' }, repetitions: 12, jusqua: '2026-12-15T18:15:00.000Z' },
     { at: '2026-12-15T18:19:28.000Z', action: 'numero.contact_perdu', passage: 'console', detail: {}, appareil: 'iPhone · Safari' },
@@ -54,7 +55,9 @@ test.describe('Ops : l’onglet Connexions', () => {
     await expect(ligne).toContainText('Numéro WhatsApp connecté');
     await ligne.click();
     const frise = page.getByTestId(`ops-frise-${P1XEL.tenantId}`);
-    await expect(frise.getByTestId('ops-frise-etape')).toHaveCount(4);
+    await expect(frise.getByTestId('ops-frise-etape')).toHaveCount(5);
+    // Une heure et six secondes : Meta a coupé sa fenêtre, le client ne l'a pas fermée (2026-12-22).
+    await expect(frise.getByTestId('ops-frise-fin')).toHaveText(['coupée par Meta au bout d’une heure']);
     await expect(frise).toContainText('Claude attend la connexion × 12');
     await expect(frise).toContainText('Fenêtre de Meta sans retour');
     await expect(frise).toContainText('ecran=PHONE_NUMBER_SETUP');

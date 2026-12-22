@@ -438,6 +438,11 @@ export const GARDER_APPLICATION_COURT = {
     fr: 'Saisissez votre numéro dans « Saisir un nouveau numéro de téléphone », puis suivez les écrans.',
     en: 'Enter your number under “Enter a new phone number”, then follow the screens.',
   },
+  /** Sur un ordinateur seulement (2026-12-22) : le code QR se scanne du téléphone, et on le découvrait dans la fenêtre. */
+  aPortee: {
+    fr: 'Gardez à portée de main votre téléphone avec WhatsApp Business (vous y scannerez un code QR) et votre accès Facebook.',
+    en: 'Keep your phone with WhatsApp Business at hand (you will scan a QR code with it), and your Facebook login.',
+  },
 } as const satisfies Record<string, Texte>;
 
 /** WHATSAPP ORDINAIRE (lot 3a) : la phrase vit dans la source partagée, que lisent aussi la 3e condition chez Meta et Claude. */

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bouton } from '@/components/Bouton';
 import { useT } from '@/lib/i18n';
 import { estTelephone } from '@/lib/conseil-ordinateur';
+import { GARDER_APPLICATION_COURT } from '@/lib/questions-numero';
 import { redirectionPossible } from '@/lib/connexion-numero';
 
 /** Le conseil, écrit une fois : l'e2e le cherche par son `data-testid`, le texte peut vivre. */
@@ -81,18 +82,23 @@ export const CONSEIL_ORDINATEUR = {
  * Claude efface son jeton de l'adresse, et l'adresse copiée mènerait l'ordinateur à « lien expiré » ; elle dit de redemander
  * le lien.
  */
-export function ConseilOrdinateur({ surLeLienDeClaude = false, compteMeta = 'nsp' }: {
+export function ConseilOrdinateur({ surLeLienDeClaude = false, compteMeta = 'nsp', aPortee = true }: {
   surLeLienDeClaude?: boolean;
   /** La réponse du tunnel à « Avez-vous un compte Meta Business ? » ; sans réponse, « je ne sais pas ». */
   compteMeta?: 'oui' | 'non' | 'nsp';
+  /** La ligne de l'ordinateur. Fausse sous « l'installer d'abord » : un seul avertissement (Julien, 2026-12-17). */
+  aPortee?: boolean;
 }) {
   const t = useT();
-  const [telephone, setTelephone] = useState(false);
+  /** `null` : pas encore lu, rien ne s'affiche (la ligne de l'ordinateur clignoterait sur un téléphone). */
+  const [telephone, setTelephone] = useState<boolean | null>(null);
   const [redirection, setRedirection] = useState(false);
   const [copie, setCopie] = useState(false);
   const film = useRef<HTMLVideoElement>(null);
   useEffect(() => { setTelephone(estTelephone(window)); setRedirection(!surLeLienDeClaude && redirectionPossible()); }, [surLeLienDeClaude]);
-  if (!telephone) return null;
+  if (telephone === null) return null;
+  // Sur un ordinateur, ce qu'il faut sous la main avant d'ouvrir la fenêtre.
+  if (!telephone) return aPortee ? <p data-testid="coexistence-a-portee" className="mb-2 text-sm text-ink-700">{t(GARDER_APPLICATION_COURT.aPortee.fr, GARDER_APPLICATION_COURT.aPortee.en)}</p> : null;
   if (redirection) {
     return (
       <div data-testid="preparation-code-acces" className="mb-4 rounded-carte bg-brand-600 p-4 text-sm text-white">

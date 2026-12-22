@@ -46,6 +46,24 @@ export const FENETRE_BLOQUEE = {
   en: 'The Meta window did not open? Allow pop-ups for this site, then reload the page.',
 } as const;
 
+/**
+ * TOUJOURS DANS LA FENÊTRE AU BOUT DE DIX MINUTES (2026-12-22) : la page le sait, et elle se tait depuis l'ouverture. Meta
+ * coupe sa fenêtre au bout d'une heure (quatre fins à 3 600 s, à quelques secondes près), et rien n'arrive d'ici là.
+ * Mesuré sur 19 connexions réussies : 5 minutes en médiane, 17 en moins de 13. Passé dix minutes, le panneau dit donc en
+ * tête quoi faire à l'écran qui bloque le plus, le code QR, et comment nous écrire.
+ */
+export const DELAI_TOUJOURS_LA_MS = 10 * 60_000;
+export const TOUJOURS_LA = {
+  titre: { fr: 'Toujours dans la fenêtre de Meta ?', en: 'Still in Meta’s window?' },
+  /** Le code QR : le scan, puis sa sortie quand il ne passe pas (la fiche « Garder mon application », étape 6). */
+  qr: { fr: 'Sur le code QR ?', en: 'On the QR code?' },
+  code: {
+    fr: 'Le scan ne passe pas ? Choisissez sur le téléphone de saisir plutôt le code d’accès, et tapez celui que la fenêtre affiche.',
+    en: 'The scan does not work? Choose on the phone to enter the access code instead, and type the one the window shows.',
+  },
+  autre: { fr: 'Sur un autre écran ? ', en: 'On another screen? ' },
+} as const;
+
 /** Le bouton qui ouvre la fenêtre de Meta en coexistence, sur la carte qui garde l'application (lot 5 du 2026-11-17). */
 export const COEXISTENCE_BOUTON = { fr: 'Ouvrir la fenêtre de Meta', en: 'Open the Meta window' } as const;
 /** Le même bouton quand l'onglet LUI-MÊME part chez Meta (redirection, sur téléphone) : aucune fenêtre ne s'ouvre. */

@@ -9,7 +9,7 @@ import { Squelette } from '@/components/Squelette';
 import { MbaNotice } from '@/components/MbaNotice';
 import { ACTIONS_JOURNAL } from '@/lib/partage/actions-journal';
 import {
-  JOURS_PARCOURS, type EspaceParcours, type EtapeParcours, type JoursParcours, type Passage,
+  finsDeFenetre, JOURS_PARCOURS, type EspaceParcours, type EtapeParcours, type FinDeFenetre, type JoursParcours, type Passage,
 } from '@/lib/partage/parcours-connexion';
 
 /**
@@ -141,6 +141,7 @@ function Frise({ tenantId, jeton, onPerdue, locale }: { tenantId: string; jeton:
   }, [jeton, tenantId, onPerdue, t]);
   if (erreur) return <MbaNotice kind="error" testid="ops-frise-erreur">{erreur}</MbaNotice>;
   if (!frise) return <Squelette forme="carte" />;
+  const fins = finsDeFenetre(frise.etapes);
   return (
     <ol className="space-y-1 text-xs" data-testid={`ops-frise-${tenantId}`}>
       {frise.tronquee && <li className="text-ink-500">{t('… les étapes plus anciennes sont coupées.', '… older steps are cut.')}</li>}
@@ -154,6 +155,7 @@ function Frise({ tenantId, jeton, onPerdue, locale }: { tenantId: string; jeton:
           </span>
           {detailLisible(s) && <span className="font-mono text-ink-500">{detailLisible(s)}</span>}
           {s.appareil && <span className="text-ink-500" data-testid="ops-frise-appareil">{s.appareil}</span>}
+          {fins[i] !== undefined && <FinFenetre fin={fins[i]!} />}
           {s.sansReponse && (
             <span className="font-semibold text-danger-700" data-testid="ops-frise-sans-reponse">
               {t('restée sans réponse', 'left without an answer')}
@@ -162,6 +164,20 @@ function Frise({ tenantId, jeton, onPerdue, locale }: { tenantId: string; jeton:
         </li>
       ))}
     </ol>
+  );
+}
+
+/** La durée d'une fenêtre de Meta à sa fin, et ce qui l'a finie quand ce n'est pas le client. */
+function FinFenetre({ fin }: { fin: FinDeFenetre }) {
+  const t = useT();
+  return (
+    <span className="text-ink-500" data-testid="ops-frise-fin">
+      {fin === 'ancien_onglet'
+        ? t('un ancien onglet qui se ferme, pas un nouvel essai', 'an old tab closing, not a new attempt')
+        : fin.coupee
+          ? <strong className="font-semibold text-danger-700">{t('coupée par Meta au bout d’une heure', 'cut by Meta after an hour')}</strong>
+          : t(`au bout de ${fin.minutes} min`, `after ${fin.minutes} min`)}
+    </span>
   );
 }
 
