@@ -218,6 +218,32 @@ test.describe('Agents IA : « Toujours là »', () => {
     await expect(page.getByTestId('toujours-modifier-marquer_urgent')).toBeVisible();
   });
 
+  test('🔴 « Lire la fiche du contact » : ce que l’agent peut lire se coche, et se rouvre tel qu’enregistré', async ({ page }) => {
+    const appels: Appel[] = [];
+    const LIRE = {
+      ...base, id: 'o8', name: 'mba_lire_contact', title: 'Lire la fiche du contact', binding: { handler: 'lire_contact' }, risk: 'read',
+      actif: true, activeLe: '2026-12-22T10:00:00.000Z', outputPaths: ['champ:prenom', 'commandes'],
+      expose: { name: 'mba_lire_contact', description: 'Lit.', parameters: SCHEMA },
+    };
+    await mock(page, appels, [LIRE]);
+    await onglet(page);
+    await page.getByTestId('toujours-modifier-lire_contact').click();
+    await expect(page.getByTestId('donnee-champ:prenom')).toBeChecked();
+    await expect(page.getByTestId('donnee-commandes')).toBeChecked();
+    await expect(page.getByTestId('donnee-champ:email')).not.toBeChecked();
+    await expect(page.getByTestId('donnees-enregistrer')).toHaveCount(0);
+
+    await page.getByTestId('donnee-champ:email').check();
+    await page.getByTestId('donnees-enregistrer').click();
+    await expect.poll(() => appels.at(-1)?.body, { timeout: 5000 }).toEqual({ donneesLues: ['champ:prenom', 'champ:email', 'commandes'] });
+
+    // Rien de coché : pas d'enregistrement possible, une liste vide se lirait « tout ». L'écran dit quoi faire.
+    await page.getByTestId('donnees-tout').click();
+    await page.getByTestId('donnees-tout').click();
+    await expect(page.getByTestId('donnees-aucune')).toBeVisible();
+    await expect(page.getByTestId('donnees-enregistrer')).toHaveCount(0);
+  });
+
   test('🔴 la croix d’un geste « Toujours là » le supprime après confirmation, et sa ligne revient à « Inactif »', async ({ page }) => {
     // Julien, 2026-10-12 : les mêmes commandes partout, croix comprise.
     const appels: Appel[] = [];

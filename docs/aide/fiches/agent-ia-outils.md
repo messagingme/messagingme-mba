@@ -2,7 +2,7 @@
 description: Donner des outils à un agent IA : les gestes toujours là, puis un tag, une information, un bloc, un scénario, une action ou des étapes.
 ecran: agents
 source_section: Agent IA (menu « AI Agent » > Other AI agent)
-source_empreinte: 5d3b5b
+source_empreinte: 2f4174
 publique: oui
 rubrique: parler-aux-clients
 rang: 15
@@ -35,7 +35,7 @@ IA : cliquez sur « Activer » pour chacun de ceux dont il a besoin.
 - « Lire la fiche du contact » : son nom, ses champs et sa dernière analyse (sentiment, satisfaction, urgence, sujet).
   Ses champs comprennent ceux que HubSpot importe et le lien de suivi de son dernier colis Shopify. Si une boutique
   Shopify est branchée, ses commandes récentes aussi : paiement, montant, produits, expédition. Jamais la fiche de
-  quelqu'un d'autre.
+  quelqu'un d'autre. « Modifier » ouvre une case par donnée : une donnée décochée n'est jamais transmise à l'agent.
 - « Marquer la conversation urgente » : elle passe dans le dossier « Urgent » de l'Inbox, et l'agent continue de répondre.
 - Sans aucun outil actif, l'agent peut parler, mais ne peut rien faire, pas même terminer.
 

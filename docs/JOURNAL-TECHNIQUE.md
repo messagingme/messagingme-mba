@@ -37,6 +37,20 @@ template Marketing (`serviceSeulement`), sans rien au Journal des erreurs, et le
   (une automation HubSpot) était le seul non couvert. Corrigé pour HubSpot, Shopify et WooCommerce, et tenu par un test qui
   joue le vrai circuit sur le vrai cœur (`tests/v1-sends.test.ts`).
 
+## 2026-12-22 : le client coche ce que l'agent IA lit de la fiche, et nomme l'agent en premier des deux côtés
+
+Trois retours de Julien sur le mode Simple, le jour de sa mise en ligne (plan
+`docs/superpowers/plans/2026-12-21-agent-ia-mode-simple.md`, « Suite du 2026-12-22 »).
+
+- **Deux cartes de même taille, un seul bouton chacune.** Le champ du nom posé sur « Toutes les options » la faisait
+  paraître plus compliquée. La première question est la même des deux côtés : « Nommez cet agent IA ».
+- **Une case par donnée au lieu d'un oui ou non**, à la création et dans l'onglet Outils. Le choix vit dans
+  `agent_tools.output_paths`, colonne qui existait et restait vide pour un outil maison : aucune migration. Le serveur
+  l'applique à la lecture, sinon la case n'aurait été qu'un décor.
+- **La relecture a trouvé un rouge** : le nom de profil WhatsApp partait dès que le prénom OU le nom de famille était
+  coché, donc décocher le nom de famille le laissait passer. Il faut désormais les deux ; le test a été vu échouer sans.
+- **Ordre** : l'API avant la console, l'ancienne API refusant une liste là où elle attendait oui ou non.
+
 ## 2026-12-22 : créer un agent IA en mode Simple, la mascotte et le logo par défaut
 
 Plan `docs/superpowers/plans/2026-12-21-agent-ia-mode-simple.md`, décisions de Julien au grill du 21. « AI Agent > Créer »

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
@@ -9,7 +9,9 @@ import { MbaTabs } from '@/components/MbaTabs';
 import { EnteteAgent } from '@/components/EnteteAgent';
 import { logoAffiche, pastilleDuModele } from '@/lib/logos-llm';
 import { Mascotte } from '@/components/Mascotte';
+import { Icone } from '@/components/Icone';
 import { AgentSimple } from '@/components/AgentSimple';
+import { CadreDialogue, QuestionNom } from '@/components/DialogueAgent';
 import { useT, useLocale } from '@/lib/i18n';
 import { cardCls, inputCls, kickerCls } from '@/lib/ui';
 import { ChampSortie } from '@/components/ChampSortie';
@@ -102,8 +104,8 @@ function Ecran({ tenantId }: { tenantId: string }) {
   const onglet = lireOnglet(params.get('tab'));
   const idOuvert = params.get('id');
   const [nouveau, setNouveau] = useState('');
-  /** Le mode Simple en cours (2026-12-21) : son chat prend la place de l'écran de choix. */
-  const [simple, setSimple] = useState(false);
+  /** La création en cours : son dialogue prend la place de l'écran de choix. */
+  const [creation, setCreation] = useState<'simple' | 'options' | null>(null);
   /** Le modèle par défaut du serveur : le logo Messaging Me tant qu'un agent tourne sur lui (2026-12-21). `null` : inconnu. */
   const [parDefaut, setParDefaut] = useState<string | null>(null);
   useEffect(() => {
@@ -250,6 +252,7 @@ function Ecran({ tenantId }: { tenantId: string }) {
     try {
       const agent = await createAgent(tenantId, label);
       setNouveau('');
+      setCreation(null);
       await charger();
       setOuvert(agent);
       // 🔴 SUR « CONSTRUIRE EN PARLANT », comme partout ailleurs. Ce chemin ouvrait « Identité et ton », et
@@ -565,55 +568,39 @@ function Ecran({ tenantId }: { tenantId: string }) {
           {t('Accueil, « Qui répond au client »', 'Home, “Who answers the customer”')}
         </Link>.
       </p>
-      {/* 🔴 L'ÉCRAN DE CHOIX (2026-12-21) : « Simple » mis en avant, « Toutes les options » à côté, plus discrète. La seconde
-          garde le champ et le bouton d'avant TELS QUELS : les e2e et le CSM de la console créent un agent par eux. */}
-      {simple ? (
+      {/* L'ÉCRAN DE CHOIX : deux cartes de même taille, un seul bouton chacune, puis la même première question (Julien,
+          2026-12-22). Le nom demandé sur une seule des deux cartes la faisait paraître plus compliquée. */}
+      {creation === 'simple' && (
         <AgentSimple
           tenantId={tenantId}
-          onOuvrir={(agent) => { setSimple(false); void charger(); setOuvert(agent); aller(agent.id, ONGLET_PAR_DEFAUT); }}
-          onQuitter={() => { setSimple(false); void charger(); }}
+          onOuvrir={(agent) => { setCreation(null); void charger(); setOuvert(agent); aller(agent.id, ONGLET_PAR_DEFAUT); }}
+          onQuitter={() => { setCreation(null); void charger(); }}
         />
-      ) : (
-        <div className="grid gap-4 md:grid-cols-5" data-testid="agent-choix">
-          <div className={`${cardCls} flex flex-col gap-3 border-brand-600 md:col-span-3`}>
-            <div className="flex items-center gap-3">
-              <Mascotte etat="accueil" taille={72} suitLeCurseur />
-              <div>
-                <p className="text-base font-semibold text-ink-900">{t('Simple', 'Simple')}</p>
-                <p className="text-sm text-ink-700">{t('Prêt en 2 minutes : trois questions, et votre agent est actif.', 'Ready in 2 minutes: three questions, and your agent is active.')}</p>
-              </div>
-            </div>
-            <Bouton data-testid="agent-simple-commencer" className="self-start" onClick={() => setSimple(true)} disabled={busy}>
-              {t('Commencer', 'Start')}
-            </Bouton>
-          </div>
-          <div className={`${cardCls} flex flex-col gap-3 md:col-span-2`}>
-            <label className="text-sm font-medium text-ink-900">{t('Toutes les options', 'All options')}</label>
-            <p className="text-xs text-ink-500">{t('L’entretien complet, les outils, le modèle et tous les réglages.', 'The full interview, tools, model and every setting.')}</p>
-            <div className="flex flex-wrap gap-2">
-              <input
-                data-testid="agent-nouveau-label"
-                className={`${inputCls} max-w-sm`}
-                value={nouveau}
-                onChange={(e) => setNouveau(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') void creer(); }}
-                placeholder={t('Nom interne, par exemple « Conseiller séjours »', 'Internal name, e.g. “Stay advisor”')}
-              />
-              <Bouton
-                data-testid="agent-creer"
-                onClick={() => void creer()}
-                disabled={busy || nouveau.trim() === ''}
-              >
-                {t('Créer', 'Create')}
-              </Bouton>
-            </div>
-            <p className="text-xs text-ink-500">
-              {t(
-                'Un agent est créé en brouillon : il n’apparaît dans le builder qu’une fois activé, quand vous avez relu ce qu’il dira.',
-                'An agent is created as a draft: it only shows up in the builder once activated, when you have reviewed what it will say.',
-              )}
-            </p>
-          </div>
+      )}
+      {creation === 'options' && (
+        <CadreDialogue
+          testid="agent-options" etat={busy ? 'reflechit' : 'accueil'} occupe={busy}
+          titre={t('Toutes les options', 'All options')}
+          sousTitre={t('Un nom, puis nous le construisons ensemble. Il reste en brouillon tant que vous ne l’activez pas.', 'A name, then we build it together. It stays a draft until you activate it.')}
+          onQuitter={() => { setNouveau(''); setCreation(null); }}
+        >
+          <QuestionNom valeur={nouveau} onChange={setNouveau} onValider={() => void creer()} occupe={busy} />
+        </CadreDialogue>
+      )}
+      {creation === null && (
+        <div className="grid gap-4 md:grid-cols-2" data-testid="agent-choix">
+          <CarteCreation
+            testid="agent-simple-commencer" visuel={<Mascotte etat="accueil" taille={72} suitLeCurseur />}
+            titre={t('Simple', 'Simple')}
+            texte={t('Prêt en 2 minutes : quatre questions, et votre agent est actif.', 'Ready in 2 minutes: four questions, and your agent is active.')}
+            onCommencer={() => setCreation('simple')}
+          />
+          <CarteCreation
+            testid="agent-options-commencer" visuel={<Icone nom="reglages" className="h-9 w-9" />}
+            titre={t('Toutes les options', 'All options')}
+            texte={t('Un entretien complet, puis les outils, le modèle et tous les réglages.', 'A full interview, then tools, model and every setting.')}
+            onCommencer={() => setCreation('options')}
+          />
         </div>
       )}
       <div className={`${cardCls} flex flex-col gap-2`}>
@@ -678,6 +665,27 @@ function Ecran({ tenantId }: { tenantId: string }) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Une des deux cartes de l'écran de choix : les deux ont la même taille et un seul bouton. */
+function CarteCreation({ testid, visuel, titre, texte, onCommencer }: {
+  testid: string; visuel: ReactNode; titre: string; texte: string; onCommencer: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className={`${cardCls} flex flex-col justify-between gap-4`}>
+      <div className="flex items-center gap-3">
+        <span className="grid h-[72px] w-[72px] shrink-0 place-items-center text-brand-600">{visuel}</span>
+        <div>
+          <p className="text-base font-semibold text-ink-900">{titre}</p>
+          <p className="text-sm text-ink-700">{texte}</p>
+        </div>
+      </div>
+      <Bouton data-testid={testid} className="self-start" aria-label={`${t('Commencer', 'Start')} : ${titre}`} onClick={onCommencer}>
+        {t('Commencer', 'Start')}
+      </Bouton>
     </div>
   );
 }

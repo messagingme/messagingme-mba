@@ -51,11 +51,11 @@ export const PARCOURS: Readonly<Record<CleParcours, Parcours>> = {
     etapes: [
       {
         page: { motif: /^\/agents(\?(?!(.*&)?id=).*)?$/, href: '/agents' },
-        cible: 'agent-nouveau-label',
+        cible: 'agent-options-commencer',
         titre: { fr: 'Créez votre agent', en: 'Create your agent' },
         texte: {
-          fr: 'Donnez-lui un nom interne (« Conseiller boutique », par exemple), puis « Créer ». Vos clients ne le verront pas.',
-          en: 'Give it an internal name (“Store advisor”, for example), then “Create”. Your customers will not see it.',
+          fr: 'Carte « Toutes les options » : cliquez sur « Commencer », donnez-lui un nom (« Conseiller boutique », par exemple), puis « Continuer ». Vos clients ne verront pas ce nom.',
+          en: '“All options” card: click “Start”, give it a name (“Store advisor”, for example), then “Continue”. Your customers will not see that name.',
         },
         passage: { type: 'page', motif: FICHE_AGENT },
       },

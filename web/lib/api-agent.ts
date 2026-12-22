@@ -181,18 +181,18 @@ export interface BoutiqueSimple {
 export interface CreationSimple {
   agent: AgentComplet;
   boutique: BoutiqueSimple | null;
-  champsHubspot: string[];
 }
 
 /** La fin du mode Simple (`saisieFinSimple`, `src/agent/simple.ts`). */
 export interface SaisieFinSimple {
-  donnees: boolean;
+  /** Ce que l'agent lira de la fiche (`web/lib/partage/donnees-agent.ts`) ; vide = rien. */
+  donnees: string[];
   transfert: { mode: 'always' | 'business_hours'; quand: string } | { mode: 'never'; reclamation: string };
 }
 
-/** Le mode Simple (2026-12-21) : l'agent naît au premier clic, en brouillon, pour y importer la connaissance. */
-export async function creerAgentSimple(tenantId: string): Promise<CreationSimple> {
-  return request<CreationSimple>(`/tenants/${tenantId}/agents/simple`, { method: 'POST', body: JSON.stringify({}) });
+/** Le mode Simple (2026-12-21) : l'agent naît dès qu'il a un nom, en brouillon, pour y importer la connaissance. */
+export async function creerAgentSimple(tenantId: string, label: string): Promise<CreationSimple> {
+  return request<CreationSimple>(`/tenants/${tenantId}/agents/simple`, { method: 'POST', body: JSON.stringify({ label }) });
 }
 
 /** La fin du mode Simple : objectif, outils, transfert, puis activation. */

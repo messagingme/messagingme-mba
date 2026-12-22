@@ -50,6 +50,13 @@ identifié avant toute écriture, et le test « données oui sans intégration �
 - **Les titres des fiches importées** partent dans la rédaction de la présentation, sans relecture humaine avant
   l'activation : à reprendre si l'écran de fin montre un jour l'objectif.
 - **La création attend la lecture de la boutique** (jeton puis GraphQL, 10 s chacun au pire) : à mesurer.
+- **Restes de la suite du 2026-12-22 (données cochées)** : les données fermées ne sont pas nommées dans la description
+  que l'assistant de construction propose pour `lire_contact` (`tour-entretien.ts`, le filtre tient quand même) ;
+  boutique coupée au moment de la création, « tout coché » enregistre commandes et suivi sans les avoir montrés ; rien de
+  coché puis l'outil ajouté à la main dans Outils = tout ouvert, l'écran pourrait le demander ; la réponse perdue d'une
+  création laisse un brouillon qui garde le nom ; `champsHubspot` et le booléen `donnees` du serveur ne servent plus
+  qu'à une console restée ouverte, à retirer. ⚠️ Un retour arrière d'image avant ce lot ignore les cases et rend toute la
+  fiche.
 - **Aucun test HTTP propre au module `agent-simple`** (formes de réponse) : l'isolation est tenue par
   `tests/scope-tenant.test.ts`, le câblage de `depsAgentSimple` par le typecheck seul.
 

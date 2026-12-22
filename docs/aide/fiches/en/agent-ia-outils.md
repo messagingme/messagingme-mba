@@ -1,6 +1,6 @@
 ---
 slug: give-tools-to-an-ai-agent
-traduit_de: 6b0848
+traduit_de: 54fadb
 description: Give tools to an AI agent: the always-there moves, then a tag, a detail, a block, a scenario, an action or chained steps.
 ---
 # Give tools to an AI agent
@@ -29,6 +29,7 @@ click “Activate” on each one it needs.
 - “Read the contact record”: their name, their fields and their latest analysis (sentiment, satisfaction, urgency,
   topic). Their fields include those HubSpot imports and the tracking link of their last Shopify parcel. If a Shopify
   store is connected, their recent orders too: payment, amount, products, shipping. Never someone else’s record.
+  “Edit” opens one box per item: an unticked item is never passed to the agent.
 - “Mark the conversation as urgent”: it moves to the Inbox “Urgent” folder, and the agent keeps answering.
 - With no active tool, the agent can talk, but cannot do anything, not even finish.
 

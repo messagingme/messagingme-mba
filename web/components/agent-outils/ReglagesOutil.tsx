@@ -11,6 +11,7 @@ import type { SortieAgent } from '@/lib/api-agent';
 import { Bouton } from '@/components/Bouton';
 import type { GesteMoment, ModeleOutil, OutilAgent, TexteBilingue } from '@/lib/api-agent-tools';
 import { TransfertEquipe } from './TransfertEquipe';
+import { ReglageDonneesLues } from '@/components/DonneesLues';
 import type { ModeTransfertAgent } from '@/lib/api/inbox';
 
 /** Les outils qui passent la main : c'est sur eux que se règle ce que l'agent promet (`TransfertEquipe`). */
@@ -32,7 +33,7 @@ const HANDLERS_DE_TRANSFERT = new Set(['escalader', 'qualifier_transferer']);
  * L'activation et le retrait, eux, sont sur la ligne de l'outil (`LigneOutilAgent`, `ToujoursLa`), pas ici.
  */
 
-export type PatchReglages = { name?: string; description?: string; nePasUtiliser?: string; gestes?: GesteMoment[] };
+export type PatchReglages = { name?: string; description?: string; nePasUtiliser?: string; gestes?: GesteMoment[]; donneesLues?: string[] };
 
 export function Bilingue({ texte }: { texte: TexteBilingue }) {
   const { locale } = useLocale();
@@ -100,7 +101,8 @@ export function SchemaModele({ outil }: { outil: OutilAgent }) {
   );
 }
 
-export function ReglagesOutil({ outil, modele, busy, onSave, onAutonomie, reglesArret, transfert }: {
+export function ReglagesOutil({ tenantId, outil, modele, busy, onSave, onAutonomie, reglesArret, transfert }: {
+  tenantId: string;
   outil: OutilAgent;
   modele: ModeleOutil | undefined;
   busy: boolean;
@@ -151,6 +153,10 @@ export function ReglagesOutil({ outil, modele, busy, onSave, onAutonomie, regles
         label={t('Quand ne pas l’appeler', 'When not to call it')}
         valeur={outil.nePasUtiliser} onSave={(v) => onSave({ nePasUtiliser: v })}
       />
+
+      {outil.origin === 'mba' && outil.binding.handler === 'lire_contact' && (
+        <ReglageDonneesLues tenantId={tenantId} lues={outil.outputPaths} busy={busy} onSave={(donneesLues) => onSave({ donneesLues })} />
+      )}
 
       <Gestes outil={outil} busy={busy} onSave={(gestes) => onSave({ gestes })} />
 

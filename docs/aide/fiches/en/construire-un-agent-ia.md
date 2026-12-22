@@ -1,6 +1,6 @@
 ---
 slug: build-an-ai-agent
-traduit_de: 12bcb4
+traduit_de: 12882e
 description: Create a WhatsApp AI agent, set it up by talking to the assistant or tab by tab, activate it, then have it answer your customers.
 ---
 # Build an AI agent
@@ -12,12 +12,12 @@ does not speak.
 This page follows the build step by step. Each topic then has its own page: “Fill an AI agent’s knowledge base”, “Give
 tools to an AI agent”, “Test an AI agent and read its history”, and “An AI agent’s model, credit and guardrails”.
 
-**1. Create the agent.** In AI Agent > Other AI agent, two cards: “Simple” and “All options”.
+**1. Create the agent.** In AI Agent > Other AI agent, two cards: “Simple” and “All options”. Click “Start” on either one:
+the first question is the same, “Name this AI agent”.
 
-- “Simple”: click “Start”, answer three questions, and your agent is active. The details are below, “The Simple mode”.
-- “All options”: type an internal name, then “Create”. You land on the full interview and every setting, described in
-  the following steps.
-- The internal name is the one you see in the list and in the scenario builder. The contact never sees it.
+- “Simple”: three more questions, and your agent is active. The details are below, “The Simple mode”.
+- “All options”: after the name, “Continue” opens the full interview and every setting, described in the following steps.
+- This name is the one you see in the list and in the scenario builder. The contact never sees it.
 - Each line of the list shows a logo, then its badge: Draft, Active or Disabled. The logo is Messaging Me’s as long as
   the agent runs on the default model, and the provider’s as soon as another model is chosen.
 - “Delete”, on the line, erases the agent with its conversations, its tools and its knowledge base, and the scenario
@@ -154,8 +154,8 @@ agent among your active agents, then “Save”. The agents page links there.
 
 ## The Simple mode
 
-For a first agent ready in two minutes: “Simple” card, then “Start”. Three questions, buttons, nothing to write
-yourself.
+For a first agent ready in two minutes: “Simple” card, “Start”, then the agent’s name. Three questions are left,
+with buttons, nothing to write yourself.
 
 **13. Your knowledge base.** Your agent will answer from what it finds there, and nothing else.
 
@@ -164,13 +164,16 @@ yourself.
 - “+ Add” adds a document (PDF, Word), another website, a text, or a question with its answer.
 - “Continue” does not move on while the base is empty.
 
-**14. What your agent knows about each customer.** Cards show what it will read, for the one customer writing to it:
-their record (first name, last name, email and your fields), with a store their recent orders, with Shopify the tracking
-link of their last parcel, and your HubSpot fields. Answer “Yes” or “No”.
+**14. What your agent knows about each customer.** One box per item, all ticked: the first name, the last name, the email,
+each of your fields and of your HubSpot fields, their tags, with a store their recent orders, with Shopify the tracking
+link of their last parcel, and the latest analysis of their conversations.
 
-- With “Yes”, a customer asking “where is my order?” gets the tracking link of their last parcel.
+- Untick what the agent must not read: an unticked item is never passed to it.
+- It only reads the record of the customer writing to it, never anyone else’s.
+- With the tracking link ticked, a customer asking “where is my order?” gets it.
+- To change your mind later: “Tools” tab, “Read the contact record”, “Edit”.
 
-**15. Hand over to a person.** Answer “Yes” or “No” to the third question.
+**15. Hand over to a person.** Answer “Yes” or “No” to the last question.
 
 - “Yes”: simply describe the conversations to hand over (a complaint, a refund…). Then choose “Always” or “During our
   business hours”; “See and edit the hours” opens them without leaving the chat.
@@ -180,7 +183,7 @@ link of their last parcel, and your HubSpot fields. Answer “Yes” or “No”
 **16. “Finish and activate”.** The agent is active, but it does not answer anyone yet: place it in a scenario, or choose
 it in Home, “Who answers the customer”.
 
-- The name (“Assistant” followed by your workspace’s name), the objective, the formal tone and the model (Claude Haiku
-  4.5) are set for you. Everything stays editable in the record’s tabs.
+- The name given to the customer (“Assistant” followed by your workspace’s name), the objective, the formal tone and the
+  model (Claude Haiku 4.5) are set for you. Everything stays editable in the record’s tabs.
 - If you leave midway, the agent stays as a draft in the list: open it to finish it in its tabs.
-- You need a little AI credit to start: without credit, the first click says so, with a link to top up.
+- You need a little AI credit to start: without credit, the screen says so as soon as the name is given, with a link to top up.

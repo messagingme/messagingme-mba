@@ -202,6 +202,8 @@ export async function patchOutil(
     cible?: Record<string, unknown>;
     /** Un connecteur API seulement, et ENSEMBLE : le serveur refuse des champs sans nature (lot 2 du 2026-10-05). */
     nature?: NatureOutil; outputPaths?: string[];
+    /** « Lire la fiche du contact » seulement, jamais vide (`web/lib/partage/donnees-agent.ts`). */
+    donneesLues?: string[];
   },
 ): Promise<OutilAgent> {
   const r = await request<{ outil: OutilAgent }>(`${base(tenantId, agentId)}/${outilId}`, {

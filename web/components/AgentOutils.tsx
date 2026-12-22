@@ -210,6 +210,7 @@ export function AgentOutils({ tenantId, agentId, onChange, reglesArret, transfer
 
   const reglages = (o: OutilAgent) => (
     <ReglagesOutil
+      tenantId={tenantId}
       outil={o}
       modele={vue?.catalogue.find((m) => m.handler === String(o.binding.handler ?? ''))}
       busy={busy}

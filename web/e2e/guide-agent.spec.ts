@@ -77,6 +77,7 @@ test.describe('La carte qui accompagne : l’agent IA', () => {
     await expect(titre(page)).toHaveText(/Créez votre agent/);
     await expect(page.getByTestId('guide-cadre')).toBeVisible();
 
+    await page.getByTestId('agent-options-commencer').click();
     await page.getByTestId('agent-nouveau-label').fill('Conseiller boutique');
     await page.getByTestId('agent-creer').click();
     await expect(page).toHaveURL(/id=/);
@@ -114,7 +115,7 @@ test.describe('La carte qui accompagne : l’agent IA', () => {
     await page.getByTestId('guide-quitter').click();
     await expect(page.getByTestId('guide-carte')).toHaveCount(0);
     await page.reload();
-    await expect(page.getByTestId('agent-nouveau-label')).toBeVisible();
+    await expect(page.getByTestId('agent-options-commencer')).toBeVisible();
     await expect(page.getByTestId('guide-carte')).toHaveCount(0);
   });
 

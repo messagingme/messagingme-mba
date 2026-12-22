@@ -95,13 +95,15 @@ type Tour = { role: 'user' | 'assistant'; content: string };
 /** Le mode Simple (2026-12-21) : une boutique reliée, des champs à soi, et ce que le client décrit. */
 const SIMPLE = {
   fr: {
-    nom: 'Assistant Votre marque', hubspot: ['Statut client', 'Conseiller attitré'], fiche: 'Livraison et retours',
-    champs: [{ key: 'pointure', label: 'Pointure', type: 'text' }, { key: 'magasin_prefere', label: 'Magasin préféré', type: 'text' }],
+    fiche: 'Livraison et retours',
+    champs: [{ key: 'pointure', label: 'Pointure', type: 'text' }, { key: 'magasin_prefere', label: 'Magasin préféré', type: 'text' },
+      { key: 'hs_contact_statut', label: 'Statut client', type: 'text' }, { key: 'hs_contact_conseiller', label: 'Conseiller attitré', type: 'text' }],
     quand: 'Une réclamation, une demande de remboursement, ou un client qui veut parler à quelqu’un.',
   },
   en: {
-    nom: 'Assistant Your brand', hubspot: ['Customer status', 'Dedicated advisor'], fiche: 'Delivery and returns',
-    champs: [{ key: 'shoe_size', label: 'Shoe size', type: 'text' }, { key: 'favourite_store', label: 'Favourite store', type: 'text' }],
+    fiche: 'Delivery and returns',
+    champs: [{ key: 'shoe_size', label: 'Shoe size', type: 'text' }, { key: 'favourite_store', label: 'Favourite store', type: 'text' },
+      { key: 'hs_contact_status', label: 'Customer status', type: 'text' }, { key: 'hs_contact_advisor', label: 'Dedicated advisor', type: 'text' }],
     quand: 'A complaint, a refund request, or a customer who wants to talk to someone.',
   },
 } as const;
@@ -124,11 +126,10 @@ for (const locale of ['fr', 'en'] as Locale[]) {
       await communs(page);
       await offreBusiness(page);
 
-      // 1. « Créer un agent » : le nom interne tapé, juste avant « Créer ». Rien n'est créé.
+      // 1. L'écran de choix : deux cartes de même taille, un « Commencer » chacune. Rien n'est créé.
       await page.goto('/agents');
       await expect(page.getByTestId('agent-ligne-ag-sav')).toBeVisible();
-      await page.getByTestId('agent-nouveau-label').fill(d.nouveau);
-      await capturer(page, CLE, 1, locale, undefined, 'haut', page.getByTestId('agent-creer'));
+      await capturer(page, CLE, 1, locale, undefined, 'haut', page.getByTestId('agent-options-commencer'));
 
       // 2. La fiche neuve, sur « Construire en parlant » : la conversation vide, les neuf onglets à gauche.
       await page.goto(`/agents?id=${AG}&tab=construction`);
@@ -241,7 +242,8 @@ for (const locale of ['fr', 'en'] as Locale[]) {
     test(`${CLE} (${locale}) : le mode Simple`, async ({ page }) => {
       const l = TEXTES[locale];
       const m = SIMPLE[locale];
-      const agent = { ...agentDemo(locale, { vide: true }), label: m.nom, modele: 'anthropic/claude-haiku-4.5' };
+      const d = D[locale];
+      const agent = { ...agentDemo(locale, { vide: true }), label: d.nouveau, modele: 'anthropic/claude-haiku-4.5' };
       const etat: EtatDemo = {
         locale, agent, champs: [...m.champs], fiches: [],
         liste: [{ id: 'ag-sav', label: l.autre, status: 'active', sorties: [], modele: 'anthropic/claude-haiku-4.5' }],
@@ -253,7 +255,7 @@ for (const locale of ['fr', 'en'] as Locale[]) {
       await offreBusiness(page);
       const json = (b: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(b) });
       await page.route('**/api/backend/tenants/*/agents/simple', (r) => r.fulfill(json({
-        agent, boutique: { plateforme: 'shopify', adresse: l.site }, champsHubspot: [...m.hubspot],
+        agent, boutique: { plateforme: 'shopify', adresse: l.site },
       }, 201)));
       await page.route(`**/api/backend/tenants/*/agents/${AG}/knowledge/import`, (r) => {
         etat.fiches = [{ id: 'f1', titre: m.fiche, corps: '…', source: { type: 'page', url: l.site }, sourceUrl: l.site, derniereLectureAt: null, updatedAt: '2026-12-21T09:00:00.000Z' }];
@@ -267,17 +269,20 @@ for (const locale of ['fr', 'en'] as Locale[]) {
       // 13. La base de connaissance : le site de la boutique coché d'office, et ce qu'on peut ajouter.
       await page.goto('/agents');
       await page.getByTestId('agent-simple-commencer').click();
+      await page.getByTestId('agent-nouveau-label').fill(d.nouveau);
+      await page.getByTestId('agent-creer').click();
       await expect(page.getByTestId('simple-boutique')).toBeChecked();
       const chat = page.getByTestId('agent-simple');
       await capturer(page, CLE, 13, locale, chat, 'haut', page.getByTestId('simple-continuer'));
 
-      // 14. Les cartes de ce que l'agent lira.
+      // 14. Une case par donnée, toutes cochées ; une décochée montre qu'on choisit.
       await page.getByTestId('simple-continuer').click();
-      await expect(page.getByTestId('simple-cartes-donnees')).toContainText(m.champs[0].label);
-      await capturer(page, CLE, 14, locale, chat, 'haut', page.getByTestId('simple-donnees-oui'));
+      await expect(page.getByTestId('donnees-lues')).toContainText(m.champs[0].label);
+      await page.getByTestId('donnee-echanges').uncheck();
+      await capturer(page, CLE, 14, locale, chat, 'bas', page.getByTestId('simple-donnees-continuer'));
 
       // 15. Le transfert : lesquelles, et quand.
-      await page.getByTestId('simple-donnees-oui').click();
+      await page.getByTestId('simple-donnees-continuer').click();
       await page.getByTestId('simple-transfert-oui').click();
       await page.getByTestId('simple-quand').fill(m.quand);
       await expect(page.getByTestId('simple-horaires-modifier')).toBeVisible();

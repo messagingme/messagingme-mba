@@ -5544,9 +5544,10 @@ réponse qui part, un outil qui s'exécute, une sortie qui reprend le scénario,
 
 ### Créer un agent, et ce que « activé » veut dire
 
-- ✅ **Deux façons de créer un agent** (menu AI Agent > Other AI agent, 2026-12-21) : la carte **Simple**, mise en
-  avant (« Prêt en 2 minutes »), et la carte **Toutes les options**, où l'on tape un **nom interne** (celui que vous
-  voyez dans la liste et dans le constructeur, jamais le contact) pour l'entretien complet et tous les réglages.
+- ✅ **Deux façons de créer un agent** (menu AI Agent > Other AI agent) : deux cartes de même taille, **Simple** (« Prêt
+  en 2 minutes ») et **Toutes les options** (l'entretien complet et tous les réglages), avec un seul bouton chacune,
+  « Commencer ». La première question est la même des deux côtés (2026-12-22) : **« Nommez cet agent IA »**, un **nom
+  interne** (celui que vous voyez dans la liste et dans le constructeur, jamais le contact).
 - ✅ **La liste des agents** : chaque ligne porte un petit logo, puis sa pastille : **Brouillon**, **Actif** ou
   **Désactivé**. Le logo est celui de **Messaging Me** tant que l'agent tourne sur le modèle par défaut, et celui du
   fournisseur (Anthropic, Google, Mistral, OpenAI…) dès qu'un autre modèle est choisi.
@@ -5570,24 +5571,26 @@ réponse qui part, un outil qui s'exécute, une sortie qui reprend le scénario,
 
 ### Créer un agent en mode Simple (2026-12-21)
 
-- ✅ **Trois questions, et l'agent est actif.** Un chat guidé, avec des boutons, sans rien à rédiger soi-même :
-  1. **Quelle est votre base de connaissance ?** Avec une boutique Shopify ou WooCommerce reliée, son site est proposé
+- ✅ **Quatre questions, et l'agent est actif.** Un chat guidé, avec des boutons, sans rien à rédiger soi-même :
+  1. **Nommez cet agent IA.** Un nom déjà pris se corrige sur place.
+  2. **Quelle est votre base de connaissance ?** Avec une boutique Shopify ou WooCommerce reliée, son site est proposé
      d'office (son adresse publique). Le bouton « + » ajoute un document (PDF, Word), un autre site, un texte, ou une
      question avec sa réponse. On ne passe pas à la suite tant que la base est vide.
-  2. **Votre agent peut-il utiliser ce que vous savez de chaque client ?** Des cartes montrent ce qu'il lira : la
-     fiche (prénom, nom, e-mail et vos champs), avec une boutique ses commandes récentes, avec Shopify le lien de
-     suivi du dernier colis, et vos champs HubSpot. Oui ou non.
-  3. **Doit-il passer certaines conversations à un humain ?** Oui : vous décrivez lesquelles, puis vous choisissez
+  3. **Que peut-il utiliser de ce que vous savez de chaque client ?** Une case par donnée, toutes cochées au départ
+     (2026-12-22) : le prénom, le nom, l'e-mail, chacun de vos champs, ses étiquettes, chacun de vos champs HubSpot, avec
+     une boutique ses commandes récentes, avec Shopify le lien de suivi du dernier colis, et la dernière analyse de ses
+     conversations. Vous décochez ce que l'agent ne doit pas lire : ce qui est décoché ne lui est jamais transmis.
+  4. **Doit-il passer certaines conversations à un humain ?** Oui : vous décrivez lesquelles, puis vous choisissez
      « Toujours » ou « Pendant nos heures d'ouverture », et les horaires se voient et se modifient sans quitter le
      chat. Non : vous dites ce qu'il répond à une réclamation ou à une demande de conseiller, et il le recopie mot
      pour mot.
-- ✅ **Le reste est déduit** : le nom (« Assistant » suivi du nom de l'espace), l'objectif (rédigé d'après votre base
+- ✅ **Le reste est déduit** : le nom que l'agent donne au client (« Assistant » suivi du nom de l'espace), l'objectif (rédigé d'après votre base
   et vos réponses), le vouvoiement, et le modèle (Claude Haiku 4.5, le plus sûr pour passer la main). Tout reste
   modifiable ensuite dans les onglets de la fiche.
 - ✅ **À la fin, l'agent est actif, mais il ne répond encore à personne** : il parle dès que vous l'avez placé dans un
   scénario ou désigné pour répondre au client (Accueil, « Qui répond au client »). Le message de fin le dit.
-- ✅ **Un parcours abandonné laisse un brouillon** « Assistant … » dans la liste, qui s'ouvre comme tout autre agent.
-- ✅ **Il faut un peu de crédit IA pour commencer** : sans crédit, le premier clic le dit, avec un lien pour recharger.
+- ✅ **Un parcours abandonné après le nom laisse un brouillon** dans la liste, qui s'ouvre comme tout autre agent.
+- ✅ **Il faut un peu de crédit IA pour commencer** : sans crédit, l'écran le dit dès le nom donné, avec un lien pour recharger.
 
 ### L'en-tête de la fiche : l'agent en un coup d'œil
 
@@ -5752,7 +5755,8 @@ un gros bouton « Ajouter un outil », et la liste des outils posés.
     modèles terminent sans rien écrire à côté).
   - **Passer la main à un humain** (écriture) : voir plus bas.
   - **Chercher dans la base de connaissance** (lecture) : à appeler avant toute question de fond.
-  - **Lire la fiche du contact** (lecture) : ce qu'on sait déjà de lui, son nom, ses champs, et (2026-10-02) sa
+  - **Lire la fiche du contact** (lecture) : « Modifier » ouvre une case par donnée (2026-12-22), et une donnée décochée
+    n'est jamais transmise à l'agent. Tout est coché tant que rien n'a été choisi. L'outil rend ce qu'on sait déjà de lui, son nom, ses champs, et (2026-10-02) sa
     dernière analyse avec son résumé : sentiment, satisfaction, urgence, sujet, résolue ou non. L'agent sait
     ainsi qu'il parle à un client mécontent. Jamais la fiche de quelqu'un d'autre. Ses champs comprennent ceux que
     HubSpot importe (Tools > Intégrations) et, depuis le 2026-11-23, le **lien de suivi** de son dernier colis

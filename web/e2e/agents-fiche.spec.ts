@@ -60,6 +60,7 @@ test.describe('Agents IA : la fiche', () => {
     await expect(page).toHaveURL(/\/agents/);
 
     await expect(page.getByText('Vos agents')).toBeVisible();
+    await page.getByTestId('agent-options-commencer').click();
     await page.getByTestId('agent-nouveau-label').fill('Conseiller séjours');
     await page.getByTestId('agent-creer').click();
 
