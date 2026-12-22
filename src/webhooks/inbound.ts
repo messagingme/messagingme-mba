@@ -151,7 +151,8 @@ function reponseDuFormulaire(rj: unknown): Record<string, unknown> | undefined {
   }
 }
 
-function contentOf(msg: Record<string, unknown>): { body: string | null; buttonPayload: string | null; formulaire?: true; reponseFormulaire?: Record<string, unknown>; media?: { id: string; mime: string | null; nom?: string | null } } {
+/** Le texte lisible d’un message de Meta. Exporté pour l’import de l’historique, qui porte les mêmes formes. */
+export function contentOf(msg: Record<string, unknown>): { body: string | null; buttonPayload: string | null; formulaire?: true; reponseFormulaire?: Record<string, unknown>; media?: { id: string; mime: string | null; nom?: string | null } } {
   const type = str(msg['type']) ?? '';
   if (type === 'text') return { body: str(asRecord(msg['text'])['body']), buttonPayload: null };
   if (type === 'button') {

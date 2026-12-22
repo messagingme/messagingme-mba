@@ -302,7 +302,7 @@ export const historiqueContactInerte: Pick<ContactsRouteDeps['contactHistory'], 
   resumeContact: async () => null,
 };
 
-export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre' | 'lienRedirection'> = {
+export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'noterHistorique' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre' | 'lienRedirection'> = {
   audit: journalMuet,
   // « Déconnecter le numéro » a son propre fichier (`tests/numero-deconnexion.test.ts`) : ailleurs, ces deux-là LÈVENT,
   // pour qu'un chemin d'inscription qui se mettrait à les appeler se voie.
@@ -312,6 +312,7 @@ export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconne
   // WhatsApp Business à retirer dans ces montages.
   retirerCompteApplication: async () => 'aucun',
   leverCoupure: async () => false,
+  noterHistorique: async () => {},
   // Aucun numéro en coexistence : l'activation d'avant la coexistence (`tests/numero-activation.test.ts` porte le refus).
   enCoexistence: async () => false,
   // La fenêtre du partenaire (lot E du Crédit WhatsApp) : fermée dans ces montages ; une connexion par la ligne LÈVE, pour

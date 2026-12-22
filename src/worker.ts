@@ -190,6 +190,9 @@ import { servirLAttente } from './numero/reserve';
 import { PgAbonnementsNumeroStore } from './stripe/abonnements.pg';
 import { PgEssaisStore } from './offres/essai.pg';
 import { balayerEssais } from './offres/fin-essai';
+import { passerHistoriques } from './historique-whatsapp/passe';
+import { PgHistoriqueWhatsAppStore } from './historique-whatsapp/store.pg';
+import { MetaEmbeddedSignupClient } from './meta/embedded-signup';
 import { JOURS_D_ESSAI } from './offres/essai';
 import { PgOptionsCreditStore } from './credit-whatsapp/options.pg';
 import { PgLiberationStore } from './numero/liberation.pg';
@@ -1971,6 +1974,27 @@ export async function demarrerWorker(): Promise<void> {
     // eslint-disable-next-line no-console
     if (r.lances + r.fins + r.rappels > 0) console.log(`essais-sans-carte : ${r.lances} lancé(s), ${r.fins} fin(s), ${r.rappels} rappel(s)`);
   }, { enEchec: echecDeBalayage('essais-sans-carte', 'sweeper:essais-sans-carte', 'balayage des essais sans carte') });
+
+  /**
+   * L'import de l'historique WhatsApp (2026-12-22, `src/historique-whatsapp/passe.ts`) : chaque minute, demander à Meta les
+   * conversations des numéros qui y ont droit, puis écrire celles qui sont arrivées. Absent en DRY_RUN : il appelle Meta.
+   */
+  if (!dryRun) {
+    const historiques = new PgHistoriqueWhatsAppStore(pool, {
+      contacts: contactStore,
+      conservationJours: (t) => inboxStore.conservationJours(t, config.CONVERSATION_RETENTION_DAYS),
+    });
+    const inscriptionMeta = new MetaEmbeddedSignupClient(config.META_APP_ID, config.META_APP_SECRET, config.META_GRAPH_VERSION);
+    taches.programmer('historique-whatsapp', 60_000, async () => {
+      const r = await passerHistoriques({
+        store: historiques,
+        jeton: async (waba) => (await metaCredentials.resolveForWaba(waba)).token,
+        demander: (numero, jeton, type) => inscriptionMeta.demanderSynchronisation(numero, jeton, type),
+        alerter: alert,
+      });
+      return r.demandees + r.finies + r.closes;
+    }, { enEchec: echecDeBalayage('historique-whatsapp', 'sweeper:historique-whatsapp', 'import de l’historique WhatsApp') });
+  }
 
   taches.programmer('abonnements-numero', 15 * 60_000, () => balayerAbonnements({
     aSurveiller: () => abonnementsDuNumero.aSurveiller(),

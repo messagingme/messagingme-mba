@@ -284,6 +284,30 @@ Sans ça, « Renouveler la connexion Meta » d'un numéro en coexistence, Meta m
 Meta n'était plus vue. Et ce bouton rouvre, pour un numéro en coexistence (`coexistence` de l'état du compte), la fenêtre qui
 garde l'application (`optionsDeRenouvellement`, `web/lib/connexion-numero.ts`) : la fenêtre ordinaire l'en ferait sortir.
 
+🔴 **L'HISTORIQUE D'UNE COEXISTENCE N'ENTRE JAMAIS DANS LA FILE DES MESSAGES** (`src/historique-whatsapp/`, migration 0365).
+Meta envoie les conversations d'avant la connexion sous `field: 'history'`, et leurs MÉDIAS dans `value.messages[]`, comme un
+message neuf : enfilés, l'agent IA y répondrait. `separerHistorique` les sort du payload dans les deux récepteurs, avant toute
+mise en file ; celui de Meta les range dans `whatsapp_historique_recus` (`rangerHistorique`, requis ; un échec rend 500, Meta
+réessaie), celui de 360dialog les écarte. `POST /webhooks/meta` accepte 4 Mo (Meta en annonce 3), les autres routes 1 Mo.
+
+- **Qui** : les espaces de `HISTORIQUE_WHATSAPP_ESPACES` (vide : aucun), sur une connexion que la fenêtre annonce en
+  coexistence. `connecterNumero` note la demande (`whatsapp_historiques`, une par numéro), le worker la porte.
+- **La demande** (minuterie `historique-whatsapp`, chaque minute, `passerHistoriques`) : dès que l'offre n'est plus Free, essai
+  compris, et au plus 23 heures après la connexion ; le carnet d'adresses, puis les conversations. 🔴 Meta n'accepte qu'une
+  demande par connexion : elle est réclamée avant l'appel, et une issue inconnue (réseau, 5xx) n'est jamais rejouée. Un jeton
+  refusé ou un débit dépassé la relâche. Une reconnexion rouvre une demande restée sans import, jamais un import en cours ou fini.
+- **L'écriture** (`PgHistoriqueWhatsAppStore.finaliser`) : à 100 % et dix minutes de calme, ou après six heures de silence, sous un
+  bail de quinze minutes. Les conversations dont le dernier message tient dans la conservation de l'offre, les plus récentes
+  d'abord, jusqu'à 80 % de la limite de contacts : le reste accueille les nouveaux clients. Rejouable du début. Le tampon part
+  à la fin, au refus du client (code 2593109), après 48 heures sans rien, ou trois jours d'écriture en échec. Un autre
+  code d'erreur de Meta est gardé (`code_erreur`) et ne clôt rien.
+- **Discrète** : la vraie date, aucun sens de dernier message, rien dans `conversation_messages`, donc ni « À traiter », ni
+  non lu, ni fenêtre de 24 heures. Fiche et conversation déjà connues ne changent pas. Un STOP en dernier message reçu
+  désabonne la fiche créée, sans annonce à HubSpot.
+- 🔴 **`messages_repris` EST UNE TABLE À PART, ET ELLE LE RESTE** : lecture par l'équipe seule (décision de Julien). L'agent IA,
+  l'analyse, les statistiques et les tiers ne la voient pas par construction ; `tests/historique-whatsapp-inventaire.test.ts`
+  tient la liste des fichiers qui la nomment. `effacerMessages` et `etatDesMessages` la comptent.
+
 ⚠️ **UNE CONSIGNE PART DANS LA FORME DE META, PAR L'ONGLET COMME PAR L'ASSISTANT** : `title` (slug), `description`
 (le QUAND, 1 024 au plus) et `skill` (le corps), typés `Skill` dans le contrat de connaissance et l'inventaire
 (`src/mba/connaissance.ts`, `src/mba/assistant/inventaire.ts`). Un `PUT` aux noms inconnus rend 200 et ne change rien (mesuré

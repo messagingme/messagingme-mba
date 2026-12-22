@@ -84,7 +84,8 @@ Sources : `onboarding-business-app-users` (Embedded Signup), références des we
   réclamation est atomique ; une réponse perdue ne se redemande pas à l'aveugle, l'arrivée des webhooks tranche.
 - **Une zone tampon.** Les morceaux arrivent dans le désordre : la sélection ne peut se faire qu'à la fin. Chaque morceau y
   est rangé, puis une finalisation (à `progress` 100, ou après un long silence de Meta) choisit les conversations, écrit
-  fiches, fils et messages, et **vide le tampon**, carnet d'adresses compris. Durée de vie maximale : 48 heures.
+  fiches, fils et messages, et **vide le tampon**, carnet d'adresses compris. Rien reçu en 48 heures : il est vidé ; une écriture
+  qui échoue encore trois jours après le dernier morceau : aussi.
 - **Un fil importé naît discret** : `last_message_at` à la vraie date, sens du dernier message nul (donc hors de « À
   traiter »), aucun message dans `conversation_messages` (donc ni non lu, ni fenêtre de 24 h ouverte). L'analyse le classe
   sans appeler de modèle, faute de message du client. Un fil où l'on a déjà écrit depuis la connexion garde ses valeurs.
@@ -101,7 +102,7 @@ Sources : `onboarding-business-app-users` (Embedded Signup), références des we
 4. Le retour en Free n'efface jamais une fiche qui a reçu ou envoyé un message, ou que l'équipe a modifiée.
 5. Des morceaux dans le désordre, redélivrés ou incomplets donnent le même résultat, une fois.
 6. Un numéro qui change d'espace, ou une demande d'un autre espace : aucun message ne passe de l'un à l'autre.
-7. Le tampon est vide après la finalisation, après un refus et après 48 heures.
+7. Le tampon est vide après la finalisation, après un refus, et après un abandon (rien en 48 heures, trois jours d'échecs).
 
 ## Points vérifiés le 2026-12-22, après validation
 

@@ -229,3 +229,17 @@ describe('exchangeCode et l’adresse de retour (connexion par redirection, 2026
     expect(new URL(urls[1]!).searchParams.get('redirect_uri')).toBe('https://api.exemple.test/embedded-signup/retour');
   });
 });
+
+describe('demanderSynchronisation', () => {
+  it('poste le type demandé sur le numéro, avec le jeton du client', async () => {
+    const vus: Array<{ url: string; init?: RequestInit }> = [];
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      vus.push({ url: String(url), init });
+      return { ok: true, status: 200, json: async () => ({ messaging_product: 'whatsapp', request_id: 'r' }) } as Response;
+    }) as typeof fetch;
+    await client().demanderSynchronisation('PN1', 'TOKEN_CLIENT', 'history');
+    expect(vus[0]!.url).toBe('https://graph.facebook.com/v25.0/PN1/smb_app_data');
+    expect(vus[0]!.init).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer TOKEN_CLIENT' } });
+    expect(JSON.parse(String(vus[0]!.init!.body))).toEqual({ messaging_product: 'whatsapp', sync_type: 'history' });
+  });
+});

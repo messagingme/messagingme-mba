@@ -6,6 +6,7 @@ import { journaliser } from '../lib/journal';
 import type { Queue } from '../queue/queue';
 import { numeroBusinessDuChange, valeurEffective } from './change';
 import { nAQueDesAccuses, cleDeContact } from './parse';
+import { separerHistorique } from '../historique-whatsapp/lecture';
 
 /**
  * La réception des webhooks d'un numéro porté par 360dialog (BSP). 360dialog relaie le format de Meta, mais ne le
@@ -75,8 +76,10 @@ export function registerReceiver360(app: FastifyInstance, deps: Receiver360Deps)
     if (sansNumero > 0) journaliser('info', 'webhook_360dialog_sans_numero', { phoneNumberId, ignores: sansNumero });
     if (entry.length === 0) return reply.code(200).send({ received: true });
 
-    // 3. Le versement du récepteur de Meta (`./receiver.ts`).
-    const payload = { ...corps.data, entry };
+    // 3. Le versement du récepteur de Meta (`./receiver.ts`), sans l'historique d'une coexistence : l'import passe par Meta
+    // seulement, et un vieux média versé ici passerait pour un message neuf.
+    const { reste: payload } = separerHistorique({ ...corps.data, entry });
+    if (payload === null) return reply.code(200).send({ received: true });
     const groupId = cleDeContact(payload);
     await deps.queue.enqueue(
       nAQueDesAccuses(payload) ? 'webhook-status' : 'webhook',

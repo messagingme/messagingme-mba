@@ -19,6 +19,63 @@ const jsonHeaders = (sig?: string) => ({
   ...(sig ? { 'x-hub-signature-256': sig } : {}),
 });
 
+/** L'historique WhatsApp de l'import (plan 2026-12-22, lot 1) : rangé à part, jamais mis en file. */
+describe('receiver : l’historique WhatsApp', () => {
+  const meta = { display_phone_number: '33600000001', phone_number_id: 'PN1' };
+  const historique = { field: 'history', value: { metadata: meta, messages: [{ id: 'wamid.vieux', from: '33600000022', timestamp: '1766000000', type: 'image', image: { id: 'M' } }] } };
+  const neuf = { field: 'messages', value: { metadata: meta, messages: [{ id: 'wamid.neuf', from: '33600000033', type: 'text', text: { body: 'Bonjour' } }] } };
+  const appAvecRangement = (ranger: (m: unknown) => Promise<unknown>) => {
+    const queue = new FakeQueue();
+    return { queue, app: buildServer({ queue, verifyToken: TOKEN, appSecret: SECRET, rangerHistorique: ranger }) };
+  };
+  const envoyer = (app: ReturnType<typeof buildServer>, corps: unknown) => {
+    const body = JSON.stringify(corps);
+    return app.inject({ method: 'POST', url: '/webhooks/meta', headers: jsonHeaders(sign(body)), payload: body });
+  };
+
+  it('🔴 un vieux média n’entre jamais dans la file : il est rangé', async () => {
+    const ranger = vi.fn(async () => true);
+    const { queue, app } = appAvecRangement(ranger);
+    expect((await envoyer(app, { entry: [{ changes: [historique] }] })).statusCode).toBe(200);
+    expect(queue.enqueued).toEqual([]);
+    expect(ranger).toHaveBeenCalledWith({ phoneNumberId: 'PN1', champ: 'history', valeur: historique.value });
+    await app.close();
+  });
+
+  it('un payload mêlé : le vrai message part seul en file, avec sa clé de contact', async () => {
+    const { queue, app } = appAvecRangement(async () => true);
+    await envoyer(app, { entry: [{ changes: [historique, neuf] }] });
+    expect(queue.enqueued.map((e) => e.data)).toEqual([{ entry: [{ changes: [neuf] }] }]);
+    expect(queue.enqueued[0]?.opts?.groupId).toBe('PN1:33600000033');
+    await app.close();
+  });
+
+  it('un rangement en échec rend 500 et n’enfile rien : Meta réessaiera', async () => {
+    const { queue, app } = appAvecRangement(async () => { throw new Error('base coupée'); });
+    expect((await envoyer(app, { entry: [{ changes: [historique, neuf] }] })).statusCode).toBe(500);
+    expect(queue.enqueued).toEqual([]);
+    await app.close();
+  });
+
+  it('un payload ordinaire ne passe pas par le rangement', async () => {
+    const ranger = vi.fn(async () => true);
+    const { app } = appAvecRangement(ranger);
+    await envoyer(app, { entry: [{ changes: [neuf] }] });
+    expect(ranger).not.toHaveBeenCalled();
+    await app.close();
+  });
+
+  it('🔴 un webhook de 2,9 Mo passe (Meta en envoie jusqu’à 3), une autre route garde sa limite', async () => {
+    const queue = new FakeQueue();
+    const app = buildServer({ queue, verifyToken: TOKEN, appSecret: SECRET, rangerHistorique: async () => true, receiver360: { queue, secret: SECRET } });
+    const gros = { entry: [{ changes: [{ ...historique, value: { ...historique.value, bourrage: 'x'.repeat(2_900_000) } }] }] };
+    expect((await envoyer(app, gros)).statusCode).toBe(200);
+    const ailleurs = await app.inject({ method: 'POST', url: '/webhooks/360dialog/PN1', headers: jsonHeaders(), payload: JSON.stringify(gros) });
+    expect(ailleurs.statusCode).toBe(413);
+    await app.close();
+  });
+});
+
 describe('receiver POST /webhooks/meta', () => {
   it('signature valide -> 200 + enqueue le payload brut', async () => {
     const { queue, app } = makeApp();

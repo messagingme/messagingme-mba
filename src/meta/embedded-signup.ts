@@ -24,6 +24,9 @@ export interface EsPhoneInfo {
   codeVerificationStatus?: string | null;
 }
 
+/** Les deux étapes de l'import d'un numéro en coexistence : le carnet d'adresses du téléphone, puis les conversations. */
+export type TypeSynchronisation = 'smb_app_state_sync' | 'history';
+
 /** Ce qui est propre à l'inscription WhatsApp ; l'appel Graph et l'échange de code viennent de `ClientGraph`. */
 export class MetaEmbeddedSignupClient extends ClientGraph {
   /**
@@ -115,6 +118,18 @@ export class MetaEmbeddedSignupClient extends ClientGraph {
     await this.call(`${this.baseUrl}/${this.version}/${encodeURIComponent(wabaId)}/subscribed_apps`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${businessToken}` },
+    });
+  }
+
+  /**
+   * Demande à Meta l'historique d'un numéro en coexistence. 🔴 Une seule fois par étape, dans les 24 heures de la connexion :
+   * la réponse ne dit que la demande est prise, les données (ou le refus du client) arrivent par les webhooks.
+   */
+  async demanderSynchronisation(phoneNumberId: string, businessToken: string, type: TypeSynchronisation): Promise<void> {
+    await this.call(`${this.baseUrl}/${this.version}/${encodeURIComponent(phoneNumberId)}/smb_app_data`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${businessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', sync_type: type }),
     });
   }
 

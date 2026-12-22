@@ -231,6 +231,8 @@ import type { ChampsFiche } from './campaign/build';
 import { RateLimiter } from './auth/rate-limit';
 import { resolveTenantCode } from './ids/tenant-code';
 import { MetaEmbeddedSignupClient } from './meta/embedded-signup';
+import { noteurDHistorique } from './historique-whatsapp/passe';
+import { PgHistoriqueWhatsAppStore } from './historique-whatsapp/store.pg';
 import {
   ACTIONS_AIDE_CONNEXION, ACTIONS_SANS_RETOUR, annuleeParRedirection, connecterParRedirection, envoyerAideConnexion, FENETRE_AIDE_CONNEXION_MS,
 } from './http/embedded-signup';
@@ -3004,6 +3006,13 @@ async function main(): Promise<void> {
   // La connexion par redirection, sur téléphone (2026-12-21) : l'adresse où Meta renvoie l'onglet, déclarée dans l'app Meta
   // (« Valid OAuth Redirect URIs ») et redonnée telle quelle à l'échange du code.
   const adresseRetourEs = `${adressesApi.avecPrefixe}/embedded-signup/retour`;
+  // L'import de l'historique WhatsApp (2026-12-22) : l'API note la demande à la connexion et range ce que Meta envoie ; le
+  // worker demande et écrit (`historique-whatsapp`).
+  const historiques = new PgHistoriqueWhatsAppStore(pool, {
+    contacts: contactStore,
+    conservationJours: (tenant) => inboxStore.conservationJours(tenant, config.CONVERSATION_RETENTION_DAYS),
+  });
+  const espacesHistorique = new Set(config.HISTORIQUE_WHATSAPP_ESPACES.split(',').map((e) => e.trim().toLowerCase()).filter((e) => e !== ''));
   const depsEmbeddedSignup: NonNullable<DepsServeur['embeddedSignup']> = (() => {
     const esClient = new MetaEmbeddedSignupClient(
       config.META_APP_ID, config.META_APP_SECRET, config.META_GRAPH_VERSION, config.META_STOCKAGE_LOCAL,
@@ -3073,6 +3082,7 @@ async function main(): Promise<void> {
         if (leve) gardeNumeroDelie.invaliderTout();
         return leve;
       },
+      noterHistorique: noteurDHistorique(historiques, espacesHistorique),
 
       // ----- « Activer le numéro » -----
       // 🔴 Le jeton ne sort pas d'ici : ces fonctions ne prennent qu'un `tenantId`, la route ne voit jamais
@@ -3663,6 +3673,12 @@ async function main(): Promise<void> {
     // qui la rendent sûre : `src/server.ts`.
     corsOrigins: config.CORS_ORIGINS.split(',').map((o) => o.trim()).filter((o) => o !== ''),
     queue: queueReception,
+    rangerHistorique: async (m) => {
+      const range = await historiques.ranger(m);
+      // Le carnet d'adresses arrive à chaque contact modifié sur le téléphone, longtemps après l'import : seul l'historique
+      // écarté se dit.
+      if (!range && m.champ === 'history') journaliser('info', 'historique_whatsapp_ecarte', { phoneNumberId: m.phoneNumberId });
+    },
     // Readiness : `select 1` (timeout court 2 s) -> /health 503 si la DB est injoignable. /live reste trivial.
     checkReadiness: makeDbReadinessCheck(pool, 2000),
     auth: {

@@ -44,6 +44,7 @@ describe('connexion du numéro possédée par account', () => {
       // Hors coexistence, l'appareil lié par QR code n'est jamais retiré : l'ordre attendu le dit.
       retirerCompteApplication: async () => { appels.push('retrait'); return 'aucun'; },
       leverCoupure: async () => { appels.push('lever'); return false; },
+      noterHistorique: async () => { appels.push('historique'); },
     };
     const traces: TraceConnexionNumero[] = [];
 
@@ -100,6 +101,8 @@ describe('connexion en coexistence', () => {
     surApplication?: boolean | null;
     retrait?: () => Promise<'retire' | 'aucun' | 'echec'>;
     lever?: () => Promise<boolean>;
+    historique?: () => Promise<void>;
+    abonnement?: () => Promise<void>;
     phone?: typeof PHONE;
     /** La coexistence déjà en base pour ce numéro : ce que le rattachement garde quand personne ne sait (`null`). */
     enBase?: boolean;
@@ -117,7 +120,7 @@ describe('connexion en coexistence', () => {
         listPhones: async () => { throw new Error('inutile'); },
         getPhone: async () => { appels.push('numero'); return o.phone ?? PHONE; },
         surApplication: async () => { appels.push('application'); return o.surApplication === undefined ? true : o.surApplication; },
-        subscribeApp: async () => { appels.push('webhooks'); },
+        subscribeApp: async () => { appels.push('webhooks'); await o.abonnement?.(); },
         register: async () => { appels.push('register'); },
       },
       inscriptions: {
@@ -128,6 +131,7 @@ describe('connexion en coexistence', () => {
       offrirCredit: async () => { appels.push('credit'); },
       retirerCompteApplication: async () => { appels.push('retrait'); return o.retrait ? o.retrait() : 'retire'; },
       leverCoupure: async () => { appels.push('lever'); return o.lever ? o.lever() : false; },
+      noterHistorique: async (t, n) => { appels.push(`historique:${t}:${n}`); await o.historique?.(); },
     };
     const traces: TraceConnexionNumero[] = [];
     const connecter = (evenement?: string) => connecterNumero(deps, {
@@ -150,6 +154,28 @@ describe('connexion en coexistence', () => {
     expect(m.pins).toEqual([null]);
     expect(m.appels).toContain('credit');
     expect(m.traces).toEqual([{ action: 'numero.connecte', wabaId: 'w1', phoneNumberId: 'p1', avertissements: 0, coexistence: true }]);
+  });
+
+  it('l’import de l’historique se note après le jeton neuf, sur une vraie connexion en coexistence seulement', async () => {
+    const m = monter();
+    await m.connecter(EVENEMENT_COEXISTENCE);
+    expect(m.appels.filter((a) => a.startsWith('historique'))).toEqual(['historique:t1:p1']);
+    expect(m.appels.indexOf('historique:t1:p1')).toBeGreaterThan(m.appels.indexOf('identifiants'));
+    const rejoue = monter({ surApplication: true });
+    await rejoue.connecter('FINISH');
+    expect(rejoue.appels).not.toContain('historique:t1:p1');
+  });
+
+  it('🔴 abonnement aux webhooks raté : l’import n’est pas noté, la demande unique partirait sans que rien n’arrive', async () => {
+    const m = monter({ abonnement: async () => { throw new Error('non'); } });
+    expect(await m.connecter(EVENEMENT_COEXISTENCE)).toMatchObject({ ok: true });
+    expect(m.appels).not.toContain('historique:t1:p1');
+  });
+
+  it('🔴 une panne de l’import ne défait pas la connexion', async () => {
+    const m = monter({ historique: async () => { throw new Error('base coupée'); } });
+    expect(await m.connecter(EVENEMENT_COEXISTENCE)).toMatchObject({ ok: true, connected: true, warnings: [] });
+    expect(m.appels).toContain('credit');
   });
 
   it('🔴 coexistence lue chez Meta sans l’événement (un parcours rejoué n’annonce rien) : la même issue', async () => {

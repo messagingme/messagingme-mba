@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : l'import de l'historique WhatsApp, lot 1 (réception, demande à Meta, écriture), fermé à tous
+
+Spec `docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`, plan
+`docs/superpowers/plans/2026-12-22-import-historique-whatsapp-lot-1.md`. Parti d'une question de client : peut-on reprendre
+jusqu'à six mois de conversations à la connexion en coexistence ? Oui, une fois, dans les 24 heures. Décisions de Julien :
+à partir du Solo, sur question posée au client, dans la durée de conservation de l'offre, lu par l'équipe seule, avec une
+fiche par conversation jusqu'à 80 % de la limite.
+
+- **Ce que la lecture du contrat a changé** : les médias de l'historique ont la forme d'un message neuf, et notre lecteur ne
+  regarde pas le champ. S'abonner chez Meta avant ce lot aurait fait répondre l'agent IA à de vieilles photos.
+- **La migration 0365** est partie seule (`d74b5b7d6`), appliquée avec le déploiement d'une session voisine.
+- **Fermé** : la liste d'espaces est vide, et l'app de Meta n'est abonnée à rien de neuf. L'essai réel (tâche 7) ouvre la suite.
+
 ## 2026-12-22 : le CSM de la console règle lui-même les contacts, les champs et l'Inbox (parité des deux CSM, lot 7, `3d548009c`)
 
 Plan `docs/superpowers/plans/2026-12-21-parite-contacts-champs-inbox.md`, famille choisie par Julien le 2026-12-21. Onze

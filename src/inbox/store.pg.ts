@@ -2331,7 +2331,8 @@ export class PgInboxStore implements InboxStore {
    */
   async etatDesMessages(tenantId: string, conversationId: string): Promise<{ nombre: number; dernier: string | null } | null> {
     const res = await this.pool.query<{ n: string; dernier: string | null }>(
-      `select (select count(*) from conversation_messages m where m.conversation_id = c.id) as n,
+      `select (select count(*) from conversation_messages m where m.conversation_id = c.id)
+                + (select count(*) from messages_repris r where r.conversation_id = c.id) as n,
               (select m.id from conversation_messages m where m.conversation_id = c.id
                 order by m.created_at desc, m.id desc limit 1) as dernier
          from conversations c
@@ -2352,13 +2353,15 @@ export class PgInboxStore implements InboxStore {
    */
   async effacerMessages(tenantId: string, conversationId: string): Promise<number | null> {
     // L'appartenance est vérifiée dans la suppression, pas avant : un seul énoncé, pas de fenêtre de course.
-    const res = await this.pool.query(
-      `delete from conversation_messages m
-        using conversations c
-        where m.conversation_id = c.id and c.id = $1 and c.tenant_id = $2`,
+    // Les messages repris de l'historique WhatsApp (0365) partent avec, dans la même instruction, et comptent.
+    const res = await this.pool.query<{ n: number }>(
+      `with cible as (select id from conversations where id = $1 and tenant_id = $2),
+            recus as (delete from conversation_messages m using cible where m.conversation_id = cible.id returning 1),
+            repris as (delete from messages_repris r using cible where r.conversation_id = cible.id returning 1)
+       select ((select count(*) from recus) + (select count(*) from repris))::int as n`,
       [conversationId, tenantId],
     );
-    // `rowCount` à 0 ne dit pas si la conversation existe : une lecture scopée tranche, pour rendre 404.
+    // Un compte à 0 ne dit pas si la conversation existe : une lecture scopée tranche, pour rendre 404.
     const existe = await this.pool.query(
       'select 1 from conversations where id = $1 and tenant_id = $2',
       [conversationId, tenantId],
@@ -2368,7 +2371,7 @@ export class PgInboxStore implements InboxStore {
       `update conversations set last_preview = null where id = $1 and tenant_id = $2`,
       [conversationId, tenantId],
     );
-    return res.rowCount ?? 0;
+    return res.rows[0]?.n ?? 0;
   }
 
   /**

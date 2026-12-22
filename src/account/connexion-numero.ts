@@ -69,6 +69,11 @@ export interface DepsConnexionNumero {
    * l'oublierait laisserait un numéro reconnecté délié pour toujours, « Relier » le refusant.
    */
   leverCoupure(tenantId: string): Promise<boolean>;
+  /**
+   * Note que les anciennes conversations de ce numéro sont à demander à Meta (`noteurDHistorique`) : possible une seule
+   * fois, dans les 24 heures de la connexion. Requise : oubliée au câblage, l'occasion serait perdue sans un mot.
+   */
+  noterHistorique(tenantId: string, phoneNumberId: string): Promise<void>;
 }
 
 export interface DepsDemandeCodeNumero {
@@ -381,9 +386,11 @@ export async function connecterNumero(
     throw err;
   }
 
+  let abonne = true;
   try {
     await deps.meta.subscribeApp(wabaId, businessToken);
   } catch (err) {
+    abonne = false;
     warnings.push(`abonnement webhooks : ${texteDe(err)}`);
   }
 
@@ -419,6 +426,17 @@ export async function connecterNumero(
     // eslint-disable-next-line no-console
     console.error(`embedded-signup: coupure de coexistence non levée (tenant ${tenant}, numéro ${phoneNumberId}) : ${texteDe(err)}`);
     warnings.push(COUPURE_NON_LEVEE);
+  }
+  // L'import des anciennes conversations, sur une vraie connexion en coexistence (l'événement de la fenêtre), après le
+  // jeton neuf dont il se sert. Une panne ne défait pas la connexion. 🔴 Sans l'abonnement aux webhooks, rien n'est noté :
+  // Meta n'accepte qu'une demande par connexion, et ses conversations n'arriveraient nulle part.
+  if (abonne && coexistence && input.evenement === EVENEMENT_COEXISTENCE) {
+    try {
+      await deps.noterHistorique(tenant, phoneNumberId);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`embedded-signup: import de l'historique non noté (tenant ${tenant}, numéro ${phoneNumberId}) : ${texteDe(err)}`);
+    }
   }
   // Un espace relié par QR code passe en coexistence sur le même numéro : son appareil lié se retire, APRÈS le
   // rattachement (l'API prime alors déjà), et avant la trace, qui compte son avertissement.

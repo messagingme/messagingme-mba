@@ -137,7 +137,7 @@ export type CreationFiche = (FicheIdentite & { created: boolean }) | 'conflit';
  * que les fiches nées de Shopify et jamais écrites ; `woocommerce` (intégration WooCommerce, lot 2, migration 0348) marque
  * une fiche née d'un message de commande WooCommerce, que ce ménage ne vise pas.
  */
-export type NeeDe = 'shopify' | 'woocommerce';
+export type NeeDe = 'shopify' | 'woocommerce' | 'whatsapp_historique';
 
 /** Ce que rend une purge (`purgeMany`) ; `listeAgent` : les lignes de la liste de l'agent de Meta, à retirer chez Meta. */
 export interface BilanPurge {

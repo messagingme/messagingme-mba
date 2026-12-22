@@ -206,6 +206,15 @@ export const schema = z.object({
     (v) => v.split(',').map((a) => a.trim()).filter((a) => a !== '').every((a) => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(a)),
     { message: 'OPS_EMAILS : des adresses séparées par des virgules' },
   ),
+  /**
+   * Les espaces d'essai dont les anciennes conversations WhatsApp sont demandées à Meta à la connexion d'un numéro en
+   * coexistence (`src/historique-whatsapp/`, lot 1) : leurs identifiants, séparés par des virgules. Vide : aucun. Lue par
+   * l'API seule. 🔴 Une valeur illisible est refusée au chargement : l'import ne se demande qu'une fois par connexion.
+   */
+  HISTORIQUE_WHATSAPP_ESPACES: z.string().default('').refine(
+    (v) => v.split(',').map((e) => e.trim()).filter((e) => e !== '').every((e) => z.string().uuid().safeParse(e).success),
+    { message: 'HISTORIQUE_WHATSAPP_ESPACES : des identifiants d’espace (uuid) séparés par des virgules' },
+  ),
   /** Alerte Telegram du worker (erreurs pg-boss, échecs de balayage). Lue dans l'environnement : le conteneur
    *  worker n'a pas accès au config.json de l'hôte utilisé par les crons ops. Vide -> aucune alerte. */
   TELEGRAM_BOT_TOKEN: z.string().default(''),

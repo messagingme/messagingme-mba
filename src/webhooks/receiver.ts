@@ -3,6 +3,7 @@ import { parse as secureJsonParse } from 'secure-json-parse';
 import { verifyMetaSignature, timingSafeEqualStr } from '../lib/signature';
 import type { Queue } from '../queue/queue';
 import { nAQueDesAccuses, cleDeContact } from './parse';
+import { separerHistorique, type MorceauRecu } from '../historique-whatsapp/lecture';
 
 export interface ReceiverOptions {
   verifyToken: string;
@@ -10,7 +11,15 @@ export interface ReceiverOptions {
   queueName?: string;
   /** File des accusés de livraison. Défaut `webhook-status`. Injectable pour les tests. */
   queueNameStatuts?: string;
+  /**
+   * Range un morceau de l'historique WhatsApp dans son tampon (`PgHistoriqueWhatsAppStore.ranger`). Requis : cet historique n'entre
+   * jamais dans la file, un média d'avant la connexion y passerait pour un message neuf.
+   */
+  rangerHistorique(morceau: MorceauRecu): Promise<unknown>;
 }
+
+/** Meta annonce des webhooks jusqu'à 3 Mo (doc lue le 2026-12-22) ; le plafond du serveur, 1 Mo, refuserait l'historique. */
+const TAILLE_MAX_WEBHOOK = 4_000_000;
 
 type WithRawBody = FastifyRequest & { rawBody?: Buffer };
 
@@ -97,8 +106,8 @@ export function registerReceiver(app: FastifyInstance, queue: Queue, opts: Recei
     return reply.code(403).send('forbidden');
   });
 
-  // Réception : signature -> enqueue -> ACK. Aucun parse, aucune DB.
-  app.post('/webhooks/meta', async (req, reply) => {
+  // Réception : signature -> enqueue -> ACK. Aucun parse, aucune DB, sauf l'historique WhatsApp, rangé dans son tampon.
+  app.post('/webhooks/meta', { bodyLimit: TAILLE_MAX_WEBHOOK }, async (req, reply) => {
     const raw = (req as WithRawBody).rawBody;
     const sig = req.headers['x-hub-signature-256'];
     const sigHeader = Array.isArray(sig) ? sig[0] : sig;
@@ -108,16 +117,22 @@ export function registerReceiver(app: FastifyInstance, queue: Queue, opts: Recei
       signalerRejet(!raw ? 'corps_absent' : sigHeader === undefined ? 'signature_absente' : 'signature_invalide');
       return reply.code(403).send({ error: 'invalid signature' });
     }
+    // 🔴 L'historique d'une coexistence d'abord, et à part : rangé avant la mise en file, pour qu'un échec (500, Meta
+    // réessaie) ne laisse pas un message déjà enfilé, que la reprise enfilerait deux fois.
+    const { reste, morceaux } = separerHistorique(req.body);
+    for (const m of morceaux) await opts.rangerHistorique(m);
+    if (reste === null) return reply.code(200).send({ received: true });
+
     // Aiguillage : un payload qui ne contient que des accusés de livraison part sur sa propre file, pour qu'une
     // rafale de campagne ne passe pas devant la réponse d'un vrai client. Le test est un parcours d'objet, l'ACK à
     // Meta reste immédiat. Tout le reste (message, echo, handover, mixte) va sur la file des entrants, qui sait
     // aussi traiter les accusés : aucun événement perdu.
     // Clé de groupe = le contact : pg-boss plafonne à un job en vol par groupe, ce qui garde l'ordre des messages
     // d'un même contact sans sérialiser les contacts entre eux. `undefined` -> aucun groupe (cf. `cleDeContact`).
-    const groupId = cleDeContact(req.body);
+    const groupId = cleDeContact(reste);
     await queue.enqueue(
-      nAQueDesAccuses(req.body) ? queueNameStatuts : queueName,
-      req.body,
+      nAQueDesAccuses(reste) ? queueNameStatuts : queueName,
+      reste,
       groupId === undefined ? undefined : { groupId },
     );
     return reply.code(200).send({ received: true });

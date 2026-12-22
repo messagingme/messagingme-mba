@@ -53,6 +53,16 @@ describe('POST /webhooks/360dialog/:phoneNumberId', () => {
     await app.close();
   });
 
+  it('🔴 l’historique d’une coexistence est écarté : jamais mis en file comme un message neuf', async () => {
+    const { queue, app } = makeApp();
+    const vieux = { ...message(NUMERO), field: 'history' };
+    expect((await poster(app, corps(vieux), enteteDuNumero(SECRET, NUMERO))).statusCode).toBe(200);
+    expect(queue.enqueued).toEqual([]);
+    await poster(app, corps(vieux, message(NUMERO)), enteteDuNumero(SECRET, NUMERO));
+    expect(queue.enqueued.map((e) => e.data)).toEqual([corps(message(NUMERO))]);
+    await app.close();
+  });
+
   it('accusés seuls : versés dans la file des accusés', async () => {
     const { queue, app } = makeApp();
     const res = await poster(app, corps(accuse(NUMERO)), enteteDuNumero(SECRET, NUMERO));

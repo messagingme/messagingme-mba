@@ -6,7 +6,7 @@ import type { MesureHttpEspaces } from './ops/http-espaces';
 import { creerAlerteConnexion } from './ops/alerte-connexion';
 import type { FastifyInstance, FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { config } from './config';
-import { registerReceiver } from './webhooks/receiver';
+import { registerReceiver, type ReceiverOptions } from './webhooks/receiver';
 import { registerReceiver360, type Receiver360Deps } from './webhooks/receiver-360dialog';
 import { registerImport } from './http/import';
 import { registerCampaigns } from './http/campaigns';
@@ -255,6 +255,8 @@ export interface ServerDeps {
   /** Sonde de readiness (DB joignable ?). Optionnelle pour garder buildServer sans DB : absente (tests) ->
    *  /health répond 200 inconditionnel ; fournie (prod) -> /health = readiness (503 si elle rejette). */
   checkReadiness?: () => Promise<void>;
+  /** Range un morceau de l'historique WhatsApp reçu de Meta (import à la connexion, plan 2026-12-22). */
+  rangerHistorique?: ReceiverOptions['rangerHistorique'];
   /** Défaut : config.META_VERIFY_TOKEN. Injectable en test. */
   verifyToken?: string;
   /** Défaut : config.META_APP_SECRET. Injectable en test. */
@@ -854,6 +856,8 @@ export function modulesDeRoutes(
     entree('receiver', 'signature-meta', deps.queue, (app, queue) => registerReceiver(app, queue, {
       verifyToken: deps.verifyToken ?? config.META_VERIFY_TOKEN,
       appSecret: deps.appSecret ?? config.META_APP_SECRET,
+      // Non câblé, un morceau d'historique échoue (500) : jamais perdu en silence, jamais mis en file.
+      rangerHistorique: deps.rangerHistorique ?? (() => Promise.reject(new Error('rangement de l’historique WhatsApp non câblé'))),
     })),
     // Surface /ops : autorité séparée de la session d'espace (`g.ops`, la session d'exploitation nominative). Le
     // garde d'usage injecté est la même instance que celle de `/v1` : l'écran d'exploitation montre exactement

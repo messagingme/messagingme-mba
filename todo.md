@@ -1,5 +1,33 @@
 # todo.md : backlog
 
+## L'import de l'historique WhatsApp : la suite (spec `docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`)
+
+Le lot 1 est écrit et fermé à tous (`HISTORIQUE_WHATSAPP_ESPACES` vide). 🔴 Dans cet ordre :
+
+- **L'essai réel** : abonner l'app de Meta à `history` et `smb_app_state_sync` APRÈS le déploiement du lot 1, ajouter un
+  espace d'essai en Solo à la liste, y relier un numéro qui a un vrai passé. Relire d'abord la version 5 de la fenêtre de Meta.
+- **Lot 2** : la question dans le tunnel, l'affichage « Repris de WhatsApp » dans l'Inbox, la carte d'état, l'effacement des
+  fiches importées muettes au retour en Free, l'export de l'historique d'un contact, et les fils qui n'ont que des messages
+  repris hors de l'API publique et de Claude. La liste d'espaces ne s'ouvre qu'après lui : il porte l'accord du client.
+- **Lot 3** : l'aide, la vitrine et la skill disent encore « ne reprend pas vos anciennes conversations » ; pas avant l'essai.
+- **À mesurer à l'essai** : `progress` vaut-il pour l'ensemble ou par phase (un morceau arrivé après 100 % et dix minutes de
+  silence est jeté) ; la forme d'un fil sans numéro ; `threads[].id` face à `context.wa_id` (Brésil, Mexique).
+
+🔴 Avant d'ouvrir à un client, laissé par la relecture du 2026-12-22 (sans effet tant que la liste est vide) :
+
+- **Une personne effacée revient** : `finaliser` ne lit pas `numeros_effaces`, une purge pendant l'import ne touche pas le
+  tampon, et une fiche supprimée est ressuscitée sans `nee_de` (le retour en Free ne saurait pas l'effacer).
+- **« Effacer le contenu » par Claude** répond « aucun message » sur un fil qui n'a que des messages repris : tester `nombre`,
+  pas `dernier` (`releverEffacement`, `src/mise-en-ligne/envois.ts`).
+- **L'aperçu d'un fil importé** (`last_preview`) sort par Claude et par l'historique du contact ; le récapitulatif du jour
+  compte les fils importés comme de nouvelles conversations (`src/aide/recap.pg.ts`).
+- **Une personne qui écrit PENDANT l'écriture** : `connus` est lu une fois, son nom et son consentement peuvent être écrasés.
+- **Un numéro déconnecté pendant l'écriture** : l'espace n'est relu qu'au début, et le succès est annoncé quand même.
+
+🟡 Le reste : un fil actif depuis la connexion mais dont l'historique dépasse la conservation est écarté ; le dédoublonnage
+sur `meta_message_id` ne filtre pas l'espace ; le bail n'a pas de jeton de garde ; un compte 360dialog dans la liste écrirait
+une erreur par minute ; le passage à plusieurs lots (plus de 500 fils) n'est pas exercé par un test.
+
 ## 🟡 Automation HubSpot, Marketing et PDF du bloc : ce que la relecture a laissé (2026-12-22, aucun rouge)
 
 - **Un refus d'une ligne HubSpot ne se voit nulle part** pour le client (l'issue n'est que journalisée) : l'inscrire au
@@ -4142,9 +4170,6 @@ Aucun rouge ; à reprendre au lot suivant qui touche ces chemins.
   porte une donnée personnelle de client, alors que l'audit RSSI range Telegram parmi les sous-traitants « à
   qualifier ». Décision de Julien : la garder et l'inscrire au registre, ou la masquer.
 - **Un lien tapé dans le nom d'un espace devient cliquable** dans le message Telegram, sous le préfixe `[mba-…]`.
-- **`history` et `smb_app_state_sync`** (connexion d'un numéro déjà dans l'application WhatsApp Business) ne sont pas
-  dans `CHAMPS_DU_COMPTE` : leur rafale pourrait encore faire sonner les webhooks muets à tort. Les y ajouter si une
-  telle connexion le montre.
 - **Le texte du message Telegram** (Google ou e-mail, Claude Code ou client MCP) n'a pas de test.
 
 ## 🟡 Google Analytics sur la vitrine : la suite (plan `docs/superpowers/plans/2026-11-06-ga4-vitrine.md`)
