@@ -203,10 +203,11 @@ export class PgMfaStore implements MfaStore {
     return enTransaction(this.pool, async (client) => {
       const res = await client.query<{ identity_id: string | null; email: string | null; membre_agence: boolean; ailleurs: boolean }>(
         // `ailleurs` ne compte pas une invitation en attente (lot identité C) : celle qu'un tiers enverrait à la personne
-        // empêcherait sinon l'admin de son espace de lui réinitialiser son facteur.
+        // empêcherait sinon l'admin de son espace de lui réinitialiser son facteur. Ni les comptes que l'agence tient chez ses
+        // marchands (0367) : le premier client ouvert enverrait sinon toute son équipe au support pour un téléphone perdu.
         `select u.identity_id, i.email, u.membre_agence,
                 exists (select 1 from users o where o.identity_id = u.identity_id and o.tenant_id <> u.tenant_id
-                                                and not o.invitation_en_attente) as ailleurs
+                                                and not o.invitation_en_attente and not o.membre_agence) as ailleurs
            from users u
            left join identities i on i.id = u.identity_id
           where u.id = $1 and u.tenant_id = $2`,

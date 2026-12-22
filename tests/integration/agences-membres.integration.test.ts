@@ -170,6 +170,17 @@ describe.skipIf(!url)('0367 : les comptes de l’agence dans ses espaces marchan
     expect(await pro.setName(a.tenantId, cible.id, 'Autre')).toBe('not_found');
   });
 
+  it('🔴 dans l’agence, le second facteur d’un collègue se réinitialise malgré ses comptes chez les marchands ; un autre espace à lui l’interdit toujours', async () => {
+    const a = await agence();
+    await marchand(a.id);
+    const collegue = adresse('collegue');
+    const id = await rejoindre(a.tenantId, collegue);
+    const mfa = new PgMfaStore(pool, randomBytes(32).toString('hex'));
+    expect(await mfa.reinitialiserDansEspace(a.tenantId, id, [])).toBe('ok');
+    await espace(collegue);
+    expect(await mfa.reinitialiserDansEspace(a.tenantId, id, [])).toBe('autres_espaces');
+  });
+
   it('🔴 le tour de rôle ne rend jamais un compte de l’agence, même déjà connecté ; à la main, il s’attribue', async () => {
     const a = await agence();
     const m = await marchand(a.id, 'pro');

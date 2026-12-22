@@ -90,7 +90,9 @@ describe('les routes', () => {
 
   it('🔴 l’espace d’une agence : ni formule, ni essai, ni numéro fourni ; le reste lui reste ouvert', async () => {
     const r = await relever(source(AGENCE));
-    expect(r.refusees.sort()).toEqual(['numeroFourni POST /numero-fourni', 'offrePaiement POST /offre/essai', 'offrePaiement POST /offre/paiement']);
+    expect(r.refusees.sort()).toEqual([
+      'numeroFourni POST /numero-fourni', 'numeroFourni POST /numero-fourni/remplacer', 'offrePaiement POST /offre/essai', 'offrePaiement POST /offre/paiement',
+    ]);
   });
 
   it('🔴 un client direct n’est refusé nulle part', async () => {

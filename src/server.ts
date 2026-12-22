@@ -1070,7 +1070,9 @@ export function modulesDeRoutes(
     // Le portail de Stripe, lui, reste à la session d'admin : `g.admin`.
     entree('numeroFourni', 'tenant', deps.numeroFourni, (app, d, g) => registerNumeroFourni(app, d, g.adminOuLien, g.admin, g.limiteCouteuse), null, {
       // Relier par QR code le numéro du marchand lui-même : rien ne s'y paie.
-      marchandGarde: ['POST /application/relier'], agenceRefuse: ['POST /numero-fourni'],
+      marchandGarde: ['POST /application/relier'],
+      // « Remplacer » attribue aussi un numéro neuf, au titre du Pro.
+      agenceRefuse: ['POST /numero-fourni', 'POST /numero-fourni/remplacer'],
     }),
     // `auth` et non `admin` : un agent de l'Inbox doit savoir pourquoi ses réponses ne partent plus (lot 4).
     entree('abonnementNumero', 'tenant', deps.abonnementNumero, (app, d, g) => registerAbonnementNumero(app, d, g.auth), null, {}),
