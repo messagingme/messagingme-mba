@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import type { ReglagesPage } from '../../web/lib/partage/proposition';
+import type { StatutDevis } from './pennylane';
 
 /**
  * LES PAGES DE PROPOSITION (migration 0371). Elles n'appartiennent à aucun espace : `/ops` les écrit, et chacune ne s'ouvre
@@ -17,10 +18,23 @@ export interface ChampsProposition {
   reglages: ReglagesPage;
 }
 
+/** Le devis de la page chez Pennylane, tel qu'à notre dernier échange avec elle. */
+export interface DevisRange {
+  id: string;
+  numero: string;
+  statut: StatutDevis | 'supprime';
+  /** Hors taxes, comme la comptabilité l'a compté. */
+  montantMicroEur: number;
+  ecritLe: string;
+}
+
 /** Une ligne de la liste : ni réglages, ni secret. */
 export interface EtatProposition extends Omit<ChampsProposition, 'reglages'> {
   id: string;
   statut: StatutProposition;
+  devis: DevisRange | null;
+  /** `false` : la page a changé depuis que son devis a été écrit, ou on ne sait pas si l'écriture a abouti. */
+  devisAJour: boolean;
   /** Monte à chaque écriture de la page : enregistrer exige celle qu'on a lue. */
   version: number;
   creePar: string;
@@ -33,6 +47,8 @@ export interface PageProposition extends EtatProposition {
   reglages: ReglagesPage;
   /** Ce que le client avait changé au dernier devis généré ; `null` tant qu'aucun ne l'a été. */
   hypotheses: unknown;
+  /** Refusés, expirés, archivés ou supprimés, du plus ancien au plus récent. */
+  anciensDevis: DevisRange[];
   /** `null` tant que la page n'a jamais été mise en ligne. */
   motDePasseChiffre: string | null;
 }
@@ -49,23 +65,37 @@ export interface MagasinPropositions {
   archiver(id: string, par: string): Promise<PageProposition | null>;
   /** `false` : page inconnue, ou jamais mise en ligne. */
   changerMotDePasse(id: string, motDePasseChiffre: string, par: string): Promise<boolean>;
+  /** À appeler juste AVANT de réécrire chez Pennylane : si sa réponse se perd, le PDF a peut-être changé sans nous. */
+  devisEnEcriture(id: string): Promise<void>;
+  /**
+   * Range ce que la comptabilité a répondu. Il n'est à jour que si la page est encore celle qu'on avait lue (`version`).
+   * Ne monte pas la version : l'éditeur ouvert dans `/ops` n'a rien perdu. `hypotheses` à `null` : celles d'avant restent.
+   */
+  rangerDevis(id: string, e: EcritureDevis): Promise<void>;
+}
+
+export interface EcritureDevis {
+  version: number;
+  devis: DevisRange | null;
+  anciensDevis: DevisRange[];
+  hypotheses: Record<string, unknown> | null;
 }
 
 interface LigneEtat {
   id: string; nom: string; entreprise: string; siren: string | null; site: string | null; statut: StatutProposition; version: number;
-  cree_par: string; cree_le: Date; modifie_par: string; modifie_le: Date;
+  cree_par: string; cree_le: Date; modifie_par: string; modifie_le: Date; devis: DevisRange | null; devis_a_jour: boolean;
 }
-interface LignePage extends LigneEtat { reglages: ReglagesPage; hypotheses: unknown; mot_de_passe_chiffre: string | null }
+interface LignePage extends LigneEtat { reglages: ReglagesPage; hypotheses: unknown; anciens_devis: DevisRange[]; mot_de_passe_chiffre: string | null }
 
-const COLONNES_ETAT = 'id, nom, entreprise, siren, site, statut, version, cree_par, cree_le, modifie_par, modifie_le';
-const COLONNES_PAGE = `${COLONNES_ETAT}, reglages, hypotheses, mot_de_passe_chiffre`;
+const COLONNES_ETAT = 'id, nom, entreprise, siren, site, statut, version, cree_par, cree_le, modifie_par, modifie_le, devis, devis_a_jour';
+const COLONNES_PAGE = `${COLONNES_ETAT}, reglages, hypotheses, anciens_devis, mot_de_passe_chiffre`;
 
 const etat = (l: LigneEtat): EtatProposition => ({
   id: l.id, nom: l.nom, entreprise: l.entreprise, siren: l.siren, site: l.site, statut: l.statut, version: l.version,
-  creePar: l.cree_par, creeLe: l.cree_le, modifiePar: l.modifie_par, modifieLe: l.modifie_le,
+  creePar: l.cree_par, creeLe: l.cree_le, modifiePar: l.modifie_par, modifieLe: l.modifie_le, devis: l.devis, devisAJour: l.devis_a_jour,
 });
 const page = (l: LignePage): PageProposition => ({
-  ...etat(l), reglages: l.reglages, hypotheses: l.hypotheses, motDePasseChiffre: l.mot_de_passe_chiffre,
+  ...etat(l), reglages: l.reglages, hypotheses: l.hypotheses, anciensDevis: l.anciens_devis, motDePasseChiffre: l.mot_de_passe_chiffre,
 });
 
 /** L'unicité de l'adresse vit en base : deux créations simultanées ne peuvent pas la prendre toutes les deux. */
@@ -112,7 +142,7 @@ export class PgPropositionsStore implements MagasinPropositions {
   async enregistrer(id: string, version: number, c: ChampsProposition, par: string): Promise<PageProposition | 'depassee' | 'adresse_prise'> {
     try {
       const res = await this.pool.query<LignePage>(
-        `update propositions set nom = $3, entreprise = $4, siren = $5, site = $6, reglages = $7::jsonb,
+        `update propositions set nom = $3, entreprise = $4, siren = $5, site = $6, reglages = $7::jsonb, devis_a_jour = (devis is null),
                 version = version + 1, modifie_par = $8, modifie_le = now()
           where id = $1 and version = $2 returning ${COLONNES_PAGE}`,
         [id, version, c.nom, c.entreprise, c.siren, c.site, JSON.stringify(c.reglages), par],
@@ -149,5 +179,18 @@ export class PgPropositionsStore implements MagasinPropositions {
       [id, motDePasseChiffre, par],
     );
     return res.rowCount === 1;
+  }
+
+  async devisEnEcriture(id: string): Promise<void> {
+    await this.pool.query('update propositions set devis_a_jour = false where id = $1', [id]);
+  }
+
+  async rangerDevis(id: string, e: EcritureDevis): Promise<void> {
+    await this.pool.query(
+      `update propositions set devis = $3::jsonb, anciens_devis = $4::jsonb, hypotheses = coalesce($5::jsonb, hypotheses),
+              devis_a_jour = (version = $2 or $3::jsonb is null)
+        where id = $1`,
+      [id, e.version, e.devis && JSON.stringify(e.devis), JSON.stringify(e.anciensDevis), e.hypotheses && JSON.stringify(e.hypotheses)],
+    );
   }
 }

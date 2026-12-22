@@ -35,8 +35,10 @@ const invalide = (reply: FastifyReply, erreur: z.ZodError) => reply.code(400).se
   error: erreur.issues.slice(0, 5).map((i) => `${i.path.join('.') || '(corps)'} : ${i.message}`).join(' ; '),
 });
 
-/** Ce que l'écran reçoit d'une page : qu'elle ait un mot de passe, jamais lequel. */
-const vue = ({ motDePasseChiffre, hypotheses: _h, ...page }: PageProposition) => ({ ...page, aUnMotDePasse: motDePasseChiffre !== null });
+/** Ce que l'écran reçoit d'une page : qu'elle ait un mot de passe, jamais lequel ; que son client ait réglé quelque chose, pas quoi. */
+const vue = ({ motDePasseChiffre, hypotheses, ...page }: PageProposition) => ({
+  ...page, aUnMotDePasse: motDePasseChiffre !== null, regleeParLeClient: Object.keys(hypotheses ?? {}).length > 0,
+});
 
 export function registerOpsPropositions(app: FastifyInstance, propositions: Propositions, garde: PreHandler): void {
   const opts = { preHandler: garde };
@@ -47,6 +49,15 @@ export function registerOpsPropositions(app: FastifyInstance, propositions: Prop
   };
   const noter = (geste: string, page: { id: string; nom?: string }, par: string) =>
     journaliser('warn', 'ops_proposition', { geste, id: page.id, ...(page.nom ? { nom: page.nom } : {}), par });
+
+  /**
+   * La page est enregistrée : son devis suit, dans la même réponse. 🔴 Qu'il n'y arrive pas ne fait pas échouer l'enregistrement,
+   * déjà fait : `devis` dit pourquoi, et l'écran propose de réessayer.
+   */
+  const suivre = async (reply: FastifyReply, page: PageProposition) => {
+    const r = await propositions.devis.suivre(page.id);
+    return reply.header('cache-control', 'no-store').send({ page: vue(r.page ?? page), devis: r.issue });
+  };
 
   app.get('/ops/propositions', opts, async (_req, reply) =>
     reply.header('cache-control', 'no-store').send({ pages: await propositions.lister() }));
@@ -65,7 +76,7 @@ export function registerOpsPropositions(app: FastifyInstance, propositions: Prop
   app.get('/ops/propositions/:id', opts, async (req, reply) => {
     const id = idDe(req);
     const page = id && await propositions.lire(id);
-    return page ? reply.header('cache-control', 'no-store').send({ page: vue(page) }) : refuser(reply, { issue: 'inconnue' });
+    return page ? reply.header('cache-control', 'no-store').send({ page: vue(await propositions.devis.relire(page)) }) : refuser(reply, { issue: 'inconnue' });
   });
 
   app.put('/ops/propositions/:id', opts, async (req, reply) => {
@@ -78,7 +89,14 @@ export function registerOpsPropositions(app: FastifyInstance, propositions: Prop
     const r = await propositions.enregistrer(id, lue, champs, par);
     if (r.issue !== 'ok') return refuser(reply, r);
     noter('enregistree', r.page, par);
-    return reply.send({ page: vue(r.page) });
+    return suivre(reply, r.page);
+  });
+
+  /** « Réessayer » : le devis n'avait pas suivi. */
+  app.post('/ops/propositions/:id/devis', opts, async (req, reply) => {
+    const id = idDe(req);
+    const page = id && await propositions.lire(id);
+    return page ? suivre(reply, page) : refuser(reply, { issue: 'inconnue' });
   });
 
   app.post('/ops/propositions/:id/mise-en-ligne', opts, async (req, reply) => {
@@ -90,7 +108,8 @@ export function registerOpsPropositions(app: FastifyInstance, propositions: Prop
     const r = await propositions.mettreEnLigne(id, lu.data.version, par);
     if (r.issue !== 'ok') return refuser(reply, r);
     noter('mise_en_ligne', r.page, par);
-    return reply.header('cache-control', 'no-store').send({ page: vue(r.page), motDePasse: r.motDePasse });
+    const { page, issue } = await propositions.devis.suivre(id);
+    return reply.header('cache-control', 'no-store').send({ page: vue(page ?? r.page), motDePasse: r.motDePasse, devis: issue });
   });
 
   app.post('/ops/propositions/:id/archive', opts, async (req, reply) => {

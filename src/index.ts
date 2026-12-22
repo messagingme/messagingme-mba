@@ -13,6 +13,8 @@ import { surveillerOps } from './ops/tentatives';
 import { PgActivationStore } from './ops/activation.pg';
 import { PgParcoursConnexionStore } from './ops/parcours-connexion.pg';
 import { PgOpsPagesStore } from './ops/pages.pg';
+import { DevisDesPages } from './propositions/generation';
+import { Pennylane } from './propositions/pennylane';
 import { Propositions } from './propositions/service';
 import { PgPropositionsStore } from './propositions/store.pg';
 import { envoyerTelegram, envoyerTelegramDetaille, sendTelegram, brancherLibelleur, repondreClic } from './ops/telegram';
@@ -3269,8 +3271,14 @@ async function main(): Promise<void> {
 
   /** La frise du parcours de connexion : l'onglet Connexions de `/ops`, et l'historique joint à une demande de support. */
   const lecteurParcours = new PgParcoursConnexionStore(pool);
+  const propositionsStore = new PgPropositionsStore(pool);
   const propositions = new Propositions({
-    store: new PgPropositionsStore(pool),
+    store: propositionsStore,
+    devis: new DevisDesPages({
+      store: propositionsStore, verrous: verrousCourts,
+      comptabilite: config.PENNYLANE_TOKEN && config.PROPOSITIONS_CODE_EQUIPE
+        ? { api: new Pennylane(config.PENNYLANE_TOKEN), codeEquipe: config.PROPOSITIONS_CODE_EQUIPE } : null,
+    }),
     chiffrer: (clair) => encryptSecret(clair, config.ENCRYPTION_KEY),
     dechiffrer: (chiffre) => decryptSecret(chiffre, config.ENCRYPTION_KEY),
   });
@@ -4940,7 +4948,7 @@ async function main(): Promise<void> {
     opsPages: { store: new PgOpsPagesStore(pool) },
     // Les pages de proposition (2026-12-22) : `/ops` les écrit, la page privée de la vitrine les lit avec son mot de passe.
     opsPropositions: propositions,
-    propositionsPubliques: { propositions, secret: config.AUTH_SECRET },
+    propositionsPubliques: { propositions, secret: config.AUTH_SECRET, alerter: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); } },
     resendWebhook: {
       secret: config.RESEND_WEBHOOK_SECRET,
       noterEvenement: (resendId, ev, le) => emailsProduit.noterEvenementResend(resendId, ev, le),

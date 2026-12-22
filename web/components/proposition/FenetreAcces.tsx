@@ -27,7 +27,8 @@ export function FenetreAcces({ jeton, page, connu = null, onPerdue, onFermer }: 
 
   const demander = async (geste: typeof lireMotDePasseProposition): Promise<boolean> => {
     const r = await faire(() => geste(jeton, page.id));
-    if (r) setMotDePasse(r.motDePasse);
+    // Sans réponse, on ignore s'il a changé : l'ancien ne se donne plus, il se relit.
+    setMotDePasse(r?.motDePasse ?? null);
     return r !== null;
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule lecture, à l'ouverture : elle laisse une trace au journal.

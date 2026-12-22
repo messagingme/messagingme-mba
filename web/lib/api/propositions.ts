@@ -15,9 +15,27 @@ export interface IdentiteProposition {
   site: string | null;
 }
 
+/** `supprime` : il n'existe plus chez Pennylane. */
+export type StatutDevis = 'en_attente' | 'accepte' | 'facture' | 'refuse' | 'expire' | 'archive' | 'supprime';
+
+/** Le devis Pennylane d'une page, tel qu'à notre dernier échange avec elle. */
+export interface DevisDePage {
+  numero: string;
+  statut: StatutDevis;
+  /** Hors taxes. */
+  montantMicroEur: number;
+  ecritLe: string;
+}
+
+/** Ce qu'est devenu le devis après un enregistrement, qui, lui, a toujours réussi. */
+export type SuiteDevis = 'ok' | 'inconnue' | 'en_cours' | 'ferme' | 'siren_introuvable' | 'panne' | 'pas_configure';
+
 export interface EtatProposition extends IdentiteProposition {
   id: string;
   statut: StatutProposition;
+  devis: DevisDePage | null;
+  /** `false` : la page a changé, pas encore son devis. */
+  devisAJour: boolean;
   version: number;
   creePar: string;
   creeLe: string;
@@ -28,6 +46,10 @@ export interface EtatProposition extends IdentiteProposition {
 export interface PageProposition extends EtatProposition {
   reglages: ReglagesPage;
   aUnMotDePasse: boolean;
+  /** Le client a changé des réglages au dernier devis : son montant n'est pas le total au départ. */
+  regleeParLeClient: boolean;
+  /** Refusés, expirés, archivés ou supprimés, du plus ancien au plus récent. */
+  anciensDevis: DevisDePage[];
 }
 
 export const adressePublique = (nom: string): string => `https://app.messagingme.fr/devis/${nom}/`;
@@ -43,9 +65,15 @@ export const creerProposition = (jeton: string, corps: IdentiteProposition & { d
 
 export const enregistrerProposition = (
   jeton: string, id: string, corps: IdentiteProposition & { version: number; reglages: ReglagesPage },
-): Promise<{ page: PageProposition }> => appelOps(jeton, `${CHEMIN}/${id}`, { method: 'PUT', corps });
+): Promise<{ page: PageProposition; devis: SuiteDevis }> => appelOps(jeton, `${CHEMIN}/${id}`, { method: 'PUT', corps });
 
-export const mettreEnLigneProposition = (jeton: string, id: string, version: number): Promise<{ page: PageProposition; motDePasse: string }> =>
+/** « Réessayer » : le devis n'avait pas suivi un enregistrement. */
+export const suivreDevisProposition = (jeton: string, id: string): Promise<{ page: PageProposition; devis: SuiteDevis }> =>
+  appelOps(jeton, `${CHEMIN}/${id}/devis`, { method: 'POST' });
+
+export const mettreEnLigneProposition = (
+  jeton: string, id: string, version: number,
+): Promise<{ page: PageProposition; motDePasse: string; devis: SuiteDevis }> =>
   appelOps(jeton, `${CHEMIN}/${id}/mise-en-ligne`, { method: 'POST', corps: { version } });
 
 export const archiverProposition = (jeton: string, id: string): Promise<{ page: PageProposition }> =>

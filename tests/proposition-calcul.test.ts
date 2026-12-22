@@ -192,6 +192,14 @@ describe('la licence', () => {
   });
 });
 
+describe('un supplément à décimales', () => {
+  it('🔴 le prix du mois s’arrondit au centime : « par mois × mois » fait le montant, sur la page comme sur le devis', () => {
+    const r = pour(avec((x) => { x.licence.prixHeureCsmMicroEur = 75.55 * EUR; }), { heuresCsm: 6.33 });
+    expect([ligne(r, 'csm')!.prixUnitaireMicroEur, ligne(r, 'csm')!.montantMicroEur]).toEqual([176_030_000, 528_090_000]);
+    expect(r.licence.mensuelMicroEur * r.moisExploitation).toBe(r.sousTotauxMicroEur.licence);
+  });
+});
+
 describe('les messages', () => {
   it('🔴 les messages gratuits ne descendent jamais la facture sous zéro', () => {
     const r = pour(reglages(), { cas: { promo: { volumeAnnuel: 1200 }, suivi: { volumeAnnuel: 1200 } } });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BORNES, casNeuf, type ReglagesPage } from './partage/proposition';
-import { aEnvoyer, ecrireNombre, enMicroEur, idNeuf, illisible, lireNombre } from './saisie-proposition';
+import { aEnvoyer, carteTropLongue, ecrireNombre, enMicroEur, idNeuf, illisible, lireNombre } from './saisie-proposition';
 
 const reglages = (sur: Partial<ReglagesPage> = {}): ReglagesPage => ({
   format: 1,
@@ -62,6 +62,20 @@ describe('le formulaire avant l’envoi', () => {
     const r = reglages();
     r.licence.prixMensuelMicroEur = Number.NaN;
     expect(illisible(r)).toBe(true);
+  });
+
+  it('la mise en place laisse toujours un mois d’exploitation, sans perdre ce qu’on avait choisi avant de raccourcir', () => {
+    const r = reglages({ calendrier: { dureeTotale: 2, miseEnPlace: 3, debut: '2027-02' } });
+    expect(aEnvoyer(r).calendrier.miseEnPlace).toBe(1);
+    expect(r.calendrier.miseEnPlace).toBe(3);
+  });
+
+  it('une carte que l’API refuserait se voit avant l’envoi ; ses lignes vides ne comptent pas', () => {
+    const points = (n: number) => Array.from({ length: n }, (_, i) => `Point ${i}`);
+    expect(carteTropLongue({ titre: '', points: [...points(12), '', ' '] })).toBe(false);
+    expect(carteTropLongue({ titre: '', points: points(13) })).toBe(true);
+    expect(carteTropLongue({ titre: '', points: [` ${'x'.repeat(600)} `] })).toBe(false);
+    expect(carteTropLongue({ titre: '', points: ['x'.repeat(601)] })).toBe(true);
   });
 
   it('une ligne par point : les lignes vides et les espaces de trop ne partent pas', () => {

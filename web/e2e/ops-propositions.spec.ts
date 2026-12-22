@@ -1,9 +1,10 @@
 import { test, expect } from './aide/test';
 import type { Page } from '@playwright/test';
+import { calculer } from '../lib/partage/proposition';
 import { repondre, repondreSurPlace } from './aide/confirmation';
 import { pasDeDebordement } from './aide/largeur';
 import { REGLAGES, TOTAL } from './aide/proposition';
-import type { EtatProposition, PageProposition } from '../lib/api/propositions';
+import type { DevisDePage, EtatProposition, PageProposition, SuiteDevis } from '../lib/api/propositions';
 
 /**
  * L'ONGLET « PAGES DEVIS » DE `/ops` : créer une page, la régler, la mettre en ligne, donner son mot de passe, l'archiver.
@@ -16,12 +17,22 @@ const ID = '4169c753-311a-43bb-a334-d8a2cb7caf6f';
 const page0 = (sur: Partial<PageProposition> = {}): PageProposition => ({
   id: ID, nom: 'exemple', entreprise: 'Exemple SA', siren: '732829320', site: null, statut: 'brouillon', version: 1,
   creePar: SESSION_OPS.email, creeLe: '2031-01-10T09:00:00.000Z', modifiePar: 'collegue@e2e.test', modifieLe: '2031-01-12T09:00:00.000Z',
-  reglages: structuredClone(REGLAGES), aUnMotDePasse: false, ...sur,
+  devis: null, devisAJour: true, anciensDevis: [], regleeParLeClient: false, reglages: structuredClone(REGLAGES), aUnMotDePasse: false, ...sur,
 });
+const DEVIS: DevisDePage = { numero: 'D-2031-001', statut: 'en_attente', montantMicroEur: 5_260_000_000, ecritLe: '2031-01-12T09:00:00.000Z' };
 
 /** Une API de papier, avec sa mémoire : les pages, et ce que l'écran lui a envoyé. */
 async function ouvrir(page: Page, depart: PageProposition[]) {
   const pages = [...depart];
+  /** Ce que Pennylane répondra : `ok`, le devis suit la page ; sinon il prend du retard. */
+  const comptabilite = { suite: 'ok' as SuiteDevis };
+  const suivre = (p: PageProposition) => {
+    if (p.devis) {
+      p.devisAJour = comptabilite.suite === 'ok' || comptabilite.suite === 'ferme';
+      if (comptabilite.suite === 'ok') p.devis = { ...p.devis, montantMicroEur: calculer(p.reglages, null).totalMicroEur };
+    }
+    return { page: p, devis: comptabilite.suite };
+  };
   const envois: Array<{ geste: string; corps: Record<string, unknown> | null }> = [];
   await page.addInitScript((s) => window.localStorage.setItem('mba.sessionOps', JSON.stringify(s)), SESSION_OPS);
   await page.route('**/api/backend/**', async (route) => {
@@ -32,7 +43,7 @@ async function ouvrir(page: Page, depart: PageProposition[]) {
     const [, id, suite] = /^\/ops\/propositions(?:\/([^/]+)(?:\/(.+))?)?$/.exec(chemin)!;
     const methode = req.method();
     if (methode !== 'GET') envois.push({ geste: `${methode} ${suite ?? (id ? 'page' : 'liste')}`, corps: req.postDataJSON() as Record<string, unknown> | null });
-    if (!id && methode === 'GET') return json({ pages: pages.map(({ reglages: _r, aUnMotDePasse: _m, ...etat }): EtatProposition => etat) });
+    if (!id && methode === 'GET') return json({ pages: pages.map(({ reglages: _r, aUnMotDePasse: _m, anciensDevis: _a, regleeParLeClient: _c, ...etat }): EtatProposition => etat) });
     if (!id) {
       const c = req.postDataJSON() as { entreprise: string; nom: string; depuis: string | null };
       const source = pages.find((p) => p.id === c.depuis);
@@ -43,6 +54,7 @@ async function ouvrir(page: Page, depart: PageProposition[]) {
     const p = pages.find((x) => x.id === id)!;
     if (methode === 'GET' && !suite) return json({ page: p });
     if (suite === 'mot-de-passe') return json({ motDePasse: methode === 'GET' ? 'Exemple-1234-5678' : 'Exemple-8765-4321' });
+    if (suite === 'devis') return json(suivre(p));
     if (suite === 'archive') { Object.assign(p, { statut: 'archivee', version: p.version + 1 }); return json({ page: p }); }
     const corps = req.postDataJSON() as Partial<PageProposition> & { version: number };
     if (corps.version !== p.version) {
@@ -50,13 +62,13 @@ async function ouvrir(page: Page, depart: PageProposition[]) {
     }
     if (suite === 'mise-en-ligne') {
       Object.assign(p, { statut: 'en_ligne', version: p.version + 1, aUnMotDePasse: true });
-      return json({ page: p, motDePasse: 'Exemple-1234-5678' });
+      return json({ ...suivre(p), motDePasse: 'Exemple-1234-5678' });
     }
     Object.assign(p, corps, { version: p.version + 1 });
-    return json({ page: p });
+    return json(suivre(p));
   });
   await page.goto('/ops?tab=devis');
-  return { pages, envois };
+  return { pages, envois, comptabilite };
 }
 const envoye = (envois: Array<{ geste: string; corps: Record<string, unknown> | null }>, geste: string) => envois.filter((e) => e.geste === geste);
 
@@ -285,12 +297,165 @@ test('les cas d’usage, les cartes, les options et la formation se règlent, et
   expect(reglages.miseEnPlace.formation).toEqual({ sessions: 2, heuresParSession: 1.5, prixHeureMicroEur: 80_000_000 });
 });
 
+test('une erreur de clic se rattrape : la durée rétablie, l’option confirmée, la formation retrouvée', async ({ page }) => {
+  await ouvrir(page, [page0()]);
+  await page.getByTestId('propositions-ouvrir').click();
+  await page.getByTestId('proposition-duree').selectOption('1');
+  await expect(page.getByTestId('proposition-setup')).toHaveValue('0');
+  await page.getByTestId('proposition-duree').selectOption(String(REGLAGES.calendrier.dureeTotale));
+  await expect(page.getByTestId('proposition-setup')).toHaveValue(String(REGLAGES.calendrier.miseEnPlace));
+  await expect(page.getByTestId('proposition-total')).toHaveText(TOTAL);
+
+  await page.getByTestId('proposition-option-ajouter').click();
+  await page.getByTestId('proposition-option-retirer').click();
+  await repondreSurPlace(page, false);
+  await expect(page.getByTestId('proposition-option')).toHaveCount(1);
+
+  await page.getByTestId('proposition-formation').check();
+  await page.getByTestId('proposition-formation-prix').fill('80');
+  await page.getByTestId('proposition-formation').uncheck();
+  await expect(page.getByTestId('proposition-formation-prix')).toHaveCount(0);
+  await page.getByTestId('proposition-formation').check();
+  await expect(page.getByTestId('proposition-formation-prix')).toHaveValue('80');
+});
+
+test('une carte trop longue se voit avant d’enregistrer, et une question ouverte ne passe pas d’une carte à l’autre', async ({ page }) => {
+  const reglages = structuredClone(REGLAGES);
+  reglages.miseEnPlace.cartes = ['Un', 'Deux', 'Trois'].map((titre) => ({ titre, points: ['Un point'] }));
+  await ouvrir(page, [page0({ reglages })]);
+  await page.getByTestId('propositions-ouvrir').click();
+  const carte = (n: number) => page.getByTestId('proposition-carte').nth(n);
+  await carte(1).getByTestId('proposition-carte-retirer').click();
+  await carte(0).getByTestId('proposition-carte-retirer').click();
+  await carte(0).getByTestId('confirmation-oui').click();
+  await expect(page.getByTestId('proposition-carte')).toHaveCount(2);
+  await expect(page.getByTestId('confirmation-en-ligne')).toHaveCount(0);
+
+  const points = carte(0).getByTestId('proposition-carte-points');
+  await points.fill(Array.from({ length: 13 }, (_, i) => `Point ${i + 1}`).join('\n'));
+  await expect(points).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByTestId('proposition-enregistrer')).toBeDisabled();
+  await points.fill('Un seul point');
+  await expect(points).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByTestId('proposition-enregistrer')).toBeEnabled();
+});
+
+test('deux cas du même nom : la liste de ce qui manque ne garde pas de ligne fantôme', async ({ page }) => {
+  const reglages = structuredClone(REGLAGES);
+  reglages.cas = ['un', 'deux'].map((id) => ({ ...REGLAGES.cas[0]!, id, volumeAnnuel: null }));
+  await ouvrir(page, [page0({ reglages, siren: null })]);
+  await page.getByTestId('propositions-ouvrir').click();
+  const lignes = page.getByTestId('proposition-manques').locator('li');
+  await expect(lignes).toHaveCount(3);
+  // Une ligne d'avant les deux jumelles s'en va : React, à clés égales, en laissait une de trop à l'écran.
+  await page.getByTestId('proposition-siren').fill('732 829 320');
+  await expect(lignes).toHaveCount(2);
+});
+
+test('une création en cours ne se ferme pas : sa réponse ne remplace jamais une autre page ouverte entre-temps', async ({ page }) => {
+  await ouvrir(page, [page0()]);
+  let liberer = () => undefined as void;
+  const retenue = new Promise<void>((r) => { liberer = r; });
+  await page.route('**/api/backend/ops/propositions', async (route) => {
+    if (route.request().method() === 'POST') await retenue;
+    await route.fallback();
+  });
+  await page.getByTestId('propositions-nouvelle').click();
+  await page.getByTestId('proposition-nouvelle-entreprise').fill('Autre SA');
+  await page.getByTestId('proposition-nouvelle-creer').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('proposition-nouvelle')).toBeVisible();
+  liberer();
+  await expect(page.getByTestId('proposition-formulaire')).toContainText('Autre SA');
+});
+
+test('une panne se dit et se réessaie : la liste, et un mot de passe dont on ignore s’il a changé', async ({ page }) => {
+  await ouvrir(page, [page0({ statut: 'en_ligne', aUnMotDePasse: true })]);
+  await page.route('**/api/backend/ops/propositions', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"en panne"}' }));
+  await page.goto('/ops?tab=devis');
+  await expect(page.getByTestId('propositions-erreur')).toBeVisible();
+  await page.unroute('**/api/backend/ops/propositions');
+  await page.getByTestId('propositions-reessayer').click();
+
+  await page.getByTestId('propositions-acces').click();
+  await expect(page.getByTestId('proposition-acces-mot-de-passe')).toHaveText('Exemple-1234-5678');
+  await page.route('**/mot-de-passe', (route) => route.abort());
+  await page.getByTestId('proposition-acces-changer').click();
+  await repondreSurPlace(page, true);
+  await expect(page.getByTestId('proposition-acces-refus')).toBeVisible();
+  await expect(page.getByTestId('proposition-acces-mot-de-passe')).toHaveCount(0);
+});
+
 test('une page en ligne ne s’enregistre pas incomplète, et le bouton dit pourquoi', async ({ page }) => {
   await ouvrir(page, [page0({ statut: 'en_ligne', aUnMotDePasse: true })]);
   await page.getByTestId('propositions-ouvrir').click();
   await page.getByTestId('proposition-licence').fill('');
   await expect(page.getByTestId('proposition-manques')).toContainText('À remplir pour enregistrer');
   await expect(page.getByTestId('proposition-enregistrer')).toBeDisabled();
+});
+
+test('le devis se lit dans la liste et dans la page ; enregistrer un prix le fait suivre', async ({ page }) => {
+  await ouvrir(page, [
+    page0({ statut: 'en_ligne', aUnMotDePasse: true, devis: DEVIS, regleeParLeClient: true, anciensDevis: [{ ...DEVIS, numero: 'D-2030-009', statut: 'expire' }] }),
+    page0({ id: '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f', nom: 'sans-devis' }),
+  ]);
+  const ligne = page.getByTestId('propositions-ligne-exemple');
+  await expect(ligne).toContainText('D-2031-001');
+  await expect(ligne).toContainText(/5\s260,00\s€ HT/);
+  await expect(page.getByTestId('propositions-ligne-sans-devis')).toContainText('Pas de devis');
+
+  await ligne.getByTestId('propositions-ouvrir').click();
+  const bloc = page.getByTestId('proposition-devis');
+  await expect(bloc).toContainText('D-2031-001');
+  await expect(bloc).toContainText(/5\s260,00\s€ HT/);
+  // Le total au départ en dit un autre : c'est le client qui a réglé celui-ci.
+  await expect(bloc).toContainText('avec les réglages du client');
+  await expect(bloc).toContainText('Avant lui : D-2030-009 (expiré)');
+  await page.getByTestId('proposition-licence').fill('350,50');
+  await page.getByTestId('proposition-enregistrer').click();
+  await expect(bloc).toContainText(/5\s321,50\s€ HT/);
+  await expect(page.getByTestId('proposition-devis-retard')).toHaveCount(0);
+});
+
+test('🔴 un devis qui n’a pas suivi le dit avec sa raison, et se rattrape sans ressaisir', async ({ page }) => {
+  const { envois, comptabilite } = await ouvrir(page, [page0({ statut: 'en_ligne', aUnMotDePasse: true, devis: DEVIS })]);
+  await page.getByTestId('propositions-ouvrir').click();
+  comptabilite.suite = 'panne';
+  await page.getByTestId('proposition-licence').fill('350,50');
+  await page.getByTestId('proposition-enregistrer').click();
+  // La page, elle, est enregistrée.
+  await expect(page.getByTestId('proposition-enregistrer')).toHaveText('Enregistrée');
+  await expect(page.getByTestId('proposition-devis-retard')).toContainText('Pennylane n’a pas répondu');
+  comptabilite.suite = 'siren_introuvable';
+  await page.getByTestId('proposition-devis-reessayer').click();
+  await expect(page.getByTestId('proposition-devis-retard')).toContainText('ce SIREN');
+  comptabilite.suite = 'ok';
+  await page.getByTestId('proposition-devis-reessayer').click();
+  await expect(page.getByTestId('proposition-devis-retard')).toHaveCount(0);
+  await expect(page.getByTestId('proposition-devis')).toContainText(/5\s321,50\s€ HT/);
+  expect(envoye(envois, 'PUT page')).toHaveLength(1);
+});
+
+test('🔴 un devis accepté, ou mort, se dit avant d’enregistrer', async ({ page }) => {
+  const { comptabilite } = await ouvrir(page, [page0({ statut: 'en_ligne', aUnMotDePasse: true, devis: { ...DEVIS, statut: 'accepte' } })]);
+  comptabilite.suite = 'ferme';
+  await page.getByTestId('propositions-ouvrir').click();
+  const avis = page.getByTestId('proposition-devis-ferme');
+  await expect(avis).toContainText('accepté');
+  await expect(avis).toContainText('pas le devis');
+  await page.getByTestId('proposition-licence').fill('350,50');
+  await page.getByTestId('proposition-enregistrer').click();
+  await expect(page.getByTestId('proposition-enregistrer')).toHaveText('Enregistrée');
+  await expect(page.getByTestId('proposition-devis')).toContainText(/5\s260,00\s€ HT/);
+  await expect(page.getByTestId('proposition-devis-retard')).toHaveCount(0);
+});
+
+test('une page archivée n’appelle pas à réessayer : son devis suivra à sa remise en ligne', async ({ page }) => {
+  await ouvrir(page, [page0({ statut: 'archivee', aUnMotDePasse: true, devis: DEVIS, devisAJour: false })]);
+  await page.getByTestId('propositions-archivees').click();
+  await page.getByTestId('propositions-ouvrir').click();
+  await expect(page.getByTestId('proposition-devis-retard')).toContainText('remise en ligne');
+  await expect(page.getByTestId('proposition-devis-reessayer')).toHaveCount(0);
 });
 
 test('une API d’avant : l’onglet dit que les pages ne sont pas encore disponibles', async ({ page }) => {
@@ -302,7 +467,7 @@ test('une API d’avant : l’onglet dit que les pages ne sont pas encore dispon
 
 test('au téléphone, le formulaire tient dans la largeur', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await ouvrir(page, [page0({ entreprise: 'Une entreprise au nom vraiment très long & Fils' })]);
+  await ouvrir(page, [page0({ entreprise: 'Une entreprise au nom vraiment très long & Fils', statut: 'en_ligne', aUnMotDePasse: true, devis: DEVIS, devisAJour: false })]);
   await expect(page.getByTestId('propositions')).toBeVisible();
   await pasDeDebordement(page);
   await page.getByTestId('propositions-ouvrir').click();

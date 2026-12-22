@@ -1,8 +1,8 @@
 // GÉNÉRÉ par `npm run vitrine:devis` depuis scripts/vitrine/devis-page.ts : ne pas modifier à la main.
-import { BORNES, FRAIS_DE_DEPLACEMENT, avecEntreprise, calculer, ecrireConditions, ecrireEuros, ecrireMois, ecrirePeriode, ecrirePrix, moisPlus, volumeAffiche, volumeParAn, } from './calcul.js';
+import { BORNES, FRAIS_DE_DEPLACEMENT, accorder, avecEntreprise, calculer, ecrireConditions, ecrireDureeSession, ecrireEuros, ecrireInclus, ecrireMois, ecrirePeriode, ecrirePrix, moisPlus, nombre, volumeAffiche, volumeParAn, } from './calcul.js';
 const API = 'https://api.messagingme.app/propositions/';
 const nom = location.pathname.split('/')[2] ?? '';
-const CLE_JETON = `proposition:${nom}`;
+const CLE_JETON = `proposition:${nom}`, CLE_CODE = 'proposition-code-equipe';
 function lireSession(cle) {
     try {
         return sessionStorage.getItem(cle);
@@ -31,11 +31,9 @@ function el(balise, classe, ...dedans) {
 const mettre = (id, ...dedans) => $(id).replaceChildren(...dedans);
 const fort = (texte) => el('strong', '', texte);
 const identifie = (id, e) => { e.id = id; return e; };
-const nombre = (n, decimales = 0) => n.toLocaleString('fr-FR', { maximumFractionDigits: decimales });
-const accorder = (n, mot) => `${nombre(n, 2)} ${mot}${n >= 2 ? 's' : ''}`;
 const majuscule = (texte) => texte.charAt(0).toUpperCase() + texte.slice(1);
-const liste = (morceaux) => morceaux.join(', ').replace(/, ([^,]*)$/, ' et $1');
 let compteurs = [];
+let tape = null;
 function lireSaisie(texte, decimales) {
     let t = texte.replace(/\s/g, '');
     if (decimales === 0)
@@ -46,34 +44,39 @@ function lireSaisie(texte, decimales) {
 function poserCompteur(id, c) {
     const champ = identifie(id, el(c.ecrire ? 'output' : 'input', ''));
     champ.setAttribute('aria-label', c.libelle);
+    const arrondir = (v) => Number(v.toFixed(c.decimales));
     const bouton = (signe, geste, sens) => {
-        const b = el('button', '', signe);
+        const b = identifie(`${id}${sens > 0 ? '-plus' : '-moins'}`, el('button', '', signe));
         b.type = 'button';
         b.setAttribute('aria-label', `${geste} : ${c.libelle}`);
         b.onclick = () => {
-            const h = resultat.hypotheses, voulu = Math.round((c.lire(h) + sens * c.pas) * 100) / 100;
-            c.toucher(Math.max(c.min(h), Math.min(c.max(h), voulu)));
+            const h = resultat.hypotheses;
+            c.toucher(Math.max(c.min(h), Math.min(c.max(h), arrondir(c.lire(h) + sens * c.pas))));
+            tape = null;
             recalculer();
-            montrer();
         };
         return b;
     };
     const moins = bouton('−', 'Diminuer', -1), plus = bouton('+', 'Augmenter', 1);
     const montrer = () => {
-        const v = c.lire(resultat.hypotheses);
-        champ.value = c.ecrire ? c.ecrire(v) : nombre(v, c.decimales);
+        const h = resultat.hypotheses, v = c.lire(h);
+        moins.disabled = v <= c.min(h);
+        plus.disabled = v >= c.max(h);
+        if (champ !== tape)
+            champ.value = c.ecrire ? c.ecrire(v) : nombre(v, c.decimales);
     };
     if (champ instanceof HTMLInputElement) {
         champ.inputMode = 'decimal';
         champ.autocomplete = 'off';
         champ.oninput = () => {
+            tape = champ;
             const v = lireSaisie(champ.value, c.decimales);
             if (v !== null) {
-                c.toucher(v);
+                c.toucher(arrondir(v));
                 recalculer();
             }
         };
-        champ.onblur = montrer;
+        champ.onblur = () => { tape = null; montrer(); };
         champ.onkeydown = (e) => {
             if (e.key === 'Enter')
                 champ.blur();
@@ -83,15 +86,7 @@ function poserCompteur(id, c) {
             (e.key === 'ArrowUp' ? plus : moins).click();
         };
     }
-    compteurs.push({
-        champ,
-        montrer,
-        borner: () => {
-            const h = resultat.hypotheses, v = c.lire(h);
-            moins.disabled = v <= c.min(h);
-            plus.disabled = v >= c.max(h);
-        },
-    });
+    compteurs.push(montrer);
     return el('div', 'compteur', moins, el('label', '', champ, ...(c.unite ? [el('span', 'unite', c.unite)] : [])), plus);
 }
 const fixe = (n) => () => n;
@@ -100,7 +95,7 @@ const rang = (mois) => (Number(mois.slice(0, 4)) - 2000) * 12 + Number(mois.slic
 const moisDuRang = (n) => moisPlus('2000-01', n);
 const ligneReglage = (titre, sous, ...suite) => el('div', 'ligne', el('div', 'lib', el('b', '', titre), el('span', '', sous)), ...suite);
 function dessiner({ entreprise, reglages: r }) {
-    const actif = document.activeElement instanceof HTMLInputElement ? { id: document.activeElement.id, texte: document.activeElement.value } : null;
+    const actif = document.activeElement?.id, saisie = tape instanceof HTMLInputElement ? tape.value : null;
     compteurs = [];
     const { miseEnPlace: setup, licence: l } = r;
     document.title = `${entreprise} × Messaging Me · Proposition`;
@@ -138,18 +133,14 @@ function dessiner({ entreprise, reglages: r }) {
         ...jours, libelle: avecEntreprise(o.nom, entreprise),
         lire: (h) => h.options[o.id] ?? 0, toucher: (v) => { touche.options = { ...touche.options, [o.id]: v }; },
     }))));
-    mettre('formation', ...(setup.formation ? [ligneReglage('Formation des utilisateurs à la plateforme', `Sessions ${dureeSession(setup.formation.heuresParSession ?? 0)}, ${ecrirePrix(setup.formation.prixHeureMicroEur ?? 0)} l’heure`, poserCompteur('sessionsFormation', {
+    mettre('formation', ...(setup.formation ? [ligneReglage('Formation des utilisateurs à la plateforme', `Sessions ${ecrireDureeSession(setup.formation.heuresParSession ?? 0)}, ${ecrirePrix(setup.formation.prixHeureMicroEur ?? 0)} l’heure`, poserCompteur('sessionsFormation', {
             libelle: 'Sessions de formation', unite: 'sessions', pas: 1, decimales: 0, ...bornes(BORNES.sessionsFormation),
             lire: (h) => h.sessionsFormation, toucher: (v) => { touche.sessionsFormation = v; },
         }))] : []));
     mettre('prix-journee', ecrirePrix(setup.prixJourneeMicroEur ?? 0), el('small', '', '/ jour'));
-    const utilisateursInclus = l.utilisateursInclus ?? 0, csmInclus = l.heuresCsmIncluses ?? 0, conversations = l.conversationsIncluses ?? 0;
-    const inclus = [
-        ...(utilisateursInclus ? [accorder(utilisateursInclus, 'utilisateur')] : []),
-        ...(csmInclus ? [`${accorder(csmInclus, 'heure')} de CSM`] : []),
-        ...(conversations ? [`jusqu’à ${nombre(conversations)} conversations initiées`] : []),
-    ];
-    mettre('licence-inclus', inclus.length > 0 ? `Par mois, avec ${liste(inclus)}` : 'Par mois');
+    const utilisateursInclus = l.utilisateursInclus ?? 0, csmInclus = l.heuresCsmIncluses ?? 0;
+    const inclus = ecrireInclus(l);
+    mettre('licence-inclus', inclus ? `Par mois, avec ${inclus}` : 'Par mois');
     mettre('licence-prix', ecrirePrix(l.prixMensuelMicroEur ?? 0), el('small', '', '/ mois'));
     mettre('utilisateurs-sous', `${utilisateursInclus ? `${nombre(utilisateursInclus)} inclus, puis ` : ''}${ecrirePrix(l.prixUtilisateurMicroEur ?? 0)} par utilisateur et par mois`);
     mettre('place-utilisateurs', poserCompteur('utilisateurs', {
@@ -169,26 +160,27 @@ function dessiner({ entreprise, reglages: r }) {
     centimes('prix-service', r.messages.prixServiceMicroEur);
     mettre('service-sous', r.messages.gratuitsParMois ? `Au-delà des ${nombre(r.messages.gratuitsParMois)} gratuits du mois` : 'Quand le contact répond');
     recalculer();
-    const champ = actif && document.getElementById(actif.id);
-    if (champ instanceof HTMLInputElement && champ !== document.activeElement) {
-        champ.value = actif.texte;
-        champ.focus();
+    const repose = actif ? document.getElementById(actif) : null;
+    if (!repose || repose === document.activeElement)
+        return;
+    if (repose instanceof HTMLInputElement && saisie !== null) {
+        repose.value = saisie;
+        tape = repose;
     }
+    repose.focus();
 }
-const dureeSession = (heures) => (heures === 1 ? 'd’une heure'
-    : `de ${nombre(Math.floor(heures))} h${heures % 1 ? ` ${String(Math.round((heures % 1) * 60)).padStart(2, '0')}` : ''}`);
 function dessinerCas(c, i, entreprise) {
     const toucherCas = (cle) => (v) => {
         touche.cas = { ...touche.cas, [c.id]: { ...touche.cas?.[c.id], [cle]: v } };
     };
     const qui = majuscule(avecEntreprise(c.destinataires, entreprise));
     const reglage = (cle, libelle, sous, unite, pas, borne) => ligneReglage(libelle, sous, poserCompteur(`cas-${c.id}-${cle}`, {
-        libelle, unite, pas, decimales: borne.decimales, ...bornes(borne), lire: (h) => h.cas[c.id][cle], toucher: toucherCas(cle),
+        libelle: `${libelle}, ${avecEntreprise(c.nom, entreprise)}`, unite, pas, decimales: borne.decimales, ...bornes(borne), lire: (h) => h.cas[c.id][cle], toucher: toucherCas(cle),
     }));
     const depart = volumeAffiche(c.volumeAnnuel ?? 0, c.periode);
     const volume = `${qui} par ${c.periode === 'an' ? 'an' : 'mois'}`;
     return el('div', 'cas', el('span', 'etiquette', `Cas d’usage ${i + 1}`), el('h3', '', avecEntreprise(c.nom, entreprise)), ...(c.description ? [el('p', '', avecEntreprise(c.description, entreprise))] : []), ligneReglage(volume, c.categorie === 'marketing' ? 'Un message marketing chacun' : 'Un message utilitaire chacun', poserCompteur(`cas-${c.id}-volumeAnnuel`, {
-        libelle: volume, unite: '', pas: depart >= 10000 ? 1000 : depart >= 1000 ? 100 : 10, decimales: 0,
+        libelle: `${volume}, ${avecEntreprise(c.nom, entreprise)}`, unite: '', pas: depart >= 10000 ? 1000 : depart >= 1000 ? 100 : 10, decimales: 0,
         min: fixe(0), max: fixe(volumeAffiche(BORNES.volumeAnnuel.max, c.periode)),
         lire: (h) => volumeAffiche(h.cas[c.id].volumeAnnuel, c.periode), toucher: (v) => toucherCas('volumeAnnuel')(volumeParAn(v, c.periode)),
     }), identifie(`cas-${c.id}-effet`, el('div', 'effet'))), reglage('delivrance', 'Taux de délivrance', 'Seuls les messages délivrés sont facturés', '%', 1, BORNES.taux), reglage('reponse', `${qui} qui répondent`, 'Part des messages délivrés', '%', 1, BORNES.taux), reglage('echanges', 'Messages échangés par conversation', 'Quand le contact répond (service)', 'msg', 0.5, BORNES.echanges), identifie(`cas-${c.id}-parcours`, el('ol', 'parcours')), identifie(`cas-${c.id}-total`, el('div', 'sous-total')));
@@ -199,11 +191,8 @@ function recalculer() {
     const { reglages: r } = page, { licence: l } = r;
     const x = resultat = calculer(r, touche);
     const h = x.hypotheses, mois = x.moisExploitation;
-    for (const c of compteurs) {
-        c.borner();
-        if (c.champ !== document.activeElement)
-            c.montrer();
-    }
+    for (const montrer of compteurs)
+        montrer();
     const ligne = (poste, optionId) => x.lignes.find((y) => y.poste === poste && y.optionId === optionId);
     const { miseEnPlace: totalSetup, licence: totalLicence, messages: totalMessages } = x.sousTotauxMicroEur;
     const moisDeSetup = `${h.miseEnPlace} mois`;
@@ -268,6 +257,7 @@ function recalculer() {
     mettre('recap-licence-sous', `${mois} mois à ${ecrirePrix(mensuelMicroEur)}, ${quandLicence}`);
     mettre('recap-messages-sous', `provision sur ${mois} mois d’exploitation`);
     mettre('conditions', ecrireConditions(x.echeances));
+    dessinerDevis();
 }
 function dessinerFrise(h, exploitation) {
     const phase = (classe, largeur, titre, sous) => {
@@ -283,12 +273,79 @@ function dessinerFrise(h, exploitation) {
     $('frise').style.setProperty('--n', String(h.dureeTotale));
     mettre('frise', ...(h.miseEnPlace > 0 ? [phase('setup', h.miseEnPlace, 'Mise en place', `${h.miseEnPlace} mois`)] : []), phase('exploit', exploitation, 'Exploitation', `${exploitation} mois · licence et messages`), ...mois);
 }
-async function appeler(suite, options) {
+const champCode = $('devis-code');
+const boutonDevis = $('devis-generer'), boutonPdf = $('devis-pdf');
+let codeEquipe = '';
+function retenirCode(code) {
+    codeEquipe = code;
+    rangerSession(CLE_CODE, code);
+    champCode.value = '';
+    if (code)
+        champCode.hidden = true;
+    griser();
+}
+const griser = () => boutonDevis.classList.toggle('gris', !codeEquipe && !champCode.value.trim());
+function dire(erreur, ...dedans) {
+    mettre('devis-msg', ...dedans);
+    $('devis-msg').classList.toggle('erreur', erreur);
+}
+function dessinerDevis() {
+    const d = page.devis;
+    const quand = d && new Date(d.ecritLe).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+    mettre('devis-dernier', ...(d ? [fort(d.numero), ...(d.aJour ? [`${ecrireEuros(d.montantMicroEur)} hors taxes, généré le ${quand}`] : [])]
+        : ['Aucun devis pour l’instant.']));
+    mettre('devis-etat', !d ? '' : !d.aJour ? 'Ce devis est en cours de mise à jour.'
+        : d.montantMicroEur !== resultat.totalMicroEur ? 'Vos réglages ne sont plus ceux de ce devis : leur total est différent.' : '');
+    boutonPdf.hidden = !d?.aJour;
+}
+$('devis-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const code = codeEquipe || champCode.value.trim();
+    if (!code) {
+        champCode.hidden = false;
+        champCode.focus();
+        dire(false, 'Saisissez le code Messaging Me pour générer le devis.');
+        return;
+    }
+    dire(false, 'Le devis s’écrit…');
+    boutonDevis.disabled = true;
+    const { statut, corps } = await avecJeton('/devis', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ codeEquipe: code, hypotheses: touche }),
+    });
+    boutonDevis.disabled = false;
+    retenirCode(statut === 403 ? '' : code);
+    if (statut === 403) {
+        champCode.hidden = false;
+        champCode.focus();
+    }
+    if (statut !== 200) {
+        dire(true, phrase(corps, 'Le devis n’a pas pu être écrit. Réessayez dans un instant.'));
+        return;
+    }
+    const recue = corps.page;
+    suivis = JSON.stringify(recue.hypotheses);
+    recevoir(recue);
+    dire(false, `Devis ${recue.devis?.numero} généré. Le PDF se télécharge.`);
+    await telecharger();
+};
+champCode.oninput = griser;
+async function telecharger() {
+    boutonPdf.disabled = true;
+    const { statut, corps } = await avecJeton('/devis.pdf', {}, (r) => r.blob());
+    boutonPdf.disabled = false;
+    if (statut !== 200) {
+        dire(true, phrase(corps, 'Le PDF n’a pas pu être téléchargé. Réessayez dans un instant.'));
+        return;
+    }
+    Object.assign(document.createElement('a'), { href: URL.createObjectURL(corps), download: `Devis-${page.devis.numero}.pdf` }).click();
+}
+boutonPdf.onclick = () => void telecharger();
+async function appeler(suite, options, delaiMs = 15000, lire = (r) => r.json()) {
     const delai = new AbortController();
-    const minuterie = setTimeout(() => delai.abort(), 15000);
+    const minuterie = setTimeout(() => delai.abort(), delaiMs);
     try {
         const res = await fetch(`${API}${nom}${suite}`, { ...options, cache: 'no-store', signal: delai.signal });
-        return { statut: res.status, corps: res.ok ? await res.json() : null };
+        return { statut: res.status, corps: await (res.ok ? lire(res) : res.json()) };
     }
     catch {
         return { statut: 0, corps: null };
@@ -297,39 +354,74 @@ async function appeler(suite, options) {
         clearTimeout(minuterie);
     }
 }
-function recevoir(recue) {
+async function avecJeton(suite, options, lire) {
+    const avec = jeton;
+    const r = await appeler(suite, { ...options, headers: { ...options.headers, authorization: `Bearer ${avec}` } }, 60000, lire);
+    if (r.statut === 401 && jeton === avec)
+        fermer(EXPIRE);
+    return r;
+}
+const phrase = (corps, sinon) => corps?.error ?? sinon;
+let departs = 0, derniere = 0;
+let suivis = '';
+function recevoir(recue, depart = ++departs) {
+    if (depart < derniere)
+        return;
+    derniere = depart;
+    const leurs = JSON.stringify(recue.hypotheses), change = page?.version !== recue.version;
     if (!page)
         touche = recue.hypotheses;
-    const change = page?.version !== recue.version;
+    else if (leurs !== suivis)
+        proposerDeReprendre();
+    suivis = leurs;
     page = recue;
     if (change)
         dessiner(recue);
-    $('porte').hidden = true;
+    else
+        dessinerDevis();
+    if (!$('proposition').hidden)
+        return;
+    $('attente').hidden = $('porte').hidden = true;
     $('proposition').hidden = false;
+    $('titre').focus();
+}
+function proposerDeReprendre() {
+    const bouton = el('button', '', 'Reprendre ses réglages');
+    bouton.type = 'button';
+    bouton.onclick = () => { touche = page.hypotheses; dire(false); recalculer(); };
+    dire(false, 'Un nouveau devis a été généré, avec d’autres réglages que les vôtres.', bouton);
+}
+function montrerPorte(message) {
+    if ($('refus').textContent !== message)
+        mettre('refus', message);
+    if (!$('porte').hidden)
+        return;
+    $('attente').hidden = $('proposition').hidden = true;
+    $('porte').hidden = false;
+    champMotDePasse.value = '';
+    champMotDePasse.focus();
 }
 function fermer(message) {
     jeton = null;
     rangerSession(CLE_JETON, '');
-    $('proposition').hidden = true;
-    $('porte').hidden = false;
-    mettre('refus', message);
-    champMotDePasse.value = '';
-    champMotDePasse.focus();
+    montrerPorte(message);
 }
 async function relire() {
     const avec = jeton;
     if (!avec || document.hidden)
         return;
+    const depart = ++departs;
     const { statut, corps } = await appeler('', { headers: { authorization: `Bearer ${avec}` } });
     if (jeton !== avec)
         return;
     if (statut === 200)
-        recevoir(corps.page);
+        recevoir(corps.page, depart);
     else if (statut === 401)
-        fermer(page ? 'Votre accès a expiré. Saisissez à nouveau le mot de passe : vos réglages sont gardés.' : '');
+        fermer(page ? EXPIRE : '');
     else if (!page)
-        fermer(INDISPONIBLE);
+        montrerPorte(INDISPONIBLE);
 }
+const EXPIRE = 'Votre accès a expiré. Saisissez à nouveau le mot de passe : vos réglages sont gardés.';
 const INDISPONIBLE = 'La page est momentanément indisponible. Réessayez dans un instant.';
 const REFUS = {
     401: 'Mot de passe incorrect, ou page inexistante.',
@@ -356,8 +448,11 @@ $('porte').onsubmit = async (e) => {
     recevoir(ouverte.page);
 };
 mettre('frais', FRAIS_DE_DEPLACEMENT);
-if (jeton)
+retenirCode(lireSession(CLE_CODE) ?? '');
+if (jeton) {
+    $('attente').hidden = false;
     void relire();
+}
 else
     fermer('');
 document.addEventListener('visibilitychange', () => void relire());

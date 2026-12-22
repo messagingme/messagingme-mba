@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { AccesPage } from '../auth/token';
+import { journaliser } from '../lib/journal';
 import { adresseValide, manquesAvantMiseEnLigne, type ReglagesPage } from '../../web/lib/partage/proposition';
 import { memeMotDePasse, nouveauMotDePasse } from './mot-de-passe';
+import type { DevisDesPages } from './generation';
 import { reglagesDeZero, reglagesRepris } from './reglages';
 import type { ChampsProposition, EtatProposition, MagasinPropositions, PageProposition } from './store.pg';
 
@@ -13,6 +15,7 @@ export interface PropositionsDeps {
   store: MagasinPropositions;
   chiffrer(clair: string): string;
   dechiffrer(chiffre: string): string;
+  devis: DevisDesPages;
   maintenant?: () => Date;
 }
 
@@ -26,10 +29,13 @@ export interface PagePublique {
   version: number;
   reglages: ReglagesPage;
   hypotheses: unknown;
+  /** `aJour` à `false` : la page a changé depuis, le montant et le PDF ne sont plus les bons. */
+  devis: { numero: string; montantMicroEur: number; ecritLe: string; aJour: boolean } | null;
 }
 
-const pagePublique = (p: PageProposition): PagePublique => ({
+export const pagePublique = (p: PageProposition): PagePublique => ({
   nom: p.nom, entreprise: p.entreprise, version: p.version, reglages: p.reglages, hypotheses: p.hypotheses ?? {},
+  devis: p.devis && { numero: p.devis.numero, montantMicroEur: p.devis.montantMicroEur, ecritLe: p.devis.ecritLe, aJour: p.devisAJour },
 });
 
 /**
@@ -47,6 +53,10 @@ export class Propositions {
 
   private maintenant(): Date {
     return this.deps.maintenant?.() ?? new Date();
+  }
+
+  get devis(): DevisDesPages {
+    return this.deps.devis;
   }
 
   lister(): Promise<EtatProposition[]> {
@@ -138,11 +148,21 @@ export class Propositions {
     // Aucune page n'a une adresse vide : ce qui n'a pas la forme d'une adresse se cherche quand même, sans atteindre la base tel quel.
     const trouve = await this.deps.store.accesDe(adresseValide(cherche) ? cherche : '');
     this.leurre ??= this.deps.chiffrer(nouveauMotDePasse('leurre'));
-    const attendu = this.deps.dechiffrer(trouve?.motDePasseChiffre ?? this.leurre);
-    if (!memeMotDePasse(saisi, attendu) || trouve === null) return null;
+    const attendu = this.lisible(trouve?.motDePasseChiffre ?? this.leurre, trouve?.id);
+    if (attendu === null || !memeMotDePasse(saisi, attendu) || trouve === null) return null;
     const acces = { page: trouve.id, empreinte: empreinte(trouve.motDePasseChiffre) };
     const page = await this.relire(cherche, acces);
     return page && { page, acces };
+  }
+
+  /** `null` : illisible, la clé a changé. 🔴 Répondu comme un mauvais mot de passe : une erreur 500 dirait que la page existe. */
+  private lisible(chiffre: string, id: string | undefined): string | null {
+    try {
+      return this.deps.dechiffrer(chiffre);
+    } catch (err) {
+      journaliser('error', 'proposition_mot_de_passe_illisible', { id, err });
+      return null;
+    }
   }
 
   /** La page qu'un jeton ouvre encore : la bonne adresse, toujours en ligne, et le mot de passe pas changé depuis. */

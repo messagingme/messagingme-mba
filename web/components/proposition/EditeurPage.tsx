@@ -1,20 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bouton, classesBouton } from '@/components/Bouton';
-import { useConfirmation } from '@/components/Confirmation';
+import { BoutonConfirme, useConfirmation } from '@/components/Confirmation';
 import { Icone } from '@/components/Icone';
 import { MbaNotice } from '@/components/MbaNotice';
 import {
-  adressePublique, archiverProposition, enregistrerProposition, lireProposition, mettreEnLigneProposition, type PageProposition,
+  adressePublique, archiverProposition, enregistrerProposition, lireProposition, mettreEnLigneProposition, suivreDevisProposition,
+  type PageProposition, type SuiteDevis,
 } from '@/lib/api/propositions';
 import { useT } from '@/lib/i18n';
 import {
   BORNES, adresseValide, calculer, ecrireEuros, ecrireMois, manquesAvantMiseEnLigne, moisPlus, sirenValide,
   type OptionMiseEnPlace, type ReglagesPage,
 } from '@/lib/partage/proposition';
-import { aEnvoyer, garderSaisie, idNeuf, illisible, saisieGardee } from '@/lib/saisie-proposition';
+import { aEnvoyer, carteTropLongue, garderSaisie, idNeuf, illisible, saisieGardee } from '@/lib/saisie-proposition';
 import { cardCls } from '@/lib/ui';
+import { BlocDevis } from './BlocDevis';
 import { EditeurCartes } from './EditeurCartes';
 import { EditeurCas } from './EditeurCas';
 import { FenetreAcces } from './FenetreAcces';
@@ -55,6 +57,9 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
   const [reglages, setReglages] = useState(() => reprise?.reglages ?? initiale.reglages);
   const [modifiee, setModifiee] = useState(reprise !== null);
   const [acces, setAcces] = useState<{ connu: string | null } | null>(null);
+  /** Décochée puis recochée, la formation retrouve ce qu'on y avait tapé. */
+  const formationQuittee = useRef<ReglagesPage['miseEnPlace']['formation']>(null);
+  const [suiteDevis, setSuiteDevis] = useState<SuiteDevis | null>(null);
 
   useEffect(() => {
     onSaisie(modifiee);
@@ -81,7 +86,7 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
   const sirenFaux = siren !== '' && !sirenValide(siren);
   const adresseFausse = !adresseValide(identite.nom);
   const chiffreFaux = illisible(reglages);
-  const aCorriger = chiffreFaux || sirenFaux || adresseFausse || identite.entreprise.trim() === '';
+  const aCorriger = chiffreFaux || sirenFaux || adresseFausse || identite.entreprise.trim() === '' || reglages.miseEnPlace.cartes.some(carteTropLongue);
   const propres = aEnvoyer(reglages);
   const manques = manquesAvantMiseEnLigne({ siren: siren === '' ? null : siren, reglages: propres });
   const calcul = chiffreFaux ? null : calculer(propres, null);
@@ -96,6 +101,7 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
     garderSaisie(null);
     setReprise(null);
     setPage(r.page);
+    setSuiteDevis(r.devis);
     setIdentite(identiteDe(r.page));
     setModifiee(false);
     return r.page;
@@ -106,7 +112,17 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
     const r = aJour && await faire(() => mettreEnLigneProposition(jeton, aJour.id, aJour.version));
     if (!r) return;
     setPage(r.page);
+    setSuiteDevis(r.devis);
     setAcces({ connu: r.motDePasse });
+  };
+
+  const reessayerDevis = async () => {
+    const r = await faire(() => suivreDevisProposition(jeton, page.id));
+    if (!r) return;
+    // Son devis seulement : un collègue a pu enregistrer entre-temps, et sa version ne doit pas passer pour la nôtre.
+    const { devis, devisAJour, anciensDevis } = r.page;
+    setPage((p) => ({ ...p, devis, devisAJour, anciensDevis }));
+    setSuiteDevis(r.devis);
   };
 
   const archiver = async () => {
@@ -201,10 +217,10 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
               <ChampListe
                 libelle={t('Durée totale', 'Total length')} valeur={cal.dureeTotale} testid="proposition-duree"
                 choix={Array.from({ length: BORNES.dureeTotale.max }, (_, i) => mois(i + 1))}
-                onValeur={(dureeTotale) => calendrier({ dureeTotale, miseEnPlace: Math.min(cal.miseEnPlace, dureeTotale - 1) })}
+                onValeur={(dureeTotale) => calendrier({ dureeTotale })}
               />
               <ChampListe
-                libelle={t('Dont mise en place', 'Of which setup')} valeur={cal.miseEnPlace} testid="proposition-setup"
+                libelle={t('Dont mise en place', 'Of which setup')} valeur={propres.calendrier.miseEnPlace} testid="proposition-setup"
                 choix={Array.from({ length: cal.dureeTotale }, (_, i) => mois(i))} onValeur={(n) => calendrier({ miseEnPlace: n })}
               />
               <ChampListe
@@ -246,12 +262,13 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
                     testid="proposition-option-jours" onValeur={(joursParSemaine) => option(o.id, { joursParSemaine })}
                   />
                 </div>
-                <Bouton
-                  type="button" variante="discret" taille="petite" className="mb-1" data-testid="proposition-option-retirer"
-                  onClick={() => miseEnPlace({ options: mep.options.filter((x) => x.id !== o.id) })}
+                <BoutonConfirme
+                  question={t('Retirer cette option ?', 'Remove this option?')} className={classesBouton('discret', 'petite', 'mb-1')}
+                  titre={t('Retirer l’option', 'Remove the option')} testId="proposition-option-retirer"
+                  onConfirme={() => miseEnPlace({ options: mep.options.filter((x) => x.id !== o.id) })}
                 >
                   <Icone nom="supprimer" titre={t('Retirer l’option', 'Remove the option')} />
-                </Bouton>
+                </BoutonConfirme>
               </div>
             ))}
             {mep.options.length < 10 && (
@@ -264,7 +281,11 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
             )}
             <Case
               coche={mep.formation !== null} testid="proposition-formation" libelle={t('Proposer une formation', 'Offer training')}
-              onCoche={(oui) => miseEnPlace({ formation: oui ? { sessions: null, heuresParSession: null, prixHeureMicroEur: null } : null })}
+              onCoche={(oui) => {
+                // Par JSON : un champ illisible (`NaN`) s'y range vide, sinon il reviendrait bloquer la page sans se voir.
+                if (mep.formation) formationQuittee.current = JSON.parse(JSON.stringify(mep.formation));
+                miseEnPlace({ formation: oui ? formationQuittee.current ?? { sessions: null, heuresParSession: null, prixHeureMicroEur: null } : null });
+              }}
             />
             {mep.formation && (
               <Grille>
@@ -385,13 +406,15 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
             )}
           </div>
 
+          <BlocDevis page={page} suite={suiteDevis} enCours={enCours} onReessayer={() => { void reessayerDevis(); }} />
+
           {manques.length > 0 && (
             <div data-testid="proposition-manques">
               <h3 className="text-xs font-medium text-ink-900">
                 {enLigne ? t('À remplir pour enregistrer', 'To fill in before saving') : t('À remplir avant la mise en ligne', 'To fill in before going online')}
               </h3>
               <ul className="mt-1 max-h-48 list-disc space-y-0.5 overflow-y-auto pl-4 text-xs text-ink-700">
-                {manques.map((m) => <li key={m}>{m}</li>)}
+                {manques.map((m, i) => <li key={`${i}-${m}`}>{m}</li>)}
               </ul>
             </div>
           )}

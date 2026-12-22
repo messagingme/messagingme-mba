@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { urlRecuperable } from '../lib/page-distante';
-import { BORNES, adresseValide, casNeuf, estMois, moisPlus, sirenValide, type Borne, type ReglagesPage } from '../../web/lib/partage/proposition';
+import { BORNES, CARTE, adresseValide, casNeuf, estMois, moisPlus, sirenValide, type Borne, type ReglagesPage } from '../../web/lib/partage/proposition';
 import { GRILLE_META_FRANCE } from '../../web/lib/partage/grille-meta-france';
 
 /**
@@ -27,7 +27,7 @@ export const reglagesSchema: z.ZodType<ReglagesPage> = z.strictObject({
     debut: z.string().refine(estMois, 'un mois, AAAA-MM'),
   }).refine((c) => c.miseEnPlace < c.dureeTotale, 'la mise en place doit laisser au moins un mois d’exploitation'),
   miseEnPlace: z.strictObject({
-    cartes: z.array(z.strictObject({ titre: texte(120), points: z.array(texte(600)).max(12) })).max(12),
+    cartes: z.array(z.strictObject({ titre: texte(120), points: z.array(texte(CARTE.caracteres)).max(CARTE.points) })).max(12),
     prixJourneeMicroEur: prix(BORNES.prix),
     joursParSemaine: dans(BORNES.joursParSemaine).nullable(),
     options: z.array(z.strictObject({ id, nom: texte(120), joursParSemaine: dans(BORNES.joursParSemaine).nullable() }))

@@ -5,7 +5,8 @@ import { CompteurDebitMemoire } from '../src/db/debit.memoire';
 import type { CompteurDebit } from '../src/db/debit';
 import type { ServerDeps } from '../src/server';
 import { accesOps } from './acces-ops';
-import { monterPropositions, reglagesInventes } from './propositions-fausses';
+import type { DevisDesPagesDeps } from '../src/propositions/generation';
+import { CODE_EQUIPE, monterPropositions, reglagesInventes } from './propositions-fausses';
 
 /**
  * LA PAGE DU CLIENT, VUE DE L'API : l'ouvrir avec son mot de passe, puis la relire avec le jeton reçu.
@@ -17,9 +18,9 @@ afterEach(() => { vi.restoreAllMocks(); });
 const acces = accesOps();
 const CLIENT = '203.0.113.7';
 
-async function monter(autres: Partial<ServerDeps> = {}) {
+async function monter(autres: Partial<ServerDeps> = {}, devis: Partial<DevisDesPagesDeps> = {}) {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  const m = monterPropositions(acces.auth, autres);
+  const m = monterPropositions(acces.auth, autres, devis);
   const creer = async (nom: string, enLigne: boolean) => {
     const cree = await m.propositions.creer({ entreprise: 'Exemple & Fils <test>', nom, siren: '732829320', site: null }, null, 'a@b.fr');
     if (cree.issue !== 'ok') throw new Error(cree.issue);
@@ -37,7 +38,18 @@ async function monter(autres: Partial<ServerDeps> = {}) {
     method: 'GET', url: `/propositions/${encodeURIComponent(nom)}`,
     headers: { 'cf-connecting-ip': CLIENT, ...(jeton ? { authorization: `Bearer ${jeton}` } : {}) },
   });
-  return { ...m, creer, ouvrir, relire };
+  /** Une page en ligne, déjà ouverte par son client : son jeton, et de quoi parler à ses routes. */
+  const ouverte = async (nom = 'exemple') => {
+    const { id, motDePasse } = await creer(nom, true);
+    const { jeton } = (await ouvrir(nom, motDePasse)).json() as { jeton: string };
+    const entetes = (ip: string) => ({ 'cf-connecting-ip': ip, authorization: `Bearer ${jeton}` });
+    const generer = (corps: object = {}, ip = CLIENT) => m.server.inject({
+      method: 'POST', url: `/propositions/${nom}/devis`, headers: entetes(ip), payload: { codeEquipe: CODE_EQUIPE, hypotheses: {}, ...corps },
+    });
+    const telecharger = (ip = CLIENT) => m.server.inject({ method: 'GET', url: `/propositions/${nom}/devis.pdf`, headers: entetes(ip) });
+    return { id, motDePasse, jeton, generer, telecharger };
+  };
+  return { ...m, creer, ouvrir, relire, ouverte };
 }
 
 describe('ouvrir une page', () => {
@@ -49,7 +61,7 @@ describe('ouvrir une page', () => {
     const corps = res.json();
     expect(Object.keys(corps).sort()).toEqual(['jeton', 'page']);
     expect(corps.page).toEqual({
-      nom: 'exemple-fils', entreprise: 'Exemple & Fils <test>', version: 2, reglages: reglagesInventes(), hypotheses: {},
+      nom: 'exemple-fils', entreprise: 'Exemple & Fils <test>', version: 2, reglages: reglagesInventes(), hypotheses: {}, devis: null,
     });
     expect(res.body).not.toContain('a@b.fr');
     expect(res.body).not.toContain('732829320');
@@ -163,9 +175,7 @@ describe('les essais', () => {
 describe('le jeton d’une page', () => {
   const ouverte = async () => {
     const m = await monter();
-    const { id, motDePasse } = await m.creer('exemple', true);
-    const { jeton } = (await m.ouvrir('exemple', motDePasse)).json() as { jeton: string };
-    return { ...m, id, motDePasse, jeton };
+    return { ...m, ...await m.ouverte() };
   };
 
   it('relit la page, prix du moment compris', async () => {
@@ -222,5 +232,156 @@ describe('le jeton d’une page', () => {
     }
     expect(JSON.stringify(porte)).not.toContain(store.pages.get(id)!.motDePasseChiffre!);
     await server.close();
+  });
+});
+
+describe('le devis, depuis la page du client', () => {
+  const DIX = { hypotheses: { utilisateurs: 10 } };
+
+  it('se génère avec le code de l’équipe, et la page le montre à qui l’ouvre ensuite', async () => {
+    const m = await monter();
+    const { generer, motDePasse } = await m.ouverte();
+    const res = await generer(DIX);
+    expect([res.statusCode, res.headers['cache-control']]).toEqual([200, 'no-store']);
+    const montantMicroEur = m.pennylane.montant(m.pennylane.devis[0]!) * 1e6;
+    expect(res.json().page).toMatchObject({ hypotheses: { utilisateurs: 10 }, devis: { numero: 'D-2027-001', montantMicroEur, ecritLe: '2027-01-15T09:00:00.000Z', aJour: true } });
+    // Rien de la comptabilité que son client n'a pas à voir : ni l'identifiant, ni l'état.
+    expect(Object.keys(res.json().page.devis).sort()).toEqual(['aJour', 'ecritLe', 'montantMicroEur', 'numero']);
+    expect((await m.ouvrir('exemple', motDePasse)).json().page).toEqual(res.json().page);
+    await m.server.close();
+  });
+
+  it('🔴 un mauvais code : 403 et non 401, et rien n’est demandé à la comptabilité', async () => {
+    const m = await monter();
+    const { generer } = await m.ouverte();
+    for (const codeEquipe of ['', 'Code-Invent', 'exemple']) {
+      const res = await generer({ codeEquipe });
+      expect([res.statusCode, res.json().code]).toEqual([403, 'code_equipe']);
+    }
+    expect(m.pennylane.appels).toEqual([]);
+    await m.server.close();
+  });
+
+  it('🔴 le code seul ne suffit pas : sans le jeton de CETTE page, le même refus que partout', async () => {
+    const m = await monter();
+    const { jeton } = await m.ouverte('autre');
+    await m.creer('exemple', true);
+    for (const [method, chemin] of [['POST', 'devis'], ['GET', 'devis.pdf']] as const) {
+      for (const headers of [{}, { authorization: 'Bearer x' }, { authorization: `Bearer ${jeton}` }]) {
+        const res = await m.server.inject({ method, url: `/propositions/exemple/${chemin}`, headers, ...(method === 'POST' ? { payload: { codeEquipe: CODE_EQUIPE, hypotheses: {} } } : {}) });
+        expect([res.statusCode, res.json()]).toEqual([401, { error: 'Mot de passe incorrect, ou page inexistante.' }]);
+      }
+    }
+    expect(m.pennylane.appels).toEqual([]);
+    await m.server.close();
+  });
+
+  it.each([
+    ['un montant', { prixMensuelMicroEur: 1 }], ['un total', { totalMicroEur: 1 }], ['un prix dans un cas', { cas: { promo: { prixMicroEur: 1 } } }],
+    ['un nombre en texte', { utilisateurs: '10' }], ['un nombre infini', { utilisateurs: 1e999 }], ['autre chose', 'x'],
+  ])('🔴 des hypothèses qui portent %s sont refusées', async (_quoi, hypotheses) => {
+    const m = await monter();
+    const { generer } = await m.ouverte();
+    expect((await generer({ hypotheses })).statusCode).toBe(400);
+    expect(m.pennylane.appels).toEqual([]);
+    await m.server.close();
+  });
+
+  it('🔴 vingt essais par quart d’heure et par réseau, comptés avant de comparer ; le réseau d’à côté continue', async () => {
+    const m = await monter();
+    const { generer } = await m.ouverte();
+    for (let i = 0; i < 20; i += 1) expect((await generer({ codeEquipe: `faux-${i}` })).statusCode).toBe(403);
+    const res = await generer();
+    expect([res.statusCode, Number(res.headers['retry-after']) > 0]).toEqual([429, true]);
+    expect(m.pennylane.appels).toEqual([]);
+    expect((await generer({}, '198.51.100.9')).statusCode).toBe(200);
+    await m.server.close();
+  });
+
+  it('une comptabilité pas encore réglée se dit, au lieu d’accuser le code', async () => {
+    const m = await monter({}, { comptabilite: null });
+    const { generer } = await m.ouverte();
+    expect([(await generer()).statusCode, (await generer()).json().code]).toEqual([503, 'pas_configure']);
+    await m.server.close();
+  });
+
+  it('chaque empêchement a sa phrase, et aucune ne montre une erreur technique', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const m = await monter({}, { annuaire: async () => null });
+    const { generer } = await m.ouverte();
+    const introuvable = await generer();
+    expect([introuvable.statusCode, introuvable.json().code]).toEqual([422, 'siren_introuvable']);
+    m.pennylane.client({ reg_no: '732829320' });
+    await generer();
+    m.pennylane.devis[0]!.statut = 'accepted';
+    const ferme = await generer();
+    expect([ferme.statusCode, ferme.json()]).toEqual([409, { error: 'Ce devis est accepté : il ne change plus.', code: 'ferme' }]);
+    m.pennylane.panne = { geste: 'GET /quotes/:id', statut: 500 };
+    const panne = await generer();
+    expect([panne.statusCode, panne.json().code]).toEqual([502, 'panne']);
+    expect(panne.body).not.toMatch(/quotes|simul/i);
+    await m.server.close();
+  });
+
+  it('le PDF se télécharge avec le jeton de la page, à son numéro', async () => {
+    const m = await monter();
+    const { generer, telecharger } = await m.ouverte();
+    expect([(await telecharger()).statusCode, (await telecharger()).json().code]).toEqual([404, 'aucun']);
+    await generer();
+    const res = await telecharger();
+    expect([res.statusCode, res.headers['content-type'], res.headers['content-disposition'], res.headers['cache-control']])
+      .toEqual([200, 'application/pdf', 'attachment; filename="Devis-D-2027-001.pdf"', 'no-store']);
+    expect(res.body).toMatch(/^%PDF-/);
+    await m.server.close();
+  });
+
+  it('🔴 un prix changé que le devis n’a pas suivi : plus de PDF, et la page le dit', async () => {
+    const m = await monter();
+    const { id, generer, telecharger, jeton } = await m.ouverte();
+    await generer();
+    m.store.pages.get(id)!.devisAJour = false;
+    expect([(await telecharger()).statusCode, (await telecharger()).json().code]).toEqual([409, 'pas_a_jour']);
+    expect((await m.relire('exemple', jeton)).json().page.devis.aJour).toBe(false);
+    await m.server.close();
+  });
+});
+
+describe('ce que rien ne tenait encore', () => {
+  it('relire la page sans se soucier de la casse de l’adresse, avec ce que le client avait réglé', async () => {
+    const m = await monter();
+    const { generer, jeton } = await m.ouverte();
+    await generer({ hypotheses: { heuresCsm: 6 } });
+    const res = await m.relire('EXEMPLE', jeton);
+    expect([res.statusCode, res.json().page.hypotheses]).toEqual([200, { heuresCsm: 6 }]);
+    await m.server.close();
+  });
+
+  it('un corps trop gros s’arrête avant d’être lu', async () => {
+    const m = await monter();
+    expect((await m.ouvrir('exemple', 'x'.repeat(5000))).statusCode).toBe(413);
+    await m.server.close();
+  });
+
+  it('🔴 un mot de passe rangé illisible répond comme un mauvais, et se journalise : une erreur 500 dirait que la page existe', async () => {
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const m = await monter();
+    const { id, motDePasse } = await m.creer('exemple', true);
+    m.store.pages.get(id)!.motDePasseChiffre = 'illisible';
+    const res = await m.ouvrir('exemple', motDePasse);
+    expect([res.statusCode, res.json()]).toEqual([401, { error: 'Mot de passe incorrect, ou page inexistante.' }]);
+    expect(JSON.stringify(erreurs.mock.calls)).toContain('proposition_mot_de_passe_illisible');
+    await m.server.close();
+  });
+
+  it('🔴 trois cents mots de passe ratés sur une page, tous réseaux confondus : une alerte, une seule, sans fermer la page au client', async () => {
+    const alertes: string[] = [];
+    const m = await monter({}, {});
+    m.publiques.alerter = (texte) => { alertes.push(texte); };
+    const { motDePasse } = await m.creer('exemple', true);
+    for (let i = 0; i < 305; i += 1) await m.ouvrir('exemple', 'faux', `198.51.${Math.floor(i / 20)}.7`);
+    expect(alertes).toHaveLength(1);
+    expect(alertes[0]).toContain('/devis/exemple');
+    expect((await m.ouvrir('exemple', motDePasse)).statusCode).toBe(200);
+    await m.server.close();
   });
 });

@@ -46,7 +46,7 @@ function monter() {
 describe('qui entre', () => {
   const ROUTES = [
     ['GET', ''], ['POST', ''], ['GET', '/x'], ['PUT', '/x'], ['POST', '/x/mise-en-ligne'], ['POST', '/x/archive'],
-    ['GET', '/x/mot-de-passe'], ['POST', '/x/mot-de-passe'],
+    ['GET', '/x/mot-de-passe'], ['POST', '/x/mot-de-passe'], ['POST', '/x/devis'],
   ] as const;
   it('🔴 sans session d’exploitation, ou avec celle d’un admin d’espace : 401 sur chaque route', async () => {
     const { server } = monter();
@@ -296,12 +296,106 @@ describe('mettre en ligne, archiver, donner le mot de passe', () => {
     const { corps } = await appeler('GET');
     expect(corps.pages).toHaveLength(1);
     expect(Object.keys(corps.pages[0]).sort()).toEqual([
-      'creeLe', 'creePar', 'entreprise', 'id', 'modifieLe', 'modifiePar', 'nom', 'siren', 'site', 'statut', 'version',
+      'creeLe', 'creePar', 'devis', 'devisAJour', 'entreprise', 'id', 'modifieLe', 'modifiePar', 'nom', 'siren', 'site', 'statut', 'version',
     ]);
     const lignes = vi.mocked(console.warn).mock.calls.map(String);
     expect(lignes.length).toBeGreaterThan(0);
     expect(lignes.join('\n')).not.toContain(p.motDePasse);
     expect(lignes.join('\n')).toContain(ADRESSE_OPS);
+    await server.close();
+  });
+});
+
+describe('le devis d’une page', () => {
+  const avecDevis = async () => {
+    const m = monter();
+    const p = await m.enLigne();
+    await m.propositions.devis.generer(p.id, { utilisateurs: 10 });
+    const page = async () => (await m.appeler('GET', `/${p.id}`)).corps.page;
+    const enregistrer = async (prix: number) => {
+      const reglages = reglagesInventes();
+      reglages.licence.prixMensuelMicroEur = prix * 1e6;
+      return m.appeler('PUT', `/${p.id}`, { ...IDENTITE, version: (await page()).version, reglages });
+    };
+    return { ...m, id: p.id, page, enregistrer, devis: m.pennylane.devis[0]! };
+  };
+
+  it('se lit dans la liste comme dans la page, sans ce que le client a réglé', async () => {
+    const { appeler, page, server } = await avecDevis();
+    const attendu = { devis: { numero: 'D-2027-001', statut: 'en_attente' }, devisAJour: true };
+    expect((await appeler('GET')).corps.pages).toMatchObject([attendu]);
+    expect(await page()).toMatchObject({ ...attendu, anciensDevis: [], regleeParLeClient: true });
+    expect(await page()).not.toHaveProperty('hypotheses');
+    await server.close();
+  });
+
+  it('🔴 un prix enregistré : le devis suit dans la même réponse, avec ce que le client avait réglé', async () => {
+    const { enregistrer, pennylane, devis, server } = await avecDevis();
+    const avant = pennylane.montant(devis);
+    const r = await enregistrer(400);
+    expect(r).toMatchObject({ statut: 200, corps: { devis: 'ok', page: { devisAJour: true } } });
+    // Trois mois de licence, 150 € de plus par mois ; les dix utilisateurs du client sont toujours là.
+    expect(pennylane.montant(devis) - avant).toBeCloseTo(450);
+    expect(r.corps.page.devis.montantMicroEur).toBe(pennylane.montant(devis) * 1e6);
+    await server.close();
+  });
+
+  it('🔴 la comptabilité en panne : la page est enregistrée quand même, la réponse le dit, et « Réessayer » le remet d’aplomb', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { id, appeler, enregistrer, page, pennylane, server } = await avecDevis();
+    pennylane.panne = { geste: 'PUT /quotes/:id', statut: 500 };
+    expect(await enregistrer(400)).toMatchObject({ statut: 200, corps: { devis: 'panne', page: { devisAJour: false } } });
+    expect((await page()).reglages.licence.prixMensuelMicroEur).toBe(400_000_000);
+    pennylane.panne = null;
+    expect(await appeler('POST', `/${id}/devis`)).toMatchObject({ statut: 200, corps: { devis: 'ok', page: { devisAJour: true } } });
+    await server.close();
+  });
+
+  it('🔴 un devis accepté se voit AVANT d’enregistrer, et ne bouge pas après', async () => {
+    const { enregistrer, page, devis, server } = await avecDevis();
+    devis.statut = 'accepted';
+    expect((await page()).devis.statut).toBe('accepte');
+    expect(await enregistrer(400)).toMatchObject({ statut: 200, corps: { devis: 'ferme', page: { devisAJour: true, devis: { statut: 'accepte' } } } });
+    expect(devis.versions).toBe(1);
+    await server.close();
+  });
+
+  it('modifiée pendant l’archive, la page fait suivre son devis en revenant en ligne', async () => {
+    const { id, appeler, enregistrer, page, devis, server } = await avecDevis();
+    await appeler('POST', `/${id}/archive`);
+    expect((await enregistrer(400)).corps.page.devisAJour).toBe(false);
+    expect(devis.versions).toBe(1);
+    const r = await appeler('POST', `/${id}/mise-en-ligne`, { version: (await page()).version });
+    expect(r.corps).toMatchObject({ devis: 'ok', page: { devisAJour: true } });
+    expect(devis.versions).toBe(2);
+    await server.close();
+  });
+
+  it('réessayer sur une page inconnue : 404', async () => {
+    const { appeler, server } = monter();
+    for (const id of ['x', randomUUID()]) expect((await appeler('POST', `/${id}/devis`)).statut).toBe(404);
+    await server.close();
+  });
+});
+
+describe('les traces et les en-têtes', () => {
+  it('lire un mot de passe, le changer, archiver : chacun laisse une ligne signée', async () => {
+    const { appeler, enLigne, server } = monter();
+    const { id } = await enLigne();
+    const lignes = vi.spyOn(console, 'warn').mockClear();
+    await appeler('GET', `/${id}/mot-de-passe`);
+    await appeler('POST', `/${id}/mot-de-passe`);
+    await appeler('POST', `/${id}/archive`);
+    const journal = lignes.mock.calls.map(([l]) => JSON.parse(String(l)) as { geste: string; par: string; id: string });
+    expect(journal.map(({ geste, par, id: page }) => [geste, par, page])).toEqual(['mot_de_passe_lu', 'mot_de_passe_change', 'archivee'].map((geste) => [geste, ADRESSE_OPS, id]));
+    await server.close();
+  });
+
+  it('ni la liste ni une mise en ligne ne restent dans un cache', async () => {
+    const { appeler, brouillon, server } = monter();
+    const p = await brouillon();
+    expect((await appeler('GET')).entetes['cache-control']).toBe('no-store');
+    expect((await appeler('POST', `/${p.id}/mise-en-ligne`, { version: p.version })).entetes['cache-control']).toBe('no-store');
     await server.close();
   });
 });

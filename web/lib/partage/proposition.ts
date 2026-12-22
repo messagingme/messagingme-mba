@@ -111,11 +111,16 @@ export const BORNES = {
   prixMessage: { min: 0, max: 10, decimales: 6 },
 } as const satisfies Record<string, Borne>;
 
+/** Ce qu'une carte de la mise en place peut porter, points vides exclus. */
+export const CARTE = { points: 12, caracteres: 600 } as const;
+
 const estObjet = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const objet = (x: unknown): Record<string, unknown> => (estObjet(x) ? x : {});
 /** Un mois écrit `AAAA-MM`. */
 export const estMois = (x: unknown): x is string => typeof x === 'string' && /^20\d\d-(0[1-9]|1[0-2])$/.test(x);
 const arrondir = (n: number, decimales: number) => Math.round(n * 10 ** decimales) / 10 ** decimales;
+/** Au centime. En centièmes entiers avant de multiplier : 8,45 × 750,50 € tomberait sinon juste sous son demi-centime. */
+const montant = (quantite: number, prixMicroEur: number) => Math.round(Math.round(quantite * 100) * prixMicroEur / 1_000_000) * 10_000;
 
 /** La valeur reçue si c'est un nombre, sinon celle de départ ; arrondie puis ramenée dans ses bornes. */
 function borner(recue: unknown, depart: Nombre, { min, max, decimales }: Borne): number {
@@ -246,9 +251,7 @@ export function calculer(reglages: ReglagesPage, touche: unknown): ResultatPage 
   const lignes: LigneProposition[] = [];
   const ajouter = (partie: PartieProposition, poste: LigneProposition['poste'], quantite: number, prix: Nombre, optionId?: string) => {
     const prixUnitaireMicroEur = prix ?? 0;
-    // En centièmes entiers avant de multiplier : 8,45 × 750,50 € tomberait sinon juste sous son demi-centime.
-    lignes.push({ partie, poste, ...(optionId ? { optionId } : {}), quantite, prixUnitaireMicroEur,
-      montantMicroEur: Math.round(Math.round(quantite * 100) * prixUnitaireMicroEur / 1_000_000) * 10_000 });
+    lignes.push({ partie, poste, ...(optionId ? { optionId } : {}), quantite, prixUnitaireMicroEur, montantMicroEur: montant(quantite, prixUnitaireMicroEur) });
   };
 
   // La mise en place : des jours par semaine, sur les semaines de ses mois (52 semaines par an, donc 13 pour 3 mois).
@@ -282,7 +285,8 @@ export function calculer(reglages: ReglagesPage, touche: unknown): ResultatPage 
     licence: l.prixMensuelMicroEur ?? 0,
     utilisateurs: utilisateursEnPlus * (l.prixUtilisateurMicroEur ?? 0),
     conversations: tranches * (l.prixTrancheMicroEur ?? 0),
-    csm: Math.round(heuresCsmEnPlus * (l.prixHeureCsmMicroEur ?? 0)),
+    // Au centime dès le prix du mois : « par mois × mois » doit faire le montant, sur la page comme sur le devis.
+    csm: montant(heuresCsmEnPlus, l.prixHeureCsmMicroEur ?? 0),
   };
   ajouter('licence', 'licence', exploitation, parMois.licence);
   if (utilisateursEnPlus > 0) ajouter('licence', 'utilisateurs', exploitation, parMois.utilisateurs);
@@ -400,7 +404,25 @@ export const casNeuf = (id: string): CasUsage => ({
 export const volumeAffiche = (parAn: number, periode: CasUsage['periode']): number => (periode === 'mois' ? arrondir(parAn / 12, 2) : parAn);
 export const volumeParAn = (affiche: number, periode: CasUsage['periode']): number => Math.round(periode === 'mois' ? affiche * 12 : affiche);
 
-/** Les textes que la page du client et le devis disent pareil, en français. */
+/* Ce que la page du client et le devis disent pareil, en français. */
+
+export const nombre = (n: number, decimales = 0): string => n.toLocaleString('fr-FR', { maximumFractionDigits: decimales });
+/** « 1,5 heure », « 2 heures ». */
+export const accorder = (n: number, mot: string): string => `${nombre(n, 2)} ${mot}${n >= 2 ? 's' : ''}`;
+
+/** Ce que la licence de base comprend, vide si elle ne comprend rien. */
+export function ecrireInclus({ utilisateursInclus, heuresCsmIncluses, conversationsIncluses }: ReglagesPage['licence']): string {
+  return [
+    ...(utilisateursInclus ? [accorder(utilisateursInclus, 'utilisateur')] : []),
+    ...(heuresCsmIncluses ? [`${accorder(heuresCsmIncluses, 'heure')} de CSM`] : []),
+    ...(conversationsIncluses ? [`jusqu’à ${nombre(conversationsIncluses)} conversations initiées`] : []),
+  ].join(', ').replace(/, ([^,]*)$/, ' et $1');
+}
+
+/** « d’une heure », « de 1 h 30 » : la durée d'une session de formation. */
+export const ecrireDureeSession = (heures: number): string => (heures === 1 ? 'd’une heure'
+  : `de ${nombre(Math.floor(heures))} h${heures % 1 ? ` ${String(Math.round((heures % 1) * 60)).padStart(2, '0')}` : ''}`);
+
 const date = (mois: string, format: Intl.DateTimeFormatOptions) =>
   // Au milieu du mois : aucun fuseau ne le fait basculer.
   new Date(`${mois}-15T12:00:00Z`).toLocaleDateString('fr-FR', { ...format, timeZone: 'UTC' });

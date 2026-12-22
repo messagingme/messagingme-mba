@@ -1,4 +1,4 @@
-import type { Borne, ReglagesPage } from './partage/proposition';
+import { CARTE, type Borne, type Carte, type ReglagesPage } from './partage/proposition';
 
 /**
  * CE QU'ON TAPE DANS « PAGES DEVIS » (`/ops`), LU SANS JAMAIS DEVINER. Un champ garde le TEXTE tapé ; ce module en tire
@@ -28,12 +28,19 @@ export function illisible(x: unknown): boolean {
 }
 
 /** Une carte se tape une ligne par point : ses lignes vides et ses espaces de trop ne partent pas. */
+const pointsDe = (c: Carte): string[] => c.points.map((p) => p.trim()).filter((p) => p !== '');
+
+/** L'API refuserait la page entière, sans dire quelle carte. */
+export const carteTropLongue = (c: Carte): boolean => {
+  const points = pointsDe(c);
+  return points.length > CARTE.points || points.some((p) => p.length > CARTE.caracteres);
+};
+
+/** La mise en place se ramène ici et non à la saisie : une durée choisie trop courte par erreur, puis rétablie, la retrouve. */
 export const aEnvoyer = (r: ReglagesPage): ReglagesPage => ({
   ...r,
-  miseEnPlace: {
-    ...r.miseEnPlace,
-    cartes: r.miseEnPlace.cartes.map((c) => ({ titre: c.titre.trim(), points: c.points.map((p) => p.trim()).filter((p) => p !== '') })),
-  },
+  calendrier: { ...r.calendrier, miseEnPlace: Math.min(r.calendrier.miseEnPlace, r.calendrier.dureeTotale - 1) },
+  miseEnPlace: { ...r.miseEnPlace, cartes: r.miseEnPlace.cartes.map((c) => ({ titre: c.titre.trim(), points: pointsDe(c) })) },
 });
 
 /** 🔴 Au hasard, et non « cas2 » : un identifiant déjà servi rendrait au nouveau cas ce que le client avait réglé sur l'ancien. */

@@ -96,6 +96,8 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'POST /vitrine/livre-blanc': adressePublique('le formulaire du livre blanc de la vitrine, rempli par un visiteur'),
   'POST /propositions/:nom/ouvrir': adressePublique('une page de proposition, ouverte par un prospect avec son mot de passe'),
   'GET /propositions/:nom': adressePublique('une page de proposition, relue avec le jeton qu’elle a donné'),
+  'POST /propositions/:nom/devis': adressePublique('le devis d’une page de proposition, généré avec le code de l’équipe'),
+  'GET /propositions/:nom/devis.pdf': adressePublique('le devis d’une page de proposition, téléchargé avec le jeton qu’elle a donné'),
   'POST /csp-rapports': tiers('les rapports de sécurité (CSP) que les navigateurs envoient d’eux-mêmes'),
   'GET /openapi.json': raison('api')('le contrat de l’API publique, un document public'),
 
@@ -247,6 +249,7 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'POST /ops/propositions/:id/archive': OPS,
   'GET /ops/propositions/:id/mot-de-passe': OPS,
   'POST /ops/propositions/:id/mot-de-passe': OPS,
+  'POST /ops/propositions/:id/devis': OPS,
   'GET /ops/espaces/:tenantId/suppression': OPS,
   'DELETE /ops/espaces/:tenantId': OPS,
   // Les agences et leurs espaces marchands (0367).

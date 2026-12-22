@@ -207,6 +207,13 @@ export const schema = z.object({
     { message: 'OPS_EMAILS : des adresses séparées par des virgules' },
   ),
   /**
+   * Les devis des pages de proposition (`src/propositions/generation.ts`) : le jeton de notre comptabilité, et le code que
+   * l'équipe tape sur la page d'un client pour en générer un. Il faut les deux : sinon la page répond « pas encore configurés »,
+   * et le reste marche. 🔴 Le jeton lit et écrit tous nos devis et nos clients : jamais dans un journal, jamais côté navigateur.
+   */
+  PENNYLANE_TOKEN: z.string().default(''),
+  PROPOSITIONS_CODE_EQUIPE: z.string().default(''),
+  /**
    * Les espaces d'essai dont les anciennes conversations WhatsApp sont demandées à Meta à la connexion d'un numéro en
    * coexistence (`src/historique-whatsapp/`, lot 1) : leurs identifiants, séparés par des virgules. Vide : aucun. Lue par
    * l'API seule. 🔴 Une valeur illisible est refusée au chargement : l'import ne se demande qu'une fois par connexion.

@@ -81,6 +81,7 @@ import type { LivreBlancVitrineDeps } from '../src/http/livre-blanc-vitrine';
 import type { CspRapportsDeps } from '../src/http/csp-rapports';
 import type { OpenapiRouteDeps } from '../src/http/openapi';
 import type { PropositionsPubliquesDeps } from '../src/http/propositions';
+import { DevisDesPages } from '../src/propositions/generation';
 import { Propositions } from '../src/propositions/service';
 import { decryptSecret, encryptSecret } from '../src/crypto/secretbox';
 import { contratOpenapi } from '../src/api/openapi';
@@ -422,10 +423,12 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   propositionsPubliques: {
     propositions: new Propositions({
       store: inconnu('propositionsPubliques'),
+      devis: new DevisDesPages({ store: inconnu('propositionsPubliques'), verrous: inconnu('propositionsPubliques'), comptabilite: null }),
       chiffrer: (clair) => encryptSecret(clair, SECRET_SERVICE),
       dechiffrer: (chiffre) => decryptSecret(chiffre, SECRET_SERVICE),
     }),
     secret: SECRET,
+    alerter: () => {},
   } satisfies PropositionsPubliquesDeps,
   // Le lien de désinscription (lot 7) : la vérification du jeton est la dépendance que la sonde 11 atteint ; elle ne
   // reconnaît aucun code, donc rien ne se désinscrit.

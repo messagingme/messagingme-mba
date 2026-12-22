@@ -15,10 +15,12 @@ export const BORNES = {
     prix: { min: 0, max: 100000, decimales: 2 },
     prixMessage: { min: 0, max: 10, decimales: 6 },
 };
+export const CARTE = { points: 12, caracteres: 600 };
 const estObjet = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
 const objet = (x) => (estObjet(x) ? x : {});
 export const estMois = (x) => typeof x === 'string' && /^20\d\d-(0[1-9]|1[0-2])$/.test(x);
 const arrondir = (n, decimales) => Math.round(n * 10 ** decimales) / 10 ** decimales;
+const montant = (quantite, prixMicroEur) => Math.round(Math.round(quantite * 100) * prixMicroEur / 1000000) * 10000;
 function borner(recue, depart, { min, max, decimales }) {
     const n = typeof recue === 'number' && Number.isFinite(recue) ? recue : depart ?? 0;
     return Math.max(min, Math.min(max, arrondir(n, decimales)));
@@ -78,8 +80,7 @@ export function calculer(reglages, touche) {
     const lignes = [];
     const ajouter = (partie, poste, quantite, prix, optionId) => {
         const prixUnitaireMicroEur = prix ?? 0;
-        lignes.push({ partie, poste, ...(optionId ? { optionId } : {}), quantite, prixUnitaireMicroEur,
-            montantMicroEur: Math.round(Math.round(quantite * 100) * prixUnitaireMicroEur / 1000000) * 10000 });
+        lignes.push({ partie, poste, ...(optionId ? { optionId } : {}), quantite, prixUnitaireMicroEur, montantMicroEur: montant(quantite, prixUnitaireMicroEur) });
     };
     const semaines = Math.round(h.miseEnPlace * 52 / 12);
     const jours = (parSemaine) => arrondir(parSemaine * semaines, 2);
@@ -110,7 +111,7 @@ export function calculer(reglages, touche) {
         licence: l.prixMensuelMicroEur ?? 0,
         utilisateurs: utilisateursEnPlus * (l.prixUtilisateurMicroEur ?? 0),
         conversations: tranches * (l.prixTrancheMicroEur ?? 0),
-        csm: Math.round(heuresCsmEnPlus * (l.prixHeureCsmMicroEur ?? 0)),
+        csm: montant(heuresCsmEnPlus, l.prixHeureCsmMicroEur ?? 0),
     };
     ajouter('licence', 'licence', exploitation, parMois.licence);
     if (utilisateursEnPlus > 0)
@@ -215,6 +216,17 @@ export const casNeuf = (id) => ({
 });
 export const volumeAffiche = (parAn, periode) => (periode === 'mois' ? arrondir(parAn / 12, 2) : parAn);
 export const volumeParAn = (affiche, periode) => Math.round(periode === 'mois' ? affiche * 12 : affiche);
+export const nombre = (n, decimales = 0) => n.toLocaleString('fr-FR', { maximumFractionDigits: decimales });
+export const accorder = (n, mot) => `${nombre(n, 2)} ${mot}${n >= 2 ? 's' : ''}`;
+export function ecrireInclus({ utilisateursInclus, heuresCsmIncluses, conversationsIncluses }) {
+    return [
+        ...(utilisateursInclus ? [accorder(utilisateursInclus, 'utilisateur')] : []),
+        ...(heuresCsmIncluses ? [`${accorder(heuresCsmIncluses, 'heure')} de CSM`] : []),
+        ...(conversationsIncluses ? [`jusqu’à ${nombre(conversationsIncluses)} conversations initiées`] : []),
+    ].join(', ').replace(/, ([^,]*)$/, ' et $1');
+}
+export const ecrireDureeSession = (heures) => (heures === 1 ? 'd’une heure'
+    : `de ${nombre(Math.floor(heures))} h${heures % 1 ? ` ${String(Math.round((heures % 1) * 60)).padStart(2, '0')}` : ''}`);
 const date = (mois, format) => new Date(`${mois}-15T12:00:00Z`).toLocaleDateString('fr-FR', { ...format, timeZone: 'UTC' });
 export const ecrireMois = (mois) => date(mois, { month: 'long', year: 'numeric' });
 export function ecrirePeriode({ debut, fin }) {

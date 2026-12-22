@@ -18,12 +18,16 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+/* L'en-tête collé en haut, et sous 1080 px la barre du total en bas : le clavier ne s'arrête jamais dessous. */
 html{scroll-padding-top:110px}
 html,body{margin:0}
 body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--fond);color:var(--encre);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid rgb(0 128 214 / .35);outline-offset:2px}
-.sans-script{padding:40px 24px;text-align:center}
+.sans-script,.attente{padding:40px 24px;text-align:center}
+/* Une API rapide n'affiche rien ; au-delà d'une seconde, la page dit qu'elle travaille. */
+.attente{color:var(--gris);opacity:0;animation:venir .2s 1s forwards}
+@keyframes venir{to{opacity:1}}
 
 /* La porte */
 .porte{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
@@ -47,7 +51,7 @@ button,input{font:inherit;color:inherit}
 .entete img{height:30px;width:auto;display:block;flex:none}
 .entete .doc{margin-left:auto;font-weight:700;font-size:15px;white-space:nowrap}
 .titre{max-width:1240px;margin:0 auto;padding:44px 28px 8px}
-.titre h1{font-size:40px;line-height:1.15;letter-spacing:-.02em;margin:0 0 10px;font-weight:800}
+.titre h1{font-size:40px;line-height:1.15;letter-spacing:-.02em;margin:0 0 10px;font-weight:800;outline:none}
 .titre p{color:var(--gris);font-size:18px;margin:0;max-width:720px}
 .grille{max-width:1240px;margin:0 auto;padding:28px 28px 80px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;align-items:start}
 .colonne{display:flex;flex-direction:column;gap:18px;min-width:0}
@@ -107,7 +111,7 @@ button,input{font:inherit;color:inherit}
 .compteur button:active:not(:disabled){transform:scale(.95)}
 .compteur button:disabled{color:#B8BED3;box-shadow:none;cursor:default}
 .compteur label{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:0 14px;min-width:170px;cursor:text}
-.compteur input{width:6.5ch;min-width:0;border:0;background:transparent;text-align:right;font-size:28px;font-weight:800;letter-spacing:-.01em;outline:none;padding:0}
+.compteur input{width:9ch;min-width:0;border:0;background:transparent;text-align:right;font-size:28px;font-weight:800;letter-spacing:-.01em;outline:none;padding:0}
 .compteur input:focus{color:var(--action)}
 /* Là où le navigateur le sait, le champ prend la largeur du nombre, qui se centre avec son unité. */
 @supports (field-sizing:content){.compteur input{field-sizing:content;width:auto;min-width:1.2ch}}
@@ -144,7 +148,7 @@ button,input{font:inherit;color:inherit}
 .recap{position:sticky;top:110px;display:flex;flex-direction:column;gap:16px}
 .total{background:var(--nuit);color:#fff;border-radius:var(--rayon);padding:28px}
 .total h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:rgb(255 255 255 / .65);font-weight:700;margin:0}
-.total .v{font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:10px 0 4px}
+.total .v{font-size:clamp(30px,10vw,44px);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:10px 0 4px}
 .total .s{color:rgb(255 255 255 / .7);font-size:14px}
 .barre{display:flex;height:10px;border-radius:99px;overflow:hidden;background:rgb(255 255 255 / .12);margin:22px 0 18px}
 .barre i{display:block;height:100%;transition:width .3s}
@@ -155,17 +159,33 @@ button,input{font:inherit;color:inherit}
 .total li span{color:rgb(255 255 255 / .85)}
 .total li small{display:block;color:rgb(255 255 255 / .55);font-size:13px}
 .total li b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.devis{background:#fff;border:1px solid var(--ligne);border-radius:var(--rayon);padding:20px 22px}
+.devis .intertitre{margin:0 0 10px}
+.devis .dernier{font-size:14px;color:var(--gris);overflow-wrap:anywhere}
+.devis .dernier strong{display:block;color:var(--encre);font-size:17px}
+.devis button{width:100%;margin-top:12px;font-weight:700;font-size:15px;border-radius:12px;padding:12px;cursor:pointer;border:2px solid var(--action);background:#fff;color:var(--action)}
+.devis button.plein{background:var(--action);color:#fff}
+.devis button.gris{background:var(--fond);border-color:var(--fond);color:var(--gris)}
+.devis button.gris:hover{color:var(--encre)}
+.devis button:disabled{opacity:.55;cursor:wait}
+.devis input{width:100%;margin-top:12px;font-size:16px;padding:10px 12px;border:2px solid var(--ligne);border-radius:12px;letter-spacing:.05em;outline:none}
+.devis input:focus{border-color:var(--action)}
+.devis p{font-size:13px;margin:10px 0 0;color:var(--gris)}
+.devis p:empty{display:none}
+.devis p.erreur{color:var(--rouge);font-weight:600}
 .note{color:var(--gris);font-size:13px;margin:0}
 .flottant{display:none}
 
 @media (max-width:1080px){
+  html{scroll-padding-bottom:100px}
   .grille{grid-template-columns:minmax(0,1fr);padding-bottom:120px}
   .recap{position:static}
   .titre h1{font-size:30px}
   .flottant{display:flex;position:fixed;left:16px;right:16px;bottom:16px;z-index:5;align-items:center;justify-content:space-between;gap:16px;background:var(--nuit);color:#fff;border-radius:16px;padding:14px 20px;box-shadow:0 10px 30px rgb(1 6 48 / .35);text-decoration:none}
   .flottant span{font-size:14px;color:rgb(255 255 255 / .7)}
-  .flottant b{font-size:24px;font-weight:800;white-space:nowrap}
+  .flottant b{font-size:clamp(20px,6.4vw,24px);font-weight:800;white-space:nowrap}
 }
+@media (max-width:720px){.sous{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){
   .porte .carte{padding:32px 24px}
   .entete-in{padding:14px 18px;gap:14px;min-height:0}
@@ -174,18 +194,26 @@ button,input{font:inherit;color:inherit}
   .entete .doc{display:none}
   .titre,.grille{padding-left:16px;padding-right:16px}
   .projet{padding:6px 18px 20px}
-  .sous,.ligne,.cartes{grid-template-columns:minmax(0,1fr)}
+  .ligne,.cartes{grid-template-columns:minmax(0,1fr)}
   .pan summary{padding:18px;gap:12px;flex-wrap:wrap}
   .pan .montant{order:3;width:100%;padding-left:56px}
   .interieur{padding:0 18px 20px}
   .compteur label{min-width:0}
   .valeur{padding:0}
 }
+@media (max-width:360px){
+  .interieur{padding:0 12px 16px}
+  .cas{padding:14px 12px 6px}
+  .compteur button{width:44px;height:44px}
+  .cas .compteur label{padding:0 4px}
+}
 </style>
 <script type="module" src="/devis/page.js"></script>
 </head>
 <body>
 <noscript><p class="sans-script">Cette page a besoin de JavaScript pour s'ouvrir.</p></noscript>
+
+<p class="attente" id="attente" role="status" hidden>La proposition se charge…</p>
 
 <form class="porte" id="porte" autocomplete="off" hidden>
   <div class="carte">
@@ -210,7 +238,7 @@ button,input{font:inherit;color:inherit}
 </header>
 
 <section class="titre">
-  <h1>Construisez votre proposition WhatsApp</h1>
+  <h1 id="titre" tabindex="-1">Construisez votre proposition WhatsApp</h1>
   <p>Le calendrier du projet d'abord, puis trois parties : la mise en place, la licence et les messages. Nous avons posé des hypothèses de départ ; ajustez-les avec les boutons ou en tapant un chiffre, le total se recalcule en direct.</p>
 </section>
 
@@ -327,10 +355,10 @@ button,input{font:inherit;color:inherit}
   </div>
 
   <a class="flottant" href="#recap"><span>Total de la proposition</span><b id="total-flottant"></b></a>
-  <aside class="recap" id="recap" aria-live="polite">
+  <aside class="recap" id="recap">
     <div class="total">
       <h2>Total de la proposition</h2>
-      <div class="v" id="total"></div>
+      <div class="v" id="total" aria-live="polite"></div>
       <div class="s" id="total-sous"></div>
       <div class="barre"><i class="fond-setup" id="barre-setup"></i><i class="fond-licence" id="barre-licence"></i><i class="fond-messages" id="barre-messages"></i></div>
       <ul>
@@ -338,6 +366,17 @@ button,input{font:inherit;color:inherit}
         <li><i class="fond-licence"></i><span>Licence Messaging Me<small id="recap-licence-sous"></small></span><b id="recap-licence"></b></li>
         <li><i class="fond-messages"></i><span>Messages WhatsApp (provision)<small id="recap-messages-sous"></small></span><b id="recap-messages"></b></li>
       </ul>
+    </div>
+    <div class="devis">
+      <h2 class="intertitre">Le devis</h2>
+      <div class="dernier" id="devis-dernier"></div>
+      <p id="devis-etat"></p>
+      <button type="button" class="plein" id="devis-pdf" hidden>Télécharger le PDF</button>
+      <form id="devis-form" autocomplete="off">
+        <input id="devis-code" type="password" aria-label="Code Messaging Me" placeholder="Code Messaging Me" autocapitalize="none" spellcheck="false" maxlength="200" hidden>
+        <button type="submit" id="devis-generer">Générer un nouveau devis</button>
+      </form>
+      <p id="devis-msg"></p>
     </div>
     <p class="note">Les messages WhatsApp sont une provision sur la base des hypothèses retenues, facturés au réel au tarif de Meta en vigueur. Montants hors taxes.</p>
     <p class="note" id="conditions"></p>

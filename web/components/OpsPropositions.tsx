@@ -9,12 +9,12 @@ import { Squelette } from '@/components/Squelette';
 import { ChampTexte, useGeste } from '@/components/proposition/commun';
 import { EditeurPage } from '@/components/proposition/EditeurPage';
 import { FenetreAcces } from '@/components/proposition/FenetreAcces';
-import { Statut } from '@/components/proposition/Statut';
+import { Statut, useNomDuDevis } from '@/components/proposition/Statut';
 import { creerProposition, lireProposition, listerPropositions, type EtatProposition, type PageProposition } from '@/lib/api/propositions';
 import { formatDate } from '@/lib/day';
 import { ApiError } from '@/lib/http';
 import { useLocale, useT } from '@/lib/i18n';
-import { adresseProposee, adresseValide } from '@/lib/partage/proposition';
+import { adresseProposee, adresseValide, ecrireEuros } from '@/lib/partage/proposition';
 import { cadreCls, inputCls } from '@/lib/ui';
 
 /**
@@ -41,7 +41,7 @@ export function OpsPropositions({ jeton, onPerdue, onSaisie }: { jeton: string; 
         if (e instanceof ApiError && e.status === 401) { onPerdue(); return; }
         setErreur(e instanceof ApiError && e.status === 404
           ? t('Les pages devis ne sont pas encore disponibles sur cette version de l’API.', 'Quote pages are not available on this API version yet.')
-          : `${t('Pages illisibles', 'Pages unreadable')}${e instanceof Error && e.message ? ` : ${e.message}` : ''}`);
+          : t('Les pages devis ne se lisent pas pour l’instant.', 'Quote pages cannot be read right now.'));
       });
     return () => { vivant = false; };
   }, [jeton, onPerdue, t]);
@@ -60,7 +60,16 @@ export function OpsPropositions({ jeton, onPerdue, onSaisie }: { jeton: string; 
       />
     );
   }
-  if (erreur) return <MbaNotice kind="error" testid="propositions-erreur">{erreur}</MbaNotice>;
+  if (erreur) {
+    return (
+      <div className="space-y-3">
+        <MbaNotice kind="error" testid="propositions-erreur">{erreur}</MbaNotice>
+        <Bouton type="button" variante="secondaire" taille="petite" data-testid="propositions-reessayer" onClick={() => { setErreur(null); relire(); }}>
+          {t('Réessayer', 'Try again')}
+        </Bouton>
+      </div>
+    );
+  }
   if (!pages) return <Squelette forme="carte" />;
 
   const actives = pages.filter((p) => p.statut !== 'archivee');
@@ -109,6 +118,8 @@ export function OpsPropositions({ jeton, onPerdue, onSaisie }: { jeton: string; 
 function Ligne({ page, enCours, onOuvrir, onAcces }: { page: EtatProposition; enCours: boolean; onOuvrir: () => void; onAcces: () => void }) {
   const t = useT();
   const { locale } = useLocale();
+  const nomDuDevis = useNomDuDevis();
+  const { devis } = page;
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3" data-testid={`propositions-ligne-${page.nom}`}>
       <div className="min-w-0 flex-1 basis-56">
@@ -119,6 +130,18 @@ function Ligne({ page, enCours, onOuvrir, onAcces }: { page: EtatProposition; en
         <p className="mt-0.5 break-words text-xs text-ink-500">
           /devis/{page.nom} · {t(`modifiée le ${formatDate(page.modifieLe, locale)} par ${page.modifiePar}`, `edited on ${formatDate(page.modifieLe, locale)} by ${page.modifiePar}`)}
         </p>
+      </div>
+      <div className="w-48 text-xs text-ink-700" data-testid="propositions-devis">
+        {devis ? (
+          <>
+            <p className="break-words font-medium text-ink-900">{devis.numero}</p>
+            <p className="mt-0.5 tabular-nums">
+              {ecrireEuros(devis.montantMicroEur)} {t('HT', 'before tax')}
+              {devis.statut !== 'en_attente' && ` · ${nomDuDevis(devis.statut)}`}
+              {!page.devisAJour && <span className="text-danger-700"> · {t('pas à jour', 'out of date')}</span>}
+            </p>
+          </>
+        ) : <p className="text-ink-500">{t('Pas de devis', 'No quote')}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {page.statut === 'en_ligne' && (
@@ -152,8 +175,9 @@ function NouvellePage({ jeton, pages, onPerdue, onFermer, onCreee }: {
     if (r) onCreee(r.page);
   };
 
+  // Pendant l'envoi, la fenêtre reste : fermée, sa réponse viendrait remplacer la page qu'on aurait ouverte entre-temps.
   return (
-    <Modale titre={t('Nouvelle page devis', 'New quote page')} testId="proposition-nouvelle" onClose={onFermer}>
+    <Modale titre={t('Nouvelle page devis', 'New quote page')} testId="proposition-nouvelle" onClose={() => { if (!enCours) onFermer(); }}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void creer(); }}>
         <label className="block text-xs font-medium text-ink-700">
           {t('Partir de', 'Start from')}
@@ -178,7 +202,7 @@ function NouvellePage({ jeton, pages, onPerdue, onFermer, onCreee }: {
         />
         {refus && <MbaNotice kind="error" testid="proposition-nouvelle-refus">{refus.texte}</MbaNotice>}
         <div className="flex justify-end gap-2">
-          <Bouton type="button" variante="secondaire" onClick={onFermer}>{t('Annuler', 'Cancel')}</Bouton>
+          <Bouton type="button" variante="secondaire" disabled={enCours} onClick={onFermer}>{t('Annuler', 'Cancel')}</Bouton>
           <Bouton type="submit" enCours={enCours} disabled={enCours || entreprise.trim() === '' || !adresseValide(nom)} data-testid="proposition-nouvelle-creer">
             {t('Créer la page', 'Create the page')}
           </Bouton>

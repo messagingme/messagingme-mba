@@ -1,11 +1,16 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { AuthRouteDeps } from '../src/auth/routes';
 import { decryptSecret, encryptSecret } from '../src/crypto/secretbox';
+import { DevisDesPages, type DevisDesPagesDeps } from '../src/propositions/generation';
+import { Pennylane } from '../src/propositions/pennylane';
 import { Propositions } from '../src/propositions/service';
 import type { MagasinPropositions, PageProposition } from '../src/propositions/store.pg';
+import type { PropositionsPubliquesDeps } from '../src/http/propositions';
 import { buildServer, type ServerDeps } from '../src/server';
 import type { ReglagesPage } from '../web/lib/partage/proposition';
 import { FakeQueue } from './fake-queue';
+import { FauxPennylane, JETON } from './pennylane-faux';
+import { verrousEnMemoire } from './verrous';
 
 const EUR = 1_000_000;
 
@@ -55,7 +60,7 @@ export class PropositionsEnMemoire implements MagasinPropositions {
   }
 
   async lister() {
-    return [...this.pages.values()].map(({ reglages: _r, hypotheses: _h, motDePasseChiffre: _m, ...p }) => structuredClone(p));
+    return [...this.pages.values()].map(({ reglages: _r, hypotheses: _h, motDePasseChiffre: _m, anciensDevis: _a, ...p }) => structuredClone(p));
   }
 
   async lire(id: string) {
@@ -72,7 +77,7 @@ export class PropositionsEnMemoire implements MagasinPropositions {
     if (this.prise(p.nom)) return 'adresse_prise' as const;
     const le = new Date('2027-01-15T09:00:00Z');
     return this.ecrire({
-      ...p, id: randomUUID(), statut: 'brouillon', version: 1, hypotheses: null, motDePasseChiffre: null,
+      ...p, id: randomUUID(), statut: 'brouillon', version: 1, hypotheses: null, motDePasseChiffre: null, devis: null, devisAJour: true, anciensDevis: [],
       creePar: par, creeLe: le, modifiePar: par, modifieLe: le,
     });
   }
@@ -81,7 +86,7 @@ export class PropositionsEnMemoire implements MagasinPropositions {
     const p = this.pages.get(id);
     if (!p || p.version !== version) return 'depassee' as const;
     if (this.prise(champs.nom, id)) return 'adresse_prise' as const;
-    return this.ecrire({ ...p, ...champs, version: version + 1, modifiePar: par });
+    return this.ecrire({ ...p, ...champs, version: version + 1, modifiePar: par, devisAJour: p.devis === null });
   }
 
   async mettreEnLigne(id: string, version: number, motDePasseChiffre: string, par: string) {
@@ -101,21 +106,41 @@ export class PropositionsEnMemoire implements MagasinPropositions {
     this.ecrire({ ...p, motDePasseChiffre, modifiePar: par });
     return true;
   }
+
+  async devisEnEcriture(id: string) {
+    const p = this.pages.get(id);
+    if (p) this.ecrire({ ...p, devisAJour: false });
+  }
+
+  async rangerDevis(id: string, e: Parameters<MagasinPropositions['rangerDevis']>[1]) {
+    const p = this.pages.get(id);
+    if (!p) return;
+    this.ecrire({
+      ...p, devis: e.devis, anciensDevis: e.anciensDevis, hypotheses: e.hypotheses ?? p.hypotheses, devisAJour: p.version === e.version || e.devis === null,
+    });
+  }
 }
 
-/** Le vrai serveur avec les pages de proposition, le vrai chiffrement, et l'horloge au 15 janvier 2027. */
-export function monterPropositions(auth: AuthRouteDeps, autres: Partial<ServerDeps> = {}) {
+export const CODE_EQUIPE = 'Code-Invente';
+
+/** Le vrai serveur avec les pages de proposition, le vrai chiffrement, une comptabilité en mémoire, et l'horloge au 15 janvier 2027. */
+export function monterPropositions(auth: AuthRouteDeps, autres: Partial<ServerDeps> = {}, devis: Partial<DevisDesPagesDeps> = {}) {
   const store = new PropositionsEnMemoire();
   const cle = randomBytes(32).toString('hex');
   const compte = { dechiffrements: 0 };
+  const pennylane = new FauxPennylane();
   const propositions = new Propositions({
     store,
+    devis: new DevisDesPages({
+      store, verrous: verrousEnMemoire(), comptabilite: { api: new Pennylane(JETON, pennylane.fetch), codeEquipe: CODE_EQUIPE },
+      annuaire: async (siren) => ({ siren, nom: 'EXEMPLE SA', adresse: '1 rue du Test', codePostal: '75001', ville: 'PARIS' }),
+      maintenant: () => new Date('2027-01-15T09:00:00Z'), attendre: async () => undefined, ...devis,
+    }),
     chiffrer: (clair) => encryptSecret(clair, cle),
     dechiffrer: (chiffre) => { compte.dechiffrements += 1; return decryptSecret(chiffre, cle); },
     maintenant: () => new Date('2027-01-15T09:00:00Z'),
   });
-  const server = buildServer({
-    queue: new FakeQueue(), auth, opsPropositions: propositions, propositionsPubliques: { propositions, secret: auth.secret }, ...autres,
-  });
-  return { server, store, propositions, compte };
+  const publiques: PropositionsPubliquesDeps = { propositions, secret: auth.secret, alerter: () => undefined };
+  const server = buildServer({ queue: new FakeQueue(), auth, opsPropositions: propositions, propositionsPubliques: publiques, ...autres });
+  return { server, store, propositions, compte, pennylane, publiques };
 }
