@@ -273,6 +273,13 @@ lire `select count(*) from shopify_messages where texte is not null` ; s'il y en
 (`update shopify_messages set actif = false where texte is not null`, puis le dire aux espaces concernés). La file
 `application_premiers_messages` n'a pas besoin d'être vidée : une image ancienne ne la lit pas, ses lignes attendent.
 
+## ⚠️ Retour arrière d'une image d'avant l'essai au numéro (`dbc202f22`, 2026-12-18, sans migration)
+
+Un essai sans carte qui attend la connexion du numéro a pour fin `'infinity'` ; une image d'avant la lit en nombre et
+lève sur chaque espace concerné (son offre en 500). Avant de la redéployer, dater ces essais (ils deviennent lancés) :
+`update tenants set essai_fin_le = essai_debut_le + case when essai_formule = 'solo' then interval '7 days' else
+interval '14 days' end where essai_fin_le = 'infinity'`.
+
 ## ⚠️ Retour arrière d'une image d'avant le Business (migration 0257, `b10f981c`, spec 2026-10-27-offre-business)
 
 Une image d'avant le sous-lot A ne connaît pas l'offre `business` : elle la lit comme la Free (`OFFRES`, `estOffre`),
