@@ -51,6 +51,9 @@ Les séances fermées restaient déjà en base 30 jours, sans rien pour les retr
   caractères, les plus récents d'abord), et la liste monte à 300 séances.
 - **Une séance rouverte attend un message** (Julien, le 22 : « non, il attend ») : fermée en plein travail, elle rejouait
   ses appels en attente dès la réouverture, des jours plus tard. Ils s'annulent, et le CSM dit qu'il attend.
+- **Déploiement** de ces deux changements `51017890269` (`4024964f9`, sans migration) le 22 au matin, API et workers sur
+  l'image, fiches d'aide rechargées. Relu en production par la requête livrée : 48 séances listées sur 48, les messages en
+  entier, 60 ms. Reste l'essai réel 402.
 
 ## 2026-12-21 : le PDF d'en-tête choisi dans le bloc « Envoi template »
 
