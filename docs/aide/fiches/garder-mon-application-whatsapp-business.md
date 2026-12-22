@@ -1,7 +1,7 @@
 ---
 description: Garder votre application WhatsApp Business et relier le même numéro à Messaging Me, écran par écran, avec le compte Meta Business créé en chemin s'il manque.
 source_section: Garder son application WhatsApp Business (2026-10-25)
-source_empreinte: 5bf78a
+source_empreinte: a0c65d
 publique: oui
 video: oui
 video_voie: claude
@@ -70,9 +70,9 @@ Les messages que vous y tapez restent gratuits ; ceux qui partent de Messaging M
 passent en lecture seule, et les messages éphémères, à vue unique et la localisation en direct sont désactivés dans les
 discussions individuelles. Ses appareils liés sont déliés : vous en reliez ensuite jusqu'à quatre, sauf WhatsApp pour
 Windows et pour Wear OS. Ouvrez-la au moins toutes les deux semaines : sans cela, Meta coupe la liaison et plus aucun message ne
-part par Messaging Me. Vous en êtes prévenu par e-mail, et l'Accueil le dit ; ouvrez alors l'application sur votre
+part par Messaging Me. Elle la coupe aussi si vous passez ce numéro dans l'application WhatsApp ordinaire. Vous en êtes prévenu par e-mail, et l'Accueil le dit ; ouvrez alors l'application sur votre
 téléphone, puis gardez-la de nouveau depuis la page « Connecter WhatsApp », comme la première fois : vos campagnes en pause
-reprennent.
+reprennent. Si Meta crée un nouveau compte à cette occasion, vérifiez vos modèles, puis relancez vos campagnes vous-même.
 
 Ce que vous tapez dans l'application apparaît aussi dans Messaging Me, dans la conversation du client. Dès que vous
 répondez depuis l'application, la conversation vous revient : un agent IA qui répondait à ce client se retire, comme

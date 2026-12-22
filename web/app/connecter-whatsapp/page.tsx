@@ -225,11 +225,14 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
               : t('Votre numéro WhatsApp est connecté', 'Your WhatsApp number is connected')}
           </div>
           <p className="mt-1 text-sm text-ink-500">{compte?.number ?? ''}</p>
+          {coupee && compte?.coexistenceCoupureCause && (
+            <p data-testid="cause-coupure" className="mt-2 text-sm text-ink-700">{t(compte.coexistenceCoupureCause.fr, compte.coexistenceCoupureCause.en)}</p>
+          )}
           {coupee && (
             <p className="mt-2 text-sm text-ink-700">
               {t(
-                'Aucun message WhatsApp ne part. Ouvrez l’application WhatsApp Business sur votre téléphone, puis gardez-la de nouveau ci-dessous, comme la première fois : les campagnes en pause reprennent dès que la liaison est refaite.',
-                'No WhatsApp message goes out. Open the WhatsApp Business app on your phone, then keep it again below, as the first time: paused campaigns resume as soon as the link is back.',
+                'Aucun message WhatsApp ne part. Ouvrez l’application WhatsApp Business sur votre téléphone, puis gardez-la de nouveau ci-dessous, comme la première fois : les campagnes en pause reprennent dès que la liaison est refaite, sauf si Meta crée un nouveau compte (vérifiez alors vos modèles, puis relancez vos campagnes).',
+                'No WhatsApp message goes out. Open the WhatsApp Business app on your phone, then keep it again below, as the first time: paused campaigns resume as soon as the link is back, unless Meta creates a new account (then check your templates and restart your campaigns).',
               )}
             </p>
           )}

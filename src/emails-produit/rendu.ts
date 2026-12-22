@@ -1,3 +1,4 @@
+import { causeDeCoupure } from '../meta/raison-coupure';
 import { escapeHtml } from '../crm/render';
 import { DEFAULT_TIMEZONE } from '../settings/store.pg';
 import { renderBrandedEmail } from '../support/email-templates';
@@ -87,6 +88,7 @@ function valeursEcrites(m: ModeleEmail, valeurs: Valeurs, langue: Langue): Map<s
     if (brute === '') ecrites.set(nom, brute);
     else if (v.forme === 'date') ecrites.set(nom, dateLisible(brute, langue, fuseau));
     else if (v.forme === 'date_heure') ecrites.set(nom, dateHeureLisible(brute, langue, fuseau));
+    else if (v.forme === 'cause_coupure') ecrites.set(nom, causeDeCoupure(brute)[langue]);
     else if (v.forme === 'euros') ecrites.set(nom, eurosLisibles(brute, langue));
     else ecrites.set(nom, brute);
   }

@@ -225,6 +225,11 @@ describe('watch_whatsapp_connection', () => {
     expect(sans.etat).toMatchObject({ connecte: false, coexistence: false, coexistence_coupee: true });
     expect(sans.suite).toMatch(/Meta a coupé la liaison/);
     expect(sans.suite).toMatch(/start_whatsapp_connection avec mode « coexistence »/);
+    // La raison de Meta, quand il l'a donnée : jamais « deux semaines sans l'ouvrir » pour un numéro passé dans l'autre application.
+    const PASSE: EtatConnexion = { ...COUPE, connecte: { ...COUPE.connecte!, raisonCoupure: 'BUSINESS_DOWNGRADE' } };
+    const passe = await outil('watch_whatsapp_connection').executer(monter(() => PASSE).deps, 't1', {}, PERSONNE) as Record<string, unknown>;
+    expect(passe.suite).toMatch(/l’application WhatsApp ordinaire/);
+    expect(passe.suite).not.toMatch(/deux semaines/);
     const enCoexistence = await outil('watch_whatsapp_connection').executer(monter(() => COUPE).deps, 't1', { mode: 'coexistence' }, PERSONNE) as Record<string, unknown>;
     expect(enCoexistence.suite).toMatch(/pas encore relié à l’API/);
   });

@@ -1,3 +1,4 @@
+import { causeDeCoupure } from '../meta/raison-coupure';
 import { AIDE_DEPANNAGE, AIDE_GARDER_APPLICATION, AIDE_NUMERO_FOURNI } from '../../web/lib/partage/aide-connexion';
 import { creditPaieMeta } from '../../web/lib/partage/credit-whatsapp';
 import { CODE_VERIFICATION_FOURNI, ETAPES_NUMERO_FOURNI, SI_SEUL_TEXT_MESSAGE } from '../../web/lib/partage/etapes-numero-fourni';
@@ -348,11 +349,12 @@ const COEXISTENCE_EN_COURS = 'Le numéro n’est pas encore relié à l’API, l
  * META A COUPÉ LA COEXISTENCE (`account_update`, `src/webhooks/coupures-coexistence.ts`) : le numéro reste relié chez nous,
  * délié, et rien ne part. Claude le dit, sans le mot « coexistence » face à la personne, et la refait avec elle.
  */
-const COEXISTENCE_COUPEE = 'Meta a coupé la liaison du numéro avec l’application WhatsApp Business (par exemple après '
-  + 'deux semaines sans l’ouvrir) : plus aucun message ne part par Messaging Me. Dis-le à la personne, sans le mot '
+const coexistenceCoupee = (raison: string | null | undefined): string => 'Meta a coupé la liaison du numéro avec l’application '
+  + `WhatsApp Business : plus aucun message ne part par Messaging Me. ${causeDeCoupure(raison).fr} Dis-le à la personne, sans le mot `
   + '« coexistence » : qu’elle ouvre l’application WhatsApp Business sur son téléphone, puis qu’elle la garde de nouveau. '
   + 'Appelle start_whatsapp_connection avec mode « coexistence » et donne-lui le lien : la fenêtre de Meta refait la '
-  + 'liaison, et les campagnes mises en pause reprennent.';
+  + 'liaison, et les campagnes mises en pause reprennent (sauf si Meta crée un nouveau compte : elle vérifie alors ses modèles, '
+  + 'puis relance elle-même ses campagnes).';
 
 /**
  * La filière application WhatsApp Business (2026-10-22) : pas de fenêtre de Meta, un QR code sur la page, scanné depuis
@@ -537,7 +539,7 @@ function suiteDe(e: EtatConnexion, filiere: FiliereNumero, mode?: string, paieme
   if (sansRetourEnSuspens(e)) return FENETRE_SANS_RETOUR;
   // Une coexistence coupée par Meta n'est pas un numéro connecté : en mode coexistence, on attend qu'elle soit refaite.
   if (mode === 'coexistence' && (e.connecte === null || e.application !== undefined || e.connecte.coupee === true)) return COEXISTENCE_EN_COURS;
-  if (e.connecte?.coupee === true) return COEXISTENCE_COUPEE;
+  if (e.connecte?.coupee === true) return coexistenceCoupee(e.connecte.raisonCoupure);
   const destination = filiere === 'api' ? destinationDe(e, mode) : undefined;
   const fourniApplication = destination === 'application' ? suiteFourniApplication(e) : null;
   if (fourniApplication) return fourniApplication;

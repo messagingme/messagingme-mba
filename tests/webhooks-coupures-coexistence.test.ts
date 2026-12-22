@@ -28,7 +28,7 @@ function banc(o: { comptes?: Record<string, string>; horsCoexistence?: boolean; 
       if (w === o.espaceLeve) throw new Error('base indisponible');
       return (o.comptes ?? { [COMPTE]: 't1' })[w] ?? null;
     },
-    couperCoexistence: async (t) => { vu.push(`couper:${t}`); return o.horsCoexistence ? null : MARQUEE; },
+    couperCoexistence: async (t, raison) => { vu.push(`couper:${t}:${raison ?? '-'}`); return o.horsCoexistence ? null : MARQUEE; },
     leverCoupure: async (t) => { vu.push(`lever:${t}`); return true; },
     prevenir: async (t, c, raison) => {
       if (o.prevenirLeve) throw new Error('e-mail en panne');
@@ -45,25 +45,25 @@ describe('la coupure d’une coexistence par Meta', () => {
   it('🔴 PARTNER_REMOVED : l’espace par waba_info.waba_id, le numéro coupé, les administrateurs prévenus avec la raison', async () => {
     const { deps, vu } = banc();
     await traiter(COUPURE, deps);
-    expect(vu).toEqual(['couper:t1', 'prevenir:t1:pn1:PRIMARY_INACTIVITY']);
+    expect(vu).toEqual(['couper:t1:PRIMARY_INACTIVITY', 'prevenir:t1:pn1:PRIMARY_INACTIVITY']);
   });
 
   it('ACCOUNT_OFFBOARDED sans waba_info : l’espace par entry.id', async () => {
     const { deps, vu } = banc({ comptes: { '102290129340398': 't2' } });
     await traiter(evenement({ event: 'ACCOUNT_OFFBOARDED' }, '102290129340398'), deps);
-    expect(vu).toEqual(['couper:t2', 'prevenir:t2:pn1:-']);
+    expect(vu).toEqual(['couper:t2:-', 'prevenir:t2:pn1:-']);
   });
 
   it('un waba_info inconnu de nous retombe sur entry.id', async () => {
     const { deps, vu } = banc({ comptes: { '2949482758682047': 't3' } });
     await traiter(COUPURE, deps);
-    expect(vu).toEqual(['couper:t3', 'prevenir:t3:pn1:PRIMARY_INACTIVITY']);
+    expect(vu).toEqual(['couper:t3:PRIMARY_INACTIVITY', 'prevenir:t3:pn1:PRIMARY_INACTIVITY']);
   });
 
   it('🔴 hors coexistence (un partenaire retiré d’un numéro relié autrement) : rien de prévenu', async () => {
     const { deps, vu } = banc({ horsCoexistence: true });
     await traiter(COUPURE, deps);
-    expect(vu).toEqual(['couper:t1']);
+    expect(vu).toEqual(['couper:t1:PRIMARY_INACTIVITY']);
   });
 
   it('ACCOUNT_RECONNECTED lève la coupure, sans rien couper ni prévenir', async () => {
@@ -101,7 +101,7 @@ describe('la coupure d’une coexistence par Meta', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { deps, vu } = banc({ prevenirLeve: true });
     await expect(traiter(COUPURE, deps)).resolves.toBeUndefined();
-    expect(vu).toEqual(['couper:t1']);
+    expect(vu).toEqual(['couper:t1:PRIMARY_INACTIVITY']);
   });
 
   it('un événement en échec n’emporte pas le suivant du même payload', async () => {
@@ -115,7 +115,7 @@ describe('la coupure d’une coexistence par Meta', () => {
       ],
     };
     await traiter(deux, deps);
-    expect(vu).toEqual(['couper:t1', 'prevenir:t1:pn1:PRIMARY_INACTIVITY']);
+    expect(vu).toEqual(['couper:t1:PRIMARY_INACTIVITY', 'prevenir:t1:pn1:PRIMARY_INACTIVITY']);
   });
 
   it('les autres champs (messages, statuts, échos) ne sont pas des événements du compte', () => {

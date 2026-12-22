@@ -85,6 +85,16 @@ Trois retours de Julien sur le mode Simple, le jour de sa mise en ligne (plan
 - **La relecture a trouvé un rouge** : le nom de profil WhatsApp partait dès que le prénom OU le nom de famille était
   coché, donc décocher le nom de famille le laissait passer. Il faut désormais les deux ; le test a été vu échouer sans.
 - **Ordre** : l'API avant la console, l'ancienne API refusant une liste là où elle attendait oui ou non.
+## 2026-12-22 : la vraie raison d'une coupure par Meta, dans l'e-mail, l'écran et chez Claude
+
+Tous les textes disaient « le plus souvent parce que l'application n'a pas été ouverte depuis deux semaines », alors que
+Meta donnait `BUSINESS_DOWNGRADE` (le numéro passé dans l'application WhatsApp ordinaire) : le client cherchait du mauvais
+côté. La raison arrivait bien jusqu'à l'e-mail, qui la jetait, et n'était gardée nulle part.
+
+- La raison se garde (migration 0366) et se dit par une seule table (`src/meta/raison-coupure.ts`). Une raison inconnue,
+  absente ou d'avant la colonne cite les cas courants, sans affirmer.
+- **La leçon** : un texte qui devine une cause quand le tiers la donne envoie le client sur une fausse piste.
+
 ## 2026-12-22 : un numéro reconnecté sous un nouvel identifiant Meta était refusé comme un second numéro
 
 Un client dont Meta avait coupé la liaison (`BUSINESS_DOWNGRADE`) l'a renouvelée jusqu'au bout. Meta a recréé un compte

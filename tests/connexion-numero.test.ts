@@ -207,6 +207,8 @@ describe('numeroConnecteDe : le numéro de l’espace, tel que la page du lien e
     const COUPEE = '2026-12-15T08:00:00.000Z';
     expect(numeroConnecteDe({ ...PN, coexistence: true, coexistenceCoupeeLe: COUPEE }))
       .toEqual({ chiffres: '441555479304', aActiver: false, paiementBloque: false, coexistence: true, coupee: true });
+    expect(numeroConnecteDe({ ...PN, coexistence: true, coexistenceCoupeeLe: COUPEE, coexistenceCoupureRaison: 'BUSINESS_DOWNGRADE' }))
+      .toMatchObject({ coupee: true, raisonCoupure: 'BUSINESS_DOWNGRADE' });
     // Une date sur un numéro relié autrement ne dit rien.
     expect(numeroConnecteDe({ ...PN, coexistenceCoupeeLe: COUPEE })).not.toHaveProperty('coupee');
     const base: EtatConnexion = { fourni: null, code: null, connecte: { chiffres: '441555479304', aActiver: false, coexistence: true }, abonnement: null, inclusDansLePro: false };

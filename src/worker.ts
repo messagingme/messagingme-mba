@@ -1008,13 +1008,13 @@ export async function demarrerWorker(): Promise<void> {
        */
       coupuresCoexistence: {
         espaceDuCompte: (waba) => repo.espaceDuCompteWhatsapp(waba),
-        couperCoexistence: (t) => numeroDelieStore.couperCoexistence(t),
+        couperCoexistence: (t, raison) => numeroDelieStore.couperCoexistence(t, raison),
         leverCoupure: (t) => numeroDelieStore.leverCoupure(t),
-        prevenir: async (t, coupure) => {
+        prevenir: async (t, coupure, raison) => {
           await emetteurEmails.emettre({
             cle: 'coexistence_coupee', tenantId: t, a: 'admins',
             occasion: `coupure:${coupure.phoneNumberId}:${coupure.coupeeLe.toISOString()}`,
-            valeurs: { numero: coupure.numero, lien_numero: `${config.APP_URL.trim().replace(/\/+$/, '')}/connecter-whatsapp` },
+            valeurs: { numero: coupure.numero, cause: raison ?? 'INCONNUE', lien_numero: `${config.APP_URL.trim().replace(/\/+$/, '')}/connecter-whatsapp` },
           });
         },
       },

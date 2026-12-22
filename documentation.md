@@ -266,7 +266,8 @@ l'API (par exemple après environ 14 jours sans ouvrir l'application) et l'annon
 sa raison dans `disconnection_info.reason`, ou `ACCOUNT_OFFBOARDED`). L'étape `coupuresCoexistence` de `handleWebhookJob`
 (`src/webhooks/coupures-coexistence.ts`), requise avec `inbox`, lit l'espace par le compte (`waba_info.waba_id`, sinon
 `entry.id`), puis `PgNumeroDelieStore.couperCoexistence` délie le numéro relié EN COEXISTENCE et pose
-`phone_numbers.coexistence_coupee_le`, met ses campagnes WhatsApp en pause `numero_delie`, et les administrateurs reçoivent
+`phone_numbers.coexistence_coupee_le` avec la raison de Meta (`coexistence_coupure_raison`, dite au client par la seule table
+`src/meta/raison-coupure.ts` dans l'e-mail, la console et chez Claude ; inconnue ou absente, les cas courants), met ses campagnes WhatsApp en pause `numero_delie`, et les administrateurs reçoivent
 l'e-mail `coexistence_coupee`, une fois par coupure (l'instant de la première livraison, gardé aux suivantes, fait
 l'occasion). Hors coexistence, rien. « Relier » refuse un numéro coupé (409, `cause: 'coexistence_coupee'`, et Claude ne
 prépare pas ce oui) : chez Meta il n'est plus à nous. Seule une reconnexion du numéro lève la coupure, en coexistence ou en

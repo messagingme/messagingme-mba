@@ -67,7 +67,7 @@ describe.skipIf(!url)('numéro revenu sous un nouvel identifiant (Postgres réel
     }
     // La demande d'historique de l'ancien compte (0365) tient au numéro par une clé étrangère.
     await pool.query('insert into whatsapp_historiques (phone_number_id, tenant_id) values ($1, $2)', [ancien, t]);
-    await delie.couperCoexistence(t);
+    await delie.couperCoexistence(t, null);
 
     // Meta rend le numéro avec ses espaces : c'est le même.
     expect(await lier(t, `w-ni-b-${s}`, neuf, '+33 5 00 00 02 01')).toBe(true);
@@ -107,7 +107,7 @@ describe.skipIf(!url)('numéro revenu sous un nouvel identifiant (Postgres réel
     await expect(lier(t, `w-ni-c-${s}`, `pn-ni-c-${s}`, '+33500000201')).rejects.toBeInstanceOf(SecondNumeroRefuseError);
     expect(await numeros(t)).toEqual(avant);
 
-    await delie.couperCoexistence(t);
+    await delie.couperCoexistence(t, null);
     const coupe = await numeros(t);
     for (const affiche of ['+33500000202', null, '']) {
       await expect(lier(t, `w-ni-c-${s}`, `pn-ni-c-${s}`, affiche), String(affiche))
@@ -120,7 +120,7 @@ describe.skipIf(!url)('numéro revenu sous un nouvel identifiant (Postgres réel
   });
 
   it('🔴 un identifiant ou un compte déjà pris par un autre espace reste refusé, l’espace intact', async () => {
-    await delie.couperCoexistence(t);
+    await delie.couperCoexistence(t, null);
     const coupe = await numeros(t);
     await expect(lier(t, `w-ni-d-${s}`, `pn-ni-v-${s}`, '+33500000201')).rejects.toBeInstanceOf(TenantConflictError);
     await expect(lier(t, `w-ni-v-${s}`, `pn-ni-d-${s}`, '+33500000201')).rejects.toBeInstanceOf(TenantConflictError);

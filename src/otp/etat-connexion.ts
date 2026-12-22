@@ -15,7 +15,7 @@ import type { PhoneNumberRecord } from '../account/types';
  * nouvelle coexistence le rend : la garde du lien, `start_whatsapp_connection` en mode `coexistence` et la suite de Claude
  * le traitent comme non connecté, l'attribution d'un numéro fourni comme connecté (un espace n'a qu'un numéro).
  */
-export type NumeroConnecte = { chiffres: string; aActiver: boolean; paiementBloque?: boolean; coexistence?: true; coupee?: true };
+export type NumeroConnecte = { chiffres: string; aActiver: boolean; paiementBloque?: boolean; coexistence?: true; coupee?: true; raisonCoupure?: string };
 
 /**
  * Le numéro de l'espace est-il ACTIF pour la garde du lien de Claude (`makeRequireAdminOuLien`, qui meurt à la connexion) ?
@@ -125,7 +125,7 @@ export const CODES_NUMERO_DE_L_APPLICATION = ['3441072', '3441070'] as const;
  * un `/register`, que les gestes d'activation refusent d'ailleurs (`NUMERO_EN_COEXISTENCE`). `null` sans numéro.
  */
 export function numeroConnecteDe(
-  pn: Pick<PhoneNumberRecord, 'displayPhoneNumber' | 'status' | 'wabaPaiementBloque' | 'coexistence' | 'coexistenceCoupeeLe'> | null,
+  pn: Pick<PhoneNumberRecord, 'displayPhoneNumber' | 'status' | 'wabaPaiementBloque' | 'coexistence' | 'coexistenceCoupeeLe' | 'coexistenceCoupureRaison'> | null,
 ): NumeroConnecte & { paiementBloque: boolean } | null {
   if (!pn) return null;
   return {
@@ -134,7 +134,7 @@ export function numeroConnecteDe(
     paiementBloque: pn.wabaPaiementBloque === true,
     ...(pn.coexistence === true ? { coexistence: true as const } : {}),
     // La coupure n'a de sens qu'en coexistence : une date laissée sur un numéro relié autrement ne dit rien.
-    ...(pn.coexistence === true && pn.coexistenceCoupeeLe ? { coupee: true as const } : {}),
+    ...(pn.coexistence === true && pn.coexistenceCoupeeLe ? { coupee: true as const, ...(pn.coexistenceCoupureRaison ? { raisonCoupure: pn.coexistenceCoupureRaison } : {}) } : {}),
   };
 }
 

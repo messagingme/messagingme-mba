@@ -61,8 +61,8 @@ export function lireLesEvenementsDuCompte(payload: unknown): EvenementDuCompte[]
 export interface DepsCoupuresCoexistence {
   /** L'espace d'un compte WhatsApp (`espaceDuCompteWhatsapp`), `null` s'il n'est à aucun espace. */
   espaceDuCompte(wabaId: string): Promise<string | null>;
-  /** Délie et marque coupé le numéro en coexistence de l'espace (`PgNumeroDelieStore.couperCoexistence`). */
-  couperCoexistence(tenantId: string): Promise<CoupureMarquee | null>;
+  /** Délie et marque coupé le numéro en coexistence de l'espace (`PgNumeroDelieStore.couperCoexistence`), avec la raison de Meta. */
+  couperCoexistence(tenantId: string, raison: string | null): Promise<CoupureMarquee | null>;
   /** Lève la coupure (`PgNumeroDelieStore.leverCoupure`). */
   leverCoupure(tenantId: string): Promise<boolean>;
   /** Prévient les administrateurs, une fois par coupure (l'e-mail `coexistence_coupee`, occasion stable). */
@@ -90,7 +90,7 @@ export async function traiterCoupuresCoexistence(evenements: readonly EvenementD
         if (await deps.leverCoupure(tenantId)) journaliser('info', 'coexistence_reconnectee', { tenantId, evenement: e.evenement });
         continue;
       }
-      const marquee = await deps.couperCoexistence(tenantId);
+      const marquee = await deps.couperCoexistence(tenantId, e.raison);
       // Hors coexistence (un partenaire retiré d'un numéro relié autrement) : rien n'est écrit, ni prévenu (plan, tâche 6).
       if (!marquee) {
         journaliser('info', 'account_update_hors_coexistence', { tenantId, evenement: e.evenement, raison: e.raison });

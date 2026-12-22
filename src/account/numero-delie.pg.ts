@@ -111,17 +111,18 @@ export class PgNumeroDelieStore {
    * en coexistence est délié et marqué coupé, et ses campagnes WhatsApp passent en pause `numero_delie`, dans une
    * transaction. Rien ne part plus (la garde des envois lit `delie_le`), et « Relier » refuse (`relier`). `null` = aucun
    * numéro en coexistence dans l'espace : la coupure ne le concerne pas, rien n'est écrit.
-   * Rejouable : une livraison suivante garde les deux dates de la première (`coalesce`), donc la même occasion d'e-mail.
+   * Rejouable : une livraison suivante garde les deux dates de la première (`coalesce`), donc la même occasion d'e-mail, et la première raison donnée.
    * 🔴 `tenant_id = $1` : l'espace vient du compte WhatsApp du webhook, jamais d'un numéro d'un autre espace.
    */
-  async couperCoexistence(tenantId: string): Promise<CoupureMarquee | null> {
+  async couperCoexistence(tenantId: string, raison: string | null): Promise<CoupureMarquee | null> {
     return enTransaction(this.pool, async (client) => {
       const n = await client.query<{ id: string; display_phone_number: string | null; coexistence_coupee_le: Date }>(
         `update phone_numbers
-            set coexistence_coupee_le = coalesce(coexistence_coupee_le, now()), delie_le = coalesce(delie_le, now())
+            set coexistence_coupee_le = coalesce(coexistence_coupee_le, now()), delie_le = coalesce(delie_le, now()),
+                coexistence_coupure_raison = case when coexistence_coupee_le is null then $2 else coalesce(coexistence_coupure_raison, $2) end
           where tenant_id = $1 and coexistence
           returning id, display_phone_number, coexistence_coupee_le`,
-        [tenantId],
+        [tenantId, raison?.slice(0, 60) ?? null],
       );
       const premier = n.rows[0];
       if (!premier) return null;
@@ -143,7 +144,7 @@ export class PgNumeroDelieStore {
   async leverCoupure(tenantId: string): Promise<boolean> {
     return enTransaction(this.pool, async (client) => {
       const n = await client.query(
-        `update phone_numbers set coexistence_coupee_le = null, delie_le = null
+        `update phone_numbers set coexistence_coupee_le = null, coexistence_coupure_raison = null, delie_le = null
           where tenant_id = $1 and coexistence_coupee_le is not null`,
         [tenantId],
       );

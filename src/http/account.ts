@@ -1,3 +1,4 @@
+import { causeDeCoupure, type CauseCoupure } from '../meta/raison-coupure';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Guard } from '../auth/middleware';
@@ -112,6 +113,8 @@ export interface AccountStatusResponse {
    * est alors aussi délié, mais « Relier » le refuse : l'Accueil mène à « Connecter WhatsApp », où la coexistence se refait.
    */
   coexistenceCoupeeLe: string | null;
+  /** Pourquoi, dans les deux langues (`causeDeCoupure`). `null` = pas coupée. */
+  coexistenceCoupureCause: CauseCoupure | null;
   /**
    * Le numéro est relié en coexistence, gardé dans l'application WhatsApp Business (migration 0253). « Renouveler la
    * connexion Meta » rouvre alors la fenêtre qui GARDE l'application : la fenêtre ordinaire l'en ferait sortir.
@@ -166,6 +169,7 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
       hubspotPortal,
       delieLe: null,
       coexistenceCoupeeLe: null,
+      coexistenceCoupureCause: null,
       coexistence: false,
       fournisseur: null,
       status: { dot: 'grey', label: 'Aucun numéro', reason: "Aucun numéro WhatsApp n'est rattaché à ce compte." },
@@ -225,12 +229,13 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
     hubspotPortal,
     delieLe: pn.delieLe,
     coexistenceCoupeeLe: pn.coexistenceCoupeeLe ?? null,
+    coexistenceCoupureCause: pn.coexistenceCoupeeLe ? causeDeCoupure(pn.coexistenceCoupureRaison) : null,
     coexistence: pn.coexistence === true,
     fournisseur,
     // Délié, la pastille le dit, au lieu d'un « opérationnel » vrai chez Meta et faux chez nous : cet espace
     // n'envoie ni ne reçoit plus rien par ce numéro. Coupé par Meta, elle dit pourquoi et ce qui le rétablit.
     status: pn.coexistenceCoupeeLe
-      ? { dot: 'grey', label: 'Liaison coupée par Meta', reason: 'Meta a coupé la liaison de ce numéro avec l’application WhatsApp Business : aucun message WhatsApp ne part. Ouvrez l’application sur votre téléphone, puis gardez-la de nouveau depuis « Connecter WhatsApp ».' }
+      ? { dot: 'grey', label: 'Liaison coupée par Meta', reason: `Meta a coupé la liaison de ce numéro avec l’application WhatsApp Business : aucun message WhatsApp ne part. ${causeDeCoupure(pn.coexistenceCoupureRaison).fr} Ouvrez l’application sur votre téléphone, puis gardez-la de nouveau depuis « Connecter WhatsApp ».` }
       : pn.delieLe
       ? { dot: 'grey', label: 'Numéro délié', reason: 'Numéro délié de cet espace : aucun message WhatsApp ne part, et les messages reçus ne sont pas enregistrés.' }
       : fournisseur === '360dialog' ? statut360dialog(pn.identifiantRefuse === true) : computeAccountStatus(signals),

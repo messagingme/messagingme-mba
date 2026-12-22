@@ -36,8 +36,8 @@ export function estCoupable(c: Categorie): c is CategorieCoupable {
  */
 export interface Variable {
   readonly description: string;
-  /** `date_heure` : le jour et l'heure ; `euros` : un montant en micro-euros, écrit dans la langue de la personne. */
-  readonly forme: 'texte' | 'date' | 'date_heure' | 'lien' | 'euros';
+  /** `date_heure` : le jour et l'heure ; `euros` : un montant en micro-euros, écrit dans la langue de la personne ; `cause_coupure` : la raison de Meta, idem. */
+  readonly forme: 'texte' | 'date' | 'date_heure' | 'lien' | 'euros' | 'cause_coupure';
   readonly exemple: string;
 }
 
@@ -310,28 +310,29 @@ export const CATALOGUE = [
     quand: 'Meta coupe la liaison d’un numéro gardé dans l’application WhatsApp Business (webhook account_update) : le numéro est délié et ses campagnes WhatsApp mises en pause.',
     variables: {
       numero: { description: 'Le numéro WhatsApp coupé, tel que Meta l’affiche', forme: 'texte', exemple: '+33 6 12 34 56 78' },
+      cause: { description: 'Pourquoi Meta a coupé la liaison (la raison de Meta, écrite dans la langue de la personne)', forme: 'cause_coupure', exemple: 'PRIMARY_INACTIVITY' },
       lien_numero: LIEN_NUMERO,
     },
     textes: {
       fr: {
         sujet: 'Votre numéro WhatsApp n’envoie plus de messages par Messaging Me',
         corps: 'Bonjour,\n\nMeta a coupé la liaison entre votre application WhatsApp Business et Messaging Me pour le numéro '
-          + '{{numero}} de l’espace {{espace}}, le plus souvent parce que l’application n’a pas été ouverte depuis environ deux '
-          + 'semaines.\n\nDepuis, plus aucun message ne part par Messaging Me (réponses de l’Inbox, campagnes, scénarios, '
-          + 'agents IA et API), et les campagnes WhatsApp en cours sont en pause. Votre application, elle, fonctionne toujours '
-          + 'sur votre téléphone.\n\nPour rétablir la liaison, ouvrez l’application WhatsApp Business sur votre téléphone, '
+          + '{{numero}} de l’espace {{espace}}. {{cause}}\n\nDepuis, plus aucun message ne part par Messaging Me (réponses de l’Inbox, campagnes, scénarios, '
+          + 'agents IA et API), et les campagnes WhatsApp en cours sont en pause.\n\nPour rétablir la liaison, ouvrez l’application WhatsApp Business sur votre téléphone, '
           + 'puis gardez-la de nouveau depuis la page « Connecter WhatsApp » de la console, comme la première fois, ou '
-          + 'demandez-le à Claude. Les campagnes reprennent dès que la liaison est refaite.',
+          + 'demandez-le à Claude. Les campagnes reprennent dès que la liaison est refaite. '
+          + 'Si Meta crée un nouveau compte WhatsApp à cette occasion, vérifiez vos modèles, puis relancez vos campagnes vous-même.',
         bouton: { libelle: 'Ouvrir « Connecter WhatsApp »', lien: '{{lien_numero}}' },
       },
       en: {
         sujet: 'Your WhatsApp number no longer sends messages through Messaging Me',
         corps: 'Hello,\n\nMeta has cut the link between your WhatsApp Business app and Messaging Me for the number {{numero}} '
-          + 'of the {{espace}} workspace, most often because the app has not been opened for about two weeks.\n\nSince then, '
+          + 'of the {{espace}} workspace. {{cause}}\n\nSince then, '
           + 'no message goes out through Messaging Me (Inbox replies, campaigns, scenarios, AI agents and API), and the '
-          + 'running WhatsApp campaigns are paused. Your app itself still works on your phone.\n\nTo restore the link, open '
+          + 'running WhatsApp campaigns are paused.\n\nTo restore the link, open '
           + 'the WhatsApp Business app on your phone, then keep it again from the “Connect WhatsApp” page of the console, as the '
-          + 'first time, or ask Claude. Campaigns resume as soon as the link is back.',
+          + 'first time, or ask Claude. Campaigns resume as soon as the link is back. '
+          + 'If Meta creates a new WhatsApp account on that occasion, check your templates, then restart your campaigns yourself.',
         bouton: { libelle: 'Open “Connect WhatsApp”', lien: '{{lien_numero}}' },
       },
     },

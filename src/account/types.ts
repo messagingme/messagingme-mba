@@ -36,6 +36,8 @@ export interface PhoneNumberRecord {
    * migration 0253), ISO. Absent : pas coupée. Le numéro est alors aussi délié (`delieLe`) : rien ne part.
    */
   coexistenceCoupeeLe?: string;
+  /** La raison donnée par Meta (migration 0366), dite au client par `causeDeCoupure`. `null` : Meta n'a rien dit, ou coupure d'avant. */
+  coexistenceCoupureRaison?: string | null;
 }
 
 /**

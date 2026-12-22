@@ -221,9 +221,10 @@ export function CanauxServices(p: {
     const numero = c.number ? (c.number.startsWith('+') ? c.number : `+${c.number}`) : t('le numéro', 'the number');
     // Coupé par Meta (sa coexistence) : pourquoi, et ce qui le rétablit ; l'interrupteur mène à « Connecter WhatsApp ».
     if (typeof c.coexistenceCoupeeLe === 'string') {
+      const cause = c.coexistenceCoupureCause;
       return t(
-        `Meta a coupé la liaison de ${numero} avec l’application WhatsApp Business le ${date(c.coexistenceCoupeeLe)} : aucun message WhatsApp ne part. Ouvrez l’application sur votre téléphone, puis rallumez pour la garder de nouveau.`,
-        `Meta cut the link between ${numero} and the WhatsApp Business app on ${date(c.coexistenceCoupeeLe)}: no WhatsApp message goes out. Open the app on your phone, then turn this on to keep it again.`,
+        `Meta a coupé la liaison de ${numero} avec l’application WhatsApp Business le ${date(c.coexistenceCoupeeLe)} : aucun message WhatsApp ne part.${cause ? ` ${cause.fr}` : ''} Ouvrez l’application sur votre téléphone, puis rallumez pour la garder de nouveau.`,
+        `Meta cut the link between ${numero} and the WhatsApp Business app on ${date(c.coexistenceCoupeeLe)}: no WhatsApp message goes out.${cause ? ` ${cause.en}` : ''} Open the app on your phone, then turn this on to keep it again.`,
       );
     }
     if (typeof c.delieLe === 'string') {

@@ -26,8 +26,8 @@ export const MESSAGE_NUMERO_SUSPENDU =
  * deux motifs ci-dessus : il part tel quel dans une réponse HTTP et chez Claude.
  */
 export const MESSAGE_COEXISTENCE_COUPEE =
-  'Meta a coupé la liaison de ce numéro avec votre application WhatsApp Business, par exemple après deux semaines sans '
-  + 'l’ouvrir : ouvrez l’application sur votre téléphone, puis gardez-la de nouveau depuis la page « Connecter WhatsApp », '
+  'Meta a coupé la liaison de ce numéro avec votre application WhatsApp Business : ouvrez '
+  + 'l’application sur votre téléphone, puis gardez-la de nouveau depuis la page « Connecter WhatsApp », '
   + 'comme la première fois, ou demandez-le à Claude.';
 
 /** Pourquoi le point d'envoi refuse un numéro : les mêmes codes que les motifs de pause d'une campagne. */

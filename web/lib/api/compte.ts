@@ -117,6 +117,8 @@ export interface AccountStatusResponse {
    * coupée. Coupé, le numéro est aussi délié, mais « Relier » le refuse : la coexistence se refait par « Connecter WhatsApp ».
    */
   coexistenceCoupeeLe?: string | null;
+  /** Pourquoi Meta l'a coupée, dans les deux langues. Absent (API plus ancienne) : rien n'est dit de la cause. */
+  coexistenceCoupureCause?: { fr: string; en: string } | null;
   /** Le numéro est relié en coexistence. Absent (API plus ancienne) : lu comme non, l'ancien comportement. */
   coexistence?: boolean;
   /**
@@ -1301,7 +1303,7 @@ export interface ModeleEmailOps {
   categorie: 'service' | 'transfert' | 'commercial';
   nom: string;
   quand: string;
-  variables: Array<{ nom: string; description: string; forme: 'texte' | 'date' | 'date_heure' | 'lien' | 'euros' }>;
+  variables: Array<{ nom: string; description: string; forme: 'texte' | 'date' | 'date_heure' | 'lien' | 'euros' | 'cause_coupure' }>;
   actif: boolean;
   interrupteur: { par: string; le: string } | null;
   textes: Record<'fr' | 'en', { origine: TexteEmailOps; modifie: (TexteEmailOps & { par: string; le: string }) | null }>;

@@ -3595,10 +3595,11 @@ scénario, comment importer des contacts.
   direct sont désactivés dans les discussions individuelles, ses appareils liés sont déliés puis se relient (quatre au
   plus, sauf WhatsApp pour Windows et Wear OS), et il faut l'ouvrir au moins toutes les deux semaines. Ce qu'on y tape entre dans la
   conversation de Messaging Me (Inbox et API) et la passe à l'équipe : un agent IA se retire, comme après une réponse
-  depuis la console (2026-12-14). Sans ouvrir l'application pendant environ deux semaines, Meta coupe la liaison : le
+  depuis la console (2026-12-14). Sans ouvrir l'application pendant environ deux semaines, ou si le numéro passe dans l'application WhatsApp ordinaire, Meta
+  coupe la liaison (l'e-mail, l'écran et Claude disent la raison que Meta donne) : le
   numéro est délié, ses campagnes WhatsApp en pause, et les administrateurs reçoivent un e-mail avec la marche à suivre ;
   l'Accueil et « Connecter WhatsApp » le disent, et l'application se garde de nouveau comme la première fois (dans la
-  console ou avec Claude), ce qui fait reprendre les campagnes (2026-12-15). Le nom et la photo du numéro se règlent dans l'application, et Meta se paie par
+  console ou avec Claude), ce qui fait reprendre les campagnes (2026-12-15), sauf si Meta crée un nouveau compte : le client les relance alors lui-même. Le nom et la photo du numéro se règlent dans l'application, et Meta se paie par
   la carte : pas de ligne de crédit avec l'application. La bulle « Ce que ça change » de la carte de l'application
   (« Comment voulez-vous utiliser WhatsApp ? », 2026-11-17) le résume.
 - ⏳ **À venir (lot 2)** : les messages tapés dans l'application qui apparaissent dans Messaging Me, et la reprise d'une
