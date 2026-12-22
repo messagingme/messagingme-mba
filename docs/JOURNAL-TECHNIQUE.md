@@ -5,6 +5,25 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : le CSM de la console règle lui-même les contacts, les champs et l'Inbox (parité des deux CSM, lot 7, `3d548009c`)
+
+Plan `docs/superpowers/plans/2026-12-21-parite-contacts-champs-inbox.md`, famille choisie par Julien le 2026-12-21. Onze
+écritures passent du « je vous dis où cliquer » au « je le fais et je vous montre où » : `update_contact`,
+`set_contact_field`, `block_contact`, `update_field`, `assign_conversation`, `update_conversation`, `transcribe_message`,
+`update_inbox_settings`, `set_ai_disclosure`, `set_optout_push`, `send_scenario_to_contact`.
+
+- **Les écrans** : la fiche d'un contact s'ouvre par `/contacts?contact=<id>` (nouvelle route
+  `GET /tenants/:tenantId/contacts/:id/fiche`), à côté du panneau du CSM, et le cadre se dessine au-dessus de la fenêtre ;
+  l'Inbox s'ouvre sur le fil, son en-tête entouré ; les réglages de l'Inbox, la mention IA et leurs pages ont leur repère.
+- **Les accords** : deux raisons qui ne dépendent pas du fil. `cout` pour la transcription d'un vocal (sauf s'il est déjà
+  transcrit) ; `ecrasement` pour un champ écrit sur plus d'un contact et pour une fiche dont on vide des valeurs.
+  `transcribe_message` et `update_contact` rendent du texte de tiers : l'écriture qui les suit attend l'accord.
+- **Relecture** : un rouge corrigé dans le lot (la transcription et la fiche rendaient du texte de tiers sans le compter,
+  donc une écriture pilotée par un message de client passait sans accord), cinq jaunes corrigés. Treize gardes vues
+  rouges par mutation ; 268 e2e verts sur un build de production avant le push, 180 encore après le rebase.
+- **Déploiement** `51040939138` (sans migration). Pas de publication du plugin : aucun de ses fichiers n'a changé.
+  Essai réel 406 (Julien, SANDBOX, sa fiche et sa conversation).
+
 ## 2026-12-22 : une automation HubSpot envoie un template Marketing, et le PDF choisi dans son premier bloc
 
 L'essai 403 de Julien n'est pas parti. Deux causes, trouvées en suivant l'événement jusqu'à la base : la ligne refusait tout
