@@ -206,6 +206,12 @@ export class PgEmbeddedSignupStore {
    * numéro fourni. Mêmes refus que `linkTenant` : le compte d'un autre espace, un espace qui a déjà son numéro.
    * Rejouer est sans effet ; un compte sans numéro relié avant, sous un autre identifiant, est remplacé.
    */
+  /** Parmi `comptes`, ceux d'un autre espace (`waba`, la table que `linkTenant` défend). */
+  async comptesDAutresEspaces(tenantId: string, comptes: readonly string[]): Promise<ReadonlySet<string>> {
+    const r = await this.pool.query<{ id: string }>('select id from waba where tenant_id <> $1 and id = any($2::text[])', [tenantId, [...comptes]]);
+    return new Set(r.rows.map((x) => x.id));
+  }
+
   async lierCompteSansNumero(input: { tenantId: string; wabaId: string }): Promise<void> {
     await enTransaction(this.pool, async (client) => {
       const dejaLa = await client.query<NumeroActuel>(`${NUMERO_ACTUEL} limit 1`, [input.tenantId]);

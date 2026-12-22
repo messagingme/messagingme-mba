@@ -37,7 +37,9 @@ const RETOUR_META = {
   annulee: { genre: 'warning', fr: 'La connexion chez Meta n’est pas allée au bout. Vous pouvez la reprendre.', en: 'The connection at Meta did not finish. You can start it again.' },
   echec: { genre: 'error', fr: 'La connexion n’a pas pu se terminer. Réessayez, ou écrivez-nous depuis la page Support.', en: 'The connection could not finish. Try again, or write to us from the Support page.' },
   lien_invalide: { genre: 'error', fr: 'Ce retour de Meta n’est plus valable. Relancez la connexion.', en: 'This return from Meta is no longer valid. Start the connection again.' },
-} as const satisfies Record<IssueRetour, { genre: 'success' | 'warning' | 'error'; fr: string; en: string }>;
+  // Une cause de l'échec, pas une issue : la seule que le client règle lui-même, la fenêtre d'un ordinateur annonçant le bon compte.
+  plusieurs_comptes: { genre: 'error', fr: 'Votre compte Meta porte plusieurs numéros WhatsApp, et nous n’avons pas pu savoir lequel relier. Refaites la connexion depuis un ordinateur : là, Meta nous dit lequel.', en: 'Your Meta account has several WhatsApp numbers, and we could not tell which one to connect. Connect again from a computer: there, Meta tells us which one.' },
+} as const satisfies Record<IssueRetour | 'plusieurs_comptes', { genre: 'success' | 'warning' | 'error'; fr: string; en: string }>;
 
 export default function ConnecterWhatsappPage() {
   return <AppShell active="accueil">{(session) => <ConnecterWhatsapp session={session} />}</AppShell>;
@@ -197,7 +199,7 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
     const p = new URLSearchParams(window.location.search);
     const issue = p.get('connexion');
     if (!issue) return;
-    setRetourMeta(issue);
+    setRetourMeta(p.get('cause') === 'plusieurs_comptes' ? 'plusieurs_comptes' : issue);
     p.delete('connexion');
     p.delete('cause');
     const reste = p.toString();

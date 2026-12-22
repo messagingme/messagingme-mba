@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : la redirection sur téléphone, premier essai réel, et ce qu'il a corrigé
+
+Essai filmé par Julien sur Android, plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`.
+
+- **Ce qui a tenu** : Meta s'ouvre dans le même onglet, accepte le mode qui garde l'application, donne un code d'accès à
+  copier (et non un QR code), garde sa page pendant le passage dans WhatsApp Business, et renvoie sur l'API avec le code.
+- **Ce qui a échoué** : la connexion, en 409 `plusieurs_comptes`. Le compte Meta de l'essai en porte plusieurs ; la
+  fenêtre annonçait le bon à la page, la redirection non. Le serveur retient désormais le SEUL compte possible,
+  et refuse au moindre doute : une première version prenait « le plus récent », la relecture a montré qu'elle pouvait
+  relier un ancien numéro du client.
+- **Ce qui perdait la personne** : le retour au navigateur après « Vous êtes connecté » dans l'application, et les deux
+  boutons de la fin (le bleu termine, « Add payment method » ouvre un autre onglet). L'encart, pâle, passe en bleu, en
+  quatre étapes, avec un film monté depuis l'essai (`connecter-telephone[.en].mp4`, muet, un numéro et des noms floutés).
+- **Le chemin a changé chez WhatsApp** : « Plateforme Business » est devenu « Applications et services professionnels » ;
+  l'e-mail d'aide et le mode opératoire mènent au message de « Facebook Business ».
+
 ## 2026-12-22 : le CSM de la console prépare lui-même les scénarios, les formulaires et les publicités (parité des deux CSM, lot 8, `b4ea52440`)
 
 Plan `docs/superpowers/plans/2026-12-22-parite-scenarios-formulaires-publicites.md`, famille choisie par Julien le même

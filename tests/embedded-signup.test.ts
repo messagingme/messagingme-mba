@@ -46,6 +46,7 @@ function app(
   over: Partial<MetaInscriptionDep> & {
     configId?: string; numeroDuTenant?: EmbeddedSignupRouteDeps['numeroDuTenant']; solution?: string | null;
     lien?: EmbeddedSignupRouteDeps['lienRedirection'];
+    ailleurs?: string[];
   } = {},
   linkTenant?: EmbeddedSignupRouteDeps['inscriptions']['linkTenant'],
   offrirCredit?: EmbeddedSignupRouteDeps['offrirCredit'],
@@ -53,7 +54,7 @@ function app(
   fournisseurDeLEspace?: EmbeddedSignupRouteDeps['fournisseurDeLEspace'],
 ) {
   const cap: Cap = { exchanged: [], verifiedWaba: [], linked: [], subscribed: [], registered: [], saved: [], offerts: [], sansNumero: [], coexistences: [], retraits: [], parLaLigne: [], refusees: [], audits: [] };
-  const { configId = 'cfg-123', numeroDuTenant, solution = null, lien, ...meta } = over;
+  const { configId = 'cfg-123', numeroDuTenant, solution = null, lien, ailleurs, ...meta } = over;
   const deps: EmbeddedSignupRouteDeps = {
     ...signupInerte,
     configId,
@@ -103,6 +104,7 @@ function app(
     // La minute entre deux demandes de code : `tests/numero-activation.test.ts` l'éprouve. Ici, aucun chemin ne la prend.
     verrous: { prendre: async () => { throw new Error('non attendu dans ce test'); }, relacher: async () => {} },
     ...(lien ? { lienRedirection: lien } : {}),
+    ...(ailleurs ? { comptesDAutresEspaces: async () => new Set(ailleurs) } : {}),
   };
   return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, embeddedSignup: deps }), cap, deps };
 }
@@ -154,6 +156,56 @@ describe('la connexion par redirection, sur téléphone (2026-12-21)', () => {
     await connecterParRedirection(deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r', true);
     expect(cap.coexistences).toEqual([true]);
     expect(cap.registered).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 plusieurs comptes chez Meta : le SEUL possible, jamais le plus probable (essai du 2026-12-22)', async () => {
+    type Compte = { phones?: number; app: boolean | null };
+    const monter = (comptes: Record<string, Compte>, o: { ailleurs?: string[]; numero?: string } = {}) => app({
+      ailleurs: o.ailleurs ?? [],
+      numeroDuTenant: async () => o.numero ?? null,
+      wabasForToken: async () => Object.keys(comptes),
+      listPhones: async (w) => Array.from({ length: comptes[w]!.phones ?? 1 }, (_x, k) => ({ id: `pn-${w}-${k}` })),
+      surApplication: async (id) => comptes[id.split('-')[1]!]!.app,
+    });
+    const aller = async (m: ReturnType<typeof monter>, coexistence: boolean) => {
+      const r = await connecterParRedirection(m.deps, 't1', { auth: { userId: 'u1' } }, 'c', 'https://r', coexistence);
+      await m.server.close();
+      return r;
+    };
+    // Un compte de l'API et un de l'application : le mode du départ désigne le bon.
+    for (const [coexistence, attendu] of [[true, 'app'], [false, 'api']] as const) {
+      const m = monter({ api: { app: false }, app: { app: true } });
+      expect(await aller(m, coexistence)).toMatchObject({ ok: true, connected: true });
+      expect(m.cap.linked).toEqual([expect.objectContaining({ wabaId: attendu, phoneNumberId: `pn-${attendu}-0` })]);
+    }
+    // Celui d'un autre espace ne compte pas.
+    const pris = monter({ pris: { app: true }, libre: { app: true } }, { ailleurs: ['pris'] });
+    await aller(pris, true);
+    expect(pris.cap.linked).toEqual([expect.objectContaining({ wabaId: 'libre' })]);
+    // Le moindre doute refuse : deux possibles, un compte pas encore garni, deux numéros, Meta muet, un espace déjà numéroté.
+    for (const [quoi, m] of Object.entries({
+      deux: monter({ a: { app: true }, b: { app: true } }),
+      vide: monter({ a: { app: true }, neuf: { app: true, phones: 0 } }),
+      double: monter({ a: { app: true }, b: { app: true, phones: 2 } }),
+      muet: monter({ a: { app: true }, neuf: { app: null } }),
+      numerote: monter({ a: { app: true }, b: { app: false } }, { numero: 'pn-ailleurs' }),
+    })) {
+      expect(await aller(m, true), quoi).toEqual({ ok: false, cause: 'plusieurs_comptes' });
+      expect(m.cap.linked, quoi).toEqual([]);
+    }
+  });
+
+  it('🔴 la fenêtre muette, elle, ne devine jamais : son mode n’est pas connu', async () => {
+    const { server, cap } = app({
+      numeroDuTenant: async () => null,
+      wabasForToken: async () => ['api', 'app'],
+      listPhones: async (w) => [{ id: `pn-${w}` }],
+      surApplication: async (id) => id === 'pn-app',
+    });
+    const res = await server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: JSON.stringify({ code: 'c' }) });
+    expect(res.statusCode).toBe(409);
+    expect(cap.linked).toEqual([]);
     await server.close();
   });
 

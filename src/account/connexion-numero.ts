@@ -53,6 +53,8 @@ export interface DepsConnexionNumero {
     }): Promise<boolean>;
     lierCompteSansNumero(input: { tenantId: string; wabaId: string }): Promise<void>;
   };
+  /** Parmi `comptes`, ceux déjà reliés à un AUTRE espace que `tenantId`. */
+  comptesDAutresEspaces(tenantId: string, comptes: readonly string[]): Promise<ReadonlySet<string>>;
   offrirCredit(tenantId: string, phoneNumberId: string): Promise<void>;
   saveCredentials(wabaId: string, tenantId: string, businessToken: string, pin: string | null): Promise<void>;
   fournisseurDeLEspace(tenantId: string): Promise<Fournisseur | null>;
@@ -167,6 +169,30 @@ export function cleDemandeCode(phoneNumberId: string): string {
 
 /** Au plus tant de comptes interrogés pour départager : au-delà, on refuse de deviner. */
 const MAX_COMPTES_A_DEPARTAGER = 10;
+
+/**
+ * Le compte relié par la redirection, quand le jeton du client en ouvre plusieurs (2026-12-22, l'essai réel) : la fenêtre
+ * annonce le bon à la page, la redirection ne rend que le code. 🔴 Le SEUL compte possible, jamais le plus probable : ni
+ * dans un autre espace, ni d'un autre mode que celui du départ (dans l'application ou non). Au moindre doute (deux
+ * possibles, un compte sans numéro ou à plusieurs, Meta muet sur l'application), `null` : un refus se reprend, un mauvais
+ * numéro relié à un client, non.
+ */
+async function seulComptePossible(
+  deps: Pick<DepsConnexionNumero, 'comptesDAutresEspaces' | 'meta'>, tenantId: string, comptes: readonly string[], jeton: string, coexistence: boolean,
+): Promise<string | null> {
+  const ailleurs = await deps.comptesDAutresEspaces(tenantId, comptes);
+  const libres = comptes.filter((c) => !ailleurs.has(c));
+  if (libres.length > MAX_COMPTES_A_DEPARTAGER) return null;
+  const possibles: string[] = [];
+  for (const compte of libres) {
+    const numeros = await deps.meta.listPhones(compte, jeton);
+    if (numeros.length !== 1) return null;
+    const dansLApplication = await deps.meta.surApplication(numeros[0]!.id, jeton);
+    if (dansLApplication === null) return null;
+    if (dansLApplication === coexistence) possibles.push(compte);
+  }
+  return possibles.length === 1 ? possibles[0]! : null;
+}
 
 async function compteQuiPorte(
   meta: Pick<MetaInscriptionDep, 'listPhones'>,
@@ -286,7 +312,11 @@ export async function connecterNumero(
           return { ok: false, statut: 422, cause: 'aucun_compte', error: 'le compte Meta connecté n’expose aucun compte WhatsApp. Termine le parcours Meta jusqu’au bout, en partageant bien ton compte WhatsApp avec l’application.' };
         }
         if (wabas.length > 1) {
-          const porteur = await compteQuiPorte(deps.meta, wabas, await critereDuNumero(), await numeroActuel(), businessToken);
+          // Par la redirection seulement, et pour un espace sans numéro : là, le mode du départ est connu. Une fenêtre
+          // muette ne le dit pas, et un renouvellement se départage sur le numéro de l'espace.
+          const porteur = input.redirectUri !== undefined && (await numeroActuel()) === null
+            ? await seulComptePossible(deps, tenant, wabas, businessToken, input.evenement === EVENEMENT_COEXISTENCE)
+            : await compteQuiPorte(deps.meta, wabas, await critereDuNumero(), await numeroActuel(), businessToken);
           if (porteur === null) {
             return { ok: false, statut: 409, cause: 'plusieurs_comptes', error: `ce compte Meta donne accès à ${wabas.length} comptes WhatsApp : impossible de deviner lequel rattacher.` };
           }

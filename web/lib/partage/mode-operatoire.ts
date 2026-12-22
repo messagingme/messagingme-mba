@@ -175,8 +175,8 @@ const COEXISTENCE: readonly EcranMeta[] = [
     cle: 'qr',
     titre: { fr: 'Relier votre application', en: 'Link your app' },
     consigne: {
-      fr: 'Sur votre téléphone, dans WhatsApp Business : **« Connect »** dans le message du compte Facebook officiel, ou ⋮ « Paramètres », « Compte », « Plateforme Business ». Confirmez le partage de l’historique, puis **scannez le code QR** de la fenêtre.',
-      en: 'On your phone, in WhatsApp Business: **“Connect”** in the message from the official Facebook account, or ⋮ “Settings”, “Account”, “Business Platform”. Confirm sharing the history, then **scan the QR code** in the window.',
+      fr: 'Sur votre téléphone, dans WhatsApp Business : **« Connect »** dans le message de « Facebook Business », ou ⋮ « Paramètres », « Compte », « Applications et services professionnels ». Confirmez le partage de l’historique, puis **scannez le code QR** de la fenêtre.',
+      en: 'On your phone, in WhatsApp Business: **“Connect”** in the message from “Facebook Business”, or ⋮ “Settings”, “Account”, “Business apps and services”. Confirm sharing the history, then **scan the QR code** in the window.',
     },
     capture: 'qr',
     reperes: [{ x: 18, y: 36, l: 61, h: 48 }],

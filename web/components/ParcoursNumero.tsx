@@ -12,9 +12,9 @@ import { Bouton, classesBouton, type TailleBouton } from '@/components/Bouton';
 import { BoutonFenetreMeta } from '@/components/BoutonFenetreMeta';
 import { Icone } from '@/components/Icone';
 import { useLocale, useT } from '@/lib/i18n';
-import { useConnexionNumero, useSignalerPageOuverte } from '@/lib/connexion-numero';
+import { redirectionPossible, useConnexionNumero, useSignalerPageOuverte } from '@/lib/connexion-numero';
 import type { ApiConnexionNumero } from '@/lib/api/connexion-numero';
-import { COEXISTENCE_BOUTON, COEXISTENCE_PHRASES, FENETRE_BLOQUEE } from '@/lib/fenetre-meta';
+import { COEXISTENCE_BOUTON, COEXISTENCE_PHRASES, FENETRE_BLOQUEE, REDIRECTION_BOUTON } from '@/lib/fenetre-meta';
 import { repriseDuNumeroFourni } from '@/lib/lien-numero';
 import { ETAPES_NUMERO_FOURNI, SI_SEUL_TEXT_MESSAGE } from '@/lib/partage/etapes-numero-fourni';
 import { PREREQUIS_META } from '@/lib/partage/etapes-meta';
@@ -428,7 +428,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
     : choix === 'coexistence' || choix === 'fourni_application' ? PREREQUIS_META.slice(0, 1)
       : choix === 'fourni' ? PREREQUIS_META.slice(0, 2) : PREREQUIS_META;
   const boutonCoexistence = (taille: TailleBouton = 'normale') => (
-    <BoutonFenetreMeta connexion={connexion} pret={pret} taille={taille} testid="ouvrir-fenetre-coexistence" aFaire={COEXISTENCE_BOUTON}
+    <BoutonFenetreMeta connexion={connexion} pret={pret} taille={taille} testid="ouvrir-fenetre-coexistence" aFaire={redirection ? REDIRECTION_BOUTON : COEXISTENCE_BOUTON}
       onClick={() => { void connexion.connect({ coexistence: true }); }} />
   );
   /**
@@ -450,6 +450,9 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   );
   // La page du lien de Claude efface son jeton de l'adresse : l'y copier mènerait l'ordinateur à « lien expiré » (relecture du lot D).
   const surLeLienDeClaude = retour === 'brancher';
+  // Sur téléphone, l'onglet lui-même part chez Meta (redirection) : le bouton le dit, il n'ouvre pas de fenêtre.
+  const [redirection, setRedirection] = useState(false);
+  useEffect(() => { setRedirection(!surLeLienDeClaude && redirectionPossible()); }, [surLeLienDeClaude]);
   /**
    * Deux lignes et un gros bouton (Julien, 2026-12-17 : « c'est quoi ce blabla indigeste ») : sans compte Meta Business,
    * qu'il se crée en chemin ; dans tous les cas, où saisir son numéro. Les phrases sur ce que l'application garde et perd,
@@ -465,7 +468,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
         </div>
       )}
       {/* Sur un téléphone, le conseil de l'ordinateur (lot D du 2026-12-17) : il ne retire pas le bouton. */}
-      <ConseilOrdinateur surLeLienDeClaude={surLeLienDeClaude} />
+      <ConseilOrdinateur surLeLienDeClaude={surLeLienDeClaude} compteMeta={compte ?? 'nsp'} />
       {sansCompte && <p data-testid="coexistence-sans-compte" className="text-sm text-ink-700">{t(GARDER_APPLICATION_COURT.sansCompte.fr, GARDER_APPLICATION_COURT.sansCompte.en)}</p>}
       <p data-testid="coexistence-numero" className="mt-2 text-sm font-medium text-ink-900 first:mt-0">{t(GARDER_APPLICATION_COURT.numero.fr, GARDER_APPLICATION_COURT.numero.en)}</p>
       <div className="mt-4">{boutonCoexistence('grande')}</div>
@@ -800,7 +803,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       <AideErreurMeta code={connexion.erreurMeta} garder={ligne || choix === 'fourni' ? undefined : () => { void connexion.connect({ coexistence: true }); }} />
       <ContactPerdu connexion={connexion} avantDeReprendre={oublierCode} />
       {casMeta && !connecte && (panneauMeta ? (
-        <ModeOperatoire cas={casMeta} fenetreOuverte={connexion.busy} numero={choix === 'fourni' ? numero : null} code={choix === 'fourni' ? code : null}
+        <ModeOperatoire cas={casMeta} fenetreOuverte={connexion.busy && !redirection} numero={choix === 'fourni' ? numero : null} code={choix === 'fourni' ? code : null}
           onMasquer={() => setPanneauMeta(false)} onEcrire={ecrireAuSupport ? () => setEcrire(true) : undefined} />
       ) : (
         <p className="mt-4 text-sm">

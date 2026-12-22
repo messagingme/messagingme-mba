@@ -9264,7 +9264,11 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   `/connecter-whatsapp?connexion=<issue>` (`ISSUES_RETOUR`, liste partagée avec la page). L'adresse de retour est
   `<PUBLIC_API_URL>/embedded-signup/retour`, déclarée dans l'app Meta (« Valid OAuth Redirect URIs »). Pas pour la ligne
   de crédit ni la page du lien de Claude Code. En coexistence, `ConseilOrdinateur` dit alors la saisie du code d'accès
-  dans WhatsApp Business au lieu de renvoyer vers l'ordinateur.
+  dans WhatsApp Business au lieu de renvoyer vers l'ordinateur : l'encart donne quatre étapes (la première suit la réponse du
+  tunnel sur le compte Meta Business) et un film (`web/public/films/connecter-telephone[.en].mp4`). 🔴 La redirection ne dit
+  pas QUEL compte vient d'être partagé, et le jeton ouvre tous ceux du client : `seulComptePossible` ne choisit que s'il
+  n'en reste qu'UN (pas dans un autre espace, un seul numéro, dans l'application ou non comme le départ le demandait), et
+  refuse au moindre doute (`plusieurs_comptes`, la page renvoie à l'ordinateur). La fenêtre muette ne choisit jamais.
 - 🔴 **La fenêtre restée sans issue** (plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`, l'espace azw1y0) :
   une fenêtre de Meta peut ne rien rendre du tout (ni code, ni annonce, ni page quittée : un iPhone qui change d'onglet
   ne décharge pas la page). À chaque `fenetre_ouverte`, le serveur lit la dernière étape de fenêtre de l'espace

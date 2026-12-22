@@ -277,8 +277,8 @@ export const CATALOGUE = [
           + 'le code QR, ou recevoir le code). Dans la fenêtre de Meta, saisissez le numéro à relier, celui de votre application '
           + 'WhatsApp Business si vous la gardez (jamais un numéro virtuel), puis allez jusqu’au bouton « Terminer ». Meta reconnaît ce qui est déjà fait : vous ne recommencez '
           + 'pas tout.\n\nVous gardez votre application WhatsApp Business ? Quand la fenêtre montre le code QR, ouvrez '
-          + 'l’application sur votre téléphone : « Paramètres », « Compte », « Plateforme Business », puis « Se connecter à la '
-          + 'plateforme Business », et scannez le code affiché sur l’ordinateur. Si le scan ne passe pas, choisissez « Saisir plutôt '
+          + 'dans l’application le message de « Facebook Business » et touchez « Connect » (sans ce message : « Paramètres », '
+          + '« Compte », « Applications et services professionnels »), puis scannez le code affiché sur l’ordinateur. Si le scan ne passe pas, choisissez « Saisir plutôt '
           + 'le code d’accès » et tapez le code que la fenêtre affiche.\n\nSi Meta affiche une erreur, écrivez-nous depuis la page Support ({{lien_support}}) avec ce qu’elle dit : '
           + 'nous regardons tout de suite.',
         bouton: { libelle: 'Ouvrir « Connecter WhatsApp »', lien: '{{lien_numero}}' },
@@ -291,7 +291,7 @@ export const CATALOGUE = [
           + 'and keep your phone only for what Meta asks of it (scanning the QR code, or receiving the code). In Meta’s window, '
           + 'enter the number to connect, the one of your WhatsApp Business app if you keep it (never a virtual number), then go all the way to the “Finish” button. Meta recognises what is already '
           + 'done: you do not start over.\n\nKeeping your WhatsApp Business app? When the window shows the QR code, open the '
-          + 'app on your phone: “Settings”, “Account”, “Business Platform”, then “Connect to the Business Platform”, and scan the '
+          + 'message from “Facebook Business” in the app and tap “Connect” (no message? “Settings”, “Account”, “Business apps and services”), then scan the '
           + 'code shown on the computer. If scanning does not work, choose to enter the access code instead and type the code the '
           + 'window shows.\n\nIf Meta shows an error, write to us from the Support page ({{lien_support}}) with '
           + 'what it says: we look right away.',

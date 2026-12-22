@@ -3079,6 +3079,8 @@ async function main(): Promise<void> {
       // Le passage en coexistence d'un espace relié par QR code (plan 2026-10-24) : son appareil lié se retire par le
       // client du service de connexions, celui de la page du lien (`connexionApplication`).
       retirerCompteApplication: (tenant: string) => retirerLeCompteApplication(connexionApplication, tenant),
+      // Les comptes d'un autre espace, écartés quand le client en a plusieurs et que rien n'annonce le bon (2026-12-22).
+      comptesDAutresEspaces: (tenant: string, comptes: readonly string[]) => esCredentialsStore.comptesDAutresEspaces(tenant, comptes),
       // Une coexistence coupée par Meta, refaite (tâche 6 du plan de la coexistence) : la garde des envois de CETTE copie
       // est vidée, comme après « Relier » ; les autres copies gardent au plus `NUMERO_DELIE_TTL_MS` de retard.
       leverCoupure: async (tenant: string) => {

@@ -15,14 +15,53 @@ export const CONSEIL_ORDINATEUR = {
   },
   /**
    * Sur téléphone, par la redirection (2026-12-21) : plus besoin d'ordinateur, mais le code d'accès se tape dans WhatsApp
-   * Business. Le client ne « garde » aucun onglet : il revient à son navigateur.
+   * Business. Quatre étapes, relevées sur l'essai filmé de Julien (2026-12-22) : le message de Facebook mène droit à la
+   * saisie, là où le menu « Plateforme Business » a déménagé ; et le retour au navigateur est l'étape qu'on oublie.
    */
   preparation: {
-    titre: { fr: 'À la fin, Meta vous montrera un code', en: 'At the end, Meta will show you a code' },
-    texte: {
-      fr: 'Ouvrez alors WhatsApp Business : Paramètres, Compte, Plateforme Business, et saisissez le code. Puis revenez dans votre navigateur pour terminer.',
-      en: 'Then open WhatsApp Business: Settings, Account, Business Platform, and enter the code. Then come back to your browser to finish.',
+    titre: { fr: 'Avant de partir chez Meta : 4 étapes à retenir', en: 'Before you go to Meta: 4 steps to remember' },
+    /** L'écran de Meta où l'on choisit son compte : la consigne suit la réponse donnée à « Avez-vous un compte Meta Business ? ». */
+    compte: {
+      oui: {
+        titre: { fr: 'Choisissez votre compte Meta Business', en: 'Choose your Meta Business account' },
+        texte: { fr: 'Prenez le vôtre dans la liste, n’en créez pas un nouveau.', en: 'Pick yours in the list, do not create a new one.' },
+      },
+      non: {
+        titre: { fr: 'Créez votre compte Meta Business', en: 'Create your Meta Business account' },
+        texte: {
+          fr: 'Choisissez « Créer un portefeuille business », puis donnez le nom de votre entreprise.',
+          en: 'Choose “Create a Business portfolio”, then enter your business name.',
+        },
+      },
+      nsp: {
+        titre: { fr: 'Votre compte Meta Business', en: 'Your Meta Business account' },
+        texte: {
+          fr: 'S’il est dans la liste, choisissez-le. Sinon, choisissez « Créer un portefeuille business ».',
+          en: 'If it is in the list, choose it. If not, choose “Create a Business portfolio”.',
+        },
+      },
     },
+    etapes: [
+      {
+        titre: { fr: 'Copiez le code', en: 'Copy the code' },
+        texte: { fr: 'Meta affiche un code d’accès : touchez « Copier ».', en: 'Meta shows an access code: tap “Copy”.' },
+      },
+      {
+        titre: { fr: 'Collez-le dans WhatsApp Business', en: 'Paste it in WhatsApp Business' },
+        texte: {
+          fr: 'Ouvrez le message de « Facebook Business », touchez « Connect », puis collez le code.',
+          en: 'Open the message from “Facebook Business”, tap “Connect”, then paste the code.',
+        },
+      },
+      {
+        titre: { fr: 'Revenez ici, dans votre navigateur', en: 'Come back here, to your browser' },
+        texte: {
+          fr: 'Rien n’est relié sans cela. Allez jusqu’au bout chez Meta. À la fin, touchez le bouton bleu, pas « Ajouter un moyen de paiement ».',
+          en: 'Nothing is connected without this. Go through Meta’s last screens. At the end, tap the blue button, not “Add payment method”.',
+        },
+      },
+    ],
+    film: { fr: 'Voir les étapes en vidéo (1 min 25)', en: 'Watch the steps (1 min 25)' },
   },
   /** Sur la page du lien de Claude, l'adresse a perdu son jeton : le lien se redemande, depuis l'ordinateur. */
   texteLien: {
@@ -39,7 +78,11 @@ export const CONSEIL_ORDINATEUR = {
  * Claude efface son jeton de l'adresse, et l'adresse copiée mènerait l'ordinateur à « lien expiré » ; elle dit de redemander
  * le lien.
  */
-export function ConseilOrdinateur({ surLeLienDeClaude = false }: { surLeLienDeClaude?: boolean }) {
+export function ConseilOrdinateur({ surLeLienDeClaude = false, compteMeta = 'nsp' }: {
+  surLeLienDeClaude?: boolean;
+  /** La réponse du tunnel à « Avez-vous un compte Meta Business ? » ; sans réponse, « je ne sais pas ». */
+  compteMeta?: 'oui' | 'non' | 'nsp';
+}) {
   const t = useT();
   const [telephone, setTelephone] = useState(false);
   const [redirection, setRedirection] = useState(false);
@@ -48,9 +91,28 @@ export function ConseilOrdinateur({ surLeLienDeClaude = false }: { surLeLienDeCl
   if (!telephone) return null;
   if (redirection) {
     return (
-      <div data-testid="preparation-code-acces" className="mb-4 rounded-carte border border-ink-100 bg-surface-subtle p-4 text-sm text-ink-900">
-        <p className="font-semibold">{t(CONSEIL_ORDINATEUR.preparation.titre.fr, CONSEIL_ORDINATEUR.preparation.titre.en)}</p>
-        <p className="mt-1 text-ink-700">{t(CONSEIL_ORDINATEUR.preparation.texte.fr, CONSEIL_ORDINATEUR.preparation.texte.en)}</p>
+      <div data-testid="preparation-code-acces" className="mb-4 rounded-carte bg-brand-600 p-4 text-sm text-white">
+        <p className="text-base font-semibold">{t(CONSEIL_ORDINATEUR.preparation.titre.fr, CONSEIL_ORDINATEUR.preparation.titre.en)}</p>
+        <ol className="mt-3 space-y-3">
+          {[CONSEIL_ORDINATEUR.preparation.compte[compteMeta], ...CONSEIL_ORDINATEUR.preparation.etapes].map((e, i) => (
+            <li key={e.titre.fr} className="flex gap-3">
+              <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-brand-700">{i + 1}</span>
+              <span>
+                <span className="block font-semibold">{t(e.titre.fr, e.titre.en)}</span>
+                <span className="mt-0.5 block text-brand-50">{t(e.texte.fr, e.texte.en)}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        {/* Replié : un film vertical déployé repousserait le bouton du départ hors de l'écran. */}
+        <details className="mt-4">
+          <summary data-testid="voir-film-connexion" className="cursor-pointer list-none rounded-controle bg-white px-3 py-2 text-center font-semibold text-brand-700">
+            {t(CONSEIL_ORDINATEUR.preparation.film.fr, CONSEIL_ORDINATEUR.preparation.film.en)}
+          </summary>
+          <video data-testid="film-connexion-telephone" className="mt-2 w-full rounded-controle bg-black" controls playsInline preload="none"
+            src={t('/films/connecter-telephone.mp4', '/films/connecter-telephone.en.mp4')}
+            poster={t('/films/connecter-telephone.webp', '/films/connecter-telephone.en.webp')} />
+        </details>
       </div>
     );
   }

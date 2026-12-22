@@ -71,6 +71,10 @@ Plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`.
 - **Un numéro pas encore listé par Meta** juste après la fin : le retour dit « sans numéro, relancez », et le client
   refait tout. Un ou deux essais espacés de `listPhones` au retour coûteraient peu.
 - **Un durcissement du retour**, noté dans `docs/prive/` (le dépôt est public).
+- **Les fiches d'aide** « Garder mon application » (trois langues) donnent encore le chemin « Plateforme Business », devenu
+  « Applications et services professionnels », et décrivent le QR code ; sur téléphone Meta donne un code à copier.
+- **Un client à plusieurs comptes possibles** est renvoyé vers l'ordinateur : un choix du numéro à l'écran, au retour, le
+  ferait finir sur son téléphone.
 - **Ouvrir à tous les téléphones** après l'essai réel : retirer la marque d'essai de `redirectionPossible`.
 - **Le lien de Claude Code** sur téléphone garde la fenêtre : son retour devrait mener à une page sans session.
 

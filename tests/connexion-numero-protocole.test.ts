@@ -45,7 +45,8 @@ describe('connexion du numéro possédée par account', () => {
       retirerCompteApplication: async () => { appels.push('retrait'); return 'aucun'; },
       leverCoupure: async () => { appels.push('lever'); return false; },
       noterHistorique: async () => { appels.push('historique'); },
-      numeroCoupe: async () => null,
+      comptesDAutresEspaces: async () => new Set<string>(),
+    numeroCoupe: async () => null,
     };
     const traces: TraceConnexionNumero[] = [];
 
@@ -137,7 +138,8 @@ describe('connexion en coexistence', () => {
       retirerCompteApplication: async () => { appels.push('retrait'); return o.retrait ? o.retrait() : 'retire'; },
       leverCoupure: async () => { appels.push('lever'); return o.lever ? o.lever() : false; },
       noterHistorique: async (t, n) => { appels.push(`historique:${t}:${n}`); await o.historique?.(); },
-      numeroCoupe: async () => o.coupe ?? null,
+      comptesDAutresEspaces: async () => new Set<string>(),
+    numeroCoupe: async () => o.coupe ?? null,
     };
     const traces: TraceConnexionNumero[] = [];
     const connecter = (evenement?: string) => connecterNumero(deps, {

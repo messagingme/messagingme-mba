@@ -48,6 +48,8 @@ export const FENETRE_BLOQUEE = {
 
 /** Le bouton qui ouvre la fenêtre de Meta en coexistence, sur la carte qui garde l'application (lot 5 du 2026-11-17). */
 export const COEXISTENCE_BOUTON = { fr: 'Ouvrir la fenêtre de Meta', en: 'Open the Meta window' } as const;
+/** Le même bouton quand l'onglet LUI-MÊME part chez Meta (redirection, sur téléphone) : aucune fenêtre ne s'ouvre. */
+export const REDIRECTION_BOUTON = { fr: 'J’ai compris, aller chez Meta', en: 'Got it, go to Meta' } as const;
 
 /**
  * Ce que la console dit sous ce bouton, au moment du choix : ce que l'application garde et perd, ce que Meta facture, et
