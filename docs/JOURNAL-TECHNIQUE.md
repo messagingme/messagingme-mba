@@ -46,6 +46,12 @@ sans le montrer ; or Meta ne s'en sert que pour valider le template.
   repli, le bloc avant la fiche, l'exécuteur qui ne transmet pas, la recette qui décrit le bloc). Trois e2e de l'écran
   verts sur un build de production avant le push.
 - **Déploiement** `50875505234` (sans migration).
+- **Suite, le 2026-12-22** : la console (`8afd6d5aa`) a rendu la CI racine rouge. Sa spec d'écran citait
+  `api.messagingme.app`, ce que `tests/ci-decoupage.test.ts` interdit : écrite après le passage de la suite entière, elle
+  n'avait pas été relue par elle. Le même run a révélé la faille GHSA-2m3w-6mh6-8j3w de papaparse (temps quadratique sur
+  des guillemets mal fermés), montée en 5.7.2 : 400 ko lus en 13 s avant, 12 ms après ; la lecture se faisait déjà dans un
+  worker à échéance, l'API ne gelait pas. Les tests « un fichier lent ne bloque pas la boucle » fabriquaient leur
+  lenteur AVEC cette faille : corrigée, ils ne prouvaient plus rien. Nouveau document lent (`TRES_LENT`, `tests/boucle.ts`).
 
 ## 2026-12-21 : les retours de l'essai 401 : la médiathèque depuis le panneau, des liens cliquables, le CSM qui avance seul après le clic (parité des deux CSM, lot 6, `5dc893340`)
 

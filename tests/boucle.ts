@@ -27,8 +27,15 @@ export async function retardPendant<T>(f: () => Promise<T>): Promise<{ retard: n
   }
 }
 
-/** Guillemets mal placés puis une traîne d'espaces : papaparse y passe un temps en N x K (relevé le 2026-09-30). */
-export const csvLent = (n: number, k: number): string => `"${'a"'.repeat(n)}${' '.repeat(k)}\nx`;
+/**
+ * `n` guillemets mal placés dans un champ jamais fermé : papaparse les essaie un à un, environ 4 µs pièce par `parseCsv`
+ * (mesuré le 2026-12-22 en 5.7.2). La traîne d'espaces d'avant, en N x K, était la faille GHSA-2m3w-6mh6-8j3w : 13 s pour
+ * 400 ko en 5.5.4, 12 ms depuis 5.7.1. Un document qui n'est plus lent ne prouve plus rien : le remesurer à chaque montée.
+ */
+export const csvLent = (n: number): string => `"${'a"'.repeat(n)}\nx`;
+
+/** Plus d'une seconde de lecture, et 990 ko une fois les guillemets échappés en JSON : sous le mégaoctet que toute route accepte. */
+export const TRES_LENT = 330_000;
 
 // Les sondes que les tests du lecteur (`tests/lib-hors-boucle.test.ts`) font tourner DANS le worker.
 

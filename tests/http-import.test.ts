@@ -12,7 +12,7 @@ import { collectionsInertes, etiquettesInertes, journalMuet, klaviyoInerte } fro
 import { MIDI_COLLECTIONS, T_COLLECTIONS, monterCollections } from './collections-faux';
 import { traiterCollections } from '../src/shopify/collections';
 import { MIDI_ETIQUETTES, monterEtiquettes } from './etiquettes-faux';
-import { csvLent, retardPendant } from './boucle';
+import { csvLent, retardPendant, TRES_LENT } from './boucle';
 import { LimiteOffreError } from '../src/offres/refus';
 import { DROITS, type Fonction } from '../src/offres/offres';
 import { ACTIVITE_COMPLETE_DEPUIS, REPONSES_COMPLETES_DEPUIS } from '../src/crm/segments';
@@ -729,13 +729,13 @@ describe('import : plafond de corps dédié et refus lisible', { timeout: 30_000
   });
 
   it('🔴 un fichier lent à lire ne bloque pas la boucle d’événements, sur l’aperçu comme sur l’import', async () => {
-    // Relevé le 2026-09-30 : lu dans le fil principal, un tel fichier (guillemets mal placés puis des espaces, un
-    // coût en N x K dans papaparse) figeait l'API pour tous les espaces. Il se lit désormais dans un worker.
+    // Relevé le 2026-09-30 : lu dans le fil principal, un tel fichier (des guillemets mal
+    // placés) figeait l'API pour tous les espaces. Il se lit désormais dans un worker.
     const app = inject(new FakeContacts(), new FakeFields());
     await app.ready(); // le démarrage du serveur ne doit pas entrer dans la mesure
     for (const url of ['/tenants/t1/contacts/import/preview', '/tenants/t1/contacts/import']) {
       const { retard, duree, resultat } = await retardPendant(() =>
-        app.inject({ method: 'POST', url, ...auth(), payload: { csv: csvLent(1_000, 200_000), optIn: true } }));
+        app.inject({ method: 'POST', url, ...auth(), payload: { csv: csvLent(TRES_LENT), optIn: true } }));
       expect(resultat.statusCode, url).not.toBe(500);
       expect(duree, url).toBeGreaterThan(500);
       expect(retard, url).toBeLessThan(duree / 4);

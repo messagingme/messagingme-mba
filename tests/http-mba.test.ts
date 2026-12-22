@@ -11,7 +11,7 @@ import type { EssaiMba, EssaiMbaAEcrire } from '../src/mba/essais';
 import { ESSAIS_AFFICHES, RETENTION_ESSAIS_JOURS } from '../src/agent/test-runs';
 import { readFileSync } from 'node:fs';
 import { mbaInerte } from './routes-inertes';
-import { csvLent, retardPendant } from './boucle';
+import { csvLent, retardPendant, TRES_LENT } from './boucle';
 
 const SECRET = 'test-secret';
 let adminTok = '';
@@ -482,7 +482,7 @@ describe('routes MBA : FAQ', { timeout: 30_000 }, () => {
     const { server } = app();
     await server.ready(); // le démarrage du serveur ne doit pas entrer dans la mesure
     const { retard, duree, resultat } = await retardPendant(() =>
-      server.inject({ method: 'POST', url: url('/faq/preview'), ...h(adminTok), payload: { csv: csvLent(1_000, 200_000) } }));
+      server.inject({ method: 'POST', url: url('/faq/preview'), ...h(adminTok), payload: { csv: csvLent(TRES_LENT) } }));
     expect(resultat.statusCode).not.toBe(500);
     expect(duree).toBeGreaterThan(500);
     expect(retard).toBeLessThan(duree / 4);

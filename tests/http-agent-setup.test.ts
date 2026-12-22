@@ -14,7 +14,7 @@ import { MAX_FICHES_PAR_PAGE } from '../src/agent/scrape';
 import { LlmApiError } from '../src/llm/errors';
 import { capturerJournal } from './journal';
 import { assistantAgentInerte } from './routes-inertes';
-import { csvLent, retardPendant } from './boucle';
+import { csvLent, retardPendant, TRES_LENT } from './boucle';
 import { creerTourEntretien } from '../src/agent/setup/tour-entretien';
 
 /**
@@ -1020,13 +1020,13 @@ describe('conversation de construction', () => {
     });
 
     it('🔴 un document lent à découper ne bloque pas la boucle d’événements', async () => {
-      // Relevé le 2026-09-30 : lu dans le fil principal, un tel texte (guillemets mal placés puis des espaces, que le
+      // Relevé le 2026-09-30 : lu dans le fil principal, un tel texte (des guillemets mal placés, que le
       // découpage essaie de lire en CSV) figeait l'API pour tous les espaces. Il se lit désormais dans un worker.
       const { srv } = app({});
       await srv.ready(); // le démarrage du serveur ne doit pas entrer dans la mesure
       const { retard, duree, resultat } = await retardPendant(() => srv.inject({
         method: 'POST', url: urlPiece('t1'), ...h(adminTok),
-        payload: { nom: 'lent.txt', dataUrl: dataUrl(csvLent(2_000, 400_000)) },
+        payload: { nom: 'lent.txt', dataUrl: dataUrl(csvLent(TRES_LENT)) },
       }));
       expect(resultat.statusCode).not.toBe(500);
       expect(duree).toBeGreaterThan(500);

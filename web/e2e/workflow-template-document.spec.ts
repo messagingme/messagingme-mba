@@ -14,7 +14,7 @@ const AVEC_PDF = {
   headerFormat: 'DOCUMENT', headerMediaUrl: 'https://cdn.example/exemple.pdf',
   body: 'Bonjour {{1}}, voici notre proposition.', buttons: [], isCarousel: false, editable: false,
 };
-const PDF_DU_BLOC = 'https://api.messagingme.app/m/01j7zq8h3m4n5p6q7r8s9t0v2x.pdf';
+const PDF_DU_BLOC = 'https://fichiers.exemple.fr/m/01j7zq8h3m4n5p6q7r8s9t0v2x.pdf';
 
 function blocTemplate(id: string, data: Record<string, unknown> = {}) {
   return {

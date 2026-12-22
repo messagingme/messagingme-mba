@@ -10,7 +10,7 @@ import type { PageDistante } from '../src/lib/page-distante';
 import { MAX_FICHES_PAR_PAGE } from '../src/agent/scrape';
 import { CORPS_MAX } from '../src/agent/resolvers/connaissance';
 import { connaissanceInerte } from './routes-inertes';
-import { csvLent, retardPendant } from './boucle';
+import { csvLent, retardPendant, TRES_LENT } from './boucle';
 
 /**
  * Routes de la base de connaissance d'un agent IA.
@@ -616,13 +616,13 @@ describe('base de connaissance : importer un DOCUMENT', { timeout: 30_000 }, () 
   ].join(String.fromCharCode(10));
 
   it('🔴 un document lent a decouper ne bloque pas la boucle d evenements', async () => {
-    // Releve le 2026-09-30 : lu dans le fil principal, un tel texte (guillemets mal places puis des espaces, que le
+    // Releve le 2026-09-30 : lu dans le fil principal, un tel texte (des guillemets mal places, que le
     // decoupage essaie de lire en CSV) figeait l API pour tous les espaces. Il se lit desormais dans un worker.
     const { srv } = app();
     await srv.ready(); // le demarrage du serveur ne doit pas entrer dans la mesure
     const { retard, duree, resultat } = await retardPendant(() => srv.inject({
       method: 'POST', url: `${base('t1')}/document`, ...h(adminTok),
-      payload: { nom: 'lent.txt', dataUrl: texteEnDataUrl(csvLent(2_000, 400_000)) },
+      payload: { nom: 'lent.txt', dataUrl: texteEnDataUrl(csvLent(TRES_LENT)) },
     }));
     expect(resultat.statusCode).not.toBe(500);
     expect(duree).toBeGreaterThan(500);
