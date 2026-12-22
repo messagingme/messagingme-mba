@@ -1,7 +1,7 @@
 import type { Langue } from '@/lib/locale';
 
 /**
- * LES DRAPEAUX DES SIX LANGUES, dessinés : Windows n'affiche pas les emojis drapeaux (il écrit « FR »). Simplifiés pour être
+ * LES DRAPEAUX DES LANGUES DE LA CONSOLE, dessinés : Windows n'affiche pas les emojis drapeaux (il écrit « FR »). Simplifiés pour être
  * lus à 24 px de large : l'Espagne sans son blason, le Brésil sans ses étoiles. Le portugais de la console est celui du
  * Brésil, l'anglais porte le drapeau britannique, comme la vitrine.
  */
@@ -20,6 +20,12 @@ const DESSINS: Record<Langue, React.ReactNode> = {
   pt: <><path fill="#009C3B" d="M0 0h24v16H0z" /><path fill="#FFDF00" d="m12 1.8 9.6 6.2-9.6 6.2L2.4 8z" /><circle cx="12" cy="8" r="3.3" fill="#002776" /></>,
   de: <><path fill="#FFCE00" d="M0 0h24v16H0z" /><path fill="#D00" d="M0 0h24v10.67H0z" /><path fill="#000" d="M0 0h24v5.33H0z" /></>,
   it: <><path fill="#fff" d="M0 0h24v16H0z" /><path fill="#009246" d="M0 0h8v16H0z" /><path fill="#CE2B37" d="M16 0h8v16h-8z" /></>,
+  tr: (
+    <>
+      <path fill="#E30A17" d="M0 0h24v16H0z" /><circle cx="8" cy="8" r="4" fill="#fff" /><circle cx="9" cy="8" r="3.2" fill="#E30A17" />
+      <path fill="#fff" d="M11.30 8.00L12.68 7.55L12.68 6.10L13.54 7.27L14.92 6.82L14.06 8.00L14.92 9.18L13.54 8.73L12.68 9.90L12.68 8.45z" />
+    </>
+  ),
 };
 
 /** Décoratif : le nom de la langue est toujours écrit à côté. */

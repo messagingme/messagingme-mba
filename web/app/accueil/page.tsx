@@ -769,7 +769,7 @@ function AccueilInner({ session }: { session: Session }) {
                   à l'écran (2026-09-22). */}
               {avertissementsConnexion.length > 0 && (
                 <div data-testid="avertissements-connexion" className="mt-3 rounded-controle bg-alerte-50 px-3 py-2 text-xs text-alerte-700">
-                  {t('Connecté, avec avertissement', 'Connected, with warning')}{avertissementsConnexion.length > 1 ? 's' : ''} : {avertissementsConnexion.join(' · ')}
+                  {avertissementsConnexion.length > 1 ? t('Connecté, avec avertissements', 'Connected, with warnings') : t('Connecté, avec avertissement', 'Connected, with warning')} : {avertissementsConnexion.join(' · ')}
                 </div>
               )}
               {connexionRenouvelee && avertissementsConnexion.length === 0 && (

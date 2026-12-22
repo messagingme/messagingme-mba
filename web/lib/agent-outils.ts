@@ -254,8 +254,8 @@ export function titreDuChamp(libelle: string): Bilingue {
   return [`Enregistrer : ${libelle}`, `Record: ${libelle}`];
 }
 
-/** Le début de ce titre dans les six langues de la console (tenu par un test, qui lit les dictionnaires). */
-const DEBUTS_TITRE_DE_CHAMP = ['Enregistrer : ', 'Record: ', 'Guardar: ', 'Salvar: ', 'Speichern: ', 'Salva: '];
+/** Le début de ce titre dans chaque langue de la console (tenu par un test, qui lit les dictionnaires). */
+const DEBUTS_TITRE_DE_CHAMP = ['Enregistrer : ', 'Record: ', 'Guardar: ', 'Salvar: ', 'Speichern: ', 'Salva: ', 'Kaydet: '];
 
 /** Un titre que l'écran a proposé lui-même (« Enregistrer : … ») : il suit encore le champ choisi. */
 export function estTitreDeChamp(titre: string): boolean {

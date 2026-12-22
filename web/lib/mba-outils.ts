@@ -105,7 +105,7 @@ export const PLACEHOLDER = '[décrivez la situation]';
 const PLACEHOLDER_EN = '[describe the situation]';
 /** 🔴 Le même trou dans les consignes traduites (`lib/langues/`) : une marque absente d'ici laisserait enregistrer une consigne
  * à trous (tenu par `mba-outils.test.ts`, qui lit les dictionnaires). */
-const MARQUES = [PLACEHOLDER, PLACEHOLDER_EN, '[describa la situación]', '[descreva a situação]', '[beschreiben Sie die Situation]', '[descriva la situazione]'];
+const MARQUES = [PLACEHOLDER, PLACEHOLDER_EN, '[describa la situación]', '[descreva a situação]', '[beschreiben Sie die Situation]', '[descriva la situazione]', '[durumu açıklayın]'];
 
 export function consigneIncomplete(texte: string): boolean {
   return MARQUES.some((m) => texte.includes(m));

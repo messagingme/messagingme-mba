@@ -3,13 +3,13 @@
  * le tsc RACINE (qui type-check tests/ sans --jsx : importer un type depuis i18n.tsx y échoue en TS6142).
  * i18n.tsx le ré-exporte pour que les composants continuent d'importer { Locale } depuis '@/lib/i18n'.
  */
-export const LANGUES = ['fr', 'en', 'es', 'pt', 'de', 'it'] as const;
+export const LANGUES = ['fr', 'en', 'es', 'pt', 'de', 'it', 'tr'] as const;
 
 /** Une langue que la console propose (plan 2026-12-22-console-six-langues). `pt` est le portugais du Brésil. */
 export type Langue = (typeof LANGUES)[number];
 
 /**
- * LA LANGUE DE BASE : celle dans laquelle chaque texte est écrit dans le code, `t('fr', 'en')`. 🔴 Les quatre autres langues
+ * LA LANGUE DE BASE : celle dans laquelle chaque texte est écrit dans le code, `t('fr', 'en')`. 🔴 Les autres langues
  * ont l'ANGLAIS pour base : tout `locale === 'en' ? … : …` leur rend donc l'anglais, jamais le français, et leur
  * dictionnaire (`lib/langues/`) vient par-dessus.
  */
@@ -25,14 +25,14 @@ let affichee: { langue: Langue; traduire: Traduire | null } = { langue: 'fr', tr
 export type Traduire = (fr: string, en: string) => string;
 export const poserLangueAffichee = (langue: Langue, traduire: Traduire | null): void => { affichee = { langue, traduire }; };
 
-const BALISES: Readonly<Record<Langue, string>> = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', pt: 'pt-BR', de: 'de-DE', it: 'it-IT' };
+const BALISES: Readonly<Record<Langue, string>> = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', pt: 'pt-BR', de: 'de-DE', it: 'it-IT', tr: 'tr-TR' };
 export const balise = (locale: Locale): string => BALISES[locale === 'fr' ? 'fr' : affichee.langue === 'fr' ? 'en' : affichee.langue];
 export const dire = (locale: Locale, fr: string, en: string): string => (locale === 'fr' ? fr : affichee.traduire?.(fr, en) ?? en);
 export const ici = (fr: string, en: string): string => dire(baseDe(affichee.langue), fr, en);
 
 /** Chaque langue nommée dans SA langue : c'est ainsi qu'on la reconnaît dans une liste. */
 export const NOMS_LANGUES: Readonly<Record<Langue, string>> = {
-  fr: 'Français', en: 'English', es: 'Español', pt: 'Português', de: 'Deutsch', it: 'Italiano',
+  fr: 'Français', en: 'English', es: 'Español', pt: 'Português', de: 'Deutsch', it: 'Italiano', tr: 'Türkçe',
 };
 
 const estLangue = (l: string | null | undefined): l is Langue => (LANGUES as readonly string[]).includes(l ?? '');
@@ -54,7 +54,7 @@ export function langueDeLAdresse(recherche: string): Langue | null {
 }
 
 /**
- * LA LANGUE DU NAVIGATEUR si c'est l'une des six, `null` sinon (« nl », « ar », ou rien de dit).
+ * LA LANGUE DU NAVIGATEUR si c'est l'une des nôtres, `null` sinon (« nl », « ar », ou rien de dit).
  * `navigator.language` est la PREMIÈRE langue de `navigator.languages`, celle que la personne a mise en tête.
  */
 export function langueDuNavigateur(langue: string | null | undefined): Langue | null {
@@ -63,7 +63,7 @@ export function langueDuNavigateur(langue: string | null | undefined): Langue | 
 }
 
 /**
- * LA LANGUE D'UN PAYS (code ISO à deux lettres), pour un navigateur qui ne parle aucune des six. Un pays à plusieurs
+ * LA LANGUE D'UN PAYS (code ISO à deux lettres), pour un navigateur qui ne parle aucune des nôtres. Un pays à plusieurs
  * langues dont le choix se discute (Suisse, Belgique, Canada) n'y est pas : il ouvre en anglais, comme tout pays absent.
  */
 const PAYS: Readonly<Record<Exclude<Langue, 'en'>, string>> = {
@@ -72,6 +72,7 @@ const PAYS: Readonly<Record<Exclude<Langue, 'en'>, string>> = {
   pt: 'BR PT AO MZ CV GW ST TL',
   de: 'DE AT LI',
   it: 'IT SM VA',
+  tr: 'TR',
 };
 export function langueDuPays(pays: string | null | undefined): Langue | null {
   const p = pays?.trim().toUpperCase();

@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : le turc, septième langue de la console
+
+Demande de Julien, le jour où les six premières se terminaient. Ajouter une langue a coûté une entrée dans `LANGUES`, un
+dictionnaire, un drapeau et un pays : le compilateur a désigné le reste (`Record<Langue, …>`).
+
+- **Deux listes ne sont PAS tenues par le compilateur**, et un test les tient : la marque d'une consigne pré-remplie
+  (`MARQUES`) et le début du titre proposé d'un champ (`DEBUTS_TITRE_DE_CHAMP`).
+- **Le turc décline ses noms** : un suffixe s'accorde avec la dernière voyelle du mot, que le code ne connaît pas quand le mot
+  arrive dans un trou (`{0}`). Les phrases sont donc tournées pour qu'aucun trou ne porte de suffixe.
+- **Un pluriel collé derrière une traduction** (`t('champ', 'field')` suivi d'un « s ») ne vaut qu'en français, en anglais et en
+  espagnol : l'allemand, l'italien et le turc rendaient un mot faux. Le pluriel entre dans le texte traduit.
+
 ## 2026-12-22 : la console en six langues, choisie à la première question de la fenêtre de bienvenue
 
 Plan `docs/superpowers/plans/2026-12-22-console-six-langues.md`. Demande de Julien : « choisissez votre langue » en haut de la

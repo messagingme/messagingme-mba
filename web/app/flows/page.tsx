@@ -291,7 +291,7 @@ function FlowPreviewModal({ flow, onClose }: { flow: FlowSummary; onClose: () =>
   return (
     <Modale
       titre={flow.name}
-      sousTitre={<>{flow.status === 'PUBLISHED' ? t('Publié', 'Published') : t('Brouillon', 'Draft')} · {flow.fields.length} {t('champ', 'field')}{flow.fields.length > 1 ? 's' : ''}</>}
+      sousTitre={<>{flow.status === 'PUBLISHED' ? t('Publié', 'Published') : t('Brouillon', 'Draft')} · {t(`${flow.fields.length} champ${flow.fields.length > 1 ? 's' : ''}`, `${flow.fields.length} field${flow.fields.length > 1 ? 's' : ''}`)}</>}
       taille="petite"
       onClose={onClose}
     >

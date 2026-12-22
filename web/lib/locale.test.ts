@@ -20,9 +20,9 @@ describe('adresseSansLangue', () => {
   });
 });
 
-describe('langueDuNavigateur : l’une des six, sinon rien', () => {
+describe('langueDuNavigateur : l’une des nôtres, sinon rien', () => {
   it('toute variante de chaque langue, quelle que soit la casse', () => {
-    for (const [l, attendu] of [['fr-CA', 'fr'], [' FR-fr ', 'fr'], ['en-US', 'en'], ['es-MX', 'es'], ['pt-PT', 'pt'], ['pt-BR', 'pt'], ['de-AT', 'de'], ['it', 'it']] as const) {
+    for (const [l, attendu] of [['fr-CA', 'fr'], [' FR-fr ', 'fr'], ['en-US', 'en'], ['es-MX', 'es'], ['pt-PT', 'pt'], ['pt-BR', 'pt'], ['de-AT', 'de'], ['it', 'it'], ['tr-TR', 'tr']] as const) {
       expect(langueDuNavigateur(l), l).toBe(attendu);
     }
   });
@@ -34,10 +34,10 @@ describe('langueDuNavigateur : l’une des six, sinon rien', () => {
 
 describe('langueDuPays', () => {
   it('le pays donne sa langue', () => {
-    for (const [p, attendu] of [['FR', 'fr'], ['MA', 'fr'], ['MX', 'es'], ['br', 'pt'], ['AT', 'de'], ['IT', 'it']] as const) expect(langueDuPays(p), p).toBe(attendu);
+    for (const [p, attendu] of [['FR', 'fr'], ['MA', 'fr'], ['MX', 'es'], ['br', 'pt'], ['AT', 'de'], ['IT', 'it'], ['TR', 'tr']] as const) expect(langueDuPays(p), p).toBe(attendu);
   });
 
-  it('un pays aux langues qui se discutent, sans l’une des six, ou inconnu ne dit rien', () => {
+  it('un pays aux langues qui se discutent, sans l’une des nôtres, ou inconnu ne dit rien', () => {
     for (const p of ['CH', 'BE', 'CA', 'NL', 'XX', 'F', 'R G', '', null, undefined]) expect(langueDuPays(p), String(p)).toBeNull();
   });
 });
@@ -92,14 +92,14 @@ describe('sourcesDeLangue', () => {
 
 describe('baseDe', () => {
   it('🔴 toute langue autre que le français a l’anglais pour base, jamais le français', () => {
-    expect(LANGUES.map((l) => [l, baseDe(l)])).toEqual([['fr', 'fr'], ['en', 'en'], ['es', 'en'], ['pt', 'en'], ['de', 'en'], ['it', 'en']]);
+    expect(LANGUES.map((l) => [l, baseDe(l)])).toEqual([['fr', 'fr'], ['en', 'en'], ['es', 'en'], ['pt', 'en'], ['de', 'en'], ['it', 'en'], ['tr', 'en']]);
   });
 });
 
 // La langue portée par l'adresse (lot 18) : la page anglaise de la vitrine envoie vers la console avec `?lang=en`,
 // et la console doit s'ouvrir en anglais au lieu du français par défaut.
 describe('langueDeLAdresse', () => {
-  it('lit les six langues de la console', () => {
+  it('lit chaque langue de la console', () => {
     for (const l of LANGUES) expect(langueDeLAdresse(`?lang=${l}`)).toBe(l);
   });
 

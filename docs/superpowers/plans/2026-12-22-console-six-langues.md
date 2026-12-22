@@ -3,6 +3,9 @@
 Demande de Julien du 2026-12-22 : dans la fenêtre qui s'ouvre quand un espace vient d'être créé, une première question
 en haut, « Choisissez votre langue », avec de petits drapeaux ; français, anglais, espagnol, portugais, allemand, italien.
 
+Le même jour, Julien y a ajouté le **turc** : la console en parle donc sept. Là où ce plan dit « six » ou « quatre langues
+neuves », il décrit les lots 1 et 2, livrés avant lui.
+
 ## Ce qui est décidé
 
 - **Toute la console** est traduite dans les quatre langues neuves (lots 1 et 2). La doc développeurs et `/ops` restent en
@@ -41,7 +44,9 @@ en haut, « Choisissez votre langue », avec de petits drapeaux ; français, ang
 1 et 2, en UNE mise en ligne : le mécanisme, la question, la langue d'ouverture, et toute la console traduite, l'assistant de
    campagne compris (il n'était écrit qu'en français). Les liens `?lang=en` de la vitrine portugaise passent à `?lang=pt`.
    Console et vitrine seules, aucune API.
-3. Les e-mails, et « Traduire les messages reçus » dans les six langues (`LangueConsole`, `src/traduction/traduire.ts`) : contrainte de langue élargie (`identities`, `inscriptions_attente`, `emails_produit_textes`), textes en
+   Puis le turc, en une seconde mise en ligne de la console seule : une entrée de plus dans `LANGUES`, un dictionnaire, un
+   drapeau, un pays.
+3. Les e-mails, et « Traduire les messages reçus » dans les sept langues (`LangueConsole`, `src/traduction/traduire.ts`) : contrainte de langue élargie (`identities`, `inscriptions_attente`, `emails_produit_textes`), textes en
    six langues, la langue de l'inscription envoyée telle quelle. Migration `avant`, puis l'API, puis la console.
 
 ## Tests

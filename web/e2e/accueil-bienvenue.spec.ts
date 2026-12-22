@@ -65,7 +65,7 @@ test.describe(`L’accueil d’un nouveau membre (${AG})`, () => {
     await page.goto('/accueil');
     const choix = page.getByTestId('choix-langue');
     await expect(choix).toContainText('Choisissez votre langue');
-    await expect(choix.getByRole('button')).toHaveText(['Français', 'English', 'Español', 'Português', 'Deutsch', 'Italiano']);
+    await expect(choix.getByRole('button')).toHaveText(['Français', 'English', 'Español', 'Português', 'Deutsch', 'Italiano', 'Türkçe']);
     await expect(page.getByTestId('choix-langue-fr')).toHaveAttribute('aria-pressed', 'true');
     // Elle passe avant le bandeau et la checklist.
     const haut = (await choix.boundingBox())!.y;
@@ -84,7 +84,7 @@ test.describe(`L’accueil d’un nouveau membre (${AG})`, () => {
     await expect(page.getByTestId('choix-langue-de')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('la planète, à gauche du logo, ouvre les six drapeaux ; le menu du compte ne porte plus la langue', async ({ page }) => {
+  test('la planète, à gauche du logo, ouvre les drapeaux ; le menu du compte ne porte plus la langue', async ({ page }) => {
     await monter(page, { aFaire: false });
     await page.goto('/accueil');
     const planete = page.getByTestId('langue-console');
@@ -94,7 +94,7 @@ test.describe(`L’accueil d’un nouveau membre (${AG})`, () => {
     await expect(page.getByRole('menu')).not.toContainText('Langue');
     await page.keyboard.press('Escape');
     await planete.click();
-    await expect(page.getByRole('menuitemradio')).toHaveText(['Français', 'English', 'Español', 'Português', 'Deutsch', 'Italiano']);
+    await expect(page.getByRole('menuitemradio')).toHaveText(['Français', 'English', 'Español', 'Português', 'Deutsch', 'Italiano', 'Türkçe']);
     await expect(page.getByTestId('langue-console-fr')).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);

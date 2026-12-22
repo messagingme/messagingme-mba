@@ -10,6 +10,7 @@ import es from './langues/es.json';
 import pt from './langues/pt.json';
 import de from './langues/de.json';
 import it_ from './langues/it.json';
+import tr from './langues/tr.json';
 
 /**
  * Les aides pures de l'onglet « Outils » de l'agent de Meta (spec 2026-09-21-outils-maison-mba, § 9).
@@ -144,10 +145,10 @@ describe('le nom technique et les consignes', () => {
 });
 
 describe('le titre proposé d’un outil « Enregistrer une information »', () => {
-  it('🔴 est reconnu dans les six langues, sinon il resterait sur le premier champ choisi', () => {
+  it('🔴 est reconnu dans chaque langue, sinon il resterait sur le premier champ choisi', () => {
     const [fr, en] = titreDuChamp('Ville');
-    const titres = [fr, en, ...[es, pt, de, it_].map((d) => creerTraducteur(d)(fr, en))];
-    expect(new Set(titres).size).toBe(6);
+    const titres = [fr, en, ...[es, pt, de, it_, tr].map((d) => creerTraducteur(d)(fr, en))];
+    expect(new Set(titres).size).toBe(7);
     expect(titres.filter((x) => !estTitreDeChamp(x))).toEqual([]);
     expect(estTitreDeChamp('Noter la ville')).toBe(false);
   });

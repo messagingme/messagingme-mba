@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 /**
  * i18n léger, sans dépendance : chaque chaîne porte son français et son anglais AU POINT D'APPEL via
- * `t('texte FR', 'EN text')`. Les quatre autres langues (es, pt, de, it) ont un dictionnaire dans `lib/langues/`, cherché
+ * `t('texte FR', 'EN text')`. Les autres langues (es, pt, de, it, tr) ont un dictionnaire dans `lib/langues/`, cherché
  * par le texte anglais et chargé seulement quand la langue est choisie ; un texte absent s'affiche en ANGLAIS
  * (`lib/dictionnaire.ts`). Rien à faire donc en ajoutant un texte : `npm run console:langues` dit ce qui reste à traduire.
  *
@@ -25,6 +25,7 @@ const DICTIONNAIRES: Record<Exclude<Langue, 'fr' | 'en'>, () => Promise<{ defaul
   pt: () => import('./langues/pt.json'),
   de: () => import('./langues/de.json'),
   it: () => import('./langues/it.json'),
+  tr: () => import('./langues/tr.json'),
 };
 
 interface Etat { langue: Langue; traduire: Traduire | null }
@@ -71,7 +72,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       } catch { /* non bloquant */ }
     }
     if (!demanderPays) return;
-    // Le navigateur ne parle aucune des six : le pays de l'IP départage (`app/pays/route.ts`). Sans réponse, l'anglais reste.
+    // Le navigateur ne parle aucune des nôtres : le pays de l'IP départage (`app/pays/route.ts`). Sans réponse, l'anglais reste.
     const tour = derniere.current;
     void fetch('/pays').then((r) => r.json()).then((corps: unknown) => {
       const pays = (corps as { pays?: unknown } | null)?.pays;

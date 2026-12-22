@@ -4,7 +4,7 @@ import { test, expect, type Page } from './aide/test';
 
 /**
  * LA LANGUE À L'OUVERTURE DE LA CONSOLE (aide à la connexion, lot 2, puis plan 2026-12-22-console-six-langues) : la langue du
- * navigateur si c'est l'une des six, sinon celle du pays de l'IP, sinon l'anglais. Un lien `?lang=` et un choix mémorisé
+ * navigateur si c'est l'une des nôtres, sinon celle du pays de l'IP, sinon l'anglais. Un lien `?lang=` et un choix mémorisé
  * l'emportent, et ni le navigateur ni le pays ne sont JAMAIS mémorisés (la règle : `langueInitiale`, `lib/locale.ts`). La
  * page de choix : `/autoriser` sans demande, qui s'affiche sans aucun appel à l'API.
  */
@@ -14,7 +14,7 @@ const EN = 'Start the connection again from your application';
 const DEBUT = 'This page opens from your application';
 
 /** Le texte de la page dans une langue neuve, lu dans son dictionnaire : le test suit une traduction retouchée. */
-function traduit(langue: 'es' | 'pt' | 'de' | 'it'): string {
+function traduit(langue: 'es' | 'pt' | 'de' | 'it' | 'tr'): string {
   const dico = JSON.parse(readFileSync(join(__dirname, '..', 'lib', 'langues', `${langue}.json`), 'utf8')) as Record<string, string>;
   const cle = Object.keys(dico).find((k) => k.startsWith(DEBUT) && k.includes(EN));
   if (!cle) throw new Error(`« ${DEBUT}… ${EN} » n’est pas traduit en ${langue}`);
@@ -81,6 +81,13 @@ test.describe('un navigateur dans une langue que la console ne parle pas', () =>
     await expect(page.getByTestId('autoriser-absente')).toContainText(traduit('pt'));
     await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
     expect(await memorisee(page)).toBeNull();
+  });
+
+  test('🔴 en Turquie, le turc', async ({ page }) => {
+    await pays(page, 'TR');
+    await ouvrir(page);
+    await expect(page.getByTestId('autoriser-absente')).toContainText(traduit('tr'));
+    await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
   });
 
   test('🔴 aux Pays-Bas, l’anglais', async ({ page }) => {

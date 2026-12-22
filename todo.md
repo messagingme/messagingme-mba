@@ -431,16 +431,16 @@ de paiement.
 - **Code mort** : la branche `etat === 'free'` de la ligne (`QuiRegleMeta.tsx`) n'est plus atteignable dans la console.
 - **`CarteDeChoix`** : le lien « En savoir plus » s'étire sur toute la largeur (`self-start`).
 
-## La console en six langues : ce qui reste (2026-12-22)
+## La console en sept langues : ce qui reste (2026-12-22)
 
-Plan `docs/superpowers/plans/2026-12-22-console-six-langues.md`, lots 1 et 2 livrés.
-- **Le lot 3 : les e-mails dans les six langues**, et « Traduire les messages reçus » vers l'espagnol, le portugais,
-  l'allemand et l'italien. Le serveur n'accepte que `fr` et `en` : les contraintes d'`identities.langue`,
+Plan `docs/superpowers/plans/2026-12-22-console-six-langues.md`, lots 1 et 2 livrés, turc compris.
+- **Le lot 3 : les e-mails dans les sept langues**, et « Traduire les messages reçus » vers l'espagnol, le portugais,
+  l'allemand, l'italien et le turc. Le serveur n'accepte que `fr` et `en` : les contraintes d'`identities.langue`,
   `inscriptions_attente.langue` et `emails_produit_textes.langue`, `LangueConsole` (`src/traduction/traduire.ts`), les
   textes de `src/emails-produit/catalogue.ts` et l'e-mail d'inscription.
-- **Le bot d'aide et le récapitulatif de la veille** répondent en anglais dans les quatre langues neuves (`src/aide/repondre.ts`,
+- **Le bot d'aide et le récapitulatif de la veille** répondent en anglais dans les langues neuves (`src/aide/repondre.ts`,
   `src/aide/recap-rendu.ts` : `'fr' | 'en'`). Le bot peut répondre dans la langue de la question ; ses fiches restent en anglais.
-- **Les refus écrits par l'API en français** s'affichent tels quels dans les cinq autres langues.
+- **Les refus écrits par l'API en français** s'affichent tels quels dans les autres langues.
 - **Les attestations** Shopify, WooCommerce et Klaviyo restent en français ou en anglais : le texte coché est enregistré,
   et le serveur ne connaît que ces deux-là.
 - **À l'ouverture dans une langue neuve** (relecture du 2026-12-22) : l'écran s'affiche en français le temps que le

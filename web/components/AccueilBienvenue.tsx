@@ -73,7 +73,8 @@ export function AccueilBienvenue({ tenantId, admin, fonctionOuverte, onFermer }:
           className="aspect-video w-full bg-navy-800" aria-label={t('Film de bienvenue', 'Welcome film')} />
       ) : (
       <div className="relative bg-navy-800 px-6 pb-6 pt-7 text-white">
-        <p className="text-xs font-semibold uppercase tracking-wide text-brand-200">{t('Messaging Me', 'Messaging Me')}</p>
+        {/* `lang` : en turc, la mise en majuscules du navigateur écrirait « MESSAGİNG ME ». */}
+        <p lang="en" className="text-xs font-semibold uppercase tracking-wide text-brand-200">Messaging Me</p>
         <h2 className="mt-2 text-2xl font-bold leading-tight">{t('Bienvenue dans votre console.', 'Welcome to your console.')}</h2>
         <p className="mt-2 max-w-sm text-sm leading-relaxed text-navy-100 sm:max-w-xs">
           {admin

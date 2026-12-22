@@ -387,15 +387,15 @@ Les groupes **Scénario**, **AI Agent**, **Contenu**, **Tools**, **Paramètres**
 Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **Abonnement** avec l'offre de l'espace
 (Free, Pro ou Entreprise), qui mène à la page Offre, **Billing**, qui ouvre le portail de Stripe pour les factures
 (un espace qui n'a rien payé par carte le dit), Déconnexion ; depuis le 2026-10-13). RBAC = barrière serveur (preHandler), l'UI ne fait que masquer.
-- ✅ **La console en SIX LANGUES** (2026-12-22, plan `2026-12-22-console-six-langues` ; français et anglais avant) :
-  français, anglais, espagnol, portugais du Brésil, allemand, italien. Un petit drapeau par langue, un clic, et TOUTE
+- ✅ **La console en SEPT LANGUES** (2026-12-22, plan `2026-12-22-console-six-langues` ; français et anglais avant) :
+  français, anglais, espagnol, portugais du Brésil, allemand, italien, turc. Un petit drapeau par langue, un clic, et TOUTE
   l'interface change, l'assistant de campagne compris (il n'existait qu'en français). Le choix se fait **à la première
   question de la fenêtre de bienvenue** (« Choisissez votre langue »), puis par **la petite planète à gauche du logo**,
-  qui ouvre les six drapeaux (la même que sur la vitrine), aussi **avant connexion**
+  qui ouvre les drapeaux (la même que sur la vitrine), aussi **avant connexion**
   (connexion, inscription, mot de passe oublié, invitation) ; il est mémorisé par navigateur. **Sans choix, la console
-  s'ouvre dans la bonne langue** : celle du navigateur si c'est l'une des six, sinon celle du pays d'où l'on se connecte
-  (le Brésil et le Portugal en portugais, l'Autriche en allemand…), sinon l'anglais. La documentation des développeurs
-  reste en français et en anglais. Les e-mails suivent en français ou en anglais ; les quatre autres langues les
+  s'ouvre dans la bonne langue** : celle du navigateur si c'est l'une des sept, sinon celle du pays d'où l'on se connecte
+  (le Brésil et le Portugal en portugais, l'Autriche en allemand, la Turquie en turc…), sinon l'anglais. La documentation des développeurs
+  reste en français et en anglais. Les e-mails suivent en français ou en anglais ; les cinq autres langues les
   reçoivent en anglais, comme le film de bienvenue et la traduction des messages reçus dans l'Inbox. Un texte pas encore traduit s'affiche en anglais.
 - ✅ **Tout suit la langue**, **y compris les dates (« Today/Yesterday/12 July 2026 »), les
   nombres (« 1,000 »), les paliers d'envoi (« 1,000 customers / 24 h », « Unlimited ») et les pourcentages**.
