@@ -1,5 +1,6 @@
 'use client';
 
+import { useT } from '@/lib/i18n';
 import { DOT_HEX } from '@/lib/ui';
 import type { AccountDot } from '@/lib/api';
 
@@ -17,14 +18,15 @@ import type { AccountDot } from '@/lib/api';
  * d une reponse HTTP, donc un `dot` inconnu (un serveur plus recent que ce front) rendrait une pastille SANS
  * couleur, c est-a-dire invisible, a cote d un libelle qui annonce un probleme.
  */
-export function PastilleNumero({ status }: { status: { dot: AccountDot; label: string } }) {
+export function PastilleNumero({ status }: { status: { dot: AccountDot; label: string; en?: { label: string } } }) {
+  const t = useT();
   return (
     <span
       data-testid="pastille-numero-statut"
       className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-900"
     >
       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: DOT_HEX[status.dot] ?? DOT_HEX.grey }} />
-      {status.label}
+      {t(status.label, status.en?.label)}
     </span>
   );
 }

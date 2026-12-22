@@ -26,6 +26,13 @@ jour. Quatorze écritures passent du « je vous dis où cliquer » au « je le f
   changement de seconde rendait `integration` rouge sur `main`. L'heure de référence est figée.
 - **Déploiement** `51103619769` (sans migration). Pas de publication du plugin : aucun de ses fichiers n'a changé.
   Essai réel 408 (Julien, SANDBOX).
+## 2026-12-22 : l'état du numéro se dit en anglais dans la console anglaise
+
+La pastille du numéro et sa phrase, sur l'Accueil et l'écran de l'agent de Meta, sont composées par le serveur, qui ne les
+écrivait qu'en français : vu sur la capture d'un client dont la console est en anglais. Tous les états étaient touchés.
+
+- `AccountStatus` porte `en`, REQUIS : un état neuf sans traduction ne compile plus. `label` et `reason` restent en français.
+- La console partie avant l'API garde le français tant que `en` manque.
 
 ## 2026-12-22 : la reconnexion sous un nouvel identifiant Meta, vérifiée chez un vrai client
 

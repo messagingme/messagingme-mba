@@ -762,7 +762,7 @@ function AccueilInner({ session }: { session: Session }) {
                   {account?.verifiedName && <div className="mt-0.5 text-xs text-ink-500">{account.verifiedName}</div>}
                 </div>
               </div>
-              {account && <p className="mt-1 text-xs text-ink-500">{account.status.reason}</p>}
+              {account && <p className="mt-1 text-xs text-ink-500">{t(account.status.reason, account.status.en?.reason)}</p>}
               {/* Les avertissements de la connexion, montrés ICI parce que la zone qui les recevait est
                   démontée au moment où ils arrivent. Sans ça, un enregistrement raté ne laisse aucune trace
                   à l'écran (2026-09-22). */}

@@ -161,6 +161,18 @@ test.describe('Accueil : Canaux et services', () => {
     await expect(numero.toggle).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('🔴 console en anglais : l’état du numéro et sa raison en anglais, le français gardé sur une API plus ancienne', async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('mba_locale', 'en'));
+    const fr = { dot: 'red', label: 'Numéro bloqué', reason: 'Meta signale le numéro.' };
+    await mockAccueil(page, { account: { status: { ...fr, en: { label: 'Number blocked', reason: 'Meta reports the number.' } } }, canaux: {} });
+    await expect(page.getByTestId('pastille-numero-statut')).toHaveText('Number blocked');
+    await expect(page.getByText('Meta reports the number.')).toBeVisible();
+    await expect(ligne(page, 'numero').etat).toHaveText('Linked: +33 5 25 68 02 50. At Meta: Number blocked.');
+    await expect(page.getByText('Meta signale le numéro.')).toHaveCount(0);
+    await mockAccueil(page, { account: { status: fr }, canaux: {} });
+    await expect(page.getByTestId('pastille-numero-statut')).toHaveText('Numéro bloqué');
+  });
+
   test('🔴 chaîne débranchée puis relecture en échec : « État inconnu », et plus aucun compte de publications', async ({ page }) => {
     await mockAccueil(page, { canaux: { chaine: CHAINE, posts: [{}, {}, {}], chainePanneApresGeste: true } });
     const chaine = ligne(page, 'chaine');

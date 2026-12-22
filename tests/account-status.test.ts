@@ -27,6 +27,22 @@ function rec(over: Partial<PhoneNumberRecord> = {}): PhoneNumberRecord {
 
 // --- Service pur (composition de la pastille) ---
 describe('computeAccountStatus', () => {
+  it('🔴 chaque état se dit aussi en anglais, avec les mêmes valeurs de Meta', () => {
+    const etats = [
+      { reachable: false, authError: true, quality: 'GREEN' }, { reachable: false, quality: 'GREEN' },
+      { reachable: true, quality: 'GREEN', numberStatus: 'RESTRICTED' }, { reachable: true, quality: 'RED', numberStatus: 'CONNECTED' },
+      { reachable: true, quality: 'GREEN', numberStatus: 'PENDING' }, { reachable: true, quality: 'GREEN' },
+      { reachable: true, quality: 'YELLOW', numberStatus: 'CONNECTED' }, { reachable: true, quality: 'GREEN', numberStatus: 'CONNECTED' },
+      { reachable: true, quality: 'UNKNOWN', numberStatus: 'CONNECTED' },
+    ] as const;
+    for (const e of etats) {
+      const s = computeAccountStatus(e);
+      expect(s.en.label).not.toBe(s.label);
+      expect(`${s.en.label} ${s.en.reason}`).not.toMatch(/[éèàçêù«»]|numéro/i);
+    }
+    expect(computeAccountStatus({ reachable: true, quality: 'GREEN', numberStatus: 'RESTRICTED' }).en.reason).toContain('RESTRICTED');
+  });
+
   it('token invalide -> rouge (jamais gris)', () => {
     const s = computeAccountStatus({ reachable: false, authError: true, quality: 'GREEN', numberStatus: 'CONNECTED' });
     expect(s.dot).toBe('red');
@@ -348,7 +364,21 @@ describe('route account-status', () => {
     // Toujours là : c'est ce qui permet de le relier d'un clic.
     expect(body.hasNumber).toBe(true);
     expect(body.delieLe).toBe('2026-09-25T10:00:00.000Z');
-    expect(body.status).toMatchObject({ dot: 'grey', label: 'Numéro délié' });
+    expect(body.status).toMatchObject({ dot: 'grey', label: 'Numéro délié', en: { label: 'Number unlinked' } });
+    await server.close();
+  });
+
+  it('🔴 liaison coupée par Meta : l’état et sa raison dans les deux langues (la console anglaise l’affichait en français)', async () => {
+    const { server } = app({ numeros: { getPhoneNumber: async () => rec({
+      delieLe: '2026-12-21T10:00:00.000Z', coexistenceCoupeeLe: '2026-12-21T10:00:00.000Z', coexistenceCoupureRaison: 'BUSINESS_DOWNGRADE',
+    }) } });
+    const { status } = (await server.inject({ method: 'GET', url: '/tenants/t1/account-status', ...h(adminTok) }))
+      .json<{ status: { label: string; reason: string; en: { label: string; reason: string } } }>();
+    expect(status.label).toBe('Liaison coupée par Meta');
+    expect(status.reason).toContain('application WhatsApp ordinaire');
+    expect(status.en.label).toBe('Link cut by Meta');
+    expect(status.en.reason).toContain('regular WhatsApp app');
+    expect(status.en.reason).not.toMatch(/[éèàçêù«»]/);
     await server.close();
   });
 

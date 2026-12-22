@@ -127,7 +127,8 @@ export interface AccountStatusResponse {
    * parle qu'à Meta (l'agent de Meta, la reconnexion Meta, l'activation, la qualité).
    */
   fournisseur?: 'meta' | '360dialog' | null;
-  status: { dot: AccountDot; label: string; reason: string };
+  /** `en` : les mêmes textes en anglais. Absent (API plus ancienne) : la console anglaise garde le français. */
+  status: { dot: AccountDot; label: string; reason: string; en?: { label: string; reason: string } };
 }
 export function getAccountStatus(tenantId: string): Promise<AccountStatusResponse> {
   return request<AccountStatusResponse>(`/tenants/${tenantId}/account-status`);

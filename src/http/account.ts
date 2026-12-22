@@ -57,8 +57,8 @@ export interface NumerosDep {
  */
 export function statut360dialog(cleRefusee: boolean): ReturnType<typeof computeAccountStatus> {
   return cleRefusee
-    ? { dot: 'red', label: 'Clé 360dialog refusée', reason: 'La clé d’API du numéro a été refusée par 360dialog : collez la nouvelle clé depuis l’Accueil.' }
-    : { dot: 'grey', label: 'Compte connecté', reason: 'Numéro relié par 360dialog : sa qualité ne se lit pas depuis la console.' };
+    ? { dot: 'red', label: 'Clé 360dialog refusée', reason: 'La clé d’API du numéro a été refusée par 360dialog : collez la nouvelle clé depuis l’Accueil.', en: { label: '360dialog key refused', reason: '360dialog refused the number’s API key: paste the new key from the Home page.' } }
+    : { dot: 'grey', label: 'Compte connecté', reason: 'Numéro relié par 360dialog : sa qualité ne se lit pas depuis la console.', en: { label: 'Account connected', reason: 'Number linked through 360dialog: its quality cannot be read from the console.' } };
 }
 
 export interface AccountStatusResponse {
@@ -172,7 +172,7 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
       coexistenceCoupureCause: null,
       coexistence: false,
       fournisseur: null,
-      status: { dot: 'grey', label: 'Aucun numéro', reason: "Aucun numéro WhatsApp n'est rattaché à ce compte." },
+      status: { dot: 'grey', label: 'Aucun numéro', reason: "Aucun numéro WhatsApp n'est rattaché à ce compte.", en: { label: 'No number', reason: 'No WhatsApp number is linked to this account.' } },
     };
     return body;
   }
@@ -206,6 +206,7 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
     signals = { reachable: false, quality, numberStatus };
   }
 
+  const cause = causeDeCoupure(pn.coexistenceCoupureRaison);
   const body: AccountStatusResponse = {
     hasNumber: true,
     phoneNumberId: pn.id,
@@ -229,15 +230,22 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
     hubspotPortal,
     delieLe: pn.delieLe,
     coexistenceCoupeeLe: pn.coexistenceCoupeeLe ?? null,
-    coexistenceCoupureCause: pn.coexistenceCoupeeLe ? causeDeCoupure(pn.coexistenceCoupureRaison) : null,
+    coexistenceCoupureCause: pn.coexistenceCoupeeLe ? cause : null,
     coexistence: pn.coexistence === true,
     fournisseur,
     // Délié, la pastille le dit, au lieu d'un « opérationnel » vrai chez Meta et faux chez nous : cet espace
     // n'envoie ni ne reçoit plus rien par ce numéro. Coupé par Meta, elle dit pourquoi et ce qui le rétablit.
     status: pn.coexistenceCoupeeLe
-      ? { dot: 'grey', label: 'Liaison coupée par Meta', reason: `Meta a coupé la liaison de ce numéro avec l’application WhatsApp Business : aucun message WhatsApp ne part. ${causeDeCoupure(pn.coexistenceCoupureRaison).fr} Ouvrez l’application sur votre téléphone, puis gardez-la de nouveau depuis « Connecter WhatsApp ».` }
+      ? {
+        dot: 'grey', label: 'Liaison coupée par Meta',
+        reason: `Meta a coupé la liaison de ce numéro avec l’application WhatsApp Business : aucun message WhatsApp ne part. ${cause.fr} Ouvrez l’application sur votre téléphone, puis gardez-la de nouveau depuis « Connecter WhatsApp ».`,
+        en: { label: 'Link cut by Meta', reason: `Meta cut the link between this number and the WhatsApp Business app: no WhatsApp message goes out. ${cause.en} Open the app on your phone, then keep it again from “Connect WhatsApp”.` },
+      }
       : pn.delieLe
-      ? { dot: 'grey', label: 'Numéro délié', reason: 'Numéro délié de cet espace : aucun message WhatsApp ne part, et les messages reçus ne sont pas enregistrés.' }
+      ? {
+        dot: 'grey', label: 'Numéro délié', reason: 'Numéro délié de cet espace : aucun message WhatsApp ne part, et les messages reçus ne sont pas enregistrés.',
+        en: { label: 'Number unlinked', reason: 'Number unlinked from this workspace: no WhatsApp message goes out, and incoming messages are not recorded.' },
+      }
       : fournisseur === '360dialog' ? statut360dialog(pn.identifiantRefuse === true) : computeAccountStatus(signals),
   };
   return body;

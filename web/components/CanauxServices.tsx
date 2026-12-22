@@ -238,8 +238,8 @@ export function CanauxServices(p: {
     // Un compte 360dialog : sa pastille ne vient pas de Meta, la phrase ne le lui attribue pas.
     if (numeroASurveiller(c)) {
       return c.fournisseur === '360dialog'
-        ? t(`Relié par 360dialog : ${numero}. ${c.status.label}.`, `Linked through 360dialog: ${numero}. ${c.status.label}.`)
-        : t(`Relié : ${numero}. Chez Meta : ${c.status.label}.`, `Linked: ${numero}. At Meta: ${c.status.label}.`);
+        ? t(`Relié par 360dialog : ${numero}. ${c.status.label}.`, `Linked through 360dialog: ${numero}. ${c.status.en?.label ?? c.status.label}.`)
+        : t(`Relié : ${numero}. Chez Meta : ${c.status.label}.`, `Linked: ${numero}. At Meta: ${c.status.en?.label ?? c.status.label}.`);
     }
     return t(`Relié : ${numero}.`, `Linked: ${numero}.`);
   };
