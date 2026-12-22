@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : la reconnexion sous un nouvel identifiant Meta, vérifiée chez un vrai client
+
+L'espace qui avait révélé le défaut (`33890ce79`) a renouvelé sa liaison à 16 h 15 UTC : l'identifiant remplacé sur place, la
+coupure levée, conversations et contacts gardés. Son premier vrai message, à 16 h 19, a été remis à son adresse d'événements
+en moins d'une seconde (204, première tentative). Aucun envoi de test.
+
+- **L'essai de 14 h 08 n'avait rien donné** : Meta avait installé l'application sur le compte, mais la page n'a jamais reçu
+  le code. La capture du client montre l'écran « Votre compte est associé à Messaging Me », où le bouton bleu
+  « Continuer » restait à cliquer.
+- **La leçon** : cet écran de Meta ressemble à une fin et n'en est pas une. Dans une consigne, nommer le dernier bouton.
+- **Reste** : le libellé et l'explication de la coupure ne sont rendus qu'en français par `src/http/account.ts`, y compris
+  dans la console anglaise.
+
 ## 2026-12-22 : l'import de l'historique WhatsApp, lot 1 (réception, demande à Meta, écriture), fermé à tous
 
 Spec `docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`, plan
