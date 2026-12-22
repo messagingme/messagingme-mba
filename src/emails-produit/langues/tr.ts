@@ -1,0 +1,649 @@
+import type { TraductionsEmails } from '../traductions';
+
+/** Les e-mails du produit en turc. La clé est celle du catalogue ; le lien du bouton vient de lui (`traductions.ts`). */
+export const TR: TraductionsEmails = {
+  emails: {
+    credit_epuise: {
+      sujet: 'Yapay zeka krediniz bitti: yapay zeka temsilcileriniz artık yanıt vermiyor',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının yapay zeka kredisi bitti. Otomatik yanıtlayıcı dahil yapay zeka temsilcileriniz artık yanıt vermiyor: üstlenecekleri mesajlar, ekibiniz için Inbox’taki “İşlem bekleyen” bölümüne düşüyor.',
+        'Yeniden çalışmaları için konsoldan ya da Claude’a isteyerek kredi yükleyin.',
+        'Bu uyarı günde en fazla bir kez gönderilir.',
+      ].join('\n\n'),
+      bouton: 'Yapay zeka kredisi yükle',
+    },
+    numero_suspendu_fin: {
+      sujet: 'WhatsApp numaranız artık mesaj göndermiyor',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanına sağlanan WhatsApp numarasının aboneliği sona erdi: gönderimleri durduruldu (Inbox yanıtları, kampanyalar, senaryolar, yapay zeka temsilcileri ve API).',
+        'Numara, {{date_liberation}} tarihine kadar çalışma alanınız için ayrılmış durumda. Numarayı korumak için bu tarihten önce konsolun “WhatsApp’ı bağla” sayfasından yeniden abone olun ya da Claude’dan isteyin: aynı numarayı, hiçbir şeyi yeniden ayarlamadan geri alırsınız.',
+        'Bu tarihten sonra numara serbest bırakılır ve geri verilemez.',
+      ].join('\n\n'),
+      bouton: '“WhatsApp’ı bağla” sayfasını aç',
+    },
+    numero_suspendu_impaye: {
+      sujet: 'WhatsApp numaranız artık mesaj göndermiyor',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanına sağlanan WhatsApp numarasının abonelik yenilemesi 7 gündür ödenmedi: gönderimleri durduruldu (Inbox yanıtları, kampanyalar, senaryolar, yapay zeka temsilcileri ve API).',
+        'Faturayı konsolun “WhatsApp’ı bağla” sayfasından (“Aboneliğimi yönet”) ödeyin ya da Claude’dan isteyin: ödeme yapılır yapılmaz gönderimler devam eder.',
+      ].join('\n\n'),
+      bouton: '“WhatsApp’ı bağla” sayfasını aç',
+    },
+    numero_rappel_liberation: {
+      sujet: 'WhatsApp numaranız {{date_liberation}} tarihinde serbest bırakılacak',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanına sağlanan WhatsApp numarasının aboneliği sona erdi ve numara {{date_liberation}} tarihinde serbest bırakılacak: çalışma alanınızdan çıkacak ve geri verilemeyecek.',
+        'Numarayı korumak için bu tarihten önce konsolun “WhatsApp’ı bağla” sayfasından yeniden abone olun ya da Claude’dan isteyin.',
+      ].join('\n\n'),
+      bouton: '“WhatsApp’ı bağla” sayfasını aç',
+    },
+    numero_libere: {
+      sujet: 'WhatsApp numaranız serbest bırakıldı',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanına sağlanan WhatsApp numarasının aboneliği 7 gün önce sona erdi, bu nedenle numara serbest bırakıldı: artık çalışma alanınızda değil ve geri verilemez.',
+        'WhatsApp ile devam etmek için konsolun “WhatsApp’ı bağla” sayfasından başka bir numara bağlayın.',
+      ].join('\n\n'),
+      bouton: '“WhatsApp’ı bağla” sayfasını aç',
+    },
+    aide_connexion: {
+      sujet: 'WhatsApp numaranız henüz bağlanmadı: nasıl tamamlanır',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının numarasını bağlamak için Meta’nın penceresini birkaç kez açtınız, ancak işlem sonuna ulaşmadı. Bu, telefonda sık görülür: kodu taramak ya da onaylamak için WhatsApp Business uygulamasına geçtiğinizde, Meta’nın penceresi ile konsol arasındaki bağlantı kopar.',
+        'En güvenli yol: “WhatsApp’ı bağla” sayfasını bir bilgisayarda açın ve telefonunuzu yalnızca Meta’nın istedikleri için kullanın (QR kodunu taramak ya da kodu almak). Meta’nın penceresinde bağlanacak numarayı girin; WhatsApp Business uygulamanızı koruyorsanız bu, uygulamanın numarasıdır (asla sanal bir numara değil). Ardından “Finish” düğmesine kadar ilerleyin. Meta daha önce yapılanları tanır: baştan başlamazsınız.',
+        'WhatsApp Business uygulamanızı koruyor musunuz? Pencere QR kodunu gösterdiğinde uygulamada “Facebook Business” mesajını açıp “Connect” düğmesine dokunun (mesaj yoksa “Settings”, “Account”, “Business apps and services”) ve bilgisayarda görünen kodu tarayın. Tarama çalışmazsa erişim kodunu girmeyi seçin ve pencerenin gösterdiği kodu yazın.',
+        'Meta bir hata gösterirse, ne yazdığını belirterek Destek sayfasından bize yazın ({{lien_support}}): hemen bakarız.',
+      ].join('\n\n'),
+      bouton: '“WhatsApp’ı bağla” sayfasını aç',
+    },
+    coexistence_coupee: {
+      sujet: 'WhatsApp numaranız artık Messaging Me üzerinden mesaj göndermiyor',
+      corps: [
+        'Merhaba,',
+        'Meta, {{espace}} çalışma alanının {{numero}} numarası için WhatsApp Business uygulamanız ile Messaging Me arasındaki bağlantıyı kesti. {{cause}}',
+        'O zamandan beri Messaging Me üzerinden hiçbir mesaj gitmiyor (Inbox yanıtları, kampanyalar, senaryolar, yapay zeka temsilcileri ve API) ve devam eden WhatsApp kampanyaları duraklatıldı.',
+        'Bağlantıyı yeniden kurmak için telefonunuzda WhatsApp Business uygulamasını açın, ardından konsolun “WhatsApp’ı bağla” sayfasından ilk seferki gibi uygulamayı koruyarak yeniden bağlayın ya da Claude’dan isteyin. Bağlantı geri gelir gelmez kampanyalar devam eder. Meta bu sırada yeni bir WhatsApp hesabı oluşturursa şablonlarınızı kontrol edin, ardından kampanyalarınızı kendiniz yeniden başlatın.',
+      ].join('\n\n'),
+      bouton: '“WhatsApp’ı bağla” sayfasını aç',
+    },
+    essai_rappel: {
+      sujet: '{{formule}} planı denemeniz {{date_fin_essai}} tarihinde bitiyor',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının ücretsiz {{formule}} planı denemesi {{date_fin_essai}} tarihinde bitiyor.',
+        '{{formule}} planını korumak için konsolun “Plan” sayfasından ödeme yapın ya da Claude’dan isteyin. Aksi hâlde çalışma alanınız bu tarihte Free planına döner: hiçbir şey silinmez ve planı ödediğinizde her şey yeniden açılır.',
+      ].join('\n\n'),
+      bouton: '{{formule}} planını öde',
+    },
+    essai_fini: {
+      sujet: '{{formule}} planı denemeniz sona erdi',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının ücretsiz {{formule}} planı denemesi sona erdi: çalışma alanınız Free planına döndü. Hiçbir şey silinmedi.',
+        '{{formule}} planına geri dönmek için konsolun “Plan” sayfasından ödeme yapın ya da Claude’dan isteyin: her şey hemen yeniden açılır.',
+      ].join('\n\n'),
+      bouton: '{{formule}} planını öde',
+    },
+    pro_suite_numero: {
+      sujet: 'Pro planınız {{date_fin_pro}} tarihinde bitiyor: WhatsApp numaranız ne olacak?',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının Pro planı {{date_fin_pro}} tarihinde bitiyor. Sağladığımız WhatsApp numarası bu plana dahildi.',
+        'Bu tarihte numaranız sizde kalır: aylık ücreti KDV hariç 3,50 € olur ve Pro planınızla aynı karttan tahsil edilir; hiçbir şeyi yeniden ayarlamanız gerekmez.',
+        'Numarayı geri vermek isterseniz bunu konsolun “Plan” sayfasından seçin ya da Claude’dan isteyin: gönderimleri Pro planının bitiminde durur, numara 7 gün sonra serbest bırakılır.',
+      ].join('\n\n'),
+      bouton: '“Plan” sayfasını aç',
+    },
+    credit_bas: {
+      sujet: 'Yapay zeka krediniz bitmek üzere: kalan {{solde}}',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının yapay zeka kredisi 0,50 € altına düştü: kalan {{solde}}. Kredi sıfırlandığında, otomatik yanıtlayıcı dahil yapay zeka temsilcileriniz yanıt vermeyi bırakır ve mesajlar Inbox’taki “İşlem bekleyen” bölümüne düşer.',
+        'Kesintisiz devam etmeleri için konsoldan ya da Claude’a isteyerek şimdi kredi yükleyin.',
+      ].join('\n\n'),
+      bouton: 'Yapay zeka kredisi yükle',
+    },
+    credit_whatsapp_bas: {
+      sujet: 'Kredi hattınız bitmek üzere: kalan {{solde}}',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının kredi hattı bakiyesi 10 € altına düştü: kalan {{solde}}. Bakiye sıfırlandığında, müşterilerinize verilen yanıtlar dahil numaranızdan hiçbir WhatsApp mesajı gitmez ve kampanyalarınız duraklatılır.',
+        'Mesajlarınızın gitmeye devam etmesi için konsoldan ya da Claude’a isteyerek şimdi kredi yükleyin.',
+      ].join('\n\n'),
+      bouton: 'Kredi hattına yükleme yap',
+    },
+    credit_whatsapp_epuise: {
+      sujet: 'Kredi hattınız bitti: WhatsApp mesajlarınız artık gitmiyor',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının kredi hattı bitti. Müşterilerinize verilen yanıtlar dahil numaranızdan artık hiçbir WhatsApp mesajı gitmiyor: kampanyalarınız duraklatıldı ve otomatik yanıtlayıcının üstleneceği konuşmalar Inbox’taki “İşlem bekleyen” bölümüne düşüyor.',
+        'Konsoldan ya da Claude’a isteyerek kredi hattına yükleme yapın: kampanyalarınız kendiliğinden devam eder.',
+        'Bu uyarı günde en fazla bir kez gönderilir.',
+      ].join('\n\n'),
+      bouton: 'Kredi hattına yükleme yap',
+    },
+    budget_messages_seuil: {
+      sujet: 'WhatsApp mesaj bütçesi: %80 seviyesine ulaşıldı',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının WhatsApp mesajları, KDV hariç {{budget}} tutarındaki aylık bütçesinin %80 seviyesine ulaştı (Meta’nın en yüksek tarifesiyle hesaplanır). Bütçeye ulaşıldığında Messaging Me, Meta’nın ücretlendirdiği mesajları ayın 1’ine kadar göndermez. Az önce yazan bir müşteriye verilen yanıt gibi Meta’nın ücretlendirmediği mesajlar gitmeye devam eder.',
+        'Bütçeyi artırmak için Claude’dan isteyin.',
+      ].join('\n\n'),
+      bouton: null,
+    },
+    budget_messages_atteint: {
+      sujet: 'WhatsApp mesaj bütçesine ulaşıldı: ücretli mesajlar durdu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, KDV hariç {{budget}} tutarındaki aylık WhatsApp mesaj bütçesine ulaştı. Messaging Me, Meta’nın ücretlendirdiği mesajları ayın 1’ine kadar artık göndermiyor: kampanyalarınız burada durur ve kalan alıcılara gönderim yapılmaz. Az önce yazan bir müşteriye verilen yanıt gibi Meta’nın ücretlendirmediği mesajlar gitmeye devam eder.',
+        'Bütçeyi artırmak için Claude’dan isteyin. Bu uyarı ayda ve bütçe tutarı başına en fazla bir kez gönderilir.',
+      ].join('\n\n'),
+      bouton: null,
+    },
+    paiement_refuse_numero: {
+      sujet: 'WhatsApp numaranızın ödemesi başarısız oldu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanına sağlanan WhatsApp numarasının yenileme ödemesi başarısız oldu. Ödeme sağlayıcımız önümüzdeki günlerde yeniden deneyecek.',
+        'Ödeme yapılmazsa numaranın gönderimleri {{date_coupure}} tarihinde durur (Inbox yanıtları, kampanyalar, senaryolar, yapay zeka temsilcileri ve API). Kartınızı konsolun “WhatsApp’ı bağla” sayfasından (“Aboneliğimi yönet”) güncelleyin ya da Claude’dan isteyin.',
+      ].join('\n\n'),
+      bouton: 'Kartımı güncelle',
+    },
+    paiement_refuse_pro: {
+      sujet: 'Pro planınızın ödemesi başarısız oldu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının Pro planı yenileme ödemesi başarısız oldu. Ödeme sağlayıcımız önümüzdeki günlerde yeniden deneyecek.',
+        'Ödeme yapılmazsa çalışma alanı, sınırlarıyla birlikte Free planına döner. Kartınızı konsolun “Plan” sayfasından güncelleyin ya da Claude’dan isteyin.',
+      ].join('\n\n'),
+      bouton: 'Kartımı güncelle',
+    },
+    paiement_refuse_solo: {
+      sujet: 'Solo planınızın ödemesi başarısız oldu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının Solo planı yenileme ödemesi başarısız oldu. Ödeme sağlayıcımız önümüzdeki günlerde yeniden deneyecek.',
+        'Ödeme yapılmazsa çalışma alanı, sınırlarıyla birlikte Free planına döner. Kartınızı konsolun “Plan” sayfasından güncelleyin ya da Claude’dan isteyin.',
+      ].join('\n\n'),
+      bouton: 'Kartımı güncelle',
+    },
+    paiement_refuse_pro_option: {
+      sujet: 'Pro planınızın ödemesi başarısız oldu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının Pro planı yenileme ödemesi başarısız oldu. Ödeme sağlayıcımız önümüzdeki günlerde yeniden deneyecek.',
+        'Ödeme yapılmazsa çalışma alanı, sınırlarıyla birlikte Free planına döner ve Kredi hattı seçeneği de onunla birlikte durur: seçeneğe bağlı numaraların WhatsApp mesajları, müşterilerinize verilen yanıtlar dahil, kesilir. Kredi hattı bakiyesi korunur. Kartınızı konsolun “Plan” sayfasından güncelleyin ya da Claude’dan isteyin.',
+      ].join('\n\n'),
+      bouton: 'Kartımı güncelle',
+    },
+    paiement_refuse_option_wa: {
+      sujet: 'Kredi hattı seçeneğinizin ödemesi başarısız oldu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının Kredi hattı seçeneği yenileme ödemesi başarısız oldu. Ödeme sağlayıcımız önümüzdeki günlerde yeniden deneyecek.',
+        'Ödeme yapılmazsa seçeneğe bağlı numaraların WhatsApp mesajları, müşterilerinize verilen yanıtlar dahil, durur. Kartınızı konsolun “Plan” sayfasındaki Kredi hattı sekmesinden güncelleyin.',
+      ].join('\n\n'),
+      bouton: 'Kartımı güncelle',
+    },
+    option_wa_sans_droit: {
+      sujet: 'Kredi hattı seçeneğiniz iptal edildi',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının Kredi hattı seçeneği, çalışma alanının planı bu seçeneği artık kapsamazken ödendi; örneğin bir Pro planı denemesi bittikten sonra. Seçeneği iptal ettik: numaraları kredi hattı üzerinden gönderim yapmıyor.',
+        'Bu ödemeyle ilgili her sorunuz için konsolun Destek sayfasından bize ulaşın.',
+      ].join('\n\n'),
+      bouton: 'Planımı görüntüle',
+    },
+    ligne_credit_disponible: {
+      sujet: 'WhatsApp mesajlarınızı Messaging Me’ye ödeyin',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının planı etkin: artık WhatsApp mesajlarınızı, Meta’da kart olmadan, Messaging Me’ye ödeyebilirsiniz; numara başına aylık KDV hariç 30 €.',
+        'WhatsApp Business uygulaması olmadan bağlanan bir numara konuşmalarını korur, şablonları kopyalanır ve bunların kalite puanı sıfırdan başlar; uygulamayı koruyan bir numara Meta’daki kartınızla devam eder.',
+      ].join('\n\n'),
+      bouton: 'Seçeneği al',
+    },
+    annonce_solo: {
+      sujet: 'Yeni: Messaging Me konsolu aylık KDV hariç 15 €',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı Free planında. Bugün Solo planını açıyoruz: bir kişilik Messaging Me konsolu, aylık KDV hariç 15 € ya da yıllık KDV hariç 150 €.',
+        'Müşterilerinize Inbox’tan yanıt verir, senaryolarınızı oluşturur, istatistiklerinizi izlersiniz; yardımcı da yapay zeka temsilcinizi sizinle birlikte oluşturur. 100 yerine 250 kişi hakkınız olur ve widget’ınızda artık Messaging Me ibaresi görünmez.',
+        'Solo, Plan sayfasından tek tıkla, deneme süresi olmadan alınır. Ekipler için Pro planı aynı yerde açık.',
+      ].join('\n\n'),
+      bouton: 'Solo planını görüntüle',
+    },
+    ligne_credit_sur_demande: {
+      sujet: 'WhatsApp mesajlarınızı Messaging Me’ye ödeyin',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının planı etkin: WhatsApp mesajlarınızı, Meta’da kart olmadan, Messaging Me’ye ödeyebilirsiniz; numara başına aylık KDV hariç 30 €. Kredi hattı talep üzerine açılır: konsolun Destek sayfasından bize yazın.',
+        'WhatsApp Business uygulaması olmadan bağlanan bir numara konuşmalarını korur, şablonları kopyalanır ve bunların kalite puanı sıfırdan başlar; uygulamayı koruyan bir numara Meta’daki kartınızla devam eder.',
+      ].join('\n\n'),
+      bouton: 'Desteğe yaz',
+    },
+    option_wa_arretee: {
+      sujet: 'Kredi hattı üzerinden gönderimleriniz durdu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının Kredi hattı seçeneği sona erdi: kredi hattı üzerinden gönderimleriniz durdu, bakiyeniz korunuyor.',
+        'Yeniden göndermek için seçeneği tekrar alın ya da numaranızı Meta’daki kartınızla bağlayın.',
+      ].join('\n\n'),
+      bouton: 'WhatsApp’ı bağla',
+    },
+    limite_modeles_80: {
+      sujet: 'Bu ayın şablonlarının %80 kadarını gönderdiniz',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, Free planının bu ay izin verdiği {{limite}} WhatsApp şablonunun %80 kadarını gönderdi. Bu sınır aşıldığında şablon gönderimleri gelecek aya kadar reddedilir; müşterinin mesajından sonraki 24 saat içindeki yanıtlar yine mümkündür.',
+        'Pro planında böyle bir sınır yoktur.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
+    limite_modeles_solo_80: {
+      sujet: 'Bu ayın şablonlarının %80 kadarını gönderdiniz',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, Solo planının bu ay izin verdiği {{limite}} WhatsApp şablonunun %80 kadarını gönderdi. Bu sınır aşıldığında şablon gönderimleri gelecek aya kadar reddedilir; müşterinin mesajından sonraki 24 saat içindeki yanıtlar yine mümkündür.',
+        'Pro planında böyle bir sınır yoktur.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
+    limite_modeles_100: {
+      sujet: 'Sınıra ulaşıldı: WhatsApp şablonlarınız bu ay artık gitmiyor',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, Free planının bu ay izin verdiği {{limite}} WhatsApp şablonunu gönderdi: şablon gönderimleri (kampanyalar, hatırlatmalar, senaryolar) gelecek aya kadar reddediliyor. Müşterinin mesajından sonraki 24 saat içindeki yanıtlar yine mümkündür.',
+        'Bu sınır olmadan hemen göndermek için Pro planına geçin.',
+      ].join('\n\n'),
+      bouton: 'Pro planına geç',
+    },
+    limite_modeles_solo_100: {
+      sujet: 'Sınıra ulaşıldı: WhatsApp şablonlarınız bu ay artık gitmiyor',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, Solo planının bu ay izin verdiği {{limite}} WhatsApp şablonunu gönderdi: şablon gönderimleri (kampanyalar, hatırlatmalar, senaryolar) gelecek aya kadar reddediliyor. Müşterinin mesajından sonraki 24 saat içindeki yanıtlar yine mümkündür.',
+        'Bu sınır olmadan hemen göndermek için Pro planına geçin.',
+      ].join('\n\n'),
+      bouton: 'Pro planına geç',
+    },
+    limite_contacts_80: {
+      sujet: 'Kişi sınırınıza yaklaştınız',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Free planının izin verdiği {{limite}} kişinin %80 kadarına ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
+        'Pro planının izin verdiği kişi sayısı: {{limite_pro}}.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
+    limite_contacts_solo_80: {
+      sujet: 'Kişi sınırınıza yaklaştınız',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Solo planının izin verdiği {{limite}} kişinin %80 kadarına ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
+        'Pro planının izin verdiği kişi sayısı: {{limite_pro}}.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
+    limite_contacts_100: {
+      sujet: 'Sınıra ulaşıldı: Free çalışma alanınız dolu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Free planının izin verdiği {{limite}} kişiye ulaştı: kişi oluşturmak ya da içe aktarmak reddediliyor ve size yazan yeni bir müşteri artık Messaging Me’ye girmiyor (mesajı burada kaydedilmiyor ve yapay zeka temsilcileriniz ona yanıt vermiyor).',
+        'Hemen Pro planına geçerek kişi sınırınızı yükseltin (Pro planının sınırı: {{limite_pro}}) ya da artık ihtiyaç duymadığınız kişileri silmesini Claude’dan isteyin.',
+      ].join('\n\n'),
+      bouton: 'Pro planına geç',
+    },
+    limite_contacts_solo_100: {
+      sujet: 'Sınıra ulaşıldı: Solo çalışma alanınız dolu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Solo planının izin verdiği {{limite}} kişiye ulaştı: kişi oluşturmak ya da içe aktarmak reddediliyor ve size yazan yeni bir müşteri artık Messaging Me’ye girmiyor (mesajı burada kaydedilmiyor ve yapay zeka temsilcileriniz ona yanıt vermiyor).',
+        'Hemen Pro planına geçerek kişi sınırınızı yükseltin (Pro planının sınırı: {{limite_pro}}) ya da artık ihtiyaç duymadığınız kişileri silmesini Claude’dan isteyin.',
+      ].join('\n\n'),
+      bouton: 'Pro planına geç',
+    },
+    limite_contacts_depassee: {
+      sujet: 'Free çalışma alanınızda çok fazla kişi var',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanında {{contacts}} kişi var; Free planının sınırı ise {{limite}} (size ilk yazanlar dahil). Sınıra dönmek için en az {{a_supprimer}} kişiyi, yer açmak için de birkaç kişiyi daha silmesini Claude’dan isteyin: çalışma alanı sınırının üzerinde olduğu sürece bu silmelerde günlük üst sınır yoktur.',
+        'Çalışma alanı dolu olduğu sürece hiçbir kişi oluşturulamaz ya da içe aktarılamaz ve size yazan yeni bir müşteri Messaging Me’ye girmez (mesajı burada kaydedilmez ve yapay zeka temsilcileriniz ona yanıt vermez). Mevcut kişileriniz eskisi gibi size yazar ve mesajlarınızı alır.',
+        'Hemen Pro planına geçerek kişi sınırınızı yükseltin (Pro planının sınırı: {{limite_pro}}).',
+      ].join('\n\n'),
+      bouton: 'Planımı görüntüle',
+    },
+    limite_contacts_solo_depassee: {
+      sujet: 'Solo çalışma alanınızda çok fazla kişi var',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanında {{contacts}} kişi var; Solo planının sınırı ise {{limite}} (size ilk yazanlar dahil). Sınıra dönmek için en az {{a_supprimer}} kişiyi, yer açmak için de birkaç kişiyi daha silmesini Claude’dan isteyin: çalışma alanı sınırının üzerinde olduğu sürece bu silmelerde günlük üst sınır yoktur.',
+        'Çalışma alanı dolu olduğu sürece hiçbir kişi oluşturulamaz ya da içe aktarılamaz ve size yazan yeni bir müşteri Messaging Me’ye girmez (mesajı burada kaydedilmez ve yapay zeka temsilcileriniz ona yanıt vermez). Mevcut kişileriniz eskisi gibi size yazar ve mesajlarınızı alır.',
+        'Hemen Pro planına geçerek kişi sınırınızı yükseltin (Pro planının sınırı: {{limite_pro}}).',
+      ].join('\n\n'),
+      bouton: 'Planımı görüntüle',
+    },
+    limite_contacts_pro_80: {
+      sujet: 'Kişi sınırınıza yaklaştınız',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Pro planının izin verdiği {{limite}} kişinin %80 kadarına ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
+        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}} € (yıllık Pro planında yıllık KDV hariç {{prix_pack_an}} €). Business planı daha fazlasını sunar: aynı sayfadan talep edin.',
+      ].join('\n\n'),
+      bouton: 'Kişi ekle',
+    },
+    limite_contacts_pro_100: {
+      sujet: 'Sınıra ulaşıldı: Pro çalışma alanınız dolu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Pro planının izin verdiği {{limite}} kişiye ulaştı: kişi oluşturmak ya da içe aktarmak reddediliyor ve size yazan yeni bir müşteri artık Messaging Me’ye girmiyor (mesajı burada kaydedilmiyor ve yapay zeka temsilcileriniz ona yanıt vermiyor).',
+        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}} € (yıllık Pro planında yıllık KDV hariç {{prix_pack_an}} €); ödeme kabul edilir edilmez sınır yükselir. Business planı daha fazlasını sunar; ya da artık ihtiyaç duymadığınız kişileri silin.',
+      ].join('\n\n'),
+      bouton: 'Kişi ekle',
+    },
+    limite_contacts_business_80: {
+      sujet: 'Kişi sınırınıza yaklaştınız',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Business planının izin verdiği {{limite}} kişinin %80 kadarına ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
+        'Enterprise planı kişi sayısını ihtiyacınıza göre belirler: Plan sayfasından talep edin.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
+    limite_contacts_business_100: {
+      sujet: 'Sınıra ulaşıldı: Business çalışma alanınız dolu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Business planının izin verdiği {{limite}} kişiye ulaştı: kişi oluşturmak ya da içe aktarmak reddediliyor ve size yazan yeni bir müşteri artık Messaging Me’ye girmiyor (mesajı burada kaydedilmiyor ve yapay zeka temsilcileriniz ona yanıt vermiyor).',
+        'Enterprise planı kişi sayısını ihtiyacınıza göre belirler: Plan sayfasından talep edin ya da artık ihtiyaç duymadığınız kişileri silin.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
+    limite_contacts_business_pack_80: {
+      sujet: 'Kişi sınırınıza yaklaştınız',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Business planının izin verdiği {{limite}} kişinin %80 kadarına ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
+        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}} €.',
+      ].join('\n\n'),
+      bouton: 'Kişi ekle',
+    },
+    limite_contacts_business_pack_100: {
+      sujet: 'Sınıra ulaşıldı: Business çalışma alanınız dolu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Business planının izin verdiği {{limite}} kişiye ulaştı: kişi oluşturmak ya da içe aktarmak reddediliyor ve size yazan yeni bir müşteri artık Messaging Me’ye girmiyor (mesajı burada kaydedilmiyor ve yapay zeka temsilcileriniz ona yanıt vermiyor).',
+        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}} €; ödeme kabul edilir edilmez sınır yükselir. Ya da artık ihtiyaç duymadığınız kişileri silin.',
+      ].join('\n\n'),
+      bouton: 'Kişi ekle',
+    },
+    espace_plein_entrant: {
+      sujet: 'Çalışma alanınız dolu: yeni bir müşteri giremedi',
+      corps: [
+        'Merhaba,',
+        'Yeni bir müşteri size WhatsApp’tan yazdı, ancak {{espace}} çalışma alanı, planının izin verdiği {{limite}} kişiye zaten ulaşmış durumda: mesajı Messaging Me’ye girmedi. Ne kaydı ne de konuşması var ve yapay zeka temsilcileriniz ona yanıt vermedi.',
+        'Tüm müşterilerinizi karşılamak için bir üst plana geçin ya da artık ihtiyaç duymadığınız kişileri silmesini Claude’dan isteyin.',
+        'Bu uyarı günde en fazla bir kez gönderilir.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
+    espace_plein_entrant_business: {
+      sujet: 'Çalışma alanınız dolu: yeni bir müşteri giremedi',
+      corps: [
+        'Merhaba,',
+        'Yeni bir müşteri size WhatsApp’tan yazdı, ancak {{espace}} çalışma alanı, Business planınızın izin verdiği {{limite}} kişiye zaten ulaşmış durumda: mesajı Messaging Me’ye girmedi. Ne kaydı ne de konuşması var ve yapay zeka temsilcileriniz ona yanıt vermedi.',
+        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin (aylık KDV hariç {{prix_pack_mois}} €) ya da artık ihtiyaç duymadığınız kişileri silmesini Claude’dan isteyin.',
+        'Bu uyarı günde en fazla bir kez gönderilir.',
+      ].join('\n\n'),
+      bouton: 'Kişi ekle',
+    },
+    limite_contacts_entreprise_80: {
+      sujet: 'Sözleşmenizdeki kişi sınırına yaklaştınız',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Enterprise sözleşmenizde öngörülen {{limite}} kişinin %80 kadarına ulaştı.',
+        'Bu sınırı yükseltmek için konsolun Destek sayfasından bize ulaşın: ihtiyacınıza göre ayarlarız.',
+      ].join('\n\n'),
+      bouton: 'Desteğe yaz',
+    },
+    limite_contacts_entreprise_100: {
+      sujet: 'Sınıra ulaşıldı: Enterprise çalışma alanınız dolu',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Enterprise sözleşmenizde öngörülen {{limite}} kişiye ulaştı: kişi oluşturmak ya da içe aktarmak reddediliyor ve size yazan yeni bir müşteri artık Messaging Me’ye girmiyor (mesajı burada kaydedilmiyor ve yapay zeka temsilcileriniz ona yanıt vermiyor).',
+        'Konsolun Destek sayfasından bize ulaşın: sınırınızı yükseltiriz.',
+      ].join('\n\n'),
+      bouton: 'Desteğe yaz',
+    },
+    limite_contacts_entreprise_remplacement: {
+      sujet: 'Sınıra ulaşıldı: en eski kişileriniz yer açacak',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Enterprise sözleşmenizde öngörülen {{limite}} kişiye ulaştı. “En eski kişi yerini bırakır” seçeneği açık: bundan sonra her yeni kişi, en eski kişiyi konuşması, mesajları ve analiziyle birlikte siler. Bu işlem geri alınamaz.',
+        'Tüm kişilerinizi korumak için konsolun Destek sayfasından bize ulaşın: sınırınızı yükseltiriz.',
+      ].join('\n\n'),
+      bouton: 'Desteğe yaz',
+    },
+    espace_plein_entrant_entreprise: {
+      sujet: 'Çalışma alanınız dolu: yeni bir müşteri giremedi',
+      corps: [
+        'Merhaba,',
+        'Yeni bir müşteri size WhatsApp’tan yazdı, ancak {{espace}} çalışma alanı, Enterprise sözleşmenizde öngörülen {{limite}} kişiye zaten ulaşmış durumda: mesajı Messaging Me’ye girmedi. Ne kaydı ne de konuşması var ve yapay zeka temsilcileriniz ona yanıt vermedi.',
+        'Konsolun Destek sayfasından bize ulaşın: sınırınızı yükseltiriz.',
+        'Bu uyarı günde en fazla bir kez gönderilir.',
+      ].join('\n\n'),
+      bouton: 'Desteğe yaz',
+    },
+    transfert_equipe: {
+      sujet: 'Bir konuşma ekibinizi bekliyor: {{contact}}',
+      corps: [
+        'Merhaba,',
+        '{{contact}} ile olan konuşma az önce {{espace}} çalışma alanının ekibine devredildi: kişi yanıt bekliyor.',
+        'Şu ana kadar serbestçe yanıt verebilirsiniz: {{fin_fenetre}}. Sonrasında onaylı bir şablon gerekir (WhatsApp Business uygulaması üzerinden bağlanan bir numarada bu sınır yoktur).',
+      ].join('\n\n'),
+      bouton: 'Konuşmayı aç',
+    },
+    transfert_equipe_free: {
+      sujet: 'Bir konuşma yanıtınızı bekliyor: {{contact}}',
+      corps: [
+        'Merhaba,',
+        '{{contact}} ile olan konuşma az önce {{espace}} çalışma alanının ekibine devredildi: kişi yanıt bekliyor.',
+        'Yanıt bekleyen konuşmaları Claude’a sorarak Claude’dan ya da kendi uygulamanızdan yanıt verin. Her iki durumda da şu ana kadar serbestçe yanıt verebilirsiniz: {{fin_fenetre}}. Sonrasında onaylı bir şablon gerekir (WhatsApp Business uygulaması üzerinden bağlanan bir numarada bu sınır yoktur).',
+        'Ekipçe yanıt vermek için konsolun Inbox’ı Pro planına dahildir.',
+      ].join('\n\n'),
+      bouton: 'Pro planını görüntüle',
+    },
+    bienvenue: {
+      sujet: 'Messaging Me’ye hoş geldiniz',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanınız hazır. Hizmete almak için üç adım yeterli: WhatsApp numaranızı bağlayın, müşterilerinize yanıt vermesi için web sitenizden bir yapay zeka temsilcisi oluşturun ve web sitenize WhatsApp balonunu ekleyin.',
+        'Her şey konsoldan ya da Claude’a isteyerek yapılabilir: her adımı bilir ve kaldığınız yerden devam eder.',
+      ].join('\n\n'),
+      bouton: 'Konsolu aç',
+    },
+    relance_numero: {
+      sujet: 'WhatsApp numaranız henüz bağlı değil',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının henüz bir WhatsApp numarası yok. İlk adım budur: numara olmadan müşterileriniz size yazamaz.',
+        'Konsolun “WhatsApp’ı bağla” sayfasından kendi numaranızı bağlayın ya da birkaç dakikada sağlanan bir numara alın; Claude’dan da isteyebilirsiniz. Rehber, birkaç soruyla sizi doğru yola götürür.',
+      ].join('\n\n'),
+      bouton: 'Yolumu bul',
+    },
+    relance_repondeur: {
+      sujet: 'Numaranız bağlı: müşterilerinize kim yanıt veriyor?',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının WhatsApp numarası bağlı, ancak otomatik yanıtlayıcı yok: her mesaj ekibinizden birinin yanıt vermesini bekliyor.',
+        'Birkaç dakikada web sitenizden bir yapay zeka temsilcisi oluşturun ya da Claude’dan isteyin: müşterileriniz günün her saatinde yanıt alır.',
+      ].join('\n\n'),
+      bouton: 'Yapay zeka temsilcisi oluştur',
+    },
+    relance_silence: {
+      sujet: 'WhatsApp numaranız henüz hiç mesaj almadı',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının WhatsApp numarası bir haftadır hizmette, ancak henüz hiç mesaj almadı ve göndermedi.',
+        'Müşterilerinizin size yazması için web sitenize WhatsApp balonunu ekleyin ya da numaranızı paylaşın. Claude balonu oluşturup yapıştırılacak kodu size verebilir.',
+      ].join('\n\n'),
+      bouton: 'WhatsApp balonunu ekle',
+    },
+    recap_semaine: {
+      sujet: 'WhatsApp’ta haftanız: {{messages_recus}} mesaj alındı',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının {{semaine_du}} tarihinde başlayan haftası:\nMesajlar: {{messages_recus}} alındı, {{messages_envoyes}} gönderildi. Konuşmalar: {{conversations}}; ekibinize devredilen: {{demandes}}.\nKalan yapay zeka kredisi: {{credit}}.',
+        'Pro planı ayrıntılı istatistikler, ekip için Inbox ve senaryolar ekler; şablon sınırı yoktur.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
+    shopify_limite_contacts: {
+      sujet: 'Shopify mağazanızın müşterileri artık mesajlarını almıyor',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı planının kişi sınırına ulaştı: {{boutique}} mağazasının sipariş mesajları artık yeni müşterilere gitmiyor. Kişilerinizde zaten bulunan müşteriler mesajları almaya devam ediyor.',
+        'Her müşterinin onayını yeniden alması için planınızı yükseltin.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
+    woocommerce_limite_contacts: {
+      sujet: 'WooCommerce mağazanızın müşterileri artık mesajlarını almıyor',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı planının kişi sınırına ulaştı: {{boutique}} mağazasının sipariş mesajları artık yeni müşterilere gitmiyor. Kişilerinizde zaten bulunan müşteriler mesajları almaya devam ediyor.',
+        'Her müşterinin onayını yeniden alması için planınızı yükseltin.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
+    woocommerce_cles_refusees: {
+      sujet: 'WooCommerce mağazanızın bağlantısı kesildi',
+      corps: [
+        'Merhaba,',
+        '{{boutique}} mağazası artık {{espace}} çalışma alanının anahtarlarını reddediyor: anahtarlar WooCommerce’te silinmiş ya da iptal edilmiş. Mağazanın bağlantısı kesildi ve sipariş mesajları artık gitmiyor.',
+        'Yeniden başlatmak için mağazayı Araçlar > Entegrasyonlar > WooCommerce bölümünden tekrar bağlayın.',
+      ].join('\n\n'),
+      bouton: 'Mağazayı yeniden bağla',
+    },
+    shopify_demande_donnees: {
+      sujet: 'Shopify mağazanızın bir müşterisi verilerini istiyor',
+      corps: [
+        'Merhaba,',
+        'Shopify, {{boutique}} mağazasının bir müşterisinin talebini iletti: hakkında tuttuğunuz verileri öğrenmek istiyor. Müşterinin adını da içeren talep, mağazanızın yönetim panelinde.',
+        '{{espace}} çalışma alanındaki kaydını, konsolun kişilerinde telefon numarasıyla ya da Claude Code’dan get_contact aracıyla bulabilirsiniz. Müşteriye yanıt vermek size düşer.',
+      ].join('\n\n'),
+      bouton: null,
+    },
+    scenario_programme_en_ligne: {
+      sujet: '“{{scenario}}” senaryonuz yayında',
+      corps: [
+        'Merhaba,',
+        'Meta, “{{scenario}}” senaryosunda yazdığınız şablonu onayladı: yayınladığınız sürüm yayında ve kişileriniz artık onu alıyor.',
+      ].join('\n\n'),
+      bouton: 'Senaryoyu aç',
+    },
+    scenario_programme_refuse: {
+      sujet: '“{{scenario}}” yayına alınmadı',
+      corps: [
+        'Merhaba,',
+        '“{{scenario}}” senaryosunun yayınladığınız sürümü devreye girmedi: {{raison}}. Kişileriniz için hiçbir şey değişmedi: önceki sürüm çalışmaya devam ediyor.',
+        'Oluşturucuda bloğu düzeltin, ardından yeniden yayınlayın.',
+      ].join('\n\n'),
+      bouton: 'Senaryoyu düzelt',
+    },
+    application_numero_coupe: {
+      sujet: 'WhatsApp numaranızı kapattı',
+      corps: [
+        'Merhaba,',
+        'WhatsApp, {{espace}} çalışma alanına WhatsApp Business uygulaması üzerinden bağlanan {{numero}} numarasını kapattı: Messaging Me üzerinden artık mesaj gitmiyor ve gelmiyor.',
+        'WhatsApp’ın kapattığı bir numara yeniden bağlanamaz. Bundan sonrasını Claude Code’da Claude’a sorun: başka bir numara ya da bir Meta Business hesabıyla resmî WhatsApp API.',
+      ].join('\n\n'),
+      bouton: null,
+    },
+    application_premiers_geles: {
+      sujet: 'WhatsApp, numaranızdan giden bir mesajı reddetti',
+      corps: [
+        'Merhaba,',
+        'WhatsApp, {{espace}} çalışma alanına WhatsApp Business uygulaması üzerinden bağlanan {{numero}} numarasının ilk olarak yazdığı bir mesajı reddetti. Bu numaranın ilk mesajları (Shopify, Claude, API) 72 saat askıya alındı.',
+        'Size yazan müşterilere verilen yanıtlar gitmeye devam ediyor.',
+      ].join('\n\n'),
+      bouton: null,
+    },
+    application_appareil_retire: {
+      sujet: 'WhatsApp numaranız artık bağlı değil',
+      corps: [
+        'Merhaba,',
+        '{{numero}} numarası artık {{espace}} çalışma alanına bağlı değil: Messaging Me cihazı telefondan kaldırıldı (WhatsApp Business, Linked devices). Messaging Me üzerinden artık mesaj gitmiyor ve gelmiyor.',
+        'Yeniden bağlamak için Claude Code’da Claude’dan yeni bir bağlantı adresi isteyin: QR kodunu taramak yeterlidir.',
+      ].join('\n\n'),
+      bouton: null,
+    },
+    application_en_sommeil: {
+      sujet: 'WhatsApp numaranız uyku modunda',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanına WhatsApp Business uygulaması üzerinden bağlanan {{numero}} numarası {{jours}} gündür hiç mesaj almadı ve göndermedi: bağlantısı uyku moduna alındı. Numara uyku modundayken aldığı mesajlar Messaging Me’ye ulaşmaz.',
+        'Uyandırmak için Claude Code’da Claude’dan yeni bir bağlantı adresi isteyin.',
+      ].join('\n\n'),
+      bouton: null,
+    },
+    suivi_correction_prete: {
+      sujet: '{{espace}} çalışma alanında bir düzeltme tıklamanızı bekliyor',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanındaki bir yayına almanın ardından yaptığımız kontrol, planlandığı gibi çalışmayanları buldu:',
+        '{{defauts}}',
+        'Konsolun yapay zeka yardımcısı bir düzeltme hazırladı. Siz tıklamadan hiçbir şey değişmez: “Düzeltmeyi görüntüle” düğmesini açın, ne yaptığını okuyun, ardından sayfadaki düğmeye tıklayın.',
+        'O düğmenin geçerlilik süresi: {{expire_le}}. Sonrasında düzeltmeyi konsolun yapay zeka yardımcısından yeniden isteyin.',
+      ].join('\n\n'),
+      bouton: 'Düzeltmeyi görüntüle',
+    },
+    suivi_sans_credit: {
+      sujet: 'Bir düzeltme hazırlanamadı: yapay zeka kredisi bitti',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanındaki bir yayına almanın ardından yaptığımız kontrol, planlandığı gibi çalışmayanları buldu:',
+        '{{defauts}}',
+        'Konsolun yapay zeka yardımcısı düzeltmeyi hazırlayamadı: çalışma alanının yapay zeka kredisi bitti. “Yapay zeka kredisi yükle” ile kredi yükleyin, ardından düzeltmeyi konsolun yapay zeka yardımcısından isteyin (her ekranın sağ üstündeki “Rehberlik al”).',
+      ].join('\n\n'),
+      bouton: 'Yapay zeka kredisi yükle',
+    },
+    suivi_sans_correction: {
+      sujet: '{{espace}} çalışma alanında ele alınacak bir düzeltme',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanındaki bir yayına almanın ardından yaptığımız kontrol, planlandığı gibi çalışmayanları buldu:',
+        '{{defauts}}',
+        'Konsolun yapay zeka yardımcısı düzeltmeyi tek başına hazırlayamadı. Konsolda yardımcıyla birlikte ele alın (her ekranın sağ üstündeki “Rehberlik al”) ya da Claude’dan isteyin.',
+      ].join('\n\n'),
+      bouton: 'Konsolu aç',
+    },
+    suivi_sans_correction_claude: {
+      sujet: '{{espace}} çalışma alanı için Claude’dan istenecek bir düzeltme',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanındaki bir yayına almanın ardından yaptığımız kontrol, planlandığı gibi çalışmayanları buldu:',
+        '{{defauts}}',
+        'Düzeltmeyi Claude’dan isteyin: sizinle birlikte hazırlar, siz de tek tıkla yayına alırsınız.',
+      ].join('\n\n'),
+      bouton: null,
+    },
+  },
+  aide: {
+    depannage: { libelle: 'Takıldınız mı? Adım adım sorun giderme' },
+    guide: { libelle: 'Numaramı bağla: birkaç soruyla rehber' },
+    application: { libelle: 'WhatsApp Business uygulamamı koru, adım adım' },
+    agent: { libelle: 'Yapay zeka temsilcisi oluştur, adım adım' },
+    bulle: { libelle: 'Siteme WhatsApp balonu ekle, adım adım' },
+    inbox: { libelle: 'Inbox’ta bir müşteriye yanıt ver, adım adım' },
+    payerMeta: { libelle: 'Meta’ya ödeme: kartınız ya da kredi hattı' },
+    offre: { libelle: 'Planımı seç: her plana neler dahil' },
+    shopify: { libelle: 'Shopify mağazamı bağla, adım adım' },
+    blocTemplate: { libelle: '“Şablon gönder” bloğu, adım adım' },
+  },
+};

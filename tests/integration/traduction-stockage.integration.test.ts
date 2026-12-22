@@ -1,6 +1,7 @@
 import '../../src/charger-env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
+import { LANGUES } from '../../web/lib/partage/langues';
 import { pgSsl } from '../../src/db/ssl';
 import { PgInboxStore } from '../../src/inbox/store.pg';
 import { PgTraductionStore } from '../../src/traduction/traduire.pg';
@@ -82,16 +83,20 @@ describe.skipIf(!url)('traduction : ce qu\'on garde, et de quel cote (Postgres)'
     expect(r.traduction).toBeNull();
   });
 
-  it('🔴 la langue de traduction est BORNEE a nos deux langues de console', async () => {
-    // Le sens qui fait mordre la contrainte : 'es' est une langue parfaitement valide pour un
-    // CONTACT, et c'est exactement pour ca qu'il faut verifier qu'elle est refusee ICI. Une
-    // traduction rangee en 'es' ne serait jamais reconnue comme « deja traduit » par le fil, qui
-    // demande 'fr' ou 'en' : on repaierait la meme traduction a chaque ouverture, en silence.
-    await expect(pool.query(
+  it('🔴 la langue de traduction est BORNEE a nos sept langues de console (0368)', async () => {
+    // Le néerlandais est une langue parfaitement valide pour un CONTACT, et c'est exactement pour ça qu'il faut vérifier
+    // qu'il est refusé ICI : une traduction rangée dans une langue que la console ne demande jamais ne serait pas reconnue
+    // comme « déjà traduite », et se repaierait à chaque ouverture, en silence.
+    const ranger = (langue: string) => pool.query(
       `insert into conversation_messages (conversation_id, direction, type, body, traduction, traduction_langue)
-       values ($1, 'in', 'text', 'Hola', 'Hello', 'es')`,
-      [conversationId],
-    )).rejects.toThrow(/traduction_langue/);
+       values ($1, 'in', 'text', 'Hola', 'Hello', $2) returning id`,
+      [conversationId, langue],
+    );
+    await expect(ranger('nl')).rejects.toThrow(/traduction_langue/);
+    for (const l of LANGUES) {
+      const { rows } = await ranger(l);
+      await pool.query('delete from conversation_messages where id = $1', [rows[0].id]);
+    }
   });
 
   it('la langue d une transcription, elle, n est PAS bornee', async () => {

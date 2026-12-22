@@ -5,6 +5,7 @@ import type { VerdictCle } from '../agent/provisionner-cle';
 import type { AccesCreditIa } from '../agent/acces-credit';
 import { prixClientMicroEur } from '../agent/devise';
 import { journaliser } from '../lib/journal';
+import { estLangue, type Langue } from '../../web/lib/partage/langues';
 
 /**
  * Traduire des messages de conversation.
@@ -34,16 +35,14 @@ import { journaliser } from '../lib/journal';
  */
 export type CauseSansTraduction = 'credit' | 'plafond' | 'credit_insuffisant' | 'cle_en_preparation' | 'cle';
 
-/** Les deux langues de la console. Ce ne sont pas celles des clients, qui écrivent ce qu'ils veulent. */
-export type LangueConsole = 'fr' | 'en';
+/** Les langues de la console. Ce ne sont pas celles des clients, qui écrivent ce qu'ils veulent. */
+export type LangueConsole = Langue;
 
-export function estLangueConsole(v: unknown): v is LangueConsole {
-  return v === 'fr' || v === 'en';
-}
+export const estLangueConsole = estLangue;
 
 /**
  * Un code de langue plausible (`es`, `pt-BR`, `zh_CN`...). La cible d'un sortant est la langue du contact, pas
- * une langue de console : la borner à `fr`/`en` rendrait la fonction inutile dès qu'un client écrit en espagnol.
+ * une langue de console : la borner à celles-ci rendrait la fonction inutile dès qu'un client écrit en espagnol.
  * On vérifie la forme, pas l'existence : ce contrôle empêche seulement une chaîne arbitraire d'entrer dans une
  * consigne de modèle.
  */
@@ -204,8 +203,8 @@ const elementSchema = z.object({
 const NOM_LANGUE: Record<string, string> = { fr: 'français', en: 'anglais' };
 
 /**
- * Comment on nomme la cible au modèle : nos deux langues en toutes lettres, toute autre par son code, que les
- * modèles lisent très bien.
+ * Comment on nomme la cible au modèle : le français et l'anglais en toutes lettres, toute autre par son code, que les
+ * modèles lisent très bien. Une cible est aussi la langue d'un CONTACT : `pt` ne se nomme donc pas « du Brésil » ici.
  */
 function nomCible(cible: string): string {
   return NOM_LANGUE[cible] ?? `la langue dont le code ISO 639-1 est « ${cible} »`;

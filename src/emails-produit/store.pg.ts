@@ -3,6 +3,7 @@ import { BOUNDS_CTE, STATS_TZ } from '../stats/range';
 import { TYPES_OUVERTURE } from '../stats/performance';
 import { FENETRE_JOURS } from './accompagnement';
 import { roleAdminEffectifSql } from '../offres/membres';
+import { langueOuFrancais, type Langue as LangueDePersonne } from '../../web/lib/partage/langues';
 import { CLES_TRANSFERT, type CategorieCoupable, type Langue, type TexteEmail } from './catalogue';
 
 /**
@@ -23,7 +24,7 @@ export interface EnvoiAFaire {
   valeurs: Record<string, string>;
   identityId: string;
   email: string;
-  langue: Langue;
+  langue: LangueDePersonne;
   espace: string;
   membreActif: boolean;
   desinscriptions: CategorieCoupable[];
@@ -121,7 +122,7 @@ export class PgEmailsProduitStore {
     for (const [k, v] of Object.entries(r.variables ?? {})) if (typeof v === 'string') valeurs[k] = v;
     return {
       id: r.id, tenantId: r.tenant_id, cle: r.cle, statut: r.statut, tentatives: Number(r.tentatives), valeurs,
-      identityId: r.identity_id, email: r.email, langue: r.langue === 'en' ? 'en' : 'fr', espace: r.espace ?? '',
+      identityId: r.identity_id, email: r.email, langue: langueOuFrancais(r.langue), espace: r.espace ?? '',
       membreActif: r.membre_actif === true,
       desinscriptions: (r.desinscriptions ?? []).filter((c): c is CategorieCoupable => c === 'commercial' || c === 'transfert'),
     };
@@ -363,7 +364,7 @@ export class PgEmailsProduitStore {
   }
 
   /** La langue et les désinscriptions d'une personne, `null` si l'identité n'existe pas. */
-  async preferences(identityId: string): Promise<{ langue: Langue; desinscriptions: CategorieCoupable[] } | null> {
+  async preferences(identityId: string): Promise<{ langue: LangueDePersonne; desinscriptions: CategorieCoupable[] } | null> {
     const res = await this.pool.query<{ langue: string; desinscriptions: string[] }>(
       `select i.langue,
               coalesce((select array_agg(d.categorie) from emails_produit_desinscriptions d where d.identity_id = i.id), '{}')
@@ -374,12 +375,12 @@ export class PgEmailsProduitStore {
     const r = res.rows[0];
     if (!r) return null;
     return {
-      langue: r.langue === 'en' ? 'en' : 'fr',
+      langue: langueOuFrancais(r.langue),
       desinscriptions: (r.desinscriptions ?? []).filter((c): c is CategorieCoupable => c === 'commercial' || c === 'transfert'),
     };
   }
 
-  async poserLangue(identityId: string, langue: Langue): Promise<void> {
+  async poserLangue(identityId: string, langue: LangueDePersonne): Promise<void> {
     await this.pool.query(`update identities set langue = $2 where id = $1 and langue <> $2`, [identityId, langue]);
   }
 

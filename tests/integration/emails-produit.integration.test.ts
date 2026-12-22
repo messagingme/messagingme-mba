@@ -2,6 +2,7 @@ import '../../src/charger-env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
+import { LANGUES } from '../../web/lib/partage/langues';
 import { pgSsl } from '../../src/db/ssl';
 import { PgEmailsProduitStore } from '../../src/emails-produit/store.pg';
 import { PgInboxStore } from '../../src/inbox/store.pg';
@@ -150,6 +151,13 @@ describe.skipIf(!url)('le journal des e-mails du produit (Postgres réel)', () =
     await store.reabonner(identites.admin!, 'commercial');
     expect(await store.preferences(identites.admin!)).toEqual({ langue: 'en', desinscriptions: [] });
     expect(await store.identiteDuCompte(autreTenantId, 'ffffffff-ffff-4fff-8fff-ffffffffffff')).toBeNull();
+    // 🔴 La contrainte de la base porte la même liste que le code (0368) : une langue ajoutée d'un seul côté se voit ici.
+    for (const l of LANGUES) {
+      await store.poserLangue(identites.admin!, l);
+      expect(await store.pourEnvoi(tenantId, id!)).toMatchObject({ langue: l });
+    }
+    await expect(pool.query(`update identities set langue = 'nl' where id = $1`, [identites.admin!])).rejects.toThrow(/identities_langue_check/);
+    await store.poserLangue(identites.admin!, 'en');
   });
 
   it('🔴 les chiffres du mois comptent par modèle, et la suppression d’un espace emporte son journal', async () => {

@@ -5,8 +5,8 @@ import type { UserRow, UserMutation } from '../user/store.pg';
 import type { Guard } from '../auth/middleware';
 import { verifyPassword } from '../auth/password';
 import { RateLimiter } from '../auth/rate-limit';
-import { renderInvitationEmail } from '../support/email-templates';
-import { libelleInvitant } from '../../web/lib/partage/invitation';
+import { emailInvitation } from '../auth/emails-compte';
+import { langueOuFrancais, type Langue } from '../../web/lib/partage/langues';
 import { espaceVerifie, estUuid } from './scope';
 import type { IssueReinitialisation } from '../auth/mfa-store.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
@@ -63,7 +63,8 @@ export interface MembresDep {
    */
   createPending(tenantId: string, email: string, role: string, name?: string, invitePar?: string | null): Promise<UserRow>;
   /** Le nom et l'adresse d'un compte : l'invitant, que l'e-mail d'invitation nomme. `null` = compte inconnu. */
-  getById(userId: string): Promise<{ email: string; name: string | null; role: string } | null>;
+  /** `langue` : celle de la personne, donc de ses e-mails. */
+  getById(userId: string): Promise<{ email: string; name: string | null; role: string; langue?: Langue } | null>;
   /**
    * Pose le nom affiché d'un membre. `not_found` = id inconnu ou autre espace. Même type de retour que les autres
    * mutations de membre (`last_admin` n'arrive pas ici).
@@ -149,28 +150,20 @@ export async function inviterMembre(
     const raw = await deps.createInviteToken(user.id);
     let emailSent = false;
     if (deps.sendEmail && deps.appUrl) {
-      const acceptUrl = `${deps.appUrl}/invite/${raw}`;
-      // Personnalisation au mieux : le nom et l'adresse de l'invitant, et l'espace. Une panne de lecture ne bloque
-      // jamais l'invitation -> repli sur une formulation générique.
-      const inviteur = auteur.auth?.userId ? await deps.users.getById(auteur.auth.userId).catch(() => null) : null;
-      const inviterName = libelleInvitant(inviteur?.name, inviteur?.email) || null;
-      const workspaceName = await deps.users.getTenantName(tenant).catch(() => null);
-      // Le rôle ENREGISTRÉ (`user.role`) : en Pro, le store inscrit un administrateur quel que soit le rôle demandé.
-      const html = renderInvitationEmail({ inviterName: inviteur?.name, inviterEmail: inviteur?.email, workspaceName, acceptUrl, role: user.role });
-      // Repli texte brut pour les clients qui ne rendent pas le HTML (personnalisé si dispo).
-      const intro = inviterName && workspaceName
-        ? `${inviterName} vous invite à rejoindre l'espace ${workspaceName} sur Messaging Me.`
-        : workspaceName
-          ? `Vous êtes invité à rejoindre l'espace ${workspaceName} sur Messaging Me.`
-          : `Vous êtes invité à rejoindre un espace de travail sur Messaging Me.`;
-      const subject = workspaceName ? `Rejoignez ${workspaceName} sur Messaging Me` : 'Vous êtes invité sur Messaging Me';
+      // Personnalisation au mieux : le nom et l'adresse de l'invitant, l'espace, et la langue de la personne invitée. Une
+      // panne de lecture ne bloque jamais l'invitation : formulation générique, en français.
+      const [inviteur, workspaceName, invite] = await Promise.all([
+        auteur.auth?.userId ? deps.users.getById(auteur.auth.userId).catch(() => null) : null,
+        deps.users.getTenantName(tenant).catch(() => null),
+        deps.users.getById(user.id).catch(() => null),
+      ]);
+      const mail = emailInvitation(langueOuFrancais(invite?.langue), {
+        inviterName: inviteur?.name, inviterEmail: inviteur?.email, workspaceName, acceptUrl: `${deps.appUrl}/invite/${raw}`,
+        // Le rôle ENREGISTRÉ (`user.role`) : en Pro, le store inscrit un administrateur quel que soit le rôle demandé.
+        role: user.role,
+      });
       try {
-        await deps.sendEmail({
-          to: email,
-          subject,
-          text: `${intro}\n\nOuvrez ce lien pour rejoindre l'espace, avec Google ou avec un mot de passe (valable 7 jours) :\n${acceptUrl}`,
-          html,
-        });
+        await deps.sendEmail({ to: email, ...mail });
         emailSent = true;
       } catch {
         // L'invitation (compte + lien) est déjà créée ; l'admin pourra ré-inviter si l'email a échoué.

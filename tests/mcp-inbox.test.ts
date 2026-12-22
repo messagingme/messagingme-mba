@@ -142,7 +142,7 @@ describe('l’Inbox depuis Claude (CSM, B10, livraison 2a)', () => {
     // Un message sans identifiant de Meta : get_messages le rend sous la forme msg_<uuid>.
     await outil('transcribe_message').executer(deps, T, { conversation_id: CONV, message_id: `msg_${MSG}` }, MOI);
     // Une autre langue est refusée avant le plafond : elle ferait payer sans rien traduire.
-    await expect(outil('transcribe_message').executer(deps, T, { conversation_id: CONV, message_id: WAMID, translate_to: 'de' }, MOI))
+    await expect(outil('transcribe_message').executer(deps, T, { conversation_id: CONV, message_id: WAMID, translate_to: 'nl' }, MOI))
       .rejects.toMatchObject({ code: 'invalid_args' });
     // La transcription reçoit l'identifiant INTERNE, traduit par le dépôt.
     expect(transcrits).toEqual([{ id: MSG, cible: 'en' }, { id: MSG, cible: null }]);

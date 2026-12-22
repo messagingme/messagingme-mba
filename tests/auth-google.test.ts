@@ -145,12 +145,12 @@ describe('POST /auth/google', () => {
     const { server, cap } = app();
     const anglais = await server.inject({ method: 'POST', url: '/auth/google', ...j, payload: { idToken: 'NEW', langue: 'en' } });
     expect(anglais.statusCode).toBe(201);
-    for (const langue of [undefined, 'de', 42, 'EN']) {
+    for (const langue of ['de', undefined, 'nl', 42, 'EN']) {
       const res = await server.inject({ method: 'POST', url: '/auth/google', ...j, payload: { idToken: 'NEW', ...(langue === undefined ? {} : { langue }) } });
       expect(res.statusCode, String(langue)).toBe(201);
     }
     expect(cap.created.map((c) => [c.name, c.langue])).toEqual([
-      ['Alice’s workspace', 'en'],
+      ['Alice’s workspace', 'en'], ['Arbeitsbereich von Alice', 'de'],
       ['Espace de Alice', 'fr'], ['Espace de Alice', 'fr'], ['Espace de Alice', 'fr'], ['Espace de Alice', 'fr'],
     ]);
     await server.close();

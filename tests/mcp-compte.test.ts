@@ -114,7 +114,7 @@ describe('les outils du compte (CSM, B10, livraison 6b)', () => {
     expect(appels).toEqual(['langue en', 'coupe commercial']);
     await expect(outil('set_email_preferences').executer(deps, T, {}, MOI)).rejects.toMatchObject({ code: 'invalid_args' });
     // Les refus disent les noms de l'outil, pas ceux de la page Mon compte.
-    await expect(outil('set_email_preferences').executer(deps, T, { language: 'de' }, MOI)).rejects.toMatchObject({ code: 'invalid_args', message: 'language : fr ou en' });
+    await expect(outil('set_email_preferences').executer(deps, T, { language: 'nl' }, MOI)).rejects.toMatchObject({ code: 'invalid_args', message: 'language : fr, en, es, pt, de, it, tr' });
     await expect(outil('set_email_preferences').executer(deps, T, { team_alerts: 'oui' }, MOI)).rejects.toMatchObject({ code: 'invalid_args', message: 'team_alerts : true ou false' });
     // Une autre personne n'a pas d'identité ici : rien n'est lu pour elle.
     await expect(outil('get_email_preferences').executer(deps, T, {}, { userId: 'u-autre', autorisationId: 'a-2' })).rejects.toMatchObject({ code: 'not_found' });

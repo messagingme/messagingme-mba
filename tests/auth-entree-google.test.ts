@@ -79,6 +79,9 @@ describe('entrée Google partagée', () => {
       await entrerParGoogle(anglais.dependances, 'jeton', 'console', 'en');
       expect(anglais.createTenantWithAdmin).toHaveBeenCalledWith('My workspace', expect.objectContaining({ langue: 'en' }), 'console', null);
     }
+    const italien = deps();
+    await entrerParGoogle(italien.dependances, 'jeton', 'console', 'it');
+    expect(italien.createTenantWithAdmin).toHaveBeenCalledWith('Spazio di Alice', expect.objectContaining({ langue: 'it' }), 'console', null);
   });
 
   it('retombe sur « Mon espace » quand le nom Google est absent ou refusé', async () => {

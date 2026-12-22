@@ -2,7 +2,9 @@ import { causeDeCoupure } from '../meta/raison-coupure';
 import { escapeHtml } from '../crm/render';
 import { DEFAULT_TIMEZONE } from '../settings/store.pg';
 import { renderBrandedEmail } from '../support/email-templates';
-import { variablesDe, type Langue, type ModeleEmail, type TexteEmail } from './catalogue';
+import { BALISES, type Langue } from '../../web/lib/partage/langues';
+import { variablesDe, type ModeleEmail, type TexteEmail } from './catalogue';
+import { ligneAide } from './traductions';
 
 /**
  * LE RENDU D'UN E-MAIL DU PRODUIT : un texte (celui de `/ops` ou celui d'origine) et des valeurs donnent un sujet, une
@@ -30,18 +32,41 @@ export interface OptionsRendu {
   desinscription?: string;
 }
 
-const PHRASES: Record<Langue, { secours: string; pied: string; desinscription: string; desinscriptionTexte: string }> = {
+const PHRASES: Record<Langue, { pied: string; desinscription: string; desinscriptionTexte: string }> = {
   fr: {
-    secours: 'Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :',
     pied: 'Messaging Me, la plateforme conversationnelle WhatsApp. Vous recevez cet e-mail en tant qu’administrateur de votre espace.',
     desinscription: 'Ne plus recevoir ces e-mails',
     desinscriptionTexte: 'Ne plus recevoir ces e-mails :',
   },
   en: {
-    secours: 'If the button does not work, copy this link into your browser:',
     pied: 'Messaging Me, the WhatsApp conversational platform. You receive this e-mail as an administrator of your workspace.',
     desinscription: 'Stop receiving these e-mails',
     desinscriptionTexte: 'Stop receiving these e-mails:',
+  },
+  es: {
+    pied: 'Messaging Me, la plataforma conversacional de WhatsApp. Recibe este correo como administrador de su espacio.',
+    desinscription: 'Dejar de recibir estos correos',
+    desinscriptionTexte: 'Dejar de recibir estos correos:',
+  },
+  pt: {
+    pied: 'Messaging Me, a plataforma conversacional do WhatsApp. Você recebe este e-mail como administrador do seu espaço.',
+    desinscription: 'Parar de receber estes e-mails',
+    desinscriptionTexte: 'Parar de receber estes e-mails:',
+  },
+  de: {
+    pied: 'Messaging Me, die Konversationsplattform für WhatsApp. Sie erhalten diese E-Mail als Administrator Ihres Arbeitsbereichs.',
+    desinscription: 'Diese E-Mails nicht mehr erhalten',
+    desinscriptionTexte: 'Diese E-Mails nicht mehr erhalten:',
+  },
+  it: {
+    pied: 'Messaging Me, la piattaforma conversazionale per WhatsApp. Riceve questa e-mail in quanto amministratore del suo spazio.',
+    desinscription: 'Non ricevere più queste e-mail',
+    desinscriptionTexte: 'Non ricevere più queste e-mail:',
+  },
+  tr: {
+    pied: 'Messaging Me, WhatsApp için konuşma platformu. Bu e-postayı çalışma alanınızın yöneticisi olduğunuz için alıyorsunuz.',
+    desinscription: 'Bu e-postaları artık alma',
+    desinscriptionTexte: 'Bu e-postaları artık almamak için:',
   },
 };
 
@@ -50,7 +75,7 @@ export function dateLisible(iso: string, langue: Langue, fuseau: string): string
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
-  const locale = langue === 'en' ? 'en-GB' : 'fr-FR';
+  const locale = BALISES[langue];
   try {
     return d.toLocaleDateString(locale, { ...o, timeZone: fuseau });
   } catch {
@@ -63,7 +88,7 @@ export function dateHeureLisible(iso: string, langue: Langue, fuseau: string): s
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' };
-  const locale = langue === 'en' ? 'en-GB' : 'fr-FR';
+  const locale = BALISES[langue];
   try {
     return d.toLocaleString(locale, { ...o, timeZone: fuseau });
   } catch {
@@ -75,7 +100,7 @@ export function dateHeureLisible(iso: string, langue: Langue, fuseau: string): s
 export function eurosLisibles(microEur: string, langue: Langue): string {
   const n = Number(microEur);
   if (!Number.isFinite(n)) return microEur;
-  return new Intl.NumberFormat(langue === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' }).format(n / 1_000_000);
+  return new Intl.NumberFormat(BALISES[langue], { style: 'currency', currency: 'EUR' }).format(n / 1_000_000);
 }
 
 /** Les valeurs prêtes à écrire : les dates et les montants mis en forme, rien d'autre. En clair, jamais échappées. */
@@ -120,7 +145,7 @@ export function rendre(m: ModeleEmail, texte: TexteEmail, valeurs: Valeurs, lang
     : null;
   const boutonUtile = bouton && bouton.libelle !== '' && /^https?:\/\//i.test(bouton.lien) ? bouton : null;
   // La ligne sous le bouton (lot 5 de l'aide à la connexion) : du modèle, jamais du texte de `/ops`.
-  const aide = m.aide ? { libelle: m.aide.libelle[langue], url: m.aide.page[langue] } : null;
+  const aide = m.aide ? ligneAide(m.aide, langue) : null;
 
   const text = [
     ...paras,
@@ -133,16 +158,14 @@ export function rendre(m: ModeleEmail, texte: TexteEmail, valeurs: Valeurs, lang
     .map((p) => `<p style="margin:0 0 14px 0;">${escapeHtml(p).replace(/\n/g, '<br />')}</p>`)
     .join('\n');
   const html = renderBrandedEmail({
+    langue,
     title: sujet,
     bodyHtml,
     ...(boutonUtile ? { ctaLabel: boutonUtile.libelle, ctaUrl: boutonUtile.lien } : {}),
     ...(aide ? { lienAide: aide } : {}),
     preheader: paras[1] ?? paras[0] ?? sujet,
-    phrases: { lang: langue, secours: phrases.secours, pied: phrases.pied },
+    pied: phrases.pied,
     ...(options.desinscription ? { desinscription: { texte: phrases.desinscription, url: options.desinscription } } : {}),
-    // Aucune ligne sous « Messaging Me » : « Business Agent » est le nom du produit de Meta, que la console configure
-    // sans le porter (décision de Julien du 2026-11-11, comme l'e-mail d'inscription).
-    sousTitre: null,
   });
   return { sujet, text, html };
 }

@@ -178,7 +178,7 @@ describe('get_messages : la traduction de la page, par l’étape de la lecture 
 
   it('🔴 une autre langue est refusée avant toute lecture ; une conversation d’un autre espace ne part jamais à la traduction', async () => {
     const { deps, ouvertures, lectures } = monter(traduits);
-    await expect(lire(deps, { conversation_id: CONV, translate_to: 'de' })).rejects.toMatchObject(refusInvalide);
+    await expect(lire(deps, { conversation_id: CONV, translate_to: 'nl' })).rejects.toMatchObject(refusInvalide);
     expect(lectures).toEqual([]);
     await expect(lire(deps, { conversation_id: CONV, translate_to: 'fr' }, AILLEURS)).rejects.toMatchObject({ code: 'not_found' });
     expect(ouvertures).toEqual([]);

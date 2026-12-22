@@ -36,7 +36,7 @@ function serveur(extra: Partial<AuthRouteDeps> = {}, debit?: CompteurDebit) {
       // Lève si on l'appelle : un 500 trahirait une inscription passée au travers du filet.
       createTenantWithAdmin: async () => { throw new Error('aucun espace ne doit naître ici'); },
       motDePasseDeLAdresse: async (email) => (email === 'a@b.co' ? HASH : undefined),
-      compteAReinitialiser: async (email) => (email === 'a@b.co' ? 'u1' : null),
+      compteAReinitialiser: async (email) => (email === 'a@b.co' ? { id: 'u1', langue: 'fr' } : null),
     },
     tokens: { create: async () => 'LIEN', consume: async () => null },
     sendEmail: async (e) => { envois.push(e.to); },

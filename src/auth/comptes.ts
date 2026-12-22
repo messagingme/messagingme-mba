@@ -1,6 +1,7 @@
 import type { OrigineEspace } from '../user/store.pg';
 import type { ConfirmationInscription, DemandeInscription, EspaceAConfirmer } from '../user/inscriptions';
 import type { AcceptationInvitation, ApercuInvitation } from '../user/invitations';
+import type { Langue } from '../../web/lib/partage/langues';
 
 /** Un compte rattaché à une adresse, actif ou révoqué. */
 export interface CompteParAdresse {
@@ -24,7 +25,7 @@ export interface ComptesAuthDep {
    */
   createTenantWithAdmin?(
     workspaceName: string,
-    admin: { email: string; name: string | null; passwordHash: string | null; langue?: 'fr' | 'en' },
+    admin: { email: string; name: string | null; passwordHash: string | null; langue?: Langue },
     origine: OrigineEspace,
     provenance: string | null,
   ): Promise<{ tenantId: string; userId: string; /** L'identité est née ici ; absent vaut non (`apresEntree`). */ identiteNeuve?: boolean }>;
@@ -43,9 +44,9 @@ export interface ComptesAuthDep {
   getByEmail?(email: string): Promise<CompteParAdresse[]>;
   /**
    * Le compte auquel rattacher un lien de réinitialisation, invitation en attente comprise : la réinitialisation prouve
-   * l'adresse et n'ouvre rien. `null` = adresse inconnue, sans mot de passe, ou tout révoqué. Absente : aucun lien.
+   * l'adresse et n'ouvre rien. `langue` : celle de ses e-mails. `null` = adresse inconnue, sans mot de passe, ou tout révoqué. Absente : aucun lien.
    */
-  compteAReinitialiser?(email: string): Promise<string | null>;
+  compteAReinitialiser?(email: string): Promise<{ id: string; langue: Langue } | null>;
   /** Ce que la page d'une invitation affiche avant tout geste. `null` = compte inconnu. */
   apercuInvitation?(userId: string): Promise<ApercuInvitation | null>;
   /**

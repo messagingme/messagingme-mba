@@ -27,6 +27,7 @@ import {
 } from '../oauth/metadonnees';
 import { autoriser, DEMANDE_EXPIREE, lireDemande, nomDuClient, type DepsAutoriser } from '../oauth/autoriser';
 import type { PgOauthStore } from '../oauth/store.pg';
+import { LANGUES } from '../../web/lib/partage/langues';
 
 /**
  * LE SERVEUR D'AUTORISATION OAUTH 2.1 DEVANT `/mcp` (spec `2026-10-03-oauth-mcp-design.md`, section 1), classe
@@ -107,7 +108,7 @@ const GRANTS: readonly string[] = ['authorization_code', 'refresh_token'];
 const DemandeSeule = z.object({ demande: z.string().min(1) });
 // `langue` (lot 2b de l'aide à la connexion) : celle de la page, pour l'espace et les e-mails d'une adresse qui naît.
 // Absente ou inconnue, `fr` : une console d'avant le lot, ou une valeur faussée, ne fait jamais refuser la connexion.
-const ParGoogle = z.object({ demande: z.string().min(1), idToken: z.string().min(1), langue: z.enum(['fr', 'en']).catch('fr'), provenance: z.unknown().optional() });
+const ParGoogle = z.object({ demande: z.string().min(1), idToken: z.string().min(1), langue: z.enum(LANGUES).catch('fr'), provenance: z.unknown().optional() });
 const ParPreuve = z.object({ demande: z.string().min(1), choix: z.string().min(1), tenantId: z.string().min(1) });
 
 const DROITS: readonly string[] = DROITS_OAUTH;

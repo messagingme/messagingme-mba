@@ -362,7 +362,7 @@ describe('GET /messages?traduire= : ce que la route rend', () => {
     // Un parametre mal forme ne doit jamais casser l'ecran le plus utilise du produit.
     let appele = false;
     const a = app({ traduireFil: async () => { appele = true; throw new Error('jamais'); } });
-    const res = await a.inject({ method: 'GET', url: '/tenants/t1/conversations/c1/messages?traduire=es', ...auth() });
+    const res = await a.inject({ method: 'GET', url: '/tenants/t1/conversations/c1/messages?traduire=nl', ...auth() });
     expect(res.statusCode).toBe(200);
     expect(appele).toBe(false);
     expect(res.json<{ traductionIndisponible?: boolean }>().traductionIndisponible).toBeUndefined();

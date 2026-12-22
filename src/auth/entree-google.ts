@@ -2,6 +2,7 @@ import type { GoogleIdentity } from './google';
 import { marquerConnexion, type CompteParAdresse, type ComptesAuthDep, type JournalCompte } from './comptes';
 import { nomEspace } from '../user/nom-espace';
 import type { OrigineEspace } from '../user/store.pg';
+import type { Langue } from '../../web/lib/partage/langues';
 
 type ComptesGoogle = Required<Pick<ComptesAuthDep, 'getByEmail'>> & Pick<ComptesAuthDep, 'createTenantWithAdmin' | 'touchLastLogin'>;
 
@@ -18,13 +19,22 @@ export type ResultatEntreeGoogle =
   | { statut: 'revoquee'; identite: GoogleIdentity }
   | { statut: 'ouverte'; identite: GoogleIdentity; comptes: CompteParAdresse[]; /** Un espace naît. */ nouveau: boolean; /** Son identité aussi : une personne retirée de son dernier espace garde la sienne. */ identiteNeuve: boolean };
 
+const NOMS_ESPACE: Readonly<Record<Langue, { de(nom: string): string; sansNom: string }>> = {
+  fr: { de: (nom) => `Espace de ${nom}`, sansNom: 'Mon espace' },
+  en: { de: (nom) => `${nom}’s workspace`, sansNom: 'My workspace' },
+  es: { de: (nom) => `Espacio de ${nom}`, sansNom: 'Mi espacio' },
+  pt: { de: (nom) => `Espaço de ${nom}`, sansNom: 'Meu espaço' },
+  de: { de: (nom) => `Arbeitsbereich von ${nom}`, sansNom: 'Mein Arbeitsbereich' },
+  it: { de: (nom) => `Spazio di ${nom}`, sansNom: 'Il mio spazio' },
+  // Le nom reste nu : un suffixe turc collé à un nom propre dépend de sa dernière voyelle.
+  tr: { de: (nom) => `${nom} çalışma alanı`, sansNom: 'Çalışma alanım' },
+};
+
 /** Le nom de l'espace qu'une adresse inconnue crée par Google, dans la langue de l'écran où elle s'est connectée. */
-function nomDuNouvelEspace(identite: Pick<GoogleIdentity, 'name'>, langue: 'fr' | 'en'): string {
+function nomDuNouvelEspace(identite: Pick<GoogleIdentity, 'name'>, langue: Langue): string {
   const nomGoogle = (identite.name ?? '').slice(0, 60).trim();
-  const propose = nomGoogle === '' ? '' : langue === 'en' ? `${nomGoogle}’s workspace` : `Espace de ${nomGoogle}`;
-  const construit = nomEspace.safeParse(propose);
-  if (construit.success) return construit.data;
-  return langue === 'en' ? 'My workspace' : 'Mon espace';
+  const construit = nomEspace.safeParse(nomGoogle === '' ? '' : NOMS_ESPACE[langue].de(nomGoogle));
+  return construit.success ? construit.data : NOMS_ESPACE[langue].sansNom;
 }
 
 /**
@@ -38,7 +48,7 @@ export async function entrerParGoogle(
   deps: EntreeGoogleDeps,
   idToken: string,
   origine?: OrigineEspace,
-  langue: 'fr' | 'en' = 'fr',
+  langue: Langue = 'fr',
   provenance: string | null = null,
 ): Promise<ResultatEntreeGoogle> {
   const identite = await deps.verifyGoogle(idToken);

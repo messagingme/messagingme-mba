@@ -1,5 +1,6 @@
 import { escapeHtml } from '../crm/render';
-import { libelleInvitant } from '../../web/lib/partage/invitation';
+import type { Langue } from '../../web/lib/partage/langues';
+
 /**
  * Gabarits d'email HTML à la marque, en fonctions pures. `renderBrandedEmail` rend un shell générique : tables et
  * styles en ligne pour Gmail et Outlook, ~600px, en-tête aux trois couleurs, bouton construit en table (pas de
@@ -38,11 +39,10 @@ export interface BrandedEmailInput {
   preheader?: string;
   /** Ligne de pied additionnelle (ex. durée de validité du lien). Facultatif, sera échappée. */
   footnote?: string;
-  /**
-   * La langue du document et ses deux phrases fixes (le repli du bouton, la mention du pied), échappées. Absente : le
-   * français tutoyé de l'invitation. Les e-mails du produit (lot 7) passent les leurs, au vouvoiement ou en anglais.
-   */
-  phrases?: { lang: 'fr' | 'en'; secours: string; pied: string };
+  /** La langue de l'e-mail : celle du document, et de la phrase sous le bouton. */
+  langue: Langue;
+  /** La mention du pied, échappée. */
+  pied: string;
   /** Un lien de désinscription en pied (e-mails commerciaux et de transfert, lot 7). Texte et adresse échappés. */
   desinscription?: { texte: string; url: string };
   /**
@@ -50,40 +50,37 @@ export interface BrandedEmailInput {
    * la connexion). Libellé et adresse échappés. Absente : rien ne change.
    */
   lienAide?: { libelle: string; url: string };
-  /**
-   * La ligne sous « Messaging Me » dans l'en-tête, échappée. Absente : « Business Agent », celle des e-mails d'avant le
-   * lot identité B ; `null` : aucune ligne. Le lien d'inscription part vers une adresse qui ne nous connaît pas encore, et
-   * ce nom est celui du produit de Meta, que notre console configure sans le porter.
-   */
-  sousTitre?: string | null;
 }
 
-/** Les phrases fixes de l'invitation, d'avant le lot 7. */
-const PHRASES_INVITATION = {
-  lang: 'fr' as const,
-  secours: 'Si le bouton ne fonctionne pas, copie ce lien dans ton navigateur :',
-  pied: "Messaging Me, Business Agent WhatsApp. Si tu n'attendais pas ce message, tu peux l'ignorer.",
+/** La phrase au-dessus du lien écrit en clair, sous chaque bouton. */
+const SECOURS: Readonly<Record<Langue, string>> = {
+  fr: 'Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :',
+  en: 'If the button does not work, copy this link into your browser:',
+  es: 'Si el botón no funciona, copie este enlace en su navegador:',
+  pt: 'Se o botão não funcionar, copie este link no seu navegador:',
+  de: 'Wenn die Schaltfläche nicht funktioniert, kopieren Sie diesen Link in Ihren Browser:',
+  it: 'Se il pulsante non funziona, copi questo link nel suo browser:',
+  tr: 'Düğme çalışmazsa bu bağlantıyı tarayıcınıza kopyalayın:',
 };
 
 /**
  * Shell HTML à la marque. 🔴 `bodyHtml` est inséré tel quel : l'appelant échappe les données non fiables qu'il y met
- * (`escapeHtml`).
+ * (`escapeHtml`). Aucune ligne sous « Messaging Me » : « Business Agent » est le nom du produit de Meta, que la console
+ * configure sans le porter (décision de Julien du 2026-11-11).
  */
 export function renderBrandedEmail(input: BrandedEmailInput): string {
   const { title, bodyHtml, ctaLabel, ctaUrl, preheader, footnote } = input;
-  const sousTitre = input.sousTitre === undefined ? 'Business Agent' : input.sousTitre;
-  const phrases = input.phrases ?? PHRASES_INVITATION;
   const safeTitle = escapeHtml(title);
   const pre = preheader ? escapeHtml(preheader) : '';
   const foot = footnoteBlock(footnote);
-  const bouton = ctaLabel && ctaUrl ? blocBouton(escapeHtml(ctaLabel), escapeHtml(ctaUrl), escapeHtml(phrases.secours)) : '';
+  const bouton = ctaLabel && ctaUrl ? blocBouton(escapeHtml(ctaLabel), escapeHtml(ctaUrl), SECOURS[input.langue]) : '';
   const aide = input.lienAide ? blocAide(escapeHtml(input.lienAide.libelle), escapeHtml(input.lienAide.url)) : '';
   const desinscription = input.desinscription
     ? `<p style="margin:8px 0 0 0;font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};"><a href="${escapeHtml(input.desinscription.url)}" target="_blank" style="color:${MUTED};text-decoration:underline;">${escapeHtml(input.desinscription.texte)}</a></p>`
     : '';
 
   return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml" lang="${phrases.lang}">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="${input.langue}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -118,7 +115,6 @@ ${pre ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hid
                 </td>
                 <td valign="middle">
                   <div style="font-family:${FONT};font-size:18px;line-height:20px;font-weight:700;color:${NAVY};letter-spacing:-0.2px;">Messaging Me</div>
-                  ${sousTitre === null ? '' : `<div style="font-family:${FONT};font-size:12px;line-height:16px;font-weight:600;color:${BLUE};letter-spacing:0.3px;text-transform:uppercase;">${escapeHtml(sousTitre)}</div>`}
                 </td>
               </tr>
             </table>
@@ -136,7 +132,7 @@ ${bouton}${aide}
         <tr>
           <td style="padding:20px 32px 28px 32px;border-top:1px solid ${BORDER};background-color:${CARD_BG};">
             ${foot}
-            <p style="margin:0;font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};">${escapeHtml(phrases.pied)}</p>
+            <p style="margin:0;font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};">${escapeHtml(input.pied)}</p>
             ${desinscription}
           </td>
         </tr>
@@ -188,71 +184,4 @@ function blocAide(safeLibelle: string, safeUrl: string): string {
 function footnoteBlock(note?: string): string {
   if (!note || note.trim() === '') return '';
   return `<p style="margin:0 0 8px 0;font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};">${escapeHtml(note)}</p>`;
-}
-
-/** 'admin' | 'manager' | 'agent' -> libellé français lisible pour le corps de l'email. */
-function roleLabel(role: string): string {
-  if (role === 'admin') return 'administrateur';
-  if (role === 'manager') return 'manager';
-  if (role === 'agent') return 'agent';
-  return role;
-}
-
-export interface InvitationEmailInput {
-  /** Nom de la personne qui invite. Vide/null -> son adresse seule, ou une phrase générique. */
-  inviterName?: string | null;
-  /**
-   * L'adresse du compte qui invite, toujours montrée à côté du nom (lot identité C) : un nom se choisit librement, une
-   * usurpation se voit à l'adresse.
-   */
-  inviterEmail?: string | null;
-  /** Nom de l'espace de travail (tenant). Vide/null -> phrase générique sans nom d'espace. */
-  workspaceName?: string | null;
-  /** Lien de la page de l'invitation, ex. https://console.messagingme.app/invite/<token>. */
-  acceptUrl: string;
-  /** Rôle attribué à l'invité ('admin' | 'agent'). */
-  role: string;
-}
-
-/**
- * Email d'invitation d'équipe : « <invitant> (<adresse>) vous invite à rejoindre l'espace <espace> sur Messaging Me »,
- * avec des formulations génériques si l'un manque. Vouvoiement, comme la console. L'appel reste neutre (« Rejoindre
- * l'espace ») : selon l'adresse, la page demande de choisir un mot de passe, de saisir l'actuel, ou Google.
- */
-export function renderInvitationEmail(input: InvitationEmailInput): string {
-  const inviter = libelleInvitant(input.inviterName, input.inviterEmail);
-  const workspace = (input.workspaceName ?? '').trim();
-  const safeInviter = inviter ? escapeHtml(inviter) : '';
-  const safeWorkspace = workspace ? escapeHtml(workspace) : '';
-
-  // Phrase d'accroche selon les données disponibles (invitant et/ou espace connus).
-  let lede: string;
-  if (safeInviter && safeWorkspace) {
-    lede = `<strong>${safeInviter}</strong> vous invite à rejoindre l'espace <strong>${safeWorkspace}</strong> sur Messaging Me.`;
-  } else if (safeWorkspace) {
-    lede = `Vous êtes invité à rejoindre l'espace <strong>${safeWorkspace}</strong> sur Messaging Me.`;
-  } else if (safeInviter) {
-    lede = `<strong>${safeInviter}</strong> vous invite à rejoindre son espace de travail sur Messaging Me.`;
-  } else {
-    lede = `Vous êtes invité à rejoindre un espace de travail sur Messaging Me.`;
-  }
-
-  const bodyHtml = [
-    `<p style="margin:0 0 14px 0;">${lede}</p>`,
-    `<p style="margin:0 0 14px 0;">Vous y rejoindrez l'équipe avec le rôle <strong>${escapeHtml(roleLabel(input.role))}</strong>. Le bouton ci-dessous ouvre l'invitation : vous y entrez avec Google ou avec un mot de passe.</p>`,
-  ].join('\n');
-
-  // Titre en clair : renderBrandedEmail l'échappe une fois. Ne pas pré-échapper ici (double échappement).
-  const title = workspace ? `Rejoignez ${workspace} sur Messaging Me` : 'Rejoignez votre équipe sur Messaging Me';
-
-  return renderBrandedEmail({
-    title,
-    bodyHtml,
-    ctaLabel: 'Rejoindre l’espace',
-    ctaUrl: input.acceptUrl,
-    preheader: inviter
-      ? `${inviter} vous invite à rejoindre Messaging Me`
-      : `Vous êtes invité à rejoindre un espace sur Messaging Me`,
-    footnote: 'Ce lien d\'invitation est valable 7 jours.',
-  });
 }

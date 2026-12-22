@@ -47,7 +47,9 @@ function app(over: Partial<Omit<UsersRouteDeps, 'users'>> & { users?: Partial<Me
         return { id: 'pending1', email, name: null, role, disabled: false, pending: true, agence: false, createdAt: '2026-07-10T00:00:00.000Z', lastLoginAt: null };
       },
       getTenantName: async () => 'Acme Corp',
-      getById: async (userId) => (userId === 'u1' ? { email: 'julien@demo.test', name: 'Julien', role: 'admin' } : null),
+      getById: async (userId) => (userId === 'u1' ? { email: 'julien@demo.test', name: 'Julien', role: 'admin' }
+        // La personne qu'on invite : elle lit l'espagnol (`identities.langue`).
+        : userId === 'pending1' && cap.invited.at(-1)?.email === 'es@demo.test' ? { email: 'es@demo.test', name: null, role: 'agent', langue: 'es' } : null),
       setName: async (tenant, userId, name) => {
         cap.nameSet.push({ tenant, userId, name });
         return userId === 'known' ? 'ok' : 'not_found';
@@ -348,6 +350,14 @@ describe('users route — invitation', () => {
     expect(sent.html!.toLowerCase()).not.toContain('uchat');
     expect(sent.subject).toContain('Acme Corp');
   });
+  it('🔴 l’invitation part dans la langue de la personne INVITÉE, pas dans celle de qui l’invite', async () => {
+    const { server, cap } = app();
+    await server.inject({ method: 'POST', url: '/tenants/t1/invitations', ...h(adminTok), payload: { email: 'es@demo.test', role: 'agent' } });
+    expect(cap.emailObjs[0]).toMatchObject({ subject: 'Únase a Acme Corp en Messaging Me' });
+    expect(cap.emailObjs[0]!.html).toContain('lang="es"');
+    await server.close();
+  });
+
   it('🔴 lot identité C : le compte invité garde qui l’a invité (un identifiant de compte), que la page de l’invitation affiche', async () => {
     const { server, cap } = app();
     const admin = '7c9e6679-7425-40de-944b-e07fc1f90ae7';

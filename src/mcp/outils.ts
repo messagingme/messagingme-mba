@@ -9,6 +9,7 @@ import type { MessagesTraduits } from '../inbox/ouverture';
 import { LOT_CARACTERES_MAX, TRADUCTIONS_MAX_PAR_REQUETE, estLangueConsole } from '../traduction/traduire';
 import type { AnalyseEtResume, BulkEdits, BulkTarget, ContactRow, ContactFilters, IssueActionEnMasse } from '../crm/contact-store.pg';
 import type { SuiviSegments } from '../crm/segments';
+import { LANGUES } from '../../web/lib/partage/langues';
 import type { ProduitVuVue } from '../../web/lib/partage/segments';
 import {
   repondreAvecUnMessage, repondreDansLaFenetre,
@@ -893,7 +894,7 @@ export const OUTILS: OutilMcp[] = [
       `The MOST RECENT messages of a conversation, ${MAX_MESSAGES_MCP} at most, returned from oldest to newest, each with `
       + 'its message_id (the one get_message_status reads). tronque = true: the thread has messages older than those '
       + 'returned, and before reads them (the returned before value, passed back, goes up one page). translate_to also '
-      + 'gives the received messages of the page in French or English, as the conversation screen does: it SPENDS the '
+      + 'gives the received messages of the page in one of the console languages, as the conversation screen does: it SPENDS the '
       + 'workspace AI credit like in the console, so it needs a signed-in person (OAuth, never an API key) and the '
       + 'plan\'s Inbox, and is refused otherwise (with the plan link), whereas reading the messages needs neither. When it '
       + 'cannot be done, the messages come back as they are and '
@@ -916,7 +917,7 @@ export const OUTILS: OutilMcp[] = [
           description: 'The before returned by the previous call, unchanged: the messages EARLIER than that page.',
         },
         translate_to: {
-          type: 'string', enum: ['fr', 'en'],
+          type: 'string', enum: [...LANGUES],
           description: 'Translate the received messages of the page into this language: each translated one gets its '
             + 'translation. Spends the workspace AI credit: needs a signed-in person (not an API key) and the plan\'s Inbox. '
             + 'A message is paid once per language, then read again in that language for free (a translation into another '
@@ -935,7 +936,7 @@ export const OUTILS: OutilMcp[] = [
       if (brut !== null && avant === null) throw new RefusOutil('before illisible : repassez tel quel le before rendu par l’appel précédent', 'invalid_args');
       // Une autre langue ferait lire le fil sans le traduire, sans le dire : refusée avant toute lecture.
       const cible = args.translate_to;
-      if (cible !== undefined && cible !== null && !estLangueConsole(cible)) throw new RefusOutil('translate_to : fr ou en', 'invalid_args');
+      if (cible !== undefined && cible !== null && !estLangueConsole(cible)) throw new RefusOutil(`translate_to : ${LANGUES.join(', ')}`, 'invalid_args');
       /**
        * 🔴 La traduction DÉPENSE le crédit IA sous une lecture (relecture de la 8b) : comme tout outil qui le dépense
        * (`transcribe_message`, `test_agent`, `import_document_text`), elle exige une personne (une clé branchée sur un

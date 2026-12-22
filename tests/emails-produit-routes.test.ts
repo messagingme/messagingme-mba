@@ -10,6 +10,7 @@ import { verifierSignatureResend } from '../src/http/webhook-resend';
 import { jetonDesinscription, lireJetonDesinscription } from '../src/emails-produit/desinscription';
 import type { CategorieCoupable, TexteEmail } from '../src/emails-produit/catalogue';
 import { ResendError } from '../src/support/resend';
+import type { Langue } from '../web/lib/partage/langues';
 
 /**
  * LES ROUTES DES E-MAILS DU PRODUIT (lot 7), montées sur le vrai serveur : la section « E-mails » de `/ops`, le webhook
@@ -301,7 +302,7 @@ describe('les préférences d’e-mails de la personne connectée', () => {
   const personne: UserAuthStore = { findIdentity: async (): Promise<EmailIdentity | null> => null };
 
   it('🔴 la personne de la session dans l’espace de l’adresse : lire, changer la langue, couper puis rétablir', async () => {
-    const etat = { langue: 'fr' as 'fr' | 'en', desinscriptions: new Set<CategorieCoupable>() };
+    const etat = { langue: 'fr' as Langue, desinscriptions: new Set<CategorieCoupable>() };
     const demandes: string[] = [];
     const server = buildServer({
       queue: new FakeQueue(), auth: { users: personne, secret: SECRET_SESSIONS },
@@ -319,10 +320,10 @@ describe('les préférences d’e-mails de la personne connectée', () => {
     const jeton = await signSession({ userId: 'u1', tenantId: 't1', role: 'agent' }, SECRET_SESSIONS);
     const h = { authorization: `Bearer ${jeton}` };
     expect((await server.inject({ method: 'GET', url: '/tenants/t1/moi/emails', headers: h })).json()).toEqual({ langue: 'fr', commerciaux: true, transferts: true });
-    const maj = await server.inject({ method: 'PUT', url: '/tenants/t1/moi/emails', headers: h, payload: { langue: 'en', transferts: false } });
-    expect(maj.json()).toEqual({ langue: 'en', commerciaux: true, transferts: false });
+    const maj = await server.inject({ method: 'PUT', url: '/tenants/t1/moi/emails', headers: h, payload: { langue: 'es', transferts: false } });
+    expect(maj.json()).toEqual({ langue: 'es', commerciaux: true, transferts: false });
     expect((await server.inject({ method: 'PUT', url: '/tenants/t1/moi/emails', headers: h, payload: { transferts: true } })).json()).toMatchObject({ transferts: true });
-    expect((await server.inject({ method: 'PUT', url: '/tenants/t1/moi/emails', headers: h, payload: { langue: 'de' } })).statusCode).toBe(400);
+    expect((await server.inject({ method: 'PUT', url: '/tenants/t1/moi/emails', headers: h, payload: { langue: 'nl' } })).statusCode).toBe(400);
     expect((await server.inject({ method: 'PUT', url: '/tenants/t1/moi/emails', headers: h, payload: { identityId: 'autre' } })).statusCode).toBe(400);
     // L'espace de l'adresse doit être celui de la session : un autre espace est refusé avant toute lecture.
     expect((await server.inject({ method: 'GET', url: '/tenants/t2/moi/emails', headers: h })).statusCode).toBe(403);
@@ -330,7 +331,7 @@ describe('les préférences d’e-mails de la personne connectée', () => {
     // L'ordre de la route, gardé quand sa règle est devenue commune avec Claude (B10, livraison 6b) : le corps d'abord
     // (un corps faux rend 400 même sans identité), l'identité ensuite.
     const sansIdentite = { authorization: `Bearer ${await signSession({ userId: 'u2', tenantId: 't1', role: 'agent' }, SECRET_SESSIONS)}` };
-    expect((await server.inject({ method: 'PUT', url: '/tenants/t1/moi/emails', headers: sansIdentite, payload: { langue: 'de' } })).statusCode).toBe(400);
+    expect((await server.inject({ method: 'PUT', url: '/tenants/t1/moi/emails', headers: sansIdentite, payload: { langue: 'nl' } })).statusCode).toBe(400);
     expect((await server.inject({ method: 'PUT', url: '/tenants/t1/moi/emails', headers: sansIdentite, payload: { langue: 'en' } })).statusCode).toBe(404);
     await server.close();
   });

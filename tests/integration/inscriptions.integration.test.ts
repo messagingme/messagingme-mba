@@ -108,6 +108,9 @@ describe.skipIf(!url)('les demandes d’inscription, en base', () => {
       // Un espace de plus n'est pas une identité de plus : l'accord d'une bannière n'y vaut pas.
       expect(bis.identiteNeuve).toBe(false);
       expect(await langue()).toBe('en');
+      // Une demande par e-mail garde la langue de l'écran, l'une des sept (0368).
+      await users.demanderInscription(demande(email, { langue: 'pt' }), 60_000);
+      expect((await pool.query<{ langue: string }>('select langue from inscriptions_attente where email = $1', [email])).rows).toEqual([{ langue: 'pt' }]);
     } finally {
       await nettoyer(email);
     }

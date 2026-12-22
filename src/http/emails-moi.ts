@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { PreHandler } from '../auth/middleware';
 import { espaceVerifie } from './scope';
-import { LANGUES } from '../emails-produit/catalogue';
+import { LANGUES } from '../../web/lib/partage/langues';
 import type { PgEmailsProduitStore } from '../emails-produit/store.pg';
 import type { PgConversionsMetaStore } from '../pub/conversions-meta.pg';
 import { navigateurDe } from '../pub/inscription';
@@ -35,6 +35,8 @@ export const majSchema = z.object({
 
 const partageSchema = z.object({ accord: z.boolean() }).strict();
 
+const REFUS_PREFERENCES = `langue (${LANGUES.join(', ')}), commerciaux et transferts (vrai ou faux), tous facultatifs`;
+
 export type DepotEmailsMoi = EmailsMoiDeps['store'];
 
 /**
@@ -59,7 +61,7 @@ export async function reglerPreferencesEmails(
   store: DepotEmailsMoi, identityId: string, corps: unknown,
 ): Promise<Issue<NonNullable<Awaited<ReturnType<typeof preferencesEmails>>>>> {
   const lu = majSchema.safeParse(corps ?? {});
-  if (!lu.success) return refus(400, 'langue (fr ou en), commerciaux et transferts (vrai ou faux), tous facultatifs');
+  if (!lu.success) return refus(400, REFUS_PREFERENCES);
   const { langue, commerciaux, transferts } = lu.data;
   if (langue !== undefined) await store.poserLangue(identityId, langue);
   if (commerciaux !== undefined) await (commerciaux ? store.reabonner(identityId, 'commercial') : store.desinscrire(identityId, 'commercial'));
@@ -84,7 +86,7 @@ export function registerEmailsMoi(app: FastifyInstance, deps: EmailsMoiDeps, gar
   app.put('/tenants/:tenantId/moi/emails', opts, async (req, reply) => {
     // L'ordre de la route d'avant : le corps d'abord (un corps faux rend 400 même sans identité), l'identité ensuite.
     if (!majSchema.safeParse(req.body ?? {}).success) {
-      return reply.code(400).send({ error: 'langue (fr ou en), commerciaux et transferts (vrai ou faux), tous facultatifs' });
+      return reply.code(400).send({ error: REFUS_PREFERENCES });
     }
     const id = await identite(req);
     if (id === null) return reply.code(404).send({ error: 'compte sans identité' });

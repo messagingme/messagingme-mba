@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { randomBytes } from 'node:crypto';
 import { decryptSecret, encryptSecret } from '../crypto/secretbox';
 import { enTransaction } from '../db/transaction';
+import { baseDe, langueOuFrancais } from '../../web/lib/partage/langues';
 import type { ClesWoo } from './api';
 import { BAIL_EVENEMENT_S, type Reservation } from '../shopify/store.pg';
 import type { AutomationWoo } from '../../web/lib/partage/woocommerce-messages';
@@ -161,13 +162,14 @@ export class PgWooStore {
     return (await this.pool.query<{ name: string }>(`select name from tenants where id = $1`, [tenantId])).rows[0]?.name ?? null;
   }
 
-  /** La langue de la personne de CET espace qui a demandé le branchement (celle de ses e-mails), français à défaut. */
+  /** La langue de la personne de CET espace qui a demandé le branchement (celle de ses e-mails), français à défaut. L'avis
+   * n'est écrit qu'en français et en anglais : une autre langue reçoit l'anglais. */
   async langueDe(tenantId: string, par: string | null): Promise<'fr' | 'en'> {
     if (par === null) return 'fr';
     const l = (await this.pool.query<{ langue: string }>(
       `select i.langue from users u join identities i on i.id = u.identity_id where u.id = $2::uuid and u.tenant_id = $1`, [tenantId, par],
     )).rows[0]?.langue;
-    return l === 'en' ? 'en' : 'fr';
+    return baseDe(langueOuFrancais(l));
   }
 
   /** La boutique avec ses clés et son secret déchiffrés, pour appeler la boutique ; rien de ce qui est rendu ne sort. */

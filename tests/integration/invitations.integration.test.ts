@@ -138,10 +138,22 @@ describe.skipIf(!url)('les invitations en attente, en base', () => {
     await pool.query('insert into identities (email, password_hash) values ($1, $2)', [v, 'scrypt$v5$ancien']);
     const invite = await users.createPending(t.tenantId, v, 'agent', '', t.userId);
     expect(await auth.findIdentity(v)).toBeNull();
-    expect(await users.compteAReinitialiser(v)).toBe(invite.id);
+    expect(await users.compteAReinitialiser(v)).toEqual({ id: invite.id, langue: 'fr' });
     const ouvert = await espace('Espace à elle 5', v, 'scrypt$v5$ancien');
-    expect(await users.compteAReinitialiser(v)).toBe(ouvert.userId);
+    expect(await users.compteAReinitialiser(v)).toEqual({ id: ouvert.userId, langue: 'fr' });
     expect(await users.compteAReinitialiser(adresse('inconnue5'))).toBeNull();
+  });
+
+  it('🔴 la langue d’une adresse invitée : celle de qui l’invite si elle naît ici, la sienne si elle existe', async () => {
+    const chef = adresse('invitant.de');
+    const t = await espace('Espace allemand', chef);
+    await pool.query(`update identities set langue = 'de' where lower(email) = lower($1)`, [chef]);
+    const neuve = await users.createPending(t.tenantId, adresse('neuve.de'), 'agent', '', t.userId);
+    expect((await users.getById(neuve.id))?.langue).toBe('de');
+    const connue = adresse('connue.it');
+    await pool.query(`insert into identities (email, langue) values ($1, 'it')`, [connue]);
+    const invite = await users.createPending(t.tenantId, connue, 'agent', '', t.userId);
+    expect((await users.getById(invite.id))?.langue).toBe('it');
   });
 
   it('🔴 rattachement au clic : une identité née d’une invitation reçoit le mot de passe et la preuve ; l’invitation reste en attente', async () => {

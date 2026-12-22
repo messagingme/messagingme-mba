@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LANGUES } from '../../web/lib/partage/langues';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Guard, PreHandler } from '../auth/middleware';
 import type { SourceOffres } from '../offres/offre.pg';
@@ -24,7 +25,7 @@ import { FichierNonPrepare, LEGENDE_MAX, messageDePieceJointe, type PreparerFich
 import { PHRASE_FORMAT_APPLICATION, phraseApplicationIndisponible, phrasePremierMessage } from '../application/envoi';
 import { envoyerModeleDansLeFil, envoyerRcsDansLeFil, type IssueEnvoiOperateur } from '../inbox/envoi-operateur';
 import {
-  estCodeLangue, estLangueConsole, TEXTE_MAX_CARACTERES, type CauseSansTraduction, type LangueConsole, type Traduction,
+  estCodeLangue, estLangueConsole, TEXTE_MAX_CARACTERES, type CauseSansTraduction, type Traduction,
 } from '../traduction/traduire';
 import { messageDe } from '../lib/erreur';
 import type { AuteurDuChangement, DetailConversation } from '../inbox/evenements';
@@ -373,18 +374,11 @@ export const corpsEnvoiModele = z.object({
 export const corpsLancementScenario = z.object({ workflowId: texteNonBlanc });
 
 /**
- * Les langues de lecture vers lesquelles une transcription se traduit : chaque langue de la console (`LangueConsole`,
- * `estLangueConsole`), une fois. Le type exige une clé par langue et rien d'autre : une langue ajoutée à la console sans
- * elle ici casse le typecheck, au lieu d'être ignorée en silence par la route.
- */
-const LANGUES_DE_LECTURE: { readonly [L in LangueConsole]: L } = { fr: 'fr', en: 'en' };
-
-/**
- * `POST .../transcrire` : la langue de lecture du navigateur (`transcribe_message`, `translate_to`). Une autre valeur,
+ * `POST .../transcrire` : la langue de lecture du navigateur, l'une de celles de la console (`transcribe_message`, `translate_to`). Une autre valeur,
  * ou pas de corps du tout (la console n'en envoie aucun sans traduction), transcrit sans traduire : ignorée, jamais
  * refusée.
  */
-export const corpsTranscription = z.object({ traduire: z.enum(LANGUES_DE_LECTURE).optional().catch(undefined) });
+export const corpsTranscription = z.object({ traduire: z.enum(LANGUES).optional().catch(undefined) });
 
 /**
  * Boîte de réception : lister/lire une conversation, répondre (texte dans la fenêtre 24 h,
@@ -866,8 +860,8 @@ export function registerInbox(
     const apres = afterAt !== undefined && estUuid(q.afterId) ? { at: afterAt, id: q.afterId } : undefined;
     /**
      * `?traduire=fr` : la langue du lecteur, que seul le navigateur connaît (deux collègues peuvent lire le même
-     * fil dans deux langues), donc impossible à décider à l'arrivée du message. Une valeur hors de nos deux
-     * langues est ignorée et le fil sort en VO.
+     * fil dans deux langues), donc impossible à décider à l'arrivée du message. Une valeur hors des
+     * langues de la console est ignorée et le fil sort en VO.
      */
     const cible = estLangueConsole(q.traduire) ? q.traduire : null;
     /**

@@ -133,7 +133,7 @@ describe('les gestes sur le mot de passe entrent au journal, dans chaque espace 
       tokens: { create: async () => 'jeton' },
       sendEmail: async () => {},
       appUrl: 'https://console.test',
-      comptes: { compteAReinitialiser: async (email: string) => (email === 'a@b.co' ? 'u1' : null) },
+      comptes: { compteAReinitialiser: async (email: string) => (email === 'a@b.co' ? { id: 'u1', langue: 'fr' as const } : null) },
     });
     const connue = await app.inject({ method: 'POST', url: '/auth/forgot-password', headers: { ...json, ...ORIGINE }, payload: { email: 'a@b.co' } });
     const inconnue = await app.inject({ method: 'POST', url: '/auth/forgot-password', headers: json, payload: { email: 'x@y.co' } });

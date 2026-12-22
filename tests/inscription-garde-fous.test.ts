@@ -62,9 +62,8 @@ describe('l’e-mail du lien et son gabarit', () => {
     expect(lienInscription('https://console.messagingme.app/', 'abc_DEF-1', 'en')).toBe('https://console.messagingme.app/signup/confirm/abc_DEF-1?lang=en');
   });
 
-  it('🔴 sans « Business Agent », que le gabarit garde pour les autres e-mails', () => {
+  it('🔴 jamais « Business Agent », le nom du produit de Meta : ni dans cet e-mail, ni dans le gabarit', () => {
     expect(emailInscription('fr', 'https://x/signup/confirm/j?lang=fr').html).not.toContain('Business Agent');
-    expect(renderBrandedEmail({ title: 'T', bodyHtml: '<p>b</p>' })).toContain('>Business Agent<');
-    expect(renderBrandedEmail({ title: 'T', bodyHtml: '<p>b</p>', sousTitre: 'Équipe <x>' })).toContain('>Équipe &lt;x&gt;<');
+    expect(renderBrandedEmail({ title: 'T', bodyHtml: '<p>b</p>', langue: 'fr', pied: 'P' })).not.toContain('Business Agent');
   });
 });

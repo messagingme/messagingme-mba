@@ -1,4 +1,5 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
+import { LANGUES, estLangue } from '../../web/lib/partage/langues';
 import type { OutilMcp } from './outils';
 import { RefusOutil, booleen, entierBorne, valeurOuRefus } from './saisie';
 import { ecriture, lecture, personneRequise, signataire } from './outils-agent';
@@ -199,7 +200,7 @@ export const OUTILS_COMPTE: OutilMcp[] = [
     fonction: null,
     description:
       'The e-mail preferences of the person connected, as their My account page shows them; they are the person\'s, in '
-      + 'every workspace of their address: the language of the e-mails (language: fr or en), the information e-mails '
+      + 'every workspace of their address: the language of the e-mails (language: fr, en, es, pt, de, it or tr), the information e-mails '
       + '(information_emails: welcome, tips, recap, offers) and the e-mails warning that a conversation waits for the team '
       + '(team_alerts). The service e-mails (security, invoices) are always sent.',
     annotations: lecture('Read my e-mail preferences'),
@@ -216,7 +217,7 @@ export const OUTILS_COMPTE: OutilMcp[] = [
     fonction: null,
     description:
       'Sets the e-mail preferences of the person connected, as their My account page does (they are the person\'s, in '
-      + 'every workspace of their address): language (fr or en), information_emails (false stops the welcome, tips, '
+      + 'every workspace of their address): language (fr, en, es, pt, de, it or tr), information_emails (false stops the welcome, tips, '
       + 'recap and offers e-mails; receiving them again is a consent the person gives on their My account page, never '
       + 'from here) and team_alerts (the e-mails warning that a conversation waits for the team), each optional, at least '
       + 'one given; what is omitted stays. Returns the preferences read again.',
@@ -225,7 +226,7 @@ export const OUTILS_COMPTE: OutilMcp[] = [
     entree: {
       type: 'object',
       properties: {
-        language: { type: 'string', enum: ['fr', 'en'], description: 'The language of the e-mails.' },
+        language: { type: 'string', enum: [...LANGUES], description: 'The language of the e-mails; pt is Brazilian Portuguese.' },
         information_emails: { type: 'boolean', enum: [false], description: 'false stops the information e-mails; receiving them again is done by the person on their My account page.' },
         team_alerts: { type: 'boolean', description: 'true receives the e-mails warning that a conversation waits for the team.' },
       },
@@ -233,8 +234,8 @@ export const OUTILS_COMPTE: OutilMcp[] = [
     async executer(deps, tenantId, args, personne) {
       const p = personneRequise(personne);
       // Les refus dans les noms de l'outil, avant la règle de la page Mon compte, qui parle les siens.
-      if (args.language !== undefined && args.language !== 'fr' && args.language !== 'en') {
-        throw new RefusOutil('language : fr ou en', 'invalid_args');
+      if (args.language !== undefined && !estLangue(args.language)) {
+        throw new RefusOutil(`language : ${LANGUES.join(', ')}`, 'invalid_args');
       }
       const commerciaux = booleen(args, 'information_emails');
       const transferts = booleen(args, 'team_alerts');

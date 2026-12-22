@@ -16,6 +16,10 @@ import {
   AIDE_PAYER_META, AIDE_SHOPIFY, type AdresseAide,
 } from '../../web/lib/partage/aide-connexion';
 
+/**
+ * Les deux langues ÉCRITES AU CATALOGUE, que `/ops` réécrit. Une personne en lit sept (`web/lib/partage/langues.ts`) : les
+ * cinq autres se traduisent dans `langues/`, lues par `traductions.ts`.
+ */
 export const LANGUES = ['fr', 'en'] as const;
 export type Langue = (typeof LANGUES)[number];
 
@@ -150,7 +154,7 @@ export const CATALOGUE = [
       en: {
         sujet: 'AI credit used up: your AI agents no longer reply',
         corps: 'Hello,\n\nThe AI credit of the {{espace}} workspace is used up. Your AI agents, including the automatic '
-          + 'responder, no longer reply: the messages they would have taken go to “To do” in the Inbox, for your team.\n\n'
+          + 'responder, no longer reply: the messages they would have taken go to “To handle” in the Inbox, for your team.\n\n'
           + 'Top up the credit so they start again, from the console or by asking Claude.\n\nThis alert is sent at most once '
           + 'a day.',
         bouton: { libelle: 'Top up AI credit', lien: '{{lien_credit}}' },
@@ -444,7 +448,7 @@ export const CATALOGUE = [
       en: {
         sujet: 'AI credit running low: {{solde}} left',
         corps: 'Hello,\n\nThe AI credit of the {{espace}} workspace has dropped below €0.50: {{solde}} left. When it reaches '
-          + 'zero, your AI agents, including the automatic responder, will stop replying, and messages will go to “To do” '
+          + 'zero, your AI agents, including the automatic responder, will stop replying, and messages will go to “To handle” '
           + 'in the Inbox.\n\nTop up now, from the console or by asking Claude, so they keep going without interruption.',
         bouton: { libelle: 'Top up AI credit', lien: '{{lien_credit}}' },
       },
@@ -501,7 +505,7 @@ export const CATALOGUE = [
         sujet: 'Credit line used up: your WhatsApp messages no longer go out',
         corps: 'Hello,\n\nThe credit line of the {{espace}} workspace is used up. No WhatsApp message leaves your number '
           + 'any more, replies to your customers included: your campaigns are paused, and the conversations the automatic '
-          + 'responder would have taken go to “To do” in the Inbox.\n\nTop up the credit line, from the console or by asking '
+          + 'responder would have taken go to “To handle” in the Inbox.\n\nTop up the credit line, from the console or by asking '
           + 'Claude: your campaigns resume on their own.\n\nThis alert is sent at most once a day.',
         bouton: { libelle: 'Top up the credit line', lien: '{{lien_credit_whatsapp}}' },
       },
@@ -1668,7 +1672,7 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nLa semaine du {{semaine_du}} pour l’espace {{espace}} :\n{{messages_recus}} messages reçus, '
           + '{{messages_envoyes}} envoyés, {{conversations}} conversations, dont {{demandes}} confiées à votre équipe.\n'
           + 'Crédit IA restant : {{credit}}.\n\nL’offre Pro ajoute les statistiques détaillées, l’Inbox de l’équipe et '
-          + 'les scénarios, sans limite de modèles ni de contacts.',
+          + 'les scénarios, sans limite de modèles.',
         bouton: { libelle: 'Voir les offres', lien: '{{lien_offre}}' },
       },
       en: {
@@ -1676,7 +1680,7 @@ export const CATALOGUE = [
         corps: 'Hello,\n\nThe week of {{semaine_du}} for the {{espace}} workspace:\n{{messages_recus}} messages received, '
           + '{{messages_envoyes}} sent, {{conversations}} conversations, {{demandes}} of them handed to your team.\n'
           + 'AI credit left: {{credit}}.\n\nThe Pro plan adds detailed statistics, the team Inbox and scenarios, with no '
-          + 'template or contact limit.',
+          + 'template limit.',
         bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
       },
     },

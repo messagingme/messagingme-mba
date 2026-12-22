@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { renderBrandedEmail, renderInvitationEmail } from '../src/support/email-templates';
+import { renderBrandedEmail } from '../src/support/email-templates';
+import { emailInvitation, type Invitation } from '../src/auth/emails-compte';
 import { escapeHtml } from '../src/crm/render';
 
 describe('escapeHtml', () => {
@@ -10,6 +11,8 @@ describe('escapeHtml', () => {
 
 describe('renderBrandedEmail (shell réutilisable)', () => {
   const html = renderBrandedEmail({
+    langue: 'fr',
+    pied: 'Le pied.',
     title: 'Un titre',
     bodyHtml: '<p>Corps</p>',
     ctaLabel: 'Agir maintenant',
@@ -29,9 +32,9 @@ describe('renderBrandedEmail (shell réutilisable)', () => {
     expect(html).not.toContain('mba.messagingme.app/logo');
   });
 
-  it('porte l\'identité de marque (wordmark + tagline)', () => {
+  it('porte l\'identité de marque, sans « Business Agent », le nom du produit de Meta', () => {
     expect(html).toContain('Messaging Me');
-    expect(html).toContain('Business Agent');
+    expect(html).not.toContain('Business Agent');
     // Les 3 couleurs de la marque (barre d'accent) sont présentes.
     expect(html).toContain('#181C40');
     expect(html).toContain('#009AFE');
@@ -44,6 +47,8 @@ describe('renderBrandedEmail (shell réutilisable)', () => {
 
   it('échappe le titre et l\'URL du CTA (données non fiables)', () => {
     const evil = renderBrandedEmail({
+      langue: 'fr',
+      pied: 'Le pied.',
       title: '<script>alert(1)</script>',
       bodyHtml: '<p>ok</p>',
       ctaLabel: 'Go',
@@ -55,11 +60,12 @@ describe('renderBrandedEmail (shell réutilisable)', () => {
   });
 });
 
-describe('renderInvitationEmail', () => {
+describe('emailInvitation', () => {
+  const rendre = (i: Invitation): string => emailInvitation('fr', i).html;
   const acceptUrl = 'https://mba.messagingme.app/invite/INVITE_RAW';
 
   it('personnalise avec le nom ET l\'adresse de l\'invitant, l\'espace et le lien de l\'invitation, au vouvoiement', () => {
-    const html = renderInvitationEmail({ inviterName: 'Julien', inviterEmail: 'julien@exemple.fr', workspaceName: 'Acme Corp', acceptUrl, role: 'agent' });
+    const html = rendre({ inviterName: 'Julien', inviterEmail: 'julien@exemple.fr', workspaceName: 'Acme Corp', acceptUrl, role: 'agent' });
     // Lot identité C : un nom se choisit librement, l'adresse montrée à côté fait voir une usurpation.
     expect(html).toContain('Julien (julien@exemple.fr)</strong> vous invite');
     expect(html).toContain('Acme Corp');
@@ -74,24 +80,24 @@ describe('renderInvitationEmail', () => {
   });
 
   it('l\'adresse seule quand l\'invitant n\'a pas de nom', () => {
-    const html = renderInvitationEmail({ inviterName: null, inviterEmail: 'boss@exemple.fr', workspaceName: 'Acme', acceptUrl, role: 'agent' });
+    const html = rendre({ inviterName: null, inviterEmail: 'boss@exemple.fr', workspaceName: 'Acme', acceptUrl, role: 'agent' });
     expect(html).toContain('<strong>boss@exemple.fr</strong> vous invite');
   });
 
   it('traduit le rôle admin', () => {
-    const html = renderInvitationEmail({ inviterName: 'Boss', workspaceName: 'Acme', acceptUrl, role: 'admin' });
+    const html = rendre({ inviterName: 'Boss', workspaceName: 'Acme', acceptUrl, role: 'admin' });
     expect(html).toContain('administrateur');
   });
 
   it('retombe sur une formulation générique sans nom d\'invitant ni d\'espace', () => {
-    const html = renderInvitationEmail({ inviterName: null, workspaceName: null, acceptUrl, role: 'agent' });
+    const html = rendre({ inviterName: null, workspaceName: null, acceptUrl, role: 'agent' });
     expect(html).toContain(acceptUrl);
     expect(html).toContain('un espace de travail');
     expect(html).toContain('Rejoindre l’espace');
   });
 
   it('échappe un nom d\'invitant/espace malveillant (pas d\'injection de markup)', () => {
-    const html = renderInvitationEmail({
+    const html = rendre({
       inviterName: '<img src=x onerror=alert(1)>',
       workspaceName: 'A & B <script>',
       acceptUrl,

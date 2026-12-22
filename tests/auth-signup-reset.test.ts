@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { buildServer } from '../src/server';
+import { emailReinitialisation } from '../src/auth/emails-compte';
 import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import { hashPasswordSync } from '../src/auth/password';
@@ -58,7 +59,7 @@ function app(over: Partial<Omit<AuthRouteDeps, 'comptes'>> & { comptes?: Partial
       demanderInscription: async () => 'LIEN-DEMANDE',
       oublierDemande: async () => {},
       // Lot identité C : la réinitialisation vise aussi une identité dont le seul compte est une invitation en attente.
-      compteAReinitialiser: async (email) => (email === 'known@x.fr' ? 'u1' : email === 'pending@x.fr' ? 'uP' : null),
+      compteAReinitialiser: async (email) => (email === 'known@x.fr' ? { id: 'u1', langue: 'fr' } : email === 'pending@x.fr' ? { id: 'uP', langue: 'de' } : null),
       apercuInvitation: async (uid) => (uid === 'u1'
         ? { espace: 'Espace 1', adresse: 'invited@x.fr', invitant: { nom: 'Boss', adresse: 'boss@x.fr' }, aUnMotDePasse: true }
         : null),
@@ -208,6 +209,8 @@ describe('POST /auth/forgot-password (anti-énumération)', () => {
     expect(res.statusCode).toBe(200);
     expect(cap.tokens).toEqual([{ p: 'reset', uid: 'uP' }]);
     expect(cap.emails).toHaveLength(1);
+    // Et dans la langue de cette personne.
+    expect(cap.emails[0]!.text).toBe(emailReinitialisation('de', `${cap.emails[0]!.text.match(/https?:\/\/\S+/)![0]}`).text);
     await server.close();
   });
 });

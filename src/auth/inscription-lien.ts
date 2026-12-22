@@ -6,6 +6,7 @@ import { identifiantMeta } from '../pub/inscription';
 import type { DemandeInscription } from '../user/inscriptions';
 import { MESSAGE_PLAFOND_INDISPONIBLE } from './plafond-partage';
 import { lireProvenance } from './provenance';
+import { langueOuFrancais } from '../../web/lib/partage/langues';
 
 /**
  * LA DEMANDE DU LIEN D'INSCRIPTION (lot identité B) : ce que la route lit du formulaire, et les plafonds qui bornent
@@ -36,7 +37,7 @@ export function lireDemande(email: string, corps: Record<string, unknown>): Dema
   const pub = corps.pub !== null && typeof corps.pub === 'object' ? (corps.pub as Record<string, unknown>) : {};
   return {
     email,
-    langue: corps.langue === 'en' ? 'en' : 'fr',
+    langue: langueOuFrancais(corps.langue),
     offrePro: corps.offre === 'pro',
     application: corps.application === true,
     // L'étape de l'adresse les envoie à plat ; une console d'avant le lot, dans le champ `pub` de la case cochée.

@@ -22,6 +22,8 @@ import { apresEntree, lireChampPub, parLaBanniere, type DepsPubInscription } fro
 import { ipIndicative, reseauDuClient } from '../ops/tentatives';
 import { emailInscription, lienInscription } from './email-inscription';
 import { lireProvenance } from './provenance';
+import { emailReinitialisation } from './emails-compte';
+import { langueOuFrancais } from '../../web/lib/partage/langues';
 import { compterDemande, lireDemande, PLAFOND_INSCRIPTIONS_PAR_HEURE, SEUIL_ALERTE_INSCRIPTIONS_PAR_HEURE } from './inscription-lien';
 import { MESSAGE_DEFI_ECHOUE, type VerificateurTurnstile } from './turnstile';
 
@@ -354,8 +356,8 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
       idToken,
       corps.ops === true ? undefined : 'console',
       // La langue de l'écran (lot 2b) : celle de l'espace et des e-mails d'une adresse qui naît ici. Lue comme
-      // l'inscription par lien : tout ce qui n'est pas `en` est `fr`, jamais un refus.
-      corps.langue === 'en' ? 'en' : 'fr',
+      // l'inscription par lien : une langue inconnue est `fr`, jamais un refus.
+      langueOuFrancais(corps.langue),
       lireProvenance(corps.provenance),
     );
     if (entree.statut === 'invalide') return reply.code(401).send({ error: 'jeton Google invalide' });
@@ -560,18 +562,15 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
         // Le jeton vise un compte de l'adresse, mais `setPassword` écrit sur l'identité : le nouveau mot de passe
         // vaut pour tous ses espaces. Une invitation en attente compte ici (lot identité C) : la réinitialisation prouve
         // l'adresse et n'ouvre aucun compte, et un membre réinvité qui a oublié son mot de passe doit pouvoir le reprendre.
-        const userId = await deps.comptes.compteAReinitialiser(email); // null si inconnue, sans mdp ou tout révoqué
-        if (userId) {
-          const raw = await deps.tokens.create('reset', userId, deps.resetTtlMs ?? 60 * 60 * 1000);
-          journaliserMotDePasse(deps, userId, 'mot_de_passe.lien_demande');
+        const compte = await deps.comptes.compteAReinitialiser(email); // null si inconnue, sans mdp ou tout révoqué
+        if (compte) {
+          const raw = await deps.tokens.create('reset', compte.id, deps.resetTtlMs ?? 60 * 60 * 1000);
+          journaliserMotDePasse(deps, compte.id, 'mot_de_passe.lien_demande');
           // Envoi en fire-and-forget : la réponse ne dépend pas de la latence de Resend, qui trahirait une adresse
           // connue. Son échec s'écrit au journal, comme celui du lien d'inscription (2026-12-15 : il se perdait sans
           // trace) ; la réponse, elle, ne change pas. La ligne porte l'erreur de Resend, jamais le jeton.
-          void deps.sendEmail({
-            to: email,
-            subject: 'Réinitialiser ton mot de passe',
-            text: `Tu as demandé à réinitialiser ton mot de passe.\n\nClique sur ce lien (valide 1 h) :\n${deps.appUrl}/reset/${raw}\n\nSi tu n'es pas à l'origine de cette demande, ignore ce message.`,
-          }).catch((err: unknown) => { journaliser('error', 'reinitialisation_envoi_echec', { err }); });
+          void deps.sendEmail({ to: email, ...emailReinitialisation(compte.langue, `${deps.appUrl}/reset/${raw}`) })
+            .catch((err: unknown) => { journaliser('error', 'reinitialisation_envoi_echec', { err }); });
         }
       } catch {
         // On ne révèle jamais une erreur ici (anti-énumération).

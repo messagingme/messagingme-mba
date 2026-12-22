@@ -1,3 +1,5 @@
+import type { Langue } from '../../web/lib/partage/langues';
+
 /**
  * Les demandes d'inscription par e-mail en attente du clic (lot identité B, migration 0279). Les types que le magasin
  * (`PgUserStore`), l'authentification (`ComptesAuthDep`) et leurs faux de test partagent.
@@ -10,7 +12,7 @@
 /** Ce qu'une demande garde : rien que la personne qui reçoit le lien ne choisirait elle-même. */
 export interface DemandeInscription {
   email: string;
-  langue: 'fr' | 'en';
+  langue: Langue;
   /** La demande vient du choix du Pro (vitrine, `signup?offre=pro`) : l'arrivée après le clic mène à la souscription. */
   offrePro: boolean;
   /** La demande vient d'une connexion d'application (`/autoriser`) : après le clic, retour à l'onglet de connexion. */
@@ -35,7 +37,7 @@ export type ConfirmationInscription =
       tenantId: string;
       userId: string;
       email: string;
-      langue: 'fr' | 'en';
+      langue: Langue;
       offrePro: boolean;
       application: boolean;
       pubFbc: string | null;

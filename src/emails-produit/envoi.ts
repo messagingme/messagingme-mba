@@ -1,6 +1,7 @@
 import { journaliser } from '../lib/journal';
 import { ResendError, type SendEmailInput } from '../support/resend';
 import { estCoupable, modeleDe, type Langue, type TexteEmail } from './catalogue';
+import { texteDOrigine } from './traductions';
 import { jetonDesinscription, lienDesinscription } from './desinscription';
 import { jobEmailSchema, type JobEmail } from './emission';
 import { rendre } from './rendu';
@@ -29,7 +30,7 @@ export interface DepsTravailEmail {
   noterIgnore(tenantId: string, envoiId: string, raison: string): Promise<void>;
   /** L'interrupteur du modèle dans `/ops` (absent = actif). */
   actif(cle: string): Promise<boolean>;
-  /** Le texte modifié dans `/ops` pour cette langue, `null` = le texte d'origine. */
+  /** Le texte modifié dans `/ops`, qui ne réécrit que le français et l'anglais ; `null` = le texte d'origine. */
   texteModifie(cle: string, langue: Langue): Promise<TexteEmail | null>;
   /** Resend, `null` = pas configuré sur l'instance : l'envoi est ignoré, rien n'échoue. */
   envoyer: ((m: Omit<SendEmailInput, 'from'>) => Promise<{ id: string }>) | null;
@@ -79,11 +80,15 @@ export function creerTravailEmail(d: DepsTravailEmail): (data: unknown) => Promi
     // 🔴 Tout ce qui suit la prise est dans le `try` : une exception hors de lui laisserait la ligne `a_envoyer` sous
     // bail, reprise toutes les dix minutes sans jamais finir en échec (relecture du lot 7).
     try {
-      const texte = (await d.texteModifie(modele.cle, e.langue)) ?? modele.textes[e.langue];
+      // Les autres langues ne se réécrivent pas dans `/ops` : leur texte est toujours celui d'origine, ou l'anglais (réécrit
+      // ou non) quand leur traduction manque. `langue` est celle de l'e-mail ENTIER, cadre et dates compris.
+      const origine = texteDOrigine(modele, e.langue);
+      const { langue } = origine;
+      const texte = (langue === 'fr' || langue === 'en' ? await d.texteModifie(modele.cle, langue) : null) ?? origine.texte;
       const desinscription = estCoupable(modele.categorie)
         ? lienDesinscription(d.baseApi, jetonDesinscription(e.identityId, modele.categorie, d.secretDesinscription))
         : undefined;
-      const rendu = rendre(modele, texte, { ...e.valeurs, espace: e.espace }, e.langue, desinscription ? { desinscription } : {});
+      const rendu = rendre(modele, texte, { ...e.valeurs, espace: e.espace }, langue, desinscription ? { desinscription } : {});
       const { id } = await d.envoyer({
         to: e.email,
         subject: rendu.sujet,

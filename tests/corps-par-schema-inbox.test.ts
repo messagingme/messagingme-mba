@@ -404,13 +404,14 @@ describe('la transcription répond comme avant', () => {
     expect(await appel(server, 'POST', URL_VOCAL, SANS_CORPS)).toEqual({ statut: 200, corps: vocal(null) });
     expect(await appel(server, 'POST', URL_VOCAL, { traduire: 'fr' })).toEqual({ statut: 200, corps: vocal('fr') });
     expect(await appel(server, 'POST', URL_VOCAL, { traduire: 'en' })).toEqual({ statut: 200, corps: vocal('en') });
-    expect(releve.transcriptions).toEqual([null, 'fr', 'en']);
+    expect(await appel(server, 'POST', URL_VOCAL, { traduire: 'de' })).toEqual({ statut: 200, corps: vocal('de') });
+    expect(releve.transcriptions).toEqual([null, 'fr', 'en', 'de']);
     await server.close();
   });
 
   it('🔴 rien n’est refusé : une autre langue, une autre forme ou un corps qui n’est pas un objet transcrivent sans traduire', async () => {
     const { server, releve } = inbox();
-    const corpus = [{}, { traduire: 'es' }, { traduire: 'FR' }, { traduire: null }, { traduire: 5 }, { traduire: ['fr'] }, 'fr', null, [], { inconnue: 1 }];
+    const corpus = [{}, { traduire: 'nl' }, { traduire: 'FR' }, { traduire: null }, { traduire: 5 }, { traduire: ['fr'] }, 'fr', null, [], { inconnue: 1 }];
     for (const corps of corpus) expect(await appel(server, 'POST', URL_VOCAL, corps), nom(corps)).toEqual({ statut: 200, corps: vocal(null) });
     expect(releve.transcriptions).toEqual(corpus.map(() => null));
     await server.close();
@@ -444,7 +445,7 @@ describe('🔴 chaque schéma accepte exactement les corps que sa route accepte,
       ]],
       ['workflow', corpsLancementScenario, [[{ workflowId: WF }, true], [{ workflowId: ' x ' }, true], [{ workflowId: ' ' }, false], [{}, false]]],
       // La transcription ne refuse aucun corps : une valeur qui n'est pas une langue de lecture compte pour absente.
-      ['transcrire', corpsTranscription, [[{}, true], [{ traduire: 'fr' }, true], [{ traduire: 'es' }, true], [{ traduire: 5 }, true], ['fr', true]]],
+      ['transcrire', corpsTranscription, [[{}, true], [{ traduire: 'fr' }, true], [{ traduire: 'nl' }, true], [{ traduire: 5 }, true], ['fr', true]]],
     ];
     for (const [route, schema, corpus] of cas) {
       for (const [corps, accepte] of corpus) expect(schema.safeParse(commeLaRoute(corps)).success, `${route} ${nom(corps).slice(0, 80)}`).toBe(accepte);
@@ -475,6 +476,6 @@ describe('🔴 chaque schéma accepte exactement les corps que sa route accepte,
     expect(json(corpsEnvoiModele).get('language')).toMatchObject({ minLength: 1 });
     expect(json(corpsEnvoiModele).get('bodyParams[]')?.types).toEqual(new Set(['string']));
     expect(json(corpsLancementScenario).get('workflowId')).toMatchObject({ minLength: 1 });
-    expect(json(corpsTranscription).get('traduire')?.enum).toEqual(['fr', 'en']);
+    expect(json(corpsTranscription).get('traduire')?.enum).toEqual(['fr', 'en', 'es', 'pt', 'de', 'it', 'tr']);
   });
 });

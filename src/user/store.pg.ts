@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
+import { langueOuFrancais, type Langue } from '../../web/lib/partage/langues';
 import { enTransaction } from '../db/transaction';
 import { makeCode, deriveTenantCode, codeDEspace } from '../ids/code';
 import { resolveTenantCode } from '../ids/tenant-code';
@@ -191,13 +192,13 @@ export class PgUserStore {
   }
 
   /** Profil de l'utilisateur courant (route /me). null = compte inconnu. */
-  async getById(userId: string): Promise<{ email: string; name: string | null; role: string } | null> {
-    const res = await this.pool.query<{ email: string; name: string | null; role: string }>(
-      `select email, name, role from users where id = $1`,
+  async getById(userId: string): Promise<{ email: string; name: string | null; role: string; langue: Langue } | null> {
+    const res = await this.pool.query<{ email: string; name: string | null; role: string; langue: string | null }>(
+      `select u.email, u.name, u.role, i.langue from users u left join identities i on i.id = u.identity_id where u.id = $1`,
       [userId],
     );
     const r = res.rows[0];
-    return r ? { email: r.email, name: r.name, role: r.role } : null;
+    return r ? { email: r.email, name: r.name, role: r.role, langue: langueOuFrancais(r.langue) } : null;
   }
 
   /**
@@ -307,9 +308,9 @@ export class PgUserStore {
    * reprend ainsi avant d'accepter sur la page de l'invitation, qui lui demande l'actuel (lot identité C).
    * `null` = adresse inconnue, sans mot de passe, ou dont tous les comptes sont révoqués.
    */
-  async compteAReinitialiser(email: string): Promise<string | null> {
-    const res = await this.pool.query<{ id: string }>(
-      `select u.id
+  async compteAReinitialiser(email: string): Promise<{ id: string; langue: Langue } | null> {
+    const res = await this.pool.query<{ id: string; langue: string }>(
+      `select u.id, i.langue
          from identities i
          join users u on u.identity_id = i.id
         where lower(i.email) = lower($1) and i.password_hash is not null and u.disabled_at is null
@@ -317,7 +318,8 @@ export class PgUserStore {
         limit 1`,
       [email],
     );
-    return res.rows[0]?.id ?? null;
+    const r = res.rows[0];
+    return r ? { id: r.id, langue: langueOuFrancais(r.langue) } : null;
   }
 
   /** {tenantId, role, email} d'un compte, pour émettre une session après acceptation d'invitation. */
@@ -341,7 +343,7 @@ export class PgUserStore {
     client: { query: (sql: string, params?: unknown[]) => Promise<{ rows: Array<{ id: string }>; rowCount: number | null }> },
     email: string,
     passwordHash: string | null,
-    langue: 'fr' | 'en' = 'fr',
+    langue: Langue = 'fr',
   ): Promise<{ id: string; neuve: boolean }> {
     const nee = await client.query(
       `insert into identities (email, password_hash, langue) values ($1, $2, $3)
@@ -380,7 +382,9 @@ export class PgUserStore {
     const code = makeCode('usr', await resolveTenantCode(this.pool, tenantId));
     try {
       // Identité créée si l'adresse est nouvelle, réutilisée sinon : l'invité garde le mot de passe qu'il connaît.
-      const { id: identityId } = await this.ensureIdentity(this.pool, email, null);
+      // Une identité qui naît ici prend la langue de la personne qui invite : son invitation part dans cette langue.
+      const inviteur = invitePar ? await this.getById(invitePar) : null;
+      const { id: identityId } = await this.ensureIdentity(this.pool, email, null, inviteur?.langue);
       // Le nom saisi par l'admin est posé dès l'invitation, sinon le membre apparaît sous son adresse partout.
       // Absent : `null`, donc le repli `name ?? email`.
       const res = await this.pool.query<{ id: string; email: string; name: string | null; role: string; created_at: Date }>(
@@ -517,7 +521,7 @@ export class PgUserStore {
    */
   async createTenantWithAdmin(
     workspaceName: string,
-    admin: { email: string; name: string | null; passwordHash: string | null; langue?: 'fr' | 'en' },
+    admin: { email: string; name: string | null; passwordHash: string | null; langue?: Langue },
     origine: OrigineEspace = 'console',
     provenance: string | null = null,
   ): Promise<{ tenantId: string; userId: string; identiteNeuve: boolean }> {
@@ -641,7 +645,7 @@ export class PgUserStore {
       if (adresse === undefined) return { statut: 'lien_invalide' } as const;
       await client.query(`select id from inscriptions_attente where lower(email) = lower($1) order by id for update`, [adresse]);
       const d = await client.query<{
-        email: string; langue: 'fr' | 'en'; offre_pro: boolean; application: boolean; pub_fbc: string | null; pub_fbp: string | null;
+        email: string; langue: Langue; offre_pro: boolean; application: boolean; pub_fbc: string | null; pub_fbp: string | null;
         provenance: string | null;
       }>(
         `select email, langue, offre_pro, application, pub_fbc, pub_fbp, provenance from inscriptions_attente
