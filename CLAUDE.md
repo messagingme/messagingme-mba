@@ -206,9 +206,8 @@ l'ancienne en place, en silence (0122). **Un index partiel est un contrat avec U
 pour mot son `where`, et élargir l'un sans l'autre ne produit qu'un balayage, sans erreur (0122, 0138, 0143).
 
 ⚠️ **Un retour arrière d'image se vérifie contre ce que les migrations appliquées depuis ont RESSERRÉ** : une image
-antérieure à `2a6c2046` échouerait en 23502 à chaque création ou rattachement d'outil (0213, `tool_name` NOT NULL), il
-faudrait d'abord `alter table agent_tool_consommateurs alter column tool_name drop not null`. Et contre une valeur
-SENTINELLE que l'ancien code ne lit pas (`DEPLOY.md` § retour arrière d'avant l'essai au numéro).
+antérieure à `2a6c2046` échouerait en 23502 (0213 : d'abord `alter table agent_tool_consommateurs alter column tool_name
+drop not null`) ; et contre une valeur SENTINELLE que l'ancien code ne lit pas (`DEPLOY.md`, l'essai au numéro).
 
 🔴 **Une migration peut être jouée HORS TRANSACTION** (`-- migrate: no-transaction` en tête, obligatoire pour
 `CREATE INDEX CONCURRENTLY`). Elle n'a alors **aucun filet** : un échec à mi-parcours n'annule rien et la
