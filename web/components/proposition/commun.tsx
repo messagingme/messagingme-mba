@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { Bouton } from '@/components/Bouton';
 import { ApiError } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 import { BORNES, type Borne } from '@/lib/partage/proposition';
@@ -50,31 +51,51 @@ export function Bloc({ titre, aide, testid, children }: { titre: string; aide?: 
 
 export const Grille = ({ children }: { children: ReactNode }) => <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">{children}</div>;
 
-export function ChampTexte({ libelle, valeur, onValeur, testid, max, lignes, exemple, faux, fige }: {
+export function ChampTexte({ libelle, valeur, onValeur, onSortie, testid, max, lignes, exemple, suggestions, faux, fige }: {
   libelle: string;
   valeur: string;
   onValeur: (v: string) => void;
+  /** On a quitté le champ. */
+  onSortie?: () => void;
   testid: string;
   max: number;
   /** Présent : une zone de plusieurs lignes. */
   lignes?: number;
   exemple?: string;
+  /** L'identifiant d'une `datalist`. */
+  suggestions?: string;
   /** Ce qui ne va pas dans ce qui est tapé. */
   faux?: string | null;
   fige?: boolean;
 }) {
   const commun = {
     className: `${inputCls} mt-1 disabled:bg-ink-50 disabled:text-ink-500 ${faux ? FAUX : ''}`, value: valeur, maxLength: max, 'data-testid': testid,
-    'aria-invalid': Boolean(faux), ...(exemple ? { placeholder: exemple } : {}), ...(fige ? { disabled: true } : {}),
+    'aria-invalid': Boolean(faux), ...(exemple ? { placeholder: exemple } : {}), ...(fige ? { disabled: true } : {}), ...(onSortie ? { onBlur: onSortie } : {}),
   };
   return (
     <label className={LIBELLE}>
       {libelle}
       {lignes
         ? <textarea {...commun} rows={lignes} onChange={(e) => onValeur(e.target.value)} />
-        : <input {...commun} onChange={(e) => onValeur(e.target.value)} />}
+        : <input {...commun} {...(suggestions ? { list: suggestions } : {})} onChange={(e) => onValeur(e.target.value)} />}
       {faux && <span className="mt-1 block font-normal text-danger-700">{faux}</span>}
     </label>
+  );
+}
+
+/** Un bouton qui ouvre le poste. Le même fichier peut se choisir deux fois de suite. */
+export function BoutonFichier({ accept, plusieurs, enCours, onFichiers, testid, children }: {
+  accept: string; plusieurs?: boolean; enCours: boolean; onFichiers: (fichiers: File[]) => void; testid: string; children: ReactNode;
+}) {
+  const champ = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <Bouton type="button" variante="secondaire" taille="petite" disabled={enCours} onClick={() => champ.current?.click()}>{children}</Bouton>
+      <input
+        ref={champ} type="file" className="hidden" accept={accept} multiple={plusieurs ?? false} data-testid={testid}
+        onChange={(e) => { const choisis = [...(e.target.files ?? [])]; e.target.value = ''; if (choisis.length > 0) onFichiers(choisis); }}
+      />
+    </>
   );
 }
 

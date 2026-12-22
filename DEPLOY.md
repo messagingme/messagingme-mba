@@ -20,6 +20,11 @@ déployée (étape « Charger les fiches d'aide de cette version »).
   Une adresse qui n'est pas en https est ignorée (aucun bouton) et le journal de l'API le dit au démarrage
   (`csm_lien_rendez_vous_ignore`) ; elle ne bloque jamais le démarrage. Changée ou retirée, les boutons déjà montrés
   suivent : le panneau relit l'adresse du moment.
+- **Les devis des pages de proposition** (`/ops`, onglet « Pages devis ») : `PENNYLANE_TOKEN`, le jeton de l'API de notre
+  comptabilité, et `PROPOSITIONS_CODE_EQUIPE`, le code que l'équipe tape sur la page d'un client pour générer un devis. Posés
+  par Julien sur le conteneur `mba-api` SEULEMENT, en variables secrètes (seule l'API les lit). Il faut les deux : sinon les
+  pages marchent, et disent que les devis ne sont pas encore configurés. 🔴 Le jeton lit et écrit tous nos devis et nos
+  clients : révoqué ou changé chez Pennylane, il se change ici dans le même geste, sinon aucun devis ne suit plus sa page.
 - **La preuve du domaine pour l'annuaire de plugins d'OpenAI** (`OPENAI_APPS_CHALLENGE`) : le jeton que donne le portail
   `platform.openai.com/plugins` (MCPs, Connect), posé par Julien sur le conteneur `mba-api` SEULEMENT, en clair (il est
   public : `GET /.well-known/openai-apps-challenge` le rend seul, en texte brut). Vide, la route n'existe pas (404).

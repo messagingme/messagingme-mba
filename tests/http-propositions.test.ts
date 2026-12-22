@@ -5,7 +5,9 @@ import { CompteurDebitMemoire } from '../src/db/debit.memoire';
 import type { CompteurDebit } from '../src/db/debit';
 import type { ServerDeps } from '../src/server';
 import { accesOps } from './acces-ops';
+import type { FichiersDesPagesDeps } from '../src/propositions/fichiers';
 import type { DevisDesPagesDeps } from '../src/propositions/generation';
+import { magasinFaux } from './magasin-objets-faux';
 import { CODE_EQUIPE, monterPropositions, reglagesInventes } from './propositions-fausses';
 
 /**
@@ -18,9 +20,9 @@ afterEach(() => { vi.restoreAllMocks(); });
 const acces = accesOps();
 const CLIENT = '203.0.113.7';
 
-async function monter(autres: Partial<ServerDeps> = {}, devis: Partial<DevisDesPagesDeps> = {}) {
+async function monter(autres: Partial<ServerDeps> = {}, devis: Partial<DevisDesPagesDeps> = {}, fichiers: Partial<FichiersDesPagesDeps> = {}) {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  const m = monterPropositions(acces.auth, autres, devis);
+  const m = monterPropositions(acces.auth, autres, devis, fichiers);
   const creer = async (nom: string, enLigne: boolean) => {
     const cree = await m.propositions.creer({ entreprise: 'Exemple & Fils <test>', nom, siren: '732829320', site: null }, null, 'a@b.fr');
     if (cree.issue !== 'ok') throw new Error(cree.issue);
@@ -61,7 +63,7 @@ describe('ouvrir une page', () => {
     const corps = res.json();
     expect(Object.keys(corps).sort()).toEqual(['jeton', 'page']);
     expect(corps.page).toEqual({
-      nom: 'exemple-fils', entreprise: 'Exemple & Fils <test>', version: 2, reglages: reglagesInventes(), hypotheses: {}, devis: null,
+      nom: 'exemple-fils', entreprise: 'Exemple & Fils <test>', version: 2, reglages: reglagesInventes(), hypotheses: {}, devis: null, logo: null, documents: [],
     });
     expect(res.body).not.toContain('a@b.fr');
     expect(res.body).not.toContain('732829320');
@@ -343,6 +345,78 @@ describe('le devis, depuis la page du client', () => {
     expect([(await telecharger()).statusCode, (await telecharger()).json().code]).toEqual([409, 'pas_a_jour']);
     expect((await m.relire('exemple', jeton)).json().page.devis.aJour).toBe(false);
     await m.server.close();
+  });
+});
+
+describe('le logo et les documents RSSI, sur la page du client', () => {
+  const PDF = Buffer.from('%PDF-1.7 politique'), PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+  const montee = async () => {
+    const m = await monter();
+    const p = await m.ouverte();
+    await m.propositions.fichiers.rangerLogo(p.id, { octets: PNG, type: 'image/png' });
+    const ajoute = await m.propositions.fichiers.ajouterDocument({ titre: 'Politique de sécurité', groupe: 'Politiques' }, PDF, 'a@b.fr');
+    if (ajoute.issue !== 'ok') throw new Error(ajoute.issue);
+    const lire = (chemin: string, jeton: string | null = p.jeton, ip = CLIENT) => m.server.inject({
+      method: 'GET', url: `/propositions/exemple/${chemin}`, headers: { 'cf-connecting-ip': ip, ...(jeton === null ? {} : { authorization: `Bearer ${jeton}` }) },
+    });
+    return { ...m, ...p, idDocument: ajoute.document.id, lire, page: async () => (await m.relire('exemple', p.jeton)).json().page };
+  };
+
+  it('la page les annonce, et ils se lisent avec son jeton', async () => {
+    const { page, lire, idDocument, store, id, server } = await montee();
+    const p = await page();
+    expect(p.documents).toEqual([{ id: idDocument, titre: 'Politique de sécurité', groupe: 'Politiques' }]);
+    expect(p.logo).toEqual(expect.any(String));
+    expect(JSON.stringify(p)).not.toContain(store.pages.get(id)!.logo!.cle);
+    const [logo, document] = [await lire('logo'), await lire(`documents/${idDocument}`)];
+    expect([logo.statusCode, logo.headers['content-type'], logo.rawPayload]).toEqual([200, 'image/png', PNG]);
+    expect([document.statusCode, document.headers['content-type'], document.headers['cache-control'], document.rawPayload]).toEqual([200, 'application/pdf', 'no-store', PDF]);
+    await server.close();
+  });
+
+  it('🔴 case décochée : la page n’en montre aucun, et aucun ne se télécharge en gardant son adresse', async () => {
+    const { page, lire, idDocument, store, id, server } = await montee();
+    store.pages.get(id)!.reglages.documentsRssi = false;
+    expect((await page()).documents).toEqual([]);
+    expect((await lire(`documents/${idDocument}`)).statusCode).toBe(404);
+    await server.close();
+  });
+
+  it('🔴 sans le jeton de la page, ni logo ni document : le même refus que partout', async () => {
+    const { lire, idDocument, server } = await montee();
+    for (const chemin of ['logo', `documents/${idDocument}`]) {
+      for (const jeton of [null, 'x', await acces.jeton(server)]) {
+        const res = await lire(chemin, jeton);
+        expect([res.statusCode, res.json()]).toEqual([401, { error: 'Mot de passe incorrect, ou page inexistante.' }]);
+      }
+    }
+    await server.close();
+  });
+
+  it('un document inconnu, un logo absent : 404 ; un stockage muet : 502, sans erreur technique', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { lire, idDocument, propositions, objets, id, server } = await montee();
+    expect((await lire('documents/x')).statusCode).toBe(404);
+    objets.clear();
+    expect((await lire(`documents/${idDocument}`)).statusCode).toBe(404);
+    await propositions.fichiers.rangerLogo(id, null);
+    expect((await lire('logo')).statusCode).toBe(404);
+    await server.close();
+
+    const casse = await monter({}, {}, { objets: magasinFaux((op) => op === 'lire').magasin });
+    const p = await casse.ouverte();
+    await casse.propositions.fichiers.rangerLogo(p.id, { octets: PNG, type: 'image/png' });
+    const res = await casse.server.inject({ method: 'GET', url: '/propositions/exemple/logo', headers: { authorization: `Bearer ${p.jeton}` } });
+    expect([res.statusCode, res.body.includes('magasin')]).toEqual([502, false]);
+    await casse.server.close();
+  });
+
+  it('deux cents documents par quart d’heure et par réseau : une réunion entière les lit, une boucle s’arrête', async () => {
+    const { lire, idDocument, server } = await montee();
+    for (let i = 0; i < 200; i += 1) expect((await lire(`documents/${idDocument}`)).statusCode).toBe(200);
+    expect((await lire(`documents/${idDocument}`)).statusCode).toBe(429);
+    expect((await lire(`documents/${idDocument}`, undefined, '198.51.100.9')).statusCode).toBe(200);
+    await server.close();
   });
 });
 

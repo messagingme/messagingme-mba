@@ -7,6 +7,7 @@ import { MbaNotice } from '@/components/MbaNotice';
 import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
 import { ChampTexte, useGeste } from '@/components/proposition/commun';
+import { DocumentsRssi } from '@/components/proposition/DocumentsRssi';
 import { EditeurPage } from '@/components/proposition/EditeurPage';
 import { FenetreAcces } from '@/components/proposition/FenetreAcces';
 import { Statut, useNomDuDevis } from '@/components/proposition/Statut';
@@ -104,6 +105,7 @@ export function OpsPropositions({ jeton, onPerdue, onSaisie }: { jeton: string; 
           <div className="mt-2">{liste(archivees)}</div>
         </details>
       )}
+      <DocumentsRssi jeton={jeton} onPerdue={onPerdue} />
       {creation && (
         <NouvellePage
           jeton={jeton} pages={pages} onPerdue={onPerdue} onFermer={() => setCreation(false)}
@@ -188,8 +190,8 @@ function NouvellePage({ jeton, pages, onPerdue, onFermer, onCreee }: {
           {depuis !== '' && (
             <span className="mt-1 block font-normal leading-relaxed text-ink-500">
               {t(
-                'Ses prix, ses textes et ses cas d’usage sont repris. Son nom, son SIREN et son mot de passe, non : relisez quand même les textes.',
-                'Its prices, texts and use cases are copied. Its name, SIREN and password are not: still, read the texts again.',
+                'Ses prix, ses textes et ses cas d’usage sont repris. Son nom, son SIREN, son site, son logo et son mot de passe, non : relisez quand même les textes.',
+                'Its prices, texts and use cases are copied. Its name, SIREN, website, logo and password are not: still, read the texts again.',
               )}
             </span>
           )}

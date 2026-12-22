@@ -3,8 +3,8 @@
 --
 -- propositions : une ligne par page. reglages = ce que l equipe a rempli (forme et bornes : src/propositions/reglages.ts) ;
 --   mot_de_passe_chiffre = AES-256-GCM, que l equipe relit pour le redonner ; hypotheses = ce que le prospect avait change
---   au dernier devis. devis, anciens_devis, devis_a_jour, logo_cle et logo_type servent la seconde livraison
---   (lots 5 et 6), creees ici pour qu elle parte sans migration.
+--   au dernier devis ; devis_a_jour = ce devis a suivi les derniers prix (sinon son PDF n est pas servi). Le logo vit au
+--   stockage objet, comme les documents.
 -- proposition_documents : les PDF de securite, communs a toutes les pages. Leurs octets vivent au stockage objet.
 --
 -- Deux tables neuves : l ancien code survit a leur presence, et le nouveau ne les nomme que dans des routes que personne

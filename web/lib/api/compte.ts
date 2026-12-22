@@ -394,6 +394,15 @@ export interface PoolAttentePoint {
  * efface sa propre session et propose de se reconnecter.
  */
 export async function appelOps<T>(sessionOps: string, chemin: string, init: { method?: string; corps?: unknown } = {}): Promise<T> {
+  return (await reponseOps(sessionOps, chemin, init)).json() as Promise<T>;
+}
+
+/** Un fichier de `/ops` : lu avec la session, qu'une balise `<img>` ou un lien n'enverraient pas. */
+export async function fichierOps(sessionOps: string, chemin: string): Promise<Blob> {
+  return (await reponseOps(sessionOps, chemin)).blob();
+}
+
+async function reponseOps(sessionOps: string, chemin: string, init: { method?: string; corps?: unknown } = {}): Promise<Response> {
   const res = await fetch(`${BASE}${chemin}`, {
     method: init.method ?? 'GET',
     headers: {
@@ -407,7 +416,7 @@ export async function appelOps<T>(sessionOps: string, chemin: string, init: { me
     // Le corps suit l'erreur : un arrêt de la duplication chez Meta y nomme ce qui a déjà été créé (lot 3).
     throw new ApiError(res.status, body?.error ?? `Erreur ${res.status}`, body ?? undefined);
   }
-  return res.json() as Promise<T>;
+  return res;
 }
 
 /**

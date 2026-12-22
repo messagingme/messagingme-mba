@@ -398,6 +398,13 @@ describe('inventaire : chaque appel vers une URL client passe par le fetch véri
     ['src/woocommerce/api.ts', 'le client de l’API REST d’une boutique WooCommerce (adresse saisie par le marchand)', true],
   ] as const;
 
+  /** Le site d'une entreprise, et les images que sa page désigne (`/ops`, pages devis) : par la lecture d'une page distante. */
+  it('🔴 la recherche d’un logo ne lit une adresse que par ouvrirDistant, sans aucun fetch à elle', () => {
+    const src = lireSansCommentaires('src/propositions/logo.ts');
+    expect(src).toMatch(/ouvrirDistant\(url, \{/);
+    expect(src).not.toMatch(/resolutionPublique|fetchPublic|(?<![\w.])fetch\(/);
+  });
+
   for (const [fichier, quoi, sansFetchNu] of CHEMINS) {
     it(`🔴 ${quoi} utilise fetchPublic`, () => {
       const src = lireSansCommentaires(fichier);

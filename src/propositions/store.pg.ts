@@ -28,6 +28,26 @@ export interface DevisRange {
   ecritLe: string;
 }
 
+/** Un fichier de nos pages, au stockage objet. `cle` ne sort jamais de l'API. */
+export interface LogoRange {
+  cle: string;
+  /** Lu dans ses octets (`logo.ts`). */
+  type: string;
+}
+
+/** Un PDF de sécurité, commun à toutes les pages qui montrent les documents RSSI. */
+export interface DocumentRssi {
+  id: string;
+  titre: string;
+  /** Le thème sous lequel la page le range ; vide : aucun. */
+  groupe: string;
+  octets: number;
+  cle: string;
+  /** Qui a déposé ce fichier, et quand : un remplacement les change. */
+  ajoutePar: string;
+  ajouteLe: Date;
+}
+
 /** Une ligne de la liste : ni réglages, ni secret. */
 export interface EtatProposition extends Omit<ChampsProposition, 'reglages'> {
   id: string;
@@ -51,6 +71,7 @@ export interface PageProposition extends EtatProposition {
   anciensDevis: DevisRange[];
   /** `null` tant que la page n'a jamais été mise en ligne. */
   motDePasseChiffre: string | null;
+  logo: LogoRange | null;
 }
 
 export interface MagasinPropositions {
@@ -72,7 +93,21 @@ export interface MagasinPropositions {
    * Ne monte pas la version : l'éditeur ouvert dans `/ops` n'a rien perdu. `hypotheses` à `null` : celles d'avant restent.
    */
   rangerDevis(id: string, e: EcritureDevis): Promise<void>;
+  /**
+   * `ancienne` : la clé du fichier remplacé, à effacer du stockage. Comme le devis, un logo ne monte pas la version : il
+   * se change à part du formulaire, qui reste enregistrable.
+   */
+  rangerLogo(id: string, logo: LogoRange | null): Promise<{ page: PageProposition; ancienne: string | null } | null>;
+  /** Dans l'ordre où ils ont été ajoutés, celui de la page. */
+  documents(): Promise<DocumentRssi[]>;
+  ajouterDocument(d: Pick<DocumentRssi, 'titre' | 'groupe' | 'octets' | 'cle'>, par: string): Promise<DocumentRssi>;
+  modifierDocument(id: string, patch: PatchDocument, par: string): Promise<{ document: DocumentRssi; ancienne: string | null } | null>;
+  /** La clé de son fichier, à effacer du stockage. */
+  retirerDocument(id: string): Promise<string | null>;
 }
+
+/** Un fichier remplacé donne sa clé et son poids ensemble. */
+export type PatchDocument = { titre?: string; groupe?: string } & ({ cle: string; octets: number } | { cle?: undefined });
 
 export interface EcritureDevis {
   version: number;
@@ -85,10 +120,14 @@ interface LigneEtat {
   id: string; nom: string; entreprise: string; siren: string | null; site: string | null; statut: StatutProposition; version: number;
   cree_par: string; cree_le: Date; modifie_par: string; modifie_le: Date; devis: DevisRange | null; devis_a_jour: boolean;
 }
-interface LignePage extends LigneEtat { reglages: ReglagesPage; hypotheses: unknown; anciens_devis: DevisRange[]; mot_de_passe_chiffre: string | null }
+interface LignePage extends LigneEtat {
+  reglages: ReglagesPage; hypotheses: unknown; anciens_devis: DevisRange[]; mot_de_passe_chiffre: string | null; logo_cle: string | null; logo_type: string | null;
+}
+interface LigneDocument { id: string; titre: string; groupe: string; octets: number; cle_objet: string; ajoute_par: string; ajoute_le: Date }
 
 const COLONNES_ETAT = 'id, nom, entreprise, siren, site, statut, version, cree_par, cree_le, modifie_par, modifie_le, devis, devis_a_jour';
-const COLONNES_PAGE = `${COLONNES_ETAT}, reglages, hypotheses, anciens_devis, mot_de_passe_chiffre`;
+const COLONNES_PAGE = `${COLONNES_ETAT}, reglages, hypotheses, anciens_devis, mot_de_passe_chiffre, logo_cle, logo_type`;
+const COLONNES_DOCUMENT = 'id, titre, groupe, octets, cle_objet, ajoute_par, ajoute_le';
 
 const etat = (l: LigneEtat): EtatProposition => ({
   id: l.id, nom: l.nom, entreprise: l.entreprise, siren: l.siren, site: l.site, statut: l.statut, version: l.version,
@@ -96,6 +135,10 @@ const etat = (l: LigneEtat): EtatProposition => ({
 });
 const page = (l: LignePage): PageProposition => ({
   ...etat(l), reglages: l.reglages, hypotheses: l.hypotheses, anciensDevis: l.anciens_devis, motDePasseChiffre: l.mot_de_passe_chiffre,
+  logo: l.logo_cle !== null && l.logo_type !== null ? { cle: l.logo_cle, type: l.logo_type } : null,
+});
+const document = (l: LigneDocument): DocumentRssi => ({
+  id: l.id, titre: l.titre, groupe: l.groupe, octets: l.octets, cle: l.cle_objet, ajoutePar: l.ajoute_par, ajouteLe: l.ajoute_le,
 });
 
 /** L'unicité de l'adresse vit en base : deux créations simultanées ne peuvent pas la prendre toutes les deux. */
@@ -192,5 +235,49 @@ export class PgPropositionsStore implements MagasinPropositions {
         where id = $1`,
       [id, e.version, e.devis && JSON.stringify(e.devis), JSON.stringify(e.anciensDevis), e.hypotheses && JSON.stringify(e.hypotheses)],
     );
+  }
+
+  /** `for update` : de deux remplacements simultanés, chacun rend la clé qu'il a vraiment remplacée. */
+  async rangerLogo(id: string, logo: LogoRange | null): Promise<{ page: PageProposition; ancienne: string | null } | null> {
+    const res = await this.pool.query<LignePage & { ancienne: string | null }>(
+      `with avant as (select id as cible, logo_cle as ancienne from propositions where id = $1 for update)
+       update propositions set logo_cle = $2, logo_type = $3 from avant where id = cible returning ${COLONNES_PAGE}, ancienne`,
+      [id, logo?.cle ?? null, logo?.type ?? null],
+    );
+    const l = res.rows[0];
+    return l ? { page: page(l), ancienne: l.ancienne } : null;
+  }
+
+  async documents(): Promise<DocumentRssi[]> {
+    const res = await this.pool.query<LigneDocument>(`select ${COLONNES_DOCUMENT} from proposition_documents order by rang, ajoute_le, id`);
+    return res.rows.map(document);
+  }
+
+  async ajouterDocument(d: Pick<DocumentRssi, 'titre' | 'groupe' | 'octets' | 'cle'>, par: string): Promise<DocumentRssi> {
+    const res = await this.pool.query<LigneDocument>(
+      `insert into proposition_documents (titre, groupe, octets, cle_objet, ajoute_par, rang)
+       values ($1, $2, $3, $4, $5, (select coalesce(max(rang), 0) + 1 from proposition_documents)) returning ${COLONNES_DOCUMENT}`,
+      [d.titre, d.groupe, d.octets, d.cle, par],
+    );
+    return document(res.rows[0]!);
+  }
+
+  async modifierDocument(id: string, patch: PatchDocument, par: string): Promise<{ document: DocumentRssi; ancienne: string | null } | null> {
+    const res = await this.pool.query<LigneDocument & { ancienne: string }>(
+      `with avant as (select id as cible, cle_objet as ancienne from proposition_documents where id = $1 for update)
+       update proposition_documents set titre = coalesce($2, titre), groupe = coalesce($3, groupe),
+              octets = coalesce($4, octets), cle_objet = coalesce($5, cle_objet),
+              ajoute_par = case when $5::text is null then ajoute_par else $6 end,
+              ajoute_le = case when $5::text is null then ajoute_le else now() end
+         from avant where id = cible returning ${COLONNES_DOCUMENT}, ancienne`,
+      [id, patch.titre ?? null, patch.groupe ?? null, patch.cle === undefined ? null : patch.octets, patch.cle ?? null, par],
+    );
+    const l = res.rows[0];
+    return l ? { document: document(l), ancienne: l.ancienne === l.cle_objet ? null : l.ancienne } : null;
+  }
+
+  async retirerDocument(id: string): Promise<string | null> {
+    const res = await this.pool.query<{ cle_objet: string }>('delete from proposition_documents where id = $1 returning cle_objet', [id]);
+    return res.rows[0]?.cle_objet ?? null;
   }
 }

@@ -71,8 +71,13 @@ export const reglagesSchema: z.ZodType<ReglagesPage> = z.strictObject({
 
 const uneLigne = (s: string): string => s.replace(/\s+/g, ' ').trim();
 
+const ligne = (min: number, max: number) => texte(500).transform(uneLigne).pipe(z.string().min(min).max(max));
+
+/** Ce qui s'écrit d'un document RSSI, aux bornes de la base (0371). */
+export const documentSchema = z.strictObject({ titre: ligne(1, 160), groupe: ligne(0, 80) });
+
 export const identiteSchema = z.strictObject({
-  entreprise: texte(500).transform(uneLigne).pipe(z.string().min(1).max(120)),
+  entreprise: ligne(1, 120),
   /** L'adresse de la page, sous `/devis/`. */
   nom: z.string().refine(adresseValide, 'une adresse en lettres sans accent, chiffres et tirets'),
   siren: z.string().max(40).nullable().transform((s) => s?.replace(/\s/g, '') || null)

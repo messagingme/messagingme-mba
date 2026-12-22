@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, vi, afterEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { signSession } from '../src/auth/token';
 import { accesOps, ADRESSE_OPS } from './acces-ops';
+import type { FichiersDesPagesDeps } from '../src/propositions/fichiers';
+import { magasinFaux } from './magasin-objets-faux';
 import { monterPropositions, reglagesInventes } from './propositions-fausses';
 
 /**
@@ -21,12 +23,19 @@ beforeAll(async () => {
 const IDENTITE = { entreprise: 'Exemple & Fils', nom: 'exemple-fils', siren: '732829320', site: null };
 
 /** Le serveur, et de quoi parler à `/ops/propositions` avec la session d'exploitation. */
-function monter() {
+function monter(fichiers: Partial<FichiersDesPagesDeps> = {}) {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  const m = monterPropositions(acces.auth);
-  const appeler = async (method: 'GET' | 'POST' | 'PUT', chemin = '', payload?: object) => {
-    const res = await m.server.inject({ method, url: `/ops/propositions${chemin}`, headers: ops, ...(payload ? { payload } : {}) });
+  const m = monterPropositions(acces.auth, {}, {}, fichiers);
+  const envoyer = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', chemin = '', payload?: object) =>
+    m.server.inject({ method, url: `/ops/propositions${chemin}`, headers: ops, ...(payload ? { payload } : {}) });
+  const appeler = async (...demande: Parameters<typeof envoyer>) => {
+    const res = await envoyer(...demande);
     return { statut: res.statusCode, corps: res.json(), entetes: res.headers };
+  };
+  /** Un fichier, tel que la console le reçoit. */
+  const lire = async (chemin: string) => {
+    const res = await envoyer('GET', chemin);
+    return { statut: res.statusCode, type: res.headers['content-type'], cache: res.headers['cache-control'], octets: res.rawPayload };
   };
   /** Une page complète, encore en brouillon. */
   const brouillon = async (identite: object = {}) => {
@@ -40,13 +49,15 @@ function monter() {
     const { corps } = await appeler('POST', `/${p.id}/mise-en-ligne`, { version: p.version });
     return { ...(corps.page as { id: string; version: number; nom: string }), motDePasse: corps.motDePasse as string };
   };
-  return { ...m, appeler, brouillon, enLigne };
+  return { ...m, appeler, lire, brouillon, enLigne };
 }
 
 describe('qui entre', () => {
   const ROUTES = [
     ['GET', ''], ['POST', ''], ['GET', '/x'], ['PUT', '/x'], ['POST', '/x/mise-en-ligne'], ['POST', '/x/archive'],
     ['GET', '/x/mot-de-passe'], ['POST', '/x/mot-de-passe'], ['POST', '/x/devis'],
+    ['GET', '/x/logo'], ['POST', '/x/logo'], ['PUT', '/x/logo'], ['DELETE', '/x/logo'],
+    ['GET', '/documents'], ['POST', '/documents'], ['PUT', '/documents/x'], ['DELETE', '/documents/x'], ['GET', '/documents/x/pdf'],
   ] as const;
   it('🔴 sans session d’exploitation, ou avec celle d’un admin d’espace : 401 sur chaque route', async () => {
     const { server } = monter();
@@ -374,6 +385,187 @@ describe('le devis d’une page', () => {
   it('réessayer sur une page inconnue : 404', async () => {
     const { appeler, server } = monter();
     for (const id of ['x', randomUUID()]) expect((await appeler('POST', `/${id}/devis`)).statut).toBe(404);
+    await server.close();
+  });
+});
+
+const enDataUrl = (octets: Buffer, type: string) => `data:${type};base64,${octets.toString('base64')}`;
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('logo')]);
+const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>');
+
+describe('le logo d’une page', () => {
+  it('trouvé sur son site, il se range et se relit, sans que rien du stockage ne sorte', async () => {
+    const demandes: string[] = [];
+    const { appeler, lire, brouillon, objets, store, server } = monter({ chercher: async (site) => { demandes.push(site); return { octets: PNG, type: 'image/png' }; } });
+    const { id } = await brouillon();
+    expect((await lire(`/${id}/logo`)).statut).toBe(404);
+    const { statut, corps } = await appeler('POST', `/${id}/logo`, { site: 'www.exemple.fr' });
+    expect([statut, demandes]).toEqual([200, ['https://www.exemple.fr/']]);
+    expect(await lire(`/${id}/logo`)).toEqual({ statut: 200, type: 'image/png', cache: 'no-store', octets: PNG });
+    const { cle } = store.pages.get(id)!.logo!;
+    expect([...objets.keys()]).toEqual([cle]);
+    expect(corps.page.logo).toEqual(expect.any(String));
+    expect(JSON.stringify(corps)).not.toContain(cle);
+    await server.close();
+  });
+
+  it('introuvable, il se dit, et celui d’avant reste', async () => {
+    const { appeler, lire, brouillon, server } = monter();
+    const { id } = await brouillon();
+    await appeler('PUT', `/${id}/logo`, { fichier: enDataUrl(PNG, 'image/png') });
+    const r = await appeler('POST', `/${id}/logo`, { site: 'https://exemple.fr' });
+    expect([r.statut, r.corps.code]).toEqual([422, 'aucun_logo']);
+    expect((await lire(`/${id}/logo`)).octets).toEqual(PNG);
+    for (const site of ['', 'http://10.0.0.5', null]) expect((await appeler('POST', `/${id}/logo`, { site })).statut).toBe(400);
+    await server.close();
+  });
+
+  it('🔴 déposé à la main, son type est celui de ses octets ; ce qui n’est pas une image est refusé', async () => {
+    const { appeler, lire, brouillon, objets, server } = monter();
+    const { id } = await brouillon();
+    const deposer = (octets: Buffer, type: string) => appeler('PUT', `/${id}/logo`, { fichier: enDataUrl(octets, type) });
+    expect((await deposer(PNG, 'image/svg+xml')).statut).toBe(200);
+    expect((await lire(`/${id}/logo`)).type).toBe('image/png');
+    const page = Buffer.from('<!DOCTYPE html><script>alert(1)</script>');
+    expect((await deposer(page, 'image/png')).corps.code).toBe('pas_une_image');
+    expect((await deposer(Buffer.concat([PNG, Buffer.alloc(300_000)]), 'image/png')).corps.code).toBe('logo_trop_lourd');
+    expect((await appeler('PUT', `/${id}/logo`, { fichier: 'x' })).corps.code).toBe('pas_une_image');
+    expect(objets.size).toBe(1);
+    await server.close();
+  });
+
+  it('remplacé ou retiré, l’ancien fichier s’efface, et la page garde sa version : le formulaire ouvert s’enregistre encore', async () => {
+    const { appeler, brouillon, lire, objets, server } = monter();
+    const p = await brouillon();
+    for (const octets of [PNG, SVG]) await appeler('PUT', `/${p.id}/logo`, { fichier: enDataUrl(octets, 'image/png') });
+    expect([...objets.values()]).toEqual([{ octets: SVG, type: 'image/svg+xml' }]);
+    const enregistre = await appeler('PUT', `/${p.id}`, { ...IDENTITE, version: p.version, reglages: reglagesInventes() });
+    expect([enregistre.statut, enregistre.corps.page.logo]).toEqual([200, expect.any(String)]);
+    expect((await appeler('DELETE', `/${p.id}/logo`)).corps.page.logo).toBeNull();
+    expect([objets.size, (await lire(`/${p.id}/logo`)).statut]).toEqual([0, 404]);
+    await server.close();
+  });
+
+  it('une page reprise d’une autre n’a pas son logo', async () => {
+    const { appeler, brouillon, server } = monter();
+    const { id } = await brouillon();
+    await appeler('PUT', `/${id}/logo`, { fichier: enDataUrl(PNG, 'image/png') });
+    expect((await appeler('POST', '', { entreprise: 'Autre SA', nom: 'autre', siren: null, site: null, depuis: id })).corps.page.logo).toBeNull();
+    await server.close();
+  });
+
+  it('page inconnue : 404, et rien ne se range', async () => {
+    const { appeler, objets, server } = monter({ chercher: async () => ({ octets: PNG, type: 'image/png' }) });
+    for (const id of ['x', randomUUID()]) {
+      expect((await appeler('POST', `/${id}/logo`, { site: 'exemple.fr' })).statut).toBe(404);
+      expect((await appeler('PUT', `/${id}/logo`, { fichier: enDataUrl(PNG, 'image/png') })).statut).toBe(404);
+      expect((await appeler('DELETE', `/${id}/logo`)).statut).toBe(404);
+    }
+    expect(objets.size).toBe(0);
+    await server.close();
+  });
+});
+
+describe('les documents RSSI, communs à toutes les pages', () => {
+  const pdf = (marque: string) => Buffer.from(`%PDF-1.7 ${marque}`);
+  const montes = async (...titres: string[]) => {
+    const m = monter();
+    const ajouter = (titre: string, octets = pdf(titre), groupe = 'Politiques') =>
+      m.appeler('POST', '/documents', { titre, groupe, fichier: enDataUrl(octets, 'application/pdf') });
+    const ids: string[] = [];
+    for (const titre of titres) ids.push((await ajouter(titre)).corps.document.id);
+    const liste = async () => (await m.appeler('GET', '/documents')).corps.documents as Array<{ id: string; titre: string; groupe: string; octets: number }>;
+    return { ...m, ajouter, ids, liste };
+  };
+
+  it('s’ajoutent, se listent dans leur ordre, et se relisent, sans que rien du stockage ne sorte', async () => {
+    const { ajouter, ids, liste, lire, objets, server } = await montes('Sécurité', 'Accès');
+    const r = await ajouter('  Registre des\n traitements ', pdf('registre'), ' Registres ');
+    expect(r).toMatchObject({ statut: 201, corps: { document: { titre: 'Registre des traitements', groupe: 'Registres', octets: 17, ajoutePar: ADRESSE_OPS } } });
+    expect((await liste()).map((d) => [d.titre, d.groupe])).toEqual([['Sécurité', 'Politiques'], ['Accès', 'Politiques'], ['Registre des traitements', 'Registres']]);
+    expect(await lire(`/documents/${ids[1]}/pdf`)).toEqual({ statut: 200, type: 'application/pdf', cache: 'no-store', octets: pdf('Accès') });
+    for (const cle of objets.keys()) expect(JSON.stringify(await liste())).not.toContain(cle);
+    await server.close();
+  });
+
+  it('🔴 autre chose qu’un PDF, un fichier de plus de 10 Mo, un titre vide : refusés, et rien ne se range', async () => {
+    const { ajouter, objets, server } = await montes();
+    expect((await ajouter('Page', Buffer.from('<html></html>'))).corps.code).toBe('pas_un_pdf');
+    expect((await ajouter('Lourd', Buffer.concat([pdf(''), Buffer.alloc(10 * 1024 * 1024)]))).corps.code).toBe('document_trop_lourd');
+    expect((await ajouter('  ')).statut).toBe(400);
+    expect((await ajouter('x'.repeat(161))).statut).toBe(400);
+    expect(objets.size).toBe(0);
+    await server.close();
+  });
+
+  it('renommé, changé de thème, remplacé : il garde sa place, et l’ancien fichier s’efface', async () => {
+    const { appeler, ids, liste, lire, objets, server } = await montes('Sécurité', 'Accès');
+    expect((await appeler('PUT', `/documents/${ids[0]}`, { titre: 'Politique de sécurité' })).corps.document).toMatchObject({ titre: 'Politique de sécurité', groupe: 'Politiques' });
+    expect((await appeler('PUT', `/documents/${ids[0]}`, { groupe: '' })).corps.document).toMatchObject({ titre: 'Politique de sécurité', groupe: '' });
+    expect((await appeler('PUT', `/documents/${ids[0]}`, { fichier: enDataUrl(pdf('v2'), 'application/pdf') })).statut).toBe(200);
+    expect((await liste()).map((d) => d.titre)).toEqual(['Politique de sécurité', 'Accès']);
+    expect((await lire(`/documents/${ids[0]}/pdf`)).octets).toEqual(pdf('v2'));
+    expect(objets.size).toBe(2);
+    expect((await appeler('PUT', `/documents/${ids[0]}`, { fichier: enDataUrl(PNG, 'application/pdf') })).corps.code).toBe('pas_un_pdf');
+    expect((await lire(`/documents/${ids[0]}/pdf`)).octets).toEqual(pdf('v2'));
+    await server.close();
+  });
+
+  it('retiré, il disparaît avec son fichier ; un identifiant inconnu rend 404 partout', async () => {
+    const { appeler, ids, liste, objets, server } = await montes('Sécurité', 'Accès');
+    expect((await appeler('DELETE', `/documents/${ids[0]}`)).statut).toBe(200);
+    expect([(await liste()).map((d) => d.titre), objets.size]).toEqual([['Accès'], 1]);
+    for (const id of ['x', ids[0]!, randomUUID()]) {
+      expect((await appeler('DELETE', `/documents/${id}`)).statut).toBe(404);
+      expect((await appeler('PUT', `/documents/${id}`, { titre: 'x' })).statut).toBe(404);
+      expect((await appeler('GET', `/documents/${id}/pdf`)).statut).toBe(404);
+    }
+    await server.close();
+  });
+});
+
+describe('le stockage des fichiers', () => {
+  const page = async (fichiers: Partial<FichiersDesPagesDeps>) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const m = monter(fichiers);
+    return { ...m, id: (await m.brouillon()).id };
+  };
+  const document = { titre: 'Sécurité', groupe: '', fichier: enDataUrl(Buffer.from('%PDF-1.7'), 'application/pdf') };
+
+  it('pas encore réglé : l’écran l’apprend, et tout le reste marche', async () => {
+    const { appeler, id, server } = await page({ objets: null });
+    for (const r of [await appeler('PUT', `/${id}/logo`, { fichier: enDataUrl(PNG, 'image/png') }), await appeler('POST', '/documents', document)]) {
+      expect([r.statut, r.corps.code]).toEqual([503, 'stockage_absent']);
+    }
+    expect((await appeler('GET', '/documents')).corps).toEqual({ documents: [] });
+    await server.close();
+  });
+
+  it('🔴 en panne au dépôt : rien ne se range, et ce qui était là reste', async () => {
+    let panne = false;
+    const { magasin, objets } = magasinFaux((op) => panne && op === 'deposer');
+    const { appeler, id, store, server } = await page({ objets: magasin });
+    await appeler('PUT', `/${id}/logo`, { fichier: enDataUrl(PNG, 'image/png') });
+    panne = true;
+    expect((await appeler('PUT', `/${id}/logo`, { fichier: enDataUrl(SVG, 'image/svg+xml') })).corps.code).toBe('stockage_en_panne');
+    expect((await appeler('POST', '/documents', document)).corps.code).toBe('stockage_en_panne');
+    expect([objets.size, store.rssi.length, store.pages.get(id)!.logo?.type]).toEqual([1, 0, 'image/png']);
+    await server.close();
+  });
+
+  it('une base qui tombe après le dépôt ne laisse pas de fichier orphelin', async () => {
+    const { appeler, id, store, objets, server } = await page({});
+    vi.spyOn(store, 'rangerLogo').mockRejectedValueOnce(new Error('base coupée'));
+    expect((await appeler('PUT', `/${id}/logo`, { fichier: enDataUrl(PNG, 'image/png') })).statut).toBe(500);
+    expect(objets.size).toBe(0);
+    await server.close();
+  });
+
+  it('un ancien fichier qui ne s’efface pas ne fait pas échouer le geste', async () => {
+    const { magasin } = magasinFaux((op) => op === 'effacer');
+    const { appeler, id, server } = await page({ objets: magasin });
+    for (const octets of [PNG, SVG]) expect((await appeler('PUT', `/${id}/logo`, { fichier: enDataUrl(octets, 'image/png') })).statut).toBe(200);
+    expect((await appeler('DELETE', `/${id}/logo`)).statut).toBe(200);
     await server.close();
   });
 });

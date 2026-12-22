@@ -38,8 +38,20 @@ export function urlRecuperable(raw: string): boolean {
   return true;
 }
 
+/** Ce que chaque lecture distante règle. Les essais injectent le réseau et la résolution des noms. */
+export interface OptionsDistantes {
+  timeoutMs?: number;
+  /** Défaut : le `fetch` vérifié à la connexion (DNS rebinding), `connexion-publique.ts`. */
+  fetchImpl?: typeof fetch;
+  /** Injectée pour tester sans DNS. Défaut : la vraie résolution. */
+  verifierResolution?: (url: string) => Promise<VerdictResolution>;
+  accept?: string;
+  signal?: AbortSignal;
+}
+
 /**
- * Récupération d'une page distante, bornée en taille et en délai (un admin attend devant l'écran).
+ * Ouvre une adresse publique et rend la réponse au bout des redirections, corps pas encore lu, avec l'adresse qui l'a rendue.
+ * L'appelant a vérifié le texte de la première adresse (`urlRecuperable`), et borne lui-même ce qu'il lit.
  *
  * Les redirections sont suivies à la main et chaque saut est revalidé : en `redirect: 'follow'`, une page
  * publique pourrait renvoyer un 302 vers `169.254.169.254` et contourner le contrôle de l'URL saisie.
@@ -48,50 +60,51 @@ export function urlRecuperable(raw: string): boolean {
  * des deux, la sienne ou celle-là. Une page peut sinon prendre une cinquantaine de secondes (10 s par saut, quatre
  * sauts, plus la résolution), bien après l'erreur que le proxy a déjà rendue au client.
  */
+export async function ouvrirDistant(url: string, {
+  timeoutMs = 10_000, fetchImpl = fetchPublic, verifierResolution = resolutionPublique, accept = '*/*', signal,
+}: OptionsDistantes = {}): Promise<{ res: Response; adresse: string }> {
+  let courante = url;
+  for (let saut = 0; saut <= 3; saut += 1) {
+    // Avant la résolution, qui ne se laisse pas interrompre (3 s au plus) : rien ne se lance après l'échéance.
+    signal?.throwIfAborted();
+    // `urlRecuperable` ne lit que le texte de l'hôte : un nom public peut résoudre vers le réseau Docker ou les
+    // métadonnées. La résolution est vérifiée à chaque saut, c'est la redirection qui porte le contournement.
+    const resolution = await verifierResolution(courante);
+    if (!resolution.ok) throw new Error(`hôte non autorisé (${resolution.raison ?? 'adresse interne'})`);
+    const res = await fetchImpl(courante, {
+      redirect: 'manual',
+      signal: signal === undefined ? AbortSignal.timeout(timeoutMs) : AbortSignal.any([AbortSignal.timeout(timeoutMs), signal]),
+      headers: { accept },
+    }).catch((err: unknown) => {
+      // Refus à la connexion (le nom a résolu vers l'intérieur entre la vérification et l'appel) : même message que
+      // la vérification préalable, pas un « fetch failed » qui ferait chercher une panne.
+      if (estRefusAdresseInterne(err)) throw new Error('hôte non autorisé (adresse interne)');
+      throw err;
+    });
+    if (res.status < 300 || res.status >= 400) return { res, adresse: courante };
+    const destination = res.headers.get('location');
+    if (destination === null) throw new Error('redirection sans destination');
+    const absolue = new URL(destination, courante).toString();
+    if (!urlRecuperable(absolue)) throw new Error('redirection vers un hôte non autorisé');
+    courante = absolue;
+  }
+  throw new Error('trop de redirections');
+}
+
+/** Récupération d'une page distante, bornée en taille et en délai (un admin attend devant l'écran), par `ouvrirDistant`. */
 export function fetchUrlBorne(
-  timeoutMs = 10_000,
-  /** Défaut : le `fetch` vérifié à la connexion (DNS rebinding), `connexion-publique.ts`. */
-  fetchImpl: typeof fetch = fetchPublic,
-  /** Injectée pour tester sans DNS. Défaut : la vraie résolution. */
-  verifierResolution: (url: string) => Promise<VerdictResolution> = resolutionPublique,
+  timeoutMs?: number, fetchImpl?: typeof fetch, verifierResolution?: OptionsDistantes['verifierResolution'],
 ): (url: string, signal?: AbortSignal) => Promise<PageDistante> {
   return async (url: string, signal?: AbortSignal) => {
-    let courante = url;
-    for (let saut = 0; saut <= 3; saut += 1) {
-      // Avant la résolution, qui ne se laisse pas interrompre (3 s au plus) : rien ne se lance après l'échéance.
-      signal?.throwIfAborted();
-      // `urlRecuperable` ne lit que le texte de l'hôte : un nom public peut résoudre vers le réseau Docker ou les
-      // métadonnées. La résolution est vérifiée à chaque saut, c'est la redirection qui porte le contournement.
-      const resolution = await verifierResolution(courante);
-      if (!resolution.ok) throw new Error(`hôte non autorisé (${resolution.raison ?? 'adresse interne'})`);
-      const res = await fetchImpl(courante, {
-        redirect: 'manual',
-        signal: signal === undefined ? AbortSignal.timeout(timeoutMs) : AbortSignal.any([AbortSignal.timeout(timeoutMs), signal]),
-        headers: { accept: 'text/html,application/json,text/csv;q=0.9,*/*;q=0.8' },
-      }).catch((err: unknown) => {
-        // Refus à la connexion (le nom a résolu vers l'intérieur entre la vérification et l'appel) : même message que
-        // la vérification préalable, pas un « fetch failed » qui ferait chercher une panne.
-        if (estRefusAdresseInterne(err)) throw new Error('hôte non autorisé (adresse interne)');
-        throw err;
-      });
-      if (res.status >= 300 && res.status < 400) {
-        const destination = res.headers.get('location');
-        if (destination === null) throw new Error('redirection sans destination');
-        const absolue = new URL(destination, courante).toString();
-        if (!urlRecuperable(absolue)) throw new Error('redirection vers un hôte non autorisé');
-        courante = absolue;
-        continue;
-      }
-      const annonce = Number(res.headers.get('content-length') ?? '0');
-      if (annonce > MAX_PAGE_OCTETS) throw new Error('page trop lourde');
-      // Lecture bornée en flux, coupée à l'octet qui dépasse : le `content-length` ci-dessus évite d'ouvrir le flux
-      // quand le serveur annonce la couleur, mais un serveur peut mentir.
-      const corps = await lireCorpsBorne(res, MAX_PAGE_OCTETS);
-      if (corps.trop_gros) throw new Error('page trop lourde');
-      // Une page dont le flux a lâché n'est pas une page vide : l'importer ferait entrer un document tronqué.
-      if (corps.casse) throw new Error('la lecture de la page a été interrompue');
-      return { status: res.status, contentType: res.headers.get('content-type') ?? '', body: corps.texte };
-    }
-    throw new Error('trop de redirections');
+    const { res } = await ouvrirDistant(url, { timeoutMs, fetchImpl, verifierResolution, signal, accept: 'text/html,application/json,text/csv;q=0.9,*/*;q=0.8' });
+    const annonce = Number(res.headers.get('content-length') ?? '0');
+    if (annonce > MAX_PAGE_OCTETS) throw new Error('page trop lourde');
+    // Lecture bornée en flux, coupée à l'octet qui dépasse : le `content-length` ci-dessus évite d'ouvrir le flux
+    // quand le serveur annonce la couleur, mais un serveur peut mentir.
+    const corps = await lireCorpsBorne(res, MAX_PAGE_OCTETS);
+    if (corps.trop_gros) throw new Error('page trop lourde');
+    // Une page dont le flux a lâché n'est pas une page vide : l'importer ferait entrer un document tronqué.
+    if (corps.casse) throw new Error('la lecture de la page a été interrompue');
+    return { status: res.status, contentType: res.headers.get('content-type') ?? '', body: corps.texte };
   };
 }

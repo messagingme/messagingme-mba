@@ -16,6 +16,9 @@ const CLE_JETON = `proposition:${nom}`, CLE_CODE = 'proposition-code-equipe';
 interface Page {
   entreprise: string; version: number; reglages: ReglagesPage; hypotheses: Touche;
   devis: { numero: string; montantMicroEur: number; ecritLe: string; aJour: boolean } | null;
+  /** Change avec le logo. Absent, comme `documents`, d'une API d'avant. */
+  logo?: string | null;
+  documents?: Array<{ id: string; titre: string; groupe: string }>;
 }
 
 /**
@@ -423,9 +426,82 @@ async function telecharger() {
   const { statut, corps } = await avecJeton('/devis.pdf', {}, (r) => r.blob());
   boutonPdf.disabled = false;
   if (statut !== 200) { dire(true, phrase(corps, 'Le PDF n’a pas pu être téléchargé. Réessayez dans un instant.')); return; }
-  Object.assign(document.createElement('a'), { href: URL.createObjectURL(corps as Blob), download: `Devis-${page!.devis!.numero}.pdf` }).click();
+  enregistrer(corps as Blob, `Devis-${page!.devis!.numero}.pdf`);
 }
 boutonPdf.onclick = () => void telecharger();
+
+function enregistrer(fichier: Blob, sous: string) {
+  const href = URL.createObjectURL(fichier);
+  Object.assign(document.createElement('a'), { href, download: sous }).click();
+  // Libérée après coup : tout de suite, certains navigateurs annulent le téléchargement qu'ils venaient de commencer.
+  setTimeout(() => URL.revokeObjectURL(href), 30_000);
+}
+
+/* ------------------------------------------------------------------ le logo du client, et les documents RSSI */
+
+const logo = $('logo') as HTMLImageElement;
+/** Celui qui est montré, ou qui se charge. */
+let marqueDuLogo: string | null = null;
+
+/** Un logo large porte le nom, et le remplace ; un carré n'est qu'un symbole, et le nom reste à côté. */
+async function dessinerLogo(marque: string | null) {
+  if (marque === marqueDuLogo) return;
+  marqueDuLogo = marque;
+  const { statut, corps } = marque === null ? { statut: 0, corps: null } : await avecJeton('/logo', {}, (r) => r.blob());
+  if (marque !== marqueDuLogo) return;
+  if (statut !== 200) {
+    montrerLogo(false);
+    // Une panne se retente à la prochaine lecture de la page.
+    marqueDuLogo = null;
+    return;
+  }
+  const adresse = URL.createObjectURL(corps as Blob);
+  logo.onload = logo.onerror = (e) => {
+    URL.revokeObjectURL(adresse);
+    montrerLogo((e as Event).type === 'load');
+  };
+  Object.assign(logo, { src: adresse });
+}
+
+function montrerLogo(lisible: boolean) {
+  logo.hidden = !lisible;
+  $('client').hidden = lisible && logo.naturalWidth > 1.6 * logo.naturalHeight;
+  logo.alt = $('client').hidden ? page!.entreprise : '';
+}
+
+const fenetre = $('rssi') as HTMLDialogElement;
+let documentsMontres = '';
+
+function dessinerDocuments(documents: NonNullable<Page['documents']>) {
+  // Chaque minute, la page se relit : une liste inchangée ne se redessine pas sous la main de qui la parcourt.
+  const recus = JSON.stringify(documents);
+  if (recus === documentsMontres) return;
+  documentsMontres = recus;
+  $('rssi-ouvrir').hidden = documents.length === 0;
+  if (documents.length === 0) fenetre.close();
+  mettre('rssi-nombre', `${accorder(documents.length, 'document')} de conformité en PDF`);
+  const themes = [...new Set(documents.map((d) => d.groupe))];
+  mettre('rssi-liste', ...themes.flatMap((theme) => [
+    ...(theme ? [el('h3', '', theme)] : []),
+    ...documents.filter((d) => d.groupe === theme).map(({ id, titre }) => {
+      const bouton = el('button', 'document', titre, el('small', '', 'PDF'));
+      bouton.type = 'button';
+      bouton.onclick = async () => {
+        bouton.disabled = true;
+        mettre('rssi-msg');
+        const { statut, corps } = await avecJeton(`/documents/${id}`, {}, (r) => r.blob());
+        bouton.disabled = false;
+        if (statut === 200) enregistrer(corps as Blob, `${titre}.pdf`);
+        else mettre('rssi-msg', phrase(corps, 'Ce document n’a pas pu être téléchargé. Réessayez dans un instant.'));
+      };
+      return bouton;
+    }),
+  ]));
+}
+$('rssi-ouvrir').onclick = () => { mettre('rssi-msg'); fenetre.showModal(); };
+$('rssi-fermer').onclick = () => fenetre.close();
+// Un clic à côté la ferme : la fenêtre n'a pas de marge à elle, donc ce qui la vise elle-même vise son fond.
+fenetre.onclick = (e) => { if (e.target === fenetre) fenetre.close(); };
 
 /* ------------------------------------------------------------------ la porte */
 
@@ -468,6 +544,8 @@ function recevoir(recue: Page, depart = ++departs) {
   suivis = leurs;
   page = recue;
   if (change) dessiner(recue); else dessinerDevis();
+  void dessinerLogo(recue.logo ?? null);
+  dessinerDocuments(recue.documents ?? []);
   if (!$('proposition').hidden) return;
   $('attente').hidden = $('porte').hidden = true;
   $('proposition').hidden = false;
@@ -485,6 +563,8 @@ function proposerDeReprendre() {
 function montrerPorte(message: string) {
   if ($('refus').textContent !== message) mettre('refus', message);
   if (!$('porte').hidden) return;
+  // Restée ouverte, elle garderait la main sur toute la page, et rien ne se taperait dans la porte.
+  fenetre.close();
   $('attente').hidden = $('proposition').hidden = true;
   $('porte').hidden = false;
   champMotDePasse.value = '';

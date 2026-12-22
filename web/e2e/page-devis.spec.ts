@@ -24,7 +24,11 @@ async function visiter(page: Page, reglages: ReglagesPage = REGLAGES) {
     page: {
       nom: 'exemple', entreprise: ENTREPRISE, version: 1, reglages: structuredClone(reglages), hypotheses: {} as Record<string, unknown>,
       devis: null as typeof DEVIS | null,
+      logo: null as string | null, documents: [] as Array<{ id: string; titre: string; groupe: string }>,
     },
+    /** Ce que rendent les routes du logo et des documents. */
+    logo: { statut: 200, contentType: 'image/svg+xml', body: '' },
+    pdf: { statut: 200, body: '%PDF-1.7 politique' },
     demandes: [] as Array<{ codeEquipe: string; hypotheses: Record<string, unknown> }>,
     /** Ce que la prochaine demande de devis reçoit à la place d'un devis. */
     refus: null as { statut: number; error: string } | null,
@@ -41,6 +45,10 @@ async function visiter(page: Page, reglages: ReglagesPage = REGLAGES) {
     if (pathname.startsWith('/propositions/exemple')) {
       if (!api.jetons.includes(requete.headers().authorization?.replace('Bearer ', '') ?? '')) return json({ error: 'refus' }, 401);
       if (pathname.endsWith('/devis.pdf')) return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.7 inventé' });
+      if (pathname.endsWith('/logo')) return api.logo.statut === 200 ? route.fulfill(api.logo) : json({ error: 'panne' }, api.logo.statut);
+      if (pathname.includes('/documents/')) {
+        return api.pdf.statut === 200 ? route.fulfill({ contentType: 'application/pdf', body: api.pdf.body }) : json({ error: 'Ce document n’est plus disponible.' }, api.pdf.statut);
+      }
       if (pathname.endsWith('/devis')) {
         const demande = requete.postDataJSON() as (typeof api.demandes)[number];
         api.demandes.push(demande);
@@ -325,6 +333,108 @@ test.describe('le devis', () => {
   });
 });
 
+test.describe('le logo et les documents RSSI', () => {
+  const dessin = (largeur: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${largeur}" height="50"><rect width="${largeur}" height="50"/></svg>`;
+  const DOCUMENTS = [
+    { id: 'd1', titre: 'Politique de sécurité', groupe: 'Politiques' },
+    { id: 'd2', titre: 'Plan de reprise', groupe: 'Plans et procédures' },
+    { id: 'd3', titre: 'Contrôle d’accès', groupe: 'Politiques' },
+  ];
+  const ouvrirDocuments = (page: Page) => page.getByRole('button', { name: /Documents pour votre RSSI/ }).click();
+
+  test('un logo large remplace le nom ; un logo carré le laisse à côté ; retiré, le nom revient', async ({ page }) => {
+    const api = await visiter(page);
+    const logo = page.locator('#logo'), nom = page.locator('#client');
+    Object.assign(api.page, { logo: 'a' });
+    api.logo.body = dessin(200);
+    await entrer(page);
+    await expect(logo).toBeVisible();
+    await expect(logo).toHaveAttribute('alt', ENTREPRISE);
+    await expect(nom).toBeHidden();
+
+    Object.assign(api.page, { logo: 'b' });
+    api.logo.body = dessin(50);
+    await relire(page);
+    await expect(nom).toBeVisible();
+    await expect(logo).toBeVisible();
+    // Le nom est écrit à côté : un lecteur d'écran ne le dit pas deux fois.
+    await expect(logo).toHaveAttribute('alt', '');
+
+    Object.assign(api.page, { logo: null });
+    await relire(page);
+    await expect(logo).toBeHidden();
+    await expect(nom).toBeVisible();
+  });
+
+  test('🔴 un logo illisible, ou un stockage en panne, laisse le nom ; le logo vient à la lecture suivante', async ({ page }) => {
+    const api = await visiter(page);
+    Object.assign(api.page, { logo: 'a' });
+    api.logo.body = 'pas une image';
+    await entrer(page);
+    await expect(total(page)).toHaveText(TOTAL);
+    await expect(page.locator('#client')).toBeVisible();
+    await expect(page.locator('#logo')).toBeHidden();
+    Object.assign(api.page, { logo: 'b' });
+    api.logo.statut = 502;
+    await relire(page);
+    Object.assign(api.logo, { statut: 200, body: dessin(200) });
+    await relire(page);
+    await expect(page.locator('#logo')).toBeVisible();
+  });
+
+  test('les documents se lisent par thème, dans leur ordre, et se téléchargent à leur titre', async ({ page }) => {
+    const api = await visiter(page);
+    api.page.documents = DOCUMENTS;
+    await entrer(page);
+    await expect(page.locator('#rssi-ouvrir')).toContainText('3 documents de conformité en PDF');
+    await ouvrirDocuments(page);
+    const fenetre = page.getByRole('dialog', { name: 'Sécurité et conformité' });
+    await expect(fenetre.locator('h3, .document')).toHaveText([
+      'Politiques', /Politique de sécurité/, /Contrôle d’accès/, 'Plans et procédures', /Plan de reprise/,
+    ]);
+    const [recu] = await Promise.all([page.waitForEvent('download'), fenetre.getByRole('button', { name: /Contrôle d’accès/ }).click()]);
+    expect(recu.suggestedFilename()).toBe('Contrôle d’accès.pdf');
+
+    api.pdf.statut = 404;
+    await fenetre.getByRole('button', { name: /Plan de reprise/ }).click();
+    await expect(fenetre.getByRole('status')).toHaveText('Ce document n’est plus disponible.');
+    // La relecture d'une page inchangée ne redessine pas la liste sous la main de qui la parcourt.
+    await fenetre.getByRole('button', { name: /Plan de reprise/ }).focus();
+    await relire(page);
+    await expect(fenetre.getByRole('button', { name: /Plan de reprise/ })).toBeFocused();
+    await fenetre.getByRole('button', { name: 'Fermer' }).click();
+    await expect(fenetre).toBeHidden();
+  });
+
+  test('sans document, ou case décochée, le bouton n’est pas là ; décochée pendant la lecture, la fenêtre se ferme', async ({ page }) => {
+    const api = await visiter(page);
+    await entrer(page);
+    await expect(total(page)).toHaveText(TOTAL);
+    await expect(page.locator('#rssi-ouvrir')).toBeHidden();
+    api.page.documents = DOCUMENTS.slice(0, 1);
+    await relire(page);
+    await expect(page.locator('#rssi-ouvrir')).toContainText('1 document de conformité en PDF');
+    await ouvrirDocuments(page);
+    api.page.documents = [];
+    await relire(page);
+    await expect(page.locator('#rssi')).toBeHidden();
+    await expect(page.locator('#rssi-ouvrir')).toBeHidden();
+  });
+
+  test('🔴 un accès expiré devant les documents rouvre une porte où l’on peut taper', async ({ page }) => {
+    const api = await visiter(page);
+    api.page.documents = DOCUMENTS;
+    await entrer(page);
+    await ouvrirDocuments(page);
+    api.jetons = ['jeton-2'];
+    await page.locator('#rssi .document').first().click();
+    await expect(page.locator('#refus')).toContainText('Votre accès a expiré');
+    await entrer(page);
+    await expect(total(page)).toHaveText(TOTAL);
+    await expect(page.locator('#rssi')).toBeHidden();
+  });
+});
+
 test('un service coupé au rechargement garde l’accès : la page s’ouvre d’elle-même quand il revient', async ({ page }) => {
   await visiter(page);
   await entrer(page);
@@ -423,8 +533,16 @@ for (const [largeur, ancien] of [[320, false], [375, false], [375, true], [620, 
     await page.setViewportSize({ width: largeur, height: 900 });
     const api = await visiter(page, reglages);
     api.page.devis = { ...DEVIS };
+    Object.assign(api.page, { logo: 'large', documents: [{ id: 'd1', titre: 'Plan de maintien en condition opérationnelle et de sécurité (MCO / MCS)', groupe: 'Plans et procédures' }] });
+    api.logo.body = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="100"><rect width="1200" height="100"/></svg>';
     await pasDeDebordement(page);
     await entrer(page);
+    await expect(page.locator('#logo')).toBeVisible();
+    await page.getByRole('button', { name: /Documents pour votre RSSI/ }).click();
+    const boite = (await page.locator('#rssi').boundingBox())!;
+    expect(boite.x >= 0 && boite.x + boite.width <= largeur).toBe(true);
+    expect(await page.locator('#rssi').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    await page.keyboard.press('Escape');
     if (ancien) {
       await page.evaluate(() => {
         for (const feuille of document.styleSheets) {

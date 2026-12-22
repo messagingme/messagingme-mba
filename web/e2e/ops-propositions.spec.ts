@@ -4,7 +4,7 @@ import { calculer } from '../lib/partage/proposition';
 import { repondre, repondreSurPlace } from './aide/confirmation';
 import { pasDeDebordement } from './aide/largeur';
 import { REGLAGES, TOTAL } from './aide/proposition';
-import type { DevisDePage, EtatProposition, PageProposition, SuiteDevis } from '../lib/api/propositions';
+import type { DevisDePage, DocumentRssi, EtatProposition, PageProposition, SuiteDevis } from '../lib/api/propositions';
 
 /**
  * L'ONGLET « PAGES DEVIS » DE `/ops` : créer une page, la régler, la mettre en ligne, donner son mot de passe, l'archiver.
@@ -17,13 +17,19 @@ const ID = '4169c753-311a-43bb-a334-d8a2cb7caf6f';
 const page0 = (sur: Partial<PageProposition> = {}): PageProposition => ({
   id: ID, nom: 'exemple', entreprise: 'Exemple SA', siren: '732829320', site: null, statut: 'brouillon', version: 1,
   creePar: SESSION_OPS.email, creeLe: '2031-01-10T09:00:00.000Z', modifiePar: 'collegue@e2e.test', modifieLe: '2031-01-12T09:00:00.000Z',
-  devis: null, devisAJour: true, anciensDevis: [], regleeParLeClient: false, reglages: structuredClone(REGLAGES), aUnMotDePasse: false, ...sur,
+  devis: null, devisAJour: true, anciensDevis: [], regleeParLeClient: false, reglages: structuredClone(REGLAGES), aUnMotDePasse: false, logo: null, ...sur,
+});
+const document0 = (sur: Partial<DocumentRssi> = {}): DocumentRssi => ({
+  id: '0b6c9a1e-2f3d-4c5b-8a7e-6d5c4b3a2f10', titre: 'Politique de sécurité', groupe: 'Politiques', octets: 245_760, ajoutePar: 'collegue@e2e.test',
+  ajouteLe: '2031-01-11T09:00:00.000Z', ...sur,
 });
 const DEVIS: DevisDePage = { numero: 'D-2031-001', statut: 'en_attente', montantMicroEur: 5_260_000_000, ecritLe: '2031-01-12T09:00:00.000Z' };
 
 /** Une API de papier, avec sa mémoire : les pages, et ce que l'écran lui a envoyé. */
-async function ouvrir(page: Page, depart: PageProposition[]) {
+async function ouvrir(page: Page, depart: PageProposition[], documents: DocumentRssi[] = []) {
   const pages = [...depart];
+  /** Ce que la recherche d'un logo trouve : sa marque, ou `null`. */
+  const fichiers = { trouve: 'logo-trouve' as string | null };
   /** Ce que Pennylane répondra : `ok`, le devis suit la page ; sinon il prend du retard. */
   const comptabilite = { suite: 'ok' as SuiteDevis };
   const suivre = (p: PageProposition) => {
@@ -40,6 +46,23 @@ async function ouvrir(page: Page, depart: PageProposition[]) {
     const chemin = new URL(req.url()).pathname.replace(/^.*\/api\/backend/, '');
     const json = (corps: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corps) });
     if (!chemin.startsWith('/ops/propositions')) return json({});
+    if (chemin.startsWith('/ops/propositions/documents')) {
+      const [, id, pdf] = /documents(?:\/([^/]+)(\/pdf)?)?$/.exec(chemin)!;
+      const envoi = req.method() === 'GET' ? null : req.postDataJSON() as Partial<DocumentRssi> & { fichier?: string } | null;
+      if (req.method() !== 'GET') envois.push({ geste: `${req.method()} document`, corps: envoi });
+      if (pdf) return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.7 politique' });
+      if (req.method() === 'GET') return json({ documents });
+      if (req.method() === 'POST') {
+        const { fichier: _, ...champs } = envoi!;
+        documents.push(document0({ ...champs, id: `document-${documents.length + 1}` }));
+        return json({ document: documents.at(-1) }, 201);
+      }
+      const rang = documents.findIndex((d) => d.id === id);
+      if (req.method() === 'DELETE') { documents.splice(rang, 1); return json({ ok: true }); }
+      const { fichier, ...champs } = envoi!;
+      documents[rang] = { ...documents[rang]!, ...champs, ...(fichier ? { octets: 1_258_291 } : {}) };
+      return json({ document: documents[rang] });
+    }
     const [, id, suite] = /^\/ops\/propositions(?:\/([^/]+)(?:\/(.+))?)?$/.exec(chemin)!;
     const methode = req.method();
     if (methode !== 'GET') envois.push({ geste: `${methode} ${suite ?? (id ? 'page' : 'liste')}`, corps: req.postDataJSON() as Record<string, unknown> | null });
@@ -55,6 +78,12 @@ async function ouvrir(page: Page, depart: PageProposition[]) {
     if (methode === 'GET' && !suite) return json({ page: p });
     if (suite === 'mot-de-passe') return json({ motDePasse: methode === 'GET' ? 'Exemple-1234-5678' : 'Exemple-8765-4321' });
     if (suite === 'devis') return json(suivre(p));
+    if (suite === 'logo') {
+      if (methode === 'GET') return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20"><rect width="80" height="20"/></svg>' });
+      if (methode === 'POST' && fichiers.trouve === null) return json({ error: 'aucun logo trouvé sur ce site : déposez-en un', code: 'aucun_logo' }, 422);
+      p.logo = methode === 'DELETE' ? null : methode === 'PUT' ? 'logo-depose' : fichiers.trouve;
+      return json({ page: p });
+    }
     if (suite === 'archive') { Object.assign(p, { statut: 'archivee', version: p.version + 1 }); return json({ page: p }); }
     const corps = req.postDataJSON() as Partial<PageProposition> & { version: number };
     if (corps.version !== p.version) {
@@ -68,7 +97,7 @@ async function ouvrir(page: Page, depart: PageProposition[]) {
     return json(suivre(p));
   });
   await page.goto('/ops?tab=devis');
-  return { pages, envois, comptabilite };
+  return { pages, envois, comptabilite, fichiers };
 }
 const envoye = (envois: Array<{ geste: string; corps: Record<string, unknown> | null }>, geste: string) => envois.filter((e) => e.geste === geste);
 
@@ -458,6 +487,149 @@ test('une page archivée n’appelle pas à réessayer : son devis suivra à sa 
   await expect(page.getByTestId('proposition-devis-reessayer')).toHaveCount(0);
 });
 
+const PNG = { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') };
+const pdf = (name: string, octets = 20) => ({ name, mimeType: 'application/pdf', buffer: Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(octets)]) });
+
+test('le logo se cherche dès qu’on quitte le site, se remplace et se retire, sans rien enregistrer d’autre', async ({ page }) => {
+  const { envois, pages } = await ouvrir(page, [page0()]);
+  await page.getByTestId('propositions-ouvrir').click();
+  const bloc = page.getByTestId('proposition-logo');
+  await expect(bloc).toContainText('Pas encore de logo');
+  await expect(bloc.getByTestId('proposition-logo-chercher')).toBeDisabled();
+  await page.getByTestId('proposition-licence').fill('400');
+  await page.getByTestId('proposition-site').fill('www.exemple.fr');
+  await page.getByTestId('proposition-siren').focus();
+  await expect(bloc.locator('img')).toBeVisible();
+  expect(envoye(envois, 'POST logo').map((e) => e.corps)).toEqual([{ site: 'www.exemple.fr' }]);
+  // Le reste de la saisie attend toujours « Enregistrer », et l'enregistrer ne perd pas le logo.
+  await expect(page.getByTestId('proposition-licence')).toHaveValue('400');
+  await page.getByTestId('proposition-enregistrer').click();
+  await expect(page.getByTestId('proposition-enregistrer')).toHaveText('Enregistrée');
+  await expect(bloc.locator('img')).toBeVisible();
+
+  await bloc.getByTestId('proposition-logo-fichier').setInputFiles(PNG);
+  await expect.poll(() => envoye(envois, 'PUT logo').length).toBe(1);
+  expect(envoye(envois, 'PUT logo')[0]!.corps).toEqual({ fichier: `data:image/png;base64,${PNG.buffer.toString('base64')}` });
+  // Une page qui a son logo ne le perd pas parce qu'on repasse par le site.
+  await page.getByTestId('proposition-site').fill('www.exemple.com');
+  await page.getByTestId('proposition-siren').focus();
+  await bloc.getByTestId('proposition-logo-fichier').setInputFiles({ ...PNG, buffer: Buffer.alloc(300_001) });
+  await expect(bloc).toContainText('300 Ko');
+  expect(envoye(envois, 'POST logo')).toHaveLength(1);
+  expect(envoye(envois, 'PUT logo')).toHaveLength(1);
+
+  await bloc.getByTestId('proposition-logo-retirer').click();
+  await repondreSurPlace(page, true);
+  await expect(bloc).toContainText('Pas encore de logo');
+  expect(pages[0]!.logo).toBeNull();
+});
+
+test('un logo introuvable se dit, sans insister à chaque passage ; le bouton, lui, recommence', async ({ page }) => {
+  const { envois, fichiers } = await ouvrir(page, [page0({ site: 'https://www.exemple.fr/' })]);
+  fichiers.trouve = null;
+  await page.getByTestId('propositions-ouvrir').click();
+  const bloc = page.getByTestId('proposition-logo');
+  // Regarder le champ ne lance rien : seulement un site qu'on vient de changer.
+  await page.getByTestId('proposition-site').focus();
+  await page.getByTestId('proposition-siren').focus();
+  await page.getByTestId('proposition-site').fill('www.exemple.com');
+  await page.getByTestId('proposition-siren').focus();
+  await expect(bloc).toContainText('déposez-en un');
+  await page.getByTestId('proposition-site').focus();
+  await page.getByTestId('proposition-siren').focus();
+  expect(envoye(envois, 'POST logo')).toHaveLength(1);
+  fichiers.trouve = 'logo-trouve';
+  await bloc.getByTestId('proposition-logo-chercher').click();
+  await expect(bloc.locator('img')).toBeVisible();
+  await expect(bloc).not.toContainText('déposez-en un');
+});
+
+test('les documents RSSI s’ajoutent à plusieurs, dans l’ordre, à leur thème et au titre de leur fichier', async ({ page }) => {
+  const { envois } = await ouvrir(page, [page0()], [document0()]);
+  const section = page.getByTestId('documents-rssi');
+  await expect(section.getByTestId('document-rssi')).toHaveCount(1);
+  await expect(section.getByTestId('document-rssi')).toContainText('240 Ko');
+  await section.getByTestId('documents-rssi-theme').fill('Plans');
+  await section.getByTestId('documents-rssi-fichiers').setInputFiles([pdf('Plan_de_reprise.pdf'), pdf('Énorme.pdf', 10 * 1024 * 1024), pdf('Plan de continuité.PDF')]);
+  await expect(section.getByTestId('document-rssi')).toHaveCount(3);
+  expect(envoye(envois, 'POST document').map((e) => [e.corps!.titre, e.corps!.groupe])).toEqual([['Plan de reprise', 'Plans'], ['Plan de continuité', 'Plans']]);
+  expect(envoye(envois, 'POST document')[0]!.corps!.fichier).toMatch(/^data:application\/pdf;base64,JVBERi0xLjcK/);
+  await expect(section).toContainText('Énorme.pdf');
+  await expect(section).toContainText('10 Mo');
+});
+
+test('un document RSSI se renomme et change de thème sur place, se remplace, se télécharge et se retire', async ({ page }) => {
+  const { envois } = await ouvrir(page, [page0()], [document0(), document0({ id: 'autre', titre: 'Annexe', groupe: '' })]);
+  const premier = page.getByTestId('document-rssi').first();
+  const titre = premier.getByTestId('document-rssi-titre'), theme = premier.getByTestId('document-rssi-theme');
+  await titre.fill('PSSI');
+  await theme.fill('Contrat');
+  await titre.focus();
+  await expect.poll(() => envoye(envois, 'PUT document').map((e) => e.corps)).toEqual([{ titre: 'PSSI' }, { groupe: 'Contrat' }]);
+  // Rien de changé, rien ne part ; un titre vidé par erreur revient.
+  await theme.focus();
+  await titre.fill('  ');
+  await theme.focus();
+  await expect(titre).toHaveValue('PSSI');
+  expect(envoye(envois, 'PUT document')).toHaveLength(2);
+
+  await premier.getByTestId('document-rssi-fichier').setInputFiles(pdf('PSSI_v2.pdf'));
+  await expect(premier).toContainText('1,2 Mo');
+  // Son titre et sa place ne changent pas : c'est le même document, dans une version plus récente.
+  await expect(titre).toHaveValue('PSSI');
+  expect(Object.keys(envoye(envois, 'PUT document').at(-1)!.corps!)).toEqual(['fichier']);
+
+  const [recu] = await Promise.all([page.waitForEvent('download'), premier.getByTestId('document-rssi-telecharger').click()]);
+  expect(recu.suggestedFilename()).toBe('PSSI.pdf');
+  await premier.getByTestId('document-rssi-retirer').click();
+  await repondreSurPlace(page, true);
+  await expect(page.getByTestId('document-rssi')).toHaveCount(1);
+  await expect(page.getByTestId('document-rssi-titre')).toHaveValue('Annexe');
+});
+
+test('🔴 une modification refusée reste à l’écran avec sa raison, et repart à la sortie suivante', async ({ page }) => {
+  const { envois } = await ouvrir(page, [page0()], [document0()]);
+  const titre = page.getByTestId('document-rssi-titre');
+  await page.route('**/ops/propositions/documents/*', (route) => route.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"le stockage ne répond pas"}' }));
+  await titre.fill('PSSI');
+  await titre.blur();
+  await expect(page.getByTestId('documents-rssi')).toContainText('le stockage ne répond pas');
+  await expect(titre).toHaveValue('PSSI');
+  await page.unroute('**/ops/propositions/documents/*');
+  await titre.focus();
+  await titre.blur();
+  await expect.poll(() => envoye(envois, 'PUT document').map((e) => e.corps)).toEqual([{ titre: 'PSSI' }]);
+  await expect(page.getByTestId('documents-rssi')).not.toContainText('le stockage ne répond pas');
+});
+
+test('la case d’une page retire les documents RSSI à son client', async ({ page }) => {
+  const { envois } = await ouvrir(page, [page0()]);
+  await page.getByTestId('propositions-ouvrir').click();
+  await expect(page.getByTestId('proposition-documents-rssi')).toBeChecked();
+  await page.getByTestId('proposition-documents-rssi').uncheck();
+  await page.getByTestId('proposition-enregistrer').click();
+  await expect(page.getByTestId('proposition-enregistrer')).toHaveText('Enregistrée');
+  expect((envoye(envois, 'PUT page')[0]!.corps as unknown as PageProposition).reglages.documentsRssi).toBe(false);
+});
+
+test('🔴 une API d’avant le logo et les documents : rien ne s’en montre, et la page s’enregistre', async ({ page }) => {
+  const ancienne = page0();
+  delete ancienne.logo;
+  const { envois } = await ouvrir(page, [ancienne]);
+  await page.route('**/ops/propositions/documents', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"cette page n’existe pas"}' }));
+  await page.goto('/ops?tab=devis');
+  await expect(page.getByTestId('propositions-ligne-exemple')).toBeVisible();
+  await expect(page.getByTestId('documents-rssi')).toHaveCount(0);
+  await page.getByTestId('propositions-ouvrir').click();
+  await page.getByTestId('proposition-site').fill('www.exemple.fr');
+  await page.getByTestId('proposition-siren').focus();
+  await expect(page.getByTestId('proposition-logo')).toHaveCount(0);
+  await expect(page.getByTestId('proposition-documents-rssi')).toHaveCount(0);
+  await page.getByTestId('proposition-enregistrer').click();
+  await expect(page.getByTestId('proposition-enregistrer')).toHaveText('Enregistrée');
+  expect(envoye(envois, 'POST logo')).toEqual([]);
+});
+
 test('une API d’avant : l’onglet dit que les pages ne sont pas encore disponibles', async ({ page }) => {
   await page.addInitScript((s) => window.localStorage.setItem('mba.sessionOps', JSON.stringify(s)), SESSION_OPS);
   await page.route('**/api/backend/**', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"Not Found"}' }));
@@ -467,8 +639,8 @@ test('une API d’avant : l’onglet dit que les pages ne sont pas encore dispon
 
 test('au téléphone, le formulaire tient dans la largeur', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await ouvrir(page, [page0({ entreprise: 'Une entreprise au nom vraiment très long & Fils', statut: 'en_ligne', aUnMotDePasse: true, devis: DEVIS, devisAJour: false })]);
-  await expect(page.getByTestId('propositions')).toBeVisible();
+  await ouvrir(page, [page0({ entreprise: 'Une entreprise au nom vraiment très long & Fils', statut: 'en_ligne', aUnMotDePasse: true, devis: DEVIS, devisAJour: false, logo: 'a' })], [document0()]);
+  await expect(page.getByTestId('document-rssi')).toBeVisible();
   await pasDeDebordement(page);
   await page.getByTestId('propositions-ouvrir').click();
   await page.getByTestId('proposition-option-ajouter').click();

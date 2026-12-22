@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { Pool } from 'pg';
 import { decryptSecret, encryptSecret } from '../../src/crypto/secretbox';
+import { FichiersDesPages } from '../../src/propositions/fichiers';
 import { DevisDesPages } from '../../src/propositions/generation';
 import { Propositions } from '../../src/propositions/service';
 import { PgPropositionsStore, type ChampsProposition, type DevisRange } from '../../src/propositions/store.pg';
@@ -22,7 +23,10 @@ describe.skipIf(!url)('les pages de proposition', () => {
   const champs = (nom: string, sur: Partial<ChampsProposition> = {}): ChampsProposition => ({
     entreprise: 'Exemple & Fils <test>', nom: `${MARQUE}-${nom}`, siren: '732829320', site: null, reglages: reglagesInventes(), ...sur,
   });
-  const vider = () => pool.query(`delete from propositions where nom like $1`, [`${MARQUE}-%`]);
+  const vider = async () => {
+    await pool.query(`delete from propositions where nom like $1`, [`${MARQUE}-%`]);
+    await pool.query(`delete from proposition_documents where cle_objet like $1`, [`${MARQUE}/%`]);
+  };
   const creee = async (nom: string, sur: Partial<ChampsProposition> = {}) => {
     const p = await store.creer(champs(nom, sur), PAR);
     if (p === 'adresse_prise') throw new Error(`adresse prise : ${nom}`);
@@ -37,8 +41,8 @@ describe.skipIf(!url)('les pages de proposition', () => {
     const p = await creee('a');
     expect(p).toMatchObject({ ...champs('a'), statut: 'brouillon', version: 1, hypotheses: null, motDePasseChiffre: null, creePar: PAR, modifiePar: PAR });
     expect(await store.lire(p.id)).toEqual(p);
-    expect(p).toMatchObject({ devis: null, devisAJour: true, anciensDevis: [] });
-    const { reglages: _r, hypotheses: _h, motDePasseChiffre: _m, anciensDevis: _a, ...etat } = p;
+    expect(p).toMatchObject({ devis: null, devisAJour: true, anciensDevis: [], logo: null });
+    const { reglages: _r, hypotheses: _h, motDePasseChiffre: _m, anciensDevis: _a, logo: _l, ...etat } = p;
     expect((await store.lister()).find((x) => x.id === p.id)).toEqual(etat);
   });
 
@@ -114,6 +118,34 @@ describe.skipIf(!url)('les pages de proposition', () => {
     expect(await store.enregistrer(p.id, 1, champs('k', { entreprise: 'Autre' }), PAR)).toMatchObject({ devis: null, devisAJour: true });
   });
 
+  it('le logo se remplace sans monter la version, et chaque remplacement rend la clé qu’il a vraiment remplacée', async () => {
+    const p = await creee('l');
+    const logo = (n: number) => ({ cle: `${MARQUE}/logo-${n}`, type: 'image/png' });
+    expect(await store.rangerLogo(p.id, logo(1))).toEqual({ page: { ...p, logo: logo(1) }, ancienne: null });
+    const deux = await Promise.all([2, 3].map((n) => store.rangerLogo(p.id, logo(n))));
+    const restant = (await store.lire(p.id))!.logo!.cle;
+    // Le premier fichier, et celui des deux que l'autre a remplacé : jamais celui que la page montre.
+    expect(deux.map((r) => r!.ancienne).sort()).toEqual([logo(1).cle, logo(2).cle, logo(3).cle].filter((c) => c !== restant));
+    expect(await store.rangerLogo(p.id, null)).toMatchObject({ page: { logo: null, version: 1 }, ancienne: restant });
+    expect(await store.rangerLogo('00000000-0000-4000-8000-000000000000', logo(4))).toBeNull();
+  });
+
+  it('les documents RSSI gardent leur place quand on les renomme ou les remplace', async () => {
+    const ajouter = (n: number) => store.ajouterDocument({ titre: `Document ${n}`, groupe: 'Politiques', octets: 10 * n, cle: `${MARQUE}/doc-${n}` }, PAR);
+    const [a, b] = [await ajouter(1), await ajouter(2)];
+    expect(a).toMatchObject({ titre: 'Document 1', groupe: 'Politiques', octets: 10, cle: `${MARQUE}/doc-1`, ajoutePar: PAR });
+    const nous = async () => (await store.documents()).filter((d) => d.cle.startsWith(`${MARQUE}/`));
+    expect(await nous()).toEqual([a, b]);
+    expect(await store.modifierDocument(a.id, { titre: 'Politique' }, 'autre@exemple.fr')).toEqual({ document: { ...a, titre: 'Politique' }, ancienne: null });
+    expect(await store.modifierDocument(a.id, { groupe: '' }, PAR)).toMatchObject({ document: { titre: 'Politique', groupe: '' } });
+    const remplace = await store.modifierDocument(a.id, { cle: `${MARQUE}/doc-3`, octets: 30 }, 'autre@exemple.fr');
+    expect(remplace).toMatchObject({ document: { titre: 'Politique', octets: 30, ajoutePar: 'autre@exemple.fr' }, ancienne: `${MARQUE}/doc-1` });
+    expect((await nous()).map((d) => d.titre)).toEqual(['Politique', 'Document 2']);
+    expect(await store.retirerDocument(a.id)).toBe(`${MARQUE}/doc-3`);
+    expect([await store.retirerDocument(a.id), await store.modifierDocument(a.id, { titre: 'x' }, PAR)]).toEqual([null, null]);
+    expect(await nous()).toEqual([b]);
+  });
+
   it('🔴 la base refuse seule une page en ligne sans mot de passe, une adresse mal formée, un SIREN à trous', async () => {
     const p = await creee('h');
     const contrainte = (sql: string, valeurs: unknown[] = [p.id]) =>
@@ -129,8 +161,11 @@ describe.skipIf(!url)('les pages de proposition', () => {
     const pages = new Propositions({
       store, chiffrer: (c) => encryptSecret(c, cle), dechiffrer: (c) => decryptSecret(c, cle),
       devis: new DevisDesPages({ store, verrous: verrousEnMemoire(), comptabilite: null }),
+      fichiers: new FichiersDesPages({ store, objets: null }),
     });
     const { reglages, ...identite } = champs('i');
+    // Les documents sont communs à toutes les pages : la base de la CI n'en a aucun à nous.
+    reglages.documentsRssi = false;
     const cree = await pages.creer(identite, null, PAR);
     if (cree.issue !== 'ok') throw new Error(cree.issue);
     const rempli = await pages.enregistrer(cree.page.id, 1, { ...identite, reglages }, PAR);
@@ -138,7 +173,7 @@ describe.skipIf(!url)('les pages de proposition', () => {
     const publiee = await pages.mettreEnLigne(cree.page.id, 2, PAR);
     if (publiee.issue !== 'ok') throw new Error(publiee.issue);
     const ouverte = await pages.ouvrir(identite.nom, publiee.motDePasse);
-    expect(ouverte?.page).toEqual({ nom: identite.nom, entreprise: identite.entreprise, version: 3, reglages, hypotheses: {}, devis: null });
+    expect(ouverte?.page).toEqual({ nom: identite.nom, entreprise: identite.entreprise, version: 3, reglages, hypotheses: {}, devis: null, logo: null, documents: [] });
     expect(await pages.relire(identite.nom, ouverte!.acces)).toEqual(ouverte!.page);
     expect(await pages.ouvrir('a\u0000b', 'x')).toBeNull();
   });

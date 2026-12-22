@@ -3,9 +3,10 @@ import type { AccesPage } from '../auth/token';
 import { journaliser } from '../lib/journal';
 import { adresseValide, manquesAvantMiseEnLigne, type ReglagesPage } from '../../web/lib/partage/proposition';
 import { memeMotDePasse, nouveauMotDePasse } from './mot-de-passe';
+import { marqueDuLogo, type FichiersDesPages } from './fichiers';
 import type { DevisDesPages } from './generation';
 import { reglagesDeZero, reglagesRepris } from './reglages';
-import type { ChampsProposition, EtatProposition, MagasinPropositions, PageProposition } from './store.pg';
+import type { ChampsProposition, DocumentRssi, EtatProposition, MagasinPropositions, PageProposition } from './store.pg';
 
 /**
  * LES RÈGLES DES PAGES DE PROPOSITION (plan `docs/superpowers/plans/2026-12-22-pages-devis.md`) : ce que `/ops` peut faire
@@ -16,6 +17,7 @@ export interface PropositionsDeps {
   chiffrer(clair: string): string;
   dechiffrer(chiffre: string): string;
   devis: DevisDesPages;
+  fichiers: FichiersDesPages;
   maintenant?: () => Date;
 }
 
@@ -31,12 +33,11 @@ export interface PagePublique {
   hypotheses: unknown;
   /** `aJour` à `false` : la page a changé depuis, le montant et le PDF ne sont plus les bons. */
   devis: { numero: string; montantMicroEur: number; ecritLe: string; aJour: boolean } | null;
+  /** Change avec le logo, que la page va chercher à part. */
+  logo: string | null;
+  /** Les documents RSSI ; aucun quand la case de la page est décochée. */
+  documents: Array<Pick<DocumentRssi, 'id' | 'titre' | 'groupe'>>;
 }
-
-export const pagePublique = (p: PageProposition): PagePublique => ({
-  nom: p.nom, entreprise: p.entreprise, version: p.version, reglages: p.reglages, hypotheses: p.hypotheses ?? {},
-  devis: p.devis && { numero: p.devis.numero, montantMicroEur: p.devis.montantMicroEur, ecritLe: p.devis.ecritLe, aJour: p.devisAJour },
-});
 
 /**
  * L'empreinte que porte le jeton d'une page : changer le mot de passe coupe les jetons déjà donnés.
@@ -57,6 +58,23 @@ export class Propositions {
 
   get devis(): DevisDesPages {
     return this.deps.devis;
+  }
+
+  get fichiers(): FichiersDesPages {
+    return this.deps.fichiers;
+  }
+
+  documents(): Promise<DocumentRssi[]> {
+    return this.deps.store.documents();
+  }
+
+  async pagePublique(p: PageProposition): Promise<PagePublique> {
+    const documents = p.reglages.documentsRssi ? await this.documents() : [];
+    return {
+      nom: p.nom, entreprise: p.entreprise, version: p.version, reglages: p.reglages, hypotheses: p.hypotheses ?? {},
+      devis: p.devis && { numero: p.devis.numero, montantMicroEur: p.devis.montantMicroEur, ecritLe: p.devis.ecritLe, aJour: p.devisAJour },
+      logo: marqueDuLogo(p.logo), documents: documents.map(({ id, titre, groupe }) => ({ id, titre, groupe })),
+    };
   }
 
   lister(): Promise<EtatProposition[]> {
@@ -169,6 +187,6 @@ export class Propositions {
   async relire(nom: string, acces: AccesPage): Promise<PagePublique | null> {
     const page = await this.deps.store.lire(acces.page);
     if (!page || page.nom !== nom.toLowerCase() || page.statut !== 'en_ligne' || page.motDePasseChiffre === null) return null;
-    return empreinte(page.motDePasseChiffre) === acces.empreinte ? pagePublique(page) : null;
+    return empreinte(page.motDePasseChiffre) === acces.empreinte ? this.pagePublique(page) : null;
   }
 }

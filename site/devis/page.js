@@ -337,9 +337,75 @@ async function telecharger() {
         dire(true, phrase(corps, 'Le PDF n’a pas pu être téléchargé. Réessayez dans un instant.'));
         return;
     }
-    Object.assign(document.createElement('a'), { href: URL.createObjectURL(corps), download: `Devis-${page.devis.numero}.pdf` }).click();
+    enregistrer(corps, `Devis-${page.devis.numero}.pdf`);
 }
 boutonPdf.onclick = () => void telecharger();
+function enregistrer(fichier, sous) {
+    const href = URL.createObjectURL(fichier);
+    Object.assign(document.createElement('a'), { href, download: sous }).click();
+    setTimeout(() => URL.revokeObjectURL(href), 30000);
+}
+const logo = $('logo');
+let marqueDuLogo = null;
+async function dessinerLogo(marque) {
+    if (marque === marqueDuLogo)
+        return;
+    marqueDuLogo = marque;
+    const { statut, corps } = marque === null ? { statut: 0, corps: null } : await avecJeton('/logo', {}, (r) => r.blob());
+    if (marque !== marqueDuLogo)
+        return;
+    if (statut !== 200) {
+        montrerLogo(false);
+        marqueDuLogo = null;
+        return;
+    }
+    const adresse = URL.createObjectURL(corps);
+    logo.onload = logo.onerror = (e) => {
+        URL.revokeObjectURL(adresse);
+        montrerLogo(e.type === 'load');
+    };
+    Object.assign(logo, { src: adresse });
+}
+function montrerLogo(lisible) {
+    logo.hidden = !lisible;
+    $('client').hidden = lisible && logo.naturalWidth > 1.6 * logo.naturalHeight;
+    logo.alt = $('client').hidden ? page.entreprise : '';
+}
+const fenetre = $('rssi');
+let documentsMontres = '';
+function dessinerDocuments(documents) {
+    const recus = JSON.stringify(documents);
+    if (recus === documentsMontres)
+        return;
+    documentsMontres = recus;
+    $('rssi-ouvrir').hidden = documents.length === 0;
+    if (documents.length === 0)
+        fenetre.close();
+    mettre('rssi-nombre', `${accorder(documents.length, 'document')} de conformité en PDF`);
+    const themes = [...new Set(documents.map((d) => d.groupe))];
+    mettre('rssi-liste', ...themes.flatMap((theme) => [
+        ...(theme ? [el('h3', '', theme)] : []),
+        ...documents.filter((d) => d.groupe === theme).map(({ id, titre }) => {
+            const bouton = el('button', 'document', titre, el('small', '', 'PDF'));
+            bouton.type = 'button';
+            bouton.onclick = async () => {
+                bouton.disabled = true;
+                mettre('rssi-msg');
+                const { statut, corps } = await avecJeton(`/documents/${id}`, {}, (r) => r.blob());
+                bouton.disabled = false;
+                if (statut === 200)
+                    enregistrer(corps, `${titre}.pdf`);
+                else
+                    mettre('rssi-msg', phrase(corps, 'Ce document n’a pas pu être téléchargé. Réessayez dans un instant.'));
+            };
+            return bouton;
+        }),
+    ]));
+}
+$('rssi-ouvrir').onclick = () => { mettre('rssi-msg'); fenetre.showModal(); };
+$('rssi-fermer').onclick = () => fenetre.close();
+fenetre.onclick = (e) => { if (e.target === fenetre)
+    fenetre.close(); };
 async function appeler(suite, options, delaiMs = 15000, lire = (r) => r.json()) {
     const delai = new AbortController();
     const minuterie = setTimeout(() => delai.abort(), delaiMs);
@@ -379,6 +445,8 @@ function recevoir(recue, depart = ++departs) {
         dessiner(recue);
     else
         dessinerDevis();
+    void dessinerLogo(recue.logo ?? null);
+    dessinerDocuments(recue.documents ?? []);
     if (!$('proposition').hidden)
         return;
     $('attente').hidden = $('porte').hidden = true;
@@ -396,6 +464,7 @@ function montrerPorte(message) {
         mettre('refus', message);
     if (!$('porte').hidden)
         return;
+    fenetre.close();
     $('attente').hidden = $('proposition').hidden = true;
     $('porte').hidden = false;
     champMotDePasse.value = '';

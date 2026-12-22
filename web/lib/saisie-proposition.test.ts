@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BORNES, casNeuf, type ReglagesPage } from './partage/proposition';
-import { aEnvoyer, carteTropLongue, ecrireNombre, enMicroEur, idNeuf, illisible, lireNombre } from './saisie-proposition';
+import { aEnvoyer, carteTropLongue, ecrireNombre, enMicroEur, idNeuf, illisible, lireNombre, titreDeFichier } from './saisie-proposition';
 
 const reglages = (sur: Partial<ReglagesPage> = {}): ReglagesPage => ({
   format: 1,
@@ -53,6 +53,15 @@ describe('un nombre tapé dans « Pages devis »', () => {
     expect(enMicroEur(null)).toBeNull();
     expect(enMicroEur(Number.NaN)).toBeNaN();
   });
+});
+
+it('le titre d’un document se tire du nom de son fichier, et reste lisible', () => {
+  expect(titreDeFichier('Politique_de_sécurité.pdf')).toBe('Politique de sécurité');
+  expect(titreDeFichier('  PCA-PRA__v1.0 .PDF')).toBe('PCA-PRA v1.0');
+  // Certains Mac rangent « é » en deux signes : le titre est cherché et affiché en un seul.
+  expect(titreDeFichier('Proce\u0301dure.pdf')).toBe('Procédure');
+  expect(titreDeFichier(`${'x'.repeat(300)}.pdf`)).toHaveLength(160);
+  expect(titreDeFichier('.pdf')).toBe('Document');
 });
 
 describe('le formulaire avant l’envoi', () => {

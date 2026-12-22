@@ -46,6 +46,10 @@ export const aEnvoyer = (r: ReglagesPage): ReglagesPage => ({
 /** 🔴 Au hasard, et non « cas2 » : un identifiant déjà servi rendrait au nouveau cas ce que le client avait réglé sur l'ancien. */
 export const idNeuf = (): string => crypto.randomUUID().replaceAll('-', '').slice(0, 24);
 
+/** Le titre d'un document RSSI, tel que son fichier s'appelle : un départ, qu'on retouche dans la liste. */
+export const titreDeFichier = (nom: string): string =>
+  nom.normalize('NFC').replace(/\.pdf\s*$/i, '').replace(/[\s_]+/g, ' ').trim().slice(0, 160).trim() || 'Document';
+
 const CLE_SAISIE = 'mba.saisieDevis';
 
 /** Une page tapée et pas enregistrée. `version` : celle qu'on avait lue, pour que l'API refuse d'écraser un collègue. */

@@ -13,6 +13,7 @@ import { surveillerOps } from './ops/tentatives';
 import { PgActivationStore } from './ops/activation.pg';
 import { PgParcoursConnexionStore } from './ops/parcours-connexion.pg';
 import { PgOpsPagesStore } from './ops/pages.pg';
+import { FichiersDesPages } from './propositions/fichiers';
 import { DevisDesPages } from './propositions/generation';
 import { Pennylane } from './propositions/pennylane';
 import { Propositions } from './propositions/service';
@@ -3279,6 +3280,7 @@ async function main(): Promise<void> {
       comptabilite: config.PENNYLANE_TOKEN && config.PROPOSITIONS_CODE_EQUIPE
         ? { api: new Pennylane(config.PENNYLANE_TOKEN), codeEquipe: config.PROPOSITIONS_CODE_EQUIPE } : null,
     }),
+    fichiers: new FichiersDesPages({ store: propositionsStore, objets: magasinObjets }),
     chiffrer: (clair) => encryptSecret(clair, config.ENCRYPTION_KEY),
     dechiffrer: (chiffre) => decryptSecret(chiffre, config.ENCRYPTION_KEY),
   });

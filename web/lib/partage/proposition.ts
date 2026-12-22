@@ -408,6 +408,10 @@ export const volumeParAn = (affiche: number, periode: CasUsage['periode']): numb
 
 export const nombre = (n: number, decimales = 0): string => n.toLocaleString('fr-FR', { maximumFractionDigits: decimales });
 /** « 1,5 heure », « 2 heures ». */
+/** Le poids d'un fichier, en octets : l'écran prévient avant d'envoyer, l'API refuse. La base tient aussi celui d'un document (0371). */
+export const LOGO_MAX = 300_000;
+export const DOCUMENT_RSSI_MAX = 10 * 1024 * 1024;
+
 export const accorder = (n: number, mot: string): string => `${nombre(n, 2)} ${mot}${n >= 2 ? 's' : ''}`;
 
 /** Ce que la licence de base comprend, vide si elle ne comprend rien. */

@@ -6,14 +6,14 @@ import { empreinteTentative, verifierTentative } from '../auth/tentatives';
 import { signAccesPage, verifyAccesPage, type AccesPage } from '../auth/token';
 import type { CompteurDebit } from '../db/debit';
 import { reseauDuClient } from '../ops/tentatives';
-import { pagePublique, type PagePublique, type Propositions } from '../propositions/service';
+import type { PagePublique, Propositions } from '../propositions/service';
 import type { HypothesesPage } from '../../web/lib/partage/proposition';
 
 /**
  * LA PAGE DE PROPOSITION D'UN CLIENT (`app.messagingme.fr/devis/<nom>`, plan `docs/superpowers/plans/2026-12-22-pages-devis.md`) :
  * l'ouvrir avec son mot de passe, puis, avec le jeton reçu, la relire, en générer le devis (le code de l'équipe en plus) et le
- * télécharger. Appelée en JavaScript depuis la vitrine, seule origine que
- * le CORS laisse passer ici (`src/server.ts`).
+ * télécharger, lire son logo et les documents RSSI. Appelée en JavaScript depuis la vitrine, seule origine que le CORS laisse
+ * passer ici (`src/server.ts`).
  */
 export interface PropositionsPubliquesDeps {
   propositions: Propositions;
@@ -41,6 +41,8 @@ const RATES = { nom: 'proposition.rates', max: 300, dureeMs: 15 * 60_000, siLaBa
 const ESSAIS_CODE = { nom: 'proposition.devis', max: 20, dureeMs: 15 * 60_000, siLaBaseEchoue: 'refuser' } as const;
 /** Chaque PDF coûte deux appels à la comptabilité, qui compte les siens pour toute l'entreprise. */
 const PDF = { nom: 'proposition.pdf', max: 30, dureeMs: 15 * 60_000, siLaBaseEchoue: 'refuser' } as const;
+/** Une quinzaine de documents, lus par une dizaine de personnes d'un même réseau. */
+const DOCUMENTS = { nom: 'proposition.documents', max: 200, dureeMs: 15 * 60_000, siLaBaseEchoue: 'refuser' } as const;
 const TROP = 'Trop d’essais. Réessayez dans quelques minutes.';
 
 const ouverture = z.strictObject({ motDePasse: z.string().max(200) });
@@ -68,13 +70,26 @@ const REFUS_DEVIS = {
   pas_a_jour: [409, 'Le devis est en cours de mise à jour. Réessayez dans un instant.'],
 } as const;
 
+/** Un logo absent n'est montré à personne : la page garde alors le nom de l'entreprise. */
+const REFUS_FICHIER = {
+  inconnue: [404, 'Ce document n’est plus disponible.'],
+  stockage_absent: [503, 'Les documents sont momentanément indisponibles. Réessayez dans un instant.'],
+  stockage_en_panne: [502, 'Les documents sont momentanément indisponibles. Réessayez dans un instant.'],
+} as const;
+
 export function registerPropositions(app: FastifyInstance, deps: PropositionsPubliquesDeps, debit: CompteurDebit): void {
-  const essais = new PlafondPartage(debit, ESSAIS), rates = new PlafondPartage(debit, RATES), essaisDuCode = new PlafondPartage(debit, ESSAIS_CODE), telechargements = new PlafondPartage(debit, PDF);
-  const { devis } = deps.propositions;
+  const essais = new PlafondPartage(debit, ESSAIS), rates = new PlafondPartage(debit, RATES), essaisDuCode = new PlafondPartage(debit, ESSAIS_CODE);
+  const telechargements = new PlafondPartage(debit, PDF), lectures = new PlafondPartage(debit, DOCUMENTS);
+  const { devis, fichiers } = deps.propositions;
   const refuser = (reply: FastifyReply) => reply.code(401).header('cache-control', 'no-store').send({ error: REFUS });
   const refuserDevis = (reply: FastifyReply, issue: keyof typeof REFUS_DEVIS) => {
     const [code, error] = REFUS_DEVIS[issue];
     return reply.code(code).header('cache-control', 'no-store').send({ error, code: issue });
+  };
+  const servir = (reply: FastifyReply, r: { issue: 'ok'; octets: Buffer; type: string } | { issue: keyof typeof REFUS_FICHIER }) => {
+    if (r.issue === 'ok') return reply.header('cache-control', 'no-store').header('content-type', r.type).send(r.octets);
+    const [code, error] = REFUS_FICHIER[r.issue];
+    return reply.code(code).header('cache-control', 'no-store').send({ error });
   };
   /** La page et l'accès du jeton présenté, tant qu'il l'ouvre encore. */
   const ouverteAvec = async (req: FastifyRequest<{ Params: { nom: string } }>): Promise<{ acces: AccesPage; page: PagePublique } | null> => {
@@ -127,7 +142,7 @@ export function registerPropositions(app: FastifyInstance, deps: PropositionsPub
     // 403 et non 401 : la page lirait un 401 comme un accès expiré, et redemanderait le mot de passe.
     if (!devis.codeJuste(lu.data.codeEquipe)) return reply.code(403).send({ error: 'Le code de l’équipe est incorrect.', code: 'code_equipe' });
     const { issue, page } = await devis.generer(ouverte.acces.page, lu.data.hypotheses);
-    return issue === 'ok' && page ? reply.header('cache-control', 'no-store').send({ page: pagePublique(page) }) : refuserDevis(reply, issue === 'ok' ? 'inconnue' : issue);
+    return issue === 'ok' && page ? reply.header('cache-control', 'no-store').send({ page: await deps.propositions.pagePublique(page) }) : refuserDevis(reply, issue === 'ok' ? 'inconnue' : issue);
   });
 
   app.get<{ Params: { nom: string } }>('/propositions/:nom/devis.pdf', async (req, reply) => {
@@ -138,5 +153,20 @@ export function registerPropositions(app: FastifyInstance, deps: PropositionsPub
     if (r.issue !== 'ok') return refuserDevis(reply, r.issue);
     return reply.header('cache-control', 'no-store').header('content-type', 'application/pdf')
       .header('content-disposition', `attachment; filename="Devis-${r.numero.replace(/[^\w.-]+/g, '-')}.pdf"`).send(r.pdf);
+  });
+
+  app.get<{ Params: { nom: string } }>('/propositions/:nom/logo', async (req, reply) => {
+    const ouverte = await ouverteAvec(req);
+    return ouverte ? servir(reply, await fichiers.logo(ouverte.acces.page)) : refuser(reply);
+  });
+
+  app.get<{ Params: { nom: string; id: string } }>('/propositions/:nom/documents/:id', async (req, reply) => {
+    const ouverte = await ouverteAvec(req);
+    if (!ouverte) return refuser(reply);
+    if (!await admettre(req, reply, lectures, ouverte.acces.page)) return reply;
+    // 🔴 Cherché parmi ceux que CETTE page montre : case décochée, elle n'en a aucun, et une adresse gardée n'ouvre rien.
+    const montre = ouverte.page.documents.some((d) => d.id === req.params.id);
+    const r = montre ? await fichiers.document(req.params.id) : { issue: 'inconnue' as const };
+    return servir(reply, r.issue === 'ok' ? { ...r, type: 'application/pdf' } : r);
   });
 }

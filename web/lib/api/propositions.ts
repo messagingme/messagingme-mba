@@ -2,7 +2,7 @@
 
 /** L'onglet « Pages devis » de `/ops`, côté appels (`src/http/ops-propositions.ts`). */
 
-import { appelOps } from './compte';
+import { appelOps, fichierOps } from './compte';
 import type { ReglagesPage } from '../partage/proposition';
 
 export type StatutProposition = 'brouillon' | 'en_ligne' | 'archivee';
@@ -50,6 +50,19 @@ export interface PageProposition extends EtatProposition {
   regleeParLeClient: boolean;
   /** Refusés, expirés, archivés ou supprimés, du plus ancien au plus récent. */
   anciensDevis: DevisDePage[];
+  /** Change avec le logo, `null` sans logo. Absent d'une API d'avant, qui ne connaît ni logo ni documents. */
+  logo?: string | null;
+}
+
+/** Un PDF de conformité, commun à toutes les pages. */
+export interface DocumentRssi {
+  id: string;
+  titre: string;
+  /** Le thème sous lequel le client le trouve, vide s'il n'en a pas. */
+  groupe: string;
+  octets: number;
+  ajoutePar: string;
+  ajouteLe: string;
 }
 
 export const adressePublique = (nom: string): string => `https://app.messagingme.fr/devis/${nom}/`;
@@ -84,3 +97,21 @@ export const lireMotDePasseProposition = (jeton: string, id: string): Promise<{ 
 
 export const changerMotDePasseProposition = (jeton: string, id: string): Promise<{ motDePasse: string }> =>
   appelOps(jeton, `${CHEMIN}/${id}/mot-de-passe`, { method: 'POST' });
+
+/** Le logo se range aussitôt, à part du formulaire. `fichier` : une data URL, ici comme pour un document. */
+const logo = (jeton: string, id: string, method: string, corps?: object): Promise<{ page: PageProposition }> =>
+  appelOps(jeton, `${CHEMIN}/${id}/logo`, { method, ...(corps ? { corps } : {}) });
+export const chercherLogoProposition = (jeton: string, id: string, site: string) => logo(jeton, id, 'POST', { site });
+export const deposerLogoProposition = (jeton: string, id: string, fichier: string) => logo(jeton, id, 'PUT', { fichier });
+export const retirerLogoProposition = (jeton: string, id: string) => logo(jeton, id, 'DELETE');
+export const lireLogoProposition = (jeton: string, id: string): Promise<Blob> => fichierOps(jeton, `${CHEMIN}/${id}/logo`);
+
+const DOCUMENTS = `${CHEMIN}/documents`;
+export const listerDocumentsRssi = (jeton: string): Promise<{ documents: DocumentRssi[] }> => appelOps(jeton, DOCUMENTS);
+export const ajouterDocumentRssi = (jeton: string, corps: { titre: string; groupe: string; fichier: string }): Promise<{ document: DocumentRssi }> =>
+  appelOps(jeton, DOCUMENTS, { method: 'POST', corps });
+export const modifierDocumentRssi = (
+  jeton: string, id: string, corps: { titre?: string; groupe?: string; fichier?: string },
+): Promise<{ document: DocumentRssi }> => appelOps(jeton, `${DOCUMENTS}/${id}`, { method: 'PUT', corps });
+export const retirerDocumentRssi = (jeton: string, id: string): Promise<{ ok: true }> => appelOps(jeton, `${DOCUMENTS}/${id}`, { method: 'DELETE' });
+export const lireDocumentRssi = (jeton: string, id: string): Promise<Blob> => fichierOps(jeton, `${DOCUMENTS}/${id}/pdf`);

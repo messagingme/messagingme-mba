@@ -2,20 +2,30 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { auteurOps, type PreHandler } from '../auth/middleware';
 import { journaliser } from '../lib/journal';
-import { identiteSchema, reglagesSchema } from '../propositions/reglages';
+import { marqueDuLogo } from '../propositions/fichiers';
+import { documentSchema, identiteSchema, reglagesSchema } from '../propositions/reglages';
 import type { Propositions } from '../propositions/service';
-import type { PageProposition } from '../propositions/store.pg';
+import type { DocumentRssi, PageProposition } from '../propositions/store.pg';
+import { octetsDepuisDataUrl } from '../rcs/image';
+import { DOCUMENT_RSSI_MAX, LOGO_MAX } from '../../web/lib/partage/proposition';
 import { estUuid } from './scope';
 
 /**
  * L'ONGLET « PAGES DEVIS » DE `/ops` (plan `docs/superpowers/plans/2026-12-22-pages-devis.md`) : l'équipe crée une page de
  * proposition, la règle, la met en ligne et donne son mot de passe. Même session d'exploitation que le reste de `/ops`.
  * 🔴 Le mot de passe ne sort que par sa route et par la mise en ligne : ni la liste, ni la page, ni le journal ne le portent.
+ * Les fichiers (le logo d'une page, les documents RSSI communs à toutes) arrivent en data URL, et leurs octets font foi.
  */
 const version = z.number().int().min(1).max(2_147_483_647);
 const creation = identiteSchema.extend({ depuis: z.uuid().nullable() });
 const enregistrement = identiteSchema.extend({ version, reglages: reglagesSchema });
 const miseEnLigne = z.strictObject({ version });
+const recherche = z.strictObject({ site: identiteSchema.shape.site.pipe(z.string('une adresse de site')) });
+const depot = z.strictObject({ fichier: z.string() });
+const ajout = documentSchema.extend({ fichier: z.string() });
+const modification = ajout.partial();
+/** Un fichier en base64 pèse un tiers de plus, et la phrase d'un refus vaut mieux qu'un corps coupé : un peu au-delà. */
+const corpsDe = (max: number) => Math.ceil(max * 1.4) + 1024;
 
 const REFUS = {
   inconnue: [404, 'page inconnue'],
@@ -24,6 +34,15 @@ const REFUS = {
   adresse_prise: [409, 'cette adresse est déjà prise par une autre page'],
   adresse_figee: [422, 'l’adresse d’une page déjà mise en ligne ne change plus : son client l’a reçue. Pour un autre client, créez une page à partir de celle-ci'],
   incomplete: [422, 'il manque des réglages pour montrer cette page à un client'],
+  aucun_logo: [422, 'aucun logo trouvé sur ce site : déposez-en un'],
+  logo_absent: [404, 'cette page n’a pas de logo'],
+  pas_une_image: [422, 'ce fichier n’est pas une image : un PNG, un JPEG, un SVG, un WebP ou un GIF'],
+  logo_trop_lourd: [422, 'ce logo est trop lourd : 300 Ko au plus'],
+  document_inconnu: [404, 'ce document n’existe plus'],
+  pas_un_pdf: [422, 'ce fichier n’est pas un PDF'],
+  document_trop_lourd: [422, 'ce PDF est trop lourd : 10 Mo au plus'],
+  stockage_absent: [503, 'le stockage des fichiers n’est pas réglé sur ce serveur'],
+  stockage_en_panne: [502, 'le stockage des fichiers ne répond pas : réessayez dans un instant'],
 } as const;
 
 const refuser = (reply: FastifyReply, r: { issue: keyof typeof REFUS; manques?: string[] }) => {
@@ -36,9 +55,10 @@ const invalide = (reply: FastifyReply, erreur: z.ZodError) => reply.code(400).se
 });
 
 /** Ce que l'écran reçoit d'une page : qu'elle ait un mot de passe, jamais lequel ; que son client ait réglé quelque chose, pas quoi. */
-const vue = ({ motDePasseChiffre, hypotheses, ...page }: PageProposition) => ({
-  ...page, aUnMotDePasse: motDePasseChiffre !== null, regleeParLeClient: Object.keys(hypotheses ?? {}).length > 0,
+const vue = ({ motDePasseChiffre, hypotheses, logo, ...page }: PageProposition) => ({
+  ...page, aUnMotDePasse: motDePasseChiffre !== null, regleeParLeClient: Object.keys(hypotheses ?? {}).length > 0, logo: marqueDuLogo(logo),
 });
+const vueDocument = ({ cle: _, ...document }: DocumentRssi) => document;
 
 export function registerOpsPropositions(app: FastifyInstance, propositions: Propositions, garde: PreHandler): void {
   const opts = { preHandler: garde };
@@ -136,5 +156,88 @@ export function registerOpsPropositions(app: FastifyInstance, propositions: Prop
     if (!id || !motDePasse) return refuser(reply, { issue: 'inconnue' });
     noter('mot_de_passe_change', { id }, par);
     return reply.header('cache-control', 'no-store').send({ motDePasse });
+  });
+
+  /** Le logo d'une page. Il se range aussitôt, à part du formulaire. */
+  const { fichiers } = propositions;
+  type SuiteLogo = Awaited<ReturnType<typeof fichiers.trouverLogo | typeof fichiers.deposerLogo>>;
+  const repondreLogo = (reply: FastifyReply, r: SuiteLogo, geste: string, par: string) => {
+    if (r.issue !== 'ok') return refuser(reply, r);
+    noter(geste, r.page, par);
+    return reply.send({ page: vue(r.page) });
+  };
+
+  app.get('/ops/propositions/:id/logo', opts, async (req, reply) => {
+    const id = idDe(req);
+    const r = id ? await fichiers.logo(id) : { issue: 'inconnue' as const };
+    if (r.issue !== 'ok') return refuser(reply, r.issue === 'inconnue' ? { issue: 'logo_absent' } : r);
+    return reply.header('cache-control', 'no-store').header('content-type', r.type).send(r.octets);
+  });
+
+  /** Cherché sur le site tel qu'il vient d'être tapé, enregistré ou non. */
+  app.post('/ops/propositions/:id/logo', opts, async (req, reply) => {
+    const id = idDe(req);
+    if (!id) return refuser(reply, { issue: 'inconnue' });
+    const lu = recherche.safeParse(req.body);
+    if (!lu.success) return invalide(reply, lu.error);
+    return repondreLogo(reply, await fichiers.trouverLogo(id, lu.data.site), 'logo_trouve', auteurOps(req));
+  });
+
+  app.put('/ops/propositions/:id/logo', { ...opts, bodyLimit: corpsDe(LOGO_MAX) }, async (req, reply) => {
+    const id = idDe(req);
+    if (!id) return refuser(reply, { issue: 'inconnue' });
+    const lu = depot.safeParse(req.body);
+    if (!lu.success) return invalide(reply, lu.error);
+    return repondreLogo(reply, await fichiers.deposerLogo(id, octetsDepuisDataUrl(lu.data.fichier)), 'logo_depose', auteurOps(req));
+  });
+
+  app.delete('/ops/propositions/:id/logo', opts, async (req, reply) => {
+    const id = idDe(req);
+    return repondreLogo(reply, id ? await fichiers.rangerLogo(id, null) : { issue: 'inconnue' }, 'logo_retire', auteurOps(req));
+  });
+
+  /** Les documents RSSI, communs à toutes les pages. */
+  type SuiteDocument = Awaited<ReturnType<typeof fichiers.ajouterDocument>>;
+  const repondreDocument = (reply: FastifyReply, r: SuiteDocument, geste: string, par: string, statut = 200) => {
+    if (r.issue !== 'ok') return refuser(reply, r.issue === 'inconnue' ? { issue: 'document_inconnu' } : r);
+    noter(geste, { id: r.document.id, nom: r.document.titre }, par);
+    return reply.code(statut).send({ document: vueDocument(r.document) });
+  };
+
+  app.get('/ops/propositions/documents', opts, async (_req, reply) =>
+    reply.header('cache-control', 'no-store').send({ documents: (await propositions.documents()).map(vueDocument) }));
+
+  app.post('/ops/propositions/documents', { ...opts, bodyLimit: corpsDe(DOCUMENT_RSSI_MAX) }, async (req, reply) => {
+    const lu = ajout.safeParse(req.body);
+    if (!lu.success) return invalide(reply, lu.error);
+    const { fichier, ...champs } = lu.data;
+    const par = auteurOps(req);
+    return repondreDocument(reply, await fichiers.ajouterDocument(champs, octetsDepuisDataUrl(fichier), par), 'document_ajoute', par, 201);
+  });
+
+  app.put('/ops/propositions/documents/:id', { ...opts, bodyLimit: corpsDe(DOCUMENT_RSSI_MAX) }, async (req, reply) => {
+    const id = idDe(req);
+    if (!id) return refuser(reply, { issue: 'document_inconnu' });
+    const lu = modification.safeParse(req.body);
+    if (!lu.success) return invalide(reply, lu.error);
+    const { fichier, ...champs } = lu.data;
+    const par = auteurOps(req);
+    const r = await fichiers.modifierDocument(id, champs, fichier === undefined ? undefined : octetsDepuisDataUrl(fichier), par);
+    return repondreDocument(reply, r, fichier === undefined ? 'document_modifie' : 'document_remplace', par);
+  });
+
+  app.delete('/ops/propositions/documents/:id', opts, async (req, reply) => {
+    const id = idDe(req);
+    const r = id ? await fichiers.retirerDocument(id) : { issue: 'inconnue' as const };
+    if (r.issue !== 'ok') return refuser(reply, r.issue === 'inconnue' ? { issue: 'document_inconnu' } : r);
+    noter('document_retire', { id: id! }, auteurOps(req));
+    return reply.send({ ok: true });
+  });
+
+  app.get('/ops/propositions/documents/:id/pdf', opts, async (req, reply) => {
+    const id = idDe(req);
+    const r = id ? await fichiers.document(id) : { issue: 'inconnue' as const };
+    if (r.issue !== 'ok') return refuser(reply, r.issue === 'inconnue' ? { issue: 'document_inconnu' } : r);
+    return reply.header('cache-control', 'no-store').header('content-type', 'application/pdf').send(r.octets);
   });
 }

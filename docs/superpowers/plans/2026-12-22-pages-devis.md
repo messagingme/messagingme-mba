@@ -126,29 +126,30 @@ dans `privees.ts`, `tests/vitrine-devis.test.ts`. Le rendu se reprend des pages 
 le bloc du devis dans `site/devis/page.js` et dans la liste de `/ops` ; `PENNYLANE_TOKEN` et `PROPOSITIONS_CODE_EQUIPE` dans
 `src/config.ts`, vides par défaut.
 
-- [ ] **Mesurer l'API avant de coder**, avec un devis d'essai à notre SIREN : les statuts, l'expiration à 30 jours, la recherche
+- [x] **Mesurer l'API**, avec un devis d'essai à notre SIREN : les statuts, l'expiration à 30 jours, la recherche
       d'un client par SIREN et d'un devis par référence, une quantité à zéro, la réponse sur un devis supprimé, le sens d'un
-      demi-centime. Le résultat va dans la note « Pennylane » du cerveau, et corrige ce lot si besoin.
-- [ ] **Un seul devis** : `PgVerrousCourts`, une minute par page, aucun verrou de base tenu pendant un appel. Tests : deux
+      demi-centime. Le résultat va dans la note « Pennylane » du cerveau, et corrige ce lot si besoin. (Il l'a corrigé : une quantité à
+      zéro y fait refuser tout le devis.)
+- [x] **Un seul devis** : `PgVerrousCourts`, une minute par page, aucun verrou de base tenu pendant un appel. Tests : deux
       demandes simultanées ; une création réussie dont la réponse se perd, retrouvée ensuite par sa référence.
-- [ ] **Devis mort** : refusé, expiré ou supprimé, un nouveau naît et la page garde la trace de l'ancien. Accepté
+- [x] **Devis mort** : refusé, expiré ou supprimé, un nouveau naît et la page garde la trace de l'ancien. Accepté
       ou facturé : 409 sur la page, et `/ops` prévient avant d'enregistrer.
-- [ ] **Prix changé dans `/ops`** : le devis suit, avec les réglages du prospect, que seul « Générer » écrit. Pennylane en
+- [x] **Prix changé dans `/ops`** : le devis suit, avec les réglages du prospect, que seul « Générer » écrit. Pennylane en
       panne : la page est enregistrée, le PDF n'est plus servi, « Réessayer » le remet à jour.
-- [ ] **Sur la page** : « Aucun devis pour l'instant », puis numéro, montant, date et PDF. Un devis régénéré ailleurs propose
-      « Reprendre ses hypothèses » sans rien changer. Le code de l'équipe a son plafond, dix essais par quart d'heure.
-- [ ] Un client Pennylane qui a déjà ce SIREN est réutilisé.
-- [ ] Les lignes et leur ordre, les trois lignes de messages toujours là, un volume à zéro, un SIREN introuvable (rien n'est
+- [x] **Sur la page** : « Aucun devis pour l'instant », puis numéro, montant, date et PDF. Un devis régénéré ailleurs propose
+      « Reprendre ses hypothèses » sans rien changer. Le code de l'équipe a son plafond, vingt essais par quart d'heure.
+- [x] Un client Pennylane qui a déjà ce SIREN est réutilisé.
+- [x] Les lignes et leur ordre, les trois lignes de messages toujours là, un volume à zéro, un SIREN introuvable (rien n'est
       créé), un corps qui porte un montant (refusé), les secrets absents (« pas configurée »), le jeton jamais journalisé.
 
 ## Lot 6 : le logo et les documents RSSI
 
 **Fichiers** : `src/propositions/logo.ts` (`chercherLogo(site)`), les routes et l'écran des documents, le bouton de la page.
 
-- [ ] Le logo : par `fetchPublic` et `lireCorpsBorne`, inscrit dans l'inventaire de `tests/lib-adresse-privee.test.ts`. Une page
+- [x] Le logo : par `ouvrirDistant` (`fetchPublic`) et une lecture bornée, inscrit dans l'inventaire de `tests/lib-adresse-privee.test.ts`. Une page
       d'erreur rendue en 200 donne « aucun logo trouvé ». Le type se lit dans les octets, 300 Ko au plus, et un SVG ne
       s'affiche que dans une balise image.
-- [ ] Les documents : dépôt de plusieurs PDF d'un coup, titre tiré du nom, 10 Mo au plus. Sans jeton, ou case décochée, rien
+- [x] Les documents : dépôt de plusieurs PDF d'un coup, titre tiré du nom, 10 Mo au plus. Sans jeton, ou case décochée, rien
       n'est servi.
 
 ## Documentation
@@ -156,12 +157,13 @@ le bloc du devis dans `site/devis/page.js` et dans la liste de `/ops` ; `PENNYLA
 `documentation.md` (modules partagés, plafonds, accès), `features.md` (§ Exploitation `/ops`), `DEPLOY.md` (les deux secrets),
 le journal, et la section de `todo.md` retirée. Pas de fiche d'aide : c'est un outil interne.
 
-## Déploiement, en deux livraisons
+## Déploiement
 
-| | Contenu | Gestes de Julien |
-|---|---|---|
-| **1** | Lots 1 à 4 : créer une page, l'ouvrir, jouer avec. Migration `avant`, puis l'API, la console, la vitrine | Approuver un déploiement |
-| **2** | Lots 5 et 6 : le devis, le logo, les documents. Sans migration | Poser deux variables secrètes, approuver un déploiement, déposer les PDF |
+Prévu en deux livraisons (lots 1 à 4, puis 5 et 6), fait en une : les deux derniers lots étaient prêts avant que la première
+soit en ligne, et une seule évite de montrer aux pages une API qui ne connaît pas encore le devis. Migration `avant`, puis
+l'API. La console et la vitrine partent au push : d'ici là, l'onglet dit que les pages ne sont pas encore disponibles.
+
+Les gestes de Julien : approuver le déploiement, poser deux variables secrètes (`DEPLOY.md`), déposer les PDF.
 
 Avant chaque push : typage, lint, auto-attaque, la suite entière, et celle de `web/`. Retour arrière : rien d'existant ne lit
 ces tables, on retire l'onglet et la réécriture. Les deux pages faites à la main ne bougent pas dans ce plan.

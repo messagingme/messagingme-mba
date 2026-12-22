@@ -1,14 +1,16 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { AuthRouteDeps } from '../src/auth/routes';
 import { decryptSecret, encryptSecret } from '../src/crypto/secretbox';
+import { FichiersDesPages, type FichiersDesPagesDeps } from '../src/propositions/fichiers';
 import { DevisDesPages, type DevisDesPagesDeps } from '../src/propositions/generation';
 import { Pennylane } from '../src/propositions/pennylane';
 import { Propositions } from '../src/propositions/service';
-import type { MagasinPropositions, PageProposition } from '../src/propositions/store.pg';
+import type { DocumentRssi, MagasinPropositions, PageProposition } from '../src/propositions/store.pg';
 import type { PropositionsPubliquesDeps } from '../src/http/propositions';
 import { buildServer, type ServerDeps } from '../src/server';
 import type { ReglagesPage } from '../web/lib/partage/proposition';
 import { FakeQueue } from './fake-queue';
+import { magasinFaux } from './magasin-objets-faux';
 import { FauxPennylane, JETON } from './pennylane-faux';
 import { verrousEnMemoire } from './verrous';
 
@@ -49,6 +51,7 @@ export const reglagesInventes = (): ReglagesPage => ({
  */
 export class PropositionsEnMemoire implements MagasinPropositions {
   readonly pages = new Map<string, PageProposition>();
+  readonly rssi: DocumentRssi[] = [];
 
   private prise(nom: string, sauf?: string): boolean {
     return [...this.pages.values()].some((p) => p.nom === nom && p.id !== sauf);
@@ -60,7 +63,7 @@ export class PropositionsEnMemoire implements MagasinPropositions {
   }
 
   async lister() {
-    return [...this.pages.values()].map(({ reglages: _r, hypotheses: _h, motDePasseChiffre: _m, anciensDevis: _a, ...p }) => structuredClone(p));
+    return [...this.pages.values()].map(({ reglages: _r, hypotheses: _h, motDePasseChiffre: _m, anciensDevis: _a, logo: _l, ...p }) => structuredClone(p));
   }
 
   async lire(id: string) {
@@ -77,7 +80,7 @@ export class PropositionsEnMemoire implements MagasinPropositions {
     if (this.prise(p.nom)) return 'adresse_prise' as const;
     const le = new Date('2027-01-15T09:00:00Z');
     return this.ecrire({
-      ...p, id: randomUUID(), statut: 'brouillon', version: 1, hypotheses: null, motDePasseChiffre: null, devis: null, devisAJour: true, anciensDevis: [],
+      ...p, id: randomUUID(), statut: 'brouillon', version: 1, hypotheses: null, motDePasseChiffre: null, devis: null, devisAJour: true, anciensDevis: [], logo: null,
       creePar: par, creeLe: le, modifiePar: par, modifieLe: le,
     });
   }
@@ -119,13 +122,44 @@ export class PropositionsEnMemoire implements MagasinPropositions {
       ...p, devis: e.devis, anciensDevis: e.anciensDevis, hypotheses: e.hypotheses ?? p.hypotheses, devisAJour: p.version === e.version || e.devis === null,
     });
   }
+
+  async rangerLogo(id: string, logo: PageProposition['logo']) {
+    const p = this.pages.get(id);
+    return p ? { page: this.ecrire({ ...p, logo }), ancienne: p.logo?.cle ?? null } : null;
+  }
+
+  async documents() {
+    return structuredClone(this.rssi);
+  }
+
+  async ajouterDocument(d: Parameters<MagasinPropositions['ajouterDocument']>[0], par: string) {
+    const document = { ...d, id: randomUUID(), ajoutePar: par, ajouteLe: new Date('2027-01-15T09:00:00Z') };
+    this.rssi.push(document);
+    return structuredClone(document);
+  }
+
+  async modifierDocument(id: string, patch: Parameters<MagasinPropositions['modifierDocument']>[1], par: string) {
+    const d = this.rssi.find((x) => x.id === id);
+    if (!d) return null;
+    const ancienne = d.cle;
+    Object.assign(d, patch, patch.cle === undefined ? {} : { ajoutePar: par });
+    return { document: structuredClone(d), ancienne: d.cle === ancienne ? null : ancienne };
+  }
+
+  async retirerDocument(id: string) {
+    const i = this.rssi.findIndex((x) => x.id === id);
+    return i < 0 ? null : this.rssi.splice(i, 1)[0]!.cle;
+  }
 }
 
 export const CODE_EQUIPE = 'Code-Invente';
 
-/** Le vrai serveur avec les pages de proposition, le vrai chiffrement, une comptabilité en mémoire, et l'horloge au 15 janvier 2027. */
-export function monterPropositions(auth: AuthRouteDeps, autres: Partial<ServerDeps> = {}, devis: Partial<DevisDesPagesDeps> = {}) {
+/** Le vrai serveur avec les pages de proposition, le vrai chiffrement, une comptabilité et un stockage en mémoire, et l'horloge au 15 janvier 2027. */
+export function monterPropositions(
+  auth: AuthRouteDeps, autres: Partial<ServerDeps> = {}, devis: Partial<DevisDesPagesDeps> = {}, fichiers: Partial<FichiersDesPagesDeps> = {},
+) {
   const store = new PropositionsEnMemoire();
+  const { magasin, objets } = magasinFaux();
   const cle = randomBytes(32).toString('hex');
   const compte = { dechiffrements: 0 };
   const pennylane = new FauxPennylane();
@@ -136,11 +170,12 @@ export function monterPropositions(auth: AuthRouteDeps, autres: Partial<ServerDe
       annuaire: async (siren) => ({ siren, nom: 'EXEMPLE SA', adresse: '1 rue du Test', codePostal: '75001', ville: 'PARIS' }),
       maintenant: () => new Date('2027-01-15T09:00:00Z'), attendre: async () => undefined, ...devis,
     }),
+    fichiers: new FichiersDesPages({ store, objets: magasin, chercher: async () => null, ...fichiers }),
     chiffrer: (clair) => encryptSecret(clair, cle),
     dechiffrer: (chiffre) => { compte.dechiffrements += 1; return decryptSecret(chiffre, cle); },
     maintenant: () => new Date('2027-01-15T09:00:00Z'),
   });
   const publiques: PropositionsPubliquesDeps = { propositions, secret: auth.secret, alerter: () => undefined };
   const server = buildServer({ queue: new FakeQueue(), auth, opsPropositions: propositions, propositionsPubliques: publiques, ...autres });
-  return { server, store, propositions, compte, pennylane, publiques };
+  return { server, store, objets, propositions, compte, pennylane, publiques };
 }

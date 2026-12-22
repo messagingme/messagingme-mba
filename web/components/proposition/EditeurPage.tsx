@@ -20,6 +20,7 @@ import { BlocDevis } from './BlocDevis';
 import { EditeurCartes } from './EditeurCartes';
 import { EditeurCas } from './EditeurCas';
 import { FenetreAcces } from './FenetreAcces';
+import { SiteEtLogo } from './SiteEtLogo';
 import { Statut } from './Statut';
 import { Bloc, ChampEuros, ChampListe, ChampNombre, ChampTexte, Grille, useGeste } from './commun';
 
@@ -200,10 +201,7 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
                 libelle="SIREN" valeur={identite.siren} max={40} testid="proposition-siren" exemple="123 456 789" onValeur={(v) => identifier({ siren: v })}
                 faux={sirenFaux ? t('Ce SIREN n’existe pas : un chiffre est faux ou manque', 'This SIREN does not exist: a digit is wrong or missing') : null}
               />
-              <ChampTexte
-                libelle={t('Site web', 'Website')} valeur={identite.site} max={300} testid="proposition-site" exemple="www.exemple.fr"
-                onValeur={(site) => identifier({ site })}
-              />
+              <SiteEtLogo jeton={jeton} page={page} site={identite.site} onSite={(site) => identifier({ site })} onPerdue={onPerdue} />
             </div>
             {page.aUnMotDePasse && (
               <p className="text-xs text-ink-500">
@@ -231,7 +229,7 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
           </Bloc>
 
           <Bloc
-            titre={t('Mise en place', 'Setup')} testid="proposition-mise-en-place"
+            titre={t('Mise en place', 'Setup')}
             aide={t(
               'Écrivez {entreprise} là où son nom doit apparaître. Les jours et les sessions sont un départ : le client les ajuste. Les prix, non.',
               'Write {entreprise} where its name should appear. Days and sessions are a starting point the customer adjusts. Prices are not.',
@@ -357,7 +355,7 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
             </Grille>
           </Bloc>
 
-          <Bloc titre={t('Messages WhatsApp', 'WhatsApp messages')} aide={t('Les prix de Meta, par message. Remplis avec ceux de la France.', 'Meta’s prices, per message. Filled in with those for France.')}>
+          <Bloc titre={t('Messages WhatsApp', 'WhatsApp messages')} aide={t('Les prix de Meta, par message. Ceux de la France sont déjà là.', 'Meta’s prices, per message. Those for France are already filled in.')}>
             <Grille>
               <ChampEuros
                 libelle="Marketing" valeur={msg.prixMarketingMicroEur} borne={BORNES.prixMessage} testid="proposition-marketing"
@@ -385,6 +383,17 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
             <EditeurCas cas={reglages.cas} onCas={(cas) => changer({ cas })} />
           </Bloc>
 
+          {page.logo !== undefined && (
+            <Bloc
+              titre={t('Documents RSSI', 'Security documents')}
+              aide={t('Les PDF de conformité, communs à toutes les pages. Ils se déposent sous la liste des pages.', 'The compliance PDFs, shared by all pages. They are uploaded below the list of pages.')}
+            >
+              <Case
+                coche={reglages.documentsRssi} testid="proposition-documents-rssi" libelle={t('Les montrer sur cette page', 'Show them on this page')}
+                onCoche={(documentsRssi) => changer({ documentsRssi })}
+              />
+            </Bloc>
+          )}
         </fieldset>
 
         <aside className={`${cardCls} space-y-4 lg:sticky lg:top-4`} data-testid="proposition-bilan">

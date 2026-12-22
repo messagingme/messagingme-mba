@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src https://api.messagingme.app; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src https://api.messagingme.app; base-uri 'none'; form-action 'none'">
 <title>Proposition WhatsApp · Messaging Me</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
@@ -47,8 +47,10 @@ button,input{font:inherit;color:inherit}
 .entete{background:#fff;border-bottom:1px solid var(--ligne);position:sticky;top:0;z-index:20}
 .entete-in{max-width:1240px;margin:0 auto;padding:18px 28px;min-height:82px;display:flex;align-items:center;gap:22px}
 .entete .client{font-size:22px;font-weight:800;letter-spacing:-.01em;line-height:1.2;min-width:0;overflow-wrap:anywhere}
-.entete .x{color:var(--gris);font-size:22px;font-weight:300}
+.entete .x{color:var(--gris);font-size:22px;font-weight:300;line-height:1;transform:translateY(-3px)}
 .entete img{height:30px;width:auto;display:block;flex:none}
+/* Le logo du client vient de son site, donc de toutes les formes : il tient dans une boîte, sans se déformer. */
+.entete .logo{height:46px;max-width:min(240px,38vw);object-fit:contain;flex:0 1 auto;min-width:0}
 .entete .doc{margin-left:auto;font-weight:700;font-size:15px;white-space:nowrap}
 .titre{max-width:1240px;margin:0 auto;padding:44px 28px 8px}
 .titre h1{font-size:40px;line-height:1.15;letter-spacing:-.02em;margin:0 0 10px;font-weight:800;outline:none}
@@ -146,6 +148,28 @@ button,input{font:inherit;color:inherit}
 
 /* Le récapitulatif */
 .recap{position:sticky;top:110px;display:flex;flex-direction:column;gap:16px}
+/* Les documents RSSI : le bouton, puis sa fenêtre */
+.rssi{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--action);border:0;border-radius:var(--rayon);padding:16px 18px 16px 20px;cursor:pointer;color:#fff;box-shadow:0 8px 22px rgb(0 128 214 / .28);transition:background .15s,transform .15s}
+.rssi:hover{background:var(--action-hover);transform:translateY(-1px)}
+.rssi svg{flex:none;width:34px;height:34px}
+.rssi b{display:block;font-size:16px;line-height:1.3}
+.rssi span{font-size:13px;color:rgb(255 255 255 / .85);min-width:0}
+.rssi .consulter{margin-left:auto;flex:none;background:#fff;color:var(--action);font-weight:700;border-radius:99px;padding:8px 14px}
+.fenetre{border:0;border-radius:var(--rayon);padding:0;width:min(680px,calc(100vw - 32px));max-height:calc(100vh - 48px);color:var(--encre);box-shadow:0 30px 80px rgb(1 6 48 / .35)}
+.fenetre::backdrop{background:rgb(1 6 48 / .55)}
+/* Quatorze documents dépassent d'un petit écran : la liste défile, son titre et sa croix restent. */
+.fenetre-tete{position:sticky;top:0;background:#fff;display:flex;align-items:flex-start;gap:16px;padding:24px 26px 12px}
+.fenetre-tete h2{margin:0;font-size:22px;letter-spacing:-.01em;line-height:1.25}
+.fenetre-tete p{margin:6px 0 0;color:var(--gris);font-size:14px}
+.fenetre-tete button{margin-left:auto;border:0;background:var(--wash);color:var(--action);width:44px;height:44px;border-radius:50%;font-size:24px;line-height:1;padding:0 0 7px;cursor:pointer;flex:none}
+.fenetre-corps{padding:0 26px 24px}
+.fenetre-corps h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--gris);margin:20px 0 8px;font-weight:700}
+.document{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--ligne);background:#fff;border-radius:12px;padding:12px 14px;margin-top:8px;cursor:pointer;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.document:hover{border-color:var(--action)}
+.document:disabled{opacity:.55;cursor:wait}
+.document small{margin-left:auto;font-size:12px;font-weight:700;color:var(--action);background:var(--wash);border-radius:99px;padding:4px 10px;flex:none}
+.fenetre [role=status]{margin:0;padding:0 26px 22px;color:var(--rouge);font-size:14px;font-weight:600}
+.fenetre [role=status]:empty{display:none}
 .total{background:var(--nuit);color:#fff;border-radius:var(--rayon);padding:28px}
 .total h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:rgb(255 255 255 / .65);font-weight:700;margin:0}
 .total .v{font-size:clamp(30px,10vw,44px);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:10px 0 4px}
@@ -191,6 +215,9 @@ button,input{font:inherit;color:inherit}
   .entete-in{padding:14px 18px;gap:14px;min-height:0}
   .entete .client{font-size:17px}
   .entete img{height:22px}
+  .entete .logo{height:34px}
+  .fenetre-tete{padding:18px 18px 10px}
+  .fenetre-corps{padding:0 18px 18px}
   .entete .doc{display:none}
   .titre,.grille{padding-left:16px;padding-right:16px}
   .projet{padding:6px 18px 20px}
@@ -230,6 +257,7 @@ button,input{font:inherit;color:inherit}
 <div id="proposition" hidden>
 <header class="entete">
   <div class="entete-in">
+    <img class="logo" id="logo" alt="" hidden>
     <span class="client" id="client"></span>
     <span class="x" aria-hidden="true">×</span>
     <img src="/messagingme-logo.png" alt="Messaging Me">
@@ -356,6 +384,11 @@ button,input{font:inherit;color:inherit}
 
   <a class="flottant" href="#recap"><span>Total de la proposition</span><b id="total-flottant"></b></a>
   <aside class="recap" id="recap">
+    <button type="button" class="rssi" id="rssi-ouvrir" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
+      <span><b>Documents pour votre RSSI</b><span id="rssi-nombre"></span></span>
+      <span class="consulter">Consulter</span>
+    </button>
     <div class="total">
       <h2>Total de la proposition</h2>
       <div class="v" id="total" aria-live="polite"></div>
@@ -383,6 +416,15 @@ button,input{font:inherit;color:inherit}
     <p class="note" id="frais"></p>
   </aside>
 </main>
+
+<dialog class="fenetre" id="rssi" aria-labelledby="rssi-titre">
+  <div class="fenetre-tete">
+    <div><h2 id="rssi-titre">Sécurité et conformité</h2><p>Les documents de Messaging Me à l'attention de votre RSSI et de votre DPO, en PDF.</p></div>
+    <button type="button" id="rssi-fermer" aria-label="Fermer">×</button>
+  </div>
+  <div class="fenetre-corps" id="rssi-liste"></div>
+  <p id="rssi-msg" role="status"></p>
+</dialog>
 </div>
 </body>
 </html>

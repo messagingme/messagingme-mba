@@ -28,13 +28,18 @@ Le lot 1 est en production et fermé à tous (`HISTORIQUE_WHATSAPP_ESPACES` vide
 sur `meta_message_id` ne filtre pas l'espace ; le bail n'a pas de jeton de garde ; un compte 360dialog dans la liste écrirait
 une erreur par minute ; le passage à plusieurs lots (plus de 500 fils) n'est pas exercé par un test.
 
-## Les pages de proposition créées depuis `/ops` (en construction depuis le 2026-12-22)
+## 🟡 Les pages de proposition créées depuis `/ops` : ce qui reste (2026-12-22, aucun rouge)
 
-Un onglet « Pages devis » où l'équipe remplit un formulaire et publie une page de proposition privée sur la vitrine, avec
-son devis. Six lots, deux livraisons : `docs/superpowers/plans/2026-12-22-pages-devis.md`.
+Plan `docs/superpowers/plans/2026-12-22-pages-devis.md`.
 
-- **Après la livraison**, les pages faites à la main y migrent, quand Julien le décide : leur dossier, leur entrée dans
-  `DOSSIERS_PRIVES` et leur réécriture dans `site/vercel.json` quittent ce dépôt.
+- **L'essai réel qui clôt** : la page d'essai décrite à la fin du plan, du formulaire au PDF.
+- **Les pages faites à la main y migrent**, quand Julien le décide : leur dossier, leur entrée dans `DOSSIERS_CHIFFRES` et
+  leur réécriture dans `site/vercel.json` quittent ce dépôt.
+- **Les réglages d'un client se perdent s'il recharge l'onglet** sans devis généré : les garder dans son navigateur est un
+  choix de Julien.
+- **Le titre de l'onglet garde le nom de l'entreprise** une fois la page refermée (accès expiré).
+- **« Mise en place » est coupé dans la frise** quand elle ne dure qu'un mois.
+- **`reglages.format` n'est jamais comparé** par une page restée ouverte : à faire avant de changer la forme des réglages.
 
 ## 🟡 La parité des deux CSM, lot 8 : ce qui reste (2026-12-22, aucun rouge)
 

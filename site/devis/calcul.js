@@ -217,6 +217,8 @@ export const casNeuf = (id) => ({
 export const volumeAffiche = (parAn, periode) => (periode === 'mois' ? arrondir(parAn / 12, 2) : parAn);
 export const volumeParAn = (affiche, periode) => Math.round(periode === 'mois' ? affiche * 12 : affiche);
 export const nombre = (n, decimales = 0) => n.toLocaleString('fr-FR', { maximumFractionDigits: decimales });
+export const LOGO_MAX = 300000;
+export const DOCUMENT_RSSI_MAX = 10 * 1024 * 1024;
 export const accorder = (n, mot) => `${nombre(n, 2)} ${mot}${n >= 2 ? 's' : ''}`;
 export function ecrireInclus({ utilisateursInclus, heuresCsmIncluses, conversationsIncluses }) {
     return [

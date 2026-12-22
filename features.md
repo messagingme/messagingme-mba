@@ -5329,7 +5329,26 @@ boîte par sous-menu.
   budget d'équipe de Vercel. **Réglages** : les seuils, la grille de prix, les numéros fournis, les adresses
   d'exploitation. **Dupliquer** : la copie d'un scénario dans un autre espace (ci-dessous). **Villes** (2026-12-15) : la
   ville Scaleway et la poste des e-mails, deux jouets de simulation de la plateforme, servis depuis la base à la seule
-  session d'exploitation ; une nouvelle version se charge depuis son fichier HTML, avec une note.
+  session d'exploitation ; une nouvelle version se charge depuis son fichier HTML, avec une note. **Pages devis**
+  (2026-12-22) : une page de proposition par client (ci-dessous).
+- ✅ **Une page de proposition par client, sans développeur** (onglet **Pages devis**, 2026-12-22). On
+  part d'une page existante ou de zéro (nos textes habituels et les prix de Meta, aucun prix à nous), on donne l'entreprise
+  et l'adresse, puis un formulaire règle ce que le client verra : le calendrier, les cartes de la mise en place, le prix de
+  la journée, les options, la formation, la licence et ce qu'elle inclut, le prix des messages, et ses cas d'usage (volume
+  par an ou par mois, délivrance, réponses, échanges). La mise en ligne refuse une page à laquelle il manque un prix, et dit
+  lequel ; elle donne l'adresse et le mot de passe à transmettre, que l'on relit ou que l'on change ensuite. Un prix changé
+  arrive chez le client dans la minute, sans toucher à ses réglages. Si deux personnes modifient la même page, la seconde est
+  prévenue et garde sa saisie. Une page archivée ne s'ouvre plus, et son adresse ne sert à personne d'autre. Le **logo** du
+  client se trouve seul sur son site, ou se dépose. Les **documents RSSI** (nos PDF de sécurité, rangés par thème) se déposent
+  une fois pour toutes les pages, et une case par page dit si son client les voit.
+- ✅ **La page que le client ouvre** (`app.messagingme.fr/devis/<nom>`, 2026-12-22) : derrière le mot de passe, il règle la
+  durée du projet, la mise en place, l'exploitation, le mois de départ, les jours, les utilisateurs, les heures de CSM et ses
+  volumes, et voit le total, le détail et les conditions de facturation se recalculer, au bureau comme au téléphone. Il y
+  télécharge nos documents RSSI.
+- ✅ **Le devis Pennylane, depuis la page du client** (2026-12-22) : l'équipe tape son code, et le devis naît dans Pennylane avec les
+  réglages affichés, au client trouvé ou créé par son SIREN. Régénéré, c'est le même devis, au même numéro : toutes les personnes
+  qui ouvrent la page voient le dernier, le téléchargent, et peuvent reprendre ses réglages. Un prix changé dans `/ops` le met à
+  jour tout seul. Accepté, il ne change plus ; refusé, expiré ou supprimé, le suivant en crée un neuf.
 - ✅ **Incidents de santé analysés** (activé le 2026-11-23). Chaque alerte de santé ou de charge fige l'état du système
   au moment où elle part, puis réveille une tâche Claude dans le cloud qui l'analyse et la classe sur une de quatre
   issues : pas d'action (avec la raison), approbation demandée, correction faite d'urgence, ou problème d'archi à
