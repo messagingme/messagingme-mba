@@ -570,7 +570,7 @@ ne répond pas : `documentation.md` § 7, les plafonds.
 tous), par la connexion habituelle avec `ops: true`, PUIS leur second facteur (enrôlement obligatoire sans
 facteur). Au bout, une session de portée `ops` de 12 h, qu'aucune route d'espace n'accepte (et une session
 d'espace n'ouvre pas `/ops`). La garde (`makeRequireOps`) relit À CHAQUE REQUÊTE l'adresse de l'identité EN BASE
-dans la liste et son facteur actif : retirer une adresse (puis `--force-recreate`) coupe l'accès tout de suite.
+dans la liste et son facteur actif : retirer une adresse (secret du conteneur `mba-api`, qui redémarre seul) coupe l'accès.
 Chaque écriture signe sa trace de l'adresse de son auteur (`par`, `auteurOps`). La surveillance reste : au 5e
 refus en 5 minutes, alerte Telegram throttlée à une par demi-heure, chaque refus journalisé, 🔴 **le jeton présenté
 JAMAIS**. Le détail et ses trois remparts : `documentation.md` § 7.

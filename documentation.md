@@ -7867,9 +7867,12 @@ porte l'adresse et le moyen qui a prouvé le facteur.
   (une session d'espace, même d'admin, même au même secret, n'ouvre pas `/ops`).
 - **Relu à CHAQUE requête** (`makeRequireOps`) : la signature d'abord (un appel sans session valide ne coûte
   aucune lecture), puis l'identité relue en base : son adresse (celle de la BASE, pas celle du jeton) doit être
-  dans la liste, et son facteur toujours actif. Retirer quelqu'un de `OPS_EMAILS` (puis `--force-recreate`) ou
-  réinitialiser son facteur coupe son accès à la requête suivante, sans attendre 12 heures. L'ancien en-tête
-  `x-ops-token` n'est plus lu nulle part, ni autorisé par le CORS.
+  dans la liste, et son facteur toujours actif. Retirer quelqu'un de `OPS_EMAILS`, une fois
+  le conteneur redémarré, ou réinitialiser son facteur coupe son accès à la requête suivante, sans attendre 12 heures.
+  L'ancien en-tête `x-ops-token` n'est plus lu nulle part, ni autorisé par le CORS.
+- **La liste se change dans la console Scaleway** : `OPS_EMAILS` est une variable SECRÈTE du conteneur `mba-api`, qui
+  redémarre seul à l'enregistrement. La console affiche l'EMPREINTE (`$argon2id$...`), jamais la valeur : on l'efface et
+  on retape la liste ENTIÈRE en clair, séparée par des virgules. Pas pendant un déploiement, qui écrit le même conteneur.
 - 🔴 **L'inscription libre refuse une adresse de la liste** (`/auth/signup`, même 409 qu'une adresse prise, sans
   demande ni e-mail) : une adresse d'exploitation naît par une invitation ou par Google. Le lien d'inscription prouve
   désormais l'adresse (2026-11-05), mais la décision du lot laisse `/ops` tel quel ; le refus est gardé. N'inscrire
