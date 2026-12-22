@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : les agences et leurs espaces marchands, la base (migration 0367) puis le serveur, fermés à tous
+
+Une agence ouvre des espaces pour ses clients marchands, choisit leur formule et y met son équipe. Livré fermé : aucune agence
+n'existe tant que l'exploitation n'en ouvre pas une dans `/ops`, et la console arrive avec la livraison suivante.
+
+- **La migration est partie seule, avant son code** (`1afef3f63`, run 51143816778). Elle redéfinit `offre_de_l_espace`, que toutes
+  les gardes lisent : l'offre de chaque espace a été relevée en production avant et après, sans aucune différence.
+- **La purge lisait l'offre sans savoir qu'une agence la change.** Une formule baissée par l'agence n'a pas de ligne dans
+  `abonnements_offre` : sans `formule_agence_le` et `suspendue_le` dans le texte de la descente, les messages d'un marchand
+  partaient sans les jours de grâce.
+- **L'équipe de l'agence s'aligne dans la transaction qui la change**, sous le verrou de la ligne de l'agence : une personne retirée
+  pendant qu'un espace s'ouvre y aurait sinon gardé un accès.
+- **Rien ne s'achète chez un marchand** : la garde se pose au montage des modules qui vendent, une écriture ajoutée demain est donc
+  refusée sans qu'on y pense. Un test relève les routes sur le registre et les appelants des outils dans le code.
+- **La relecture a trouvé deux gestes oubliés**, corrigés avant l'envoi : réinitialiser le second facteur d'un collègue, refusé dès le
+  premier client ouvert, et « remplacer » un numéro fourni, qui en attribuait un sans abonnement.
+
 ## 2026-12-22 : les écrans de Meta en anglais, pour qui lit la console et l'aide en anglais
 
 Demande de Julien : ses films de l'essai montrent la fenêtre de Meta en anglais, alors que la console anglaise et l'aide

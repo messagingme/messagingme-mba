@@ -7337,6 +7337,27 @@ Spec `docs/superpowers/specs/2026-12-16-offre-solo-design.md`. Une cinquième of
 - La conservation d'un Solo est explicite dans `dureeConservationSql` (sans branche, il tomberait dans le défaut du
   Business) ; un Pro qui descend en Solo repart du délai de 30 jours à la fin de son Pro, comme une Free.
 
+### Les agences et leurs espaces marchands
+
+Une **agence** est un espace existant que l'exploitation déclare dans `/ops` (`agences`, une ligne par espace). Elle ouvre des
+espaces **marchands** (`tenants.agence_id`), chacun avec la formule qu'elle choisit (`formule_agence` : `base`, `solo` ou `pro`).
+Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts` (l'agence) et `src/http/ops-agences.ts`.
+
+- **L'offre** vient toujours de `offre_de_l_espace` : une Entreprise ou un Business posés à la main passent avant, puis la formule de
+  l'agence, et l'espace de l'agence elle-même est en Pro. Agence suspendue : tous ses espaces sont en Free, et chacun retrouve sa
+  formule à la reprise. `OffreEspace.agence` dit le rôle de l'espace, et il est requis.
+- 🔴 **La conservation des messages lit les dates de l'agence** (`DESCENTE_AGENCE_SQL`, `src/inbox/retention.ts`). Une nouvelle façon
+  de faire descendre un espace y entre, sinon la purge efface sans grâce. La même formule redemandée n'écrit rien : sa date
+  repousserait la grâce.
+- 🔴 **Un `:clientId` n'est lu que par le poseur du module**, qui vérifie qu'il est un marchand de l'agence de la session, et rend le
+  même 404 dans tous les autres cas.
+- **Les gens de l'agence** ont chez chaque marchand un compte administrateur (`users.membre_agence`), que seul `alignerMembres` écrit,
+  dans la transaction qui change l'équipe et sous le verrou de la ligne `agences`. Ils n'occupent aucune place
+  (`OCCUPE_UNE_PLACE_SQL`), ne reçoivent rien du tour de rôle, et le marchand ne peut pas y toucher (`compte_agence`).
+- **Rien ne s'achète chez un marchand** (`src/agences/achats.ts`) : les écritures des modules qui vendent, les outils de vente de Claude
+  et du CSM, et les achats d'une mise en ligne rendent `gere_par_agence`. Ni essai, ni crédit offert, ni e-mail du produit.
+- **Une agence qui a des marchands ne se supprime pas** : refusée avant tout geste chez un tiers, ses marchands nommés.
+
 ### Le Crédit WhatsApp : payer ses messages sur un solde chez nous
 
 **Responsabilité.** Un espace dont un numéro est sur la ligne de crédit d'un partenaire paie ses messages WhatsApp sur un
