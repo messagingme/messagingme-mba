@@ -142,7 +142,8 @@ export function Modale({
 
   return (
     <div
-      className={`fixed inset-0 z-[60] flex items-center justify-center bg-ink-900/30 p-4${aCoteDuPanneau ? ' lg:pr-[25rem]' : ''}`}
+      // `!m-0` : dans un parent `space-y-*`, la marge entre frères descendrait le voile et laisserait une bande claire en haut.
+      className={`fixed inset-0 !m-0 z-[60] flex items-center justify-center bg-ink-900/30 p-4${aCoteDuPanneau ? ' lg:pr-[25rem]' : ''}`}
       onMouseDown={(e) => { departDuClic.current = e.target; }}
       onClick={(e) => { if (fermeture === 'partout' && e.target === e.currentTarget && departDuClic.current === e.currentTarget) onClose(); }}
       role="dialog"
