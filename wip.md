@@ -123,9 +123,10 @@ virtuel (la voix) est GELÉ (Julien, 2026-12-18). Le lot 5 (les synchronisations
 l'audience, `646443c44`, plugin 0.3.144) est en production depuis le 2026-12-21. L'essai 401 est passé (Julien,
 2026-12-21) ; ses sept retours (lot 6, `5dc893340`, plugin 0.3.145) sont en production le même jour : à rejouer par
 Julien dans la console. Le lot 7 (contacts, champs et Inbox : onze écritures
-que le CSM de la console fait lui-même, `3d548009c`) est en production depuis le 2026-12-22, essai réel 406. Reste de la
-parité : la cartographie des autres familles d'écritures (agent de Meta, scénarios, formulaires et publicités,
-intégrations restantes, compte et offre), les jaunes au backlog.
+que le CSM de la console fait lui-même, `3d548009c`) est en production depuis le 2026-12-22, essai réel 406. Le lot 8
+(scénarios, formulaires, modèles d'e-mail, messages RCS et publicités : quatorze écritures, `b4ea52440`) l'est le même jour,
+essai réel 408. Reste de la parité : la cartographie des autres familles d'écritures (agent de Meta, intégrations
+restantes, compte et offre), les jaunes au backlog.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 

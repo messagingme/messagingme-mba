@@ -5,6 +5,28 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : le CSM de la console prépare lui-même les scénarios, les formulaires et les publicités (parité des deux CSM, lot 8, `b4ea52440`)
+
+Plan `docs/superpowers/plans/2026-12-22-parite-scenarios-formulaires-publicites.md`, famille choisie par Julien le même
+jour. Quatorze écritures passent du « je vous dis où cliquer » au « je le fais et je vous montre où » : `rename_scenario`,
+`create_scenario_report`, `update_scenario_report`, `update_whatsapp_form`, `duplicate_whatsapp_form`,
+`refresh_whatsapp_forms`, `create_email_template`, `update_email_template`, `create_rcs_message`, `update_rcs_message`,
+`create_ad_draft`, `update_ad_draft`, `pause_ad`, `set_ad_archived`. Dehors : `set_template_per_recipient_document`.
+
+- **Les écrans** : l'objet s'entoure dans sa liste, jamais dans son éditeur, dont l'enregistrement automatique écraserait
+  l'écriture suivante. `/workflows?id=` ouvre « Tous » quand le dossier retenu cache le scénario, `/publicites?id=` déplie
+  les archivées, `/dashboard/tableaux?tableau=` ouvre le tableau ; l'adresse perd son paramètre au premier geste contraire
+  de la personne. Un brouillon de publicité se montre sans compte publicitaire connecté.
+- **Les accords** : la raison `ecrasement` couvre un contenu remplacé ou vidé (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`), avec
+  une phrase par outil et le nom actuel de l'objet, lu en base (`nomActuel`) : l'appel n'en porte que l'identifiant.
+- **Relecture** : aucun rouge, huit jaunes corrigés dans le lot. Un défaut plus ancien trouvé en passant : « Mes tableaux »
+  gardait les mesures d'un tableau sous le nom d'un autre quand on en changeait pendant une lecture lente, et « Mettre à
+  jour » les enregistrait.
+- **Un test instable corrigé** : l'import de l'historique WhatsApp relisait l'heure entre l'écriture et l'attente ; un
+  changement de seconde rendait `integration` rouge sur `main`. L'heure de référence est figée.
+- **Déploiement** `51103619769` (sans migration). Pas de publication du plugin : aucun de ses fichiers n'a changé.
+  Essai réel 408 (Julien, SANDBOX).
+
 ## 2026-12-22 : la reconnexion sous un nouvel identifiant Meta, vérifiée chez un vrai client
 
 L'espace qui avait révélé le défaut (`33890ce79`) a renouvelé sa liaison à 16 h 15 UTC : l'identifiant remplacé sur place, la

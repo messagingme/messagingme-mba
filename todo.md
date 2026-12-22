@@ -28,6 +28,15 @@ Le lot 1 est en production et fermé à tous (`HISTORIQUE_WHATSAPP_ESPACES` vide
 sur `meta_message_id` ne filtre pas l'espace ; le bail n'a pas de jeton de garde ; un compte 360dialog dans la liste écrirait
 une erreur par minute ; le passage à plusieurs lots (plus de 500 fils) n'est pas exercé par un test.
 
+## 🟡 La parité des deux CSM, lot 8 : ce qui reste (2026-12-22, aucun rouge)
+
+- **Un modèle WhatsApp créé ou corrigé par le CSM peut rester caché par son dossier** : `/templates` garde l'onglet de
+  dossier de la dernière visite, sans le `?id=` que `/workflows` a reçu (`montrerTous`, `web/components/BarreDossiers.tsx`).
+- **`set_template_per_recipient_document` n'a pas encore son écran** (`ECRITURES_A_CARTOGRAPHIER`, `src/csm/console/cibles.ts`).
+- **`tests/http-import.test.ts` est instable en CI** (« un fichier lent à lire ne bloque pas la boucle ») : 328,5 ms contre une
+  borne de 327,1, sur `24b42ff7d`. La borne est le quart de la durée, et la durée a baissé avec papaparse 5.7.2 ; un fil
+  bloqué donnerait un retard proche de la durée entière, donc la moitié distinguerait encore les deux cas.
+
 ## 🟡 Automation HubSpot, Marketing et PDF du bloc : ce que la relecture a laissé (2026-12-22, aucun rouge)
 
 - **Un refus d'une ligne HubSpot ne se voit nulle part** pour le client (l'issue n'est que journalisée) : l'inscrire au
