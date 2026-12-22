@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { elementsHistorique, texteAffiche } from '../src/csm/console/historique';
+import { elementsHistorique, HISTORIQUE_MAX, texteAffiche } from '../src/csm/console/historique';
 import type { LigneHistorique } from '../src/csm/console/seance-store.pg';
 
 /**
@@ -85,6 +85,10 @@ describe('🔴 la recherche ne gèle pas l’API (relecture du lot)', () => {
     expect(elementsHistorique(lignes, 'zzqx')).toEqual([]);
     expect(performance.now() - debut).toBeLessThan(1500);
   });
+});
+
+it('la liste couvre les 30 jours de rétention d’une personne qui ouvre huit séances par jour (mesuré en production)', () => {
+  expect(HISTORIQUE_MAX).toBeGreaterThanOrEqual(8 * 30);
 });
 
 describe('le texte affiché', () => {

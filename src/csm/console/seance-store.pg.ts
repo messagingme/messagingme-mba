@@ -38,17 +38,19 @@ export interface LigneHistorique {
   majLe: Date;
   /** Le premier message de la personne, coupé : le titre de la séance. */
   premier: string;
-  /** Ses derniers textes visibles, chacun coupé ; vide quand on ne cherche pas. */
+  /** Ses textes visibles, dans la borne du volume total ; vide quand on ne cherche pas. */
   textes: TexteVisible[];
 }
 
 /**
- * 🔴 LES BORNES DE L'HISTORIQUE (relecture du lot) : sans elles, un admin qui remplit ses 50 séances de messages de 4 000
+ * 🔴 LES BORNES DE L'HISTORIQUE (relecture du lot) : sans elles, un admin qui remplit ses séances de messages de 4 000
  * caractères faisait décoder et parcourir 120 millions de caractères à chaque recherche, la copie de l'API gelée pour
- * tous les espaces. La recherche lit les derniers textes de chaque séance, chacun coupé.
+ * tous les espaces. La borne porte sur le volume TOTAL, les textes les plus récents d'abord : une borne par séance ou par
+ * message coupait l'usage ordinaire (mesuré le 2026-12-22 : un quart des messages dépasse 1 000 caractères, la personne la
+ * plus active en a 260 000 en six jours), sans protéger mieux. Un message se lit en entier jusqu'à la borne de la saisie.
  */
-export const TEXTES_PAR_SEANCE = 100;
-export const TEXTE_HISTORIQUE_MAX = 1000;
+export const HISTORIQUE_CARACTERES_MAX = 2_000_000;
+export const TEXTE_HISTORIQUE_MAX = 4000;
 const PREMIER_MAX = 300;
 
 const textesSchema = z.array(z.object({ id: z.string(), role: z.enum(['client', 'csm']), texte: z.string() }));
@@ -179,23 +181,29 @@ export class PgSeanceCsmStore implements SeanceCsmStore {
 
   async historique(tenantId: string, userId: string, limite: number, avecTextes: boolean): Promise<LigneHistorique[]> {
     const r = await this.pool.query<{ id: string; ouverte: boolean; maj_le: Date; premier: string | null; textes: unknown }>(
-      `select s.id, s.ouverte, s.maj_le,
-              (select left(e->>'texte', $5) from jsonb_array_elements(s.fil) with ordinality as x(e, n)
-                where e->>'role' = 'client' order by n limit 1) as premier,
-              case when $4::boolean then coalesce((
-                select jsonb_agg(jsonb_build_object('id', d.id, 'role', d.role, 'texte', d.texte) order by d.n)
-                  from (select e->>'id' as id, e->>'role' as role, left(e->>'texte', $6) as texte, n
-                          from jsonb_array_elements(s.fil) with ordinality as x(e, n)
-                         where e->>'role' in ('client', 'csm') and coalesce(e->>'texte', '') <> ''
-                         order by n desc
-                         limit $7) d), '[]'::jsonb)
-              else '[]'::jsonb end as textes
-         from csm_seances s
-        where s.tenant_id = $1 and s.user_id = $2
-          and exists (select 1 from jsonb_array_elements(s.fil) e where e->>'role' = 'client')
-        order by s.maj_le desc
-        limit $3`,
-      [tenantId, userId, Math.max(1, Math.floor(limite)), avecTextes, PREMIER_MAX, TEXTE_HISTORIQUE_MAX, TEXTES_PAR_SEANCE],
+      `with recentes as (
+         select s.id, s.ouverte, s.maj_le, s.fil from csm_seances s
+          where s.tenant_id = $1 and s.user_id = $2
+            and exists (select 1 from jsonb_array_elements(s.fil) e where e->>'role' = 'client')
+          order by s.maj_le desc, s.id
+          limit $3
+       ), visibles as (
+         select r.id as seance, r.maj_le, x.n, x.e->>'id' as id, x.e->>'role' as role, left(x.e->>'texte', $6) as texte
+           from recentes r, jsonb_array_elements(r.fil) with ordinality as x(e, n)
+          where $4::boolean and x.e->>'role' in ('client', 'csm') and coalesce(x.e->>'texte', '') <> ''
+       ), cumules as (
+         select v.*, sum(length(v.texte)) over (order by v.maj_le desc, v.seance, v.n desc) as cumul from visibles v
+       ), gardes as (
+         select c.seance, jsonb_agg(jsonb_build_object('id', c.id, 'role', c.role, 'texte', c.texte) order by c.n) as textes
+           from cumules c where c.cumul <= $7 group by c.seance
+       )
+       select r.id, r.ouverte, r.maj_le,
+              (select left(x.e->>'texte', $5) from jsonb_array_elements(r.fil) with ordinality as x(e, n)
+                where x.e->>'role' = 'client' order by x.n limit 1) as premier,
+              coalesce(g.textes, '[]'::jsonb) as textes
+         from recentes r left join gardes g on g.seance = r.id
+        order by r.maj_le desc, r.id`,
+      [tenantId, userId, Math.max(1, Math.floor(limite)), avecTextes, PREMIER_MAX, TEXTE_HISTORIQUE_MAX, HISTORIQUE_CARACTERES_MAX],
     );
     return r.rows.map((l) => {
       const textes = textesSchema.safeParse(l.textes);

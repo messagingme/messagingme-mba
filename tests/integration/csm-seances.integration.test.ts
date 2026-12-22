@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
-import { PgEnveloppeCsmStore, PgSeanceCsmStore, TEXTE_HISTORIQUE_MAX, TEXTES_PAR_SEANCE } from '../../src/csm/console/seance-store.pg';
+import { PgEnveloppeCsmStore, PgSeanceCsmStore, HISTORIQUE_CARACTERES_MAX, TEXTE_HISTORIQUE_MAX } from '../../src/csm/console/seance-store.pg';
 
 /**
  * LA SÉANCE DU CSM DE LA CONSOLE ET SON ENVELOPPE, CONTRE UNE VRAIE BASE (lot 4, livraison 4.2 ; migration 0356).
@@ -167,19 +167,27 @@ describe.skipIf(!url)('la séance du CSM de la console, en base', () => {
     expect(await seancesA.historique(autre.t, u, 50, true)).toEqual([]);
   });
 
-  it('🔴 historique borné : les derniers textes de chaque séance, chacun coupé ; le titre reste le premier message', async () => {
+  it('🔴 historique borné par son volume TOTAL, les plus récents d’abord ; un message ordinaire se lit en entier', async () => {
     const { t, u } = await espace('itest-csm-historique-borne');
+    const ancienne = await seancesA.ouvrirOuReprendre(t, u);
+    await seancesA.fermer(t, u, ancienne.id);
+    await poserFil(ancienne.id, [client('v1', 'Une vieille question')], '3 days');
     const s = await seancesA.ouvrirOuReprendre(t, u);
     const long = 'x'.repeat(TEXTE_HISTORIQUE_MAX + 500);
-    const fil = Array.from({ length: TEXTES_PAR_SEANCE + 20 }, (_, i) => client(`c${i}`, i === 0 ? `Premier ${long}` : long));
-    await poserFil(s.id, fil, '1 minute');
-    const [l] = await seancesA.historique(t, u, 50, true);
-    expect(l!.textes).toHaveLength(TEXTES_PAR_SEANCE);
-    expect(l!.textes[0]!.id).toBe('c20');
-    expect(l!.textes.at(-1)!.id).toBe(`c${TEXTES_PAR_SEANCE + 19}`);
-    expect(Math.max(...l!.textes.map((x) => x.texte.length))).toBe(TEXTE_HISTORIQUE_MAX);
-    expect(l!.premier.startsWith('Premier x')).toBe(true);
-    expect(l!.premier.length).toBeLessThanOrEqual(300);
+    const gardes = HISTORIQUE_CARACTERES_MAX / TEXTE_HISTORIQUE_MAX;
+    await poserFil(s.id, Array.from({ length: gardes + 10 }, (_, i) => client(`c${i}`, i === 0 ? `Premier ${long}` : long)), '1 minute');
+    const [recente, vieille] = await seancesA.historique(t, u, 50, true);
+    expect(recente!.textes).toHaveLength(gardes);
+    expect(recente!.textes[0]!.id).toBe('c10');
+    expect(recente!.textes.at(-1)!.id).toBe(`c${gardes + 9}`);
+    expect(Math.max(...recente!.textes.map((x) => x.texte.length))).toBe(TEXTE_HISTORIQUE_MAX);
+    expect(recente!.premier.startsWith('Premier x')).toBe(true);
+    expect(recente!.premier.length).toBeLessThanOrEqual(300);
+    // Le volume épuisé par la récente : la vieille reste dans la liste, son titre compris.
+    expect(vieille).toMatchObject({ id: ancienne.id, premier: 'Une vieille question', textes: [] });
+    // Une réponse du CSM dépasse souvent 1 000 caractères : la fin se cherche aussi.
+    await poserFil(s.id, [client('d1', `${'y'.repeat(2900)} introuvable`)], '1 minute');
+    expect((await seancesA.historique(t, u, 50, true))[0]!.textes[0]!.texte.endsWith('introuvable')).toBe(true);
   });
 
   it('🔴 rouvrir ferme l’ouverte et rouvre la cible ; deux rouvertures simultanées laissent une seule séance ouverte', async () => {

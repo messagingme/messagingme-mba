@@ -40,10 +40,15 @@ Les séances fermées restaient déjà en base 30 jours, sans rien pour les retr
   référence, l'e2e rouge avant, vert après).
 - **Relecture** : un rouge corrigé dans le lot. La recherche construisait une table caractère par caractère sur TOUT
   l'historique, sans borne en base : un admin qui remplit ses 50 séances gelait la copie de l'API pour tous les espaces
-  (1,2 µs par caractère, 6,7 s mesurées sur 5 millions). La requête est bornée (`TEXTES_PAR_SEANCE`,
-  `TEXTE_HISTORIQUE_MAX`) et un tri bon marché passe d'abord. Quatre jaunes au backlog.
+  (1,2 µs par caractère, 6,7 s mesurées sur 5 millions). La requête est bornée et un tri bon marché passe d'abord.
+  Quatre jaunes au backlog.
 - **Déploiement** de l'API `50883027592` (`308c2a0c6`, sans migration) le 21 au soir, les trois conteneurs dessus ;
-  sonde : les deux routes rendent 401 sans session, une adresse inexistante 404. La console part après.
+  sonde : les deux routes rendent 401 sans session, une adresse inexistante 404. La console (`55c65fcde`) le 22 au matin,
+  `aide:charger` (426 lignes).
+- **Les premières bornes coupaient l'usage réel**, vu le 22 en jouant la requête livrée sur les vraies séances : 50
+  séances listées quand une personne en ouvre 48 en six jours, et la fin de chaque message au-delà de 1 000 caractères
+  ignorée par la recherche (un message sur quatre). Une seule borne les remplace, sur le volume total (deux millions de
+  caractères, les plus récents d'abord), et la liste monte à 300 séances.
 
 ## 2026-12-21 : le PDF d'en-tête choisi dans le bloc « Envoi template »
 

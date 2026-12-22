@@ -8581,8 +8581,8 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
 - **L'historique** (`GET …/csm/seances?q=` et `POST …/csm/seance/:id/rouvrir`, plan
   `docs/superpowers/plans/2026-12-21-csm-historique.md`) : les séances de la personne qui portent un message d'elle, les
   `HISTORIQUE_MAX` plus récentes (la rétention, 30 jours sans activité, borne le reste), réduites en SQL à leur premier
-  message (le titre) et, quand on cherche seulement, à leurs `TEXTES_PAR_SEANCE` derniers textes visibles coupés à
-  `TEXTE_HISTORIQUE_MAX` (les messages de la personne et les réponses du CSM, jamais un résultat d'outil). 🔴 Ces bornes
+  message (le titre) et, quand on cherche seulement, à leurs textes visibles (les messages de la personne et les réponses
+  du CSM, jamais un résultat d'outil), les plus récents d'abord, jusqu'à `HISTORIQUE_CARACTERES_MAX` au total. 🔴 Cette borne
   et le tri préalable sur le texte entier (seul le message trouvé paie la table caractère par caractère) empêchent un
   historique plein de geler la copie de l'API à chaque recherche. La recherche se fait sur le
   texte tel que le panneau l'affiche, sans accent ni casse (`elementsHistorique`, `src/csm/console/historique.ts`),

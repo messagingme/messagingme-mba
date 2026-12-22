@@ -9,8 +9,11 @@ import type { LigneHistorique } from './seance-store.pg';
  * des outils, qui portent du JSON et des données de contacts. Elle ignore les accents et la casse : on tape sans accent.
  */
 
-/** Les séances listées au plus : la rétention (30 jours sans activité) borne déjà l'historique. */
-export const HISTORIQUE_MAX = 50;
+/**
+ * Les séances listées au plus. La rétention (30 jours sans activité) borne déjà l'historique, et l'aide le promet entier :
+ * mesuré en production le 2026-12-22, huit séances par jour pour la personne la plus active, donc 240 sur 30 jours.
+ */
+export const HISTORIQUE_MAX = 300;
 const TITRE_MAX = 80;
 /** Les caractères gardés de part et d'autre du mot trouvé. */
 const CONTEXTE = 60;
@@ -81,8 +84,8 @@ function titreDe(ligne: LigneHistorique): string {
 
 /**
  * Les éléments de la liste. Sans recherche (`q` vide), toutes les séances, sans extrait. Avec, seulement celles qui
- * contiennent `q`, l'extrait pris dans le message le plus récent qui le porte (parmi les derniers textes de la séance, que
- * le magasin coupe : `TEXTES_PAR_SEANCE`, `TEXTE_HISTORIQUE_MAX`).
+ * contiennent `q`, l'extrait pris dans le message le plus récent qui le porte (parmi les textes que le magasin
+ * remonte, dans la borne `HISTORIQUE_CARACTERES_MAX`).
  */
 export function elementsHistorique(lignes: readonly LigneHistorique[], q: string): ElementHistorique[] {
   const cherche = formeComparee(q.replace(/\s+/g, ' ').trim()).forme;
