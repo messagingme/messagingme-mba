@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { identiteSchema, reglagesDeZero, reglagesSchema, sirenValide } from '../src/propositions/reglages';
-import { adresseProposee, calculer, hypothesesDeDepart, manquesAvantMiseEnLigne, type ReglagesPage } from '../web/lib/partage/proposition';
+import { identiteSchema, reglagesDeZero, reglagesSchema } from '../src/propositions/reglages';
+import {
+  adresseProposee, calculer, hypothesesDeDepart, manquesAvantMiseEnLigne, sirenValide, type ReglagesPage,
+} from '../web/lib/partage/proposition';
 import { GRILLE_META_FRANCE } from '../web/lib/partage/grille-meta-france';
 import { reglagesInventes } from './propositions-fausses';
 

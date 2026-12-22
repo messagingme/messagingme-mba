@@ -44,6 +44,7 @@ import { OpsCredits } from '@/components/OpsCredits';
 import { OpsActivation } from '@/components/OpsActivation';
 import { OpsConnexions } from '@/components/OpsConnexions';
 import { OpsDuplication } from '@/components/OpsDuplication';
+import { OpsPropositions } from '@/components/OpsPropositions';
 import { OpsSeuils } from '@/components/OpsSeuils';
 
 /**
@@ -51,7 +52,7 @@ import { OpsSeuils } from '@/components/OpsSeuils';
  * le lot 0 du CSM virtuel). Santé d'abord : c'est l'écran du téléphone. L'onglet vit dans l'adresse (`?tab=`), lu au
  * montage et réécrit sans recharger.
  */
-const ONGLETS = ['sante', 'capacite', 'clients', 'activation', 'connexions', 'credits', 'reglages', 'dupliquer', 'villes'] as const;
+const ONGLETS = ['sante', 'capacite', 'clients', 'activation', 'connexions', 'credits', 'devis', 'reglages', 'dupliquer', 'villes'] as const;
 type Onglet = (typeof ONGLETS)[number];
 const ongletDe = (valeur: string | null): Onglet => (ONGLETS as readonly string[]).includes(valeur ?? '') ? valeur as Onglet : 'sante';
 
@@ -80,6 +81,8 @@ export default function OpsPage() {
   const [onglet, setOnglet] = useState<Onglet>('sante');
   /** La révision lue par l'onglet Santé, qui ne charge pas la vue d'ensemble. */
   const [revisionSante, setRevisionSante] = useState<string | null>(null);
+  /** Une page devis tapée et pas enregistrée : changer d'onglet la perdrait. */
+  const [saisieDevis, setSaisieDevis] = useState(false);
 
   useEffect(() => {
     // Relue ici et pas au rendu : le stockage du navigateur n'existe pas côté serveur. `getSessionOps` efface au
@@ -89,8 +92,13 @@ export default function OpsPage() {
     setPret(true);
   }, []);
 
-  function choisirOnglet(cle: string): void {
+  async function choisirOnglet(cle: string): Promise<void> {
     const suivant = ongletDe(cle);
+    if (saisieDevis && suivant !== onglet && !(await confirmer({
+      titre: t('Quitter sans enregistrer ?', 'Leave without saving?'),
+      message: t('Ce que vous venez de taper dans la page devis sera perdu.', 'What you just typed in the quote page will be lost.'),
+      confirmer: t('Quitter', 'Leave'),
+    }))) return;
     setOnglet(suivant);
     window.history.replaceState(null, '', suivant === 'sante' ? '/ops' : `/ops?tab=${suivant}`);
   }
@@ -123,7 +131,7 @@ export default function OpsPage() {
   // La vue d'ensemble est lourde (charge et latence des files, lues dans la table des jobs de pg-boss) : l'onglet Santé,
   // celui du téléphone et de l'incident, n'en a pas besoin. Elle se relit en arrivant sur un autre onglet.
   // Les Crédits non plus (lot C) : leur onglet lit sa propre route. La duplication de scénarios et l'activation non plus.
-  const besoinVue = onglet !== 'sante' && onglet !== 'credits' && onglet !== 'dupliquer' && onglet !== 'activation' && onglet !== 'connexions' && onglet !== 'villes';
+  const besoinVue = onglet !== 'sante' && onglet !== 'credits' && onglet !== 'dupliquer' && onglet !== 'activation' && onglet !== 'connexions' && onglet !== 'villes' && onglet !== 'devis';
   useEffect(() => {
     if (session && besoinVue) void load(session.token);
   }, [session, besoinVue, load]);
@@ -211,12 +219,13 @@ export default function OpsPage() {
             { key: 'activation', label: t('Activation', 'Activation') },
             { key: 'connexions', label: t('Connexions', 'Connections') },
             { key: 'credits', label: t('Crédits', 'Credits') },
+            { key: 'devis', label: t('Pages devis', 'Quote pages') },
             { key: 'reglages', label: t('Réglages', 'Settings') },
             { key: 'dupliquer', label: t('Dupliquer', 'Duplicate') },
             { key: 'villes', label: t('Villes', 'Cities') },
           ]}
           active={onglet}
-          onSelect={choisirOnglet}
+          onSelect={(cle) => { void choisirOnglet(cle); }}
         />
         {/* Santé et Capacité lisent leurs propres routes : elles n'attendent pas la vue d'ensemble. */}
         {onglet === 'sante' && <OpsSante jeton={session.token} onPerdue={perdue} onRevision={setRevisionSante} />}
@@ -229,6 +238,8 @@ export default function OpsPage() {
         {/* La duplication d'un scénario entre espaces : sa propre route, comme Crédits. */}
         {onglet === 'dupliquer' && <OpsDuplication jeton={session.token} onPerdue={perdue} />}
         {onglet === 'villes' && <OpsVillesCard jeton={session.token} onPerdue={perdue} />}
+        {/* Les pages de proposition des clients : leur propre route, comme Crédits. */}
+        {onglet === 'devis' && <OpsPropositions jeton={session.token} onPerdue={perdue} onSaisie={setSaisieDevis} />}
         {loading && !data ? (
           <Squelette forme="carte" />
         ) : data ? (

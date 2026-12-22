@@ -1,0 +1,249 @@
+import { test, expect } from './aide/test';
+import type { Page } from '@playwright/test';
+import { repondre, repondreSurPlace } from './aide/confirmation';
+import { pasDeDebordement } from './aide/largeur';
+import { REGLAGES, TOTAL } from './aide/proposition';
+import type { EtatProposition, PageProposition } from '../lib/api/propositions';
+
+/**
+ * L'ONGLET « PAGES DEVIS » DE `/ops` : créer une page, la régler, la mettre en ligne, donner son mot de passe, l'archiver.
+ * Les règles sont tenues côté serveur (`tests/ops-propositions.test.ts`) et le calcul par `tests/proposition-calcul.test.ts` ;
+ * ici, ce que l'équipe voit et ce qui part vraiment. Les prix et les entreprises sont inventés.
+ */
+const SESSION_OPS = { token: 'session-ops-e2e', email: 'exploitant@e2e.test' };
+
+const ID = '4169c753-311a-43bb-a334-d8a2cb7caf6f';
+const page0 = (sur: Partial<PageProposition> = {}): PageProposition => ({
+  id: ID, nom: 'exemple', entreprise: 'Exemple SA', siren: '732829320', site: null, statut: 'brouillon', version: 1,
+  creePar: SESSION_OPS.email, creeLe: '2031-01-10T09:00:00.000Z', modifiePar: 'collegue@e2e.test', modifieLe: '2031-01-12T09:00:00.000Z',
+  reglages: structuredClone(REGLAGES), aUnMotDePasse: false, ...sur,
+});
+
+/** Une API de papier, avec sa mémoire : les pages, et ce que l'écran lui a envoyé. */
+async function ouvrir(page: Page, depart: PageProposition[]) {
+  const pages = [...depart];
+  const envois: Array<{ geste: string; corps: Record<string, unknown> | null }> = [];
+  await page.addInitScript((s) => window.localStorage.setItem('mba.sessionOps', JSON.stringify(s)), SESSION_OPS);
+  await page.route('**/api/backend/**', async (route) => {
+    const req = route.request();
+    const chemin = new URL(req.url()).pathname.replace(/^.*\/api\/backend/, '');
+    const json = (corps: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corps) });
+    if (!chemin.startsWith('/ops/propositions')) return json({});
+    const [, id, suite] = /^\/ops\/propositions(?:\/([^/]+)(?:\/(.+))?)?$/.exec(chemin)!;
+    const methode = req.method();
+    if (methode !== 'GET') envois.push({ geste: `${methode} ${suite ?? (id ? 'page' : 'liste')}`, corps: req.postDataJSON() as Record<string, unknown> | null });
+    if (!id && methode === 'GET') return json({ pages: pages.map(({ reglages: _r, aUnMotDePasse: _m, ...etat }): EtatProposition => etat) });
+    if (!id) {
+      const c = req.postDataJSON() as { entreprise: string; nom: string; depuis: string | null };
+      const source = pages.find((p) => p.id === c.depuis);
+      const neuve = page0({ id: '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f', nom: c.nom, entreprise: c.entreprise, siren: null, reglages: structuredClone(source!.reglages) });
+      pages.unshift(neuve);
+      return json({ page: neuve }, 201);
+    }
+    const p = pages.find((x) => x.id === id)!;
+    if (methode === 'GET' && !suite) return json({ page: p });
+    if (suite === 'mot-de-passe') return json({ motDePasse: methode === 'GET' ? 'Exemple-1234-5678' : 'Exemple-8765-4321' });
+    if (suite === 'archive') { Object.assign(p, { statut: 'archivee', version: p.version + 1 }); return json({ page: p }); }
+    const corps = req.postDataJSON() as Partial<PageProposition> & { version: number };
+    if (corps.version !== p.version) {
+      return json({ error: 'quelqu’un a modifié cette page depuis que vous l’avez ouverte : rechargez-la', code: 'version' }, 409);
+    }
+    if (suite === 'mise-en-ligne') {
+      Object.assign(p, { statut: 'en_ligne', version: p.version + 1, aUnMotDePasse: true });
+      return json({ page: p, motDePasse: 'Exemple-1234-5678' });
+    }
+    Object.assign(p, corps, { version: p.version + 1 });
+    return json({ page: p });
+  });
+  await page.goto('/ops?tab=devis');
+  return { pages, envois };
+}
+const envoye = (envois: Array<{ geste: string; corps: Record<string, unknown> | null }>, geste: string) => envois.filter((e) => e.geste === geste);
+
+test('d’une page à la suivante : recopier, régler, voir le total bouger, mettre en ligne, donner le mot de passe, archiver', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { envois } = await ouvrir(page, [page0({ statut: 'en_ligne', aUnMotDePasse: true })]);
+  await expect(page.getByTestId('propositions-ligne-exemple')).toContainText('Exemple SA');
+  await expect(page.getByTestId('propositions-ligne-exemple')).toContainText('En ligne');
+
+  await page.getByTestId('propositions-nouvelle').click();
+  await expect(page.getByTestId('proposition-nouvelle-depuis')).toHaveValue(ID);
+  await page.getByTestId('proposition-nouvelle-entreprise').fill('Société d’Été & Fils <b>');
+  await expect(page.getByTestId('proposition-nouvelle-nom')).toHaveValue('societe-d-ete-fils-b');
+  await page.getByTestId('proposition-nouvelle-nom').fill('ete');
+  await page.getByTestId('proposition-nouvelle-creer').click();
+  expect(envoye(envois, 'POST liste')[0]!.corps).toEqual({ entreprise: 'Société d’Été & Fils <b>', nom: 'ete', siren: null, site: null, depuis: ID });
+
+  // Le formulaire s'ouvre sur les réglages repris ; il ne manque que ce qui est propre au client.
+  await expect(page.getByTestId('proposition-formulaire')).toContainText('Société d’Été & Fils <b>');
+  await expect(page.getByTestId('proposition-total')).toHaveText(TOTAL);
+  await expect(page.getByTestId('proposition-manques')).toContainText('le SIREN de l’entreprise');
+  await expect(page.getByTestId('proposition-publier')).toBeDisabled();
+
+  await page.getByTestId('proposition-licence').fill('350,50');
+  await expect(page.getByTestId('proposition-total')).toHaveText('5 321,50 €');
+  await page.getByTestId('proposition-siren').fill('732 829 321');
+  await expect(page.getByTestId('proposition-a-corriger')).toBeVisible();
+  await page.getByTestId('proposition-siren').fill('732 829 320');
+  await expect(page.getByTestId('proposition-manques')).toHaveCount(0);
+
+  // « Mettre en ligne » enregistre d'abord ce qui est à l'écran.
+  await page.getByTestId('proposition-publier').click();
+  await expect(page.getByTestId('proposition-acces-mot-de-passe')).toHaveText('Exemple-1234-5678');
+  await expect(page.getByTestId('proposition-acces-adresse')).toHaveAttribute('href', 'https://app.messagingme.fr/devis/ete/');
+  const enregistre = envoye(envois, 'PUT page')[0]!.corps as unknown as PageProposition;
+  expect(enregistre).toMatchObject({ version: 1, siren: '732829320', site: null });
+  expect(enregistre.reglages).toEqual({ ...REGLAGES, licence: { ...REGLAGES.licence, prixMensuelMicroEur: 350_500_000 } });
+  expect(envoye(envois, 'POST mise-en-ligne')[0]!.corps).toEqual({ version: 2 });
+
+  await page.getByTestId('proposition-acces-copier').click();
+  await expect(page.getByTestId('proposition-acces-copier')).toHaveText('Copié');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://app.messagingme.fr/devis/ete/\nMot de passe : Exemple-1234-5678');
+  await page.getByTestId('proposition-acces-changer').click();
+  await repondreSurPlace(page, true);
+  await expect(page.getByTestId('proposition-acces-mot-de-passe')).toHaveText('Exemple-8765-4321');
+  await page.getByTestId('modale-fermer').click();
+
+  await expect(page.getByTestId('proposition-nom')).toBeDisabled();
+  await page.getByTestId('proposition-archiver').click();
+  await repondre(page, true, 'ne pourra plus l’ouvrir');
+  await expect(page.getByTestId('proposition-publier')).toHaveText('Remettre en ligne');
+  await page.getByTestId('proposition-retour').click();
+  await page.getByTestId('propositions-archivees').click();
+  await expect(page.getByTestId('propositions-ligne-ete')).toContainText('Archivée');
+});
+
+test('🔴 un montant mal tapé ne part jamais, et ne devient pas un autre montant', async ({ page }) => {
+  const { envois } = await ouvrir(page, [page0()]);
+  await page.getByTestId('propositions-ouvrir').click();
+  await page.getByTestId('proposition-licence').fill('1.100');
+  await expect(page.getByTestId('proposition-licence')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByTestId('proposition-total')).toHaveText('à corriger');
+  await expect(page.getByTestId('proposition-enregistrer')).toBeDisabled();
+  await expect(page.getByTestId('proposition-publier')).toBeDisabled();
+
+  await page.getByTestId('proposition-licence').fill('1 100');
+  await expect(page.getByTestId('proposition-total')).toHaveText('7 570,00 €');
+  // Un prix vidé n'est pas un prix à zéro : il se réclame, et le brouillon s'enregistre quand même.
+  await page.getByTestId('proposition-prix-tranche').fill('');
+  await expect(page.getByTestId('proposition-manques')).toContainText('le prix d’une tranche de conversations');
+  await page.getByTestId('proposition-enregistrer').click();
+  await expect(page.getByTestId('proposition-enregistrer')).toHaveText('Enregistrée');
+  const { reglages } = envoye(envois, 'PUT page')[0]!.corps as unknown as PageProposition;
+  expect(reglages.licence).toMatchObject({ prixMensuelMicroEur: 1_100_000_000, prixTrancheMicroEur: null });
+});
+
+test('🔴 un collègue a enregistré entre-temps : la saisie reste à l’écran, et on choisit de la remplacer', async ({ page }) => {
+  const { pages } = await ouvrir(page, [page0()]);
+  await page.getByTestId('propositions-ouvrir').click();
+  await page.getByTestId('proposition-licence').fill('400');
+  Object.assign(pages[0]!, { version: 2, reglages: { ...REGLAGES, licence: { ...REGLAGES.licence, prixMensuelMicroEur: 999_000_000 } } });
+  await page.getByTestId('proposition-enregistrer').click();
+  await expect(page.getByTestId('proposition-refus')).toContainText('quelqu’un a modifié cette page');
+  await expect(page.getByTestId('proposition-licence')).toHaveValue('400');
+  await page.getByTestId('proposition-recharger').click();
+  await expect(page.getByTestId('proposition-licence')).toHaveValue('999');
+  await expect(page.getByTestId('proposition-enregistrer')).toBeDisabled();
+});
+
+test('🔴 archiver une page qu’un collègue vient de changer n’écrase pas son travail ensuite', async ({ page }) => {
+  const { pages, envois } = await ouvrir(page, [page0({ statut: 'en_ligne', aUnMotDePasse: true })]);
+  await page.getByTestId('propositions-ouvrir').click();
+  await page.getByTestId('proposition-licence').fill('400');
+  Object.assign(pages[0]!, { version: 2, reglages: { ...REGLAGES, licence: { ...REGLAGES.licence, prixMensuelMicroEur: 999_000_000 } } });
+  await page.getByTestId('proposition-archiver').click();
+  await repondre(page, true, 'ne pourra plus l’ouvrir');
+  await expect(page.getByTestId('proposition-formulaire')).toContainText('Archivée');
+  await page.getByTestId('proposition-enregistrer').click();
+  await expect(page.getByTestId('proposition-refus')).toContainText('quelqu’un a modifié cette page');
+  expect(envoye(envois, 'PUT page')[0]!.corps).toMatchObject({ version: 1 });
+  expect(pages[0]!.reglages.licence.prixMensuelMicroEur).toBe(999_000_000);
+});
+
+test('🔴 quitter sans enregistrer se demande, par le retour comme par un autre onglet', async ({ page }) => {
+  await ouvrir(page, [page0()]);
+  await page.getByTestId('propositions-ouvrir').click();
+  await page.getByTestId('proposition-licence').fill('400');
+  await page.getByTestId('mba-tab-dupliquer').click();
+  await repondre(page, false, 'sera perdu');
+  await expect(page.getByTestId('proposition-licence')).toHaveValue('400');
+  await page.getByTestId('proposition-retour').click();
+  await repondre(page, true, 'sera perdu');
+  await expect(page.getByTestId('propositions')).toBeVisible();
+  // Plus rien à perdre : l'onglet change sans rien demander.
+  await page.getByTestId('mba-tab-dupliquer').click();
+  await expect(page.getByTestId('propositions')).toHaveCount(0);
+});
+
+test('les cas d’usage, les cartes, les options et la formation se règlent, et partent comme on les a tapés', async ({ page }) => {
+  const { envois } = await ouvrir(page, [page0()]);
+  await page.getByTestId('propositions-ouvrir').click();
+  // Par mois : le même volume, montré autrement.
+  await page.getByTestId('proposition-cas-periode').selectOption('mois');
+  await expect(page.getByTestId('proposition-cas-volume')).toHaveValue(/^1\s000$/);
+  await expect(page.getByTestId('proposition-total')).toHaveText(TOTAL);
+  await page.getByTestId('proposition-cas-volume').fill('2000');
+  await expect(page.getByTestId('proposition-total')).toHaveText('5 440,00 €');
+  // Un volume illisible ne survit pas au changement d'unité : il se redemande, au lieu d'afficher « NaN ».
+  await page.getByTestId('proposition-cas-volume').fill('deux mille');
+  await page.getByTestId('proposition-cas-periode').selectOption('an');
+  await expect(page.getByTestId('proposition-cas-volume')).toHaveValue('');
+  await expect(page.getByTestId('proposition-manques')).toContainText('le volume du cas « Promotions »');
+  await page.getByTestId('proposition-cas-volume').fill('24000');
+  await expect(page.getByTestId('proposition-total')).toHaveText('5 440,00 €');
+
+  await page.getByTestId('proposition-cas-ajouter').click();
+  const second = page.getByTestId('proposition-cas').nth(1);
+  await second.getByTestId('proposition-cas-nom').fill('Suivi de commande');
+  await expect(page.getByTestId('proposition-manques')).toContainText('le volume du cas « Suivi de commande »');
+  await page.getByTestId('proposition-cas').first().getByTestId('proposition-cas-retirer').click();
+  await repondreSurPlace(page, true);
+  await expect(page.getByTestId('proposition-cas')).toHaveCount(1);
+  await expect(page.getByTestId('proposition-cas-nom')).toHaveValue('Suivi de commande');
+
+  await page.getByTestId('proposition-carte-points').fill('Un point\n\n  Un autre  \n');
+  await page.getByTestId('proposition-option-ajouter').click();
+  await page.getByTestId('proposition-option-nom').fill('Renfort');
+  await page.getByTestId('proposition-option-jours').fill('0,5');
+  await page.getByTestId('proposition-formation').check();
+  await page.getByTestId('proposition-formation-sessions').fill('2');
+  await page.getByTestId('proposition-formation-heures').fill('1,5');
+  await page.getByTestId('proposition-formation-prix').fill('80');
+  await page.getByTestId('proposition-enregistrer').click();
+  await expect(page.getByTestId('proposition-enregistrer')).toHaveText('Enregistrée');
+
+  const { reglages } = envoye(envois, 'PUT page')[0]!.corps as unknown as PageProposition;
+  expect(reglages.cas).toHaveLength(1);
+  expect(reglages.cas[0]).toMatchObject({ nom: 'Suivi de commande', volumeAnnuel: null, delivrance: 92 });
+  // 🔴 Jamais l'identifiant d'un cas retiré : le client retrouverait sur l'un ce qu'il avait réglé sur l'autre.
+  expect(reglages.cas[0]!.id).toMatch(/^[a-z0-9]{12,24}$/);
+  expect(reglages.miseEnPlace.cartes).toEqual([{ titre: 'Cadrage', points: ['Un point', 'Un autre'] }]);
+  expect(reglages.miseEnPlace.options).toMatchObject([{ nom: 'Renfort', joursParSemaine: 0.5 }]);
+  expect(reglages.miseEnPlace.formation).toEqual({ sessions: 2, heuresParSession: 1.5, prixHeureMicroEur: 80_000_000 });
+});
+
+test('une page en ligne ne s’enregistre pas incomplète, et le bouton dit pourquoi', async ({ page }) => {
+  await ouvrir(page, [page0({ statut: 'en_ligne', aUnMotDePasse: true })]);
+  await page.getByTestId('propositions-ouvrir').click();
+  await page.getByTestId('proposition-licence').fill('');
+  await expect(page.getByTestId('proposition-manques')).toContainText('À remplir pour enregistrer');
+  await expect(page.getByTestId('proposition-enregistrer')).toBeDisabled();
+});
+
+test('une API d’avant : l’onglet dit que les pages ne sont pas encore disponibles', async ({ page }) => {
+  await page.addInitScript((s) => window.localStorage.setItem('mba.sessionOps', JSON.stringify(s)), SESSION_OPS);
+  await page.route('**/api/backend/**', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"Not Found"}' }));
+  await page.goto('/ops?tab=devis');
+  await expect(page.getByTestId('propositions-erreur')).toContainText('pas encore disponibles');
+});
+
+test('au téléphone, le formulaire tient dans la largeur', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await ouvrir(page, [page0({ entreprise: 'Une entreprise au nom vraiment très long & Fils' })]);
+  await expect(page.getByTestId('propositions')).toBeVisible();
+  await pasDeDebordement(page);
+  await page.getByTestId('propositions-ouvrir').click();
+  await page.getByTestId('proposition-option-ajouter').click();
+  await expect(page.getByTestId('proposition-total')).toHaveText(TOTAL);
+  await pasDeDebordement(page);
+});

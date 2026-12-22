@@ -88,9 +88,12 @@ export interface HypothesesPage {
   cas: Record<string, HypothesesCas>;
 }
 
-interface Borne { min: number; max: number; decimales: 0 | 2 }
+export interface Borne { min: number; max: number; decimales: number }
 
-/** Jusqu'où le client peut aller. Les utilisateurs et les heures de CSM ne descendent pas sous les nombres inclus. */
+/**
+ * Jusqu'où vont les champs, dans `/ops` comme sur la page. Chez le client, les utilisateurs et les heures de CSM ne
+ * descendent pas sous les nombres inclus. Les prix sont ici en euros, et leur plafond arrête une faute de frappe.
+ */
 export const BORNES = {
   dureeTotale: { min: 1, max: 24, decimales: 0 },
   miseEnPlace: { min: 0, max: 23, decimales: 0 },
@@ -101,6 +104,11 @@ export const BORNES = {
   volumeAnnuel: { min: 0, max: 5_000_000, decimales: 0 },
   taux: { min: 0, max: 100, decimales: 2 },
   echanges: { min: 0, max: 50, decimales: 2 },
+  heuresParSession: { min: 0, max: 24, decimales: 2 },
+  conversations: { min: 0, max: 5_000_000, decimales: 0 },
+  gratuitsParMois: { min: 0, max: 1_000_000, decimales: 0 },
+  prix: { min: 0, max: 100_000, decimales: 2 },
+  prixMessage: { min: 0, max: 10, decimales: 6 },
 } as const satisfies Record<string, Borne>;
 
 const estObjet = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -387,6 +395,44 @@ export const casNeuf = (id: string): CasUsage => ({
   id, nom: '', description: '', destinataires: '', categorie: 'marketing', periode: 'an',
   volumeAnnuel: null, delivrance: 92, reponse: null, echanges: null,
 });
+
+/** Le volume d'un cas dans l'unité où il s'affiche, et le chemin inverse : il se garde toujours par an, en entier. */
+export const volumeAffiche = (parAn: number, periode: CasUsage['periode']): number => (periode === 'mois' ? arrondir(parAn / 12, 2) : parAn);
+export const volumeParAn = (affiche: number, periode: CasUsage['periode']): number => Math.round(periode === 'mois' ? affiche * 12 : affiche);
+
+/** Les textes que la page du client et le devis disent pareil, en français. */
+const date = (mois: string, format: Intl.DateTimeFormatOptions) =>
+  // Au milieu du mois : aucun fuseau ne le fait basculer.
+  new Date(`${mois}-15T12:00:00Z`).toLocaleDateString('fr-FR', { ...format, timeZone: 'UTC' });
+/** « février 2031 ». */
+export const ecrireMois = (mois: string): string => date(mois, { month: 'long', year: 'numeric' });
+
+/** « en mai 2031 », « d’avril à juin 2031 », « de décembre 2031 à août 2032 ». */
+export function ecrirePeriode({ debut, fin }: Periode): string {
+  if (debut === fin) return `en ${ecrireMois(debut)}`;
+  const premier = debut.slice(0, 4) === fin.slice(0, 4) ? date(debut, { month: 'long' }) : ecrireMois(debut);
+  return `${/^[ao]/.test(premier) ? 'd’' : 'de '}${premier} à ${ecrireMois(fin)}`;
+}
+
+export const ecrireEuros = (microEur: number): string =>
+  (microEur / 1_000_000).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+/** Un prix de la grille : sans centimes quand il n'en a pas. */
+export const ecrirePrix = (microEur: number): string =>
+  (microEur / 1_000_000).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: microEur % 1_000_000 === 0 ? 0 : 2 });
+
+export const ecrireConditions = (toutes: Echeance[]): string =>
+  `Conditions de facturation : ${toutes.map((e) => `${e.part} % ${e.quand}`).join(', ')}.`;
+export const FRAIS_DE_DEPLACEMENT = 'Hors frais de déplacement, refacturés au réel.';
+
+/** Neuf chiffres à la clé de Luhn juste : une faute de frappe se voit à la saisie, pas au premier devis. */
+export function sirenValide(siren: string): boolean {
+  if (!/^\d{9}$/.test(siren)) return false;
+  const somme = [...siren].reduce((t, c, i) => {
+    const n = Number(c) * (i % 2 === 1 ? 2 : 1);
+    return t + (n > 9 ? n - 9 : n);
+  }, 0);
+  return somme % 10 === 0;
+}
 
 /** L'adresse proposée pour une page, sous `/devis/` : « Société d'Été & Fils » donne `societe-d-ete-fils`. */
 export const adresseProposee = (entreprise: string): string => entreprise

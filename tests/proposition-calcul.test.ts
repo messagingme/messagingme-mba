@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  accorderHypotheses, avecEntreprise, calculer, ecartsAuDepart, hypothesesDeDepart, manquesAvantMiseEnLigne, moisPlus,
-  type ReglagesPage,
+  accorderHypotheses, avecEntreprise, calculer, ecartsAuDepart, ecrireConditions, ecrireEuros, ecrirePeriode, ecrirePrix, hypothesesDeDepart,
+  manquesAvantMiseEnLigne, moisPlus, volumeAffiche, volumeParAn, type ReglagesPage,
 } from '../web/lib/partage/proposition';
 
 /**
@@ -392,6 +392,20 @@ describe('ce qui manque avant de mettre une page en ligne', () => {
   });
 });
 
+describe('un volume montré par mois', () => {
+  it('🔴 passer un cas de « par an » à « par mois » ne change pas son volume', () => {
+    expect(volumeAffiche(20_000, 'an')).toBe(20_000);
+    expect(volumeAffiche(20_000, 'mois')).toBe(1666.67);
+    expect(volumeParAn(volumeAffiche(20_000, 'mois'), 'mois')).toBe(20_000);
+    for (let annuel = 0; annuel < 3000; annuel += 1) expect(volumeParAn(volumeAffiche(annuel, 'mois'), 'mois')).toBe(annuel);
+  });
+
+  it('un volume tapé par mois se garde par an, en entier', () => {
+    expect(volumeParAn(1500, 'mois')).toBe(18_000);
+    expect(volumeParAn(1500, 'an')).toBe(1500);
+  });
+});
+
 describe('le nom de l’entreprise dans les textes', () => {
   it.each(['Exemple & Fils', 'L’Été <b>', 'A$&B $1 $$', 'Société d\'Études'])('« %s » se place tel quel, partout', (nom) => {
     expect(avecEntreprise('Chez {entreprise}, pour {Entreprise}.', nom)).toBe(`Chez ${nom}, pour ${nom}.`);
@@ -399,5 +413,29 @@ describe('le nom de l’entreprise dans les textes', () => {
 
   it('un texte sans repère ne change pas', () => {
     expect(avecEntreprise('Cadrage projet', 'Exemple & Fils')).toBe('Cadrage projet');
+  });
+});
+
+describe('les textes que la page et le devis disent pareil', () => {
+  it.each([
+    ['2031-05', '2031-05', 'en mai 2031'],
+    ['2031-05', '2031-07', 'de mai à juillet 2031'],
+    ['2031-04', '2031-06', 'd’avril à juin 2031'],
+    ['2031-10', '2032-01', 'd’octobre 2031 à janvier 2032'],
+    ['2031-12', '2032-08', 'de décembre 2031 à août 2032'],
+  ])('de %s à %s : « %s »', (debut, fin, texte) => expect(ecrirePeriode({ debut, fin })).toBe(texte));
+
+  it('🔴 un prix garde ses centimes, et ne s’arrondit jamais à l’affichage', () => {
+    // Le français sépare par des espaces insécables, qui varient selon la version d'ICU : on ne compare que le visible.
+    const lu = (t: string) => t.replace(/\s/g, ' ');
+    expect(lu(ecrirePrix(350_500_000))).toBe('350,50 €');
+    expect(lu(ecrirePrix(1_100_000_000))).toBe('1 100 €');
+    expect(lu(ecrireEuros(1_100_000_000))).toBe('1 100,00 €');
+  });
+
+  it('les échéances se lisent en une phrase', () => {
+    const conditions = (dureeTotale: number) => ecrireConditions(calculer(reglages(), { dureeTotale }).echeances);
+    expect(conditions(9)).toBe('Conditions de facturation : 30 % à la signature, 40 % à 3 mois, 30 % à 6 mois.');
+    expect(conditions(3)).toBe('Conditions de facturation : 30 % à la signature, 70 % à la fin du projet (3 mois).');
   });
 });

@@ -1,0 +1,38 @@
+import type { Borne, ReglagesPage } from './partage/proposition';
+
+/**
+ * CE QU'ON TAPE DANS « PAGES DEVIS » (`/ops`), LU SANS JAMAIS DEVINER. Un champ garde le TEXTE tapé ; ce module en tire
+ * `null` (vide, à remplir) ou `NaN` (illisible, ou hors des bornes). 🔴 Jamais un autre nombre à la place : « 1.100 » compris
+ * comme 1,10 € partirait dans une proposition.
+ */
+export function lireNombre(saisie: string, { min, max, decimales }: Borne): number | null {
+  const s = saisie.replace(/\s/g, '').replace(',', '.');
+  if (s === '') return null;
+  const lu = /^(?:\d+\.?(\d*)|\.(\d+))$/.exec(s);
+  if (!lu || (lu[1] ?? lu[2] ?? '').length > decimales) return Number.NaN;
+  const n = Number(s);
+  return n >= min && n <= max ? n : Number.NaN;
+}
+
+/** À la française dans les deux langues de la console : c'est ainsi que le client le lira. */
+export const ecrireNombre = (n: number | null): string =>
+  (n === null ? '' : n.toLocaleString('fr-FR', { maximumFractionDigits: 6 }));
+
+export const enMicroEur = (euros: number | null): number | null => (euros === null ? null : Math.round(euros * 1_000_000));
+
+/** Un champ illisible quelque part. À vérifier avant d'envoyer : `JSON.stringify` écrirait ce `NaN` comme « pas rempli ». */
+export function illisible(x: unknown): boolean {
+  return typeof x === 'object' && x !== null ? Object.values(x).some(illisible) : Number.isNaN(x);
+}
+
+/** Une carte se tape une ligne par point : ses lignes vides et ses espaces de trop ne partent pas. */
+export const aEnvoyer = (r: ReglagesPage): ReglagesPage => ({
+  ...r,
+  miseEnPlace: {
+    ...r.miseEnPlace,
+    cartes: r.miseEnPlace.cartes.map((c) => ({ titre: c.titre.trim(), points: c.points.map((p) => p.trim()).filter((p) => p !== '') })),
+  },
+});
+
+/** 🔴 Au hasard, et non « cas2 » : un identifiant déjà servi rendrait au nouveau cas ce que le client avait réglé sur l'ancien. */
+export const idNeuf = (): string => crypto.randomUUID().replaceAll('-', '').slice(0, 24);

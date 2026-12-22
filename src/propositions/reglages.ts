@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { urlRecuperable } from '../lib/page-distante';
-import { BORNES, adresseValide, casNeuf, estMois, moisPlus, type ReglagesPage } from '../../web/lib/partage/proposition';
+import { BORNES, adresseValide, casNeuf, estMois, moisPlus, sirenValide, type Borne, type ReglagesPage } from '../../web/lib/partage/proposition';
 import { GRILLE_META_FRANCE } from '../../web/lib/partage/grille-meta-france';
 
 /**
@@ -8,16 +8,13 @@ import { GRILLE_META_FRANCE } from '../../web/lib/partage/grille-meta-france';
  * Un brouillon a le droit d'être incomplet (`null`), jamais d'être faux. 🔴 Les valeurs de départ tiennent dans `BORNES`, les
  * bornes du calcul : au-delà, il les ramènerait, et la page montrerait autre chose que ce que l'équipe a tapé.
  */
-const EUR = 1_000_000;
-
 /** Postgres refuse dans un `jsonb` le caractère nul et une moitié de paire UTF-16 : un refus lisible, plutôt qu'une 500. */
 const texte = (max: number) => z.string().max(max)
   .refine((s) => !s.includes('\u0000') && !/\p{Cs}/u.test(s), 'un caractère n’est pas permis');
-const dans = ({ min, max, decimales }: { min: number; max: number; decimales: number }) => z.number().min(min).max(max)
+const dans = ({ min, max, decimales }: Borne) => z.number().min(min).max(max)
   .refine((n) => Number(n.toFixed(decimales)) === n, decimales === 0 ? 'un nombre entier' : `${decimales} décimales au plus`);
-const entier = (max: number) => dans({ min: 0, max, decimales: 0 });
-/** En micro-euros. Le plafond garde les montants du calcul dans les entiers exacts de JavaScript. */
-const prix = (eurosAuPlus: number) => entier(eurosAuPlus * EUR).nullable();
+/** En micro-euros entiers, d'une borne en euros. */
+const prix = ({ min, max }: Borne) => dans({ min, max: max * 1_000_000, decimales: 0 }).nullable();
 
 const id = z.string().regex(/^[a-z0-9]{1,24}$/);
 const idsDifferents = (liste: ReadonlyArray<{ id: string }>): boolean => new Set(liste.map((x) => x.id)).size === liste.length;
@@ -31,31 +28,31 @@ export const reglagesSchema: z.ZodType<ReglagesPage> = z.strictObject({
   }).refine((c) => c.miseEnPlace < c.dureeTotale, 'la mise en place doit laisser au moins un mois d’exploitation'),
   miseEnPlace: z.strictObject({
     cartes: z.array(z.strictObject({ titre: texte(120), points: z.array(texte(600)).max(12) })).max(12),
-    prixJourneeMicroEur: prix(100_000),
+    prixJourneeMicroEur: prix(BORNES.prix),
     joursParSemaine: dans(BORNES.joursParSemaine).nullable(),
     options: z.array(z.strictObject({ id, nom: texte(120), joursParSemaine: dans(BORNES.joursParSemaine).nullable() }))
       .max(10).refine(idsDifferents, 'deux options au même identifiant'),
     formation: z.strictObject({
       sessions: dans(BORNES.sessionsFormation).nullable(),
-      heuresParSession: dans({ min: 0, max: 24, decimales: 2 }).nullable(),
-      prixHeureMicroEur: prix(10_000),
+      heuresParSession: dans(BORNES.heuresParSession).nullable(),
+      prixHeureMicroEur: prix(BORNES.prix),
     }).nullable(),
   }),
   licence: z.strictObject({
-    prixMensuelMicroEur: prix(100_000),
+    prixMensuelMicroEur: prix(BORNES.prix),
     utilisateursInclus: dans(BORNES.utilisateurs).nullable(),
-    prixUtilisateurMicroEur: prix(10_000),
-    conversationsIncluses: entier(5_000_000).nullable(),
-    tranche: entier(5_000_000).nullable(),
-    prixTrancheMicroEur: prix(100_000),
+    prixUtilisateurMicroEur: prix(BORNES.prix),
+    conversationsIncluses: dans(BORNES.conversations).nullable(),
+    tranche: dans(BORNES.conversations).nullable(),
+    prixTrancheMicroEur: prix(BORNES.prix),
     heuresCsmIncluses: dans(BORNES.heuresCsm).nullable(),
-    prixHeureCsmMicroEur: prix(10_000),
-    jetonsInclusMicroEur: prix(100_000),
-    jetonsParTrancheMicroEur: prix(100_000),
+    prixHeureCsmMicroEur: prix(BORNES.prix),
+    jetonsInclusMicroEur: prix(BORNES.prix),
+    jetonsParTrancheMicroEur: prix(BORNES.prix),
   }),
   messages: z.strictObject({
-    prixMarketingMicroEur: prix(10), prixUtilityMicroEur: prix(10), prixServiceMicroEur: prix(10),
-    gratuitsParMois: entier(1_000_000).nullable(),
+    prixMarketingMicroEur: prix(BORNES.prixMessage), prixUtilityMicroEur: prix(BORNES.prixMessage),
+    prixServiceMicroEur: prix(BORNES.prixMessage), gratuitsParMois: dans(BORNES.gratuitsParMois).nullable(),
   }),
   cas: z.array(z.strictObject({
     id,
@@ -72,16 +69,6 @@ export const reglagesSchema: z.ZodType<ReglagesPage> = z.strictObject({
   documentsRssi: z.boolean(),
 });
 
-/** Neuf chiffres à la clé de Luhn juste : une faute de frappe se voit à la saisie, pas au premier devis. */
-export function sirenValide(siren: string): boolean {
-  if (!/^\d{9}$/.test(siren)) return false;
-  const somme = [...siren].reduce((t, c, i) => {
-    const n = Number(c) * (i % 2 === 1 ? 2 : 1);
-    return t + (n > 9 ? n - 9 : n);
-  }, 0);
-  return somme % 10 === 0;
-}
-
 const uneLigne = (s: string): string => s.replace(/\s+/g, ' ').trim();
 
 export const identiteSchema = z.strictObject({
@@ -94,7 +81,7 @@ export const identiteSchema = z.strictObject({
     const saisi = brut?.trim() ?? '';
     if (saisi === '') return null;
     const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(saisi) ? saisi : `https://${saisi}`;
-    // Écrite en entier, une adresse accentuée s'allonge : la borne de la base (0367) se juge après.
+    // Écrite en entier, une adresse accentuée s'allonge : la borne de la base (0371) se juge après.
     const adresse = urlRecuperable(url) ? new URL(url).href : '';
     if (adresse !== '' && adresse.length <= 400) return adresse;
     ctx.addIssue({ code: 'custom', message: 'une adresse de site publique' });

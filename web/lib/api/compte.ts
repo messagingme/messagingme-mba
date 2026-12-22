@@ -393,7 +393,7 @@ export interface PoolAttentePoint {
  * `/ops`, et un 401 y viderait la session de la console. Un 401 ici ne concerne que l'exploitation : l'écran
  * efface sa propre session et propose de se reconnecter.
  */
-async function appelOps<T>(sessionOps: string, chemin: string, init: { method?: string; corps?: unknown } = {}): Promise<T> {
+export async function appelOps<T>(sessionOps: string, chemin: string, init: { method?: string; corps?: unknown } = {}): Promise<T> {
   const res = await fetch(`${BASE}${chemin}`, {
     method: init.method ?? 'GET',
     headers: {
