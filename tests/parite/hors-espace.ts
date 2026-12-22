@@ -103,6 +103,7 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'GET /e/desinscription/:code': adressePublique('le lien de désinscription d’un e-mail, que suit son destinataire'),
   'POST /e/desinscription/:code': adressePublique('le lien de désinscription d’un e-mail, en un clic de messagerie'),
   'GET /f/:code': tiers('le fichier d’une pièce reçue par un bloc Question, par le lien signé de quinze minutes qu’un bloc Appel API donne au système du client'),
+  'GET /embedded-signup/retour': tiers('le retour de Meta après la connexion du numéro par redirection, sur téléphone : Meta y renvoie l’onglet, l’espace est dans un état signé'),
   'GET /widget/:code.js': adressePublique('le script de la bulle WhatsApp, chargé par les visiteurs du site du client'),
   'POST /w/:code': tiers('un webhook entrant : le système du client y pousse ses données, son code l’autorise'),
   'POST /rcs/callback/:code': tiers('le rappel du fournisseur RCS'),

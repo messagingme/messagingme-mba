@@ -216,6 +216,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // La connexion du numéro (embeddedSignup)
   'GET /embedded-signup/config': ICI_PAR_LE_LIEN,
   'POST /embedded-signup/complete': humain('connexion à Meta : la personne passe la fenêtre de Meta, sur la page du lien de start_whatsapp_connection'),
+  'GET /embedded-signup/lien': humain('connexion à Meta sur téléphone, par redirection : la personne part chez Meta depuis la console, et Meta l’y renvoie'),
   'POST /embedded-signup/contact-perdu': ecran('le signalement d’une fenêtre de Meta rendue sans code, qui alerte Julien'),
   'POST /embedded-signup/etape': ecran('les étapes de la fenêtre de Meta, signalées par la page pour le journal du parcours'),
   'POST /numero/code': outil('request_number_code'),
