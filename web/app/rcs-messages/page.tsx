@@ -19,6 +19,7 @@ import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
 import { Icone } from '@/components/Icone';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Contenu > Messages RCS : la bibliothèque des messages réutilisables du canal RCS.
@@ -199,7 +200,7 @@ function RcsMessagesInner({ session }: { session: Session }) {
                 {items.map((m) => {
                   const editable = versBrouillonRcs(m.content) !== null || versBrouillonCarrousel(m.content) !== null;
                   return (
-                    <tr key={m.id} className="hover:bg-ink-50">
+                    <tr key={m.id} data-testid={TESTID_CSM.messageRcsLigne(m.id)} className="hover:bg-ink-50">
                       <td className="px-4 py-2.5">
                         <button
                           onClick={() => setPreview(m)}

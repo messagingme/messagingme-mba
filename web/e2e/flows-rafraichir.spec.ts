@@ -1,4 +1,5 @@
 import { test, expect } from './aide/test';
+import { TESTID_CSM } from '../lib/partage/cibles-console';
 
 /**
  * Écran Contenu > Formulaires WhatsApp, bouton « Rafraîchir » : va chercher les formulaires du compte
@@ -58,6 +59,10 @@ test.describe('Formulaires : rafraîchir depuis WhatsApp Manager', () => {
     await expect.poll(() => refreshes.length).toBe(1);
     // La liste a bien été RELUE après la réconciliation : le formulaire importé est là, tout de suite.
     await expect(page.getByText('Devis express', { exact: true })).toBeVisible();
+    // La liste que le CSM entoure après une relecture chez Meta (parité des deux CSM, lot 8), et la carte de chacun.
+    const liste = page.getByTestId(TESTID_CSM.formulairesListe);
+    await expect(liste.getByTestId(TESTID_CSM.formulaireCarte('fnew'))).toContainText('Devis express');
+    await expect(liste.getByTestId(TESTID_CSM.formulaireCarte('f1'))).toContainText('Contact');
     // Et l'écran dit ce qu'un import implique : ce formulaire s'envoie, mais ne remplit aucune fiche contact.
     const note = page.getByTestId('flows-note-rafraichissement');
     await expect(note).toContainText('1 formulaire importé');

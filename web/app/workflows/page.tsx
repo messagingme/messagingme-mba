@@ -19,7 +19,7 @@ import { erreurDeChargement } from '@/lib/http';
 import { BarreDossiers, comptesDesOnglets, DeplacerVers, dossierCommun, useDossiers } from '@/components/BarreDossiers';
 import { ranger, SANS_DOSSIER } from '@/lib/api/dossiers';
 import type { Depart } from '@/lib/partage/fenetre-scenario';
-import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { CHEMIN_CSM, TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** Un champ de la page (hors du panneau du CSM) a-t-il le focus ? Une saisie dans l'éditeur ouvert ne se coupe jamais. */
 function saisieDansLaPage(): boolean {
@@ -29,7 +29,7 @@ function saisieDansLaPage(): boolean {
 }
 
 export default function WorkflowsPage() {
-  // Suspense : useSearchParams (deep-link ?open=) exige une frontière Suspense au build (Next 15).
+  // Suspense : useSearchParams (deep-link ?open=, scénario montré ?id=) exige une frontière Suspense au build (Next 15).
   return (
     <AppShell active="workflows" fullBleed>
       {(session) => (
@@ -86,6 +86,25 @@ function WorkflowsInner({ session }: { session: Session }) {
   const deepLinkId = searchParams.get('open');
   /** L'identifiant déjà ouvert par l'adresse : un autre (le CSM qui ouvre un second scénario, lot 6) s'ouvre à son tour. */
   const deepLinkApplied = useRef<string | null>(null);
+  /**
+   * 🔴 LE SCÉNARIO QUE L'ADRESSE MONTRE (`?id=`, parité des deux CSM, lot 8) : le CSM y emmène après l'avoir écrit, et entoure
+   * sa ligne. L'onglet de dossier est retenu d'une visite à l'autre : un scénario rangé ailleurs n'y aurait pas de ligne.
+   * « Tous » s'ouvre alors. Appliqué UNE fois par valeur, dès que le scénario et les dossiers sont lus, même déjà visible :
+   * le ranger ailleurs ensuite ne fait pas sauter la personne sur « Tous ». Un onglet qu'elle choisit retire `?id=` de
+   * l'adresse, et le « voir » du CSM le remontre. ⚠️ Jamais son éditeur (`?open=`) : son enregistrement automatique
+   * écraserait l'écriture suivante du CSM.
+   */
+  const scenarioMontre = searchParams.get('id');
+  const montreApplique = useRef<string | null>(null);
+  const { montrerTous } = dossiers;
+  const montreLu = dossiers.disponible && workflows.some((w) => w.id === scenarioMontre);
+  const montreCache = montreLu && !visibles.some((w) => w.id === scenarioMontre);
+  useEffect(() => {
+    if (scenarioMontre === null) { montreApplique.current = null; return; }
+    if (!montreLu || montreApplique.current === scenarioMontre) return;
+    montreApplique.current = scenarioMontre;
+    if (montreCache) montrerTous();
+  }, [scenarioMontre, montreLu, montreCache, montrerTous]);
   /** Le lien de test d'un scénario de la liste (son menu « Tester le scénario »). */
   const test = useTestDeScenario(session.tenantId);
 
@@ -313,7 +332,11 @@ function WorkflowsInner({ session }: { session: Session }) {
           tenantId={session.tenantId} type="scenario" admin={admin} vue={dossiers.vue} onglet={dossiers.onglet}
           comptes={comptesDesOnglets(workflows, (w) => w.id, dossiers.vue)}
           // Changer d'onglet vide la sélection : on ne garde pas cochées des lignes qu'on ne voit plus.
-          onChoisir={(o) => { dossiers.setOnglet(o); setSelection(new Set()); }}
+          onChoisir={(o) => {
+            dossiers.setOnglet(o);
+            setSelection(new Set());
+            if (scenarioMontre !== null) router.replace(CHEMIN_CSM.scenarios, { scroll: false });
+          }}
           onChange={dossiers.recharger}
         />
       )}

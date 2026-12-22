@@ -1,4 +1,5 @@
 import { test, expect } from './aide/test';
+import { TESTID_CSM } from '../lib/partage/cibles-console';
 
 /**
  * Contenu > Modèles d'email : un admin crée un modèle basique (nom, sujet, corps), le voit listé, insère une
@@ -136,6 +137,16 @@ test.describe('Contenu : modèles d’email', () => {
     const corps = (created[0] as { body: string }).body;
     expect(corps).toContain(html);          // rien n'a été réécrit
     expect(corps).toContain('{{prenom}}');  // et la variable est bien posée
+  });
+
+  test('🔴 la ligne d’un modèle porte son identifiant : ce que le CSM entoure (parité des deux CSM, lot 8)', async ({ page }) => {
+    const modele = (id: string, name: string) => ({ id, name, format: 'basic', subject: `Sujet ${name}`, body: 'Bonjour', createdAt: '', updatedAt: '' });
+    await mockPage(page, [modele('tpl1', 'Bienvenue'), modele('tpl2', 'Relance')]);
+    await page.goto('/email-templates');
+    await expect(page.getByTestId(TESTID_CSM.modeleEmailLigne('tpl2'))).toContainText('Relance');
+    await expect(page.getByTestId(TESTID_CSM.modeleEmailLigne('tpl1'))).not.toContainText('Relance');
+    // La liste seule : aucun formulaire ouvert.
+    await expect(page.getByTestId('email-template-name')).toHaveCount(0);
   });
 
   test('modifier un modèle existant pré-remplit le formulaire', async ({ page }) => {

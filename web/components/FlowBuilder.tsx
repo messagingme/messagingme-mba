@@ -26,6 +26,7 @@ import { ListeManques } from '@/components/ListeManques';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 import { useConfirmation } from '@/components/Confirmation';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
 
 // Libellés bilingues [FR, EN] résolus au rendu via t(...) (useT est inappelable hors composant).
 const TYPE_LABELS: Record<FlowFieldType, [string, string]> = {
@@ -188,6 +189,11 @@ export function FlowBuilder({
   const uidRef = useRef(seedRef.current.nextUid);
   const fileRefs = useRef<Record<number, HTMLInputElement | null>>({});
   const isEdit = mode === 'edit' && !!flowId;
+  /**
+   * Des changements non enregistrés (parité des deux CSM, lot 8) : le nom, le bouton final, ou les écrans, que chaque geste
+   * remplace. Déclarés sur la racine : changer d'écran démonte les champs du précédent, que le panneau du CSM ne verrait plus.
+   */
+  const modifie = name !== (initialName ?? '') || cta !== (initialCta ?? '') || screens !== seedRef.current.screens;
 
   // Écran actif (index borné : filet si l'index n'a pas encore suivi une suppression).
   const idx = Math.min(activeIdx, screens.length - 1);
@@ -391,7 +397,9 @@ export function FlowBuilder({
       setMsg({ kind: 'ok', text: autoPublish ? t(`Formulaire « ${res.name} » créé et publié.`, `Form "${res.name}" created and published.`) : t(`Formulaire « ${res.name} » créé (brouillon). Publiez-le pour l’utiliser.`, `Form "${res.name}" created (draft). Publish it to use it.`) });
       setName('');
       setCta('');
-      setScreens([{ uid: nextUid(), title: '', cta: '', elements: [{ uid: nextUid(), kind: 'field', label: '', type: 'text', required: true, saveTo: '', options: [] }] }]);
+      const neuf: BScreen[] = [{ uid: nextUid(), title: '', cta: '', elements: [{ uid: nextUid(), kind: 'field', label: '', type: 'text', required: true, saveTo: '', options: [] }] }];
+      seedRef.current = { screens: neuf, nextUid: uidRef.current };
+      setScreens(neuf);
       setActiveIdx(0);
       setCondOpen(new Set());
       setNotice(null);
@@ -404,7 +412,7 @@ export function FlowBuilder({
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+    <div className="grid gap-5 lg:grid-cols-[1fr_320px]" {...(modifie ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       {/* Colonne éditeur */}
       <div className="space-y-4">
         <div className="flex flex-wrap gap-3">

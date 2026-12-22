@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { RangeBar } from '@/components/RangeBar';
 import {
@@ -21,6 +22,8 @@ import {
 import { Bouton } from '@/components/Bouton';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { CHEMIN_CSM, TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Analytics > Mes tableaux : construire son propre tableau de mesures sur un scénario.
@@ -38,7 +41,16 @@ import { Squelette } from '@/components/Squelette';
  * regroupement du tableau et à savoir quel bloc est le PREMIER message.
  */
 export default function MesTableauxPage() {
-  return <AppShell active="dashboard-tableaux">{(session) => <TableauxInner session={session} />}</AppShell>;
+  // Suspense : useSearchParams (`?tableau=` d'un tableau que le CSM montre) exige une frontière Suspense au build (Next 15).
+  return (
+    <AppShell active="dashboard-tableaux">
+      {(session) => (
+        <Suspense fallback={null}>
+          <TableauxInner session={session} />
+        </Suspense>
+      )}
+    </AppShell>
+  );
 }
 
 function TableauxInner({ session }: { session: Session }) {
@@ -59,16 +71,6 @@ function TableauxInner({ session }: { session: Session }) {
   const [ouvertId, setOuvertId] = useState('');
   const [nom, setNom] = useState('');
   const [etat, setEtat] = useState<string | null>(null);
-  /**
-   * Mesures à réappliquer APRÈS le chargement d'un scénario. Ouvrir un tableau change le scénario, ce qui
-   * relance le chargement, lequel vide la sélection : sans ce relais, le tableau qu'on vient d'ouvrir
-   * s'effacerait aussitôt.
-   *
-   * Une RÉFÉRENCE et non un état : c'est un passage de main ponctuel, que rien n'affiche. En état, il faudrait
-   * le déclarer en dépendance de l'effet, et le remettre à null y relancerait le chargement, qui effacerait la
-   * sélection qu'on vient tout juste de poser.
-   */
-  const aAppliquer = useRef<MesureDispo[] | null>(null);
 
   useEffect(() => {
     // Les trois rayons (Julien, 2026-11-26) : un scénario d'automation Shopify ou HubSpot se mesure comme un autre.
@@ -76,10 +78,11 @@ function TableauxInner({ session }: { session: Session }) {
     listWorkflowReports(session.tenantId).then((r) => setTableaux(r.reports)).catch(() => setTableaux([]));
   }, [session.tenantId]);
 
-  // Changer de scénario repart d'un tableau VIDE : les mesures retenues désignent des blocs de l'ancien, les
-  // garder afficherait des barres à zéro sans rapport avec ce qu'on regarde.
+  // 🔴 Le chargement ne lit que le scénario et ses compteurs, il ne touche JAMAIS la sélection (`mesurer` la pose) : il la
+  // posait à son retour, et un second tableau du même scénario choisi pendant une lecture lente gardait les mesures du
+  // premier sous son nom, que « Mettre à jour » enregistrait ; un changement de période, lui, vidait les barres.
   useEffect(() => {
-    if (choisi === '') { setGraph(null); setCounts([]); setRetenues([]); return; }
+    if (choisi === '') { setGraph(null); setCounts([]); setChargement(false); return; }
     let vivant = true;
     setChargement(true);
     setErreur(null);
@@ -88,10 +91,6 @@ function TableauxInner({ session }: { session: Session }) {
         if (!vivant) return;
         setGraph(w.workflow.graph as { nodes: unknown[]; edges: unknown[] });
         setCounts(c.counts);
-        // Une sélection en attente vient d'un tableau qu'on ouvre : elle remplace la sélection courante.
-        // Sinon on repart d'un tableau vide, les mesures désignant des blocs de l'ancien scénario.
-        setRetenues(aAppliquer.current ?? []);
-        aAppliquer.current = null;
       })
       .catch((err: unknown) => { if (vivant) setErreur(err instanceof Error ? err.message : t('Mesures illisibles', 'Measures unreadable')); })
       .finally(() => { if (vivant) setChargement(false); });
@@ -123,18 +122,58 @@ function TableauxInner({ session }: { session: Session }) {
     setRetenues((prev) => (prev.some((x) => x.cle === m.cle) ? prev.filter((x) => x.cle !== m.cle) : [...prev, m]));
   };
 
-  /** Ouvre un tableau enregistré : son scénario, puis sa sélection (via le relais `aAppliquer`). */
+  /**
+   * Le scénario mesuré et la sélection, posés ENSEMBLE. Un autre scénario repart d'une sélection vide (ses mesures désignent
+   * des blocs de l'ancien) ou de celle du tableau qu'on ouvre, et l'ancien dessin s'efface sans attendre le nouveau.
+   */
+  function mesurer(workflowId: string, mesures: MesureDispo[]): void {
+    if (workflowId !== choisi) { setGraph(null); setCounts([]); }
+    setChoisi(workflowId);
+    setRetenues(mesures);
+  }
+
+  /** Ouvre un tableau enregistré : son nom, son scénario et sa sélection. */
   function ouvrirTableau(id: string): void {
     setOuvertId(id);
     setEtat(null);
     const tb = tableaux.find((x) => x.id === id);
-    if (!tb) { setNom(''); aAppliquer.current = null; setRetenues([]); return; }
-    setNom(tb.name);
-    // Scénario DÉJÀ chargé : le relais ne servirait à rien, l'effet de chargement ne se relancerait pas
-    // (sa dépendance `choisi` ne change pas) et la sélection ne s'appliquerait jamais.
-    if (tb.workflowId === choisi) { setRetenues(tb.mesures as MesureDispo[]); return; }
-    aAppliquer.current = tb.mesures as MesureDispo[];
-    setChoisi(tb.workflowId);
+    setNom(tb?.name ?? '');
+    if (tb) mesurer(tb.workflowId, tb.mesures as MesureDispo[]);
+    else setRetenues([]);
+  }
+
+  /**
+   * Des changements non enregistrés (parité des deux CSM, lot 8) : une sélection, un scénario ou un nom qui diffèrent du
+   * tableau ouvert, ou une composition commencée sans tableau. Déclarés sur la page : une mesure est une case cochée, que le
+   * panneau du CSM ne prend pas pour une saisie.
+   */
+  const enregistre = tableaux.find((x) => x.id === ouvertId);
+  const cles = (l: ReadonlyArray<{ cle: string }>): string => l.map((m) => m.cle).join('\n');
+  const modifie = enregistre === undefined
+    ? retenues.length > 0 || nom.trim() !== ''
+    : nom.trim() !== enregistre.name || choisi !== enregistre.workflowId || cles(retenues) !== cles(enregistre.mesures);
+
+  /**
+   * 🔴 LE TABLEAU QUE L'ADRESSE DÉSIGNE (`?tableau=`, parité des deux CSM, lot 8) : le CSM l'ouvre après l'avoir enregistré ou
+   * réglé, et entoure ses barres. Relu à CHAQUE changement d'adresse (le panneau emmène sans recharger la page), ouvert une
+   * fois par valeur, dès que la liste le connaît ; un identifiant inconnu n'ouvre rien. La page n'enregistre rien d'elle-même :
+   * l'ouvrir ne peut pas écraser l'écriture suivante du CSM.
+   */
+  const router = useRouter();
+  const tableauDemande = useSearchParams().get('tableau');
+  const demandeOuverte = useRef<string | null>(null);
+  useEffect(() => {
+    if (tableauDemande === null) { demandeOuverte.current = null; return; }
+    if (demandeOuverte.current === tableauDemande || !tableaux.some((x) => x.id === tableauDemande)) return;
+    demandeOuverte.current = tableauDemande;
+    ouvrirTableau(tableauDemande);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tableauDemande, tableaux]);
+
+  /** La personne en choisit un autre : l'adresse perd son `?tableau=`, qu'un remontage de la page rouvrirait sinon. */
+  function choisirTableau(id: string): void {
+    ouvrirTableau(id);
+    if (tableauDemande !== null) router.replace(CHEMIN_CSM.tableaux, { scroll: false });
   }
 
   async function enregistrer(): Promise<void> {
@@ -167,7 +206,7 @@ function TableauxInner({ session }: { session: Session }) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" {...(modifie ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       <header className="space-y-1">
         <TitrePage>{t('Mes tableaux', 'My reports')}</TitrePage>
         <IntroPage>
@@ -185,7 +224,7 @@ function TableauxInner({ session }: { session: Session }) {
           <label className="mb-1 block text-sm font-medium text-ink-900">{t('Ouvrir un tableau enregistré', 'Open a saved report')}</label>
           <select
             value={ouvertId}
-            onChange={(e) => ouvrirTableau(e.target.value)}
+            onChange={(e) => choisirTableau(e.target.value)}
             data-testid="tableaux-enregistres"
             className={`${inputClsAuto} w-full bg-white sm:w-96`}
           >
@@ -199,7 +238,7 @@ function TableauxInner({ session }: { session: Session }) {
         <label className="mb-1 block text-sm font-medium text-ink-900">{t('Scénario', 'Scenario')}</label>
         <select
           value={choisi}
-          onChange={(e) => setChoisi(e.target.value)}
+          onChange={(e) => mesurer(e.target.value, [])}
           data-testid="tableaux-scenario"
           className={`${inputClsAuto} w-full bg-white sm:w-96`}
         >
@@ -268,7 +307,7 @@ function TableauxInner({ session }: { session: Session }) {
             </div>
           </section>
 
-          <section id="mes-tableaux-rendu" className={cardCls}>
+          <section id="mes-tableaux-rendu" className={cardCls} data-testid={ouvertId === '' ? undefined : TESTID_CSM.tableauOuvert(ouvertId)}>
             <div className="mb-3 flex items-center gap-2">
               {/* Le nom du tableau sur la feuille : sorti sans lui, un PDF de barres ne dit pas ce qu'il mesure. */}
               <h3 className="text-sm font-semibold text-ink-900">{nom.trim() === '' ? t('Le tableau', 'The report') : nom.trim()}</h3>

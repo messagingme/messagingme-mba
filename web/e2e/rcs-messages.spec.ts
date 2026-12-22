@@ -1,4 +1,5 @@
 import { test, expect } from './aide/test';
+import { TESTID_CSM } from '../lib/partage/cibles-console';
 
 /**
  * Contenu > Messages RCS : composer un message avec ses boutons, le voir dans l'aperçu, et l'enregistrer.
@@ -8,7 +9,7 @@ import { test, expect } from './aide/test';
  */
 const SESSION = { token: 'e2e-token', email: 'admin@e2e.test', role: 'admin', tenantId: 't-e2e' };
 
-async function mock(page: import('@playwright/test').Page, posts: Array<Record<string, unknown>>) {
+async function mock(page: import('@playwright/test').Page, posts: Array<Record<string, unknown>>, messages: unknown[] = []) {
   await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), SESSION);
   await page.route('**/api/backend/**', async (route) => {
     const req = route.request();
@@ -32,7 +33,7 @@ async function mock(page: import('@playwright/test').Page, posts: Array<Record<s
         }),
       });
     }
-    if (url.includes('/rcs-messages')) return json({ messages: [] });
+    if (url.includes('/rcs-messages')) return json({ messages });
     if (url.includes('/user-fields')) {
       return json({ fields: [
         { key: 'prenom', label: 'Prénom', type: 'text' },
@@ -334,6 +335,16 @@ test.describe('Contenu : messages RCS', () => {
     expect(posts[0]).toMatchObject({
       content: { kind: 'card', card: { mediaUrl: 'https://mba.messagingme.app/m/abcdefghjkmnpqrstvwxyz0123.png' } },
     });
+  });
+
+  test('🔴 la ligne d’un message porte son identifiant : ce que le CSM entoure (parité des deux CSM, lot 8)', async ({ page }) => {
+    const message = (id: string, name: string) => ({ id, name, content: { kind: 'text', text: `Texte ${name}` }, createdAt: '', updatedAt: '' });
+    await mock(page, [], [message('m1', 'Offre'), message('m2', 'Rappel')]);
+    await page.goto('/rcs-messages');
+    await expect(page.getByTestId(TESTID_CSM.messageRcsLigne('m2'))).toContainText('Rappel');
+    await expect(page.getByTestId(TESTID_CSM.messageRcsLigne('m1'))).not.toContainText('Rappel');
+    // La liste seule : aucun formulaire ouvert.
+    await expect(page.getByTestId('rcs-message-name')).toHaveCount(0);
   });
 
   test('retirer le visuel ramene le message en TEXTE', async ({ page }) => {

@@ -17,13 +17,7 @@ import { erreurDeChargement } from '@/lib/http';
 import { Icone } from '@/components/Icone';
 import { libelleValeurSysteme } from '@/lib/valeurs-systeme';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
-import { CSM_ESSAI_EVENT, type EssaiCsm } from '@/lib/api-csm';
-
-/**
- * L'attribut qu'un formulaire pose tant qu'il porte des changements non enregistrés (4.4 f) : le panneau du CSM ne quitte
- * pas une page qui en porte un. Plus sûr qu'un champ touché, que ses onglets démontent (« Essayer » ouvre la Réponse).
- */
-const NON_ENREGISTRE = 'data-saisie-non-enregistree';
+import { CSM_ESSAI_EVENT, NON_ENREGISTRE, type EssaiCsm } from '@/lib/api-csm';
 
 /**
  * METTRE AU POINT UN APPEL vers le système du client, et l'ÉPROUVER avant de l'ouvrir aux agents.

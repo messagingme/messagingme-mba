@@ -2970,7 +2970,8 @@ avant d'être mis en ligne.
 - **Ce qu'il prépare ou retouche, il en ouvre la ligne et l'entoure** : la campagne, le segment ou l'étiquette, le modèle
   corrigé, le scénario dupliqué ou dont il annule la publication programmée ; un fichier ajouté, la médiathèque ; une
   synchronisation ou un import d'un outil branché, sa ligne sur la carte de l'outil dans Intégrations (la liste des contacts
-  pour une liste HubSpot).
+  pour une liste HubSpot). Supprimer une campagne, un segment ou une étiquette, et arrêter une campagne, restent vos
+  gestes : il ouvre l'écran et entoure le bouton exact que vous cliquez, sans jamais le faire lui-même.
 - **Vos contacts, vos champs et vos conversations, il les règle lui-même** (2026-12-21) : remplir ou corriger une
   fiche ou un champ d'une fiche, bloquer ou débloquer un contact, renommer un champ ou retoucher ses options, assigner
   une conversation, la marquer traitée, archivée, signalée ou urgente, transcrire un vocal, régler l'Inbox, l'annonce de
@@ -2980,8 +2981,15 @@ avant d'être mis en ligne.
   transcription, payée sur le crédit IA de votre espace (rien pour un vocal déjà transcrit), et une écriture qui
   remplace ou vide des valeurs sur plusieurs fiches, ou vide des champs d'une fiche. Un vocal transcrit ou une fiche
   relue compte comme un message de vos contacts lu : le réglage suivant attend votre accord.
-  Supprimer une campagne, un segment ou une étiquette, et arrêter une campagne, restent vos gestes : il ouvre l'écran et
-  entoure le bouton exact que vous cliquez, sans jamais le faire lui-même.
+- **Vos scénarios, vos formulaires et vos publicités, il les prépare lui-même** (2026-12-22) : renommer un scénario,
+  enregistrer ou retoucher un tableau de Mes tableaux, corriger le brouillon d'un formulaire WhatsApp, le dupliquer ou
+  relire la liste chez Meta, créer ou modifier un modèle d'e-mail et un message RCS, préparer un brouillon de publicité,
+  mettre une publicité en pause ou l'archiver. Il ouvre la liste et entoure l'objet, même rangé dans un autre dossier
+  ou archivé. Attend votre accord dans le panneau, qui nomme l'objet, ce qui remplace un contenu : le brouillon d'un
+  formulaire, un message RCS, le sujet, le corps ou le format d'un modèle d'e-mail (un modèle qu'un scénario envoie ne
+  change qu'à votre clic, sur la page qui montre le changement), les mesures d'un tableau, un champ vidé d'un brouillon
+  de publicité. Créer, publier ou reprendre une publicité, qui dépense, reste votre bouton. Un brouillon de publicité se
+  voit et se reprend même sans compte publicitaire connecté ; « Créer (en pause) » attend la connexion, et l'écran le dit.
 - **Il ne clique jamais à votre place** : ce qui fait répondre un robot, publie un scénario ou allume une automation
   attend votre clic, sur la page qu'il ouvre ; la retouche d'un agent déjà en ligne s'applique dès votre oui dans la
   conversation. Pour publier un scénario qui ne fait rien partir hors de WhatsApp (ni e-mail, ni appel d'API) et ne fait

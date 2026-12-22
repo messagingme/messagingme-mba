@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: 75c209
+traduit_de: 9eb216
 ---
 # Get guided in the console
 
@@ -27,6 +27,10 @@ chosen solution.
   transcribes a conversation, adjusts the Inbox or the AI disclosure, then opens the record or the conversation to show
   you. A transcription, paid from your AI credit, and anything that replaces or empties values on several records wait
   for your consent.
+- Your scenarios, forms and ads: it renames a scenario, corrects or duplicates a form, writes an email template or an RCS
+  message, prepares an ad draft or pauses an ad, then highlights what it changed. Anything that replaces or empties
+  content (a form, an email, an RCS message, a field of an ad) waits for your consent, which names the item; publishing
+  an ad remains your click.
 - Its addresses are clickable: those of the console open the screen next to the panel. A document from your computer (a
   PDF, an image) goes into the media library with the "Add a document to the media library" button, under the
   conversation, and the assistant receives its address.

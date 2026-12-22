@@ -2,6 +2,7 @@ import { test, expect } from './aide/test';
 // La fenêtre d'observation se DÉRIVE du délai de rejeu du client HTTP, elle ne se devine pas.
 import { RETRY_DELAY_MS } from '../lib/http';
 import { repondre } from './aide/confirmation';
+import { CHEMIN_CSM, TESTID_CSM } from '../lib/partage/cibles-console';
 
 /**
  * L'ÉCRAN « PUBLICITÉS », PARTIE LOT 3 : la liste, le bouton Créer, et l'entonnoir.
@@ -107,6 +108,8 @@ interface Options {
   videoLente?: boolean;
   /** Ce que rend la création (`POST /pubs`) : un succès par défaut. */
   creation?: { status: number; body: unknown };
+  /** L'adresse ouverte : `/publicites` par défaut, ou celle d'une publicité que le CSM montre (`?id=`). */
+  adresse?: string;
 }
 
 /**
@@ -255,7 +258,7 @@ const brancher = async (page: import('@playwright/test').Page, o: Options = {}) 
     if (url.endsWith('/me')) return json({ email: 'admin@e2e.test', name: 'Jean Test', role: 'admin' });
     return json({});
   });
-  await page.goto('/publicites');
+  await page.goto(o.adresse ?? '/publicites');
 };
 
 /**
@@ -764,6 +767,94 @@ test.describe('Publicités : brouillons et groupes', () => {
     // seraient simplement vides, c'est-à-dire à une publicité qui ne marche pas.
     await expect(groupe).toContainText(/Rien n’a été envoyé chez Meta|Nothing sent to Meta/);
     await expect(groupe).toContainText(/visuel enregistré|image saved/);
+  });
+
+  /**
+   * CE QUE LE CSM MONTRE (parité des deux CSM, lot 8) : un brouillon par sa ligne, une publicité par son adresse (`?id=`),
+   * que la page ouvre même quand elle est rangée sous le volet des archivées.
+   */
+  test('🔴 CSM : une publicité archivée que l’adresse désigne déplie les archivées ; une autre les laisse fermées', async ({ page }) => {
+    const rangee = { ...PUB_FINIE, id: 'pub-7', nom: 'Ancienne offre', archiveeLe: '2026-02-01T00:00:00.000Z' as string | null };
+    await brancher(page, { publicites: [PUB_EN_COURS, rangee], adresse: CHEMIN_CSM.publicite('pub-1') });
+    await expect(page.getByTestId(TESTID_CSM.pubLigne('pub-1'))).toContainText('Rentrée 2026');
+    await expect(page.getByTestId(TESTID_CSM.pubLigne('pub-7'))).toHaveCount(0);
+
+    // Le panneau emmène sans recharger la page : le volet s'ouvre, et la ligne est là.
+    await page.evaluate((a) => window.history.pushState(null, '', a), CHEMIN_CSM.publicite('pub-7'));
+    await expect(page.getByTestId(TESTID_CSM.pubLigne('pub-7'))).toContainText('Ancienne offre');
+    // La liste se relit après un geste de la personne : rien ne bouge. Elle replie le volet : l'adresse perd `?id=`, et la
+    // liste relue ne le rouvre pas de force.
+    await page.getByTestId('pubs-voir-archivees').click();
+    await expect(page.getByTestId(TESTID_CSM.pubLigne('pub-7'))).toHaveCount(0);
+    await expect(page).toHaveURL(/\/publicites$/);
+    const relue = page.waitForResponse((r) => r.request().method() === 'GET' && /\/pubs$/.test(new URL(r.url()).pathname));
+    await page.getByTestId('pub-bascule-pub-1').click();
+    await relue;
+    await page.waitForTimeout(600);
+    await expect(page.getByTestId(TESTID_CSM.pubLigne('pub-7'))).toHaveCount(0);
+    // Le « voir » du CSM y ramène ensuite, par la MÊME adresse : la ligne revient.
+    await page.evaluate((a) => window.history.pushState(null, '', a), CHEMIN_CSM.publicite('pub-7'));
+    await expect(page.getByTestId(TESTID_CSM.pubLigne('pub-7'))).toContainText('Ancienne offre');
+  });
+
+  test('🔴 CSM : une publicité visible que la personne archive elle-même ne déplie pas les archivées de force', async ({ page }) => {
+    const pub = { ...PUB_FINIE, id: 'pub-7', nom: 'Ancienne offre', statutMeta: 'PAUSED' };
+    let archivee = false;
+    await brancher(page, { publicites: [pub], adresse: CHEMIN_CSM.publicite('pub-7') });
+    await page.route(/\/pubs(\/pub-7\/[a-z]+)?$/, async (route) => {
+      if (route.request().method() !== 'GET') archivee = true;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ publicites: [{ ...pub, archiveeLe: archivee ? '2026-02-01T00:00:00.000Z' : null }] }) });
+    });
+    await expect(page.getByTestId(TESTID_CSM.pubLigne('pub-7'))).toBeVisible();
+    await page.getByTestId('pub-archiver-pub-7').click();
+    await expect(page.getByTestId('pubs-voir-archivees')).toContainText('Archivées (1)');
+    await page.waitForTimeout(600);
+    await expect(page.getByTestId(TESTID_CSM.pubLigne('pub-7'))).toHaveCount(0);
+  });
+
+  test('🔴 CSM : un brouillon préparé sans compte publicitaire se montre, et l’écran dit de connecter le compte', async ({ page }) => {
+    await brancher(page, { connexion: null, brouillons: [BROUILLON], publicites: [PUB_EN_COURS] });
+    await expect(page.getByTestId(TESTID_CSM.pubBrouillon('br-1'))).toContainText('Rentrée (brouillon)');
+    await expect(page.getByTestId('pubs-creation-bloquee')).toContainText('Connectez votre compte publicitaire');
+    await expect(page.getByTestId('pubs-creer')).toHaveCount(0);
+    // Les publicités, elles, attendent toujours la connexion.
+    await expect(page.getByTestId(TESTID_CSM.pubLigne('pub-1'))).toHaveCount(0);
+    // Jamais son formulaire ouvert d'office ; la personne le reprend d'un clic.
+    await expect(page.getByTestId('pub-formulaire')).toHaveCount(0);
+    await page.getByTestId('pub-brouillon-ouvrir-br-1').click();
+    await expect(page.getByTestId('pub-formulaire')).toBeVisible();
+    // Les publicités de l'espace attendent la connexion, et la page le dit (relecture du lot 8).
+    await expect(page.getByTestId('pubs-en-attente')).toHaveText('Vos publicités s’afficheront ici une fois le compte connecté.');
+  });
+
+  test('🔴 un brouillon repris sans compte connecté : « Créer » se ferme avec sa raison, « Enregistrer » reste, et une liste illisible n’emporte pas la saisie', async ({ page }) => {
+    await brancher(page, { connexion: null, brouillons: [BROUILLON] });
+    // Aucune publicité dans l'espace : rien ne promet d'en montrer.
+    await expect(page.getByTestId(TESTID_CSM.pubBrouillon('br-1'))).toBeVisible();
+    await expect(page.getByTestId('pubs-en-attente')).toHaveCount(0);
+    await page.getByTestId('pub-brouillon-ouvrir-br-1').click();
+    // La case de la catégorie cochée : seule la connexion manque encore.
+    await page.getByTestId('pub-hors-categorie').check();
+    await expect(page.getByTestId('pub-creer')).toBeDisabled();
+    await expect(page.getByTestId('pub-creer-sans-compte'))
+      .toHaveText('Pour créer cette publicité, connectez d’abord votre compte publicitaire. En attendant, vous pouvez enregistrer le brouillon.');
+    await page.locator('#pub-titre').fill('Un devis en deux minutes');
+    // 🔴 La relecture des brouillons échoue après l'enregistrement : la section, et le formulaire avec elle, restent.
+    await page.route(/\/pubs\/brouillons$/, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"non"}' }));
+    const relue = page.waitForResponse((r) => /\/pubs\/brouillons$/.test(new URL(r.url()).pathname) && r.status() === 403);
+    await page.getByTestId('pub-enregistrer-brouillon').click();
+    await relue;
+    await expect(page.getByTestId(TESTID_CSM.pubBrouillon('br-1'))).toHaveCount(0);
+    await expect(page.locator('#pub-titre')).toHaveValue('Un devis en deux minutes');
+    expect(corpsMajBrouillon).toMatchObject({ titre: 'Un devis en deux minutes' });
+  });
+
+  test('connecté, le même brouillon garde « Créer » ouvert, sans la phrase', async ({ page }) => {
+    await brancher(page, { brouillons: [BROUILLON] });
+    await page.getByTestId('pub-brouillon-ouvrir-br-1').click();
+    await page.getByTestId('pub-hors-categorie').check();
+    await expect(page.getByTestId('pub-creer')).toBeEnabled();
+    await expect(page.getByTestId('pub-creer-sans-compte')).toHaveCount(0);
   });
 
   test('🔴 « achevée » se lit sur la date de fin, pas sur le statut Meta', async ({ page }) => {

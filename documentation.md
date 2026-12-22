@@ -8675,14 +8675,21 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   (`tests/csm-console.test.ts`). 🔴 **Deux autres accords ne dépendent pas du fil** (parité des deux CSM, lot 7) : une
   écriture qui coûte au crédit IA (`ECRITURES_QUI_COUTENT`, la transcription : raison `cout`) et une écriture qui
   remplace ou vide des valeurs (`ecraseDesValeurs` : `set_contact_field` dont la cible n'est pas exactement une fiche,
-  le contrôle échouant fermé sur tout autre argument, `update_contact` avec `clear_fields` : raison `ecrasement`). Et
+  le contrôle échouant fermé sur tout autre argument, `update_contact` avec `clear_fields`, et un contenu remplacé,
+  `ECRITURES_QUI_REMPLACENT_UN_CONTENU` : le brouillon d'un formulaire, un message RCS, un modèle d'e-mail sauf seulement
+  renommé, un brouillon de publicité dont un champ est vidé, un tableau dont les mesures sont remplacées ; raison
+  `ecrasement`, dont la phrase dépend de l'outil, `ECRASEMENTS` dans `PanneauCsm.tsx`, et dont l'accord nomme l'objet,
+  `objet`, que `nomActuel` lit en base dans l'espace, l'appel n'en portant que l'identifiant). Et
   une écriture dont le RÉSULTAT porte du texte de tiers (`ECRITURES_QUI_RENDENT_DU_TIERS` : la transcription, la fiche
   que rend `update_contact`) compte comme une lecture de tiers pour l'accord des écritures suivantes : sans quoi la
   réduction des anciens résultats laisserait ce texte entier sans plus rien faire attendre. La fiche d'un contact
   s'ouvre par `/contacts?contact=<id>` (route `GET /tenants/:t/contacts/:id/fiche`, admin, 404 sans lecture pour un
   identifiant qui n'est pas un uuid), retiré de l'adresse à la fermeture ; ouverte ainsi, la fenêtre (`Modale`,
   `aCoteDuPanneau`) laisse la colonne du CSM au-dessus d'elle dès 1024 px, et le cadre d'un repère dans une fenêtre
-  se rend sur `document.body`, au-dessus. 🔴 **Un import qui crée des fiches consentantes attend TOUJOURS l'accord de l'admin**
+  se rend sur `document.body`, au-dessus. Un objet qu'un dossier retenu ou un volet cacherait se montre par l'adresse
+  (`/workflows?id=` ouvre « Tous » sans changer l'onglet retenu, `/publicites?id=` déplie les archivées,
+  `/dashboard/tableaux?tableau=` ouvre le tableau) ; jamais un éditeur, dont l'enregistrement automatique écraserait
+  l'écriture suivante du CSM. 🔴 **Un import qui crée des fiches consentantes attend TOUJOURS l'accord de l'admin**
   (parité des deux CSM, lot 5), fil vide ou non : `IMPORTS_AU_OUI` (`src/csm/console/fil.ts`), raison `import`, que le
   panneau dit en clair (des fiches créées, déclarées consentantes sous l'attestation de la boutique ou de l'outil, des
   places de l'offre prises) ; seul `sync_klaviyo_segments` avec `segments: []`, qui ne crée rien, y échappe. L'attestation

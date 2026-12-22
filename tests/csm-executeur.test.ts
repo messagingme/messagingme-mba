@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { adresseDEssai, creerExecuteurCsm, executeurSansOutils, resultatDeLaReponse } from '../src/csm/console/executeur';
+import { ECRITURES_QUI_REMPLACENT_UN_CONTENU } from '../src/csm/console/fil';
 import { outilsDuCsmConsole } from '../src/csm/console/outils';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 
@@ -136,5 +137,48 @@ describe('l’adresse d’un essai de connecteur, lue en base', () => {
     expect(await ex.destination('esp', 'preview_site', { url: 'https://a.fr' })).toBeNull();
     expect(lus).toEqual([`autre:${SYS}`, `esp:${MCP}`]);
     expect(adresseDEssai('https://a.fr///', '///b')).toBe('https://a.fr/b');
+  });
+});
+
+describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu en base (parité des deux CSM, lot 8)', () => {
+  const OBJET = 'aaaaaaaa-1111-4111-8111-111111111111';
+  const FLOW = '1234567890';
+  /** Chaque dépôt ne rend l'objet que dans SON espace, comme la requête filtrée ; les espaces lus se notent. */
+  const lus: string[] = [];
+  const dans = <T,>(t: string, v: T): T[] => { lus.push(t); return t === 'esp' ? [v] : []; };
+  const deps = {
+    formulaires: { flows: { getById: async (id: string, t: string) => dans(t, { id: FLOW, name: 'Devis' }).find((f) => f.id === id) ?? null } },
+    rcs: { messages: { list: async (t: string) => dans(t, { id: OBJET, name: 'Offre du jour' }) } },
+    email: { modeles: { getById: async (t: string, id: string) => dans(t, { id: OBJET, name: 'Bienvenue' }).find((m) => m.id === id) ?? null } },
+    publicites: { brouillons: { lister: async (t: string) => dans(t, { id: OBJET, nom: 'Rentrée' }) } },
+    tableaux: { list: async (t: string) => dans(t, { id: OBJET, name: 'Entonnoir' }) },
+  } as unknown as DepsMcp;
+  const ex = creerExecuteurCsm(deps);
+  /** Pour chaque écriture, l'argument qui désigne son objet, et le nom attendu. */
+  const CAS: Record<string, [string, string, string]> = {
+    update_whatsapp_form: ['form_id', FLOW, 'Devis'], update_rcs_message: ['id', OBJET, 'Offre du jour'],
+    update_email_template: ['template_id', OBJET, 'Bienvenue'], update_ad_draft: ['draft_id', OBJET, 'Rentrée'],
+    update_scenario_report: ['report', OBJET, 'Entonnoir'],
+  };
+
+  it('🔴 chaque écriture qui remplace un contenu a son nom, dans son espace seulement', async () => {
+    expect(Object.keys(CAS).sort()).toEqual([...ECRITURES_QUI_REMPLACENT_UN_CONTENU].sort());
+    for (const [nom, [cle, id, attendu]] of Object.entries(CAS)) {
+      expect(await ex.nomActuel('esp', nom, { [cle]: id }), nom).toBe(attendu);
+      lus.length = 0;
+      expect(await ex.nomActuel('autre', nom, { [cle]: id }), nom).toBeNull();
+      expect(lus, nom).toEqual(['autre']);
+      for (const illisible of ['pas-un-identifiant', 42, null, undefined]) {
+        expect(await ex.nomActuel('esp', nom, { [cle]: illisible }), `${nom} ${String(illisible)}`).toBeNull();
+      }
+    }
+  });
+
+  it('un tableau désigné par son nom, un uuid en majuscules, un autre outil', async () => {
+    expect(await ex.nomActuel('esp', 'update_scenario_report', { report: ' Entonnoir ' })).toBe('Entonnoir');
+    expect(await ex.nomActuel('esp', 'update_email_template', { template_id: OBJET.toUpperCase() })).toBe('Bienvenue');
+    // Le nom d'un contact n'est pas un nom que l'équipe écrit : jamais lu pour l'accord.
+    expect(await ex.nomActuel('esp', 'update_contact', { contact_id: OBJET })).toBeNull();
+    expect(await ex.nomActuel('esp', 'constructor', {})).toBeNull();
   });
 });

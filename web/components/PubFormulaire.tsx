@@ -112,7 +112,7 @@ function memeVisuel(a: VisuelEnvoye, b: VisuelEnvoye): boolean {
 }
 
 export function PubFormulaire({
-  tenantId, scenarios, repondeurOuvert, nomPage, brouillon, brouillonsIndisponibles,
+  tenantId, scenarios, repondeurOuvert, nomPage, compteConnecte, brouillon, brouillonsIndisponibles,
   fermer, creee, brouillonsChanges,
 }: {
   tenantId: string;
@@ -142,6 +142,11 @@ export function PubFormulaire({
    * pour un champ décoratif.
    */
   nomPage: string | null;
+  /**
+   * Un compte publicitaire est-il connecté ? Un brouillon se reprend sans lui (il ne part pas chez Meta), mais créer échouerait :
+   * « Créer » se désactive et dit pourquoi, « Enregistrer le brouillon » reste ouvert (parité des deux CSM, lot 8).
+   */
+  compteConnecte: boolean;
   /**
    * Le brouillon qu'on rouvre, visuel compris, ou `null` pour un formulaire neuf.
    *
@@ -987,7 +992,7 @@ export function PubFormulaire({
 
       <div className="mt-5 flex items-center gap-2">
         <Bouton
-          type="button" disabled={busy || !horsCategorie} onClick={() => void envoyer()}
+          type="button" disabled={busy || !horsCategorie || !compteConnecte} onClick={() => void envoyer()}
           data-testid="pub-creer"
         >
           {t('Créer (en pause)', 'Create (paused)')}
@@ -1012,6 +1017,12 @@ export function PubFormulaire({
           {t('Annuler', 'Cancel')}
         </Bouton>
       </div>
+      {!compteConnecte && (
+        <p className="mt-2 text-xs text-alerte-700" data-testid="pub-creer-sans-compte">
+          {t('Pour créer cette publicité, connectez d’abord votre compte publicitaire. En attendant, vous pouvez enregistrer le brouillon.',
+             'To create this ad, connect your ad account first. In the meantime, you can save the draft.')}
+        </p>
+      )}
       {brouillonsIndisponibles && (
         <p className="mt-2 text-xs text-ink-500" data-testid="pub-brouillons-indispo">
           {t('Les brouillons attendent la mise à jour du serveur. Vous pouvez créer la publicité normalement.',

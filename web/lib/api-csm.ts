@@ -70,13 +70,17 @@ export interface SeanceCsm {
      * `import` : un import qui crée des fiches consentantes, toujours soumis à l'accord (parité des deux CSM, lot 5) ; `cout` :
      * une écriture payée sur le crédit IA (transcrire un vocal), toujours soumise à l'accord, qui dit ce coût (lot 7). Une API
      * d'avant le lot 7 ne rend jamais `cout` ; `ecrasement` : une écriture qui remplace ou vide des valeurs sur des fiches (un
-     * champ posé en masse, des champs vidés), toujours soumise à l'accord (lot 7), jamais rendue non plus par une API d'avant.
+     * champ posé en masse, des champs vidés, lot 7) ou un contenu (un formulaire, un message RCS, un modèle d'e-mail, un
+     * brouillon de publicité, un tableau, lot 8), toujours soumise à l'accord, jamais rendue non plus par une API d'avant ; sa
+     * phrase dépend de l'outil.
      */
     raison: 'sortie' | 'import' | 'cout' | 'ecrasement' | 'ecriture_apres_lecture';
     /** La fiche de besoin qui part avec une demande au Support (4.6 a), telle qu'elle partira ; absente d'une API d'avant. */
     fiche_jointe?: string | null;
     /** Un rattrapage des commandes qui enregistre aussi l'attestation du marchand ; absent d'une API d'avant le lot 5. */
     attestation?: boolean;
+    /** Le nom actuel de l'objet dont le contenu serait remplacé (lot 8), que l'équipe écrit ; absent d'une API d'avant. */
+    objet?: string | null;
   } | null;
   budget: { offert_restant_eur: number; sur_credit: boolean };
   /** L'outil que le prochain pas exécutera, pour dire l'activité en clair ; `null` : le modèle réfléchit. */
@@ -95,6 +99,13 @@ export interface EcranCsm {
  * page, qui relit ses données. Un événement de fenêtre, comme la session expirée.
  */
 export const CSM_ECRAN_A_JOUR_EVENT = 'mm:csm-ecran-a-jour';
+
+/**
+ * L'attribut qu'un formulaire pose tant qu'il porte des changements non enregistrés (4.4 f) : le panneau du CSM ne quitte ni
+ * ne remonte une page qui en porte un. Plus sûr qu'un champ touché : un onglet ou un écran démonte ses champs (l'éditeur d'un
+ * appel, le constructeur de formulaire), et une case cochée ne se lit pas comme une saisie (Mes tableaux).
+ */
+export const NON_ENREGISTRE = 'data-saisie-non-enregistree';
 
 /**
  * La personne vient de cliquer « Essayer » sur un appel enregistré (4.4 f) : l'éditeur de l'appel l'annonce, le panneau le

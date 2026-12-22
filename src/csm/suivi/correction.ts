@@ -365,6 +365,7 @@ function outilsDuSuivi(deps: DepsCorrection, c: ConstatReclame, p: Proposition):
     lister: () => base.lister(),
     catalogue: () => base.catalogue(),
     destination: (t, nom, args) => base.destination(t, nom, args),
+    nomActuel: (t, nom, args) => base.nomActuel(t, nom, args),
     appeler: async (qui, nom, args) => {
       if (nom === 'update_scenario') {
         const refus = await brouillonDUnAutre(base, qui, args, p.brouillons);

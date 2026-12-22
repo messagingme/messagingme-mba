@@ -229,7 +229,7 @@ describe('le bandeau de l’agent de Meta éteint', () => {
      * laissait les 18 tests verts. Une relecture à froid l'a montré en posant la mutation.
      */
     const page = readFileSync(join(process.cwd(), 'web/app/publicites/page.tsx'), 'utf8');
-    expect(page).toContain('comptePubId={etat.connexion.comptePubId} repondeurOuvert={repondeurOuvert}');
+    expect(page).toContain('comptePubId={etat.connexion?.comptePubId ?? null} repondeurOuvert={repondeurOuvert}');
   });
 
   it('🔴 `null` NE VAUT PAS « éteint » : le bandeau exige un FAUX lu', () => {

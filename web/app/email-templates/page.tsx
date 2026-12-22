@@ -17,6 +17,7 @@ import { BoutonConfirme } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
 import { useChargement } from '@/lib/use-chargement';
 import { Icone } from '@/components/Icone';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Contenu > Modeles d'email : les modeles utilises par le node « Envoi de mail » des scenarios. Deux formats
@@ -241,7 +242,7 @@ function EmailTemplatesInner({ session }: { session: Session }) {
             </thead>
             <tbody>
               {items.map((m) => (
-                <tr key={m.id} className="border-b border-ink-50 last:border-0">
+                <tr key={m.id} data-testid={TESTID_CSM.modeleEmailLigne(m.id)} className="border-b border-ink-50 last:border-0">
                   <td className="px-5 py-3 font-medium text-ink-900">{m.name}</td>
                   <td className="px-5 py-3 text-ink-500">{m.format === 'html' ? 'HTML' : t('Texte', 'Text')}</td>
                   <td className="max-w-xs truncate px-5 py-3 text-ink-500">{m.subject}</td>

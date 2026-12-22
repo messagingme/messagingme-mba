@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: 19174d
+source_empreinte: 10cfd9
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -32,6 +32,10 @@ garde un « voir » pour y revenir. « Votre besoin », en tête du panneau, ré
   une conversation, règle l'Inbox ou l'annonce de l'IA, puis ouvre la fiche ou la conversation pour vous le montrer.
   Une transcription, payée sur votre crédit IA, et ce qui remplace ou vide des valeurs sur plusieurs fiches attendent
   votre accord.
+- Vos scénarios, formulaires et publicités : il renomme un scénario, corrige ou duplique un formulaire, écrit un modèle
+  d'e-mail ou un message RCS, prépare un brouillon de publicité ou en met une en pause, puis entoure ce qu'il a changé.
+  Ce qui remplace ou vide un contenu (un formulaire, un e-mail, un message RCS, un champ d'une publicité) attend votre
+  accord, qui nomme l'objet ; publier une publicité reste votre clic.
 - Ses adresses se cliquent : celles de la console ouvrent l'écran à côté du panneau. Un document de votre poste (un PDF,
   une image) entre dans la médiathèque par le bouton « Ajouter un document à la médiathèque », sous la conversation, et
   le CSM reçoit son adresse.

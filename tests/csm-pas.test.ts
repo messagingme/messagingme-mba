@@ -232,6 +232,35 @@ describe('l’accord de l’admin avant une sortie', () => {
     expect((await vue(m, qui.seanceId)).accord).toMatchObject({ outil: 'test_connector_system', raison: 'sortie', destination: 'https://api.client.example/sante' });
   });
 
+  it('🔴 lot 8 : l’accord d’un contenu remplacé nomme l’objet, lu dans l’espace de la séance ; un nom illisible ou en panne ne l’empêche pas', async () => {
+    const FORMULAIRE = { form_id: '1234567890', name: 'Devis neuf', screens: [{ elements: [{ kind: 'body', text: 'x' }] }] };
+    const attendre = async (lire: Monte['deps']['outils']['nomActuel'], nom = 'update_whatsapp_form', args: unknown = FORMULAIRE) => {
+      const m = monter();
+      const qui = await ouvrir(m);
+      m.deps.outils.nomActuel = lire;
+      m.reponses.push(reponse(null, [appel(nom, args)]));
+      await ecrireMessage(m.deps, qui, 'Changez-le', null);
+      await tour(m, qui);
+      return { m, accord: (await vue(m, qui.seanceId)).accord };
+    };
+    const lus: unknown[] = [];
+    const lu = await attendre(async (t, nom, args) => { lus.push([t, nom, args]); return '  Demande de devis '; });
+    expect(lu.accord).toMatchObject({ outil: 'update_whatsapp_form', raison: 'ecrasement', objet: 'Demande de devis' });
+    // L'espace vient de la séance, et les arguments sont ceux qui partiraient, dépliés d'`appeler_outil`.
+    expect(lus).toEqual([[T, 'update_whatsapp_form', FORMULAIRE]]);
+    // Introuvable, vide (un brouillon sans nom) ou en panne : l'accord reste, sans nom.
+    for (const rendu of [null, '   ']) expect((await attendre(async () => rendu)).accord).toMatchObject({ raison: 'ecrasement', objet: null });
+    const panne = await attendre(async () => { throw new Error('base'); });
+    expect(panne.accord).toMatchObject({ outil: 'update_whatsapp_form', raison: 'ecrasement', objet: null });
+    expect(panne.m.journal).toContain('csm_nom_illisible');
+    expect((await attendre(async () => 'x'.repeat(500))).accord?.objet).toHaveLength(200);
+    // Des valeurs de fiches remplacées : le nom d'un contact, qu'il écrit lui-même, ne se lit pas pour l'accord.
+    const jamais: string[] = [];
+    const fiche = await attendre(async () => { jamais.push('lu'); return 'x'; }, 'set_contact_field', { key: 'ville', value: 'Paris', tags: ['vip'] });
+    expect(fiche.accord).toMatchObject({ raison: 'ecrasement', objet: null });
+    expect(jamais).toEqual([]);
+  });
+
   it('refusé, il ne part jamais, et le modèle lit le refus', async () => {
     const m = monter();
     const qui = await ouvrir(m);

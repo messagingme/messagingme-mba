@@ -18,7 +18,7 @@ import { refusAvantEnvoi, typesAcceptes } from '@/lib/champ-fichier';
 import { deposerDansLaMediatheque } from '@/lib/depot-mediatheque';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
 import {
-  accorderAuCsm, CSM_ECRAN_A_JOUR_EVENT, CSM_ESSAI_EVENT, CSM_OUI_EVENT, ecrireAuCsm, essaiAuCsm, fermerSeanceCsm, lireSeanceCsm,
+  accorderAuCsm, CSM_ECRAN_A_JOUR_EVENT, CSM_ESSAI_EVENT, CSM_OUI_EVENT, ecrireAuCsm, essaiAuCsm, fermerSeanceCsm, lireSeanceCsm, NON_ENREGISTRE,
   ouiAuCsm, ouvrirSeanceCsm, pasDuCsm, rouvrirSeanceCsm, tunnelAuCsm, type EcranCsm, type ElementHistoriqueCsm, type EntreeCsm,
   type EssaiCsm, type EtatActionCsm, type GesteOuiCsm, type SeanceCsm,
 } from '@/lib/api-csm';
@@ -116,7 +116,62 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   set_ai_disclosure: ['Je règle l’annonce de l’IA à vos contacts', 'Setting how the AI introduces itself to your contacts'],
   set_optout_push: ['Je prépare la poussée des désabonnements, sans rien changer', 'Preparing the unsubscription push, without changing anything'],
   send_scenario_to_contact: ['Je prépare l’envoi du scénario, sans rien envoyer', 'Preparing the scenario send, without sending anything'],
+  // Les scénarios, les formulaires, ce qu'un scénario envoie et les publicités (parité des deux CSM, lot 8).
+  rename_scenario: ['Je renomme le scénario', 'Renaming the scenario'],
+  create_scenario_report: ['J’enregistre un tableau dans Mes tableaux', 'Saving a report in My reports'],
+  update_scenario_report: ['Je règle le tableau', 'Adjusting the report'],
+  update_whatsapp_form: ['Je remplace le brouillon du formulaire', 'Replacing the form draft'],
+  duplicate_whatsapp_form: ['Je duplique le formulaire', 'Duplicating the form'],
+  refresh_whatsapp_forms: ['Je relis vos formulaires chez Meta', 'Reading your forms at Meta again'],
+  create_email_template: ['Je crée le modèle d’e-mail', 'Creating the email template'],
+  // Un modèle qu'un scénario envoie ne change qu'au clic de la personne : la ligne ne dit jamais que c'est fait.
+  update_email_template: ['Je modifie le modèle d’e-mail, ou je prépare le changement pour votre clic', 'Changing the email template, or preparing the change for your click'],
+  create_rcs_message: ['J’enregistre le message RCS, sans rien envoyer', 'Saving the RCS message, without sending anything'],
+  update_rcs_message: ['Je remplace le message RCS', 'Replacing the RCS message'],
+  create_ad_draft: ['Je prépare un brouillon de publicité, sans rien dépenser', 'Preparing an ad draft, without spending anything'],
+  update_ad_draft: ['Je règle le brouillon de publicité', 'Adjusting the ad draft'],
+  pause_ad: ['Je mets la publicité en pause chez Meta', 'Pausing the ad at Meta'],
+  set_ad_archived: ['Je range la publicité, ou je la remets dans la liste', 'Filing the ad, or putting it back in the list'],
 };
+
+/**
+ * Ce que l'accord d'un écrasement dit quand l'outil remplace un CONTENU (parité des deux CSM, lot 8) : ce qui est
+ * remplacé, jamais la phrase des fiches de contacts. Une entrée par outil d'`ECRITURES_QUI_REMPLACENT_UN_CONTENU`
+ * (`src/csm/console/fil.ts`), comparées par `tests/csm-cibles.test.ts`.
+ */
+const ECRASEMENTS: Readonly<Record<string, readonly [string, string]>> = {
+  update_whatsapp_form: [
+    'Cette modification remplace tout le contenu du brouillon de ce formulaire (ses écrans et ses questions), sans retour arrière. Elle attend votre accord :',
+    'This change replaces the whole content of this form’s draft (its screens and questions), with no way back. It waits for your consent:',
+  ],
+  update_rcs_message: [
+    'Cette modification remplace le nom et tout le contenu de ce message RCS de votre bibliothèque, sans retour arrière. Elle attend votre accord :',
+    'This change replaces the name and the whole content of this RCS message in your library, with no way back. It waits for your consent:',
+  ],
+  // Le serveur ne sait pas encore si un scénario l'envoie : la phrase dit les deux cas, et le second clic du second.
+  update_email_template: [
+    'Cette modification remplace le sujet, le corps ou le format de ce modèle d’e-mail, sans retour arrière. Si un scénario l’envoie, rien ne changera avant un second clic de votre part, sur la page qui montre le changement. Elle attend votre accord :',
+    'This change replaces the subject, body or format of this email template, with no way back. If a scenario sends it, nothing will change before a second click from you, on the page that shows the change. It waits for your consent:',
+  ],
+  update_ad_draft: [
+    'Cette modification vide au moins un champ de ce brouillon de publicité, sans retour arrière. Elle attend votre accord :',
+    'This change empties at least one field of this ad draft, with no way back. It waits for your consent:',
+  ],
+  update_scenario_report: [
+    'Cette modification remplace toutes les mesures de ce tableau, sans retour arrière. Elle attend votre accord :',
+    'This change replaces all the measures of this report, with no way back. It waits for your consent:',
+  ],
+};
+/** L'écrasement des valeurs de fiches de contacts (relecture du lot 7), et de toute écriture sans phrase à elle. */
+const ECRASEMENT_DE_FICHES: readonly [string, string] = [
+  'Cette écriture remplace ou vide des valeurs sur des fiches de contacts, sans retour arrière. Elle attend votre accord :',
+  'This change replaces or clears values on contact records, with no way back. It waits for your consent:',
+];
+
+/** La phrase d'accord d'un écrasement, selon l'outil qui l'attend. */
+function phraseDEcrasement(outil: string): readonly [string, string] {
+  return (Object.hasOwn(ECRASEMENTS, outil) ? ECRASEMENTS[outil] : undefined) ?? ECRASEMENT_DE_FICHES;
+}
 
 /**
  * Un outil permis dont UN geste, sans retour, n'est jamais fait par le CSM : son refus ouvre l'écran du bouton (seul un
@@ -334,7 +389,7 @@ const SAISIE: { adresse: string | null; champs: Element[] } = { adresse: null, c
  * onglets démontent leurs champs (« Essayer » ouvre la Réponse), qu'aucun champ touché ne suivrait.
  */
 function brouillonDeclare(): boolean {
-  return Array.from(document.querySelectorAll('[data-saisie-non-enregistree]')).some((el) => !el.closest('[data-testid="panneau-csm"]'));
+  return Array.from(document.querySelectorAll(`[${NON_ENREGISTRE}]`)).some((el) => !el.closest('[data-testid="panneau-csm"]'));
 }
 /**
  * La page affichée porte-t-elle une saisie NON ENREGISTRÉE : un brouillon déclaré, ou un champ texte touché depuis son
@@ -1239,13 +1294,18 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
                     'Transcribing this voice message is paid from your workspace’s AI credit, unless it is already transcribed (a translation into another language is paid on top). It waits for your consent:')
                   : seance.accord.raison === 'ecrasement'
                     // Relecture du lot 7 : l'action en masse de la console fait cliquer ; le CSM n'écrase ni ne vide rien de lui-même.
-                    ? t('Cette écriture remplace ou vide des valeurs sur des fiches de contacts, sans retour arrière. Elle attend votre accord :',
-                      'This change replaces or clears values on contact records, with no way back. It waits for your consent:')
+                    ? t(...phraseDEcrasement(seance.accord.outil))
                     : t('Le CSM a lu des messages ou des fiches de vos contacts ; avant de faire ce réglage, il vous demande votre accord :',
                       'The assistant read your contacts’ messages or records; before making this change, it asks for your consent:')}
           </p>
           <p className="mt-1 text-ink-900">{libelleOutil(seance.accord.outil, t)}</p>
           {seance.accord.destination && <p className="mt-1 break-all font-medium text-ink-900" data-testid="csm-accord-destination">{seance.accord.destination}</p>}
+          {/* Lot 8 : l'objet dont le contenu serait remplacé, par son nom ; l'appel n'en porte que l'identifiant. Absent d'une API d'avant. */}
+          {typeof seance.accord.objet === 'string' && (
+            <p className="mt-1 break-words font-medium text-ink-900" data-testid="csm-accord-objet">
+              {t(`Nom actuel : « ${seance.accord.objet} »`, `Current name: “${seance.accord.objet}”`)}
+            </p>
+          )}
           {/* 🔴 L'attestation légale que ce rattrapage enregistre en votre nom : posée seulement si vous l'avez dite au CSM. */}
           {seance.accord.attestation === true && (
             <p className="mt-1 font-medium text-ink-900" data-testid="csm-accord-attestation">

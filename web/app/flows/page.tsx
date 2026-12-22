@@ -199,7 +199,7 @@ function FlowsInner({ session }: { session: Session }) {
           comme pendant l'édition, exactement comme le bouton « Créer un formulaire » juste en dessous. Le
           compteur disparaît avec elle : il n'a de sens qu'en face de la liste. */}
       {!creating && !editing && !enJson && (
-        <div>
+        <div data-testid={TESTID_CSM.formulairesListe}>
           <div className="mb-3 flex items-center justify-between">
             <span className="text-sm font-semibold text-ink-900">{t('Formulaires', 'Forms')} ({flows.length})</span>
             <div className="flex items-center gap-2">

@@ -66,6 +66,10 @@ async function monter(page: Page, o: {
   clics?: Record<string, { status: number; body: unknown } | 'en_cours'>;
   /** La liste des contacts (relecture du lot 7 : une fiche que la personne ouvre elle-même) ; absente, vide. */
   contacts?: unknown[];
+  /** Les publicités de l'espace, d'après le nombre de pas joués (lot 8) : ce que l'écran relit après chaque écriture. */
+  publicites?: (pas: number) => unknown[];
+  /** Les formulaires WhatsApp de l'espace (relecture du lot 8 : une correction en cours dans le constructeur). */
+  formulaires?: unknown[];
 } = {}) {
   /** `instants` : quand chaque pas est demandé (la pause après une action montrée, 4.4 c). */
   const vu = {
@@ -121,7 +125,10 @@ async function monter(page: Page, o: {
       return json({ seance: courante });
     }
     if (url.endsWith('/me')) return json({ email: 'lea@e2e.test', name: 'Léa', role: o.role ?? 'admin' });
-    if (url.endsWith('/offre')) return json(OFFRE(o.offre ?? 'pro'));
+    if (url.endsWith('/offre')) {
+      const offre = OFFRE(o.offre ?? 'pro');
+      return json(o.publicites === undefined ? offre : { ...offre, fonctions: [...offre.fonctions, 'publicites'] });
+    }
     // Les bouchons de l'Accueil, ceux de `accueil-bienvenue.spec.ts` : un espace sans numéro, rien de fait.
     if (url.endsWith('/demarrage')) return json({ numero: false, outil: false, scenarioOuCampagne: false, agent: false, bulle: false });
     if (url.endsWith('/account-status')) return json({ hasNumber: false, number: null });
@@ -158,6 +165,16 @@ async function monter(page: Page, o: {
     }
     if (url.includes('/user-fields')) return json({ fields: [] });
     if (url.includes('/tags')) return json({ tags: [] });
+    if (o.formulaires !== undefined && url.endsWith('/flows')) return json({ flows: o.formulaires });
+    if (o.publicites !== undefined && url.includes('/pubs')) {
+      if (url.includes('/pubs/connexion')) {
+        return json({
+          configure: true, configId: 'cfg', appId: 'app', graphVersion: 'v23.0', compte: { statut: 1, raisonDesactivation: 0, moyenPaiement: true },
+          connexion: { comptePubId: '111', compteNom: 'GMC', pageId: 'p1', pageNom: 'Page', devise: 'EUR', fuseau: 'Europe/Paris', pageLiee: 'oui', connectePar: 'u1', connecteLe: LE, jetonRejeteLe: null },
+        });
+      }
+      return json(url.includes('/pubs/brouillons') ? { brouillons: [] } : { publicites: o.publicites(vu.pas) });
+    }
     if (url.includes('/integrations/klaviyo')) return json(KLAVIYO_BRANCHE);
     if (url.endsWith('/settings')) return json({ mbaEnabled: false, hubspotListsEnabled: false, campaignsPaused: false, autoRetryEnabled: false, controlHandbackSeconds: null, mbaHandoffMode: null, timezone: 'Europe/Paris', businessHours: {} });
     // La page du oui (4.4 f) : une mise en ligne introuvable, que la page dit sans tomber ; celles du test, lues et cliquées.
@@ -306,6 +323,79 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect(accord).toContainText('remplace ou vide des valeurs sur des fiches de contacts, sans retour arrière');
     await expect(accord).toContainText('Je remplis un champ de fiche');
     await expect(accord).not.toContainText('a lu des messages');
+  });
+
+  for (const [nom, args, dit, ligne] of [
+    ['update_whatsapp_form', '{"form_id":"1234567890"}', 'remplace tout le contenu du brouillon de ce formulaire', 'Je remplace le brouillon du formulaire'],
+    ['update_rcs_message', '{"id":"x"}', 'remplace le nom et tout le contenu de ce message RCS', 'Je remplace le message RCS'],
+    ['update_email_template', '{"template_id":"x","body":"y"}', 'Si un scénario l’envoie, rien ne changera avant un second clic de votre part', 'Je modifie le modèle d’e-mail'],
+    ['update_ad_draft', '{"draft_id":"x","title":null}', 'vide au moins un champ de ce brouillon de publicité', 'Je règle le brouillon de publicité'],
+    ['update_scenario_report', '{"report":"x","measures":["n1|sent"]}', 'remplace toutes les mesures de ce tableau', 'Je règle le tableau'],
+  ] as const) {
+    test(`🔴 parité, lot 8 : l’accord de ${nom} dit ce qu’il remplace, jamais des fiches de contacts`, async ({ page }) => {
+      await monter(page, {
+        depart: seance([client('c1', 'Changez-le')], { accord: { appel_id: 'a1', outil: nom, arguments: args, destination: null, raison: 'ecrasement', objet: 'Devis <b>été</b>' } }),
+      });
+      await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+      await page.goto('/accueil');
+      const accord = page.getByTestId('csm-accord');
+      await expect(accord).toContainText(dit);
+      await expect(accord).toContainText('sans retour arrière');
+      await expect(accord).toContainText(ligne);
+      await expect(accord).not.toContainText('fiches de contacts');
+      // L'objet se nomme, en texte seul : l'appel n'en porte que l'identifiant (relecture du lot 8).
+      await expect(page.getByTestId('csm-accord-objet')).toHaveText('Nom actuel : « Devis <b>été</b> »');
+      await expect(page.getByTestId('csm-accorder')).toBeVisible();
+    });
+  }
+
+  test('relecture du lot 8 : sans nom lisible, ou depuis une API d’avant, l’accord s’affiche sans nom', async ({ page }) => {
+    const accord = { appel_id: 'a1', outil: 'update_rcs_message', arguments: '{"id":"x"}', destination: null, raison: 'ecrasement' };
+    const vu = await monter(page, { depart: seance([client('c1', 'Changez-le')], { accord }), apresAccord: seance([client('c1', 'Changez-le')], { accord: { ...accord, appel_id: 'a2', objet: null } }) });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-accord')).toContainText('de ce message RCS');
+    await expect(page.getByTestId('csm-accord-objet')).toHaveCount(0);
+    await page.getByTestId('csm-accorder').click();
+    await expect.poll(() => vu.accords.length).toBe(1);
+    await expect(page.getByTestId('csm-accord')).toBeVisible();
+    await expect(page.getByTestId('csm-accord-objet')).toHaveCount(0);
+  });
+
+  test('🔴 relecture du lot 8 : une correction du constructeur de formulaire, son écran quitté, retient la page ; rien n’est perdu', async ({ page }) => {
+    const ecran = (title: string, label: string) => ({ title, elements: [{ kind: 'field', key: label.toLowerCase(), label, type: 'text', required: true }] });
+    const formulaire = { id: '1234567890', name: 'Devis', status: 'DRAFT', fields: [], screens: [ecran('Vous', 'Ville'), ecran('Projet', 'Budget')], ref: 'r1', mapping: {}, cta: null, createdAt: LE };
+    const [c1, c2] = [client('c1', 'Bonjour'), client('c2', 'Renommez mon scénario')];
+    // Une écriture d'un autre écran (il s'ouvrirait), puis une écriture de CET écran (il se relirait, le constructeur fermé).
+    const ailleurs = outil('o1', 'rename_scenario', { ecran: '/workflows', emmener: CHEMIN_CSM.scenario(FICHE_CSM.id), montrer: TESTID_CSM.scenarioLigne(FICHE_CSM.id) });
+    const ici = outil('o2', 'duplicate_whatsapp_form', { ecran: '/flows', emmener: '/flows', montrer: TESTID_CSM.formulaireCarte('999') });
+    await monter(page, {
+      depart: seance([c1]), formulaires: [formulaire],
+      apresMessage: seance([c1, c2], { suite_due: true }),
+      pas: [ok(seance([c1, c2, ailleurs], { suite_due: true }), true), ok(seance([c1, c2, ailleurs, ici, csm('m1', 'C’est fait.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/flows');
+    await page.getByTestId(TESTID_CSM.formulaireCarte('1234567890')).getByRole('button', { name: 'Modifier' }).click();
+    // Ouvert tel quel, rien à perdre : le constructeur ne déclare aucun changement.
+    const declare = page.locator('[data-saisie-non-enregistree]');
+    await expect(page.getByTestId('flow-nom')).toHaveValue('Devis');
+    await expect(declare).toHaveCount(0);
+    const question = page.getByPlaceholder('Libellé du champ (ex. Email)');
+    await expect(question).toHaveValue('Ville');
+    await question.fill('Votre ville');
+    // L'écran 2 : le champ corrigé a quitté la page, la correction reste déclarée.
+    await page.getByRole('button', { name: 'Projet', exact: true }).click();
+    await expect(question).toHaveValue('Budget');
+    await expect(declare).toHaveCount(1);
+    await page.getByTestId('csm-saisie').fill('Renommez mon scénario');
+    await page.getByTestId('csm-envoyer').click();
+    await expect(page.getByTestId('csm-message-csm')).toContainText('C’est fait', { timeout: 15_000 });
+    // Ni quittée, ni remontée : la page propose de se recharger, comme pour une saisie en cours.
+    await expect(page).toHaveURL(/\/flows$/);
+    await expect(page.getByTestId('csm-a-recharger')).toBeVisible();
+    await page.getByRole('button', { name: 'Vous', exact: true }).click();
+    await expect(question).toHaveValue('Votre ville');
   });
 
   test('parité, lot 5 : sans attestation portée par l’appel, l’accord d’un import n’en annonce aucune', async ({ page }) => {
@@ -656,6 +746,38 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL(/\/contacts$/);
     await expect(colonne).not.toHaveCSS('z-index', '65');
+  });
+
+  test('🔴 parité, lot 8 : une publicité mise en pause puis archivée reste entourée, à la même adresse : ses archivées se déplient', async ({ page }) => {
+    const PUB = '0f8c2a4e-1b3d-4c5e-8f9a-0b1c2d3e4f5a';
+    const pub = (archiveeLe: string | null) => ({
+      id: PUB, campagneId: 'c-1', ensembleId: 'e-1', creaId: 'cr-1', pubId: 'ad-1', nom: 'Rentrée 2026', etat: 'publiee', statutMeta: 'PAUSED',
+      motifRefus: null, budgetTotal: 150, debut: '2026-09-01T00:00:00.000Z', fin: '2099-10-31T23:00:00.000Z', destination: 'scenario',
+      workflowId: 'wf-1', tagQualification: null, automationId: null, depense: 12, clics: 4, luLe: LE, creeLe: LE, archiveeLe,
+    });
+    const c1 = client('c1', 'Arrêtez cette publicité et rangez-la');
+    const cible = { ecran: CHEMIN_CSM.publicites, emmener: CHEMIN_CSM.publicite(PUB), montrer: TESTID_CSM.pubLigne(PUB) };
+    const pause = outil('o1', 'pause_ad', cible);
+    const range = outil('o2', 'set_ad_archived', cible);
+    await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, pause], { suite_due: true }), true), ok(seance([c1, pause, range, csm('m1', 'C’est rangé.')]), false)],
+      publicites: (n) => [pub(n >= 2 ? LE : null)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page).toHaveURL(new RegExp(`/publicites\\?id=${PUB}$`));
+    const ligne = page.getByTestId(TESTID_CSM.pubLigne(PUB));
+    const cadre = page.getByTestId('csm-cadre');
+    await expect(page.getByTestId('pubs-groupe-en-cours').getByTestId(TESTID_CSM.pubLigne(PUB))).toBeVisible();
+    await expect(cadre).toHaveAttribute('data-cible', TESTID_CSM.pubLigne(PUB));
+    // La seconde écriture vise la même adresse : l'écran se relit, la publicité est passée sous le volet, qui s'ouvre.
+    await expect(page.getByTestId('pubs-groupe-archivees').getByTestId(TESTID_CSM.pubLigne(PUB))).toBeVisible({ timeout: 15_000 });
+    await expect(cadre).toBeVisible();
+    await expect.poll(async () => {
+      const [c, l] = [await cadre.boundingBox(), await ligne.boundingBox()];
+      return c !== null && l !== null && Math.abs(c.y - l.y) < 4 && Math.abs(c.x - l.x) < 4;
+    }).toBe(true);
   });
 
   test('relecture du lot 7 : une fiche que la personne ouvre elle-même couvre tout, comme toujours ; un clic à côté la ferme', async ({ page }) => {

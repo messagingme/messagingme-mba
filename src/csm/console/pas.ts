@@ -3,7 +3,8 @@ import { besoinPourLaConsole, consigneDeLaConsole, famillePourLaConsole } from '
 import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudgetCsm } from './budget';
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
 import {
-  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, argumentsLus, borneDuResultat, estLectureDeTiers,
+  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, argumentsLus, borneDuResultat,
+  ECRITURES_QUI_REMPLACENT_UN_CONTENU, estLectureDeTiers,
   filVersMessages, IMPORTS_AU_OUI, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUI_MAX, OUTILS_QUI_SORTENT,
   raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
   type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
@@ -47,9 +48,10 @@ import { indexDesFiches, lireFicheAide, type FicheIndexee } from '../../aide/fic
  * et il se rend sur chaque sortie. Un pas qui le perd (une copie trop lente, reprise par une autre) n'écrit plus rien.
  * 🔴 L'ACCORD DE L'ADMIN (`raisonDAccord`) : un outil qui sort vers une adresse prise dans la conversation, un import de
  * fiches consentantes, une écriture payée sur le crédit IA (transcrire un vocal, lot 7 de la parité), une écriture qui
- * remplace ou vide des valeurs sur des fiches (un champ posé en masse, des champs vidés), et toute écriture tant qu'un texte
- * de tiers (un message, une fiche de contact, un vocal transcrit) reste dans le contexte, s'arrêtent en `a_accorder`, et ne
- * partent que si l'admin l'accorde dans le panneau (`accorder`).
+ * remplace ou vide des valeurs sur des fiches (un champ posé en masse, des champs vidés) ou un contenu (le brouillon d'un
+ * formulaire, un message RCS, le corps d'un modèle d'e-mail, un champ vidé d'un brouillon de publicité, les mesures d'un
+ * tableau, lot 8), et toute écriture tant qu'un texte de tiers (un message, une fiche de contact, un vocal transcrit) reste
+ * dans le contexte, s'arrêtent en `a_accorder`, et ne partent que si l'admin l'accorde dans le panneau (`accorder`).
  */
 
 /**
@@ -881,6 +883,8 @@ export interface VueSeanceCsm {
     appel_id: string; outil: string; arguments: string; destination: string | null; raison: RaisonDAccord; fiche_jointe: string | null;
     /** Un rattrapage des commandes qui enregistre aussi l'attestation du marchand (`customers_consent_attested: true`). */
     attestation: boolean;
+    /** Le nom actuel de l'objet dont le contenu serait remplacé (lot 8), que l'équipe écrit ; `null` s'il ne se lit pas. */
+    objet: string | null;
   } | null;
   budget: EtatBudgetCsm;
   /**
@@ -925,6 +929,20 @@ async function destinationDuConnecteur(deps: DepsPasCsm, tenantId: string, appel
   }
 }
 
+/** La longueur au plus d'un nom montré à l'accord. */
+const NOM_MONTRE_MAX = 200;
+
+/** Le nom actuel de l'objet qu'un appel remplacerait, lu en base par l'exécuteur ; une lecture qui échoue ne cache pas l'accord. */
+async function nomDeLObjet(deps: DepsPasCsm, tenantId: string, appel: AppelDuCsm): Promise<string | null> {
+  try {
+    const nom = (await deps.outils.nomActuel(tenantId, nomEffectif(appel), argumentsLus(appel)))?.trim() ?? '';
+    return nom === '' ? null : nom.slice(0, NOM_MONTRE_MAX);
+  } catch (err) {
+    deps.journaliser('csm_nom_illisible', { err, tenantId, outil: nomEffectif(appel) });
+    return null;
+  }
+}
+
 /** Les arguments en JSON compact avant d'être coupés : des espaces de remplissage ne poussent pas l'adresse hors de la vue. */
 function argumentsMontres(texte: string): string {
   let compact = texte;
@@ -951,6 +969,9 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
   const destination = a === null ? null
     : ESSAIS_DE_CONNECTEUR.has(nomEffectif(a.appel)) ? await destinationDuConnecteur(deps, seance.tenantId, a.appel)
       : destinationDe(argumentsEffectifs(a.appel));
+  const raison = a === null ? null : raisonDAccord(nomEffectif(a.appel), seance.fil, argumentsLus(a.appel));
+  const objet = a !== null && raison === 'ecrasement' && ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(nomEffectif(a.appel))
+    ? await nomDeLObjet(deps, seance.tenantId, a.appel) : null;
   return {
     id: seance.id,
     // La page de réservation se relit à l'affichage (relecture de la 4.6 a) : changée ou retirée sur le conteneur, les
@@ -963,7 +984,7 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
       // L'administrateur accorde ce qui partira vraiment : sous `appeler_outil`, l'outil appelé et ses arguments (tâche 1.1).
       appel_id: a.appel.id, outil: nomEffectif(a.appel), arguments: argumentsMontres(argumentsEffectifs(a.appel)), destination,
       // Un appel en attente d'accord qui ne sort pas et n'importe rien est une écriture après une lecture de tiers.
-      raison: raisonDAccord(nomEffectif(a.appel), seance.fil, argumentsLus(a.appel)) ?? 'ecriture_apres_lecture',
+      raison: raison ?? 'ecriture_apres_lecture', objet,
       // 🔴 Un rattrapage qui enregistre en plus l'attestation du marchand (`customers_consent_attested`) : l'accord le dit.
       attestation: IMPORTS_AU_OUI.has(nomEffectif(a.appel)) && argumentsLus(a.appel).customers_consent_attested === true,
       fiche_jointe: nomEffectif(a.appel) === OUTIL_DE_L_ESCALADE ? ficheJointe(argumentsEffectifs(a.appel), seance.fiche) : null,

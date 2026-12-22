@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useT } from '@/lib/i18n';
 import { dateHeure } from '@/lib/day';
 import type { Locale } from '@/lib/locale';
@@ -11,6 +12,7 @@ import {
 import { Bouton } from '@/components/Bouton';
 import { useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
+import { CHEMIN_CSM, TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * LA LISTE DES PUBLICITÉS, ET LA PAGE D'UNE PUBLICITÉ (lot 3, spec § 3.7).
@@ -120,6 +122,23 @@ export function PubsListe({
   const { locale } = useLocale();
   const [ouverte, setOuverte] = useState<string | null>(null);
   const [voirArchivees, setVoirArchivees] = useState(false);
+  /**
+   * 🔴 LA PUBLICITÉ QUE L'ADRESSE DÉSIGNE (`?id=`, parité des deux CSM, lot 8) : le CSM y emmène après l'avoir mise en pause ou
+   * rangée, et entoure sa ligne. Archivée, elle vit sous un volet replié : il s'ouvre, une fois par valeur. La personne le
+   * replie ou le déplie comme elle veut : l'adresse perd alors son `?id=`, et le « voir » du CSM la remontre. La liste entière
+   * est déjà là : l'adresse n'a pas à dire où la publicité est rangée.
+   */
+  const router = useRouter();
+  const pubDemandee = useSearchParams().get('id');
+  const demandeAppliquee = useRef<string | null>(null);
+  useEffect(() => {
+    if (pubDemandee === null) { demandeAppliquee.current = null; return; }
+    if (demandeAppliquee.current === pubDemandee) return;
+    const p = publicites.find((x) => x.id === pubDemandee);
+    if (p === undefined) return;
+    demandeAppliquee.current = pubDemandee;
+    if (estArchivee(p)) setVoirArchivees(true);
+  }, [pubDemandee, publicites]);
 
   /**
    * TROIS GROUPES, DEMANDÉS PAR JULIEN LE 2026-09-24 : brouillons, en cours, achevées.
@@ -159,7 +178,7 @@ export function PubsListe({
           <Titre>{t('Brouillons', 'Drafts')}</Titre>
           <ul className="divide-y divide-ink-100">
             {brouillons.map((b) => (
-              <li key={b.id} className="flex items-start justify-between gap-4 py-3" data-testid={`pub-brouillon-${b.id}`}>
+              <li key={b.id} className="flex items-start justify-between gap-4 py-3" data-testid={TESTID_CSM.pubBrouillon(b.id)}>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-ink-900">
                     {b.nom.trim() === '' ? t('Brouillon sans nom', 'Untitled draft') : b.nom}
@@ -213,7 +232,11 @@ export function PubsListe({
       )}
       {archivees.length > 0 && (
         <section data-testid="pubs-groupe-archivees">
-          <button type="button" onClick={() => setVoirArchivees(!voirArchivees)}
+          <button type="button"
+            onClick={() => {
+              setVoirArchivees(!voirArchivees);
+              if (pubDemandee !== null) router.replace(CHEMIN_CSM.publicites, { scroll: false });
+            }}
             className="mt-4 text-xs font-medium text-ink-500 underline" data-testid="pubs-voir-archivees">
             {voirArchivees ? t('Masquer les archivées', 'Hide archived') : `${t('Archivées', 'Archived')} (${archivees.length})`}
           </button>
@@ -231,7 +254,7 @@ export function PubsListe({
     return (
     <ul className="divide-y divide-ink-100">
       {liste.map((p) => (
-        <li key={p.id} className="py-3">
+        <li key={p.id} className="py-3" data-testid={TESTID_CSM.pubLigne(p.id)}>
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-ink-900">{p.nom}</p>

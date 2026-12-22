@@ -178,6 +178,8 @@ export function monter(o: { plafondEuros?: number; acces?: 'ok' | 'epuise' | 'pl
       return { texte: `{"outil":"${nom}"}`, erreur: false, ecran: null };
     },
     destination: async (tenantId, nom, args) => (nom === 'test_connector_system' ? `https://api.client.example/${String(args.path ?? '')}` : null),
+    // Aucun objet nommé par défaut ; un test pose le sien sur `deps.outils`.
+    nomActuel: async () => null,
   };
   const journal: string[] = [];
   const deps: DepsPasCsm = {

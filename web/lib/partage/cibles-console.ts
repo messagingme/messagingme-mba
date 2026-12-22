@@ -97,6 +97,19 @@ export const TESTID_CSM = {
   webhookLigne: (id: string): string => `webhook-ligne-${id}`,
   /** La carte d'un formulaire WhatsApp (son identifiant chez Meta). */
   formulaireCarte: (id: string): string => `formulaire-carte-${id}`,
+  /** La liste des formulaires WhatsApp, relue chez Meta (parité des deux CSM, lot 8). */
+  formulairesListe: 'formulaires-liste',
+  /** La ligne d'un modèle d'e-mail, et celle d'un message RCS de la bibliothèque (lot 8). */
+  modeleEmailLigne: (id: string): string => `modele-email-ligne-${id}`,
+  messageRcsLigne: (id: string): string => `rcs-message-ligne-${id}`,
+  /**
+   * Un tableau enregistré, ouvert dans Analytics > Mes tableaux (`CHEMIN_CSM.tableau`, lot 8) : le cadre de ses barres. 🔴 Il
+   * NOMME son tableau : un autre, choisi depuis, ne doit jamais être entouré à sa place.
+   */
+  tableauOuvert: (id: string): string => `tableau-ouvert-${id}`,
+  /** Un brouillon de publicité et une publicité, leur ligne dans le menu Publicités (lot 8). */
+  pubBrouillon: (id: string): string => `pub-brouillon-${id}`,
+  pubLigne: (id: string): string => `pub-ligne-${id}`,
   /** La carte d'un widget, par son code public. */
   widgetCarte: (code: string): string => `widget-${code}`,
   /** La ligne d'un modèle de message, par son nom et sa langue (un modèle en attente n'a pas encore d'identifiant Meta). */
@@ -221,6 +234,8 @@ const ecranDeLaCarte = (cle: string): string => ECRANS_CONSOLE[cle] ?? '/accueil
 const CAMPAGNES = ecranDeLaCarte('campagnes');
 const ETIQUETTES = ecranDeLaCarte('tags');
 const CONTACTS = ecranDeLaCarte('contacts');
+const TABLEAUX = ecranDeLaCarte('dashboard-tableaux');
+const PUBLICITES = ecranDeLaCarte('publicites');
 
 /** Les adresses de la console que les cibles ouvrent ; un identifiant y entre encodé. */
 export const CHEMIN_CSM = {
@@ -228,6 +243,11 @@ export const CHEMIN_CSM = {
   agents: '/agents',
   agent: (id: string, onglet?: OngletAgentCsm): string => `/agents?id=${enc(id)}${onglet === undefined ? '' : `&tab=${onglet}`}`,
   scenarios: '/workflows',
+  /**
+   * Un scénario, sa ligne (`?id=`, parité des deux CSM, lot 8) : la liste s'ouvre sur « Tous » quand le dossier retenu par le
+   * navigateur la cacherait. Jamais son éditeur (`scenarioOuvert`).
+   */
+  scenario: (id: string): string => `/workflows?id=${enc(id)}`,
   /** L'éditeur d'un scénario, ouvert par son identifiant (`?open=`, que la liste des scénarios relit). */
   scenarioOuvert: (id: string): string => `/workflows?open=${enc(id)}`,
   miseEnLigne: (id: string): string => `${PAGE_DU_OUI}?id=${enc(id)}`,
@@ -265,6 +285,15 @@ export const CHEMIN_CSM = {
   consentement: ecranDeLaCarte('securite-consentement'),
   /** L'onglet Activation de l'agent de Meta, où la console montre le délai de reprise. */
   activationAgentMeta: `${ecranDeLaCarte('mba-settings')}?tab=activation`,
+  // Les scénarios, les formulaires et les publicités (lot 8), dérivés de la carte.
+  modelesEmail: ecranDeLaCarte('email-templates'),
+  messagesRcs: ecranDeLaCarte('rcs-messages'),
+  tableaux: TABLEAUX,
+  /** Un tableau enregistré, que la page ouvre (`?tableau=`) : elle n'en a pas de liste, seulement un choix déroulant. */
+  tableau: (id: string): string => `${TABLEAUX}?tableau=${enc(id)}`,
+  publicites: PUBLICITES,
+  /** Une publicité, sa ligne (`?id=`) : la page déplie les archivées quand elle y est rangée. */
+  publicite: (id: string): string => `${PUBLICITES}?id=${enc(id)}`,
   /** La médiathèque (parité des deux CSM, lot 4) : dérivée de la carte, comme les campagnes. */
   medias: ecranDeLaCarte('parametres-medias'),
   /**
@@ -285,7 +314,7 @@ export const OBJETS_CSM = {
   },
   scenario: {
     quoi: 'un scénario, sa ligne dans la liste des scénarios',
-    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.scenarios, testid: TESTID_CSM.scenarioLigne(id) }),
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.scenario(id), testid: TESTID_CSM.scenarioLigne(id) }),
   },
   automation: {
     quoi: 'une automation, sa ligne dans la liste des automations',

@@ -1,4 +1,5 @@
 import { test, expect } from './aide/test';
+import { CHEMIN_CSM, TESTID_CSM } from '../lib/partage/cibles-console';
 
 /**
  * E2E « Analytics > Mes tableaux ».
@@ -29,7 +30,11 @@ const COUNTS = [
   { nodeId: 'n2', kind: 'reply_button', handle: 'btn:0', count: 12, contacts: 9 },
 ];
 
-async function monter(page: import('@playwright/test').Page) {
+async function monter(page: import('@playwright/test').Page, o: {
+  reports?: unknown[]; adresse?: string;
+  /** Combien de millisecondes la lecture des compteurs traîne. */
+  lenteur?: number;
+} = {}) {
   const sauvegardes: Array<Record<string, unknown>> = [];
   await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), SESSION);
   await page.route('**/api/backend/**', async (route) => {
@@ -39,18 +44,21 @@ async function monter(page: import('@playwright/test').Page) {
       if (route.request().method() === 'POST') {
         const b = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
         sauvegardes.push(b);
-        return json({ report: { id: 'rp1', workflowId: b.workflowId, name: b.name, mesures: b.mesures, updatedAt: '2026-08-19T10:00:00.000Z' } });
+        return json({ report: { id: b.id ?? 'rp1', workflowId: b.workflowId, name: b.name, mesures: b.mesures, updatedAt: '2026-08-19T10:00:00.000Z' } });
       }
-      return json({ reports: [] });
+      return json({ reports: o.reports ?? [] });
     }
-    if (url.includes('/stats/workflow/')) return json({ counts: COUNTS });
+    if (url.includes('/stats/workflow/')) {
+      await new Promise((r) => setTimeout(r, o.lenteur ?? 0));
+      return json({ counts: COUNTS });
+    }
     if (/\/workflows\/wf-1(\?|$)/.test(url)) return json({ workflow: { id: 'wf-1', name: 'Parcours promo', graph: GRAPH } });
     if (url.split('?')[0]!.endsWith('/workflows')) return json({ workflows: [{ id: 'wf-1', name: 'Parcours promo', graph: GRAPH }, { id: 'wf-hs', name: 'Devis HubSpot', rayon: 'hubspot', graph: GRAPH }] });
     if (url.endsWith('/settings')) return json({ mbaEnabled: false, hubspotListsEnabled: false, campaignsPaused: false, autoRetryEnabled: false, controlHandbackSeconds: null, timezone: 'Europe/Paris', businessHours: {} });
     if (url.endsWith('/me')) return json({ email: 'admin@e2e.test', name: 'Jean Test', role: 'admin' });
     return json({});
   });
-  await page.goto('/dashboard/tableaux');
+  await page.goto(o.adresse ?? '/dashboard/tableaux');
   await expect(page.getByTestId('tableaux-scenario')).toBeVisible({ timeout: 15_000 });
   return { sauvegardes };
 }
@@ -196,6 +204,111 @@ test.describe('Mes tableaux : l’histogramme', () => {
     expect(geo).toHaveLength(3);
     expect(geo[1]!.x).toBe(geo[0]!.x + geo[0]!.largeur);
     expect(geo[2]!.x).toBeGreaterThan(geo[1]!.x + geo[1]!.largeur);
+  });
+});
+
+/**
+ * LE TABLEAU QUE L'ADRESSE DÉSIGNE (`?tableau=`, parité des deux CSM, lot 8) : le CSM l'ouvre après l'avoir enregistré ou
+ * réglé, et entoure ses barres. La page n'a pas de liste des tableaux, seulement un choix déroulant.
+ */
+test.describe('CSM : le tableau que l’adresse désigne', () => {
+  const T1 = '0f8c2a4e-1b3d-4c5e-8f9a-0b1c2d3e4f5a';
+  const T2 = '7d1e9b2c-3a4f-4b5c-9d6e-1f2a3b4c5d6e';
+  const mesure = (cle: string, kind: string, label: string) => ({ cle, kind, handle: null, label });
+  const REPORTS = [
+    { id: T1, workflowId: 'wf-1', name: 'Entonnoir promo', mesures: [mesure('n1|sent', 'sent', 'Envoyés')], updatedAt: '2026-12-22T10:00:00.000Z' },
+    { id: T2, workflowId: 'wf-1', name: 'Lectures', mesures: [mesure('n1|sent', 'sent', 'Envoyés'), mesure('n1|read', 'read', 'Lus')], updatedAt: '2026-12-21T10:00:00.000Z' },
+  ];
+
+  test('🔴 au montage : le tableau s’ouvre avec ses mesures, son cadre porte son identifiant, et rien ne s’enregistre', async ({ page }) => {
+    const { sauvegardes } = await monter(page, { reports: REPORTS, adresse: CHEMIN_CSM.tableau(T1) });
+    const cadre = page.getByTestId(TESTID_CSM.tableauOuvert(T1));
+    await expect(cadre).toContainText('Entonnoir promo');
+    await expect(cadre.getByTestId('barre')).toHaveCount(1);
+    await expect(page.getByTestId('tableaux-enregistres')).toHaveValue(T1);
+    expect(sauvegardes).toEqual([]);
+  });
+
+  test('🔴 un changement d’adresse sans rechargement ouvre l’autre ; un tableau choisi à la main sort le premier de l’adresse', async ({ page }) => {
+    await monter(page, { reports: REPORTS });
+    // Sans tableau ouvert, aucun cadre ne porte d'identifiant.
+    await expect(page.locator('[data-testid^="tableau-ouvert-"]')).toHaveCount(0);
+    await page.evaluate((a) => window.history.pushState(null, '', a), CHEMIN_CSM.tableau(T1));
+    await expect(page.getByTestId(TESTID_CSM.tableauOuvert(T1)).getByTestId('barre')).toHaveCount(1);
+    await page.evaluate((a) => window.history.pushState(null, '', a), CHEMIN_CSM.tableau(T2));
+    await expect(page.getByTestId(TESTID_CSM.tableauOuvert(T2)).getByTestId('barre')).toHaveCount(2);
+    await expect(page.getByTestId(TESTID_CSM.tableauOuvert(T1))).toHaveCount(0);
+
+    await page.getByTestId('tableaux-enregistres').selectOption(T1);
+    await expect(page.getByTestId(TESTID_CSM.tableauOuvert(T1)).getByTestId('barre')).toHaveCount(1);
+    await expect(page).toHaveURL(/\/dashboard\/tableaux$/);
+    await page.waitForTimeout(600);
+    await expect(page.getByTestId(TESTID_CSM.tableauOuvert(T1))).toHaveCount(1);
+  });
+
+  test('🔴 un second tableau du même scénario choisi pendant une lecture lente : ses mesures à lui, et c’est elles qui s’enregistrent', async ({ page }) => {
+    const { sauvegardes } = await monter(page, { reports: REPORTS, lenteur: 1500 });
+    await page.getByTestId('tableaux-enregistres').selectOption(T1);
+    await page.getByTestId('tableaux-enregistres').selectOption(T2);
+    const cadre = page.getByTestId(TESTID_CSM.tableauOuvert(T2));
+    await expect(cadre).toContainText('Lectures', { timeout: 10_000 });
+    await expect(cadre.getByTestId('barre')).toHaveCount(2);
+    await page.getByTestId('tableau-enregistrer').click();
+    await expect.poll(() => sauvegardes.length).toBe(1);
+    expect(sauvegardes[0]).toMatchObject({ id: T2, name: 'Lectures' });
+    expect((sauvegardes[0]!.mesures as Array<{ cle: string }>).map((m) => m.cle)).toEqual(['n1|sent', 'n1|read']);
+  });
+
+  test('🔴 changer la période garde les barres du tableau ouvert', async ({ page }) => {
+    await monter(page, { reports: REPORTS, adresse: CHEMIN_CSM.tableau(T2) });
+    const cadre = page.getByTestId(TESTID_CSM.tableauOuvert(T2));
+    await expect(cadre.getByTestId('barre')).toHaveCount(2);
+    const relus = page.waitForResponse((r) => r.url().includes('/stats/workflow/'));
+    await page.getByRole('button', { name: /^7/ }).click();
+    await relus;
+    await expect(cadre.getByTestId('barre')).toHaveCount(2);
+    await page.waitForTimeout(400);
+    await expect(cadre.getByTestId('barre')).toHaveCount(2);
+  });
+
+  test('🔴 enregistrer avec `?tableau=` dans l’adresse garde « Tableau enregistré. » : l’adresse ne rouvre pas le tableau', async ({ page }) => {
+    const { sauvegardes } = await monter(page, { reports: REPORTS, adresse: CHEMIN_CSM.tableau(T1) });
+    await expect(page.getByTestId(TESTID_CSM.tableauOuvert(T1)).getByTestId('barre')).toHaveCount(1);
+    await page.getByTestId('tableau-enregistrer').click();
+    await expect.poll(() => sauvegardes.length).toBe(1);
+    await expect(page.getByTestId('tableau-etat')).toHaveText('Tableau enregistré.');
+    await page.waitForTimeout(600);
+    await expect(page.getByTestId('tableau-etat')).toHaveText('Tableau enregistré.');
+  });
+
+  test('🔴 la page déclare une sélection ou un nom qui diffèrent du tableau ouvert : le CSM ne la remonte pas ; ouvert tel quel ou enregistré, rien', async ({ page }) => {
+    await monter(page, { reports: REPORTS, adresse: CHEMIN_CSM.tableau(T1) });
+    const declare = page.locator('[data-saisie-non-enregistree]');
+    await expect(page.getByTestId(TESTID_CSM.tableauOuvert(T1)).getByTestId('barre')).toHaveCount(1);
+    await expect(declare).toHaveCount(0);
+    // Une mesure cochée de plus, puis décochée.
+    await page.getByTestId('bloc-mesurable').first().click();
+    await page.getByTestId('mesure-read').check();
+    await expect(declare).toHaveCount(1);
+    await page.getByTestId('mesure-read').uncheck();
+    await expect(declare).toHaveCount(0);
+    // Un nom changé, puis enregistré.
+    await page.getByTestId('tableau-nom').fill('Entonnoir de Noël');
+    await expect(declare).toHaveCount(1);
+    await page.getByTestId('tableau-enregistrer').click();
+    await expect(page.getByTestId('tableau-etat')).toHaveText('Tableau enregistré.');
+    await expect(declare).toHaveCount(0);
+    // Sans tableau ouvert, une sélection commencée compte ; un scénario seulement choisi, non.
+    await page.getByTestId('tableaux-enregistres').selectOption('');
+    await expect(declare).toHaveCount(0);
+    await page.getByTestId('mesure-sent').check();
+    await expect(declare).toHaveCount(1);
+  });
+
+  test('un tableau inconnu (supprimé, d’un autre espace) n’ouvre rien : la page reste', async ({ page }) => {
+    await monter(page, { reports: REPORTS, adresse: CHEMIN_CSM.tableau('11111111-1111-4111-8111-111111111111') });
+    await expect(page.getByTestId('tableaux-enregistres')).toHaveValue('');
+    await expect(page.locator('[data-testid^="tableau-ouvert-"]')).toHaveCount(0);
   });
 });
 

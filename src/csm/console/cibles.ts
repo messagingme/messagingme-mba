@@ -82,6 +82,18 @@ const outilPose = outilDeLAgent((_args, v) => uuid(lu(v, 'outil', 'id')));
 const systeme = (id: string | null): CibleConsole =>
   (id === null ? page(CHEMIN_CSM.connecteurs) : { chemin: CHEMIN_CSM.connecteur(id), testid: TESTID_CSM.connecteurSysteme(id) });
 
+/** Un scénario, sa ligne dans la liste (`?id=`, qui l'ouvre sur « Tous » si son dossier la cache) ; jamais son éditeur. */
+const ligneDuScenario = (id: string | null): CibleConsole =>
+  (id === null ? page(CHEMIN_CSM.scenarios) : { chemin: CHEMIN_CSM.scenario(id), testid: TESTID_CSM.scenarioLigne(id) });
+
+/** Un tableau enregistré, ouvert dans Mes tableaux (`?tableau=`) et son cadre entouré ; la page seule sinon. */
+const tableau = (id: string | null): CibleConsole =>
+  (id === null ? page(CHEMIN_CSM.tableaux) : { chemin: CHEMIN_CSM.tableau(id), testid: TESTID_CSM.tableauOuvert(id) });
+
+/** Une publicité, sa ligne (`?id=`, que la page relit : archivée, elle déplie les archivées). */
+const publicite = (id: string | null): CibleConsole =>
+  (id === null ? page(CHEMIN_CSM.publicites) : { chemin: CHEMIN_CSM.publicite(id), testid: TESTID_CSM.pubLigne(id) });
+
 /** Une campagne, sa ligne dans la liste (`?id=`, que la page relit) ; archivée, celle des archivées. */
 const campagne = (id: string | null, archivee = false): CibleConsole =>
   (id === null ? page(CHEMIN_CSM.campagnes) : { chemin: CHEMIN_CSM.campagne(id, archivee), testid: TESTID_CSM.campagneLigne(id) });
@@ -168,8 +180,8 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   // Le scénario : sa ligne dans la liste, créé comme réglé. 🔴 Jamais son canevas ouvert d'office (relecture de la 4.4 c) :
   // l'enregistrement automatique du builder renvoie le graphe entier sans version, et une retouche de la personne entre
   // deux écritures du CSM écraserait la suivante en silence.
-  create_scenario: (_args, v) => ligne(CHEMIN_CSM.scenarios, TESTID_CSM.scenarioLigne, uuid(lu(v, 'id'))),
-  update_scenario: (args, v) => ligne(CHEMIN_CSM.scenarios, TESTID_CSM.scenarioLigne, uuid(lu(v, 'id'), lu(args, 'scenario', 'id'))),
+  create_scenario: (_args, v) => ligneDuScenario(uuid(lu(v, 'id'))),
+  update_scenario: (args, v) => ligneDuScenario(uuid(lu(v, 'id'), lu(args, 'scenario', 'id'))),
   // La page du oui et son bouton (les autres boutons du oui passent par la règle commune, `cibleDeLEcriture`).
   // 🔴 LA PUBLICATION D'UN SEUL SCÉNARIO OUVRE SON ÉDITEUR, son bouton « Publier » entouré (parité des deux CSM, lot 6,
   // Julien à l'essai 401 : « que le CSM ouvre carrément le scénario et que la flèche pointe vers le bouton Publier ») ; le
@@ -189,8 +201,8 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   },
   // Le chemin de la campagne (parité des deux CSM, lot 4) : la copie d'un scénario, sa ligne (elle naît en brouillon) ; une
   // publication programmée annulée, la ligne du scénario, qu'on désigne par son identifiant ou son code `scn_`.
-  duplicate_scenario: (_args, v) => ligne(CHEMIN_CSM.scenarios, TESTID_CSM.scenarioLigne, uuid(lu(v, 'id'))),
-  cancel_scheduled_publication: (args, v) => ligne(CHEMIN_CSM.scenarios, TESTID_CSM.scenarioLigne, uuid(lu(v, 'scenario'), args.scenario)),
+  duplicate_scenario: (_args, v) => ligneDuScenario(uuid(lu(v, 'id'))),
+  cancel_scheduled_publication: (args, v) => ligneDuScenario(uuid(lu(v, 'scenario'), args.scenario)),
 
   // L'Accueil : qui répond (réglé tout de suite pour l'équipe et l'application), le numéro, l'agent de Meta.
   set_default_responder: () => ({ chemin: CHEMIN_CSM.accueil, testid: TESTID_DES_REPERES.quiRepond }),
@@ -323,6 +335,29 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   // le scénario, le consentement que son clic déclare). Sans lui, leur écran.
   set_optout_push: () => ({ chemin: CHEMIN_CSM.consentement, testid: TESTID_CSM.pousseeOptout }),
   send_scenario_to_contact: () => page(CHEMIN_CSM.inbox),
+
+  // 🔴 LES SCÉNARIOS, LES FORMULAIRES, CE QU'UN SCÉNARIO ENVOIE ET LES PUBLICITÉS (parité des deux CSM, lot 8). L'objet dans
+  // sa liste, jamais son éditeur ni son formulaire ouvert d'office : une saisie de la personne écraserait l'écriture suivante.
+  // Un scénario se désigne par son identifiant ou son code `scn_` : l'identifiant que rend l'outil d'abord.
+  rename_scenario: (args, v) => ligneDuScenario(uuid(lu(v, 'id'), args.scenario)),
+  // Un tableau n'a pas de ligne (un choix déroulant) : la page l'ouvre, sans rien enregistrer d'elle-même (« Mettre à jour »
+  // est un clic). `scenario_id`, dans le même résultat, est son scénario, jamais le tableau.
+  create_scenario_report: (_args, v) => tableau(uuid(lu(v, 'id'))),
+  update_scenario_report: (args, v) => tableau(uuid(lu(v, 'id'), args.report)),
+  // L'identifiant d'un formulaire est celui de Meta. Une copie : LA SIENNE, dans le résultat, jamais l'original de l'appel.
+  update_whatsapp_form: (args, v) => ligne(CHEMIN_CSM.formulaires, TESTID_CSM.formulaireCarte, cle(lu(v, 'formulaire', 'id'), args.form_id)),
+  duplicate_whatsapp_form: (_args, v) => ligne(CHEMIN_CSM.formulaires, TESTID_CSM.formulaireCarte, cle(lu(v, 'formulaire', 'id'))),
+  refresh_whatsapp_forms: () => ({ chemin: CHEMIN_CSM.formulaires, testid: TESTID_CSM.formulairesListe }),
+  // Un modèle qu'un scénario envoie ne change qu'au clic : l'outil rend alors son bouton du oui, que la règle commune ouvre.
+  create_email_template: (_args, v) => ligne(CHEMIN_CSM.modelesEmail, TESTID_CSM.modeleEmailLigne, uuid(lu(v, 'modele', 'id'))),
+  update_email_template: (args, v) => ligne(CHEMIN_CSM.modelesEmail, TESTID_CSM.modeleEmailLigne, uuid(lu(v, 'modele', 'id'), args.template_id)),
+  create_rcs_message: (_args, v) => ligne(CHEMIN_CSM.messagesRcs, TESTID_CSM.messageRcsLigne, uuid(lu(v, 'message', 'id'))),
+  update_rcs_message: (args, v) => ligne(CHEMIN_CSM.messagesRcs, TESTID_CSM.messageRcsLigne, uuid(lu(v, 'id'), args.id)),
+  // 🔴 Créer, publier ou reprendre une publicité fait dépenser : aucun outil ne le fait, ce sont des boutons de la console.
+  create_ad_draft: (_args, v) => ligne(CHEMIN_CSM.publicites, TESTID_CSM.pubBrouillon, uuid(lu(v, 'id'))),
+  update_ad_draft: (args, v) => ligne(CHEMIN_CSM.publicites, TESTID_CSM.pubBrouillon, uuid(lu(v, 'id'), args.draft_id)),
+  pause_ad: (args, v) => publicite(uuid(args.ad_id, lu(v, 'ad_id'))),
+  set_ad_archived: (args, v) => publicite(uuid(args.ad_id, lu(v, 'ad_id'))),
 };
 
 /** Les écritures qui n'ouvrent rien, chacune avec sa raison (le test l'exige). */
@@ -345,7 +380,8 @@ export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
  * écriture neuve du catalogue doit choisir sa table (`tests/csm-cibles.test.ts`).
  */
 export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
-  // Les contacts, les champs et l'Inbox en sont sortis au lot 7 de la parité.
+  // Les contacts, les champs et l'Inbox en sont sortis au lot 7 de la parité ; les scénarios, les formulaires, les modèles
+  // d'e-mail, les messages RCS et les publicités, au lot 8.
   // L'agent de Meta.
   'add_meta_agent_faq', 'add_meta_agent_file', 'add_meta_agent_mcp_tool', 'add_meta_agent_skill', 'add_meta_agent_tool',
   'add_meta_agent_website', 'create_meta_agent_interactive_message', 'import_meta_agent_faq', 'publish_meta_agent_tools',
@@ -357,19 +393,18 @@ export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
   'set_hubspot_sync', 'set_shopify_message', 'set_woocommerce_automation', 'withdraw_shopify_consent',
   // Le reste du catalogue.
   'buy_credit', 'change_plan_quantity',
-  'create_ad_draft', 'create_channel_link', 'create_email_template', 'create_group', 'create_rcs_message',
-  'create_scenario_report', 'duplicate_whatsapp_form', 'import_mcp_tools',
-  'manage_number_subscription', 'pause_ad', 'prepare_channel_post', 'preview_mcp_import', 'refresh_whatsapp_forms',
-  'rename_scenario', 'rename_workspace', 'replay_failed_deliveries', 'replay_webhook_delivery',
+  'create_channel_link', 'create_group', 'import_mcp_tools',
+  'manage_number_subscription', 'prepare_channel_post', 'preview_mcp_import',
+  'rename_workspace', 'replay_failed_deliveries', 'replay_webhook_delivery',
   'request_channel_activation', 'resubscribe_number', 'return_number_at_plan_end',
-  'send_test_event', 'set_ad_archived', 'set_agent_action', 'set_agent_limits', 'set_channel_link',
+  'send_test_event', 'set_agent_action', 'set_agent_limits', 'set_channel_link',
   'set_email_preferences', 'set_mcp_tool_proposed', 'set_number_link', 'set_pro_cancellation',
-  'start_pro_now', 'take_credit_line', 'test_email_account', 'update_ad_draft',
-  'update_connector_call', 'update_email_template', 'update_group',
-  'update_knowledge', 'update_mcp_tool', 'update_rcs_message', 'update_scenario_report',
+  'start_pro_now', 'take_credit_line', 'test_email_account',
+  'update_connector_call', 'update_group',
+  'update_knowledge', 'update_mcp_tool',
   // La marque « un document par destinataire » (lot C du plan du 2026-12-18) : l'écran Modèles ne la montre pas.
   'set_template_per_recipient_document',
-  'update_whatsapp_form', 'update_widget',
+  'update_widget',
 ]);
 
 /**

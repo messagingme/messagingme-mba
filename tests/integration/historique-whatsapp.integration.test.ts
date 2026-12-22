@@ -16,7 +16,9 @@ import { PgHistoriqueWhatsAppStore } from '../../src/historique-whatsapp/store.p
 const url = process.env.DATABASE_URL ?? '';
 const ENTREPRISE = '33600000001';
 const JOUR = 86_400_000;
-const ilYA = (jours: number): Date => new Date(Math.floor((Date.now() - jours * JOUR) / 1000) * 1000);
+/** Une heure de référence FIGÉE : relue à chaque appel, elle changeait de seconde entre l'écriture et l'attente (CI rouge le 2026-12-22). */
+const MAINTENANT = Date.now();
+const ilYA = (jours: number): Date => new Date(Math.floor((MAINTENANT - jours * JOUR) / 1000) * 1000);
 const secondes = (d: Date): string => String(Math.floor(d.getTime() / 1000));
 
 const msg = (id: string, from: string, body: string, d: Date) => ({ id, from, timestamp: secondes(d), type: 'text', text: { body } });

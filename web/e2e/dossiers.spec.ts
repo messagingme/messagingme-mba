@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './aide/test';
 import { repondre } from './aide/confirmation';
+import { CHEMIN_CSM, TESTID_CSM } from '../lib/partage/cibles-console';
 
 /**
  * LES DOSSIERS DES SCÉNARIOS ET DES TEMPLATES (décision de Julien du 2026-10-13, plan
@@ -21,7 +22,9 @@ const TEMPLATES = [TPL('promo_ete', 'fr'), TPL('promo_ete', 'en_US'), TPL('relan
 interface Etat { dossiers: Array<{ id: string; nom: string; type: string }>; rangement: Record<string, Record<string, string>>; appels: Array<{ method: string; url: string; body: unknown }> }
 
 async function monter(page: Page, session: typeof ADMIN, depart: Partial<Etat> = {}): Promise<Etat> {
-  const etat: Etat = { dossiers: depart.dossiers ?? [], rangement: depart.rangement ?? { scenario: {}, template: {} }, appels: [] };
+  // Les dossiers de départ sont COPIÉS : un renommage modifiait sinon la constante du fichier, et le test suivant du même
+  // processus partait d'un dossier qui avait changé de nom.
+  const etat: Etat = { dossiers: (depart.dossiers ?? []).map((d) => ({ ...d })), rangement: depart.rangement ?? { scenario: {}, template: {} }, appels: [] };
   let n = 0;
   await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), session);
   await page.route('**/api/backend/**', async (route) => {
@@ -174,6 +177,72 @@ test.describe('Dossiers : la page Scénarios', () => {
     await page.goto('/workflows');
     await expect(page.getByText('Relance panier')).toBeVisible();
     await expect(page.getByTestId('dossiers-scenario')).toHaveCount(0);
+  });
+});
+
+/**
+ * LE SCÉNARIO QUE L'ADRESSE MONTRE (`?id=`, parité des deux CSM, lot 8) : le CSM y emmène après l'avoir écrit et entoure sa
+ * ligne. L'onglet de dossier est retenu par le navigateur : un scénario rangé ailleurs n'y aurait pas de ligne.
+ */
+test.describe('CSM : le scénario que l’adresse montre, quel que soit son dossier', () => {
+  const RETENU = 'mba.dossier.scenario';
+  const rangeUn = { dossiers: [SAV], rangement: { scenario: { [W1]: SAV.id }, template: {} } };
+
+  test('🔴 l’onglet retenu le cacherait : la liste s’ouvre sur « Tous », sa ligne est là, et le choix retenu ne change pas', async ({ page }) => {
+    await monter(page, ADMIN, rangeUn);
+    await page.addInitScript(([cle, id]) => window.localStorage.setItem(cle!, id!), [RETENU, SAV.id]);
+    // Sans l'adresse, le dossier retenu n'a que son scénario : la ligne de W2 n'y est pas.
+    await page.goto('/workflows');
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W1))).toBeVisible();
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W2))).toHaveCount(0);
+
+    await page.goto(CHEMIN_CSM.scenario(W2));
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W2))).toBeVisible();
+    await expect(page.getByTestId('dossier-onglet-tous')).toHaveAttribute('aria-selected', 'true');
+    expect(await page.evaluate((cle) => window.localStorage.getItem(cle), RETENU)).toBe(SAV.id);
+    // Jamais son éditeur : la liste seule.
+    await expect(page.getByTestId('workflow-retour')).toHaveCount(0);
+
+    // L'onglet que la personne choisit ensuite reste le sien, même s'il cache le scénario montré : l'adresse perd `?id=`.
+    await page.getByTestId(`dossier-onglet-${SAV.id}`).click();
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W1))).toBeVisible();
+    await expect(page).toHaveURL(/\/workflows$/);
+    await page.waitForTimeout(600);
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W2))).toHaveCount(0);
+    // Le « voir » du CSM y ramène ensuite, par la MÊME adresse : la ligne revient.
+    await page.evaluate((a) => window.history.pushState(null, '', a), CHEMIN_CSM.scenario(W2));
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W2))).toBeVisible();
+  });
+
+  test('🔴 un scénario déjà visible, rangé ailleurs ensuite par la personne, ne la fait pas sauter sur « Tous »', async ({ page }) => {
+    const etat = await monter(page, ADMIN, { dossiers: [SAV], rangement: { scenario: { [W1]: SAV.id, [W3]: SAV.id }, template: {} } });
+    await page.addInitScript(([cle, id]) => window.localStorage.setItem(cle!, id!), [RETENU, SAV.id]);
+    // Le dossier retenu porte le scénario montré : rien à ouvrir, l'onglet reste.
+    await page.goto(CHEMIN_CSM.scenario(W1));
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W1))).toBeVisible();
+    await expect(page.getByTestId(`dossier-onglet-${SAV.id}`)).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId(`workflow-menu-${W1}`).click();
+    await page.getByTestId(`workflow-deplacer-${W1}`).click();
+    await page.getByTestId('dossier-vers-sans').click();
+    await expect.poll(() => etat.rangement.scenario![W1]).toBeUndefined();
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W1))).toHaveCount(0);
+    await page.waitForTimeout(600);
+    await expect(page.getByTestId(`dossier-onglet-${SAV.id}`)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W3))).toBeVisible();
+  });
+
+  test('🔴 un changement d’adresse sans rechargement aussi ; le premier dossier que la personne ouvre n’est jamais défait', async ({ page }) => {
+    await monter(page, ADMIN, rangeUn);
+    // La ligne est visible d'emblée (« Tous ») : ouvrir un dossier qui la cache ne ramène pas la personne de force.
+    await page.goto(CHEMIN_CSM.scenario(W2));
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W2))).toBeVisible();
+    await page.getByTestId(`dossier-onglet-${SAV.id}`).click();
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W1))).toBeVisible();
+    await page.waitForTimeout(600);
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W2))).toHaveCount(0);
+    // Un autre scénario désigné ensuite, comme le panneau y emmène : sa ligne revient.
+    await page.evaluate((a) => window.history.pushState(null, '', a), CHEMIN_CSM.scenario(W3));
+    await expect(page.getByTestId(TESTID_CSM.scenarioLigne(W3))).toBeVisible();
   });
 });
 

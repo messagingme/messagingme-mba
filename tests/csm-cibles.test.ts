@@ -11,7 +11,7 @@ import {
 } from '../src/csm/console/cibles';
 import { ecrireMessage, vueDeLaSeance } from '../src/csm/console/pas';
 import {
-  ECRITURES_QUI_RENDENT_DU_TIERS, estLectureDeTiers, importeDesFiches, IMPORTS_AU_OUI, OUTILS_QUI_SORTENT, raisonDAccord, RESULTAT_REDUIT,
+  ECRITURES_QUI_REMPLACENT_UN_CONTENU, ECRITURES_QUI_RENDENT_DU_TIERS, estLectureDeTiers, importeDesFiches, IMPORTS_AU_OUI, OUTILS_QUI_SORTENT, raisonDAccord, RESULTAT_REDUIT,
   type EntreeFil, type EntreeOutil,
 } from '../src/csm/console/fil';
 import { monter, ouvrir, reponse, tour } from './csm-fixtures';
@@ -61,11 +61,13 @@ const ARGS = {
   agent_id: ID, scenario: { id: ID }, conversation_id: ID, automation_id: ID, webhook_id: ID, system_id: ID, call_id: ID,
   form_id: '1234567890', template: { name: 'relance_devis', language: 'fr' }, key: 'code_postal',
   campaign_id: ID, saved_segment: ID, name: 'Clients VIP', to: 'Clients VIP', add_tags: ['Clients VIP'],
+  report: ID, template_id: ID, id: ID, draft_id: ID, ad_id: ID,
 };
 const VALEUR = {
   id: ID, agent: { id: ID }, systeme: { id: ID }, appel: { sourceId: ID }, contact_id: ID, webhook_id: ID,
   webhook: { id: ID }, formulaire: { id: '1234567890' }, automation: { id: ID }, widget: { code: 'w8k2p' }, key: 'code_postal',
   conversation_id: ID, name: 'relance_devis', language: 'fr', campaign_id: ID, campaignId: ID, tag: 'Clients VIP', scenario: ID,
+  modele: { id: ID }, message: { id: ID }, ad_id: ID,
 };
 
 /**
@@ -150,6 +152,7 @@ describe('les cibles des écritures du CSM de la console', () => {
       id: piege, agent: { id: piege }, systeme: { id: piege }, appel: { sourceId: piege }, contact_id: piege, webhook_id: piege,
       webhook: { id: piege }, formulaire: { id: piege }, automation: { id: piege }, widget: { code: piege }, key: piege,
       conversation_id: piege, go_live: { go_live_id: piege }, campaign_id: piege, campaignId: piege, tag: piege, scenario: piege,
+      modele: { id: piege }, message: { id: piege }, ad_id: piege,
     };
     for (const nom of Object.keys(CIBLES_DES_ECRITURES)) {
       const c = cibleDeLEcriture(nom, args, valeur);
@@ -213,7 +216,7 @@ describe('les cibles des écritures du CSM de la console', () => {
   });
 
   it('le scénario se montre dans sa liste, jamais son canevas ouvert d’office ; le modèle, par la forme réelle de l’outil', () => {
-    expect(cibleDeLEcriture('update_scenario', { scenario: { id: ID } }, { id: ID })).toEqual({ chemin: '/workflows', testid: `scenario-ligne-${ID}` });
+    expect(cibleDeLEcriture('update_scenario', { scenario: { id: ID } }, { id: ID })).toEqual({ chemin: `/workflows?id=${ID}`, testid: `scenario-ligne-${ID}` });
     expect(cibleDeLEcriture('create_template', { template: { name: 'relance', language: 'fr' } }, { name: 'relance', language: 'fr' }))
       .toEqual({ chemin: '/templates', testid: 'modele-ligne-relance-fr' });
     expect(cibleDeLEcriture('control_conversation', { conversation_id: ID }, {})?.testid).toBe(`conversation-entete-${ID}`);
@@ -308,9 +311,9 @@ describe('🔴 les cinq écritures du chemin de la campagne (parité des deux CS
 
   it('un scénario copié, ou dont la publication programmée est annulée : sa ligne ; désigné par son code, la liste', () => {
     expect(cibleDeLEcriture('duplicate_scenario', { scenario: 'scn_t1_4' }, { id: ID, name: 'Annonce (copie)' }))
-      .toEqual({ chemin: '/workflows', testid: `scenario-ligne-${ID}` });
+      .toEqual({ chemin: `/workflows?id=${ID}`, testid: `scenario-ligne-${ID}` });
     expect(cibleDeLEcriture('cancel_scheduled_publication', { scenario: 'scn_t1_4' }, { scenario: ID, annulee: true }))
-      .toEqual({ chemin: '/workflows', testid: `scenario-ligne-${ID}` });
+      .toEqual({ chemin: `/workflows?id=${ID}`, testid: `scenario-ligne-${ID}` });
     expect(cibleDeLEcriture('cancel_scheduled_publication', { scenario: ID }, {})?.testid).toBe(`scenario-ligne-${ID}`);
     expect(cibleDeLEcriture('cancel_scheduled_publication', { scenario: 'scn_t1_4' }, {})).toEqual({ chemin: '/workflows', testid: null });
   });
@@ -642,6 +645,167 @@ describe('🔴 les contacts, les champs et l’Inbox (parité des deux CSM, lot 
   });
 });
 
+describe('🔴 les scénarios, les formulaires et les publicités (parité des deux CSM, lot 8)', () => {
+  const QUATORZE = [
+    'rename_scenario', 'create_scenario_report', 'update_scenario_report', 'update_whatsapp_form', 'duplicate_whatsapp_form',
+    'refresh_whatsapp_forms', 'create_email_template', 'update_email_template', 'create_rcs_message', 'update_rcs_message',
+    'create_ad_draft', 'update_ad_draft', 'pause_ad', 'set_ad_archived',
+  ];
+  /** L'identifiant d'un formulaire est celui de Meta : des chiffres, jamais un uuid. */
+  const FLOW = '1234567890';
+  const COPIE = '9876543210';
+  const lecture: EntreeOutil = {
+    id: 'e1', role: 'outil', appel_id: 'a0', outil: 'get_messages', etat: 'fait', resultat: '{"messages":[]}', ecran: null,
+    erreur: false, emmener: null, montrer: null, rendez_vous: null, le: '2026-12-22T10:00:00.000Z',
+  };
+
+  it('chacune a sa cible et a quitté ce qui reste à cartographier : le CSM de la console les fait, il ne les fait plus faire', () => {
+    for (const nom of QUATORZE) {
+      expect(Object.hasOwn(CIBLES_DES_ECRITURES, nom), nom).toBe(true);
+      expect(ECRITURES_A_CARTOGRAPHIER.has(nom), nom).toBe(false);
+      expect(ECRITURES_PERMISES, nom).toContain(nom);
+    }
+    // Hors du lot : la marque « un document par destinataire », que l'écran Modèles ne montre pas encore.
+    expect(ECRITURES_A_CARTOGRAPHIER.has('set_template_per_recipient_document')).toBe(true);
+  });
+
+  it('un scénario renommé : sa ligne, dans la liste que son adresse ouvre sur « Tous » ; jamais son éditeur', () => {
+    const ligne = { chemin: `/workflows?id=${ID}`, testid: `scenario-ligne-${ID}` };
+    expect(cibleDeLEcriture('rename_scenario', { scenario: 'scn_t1_4', nom: 'Bienvenue' }, { id: ID, code: 'scn_t1_4', nom: 'Bienvenue', ancien_nom: 'Essai' }))
+      .toEqual(ligne);
+    expect(cibleDeLEcriture('rename_scenario', { scenario: ID, nom: 'Bienvenue' }, {})).toEqual(ligne);
+    expect(cibleDeLEcriture('rename_scenario', { scenario: 'scn_t1_4', nom: 'Bienvenue' }, {})).toEqual({ chemin: '/workflows', testid: null });
+    for (const nom of ['rename_scenario', 'create_scenario', 'update_scenario', 'duplicate_scenario', 'cancel_scheduled_publication']) {
+      expect(cibleDeLEcriture(nom, ARGS, VALEUR)?.chemin, nom).not.toContain('open=');
+    }
+    expect(CHEMIN_CSM.scenario(ID)).toBe(`${ECRANS_CONSOLE.workflows}?id=${ID}`);
+  });
+
+  it('un tableau enregistré ou réglé : ouvert par son identifiant, son cadre entouré ; désigné par son seul nom, la page', () => {
+    const tableau = { chemin: `/dashboard/tableaux?tableau=${ID}`, testid: `tableau-ouvert-${ID}` };
+    const rendu = { id: ID, name: 'Entonnoir', scenario_id: OUI, measures: [], updated_at: '2026-12-22T10:00:00.000Z' };
+    expect(cibleDeLEcriture('create_scenario_report', { scenario: OUI, name: 'Entonnoir', measures: ['n1|sent'] }, rendu)).toEqual(tableau);
+    expect(cibleDeLEcriture('update_scenario_report', { report: 'Entonnoir', name: 'Entonnoir 2' }, rendu)).toEqual(tableau);
+    expect(cibleDeLEcriture('update_scenario_report', { report: ID }, {})).toEqual(tableau);
+    expect(cibleDeLEcriture('update_scenario_report', { report: 'Entonnoir' }, {})).toEqual({ chemin: '/dashboard/tableaux', testid: null });
+    // 🔴 Jamais le scénario du tableau à la place du tableau : un résultat sans son identifiant n'ouvre que la page.
+    expect(cibleDeLEcriture('create_scenario_report', { scenario: OUI }, { scenario_id: OUI })).toEqual({ chemin: '/dashboard/tableaux', testid: null });
+    expect(CHEMIN_CSM.tableaux).toBe(ECRANS_CONSOLE['dashboard-tableaux']);
+  });
+
+  it('un formulaire : sa carte, par son identifiant chez Meta ; une copie, LA SIENNE, jamais celle de l’original ; relus chez Meta, leur liste', () => {
+    const carte = (id: string) => ({ chemin: '/flows', testid: `formulaire-carte-${id}` });
+    expect(cibleDeLEcriture('update_whatsapp_form', { form_id: FLOW, name: 'Devis' }, { formulaire: { id: FLOW, status: 'DRAFT', name: 'Devis', fields: [] } })).toEqual(carte(FLOW));
+    expect(cibleDeLEcriture('update_whatsapp_form', { form_id: FLOW }, {})).toEqual(carte(FLOW));
+    expect(cibleDeLEcriture('duplicate_whatsapp_form', { form_id: FLOW }, { formulaire: { id: COPIE, status: 'DRAFT', name: 'Devis (copie)', fields: [] } })).toEqual(carte(COPIE));
+    expect(cibleDeLEcriture('duplicate_whatsapp_form', { form_id: FLOW }, {})).toEqual({ chemin: '/flows', testid: null });
+    expect(cibleDeLEcriture('refresh_whatsapp_forms', {}, { importes: 1, majs: 0, ignores: 0, absents: 0 })).toEqual({ chemin: '/flows', testid: 'formulaires-liste' });
+  });
+
+  it('🔴 un modèle d’e-mail : sa ligne ; envoyé par un scénario, la page du oui d’abord, par la règle commune', () => {
+    const ligne = { chemin: '/email-templates', testid: `modele-email-ligne-${ID}` };
+    expect(cibleDeLEcriture('create_email_template', { name: 'Bienvenue' }, { modele: { id: ID, name: 'Bienvenue', scenarios: [] } })).toEqual(ligne);
+    expect(cibleDeLEcriture('update_email_template', { template_id: ID, name: 'Accueil' }, { modele: { id: ID, name: 'Accueil', scenarios: ['Relance'] } })).toEqual(ligne);
+    expect(cibleDeLEcriture('update_email_template', { template_id: ID }, {})).toEqual(ligne);
+    expect(cibleDeLEcriture('update_email_template', { template_id: ID, body: 'x' }, { template_id: ID, recapitulatif: '…', go_live: { go_live_id: OUI } }))
+      .toEqual({ chemin: `/mise-en-ligne?id=${OUI}`, testid: 'mise-en-ligne-bouton' });
+    expect(ouiDeLEcriture('update_email_template', { go_live: { go_live_id: OUI } })).toBe(OUI);
+    expect(cibleDeLEcriture('create_email_template', { name: 'Bienvenue' }, {})).toEqual({ chemin: '/email-templates', testid: null });
+    expect(CHEMIN_CSM.modelesEmail).toBe(ECRANS_CONSOLE['email-templates']);
+  });
+
+  it('un message RCS : sa ligne dans la bibliothèque', () => {
+    const ligne = { chemin: '/rcs-messages', testid: `rcs-message-ligne-${ID}` };
+    expect(cibleDeLEcriture('create_rcs_message', { name: 'Offre' }, { message: { id: ID, name: 'Offre' } })).toEqual(ligne);
+    expect(cibleDeLEcriture('update_rcs_message', { id: ID, name: 'Offre' }, { updated: true, id: ID })).toEqual(ligne);
+    expect(cibleDeLEcriture('update_rcs_message', { id: ID, name: 'Offre' }, {})).toEqual(ligne);
+    expect(cibleDeLEcriture('create_rcs_message', { name: 'Offre' }, {})).toEqual({ chemin: '/rcs-messages', testid: null });
+    expect(CHEMIN_CSM.messagesRcs).toBe(ECRANS_CONSOLE['rcs-messages']);
+  });
+
+  it('🔴 un brouillon de publicité : sa ligne, jamais son formulaire ouvert ; une publicité : son adresse, qui l’ouvre même archivée', () => {
+    const brouillon = { chemin: '/publicites', testid: `pub-brouillon-${ID}` };
+    expect(cibleDeLEcriture('create_ad_draft', { name: 'Rentrée' }, { id: ID, name: 'Rentrée', scenario_id: OUI })).toEqual(brouillon);
+    expect(cibleDeLEcriture('update_ad_draft', { draft_id: ID, title: 'x' }, { id: ID, scenario_id: OUI })).toEqual(brouillon);
+    expect(cibleDeLEcriture('update_ad_draft', { draft_id: ID, title: 'x' }, {})).toEqual(brouillon);
+    expect(cibleDeLEcriture('create_ad_draft', { name: 'Rentrée' }, {})).toEqual({ chemin: '/publicites', testid: null });
+    const pub = { chemin: `/publicites?id=${ID}`, testid: `pub-ligne-${ID}` };
+    expect(cibleDeLEcriture('pause_ad', { ad_id: ID }, { ad_id: ID, paused: true })).toEqual(pub);
+    // Archivée ou remise dans la liste, la même adresse : la page sait où elle est rangée, et ouvre les archivées au besoin.
+    for (const archived of [true, false]) {
+      expect(cibleDeLEcriture('set_ad_archived', { ad_id: ID, archived }, { ad_id: ID, archived }), String(archived)).toEqual(pub);
+    }
+    expect(cibleDeLEcriture('pause_ad', { ad_id: '"]<x>' }, {})).toEqual({ chemin: '/publicites', testid: null });
+    expect(CHEMIN_CSM.publicites).toBe(ECRANS_CONSOLE.publicites);
+  });
+
+  it('🔴 remplacer un contenu attend l’accord, fil vide ou non ; renommer un modèle d’e-mail, rien', () => {
+    const contenu = { kind: 'text', text: 'Bonjour' };
+    for (const [nom, args] of [
+      ['update_whatsapp_form', { form_id: FLOW, name: 'Devis', screens: [] }], ['update_whatsapp_form', { form_id: FLOW, flow_json: '{}' }],
+      ['update_whatsapp_form', {}], ['update_rcs_message', { id: ID, name: 'Offre', content: contenu }], ['update_rcs_message', {}],
+      ['update_email_template', { template_id: ID, body: 'x' }], ['update_email_template', { template_id: ID, subject: 'x' }],
+      ['update_email_template', { template_id: ID, format: 'html' }], ['update_email_template', { template_id: ID, name: 'x', body: 'y' }],
+      // Elle échoue fermée : une valeur illisible, un argument inconnu comptent comme un remplacement.
+      ['update_email_template', { template_id: ID, body: null }], ['update_email_template', { template_id: ID, name: 'x', corps: 'y' }],
+      // Un champ d'un brouillon de publicité VIDÉ (`null`, un texte vide, une liste vide), même à côté d'un champ rempli.
+      ['update_ad_draft', { draft_id: ID, title: null }], ['update_ad_draft', { draft_id: ID, text: 'Bonjour', countries: [] }],
+      ['update_ad_draft', { draft_id: ID, text: ' ' }], ['update_ad_draft', { draft_id: ID, scenario_id: null }],
+      // Les mesures d'un tableau, remplacées toutes, avec ou sans un autre scénario.
+      ['update_scenario_report', { report: ID, measures: ['n1|sent'] }],
+      ['update_scenario_report', { report: ID, name: 'x', scenario: OUI, measures: ['n1|sent'] }],
+    ] as ReadonlyArray<readonly [string, Record<string, unknown>]>) {
+      expect(raisonDAccord(nom, [], args), `${nom} ${JSON.stringify(args)}`).toBe('ecrasement');
+      // L'écrasement passe devant la lecture de tiers : l'accord dit ce qui est remplacé.
+      expect(raisonDAccord(nom, [lecture], args), nom).toBe('ecrasement');
+    }
+    expect(raisonDAccord('update_email_template', [], { template_id: ID, name: 'Accueil' })).toBeNull();
+    expect(raisonDAccord('update_email_template', [], { template_id: ID, name: 'Accueil', body: undefined })).toBeNull();
+    // L'autre sens : renommer, remplir ou retoucher ne vide rien, donc rien sur un fil vide ; la règle commune ensuite.
+    for (const [nom, args] of [
+      ['update_email_template', { template_id: ID, name: 'Accueil' }], ['update_scenario_report', { report: ID, name: 'Entonnoir' }],
+      ['update_ad_draft', { draft_id: ID, title: 'Un devis', total_budget: 150, age_min: 18, countries: ['FR'] }],
+      ['update_ad_draft', { draft_id: ID, title: 'Un devis', text: undefined }],
+    ] as ReadonlyArray<readonly [string, Record<string, unknown>]>) {
+      expect(raisonDAccord(nom, [], args), `${nom} ${JSON.stringify(args)}`).toBeNull();
+      expect(raisonDAccord(nom, [lecture], args), nom).toBe('ecriture_apres_lecture');
+    }
+  });
+
+  it('les autres écritures du lot suivent la règle commune : rien sur un fil vide, l’accord après une lecture de tiers ; aucune ne coûte ni ne sort', () => {
+    for (const nom of QUATORZE.filter((n) => !ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(n))) {
+      expect(raisonDAccord(nom, [], {}), nom).toBeNull();
+      expect(raisonDAccord(nom, [lecture], {}), nom).toBe('ecriture_apres_lecture');
+    }
+    for (const nom of QUATORZE) {
+      expect(OUTILS_QUI_SORTENT.has(nom), nom).toBe(false);
+      expect(IMPORTS_AU_OUI.has(nom), nom).toBe(false);
+      // Ce qu'elles rendent, l'équipe l'écrit (audité dans `fil.ts`) : aucune ne compte comme une lecture de tiers.
+      expect(ECRITURES_QUI_RENDENT_DU_TIERS.has(nom), nom).toBe(false);
+    }
+  });
+
+  it('🔴 dans le pas, un brouillon de formulaire remplacé d’emblée attend l’accord, qui dit l’écrasement : rien ne part avant', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    const args = { form_id: FLOW, name: 'Devis', screens: [{ elements: [{ kind: 'field', label: 'Votre ville', type: 'text' }] }] };
+    m.reponses.push(reponse(null, [{ nom: 'appeler_outil', args: { nom: 'update_whatsapp_form', arguments: args } }]));
+    await ecrireMessage(m.deps, qui, 'Ajoutez la ville à mon formulaire', null);
+    expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
+    expect(m.appelsOutils).toEqual([]);
+    const v = await vueDeLaSeance(m.deps, (await m.seances.lire(qui.tenantId, qui.userId, qui.seanceId))!);
+    expect(v.accord).toMatchObject({ outil: 'update_whatsapp_form', raison: 'ecrasement' });
+  });
+
+  it('chaque écriture du lot a son libellé au panneau ; chaque contenu remplacé, sa phrase d’accord à lui, jamais celle des fiches', () => {
+    const panneau = readFileSync(join(WEB, 'components', 'PanneauCsm.tsx'), 'utf8');
+    for (const nom of QUATORZE) expect(panneau, nom).toMatch(new RegExp(`\\n  ${nom}: \\['[^'\\n]+', '[^'\\n]+'\\],`));
+    const phrases = /\nconst ECRASEMENTS: [^=]+= \{\n([\s\S]*?)\n\};/.exec(panneau)?.[1] ?? '';
+    expect([...phrases.matchAll(/^ {2}([a-z_]+): \[/gm)].map((m) => m[1]).sort()).toEqual([...ECRITURES_QUI_REMPLACENT_UN_CONTENU].sort());
+    expect(phrases).not.toMatch(/fiches? de contacts?/);
+  });
+});
+
 describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décision 3)', () => {
   /**
    * Les exclusions de la famille cartographiée par ce lot, chacune avec des arguments qui désignent son objet ; l'arrêt
@@ -744,6 +908,11 @@ describe('🔴 la clé d’une étiquette, la même sur l’écran et dans la ta
 });
 
 describe('les objets que le CSM nomme dans son texte', () => {
+  it('🔴 un scénario lié dans le texte s’ouvre comme après son écriture : à son adresse, sa ligne visible quel que soit son dossier', () => {
+    expect(zoneCsm(`objet:scenario:${ID}`)).toEqual({ chemin: CHEMIN_CSM.scenario(ID), testid: `scenario-ligne-${ID}`, objet: true });
+    expect(CHEMIN_CSM.scenario(ID)).toBe(cibleDeLEcriture('update_scenario', { scenario: { id: ID } }, {})?.chemin);
+  });
+
   it('🔴 chaque type ouvre un écran qui existe et vise un élément que la console porte', () => {
     for (const [type, o] of Object.entries(OBJETS_CSM)) {
       const c = o.cible(ID);

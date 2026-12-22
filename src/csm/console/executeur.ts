@@ -52,12 +52,38 @@ export interface ExecuteurOutilsCsm {
    * outil, ou un système introuvable dans l'espace (l'essai le refusera).
    */
   destination(tenantId: string, nom: string, args: Record<string, unknown>): Promise<string | null>;
+  /**
+   * Le nom ACTUEL de l'objet dont une écriture remplace le contenu (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`, parité des deux
+   * CSM, lot 8), lu en base et filtré par l'espace : l'accord nomme le formulaire ou le modèle, dont l'appel ne porte que
+   * l'identifiant. `null` pour tout autre outil, ou un objet introuvable dans l'espace (l'outil le refusera).
+   */
+  nomActuel(tenantId: string, nom: string, args: Record<string, unknown>): Promise<string | null>;
 }
 
 /** L'adresse d'un système suivie d'un chemin, pour la lire : une seule barre entre les deux. */
 export function adresseDEssai(base: string, chemin: string): string {
   return `${base.replace(/\/+$/, '')}/${chemin.replace(/^\/+/, '')}`;
 }
+
+/** L'identifiant d'un appel, en minuscules comme la base le rend ; `''`, qui ne trouve rien, s'il ne s'y lit pas. */
+const uuidDe = (v: unknown): string => (typeof v === 'string' && estUuid(v) ? v.toLowerCase() : '');
+
+/**
+ * Où lire ce nom, outil par outil : par le MÊME dépôt que l'outil, l'espace d'abord. ⚠️ Un brouillon de publicité par la
+ * liste, qui ne porte pas les octets de son visuel ; un tableau par son identifiant, sinon son nom, comme l'outil le désigne.
+ */
+type LecteurDeNom = (deps: DepsMcp, tenantId: string, args: Record<string, unknown>) => Promise<string | null | undefined>;
+const NOMS_ACTUELS: Readonly<Record<string, LecteurDeNom>> = {
+  update_whatsapp_form: async (d, t, a) => (typeof a.form_id === 'string' ? (await d.formulaires.flows.getById(a.form_id, t))?.name : null),
+  update_rcs_message: async (d, t, a) => (await d.rcs.messages.list(t)).find((m) => m.id === uuidDe(a.id))?.name,
+  update_email_template: async (d, t, a) => (uuidDe(a.template_id) === '' ? null : (await d.email.modeles.getById(t, uuidDe(a.template_id)))?.name),
+  update_ad_draft: async (d, t, a) => (await d.publicites.brouillons.lister(t)).find((b) => b.id === uuidDe(a.draft_id))?.nom,
+  update_scenario_report: async (d, t, a) => {
+    const tableaux = await d.tableaux.list(t);
+    const ref = typeof a.report === 'string' ? a.report.trim() : '';
+    return (tableaux.find((x) => x.id === ref) ?? tableaux.find((x) => x.name === ref))?.name;
+  },
+};
 
 const SCOPES: string[] = ['mcp:read', 'mcp:write'];
 
@@ -168,6 +194,10 @@ export function creerExecuteurCsm(deps: DepsMcp): ExecuteurOutilsCsm {
       }
       return null;
     },
+    async nomActuel(tenantId, nom, args) {
+      const lire = Object.hasOwn(NOMS_ACTUELS, nom) ? NOMS_ACTUELS[nom] : undefined;
+      return lire === undefined ? null : (await lire(deps, tenantId, args)) ?? null;
+    },
   };
 }
 
@@ -177,4 +207,5 @@ export const executeurSansOutils: ExecuteurOutilsCsm = {
   catalogue: async () => [],
   appeler: async () => ({ texte: 'Les outils de Messaging Me ne sont pas branchés sur ce serveur.', erreur: true, ecran: null }),
   destination: async () => null,
+  nomActuel: async () => null,
 };

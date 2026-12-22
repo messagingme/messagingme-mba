@@ -67,7 +67,9 @@ export const ECRITURES_QUI_COUTENT: ReadonlySet<string> = new Set(['transcribe_m
  * clé, le libellé et le type que l'équipe écrit), `assign_conversation` (des identifiants, le nom d'un groupe),
  * `update_conversation` (des marques), `update_inbox_settings` (des réglages), `set_ai_disclosure` (la fréquence),
  * `set_optout_push` et `send_scenario_to_contact` (leur bouton du oui : le libellé de l'appel ou du scénario que l'équipe
- * écrit, le numéro masqué, jamais le nom de la personne).
+ * écrit, le numéro masqué, jamais le nom de la personne). Lot 8, audités aussi : les quatorze écritures des scénarios, des
+ * formulaires, des modèles d'e-mail, des messages RCS et des publicités ne rendent que ce que l'équipe écrit (un nom, des
+ * questions, un sujet et un corps, un brouillon), des comptes ou un identifiant, comme leurs lectures (`LECTURES_SANS_TIERS`).
  */
 export const ECRITURES_QUI_RENDENT_DU_TIERS: ReadonlySet<string> = new Set(['transcribe_message', 'update_contact']);
 
@@ -75,11 +77,33 @@ export const ECRITURES_QUI_RENDENT_DU_TIERS: ReadonlySet<string> = new Set(['tra
 const UNE_FICHE_SEULE: ReadonlySet<string> = new Set(['key', 'value', 'contact_ids']);
 
 /**
+ * 🔴 LES ÉCRITURES QUI REMPLACENT UN CONTENU, SANS VERSION GARDÉE (parité des deux CSM, lot 8) : le brouillon d'un
+ * formulaire (tous ses écrans), un message RCS (son nom et son contenu), le sujet, le corps ou le format d'un modèle
+ * d'e-mail, un champ vidé d'un brouillon de publicité, les mesures d'un tableau. Ce que la personne y avait mis est perdu :
+ * son accord d'abord (`ecraseDesValeurs` dit quels arguments le perdent). Chacune a sa phrase au panneau (`ECRASEMENTS`,
+ * `PanneauCsm.tsx`), et son accord nomme l'objet (`nomActuel`, `executeur.ts`) ; `tests/csm-cibles.test.ts` et
+ * `tests/csm-executeur.test.ts` comparent les listes.
+ */
+export const ECRITURES_QUI_REMPLACENT_UN_CONTENU: ReadonlySet<string> = new Set([
+  'update_whatsapp_form', 'update_rcs_message', 'update_email_template', 'update_ad_draft', 'update_scenario_report',
+]);
+
+/** Les arguments d'`update_email_template` qui ne font que renommer le modèle : son contenu reste. */
+const RENOMMAGE_SEUL: ReadonlySet<string> = new Set(['template_id', 'name']);
+
+/** Une valeur qui VIDE un champ d'un brouillon de publicité : `null`, un texte vide ou une liste vide. */
+const vide = (v: unknown): boolean => v === null || (typeof v === 'string' && v.trim() === '') || (Array.isArray(v) && v.length === 0);
+
+/**
  * 🔴 CET APPEL REMPLACE-T-IL OU VIDE DES VALEURS SANS RETOUR ARRIÈRE (relecture du lot 7 de la parité) ? L'action en masse
  * de la console fait cliquer, et la fiche d'aide promet que le CSM « n'efface rien de lui-même » : un champ posé sur une
  * cible qui n'est pas exactement UNE fiche (`contact_ids` d'un seul élément, aucun autre argument que la clé et la
- * valeur), et des champs vidés sur une fiche (`clear_fields` non vide). Elle échoue FERMÉE : un argument inconnu, une
- * liste illisible comptent comme une cible plus large.
+ * valeur), des champs vidés sur une fiche (`clear_fields` non vide), et un contenu remplacé
+ * (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`, lot 8), sauf un modèle d'e-mail ou un tableau seulement renommé, et un brouillon de
+ * publicité qu'on remplit ou qu'on retouche sans rien vider. Elle échoue FERMÉE : un argument inconnu, une liste illisible
+ * comptent comme une cible plus large.
+ * ⚠️ Un modèle d'e-mail qu'un scénario envoie ne change qu'au clic de la page du oui : l'accord s'y ajoute (les arguments ne
+ * disent pas si un scénario l'envoie), et sa phrase dit ce second clic.
  */
 export function ecraseDesValeurs(outil: string, args: Readonly<Record<string, unknown>>): boolean {
   if (outil === 'set_contact_field') {
@@ -87,7 +111,10 @@ export function ecraseDesValeurs(outil: string, args: Readonly<Record<string, un
     return !uneFiche || Object.keys(args).some((c) => args[c] !== undefined && !UNE_FICHE_SEULE.has(c));
   }
   if (outil === 'update_contact') return args.clear_fields !== undefined && !(Array.isArray(args.clear_fields) && args.clear_fields.length === 0);
-  return false;
+  if (outil === 'update_email_template') return Object.keys(args).some((c) => args[c] !== undefined && !RENOMMAGE_SEUL.has(c));
+  if (outil === 'update_ad_draft') return Object.values(args).some(vide);
+  if (outil === 'update_scenario_report') return args.measures !== undefined;
+  return ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(outil);
 }
 
 /**
@@ -175,7 +202,8 @@ export function estLectureDeTiers(outil: string): boolean {
 
 /**
  * Pourquoi un appel attend l'accord de l'admin : il sort, il importe des fiches consentantes, il coûte au crédit IA, il
- * remplace ou vide des valeurs sur des fiches, ou il écrit après une lecture de tiers.
+ * remplace ou vide des valeurs sur des fiches ou un contenu (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`), ou il écrit après une
+ * lecture de tiers.
  */
 export type RaisonDAccord = 'sortie' | 'import' | 'cout' | 'ecrasement' | 'ecriture_apres_lecture';
 

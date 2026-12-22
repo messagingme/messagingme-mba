@@ -45,10 +45,12 @@ export function useDossiers(tenantId: string, type: TypeDossier) {
   useEffect(() => { choisir(ongletRetenu(type)); void recharger(); }, [type, recharger]);
   const ongletValide = onglet === TOUS || (vue.dossiers.length > 0 && (onglet === SANS_DOSSIER || vue.dossiers.some((d) => d.id === onglet))) ? onglet : TOUS;
   const setOnglet = (o: string) => { choisir(o); retenirOnglet(type, o); };
+  /** « Tous », pour montrer un élément que l'onglet retenu cache (`?id=`) : le choix retenu de la personne ne change pas. */
+  const montrerTous = useCallback(() => choisir(TOUS), []);
   /** Les éléments de l'onglet choisi, parmi `elements` (la clé d'un élément : id d'un scénario, nom d'un template). */
   const filtrer = <E,>(elements: E[], cle: (e: E) => string): E[] =>
     elements.filter((e) => dansLOnglet(ongletValide, vue.rangement[cle(e)]));
-  return { vue, disponible, onglet: ongletValide, setOnglet, recharger, filtrer };
+  return { vue, disponible, onglet: ongletValide, setOnglet, montrerTous, recharger, filtrer };
 }
 
 /**

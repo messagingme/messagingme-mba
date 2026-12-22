@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import type { Session } from '@/lib/session';
 import { useT } from '@/lib/i18n';
@@ -46,8 +46,20 @@ import { Nd } from '@/components/Nd';
  * bouton absent sans explication fait chercher une panne là où il n'y a qu'une étape non faite.
  */
 export default function PublicitesPage() {
-  return <AppShell active="publicites">{(session) => <PublicitesInner session={session} />}</AppShell>;
+  // Suspense : useSearchParams (`?id=` d'une publicité que le CSM montre, `PubsListe`) l'exige au build (Next 15).
+  return (
+    <AppShell active="publicites">
+      {(session) => (
+        <Suspense fallback={null}>
+          <PublicitesInner session={session} />
+        </Suspense>
+      )}
+    </AppShell>
+  );
 }
+
+/** Sans compte connecté, la liste ne montre que les brouillons. */
+const SANS_PUBLICITE: Publicite[] = [];
 
 function PublicitesInner({ session }: { session: Session }) {
   const t = useT();
@@ -394,15 +406,18 @@ function PublicitesInner({ session }: { session: Session }) {
             valider={valider}
           />
         ) : etat.connexion === null ? (
-          <NonConnecte t={t} busy={busy} connecter={connecter} />
+          <NonConnecte t={t} busy={busy} connecter={connecter} pubsEnAttente={(pubs ?? []).length > 0} />
         ) : (
           <Connecte t={t} etat={etat} compte={etat.compte} busy={busy} deconnecter={deconnecter} reconnecter={reconnecter} />
         )}
       </section>
 
       {/* LES PUBLICITÉS (lot 3). La section n'apparaît qu'une fois la connexion établie : avant, il n'y a
-          rien à lister et rien à créer, et l'afficher vide donnerait l'impression d'un écran cassé. */}
-      {!absent && etat !== null && etat.configure && etat.connexion !== null && (
+          rien à lister et rien à créer, et l'afficher vide donnerait l'impression d'un écran cassé. 🔴 Sauf un BROUILLON, que
+          Claude ou le CSM prépare sans compte connecté (il ne part pas chez Meta) : il se montre, et l'écran dit que créer
+          attend la connexion (parité des deux CSM, lot 8). Les publicités, elles, attendent toujours la connexion. Et un
+          formulaire ouvert garde la section : une relecture ratée des brouillons emporterait sinon la saisie. */}
+      {!absent && etat !== null && etat.configure && (etat.connexion !== null || brouillons.length > 0 || formOuvert) && (
         <section className="mt-5 rounded-carte border border-ink-200 bg-white p-5" data-testid="pubs-section">
           {/* ⚠️ L'ERREUR DE LA LISTE VIT DANS SA SECTION, pas dans le bandeau de la coquille. C'est ce qui
               rend impossible qu'elle efface le message d'une déconnexion ratée, quel que soit l'ordre
@@ -453,7 +468,8 @@ function PublicitesInner({ session }: { session: Session }) {
               repondeurOuvert={repondeurOuvert}
               /* Pour l'APERÇU seulement : le prospect lit le nom de la Page, jamais son identifiant. La
                  publicité, elle, part sur le `pageId` que le serveur relit dans la connexion. */
-              nomPage={etat.connexion.pageNom}
+              nomPage={etat.connexion?.pageNom ?? null}
+              compteConnecte={etat.connexion !== null}
               brouillon={brouillonOuvert}
               brouillonsIndisponibles={brouillonsAbsents}
               fermer={() => { setFormOuvert(false); setBrouillonOuvert(null); }}
@@ -472,8 +488,8 @@ function PublicitesInner({ session }: { session: Session }) {
               <Squelette forme="lignes" />
             ) : (
               <PubsListe
-                tenantId={session.tenantId} publicites={pubs} recharger={chargerPubs}
-                comptePubId={etat.connexion.comptePubId} repondeurOuvert={repondeurOuvert}
+                tenantId={session.tenantId} publicites={etat.connexion === null ? SANS_PUBLICITE : pubs} recharger={chargerPubs}
+                comptePubId={etat.connexion?.comptePubId ?? null} repondeurOuvert={repondeurOuvert}
                 brouillons={brouillons} ouvrirBrouillon={ouvrirBrouillon} jeterBrouillon={jeterBrouillon}
               />
             )}
@@ -539,7 +555,8 @@ function Eteint({ t }: { t: T }) {
   );
 }
 
-function NonConnecte({ t, busy, connecter }: { t: T; busy: boolean; connecter: () => Promise<void> }) {
+/** `pubsEnAttente` : l'espace a des publicités, que la page ne montre qu'une fois le compte connecté ; elle le dit. */
+function NonConnecte({ t, busy, connecter, pubsEnAttente }: { t: T; busy: boolean; connecter: () => Promise<void>; pubsEnAttente: boolean }) {
   return (
     <div>
       <h2 className="text-sm font-semibold text-ink-900">{t('Compte publicitaire', 'Ad account')}</h2>
@@ -547,6 +564,11 @@ function NonConnecte({ t, busy, connecter }: { t: T; busy: boolean; connecter: (
         {t('Connectez votre compte publicitaire Meta et la Page qui portera vos publicités.',
            'Connect your Meta ad account and the Page that will carry your ads.')}
       </p>
+      {pubsEnAttente && (
+        <p className="mt-2 text-sm text-ink-500" data-testid="pubs-en-attente">
+          {t('Vos publicités s’afficheront ici une fois le compte connecté.', 'Your ads will show here once the account is connected.')}
+        </p>
+      )}
       <Bouton
         type="button" disabled={busy} onClick={() => void connecter()}
         className="mt-4"
