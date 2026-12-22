@@ -67,6 +67,12 @@ export function registerOpsSuppression(app: FastifyInstance, deps: OpsSuppressio
       const bilan = await deps.bilan(tenantId);
       if (bilan === null) return reply.code(404).send(inconnu);
       if (!nomCorrespond(saisi, bilan.nom)) return reply.code(400).send({ error: 'le nom ne correspond pas à celui de l’espace' });
+      // 🔴 Avant tout geste chez un tiers : la base refuserait la purge à la fin, l'agence déjà coupée de Meta et de Vercel.
+      if (bilan.marchands.length > 0) {
+        return reply.code(409).send({
+          error: `cette agence a encore ${bilan.marchands.length} espace(s) marchand(s) : supprimez-les d’abord`, code: 'agence_a_des_marchands', marchands: bilan.marchands,
+        });
+      }
       const r = await supprimerEspace(deps.gestes, bilan, await deps.contexte(tenantId), par);
       journaliser('warn', 'ops_suppression_espace', {
         tenantId, nom: bilan.nom, supprime: r.supprime, etapes: r.etapes, comptes: r.comptes, par, at: new Date().toISOString(),

@@ -29,9 +29,10 @@ const BILAN: BilanSuppression = {
   salesforce: false,
   cleVercel: false,
   adresses: { effacees: ['essai@exemple.test'], gardees: [] },
+  marchands: [],
 };
 
-function monter(o: { verrous?: ReturnType<typeof verrousEnMemoire> } = {}) {
+function monter(o: { verrous?: ReturnType<typeof verrousEnMemoire>; bilan?: BilanSuppression } = {}) {
   const gestes: string[] = [];
   const purges: Array<{ par: string }> = [];
   const note = (g: string) => async () => { gestes.push(g); };
@@ -53,7 +54,7 @@ function monter(o: { verrous?: ReturnType<typeof verrousEnMemoire> } = {}) {
   };
   let lectures = 0;
   const deps: OpsSuppressionDeps = {
-    bilan: async (t) => { lectures += 1; return t === T1 ? BILAN : null; },
+    bilan: async (t) => { lectures += 1; return t === T1 ? (o.bilan ?? BILAN) : null; },
     contexte: async () => ({ meta: { jeton: 'global', wabaId: null }, hubspot: false, configures: { vercel: true, salesforce: true, hubspot: true, objets: false } }),
     gestes: d,
     verrous: o.verrous ?? verrousEnMemoire(),
@@ -123,6 +124,18 @@ describe('la suppression d’un espace depuis /ops', () => {
     expect(gestes.at(-1)).toBe('purge');
     expect(purges).toEqual([{ par: ADRESSE_OPS }]);
     expect(lignes).toContainEqual(expect.objectContaining({ msg: 'ops_suppression_espace', tenantId: T1, par: ADRESSE_OPS, supprime: true }));
+    await server.close();
+  });
+
+  it('🔴 l’espace d’une agence qui a encore des marchands : 409 avec leur liste, AVANT tout geste chez un tiers', async () => {
+    const marchands = [{ tenantId: INCONNU, nom: 'Boutique' }];
+    const { server, gestes, purges } = monter({ bilan: { ...BILAN, marchands } });
+    const lu = await server.inject({ method: 'GET', url: `/ops/espaces/${T1}/suppression`, headers: ops });
+    expect(lu.json<{ bilan: BilanSuppression }>().bilan.marchands).toEqual(marchands);
+    const res = await server.inject({ method: 'DELETE', url: `/ops/espaces/${T1}`, headers: ops, payload: { nom: 'Essai Dupont' } });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ code: 'agence_a_des_marchands', marchands });
+    expect([gestes, purges]).toEqual([[], []]);
     await server.close();
   });
 

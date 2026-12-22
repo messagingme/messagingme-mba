@@ -132,6 +132,10 @@ export class PgSuppressionEspaceStore {
         order by lower(i.email)`,
       [tenantId],
     )).rows;
+    const marchands = (await this.pool.query<{ id: string; name: string }>(
+      `select t.id, t.name from tenants t join agences g on g.id = t.agence_id where g.tenant_id = $1 order by lower(t.name), t.id`,
+      [tenantId],
+    )).rows.map((r) => ({ tenantId: r.id, nom: r.name }));
     const gardee = (p: { email: string; ailleurs: boolean }): boolean => p.ailleurs || estAdresseOps(this.opsEmails, p.email);
 
     return {
@@ -156,6 +160,7 @@ export class PgSuppressionEspaceStore {
         effacees: personnes.filter((p) => !gardee(p)).map((p) => p.email),
         gardees: personnes.filter(gardee).map((p) => p.email),
       },
+      marchands,
     };
   }
 

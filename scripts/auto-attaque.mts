@@ -264,6 +264,8 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   ops360dialog: inconnu('ops360dialog'),
   // La suppression d'un espace (RC8) : même session, module à part. Aucun espace n'existe, aucun geste ne part.
   opsSuppression: inconnu('opsSuppression'),
+  // Les agences (0367) : même session, module à part. Aucune agence n'existe, rien n'est écrit.
+  opsAgences: inconnu('opsAgences'),
   // La duplication d'un scénario entre espaces : même session, module à part. Aucun espace n'existe, rien n'est écrit.
   opsDuplication: inconnu('opsDuplication'),
   // Code dans l'adresse : aucun code ne se résout.

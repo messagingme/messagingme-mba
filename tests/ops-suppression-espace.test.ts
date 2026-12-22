@@ -22,6 +22,7 @@ function bilan(over: Partial<BilanSuppression> = {}, meta: Partial<BilanSuppress
     salesforce: true,
     cleVercel: true,
     adresses: { effacees: ['a@exemple.test'], gardees: [] },
+    marchands: [],
     ...over,
   };
 }

@@ -88,6 +88,8 @@ export interface BilanSuppression {
   cleVercel: boolean;
   /** Les adresses de l'espace : effacées (aucun autre espace), ou gardées (un autre espace, ou l'exploitation). */
   adresses: { effacees: string[]; gardees: string[] };
+  /** Les espaces marchands de l'agence dont cet espace est le sien (0367) : tant qu'il en reste, il ne se supprime pas. */
+  marchands: Array<{ tenantId: string; nom: string }>;
 }
 
 /** Ce qui ne vient pas de notre base : le jeton que Meta recevrait, HubSpot, et ce que cette instance sait faire. */
