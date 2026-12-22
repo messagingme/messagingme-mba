@@ -7,6 +7,7 @@ import { dayLabel, hourMin } from '@/lib/day';
 import { MbaNotice } from './MbaNotice';
 import { conversationsMba, listerEssaisMba, testMbaAgent, type ConversationMba, type EssaiMba } from '@/lib/api-mba';
 import { Bouton } from '@/components/Bouton';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Bac à sable : parler à l'agent comme un client, sans destinataire réel et sans l'allumer. Meta ne facture pas
@@ -167,7 +168,7 @@ function EssaisPrecedents({ conversations }: { conversations: ConversationMba[] 
   const { locale } = useLocale();
   if (conversations.length === 0) return null;
   return (
-    <section className={cardCls} data-testid="mba-test-historique">
+    <section className={cardCls} data-testid={TESTID_CSM.mbaEssais}>
       <h3 className="text-sm font-semibold text-ink-900">{t('Vos essais précédents', 'Your previous tries')}</h3>
       <p className="mt-1 text-xs leading-relaxed text-ink-500">
         {t(
@@ -177,14 +178,17 @@ function EssaisPrecedents({ conversations }: { conversations: ConversationMba[] 
       </p>
       <div className="mt-4 space-y-3">
         {conversations.map((c) => (
-          <div key={c.cle} className="space-y-2 rounded-carte bg-ink-50 p-3" data-testid="mba-test-conversation">
-            <p className="text-xs text-ink-500">{`${dayLabel(c.tours[0]!.createdAt, locale)} ${hourMin(c.tours[0]!.createdAt, locale)}`}</p>
-            {c.tours.map((e) => (
-              <div key={e.id} className="space-y-2">
-                <Bulle tour={{ role: 'client', texte: e.message }} />
-                <Bulle tour={tourAgent(t, e.reponse, noteDe(t, e.raisonPassage, e.raisonSansReponse))} noteTestid="mba-test-historique-note" />
-              </div>
-            ))}
+          // L'enveloppe porte la conversation que le CSM vient de jouer ; le bloc garde le nom que toutes partagent.
+          <div key={c.cle} data-testid={TESTID_CSM.mbaEssai(c.cle)}>
+            <div className="space-y-2 rounded-carte bg-ink-50 p-3" data-testid="mba-test-conversation">
+              <p className="text-xs text-ink-500">{`${dayLabel(c.tours[0]!.createdAt, locale)} ${hourMin(c.tours[0]!.createdAt, locale)}`}</p>
+              {c.tours.map((e) => (
+                <div key={e.id} className="space-y-2">
+                  <Bulle tour={{ role: 'client', texte: e.message }} />
+                  <Bulle tour={tourAgent(t, e.reponse, noteDe(t, e.raisonPassage, e.raisonSansReponse))} noteTestid="mba-test-historique-note" />
+                </div>
+              ))}
+            </div>
           </div>
         ))}
       </div>

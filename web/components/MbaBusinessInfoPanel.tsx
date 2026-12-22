@@ -7,6 +7,8 @@ import { MbaNotice } from './MbaNotice';
 import { getMbaBusinessInfo, patchMbaBusinessInfo, type MbaBusinessInfo, type MbaBusinessInfoPatch } from '@/lib/api-mba';
 import { Bouton } from '@/components/Bouton';
 import { Squelette } from '@/components/Squelette';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Informations générales sur l'entreprise : ce que l'agent répond quand on lui demande les horaires, la
@@ -110,7 +112,7 @@ export function MbaBusinessInfoPanel({ tenantId, phoneNumberId }: { tenantId: st
           className={`${inputCls} mt-1.5`}
           rows={lignes}
           maxLength={limite}
-          data-testid={`mba-bi-${cle}`}
+          data-testid={TESTID_CSM.mbaInfo(cle)}
           value={form[cle]}
           onChange={(e) => setForm({ ...form, [cle]: e.target.value })}
         />
@@ -118,7 +120,7 @@ export function MbaBusinessInfoPanel({ tenantId, phoneNumberId }: { tenantId: st
         <input
           className={`${inputCls} mt-1.5`}
           maxLength={limite}
-          data-testid={`mba-bi-${cle}`}
+          data-testid={TESTID_CSM.mbaInfo(cle)}
           value={form[cle]}
           onChange={(e) => setForm({ ...form, [cle]: e.target.value })}
         />
@@ -129,11 +131,11 @@ export function MbaBusinessInfoPanel({ tenantId, phoneNumberId }: { tenantId: st
   if (chargement) return <Squelette forme="carte" />;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" {...(patch !== null ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       {err !== '' && <MbaNotice kind="error" testid="mba-bi-error">{err}</MbaNotice>}
       {ok && <MbaNotice kind="success" testid="mba-bi-saved">{t('Informations enregistrées.', 'Information saved.')}</MbaNotice>}
 
-      <section className={`${cardCls} space-y-4`}>
+      <section className={`${cardCls} space-y-4`} data-testid={TESTID_CSM.mbaActivite}>
         {champ('description', t('Votre activité', 'Your business'), t('En une phrase ou deux, ce que vous faites.', 'In a sentence or two, what you do.'), 3, LIMITE_CHAMP)}
         {champ('purchaseInfo', t('Comment acheter', 'How to buy'), t('Où et comment vos clients achètent.', 'Where and how your customers buy.'), 2, LIMITE_CHAMP)}
         {champ('deliveryAndShipping', t('Livraison', 'Delivery and shipping'), t('Délais, zones, conditions.', 'Times, areas, conditions.'), 2, LIMITE_CHAMP)}
@@ -141,7 +143,7 @@ export function MbaBusinessInfoPanel({ tenantId, phoneNumberId }: { tenantId: st
         {champ('paymentMethod', t('Moyens de paiement', 'Payment methods'), t('Ce que vous acceptez.', 'What you accept.'), 1, LIMITE_CHAMP)}
       </section>
 
-      <section className={`${cardCls} space-y-4`}>
+      <section className={`${cardCls} space-y-4`} data-testid={TESTID_CSM.mbaContact}>
         <h3 className="text-sm font-semibold text-ink-900">{t('Contact', 'Contact')}</h3>
         {champ('email', t('Email', 'Email'), t('L’adresse que l’agent peut donner.', 'The address the agent may give out.'), 1, LIMITE_CONTACT)}
         {champ('hours_of_operation', t('Horaires', 'Opening hours'), t('Tels que vos clients les liraient.', 'As your customers would read them.'), 2, LIMITE_CONTACT)}

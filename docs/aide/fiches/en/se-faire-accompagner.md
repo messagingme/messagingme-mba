@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: 9eb216
+traduit_de: 6120a4
 ---
 # Get guided in the console
 
@@ -31,6 +31,9 @@ chosen solution.
   message, prepares an ad draft or pauses an ad, then highlights what it changed. Anything that replaces or empties
   content (a form, an email, an RCS message, a field of an ad) waits for your consent, which names the item; publishing
   an ad remains your click.
+- The Meta agent: it fills in its business information, FAQ, instructions, interactive messages and tools, sets its
+  handover to your team and its spending cap, tests it, then highlights what it changed. Anything that replaces content,
+  the cap and reading an address wait for your consent; its tools only go to Meta when you click.
 - Its addresses are clickable: those of the console open the screen next to the panel. A document from your computer (a
   PDF, an image) goes into the media library with the "Add a document to the media library" button, under the
   conversation, and the assistant receives its address.

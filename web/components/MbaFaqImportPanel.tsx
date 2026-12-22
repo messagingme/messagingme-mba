@@ -9,6 +9,7 @@ import { resumeImport } from '@/lib/mba-faq';
 import { importMbaFaq, previewMbaFaqImport, type MbaFaqPreview, type MbaFaqSource } from '@/lib/api-mba';
 import { Bouton } from '@/components/Bouton';
 import { lireTexteCsv } from '@/lib/lire-csv';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
 
 /**
  * Chargement en lot d'un jeu de questions/réponses, en deux temps : on analyse, on montre, puis seulement on
@@ -124,7 +125,8 @@ export function MbaFaqImportPanel({ tenantId, phoneNumberId, onImported }: {
   );
 
   return (
-    <section className={`${cardCls} space-y-4`} data-testid="mba-faq-import">
+    <section className={`${cardCls} space-y-4`} data-testid="mba-faq-import"
+      {...((csv.trim() !== '' || url.trim() !== '') && resultat === null ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       <div>
         <h3 className="text-sm font-semibold text-ink-900">{t('Charger des questions en lot', 'Bulk load questions')}</h3>
         <p className="mt-1 text-xs leading-relaxed text-ink-500">

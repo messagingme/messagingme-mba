@@ -349,6 +349,43 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     });
   }
 
+  for (const [nom, args, dit, ligne] of [
+    ['update_meta_agent_business_info', '{"return_policy":"30 jours"}', 'un champ vide l’efface', 'Je complète les informations du Meta Business Agent'],
+    ['update_meta_agent_faq', '{"faq_id":"71","answer":"Oui"}', 'remplace cette question de la FAQ du Meta Business Agent, ou sa réponse', 'Je corrige une question de la FAQ'],
+    ['update_meta_agent_skill', '{"skill_id":"71","skill":"Saluer"}', 'remplace cette consigne du Meta Business Agent', 'Je corrige une consigne'],
+    ['update_meta_agent_interactive_message', '{"message_id":"71","content":"x"}', 'remplace le contenu de ce message interactif', 'Je règle un message interactif'],
+    ['update_meta_agent_tool', '{"tool_id":"71","tag":"vip"}', 'un agent IA qui partage l’outil change aussi', 'Je règle un outil du Meta Business Agent'],
+    ['update_meta_agent_settings', '{"never_say_phrases":["prix"]}', 'remplace les phrases que le Meta Business Agent ne doit jamais dire', 'Je règle le Meta Business Agent'],
+    ['set_meta_agent_budget', '{"remove_cap":true}', 'remplace d’un coup tous les plafonds de votre Business Manager chez Meta', 'Je règle le plafond du Meta Business Agent'],
+  ] as const) {
+    test(`🔴 parité, lot 9 : l’accord de ${nom} dit ce qui est remplacé chez Meta, jamais des fiches de contacts`, async ({ page }) => {
+      await monter(page, {
+        depart: seance([client('c1', 'Changez-le')], { accord: { appel_id: 'a1', outil: nom, arguments: args, destination: null, raison: 'ecrasement' } }),
+      });
+      await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+      await page.goto('/accueil');
+      const accord = page.getByTestId('csm-accord');
+      await expect(accord).toContainText(dit);
+      await expect(accord).toContainText(ligne);
+      await expect(accord).not.toContainText('fiches de contacts');
+      await expect(page.getByTestId('csm-accord-destination')).toHaveCount(0);
+      await expect(page.getByTestId('csm-accorder')).toBeVisible();
+    });
+  }
+
+  test('🔴 parité, lot 9 : l’import d’une FAQ dit en UNE phrase qu’il remplace et que notre serveur lira l’adresse, qui s’affiche', async ({ page }) => {
+    await monter(page, {
+      depart: seance([client('c1', 'Importez ma FAQ')], { accord: {
+        appel_id: 'a1', outil: 'import_meta_agent_faq', arguments: '{"url":"https://exemple.fr/faq.csv"}', destination: 'https://exemple.fr/faq.csv', raison: 'ecrasement',
+      } }),
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    const accord = page.getByTestId('csm-accord');
+    await expect(accord).toContainText('les réponses changées remplacent celles qui y sont. Quand une adresse est donnée, notre serveur la lira');
+    await expect(page.getByTestId('csm-accord-destination')).toHaveText('https://exemple.fr/faq.csv');
+  });
+
   test('relecture du lot 8 : sans nom lisible, ou depuis une API d’avant, l’accord s’affiche sans nom', async ({ page }) => {
     const accord = { appel_id: 'a1', outil: 'update_rcs_message', arguments: '{"id":"x"}', destination: null, raison: 'ecrasement' };
     const vu = await monter(page, { depart: seance([client('c1', 'Changez-le')], { accord }), apresAccord: seance([client('c1', 'Changez-le')], { accord: { ...accord, appel_id: 'a2', objet: null } }) });

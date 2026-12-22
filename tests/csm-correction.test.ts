@@ -153,6 +153,10 @@ describe('🔴 la politique du suivi (décisions 1 et 3)', () => {
       expect(refuse(nom), nom).toContain('tiers');
     }
     for (const nom of ['preview_site', 'import_site', 'test_connector_system', 'test_connector_call']) expect(refuse(nom), nom).toContain(DEBUT_REFUS_DU_SUIVI);
+    expect(refuse('preview_meta_agent_faq_import', { url: 'https://exemple.fr/faq' })).toContain('sort vers une adresse');
+    // 🔴 Lot 9 : un scénario qui envoie déjà un fichier d'ailleurs se corrige encore, sa recette repart entière.
+    const avecFichier = { nom: 'Accueil', brouillon: true, entree: { message: { texte: 'x', fichier: { url: 'https://exemple.fr/a.pdf' } } } };
+    expect(refuse('update_scenario', { ...avecFichier, scenario: S1, empreinte: 'e' })).toBe('accepté');
     for (const nom of ['update_agent', 'create_tag', 'contact_support', 'set_default_responder', 'create_template']) {
       expect(refuse(nom), nom).toContain('hors de ce que le suivi écrit');
     }

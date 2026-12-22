@@ -132,6 +132,33 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   update_ad_draft: ['Je règle le brouillon de publicité', 'Adjusting the ad draft'],
   pause_ad: ['Je mets la publicité en pause chez Meta', 'Pausing the ad at Meta'],
   set_ad_archived: ['Je range la publicité, ou je la remets dans la liste', 'Filing the ad, or putting it back in the list'],
+  // L'agent de Meta (parité des deux CSM, lot 9) : ce qu'il sait, ce qu'il fait, ses réglages, puis ce que vous seul supprimez.
+  update_meta_agent_business_info: ['Je complète les informations du Meta Business Agent', 'Completing the Meta Business Agent’s information'],
+  add_meta_agent_faq: ['J’ajoute une question à la FAQ du Meta Business Agent', 'Adding a question to the Meta Business Agent’s FAQ'],
+  update_meta_agent_faq: ['Je corrige une question de la FAQ du Meta Business Agent', 'Correcting a question of the Meta Business Agent’s FAQ'],
+  preview_meta_agent_faq_import: ['Je regarde ce que cette FAQ ajouterait ou changerait', 'Checking what this FAQ would add or change'],
+  import_meta_agent_faq: ['J’importe la FAQ du Meta Business Agent', 'Importing the Meta Business Agent’s FAQ'],
+  add_meta_agent_website: ['J’ajoute un site à la connaissance du Meta Business Agent', 'Adding a website to the Meta Business Agent’s knowledge'],
+  add_meta_agent_file: ['J’ajoute un document à la connaissance du Meta Business Agent', 'Adding a document to the Meta Business Agent’s knowledge'],
+  add_meta_agent_skill: ['Je donne une consigne au Meta Business Agent', 'Giving the Meta Business Agent an instruction'],
+  update_meta_agent_skill: ['Je corrige une consigne du Meta Business Agent', 'Correcting an instruction of the Meta Business Agent'],
+  create_meta_agent_interactive_message: ['Je prépare un message interactif du Meta Business Agent', 'Preparing an interactive message of the Meta Business Agent'],
+  update_meta_agent_interactive_message: ['Je règle un message interactif du Meta Business Agent', 'Adjusting an interactive message of the Meta Business Agent'],
+  add_meta_agent_tool: ['Je prépare un outil pour le Meta Business Agent, à envoyer chez Meta', 'Preparing a tool for the Meta Business Agent, to be sent to Meta'],
+  add_meta_agent_mcp_tool: ['Je donne un outil MCP au Meta Business Agent, à envoyer chez Meta', 'Giving the Meta Business Agent an MCP tool, to be sent to Meta'],
+  update_meta_agent_tool: ['Je règle un outil du Meta Business Agent', 'Adjusting a tool of the Meta Business Agent'],
+  reactivate_meta_agent_tool: ['Je réactive un outil du Meta Business Agent', 'Reactivating a tool of the Meta Business Agent'],
+  publish_meta_agent_tools: ['Je prépare l’envoi des outils chez Meta, à valider d’un clic', 'Preparing the sending of the tools to Meta, for you to confirm with a click'],
+  update_meta_agent_settings: ['Je règle le Meta Business Agent', 'Adjusting the Meta Business Agent'],
+  set_meta_agent_hand_off_mode: ['Je règle quand le Meta Business Agent passe la main à l’équipe', 'Setting when the Meta Business Agent hands over to the team'],
+  set_meta_agent_budget: ['Je règle le plafond du Meta Business Agent', 'Setting the Meta Business Agent’s cap'],
+  test_meta_agent: ['J’essaie le Meta Business Agent, sans rien envoyer à personne', 'Testing the Meta Business Agent, without sending anything to anyone'],
+  delete_meta_agent_faq: ['Je vous montre le bouton qui supprime la question', 'Showing you the button that deletes the question'],
+  delete_meta_agent_skill: ['Je vous montre le bouton qui supprime la consigne', 'Showing you the button that deletes the instruction'],
+  delete_meta_agent_interactive_message: ['Je vous montre le bouton qui supprime le message interactif', 'Showing you the button that deletes the interactive message'],
+  delete_meta_agent_website: ['Je vous montre le bouton qui retire le site', 'Showing you the button that removes the website'],
+  delete_meta_agent_file: ['Je vous montre le bouton qui supprime le document', 'Showing you the button that deletes the document'],
+  delete_meta_agent_tool: ['Je vous montre le bouton qui supprime l’outil', 'Showing you the button that deletes the tool'],
 };
 
 /**
@@ -160,6 +187,41 @@ const ECRASEMENTS: Readonly<Record<string, readonly [string, string]>> = {
   update_scenario_report: [
     'Cette modification remplace toutes les mesures de ce tableau, sans retour arrière. Elle attend votre accord :',
     'This change replaces all the measures of this report, with no way back. It waits for your consent:',
+  ],
+  // L'agent de Meta (lot 9) : Meta n'en garde aucune version, et un agent allumé répond aussitôt avec le neuf.
+  update_meta_agent_business_info: [
+    'Cette modification remplace, dans les informations du Meta Business Agent, chaque champ donné ; un champ vide l’efface. S’il est allumé, il répond aussitôt avec les nouvelles. Elle attend votre accord :',
+    'This change replaces each field provided in the Meta Business Agent’s information; an empty field clears it. If the agent is on, it answers with the new information at once. It waits for your consent:',
+  ],
+  update_meta_agent_faq: [
+    'Cette modification remplace cette question de la FAQ du Meta Business Agent, ou sa réponse, chez Meta. S’il est allumé, il répond aussitôt avec la nouvelle. Elle attend votre accord :',
+    'This change replaces this question of the Meta Business Agent’s FAQ, or its answer, at Meta. If the agent is on, it answers with the new one at once. It waits for your consent:',
+  ],
+  // L'import remplace ET, avec une adresse, la fait lire par notre serveur : une seule phrase dit les deux.
+  import_meta_agent_faq: [
+    'Cet import ajoute les questions nouvelles à la FAQ du Meta Business Agent, et les réponses changées remplacent celles qui y sont. Quand une adresse est donnée, notre serveur la lira. Il attend votre accord :',
+    'This import adds the new questions to the Meta Business Agent’s FAQ, and the changed answers replace the ones there. When an address is given, our server will read it. It waits for your consent:',
+  ],
+  update_meta_agent_skill: [
+    'Cette modification remplace cette consigne du Meta Business Agent, chez Meta, qui la relit avant qu’il la suive. Elle attend votre accord :',
+    'This change replaces this instruction of the Meta Business Agent, at Meta, which reviews it before the agent follows it. It waits for your consent:',
+  ],
+  update_meta_agent_interactive_message: [
+    'Cette modification remplace le contenu de ce message interactif du Meta Business Agent, ou le moment où il l’envoie. S’il est allumé, il s’en sert aussitôt. Elle attend votre accord :',
+    'This change replaces the content of this interactive message of the Meta Business Agent, or when it sends it. If the agent is on, it uses it at once. It waits for your consent:',
+  ],
+  update_meta_agent_tool: [
+    'Cette modification remplace ce que cet outil du Meta Business Agent fait, ou les mots qui lui disent quand s’en servir ; un agent IA qui partage l’outil change aussi. Elle attend votre accord :',
+    'This change replaces what this tool of the Meta Business Agent does, or the words that tell it when to use it; an AI agent that shares the tool changes too. It waits for your consent:',
+  ],
+  update_meta_agent_settings: [
+    'Cette modification remplace les phrases que le Meta Business Agent ne doit jamais dire, ou le message par lequel il passe la main. S’il est allumé, elle vaut aussitôt. Elle attend votre accord :',
+    'This change replaces the phrases the Meta Business Agent must never say, or the message it hands over with. If the agent is on, it applies at once. It waits for your consent:',
+  ],
+  // 🔴 Meta remplace d'un coup tous les plafonds du Business Manager, partagés avec d'autres espaces (`set_meta_agent_budget`).
+  set_meta_agent_budget: [
+    'Ce réglage remplace d’un coup tous les plafonds de votre Business Manager chez Meta, partagés avec vos autres numéros et espaces ; retirer le plafond laisse la dépense de l’agent sans borne. Il attend votre accord :',
+    'This setting replaces at once all the caps of your Business Manager at Meta, shared with your other numbers and workspaces; removing the cap leaves the agent’s spending without a limit. It waits for your consent:',
   ],
 };
 /** L'écrasement des valeurs de fiches de contacts (relecture du lot 7), et de toute écriture sans phrase à elle. */

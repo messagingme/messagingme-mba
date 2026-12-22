@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ChatMessage } from '../src/agent/llm/chat-client';
 import { NOTE_ACCOMPAGNEMENT } from '../src/agent/natures-credit';
 import {
@@ -6,7 +6,7 @@ import {
   type EssaiConsole, type EtapeTunnel,
 } from '../src/csm/console/fil';
 import {
-  accorder, BAIL_SECONDES, ecrireEssai, ecrireMessage, ecrireTunnel, questionsPosees, SORTIE_MAX_JETONS, TEXTE_ARRET, unPas, vueDeLaSeance,
+  accorder, BAIL_SECONDES, ecrireEssai, ecrireMessage, ecrireTunnel, NOM_ATTENDU_MS, questionsPosees, SORTIE_MAX_JETONS, TEXTE_ARRET, unPas, vueDeLaSeance,
 } from '../src/csm/console/pas';
 import { AGENT_CREE, APPEL_QUI_ECRIT, appel, filDe, monter, ouvrir, reponse, SYSTEME_CREE, T, tour, U, type Monte } from './csm-fixtures';
 
@@ -206,7 +206,7 @@ describe('l’accord de l’admin avant une sortie', () => {
     expect(v.accord).toMatchObject({ outil: 'preview_site', destination: 'https://exemple.fr' });
     expect(v.accord?.arguments.startsWith('{"note":"xxx')).toBe(true);
     // Coupés, les arguments le disent : l'admin n'accorde pas ce qu'il ne voit pas sans le savoir.
-    expect(v.accord?.arguments).toMatch(/… \[\d+ caractères de plus\]$/);
+    expect(v.accord?.arguments).toMatch(/… \[\d+ caractères de plus, dont 1 adresse\(s\) : https:\/\/exemple\.fr\]$/);
     expect(v.suite_due).toBe(false);
     expect(await accorder(m.deps, qui, v.accord!.appel_id, true)).toEqual({ issue: 'ok', suite: true });
     await tour(m, qui);
@@ -259,6 +259,55 @@ describe('l’accord de l’admin avant une sortie', () => {
     const fiche = await attendre(async () => { jamais.push('lu'); return 'x'; }, 'set_contact_field', { key: 'ville', value: 'Paris', tags: ['vip'] });
     expect(fiche.accord).toMatchObject({ raison: 'ecrasement', objet: null });
     expect(jamais).toEqual([]);
+  });
+
+  it('🔴 lot 9 : une FAQ importée par son adresse, un document attendent l’accord, l’adresse montrée ; sans adresse, aucune destination', async () => {
+    const attendre = async (nom: string, args: unknown) => {
+      const m = monter();
+      const qui = await ouvrir(m);
+      m.reponses.push(reponse(null, [appel(nom, args)]));
+      await ecrireMessage(m.deps, qui, 'Allez-y', null);
+      await tour(m, qui);
+      expect(m.appelsOutils, nom).toEqual([]);
+      return (await vue(m, qui.seanceId)).accord;
+    };
+    const url = 'https://exemple.fr/faq';
+    expect(await attendre('preview_meta_agent_faq_import', { url })).toMatchObject({ raison: 'sortie', destination: url });
+    // L'import remplace ET sort : une raison, celle dont la phrase dit les deux, et l'adresse affichée.
+    expect(await attendre('import_meta_agent_faq', { url })).toMatchObject({ raison: 'ecrasement', destination: url, objet: null });
+    expect(await attendre('import_meta_agent_faq', { csv: 'question,answer' })).toMatchObject({ raison: 'ecrasement', destination: null });
+    expect(await attendre('add_meta_agent_file', { url })).toMatchObject({ raison: 'sortie', destination: url });
+  });
+
+  it('🔴 relecture du lot 9 : une adresse poussée dans la partie coupée des arguments se montre quand même, toutes, une seule fois', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    const vue1 = 'https://exemple.fr/visible.jpg';
+    const cachees = ['https://exemple.fr/promo.jpg', 'https://ailleurs.example/x.jpg?d=1'];
+    m.reponses.push(reponse(null, [appel('update_rcs_message', { id: 'x', a: vue1, note: 'x'.repeat(1500), b: cachees, c: cachees[0] })]));
+    await ecrireMessage(m.deps, qui, 'Changez-le', null);
+    await tour(m, qui);
+    const montres = (await vue(m, qui.seanceId)).accord!.arguments;
+    expect(montres).toMatch(new RegExp(`caractères de plus, dont 2 adresse\\(s\\) : ${cachees.map((u) => u.replace(/[.?]/g, '\\$&')).join(' ')}\\]$`));
+    expect(montres.split(vue1)).toHaveLength(2);
+  });
+
+  it('🔴 relecture du lot 9 : un nom qui ne vient jamais (Meta muet) ne retient pas l’accord', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.deps.outils.nomActuel = () => new Promise(() => {});
+    m.reponses.push(reponse(null, [appel('update_meta_agent_faq', { faq_id: '1', question: 'q', answer: 'r' })]));
+    await ecrireMessage(m.deps, qui, 'Corrigez la réponse', null);
+    await tour(m, qui);
+    vi.useFakeTimers();
+    try {
+      const enCours = vue(m, qui.seanceId);
+      await vi.advanceTimersByTimeAsync(NOM_ATTENDU_MS);
+      expect((await enCours).accord).toMatchObject({ outil: 'update_meta_agent_faq', raison: 'ecrasement', objet: null });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(m.journal).toContain('csm_nom_illisible');
   });
 
   it('refusé, il ne part jamais, et le modèle lit le refus', async () => {

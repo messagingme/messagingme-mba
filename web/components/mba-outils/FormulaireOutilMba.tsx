@@ -11,6 +11,7 @@ import { CibleBloc, CibleChamp, CibleConnecteur, CibleScenario, CibleTag } from 
 import { inputCls } from '@/lib/ui';
 import { useT } from '@/lib/i18n';
 import { Bouton } from '@/components/Bouton';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
 
 /** La cible de départ : celle de l'outil modifié, ou une cible vide du type choisi. */
 function cibleInitiale(type: TypeOutilMba, outil: OutilMbaVue | null): CibleSaisie | null {
@@ -79,6 +80,8 @@ export function FormulaireOutilMba({ tenantId, type, outil, occupe, onOccupe, on
   const [nePasUtiliser, setNePasUtiliser] = useState(outil?.nePasUtiliser ?? t(textes.pasQuand[0], textes.pasQuand[1]));
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const saisie = JSON.stringify([cible, title, name, description, nePasUtiliser]);
+  const [saisieDeDepart] = useState(saisie);
 
   const changerTitre = (v: string): void => {
     setTitle(v);
@@ -128,7 +131,8 @@ export function FormulaireOutilMba({ tenantId, type, outil, occupe, onOccupe, on
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-carte border border-ink-200 bg-white p-4" data-testid="mba-form">
+    <section className="flex flex-col gap-3 rounded-carte border border-ink-200 bg-white p-4" data-testid="mba-form"
+      {...(saisie !== saisieDeDepart ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       <p className="text-sm font-semibold text-ink-900">{t(textes.titre[0], textes.titre[1])}</p>
       {erreur !== null && <p className="text-xs text-danger" data-testid="mba-form-erreur">{erreur}</p>}
 

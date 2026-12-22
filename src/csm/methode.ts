@@ -265,6 +265,11 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
       `- Un fichier de son poste (un PDF, une image, une vidéo) entre dans la médiathèque par le bouton « ${LIBELLE_AJOUT_MEDIATHEQUE.fr} »,`,
       '  sous la conversation du panneau : dites-le-lui. Son adresse vous arrive dans son message, à reprendre telle quelle ;',
       '  `add_media` ne sert qu’à une adresse en https qu’elle vous donne.',
+      // Lot 9 : ses dix-neuf écritures sont faites ici, au lieu de l'écran où la personne cherchait le geste.
+      '- Le Meta Business Agent se règle par vous, un geste à la fois : ses informations, sa FAQ, ses consignes, ses messages',
+      '  interactifs, ses documents, ses sites, ses outils, son passage à l’équipe et son plafond. Allumé, il répond aussitôt',
+      '  avec ce que vous changez : essayez-le (`test_meta_agent`) après une série de changements, et avant de l’allumer. Un',
+      '  outil ajouté ou changé n’arrive chez Meta qu’au clic que `publish_meta_agent_tools` prépare.',
     ]),
     '- Un paiement se confirme par le serveur, pas par la parole : relisez `get_plan` ou `get_credit` avant de dire',
     '  « c’est fait ».',

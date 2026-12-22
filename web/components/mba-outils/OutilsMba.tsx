@@ -17,6 +17,7 @@ import { useT } from '@/lib/i18n';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 import { useConfirmation } from '@/components/Confirmation';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 type Mode = { vue: 'liste' } | { vue: 'choix' } | { vue: 'mcp' } | { vue: 'form'; type: TypeOutilMba; outil: OutilMbaVue | null };
 type Traduire = (fr: string, en?: string) => string;
@@ -241,7 +242,7 @@ export function OutilsMba({ tenantId, isAdmin }: { tenantId: string; isAdmin: bo
   const sansLigne = etatsCharges && lectureRatee === null ? chezMetaSansLigne(outils, gestes) : [];
 
   return (
-    <section data-testid="mba-outils" className="space-y-4">
+    <section data-testid={TESTID_CSM.mbaOutils} className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-ink-900">{t('Outils de l’agent de Meta', 'Meta’s agent tools')}</h2>
@@ -374,7 +375,7 @@ function LigneOutil({ o, t, isAdmin, etat, occupe, envoiEnCours, onEnvoyer, onRe
   const badge = o.type === 'inconnu' ? ['Inconnu', 'Unknown'] as const
     : o.type === 'mcp' ? ['MCP', 'MCP'] as const : TEXTES_PAR_TYPE[o.type].badge;
   return (
-    <li data-testid={`mba-outil-${o.name}`}
+    <li data-testid={TESTID_CSM.mbaOutilLigne(o.name)}
       className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_11rem_8.5rem] sm:items-center">
       <div className="min-w-0">
         <p className="truncate text-sm font-medium text-ink-900">{o.title}</p>
@@ -484,7 +485,7 @@ function LigneOutil({ o, t, isAdmin, etat, occupe, envoiEnCours, onEnvoyer, onRe
           {/* Désactivé pendant un envoi, une suppression ou un enregistrement, comme « Enregistrer » et « Réactiver »
               (spec § 9.2) : sinon le retrait partait pendant qu'un autre envoi lisait encore l'ancien plan, et restait
               en attente sans le dire. */}
-          <button type="button" data-testid={`mba-outil-supprimer-${o.id}`} disabled={occupe} onClick={onSupprimer}
+          <button type="button" data-testid={TESTID_CSM.mbaSupprimer('outil', o.id)} disabled={occupe} onClick={onSupprimer}
             className="text-danger hover:underline disabled:opacity-40">{t('Supprimer', 'Delete')}</button>
         </span>
       )}

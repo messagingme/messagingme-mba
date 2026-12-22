@@ -10,6 +10,7 @@ import { MAX_FICHIER, extensionCoherente, tailleFichierOk } from '@/lib/partage/
 import { deleteMbaFile, historiqueMbaIndisponible, listMbaFiles, uploadMbaFile, type MbaFile } from '@/lib/api-mba';
 import { BoutonConfirme } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Documents que l'agent peut lire : PDF, Word, images, et (sous condition) CSV et Excel.
@@ -110,9 +111,9 @@ export function MbaFilesPanel({ tenantId, phoneNumberId }: { tenantId: string; p
         </label>
       </section>
 
-      <ul className="space-y-2" data-testid="mba-files-list">
+      <ul className="space-y-2" data-testid={TESTID_CSM.mbaDocumentsListe}>
         {fichiers.map((f) => (
-          <li key={f.id} className={`${cardCls} flex items-center justify-between gap-4 p-4`}>
+          <li key={f.id} className={`${cardCls} flex items-center justify-between gap-4 p-4`} data-testid={TESTID_CSM.mbaDocumentLigne(f.id)}>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-ink-900">{f.file_name ?? f.id}</p>
               <p className="mt-1 text-xs text-ink-500">
@@ -121,6 +122,7 @@ export function MbaFilesPanel({ tenantId, phoneNumberId }: { tenantId: string; p
             </div>
             <BoutonConfirme
               className="shrink-0 text-xs font-medium text-danger-700 hover:text-danger-800"
+              testId={TESTID_CSM.mbaSupprimer('file', f.id)}
               question={t(`Supprimer ${f.file_name ?? f.id} ?`, `Delete ${f.file_name ?? f.id}?`)}
               libelleConfirmer={t('Supprimer', 'Delete')}
               onConfirme={() => {

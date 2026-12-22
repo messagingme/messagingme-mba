@@ -29,10 +29,24 @@ const TERMINAUX: ReadonlySet<EtatAppel> = new Set(['fait', 'inconnu', 'refuse', 
  * comme Claude Code demande sa permission. Raison (relecture de la 4.1) : la séance lit du texte de tiers (les messages
  * des contacts) et des données de contacts ; sans humain dans la boucle, une injection pourrait les faire sortir.
  */
-// `add_media` (lot 4 de la parité) : le serveur télécharge le fichier à l'adresse que la conversation lui donne.
-export const OUTILS_QUI_SORTENT: ReadonlySet<string> = new Set([
-  'preview_site', 'import_site', 'test_connector_system', 'test_connector_call', 'add_media',
+// `add_media` (lot 4 de la parité) et `add_meta_agent_file` (lot 9) : le serveur télécharge le fichier à l'adresse que la
+// conversation lui donne. `add_meta_agent_website` (lot 9) : Meta explore le site.
+const OUTILS_QUI_SORTENT: ReadonlySet<string> = new Set([
+  'preview_site', 'import_site', 'test_connector_system', 'test_connector_call', 'add_media', 'add_meta_agent_file',
+  'add_meta_agent_website',
 ]);
+
+/** Les outils qui ne sortent que si l'appel donne une `url` (lot 9) : notre serveur lit la FAQ à cette adresse. */
+const SORTENT_PAR_UNE_URL: ReadonlySet<string> = new Set(['preview_meta_agent_faq_import', 'import_meta_agent_faq']);
+
+/**
+ * 🔴 CET APPEL SORT-IL VERS UNE ADRESSE PRISE DANS LA CONVERSATION ? La même réponse pour l'accord de la console
+ * (`raisonDAccord`) et pour le refus du suivi (`refusDeLaPolitique`, `pas.ts`), jamais l'ensemble nu. Une valeur illisible
+ * compte comme une adresse. `tests/csm-adresses.test.ts` parcourt les schémas du catalogue : un outil qui prend une adresse est
+ * dit sortant ici, ou exempté là-bas avec sa raison.
+ */
+export const sortVersUneAdresse = (outil: string, args: Readonly<Record<string, unknown>>): boolean =>
+  OUTILS_QUI_SORTENT.has(outil) || (SORTENT_PAR_UNE_URL.has(outil) && args.url !== undefined && args.url !== null);
 
 /**
  * 🔴 LES IMPORTS QUI CRÉENT DES FICHES CONSENTANTES ATTENDENT TOUJOURS L'ACCORD DE L'ADMIN (parité des deux CSM, lot 5),
@@ -70,6 +84,8 @@ export const ECRITURES_QUI_COUTENT: ReadonlySet<string> = new Set(['transcribe_m
  * écrit, le numéro masqué, jamais le nom de la personne). Lot 8, audités aussi : les quatorze écritures des scénarios, des
  * formulaires, des modèles d'e-mail, des messages RCS et des publicités ne rendent que ce que l'équipe écrit (un nom, des
  * questions, un sujet et un corps, un brouillon), des comptes ou un identifiant, comme leurs lectures (`LECTURES_SANS_TIERS`).
+ * Lot 9, audités : les dix-neuf écritures de l'agent de Meta rendent ce que l'équipe a écrit, un état, des comptes ou leur
+ * bouton du oui ; `test_meta_agent` rend la réponse que l'agent compose à un message d'essai du CSM, comme `test_agent`.
  */
 export const ECRITURES_QUI_RENDENT_DU_TIERS: ReadonlySet<string> = new Set(['transcribe_message', 'update_contact']);
 
@@ -79,17 +95,30 @@ const UNE_FICHE_SEULE: ReadonlySet<string> = new Set(['key', 'value', 'contact_i
 /**
  * 🔴 LES ÉCRITURES QUI REMPLACENT UN CONTENU, SANS VERSION GARDÉE (parité des deux CSM, lot 8) : le brouillon d'un
  * formulaire (tous ses écrans), un message RCS (son nom et son contenu), le sujet, le corps ou le format d'un modèle
- * d'e-mail, un champ vidé d'un brouillon de publicité, les mesures d'un tableau. Ce que la personne y avait mis est perdu :
- * son accord d'abord (`ecraseDesValeurs` dit quels arguments le perdent). Chacune a sa phrase au panneau (`ECRASEMENTS`,
- * `PanneauCsm.tsx`), et son accord nomme l'objet (`nomActuel`, `executeur.ts`) ; `tests/csm-cibles.test.ts` et
- * `tests/csm-executeur.test.ts` comparent les listes.
+ * d'e-mail, un champ vidé d'un brouillon de publicité, les mesures d'un tableau. Et tout ce que l'agent de Meta sait et fait
+ * (lot 9) : Meta n'en garde aucune version, et un agent allumé répond aussitôt avec le neuf. 🔴 Son plafond de dépense aussi,
+ * toujours : Meta remplace d'un coup tous ceux du Business Manager, que d'autres espaces partagent, et le retirer laisse la
+ * dépense sans borne. Ce que la personne y avait mis est perdu : son accord d'abord (`ecraseDesValeurs` dit quels arguments
+ * le perdent). Chacune a sa phrase au panneau (`ECRASEMENTS`, `PanneauCsm.tsx`), et son accord nomme l'objet quand il a un
+ * nom (`nomActuel`, `executeur.ts`) ; `tests/csm-cibles.test.ts` et `tests/csm-executeur.test.ts` comparent les listes.
  */
 export const ECRITURES_QUI_REMPLACENT_UN_CONTENU: ReadonlySet<string> = new Set([
   'update_whatsapp_form', 'update_rcs_message', 'update_email_template', 'update_ad_draft', 'update_scenario_report',
+  'update_meta_agent_business_info', 'update_meta_agent_faq', 'import_meta_agent_faq', 'update_meta_agent_skill',
+  'update_meta_agent_interactive_message', 'update_meta_agent_tool', 'update_meta_agent_settings', 'set_meta_agent_budget',
 ]);
 
-/** Les arguments d'`update_email_template` qui ne font que renommer le modèle : son contenu reste. */
-const RENOMMAGE_SEUL: ReadonlySet<string> = new Set(['template_id', 'name']);
+/**
+ * Les arguments qui ne remplacent rien, pour les écritures dont une partie seulement perd un contenu : le nom d'un modèle
+ * d'e-mail ou d'un outil, l'activité d'un message interactif, les relances de l'agent. Tout autre argument, même inconnu,
+ * compte comme un contenu remplacé.
+ */
+const NE_REMPLACENT_RIEN: Readonly<Record<string, ReadonlySet<string>>> = {
+  update_email_template: new Set(['template_id', 'name']),
+  update_meta_agent_interactive_message: new Set(['message_id', 'active']),
+  update_meta_agent_tool: new Set(['tool_id', 'name', 'title']),
+  update_meta_agent_settings: new Set(['follow_up']),
+};
 
 /** Une valeur qui VIDE un champ d'un brouillon de publicité : `null`, un texte vide ou une liste vide. */
 const vide = (v: unknown): boolean => v === null || (typeof v === 'string' && v.trim() === '') || (Array.isArray(v) && v.length === 0);
@@ -99,9 +128,9 @@ const vide = (v: unknown): boolean => v === null || (typeof v === 'string' && v.
  * de la console fait cliquer, et la fiche d'aide promet que le CSM « n'efface rien de lui-même » : un champ posé sur une
  * cible qui n'est pas exactement UNE fiche (`contact_ids` d'un seul élément, aucun autre argument que la clé et la
  * valeur), des champs vidés sur une fiche (`clear_fields` non vide), et un contenu remplacé
- * (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`, lot 8), sauf un modèle d'e-mail ou un tableau seulement renommé, et un brouillon de
- * publicité qu'on remplit ou qu'on retouche sans rien vider. Elle échoue FERMÉE : un argument inconnu, une liste illisible
- * comptent comme une cible plus large.
+ * (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`, lots 8 et 9), sauf un tableau seulement renommé, un brouillon de publicité qu'on
+ * remplit ou qu'on retouche sans rien vider, et ce que `NE_REMPLACENT_RIEN` excepte. Elle échoue FERMÉE : un argument
+ * inconnu, une liste illisible comptent comme une cible plus large.
  * ⚠️ Un modèle d'e-mail qu'un scénario envoie ne change qu'au clic de la page du oui : l'accord s'y ajoute (les arguments ne
  * disent pas si un scénario l'envoie), et sa phrase dit ce second clic.
  */
@@ -111,7 +140,7 @@ export function ecraseDesValeurs(outil: string, args: Readonly<Record<string, un
     return !uneFiche || Object.keys(args).some((c) => args[c] !== undefined && !UNE_FICHE_SEULE.has(c));
   }
   if (outil === 'update_contact') return args.clear_fields !== undefined && !(Array.isArray(args.clear_fields) && args.clear_fields.length === 0);
-  if (outil === 'update_email_template') return Object.keys(args).some((c) => args[c] !== undefined && !RENOMMAGE_SEUL.has(c));
+  if (Object.hasOwn(NE_REMPLACENT_RIEN, outil)) return Object.keys(args).some((c) => args[c] !== undefined && !NE_REMPLACENT_RIEN[outil]!.has(c));
   if (outil === 'update_ad_draft') return Object.values(args).some(vide);
   if (outil === 'update_scenario_report') return args.measures !== undefined;
   return ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(outil);
@@ -178,9 +207,11 @@ export const LECTURES_SANS_TIERS: ReadonlySet<string> = new Set([
   // du lot 1, sur leur nom), ils faisaient attendre un accord à l'écriture suivante pour un texte qu'ils ne rendent pas.
   'preview_shopify_customers', 'preview_shopify_order_history', 'preview_woocommerce_order_history',
   'get_shopify_order_history', 'get_woocommerce_order_history', 'list_hubspot_lists',
-  // L'agent de Meta, tel que ses administrateurs le règlent.
+  // L'agent de Meta, tel que ses administrateurs le règlent. Sa FAQ, ses documents (leur nom) et ses sites (leur adresse) aussi
+  // (lot 9) : l'équipe les y a mis elle-même. Ni les outils d'un serveur MCP tiers, ni ses essais, ni l'aperçu d'un import.
   'get_meta_agent', 'get_meta_agent_budget', 'get_meta_agent_business_info', 'get_meta_agent_publication',
-  'list_meta_agent_interactive_messages', 'list_meta_agent_skills', 'list_meta_agent_tool_blocks', 'list_meta_agent_tools',
+  'list_meta_agent_faq', 'list_meta_agent_files', 'list_meta_agent_interactive_messages', 'list_meta_agent_skills',
+  'list_meta_agent_tool_blocks', 'list_meta_agent_tools', 'list_meta_agent_websites',
   // Des chiffres.
   'get_agent_usage', 'get_campaign_stats', 'get_message_stats', 'get_meta_agent_stats', 'get_reachability_stats',
   'get_scenario_stats', 'get_team_performance', 'get_template_stats',
@@ -364,17 +395,19 @@ export function texteDeTiersEnContexte(fil: readonly EntreeFil[]): boolean {
 }
 
 /**
- * Pourquoi cet appel attend l'accord de l'admin, ou `null` : il sort vers une adresse prise dans la conversation, il
- * importe des fiches consentantes (`importeDesFiches`, fil vide ou non), il coûte au crédit IA (`ECRITURES_QUI_COUTENT`,
- * fil vide ou non), il remplace ou vide des valeurs sans retour arrière (`ecraseDesValeurs`, fil vide ou non), ou c'est
- * une écriture (un outil MCP de portée `mcp:write`) alors qu'un texte de tiers est encore dans le contexte. Les outils de séance n'écrivent rien chez le client (la fiche de la séance, l'écran à ouvrir) : jamais.
- * `args` : ceux qui partiront (`argumentsLus`) ; omis, `{}`, qui fait attendre tout import.
+ * Pourquoi cet appel attend l'accord de l'admin, ou `null` : il remplace ou vide des valeurs sans retour arrière
+ * (`ecraseDesValeurs`), il sort vers une adresse prise dans la conversation (`sortVersUneAdresse`), il importe des fiches
+ * consentantes (`importeDesFiches`), il coûte au crédit IA (`ECRITURES_QUI_COUTENT`), tous fil vide ou non, ou c'est une
+ * écriture (un outil MCP de portée `mcp:write`) alors qu'un texte de tiers est encore dans le contexte. Les outils de séance n'écrivent rien chez le client (la fiche de la séance, l'écran à ouvrir) : jamais.
+ * Une seule raison par appel, le remplacement d'abord : l'import d'une FAQ par son adresse remplace ET sort, sa phrase dit les
+ * deux (`ECRASEMENTS`), et l'adresse s'affiche. `args` : ceux qui partiront (`argumentsLus`) ; omis, `{}`, qui fait attendre
+ * tout import.
  */
 export function raisonDAccord(outil: string, fil: readonly EntreeFil[], args: Readonly<Record<string, unknown>> = {}): RaisonDAccord | null {
-  if (OUTILS_QUI_SORTENT.has(outil)) return 'sortie';
+  if (ecraseDesValeurs(outil, args)) return 'ecrasement';
+  if (sortVersUneAdresse(outil, args)) return 'sortie';
   if (importeDesFiches(outil, args)) return 'import';
   if (ECRITURES_QUI_COUTENT.has(outil)) return 'cout';
-  if (ecraseDesValeurs(outil, args)) return 'ecrasement';
   const fiche: { scope?: string } | undefined = Object.hasOwn(CATALOGUE_MCP, outil)
     ? (CATALOGUE_MCP as Record<string, { scope?: string }>)[outil] : undefined;
   return fiche?.scope === 'mcp:write' && texteDeTiersEnContexte(fil) ? 'ecriture_apres_lecture' : null;

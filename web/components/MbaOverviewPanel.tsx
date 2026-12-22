@@ -10,6 +10,8 @@ import { Bouton } from '@/components/Bouton';
 import { useConfirmation } from '@/components/Confirmation';
 import { lireQuiRepond } from '@/lib/api-agent';
 import { avertissementAllumageMeta } from '@/lib/repondeur';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Vue d'ensemble : l'état réel de l'agent chez Meta, son allumage, et les réglages qui décident de son
@@ -126,8 +128,11 @@ export function MbaOverviewPanel({ tenantId, phoneNumberId, status, onChange }: 
     void appliquer(() => putMbaRollout(tenantId, phoneNumberId, !allume));
   }
 
+  // « Notre texte » coché ou retouché, pas encore enregistré : l'écran le garde.
+  const modifie = redaction || (coche === 'CUSTOM' && texteCustom !== texteEnregistre);
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" {...(modifie ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       {err !== '' && <MbaNotice kind="error" testid="mba-overview-error">{err}</MbaNotice>}
 
       <section className={cardCls}>
@@ -171,7 +176,7 @@ export function MbaOverviewPanel({ tenantId, phoneNumberId, status, onChange }: 
         </div>
       </section>
 
-      <section className={cardCls}>
+      <section className={cardCls} data-testid={TESTID_CSM.mbaPhrasesInterdites}>
         <h3 className="text-sm font-semibold text-ink-900">{t('Ce que l’agent ne doit jamais dire', 'What the agent must never say')}</h3>
         <p className="mt-1 text-xs text-ink-500">
           {t('Des formulations bannies, mot pour mot.', 'Banned phrasings, word for word.')}
@@ -213,7 +218,7 @@ export function MbaOverviewPanel({ tenantId, phoneNumberId, status, onChange }: 
         </div>
       </section>
 
-      <section className={cardCls}>
+      <section className={cardCls} data-testid={TESTID_CSM.mbaRelances}>
         <div className="flex items-start justify-between gap-4">
           <div>
             <h3 className="text-sm font-semibold text-ink-900">{t('Relances', 'Follow-ups')}</h3>
@@ -232,7 +237,7 @@ export function MbaOverviewPanel({ tenantId, phoneNumberId, status, onChange }: 
 
       {/* 🔴 LE MESSAGE DE PASSAGE À UN HUMAIN. Par défaut, Meta envoie son texte standard, en anglais, au milieu d'une
           conversation en français (vu le 2026-09-30). Le choix existait côté serveur, pas à l'écran. */}
-      <section className={cardCls} data-testid="mba-message-passage">
+      <section className={cardCls} data-testid={TESTID_CSM.mbaMessageDePassage}>
         <h3 className="text-sm font-semibold text-ink-900">{t('Message de passage à un humain', 'Handoff message')}</h3>
         <p className="mt-1 text-xs text-ink-500">
           {t('Ce que l’agent écrit au client quand il passe la main à votre équipe.',

@@ -10,6 +10,8 @@ import { Bouton } from '@/components/Bouton';
 import { useConfirmation } from '@/components/Confirmation';
 import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * La FAQ de l'agent : saisie une par une, plus le chargement en lot (panneau dédié).
@@ -79,8 +81,12 @@ export function MbaFaqPanel({ tenantId, phoneNumberId }: { tenantId: string; pho
 
   if (chargement) return <Squelette forme="lignes" />;
 
+  // Une fiche ouverte et intacte ne retient pas l'écran que le CSM veut relire.
+  const depart = edition?.id === undefined ? undefined : faqs.find((f) => f.id === edition.id);
+  const modifie = edition !== null && (edition.question !== (depart?.question ?? '') || edition.answer !== (depart?.answer ?? ''));
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" {...(modifie ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       {err !== '' && <MbaNotice kind="error" testid="mba-faq-error">{err}</MbaNotice>}
       {avertissement && <MbaNotice kind="warning" testid="mba-faq-history-warning">{t(
         'La suppression a bien été appliquée chez Meta, mais son historique n’a pas pu être enregistré. Ne recommencez pas.',
@@ -129,9 +135,10 @@ export function MbaFaqPanel({ tenantId, phoneNumberId }: { tenantId: string; pho
         />
       )}
 
-      <ul className="space-y-2" data-testid="mba-faq-list">
+      <ul className="space-y-2" data-testid={TESTID_CSM.mbaFaqListe}>
         {filtrees.map((faq) => (
-          <li key={faq.id ?? faq.question} className={`${cardCls} flex items-start justify-between gap-4 p-4`}>
+          <li key={faq.id ?? faq.question} className={`${cardCls} flex items-start justify-between gap-4 p-4`}
+            data-testid={faq.id === undefined ? undefined : TESTID_CSM.mbaFaqLigne(faq.id)}>
             <div className="min-w-0">
               <p className="text-sm font-medium text-ink-900">{faq.question}</p>
               <p className="mt-1 whitespace-pre-wrap text-sm text-ink-500">{faq.answer}</p>
@@ -143,7 +150,8 @@ export function MbaFaqPanel({ tenantId, phoneNumberId }: { tenantId: string; pho
               >
                 {t('Modifier', 'Edit')}
               </button>
-              <button className="text-xs font-medium text-danger-600 hover:text-danger-700" onClick={() => supprimer(faq)}>
+              <button className="text-xs font-medium text-danger-600 hover:text-danger-700" onClick={() => supprimer(faq)}
+                data-testid={faq.id === undefined ? undefined : TESTID_CSM.mbaSupprimer('faq', faq.id)}>
                 {t('Supprimer', 'Delete')}
               </button>
             </div>

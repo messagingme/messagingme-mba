@@ -11,7 +11,7 @@ import {
 } from '../src/csm/console/cibles';
 import { ecrireMessage, vueDeLaSeance } from '../src/csm/console/pas';
 import {
-  ECRITURES_QUI_REMPLACENT_UN_CONTENU, ECRITURES_QUI_RENDENT_DU_TIERS, estLectureDeTiers, importeDesFiches, IMPORTS_AU_OUI, OUTILS_QUI_SORTENT, raisonDAccord, RESULTAT_REDUIT,
+  ECRITURES_QUI_REMPLACENT_UN_CONTENU, ECRITURES_QUI_RENDENT_DU_TIERS, estLectureDeTiers, importeDesFiches, IMPORTS_AU_OUI, raisonDAccord, RESULTAT_REDUIT, sortVersUneAdresse,
   type EntreeFil, type EntreeOutil,
 } from '../src/csm/console/fil';
 import { monter, ouvrir, reponse, tour } from './csm-fixtures';
@@ -62,12 +62,15 @@ const ARGS = {
   form_id: '1234567890', template: { name: 'relance_devis', language: 'fr' }, key: 'code_postal',
   campaign_id: ID, saved_segment: ID, name: 'Clients VIP', to: 'Clients VIP', add_tags: ['Clients VIP'],
   report: ID, template_id: ID, id: ID, draft_id: ID, ad_id: ID,
+  // L'agent de Meta : des identifiants de Meta, opaques.
+  faq_id: '1234567890', skill_id: '1234567890', message_id: '1234567890', website_id: '1234567890', file_id: '1234567890', tool_id: ID,
 };
 const VALEUR = {
   id: ID, agent: { id: ID }, systeme: { id: ID }, appel: { sourceId: ID }, contact_id: ID, webhook_id: ID,
   webhook: { id: ID }, formulaire: { id: '1234567890' }, automation: { id: ID }, widget: { code: 'w8k2p' }, key: 'code_postal',
   conversation_id: ID, name: 'relance_devis', language: 'fr', campaign_id: ID, campaignId: ID, tag: 'Clients VIP', scenario: ID,
   modele: { id: ID }, message: { id: ID }, ad_id: ID,
+  message_id: '1234567890', file: { file_id: '1234567890' }, tool: { tool_id: ID, name: 'suivi_commande' },
 };
 
 /**
@@ -152,7 +155,7 @@ describe('les cibles des écritures du CSM de la console', () => {
       id: piege, agent: { id: piege }, systeme: { id: piege }, appel: { sourceId: piege }, contact_id: piege, webhook_id: piege,
       webhook: { id: piege }, formulaire: { id: piege }, automation: { id: piege }, widget: { code: piege }, key: piege,
       conversation_id: piege, go_live: { go_live_id: piege }, campaign_id: piege, campaignId: piege, tag: piege, scenario: piege,
-      modele: { id: piege }, message: { id: piege }, ad_id: piege,
+      modele: { id: piege }, message: { id: piege }, ad_id: piege, message_id: piege, file: { file_id: piege }, tool: { name: piege },
     };
     for (const nom of Object.keys(CIBLES_DES_ECRITURES)) {
       const c = cibleDeLEcriture(nom, args, valeur);
@@ -373,7 +376,7 @@ describe('🔴 les outils branchés au service des audiences (parité des deux C
     // Les deux autres écritures du lot ne créent aucune fiche : sur un fil vide, rien n'est attendu (`null`, pas une sortie).
     for (const nom of ['sync_shopify_customer_tags', 'resume_shopify_store']) expect(raisonDAccord(nom, [], {}), nom).toBeNull();
     // Aucune n'est une sortie : elles lisent le compte déjà branché, jamais une adresse prise dans la conversation.
-    for (const nom of SEPT) expect(OUTILS_QUI_SORTENT.has(nom), nom).toBe(false);
+    for (const nom of SEPT) expect(sortVersUneAdresse(nom, {}), nom).toBe(false);
   });
 
   it('🔴 null et \'\' ne contournent rien ; seul un sync_klaviyo_segments qui ne suit plus aucun segment ([]) passe sans accord', () => {
@@ -566,7 +569,7 @@ describe('🔴 les contacts, les champs et l’Inbox (parité des deux CSM, lot 
       const args = ARGS_SANS_ECRASEMENT[nom] ?? {};
       expect(raisonDAccord(nom, [], args), nom).toBeNull();
       expect(raisonDAccord(nom, [lecture], args), nom).toBe('ecriture_apres_lecture');
-      expect(OUTILS_QUI_SORTENT.has(nom), nom).toBe(false);
+      expect(sortVersUneAdresse(nom, {}), nom).toBe(false);
       expect(IMPORTS_AU_OUI.has(nom), nom).toBe(false);
     }
   });
@@ -778,7 +781,7 @@ describe('🔴 les scénarios, les formulaires et les publicités (parité des d
       expect(raisonDAccord(nom, [lecture], {}), nom).toBe('ecriture_apres_lecture');
     }
     for (const nom of QUATORZE) {
-      expect(OUTILS_QUI_SORTENT.has(nom), nom).toBe(false);
+      expect(sortVersUneAdresse(nom, {}), nom).toBe(false);
       expect(IMPORTS_AU_OUI.has(nom), nom).toBe(false);
       // Ce qu'elles rendent, l'équipe l'écrit (audité dans `fil.ts`) : aucune ne compte comme une lecture de tiers.
       expect(ECRITURES_QUI_RENDENT_DU_TIERS.has(nom), nom).toBe(false);
@@ -806,6 +809,164 @@ describe('🔴 les scénarios, les formulaires et les publicités (parité des d
   });
 });
 
+describe('🔴 l’agent de Meta (parité des deux CSM, lot 9)', () => {
+  const DIX_NEUF = [
+    'update_meta_agent_business_info', 'add_meta_agent_faq', 'update_meta_agent_faq', 'import_meta_agent_faq', 'add_meta_agent_skill',
+    'update_meta_agent_skill', 'create_meta_agent_interactive_message', 'update_meta_agent_interactive_message', 'add_meta_agent_website',
+    'add_meta_agent_file', 'add_meta_agent_tool', 'add_meta_agent_mcp_tool', 'update_meta_agent_tool', 'reactivate_meta_agent_tool',
+    'publish_meta_agent_tools', 'update_meta_agent_settings', 'set_meta_agent_hand_off_mode', 'set_meta_agent_budget', 'test_meta_agent',
+  ];
+  /** Un identifiant de Meta, tel qu'il les rend : opaque, jamais un uuid. */
+  const META = '1234567890';
+  const onglet = (tab: string, testid: string | null) => ({ chemin: `/mba/parametres?tab=${tab}`, testid });
+  const lecture: EntreeOutil = {
+    id: 'e1', role: 'outil', appel_id: 'a0', outil: 'get_messages', etat: 'fait', resultat: '{"messages":[]}', ecran: null,
+    erreur: false, emmener: null, montrer: null, rendez_vous: null, le: '2026-12-22T10:00:00.000Z',
+  };
+
+  it('chacune a sa cible, sur la page de l’agent de Meta, et a quitté ce qui reste à cartographier', () => {
+    // `set_meta_agent_active` prépare une mise en ligne : il avait déjà sa cible.
+    expect(ECRITURES_PERMISES.filter((n) => n.includes('meta_agent'))).toEqual([...DIX_NEUF, 'set_meta_agent_active'].sort());
+    for (const nom of DIX_NEUF) {
+      expect(Object.hasOwn(CIBLES_DES_ECRITURES, nom), nom).toBe(true);
+      expect(ECRITURES_A_CARTOGRAPHIER.has(nom), nom).toBe(false);
+      expect(cibleDeLEcriture(nom, ARGS, VALEUR)?.chemin, nom).toMatch(/^\/mba\/parametres\?tab=[a-z_]+$/);
+    }
+    // Chaque onglet que la table ouvre est un onglet de la page : une faute de frappe ouvrirait l'aperçu, en silence.
+    const parametres = readFileSync(join(WEB, 'app', 'mba', 'parametres', 'page.tsx'), 'utf8');
+    for (const nom of DIX_NEUF) {
+      const tab = cibleDeLEcriture(nom, ARGS, VALEUR)!.chemin.split('tab=')[1]!;
+      expect(parametres, `${nom} : ${tab}`).toContain(`'${tab}'`);
+    }
+  });
+
+  it('🔴 un ajout se lit dans son RÉSULTAT, jamais dans les arguments ; une correction, dans ses arguments d’abord ; sans clé sûre, la LISTE', () => {
+    for (const [nom, valeur, tab, ligne, liste] of [
+      ['add_meta_agent_faq', { id: META, question: 'x' }, 'faq', `mba-faq-ligne-${META}`, 'mba-faq-list'],
+      ['add_meta_agent_skill', { id: META, title: 'x' }, 'competences', `mba-skill-ligne-${META}`, 'mba-skills-list'],
+      ['create_meta_agent_interactive_message', { message_id: META }, 'messages_interactifs', `mba-message-${META}`, 'mba-messages-liste'],
+      ['add_meta_agent_website', { id: META, url: 'https://exemple.fr' }, 'sites', `mba-website-ligne-${META}`, 'mba-websites-list'],
+      ['add_meta_agent_file', { file: { file_id: META, name: 'x.pdf' } }, 'fichiers', `mba-file-ligne-${META}`, 'mba-files-list'],
+    ] as const) {
+      expect(cibleDeLEcriture(nom, {}, valeur), nom).toEqual(onglet(tab, ligne));
+      // Les arguments d'un ajout portent un identifiant qui n'est pas celui de l'objet : jamais lu.
+      expect(cibleDeLEcriture(nom, { ...ARGS, id: '999' }, {}), nom).toEqual(onglet(tab, liste));
+      expect(cibleDeLEcriture(nom, {}, undefined), nom).toEqual(onglet(tab, liste));
+    }
+    for (const [nom, args, valeur, tab, ligne] of [
+      ['update_meta_agent_faq', { faq_id: META }, { id: '999' }, 'faq', `mba-faq-ligne-${META}`],
+      ['update_meta_agent_faq', {}, { id: META }, 'faq', `mba-faq-ligne-${META}`],
+      ['update_meta_agent_skill', { skill_id: META }, { id: '999' }, 'competences', `mba-skill-ligne-${META}`],
+      ['update_meta_agent_interactive_message', { message_id: META }, { message_id: '999' }, 'messages_interactifs', `mba-message-${META}`],
+    ] as const) expect(cibleDeLEcriture(nom, args, valeur), nom).toEqual(onglet(tab, ligne));
+    // Un identifiant de Meta que le sélecteur n'accepte pas : la liste, jamais la page nue ni un sélecteur cassé.
+    for (const opaque of ['a.b:c', 'x'.repeat(200), '"]<x>', '']) {
+      expect(cibleDeLEcriture('update_meta_agent_faq', { faq_id: opaque }, {}), opaque).toEqual(onglet('faq', 'mba-faq-list'));
+      expect(cibleDeLEcriture('add_meta_agent_file', {}, { file: { file_id: opaque } }), opaque).toEqual(onglet('fichiers', 'mba-files-list'));
+    }
+    expect(cibleDeLEcriture('import_meta_agent_faq', { url: 'https://exemple.fr/faq' }, { created: 2, ids: { created: [META], updated: [] } }))
+      .toEqual(onglet('faq', 'mba-faq-list'));
+  });
+
+  it('les informations : le champ changé ; plusieurs, leur section, l’activité dès qu’elle est touchée', () => {
+    for (const [args, testid] of [
+      [{ business_description: 'x' }, 'mba-bi-description'], [{ purchase_info: 'x' }, 'mba-bi-purchaseInfo'],
+      [{ delivery_and_shipping: 'x' }, 'mba-bi-deliveryAndShipping'], [{ return_policy: '' }, 'mba-bi-returnPolicy'],
+      [{ payment_method: 'x' }, 'mba-bi-paymentMethod'], [{ contact_info: { email: 'a@exemple.fr' } }, 'mba-bi-email'],
+      [{ contact_info: { hours_of_operation: 'x' } }, 'mba-bi-hours_of_operation'], [{ contact_info: { address: 'x' } }, 'mba-bi-address'],
+      [{ business_description: 'x', return_policy: 'y' }, 'mba-bi-activite'], [{ contact_info: { email: 'x', address: 'y' } }, 'mba-bi-contact'],
+      [{ business_description: 'x', contact_info: { email: 'y' } }, 'mba-bi-activite'], [{}, 'mba-bi-activite'],
+    ] as ReadonlyArray<readonly [Record<string, unknown>, string]>) {
+      expect(cibleDeLEcriture('update_meta_agent_business_info', args, {}), JSON.stringify(args)).toEqual(onglet('business', testid));
+    }
+    // Chaque clé visée est celle d'un champ de l'écran : le panneau nomme son champ par la même.
+    const panneau = readFileSync(join(WEB, 'components', 'MbaBusinessInfoPanel.tsx'), 'utf8');
+    for (const c of ['description', 'purchaseInfo', 'deliveryAndShipping', 'returnPolicy', 'paymentMethod', 'email', 'hours_of_operation', 'address']) {
+      expect(panneau, c).toContain(`champ('${c}'`);
+    }
+  });
+
+  it('🔴 un outil : sa ligne, par le nom que l’outil rend ; `tool` à null, la liste ; l’envoi chez Meta ouvre SON bouton du oui', () => {
+    for (const nom of ['add_meta_agent_tool', 'add_meta_agent_mcp_tool', 'update_meta_agent_tool', 'reactivate_meta_agent_tool']) {
+      expect(cibleDeLEcriture(nom, { tool_id: ID, name: 'ancien_nom' }, { tool: { tool_id: ID, name: 'suivi_commande' } }), nom)
+        .toEqual(onglet('outils', 'mba-outil-suivi_commande'));
+      expect(cibleDeLEcriture(nom, { tool_id: ID, name: 'ancien_nom' }, { tool: null }), nom).toEqual(onglet('outils', 'mba-outils'));
+    }
+    expect(cibleDeLEcriture('publish_meta_agent_tools', {}, { go_live: { go_live_id: OUI } }))
+      .toEqual({ chemin: `/mise-en-ligne?id=${OUI}`, testid: 'mise-en-ligne-bouton' });
+    expect(cibleDeLEcriture('publish_meta_agent_tools', {}, {})).toEqual(onglet('outils', 'mba-outils'));
+  });
+
+  it('les réglages : ce qui est changé ; le passage à l’équipe, son choix ; le plafond et l’essai, à leur place', () => {
+    for (const [args, testid] of [
+      [{ never_say_phrases: [] }, 'mba-phrases-interdites'], [{ hand_off_message_selection: 'AGENT' }, 'mba-message-passage'],
+      [{ hand_off_message: 'x', hand_off_message_selection: 'CUSTOM' }, 'mba-message-passage'], [{ follow_up: false }, 'mba-relances'],
+      [{ follow_up: true, never_say_phrases: ['x'] }, 'mba-phrases-interdites'], [{}, null],
+    ] as ReadonlyArray<readonly [Record<string, unknown>, string | null]>) {
+      expect(cibleDeLEcriture('update_meta_agent_settings', args, {}), JSON.stringify(args)).toEqual(onglet('apercu', testid));
+    }
+    for (const mode of ['always', 'business_hours', 'never']) {
+      expect(cibleDeLEcriture('set_meta_agent_hand_off_mode', { mode }, {}), mode).toEqual(onglet('activation', `handoff-${mode}`));
+    }
+    expect(cibleDeLEcriture('set_meta_agent_hand_off_mode', {}, {})).toEqual(onglet('activation', null));
+    expect(cibleDeLEcriture('set_meta_agent_budget', { remove_cap: true }, {})).toEqual(onglet('activation', 'mba-plafond'));
+    expect(cibleDeLEcriture('test_meta_agent', { message: 'Bonjour' }, { conversation_id: 'conv-1', answer: 'x' })).toEqual(onglet('test', 'mba-essai-conv-1'));
+    expect(cibleDeLEcriture('test_meta_agent', { message: 'Bonjour' }, {})).toEqual(onglet('test', 'mba-test-historique'));
+  });
+
+  it('🔴 remplacer ce que l’agent sait ou fait attend l’accord, fil vide ou non ; ajouter, essayer, éteindre un message ou renommer un outil, rien', () => {
+    for (const [nom, args] of [
+      ['update_meta_agent_business_info', { return_policy: 'x' }], ['update_meta_agent_business_info', {}],
+      ['update_meta_agent_faq', { faq_id: META, answer: 'x' }], ['update_meta_agent_skill', { skill_id: META, skill: 'x' }],
+      ['import_meta_agent_faq', { csv: 'question,answer' }], ['import_meta_agent_faq', { url: 'https://exemple.fr/faq' }],
+      ['update_meta_agent_interactive_message', { message_id: META, instruction: 'x' }],
+      ['update_meta_agent_interactive_message', { message_id: META, active: false, title: 'x' }],
+      ['update_meta_agent_tool', { tool_id: ID, description: 'x' }], ['update_meta_agent_tool', { tool_id: ID, do_not_use: 'x' }],
+      ['update_meta_agent_tool', { tool_id: ID, title: 'x', target: { type: 'tag', tag: 'vip' } }],
+      ['update_meta_agent_settings', { never_say_phrases: [] }], ['update_meta_agent_settings', { follow_up: true, hand_off_message_selection: 'AGENT' }],
+      // 🔴 Le plafond, toujours : le poser remplace tous ceux du Business Manager, le retirer laisse la dépense sans borne.
+      ['set_meta_agent_budget', { unit: 'token', window: 'one_day', max: 1000 }], ['set_meta_agent_budget', { remove_cap: true }], ['set_meta_agent_budget', {}],
+      // Elle échoue fermée : un argument inconnu compte comme un remplacement.
+      ['update_meta_agent_interactive_message', { message_id: META, inconnu: 1 }], ['update_meta_agent_tool', { tool_id: ID, title: 'x', inconnu: 1 }],
+      ['update_meta_agent_settings', { follow_up: true, inconnu: 1 }],
+    ] as ReadonlyArray<readonly [string, Record<string, unknown>]>) {
+      expect(raisonDAccord(nom, [], args), `${nom} ${JSON.stringify(args)}`).toBe('ecrasement');
+      expect(raisonDAccord(nom, [lecture], args), nom).toBe('ecrasement');
+    }
+    for (const [nom, args] of [
+      ['add_meta_agent_faq', { question: 'x', answer: 'y' }], ['add_meta_agent_skill', { title: 'x' }], ['create_meta_agent_interactive_message', {}],
+      ['update_meta_agent_interactive_message', { message_id: META, active: false }], ['update_meta_agent_tool', { tool_id: ID, title: 'x', name: 'y' }],
+      ['update_meta_agent_settings', { follow_up: true }], ['set_meta_agent_hand_off_mode', { mode: 'always' }], ['add_meta_agent_tool', {}],
+      ['add_meta_agent_mcp_tool', {}], ['reactivate_meta_agent_tool', {}], ['publish_meta_agent_tools', {}], ['test_meta_agent', { message: 'x' }],
+    ] as ReadonlyArray<readonly [string, Record<string, unknown>]>) {
+      expect(raisonDAccord(nom, [], args), `${nom} ${JSON.stringify(args)}`).toBeNull();
+      expect(raisonDAccord(nom, [lecture], args), nom).toBe('ecriture_apres_lecture');
+    }
+    // Un document et un site : une adresse prise dans la conversation.
+    for (const nom of ['add_meta_agent_file', 'add_meta_agent_website']) expect(raisonDAccord(nom, [], { url: 'https://exemple.fr' }), nom).toBe('sortie');
+  });
+
+  it('🔴 aucune ne compte comme une lecture de tiers ; la FAQ, les documents et les sites se relisent sans accord ensuite, pas un outil MCP ni un essai', () => {
+    for (const nom of DIX_NEUF) expect(ECRITURES_QUI_RENDENT_DU_TIERS.has(nom), nom).toBe(false);
+    for (const nom of ['list_meta_agent_faq', 'list_meta_agent_files', 'list_meta_agent_websites', 'list_meta_agent_skills']) {
+      expect(estLectureDeTiers(nom), nom).toBe(false);
+    }
+    for (const nom of ['list_meta_agent_mcp_tools', 'list_meta_agent_tests', 'preview_meta_agent_faq_import']) expect(estLectureDeTiers(nom), nom).toBe(true);
+  });
+
+  it('chaque écriture et chaque suppression a son libellé au panneau, dans les deux langues ; aucune phrase ne dit « consentement »', () => {
+    const panneau = readFileSync(join(WEB, 'components', 'PanneauCsm.tsx'), 'utf8');
+    const suppressions = Object.keys(BOUTONS_DES_EXCLUSIONS).filter((n) => n.includes('meta_agent'));
+    expect(suppressions).toHaveLength(6);
+    for (const nom of [...DIX_NEUF, ...suppressions]) expect(panneau, nom).toMatch(new RegExp(`\\n  ${nom}: \\['[^'\\n]+', '[^'\\n]+'\\],`));
+    const phrases = /\nconst ECRASEMENTS: [^=]+= \{\n([\s\S]*?)\n\};/.exec(panneau)?.[1] ?? '';
+    expect(phrases).not.toMatch(/consentement/i);
+    // Les deux effets que l'accord ne montre pas ailleurs : ce que l'import remplace et lit, ce que le plafond partage.
+    expect(phrases).toMatch(/import_meta_agent_faq: \[\n[^\n]*remplacent[^\n]*notre serveur la lira/);
+    expect(phrases).toMatch(/set_meta_agent_budget: \[\n[^\n]*tous les plafonds de votre Business Manager[^\n]*sans borne/);
+  });
+});
+
 describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décision 3)', () => {
   /**
    * Les exclusions de la famille cartographiée par ce lot, chacune avec des arguments qui désignent son objet ; l'arrêt
@@ -814,7 +975,12 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
   const EXCLUSIONS_DE_LA_FAMILLE: Record<string, Record<string, unknown>> = {
     delete_campaign: { campaign_id: ID }, delete_saved_segment: { saved_segment: ID }, delete_tag: { tag: 'Essai : été' },
     control_campaign: { campaign_id: ID, action: 'stop' },
+    // L'agent de Meta (lot 9) : un identifiant de Meta, opaque, sauf l'outil, qui est à nous.
+    delete_meta_agent_faq: { faq_id: '123' }, delete_meta_agent_skill: { skill_id: '123' }, delete_meta_agent_interactive_message: { message_id: '123' },
+    delete_meta_agent_website: { website_id: '123' }, delete_meta_agent_file: { file_id: '123' }, delete_meta_agent_tool: { tool_id: ID },
   };
+  /** Le mot du bouton à l'écran, quand ce n'est pas « Supprimer ». */
+  const LIBELLES: Record<string, string> = { control_campaign: 'Arrêter', delete_meta_agent_website: 'Retirer' };
 
   it('chaque exclusion de la famille a son bouton ; la table ne parle que d’exclusions, ou d’un geste sans retour qu’un argument désigne', () => {
     for (const nom of Object.keys(EXCLUSIONS_DE_LA_FAMILLE)) expect(Object.hasOwn(BOUTONS_DES_EXCLUSIONS, nom), nom).toBe(true);
@@ -851,7 +1017,7 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
       expect(m.cible.testid !== null && visable(m.cible.testid), nom).toBe(true);
       expect(zoneCsm(m.lien!), nom).toEqual({ chemin: m.cible.chemin, testid: m.cible.testid, objet: true });
       expect(estUnGeste(m.lien!), nom).toBe(true);
-      expect(m.bouton.libelle, nom).toBe(nom === 'control_campaign' ? 'Arrêter' : 'Supprimer');
+      expect(m.bouton.libelle, nom).toBe(LIBELLES[nom] ?? 'Supprimer');
     }
     expect(boutonDeLExclusion('control_campaign', { campaign_id: ID, action: 'stop' })?.cible)
       .toEqual({ chemin: `/campaigns?id=${ID}`, testid: `campagne-arreter-${ID}` });
@@ -859,6 +1025,33 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
     expect(boutonDeLExclusion('delete_saved_segment', { saved_segment: ID })?.cible)
       .toEqual({ chemin: `/contacts?segment=${ID}`, testid: `segment-supprimer-${ID}` });
     expect(boutonDeLExclusion('delete_tag', { tag: 'Essai' })?.cible).toEqual({ chemin: '/tags', testid: `etiquette-supprimer-${cleDEtiquette('Essai')}` });
+  });
+
+  it('🔴 l’agent de Meta : un seul type d’objet pour ses six suppressions, le genre dans la clé, l’onglet et le mot de l’écran', () => {
+    for (const [nom, args, genre, tab] of [
+      ['delete_meta_agent_faq', { faq_id: '123_45-6' }, 'faq', 'faq'], ['delete_meta_agent_skill', { skill_id: '123_45-6' }, 'skill', 'competences'],
+      ['delete_meta_agent_interactive_message', { message_id: '123_45-6' }, 'message', 'messages_interactifs'],
+      ['delete_meta_agent_website', { website_id: '123_45-6' }, 'website', 'sites'], ['delete_meta_agent_file', { file_id: '123_45-6' }, 'file', 'fichiers'],
+      ['delete_meta_agent_tool', { tool_id: '123_45-6' }, 'outil', 'outils'],
+    ] as ReadonlyArray<readonly [string, Record<string, unknown>, string, string]>) {
+      const m = boutonDeLExclusion(nom, args)!;
+      // L'identifiant porte lui-même un `_` : seul le premier sépare le genre.
+      expect(m.cible, nom).toEqual({ chemin: `/mba/parametres?tab=${tab}`, testid: `mba-${genre}-supprimer-123_45-6` });
+      expect(m.lien, nom).toBe(`objet:agent_meta_supprimer:${genre}_123_45-6`);
+      // L'écran porte ce bouton, sous le mot que le CSM dit.
+      const i = CODE.indexOf(`TESTID_CSM.mbaSupprimer('${genre}'`);
+      expect(i, nom).toBeGreaterThan(0);
+      expect(CODE.slice(i, i + 900), nom).toContain(`{t('${m.bouton.libelle}',`);
+      // Un identifiant que le sélecteur ou le lien n'accepterait pas : l'onglet seul.
+      for (const opaque of ['a.b', '"]<x>', 'x'.repeat(80)]) {
+        const cles = Object.fromEntries(Object.keys(args).map((c) => [c, opaque]));
+        expect(boutonDeLExclusion(nom, cles), `${nom} ${opaque}`).toMatchObject({ cible: { chemin: `/mba/parametres?tab=${tab}`, testid: null }, lien: null });
+      }
+    }
+    // Un genre inventé, une clé sans identifiant : la page de l'agent, sans rien viser.
+    for (const cle of ['inconnu_123', 'constructor_123', 'faq', 'faq_']) {
+      expect(OBJETS_CSM.agent_meta_supprimer.cible(cle), cle).toEqual({ chemin: '/mba/parametres?tab=apercu', testid: null });
+    }
   });
 
   it('🔴 un objet qui ne se lit pas (un segment par son nom, un identifiant piégé) : l’écran seul, sans lien ni sélecteur', () => {

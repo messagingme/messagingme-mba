@@ -138,7 +138,7 @@ export function MbaActivationPanel({ tenantId }: { tenantId: string }) {
           {choix.map((c) => (
             <label
               key={c.cle}
-              data-testid={`handoff-${c.cle}`}
+              data-testid={TESTID_CSM.mbaPassage(c.cle)}
               className={`flex cursor-pointer items-start gap-3 rounded-controle border px-3 py-2.5 transition-colors duration-150 ${mode === c.cle ? 'border-brand-500 bg-brand-50' : 'border-ink-200 hover:border-ink-300'} ${busy ? 'opacity-60' : ''}`}
             >
               <input

@@ -172,6 +172,11 @@ describe('l’accord après une lecture de tiers (relecture de la 4.2)', () => {
     expect(raisonDAccord('preview_site', [])).toBe('sortie');
     // Un fichier ajouté à la médiathèque (lot 4 de la parité) : le serveur va chercher l'adresse que la conversation donne.
     expect(raisonDAccord('add_media', [])).toBe('sortie');
+    // L'agent de Meta (lot 9) : un document téléchargé, un site exploré ; l'aperçu d'une FAQ, seulement par une adresse.
+    expect(raisonDAccord('add_meta_agent_file', [])).toBe('sortie');
+    expect(raisonDAccord('add_meta_agent_website', [])).toBe('sortie');
+    expect(raisonDAccord('preview_meta_agent_faq_import', [], { url: 'https://exemple.fr/faq' })).toBe('sortie');
+    expect(raisonDAccord('preview_meta_agent_faq_import', [], { csv: 'question,answer' })).toBeNull();
     expect(raisonDAccord('create_scenario', [])).toBeNull();
     expect(raisonDAccord('create_scenario', lu)).toBe('ecriture_apres_lecture');
     expect(raisonDAccord('update_agent', lu)).toBe('ecriture_apres_lecture');

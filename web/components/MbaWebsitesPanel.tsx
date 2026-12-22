@@ -9,6 +9,7 @@ import { createMbaWebsite, deleteMbaWebsite, historiqueMbaIndisponible, listMbaW
 import { Bouton } from '@/components/Bouton';
 import { BoutonConfirme } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Les pages du site que Meta explore pour nourrir l'agent.
@@ -113,11 +114,12 @@ export function MbaWebsitesPanel({ tenantId, phoneNumberId }: { tenantId: string
         </div>
       </section>
 
-      <ul className="space-y-2" data-testid="mba-websites-list">
+      <ul className="space-y-2" data-testid={TESTID_CSM.mbaSitesListe}>
         {sites.map((s) => {
           const statut = libelleStatut(s.crawl_status, t);
           return (
-            <li key={s.id ?? s.url} className={`${cardCls} flex items-center justify-between gap-4 p-4`}>
+            <li key={s.id ?? s.url} className={`${cardCls} flex items-center justify-between gap-4 p-4`}
+              data-testid={s.id === undefined ? undefined : TESTID_CSM.mbaSiteLigne(s.id)}>
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-ink-900">{s.url}</p>
                 <p className="mt-1 flex items-center gap-2 text-xs text-ink-500">
@@ -127,6 +129,7 @@ export function MbaWebsitesPanel({ tenantId, phoneNumberId }: { tenantId: string
               </div>
               <BoutonConfirme
                 className="shrink-0 text-xs font-medium text-danger-700 hover:text-danger-800"
+                testId={s.id === undefined ? undefined : TESTID_CSM.mbaSupprimer('website', s.id)}
                 question={t('Retirer ce site de la connaissance de l’agent ?', 'Remove this site from the agent’s knowledge?')}
                 libelleConfirmer={t('Retirer', 'Remove')}
                 onConfirme={() => {

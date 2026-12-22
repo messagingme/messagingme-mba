@@ -5,7 +5,7 @@ import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './execut
 import {
   accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, argumentsLus, borneDuResultat,
   ECRITURES_QUI_REMPLACENT_UN_CONTENU, estLectureDeTiers,
-  filVersMessages, IMPORTS_AU_OUI, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUI_MAX, OUTILS_QUI_SORTENT,
+  filVersMessages, IMPORTS_AU_OUI, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUI_MAX, sortVersUneAdresse,
   raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
   type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
   type VueEntree,
@@ -50,7 +50,7 @@ import { indexDesFiches, lireFicheAide, type FicheIndexee } from '../../aide/fic
  * fiches consentantes, une écriture payée sur le crédit IA (transcrire un vocal, lot 7 de la parité), une écriture qui
  * remplace ou vide des valeurs sur des fiches (un champ posé en masse, des champs vidés) ou un contenu (le brouillon d'un
  * formulaire, un message RCS, le corps d'un modèle d'e-mail, un champ vidé d'un brouillon de publicité, les mesures d'un
- * tableau, lot 8), et toute écriture tant qu'un texte de tiers (un message, une fiche de contact, un vocal transcrit) reste
+ * tableau, lot 8 ; ce que l'agent de Meta sait et fait, et son plafond de dépense, lot 9), et toute écriture tant qu'un texte de tiers (un message, une fiche de contact, un vocal transcrit) reste
  * dans le contexte, s'arrêtent en `a_accorder`, et ne partent que si l'admin l'accorde dans le panneau (`accorder`).
  */
 
@@ -457,7 +457,7 @@ function refusDeLaPolitique(politique: PolitiqueCsm, nom: string, args: Record<s
   }
   const refuse = (pourquoi: string): string => `${DEBUT_REFUS_DU_SUIVI} : \`${nom}\` ${pourquoi}`;
   if (SEANCE_POUR_LA_PERSONNE.has(nom)) return refuse('agit sur l’écran ou la fiche de la personne, et personne ne regarde.');
-  if (OUTILS_QUI_SORTENT.has(nom)) return refuse('sort vers une adresse, et personne n’est là pour l’accorder.');
+  if (sortVersUneAdresse(nom, args)) return refuse('sort vers une adresse, et personne n’est là pour l’accorder.');
   if (estLectureDeTiers(nom)) {
     return refuse('rend un texte écrit par des tiers (un contact, un système du client), que le suivi ne lit jamais.');
   }
@@ -900,14 +900,9 @@ export interface VueSeanceCsm {
 const ARGUMENTS_MONTRES_MAX = 1000;
 
 /** L'adresse qu'un appel qui sort ouvrirait, lue dans ses arguments ; `null` sans `url` lisible. */
-function destinationDe(texte: string): string | null {
-  try {
-    const v: unknown = JSON.parse(texte);
-    const url = typeof v === 'object' && v !== null ? (v as { url?: unknown }).url : undefined;
-    return typeof url === 'string' ? url.slice(0, ARGUMENTS_MONTRES_MAX) : null;
-  } catch {
-    return null;
-  }
+function destinationDe(appel: AppelDuCsm): string | null {
+  const url = argumentsLus(appel).url;
+  return typeof url === 'string' ? url.slice(0, ARGUMENTS_MONTRES_MAX) : null;
 }
 
 /**
@@ -929,17 +924,27 @@ async function destinationDuConnecteur(deps: DepsPasCsm, tenantId: string, appel
   }
 }
 
-/** La longueur au plus d'un nom montré à l'accord. */
+/** La longueur au plus d'un nom montré à l'accord, et l'attente au plus de sa lecture : l'accord s'affiche sans lui. */
 const NOM_MONTRE_MAX = 200;
+export const NOM_ATTENDU_MS = 3000;
 
-/** Le nom actuel de l'objet qu'un appel remplacerait, lu en base par l'exécuteur ; une lecture qui échoue ne cache pas l'accord. */
+/**
+ * Le nom actuel de l'objet qu'un appel remplacerait, lu par l'exécuteur en base ou chez Meta (lot 9) ; une lecture qui échoue
+ * ou qui traîne ne cache pas l'accord : la vue ne s'ouvrirait plus, « Refuser » compris.
+ */
 async function nomDeLObjet(deps: DepsPasCsm, tenantId: string, appel: AppelDuCsm): Promise<string | null> {
+  let minuterie: ReturnType<typeof setTimeout> | undefined;
   try {
-    const nom = (await deps.outils.nomActuel(tenantId, nomEffectif(appel), argumentsLus(appel)))?.trim() ?? '';
+    const delai = new Promise<never>((_, rejeter) => {
+      minuterie = setTimeout(() => rejeter(new Error(`pas de réponse en ${NOM_ATTENDU_MS} ms`)), NOM_ATTENDU_MS);
+    });
+    const nom = (await Promise.race([deps.outils.nomActuel(tenantId, nomEffectif(appel), argumentsLus(appel)), delai]))?.trim() ?? '';
     return nom === '' ? null : nom.slice(0, NOM_MONTRE_MAX);
   } catch (err) {
     deps.journaliser('csm_nom_illisible', { err, tenantId, outil: nomEffectif(appel) });
     return null;
+  } finally {
+    clearTimeout(minuterie);
   }
 }
 
@@ -952,8 +957,13 @@ function argumentsMontres(texte: string): string {
     // Des arguments illisibles se montrent tels quels.
   }
   // Coupés, ils le DISENT : l'admin accorde ce qu'il voit, et le pas exécute les arguments entiers (relecture de la 4.3).
-  return compact.length <= ARGUMENTS_MONTRES_MAX ? compact
-    : `${compact.slice(0, ARGUMENTS_MONTRES_MAX)}… [${compact.length - ARGUMENTS_MONTRES_MAX} caractères de plus]`;
+  // 🔴 Et les adresses de la partie coupée se montrent quand même (relecture du lot 9) : le fichier d'un scénario, téléchargé
+  // à l'écriture, y resterait caché derrière un long texte.
+  if (compact.length <= ARGUMENTS_MONTRES_MAX) return compact;
+  const cachees = [...new Set([...compact.matchAll(/https?:[^"\s]+/gi)]
+    .filter((m) => m.index + m[0].length > ARGUMENTS_MONTRES_MAX).map((m) => m[0]))];
+  const suite = cachees.length === 0 ? '' : `, dont ${cachees.length} adresse(s) : ${cachees.join(' ')}`;
+  return `${compact.slice(0, ARGUMENTS_MONTRES_MAX)}… [${compact.length - ARGUMENTS_MONTRES_MAX} caractères de plus${suite}]`;
 }
 
 /** Le premier appel en attente, s'il part au prochain pas : accordé, ou sans accord à demander (le pas le prend dans l'ordre). */
@@ -968,7 +978,7 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
   const a = accordAttendu(seance.fil);
   const destination = a === null ? null
     : ESSAIS_DE_CONNECTEUR.has(nomEffectif(a.appel)) ? await destinationDuConnecteur(deps, seance.tenantId, a.appel)
-      : destinationDe(argumentsEffectifs(a.appel));
+      : destinationDe(a.appel);
   const raison = a === null ? null : raisonDAccord(nomEffectif(a.appel), seance.fil, argumentsLus(a.appel));
   const objet = a !== null && raison === 'ecrasement' && ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(nomEffectif(a.appel))
     ? await nomDeLObjet(deps, seance.tenantId, a.appel) : null;

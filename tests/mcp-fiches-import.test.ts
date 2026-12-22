@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { OUTILS, RefusOutil, outilsPour, type DepsMcp } from '../src/mcp/outils';
 import { LimiteOffreError } from '../src/offres/refus';
 import type { LotContacts } from '../src/crm/import';
@@ -10,6 +10,8 @@ import type { UserFieldDef } from '../src/crm/types';
  * `exporterHistorique`). Les faux sont des classes dont les méthodes lisent `this`, comme les vrais magasins, et chacun
  * note l'espace visé.
  */
+// L'import qui effacerait les plus anciens contacts prend de 7 à 11 s sur un poste chargé (mesuré le 2026-12-22).
+vi.setConfig({ testTimeout: 30_000 });
 const T = 't1';
 const MOI = { userId: 'u1', autorisationId: 'aut-1' };
 const FICHE = '00000000-0000-4000-8000-0000000000a1';

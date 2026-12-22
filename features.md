@@ -2998,6 +2998,16 @@ avant d'être mis en ligne.
   change qu'à votre clic, sur la page qui montre le changement), les mesures d'un tableau, un champ vidé d'un brouillon
   de publicité. Créer, publier ou reprendre une publicité, qui dépense, reste votre bouton. Un brouillon de publicité se
   voit et se reprend même sans compte publicitaire connecté ; « Créer (en pause) » attend la connexion, et l'écran le dit.
+- **L'agent de Meta (Meta Business Agent), il le règle lui-même** (2026-12-22) : ses informations d'entreprise, sa FAQ
+  (question par question, ou importée d'un fichier ou d'une adresse), ses sites et ses documents, ses consignes, ses
+  messages interactifs, ses outils, ses phrases interdites, son message de passage, ses relances, son passage à l'équipe et
+  son plafond de dépense ; il l'essaie aussi, avant ou après l'allumage. Il ouvre l'onglet et entoure la ligne ou le
+  réglage qu'il vient de changer. Attendent votre accord dans le panneau : ce qui remplace un contenu (les informations, une
+  réponse de la FAQ, une consigne, un message interactif, les textes d'un outil, les phrases interdites, le message de
+  passage), Meta n'en gardant aucune version ; le plafond, qui vaut pour tous les numéros de votre Business Manager ; et
+  toute adresse à lire (un site, un document, une FAQ en ligne). Ses outils n'arrivent chez Meta qu'à votre clic, sur la
+  page qu'il prépare. Supprimer une question, une consigne, un message, un site, un document ou un outil reste votre geste :
+  il entoure le bouton exact.
 - **Il ne clique jamais à votre place** : ce qui fait répondre un robot, publie un scénario ou allume une automation
   attend votre clic, sur la page qu'il ouvre ; la retouche d'un agent déjà en ligne s'applique dès votre oui dans la
   conversation. Pour publier un scénario qui ne fait rien partir hors de WhatsApp (ni e-mail, ni appel d'API) et ne fait

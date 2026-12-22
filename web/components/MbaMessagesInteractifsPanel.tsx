@@ -17,6 +17,8 @@ import {
 } from '@/lib/api-mba';
 import { listFlows } from '@/lib/api/scenarios';
 import { slugSkillTitle, slugSkillTitleFrappe } from '@/lib/mba-skills';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import {
   CONSIGNE_MESSAGE_MAX, TITRE_MESSAGE_INTERACTIF_MAX, TYPES, composerConsigne, octets, separerConsigne,
   titreMessageInteractifValide, type TypeMessageInteractif,
@@ -174,12 +176,12 @@ export function MbaMessagesInteractifsPanel({ tenantId, phoneNumberId, status, i
       {messages === null && lectureRatee === null && <Squelette forme="lignes" />}
 
       {messages !== null && (
-        <ul className="divide-y divide-ink-100 rounded-carte border border-ink-200 bg-white" data-testid="mba-messages-liste">
+        <ul className="divide-y divide-ink-100 rounded-carte border border-ink-200 bg-white" data-testid={TESTID_CSM.mbaMessagesListe}>
           {messages.map((m) => {
             const x = TYPES[m.type];
             const verrou = busy || mode.vue !== 'liste';
             return (
-              <li key={m.id} data-testid={`mba-message-${m.id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <li key={m.id} data-testid={TESTID_CSM.mbaMessageLigne(m.id)} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <span className="flex items-center gap-1.5 text-xs text-ink-500" data-testid={`mba-message-type-${m.id}`}>
                     <Icone nom={x.icone} taille="petite" className="text-ink-500" />{t(x.nom[0], x.nom[1])}
@@ -206,7 +208,7 @@ export function MbaMessagesInteractifsPanel({ tenantId, phoneNumberId, status, i
                     <BoutonConfirme
                       className="text-xs font-medium text-danger-700 hover:text-danger-800"
                       disabled={verrou}
-                      testId={`mba-message-supprimer-${m.id}`}
+                      testId={TESTID_CSM.mbaSupprimer('message', m.id)}
                       question={t(`Supprimer « ${m.titre} » ?`, `Delete “${m.titre}”?`)}
                       libelleConfirmer={t('Supprimer', 'Delete')}
                       onConfirme={() => { void agir(() => deleteMbaMessageInteractif(tenantId, phoneNumberId, m.id)); }}
@@ -242,11 +244,16 @@ function Fiche({ type, message, titresPris, formulaires, busy, onAnnuler, onEnre
   const t = useT();
   const { locale } = useLocale();
   const x = TYPES[type];
-  const depart = message === null ? { quand: '', contenu: t(x.canevas[0], x.canevas[1]) } : separerConsigne(message.consigne);
+  const [depart] = useState(() => ({
+    ...(message === null ? { quand: '', contenu: t(x.canevas[0], x.canevas[1]) } : separerConsigne(message.consigne)),
+    titre: message?.titre ?? titreLibre(x.titre, titresPris),
+    formulaireId: message?.formulaireId ?? formulaires[0]?.id ?? '',
+  }));
   const [quand, setQuand] = useState(depart.quand);
   const [contenu, setContenu] = useState(depart.contenu);
-  const [titre, setTitre] = useState(message?.titre ?? titreLibre(x.titre, titresPris));
-  const [formulaireId, setFormulaireId] = useState<string>(message?.formulaireId ?? formulaires[0]?.id ?? '');
+  const [titre, setTitre] = useState(depart.titre);
+  const [formulaireId, setFormulaireId] = useState<string>(depart.formulaireId);
+  const modifie = quand !== depart.quand || contenu !== depart.contenu || titre !== depart.titre || formulaireId !== depart.formulaireId;
 
   // Comme une consigne : mis en forme pendant la frappe, et la forme DÉFINITIVE est celle qu'on valide et qu'on envoie.
   const titreEnvoye = slugSkillTitle(titre);
@@ -257,7 +264,8 @@ function Fiche({ type, message, titresPris, formulaires, busy, onAnnuler, onEnre
   const formulaireValide = type !== 'flow' || message !== null || formulaireId !== '';
 
   return (
-    <section className="rounded-carte border border-ink-200 bg-white p-4" data-testid="mba-message-fiche">
+    <section className="rounded-carte border border-ink-200 bg-white p-4" data-testid="mba-message-fiche"
+      {...(modifie ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       <p className="flex items-center gap-2 text-sm font-semibold text-ink-900" data-testid="mba-message-fiche-type">
         <Icone nom={x.icone} className="text-ink-400" />{t(x.nom[0], x.nom[1])}
       </p>

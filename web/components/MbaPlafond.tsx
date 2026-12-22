@@ -13,6 +13,8 @@ import {
   type EtatPlafondMba, type FenetreBudget, type PlafondMba, type UniteBudget,
 } from '@/lib/api-mba';
 import { UNITE_PAR_DEFAUT, estimationPlafond } from '@/lib/mba-plafond';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * LE PLAFOND DE L'AGENT DE META (2026-10-02), dans l'onglet Activation.
@@ -36,6 +38,8 @@ export function MbaPlafond({ tenantId }: { tenantId: string }) {
   const [fenetre, setFenetre] = useState<FenetreBudget>('thirty_days');
   const [max, setMax] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Les trois champs tels que Meta les a rendus : ce qui en diffère n'est pas enregistré. */
+  const [depart, setDepart] = useState({ unite, fenetre, max });
 
   function remplir(e: EtatPlafondMba): void {
     setEtat(e);
@@ -43,6 +47,7 @@ export function MbaPlafond({ tenantId }: { tenantId: string }) {
       setUnite(e.plafond.unite);
       setFenetre(e.plafond.fenetre);
       setMax(String(e.plafond.max));
+      setDepart({ unite: e.plafond.unite, fenetre: e.plafond.fenetre, max: String(e.plafond.max) });
     }
   }
 
@@ -98,8 +103,10 @@ export function MbaPlafond({ tenantId }: { tenantId: string }) {
   const estimation = maxValide ? estimationPlafond(unite, nombre) : null;
   const dollars = (n: number): string => fmtCost(n, locale, 'USD');
 
+  const modifie = unite !== depart.unite || fenetre !== depart.fenetre || max !== depart.max;
+
   return (
-    <section className={cardCls} data-testid="mba-plafond">
+    <section className={cardCls} data-testid={TESTID_CSM.mbaPlafond} {...(modifie ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       <h3 className="text-sm font-semibold text-ink-900">{t('Plafond de l’agent', 'Agent cap')}</h3>
       <p className="mt-1 text-xs text-ink-500">
         {t(

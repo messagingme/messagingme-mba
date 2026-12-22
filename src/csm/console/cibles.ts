@@ -1,6 +1,6 @@
 import {
-  CHEMIN_CSM, cleDEtiquette, cleDOutilDAgent, estCleSure, estIdCsm, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, type CibleConsole,
-  type OngletAgentCsm, type TypeObjetCsm,
+  CHEMIN_CSM, cleDEtiquette, cleDOutilDAgent, cleDeSuppression, estCleSure, estIdCsm, GENRES_AGENT_META, OBJETS_CSM, TESTID_CSM,
+  TESTID_DES_REPERES, type CibleConsole, type GenreAgentMeta, type OngletAgentCsm, type OngletAgentMeta, type TypeObjetCsm,
 } from '../../../web/lib/partage/cibles-console';
 import { SOCLE_FIELDS } from '../../../web/lib/partage/champs';
 
@@ -155,6 +155,42 @@ function reglageDeLInbox(args: Record<string, unknown>): CibleConsole {
   if (REGLES_DES_GROUPES.some((c) => args[c] !== undefined)) return { chemin: CHEMIN_CSM.parametres, testid: TESTID_CSM.reglesAffectation };
   if (args.handback_seconds !== undefined) return { chemin: CHEMIN_CSM.activationAgentMeta, testid: TESTID_CSM.reprise };
   return page(CHEMIN_CSM.parametres);
+}
+
+/** Un onglet de l'agent de Meta, et ce qui y est entouré (parité des deux CSM, lot 9). */
+const agentMeta = (onglet: OngletAgentMeta, testid: string): CibleConsole => ({ chemin: CHEMIN_CSM.agentMeta(onglet), testid });
+/**
+ * Un objet que l'agent de Meta garde en liste : sa ligne, par l'identifiant de Meta, sinon SA LISTE (un identifiant de Meta est
+ * opaque, `cle` l'écarte s'il ne tient pas dans un sélecteur). Jamais une fiche ouverte.
+ */
+const deLAgentMeta = (onglet: OngletAgentMeta, testid: (id: string) => string, liste: string, id: string | null): CibleConsole =>
+  agentMeta(onglet, id === null ? liste : testid(id));
+/** Un outil de l'agent de Meta, par le nom que l'outil rend après l'écriture (`tool`, `null` s'il ne se relit pas). */
+const outilDeLAgentMeta: LecteurDeCible = (_args, v) =>
+  deLAgentMeta('outils', TESTID_CSM.mbaOutilLigne, TESTID_CSM.mbaOutils, cle(lu(v, 'tool', 'name')));
+
+/**
+ * Les champs des informations de l'agent de Meta : l'argument de l'outil, et la clé du champ à l'écran. Un seul changé, son
+ * champ ; plusieurs, leur section (l'activité dès qu'elle est touchée, elle est la première à l'écran).
+ */
+const INFOS_ACTIVITE: Readonly<Record<string, string>> = {
+  business_description: 'description', purchase_info: 'purchaseInfo', delivery_and_shipping: 'deliveryAndShipping',
+  return_policy: 'returnPolicy', payment_method: 'paymentMethod',
+};
+const INFOS_CONTACT = ['email', 'hours_of_operation', 'address'] as const;
+function informationsDeLAgentMeta(args: Record<string, unknown>): CibleConsole {
+  const activite = Object.keys(INFOS_ACTIVITE).filter((c) => args[c] !== undefined).map((c) => INFOS_ACTIVITE[c]!);
+  const contact = INFOS_CONTACT.filter((c) => lu(args, 'contact_info', c) !== undefined);
+  const champs = [...activite, ...contact];
+  if (champs.length === 1) return agentMeta('business', TESTID_CSM.mbaInfo(champs[0]!));
+  return agentMeta('business', activite.length === 0 && contact.length > 0 ? TESTID_CSM.mbaContact : TESTID_CSM.mbaActivite);
+}
+
+/** Le réglage qu'un `update_meta_agent_settings` change ; plusieurs, celui qui pèse le plus sur ce que l'agent dit. */
+function reglageDeLAgentMeta(args: Record<string, unknown>): CibleConsole {
+  if (args.never_say_phrases !== undefined) return agentMeta('apercu', TESTID_CSM.mbaPhrasesInterdites);
+  if (args.hand_off_message !== undefined || args.hand_off_message_selection !== undefined) return agentMeta('apercu', TESTID_CSM.mbaMessageDePassage);
+  return args.follow_up !== undefined ? agentMeta('apercu', TESTID_CSM.mbaRelances) : page(CHEMIN_CSM.agentMeta('apercu'));
 }
 
 export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
@@ -358,6 +394,34 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   update_ad_draft: (args, v) => ligne(CHEMIN_CSM.publicites, TESTID_CSM.pubBrouillon, uuid(lu(v, 'id'), args.draft_id)),
   pause_ad: (args, v) => publicite(uuid(args.ad_id, lu(v, 'ad_id'))),
   set_ad_archived: (args, v) => publicite(uuid(args.ad_id, lu(v, 'ad_id'))),
+
+  // 🔴 L'AGENT DE META (parité des deux CSM, lot 9), une seule page, son onglet dans l'adresse. Un ajout se lit dans le RÉSULTAT,
+  // jamais dans les arguments ; une correction, dans les arguments d'abord. Ce qu'il sait :
+  update_meta_agent_business_info: (args) => informationsDeLAgentMeta(args),
+  add_meta_agent_faq: (_args, v) => deLAgentMeta('faq', TESTID_CSM.mbaFaqLigne, TESTID_CSM.mbaFaqListe, cle(lu(v, 'id'))),
+  update_meta_agent_faq: (args, v) => deLAgentMeta('faq', TESTID_CSM.mbaFaqLigne, TESTID_CSM.mbaFaqListe, cle(args.faq_id, lu(v, 'id'))),
+  import_meta_agent_faq: () => agentMeta('faq', TESTID_CSM.mbaFaqListe),
+  add_meta_agent_website: (_args, v) => deLAgentMeta('sites', TESTID_CSM.mbaSiteLigne, TESTID_CSM.mbaSitesListe, cle(lu(v, 'id'))),
+  add_meta_agent_file: (_args, v) => deLAgentMeta('fichiers', TESTID_CSM.mbaDocumentLigne, TESTID_CSM.mbaDocumentsListe, cle(lu(v, 'file', 'file_id'))),
+  // Ce qu'il fait :
+  add_meta_agent_skill: (_args, v) => deLAgentMeta('competences', TESTID_CSM.mbaConsigneLigne, TESTID_CSM.mbaConsignesListe, cle(lu(v, 'id'))),
+  update_meta_agent_skill: (args, v) => deLAgentMeta('competences', TESTID_CSM.mbaConsigneLigne, TESTID_CSM.mbaConsignesListe, cle(args.skill_id, lu(v, 'id'))),
+  create_meta_agent_interactive_message: (_args, v) => deLAgentMeta('messages_interactifs', TESTID_CSM.mbaMessageLigne, TESTID_CSM.mbaMessagesListe, cle(lu(v, 'message_id'))),
+  update_meta_agent_interactive_message: (args, v) => deLAgentMeta('messages_interactifs', TESTID_CSM.mbaMessageLigne, TESTID_CSM.mbaMessagesListe, cle(args.message_id, lu(v, 'message_id'))),
+  add_meta_agent_tool: outilDeLAgentMeta,
+  add_meta_agent_mcp_tool: outilDeLAgentMeta,
+  update_meta_agent_tool: outilDeLAgentMeta,
+  reactivate_meta_agent_tool: outilDeLAgentMeta,
+  // L'envoi rend son bouton du oui, que la règle commune ouvre d'abord ; sans lui, l'onglet de ses outils.
+  publish_meta_agent_tools: () => agentMeta('outils', TESTID_CSM.mbaOutils),
+  // Ses réglages, et son essai :
+  update_meta_agent_settings: (args) => reglageDeLAgentMeta(args),
+  set_meta_agent_hand_off_mode: (args) => {
+    const mode = cle(args.mode);
+    return mode === null ? page(CHEMIN_CSM.agentMeta('activation')) : agentMeta('activation', TESTID_CSM.mbaPassage(mode));
+  },
+  set_meta_agent_budget: () => agentMeta('activation', TESTID_CSM.mbaPlafond),
+  test_meta_agent: (args, v) => deLAgentMeta('test', TESTID_CSM.mbaEssai, TESTID_CSM.mbaEssais, cle(lu(v, 'conversation_id'), args.conversation_id)),
 };
 
 /** Les écritures qui n'ouvrent rien, chacune avec sa raison (le test l'exige). */
@@ -381,13 +445,7 @@ export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
  */
 export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
   // Les contacts, les champs et l'Inbox en sont sortis au lot 7 de la parité ; les scénarios, les formulaires, les modèles
-  // d'e-mail, les messages RCS et les publicités, au lot 8.
-  // L'agent de Meta.
-  'add_meta_agent_faq', 'add_meta_agent_file', 'add_meta_agent_mcp_tool', 'add_meta_agent_skill', 'add_meta_agent_tool',
-  'add_meta_agent_website', 'create_meta_agent_interactive_message', 'import_meta_agent_faq', 'publish_meta_agent_tools',
-  'reactivate_meta_agent_tool', 'set_meta_agent_budget', 'set_meta_agent_hand_off_mode', 'test_meta_agent',
-  'update_meta_agent_business_info', 'update_meta_agent_faq', 'update_meta_agent_interactive_message',
-  'update_meta_agent_settings', 'update_meta_agent_skill', 'update_meta_agent_tool',
+  // d'e-mail, les messages RCS et les publicités, au lot 8 ; l'agent de Meta, au lot 9.
   // HubSpot, Shopify et WooCommerce.
   'create_hubspot_line', 'set_hubspot_features', 'set_hubspot_fields', 'set_hubspot_inbox', 'set_hubspot_line',
   'set_hubspot_sync', 'set_shopify_message', 'set_woocommerce_automation', 'withdraw_shopify_consent',
@@ -469,6 +527,20 @@ export interface BoutonDExclusion {
 }
 
 /**
+ * La suppression d'un objet de l'agent de Meta (lot 9) : son bouton, sur sa ligne, par son genre et son identifiant. Chez Meta
+ * elle est sans retour.
+ */
+const suppressionDeLAgentMeta = (
+  genre: GenreAgentMeta, argument: string, lecture: string, note: string, libelle = 'Supprimer',
+): BoutonDExclusion => ({
+  libelle, objet: 'agent_meta_supprimer', ecran: CHEMIN_CSM.agentMeta(GENRES_AGENT_META[genre]), lecture, note,
+  cle: (args) => {
+    const id = cle(args[argument]);
+    return id === null ? null : cle(cleDeSuppression(genre, id));
+  },
+});
+
+/**
  * 🔴 LE BOUTON DE CHAQUE EXCLUSION (parité des deux CSM, décision 4 de la spec, décision 3 du plan de la cartographie des
  * campagnes) : un outil que le CSM de la console n'appelle JAMAIS (`jamaisDansLaConsole`) se fait faire, et son refus
  * ouvre l'écran où la personne le fait et entoure EXACTEMENT le bouton qu'elle clique (Julien : « le bon écran, exactement
@@ -499,6 +571,18 @@ export const BOUTONS_DES_EXCLUSIONS: Readonly<Record<string, BoutonDExclusion>> 
     note: 'seule une campagne au fil de l’eau, en cours ou en pause, porte ce bouton ; l’arrêt est définitif (elle ne prend'
       + ' plus aucun arrivant, son historique reste) ; une autre campagne se met en pause, ce que vous pouvez faire vous-même',
   },
+  delete_meta_agent_faq: suppressionDeLAgentMeta('faq', 'faq_id', 'list_meta_agent_faq',
+    'la question et sa réponse partent de chez Meta sans retour, et l’agent ne s’en sert plus aussitôt'),
+  delete_meta_agent_skill: suppressionDeLAgentMeta('skill', 'skill_id', 'list_meta_agent_skills',
+    'la consigne part de chez Meta sans retour, et l’agent ne l’applique plus aussitôt'),
+  delete_meta_agent_interactive_message: suppressionDeLAgentMeta('message', 'message_id', 'list_meta_agent_interactive_messages',
+    'le message part de chez Meta sans retour ; pour l’arrêter seulement, vous pouvez le désactiver vous-même (update_meta_agent_interactive_message)'),
+  delete_meta_agent_website: suppressionDeLAgentMeta('website', 'website_id', 'list_meta_agent_websites',
+    'l’agent ne se sert plus de ce site', 'Retirer'),
+  delete_meta_agent_file: suppressionDeLAgentMeta('file', 'file_id', 'list_meta_agent_files',
+    'l’agent ne se sert plus de ce document, que Meta ne rend pas'),
+  delete_meta_agent_tool: suppressionDeLAgentMeta('outil', 'tool_id', 'list_meta_agent_tools',
+    'l’agent ne peut plus s’en servir aussitôt, et Meta le supprime au prochain envoi des outils'),
 };
 
 /**

@@ -62,6 +62,20 @@ export function cleDEtiquette(nom: string): string {
 export type OngletAgentCsm =
   | 'construction' | 'identite' | 'objectif' | 'connaissance' | 'outils' | 'perimetre' | 'modele' | 'historique' | 'tester';
 
+/** Les onglets de l'agent de Meta, tels que son adresse les nomme (`/mba/parametres?tab=…`). */
+export type OngletAgentMeta =
+  | 'apercu' | 'activation' | 'business' | 'faq' | 'competences' | 'messages_interactifs' | 'outils' | 'fichiers' | 'sites' | 'test';
+
+/**
+ * Ce que l'agent de Meta garde en liste, et l'onglet de chacun (parité des deux CSM, lot 9) : le genre qu'une suppression
+ * nomme, le même dans le repère de son bouton et dans la clé de son objet (`cleDeSuppression`).
+ */
+export const GENRES_AGENT_META = {
+  faq: 'faq', skill: 'competences', message: 'messages_interactifs', website: 'sites', file: 'fichiers', outil: 'outils',
+} as const satisfies Readonly<Record<string, OngletAgentMeta>>;
+export type GenreAgentMeta = keyof typeof GENRES_AGENT_META;
+export const cleDeSuppression = (genre: GenreAgentMeta, id: string): string => `${genre}_${id}`;
+
 /** Les `data-testid` que la console porte pour le CSM : une entrée par élément, employée par la page ET par la table. */
 export const TESTID_CSM = {
   /** La ligne d'un agent IA, dans la liste des agents. */
@@ -195,6 +209,36 @@ export const TESTID_CSM = {
   reglagePrise: 'param-prise-agents',
   reglesAffectation: 'param-regles-affectation',
   reprise: 'reglage-reprise',
+  // L'agent de Meta, un repère par chose que le CSM y règle (parité des deux CSM, lot 9) : la ligne dans sa liste, la liste
+  // quand l'identifiant ne se lit pas, un champ ou un cadre pour ses réglages. Jamais une fiche ouverte.
+  /** Un champ de ses informations, par sa clé à l'écran, et leurs deux sections : l'activité, le contact. */
+  mbaInfo: (cle: string): string => `mba-bi-${cle}`,
+  mbaActivite: 'mba-bi-activite',
+  mbaContact: 'mba-bi-contact',
+  mbaFaqListe: 'mba-faq-list',
+  mbaFaqLigne: (id: string): string => `mba-faq-ligne-${id}`,
+  mbaConsignesListe: 'mba-skills-list',
+  mbaConsigneLigne: (id: string): string => `mba-skill-ligne-${id}`,
+  mbaMessagesListe: 'mba-messages-liste',
+  mbaMessageLigne: (id: string): string => `mba-message-${id}`,
+  mbaSitesListe: 'mba-websites-list',
+  mbaSiteLigne: (id: string): string => `mba-website-ligne-${id}`,
+  mbaDocumentsListe: 'mba-files-list',
+  mbaDocumentLigne: (id: string): string => `mba-file-ligne-${id}`,
+  mbaOutils: 'mba-outils',
+  /** Un outil, par son nom : ce que porte sa ligne, visée par les e2e. */
+  mbaOutilLigne: (nom: string): string => `mba-outil-${nom}`,
+  /** Le bouton qui supprime (ou retire) UN de ces objets, sur sa ligne. */
+  mbaSupprimer: (genre: GenreAgentMeta, id: string): string => `mba-${genre}-supprimer-${id}`,
+  mbaPhrasesInterdites: 'mba-phrases-interdites',
+  mbaMessageDePassage: 'mba-message-passage',
+  mbaRelances: 'mba-relances',
+  /** Un choix du passage à l'équipe (`handoff-always`…), et le cadre du plafond de dépense. */
+  mbaPassage: (mode: string): string => `handoff-${mode}`,
+  mbaPlafond: 'mba-plafond',
+  /** Une conversation d'essai, par son identifiant, et l'historique où elle finit. */
+  mbaEssai: (id: string): string => `mba-essai-${id}`,
+  mbaEssais: 'mba-test-historique',
   /** Une fréquence de l'annonce de l'IA aux contacts, dans Sécurité > IA (`mention-ia-session`…). */
   mentionIa: (frequence: string): string => `mention-ia-${frequence}`,
   /** L'appel prévenu à chaque désabonnement, dans Sécurité > Consentement. */
@@ -236,6 +280,8 @@ const ETIQUETTES = ecranDeLaCarte('tags');
 const CONTACTS = ecranDeLaCarte('contacts');
 const TABLEAUX = ecranDeLaCarte('dashboard-tableaux');
 const PUBLICITES = ecranDeLaCarte('publicites');
+/** L'agent de Meta : une seule page, son onglet dans l'adresse, qu'elle relit quand elle change. */
+const agentMeta = (onglet: OngletAgentMeta): string => `${ecranDeLaCarte('mba-settings')}?tab=${onglet}`;
 
 /** Les adresses de la console que les cibles ouvrent ; un identifiant y entre encodé. */
 export const CHEMIN_CSM = {
@@ -284,7 +330,8 @@ export const CHEMIN_CSM = {
   securiteIa: ecranDeLaCarte('securite-ia'),
   consentement: ecranDeLaCarte('securite-consentement'),
   /** L'onglet Activation de l'agent de Meta, où la console montre le délai de reprise. */
-  activationAgentMeta: `${ecranDeLaCarte('mba-settings')}?tab=activation`,
+  activationAgentMeta: agentMeta('activation'),
+  agentMeta,
   // Les scénarios, les formulaires et les publicités (lot 8), dérivés de la carte.
   modelesEmail: ecranDeLaCarte('email-templates'),
   messagesRcs: ecranDeLaCarte('rcs-messages'),
@@ -435,6 +482,20 @@ export const OBJETS_CSM = {
       + ' `delete_tag` vous donne (jamais son nom) : un geste de la personne, jamais le vôtre',
     cible: (cle: string): CibleConsole => ({ chemin: CHEMIN_CSM.etiquettes, testid: TESTID_CSM.etiquetteSupprimer(cle) }),
   },
+  // Un seul type pour les six suppressions de l'agent de Meta : la consigne du modèle liste chaque type.
+  agent_meta_supprimer: {
+    quoi: 'le bouton « Supprimer » (« Retirer » pour un site) d’une question, d’une consigne, d’un message interactif, d’un site,'
+      + ' d’un document ou d’un outil de l’agent de Meta, sur sa ligne, par la clé que le refus de `delete_meta_agent_*` vous'
+      + ' donne : un geste de la personne, jamais le vôtre',
+    cible: (cle: string): CibleConsole => {
+      const coupe = cle.indexOf('_');
+      const genre = cle.slice(0, Math.max(coupe, 0));
+      const id = cle.slice(coupe + 1);
+      return Object.hasOwn(GENRES_AGENT_META, genre) && id !== ''
+        ? { chemin: agentMeta(GENRES_AGENT_META[genre as GenreAgentMeta]), testid: TESTID_CSM.mbaSupprimer(genre as GenreAgentMeta, id) }
+        : { chemin: agentMeta('apercu'), testid: null };
+    },
+  },
   tunnel: {
     quoi: 'une question de la page « Connecter WhatsApp », une de ses réponses ou un bouton de sa suite, par sa clé de zone'
       + ' (pas un uuid) : l’étape que la page vous transmet donne les clés de ce qu’elle affiche',
@@ -448,9 +509,10 @@ export type TypeObjetCsm = keyof typeof OBJETS_CSM;
 
 /**
  * Les objets désignés par une CLÉ (`[A-Za-z0-9_-]`) plutôt que par un uuid : un champ se nomme par sa clé, une zone de la
- * page « Connecter WhatsApp » aussi (4.5), un écran par sa clé de la carte (essai 371).
+ * page « Connecter WhatsApp » aussi (4.5), un écran par sa clé de la carte (essai 371), un objet de l'agent de Meta par son
+ * genre et l'identifiant de Meta (lot 9 de la parité).
  */
-const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>(['champ', 'tunnel', 'ecran', 'etiquette_supprimer']);
+const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>(['champ', 'tunnel', 'ecran', 'etiquette_supprimer', 'agent_meta_supprimer']);
 
 /** Les objets nommés par une PAIRE d'uuid (`paireDIds`) : l'outil d'un agent, sa ligne et son bouton (essai 371). */
 const OBJETS_A_PAIRE: ReadonlySet<string> = new Set<TypeObjetCsm>(['agent_outil', 'agent_outil_activer']);
@@ -470,6 +532,7 @@ const OBJETS_SUR_LE_CHEMIN: ReadonlySet<string> = new Set<TypeObjetCsm>(['tunnel
 const OBJETS_GESTES: ReadonlySet<string> = new Set<TypeObjetCsm>([
   'connecteur_cle', 'connecteur_cle_enregistrer', 'connecteur_activer', 'appel_essayer', 'appel_valeurs', 'appel_enregistrer',
   'agent_outil_activer', 'campagne_supprimer', 'campagne_arreter', 'segment_supprimer', 'etiquette_supprimer',
+  'agent_meta_supprimer',
 ]);
 
 /** Les objets d'un appel : un lien vers l'un d'eux dans le dernier message du CSM lui fait attendre son essai (4.4 f). */

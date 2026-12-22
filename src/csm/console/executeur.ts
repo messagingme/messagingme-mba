@@ -2,6 +2,9 @@ import type { OutilExpose } from '../../agent/llm/chat-client';
 import type { DepsMcp } from '../../mcp/outils';
 import { traiterMessage, type ContexteMcp, type ReponseRpc } from '../../mcp/serveur';
 import { connecteurHttp } from '../../http/agent-sources';
+import { agentIdDe } from '../../http/mba';
+import { listerOutilsMba } from '../../http/mba-outils';
+import type { MbaClient } from '../../mba/client';
 import { estUuid } from '../../http/scope';
 import { outilsDuCsmConsole } from './outils';
 
@@ -67,12 +70,19 @@ export function adresseDEssai(base: string, chemin: string): string {
 
 /** L'identifiant d'un appel, en minuscules comme la base le rend ; `''`, qui ne trouve rien, s'il ne s'y lit pas. */
 const uuidDe = (v: unknown): string => (typeof v === 'string' && estUuid(v) ? v.toLowerCase() : '');
+/** Un identifiant de Meta, opaque ; `''` sans lui : une entrée que Meta rendrait sans identifiant ne doit pas passer pour elle. */
+const idMeta = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /**
  * Où lire ce nom, outil par outil : par le MÊME dépôt que l'outil, l'espace d'abord. ⚠️ Un brouillon de publicité par la
  * liste, qui ne porte pas les octets de son visuel ; un tableau par son identifiant, sinon son nom, comme l'outil le désigne.
  */
 type LecteurDeNom = (deps: DepsMcp, tenantId: string, args: Record<string, unknown>) => Promise<string | null | undefined>;
+/** Une lecture chez Meta, sur le numéro de l'espace ; `null` sans numéro. */
+async function chezMeta<T>(d: DepsMcp, tenantId: string, lire: (client: MbaClient, pn: string) => Promise<T>): Promise<T | null> {
+  const pn = await d.agentMeta.repo.getTenantPhoneNumberId(tenantId);
+  return pn ? await lire(await d.agentMeta.meta.mbaClientForTenant(tenantId), pn) : null;
+}
 const NOMS_ACTUELS: Readonly<Record<string, LecteurDeNom>> = {
   update_whatsapp_form: async (d, t, a) => (typeof a.form_id === 'string' ? (await d.formulaires.flows.getById(a.form_id, t))?.name : null),
   update_rcs_message: async (d, t, a) => (await d.rcs.messages.list(t)).find((m) => m.id === uuidDe(a.id))?.name,
@@ -83,6 +93,16 @@ const NOMS_ACTUELS: Readonly<Record<string, LecteurDeNom>> = {
     const ref = typeof a.report === 'string' ? a.report.trim() : '';
     return (tableaux.find((x) => x.id === ref) ?? tableaux.find((x) => x.name === ref))?.name;
   },
+  // L'agent de Meta (lot 9) : ce qu'il garde se lit chez Meta, par le numéro de l'espace. Ses informations, ses réglages,
+  // l'import de sa FAQ et son plafond ne désignent aucun objet : leur phrase suffit.
+  update_meta_agent_faq: async (d, t, a) => chezMeta(d, t, async (c, pn) => (await c.listFaqs(pn)).find((f) => f.id === idMeta(a.faq_id))?.question),
+  update_meta_agent_skill: async (d, t, a) => chezMeta(d, t, async (c, pn) => {
+    const agent = await agentIdDe(c, pn);
+    return agent === null ? null : (await c.listSkills(pn, agent)).find((s) => s.id === idMeta(a.skill_id))?.title;
+  }),
+  update_meta_agent_interactive_message: async (d, t, a) =>
+    chezMeta(d, t, async (c, pn) => (await c.listMessagesInteractifs(pn)).find((m) => m.id === idMeta(a.message_id))?.titre),
+  update_meta_agent_tool: async (d, t, a) => (await listerOutilsMba(d.mbaOutils, t)).outils.find((o) => o.id === uuidDe(a.tool_id))?.title,
 };
 
 const SCOPES: string[] = ['mcp:read', 'mcp:write'];

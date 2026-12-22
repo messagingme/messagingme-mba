@@ -11,6 +11,8 @@ import { Bouton } from '@/components/Bouton';
 import { BoutonConfirme } from '@/components/Confirmation';
 import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Les consignes (les « agent instructions » de Meta, renommées ainsi dans la console le 2026-10-07 pour ne plus se
@@ -76,9 +78,13 @@ export function MbaSkillsPanel({ tenantId, phoneNumberId }: { tenantId: string; 
   // validité et l'envoi portent donc sur la forme DÉFINITIVE, pas sur ce qui est à l'écran à l'instant t.
   const titreEnvoye = edition === null ? '' : slugSkillTitle(edition.title);
   const titreValide = edition !== null && titreSkillValide(titreEnvoye);
+  // Une fiche ouverte et intacte ne retient pas l'écran que le CSM veut relire.
+  const depart = edition?.id === undefined ? undefined : skills.find((s) => s.id === edition.id);
+  const modifie = edition !== null
+    && (['title', 'description', 'skill'] as const).some((c) => edition[c] !== (depart?.[c] ?? ''));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" {...(modifie ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       {err !== '' && <MbaNotice kind="error" testid="mba-skills-error">{err}</MbaNotice>}
       {avertissement && <MbaNotice kind="warning" testid="mba-skills-history-warning">{t(
         'La suppression a bien été appliquée chez Meta, mais son historique n’a pas pu être enregistré. Ne recommencez pas.',
@@ -92,9 +98,10 @@ export function MbaSkillsPanel({ tenantId, phoneNumberId }: { tenantId: string; 
         {t('Ajouter une consigne', 'Add an instruction')}
       </Bouton>
 
-      <ul className="space-y-2" data-testid="mba-skills-list">
+      <ul className="space-y-2" data-testid={TESTID_CSM.mbaConsignesListe}>
         {skills.map((s) => (
-          <li key={s.id ?? s.title} className={`${cardCls} flex items-start justify-between gap-4 p-4`}>
+          <li key={s.id ?? s.title} className={`${cardCls} flex items-start justify-between gap-4 p-4`}
+            data-testid={s.id === undefined ? undefined : TESTID_CSM.mbaConsigneLigne(s.id)}>
             <div className="min-w-0">
               <p className="font-mono text-sm font-medium text-ink-900">{s.title}</p>
               <p className="mt-1 text-xs text-ink-500">{s.description}</p>
@@ -106,6 +113,7 @@ export function MbaSkillsPanel({ tenantId, phoneNumberId }: { tenantId: string; 
               </button>
               <BoutonConfirme
                 className="text-xs font-medium text-danger-700 hover:text-danger-800"
+                testId={s.id === undefined ? undefined : TESTID_CSM.mbaSupprimer('skill', s.id)}
                 question={t(`Supprimer « ${s.title} » ?`, `Delete “${s.title}”?`)}
                 libelleConfirmer={t('Supprimer', 'Delete')}
                 onConfirme={() => {

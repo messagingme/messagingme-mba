@@ -140,18 +140,38 @@ describe('l’adresse d’un essai de connecteur, lue en base', () => {
   });
 });
 
-describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu en base (parité des deux CSM, lot 8)', () => {
+describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu en base ou chez Meta (parité des deux CSM, lots 8 et 9)', () => {
   const OBJET = 'aaaaaaaa-1111-4111-8111-111111111111';
   const FLOW = '1234567890';
   /** Chaque dépôt ne rend l'objet que dans SON espace, comme la requête filtrée ; les espaces lus se notent. */
   const lus: string[] = [];
   const dans = <T,>(t: string, v: T): T[] => { lus.push(t); return t === 'esp' ? [v] : []; };
+  /** Ce que Meta garde sur le numéro de l'espace, dont une entrée rendue sans identifiant, qui ne doit passer pour aucune. */
+  const META = '9876543210';
+  const numero = { getTenantPhoneNumberId: async (t: string) => dans(t, 'PN-esp')[0] ?? null };
+  const chez = <T,>(pn: string, v: T): unknown[] => {
+    expect(pn).toBe('PN-esp');
+    return [{ question: 'Sans identifiant', title: 'sans-identifiant', titre: 'sans-identifiant' }, v];
+  };
+  let agentConnu: string | null = 'agent-1';
+  const client = {
+    getSettings: async () => ({ agent_id: agentConnu }),
+    listFaqs: async (pn: string) => chez(pn, { id: META, question: 'Vos horaires ?' }),
+    listSkills: async (pn: string, agent: string) => { expect(agent).toBe('agent-1'); return chez(pn, { id: META, title: 'accueil' }); },
+    listMessagesInteractifs: async (pn: string) => chez(pn, { id: META, titre: 'promo' }),
+  };
   const deps = {
     formulaires: { flows: { getById: async (id: string, t: string) => dans(t, { id: FLOW, name: 'Devis' }).find((f) => f.id === id) ?? null } },
     rcs: { messages: { list: async (t: string) => dans(t, { id: OBJET, name: 'Offre du jour' }) } },
     email: { modeles: { getById: async (t: string, id: string) => dans(t, { id: OBJET, name: 'Bienvenue' }).find((m) => m.id === id) ?? null } },
     publicites: { brouillons: { lister: async (t: string) => dans(t, { id: OBJET, nom: 'Rentrée' }) } },
     tableaux: { list: async (t: string) => dans(t, { id: OBJET, name: 'Entonnoir' }) },
+    agentMeta: { repo: numero, meta: { mbaClientForTenant: async (t: string) => { expect(t).toBe('esp'); return client; } } },
+    mbaOutils: {
+      repo: numero,
+      lister: async (t: string, pn: string) => { expect([t, pn]).toEqual(['esp', 'PN-esp']); return [{ id: OBJET, name: 'suivi', title: 'Suivi de commande', origin: 'mba' }]; },
+      contexte: async () => ({}),
+    },
   } as unknown as DepsMcp;
   const ex = creerExecuteurCsm(deps);
   /** Pour chaque écriture, l'argument qui désigne son objet, et le nom attendu. */
@@ -159,10 +179,15 @@ describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu 
     update_whatsapp_form: ['form_id', FLOW, 'Devis'], update_rcs_message: ['id', OBJET, 'Offre du jour'],
     update_email_template: ['template_id', OBJET, 'Bienvenue'], update_ad_draft: ['draft_id', OBJET, 'Rentrée'],
     update_scenario_report: ['report', OBJET, 'Entonnoir'],
+    update_meta_agent_faq: ['faq_id', META, 'Vos horaires ?'], update_meta_agent_skill: ['skill_id', META, 'accueil'],
+    update_meta_agent_interactive_message: ['message_id', META, 'promo'], update_meta_agent_tool: ['tool_id', OBJET, 'Suivi de commande'],
   };
+  /** Celles qui ne désignent aucun objet : l'agent de Meta n'a qu'une fiche, qu'un réglage et qu'un plafond. */
+  const SANS_OBJET = ['update_meta_agent_business_info', 'import_meta_agent_faq', 'update_meta_agent_settings', 'set_meta_agent_budget'];
 
   it('🔴 chaque écriture qui remplace un contenu a son nom, dans son espace seulement', async () => {
-    expect(Object.keys(CAS).sort()).toEqual([...ECRITURES_QUI_REMPLACENT_UN_CONTENU].sort());
+    expect([...Object.keys(CAS), ...SANS_OBJET].sort()).toEqual([...ECRITURES_QUI_REMPLACENT_UN_CONTENU].sort());
+    for (const nom of SANS_OBJET) expect(await ex.nomActuel('esp', nom, {}), nom).toBeNull();
     for (const [nom, [cle, id, attendu]] of Object.entries(CAS)) {
       expect(await ex.nomActuel('esp', nom, { [cle]: id }), nom).toBe(attendu);
       lus.length = 0;
@@ -172,6 +197,12 @@ describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu 
         expect(await ex.nomActuel('esp', nom, { [cle]: illisible }), `${nom} ${String(illisible)}`).toBeNull();
       }
     }
+  });
+
+  it('une consigne, sans agent de Meta sur le numéro : aucun nom, et aucune consigne lue', async () => {
+    agentConnu = null;
+    expect(await ex.nomActuel('esp', 'update_meta_agent_skill', { skill_id: META })).toBeNull();
+    agentConnu = 'agent-1';
   });
 
   it('un tableau désigné par son nom, un uuid en majuscules, un autre outil', async () => {

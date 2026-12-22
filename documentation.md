@@ -8718,7 +8718,8 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   la console, son refus ouvre l'écran où la personne la fait et entoure EXACTEMENT son bouton quand il est cartographié
   (`BOUTONS_DES_EXCLUSIONS`, `src/csm/console/cibles.ts` : l'entrée du fil porte `emmener` et `montrer`, comme une
   action), et donne au CSM le lien du geste à écrire tel quel (les objets `campagne_supprimer`, `campagne_arreter`,
-  `segment_supprimer`, `etiquette_supprimer`) ; un objet que l'appel ne désigne pas (un segment par son nom) n'ouvre que
+  `segment_supprimer`, `etiquette_supprimer`, et `agent_meta_supprimer` pour les six suppressions de l'agent de Meta, sa
+  clé portant le genre et l'identifiant de Meta) ; un objet que l'appel ne désigne pas (un segment par son nom) n'ouvre que
   l'écran, et le refus dit où lire son identifiant. Sans bouton cartographié, le refus garde la consigne de la faire
   faire (`emmener`, le geste dit) ; dans un suivi, où personne ne regarde, il reste nu. `chercher_outils` rend aussi
   l'écran et le bouton d'une exclusion cartographiée (`geste`, avec `si` pour le seul appel exclu d'un outil permis).
@@ -8734,9 +8735,12 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   remplace ou vide des valeurs (`ecraseDesValeurs` : `set_contact_field` dont la cible n'est pas exactement une fiche,
   le contrôle échouant fermé sur tout autre argument, `update_contact` avec `clear_fields`, et un contenu remplacé,
   `ECRITURES_QUI_REMPLACENT_UN_CONTENU` : le brouillon d'un formulaire, un message RCS, un modèle d'e-mail sauf seulement
-  renommé, un brouillon de publicité dont un champ est vidé, un tableau dont les mesures sont remplacées ; raison
+  renommé, un brouillon de publicité dont un champ est vidé, un tableau dont les mesures sont remplacées, et ce que l'agent
+  de Meta sait et fait, dont Meta ne garde aucune version (sauf, par `NE_REMPLACENT_RIEN`, renommer un outil, activer ou
+  arrêter un message interactif, régler les relances), son plafond compris, qui remplace tous ceux du Business Manager ; raison
   `ecrasement`, dont la phrase dépend de l'outil, `ECRASEMENTS` dans `PanneauCsm.tsx`, et dont l'accord nomme l'objet,
-  `objet`, que `nomActuel` lit en base dans l'espace, l'appel n'en portant que l'identifiant). Et
+  `objet`, que `nomActuel` lit dans l'espace (en base, ou chez Meta pour une question, une consigne ou un message de son
+  agent), l'appel n'en portant que l'identifiant). Et
   une écriture dont le RÉSULTAT porte du texte de tiers (`ECRITURES_QUI_RENDENT_DU_TIERS` : la transcription, la fiche
   que rend `update_contact`) compte comme une lecture de tiers pour l'accord des écritures suivantes : sans quoi la
   réduction des anciens résultats laisserait ce texte entier sans plus rien faire attendre. La fiche d'un contact
@@ -8778,7 +8782,10 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   échéance en base, prolongés à chaque écriture, rendus avec le jeton ; une séance fermée n'accepte plus d'écriture).
   🔴 Un appel d'outil est marqué `en_cours` avant de partir : une marque sans résultat devient « inconnu », jamais
   rejouée. Ses identifiants sont les nôtres, jamais ceux du fournisseur. 🔴 **L'accord de l'admin** (`raisonDAccord`,
-  `src/csm/console/fil.ts`) : un outil qui sort vers une adresse prise dans la conversation (`OUTILS_QUI_SORTENT`), et
+  `src/csm/console/fil.ts`) : un appel qui sort vers une adresse prise dans la conversation (`sortVersUneAdresse`,
+  la même réponse pour cet accord et pour le refus du suivi : un outil qui sort toujours, ou un import de FAQ quand il reçoit
+  une `url` ; `tests/csm-adresses.test.ts` parcourt les schémas du catalogue et exige que toute entrée qui reçoit une
+  adresse soit dite sortante ou exemptée avec sa raison), et
   toute écriture (portée `mcp:write`) tant qu'une lecture de texte de tiers (`estLectureDeTiers` : celles de
   `LECTURES_DE_TIERS`, messages, fiches et noms de contacts, contenu reçu par un webhook, commandes, erreurs, refus
   possibles, réponse d'un appel du système du client ; et 🔴 toute lecture du catalogue que `LECTURES_SANS_TIERS` ne
