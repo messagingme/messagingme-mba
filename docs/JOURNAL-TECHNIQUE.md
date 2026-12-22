@@ -66,6 +66,10 @@ comme produit ? » : l'agent s'est présenté en conseiller bancaire, puis n'a p
   de 2 s, l'écart étant un client qui demandait lui-même l'espagnol. Les tests unitaires, eux, étaient verts dès la première
   version : ce qu'un modèle écrit se juge sur ce qu'il écrit.
 - **Relecture** : aucun rouge ; « pt-BR » lu comme du portugais et le journal d'exploitation corrigés, le reste au `todo.md`.
+- **En production le jour même** (`3da8f4c22`, sans migration, fiches du bot rechargées). Vérifié avec le code en service, en
+  lecture seule : la boutique de l'essai est reconnue comme fermée, son scénario entre dans le cas où la phrase part, et la
+  phrase sort en français et en anglais. Reste l'essai depuis un vrai téléphone (410), qui seul dira que la conversation arrive
+  dans « À traiter ».
 
 ## 2026-12-22 : l'import de l'historique WhatsApp, lot 1 (réception, demande à Meta, écriture), fermé à tous
 

@@ -14,6 +14,9 @@ sur notre clé et sous le plafond des assistants, avec un gabarit de repli.
 
 **Cadrage :** grill du 2026-12-21 (cette session), décisions recopiées ci-dessous.
 
+**Statut (2026-12-22) :** les lots 0 à 3, la suite du 22 et trois correctifs venus du premier essai (`3da8f4c22`, récit au
+journal) sont en production. Les cases ci-dessous n'ont pas été cochées une à une. Restent les essais réels 404 et 410.
+
 ## Décisions de Julien (2026-12-21)
 
 - **Écran de choix** : deux cartes, « Simple » mis en avant (« prêt en 2 minutes »), « Toutes les options » à côté,
