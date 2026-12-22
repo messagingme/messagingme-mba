@@ -561,7 +561,9 @@ export class PgToolCatalog implements ToolCatalog {
          -- instruction : videe sur pousse (meme si l appelant en passe une, comme a la creation), remplacee sur
          -- integre, intouchee quand ce patch ne parle pas de nature (celui de l agent de Meta, par exemple).
          nature = coalesce($10::text, nature),
-         output_paths = case when $10::text is null then output_paths
+         -- Le choix des donnees lues (lire_contact, $16) s ecrit seul : il ne parle pas de nature.
+         output_paths = case when $16::text[] is not null then $16::text[]
+                             when $10::text is null then output_paths
                              when $10::text = 'pousse' then '{}'::text[]
                              else coalesce($11::text[], output_paths) end,
          -- La cible fixée d un outil maison (RC4) : tout le binding, handler compris, jamais un autre handler.
@@ -604,7 +606,7 @@ export class PgToolCatalog implements ToolCatalog {
         patch.nature ?? null, patch.outputPaths ? [...patch.outputPaths] : null,
         patch.cible ? JSON.stringify(patch.cible) : null, scenariosDeLaCible(patch.cible ?? null),
         patch.cible?.handler === 'enchainer' ? risqueDeLEnchainement(patch.cible.etapes) : null,
-        options.retirerAutonomie === true],
+        options.retirerAutonomie === true, patch.donneesLues ? [...patch.donneesLues] : null],
     ).catch(surNomDejaPris);
     const r = res.rows[0];
     if (!r) return null;

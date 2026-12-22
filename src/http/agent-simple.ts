@@ -18,7 +18,7 @@ export function registerAgentSimple(app: FastifyInstance, deps: AgentSimpleRoute
 
   app.post('/tenants/:tenantId/agents/simple', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const r = await creerAgentSimple(deps, tenant, { userId: req.auth?.userId ?? null, origine: 'formulaire' });
+    const r = await creerAgentSimple(deps, tenant, { userId: req.auth?.userId ?? null, origine: 'formulaire' }, req.body);
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     // La même ligne de journal qu'une création par le formulaire.
     await journal(tenant, req, 'agent.cree', { kind: 'agent', id: r.valeur.agent.id }, { libelle: r.valeur.agent.label });

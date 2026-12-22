@@ -474,6 +474,17 @@ describe.skipIf(!url)('ecriture du catalogue d outils (Postgres)', () => {
     await retirerCompletement(tenantId, agentId, outil.id);
   });
 
+  it('le choix des donnees lues s ecrit sans toucher a la nature, et un patch qui n en parle pas le garde', async () => {
+    const outil = (await catalogue.ajouter(tenantId, agentId, modele))!;
+    expect(outil.outputPaths).toEqual([]);
+    const choisi = await catalogue.patch(tenantId, agentId, outil.id, { donneesLues: ['champ:prenom', 'commandes'] });
+    expect(choisi!.outputPaths).toEqual(['champ:prenom', 'commandes']);
+    expect(choisi!.nature).toBe(outil.nature);
+    const apres = await catalogue.patch(tenantId, agentId, outil.id, { description: 'Autre.' });
+    expect(apres!.outputPaths).toEqual(['champ:prenom', 'commandes']);
+    await retirerCompletement(tenantId, agentId, outil.id);
+  });
+
   it('🔴 un AUTRE tenant ne peut ni lire, ni corriger, ni activer, ni retirer', async () => {
     const outil = (await catalogue.ajouter(tenantId, agentId, modele))!;
     expect(await catalogue.listToutes(autreTenantId, agentId)).toEqual([]);

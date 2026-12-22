@@ -10,6 +10,7 @@ import type { IntegrationsFiche } from '../src/agent/setup/couverture';
 import type { DepsRedactionObjectif } from '../src/agent/simple-objectif';
 import { SANS_MCP } from './outils-mcp';
 import { AUCUN_GESTE } from './gestes';
+import { TOUTES_LES_DONNEES } from '../web/lib/partage/donnees-agent';
 
 /**
  * LE MODE SIMPLE DE L'AGENT IA (plan `docs/superpowers/plans/2026-12-21-agent-ia-mode-simple.md`, tâches 1 et 3).
@@ -91,7 +92,7 @@ function monter(o: Options = {}) {
       patch: async (_t, _a, id, p) => {
         const i = outils.findIndex((x) => x.id === id);
         if (i < 0) return null;
-        outils[i] = { ...outils[i]!, ...(p.description !== undefined ? { description: p.description } : {}), ...(p.nePasUtiliser !== undefined ? { nePasUtiliser: p.nePasUtiliser } : {}) };
+        outils[i] = { ...outils[i]!, ...(p.description !== undefined ? { description: p.description } : {}), ...(p.nePasUtiliser !== undefined ? { nePasUtiliser: p.nePasUtiliser } : {}), ...(p.donneesLues ? { outputPaths: [...p.donneesLues] } : {}) };
         return outils[i]!;
       },
       activer: async (_t, _a, id, actif) => {
@@ -135,6 +136,32 @@ describe('mode Simple : créer l’agent au premier clic', () => {
     if (!r.ok) throw new Error(r.erreur);
     expect(r.valeur.agent.label).toBe(`Assistant ${ESPACE} 3`);
     expect(r.valeur.agent.contenu.nom).toBe(`Assistant ${ESPACE}`);
+  });
+
+  it('prend le nom saisi pour la liste ; le nom que l’agent se donne reste déduit de l’espace', async () => {
+    const m = monter();
+    const r = await creerAgentSimple(m.deps, 't1', AUTEUR, { label: '  Service client  ' });
+    if (!r.ok) throw new Error(r.erreur);
+    expect(r.valeur.agent.label).toBe('Service client');
+    expect(r.valeur.agent.contenu.nom).toBe(`Assistant ${ESPACE}`);
+  });
+
+  it('🔴 un nom saisi déjà pris est refusé (409), jamais suffixé dans le dos du client', async () => {
+    const m = monter({ pris: ['Service client'] });
+    const r = await creerAgentSimple(m.deps, 't1', AUTEUR, { label: 'Service client' });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.statut).toBe(409);
+    expect(m.cap.creations).toHaveLength(0);
+  });
+
+  it('un nom vide ou trop long est refusé (400) avant toute création', async () => {
+    for (const label of ['   ', 'x'.repeat(MAX_LABEL_AGENT + 1), 12]) {
+      const m = monter();
+      const r = await creerAgentSimple(m.deps, 't1', AUTEUR, { label });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.statut).toBe(400);
+      expect(m.cap.creations).toHaveLength(0);
+    }
   });
 
   it('refuse lisiblement quand aucun suffixe n’est libre, sans boucler', async () => {
@@ -295,6 +322,43 @@ describe('mode Simple : terminer et activer', () => {
     const fiche = parHandler(m.outils, 'lire_contact');
     expect(fiche.map((x) => x.actif)).toEqual([true]);
     expect(fiche[0]!.description).not.toContain('shopify_lien_suivi');
+  });
+
+  it('🔴 le choix coché part sur l’outil, et sa carte ne parle que de lui', async () => {
+    const m = await cree();
+    const r = await terminerAgentSimple(m.deps, 't1', AG, { ...OUI, donnees: ['champ:prenom', 'commandes', 'commandes'] }, AUTEUR);
+    expect(r.ok).toBe(true);
+    const fiche = parHandler(m.outils, 'lire_contact');
+    expect(fiche.map((x) => [x.actif, x.outputPaths])).toEqual([[true, ['champ:prenom', 'commandes']]]);
+    expect(fiche[0]!.description).not.toContain('shopify_lien_suivi');
+    expect(fiche[0]!.description).not.toContain('hs_contact_statut');
+  });
+
+  it('rien de coché : l’outil n’est pas posé (une liste vide se lirait « tout »)', async () => {
+    const m = await cree();
+    expect((await terminerAgentSimple(m.deps, 't1', AG, { ...OUI, donnees: [] }, AUTEUR)).ok).toBe(true);
+    expect(parHandler(m.outils, 'lire_contact')).toHaveLength(0);
+  });
+
+  it('relancer la fin sans rien de coché éteint l’outil posé la première fois', async () => {
+    const m = await cree();
+    await terminerAgentSimple(m.deps, 't1', AG, OUI, AUTEUR);
+    m.remettreEnBrouillon();
+    await terminerAgentSimple(m.deps, 't1', AG, { ...OUI, donnees: [] }, AUTEUR);
+    expect(parHandler(m.outils, 'lire_contact').map((x) => x.actif)).toEqual([false]);
+  });
+
+  it('la console d’avant ce choix envoie un oui : tout est coché', async () => {
+    const m = await cree();
+    await terminerAgentSimple(m.deps, 't1', AG, OUI, AUTEUR);
+    expect(parHandler(m.outils, 'lire_contact')[0]!.outputPaths).toEqual([...TOUTES_LES_DONNEES]);
+  });
+
+  it('une donnée inconnue est refusée (400)', async () => {
+    const m = await cree();
+    const r = await terminerAgentSimple(m.deps, 't1', AG, { ...OUI, donnees: ['tout'] }, AUTEUR);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.statut).toBe(400);
   });
 
   it('ne touche jamais au répondeur de l’espace', async () => {

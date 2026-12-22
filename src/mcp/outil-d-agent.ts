@@ -271,6 +271,8 @@ export function vueOutilAgent(o: OutilComplet, expose: OutilExpose | null): Reco
     ne_pas_utiliser: o.nePasUtiliser,
     gestes: o.gestes,
     ...(o.origin === 'http' ? { nature: o.nature, champs_lus: o.outputPaths } : {}),
+    // Ce que l'administrateur a coché pour « Lire la fiche du contact » (2026-12-22) ; absent = tout.
+    ...(o.origin === 'mba' && o.outputPaths.length > 0 ? { donnees_lues: o.outputPaths } : {}),
     vu_par_le_modele: expose === null ? null : { description: expose.description, ...parametresVus(expose.parameters, cible !== undefined) },
   };
 }

@@ -2319,11 +2319,11 @@ servie en direct par Anthropic, que le Gateway ne connaît pas.
 
 **Le mode Simple** (`src/agent/simple.ts`, plan `docs/superpowers/plans/2026-12-21-agent-ia-mode-simple.md`) : un chat
 SCRIPTÉ de la console, encadré par deux routes du module `agentSimple`. `POST /tenants/:id/agents/simple` crée l'agent en
-brouillon au premier clic (la connaissance s'importe ensuite par les routes de l'onglet Base de connaissance), sur
-`MODELE_AGENT_SIMPLE` (Claude Haiku 4.5, comme `create_agent`) et non sur `AGENT_MODEL`, nommé « Assistant <espace> »
-avec un suffixe si le nom est pris, et rend la boutique proposée d'office (`boutiqueDeLEspace` : l'adresse publique Shopify
+brouillon dès le nom donné, première question du chat (la connaissance s'importe ensuite par les routes de l'onglet Base de connaissance), sur
+`MODELE_AGENT_SIMPLE` (Claude Haiku 4.5, comme `create_agent`) et non sur `AGENT_MODEL`, sous ce nom (`label` ; pris = 409, le client
+le corrige) ; sans `label`, « Assistant <espace> » avec un suffixe. La route rend la boutique proposée d'office (`boutiqueDeLEspace` : l'adresse publique Shopify
 par `lireDomainePublic`, repli sur le domaine myshopify, puis WooCommerce). `POST .../agents/:agentId/simple/terminer`
-rédige l'objectif, écrit la fiche et `transfertMode`, pose et ACTIVE `chercher_connaissance`, `lire_contact` (sur un oui)
+rédige l'objectif, écrit la fiche et `transfertMode`, pose et ACTIVE `chercher_connaissance`, `lire_contact` (si au moins une donnée est cochée)
 et `escalader` (sur un transfert), puis active l'agent par `changerStatut`. Trois invariants :
 - 🔴 **Le répondeur de l'espace n'est jamais touché** : l'agent actif ne parle à personne tant qu'il n'est pas dans un
   scénario ou désigné répondeur (décision de Julien du 2026-12-21) ; l'écran de fin le dit.
@@ -2332,6 +2332,14 @@ et `escalader` (sur un transfert), puis active l'agent par `changerStatut`. Troi
   l'enveloppe `ASSISTANT_PLAFOND_EUROS_MOIS` ; toute panne rend le gabarit, l'activation n'en dépend jamais.
 - **Les outils se posent par handler sur la liste relue** : relancer la fin ne pose rien en double ; un agent déjà actif
   est refusé en 409.
+
+🔴 **Ce que `lire_contact` a le droit de rendre est une LISTE BLANCHE enregistrée sur l'outil** (`agent_tools.output_paths`,
+clés dans `web/lib/partage/donnees-agent.ts`, partagées avec la console) : `champ:<clé>`, les jokers `champs:*` (tous les
+champs, présents et futurs) et `hubspot:*`, `etiquettes`, `commandes`, `echanges`. Le resolver filtre au moment de LIRE
+(`contactPermis`), et une donnée fermée n'est même pas cherchée. Liste vide = tout, l'état des outils posés avant ce
+réglage : l'écran n'enregistre donc jamais une liste vide, « rien » se dit en retirant l'outil. Une clé inconnue n'ouvre
+rien. Le nom de profil WhatsApp ne sort que si prénom ET nom de famille sont permis. ⚠️ Le reste de la consigne ne porte
+aucune donnée de la fiche : un nouveau chemin qui en donnerait au modèle doit passer par ce filtre.
 
 Le logo d'un agent (`logoAffiche`, `web/lib/logos-llm.ts`) est celui de Messaging Me tant que son modèle vaut le défaut du
 serveur, que `GET /agents/modeles` rend dans `parDefaut`.

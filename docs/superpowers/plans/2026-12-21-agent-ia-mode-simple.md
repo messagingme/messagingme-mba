@@ -308,3 +308,34 @@ empreinte, sa version `en/` et `pt/`), `documentation.md` (les deux routes, le m
   l'écran de choix ; tests de la vitrine verts.
 - [ ] Commit, push, puis `aide:charger` en production.
 - [ ] L'essai réel (Méthode de livraison), puis `/sync`.
+
+---
+
+## Suite du 2026-12-22 : les retours de Julien à la première ouverture de l'écran
+
+Trois demandes, qui remplacent les décisions correspondantes du 21 :
+
+1. **Deux cartes de taille ÉGALE, chacune avec un seul bouton « Commencer ».** Le champ du nom quitte la carte « Toutes les
+   options » : demandé d'un côté et pas de l'autre, il la faisait paraître plus compliquée.
+2. **La première question est la même des deux côtés : « Nommez cet agent IA ».** Le nom est interne ; celui que l'agent se
+   donne reste « Assistant <espace> » en mode Simple. Un nom déjà pris est refusé (plus de suffixe quand le nom est saisi).
+3. **Le client COCHE ce que l'agent peut utiliser**, champ par champ (remplace « un seul oui/non »).
+
+Choix techniques :
+
+- **Le choix est tenu par le serveur**, dans `lire_contact` : ce qui n'est pas coché ne part pas au modèle. Il se range dans
+  `agent_tools.output_paths` (« l'agent lit ces champs, et rien d'autre », comme un connecteur) : **aucune migration**. Vide =
+  tout, donc aucun agent existant ne change.
+- **Tout ce que l'outil rend est montré**, y compris les étiquettes et la dernière analyse (« Ses échanges précédents »), qu'il
+  rendait sans que l'écran le dise. Clés et règle de lecture : `web/lib/partage/donnees-agent.ts`, commun aux deux côtés.
+- **Une carte entièrement cochée se range en joker** (`champs:*`, `hubspot:*`) : un champ créé demain y entre. Partiellement
+  cochée, elle énumère ses champs, et un champ neuf reste dehors jusqu'à ce qu'on le coche.
+- **Tout est coché au départ** : on décoche ce que l'on ne veut pas. Rien de coché = l'outil n'est pas posé.
+- **Le même choix se rouvre dans l'onglet Outils** (« Lire la fiche du contact », Modifier).
+- **L'ancienne console reste servie** : `donnees: true | false` et une création sans nom sont encore acceptés.
+
+### Méthode de livraison de la suite
+
+**Implémenteur par lot + revue du diff**, parce que le filtre décide de ce qu'un agent en service lit d'un client (un chemin que
+la production emprunte). Deux lots : l'API d'abord, déployée, puis la console et l'aide. Une relecture indépendante pour les
+deux. **Essai réel** : l'essai 404 mis à jour, avec un champ décoché que l'agent doit déclarer ne pas connaître.

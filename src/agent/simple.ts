@@ -11,6 +11,7 @@ import {
 } from './setup/couverture';
 import { ajouterOutilDAgent, drapeauDOutil, modifierOutilDAgent, type AgentToolsRouteDeps, type OutilsAgentDep } from '../http/agent-tools';
 import { redigerObjectif, RECLAMATION_MAX, type DepsRedactionObjectif } from './simple-objectif';
+import { DONNEE_RE, DONNEES_MAX, TOUTES_LES_DONNEES } from '../../web/lib/partage/donnees-agent';
 
 /**
  * LE MODE SIMPLE DE L'AGENT IA (plan `docs/superpowers/plans/2026-12-21-agent-ia-mode-simple.md`, tâches 1 et 3).
@@ -73,18 +74,28 @@ export interface CreationSimple {
   champsHubspot: string[];
 }
 
+/**
+ * Le nom que le client a tapé (« Nommez cet agent IA », première question des deux parcours depuis le 2026-12-22). Interne : le
+ * nom que l'agent se donne reste `nomDeFiche`. Absent (une console d'avant) : le nom déduit, avec son suffixe.
+ */
+export const saisieCreationSimple = z.object({ label: z.string().trim().min(1).max(MAX_LABEL_AGENT).optional() });
+
 export async function creerAgentSimple(
-  deps: DepsAgentSimple, tenantId: string, auteur: AuteurModification,
+  deps: DepsAgentSimple, tenantId: string, auteur: AuteurModification, corps: unknown = {},
 ): Promise<Issue<CreationSimple>> {
+  const lu = saisieCreationSimple.safeParse(corps ?? {});
+  if (!lu.success) return refus(400, `nom de l’agent invalide : de 1 à ${MAX_LABEL_AGENT} caractères`);
+  const saisi = lu.data.label;
   const espace = uneLigne(await deps.nomDeLEspace(tenantId)) || 'votre entreprise';
   // Le modèle du mode Simple, pas le défaut du serveur : même substitution que `create_agent` (outils-agent.ts).
   const gestion: DepsGestionAgents = { ...deps, modeleParDefaut: MODELE_AGENT_SIMPLE };
   let cree: AgentComplet | null = null;
   for (let n = 1; n <= ESSAIS_NOM_MAX && cree === null; n++) {
-    const r = await creerAgent(gestion, tenantId, { label: nomCandidat(espace, n) });
+    const r = await creerAgent(gestion, tenantId, { label: saisi ?? nomCandidat(espace, n) });
     if (r.ok) cree = r.valeur;
     // 409 = nom pris (`LabelAgentDejaPris`) : le suivant. Tout autre refus (crédit, clé) part tel quel au client.
-    else if (r.statut !== 409) return r;
+    // Un nom CHOISI n'est jamais suffixé dans le dos du client : il en choisit un autre.
+    else if (r.statut !== 409 || saisi !== undefined) return r;
   }
   if (cree === null) {
     return refus(409, `aucun nom libre pour l’agent après ${ESSAIS_NOM_MAX} essais : renommez un de vos agents « Assistant … » et réessayez.`);
@@ -102,7 +113,11 @@ export async function creerAgentSimple(
 
 const QUAND = z.string().trim().min(1).max(QUAND_MAX);
 export const saisieFinSimple = z.object({
-  donnees: z.boolean(),
+  /**
+   * Ce que l'agent lira de la fiche, coché par le client (`donnees-agent.ts`) ; vide = rien, l'outil n'est pas posé. Un booléen
+   * vient d'une console d'avant ce choix : oui = tout, non = rien.
+   */
+  donnees: z.union([z.boolean(), z.array(z.string().regex(DONNEE_RE)).max(DONNEES_MAX)]),
   transfert: z.discriminatedUnion('mode', [
     z.object({ mode: z.literal('always'), quand: QUAND }),
     z.object({ mode: z.literal('business_hours'), quand: QUAND }),
@@ -115,7 +130,7 @@ interface OutilVoulu {
   handler: string;
   actif: boolean;
   /** Absent : les mots du catalogue, posés à l'ajout. */
-  mots?: { description: string; nePasUtiliser: string };
+  mots?: { description?: string; nePasUtiliser?: string; donneesLues?: readonly string[] };
 }
 
 /**
@@ -166,7 +181,9 @@ export async function terminerAgentSimple(
   const fiches = await deps.connaissance.lister(tenantId, agentId);
   if (fiches.length === 0) return refus(422, BASE_VIDE);
 
-  const { donnees, transfert } = lu.data;
+  const { transfert } = lu.data;
+  const lues = typeof lu.data.donnees === 'boolean' ? (lu.data.donnees ? TOUTES_LES_DONNEES : []) : [...new Set(lu.data.donnees)];
+  const donnees = lues.length > 0;
   const catalogueMain = outilMaison(HANDLER_PASSER_LA_MAIN);
   const main = transfert.mode === 'never'
     ? null
@@ -192,10 +209,10 @@ export async function terminerAgentSimple(
 
   // 🔴 Activés par le serveur, comme « Lire la fiche du contact » depuis le 2026-11-23 : c'est le choix du client qui
   // les demande, et le mode Simple n'a pas d'onglet Outils où il irait les allumer.
-  const carteFiche = donnees ? outilLireFiche({ outilsApi: [], systemesApi: [], mcp: [], outilsMcp: [], integrations }) : null;
+  const carteFiche = donnees ? outilLireFiche({ outilsApi: [], systemesApi: [], mcp: [], outilsMcp: [], integrations }, lues) : null;
   const voulus: OutilVoulu[] = [
     { handler: 'chercher_connaissance', actif: true },
-    { handler: HANDLER_LIRE_FICHE, actif: donnees, ...(carteFiche ? { mots: { description: carteFiche.description, nePasUtiliser: carteFiche.nePasUtiliser } } : {}) },
+    { handler: HANDLER_LIRE_FICHE, actif: donnees, ...(donnees ? { mots: { donneesLues: lues, ...(carteFiche ? { description: carteFiche.description, nePasUtiliser: carteFiche.nePasUtiliser } : {}) } } : {}) },
     { handler: HANDLER_PASSER_LA_MAIN, actif: main !== null, ...(main ? { mots: { description: main.description, nePasUtiliser: main.nePasUtiliser } } : {}) },
   ];
   const par = auteur.userId;

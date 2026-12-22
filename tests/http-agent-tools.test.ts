@@ -442,6 +442,29 @@ describe('outils d’un agent : ce que fait un appel, modifié après coup', () 
     return { cap, res };
   }
 
+  /** Ce que l'agent lit d'un client (2026-12-22) : le choix de « Lire la fiche du contact », et de lui seul. */
+  const FICHE_CLIENT: OutilComplet = { ...OUTIL, name: 'mba_lire_contact', binding: { handler: 'lire_contact' } };
+  it('le choix des données lues part au magasin, sans parler de nature', async () => {
+    const { cap, res } = await patcher({ donneesLues: ['champ:prenom', 'commandes'] }, [FICHE_CLIENT]);
+    expect(res.statusCode).toBe(200);
+    expect(cap.patches[0]!.patch).toEqual({ donneesLues: ['champ:prenom', 'commandes'] });
+  });
+
+  it('🔴 une liste VIDE est refusée : elle se lirait « tout »', async () => {
+    const { cap, res } = await patcher({ donneesLues: [] }, [FICHE_CLIENT]);
+    expect(res.statusCode).toBe(400);
+    expect(cap.patches).toHaveLength(0);
+  });
+
+  it('une clé inconnue, ou un autre outil, est refusé', async () => {
+    expect((await patcher({ donneesLues: ['tout'] }, [FICHE_CLIENT])).res.statusCode).toBe(400);
+    for (const autre of [OUTIL, CONNECTEUR]) {
+      const { cap, res } = await patcher({ donneesLues: ['commandes'] }, [autre]);
+      expect(res.statusCode).toBe(400);
+      expect(cap.patches).toHaveLength(0);
+    }
+  });
+
   it('🔴 passer en « pousse » part au magasin, seul : c’est lui qui vide la liste', async () => {
     const { cap, res } = await patcher({ nature: 'pousse' });
     expect(res.statusCode).toBe(200);

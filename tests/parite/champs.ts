@@ -172,7 +172,10 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // La correction d'un outil (B10, livraison 7g-3), sa cible comparée à part comme à la pose.
   'PATCH /agents/:agentId/tools/:outilId': {
     schema: patchSchema,
-    absents: { enums: 'aucun paramètre du catalogue ne s’ouvre plus à une liste de valeurs depuis RC4 (les cibles sont fixes) : la route refuse toute liste, la cible porte les valeurs permises' },
+    absents: {
+      enums: 'aucun paramètre du catalogue ne s’ouvre plus à une liste de valeurs depuis RC4 (les cibles sont fixes) : la route refuse toute liste, la cible porte les valeurs permises',
+      donneesLues: 'ce que l’agent lit d’un client se coche à l’écran (mode Simple, onglet Outils) ; Claude le lit dans get_agent, il ne l’élargit pas (2026-12-22)',
+    },
   },
   'DELETE /agents/:agentId/tools/:outilId': SANS_CORPS,
   // Supprimer un agent (B10, livraison 3b) : au oui d'un admin, préparé par `delete_agent`.

@@ -3,6 +3,7 @@ import type { KnowledgeStore } from '../knowledge';
 import { chercherConnaissance, type RechercheSemantique } from './connaissance';
 import type { AnalyseEtResume } from '../../crm/contact-store.pg';
 import type { AchatsShopifyVue } from '../../../web/lib/partage/achats-shopify';
+import { donneesPermises, type DonneesPermises } from '../../../web/lib/partage/donnees-agent';
 import { lireCibleOutilAgent, type CibleOutilAgent, type HandlerACible } from '../outils-maison';
 import { valeursDesChamps, type IssueAction, type ValeursAction } from '../actions';
 import {
@@ -215,6 +216,21 @@ async function achatsOuIndisponibles(deps: DepsResolveurMba, ctx: { tenantId: st
   }
 }
 
+/**
+ * La fiche du tour réduite à ce que l'administrateur a coché (`donneesPermises`). 🔴 Une liste BLANCHE : une clé que la
+ * projection gagnerait demain (`projectionPourTiers`) ne part pas au modèle d'un agent dont le choix ne la nomme pas.
+ */
+export function contactPermis(contact: Record<string, unknown>, p: DonneesPermises): Record<string, unknown> {
+  if (p.tout) return contact;
+  const champs = typeof contact.champs === 'object' && contact.champs !== null && !Array.isArray(contact.champs)
+    ? contact.champs as Record<string, unknown> : {};
+  return {
+    ...(p.nom ? { nom: contact.nom } : {}),
+    ...(p.etiquettes ? { tags: contact.tags } : {}),
+    champs: Object.fromEntries(Object.entries(champs).filter(([cle]) => p.champ(cle))),
+  };
+}
+
 const HANDLERS: Record<string, Handler> = {
   terminer: async ({ args }) => terminerAvec(args),
 
@@ -252,15 +268,21 @@ const HANDLERS: Record<string, Handler> = {
     return { contenu: { pose: true } };
   },
 
-  /** 🔴 La fiche contact telle que le tour l'a déjà lue : aucun moyen de désigner la fiche de quelqu'un
-   *  d'autre, puisque le modèle ne fournit pas d'identifiant ici. */
-  lire_contact: async ({ ctx }, deps) => (
-    ctx.contact === null ? { contenu: { connu: false } } : {
+  /**
+   * 🔴 La fiche contact telle que le tour l'a déjà lue : aucun moyen de désigner la fiche de quelqu'un d'autre, puisque le
+   * modèle ne fournit pas d'identifiant ici. Et seulement ce que l'administrateur a coché (2026-12-22) : ce qui ne l'est pas
+   * n'est ni lu ni rendu.
+   */
+  lire_contact: async ({ ctx, outil }, deps) => {
+    if (ctx.contact === null) return { contenu: { connu: false } };
+    const p = donneesPermises(outil.outputPaths);
+    return {
       contenu: {
-        connu: true, champs: ctx.contact, ...await analyseOuIndisponible(deps, ctx), ...await achatsOuIndisponibles(deps, ctx),
+        connu: true, champs: contactPermis(ctx.contact, p),
+        ...(p.echanges ? await analyseOuIndisponible(deps, ctx) : {}), ...(p.commandes ? await achatsOuIndisponibles(deps, ctx) : {}),
       },
-    }
-  ),
+    };
+  },
 
   /** Le bloc FIXÉ (RC4) : son scénario et son code viennent de la cible, jamais du modèle ni du parcours en cours. */
   envoyer_bloc: async (entree, deps) => {

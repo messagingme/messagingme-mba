@@ -1,4 +1,5 @@
 import type { FicheAgentContenu } from '../fiche';
+import { donneesPermises } from '../../../web/lib/partage/donnees-agent';
 
 /**
  * L'ordre du jour de l'entretien, et qui le conduit : le serveur, pas le modèle. Le modèle formule la
@@ -401,21 +402,30 @@ const CLE_LIEN_SUIVI = 'shopify_lien_suivi';
  * outil, généraliste : il rend toute la fiche, et sa description sert de CARTE (quand l'appeler, où regarder pour quelle
  * question), écrite d'après ce qui est branché. Plusieurs outils de lecture ajouteraient des appels et un choix de plus
  * au modèle, sans rien lui apprendre. `null` sans intégration qui écrive sur les fiches.
+ *
+ * `lues` : ce que l'administrateur a coché (`donneesPermises`), vide = tout. Une donnée fermée n'est pas nommée : la carte
+ * enverrait le modèle chercher ce que l'outil ne rend pas.
  */
-export function outilLireFiche(inv: Inventaire): { handler: string; description: string; nePasUtiliser: string } | null {
+export function outilLireFiche(inv: Inventaire, lues: readonly string[] = []): { handler: string; description: string; nePasUtiliser: string } | null {
   const i = integrationsUtiles(inv);
   if (i === null) return null;
+  const p = donneesPermises(lues);
+  const suivi = i.shopify && p.champ(CLE_LIEN_SUIVI);
+  const commandes = i.shopify && p.commandes;
+  const hubspot = i.hubspot.filter((c) => p.champ(c.cle));
   const sujets = [
-    ...(i.shopify ? ['une commande, une livraison ou un colis'] : []),
-    ...(i.hubspot.length > 0 ? ['son dossier ou son suivi'] : []),
+    ...(suivi || commandes ? ['une commande, une livraison ou un colis'] : []),
+    ...(hubspot.length > 0 ? ['son dossier ou son suivi'] : []),
+  ];
+  if (sujets.length === 0) return null;
+  const pourLivraison = [
+    ...(suivi ? [`le champ \`${CLE_LIEN_SUIVI}\` (le lien de suivi de son dernier colis, à donner tel quel)`] : []),
+    ...(commandes ? ['dans `shopify.commandes`, la date d’expédition (`expediee_le`), la date de paiement et les produits'] : []),
   ];
   const ouRegarder = [
-    ...(i.shopify
-      ? [`pour une livraison, le champ \`${CLE_LIEN_SUIVI}\` (le lien de suivi de son dernier colis, à donner tel quel) et, `
-        + 'dans `shopify.commandes`, la date d’expédition (`expediee_le`), la date de paiement et les produits']
-      : []),
-    ...(i.hubspot.length > 0
-      ? [`les champs venus de HubSpot : ${enumererBorne(i.hubspot.map((c) => `\`${c.cle}\` (${c.libelle})`))}`]
+    ...(pourLivraison.length > 0 ? [`pour une livraison, ${pourLivraison.join(' et, ')}`] : []),
+    ...(hubspot.length > 0
+      ? [`les champs venus de HubSpot : ${enumererBorne(hubspot.map((c) => `\`${c.cle}\` (${c.libelle})`))}`]
       : []),
   ];
   return {

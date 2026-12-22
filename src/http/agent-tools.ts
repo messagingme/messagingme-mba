@@ -17,6 +17,8 @@ import type { SortieAgent } from '../agent/agent-store';
 import { espaceVerifie, estUuid } from './scope';
 import { OutilNonActivable } from '../agent/catalog';
 import { gestesSchema } from '../agent/gestes';
+import { HANDLER_LIRE_FICHE } from '../agent/setup/couverture';
+import { DONNEE_RE, DONNEES_MAX } from '../../web/lib/partage/donnees-agent';
 
 /**
  * Les outils d'un agent IA : les lui donner, et seulement quand un humain l'a dit. Un outil actif est exécutable
@@ -114,6 +116,11 @@ export const patchSchema = z.object({
    */
   nature: z.enum(['pousse', 'integre']).optional(),
   outputPaths: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
+  /**
+   * Ce que « Lire la fiche du contact » rend à l'agent (2026-12-22). 🔴 Jamais vide : une liste vide se lit « tout » (les
+   * agents d'avant ce choix), et un écran qui l'enverrait pour dire « rien » ouvrirait la fiche entière.
+   */
+  donneesLues: z.array(z.string().regex(DONNEE_RE)).min(1).max(DONNEES_MAX).optional(),
 });
 export const drapeauSchema = z.object({ valeur: z.boolean() });
 
@@ -317,7 +324,7 @@ export async function modifierOutilDAgent(
   // L'outil visé, lu seulement quand le patch en dépend. Ni son origine ni son `handler` ne changent après coup :
   // cette lecture n'ouvre aucune fenêtre avec l'écriture qui suit.
   let cibleFixee: CibleOutilAgent | undefined;
-  if (d.enums || d.nature || d.cible !== undefined) {
+  if (d.enums || d.nature || d.cible !== undefined || d.donneesLues) {
     const outils = await deps.outils.listToutes(tenant, agentId);
     const cible = outils.find((o) => o.id === outilId);
     if (!cible) return refus(404, 'outil introuvable');
@@ -334,6 +341,9 @@ export async function modifierOutilDAgent(
     // à un réglage sans effet), et un outil MCP est importé « intègre », sans écran qui le règle, bien que son
     // résolveur respecte « pousse ».
     if (d.nature && cible.origin !== 'http') return refus(400, 'seule la nature d’un appel de connecteur API se modifie ici');
+    if (d.donneesLues && handlerMaison(cible) !== HANDLER_LIRE_FICHE) {
+      return refus(400, 'seul l’outil « Lire la fiche du contact » choisit ses données');
+    }
     // Une énumération ne se pose que sur un paramètre que le catalogue ouvre : sinon un appel direct pourrait
     // restreindre `requete` ou `valeur` et rendre l'outil inappelable, sans écran pour le défaire.
     if (d.enums) {

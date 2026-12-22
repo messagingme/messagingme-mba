@@ -227,6 +227,11 @@ export interface PatchOutil {
    */
   nature?: NatureOutil;
   outputPaths?: string[];
+  /**
+   * Ce que « Lire la fiche du contact » a le droit de rendre (`donneesPermises`), rangé dans la même colonne. Une clé à part :
+   * la paire nature et champs lus est celle d'un connecteur. 🔴 Jamais vide, une liste vide voulant dire « tout ».
+   */
+  donneesLues?: string[];
 }
 
 /**

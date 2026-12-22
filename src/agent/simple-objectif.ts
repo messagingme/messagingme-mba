@@ -97,7 +97,7 @@ export function assemblerObjectif(e: EntreeObjectif, presentation: string): stri
   parties.push('Avant de répondre à une question de fond, cherche dans la base de connaissance. Si la réponse n’y est '
     + 'pas, dis-le simplement au lieu de l’inventer.');
   if (e.donnees) {
-    parties.push('Pour une question sur une commande, une livraison ou un dossier, lis d’abord la fiche du contact.');
+    parties.push('Quand la réponse dépend de ce que l’on sait du client, lis d’abord la fiche du contact.');
   }
   if (e.transfert === 'oui') {
     parties.push('Quand une conversation correspond à ce que l’équipe veut traiter elle-même, passe-lui la main.');
