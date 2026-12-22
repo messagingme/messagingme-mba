@@ -28,6 +28,8 @@ on:
       # La doc en Markdown générée depuis les pages (lot 17) : un `.md` de `public/` changé seul doit passer
       # `lib/doc-md.test.ts`, sinon c'est le push front suivant qui devient rouge pour une raison étrangère.
       - 'web/public/**'
+      # La page des propositions est servie par la vitrine, mais jouée ici (`e2e/page-devis.spec.ts`).
+      - 'site/devis/**'
       - '.github/workflows/ci-web.yml'
   pull_request:
     paths:
@@ -36,6 +38,8 @@ on:
       # La doc en Markdown générée depuis les pages (lot 17) : un `.md` de `public/` changé seul doit passer
       # `lib/doc-md.test.ts`, sinon c'est le push front suivant qui devient rouge pour une raison étrangère.
       - 'web/public/**'
+      # La page des propositions est servie par la vitrine, mais jouée ici (`e2e/page-devis.spec.ts`).
+      - 'site/devis/**'
       - '.github/workflows/ci-web.yml'
 
 # Groupe DISTINCT de celui de `ci.yml` : un groupe partage ferait s'annuler les deux moities de la CI.

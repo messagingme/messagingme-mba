@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { DOSSIERS_PRIVES } from '../scripts/vitrine/privees';
+import { DOSSIERS_CHIFFRES, DOSSIERS_PRIVES } from '../scripts/vitrine/privees';
 import { SITE, lire, pagesHtml } from './vitrine-lecture';
 
 /**
@@ -10,12 +10,12 @@ import { SITE, lire, pagesHtml } from './vitrine-lecture';
  * des moteurs de recherche, et n'être citées par aucune page publique (seul le client reçoit l'adresse).
  */
 describe('pages privées de la vitrine', () => {
-  it.each(DOSSIERS_PRIVES)('%s : une page noindex, chiffrée, absente du plan du site', (dossier) => {
+  it.each(DOSSIERS_PRIVES)('%s : une page noindex, absente du plan du site, et chiffrée si elle porte son contenu', (dossier) => {
     const fichier = join(SITE, dossier, 'index.html');
     expect(existsSync(fichier), fichier).toBe(true);
     const html = readFileSync(fichier, 'utf8');
     expect(html).toMatch(/<meta name="robots" content="noindex, nofollow">/);
-    expect(html).toMatch(/crypto\.subtle\.decrypt/);
+    if (DOSSIERS_CHIFFRES.includes(dossier)) expect(html).toMatch(/crypto\.subtle\.decrypt/);
     expect(lire('sitemap.xml')).not.toContain(`/${dossier}`);
   });
 

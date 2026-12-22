@@ -66,6 +66,11 @@
       "permanent": true
     },
     {
+      "source": "/devis/",
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/pricing/",
       "destination": "/tarifs/",
       "permanent": true
@@ -119,6 +124,10 @@
     {
       "source": "/msh/api/devis/",
       "destination": "https://msh-proposition.vercel.app/api/devis"
+    },
+    {
+      "source": "/devis/:nom/",
+      "destination": "/devis/index.html"
     }
   ],
   "headers": [

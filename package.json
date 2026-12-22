@@ -35,7 +35,8 @@
     "vitrine:anglais": "tsx scripts/vitrine/anglais.ts",
     "vitrine:portugais": "tsx scripts/vitrine/portugais.ts",
     "vitrine:aide": "tsx scripts/vitrine/aide.ts",
-    "vitrine:grille": "tsx scripts/vitrine/grille-whatsapp.ts"
+    "vitrine:grille": "tsx scripts/vitrine/grille-whatsapp.ts",
+    "vitrine:devis": "tsx scripts/vitrine/devis.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1149.0",
