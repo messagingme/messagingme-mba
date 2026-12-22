@@ -128,7 +128,7 @@ function appWith(repo: FakeRepo, d: Deps = {}) {
     queue: new FakeQueue(),
     auth: { users: noUsers, secret: SECRET },
     ...(d.offreAuMontage
-      ? { offres: { offreDe: async () => ({ offre: d.offreAuMontage!, droits: DROITS[d.offreAuMontage!], retourEnBaseLe: null }) } }
+      ? { offres: { offreDe: async () => ({ offre: d.offreAuMontage!, droits: DROITS[d.offreAuMontage!], retourEnBaseLe: null, agence: null }) } }
       : {}),
     campaigns: {
       ...campagnesInertes,
@@ -168,7 +168,7 @@ function appWith(repo: FakeRepo, d: Deps = {}) {
       ...(d.journal ? { audit: async (_t: string, acteur: { userId: string | null }, action: string, cible: { kind: string; id: string }, detail?: unknown) => { d.journal!.push({ action, userId: acteur.userId, cible, detail }); } } : {}),
       modelesDuLancement: async () => d.modeles ?? null,
       creditDuLancement: async () => d.credit ?? null,
-      ...(d.offre ? { offres: { offreDe: async () => ({ offre: d.offre!, droits: DROITS[d.offre!], retourEnBaseLe: null }) } } : {}),
+      ...(d.offre ? { offres: { offreDe: async () => ({ offre: d.offre!, droits: DROITS[d.offre!], retourEnBaseLe: null, agence: null }) } } : {}),
       // Dépendance OPTIONNELLE côté serveur : absente, les routes de brouillon ne sont pas montées du tout.
       ...(d.drafts ? { drafts: d.drafts } : {}),
       ...(d.sansCible ? {} : {

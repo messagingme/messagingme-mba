@@ -262,7 +262,7 @@ export function monter(o: { offre?: Offre; publication?: Partial<DepsPublication
     liste: { toutRetirer: nonAttendu('toutRetirer') },
     historique: { ecrire: async () => {} },
     fils: { reprendreLesFilsDeMeta: nonAttendu('reprendreLesFilsDeMeta') },
-    offres: { offreDe: async () => ({ offre: offre.valeur, droits: DROITS[offre.valeur], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre: offre.valeur, droits: DROITS[offre.valeur], retourEnBaseLe: null, agence: null }) },
     adresses: { lire: async () => null, lister: async () => [] },
   };
   const audit: Array<{ action: string; userId: string | null; detail?: Record<string, unknown> }> = [];

@@ -72,7 +72,7 @@ function monter(o: { cible?: CibleConversation; regles?: Partial<ReglesAffectati
   return {
     a: buildServer({
       queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, inbox: deps,
-      offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
+      offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
     }),
     appels,
   };

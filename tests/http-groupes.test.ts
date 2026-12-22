@@ -55,7 +55,7 @@ function app(opts: { offre?: Offre; groupes?: Partial<GroupesDep> } = {}) {
     queue: new FakeQueue(),
     auth: { users: noUsers, secret: SECRET },
     groupes: deps,
-    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
   });
   return { server, appels, journal };
 }

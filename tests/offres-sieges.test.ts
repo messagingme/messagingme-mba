@@ -128,7 +128,7 @@ describe('🔴 le gel suit les sièges payés', () => {
 
   it('le gel d’un Pro dit l’offre : la phrase du membre suspendu n’envoie pas « au Pro »', async () => {
     const gel = creerGelMembres({
-      offres: { offreDe: async () => ({ offre: 'pro', droits: droitsDe('pro', null, 0), retourEnBaseLe: null }) },
+      offres: { offreDe: async () => ({ offre: 'pro', droits: droitsDe('pro', null, 0), retourEnBaseLe: null, agence: null }) },
       rang: async () => rang({ autresAvant: 1, admins: 2 }),
     });
     const h = await gel.horsOffre('t1', 'u4');

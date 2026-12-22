@@ -301,7 +301,7 @@ function banc(o: {
     liste: { toutRetirer: async () => ({ retires: 0, refuses: 0 }) },
     historique: { ecrire: async () => {} },
     fils: { reprendreLesFilsDeMeta: async () => 0 },
-    offres: { offreDe: async () => ({ offre: 'business', droits: DROITS.business, retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre: 'business', droits: DROITS.business, retourEnBaseLe: null, agence: null }) },
     adresses: { lire: async () => null, lister: async () => [] },
   };
   oui.deps.repondeur = repondeurDuOui;

@@ -279,6 +279,44 @@ describe.skipIf(!url)('rétention des conversations : la Base (Postgres)', () =>
     expect(await existe(ancien)).toBe(false);
   });
 
+  it('🔴 0367 : la descente due à une agence a sa grâce, chez ses marchands comme dans son propre espace ; un client direct n’en a pas', async () => {
+    const dernier = () => espaces[espaces.length - 1]!;
+    const agence = async (suspendueIlYa: number | null) => {
+      const conversation = await espace('itest-ret-agence', { creeIlYa: 400 });
+      const id = (await pool.query<{ id: string }>(
+        `insert into agences (tenant_id, nom, suspendue_le) values ($1, 'Agence', now() - make_interval(days => $2::int)) returning id`,
+        [dernier(), suspendueIlYa],
+      )).rows[0]!.id;
+      return { id, conversation };
+    };
+    const marchand = async (agenceId: string, formule: string, ilYa: number) => {
+      const conversation = await espace('itest-ret-marchand', { creeIlYa: 400 });
+      await pool.query(
+        'update tenants set agence_id = $2, formule_agence = $3, formule_agence_le = now() - make_interval(days => $4) where id = $1',
+        [dernier(), agenceId, formule, ilYa],
+      );
+      return conversation;
+    };
+    const aJour = await agence(null);
+    const suspendue29 = await agence(29);
+    const suspendue31 = await agence(31);
+    const cas: [string, string, boolean][] = [
+      ['Pro vers Free il y a 29 jours', await marchand(aJour.id, 'base', 29), true],
+      ['Pro vers Free il y a 31 jours', await marchand(aJour.id, 'base', 31), false],
+      ['Pro vers Solo il y a 29 jours', await marchand(aJour.id, 'solo', 29), true],
+      ['Pro vers Solo il y a 31 jours', await marchand(aJour.id, 'solo', 31), false],
+      ['en Pro, agence à jour', await marchand(aJour.id, 'pro', 300), true],
+      ['en Pro, agence suspendue il y a 29 jours', await marchand(suspendue29.id, 'pro', 300), true],
+      ['en Pro, agence suspendue il y a 31 jours', await marchand(suspendue31.id, 'pro', 300), false],
+      ['l’espace d’une agence à jour', aJour.conversation, true],
+      ['l’espace d’une agence suspendue il y a 29 jours', suspendue29.conversation, true],
+      ['l’espace d’une agence suspendue il y a 31 jours', suspendue31.conversation, false],
+      ['un client direct en Free depuis 400 jours', await espace('itest-ret-direct', { creeIlYa: 400 }), false],
+    ];
+    await new PgInboxStore(pool).purgeConversationsOlderThan(365, 100_000);
+    for (const [quoi, id, reste] of cas) expect(await existe(id), quoi).toBe(reste);
+  });
+
   it('🔴 J5 : en Base après la grâce, un réglage plus COURT que 30 jours reste respecté ; un réglage « jamais » ne protège plus', async () => {
     const court = await espace('itest-ret-base-court', { creeIlYa: 60 });
     const jamais = await espace('itest-ret-base-jamais', { creeIlYa: 60 });

@@ -33,7 +33,7 @@ export const plafondCoupe = new PlafondPartage(new CompteurDebitMemoire(), {
  * module sans parler d'offre ; un test de l'offre construit sa propre source.
  */
 export const offresToutOuvert: SourceOffres = {
-  offreDe: async () => ({ offre: 'entreprise', droits: DROITS.entreprise, retourEnBaseLe: null }),
+  offreDe: async () => ({ offre: 'entreprise', droits: DROITS.entreprise, retourEnBaseLe: null, agence: null }),
 };
 
 /**

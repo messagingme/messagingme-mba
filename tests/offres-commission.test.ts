@@ -8,7 +8,7 @@ import { DROITS, type Offre } from '../src/offres/offres';
  * rechargés y donnent 5 € de jetons, décision de Julien), 20 % en Pro (spec offres v2, livraison 5) et 10 % en Entreprise, lue dans la grille (`src/offres/offres.ts`), seule source. Le tour d'agent, son essai, la traduction et le
  * catalogue des modèles affiché la lisent par cette fonction.
  */
-const source = { offreDe: async (t: string) => ({ offre: t as Offre, droits: DROITS[t as Offre], retourEnBaseLe: null }) };
+const source = { offreDe: async (t: string) => ({ offre: t as Offre, droits: DROITS[t as Offre], retourEnBaseLe: null, agence: null }) };
 
 describe('la commission de l’espace', () => {
   it('🔴 100 % en Base, 20 % en Pro, 10 % en Entreprise : la grille, et elle seule', async () => {

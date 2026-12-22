@@ -183,7 +183,7 @@ function monter(outils: OutilComplet[] = [], sorties: SortieAgent[] = SORTIES) {
     },
     bibliothequeOutils: catalogue,
     // L'offre de l'espace : la console y est ouverte (un refus renvoie vers elle) ; un test de la formule Free la remplace.
-    offres: { offreDe: async () => ({ offre: 'entreprise', droits: DROITS.entreprise, retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre: 'entreprise', droits: DROITS.entreprise, retourEnBaseLe: null, agence: null }) },
     // Les scénarios de l'espace, tels que l'API les lit : la version PUBLIÉE de WF porte le bloc CODE (relecture de la 7g-3).
     scenariosApi: {
       scenarios: {
@@ -686,7 +686,7 @@ describe('set_agent_limits : le contact inconnu renvoie à l’onglet où il s�
 
   it('🔴 en formule Free, la console est fermée : le refus ne renvoie pas vers elle, il dit la formule qui l’ouvre (relecture de la 7g-2)', async () => {
     const { deps } = monter();
-    (deps as { offres: unknown }).offres = { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null }) };
+    (deps as { offres: unknown }).offres = { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: null }) };
     for (const unknown_contact of ['tous', 'lecture_seule']) {
       // L'agent du montage est à « lecture_seule » : « tous » est hors liste, « lecture_seule » ne resserre pas un agent fermé.
       const m = unknown_contact === 'tous' ? deps : (() => {

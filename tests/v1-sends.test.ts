@@ -1099,7 +1099,7 @@ describe('l’action « Lancer un scénario » d’un workflow HubSpot, par le v
   });
 
   it('🔴 une offre sans scénarios : `hors_offre`, rien ne part', async () => {
-    const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null }) };
+    const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null, agence: null }) };
     const { sends, cap } = app({ offres: base });
     expect(await envoyerPourWorkflow(branche(sends), lancement(), libre)).toEqual({ issue: 'hors_offre' });
     expect(cap.sends).toEqual([]);
@@ -1727,7 +1727,7 @@ describe('POST /v1/sends : forme, numéro, débit, droits', () => {
   });
 
   it('🔴 en Base (lot 6, B2a) : un scénario ou un bloc est refusé TOUT DE SUITE en 402, avant le compteur et la clé ; un modèle passe', async () => {
-    const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null }) };
+    const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null, agence: null }) };
     const { server, cap, idem } = app({ offres: base });
     for (const [corps, cle] of [[SCN('scn_template'), 'i-base-scn'], [NODE('nod_tpl'), 'i-base-nod']] as const) {
       const res = await envoyer(server, { ...corps, recipients: [{ contactId: C1 }] }, cle);
@@ -2114,7 +2114,7 @@ describe('jugerCible : la cible d’un envoi, jugée sans rien écrire (CSM, B8)
     const { sends } = app();
     expect(await jugerCible(sends, 't1', corps(SCN('scn_template')))).toMatchObject({ ok: true, label: 'scn_template', workflowId: 'wf-scn_template' });
     expect(await jugerCible(sends, 't1', corps(SCN('scn_session')))).toMatchObject({ ok: false, reponse: { statut: 422, corps: { code: 'unsendable_target' } } });
-    const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null }) };
+    const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null, agence: null }) };
     expect(await jugerCible(app({ offres: base }).sends, 't1', corps(SCN('scn_template'))))
       .toMatchObject({ ok: false, reponse: { statut: 402, corps: { code: 'plan_feature_unavailable' } } });
   });
@@ -2354,7 +2354,7 @@ describe('POST /v1/sends : le PDF propre au destinataire (`recipients[0].documen
         envoyer: (t, corps, compter, options) => lancerEnvoiPublic(a.sends, t, corps, undefined, compter, options),
         filiere: async () => 'api',
         lectures: { workflows: { getById: async () => ({ id: 'wf-h', rayon: 'hubspot', graph }) as never }, indices: { get: async () => [] } },
-        offres: { offreDe: async () => ({ offre: 'entreprise', droits: DROITS.entreprise, retourEnBaseLe: null }) },
+        offres: { offreDe: async () => ({ offre: 'entreprise', droits: DROITS.entreprise, retourEnBaseLe: null, agence: null }) },
         tirs: { firedSince: async () => 0, markFired: async () => true, clearFired: async () => {} }, plafondParHeure: 0,
       };
       return servirLigneHubspot(deps, 't1', {

@@ -13,7 +13,7 @@ const INERTES = mcpChiffresInertes.chiffres;
 /** Appelle un outil de chiffres sur un espace de l'offre donnée, avec les dépendances données (le reste inerte). */
 function appelerOutil(nom: string, chiffres: Omit<Partial<DepsChiffresMcp>, 'stats'> & { stats?: Partial<DepsChiffresMcp['stats']> }, offre: 'base' | 'pro' = 'pro') {
   const deps = {
-    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
     chiffres: { ...INERTES, ...chiffres, stats: { ...INERTES.stats, ...chiffres.stats } },
   } as unknown as DepsMcp;
   const o = OUTILS_CHIFFRES.find((x) => x.nom === nom)!;
@@ -102,7 +102,7 @@ describe('get_message_stats selon l’offre', () => {
         rcs: { simple: 0, conversationnel: 0, cout: 0 }, total: 0.12, currency: 'EUR', nonChiffrables: 0, sansCategorie: 0, sansTarif: 0,
       }),
     };
-    const deps = { offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) }, chiffres } as unknown as DepsMcp;
+    const deps = { offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) }, chiffres } as unknown as DepsMcp;
     return { appeler: (args: Record<string, unknown> = {}) => outil.executer(deps, 't1', args, null), appels };
   }
   const jour = todayParis();

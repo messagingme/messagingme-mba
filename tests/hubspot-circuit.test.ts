@@ -40,7 +40,7 @@ function monter(o: {
       workflows: { getById: async (id, t) => (id === 'wf-1' && t === 't1' ? { id, rayon: o.rayon ?? 'hubspot', graph: o.graphe ?? graphe() } as WorkflowRow : null) },
       indices: { get: async () => o.indices ?? [] },
     },
-    offres: { offreDe: async () => ({ offre: o.offre ?? 'entreprise', droits: DROITS[o.offre ?? 'entreprise'], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre: o.offre ?? 'entreprise', droits: DROITS[o.offre ?? 'entreprise'], retourEnBaseLe: null, agence: null }) },
     tirs: {
       firedSince: async (id) => { tirs.push(`compte:${id}`); return o.tires ?? 0; },
       markFired: async (id, waId, marqueur) => { tirs.push(`tir:${id}:${waId}:${marqueur ?? ''}`); return o.claim ?? true; },

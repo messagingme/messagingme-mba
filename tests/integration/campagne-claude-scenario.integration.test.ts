@@ -229,7 +229,7 @@ describe.skipIf(!url)('la campagne de scénario préparée par Claude (B10, livr
       executor: { demarrer: async (_type, _t, _wf, graphe) => { joues.push(String(graphe.nodes[1]?.data.body)); return true; } },
       scenarios,
       contacts: { findIdByWaId: async () => null },
-      offres: { offreDe: async () => ({ offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null }) } as unknown as SourceOffres,
+      offres: { offreDe: async () => ({ offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null, agence: null }) } as unknown as SourceOffres,
     });
     // Le démarrage d'un destinataire de campagne, comme le moteur des campagnes le demande (`startWorkflow`) ; sans ouverture
     // figée, ce test garde sa mesure de ce que lance le moteur (la 9d la compare, `campagne-ouverture-figee`).

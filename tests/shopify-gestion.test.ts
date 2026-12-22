@@ -113,7 +113,7 @@ function monter(o: {
 
 /** Les dépendances des outils MCP : la gestion, et l'offre de l'espace (la Free n'a pas les scénarios). */
 const mcpDe = (deps: DepsGestionShopify, offre: Offre = 'pro'): DepsMcp => ({
-  shopify: deps, offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
+  shopify: deps, offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
 }) as unknown as DepsMcp;
 
 describe('connecter une boutique', () => {

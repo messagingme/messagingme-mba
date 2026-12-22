@@ -334,7 +334,7 @@ describe('l’effacement par Claude (2026-12-17 : plus de clic dans la console)'
     const { d, traces, effacement } = monter(fiches);
     // La limite du jour de la console et de l'API, sur un compteur en mémoire, et les fiches comptées que l'on fait varier.
     effacement.suppressionsDuJour = new QuotaSuppressions({
-      offres: { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null }) },
+      offres: { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: null }) },
       compteur: new CompteurDebitMemoire(), contacts: { placesContacts: async () => ({ ...etat }) },
     });
     expect(await effacer(d, { tags: ['vieux'] })).toMatchObject({ deleted: 50 });

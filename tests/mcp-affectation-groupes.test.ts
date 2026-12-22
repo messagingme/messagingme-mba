@@ -28,7 +28,7 @@ function monter(o: { offre?: 'pro' | 'business'; envoi?: Envoi; groupeDeLaConver
   const regles: ReglesAffectation = { ...REGLES_PAR_DEFAUT };
   const offre = o.offre ?? 'business';
   const deps = {
-    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
     journal: async (...a: unknown[]) => { traces.push(a); },
     inbox: {
       envoyerAuGroupe: async (...a: unknown[]) => {

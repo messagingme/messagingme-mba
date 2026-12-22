@@ -395,7 +395,7 @@ export function bancDuFil(o: OptionsBanc = {}): {
         repondeurDelaiScenarioS: o.delaiScenarioS ?? 86400, controlHandbackSeconds: o.delaiRepriseSecondes ?? null,
       }),
     },
-    offres: { offreDe: async () => ({ offre: o.offre ?? 'entreprise', droits: DROITS[o.offre ?? 'entreprise'], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre: o.offre ?? 'entreprise', droits: DROITS[o.offre ?? 'entreprise'], retourEnBaseLe: null, agence: null }) },
     delaiRepriseParDefautMs: DELAI_REPRISE_DEFAUT_MS,
     numeros: {
       getTenantPhoneNumberId: async () => (o.numero === undefined ? 'pn1' : o.numero),

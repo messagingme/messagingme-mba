@@ -89,7 +89,7 @@ function monter(m: Monde): DepsRelectureWoo {
       },
       indices: { get: async () => [] },
     },
-    offres: { offreDe: async () => ({ offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null, agence: null }) },
     ficheParTelephone: async () => 'fiche-1',
     emails: { emettre: async (e) => { m.emails.push(e); return {}; } },
     pageOffre: 'https://console.test/offre',

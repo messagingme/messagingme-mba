@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { creerVueOffre, statutDuPro } from '../src/offres/vue';
+import type { AgenceDeLEspace } from '../src/offres/offre.pg';
 import type { ResumePro } from '../src/offres/abonnements-offre.pg';
 import {
   DROITS, FONCTIONS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SIEGE_BUSINESS_HT_CENTIMES, droitsDe, type Limites, type Offre,
@@ -20,7 +21,7 @@ function vue(
   abonnement: ResumePro | null = null, essai: { formule: 'solo' | 'pro'; finLe: Date | null } | null = null,
 ) {
   return creerVueOffre({
-    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
     usage: async () => ({ contacts: 42, automations: 3, membres: 1 }),
     modelesDuMois: { etatDuMois: async () => mois },
     proEnVente,
@@ -47,6 +48,32 @@ describe('la suite du numéro fourni dans la vue (lot 6, B2b)', () => {
   });
 });
 
+describe('le lien avec une agence dans la vue (0367)', () => {
+  const avec = (agence: AgenceDeLEspace, essai: { formule: 'pro'; finLe: Date } | null = null) => creerVueOffre({
+    offres: { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null, agence }) },
+    usage: async () => ({ contacts: 0, automations: 0, membres: 1 }),
+    modelesDuMois: { etatDuMois: async () => null },
+    proEnVente: true, soloEnVente: true, suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true,
+    abonnement: async () => null, ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => essai,
+  })('t1');
+  const fini = { formule: 'pro' as const, finLe: new Date('2026-01-01T00:00:00Z') };
+
+  it('🔴 la vue le rend tel quel, et ne propose aucun essai à un marchand ni à une agence', async () => {
+    for (const agence of [{ role: 'agence' }, { role: 'marchand', nom: 'Agence' }] as const) {
+      const v = await avec(agence);
+      expect(v.agence).toEqual(agence);
+      expect(v.essai.possible, agence.role).toBe(false);
+      expect((await avec(agence, fini)).essai.termine, agence.role).toBeNull();
+    }
+  });
+
+  it('un client direct garde son essai et l’écran de fin d’essai', async () => {
+    expect((await avec(null)).agence).toBeNull();
+    expect((await avec(null)).essai.possible).toBe(true);
+    expect((await avec(null, fini)).essai.termine).not.toBeNull();
+  });
+});
+
 describe('creerVueOffre', () => {
   it('🔴 une Base : aucune fonction gardée, ses limites, et les modèles CONSOMMÉS ce mois-ci', async () => {
     const v = await vue('base', { max: 1000, reste: 750 })('t1');
@@ -67,7 +94,7 @@ describe('creerVueOffre', () => {
 
   it('🔴 la vue dit combien de contacts dépassent la limite (2026-10-26) : 0 sous elle et pile à elle, 0 sans limite', async () => {
     const avecContacts = (offre: Offre, contacts: number) => creerVueOffre({
-      offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
+      offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
       usage: async () => ({ contacts, automations: 0, membres: 1 }),
       modelesDuMois: { etatDuMois: async () => null },
       proEnVente: true, soloEnVente: false, suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true,
@@ -206,7 +233,7 @@ describe('les sièges du Pro dans la vue (spec offres v2, livraison 7)', () => {
   ) => creerVueOffre({
     offres: {
       offreDe: async () => ({
-        offre, droits: droitsDe(offre, null, pro?.sieges ?? 0, pro?.packsContacts ?? 0), retourEnBaseLe: null,
+        offre, droits: droitsDe(offre, null, pro?.sieges ?? 0, pro?.packsContacts ?? 0), retourEnBaseLe: null, agence: null,
         pro: pro && { ...pro, packsContacts: pro.packsContacts ?? 0 },
       }),
     },
@@ -246,7 +273,7 @@ describe('les sièges du Pro dans la vue (spec offres v2, livraison 7)', () => {
     const v = await creerVueOffre({
       offres: {
         offreDe: async () => ({
-          offre: 'business' as const, retourEnBaseLe: null, business: { contactsInclus: 8000, packsContacts: 2 },
+          offre: 'business' as const, retourEnBaseLe: null, agence: null, business: { contactsInclus: 8000, packsContacts: 2 },
           droits: droitsDe('business', { utilisateurs: null, conservationJours: null, contacts: 8000 }, 0, 2),
         }),
       },

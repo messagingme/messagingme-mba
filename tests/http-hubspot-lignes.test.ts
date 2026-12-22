@@ -58,7 +58,7 @@ function app(o: { offre?: Offre; lignes?: LigneHubspot[] } = {}) {
     ligneHubspot: async () => 'reliee',
   };
   const offre = o.offre ?? 'entreprise';
-  const offres: SourceOffres = { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) };
+  const offres: SourceOffres = { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) };
   return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, hubspotLignes: { gestion }, offres }), ecritures };
 }
 

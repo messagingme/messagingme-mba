@@ -988,6 +988,7 @@ export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles' | 'compte
       suiteDuNumero: null, essai: { jours: 14, possible: false, finLe: null, joursSolo: 7, formule: null, termine: null }, sieges: null, prixSiege: null, packsContacts: null, prixPackContacts: null, abonnement: null,
       upgradeUrl: 'https://console.inerte.test/offre',
       ongletCreditWhatsapp: false,
+      agence: null,
     }),
     pro: { ouvrir: neDevraitPasEtreAppelee('offre.pro.ouvrir') },
     option: { ouvrir: neDevraitPasEtreAppelee('offre.option.ouvrir'), etat: neDevraitPasEtreAppelee('offre.option.etat') },

@@ -3,6 +3,7 @@ import { enTransaction } from '../db/transaction';
 import { ficheActive } from '../crm/contact-store.pg';
 import { DROITS, droitsDe, ORDRE_DES_OFFRES, type Droits, type Offre } from './offres';
 import { automationComptee } from './automations';
+import { OCCUPE_UNE_PLACE_SQL } from './membres';
 import { PACKS_BUSINESS_VIVANTS_SQL } from './packs-business.pg';
 import { SOLDE_REPRISE_CREDIT_MICRO_EUR } from '../../web/lib/partage/credit-whatsapp';
 
@@ -28,7 +29,14 @@ export interface OffreEspace {
    * payés sur leur abonnement à part (`packs_contacts_business`), déjà comptés dans `droits`. `null` ou absent hors Business.
    */
   business?: { contactsInclus: number; packsContacts: number } | null;
+  /**
+   * Le lien de l'espace avec une agence (0367) : il EST l'espace d'une agence, ou celui d'un marchand qu'elle règle (`nom`,
+   * le sien), ou ni l'un ni l'autre. Requis : l'oublier ouvrirait les achats chez un marchand sans rien signaler.
+   */
+  agence: AgenceDeLEspace;
 }
+
+export type AgenceDeLEspace = { role: 'agence' } | { role: 'marchand'; nom: string } | null;
 
 export interface SourceOffres {
   offreDe(tenantId: string): Promise<OffreEspace>;
@@ -45,7 +53,7 @@ export class PgOffresStore implements SourceOffres {
       offre: string; entreprise_utilisateurs: number | null; entreprise_contacts: number | null;
       entreprise_commission_pct: number | null; conservation: number | null; dernier_fini: Date | null;
       sieges: number | null; packs_contacts: number | null; periodicite: 'mois' | 'an' | null; business_utilisateurs: number | null;
-      business_contacts: number | null; packs_business: number | null;
+      business_contacts: number | null; packs_business: number | null; agence_du_marchand: string | null; est_agence: boolean;
     }>(
       `select offre_de_l_espace($1::uuid) as offre,
               ${PACKS_BUSINESS_VIVANTS_SQL('$1::uuid')} as packs_business,
@@ -58,7 +66,9 @@ export class PgOffresStore implements SourceOffres {
               (select max(a.fini_le) from abonnements_offre a where a.tenant_id = $1::uuid) as dernier_fini,
               (select a.sieges from abonnements_offre a where a.tenant_id = $1::uuid and a.fini_le is null) as sieges,
               (select a.packs_contacts from abonnements_offre a where a.tenant_id = $1::uuid and a.fini_le is null) as packs_contacts,
-              (select a.periodicite from abonnements_offre a where a.tenant_id = $1::uuid and a.fini_le is null) as periodicite`,
+              (select a.periodicite from abonnements_offre a where a.tenant_id = $1::uuid and a.fini_le is null) as periodicite,
+              (select g.nom from tenants t join agences g on g.id = t.agence_id where t.id = $1::uuid) as agence_du_marchand,
+              exists (select 1 from agences g where g.tenant_id = $1::uuid) as est_agence`,
       [tenantId],
     );
     const l = r.rows[0];
@@ -87,6 +97,7 @@ export class PgOffresStore implements SourceOffres {
       retourEnBaseLe: offre === 'base' ? (l?.dernier_fini ?? null) : null,
       pro,
       business,
+      agence: l?.agence_du_marchand != null ? { role: 'marchand', nom: l.agence_du_marchand } : l?.est_agence ? { role: 'agence' } : null,
     };
   }
 
@@ -101,7 +112,7 @@ export class PgOffresStore implements SourceOffres {
     const r = await this.pool.query<{ contacts: number; automations: number; membres: number }>(
       `select (select count(*) from contacts c where c.tenant_id = $1::uuid and ${ficheActive('c')})::int as contacts,
               (select count(*) from automations a where a.tenant_id = $1::uuid and ${automationComptee('a')})::int as automations,
-              (select count(*) from users u where u.tenant_id = $1::uuid and u.disabled_at is null)::int as membres`,
+              (select count(*) from users u where u.tenant_id = $1::uuid and ${OCCUPE_UNE_PLACE_SQL('u')})::int as membres`,
       [tenantId],
     );
     const l = r.rows[0];

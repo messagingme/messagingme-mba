@@ -32,7 +32,7 @@ function monter(rows: AutomationRow[], offre: Offre, anciennes: string[]) {
       clearFired: async () => {},
       plusAnciennes: async (tenantId, n) => { lectures.push({ tenantId, n }); return new Set(anciennes.slice(0, n)); },
     },
-    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
     evalContext: async () => null,
     startWorkflow: async (d) => { demarrees.push(d.workflowId); return true; },
     ecrireAccord: aucunAccordEcrit,

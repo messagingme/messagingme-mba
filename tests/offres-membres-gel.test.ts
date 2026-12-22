@@ -40,7 +40,7 @@ describe('creerGelMembres', () => {
   it('🔴 rend la limite et son maximum ; sans limite, le rang n’est même pas lu', async () => {
     const lus: string[] = [];
     const gel = (offre: Offre) => creerGelMembres({
-      offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
+      offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
       rang: async (_t, u) => { lus.push(u); return rang({ estAdmin: false, autresAvant: 0, admins: 1 }); },
     });
     expect(await gel('base').horsOffre('t1', 'u2')).toEqual({ limite: 'utilisateurs', max: 1, offre: 'base' });
@@ -52,7 +52,7 @@ describe('creerGelMembres', () => {
     const lus: string[] = [];
     const limitee = { ...DROITS.entreprise, limites: { ...DROITS.entreprise.limites, utilisateurs: 2 } };
     const gel = creerGelMembres({
-      offres: { offreDe: async () => ({ offre: 'entreprise', droits: limitee, retourEnBaseLe: null }) },
+      offres: { offreDe: async () => ({ offre: 'entreprise', droits: limitee, retourEnBaseLe: null, agence: null }) },
       rang: async (_t, u) => { lus.push(u); return rang({ estAdmin: false, autresAvant: 5, admins: 1 }); },
     });
     expect(await gel.horsOffre('t1', 'u7')).toBeNull();
@@ -62,7 +62,7 @@ describe('creerGelMembres', () => {
   it('🔴 en Business, posé à la main comme l’Entreprise : sa limite ne suspend personne (spec Business, choix relu)', async () => {
     const lus: string[] = [];
     const gel = creerGelMembres({
-      offres: { offreDe: async () => ({ offre: 'business', droits: DROITS.business, retourEnBaseLe: null }) },
+      offres: { offreDe: async () => ({ offre: 'business', droits: DROITS.business, retourEnBaseLe: null, agence: null }) },
       rang: async (_t, u) => { lus.push(u); return rang({ estAdmin: false, autresAvant: 9, admins: 1 }); },
     });
     expect(await gel.horsOffre('t1', 'u12')).toBeNull();
@@ -70,7 +70,7 @@ describe('creerGelMembres', () => {
   });
 
   it('un membre introuvable (supprimé entre-temps) n’est pas gelé ici : la garde le refuse déjà en 401', async () => {
-    const gel = creerGelMembres({ offres: { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null }) }, rang: async () => null });
+    const gel = creerGelMembres({ offres: { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: null }) }, rang: async () => null });
     expect(await gel.horsOffre('t1', 'u9')).toBeNull();
   });
 });

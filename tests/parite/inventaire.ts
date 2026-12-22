@@ -55,7 +55,7 @@ const bouchon = (): unknown => new Proxy(function () {} as never, {
 const bouchonne = (valeurs: Record<string, unknown> = {}): never => new Proxy(valeurs, {
   get: (c, p) => (typeof p === 'symbol' ? undefined : Object.hasOwn(c, p) ? c[p] : bouchon()),
 }) as never;
-const espacePro: SourceOffres = { offreDe: async () => ({ offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null }) };
+const espacePro: SourceOffres = { offreDe: async () => ({ offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null, agence: null }) };
 const adminT1 = async (req: FastifyRequest): Promise<void> => {
   (req as { auth?: unknown }).auth = { tenantId: 't1', userId: 'u1', role: 'admin' };
 };

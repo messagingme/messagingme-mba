@@ -86,7 +86,7 @@ function monter(o: {
       },
     },
     gatewayDisponible: o.gateway ?? true,
-    offres: { offreDe: async () => ({ offre: o.offre ?? 'entreprise', droits: DROITS[o.offre ?? 'entreprise'], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre: o.offre ?? 'entreprise', droits: DROITS[o.offre ?? 'entreprise'], retourEnBaseLe: null, agence: null }) },
     adresses: {
       lire: async (_t, id) => (o.adresses ?? []).find((x) => x.id === id) ?? null,
       lister: async () => o.adresses ?? [],

@@ -96,7 +96,7 @@ function monter(o: { widgets?: WidgetRow[]; liens?: string[]; scenarios?: Array<
     phrasesDesLiens: async () => o.liens ?? [],
     messagesContenantLaPhrase: async () => 0,
     // Entreprise, tout ouvert, sauf quand le test parle d'offre (la limite de widgets).
-    offres: o.offre ? { offreDe: async () => ({ offre: o.offre!, droits: DROITS[o.offre!], retourEnBaseLe: null }) } : offresToutOuvert,
+    offres: o.offre ? { offreDe: async () => ({ offre: o.offre!, droits: DROITS[o.offre!], retourEnBaseLe: null, agence: null }) } : offresToutOuvert,
     scenarioEtat: async (t, id) => {
       if ((t === 't1' && id === WF_T1) || (t === 't2' && id === WF_T2)) return 'ok';
       return t === 't1' && id === WF_T1_NON_PUBLIE ? 'vide' : 'inconnu';

@@ -172,6 +172,14 @@ describe('la purge porte la MEME regle que retentionEffective', () => {
     for (const o of ['pro', 'solo']) expect(descenteDepuisSql('o').split(`when '${o}' then`)[1]!.split(/when '|end/)[0]!, o).toContain(FIN_ESSAI_SQL);
   });
 
+  it('🔴 0367 : la formule changee par une agence et sa suspension datent la descente, sinon le marchand est purge sans grace', () => {
+    const branche = (o: string) => descenteDepuisSql('o').split(`when '${o}' then`)[1]!.split(/when '|\bend\b/)[0]!;
+    for (const [o, texte] of [['base', BASE_DEPUIS_SQL], ['pro', branche('pro')], ['solo', branche('solo')]] as const) {
+      expect(texte, o).toContain('t.formule_agence_le');
+      expect(texte, o).toContain('max(g.suspendue_le) from agences g where g.id = t.agence_id or g.tenant_id = t.id');
+    }
+  });
+
   it('🔴 jaune 6 : la duree de chaque espace est MATERIALISEE une fois, pas recalculee par conversation', () => {
     expect(PURGE).toMatch(/with durees as materialized \(/);
   });

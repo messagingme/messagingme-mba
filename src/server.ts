@@ -702,7 +702,7 @@ export interface Gardes {
 const SANS_PLAFOND: PreHandler = async () => {};
 
 /** Sans offre câblée (`ServerDeps.offres` absente), chaque espace est en Entreprise : voir la note de `ServerDeps`. */
-const toutOuvert: SourceOffres = { offreDe: async () => ({ offre: 'entreprise', droits: DROITS.entreprise, retourEnBaseLe: null }) };
+const toutOuvert: SourceOffres = { offreDe: async () => ({ offre: 'entreprise', droits: DROITS.entreprise, retourEnBaseLe: null, agence: null }) };
 
 /** Une entrée du registre, une fois son type de dépendances effacé (voir `entree`). */
 export interface ModuleMonte {

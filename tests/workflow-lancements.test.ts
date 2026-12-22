@@ -270,7 +270,7 @@ function banc(detenteur: ControlOwner = 'app_workflow', surcharges: Partial<Work
     executor,
     scenarios: { getById: async (id, t) => { lectures.push(`${t}/${id}`); return SCENARIOS[id] ?? null; } },
     contacts: { findIdByWaId: async (t, waId) => { recherches.push(`${t}/${waId}`); return 'c-fiche'; } },
-    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
   });
   return { b, lancements, executor, envois, emis, crees, lectures, recherches };
 }

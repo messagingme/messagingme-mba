@@ -66,7 +66,7 @@ class FauxIndices {
 }
 class FauxOffres {
   constructor(private readonly offre: 'base' | 'pro') {}
-  async offreDe(): Promise<OffreEspace> { return { offre: this.offre, droits: DROITS[this.offre], retourEnBaseLe: null }; }
+  async offreDe(): Promise<OffreEspace> { return { offre: this.offre, droits: DROITS[this.offre], retourEnBaseLe: null, agence: null }; }
 }
 type CibleArret = { origine: string } | { prefixe: string; waId?: string } | { workflowIds: readonly string[] };
 class FauxParcours {

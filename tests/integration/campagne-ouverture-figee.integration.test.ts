@@ -47,7 +47,7 @@ describe.skipIf(!url)('la campagne de scénario figée sur son modèle d’ouver
   const prepare = OUTILS.find((o) => o.nom === 'prepare_campaign')!;
   const getCampaign = OUTILS.find((o) => o.nom === 'get_campaign')!;
   const PERSONNE = { userId: 'u-itest-9d', autorisationId: 'aut-itest-9d' };
-  const OFFRE_PRO = { offreDe: async () => ({ offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null }) } as unknown as SourceOffres;
+  const OFFRE_PRO = { offreDe: async () => ({ offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null, agence: null }) } as unknown as SourceOffres;
 
   interface Espace { tenantId: string; numero: string; contacts: string[] }
 

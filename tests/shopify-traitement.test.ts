@@ -159,7 +159,7 @@ class FauxOffres {
   constructor(private readonly offre: 'base' | 'pro') {}
   async offreDe(): Promise<OffreEspace> {
     this.lus += 1;
-    return { offre: this.offre, droits: DROITS[this.offre], retourEnBaseLe: null };
+    return { offre: this.offre, droits: DROITS[this.offre], retourEnBaseLe: null, agence: null };
   }
 }
 type CibleArret = { origine: string } | { prefixe: string; waId?: string } | { workflowIds: readonly string[] };

@@ -21,6 +21,13 @@ export function roleAdminEffectifSql(u: string): string {
   return `(${u}.role = 'admin' or offre_de_l_espace(${u}.tenant_id) = 'pro')`;
 }
 
+/**
+ * 🔴 UN COMPTE QUI OCCUPE UNE PLACE DE L'OFFRE : actif, et pas tenu par l'agence de l'espace (0367). Le seul texte, lu par la
+ * limite à l'invitation, le rang des membres et l'usage affiché : un écart ferait refuser une place que l'écran dit libre.
+ * `u` est l'alias de `users`.
+ */
+export const OCCUPE_UNE_PLACE_SQL = (u: string): string => `${u}.disabled_at is null and not ${u}.membre_agence`;
+
 /** Les limites de membres d'une offre (`droits.limites`) : `null` = sans limite. */
 export interface LimitesMembres {
   utilisateurs: number | null;
@@ -79,6 +86,7 @@ export interface GelMembres {
 /**
  * Le gel des membres, sur l'offre en cache : le rang n'est lu que pour un espace limité (Base, Pro), une seule requête
  * de plus par appel de ces espaces. Un membre introuvable n'est pas gelé ici : la garde le refuse déjà (session révoquée).
+ * Un compte de l'agence n'a pas de rang (`rangMembre`), donc jamais gelé.
  * 🔴 En Entreprise, jamais (décision de Julien du 2026-10-07) : une limite posée depuis `/ops` est un contrat négocié,
  * elle ne bloque que les invitations (`verifierPlaceMembre`) et ne coupe personne sur un chiffre tapé. Le Business, posé
  * à la main comme elle (spec du 2026-10-27), suit la même règle.
@@ -121,9 +129,9 @@ export async function verifierPlaceMembre(
 ): Promise<void> {
   if (limites.utilisateurs === null && limites.admins === null) return;
   const r = await q.query<{ membres: number; admins: number }>(
-    `select count(*)::int as membres, (count(*) filter (where role = 'admin'))::int as admins
-       from users
-      where tenant_id = $1 and disabled_at is null and ($2::uuid is null or id <> $2::uuid)`,
+    `select count(*)::int as membres, (count(*) filter (where u.role = 'admin'))::int as admins
+       from users u
+      where u.tenant_id = $1 and ${OCCUPE_UNE_PLACE_SQL('u')} and ($2::uuid is null or u.id <> $2::uuid)`,
     [tenantId, exclure],
   );
   const { membres, admins } = r.rows[0] ?? { membres: 0, admins: 0 };

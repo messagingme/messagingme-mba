@@ -2,6 +2,7 @@ import '../../src/charger-env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
+import { PgOffresStore } from '../../src/offres/offre.pg';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -104,6 +105,20 @@ describe.skipIf(!url)('0367 : l’offre des agences et de leurs marchands', () =
     expect(await offre(t)).toBe('solo');
     await suspendre(a, null);
     expect(await offre(t)).toBe('pro');
+  });
+
+  it('🔴 le lien avec l’agence, tel que les gardes des achats le lisent ; un client direct n’en a aucun', async () => {
+    const t = await espace();
+    const a = await agence(t);
+    const m = await marchand(a, 'solo');
+    const store = new PgOffresStore(pool);
+    expect(await store.offreDe(t)).toMatchObject({ offre: 'pro', agence: { role: 'agence' } });
+    expect(await store.offreDe(m)).toMatchObject({ offre: 'solo', agence: { role: 'marchand', nom: 'Agence' } });
+    await suspendre(a, new Date());
+    expect((await store.offreDe(t)).agence).toEqual({ role: 'agence' });
+    expect(await store.offreDe(m)).toMatchObject({ offre: 'base', agence: { role: 'marchand', nom: 'Agence' } });
+    expect((await store.offreDe(await espace())).agence).toBeNull();
+    expect((await store.offreDe('00000000-0000-4000-8000-000000000000')).agence).toBeNull();
   });
 
   it('une formule sans agence, une agence sans formule ou une formule inconnue sont refusées', async () => {

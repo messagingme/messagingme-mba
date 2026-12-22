@@ -117,7 +117,7 @@ function monter(o: {
         return true;
       },
     },
-    offres: { offreDe: async () => ({ offre: o.offre ?? 'entreprise', droits: DROITS[o.offre ?? 'entreprise'], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre: o.offre ?? 'entreprise', droits: DROITS[o.offre ?? 'entreprise'], retourEnBaseLe: null, agence: null }) },
     phrasesDesLiens: async () => o.liens ?? [],
     messagesContenantLaPhrase: async (_t, phrase) => { cap.comptages.push(phrase); return o.dejaVus ?? 0; },
     // Comme `etatDuScenario` sur `getById(id, tenant)` : un scénario d'un autre espace est un inconnu.

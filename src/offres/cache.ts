@@ -13,9 +13,10 @@ export const VIE_OFFRE_MS = 30_000;
 /**
  * 🔴 CE QUE REND UNE OFFRE ILLISIBLE : tout ouvert, sans limite (relecture finale du lot 6). L'offre est un levier
  * commercial, pas une garde de sécurité : une panne de la lecture ne doit couper ni l'Inbox d'un client ni ses envois.
- * Sans ce repli, l'étape d'offre et les limites des magasins rendaient 500 partout. L'incident est journalisé.
+ * Sans ce repli, l'étape d'offre et les limites des magasins rendaient 500 partout. L'incident est journalisé. `agence`
+ * nulle avec le reste : le temps de la panne, un marchand n'est plus arrêté avant un achat.
  */
-const OFFRE_ILLISIBLE: OffreEspace = { offre: 'entreprise', droits: DROITS.entreprise, retourEnBaseLe: null };
+const OFFRE_ILLISIBLE: OffreEspace = { offre: 'entreprise', droits: DROITS.entreprise, retourEnBaseLe: null, agence: null };
 
 export class OffresEnCache implements SourceOffres {
   private readonly cache: CacheCourt<OffreEspace>;

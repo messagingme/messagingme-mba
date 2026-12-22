@@ -116,7 +116,7 @@ class FauxScenarios {
   }
 }
 class FauxIndices { async get(): Promise<ParamHint[]> { return []; } }
-class FauxOffres { async offreDe(): Promise<OffreEspace> { return { offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null }; } }
+class FauxOffres { async offreDe(): Promise<OffreEspace> { return { offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null, agence: null }; } }
 
 const rapport = (over: Partial<RapportEnvoi> = {}): RapportEnvoi => ({
   sendId: 's1', opening: 'whatsapp_template', recipientCount: 1, created: 1, matched: 0, skipped: [], skippedTotal: 0, ...over,

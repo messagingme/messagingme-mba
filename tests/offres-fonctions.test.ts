@@ -45,7 +45,7 @@ const ATTENDU: Record<string, string> = {
 };
 
 function source(offre: Offre): SourceOffres & { lectures: number } {
-  const s = { lectures: 0, offreDe: async () => { s.lectures += 1; return { offre, droits: DROITS[offre], retourEnBaseLe: null }; } };
+  const s = { lectures: 0, offreDe: async () => { s.lectures += 1; return { offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }; } };
   return s;
 }
 

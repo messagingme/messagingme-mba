@@ -33,7 +33,7 @@ const VUE_BASE: VueOffre = {
   usage: { envoisModelesMois: 250, contacts: 42, automations: 3, membres: 1 }, contactsToutesOrigines: true, contactsEnTrop: 0,
   grille: grilleDesOffres(), prixSolo: null, prixPro: { moisCentimes: 4900, anCentimes: 49000 }, prixBusiness: { moisCentimes: 34900, siegeMoisCentimes: 1000 },
   suiteDuNumero: null, essai: { jours: 14, possible: true, finLe: null, joursSolo: 7, formule: null, termine: null }, sieges: null, prixSiege: { moisCentimes: 1500, anCentimes: 15000 },
-  packsContacts: null, prixPackContacts: { moisCentimes: 2000, anCentimes: 24000 }, abonnement: null, upgradeUrl: 'https://console.test/offre', ongletCreditWhatsapp: false,
+  packsContacts: null, prixPackContacts: { moisCentimes: 2000, anCentimes: 24000 }, abonnement: null, upgradeUrl: 'https://console.test/offre', ongletCreditWhatsapp: false, agence: null,
 };
 
 function monter() {
@@ -67,7 +67,7 @@ describe('GET /tenants/:tenantId/offre', () => {
   it('🔴 la lecture de l’offre n’est jamais gardée par l’offre : une Base la lit (sinon elle ne saurait pas quoi acheter)', async () => {
     const server = buildServer({
       queue: new FakeQueue(), auth: { users: personne, secret: SECRET },
-      offres: { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null }) },
+      offres: { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: null }) },
       offre: { vue: async () => VUE_BASE },
     });
     const res = await server.inject({ method: 'GET', url: '/tenants/t1/offre', headers: { authorization: `Bearer ${agent}` } });

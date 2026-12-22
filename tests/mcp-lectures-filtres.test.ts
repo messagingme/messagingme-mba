@@ -38,7 +38,7 @@ const appeler = (deps: DepsMcp, nom: string, args: Record<string, unknown>, tena
   outil(nom).executer(deps, tenant, args, personne) as Promise<Record<string, any>>;
 const refusInvalide = { code: 'invalid_args' };
 /** L'offre d'un espace, telle que la lit le serveur : `pro` ouvre l'Inbox, `base` (le Free) ne l'ouvre pas. */
-const offreDe = (offre: 'base' | 'pro') => ({ offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) });
+const offreDe = (offre: 'base' | 'pro') => ({ offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) });
 
 describe('list_conversations : les dossiers, le membre et la loupe de l’Inbox (B10, livraison 8b)', () => {
   function monter(rendues: ConversationSummary[] = []) {
@@ -385,7 +385,7 @@ describe('find_contacts : feuilleter par le décalage du magasin (B10, livraison
   function monter() {
     const requetes: Array<{ tenant: string; limit: number; offset: number }> = [];
     const deps = {
-      offres: { offreDe: async () => ({ offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null }) },
+      offres: { offreDe: async () => ({ offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null, agence: null }) },
       contacts: {
         suiviSegments: async () => ({ boutique: null }),
         etiquettesInconnues: async () => [],
@@ -428,7 +428,7 @@ describe('les chiffres : la série du coût filtrée, les campagnes archivées (
         return { lignes: [], tronque: false, currency: 'EUR', hasRates: true };
       },
     };
-    const deps = { offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) }, chiffres } as unknown as DepsMcp;
+    const deps = { offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) }, chiffres } as unknown as DepsMcp;
     return { deps, appels };
   }
 

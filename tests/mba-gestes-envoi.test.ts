@@ -35,7 +35,7 @@ function faux(o: {
   const base: EmpreinteDuFil = { detenteur: 'app_workflow', changeLe: '2026-09-22T10:00:00.000Z', dernierEnvoi: 'm1' };
   const deps: DepsGestesEnvoi = {
     graphePublie: async () => { lectures.push('graphe'); return o.graphe === undefined ? GRAPHE : o.graphe; },
-    offres: { offreDe: async () => ({ offre: o.offre ?? 'entreprise', droits: DROITS[o.offre ?? 'entreprise'], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre: o.offre ?? 'entreprise', droits: DROITS[o.offre ?? 'entreprise'], retourEnBaseLe: null, agence: null }) },
     fenetreOuverte: async () => o.ouverte ?? true,
     contacts: {
       findIdByWaId: async () => 'c1',

@@ -98,7 +98,7 @@ describe('la conservation du Solo', () => {
   it('🔴 un Pro FINI revenu en Free garde sa grâce en passant au Solo : la descente du Solo compte la fin du dernier abonnement', () => {
     // Rouge 1 de la relecture du lot 1a. Un Pro qui DESCEND en Solo reste sur le même abonnement, sans `fini_le` : il n'a
     // pas de grâce (décision de Julien), et ce texte n'y change rien.
-    const solo = descenteDepuisSql('o').split("when 'solo' then")[1]!.split('end')[0]!;
+    const solo = descenteDepuisSql('o').split("when 'solo' then")[1]!.split(/\bend\b/)[0]!;
     expect(solo).toContain('entreprise_quittee_le');
     expect(solo).toContain('business_quitte_le');
     expect(solo).toContain('max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id');
@@ -137,7 +137,7 @@ describe('un Solo ne couvre jamais le numéro fourni', () => {
 describe('la grille d’un espace déjà Solo', () => {
   it('🟡 il voit sa colonne même quand le Solo n’est plus en vente', async () => {
     const v = await creerVueOffre({
-      offres: { offreDe: async () => ({ offre: 'solo' as const, droits: DROITS.solo, retourEnBaseLe: null }) },
+      offres: { offreDe: async () => ({ offre: 'solo' as const, droits: DROITS.solo, retourEnBaseLe: null, agence: null }) },
       usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), modelesDuMois: { etatDuMois: async () => null },
       proEnVente: true, soloEnVente: false, suiteDuNumero: async () => null, siegesEnVente: false, packsContactsEnVente: false,
       abonnement: async () => null, ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => null,

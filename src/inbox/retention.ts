@@ -21,12 +21,21 @@ import { DROITS, GRACE_RETOUR_BASE_JOURS, type Offre } from '../offres/offres';
 export const FIN_ESSAI_SQL = '(select t.essai_fin_le where t.essai_fin_le <= now())';
 
 /**
+ * Les descentes qui viennent d'une agence (0367) : le changement de formule qu'elle a choisi pour l'espace `t`, sa
+ * suspension quand `t` est un de ses marchands, et la même quand `t` est l'espace de l'agence. Aucune n'a de ligne dans
+ * `abonnements_offre`. Un client direct n'a ni l'une ni l'autre : deux `null`, que `greatest` ignore.
+ */
+const DESCENTE_AGENCE_SQL = `t.formule_agence_le,
+  (select max(g.suspendue_le) from agences g where g.id = t.agence_id or g.tenant_id = t.id)`;
+
+/**
  * Depuis quand l'espace `t` (alias de `tenants`) est en Base, en SQL : sa création, la fin de son dernier Pro, ou sa
- * sortie de l'Entreprise (migration 0221) ou du Business (0257), la plus récente. `greatest` ignore les `null`. Un seul
- * texte, lu par la purge et par l'écran de synthèse (`src/stats/conversation-stats.pg.ts`) : les deux disent la même durée.
+ * sortie de l'Entreprise (migration 0221) ou du Business (0257), ou la descente due à son agence (0367), la plus récente.
+ * `greatest` ignore les `null`. Un seul texte, lu par la purge et par l'écran de synthèse
+ * (`src/stats/conversation-stats.pg.ts`) : les deux disent la même durée.
  * 🔴 Une sortie oubliée ici fait purger sans grâce l'espace qui descend par elle (rouge 1 de la relecture du sous-lot A).
  */
-export const BASE_DEPUIS_SQL = `greatest(t.created_at, t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL},
+export const BASE_DEPUIS_SQL = `greatest(t.created_at, t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL}, ${DESCENTE_AGENCE_SQL},
   (select max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id))`;
 
 /**
@@ -40,14 +49,15 @@ export const BASE_DEPUIS_SQL = `greatest(t.created_at, t.entreprise_quittee_le, 
  * il est purgé au-delà de 30 jours à la purge suivante, sans grâce (décision de Julien). Mais un Pro FINI, revenu en Free
  * en grâce puis passé au Solo, garde sa grâce : sans la fin du dernier abonnement, la purge suivante effaçait la fenêtre
  * d'export que la Free lui garantissait (rouge 1 de la relecture du lot 1a, le même que le rouge 2 du sous-lot B).
+ * Chez un marchand, la formule que son agence change (0367) date sa descente, Pro vers Solo compris : il a sa grâce.
  * `offre` est le texte SQL de l'offre de l'espace.
  */
 export const descenteDepuisSql = (offre: string): string => `case ${offre}
       when 'base' then ${BASE_DEPUIS_SQL}
-      when 'pro' then greatest(t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL},
+      when 'pro' then greatest(t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL}, ${DESCENTE_AGENCE_SQL},
         (select max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id))
       when 'business' then t.entreprise_quittee_le
-      when 'solo' then greatest(t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL},
+      when 'solo' then greatest(t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL}, ${DESCENTE_AGENCE_SQL},
         (select max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id))
     end`;
 

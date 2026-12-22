@@ -123,7 +123,7 @@ function banc(o: Options = {}) {
     executor,
     scenarios: { getById: async (id) => (id === 'wf-panier' && o.scenario ? o.scenario : SCENARIOS[id] ?? null) },
     contacts: { findIdByWaId: async () => 'c-fiche' },
-    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
   });
   return { b, lancements, envois, crees, clotures, escalades };
 }

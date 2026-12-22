@@ -3,7 +3,7 @@ import {
   PRIX_SOLO_HT_CENTIMES, type FormulePayee,
   PRIX_SIEGE_HT_CENTIMES, CONTACTS_PAR_PACK, PRIX_PACK_CONTACTS_HT_CENTIMES, type Fonction, type Limites, type Offre,
 } from './offres';
-import type { SourceOffres } from './offre.pg';
+import type { AgenceDeLEspace, SourceOffres } from './offre.pg';
 import type { ResumePro } from './abonnements-offre.pg';
 import { adresseOffre } from './refus';
 
@@ -43,6 +43,8 @@ export interface UsageOffre {
 export interface VueOffre {
   /** Le nom PUBLIC (`offrePublique`) : `free`, jamais `base`. */
   offre: OffrePublique;
+  /** L'espace d'une agence, ou celui d'un marchand que son agence règle (son nom) ; `null` pour un client direct. */
+  agence: AgenceDeLEspace;
   /** Les fonctions ouvertes, dans l'ordre de `FONCTIONS`. */
   fonctions: Fonction[];
   limites: LimitesVue;
@@ -237,7 +239,7 @@ export function grilleDesOffres(soloEnVente = false): VueOffre['grille'] {
 
 export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<VueOffre> {
   return async (tenantId) => {
-    const [{ offre, droits, pro, business }, usage, mois, suite, abonnement, ongletCreditWhatsapp, essai] = await Promise.all([
+    const [{ offre, droits, pro, business, agence }, usage, mois, suite, abonnement, ongletCreditWhatsapp, essai] = await Promise.all([
       d.offres.offreDe(tenantId), d.usage(tenantId), d.modelesDuMois.etatDuMois(tenantId), d.suiteDuNumero(tenantId), d.abonnement(tenantId),
       d.ongletCreditWhatsapp(tenantId), d.essaiSansCarte(tenantId),
     ]);
@@ -247,6 +249,7 @@ export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<Vu
     const vueAbonnement = abonnement === null ? null : abonnementProVue(abonnement, Date.now());
     return {
       offre: offrePublique(offre),
+      agence,
       fonctions: FONCTIONS.filter((f) => droits.fonctions.has(f)),
       limites: limitesVue(droits.limites),
       usage: { envoisModelesMois: mois === null ? null : mois.max - mois.reste, ...usage },
@@ -263,12 +266,13 @@ export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<Vu
         jours: ESSAI_PRO_JOURS,
         // Un seul essai par espace (2026-12-17) : un abonnement, même fini, ou un essai sans carte, même fini, l'a consommé.
         // En attente du numéro (2026-12-18), il n'est pas encore consommé : la formule se change dans le tunnel.
-        possible: d.proEnVente && abonnement === null && (enAttente || (offre === 'base' && essai === null)),
+        // Ni chez un marchand (son agence choisit la formule), ni pour une agence.
+        possible: d.proEnVente && agence === null && abonnement === null && (enAttente || (offre === 'base' && essai === null)),
         finLe: essaiEnCours ? (essaiEnCours.finLe?.toISOString() ?? null) : (vueAbonnement?.essaiFinLe ?? null),
         joursSolo: ESSAI_SOLO_JOURS,
         formule: essaiEnCours ? essaiEnCours.formule : null,
         ...(enAttente ? { enAttente: true as const } : {}),
-        termine: essai !== null && essai.finLe !== null && essaiEnCours === null && offre === 'base' && abonnement === null
+        termine: essai !== null && essai.finLe !== null && essaiEnCours === null && offre === 'base' && abonnement === null && agence === null
           ? { formule: essai.formule, finLe: essai.finLe.toISOString() } : null,
       },
       sieges: offre === 'pro' && pro

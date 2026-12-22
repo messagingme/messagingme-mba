@@ -101,7 +101,7 @@ function monterRepondeur(o: { etat?: Partial<Etat>; offre?: Offre } = {}) {
     liste: { toutRetirer: async () => { journal.push('liste:videe'); return { retires: 3, refuses: 0 }; } },
     historique: { ecrire: async (_t, l) => { historique.push(l); } },
     fils: { reprendreLesFilsDeMeta: async () => 0 },
-    offres: { offreDe: async () => ({ offre: m.offre.valeur, droits: DROITS[m.offre.valeur], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre: m.offre.valeur, droits: DROITS[m.offre.valeur], retourEnBaseLe: null, agence: null }) },
     adresses: { lire: async () => null, lister: async () => [] },
   };
   m.deps.repondeur = repondeur;

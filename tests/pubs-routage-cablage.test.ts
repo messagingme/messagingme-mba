@@ -79,7 +79,7 @@ describe('processRoutagePub : ce qui part, et ce qui s’inscrit sur l’arrivé
   });
 
   it('🔴 en Base (publicités fermées, lot 6, B2a) : la pub se lit absente, rien n’est repris chez Meta, le message suit le chemin ordinaire', async () => {
-    const { deps, reprises, notes } = monter({ offres: { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null }) } });
+    const { deps, reprises, notes } = monter({ offres: { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: null }) } });
     const routes = await processRoutagePub(await entrantsDe(payload([message('wamid.b', referral())], 'standby')), deps);
     // « Ceux qu'il tient finissent avec lui ; rien n'est écrit chez Meta » (décision de Julien).
     expect(reprises).toEqual([]);

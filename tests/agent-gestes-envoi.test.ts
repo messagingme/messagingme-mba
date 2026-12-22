@@ -57,7 +57,7 @@ const LANCER = { tenantId: ESPACE, waId: WA, runId: 'r-agent', sessionId: 's-age
 
 describe('hors offre (lot 6, B2a, décision de Julien : « Envoyer un bloc » gelé comme chez l’agent de Meta)', () => {
   it('🔴 en Base, les deux outils refusent AVANT tout geste, avec une phrase neutre que le modèle peut redire au contact', async () => {
-    const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null }) };
+    const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null, agence: null }) };
     const { gestes, journal } = composition({ offres: base, estDesabonne: async () => { throw new Error('rien ne doit être lu'); } });
     expect(await gestes.envoyerBloc({ tenantId: ESPACE, waId: WA, runId: 'r-agent', workflowId: WF_B, code: CODE }))
       .toEqual({ ok: false, raison: INDISPONIBLE_POUR_LE_MODELE });
@@ -162,7 +162,7 @@ describe('envoyer le bloc fixé : l’anti-rejeu', () => {
 
   it('🔴 les refus de forme ne prennent rien : hors offre, scénario disparu', async () => {
     const m = avecHorloge();
-    const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null }) };
+    const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null, agence: null }) };
     const c = composition({ antiRejeu: m.verrous, offres: base });
     await c.gestes.envoyerBloc(BLOC);
     await c.gestes.envoyerBloc({ ...BLOC, workflowId: 'wf-supprime' });

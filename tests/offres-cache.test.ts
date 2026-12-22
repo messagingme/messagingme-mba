@@ -14,7 +14,7 @@ function source(offres: Record<string, Offre>) {
     async offreDe(tenantId: string): Promise<OffreEspace> {
       lectures += 1;
       const offre = offres[tenantId] ?? 'base';
-      return { offre, droits: DROITS[offre], retourEnBaseLe: null };
+      return { offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null };
     },
   };
 }
@@ -65,7 +65,7 @@ describe('OffresEnCache, sur une panne', () => {
     let lectures = 0;
     const journal: Array<{ msg: string; tenantId: unknown }> = [];
     const c = new OffresEnCache(
-      { offreDe: async (t: string) => { lectures += 1; if (panne) throw new Error('base indisponible'); return { offre: 'base', droits: DROITS.base, retourEnBaseLe: null, tenantId: t } as OffreEspace; } },
+      { offreDe: async (t: string) => { lectures += 1; if (panne) throw new Error('base indisponible'); return { offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: null, tenantId: t } as OffreEspace; } },
       () => 0,
       (msg, champs) => journal.push({ msg, tenantId: champs.tenantId }),
     );

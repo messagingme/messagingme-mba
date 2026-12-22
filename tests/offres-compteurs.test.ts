@@ -10,7 +10,7 @@ import type { SourceOffres } from '../src/offres/offre.pg';
  * compteur est le compteur partagé des copies (`compteurs_debit`) : atomique, tout ou rien.
  */
 const offres = (o: Record<string, Offre>): SourceOffres => ({
-  offreDe: async (t) => ({ offre: o[t] ?? 'base', droits: DROITS[o[t] ?? 'base'], retourEnBaseLe: null }),
+  offreDe: async (t) => ({ offre: o[t] ?? 'base', droits: DROITS[o[t] ?? 'base'], retourEnBaseLe: null, agence: null }),
 });
 const OCT = Date.parse('2026-10-15T12:00:00Z');
 

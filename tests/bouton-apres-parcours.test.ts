@@ -228,7 +228,7 @@ function bancReel(detenteur: ControlOwner, offre: 'entreprise' | 'base' = 'entre
     executor: new WorkflowExecutor(deps),
     scenarios: { getById: async (id) => (id === 'wf-devis' ? { graph: DEVIS, draftGraph: null, rayon: 'hubspot' } : null) },
     contacts: { findIdByWaId: async () => 'c-aidara' },
-    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
+    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
   });
   const relancer = creerBoutonApresParcours({
     contexteDuClic: async () => contexte(),
