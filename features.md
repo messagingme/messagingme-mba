@@ -485,7 +485,8 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
 - ✅ **Trois pages détaillées** : le RGPD (rôles, transferts, durées de conservation, droits des personnes), l'AI Act
   (rôles, transparence, supervision humaine, deux routes vers les modèles) et la liste datée des sous-traitants.
 - ✅ **Le contenu WhatsApp gardé en Allemagne** : pour chaque numéro connecté depuis le 2026-11-12, Messaging Me demande
-  à Meta le stockage local de la Cloud API, que la rubrique annonce.
+  à Meta le stockage local de la Cloud API, que la rubrique annonce. Ni un numéro gardé dans l'application WhatsApp
+  Business (coexistence), ni un numéro porté par 360dialog n'est couvert.
 
 ## Comptes & authentification
 

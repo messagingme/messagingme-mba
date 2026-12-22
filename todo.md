@@ -3926,6 +3926,10 @@ Aucun rouge. À reprendre avec le prochain lot de fonctionnalité qui touche ce 
   ses arguments, jamais faux vert.
 - Proposer la migration aux numéros connectés avant le 2026-11-12 (désenregistrer, régler, réenregistrer, moins de
   cinq minutes de coupure chacun, sans nouveau code) : un script, numéro par numéro, si un client le demande.
+- **La vitrine dit « pour chaque numéro connecté »** (vu le 2026-12-22), alors que le réglage se pose juste avant
+  `/register`, que ni la coexistence ni 360dialog n'appellent. Pages : confiance, RGPD, API WhatsApp Business, en trois
+  langues (la liste des sous-traitants dit aussi « stocké en Allemagne »). Vérifier d'abord dans la doc de Meta si le
+  réglage se pose sur un numéro en coexistence ; sinon, corriger le texte.
 
 ## 🟡 Les dates HubSpot sur la fiche : ce que la relecture laisse (plan `docs/superpowers/plans/2026-11-12-champs-hubspot-dates.md`, `ab6ca848`)
 
