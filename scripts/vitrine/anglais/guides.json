@@ -692,8 +692,16 @@
     "en": "What changes in the app"
   },
   {
-    "fr": "Elle perd ses listes de diffusion, son catalogue, son message d’absence et ses étiquettes, et ses appareils liés sont déliés.",
-    "en": "It loses its broadcast lists, its catalog, its away message and its labels, and its linked devices are unlinked."
+    "fr": "Son catalogue, ses étiquettes, ses réponses rapides et son message d’absence ne changent pas.",
+    "en": "Its catalog, labels, quick replies and away message do not change."
+  },
+  {
+    "fr": "Ses listes de diffusion passent en lecture seule, et les messages éphémères, à vue unique et la localisation en direct sont désactivés dans les discussions individuelles.",
+    "en": "Its broadcast lists become read-only, and disappearing messages, view once and live location are turned off in one-to-one chats."
+  },
+  {
+    "fr": "Meta délie vos appareils liés au moment de la connexion. Vous en reliez ensuite jusqu’à quatre, sauf les applications WhatsApp pour Windows et pour Wear OS.",
+    "en": "Meta unlinks your linked devices when you connect. You then link up to four again, except the WhatsApp apps for Windows and for Wear OS."
   },
   {
     "fr": "Ouvrez-la au moins toutes les deux semaines.",
@@ -756,8 +764,8 @@
     "en": "The app’s features"
   },
   {
-    "fr": "Listes de diffusion, catalogue, absence et étiquettes perdus",
-    "en": "Broadcast lists, catalog, away message and labels lost"
+    "fr": "Conservées, sauf les listes de diffusion (en lecture seule) et les messages éphémères",
+    "en": "Kept, except broadcast lists (read-only) and disappearing messages"
   },
   {
     "fr": "Sans objet",
@@ -812,8 +820,8 @@
     "en": "Yes. Messages typed in the app stay free; those sent from Messaging Me are billed by Meta, according to its rate card."
   },
   {
-    "fr": "Ses listes de diffusion, son catalogue, son message d’absence et ses étiquettes, et ses appareils liés sont déliés.",
-    "en": "Its broadcast lists, its catalog, its away message and its labels, and its linked devices are unlinked."
+    "fr": "Ses listes de diffusion, qui passent en lecture seule, et, dans les discussions individuelles, les messages éphémères, à vue unique et la localisation en direct. Son catalogue, ses étiquettes et son message d’absence ne changent pas. Ses appareils liés sont déliés, puis vous les reliez.",
+    "en": "Its broadcast lists, which become read-only, and, in one-to-one chats, disappearing messages, view once and live location. Its catalog, labels and away message do not change. Its linked devices are unlinked, then you link them again."
   },
   {
     "fr": "Mes anciennes conversations sont-elles reprises ?",

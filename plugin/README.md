@@ -99,7 +99,7 @@ Then `/messagingme:demarrer` asks you, one question at a time, the same question
    next question.
 5. **How do you want to use WhatsApp?** With the WhatsApp Business app: you use the app every day to reply and send
    your messages, and also automate your sending and replies with Messaging Me; your customers see your number, not
-   your business name (and the app loses its broadcast lists and away message, and you pay Meta with your card, no
+   your business name (and the app's broadcast lists become read-only, and you pay Meta with your card, no
    credit line). For another number than the one in your app, that is a 2nd account in it, two at most per app; with
    no app yet, you first install it on your phone, for free. Or directly through the official API: all your replies
    and sends happen in Messaging Me (with Pro, a shared Inbox), your business name shows instead of the number, and

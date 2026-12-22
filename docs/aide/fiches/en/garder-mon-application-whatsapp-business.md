@@ -1,7 +1,7 @@
 ---
 description: Keep your WhatsApp Business app and connect the same number to Messaging Me, screen by screen, with the Meta Business account created along the way if needed.
 slug: keep-my-whatsapp-business-app
-traduit_de: 8dae23
+traduit_de: bf5074
 bouton_claude: Keep my app from Claude Code, for free
 bouton_console: Keep my app in the console
 ---
@@ -55,8 +55,10 @@ the connection.
 
 ## What changes in the app
 
-The messages you type there stay free; those sent from Messaging Me are billed by Meta. The app loses its broadcast
-lists, its catalog, its away message and its labels, and its linked devices are unlinked. Open it at least every two
+The messages you type there stay free; those sent from Messaging Me are billed by Meta. The app's
+catalog, labels, quick replies and away message do not change. Its broadcast lists become read-only, and disappearing
+messages, view once and live location are turned off in one-to-one chats. Its linked devices are unlinked: you then link
+up to four again, except WhatsApp for Windows and for Wear OS. Open the app at least every two
 weeks: otherwise Meta cuts the link and no message goes out through Messaging Me any more. You are told by email, and the
 Home page says so; then open the app on your phone, and keep it again from the “Connect WhatsApp” page, as the first time:
 your paused campaigns resume.

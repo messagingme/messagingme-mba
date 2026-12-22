@@ -57,10 +57,12 @@ export const COEXISTENCE_BOUTON = { fr: 'Ouvrir la fenêtre de Meta', en: 'Open 
 export const COEXISTENCE_PHRASES: ReadonlyArray<{ fr: string; en: string }> = [
   {
     fr: 'Votre numéro reste dans l’application, où les messages que vous tapez restent gratuits ; ceux qui partent par '
-      + 'Messaging Me sont facturés par Meta. L’application perd ses listes de diffusion, son catalogue, ses messages '
-      + 'd’absence et ses étiquettes, et ses appareils liés sont déliés.',
+      + 'Messaging Me sont facturés par Meta. Le catalogue, les étiquettes et les messages '
+      + 'd’absence de l’application ne changent pas ; ses listes de diffusion passent en lecture seule, et ses appareils liés sont '
+      + 'à relier de nouveau.',
     en: 'Your number stays in the app, where the messages you type stay free; those sent through Messaging Me are billed by '
-      + 'Meta. The app loses its broadcast lists, catalogue, away messages and labels, and its linked devices are unlinked.',
+      + 'Meta. The app’s catalogue, labels and away messages do not change; its broadcast lists become read-only, and its '
+      + 'linked devices have to be linked again.',
   },
   {
     fr: 'Pas encore de compte Meta Business ? La fenêtre de Meta le crée en chemin, avec votre profil Facebook. Avant le '

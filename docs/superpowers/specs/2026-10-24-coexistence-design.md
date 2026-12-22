@@ -77,8 +77,9 @@ https://developers.facebook.com/documentation/business-messaging/whatsapp/change
   `edit`/`revoke` avec `original_message_id`), `account_update` (dont `PARTNER_REMOVED`, `PRIMARY_INACTIVITY`,
   `COMPANION_INACTIVITY`), et `history`/`smb_app_state_sync` seulement si un jour on synchronise.
 - **Limites** : 20 messages par seconde ; dans l'application, plus de listes de diffusion nouvelles (les anciennes en
-  lecture seule), ni groupes, messages éphémères, vue unique, localisation en direct, appels, catalogue, message
-  d'accueil ou d'absence, réponses rapides, étiquettes ; tous les appareils liés sont déliés à la connexion (donc la
+  lecture seule), ni messages éphémères, vue unique ou localisation en direct dans les discussions individuelles.
+  ⚠️ Corrigé le 2026-12-22 : groupes, appels, catalogue, messages d'accueil et d'absence, réponses rapides et étiquettes
+  ne changent PAS dans l'application ; le « Not supported » de Meta dit seulement que l'API ne les porte pas ; tous les appareils liés sont déliés à la connexion (donc la
   session QR code d'un espace qui passe en coexistence).
 - **Coupures** : environ 14 jours sans ouvrir l'application (`PRIMARY_INACTIVITY`), 30 jours pour les appareils liés ;
   désinscription depuis l'application (Réglages, Compte, Business Platform, Disconnect) ; l'API Deregister est refusée.

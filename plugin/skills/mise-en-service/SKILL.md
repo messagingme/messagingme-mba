@@ -113,7 +113,8 @@ Then say that there are two ways to set up their WhatsApp account, each in a sho
 
 - **Keep their WhatsApp Business app**: we transform it slightly so that messages can be automated. They can still
   reply from the app on their phone, and also automate whatever they want with Messaging Me. The name and photo are
-  set in the app, with no business name verified by Meta. A few app features stop (broadcast lists, the away message),
+  set in the app, with no business name verified by Meta. The app's catalog, labels and away
+  message do not change, its broadcast lists become read-only,
   they must open the app at least every two weeks. What they type there shows in Messaging Me and hands the
   conversation back to them: the AI agent steps back. Meta bills what goes out from Messaging Me (what they type in the app stays free),
   on their card: no credit line with the app.
@@ -183,7 +184,7 @@ Never pick a way on a guess, and never offer another one.
    brings and what it costs, as the console's cards say:
    - "With the WhatsApp Business app": "You use the app every day to reply and send your messages." "You also automate
      your sending and replies with Messaging Me." But: "Your customers see your number, not your business name." If
-     they ask for more: the app loses its broadcast lists and away message, must be opened at least every two weeks,
+     they ask for more: the app's broadcast lists become read-only, it must be opened at least every two weeks,
      and the credit line is not possible with it (they pay Meta with their card).
    - "Directly through the official API": "All your replies and sends happen in Messaging Me." "Your business name
      shows instead of the number." But: "No app to reply from your phone." If they ask for more: Meta reviews the

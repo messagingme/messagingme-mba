@@ -18,6 +18,22 @@ fiche par conversation jusqu'à 80 % de la limite.
 - **La migration 0365** est partie seule (`d74b5b7d6`), appliquée avec le déploiement d'une session voisine.
 - **Fermé** : la liste d'espaces est vide, et l'app de Meta n'est abonnée à rien de neuf. L'essai réel (tâche 7) ouvre la suite.
 
+## 2026-12-22 : la coexistence ne fait perdre ni le catalogue, ni les étiquettes, ni le message d'absence
+
+Nos textes disaient depuis le 2026-10-24 que l'application WhatsApp Business perdait son catalogue, ses étiquettes et son
+message d'absence en coexistence. C'est faux, et la question d'un prospect l'a montré. Le tableau des fonctions de Meta
+(« onboarding business app users ») a deux colonnes : ce qui change dans l'application (« No change » pour ces
+fonctions), et ce que l'API porte (« Not supported »). La spec avait lu la seconde comme la première, et tout en est
+parti : la fiche d'aide, la page coexistence, le tunnel, la FAQ, la console et le plugin.
+
+- **Ce qui change vraiment** : les listes de diffusion passent en lecture seule ; les messages éphémères, à vue unique et
+  la localisation en direct sont désactivés dans les discussions individuelles ; les appareils liés sont déliés, puis se
+  relient (quatre au plus, sauf WhatsApp pour Windows et Wear OS).
+- **La règle** : dans un tableau de Meta sur la coexistence, lire de QUEL côté parle une colonne avant d'en faire une
+  perte pour le client. La page « API WhatsApp gratuite » disait juste, celle-ci non : deux pages sur le même fait se
+  comparent.
+- Le plugin garde l'ancien texte chez ses utilisateurs jusqu'à sa prochaine publication.
+
 ## 2026-12-22 : le CSM de la console règle lui-même les contacts, les champs et l'Inbox (parité des deux CSM, lot 7, `3d548009c`)
 
 Plan `docs/superpowers/plans/2026-12-21-parite-contacts-champs-inbox.md`, famille choisie par Julien le 2026-12-21. Onze

@@ -40,8 +40,16 @@
     "pt": "É o modo da Meta que permite usar o mesmo número no app WhatsApp Business e na API oficial do WhatsApp."
   },
   {
-    "fr": "Elle perd ses listes de diffusion, son catalogue, son message d’absence et ses étiquettes, et ses appareils liés sont déliés.",
-    "pt": "Ele perde as listas de transmissão, o catálogo, a mensagem de ausência e as etiquetas, e os aparelhos conectados são desconectados."
+    "fr": "Son catalogue, ses étiquettes, ses réponses rapides et son message d’absence ne changent pas.",
+    "pt": "O catálogo, as etiquetas, as respostas rápidas e a mensagem de ausência não mudam."
+  },
+  {
+    "fr": "Ses listes de diffusion passent en lecture seule, et les messages éphémères, à vue unique et la localisation en direct sont désactivés dans les discussions individuelles.",
+    "pt": "As listas de transmissão ficam somente leitura, e as mensagens temporárias, de visualização única e a localização em tempo real ficam desativadas nas conversas individuais."
+  },
+  {
+    "fr": "Meta délie vos appareils liés au moment de la connexion. Vous en reliez ensuite jusqu’à quatre, sauf les applications WhatsApp pour Windows et pour Wear OS.",
+    "pt": "A Meta desconecta os seus aparelhos conectados no momento da conexão. Depois, você conecta de novo até quatro, exceto os aplicativos WhatsApp para Windows e para Wear OS."
   },
   {
     "fr": "Non. Un numéro neuf installé dans l’application WhatsApp Business se relie tout de suite, comme un numéro plus ancien.",
@@ -56,8 +64,8 @@
     "pt": "Seus contatos e suas conversas antigas continuam no app: a Messaging&nbsp;Me não os importa."
   },
   {
-    "fr": "Ses listes de diffusion, son catalogue, son message d’absence et ses étiquettes, et ses appareils liés sont déliés.",
-    "pt": "As listas de transmissão, o catálogo, a mensagem de ausência e as etiquetas, e os aparelhos conectados são desconectados."
+    "fr": "Ses listes de diffusion, qui passent en lecture seule, et, dans les discussions individuelles, les messages éphémères, à vue unique et la localisation en direct. Son catalogue, ses étiquettes et son message d’absence ne changent pas. Ses appareils liés sont déliés, puis vous les reliez.",
+    "pt": "As listas de transmissão, que ficam somente leitura, e, nas conversas individuais, as mensagens temporárias, de visualização única e a localização em tempo real. O catálogo, as etiquetas e a mensagem de ausência não mudam. Os aparelhos conectados são desconectados, e depois você os conecta de novo."
   },
   {
     "fr": "Non. Vos contacts et vos anciennes conversations restent dans l’application : Messaging Me ne les reprend pas.",
@@ -88,8 +96,8 @@
     "pt": "Coexistência ou número dedicado à API: qual escolher?"
   },
   {
-    "fr": "Listes de diffusion, catalogue, absence et étiquettes perdus",
-    "pt": "Listas de transmissão, catálogo, ausência e etiquetas perdidos"
+    "fr": "Conservées, sauf les listes de diffusion (en lecture seule) et les messages éphémères",
+    "pt": "Mantidos, exceto as listas de transmissão (somente leitura) e as mensagens temporárias"
   },
   {
     "fr": "Puis-je payer Meta avec la ligne de crédit en coexistence ?",

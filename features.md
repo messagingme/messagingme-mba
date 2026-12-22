@@ -3589,8 +3589,11 @@ scénario, comment importer des contacts.
   « Terminer ») n'a pas rattaché le numéro, la page n'ayant reçu aucune réponse de Meta ; le second, avec le
   portefeuille et le compte déjà créés, a abouti. Relancer la connexion termine donc le rattachement.
 - ✅ **Ce qui change dans l'application** : les messages qu'on y tape restent gratuits, ceux de Messaging Me sont
-  facturés par Meta ; elle perd ses listes de diffusion, son catalogue, son message d'absence et ses étiquettes, ses
-  appareils liés sont déliés, et il faut l'ouvrir au moins toutes les deux semaines. Ce qu'on y tape entre dans la
+  facturés par Meta ; son catalogue, ses étiquettes, ses réponses rapides et son message d'absence ne changent pas
+  (doc de Meta, relue le 2026-12-22 : « No change » dans l'application, ces fonctions n'existent simplement pas dans
+  l'API), ses listes de diffusion passent en lecture seule, les messages éphémères, à vue unique et la localisation en
+  direct sont désactivés dans les discussions individuelles, ses appareils liés sont déliés puis se relient (quatre au
+  plus, sauf WhatsApp pour Windows et Wear OS), et il faut l'ouvrir au moins toutes les deux semaines. Ce qu'on y tape entre dans la
   conversation de Messaging Me (Inbox et API) et la passe à l'équipe : un agent IA se retire, comme après une réponse
   depuis la console (2026-12-14). Sans ouvrir l'application pendant environ deux semaines, Meta coupe la liaison : le
   numéro est délié, ses campagnes WhatsApp en pause, et les administrateurs reçoivent un e-mail avec la marche à suivre ;
