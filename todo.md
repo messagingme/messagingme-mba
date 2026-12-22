@@ -37,6 +37,14 @@ une erreur par minute ; le passage à plusieurs lots (plus de 500 fils) n'est pa
 - **Un PDF de bloc non préparé dans une campagne** échoue avec la raison d'un document recopié (« gardé 30 jours »,
   `DocumentDuDestinataireAbsent`) : une raison à lui.
 
+## 🟡 Le numéro revenu sous un nouvel identifiant Meta : ce que la relecture a laissé (2026-12-22, aucun rouge)
+
+- **Les caches de l'ancien identifiant** (`numeroDeLEspace` et `wabaDeLEspace` 60 s, `wabaCache` 5 min) : un envoi ou une
+  lecture de modèles peut échouer juste après la reconnexion. Le commentaire de `numero-espace.ts` est à corriger avec.
+- **`ACCOUNT_RECONNECTED` traité avant le rattachement** lève la coupure, et le remplacement est alors refusé.
+- **Par 360dialog**, le numéro remplacé reste délié : « Relier » à faire ensuite, sans que `/ops` le dise.
+- **Un webhook de l'ancien identifiant arrivé après** échappe à la purge d'un contact, la rétention seule l'efface.
+
 ## 🟡 La connexion par redirection sur téléphone : ce que la relecture a laissé (2026-12-21, aucun rouge en production)
 
 Plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`.

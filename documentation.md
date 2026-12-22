@@ -277,6 +277,18 @@ l'Accueil et « Connecter WhatsApp » la disent (`coexistenceCoupeeLe` de l'éta
 numéro fourni ne s'attribue pas (un espace n'a qu'un numéro). Les autres `account_update` sont tus s'ils ont été relevés à
 chaque connexion (`PARTNER_ADDED`, `MM_LITE_TERMS_SIGNED`...), journalisés en entier sinon.
 
+🔴 **LE NUMÉRO COUPÉ PEUT REVENIR SOUS UN AUTRE IDENTIFIANT META.** À la reconnexion, Meta peut recréer un compte
+WhatsApp : même numéro affiché, nouveaux `waba_id` et `phone_number_id`. `linkTenant` remplace alors l'identifiant sur la
+ligne existante si trois conditions tiennent ensemble : la coupure est en base, le numéro affiché rendu par Meta est le
+même (`memeNumero`), aucune ligne de crédit n'est en cours. Sinon `second_numero` (409), dont le message, après une coupure,
+ne propose jamais « Déconnecter le numéro ». La base ne fait rien suivre : `changerIdentifiant` retire la
+demande d'historique (`whatsapp_historiques`, seule clé étrangère vers `phone_numbers.id`), puis fait suivre dans la même transaction les campagnes, les webhooks bruts (la purge RGPD les vise par les numéros de l'espace) et
+les messages de service comptés pour la franchise. **Une table neuve qui porte un `phone_number_id` doit y entrer.** L'agent
+de Meta s'éteint (il vivait sur l'ancien compte, son historique d'essais `mba_test_runs` y reste), l'ancien compte et son jeton partent, les conversations restent. La coupure
+n'est levée qu'après le jeton neuf, et les campagnes qu'elle avait arrêtées RESTENT en pause : leurs modèles peuvent manquer
+au nouveau compte. Une fenêtre qui n'annonce rien retrouve ce numéro à son affichage. Le journal de
+l'espace garde l'ancien identifiant (`ancienNumero`). Tenu par `tests/integration/numero-nouvel-identifiant.integration.test.ts`.
+
 🔴 **LA COEXISTENCE EN BASE NE S'ÉCRIT QUE SUR CE QU'ON SAIT.** `connecterNumero` la dit vraie si la fenêtre l'annonce ou
 si Meta dit le numéro dans l'application (`is_on_biz_app`), fausse si Meta le dément sans l'annonce, et `null` si Meta ne
 répond pas : `linkTenant` garde alors la valeur en base (`coalesce`) et rend la valeur effective, qui décide de `/register`.

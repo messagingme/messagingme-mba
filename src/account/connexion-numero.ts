@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { texteDe } from '../lib/erreur';
 import type { Prise, VerrousCourts } from '../db/verrous-courts';
 import { CompteChez360dialog, type Fournisseur } from '../meta/credentials';
-import { SecondNumeroRefuseError, TenantConflictError } from './es-store.pg';
+import { memeNumero, SecondNumeroRefuseError, TenantConflictError } from './es-store.pg';
 
 /**
  * La fin de la fenêtre de Meta en coexistence (`WA_EMBEDDED_SIGNUP`, ouverte avec `featureType:
@@ -19,7 +19,7 @@ export interface MetaInscriptionDep {
   verifyWaba(wabaId: string, businessToken: string): Promise<void>;
   /** Comptes WhatsApp auxquels le business token donne accès. */
   wabasForToken(businessToken: string): Promise<string[]>;
-  listPhones(wabaId: string, businessToken: string): Promise<Array<{ id: string }>>;
+  listPhones(wabaId: string, businessToken: string): Promise<Array<{ id: string; displayPhoneNumber?: string | null }>>;
   getPhone(phoneNumberId: string, businessToken: string): Promise<{
     displayPhoneNumber: string | null;
     verifiedName: string | null;
@@ -57,6 +57,11 @@ export interface DepsConnexionNumero {
   saveCredentials(wabaId: string, tenantId: string, businessToken: string, pin: string | null): Promise<void>;
   fournisseurDeLEspace(tenantId: string): Promise<Fournisseur | null>;
   numeroDuTenant(tenantId: string): Promise<string | null>;
+  /**
+   * Le numéro de l'espace dont Meta a coupé la coexistence, `null` sinon. Meta peut le rendre sous un NOUVEL identifiant
+   * à la reconnexion : il se reconnaît alors à son affichage.
+   */
+  numeroCoupe(tenantId: string): Promise<{ id: string; affiche: string | null } | null>;
   /**
    * Retire le compte de la filière application de l'espace s'il n'est pas déjà retiré (`retirerLeCompteApplication`, le
    * service de connexions) : un espace relié par QR code qui passe en coexistence ne garde pas deux filières vivantes.
@@ -101,7 +106,7 @@ export interface DepsActivationNumero {
 
 export type TraceConnexionNumero =
   | { action: 'compte.relie_sans_numero'; wabaId: string; avertissements: number }
-  | { action: 'numero.connecte'; wabaId: string; phoneNumberId: string; avertissements: number; coexistence: boolean }
+  | { action: 'numero.connecte'; wabaId: string; phoneNumberId: string; avertissements: number; coexistence: boolean; ancienNumero?: string }
   | { action: 'numero.active'; phoneNumberId: string; verificationFaite: boolean };
 
 export type TracerConnexionNumero = (trace: TraceConnexionNumero) => Promise<void>;
@@ -166,19 +171,30 @@ const MAX_COMPTES_A_DEPARTAGER = 10;
 async function compteQuiPorte(
   meta: Pick<MetaInscriptionDep, 'listPhones'>,
   comptes: readonly string[],
-  numero: string | null,
+  estLeNumero: ((p: { id: string; displayPhoneNumber?: string | null }) => boolean) | null,
+  idActuel: string | null,
   jeton: string,
 ): Promise<string | null> {
-  if (numero === null || comptes.length > MAX_COMPTES_A_DEPARTAGER) return null;
+  if (estLeNumero === null || comptes.length > MAX_COMPTES_A_DEPARTAGER) return null;
   const porteurs: string[] = [];
+  // Après une coupure, l'ancien compte peut lister encore le numéro : le compte qui le porte sous un identifiant NEUF prime.
+  const neufs: string[] = [];
   for (const compte of comptes) {
-    if ((await meta.listPhones(compte, jeton)).some((p) => p.id === numero)) porteurs.push(compte);
+    const numeros = (await meta.listPhones(compte, jeton)).filter(estLeNumero);
+    if (numeros.length > 0) porteurs.push(compte);
+    if (numeros.some((p) => p.id !== idActuel)) neufs.push(compte);
   }
+  if (neufs.length === 1) return neufs[0]!;
   return porteurs.length === 1 ? porteurs[0]! : null;
 }
 
 function messageSecondNumero(err: SecondNumeroRefuseError): string {
-  return `Cet espace utilise déjà le numéro ${err.dejaRattache}. Un espace ne peut piloter qu'un seul numéro WhatsApp : pour renouveler sa connexion, choisis ce même numéro dans la fenêtre de Meta ; pour en connecter un autre, retire d'abord celui-ci (« Déconnecter le numéro » sur l'Accueil), ou crée un second espace.`;
+  const numero = err.actuel.affiche ?? err.dejaRattache;
+  // 🔴 Jamais « Déconnecter le numéro » après une coupure : le geste efface les conversations, et il n'y a qu'à reconnecter.
+  if (err.actuel.coupe) {
+    return `La fenêtre de Meta n'a pas permis de rétablir le numéro de cet espace, le ${numero}. Rouvre-la et choisis ce même numéro. Ne déconnecte pas le numéro de l'espace : ses conversations seraient effacées. Si c'est bien ce numéro que tu as choisi, écris au support.`;
+  }
+  return `Cet espace utilise déjà le numéro ${numero}. Un espace ne peut piloter qu'un seul numéro WhatsApp : pour renouveler sa connexion, choisis ce même numéro dans la fenêtre de Meta ; pour en connecter un autre, retire d'abord celui-ci (« Déconnecter le numéro » sur l'Accueil, qui efface ses conversations), ou crée un second espace.`;
 }
 
 /**
@@ -197,6 +213,11 @@ async function offrir(deps: Pick<DepsConnexionNumero, 'offrirCredit'>, tenantId:
 /** Ce que dit le rattachement quand la coupure d'une coexistence précédente n'a pas pu être levée. */
 const COUPURE_NON_LEVEE = 'Le numéro est relié, mais la coupure de sa liaison précédente n’a pas pu être levée de notre '
   + 'côté : il reste délié. Rouvrez la fenêtre de Meta pour la lever.';
+
+/** Le même numéro, revenu sous un autre compte WhatsApp chez Meta : ce qui vivait chez Meta ne l'a pas suivi. */
+const NOUVEAU_COMPTE_META = 'Meta a relié votre numéro sous un nouveau compte WhatsApp. Vos conversations, vos contacts et '
+  + 'vos réglages sont gardés. Vérifiez dans ce nouveau compte vos modèles de message, vos formulaires et votre moyen de paiement ; '
+  + 'l’agent de Meta, s’il était allumé, est à réactiver. Les campagnes que la coupure avait arrêtées restent en pause : relancez-les une fois vos modèles vérifiés.';
 
 /** Ce que dit le rattachement en coexistence quand l'appareil lié par QR code n'a pas pu être retiré. */
 const APPAREIL_NON_RETIRE = 'L’appareil lié par QR code n’a pas pu être retiré de notre côté : WhatsApp l’a déjà délié, et l’espace passe par l’API.';
@@ -231,6 +252,8 @@ export async function connecterNumero(
     return { ok: false, statut: 409, cause: 'numero_360dialog', error: 'Le numéro de cet espace est relié par 360dialog : la connexion Meta le remplacerait. Déconnectez-le d’abord.' };
   }
 
+  const coupe = await deps.numeroCoupe(tenant);
+
   let businessToken: string;
   try {
     businessToken = await deps.meta.exchangeCode(input.code, input.redirectUri);
@@ -250,6 +273,11 @@ export async function connecterNumero(
       const numeroActuel = async (): Promise<string | null> => (
         actuel === undefined ? (actuel = await deps.numeroDuTenant(tenant)) : actuel
       );
+      const critereDuNumero = async () => {
+        const n = await numeroActuel();
+        return n === null ? null : (p: { id: string; displayPhoneNumber?: string | null }) =>
+          p.id === n || (coupe !== null && memeNumero(coupe.affiche, p.displayPhoneNumber ?? null));
+      };
       if (wabaId === '') {
         const wabas = await deps.meta.wabasForToken(businessToken);
         if (wabas.length === 0) {
@@ -258,7 +286,7 @@ export async function connecterNumero(
           return { ok: false, statut: 422, cause: 'aucun_compte', error: 'le compte Meta connecté n’expose aucun compte WhatsApp. Termine le parcours Meta jusqu’au bout, en partageant bien ton compte WhatsApp avec l’application.' };
         }
         if (wabas.length > 1) {
-          const porteur = await compteQuiPorte(deps.meta, wabas, await numeroActuel(), businessToken);
+          const porteur = await compteQuiPorte(deps.meta, wabas, await critereDuNumero(), await numeroActuel(), businessToken);
           if (porteur === null) {
             return { ok: false, statut: 409, cause: 'plusieurs_comptes', error: `ce compte Meta donne accès à ${wabas.length} comptes WhatsApp : impossible de deviner lequel rattacher.` };
           }
@@ -270,11 +298,12 @@ export async function connecterNumero(
       if (phoneNumberId === '') {
         const phones = await deps.meta.listPhones(wabaId, businessToken);
         if (phones.length > 1) {
-          const n = await numeroActuel();
-          if (n === null || !phones.some((p) => p.id === n)) {
+          const estLeNumero = await critereDuNumero();
+          const trouve = estLeNumero === null ? undefined : phones.find(estLeNumero);
+          if (trouve === undefined) {
             return { ok: false, statut: 409, cause: 'plusieurs_numeros', error: `ce compte WhatsApp contient ${phones.length} numéros : impossible de deviner lequel rattacher.` };
           }
-          phoneNumberId = n;
+          phoneNumberId = trouve.id;
         } else if (phones.length === 0) {
           sansNumero = true;
         } else {
@@ -366,6 +395,7 @@ export async function connecterNumero(
   }
 
   const warnings: string[] = [];
+  const ancienNumero = coupe !== null && coupe.id !== phoneNumberId ? coupe.id : undefined;
   let coexistence: boolean;
   try {
     coexistence = await deps.inscriptions.linkTenant({
@@ -385,6 +415,7 @@ export async function connecterNumero(
     }
     throw err;
   }
+  if (ancienNumero !== undefined) warnings.push(NOUVEAU_COMPTE_META);
 
   let abonne = true;
   try {
@@ -441,7 +472,7 @@ export async function connecterNumero(
   // Un espace relié par QR code passe en coexistence sur le même numéro : son appareil lié se retire, APRÈS le
   // rattachement (l'API prime alors déjà), et avant la trace, qui compte son avertissement.
   if (coexistence && (await retirerLAppareil(deps, tenant)) === 'echec') warnings.push(APPAREIL_NON_RETIRE);
-  await tracer({ action: 'numero.connecte', wabaId, phoneNumberId, avertissements: warnings.length, coexistence });
+  await tracer({ action: 'numero.connecte', wabaId, phoneNumberId, avertissements: warnings.length, coexistence, ...(ancienNumero !== undefined ? { ancienNumero } : {}) });
   // 🔴 LE CRÉDIT EXIGE UN SIGNAL DE META, JAMAIS L'ÉVÉNEMENT DE LA FENÊTRE SEUL : le numéro dans l'application WhatsApp
   // Business (`is_on_biz_app`), `CONNECTED`, `VERIFIED`, ou un register accepté. Sinon la fenêtre ordinaire, un numéro
   // laissé `NOT_VERIFIED` et un corps qui annonce la coexistence récolteraient l'offre fermée le 2026-09-29. Elle reste

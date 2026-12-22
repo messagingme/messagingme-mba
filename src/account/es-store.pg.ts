@@ -1,6 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
 import { enTransaction } from '../db/transaction';
+import { oublierAgentDeMeta } from './agent-de-meta-detache.pg';
 import { completerAuPassageBusiness, offrirAuCompteApplication, offrirAuNumeroVerifie } from '../agent/credits.pg';
+import { suivreLeNumero } from '../budget-meta/budget.pg';
 import type { Fournisseur, WabaCredential } from '../meta/credentials';
 
 /**
@@ -29,6 +31,8 @@ export class SecondNumeroRefuseError extends Error {
   constructor(
     readonly dejaRattache: string,
     readonly refuse: string,
+    /** Le numéro déjà relié, tel qu'il s'affiche, et si Meta avait coupé sa liaison : le message en dépend. */
+    readonly actuel: { affiche: string | null; coupe: boolean } = { affiche: null, coupe: false },
   ) {
     super(`ce workspace a déjà le numéro ${dejaRattache} : un seul numéro par workspace`);
     this.name = 'SecondNumeroRefuseError';
@@ -44,6 +48,66 @@ export class SecondNumeroRefuseError extends Error {
 export const RETIRER_COMPTE_SANS_NUMERO = `delete from waba w
   where w.tenant_id = $1 and w.id <> $2
     and not exists (select 1 from phone_numbers p where p.waba_id = w.id)`;
+
+/** Le numéro déjà relié à l'espace, verrouillé : ce que `linkTenant` et `lierCompteSansNumero` jugent. */
+interface NumeroActuel { id: string; display_phone_number: string | null; coupe: boolean; ligne: boolean }
+
+const NUMERO_ACTUEL = `select id, display_phone_number, (coexistence and coexistence_coupee_le is not null) as coupe,
+         exists (select 1 from lignes_credit_whatsapp l where l.tenant_id = $1 and l.retiree_le is null) as ligne
+    from phone_numbers where tenant_id = $1`;
+
+const refusSecondNumero = (n: NumeroActuel, refuse: string) =>
+  new SecondNumeroRefuseError(n.id, refuse, { affiche: n.display_phone_number, coupe: n.coupe });
+
+/** Deux affichages du même numéro (« +33 5 00… » et « +33500… »). Un numéro illisible n'est le même qu'aucun autre. */
+export function memeNumero(a: string | null, b: string | null): boolean {
+  const chiffres = (n: string | null) => (n ?? '').replace(/[^0-9]/g, '');
+  return chiffres(a).length >= 8 && chiffres(a) === chiffres(b);
+}
+
+/**
+ * LE MÊME NUMÉRO REVIENT SOUS UN AUTRE IDENTIFIANT META (2026-12-22). Après une coupure de la coexistence, Meta peut
+ * recréer un compte WhatsApp à la reconnexion : le numéro y porte un nouveau `phone_number_id`. La ligne garde sa place,
+ * ses réglages et sa coupure (`leverCoupure` la lève après le jeton neuf) et change d'identifiant.
+ *
+ * 🔴 LA BASE NE LE FAIT PAS SUIVRE : tout ce qui porte l'identifiant en clair, sans clé étrangère, suit ici, dans la même
+ * transaction. Les campagnes (sinon « numéro non rattaché »), les webhooks bruts (la purge RGPD les vise par les
+ * numéros de l'espace) et les messages de service du mois (la franchise de Meta). Les index partiels imposent les
+ * prédicats écrits. Ce que Meta a dit de l'ancien compte s'efface : le prochain relevé le redira du nouveau.
+ */
+async function changerIdentifiant(
+  client: PoolClient, input: { tenantId: string; wabaId: string; phoneNumberId: string }, ancien: string,
+): Promise<void> {
+  const p = [input.tenantId, ancien, input.phoneNumberId];
+  // 🔴 LA SEULE CLÉ ÉTRANGÈRE vers `phone_numbers.id` (0365, sans `on update`) : la demande d'historique de l'ancien compte
+  // ferait refuser le changement (23503). Elle part, la nouvelle connexion a droit à la sienne ; les messages déjà repris
+  // tiennent aux conversations et restent.
+  await client.query('delete from whatsapp_historiques where tenant_id = $1 and phone_number_id = $2', [input.tenantId, ancien]);
+  const res = await client.query(
+    `update phone_numbers set id = $3, waba_id = $4, status = null, quality_rating = 'UNKNOWN', messaging_limit_tier = null,
+            name_status = null, code_verification_status = null, throughput_level = null, waba_health_status = null,
+            account_review_status = null, business_verification_status = null, marketing_messages_lite_api_status = null,
+            owner_business_name = null, waba_paiement_bloque = null, status_checked_at = null
+      where tenant_id = $1 and id = $2 and not exists (select 1 from phone_numbers o where o.id = $3)`,
+    [...p, input.wabaId],
+  );
+  if ((res.rowCount ?? 0) === 0) throw new TenantConflictError('phone_number', input.phoneNumberId);
+  await client.query('update campaigns set phone_number_id = $3 where tenant_id = $1 and phone_number_id = $2', p);
+  // 🔴 Les campagnes que la coupure avait mises en pause y restent, sans son motif : `leverCoupure` ne les relance pas. Un
+  // modèle absent du nouveau compte ferait refuser chaque envoi, et un destinataire refusé ainsi ne se renvoie pas.
+  await client.query(
+    `update campaigns set pause_reason = null where tenant_id = $1 and status = 'paused' and pause_reason = 'numero_delie'`,
+    [input.tenantId],
+  );
+  await client.query('update webhook_events set phone_number_id = $2 where phone_number_id = $1', [ancien, input.phoneNumberId]);
+  await suivreLeNumero(client, input.tenantId, ancien, input.phoneNumberId);
+  await client.query(
+    `update credit_whatsapp_provisions set phone_number_id = $3
+      where tenant_id = $1 and phone_number_id = $2 and categorie = 'service' and etat <> 'rendu'`, p,
+  );
+  // L'agent de Meta vivait sur l'ancien compte : le garder « allumé » laisserait les clients sans réponse.
+  await oublierAgentDeMeta(client, input.tenantId, [ancien]);
+}
 
 /**
  * Persistance de l'Embedded Signup : rattache le WABA et le numéro à l'espace, et conserve le token business
@@ -106,12 +170,16 @@ export class PgEmbeddedSignupStore {
 
       // Un seul numéro par espace, testé dans la transaction. Le numéro qu'on rattache est ignoré : rejouer
       // l'Embedded Signup sur le même numéro reste idempotent.
-      const dejaLa = await client.query<{ id: string }>(
-        `select id from phone_numbers where tenant_id = $1 and id <> $2 limit 1`,
-        [input.tenantId, input.phoneNumberId],
-      );
+      const dejaLa = await client.query<NumeroActuel>(`${NUMERO_ACTUEL} and id <> $2 limit 1 for update`, [input.tenantId, input.phoneNumberId]);
       const existant = dejaLa.rows[0];
-      if (existant) throw new SecondNumeroRefuseError(existant.id, input.phoneNumberId);
+      if (existant) {
+        // 🔴 Trois conditions ensemble, sinon le refus : Meta avait coupé la liaison, le numéro affiché (rendu par Meta,
+        // ou saisi dans /ops pour 360dialog, jamais par le client) est le même, et aucune ligne de crédit ne paie l'ancien compte.
+        if (!existant.coupe || existant.ligne || !memeNumero(existant.display_phone_number, input.displayPhoneNumber)) {
+          throw refusSecondNumero(existant, input.phoneNumberId);
+        }
+        await changerIdentifiant(client, input, existant.id);
+      }
       // display/verified fournis quand le GET du numéro a réussi, sinon on garde l'existant (coalesce).
       const phoneRes = await client.query<{ coexistence: boolean }>(
         `insert into phone_numbers (id, waba_id, tenant_id, display_phone_number, verified_name, coexistence)
@@ -140,12 +208,9 @@ export class PgEmbeddedSignupStore {
    */
   async lierCompteSansNumero(input: { tenantId: string; wabaId: string }): Promise<void> {
     await enTransaction(this.pool, async (client) => {
-      const dejaLa = await client.query<{ id: string }>(
-        `select id from phone_numbers where tenant_id = $1 limit 1`,
-        [input.tenantId],
-      );
+      const dejaLa = await client.query<NumeroActuel>(`${NUMERO_ACTUEL} limit 1`, [input.tenantId]);
       const existant = dejaLa.rows[0];
-      if (existant) throw new SecondNumeroRefuseError(existant.id, '');
+      if (existant) throw refusSecondNumero(existant, '');
       const wabaRes = await client.query(
         `insert into waba (id, tenant_id) values ($1, $2)
          on conflict (id) do update set tenant_id = excluded.tenant_id

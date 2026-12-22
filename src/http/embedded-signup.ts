@@ -384,6 +384,7 @@ function traceurDeConnexion(
         wabaId: trace.wabaId,
         avertissements: trace.avertissements,
         coexistence: trace.coexistence,
+        ...(trace.ancienNumero !== undefined ? { ancienNumero: trace.ancienNumero } : {}),
         parLaLigne,
         ...parRedirection,
       });

@@ -45,6 +45,7 @@ describe('connexion du numéro possédée par account', () => {
       retirerCompteApplication: async () => { appels.push('retrait'); return 'aucun'; },
       leverCoupure: async () => { appels.push('lever'); return false; },
       noterHistorique: async () => { appels.push('historique'); },
+      numeroCoupe: async () => null,
     };
     const traces: TraceConnexionNumero[] = [];
 
@@ -106,18 +107,22 @@ describe('connexion en coexistence', () => {
     phone?: typeof PHONE;
     /** La coexistence déjà en base pour ce numéro : ce que le rattachement garde quand personne ne sait (`null`). */
     enBase?: boolean;
+    /** Le numéro de l'espace dont Meta avait coupé la coexistence. */
+    coupe?: { id: string; affiche: string | null };
+    /** Les comptes que le jeton ouvre et leurs numéros, quand la fenêtre n'annonce rien. */
+    comptes?: Record<string, Array<{ id: string; displayPhoneNumber: string }>>;
   } = {}) {
     const appels: string[] = [];
     const lies: Array<{ coexistence: boolean | null }> = [];
     const pins: Array<string | null> = [];
     const deps: DepsConnexionNumero = {
       fournisseurDeLEspace: async () => null,
-      numeroDuTenant: async () => { throw new Error('inutile quand les identifiants sont annoncés'); },
+      numeroDuTenant: async () => { if (o.coupe) return o.coupe.id; throw new Error('inutile quand les identifiants sont annoncés'); },
       meta: {
         exchangeCode: async () => 'jeton',
         verifyWaba: async () => {},
-        wabasForToken: async () => { throw new Error('inutile'); },
-        listPhones: async () => { throw new Error('inutile'); },
+        wabasForToken: async () => { if (o.comptes) return Object.keys(o.comptes); throw new Error('inutile'); },
+        listPhones: async (waba) => { if (o.comptes) return o.comptes[waba]!; throw new Error('inutile'); },
         getPhone: async () => { appels.push('numero'); return o.phone ?? PHONE; },
         surApplication: async () => { appels.push('application'); return o.surApplication === undefined ? true : o.surApplication; },
         subscribeApp: async () => { appels.push('webhooks'); await o.abonnement?.(); },
@@ -132,13 +137,39 @@ describe('connexion en coexistence', () => {
       retirerCompteApplication: async () => { appels.push('retrait'); return o.retrait ? o.retrait() : 'retire'; },
       leverCoupure: async () => { appels.push('lever'); return o.lever ? o.lever() : false; },
       noterHistorique: async (t, n) => { appels.push(`historique:${t}:${n}`); await o.historique?.(); },
+      numeroCoupe: async () => o.coupe ?? null,
     };
     const traces: TraceConnexionNumero[] = [];
     const connecter = (evenement?: string) => connecterNumero(deps, {
       tenantId: 't1', code: 'code', wabaId: 'w1', phoneNumberId: 'p1', ...(evenement !== undefined ? { evenement } : {}),
     }, async (trace) => { appels.push('trace'); traces.push(trace); });
-    return { connecter, appels, lies, pins, traces };
+    const connecterSansAnnonce = () => connecterNumero(deps, { tenantId: 't1', code: 'code' }, async (trace) => { traces.push(trace); });
+    return { connecter, connecterSansAnnonce, appels, lies, pins, traces };
   }
+
+  it('🔴 le numéro coupé revient sous un autre identifiant : relié, l’ancien au journal, le client prévenu', async () => {
+    const m = monter({ coupe: { id: 'p-ancien', affiche: '+441555479304' } });
+    const r = await m.connecter(EVENEMENT_COEXISTENCE);
+    expect(r).toMatchObject({ ok: true, connected: true, phoneNumberId: 'p1', warnings: [expect.stringContaining('nouveau compte WhatsApp')] });
+    expect(m.traces).toEqual([{ action: 'numero.connecte', wabaId: 'w1', phoneNumberId: 'p1', avertissements: 1, coexistence: true, ancienNumero: 'p-ancien' }]);
+    // Le même identifiant qu'avant : rien à signaler.
+    expect(await monter({ coupe: { id: 'p1', affiche: '+441555479304' } }).connecter(EVENEMENT_COEXISTENCE)).toMatchObject({ ok: true, warnings: [] });
+  });
+
+  it('🔴 fenêtre muette, plusieurs comptes et plusieurs numéros : le numéro coupé se reconnaît à son affichage', async () => {
+    const comptes = {
+      autre: [{ id: 'x', displayPhoneNumber: '+44 1555 000000' }],
+      neuf: [{ id: 'y', displayPhoneNumber: '+44 1555 111111' }, { id: 'p-neuf', displayPhoneNumber: '+44 1555 479304' }],
+    };
+    expect(await monter({ comptes, coupe: { id: 'p-ancien', affiche: '+441555479304' } }).connecterSansAnnonce())
+      .toMatchObject({ ok: true, wabaId: 'neuf', phoneNumberId: 'p-neuf' });
+    // L'ancien compte liste encore le numéro : le nouveau prime.
+    const lesDeux = { ancien: [{ id: 'p-ancien', displayPhoneNumber: '+44 1555 479304' }], ...comptes };
+    expect(await monter({ comptes: lesDeux, coupe: { id: 'p-ancien', affiche: '+441555479304' } }).connecterSansAnnonce())
+      .toMatchObject({ ok: true, wabaId: 'neuf', phoneNumberId: 'p-neuf' });
+    expect(await monter({ comptes, coupe: { id: 'p-ancien', affiche: null } }).connecterSansAnnonce())
+      .toMatchObject({ ok: false, cause: 'plusieurs_comptes' });
+  });
 
   it('🔴 coexistence annoncée par la fenêtre : aucun register, aucun PIN, rattachée en coexistence, crédit offert', async () => {
     const m = monter();

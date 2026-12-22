@@ -3072,6 +3072,10 @@ async function main(): Promise<void> {
       saveCredentials: (waba: string, tenant: string, token: string, pin: string | null) =>
         esCredentialsStore.saveCredentials(waba, tenant, encryptSecret(token, config.ENCRYPTION_KEY), pin === null ? null : encryptSecret(pin, config.ENCRYPTION_KEY)),
       fournisseurDeLEspace: (tenant: string) => esCredentialsStore.fournisseurDeLEspace(tenant),
+      numeroCoupe: async (tenant: string) => {
+        const n = await phoneStatusStore.getPhoneNumber(tenant);
+        return n?.coexistenceCoupeeLe ? { id: n.id, affiche: n.displayPhoneNumber } : null;
+      },
       // Le passage en coexistence d'un espace relié par QR code (plan 2026-10-24) : son appareil lié se retire par le
       // client du service de connexions, celui de la page du lien (`connexionApplication`).
       retirerCompteApplication: (tenant: string) => retirerLeCompteApplication(connexionApplication, tenant),

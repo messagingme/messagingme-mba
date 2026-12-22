@@ -63,6 +63,20 @@ Trois retours de Julien sur le mode Simple, le jour de sa mise en ligne (plan
 - **La relecture a trouvé un rouge** : le nom de profil WhatsApp partait dès que le prénom OU le nom de famille était
   coché, donc décocher le nom de famille le laissait passer. Il faut désormais les deux ; le test a été vu échouer sans.
 - **Ordre** : l'API avant la console, l'ancienne API refusant une liste là où elle attendait oui ou non.
+## 2026-12-22 : un numéro reconnecté sous un nouvel identifiant Meta était refusé comme un second numéro
+
+Un client dont Meta avait coupé la liaison (`BUSINESS_DOWNGRADE`) l'a renouvelée jusqu'au bout. Meta a recréé un compte
+WhatsApp dans le même portefeuille, et notre serveur a rendu 409 `second_numero`, deux fois : `linkTenant` comparait des
+identifiants, jamais le numéro. L'espace restait coupé, et le message proposait « Déconnecter le numéro », qui efface les
+conversations. Rien d'autre ne le disait : la raison était au journal de l'espace, le nouveau compte dans les
+`account_update` de la file `webhook`.
+
+- Le même numéro affiché, après une coupure, remplace l'identifiant sur place ; tout autre cas reste refusé.
+- Quatre mutations vues échouer (le remplacement, la comparaison du numéro, les campagnes, les webhooks bruts).
+- Relecture : un rouge corrigé dans le lot. La levée de la coupure relançait les campagnes sur un compte dont les modèles
+  pouvaient manquer, et un destinataire refusé pour ce motif ne se renvoie pas : elles restent en pause.
+- **La leçon** : un identifiant donné par un tiers n'est pas l'identité de la chose. Et sans clé étrangère, changer un
+  identifiant demande de chercher qui le porte en clair : ici cinq tables, dont une que seule la purge RGPD lisait.
 
 ## 2026-12-22 : créer un agent IA en mode Simple, la mascotte et le logo par défaut
 

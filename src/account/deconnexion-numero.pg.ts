@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { enTransaction } from '../db/transaction';
-import { consommateurMba } from '../agent/consommateur';
+import { oublierAgentDeMeta } from './agent-de-meta-detache.pg';
 import { vuDeMeta } from '../numero/liberation.pg';
 import { objetsMetaDeLEspace } from '../ops/suppression-espace.pg';
 import type { BilanDeconnexion, ResultatDetachement } from './deconnexion-numero';
@@ -118,19 +118,8 @@ export class PgDeconnexionNumeroStore {
       );
       const conversations = await client.query('delete from conversations where tenant_id = $1', [tenantId]);
       await client.query('delete from webhook_events where phone_number_id = any($1::text[])', [pns]);
-      await client.query(
-        'delete from agent_tool_consommateurs where tenant_id = $1 and consommateur = any($2::text[])',
-        [tenantId, pns.map(consommateurMba)],
-      );
-      await client.query('delete from mba_liste where tenant_id = $1', [tenantId]);
-      await client.query(
-        `update tenant_settings
-            set mba_enabled = false,
-                repondeur_mode = case when repondeur_mode = 'mba' then 'equipe' else repondeur_mode end,
-                campaigns_paused = false
-          where tenant_id = $1`,
-        [tenantId],
-      );
+      await oublierAgentDeMeta(client, tenantId, pns);
+      await client.query('update tenant_settings set campaigns_paused = false where tenant_id = $1', [tenantId]);
       await client.query('delete from phone_numbers where tenant_id = $1', [tenantId]);
       await client.query(
         `delete from waba w where w.tenant_id = $1 and not exists (select 1 from phone_numbers p where p.waba_id = w.id)`,

@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { CategorieMeta } from '../credit-whatsapp/grille';
 import type { BudgetMeta } from './budget';
 
@@ -36,6 +36,18 @@ export interface ReservationLue {
 
 /** Le consommé d'un compteur, vu depuis une réservation du mois `$2` : celui d'un mois passé ne compte plus. */
 const CONSOMME_VU = `(case when mois >= $2::text then consomme_micro_eur else 0 end)`;
+
+/**
+ * Les messages de service comptés pour la franchise suivent un numéro que Meta rend sous un autre identifiant
+ * (`linkTenant`), dans la transaction de l'appelant. Le prédicat est celui de l'index partiel.
+ */
+export async function suivreLeNumero(client: PoolClient, tenantId: string, ancien: string, neuf: string): Promise<void> {
+  await client.query(
+    `update budget_meta_reservations set phone_number_id = $3
+      where tenant_id = $1 and phone_number_id = $2 and categorie = 'service' and etat <> 'rendu'`,
+    [tenantId, ancien, neuf],
+  );
+}
 
 export class PgBudgetMetaStore {
   constructor(private readonly pool: Pool) {}

@@ -82,6 +82,7 @@ function app(
     retirerCompteApplication: async (tenantId) => { cap.retraits.push(tenantId); return 'retire'; },
     leverCoupure: async () => false,
     noterHistorique: async () => {},
+    numeroCoupe: async () => null,
     solutionDuPartenaire: async () => solution,
     connexionParLaLigne: async (tenantId, n) => { cap.parLaLigne.push({ tenantId, ...n }); },
     fenetreRefusee: async (tenantId, i) => { cap.refusees.push({ tenantId, ...i }); },
@@ -342,6 +343,17 @@ describe('POST /embedded-signup/complete', () => {
    * UN SEUL numéro par espace (décision produit du 2026-08-31). Le message compte autant que le refus : sans
    * lui, l'opérateur conclut à une panne de l'embarquement et recommence en boucle.
    */
+  it('🔴 un autre numéro après une coupure : le message dit lequel reprendre, et de ne pas déconnecter', async () => {
+    const { server } = app({}, async () => { throw new SecondNumeroRefuseError('pn-deja', 'pn-nouveau', { affiche: '+33500000201', coupe: true }); });
+    const res = await server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: BODY });
+    expect(res.statusCode).toBe(409);
+    const message = res.json<{ error: string }>().error;
+    expect(message).toContain('+33500000201');
+    expect(message).toContain('conversations seraient effacées');
+    expect(message).not.toContain('« Déconnecter le numéro »');
+    await server.close();
+  });
+
   it('second numéro sur le MÊME workspace -> 409, un message qui NOMME le numéro déjà là et dit quoi faire', async () => {
     const { server, cap } = app({}, async () => { throw new SecondNumeroRefuseError('pn-deja', 'pn-nouveau'); });
     const res = await server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: BODY });
