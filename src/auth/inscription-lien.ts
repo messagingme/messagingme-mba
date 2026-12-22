@@ -5,6 +5,7 @@ import { reseauDuClient } from '../ops/tentatives';
 import { identifiantMeta } from '../pub/inscription';
 import type { DemandeInscription } from '../user/inscriptions';
 import { MESSAGE_PLAFOND_INDISPONIBLE } from './plafond-partage';
+import { lireProvenance } from './provenance';
 
 /**
  * LA DEMANDE DU LIEN D'INSCRIPTION (lot identité B) : ce que la route lit du formulaire, et les plafonds qui bornent
@@ -41,6 +42,7 @@ export function lireDemande(email: string, corps: Record<string, unknown>): Dema
     // L'étape de l'adresse les envoie à plat ; une console d'avant le lot, dans le champ `pub` de la case cochée.
     pubFbc: identifiantMeta(corps.fbc) ?? identifiantMeta(pub.fbc),
     pubFbp: identifiantMeta(corps.fbp) ?? identifiantMeta(pub.fbp),
+    provenance: lireProvenance(corps.provenance),
   };
 }
 

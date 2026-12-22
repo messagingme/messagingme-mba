@@ -18,6 +18,8 @@ export interface DemandeInscription {
   /** Les identifiants publicitaires du formulaire, servis seulement si l'accord est donné au clic. */
   pubFbc: string | null;
   pubFbp: string | null;
+  /** « source | page d'entrée » (`lireProvenance`), `null` si elle est inconnue. */
+  provenance: string | null;
 }
 
 /** Ce que la personne qui a reçu le lien choisit au clic. */
@@ -38,6 +40,9 @@ export type ConfirmationInscription =
       application: boolean;
       pubFbc: string | null;
       pubFbp: string | null;
+      provenance: string | null;
+      /** `false` : une identité déjà là, sans mot de passe ni compte ouvert, a été reprise. */
+      identiteNeuve: boolean;
     }
   /** Échu, déjà servi, effacé par la confirmation d'un autre lien de la même adresse, ou inconnu. */
   | { statut: 'lien_invalide' }

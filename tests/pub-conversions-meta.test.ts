@@ -126,6 +126,15 @@ describe('le travail de la file conversions-meta', () => {
     expect(d.noterIgnore).toHaveBeenCalledWith(conversion().id, 'sans_accord');
   });
 
+  it('🔴 nos propres adresses n’apprennent rien à Meta', async () => {
+    for (const email of ['essai+1@messagingme.fr', 'Essai@MessagingMe.fr']) {
+      const d = deps(conversion({ email }));
+      await creerTravailConversion(d)(job());
+      expect(d.envoyer).not.toHaveBeenCalled();
+      expect(d.noterIgnore).toHaveBeenCalledWith(conversion().id, 'interne');
+    }
+  });
+
   it('un fait de plus de sept jours est ignoré sans appel', async () => {
     const d = deps(conversion(), { now: () => new Date(FAIT.getTime() + AGE_MAX_MS + 1000) });
     await creerTravailConversion(d)(job());

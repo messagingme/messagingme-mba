@@ -103,6 +103,8 @@ export interface LigneActivation {
   notre: boolean;
   /** Le statut du premier numéro chez Meta, tel que la base le garde ; `null` sans numéro. */
   numeroStatut: string | null;
+  /** D'où vient l'inscription (« source | page d'entrée ») ; `null` ou absente (API d'avant) : inconnue. */
+  provenance?: string | null;
   essai: { etat: EtatEssai; finLe: string | null };
   etapes: Record<EtapeActivation, string | null>;
 }

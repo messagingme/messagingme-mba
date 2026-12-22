@@ -26,7 +26,8 @@ export interface ComptesAuthDep {
     workspaceName: string,
     admin: { email: string; name: string | null; passwordHash: string | null; langue?: 'fr' | 'en' },
     origine: OrigineEspace,
-  ): Promise<{ tenantId: string; userId: string }>;
+    provenance: string | null,
+  ): Promise<{ tenantId: string; userId: string; /** L'identité est née ici ; absent vaut non (`apresEntree`). */ identiteNeuve?: boolean }>;
   /** Pose (écrase) le hash de mot de passe d'un compte (reset / changement). */
   setPassword?(userId: string, hash: string): Promise<boolean>;
   /** Hash de mot de passe courant d'un compte (vérification au changement). null si absent/sans mdp. */

@@ -64,6 +64,8 @@ export interface EspaceNe {
   origine: OrigineEspace;
   /** Compte Google seul (sans mot de passe), sinon inscription par e-mail. */
   parGoogle: boolean;
+  /** « source | page d'entrée » (`lireProvenance`), `null` si elle est inconnue. */
+  provenance: string | null;
 }
 
 /** Email déjà pris (unicité globale de lower(email)). Traduit en 409 côté route. */
@@ -310,7 +312,7 @@ export class PgUserStore {
   }
 
   /**
-   * Identité d'une adresse : la trouve, ou la crée. Rend son identifiant. Un deuxième espace avec la même adresse
+   * Identité d'une adresse : la trouve, ou la crée. Rend son identifiant, et si elle naît ici. Un deuxième espace avec la même adresse
    * réutilise ainsi le mot de passe existant : une adresse, un mot de passe.
    * `on conflict do nothing` puis relecture : deux inscriptions simultanées convergent vers la même identité.
    * `langue` (aide à la connexion, lot 2b) : celle de l'écran où le compte se crée, donc de ses e-mails ; posée à la
@@ -321,14 +323,14 @@ export class PgUserStore {
     email: string,
     passwordHash: string | null,
     langue: 'fr' | 'en' = 'fr',
-  ): Promise<string> {
-    await client.query(
+  ): Promise<{ id: string; neuve: boolean }> {
+    const nee = await client.query(
       `insert into identities (email, password_hash, langue) values ($1, $2, $3)
        on conflict (lower(email)) do nothing`,
       [email, passwordHash, langue],
     );
     const res = await client.query(`select id from identities where lower(email) = lower($1)`, [email]);
-    return res.rows[0]!.id;
+    return { id: res.rows[0]!.id, neuve: nee.rowCount === 1 };
   }
 
   /**
@@ -359,7 +361,7 @@ export class PgUserStore {
     const code = makeCode('usr', await resolveTenantCode(this.pool, tenantId));
     try {
       // Identité créée si l'adresse est nouvelle, réutilisée sinon : l'invité garde le mot de passe qu'il connaît.
-      const identityId = await this.ensureIdentity(this.pool, email, null);
+      const { id: identityId } = await this.ensureIdentity(this.pool, email, null);
       // Le nom saisi par l'admin est posé dès l'invitation, sinon le membre apparaît sous son adresse partout.
       // Absent : `null`, donc le repli `name ?? email`.
       const res = await this.pool.query<{ id: string; email: string; name: string | null; role: string; created_at: Date }>(
@@ -496,18 +498,19 @@ export class PgUserStore {
     workspaceName: string,
     admin: { email: string; name: string | null; passwordHash: string | null; langue?: 'fr' | 'en' },
     origine: OrigineEspace = 'console',
-  ): Promise<{ tenantId: string; userId: string }> {
-    let cree: { tenantId: string; userId: string };
+    provenance: string | null = null,
+  ): Promise<{ tenantId: string; userId: string; identiteNeuve: boolean }> {
+    let cree: { tenantId: string; userId: string; identiteNeuve: boolean };
     try {
       cree = await enTransaction(this.pool, (client) =>
         // Même adresse qu'un espace existant : on réutilise son identité, donc son mot de passe et sa langue.
-        this.creerEspaceEtAdmin(client, workspaceName, admin, origine, () => this.ensureIdentity(client, admin.email, admin.passwordHash, admin.langue)),
+        this.creerEspaceEtAdmin(client, workspaceName, admin, origine, provenance, () => this.ensureIdentity(client, admin.email, admin.passwordHash, admin.langue)),
       );
     } catch (err) {
       if (estDoublon(err)) throw new DuplicateEmailError();
       throw err;
     }
-    this.annoncer({ tenantId: cree.tenantId, nom: workspaceName, email: admin.email, origine, parGoogle: admin.passwordHash === null });
+    this.annoncer({ tenantId: cree.tenantId, nom: workspaceName, email: admin.email, origine, parGoogle: admin.passwordHash === null, provenance });
     return cree;
   }
 
@@ -520,19 +523,20 @@ export class PgUserStore {
     workspaceName: string,
     admin: { email: string; name: string | null; passwordHash: string | null },
     origine: OrigineEspace,
-    identite: () => Promise<string>,
-  ): Promise<{ tenantId: string; userId: string }> {
-    const t = await client.query<{ id: string }>(`insert into tenants (name, origine) values ($1, $2) returning id`, [workspaceName, origine]);
+    provenance: string | null,
+    identite: () => Promise<{ id: string; neuve: boolean }>,
+  ): Promise<{ tenantId: string; userId: string; identiteNeuve: boolean }> {
+    const t = await client.query<{ id: string }>(`insert into tenants (name, origine, provenance) values ($1, $2, $3) returning id`, [workspaceName, origine, provenance]);
     const tenantId = t.rows[0]!.id;
     // Code client posé à la création (déterministe depuis l'uuid, immuable), puis code du premier admin.
     const tcode = deriveTenantCode(tenantId);
     await client.query(`update tenants set public_code = $2 where id = $1`, [tenantId, tcode]);
-    const identityId = await identite();
+    const { id: identityId, neuve: identiteNeuve } = await identite();
     const u = await client.query<{ id: string }>(
       `insert into users (tenant_id, email, name, role, password_hash, code, identity_id) values ($1, $2, $3, 'admin', $4, $5, $6) returning id`,
       [tenantId, admin.email, admin.name, admin.passwordHash, makeCode('usr', tcode), identityId],
     );
-    return { tenantId, userId: u.rows[0]!.id };
+    return { tenantId, userId: u.rows[0]!.id, identiteNeuve };
   }
 
   /**
@@ -544,9 +548,9 @@ export class PgUserStore {
   async demanderInscription(demande: DemandeInscription, ttlMs: number): Promise<string> {
     const jeton = randomBytes(32).toString('base64url');
     await this.pool.query(
-      `insert into inscriptions_attente (jeton_hash, email, langue, offre_pro, application, pub_fbc, pub_fbp, expire_le)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [sha256Hex(jeton), demande.email, demande.langue, demande.offrePro, demande.application, demande.pubFbc, demande.pubFbp, new Date(Date.now() + ttlMs)],
+      `insert into inscriptions_attente (jeton_hash, email, langue, offre_pro, application, pub_fbc, pub_fbp, expire_le, provenance)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [sha256Hex(jeton), demande.email, demande.langue, demande.offrePro, demande.application, demande.pubFbc, demande.pubFbp, new Date(Date.now() + ttlMs), demande.provenance],
     );
     return jeton;
   }
@@ -591,7 +595,7 @@ export class PgUserStore {
     const r = await this.confirmerAvecUneReprise(jeton, espace);
     // L'annonce d'un espace né, APRÈS le commit : une transaction annulée n'annonce rien.
     if (r.statut === 'cree') {
-      this.annoncer({ tenantId: r.tenantId, nom: espace.workspaceName, email: r.email, origine: 'console', parGoogle: false });
+      this.annoncer({ tenantId: r.tenantId, nom: espace.workspaceName, email: r.email, origine: 'console', parGoogle: false, provenance: r.provenance });
     }
     return r;
   }
@@ -621,18 +625,20 @@ export class PgUserStore {
       await client.query(`select id from inscriptions_attente where lower(email) = lower($1) order by id for update`, [adresse]);
       const d = await client.query<{
         email: string; langue: 'fr' | 'en'; offre_pro: boolean; application: boolean; pub_fbc: string | null; pub_fbp: string | null;
+        provenance: string | null;
       }>(
-        `select email, langue, offre_pro, application, pub_fbc, pub_fbp from inscriptions_attente
+        `select email, langue, offre_pro, application, pub_fbc, pub_fbp, provenance from inscriptions_attente
           where jeton_hash = $1 and expire_le > now()`,
         [hash],
       );
       const demande = d.rows[0];
       if (!demande) return { statut: 'lien_invalide' } as const;
-      const { tenantId, userId } = await this.creerEspaceEtAdmin(
+      const { tenantId, userId, identiteNeuve } = await this.creerEspaceEtAdmin(
         client,
         espace.workspaceName,
         { email: demande.email, name: espace.name, passwordHash: espace.passwordHash },
         'console',
+        demande.provenance,
         async () => {
           const existante = await client.query<{ id: string; password_hash: string | null }>(
             `select id, password_hash from identities where lower(email) = lower($1) for update`,
@@ -651,20 +657,21 @@ export class PgUserStore {
               `update identities set password_hash = $2, adresse_prouvee_le = now(), sessions_depuis = $3, langue = $4 where id = $1`,
               [deja.id, espace.passwordHash, new Date(), demande.langue],
             );
-            return deja.id;
+            return { id: deja.id, neuve: false };
           }
           // Elle naît dans la langue de l'écran qui a demandé le lien (`inscriptions_attente.langue`) : ses e-mails aussi.
           const i = await client.query<{ id: string }>(
             `insert into identities (email, password_hash, adresse_prouvee_le, langue) values ($1, $2, now(), $3) returning id`,
             [demande.email, espace.passwordHash, demande.langue],
           );
-          return i.rows[0]!.id;
+          return { id: i.rows[0]!.id, neuve: true };
         },
       );
       await client.query(`delete from inscriptions_attente where lower(email) = lower($1)`, [demande.email]);
       return {
         statut: 'cree', tenantId, userId, email: demande.email, langue: demande.langue, offrePro: demande.offre_pro,
         application: demande.application, pubFbc: demande.pub_fbc, pubFbp: demande.pub_fbp,
+        provenance: demande.provenance, identiteNeuve,
       } as const;
     });
   }

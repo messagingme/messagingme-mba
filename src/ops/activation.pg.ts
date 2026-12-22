@@ -31,6 +31,7 @@ interface Ligne {
   offre: string;
   notre: boolean;
   numero_statut: string | null;
+  provenance: string | null;
   abonnements: {
     cree_le: string; essai_fin_le: string | null; periode_fin: string | null; fin_prevue_le: string | null;
     fini_le: string | null; statut: AbonnementLu['statut'];
@@ -46,7 +47,7 @@ interface Ligne {
 
 const SQL_ACTIVATION = `
   select
-    t.id, t.name, t.public_code, t.created_at,
+    t.id, t.name, t.public_code, t.created_at, t.provenance,
     offre_de_l_espace(t.id) as offre,
     exists (select 1 from users u
              where u.tenant_id = t.id and u.disabled_at is null and not u.invitation_en_attente
@@ -108,6 +109,7 @@ export class PgActivationStore {
       offre: offreLue(r.offre),
       notre: r.notre,
       numeroStatut: r.numero_statut,
+      provenance: r.provenance,
       essai: etatDeLEssai(r.abonnements.map((a) => ({
         creeLe: isoTexte(a.cree_le) ?? r.created_at.toISOString(),
         essaiFinLe: isoTexte(a.essai_fin_le),

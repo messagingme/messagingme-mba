@@ -16,6 +16,7 @@ import type { PgOauthClientsStore } from '../oauth/clients.pg';
 import { journaliser } from '../lib/journal';
 import { ipIndicative } from '../ops/tentatives';
 import { apresEntree, type DepsPubInscription } from '../pub/inscription';
+import { lireProvenance } from '../auth/provenance';
 import { formeDeDefi, verifierPkce } from '../oauth/pkce';
 import {
   DUREE_ACCES_S, DUREE_RENOUVELLEMENT_INACTIF_S, DUREE_RENOUVELLEMENT_MAX_S, formeDeJeton, nouveauJeton,
@@ -106,7 +107,7 @@ const GRANTS: readonly string[] = ['authorization_code', 'refresh_token'];
 const DemandeSeule = z.object({ demande: z.string().min(1) });
 // `langue` (lot 2b de l'aide à la connexion) : celle de la page, pour l'espace et les e-mails d'une adresse qui naît.
 // Absente ou inconnue, `fr` : une console d'avant le lot, ou une valeur faussée, ne fait jamais refuser la connexion.
-const ParGoogle = z.object({ demande: z.string().min(1), idToken: z.string().min(1), langue: z.enum(['fr', 'en']).catch('fr') });
+const ParGoogle = z.object({ demande: z.string().min(1), idToken: z.string().min(1), langue: z.enum(['fr', 'en']).catch('fr'), provenance: z.unknown().optional() });
 const ParPreuve = z.object({ demande: z.string().min(1), choix: z.string().min(1), tenantId: z.string().min(1) });
 
 const DROITS: readonly string[] = DROITS_OAUTH;
@@ -400,11 +401,12 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, adress
         lu.data.idToken,
         clientConnu(lue.demande.clientId) ? 'claude_code' : 'client_mcp',
         lu.data.langue,
+        lireProvenance(lu.data.provenance),
       );
       if (entree.statut === 'invalide') return reply.code(401).send({ error: 'jeton Google invalide' });
       if (entree.statut === 'revoquee') return reply.code(403).send({ error: 'compte révoqué' });
       if (entree.statut !== 'ouverte') throw new Error('entrée Google sans création malgré une origine');
-      await apresEntree(deps.pub, { adresse: entree.identite.email, corps: req.body, nouvelle: entree.nouveau, prouvee: true, requete: req });
+      await apresEntree(deps.pub, { adresse: entree.identite.email, corps: req.body, nouvelle: entree.nouveau, identiteNeuve: entree.identiteNeuve, prouvee: true, requete: req });
       const choix = await signChoixOauth({ email: entree.identite.email, demande: sha256Hex(lu.data.demande) }, deps.secret);
       return reply.code(200).send({
         choix,

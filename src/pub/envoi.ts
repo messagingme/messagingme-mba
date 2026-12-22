@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DOMAINE_INTERNE } from '../../web/lib/partage/activation';
 import { journaliser } from '../lib/journal';
 import {
   AGE_MAX_MS, consentementCouvre, construireEvenement, jobConversionSchema,
@@ -90,6 +91,8 @@ export function creerTravailConversion(d: DepsTravailConversion): (data: unknown
     if (c === null || c.statut !== 'a_envoyer' || c.tentatives !== job.tentative) return;
 
     if (d.envoyer === null) return d.noterIgnore(c.id, 'eteint');
+    // Nos propres essais ne sont pas des clients : ils apprendraient à Meta à chercher des gens comme nous.
+    if (c.email.toLowerCase().endsWith(DOMAINE_INTERNE)) return d.noterIgnore(c.id, 'interne');
     // 🔴 Relu ici, pas à la réservation : un retrait entre les deux est respecté, et un fait antérieur à l'accord ne
     // part jamais.
     if (!consentementCouvre(c)) return d.noterIgnore(c.id, 'sans_accord');

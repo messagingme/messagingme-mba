@@ -58,6 +58,7 @@ describe('entrée Google partagée', () => {
         'Espace de Alice',
         { email: identite.email, name: identite.name, passwordHash: null, langue: 'fr' },
         origine,
+        null,
       );
       expect(d.touchLastLogin).toHaveBeenCalledWith('user-new');
     },
@@ -70,12 +71,13 @@ describe('entrée Google partagée', () => {
       'Alice’s workspace',
       { email: identite.email, name: identite.name, passwordHash: null, langue: 'en' },
       'claude_code',
+      null,
     );
     for (const name of [null, 'Alice\nMartin']) {
       const anglais = deps();
       anglais.dependances.verifyGoogle.mockResolvedValueOnce({ ...identite, name });
       await entrerParGoogle(anglais.dependances, 'jeton', 'console', 'en');
-      expect(anglais.createTenantWithAdmin).toHaveBeenCalledWith('My workspace', expect.objectContaining({ langue: 'en' }), 'console');
+      expect(anglais.createTenantWithAdmin).toHaveBeenCalledWith('My workspace', expect.objectContaining({ langue: 'en' }), 'console', null);
     }
   });
 
@@ -88,8 +90,15 @@ describe('entrée Google partagée', () => {
         'Mon espace',
         expect.objectContaining({ name }),
         'console',
+        null,
       );
     }
+  });
+
+  it('la provenance de la visite passe à la création de l’espace', async () => {
+    const d = deps();
+    await entrerParGoogle(d.dependances, 'jeton', 'console', 'fr', 'google.com | /tarifs/');
+    expect(d.createTenantWithAdmin).toHaveBeenCalledWith('Espace de Alice', expect.anything(), 'console', 'google.com | /tarifs/');
   });
 
   it('n’attend pas l’horodatage de connexion et absorbe son échec', async () => {

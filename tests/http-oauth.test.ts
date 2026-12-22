@@ -162,12 +162,14 @@ function monter(o: { publicApiUrl?: string; seconde?: boolean; fiches?: Record<s
   const enregistres = new Map<string, ClientResolu>();
   // L'accord publicitaire (pixel, lot 2) : ce que la route a demandé d'écrire et de signaler, dans l'ordre.
   const pubs: string[] = [];
+  const provenances: Array<string | null> = [];
   const deps: OauthRouteDeps & OauthConsentementRouteDeps = {
     store: magasin,
     comptes: {
       getByEmail: async (email) => comptes.get(email) ?? [],
-      createTenantWithAdmin: async (nom, admin, origine) => {
+      createTenantWithAdmin: async (nom, admin, origine, provenance) => {
         crees.push({ nom, email: admin.email, passwordHash: admin.passwordHash, origine, langue: admin.langue });
+        provenances.push(provenance ?? null);
         const c = { id: randomUUID(), tenantId: randomUUID(), tenantName: nom, role: 'admin', disabled: false };
         comptes.set(admin.email, [c]);
         return { tenantId: c.tenantId, userId: c.id };
@@ -290,7 +292,7 @@ function monter(o: { publicApiUrl?: string; seconde?: boolean; fiches?: Record<s
       mcp,
     },
   });
-  return { server, magasin, comptes, audits, crees, connexions, fichesLues, enregistres, pubs };
+  return { server, magasin, comptes, audits, crees, connexions, fichesLues, enregistres, pubs, provenances };
 }
 
 type Serveur = ReturnType<typeof monter>['server'];
@@ -411,13 +413,14 @@ describe('/oauth/authorize', () => {
 
 describe('l’accord publicitaire coché sur /autoriser (pixel, lot 2)', () => {
   it('🔴 une adresse neuve avec la case : prouvée, accord enregistré, inscription signalée ; sans la case, prouvée seulement', async () => {
-    const { server, pubs } = monter();
+    const { server, pubs, provenances } = monter();
     const demande = await demander(server);
     const avec = await server.inject({
       method: 'POST', url: '/oauth/consentement/google', headers: json,
-      payload: { demande, idToken: 'G:neuve@x.fr', pub: { accord: true, fbc: 'fb.1.1793300000000.essai' } },
+      payload: { demande, idToken: 'G:neuve@x.fr', provenance: 'direct | /autoriser', pub: { accord: true, fbc: 'fb.1.1793300000000.essai' } },
     });
     expect(avec.statusCode, avec.body).toBe(200);
+    expect(provenances).toEqual(['direct | /autoriser']);
     expect(pubs).toEqual(['prouvee neuve@x.fr', 'accord neuve@x.fr fb.1.1793300000000.essai', 'signal CompleteRegistration']);
     pubs.length = 0;
     const sans = await parGoogle(server, demande, 'G:admin@x.fr');

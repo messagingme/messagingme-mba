@@ -12,6 +12,9 @@ const j = { headers: { 'content-type': 'application/json' } };
 
 interface Cap {
   created: Array<{ name: string; email: string; passwordHash: string | null; origine?: string; langue?: string }>;
+  provenances: Array<string | null>;
+  /** Ce que la création rend : `false` = l'adresse avait déjà une identité, sans compte. */
+  identiteNeuve: boolean;
 }
 
 // Vérificateur Google FAKE : exerce le chemin réel de la route sans dépendre du vrai JWKS Google.
@@ -26,17 +29,18 @@ const fakeVerify = (idToken: string): Promise<GoogleIdentity | null> => {
 };
 
 function app(over: Partial<Omit<AuthRouteDeps, 'comptes'>> & { comptes?: Partial<ComptesAuthDep> } = {}) {
-  const cap: Cap = { created: [] };
+  const cap: Cap = { created: [], provenances: [], identiteNeuve: true };
   const { comptes, ...reste } = over;
   const deps: AuthRouteDeps = {
     users: { findIdentity: async () => null },
     secret: SECRET,
     getUserState: async () => ({ role: 'admin', disabled: false, tenantStatus: 'active', horsOffre: null, sessionsDepuis: null }),
     comptes: {
-      createTenantWithAdmin: async (name, admin, origine) => {
+      createTenantWithAdmin: async (name, admin, origine, provenance) => {
         if (admin.email === 'taken@x.fr') throw new DuplicateEmailError();
+        cap.provenances.push(provenance ?? null);
         cap.created.push({ name, email: admin.email, passwordHash: admin.passwordHash, origine, langue: admin.langue });
-        return { tenantId: 'tNew', userId: 'uNew' };
+        return { tenantId: 'tNew', userId: 'uNew', identiteNeuve: cap.identiteNeuve };
       },
       getByEmail: async (email) => {
         if (email === 'known@x.fr') return [{ id: 'u1', tenantId: 't1', tenantName: 'Un', role: 'agent', disabled: false }];
@@ -245,6 +249,37 @@ describe('POST /auth/google : l’adresse prouvée et l’accord coché (pixel, 
     const connu = await server.inject({ method: 'POST', url: '/auth/google', ...j, payload: { idToken: 'GOOD' } });
     expect(connu.statusCode).toBe(200);
     expect(p.notes).toEqual(['prouvee known@x.fr']);
+    await server.close();
+  });
+
+  it('🔴 l’accord de la bannière ne vaut que pour un compte qui naît : une connexion ne rouvre pas un partage coupé', async () => {
+    const p = fauxPub();
+    const { server, cap } = app({ pub: p.deps });
+    const pub = { accord: true, banniere: true };
+    await server.inject({ method: 'POST', url: '/auth/google', ...j, payload: { idToken: 'GOOD', pub } });
+    expect(p.notes).toEqual(['prouvee known@x.fr']);
+    p.notes.length = 0;
+    await server.inject({ method: 'POST', url: '/auth/google', ...j, payload: { idToken: 'NEW', pub } });
+    expect(p.notes).toEqual(['prouvee new@x.fr', 'accord new@x.fr fbc=- fbp=-', 'inscription new@x.fr ip=127.0.0.1 navigateur=lightMyRequest']);
+    // Retirée de son dernier espace, la personne garde son identité, et le partage qu'elle a coupé : un espace neuf ne suffit pas.
+    p.notes.length = 0;
+    cap.identiteNeuve = false;
+    await server.inject({ method: 'POST', url: '/auth/google', ...j, payload: { idToken: 'NEW', pub } });
+    expect(p.notes).toEqual(['prouvee new@x.fr']);
+    // La case, elle, est un geste d'aujourd'hui : elle vaut toujours.
+    p.notes.length = 0;
+    await server.inject({ method: 'POST', url: '/auth/google', ...j, payload: { idToken: 'NEW', pub: { accord: true } } });
+    expect(p.notes[1]).toBe('accord new@x.fr fbc=- fbp=-');
+    await server.close();
+  });
+
+  it('la provenance de la visite passe à l’espace qui naît ; illisible ou absente, l’inscription passe sans elle', async () => {
+    const { server, cap } = app();
+    for (const provenance of ['google.com | /tarifs/', '<script>', undefined, 42]) {
+      const res = await server.inject({ method: 'POST', url: '/auth/google', ...j, payload: { idToken: 'NEW', ...(provenance === undefined ? {} : { provenance }) } });
+      expect(res.statusCode, String(provenance)).toBe(201);
+    }
+    expect(cap.provenances).toEqual(['google.com | /tarifs/', null, null, null]);
     await server.close();
   });
 

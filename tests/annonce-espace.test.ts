@@ -14,7 +14,7 @@ function fausseBase(o: { doublon?: boolean } = {}) {
       query: async (sql: string) => {
         journal.push(sql.trim().split(/\s+/).slice(0, 3).join(' '));
         if (/from inscriptions_attente/i.test(sql)) {
-          return { rows: [{ email: 'lien@b.fr', langue: 'fr', offre_pro: false, application: false, pub_fbc: null, pub_fbp: null }], rowCount: 1 };
+          return { rows: [{ email: 'lien@b.fr', langue: 'fr', offre_pro: false, application: false, pub_fbc: null, pub_fbp: null, provenance: 'google.com | /tarifs/' }], rowCount: 1 };
         }
         // Le clic d'un lien relit, verrouillée, l'identité de l'adresse (lot identité C) : aucune ici, elle y naît.
         if (/from identities[\s\S]*for update/i.test(sql)) return { rows: [], rowCount: 0 };
@@ -39,16 +39,16 @@ describe('l’annonce d’un espace qui naît', () => {
     const annonces: Array<{ espace: EspaceNe; apres: string[] }> = [];
     const store = new PgUserStore(b.pool, undefined, (espace) => { annonces.push({ espace, apres: [...b.journal] }); });
 
-    await store.createTenantWithAdmin('Boulangerie', { email: 'a@b.fr', name: null, passwordHash: null }, 'claude_code');
+    await store.createTenantWithAdmin('Boulangerie', { email: 'a@b.fr', name: null, passwordHash: null }, 'claude_code', 'direct | /login');
     await apresLInscription();
     expect(annonces.map((a) => a.espace)).toEqual([
-      { tenantId: 'tenant-neuf', nom: 'Boulangerie', email: 'a@b.fr', origine: 'claude_code', parGoogle: true },
+      { tenantId: 'tenant-neuf', nom: 'Boulangerie', email: 'a@b.fr', origine: 'claude_code', parGoogle: true, provenance: 'direct | /login' },
     ]);
     expect(annonces[0]!.apres.at(-1)).toBe('commit');
 
     await store.createTenantWithAdmin('Fleuriste', { email: 'c@d.fr', name: null, passwordHash: 'h' });
     await apresLInscription();
-    expect(annonces[1]!.espace).toMatchObject({ nom: 'Fleuriste', origine: 'console', parGoogle: false });
+    expect(annonces[1]!.espace).toMatchObject({ nom: 'Fleuriste', origine: 'console', parGoogle: false, provenance: null });
   });
 
   it('🔴 par le lien de l’e-mail : annoncée avec l’adresse de la demande', async () => {
@@ -58,7 +58,7 @@ describe('l’annonce d’un espace qui naît', () => {
     const r = await store.confirmerInscription('jeton', { workspaceName: 'Garage', name: null, passwordHash: 'h' });
     await apresLInscription();
     expect(r.statut).toBe('cree');
-    expect(annonces).toEqual([{ tenantId: 'tenant-neuf', nom: 'Garage', email: 'lien@b.fr', origine: 'console', parGoogle: false }]);
+    expect(annonces).toEqual([{ tenantId: 'tenant-neuf', nom: 'Garage', email: 'lien@b.fr', origine: 'console', parGoogle: false, provenance: 'google.com | /tarifs/' }]);
   });
 
   it('🔴 une transaction annulée (adresse déjà prise) n’annonce rien', async () => {
@@ -73,7 +73,7 @@ describe('l’annonce d’un espace qui naît', () => {
 
   it('🔴 une annonce qui lève ou qui rejette ne fait pas échouer l’inscription', async () => {
     const leve = new PgUserStore(fausseBase().pool, undefined, () => { throw new Error('Telegram en panne'); });
-    await expect(leve.createTenantWithAdmin('X', { email: 'a@b.fr', name: null, passwordHash: null })).resolves.toEqual({ tenantId: 'tenant-neuf', userId: 'u1' });
+    await expect(leve.createTenantWithAdmin('X', { email: 'a@b.fr', name: null, passwordHash: null })).resolves.toMatchObject({ tenantId: 'tenant-neuf', userId: 'u1' });
     const rejette = new PgUserStore(fausseBase().pool, undefined, async () => { throw new Error('Telegram en panne'); });
     expect((await rejette.confirmerInscription('jeton', { workspaceName: 'Y', name: null, passwordHash: 'h' })).statut).toBe('cree');
     await apresLInscription();

@@ -18,9 +18,10 @@ import { entrerParGoogle } from './entree-google';
 import { compterEssai, empreinteTentative, FILET_PAR_ADRESSE, verifierTentative, type ReglageEssais } from './tentatives';
 import { MIN_MOT_DE_PASSE } from '../../web/lib/partage/mot-de-passe';
 import { DUREE_LIEN_INSCRIPTION_MS, REFUS_INSCRIPTION } from '../../web/lib/partage/inscription';
-import { apresEntree, lireChampPub, type DepsPubInscription } from '../pub/inscription';
+import { apresEntree, lireChampPub, parLaBanniere, type DepsPubInscription } from '../pub/inscription';
 import { ipIndicative, reseauDuClient } from '../ops/tentatives';
 import { emailInscription, lienInscription } from './email-inscription';
+import { lireProvenance } from './provenance';
 import { compterDemande, lireDemande, PLAFOND_INSCRIPTIONS_PAR_HEURE, SEUIL_ALERTE_INSCRIPTIONS_PAR_HEURE } from './inscription-lien';
 import { MESSAGE_DEFI_ECHOUE, type VerificateurTurnstile } from './turnstile';
 
@@ -334,7 +335,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
   // Se connecter avec Google : vérifie le jeton ID, connecte un compte existant ou crée un espace (inconnu).
   app.post('/auth/google', async (req, reply) => {
     if (!deps.verifyGoogle || !deps.comptes?.getByEmail || !deps.comptes.createTenantWithAdmin) return reply.code(503).send({ error: 'connexion Google indisponible' });
-    const corps = (req.body ?? {}) as { idToken?: unknown; ops?: unknown; langue?: unknown };
+    const corps = (req.body ?? {}) as { idToken?: unknown; ops?: unknown; langue?: unknown; provenance?: unknown };
     const idToken = str(corps.idToken);
     if (idToken === '') return reply.code(400).send({ error: 'idToken requis' });
     // Clé sur l'idToken Google : borne les tentatives par jeton, plus de blocage transverse.
@@ -355,6 +356,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
       // La langue de l'écran (lot 2b) : celle de l'espace et des e-mails d'une adresse qui naît ici. Lue comme
       // l'inscription par lien : tout ce qui n'est pas `en` est `fr`, jamais un refus.
       corps.langue === 'en' ? 'en' : 'fr',
+      lireProvenance(corps.provenance),
     );
     if (entree.statut === 'invalide') return reply.code(401).send({ error: 'jeton Google invalide' });
     /**
@@ -379,7 +381,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     if (entree.statut !== 'ouverte') throw new Error('entrée Google sans création malgré une origine');
     // Google a prouvé l'adresse ; la case cochée (`pub`) donne l'accord, et une identité neuve fait une inscription.
     if (deps.pub) {
-      await apresEntree(deps.pub, { adresse: entree.identite.email, corps: req.body, nouvelle: entree.nouveau, prouvee: true, requete: req });
+      await apresEntree(deps.pub, { adresse: entree.identite.email, corps: req.body, nouvelle: entree.nouveau, identiteNeuve: entree.identiteNeuve, prouvee: true, requete: req });
     }
     if (!entree.nouveau) {
       const actifs = entree.comptes;
@@ -489,7 +491,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     if (await essaiRefuse(req, reply, email, str(b.turnstile))) return reply;
     if (!(await verifyPassword(password, existant))) return reply.code(409).send(ADRESSE_DEJA_CONNUE);
     try {
-      const { tenantId, userId } = await deps.comptes.createTenantWithAdmin(workspaceName, { email, name, passwordHash: await hashPassword(password) }, 'console');
+      const { tenantId, userId } = await deps.comptes.createTenantWithAdmin(workspaceName, { email, name, passwordHash: await hashPassword(password) }, 'console', lireProvenance(b.provenance));
       // L'inscription crée un admin d'un espace qui n'exige pas le second facteur (défaut de la migration 0230) : elle
       // rend la session, sauf si l'identité a déjà un facteur actif (son code) ou est admin d'un AUTRE espace qui
       // l'exige (l'enrôlement). La console lit les deux formes (`web/app/signup/page.tsx`).
@@ -497,7 +499,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
       if (!facteur) throw new Error('inscription : le compte créé n’a pas d’identité');
       const etape: EtapeConnexion = { identityId: facteur.identityId, email, comptes: [{ userId, tenantId, role: 'admin' }] };
       // Une identité existante : l'accord coché s'enregistre, sans inscription chez Meta (seule une identité neuve en fait une).
-      if (deps.pub) await apresEntree(deps.pub, { adresse: email, corps: req.body, nouvelle: false, prouvee: false, requete: req });
+      if (deps.pub) await apresEntree(deps.pub, { adresse: email, corps: req.body, nouvelle: false, identiteNeuve: false, prouvee: false, requete: req });
       return reply.code(201).send(await apresLeMotDePasse(deps, etape, { actif: facteur.secret !== null, obligatoire: facteur.obligatoire }));
     } catch (err) {
       if (err instanceof DuplicateEmailError) return reply.code(409).send(ADRESSE_DEJA_CONNUE);
@@ -534,12 +536,12 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     const facteur = await deps.mfa.lireParCompte(r.userId);
     if (!facteur) throw new Error('inscription confirmée : le compte créé n’a pas d’identité');
     const etape: EtapeConnexion = { identityId: facteur.identityId, email: r.email, comptes: [{ userId: r.userId, tenantId: r.tenantId, role: 'admin' }] };
-    // L'adresse est prouvée (le clic) et l'identité est neuve : l'accord DU CLIC s'enregistre et l'inscription part chez
+    // L'adresse est prouvée (le clic) : l'accord DU CLIC s'enregistre et l'inscription part chez
     // Meta. Les identifiants du navigateur du clic passent devant ceux gardés avec la demande ; sans accord, rien.
     if (deps.pub) {
       const accord = lireChampPub(b);
-      const corps = accord === null ? {} : { pub: { accord: true, fbc: accord.fbc ?? r.pubFbc ?? undefined, fbp: accord.fbp ?? r.pubFbp ?? undefined } };
-      await apresEntree(deps.pub, { adresse: r.email, corps, nouvelle: true, prouvee: true, requete: req });
+      const corps = accord === null ? {} : { pub: { accord: true, banniere: parLaBanniere(b), fbc: accord.fbc ?? r.pubFbc ?? undefined, fbp: accord.fbp ?? r.pubFbp ?? undefined } };
+      await apresEntree(deps.pub, { adresse: r.email, corps, nouvelle: true, identiteNeuve: r.identiteNeuve, prouvee: true, requete: req });
     }
     const suite = await apresLeMotDePasse(deps, etape, { actif: facteur.secret !== null, obligatoire: facteur.obligatoire });
     return reply.code(201).send({ ...suite, inscription: { offre: r.offrePro ? 'pro' : null, application: r.application, langue: r.langue } });
@@ -694,7 +696,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     }
     const r = await deps.comptes.accepterInvitation(token, null);
     if (r.statut !== 'acceptee') return reply.code(400).send(INVITATION_INVALIDE);
-    if (deps.pub) await apresEntree(deps.pub, { adresse: su.email, corps: req.body, nouvelle: false, prouvee: true, requete: req });
+    if (deps.pub) await apresEntree(deps.pub, { adresse: su.email, corps: req.body, nouvelle: false, identiteNeuve: false, prouvee: true, requete: req });
     const jwt = await signSession({ userId: r.userId, tenantId: su.tenantId, role: su.role }, deps.secret);
     marquerConnexion(deps, r.userId, 'invitation');
     return reply.code(200).send({ token: jwt, user: { email: su.email, role: su.role, tenantId: su.tenantId }, isNew: false });

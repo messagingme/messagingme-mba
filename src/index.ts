@@ -577,7 +577,8 @@ async function main(): Promise<void> {
   // Chaque espace qui naît, quel que soit son chemin (Google, e-mail, lien, Claude Code), annoncé à Julien sur Telegram.
   const annoncerEspace = (e: EspaceNe): Promise<boolean> => sendTelegram(
     `[mba-${NOM_API}] Nouvel espace « ${e.nom} » : ${e.email}, par ${e.parGoogle ? 'Google' : 'e-mail'}`
-    + `${e.origine === 'claude_code' ? ', depuis Claude Code' : e.origine === 'client_mcp' ? ', depuis un client MCP' : ''} (${e.tenantId})`,
+    + `${e.origine === 'claude_code' ? ', depuis Claude Code' : e.origine === 'client_mcp' ? ', depuis un client MCP' : ''} (${e.tenantId})`
+    + (e.provenance === null ? '' : `\nVenu de : ${e.provenance}`),
   );
   const demarrageStore = new PgDemarrageStore(pool);
   // Les groupes de l'Inbox (lot 2, migration 0334) : Compte & équipe et les outils de Claude lisent le MÊME magasin.

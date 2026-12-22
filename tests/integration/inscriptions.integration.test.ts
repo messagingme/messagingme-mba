@@ -22,7 +22,7 @@ describe.skipIf(!url)('les demandes d’inscription, en base', () => {
   afterAll(async () => { await pool.end(); });
 
   const demande = (email: string, autre: Partial<DemandeInscription> = {}): DemandeInscription => ({
-    email, langue: 'fr', offrePro: false, application: false, pubFbc: null, pubFbp: null, ...autre,
+    email, langue: 'fr', offrePro: false, application: false, pubFbc: null, pubFbp: null, provenance: null, ...autre,
   });
   const nettoyer = async (email: string): Promise<void> => {
     await pool.query(
@@ -39,7 +39,7 @@ describe.skipIf(!url)('les demandes d’inscription, en base', () => {
     const users = new PgUserStore(pool);
     const email = `insc.itest.${Date.now()}@exemple.fr`;
     try {
-      const jeton = await users.demanderInscription(demande(email, { langue: 'en', offrePro: true, application: true, pubFbc: 'fb.1.1.abc' }), JOUR);
+      const jeton = await users.demanderInscription(demande(email, { langue: 'en', offrePro: true, application: true, pubFbc: 'fb.1.1.abc', provenance: 'google.com | /tarifs/' }), JOUR);
       // La base ne garde que le sha256 du jeton, et rien n'est créé avant le clic.
       const ligne = await pool.query('select jeton_hash from inscriptions_attente where lower(email) = lower($1)', [email]);
       expect(ligne.rows[0]?.jeton_hash).toBe(sha256Hex(jeton));
@@ -57,10 +57,11 @@ describe.skipIf(!url)('les demandes d’inscription, en base', () => {
       expect(identite.rows[0]?.adresse_prouvee_le).toBeInstanceOf(Date);
       // 🔴 La langue de l'écran qui a demandé le lien (aide à la connexion, lot 2b) : celle de ses e-mails.
       expect(identite.rows[0]?.langue).toBe('en');
-      const compte = await pool.query<{ role: string; name: string; tenant_name: string }>(
-        `select u.role, u.name, t.name as tenant_name from users u join tenants t on t.id = u.tenant_id where u.id = $1`, [r.userId],
+      const compte = await pool.query<{ role: string; name: string; tenant_name: string; provenance: string | null }>(
+        `select u.role, u.name, t.name as tenant_name, t.provenance from users u join tenants t on t.id = u.tenant_id where u.id = $1`, [r.userId],
       );
-      expect(compte.rows[0]).toEqual({ role: 'admin', name: 'Titulaire', tenant_name: 'Espace du clic' });
+      // La provenance de la demande suit jusqu'à l'espace (migration 0369).
+      expect(compte.rows[0]).toEqual({ role: 'admin', name: 'Titulaire', tenant_name: 'Espace du clic', provenance: 'google.com | /tarifs/' });
       expect(await demandesDe(email)).toBe(0);
       expect(await users.inscriptionVivante(jeton)).toBe(false);
       // Le même lien, recliqué : il ne vaut plus, et aucun second espace ne naît.
@@ -78,6 +79,7 @@ describe.skipIf(!url)('les demandes d’inscription, en base', () => {
       const jeton = await users.demanderInscription(demande(email), JOUR);
       // L'identité naît par une autre porte (Google : sans mot de passe) pendant que le lien attend.
       const google = await users.createTenantWithAdmin('Espace Google', { email, name: null, passwordHash: null });
+      expect(google.identiteNeuve).toBe(true);
       const avant = await pool.query('select password_hash, sessions_depuis from identities where lower(email) = lower($1)', [email]);
       expect(await users.confirmerInscription(jeton, { workspaceName: 'Espace du clic', name: null, passwordHash: 'scrypt$tiers$1' }))
         .toEqual({ statut: 'adresse_connue' });
@@ -102,7 +104,9 @@ describe.skipIf(!url)('les demandes d’inscription, en base', () => {
       expect(await langue()).toBe('en');
       // Un second espace de la même adresse, depuis un écran français : l'identité garde sa langue (seul le choix de la
       // personne la change, dans « Mon compte »).
-      await users.createTenantWithAdmin('Espace bis', { email, name: null, passwordHash: null, langue: 'fr' });
+      const bis = await users.createTenantWithAdmin('Espace bis', { email, name: null, passwordHash: null, langue: 'fr' });
+      // Un espace de plus n'est pas une identité de plus : l'accord d'une bannière n'y vaut pas.
+      expect(bis.identiteNeuve).toBe(false);
       expect(await langue()).toBe('en');
     } finally {
       await nettoyer(email);

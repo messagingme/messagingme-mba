@@ -99,6 +99,9 @@ describe.skipIf(!url)('l’activation des espaces (lot 0 du CSM virtuel)', () =>
       bulle: D(7).toISOString(), modele: D(8).toISOString(), conversation: D(9).toISOString(),
     });
     expect(l.numeroStatut).toBe('CONNECTED');
+    expect(l.provenance).toBeNull();
+    await pool.query(`update tenants set provenance = 'google.com | /tarifs/' where id = $1`, [t]);
+    expect((await lire(t))?.provenance).toBe('google.com | /tarifs/');
   });
 
   it('🔴 l’essai Pro : un abonnement de test de Stripe est ignoré, un vrai essai à venir est `en_cours`', async () => {

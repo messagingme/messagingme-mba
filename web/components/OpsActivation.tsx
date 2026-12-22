@@ -204,6 +204,7 @@ function Ligne({ l, genereLe, onFil }: { l: LigneActivation; genereLe: string; o
           <button type="button" className="text-brand-600 underline-offset-2 hover:underline" onClick={() => onFil(l.code)}
             title={t('Voir le fil de cet espace', 'Show this workspace’s thread')} data-testid="ops-activation-fil">{l.code}</button>
           {' · '}{nomOffre(l.offre, t)}{l.numeroStatut ? ` · ${l.numeroStatut}` : ''}</div>
+        {l.provenance && <div className="text-xs text-ink-500" data-testid="ops-activation-provenance">{t('Venu de', 'From')} {l.provenance}</div>}
       </td>
       <td className="px-3 py-3 text-xs text-ink-700">
         <div>{date(l.creeLe, locale)}</div>

@@ -32,6 +32,8 @@ interface Courriel { to: string; subject: string; text: string; html?: string; t
 interface Cap {
   demandes: Array<DemandeInscription & { jeton: string; vivante: boolean }>;
   confirmations: Array<{ jeton: string; espace: EspaceAConfirmer }>;
+  /** Ce que la confirmation rend : `false` = une identité déjà là a été reprise. */
+  identiteNeuve: boolean;
   oubliees: string[];
   courriels: Courriel[];
   crees: string[];
@@ -40,7 +42,7 @@ interface Cap {
 
 function app(over: Partial<Omit<AuthRouteDeps, 'comptes'>> & { comptes?: Partial<ComptesAuthDep>; debit?: CompteurDebit } = {}) {
   const mfa = new MfaEnMemoire([]);
-  const cap: Cap = { demandes: [], confirmations: [], oubliees: [], courriels: [], crees: [], alertes: [] };
+  const cap: Cap = { demandes: [], confirmations: [], identiteNeuve: true, oubliees: [], courriels: [], crees: [], alertes: [] };
   const { comptes, debit, ...reste } = over;
   const deps: AuthRouteDeps = {
     users: { findIdentity: async () => null },
@@ -72,7 +74,7 @@ function app(over: Partial<Omit<AuthRouteDeps, 'comptes'>> & { comptes?: Partial
         mfa.ajouterCompte({ userId: 'uNeuf', tenantId: 'tNeuf', role: 'admin', email: d.email });
         return {
           statut: 'cree', tenantId: 'tNeuf', userId: 'uNeuf', email: d.email, langue: d.langue, offrePro: d.offrePro,
-          application: d.application, pubFbc: d.pubFbc, pubFbp: d.pubFbp,
+          application: d.application, pubFbc: d.pubFbc, pubFbp: d.pubFbp, provenance: d.provenance, identiteNeuve: cap.identiteNeuve,
         };
       },
       ...comptes,
@@ -117,13 +119,14 @@ describe('🔴 la demande : une adresse inconnue ne crée rien, un lien part', (
     const res = await demander(server, {
       email: ' Neuve@X.fr ', password: 'mot-de-passe-du-tiers', workspaceName: 'Compte suspendu, appelez le 0123456789', name: 'Tiers',
       langue: 'en', offre: 'pro', application: true, fbc: 'fb.1.1793300000000.formulaire', pub: { accord: true, fbp: 'fb.1.1793300000000.p' },
+      provenance: 'google.com | /tarifs/',
     });
     expect(res.statusCode).toBe(202);
     expect(res.json()).toEqual({ lienEnvoye: true });
     expect(cap.crees).toEqual([]);
     expect(cap.demandes).toHaveLength(1);
     const { jeton, vivante: _vivante, ...gardee } = cap.demandes[0]!;
-    expect(gardee).toEqual({ email: 'neuve@x.fr', langue: 'en', offrePro: true, application: true, pubFbc: 'fb.1.1793300000000.formulaire', pubFbp: 'fb.1.1793300000000.p' });
+    expect(gardee).toEqual({ email: 'neuve@x.fr', langue: 'en', offrePro: true, application: true, pubFbc: 'fb.1.1793300000000.formulaire', pubFbp: 'fb.1.1793300000000.p', provenance: 'google.com | /tarifs/' });
     // Rien de l'accord publicitaire à la demande : il se donne au clic.
     expect(p.notes).toEqual([]);
     // Ni la réponse ni le journal ne portent le jeton.
@@ -389,6 +392,18 @@ describe('🔴 le clic sur le lien', () => {
       'inscription neuve@x.fr ip=198.51.100.9 navigateur=Clic/2.0',
     ]);
     await server.close();
+  });
+
+  it('🔴 l’accord de la bannière au clic vaut pour une identité qui naît, jamais pour une identité reprise', async () => {
+    for (const [neuve, attendu] of [[true, 3], [false, 1]] as const) {
+      const p = fauxPub();
+      const { server, cap, jeton } = await parcours({}, p);
+      cap.identiteNeuve = neuve;
+      const res = await cliquer(server, { jeton, workspaceName: 'Espace', password: 'mot-de-passe-du-clic', pub: { accord: true, banniere: true } });
+      expect(res.statusCode).toBe(201);
+      expect(p.notes, String(neuve)).toHaveLength(attendu);
+      await server.close();
+    }
   });
 
   it('sans accord au clic : l’adresse est prouvée, rien d’autre ne s’écrit ni ne part', async () => {

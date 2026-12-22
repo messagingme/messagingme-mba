@@ -8,7 +8,9 @@ import type { Fait } from './conversions-meta';
  * L'ACCORD DONNÉ À LA CRÉATION D'UN COMPTE, ET L'INSCRIPTION QUI EN DÉCOULE (lot 2 du plan pixel). Les routes de
  * création (`/auth/signup` pour une adresse connue, `/auth/signup/confirm` au clic sur le lien d'une adresse neuve,
  * `/auth/google`, `/oauth/consentement/google`) appellent `apresEntree` une fois l'entrée réussie. La console envoie
- * `pub: { accord: true, fbc?, fbp? }` quand la case est cochée, rien sinon.
+ * `pub: { accord: true, fbc?, fbp? }` quand la case est cochée, rien sinon. `banniere: true` : l'accord vient de la bannière
+ * des pages d'entrée, posée à un visiteur ; il ne vaut que pour l'identité qui NAÎT de cette entrée. Sans cette garde, une
+ * personne qui a coupé « Partager avec Meta » le rouvrirait en se connectant par Google depuis un navigateur qui a accepté.
  *
  * 🔴 PAS DE CASE COCHÉE, PAS D'ACCORD : sans `pub.accord === true`, rien ne s'écrit et rien ne part. Une entrée Google
  * ou un clic sur le lien marquent seulement l'adresse comme prouvée, ce qui ne fait rien partir à lui seul.
@@ -24,8 +26,14 @@ export function identifiantMeta(v: unknown): string | null {
   return lu.success ? lu.data : null;
 }
 const corpsPub = z.object({
-  pub: z.object({ accord: z.literal(true), fbc: z.unknown().optional(), fbp: z.unknown().optional() }),
+  pub: z.object({ accord: z.literal(true), fbc: z.unknown().optional(), fbp: z.unknown().optional(), banniere: z.unknown().optional() }),
 }).loose();
+
+/** L'accord d'un corps vient-il de la bannière des pages d'entrée (et non de la case cochée) ? */
+export function parLaBanniere(corps: unknown): boolean {
+  const lu = corpsPub.safeParse(corps);
+  return lu.success && lu.data.pub.banniere === true;
+}
 
 /**
  * Lit le champ `pub` d'un corps non fiable. `null` sans accord explicite. `fbc` et `fbp` se valident un par un : une
@@ -55,8 +63,9 @@ export interface DepsPubInscription {
 }
 
 /**
- * Après une entrée réussie. `nouvelle` : l'identité vient de naître (seule une identité neuve fait une inscription) ;
- * `prouvee` : Google, ou le lien reçu dans la boîte, a prouvé l'adresse ; `requete` : celle de l'entrée, dont l'IP (`CF-Connecting-IP`, comme les
+ * Après une entrée réussie. `nouvelle` : un espace vient de naître pour une adresse sans compte ouvert ; `identiteNeuve` :
+ * son identité aussi, ce qui n'est pas la même chose (une personne retirée de son dernier espace garde la sienne, et le
+ * partage qu'elle a coupé) ; `prouvee` : Google, ou le lien reçu dans la boîte, a prouvé l'adresse ; `requete` : celle de l'entrée, dont l'IP (`CF-Connecting-IP`, comme les
  * plafonds) et le navigateur sont ceux de la personne. 🔴 Ne lève jamais : l'entrée a réussi, une panne ici ne la
  * défait pas.
  */
@@ -64,6 +73,7 @@ export async function apresEntree(d: DepsPubInscription, e: {
   adresse: string;
   corps: unknown;
   nouvelle: boolean;
+  identiteNeuve: boolean;
   prouvee: boolean;
   requete: { ip: string; headers: Record<string, unknown> };
 }): Promise<void> {
@@ -71,7 +81,7 @@ export async function apresEntree(d: DepsPubInscription, e: {
     // D'abord la preuve, qui efface un accord donné avant elle ; puis l'accord de CETTE entrée, s'il est donné.
     if (e.prouvee) await d.marquerAdresseProuvee(e.adresse);
     const pub = lireChampPub(e.corps);
-    if (pub === null) return;
+    if (pub === null || (!e.identiteNeuve && parLaBanniere(e.corps))) return;
     const navigateur = navigateurDe(e.requete);
     await d.enregistrerConsentement(e.adresse, pub, navigateur);
     if (e.nouvelle) {
