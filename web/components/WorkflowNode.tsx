@@ -651,7 +651,13 @@ function WFNode({ id, data, selected }: NodeProps) {
                     className="h-full w-full object-cover"
                     onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
                   />
-                ) : apercuEntete === 'VIDEO' ? t('vidéo', 'video') : apercuEntete === 'DOCUMENT' ? t('document', 'document') : t('image', 'image')}
+                ) : apercuEntete === 'VIDEO' ? t('vidéo', 'video') : apercuEntete === 'DOCUMENT' ? (
+                  // Un PDF choisi dans le bloc (`documentUrl`) se dit ici ; sinon « document », que le panneau précise (le PDF du
+                  // template, ou celui de la fiche de chaque contact, que la carte ne lit pas).
+                  <span data-testid="node-apercu-document">
+                    {String(data.documentUrl ?? '').trim() !== '' ? t('PDF choisi dans le bloc', 'PDF chosen in the block') : t('document', 'document')}
+                  </span>
+                ) : t('image', 'image')}
               </div>
             )}
             {(apercuTitre !== '' || apercuTexte !== '') && (

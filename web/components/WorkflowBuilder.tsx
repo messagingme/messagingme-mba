@@ -549,7 +549,8 @@ export function WorkflowBuilder({ tenantId, workflowId, initialGraph, brouillonI
    * template. Ses flèches suivent le texte des boutons. La liste de Meta et l'état des templates du scénario se relisent.
    */
   const surModeleCree = useCallback((nodeId: string, cree: ModeleCreeDepuisUnBloc, variablesDuBloc: TemplateParamHint[]) => {
-    patcherBloc(nodeId, { templateName: cree.modele, language: cree.langue, templateButtons: cree.boutons, templateCards: [], variables: variablesDuBloc });
+    // Un template écrit ici n'a pas d'en-tête Document : le PDF choisi pour l'ancien (`documentUrl`) ne vaut plus.
+    patcherBloc(nodeId, { templateName: cree.modele, language: cree.langue, templateButtons: cree.boutons, templateCards: [], variables: variablesDuBloc, documentUrl: '' });
     setFormulaireDuBloc(null);
     rechargerTemplates();
     // Le serveur lit l'état des templates que NOMME le brouillon ENREGISTRÉ : relire tout de suite ne verrait pas encore le

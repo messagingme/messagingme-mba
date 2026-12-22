@@ -2,7 +2,7 @@
 description: Le bloc Envoi template d'un scénario WhatsApp : choisir le template approuvé, relier ses variables, ses boutons et ce qui suit.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow ») | Écrire un template depuis un scénario
-source_empreinte: d11379 | 560aee
+source_empreinte: d11379 | f57779
 publique: oui
 rubrique: construire-un-scenario
 rang: 2
@@ -19,6 +19,9 @@ donc celui qui ouvre une campagne.
 - En premier bloc d'un scénario lancé en campagne, c'est lui que la campagne envoie : tant qu'il est vide, le scénario
   ne peut pas partir en campagne.
 - Deux templates du même nom en deux langues ne se départagent pas : un seul des deux part.
+- Un template à en-tête Document envoie le PDF déposé à sa création ; « Voir le PDF du template », sous les variables,
+  l'ouvre. « Document envoyé » en propose un autre pour ce bloc, depuis votre ordinateur ou la médiathèque, sans
+  nouvelle validation par WhatsApp : le bloc affiche alors « PDF choisi dans le bloc ».
 
 **2. Relier chaque variable.** Sous « Variables du template », chaque {{1}}, {{2}}… a sa liste : un champ du
 contact, la date du jour ou un texte fixe.

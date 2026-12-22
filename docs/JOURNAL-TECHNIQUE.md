@@ -5,6 +5,25 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-21 : le PDF d'en-tête choisi dans le bloc « Envoi template »
+
+Plan `docs/superpowers/plans/2026-12-21-pdf-du-bloc-template.md`. Julien, dans un scénario HubSpot (changement d'étape
+d'une affaire) de la SANDBOX : il voulait envoyer `test_msh`, à en-tête Document, avec un PDF toujours le même, et ne
+pouvait le régler nulle part dans le scénario. Le bloc envoyait le fichier d'exemple déposé à la création du template,
+sans le montrer ; or Meta ne s'en sert que pour valider le template.
+
+- **Moteur** (`ca4381dcf`) : `documentUrl` du bloc, passé à `sendTemplate`, posé en en-tête après la position 0 du
+  template (le PDF de la fiche, ou le refus d'un template marqué par l'API) et avant le fichier du template. Un PDF non
+  préparé fait refuser le bloc, jamais le fichier d'exemple à sa place. La recette de Claude le dit indescriptible.
+- **Console** : « Document envoyé » sous les variables du bloc (le PDF du template, son lien, ou un PDF choisi, son nom
+  lu dans la médiathèque), la carte du bloc qui dit « PDF choisi dans le bloc ». Deux commits, la console APRÈS le
+  déploiement de l'API : `parseGraph` garde `documentUrl`, l'ancien moteur l'aurait ignoré.
+- **Relecture** : aucun rouge, sept jaunes ; celui de « Écrire un template » depuis le bloc (le PDF restait) corrigé dans
+  le lot, les autres au todo. Cinq mutations vérifiées dans les deux sens (le PDF jamais lu, le fichier du template en
+  repli, le bloc avant la fiche, l'exécuteur qui ne transmet pas, la recette qui décrit le bloc). Trois e2e de l'écran
+  verts sur un build de production avant le push.
+- **Déploiement** `50875505234` (sans migration).
+
 ## 2026-12-21 : les retours de l'essai 401 : la médiathèque depuis le panneau, des liens cliquables, le CSM qui avance seul après le clic (parité des deux CSM, lot 6, `5dc893340`)
 
 Plan `docs/superpowers/plans/2026-12-21-parite-retours-essai-401.md`. L'essai 401 de Julien (la campagne de bout en bout

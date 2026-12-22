@@ -23,7 +23,7 @@ import { EditeurFamilles } from '@/components/ConditionBuilder';
 import { PanneauAllerA } from '@/components/PanneauAllerA';
 import { PanneauExtraireJson } from '@/components/PanneauExtraireJson';
 import { sortiesDuBloc, type EmailRecipientData, type RFNode } from '@/lib/workflow-canevas';
-import { essayerFonctionJs, getTemplateHints, listSortiesFormulaire, type EssaiJs, type SortieDeFormulaire, type TemplateParamHint } from '@/lib/api';
+import { essayerFonctionJs, getTemplateHints, listerMediatheque, listSortiesFormulaire, type EssaiJs, type SortieDeFormulaire, type TemplateParamHint } from '@/lib/api';
 import { ApiError } from '@/lib/http';
 import { rangementDuBloc } from '@/lib/partage/rangement-formulaire';
 import { PROFILE_NAME_SAVE_KEY } from '@/lib/flow-mapping';
@@ -824,7 +824,8 @@ export function ConfigPanel({
         return (
         <div>
           <label className="mb-1 block text-xs font-medium text-ink-500">{t('Template à envoyer', 'Template to send')}</label>
-          <select value={nom} onChange={(e) => { const tpl = templates.find((x) => x.name === e.target.value); onPatch({ templateName: e.target.value, language: tpl?.language ?? 'fr', templateButtons: tpl?.buttons ?? [], templateCards: carouselOutputs(tpl), variables: [] }); }} className={`${cls} bg-white`} data-testid="template-du-bloc">
+          {/* Changer de template vide aussi le PDF choisi pour l'en-tête : il valait pour l'autre template. */}
+          <select value={nom} onChange={(e) => { const tpl = templates.find((x) => x.name === e.target.value); onPatch({ templateName: e.target.value, language: tpl?.language ?? 'fr', templateButtons: tpl?.buttons ?? [], templateCards: carouselOutputs(tpl), variables: [], documentUrl: '' }); }} className={`${cls} bg-white`} data-testid="template-du-bloc">
             <option value="">{t('Choisir…', 'Choose…')}</option>
             {/* La valeur du bloc reste affichée même si elle n'est pas (encore) approuvée : sinon « Choisir… » ferait croire
                 que le bloc n'envoie rien. La liste, elle, ne propose que les approuvés. */}
@@ -866,6 +867,16 @@ export function ConfigPanel({
               variables={d.variables}
               fields={fields}
               donnees={donneesEvenement}
+              onPatch={onPatch}
+            />
+          )}
+          {actuel?.headerFormat === 'DOCUMENT' && !actuel.isCarousel && (
+            <DocumentDuBloc
+              key={`${node.id}:document:${actuel.name}:${actuel.language}`}
+              tenantId={tenantId}
+              template={actuel}
+              valeur={typeof d.documentUrl === 'string' ? d.documentUrl : ''}
+              fields={fields}
               onPatch={onPatch}
             />
           )}
@@ -1712,6 +1723,88 @@ function VariablesDuTemplate({ tenantId, template, variables, fields, donnees, o
         <button type="button" onClick={reprendre} className="text-xs text-brand-600 hover:underline" data-testid="template-node-variables-reset">
           {t('Reprendre les champs du template', 'Use the template fields')}
         </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * LE PDF QUI PART AVEC UN TEMPLATE À EN-TÊTE DOCUMENT (plan du 2026-12-21). Meta ne se sert du fichier déposé à la création
+ * du template que pour le valider : à l'envoi, le document est un paramètre, et le bloc peut en donner un autre
+ * (`documentUrl`, une adresse de la médiathèque), que le moteur envoie à la place (`src/workflow/envois-bloc.ts`).
+ *
+ * La position 0 des indications du template (`src/documents/entete.ts`) décide de ce qui s'affiche : reliée à un champ de
+ * la fiche, chaque contact reçoit le sien et le bloc n'y change rien ; marquée par l'API, le template ne part pas d'un
+ * scénario. Le moteur suit le même ordre. Indications illisibles : rien ne s'affiche, comme pour les variables.
+ */
+function DocumentDuBloc({ tenantId, template, valeur, fields, onPatch }: {
+  tenantId: string;
+  template: TemplateSummary;
+  valeur: string;
+  fields: UserFieldDef[];
+  onPatch: (p: Record<string, unknown>) => void;
+}) {
+  const t = useT();
+  const [hints, setHints] = useState<TemplateParamHint[] | null>(null);
+  const [nomChoisi, setNomChoisi] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    getTemplateHints(tenantId, template.name, template.language)
+      // Une réponse sans liste reste illisible : le panneau ne tombe pas, la section ne s'affiche pas.
+      .then((r) => { if (alive && Array.isArray(r?.hints)) setHints(r.hints); })
+      .catch(() => { /* illisible : on n'affirme rien */ });
+    return () => { alive = false; };
+  }, [tenantId, template.name, template.language]);
+  // Le nom du PDF choisi, lu dans la médiathèque par son code (`/m/<code>.pdf`) : l'adresse seule ne dit pas lequel c'est.
+  const code = /\/m\/([0-9a-z]+)\.pdf(\?.*)?$/i.exec(valeur.trim())?.[1]?.toLowerCase() ?? null;
+  useEffect(() => {
+    setNomChoisi(null);
+    if (code === null) return;
+    let alive = true;
+    listerMediatheque(tenantId)
+      .then((r) => { if (alive) setNomChoisi((Array.isArray(r?.fichiers) ? r.fichiers : []).find((f) => f.code.toLowerCase() === code)?.nom ?? null); })
+      .catch(() => { /* le nom n'est qu'un repère */ });
+    return () => { alive = false; };
+  }, [tenantId, code]);
+  if (hints === null) return null;
+  const entete = hints.find((h) => h.position === 0);
+  const champ = entete?.source.type === 'field' ? (fields.find((f) => f.key === entete.source.key)?.label ?? entete.source.key) : '';
+  return (
+    <div className="mt-3 space-y-1.5" data-testid="template-node-document">
+      <p className="text-xs font-medium text-ink-500">{t('Document envoyé', 'Document sent')}</p>
+      {entete?.source.type === 'field' ? (
+        <p className="text-xs text-ink-500" data-testid="template-node-document-fiche">
+          {t(`Chaque contact reçoit le PDF de sa fiche (champ « ${champ} »), comme ce template le prévoit dans Contenu > Templates.`, `Each contact gets the PDF from their record (field “${champ}”), as this template sets it in Content > Templates.`)}
+        </p>
+      ) : entete ? (
+        <p className="text-xs text-danger" data-testid="template-node-document-api">
+          {t('Ce template attend le PDF de chaque destinataire, donné par l’API : il ne part pas d’un scénario.', 'This template expects each recipient’s PDF, given by the API: it is not sent from a scenario.')}
+        </p>
+      ) : (
+        <>
+          <p className="text-xs text-ink-500" data-testid="template-node-document-aide">
+            {valeur.trim() === ''
+              ? t('Le PDF du template part à tous : celui déposé à sa création. Vous pouvez en choisir un autre pour ce bloc.', 'The template’s PDF goes to everyone: the one uploaded when it was created. You can choose another one for this block.')
+              : t('Ce PDF part à la place de celui du template, pour ce bloc seulement. Le template n’est pas revalidé par Meta.', 'This PDF goes instead of the template’s, for this block only. The template is not reviewed again by Meta.')}
+            {valeur.trim() === '' && template.headerMediaUrl && (
+              <>
+                {' '}
+                <a href={template.headerMediaUrl} target="_blank" rel="noreferrer noopener" className="text-brand-600 hover:underline" data-testid="template-node-document-voir">
+                  {t('Voir le PDF du template', 'View the template’s PDF')}
+                </a>
+              </>
+            )}
+          </p>
+          {nomChoisi && <p className="text-xs font-medium text-ink-700" data-testid="template-node-document-nom">{nomChoisi}</p>}
+          <ChampImageHebergee
+            tenantId={tenantId}
+            valeur={valeur}
+            onChange={(documentUrl) => onPatch({ documentUrl })}
+            testIdPrefix="template-node-document"
+            accepte="entete-document"
+            compact
+          />
+        </>
       )}
     </div>
   );

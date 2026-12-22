@@ -1,7 +1,7 @@
 ---
 description: The Send template block of a WhatsApp scenario: choose the approved template, connect its variables, its buttons and what follows.
 slug: send-template-block
-traduit_de: 7fc083
+traduit_de: 082f97
 ---
 # The Send template block
 
@@ -15,6 +15,9 @@ hours, so the one that opens a campaign.
 - As the first block of a scenario launched as a campaign, it is what the campaign sends: while it is empty, the
   scenario cannot go out as a campaign.
 - Two templates with the same name in two languages are not told apart: only one of them goes out.
+- A template with a Document header sends the PDF uploaded when it was created; "View the template's PDF", under the
+  variables, opens it. "Document sent" offers another one for this block, from your computer or the media library,
+  with no new review by WhatsApp: the block then shows "PDF chosen in the block".
 
 **2. Connect each variable.** Under "Template variables", each {{1}}, {{2}}… has its list: a contact field, today's
 date or a fixed text.
