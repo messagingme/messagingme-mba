@@ -217,7 +217,7 @@ import type { MbaRouteDeps } from './http/mba';
 import type { EmailRoutesDeps } from './http/email';
 import type { ApiKeyLookup } from './auth/api-key-store.pg';
 import type { AccesOauthLookup } from './oauth/store.pg';
-import { baseOauth } from './oauth/metadonnees';
+import { adressesOauth, type AdressesOauth } from './oauth/metadonnees';
 import type { Queue } from './queue/queue';
 import { ENTETES_SECURITE_API } from './http/entetes-securite';
 import type { ApiUsageGuard } from './api/usage-guard';
@@ -262,10 +262,10 @@ export interface ServerDeps {
   /** Défaut : config.META_APP_SECRET. Injectable en test. */
   appSecret?: string;
   /**
-   * Défaut : config.PUBLIC_API_URL. Injectable en test. La base de l'OAuth (`baseOauth`) : vide, le 401 de `/mcp`
-   * n'annonce aucune connexion. Lue par `buildServer` et passée au registre en paramètre (`baseOauthApi`).
+   * Défaut : celles de la configuration. Injectable en test. Les adresses de l'OAuth (`adressesOauth`) : `null`, le 401
+   * de `/mcp` n'annonce aucune connexion. Lues par `buildServer` et passées au registre en paramètre.
    */
-  publicApiUrl?: string;
+  adressesOauth?: AdressesOauth | null;
   /** Défaut : config.OPENAI_APPS_CHALLENGE. Injectable en test. Vide : `/.well-known/openai-apps-challenge` n'existe pas. */
   openaiAppsChallenge?: string;
   /** Auth (login + secret JWT). Obligatoire dès qu'un module à routes `:tenantId` est exposé. */
@@ -493,7 +493,7 @@ export interface ServerDeps {
   apiKeys?: ApiKeysRouteDeps;
   /**
    * Le serveur d'autorisation OAuth devant `/mcp` (migration 0204) : métadonnées, `/oauth/*`, consentement par
-   * Google. Public. Ne monte rien sans `PUBLIC_API_URL` (`baseOauthApi` du registre).
+   * Google. Public. Ne monte rien sans `PUBLIC_API_URL` (`adresses` du registre).
    */
   oauth?: OauthRouteDeps;
   /** Le même consentement avec la session de la console, et les autorisations de l'espace, réservés aux admins. */
@@ -801,6 +801,11 @@ export interface ReglagesEtDefauts {
   readonly defauts: () => PlafondsParDefaut;
 }
 
+/** Les adresses de l'OAuth que porte la configuration : la principale, et la seconde quand elle est posée. */
+const adressesDeLaConfiguration = (): AdressesOauth | null => adressesOauth({
+  publicApiUrl: config.PUBLIC_API_URL, appUrl: config.APP_URL, secondeApi: config.PUBLIC_API_URL_SECONDE, secondeConsole: config.APP_URL_SECONDE,
+});
+
 /**
  * Construit le cache sur `deps.plafondApi` (absent : tous les espaces au défaut), et les défauts depuis `deps.plafonds`
  * ou la configuration. Les défauts se lisent dans une closure, comme avant, pour qu'un test les pose après coup.
@@ -838,12 +843,12 @@ export function modulesDeRoutes(
    */
   debit: CompteurDebit = new CompteurDebitMemoire(),
   /**
-   * La base de l'OAuth (`baseOauth(PUBLIC_API_URL)`), `null` quand elle n'est pas posée. Reçue en paramètre et non
-   * lue dans `deps`, comme `debit` : c'est une configuration, pas les dépendances d'un module, et le registre ne
+   * Les adresses de l'OAuth (`adressesOauth`), `null` sans `PUBLIC_API_URL`. Reçues en paramètre et non
+   * lues dans `deps`, comme `debit` : c'est une configuration, pas les dépendances d'un module, et le registre ne
    * doit lire dans `deps` que ce qui décide d'un montage (l'auto-attaque et `tests/scope-tenant.test.ts` le
    * construisent sur des dépendances factices).
    */
-  baseOauthApi: string | null = baseOauth(config.PUBLIC_API_URL),
+  adresses: AdressesOauth | null = adressesDeLaConfiguration(),
   /**
    * Le cache des réglages du plafond et des quotas, et leurs défauts : construits UNE fois par `buildServer`, qui les
    * donne aussi au garde d'usage (les quotas). Le défaut sert qui exerce le registre sans serveur.
@@ -917,10 +922,10 @@ export function modulesDeRoutes(
     entree('cspRapports', 'anonyme', deps.cspRapports, (app, d) => registerCspRapports(app, d)),
     // L'OAuth devant `/mcp` : public par nature, personne n'a encore de jeton. Ses plafonds sont dans le module, et
     // il ne monte rien sans `PUBLIC_API_URL` : l'émetteur annoncé serait l'adresse de la console.
-    entree('oauth', 'anonyme', deps.oauth, (app, d) => registerOauth(app, d, baseOauthApi, debit)),
+    entree('oauth', 'anonyme', deps.oauth, (app, d) => registerOauth(app, d, adresses, debit)),
     // Le contrat OpenAPI de l'API publique (lot 16) : un document public, sans donnée d'espace. Son adresse de serveur
     // est relative sans `PUBLIC_API_URL`.
-    entree('openapi', 'anonyme', deps.openapi, (app, d) => registerOpenapi(app, d, baseOauthApi)),
+    entree('openapi', 'anonyme', deps.openapi, (app, d) => registerOpenapi(app, d, adresses?.principale.api ?? null)),
     entree('import', 'tenant', deps.import, (app, d, g) => registerImport(app, d, g.admin, g.limiteCouteuse)),
     entree('campaigns', 'tenant', deps.campaigns, (app, d, g) => registerCampaigns(app, d, g.admin, g.limiteCouteuse)),
     // Bibliothèque RCS : montée avec `auth` et non `admin`, car la liste doit être lisible par un agent (bloc
@@ -1060,7 +1065,7 @@ export function modulesDeRoutes(
     entree('apiKeys', 'tenant', deps.apiKeys, (app, d, g) => registerApiKeys(app, d, g.admin)),
     // `admin` comme les clés d'API : seul un admin autorise Claude (décision du 2026-10-03), et la liste dit qui a
     // ouvert l'espace.
-    entree('oauthConsentement', 'tenant', deps.oauthConsentement, (app, d, g) => registerOauthConsentement(app, d, g.admin, baseOauthApi)),
+    entree('oauthConsentement', 'tenant', deps.oauthConsentement, (app, d, g) => registerOauthConsentement(app, d, g.admin, adresses)),
     entree('webhooksAdmin', 'tenant', deps.webhooksAdmin, (app, d, g) => registerWebhooksAdmin(app, d, g.admin)),
     /**
      * API publique /v1 et serveur MCP : une seule entrée pour tous leurs montages, parce qu'ils partagent
@@ -1136,7 +1141,7 @@ export function modulesDeRoutes(
       // Son 401 annonce la connexion OAuth (`WWW-Authenticate`) quand `PUBLIC_API_URL` est posée, et sur cet hôte
       // seulement.
       // Son plafond coûteux est celui des routes de la console (`g.plafondCouteux`), posé ici et pas par le câblage.
-      if (v1.mcp) registerMcp(app, { ...v1.mcp, couteux: g.plafondCouteux }, [requireApiKey], usageApi, baseOauthApi);
+      if (v1.mcp) registerMcp(app, { ...v1.mcp, couteux: g.plafondCouteux }, [requireApiKey], usageApi, adresses);
       // Le relais du Meta Business Agent : le même `requireApiKey`, qui reconnaît sa clé à son droit et la
       // compte par clé, hors du plafond de l'espace. Ce droit, seule la publication l'attribue (`DROIT_RELAIS`,
       // absent d'`API_SCOPES`) : la même constante que celle qui crée la clé, un littéral recopié ici
@@ -1213,7 +1218,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // Le registre vit au niveau du module (`modulesDeRoutes`) pour qu'un test puisse l'exercer sans monter le
   // serveur entier.
-  const registre = modulesDeRoutes(deps, usageApi, debit, baseOauth(deps.publicApiUrl ?? config.PUBLIC_API_URL), plafond);
+  const registre = modulesDeRoutes(deps, usageApi, debit, deps.adressesOauth === undefined ? adressesDeLaConfiguration() : deps.adressesOauth, plafond);
 
   /**
    * 🔴 Aucune route portant `:tenantId` ne se monte sans authentification. La couverture est dérivée du

@@ -4,7 +4,7 @@ import type { PreHandler } from '../auth/middleware';
 import { traiterMessage, erreurDeParsing, lotRefuse, VERSION_PROTOCOLE, type ContexteMcp } from '../mcp/serveur';
 import { OUTILS, type DepsMcp } from '../mcp/outils';
 import { cleIdDe, compterOuRefuser, type ApiUsageGuard } from '../api/usage-guard';
-import { enTeteWwwAuthenticate } from '../oauth/metadonnees';
+import { adresseDeLHote, enTeteWwwAuthenticate, type AdressesOauth } from '../oauth/metadonnees';
 import { PREFIXE_ACCES } from '../oauth/jetons';
 import { preciserRoute } from '../ops/latence-http';
 import { rattacherAuBudgetDeLEspace } from '../db/budget-requete';
@@ -26,24 +26,24 @@ export function outilAppele(message: object): string | null {
  * (migration 0204), avec des scopes, révocables et limités en débit. Un jeton porte une personne, admin de
  * l'espace, relue à chaque appel : c'est elle qui signe les écritures.
  *
- * `base` : l'adresse publique de l'API (`PUBLIC_API_URL`), `null` quand elle n'est pas posée. Elle décide du
+ * `adresses` : les noms publics de l'API (`PUBLIC_API_URL` et sa seconde), `null` quand rien n'est posé. Ils décident du
  * `WWW-Authenticate` du 401, qui fait ouvrir la connexion OAuth à Claude. 🔴 Posé seulement quand l'hôte appelé
- * est celui de `base` : sur un autre nom (l'ancien `mba.messagingme.app`), la ressource annoncée (`api.`) ne correspondrait pas à
+ * est l'un des leurs, et pour CELUI-LÀ : sur un autre nom (l'ancien `mba.messagingme.app`), la ressource annoncée (`api.`) ne correspondrait pas à
  * l'adresse appelée (RFC 9728, 3.3), et un client à clé révoquée partirait vers une connexion qui ne peut pas
  * aboutir. Jamais sur `/v1`, ni sur un 403 ou un 429 : seul ce 401 ouvre une connexion.
  */
-export function registerMcp(app: FastifyInstance, deps: DepsMcp, prehandlers: PreHandler[], usage: ApiUsageGuard, base: string | null): void {
-  const hote = base === null ? null : new URL(base).host.toLowerCase();
+export function registerMcp(app: FastifyInstance, deps: DepsMcp, prehandlers: PreHandler[], usage: ApiUsageGuard, adresses: AdressesOauth | null): void {
   /**
    * Un crochet de route, et pas la garde : la garde sert aussi `/v1` et le relais. Il voit aussi le 401 rendu par
    * la garde, puisqu'il appartient à la route.
    */
   const annoncerConnexion = async (req: FastifyRequest, reply: FastifyReply, payload: unknown): Promise<unknown> => {
-    if (base !== null && reply.statusCode === 401 && req.host.toLowerCase() === hote) {
+    const adresse = adresses !== null && reply.statusCode === 401 ? adresseDeLHote(adresses, req.host) : null;
+    if (adresse) {
       // `invalid_token` seulement quand un jeton OAuth a été présenté : sans authentification, la RFC 6750 veut un
       // en-tête sans code d'erreur, et une clé refusée n'est pas un jeton.
       const jeton = req.headers.authorization?.startsWith(`Bearer ${PREFIXE_ACCES}`) === true;
-      reply.header('www-authenticate', enTeteWwwAuthenticate(base, jeton ? 'invalid_token' : undefined));
+      reply.header('www-authenticate', enTeteWwwAuthenticate(adresse.api, jeton ? 'invalid_token' : undefined));
     }
     return payload;
   };

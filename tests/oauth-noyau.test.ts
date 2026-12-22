@@ -4,7 +4,9 @@ import { SignJWT } from 'jose';
 import { verifierPkce, formeDeDefi } from '../src/oauth/pkce';
 import { CLIENTS_OAUTH, clientConnu, adresseDeRetourAcceptee } from '../src/oauth/clients';
 import { nouveauJeton, formeDeJeton, PREFIXE_ACCES, PREFIXE_RENOUVELLEMENT, PREFIXE_CODE } from '../src/oauth/jetons';
-import { baseOauth, metadonneesRessource, metadonneesServeur, enTeteWwwAuthenticate, ressourceMcp } from '../src/oauth/metadonnees';
+import {
+  adresseDeLaRessource, adresseDeLHote, adressesOauth, baseOauth, metadonneesRessource, metadonneesServeur, enTeteWwwAuthenticate, ressourceMcp,
+} from '../src/oauth/metadonnees';
 import { sha256Hex } from '../src/lib/signature';
 import {
   signDemandeOauth, verifyDemandeOauth, signChoixOauth, verifyChoixOauth,
@@ -171,6 +173,32 @@ describe('les métadonnées', () => {
     expect(enTeteWwwAuthenticate(BASE, 'invalid_token')).toBe(
       `Bearer resource_metadata="${BASE}/.well-known/oauth-protected-resource/mcp", scope="mcp:read mcp:write", error="invalid_token"`,
     );
+  });
+});
+
+describe('les deux adresses de l’OAuth', () => {
+  const PRINCIPALE = { api: 'https://api.exemple.test', console: 'https://console.exemple.test' };
+  const SECONDE = { api: 'https://api.neutre.test', console: 'https://console.neutre.test' };
+  const seule = { publicApiUrl: `${PRINCIPALE.api}/`, appUrl: `${PRINCIPALE.console}/`, secondeApi: '', secondeConsole: '' };
+
+  it('sans PUBLIC_API_URL, aucune adresse ; sans la seconde, la principale seule ; sans barre finale', () => {
+    expect(adressesOauth({ ...seule, publicApiUrl: '' })).toBeNull();
+    expect(adressesOauth(seule)).toEqual({ principale: PRINCIPALE, seconde: null });
+    expect(adressesOauth({ ...seule, secondeApi: `${SECONDE.api}/`, secondeConsole: `${SECONDE.console}/` })).toEqual({ principale: PRINCIPALE, seconde: SECONDE });
+  });
+
+  it('🔴 l’hôte et la ressource se cherchent dans la liste des deux, à l’exact, et rien d’autre n’est reconnu', () => {
+    const a = { principale: PRINCIPALE, seconde: SECONDE };
+    expect(adresseDeLHote(a, 'api.exemple.test')).toEqual(PRINCIPALE);
+    expect(adresseDeLHote(a, 'API.Neutre.test')).toEqual(SECONDE);
+    for (const hote of ['', 'console.neutre.test', 'api.neutre.test.evil.test', 'x.api.neutre.test', 'api.neutre.test:8443']) {
+      expect(adresseDeLHote(a, hote), hote).toBeNull();
+    }
+    expect(adresseDeLaRessource(a, 'https://api.neutre.test/mcp')).toEqual(SECONDE);
+    expect(adresseDeLaRessource(a, 'https://api.exemple.test/mcp')).toEqual(PRINCIPALE);
+    expect(adresseDeLaRessource(a, 'https://api.neutre.test/mcp/')).toBeNull();
+    expect(adresseDeLHote({ principale: PRINCIPALE, seconde: null }, 'api.neutre.test')).toBeNull();
+    expect(adresseDeLaRessource({ principale: PRINCIPALE, seconde: null }, 'https://api.neutre.test/mcp')).toBeNull();
   });
 });
 

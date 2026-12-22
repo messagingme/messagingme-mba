@@ -1,8 +1,9 @@
 import type { ComptesAuthDep } from '../auth/comptes';
-import type { DemandeOauth } from '../auth/token';
+import { verifyDemandeOauth, type DemandeOauth } from '../auth/token';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import type { PgOauthStore } from './store.pg';
 import { clientConnu } from './clients';
+import { adresseDeLaRessource, type AdressesOauth } from './metadonnees';
 import { nouveauJeton, PREFIXE_CODE } from './jetons';
 import { roleEffectif } from '../offres/membres';
 import type { Offre } from '../offres/offres';
@@ -45,14 +46,27 @@ export const DEMANDE_EXPIREE = {
 } as const;
 
 /**
+ * La demande que la page présente, et l'émetteur à qui elle appartient. 🔴 L'émetteur se lit dans la RESSOURCE signée,
+ * jamais dans l'hôte de cet appel : la console appelle l'API par son adresse principale, même quand la demande est née
+ * sur la seconde. `null` (`DEMANDE_EXPIREE`) aussi quand l'adresse de la demande n'est plus servie.
+ */
+export async function lireDemande(
+  adresses: AdressesOauth, jeton: string, secret: string,
+): Promise<{ demande: DemandeOauth; emetteur: string } | null> {
+  const demande = await verifyDemandeOauth(jeton, secret);
+  const adresse = demande && adresseDeLaRessource(adresses, demande.resource);
+  return adresse ? { demande, emetteur: adresse.api } : null;
+}
+
+/**
  * Crée l'autorisation et son code (60 s), journalise, et rend l'adresse de retour du client avec `code`, `state` et
- * `iss` (RFC 9207, annoncé par `authorization_response_iss_parameter_supported`).
+ * `iss` (RFC 9207, annoncé par `authorization_response_iss_parameter_supported`), l'`emetteur` rendu par `lireDemande`.
  * La demande est signée par `/oauth/authorize`, qui a déjà vérifié le client, l'adresse de retour, le défi et la
  * ressource : elle n'est pas revérifiée ici.
  */
 export async function autoriser(
   deps: DepsAutoriser,
-  base: string,
+  emetteur: string,
   personne: { email: string },
   espace: string,
   demande: DemandeOauth,
@@ -81,6 +95,6 @@ export async function autoriser(
   const adresse = new URL(demande.redirectUri);
   adresse.searchParams.set('code', code.brut);
   adresse.searchParams.set('state', demande.state);
-  adresse.searchParams.set('iss', base);
+  adresse.searchParams.set('iss', emetteur);
   return { ok: true, adresse: adresse.toString() };
 }

@@ -2,10 +2,10 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Guard } from '../auth/middleware';
 import type { ComptesAuthDep } from '../auth/comptes';
-import { verifyDemandeOauth } from '../auth/token';
 import { makeJournal } from '../audit/journal';
 import { clientDeLAutorisation } from '../oauth/clients';
-import { autoriser, DEMANDE_EXPIREE, type DepsAutoriser } from '../oauth/autoriser';
+import { autoriser, DEMANDE_EXPIREE, lireDemande, type DepsAutoriser } from '../oauth/autoriser';
+import type { AdressesOauth } from '../oauth/metadonnees';
 import type { PgOauthStore } from '../oauth/store.pg';
 import { espaceVerifie, estUuid } from './scope';
 
@@ -25,7 +25,7 @@ export interface OauthConsentementRouteDeps extends DepsAutoriser {
   secret: string;
 }
 
-export function registerOauthConsentement(app: FastifyInstance, deps: OauthConsentementRouteDeps, garde: Guard, base: string | null): void {
+export function registerOauthConsentement(app: FastifyInstance, deps: OauthConsentementRouteDeps, garde: Guard, adresses: AdressesOauth | null): void {
   const opts = { preHandler: garde };
   const journal = makeJournal(deps.audit);
 
@@ -36,14 +36,14 @@ export function registerOauthConsentement(app: FastifyInstance, deps: OauthConse
    */
   app.post('/tenants/:tenantId/oauth/autoriser', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    if (base === null) return reply.code(404).send({ error: 'la connexion de Claude n’est pas configurée sur cette instance' });
+    if (adresses === null) return reply.code(404).send({ error: 'la connexion de Claude n’est pas configurée sur cette instance' });
     const lu = z.object({ demande: z.string().min(1) }).safeParse(req.body);
     if (!lu.success) return reply.code(400).send({ error: 'demande requise' });
-    const demande = await verifyDemandeOauth(lu.data.demande, deps.secret);
-    if (!demande) return reply.code(400).send(DEMANDE_EXPIREE);
+    const lue = await lireDemande(adresses, lu.data.demande, deps.secret);
+    if (!lue) return reply.code(400).send(DEMANDE_EXPIREE);
     const moi = req.auth ? await deps.comptes.getSessionUser(req.auth.userId) : null;
     if (!moi) return reply.code(403).send({ error: 'compte introuvable' });
-    const r = await autoriser(deps, base, { email: moi.email }, tenant, demande);
+    const r = await autoriser(deps, lue.emetteur, { email: moi.email }, tenant, lue.demande);
     return r.ok ? reply.code(200).send({ adresse: r.adresse }) : reply.code(403).send({ error: r.erreur });
   });
 

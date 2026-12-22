@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { hash, randomBytes, randomUUID } from 'node:crypto';
 import { buildServer } from '../src/server';
 import { signSession, verifyDemandeOauth } from '../src/auth/token';
-import { metadonneesRessource, metadonneesServeur } from '../src/oauth/metadonnees';
+import { adressesOauth, metadonneesRessource, metadonneesServeur } from '../src/oauth/metadonnees';
 import { nouveauJeton, PREFIXE_CODE } from '../src/oauth/jetons';
 import type { AccesOauthResolu, CodeConsomme, NouveauxJetons, NouvelleAutorisation, AutorisationListee, CreationsDeLApplication } from '../src/oauth/store.pg';
 import type { OauthRouteDeps } from '../src/http/oauth';
@@ -33,6 +33,9 @@ import { budgetMessagesMuet } from './aide/budget-messages';
 
 const BASE = 'https://api.exemple.test';
 const APP = 'https://console.exemple.test';
+/** La seconde adresse (`PUBLIC_API_URL_SECONDE`, `APP_URL_SECONDE`), montée par les seuls tests qui la demandent. */
+const BASE2 = 'https://api.neutre.test';
+const APP2 = 'https://console.neutre.test';
 const SECRET = randomBytes(32).toString('hex');
 const CC = 'https://claude.ai/oauth/claude-code-client-metadata';
 const CLAUDE_AI = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
@@ -147,7 +150,7 @@ class FauxMagasin {
   }
 }
 
-function monter(o: { publicApiUrl?: string; fiches?: Record<string, ClientResolu> } = {}) {
+function monter(o: { publicApiUrl?: string; seconde?: boolean; fiches?: Record<string, ClientResolu> } = {}) {
   const comptes = comptesDeDepart();
   const compteDe = (userId: string) => [...comptes.values()].flat().find((c) => c.id === userId);
   const magasin = new FauxMagasin(compteDe);
@@ -181,7 +184,6 @@ function monter(o: { publicApiUrl?: string; fiches?: Record<string, ClientResolu
       return idToken.startsWith('G:') ? { email: idToken.slice(2), name: 'Alice', emailVerified: true, sub: `g-${idToken}` } : null;
     },
     secret: SECRET,
-    appUrl: `${APP}/`,
     audit: async (tenant, acteur, action, cible, detail = {}) => { audits.push({ tenant, acteur: acteur.userId, action, cible: cible.id, detail }); },
     // Hors Pro : seul un administrateur enregistré autorise (en Pro, tout membre l'est, `tests/offres-tous-admins.test.ts`).
     offreDe: async () => 'base' as const,
@@ -268,7 +270,9 @@ function monter(o: { publicApiUrl?: string; fiches?: Record<string, ClientResolu
   };
   const server = buildServer({
     queue: new FakeQueue(),
-    publicApiUrl: o.publicApiUrl ?? BASE,
+    adressesOauth: adressesOauth({
+      publicApiUrl: o.publicApiUrl ?? BASE, appUrl: `${APP}/`, secondeApi: o.seconde ? BASE2 : '', secondeConsole: o.seconde ? APP2 : '',
+    }),
     auth: {
       users: { findIdentity: async () => null },
       secret: SECRET,
@@ -712,6 +716,134 @@ describe('la révocation', () => {
     const autre = { authorization: `Bearer ${await session('u-autre', T2, 'admin')}` };
     expect((await server.inject({ method: 'DELETE', url: `/tenants/${T2}/oauth/autorisations/${b!.id}`, headers: autre })).statusCode).toBe(404);
     expect((await appelerMcp(server, p2.access_token)).statusCode).toBe(200);
+    await server.close();
+  });
+});
+
+/**
+ * LA SECONDE ADRESSE : le même serveur, la même base, répondu sous un second nom. 🔴 Une liste FERMÉE de deux adresses,
+ * jamais l'en-tête `Host` recopié ; et chaque réponse tient dans UNE adresse, sinon le client refuse la connexion
+ * (RFC 9728, 3.3 ; RFC 9207).
+ */
+describe('la seconde adresse', () => {
+  const FICHES = ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-authorization-server'];
+  const lire = async (server: Serveur, url: string, hote: string) => server.inject({ method: 'GET', url, headers: { host: hote } });
+  const versAutoriser = (server: Serveur, hote: string, extra: Record<string, string> = {}) => server.inject({
+    method: 'GET', headers: { host: hote }, url: `/oauth/authorize?${new URLSearchParams({
+      response_type: 'code', client_id: CC, redirect_uri: RETOUR, code_challenge: DEFI, code_challenge_method: 'S256', state: 'etat-1', ...extra,
+    })}`,
+  });
+  /** La demande signée obtenue sur la seconde adresse, dont la page de consentement est celle de SA console. */
+  async function demanderSurLaSeconde(server: Serveur): Promise<string> {
+    const vers = new URL(String((await versAutoriser(server, 'api.neutre.test', { resource: `${BASE2}/mcp` })).headers.location));
+    expect(`${vers.origin}${vers.pathname}`).toBe(`${APP2}/autoriser`);
+    return vers.searchParams.get('demande') ?? '';
+  }
+
+  it('🔴 chaque hôte rend SA ressource, SON émetteur et SES routes, sans un mot de l’autre', async () => {
+    const { server } = monter({ seconde: true });
+    for (const [hote, base, autre] of [['api.exemple.test', BASE, 'neutre'], ['api.neutre.test', BASE2, 'exemple']] as const) {
+      const [racine, chemin, serveur] = await Promise.all(FICHES.map((f) => lire(server, f, hote)));
+      expect(racine!.json()).toEqual(JSON.parse(JSON.stringify(metadonneesRessource(base))));
+      expect(chemin!.json()).toEqual(racine!.json());
+      expect(serveur!.json()).toEqual(JSON.parse(JSON.stringify(metadonneesServeur(base))));
+      for (const r of [racine!, chemin!, serveur!]) expect(r.body).not.toContain(autre);
+    }
+    await server.close();
+  });
+
+  it('🔴 sans seconde adresse, son hôte rend ce que rend tout autre hôte : la principale', async () => {
+    const { server } = monter();
+    for (const f of FICHES) {
+      const attendu = (await lire(server, f, 'api.exemple.test')).body;
+      expect((await lire(server, f, 'api.neutre.test')).body).toBe(attendu);
+    }
+    expect(String((await versAutoriser(server, 'api.neutre.test')).headers.location).startsWith(`${APP}/autoriser?`)).toBe(true);
+    await server.close();
+  });
+
+  it('🔴 un hôte inventé rend la principale, et n’entre jamais dans la réponse', async () => {
+    const { server } = monter({ seconde: true });
+    for (const hote of ['evil.test', 'api.neutre.test.evil.test', 'api.neutre.test:8443']) {
+      for (const f of FICHES) {
+        const r = await lire(server, f, hote);
+        expect(r.body, hote).toBe((await lire(server, f, 'api.exemple.test')).body);
+        expect(r.body).not.toContain('evil');
+      }
+      const vers = String((await versAutoriser(server, hote)).headers.location);
+      expect(vers.startsWith(`${APP}/autoriser?`), hote).toBe(true);
+    }
+    await server.close();
+  });
+
+  it('🔴 la ressource d’une adresse demandée sur l’autre : invalid_target, à l’autorisation et au renouvellement', async () => {
+    const { server, magasin } = monter({ seconde: true });
+    for (const [hote, base, ressource] of [['api.exemple.test', BASE, `${BASE2}/mcp`], ['api.neutre.test', BASE2, `${BASE}/mcp`]] as const) {
+      const vers = new URL(String((await versAutoriser(server, hote, { resource: ressource })).headers.location));
+      expect(`${vers.origin}${vers.pathname}`).toBe(RETOUR);
+      expect(vers.searchParams.get('error')).toBe('invalid_target');
+      expect(vers.searchParams.get('iss')).toBe(base);
+      const r = await server.inject({
+        method: 'POST', url: '/oauth/token', headers: { host: hote, 'content-type': 'application/x-www-form-urlencoded' },
+        payload: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: nouveauJeton('mbr_').brut, client_id: CC, resource: ressource }).toString(),
+      });
+      expect(r.statusCode).toBe(400);
+      expect(r.json()).toMatchObject({ error: 'invalid_target' });
+    }
+    expect(magasin.lectures).toBe(0);
+    await server.close();
+  });
+
+  it('🔴 le parcours de la seconde, consentement posté sur la principale (Google ou session) : l’émetteur est la seconde', async () => {
+    const { server, magasin } = monter({ seconde: true });
+    const demande = await demanderSurLaSeconde(server);
+    // La console, quel que soit son nom, appelle l'API par sa seule adresse principale.
+    const principale = { ...json, host: 'api.exemple.test' };
+    const { choix } = (await server.inject({ method: 'POST', url: '/oauth/consentement/google', headers: principale, payload: { demande, idToken: 'G:admin@x.fr' } })).json<{ choix: string }>();
+    const parPreuve = await server.inject({ method: 'POST', url: '/oauth/consentement/autoriser', headers: principale, payload: { demande, choix, tenantId: T1 } });
+    const parSession = await server.inject({
+      method: 'POST', url: `/tenants/${T1}/oauth/autoriser`, headers: { ...principale, authorization: `Bearer ${await session('u-admin', T1, 'admin')}` }, payload: { demande },
+    });
+    for (const r of [parPreuve, parSession]) {
+      expect(r.statusCode, r.body).toBe(200);
+      expect(new URL(r.json<{ adresse: string }>().adresse).searchParams.get('iss')).toBe(BASE2);
+    }
+    expect([...magasin.lignes.values()].map((l) => l.resource)).toEqual([`${BASE2}/mcp`, `${BASE2}/mcp`]);
+    const code = new URL(parPreuve.json<{ adresse: string }>().adresse).searchParams.get('code') ?? '';
+    // L'échange, l'appel et le renouvellement, comme Claude les fait : tous sur la seconde.
+    const surLaSeconde = (champs: Record<string, string>) => server.inject({
+      method: 'POST', url: '/oauth/token', headers: { host: 'api.neutre.test', 'content-type': 'application/x-www-form-urlencoded' },
+      payload: new URLSearchParams({ client_id: CC, resource: `${BASE2}/mcp`, ...champs }).toString(),
+    });
+    const jetons = await surLaSeconde({ grant_type: 'authorization_code', code, redirect_uri: RETOUR, code_verifier: VERIF });
+    expect(jetons.statusCode, jetons.body).toBe(200);
+    const suite = await surLaSeconde({ grant_type: 'refresh_token', refresh_token: jetons.json<{ refresh_token: string }>().refresh_token });
+    expect(suite.statusCode, suite.body).toBe(200);
+    const appel = await server.inject({
+      method: 'POST', url: '/mcp', headers: { ...json, host: 'api.neutre.test', authorization: `Bearer ${suite.json<{ access_token: string }>().access_token}` }, payload: { jsonrpc: '2.0', id: 1, method: 'ping' },
+    });
+    expect(appel.statusCode).toBe(200);
+    await server.close();
+  });
+
+  it('🔴 une demande signée pour une adresse retirée depuis : « demande expirée » partout, aucun code, aucun espace', async () => {
+    const avant = monter({ seconde: true });
+    const demande = await demanderSurLaSeconde(avant.server);
+    const { choix } = (await parGoogle(avant.server, demande, 'G:admin@x.fr')).json<{ choix: string }>();
+    await avant.server.close();
+    const { server, magasin, crees } = monter();
+    const reponses = [
+      await server.inject({ method: 'POST', url: '/oauth/consentement/demande', headers: json, payload: { demande } }),
+      await parGoogle(server, demande, 'G:inconnue@x.fr'),
+      await autoriserParGoogle(server, demande, choix, T1),
+      await server.inject({ method: 'POST', url: `/tenants/${T1}/oauth/autoriser`, headers: { ...json, authorization: `Bearer ${await session('u-admin', T1, 'admin')}` }, payload: { demande } }),
+    ];
+    for (const r of reponses) {
+      expect(r.statusCode, r.body).toBe(400);
+      expect(r.json()).toMatchObject({ code: 'demande_expiree' });
+    }
+    expect(magasin.codes.size).toBe(0);
+    expect(crees).toEqual([]);
     await server.close();
   });
 });

@@ -6714,17 +6714,28 @@ clique « Autoriser » dans un espace où elle est admin, et Claude reçoit un j
   console (`src/http/oauth-consentement.ts`, classe `tenant`, `g.admin`) : `POST /tenants/:tenantId/oauth/autoriser`
   (le même clic avec la session), `GET /tenants/:tenantId/oauth/autorisations` et `DELETE .../:id` (404 si inconnue,
   d'un autre espace ou déjà révoquée ; `oauth.revoque` au journal).
-- 🔴 **TOUT SE DÉRIVE DE `PUBLIC_API_URL`, JAMAIS DE `Host`** (`src/oauth/metadonnees.ts`) : l'émetteur, la
+- 🔴 **TOUT SE DÉRIVE DE `PUBLIC_API_URL`, `Host` N'EST JAMAIS RECOPIÉ** (`src/oauth/metadonnees.ts`) : l'émetteur, la
   ressource (`<PUBLIC_API_URL>/mcp`) et chaque adresse annoncée. Le client compare l'adresse qu'il appelle au champ
   `resource` (RFC 9728, 3.3) : renommer `api.messagingme.app` ou son `/mcp` déconnecterait tous les Claude
   autorisés. Sans `PUBLIC_API_URL`, rien ne se monte (404 partout, la route de la console comprise) : l'émetteur
   serait l'adresse de la console. `mba.messagingme.app/mcp` reste à clé seulement : son proxy envoie `/.well-known/*`
   à l'ancienne console, et la ressource annoncée ne correspondrait pas.
+- **Une seconde adresse, vide partout par défaut** (`PUBLIC_API_URL_SECONDE` et `APP_URL_SECONDE`, ensemble ou aucune,
+  refusées au démarrage si l'une manque ou est mal écrite) : le même
+  serveur répond alors sous deux noms, chacun avec SA ressource, SON émetteur, SES routes et SA page de consentement.
+  L'hôte appelé choisit dans cette liste fermée ; tout autre hôte reçoit la principale. 🔴 Le consentement prend son
+  émetteur dans la ressource SIGNÉE de la demande (`lireDemande`, `src/oauth/autoriser.ts`), jamais dans l'hôte : la
+  console appelle toujours l'API par son adresse principale. Une demande signée pour une adresse retirée depuis est une
+  demande expirée. Retirer la seconde coupe les Claude qui l'ont autorisée au plus tard à leur renouvellement, sans
+  révoquer leur autorisation. Un jeton vaut sur les deux noms : même serveur, même espace, mêmes droits. Liens tracés,
+  visuels, webhooks et e-mails (lien d'inscription compris) gardent l'adresse principale. Avant de l'allumer : la console seconde dans `CORS_ORIGINS`,
+  dans les origines de Google et dans le widget Turnstile ; l'API seconde déclarée sur le conteneur, avec la règle
+  Cloudflare du jeton d'origine et sans réécriture de `Host` (réécrit, elle répondrait la principale sans erreur).
 - **Le 401 de `/mcp`** porte `WWW-Authenticate: Bearer resource_metadata=..., scope="mcp:read mcp:write"` (plus
   `error="invalid_token"` quand un jeton `mbo_` a été présenté), et c'est lui qui déclenche la connexion chez Claude.
   Posé par un crochet de la route `/mcp` (`src/http/mcp.ts`), jamais par la garde partagée : ni `/v1`, ni un 403, ni
-  un 429 ne le portent. Et seulement quand l'hôte appelé est celui de `PUBLIC_API_URL`, ce qui suppose que NPM
-  transmet le `Host` d'origine (à mesurer après le déploiement : `curl -si -X POST https://api.messagingme.app/mcp`).
+  un 429 ne le portent. Et seulement quand l'hôte appelé est celui de `PUBLIC_API_URL` (ou de sa seconde), ce qui suppose que
+  Cloudflare et Scaleway transmettent le `Host` d'origine (à mesurer : `curl -si -X POST https://api.messagingme.app/mcp`).
 - **Trois sortes de clients** (`src/oauth/clients.ts`, `src/oauth/resolution.ts`, lot 15, spec
   `docs/superpowers/specs/2026-10-09-oauth-autres-clients-design.md`). **Épinglés** : les fiches de Claude Code et de
   claude.ai, RECOPIÉES et jamais récupérées (pas de dépendance au Cloudflare de claude.ai) ; `npm run oauth:fiches` les
@@ -7990,7 +8001,7 @@ constantes du bloc `constantes` en fin de `src/config.ts` depuis le 2026-09-25 :
 
 🔴 **Le boot ÉCHOUE VITE plutôt que de dégrader en silence**, et c'est délibéré : `AUTH_SECRET` trop court en
 production, `CORS_ORIGINS` à `*`, une entrée de `OPS_EMAILS` qui n'a pas la forme d'une adresse, `AI_GATEWAY_API_KEY` sans ses deux modèles,
-`VERCEL_API_TOKEN` sans `VERCEL_TEAM_ID` ou sans `ENCRYPTION_KEY`, `STRIPE_SECRET_KEY` sans un préfixe qui dise son mode, une seule moitié de Stripe (la clé seule laisserait payer sans que rien ne crédite ; le secret seul monterait un webhook qui ignore le mode de la clé). Chacun de ces cas produirait sinon une panne en pleine conversation, des semaines plus tard.
+`VERCEL_API_TOKEN` sans `VERCEL_TEAM_ID` ou sans `ENCRYPTION_KEY`, `STRIPE_SECRET_KEY` sans un préfixe qui dise son mode, une seconde adresse d'OAuth à moitié posée ou mal écrite, une seule moitié de Stripe (la clé seule laisserait payer sans que rien ne crédite ; le secret seul monterait un webhook qui ignore le mode de la clé). Chacun de ces cas produirait sinon une panne en pleine conversation, des semaines plus tard.
 
 ⚠️ **`EUR_PER_USD` est un paramètre commercial, pas un cours.** Le Gateway facture en dollars, tous nos
 compteurs sont en micro-euros. Aller chercher un cours en temps réel ferait varier le prix d'une même

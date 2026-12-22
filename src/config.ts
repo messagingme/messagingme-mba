@@ -472,6 +472,14 @@ export const schema = z.object({
    */
   PUBLIC_API_URL: z.string().default(''),
   /**
+   * Un SECOND nom sous lequel l'OAuth devant `/mcp` répond aussi, avec la console où vit sa page de consentement
+   * (`src/oauth/metadonnees.ts`). Les deux ensemble, ou aucune. Vides partout : une seule adresse, comme avant. Rien
+   * d'autre n'en dépend (liens tracés, visuels, webhooks et e-mails gardent `PUBLIC_API_URL` et `APP_URL`). La
+   * console seconde doit AUSSI entrer dans `CORS_ORIGINS`, sinon sa page de consentement ne joint pas l'API.
+   */
+  PUBLIC_API_URL_SECONDE: z.string().trim().default(''),
+  APP_URL_SECONDE: z.string().trim().default(''),
+  /**
    * Le jeton que le portail des plugins d'OpenAI (ChatGPT, Codex) donne pour prouver que le domaine du serveur MCP est
    * à nous : `GET /.well-known/openai-apps-challenge` le rend seul, en texte brut. Pas un secret, il est fait pour être
    * lu ; propre à la production, il se pose sur le conteneur de l'API, jamais dans `ops/scaleway/conteneur-api.json`.
@@ -910,6 +918,22 @@ export const schema = z.object({
         message: `DATABASE_URL et APP_DATABASE_URL désignent des hôtes DIFFÉRENTS (${a} vs ${b}). Ce sont deux modes d'accès à UNE base : des hôtes différents veulent dire que le process tournerait à cheval sur deux bases, ses files d'un côté et ses balayages de l'autre.`,
       });
     }
+  }
+
+  // La seconde adresse de l'OAuth : à moitié posée ou mal écrite, Claude y recevrait une ressource ou une page de
+  // consentement fausse sans qu'aucune erreur ne paraisse chez nous. Une seule cause est dite par variable.
+  if (c.PUBLIC_API_URL_SECONDE !== '' || c.APP_URL_SECONDE !== '') {
+    const refuser = (cle: 'PUBLIC_API_URL_SECONDE' | 'APP_URL_SECONDE', message: string): void =>
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [cle], message: `${cle} ${message}` });
+    for (const [cle, principale] of [['PUBLIC_API_URL_SECONDE', c.PUBLIC_API_URL], ['APP_URL_SECONDE', c.APP_URL]] as const) {
+      const sansBarre = c[cle].replace(/\/$/, '');
+      if (sansBarre === '') refuser(cle, 'requise : PUBLIC_API_URL_SECONDE et APP_URL_SECONDE se posent ensemble (ou aucune)');
+      else if (!sansBarre.startsWith('https://') || !URL.canParse(sansBarre) || new URL(sansBarre).origin !== sansBarre) {
+        refuser(cle, 'doit être une adresse https nue, en minuscules, sans chemin (https://api.exemple.fr)');
+      } else if (!URL.canParse(principale.trim())) refuser(cle, 'exige une adresse principale lisible (PUBLIC_API_URL, APP_URL)');
+      else if (new URL(principale.trim()).host === new URL(sansBarre).host) refuser(cle, 'doit différer de l’adresse principale');
+    }
+    if (c.PUBLIC_API_URL_SECONDE.replace(/\/$/, '') === c.APP_URL_SECONDE.replace(/\/$/, '')) refuser('APP_URL_SECONDE', 'est celle de la console, pas celle de l’API');
   }
 
   // Fail-fast en production si le secret JWT est faible ou par défaut : sinon un déploiement qui oublie

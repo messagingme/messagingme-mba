@@ -4972,7 +4972,6 @@ async function main(): Promise<void> {
       offreDe: async (tenant) => (await offresSansCache.offreDe(tenant)).offre,
       verifyGoogle: (idToken) => verifyGoogleIdToken(idToken, config.GOOGLE_CLIENT_ID),
       secret: config.AUTH_SECRET,
-      appUrl: config.APP_URL,
       audit: auditSink,
       // Lot 15 : les autres clients MCP, par leur fiche d'identité (requête sortante gardée) ou par l'enregistrement.
       clients: { fiches: lecteurDeFichesProduction(), enregistres: new PgOauthClientsStore(pool) },

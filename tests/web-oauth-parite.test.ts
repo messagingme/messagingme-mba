@@ -52,14 +52,15 @@ describe('🔴 chaque appel de la console vise une route que le serveur monte', 
     await ecran.revoquerAutorisation(TENANT, ID);
     const demandes = appels.map((a) => `${a.method} ${a.path.replace(TENANT, ':tenantId').replace(ID, ':id')}`);
 
+    const ADRESSES = { principale: { api: 'https://api.test', console: 'https://console.test' }, seconde: null };
     const app = Fastify({ logger: false });
     const montees = new Set<string>();
     app.addHook('onRoute', (r) => {
       for (const m of [r.method].flat()) montees.add(`${m} ${r.path}`);
     });
     // Rien n'est appelé : on ne fait que monter, pour lire les adresses.
-    registerOauth(app, { appUrl: 'https://console.test' } as OauthRouteDeps, 'https://api.test', {} as CompteurDebit);
-    registerOauthConsentement(app, {} as OauthConsentementRouteDeps, async () => {}, 'https://api.test');
+    registerOauth(app, {} as OauthRouteDeps, ADRESSES, {} as CompteurDebit);
+    registerOauthConsentement(app, {} as OauthConsentementRouteDeps, async () => {}, ADRESSES);
     await app.ready();
     await app.close();
 

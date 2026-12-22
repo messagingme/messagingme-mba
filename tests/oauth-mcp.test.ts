@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildServer } from '../src/server';
 import { sha256Hex } from '../src/lib/signature';
 import { nouveauJeton, PREFIXE_ACCES } from '../src/oauth/jetons';
+import { adressesOauth } from '../src/oauth/metadonnees';
 import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
 import type { AccesOauthResolu, AccesOauthLookup } from '../src/oauth/store.pg';
 import type { CablageMcp } from '../src/mcp/outils';
@@ -57,7 +58,7 @@ interface Traces {
   journal: Array<{ userId: string | null; detail: unknown }>;
 }
 
-function monter(o: { publicApiUrl?: string; apiParMinute?: number } = {}) {
+function monter(o: { publicApiUrl?: string; secondeApi?: string; apiParMinute?: number } = {}) {
   const traces: Traces = { envois: [], assignations: [], journal: [] };
   const mcp: CablageMcp = {
     budgetMessages: budgetMessagesMuet,
@@ -128,7 +129,10 @@ function monter(o: { publicApiUrl?: string; apiParMinute?: number } = {}) {
   };
   const server = buildServer({
     queue: new FakeQueue(),
-    publicApiUrl: o.publicApiUrl ?? BASE,
+    adressesOauth: adressesOauth({
+      publicApiUrl: o.publicApiUrl ?? BASE, appUrl: 'https://console.exemple.test',
+      secondeApi: o.secondeApi ?? '', secondeConsole: o.secondeApi ? 'https://console.neutre.test' : '',
+    }),
     plafonds: { apiParMinute: o.apiParMinute ?? 1000 },
     v1: { apiKeys: new FaussesCles(), oauth: new FauxJetons(), contacts: contactsV1Muets(), mcp },
   });
@@ -178,6 +182,22 @@ describe('le 401 de /mcp annonce la connexion OAuth', () => {
     const res = await sans.server.inject({ method: 'POST', url: '/mcp', headers: entetes(API), payload: ping });
     expect(res.statusCode).toBe(401);
     expect(res.headers['www-authenticate']).toBeUndefined();
+    await sans.server.close();
+  });
+
+  it('🔴 avec une seconde adresse : chaque hôte annonce la SIENNE, un troisième n’annonce rien', async () => {
+    const { server } = monter({ secondeApi: 'https://api.neutre.test' });
+    const annonce = async (hote: string) =>
+      (await server.inject({ method: 'POST', url: '/mcp', headers: entetes(hote), payload: ping })).headers['www-authenticate'];
+    expect(await annonce(API)).toBe(ANNONCE);
+    expect(await annonce('api.neutre.test')).toBe(ANNONCE.replace(BASE, 'https://api.neutre.test'));
+    expect(await annonce('api.neutre.test.evil.test')).toBeUndefined();
+    await server.close();
+    // Sans elle, son hôte est un hôte comme un autre.
+    const sans = monter();
+    const r = await sans.server.inject({ method: 'POST', url: '/mcp', headers: entetes('api.neutre.test'), payload: ping });
+    expect(r.statusCode).toBe(401);
+    expect(r.headers['www-authenticate']).toBeUndefined();
     await sans.server.close();
   });
 

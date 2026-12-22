@@ -202,6 +202,7 @@ const SECRET_STRIPE = randomBytes(32).toString('hex');
  * routes (`classesDesRoutes`), sans quoi ses routes y seraient « hors registre ».
  */
 const BASE_OAUTH = 'https://api.exemple.test';
+const ADRESSES_OAUTH = { principale: { api: BASE_OAUTH, console: 'https://console.exemple.test' }, seconde: null };
 /** Les deux clients acceptés, dans l'ordre de `CLIENTS_OAUTH` : Claude Code, puis Claude. */
 const CLAUDE_CODE = CLIENTS_OAUTH[0]!;
 const CLAUDE_AI = CLIENTS_OAUTH[1]!;
@@ -491,7 +492,6 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
     },
     verifyGoogle: inconnu('oauth'),
     secret: SECRET,
-    appUrl: 'https://console.exemple.test',
     audit: async () => undefined,
     offreDe: async () => 'base' as const,
     // Lot 15 : aucune fiche ne se récupère (aucune requête sortante d'une sonde), aucun client enregistré n'est connu ;
@@ -572,7 +572,7 @@ function clesDuRegistre(): string[] {
 function dependancesDuRegistre(): Record<string, unknown> {
   const deps: Record<string, unknown> = {
     corsOrigins: ['https://engageme.messagingme.app'],
-    publicApiUrl: BASE_OAUTH,
+    adressesOauth: ADRESSES_OAUTH,
     // Montée, pour que la sonde 1 la voie et que son entrée dans `OUVERTES` ne soit pas morte.
     openaiAppsChallenge: 'jeton-de-sonde',
     appSecret: SECRET_META,
@@ -635,7 +635,7 @@ async function classesDesRoutes(deps: Record<string, unknown>): Promise<Map<stri
   const passe: PreHandler = async () => undefined;
   const gardes: Gardes = { auth: passe, admin: [passe], encadrement: [passe], adminOuLien: [passe], ops: passe, plafondCouteux: plafondCoupe, offres: offresToutOuvert };
   const classes = new Map<string, { classe: ClasseDAcces; module: string }>();
-  for (const m of modulesDeRoutes(deps as unknown as ServerDeps, bidon(), undefined, BASE_OAUTH)) {
+  for (const m of modulesDeRoutes(deps as unknown as ServerDeps, bidon(), undefined, ADRESSES_OAUTH)) {
     const seul = Fastify({ logger: false });
     m.monte(seul, gardes);
     await seul.ready();

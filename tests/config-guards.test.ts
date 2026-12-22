@@ -378,3 +378,45 @@ describe('les deux chaînes de connexion désignent la MÊME base', () => {
     expect(errPaths(r)).not.toContain('APP_DATABASE_URL');
   });
 });
+
+/**
+ * LA SECONDE ADRESSE DE L'OAUTH. Vide partout, donc éteinte ; à moitié posée ou mal écrite, Claude y recevrait une
+ * ressource ou une page de consentement fausse, sans aucune erreur chez nous : refusée au démarrage.
+ */
+describe('la seconde adresse publique (PUBLIC_API_URL_SECONDE, APP_URL_SECONDE)', () => {
+  const base = { DATABASE_URL: 'postgres://u:p@host:5432/db', PUBLIC_API_URL: 'https://api.exemple.test', APP_URL: 'https://console.exemple.test' };
+  const posee = { ...base, PUBLIC_API_URL_SECONDE: 'https://api.neutre.test', APP_URL_SECONDE: 'https://console.neutre.test' };
+
+  it('vides, ou posées ensemble : accepté', () => {
+    expect(errPaths(schema.safeParse(base))).toEqual([]);
+    expect(errPaths(schema.safeParse(posee))).toEqual([]);
+    expect(errPaths(schema.safeParse({ ...posee, PUBLIC_API_URL_SECONDE: 'https://api.neutre.test/' }))).toEqual([]);
+  });
+
+  it('🔴 une seule des deux : refusé, en nommant celle qui manque', () => {
+    expect(errPaths(schema.safeParse({ ...posee, APP_URL_SECONDE: '' }))).toEqual(['APP_URL_SECONDE']);
+    expect(errPaths(schema.safeParse({ ...posee, PUBLIC_API_URL_SECONDE: '' }))).toEqual(['PUBLIC_API_URL_SECONDE']);
+  });
+
+  it('🔴 autre chose qu’une adresse https nue : refusé', () => {
+    for (const mauvaise of ['http://api.neutre.test', 'api.neutre.test', 'https://api.neutre.test/mcp', 'https://api.neutre.test?x=1', 'https://u:p@api.neutre.test', 'https://API.neutre.test']) {
+      expect(errPaths(schema.safeParse({ ...posee, PUBLIC_API_URL_SECONDE: mauvaise })), mauvaise).toEqual(['PUBLIC_API_URL_SECONDE']);
+      expect(errPaths(schema.safeParse({ ...posee, APP_URL_SECONDE: mauvaise })), mauvaise).toEqual(['APP_URL_SECONDE']);
+    }
+  });
+
+  it('🔴 sans PUBLIC_API_URL lisible : refusé, la seconde n’aurait pas de principale', () => {
+    for (const principale of ['', 'api.exemple.test']) {
+      expect(errPaths(schema.safeParse({ ...posee, PUBLIC_API_URL: principale })), principale).toEqual(['PUBLIC_API_URL_SECONDE']);
+    }
+  });
+
+  it('🔴 la même adresse pour l’API et la console : refusé', () => {
+    expect(errPaths(schema.safeParse({ ...posee, APP_URL_SECONDE: 'https://api.neutre.test' }))).toEqual(['APP_URL_SECONDE']);
+  });
+
+  it('🔴 l’hôte de la principale : refusé, la seconde ne serait jamais lue', () => {
+    expect(errPaths(schema.safeParse({ ...posee, PUBLIC_API_URL_SECONDE: 'https://api.exemple.test' }))).toEqual(['PUBLIC_API_URL_SECONDE']);
+    expect(errPaths(schema.safeParse({ ...posee, APP_URL_SECONDE: 'https://console.exemple.test' }))).toEqual(['APP_URL_SECONDE']);
+  });
+});

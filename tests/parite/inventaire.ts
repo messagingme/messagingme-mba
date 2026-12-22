@@ -6,6 +6,7 @@ import type { SourceOffres } from '../../src/offres/offre.pg';
 import { gardesOuvertes } from '../gardes';
 import { GardeUsageMemoire } from '../aide/usage';
 import { FakeQueue } from '../fake-queue';
+import type { AdressesOauth } from '../../src/oauth/metadonnees';
 
 /**
  * LES ROUTES DE LA CONSOLE, ET CELLES QUE LE PRO PEUT APPELER (lot 1 du CSM virtuel, brique B1).
@@ -63,11 +64,9 @@ const gardesDeLInventaire = (): Gardes => ({ ...gardesOuvertes, auth: adminT1, a
  * L'adresse publique de l'API, comme en production (`PUBLIC_API_URL`) : sans elle, l'OAuth devant `/mcp` ne monte aucune
  * route. Celle de l'auto-attaque ; l'inventaire de la console garde le défaut, ses routes n'en dépendent pas.
  */
-const BASE_OAUTH = 'https://api.exemple.test';
-/** L'OAuth compose au montage l'adresse de sa page de consentement, sur celle de la console. */
-const AVEC_OAUTH = bouchonne({ oauth: bouchonne({ appUrl: 'https://console.exemple.test' }) });
-const modules = (deps: never = bouchonne(), baseOauth?: string) =>
-  modulesDeRoutes(deps, new GardeUsageMemoire(120, 0, () => Date.now(), 0), undefined, baseOauth);
+const ADRESSES_OAUTH: AdressesOauth = { principale: { api: 'https://api.exemple.test', console: 'https://console.exemple.test' }, seconde: null };
+const modules = (deps: never = bouchonne(), adresses?: AdressesOauth) =>
+  modulesDeRoutes(deps, new GardeUsageMemoire(120, 0, () => Date.now(), 0), undefined, adresses);
 const methodesDe = (m: string | string[]): string[] => (Array.isArray(m) ? m : [m]).filter((x) => x !== 'HEAD' && x !== 'OPTIONS');
 
 /**
@@ -237,7 +236,7 @@ export async function routesHorsEspace(): Promise<RouteHorsEspace[]> {
   const gardes = gardesDeLInventaire();
   const routes: RouteHorsEspace[] = [];
   const duRegistre = new Set<string>();
-  for (const m of modules(AVEC_OAUTH, BASE_OAUTH)) {
+  for (const m of modules(bouchonne(), ADRESSES_OAUTH)) {
     const app = Fastify({ logger: false });
     const cles: string[] = [];
     app.addHook('onRoute', (r) => {

@@ -368,7 +368,7 @@ describe('le document est un OpenAPI 3.1 bien formé', () => {
 
 describe('GET /openapi.json', () => {
   async function servir(base: string | null) {
-    const m = modulesDeRoutes({ openapi: { contrat: contratOpenapi } } as never, new GardeUsageMemoire(), undefined, base).find((x) => x.nom === 'openapi');
+    const m = modulesDeRoutes({ openapi: { contrat: contratOpenapi } } as never, new GardeUsageMemoire(), undefined, base === null ? null : { principale: { api: base, console: 'https://console.exemple.fr' }, seconde: null }).find((x) => x.nom === 'openapi');
     if (!m) throw new Error('le registre n’a pas d’entrée openapi');
     expect(m.acces).toBe('anonyme');
     expect(m.fourni).toBe(true);

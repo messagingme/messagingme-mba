@@ -4,7 +4,8 @@ import type { ScopeMcp } from '../mcp/outils';
  * Ce que l'API annonce de son OAuth : les métadonnées de la ressource (RFC 9728), celles du serveur d'autorisation
  * (RFC 8414), et l'en-tête `WWW-Authenticate` du 401 de `/mcp`.
  *
- * 🔴 TOUT SE DÉRIVE DE `PUBLIC_API_URL`, JAMAIS DE L'EN-TÊTE `Host`. Le client compare l'adresse qu'il appelle au
+ * 🔴 TOUT SE DÉRIVE DE LA CONFIGURATION, JAMAIS DE L'EN-TÊTE `Host` : l'hôte appelé CHOISIT dans une liste fermée
+ * (`PUBLIC_API_URL`, et la seconde adresse si elle est posée), il n'est jamais recopié. Le client compare l'adresse qu'il appelle au
  * champ `resource` et refuse si elles diffèrent (RFC 9728, 3.3), et l'émetteur est enregistré avec chaque jeton :
  * `https://api.messagingme.app` et son `/mcp` sont donc l'identité de la ressource. Les renommer déconnecte tous
  * les Claude déjà autorisés.
@@ -22,6 +23,35 @@ export const DROITS_OAUTH: readonly ScopeMcp[] = ['mcp:read', 'mcp:write'];
 export function baseOauth(publicApiUrl: string): string | null {
   const base = publicApiUrl.trim().replace(/\/+$/, '');
   return base !== '' && URL.canParse(base) ? base : null;
+}
+
+/** Un nom sous lequel l'OAuth répond : l'API, et la console où vit SA page de consentement. Sans barre finale. */
+export interface AdresseOauth { api: string; console: string }
+
+/** Les noms sous lesquels l'OAuth répond. La seconde (`PUBLIC_API_URL_SECONDE`) est absente partout où elle est vide. */
+export interface AdressesOauth { principale: AdresseOauth; seconde: AdresseOauth | null }
+
+/** Les adresses de l'OAuth, ou `null` sans `PUBLIC_API_URL` : rien ne se monte. La configuration a déjà validé la seconde. */
+export function adressesOauth(c: { publicApiUrl: string; appUrl: string; secondeApi: string; secondeConsole: string }): AdressesOauth | null {
+  const adresse = (api: string, laConsole: string): AdresseOauth | null => {
+    const base = baseOauth(api);
+    return base === null ? null : { api: base, console: laConsole.trim().replace(/\/+$/, '') };
+  };
+  const principale = adresse(c.publicApiUrl, c.appUrl);
+  return principale === null ? null : { principale, seconde: adresse(c.secondeApi, c.secondeConsole) };
+}
+
+const parmi = (a: AdressesOauth, est: (x: AdresseOauth) => boolean): AdresseOauth | null =>
+  [a.principale, a.seconde].find((x) => x !== null && est(x)) ?? null;
+
+/** L'adresse dont l'API porte cet hôte (l'en-tête `Host`), ou `null` : un hôte inconnu n'est l'adresse de personne. */
+export function adresseDeLHote(a: AdressesOauth, hote: string): AdresseOauth | null {
+  return parmi(a, (x) => new URL(x.api).host === hote.toLowerCase());
+}
+
+/** L'adresse à laquelle appartient une ressource signée, ou `null` si cette adresse n'est plus servie. */
+export function adresseDeLaRessource(a: AdressesOauth, ressource: string): AdresseOauth | null {
+  return parmi(a, (x) => ressourceMcp(x.api) === ressource);
 }
 
 /** L'adresse de la ressource, sans barre finale : celle que l'utilisateur ajoute dans Claude. */

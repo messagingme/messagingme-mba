@@ -6,7 +6,7 @@ import { entrerParGoogle } from '../auth/entree-google';
 import type { GoogleIdentity } from '../auth/google';
 import { refuserTropDeRequetes } from '../auth/rate-limit';
 import { empreinteTentative, verifierTentative } from '../auth/tentatives';
-import { signChoixOauth, signDemandeOauth, verifyChoixOauth, verifyDemandeOauth } from '../auth/token';
+import { signChoixOauth, signDemandeOauth, verifyChoixOauth } from '../auth/token';
 import type { CompteurDebit } from '../db/debit';
 import { sha256Hex } from '../lib/signature';
 import { adresseDeRetourAcceptee, adresseDeRetourPermise, clientConnu, estAdresseDeFiche } from '../oauth/clients';
@@ -21,17 +21,20 @@ import {
   DUREE_ACCES_S, DUREE_RENOUVELLEMENT_INACTIF_S, DUREE_RENOUVELLEMENT_MAX_S, formeDeJeton, nouveauJeton,
   PREFIXE_ACCES, PREFIXE_CODE, PREFIXE_RENOUVELLEMENT,
 } from '../oauth/jetons';
-import { DROITS_OAUTH, metadonneesRessource, metadonneesServeur, ressourceMcp } from '../oauth/metadonnees';
-import { autoriser, DEMANDE_EXPIREE, nomDuClient, type DepsAutoriser } from '../oauth/autoriser';
+import {
+  adresseDeLHote, DROITS_OAUTH, metadonneesRessource, metadonneesServeur, ressourceMcp, type AdresseOauth, type AdressesOauth,
+} from '../oauth/metadonnees';
+import { autoriser, DEMANDE_EXPIREE, lireDemande, nomDuClient, type DepsAutoriser } from '../oauth/autoriser';
 import type { PgOauthStore } from '../oauth/store.pg';
 
 /**
  * LE SERVEUR D'AUTORISATION OAUTH 2.1 DEVANT `/mcp` (spec `2026-10-03-oauth-mcp-design.md`, section 1), classe
  * `anonyme` : par construction, personne n'a encore de jeton quand il appelle ces routes.
  *
- * 🔴 RIEN NE SE MONTE SANS `PUBLIC_API_URL` (`base`) : vide, les adresses retombent sur la console, et l'émetteur
+ * 🔴 RIEN NE SE MONTE SANS `PUBLIC_API_URL` (`adresses`) : vide, les adresses retombent sur la console, et l'émetteur
  * annoncé serait faux. Toutes ces adresses rendent alors 404. L'émetteur, la ressource et chaque adresse annoncée
- * se dérivent de `base`, jamais de l'en-tête `Host`.
+ * se dérivent de l'adresse de la liste que porte l'hôte appelé, la principale pour tout autre hôte : l'en-tête `Host`
+ * choisit, il n'est jamais recopié.
  *
  * Ce que chaque route accepte comme autorité, puisqu'aucune n'a de session :
  * - les métadonnées : rien, elles sont publiques ;
@@ -53,8 +56,6 @@ export interface OauthRouteDeps extends DepsAutoriser {
   verifyGoogle(idToken: string): Promise<GoogleIdentity | null>;
   /** `AUTH_SECRET` : il signe la demande et la preuve, dont le `kind` les écarte de toute session. */
   secret: string;
-  /** La console (`APP_URL`), où vit la page de consentement `/autoriser`. */
-  appUrl: string;
   /** Lot 15 : les fiches d'identité (récupérées avec nos gardes) et les clients enregistrés. */
   clients: DepsClients & { enregistres: Pick<PgOauthClientsStore, 'lire' | 'enregistrer'> };
   /** L'accord publicitaire coché sur `/autoriser`, et l'inscription envoyée à Meta (pixel, lot 2, `src/pub/`). */
@@ -117,10 +118,9 @@ async function freine(plafond: PlafondPartage, cle: string, reply: FastifyReply)
   return true;
 }
 
-export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, base: string | null, compteur: CompteurDebit): void {
-  if (base === null) return;
-  const ressource = ressourceMcp(base);
-  const pageConsentement = `${deps.appUrl.trim().replace(/\/+$/, '')}/autoriser`;
+export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, adresses: AdressesOauth | null, compteur: CompteurDebit): void {
+  if (adresses === null) return;
+  const adresseAppelee = (req: { host: string }): AdresseOauth => adresseDeLHote(adresses, req.host) ?? adresses.principale;
   /**
    * Deux plafonds, dans le compteur PARTAGÉ, fermés sur panne comme ceux de la connexion (`src/auth/routes.ts`).
    * `jeton` : dix présentations par minute d'un MÊME code ou jeton de renouvellement. Les deux ne servent qu'une
@@ -152,9 +152,9 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, base: 
 
   // Les métadonnées de la ressource, aux deux adresses : Claude Code lit la racine, la spécification MCP fait
   // essayer la forme à chemin d'abord.
-  app.get('/.well-known/oauth-protected-resource', async () => metadonneesRessource(base));
-  app.get('/.well-known/oauth-protected-resource/mcp', async () => metadonneesRessource(base));
-  app.get('/.well-known/oauth-authorization-server', async () => metadonneesServeur(base));
+  app.get('/.well-known/oauth-protected-resource', async (req) => metadonneesRessource(adresseAppelee(req).api));
+  app.get('/.well-known/oauth-protected-resource/mcp', async (req) => metadonneesRessource(adresseAppelee(req).api));
+  app.get('/.well-known/oauth-authorization-server', async (req) => metadonneesServeur(adresseAppelee(req).api));
 
   void app.register(async (portee) => {
     // Le lecteur de formulaire n'existe que dans cette portée, comme celui de la vitrine : ailleurs, un corps
@@ -176,6 +176,8 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, base: 
      * qui l'a choisie.
      */
     portee.get('/oauth/authorize', async (req, reply) => {
+      const adresse = adresseAppelee(req);
+      const ressource = ressourceMcp(adresse.api);
       const pageErreur = (raison: string) => reply.code(400).type('text/plain; charset=utf-8')
         .send(`Demande d’autorisation refusée : ${raison}.\nRelancez la connexion depuis votre application.\n`);
       const dest = Destinataire.safeParse(req.query);
@@ -203,7 +205,7 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, base: 
         u.searchParams.set('error', code);
         u.searchParams.set('error_description', description);
         if (state !== undefined) u.searchParams.set('state', state);
-        u.searchParams.set('iss', base);
+        u.searchParams.set('iss', adresse.api);
         return reply.redirect(u.toString(), 302);
       };
       if (!lu.success) return erreur('invalid_request', 'repeated or unreadable parameter');
@@ -226,7 +228,7 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, base: 
           client: { nom: client.nom, marque: client.marque, ...(client.domaine ? { domaine: client.domaine } : {}) },
         }),
       }, deps.secret);
-      return reply.redirect(`${pageConsentement}?demande=${encodeURIComponent(demande)}`, 302);
+      return reply.redirect(`${adresse.console}/autoriser?demande=${encodeURIComponent(demande)}`, 302);
     });
 
     /**
@@ -282,6 +284,7 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, base: 
         if (!lu.success) return refus('invalid_request', 'refresh_token and client_id required');
         const r = lu.data;
         if (!formeDeClient(r.client_id)) return refus('invalid_client', 'unknown client');
+        const ressource = ressourceMcp(adresseAppelee(req).api);
         if (r.resource !== undefined && r.resource !== ressource) return refus('invalid_target', `supported resource: ${ressource}`);
         if (!formeDeJeton(r.refresh_token, PREFIXE_RENOUVELLEMENT)) return refus('invalid_grant', 'invalid refresh token');
         if (await freine(plafondJetons, empreinteTentative(req, r.refresh_token), reply)) return reply;
@@ -315,8 +318,8 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, base: 
       if (!lu.success) return refus('invalid_client_metadata', 'redirect_uris (1 to 10) required');
       const e = lu.data;
       // 500 caractères au plus par adresse : dix adresses de 2 000 feraient 20 Ko par enregistrement anonyme.
-      const adresses = [...new Set(e.redirect_uris)].filter((a) => a.length <= 500 && adresseDeRetourPermise(a));
-      if (adresses.length === 0) {
+      const retours = [...new Set(e.redirect_uris)].filter((a) => a.length <= 500 && adresseDeRetourPermise(a));
+      if (retours.length === 0) {
         return refus('invalid_redirect_uri', 'no usable redirect_uri: https, or http on localhost or 127.0.0.1, without query or fragment');
       }
       if (e.grant_types !== undefined && !e.grant_types.includes('authorization_code')) {
@@ -329,17 +332,17 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, base: 
       if (await freine(plafondEnregistrementGlobal, 'oauth.enregistrement.global', reply)) return reply;
       const nom = nomAffichable(e.client_name);
       const typeApplication = e.application_type === 'web' || e.application_type === 'native' ? e.application_type : null;
-      const c = await deps.clients.enregistres.enregistrer({ nom, adressesDeRetour: adresses, typeApplication });
+      const c = await deps.clients.enregistres.enregistrer({ nom, adressesDeRetour: retours, typeApplication });
       // Le nom DÉCLARÉ et les hôtes de retour : c'est ce qui dira, à l'essai réel, quel client s'est enregistré.
       journaliser('info', 'oauth_client_enregistre', {
-        nom, hotes: [...new Set(adresses.map((a) => new URL(a).hostname))], ecartees: e.redirect_uris.length - adresses.length,
+        nom, hotes: [...new Set(retours.map((a) => new URL(a).hostname))], ecartees: e.redirect_uris.length - retours.length,
         ...(e.token_endpoint_auth_method !== undefined && e.token_endpoint_auth_method !== 'none' ? { authentificationRemplacee: e.token_endpoint_auth_method } : {}),
       });
       return reply.code(201).send({
         client_id: c.clientId,
         client_id_issued_at: Math.floor(c.creeLe.getTime() / 1000),
         ...(nom ? { client_name: nom } : {}),
-        redirect_uris: adresses,
+        redirect_uris: retours,
         token_endpoint_auth_method: 'none',
         grant_types: [...GRANTS],
         response_types: ['code'],
@@ -367,8 +370,9 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, base: 
     portee.post('/oauth/consentement/demande', async (req, reply) => {
       const lu = DemandeSeule.safeParse(req.body);
       if (!lu.success) return reply.code(400).send({ error: 'demande requise' });
-      const demande = await verifyDemandeOauth(lu.data.demande, deps.secret);
-      if (!demande) return reply.code(400).send(DEMANDE_EXPIREE);
+      const lue = await lireDemande(adresses, lu.data.demande, deps.secret);
+      if (!lue) return reply.code(400).send(DEMANDE_EXPIREE);
+      const { demande } = lue;
       return reply.code(200).send({
         client: nomDuClient(demande),
         // Lot 15 : comment ce nom est établi. `epingle` pour Claude et Claude Code (et pour une demande d'avant le lot).
@@ -387,14 +391,14 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, base: 
     portee.post('/oauth/consentement/google', async (req, reply) => {
       const lu = ParGoogle.safeParse(req.body);
       if (!lu.success) return reply.code(400).send({ error: 'demande et idToken requis' });
-      const demandeLue = await verifyDemandeOauth(lu.data.demande, deps.secret);
-      if (!demandeLue) return reply.code(400).send(DEMANDE_EXPIREE);
+      const lue = await lireDemande(adresses, lu.data.demande, deps.secret);
+      if (!lue) return reply.code(400).send(DEMANDE_EXPIREE);
       // Avant la vérification Google, comme `/auth/google` : la clé est le jeton présenté.
       if (await freine(plafondConsentement, empreinteTentative(req, lu.data.idToken), reply)) return reply;
       const entree = await entrerParGoogle(
         deps,
         lu.data.idToken,
-        clientConnu(demandeLue.clientId) ? 'claude_code' : 'client_mcp',
+        clientConnu(lue.demande.clientId) ? 'claude_code' : 'client_mcp',
         lu.data.langue,
       );
       if (entree.statut === 'invalide') return reply.code(401).send({ error: 'jeton Google invalide' });
@@ -413,8 +417,8 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, base: 
     portee.post('/oauth/consentement/autoriser', async (req, reply) => {
       const lu = ParPreuve.safeParse(req.body);
       if (!lu.success) return reply.code(400).send({ error: 'demande, choix et tenantId requis' });
-      const demande = await verifyDemandeOauth(lu.data.demande, deps.secret);
-      if (!demande) return reply.code(400).send(DEMANDE_EXPIREE);
+      const lue = await lireDemande(adresses, lu.data.demande, deps.secret);
+      if (!lue) return reply.code(400).send(DEMANDE_EXPIREE);
       const choix = await verifyChoixOauth(lu.data.choix, deps.secret);
       // 🔴 La preuve répond à CETTE demande : obtenue pour une autre (un autre client, une autre adresse de retour),
       // elle n'autorise rien ici.
@@ -422,7 +426,7 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, base: 
         return reply.code(401).send({ error: 'connexion Google expirée : reconnectez-vous' });
       }
       if (await freine(plafondConsentement, empreinteTentative(req, lu.data.choix), reply)) return reply;
-      const r = await autoriser(deps, base, { email: choix.email }, lu.data.tenantId, demande);
+      const r = await autoriser(deps, lue.emetteur, { email: choix.email }, lu.data.tenantId, lue.demande);
       return r.ok ? reply.code(200).send({ adresse: r.adresse }) : reply.code(403).send({ error: r.erreur });
     });
   });
