@@ -13,6 +13,7 @@ import { join, relative, resolve } from 'node:path';
  */
 const AUTORISES: Record<string, string> = {
   'src/agent/credits.pg.ts': 'le store du solde : débits, crédits, historique',
+  'src/agences/store.pg.ts': 'les soldes des clients d’une agence, dans sa liste et dans `/ops`, un affichage',
   'src/agent/acces-credit.ts': 'le point de passage de l’accès, et l’état montré aux écrans',
   'src/agent/cles-gateway.pg.ts': 'la cible du plafond Vercel : ce qui a été crédité depuis l’ouverture de la clé, plus la marge d’une Entreprise',
   'src/agent/provisionner-cle.ts': 'le plafond de naissance d’une clé : le solde, plus la marge d’une Entreprise (`margeDeCle`)',

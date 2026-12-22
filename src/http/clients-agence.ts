@@ -1,0 +1,113 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { FORMULES_AGENCE, type Agence, type PgAgencesStore, type RefusAgence } from '../agences/store.pg';
+import { makeJournal, type AuditSink } from '../audit/journal';
+import type { AuditAction } from '../audit/store.pg';
+import type { Guard } from '../auth/middleware';
+import { corpsDuRefus, refus, type Refus } from '../lib/issue';
+import { MESSAGE_NOM_ESPACE_INVALIDE, nomEspace } from '../user/nom-espace';
+import { espaceVerifie, estUuid } from './scope';
+import { inviterMembre, lireInvitation, type DepsInvitation } from './users';
+
+/**
+ * LES CLIENTS D'UNE AGENCE (0367, onglet « Clients ») : `:tenantId` est l'espace de l'agence, `:clientId` celui d'un de ses
+ * marchands. Administrateurs seulement.
+ */
+export interface ClientsAgenceRouteDeps {
+  agences: Pick<PgAgencesStore, 'contexte' | 'marchands' | 'creerMarchand' | 'changerFormule'>;
+  /** L'invitation de Compte & équipe, la même : même compte en attente, même lien, même e-mail. */
+  invitation: Omit<DepsInvitation, 'audit'>;
+  audit: AuditSink;
+  /** Le cache de l'offre de CETTE copie : la formule change tout de suite ici, en moins de 30 s ailleurs. */
+  invaliderOffre(tenantId: string): void;
+}
+
+const formule = z.enum(FORMULES_AGENCE);
+const corpsCreation = z.object({ nom: nomEspace, formule }).strict();
+const corpsFormule = z.object({ formule }).strict();
+const corpsInvitation = z.object({ email: z.string(), nom: z.string().optional() }).strict();
+const FORMULES_LUES = FORMULES_AGENCE.join(', ');
+
+const INCONNU = refus(404, 'client introuvable');
+const refusDe = (r: RefusAgence, plafondFree: number): Refus => {
+  if (r === 'suspendue') return refus(409, 'Votre compte agence est suspendu : vos clients se consultent, rien ne se modifie. Écrivez-nous.', { code: 'agence_suspendue' });
+  if (r === 'plafond_free') return refus(409, `Vous avez atteint votre limite de ${plafondFree} clients en Free : choisissez une autre formule.`, { code: 'plafond_free', max: plafondFree });
+  return INCONNU;
+};
+const refuser = (reply: FastifyReply, r: Refus) => reply.code(r.statut).send(corpsDuRefus(r));
+
+/** Ce que l'étape a vérifié, et que chaque route reçoit. */
+interface Contexte { tenant: string; agence: Agence; clientId: string }
+
+export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceRouteDeps, garde: Guard): void {
+  const journal = makeJournal(deps.audit);
+
+  /**
+   * 🔴 LE SEUL POSEUR DES ROUTES DU MODULE. Avant chaque handler : l'espace de la session a une agence, et `:clientId`, s'il
+   * est dans l'adresse, est un de ses marchands ; sinon 404, la même réponse pour un espace d'une autre agence, un client
+   * direct, l'espace de l'agence et un identifiant inventé. Une agence suspendue n'écrit rien. Un handler ne reçoit
+   * `clientId` que d'ici : il ne peut pas lire celui de l'adresse sans contrôle.
+   */
+  const poser = (
+    method: 'GET' | 'POST' | 'PATCH', suite: string,
+    handler: (c: Contexte, req: FastifyRequest, reply: FastifyReply) => Promise<unknown>,
+  ): void => {
+    app.route({
+      method, url: `/tenants/:tenantId/clients${suite}`, preHandler: garde,
+      handler: async (req, reply) => {
+        const tenant = espaceVerifie(req);
+        const { clientId } = req.params as { clientId?: string };
+        if (clientId !== undefined && !estUuid(clientId)) return refuser(reply, INCONNU);
+        const lu = await deps.agences.contexte(tenant, clientId ?? null);
+        if (lu === null || (clientId !== undefined && !lu.estClient)) return refuser(reply, INCONNU);
+        if (method !== 'GET' && lu.agence.suspendueLe !== null) return refuser(reply, refusDe('suspendue', lu.agence.plafondFree));
+        return handler({ tenant, agence: lu.agence, clientId: clientId ?? '' }, req, reply);
+      },
+    });
+  };
+
+  /** Une ligne au journal de l'agence, et la même à celui du marchand : chacun lit ce qui a été fait, et par qui. */
+  const auxDeux = async (req: FastifyRequest, c: Contexte, clientId: string, action: AuditAction, detail: Record<string, unknown>): Promise<void> => {
+    for (const espace of [c.tenant, clientId]) await journal(espace, req, action, { kind: 'tenant', id: clientId }, detail);
+  };
+
+  poser('GET', '', async ({ agence }, _req, reply) => reply.code(200).send({
+    agence: { nom: agence.nom, plafondFree: agence.plafondFree, suspendue: agence.suspendueLe !== null },
+    clients: (await deps.agences.marchands([agence.id])).get(agence.id) ?? [],
+  }));
+
+  poser('POST', '', async (c, req, reply) => {
+    const lu = corpsCreation.safeParse(req.body);
+    if (!lu.success) {
+      const surLeNom = lu.error.issues.some((i) => i.path[0] === 'nom');
+      return reply.code(400).send({ error: surLeNom ? MESSAGE_NOM_ESPACE_INVALIDE : `nom et formule requis (${FORMULES_LUES})` });
+    }
+    const r = await deps.agences.creerMarchand(c.agence.id, lu.data.nom, lu.data.formule);
+    if (typeof r === 'string') return refuser(reply, refusDe(r, c.agence.plafondFree));
+    await auxDeux(req, c, r.id, 'agence.client_cree', { formule: lu.data.formule });
+    return reply.code(201).send({ id: r.id, nom: lu.data.nom, formule: lu.data.formule });
+  });
+
+  poser('PATCH', '/:clientId', async (c, req, reply) => {
+    const lu = corpsFormule.safeParse(req.body);
+    if (!lu.success) return reply.code(400).send({ error: `formule requise (${FORMULES_LUES})` });
+    const r = await deps.agences.changerFormule(c.agence.id, c.clientId, lu.data.formule);
+    if (typeof r === 'string') return refuser(reply, refusDe(r, c.agence.plafondFree));
+    deps.invaliderOffre(c.clientId);
+    if (r.avant !== lu.data.formule) await auxDeux(req, c, c.clientId, 'agence.formule_changee', { formule: lu.data.formule, formuleAvant: r.avant });
+    return reply.code(200).send({ id: c.clientId, formule: lu.data.formule });
+  });
+
+  poser('POST', '/:clientId/invitations', async (c, req, reply) => {
+    const corps = corpsInvitation.safeParse(req.body);
+    if (!corps.success) return reply.code(400).send({ error: 'email requis, nom facultatif' });
+    // Le marchand administre son espace. Une limite de sa formule lève, et la route la rend comme Compte & équipe.
+    const lu = lireInvitation({ email: corps.data.email, role: 'admin', ...(corps.data.nom === undefined ? {} : { name: corps.data.nom }) });
+    if (!lu.ok) return refuser(reply, lu);
+    const r = await inviterMembre({ ...deps.invitation, audit: deps.audit }, c.clientId, lu.valeur, req);
+    if (!r.ok) return refuser(reply, r);
+    // Le journal du marchand porte déjà l'invitation (`inviterMembre`) ; celui de l'agence, ici.
+    await journal(c.tenant, req, 'agence.client_invite', { kind: 'tenant', id: c.clientId }, { emailSent: r.valeur.emailSent });
+    return reply.code(201).send(r.valeur);
+  });
+}

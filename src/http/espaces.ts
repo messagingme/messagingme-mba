@@ -42,6 +42,9 @@ export interface EspacesRouteDeps {
 /** Un compte de l'identité, tel que la liste et la bascule le lisent. */
 interface CompteDEspace { id: string; tenantId: string; tenantName: string; tenantCode?: string | null; role: string }
 
+/** Combien d'états de comptes se lisent à la fois. */
+const PAQUET_D_ETATS = 10;
+
 const CorpsBascule = z.object({ tenantId: z.string().min(1).max(100) });
 
 /** Le jeton présenté, que la garde vient de vérifier sur la même requête. */
@@ -66,11 +69,15 @@ export function registerEspaces(app: FastifyInstance, deps: EspacesRouteDeps, ga
     const actifs = (await comptes.getByEmail(moi.email)).filter((c) => !c.disabled);
     const etat = deps.getUserState;
     if (!etat) return { email: moi.email, comptes: actifs };
-    const ouverts = await Promise.all(actifs.map(async (c) => {
-      const e = await etat(c.id, c.tenantId);
-      // Un membre en trop (lot 6, B2a) y serait refusé en 402 dès son premier appel, et enfermé sur la page suspendue.
-      return e !== null && !e.disabled && e.tenantStatus !== 'locked' && !e.horsOffre;
-    }));
+    // Par paquets : une personne d'une agence a un compte par client (0367), et tout lire d'un coup prendrait le pool entier.
+    const ouverts: boolean[] = [];
+    for (let i = 0; i < actifs.length; i += PAQUET_D_ETATS) {
+      ouverts.push(...await Promise.all(actifs.slice(i, i + PAQUET_D_ETATS).map(async (c) => {
+        const e = await etat(c.id, c.tenantId);
+        // Un membre en trop (lot 6, B2a) y serait refusé en 402 dès son premier appel, et enfermé sur la page suspendue.
+        return e !== null && !e.disabled && e.tenantStatus !== 'locked' && !e.horsOffre;
+      })));
+    }
     return { email: moi.email, comptes: actifs.filter((_c, i) => ouverts[i]) };
   }
 

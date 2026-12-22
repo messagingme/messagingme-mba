@@ -79,6 +79,9 @@ import { registerAccount } from './http/account';
 import { registerMe } from './http/me';
 import { registerDemarrage, type DemarrageRouteDeps } from './http/demarrage';
 import { registerEspaces } from './http/espaces';
+import { registerClientsAgence, type ClientsAgenceRouteDeps } from './http/clients-agence';
+import { registerOpsAgences, type OpsAgencesDeps } from './http/ops-agences';
+import { etapeAchats, type AchatsDuModule } from './agences/achats';
 import { registerOps } from './http/ops';
 import { registerOpsCreditWhatsapp } from './http/ops-credit-whatsapp';
 import { registerWorkflows } from './http/workflows';
@@ -393,6 +396,8 @@ export interface ServerDeps {
   settings?: SettingsRouteDeps;
   /** Gestion des comptes (onglet Admin), réservé aux admins. */
   admin?: UsersRouteDeps;
+  /** Les espaces marchands d'une agence (0367, onglet « Clients »), réservés aux admins de l'agence. */
+  clientsAgence?: ClientsAgenceRouteDeps;
   /** Les groupes de l'Inbox (Compte & équipe), réservés aux admins, en Business et Entreprise (lot 2, migration 0334). */
   groupes?: GroupesRouteDeps;
   /** Tableaux enregistrés d'Analytics > Mes tableaux, réservé aux admins. */
@@ -605,6 +610,8 @@ export interface ServerDeps {
   offrePaiement?: OffrePaiementRouteDeps;
   /** La suppression définitive d'un espace par l'exploitation (RC8, `/ops/espaces/:tenantId`). */
   opsSuppression?: OpsSuppressionDeps;
+  /** Les agences dans `/ops` (0367) : ouvrir, régler, suspendre. Même autorité, module à part. */
+  opsAgences?: OpsAgencesDeps;
   /** La duplication d'un scénario d'un espace à l'autre par l'exploitation (`/ops/duplication`). */
   opsDuplication?: DuplicationScenario;
   /** Les e-mails du produit dans `/ops` (lot 7, `/ops/emails`). */
@@ -734,7 +741,8 @@ const fermeAuFree = (): boolean => false;
  * ne sont pas des modules d'espace : ils restent ouverts. La liste se tient aux appels réels des écrans d'une Free
  * (`ECRANS_FREE`, `web/lib/nav.ts`) ; `tests/offres-fonctions.test.ts` la prouve route par route. Elle descend à la route
  * quand un module mêle les deux : de `account`, la Free garde le statut du numéro (l'accueil), pas les écritures HubSpot ;
- * d'`admin`, la seule lecture du nom de l'espace (la page de consentement de Claude), pas Compte et équipe.
+ * d'`admin`, la seule lecture du nom de l'espace (la page de consentement de Claude), pas Compte et équipe ; de
+ * `clientsAgence`, la seule liste.
  */
 export const MODULES_OUVERTS_AU_FREE: Readonly<Record<string, (route: RouteDeModule) => boolean>> = {
   offre: toutLeModule, offrePaiement: toutLeModule, creditPaiement: toutLeModule, embeddedSignup: toutLeModule,
@@ -745,6 +753,8 @@ export const MODULES_OUVERTS_AU_FREE: Readonly<Record<string, (route: RouteDeMod
   misesEnLigne: toutLeModule,
   account: (r) => r.chemin === '/tenants/:tenantId/account-status',
   admin: (r) => r.chemin === '/tenants/:tenantId/nom' && r.methodes.every((m) => m === 'GET' || m === 'HEAD'),
+  // Une agence suspendue passe en Free : elle voit encore ses clients, elle n'y touche plus (0367).
+  clientsAgence: (r) => r.chemin === '/tenants/:tenantId/clients' && r.methodes.every((m) => m === 'GET' || m === 'HEAD'),
 };
 
 /**
@@ -772,8 +782,10 @@ function entree<D>(
    * 🔴 Réservé aux modules `tenant` : ailleurs, aucune session d'espace ne dit de quelle offre il s'agit.
    */
   garde: FonctionDeRoute | null = null,
+  /** 0367 : ce que le module vend, refusé dans l'espace d'un marchand (`src/agences/achats.ts`). Réservé aux modules `tenant`. */
+  achats: AchatsDuModule | null = null,
 ): ModuleMonte {
-  if (garde !== null && acces !== 'tenant') throw new Error(`le module ${nom} déclare une garde d'offre sans être « tenant »`);
+  if ((garde !== null || achats !== null) && acces !== 'tenant') throw new Error(`le module ${nom} déclare une garde d'offre sans être « tenant »`);
   const ouvertAuFree = acces === 'tenant' && Object.hasOwn(MODULES_OUVERTS_AU_FREE, nom) ? MODULES_OUVERTS_AU_FREE[nom]! : fermeAuFree;
   return {
     nom,
@@ -787,7 +799,11 @@ function entree<D>(
         // La fonction propre de la route, sinon la console (spec offres v2), sauf pour une route que la Free garde.
         const apres = (r: RouteDeModule) => {
           const f = garde?.(r) ?? (ouvertAuFree(r) ? null : 'console');
-          return f === null ? null : etapeOffre(f, gardes.offres);
+          const offre = f === null ? null : etapeOffre(f, gardes.offres);
+          const achat = achats === null ? null : etapeAchats(achats, gardes.offres, r);
+          if (achat === null || offre === null) return achat ?? offre;
+          // L'achat d'abord : à un marchand en Free, « voyez avec votre agence », jamais « passez en Pro ».
+          return async function etapeAchatsDuModule(req: FastifyRequest, reply: FastifyReply) { await achat(req, reply); await offre(req, reply); };
         };
         monterAvecEtapeEspace(app, () => monter(app, deps, gardes), apres);
       } else monter(app, deps, gardes);
@@ -891,6 +907,8 @@ export function modulesDeRoutes(
     entree('opsPages', 'session-ops', deps.opsPages, (app, d, g) => registerOpsPages(app, d, g.ops)),
     // La suppression définitive d'un espace (RC8) : même autorité que `/ops`, dans un module à part.
     entree('opsSuppression', 'session-ops', deps.opsSuppression, (app, d, g) => registerOpsSuppression(app, d, g.ops)),
+    // Les agences et leurs espaces marchands (0367) : même autorité que `/ops`, dans un module à part.
+    entree('opsAgences', 'session-ops', deps.opsAgences, (app, d, g) => registerOpsAgences(app, d, g.ops)),
     // La duplication d'un scénario entre espaces : même autorité que `/ops`, cross-espace par construction.
     entree('opsDuplication', 'session-ops', deps.opsDuplication, (app, d, g) => registerOpsDuplication(app, d, g.ops)),
     // Redirection des liens tracés : publique (un destinataire clique depuis WhatsApp, sans session), montée
@@ -986,14 +1004,16 @@ export function modulesDeRoutes(
     entree('stats', 'tenant', deps.stats, (app, d, g) => registerStats(app, d, g.admin), fonctionDesStatistiques),
     entree('settings', 'tenant', deps.settings, (app, d, g) => registerSettings(app, d, g.admin, g.encadrement)),
     entree('admin', 'tenant', deps.admin, (app, d, g) => registerUsers(app, d, g.admin)),
+    // Les espaces marchands d'une agence (0367) : ses administrateurs, et 404 pour tout autre espace.
+    entree('clientsAgence', 'tenant', deps.clientsAgence, (app, d, g) => registerClientsAgence(app, d, g.admin)),
     // Les groupes de l'Inbox : admins seulement, et l'offre en Business et Entreprise, posée ici et nulle part ailleurs.
     entree('groupes', 'tenant', deps.groupes, (app, d, g) => registerGroupes(app, d, g.admin), toutes('groupes')),
     entree('flows', 'tenant', deps.flows, (app, d, g) => registerFlows(app, d, g.admin), ecritures('scenarios')),
     entree('agents', 'tenant', deps.agents, (app, d, g) => registerAgents(app, d, g.admin)),
     entree('agentSimple', 'tenant', deps.agentSimple, (app, d, g) => registerAgentSimple(app, d, g.admin)),
     // Admin comme le solde qu'elle recharge, et plafond coûteux : chaque clic crée des objets chez Stripe.
-    entree('creditPaiement', 'tenant', deps.creditPaiement, (app, d, g) => registerCreditPaiement(app, d, g.admin, g.limiteCouteuse ?? SANS_PLAFOND)),
-    entree('creditWhatsapp', 'tenant', deps.creditWhatsapp, (app, d, g) => registerCreditWhatsapp(app, d, g.auth, g.admin, g.limiteCouteuse ?? SANS_PLAFOND)),
+    entree('creditPaiement', 'tenant', deps.creditPaiement, (app, d, g) => registerCreditPaiement(app, d, g.admin, g.limiteCouteuse ?? SANS_PLAFOND), null, {}),
+    entree('creditWhatsapp', 'tenant', deps.creditWhatsapp, (app, d, g) => registerCreditWhatsapp(app, d, g.auth, g.admin, g.limiteCouteuse ?? SANS_PLAFOND), null, {}),
     entree('agentKnowledge', 'tenant', deps.agentKnowledge, (app, d, g) => registerAgentKnowledge(app, d, g.admin, g.limiteCouteuse)),
     entree('agentTools', 'tenant', deps.agentTools, (app, d, g) => registerAgentTools(app, d, g.admin)),
     entree('agentCatalogue', 'tenant', deps.agentCatalogue, (app, d, g) => registerAgentCatalogue(app, d, g.admin)),
@@ -1048,12 +1068,17 @@ export function modulesDeRoutes(
     // La page de connexion du numéro : `adminOuLien`, la session d'admin OU le lien que donne Claude Code (lot 3c).
     entree('embeddedSignup', 'tenant', deps.embeddedSignup, (app, d, g) => registerEmbeddedSignup(app, d, g.adminOuLien, g.admin, g.limiteCouteuse)),
     // Le portail de Stripe, lui, reste à la session d'admin : `g.admin`.
-    entree('numeroFourni', 'tenant', deps.numeroFourni, (app, d, g) => registerNumeroFourni(app, d, g.adminOuLien, g.admin, g.limiteCouteuse)),
+    entree('numeroFourni', 'tenant', deps.numeroFourni, (app, d, g) => registerNumeroFourni(app, d, g.adminOuLien, g.admin, g.limiteCouteuse), null, {
+      // Relier par QR code le numéro du marchand lui-même : rien ne s'y paie.
+      marchandGarde: ['POST /application/relier'], agenceRefuse: ['POST /numero-fourni'],
+    }),
     // `auth` et non `admin` : un agent de l'Inbox doit savoir pourquoi ses réponses ne partent plus (lot 4).
-    entree('abonnementNumero', 'tenant', deps.abonnementNumero, (app, d, g) => registerAbonnementNumero(app, d, g.auth)),
+    entree('abonnementNumero', 'tenant', deps.abonnementNumero, (app, d, g) => registerAbonnementNumero(app, d, g.auth), null, {}),
     // L'offre de l'espace (lot 6) : tout membre la lit, la console grise ses menus d'après elle.
     entree('offre', 'tenant', deps.offre, (app, d, g) => registerOffre(app, d, g.auth)),
-    entree('offrePaiement', 'tenant', deps.offrePaiement, (app, d, g) => registerOffrePaiement(app, d, g.admin, g.limiteCouteuse ?? SANS_PLAFOND)),
+    entree('offrePaiement', 'tenant', deps.offrePaiement, (app, d, g) => registerOffrePaiement(app, d, g.admin, g.limiteCouteuse ?? SANS_PLAFOND), null, {
+      agenceRefuse: ['POST /offre/paiement', 'POST /offre/essai'],
+    }),
     entree('hubspotImport', 'tenant', deps.hubspotImport, (app, d, g) => registerHubspotImport(app, d, g.admin), toutes('crm')),
     entree('hubspotInstall', 'tenant', deps.hubspotInstall, (app, d, g) => registerHubspotInstall(app, d, g.admin), toutes('crm')),
     entree('hubspotChoix', 'tenant', deps.hubspotChoix, (app, d, g) => registerHubspotChoix(app, d, g.admin)),

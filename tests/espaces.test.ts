@@ -90,6 +90,33 @@ describe('GET /tenants/:tenantId/espaces', () => {
     await a.close();
   });
 
+  it('🔴 0367 : les comptes d’une personne d’agence se lisent dix à la fois au plus, dans l’ordre de la connexion', async () => {
+    const siens: Compte[] = Array.from({ length: 25 }, (_, i) => ({ id: `c${i}`, tenantId: `e${i}`, tenantName: `Client ${i}`, tenantCode: `c${i}`, role: 'admin', disabled: false }));
+    let enCours = 0;
+    let pic = 0;
+    const a = buildServer({
+      queue: new FakeQueue(),
+      auth: {
+        users: noUsers, secret: SECRET,
+        comptes: { getSessionUser: async () => ({ tenantId: 'e0', role: 'admin', email: MOI }), getByEmail: async () => siens, touchLastLogin: async () => {} },
+        getUserState: async (userId) => {
+          enCours += 1;
+          pic = Math.max(pic, enCours);
+          await new Promise((ok) => { setTimeout(ok, 1); });
+          enCours -= 1;
+          // Un espace verrouillé au milieu du deuxième paquet ne décale pas les autres.
+          return { role: 'admin', disabled: false, tenantStatus: userId === 'c14' ? 'locked' : 'active', horsOffre: null, sessionsDepuis: null };
+        },
+      },
+      me: { getById: async () => null, accueilAFaire: async () => false, marquerAccueil: async () => {} },
+    });
+    const jeton = await signSession({ userId: 'c0', tenantId: 'e0', role: 'admin' }, SECRET);
+    const r = await a.inject({ method: 'GET', url: '/tenants/e0/espaces', ...h(jeton) });
+    expect(r.json<{ espaces: Array<{ tenantId: string }> }>().espaces.map((e) => e.tenantId)).toEqual(siens.map((c) => c.tenantId).filter((t) => t !== 'e14'));
+    expect(pic).toBe(10);
+    await a.close();
+  });
+
   it('🔴 l’espace de l’URL doit être celui de la session (403 sinon)', async () => {
     const a = app();
     const r = await a.inject({ method: 'GET', url: '/tenants/t2/espaces', ...h(adminT1) });

@@ -1,0 +1,177 @@
+import type { Pool, PoolClient } from 'pg';
+import { enTransaction } from '../db/transaction';
+import { codeDEspace } from '../ids/code';
+import { OCCUPE_UNE_PLACE_SQL } from '../offres/membres';
+import { insererEspace } from '../user/store.pg';
+import { alignerMembres } from './membres.pg';
+
+/** Les formules qu'une agence donne à un marchand, sous leur nom interne (`base` est la Free). */
+export const FORMULES_AGENCE = ['base', 'solo', 'pro'] as const;
+export type FormuleAgence = (typeof FORMULES_AGENCE)[number];
+
+export interface Agence { id: string; tenantId: string; nom: string; plafondFree: number; suspendueLe: string | null }
+
+/** L'état du numéro d'un marchand, tel que notre base le connaît (Meta n'est pas appelé). `null` = aucun numéro. */
+export interface NumeroDuMarchand { numero: string | null; etat: 'relie' | 'delie' | 'coupe'; statutMeta: string | null }
+
+export interface EspaceMarchand {
+  id: string;
+  code: string;
+  nom: string;
+  /** Celle que l'agence a choisie : agence suspendue, l'espace est en Free sans la perdre. */
+  formule: FormuleAgence;
+  numero: NumeroDuMarchand | null;
+  creditIaMicroEur: number;
+  creditMessagesMicroEur: number;
+  /** Les utilisateurs du marchand, sans les gens de l'agence : ce que son offre compte. */
+  utilisateurs: number;
+}
+
+export interface AgencePourOps extends Agence { espace: string; abonnementVivant: boolean }
+
+/** L'espace `t` paie-t-il encore une formule chez Stripe ? */
+const ABONNEMENT_VIVANT_SQL = 'exists (select 1 from abonnements_offre a where a.tenant_id = t.id and a.fini_le is null)';
+
+export type RefusAgence = 'suspendue' | 'plafond_free' | 'inconnu';
+
+interface LigneAgence { id: string; tenant_id: string; nom: string; plafond_free: number; suspendue_le: Date | null }
+const versAgence = (r: LigneAgence): Agence => ({
+  id: r.id, tenantId: r.tenant_id, nom: r.nom, plafondFree: r.plafond_free, suspendueLe: r.suspendue_le?.toISOString() ?? null,
+});
+
+/**
+ * LES AGENCES ET LEURS ESPACES MARCHANDS (0367). 🔴 Isolation : un espace marchand ne se lit ni ne s'écrit que par
+ * `agence_id`, celui de l'agence de la session. Les écritures verrouillent la ligne de l'agence d'abord, ce qui sérialise le
+ * plafond de Free, la suspension et l'alignement des membres.
+ */
+export class PgAgencesStore {
+  constructor(private readonly pool: Pool) {}
+
+  /** L'agence dont `tenantId` est l'espace (`null` : aucune), et si `clientId` est un de ses marchands. */
+  async contexte(tenantId: string, clientId: string | null): Promise<{ agence: Agence; estClient: boolean } | null> {
+    const r = await this.pool.query<LigneAgence & { est_client: boolean }>(
+      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le,
+              exists (select 1 from tenants t where t.id = $2::uuid and t.agence_id = g.id) as est_client
+         from agences g where g.tenant_id = $1`,
+      [tenantId, clientId],
+    );
+    return r.rows[0] ? { agence: versAgence(r.rows[0]), estClient: r.rows[0].est_client } : null;
+  }
+
+  /** Les espaces marchands de ces agences, par nom, rangés par agence. UNE requête, quel que soit leur nombre. */
+  async marchands(agenceIds: readonly string[]): Promise<Map<string, EspaceMarchand[]>> {
+    const { rows } = await this.pool.query<{
+      agence_id: string; id: string; name: string; public_code: string | null; formule_agence: FormuleAgence;
+      credit_ia: string; credit_messages: string; utilisateurs: number;
+      a_un_numero: boolean; display_phone_number: string | null; status: string | null; delie: boolean; coupe: boolean;
+    }>(
+      `select t.agence_id, t.id, t.name, t.public_code, t.formule_agence,
+              coalesce(ia.solde_micro_eur, 0) as credit_ia, coalesce(wa.solde_micro_eur, 0) as credit_messages,
+              (select count(*) from users u where u.tenant_id = t.id and ${OCCUPE_UNE_PLACE_SQL('u')})::int as utilisateurs,
+              pn.id is not null as a_un_numero, pn.display_phone_number, pn.status, pn.delie_le is not null as delie,
+              coalesce(pn.coexistence and pn.coexistence_coupee_le is not null, false) as coupe
+         from tenants t
+         left join agent_credits ia on ia.tenant_id = t.id
+         left join credits_whatsapp wa on wa.tenant_id = t.id
+         left join lateral (select p.id, p.display_phone_number, p.status, p.delie_le, p.coexistence, p.coexistence_coupee_le
+                              from phone_numbers p where p.tenant_id = t.id order by p.created_at limit 1) pn on true
+        where t.agence_id = any($1::uuid[])
+        order by lower(t.name), t.id`,
+      [[...agenceIds]],
+    );
+    const parAgence = new Map<string, EspaceMarchand[]>(agenceIds.map((id) => [id, []]));
+    for (const r of rows) {
+      parAgence.get(r.agence_id)!.push({
+        id: r.id, code: codeDEspace(r.id, r.public_code), nom: r.name, formule: r.formule_agence,
+        numero: r.a_un_numero ? { numero: r.display_phone_number, etat: r.delie ? 'delie' : r.coupe ? 'coupe' : 'relie', statutMeta: r.status } : null,
+        creditIaMicroEur: Number(r.credit_ia), creditMessagesMicroEur: Number(r.credit_messages), utilisateurs: r.utilisateurs,
+      });
+    }
+    return parAgence;
+  }
+
+  /** Toutes les agences, pour `/ops` : leur espace, et un abonnement payé encore vivant chez Stripe. */
+  async toutes(): Promise<AgencePourOps[]> {
+    const { rows } = await this.pool.query<LigneAgence & { espace: string; abonnement_vivant: boolean }>(
+      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, t.name as espace, ${ABONNEMENT_VIVANT_SQL} as abonnement_vivant
+         from agences g join tenants t on t.id = g.tenant_id order by lower(g.nom), g.id`,
+    );
+    return rows.map((r) => ({ ...versAgence(r), espace: r.espace, abonnementVivant: r.abonnement_vivant }));
+  }
+
+  /**
+   * Ouvre une agence sur un espace existant, ou la règle : son nom, son plafond de Free, sa suspension. Une agence déjà
+   * suspendue garde sa date, qui fait courir la grâce de la conservation. L'espace d'un marchand n'en devient pas une.
+   */
+  async regler(tenantId: string, r: { nom: string; plafondFree: number; suspendue: boolean }): Promise<
+    { avant: Agence | null; apres: Agence; abonnementVivant: boolean } | 'inconnu' | 'marchand'
+  > {
+    return enTransaction(this.pool, async (client) => {
+      const t = (await client.query<{ agence_id: string | null; abonnement_vivant: boolean }>(
+        `select t.agence_id, ${ABONNEMENT_VIVANT_SQL} as abonnement_vivant from tenants t where t.id = $1 for update of t`, [tenantId],
+      )).rows[0];
+      if (!t) return 'inconnu';
+      if (t.agence_id !== null) return 'marchand';
+      const avant = (await client.query<LigneAgence>(
+        'select id, tenant_id, nom, plafond_free, suspendue_le from agences where tenant_id = $1 for update', [tenantId],
+      )).rows[0];
+      const apres = (await client.query<LigneAgence>(
+        `insert into agences (tenant_id, nom, plafond_free, suspendue_le) values ($1, $2, $3, case when $4::boolean then now() end)
+         on conflict (tenant_id) do update set nom = excluded.nom, plafond_free = excluded.plafond_free,
+           suspendue_le = case when $4::boolean then coalesce(agences.suspendue_le, now()) end
+         returning id, tenant_id, nom, plafond_free, suspendue_le`,
+        [tenantId, r.nom, r.plafondFree, r.suspendue],
+      )).rows[0]!;
+      return { avant: avant ? versAgence(avant) : null, apres: versAgence(apres), abonnementVivant: t.abonnement_vivant };
+    });
+  }
+
+  /** L'agence, sa ligne verrouillée jusqu'à la fin de la transaction ; un refus si elle est suspendue. */
+  private async verrouiller(client: PoolClient, agenceId: string): Promise<LigneAgence | RefusAgence> {
+    const g = (await client.query<LigneAgence>(
+      'select id, tenant_id, nom, plafond_free, suspendue_le from agences where id = $1 for update', [agenceId],
+    )).rows[0];
+    if (!g) return 'inconnu';
+    return g.suspendue_le === null ? g : 'suspendue';
+  }
+
+  /** Le plafond de Free est-il atteint ? À lire sous le verrou de l'agence : deux gestes simultanés s'y suivent. */
+  private async freeAuPlafond(client: PoolClient, g: LigneAgence): Promise<boolean> {
+    const n = await client.query<{ n: number }>(
+      `select count(*)::int as n from tenants where agence_id = $1 and formule_agence = 'base'`, [g.id],
+    );
+    return n.rows[0]!.n >= g.plafond_free;
+  }
+
+  /** Ouvre l'espace d'un marchand et y met les gens de l'agence, en une transaction. */
+  async creerMarchand(agenceId: string, nom: string, formule: FormuleAgence): Promise<{ id: string } | RefusAgence> {
+    return enTransaction(this.pool, async (client) => {
+      const g = await this.verrouiller(client, agenceId);
+      if (typeof g === 'string') return g;
+      if (formule === 'base' && await this.freeAuPlafond(client, g)) return 'plafond_free';
+      const { tenantId } = await insererEspace(client, nom, 'console', null);
+      await client.query('update tenants set agence_id = $2, formule_agence = $3, formule_agence_le = now() where id = $1', [tenantId, g.id, formule]);
+      await alignerMembres(client, g.id);
+      return { id: tenantId };
+    });
+  }
+
+  /**
+   * Change la formule d'un marchand et rend l'ancienne. 🔴 La même formule redemandée n'écrit rien : sa date fait courir la
+   * grâce de la conservation des messages, un second clic la repousserait.
+   */
+  async changerFormule(agenceId: string, clientId: string, formule: FormuleAgence): Promise<{ avant: FormuleAgence } | RefusAgence> {
+    return enTransaction(this.pool, async (client) => {
+      const g = await this.verrouiller(client, agenceId);
+      if (typeof g === 'string') return g;
+      const t = (await client.query<{ formule_agence: FormuleAgence }>(
+        'select formule_agence from tenants where id = $1 and agence_id = $2 for update', [clientId, g.id],
+      )).rows[0];
+      if (!t) return 'inconnu';
+      if (t.formule_agence === formule) return { avant: formule };
+      if (formule === 'base' && await this.freeAuPlafond(client, g)) return 'plafond_free';
+      await client.query('update tenants set formule_agence = $3, formule_agence_le = now() where id = $1 and agence_id = $2', [clientId, g.id, formule]);
+      return { avant: t.formule_agence };
+    });
+  }
+}

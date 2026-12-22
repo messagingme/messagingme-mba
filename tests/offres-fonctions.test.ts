@@ -168,6 +168,8 @@ describe('les fonctions gardées par l’offre', () => {
 const OUVERTS_AU_FREE = [
   'offre', 'offrePaiement', 'creditPaiement', 'embeddedSignup', 'numeroFourni', 'abonnementNumero',
   'apiKeys', 'oauthConsentement', 'account', 'admin', 'me', 'emailsMoi', 'support',
+  // La liste des clients d'une agence suspendue, donc en Free (0367) : elle se lit, rien ne s'y modifie.
+  'clientsAgence',
   // La page du oui (B8) : la suppression de contacts par Claude, seul chemin d'une Free au-delà de sa limite.
   'misesEnLigne',
 ];
@@ -195,7 +197,7 @@ describe('🔴 la console fermée en Free, par le serveur', () => {
     expect(ouvertes).toBeGreaterThan(0);
   });
 
-  it('🔴 la liste descend à la route : de `account`, le statut du numéro et pas HubSpot ; d’`admin`, la lecture du nom et rien d’autre', async () => {
+  it('🔴 la liste descend à la route : de `account`, le statut du numéro et pas HubSpot ; d’`admin`, la lecture du nom ; de `clientsAgence`, la liste', async () => {
     const statut = async (nom: string) => new Map((await appeler(modulesDEspace().find((m) => m.nom === nom)!, source('base')))
       .map((r) => [`${r.methode} ${r.chemin}`, r.statut]));
     const account = await statut('account');
@@ -206,6 +208,8 @@ describe('🔴 la console fermée en Free, par le serveur', () => {
     expect(admin.get('GET /tenants/:tenantId/nom')).not.toBe(402);
     expect(admin.get('PATCH /tenants/:tenantId/nom')).toBe(402);
     expect([...admin.values()].filter((s) => s !== 402)).toHaveLength(1);
+    const clients = await statut('clientsAgence');
+    expect([...clients].filter(([, s]) => s !== 402).map(([r]) => r)).toEqual(['GET /tenants/:tenantId/clients']);
   });
 
   it('🔴 un Pro passe la console : un module sans fonction propre ne le refuse jamais', async () => {

@@ -38,6 +38,8 @@ const lot7 = (quoi: string): Decision => exclue(`${quoi} : offre Business ou Ent
 const ASSISTANT = exclue('l’assistant de construction de l’agent IA : exclu exprès du lot 1');
 /** La séance du CSM de la console (lot 4) : c'est le CSM lui-même, que Claude Code est déjà ; aucun outil ne la mène. */
 const CSM_DE_LA_CONSOLE = exclue('la séance du CSM de la console (lot 4) : Claude Code est lui-même le CSM, il n’a pas à en ouvrir une');
+/** L'onglet « Clients » d'une agence (0367) : ses outils arrivent avec la livraison qui ouvre Claude aux agences. */
+const CLAUDE_LOT_4 = exclue('les espaces marchands d’une agence. Claude : lot 4 du plan des agences ; d’ici là, l’onglet « Clients » de la console');
 const ICI_PAR_LE_LIEN = outil('start_whatsapp_connection');
 
 /** Les deux raisons qui laissent un bloc à l'éditeur, et aucune autre (`RESTE_A_L_EDITEUR`). */
@@ -187,6 +189,12 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
 
   // L'abonnement du numéro fourni (abonnementNumero)
   'GET /abonnement-numero': outil('get_number_subscription'),
+
+  // Les clients d'une agence (clientsAgence)
+  'GET /clients': CLAUDE_LOT_4,
+  'POST /clients': CLAUDE_LOT_4,
+  'PATCH /clients/:clientId': CLAUDE_LOT_4,
+  'POST /clients/:clientId/invitations': CLAUDE_LOT_4,
 
   // La séance (me)
   'GET /me': ecran('l’identité de la séance (personne, espace, rôle)'),

@@ -70,6 +70,7 @@ import { QuotaSuppressions, creerModelesDuLancement } from './offres/compteurs';
 import { PgOffresStore } from './offres/offre.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { PgEssaisStore } from './offres/essai.pg';
+import { PgAgencesStore } from './agences/store.pg';
 import { abandonnerEssai, ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
 import { etatPourLeSupport } from './http/support-connexion';
@@ -581,6 +582,8 @@ async function main(): Promise<void> {
     + (e.provenance === null ? '' : `\nVenu de : ${e.provenance}`),
   );
   const demarrageStore = new PgDemarrageStore(pool);
+  // Les agences et leurs espaces marchands (0367) : l'onglet « Clients » et `/ops` lisent le MÊME magasin.
+  const agencesStore = new PgAgencesStore(pool);
   // Les groupes de l'Inbox (lot 2, migration 0334) : Compte & équipe et les outils de Claude lisent le MÊME magasin.
   const groupesStore = new PgGroupesStore(pool);
   const userStore = new PgUserStore(pool, async (tenant) => {
@@ -3654,6 +3657,8 @@ async function main(): Promise<void> {
     },
     // La suppression définitive d'un espace (RC8).
     opsSuppression: suppressionEspace,
+    // Les agences (0367) : ouvrir, régler, suspendre.
+    opsAgences: { agences: agencesStore, invaliderOffre: (tenant) => offres.invalider(tenant), audit: auditSink },
     // La duplication d'un scénario entre espaces (lot 1).
     opsDuplication: duplicationScenario,
     /**
@@ -4222,6 +4227,11 @@ async function main(): Promise<void> {
       mfa: mfaStore,
       // Un admin d'espace ne réinitialise jamais le facteur d'une adresse d'exploitation (audit du 2026-11-04).
       opsEmails,
+    },
+    // Les espaces marchands d'une agence (0367) : la MÊME invitation que Compte & équipe.
+    clientsAgence: {
+      agences: agencesStore, invitation: { users: userStore, ...invitationDeLaConsole }, audit: auditSink,
+      invaliderOffre: (tenant) => offres.invalider(tenant),
     },
     // Les groupes de l'Inbox : le magasin passé entier, ses méthodes lisent `this`.
     groupes: { groupes: groupesStore, audit: auditSink },
