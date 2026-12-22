@@ -65,7 +65,7 @@ import { runCampaignScheduleSweep } from './campaign/schedule-sweep';
 import { runCampaignRepriseSweep } from './campaign/reprise-sweep';
 import { runWorkflowWakeSweep } from './workflow/wake-sweep';
 import { ATTENTE_REVEIL_COURT_A_L_ARRET_MS } from './workflow/reveil-court';
-import { creerSeTaitApresEscalade } from './workflow/branche-humain';
+import { creerSortiesMuettes } from './workflow/branche-humain';
 import { creerLivraisonTemplates } from './workflow/livraison-template';
 import { creerBoutonApresParcours } from './workflow/bouton-apres-parcours';
 import { PgBoutonApresParcours } from './workflow/bouton-apres-parcours.pg';
@@ -3099,9 +3099,9 @@ export async function demarrerWorker(): Promise<void> {
       majRun: async (t, runId, nodeId, state) => { await runStore.setStateSiEncoreSur(t, runId, nodeId, state); },
       // Le fil est-il encore à nous ? Relu par le tour juste avant l'envoi, pas seulement à son entrée.
       mayAct: fil.peutAgir,
-      // Le répondeur de l'espace, ou un parcours dont l'escalade de ce bloc finit muette : une à trois lectures par clé
+      // Le répondeur de l'espace, ou un parcours dont la sortie de ce bloc finit muette : une à trois lectures par clé
       // primaire par tour.
-      estRepondeur: creerSeTaitApresEscalade({ workflows: workflowStore, runs: runStore }),
+      sortiesMuettes: creerSortiesMuettes({ workflows: workflowStore, runs: runStore }),
       /**
        * 🔴 La garde d'opt-out de l'agent IA : sa réponse part par `envoyerTexteAgent`, qui appelle
        * `client.sendText` directement, sans passer par `WorkflowExecutor.apply`. Même lecture que l'exécuteur

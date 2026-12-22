@@ -86,6 +86,12 @@ export interface ContexteTourAgent {
    * quand la branche `humain` parle, et dans le bac à sable. Le nom est resté celui du premier cas.
    */
   repondeur: boolean;
+  /**
+   * La sortie « Aucune source » mène-t-elle à l'équipe sans qu'aucun bloc ne parle (rien de relié, ou « Passer à un
+   * humain ») ? L'agent dit alors lui-même qu'il n'a pas l'information et qu'il la transmet (`sans-source.ts`). `true` dans
+   * le bac à sable : il montre la phrase que recevrait le contact quand rien n'est relié.
+   */
+  sansSourceMuette: boolean;
 }
 
 export interface AgentBrain {

@@ -42,7 +42,7 @@ function make(fiche: FicheAgent = FICHE, decision?: DecisionAgent, session: Agen
   const etats: Array<{ runId: string; nodeId: string; state: RunState }> = [];
   const deps: RunTurnDeps = {
     estDesabonne: jamaisDesabonne,
-    estRepondeur: async () => false,
+    sortiesMuettes: async () => ({ humain: false, sansSource: false }),
     numeroBloque: numeroJamaisBloque, ecritParNosMachines: jamaisNosMachines,
     sessions: {
       prendreLeTour: async () => session,

@@ -67,7 +67,7 @@ function make(over: Partial<RunTurnDeps> = {}, decision?: DecisionAgent) {
   const brain = new FakeAgentBrain(decision ?? { texte: 'Bonjour', sortie: null });
   const deps: RunTurnDeps = {
     estDesabonne: jamaisDesabonne,
-    estRepondeur: async () => false,
+    sortiesMuettes: async () => ({ humain: false, sansSource: false }),
     numeroBloque: async () => false,
     ecritParNosMachines: jamaisNosMachines,
     sessions: {
@@ -343,24 +343,25 @@ describe('la MÉMOIRE du tour', () => {
   it('🔴 le cerveau sait si le parcours est le RÉPONDEUR, lu sur le scénario du job (essai réel du 2026-10-05)', async () => {
     // Dans le répondeur, aucune branche ne parle après une escalade : le cerveau y garde la phrase de l'agent.
     const lus: string[] = [];
-    const vus: Array<boolean | undefined> = [];
+    const vus: Array<[boolean | undefined, boolean | undefined]> = [];
     for (const estLe of [true, false]) {
       const { deps } = make({
-        estRepondeur: async (t, wf, run, bloc) => { lus.push(`${t}/${wf}/${run}/${bloc}`); return estLe; },
-        brain: { penser: async (i) => { vus.push(i.tour?.repondeur); return { texte: 'ok', sortie: null }; } },
+        // Les deux réponses opposées : un câblage qui les croiserait se verrait.
+        sortiesMuettes: async (t, wf, run, bloc) => { lus.push(`${t}/${wf}/${run}/${bloc}`); return { humain: estLe, sansSource: !estLe }; },
+        brain: { penser: async (i) => { vus.push([i.tour?.repondeur, i.tour?.sansSourceMuette]); return { texte: 'ok', sortie: null }; } },
       });
       await runTurn(JOB, deps);
     }
     // Le parcours et le bloc : c'est LEUR branche `humain` qui décide (`brancheHumainMuette`, essai réel du 2026-11-02).
     const lu = `${JOB.tenantId}/${JOB.workflowId}/${JOB.runId}/${JOB.nodeId}`;
     expect(lus).toEqual([lu, lu]);
-    expect(vus).toEqual([true, false]);
+    expect(vus).toEqual([[true, false], [false, true]]);
   });
 
   it('🔴 cette lecture en échec fait REJOUER le job : ni cerveau, ni clôture, ni sortie par l’échec', async () => {
     // Comme la fiche et le solde : un raté de la base n'est pas un échec de la conversation. Lue dans le `try` du
     // cerveau, elle clôturait la session et sortait par `echec`, donc chez l'équipe dans le répondeur.
-    const { deps, brain, clotures, sorties } = make({ estRepondeur: async () => { throw new Error('pooler injoignable'); } });
+    const { deps, brain, clotures, sorties } = make({ sortiesMuettes: async () => { throw new Error('pooler injoignable'); } });
     await expect(runTurn(JOB, deps)).rejects.toThrow('pooler injoignable');
     expect(brain.appels).toEqual([]);
     expect(clotures).toEqual([]);

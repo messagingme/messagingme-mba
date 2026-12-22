@@ -2,7 +2,7 @@
 description: Créer un agent IA WhatsApp, le régler en parlant à l'assistant ou onglet par onglet, l'activer, puis le faire répondre à vos clients.
 ecran: agents
 source_section: Agent IA (menu « AI Agent » > Other AI agent)
-source_empreinte: 2f4174
+source_empreinte: 6871a5
 publique: oui
 rubrique: parler-aux-clients
 rang: 10
@@ -155,9 +155,10 @@ l'agent parmi vos agents actifs, puis « Enregistrer ». La page des agents y m�
   campagne lui confie. Si c'était lui qui répondait, l'Accueil vous demande confirmation, parce qu'il cesse de répondre
   aux conversations qu'il tient.
 - Sans scénario derrière, une règle d'arrêt ou « Pas de réponse » termine sa conversation ; « Transfert à un humain »,
-  « Aucune source », « Plafond atteint » et « Échec technique » la passent à votre équipe, dans « À traiter ».
+  « Aucune source », « Plafond atteint » et « Échec technique » la passent à votre équipe, dans « À traiter ». Sur
+  « Aucune source », il dit d'abord au client qu'il transmet sa question.
 - Le panneau Détail de l'Inbox note chaque sortie (« L'agent IA a terminé », avec la règle), et le prochain message du
-  contact relance l'agent (après un transfert, une fois que votre équipe a rendu la main). Une réaction, un pouce levé
+  contact relance l'agent (après un transfert ou « Aucune source », une fois que votre équipe a rendu la main). Une réaction, un pouce levé
   par exemple, ne le fait pas répondre.
 - Désactiver ou supprimer l'agent qui répond le retire de ce rôle : les messages vont alors à votre équipe. L'écran
   vous le dit avant, et l'Accueil le signale.

@@ -155,7 +155,7 @@ describe('runTurn : la marque de tour en vol est retirée sur les sorties VIVANT
     const journal: string[] = [];
     const deps: RunTurnDeps = {
       estDesabonne: jamaisDesabonne,
-      estRepondeur: async () => false,
+      sortiesMuettes: async () => ({ humain: false, sansSource: false }),
       numeroBloque: numeroJamaisBloque, ecritParNosMachines: jamaisNosMachines,
       sessions: {
         prendreLeTour: async () => SESSION,

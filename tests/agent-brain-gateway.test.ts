@@ -54,7 +54,7 @@ const DEJA_ANNONCE = { role: 'agent', texte: `${AGENT.mentionIa}\n\nBonjour !` }
 
 const TOUR: ContexteTour = {
   sessionId: 's1', runId: 'r1', workflowId: 'w1', waId: '33600000000',
-  appelsDejaFaits: 0, coutDejaMicroEur: 0, repondeur: false,
+  appelsDejaFaits: 0, coutDejaMicroEur: 0, repondeur: false, sansSourceMuette: false,
 };
 
 const texte = (t: string): ReponseChat => ({

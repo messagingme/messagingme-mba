@@ -1,6 +1,6 @@
 ---
 slug: build-an-ai-agent
-traduit_de: 12882e
+traduit_de: 3fa646
 description: Create a WhatsApp AI agent, set it up by talking to the assistant or tab by tab, activate it, then have it answer your customers.
 ---
 # Build an AI agent
@@ -143,9 +143,10 @@ agent among your active agents, then “Save”. The agents page links there.
 - Meta’s agent stays on, on standby: it only takes the contacts a “Send to MBA” block or a campaign hands it. If it was
   the one answering, the Home screen asks you to confirm, because it stops answering the conversations it holds.
 - With no scenario behind it, a stop rule or “No reply” ends its conversation; “Handed to a human”, “No source”, “Cap
-  reached” and “Technical failure” pass it to your team, in “To handle”.
+  reached” and “Technical failure” pass it to your team, in “To handle”. On “No source”, it first tells the customer that
+  it is passing the question on.
 - The Inbox Detail panel notes each exit (“The AI agent has finished”, with the rule), and the contact’s next message
-  starts the agent again (after a handover, once your team has handed back control). A reaction, a thumbs up for
+  starts the agent again (after a handover or “No source”, once your team has handed back control). A reaction, a thumbs up for
   example, does not make it answer.
 - Deactivating or deleting the agent that answers removes it from this role: messages then go to your team. The screen
   tells you before, and the Home screen flags it.

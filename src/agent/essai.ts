@@ -79,6 +79,8 @@ const TOUR_BAC_A_SABLE: Omit<ContexteTour, 'appelsDejaFaits' | 'coutDejaMicroEur
   waId: 'bac-a-sable',
   // L'escalade y est simulée sans rendre la main (`resolvers/simulation.ts`) : la question ne se pose pas.
   repondeur: false,
+  // Rien n'est relié dans un essai : il montre la phrase que l'agent dirait avant de passer la question à l'équipe.
+  sansSourceMuette: true,
 };
 
 /** La note du mouvement de crédit, par porte : c'est la seule explication du débit dans le journal du solde. */

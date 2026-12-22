@@ -374,7 +374,7 @@ describe('🔴 le différentiel : en dehors des modèles envoyés, l’historiqu
     // L'ouverture de la session au milieu des dates engendrées : l'annonce d'IA ne compte que ce qui la suit.
     const tour: ContexteTour = {
       sessionId: 's1', runId: 'r1', workflowId: 'w1', waId: '33600000000', appelsDejaFaits: 0, coutDejaMicroEur: 0,
-      repondeur: false, sessionOuverteLe: '2026-11-20T20:00:00.000Z',
+      repondeur: false, sansSourceMuette: false, sessionOuverteLe: '2026-11-20T20:00:00.000Z',
     };
     vi.spyOn(console, 'log').mockImplementation(() => {});
     let modeles = 0;
@@ -416,7 +416,7 @@ describe('🔴 le différentiel : en dehors des modèles envoyés, l’historiqu
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const { capture, deps } = cerveau();
     await penserTrace({ agentId: 'a1', tenantId: 't1', transcript: messages.map(entreeDeMemoire), deadline: Date.now() + 30_000 }, {
-      sessionId: 's1', runId: 'r1', workflowId: 'w1', waId: '33600000000', appelsDejaFaits: 0, coutDejaMicroEur: 0, repondeur: false,
+      sessionId: 's1', runId: 'r1', workflowId: 'w1', waId: '33600000000', appelsDejaFaits: 0, coutDejaMicroEur: 0, repondeur: false, sansSourceMuette: false,
     }, deps);
     const envoye = JSON.stringify(capture[0]);
     expect(envoye).not.toContain('Template «');
@@ -432,7 +432,7 @@ describe('🔴 la garde de sortie : une réponse qui recopie la note la perd ava
   afterEach(() => { vi.restoreAllMocks(); });
   const NOTE = mentionDuModele('Léa, 12 mai, 10 h');
   const TOUR: ContexteTour = {
-    sessionId: 's1', runId: 'r1', workflowId: 'w1', waId: '33600000000', appelsDejaFaits: 0, coutDejaMicroEur: 0, repondeur: false,
+    sessionId: 's1', runId: 'r1', workflowId: 'w1', waId: '33600000000', appelsDejaFaits: 0, coutDejaMicroEur: 0, repondeur: false, sansSourceMuette: false,
   };
   const ALERTE = 'agent a1 : le modèle a recopié la note d’un modèle envoyé, coupée de sa réponse';
   const tour = (transcript: unknown[]) => ({ agentId: 'a1', tenantId: 't1', transcript, deadline: Date.now() + 30_000 });

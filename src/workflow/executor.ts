@@ -18,7 +18,7 @@ import type { AgentSessionStatus, AgentSessionStore } from '../agent/session-sto
 
 import { BAIL_AVANCE_S, renouvelerLeBail, type GardeDuTour } from './bail-avance';
 import { REVEIL_COURT_MAX_MS, type ReveilCourt } from './reveil-court';
-import { SORTIE_HUMAIN, SORTIE_TIMEOUT } from '../../web/lib/partage/sorties-agent';
+import { SORTIE_HUMAIN, SORTIE_SANS_SOURCE, SORTIE_TIMEOUT } from '../../web/lib/partage/sorties-agent';
 import { SORTIE_FORMULAIRE_REMPLI } from '../../web/lib/partage/sorties-formulaire';
 import { SORTIE_NON_LIVRE } from '../../web/lib/partage/sortie-non-livre';
 import { handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
@@ -2906,11 +2906,15 @@ export class WorkflowExecutor {
       // l'agent de Meta lui ferait rendre `false` aussi, et le contact n'arriverait jamais dans « À traiter ».
       if (sortieVersHumain) return;
       if (boutonSansSuite) {
+        const sansSource = buttonPayload === `sortie:${SORTIE_SANS_SOURCE}`;
         // eslint-disable-next-line no-console
-        console.error(`workflow ${run.workflowId}: le choix « ${pieceAcceptee !== null ? SORTIE_FICHIER : buttonPayload} » du bloc ${run.currentNode} ne mène nulle part, ${waId} a répondu et n'a rien reçu`);
+        console.error(`workflow ${run.workflowId}: le choix « ${pieceAcceptee !== null ? SORTIE_FICHIER : buttonPayload} » du bloc ${run.currentNode} ne mène nulle part, ${waId} ${sansSource ? 'passe à l’équipe' : 'a répondu et n’a rien reçu'}`);
         // Pas d'escalade : le contact vient de cliquer, `last_direction` est entrant et « À traiter » porte déjà
         // la conversation. Le drapeau n'ajouterait que la collance.
-        await this.deps.escalateToHuman(tenantId, waId, null, false, run.workflowId, true);
+        // 🔴 Sauf « Aucune source » : l'agent vient de dire au contact qu'il transmet sa question (`src/agent/sans-source.ts`).
+        // Le dernier message est donc SORTANT : sans la marque, la conversation ne serait pas dans « À traiter », et le
+        // balayage la rendrait aux robots sans que personne n'ait répondu.
+        await this.deps.escalateToHuman(tenantId, waId, null, sansSource, run.workflowId, true);
       } else {
         // (a) : son message part aussi chez l'agent de Meta, qui y répond. Seulement un vrai message WhatsApp :
         // cette branche reçoit aussi des réactions et des rapports RCS, qui ne sont pas des messages du client. Une

@@ -1,7 +1,7 @@
 ---
 description: The AI agent block of a WhatsApp scenario: hand several exchanges to an agent, connect its stop rules and its five automatic outputs.
 slug: ai-agent-block
-traduit_de: b3beca
+traduit_de: 715a1e
 ---
 # The AI agent block
 
@@ -29,7 +29,8 @@ through one of its outputs.
 Technical failure.
 
 - No reply: after the inactivity delay set on the agent's record, 30 minutes by default.
-- No source: the agent found nothing in its knowledge base.
+- No source: the agent found nothing in its knowledge base. Connected to nothing, or to the “Assign to a
+  group/agent” block, it tells the customer that it is passing the question to your team. Connected to a message, that message is sent.
 - Cap reached: turns, actions or budget used up, or AI credit unavailable.
 - Technical failure: the model or a send failed.
 - Connected to nothing, no red dot shows them: "No reply" stops the journey, the four others hand the conversation to

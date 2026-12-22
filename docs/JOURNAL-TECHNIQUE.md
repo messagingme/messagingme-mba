@@ -40,6 +40,26 @@ en moins d'une seconde (204, première tentative). Aucun envoi de test.
 - **Reste** : le libellé et l'explication de la coupure ne sont rendus qu'en français par `src/http/account.ts`, y compris
   dans la console anglaise.
 
+## 2026-12-22 : un agent IA créé en mode Simple, essayé par Julien : trois défauts
+
+Une boutique de développement Shopify pour seule base, un espace dont le nom évoque une banque, et la question « Tu as quoi
+comme produit ? » : l'agent s'est présenté en conseiller bancaire, puis n'a plus rien dit.
+
+- **La base ne contenait que la page du mot de passe** : Shopify la sert en 200 à la place de toutes les autres, et l'écran
+  annonçait une source lue. Refusée désormais, comme la page « bientôt disponible » de WooCommerce.
+- **L'objectif avait deviné le métier d'après le nom de l'espace** : c'est ce qu'on demandait au modèle (« d'après son nom et
+  les titres »). Il ne reçoit plus le nom. Une consigne « n'invente pas » ne tient pas contre une donnée qui invite à deviner :
+  on retire la donnée.
+- **« Aucune source » était muette quand rien n'est relié**, le cas par défaut. L'agent le dit maintenant. 🔴 Le piège : une
+  phrase de plus rend le dernier message sortant, et « À traiter » se calcule dessus. Sans la marque d'escalade, dire « je
+  transmets » aurait fait disparaître la conversation de la file de l'équipe.
+- **La phrase, d'abord rédigée par le modèle, a raté l'essai sur de vrais modèles** : réponse en français à une question en
+  anglais, « l'équipe vous recontactera lundi », consigne recopiée. Une consigne plus stricte n'a pas suffi. Les phrases sont
+  écrites en dur en treize langues, et le modèle ne rend que le code de la langue : 50 justes sur 51 sur trois modèles, moins
+  de 2 s, l'écart étant un client qui demandait lui-même l'espagnol. Les tests unitaires, eux, étaient verts dès la première
+  version : ce qu'un modèle écrit se juge sur ce qu'il écrit.
+- **Relecture** : aucun rouge ; « pt-BR » lu comme du portugais et le journal d'exploitation corrigés, le reste au `todo.md`.
+
 ## 2026-12-22 : l'import de l'historique WhatsApp, lot 1 (réception, demande à Meta, écriture), fermé à tous
 
 Spec `docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`, plan

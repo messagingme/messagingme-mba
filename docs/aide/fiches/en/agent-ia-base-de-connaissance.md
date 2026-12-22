@@ -1,12 +1,15 @@
 ---
 slug: fill-an-ai-agent-knowledge-base
-traduit_de: 00ebab
+traduit_de: fa81f8
 description: Fill an AI agent’s knowledge base: your website, a document, an entry written by hand or an attachment, then reread it.
 ---
 # Fill an AI agent’s knowledge base
 
 The knowledge base is the only thing your AI agent may use to answer. On a question no entry covers, it does not make
 anything up: it leaves through “No source”. An empty base therefore makes an agent that hands everything over.
+
+When that happens, and your scenario plans nothing else, the agent tells the customer that it does not have the
+information and passes the question to your team.
 
 You fill it in four ways: your website, a document, an entry written by hand, or a file attached to the setup
 assistant. Everything happens in the agent’s “Knowledge base” tab.
@@ -16,6 +19,8 @@ assistant. Everything happens in the agent’s “Knowledge base” tab.
 - A page’s address reads that page only; your domain’s address reads the site, up to fifty pages close to the home
   page.
 - The address you gave the setup assistant is already in the field, with a banner saying so.
+- An online store protected by a password, or not open yet, is refused: the agent would only read its waiting page. Open
+  it, or add another source.
 - The site is read once and split into entries on its headings. The agent does not re-read it on every question: it is
   faster, cheaper, and a bad answer can be fixed right here.
 

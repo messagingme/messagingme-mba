@@ -16,7 +16,10 @@ const AGENT = {
 const TOUT = ['champs:*', 'etiquettes', 'hubspot:*', 'champ:shopify_lien_suivi', 'commandes', 'echanges'];
 const FIN_ATTENDUE = 'Votre agent est prêt et actif. Il répondra à vos clients dès que vous l’aurez placé dans un scénario ou désigné comme répondeur.';
 
-interface Options { creationRefusee?: boolean; sansFiche?: boolean; nomPris?: string; reglagesEnPanne?: boolean; champsEnPanne?: boolean }
+interface Options { creationRefusee?: boolean; sansFiche?: boolean; nomPris?: string; reglagesEnPanne?: boolean; champsEnPanne?: boolean; boutiqueFermee?: boolean }
+
+/** Le message de `src/agent/connaissance.ts`, tel que la route le rend. */
+const BOUTIQUE_FERMEE = 'rien à importer : cette boutique n’est pas encore ouverte au public (protégée par un mot de passe ou en « bientôt disponible »), l’agent n’y lirait que la page d’attente. Ouvrez-la, ou ajoutez une autre source : un document, un texte, une question et sa réponse';
 
 async function monter(page: import('@playwright/test').Page, o: Options = {}) {
   await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), SESSION);
@@ -41,6 +44,7 @@ async function monter(page: import('@playwright/test').Page, o: Options = {}) {
       ] });
     }
     if (req.method() === 'POST' && /\/knowledge\/apercu$/.test(url)) {
+      if (o.boutiqueFermee) return json({ error: BOUTIQUE_FERMEE }, 422);
       return json({ url: 'https://lumiere.example/', portee: 'site', plafondAtteint: false, pages: [{ url: 'https://lumiere.example/', fiches: 3, caracteres: 900 }], ecartees: [] });
     }
     if (req.method() === 'POST' && /\/knowledge\/import$/.test(url)) {
@@ -126,6 +130,19 @@ test.describe('Agents IA : le mode Simple', () => {
     await page.getByTestId('simple-continuer').click();
     await expect(page.getByTestId('simple-erreur')).toContainText('base de connaissance est encore vide');
     await expect(page.getByTestId('donnees-lues')).toHaveCount(0);
+  });
+
+  test('🔴 une boutique fermée : la raison se lit en entier, et on n’avance pas', async ({ page }) => {
+    await monter(page, { boutiqueFermee: true, sansFiche: true });
+    await nommer(page);
+    await page.getByTestId('simple-continuer').click();
+    const sources = page.getByTestId('simple-sources');
+    await expect(sources).toContainText('ajoutez une autre source');
+    await expect(page.getByTestId('simple-erreur')).toContainText('base de connaissance est encore vide');
+    await expect(page.getByTestId('donnees-lues')).toHaveCount(0);
+    // Longue de deux lignes : à côté du nom de la source, elle sortait du cadre et l'écrasait.
+    expect(await sources.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    await expect(sources.getByText('lumiere.example', { exact: false }).first()).toBeVisible();
   });
 
   test('un refus de crédit à la création s’affiche avec « Recharger »', async ({ page }) => {

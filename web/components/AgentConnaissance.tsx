@@ -149,8 +149,8 @@ export function AgentConnaissance({ tenantId, agentId, onChange, urlSuggeree }: 
     <div className="flex flex-col gap-4">
       <MbaNotice kind="warning">
         {t(
-          'L’agent ne répond que d’après ces fiches. Sur une question qu’aucune ne couvre, il sort du bloc par « Aucune source » : une base vide fait donc un agent qui transfère tout.',
-          'The agent only answers from these entries. On a question none of them covers, it leaves the block through “No source”: an empty base makes an agent that hands everything over.',
+          'L’agent ne répond que d’après ces fiches. Sur une question qu’aucune ne couvre, il sort du bloc par « Aucune source » : sans autre suite dans votre scénario, il dit au client qu’il transmet sa question à votre équipe. Une base vide fait donc un agent qui transfère tout.',
+          'The agent only answers from these entries. On a question none of them covers, it leaves the block through “No source”: with nothing else planned in your scenario, it tells the customer it is passing the question to your team. An empty base makes an agent that hands everything over.',
         )}
       </MbaNotice>
       {erreur && <MbaNotice kind="error" testid="kb-erreur">{erreur}</MbaNotice>}

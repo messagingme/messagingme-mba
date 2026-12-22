@@ -249,9 +249,10 @@ export function AgentSimple({ tenantId, onOuvrir, onQuitter }: {
           {sources.length > 0 && (
             <ul className="flex flex-col gap-1" data-testid="simple-sources">
               {sources.map((s) => (
-                <li key={s.cle} className="flex items-center justify-between gap-3 text-sm">
+                // Une erreur dit quoi faire : elle prend sa propre ligne, à côté du nom elle l'écraserait.
+                <li key={s.cle} className={`flex gap-x-3 text-sm ${s.etat === 'erreur' ? 'flex-col' : 'items-center justify-between'}`}>
                   <span className="truncate text-ink-900">{s.libelle}</span>
-                  <span className={`shrink-0 text-xs ${s.etat === 'erreur' ? 'text-danger' : 'text-ink-500'}`}>{s.detail}</span>
+                  <span className={`text-xs ${s.etat === 'erreur' ? 'text-danger' : 'shrink-0 text-ink-500'}`}>{s.detail}</span>
                 </li>
               ))}
             </ul>

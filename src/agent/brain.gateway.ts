@@ -9,7 +9,8 @@ import type { FrequenceMentionIa } from './agent-store';
 import { outilsExposes } from './outils-maison';
 import { blocResultatOutil, peutPasserLaMain, ressembleAUnBlocOutil, promptSysteme, type ContexteAgent } from './prompt';
 import type { EquipePourPrompt } from './disponibilite-equipe';
-import { SORTIE_PLAFOND } from '../../web/lib/partage/sorties-agent';
+import { SORTIE_PLAFOND, SORTIE_SANS_SOURCE } from '../../web/lib/partage/sorties-agent';
+import { messagesDuContact, phraseSansSource } from './sans-source';
 import { prixClientMicroEur } from './devise';
 import { sansNoteRecopiee } from './memoire';
 
@@ -433,6 +434,23 @@ async function boucler(
        */
       if (res.scenarioLance) {
         return { texte: null, sortie: null, usage, appels, scenarioLance: true, motif: 'scenario_lance' };
+      }
+      /**
+       * 🔴 AUCUNE SOURCE, ET PERSONNE POUR LE DIRE : la conversation passe à l'équipe sans qu'un bloc parle. L'agent le dit
+       * avant de sortir. Le texte écrit à côté de la recherche (« Je regarde… ») est jeté : seul, il laisserait le contact
+       * attendre une suite qui ne vient pas.
+       */
+      if (res.sortie === SORTIE_SANS_SOURCE && tour.sansSourceMuette) {
+        const phrase = await phraseSansSource(
+          (m, signal) => deps.client.completer({ tenantId: input.tenantId, modele: agent.modele, messages: m, signal }),
+          { messages: messagesDuContact(input.transcript), equipe: agent.equipe, resteMs: input.deadline - (deps.now ? deps.now() : Date.now()) },
+        );
+        if (phrase.usage) {
+          usage.tokensIn += phrase.usage.tokensIn;
+          usage.tokensOut += phrase.usage.tokensOut;
+          usage.coutMicroEur += prixClientMicroEur(phrase.usage.coutDollars, deps.tauxEurParDollar ?? 1, commissionPct);
+        }
+        return { texte: phrase.texte, sortie: res.sortie, usage, appels };
       }
       if (res.sortie) {
         const texte = texteDeSortie(reponse.texte, res.dernierMessage, () => deps.alerter?.(

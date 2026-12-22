@@ -1578,6 +1578,17 @@ describe('sortirDuBlocAgent (tâche 13b)', () => {
     expect(jobs).toEqual([]); // la branche agent n'a PAS intercepté
   });
 
+  it('🔴 « Aucune source » non reliée est une ESCALADE : l’agent vient de parler, sans la marque elle quitterait « À traiter »', async () => {
+    const { over } = depsB();
+    for (const [code, attendu] of [['sans_source', true], ['plafond', false], ['echec', false], ['fini_ailleurs', false]] as const) {
+      const { ex, runs, escalations, drapeaux } = make(avecSortie, over);
+      surAgent(runs);
+      expect(await ex.sortirDuBlocAgent('t1', '33600', 'sB', code), code).toBe(true);
+      expect(escalations, code).toEqual(['33600']);
+      expect(drapeaux, code).toEqual([attendu]);
+    }
+  });
+
   it('la sortie ne s applique pas DEUX fois (le parcours a quitté le bloc agent entre-temps)', async () => {
     // Deux mécanismes se recouvrent ici, et c'est voulu : la garde de type de `sortirDuBlocAgent` (le
     // parcours n'est plus sur le bloc agent au second appel) ET la déduplication `lastMessageId` d'`advance`

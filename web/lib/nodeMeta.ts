@@ -118,8 +118,8 @@ export const AGENT_SORTIES_RESERVEES: Array<{ handle: string; icone: NomIcone; l
     icone: 'connaissance',
     label: ['Aucune source', 'No source'],
     aide: [
-      'L’agent n’a rien trouvé dans sa base de connaissance : brancher un humain ou vos coordonnées',
-      'The agent found nothing in its knowledge base: connect a human or your contact details',
+      'L’agent n’a rien trouvé dans sa base de connaissance. Sans suite reliée, il dit au client qu’il transmet sa question à votre équipe',
+      'The agent found nothing in its knowledge base. With nothing connected, it tells the customer it is passing the question to your team',
     ],
   },
   {

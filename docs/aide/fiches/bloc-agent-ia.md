@@ -34,7 +34,8 @@ l'une de ses sorties.
 humain, Plafond atteint, Échec technique.
 
 - Pas de réponse : après le délai d'inactivité réglé sur la fiche de l'agent, 30 minutes par défaut.
-- Aucune source : l'agent n'a rien trouvé dans sa base de connaissance.
+- Aucune source : l'agent n'a rien trouvé dans sa base de connaissance. Reliée à rien, ou au bloc
+  « Assigner à un groupe/agent », il dit au client qu'il transmet sa question à votre équipe. Reliée à un message, c'est ce message qui part.
 - Plafond atteint : tours, actions ou budget épuisés, ou crédit IA indisponible.
 - Échec technique : le modèle ou un envoi a échoué.
 - Reliées à rien, aucun point rouge ne les signale : « Pas de réponse » arrête le parcours, les quatre autres passent

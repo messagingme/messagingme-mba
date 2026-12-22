@@ -56,7 +56,7 @@ function monde(ecritParNosMachines: RunTurnDeps['ecritParNosMachines'] | 'journa
 
   const deps = (tenant: string): RunTurnDeps => ({
     estDesabonne: jamaisDesabonne,
-    estRepondeur: async () => true,
+    sortiesMuettes: async () => ({ humain: true, sansSource: true }),
     numeroBloque: async () => false,
     ecritParNosMachines: ecritParNosMachines === 'journal' ? parLeJournal : ecritParNosMachines,
     sessions: {

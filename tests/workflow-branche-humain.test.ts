@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { brancheHumainMuette, creerSeTaitApresEscalade } from '../src/workflow/branche-humain';
+import { brancheHumainMuette, creerSortiesMuettes, sansSourceVersLEquipe } from '../src/workflow/branche-humain';
 import { grapheDuRepondeur, BLOC_AGENT_REPONDEUR } from '../src/repondeur/graphe';
 import { compilerRecette, type ReferencesResolues } from '../src/workflow/recette-graphe';
 import type { WorkflowGraph, WorkflowNode } from '../src/workflow/graph';
@@ -94,9 +94,37 @@ describe('brancheHumainMuette', () => {
   });
 });
 
-describe('creerSeTaitApresEscalade', () => {
+/** « Tu as quoi comme produit ? » : aucune fiche, la conversation passait à l'équipe sans un mot (essai réel du 2026-12-22). */
+describe('sansSourceVersLEquipe', () => {
+  const source = (cible: string) => ({ id: `s>${cible}`, source: 'a', target: cible, sourceHandle: 'sortie:sans_source' });
+  const equipe = bloc('h', 'inbox', { assigneA: 'u-1' });
+
+  it('🔴 rien de relié : la conversation va à l’équipe en silence, l’agent doit le dire', () => {
+    expect(sansSourceVersLEquipe({ nodes: [agent], edges: [] }, 'a')).toBe(true);
+    // Une AUTRE sortie reliée n'y change rien.
+    expect(sansSourceVersLEquipe({ nodes: [agent, equipe], edges: [humain('h')] }, 'a')).toBe(true);
+    expect(sansSourceVersLEquipe(grapheDuRepondeur({ id: 'ag-1', sorties: [] }), BLOC_AGENT_REPONDEUR)).toBe(true);
+  });
+
+  it('reliée à « Passer à un humain », actions comprises : l’équipe aussi, en silence', () => {
+    expect(sansSourceVersLEquipe({ nodes: [agent, equipe], edges: [source('h')] }, 'a')).toBe(true);
+    expect(sansSourceVersLEquipe({ nodes: [agent, bloc('t', 'action'), equipe], edges: [source('t'), libre('t', 'h')] }, 'a')).toBe(true);
+  });
+
+  it('🔴 reliée à un bloc qui parle, ou à rien d’autre que des actions : l’agent ne dit rien (deux voix, ou une promesse fausse)', () => {
+    const parle = bloc('m', 'quick_message', { body: 'Je n’ai pas la réponse' });
+    expect(sansSourceVersLEquipe({ nodes: [agent, parle], edges: [source('m')] }, 'a')).toBe(false);
+    expect(sansSourceVersLEquipe({ nodes: [agent, parle], edges: [libre('a', 'm')] }, 'a')).toBe(false);
+    expect(sansSourceVersLEquipe({ nodes: [agent, bloc('t', 'action')], edges: [source('t')] }, 'a')).toBe(false);
+    expect(sansSourceVersLEquipe({ nodes: [agent, bloc('c', 'condition')], edges: [source('c')] }, 'a')).toBe(false);
+  });
+});
+
+describe('creerSortiesMuettes', () => {
   const muet: WorkflowGraph = { nodes: [agent, bloc('fin', 'action')], edges: [humain('fin')] };
+  // L'escalade parle, « Aucune source » n'est pas reliée : les deux réponses diffèrent.
   const parlant: WorkflowGraph = { nodes: [agent, bloc('m', 'quick_message', { body: 'x' })], edges: [humain('m')] };
+  const RIEN = { humain: false, sansSource: false };
 
   // Des classes dont les méthodes lisent `this` : un câblage qui les détacherait de leur objet casserait ici.
   class Scenarios {
@@ -110,28 +138,28 @@ describe('creerSeTaitApresEscalade', () => {
   }
 
   it('le répondeur se tait, sans lire le graphe', async () => {
-    const f = creerSeTaitApresEscalade({ workflows: new Scenarios({ w: { systeme: 'repondeur', graph: parlant } }), runs: new Parcours({}) });
-    expect(await f('t', 'w', 'r', 'a')).toBe(true);
+    const f = creerSortiesMuettes({ workflows: new Scenarios({ w: { systeme: 'repondeur', graph: parlant } }), runs: new Parcours({}) });
+    expect(await f('t', 'w', 'r', 'a')).toEqual({ humain: true, sansSource: true });
   });
 
   it('🔴 un scénario publié dont l’escalade finit muette se tait ; parlant, non', async () => {
     const runs = new Parcours({ r: null });
-    expect(await creerSeTaitApresEscalade({ workflows: new Scenarios({ w: { systeme: null, graph: muet } }), runs })('t', 'w', 'r', 'a')).toBe(true);
-    expect(await creerSeTaitApresEscalade({ workflows: new Scenarios({ w: { systeme: null, graph: parlant } }), runs })('t', 'w', 'r', 'a')).toBe(false);
+    expect(await creerSortiesMuettes({ workflows: new Scenarios({ w: { systeme: null, graph: muet } }), runs })('t', 'w', 'r', 'a')).toEqual({ humain: true, sansSource: true });
+    expect(await creerSortiesMuettes({ workflows: new Scenarios({ w: { systeme: null, graph: parlant } }), runs })('t', 'w', 'r', 'a')).toEqual({ humain: false, sansSource: true });
   });
 
   it('le graphe figé du parcours prime sur le publié (grapheDuRun)', async () => {
-    const f = creerSeTaitApresEscalade({ workflows: new Scenarios({ w: { systeme: null, graph: parlant } }), runs: new Parcours({ r: muet }) });
-    expect(await f('t', 'w', 'r', 'a')).toBe(true);
+    const f = creerSortiesMuettes({ workflows: new Scenarios({ w: { systeme: null, graph: parlant } }), runs: new Parcours({ r: muet }) });
+    expect(await f('t', 'w', 'r', 'a')).toEqual({ humain: true, sansSource: true });
   });
 
   it('🔴 le worker la câble : une flèche à deux paramètres (l’ancien câblage) compilerait encore', () => {
     const source = readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8');
-    expect(source).toContain('estRepondeur: creerSeTaitApresEscalade({ workflows: workflowStore, runs: runStore })');
+    expect(source).toContain('sortiesMuettes: creerSortiesMuettes({ workflows: workflowStore, runs: runStore })');
   });
 
   it('parcours ou scénario introuvable : comme avant, la phrase est jetée', async () => {
-    expect(await creerSeTaitApresEscalade({ workflows: new Scenarios({ w: { systeme: null, graph: muet } }), runs: new Parcours({}) })('t', 'w', 'r', 'a')).toBe(false);
-    expect(await creerSeTaitApresEscalade({ workflows: new Scenarios({}), runs: new Parcours({ r: null }) })('t', 'w', 'r', 'a')).toBe(false);
+    expect(await creerSortiesMuettes({ workflows: new Scenarios({ w: { systeme: null, graph: muet } }), runs: new Parcours({}) })('t', 'w', 'r', 'a')).toEqual(RIEN);
+    expect(await creerSortiesMuettes({ workflows: new Scenarios({}), runs: new Parcours({ r: null }) })('t', 'w', 'r', 'a')).toEqual(RIEN);
   });
 });

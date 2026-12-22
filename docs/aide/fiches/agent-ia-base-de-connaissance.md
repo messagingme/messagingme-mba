@@ -2,7 +2,7 @@
 description: Remplir la base de connaissance d'un agent IA : votre site, un document, une fiche écrite à la main ou une pièce jointe, puis la relire.
 ecran: agents
 source_section: Agent IA (menu « AI Agent » > Other AI agent)
-source_empreinte: 2f4174
+source_empreinte: 6871a5
 publique: oui
 rubrique: parler-aux-clients
 rang: 14
@@ -14,6 +14,9 @@ La base de connaissance est la seule chose dont votre agent IA a le droit de se 
 qu'aucune fiche ne couvre, il n'invente pas : il sort par « Aucune source ». Une base vide fait donc un agent qui
 transfère tout.
 
+Dans ce cas, si votre scénario ne prévoit rien d'autre, l'agent dit au client qu'il n'a pas l'information et transmet sa
+question à votre équipe.
+
 Vous la remplissez de quatre façons : votre site, un document, une fiche écrite à la main, ou un fichier joint à
 l'assistant de construction. Tout se fait dans l'onglet « Base de connaissance » de l'agent.
 
@@ -22,6 +25,8 @@ l'assistant de construction. Tout se fait dans l'onglet « Base de connaissance 
 - L'adresse d'une page lit cette page seule ; celle de votre domaine lit le site, jusqu'à cinquante pages proches de
   l'accueil.
 - L'adresse que vous avez donnée à l'assistant de construction est déjà dans le champ, avec un bandeau qui le dit.
+- Une boutique en ligne protégée par un mot de passe, ou pas encore ouverte, est refusée : l'agent n'y lirait que la page
+  d'attente. Ouvrez-la, ou ajoutez une autre source.
 - Le site est lu une fois et découpé en fiches sur ses titres. L'agent ne le relit pas à chaque question : c'est plus
   rapide, moins cher, et une mauvaise réponse se corrige ici même.
 

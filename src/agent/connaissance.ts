@@ -179,6 +179,23 @@ export interface ImportDocument {
   plafond: number;
 }
 
+/** Ce qu'on dit d'une boutique qui n'a pas ouvert : quoi faire, pas seulement ce qui ne va pas. */
+export const BOUTIQUE_FERMEE = 'cette boutique n’est pas encore ouverte au public (protégée par un mot de passe ou en '
+  + '« bientôt disponible »), l’agent n’y lirait que la page d’attente. Ouvrez-la, ou ajoutez une autre source : un document, '
+  + 'un texte, une question et sa réponse';
+
+/**
+ * La page d'attente d'une boutique fermée, servie en 200 à la place de TOUTES ses pages : importée, elle faisait une base
+ * de connaissance d'une fiche qui dit « Enter store password », et l'écran annonçait une source lue (essai réel du
+ * 2026-12-22). Shopify : le formulaire `storefront_password` d'un thème, ou celui de la page que Shopify sert à une boutique
+ * de développement. WooCommerce : la balise du mode « Bientôt disponible » (`ComingSoonRequestHandler`).
+ */
+export function boutiqueFermee(html: string): boolean {
+  return html.includes('storefront_password')
+    || (html.includes('<form action="/password"') && html.includes('cdn.shopify.com'))
+    || /<meta name=['"]woo-coming-soon-page['"]/.test(html);
+}
+
 /**
  * Lit une page avec toutes ses gardes, et rend son HTML ou la raison de l'écart.
  * 🔴 La garde SSRF s'applique à chaque adresse, y compris celles découvertes dans le HTML : un lien trouvé sur un
@@ -198,6 +215,7 @@ async function lireUnePage(
   if (page.status >= 400) return { erreur: `HTTP ${page.status}` };
   const type = page.contentType.toLowerCase();
   if (type !== '' && !type.includes('html') && !type.includes('plain')) return { erreur: 'pas une page web' };
+  if (boutiqueFermee(page.body)) return { erreur: BOUTIQUE_FERMEE };
   return { html: page.body };
 }
 

@@ -5599,7 +5599,7 @@ réponse qui part, un outil qui s'exécute, une sortie qui reprend le scénario,
      chat. Non : vous dites ce qu'il répond à une réclamation ou à une demande de conseiller, et il le recopie mot
      pour mot.
 - ✅ **Le reste est déduit** : le nom que l'agent donne au client (« Assistant » suivi du nom de l'espace), l'objectif (rédigé d'après votre base
-  et vos réponses), le vouvoiement, et le modèle (Claude Haiku 4.5, le plus sûr pour passer la main). Tout reste
+  et vos réponses, jamais d'après le nom de l'espace : si la base ne dit pas votre métier, il reste neutre), le vouvoiement, et le modèle (Claude Haiku 4.5, le plus sûr pour passer la main). Tout reste
   modifiable ensuite dans les onglets de la fiche.
 - ✅ **À la fin, l'agent est actif, mais il ne répond encore à personne** : il parle dès que vous l'avez placé dans un
   scénario ou désigné pour répondre au client (Accueil, « Qui répond au client »). Le message de fin le dit.
@@ -5693,11 +5693,16 @@ réponse qui part, un outil qui s'exécute, une sortie qui reprend le scénario,
 ### La base de connaissance : la seule chose dont il a le droit de se servir
 
 - ✅ **L'agent ne répond QUE d'après ces fiches.** Sur une question qu'aucune ne couvre, il n'invente pas : il
-  sort du bloc par « Aucune source ». C'est un mécanisme, pas une consigne au modèle. **Une base vide fait donc
+  sort du bloc par « Aucune source ». C'est un mécanisme, pas une consigne au modèle. Si le scénario n'a rien prévu
+  d'autre, il le dit au client dans sa langue (« Je n'ai pas cette information. Je transmets la question à notre
+  équipe. », treize langues, l'anglais pour les autres, le français dans le doute). La conversation attend alors dans
+  « À traiter », et l'agent se tait pour ce contact jusqu'à ce que quelqu'un réponde (2026-12-22). **Une base vide fait donc
   un agent qui transfère tout**, et l'écran le dit en tête pour qu'on ne cherche pas l'erreur ailleurs.
 - ✅ **Lire une page de son site** : on colle une adresse, on lit la page une fois, et elle devient des fiches
   découpées sur ses titres. L'agent ne relit pas le site à chaque question : c'est plus rapide, moins cher, et
   surtout **une mauvaise réponse se corrige ici même**, en éditant la fiche.
+- ✅ **Une boutique fermée est refusée** (2026-12-22) : Shopify protégée par un mot de passe, WooCommerce « bientôt
+  disponible ». L'agent n'y lirait que la page d'attente ; le message dit de l'ouvrir ou d'ajouter une autre source.
 - ✅ **Lire tout un site, et le voir avant d'écrire** : l'adresse d'un domaine fait lire le site, jusqu'à cinquante
   pages proches de l'accueil, et un aperçu montre ce qui serait importé avant que rien ne s'écrive. **Un site lent est
   lu pendant 30 secondes au plus** (2026-10-01) : l'aperçu dit alors qu'il manque des pages, et un import coupé faute
@@ -5910,8 +5915,9 @@ un gros bouton « Ajouter un outil », et la liste des outils posés.
   illisible et l'agent choisit mal.
 - ✅ **Cinq sorties automatiques**, toujours présentes sur le bloc, en plus des vôtres :
   - ⏱ **Pas de réponse** : le contact s'est tu pendant le délai d'inactivité réglé sur la fiche.
-  - 📕 **Aucune source** : l'agent n'a rien trouvé dans sa base de connaissance. À brancher vers un humain ou
-    vers vos coordonnées.
+  - 📕 **Aucune source** : l'agent n'a rien trouvé dans sa base de connaissance. Non branchée, ou branchée vers
+    « Assigner à un groupe/agent », il dit au client qu'il transmet sa question, et la conversation reste dans
+    « À traiter » jusqu'à ce que quelqu'un réponde. Branchée vers un message, c'est ce message qui part.
   - 🙋 **Transfert à un humain** : la conversation part dans « À traiter » et la dernière phrase de l'agent est
     envoyée, que la sortie soit branchée ou non. La brancher sert seulement à ajouter une suite (tag, message d'attente).
   - 🛑 **Plafond atteint** : tours, appels d'outils ou budget épuisés.

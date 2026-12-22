@@ -220,6 +220,34 @@ describe('base de connaissance : import d’une page', () => {
     for (const cas of [injoignable, erreur, pdf, vide]) expect(cas.cap.remplacements).toHaveLength(0);
   });
 
+  it('🔴 une boutique fermée est refusée avec quoi faire, jamais importée (essai réel du 2026-12-22)', async () => {
+    // Servies en 200 à la place de toutes les pages : la base tenait en une fiche « Enter store password ».
+    const attente = 'Cette boutique est protégée par un mot de passe. Utilisez le mot de passe pour entrer.';
+    const fermees = {
+      'Shopify, boutique de développement': `<html><head><link href="//cdn.shopify.com/x.css"></head><body><h1>Essai</h1><p>${attente}</p><form action="/password" accept-charset="UTF-8" method="post"></form></body></html>`,
+      'Shopify, page d’un thème': `<html><body><h1>Bientôt</h1><p>${attente}</p><form method="post"><input type="hidden" name="form_type" value="storefront_password"></form></body></html>`,
+      'WooCommerce, bientôt disponible': `<html><head><meta name='woo-coming-soon-page' content='yes'></head><body><h1>Bientôt</h1><p>${attente}</p></body></html>`,
+    };
+    for (const [cas, body] of Object.entries(fermees)) {
+      const { cap, srv } = app({ status: 200, contentType: 'text/html', body });
+      for (const chemin of ['import', 'apercu']) {
+        const payload = { url: 'https://exemple.fr/' };
+        const res = await srv.inject({ method: 'POST', url: `${base('t1')}/${chemin}`, ...h(adminTok), payload });
+        expect(res.statusCode, `${cas}, ${chemin}`).toBe(422);
+        expect(res.json().error, `${cas}, ${chemin}`).toContain('pas encore ouverte au public');
+      }
+      expect(cap.remplacements).toHaveLength(0);
+    }
+  });
+
+  it('une boutique OUVERTE qui parle de mot de passe s’importe toujours', async () => {
+    const body = '<html><head><link href="//cdn.shopify.com/x.css"></head><body><h1>Mon compte</h1><p>Mot de passe oublié : utilisez le lien « Enter store password » reçu par e-mail.</p><form action="/account/login" method="post"></form></body></html>';
+    const { cap, srv } = app({ status: 200, contentType: 'text/html', body });
+    const res = await srv.inject({ method: 'POST', url: `${base('t1')}/import`, ...h(adminTok), payload: { url: 'https://exemple.fr/' } });
+    expect(res.statusCode).toBe(200);
+    expect(cap.remplacements).toHaveLength(1);
+  });
+
   it('canonise l’adresse, pour qu’une relecture remplace bien la même source', async () => {
     // Sans forme canonique, « https://exemple.fr » et « https://exemple.fr/ » feraient deux sources, donc
     // deux jeux de fiches jumelles qu'aucune relecture ne remplacerait jamais ensemble.

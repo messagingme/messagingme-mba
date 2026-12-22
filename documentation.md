@@ -1690,13 +1690,21 @@ webhooks sortants, `repondeur_adresse_id`, 0224). Les invariants :
   l'escalade de l'agent (`src/agent/escalade.ts`) passe le fil juste après, gardée `only: ['app_workflow']` ; basculer
   avant elle, ou rendre la main à l'agent de Meta, lui ferait rendre `false`. Non câblée vaut donc une fin muette, et
   `timeout` non câblé aussi (la reprise finit comme sur une fin vide). 🔴 Et le tour GARDE cette phrase dans le
-  répondeur (`ContexteTourAgent.repondeur`, lu par `estRepondeur`) : ailleurs, équipe joignable, il la jette parce que
+  répondeur (`ContexteTourAgent.repondeur`, lu par `sortiesMuettes`) : ailleurs, équipe joignable, il la jette parce que
   la branche `humain` du scénario parle à sa place ; ici, rien ne parle après lui. 🔴 Même chose pour tout parcours
   dont la sortie `humain` du bloc finit MUETTE (rien, ou des blocs Action puis rien, `brancheHumainMuette`,
   `src/workflow/branche-humain.ts`), lue sur le graphe que le parcours joue : c'est le montage d'une recette de l'API,
   dont le contact ne recevait rien quand l'agent passait la main (essai réel du 2026-11-02). Tout autre bloc après la
   sortie est tenu pour parlant, et la phrase reste jetée (une seule voix). ⚠️ « Passer à un humain » derrière `humain`
   laisse encore le contact sans la phrase : il bascule le fil pendant la sortie, avant l'escalade (`todo.md`).
+- 🔴 **« Aucune source » ne sort plus en silence** (`src/agent/sans-source.ts`) : quand cette sortie mène à l'équipe sans
+  qu'un bloc parle (non câblée, ou des Actions puis « Passer à un humain », `sansSourceVersLEquipe`), l'agent dit qu'il
+  transmet la question. La garde anti-invention reste en code : le modèle de la conversation n'est pas rappelé. Les phrases
+  sont écrites en dur, en plusieurs langues ; un appel à part, au crédit du client, ne rend que le code de la langue des
+  derniers messages. Rédigées par le modèle, elles promettaient un rappel et se trompaient de langue. 🔴 Le dernier message devient donc SORTANT : `advance` pose la marque d'escalade sur
+  cette seule sortie, sans quoi la conversation quitterait « À traiter » et le balayage la rendrait aux robots. Conséquences de la marque : l'agent
+  se tait pour ce contact jusqu'à ce que quelqu'un réponde ou traite, l'e-mail « une conversation attend votre équipe » part, et
+  la tâche HubSpot de reprise aussi, comme sur un transfert.
 - **Le démarreur** (`creerDemarreurRepondeur`, `src/repondeur/demarrer.ts`) lit l'agent (actif) et le solde AVANT de
   démarrer : à sec, rien ne démarre (ni parcours, ni session), la conversation passe à l'équipe et l'alerte part. Le
   parcours naît en ayant reçu le message déclencheur (`last_message_id`, le dernier du contact qui n'est pas une
@@ -2368,8 +2376,12 @@ et `escalader` (sur un transfert), puis active l'agent par `changerStatut`. Troi
 - 🔴 **Le répondeur de l'espace n'est jamais touché** : l'agent actif ne parle à personne tant qu'il n'est pas dans un
   scénario ou désigné répondeur (décision de Julien du 2026-12-21) ; l'écran de fin le dit.
 - 🔴 **La consigne de réclamation est recopiée par le CODE**, en tête de l'objectif (`assemblerObjectif`) : le modèle
-  n'écrit qu'une présentation de deux à quatre phrases, d'après les seuls TITRES des fiches, sur `gatewayAide` et sous
-  l'enveloppe `ASSISTANT_PLAFOND_EUROS_MOIS` ; toute panne rend le gabarit, l'activation n'en dépend jamais.
+  n'écrit que l'activité de l'entreprise, d'après les seuls TITRES des fiches, sur `gatewayAide` et sous l'enveloppe
+  `ASSISTANT_PLAFOND_EUROS_MOIS` ; vide quand les titres ne la disent pas, et toute panne rend le gabarit, l'activation
+  n'en dépend jamais. 🔴 Le nom de l'espace ne part pas à ce modèle, et l'objectif interdit à l'agent d'en déduire un métier
+  (`SANS_DEVINER`).
+- **Une boutique fermée est refusée à la lecture** (`boutiqueFermee`, `src/agent/connaissance.ts`), sur tous les chemins qui
+  lisent une page : Shopify et WooCommerce servent leur page d'attente en 200 à la place de toutes les autres.
 - **Les outils se posent par handler sur la liste relue** : relancer la fin ne pose rien en double ; un agent déjà actif
   est refusé en 409.
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  redigerObjectif, gabaritObjectif, sortieSchema, SCHEMA_PRESENTATION, PRESENTATION_MAX, PRESENTATION_MIN, TITRES_MAX,
-  TITRE_MAX, OUTIL_PRESENTATION, type DepsRedactionObjectif, type EntreeObjectif,
+  redigerObjectif, gabaritObjectif, sortieSchema, SCHEMA_ACTIVITE, ACTIVITE_MAX, TITRES_MAX,
+  TITRE_MAX, OUTIL_ACTIVITE, SANS_DEVINER, type DepsRedactionObjectif, type EntreeObjectif,
 } from '../src/agent/simple-objectif';
 import type { ChatMessage, OutilExpose, ReponseChat } from '../src/agent/llm/chat-client';
 
@@ -9,12 +9,12 @@ import type { ChatMessage, OutilExpose, ReponseChat } from '../src/agent/llm/cha
 const RECLAMATION = 'écrivez à sav@boutique.fr ou https://boutique.fr/retours';
 const NON: EntreeObjectif = { espace: 'Boutique Lumière', titresFiches: ['Livraison'], donnees: false, transfert: 'non', reclamation: RECLAMATION };
 const OUI: EntreeObjectif = { espace: 'Boutique Lumière', titresFiches: ['Livraison'], donnees: true, transfert: 'oui', reclamation: null };
-const PRESENTATION = 'Tu es l’assistant de Boutique Lumière, qui vend des luminaires. Tu aides ses clients avec leurs commandes.';
+const ACTIVITE = 'L’entreprise vend des luminaires et des ampoules.';
 
 function reponse(args: unknown, cout = 0.001): ReponseChat {
   return {
     texte: null,
-    appelsOutils: [{ id: 'a1', nom: OUTIL_PRESENTATION, argumentsJson: typeof args === 'string' ? args : JSON.stringify(args) }],
+    appelsOutils: [{ id: 'a1', nom: OUTIL_ACTIVITE, argumentsJson: typeof args === 'string' ? args : JSON.stringify(args) }],
     finish: 'tool_calls',
     usage: { tokensIn: 10, tokensOut: 10, tokensCaches: 0, coutDollars: cout },
     generationId: null,
@@ -26,7 +26,7 @@ function monter(o: { sortie?: () => Promise<ReponseChat>; budgetRefuse?: boolean
   const deps: DepsRedactionObjectif = {
     completer: async (i) => {
       cap.appels.push({ messages: i.messages, outils: i.outils });
-      return o.sortie ? o.sortie() : reponse({ presentation: PRESENTATION });
+      return o.sortie ? o.sortie() : reponse({ activite: ACTIVITE });
     },
     modele: 'zai/glm-4.7',
     budget: {
@@ -46,7 +46,7 @@ describe('objectif du mode Simple', () => {
   it('recopie la réclamation au caractère près, en tête, que le modèle réponde, réécrive ou tombe', async () => {
     const cas: Array<DepsRedactionObjectif | null> = [
       monter().deps,
-      monter({ sortie: async () => reponse({ presentation: `${PRESENTATION} Contactez sav@autre.fr.` }) }).deps,
+      monter({ sortie: async () => reponse({ activite: `${ACTIVITE} Contactez sav@autre.fr.` }) }).deps,
       monter({ sortie: async () => { throw new Error('panne'); } }).deps,
       null,
     ];
@@ -57,15 +57,26 @@ describe('objectif du mode Simple', () => {
     }
   });
 
-  it('prend la présentation du modèle quand elle est valide', async () => {
+  it('ajoute l’activité du modèle à la présentation écrite par le code', async () => {
     const objectif = await redigerObjectif(monter().deps, 't1', OUI);
-    expect(objectif).toContain(PRESENTATION);
+    expect(objectif).toContain(`Tu es l’assistant de Boutique Lumière sur WhatsApp. Tu réponds aux questions de ses clients, avec exactitude et sans rien inventer. ${ACTIVITE}`);
     expect(objectif).toContain('lis d’abord la fiche du contact');
     expect(objectif).toContain('passe-lui la main');
     expect(objectif).not.toContain('RÈGLE PRIORITAIRE');
   });
 
-  it('retombe sur le gabarit : plafond atteint, panne, sortie illisible, trop courte ou trop longue', async () => {
+  it('🔴 le nom de l’espace ne part JAMAIS au modèle, et l’agent n’en déduit pas un métier (essai réel du 2026-12-22)', async () => {
+    // D'un espace « Banc CSM » et d'une base sans contenu, le modèle avait déduit une banque, et l'agent proposait des virements.
+    const m = monter({ sortie: async () => reponse({ activite: '' }) });
+    const objectif = await redigerObjectif(m.deps, 't1', { ...OUI, espace: 'Banc CSM', titresFiches: ['Messaging Me Essai'] });
+    expect(JSON.stringify(m.cap.appels)).not.toContain('Banc');
+    expect(objectif).toContain('Tu es l’assistant de Banc CSM sur WhatsApp.');
+    expect(objectif).toContain(SANS_DEVINER);
+    expect(objectif).toBe(gabaritObjectif({ ...OUI, espace: 'Banc CSM' }));
+    expect(await redigerObjectif(monter().deps, 't1', OUI)).toContain(SANS_DEVINER);
+  });
+
+  it('retombe sur le gabarit : plafond atteint, panne, sortie illisible, activité absente, vide, trop courte ou trop longue', async () => {
     const gabarit = gabaritObjectif(OUI);
     const refuse = monter({ budgetRefuse: true });
     expect(await redigerObjectif(refuse.deps, 't1', OUI)).toBe(gabarit);
@@ -73,8 +84,10 @@ describe('objectif du mode Simple', () => {
     for (const sortie of [
       async () => { throw new Error('panne'); },
       async () => reponse('{pas du json'),
-      async () => reponse({ presentation: 'court' }),
-      async () => reponse({ presentation: 'x'.repeat(PRESENTATION_MAX + 1) }),
+      async () => reponse({}),
+      async () => reponse({ activite: '  ' }),
+      async () => reponse({ activite: 'court' }),
+      async () => reponse({ activite: 'x'.repeat(ACTIVITE_MAX + 1) }),
       async (): Promise<ReponseChat> => ({ ...reponse({}), appelsOutils: [] }),
     ]) {
       expect(await redigerObjectif(monter({ sortie }).deps, 't1', OUI)).toBe(gabarit);
@@ -98,12 +111,12 @@ describe('objectif du mode Simple', () => {
   it('annonce dans le schéma envoyé les bornes qu’il applique', async () => {
     const m = monter();
     await redigerObjectif(m.deps, 't1', OUI);
-    expect(m.cap.appels[0]!.outils[0]!.parameters).toEqual(SCHEMA_PRESENTATION);
-    expect(SCHEMA_PRESENTATION.properties.presentation.minLength).toBe(PRESENTATION_MIN);
-    expect(SCHEMA_PRESENTATION.properties.presentation.maxLength).toBe(PRESENTATION_MAX);
-    expect(sortieSchema.safeParse({ presentation: 'p'.repeat(PRESENTATION_MAX) }).success).toBe(true);
-    expect(sortieSchema.safeParse({ presentation: 'p'.repeat(PRESENTATION_MAX + 1) }).success).toBe(false);
-    expect(sortieSchema.safeParse({ presentation: 'p'.repeat(PRESENTATION_MIN - 1) }).success).toBe(false);
+    expect(m.cap.appels[0]!.outils[0]!.parameters).toEqual(SCHEMA_ACTIVITE);
+    expect(SCHEMA_ACTIVITE.properties.activite.maxLength).toBe(ACTIVITE_MAX);
+    expect(sortieSchema.safeParse({ activite: 'p'.repeat(ACTIVITE_MAX) }).success).toBe(true);
+    expect(sortieSchema.safeParse({ activite: 'p'.repeat(ACTIVITE_MAX + 1) }).success).toBe(false);
+    // Vide est une réponse, pas une erreur : les titres ne disent pas toujours ce que fait l'entreprise.
+    expect(sortieSchema.safeParse({ activite: '' }).success).toBe(true);
   });
 
   it('solde la réservation sur chaque sortie où elle a été prise', async () => {

@@ -2,7 +2,7 @@
 description: Tester un agent IA avant de l'activer : lui écrire comme un client, voir ses outils, reposer une question, puis lire son historique.
 ecran: agents
 source_section: Agent IA (menu « AI Agent » > Other AI agent)
-source_empreinte: 2f4174
+source_empreinte: 6871a5
 publique: oui
 rubrique: parler-aux-clients
 rang: 16

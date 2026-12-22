@@ -9,6 +9,7 @@ import { SORTIE_ECHEC, SORTIE_PLAFOND } from '../../web/lib/partage/sorties-agen
 import { restToState } from '../workflow/executor';
 import type { SendRefusal } from '../workflow/executor';
 import type { RunState } from '../workflow/run-store.pg';
+import type { SortiesMuettes } from '../workflow/branche-humain';
 import { messageDe } from '../lib/erreur';
 
 /** Ce que `runTurn` a besoin de savoir du run, et rien de plus. */
@@ -72,12 +73,13 @@ export interface RunTurnDeps {
   /** Le fil est-il encore à nous ? Absent -> considéré comme oui (suites à deps minimales). */
   mayAct?(tenantId: string, waId: string): Promise<boolean>;
   /**
-   * 🔴 Aucune branche ne parle-t-elle après une escalade de CE bloc ? Le répondeur de l'espace (`workflows.systeme`), ou
+   * 🔴 Quelles sorties de CE bloc finissent sans que personne ne parle au contact ? `sansSource` : la conversation passe à
+   * l'équipe en silence, l'agent le dit donc lui-même (`src/agent/sans-source.ts`). `humain` : le répondeur de l'espace (`workflows.systeme`), ou
    * un parcours dont la sortie `humain` du bloc finit muette (`brancheHumainMuette`, une recette de l'API par exemple :
    * essai réel du 2026-11-02). Le cerveau y garde la phrase de l'escalade (`ContexteTourAgent.repondeur`). Requise : un
    * câblage qui l'oublierait laisserait ces contacts sans aucune réponse à leur demande d'humain.
    */
-  estRepondeur(tenantId: string, workflowId: string, runId: string, nodeId: string): Promise<boolean>;
+  sortiesMuettes(tenantId: string, workflowId: string, runId: string, nodeId: string): Promise<SortiesMuettes>;
   /**
    * 🔴 Ce contact a-t-il demandé à ne plus rien recevoir ? La réponse de l'agent ne passe pas par
    * `WorkflowExecutor.apply` mais par `deps.envoyer` : elle a donc sa propre garde. Lue au rang des plafonds,
@@ -318,10 +320,10 @@ export async function runTurn(job: AgentTurnJob, deps: RunTurnDeps): Promise<Res
   }
 
   /**
-   * Le parcours se tait-il après une escalade de ce bloc ? Lu HORS du `try` du cerveau, comme la fiche et le solde : un
+   * Quelles sorties de ce bloc laisseraient le contact sans un mot ? Lu HORS du `try` du cerveau, comme la fiche et le solde : un
    * raté de la base fait rejouer le job par pg-boss, au lieu de clore la session en erreur et de sortir par `echec`.
    */
-  const repondeur = await deps.estRepondeur(job.tenantId, job.workflowId, job.runId, job.nodeId);
+  const muettes = await deps.sortiesMuettes(job.tenantId, job.workflowId, job.runId, job.nodeId);
 
   // 4. Le cerveau, sous une échéance dure.
   let decision;
@@ -367,7 +369,8 @@ export async function runTurn(job: AgentTurnJob, deps: RunTurnDeps): Promise<Res
         coutDejaMicroEur: session.coutMicroEur,
         // La mémoire déborde la session : l'annonce d'IA, elle, ne compte que ce qui suit son ouverture.
         sessionOuverteLe: session.ouvertLe,
-        repondeur,
+        repondeur: muettes.humain,
+        sansSourceMuette: muettes.sansSource,
       },
     });
   } catch (err) {

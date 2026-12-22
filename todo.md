@@ -90,6 +90,20 @@ Plan `docs/superpowers/plans/2026-12-21-pdf-du-bloc-template.md`.
 - **Campagne à scénario, lecture du template en échec** (`explicitParams`, `info` null) : le bloc part sans en-tête et
   Meta refuse en 132012. Un refus nommé quand le bloc porte un PDF serait plus lisible (défaut d'avant le lot).
 
+## 🟡 Les autres sorties muettes de l'agent IA (2026-12-22, voisines de « Aucune source »)
+
+- **`plafond` et `echec` non reliés** passent la conversation à l'équipe sans un mot au contact. La phrase fixe de
+  `src/agent/sans-source.ts` conviendrait, sans appel au modèle ; poser alors la marque d'escalade, comme `advance` le fait.
+- **Une règle d'arrêt non reliée, quand l'agent vient de parler**, laisse la conversation hors de « À traiter » : le dernier
+  message est sortant et `advance` ne pose pas la marque.
+
+- **Le répondeur est jugé muet sans lire son graphe** (`creerSortiesMuettes`) : une règle d'arrêt du client codée
+  `sans_source` y est reliée à la fin, et l'agent dirait qu'il transmet alors que rien ne passe à l'équipe. Réserver ce code
+  dans `src/agent/fiche.ts`, ou juger le graphe figé.
+- **Un worker tué entre la phrase et la clôture** sort par `echec`, sans la marque ; et deux parcours en attente pour le même
+  contact peuvent perdre la sortie (défaut antérieur). Rares, même famille.
+- **Le bac à sable montre toujours la phrase**, même quand le scénario relie « Aucune source » à un message : le dire à l'écran.
+
 ## 🟡 Le mode Simple de l'agent IA, lot 1 (API) : ce que la relecture a laissé (2026-12-21, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-21-agent-ia-mode-simple.md`. Corrigés dans le lot : le refus sans utilisateur
