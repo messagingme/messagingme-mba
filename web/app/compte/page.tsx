@@ -12,6 +12,7 @@ import { useT, useLocale } from '@/lib/i18n';
 import { inputCls } from '@/lib/ui';
 import { erreurDeChargement } from '@/lib/http';
 import { formatDate } from '@/lib/day';
+import { LANGUES, NOMS_LANGUES, estLangue } from '@/lib/locale';
 import { aideMotDePasse } from '@/lib/mot-de-passe';
 import { MIN_MOT_DE_PASSE } from '@/lib/partage/mot-de-passe';
 import { Bouton } from '@/components/Bouton';
@@ -84,7 +85,7 @@ function Compte({ session }: { session: Session }) {
 /** Une réponse du serveur qui a bien la forme attendue : une API plus ancienne, ou une réponse vide, masque la section. */
 function estPreferences(p: unknown): p is PreferencesEmails {
   const o = p as Partial<PreferencesEmails> | null;
-  return o !== null && typeof o === 'object' && (o.langue === 'fr' || o.langue === 'en')
+  return o !== null && typeof o === 'object' && estLangue(o.langue)
     && typeof o.commerciaux === 'boolean' && typeof o.transferts === 'boolean';
 }
 
@@ -129,10 +130,9 @@ function EmailsDuProduit({ tenantId }: { tenantId: string }) {
         <label htmlFor="emails-langue" className="mb-1 block text-sm font-medium text-ink-900">{t('Langue des e-mails', 'E-mail language')}</label>
         <select
           id="emails-langue" value={prefs.langue} disabled={enCours} className={inputCls} data-testid="emails-langue"
-          onChange={(e) => { void changer({ langue: e.target.value === 'en' ? 'en' : 'fr' }); }}
+          onChange={(e) => { if (estLangue(e.target.value)) void changer({ langue: e.target.value }); }}
         >
-          <option value="fr">Français</option>
-          <option value="en">English</option>
+          {LANGUES.map((l) => <option key={l} value={l}>{NOMS_LANGUES[l]}</option>)}
         </select>
       </div>
       <label className="flex items-start gap-2 text-sm text-ink-900">

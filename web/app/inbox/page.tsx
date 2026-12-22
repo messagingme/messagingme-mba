@@ -18,6 +18,7 @@ import { doitDescendre, estEnBas } from '@/lib/defilement-fil';
 import { apresChangementDeLangue, apresEffacement, demandeDuTour, ETAT_INITIAL_FIL, tourDuFil, type EtatSynchroFil } from '@/lib/fil-synchro';
 import { ApiError, estAnnulation, erreurDeChargement } from '@/lib/http';
 import { langueSortanteParDefaut, nomDeLangue } from '@/lib/langue-nom';
+import type { Langue } from '@/lib/locale';
 import {
   cibleDeLecture, ecrireTraductionActive, lireTraductionActive, marqueTraduction, texteDeBulle, texteDuVocal,
 } from '@/lib/traduction-lecture';
@@ -1148,7 +1149,7 @@ function VocalMessage({ session, conversationId, message, traduire }: {
    * transcrire puis à traduire. Le serveur sait déjà le faire (`transcrireMessage` prend la cible) ; ce
    * qui manquait, c'est que l'écran la lui dise.
    */
-  traduire: 'fr' | 'en' | null;
+  traduire: Langue | null;
 }) {
   const t = useT();
   const [url, setUrl] = useState<string | null>(null);
@@ -1276,7 +1277,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
 }) {
   const t = useT();
   const confirmer = useConfirmation();
-  const { locale } = useLocale();
+  const { locale, langue } = useLocale();
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   const [windowOpen, setWindowOpen] = useState(true);
   // Qui détient le fil. Sans cette information, l'opérateur voit le scénario se taire sans comprendre
@@ -1346,7 +1347,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
    */
   const [traductionCause, setTraductionCause] = useState<CauseTraduction | null>(null);
   /** La langue demandée au serveur, ou `undefined` : c'est celle de la console, jamais une question de plus. */
-  const cibleLecture = cibleDeLecture(traduireRecus, locale);
+  const cibleLecture = cibleDeLecture(traduireRecus, langue);
   const [showTemplate, setShowTemplate] = useState(false);
   const [showScenario, setShowScenario] = useState(false);
   /** « Joindre un fichier » (2026-12-09) : une image, une vidéo ou un PDF dans la fenêtre de 24 h. */

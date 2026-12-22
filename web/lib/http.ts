@@ -9,7 +9,7 @@
  */
 
 import { getSession, clearSession } from './session';
-import { baseDe, langueInitiale, sourcesDeLangue, type Locale } from './locale';
+import { baseDe, langueInitiale, sourcesDeLangue, type Langue, type Locale } from './locale';
 import { estCorpsCodeRefuse } from './second-facteur';
 import { typeDeBlobSur } from './piece-jointe';
 import { CORPS_OPAQUE_5XX } from './partage/textes-serveur';
@@ -47,7 +47,12 @@ export const BASE = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '') 
  * traduite de `messageDErreur`.
  */
 export function langue(): Locale {
-  return typeof window === 'undefined' ? 'fr' : baseDe(langueInitiale(sourcesDeLangue(window)).langue);
+  return baseDe(langueDeLEcran());
+}
+
+/** La même règle, sans la ramener à sa base : ce que le serveur retient d'une adresse qui naît (`identities.langue`). */
+export function langueDeLEcran(): Langue {
+  return typeof window === 'undefined' ? 'fr' : langueInitiale(sourcesDeLangue(window)).langue;
 }
 
 export class ApiError extends Error {

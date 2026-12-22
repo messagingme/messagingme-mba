@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { ApiError, attenteDemandee, langue, messageDErreur, request, requestBlob } from './http';
+import { ApiError, attenteDemandee, langue, langueDeLEcran, messageDErreur, request, requestBlob } from './http';
 import { OFFRE_REFUSEE_EVENT } from './offre';
 
 /**
@@ -125,6 +125,8 @@ describe('langue() des messages d’erreur', () => {
     // Une console en espagnol a l'anglais pour base : ses erreurs sont en anglais, jamais en français.
     vi.stubGlobal('window', fenetre({ navigateur: 'es-ES' }));
     expect(langue()).toBe('en');
+    // La langue envoyée au serveur, elle, reste la vraie : ses e-mails et le nom de son espace seront en espagnol.
+    expect(langueDeLEcran()).toBe('es');
   });
 
   it('le choix mémorisé l’emporte sur le navigateur, et l’adresse sur les deux', () => {

@@ -70,15 +70,10 @@ describe('langueInitiale : l’adresse, le choix mémorisé, le navigateur, le p
     expect(lue({ recherche: '?lang=nl', memorisee: 'xx' }).langue).toBe('en');
   });
 
-  it('🔴 le lien de confirmation en anglais ne reprend pas sa langue à une personne inscrite en espagnol', () => {
-    const lien = { chemin: '/signup/confirm/jeton', recherche: '?lang=en' };
-    expect(lue({ ...lien, memorisee: 'es', navigateur: 'en-US' })).toEqual({ langue: 'es', memoriser: false, demanderPays: false });
-    expect(lue({ ...lien, navigateur: 'it-IT' }).langue).toBe('it');
-    // « Pas en français » : un navigateur français n'y reprend pas la main, et le lien français reste français.
-    expect(lue({ ...lien, navigateur: 'fr-FR' })).toEqual({ langue: 'en', memoriser: true, demanderPays: false });
-    expect(lue({ chemin: lien.chemin, recherche: '?lang=fr', memorisee: 'es' }).langue).toBe('fr');
-    // Ailleurs, un lien en anglais dit bien « anglais » : la vitrine anglaise vers l'inscription.
-    expect(lue({ chemin: '/signup', recherche: '?lang=en', memorisee: 'es' }).langue).toBe('en');
+  it('🔴 un lien dit la langue, dans chacune des sept : celui de l’e-mail de confirmation comme ceux de la vitrine', () => {
+    for (const l of LANGUES) {
+      expect(lue({ recherche: `?lang=${l}`, memorisee: 'es', navigateur: 'en-US' })).toEqual({ langue: l, memoriser: true, demanderPays: false });
+    }
   });
 });
 

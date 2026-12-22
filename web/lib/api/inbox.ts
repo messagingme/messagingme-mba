@@ -9,6 +9,7 @@
  */
 
 import { request, requestBlob } from '../http';
+import type { Langue } from '../partage/langues';
 import { lireDetail, type DetailConversation } from '../inbox-detail';
 import type { ReponseEnvoiInteractif } from '../partage/journal-sortant';
 
@@ -579,7 +580,7 @@ export interface ConversationThread {
 export function getConversationMessages(
   tenantId: string,
   conversationId: string,
-  opts?: { apres?: { at: string; id: string }; traduire?: 'fr' | 'en'; signal?: AbortSignal },
+  opts?: { apres?: { at: string; id: string }; traduire?: Langue; signal?: AbortSignal },
 ): Promise<ConversationThread> {
   const params = new URLSearchParams();
   if (opts?.apres) {
@@ -746,7 +747,7 @@ export function transcrireMessage(
   tenantId: string,
   conversationId: string,
   messageId: string,
-  traduire?: 'fr' | 'en' | null,
+  traduire?: Langue | null,
 ): Promise<{ texte: string; deja: boolean; langue: string | null; traduction: string | null }> {
   return request(`/tenants/${tenantId}/conversations/${conversationId}/messages/${messageId}/transcrire`, {
     method: 'POST',

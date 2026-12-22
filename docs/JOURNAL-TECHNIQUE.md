@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : les e-mails et la traduction des messages reçus dans les sept langues
+
+Dernier lot du plan `docs/superpowers/plans/2026-12-22-console-six-langues.md`, migration 0368 jouée AVANT le code (trois
+contraintes élargies de deux à sept langues, aucune ligne réécrite).
+
+- **Deux e-mails partaient en français pour tout le monde**, y compris vers une console anglaise : l'invitation d'un collègue
+  et le mot de passe oublié. Ils n'avaient jamais eu d'autre version. Ils suivent maintenant la langue de qui les reçoit.
+- **Une adresse invitée qu'on ne connaît pas naît dans la langue de l'invitant** : le français par défaut y était une
+  supposition, la langue du collègue qui invite en est une meilleure.
+- **Une traduction qui manque envoie l'anglais entier.** Le repli porte sur l'e-mail, pas sur la phrase : un cadre allemand
+  autour d'un corps anglais se lit comme une erreur.
+- **« Dans quelle langue traduire » n'est pas « quelle langue parle la console »** : la première liste sert aussi à la langue
+  d'un contact, et y ranger « portugais du Brésil » aurait traduit pour un Portugais en brésilien. Les deux restent séparées.
+- **Le récapitulatif de la semaine promettait un Pro « sans limite de contacts »** : il en a une. La phrase ne parle plus que
+  des modèles.
+
 ## 2026-12-23 : l'e-mail d'aide à la connexion suit l'échec, dès le premier
 
 Demande de Julien après la lecture d'un parcours bloqué : l'e-mail attendait le deuxième échec, et un seul texte valait pour

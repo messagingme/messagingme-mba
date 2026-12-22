@@ -2,7 +2,7 @@
 description: La ligne de crédit, sans carte chez Meta : prendre l'option, connecter votre numéro sans carte, puis recharger la ligne qui paie vos messages.
 ecran: offre
 source_section: Ligne de crédit (menu « Paramètres » > Offre, onglet Ligne de crédit)
-source_empreinte: 2644c9
+source_empreinte: 6b50b0
 publique: oui
 rubrique: demarrer-console
 rang: 4

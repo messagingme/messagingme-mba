@@ -3,10 +3,8 @@
  * le tsc RACINE (qui type-check tests/ sans --jsx : importer un type depuis i18n.tsx y échoue en TS6142).
  * i18n.tsx le ré-exporte pour que les composants continuent d'importer { Locale } depuis '@/lib/i18n'.
  */
-export const LANGUES = ['fr', 'en', 'es', 'pt', 'de', 'it', 'tr'] as const;
-
-/** Une langue que la console propose (plan 2026-12-22-console-six-langues). `pt` est le portugais du Brésil. */
-export type Langue = (typeof LANGUES)[number];
+import { BALISES, LANGUES, baseDe, estLangue, type Langue } from './partage/langues';
+export { LANGUES, baseDe, estLangue, type Langue };
 
 /**
  * LA LANGUE DE BASE : celle dans laquelle chaque texte est écrit dans le code, `t('fr', 'en')`. 🔴 Les autres langues
@@ -14,7 +12,6 @@ export type Langue = (typeof LANGUES)[number];
  * dictionnaire (`lib/langues/`) vient par-dessus.
  */
 export type Locale = 'fr' | 'en';
-export const baseDe = (l: Langue): Locale => (l === 'fr' ? 'fr' : 'en');
 
 /**
  * LA LANGUE AFFICHÉE, posée par `LocaleProvider` : pour les fonctions ordinaires (`format.ts`, `day.ts`, `meta-errors.ts`)
@@ -25,7 +22,6 @@ let affichee: { langue: Langue; traduire: Traduire | null } = { langue: 'fr', tr
 export type Traduire = (fr: string, en: string) => string;
 export const poserLangueAffichee = (langue: Langue, traduire: Traduire | null): void => { affichee = { langue, traduire }; };
 
-const BALISES: Readonly<Record<Langue, string>> = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', pt: 'pt-BR', de: 'de-DE', it: 'it-IT', tr: 'tr-TR' };
 export const balise = (locale: Locale): string => BALISES[locale === 'fr' ? 'fr' : affichee.langue === 'fr' ? 'en' : affichee.langue];
 export const dire = (locale: Locale, fr: string, en: string): string => (locale === 'fr' ? fr : affichee.traduire?.(fr, en) ?? en);
 export const ici = (fr: string, en: string): string => dire(baseDe(affichee.langue), fr, en);
@@ -34,8 +30,6 @@ export const ici = (fr: string, en: string): string => dire(baseDe(affichee.lang
 export const NOMS_LANGUES: Readonly<Record<Langue, string>> = {
   fr: 'Français', en: 'English', es: 'Español', pt: 'Português', de: 'Deutsch', it: 'Italiano', tr: 'Türkçe',
 };
-
-const estLangue = (l: string | null | undefined): l is Langue => (LANGUES as readonly string[]).includes(l ?? '');
 
 /** Clé de persistance de la langue CHOISIE (un clic, un lien `?lang=`). */
 export const LOCALE_STORAGE_KEY = 'mba_locale';
@@ -81,7 +75,6 @@ export function langueDuPays(pays: string | null | undefined): Langue | null {
 }
 
 export interface SourcesDeLangue {
-  chemin?: string;
   recherche: string;
   memorisee: string | null;
   navigateur: string | null | undefined;
@@ -102,10 +95,7 @@ export function langueInitiale(o: SourcesDeLangue): { langue: Langue; memoriser:
   const sue = choisie ?? langueDuNavigateur(o.navigateur) ?? langueDuPays(o.pays);
   const demanderPays = sue === null && o.pays === null;
   const parLAdresse = langueDeLAdresse(o.recherche);
-  // Le lien de l'e-mail de confirmation dit `en` pour toute langue autre que le français (le serveur n'en connaît que deux
-  // jusqu'au lot 3) : « pas en français », donc une personne inscrite en espagnol y garde l'espagnol.
-  const vague = parLAdresse === 'en' && o.chemin?.startsWith('/signup/confirm') === true && sue !== 'fr';
-  if (parLAdresse && !vague) return { langue: parLAdresse, memoriser: true, demanderPays: false };
+  if (parLAdresse) return { langue: parLAdresse, memoriser: true, demanderPays: false };
   return { langue: sue ?? 'en', memoriser: false, demanderPays };
 }
 
@@ -115,7 +105,6 @@ export function sourcesDeLangue(w: Window): SourcesDeLangue {
     try { return w[stockage].getItem(cle); } catch { return null; }
   };
   return {
-    chemin: w.location?.pathname ?? '',
     recherche: w.location?.search ?? '',
     memorisee: lire('localStorage', LOCALE_STORAGE_KEY),
     // `window.navigator`, jamais le `navigator` global : sous Node, ce dernier dit la langue de la machine.

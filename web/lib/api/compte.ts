@@ -11,6 +11,7 @@
 import { request, ApiError, BASE, type Refus401 } from '../http';
 import { fileToDataUrl } from '../image';
 import { typeDeBlobSur } from '../piece-jointe';
+import type { Langue } from '../partage/langues';
 import type { EspaceParcours, EtapeParcours, JoursParcours } from '../partage/parcours-connexion';
 import type { LoginResult, EtapeSecondFacteur } from './auth';
 import type { ImportReport } from './contacts';
@@ -1269,7 +1270,7 @@ export function reinitialiserSecondFacteur(tenantId: string, userId: string, mot
 
 /** La langue des e-mails de la personne connectée, et ses deux abonnements (`/tenants/:tenantId/moi/emails`). */
 export interface PreferencesEmails {
-  langue: 'fr' | 'en';
+  langue: Langue;
   /** Les e-mails d'information de Messaging Me (bienvenue, conseils, récapitulatif, offres). */
   commerciaux: boolean;
   /** Les e-mails « une conversation attend votre équipe ». */

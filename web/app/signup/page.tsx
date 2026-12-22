@@ -32,7 +32,7 @@ import { champPub, identifiantsPub } from '@/lib/pub';
 export default function SignupPage() {
   const router = useRouter();
   const t = useT();
-  const { locale } = useLocale();
+  const { langue } = useLocale();
   const [etapeFormulaire, setEtapeFormulaire] = useState<'adresse' | 'connue'>('adresse');
   const [workspaceName, setWorkspaceName] = useState('');
   const [name, setName] = useState('');
@@ -96,7 +96,7 @@ export default function SignupPage() {
     setLoading(true);
     try {
       const res = await signup({
-        email: email.trim(), langue: locale, ...(pro ? { offre: 'pro' as const } : {}),
+        email: email.trim(), langue, ...(pro ? { offre: 'pro' as const } : {}),
         ...(demande !== null ? { application: true } : {}), ...identifiantsPub(window.location.search),
         ...(jetonDefi ? { turnstile: jetonDefi } : {}),
       });

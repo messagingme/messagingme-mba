@@ -397,8 +397,9 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
   (connexion, inscription, mot de passe oublié, invitation) ; il est mémorisé par navigateur. **Sans choix, la console
   s'ouvre dans la bonne langue** : celle du navigateur si c'est l'une des sept, sinon celle du pays d'où l'on se connecte
   (le Brésil et le Portugal en portugais, l'Autriche en allemand, la Turquie en turc…), sinon l'anglais. La documentation des développeurs
-  reste en français et en anglais. Les e-mails suivent en français ou en anglais ; les cinq autres langues les
-  reçoivent en anglais, comme le film de bienvenue et la traduction des messages reçus dans l'Inbox. Un texte pas encore traduit s'affiche en anglais.
+  reste en français et en anglais, et le film de bienvenue est en anglais pour les cinq autres langues. **Les e-mails
+  suivent aussi**, dans les sept langues : alertes, conseils, inscription, invitation d'un collègue (dans SA langue si on la
+  connaît, sinon celle de qui l'invite) et mot de passe oublié. Un texte pas encore traduit s'affiche en anglais.
 - ✅ **Tout suit la langue**, **y compris les dates (« Today/Yesterday/12 July 2026 »), les
   nombres (« 1,000 »), les paliers d'envoi (« 1,000 customers / 24 h », « Unlimited ») et les pourcentages**.
   Né en anglais pour les clients internationaux (Dubaï) et le screencast d'App Review Meta.
@@ -2229,7 +2230,7 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 
 - ✅ **LIRE LES MESSAGES REÇUS DANS SA LANGUE** (2026-09-13) : un interrupteur « Traduire les messages
   reçus », dans l'en-tête de la conversation. Allumé, les messages entrants du fil s'affichent dans la
-  langue de votre console (français ou anglais), quelle que soit celle du client.
+  langue de votre console (l'une des sept), quelle que soit celle du client.
   - le réglage vit **dans votre navigateur** : deux collègues peuvent lire le même fil, l'un en
     français, l'autre en anglais, sans se marcher dessus ;
   - **l'original n'est jamais remplacé, il est gardé à côté.** C'est ce qui permet de revenir dessus,
@@ -5249,8 +5250,8 @@ boîte par sous-menu.
 - ✅ **Un seul chemin pour tous les e-mails envoyés aux espaces** (2026-10-14) : ils partent aux administrateurs qui
   se sont déjà connectés (une invitation pas encore acceptée ne reçoit rien), dans la langue de chacun : celle de
   l'écran où il a commencé son inscription, celui où il a continué avec Google ou celui d'où il a demandé le lien par
-  e-mail (depuis le 2026-11-09 ; le français pour un compte plus ancien ou né d'une invitation), puis celle qu'il choisit
-  dans la console. Un e-mail raté chez le prestataire d'envoi est réessayé, et le même e-mail ne part jamais deux fois
+  e-mail (depuis le 2026-11-09 ; le français pour un compte plus ancien), ou celle de la personne qui l'a invité (depuis
+  le 2026-12-22), puis celle qu'il choisit dans la console. Un e-mail raté chez le prestataire d'envoi est réessayé, et le même e-mail ne part jamais deux fois
   pour la même occasion.
 - ✅ **Les alertes de service** :
   - le crédit IA presque épuisé (sous 0,50 €, une fois par recharge), puis épuisé (une fois par jour au plus) ;
@@ -5308,7 +5309,7 @@ boîte par sous-menu.
   ils peuvent payer leurs messages chez Messaging Me, sans carte chez Meta, 30 € HT par numéro et par mois, ce qu'il
   advient d'un numéro avec ou sans l'application WhatsApp Business, et le bouton vers « Connecter WhatsApp » ; tant que
   l'option n'est pas en vente, elle se demande au Support. Jamais à un espace qui a déjà son option ou une ligne.
-- ✅ **Mon compte, « E-mails de Messaging Me »** : la langue des e-mails, et deux familles qu'on peut couper ou
+- ✅ **Mon compte, « E-mails de Messaging Me »** : la langue des e-mails (l'une des sept), et deux familles qu'on peut couper ou
   rétablir (les conversations qui attendent l'équipe, les e-mails d'information). Chacun de ces e-mails porte aussi un
   lien pour ne plus les recevoir. Les alertes de service (crédit, numéro, limites) partent toujours.
 
@@ -6354,7 +6355,7 @@ posée après sa connexion par la fenêtre du partenaire (l'option prise, ou en 
   montant), les achats, les régularisations.
 - ✅ **La reprise toute seule** : une campagne arrêtée faute de crédit repart dès l'avis de paiement de Stripe, une fois
   le solde au-dessus d'un euro ; un balayage horaire rattrape un avis manqué.
-- ✅ **Deux e-mails aux admins**, en français ou en anglais : le solde passé sous 10 € (une fois par crédit reçu), et un
+- ✅ **Deux e-mails aux admins**, dans la langue de chacun : le solde passé sous 10 € (une fois par crédit reçu), et un
   message refusé faute de crédit (une fois par jour au plus, dans le fuseau de l'espace).
 - ✅ **Depuis Claude** : `get_credit` montre aussi la ligne de crédit (son solde, ou « illimitée » et la consommation du mois en
   Entreprise, prix vers la France, derniers mouvements), et `buy_credit` rend le lien de paiement d'une de ses quatre
@@ -8060,7 +8061,7 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   d'avant) : `list_conversations` lit les dossiers de l'Inbox (urgentes, signalées, traitées, archivées : sans ce
   dernier, les archivées restent hors de la liste, comme dans l'Inbox), les conversations d'un membre ou celles de
   personne, et cherche comme la loupe dans le nom, le numéro et le dernier message ; chaque conversation donne son
-  membre par son nom et par l'identifiant que ce filtre prend. `get_messages` traduit en français ou en anglais les
+  membre par son nom et par l'identifiant que ce filtre prend. `get_messages` traduit dans l'une des sept langues de la console les
   messages reçus de la page qu'il lit, comme le fil de la console, sur le crédit IA de l'espace (un message n'est payé
   qu'une fois par langue) : une dépense, donc au nom d'une personne connectée (jamais une clé d'API) et dans une offre
   qui comprend l'Inbox, la lecture du fil restant ouverte comme avant ; quand la traduction ne se fait pas, la lecture

@@ -3732,7 +3732,7 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   ⚠️ Les lecteurs de `body` héritent donc de ce sens : l'aperçu de l'Inbox, l'historique donné à
   l'agent, l'analyse de conversation et l'export lisent ce que le client a vu. C'est cohérent, et c'est
   ce qui fait foi le jour d'un litige.
-  ⚠️ `traduction_langue` est bornée aux deux langues de la console (`fr`, `en`) par un CHECK : une
+  ⚠️ `traduction_langue` est bornée aux langues de la console (`LANGUES`, `web/lib/partage/langues.ts`) par un CHECK : une
   valeur hors de cet ensemble ne serait jamais reconnue comme « déjà traduit », et la même traduction
   serait repayée à chaque ouverture du fil.
 - 🔴 **UNE REQUÊTE DE FIL PEUT DURER PLUS LONGTEMPS QUE LA PÉRIODE DE RAFRAÎCHISSEMENT, et l'écran en
@@ -5133,12 +5133,18 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   bail de dix minutes dans `prochain_essai_le`), envoie par l'expéditeur unique (`creerEnvoyeurProduit`, borné à 30 s),
   garde l'identifiant Resend et vide les valeurs. Un 429, un 5xx ou une panne réseau laissent `a_envoyer` avec l'heure
   du prochain essai (5 min, 15 min, 1 h, 3 h) ; un autre 4xx ou le cinquième échec passent `echec`.
+- **Les langues** (`src/emails-produit/traductions.ts`, celles de `LANGUES`, `langues/<langue>.ts`) : le français et l'anglais vivent au
+  catalogue et sont les seuls que `/ops` réécrit ; les autres viennent de leur fichier. 🔴 Un e-mail sans
+  traduction part en anglais EN ENTIER (cadre, dates, désinscription), jamais à moitié traduit. L'invitation et le mot de
+  passe oublié (`src/auth/emails-compte.ts`) suivent la langue de la personne qui les REÇOIT ; une adresse inconnue
+  qu'on invite naît avec la langue de qui l'invite. 🔴 Ajouter une langue : la migration des trois contraintes
+  (`identities`, `inscriptions_attente`, `conversation_messages.traduction_langue`) AVANT le code.
 - **La langue** (`identities.langue`, `fr` par défaut) s'apprend à la NAISSANCE de l'identité, depuis l'écran où
-  l'inscription commence : la console l'envoie à `/auth/google` et `/oauth/consentement/google` (`langue()` de
+  l'inscription commence : la console l'envoie à `/auth/google` et `/oauth/consentement/google` (`langueDeLEcran()` de
   `web/lib/http.ts`, lue au clic), et `/signup` la joint à la demande du lien (la langue de la page,
   `inscriptions_attente.langue`, reprise au clic ; la page de confirmation n'en envoie pas). `ensureIdentity` ne l'écrit
   qu'à l'insertion : une identité existante garde la sienne, et seul le choix de la personne la change ensuite (menu du
-  compte, `/compte`, par `poserLangue`). Une identité née d'une invitation naît en `fr`. Le clic d'un lien d'inscription
+  compte, `/compte`, par `poserLangue`). Une identité née d'une invitation naît dans la langue de l'invitant. Le clic d'un lien d'inscription
   qui reprend une identité sans mot de passe ni compte ouvert (née d'une invitation, ou dont tous les comptes ont été
   supprimés) lui donne la langue de sa demande ; la même identité qui revient par Google garde la sienne.
 - **La reprise** (`emails-produit-reprise`, toutes les cinq minutes) remet en file les lignes `a_envoyer` créées
@@ -6035,7 +6041,7 @@ son mot de passe, un espace de plus tout de suite ; sans mot de passe, 409 `adre
   lot identité C) ; toute autre : tout est annulé, la demande reste, 409 `adresse_connue`. Le jeton
   est relu avant le scrypt du mot de passe choisi. Refus en 400 et 409, jamais 401 (la console viderait une autre
   session). La rétention générale du worker efface les demandes échues.
-- **L'e-mail** (`src/auth/email-inscription.ts`) : au vouvoiement, français ou anglais, AUCUN texte saisi (un nom
+- **L'e-mail** (`src/auth/email-inscription.ts`) : au vouvoiement, dans la langue de la demande (l'une des sept), AUCUN texte saisi (un nom
   d'espace d'anonyme y deviendrait un message signé Messaging Me), sans « Business Agent » dans l'en-tête, étiqueté
   `categorie=inscription` chez Resend. Envoi ATTENDU : sans `sendEmail` ou `APP_URL`, 503 sans demande ; un envoi raté
   efface sa demande. Le webhook de Resend compte leurs rebonds et plaintes à part (`inscription.retours`, par jour) et

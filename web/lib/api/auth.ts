@@ -9,7 +9,8 @@
  */
 
 import type { ChampPub } from '../pub';
-import { request, ApiError, langue } from '../http';
+import { request, ApiError, langueDeLEcran } from '../http';
+import type { Langue } from '../locale';
 import { estCorpsCodeRefuse } from '../second-facteur';
 
 export interface LoginResult {
@@ -75,7 +76,7 @@ export function estLienEnvoye(r: unknown): r is LienEnvoye {
  */
 export function signup(input: {
   workspaceName?: string; email: string; password?: string; name?: string; pub?: ChampPub;
-  langue?: 'fr' | 'en'; offre?: 'pro'; application?: boolean; fbc?: string; fbp?: string; turnstile?: string;
+  langue?: Langue; offre?: 'pro'; application?: boolean; fbc?: string; fbp?: string; turnstile?: string;
 }): Promise<EtapeSecondFacteur | SuiteConnexion | LienEnvoye> {
   return request<EtapeSecondFacteur | SuiteConnexion | LienEnvoye>('/auth/signup', { method: 'POST', body: JSON.stringify(input) });
 }
@@ -89,7 +90,7 @@ export function codeDuRefus(err: unknown): string | null {
   return typeof code === 'string' ? code : null;
 }
 /** Ce que la confirmation rend avec la session : d'où venait la demande, pour l'arrivée après le clic. */
-export interface SuiteInscription { offre: 'pro' | null; application: boolean; langue: 'fr' | 'en' }
+export interface SuiteInscription { offre: 'pro' | null; application: boolean; langue: Langue }
 /**
  * Le clic sur le lien d'inscription : le nom de l'espace, le nom, le mot de passe et l'accord se choisissent ici.
  * En mode `etape` : aucune session n'existe encore pour CE compte, et un refus (400 lien mort, 409 adresse connue)
@@ -250,9 +251,9 @@ export interface GoogleResult extends LoginResult {
 /**
  * Se connecter avec Google : envoie le jeton ID au serveur, renvoie une session (login OU nouvel espace), ou un
  * CHOIX quand l'adresse ouvre plusieurs espaces, exactement comme `login`. `pub` : l'accord publicitaire coché (pixel,
- * lot 3), absent sans la case. `langue` : celle de l'écran, lue au clic (`langue()`, la règle de l'écran) ; le serveur
+ * lot 3), absent sans la case. `langue` : celle de l'écran, lue au clic (`langueDeLEcran()`) ; le serveur
  * en nomme l'espace et y écrit les e-mails d'une adresse qui naît (aide à la connexion, lot 2b).
  */
 export function loginWithGoogle(idToken: string, pub?: ChampPub): Promise<GoogleResult | LoginChoice> {
-  return request<GoogleResult | LoginChoice>('/auth/google', { method: 'POST', body: JSON.stringify({ idToken, langue: langue(), ...(pub ? { pub } : {}) }) });
+  return request<GoogleResult | LoginChoice>('/auth/google', { method: 'POST', body: JSON.stringify({ idToken, langue: langueDeLEcran(), ...(pub ? { pub } : {}) }) });
 }

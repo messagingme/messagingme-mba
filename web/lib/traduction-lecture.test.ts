@@ -10,6 +10,7 @@ describe('cibleDeLecture', () => {
   it('la cible est la langue de la CONSOLE, jamais une question de plus', () => {
     expect(cibleDeLecture(true, 'fr')).toBe('fr');
     expect(cibleDeLecture(true, 'en')).toBe('en');
+    expect(cibleDeLecture(true, 'de')).toBe('de');
   });
 
   it('🔴 éteint, on ne demande RIEN : sans `traduire`, la réponse du fil est celle d’avant ce lot', () => {

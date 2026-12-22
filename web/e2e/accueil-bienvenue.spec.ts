@@ -75,8 +75,8 @@ test.describe(`L’accueil d’un nouveau membre (${AG})`, () => {
     await expect(page.getByTestId('choix-langue-de')).toHaveAttribute('aria-pressed', 'true');
     await expect(choix).not.toContainText(/Choisissez votre langue|Choose your language/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-    // Les e-mails du produit suivent : en anglais, faute de version allemande. La fenêtre reste ouverte, rien n'est marqué.
-    await expect.poll(() => emails).toEqual([{ langue: 'en' }]);
+    // Les e-mails du produit suivent. La fenêtre reste ouverte, rien n'est marqué.
+    await expect.poll(() => emails).toEqual([{ langue: 'de' }]);
     await expect(page.getByTestId('accueil-checklist')).toBeVisible();
     expect(marques).toEqual([]);
 

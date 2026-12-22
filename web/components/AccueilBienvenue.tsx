@@ -7,7 +7,6 @@ import { Icone } from '@/components/Icone';
 import { classesBouton } from '@/components/Bouton';
 import { useLocale, useT } from '@/lib/i18n';
 import { ecrirePreferencesEmails, getDemarrage, marquerAccueil, type EtatDemarrage } from '@/lib/api';
-import { baseDe } from '@/lib/locale';
 import { ChoixLangue } from '@/components/ChoixLangue';
 import { VISITE_EVENT } from '@/lib/accueil-console';
 import { progression } from '@/lib/bien-demarrer';
@@ -64,9 +63,9 @@ export function AccueilBienvenue({ tenantId, admin, fonctionOuverte, onFermer }:
 
   return (
     <Modale titre={t('Bienvenue dans votre console', 'Welcome to your console')} testId="accueil-bienvenue" sansEntete onClose={onFermer}>
-      {/* La première question (Julien, 2026-12-22). Les e-mails du produit la suivent, en français ou en anglais ; un
+      {/* La première question (Julien, 2026-12-22). Les e-mails du produit la suivent ; un
           enregistrement refusé n'empêche rien, la langue des e-mails se règle aussi dans « Mon compte ». */}
-      <ChoixLangue onChoisir={(l) => { void ecrirePreferencesEmails(tenantId, { langue: baseDe(l) }).catch(() => {}); }} />
+      <ChoixLangue onChoisir={(l) => { void ecrirePreferencesEmails(tenantId, { langue: l }).catch(() => {}); }} />
       {enLecture ? (
         // Le film à la place du bandeau, le temps de le regarder : la fenêtre ne s'agrandit pas.
         <video data-testid="accueil-film" src={film.src} poster={film.affiche} controls autoPlay playsInline preload="none"

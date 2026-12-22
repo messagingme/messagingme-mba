@@ -26,7 +26,6 @@ import { EssaiTermine } from './EssaiTermine';
 import { Icone } from './Icone';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
 import { useT } from '@/lib/i18n';
-import { baseDe } from '@/lib/locale';
 import { repeterAvecGigue } from '@/lib/poll';
 import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navQuantiBoutique, navSansHubspot, navSansKlaviyo, navSansShopify, navSansWoocommerce, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
 import { lireShopify } from '@/lib/api-shopify';
@@ -711,7 +710,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
           {/* La langue de l'interface, mémorisée par navigateur (à gauche du logo : demande de Julien, 2026-12-22). Le
               serveur la retient aussi pour les e-mails du produit : sur ce geste seulement, sans attendre ni rien dire
               s'il échoue. Pas en observation : cette session n'a pas d'identité à elle. */}
-          <LocaleToggle cote="gauche" onChoisir={(l) => { if (!session.observation) void ecrirePreferencesEmails(session.tenantId, { langue: baseDe(l) }).catch(() => {}); }} />
+          <LocaleToggle cote="gauche" onChoisir={(l) => { if (!session.observation) void ecrirePreferencesEmails(session.tenantId, { langue: l }).catch(() => {}); }} />
           <Link href={session.role === 'admin' ? '/accueil' : '/inbox'} className="flex min-w-0 shrink items-center gap-2" title={t('Accueil', 'Home')}>
             <Logo className="h-5 w-auto shrink-0 sm:hidden" />
             <LogoComplet className="hidden h-5 w-auto shrink-0 sm:block" />

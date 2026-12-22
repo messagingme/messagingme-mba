@@ -1,6 +1,6 @@
 'use client';
 
-import type { Locale } from './locale';
+import type { Langue } from './locale';
 
 /**
  * LIRE LES MESSAGES REÇUS DANS SA LANGUE : le réglage, et ce que chaque bulle doit montrer.
@@ -30,8 +30,8 @@ export const TRADUCTION_STORAGE_KEY = 'mba_traduire_recus';
  * d'avant ce lot (aucun `affiche`, aucun `traductionIndisponible`, aucun appel de modèle payé). C'est
  * ce qui rend l'extinction du réglage réellement gratuite.
  */
-export function cibleDeLecture(actif: boolean, locale: Locale): Locale | undefined {
-  return actif ? locale : undefined;
+export function cibleDeLecture(actif: boolean, langue: Langue): Langue | undefined {
+  return actif ? langue : undefined;
 }
 
 /**

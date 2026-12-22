@@ -90,7 +90,7 @@ describe('ce qu’une page portugaise ouvre', () => {
     }
   });
 
-  it('elle ouvre la console en portugais (la console en six langues, 2026-12-22)', () => {
+  it('elle ouvre la console en portugais (la console en sept langues, 2026-12-22)', () => {
     for (const page of portugaises()) {
       for (const [, l] of lire(page).matchAll(/href="(https:\/\/console\.messagingme\.app[^"]*)"/g)) {
         expect(new URL(l!.replace(/&amp;/g, '&')).searchParams.get('lang'), `${page} -> ${l}`).toBe('pt');

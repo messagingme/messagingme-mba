@@ -466,14 +466,17 @@ de paiement.
 
 ## La console en sept langues : ce qui reste (2026-12-22)
 
-Plan `docs/superpowers/plans/2026-12-22-console-six-langues.md`, lots 1 et 2 livrés, turc compris.
-- **Le lot 3 : les e-mails dans les sept langues**, et « Traduire les messages reçus » vers l'espagnol, le portugais,
-  l'allemand, l'italien et le turc. Le serveur n'accepte que `fr` et `en` : les contraintes d'`identities.langue`,
-  `inscriptions_attente.langue` et `emails_produit_textes.langue`, `LangueConsole` (`src/traduction/traduire.ts`), les
-  textes de `src/emails-produit/catalogue.ts` et l'e-mail d'inscription.
+Plan `docs/superpowers/plans/2026-12-22-console-six-langues.md`, les trois lots livrés.
+- **`/ops` ne réécrit que le français et l'anglais des e-mails** (`emails_produit_textes.langue`) : un texte réécrit là ne
+  change pas les autres langues, qui gardent leur traduction d'origine.
 - **Le bot d'aide et le récapitulatif de la veille** répondent en anglais dans les langues neuves (`src/aide/repondre.ts`,
   `src/aide/recap-rendu.ts` : `'fr' | 'en'`). Le bot peut répondre dans la langue de la question ; ses fiches restent en anglais.
 - **Les refus écrits par l'API en français** s'affichent tels quels dans les autres langues.
+- **Relecture du lot e-mails (2026-12-22, aucun rouge)** : une seule traduction est rangée par message reçu, donc deux collègues
+  de langues différentes la repaient à chaque ouverture alternée (`src/traduction/fil.ts`) ; une console en portugais du Brésil
+  demande « pt » au modèle, qui peut répondre en portugais européen (`nomCible`) ; dans un e-mail, la taille d'un pack de
+  contacts s'écrit à la française (« 1 000 ») ; les menus de l'application WhatsApp Business y sont cités en anglais
+  (« Settings », « Account ») dans les langues neuves.
 - **Les attestations** Shopify, WooCommerce et Klaviyo restent en français ou en anglais : le texte coché est enregistré,
   et le serveur ne connaît que ces deux-là.
 - **À l'ouverture dans une langue neuve** (relecture du 2026-12-22) : l'écran s'affiche en français le temps que le
