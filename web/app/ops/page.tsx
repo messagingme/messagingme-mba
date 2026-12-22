@@ -37,6 +37,7 @@ import { OpsEmailsCard } from '@/components/OpsEmailsCard';
 import { OpsVillesCard } from '@/components/OpsVillesCard';
 import { lienGmail } from '@/lib/ops-email';
 import { filtrerEspaces } from '@/lib/ops-filtre';
+import { garderSaisie } from '@/lib/saisie-proposition';
 import { MbaTabs } from '@/components/MbaTabs';
 import { OpsSante } from '@/components/OpsSante';
 import { OpsCapacite } from '@/components/OpsCapacite';
@@ -81,7 +82,7 @@ export default function OpsPage() {
   const [onglet, setOnglet] = useState<Onglet>('sante');
   /** La révision lue par l'onglet Santé, qui ne charge pas la vue d'ensemble. */
   const [revisionSante, setRevisionSante] = useState<string | null>(null);
-  /** Une page devis tapée et pas enregistrée : changer d'onglet la perdrait. */
+  /** Une page devis tapée et pas enregistrée : changer d'onglet ou quitter la perdrait. */
   const [saisieDevis, setSaisieDevis] = useState(false);
 
   useEffect(() => {
@@ -92,13 +93,21 @@ export default function OpsPage() {
     setPret(true);
   }, []);
 
-  async function choisirOnglet(cle: string): Promise<void> {
-    const suivant = ongletDe(cle);
-    if (saisieDevis && suivant !== onglet && !(await confirmer({
+  /** `false` : on reste sur la saisie en cours. */
+  async function laisserLaSaisie(): Promise<boolean> {
+    if (!saisieDevis) return true;
+    const oui = await confirmer({
       titre: t('Quitter sans enregistrer ?', 'Leave without saving?'),
       message: t('Ce que vous venez de taper dans la page devis sera perdu.', 'What you just typed in the quote page will be lost.'),
       confirmer: t('Quitter', 'Leave'),
-    }))) return;
+    });
+    if (oui) garderSaisie(null);
+    return oui;
+  }
+
+  async function choisirOnglet(cle: string): Promise<void> {
+    const suivant = ongletDe(cle);
+    if (suivant !== onglet && !(await laisserLaSaisie())) return;
     setOnglet(suivant);
     window.history.replaceState(null, '', suivant === 'sante' ? '/ops' : `/ops?tab=${suivant}`);
   }
@@ -165,7 +174,8 @@ export default function OpsPage() {
     }
   }
 
-  function quitter() {
+  async function quitter(): Promise<void> {
+    if (!(await laisserLaSaisie())) return;
     clearSessionOps();
     setSession(null);
     setData(null);
@@ -207,7 +217,7 @@ export default function OpsPage() {
               {t('Vue cross-tenant, au nom de', 'Cross-tenant view, as')} <span className="font-medium text-ink-900" data-testid="ops-exploitant">{session.email}</span>
             </p>
           </div>
-          <Bouton variante="secondaire" onClick={quitter}>{t('Quitter', 'Exit')}</Bouton>
+          <Bouton variante="secondaire" onClick={() => { void quitter(); }}>{t('Quitter', 'Exit')}</Bouton>
         </div>
 
         {error && <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}

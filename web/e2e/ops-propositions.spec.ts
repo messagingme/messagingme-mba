@@ -178,6 +178,66 @@ test('🔴 quitter sans enregistrer se demande, par le retour comme par un autre
   await expect(page.getByTestId('propositions')).toHaveCount(0);
 });
 
+test('🔴 une session qui finit pendant la saisie ne l’efface pas : elle est reprise à la réouverture, et peut s’abandonner', async ({ page }) => {
+  const { envois } = await ouvrir(page, [page0()]);
+  await page.getByTestId('propositions-ouvrir').click();
+  await page.getByTestId('proposition-licence').fill('400');
+  await page.getByTestId('proposition-carte-titre').fill('Un titre retapé');
+  await page.route('**/api/backend/ops/propositions/**', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"non"}' }));
+  await page.getByTestId('proposition-enregistrer').click();
+  await expect(page.getByTestId('proposition-formulaire')).toHaveCount(0);
+
+  // Reconnecté dans le même onglet.
+  await page.unroute('**/api/backend/ops/propositions/**');
+  await page.goto('/ops?tab=devis');
+  await page.getByTestId('propositions-ouvrir').click();
+  await expect(page.getByTestId('proposition-saisie-reprise')).toContainText('n’avait pas été enregistrée');
+  await expect(page.getByTestId('proposition-licence')).toHaveValue('400');
+  await expect(page.getByTestId('proposition-carte-titre')).toHaveValue('Un titre retapé');
+  await page.getByTestId('proposition-saisie-abandonner').click();
+  await expect(page.getByTestId('proposition-licence')).toHaveValue('300');
+  await expect(page.getByTestId('proposition-saisie-reprise')).toHaveCount(0);
+
+  // Reprise puis enregistrée, elle ne se repropose plus, et ce qui se tape ensuite n'est pas « la dernière saisie ».
+  await page.getByTestId('proposition-licence').fill('450');
+  await page.goto('/ops?tab=devis');
+  await page.getByTestId('propositions-ouvrir').click();
+  await expect(page.getByTestId('proposition-saisie-reprise')).toBeVisible();
+  await page.getByTestId('proposition-enregistrer').click();
+  await expect(page.getByTestId('proposition-enregistrer')).toHaveText('Enregistrée');
+  expect((envoye(envois, 'PUT page').at(-1)!.corps as unknown as PageProposition).reglages.licence.prixMensuelMicroEur).toBe(450_000_000);
+  await page.getByTestId('proposition-licence').fill('460');
+  await expect(page.getByTestId('proposition-saisie-reprise')).toHaveCount(0);
+  await page.getByTestId('proposition-licence').fill('450');
+  await page.getByTestId('proposition-enregistrer').click();
+  await expect(page.getByTestId('proposition-enregistrer')).toHaveText('Enregistrée');
+  await page.getByTestId('proposition-retour').click();
+  await page.getByTestId('propositions-ouvrir').click();
+  await expect(page.getByTestId('proposition-licence')).toHaveValue('450');
+  await expect(page.getByTestId('proposition-saisie-reprise')).toHaveCount(0);
+});
+
+test('🔴 « Précédent » et le rechargement ne perdent pas la saisie, et « Quitter » la demande', async ({ page }) => {
+  await ouvrir(page, [page0()]);
+  // Entré sans changer de document, comme par le menu du compte : le navigateur ne demande alors rien.
+  await page.evaluate(() => { window.history.pushState(null, '', '/ops?tab=devis'); });
+  await page.getByTestId('propositions-ouvrir').click();
+  await page.getByTestId('proposition-licence').fill('400');
+  await page.goto('/ops?tab=devis');
+  await page.getByTestId('propositions-ouvrir').click();
+  await expect(page.getByTestId('proposition-licence')).toHaveValue('400');
+
+  await page.getByRole('button', { name: 'Quitter' }).click();
+  await repondre(page, false, 'sera perdu');
+  await expect(page.getByTestId('proposition-licence')).toHaveValue('400');
+  await page.getByRole('button', { name: 'Quitter' }).click();
+  await repondre(page, true, 'sera perdu');
+  await expect(page.getByTestId('proposition-formulaire')).toHaveCount(0);
+  await page.goto('/ops?tab=devis');
+  await page.getByTestId('propositions-ouvrir').click();
+  await expect(page.getByTestId('proposition-licence')).toHaveValue('300');
+});
+
 test('les cas d’usage, les cartes, les options et la formation se règlent, et partent comme on les a tapés', async ({ page }) => {
   const { envois } = await ouvrir(page, [page0()]);
   await page.getByTestId('propositions-ouvrir').click();

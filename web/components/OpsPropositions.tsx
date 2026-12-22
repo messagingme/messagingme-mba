@@ -25,7 +25,9 @@ export function OpsPropositions({ jeton, onPerdue, onSaisie }: { jeton: string; 
   const t = useT();
   const [pages, setPages] = useState<EtatProposition[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
-  const [ouverte, setOuverte] = useState<PageProposition | null>(null);
+  /** `fois` : une page rechargée est un autre formulaire, ses champs gardent le texte tapé et ne se relisent qu'au montage. */
+  const [ouverte, setOuverte] = useState<{ page: PageProposition; fois: number } | null>(null);
+  const montrer = (page: PageProposition) => setOuverte((o) => ({ page, fois: (o?.fois ?? 0) + 1 }));
   const [creation, setCreation] = useState(false);
   const [acces, setAcces] = useState<EtatProposition | null>(null);
   const { enCours, refus, faire } = useGeste(onPerdue);
@@ -47,14 +49,13 @@ export function OpsPropositions({ jeton, onPerdue, onSaisie }: { jeton: string; 
 
   const ouvrir = async (id: string) => {
     const r = await faire(() => lireProposition(jeton, id));
-    if (r) setOuverte(r.page);
+    if (r) montrer(r.page);
   };
 
   if (ouverte) {
     return (
       <EditeurPage
-        // Une page rechargée est un autre formulaire : ses champs gardent le texte tapé, ils ne se relisent qu'au montage.
-        key={`${ouverte.id}:${ouverte.version}`} jeton={jeton} initiale={ouverte} onPerdue={onPerdue} onRecharger={setOuverte} onSaisie={onSaisie}
+        key={ouverte.fois} jeton={jeton} initiale={ouverte.page} onPerdue={onPerdue} onRecharger={montrer} onSaisie={onSaisie}
         onFermer={() => { setOuverte(null); relire(); }}
       />
     );
@@ -97,7 +98,7 @@ export function OpsPropositions({ jeton, onPerdue, onSaisie }: { jeton: string; 
       {creation && (
         <NouvellePage
           jeton={jeton} pages={pages} onPerdue={onPerdue} onFermer={() => setCreation(false)}
-          onCreee={(p) => { setCreation(false); setOuverte(p); }}
+          onCreee={(p) => { setCreation(false); montrer(p); }}
         />
       )}
       {acces && <FenetreAcces jeton={jeton} page={acces} onPerdue={onPerdue} onFermer={() => setAcces(null)} />}

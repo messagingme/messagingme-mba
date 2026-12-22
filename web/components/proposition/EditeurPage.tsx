@@ -13,7 +13,7 @@ import {
   BORNES, adresseValide, calculer, ecrireEuros, ecrireMois, manquesAvantMiseEnLigne, moisPlus, sirenValide,
   type OptionMiseEnPlace, type ReglagesPage,
 } from '@/lib/partage/proposition';
-import { aEnvoyer, idNeuf, illisible } from '@/lib/saisie-proposition';
+import { aEnvoyer, garderSaisie, idNeuf, illisible, saisieGardee } from '@/lib/saisie-proposition';
 import { cardCls } from '@/lib/ui';
 import { EditeurCartes } from './EditeurCartes';
 import { EditeurCas } from './EditeurCas';
@@ -40,7 +40,7 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
   initiale: PageProposition;
   onPerdue: () => void;
   onFermer: () => void;
-  /** La page telle qu'elle est en base, quand un collègue l'a changée entre-temps. */
+  /** La page telle qu'elle est en base, dans un formulaire neuf. */
   onRecharger: (p: PageProposition) => void;
   /** Une saisie n'est pas enregistrée : `/ops` demande avant de changer d'onglet. */
   onSaisie: (enCours: boolean) => void;
@@ -48,10 +48,12 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
   const t = useT();
   const confirmer = useConfirmation();
   const { enCours, refus, faire } = useGeste(onPerdue);
-  const [page, setPage] = useState(initiale);
-  const [identite, setIdentite] = useState(() => identiteDe(initiale));
-  const [reglages, setReglages] = useState(initiale.reglages);
-  const [modifiee, setModifiee] = useState(false);
+  /** Quittée sans enregistrer, par une session expirée ou un « Précédent » : on la retrouve. */
+  const [reprise, setReprise] = useState(() => saisieGardee(initiale.id, initiale.reglages.format));
+  const [page, setPage] = useState(() => (reprise ? { ...initiale, version: reprise.version } : initiale));
+  const [identite, setIdentite] = useState(() => reprise?.identite ?? identiteDe(initiale));
+  const [reglages, setReglages] = useState(() => reprise?.reglages ?? initiale.reglages);
+  const [modifiee, setModifiee] = useState(reprise !== null);
   const [acces, setAcces] = useState<{ connu: string | null } | null>(null);
 
   useEffect(() => {
@@ -61,6 +63,10 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
     window.addEventListener('beforeunload', retenir);
     return () => { window.removeEventListener('beforeunload', retenir); onSaisie(false); };
   }, [modifiee, onSaisie]);
+
+  useEffect(() => {
+    if (modifiee) garderSaisie({ id: page.id, version: page.version, identite, reglages });
+  }, [modifiee, page.id, page.version, identite, reglages]);
 
   const changer = (patch: Partial<ReglagesPage>) => { setReglages((r) => ({ ...r, ...patch })); setModifiee(true); };
   const calendrier = (patch: Partial<ReglagesPage['calendrier']>) => changer({ calendrier: { ...reglages.calendrier, ...patch } });
@@ -87,6 +93,8 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
       site: identite.site.trim() === '' ? null : identite.site, reglages: propres,
     }));
     if (!r) return null;
+    garderSaisie(null);
+    setReprise(null);
     setPage(r.page);
     setIdentite(identiteDe(r.page));
     setModifiee(false);
@@ -118,7 +126,9 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
 
   const recharger = async () => {
     const r = await faire(() => lireProposition(jeton, page.id));
-    if (r) onRecharger(r.page);
+    if (!r) return;
+    garderSaisie(null);
+    onRecharger(r.page);
   };
 
   const fermer = async () => {
@@ -127,6 +137,7 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
       message: t('Ce que vous venez de taper sera perdu.', 'What you just typed will be lost.'),
       confirmer: t('Quitter', 'Leave'),
     }))) return;
+    garderSaisie(null);
     onFermer();
   };
 
@@ -143,6 +154,16 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
         <h2 className="min-w-0 break-words text-lg font-semibold text-ink-900">{page.entreprise}</h2>
         <Statut statut={page.statut} />
       </div>
+      {reprise && (
+        <div className="space-y-2" data-testid="proposition-saisie-reprise">
+          <MbaNotice kind="warning">
+            {t('Votre dernière saisie n’avait pas été enregistrée : la voici.', 'Your last changes had not been saved: here they are.')}
+          </MbaNotice>
+          <Bouton type="button" variante="secondaire" taille="petite" data-testid="proposition-saisie-abandonner" disabled={enCours} onClick={() => { void recharger(); }}>
+            {t('Repartir de la page enregistrée', 'Go back to the saved page')}
+          </Bouton>
+        </div>
+      )}
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         {/* Pendant un envoi, plus rien ne se tape : ce qui partirait et ce qui s'affiche ne se séparent jamais. */}

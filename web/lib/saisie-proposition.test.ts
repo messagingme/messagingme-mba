@@ -18,7 +18,9 @@ const reglages = (sur: Partial<ReglagesPage> = {}): ReglagesPage => ({
 
 describe('un nombre tapé dans « Pages devis »', () => {
   it.each([
-    ['750,50', 750.5], ['750.5', 750.5], ['1,', 1], [',5', 0.5], ['20 000', 20_000], ['20\u202f000', 20_000], ['0', 0],
+    ['750,50', 750.5], ['750.5', 750.5], ['1,', 1], [',5', 0.5], ['20 000', 20_000], ['20\u202f000', 20_000], ['0', 0], [' 12 500,5 ', 12_500.5],
+    // « 1 000 », écrit par le champ lui-même, corrigé sur place en « 10 000 » : son espace est restée après le 1.
+    ['1\u202f0000', 10_000],
   ])('« %s » se lit %s', (tape, lu) => { expect(lireNombre(tape, BORNES.prix)).toBe(lu); });
 
   it('🔴 un champ vide n’est pas zéro : un prix oublié partirait gratuit', () => {
@@ -26,7 +28,7 @@ describe('un nombre tapé dans « Pages devis »', () => {
     expect(lireNombre('   ', BORNES.prix)).toBeNull();
   });
 
-  it.each(['1.100', '1,100', 'abc', '-1', '12 €', '1,2,3', '.', '100001', '1e3'])(
+  it.each(['1.100', '1,100', 'abc', '-1', '12 €', '1,2,3', '.', '100001', '1e3', '12 50', '1 1000', '1 23', '100\t20', '10\t200'])(
     '🔴 « %s » en euros ne se lit pas : jamais un autre montant à la place', (tape) => {
       expect(lireNombre(tape, BORNES.prix)).toBeNaN();
     });
