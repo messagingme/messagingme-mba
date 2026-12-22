@@ -3893,6 +3893,12 @@ Relevés en écrivant les fiches depuis le code, aucun prouvé : à mesurer avan
   dit « aucun entraînement », pas « sans conservation », tant qu'il ne l'est pas.
 - **Les modèles hébergés en Europe « sur demande »** (Scaleway Generative APIs ou Mistral) : la route se construit au
   premier client Entreprise qui la demande (décision de Julien).
+- **« Pour chaque numéro connecté, le contenu gardé en Allemagne »** (relevé le 2026-12-22) : la demande ne part qu'avant
+  `/register`, donc jamais pour un numéro en coexistence ni chez 360dialog. Ajouter l'exception aux pages du Centre et du
+  RGPD (français, anglais, portugais) et au DPA v4.0, français et anglais (article 8.2 et annexe A).
+- **« 90 jours par défaut, réglable par l'espace »** (relevé le 2026-12-22) : la durée suit la formule
+  (`conservationJours`, `src/offres/offres.ts`), 30 jours en Free et Solo, 60 en Pro, 90 au-delà, et seul `/ops` la règle,
+  pour un espace Entreprise. À corriger dans la page RGPD des trois langues et dans l'annexe A du DPA v4.0.
 
 ## 🟡 Le bloc « Envoyer au MBA » sans relais d'un message répondu : ce que la relecture laisse (plan `docs/superpowers/plans/2026-11-12-bloc-mba-sans-relais.md`)
 
