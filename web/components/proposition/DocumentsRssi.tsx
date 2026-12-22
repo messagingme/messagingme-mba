@@ -30,6 +30,8 @@ export function DocumentsRssi({ jeton, onPerdue }: { jeton: string; onPerdue: ()
   const [theme, setTheme] = useState('');
   const [envoi, setEnvoi] = useState<string | null>(null);
   const [tropLourds, setTropLourds] = useState<string[]>([]);
+  /** Ceux qu'un refus a laissés de côté, lui compris. */
+  const [restes, setRestes] = useState<string[]>([]);
 
   useEffect(() => {
     let vivant = true;
@@ -53,10 +55,11 @@ export function DocumentsRssi({ jeton, onPerdue }: { jeton: string; onPerdue: ()
   /** Un à la fois, dans l'ordre du choix. Un refus arrête la suite : ceux d'avant sont rangés, et la liste le montre. */
   const ajouter = async (choisis: File[]) => {
     const bons = peser(choisis);
+    setRestes([]);
     for (const [i, f] of bons.entries()) {
       setEnvoi(t(`Envoi de ${f.name}, ${i + 1} sur ${bons.length}`, `Uploading ${f.name}, ${i + 1} of ${bons.length}`));
       const r = await faire(async () => ajouterDocumentRssi(jeton, { titre: titreDeFichier(f.name), groupe: theme, fichier: await fileToDataUrl(f) }));
-      if (!r) break;
+      if (!r) { setRestes(bons.slice(i).map((x) => x.name)); break; }
       changer((tous) => [...tous, r.document]);
     }
     setEnvoi(null);
@@ -119,6 +122,7 @@ export function DocumentsRssi({ jeton, onPerdue }: { jeton: string; onPerdue: ()
         <MbaNotice kind="error">{t(`Trop lourd, 10 Mo au plus : ${tropLourds.join(', ')}`, `Too heavy, 10 MB at most: ${tropLourds.join(', ')}`)}</MbaNotice>
       )}
       {refus && <MbaNotice kind="error" testid="documents-rssi-refus">{refus.texte}</MbaNotice>}
+      {restes.length > 0 && <MbaNotice kind="error">{t(`Pas ajoutés : ${restes.join(', ')}`, `Not added: ${restes.join(', ')}`)}</MbaNotice>}
     </section>
   );
 }
@@ -138,11 +142,12 @@ function LigneDocument({ document: d, enCours, onModifier, onRemplacer, onTelech
   const quitterTitre = async () => {
     if (titre.trim() === '') { setTitre(d.titre); return; }
     const garde = titre === d.titre ? null : await onModifier({ titre });
-    if (garde) setTitre(garde.titre);
+    // Seulement si rien n'a été retapé pendant l'envoi.
+    if (garde) setTitre((t0) => (t0 === titre ? garde.titre : t0));
   };
   const quitterTheme = async () => {
     const garde = groupe === d.groupe ? null : await onModifier({ groupe });
-    if (garde) setGroupe(garde.groupe);
+    if (garde) setGroupe((g0) => (g0 === groupe ? garde.groupe : g0));
   };
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3" data-testid="document-rssi">

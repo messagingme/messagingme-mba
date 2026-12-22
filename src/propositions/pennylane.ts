@@ -38,8 +38,12 @@ const uneReference = z.object({ id: z.number().int(), external_reference: z.stri
 const uneLigne = z.object({ id: z.number().int() });
 const uneSection = z.object({ id: z.number().int(), rank: z.number().int() });
 
+/** 🔴 Archivé ou non, un devis accepté ou facturé engage : lu « archivé », il passerait pour mort, et un second naîtrait à côté. */
+const statutDe = (d: z.infer<typeof unDevis>): StatutDevis =>
+  (d.archived_at && d.status !== 'accepted' && d.status !== 'invoiced' ? 'archive' : STATUTS[d.status]);
+
 const lire = (d: z.infer<typeof unDevis>): DevisPennylane => ({
-  id: String(d.id), numero: d.quote_number, statut: d.archived_at ? 'archive' : STATUTS[d.status],
+  id: String(d.id), numero: d.quote_number, statut: statutDe(d),
   montantMicroEur: Math.round(Number(d.currency_amount_before_tax) * 100) * 10_000, pdf: d.public_file_url ?? null,
 });
 
@@ -121,18 +125,20 @@ export class Pennylane {
   }
 
   /**
-   * Le même devis, au même numéro : toutes ses lignes remplacées, ses sections remises aux titres d'ici. `avantDEcrire` : appelé
+   * Le même devis, au même numéro : toutes ses lignes remplacées, ses sections remises à celles d'ici. `avantDEcrire` : appelé
    * une fois tout lu, juste avant l'écriture ; un échec d'avant n'a rien changé chez Pennylane.
    */
   async reecrireDevis(id: string, client: string, contenu: ContenuDevis, signal: AbortSignal, avantDEcrire?: () => Promise<void>): Promise<DevisPennylane> {
     const [sections, lignes] = [await this.tous(`/quotes/${id}/invoice_line_sections`, uneSection, signal), await this.tous(`/quotes/${id}/invoice_lines`, uneLigne, signal)];
     const idDuRang = new Map(sections.map((s) => [s.rank, s.id]));
+    const enTrop = sections.filter((s) => !contenu.sections.some((x) => x.rang === s.rank));
     await avantDEcrire?.();
     const ecrit = await this.appel('PUT', `/quotes/${id}`, unDevis, signal, {
       ...enTete(client, contenu),
       invoice_line_sections: {
         update: contenu.sections.filter((s) => idDuRang.has(s.rang)).map((s) => ({ id: idDuRang.get(s.rang), title: s.titre, description: s.description })),
         create: contenu.sections.filter((s) => !idDuRang.has(s.rang)).map(uneSectionDe),
+        delete: enTrop.map(({ id: section }) => ({ id: section })),
       },
       invoice_lines: { delete: lignes.map(({ id: ligne }) => ({ id: ligne })), create: lesLignes(contenu) },
     });

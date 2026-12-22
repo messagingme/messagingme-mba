@@ -87,6 +87,18 @@ describe('le devis', () => {
     expect(d.montantMicroEur).toBe(faux.montant(faux.devis[0]!) * 1e6);
   });
 
+  it('une section qui n’a plus de ligne s’en va, et revient avec elles', async () => {
+    const { faux, api } = monter();
+    const client = String(faux.client().id);
+    const { id } = await api.creerDevis(client, 'r', contenu(), SIGNAL);
+    const titres = () => faux.devis[0]!.sections.map((s) => [s.rank, s.title]);
+    const depart = titres();
+    await api.reecrireDevis(id, client, contenu({ joursAccompagnement: 0, options: { renfort: 0 }, sessionsFormation: 0 }), SIGNAL);
+    expect(titres()).toEqual([[1, 'Licence Messaging Me'], [2, 'Messages WhatsApp (provision)']]);
+    await api.reecrireDevis(id, client, contenu(), SIGNAL);
+    expect(titres()).toEqual(depart);
+  });
+
   it('une section effacée à la main revient', async () => {
     const { faux, api } = monter();
     const client = String(faux.client().id);
@@ -114,13 +126,17 @@ describe('le devis', () => {
     expect(await api.devisParReference(client, 'chez-un-autre', SIGNAL)).toBeNull();
   });
 
-  it.each([['pending', 'en_attente'], ['accepted', 'accepte'], ['invoiced', 'facture'], ['denied', 'refuse'], ['expired', 'expire']])('l’état « %s » se lit « %s »', async (chezEux, statut) => {
+  it.each([
+    ['pending', 'en_attente', 'archive'], ['denied', 'refuse', 'archive'], ['expired', 'expire', 'archive'],
+    // 🔴 Archivé ou non, il engage : lu « archivé », il passerait pour mort, et un second devis naîtrait à côté.
+    ['accepted', 'accepte', 'accepte'], ['invoiced', 'facture', 'facture'],
+  ])('l’état « %s » se lit « %s », et « %s » une fois archivé', async (chezEux, statut, archive) => {
     const { faux, api } = monter();
     const { id } = await api.creerDevis(String(faux.client().id), 'r', contenu(), SIGNAL);
     faux.devis[0]!.statut = chezEux;
     expect((await api.lireDevis(id, SIGNAL))?.statut).toBe(statut);
     faux.devis[0]!.archive = true;
-    expect((await api.lireDevis(id, SIGNAL))?.statut).toBe('archive');
+    expect((await api.lireDevis(id, SIGNAL))?.statut).toBe(archive);
   });
 
   it('🔴 un état qu’on ne connaît pas est une panne, jamais une supposition', async () => {

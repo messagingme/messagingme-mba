@@ -51,6 +51,11 @@ describe('le logo d’une entreprise, depuis son site', () => {
       .toMatchObject({ type: 'image/x-icon' });
   });
 
+  it('une page d’accueil rendue en erreur ne dit rien du site : l’icône d’une page de blocage n’est pas son logo', async () => {
+    const blocage = () => new Response(page('<link rel="icon" href="/blocage.png">'), { status: 503, headers: { 'content-type': 'text/html' } });
+    expect(await site({ [ACCUEIL]: blocage, [`${ACCUEIL}blocage.png`]: png('blocage'), [`${ACCUEIL}favicon.ico`]: png('habituelle') }).chercher()).toMatchObject({ marque: 'habituelle' });
+  });
+
   it('une adresse relative se lit depuis la page finale, après redirection, ou depuis sa base', async () => {
     const redirige = { [ACCUEIL]: () => new Response(null, { status: 301, headers: { location: 'https://exemple.com/fr/' } }) };
     const lien = '<link rel="icon" href="logo.png">';

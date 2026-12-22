@@ -167,6 +167,7 @@ export function registerPropositions(app: FastifyInstance, deps: PropositionsPub
     // 🔴 Cherché parmi ceux que CETTE page montre : case décochée, elle n'en a aucun, et une adresse gardée n'ouvre rien.
     const montre = ouverte.page.documents.some((d) => d.id === req.params.id);
     const r = montre ? await fichiers.document(req.params.id) : { issue: 'inconnue' as const };
-    return servir(reply, r.issue === 'ok' ? { ...r, type: 'application/pdf' } : r);
+    if (r.issue !== 'ok') return servir(reply, r);
+    return reply.header('cache-control', 'no-store').header('content-type', 'application/pdf').header('content-length', r.taille).send(r.flux);
   });
 }

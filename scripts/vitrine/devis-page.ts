@@ -456,6 +456,7 @@ async function dessinerLogo(marque: string | null) {
     return;
   }
   const adresse = URL.createObjectURL(corps as Blob);
+  // 🔴 Libérée sitôt l'image lue : elle vit dans l'origine de cette page, et un SVG ouvert dans un onglet y lirait l'accès du client.
   logo.onload = logo.onerror = (e) => {
     URL.revokeObjectURL(adresse);
     montrerLogo((e as Event).type === 'load');

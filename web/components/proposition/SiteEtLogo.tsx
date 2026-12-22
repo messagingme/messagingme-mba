@@ -30,12 +30,11 @@ export function SiteEtLogo({ jeton, page, site, onSite, onPerdue }: {
   useEffect(() => {
     if (!logo) return undefined;
     let vivant = true;
-    let adresse: string | null = null;
     setImage(undefined);
     lireLogoProposition(jeton, page.id)
-      .then((fichier) => { if (vivant) { adresse = URL.createObjectURL(fichier); setImage(adresse); } })
+      .then((adresse) => { if (vivant) setImage(adresse); })
       .catch(() => { if (vivant) setImage(null); });
-    return () => { vivant = false; if (adresse) URL.revokeObjectURL(adresse); };
+    return () => { vivant = false; };
   }, [jeton, page.id, logo]);
 
   const geste = async (appel: () => Promise<{ page: PageProposition }>) => {
@@ -56,7 +55,7 @@ export function SiteEtLogo({ jeton, page, site, onSite, onPerdue }: {
     <div className="space-y-3">
       <ChampTexte
         libelle={t('Site web', 'Website')} valeur={site} max={300} testid="proposition-site" exemple="www.exemple.fr" onValeur={onSite}
-        onSortie={() => { if (logo === null && site.trim() !== '' && site.trim() !== dernierSite.current) void chercher(); }}
+        onSortie={() => { if (!enCours && logo === null && site.trim() !== '' && site.trim() !== dernierSite.current) void chercher(); }}
       />
       {logo !== undefined && (
         <div className="space-y-3 rounded-controle border border-ink-200 p-3" data-testid="proposition-logo">

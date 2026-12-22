@@ -61,6 +61,13 @@ describe('les lignes du devis', () => {
     expect(total(contenu(undefined, touche))).toBe(calculer(reglagesInventes(), touche).totalMicroEur);
   });
 
+  it('une mise en place réglée à zéro n’a pas de section : la comptabilité imprimerait son titre tout seul', () => {
+    const c = contenu(undefined, { joursAccompagnement: 0, options: { renfort: 0 }, sessionsFormation: 0 });
+    expect(c.sections.map((s) => [s.rang, s.titre])).toEqual([[1, 'Licence Messaging Me'], [2, 'Messages WhatsApp (provision)']]);
+    expect(enBref(c).map(([section, libelle]) => [section, libelle]))
+      .toEqual([[1, 'Licence'], [2, 'Messages marketing'], [2, 'Messages utility'], [2, 'Messages service']]);
+  });
+
   it('🔴 un volume à zéro garde les trois lignes de messages, « 1 × 0 € », sans une phrase bancale', () => {
     const c = contenu(undefined, { cas: { promo: { volumeAnnuel: 0 }, suivi: { volumeAnnuel: 0 } } });
     expect(enBref(c).slice(-3)).toEqual([[3, 'Messages marketing', 1, 'unité', 0], [3, 'Messages utility', 1, 'unité', 0], [3, 'Messages service', 1, 'unité', 0]]);

@@ -73,6 +73,18 @@ describe('qui entre', () => {
 });
 
 describe('créer une page', () => {
+  it('🔴 sans session, un gros envoi se refuse avant d’être lu', async () => {
+    const { server } = monter();
+    const id = randomUUID();
+    const lourd = JSON.stringify({ fichier: 'x'.repeat(15 * 1024 * 1024) });
+    for (const [method, url] of [['PUT', `/ops/propositions/${id}/logo`], ['POST', '/ops/propositions/documents'], ['PUT', `/ops/propositions/documents/${id}`]] as const) {
+      // Plus lourd que la limite de la route : lu avant la garde, il rendrait 413.
+      const r = await server.inject({ method, url, headers: { 'content-type': 'application/json' }, payload: lourd });
+      expect([url, r.statusCode]).toEqual([url, 401]);
+    }
+    await server.close();
+  });
+
   it('« de zéro » : un brouillon signé de son auteur, avec les textes habituels et rien de chiffré par nous', async () => {
     const { appeler, server } = monter();
     const { statut, corps } = await appeler('POST', '', { ...IDENTITE, depuis: null });
@@ -362,6 +374,45 @@ describe('le devis d’une page', () => {
     await server.close();
   });
 
+  it('🔴 un collègue enregistre pendant que mon devis suit : ma réponse porte MA version, et mon enregistrement suivant ne l’écrase pas', async () => {
+    const { id, appeler, enregistrer, page, pennylane, server } = await avecDevis();
+    const { version } = await page();
+    pennylane.pendant = async (geste) => {
+      if (geste !== 'PUT /quotes/:id') return;
+      pennylane.pendant = null;
+      expect(await enregistrer(999)).toMatchObject({ statut: 200, corps: { devis: 'en_cours' } });
+    };
+    const { corps } = await enregistrer(300);
+    expect(corps.page).toMatchObject({ version: version + 1, devisAJour: false, reglages: { licence: { prixMensuelMicroEur: 300_000_000 } } });
+    expect((await appeler('PUT', `/${id}`, { ...IDENTITE, version: corps.page.version, reglages: corps.page.reglages })).statut).toBe(409);
+    expect((await page()).reglages.licence.prixMensuelMicroEur).toBe(999_000_000);
+    await server.close();
+  });
+
+  it('la même chose à la mise en ligne', async () => {
+    const { id, appeler, enregistrer, page, pennylane, server } = await avecDevis();
+    await appeler('POST', `/${id}/archive`);
+    await enregistrer(300);
+    const { version } = await page();
+    pennylane.pendant = async (geste) => {
+      if (geste !== 'PUT /quotes/:id') return;
+      pennylane.pendant = null;
+      await enregistrer(999);
+    };
+    const { corps } = await appeler('POST', `/${id}/mise-en-ligne`, { version });
+    expect(corps.page).toMatchObject({ statut: 'en_ligne', version: version + 1, reglages: { licence: { prixMensuelMicroEur: 300_000_000 } } });
+    await server.close();
+  });
+
+  it('🔴 la base qui tombe pendant que le devis suit : la page est enregistrée, et la réponse ne dit pas le contraire', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { enregistrer, page, store, server } = await avecDevis();
+    const { version } = await page();
+    vi.spyOn(store, 'rangerDevis').mockRejectedValueOnce(new Error('connexion coupée'));
+    expect(await enregistrer(400)).toMatchObject({ statut: 200, corps: { devis: 'panne', page: { version: version + 1, devisAJour: false } } });
+    await server.close();
+  });
+
   it('🔴 un devis accepté se voit AVANT d’enregistrer, et ne bouge pas après', async () => {
     const { enregistrer, page, devis, server } = await avecDevis();
     devis.statut = 'accepted';
@@ -511,6 +562,17 @@ describe('les documents RSSI, communs à toutes les pages', () => {
     await server.close();
   });
 
+  it('🔴 se servent en flux : un PDF de dix mégaoctets ne passe jamais en entier par la mémoire du serveur', async () => {
+    const { magasin } = magasinFaux();
+    const enMemoire = vi.spyOn(magasin, 'lireOctets');
+    const { appeler, server } = monter({ objets: magasin });
+    const { corps } = await appeler('POST', '/documents', { titre: 'Sécurité', groupe: '', fichier: enDataUrl(pdf('flux'), 'application/pdf') });
+    const r = await server.inject({ method: 'GET', url: `/ops/propositions/documents/${corps.document.id}/pdf`, headers: ops });
+    expect([r.headers['content-length'], r.rawPayload]).toEqual([String(pdf('flux').length), pdf('flux')]);
+    expect(enMemoire).not.toHaveBeenCalled();
+    await server.close();
+  });
+
   it('retiré, il disparaît avec son fichier ; un identifiant inconnu rend 404 partout', async () => {
     const { appeler, ids, liste, objets, server } = await montes('Sécurité', 'Accès');
     expect((await appeler('DELETE', `/documents/${ids[0]}`)).statut).toBe(200);
@@ -553,11 +615,15 @@ describe('le stockage des fichiers', () => {
     await server.close();
   });
 
-  it('une base qui tombe après le dépôt ne laisse pas de fichier orphelin', async () => {
+  it('🔴 la base qui tombe en rangeant : le fichier reste, elle a pu l’écrire avant de se taire, et le journal garde sa clé', async () => {
     const { appeler, id, store, objets, server } = await page({});
-    vi.spyOn(store, 'rangerLogo').mockRejectedValueOnce(new Error('base coupée'));
+    const lignes = vi.spyOn(console, 'warn').mockClear();
+    const ranger = store.rangerLogo.bind(store);
+    vi.spyOn(store, 'rangerLogo').mockImplementationOnce(async (...a) => { await ranger(...a); throw new Error('réponse perdue'); });
     expect((await appeler('PUT', `/${id}/logo`, { fichier: enDataUrl(PNG, 'image/png') })).statut).toBe(500);
-    expect(objets.size).toBe(0);
+    const { cle } = store.pages.get(id)!.logo!;
+    expect([...objets.keys()]).toEqual([cle]);
+    expect(lignes.mock.calls.map(([l]) => JSON.parse(String(l)) as { msg: string; cle?: string })).toContainEqual(expect.objectContaining({ msg: 'proposition_fichier_orphelin', cle }));
     await server.close();
   });
 

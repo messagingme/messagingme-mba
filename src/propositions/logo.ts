@@ -77,8 +77,9 @@ export async function chercherLogo(site: string, echeance: AbortSignal, options:
 
   const accueil = await ouvrir(site, 'text/html,*/*;q=0.8');
   if (!accueil) return null;
+  // Une page de blocage ou d'hébergeur a sa propre icône : rendue en erreur, elle ne désigne rien. Restent les adresses habituelles.
   const html = (await lireCorpsBorne(accueil.res, MAX_PAGE_OCTETS)).texte;
-  const candidates = [...new Set(imagesDuSite(html, accueil.adresse))].filter(urlRecuperable);
+  const candidates = [...new Set(imagesDuSite(accueil.res.ok ? html : '', accueil.adresse))].filter(urlRecuperable);
   for (const url of candidates.slice(0, ESSAIS_MAX)) {
     const image = await ouvrir(url, 'image/*');
     if (!image) continue;

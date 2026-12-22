@@ -166,15 +166,15 @@ test('🔴 un montant mal tapé ne part jamais, et ne devient pas un autre monta
   await expect(page.getByTestId('proposition-enregistrer')).toBeDisabled();
   await expect(page.getByTestId('proposition-publier')).toBeDisabled();
 
-  await page.getByTestId('proposition-licence').fill('1 100');
-  await expect(page.getByTestId('proposition-total')).toHaveText('7 570,00 €');
+  await page.getByTestId('proposition-licence').fill('1 250');
+  await expect(page.getByTestId('proposition-total')).toHaveText('8 020,00 €');
   // Un prix vidé n'est pas un prix à zéro : il se réclame, et le brouillon s'enregistre quand même.
   await page.getByTestId('proposition-prix-tranche').fill('');
   await expect(page.getByTestId('proposition-manques')).toContainText('le prix d’une tranche de conversations');
   await page.getByTestId('proposition-enregistrer').click();
   await expect(page.getByTestId('proposition-enregistrer')).toHaveText('Enregistrée');
   const { reglages } = envoye(envois, 'PUT page')[0]!.corps as unknown as PageProposition;
-  expect(reglages.licence).toMatchObject({ prixMensuelMicroEur: 1_100_000_000, prixTrancheMicroEur: null });
+  expect(reglages.licence).toMatchObject({ prixMensuelMicroEur: 1_250_000_000, prixTrancheMicroEur: null });
 });
 
 test('🔴 un collègue a enregistré entre-temps : la saisie reste à l’écran, et on choisit de la remplacer', async ({ page }) => {
@@ -500,6 +500,8 @@ test('le logo se cherche dès qu’on quitte le site, se remplace et se retire, 
   await page.getByTestId('proposition-site').fill('www.exemple.fr');
   await page.getByTestId('proposition-siren').focus();
   await expect(bloc.locator('img')).toBeVisible();
+  // 🔴 Jamais une adresse `blob:` : elle vit dans l'origine de la console, et ce SVG, ouvert dans un onglet, y lirait la session.
+  await expect(bloc.locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
   expect(envoye(envois, 'POST logo').map((e) => e.corps)).toEqual([{ site: 'www.exemple.fr' }]);
   // Le reste de la saisie attend toujours « Enregistrer », et l'enregistrer ne perd pas le logo.
   await expect(page.getByTestId('proposition-licence')).toHaveValue('400');
@@ -542,6 +544,56 @@ test('un logo introuvable se dit, sans insister à chaque passage ; le bouton, l
   await bloc.getByTestId('proposition-logo-chercher').click();
   await expect(bloc.locator('img')).toBeVisible();
   await expect(bloc).not.toContainText('déposez-en un');
+});
+
+test('un site corrigé pendant qu’on cherche encore le premier : une seule recherche à la fois', async ({ page }) => {
+  const { envois } = await ouvrir(page, [page0()]);
+  await page.getByTestId('propositions-ouvrir').click();
+  let repondreMaintenant = () => undefined as void;
+  const attente = new Promise<void>((ok) => { repondreMaintenant = ok; });
+  await page.route('**/ops/propositions/*/logo', async (route) => { if (route.request().method() === 'POST') await attente; await route.fallback(); });
+  const site = page.getByTestId('proposition-site');
+  await site.fill('www.exemple.fr');
+  await site.blur();
+  await expect(page.getByTestId('proposition-logo')).toContainText('Un instant');
+  await site.fill('www.exemple.com');
+  await site.blur();
+  repondreMaintenant();
+  await expect(page.getByTestId('proposition-logo').locator('img')).toBeVisible();
+  expect(envoye(envois, 'POST logo').map((e) => e.corps)).toEqual([{ site: 'www.exemple.fr' }]);
+});
+
+test('un refus au milieu de plusieurs PDF nomme ceux qui ne sont pas partis', async ({ page }) => {
+  const { envois } = await ouvrir(page, [page0()], [document0()]);
+  const section = page.getByTestId('documents-rssi');
+  let refuser = true;
+  await page.route('**/ops/propositions/documents', (route) => (refuser && (route.request().postDataJSON() as { titre?: string } | null)?.titre === 'Reprise'
+    ? route.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"le stockage ne répond pas"}' }) : route.fallback()));
+  await section.getByTestId('documents-rssi-fichiers').setInputFiles([pdf('Sauvegarde.pdf'), pdf('Reprise.pdf'), pdf('Continuité.pdf')]);
+  await expect(section).toContainText('Pas ajoutés : Reprise.pdf, Continuité.pdf');
+  await expect(section.getByTestId('document-rssi')).toHaveCount(2);
+  refuser = false;
+  await section.getByTestId('documents-rssi-fichiers').setInputFiles([pdf('Reprise.pdf'), pdf('Continuité.pdf')]);
+  await expect(section.getByTestId('document-rssi')).toHaveCount(4);
+  await expect(section).not.toContainText('Pas ajoutés');
+  expect(envoye(envois, 'POST document').map((e) => e.corps!.titre)).toEqual(['Sauvegarde', 'Reprise', 'Continuité']);
+});
+
+test('ce qu’on retape pendant que le titre s’enregistre n’est pas remplacé', async ({ page }) => {
+  const { envois } = await ouvrir(page, [page0()], [document0()]);
+  const titre = page.getByTestId('document-rssi-titre');
+  let repondreMaintenant = () => undefined as void;
+  const attente = new Promise<void>((ok) => { repondreMaintenant = ok; });
+  await page.route('**/ops/propositions/documents/*', async (route) => { await attente; await route.fallback(); });
+  await titre.fill('PSSI');
+  await titre.blur();
+  await titre.fill('PSSI 2031');
+  repondreMaintenant();
+  await expect.poll(() => envoye(envois, 'PUT document').length).toBe(1);
+  await expect(page.getByTestId('document-rssi-telecharger')).toBeEnabled();
+  await expect(titre).toHaveValue('PSSI 2031');
+  await titre.blur();
+  await expect.poll(() => envoye(envois, 'PUT document').map((e) => e.corps)).toEqual([{ titre: 'PSSI' }, { titre: 'PSSI 2031' }]);
 });
 
 test('les documents RSSI s’ajoutent à plusieurs, dans l’ordre, à leur thème et au titre de leur fichier', async ({ page }) => {

@@ -7908,10 +7908,13 @@ vitrine (`app.messagingme.fr/devis/<nom>/`), qui appelle `POST /propositions/:no
 **Le devis Pennylane d'une page** (`src/propositions/generation.ts`), que l'équipe génère depuis la page du client avec un code
 commun. Il lui faut `PENNYLANE_TOKEN` et `PROPOSITIONS_CODE_EQUIPE` : sans les deux, tout le reste marche et la page dit que les
 devis ne sont pas configurés.
-- 🔴 **Un seul devis vivant par page.** En attente, il se réécrit au même numéro ; accepté ou facturé, on n'y touche plus ;
-  refusé, expiré, archivé ou supprimé, un neuf prend sa place et la page garde la trace de l'ancien. Un verrou court par page
-  (`proposition-devis:<id>`) dure plus longtemps que tous les appels qu'il couvre, et une référence propre à la page, à son client
-  et au rang du devis retrouve celui qui a été créé quand la réponse s'est perdue.
+- 🔴 **Un seul devis vivant par page.** En attente, il se réécrit au même numéro ; accepté ou facturé, même archivé depuis, on
+  n'y touche plus et la page montre le montant de Pennylane, celui du PDF ; refusé, expiré, supprimé, ou archivé en attente, un
+  neuf prend sa place et la page garde la trace de l'ancien. Un verrou court par page (`proposition-devis:<id>`) dure plus
+  longtemps que tous les appels qu'il couvre, et une référence propre à la page, à son client et au rang du devis retrouve
+  celui qui a été créé quand la réponse s'est perdue.
+- 🔴 **Un enregistrement de `/ops` rend la page de SON auteur**, avec le devis d'après : la page relue entière porterait la version
+  d'un collègue qui vient d'enregistrer, et l'enregistrement suivant écraserait son travail sans 409.
 - 🔴 **Le PDF n'est jamais celui d'avant** : un prix changé dans `/ops` réécrit le devis avec les derniers réglages du client, et
   tant qu'il n'a pas suivi (`propositions.devis_a_jour`), son PDF n'est pas servi et `/ops` propose de réessayer. Le devis d'une
   page hors ligne attend qu'elle y revienne.
@@ -7921,12 +7924,15 @@ devis ne sont pas configurés.
   Ce que cette API refuse est dans l'en-tête de `src/propositions/pennylane.ts` et rejoué par `tests/pennylane-faux.ts`.
 
 **Le logo et les documents RSSI** (`src/propositions/fichiers.ts`) vivent au bucket sous `propositions/`, hors de tout espace.
-- Un fichier se dépose, PUIS se range en base, PUIS l'ancien s'efface : une panne laisse au pire un fichier orphelin, jamais une
-  page qui désigne un fichier absent. Leur type se lit dans leurs octets, jamais dans leur nom.
-- Le logo se cherche sur le site du client (`logo.ts`), par `ouvrirDistant`, donc sans jamais atteindre une adresse interne. Il
-  s'affiche en `blob:` dans une balise image : le script d'un SVG n'y tourne pas.
-- Les documents sont communs à toutes les pages. 🔴 Une page dont la case est décochée n'en annonce aucun et n'en sert aucun, même
-  à qui en a gardé l'adresse.
+- Un fichier se dépose, PUIS se range en base, PUIS l'ancien s'efface : une panne laisse au pire un fichier orphelin (sa clé est au
+  journal, `proposition_fichier_orphelin`), jamais une page qui désigne un fichier absent. Leur type se lit dans leurs octets,
+  jamais dans leur nom.
+- Le logo se cherche sur le site du client (`logo.ts`), par `ouvrirDistant`, donc sans jamais atteindre une adresse interne.
+- 🔴 **Un logo SVG peut porter un script**, et une adresse `blob:` vit dans l'origine de la page qui la crée : ouverte dans un
+  onglet, elle lirait la session. `/ops` le montre donc en `data:` (`imageOps`), et la page du client libère son adresse sitôt
+  l'image lue. Dans la balise image, rien ne tourne.
+- Les documents sont communs à toutes les pages et se servent en flux. 🔴 Une page dont la case est décochée n'en annonce aucun et
+  n'en sert aucun, même à qui en a gardé l'adresse.
 
 ### Les secrets
 

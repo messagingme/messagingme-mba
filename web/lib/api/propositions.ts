@@ -2,7 +2,7 @@
 
 /** L'onglet « Pages devis » de `/ops`, côté appels (`src/http/ops-propositions.ts`). */
 
-import { appelOps, fichierOps } from './compte';
+import { appelOps, fichierOps, imageOps } from './compte';
 import type { ReglagesPage } from '../partage/proposition';
 
 export type StatutProposition = 'brouillon' | 'en_ligne' | 'archivee';
@@ -104,7 +104,7 @@ const logo = (jeton: string, id: string, method: string, corps?: object): Promis
 export const chercherLogoProposition = (jeton: string, id: string, site: string) => logo(jeton, id, 'POST', { site });
 export const deposerLogoProposition = (jeton: string, id: string, fichier: string) => logo(jeton, id, 'PUT', { fichier });
 export const retirerLogoProposition = (jeton: string, id: string) => logo(jeton, id, 'DELETE');
-export const lireLogoProposition = (jeton: string, id: string): Promise<Blob> => fichierOps(jeton, `${CHEMIN}/${id}/logo`);
+export const lireLogoProposition = (jeton: string, id: string): Promise<string> => imageOps(jeton, `${CHEMIN}/${id}/logo`);
 
 const DOCUMENTS = `${CHEMIN}/documents`;
 export const listerDocumentsRssi = (jeton: string): Promise<{ documents: DocumentRssi[] }> => appelOps(jeton, DOCUMENTS);

@@ -24,4 +24,8 @@ describe('le mot de passe d’une page de proposition', () => {
     '🔴 « %s » n’ouvre pas', (saisi) => {
       expect(memeMotDePasse(saisi, 'Exemple-Fils-4821-7396')).toBe(false);
     });
+
+  it('🔴 un code réglé sans lettre ni chiffre n’ouvre à personne, pas même à une saisie vide', () => {
+    for (const saisi of ['', '--', 'x']) expect(memeMotDePasse(saisi, '--')).toBe(false);
+  });
 });

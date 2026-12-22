@@ -119,12 +119,13 @@ export class FauxPennylane {
         const d = trouve!;
         if (d.statut !== 'pending') return refuser(422, 'the quote is not pending');
         const { customer_id, invoice_lines, invoice_line_sections, ...entete } = corps as Json & {
-          invoice_lines: { delete: Array<{ id: number }>; create: Json[] }; invoice_line_sections: { update?: Section[]; create?: Json[] };
+          invoice_lines: { delete: Array<{ id: number }>; create: Json[] }; invoice_line_sections: { update?: Section[]; create?: Json[]; delete?: Array<{ id: number }> };
         };
         const refus = ligneRefusee(invoice_lines.create);
         if (refus) return refus;
         const retirees = new Set(invoice_lines.delete.map((l) => l.id));
-        d.sections = d.sections.map((s) => ({ ...s, ...invoice_line_sections.update?.find((x) => x.id === s.id) }));
+        d.sections = d.sections.filter((s) => !invoice_line_sections.delete?.some((x) => x.id === s.id))
+          .map((s) => ({ ...s, ...invoice_line_sections.update?.find((x) => x.id === s.id) }));
         d.sections.push(...(invoice_line_sections.create ?? []).map((s) => ({ ...s, id: this.id() }) as Section));
         d.lignes = [...d.lignes.filter((l) => !retirees.has(l.id)), ...this.ranger(invoice_lines.create)];
         d.entete = { ...d.entete, ...entete };

@@ -437,8 +437,8 @@ describe('les textes que la page et le devis disent pareil', () => {
     // Le français sépare par des espaces insécables, qui varient selon la version d'ICU : on ne compare que le visible.
     const lu = (t: string) => t.replace(/\s/g, ' ');
     expect(lu(ecrirePrix(350_500_000))).toBe('350,50 €');
-    expect(lu(ecrirePrix(1_100_000_000))).toBe('1 100 €');
-    expect(lu(ecrireEuros(1_100_000_000))).toBe('1 100,00 €');
+    expect(lu(ecrirePrix(1_250_000_000))).toBe('1 250 €');
+    expect(lu(ecrireEuros(1_250_000_000))).toBe('1 250,00 €');
   });
 
   it('les échéances se lisent en une phrase', () => {

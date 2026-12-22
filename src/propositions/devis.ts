@@ -30,7 +30,7 @@ export interface ContenuDevis {
 }
 
 const VALIDITE_JOURS = 30;
-const RANG: Record<PartieProposition, number> = { miseEnPlace: 1, licence: 2, messages: 3 };
+const PARTIES: readonly PartieProposition[] = ['miseEnPlace', 'licence', 'messages'];
 
 const joindre = (morceaux: Array<string | false>, separateur: string) => morceaux.filter((m) => m !== false && m !== '').join(separateur);
 const sansPoint = (texte: string) => texte.trim().replace(/\.$/, '');
@@ -99,6 +99,16 @@ export function contenuDuDevis(
     }
   };
 
+  // Une partie sans aucune ligne (une mise en place réglée à zéro) n'a pas de section : Pennylane imprimerait son titre tout seul.
+  const presentes = PARTIES.filter((p) => r.lignes.some((l) => l.partie === p));
+  const rang = (p: PartieProposition) => presentes.indexOf(p) + 1;
+  const titres: Record<PartieProposition, { titre: string; description: string }> = {
+    miseEnPlace: { titre: 'Mise en place', description: '' },
+    licence: { titre: 'Licence Messaging Me', description: '' },
+    messages: { titre: 'Messages WhatsApp (provision)',
+      description: `Provision sur la base des hypothèses retenues, détaillées sur ${adresse}. Les messages sont facturés au réel, au tarif de Meta en vigueur.` },
+  };
+
   const temps = r.miseEnPlace ? ` : mise en place ${ecrirePeriode(r.miseEnPlace)}, exploitation ${ecrirePeriode(r.exploitation)}` : '';
   const echeance = new Date(maintenant.getTime() + VALIDITE_JOURS * 86_400_000);
   return {
@@ -108,13 +118,8 @@ export function contenuDuDevis(
     basDePage: `${ecrireConditions(r.echeances)}\n${FRAIS_DE_DEPLACEMENT}`,
     date: jourDeParis(maintenant),
     echeance: jourDeParis(echeance),
-    sections: [
-      { rang: RANG.miseEnPlace, titre: 'Mise en place', description: '' },
-      { rang: RANG.licence, titre: 'Licence Messaging Me', description: '' },
-      { rang: RANG.messages, titre: 'Messages WhatsApp (provision)',
-        description: `Provision sur la base des hypothèses retenues, détaillées sur ${adresse}. Les messages sont facturés au réel, au tarif de Meta en vigueur.` },
-    ],
+    sections: presentes.map((p) => ({ rang: rang(p), ...titres[p] })),
     // Pennylane refuse une quantité nulle : une ligne à zéro s'écrit « 1 × 0 € », et sa description garde le prix unitaire.
-    lignes: r.lignes.map((l) => ({ section: RANG[l.partie], ...rediger(l), quantite: l.quantite || 1, prixUnitaireMicroEur: l.quantite ? l.prixUnitaireMicroEur : 0 })),
+    lignes: r.lignes.map((l) => ({ section: rang(l.partie), ...rediger(l), quantite: l.quantite || 1, prixUnitaireMicroEur: l.quantite ? l.prixUnitaireMicroEur : 0 })),
   };
 }

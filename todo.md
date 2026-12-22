@@ -41,6 +41,28 @@ Plan `docs/superpowers/plans/2026-12-22-pages-devis.md`.
 - **« Mise en place » est coupé dans la frise** quand elle ne dure qu'un mois.
 - **`reglages.format` n'est jamais comparé** par une page restée ouverte : à faire avant de changer la forme des réglages.
 
+Ce que les relectures du devis et des fichiers ont laissé :
+
+- **Un devis resté « en cours de mise à jour »** (prix changé pendant une génération, réponse perdue, devis accepté juste avant
+  l'écriture) attend qu'on clique : rien ne le reprend tout seul.
+- **Un devis mort dont le remplaçant échoue** s'affiche encore comme valable ; le PDF d'un devis refusé, expiré ou archivé reste
+  servi ; un devis en attente retouché à la main dans Pennylane garde l'ancien montant à l'écran.
+- **Un devis mort sans remplaçant** quitte la liste des anciens devis dans `/ops` (`BlocDevis.tsx`).
+- **Une création perdue, puis un SIREN corrigé** : deux devis en attente, l'ancien au nom de l'ancien client.
+- **Changer seulement le site web réécrit le devis** (date, échéance, retouches faites à la main), sans prévenir.
+- **« Pennylane n'a pas répondu, réessayez »** couvre aussi un jeton révoqué (401) et un refus définitif (422), où réessayer ne
+  sert à rien ; et tout 404 vaut « supprimé ».
+- **Un client en double dans Pennylane** : reconnu par SIREN seulement, et deux premiers devis simultanés en créent deux. Une
+  entreprise fermée n'est pas signalée, et `/ops` ne montre pas le nom officiel retenu.
+- **Deux durcissements**, notés dans `docs/prive/` (le dépôt est public).
+- **Une seule des deux variables posée** ne se signale pas au démarrage ; trente PDF demandés d'affilée dépassent le débit de
+  Pennylane ; un texte d'accompagnement au-delà de 20 000 caractères est coupé.
+- **Une recherche de logo lente** (25 s) peut remplacer celui qu'un collègue vient de déposer, et range son résultat même si
+  l'on a quitté la page. Certains sites refusent toute lecture : le logo se dépose alors à la main.
+- **Un document renommé par un collègue**, reçu en remplaçant son fichier, se réécrit à l'ancien titre ; quitter un champ
+  modifié désactive les boutons, donc un clic direct se perd ; un PDF de 10 Mo dépasse 60 s sous 1,4 Mbit/s.
+- **Ouvrir une page pendant l'envoi de plusieurs PDF** n'en montre plus l'avancée.
+
 ## 🟡 La parité des deux CSM, lot 8 : ce qui reste (2026-12-22, aucun rouge)
 
 - **Un modèle WhatsApp créé ou corrigé par le CSM peut rester caché par son dossier** : `/templates` garde l'onglet de

@@ -371,6 +371,8 @@ describe('le logo et les documents RSSI, sur la page du client', () => {
     const [logo, document] = [await lire('logo'), await lire(`documents/${idDocument}`)];
     expect([logo.statusCode, logo.headers['content-type'], logo.rawPayload]).toEqual([200, 'image/png', PNG]);
     expect([document.statusCode, document.headers['content-type'], document.headers['cache-control'], document.rawPayload]).toEqual([200, 'application/pdf', 'no-store', PDF]);
+    // En flux, donc avec sa taille : sans elle, un navigateur ne dirait pas où en est le téléchargement, ni qu'il s'est coupé.
+    expect(document.headers['content-length']).toBe(String(PDF.length));
     await server.close();
   });
 

@@ -12,8 +12,12 @@ export function nouveauMotDePasse(nom: string): string {
   return `${lisible}-${chiffres.slice(0, 4)}-${chiffres.slice(4)}`;
 }
 
-const empreinte = (motDePasse: string): Buffer => createHash('sha256')
-  .update(motDePasse.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '')).digest();
+const reduire = (motDePasse: string): string => motDePasse.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const empreinte = (motDePasse: string): Buffer => createHash('sha256').update(reduire(motDePasse)).digest();
 
-/** Les empreintes et non les textes : même longueur, donc une comparaison à temps constant. */
-export const memeMotDePasse = (saisi: string, attendu: string): boolean => timingSafeEqual(empreinte(saisi), empreinte(attendu));
+/**
+ * Les empreintes et non les textes : même longueur, donc une comparaison à temps constant. 🔴 Un code réglé sans lettre ni
+ * chiffre n'ouvre à personne : réduit à rien, il égalerait une saisie vide.
+ */
+export const memeMotDePasse = (saisi: string, attendu: string): boolean =>
+  reduire(attendu) !== '' && timingSafeEqual(empreinte(saisi), empreinte(attendu));

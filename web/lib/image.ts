@@ -36,7 +36,7 @@ export function dataUrlBase64Length(dataUrl: string): number {
 }
 
 /** Lit un fichier en data URL base64 tel quel (sans transformation) — pour la vidéo (pas de resize canvas). */
-export function fileToDataUrl(file: File): Promise<string> {
+export function fileToDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));

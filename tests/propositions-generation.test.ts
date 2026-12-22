@@ -152,13 +152,28 @@ describe('générer le devis', () => {
     expect(p.devis!.montantMicroEur).toBe(totalPour(undefined, DIX_UTILISATEURS));
   });
 
-  it.each([['accepté', 'accepted', 'accepte'], ['facturé', 'invoiced', 'facture']])('🔴 un devis %s ne bouge plus jamais', async (_quoi, chezEux, statut) => {
+  it.each([
+    ['accepté', 'accepted', 'accepte', false], ['facturé', 'invoiced', 'facture', false],
+    ['accepté puis archivé', 'accepted', 'accepte', true], ['facturé puis archivé', 'invoiced', 'facture', true],
+  ])('🔴 un devis %s ne bouge plus jamais', async (_quoi, chezEux, statut, archive) => {
     await devis.generer(id, {});
     faux.devis[0]!.statut = chezEux;
+    faux.devis[0]!.archive = archive;
     expect((await devis.generer(id, DIX_UTILISATEURS)).issue).toBe('ferme');
     expect(faux.devis).toHaveLength(1);
     expect(faux.devis[0]!.versions).toBe(1);
     expect(await page()).toMatchObject({ devis: { numero: 'D-2027-001', statut, montantMicroEur: totalPour() }, hypotheses: {}, devisAJour: true });
+  });
+
+  it('🔴 réécrit sans qu’on le sache, puis accepté : la page prend le montant de Pennylane, celui du PDF', async () => {
+    const total = totalPour(undefined, DIX_UTILISATEURS);
+    await devis.generer(id, {});
+    faux.reponsePerdue = 'PUT /quotes/:id';
+    expect((await devis.generer(id, DIX_UTILISATEURS)).issue).toBe('panne');
+    faux.devis[0]!.statut = 'accepted';
+    expect((await devis.relire(await page())).devis).toMatchObject({ statut: 'accepte', montantMicroEur: total });
+    expect((await devis.generer(id, {})).issue).toBe('ferme');
+    expect(await page()).toMatchObject({ devisAJour: true, devis: { numero: 'D-2027-001', statut: 'accepte', montantMicroEur: total } });
   });
 
   it('🔴 une création perdue, puis acceptée chez Pennylane, se reprend telle quelle', async () => {

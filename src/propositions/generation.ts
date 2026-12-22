@@ -39,6 +39,9 @@ type Demande = { recues: unknown } | null;
 
 const estFerme = (d: Pick<DevisRange, 'statut'>) => d.statut === 'accepte' || d.statut === 'facture';
 const estVivant = (d: Pick<DevisRange, 'statut'>) => d.statut === 'en_attente' || estFerme(d);
+/** Un devis déjà rangé, tel que Pennylane le dit maintenant (`null` : il n'existe plus). 🔴 Son montant aussi : c'est celui du PDF. */
+const selonPennylane = (range: DevisRange, lu: DevisPennylane | null): DevisRange =>
+  ({ ...range, ...(lu ? { statut: lu.statut, montantMicroEur: lu.montantMicroEur } : { statut: 'supprime' as const }) });
 
 /** Propre à la page, à son client et au rang du devis : c'est elle qui retrouve un devis créé dont la réponse s'est perdue. */
 const reference = (page: string, client: string, rang: number) => `proposition-${page}-${client}-${rang}`;
@@ -102,11 +105,11 @@ export class DevisDesPages {
 
     let devis = page.devis && await api.lireDevis(page.devis.id, signal);
     if (page.devis && (!devis || !estVivant(devis))) {
-      anciensDevis = [...anciensDevis, { ...page.devis, statut: devis?.statut ?? 'supprime' }];
+      anciensDevis = [...anciensDevis, selonPennylane(page.devis, devis)];
       devis = null;
     }
     if (page.devis && devis && estFerme(devis)) {
-      await ranger({ ...page.devis, statut: devis.statut });
+      await ranger(selonPennylane(page.devis, devis));
       return 'ferme';
     }
     if (!devis && !demande) {
@@ -173,7 +176,7 @@ export class DevisDesPages {
     if (!page.devis || !this.deps.comptabilite) return page;
     try {
       const lu = await this.deps.comptabilite.api.lireDevis(page.devis.id, AbortSignal.timeout(DELAI_LECTURE_MS));
-      return { ...page, devis: { ...page.devis, statut: lu?.statut ?? 'supprime' } };
+      return { ...page, devis: selonPennylane(page.devis, lu) };
     } catch (err) {
       if (!(err instanceof PanneExterne)) throw err;
       return page;

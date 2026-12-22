@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Readable } from 'node:stream';
 import { journaliser } from '../lib/journal';
 import type { MagasinObjets } from '../lib/magasin-objets';
 import { DOCUMENT_RSSI_MAX, LOGO_MAX } from '../../web/lib/partage/proposition';
@@ -8,7 +9,7 @@ import type { DocumentRssi, LogoRange, MagasinPropositions, PageProposition } fr
 /**
  * LES FICHIERS DES PAGES DE PROPOSITION : le logo de chacune, et les documents RSSI, communs à toutes. Leurs octets vivent au
  * stockage objet. 🔴 On dépose, puis on range, et l'ancien fichier ne s'efface qu'ensuite : jamais une page ne désigne un
- * fichier absent. Un fichier que plus rien ne désigne ne gêne personne : il se journalise.
+ * fichier absent. Un fichier que plus rien ne désigne ne gêne personne : sa clé se journalise.
  */
 export interface FichiersDesPagesDeps {
   store: MagasinPropositions;
@@ -52,8 +53,8 @@ export class FichiersDesPages {
   async logo(id: string): Suite<{ octets: Buffer; type: string }> {
     const logo = (await this.deps.store.lire(id))?.logo;
     if (!logo) return { issue: 'inconnue' };
-    const lu = await this.lire(logo.cle);
-    return lu.issue === 'ok' ? { ...lu, type: logo.type } : lu;
+    const lu = await this.lire((objets) => objets.lireOctets(logo.cle));
+    return lu.issue === 'ok' ? { issue: 'ok', octets: lu.contenu, type: logo.type } : lu;
   }
 
   ajouterDocument(champs: Pick<DocumentRssi, 'titre' | 'groupe'>, octets: Buffer | null, par: string): Suite<{ document: DocumentRssi }, 'inconnue' | 'pas_un_pdf' | 'document_trop_lourd'> {
@@ -77,9 +78,12 @@ export class FichiersDesPages {
     });
   }
 
-  async document(id: string): Suite<{ octets: Buffer }> {
+  /** 🔴 En flux : dix mégaoctets lus en entier, à quelques clients près, videraient la mémoire du serveur. */
+  async document(id: string): Suite<{ flux: Readable; taille: number }> {
     const range = (await this.deps.store.documents()).find((d) => d.id === id);
-    return range ? this.lire(range.cle) : { issue: 'inconnue' };
+    if (!range) return { issue: 'inconnue' };
+    const lu = await this.lire((objets) => objets.lireFlux(range.cle));
+    return lu.issue === 'ok' ? { issue: 'ok', flux: lu.contenu, taille: range.octets } : lu;
   }
 
   private async avecPdf<T>(octets: Buffer | null, suite: (pdf: { cle: string; octets: Buffer; type: string }) => Suite<T>): Suite<T, 'inconnue' | 'pas_un_pdf' | 'document_trop_lourd'> {
@@ -88,36 +92,37 @@ export class FichiersDesPages {
     return suite({ cle: `propositions/documents/${randomUUID()}.pdf`, octets, type: 'application/pdf' });
   }
 
-  /** `dansLaBase` rend `null` quand il n'y a rien à cet identifiant, sinon la clé du fichier qu'il ne désigne plus. */
+  /**
+   * `dansLaBase` rend `null` quand il n'y a rien à cet identifiant, sinon la clé du fichier qu'il ne désigne plus. 🔴 Quand elle
+   * lève, le fichier déposé reste : elle a pu l'écrire avant de se taire, et l'effacer le retirerait à une page qui le désigne.
+   */
   private async ranger<T extends { ancienne: string | null }>(
     fichier: { cle: string; octets: Buffer; type: string } | null, dansLaBase: () => Promise<T | null>,
   ): Suite<T> {
     const { objets } = this.deps;
     if (!objets) return { issue: 'stockage_absent' };
-    const effacer = (cle: string) => objets.effacer(cle).catch((err: unknown) => journaliser('warn', 'proposition_fichier_orphelin', { cle, err }));
+    const orphelin = (cle: string) => (err: unknown) => journaliser('warn', 'proposition_fichier_orphelin', { cle, err });
     try {
       if (fichier) await objets.deposer(fichier.cle, fichier.octets, fichier.type);
     } catch (err) {
-      journaliser('error', 'proposition_stockage', { geste: 'deposer', err });
+      journaliser('error', 'proposition_stockage', { geste: 'deposer', cle: fichier?.cle, err });
       return { issue: 'stockage_en_panne' };
     }
-    let range: T | null = null;
-    try {
-      range = await dansLaBase();
-    } finally {
-      if (!range && fichier) await effacer(fichier.cle);
-    }
-    if (!range) return { issue: 'inconnue' };
-    if (range.ancienne !== null) await effacer(range.ancienne);
-    return { issue: 'ok', ...range };
+    const range = await dansLaBase().catch((err: unknown) => {
+      if (fichier) orphelin(fichier.cle)(err);
+      throw err;
+    });
+    const inutile = range ? range.ancienne : fichier?.cle ?? null;
+    if (inutile !== null) await objets.effacer(inutile).catch(orphelin(inutile));
+    return range ? { issue: 'ok', ...range } : { issue: 'inconnue' };
   }
 
-  private async lire(cle: string): Suite<{ octets: Buffer }> {
+  private async lire<T>(lecture: (objets: MagasinObjets) => Promise<T | null>): Suite<{ contenu: T }> {
     const { objets } = this.deps;
     if (!objets) return { issue: 'stockage_absent' };
     try {
-      const octets = await objets.lireOctets(cle);
-      return octets ? { issue: 'ok', octets } : { issue: 'inconnue' };
+      const contenu = await lecture(objets);
+      return contenu === null ? { issue: 'inconnue' } : { issue: 'ok', contenu };
     } catch (err) {
       journaliser('error', 'proposition_stockage', { geste: 'lire', err });
       return { issue: 'stockage_en_panne' };

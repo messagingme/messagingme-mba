@@ -189,7 +189,7 @@ export async function requestBlob(path: string): Promise<Blob> {
     const msg = typeof corps?.error === 'string' ? corps.error : `média indisponible (${res.status})`;
     throw new ApiError(res.status, msg, corps ?? undefined);
   }
-  // Le type vient de l'EXPÉDITEUR du fichier : retypé ici, le seul point de passage des URL d'objet (`typeDeBlobSur`).
+  // Le type vient de l'EXPÉDITEUR du fichier : retypé ici (`typeDeBlobSur`), comme `fichierOps` le fait pour `/ops`.
   const brut = await res.blob();
   const sur = typeDeBlobSur(brut.type);
   return sur === brut.type ? brut : new Blob([brut], { type: sur });

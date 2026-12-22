@@ -61,7 +61,8 @@ const vue = ({ motDePasseChiffre, hypotheses, logo, ...page }: PageProposition) 
 const vueDocument = ({ cle: _, ...document }: DocumentRssi) => document;
 
 export function registerOpsPropositions(app: FastifyInstance, propositions: Propositions, garde: PreHandler): void {
-  const opts = { preHandler: garde };
+  // 🔴 En `onRequest`, avant la lecture du corps : en `preHandler`, un appel anonyme ferait d'abord lire jusqu'à 14 Mo de JSON.
+  const opts = { onRequest: garde };
   /** L'identifiant de l'adresse, `null` s'il n'en a pas la forme : la base lèverait, et la page n'existe pas. */
   const idDe = (req: FastifyRequest): string | null => {
     const { id } = req.params as { id: string };
@@ -72,11 +73,18 @@ export function registerOpsPropositions(app: FastifyInstance, propositions: Prop
 
   /**
    * La page est enregistrée : son devis suit, dans la même réponse. 🔴 Qu'il n'y arrive pas ne fait pas échouer l'enregistrement,
-   * déjà fait : `devis` dit pourquoi, et l'écran propose de réessayer.
+   * déjà fait : `devis` dit pourquoi, et l'écran propose de réessayer. 🔴 De la page relue après, son devis seulement : un
+   * collègue a pu enregistrer pendant ce temps, et sa version, prise pour la nôtre, ferait écraser son travail sans un mot.
    */
-  const suivre = async (reply: FastifyReply, page: PageProposition) => {
-    const r = await propositions.devis.suivre(page.id);
-    return reply.header('cache-control', 'no-store').send({ page: vue(r.page ?? page), devis: r.issue });
+  const suivre = async (page: PageProposition) => {
+    try {
+      const { issue, page: relue } = await propositions.devis.suivre(page.id);
+      const { devis, devisAJour, anciensDevis } = relue ?? page;
+      return { page: vue({ ...page, devis, devisAJour, anciensDevis }), devis: issue };
+    } catch (err) {
+      journaliser('error', 'proposition_devis_panne', { id: page.id, err });
+      return { page: vue(page), devis: 'panne' as const };
+    }
   };
 
   app.get('/ops/propositions', opts, async (_req, reply) =>
@@ -109,14 +117,14 @@ export function registerOpsPropositions(app: FastifyInstance, propositions: Prop
     const r = await propositions.enregistrer(id, lue, champs, par);
     if (r.issue !== 'ok') return refuser(reply, r);
     noter('enregistree', r.page, par);
-    return suivre(reply, r.page);
+    return reply.header('cache-control', 'no-store').send(await suivre(r.page));
   });
 
   /** « Réessayer » : le devis n'avait pas suivi. */
   app.post('/ops/propositions/:id/devis', opts, async (req, reply) => {
     const id = idDe(req);
     const page = id && await propositions.lire(id);
-    return page ? suivre(reply, page) : refuser(reply, { issue: 'inconnue' });
+    return page ? reply.header('cache-control', 'no-store').send(await suivre(page)) : refuser(reply, { issue: 'inconnue' });
   });
 
   app.post('/ops/propositions/:id/mise-en-ligne', opts, async (req, reply) => {
@@ -128,8 +136,7 @@ export function registerOpsPropositions(app: FastifyInstance, propositions: Prop
     const r = await propositions.mettreEnLigne(id, lu.data.version, par);
     if (r.issue !== 'ok') return refuser(reply, r);
     noter('mise_en_ligne', r.page, par);
-    const { page, issue } = await propositions.devis.suivre(id);
-    return reply.header('cache-control', 'no-store').send({ page: vue(page ?? r.page), motDePasse: r.motDePasse, devis: issue });
+    return reply.header('cache-control', 'no-store').send({ ...await suivre(r.page), motDePasse: r.motDePasse });
   });
 
   app.post('/ops/propositions/:id/archive', opts, async (req, reply) => {
@@ -238,6 +245,6 @@ export function registerOpsPropositions(app: FastifyInstance, propositions: Prop
     const id = idDe(req);
     const r = id ? await fichiers.document(id) : { issue: 'inconnue' as const };
     if (r.issue !== 'ok') return refuser(reply, r.issue === 'inconnue' ? { issue: 'document_inconnu' } : r);
-    return reply.header('cache-control', 'no-store').header('content-type', 'application/pdf').send(r.octets);
+    return reply.header('cache-control', 'no-store').header('content-type', 'application/pdf').header('content-length', r.taille).send(r.flux);
   });
 }

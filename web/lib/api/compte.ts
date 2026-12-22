@@ -9,6 +9,8 @@
  */
 
 import { request, ApiError, BASE, type Refus401 } from '../http';
+import { fileToDataUrl } from '../image';
+import { typeDeBlobSur } from '../piece-jointe';
 import type { EspaceParcours, EtapeParcours, JoursParcours } from '../partage/parcours-connexion';
 import type { LoginResult, EtapeSecondFacteur } from './auth';
 import type { ImportReport } from './contacts';
@@ -397,9 +399,18 @@ export async function appelOps<T>(sessionOps: string, chemin: string, init: { me
   return (await reponseOps(sessionOps, chemin, init)).json() as Promise<T>;
 }
 
-/** Un fichier de `/ops` : lu avec la session, qu'une balise `<img>` ou un lien n'enverraient pas. */
+/** Un fichier de `/ops` à télécharger, lu avec la session, qu'un lien n'enverrait pas. Retypé comme `requestBlob` (`typeDeBlobSur`). */
 export async function fichierOps(sessionOps: string, chemin: string): Promise<Blob> {
-  return (await reponseOps(sessionOps, chemin)).blob();
+  const brut = await (await reponseOps(sessionOps, chemin)).blob();
+  return new Blob([brut], { type: typeDeBlobSur(brut.type) });
+}
+
+/**
+ * Une image de `/ops` à montrer, SVG compris. 🔴 En `data:`, jamais en `blob:` : une adresse `blob:` vit dans l'origine de la
+ * console, et le SVG d'un autre site, ouvert dans un onglet, y exécuterait son script et lirait la session (mesuré le 2026-12-22).
+ */
+export async function imageOps(sessionOps: string, chemin: string): Promise<string> {
+  return fileToDataUrl(await (await reponseOps(sessionOps, chemin)).blob());
 }
 
 async function reponseOps(sessionOps: string, chemin: string, init: { method?: string; corps?: unknown } = {}): Promise<Response> {
