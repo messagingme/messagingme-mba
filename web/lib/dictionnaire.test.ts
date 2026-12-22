@@ -6,6 +6,8 @@ const t = creerTraducteur({
   Save: 'Guardar',
   '{0} of {1} steps': '{0} de {1} pasos',
   '{0} step': '{0} paso',
+  'Link cut. {0} Open the app.': 'Vínculo cortado. {0} Abra la aplicación.',
+  'A device stayed inactive.': 'Un dispositivo ha estado inactivo.',
   '{0} steps': '{0} pasos',
   'Granted on {0}. By {1}.': 'Por {1}, el {0}.',
   [cleHomonyme('Open', 'Ouvrir')]: 'Abrir',
@@ -33,6 +35,11 @@ describe('creerTraducteur', () => {
     expect(t('1 étape', '1 step')).toBe('1 paso');
     expect(t('3 étapes', '3 steps')).toBe('3 pasos');
     expect(t('2 sur 5', '2 of 5 steps')).toBe('2 de 5 pasos');
+  });
+
+  it('dans un trou, une phrase entière du dictionnaire se traduit ; un nom qui en a l’air, jamais', () => {
+    expect(t('x', 'Link cut. A device stayed inactive. Open the app.')).toBe('Vínculo cortado. Un dispositivo ha estado inactivo. Abra la aplicación.');
+    expect(t('x', 'Granted on 3 May. By Save.')).toBe('Por Save, el 3 May.');
   });
 
   it('les trous peuvent changer d’ordre, et une valeur qui ressemble à un trou reste du texte', () => {

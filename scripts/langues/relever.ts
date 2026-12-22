@@ -19,6 +19,11 @@ const HORS = [
   /^lib\/(api-champs|api-doc-|api-exemples|doc-|erreurs-gestes|erreurs-meta|evenements-dictionnaire|exemples-code|locale|mcp-outils|ops-|registre-vitrine|signaux-dictionnaire)/,
   /^lib\/partage\/familles-outils/,
 ];
+/**
+ * Les fichiers du SERVEUR dont l'écran affiche les textes tels quels, dans leurs deux langues : l'état du numéro (page
+ * d'accueil) et la raison d'une coupure par Meta. Relatifs à `web/`.
+ */
+const SERVEUR = ['../src/account/service.ts', '../src/http/account.ts', '../src/meta/raison-coupure.ts'];
 const VARIANTES_MAX = 24;
 /** Le vérificateur du relevé en cours : c'est lui qui connaît la valeur d'une constante de texte. */
 let types: ts.TypeChecker;
@@ -77,11 +82,11 @@ export function releverTextes(web: string): Map<string, Texte> {
     });
   };
   const config = ts.parseJsonConfigFileContent(ts.readConfigFile(join(web, 'tsconfig.json'), ts.sys.readFile).config, ts.sys, web);
-  const programme = ts.createProgram(config.fileNames, { ...config.options, noEmit: true });
+  const programme = ts.createProgram([...config.fileNames, ...SERVEUR.map((f) => join(web, f))], { ...config.options, noEmit: true });
   const checker = types = programme.getTypeChecker();
   for (const source of programme.getSourceFiles()) {
     const rel = relative(web, source.fileName).split('\\').join('/');
-    if (!/^(app|components|lib)\//.test(rel) || HORS.some((h) => h.test(rel))) continue;
+    if (!SERVEUR.includes(rel) && (!/^(app|components|lib)\//.test(rel) || HORS.some((h) => h.test(rel)))) continue;
     /** Deux listes jumelles, `['commande', 'commandes']` et `['order', 'orders']` : une paire par rang. */
     const noterListes = (fr: ts.Expression, en: ts.Expression): boolean => {
       if (!ts.isArrayLiteralExpression(fr) || !ts.isArrayLiteralExpression(en)) return false;
@@ -100,6 +105,10 @@ export function releverTextes(web: string): Map<string, Texte> {
         const fr = prop('fr'); const en = prop('en');
         if (fr && en && noterListes(fr, en)) return;
         if (fr && en) noter(fr, en, rel);
+        // `{ label: '…', reason: '…', en: { label: '…', reason: '…' } }` : l'état du numéro, écrit par le serveur.
+        else if (en && ts.isObjectLiteralExpression(en)) {
+          for (const p of en.properties.filter(ts.isPropertyAssignment)) { const f = prop(p.name.getText(source)); if (f) noter(f, p.initializer, rel); }
+        }
       } else if (ts.isArrayLiteralExpression(n) && n.elements.length === 2 && estPaire(checker.getContextualType(n), checker)) {
         noter(n.elements[0]!, n.elements[1]!, rel);
       }
