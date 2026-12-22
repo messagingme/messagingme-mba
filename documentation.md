@@ -6333,6 +6333,13 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   l'offre relue est Free, l'e-mail du retour et l'alerte (la ligne de crédit prise pendant l'essai s'y signale, à résilier
   à la main : le worker n'a pas Stripe). La fin de l'essai date le retour en Free pour la grâce de la purge
   (`FIN_ESSAI_SQL`, `src/inbox/retention.ts`).
+  🔴 **L'essai démarre à la connexion du numéro.** Choisi sans numéro rattaché (`phone_numbers`), il attend : sa fin vaut
+  `'infinity'`, que `offre_de_l_espace` voit en cours et que la fin, les rappels, la purge et `finisAvecOption` ne
+  touchent jamais ; le magasin la rend en `null` (`nullif`, le pilote `pg` la lirait en nombre). En attente, sa formule
+  se change (`demarrer`) ou il s'efface (`DELETE /tenants/:tenantId/offre/essai`, `abandonner`), sauf si une ligne de
+  crédit vivante le retient (409 `ligne_de_credit`). La tâche `essais-sans-carte` le lance (`lancerEnAttente`) dès que
+  l'espace a son numéro, par n'importe quel chemin ; choisi numéro déjà là, il part tout de suite. `ouvrirPro` ne passe
+  par l'essai qu'en Free : « Payer » pendant l'attente paie. La vue dit `essai.enAttente`, `finLe` nul.
   **Dans la console** (`web/lib/offre.ts`) : `essaiOffert(vue)` dit que l'espace y a droit ET que l'API sait l'ouvrir (la
   vue porte `joursSolo`) ; `essaiEnCours(vue)` rend la formule et la fin de l'essai sans carte qui court. Sur une API
   d'avant, tout reste comme avant (le paiement, l'essai avec carte annoncé) : la console part donc AVANT l'API sans rien
@@ -9270,7 +9277,8 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   lit une source unique, `web/lib/partage/mode-operatoire.ts` (les écrans par cas, `casDuModeOperatoire` depuis l'issue
   ouverte ; aucun pour la ligne de crédit), et des captures recadrées par `scripts/mode-operatoire/recadrer.py` depuis
   celles des fiches d'aide (`web/public/mode-operatoire/`). `ParcoursNumero` l'ouvre quand `busy` passe à vrai, le
-  ferme à la connexion ; il est `fixed` à gauche à partir de `lg`, dans la page en dessous. 🔴 Aucun clic n'y est
+  ferme à la connexion ; il est `fixed` à gauche à partir de `lg` fenêtre ouverte, dans la page sinon. Au contact
+  perdu, `BoutonFenetreMeta` s'efface : l'encadré `ContactPerdu` porte seul « Reprendre la connexion ». 🔴 Aucun clic n'y est
   nécessaire fenêtre ouverte (un clic ramène la page devant) : tout est déplié, et l'agrandissement d'une capture n'existe
   que fenêtre fermée.
 - **« Écrivez-nous » pendant la connexion** (`POST /tenants/:tenantId/support/connexion`, dans `src/http/support.ts` à

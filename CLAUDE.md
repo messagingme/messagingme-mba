@@ -207,7 +207,10 @@ pour mot son `where`, et élargir l'un sans l'autre ne produit qu'un balayage, s
 
 ⚠️ **Un retour arrière d'image se vérifie contre ce que les migrations appliquées depuis ont RESSERRÉ** : une image
 antérieure à `2a6c2046` échouerait en 23502 à chaque création ou rattachement d'outil (0213, `tool_name` NOT NULL), il
-faudrait d'abord `alter table agent_tool_consommateurs alter column tool_name drop not null`.
+faudrait d'abord `alter table agent_tool_consommateurs alter column tool_name drop not null`. Et contre une valeur
+SENTINELLE que l'ancien code ne sait pas lire : `tenants.essai_fin_le = 'infinity'` (un essai qui attend le numéro) fait
+lever toute image antérieure à `dbc202f22` ; dater d'abord ces essais (la requête :
+`docs/superpowers/plans/2026-12-18-essai-demarre-au-numero.md`).
 
 🔴 **Une migration peut être jouée HORS TRANSACTION** (`-- migrate: no-transaction` en tête, obligatoire pour
 `CREATE INDEX CONCURRENTLY`). Elle n'a alors **aucun filet** : un échec à mi-parcours n'annule rien et la

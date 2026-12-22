@@ -599,6 +599,14 @@ Plan `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md`.
   Le bilan chiffré : `docs/prive/banc-csm/LOT2-2026-12-17.md`. La suite (corriger cette règle et la remesurer, ou passer
   au lot 3) est à trancher par Julien. Essais réels 393 (ce lot) et 394 (la cartographie) à faire.
 
+## 2026-12-18 : un seul geste au contact perdu, et un push parti pendant la CI d'un pair
+
+- **Deux boutons pour un geste** (Julien : « il faut que ce soit le plus logique possible ») : au contact perdu avec la
+  fenêtre de Meta, le rouge « Rouvrir » du lot 3 doublait « Reprendre la connexion » de l'encadré. Il s'efface dans ce
+  cas (`ab1e6627f`) ; il reste pour une annulation ou une erreur de Meta.
+- **Un push pendant la CI d'un pair** (`a01e07949`) : la commande lisait les CI en cours, l'affichait, et poussait
+  quand même. Aucune CI annulée ; la leçon : un contrôle qui imprime n'est pas un contrôle qui arrête.
+
 ## 2026-12-18 : l'essai sans carte démarre à la connexion du numéro
 
 - **La demande** (Julien, voyant « Changer de formule » mener à la page Offre pendant un essai Solo) : « le démarrage de
