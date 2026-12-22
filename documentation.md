@@ -8588,8 +8588,9 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   texte tel que le panneau l'affiche, sans accent ni casse (`elementsHistorique`, `src/csm/console/historique.ts`),
   l'extrait pris dans le message le plus récent qui porte le mot. 🔴 Rouvrir ferme la séance ouverte puis rouvre la
   cible, dans une transaction sous un verrou consultatif de la personne : l'index partiel unique impose cet ordre, et
-  deux rouvertures simultanées le heurteraient sans le verrou. Le bail n'est pas touché, et rouvrir pose `maj_le` (la
-  rétention repart). La séance de suivi (`SeanceDuSuivi`, en mémoire) n'a pas d'historique.
+  deux rouvertures simultanées le heurteraient sans le verrou. 🔴 Rouverte alors qu'elle n'avait pas fini, une séance
+  attend la personne (`mettreEnPause`, `src/csm/console/fil.ts`) : ce qui n'avait pas commencé s'annule, le CSM le dit, et
+  le pas encore en vol perd son bail ; un accord attendu le reste. Rouvrir pose `maj_le` (la rétention repart). La séance de suivi (`SeanceDuSuivi`, en mémoire) n'a pas d'historique.
 
 - **La consigne** est celle de la compétence `accompagner` en variante `console` (`consigneDeLaConsole`,
   `src/csm/consigne.ts`) ; la recette d'un besoin et la famille d'un outil se lisent à la demande. **Les outils MCP** :

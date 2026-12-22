@@ -49,6 +49,8 @@ Les séances fermées restaient déjà en base 30 jours, sans rien pour les retr
   séances listées quand une personne en ouvre 48 en six jours, et la fin de chaque message au-delà de 1 000 caractères
   ignorée par la recherche (un message sur quatre). Une seule borne les remplace, sur le volume total (deux millions de
   caractères, les plus récents d'abord), et la liste monte à 300 séances.
+- **Une séance rouverte attend un message** (Julien, le 22 : « non, il attend ») : fermée en plein travail, elle rejouait
+  ses appels en attente dès la réouverture, des jours plus tard. Ils s'annulent, et le CSM dit qu'il attend.
 
 ## 2026-12-21 : le PDF d'en-tête choisi dans le bloc « Envoi template »
 

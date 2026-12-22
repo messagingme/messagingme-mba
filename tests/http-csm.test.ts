@@ -3,6 +3,7 @@ import { buildServer } from '../src/server';
 import { signSession } from '../src/auth/token';
 import type { EmailIdentity, UserAuthStore } from '../src/auth/store';
 import { FakeQueue } from './fake-queue';
+import { TEXTE_PAUSE } from '../src/csm/console/fil';
 import { monter, reponse, T, U } from './csm-fixtures';
 
 /**
@@ -144,7 +145,14 @@ describe('l’historique et la réouverture (plan 2026-12-21-csm-historique)', (
     const seconde = await ouvrirParLaRoute(server);
     const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${premiere}/rouvrir`, ...h(adminTok), payload: {} });
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toMatchObject({ seance: { id: premiere, ouverte: true, fil: [{ role: 'client', texte: 'Bonjour' }] } });
+    // Son message n'avait pas eu de réponse : la séance rouverte attend la personne, un pas n'appelle ni modèle ni outil.
+    expect(r.json()).toMatchObject({ seance: { id: premiere, ouverte: true, suite_due: false, fil: [{ role: 'client', texte: 'Bonjour' }, { role: 'csm', texte: TEXTE_PAUSE }] } });
+    const pas = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${premiere}/pas`, ...h(adminTok), payload: {} });
+    expect(pas.json()).toMatchObject({ suite: false });
+    expect(m.appelsModele).toHaveLength(0);
+    // Rouverte une seconde fois : elle ne le répète pas.
+    const encore = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${premiere}/rouvrir`, ...h(adminTok), payload: {} });
+    expect((encore.json() as { seance: { fil: unknown[] } }).seance.fil).toHaveLength(2);
     expect((await m.seances.lire(T, U, seconde))!.ouverte).toBe(false);
     expect(await ouvrirParLaRoute(server)).toBe(premiere);
 

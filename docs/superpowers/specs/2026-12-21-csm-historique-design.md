@@ -55,8 +55,9 @@ la vue. Julien veut retrouver ses anciennes conversations, les relire, les conti
   date du dernier échange, extrait avec le mot trouvé en gras, mention « en cours » sur la séance ouverte). Elle dit
   quand l'historique est vide et quand rien ne correspond.
 - Un clic rouvre la séance (sauf celle en cours), remet à zéro l'état local comme le « + » (pause, repères, cadre),
-  revient au fil, le fait défiler jusqu'au message trouvé et le surligne quelques secondes. Si la suite est due, la
-  boucle reprend, comme au montage du panneau.
+  revient au fil, le fait défiler jusqu'au message trouvé et le surligne quelques secondes. Une séance fermée
+  en plein travail ne reprend pas toute seule : elle attend un message (décision de Julien du 2026-12-22, qui remplace la
+  reprise automatique de la première version).
 
 **Ordre de livraison** : l'API d'abord, déployée, puis la console (un écran qui appelle une route neuve casse dès le
 push). À défaut, la console tolère la route absente (404 sans code) : l'icône dit que l'historique n'est pas encore

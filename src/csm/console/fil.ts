@@ -158,6 +158,10 @@ export const RESULTAT_INCONNU = 'Résultat inconnu : la séance a été interrom
   + ' refaire, il a peut-être eu lieu.';
 export const RESULTAT_REFUSE = 'La personne a refusé cet appel : ne le refaites pas sans le lui redemander.';
 export const RESULTAT_ANNULE = 'Annulé : la personne a écrit avant que cet appel parte.';
+export const RESULTAT_FERME = 'Annulé : la séance a été fermée avant que cet appel parte.';
+/** Ce que le CSM dit en tête de reprise d'une séance rouverte qu'il n'avait pas finie (`mettreEnPause`). */
+export const TEXTE_PAUSE = 'Cette séance a été fermée avant que j’aie fini. Rien ne repart tout seul : dites-moi si je reprends, ou ce que'
+  + ' vous voulez changer.';
 
 const appelSchema = z.object({ id: z.string(), outil: z.string(), arguments: z.string() });
 const entreeSchema = z.discriminatedUnion('role', [
@@ -327,18 +331,29 @@ export function reduireLesAnciens(fil: readonly EntreeFil[], garder = RESULTATS_
 }
 
 /** Annule les appels qui n'ont pas commencé (une marque `en_cours` laissée par une copie tuée devient « inconnu »). */
-export function annulerLesAppelsEnAttente(fil: readonly EntreeFil[], le: string): EntreeFil[] {
+export function annulerLesAppelsEnAttente(fil: readonly EntreeFil[], le: string, raison = RESULTAT_ANNULE): EntreeFil[] {
   const attente = appelsEnAttente(fil);
   if (attente.length === 0) return [...fil];
   const termine = (a: AppelEnAttente): EntreeOutil => ({
     id: a.entree?.id ?? nouvelId(), role: 'outil', appel_id: a.appel.id, outil: nomEffectif(a.appel),
     etat: a.entree?.etat === 'en_cours' ? 'inconnu' : 'annule',
-    resultat: a.entree?.etat === 'en_cours' ? RESULTAT_INCONNU : RESULTAT_ANNULE,
+    resultat: a.entree?.etat === 'en_cours' ? RESULTAT_INCONNU : raison,
     ecran: null, erreur: true, emmener: null, montrer: null, rendez_vous: null, go_live: null, le,
   });
   const remplaces = new Map(attente.filter((a) => a.entree !== null).map((a) => [a.entree!.id, termine(a)]));
   const neufs = attente.filter((a) => a.entree === null).map(termine);
   return [...fil.map((e) => remplaces.get(e.id) ?? e), ...neufs];
+}
+
+/**
+ * 🔴 UNE SÉANCE ROUVERTE ATTEND LA PERSONNE (décision de Julien du 2026-12-22) : fermée en plein travail puis rouverte des
+ * jours plus tard, elle rejouait des écritures décidées dans un autre état de l'espace. Ce qui n'avait pas commencé
+ * s'annule, et le CSM le dit : son message sans outil rend la main (`suiteDue`), au panneau qui se remonte compris. `null` :
+ * rien n'était en plan, ou un appel attend l'accord de l'admin, que seul son clic fait partir.
+ */
+export function mettreEnPause(fil: readonly EntreeFil[], le: string): EntreeFil[] | null {
+  if (!suiteDue(fil)) return null;
+  return [...annulerLesAppelsEnAttente(fil, le, RESULTAT_FERME), { id: nouvelId(), role: 'csm', texte: TEXTE_PAUSE, appels: [], le }];
 }
 
 /**

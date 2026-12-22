@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accordAttendu, annulerLesAppelsEnAttente, appelsEnAttente, filSchema, filVersMessages, LECTURES_DE_TIERS, raisonDAccord,
-  reduireLesAnciens, RESULTAT_ANNULE, RESULTAT_INCONNU, RESULTAT_MAX, RESULTAT_REDUIT, RESULTATS_GARDES, suiteDue,
-  texteDeTiersEnContexte, tronquer, vueDuFil, type EntreeFil, type EntreeOutil,
+  accordAttendu, annulerLesAppelsEnAttente, appelsEnAttente, filSchema, filVersMessages, LECTURES_DE_TIERS, mettreEnPause, raisonDAccord,
+  reduireLesAnciens, RESULTAT_ANNULE, RESULTAT_FERME, RESULTAT_INCONNU, RESULTAT_MAX, RESULTAT_REDUIT, RESULTATS_GARDES, suiteDue,
+  TEXTE_PAUSE, texteDeTiersEnContexte, tronquer, vueDuFil, type EntreeFil, type EntreeOutil,
   APERCU_ESSAI_MAX, ESSAI_MAX, INTRO_ESSAI, INTRO_TUNNEL, texteDeLEssai, texteDuTunnel, type EntreeEssai, type EssaiConsole,
 } from '../src/csm/console/fil';
 import { blocResultatOutil } from '../src/agent/prompt';
@@ -68,6 +68,30 @@ describe('un message de la personne annule ce qui n’a pas commencé', () => {
     const messages = filVersMessages([...fil, client('c2')]);
     expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'tool', 'tool', 'user']);
     expect(messages.filter((m) => m.role === 'tool').map((m) => m.tool_call_id).sort()).toEqual(['a1', 'a2']);
+  });
+});
+
+describe('une séance rouverte attend la personne (Julien, 2026-12-22)', () => {
+  it('🔴 des appels en attente ou un message sans réponse : rien ne repart, et le CSM le dit', () => {
+    const enPlan = [client('c1'), csm('m1', [['a1', 'x_y'], ['a2', 'x_z']]), outil('o2', 'a2', 'en_cours', null)];
+    for (const fil of [enPlan, [client('c1')], [client('c1'), csm('m1', [['a1', 'x_y']]), outil('o1', 'a1', 'fait')]]) {
+      expect(suiteDue(fil)).toBe(true);
+      const apres = mettreEnPause(fil, LE)!;
+      expect(suiteDue(apres)).toBe(false);
+      expect(appelsEnAttente(apres)).toEqual([]);
+      expect(apres.at(-1)).toMatchObject({ role: 'csm', texte: TEXTE_PAUSE, appels: [] });
+      expect(filSchema.safeParse(apres).success).toBe(true);
+    }
+    const parAppel = new Map(mettreEnPause(enPlan, LE)!.filter((e): e is EntreeOutil => e.role === 'outil').map((e) => [e.appel_id, e]));
+    expect(parAppel.get('a1')).toMatchObject({ etat: 'annule', resultat: RESULTAT_FERME });
+    expect(parAppel.get('a2')).toMatchObject({ etat: 'inconnu', resultat: RESULTAT_INCONNU });
+    expect(filVersMessages([...mettreEnPause(enPlan, LE)!, client('c2')]).map((m) => m.role)).toEqual(['user', 'assistant', 'tool', 'tool', 'assistant', 'user']);
+  });
+
+  it('rien en plan, ou un accord attendu : le fil ne change pas', () => {
+    expect(mettreEnPause([client('c1'), csm('m1', [], 'Voici.')], LE)).toBeNull();
+    expect(mettreEnPause([csm('m1', [['a1', 'preview_site']]), outil('o1', 'a1', 'a_accorder', null)], LE)).toBeNull();
+    expect(mettreEnPause([], LE)).toBeNull();
   });
 });
 

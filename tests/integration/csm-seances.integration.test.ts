@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
+import { suiteDue } from '../../src/csm/console/fil';
 import { PgEnveloppeCsmStore, PgSeanceCsmStore, HISTORIQUE_CARACTERES_MAX, TEXTE_HISTORIQUE_MAX } from '../../src/csm/console/seance-store.pg';
 
 /**
@@ -228,6 +229,24 @@ describe.skipIf(!url)('la séance du CSM de la console, en base', () => {
     expect((await seancesA.lire(t, u, ouverteAvant))!.ouverte).toBe(true);
     const relue = await poolA.query<{ ouverte: boolean }>(`select ouverte from csm_seances where id = $1`, [fermee.id]);
     expect(relue.rows[0]!.ouverte).toBe(false);
+  });
+
+  it('🔴 rouverte en plein travail, elle attend la personne, et le pas encore en vol n’écrit plus ; déjà ouverte, rien ne bouge', async () => {
+    const { t, u } = await espace('itest-csm-pause');
+    const s = await seancesA.ouvrirOuReprendre(t, u);
+    await poserFil(s.id, [client('c1', 'Crée mon agent')], '1 minute');
+    const jeton = (await seancesA.prendreBail(t, u, s.id, 150))!;
+    // Déjà ouverte (un autre onglet) : son travail continue, le bail reste.
+    expect((await seancesA.rouvrir(t, u, s.id))!.fil).toHaveLength(1);
+    expect(await seancesA.ecrire(t, s.id, jeton, { fil: [client('c1', 'Crée mon agent')] as never }, 150)).toBe(true);
+    // Fermée pendant le pas, puis rouverte avant sa fin : le pas en vol ne peut plus effacer la pause.
+    await seancesA.fermer(t, u, s.id);
+    const rouverte = (await seancesA.rouvrir(t, u, s.id))!;
+    expect(rouverte.fil.map((e) => e.role)).toEqual(['client', 'csm']);
+    expect(suiteDue(rouverte.fil)).toBe(false);
+    expect(await seancesA.ecrire(t, s.id, jeton, { fil: [] }, 150)).toBe(false);
+    expect((await seancesA.lire(t, u, s.id))!.fil).toHaveLength(2);
+    expect(await seancesA.prendreBail(t, u, s.id, 60)).not.toBeNull();
   });
 
   it('🔴 vingt réservations simultanées à un micro-euro du plafond : une seule passe ; un plafond nul ne réserve rien', async () => {

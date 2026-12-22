@@ -4,6 +4,7 @@ import type { DepsBudgetCsm } from '../src/csm/console/budget';
 import type { AppelantCsm, ExecuteurOutilsCsm } from '../src/csm/console/executeur';
 import { unPas, type DepsPasCsm, type IssueCsm } from '../src/csm/console/pas';
 import { ESSAI_DANS_LA_CONSOLE } from '../src/csm/console/cibles';
+import { mettreEnPause } from '../src/csm/console/fil';
 import { OUTILS } from '../src/mcp/outils';
 import { ARGS_DE_SEANCE, outilsDuCsmConsole } from '../src/csm/console/outils';
 import type { ChangementSeance, EnveloppeCsmStore, LigneHistorique, SeanceCsm, SeanceCsmStore } from '../src/csm/console/seance-store.pg';
@@ -96,6 +97,8 @@ export class FauxSeances implements SeanceCsmStore {
     for (const s of this.lignes.values()) {
       if (s.tenantId === t && s.userId === u && s.ouverte && s.id !== id) { s.ouverte = false; s.majLe = this.maj(); }
     }
+    const pause = cible.ouverte ? null : mettreEnPause(cible.fil, this.maintenant().toISOString());
+    if (pause !== null) { cible.fil = pause; cible.jeton = null; cible.bailJusqua = null; }
     cible.ouverte = true;
     cible.majLe = this.maj();
     return this.copie(cible);

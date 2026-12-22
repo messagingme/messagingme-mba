@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { filSchema, type EntreeFil } from './fil';
+import { filSchema, mettreEnPause, type EntreeFil } from './fil';
 
 /**
  * LA SÉANCE DU CSM DE LA CONSOLE, EN BASE (lot 4, livraison 4.2 ; migration 0356). Une séance par admin et par espace
@@ -77,7 +77,10 @@ export interface SeanceCsmStore {
    * d'abord, avec leurs seuls textes visibles (jamais le fil entier, jamais un résultat d'outil).
    */
   historique(tenantId: string, userId: string, limite: number, avecTextes: boolean): Promise<LigneHistorique[]>;
-  /** Ferme la séance ouverte de la personne (si c'en est une autre) et rouvre celle-ci ; `null` : pas à elle, ou absente. */
+  /**
+   * Ferme la séance ouverte de la personne (si c'en est une autre) et rouvre celle-ci, en pause si elle n'avait pas fini
+   * (`mettreEnPause`) ; déjà ouverte, elle est rendue telle quelle. `null` : pas à elle, ou absente.
+   */
   rouvrir(tenantId: string, userId: string, id: string): Promise<SeanceCsm | null>;
   /** Efface les séances sans activité depuis `jours` jours ; rend leur nombre. */
   purgerInactives(jours: number): Promise<number>;
@@ -217,33 +220,34 @@ export class PgSeanceCsmStore implements SeanceCsmStore {
     // 🔴 L'index partiel unique (une séance ouverte par personne) impose l'ordre : fermer, puis ouvrir. Deux rouvertures
     // simultanées (un double clic sur deux séances) le heurteraient chacune après avoir fermé ce qu'elle voyait ouvert :
     // le verrou de la personne les sérialise, et toute requête passe par le client qui le tient.
-    // Le bail n'est pas touché : une séance fermée en plein pas garde le sien jusqu'à son échéance, et deux pas ne
-    // tournent jamais ensemble sur elle.
+    // Une séance mise en pause perd son bail : un pas encore en vol (fermée puis rouverte en moins d'une minute) écrirait
+    // sinon son propre fil par-dessus la pause. Sans pause, le bail reste à qui le tient.
     const client = await this.pool.connect();
     try {
       await client.query('begin');
       await client.query(`select pg_advisory_xact_lock(hashtext('csm-seance:' || $1::text || ':' || $2::text))`, [tenantId, userId]);
-      const cible = await client.query(`select id from csm_seances where id = $1 and tenant_id = $2 and user_id = $3 for update`, [id, tenantId, userId]);
-      if ((cible.rowCount ?? 0) === 0) {
+      const cible = await client.query<LigneSeance>(`select ${COLONNES} from csm_seances where id = $1 and tenant_id = $2 and user_id = $3 for update`, [id, tenantId, userId]);
+      if (!cible.rows[0]) {
         await client.query('rollback');
         return null;
       }
+      // Le fil se lit AVANT toute écriture (relecture du lot) : une séance qu'une image ne sait pas lire ne devient jamais
+      // l'ouverte, sinon chaque ouverture du panneau répondrait 500.
+      const avant = seanceDe(cible.rows[0]);
+      const pause = avant.ouverte ? null : mettreEnPause(avant.fil, new Date().toISOString());
       await client.query(
         `update csm_seances set ouverte = false, maj_le = now() where tenant_id = $1 and user_id = $2 and ouverte and id <> $3`,
         [tenantId, userId, id],
       );
       const r = await client.query<LigneSeance>(
-        `update csm_seances set ouverte = true, maj_le = now() where id = $1 and tenant_id = $2 and user_id = $3 returning ${COLONNES}`,
-        [id, tenantId, userId],
+        `update csm_seances
+            set ouverte = true, maj_le = now(), fil = coalesce($4::jsonb, fil),
+                bail_jeton = case when $4::jsonb is null then bail_jeton end,
+                bail_jusqua = case when $4::jsonb is null then bail_jusqua end
+          where id = $1 and tenant_id = $2 and user_id = $3 returning ${COLONNES}`,
+        [id, tenantId, userId, pause === null ? null : JSON.stringify(pause)],
       );
-      const ligne = r.rows[0];
-      if (!ligne) {
-        await client.query('rollback');
-        return null;
-      }
-      // Le fil se lit AVANT de valider (relecture du lot) : une séance qu'une image ne sait pas lire ne devient jamais
-      // l'ouverte, sinon chaque ouverture du panneau répondrait 500.
-      const seance = seanceDe(ligne);
+      const seance = seanceDe(r.rows[0]!);
       await client.query('commit');
       return seance;
     } catch (err) {

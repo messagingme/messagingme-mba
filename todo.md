@@ -60,11 +60,6 @@ Plan `docs/superpowers/plans/2026-12-21-csm-historique.md`. Corrigés dans le lo
 historique plein gelait la copie de l'API : bornes SQL et tri préalable), le « + » qui bouclait sur un 404, l'échec de
 réouverture invisible, la réouverture enregistrée avant de lire le fil, le libellé d'un 503.
 
-- **Une séance rouverte relance les appels qu'elle avait en attente** (`PanneauCsm.tsx`, `avancer` si `suite_due`) :
-  fermée en plein travail par le « + », puis rouverte des jours plus tard, elle exécute des écritures décidées dans un
-  autre état de l'espace, sans nouveau message, et paie un tour de modèle. Piste : annuler les appels pas encore partis
-  à la réouverture (`annulerLesAppelsEnAttente`, comme un message), sous le bail. À décider : ne plus reprendre la
-  boucle à la réouverture contredit « comme au montage » de la conception.
 - **Une réponse de réouverture en retard** peut remettre à l'écran une autre séance que l'ouverte : une boucle de
   l'ancienne séance qui démarre pendant la requête (essai, oui ou étape transmis), ou un double clic sur deux séances.
   Piste : figer la liste pendant la réouverture, et ignorer un `recevoir` d'une autre séance que la courante.
