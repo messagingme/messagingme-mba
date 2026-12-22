@@ -590,17 +590,23 @@ function Ecran({ tenantId }: { tenantId: string }) {
       {creation === null && (
         <div className="grid gap-4 md:grid-cols-2" data-testid="agent-choix">
           <CarteCreation
-            testid="agent-simple-commencer" visuel={<Mascotte etat="accueil" taille={72} suitLeCurseur />}
+            visuel={<Mascotte etat="accueil" taille={72} suitLeCurseur />}
             titre={t('Simple', 'Simple')}
             texte={t('Prêt en 2 minutes : quatre questions, et votre agent est actif.', 'Ready in 2 minutes: four questions, and your agent is active.')}
-            onCommencer={() => setCreation('simple')}
-          />
+          >
+            <Bouton data-testid="agent-simple-commencer" className="self-start" aria-label={t('Commencer : Simple', 'Start: Simple')} onClick={() => setCreation('simple')}>
+              {t('Commencer', 'Start')}
+            </Bouton>
+          </CarteCreation>
           <CarteCreation
-            testid="agent-options-commencer" visuel={<Icone nom="reglages" className="h-9 w-9" />}
+            visuel={<Icone nom="reglages" className="h-9 w-9" />}
             titre={t('Toutes les options', 'All options')}
             texte={t('Un entretien complet, puis les outils, le modèle et tous les réglages.', 'A full interview, then tools, model and every setting.')}
-            onCommencer={() => setCreation('options')}
-          />
+          >
+            <Bouton data-testid="agent-options-commencer" className="self-start" aria-label={t('Commencer : Toutes les options', 'Start: All options')} onClick={() => setCreation('options')}>
+              {t('Commencer', 'Start')}
+            </Bouton>
+          </CarteCreation>
         </div>
       )}
       <div className={`${cardCls} flex flex-col gap-2`}>
@@ -669,11 +675,11 @@ function Ecran({ tenantId }: { tenantId: string }) {
   );
 }
 
-/** Une des deux cartes de l'écran de choix : les deux ont la même taille et un seul bouton. */
-function CarteCreation({ testid, visuel, titre, texte, onCommencer }: {
-  testid: string; visuel: ReactNode; titre: string; texte: string; onCommencer: () => void;
-}) {
-  const t = useT();
+/**
+ * Une des deux cartes de l'écran de choix : les deux ont la même taille. Son seul bouton s'écrit chez l'appelant, identifiant en
+ * clair : le guide le vise, et `web/lib/guide/parcours.test.ts` le cherche dans le code.
+ */
+function CarteCreation({ visuel, titre, texte, children }: { visuel: ReactNode; titre: string; texte: string; children: ReactNode }) {
   return (
     <div className={`${cardCls} flex flex-col justify-between gap-4`}>
       <div className="flex items-center gap-3">
@@ -683,9 +689,7 @@ function CarteCreation({ testid, visuel, titre, texte, onCommencer }: {
           <p className="text-sm text-ink-700">{texte}</p>
         </div>
       </div>
-      <Bouton data-testid={testid} className="self-start" aria-label={`${t('Commencer', 'Start')} : ${titre}`} onClick={onCommencer}>
-        {t('Commencer', 'Start')}
-      </Bouton>
+      {children}
     </div>
   );
 }
