@@ -725,6 +725,8 @@ const OUVERTES: ReadonlyArray<{ motif: RegExp; raison: string }> = [
   // autorise est un jeton de CHOIX signé, qui porte la liste des espaces permis et dont la route vérifie que
   // l'espace demandé s'y trouve. Sa propre sonde (10) attaque cette vérification.
   { motif: /^\/auth\/choose-workspace$/, raison: 'entrée : autorisé par un jeton de choix signé, pas par une session' },
+  // La page de proposition d'un prospect : il n'a pas de compte, le mot de passe du corps l'autorise.
+  { motif: /^\/propositions\/:nom\/ouvrir$/, raison: 'entrée : la page d’un prospect, autorisée par le mot de passe du corps' },
   // Le formulaire de contact de la vitrine : un visiteur n'a par définition aucun compte.
   { motif: /^\/vitrine\/contact$/, raison: 'formulaire de contact public de la vitrine' },
   { motif: /^\/vitrine\/livre-blanc$/, raison: 'formulaire public du livre blanc de la vitrine' },

@@ -156,7 +156,7 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
               />
               <ChampTexte
                 libelle={t('Adresse de la page, après app.messagingme.fr/devis/', 'Page address, after app.messagingme.fr/devis/')} valeur={identite.nom} max={40}
-                testid="proposition-nom" fige={enLigne} onValeur={(nom) => identifier({ nom: nom.toLowerCase() })}
+                testid="proposition-nom" fige={page.aUnMotDePasse} onValeur={(nom) => identifier({ nom: nom.toLowerCase() })}
                 faux={adresseFausse ? t('Des lettres sans accent, des chiffres et des tirets, 2 au moins', 'Letters without accents, digits and dashes, at least 2') : null}
               />
               <ChampTexte
@@ -168,9 +168,9 @@ export function EditeurPage({ jeton, initiale, onPerdue, onFermer, onRecharger, 
                 onValeur={(site) => identifier({ site })}
               />
             </div>
-            {enLigne && (
+            {page.aUnMotDePasse && (
               <p className="text-xs text-ink-500">
-                {t('L’adresse d’une page en ligne ne change plus : son client l’a reçue.', 'The address of an online page no longer changes: its customer has it.')}
+                {t('L’adresse d’une page déjà mise en ligne ne change plus : son client l’a reçue. Pour un autre client, créez une page à partir de celle-ci.', 'The address of a page that has been online no longer changes: its customer has it. For another customer, create a page from this one.')}
               </p>
             )}
           </Bloc>

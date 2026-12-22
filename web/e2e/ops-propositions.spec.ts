@@ -98,7 +98,8 @@ test('d’une page à la suivante : recopier, régler, voir le total bouger, met
 
   await page.getByTestId('proposition-acces-copier').click();
   await expect(page.getByTestId('proposition-acces-copier')).toHaveText('Copié');
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://app.messagingme.fr/devis/ete/\nMot de passe : Exemple-1234-5678');
+  // Windows range les retours à la ligne du presse-papiers en « \r\n ».
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r/g, '')).toBe('https://app.messagingme.fr/devis/ete/\nMot de passe : Exemple-1234-5678');
   await page.getByTestId('proposition-acces-changer').click();
   await repondreSurPlace(page, true);
   await expect(page.getByTestId('proposition-acces-mot-de-passe')).toHaveText('Exemple-8765-4321');
@@ -108,6 +109,8 @@ test('d’une page à la suivante : recopier, régler, voir le total bouger, met
   await page.getByTestId('proposition-archiver').click();
   await repondre(page, true, 'ne pourra plus l’ouvrir');
   await expect(page.getByTestId('proposition-publier')).toHaveText('Remettre en ligne');
+  // Archivée, elle garde l'adresse que son client a reçue : un autre client se fait par une copie.
+  await expect(page.getByTestId('proposition-nom')).toBeDisabled();
   await page.getByTestId('proposition-retour').click();
   await page.getByTestId('propositions-archivees').click();
   await expect(page.getByTestId('propositions-ligne-ete')).toContainText('Archivée');

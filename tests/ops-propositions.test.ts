@@ -102,15 +102,28 @@ describe('créer une page', () => {
     const source = await brouillon();
     const { reglages } = store.pages.get(source.id)!;
     reglages.miseEnPlace.cartes[0]!.points = ['Atelier chez EXEMPLE  & fils, avec les équipes Exemple & Filsdorf', 'Copil chez {entreprise}'];
+    reglages.miseEnPlace.cartes[0]!.titre = 'Cadrage Exemple & Fils';
     reglages.miseEnPlace.options[0]!.nom = 'Renfort Exemple & Fils';
     Object.assign(reglages.cas[0]!, { nom: 'Promos Exemple & Fils', description: 'Les clients d’Exemple & Fils.', destinataires: 'clients Exemple & Fils' });
     const { corps } = await appeler('POST', '', { entreprise: 'Autre $& SA', nom: 'autre', siren: null, site: null, depuis: source.id });
     const { miseEnPlace, cas } = corps.page.reglages;
-    expect(miseEnPlace.cartes[0].points).toEqual(['Atelier chez {entreprise}, avec les équipes Exemple & Filsdorf', 'Copil chez {entreprise}']);
+    expect(miseEnPlace.cartes[0]).toEqual({
+      titre: 'Cadrage {entreprise}', points: ['Atelier chez {entreprise}, avec les équipes Exemple & Filsdorf', 'Copil chez {entreprise}'],
+    });
     expect(miseEnPlace.options[0].nom).toBe('Renfort {entreprise}');
     expect(cas[0]).toMatchObject({ nom: 'Promos {entreprise}', description: 'Les clients d’{entreprise}.', destinataires: 'clients {entreprise}' });
     await server.close();
   });
+
+  it.each([['droite', "Pain d'Épi", 'Pain d’Épi'], ['courbe', 'Pain d’Épi', "Pain d'Épi"]])(
+    '🔴 une entreprise saisie avec une apostrophe %s est reconnue là où un texte la cite avec l’autre', async (_quoi, saisie, citee) => {
+      const { appeler, brouillon, store, server } = monter();
+      const source = await brouillon({ entreprise: saisie });
+      store.pages.get(source.id)!.reglages.miseEnPlace.cartes[0]!.points = [`Atelier chez ${citee}`];
+      const { corps } = await appeler('POST', '', { entreprise: 'Autre SA', nom: 'autre', siren: null, site: null, depuis: source.id });
+      expect(corps.page.reglages.miseEnPlace.cartes[0].points).toEqual(['Atelier chez {entreprise}']);
+      await server.close();
+    });
 
   it('une page source inconnue : 404, et rien n’est créé', async () => {
     const { appeler, store, server } = monter();
@@ -188,6 +201,18 @@ describe('enregistrer une page', () => {
     const ailleurs = await appeler('PUT', `/${p.id}`, { ...IDENTITE, nom: 'ailleurs', version: p.version, reglages: reglagesInventes() });
     expect(ailleurs.statut).toBe(422);
     expect((await appeler('GET', `/${p.id}`)).corps.page).toMatchObject({ nom: 'exemple-fils', version: p.version });
+    await server.close();
+  });
+
+  it('🔴 une page ARCHIVÉE garde son adresse : renommée pour un autre, elle s’ouvrirait avec le mot de passe du premier', async () => {
+    const { appeler, enLigne, server } = monter();
+    const p = await enLigne();
+    const archivee = (await appeler('POST', `/${p.id}/archive`)).corps.page;
+    const martin = { ...IDENTITE, entreprise: 'Martin SA', nom: 'martin', version: archivee.version, reglages: reglagesInventes() };
+    const renommee = await appeler('PUT', `/${p.id}`, martin);
+    expect([renommee.statut, renommee.corps.code]).toEqual([422, 'adresse_figee']);
+    // Le reste d'une page archivée se corrige encore.
+    expect((await appeler('PUT', `/${p.id}`, { ...martin, nom: 'exemple-fils' })).statut).toBe(200);
     await server.close();
   });
 

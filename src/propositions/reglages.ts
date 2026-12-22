@@ -136,7 +136,8 @@ export function reglagesDeZero(maintenant: Date): ReglagesPage {
  * 🔴 Un texte qui nomme le client de la première dit `{entreprise}` à la place : le nouveau lirait sinon chez qui on travaille.
  */
 export function reglagesRepris(source: { entreprise: string; reglages: ReglagesPage }, maintenant: Date): ReglagesPage {
-  const nom = source.entreprise.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  // L'apostrophe droite d'un clavier et la courbe de nos textes sont la même.
+  const nom = source.entreprise.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+').replace(/['’]/g, "['’]");
   const cite = new RegExp(`(?<![\\p{L}\\p{N}])${nom}(?![\\p{L}\\p{N}])`, 'giu');
   const pourUnAutre = (texte: string): string => texte.replace(cite, '{entreprise}');
   const { calendrier, miseEnPlace, cas } = source.reglages;

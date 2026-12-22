@@ -75,8 +75,10 @@ export class Propositions {
   }
 
   /**
-   * Enregistre la page lue en `version`. 🔴 En ligne, elle reste complète et garde son adresse : son client l'a sous les yeux,
-   * et un prix vidé lui montrerait un total faux.
+   * Enregistre la page lue en `version`. 🔴 En ligne, elle reste complète : son client l'a sous les yeux, et un prix vidé lui
+   * montrerait un total faux.
+   * 🔴 Dès qu'elle a un mot de passe, même archivée, elle garde son adresse : renommée pour un autre client, elle s'ouvrirait
+   * avec le mot de passe du premier, qui lirait ses prix. Un autre client se fait par une copie.
    */
   async enregistrer(
     id: string, version: number, champs: ChampsProposition, par: string,
@@ -84,8 +86,8 @@ export class Propositions {
     const avant = await this.deps.store.lire(id);
     if (!avant) return { issue: 'inconnue' };
     if (avant.version !== version) return { issue: 'version' };
+    if (avant.motDePasseChiffre !== null && champs.nom !== avant.nom) return { issue: 'adresse_figee' };
     if (avant.statut === 'en_ligne') {
-      if (champs.nom !== avant.nom) return { issue: 'adresse_figee' };
       const manques = manquesAvantMiseEnLigne(champs);
       if (manques.length > 0) return { issue: 'incomplete', manques };
     }

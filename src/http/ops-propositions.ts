@@ -22,7 +22,7 @@ const REFUS = {
   source_inconnue: [404, 'la page de départ n’existe plus'],
   version: [409, 'quelqu’un a modifié cette page depuis que vous l’avez ouverte : rechargez-la'],
   adresse_prise: [409, 'cette adresse est déjà prise par une autre page'],
-  adresse_figee: [422, 'l’adresse d’une page en ligne ne change plus : son client l’a reçue'],
+  adresse_figee: [422, 'l’adresse d’une page déjà mise en ligne ne change plus : son client l’a reçue. Pour un autre client, créez une page à partir de celle-ci'],
   incomplete: [422, 'il manque des réglages pour montrer cette page à un client'],
 } as const;
 
