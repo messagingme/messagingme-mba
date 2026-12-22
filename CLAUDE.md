@@ -247,19 +247,19 @@ Ce qui ne doit plus JAMAIS entrer dans le manuel : un compteur calculable (files
 reste), ou un détail de `DEPLOY.md`. La § « Gouvernance documentaire » du manuel porte la règle complète.
 
 🔴 **LES AUDITS ONT QUITTÉ LE DÉPÔT LE 2026-09-23, ET ON LIT LE BILAN À LEUR PLACE.** Ils décrivent des
-faiblesses, dont certaines encore ouvertes, avec le scénario pour les exploiter ; le dépôt est PUBLIC depuis le
-2026-09-15. Les quatorze groupes d'audits (2026-07-18 au 2026-09-21) vivent donc dans `docs/prive/`, non
-versionné, et **`docs/prive/BILAN-AUDITS-2026-09-22.md` les remplace à la lecture** : 389 constats, 130 faits,
-46 écartés par une décision écrite, le reste ouvert, avec l'ordre des lots validé par Julien et, en annexe,
-chaque point restant et son statut. Un audit ne se lit plus que pour comprendre une décision précise.
-⚠️ Ils restent dans l'HISTORIQUE git : ce déplacement ne porte que sur l'état courant, comme pour l'adresse
-d'origine du VPS. La parade durable est côté serveur, jamais documentaire.
+faiblesses, dont certaines encore ouvertes, avec le scénario pour les exploiter. Les quatorze groupes d'audits
+(2026-07-18 au 2026-09-21) vivent donc dans `docs/prive/`, non versionné, et
+**`docs/prive/BILAN-AUDITS-2026-09-22.md` les remplace à la lecture** : chaque constat, son statut et l'ordre des lots
+validé par Julien. Un audit ne se lit plus que pour comprendre une décision précise. ⚠️ Ils restent dans l'HISTORIQUE
+git, comme l'adresse d'origine du VPS : la parade durable est côté serveur, jamais documentaire.
+
+🔴 **LE DÉPÔT EST PUBLIC (depuis le 2026-09-15), SON HISTORIQUE AUSSI : aucun nom de client ou de prospect, aucun prix ni
+condition négociée, MESSAGE DE COMMIT compris** (seule exception, l'adresse d'une page de `DOSSIERS_PRIVES`). Ils vont
+dans `docs/prive/` ou le dépôt du client ; relire ses lignes ajoutées et son message avant de pousser.
 
 **Le seul plan encore dans le dépôt** : [PLAN.md](PLAN.md), les deux programmes terminés le 2026-09-01. Le
-backlog vit dans `todo.md`, le récit daté dans `docs/JOURNAL-TECHNIQUE.md`.
-
-⚠️ **Cette section annonçait « sept lots, aucun commencé » jusqu'au 2026-09-04**, alors qu'ils étaient déployés
-depuis deux jours. Un pointeur qui décrit un ÉTAT vieillit ; un pointeur qui dit seulement OÙ EST QUOI, non.
+backlog vit dans `todo.md`, le récit daté dans `docs/JOURNAL-TECHNIQUE.md`. ⚠️ Un pointeur qui décrit un ÉTAT vieillit ;
+un pointeur qui dit seulement OÙ EST QUOI, non.
 
 ## Règles spécifiques au projet
 

@@ -166,6 +166,17 @@ propose deux cartes : Simple (trois questions, agent actif à la fin) et Toutes 
   clic, pas à la fin ; un 404 sur la route neuve se lit « arrive dans quelques minutes », la console étant publiée avant
   l'API.
 
+## 2026-12-21 : une seconde page de proposition privée sur la vitrine
+
+La première date du 9 décembre : une page chiffrée derrière un mot de passe, où un prospect règle ses hypothèses, voit le
+total bouger et télécharge son devis. La seconde part de la même base, recopiée dans le dépôt de son client.
+
+- **Ce qui vit ici** : la page chiffrée, son nom dans `DOSSIERS_PRIVES`, une réécriture de `site/vercel.json`. Le calcul, le
+  jeton de facturation et les documents vivent dans une fonction à part, propre à chaque client.
+- **Vérifié** : les 29 fichiers de tests qui touchent la vitrine, la page en ligne déchiffrée avec son mot de passe, le devis
+  lu et réécrit par l'adresse de la vitrine, un code faux refusé, aucun fichier du dépôt client servi.
+- **La suite** : le constructeur de pages dans `/ops`, en pause (`todo.md`).
+
 ## 2026-12-21 : l'historique des séances du CSM de la console, et la recherche dedans
 
 Plan `docs/superpowers/plans/2026-12-21-csm-historique.md`, conception `docs/superpowers/specs/2026-12-21-csm-historique-design.md`.
