@@ -735,7 +735,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
         <span aria-hidden="true" data-testid="entete-separateur" className="ml-4 hidden h-6 w-px shrink-0 bg-ink-200 sm:block lg:ml-0" />
         {/* `min-w-0 flex-1` : sur un téléphone, les onglets défilent DANS leur zone au lieu de pousser le menu de
             compte hors de l'écran (mesuré le 2026-09-25 : « Performance Lab » passait sous l'avatar). */}
-        <nav aria-label={t('Sections', 'Sections')} className="ml-2 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto" data-testid="onglets">
+        <nav aria-label={t('Sections', 'Sections')} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto sm:ml-2" data-testid="onglets">
           {ongletsVisibles.map((o) => (
             <Link
               key={o.cle}
@@ -744,7 +744,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
               data-verrouille={o.verrouille ? 'oui' : undefined}
               title={o.verrouille ? raisonVerrou(o.verrouille) : undefined}
               aria-current={onglet === o.cle ? 'page' : undefined}
-              className={`whitespace-nowrap rounded-controle px-3 py-1.5 text-sm font-medium transition-colors duration-150 ${
+              className={`whitespace-nowrap rounded-controle px-2 py-1.5 text-sm font-medium transition-colors duration-150 sm:px-3 ${
                 onglet === o.cle
                   ? 'bg-brand-50 text-brand-700'
                   : o.verrouille ? 'text-ink-400 hover:bg-ink-100' : 'text-ink-500 hover:bg-ink-100 hover:text-ink-900'

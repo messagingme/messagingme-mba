@@ -10,12 +10,14 @@ import { test, expect, type Page } from './aide/test';
  */
 const FR = 'Relancez la connexion depuis votre application';
 const EN = 'Start the connection again from your application';
+/** D'autres écrans finissent par la même phrase : c'est son début qui désigne celle de cette page. */
+const DEBUT = 'This page opens from your application';
 
 /** Le texte de la page dans une langue neuve, lu dans son dictionnaire : le test suit une traduction retouchée. */
 function traduit(langue: 'es' | 'pt' | 'de' | 'it'): string {
   const dico = JSON.parse(readFileSync(join(__dirname, '..', 'lib', 'langues', `${langue}.json`), 'utf8')) as Record<string, string>;
-  const cle = Object.keys(dico).find((k) => k.startsWith(EN));
-  if (!cle) throw new Error(`« ${EN} » n’est pas traduit en ${langue}`);
+  const cle = Object.keys(dico).find((k) => k.startsWith(DEBUT) && k.includes(EN));
+  if (!cle) throw new Error(`« ${DEBUT}… ${EN} » n’est pas traduit en ${langue}`);
   return dico[cle]!;
 }
 async function pays(page: Page, code: string | null): Promise<void> {

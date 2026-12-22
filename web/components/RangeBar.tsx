@@ -72,7 +72,7 @@ export function RangeBar({ title, range, onChange }: {
             </button>
           ))}
         </div>
-        <div className="inline-flex items-center gap-1.5">
+        <div className="inline-flex flex-wrap items-center gap-1.5">
           <input type="date" value={draftFrom} max={draftTo || today} onChange={(e) => setDraftFrom(e.target.value)} className={inputCls} />
           <span className="text-ink-400">→</span>
           <input type="date" value={draftTo} min={draftFrom} max={today} onChange={(e) => setDraftTo(e.target.value)} className={inputCls} />
