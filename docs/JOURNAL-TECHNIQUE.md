@@ -16,7 +16,13 @@ fiche par conversation jusqu'à 80 % de la limite.
 - **Ce que la lecture du contrat a changé** : les médias de l'historique ont la forme d'un message neuf, et notre lecteur ne
   regarde pas le champ. S'abonner chez Meta avant ce lot aurait fait répondre l'agent IA à de vieilles photos.
 - **La migration 0365** est partie seule (`d74b5b7d6`), appliquée avec le déploiement d'une session voisine.
-- **Fermé** : la liste d'espaces est vide, et l'app de Meta n'est abonnée à rien de neuf. L'essai réel (tâche 7) ouvre la suite.
+- **Relecture** : un rouge (une demande refusée ou échouée ne repartait pas après une reconnexion) et quatre jaunes remontés,
+  parce que Meta n'accepte qu'une demande et que chacun perdait l'import pour de bon. Tous corrigés, tests vus rouges d'abord.
+- **Le typage a vu ce qu'aucun test ne voyait** : ma classe portait le nom de celle de l'historique des réglages, et
+  `src/index.ts` important les deux, l'API n'aurait pas démarré. Un câblage se vérifie par `tsc`, pas par la suite.
+- **Déploiement** `51052105762` (`7c43bba24`, sans migration), relu en production : code dans l'image, tables vides, messages
+  entrants reçus après la bascule, webhook sans signature refusé en 403.
+- **Fermé** : la liste d'espaces est vide, et l'app de Meta n'est abonnée à rien de neuf. L'essai réel 405 ouvre la suite.
 
 ## 2026-12-22 : la coexistence ne fait perdre ni le catalogue, ni les étiquettes, ni le message d'absence
 

@@ -2,9 +2,9 @@
 
 ## L'import de l'historique WhatsApp : la suite (spec `docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`)
 
-Le lot 1 est écrit et fermé à tous (`HISTORIQUE_WHATSAPP_ESPACES` vide). 🔴 Dans cet ordre :
+Le lot 1 est en production et fermé à tous (`HISTORIQUE_WHATSAPP_ESPACES` vide). 🔴 Dans cet ordre :
 
-- **L'essai réel** : abonner l'app de Meta à `history` et `smb_app_state_sync` APRÈS le déploiement du lot 1, ajouter un
+- **L'essai réel** : abonner l'app de Meta à `history` et `smb_app_state_sync` (possible depuis le 2026-12-22), ajouter un
   espace d'essai en Solo à la liste, y relier un numéro qui a un vrai passé. Relire d'abord la version 5 de la fenêtre de Meta.
 - **Lot 2** : la question dans le tunnel, l'affichage « Repris de WhatsApp » dans l'Inbox, la carte d'état, l'effacement des
   fiches importées muettes au retour en Free, l'export de l'historique d'un contact, et les fils qui n'ont que des messages
