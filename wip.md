@@ -18,6 +18,16 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
+## L'IMPORT DE L'HISTORIQUE WHATSAPP (LOT 1 EN PRODUCTION ET FERMÉ À TOUS ; EN ATTENTE D'UN NUMÉRO D'ESSAI)
+
+Reprendre, à la connexion en coexistence, les anciennes conversations de l'application, à partir du Solo (conception
+`docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`, trois lots). Le lot 1 (réception, demande à Meta,
+écriture) est en production depuis le 2026-12-22, et l'app de Meta est abonnée aux deux champs. Rien n'a encore tourné avec
+le vrai Meta. Reste, dans cet ordre :
+- **l'essai réel 405** : un numéro de l'application WhatsApp Business avec un vrai passé, et un espace de test en Solo. L'espace
+  entre dans la liste AVANT que le numéro soit relié, Meta n'acceptant qu'une demande par connexion ;
+- **les cinq points à régler avant un client**, puis **les lots 2 et 3** : `todo.md`.
+
 ## LE TUNNEL DU NUMÉRO ACCOMPAGNÉ (LOT 1 EN LIGNE LE 2026-12-17 ; LOTS 2 À 4 À FAIRE)
 
 La page « Connecter WhatsApp » reprise à la demande de Julien (conception

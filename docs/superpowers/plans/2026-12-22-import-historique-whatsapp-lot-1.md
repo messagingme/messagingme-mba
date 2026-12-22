@@ -83,11 +83,11 @@ d'un numéro et le receveur la nomment. Donc poussée seule, déployée en `migr
   `(conversation_id, envoye_le)`.
 - `contacts_nee_de_check` accepte aussi `whatsapp_historique`, reposée `not valid` comme en 0348.
 
-- [ ] Lire le numéro libre (`npm run migrations`), écrire le fichier : `lock_timeout` de 5 s, les deux sens et le retour
+- [x] Lire le numéro libre (`npm run migrations`), écrire le fichier : `lock_timeout` de 5 s, les deux sens et le retour
   arrière en tête.
-- [ ] Jouer toutes les migrations sur le banc PGlite. Vérifier : effacer un `phone_numbers` vide la demande et le tampon ;
+- [x] Jouer toutes les migrations sur le banc PGlite. Vérifier : effacer un `phone_numbers` vide la demande et le tampon ;
   effacer une conversation vide ses messages repris.
-- [ ] `npx vitest run tests/migration-directives.test.ts` vert, commit, CI, déploiement `migration=avant`, relecture en base.
+- [x] `npx vitest run tests/migration-directives.test.ts` vert, commit, CI, déploiement `migration=avant`, relecture en base.
 
 ### Tâche 2 : le receveur met l'historique à part
 
@@ -97,15 +97,15 @@ d'un numéro et le receveur la nomment. Donc poussée seule, déployée en `migr
 Dans `store.pg.ts` : `ranger(morceau): Promise<boolean>`, une seule instruction, qui n'insère que si la demande du numéro est
 à `demandee`. `ReceiverOptions` gagne `rangerHistorique`, **requise**.
 
-- [ ] Écrire les tests, `tests/historique-whatsapp-lecture.test.ts` et `tests/receiver.test.ts` :
+- [x] Écrire les tests, `tests/historique-whatsapp-lecture.test.ts` et `tests/receiver.test.ts` :
   - un média sous `field: 'history'` : rien en file, un morceau rangé ;
   - un payload mêlé : seul le vrai message part en file, sans aucune trace de l'historique ;
   - un payload ordinaire : le même objet en file, `rangerHistorique` jamais appelé ;
   - `rangerHistorique` qui échoue : 500, et rien en file (Meta réessaiera) ;
   - un corps signé de 2,9 Mo : 200 ; 2,9 Mo sur une autre route : toujours 413 ;
   - 360dialog : l'historique est écarté, jamais mis en file.
-- [ ] Les voir échouer, puis écrire. `bodyLimit: 4_000_000` sur `POST /webhooks/meta` seulement.
-- [ ] Les voir passer, avec `tests/handler.test.ts` et `npm run auto-attaque`. Commit.
+- [x] Les voir échouer, puis écrire. `bodyLimit: 4_000_000` sur `POST /webhooks/meta` seulement.
+- [x] Les voir passer, avec `tests/handler.test.ts` et `npm run auto-attaque`. Commit.
 
 ### Tâche 3 : dépouiller et choisir (code pur)
 
@@ -118,7 +118,7 @@ Dans `store.pg.ts` : `ranger(morceau): Promise<boolean>`, une seule instruction,
 - `choisirFils(fils: ResumeFil[], o: { depuis: Date | null; places: number | null; connus: ReadonlySet<string> }): ResumeFil[]`
 - `placesPourImport(limite: number | null, comptees: number): number | null` = `max(0, floor(limite * 0.8) - comptees)`
 
-- [ ] Écrire les tests :
+- [x] Écrire les tests :
   - `from` égal au numéro affiché de l'entreprise, ponctuation ôtée : `out` ; sinon `in` ;
   - sans identifiant ou sans date lisible : message ignoré ; `media_placeholder` : `[média]`, remplacé par le type réel si
     son webhook arrive ;
@@ -127,7 +127,7 @@ Dans `store.pg.ts` : `ranger(morceau): Promise<boolean>`, une seule instruction,
   - `placesPourImport(250, 10)` vaut 190, `(250, 230)` vaut 0, `(null, 9)` vaut `null` ;
   - 1 000 fils et 200 places : les 200 plus récents ; un numéro de `connus` passe même à 0 place ;
   - un fil plus vieux que `depuis` n'est jamais choisi, même connu.
-- [ ] Les voir échouer, écrire, les voir passer. Commit.
+- [x] Les voir échouer, écrire, les voir passer. Commit.
 
 ### Tâche 4 : écrire les conversations
 
@@ -142,7 +142,7 @@ L'ordre compte, car un verrou long sur `conversations` retarderait les vrais mes
 3. seconde lecture : messages par paquets de 500, `on conflict do nothing`, sans ceux déjà dans `conversation_messages` ;
 4. une transaction : état `finie`, bilan, tampon vidé.
 
-- [ ] Écrire `tests/integration/historique-whatsapp.integration.test.ts` :
+- [x] Écrire `tests/integration/historique-whatsapp.integration.test.ts` :
   - morceaux dans le désordre et livrés deux fois : même résultat, chaque message une fois ;
   - 1 000 fils en Solo : 200 fiches actives, puis un inconnu qui écrit entre ;
   - fil importé : `countUnread` à 0, absent de « À traiter », fenêtre de 24 heures fermée, `conversation_messages` vide ;
@@ -151,8 +151,8 @@ L'ordre compte, car un verrou long sur `conversations` retarderait les vrais mes
   - STOP en dernier message : fiche neuve `opted_out`, sans annonce ; une fiche déjà connue garde son statut ;
   - deux espaces : aucun message ne passe de l'un à l'autre ;
   - `effacerMessages` efface aussi les messages repris, et son compte les inclut.
-- [ ] Les voir échouer sur le banc PGlite, écrire, les voir passer.
-- [ ] `tests/historique-whatsapp-inventaire.test.ts` : `messages_repris` n'est nommée que par `store.pg.ts` du module et
+- [x] Les voir échouer sur le banc PGlite, écrire, les voir passer.
+- [x] `tests/historique-whatsapp-inventaire.test.ts` : `messages_repris` n'est nommée que par `store.pg.ts` du module et
   `src/inbox/store.pg.ts` ; aucun fichier du module n'enfile de travail ni n'émet d'événement. Commit.
 
 ### Tâche 5 : demander à Meta
@@ -174,26 +174,26 @@ Règles d'un passage :
 - Rien reçu 48 heures après la demande : `echouee`, tampon vidé.
 - `finie`, `refusee` et `echouee` : une alerte à l'exploitation, avec l'espace et des nombres, jamais de contenu.
 
-- [ ] Écrire les tests, `tests/historique-whatsapp-passe.test.ts` (un par règle, horloge injectée) et
+- [x] Écrire les tests, `tests/historique-whatsapp-passe.test.ts` (un par règle, horloge injectée) et
   `tests/connexion-numero.test.ts` : noté seulement quand `evenement` est `EVENEMENT_COEXISTENCE` et que le numéro est relié
   en coexistence ; une panne de `noterHistorique` ne défait pas la connexion ; un numéro hors liste n'écrit rien ; une
   demande `finie` n'est jamais rouverte par « Renouveler la connexion ».
-- [ ] Les voir échouer, écrire, les voir passer. Commit.
+- [x] Les voir échouer, écrire, les voir passer. Commit.
 
 ### Tâche 6 : câbler, relire, livrer
 
-- [ ] `HISTORIQUE_WHATSAPP_ESPACES` (config, défaut vide, identifiants séparés par des virgules, refus au démarrage si
+- [x] `HISTORIQUE_WHATSAPP_ESPACES` (config, défaut vide, identifiants séparés par des virgules, refus au démarrage si
   illisible). Minuterie `historique-whatsapp`, toutes les minutes, rôle `principal`, absente si `DRY_RUN`.
-- [ ] Annoncer aux sessions voisines les fichiers de câblage, puis commiter en plomberie.
-- [ ] `npm run typecheck`, `npm run lint`, `npm test`, `npm run auto-attaque`, banc PGlite.
-- [ ] Vérifier dans les deux sens la garde du receveur et la borne des 80 % : retirer, voir le rouge, remettre.
-- [ ] Une relecture indépendante du diff ; seul un rouge est corrigé avant le départ.
-- [ ] Doc : `documentation.md`, le journal, `todo.md` (le jaune des webhooks muets tombe, l'historique n'étant plus stocké).
-- [ ] CI lue job par job, déploiement `migration=aucune`, approuvé par Julien. Relire en base un vrai message entrant après.
+- [x] Annoncer aux sessions voisines les fichiers de câblage, puis commiter en plomberie.
+- [x] `npm run typecheck`, `npm run lint`, `npm test`, `npm run auto-attaque`, banc PGlite.
+- [x] Vérifier dans les deux sens la garde du receveur et la borne des 80 % : retirer, voir le rouge, remettre.
+- [x] Une relecture indépendante du diff ; seul un rouge est corrigé avant le départ.
+- [x] Doc : `documentation.md`, le journal, `todo.md` (le jaune des webhooks muets tombe, l'historique n'étant plus stocké).
+- [x] CI lue job par job, déploiement `migration=aucune`, approuvé par Julien. Relire en base un vrai message entrant après.
 
 ### Tâche 7 : l'essai réel
 
-- [ ] Julien abonne l'app de Meta à `history` et `smb_app_state_sync`, **après** le déploiement de la tâche 6.
+- [x] Julien abonne l'app de Meta à `history` et `smb_app_state_sync`, **après** le déploiement de la tâche 6.
 - [ ] Un espace d'essai en Solo est ajouté à la liste ; un numéro avec un vrai passé y est relié, partage accepté.
 - [ ] Lire en base : états, bilan, dates, tampon vide, taille du plus gros morceau, zéro envoi, zéro débit.
 - [ ] Un ancien contact réécrit : l'agent répond sans rien connaître de l'ancien échange.

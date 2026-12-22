@@ -304,7 +304,10 @@ mise en file ; celui de Meta les range dans `whatsapp_historique_recus` (`ranger
 réessaie), celui de 360dialog les écarte. `POST /webhooks/meta` accepte 4 Mo (Meta en annonce 3), les autres routes 1 Mo.
 
 - **Qui** : les espaces de `HISTORIQUE_WHATSAPP_ESPACES` (vide : aucun), sur une connexion que la fenêtre annonce en
-  coexistence. `connecterNumero` note la demande (`whatsapp_historiques`, une par numéro), le worker la porte.
+  coexistence. `connecterNumero` note la demande (`whatsapp_historiques`, une par numéro), le worker la porte. Seule l'API lit
+  cette variable : elle se pose dans le conteneur `mba-api`, pas sur la machine des workers.
+- **Côté Meta** : l'app est abonnée aux champs `history` et `smb_app_state_sync`. Sans eux, la demande part et rien n'arrive.
+  Ce qui arrive pour un numéro sans demande en cours est écarté, sans rien enregistrer.
 - **La demande** (minuterie `historique-whatsapp`, chaque minute, `passerHistoriques`) : dès que l'offre n'est plus Free, essai
   compris, et au plus 23 heures après la connexion ; le carnet d'adresses, puis les conversations. 🔴 Meta n'accepte qu'une
   demande par connexion : elle est réclamée avant l'appel, et une issue inconnue (réseau, 5xx) n'est jamais rejouée. Un jeton
