@@ -292,10 +292,10 @@ describe.skipIf(!url)('les invitations en attente, en base', () => {
     const copie = await jetons.remplacerInvitation(t.tenantId, invite.id, JOUR);
     expect(copie).toEqual(expect.any(String));
     expect(await jetons.lire('invite', parMail)).toBeNull();
-    expect(await jetons.lire('invite', copie!)).toBe(invite.id);
+    expect(await jetons.lire('invite', copie as string)).toBe(invite.id);
     expect((await partage(invite.id)).map((j) => j.partage).sort()).toEqual([false, true]);
     // Une adresse sans aucun autre compte : le lien copié choisit son mot de passe (risque accepté par Julien).
-    expect(await users.accepterInvitation(copie!, 'scrypt$L1$1')).toEqual({ statut: 'acceptee', userId: invite.id });
+    expect(await users.accepterInvitation(copie as string, 'scrypt$L1$1')).toEqual({ statut: 'acceptee', userId: invite.id });
     // Acceptée, l'invitation ne donne plus de lien.
     expect(await jetons.remplacerInvitation(t.tenantId, invite.id, JOUR)).toBeNull();
   });
@@ -306,7 +306,7 @@ describe.skipIf(!url)('les invitations en attente, en base', () => {
     await espace('Espace Google L2', v, null);
     const avant = await identite(v);
     const invite = await users.createPending(t.tenantId, v, 'admin', '', t.userId);
-    const copie = (await jetons.remplacerInvitation(t.tenantId, invite.id, JOUR))!;
+    const copie = (await jetons.remplacerInvitation(t.tenantId, invite.id, JOUR)) as string;
     expect(await users.accepterInvitation(copie, 'scrypt$L2$admin')).toEqual({ statut: 'lien_partage' });
     expect(await identite(v)).toEqual(avant);
     expect(await drapeau(invite.id)).toBe(true);
@@ -322,7 +322,7 @@ describe.skipIf(!url)('les invitations en attente, en base', () => {
     const v = adresse('victimeL3');
     await users.createPending(ailleurs.tenantId, v, 'agent', '', ailleurs.userId);
     const invite = await users.createPending(t.tenantId, v, 'agent', '', t.userId);
-    const copie = (await jetons.remplacerInvitation(t.tenantId, invite.id, JOUR))!;
+    const copie = (await jetons.remplacerInvitation(t.tenantId, invite.id, JOUR)) as string;
     expect(await users.accepterInvitation(copie, 'scrypt$L3$admin')).toEqual({ statut: 'lien_partage' });
     expect((await identite(v))?.password_hash).toBeNull();
     // Un lien par e-mail prouve la boîte : la garde ne le concerne pas.

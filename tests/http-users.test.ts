@@ -20,7 +20,7 @@ beforeAll(async () => {
 const noUsers: UserAuthStore = { findIdentity: async (): Promise<EmailIdentity | null> => null };
 const h = (t: string) => ({ headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` } });
 
-const EXISTING: UserRow = { id: 'u1', email: 'boss@demo.test', name: 'Boss', role: 'admin', disabled: false, pending: false, createdAt: '2026-07-01T00:00:00.000Z', lastLoginAt: '2026-07-17T09:30:00.000Z' };
+const EXISTING: UserRow = { id: 'u1', email: 'boss@demo.test', name: 'Boss', role: 'admin', disabled: false, pending: false, agence: false, createdAt: '2026-07-01T00:00:00.000Z', lastLoginAt: '2026-07-17T09:30:00.000Z' };
 
 interface Captured {
   roleSet: Array<{ tenant: string; userId: string; role: string }>;
@@ -44,7 +44,7 @@ function app(over: Partial<Omit<UsersRouteDeps, 'users'>> & { users?: Partial<Me
         if (email === 'taken@demo.test') throw new DuplicateEmailError();
         cap.invited.push({ tenant, email, role, ...(name ? { name } : {}), ...(invitePar ? { invitePar } : {}) });
         // Une invitation en attente n'a par construction jamais servi à se connecter.
-        return { id: 'pending1', email, name: null, role, disabled: false, pending: true, createdAt: '2026-07-10T00:00:00.000Z', lastLoginAt: null };
+        return { id: 'pending1', email, name: null, role, disabled: false, pending: true, agence: false, createdAt: '2026-07-10T00:00:00.000Z', lastLoginAt: null };
       },
       getTenantName: async () => 'Acme Corp',
       getById: async (userId) => (userId === 'u1' ? { email: 'julien@demo.test', name: 'Julien', role: 'admin' } : null),
@@ -174,6 +174,30 @@ describe('users route — changement de rôle', () => {
     await server.close();
   });
 
+  it('🔴 0367 : chaque geste sur un compte tenu par l’agence rend 409, sans rien au journal ; la liste le marque', async () => {
+    const TENU = '88888888-8888-4888-8888-888888888888';
+    const journal: string[] = [];
+    const tenu = async () => 'compte_agence' as const;
+    const { server } = app({
+      users: { list: async () => [EXISTING, { ...EXISTING, id: TENU, agence: true }], setName: tenu, setRole: tenu, setDisabled: tenu, deleteUser: tenu },
+      lienInvitation: async () => ({ refus: 'compte_agence' }),
+      audit: async (_t, _a, action) => { journal.push(action); },
+    });
+    const gestes: Array<['PATCH' | 'DELETE' | 'POST', string, Record<string, unknown> | undefined]> = [
+      ['PATCH', 'name', { name: 'Autre' }], ['PATCH', 'role', { role: 'agent' }], ['PATCH', 'disabled', { disabled: true }],
+      ['PATCH', 'disabled', { disabled: false }], ['DELETE', '', undefined], ['POST', 'lien-invitation', undefined],
+    ];
+    for (const [method, geste, payload] of gestes) {
+      const res = await server.inject({ method, url: `/tenants/t1/users/${TENU}${geste ? `/${geste}` : ''}`, ...h(adminTok), ...(payload ? { payload } : { headers: { authorization: `Bearer ${adminTok}` } }) });
+      expect(res.statusCode, `${method} ${geste}`).toBe(409);
+      expect(res.json(), `${method} ${geste}`).toMatchObject({ code: 'compte_agence', error: expect.stringMatching(/agence/) });
+    }
+    expect(journal).toEqual([]);
+    const liste = await server.inject({ method: 'GET', url: '/tenants/t1/users', ...h(adminTok) });
+    expect(liste.json<{ users: UserRow[] }>().users.map((u) => u.agence)).toEqual([false, true]);
+    await server.close();
+  });
+
   it('🔴 PATCH un rôle en Pro -> 409 qui dit que les rôles se règlent en Business (spec du 2026-10-27)', async () => {
     const { server } = app({ users: { setRole: async () => 'roles_en_business' } });
     const res = await server.inject({ method: 'PATCH', url: '/tenants/t1/users/known/role', ...h(adminTok), payload: { role: 'agent' } });
@@ -298,7 +322,7 @@ describe('users route — invitation', () => {
   it('🔴 jaune 11 de la relecture de A : en Pro, l’e-mail annonce le rôle ENREGISTRÉ (administrateur), pas celui demandé', async () => {
     // Le store d’un Pro enregistre « admin » quel que soit le rôle demandé (`createPending`, spec Business).
     const { server, cap } = app({ users: {
-      createPending: async (_tenant, email, _role, _name) => ({ id: 'pending1', email, name: null, role: 'admin', disabled: false, pending: true, createdAt: '2026-07-10T00:00:00.000Z', lastLoginAt: null }),
+      createPending: async (_tenant, email, _role, _name) => ({ id: 'pending1', email, name: null, role: 'admin', disabled: false, pending: true, agence: false, createdAt: '2026-07-10T00:00:00.000Z', lastLoginAt: null }),
     } });
     const res = await server.inject({ method: 'POST', url: '/tenants/t1/invitations', ...h(adminTok), payload: { email: 'new@demo.test', role: 'agent' } });
     expect(res.statusCode).toBe(201);

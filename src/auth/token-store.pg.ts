@@ -7,6 +7,7 @@ export type TokenPurpose = 'invite' | 'reset';
 
 /** Lève dans la transaction de `remplacerInvitation` pour annuler l'annulation des jetons : rien n'est écrit. */
 class PasUneInvitationEnAttente extends Error {}
+class CompteTenuParLAgence extends Error {}
 
 /**
  * Jetons à usage unique (invitation d'équipe, réinitialisation de mot de passe). `create` rend le jeton en
@@ -35,9 +36,10 @@ export class PgAuthTokenStore {
    * ⚠️ L'ORDRE DES VERROUS est celui de `accepterInvitation` (le jeton, puis le compte) : l'ordre inverse interbloquerait
    * un clic pendant une acceptation (relecture du lot). Une acceptation en vol tient le jeton : ce clic l'attend, puis
    * relit le compte, qui n'est plus en attente. Un refus (autre espace, compte ouvert ou révoqué) LÈVE : la transaction
-   * entière est annulée, l'annulation des jetons comprise, et le lien de l'e-mail reste valable.
+   * entière est annulée, l'annulation des jetons comprise, et le lien de l'e-mail reste valable. Un compte tenu par l'agence
+   * (0367) n'a pas d'invitation : `{ refus: 'compte_agence' }`.
    */
-  async remplacerInvitation(tenantId: string, userId: string, ttlMs: number): Promise<string | null> {
+  async remplacerInvitation(tenantId: string, userId: string, ttlMs: number): Promise<string | null | { refus: 'compte_agence' }> {
     try {
       return await enTransaction(this.pool, async (client) => {
         await client.query(
@@ -48,7 +50,10 @@ export class PgAuthTokenStore {
           `select 1 from users where id = $1 and tenant_id = $2 and invitation_en_attente and disabled_at is null for update`,
           [userId, tenantId],
         );
-        if ((u.rowCount ?? 0) === 0) throw new PasUneInvitationEnAttente();
+        if ((u.rowCount ?? 0) === 0) {
+          const a = await client.query<{ membre_agence: boolean }>('select membre_agence from users where id = $1 and tenant_id = $2', [userId, tenantId]);
+          throw a.rows[0]?.membre_agence === true ? new CompteTenuParLAgence() : new PasUneInvitationEnAttente();
+        }
         const raw = randomBytes(32).toString('base64url');
         await client.query(
           `insert into auth_tokens (purpose, token_hash, user_id, expires_at, partage) values ('invite', $1, $2, $3, true)`,
@@ -58,6 +63,7 @@ export class PgAuthTokenStore {
       });
     } catch (err) {
       if (err instanceof PasUneInvitationEnAttente) return null;
+      if (err instanceof CompteTenuParLAgence) return { refus: 'compte_agence' };
       throw err;
     }
   }

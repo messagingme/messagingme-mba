@@ -51,7 +51,7 @@ const AILLEURS = '99999999-9999-4999-8999-999999999994';
 /** Un membre dont l'identifiant porte des lettres, que `estUuid` accepte aussi en majuscules (relecture de la 9b). */
 const LUCAS = 'abcdef12-3456-4789-8abc-def012345678';
 const membre = (id: string, name: string, o: { disabled?: boolean; pending?: boolean } = {}) => ({
-  id, name, email: `${name.toLowerCase()}@exemple.test`, role: 'admin', disabled: o.disabled ?? false, pending: o.pending ?? false, last_login_at: null,
+  id, name, email: `${name.toLowerCase()}@exemple.test`, role: 'admin', disabled: o.disabled ?? false, pending: o.pending ?? false, agence: false, last_login_at: null,
 });
 const MEMBRES: Record<string, ReturnType<typeof membre>[]> = {
   [T]: [membre(JULIEN, 'Julien'), membre(PARTI, 'Paul', { disabled: true }), membre(INVITE, 'Inès', { pending: true }), membre(LUCAS, 'Lucas')],

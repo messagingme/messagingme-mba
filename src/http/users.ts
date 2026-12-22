@@ -28,14 +28,14 @@ export interface UsersRouteDeps {
    * Un lien neuf pour une invitation en attente de l'espace, qui annule les précédents et se marque `partage`
    * (`PgAuthTokenStore.remplacerInvitation`). `null` : le compte n'est pas une invitation en attente de cet espace.
    */
-  lienInvitation(tenantId: string, userId: string): Promise<string | null>;
+  lienInvitation(tenantId: string, userId: string): Promise<string | null | { refus: 'compte_agence' }>;
   /** Envoi de l'email d'invitation (Resend). Absent -> l'invitation est créée mais aucun email n'est envoyé. */
   sendEmail?(input: { to: string; subject: string; text: string; html?: string }): Promise<void>;
   mfa: {
     /**
      * Réinitialise le second facteur d'un membre (téléphone perdu, codes de secours épuisés). `autres_espaces` =
      * la personne a un compte dans un autre espace, `exploitation` = son adresse est dans `opsEmails` : refusés ici, ces
-     * cas passent par l'exploitation.
+     * cas passent par l'exploitation. `compte_agence` = un compte tenu par l'agence de l'espace, qui n'y touche pas.
      */
     reinitialiserDansEspace(tenantId: string, userId: string, opsEmails: readonly string[]): Promise<IssueReinitialisation>;
   };
@@ -109,6 +109,9 @@ export const nomEspaceSchema = z.object({ nom: nomEspace });
 export type DepsInvitation = Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'appUrl'> & {
   users: Pick<MembresDep, 'createPending' | 'getById' | 'getTenantName'>; audit: AuditSink | undefined;
 };
+/** Un compte tenu par l'agence de l'espace (0367) : le même refus pour chaque geste de Compte & équipe et de Claude. */
+export const REFUS_COMPTE_AGENCE = refus(409, 'Ce compte est celui de l’agence qui gère cet espace : elle seule peut le modifier.', { code: 'compte_agence' });
+
 export interface SaisieInvitation { email: string; role: string; nom: string }
 
 /**
@@ -197,6 +200,7 @@ export async function renommerMembre(
   const nom = (corps as { name?: unknown } | null)?.name;
   if (typeof nom !== 'string' || nom.length > MAX_NOM) return refus(400, `nom invalide (${MAX_NOM} caractères maximum)`);
   const result = await users.setName(tenant, userId, nom);
+  if (result === 'compte_agence') return REFUS_COMPTE_AGENCE;
   if (result === 'not_found') return refus(404, 'utilisateur inconnu');
   return { ok: true, valeur: { id: userId, name: nom.trim() === '' ? null : nom.trim() } };
 }
@@ -220,6 +224,7 @@ export async function changerRoleMembre(
   let avant: { role: string } | null = null;
   try { avant = await deps.users.getById(userId); } catch { avant = null; }
   const result = await deps.users.setRole(tenant, userId, role);
+  if (result === 'compte_agence') return REFUS_COMPTE_AGENCE;
   if (result === 'not_found') return refus(404, 'utilisateur inconnu');
   if (result === 'last_admin') return refus(409, 'au moins un administrateur est requis');
   if (result === 'roles_en_business') {
@@ -242,6 +247,7 @@ export async function changerEtatMembre(
   if (typeof disabled !== 'boolean') return refus(400, 'disabled (booléen) requis');
   if (memeCompte(auteur.auth?.userId, userId)) return refus(400, 'vous ne pouvez pas désactiver votre propre compte');
   const result = await deps.users.setDisabled(tenant, userId, disabled);
+  if (result === 'compte_agence') return REFUS_COMPTE_AGENCE;
   if (result === 'not_found') return refus(404, 'utilisateur inconnu');
   if (result === 'last_admin') return refus(409, 'au moins un administrateur actif est requis');
   await makeJournal(deps.audit)(tenant, auteur, 'utilisateur.desactive', { kind: 'user', id: userId }, { disabled });
@@ -258,6 +264,7 @@ export async function retirerMembre(
 ): Promise<Issue<{ id: string; deleted: true }>> {
   if (memeCompte(auteur.auth?.userId, userId)) return refus(400, 'vous ne pouvez pas supprimer votre propre compte');
   const result = await deps.users.deleteUser(tenant, userId);
+  if (result === 'compte_agence') return REFUS_COMPTE_AGENCE;
   if (result === 'not_found') return refus(404, 'utilisateur inconnu');
   if (result === 'last_admin') return refus(409, 'au moins un administrateur actif est requis');
   await makeJournal(deps.audit)(tenant, auteur, 'utilisateur.retire', { kind: 'user', id: userId });
@@ -350,6 +357,7 @@ export function registerUsers(app: FastifyInstance, deps: UsersRouteDeps, garde:
     if (!estUuid(userId)) return reply.code(404).send({ error: 'invitation introuvable' });
     const raw = await deps.lienInvitation(tenant, userId);
     if (raw === null) return reply.code(404).send({ error: 'invitation introuvable : le membre l’a peut-être déjà acceptée' });
+    if (typeof raw === 'object') return reply.code(REFUS_COMPTE_AGENCE.statut).send(corpsDuRefus(REFUS_COMPTE_AGENCE));
     await journal(tenant, req, 'utilisateur.lien_invitation', { kind: 'user', id: userId });
     return reply.code(200).header('cache-control', 'no-store').send({ lien: `${deps.appUrl}/invite/${raw}` });
   });
@@ -397,6 +405,7 @@ export function registerUsers(app: FastifyInstance, deps: UsersRouteDeps, garde:
     if (!(await motDePasseConfirme(req, reply))) return reply;
     const issue = await deps.mfa.reinitialiserDansEspace(tenant, userId, deps.opsEmails);
     if (issue === 'not_found') return reply.code(404).send({ error: 'Utilisateur inconnu.' });
+    if (issue === 'compte_agence') return reply.code(REFUS_COMPTE_AGENCE.statut).send(corpsDuRefus(REFUS_COMPTE_AGENCE));
     if (issue === 'autres_espaces') {
       return reply.code(409).send({
         error: 'Ce membre a aussi un compte dans un autre espace : sa double authentification se réinitialise par le support.',

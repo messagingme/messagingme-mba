@@ -20,7 +20,7 @@ const outil = (nom: string) => OUTILS.find((o) => o.nom === nom)!;
 class FauxMembres {
   readonly appels: string[] = [];
   lignes: UserRow[] = [
-    { id: LEA, email: 'lea@client.fr', name: 'Léa Martin', role: 'manager', disabled: false, pending: false, createdAt: '2026-11-01T10:00:00.000Z', lastLoginAt: null },
+    { id: LEA, email: 'lea@client.fr', name: 'Léa Martin', role: 'manager', disabled: false, pending: false, agence: false, createdAt: '2026-11-01T10:00:00.000Z', lastLoginAt: null },
   ];
   async list(tenant: string): Promise<UserRow[]> { return tenant === T ? this.lignes.map((l) => ({ ...l })) : []; }
   async setName(tenant: string, id: string, name: string): Promise<UserMutation> {
@@ -140,9 +140,27 @@ describe('les outils de l’équipe (CSM, B10, livraison 6c)', () => {
     }
   });
 
+  it('🔴 0367 : aucun outil ne touche à un compte tenu par l’agence, ni ne prépare un oui qui échouerait', async () => {
+    const { deps, membres, journal } = monterOutils();
+    membres.lignes[0]!.agence = true;
+    membres.lignes[0]!.disabled = true;
+    const tenu = async (): Promise<UserMutation> => 'compte_agence';
+    membres.setName = tenu;
+    membres.setRole = tenu;
+    membres.setDisabled = tenu;
+    for (const [nom, args] of [
+      ['rename_member', { name: 'X' }], ['set_member_role', { role: 'agent' }], ['set_member_role', { role: 'admin' }],
+      ['set_member_disabled', { disabled: true }], ['set_member_disabled', { disabled: false }], ['remove_member', {}],
+    ] as const) {
+      await expect(outil(nom).executer(deps, T, { member_id: LEA, ...args }, PERSONNE), `${nom} ${JSON.stringify(args)}`)
+        .rejects.toMatchObject({ message: expect.stringMatching(/agence/) });
+    }
+    expect(journal).toEqual([]);
+  });
+
   it('🔴 list_members dit l’état de chaque membre et le rôle qu’il a VRAIMENT (en formule Pro, administrateur), comme Compte & équipe', async () => {
-    const ligne = { id: LEA, name: 'Léa Martin', email: 'lea@client.fr', role: 'manager', disabled: true, pending: false, lastLoginAt: '2026-11-20T10:00:00.000Z' };
-    const attendu = { id: LEA, name: 'Léa Martin', email: 'lea@client.fr', disabled: true, pending: false, last_login_at: '2026-11-20T10:00:00.000Z' };
+    const ligne = { id: LEA, name: 'Léa Martin', email: 'lea@client.fr', role: 'manager', disabled: true, pending: false, agence: false, lastLoginAt: '2026-11-20T10:00:00.000Z' };
+    const attendu = { id: LEA, name: 'Léa Martin', email: 'lea@client.fr', disabled: true, pending: false, agence: false, last_login_at: '2026-11-20T10:00:00.000Z' };
     // Le câblage passe chaque ligne du dépôt par `membreListe` : son état y est.
     expect(membreListe(ligne)).toEqual({ ...attendu, role: 'manager' });
     for (const [offre, role] of [['business', 'manager'], ['pro', 'admin']] as const) {

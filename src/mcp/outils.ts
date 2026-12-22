@@ -55,8 +55,8 @@ import { roleEffectif } from '../offres/membres';
 import type { UserRow } from '../user/store.pg';
 
 /** Ce que `list_members` rend d'un membre (B10, livraison 6c) : ce que Compte & équipe montre, état compris. */
-export function membreListe(u: Pick<UserRow, 'id' | 'name' | 'email' | 'role' | 'disabled' | 'pending' | 'lastLoginAt'>) {
-  return { id: u.id, name: u.name, email: u.email, role: u.role, disabled: u.disabled, pending: u.pending, last_login_at: u.lastLoginAt };
+export function membreListe(u: Pick<UserRow, 'id' | 'name' | 'email' | 'role' | 'disabled' | 'pending' | 'agence' | 'lastLoginAt'>) {
+  return { id: u.id, name: u.name, email: u.email, role: u.role, disabled: u.disabled, pending: u.pending, agence: u.agence, last_login_at: u.lastLoginAt };
 }
 import { OUTILS_SCENARIOS, type DepsScenariosMcp } from './outils-scenarios';
 import { OUTILS_MISE_EN_LIGNE, boutonDuOui, type DepsMiseEnLigneMcp } from './outils-mise-en-ligne';

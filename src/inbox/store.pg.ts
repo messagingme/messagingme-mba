@@ -587,8 +587,9 @@ export class PgInboxStore implements InboxStore {
     const res = await this.pool.query<{ id: string }>(
       // `last_login_at is not null` et surtout pas `password_hash is not null` : la connexion par Google ne pose
       // aucun mot de passe. Le critère juste est « cette personne s'est déjà connectée ».
+      // Sans les gens de l'agence (0367) : le tour de rôle leur enverrait les clients du marchand. À la main, on le peut.
       `select id from users
-        where tenant_id = $1 and disabled_at is null and last_login_at is not null
+        where tenant_id = $1 and disabled_at is null and last_login_at is not null and not membre_agence
         order by created_at asc, id asc`,
       [tenantId],
     );

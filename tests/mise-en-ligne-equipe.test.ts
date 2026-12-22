@@ -20,8 +20,8 @@ const NOUVEAU = '66666666-6666-4666-8666-666666666666';
 
 class FauxMembres {
   lignes: UserRow[] = [
-    { id: LEA, email: 'lea@client.fr', name: 'Léa Martin', role: 'agent', disabled: false, pending: false, createdAt: '2026-11-01T10:00:00.000Z', lastLoginAt: '2026-11-20T10:00:00.000Z' },
-    { id: MARC, email: 'marc@client.fr', name: null, role: 'manager', disabled: true, pending: false, createdAt: '2026-11-02T10:00:00.000Z', lastLoginAt: null },
+    { id: LEA, email: 'lea@client.fr', name: 'Léa Martin', role: 'agent', disabled: false, pending: false, agence: false, createdAt: '2026-11-01T10:00:00.000Z', lastLoginAt: '2026-11-20T10:00:00.000Z' },
+    { id: MARC, email: 'marc@client.fr', name: null, role: 'manager', disabled: true, pending: false, agence: false, createdAt: '2026-11-02T10:00:00.000Z', lastLoginAt: null },
   ];
   readonly crees: Array<{ email: string; role: string; nom: string | undefined }> = [];
   readonly appels: string[] = [];
@@ -41,7 +41,7 @@ class FauxMembres {
   }
   async createPending(tenant: string, email: string, role: string, name?: string): Promise<UserRow> {
     if (this.lignes.some((l) => l.email === email)) throw new DuplicateEmailError();
-    const u: UserRow = { id: NOUVEAU, email, name: name ? name : null, role: await this.roleDInvitation(tenant, role), disabled: false, pending: true, createdAt: '2026-11-29T10:00:00.000Z', lastLoginAt: null };
+    const u: UserRow = { id: NOUVEAU, email, name: name ? name : null, role: await this.roleDInvitation(tenant, role), disabled: false, pending: true, agence: false, createdAt: '2026-11-29T10:00:00.000Z', lastLoginAt: null };
     this.lignes.push(u);
     this.crees.push({ email, role: u.role, nom: name });
     if (this.panne) { this.panne = false; throw new Error('coupure après la création'); }
@@ -268,7 +268,7 @@ describe('nommer administrateur, réactiver, retirer un membre au oui (CSM, B10,
   it('🔴 le clic garde les règles de la console : pas sur soi-même, un administrateur actif au moins', async () => {
     const { m, membres } = monterEquipe();
     // L'admin qui clique est la personne visée : refusé, rien n'est supprimé.
-    membres.lignes.push({ id: ADMIN.userId, email: 'admin@client.fr', name: 'Alex Admin', role: 'admin', disabled: false, pending: false, createdAt: '2026-11-01T10:00:00.000Z', lastLoginAt: null });
+    membres.lignes.push({ id: ADMIN.userId, email: 'admin@client.fr', name: 'Alex Admin', role: 'admin', disabled: false, pending: false, agence: false, createdAt: '2026-11-01T10:00:00.000Z', lastLoginAt: null });
     const r = await proposer(m.deps, T, CSM, [{ type: 'retrait_membre', membre: ADMIN.userId }]);
     if (!r.ok) throw new Error(r.erreur);
     const v = await accepter(m.deps, T, r.valeur.id, ADMIN);

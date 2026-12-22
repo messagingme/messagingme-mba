@@ -137,7 +137,7 @@ function app(
       emettre: async (tenant, waId, tag) => { traces.publiees.push(`${tenant}:${waId}:${tag}`); },
     }),
     listerMembres: async () => (membres ?? [{ id: 'u1', name: 'Jean', email: 'jean@test.fr', role: 'admin' }])
-      .map((m) => ({ ...m, disabled: false, pending: false, last_login_at: null })),
+      .map((m) => ({ ...m, disabled: false, pending: false, agence: false, last_login_at: null })),
     scenariosApi: scenariosApiInerte,
     // Les outils des widgets ont leur fichier (`tests/mcp-widgets.test.ts`) : ici, ils ne servent à rien.
     ...mcpWidgetsInertes,
@@ -1552,7 +1552,7 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
 };
 
 describe('serveur MCP : les outils et l’offre (lot 6, B2a)', () => {
-  const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null }) };
+  const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null, agence: null }) };
 
   it('🔴 chaque outil déclare sa fonction : étiqueter, affecter, les chiffres et les campagnes du Pro, aucune pour les autres', () => {
     for (const o of OUTILS) expect([o.nom, o.fonction]).toEqual([o.nom, FONCTION_DES_OUTILS[o.nom] ?? null]);
@@ -1634,7 +1634,7 @@ describe('serveur MCP : les outils et l’offre (lot 6, B2a)', () => {
 });
 
 describe('serveur MCP : les modèles (lot 13, domaine 3)', () => {
-  const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null }) };
+  const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null, agence: null }) };
 
   /** Meta est un faux `fetch` qui garde le corps de chaque appel ; la création de l'écran Modèles est la vraie. */
   function modeles(reponse: unknown, liste: TemplateSummary[] = [], grille: GrilleMeta | null = null) {
@@ -2016,7 +2016,7 @@ describe('serveur MCP : un refus dit sa cause, pas seulement sa phrase (lot 1 du
   });
 
   it('🔴 hors offre : plan_required, la cause fine de l’API et l’adresse de l’offre à proposer', async () => {
-    const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null }) };
+    const base = { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null, agence: null }) };
     const { server } = app({ offres: base });
     const r = rendu(await server.inject({ method: 'POST', url: '/mcp', ...auth(CLE_TOUT), payload: appeler('tag_conversation', { conversation_id: 'cv1', tags: ['chaud'] }) }));
     expect(r.structuredContent).toMatchObject({ code: 'plan_required', cause: 'plan_feature_unavailable' });

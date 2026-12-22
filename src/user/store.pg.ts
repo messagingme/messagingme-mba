@@ -4,7 +4,8 @@ import { enTransaction } from '../db/transaction';
 import { makeCode, deriveTenantCode, codeDEspace } from '../ids/code';
 import { resolveTenantCode } from '../ids/tenant-code';
 import { sha256Hex } from '../lib/signature';
-import { verifierPlaceMembre, type LimitesMembres, type RangMembre } from '../offres/membres';
+import { alignerSiAgence } from '../agences/membres.pg';
+import { OCCUPE_UNE_PLACE_SQL, verifierPlaceMembre, type LimitesMembres, type RangMembre } from '../offres/membres';
 import type { ConfirmationInscription, DemandeInscription, EspaceAConfirmer } from './inscriptions';
 import type { AcceptationInvitation, ApercuInvitation } from './invitations';
 
@@ -34,6 +35,8 @@ export interface UserRow {
    * migration 0281). Un tel compte n'ouvre rien et ne compte pour rien tant qu'elle ne l'est pas (lot identité C).
    */
   pending: boolean;
+  /** true = compte tenu par l'agence de l'espace (0367) : hors des places de l'offre, et l'espace ne peut pas le modifier. */
+  agence: boolean;
   createdAt: string;
   /** Dernière connexion réussie (ISO). null = jamais connecté : pas de repli sur `createdAt`, une date d'inscription
    *  n'est pas une date de connexion. */
@@ -43,9 +46,11 @@ export interface UserRow {
 /**
  * Résultat d'une mutation de compte gardée par l'invariant « au moins un admin actif par espace ». Une invitation en
  * attente n'y compte pas (lot identité C) : elle n'ouvre rien, et un espace dont le dernier vrai admin partirait serait
- * laissé à quelqu'un qui n'y est jamais entré.
+ * laissé à quelqu'un qui n'y est jamais entré. Les comptes de l'agence y comptent : elle garde la main sur l'espace.
+ * `compte_agence` : le compte est tenu par l'agence (0367), l'espace n'y touche pas. Le refus vit ici, donc la console et les
+ * outils de Claude le reçoivent tous les deux.
  */
-export type UserMutation = 'ok' | 'last_admin' | 'not_found';
+export type UserMutation = 'ok' | 'last_admin' | 'not_found' | 'compte_agence';
 
 /**
  * D'où naît un espace (`tenants.origine`, migrations 0212 et 0227) : par la connexion OAuth de Claude (`claude_code`), d'un
@@ -77,6 +82,18 @@ export class DuplicateEmailError extends Error {
 }
 
 /**
+ * Un espace neuf, dans la transaction de l'appelant : son nom, d'où il vient, et son code public (déterministe depuis l'uuid,
+ * immuable). Partagé par l'inscription et par l'espace qu'une agence ouvre à son marchand (`src/agences/store.pg.ts`).
+ */
+export async function insererEspace(client: Pick<PoolClient, 'query'>, nom: string, origine: OrigineEspace, provenance: string | null): Promise<{ tenantId: string; code: string }> {
+  const t = await client.query<{ id: string }>(`insert into tenants (name, origine, provenance) values ($1, $2, $3) returning id`, [nom, origine, provenance]);
+  const tenantId = t.rows[0]!.id;
+  const code = deriveTenantCode(tenantId);
+  await client.query(`update tenants set public_code = $2 where id = $1`, [tenantId, code]);
+  return { tenantId, code };
+}
+
+/**
  * Gestion des comptes de la console. 🔴 Toutes les opérations sont filtrées sur l'espace : un admin ne voit et ne
  * modifie que les comptes de son espace. On ne renvoie jamais le password_hash.
  */
@@ -104,19 +121,20 @@ export class PgUserStore {
   /**
    * Le rang d'un membre actif dans son espace (lot 6, B2a, `limiteDepassee`) : les membres actifs du même genre créés
    * avant lui (date de création puis identifiant), et les administrateurs actifs. La même population que la limite de
-   * membres (`verifierPlaceMembre` : comptes actifs, invitations en attente comprises). `null` = inconnu dans cet espace.
+   * membres (`verifierPlaceMembre` : comptes actifs, invitations en attente comprises). `null` = inconnu dans cet espace,
+   * ou tenu par son agence : il n'occupe aucune place.
    * Lu seulement pour un espace dont l'offre limite les membres (`creerGelMembres`).
    */
   async rangMembre(tenantId: string, userId: string): Promise<RangMembre | null> {
     const res = await this.pool.query<{ est_admin: boolean; admins_avant: number; autres_avant: number; admins: number }>(
       `select u.role = 'admin' as est_admin,
-              (select count(*) from users v where v.tenant_id = u.tenant_id and v.disabled_at is null and v.role = 'admin'
+              (select count(*) from users v where v.tenant_id = u.tenant_id and ${OCCUPE_UNE_PLACE_SQL('v')} and v.role = 'admin'
                   and (v.created_at, v.id) < (u.created_at, u.id))::int as admins_avant,
-              (select count(*) from users v where v.tenant_id = u.tenant_id and v.disabled_at is null and v.role <> 'admin'
+              (select count(*) from users v where v.tenant_id = u.tenant_id and ${OCCUPE_UNE_PLACE_SQL('v')} and v.role <> 'admin'
                   and (v.created_at, v.id) < (u.created_at, u.id))::int as autres_avant,
-              (select count(*) from users v where v.tenant_id = u.tenant_id and v.disabled_at is null and v.role = 'admin')::int as admins
+              (select count(*) from users v where v.tenant_id = u.tenant_id and ${OCCUPE_UNE_PLACE_SQL('v')} and v.role = 'admin')::int as admins
          from users u
-        where u.id = $2 and u.tenant_id = $1 and u.disabled_at is null`,
+        where u.id = $2 and u.tenant_id = $1 and ${OCCUPE_UNE_PLACE_SQL('u')}`,
       [tenantId, userId],
     );
     const r = res.rows[0];
@@ -228,11 +246,11 @@ export class PgUserStore {
   }
 
   async list(tenantId: string): Promise<UserRow[]> {
-    const res = await this.pool.query<{ id: string; email: string; name: string | null; role: string; code: string | null; disabled_at: Date | null; pending: boolean; created_at: Date; last_login_at: Date | null }>(
+    const res = await this.pool.query<{ id: string; email: string; name: string | null; role: string; code: string | null; disabled_at: Date | null; pending: boolean; membre_agence: boolean; created_at: Date; last_login_at: Date | null }>(
       // `pending` veut dire « invitation pas encore acceptée » et se lit sur le drapeau que pose la seule invitation
       // (migration 0281), jamais sur `last_login_at` (une marque de connexion manquée n'en fait pas une invitation) ni sur
       // `password_hash` (un compte Google n'a pas de mot de passe). Trois écrans excluent les comptes en attente.
-      `select id, email, name, role, code, disabled_at, invitation_en_attente as pending, created_at, last_login_at from users
+      `select id, email, name, role, code, disabled_at, invitation_en_attente as pending, membre_agence, created_at, last_login_at from users
        where tenant_id = $1 order by created_at asc`,
       [tenantId],
     );
@@ -244,6 +262,7 @@ export class PgUserStore {
       code: r.code,
       disabled: r.disabled_at !== null,
       pending: r.pending,
+      agence: r.membre_agence,
       createdAt: r.created_at.toISOString(),
       lastLoginAt: r.last_login_at?.toISOString() ?? null,
     }));
@@ -371,7 +390,7 @@ export class PgUserStore {
         [tenantId, email, roleEnregistre, code, identityId, name?.trim() === '' ? null : (name?.trim() ?? null), invitePar ?? null],
       );
       const r = res.rows[0]!;
-      return { id: r.id, email: r.email, name: r.name, role: r.role, code, disabled: false, pending: true, createdAt: r.created_at.toISOString(), lastLoginAt: null };
+      return { id: r.id, email: r.email, name: r.name, role: r.role, code, disabled: false, pending: true, agence: false, createdAt: r.created_at.toISOString(), lastLoginAt: null };
     } catch (err) {
       if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === '23505') throw new DuplicateEmailError();
       throw err;
@@ -449,8 +468,8 @@ export class PgUserStore {
         );
         const userId = t.rows[0]?.user_id;
         if (userId === undefined) return { statut: 'invalide' } as const;
-        const u = await client.query<{ identity_id: string | null; disabled_at: Date | null }>(
-          `select identity_id, disabled_at from users where id = $1`,
+        const u = await client.query<{ tenant_id: string; identity_id: string | null; disabled_at: Date | null }>(
+          `select tenant_id, identity_id, disabled_at from users where id = $1`,
           [userId],
         );
         if (u.rows.length === 0) return { statut: 'invalide' } as const;
@@ -477,6 +496,8 @@ export class PgUserStore {
           if (identityId !== null) await client.query(`update users set password_hash = $2 where id = $1`, [userId, nouveauHash]);
         }
         await client.query(`update users set invitation_en_attente = false where id = $1`, [userId]);
+        // Dans une agence, le nouveau membre entre aussi chez ses marchands.
+        await alignerSiAgence(client, u.rows[0]!.tenant_id);
         return { statut: 'acceptee', userId } as const;
       });
     } catch (err) {
@@ -526,11 +547,7 @@ export class PgUserStore {
     provenance: string | null,
     identite: () => Promise<{ id: string; neuve: boolean }>,
   ): Promise<{ tenantId: string; userId: string; identiteNeuve: boolean }> {
-    const t = await client.query<{ id: string }>(`insert into tenants (name, origine, provenance) values ($1, $2, $3) returning id`, [workspaceName, origine, provenance]);
-    const tenantId = t.rows[0]!.id;
-    // Code client posé à la création (déterministe depuis l'uuid, immuable), puis code du premier admin.
-    const tcode = deriveTenantCode(tenantId);
-    await client.query(`update tenants set public_code = $2 where id = $1`, [tenantId, tcode]);
+    const { tenantId, code: tcode } = await insererEspace(client, workspaceName, origine, provenance);
     const { id: identityId, neuve: identiteNeuve } = await identite();
     const u = await client.query<{ id: string }>(
       `insert into users (tenant_id, email, name, role, password_hash, code, identity_id) values ($1, $2, $3, 'admin', $4, $5, $6) returning id`,
@@ -691,12 +708,19 @@ export class PgUserStore {
     return total;
   }
 
+  /** Le compte est-il tenu par l'agence de l'espace ? Posé à la création du compte, jamais changé : le lire d'abord suffit. */
+  private async estCompteAgence(tenantId: string, userId: string): Promise<boolean> {
+    const r = await this.pool.query<{ membre_agence: boolean }>('select membre_agence from users where id = $1 and tenant_id = $2', [userId, tenantId]);
+    return r.rows[0]?.membre_agence === true;
+  }
+
   /**
    * Pose (ou efface) le nom affiché d'un membre, celui que tous les écrans montrent (`name ?? email`).
    * Une chaîne vide efface (`null`) : un nom vide ferait afficher du blanc au lieu de l'adresse. Aucun invariant
    * d'admin en jeu ici ; la seule garde est l'espace.
    */
   async setName(tenantId: string, userId: string, name: string): Promise<UserMutation> {
+    if (await this.estCompteAgence(tenantId, userId)) return 'compte_agence';
     const propre = name.trim();
     const upd = await this.pool.query(
       `update users set name = $3 where id = $1 and tenant_id = $2`,
@@ -712,6 +736,7 @@ export class PgUserStore {
    * Course théorique : deux rétrogradations croisées simultanées pourraient toutes deux voir count > 1.
    */
   async setRole(tenantId: string, userId: string, role: string): Promise<UserMutation | 'roles_en_business'> {
+    if (await this.estCompteAgence(tenantId, userId)) return 'compte_agence';
     const limites = this.limitesMembres ? await this.limitesMembres(tenantId) : null;
     // En Pro, tout le monde est administrateur (spec du 2026-10-27, `roleEffectif`) : un rôle n'y changerait rien.
     if (limites?.offre === 'pro') return 'roles_en_business';
@@ -736,26 +761,32 @@ export class PgUserStore {
 
   /**
    * Révoque ou réactive un compte de l'espace. Révoquer le dernier admin actif est refusé (compté en base) ;
-   * réactiver est toujours permis. Même course théorique que setRole.
+   * réactiver est toujours permis. Même course théorique que setRole. Dans une agence, les deux sens suivent chez ses
+   * marchands, dans la même transaction.
    */
   async setDisabled(tenantId: string, userId: string, disabled: boolean): Promise<UserMutation> {
+    if (await this.estCompteAgence(tenantId, userId)) return 'compte_agence';
     // Réactiver un compte lui rend sa place : elle compte dans les limites de l'offre (lot 6), avec son rôle actuel.
     if (!disabled && this.limitesMembres) {
       const role = (await this.pool.query<{ role: string }>(`select role from users where id = $1 and tenant_id = $2`, [userId, tenantId])).rows[0]?.role;
       if (role !== undefined) await verifierPlaceMembre(this.pool, tenantId, await this.limitesMembres(tenantId), role, userId);
     }
-    if (!disabled) {
-      const upd = await this.pool.query(`update users set disabled_at = null where id = $1 and tenant_id = $2`, [userId, tenantId]);
-      return (upd.rowCount ?? 0) > 0 ? 'ok' : 'not_found';
-    }
-    const upd = await this.pool.query(
-      `update users set disabled_at = now()
-         where id = $1 and tenant_id = $2
-           and (role <> 'admin' or disabled_at is not null or invitation_en_attente
-                or (select count(*) from users where tenant_id = $2 and role = 'admin' and disabled_at is null and not invitation_en_attente) > 1)`,
-      [userId, tenantId],
-    );
-    if ((upd.rowCount ?? 0) > 0) return 'ok';
+    const fait = await enTransaction(this.pool, async (client) => {
+      const upd = await client.query(
+        disabled
+          ? `update users set disabled_at = now()
+               where id = $1 and tenant_id = $2
+                 and (role <> 'admin' or disabled_at is not null or invitation_en_attente
+                      or (select count(*) from users where tenant_id = $2 and role = 'admin' and disabled_at is null and not invitation_en_attente) > 1)`
+          : `update users set disabled_at = null where id = $1 and tenant_id = $2`,
+        [userId, tenantId],
+      );
+      if ((upd.rowCount ?? 0) === 0) return false;
+      await alignerSiAgence(client, tenantId);
+      return true;
+    });
+    if (fait) return 'ok';
+    if (!disabled) return 'not_found';
     const exists = await this.pool.query(`select 1 from users where id = $1 and tenant_id = $2`, [userId, tenantId]);
     return (exists.rowCount ?? 0) > 0 ? 'last_admin' : 'not_found';
   }
@@ -770,6 +801,7 @@ export class PgUserStore {
    * transaction ; un admin les réactive depuis l'onglet Outils.
    */
   async deleteUser(tenantId: string, userId: string): Promise<UserMutation> {
+    if (await this.estCompteAgence(tenantId, userId)) return 'compte_agence';
     const client = await this.pool.connect();
     try {
       await client.query('begin');
@@ -799,6 +831,8 @@ export class PgUserStore {
         const exists = await this.pool.query(`select 1 from users where id = $1 and tenant_id = $2`, [userId, tenantId]);
         return (exists.rowCount ?? 0) > 0 ? 'last_admin' : 'not_found';
       }
+      // Parti de l'agence, il n'entre plus chez ses marchands : son compte y est désactivé.
+      await alignerSiAgence(client, tenantId);
       await client.query('commit');
       const eteints = (liaisonsActives.rowCount ?? 0) + (liaisonsAutonomes.rowCount ?? 0);
       // Journalisé : c'est le seul lien entre un départ et un agent devenu muet.

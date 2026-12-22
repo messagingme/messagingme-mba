@@ -26,6 +26,8 @@ const avecMdp = (motDePasse: unknown = 'pw') => ({ payload: { motDePasse } as ob
 const INCONNU = '44444444-4444-4444-8444-444444444444';
 /** Une adresse d'exploitation (`OPS_EMAILS`) dont le seul compte est dans `t1`, comme admin. */
 const EXPLOITANT_ICI = '66666666-6666-4666-8666-666666666666';
+/** Un compte que l'agence de `t1` y tient. */
+const DE_L_AGENCE = '77777777-7777-4777-8777-777777777777';
 const h = (t: string) => ({ headers: { ...MDP, authorization: `Bearer ${t}` } });
 /** L'exploitant, et sa session gagnée une fois par le vrai parcours (`tests/acces-ops.ts`), au même secret. */
 const acces = accesOps({ auth: { secret: SECRET } });
@@ -43,10 +45,12 @@ function app() {
     { userId: MULTI, tenantId: 't1', role: 'agent', email: 'multi@x.fr' },
     { userId: 'ailleurs', tenantId: 't2', role: 'admin', email: 'multi@x.fr' },
     { userId: EXPLOITANT_ICI, tenantId: 't1', role: 'admin', email: ADRESSE_OPS },
+    { userId: DE_L_AGENCE, tenantId: 't1', role: 'admin', email: 'agence@x.fr', membreAgence: true },
   ]);
   mfa.poserFacteur('membre@x.fr');
   mfa.poserFacteur('multi@x.fr');
   mfa.poserFacteur(ADRESSE_OPS);
+  mfa.poserFacteur('agence@x.fr');
   const journal: Array<{ tenant: string; action: string; target: string; acteur: string | null }> = [];
   const audit: AuditSink = async (tenant, actor, action, target) => { journal.push({ tenant, action, target: target.id, acteur: actor.userId }); };
   const deps: UsersRouteDeps = {
@@ -111,6 +115,16 @@ describe('DELETE /tenants/:tenantId/users/:userId/mfa', () => {
     const res = await server.inject({ method: 'DELETE', url: `/tenants/t1/users/${EXPLOITANT_ICI}/mfa`, ...h(await jeton(ADMIN, 'admin')), ...avecMdp() });
     expect(res.statusCode).toBe(409);
     expect(mfa.estActif(ADRESSE_OPS)).toBe(true);
+    expect(journal).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 0367 : refusé (409) pour un compte tenu par l’agence de l’espace, facteur intact', async () => {
+    const { server, mfa, journal } = app();
+    const res = await server.inject({ method: 'DELETE', url: `/tenants/t1/users/${DE_L_AGENCE}/mfa`, ...h(await jeton(ADMIN, 'admin')), ...avecMdp() });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ code: 'compte_agence' });
+    expect(mfa.estActif('agence@x.fr')).toBe(true);
     expect(journal).toEqual([]);
     await server.close();
   });

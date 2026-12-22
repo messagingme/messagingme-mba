@@ -40,7 +40,7 @@ export interface EtatMfa {
  * `autres_espaces` : l'identité a un compte dans un autre espace, un admin d'ici n'a pas à y toucher. `exploitation` :
  * l'adresse est dans `OPS_EMAILS`, seule l'exploitation réinitialise son facteur (audit du 2026-11-04).
  */
-export type IssueReinitialisation = 'ok' | 'not_found' | 'autres_espaces' | 'exploitation';
+export type IssueReinitialisation = 'ok' | 'not_found' | 'autres_espaces' | 'exploitation' | 'compte_agence';
 
 export interface MfaStore {
   lire(identityId: string): Promise<EtatMfa | null>;
@@ -201,10 +201,10 @@ export class PgMfaStore implements MfaStore {
   async reinitialiserDansEspace(tenantId: string, userId: string, opsEmails: readonly string[]): Promise<IssueReinitialisation> {
     if (!estUuid(userId)) return 'not_found';
     return enTransaction(this.pool, async (client) => {
-      const res = await client.query<{ identity_id: string | null; email: string | null; ailleurs: boolean }>(
+      const res = await client.query<{ identity_id: string | null; email: string | null; membre_agence: boolean; ailleurs: boolean }>(
         // `ailleurs` ne compte pas une invitation en attente (lot identité C) : celle qu'un tiers enverrait à la personne
         // empêcherait sinon l'admin de son espace de lui réinitialiser son facteur.
-        `select u.identity_id, i.email,
+        `select u.identity_id, i.email, u.membre_agence,
                 exists (select 1 from users o where o.identity_id = u.identity_id and o.tenant_id <> u.tenant_id
                                                 and not o.invitation_en_attente) as ailleurs
            from users u
@@ -213,6 +213,7 @@ export class PgMfaStore implements MfaStore {
         [userId, tenantId],
       );
       const r = res.rows[0];
+      if (r?.membre_agence === true) return 'compte_agence';
       if (!r || r.identity_id === null) return 'not_found';
       if (r.ailleurs) return 'autres_espaces';
       // L'adresse de l'IDENTITÉ, relue ici : c'est elle que la garde de `/ops` compare à la liste.

@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { AuditAction } from '../../web/lib/partage/actions-journal';
+import type { AuditAction as ActionAuCatalogue } from '../../web/lib/partage/actions-journal';
 import { contexteRequete, type Canal } from '../lib/contexte-requete';
 import { enTransaction } from '../db/transaction';
 
@@ -31,7 +31,12 @@ export function limiteDuJournal(limit?: number): number {
   return Math.min(Math.max(Math.floor(limit ?? 200), 1), 1000);
 }
 
-export type { AuditAction } from '../../web/lib/partage/actions-journal';
+/**
+ * Les gestes d'une agence (0367), écrits par le serveur avant que la console ne les montre. ⚠️ Leurs deux libellés entrent au
+ * catalogue avec elle, et ce type disparaît alors : d'ici là, le journal affiche leur code.
+ */
+type ActionAgence = 'agence.client_cree' | 'agence.formule_changee' | 'agence.client_invite' | 'ops.agence_reglee';
+export type AuditAction = ActionAuCatalogue | ActionAgence;
 
 /**
  * Journal d'audit des actions sensibles.
