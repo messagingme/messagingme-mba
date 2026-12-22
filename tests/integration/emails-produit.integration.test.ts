@@ -66,6 +66,23 @@ describe.skipIf(!url)('le journal des e-mails du produit (Postgres réel)', () =
     expect(await store.adminsConnectes(autreTenantId)).toEqual([identites.autre]);
   });
 
+  it('🔴 0367 : pour l’espace d’un marchand, rien ne se réserve ; pour un client direct, si', async () => {
+    const espace = async (nom: string): Promise<string> => {
+      const id = (await pool.query<{ id: string }>('insert into tenants (name) values ($1) returning id', [nom])).rows[0]!.id;
+      espacesC.push(id);
+      return id;
+    };
+    // Le marchand d'abord dans la liste du nettoyage : son agence ne part qu'après lui.
+    const marchand = await espace('itest-emails-0367-marchand');
+    const agence = (await pool.query<{ id: string }>(`insert into agences (tenant_id, nom) values ($1, 'Agence') returning id`, [await espace('itest-emails-0367-agence')])).rows[0]!.id;
+    const reserver = () => store.reserver({ tenantId: marchand, cle: 'credit_epuise', occasion: 'jour:2026-12-22', identites: [identites.admin!], valeurs: {} });
+    await pool.query(`update tenants set agence_id = $2, formule_agence = 'pro', formule_agence_le = now() where id = $1`, [marchand, agence]);
+    expect(await reserver()).toEqual([]);
+    expect((await pool.query('select 1 from emails_produit_envois where tenant_id = $1', [marchand])).rowCount).toBe(0);
+    await pool.query('update tenants set agence_id = null, formule_agence = null, formule_agence_le = null where id = $1', [marchand]);
+    expect(await reserver()).toHaveLength(1);
+  });
+
   it('🔴 trois copies réservent la même occasion en même temps : UNE ligne par personne ; une autre occasion, une autre', async () => {
     const reserver = () => store.reserver({ tenantId, cle: 'credit_epuise', occasion: 'jour:2026-10-05', identites: [identites.admin!], valeurs: { lien_credit: 'https://x' } });
     const prises = await Promise.all([reserver(), reserver(), reserver()]);

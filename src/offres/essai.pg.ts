@@ -34,14 +34,15 @@ export class PgEssaisStore {
    * Pose l'essai si l'espace n'en a jamais eu, ou change la formule d'un essai EN ATTENTE, en UN `update` : deux clics
    * simultanés n'en posent qu'un, et un essai lancé n'est jamais repoussé. Lancé tout de suite si l'espace a déjà son
    * numéro ; sinon en attente (fin `'infinity'`), lancé par le worker à la connexion (`lancerEnAttente`). Rend l'essai de
-   * l'espace, posé ou existant ; un espace inconnu lève.
+   * l'espace, posé ou existant ; un espace inconnu lève. 🔴 Jamais dans l'espace d'un marchand, dont l'agence tient la formule
+   * (0367) : la route et l'outil l'ont déjà refusé, celui qui arriverait ici lève.
    */
   async demarrer(tenantId: string, formule: FormulePayee, jours: number): Promise<{ pose: boolean; essai: EssaiEspace; ligne?: true }> {
     const pose = await this.pool.query<LigneEssai>(
       `update tenants set essai_formule = $2, essai_debut_le = now(),
               essai_fin_le = case when ${A_SON_NUMERO} then now() + make_interval(days => $3::int) else 'infinity'::timestamptz end,
               essai_rappel_le = null, essai_fin_traitee_le = null
-        where id = $1::uuid
+        where id = $1::uuid and agence_id is null
           and (essai_formule is null or (essai_fin_le = 'infinity' and essai_formule <> $2 and ${SANS_LIGNE}))
         returning ${COLONNES}`,
       [tenantId, formule, jours],
@@ -89,7 +90,7 @@ export class PgEssaisStore {
     const r = await this.pool.query<{ id: string; essai_formule: FormulePayee; essai_fin_le: Date }>(
       `update tenants set essai_debut_le = now(),
               essai_fin_le = now() + make_interval(days => case when essai_formule = 'solo' then $1::int else $2::int end)
-        where essai_fin_le = 'infinity' and ${A_SON_NUMERO}
+        where essai_fin_le = 'infinity' and agence_id is null and ${A_SON_NUMERO}
         returning id, essai_formule, essai_fin_le`,
       [jours.solo, jours.pro],
     );

@@ -782,6 +782,8 @@ const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'publication_mba',
   'configuration_connecteur',
 ]);
+/** Les actions qui achètent, ou changent un abonnement payé : aucune dans l'espace d'un marchand (0367, `src/agences/achats.ts`). */
+export const ACTIONS_D_ACHAT: ReadonlySet<string> = new Set(['quantite_offre', 'resiliation_pro', 'demarrer_pro']);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
 

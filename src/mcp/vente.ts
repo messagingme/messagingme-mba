@@ -34,9 +34,22 @@ export const OUTILS_DE_VENTE: ReadonlySet<string> = new Set([...OUTILS_QUI_VENDE
 const MODES_PAYANTS: ReadonlySet<string> = new Set(['fourni', 'fourni_application']);
 const OUTILS_A_MODE: ReadonlySet<string> = new Set(['start_whatsapp_connection', 'watch_whatsapp_connection']);
 
+/** Cet appel prend-il un numéro fourni, payant ? */
+const prendUnNumeroFourni = (nom: string, args: Record<string, unknown>): boolean =>
+  OUTILS_A_MODE.has(nom) && typeof args.mode === 'string' && MODES_PAYANTS.has(args.mode);
+
+/**
+ * Ce qu'un appel achète dans l'espace d'une agence ou d'un marchand (0367) : `tous`, refusé aux deux (une formule, un numéro
+ * fourni) ; `marchand`, refusé au marchand seul (tout autre outil de vente) ; `null`, rien.
+ */
+export function achatDeLOutil(nom: string, args: Record<string, unknown>): 'tous' | 'marchand' | null {
+  if (nom === 'subscribe_pro' || prendUnNumeroFourni(nom, args)) return 'tous';
+  return OUTILS_DE_VENTE.has(nom) ? 'marchand' : null;
+}
+
 /** Le refus d'un appel qui ouvrirait une page de paiement, pour un client sans vente ; `null` sinon. */
 export function refusSansVente(nom: string, args: Record<string, unknown>): string | null {
-  return OUTILS_A_MODE.has(nom) && typeof args.mode === 'string' && MODES_PAYANTS.has(args.mode)
+  return prendUnNumeroFourni(nom, args)
     ? 'Un numéro fourni par Messaging Me se prend dans la console Messaging Me. Ici, la personne branche son propre numéro : '
       + 'mode apporte, ou coexistence pour le garder dans l’application WhatsApp Business.'
     : null;

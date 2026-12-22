@@ -81,12 +81,14 @@ export class PgEmailsProduitStore {
   /**
    * Réserve une ligne par personne pour cette occasion. 🔴 C'est le dédoublonnage : une occasion déjà réservée pour une
    * personne ne rend rien, quel que soit le nombre de copies qui émettent en même temps. Rend les lignes créées.
+   * Aucune pour l'espace d'un marchand (0367) : ces e-mails portent notre nom et vendent nos offres.
    */
   async reserver(e: { tenantId: string; cle: string; occasion: string; identites: string[]; valeurs: Record<string, string> }): Promise<string[]> {
     if (e.identites.length === 0) return [];
     const res = await this.pool.query<{ id: string }>(
       `insert into emails_produit_envois (tenant_id, cle, identity_id, occasion, variables)
        select $1, $2, i, $3, $5::jsonb from unnest($4::uuid[]) as i
+        where exists (select 1 from tenants t where t.id = $1::uuid and t.agence_id is null)
        on conflict on constraint emails_produit_envois_une_par_occasion do nothing
        returning id`,
       [e.tenantId, e.cle, e.occasion, e.identites, JSON.stringify(e.valeurs)],

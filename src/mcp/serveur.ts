@@ -5,10 +5,11 @@ import { corpsRefusFonction, soloEnVente } from '../offres/refus';
 import { offreAnnonceeDeLaFonction, phraseDOffre } from '../offres/offre-des-outils';
 import { phraseOutilSansObjet, sansObjetSurApplication } from '../application/garde-outils';
 import { FiltreContactInvalide } from '../crm/contact-filters';
-import { BlocsMcp, type CodeRefus, type PrecisionsRefus } from './saisie';
+import { BlocsMcp, familleDuRefus, type CodeRefus, type PrecisionsRefus } from './saisie';
 import { adresseEcran } from './ecran';
 import { tenter } from '../lib/tenter';
-import { refusSansVente, sansLienDeVente, varianteSansVente } from './vente';
+import { achatDeLOutil, refusSansVente, sansLienDeVente, varianteSansVente } from './vente';
+import { refusDAchat } from '../agences/achats';
 
 /**
  * Le transport MCP : du JSON-RPC 2.0 sur un seul POST, sans état.
@@ -203,6 +204,11 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
         const r = rendreRefus(message, code, p);
         return ok(id, { content: [...r.content, ...blocsRappels], structuredContent: r.structuredContent, isError: true });
       };
+      // 🔴 Un achat dans l'espace d'un marchand (0367), avant l'offre, dont la phrase inviterait à payer. Ici parce que tout
+      // appel d'outil passe par cette ligne : `/mcp` et le CSM de la console.
+      const achat = achatDeLOutil(outil.nom, args);
+      const refusAgence = achat === null ? null : refusDAchat((await deps.offres.offreDe(ctx.tenantId)).agence, achat === 'tous');
+      if (refusAgence !== null) return refuser(refusAgence.erreur, familleDuRefus(refusAgence.statut), { cause: String(refusAgence.details?.code) });
       // Le gel de l'offre (lot 6, B2a) : l'outil reste listé, et refuse avec la phrase et le lien de l'offre.
       if (outil.fonction !== null && !(await deps.offres.offreDe(ctx.tenantId)).droits.fonctions.has(outil.fonction)) {
         const r = corpsRefusFonction(outil.fonction);

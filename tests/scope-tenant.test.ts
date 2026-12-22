@@ -313,7 +313,7 @@ describe('🔴 sur le serveur construit : chaque route :tenantId refuse une sess
     expect(attendus.filter((n) => !couverts.has(n))).toEqual([]);
   });
 
-  it('🔴 la chaîne FINALE : l’étape une fois, EN DERNIER (ou suivie de la seule étape d’offre), derrière au moins une garde ; nulle part ailleurs', () => {
+  it('🔴 la chaîne FINALE : l’étape une fois, EN DERNIER (ou suivie de la seule étape d’offre ou d’achat), derrière au moins une garde ; nulle part ailleurs', () => {
     const enChaine = (ph: unknown): unknown[] => (ph === undefined ? [] : Array.isArray(ph) ? ph : [ph]);
     // Lot 6 : l'étape d'offre d'un module gardé se pose JUSTE APRÈS l'étape d'espace, par le même poseur, et nulle part
     // ailleurs. L'isolation reste donc décidée avant l'offre, et l'offre jamais lue pour un espace étranger.
@@ -322,6 +322,10 @@ describe('🔴 sur le serveur construit : chaque route :tenantId refuse une sess
     // l'offre, sur les seules routes de l'Inbox qui prennent une conversation : elle lit une conversation d'un espace déjà
     // vérifié, et jamais pour une offre qui refuse.
     const estEtapeVisibilite = (f: unknown): boolean => typeof f === 'function' && f.name === 'etapeVisibilite';
+    // 0367 : l'étape d'achat (« rien ne s'achète chez un marchand ») prend la place de celle de l'offre, qu'elle appelle
+    // ensuite, sur les seules ÉCRITURES des modules qui vendent. Même poseur, même rang : après l'isolation.
+    const MODULES_QUI_VENDENT = ['offrePaiement', 'creditPaiement', 'creditWhatsapp', 'numeroFourni', 'abonnementNumero'];
+    const estEtapeAchats = (f: unknown): boolean => typeof f === 'function' && f.name === 'etapeAchatsDuModule';
     const fautes: string[] = [];
     for (const r of s.routes) {
       const toute = enChaine(r.options.preHandler);
@@ -330,10 +334,12 @@ describe('🔴 sur le serveur construit : chaque route :tenantId refuse une sess
         || (visibilites === 1 && estEtapeVisibilite(toute.at(-1)) && r.module === 'inbox' && r.chemin.includes(':conversationId'));
       const chaine = visibilites === 1 && estEtapeVisibilite(toute.at(-1)) ? toute.slice(0, -1) : toute;
       const n = chaine.filter((f) => f === etapeEspace).length;
-      const offres = chaine.filter(estEtapeOffre).length;
+      const achats = chaine.filter(estEtapeAchats).length;
+      const achatJuste = achats === 0 || (achats === 1 && MODULES_QUI_VENDENT.includes(r.module) && r.methode !== 'GET' && r.methode !== 'HEAD');
+      const offres = chaine.filter(estEtapeOffre).length + achats;
       const attendue = r.acces === 'tenant' && porteUnEspace(r);
-      const enDernier = chaine.at(-1) === etapeEspace || (chaine.at(-2) === etapeEspace && estEtapeOffre(chaine.at(-1)) && offres === 1);
-      const juste = visibiliteJuste && (attendue ? n === 1 && enDernier && chaine.length >= 2 : n === 0 && offres === 0);
+      const enDernier = chaine.at(-1) === etapeEspace || (chaine.at(-2) === etapeEspace && (estEtapeOffre(chaine.at(-1)) || estEtapeAchats(chaine.at(-1))) && offres === 1);
+      const juste = visibiliteJuste && achatJuste && (attendue ? n === 1 && enDernier && chaine.length >= 2 : n === 0 && offres === 0);
       if (!juste) fautes.push(`${r.module} (${r.acces}) ${r.methode} ${r.chemin} : ${chaine.length} maillon(s), étape x${n}`);
     }
     expect(fautes, `chaînes fautives : ${fautes.join(' ; ')}`).toEqual([]);

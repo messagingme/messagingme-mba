@@ -12,6 +12,7 @@ import { corpsRefusFonction, refusFonction } from '../offres/refus';
 import type { Fonction } from '../offres/offres';
 import { choisirRepondeur, type DepsReglageRepondeur } from '../repondeur/reglage';
 import type { WorkflowGraph, WorkflowNode } from '../workflow/graph';
+import { refusDAchat } from '../agences/achats';
 import { modelesDuGraphe, type DepsPublication } from '../workflow/modeles-de-bloc';
 import { blocsQuiRetiennentPerdus } from '../workflow/recette-graphe';
 import { ceQuiPart, type DepsCeQuiPart } from './ce-qui-part';
@@ -21,7 +22,7 @@ import type { WorkflowRow } from '../workflow/store.pg';
 import type { VersionScenario, VersionScenarioLue } from '../workflow/versions.pg';
 import type { LigneMiseEnLigne, PgMisesEnLigne } from './store.pg';
 import {
-  ACTION_INCONNUE, estDemandeEnvoi, estEnvoiGarde, executerEnvoi, libelleEnvoi, personneDe, recapitulatifEnvoi, releverEnvoi,
+  ACTIONS_D_ACHAT, ACTION_INCONNUE, estDemandeEnvoi, estEnvoiGarde, executerEnvoi, libelleEnvoi, personneDe, recapitulatifEnvoi, releverEnvoi,
   type ContexteExecution, type DemandeEnvoi, type DepsEnvoisAuOui, type EnvoiGarde,
 } from './envois';
 import {
@@ -178,6 +179,9 @@ async function relever(deps: DepsMisesEnLigne, tenant: string, demandes: readonl
   if (seule !== undefined) {
     if (demandes.length !== 1) return refus(400, 'un envoi est seul dans sa mise en ligne');
     const offre = await deps.repondeur.offres.offreDe(tenant);
+    // Un achat chez un marchand (0367) : refusé à la préparation et relu au clic.
+    const achat = ACTIONS_D_ACHAT.has(seule.type) ? refusDAchat(offre.agence, false) : null;
+    if (achat !== null) return achat;
     // Ce que le scénario d'une campagne, ou le scénario répondeur, fait partir hors de WhatsApp (B10, livraison 9c) : nommé
     // par les MÊMES dépôts que la page d'une publication (`tiers`).
     const r = seule.type === 'configuration_repondeur'

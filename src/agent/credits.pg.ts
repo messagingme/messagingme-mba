@@ -252,6 +252,9 @@ export const NUMERO_AFFICHE_SQL = `'+' || regexp_replace(pn.display_phone_number
 /** Un numéro affiché qu'on sait normaliser : présent, et au moins huit chiffres (indicatif compris). */
 export const NUMERO_AFFICHE_VALIDE_SQL = `pn.display_phone_number is not null and length(regexp_replace(pn.display_phone_number, '[^0-9]', '', 'g')) >= 8`;
 
+/** 0367 : l'espace `$1` n'est pas celui d'un marchand. Rien ne s'y offre, son agence tient ses crédits. */
+const SANS_AGENCE_SQL = 'exists (select 1 from tenants t where t.id = $1 and t.agence_id is null)';
+
 /**
  * Le crédit offert au premier numéro WhatsApp d'un espace, pour un numéro que Meta dit VÉRIFIÉ, ou dans l'application
  * WhatsApp Business en coexistence (décision de Julien du 2026-09-29, plan 2026-10-24) : toujours un signal de Meta,
@@ -281,7 +284,7 @@ export async function offrirAuNumeroVerifie(
     `insert into credits_offerts (tenant_id, phone_number_id, numero_affiche, montant_micro_eur)
      select $1, pn.id, ${NUMERO_AFFICHE_SQL}, $3
        from phone_numbers pn
-      where pn.id = $2 and pn.tenant_id = $1 and ${NUMERO_AFFICHE_VALIDE_SQL}
+      where pn.id = $2 and pn.tenant_id = $1 and ${NUMERO_AFFICHE_VALIDE_SQL} and ${SANS_AGENCE_SQL}
      on conflict do nothing`,
     [tenantId, phoneNumberId, montant],
   );
@@ -304,7 +307,7 @@ export async function offrirAuCompteApplication(client: PoolClient, tenantId: st
     `insert into credits_offerts (tenant_id, phone_number_id, numero_affiche, montant_micro_eur)
      select $1, 'app:' || ca.id::text, '+' || substring(ca.jid from '^([0-9]{8,15})[:@]'), $2
        from comptes_application ca
-      where ca.tenant_id = $1 and ca.statut = 'relie' and substring(ca.jid from '^([0-9]{8,15})[:@]') is not null
+      where ca.tenant_id = $1 and ca.statut = 'relie' and substring(ca.jid from '^([0-9]{8,15})[:@]') is not null and ${SANS_AGENCE_SQL}
      on conflict do nothing`,
     [tenantId, montant],
   );
@@ -330,7 +333,7 @@ export async function completerAuPassageBusiness(client: PoolClient, tenantId: s
   const r = await client.query<{ complement: string }>(
     `update credits_offerts
         set complement_business_micro_eur = greatest(0, $2::bigint - montant_micro_eur), complement_business_le = now()
-      where tenant_id = $1 and complement_business_le is null
+      where tenant_id = $1 and complement_business_le is null and ${SANS_AGENCE_SQL}
       returning complement_business_micro_eur as complement`,
     [tenantId, cible],
   );

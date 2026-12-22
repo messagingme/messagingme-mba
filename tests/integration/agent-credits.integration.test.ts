@@ -283,6 +283,20 @@ describe.skipIf(!url)('solde prépayé d un workspace (Postgres)', () => {
       await pool.query('delete from tenants where id = any($1::uuid[])', [espaces]);
     });
 
+    it('🔴 0367 : le numéro d’un marchand se relie et n’ouvre aucun crédit ; hors de l’agence, le même espace l’aurait reçu', async () => {
+      const agence = (await pool.query<{ id: string }>(`insert into agences (tenant_id, nom) values ($1, 'Agence') returning id`, [await espace('itest-0367-credit-agence')])).rows[0]!.id;
+      const t = await espace('itest-0367-credit-marchand');
+      await pool.query(`update tenants set agence_id = $2, formule_agence = 'pro', formule_agence_le = now() where id = $1`, [t, agence]);
+      const r = await relier(t);
+      expect(r.offert).toBe(0);
+      expect(await credits.solde(t)).toBe(0);
+      expect((await pool.query('select 1 from phone_numbers where id = $1 and tenant_id = $2', [r.numero, t])).rowCount).toBe(1);
+      // Rien n'est consommé : ce numéro n'a pas été marqué comme déjà servi.
+      expect((await pool.query('select 1 from credits_offerts where phone_number_id = $1', [r.numero])).rowCount).toBe(0);
+      await pool.query('update tenants set agence_id = null, formule_agence = null, formule_agence_le = null where id = $1', [t]);
+      expect(await new PgEmbeddedSignupStore(pool, CINQ).offrirCredit(t, r.numero)).toBe(5_000_000);
+    });
+
     it('🔴 la création d un espace n offre RIEN', async () => {
       const email = `credit.offert.${suffixe()}@exemple.fr`;
       const { tenantId: t } = await new PgUserStore(pool).createTenantWithAdmin('Espace itest crédit', { email, name: null, passwordHash: null });
