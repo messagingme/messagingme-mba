@@ -28,15 +28,13 @@ Le lot 1 est en production et fermé à tous (`HISTORIQUE_WHATSAPP_ESPACES` vide
 sur `meta_message_id` ne filtre pas l'espace ; le bail n'a pas de jeton de garde ; un compte 360dialog dans la liste écrirait
 une erreur par minute ; le passage à plusieurs lots (plus de 500 fils) n'est pas exercé par un test.
 
-## Les pages de proposition créées depuis `/ops` (conception relue, en pause depuis le 2026-12-21)
+## Les pages de proposition créées depuis `/ops` (en construction depuis le 2026-12-22)
 
 Un onglet « Pages devis » où l'équipe remplit un formulaire et publie une page de proposition privée sur la vitrine, avec
-son devis. La conception vit dans `docs/prive/2026-12-10-pages-devis-design.md` (non versionné).
+son devis. Six lots, deux livraisons : `docs/superpowers/plans/2026-12-22-pages-devis.md`.
 
-- **Avant le plan, deux décisions de Julien** (section 15) : ce que devient un devis qui ne peut plus être réécrit, et ce que
-  montre une adresse inconnue.
-- **À la livraison**, les pages faites à la main y migrent : leur dossier, leur entrée dans `DOSSIERS_PRIVES` et leur
-  réécriture dans `site/vercel.json` quittent ce dépôt.
+- **Après la livraison**, les pages faites à la main y migrent, quand Julien le décide : leur dossier, leur entrée dans
+  `DOSSIERS_PRIVES` et leur réécriture dans `site/vercel.json` quittent ce dépôt.
 
 ## 🟡 La parité des deux CSM, lot 8 : ce qui reste (2026-12-22, aucun rouge)
 
