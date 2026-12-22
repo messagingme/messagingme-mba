@@ -37,6 +37,12 @@ export const csvLent = (n: number): string => `"${'a"'.repeat(n)}\nx`;
 /** Plus d'une seconde de lecture, et 990 ko une fois les guillemets échappés en JSON : sous le mégaoctet que toute route accepte. */
 export const TRES_LENT = 330_000;
 
+/**
+ * Trois fois plus, pour ce qui ne passe pas par un corps JSON d'un mégaoctet : les documents (8 Mo) et le lecteur appelé
+ * directement. `TRES_LENT` n'y durait que 488 ms sur la CI, plus rapide que le poste, sous le seuil de 500 (2026-12-22).
+ */
+export const TRES_LENT_DOCUMENT = 1_000_000;
+
 // Les sondes que les tests du lecteur (`tests/lib-hors-boucle.test.ts`) font tourner DANS le worker.
 
 /** Le fil qui lit : deux lectures sur un même worker rendent le même. */

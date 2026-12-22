@@ -10,7 +10,7 @@ import type { PageDistante } from '../src/lib/page-distante';
 import { MAX_FICHES_PAR_PAGE } from '../src/agent/scrape';
 import { CORPS_MAX } from '../src/agent/resolvers/connaissance';
 import { connaissanceInerte } from './routes-inertes';
-import { csvLent, retardPendant, TRES_LENT } from './boucle';
+import { csvLent, retardPendant, TRES_LENT_DOCUMENT } from './boucle';
 
 /**
  * Routes de la base de connaissance d'un agent IA.
@@ -622,7 +622,7 @@ describe('base de connaissance : importer un DOCUMENT', { timeout: 30_000 }, () 
     await srv.ready(); // le demarrage du serveur ne doit pas entrer dans la mesure
     const { retard, duree, resultat } = await retardPendant(() => srv.inject({
       method: 'POST', url: `${base('t1')}/document`, ...h(adminTok),
-      payload: { nom: 'lent.txt', dataUrl: texteEnDataUrl(csvLent(TRES_LENT)) },
+      payload: { nom: 'lent.txt', dataUrl: texteEnDataUrl(csvLent(TRES_LENT_DOCUMENT)) },
     }));
     expect(resultat.statusCode).not.toBe(500);
     expect(duree).toBeGreaterThan(500);

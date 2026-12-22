@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { threadId } from 'node:worker_threads';
 import { avecLecteur, horsBoucle, type Lecteur } from '../src/lib/hors-boucle';
 import type { ParsedCsv } from '../src/crm/csv';
-import { csvLent as lent, retardPendant, TRES_LENT } from './boucle';
+import { csvLent as lent, retardPendant, TRES_LENT_DOCUMENT } from './boucle';
 
 /** Le vrai `Worker`, compté : un refus 429 ne doit en démarrer aucun. */
 const workers = vi.hoisted(() => ({ demarres: 0 }));
@@ -45,7 +45,7 @@ describe('horsBoucle : lire un fichier hors de la boucle d’événements', () =
     // le monde, jusqu'au redémarrage.
     for (let i = 0; i < 4; i += 1) {
       const debut = performance.now();
-      await expect(horsBoucle(CSV, 'parseCsv', [lent(TRES_LENT)], { delaiMs: 300 })).rejects
+      await expect(horsBoucle(CSV, 'parseCsv', [lent(TRES_LENT_DOCUMENT)], { delaiMs: 300 })).rejects
         .toMatchObject({ statusCode: 400, message: expect.stringContaining('dépassé') });
       expect(performance.now() - debut).toBeLessThan(3_000);
     }
@@ -55,7 +55,7 @@ describe('horsBoucle : lire un fichier hors de la boucle d’événements', () =
   it('🔴 la boucle du fil principal reste libre pendant une lecture qui dure', async () => {
     // Une échéance large : ce test mesure la boucle, pas l'échéance, et sous la charge de la suite complète la lecture
     // dépassait les 10 s par défaut (vu le 2026-10-01 : refusée, donc le test tombait pour une autre raison).
-    const { retard, duree } = await retardPendant(() => horsBoucle(CSV, 'parseCsv', [lent(TRES_LENT)], { delaiMs: 60_000 }));
+    const { retard, duree } = await retardPendant(() => horsBoucle(CSV, 'parseCsv', [lent(TRES_LENT_DOCUMENT)], { delaiMs: 60_000 }));
     expect(duree).toBeGreaterThan(500);
     expect(retard).toBeLessThan(duree / 4);
   }, 90_000);

@@ -14,7 +14,7 @@ import { MAX_FICHES_PAR_PAGE } from '../src/agent/scrape';
 import { LlmApiError } from '../src/llm/errors';
 import { capturerJournal } from './journal';
 import { assistantAgentInerte } from './routes-inertes';
-import { csvLent, retardPendant, TRES_LENT } from './boucle';
+import { csvLent, retardPendant, TRES_LENT_DOCUMENT } from './boucle';
 import { creerTourEntretien } from '../src/agent/setup/tour-entretien';
 
 /**
@@ -1026,7 +1026,7 @@ describe('conversation de construction', () => {
       await srv.ready(); // le démarrage du serveur ne doit pas entrer dans la mesure
       const { retard, duree, resultat } = await retardPendant(() => srv.inject({
         method: 'POST', url: urlPiece('t1'), ...h(adminTok),
-        payload: { nom: 'lent.txt', dataUrl: dataUrl(csvLent(TRES_LENT)) },
+        payload: { nom: 'lent.txt', dataUrl: dataUrl(csvLent(TRES_LENT_DOCUMENT)) },
       }));
       expect(resultat.statusCode).not.toBe(500);
       expect(duree).toBeGreaterThan(500);
