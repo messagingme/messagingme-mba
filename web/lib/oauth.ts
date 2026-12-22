@@ -1,3 +1,4 @@
+import { arriveeCourante } from './arrivee';
 import type { ChampPub } from './pub';
 import { ApiError, langueDeLEcran, request } from './http';
 import { lireNomEspace } from './api/compte';
@@ -68,7 +69,7 @@ export function lireDemande(demande: string): Promise<DemandeAffichee> {
  * clic (`langueDeLEcran()`) : le nom de l'espace et ses e-mails (aide à la connexion, lot 2b).
  */
 export function continuerAvecGoogle(demande: string, idToken: string, pub?: ChampPub): Promise<ChoixOauth> {
-  return poster('/oauth/consentement/google', { demande, idToken, langue: langueDeLEcran(), ...(pub ? { pub } : {}) });
+  return poster('/oauth/consentement/google', { demande, idToken, langue: langueDeLEcran(), provenance: arriveeCourante().provenance, ...(pub ? { pub } : {}) });
 }
 
 /** Le clic « Autoriser dans <espace> » après Google : rend l'adresse de retour du client, code compris. */

@@ -456,26 +456,33 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
 
 - ✅ **Les publicités de Messaging Me mesurées, avec l'accord de chacun** (2026-10-31, plan
   `docs/superpowers/plans/2026-10-30-pixel-meta.md`). Ce sont NOS publicités, pas celles d'un client.
-  - **Sur la vitrine**, une bannière demande l'accord avant tout, usage par usage depuis le 2026-11-06 : « Tout
-    refuser » et « Tout accepter » ont le même poids, et « Personnaliser » montre une case pour la mesure d'audience
+  - **Sur la vitrine**, une bannière demande l'accord avant tout, usage par usage depuis le 2026-11-06 : une
+    barre au bas de l'écran, « Tout refuser », « Tout accepter », et « Personnaliser », qui montre une case pour la mesure d'audience
     (Google Analytics, section suivante) et une pour la publicité, où Meta (Facebook) est nommé. Le choix est retenu six
     mois, et « Gérer les cookies », au pied de chaque page, le rouvre. Sans accord pour la publicité, rien ne part chez
     Meta. Avec, le pixel compte les pages vues, et un clic vers la console lui passe de quoi relier l'inscription à la
-    publicité. Allumé depuis le 2026-11-02 (pixel `430064039366684`) ; au téléphone, la bannière passe au-dessus de la
-    bulle WhatsApp, pour que ses boutons restent à portée de doigt.
-  - **À la création d'un compte**, une case **décochée** : « J'accepte que Messaging Me transmette à Meta (Facebook)
+    publicité. Depuis le 2026-12-22, cette réponse vaut aussi pour l'inscription et le compte créé, et la bannière le dit.
+    Allumé depuis le 2026-11-02 (pixel `430064039366684`) ; au téléphone, la bannière passe au-dessus de la bulle WhatsApp, pour que ses boutons restent à portée de doigt.
+  - **Sur les pages d'entrée de la console** (2026-12-22, plan `docs/superpowers/plans/2026-12-22-mesure-des-inscriptions.md`) :
+    la connexion, l'inscription, la page du lien reçu par e-mail, l'autorisation de Claude, et la page qui relie le numéro
+    tant qu'aucun n'est connecté. La même question s'y pose, au bas de la page, à qui n'y a pas déjà répondu sur la vitrine ;
+    la page de connexion ne la pose qu'à un visiteur venu de nos sites, jamais au client qui ouvre sa console. Avec l'accord,
+    le pixel compte ces pages : de quoi recibler ceux qui se sont inscrits sans relier de numéro. « Gérer les cookies », au
+    bas de ces pages, rouvre le choix. Aucun écran de travail (Inbox, contacts, campagnes…) n'est mesuré.
+  - **À la création d'un compte**, pour qui n'a pas accepté la bannière, une case **décochée** : « J'accepte que Messaging Me transmette à Meta (Facebook)
     mon inscription, la connexion de mon premier numéro WhatsApp et mon premier paiement… ». Par Google, sur `/signup`
     ou `/autoriser` (le parcours du plugin) ; par e-mail, sur la page du lien reçu dans la boîte (2026-11-05), là où
     l'on choisit son mot de passe : le formulaire a pu être rempli par quelqu'un d'autre, son accord n'engage personne.
-    Sans elle, rien ne part pour la personne, jamais.
+    Sans l'une ni l'autre, rien ne part pour la personne, jamais. La bannière acceptée ne vaut que pour un compte qui naît :
+    se reconnecter ne rouvre pas un partage coupé.
   - **Dans « Mon compte »**, l'interrupteur « Partager avec Meta » accorde comme il retire ; retirer arrête aussitôt ce
-    qui attendait d'être envoyé.
+    qui attendait d'être envoyé, et le pixel des pages d'entrée dans ce navigateur.
   - **Ce qui part chez Meta**, par notre serveur, une fois chacun : l'inscription, le premier numéro connecté d'un
     espace, le premier paiement d'une offre. Un fait antérieur à l'accord ne part jamais. L'adresse e-mail, sous une
     forme non lisible, ne part que si elle est prouvée : par Google, ou par le lien d'inscription reçu dans la boîte.
-    Allumé depuis le 2026-11-02.
+    Allumé depuis le 2026-11-02. Nos propres adresses (`@messagingme.fr`) n'y comptent pas.
 
-## La mesure d'audience de la vitrine
+## La mesure d'audience de la vitrine et de l'inscription
 
 - ✅ **Google Analytics sur la vitrine, avec l'accord de chacun** (2026-11-06, plan
   `docs/superpowers/plans/2026-11-06-ga4-vitrine.md`). La même propriété que www.messagingme.fr : un visiteur qui passe
@@ -484,6 +491,13 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
   clés » dans Google Analytics : le clic vers la console (`clic_console`), le formulaire de contact envoyé
   (`contact_envoye`), la copie de la commande Claude Code ou le clic vers GitHub (`interet_developpeur`). Aucune
   fonction publicitaire de Google.
+- ✅ **La même visite suivie jusqu'au numéro connecté** (2026-12-22, plan
+  `docs/superpowers/plans/2026-12-22-mesure-des-inscriptions.md`). Avec le même accord, Google Analytics compte aussi les
+  pages d'entrée de la console, et trois étapes de plus, à marquer « événements clés » : le lien demandé (`lien_demande`),
+  le compte créé (`inscription`, avec sa méthode : Google ou e-mail) et le premier numéro relié (`numero_connecte`).
+- ✅ **D'où vient chaque inscription** (2026-12-22) : la campagne, sinon le site d'où venait la personne, et sa première page
+  chez nous. Écrit avec l'espace, montré dans `/ops` (onglet « Activation », « Venu de ») et dans l'annonce Telegram d'un
+  nouvel espace. Rien pour les espaces créés avant.
 
 ## Le Centre de confiance (vitrine)
 

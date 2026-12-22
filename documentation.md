@@ -5701,7 +5701,8 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
 
 `src/pub/` (migration 0265, spec `docs/superpowers/specs/2026-10-30-pixel-meta-design.md`). Ce sont les conversions de NOS
 publicités Meta (l'acquisition de Messaging Me), envoyées par la Conversions API au pixel de Messaging Me, pas celles
-d'un client. Le pixel lui-même vit sur la vitrine (`site/site.js`), derrière une bannière, et n'envoie que `PageView`.
+d'un client. Le pixel lui-même vit sur la vitrine (`site/site.js`), derrière une bannière, et sur les pages d'entrée de la
+console (« La mesure des pages d'entrée », ci-dessous) ; il n'envoie que des pages vues.
 
 - **Trois faits**, chacun une fois : `CompleteRegistration` (une identité NEUVE, par l'une des trois routes de
   création : `/auth/signup`, `/auth/google`, `/oauth/consentement/google`), `NumeroConnecte` (le premier numéro
@@ -5718,7 +5719,9 @@ d'un client. Le pixel lui-même vit sur la vitrine (`site/site.js`), derrière u
 - **L'accord** vit sur l'identité (`identities.pub_consenti_le`, avec `pub_fbc` et `pub_fbp`, les identifiants de clic et
   de navigateur que la vitrine a passés à la console, et `pub_navigateur`, le navigateur de la requête qui a donné
   l'accord, que Meta exige pour un événement de site web). Il s'enregistre quand la case de la création de compte est cochée
-  (champ `pub` du corps, validé par `lireChampPub`), ou par l'interrupteur de « Mon compte »
+  (champ `pub` du corps, validé par `lireChampPub`), quand la bannière a été acceptée (`banniere: true`, 🔴 retenu seulement
+  pour une identité qui NAÎT, `identiteNeuve`, ce qu'un espace neuf ne prouve pas : une personne retirée de son dernier
+  espace garde son identité, et le partage qu'elle a coupé), ou par l'interrupteur de « Mon compte »
   (`/tenants/:tenantId/moi/partage-meta`), qui accorde comme il retire ; retirer efface l'accord et ses identifiants,
   et abandonne dans la même transaction ce qui attendait.
 - **Le travail** (`creerTravailConversion`) relit AU MOMENT D'ENVOYER : la fonction allumée, l'accord (🔴 `cree_le`,
@@ -5731,7 +5734,35 @@ d'un client. Le pixel lui-même vit sur la vitrine (`site/site.js`), derrière u
   jeton part dans le corps, jamais dans l'adresse. Un 429, un 5xx ou une panne réseau réessaient (5 min, puis 30 min) ;
   un autre 4xx ou le troisième échec passent `echec`. Même prise à bail et même reprise (`conversions-meta-reprise`)
   que les e-mails du produit. Seul le worker envoie, donc seul lui lit `META_PIXEL_ID` et `META_CAPI_TOKEN` : sans la
-  paire, une conversion est notée `ignore` (`eteint`).
+  paire, une conversion est notée `ignore` (`eteint`). Une adresse `@messagingme.fr` l'est aussi (`interne`).
+
+### La mesure des pages d'entrée de la console
+
+Plan `docs/superpowers/plans/2026-12-22-mesure-des-inscriptions.md`. Google Analytics 4 et le pixel de Meta suivent un visiteur
+de la vitrine à son premier numéro : `/login`, `/signup`, `/signup/confirm`, `/autoriser`, `/brancher` et
+`/connecter-whatsapp` sans numéro relié (`<MesureEntree page>`, `web/components/MesureEntree.tsx`). Aucun autre écran.
+
+- 🔴 **Les deux outils ne tournent que dans un cadre à part** (`web/public/mesure.html` et `mesure.js`, même origine) : l'adresse
+  des vraies pages porte des secrets (`/signup/confirm/<jeton>`, `?demande=`) qu'ils enverraient tels quels, un script chargé
+  dans la console survivrait à la navigation de Next jusque dans l'Inbox, et la CSP de la console ne s'ouvre pas à Google
+  Analytics. Le cadre a sa propre CSP (`web/next.config.mjs`, règle `/mesure.html`, posée APRÈS la règle générale : Next garde
+  la dernière valeur d'un en-tête) et reçoit le nom de la page, jamais son adresse. Une page de plus s'ajoute à
+  `PageMesuree` ET à `PAGES` (`tests/mesure-entree.test.ts` compare, comme les identifiants de la vitrine).
+- **L'accord** vit dans `localStorage` (`mm-consentement`, un booléen par usage, 183 jours), même forme que la vitrine ; les deux
+  domaines ne partagent pas leur stockage, donc la vitrine le met dans le lien vers la console (`accord` : `m`, `p`, `mp` ou
+  `0`). 🔴 `web/lib/arrivee.ts` ne le croit que si `document.referrer` est la vitrine : dans une adresse, n'importe qui écrit
+  l'accord d'autrui. La vitrine n'envoie que l'accord donné sur le texte qui parle de l'inscription (`v: 2`) ; un plus ancien
+  vaut encore chez elle, et la console pose sa question. Reçu sur un choix déjà gardé, il ne peut que le RÉDUIRE. Le cadre relit le choix dans le stockage, jamais dans son adresse.
+- **L'arrivée se lit UNE fois**, au chargement du script (`lib/arrivee.ts`, importé par `components/Confirmation.tsx` que la
+  racine monte) : `accord`, `fbc`, `fbp`, `_gl`, `src`. Une navigation interne perdait `fbc` et `fbp`.
+- **Les étapes GA4** (`noterEtape`, `lib/mesure.ts`) : `lien_demande`, `inscription` (`methode`), `numero_connecte`. Elles attendent
+  dans `sessionStorage` que GA4 les prenne : une page qui change aussitôt laisse le cadre suivant les envoyer. Chez Meta, le
+  cadre n'envoie que `PageView` et `InscriptionVue` ou `ConnexionNumeroVue` ; les conversions partent du serveur.
+- **La provenance** : `src`, « source | page d'entrée », composée par la vitrine (ou par `lib/arrivee.ts` sur une arrivée
+  directe), passée dans le corps des créations, lue par `lireProvenance` (`src/auth/provenance.ts` : texte non fiable, une valeur
+  invalide est ignorée, jamais refusée), gardée dans `tenants.provenance` par `inscriptions_attente.provenance` (0369).
+- En e2e, la question est refusée d'avance (`mesure: 'refusee'`, `web/e2e/aide/test.ts`) ; `e2e/mesure-entree.spec.ts` la laisse se
+  poser.
 
 ### Les webhooks sortants : une tentative par job, comptée dans la ligne
 
@@ -6032,7 +6063,7 @@ son mot de passe, un espace de plus tout de suite ; sans mot de passe, 409 `adre
 - 🔴 **L'invariant** : seuls des secrets posés par le titulaire PROUVÉ ouvrent l'identité. La demande ne garde ni mot de
   passe, ni nom d'espace, ni nom, ni accord publicitaire (qu'un tiers aurait pu saisir) : la page du lien les demande.
   Elle garde l'adresse, la langue de l'e-mail, le choix du Pro, « venue d'une application » (retour à l'onglet de
-  connexion) et les identifiants publicitaires du formulaire, servis seulement si l'accord est donné au clic.
+  connexion), la provenance de la visite et les identifiants publicitaires du formulaire, servis seulement si l'accord est donné au clic.
 - **Le lien** : `<APP_URL>/signup/confirm/<jeton>?lang=` (jeton dans le chemin, comme `/reset`), 24 heures
   (`DUREE_LIEN_INSCRIPTION_MS`, `web/lib/partage/inscription.ts`), sha256 seul en base. Plusieurs demandes vivantes par
   adresse ; la première confirmée efface toutes celles de l'adresse dans la transaction qui crée l'espace, verrous pris
@@ -6057,7 +6088,7 @@ son mot de passe, un espace de plus tout de suite ; sans mot de passe, 409 `adre
 
 **L'annonce d'un espace né** (2026-11-06) : quel que soit son chemin (Google, e-mail direct, lien, Claude Code ou un
 client MCP), `PgUserStore` l'annonce APRÈS le commit (`annoncerEspace`), et l'API la câble sur Telegram : nom, adresse
-de l'admin, Google ou e-mail, origine, identifiant. Une annonce qui échoue ne fait jamais échouer l'inscription ; une
+de l'admin, Google ou e-mail, origine, provenance, identifiant. Une annonce qui échoue ne fait jamais échouer l'inscription ; une
 transaction annulée (adresse déjà prise) n'annonce rien.
 
 ### Une invitation ne s'ouvre que par son lien (lot identité C, 2026-11-06)

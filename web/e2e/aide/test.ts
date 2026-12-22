@@ -18,7 +18,24 @@ export * from '@playwright/test';
  * Meta, Google Sign-In), ne se juge que dans un vrai navigateur. Un spec qui importerait `test` de `@playwright/test`,
  * ou qui ouvrirait son propre contexte, y échapperait : `tests/e2e-garde-csp.test.ts` refuse les deux.
  */
-export const test = base.extend<{ gardeCsp: void }>({
+export const test = base.extend<{ gardeCsp: void; mesure: 'refusee' | 'a_poser'; choixDeMesure: void }>({
+  /**
+   * La question de la mesure (`components/MesureEntree.tsx`) : refusée d'avance, pour que chaque spec juge son écran sans
+   * elle. `test.use({ mesure: 'a_poser' })` la laisse se poser (`e2e/mesure-entree.spec.ts`).
+   */
+  mesure: ['refusee', { option: true }],
+  choixDeMesure: [async ({ context, mesure }, use) => {
+    if (mesure === 'refusee') {
+      await context.addInitScript(() => {
+        try {
+          if (window.localStorage.getItem('mm-consentement') === null) {
+            window.localStorage.setItem('mm-consentement', JSON.stringify({ mesure: false, pub: false, le: new Date().toISOString(), v: 2 }));
+          }
+        } catch { /* page vide, sans stockage */ }
+      });
+    }
+    await use();
+  }, { auto: true }],
   gardeCsp: [async ({ context }, use) => {
     const violations = new Set<string>();
     context.on('console', (message) => {

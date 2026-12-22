@@ -11,6 +11,8 @@ export interface ChampPub {
   accord: true;
   fbc?: string;
   fbp?: string;
+  /** L'accord vient de la bannière des pages d'entrée (`accordDuCompte`, `lib/mesure.ts`) : il ne vaut que pour un compte qui naît. */
+  banniere?: true;
 }
 
 /** Le format des identifiants de Meta (`fb.<version>.<horodatage>.<valeur>`), le même que le serveur. */

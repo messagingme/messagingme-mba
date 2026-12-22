@@ -1,5 +1,8 @@
 'use client';
 
+// Chargé par la racine de la console : l'adresse d'arrivée se lit avant qu'une page ne la remplace (`lib/arrivee.ts`).
+import '@/lib/arrivee';
+
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useT } from '@/lib/i18n';

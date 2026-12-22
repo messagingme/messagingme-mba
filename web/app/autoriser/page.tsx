@@ -6,7 +6,8 @@ import { Logo } from '@/components/Logo';
 import { LocaleToggle } from '@/components/LocaleToggle';
 import { GoogleButton } from '@/components/GoogleButton';
 import { CasePartageMeta, POLITIQUE_DE_CONFIDENTIALITE } from '@/components/CasePartageMeta';
-import { champPub } from '@/lib/pub';
+import { MesureEntree } from '@/components/MesureEntree';
+import { accordDuCompte, noterEtape, useChoixMesure } from '@/lib/mesure';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
@@ -48,6 +49,7 @@ export default function AutoriserPage() {
   const [enCours, setEnCours] = useState(false);
   /** L'accord publicitaire (pixel Meta, lot 3), NON coché par défaut : il part avec l'entrée par Google. */
   const [partage, setPartage] = useState(false);
+  const accepte = useChoixMesure()?.pub === true;
   /** L'autorisation est accordée et la page part vers Claude. */
   const [partie, setPartie] = useState(false);
   /** Relancé par « Réessayer » quand la demande n'a pas pu être lue (panne, réseau). */
@@ -113,8 +115,8 @@ export default function AutoriserPage() {
     if (demande === null) return;
     setErreur(null);
     setEnCours(true);
-    continuerAvecGoogle(demande, idToken, champPub(partage, window.location.search))
-      .then(setChoix)
+    continuerAvecGoogle(demande, idToken, accordDuCompte(partage))
+      .then((c) => { if (c.nouveau) noterEtape('inscription', { methode: 'google' }); setChoix(c); })
       .catch((err: unknown) => {
         if (estDemandeExpiree(err)) setOuverture({ etat: 'expiree' });
         else setErreur(err instanceof Error ? err.message : t('Connexion Google impossible', 'Google sign-in failed'));
@@ -123,6 +125,7 @@ export default function AutoriserPage() {
   }
 
   return (
+    <>
     <main className="relative flex min-h-screen items-center justify-center px-4 py-12">
       <div className="absolute right-4 top-4">
         <LocaleToggle />
@@ -225,7 +228,7 @@ export default function AutoriserPage() {
                   </div>
                 )}
                 {/* La case avant le bouton, quand Google sert à entrer : c'est là qu'un compte peut naître. */}
-                {!ouverture.espaceDirect && (
+                {!ouverture.espaceDirect && !accepte && (
                   <div className="mb-3">
                     <CasePartageMeta coche={partage} onChange={setPartage} />
                   </div>
@@ -264,6 +267,9 @@ export default function AutoriserPage() {
         )}
       </div>
     </main>
+    {/* À qui n'a pas déjà un espace ouvert ici : c'est là qu'un compte peut naître. */}
+    {ouverture?.etat === 'prete' && !ouverture.espaceDirect && <MesureEntree page="/autoriser" />}
+    </>
   );
 }
 

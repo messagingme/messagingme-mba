@@ -6,6 +6,8 @@ import { LocaleToggle } from '@/components/LocaleToggle';
 import { TitrePage, IntroPage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
 import { ParcoursNumero } from '@/components/ParcoursNumero';
+import { MesureEntree } from '@/components/MesureEntree';
+import { noterEtape } from '@/lib/mesure';
 import { useT } from '@/lib/i18n';
 import { connexionFinie, lireLien, CLE_JETON_LIEN, type LienLu } from '@/lib/lien-numero';
 import { apiDuLien, LienRefuse } from '@/lib/api/connexion-numero';
@@ -49,12 +51,18 @@ export default function BrancherPage() {
   useEffect(() => {
     if (!api || !mode || connecte || refuse) return undefined;
     let vivant = true;
+    // Déjà connecté à la première lecture : le lien est rouvert après coup, ce n'est pas l'étape `numero_connecte`.
+    let premiere = true;
     const lire = () => {
       api.etat().then((r) => {
         if (!vivant) return;
         setAActiver(r.etat.connecte?.aActiver === true);
         // En coexistence, le compte relié par QR code n'est pas la fin : la page attend le numéro de Meta.
-        if (connexionFinie(r.etat, mode)) setConnecte(true);
+        if (connexionFinie(r.etat, mode)) {
+          setConnecte(true);
+          if (!premiere) noterEtape('numero_connecte');
+        }
+        premiere = false;
       }).catch((err: unknown) => {
         if (vivant && err instanceof LienRefuse) setRefuse(true);
       });
@@ -65,6 +73,7 @@ export default function BrancherPage() {
   }, [api, mode, connecte, refuse]);
 
   return (
+    <>
     <main className="relative flex min-h-screen items-start justify-center px-4 py-12">
       <div className="absolute right-4 top-4"><LocaleToggle /></div>
       <div className="w-full max-w-formulaire">
@@ -117,5 +126,7 @@ export default function BrancherPage() {
         )}
       </div>
     </main>
+    {lien && !refuse && <MesureEntree page="/brancher" />}
+    </>
   );
 }

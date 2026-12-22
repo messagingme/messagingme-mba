@@ -7,6 +7,7 @@ import { getAuthConfig, loginWithGoogle, isLoginChoice, type LoginChoice } from 
 import { arriveeDUnNouvelEspace, saveSession, pageDArrivee } from '@/lib/session';
 import { avecDemande } from '@/lib/oauth';
 import { useT } from '@/lib/i18n';
+import { noterEtape } from '@/lib/mesure';
 import type { ChampPub } from '@/lib/pub';
 
 // GIS (Google Identity Services) : typage minimal du global injecté par le script Google.
@@ -64,8 +65,8 @@ function loadGis(): Promise<void> {
  * `pro` (inscription venue du choix du Pro, `?offre=pro`) : un espace que Google vient de créer va souscrire le Pro au
  * lieu du tunnel de la Free (`arriveeDUnNouvelEspace`) ; un compte qui existait déjà arrive comme d'habitude.
  *
- * `pub` (pixel Meta, lot 3) : l'accord publicitaire de la case de la page, lu AU CLIC (la page le donne à jour à chaque
- * rendu) ; `undefined` sans la case cochée. Avec `surJeton`, c'est l'appelant qui le transmet.
+ * `pub` (pixel Meta, lot 3) : l'accord publicitaire de la case ou de la bannière de la page (`accordDuCompte`), lu AU CLIC
+ * (la page le donne à jour à chaque rendu) ; `undefined` sans l'une ni l'autre. Avec `surJeton`, c'est l'appelant qui le transmet.
  */
 export function GoogleButton({ onError, onChoix, surJeton, separateur = true, pro = false, pub }: {
   onError?: (msg: string) => void;
@@ -135,6 +136,7 @@ export function GoogleButton({ onError, onChoix, surJeton, separateur = true, pr
                   return;
                 }
                 saveSession({ token: res.token, email: res.user.email, role: res.user.role, tenantId: res.user.tenantId });
+                if (res.isNew) noterEtape('inscription', { methode: 'google' });
                 // Nouvel espace -> le tunnel de la Base (lot 19), ou la souscription du Pro s'il l'a choisi, comme le signup
                 // email ; sinon inbox (agent) / accueil (admin).
                 router.replace(res.isNew ? arriveeDUnNouvelEspace(proRef.current) : pageDArrivee(res.user.role));

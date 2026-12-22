@@ -9,6 +9,7 @@ import { login, loginOps, loginWithGoogle } from './auth';
 function api(): Array<{ url: string; corps: Record<string, unknown> }> {
   const appels: Array<{ url: string; corps: Record<string, unknown> }> = [];
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  vi.stubGlobal('document', { referrer: '' });
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     appels.push({ url, corps: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
     return new Response(JSON.stringify({ token: 't', user: { email: 'a@x.fr', role: 'admin', tenantId: 't1' }, isNew: true }), {
@@ -20,7 +21,7 @@ function api(): Array<{ url: string; corps: Record<string, unknown> }> {
 
 const fenetre = (o: { memorisee?: string; navigateur: string; recherche?: string }) => ({
   localStorage: { getItem: () => o.memorisee ?? null },
-  location: { search: o.recherche ?? '' },
+  location: { search: o.recherche ?? '', pathname: '/' },
   navigator: { language: o.navigateur },
 });
 
@@ -43,7 +44,7 @@ describe('loginWithGoogle', () => {
     const appels = api();
     vi.stubGlobal('window', fenetre({ navigateur: 'fr-FR' }));
     await loginWithGoogle('jeton-google', { accord: true });
-    expect(appels[0]?.corps).toEqual({ idToken: 'jeton-google', langue: 'fr', pub: { accord: true } });
+    expect(appels[0]?.corps).toEqual({ idToken: 'jeton-google', langue: 'fr', provenance: 'direct | /', pub: { accord: true } });
   });
 });
 

@@ -124,7 +124,7 @@ const SECTIONS_SANS_FICHE: ReadonlyMap<string, 'interne' | 'integrateurs' | 'auc
   ["Plafonds d'usage (visible seulement si on force)", 'interne'],
   ['À venir / hors périmètre', 'interne'],
   // La mesure de NOTRE site public, pas un écran de la console ; la bannière qui la demande est dans la fiche du pixel.
-  ["La mesure d'audience de la vitrine", 'interne'],
+  ["La mesure d'audience de la vitrine et de l'inscription", 'interne'],
   // Une rubrique de notre site public, pas un écran de la console : elle se lit sur la vitrine, rien à y faire.
   ['Le Centre de confiance (vitrine)', 'interne'],
   // Plus aucun geste client depuis le 2026-11-17 (« Onboard with 360dialog » retiré) : seule l'exploitation rattache

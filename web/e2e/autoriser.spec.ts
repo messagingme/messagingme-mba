@@ -299,7 +299,7 @@ test.describe('Autoriser Claude : avec Google', () => {
     const bouton = page.getByRole('button', { name: 'Autoriser dans Espace de Léa' });
     await expect(bouton).toBeVisible();
     // La langue de la page part avec (aide à la connexion, lot 2b) : le navigateur des e2e est en `fr-FR`.
-    expect(appels.find((a) => a.chemin === '/oauth/consentement/google')?.corps).toEqual({ demande: 'd-e2e', idToken: 'jeton-google-e2e', langue: 'fr' });
+    expect(appels.find((a) => a.chemin === '/oauth/consentement/google')?.corps).toEqual({ demande: 'd-e2e', idToken: 'jeton-google-e2e', langue: 'fr', provenance: 'direct | /autoriser' });
     expect(autorisations(appels)).toEqual([]);
 
     await bouton.click();
@@ -337,7 +337,7 @@ test.describe('Autoriser Claude : avec Google, depuis un navigateur anglais', ()
     await page.goto('/autoriser?demande=d-e2e');
     await page.getByTestId('google-simule').click();
     await expect(page.getByRole('button', { name: /Lea’s workspace/ })).toBeVisible();
-    expect(appels.find((a) => a.chemin === '/oauth/consentement/google')?.corps).toEqual({ demande: 'd-e2e', idToken: 'jeton-google-e2e', langue: 'en' });
+    expect(appels.find((a) => a.chemin === '/oauth/consentement/google')?.corps).toEqual({ demande: 'd-e2e', idToken: 'jeton-google-e2e', langue: 'en', provenance: 'direct | /autoriser' });
   });
 });
 

@@ -17,7 +17,8 @@ import { REFUS_INSCRIPTION } from '@/lib/partage/inscription';
 import { Bouton } from '@/components/Bouton';
 import { EtapesSecondFacteur, EtapeInterrompue } from '@/components/SecondFacteur';
 import { CasePartageMeta } from '@/components/CasePartageMeta';
-import { champPub } from '@/lib/pub';
+import { MesureEntree } from '@/components/MesureEntree';
+import { accordDuCompte, noterEtape, useChoixMesure } from '@/lib/mesure';
 
 /**
  * LA PAGE DU LIEN D'INSCRIPTION (lot identité B). Le lien vient de l'e-mail ; la personne qui l'ouvre choisit ICI le
@@ -34,6 +35,7 @@ export default function ConfirmerInscriptionPage({ params }: { params: Promise<{
   const [password, setPassword] = useState('');
   /** L'accord publicitaire (pixel Meta) : NON coché par défaut, donné ici par qui a reçu le lien. */
   const [partage, setPartage] = useState(false);
+  const accepte = useChoixMesure()?.pub === true;
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [refus, setRefus] = useState<string | null>(null);
@@ -66,8 +68,9 @@ export default function ConfirmerInscriptionPage({ params }: { params: Promise<{
     try {
       const res = await confirmerInscription({
         jeton: token, workspaceName: workspaceName.trim(), name: name.trim() || undefined, password,
-        pub: champPub(partage, window.location.search),
+        pub: accordDuCompte(partage),
       });
+      noterEtape('inscription', { methode: 'email' });
       setPassword('');
       if (estEtapeSecondFacteur(res)) {
         setSuite(res.inscription);
@@ -83,6 +86,7 @@ export default function ConfirmerInscriptionPage({ params }: { params: Promise<{
   }
 
   return (
+    <>
     <CadreSansCompte titre={t('Créer votre espace', 'Create your workspace')} sousTitre={t('Votre adresse est confirmée : il reste à nommer votre espace et à choisir votre mot de passe.', 'Your address is confirmed: name your workspace and choose your password.')}>
       {retourOnglet ? (
         <div className="space-y-3 rounded-carte border border-ink-200 bg-white p-6" role="status">
@@ -118,7 +122,7 @@ export default function ConfirmerInscriptionPage({ params }: { params: Promise<{
             <input type="password" required minLength={MIN_MOT_DE_PASSE} value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} placeholder={t(aideMotDePasse().fr, aideMotDePasse().en)} />
           </div>
 
-          <CasePartageMeta coche={partage} onChange={setPartage} />
+          {!accepte && <CasePartageMeta coche={partage} onChange={setPartage} />}
 
           {error && <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
 
@@ -128,5 +132,7 @@ export default function ConfirmerInscriptionPage({ params }: { params: Promise<{
         </form>
       )}
     </CadreSansCompte>
+    <MesureEntree page="/signup/confirm" />
+    </>
   );
 }

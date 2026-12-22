@@ -1,6 +1,6 @@
 ---
 source_section: Le pixel Meta et l'accord publicitaire
-source_empreinte: a97856
+source_empreinte: 541ad7
 ---
 # Que partage Messaging Me avec Meta, et comment le retirer ?
 
@@ -8,14 +8,18 @@ Messaging Me mesure ses propres publicités sur Facebook et Instagram. Rien n'es
 pouvez le retirer à tout moment.
 
 **Sur le site de Messaging Me.** Une bannière vous demande votre accord avant tout. « Tout refuser » et « Tout
-accepter » ont le même poids, et « Personnaliser » vous laisse accepter la publicité sans la mesure d'audience, ou
+accepter » répondent en un clic, et « Personnaliser » vous laisse accepter la publicité sans la mesure d'audience, ou
 l'inverse ; votre choix est retenu six mois, et « Gérer les cookies », en bas de chaque page, le rouvre. Sans votre
-accord pour la publicité, rien ne part chez Meta.
+accord pour la publicité, rien ne part chez Meta. Votre réponse vaut aussi pour votre inscription et le compte que vous créez.
 
-**À la création de votre compte.** Une case, décochée, vous propose de partager avec Meta (Facebook) votre
+**Sur les pages d'inscription.** Si vous n'avez pas déjà répondu sur le site, la même question se pose au bas des pages de
+connexion et d'inscription, et de la page qui relie votre premier numéro. « Gérer les cookies », au bas de ces pages, rouvre
+votre choix. Une fois votre numéro connecté, aucune page de la console n'est suivie.
+
+**À la création de votre compte.** Si vous n'avez pas accepté cette question, une case, décochée, vous propose de partager avec Meta (Facebook) votre
 inscription, la connexion de votre premier numéro WhatsApp et votre premier paiement. Avec Google, elle est sur la page
 d'inscription ; avec votre adresse e-mail, sur la page du lien que vous recevez, là où vous choisissez votre mot de
-passe. Si vous ne la cochez pas, rien ne part pour vous, jamais.
+passe. Sans votre accord, donné ici ou à la question, rien ne part pour vous, jamais.
 
 **Ce qui part, avec votre accord.** Trois étapes, une seule fois chacune : votre inscription, le premier numéro WhatsApp
 connecté à votre espace et le premier paiement d'une offre. Une étape antérieure à votre accord ne part jamais. Votre

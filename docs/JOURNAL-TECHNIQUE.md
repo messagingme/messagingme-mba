@@ -5,6 +5,28 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : la mesure suit l'inscription jusqu'au numéro connecté
+
+Plan `docs/superpowers/plans/2026-12-22-mesure-des-inscriptions.md`, demandé par Julien : « je ne sais pas ce qui manque pour
+qu'on chope plus de monde sur le pixel ou sur GA4 ».
+
+- **Ce que la production disait** : l'accord publicitaire donné par trois inscrits sur quatre par e-mail, par un sur trois par
+  Google ; aucun compte ne portait `fbc` ni `fbp`, perdus par la navigation de `/login` à `/signup` ; GA4 s'arrêtait au clic
+  vers la console ; rien ne disait d'où venait une inscription.
+- **Le cadre à part** : la première idée, les deux scripts dans la console, envoyait le jeton du lien d'inscription à Google et
+  à Meta dans l'adresse de la page, et les laissait tourner jusque dans l'Inbox après la navigation.
+- **L'accord de la bannière et le serveur** : l'enregistrer comme la case aurait rouvert, à chaque connexion Google, un partage
+  coupé dans « Mon compte ». Il porte son nom (`banniere`) et ne vaut que pour une identité qui naît ; d'où l'ordre API, console,
+  vitrine.
+- **Relecture** : trois rouges, corrigés avant la livraison. `document.referrer` vaut `android-app://…` depuis Gmail sur Android,
+  une adresse sans origine : la lecture de l'arrivée, chargée par toute la console, aurait levé et rendu une page blanche. Un
+  refus fait sur la vitrine était ignoré quand la console gardait déjà un accord. Et « espace neuf » était pris pour « identité
+  neuve » : une personne retirée de son dernier espace aurait vu son partage coupé se rouvrir.
+- **L'essai au navigateur** : `fbc` et `fbp` n'arrivaient pas au cadre. Son adresse se calculait à l'affichage et marquait
+  l'arrivée « déjà dite » ; React calculant parfois deux fois avant de poser, le second calcul la perdait. Classé jaune en
+  relecture, vu rouge en essai : un calcul d'affichage qui consomme quelque chose le perd un jour.
+- **Migration 0369** : deux colonnes nullables, `migration=avant`.
+
 ## 2026-12-23 : la règle des contacts sans message, éprouvée en production, et trois textes faux corrigés
 
 - **En production depuis le 2026-12-07** : le code (C1, `49f7fad89`) par le run 47893433035 (`migration=aucune`), relu sur

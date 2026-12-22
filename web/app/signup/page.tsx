@@ -21,7 +21,10 @@ import { REFUS_INSCRIPTION } from '@/lib/partage/inscription';
 import { Bouton } from '@/components/Bouton';
 import { EtapesSecondFacteur, EtapeInterrompue } from '@/components/SecondFacteur';
 import { CasePartageMeta } from '@/components/CasePartageMeta';
-import { champPub, identifiantsPub } from '@/lib/pub';
+import { MesureEntree } from '@/components/MesureEntree';
+import { arriveeCourante } from '@/lib/arrivee';
+import { accordDuCompte, noterEtape, useChoixMesure } from '@/lib/mesure';
+import { identifiantsPub } from '@/lib/pub';
 
 /**
  * L'INSCRIPTION, ADRESSE D'ABORD (lot identité B, décision de Julien du 2026-11-05). L'étape de l'adresse n'envoie que
@@ -69,6 +72,8 @@ export default function SignupPage() {
    * adresse connue ; une adresse neuve le donne sur la page du lien, par qui a reçu l'e-mail.
    */
   const [partage, setPartage] = useState(false);
+  /** La bannière acceptée (ici ou sur la vitrine) vaut la case : elle ne se demande pas deux fois. */
+  const accepte = useChoixMesure()?.pub === true;
 
   // Lus ici et pas au rendu : l'adresse n'existe pas côté serveur.
   useEffect(() => {
@@ -97,11 +102,13 @@ export default function SignupPage() {
     try {
       const res = await signup({
         email: email.trim(), langue, ...(pro ? { offre: 'pro' as const } : {}),
-        ...(demande !== null ? { application: true } : {}), ...identifiantsPub(window.location.search),
+        ...(demande !== null ? { application: true } : {}), ...identifiantsPub(arriveeCourante().recherche),
         ...(jetonDefi ? { turnstile: jetonDefi } : {}),
       });
-      if (estLienEnvoye(res)) setLienPour(email.trim());
-      else if (estEtapeSecondFacteur(res)) setEtape(res);
+      if (estLienEnvoye(res)) {
+        setLienPour(email.trim());
+        noterEtape('lien_demande');
+      } else if (estEtapeSecondFacteur(res)) setEtape(res);
       else entrer(res);
     } catch (err) {
       if (codeDuRefus(err) === REFUS_INSCRIPTION.adresseConnue) setEtapeFormulaire('connue');
@@ -122,7 +129,7 @@ export default function SignupPage() {
     try {
       const res = await signup({
         workspaceName: workspaceName.trim(), email: email.trim(), password, name: name.trim() || undefined,
-        pub: champPub(partage, window.location.search), ...defiConnue.champ,
+        pub: accordDuCompte(partage), ...defiConnue.champ,
       });
       setPassword('');
       if (estLienEnvoye(res)) setLienPour(email.trim());
@@ -146,6 +153,7 @@ export default function SignupPage() {
   const connexion = avecDemande('/login', demande);
 
   return (
+    <>
     <CadreSansCompte titre={t('Créer votre espace', 'Create your workspace')} sousTitre={t('Votre espace WhatsApp Business en quelques secondes.', 'Your WhatsApp Business workspace in seconds.')}>
 
       {lienPour !== null ? (
@@ -179,7 +187,7 @@ export default function SignupPage() {
           <input type="password" required minLength={MIN_MOT_DE_PASSE} value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} placeholder={t(aideMotDePasse().fr, aideMotDePasse().en)} />
         </div>
 
-        <CasePartageMeta coche={partage} onChange={setPartage} />
+        {!accepte && <CasePartageMeta coche={partage} onChange={setPartage} />}
 
         {defiConnue.widget}
 
@@ -212,12 +220,14 @@ export default function SignupPage() {
             demande. On y renvoie, pour une adresse qui est en fait un compte Google. */}
         {demande === null ? (
           <>
-            <CasePartageMeta coche={partage} onChange={setPartage} />
-            <GoogleButton onError={setError} pro={pro} pub={() => champPub(partage, window.location.search)} />
+            {!accepte && <CasePartageMeta coche={partage} onChange={setPartage} />}
+            <GoogleButton onError={setError} pro={pro} pub={() => accordDuCompte(partage)} />
           </>
         ) : <RetourGoogle demande={demande} />}
       </form>
       )}
     </CadreSansCompte>
+    <MesureEntree page="/signup" />
+    </>
   );
 }

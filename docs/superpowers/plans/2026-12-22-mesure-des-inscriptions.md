@@ -19,8 +19,8 @@ du sujet (Julien : « on s'en tape »).
   « Tout accepter » vaut pour la console et pour le compte créé : la case n'y paraît plus. Un accord donné sur l'ancien
   texte ne couvre pas l'inscription : la console pose alors sa propre question, la même, au bas de la page.
 - **La case reste** pour qui n'a pas accepté la bannière : non cochée, comme aujourd'hui.
-- « Tout refuser » garde le même poids que « Tout accepter », et rien n'est coché d'avance : un accord obtenu autrement ne
-  vaudrait rien, et tout ce qu'il a fait partir non plus.
+- **Une barre, pas un pavé** (Julien, 2026-12-22) : une phrase, l'accord mis en avant, le refus à côté en un clic, le détail
+  derrière « Personnaliser ». Rien n'est coché d'avance.
 - `/login` ne pose la question qu'à qui arrive de nos sites : un client qui se connecte chaque matin ne la voit pas.
 
 ## Le dessin

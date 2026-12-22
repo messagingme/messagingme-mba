@@ -15,6 +15,7 @@ import { formatDate } from '@/lib/day';
 import { LANGUES, NOMS_LANGUES, estLangue } from '@/lib/locale';
 import { aideMotDePasse } from '@/lib/mot-de-passe';
 import { MIN_MOT_DE_PASSE } from '@/lib/partage/mot-de-passe';
+import { choixCourant, ecrireChoix } from '@/lib/mesure';
 import { Bouton } from '@/components/Bouton';
 import { TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
@@ -191,6 +192,9 @@ function PartageAvecMeta({ tenantId }: { tenantId: string }) {
     try {
       const p = await ecrirePartageMeta(tenantId, accord);
       if (estPartage(p)) setPartage(p);
+      // Coupé ici, le pixel des pages d'entrée l'est aussi dans ce navigateur.
+      const choix = choixCourant();
+      if (!accord && choix?.pub) ecrireChoix({ ...choix, pub: false });
     } catch (err) {
       setErreur(err instanceof Error ? err.message : t('Enregistrement impossible.', 'Could not save.'));
     } finally {

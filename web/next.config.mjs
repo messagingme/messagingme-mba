@@ -77,13 +77,29 @@ const nextConfig = {
       // Le défi Turnstile de l'inscription (lot identité B) : son script et son cadre, les deux valeurs que Cloudflare
       // documente pour une CSP sans nonce (developers.cloudflare.com/turnstile/reference/content-security-policy).
       // `docs.google.com` : le cadre du sélecteur de fichiers de Google (`docs.google.com/picker`), carte Google Sheets.
-      "frame-src https://connect.facebook.net https://accounts.google.com https://business.facebook.com https://challenges.cloudflare.com https://docs.google.com",
+      // `'self'` : le cadre de la mesure des pages d'entrée (`/mesure.html`, seule page de la console qui se laisse encadrer).
+      "frame-src 'self' https://connect.facebook.net https://accounts.google.com https://business.facebook.com https://challenges.cloudflare.com https://docs.google.com",
       "font-src 'self' data:",
       "base-uri 'self'",
       "form-action 'self'",
       "frame-ancestors 'none'",
       // `report-uri` et pas `report-to` : compris de tous les navigateurs, sans en-tête `Reporting-Endpoints` ni
       // requête préliminaire CORS. Les rapports se lisent dans `csp_rapports` (documentation.md, la CSP de la console).
+      `report-uri ${rapportsCsp}`,
+    ].join('; ');
+    /**
+     * LE CADRE DE LA MESURE (`public/mesure.html`, plan 2026-12-22) : Google Analytics et le pixel de Meta n'ont le droit de
+     * tourner QUE là, dans une page vide. La politique de la console, elle, n'autorise toujours pas Google Analytics. Posée
+     * APRÈS la règle générale : Next garde la dernière valeur d'un même en-tête.
+     */
+    const cspMesure = [
+      "default-src 'none'",
+      "script-src 'self' https://www.googletagmanager.com https://connect.facebook.net",
+      "connect-src https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.facebook.com https://connect.facebook.net",
+      "img-src https://*.google-analytics.com https://*.googletagmanager.com https://www.facebook.com",
+      "base-uri 'none'",
+      "form-action https://www.facebook.com",
+      "frame-ancestors 'self'",
       `report-uri ${rapportsCsp}`,
     ].join('; ');
     return [{
@@ -96,6 +112,12 @@ const nextConfig = {
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+      ],
+    }, {
+      source: '/mesure.html',
+      headers: [
+        { key: 'Content-Security-Policy', value: cspMesure },
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
       ],
     }];
   },

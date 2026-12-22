@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
@@ -9,6 +9,8 @@ import { ParcoursNumero, BoutonPortail } from '@/components/ParcoursNumero';
 import { QuiRegleMeta } from '@/components/QuiRegleMeta';
 import { ChoixOffre } from '@/components/ChoixOffre';
 import { MbaNotice } from '@/components/MbaNotice';
+import { MesureEntree } from '@/components/MesureEntree';
+import { noterEtape } from '@/lib/mesure';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import type { Session } from '@/lib/session';
 import { useT } from '@/lib/i18n';
@@ -227,6 +229,19 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
     const reste = p.toString();
     window.history.replaceState(null, '', `${window.location.pathname}${reste ? `?${reste}` : ''}`);
   }, []);
+  // La mesure de l'inscription s'arrête au numéro : un espace déjà connecté n'est plus un visiteur, et ne la voit jamais.
+  // Relié sous les yeux de la personne, ou au retour de Meta sur un téléphone, c'est l'étape `numero_connecte`.
+  const connecteAvant = useRef<boolean | null>(null);
+  const [vientDeConnecter, setVientDeConnecter] = useState(false);
+  useEffect(() => {
+    if (compte === null) return;
+    const deRetour = connecteAvant.current === null && (retourMeta === 'ok' || retourMeta === 'a_activer');
+    if (connecte && (connecteAvant.current === false || deRetour)) {
+      setVientDeConnecter(true);
+      noterEtape('numero_connecte');
+    }
+    connecteAvant.current = connecte;
+  }, [compte, connecte, retourMeta]);
   const messageRetour = retourMeta === null ? null : RETOUR_META[retourMeta as keyof typeof RETOUR_META] ?? RETOUR_META.echec;
   return (
     <div className="mx-auto max-w-formulaire">
@@ -303,6 +318,7 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
           {t('À savoir', 'Note')} : {avertissements.join(' · ')}
         </p>
       )}
+      {isAdmin && compte !== null && (!connecte || vientDeConnecter) && <MesureEntree page="/connecter-whatsapp" />}
     </div>
   );
 }

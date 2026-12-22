@@ -103,15 +103,16 @@ describe('les gestes de la page : les bonnes routes, et un 401 qui ne vide jamai
     const choix = { choix: 'preuve', nouveau: true, espaces: [{ tenantId: 't9', nom: 'Espace de Léa', admin: true }] };
     const { appels } = api(() => ({ corps: choix }));
     expect(await continuerAvecGoogle('d1', 'jeton-google')).toEqual(choix);
-    expect(appels).toEqual([{ url: '/api/backend/oauth/consentement/google', methode: 'POST', corps: { demande: 'd1', idToken: 'jeton-google', langue: 'fr' } }]);
+    expect(appels).toEqual([{ url: '/api/backend/oauth/consentement/google', methode: 'POST', corps: { demande: 'd1', idToken: 'jeton-google', langue: 'fr', provenance: 'direct | /' } }]);
   });
 
   it('🔴 Google porte la langue de la page (aide à la connexion, lot 2b) : celle de l’écran, lue au clic', async () => {
     const { appels } = api(() => ({ corps: { choix: 'preuve', nouveau: true, espaces: [] } }));
     // Un navigateur anglais sans choix, puis le même avec le français choisi dans la console.
-    vi.stubGlobal('window', { localStorage: { getItem: () => null }, location: { search: '' }, navigator: { language: 'en-GB' } });
+    vi.stubGlobal('document', { referrer: '' });
+    vi.stubGlobal('window', { localStorage: { getItem: () => null }, location: { search: '', pathname: '/' }, navigator: { language: 'en-GB' } });
     await continuerAvecGoogle('d1', 'j');
-    vi.stubGlobal('window', { localStorage: { getItem: () => 'fr' }, location: { search: '' }, navigator: { language: 'en-GB' } });
+    vi.stubGlobal('window', { localStorage: { getItem: () => 'fr' }, location: { search: '', pathname: '/' }, navigator: { language: 'en-GB' } });
     await continuerAvecGoogle('d1', 'j');
     expect(appels.map((a) => (a.corps as { langue?: unknown }).langue)).toEqual(['en', 'fr']);
   });

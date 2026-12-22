@@ -8,6 +8,7 @@
  * `lib/api.ts` reste le point d'entree et reexporte tout, donc AUCUN des 67 importeurs ne change.
  */
 
+import { arriveeCourante } from '../arrivee';
 import type { ChampPub } from '../pub';
 import { request, ApiError, langueDeLEcran } from '../http';
 import type { Langue } from '../locale';
@@ -78,7 +79,7 @@ export function signup(input: {
   workspaceName?: string; email: string; password?: string; name?: string; pub?: ChampPub;
   langue?: Langue; offre?: 'pro'; application?: boolean; fbc?: string; fbp?: string; turnstile?: string;
 }): Promise<EtapeSecondFacteur | SuiteConnexion | LienEnvoye> {
-  return request<EtapeSecondFacteur | SuiteConnexion | LienEnvoye>('/auth/signup', { method: 'POST', body: JSON.stringify(input) });
+  return request<EtapeSecondFacteur | SuiteConnexion | LienEnvoye>('/auth/signup', { method: 'POST', body: JSON.stringify({ ...input, provenance: arriveeCourante().provenance }) });
 }
 /**
  * Le code d'un refus de l'inscription, lu dans le corps de l'erreur (`adresse_connue`, `lien_invalide`, `defi`), ou
@@ -255,5 +256,5 @@ export interface GoogleResult extends LoginResult {
  * en nomme l'espace et y écrit les e-mails d'une adresse qui naît (aide à la connexion, lot 2b).
  */
 export function loginWithGoogle(idToken: string, pub?: ChampPub): Promise<GoogleResult | LoginChoice> {
-  return request<GoogleResult | LoginChoice>('/auth/google', { method: 'POST', body: JSON.stringify({ idToken, langue: langueDeLEcran(), ...(pub ? { pub } : {}) }) });
+  return request<GoogleResult | LoginChoice>('/auth/google', { method: 'POST', body: JSON.stringify({ idToken, langue: langueDeLEcran(), provenance: arriveeCourante().provenance, ...(pub ? { pub } : {}) }) });
 }

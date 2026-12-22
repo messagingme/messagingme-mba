@@ -67,14 +67,15 @@ test.describe('Inscription par e-mail : la demande du lien', () => {
     await page.waitForURL('**/autoriser?demande=d-e2e', { timeout: 15_000 });
   });
 
-  test('🔴 l’étape de l’adresse n’envoie que l’adresse : ni mot de passe, ni nom d’espace, ni accord', async ({ page }) => {
+  test('🔴 l’étape de l’adresse n’envoie que l’adresse, sa langue et la source de la visite : ni mot de passe, ni nom d’espace, ni accord', async ({ page }) => {
     const appels = await monter(page, (chemin) => (chemin === '/auth/signup' ? { status: 202, body: { lienEnvoye: true } } : undefined));
     await page.goto('/signup');
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
     await remplirLaDemande(page);
     await expect(page.getByText(/Vérifiez votre boîte de réception|Check your inbox/)).toBeVisible();
     const corps = appels.find((a) => a.chemin === '/auth/signup')?.corps as Record<string, unknown>;
-    expect(Object.keys(corps).sort()).toEqual(['email', 'langue']);
+    expect(Object.keys(corps).sort()).toEqual(['email', 'langue', 'provenance']);
+    expect(corps.provenance).toBe('direct | /signup');
   });
 
   test('une adresse connue : l’étape du mot de passe, puis l’espace tout de suite', async ({ page }) => {
