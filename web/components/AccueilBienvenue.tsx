@@ -120,7 +120,7 @@ export function AccueilBienvenue({ tenantId, admin, fonctionOuverte, onFermer }:
                     <p className="text-xs text-ink-500">{t(e.detail.fr, e.detail.en)}</p>
                   </div>
                   {!e.faite && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex w-full flex-wrap items-center gap-2 pl-10 sm:w-auto sm:pl-0">
                       <span className="text-xs text-ink-500">{t(`${e.minutes} min`, `${e.minutes} min`)}</span>
                       {e.gestes.map((g) => (
                         <button key={g.cle} type="button" data-testid={`accueil-geste-${g.cle}`}
