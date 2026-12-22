@@ -38,6 +38,7 @@ import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 import { useConfirmation } from '@/components/Confirmation';
 import { Modale } from '@/components/Modale';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 // text porte les DEUX langues [fr, en] (résolu au rendu via t(...badge.text)) : cette const vit au niveau
 // module, où useT() est inappelable. opt-in / opt-out sont identiques dans les deux langues.
@@ -185,6 +186,7 @@ export function ContactDetail({
   onUpdated,
   onFieldCreated,
   onClose,
+  ouverteParLeCsm = false,
 }: {
   contact: Contact;
   userFields: UserFieldDef[];
@@ -193,6 +195,8 @@ export function ContactDetail({
   onUpdated: (c: Contact) => void;
   onFieldCreated: (def: UserFieldDef) => void;
   onClose: () => void;
+  /** La fiche que le CSM de la console vient d'écrire et d'ouvrir (`?contact=`) : son panneau reste au-dessus (`Modale`). */
+  ouverteParLeCsm?: boolean;
 }) {
   const t = useT();
   const confirmer = useConfirmation();
@@ -551,7 +555,10 @@ export function ContactDetail({
         </div>
       </div>
   );
+  // L'enveloppe NOMME le contact (parité des deux CSM, lot 7) : le CSM y entoure un champ qu'il a écrit ; le bloc garde le
+  // testid que visent les e2e.
   const blocChamps = (
+      <div data-testid={TESTID_CSM.ficheChamps(contact.id)}>
       <div className="mt-5" data-testid="fiche-bloc-champs">
         <h4 className="mb-2 text-xs font-medium text-ink-500">{t('Champs', 'Fields')}</h4>
         {fieldEntries.length === 0 ? (
@@ -616,6 +623,7 @@ export function ContactDetail({
           )}
         </div>
       </div>
+      </div>
   );
 
   return (
@@ -623,6 +631,7 @@ export function ContactDetail({
       titre={contact.profileName ?? contactIdentity(contact) ?? '-'}
       sousTitre={<span className="font-mono">{contactIdentity(contact) ?? '-'}</span>}
       onClose={onClose}
+      aCoteDuPanneau={ouverteParLeCsm}
       actions={(
           <Bouton variante="secondaire" taille="petite" enCours={ouverture}
             onClick={() => void ouvrirLaConversation()}
@@ -680,6 +689,8 @@ export function ContactDetail({
       <>
       {/* Les champs de BASE de la fiche : toujours rendus, même vides. Le testid sert à les cibler sans
           ambiguïté (« Prénom » existe aussi en en-tête de la liste des contacts). */}
+      {/* L'enveloppe nomme le contact (lot 7 de la parité) : le CSM y entoure le nom ou un champ de base qu'il a écrit. */}
+      <div data-testid={TESTID_CSM.ficheBase(contact.id)}>
       <div data-testid="fiche-champs-base" className="mt-4 grid grid-cols-[110px_1fr] items-center gap-x-3 gap-y-2 text-sm">
         <span className="text-ink-500" title={t('Le nom affiché dans WhatsApp : chaque message du contact le met à jour.', 'The name shown in WhatsApp: each message from the contact updates it.')}>{t('Nom WhatsApp', 'WhatsApp name')}</span>
         <EditableField value={contact.profileName ?? ''} busy={busy} onSave={(v) => apply({ profileName: v.trim() === '' ? null : v.trim() })} />
@@ -805,7 +816,7 @@ export function ContactDetail({
             d'envoyer à ce contact ». Bloquer va plus loin qu'un opt-out : plus rien ne part, ET sa
             conversation disparaît de l'inbox. C'est pour ça qu'on demande confirmation. */}
         <span className="text-ink-500">{t('Modération', 'Moderation')}</span>
-        <span className="flex flex-wrap items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2" data-testid={TESTID_CSM.ficheModeration(contact.id)}>
           {contact.blockedAt ? (
             <>
               <span className="rounded-full bg-danger-50 px-2 py-0.5 text-xs font-medium text-danger-700">{t('bloqué', 'blocked')}</span>
@@ -843,6 +854,7 @@ export function ContactDetail({
         {valeurRisque}
         <span className="text-ink-500">{t('Ajouté le', 'Added on')}</span>
         <span className="text-ink-900">{formatDate(contact.createdAt, locale)}</span>
+      </div>
       </div>
 
       {/*

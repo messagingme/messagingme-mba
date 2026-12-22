@@ -37,7 +37,8 @@ const LARGEURS: Record<TailleModale, string> = {
 };
 
 export function Modale({
-  titre, titreHref, sousTitre, taille = 'moyenne', actions, pied, testId, testIdFermer = 'modale-fermer', fermeture = 'partout', sansEntete = false, onClose, children,
+  titre, titreHref, sousTitre, taille = 'moyenne', actions, pied, testId, testIdFermer = 'modale-fermer', fermeture = 'partout', sansEntete = false,
+  aCoteDuPanneau = false, onClose, children,
 }: {
   titre: string;
   /**
@@ -72,6 +73,14 @@ export function Modale({
    * dialogue pour les lecteurs d'écran.
    */
   sansEntete?: boolean;
+  /**
+   * 🔴 UNE FENÊTRE QUE LE CSM DE LA CONSOLE A OUVERTE (la fiche d'un contact qu'il vient d'écrire, parité des deux CSM, lot 7) :
+   * son panneau reste AU-DESSUS du voile et cliquable (l'accord suivant, sa flèche), un clic dans le panneau ne ferme pas la
+   * fenêtre, elle se centre à côté du panneau (dès 1024 px, sa largeur), et elle ne prend pas le focus de la personne qui
+   * écrit au CSM. La coquille lit la marque posée sur `body` le temps de la fenêtre (`AppShell`, la colonne du CSM). Une
+   * fenêtre que la personne ouvre elle-même ne la porte jamais : elle couvre tout, comme toujours.
+   */
+  aCoteDuPanneau?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -84,6 +93,8 @@ export function Modale({
   fermer.current = onClose;
   const fermetureRef = useRef(fermeture);
   fermetureRef.current = fermeture;
+  const aCoteDuPanneauRef = useRef(aCoteDuPanneau);
+  aCoteDuPanneauRef.current = aCoteDuPanneau;
   /**
    * L'élément qui avait le focus AVANT l'ouverture, lu AU PREMIER RENDU. L'effet ci-dessous passe APRÈS
    * l'`autoFocus` d'un enfant (le bouton « oui » d'une confirmation) : lu là, il désignait cet enfant, qui
@@ -100,8 +111,9 @@ export function Modale({
     if (avant.current === undefined) avant.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const retour = avant.current;
     const noeud = panneau;
-    // Un champ `autoFocus` du contenu a déjà pris le focus : on ne le lui vole pas.
-    if (panneau.current && !panneau.current.contains(document.activeElement)) panneau.current.focus();
+    // Un champ `autoFocus` du contenu a déjà pris le focus : on ne le lui vole pas. Une fenêtre ouverte par le CSM non plus :
+    // la personne écrit peut-être au CSM.
+    if (!aCoteDuPanneauRef.current && panneau.current && !panneau.current.contains(document.activeElement)) panneau.current.focus();
     const auClavier = (e: KeyboardEvent): void => {
       // Un Échap déjà TRAITÉ plus bas (une édition en ligne qui s'annule, `preventDefault`) ne ferme rien.
       if (e.defaultPrevented) return;
@@ -121,9 +133,16 @@ export function Modale({
     };
   }, [id]);
 
+  // La marque que la coquille lit pour garder le panneau du CSM au-dessus de cette fenêtre, le temps qu'elle est là.
+  useEffect(() => {
+    if (!aCoteDuPanneau) return undefined;
+    document.body.setAttribute('data-fenetre-du-csm', '');
+    return () => document.body.removeAttribute('data-fenetre-du-csm');
+  }, [aCoteDuPanneau]);
+
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-ink-900/30 p-4"
+      className={`fixed inset-0 z-[60] flex items-center justify-center bg-ink-900/30 p-4${aCoteDuPanneau ? ' lg:pr-[25rem]' : ''}`}
       onMouseDown={(e) => { departDuClic.current = e.target; }}
       onClick={(e) => { if (fermeture === 'partout' && e.target === e.currentTarget && departDuClic.current === e.currentTarget) onClose(); }}
       role="dialog"

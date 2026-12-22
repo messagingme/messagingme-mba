@@ -2969,6 +2969,15 @@ avant d'être mis en ligne.
   corrigé, le scénario dupliqué ou dont il annule la publication programmée ; un fichier ajouté, la médiathèque ; une
   synchronisation ou un import d'un outil branché, sa ligne sur la carte de l'outil dans Intégrations (la liste des contacts
   pour une liste HubSpot).
+- **Vos contacts, vos champs et vos conversations, il les règle lui-même** (2026-12-21) : remplir ou corriger une
+  fiche ou un champ d'une fiche, bloquer ou débloquer un contact, renommer un champ ou retoucher ses options, assigner
+  une conversation, la marquer traitée, archivée, signalée ou urgente, transcrire un vocal, régler l'Inbox, l'annonce de
+  l'IA à vos contacts ou la poussée des désabonnements, démarrer un scénario pour une personne (sur sa page de mise en
+  ligne, à votre clic). Il ouvre la fiche du contact, la ligne du champ, la conversation ou le réglage et l'entoure ; la
+  fiche d'un contact s'ouvre à côté du panneau, qui reste cliquable. Attendent votre accord dans le panneau : une
+  transcription, payée sur le crédit IA de votre espace (rien pour un vocal déjà transcrit), et une écriture qui
+  remplace ou vide des valeurs sur plusieurs fiches, ou vide des champs d'une fiche. Un vocal transcrit ou une fiche
+  relue compte comme un message de vos contacts lu : le réglage suivant attend votre accord.
   Supprimer une campagne, un segment ou une étiquette, et arrêter une campagne, restent vos gestes : il ouvre l'écran et
   entoure le bouton exact que vous cliquez, sans jamais le faire lui-même.
 - **Il ne clique jamais à votre place** : ce qui fait répondre un robot, publie un scénario ou allume une automation

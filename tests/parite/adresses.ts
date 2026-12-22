@@ -446,6 +446,9 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // B10, livraison 7g-1 : get_contact rend aussi ce que la fiche montre (le risque, la joignabilité WhatsApp par le verdict
   // partagé, le BSUID) et `resume_perime`, par la lecture de cette route ; il désigne la fiche par son numéro ou son identifiant.
   'GET /contacts/:contactId/resume': outil('get_contact'),
+  // La fiche par son identifiant (parité des deux CSM, lot 7), que la page des contacts ouvre après une écriture du CSM de
+  // la console : la lecture de get_contact, qui désigne aussi une fiche par son identifiant.
+  'GET /contacts/:contactId/fiche': outil('get_contact'),
   // Les achats d'une fiche (B10, livraison 7f-2).
   'GET /contacts/:contactId/shopify': outil('get_shopify_purchases'),
   'GET /contacts/:contactId/bilan': outil('get_contact_report'),

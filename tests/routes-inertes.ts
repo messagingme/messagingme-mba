@@ -283,7 +283,7 @@ export const contactsInertes: Pick<ContactsRouteDeps,
 
 export const contactsDepInerte: Pick<ContactsDep,
   'setBlocked' | 'listBlocked' | 'listeDesabonnes' | 'messagesARelire' | 'purgeMany' | 'contactIdsForTarget' | 'lignesAExporter'
-  | 'certificatEffacement'> = {
+  | 'certificatEffacement' | 'getById'> = {
   setBlocked: neDevraitPasEtreAppelee('setBlocked'),
   listBlocked: async () => [],
   listeDesabonnes: async () => [],
@@ -294,6 +294,8 @@ export const contactsDepInerte: Pick<ContactsDep,
   lignesAExporter: neDevraitPasEtreAppelee('lignesAExporter'),
   // Le certificat d'effacement a son propre fichier (`tests/contacts-purge-audit.test.ts`).
   certificatEffacement: neDevraitPasEtreAppelee('certificatEffacement'),
+  // Aucune fiche à ouvrir par son identifiant : la route de la fiche (lot 7 de la parité) rend 404.
+  getById: async () => null,
 };
 
 export const historiqueContactInerte: Pick<ContactsRouteDeps['contactHistory'], 'resumeContact'> = {

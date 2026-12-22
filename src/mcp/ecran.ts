@@ -76,9 +76,9 @@ export const LISTES = {
 } as const;
 
 /**
- * Les écrans qui ouvrent un objet précis, d'après les paramètres que lisent leurs pages. ⚠️ La fiche d'un contact n'en a
- * pas : la page des contacts ne lit aucun paramètre (un lien `/contacts?c=` ouvre la liste), donc un outil sur un contact
- * renvoie à la liste.
+ * Les écrans qui ouvrent un objet précis, d'après les paramètres que lisent leurs pages. ⚠️ Un outil sur un contact renvoie
+ * à la liste : la page des contacts n'ouvre une fiche que par `?contact=` (parité des deux CSM, lot 7), que seul le CSM de
+ * la console emploie (`CHEMIN_CSM.contact`) ; un lien `/contacts?c=` ouvre la liste.
  */
 export const ECRANS = {
   /** `perimetre` : l'onglet « Périmètre et garde-fous », où le contact inconnu s'ouvre (B10, livraison 7g-2). */

@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: bd7f9a
+source_empreinte: 19174d
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -28,6 +28,10 @@ garde un « voir » pour y revenir. « Votre besoin », en tête du panneau, ré
   propose, chacune avec son nombre de contacts au plus et affinée par votre boutique ou Klaviyo quand ils sont branchés,
   et le coût estimé (ce que votre ligne de crédit paiera, ou le prix de Meta pour des numéros français). Rien ne part avant votre clic sur « Envoyer à N contacts », qu'il entoure. Une campagne, un segment ou une étiquette
   qu'il prépare ou retouche, il en ouvre la ligne et l'entoure.
+- Vos contacts et vos conversations : il remplit ou corrige une fiche, bloque un contact, assigne, clôt ou transcrit
+  une conversation, règle l'Inbox ou l'annonce de l'IA, puis ouvre la fiche ou la conversation pour vous le montrer.
+  Une transcription, payée sur votre crédit IA, et ce qui remplace ou vide des valeurs sur plusieurs fiches attendent
+  votre accord.
 - Ses adresses se cliquent : celles de la console ouvrent l'écran à côté du panneau. Un document de votre poste (un PDF,
   une image) entre dans la médiathèque par le bouton « Ajouter un document à la médiathèque », sous la conversation, et
   le CSM reçoit son adresse.
@@ -45,7 +49,7 @@ une automation attend votre clic, sur la page qu'il ouvre ; la retouche d'un age
 - Pour publier un scénario, il ouvre son éditeur et entoure « Publier », ou la page « Publier les modifications » quand
   la publication emporte autre chose (un e-mail, un appel). Dès votre clic sur un bouton qu'il a préparé, il le sait et
   passe à la suite, sans que vous ayez à le relancer.
-- Il n'efface rien de lui-même, ne connecte aucun compte, ne vous demande ni clé ni mot de passe, et n'écrit à aucun
+- Il ne supprime rien de lui-même, ne vide aucune valeur sans votre accord, ne connecte aucun compte, ne vous demande ni clé ni mot de passe, et n'écrit à aucun
   contact sans votre clic. Pour supprimer une campagne, un segment ou une étiquette, ou arrêter une campagne, il ouvre
   l'écran et entoure le bouton exact : c'est vous qui cliquez.
 

@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: 476ada
+traduit_de: 75c209
 ---
 # Get guided in the console
 
@@ -23,6 +23,10 @@ chosen solution.
   each with its maximum count and refined by your store or Klaviyo when they are connected, and the estimated cost (what
   your credit line will pay, or Meta's price for French numbers). Nothing goes out before you click the "Envoyer à N contacts" button, which it highlights. A campaign, segment or tag it prepares or
   changes, it opens its line and highlights it.
+- Your contacts and conversations: it fills in or corrects a contact record, blocks a contact, assigns, closes or
+  transcribes a conversation, adjusts the Inbox or the AI disclosure, then opens the record or the conversation to show
+  you. A transcription, paid from your AI credit, and anything that replaces or empties values on several records wait
+  for your consent.
 - Its addresses are clickable: those of the console open the screen next to the panel. A document from your computer (a
   PDF, an image) goes into the media library with the "Add a document to the media library" button, under the
   conversation, and the assistant receives its address.
@@ -39,7 +43,7 @@ automation waits for your click, on the page it opens; a change to an agent alre
 - To publish a scenario, it opens its editor and highlights "Publish", or the go-live page when publishing involves more
   (an e-mail, a call). As soon as you click a button it prepared, it knows and moves on to what follows, without you
   having to prompt it.
-- It deletes nothing on its own, connects no account, asks you for no key or password, and writes to no contact without
+- It removes nothing on its own, empties no value without your consent, connects no account, asks you for no key or password, and writes to no contact without
   your click. To delete a campaign, segment or tag, or to stop a campaign, it opens the screen and highlights the exact
   button: you are the one who clicks.
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { LARGEUR_GUIDAGE_MIN } from '@/components/FlecheRepere';
 
 /**
@@ -9,6 +10,9 @@ import { LARGEUR_GUIDAGE_MIN } from '@/components/FlecheRepere';
  * qu'après le chargement de l'écran ouvert : la mesure se relit toutes les 400 ms, au défilement et au redimensionnement.
  * Le cadre s'efface au clic de la personne sur l'élément, ou à son échéance (`jusqua`, posée par le panneau : le panneau
  * se remonte à chaque page, et le cadre ne doit pas repartir pour deux minutes à chaque fois) ; jamais un clic à sa place.
+ * 🔴 UN ÉLÉMENT DANS UNE FENÊTRE (la fiche d'un contact, parité des deux CSM, lot 7) : la fenêtre (`Modale`, `z-[60]`) couvre
+ * la page ET le panneau, donc tout ce que le panneau pose ; le cadre passe alors au-dessus d'elle, rendu sur le document.
+ * Hors d'une fenêtre, il reste où il a toujours été.
  */
 const RELECTURE_MS = 400;
 
@@ -43,6 +47,8 @@ export function CadreRepere({ testid, jusqua, defiler = true, onFini }: {
   testid: string; jusqua: number; defiler?: boolean; onFini: (testid: string) => void;
 }) {
   const [boite, setBoite] = useState<DOMRect | null>(null);
+  /** L'élément est-il dans une fenêtre (`aria-modal`) ? Le cadre passe alors au-dessus d'elle. */
+  const [dansUneFenetre, setDansUneFenetre] = useState(false);
 
   useEffect(() => {
     let premierVu = false;
@@ -61,6 +67,7 @@ export function CadreRepere({ testid, jusqua, defiler = true, onFini }: {
       }
       const el = large ? element(testid) : null;
       const r = el ? el.getBoundingClientRect() : null;
+      setDansUneFenetre(el !== null && el.closest('[aria-modal="true"]') !== null);
       if (r !== null && !premierVu) {
         premierVu = true;
         if (defiler) el!.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -87,9 +94,10 @@ export function CadreRepere({ testid, jusqua, defiler = true, onFini }: {
   }, [testid, jusqua, defiler, onFini]);
 
   if (boite === null) return null;
-  return (
+  const cadre = (
     <div aria-hidden="true" data-testid="csm-cadre" data-cible={testid}
-      className="pointer-events-none fixed z-[45] animate-pulse rounded-controle ring-2 ring-brand-500 ring-offset-2"
+      className={`pointer-events-none fixed ${dansUneFenetre ? 'z-[61]' : 'z-[45]'} animate-pulse rounded-controle ring-2 ring-brand-500 ring-offset-2`}
       style={{ top: boite.top, left: boite.left, width: boite.width, height: boite.height }} />
   );
+  return dansUneFenetre ? createPortal(cadre, document.body) : cadre;
 }

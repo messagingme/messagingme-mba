@@ -894,7 +894,9 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
       {panneauCsm && (
         <aside
           data-testid="colonne-csm"
-          className="fixed bottom-0 right-0 top-14 z-40 w-full border-l border-ink-200 bg-white shadow-mm-lg lg:w-96 xl:sticky xl:bottom-auto xl:right-auto xl:z-auto xl:h-[calc(100vh-3.5rem)] xl:shrink-0 xl:self-start xl:shadow-none"
+          // Une fenêtre ouverte par le CSM (`Modale`, `aCoteDuPanneau`, la marque sur `body`) : la colonne passe AU-DESSUS de son
+          // voile (`z-[60]`), dès 1024 px ; au téléphone, la feuille du panneau couvrirait la fenêtre.
+          className="fixed bottom-0 right-0 top-14 z-40 w-full border-l border-ink-200 bg-white shadow-mm-lg lg:w-96 xl:sticky xl:bottom-auto xl:right-auto xl:z-auto xl:h-[calc(100vh-3.5rem)] xl:shrink-0 xl:self-start xl:shadow-none lg:[body[data-fenetre-du-csm]_&]:z-[65]"
         >
           <PanneauCsm tenantId={session.tenantId} ecranCle={active} onFermer={() => basculerCsm(false)} />
         </aside>

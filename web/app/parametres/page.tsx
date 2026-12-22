@@ -16,6 +16,7 @@ import { ReglesAffectation } from '@/components/ReglesAffectation';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
 import { HorairesEditeur } from '@/components/HorairesEditeur';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * 🔴 DEUX PAGES SOUS LA MÊME ADRESSE, SELON LE RÔLE (2026-09-19). Paramètres était réservé aux admins ; il
@@ -85,7 +86,7 @@ function SectionPriseAgents({ tenantId }: { tenantId: string }) {
   const libelle = statut === 'saving' ? t('enregistrement…', 'saving…') : statut === 'saved' ? t('enregistré', 'saved') : statut === 'error' ? t('erreur', 'error') : '';
 
   return (
-    <section className="rounded-carte border border-ink-200 bg-white p-5" data-testid="param-prise-agents">
+    <section className="rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.reglagePrise}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-ink-900">{t('Les agents peuvent prendre une conversation non affectée', 'Agents can take an unassigned conversation')}</h3>

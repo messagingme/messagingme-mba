@@ -1,5 +1,6 @@
 import { test, expect } from './aide/test';
 import { mockMba } from './support/mba';
+import { TESTID_CSM } from '../lib/partage/cibles-console';
 
 /**
  * MBA > Paramètres > Activation : les deux réglages qui décident QUI parle au client, réunis.
@@ -83,6 +84,9 @@ test.describe('MBA : écran Activation', () => {
     await page.goto('/mba/parametres?tab=activation');
     const champ = page.getByTestId('handback-input');
     await expect(champ).toHaveValue('120'); // 7200 s lues, affichées en minutes
+    // Le CSM de la console y entoure le délai qu'il a réglé (`update_inbox_settings`, parité des deux CSM, lot 7) : la section
+    // porte son repère, le champ garde le sien.
+    await expect(page.getByTestId(TESTID_CSM.reprise).getByTestId('handback-input')).toBeVisible();
 
     await champ.fill('10');
     await champ.blur();

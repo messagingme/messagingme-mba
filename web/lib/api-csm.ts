@@ -66,8 +66,13 @@ export interface SeanceCsm {
   suite_due: boolean;
   accord: {
     appel_id: string; outil: string; arguments: string; destination: string | null;
-    /** `import` : un import qui crée des fiches consentantes, toujours soumis à l'accord (parité des deux CSM, lot 5). */
-    raison: 'sortie' | 'import' | 'ecriture_apres_lecture';
+    /**
+     * `import` : un import qui crée des fiches consentantes, toujours soumis à l'accord (parité des deux CSM, lot 5) ; `cout` :
+     * une écriture payée sur le crédit IA (transcrire un vocal), toujours soumise à l'accord, qui dit ce coût (lot 7). Une API
+     * d'avant le lot 7 ne rend jamais `cout` ; `ecrasement` : une écriture qui remplace ou vide des valeurs sur des fiches (un
+     * champ posé en masse, des champs vidés), toujours soumise à l'accord (lot 7), jamais rendue non plus par une API d'avant.
+     */
+    raison: 'sortie' | 'import' | 'cout' | 'ecrasement' | 'ecriture_apres_lecture';
     /** La fiche de besoin qui part avec une demande au Support (4.6 a), telle qu'elle partira ; absente d'une API d'avant. */
     fiche_jointe?: string | null;
     /** Un rattrapage des commandes qui enregistre aussi l'attestation du marchand ; absent d'une API d'avant le lot 5. */

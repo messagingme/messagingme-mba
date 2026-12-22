@@ -106,6 +106,14 @@ export const TESTID_CSM = {
   /** La ligne d'un contact, et la liste des contacts. */
   contactLigne: (id: string): string => `contact-ligne-${id}`,
   contactsListe: 'contacts-liste',
+  /**
+   * La fiche d'UN contact, ouverte par son identifiant (`CHEMIN_CSM.contact`, parité des deux CSM, lot 7) : ses champs de
+   * base (le nom WhatsApp, le prénom, le nom, l'e-mail), ses champs créés, et sa modération (bloqué ou non). 🔴 Chacun
+   * NOMME son contact : la fiche d'un autre, restée ouverte, ne doit jamais être entourée à sa place.
+   */
+  ficheBase: (id: string): string => `fiche-base-${id}`,
+  ficheChamps: (id: string): string => `fiche-champs-${id}`,
+  ficheModeration: (id: string): string => `fiche-moderation-${id}`,
   /** Un système des connecteurs, sa ligne, son détail et ses appels. */
   connecteurSysteme: (id: string): string => `source-cadre-${id}`,
   /** Dans le cadre d'un système (4.4 e, Julien : « pointe vers un endroit du cadre ») : le champ où coller sa clé, son
@@ -166,6 +174,18 @@ export const TESTID_CSM = {
   carteAgentMeta: 'settings-card',
   /** Les horaires d'ouverture, dans les Paramètres. */
   horaires: 'param-hours',
+  /**
+   * Les réglages de l'Inbox (parité des deux CSM, lot 7) : dans les Paramètres, la prise d'une conversation du pot commun par
+   * un agent, et les règles des groupes (Business et Entreprise) ; le délai de reprise, dans l'onglet Activation de l'agent
+   * de Meta, où la console le montre.
+   */
+  reglagePrise: 'param-prise-agents',
+  reglesAffectation: 'param-regles-affectation',
+  reprise: 'reglage-reprise',
+  /** Une fréquence de l'annonce de l'IA aux contacts, dans Sécurité > IA (`mention-ia-session`…). */
+  mentionIa: (frequence: string): string => `mention-ia-${frequence}`,
+  /** L'appel prévenu à chaque désabonnement, dans Sécurité > Consentement. */
+  pousseeOptout: 'poussee-optout',
   /** Les étapes du branchement du numéro. */
   tunnelNumero: 'tunnel-numero',
   /** Le passage à une offre supérieure, dans l'Offre. */
@@ -235,6 +255,16 @@ export const CHEMIN_CSM = {
   etiquettes: ETIQUETTES,
   /** Un segment enregistré : la page des contacts ouvre ses filtres et l'applique (`?segment=`). */
   segment: (id: string): string => `${CONTACTS}?segment=${enc(id)}`,
+  /**
+   * La fiche d'un contact (parité des deux CSM, lot 7) : la page des contacts la lit par son identifiant et l'ouvre
+   * (`?contact=`), même hors de la page de la liste affichée.
+   */
+  contact: (id: string): string => `${CONTACTS}?contact=${enc(id)}`,
+  // Les réglages de la famille des contacts, des champs et de l'Inbox (lot 7), dérivés de la carte.
+  securiteIa: ecranDeLaCarte('securite-ia'),
+  consentement: ecranDeLaCarte('securite-consentement'),
+  /** L'onglet Activation de l'agent de Meta, où la console montre le délai de reprise. */
+  activationAgentMeta: `${ecranDeLaCarte('mba-settings')}?tab=activation`,
   /** La médiathèque (parité des deux CSM, lot 4) : dérivée de la carte, comme les campagnes. */
   medias: ecranDeLaCarte('parametres-medias'),
   /**

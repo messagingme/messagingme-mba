@@ -13,6 +13,7 @@ import { useOffre } from '@/lib/use-offre';
 import { Bouton, classesBouton } from './Bouton';
 import { Icone } from './Icone';
 import { Toggle } from './Toggle';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 type T = ReturnType<typeof useT>;
 
@@ -144,7 +145,7 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
     : null;
 
   return (
-    <section className={carte} data-testid="param-regles-affectation">
+    <section className={carte} data-testid={TESTID_CSM.reglesAffectation}>
       <div className="flex items-start justify-between gap-3">
         <h3 className="text-sm font-semibold text-ink-900">{titre}</h3>
         <span className={`text-xs ${statut === 'error' ? 'text-danger' : 'text-ink-500'}`}>{libelle}</span>

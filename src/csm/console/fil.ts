@@ -48,6 +48,49 @@ export const IMPORTS_AU_OUI: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * 🔴 LES ÉCRITURES QUI COÛTENT AU CRÉDIT IA DE L'ESPACE ATTENDENT TOUJOURS L'ACCORD DE L'ADMIN (parité des deux CSM, lot 7),
+ * que le fil porte une lecture de tiers ou non : le coût se dit avant de partir, par l'accord qui le nomme (`'cout'`), jamais
+ * par la seule parole du modèle. Transcrire un vocal est payé sur le crédit IA (une fois par vocal, une traduction dans une
+ * autre langue en plus), comme le bouton de l'Inbox.
+ */
+export const ECRITURES_QUI_COUTENT: ReadonlySet<string> = new Set(['transcribe_message']);
+
+/**
+ * 🔴 LES ÉCRITURES DONT LE RÉSULTAT PORTE UN TEXTE DE TIERS (relecture du lot 7 de la parité) : comme une lecture de tiers,
+ * leur résultat resté entier dans le contexte fait attendre l'accord à toute écriture suivante (`texteDeTiersEnContexte`).
+ * Sans elles, la lecture qui les précède réduite à une ligne, un texte piégé repartait par l'écriture d'après. À part de
+ * `LECTURES_DE_TIERS`, qui ne parle que des lectures (le suivi les refuse toutes) :
+ * - `transcribe_message` rend mot pour mot ce que le contact a dit dans son vocal, et sa traduction ;
+ * - `update_contact` rend la fiche : son nom WhatsApp, que le contact écrit lui-même, et tous ses champs (des réponses
+ *   de formulaire, ce qu'un webhook ou une boutique y a posé).
+ * Hors de l'ensemble, audités : `set_contact_field` (un compte), `block_contact` (un identifiant), `update_field` (la
+ * clé, le libellé et le type que l'équipe écrit), `assign_conversation` (des identifiants, le nom d'un groupe),
+ * `update_conversation` (des marques), `update_inbox_settings` (des réglages), `set_ai_disclosure` (la fréquence),
+ * `set_optout_push` et `send_scenario_to_contact` (leur bouton du oui : le libellé de l'appel ou du scénario que l'équipe
+ * écrit, le numéro masqué, jamais le nom de la personne).
+ */
+export const ECRITURES_QUI_RENDENT_DU_TIERS: ReadonlySet<string> = new Set(['transcribe_message', 'update_contact']);
+
+/** Les arguments de `set_contact_field` qui désignent UNE fiche et rien d'autre : sa valeur, sa clé, la fiche. */
+const UNE_FICHE_SEULE: ReadonlySet<string> = new Set(['key', 'value', 'contact_ids']);
+
+/**
+ * 🔴 CET APPEL REMPLACE-T-IL OU VIDE DES VALEURS SANS RETOUR ARRIÈRE (relecture du lot 7 de la parité) ? L'action en masse
+ * de la console fait cliquer, et la fiche d'aide promet que le CSM « n'efface rien de lui-même » : un champ posé sur une
+ * cible qui n'est pas exactement UNE fiche (`contact_ids` d'un seul élément, aucun autre argument que la clé et la
+ * valeur), et des champs vidés sur une fiche (`clear_fields` non vide). Elle échoue FERMÉE : un argument inconnu, une
+ * liste illisible comptent comme une cible plus large.
+ */
+export function ecraseDesValeurs(outil: string, args: Readonly<Record<string, unknown>>): boolean {
+  if (outil === 'set_contact_field') {
+    const uneFiche = Array.isArray(args.contact_ids) && args.contact_ids.length === 1;
+    return !uneFiche || Object.keys(args).some((c) => args[c] !== undefined && !UNE_FICHE_SEULE.has(c));
+  }
+  if (outil === 'update_contact') return args.clear_fields !== undefined && !(Array.isArray(args.clear_fields) && args.clear_fields.length === 0);
+  return false;
+}
+
+/**
  * Cet appel importe-t-il des fiches consentantes ? Oui pour chaque import de `IMPORTS_AU_OUI`, quels que soient ses
  * arguments (`null`, `''` ne contournent rien), sauf `sync_klaviyo_segments` avec `segments: []`, qui ne suit plus aucun
  * segment et ne crée rien. Sans `segments`, il relit les segments suivis et crée les fiches de leurs nouveaux membres :
@@ -130,8 +173,11 @@ export function estLectureDeTiers(outil: string): boolean {
   return LECTURES_DE_TIERS.has(outil) || (LECTURES_MCP.has(outil) && !LECTURES_SANS_TIERS.has(outil));
 }
 
-/** Pourquoi un appel attend l'accord de l'admin : il sort, il importe des fiches consentantes, ou il écrit après une lecture de tiers. */
-export type RaisonDAccord = 'sortie' | 'import' | 'ecriture_apres_lecture';
+/**
+ * Pourquoi un appel attend l'accord de l'admin : il sort, il importe des fiches consentantes, il coûte au crédit IA, il
+ * remplace ou vide des valeurs sur des fiches, ou il écrit après une lecture de tiers.
+ */
+export type RaisonDAccord = 'sortie' | 'import' | 'cout' | 'ecrasement' | 'ecriture_apres_lecture';
 
 /** Bornes du fil. Au-delà de `MAX_ENTREES`, la séance se ferme pour en ouvrir une autre (un fil sans fin coûte à chaque pas). */
 export const MAX_ENTREES = 600;
@@ -282,21 +328,25 @@ export function accordAttendu(fil: readonly EntreeFil[]): AppelEnAttente | null 
 
 /** Le contexte du modèle porte-t-il encore une lecture de tiers réussie, entière (pas réduite à une ligne) ? */
 export function texteDeTiersEnContexte(fil: readonly EntreeFil[]): boolean {
-  // Un essai fait dans la console (4.4 f) porte la réponse du système du client, comme `test_connector_call`.
-  return fil.some((e) => (e.role === 'outil' && e.etat === 'fait' && !e.erreur && estLectureDeTiers(e.outil)
+  // Un essai fait dans la console (4.4 f) porte la réponse du système du client, comme `test_connector_call` ; une écriture
+  // qui rend un texte de tiers (relecture du lot 7) compte comme sa lecture.
+  return fil.some((e) => (e.role === 'outil' && e.etat === 'fait' && !e.erreur
+    && (estLectureDeTiers(e.outil) || ECRITURES_QUI_RENDENT_DU_TIERS.has(e.outil))
     && e.resultat !== RESULTAT_REDUIT) || (e.role === 'essai' && e.resultat !== RESULTAT_REDUIT));
 }
 
 /**
  * Pourquoi cet appel attend l'accord de l'admin, ou `null` : il sort vers une adresse prise dans la conversation, il
- * importe des fiches consentantes (`importeDesFiches`, fil vide ou non), ou c'est une écriture (un outil MCP de portée
- * `mcp:write`) alors qu'une lecture de tiers est encore dans le contexte. Les outils de séance n'écrivent rien chez le
- * client (la fiche de la séance, l'écran à ouvrir) : jamais. `args` : ceux qui partiront (`argumentsLus`) ; omis, `{}`,
- * qui fait attendre tout import.
+ * importe des fiches consentantes (`importeDesFiches`, fil vide ou non), il coûte au crédit IA (`ECRITURES_QUI_COUTENT`,
+ * fil vide ou non), il remplace ou vide des valeurs sans retour arrière (`ecraseDesValeurs`, fil vide ou non), ou c'est
+ * une écriture (un outil MCP de portée `mcp:write`) alors qu'un texte de tiers est encore dans le contexte. Les outils de séance n'écrivent rien chez le client (la fiche de la séance, l'écran à ouvrir) : jamais.
+ * `args` : ceux qui partiront (`argumentsLus`) ; omis, `{}`, qui fait attendre tout import.
  */
 export function raisonDAccord(outil: string, fil: readonly EntreeFil[], args: Readonly<Record<string, unknown>> = {}): RaisonDAccord | null {
   if (OUTILS_QUI_SORTENT.has(outil)) return 'sortie';
   if (importeDesFiches(outil, args)) return 'import';
+  if (ECRITURES_QUI_COUTENT.has(outil)) return 'cout';
+  if (ecraseDesValeurs(outil, args)) return 'ecrasement';
   const fiche: { scope?: string } | undefined = Object.hasOwn(CATALOGUE_MCP, outil)
     ? (CATALOGUE_MCP as Record<string, { scope?: string }>)[outil] : undefined;
   return fiche?.scope === 'mcp:write' && texteDeTiersEnContexte(fil) ? 'ecriture_apres_lecture' : null;

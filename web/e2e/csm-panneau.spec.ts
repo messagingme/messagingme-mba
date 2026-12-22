@@ -33,6 +33,12 @@ const seance = (fil: Entree[], o: Record<string, unknown> = {}): Seance => ({
 
 type Pas = { status: number; body: unknown };
 
+/** La fiche que le CSM écrit (parité des deux CSM, lot 7) : un champ créé rempli, bloquée. */
+const FICHE_CSM = {
+  id: '0f8c2a4e-1b3d-4c5e-8f9a-0b1c2d3e4f5a', phoneE164: '+33612345678', bsuid: null, externalId: null, profileName: 'Anna Vip',
+  optInStatus: 'opted_in', fields: { ville: 'Paris' }, tags: ['vip'], createdAt: '2026-01-01T00:00:00.000Z', blockedAt: LE,
+};
+
 /** Klaviyo branché (Tools > Intégrations), sans segment lu : la carte porte ses segments (parité des deux CSM, lot 5). */
 const KLAVIYO_BRANCHE = {
   branchee: true, etat: 'branchee', brancheeLe: LE, attestation: null, texteAttestation: { fr: '', en: '' },
@@ -58,6 +64,8 @@ async function monter(page: Page, o: {
    * fois en cours, puis fait. Absent : fait tout de suite.
    */
   clics?: Record<string, { status: number; body: unknown } | 'en_cours'>;
+  /** La liste des contacts (relecture du lot 7 : une fiche que la personne ouvre elle-même) ; absente, vide. */
+  contacts?: unknown[];
 } = {}) {
   /** `instants` : quand chaque pas est demandé (la pause après une action montrée, 4.4 c). */
   const vu = {
@@ -120,7 +128,11 @@ async function monter(page: Page, o: {
     if (url.endsWith('/conversations/unread-count') || url.includes('/unread-count')) return json({ count: 0 });
     // L'écran Campagnes, où le CSM emmène : les bouchons dont il a besoin pour se rendre (comme `aide-console.spec.ts`).
     if (url.includes('/contacts/count')) return json({ total: 0 });
-    if (url.includes('/contacts')) return json({ contacts: [], total: 0 });
+    // La fiche d'un contact par son identifiant (parité des deux CSM, lot 7), celle que le CSM vient d'écrire ; son résumé
+    // absent (une fiche sans conversation).
+    const fiche = /\/contacts\/([^/?]+)\/(fiche|resume)$/.exec(url);
+    if (fiche) return fiche[2] === 'fiche' && fiche[1] === FICHE_CSM.id ? json({ contact: FICHE_CSM }) : json({ error: 'contact inconnu' }, 404);
+    if (url.includes('/contacts')) return json({ contacts: o.contacts ?? [], total: (o.contacts ?? []).length });
     if (url.includes('/template-params')) return json({ hints: [] });
     if (url.includes('/campaign-drafts')) return json({ drafts: [] });
     if (url.includes('/campaigns')) return json({ campaigns: [] });
@@ -263,6 +275,37 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     // Ni la phrase des lectures de tiers, ni celle des sorties.
     await expect(accord).not.toContainText('a lu des messages');
     await expect(page.getByTestId('csm-accord-attestation')).toContainText('l’attestation que les clients de votre boutique ont accepté');
+  });
+
+  test('🔴 parité, lot 7 : l’accord d’une transcription dit son coût, sur le crédit IA, avant de partir', async ({ page }) => {
+    const c1 = client('c1', 'Transcrivez mon dernier vocal');
+    await monter(page, {
+      depart: seance([c1], {
+        accord: { appel_id: 'a1', outil: 'transcribe_message', arguments: '{"conversation_id":"c","message_id":"wamid.x"}', destination: null, raison: 'cout' },
+      }),
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    const accord = page.getByTestId('csm-accord');
+    await expect(accord).toContainText('payé sur le crédit IA de votre espace, sauf s’il est déjà transcrit');
+    await expect(accord).toContainText('Je transcris le vocal, sur votre crédit IA');
+    await expect(accord).not.toContainText('a lu des messages');
+    await expect(page.getByTestId('csm-accorder')).toBeVisible();
+  });
+
+  test('🔴 relecture du lot 7 : l’accord d’un champ posé en masse dit qu’il remplace des valeurs, sans retour arrière', async ({ page }) => {
+    const c1 = client('c1', 'Mettez Paris dans la ville de tous mes VIP');
+    await monter(page, {
+      depart: seance([c1], {
+        accord: { appel_id: 'a1', outil: 'set_contact_field', arguments: '{"key":"ville","value":"Paris","tags":["vip"]}', destination: null, raison: 'ecrasement' },
+      }),
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    const accord = page.getByTestId('csm-accord');
+    await expect(accord).toContainText('remplace ou vide des valeurs sur des fiches de contacts, sans retour arrière');
+    await expect(accord).toContainText('Je remplis un champ de fiche');
+    await expect(accord).not.toContainText('a lu des messages');
   });
 
   test('parité, lot 5 : sans attestation portée par l’appel, l’accord d’un import n’en annonce aucune', async ({ page }) => {
@@ -570,6 +613,64 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await page.waitForTimeout(1200);
     await expect(page.getByTestId('volet-klaviyo')).not.toHaveAttribute('open', /.*/);
     await expect(cadre).toHaveCount(0);
+  });
+
+  test('🔴 parité, lot 7 : une fiche écrite s’ouvre par son identifiant, et son cadre passe au-dessus de la fenêtre', async ({ page }) => {
+    const c1 = client('c1', 'Mettez Paris dans le champ ville de ma fiche');
+    // Le pas l'a posée telle que la table la cible : la fiche par son identifiant, ses champs créés.
+    const ecrit = outil('o1', 'set_contact_field', { emmener: CHEMIN_CSM.contact(FICHE_CSM.id), montrer: TESTID_CSM.ficheChamps(FICHE_CSM.id) });
+    // L'écriture suivante attend l'accord (relecture du lot 7) : il se donne fiche ouverte.
+    const accord = { appel_id: 'a2', outil: 'block_contact', arguments: `{"contact_id":"${FICHE_CSM.id}","blocked":false}`, destination: null, raison: 'ecriture_apres_lecture' };
+    const vu = await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, ecrit], { suite_due: true }), true), ok(seance([c1, ecrit, csm('m1', 'Votre fiche dit Paris. Je la débloque ?')], { accord }), false)],
+      apresAccord: seance([c1, ecrit, csm('m1', 'Votre fiche dit Paris. Je la débloque ?')]),
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page).toHaveURL(new RegExp(`/contacts\\?contact=${FICHE_CSM.id}$`));
+    // La fiche s'ouvre, lue par son identifiant : la liste, vide, n'en a pas la ligne.
+    await expect(page.getByRole('dialog', { name: 'Anna Vip' })).toBeVisible();
+    const section = page.getByTestId(TESTID_CSM.ficheChamps(FICHE_CSM.id));
+    await expect(section).toContainText('Paris');
+    await expect(page.getByTestId(TESTID_CSM.ficheModeration(FICHE_CSM.id))).toContainText('bloqué');
+    const cadre = page.getByTestId('csm-cadre');
+    await expect(cadre).toHaveAttribute('data-cible', TESTID_CSM.ficheChamps(FICHE_CSM.id));
+    // 🔴 La fenêtre (z-60) couvre la page ET le panneau : le cadre passe au-dessus d'elle, rendu sur le document. Laissé dans
+    // le panneau, il serait peint sous elle, invisible.
+    expect(await cadre.evaluate((el) => el.parentElement === document.body)).toBe(true);
+    await expect(cadre).toHaveCSS('z-index', '61');
+    await expect.poll(async () => {
+      const [c, s] = [await cadre.boundingBox(), await section.boundingBox()];
+      return c !== null && s !== null && Math.abs(c.y - s.y) < 4 && Math.abs(c.x - s.x) < 4;
+    }).toBe(true);
+    // 🔴 Relecture du lot 7 : la fenêtre ouverte par le CSM laisse son panneau AU-DESSUS de son voile. L'accord suivant se
+    // clique, et ce clic ne ferme pas la fiche.
+    const colonne = page.getByTestId('colonne-csm');
+    await expect(colonne).toHaveCSS('z-index', '65');
+    await page.getByTestId('csm-accorder').click();
+    await expect.poll(() => vu.accords.length).toBe(1);
+    await expect(page.getByRole('dialog', { name: 'Anna Vip' })).toBeVisible();
+    // Fermée, la fiche emporte `?contact=` de l'adresse (sans entrée d'historique) : un remontage ne la rouvrirait pas.
+    await page.getByTestId('modale-fermer').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/contacts$/);
+    await expect(colonne).not.toHaveCSS('z-index', '65');
+  });
+
+  test('relecture du lot 7 : une fiche que la personne ouvre elle-même couvre tout, comme toujours ; un clic à côté la ferme', async ({ page }) => {
+    await monter(page, { depart: seance([client('c1', 'Bonjour')]), contacts: [FICHE_CSM] });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/contacts');
+    await page.getByTestId(TESTID_CSM.contactLigne(FICHE_CSM.id)).getByText('Anna Vip').click();
+    await expect(page.getByRole('dialog', { name: 'Anna Vip' })).toBeVisible();
+    const colonne = page.getByTestId('colonne-csm');
+    await expect(colonne).not.toHaveCSS('z-index', '65');
+    expect(await page.evaluate(() => document.body.hasAttribute('data-fenetre-du-csm'))).toBe(false);
+    // Le panneau est sous le voile : un clic à son endroit tombe sur le voile, qui ferme la fiche.
+    const boite = (await colonne.boundingBox())!;
+    await page.mouse.click(boite.x + boite.width / 2, boite.y + boite.height / 2);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('🔴 4.4 c : une écriture ne quitte pas une page où la personne a saisi quelque chose, même sans le focus ; le « voir » reste', async ({ page }) => {

@@ -45,9 +45,11 @@ import { indexDesFiches, lireFicheAide, type FicheIndexee } from '../../aide/fic
  *
  * 🔴 SOUS BAIL : un seul pas à la fois par séance (`SeanceCsmStore.prendreBail`), chaque écriture le porte et le prolonge,
  * et il se rend sur chaque sortie. Un pas qui le perd (une copie trop lente, reprise par une autre) n'écrit plus rien.
- * 🔴 L'ACCORD DE L'ADMIN (`raisonDAccord`) : un outil qui sort vers une adresse prise dans la conversation, et toute
- * écriture tant qu'une lecture de texte de tiers (un message, une fiche de contact) reste dans le contexte, s'arrêtent en
- * `a_accorder`, et ne partent que si l'admin l'accorde dans le panneau (`accorder`).
+ * 🔴 L'ACCORD DE L'ADMIN (`raisonDAccord`) : un outil qui sort vers une adresse prise dans la conversation, un import de
+ * fiches consentantes, une écriture payée sur le crédit IA (transcrire un vocal, lot 7 de la parité), une écriture qui
+ * remplace ou vide des valeurs sur des fiches (un champ posé en masse, des champs vidés), et toute écriture tant qu'un texte
+ * de tiers (un message, une fiche de contact, un vocal transcrit) reste dans le contexte, s'arrêtent en `a_accorder`, et ne
+ * partent que si l'admin l'accorde dans le panneau (`accorder`).
  */
 
 /**

@@ -11,6 +11,7 @@ import {
 } from '@/lib/api';
 import { Squelette } from '@/components/Squelette';
 import { MbaPlafond } from './MbaPlafond';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** Défaut du serveur quand rien n'est réglé, en minutes. Sert uniquement au texte d'aide. */
 const DEFAUT_REPRISE_MINUTES = 120;
@@ -162,7 +163,8 @@ export function MbaActivationPanel({ tenantId }: { tenantId: string }) {
         </div>
       </section>
 
-      <section className={cardCls}>
+      {/* Le délai de reprise : le CSM y entoure ce qu'il a réglé (`update_inbox_settings`, parité des deux CSM, lot 7). */}
+      <section className={cardCls} data-testid={TESTID_CSM.reprise}>
         <h3 className="text-sm font-semibold text-ink-900">
           {t('Quand un humain répond, il garde la main pendant', 'When a human replies, they keep the thread for')}
         </h3>

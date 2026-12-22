@@ -63,6 +63,14 @@ export function listContacts(tenantId: string, opts?: { limit?: number; offset?:
   return request<{ contacts: Contact[] }>(`/tenants/${tenantId}/contacts${suffix}`);
 }
 
+/**
+ * Une fiche par son identifiant (parité des deux CSM, lot 7) : celle que le CSM de la console vient d'écrire, que la page des
+ * contacts ouvre (`?contact=`). 404 : inconnue dans l'espace, supprimée, ou une API d'avant la route.
+ */
+export function getContact(tenantId: string, contactId: string): Promise<{ contact: Contact }> {
+  return request<{ contact: Contact }>(`/tenants/${tenantId}/contacts/${encodeURIComponent(contactId)}/fiche`);
+}
+
 /** Édite un contact (fiche) : ajoute/met à jour/supprime des valeurs de user fields, édite le Nom (profileName,
  *  '' -> vide), affecte/retire des tags. MERGE côté serveur (n'écrase pas les autres champs). Le téléphone et le
  *  BSUID (identité/routage) restent en lecture seule. Renvoie le contact à jour. */

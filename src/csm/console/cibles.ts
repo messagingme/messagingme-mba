@@ -2,6 +2,7 @@ import {
   CHEMIN_CSM, cleDEtiquette, cleDOutilDAgent, estCleSure, estIdCsm, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, type CibleConsole,
   type OngletAgentCsm, type TypeObjetCsm,
 } from '../../../web/lib/partage/cibles-console';
+import { SOCLE_FIELDS } from '../../../web/lib/partage/champs';
 
 /**
  * 🔴 CHAQUE ACTION DU CSM MONTRÉE LÀ OÙ ELLE SE FAIT (lot 4 du CSM virtuel, livraison 4.4 c). La règle, de Julien à
@@ -111,6 +112,38 @@ const modele: LecteurDeCible = (args, v) => {
 
 /** Le premier élément d'une liste d'étiquettes, s'il en est une. */
 const premiere = (v: unknown): unknown => (Array.isArray(v) ? v[0] : undefined);
+
+/** Les champs de base (prénom, nom, e-mail) : la fiche les montre avec le nom WhatsApp, au-dessus de ses champs créés. */
+const CLES_DE_BASE: ReadonlySet<string> = new Set(SOCLE_FIELDS.map((f) => f.key));
+
+/**
+ * 🔴 LA FICHE D'UN CONTACT, OUVERTE PAR SON IDENTIFIANT (parité des deux CSM, lot 7) : la liste n'en montre qu'une page,
+ * les plus récents d'abord, et une fiche ancienne n'y a pas de ligne. Sa section entourée : ses champs de base (`base`)
+ * ou ses champs créés ; sans identifiant lisible, la liste.
+ */
+const fiche = (id: string | null, base: boolean): CibleConsole =>
+  (id === null ? page(CHEMIN_CSM.contacts)
+    : { chemin: CHEMIN_CSM.contact(id), testid: base ? TESTID_CSM.ficheBase(id) : TESTID_CSM.ficheChamps(id) });
+
+/** La conversation d'une écriture de l'Inbox, son en-tête (son statut, à qui elle est) ; sans identifiant lisible, l'Inbox. */
+const enteteDeConversation = (c: string | null): CibleConsole =>
+  (c === null ? page(CHEMIN_CSM.inbox) : { chemin: CHEMIN_CSM.conversation(c), testid: TESTID_CSM.conversationEntete(c) });
+
+/**
+ * Le réglage de l'Inbox qu'un `update_inbox_settings` change, le premier dans l'ordre de l'écran : la prise du pot commun
+ * et les règles des groupes, dans les Paramètres ; le délai de reprise, dans l'onglet Activation de l'agent de Meta, sa
+ * section visée. En Pro, cet onglet ne montre pas le délai : l'écran s'ouvre et le cadre n'y trouve rien à entourer.
+ * Aucun réglage lisible (l'outil refuse un appel qui ne change rien) : les Paramètres seuls.
+ */
+const REGLES_DES_GROUPES = [
+  'agents_can_reassign', 'managers_outside_groups', 'agents_see', 'agents_see_unassigned', 'managers_see', 'managers_see_unassigned',
+] as const;
+function reglageDeLInbox(args: Record<string, unknown>): CibleConsole {
+  if (args.agents_can_take !== undefined) return { chemin: CHEMIN_CSM.parametres, testid: TESTID_CSM.reglagePrise };
+  if (REGLES_DES_GROUPES.some((c) => args[c] !== undefined)) return { chemin: CHEMIN_CSM.parametres, testid: TESTID_CSM.reglesAffectation };
+  if (args.handback_seconds !== undefined) return { chemin: CHEMIN_CSM.activationAgentMeta, testid: TESTID_CSM.reprise };
+  return page(CHEMIN_CSM.parametres);
+}
 
 export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   // L'agent IA : créé, sa ligne dans la liste des agents (Julien : « dans la liste des agents il doit highlighter
@@ -250,6 +283,46 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   // Une liste HubSpot s'importe depuis l'audience d'une campagne, sans carte : ses contacts, dans la liste, comme un import.
   // Ils arrivent consentants, le consentement étant géré dans HubSpot (`importerContactsListeHubspot`), comme dans la console.
   import_hubspot_list: () => ({ chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactsListe }),
+
+  // 🔴 LES CONTACTS, LES CHAMPS ET L'INBOX (parité des deux CSM, lot 7). Une fiche s'ouvre par son identifiant, la section
+  // écrite entourée : le nom et un champ de base, ses champs de base ; un champ créé, ses champs créés ; le blocage, sa
+  // modération. 🔴 Ni étiquette ni consentement ne passent par `update_contact` (son outil le refuse) : le consentement
+  // reste un oui de la personne (`set_contacts_consent`, sa page du oui).
+  update_contact: (args, v) => {
+    const efface = Array.isArray(args.clear_fields) ? args.clear_fields : [];
+    return fiche(uuid(lu(v, 'contact_id'), args.contact_id),
+      args.name !== undefined || efface.some((c) => typeof c === 'string' && CLES_DE_BASE.has(c)));
+  },
+  // Une valeur posée sur UNE fiche désignée : sa fiche ; sur une cible (des filtres, un segment, plusieurs fiches, des
+  // conversations) : la liste, comme une action en masse de la console.
+  set_contact_field: (args) => {
+    const ids = Array.isArray(args.contact_ids) ? args.contact_ids : [];
+    const id = ids.length === 1 ? uuid(ids[0]) : null;
+    if (id === null) return { chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactsListe };
+    return fiche(id, typeof args.key === 'string' && CLES_DE_BASE.has(args.key));
+  },
+  // Bloqué ou débloqué, la ligne « Modération » de sa fiche le dit (son bouton « débloquer », ou « bloquer ce contact »).
+  block_contact: (args, v) => {
+    const id = uuid(lu(v, 'contact_id'), args.contact_id);
+    return id === null ? page(CHEMIN_CSM.contacts) : { chemin: CHEMIN_CSM.contact(id), testid: TESTID_CSM.ficheModeration(id) };
+  },
+  // Un champ renommé ou retypé : sa ligne, par sa clé, qui ne change jamais.
+  update_field: (args, v) => ligne(CHEMIN_CSM.champs, TESTID_CSM.champLigne, cle(lu(v, 'key'), args.key)),
+  // La conversation : son en-tête porte son statut (traitée, archivée, signalée, urgente) et à qui elle est ; un vocal
+  // transcrit s'y lit, dans le fil.
+  assign_conversation: (args, v) => enteteDeConversation(uuid(args.conversation_id, lu(v, 'conversation_id'))),
+  update_conversation: (args, v) => enteteDeConversation(uuid(args.conversation_id, lu(v, 'conversation_id'))),
+  transcribe_message: (args) => enteteDeConversation(uuid(args.conversation_id)),
+  update_inbox_settings: (args) => reglageDeLInbox(args),
+  // L'annonce de l'IA : la fréquence choisie, dans Sécurité > IA.
+  set_ai_disclosure: (args) => {
+    const f = cle(args.frequency);
+    return f === null ? page(CHEMIN_CSM.securiteIa) : { chemin: CHEMIN_CSM.securiteIa, testid: TESTID_CSM.mentionIa(f) };
+  },
+  // Les deux rendent leur bouton du oui : la règle commune ouvre sa page d'abord (la poussée, ce qui partira chez le tiers ;
+  // le scénario, le consentement que son clic déclare). Sans lui, leur écran.
+  set_optout_push: () => ({ chemin: CHEMIN_CSM.consentement, testid: TESTID_CSM.pousseeOptout }),
+  send_scenario_to_contact: () => page(CHEMIN_CSM.inbox),
 };
 
 /** Les écritures qui n'ouvrent rien, chacune avec sa raison (le test l'exige). */
@@ -272,8 +345,7 @@ export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
  * écriture neuve du catalogue doit choisir sa table (`tests/csm-cibles.test.ts`).
  */
 export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
-  // Les audiences voisines des campagnes, pour le lot de leur famille (décision 2).
-  'block_contact', 'set_contact_field', 'update_contact', 'update_field',
+  // Les contacts, les champs et l'Inbox en sont sortis au lot 7 de la parité.
   // L'agent de Meta.
   'add_meta_agent_faq', 'add_meta_agent_file', 'add_meta_agent_mcp_tool', 'add_meta_agent_skill', 'add_meta_agent_tool',
   'add_meta_agent_website', 'create_meta_agent_interactive_message', 'import_meta_agent_faq', 'publish_meta_agent_tools',
@@ -284,16 +356,16 @@ export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
   'create_hubspot_line', 'set_hubspot_features', 'set_hubspot_fields', 'set_hubspot_inbox', 'set_hubspot_line',
   'set_hubspot_sync', 'set_shopify_message', 'set_woocommerce_automation', 'withdraw_shopify_consent',
   // Le reste du catalogue.
-  'assign_conversation', 'buy_credit', 'change_plan_quantity',
+  'buy_credit', 'change_plan_quantity',
   'create_ad_draft', 'create_channel_link', 'create_email_template', 'create_group', 'create_rcs_message',
   'create_scenario_report', 'duplicate_whatsapp_form', 'import_mcp_tools',
   'manage_number_subscription', 'pause_ad', 'prepare_channel_post', 'preview_mcp_import', 'refresh_whatsapp_forms',
   'rename_scenario', 'rename_workspace', 'replay_failed_deliveries', 'replay_webhook_delivery',
-  'request_channel_activation', 'resubscribe_number', 'return_number_at_plan_end', 'send_scenario_to_contact',
-  'send_test_event', 'set_ad_archived', 'set_agent_action', 'set_agent_limits', 'set_ai_disclosure', 'set_channel_link',
-  'set_email_preferences', 'set_mcp_tool_proposed', 'set_number_link', 'set_optout_push', 'set_pro_cancellation',
-  'start_pro_now', 'take_credit_line', 'test_email_account', 'transcribe_message', 'update_ad_draft',
-  'update_connector_call', 'update_conversation', 'update_email_template', 'update_group', 'update_inbox_settings',
+  'request_channel_activation', 'resubscribe_number', 'return_number_at_plan_end',
+  'send_test_event', 'set_ad_archived', 'set_agent_action', 'set_agent_limits', 'set_channel_link',
+  'set_email_preferences', 'set_mcp_tool_proposed', 'set_number_link', 'set_pro_cancellation',
+  'start_pro_now', 'take_credit_line', 'test_email_account', 'update_ad_draft',
+  'update_connector_call', 'update_email_template', 'update_group',
   'update_knowledge', 'update_mcp_tool', 'update_rcs_message', 'update_scenario_report',
   // La marque « un document par destinataire » (lot C du plan du 2026-12-18) : l'écran Modèles ne la montre pas.
   'set_template_per_recipient_document',

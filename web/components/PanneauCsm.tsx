@@ -104,6 +104,18 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   delete_campaign: ['Je vous montre le bouton qui supprime la campagne', 'Showing you the button that deletes the campaign'],
   delete_saved_segment: ['Je vous montre le bouton qui supprime le segment', 'Showing you the button that deletes the segment'],
   delete_tag: ['Je vous montre le bouton qui supprime l’étiquette', 'Showing you the button that deletes the tag'],
+  // Les contacts, les champs et l'Inbox (parité des deux CSM, lot 7).
+  update_contact: ['Je mets à jour la fiche du contact', 'Updating the contact record'],
+  set_contact_field: ['Je remplis un champ de fiche', 'Filling in a contact field'],
+  block_contact: ['Je bloque ou débloque le contact', 'Blocking or unblocking the contact'],
+  update_field: ['Je règle un champ de fiche', 'Adjusting a contact field'],
+  assign_conversation: ['J’assigne la conversation', 'Assigning the conversation'],
+  update_conversation: ['Je marque la conversation', 'Marking the conversation'],
+  transcribe_message: ['Je transcris le vocal, sur votre crédit IA', 'Transcribing the voice message, on your AI credit'],
+  update_inbox_settings: ['Je règle votre Inbox', 'Adjusting your Inbox settings'],
+  set_ai_disclosure: ['Je règle l’annonce de l’IA à vos contacts', 'Setting how the AI introduces itself to your contacts'],
+  set_optout_push: ['Je prépare la poussée des désabonnements, sans rien changer', 'Preparing the unsubscription push, without changing anything'],
+  send_scenario_to_contact: ['Je prépare l’envoi du scénario, sans rien envoyer', 'Preparing the scenario send, without sending anything'],
 };
 
 /**
@@ -1221,8 +1233,16 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
                 // Parité des deux CSM, lot 5 : l'effet en clair, ce que l'import crée et ce qu'il déclare.
                 ? t('Cet import crée ou complète des fiches de contacts, déclarées consentantes à vos messages WhatsApp sous l’attestation donnée pour votre boutique ou votre outil (pour une liste HubSpot, le consentement géré dans HubSpot) ; les fiches créées prennent des places de votre offre. Il attend votre accord :',
                   'This import creates or updates contact records, declared as consenting to your WhatsApp messages under the attestation given for your store or tool (for a HubSpot list, the consent managed in HubSpot); the records created take places in your plan. It waits for your consent:')
-                : t('Le CSM a lu des messages ou des fiches de vos contacts ; avant de faire ce réglage, il vous demande votre accord :',
-                  'The assistant read your contacts’ messages or records; before making this change, it asks for your consent:')}
+                : seance.accord.raison === 'cout'
+                  // Parité des deux CSM, lot 7 : le coût se dit avant de partir, comme le bouton « Transcrire » de l'Inbox.
+                  ? t('Transcrire ce vocal est payé sur le crédit IA de votre espace, sauf s’il est déjà transcrit (une traduction dans une autre langue est payée en plus). Il attend votre accord :',
+                    'Transcribing this voice message is paid from your workspace’s AI credit, unless it is already transcribed (a translation into another language is paid on top). It waits for your consent:')
+                  : seance.accord.raison === 'ecrasement'
+                    // Relecture du lot 7 : l'action en masse de la console fait cliquer ; le CSM n'écrase ni ne vide rien de lui-même.
+                    ? t('Cette écriture remplace ou vide des valeurs sur des fiches de contacts, sans retour arrière. Elle attend votre accord :',
+                      'This change replaces or clears values on contact records, with no way back. It waits for your consent:')
+                    : t('Le CSM a lu des messages ou des fiches de vos contacts ; avant de faire ce réglage, il vous demande votre accord :',
+                      'The assistant read your contacts’ messages or records; before making this change, it asks for your consent:')}
           </p>
           <p className="mt-1 text-ink-900">{libelleOutil(seance.accord.outil, t)}</p>
           {seance.accord.destination && <p className="mt-1 break-all font-medium text-ink-900" data-testid="csm-accord-destination">{seance.accord.destination}</p>}

@@ -9,6 +9,7 @@ import { listeDesabonnes, refusPossibles, pousseeOptOut, setPousseeOptOut, type 
 import { cadreCls } from '@/lib/ui';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * LE CONSENTEMENT : qui a demandé à ne plus être contacté, depuis quand, et par quel chemin.
@@ -238,7 +239,7 @@ function PousseeVersLeSysteme({ tenantId }: { tenantId: string }) {
   }
 
   return (
-    <section className={cadreCls} data-testid="poussee-optout">
+    <section className={cadreCls} data-testid={TESTID_CSM.pousseeOptout}>
       <div className="border-b border-ink-100 px-4 py-3">
         <span className="text-sm font-semibold text-ink-900">{t('Prévenir mon système', 'Notify my system')}</span>
         <p className="mt-1 text-xs text-ink-500">

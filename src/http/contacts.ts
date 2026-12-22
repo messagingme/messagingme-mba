@@ -70,6 +70,8 @@ export interface ContactsDep extends ContactsEditionOperateur {
   lignesAExporter(
     tenantId: string, target: BulkTarget, cles: readonly string[], limite: number, opts?: { avecLien?: boolean },
   ): Promise<LigneAExporter[]>;
+  /** Une fiche vivante de l'espace, par son identifiant, ou `null` (`PgContactStore.getById`). Lecture seule. */
+  getById(tenantId: string, contactId: string): Promise<ContactRow | null>;
 }
 
 export interface ContactsRouteDeps {
@@ -581,6 +583,21 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
     const history = await deps.contactHistory.getContactHistory(tenant, contactId);
     if (!history) return reply.code(404).send({ error: 'contact inconnu' });
     return reply.code(200).send(history);
+  });
+
+  /**
+   * Une fiche par son identifiant (parité des deux CSM, lot 7) : la page des contacts l'ouvre quand le CSM de la console
+   * vient de l'écrire (`?contact=`), même hors de la page de la liste affichée. La MÊME ligne que la liste (`getById`,
+   * filtrée sur l'espace, une fiche supprimée exclue), sous la même garde. Le segment `/fiche` évite toute ambiguïté de
+   * routage avec `/contacts/count`, `/contacts/ids` et les autres lectures nommées.
+   */
+  app.get('/tenants/:tenantId/contacts/:contactId/fiche', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const { contactId } = req.params as { contactId: string };
+    // Un identifiant qui n'est pas un uuid finirait en cast SQL : inconnu, avant toute lecture.
+    const contact = estUuid(contactId) ? await deps.contacts.getById(tenant, contactId) : null;
+    if (!contact) return reply.code(404).send({ error: 'contact inconnu' });
+    return reply.code(200).send({ contact });
   });
 
   /**

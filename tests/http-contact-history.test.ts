@@ -6,6 +6,7 @@ import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { ContactsRouteDeps } from '../src/http/contacts';
 import type { ContactHistory, ContactSend, ResumeContact } from '../src/crm/contact-history.pg';
+import type { ContactRow } from '../src/crm/contact-store.pg';
 import { contactsInertes, contactsDepInerte, historiqueContactInerte } from './routes-inertes';
 
 /**
@@ -340,6 +341,64 @@ describe('GET /tenants/:t/contacts/:id/shopify', () => {
     const a = app(known, undefined, undefined, undefined, lecture);
     expect((await a.inject({ method: 'GET', url: `/tenants/t1/contacts/${C}/shopify`, ...h(agentTok) })).statusCode).toBe(403);
     expect((await a.inject({ method: 'GET', url: `/tenants/t1/contacts/${C}/shopify` })).statusCode).toBe(401);
+    await a.close();
+  });
+});
+
+/**
+ * LA FICHE PAR SON IDENTIFIANT (parité des deux CSM, lot 7) : la page des contacts l'ouvre quand le CSM de la console
+ * vient de l'écrire (`?contact=`). La même ligne que la liste, scopée par l'espace du JETON ; un identifiant qui n'est pas
+ * un uuid ne touche pas le store. Le croisement d'espaces de chaque route `:tenantId` est tenu par `tests/scope-tenant.test.ts`.
+ */
+describe('GET /tenants/:t/contacts/:id/fiche (parité des deux CSM, lot 7)', () => {
+  const ID = '0f8c2a4e-1b3d-4c5e-8f9a-0b1c2d3e4f5a';
+  const FICHE: ContactRow = {
+    id: ID, phoneE164: '+33612345678', bsuid: null, externalId: null, profileName: 'Anna', optInStatus: 'opted_in',
+    fields: { ville: 'Paris' }, tags: ['vip'], createdAt: '2026-07-10T00:00:00.000Z', blockedAt: '2026-12-21T10:00:00.000Z',
+    whatsappJoignable: null, whatsappJoignableLe: null, risque: null,
+  };
+  function avecFiche(lus: Array<[string, string]>) {
+    const contacts: ContactsRouteDeps = {
+      ...contactsInertes,
+      contacts: {
+        ...contactsDepInerte, applyEdits: async () => null, applyEditsMany: async () => ({ affected: 0, stopsGardes: 0 }),
+        getById: async (tenant, id) => { lus.push([tenant, id]); return tenant === 't1' && id === ID ? FICHE : null; },
+      },
+      champs: { list: async () => [] },
+      contactHistory: { getContactHistory: async () => null, listSendsForExport: async () => null, resumeContact: historiqueContactInerte.resumeContact },
+    };
+    return buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, contacts });
+  }
+
+  it('une fiche de l’espace : 200 et sa ligne entière, lue dans l’espace du jeton', async () => {
+    const lus: Array<[string, string]> = [];
+    const a = avecFiche(lus);
+    const res = await a.inject({ method: 'GET', url: `/tenants/t1/contacts/${ID}/fiche`, ...h(adminTok) });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ contact: FICHE });
+    expect(lus).toEqual([['t1', ID]]);
+    await a.close();
+  });
+
+  it('inconnue : 404 ; un identifiant qui n’est pas un uuid : 404 sans toucher au store', async () => {
+    const lus: Array<[string, string]> = [];
+    const a = avecFiche(lus);
+    const inconnue = await a.inject({ method: 'GET', url: '/tenants/t1/contacts/7d1e9b2c-3a4f-4b5c-9d6e-1f2a3b4c5d6e/fiche', ...h(adminTok) });
+    expect(inconnue.statusCode).toBe(404);
+    expect(inconnue.json<{ error: string }>().error).toBe('contact inconnu');
+    const illisible = await a.inject({ method: 'GET', url: '/tenants/t1/contacts/c1/fiche', ...h(adminTok) });
+    expect(illisible.statusCode).toBe(404);
+    expect(lus).toEqual([['t1', '7d1e9b2c-3a4f-4b5c-9d6e-1f2a3b4c5d6e']]);
+    await a.close();
+  });
+
+  it('un agent : 403 ; sans jeton : 401 ; un autre espace dans l’adresse : 403, sans lecture', async () => {
+    const lus: Array<[string, string]> = [];
+    const a = avecFiche(lus);
+    expect((await a.inject({ method: 'GET', url: `/tenants/t1/contacts/${ID}/fiche`, ...h(agentTok) })).statusCode).toBe(403);
+    expect((await a.inject({ method: 'GET', url: `/tenants/t1/contacts/${ID}/fiche` })).statusCode).toBe(401);
+    expect((await a.inject({ method: 'GET', url: `/tenants/AUTRE/contacts/${ID}/fiche`, ...h(adminTok) })).statusCode).toBe(403);
+    expect(lus).toEqual([]);
     await a.close();
   });
 });

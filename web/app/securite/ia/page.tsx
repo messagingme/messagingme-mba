@@ -11,6 +11,7 @@ import {
 import { cadreCls } from '@/lib/ui';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * L'IA, ET CE QU'ELLE DIT D'ELLE-MÊME.
@@ -125,7 +126,7 @@ function Ia({ tenantId, estAdmin }: { tenantId: string; estAdmin: boolean }) {
         {etat !== null && (
           <div className="divide-y divide-ink-100">
             {libelles(t).map((o) => (
-              <label key={o.valeur} className="flex cursor-pointer items-start gap-3 px-4 py-3" data-testid={`mention-ia-${o.valeur}`}>
+              <label key={o.valeur} className="flex cursor-pointer items-start gap-3 px-4 py-3" data-testid={TESTID_CSM.mentionIa(o.valeur)}>
                 <input
                   type="radio"
                   name="mention-ia"

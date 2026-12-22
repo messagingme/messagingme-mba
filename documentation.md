@@ -8635,7 +8635,17 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   la console fait faire, et qui ne fait que diminuer, lot de famille après lot de famille). 🔴 **Un outil d'écriture
   ajouté au catalogue MCP choisit sa table dans le même commit** : sans elle, `tests/csm-cibles.test.ts` échoue en le
   nommant et dit où le ranger. Les écritures que ses textes nomment (`outilsDesTextesConsole`) ont toutes leur écran
-  (`tests/csm-console.test.ts`). 🔴 **Un import qui crée des fiches consentantes attend TOUJOURS l'accord de l'admin**
+  (`tests/csm-console.test.ts`). 🔴 **Deux autres accords ne dépendent pas du fil** (parité des deux CSM, lot 7) : une
+  écriture qui coûte au crédit IA (`ECRITURES_QUI_COUTENT`, la transcription : raison `cout`) et une écriture qui
+  remplace ou vide des valeurs (`ecraseDesValeurs` : `set_contact_field` dont la cible n'est pas exactement une fiche,
+  le contrôle échouant fermé sur tout autre argument, `update_contact` avec `clear_fields` : raison `ecrasement`). Et
+  une écriture dont le RÉSULTAT porte du texte de tiers (`ECRITURES_QUI_RENDENT_DU_TIERS` : la transcription, la fiche
+  que rend `update_contact`) compte comme une lecture de tiers pour l'accord des écritures suivantes : sans quoi la
+  réduction des anciens résultats laisserait ce texte entier sans plus rien faire attendre. La fiche d'un contact
+  s'ouvre par `/contacts?contact=<id>` (route `GET /tenants/:t/contacts/:id/fiche`, admin, 404 sans lecture pour un
+  identifiant qui n'est pas un uuid), retiré de l'adresse à la fermeture ; ouverte ainsi, la fenêtre (`Modale`,
+  `aCoteDuPanneau`) laisse la colonne du CSM au-dessus d'elle dès 1024 px, et le cadre d'un repère dans une fenêtre
+  se rend sur `document.body`, au-dessus. 🔴 **Un import qui crée des fiches consentantes attend TOUJOURS l'accord de l'admin**
   (parité des deux CSM, lot 5), fil vide ou non : `IMPORTS_AU_OUI` (`src/csm/console/fil.ts`), raison `import`, que le
   panneau dit en clair (des fiches créées, déclarées consentantes sous l'attestation de la boutique ou de l'outil, des
   places de l'offre prises) ; seul `sync_klaviyo_segments` avec `segments: []`, qui ne crée rien, y échappe. L'attestation

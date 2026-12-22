@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { CsvImport } from '@/components/CsvImport';
 import type { Session } from '@/lib/session';
@@ -15,6 +15,7 @@ import {
   deleteContacts,
   exportContacts,
   createContact,
+  getContact,
   type Contact,
   type UserFieldDef,
   type ContactFilters,
@@ -42,10 +43,11 @@ import { downloadCsv, toCsv } from '@/lib/csv';
 // Le pied de liste est PARTAGÉ avec l'audience d'une campagne (`web/components/Pagination.tsx`) : une seule
 // pagination dans la console, donc une seule échelle de tailles.
 import { Pagination, type TaillePage } from '@/components/Pagination';
-import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { estIdCsm, TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function ContactsPage() {
-  // Suspense : useSearchParams (`?segment=` d'un segment que le CSM montre) exige une frontière Suspense au build (Next 15).
+  // Suspense : useSearchParams (`?segment=` d'un segment que le CSM montre, `?contact=` d'une fiche qu'il a écrite) exige une
+  // frontière Suspense au build (Next 15).
   return (
     <AppShell active="contacts">
       {(session) => (
@@ -93,6 +95,44 @@ function ContactsInner({ session }: { session: Session }) {
     setShowFilters(true);
   }, [segmentDeLAdresse]);
   const segmentApplique = useCallback(() => setSegmentAAppliquer(null), []);
+
+  /**
+   * 🔴 LA FICHE QUE L'ADRESSE DÉSIGNE (`?contact=`, parité des deux CSM, lot 7) : le CSM y emmène après avoir écrit une fiche
+   * (son nom, un champ, son blocage), et y entoure ce qu'il a écrit. Elle se lit par son identifiant (la liste n'en montre
+   * qu'une page, les plus récents d'abord), une fois par valeur, relue à CHAQUE changement d'adresse (le panneau emmène sans
+   * recharger la page). Une autre fiche désignée entre-temps l'emporte. ⚠️ Une fiche inconnue ou supprimée, ou une API
+   * d'avant sa route (404) : rien ne s'ouvre, la liste reste, sans erreur.
+   */
+  const contactDeLAdresse = params.get('contact');
+  const contactLu = useRef<string | null>(null);
+  /** La fiche que l'adresse a ouverte (le CSM), par son identifiant : son panneau reste au-dessus d'elle (`ouverteParLeCsm`). */
+  const [ficheDuCsm, setFicheDuCsm] = useState<string | null>(null);
+  const router = useRouter();
+  useEffect(() => {
+    if (contactDeLAdresse === null || !estIdCsm(contactDeLAdresse)) { contactLu.current = null; return; }
+    if (contactLu.current === contactDeLAdresse) return;
+    const id = contactDeLAdresse;
+    contactLu.current = id;
+    getContact(session.tenantId, id).then((r) => {
+      const c = r?.contact;
+      if (contactLu.current === id && c && typeof c === 'object' && c.id === id) { setDetail(c); setFicheDuCsm(id); }
+    }, () => { /* une fiche qu'on ne peut pas lire ne casse pas la liste */ });
+  }, [contactDeLAdresse, session.tenantId]);
+
+  /**
+   * La fiche se ferme : l'adresse perd son `?contact=` (relecture du lot 7), remplacée sans entrée d'historique, pour qu'un
+   * remontage de la page (l'écriture suivante du CSM) ne rouvre pas une fiche que la personne a fermée. Les autres
+   * paramètres restent.
+   */
+  function fermerLaFiche(): void {
+    setDetail(null);
+    setFicheDuCsm(null);
+    if (params.get('contact') === null) return;
+    const reste = new URLSearchParams(params.toString());
+    reste.delete('contact');
+    const suite = reste.toString();
+    router.replace(`${window.location.pathname}${suite === '' ? '' : `?${suite}`}`, { scroll: false });
+  }
 
   // La politique de remise à zéro au changement de filtres appartient à cet écran.
   const [selection, setSelection] = useState(selectionVide);
@@ -381,7 +421,8 @@ function ContactsInner({ session }: { session: Session }) {
           tenantId={session.tenantId}
           onUpdated={onContactUpdated}
           onFieldCreated={onFieldCreated}
-          onClose={() => setDetail(null)}
+          onClose={fermerLaFiche}
+          ouverteParLeCsm={detail.id === ficheDuCsm}
         />
       )}
     </section>

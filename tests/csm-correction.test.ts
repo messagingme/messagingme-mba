@@ -54,17 +54,18 @@ describe('🔴 les refus d’avant l’appel passent avant l’accord (décision
   });
 
   it('console : après une lecture de tiers, une écriture sans écran se fait faire, sans demander l’accord', async () => {
-    // `prepare_campaign` servait d'exemple jusqu'à la cartographie des campagnes ; `set_contact_field` attend son lot.
+    // `prepare_campaign` servait d'exemple jusqu'à la cartographie des campagnes, `set_contact_field` jusqu'au lot 7 de la
+    // parité ; `update_widget` attend son lot.
     const m = monter();
     const qui = await ouvrir(m);
     m.reponses.push(
       reponse(null, [appel('get_messages', { conversation_id: 'c1' })]),
-      reponse(null, [appel('set_contact_field', { key: 'statut', value: 'client' })]),
+      reponse(null, [appel('update_widget', { code: 'w8k2p' })]),
       reponse('La personne pose le champ.'),
     );
     await ecrireMessage(m.deps, qui, 'Un champ', null);
     expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
-    expect(sorties(await filDe(m, qui)).find((e) => e.outil === 'set_contact_field'))
+    expect(sorties(await filDe(m, qui)).find((e) => e.outil === 'update_widget'))
       .toMatchObject({ etat: 'fait', erreur: true, resultat: expect.stringContaining('La personne le fait elle-même') });
     expect(m.appelsOutils.map((a) => a.nom)).toEqual(['get_messages']);
   });
