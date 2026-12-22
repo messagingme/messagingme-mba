@@ -5,6 +5,7 @@ import { AppShell } from '@/components/AppShell';
 import type { Session } from '@/lib/session';
 import { listUsers, inviteMember, setUserRole, setUserDisabled, deleteUser, lienInvitation, renommerMembre, lireNomEspace, renommerEspace, reinitialiserSecondFacteur, lireSecondFacteurEspace, poserSecondFacteurEspace, type AdminUser, type UserRole } from '@/lib/api';
 import { useT, useLocale } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { formatDate, hourMin } from '@/lib/day';
 import { inputCls } from '@/lib/ui';
 import { estAnnulation, ApiError } from '@/lib/http';
@@ -250,9 +251,9 @@ function AdminInner({ session }: { session: Session }) {
                         title={isSelf ? t('Vous ne pouvez pas changer votre propre rôle', 'You cannot change your own role') : ''}
                         className="rounded-controle border border-ink-300 bg-white px-2 py-1 text-sm text-ink-900 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400"
                       >
-                        <option value="admin">Admin</option>
-                        <option value="manager">Manager</option>
-                        <option value="agent">Agent</option>
+                        <option value="admin">{t('Admin', 'Admin')}</option>
+                        <option value="manager">{t('Manager', 'Manager')}</option>
+                        <option value="agent">{t('Agent', 'Agent')}</option>
                       </select>
                       )}
                     </td>
@@ -397,7 +398,7 @@ function InviteCard({ tenantId, onInvited, tousAdmins }: { tenantId: string; onI
       setBusy(false);
     }
   }
-  const prixSiege = siege ? (siege.prixHtCentimes / 100).toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR') : '';
+  const prixSiege = siege ? (siege.prixHtCentimes / 100).toLocaleString(balise(locale)) : '';
 
   return (
     <form onSubmit={submit} className="space-y-3 rounded-carte border border-brand-200 bg-brand-50/40 p-5">
@@ -420,7 +421,7 @@ function InviteCard({ tenantId, onInvited, tousAdmins }: { tenantId: string; onI
           <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} className="rounded-controle border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100">
             <option value="agent">{t('Agent', 'Agent')}</option>
             <option value="manager">{t('Manager', 'Manager')}</option>
-            <option value="admin">Admin</option>
+            <option value="admin">{t('Admin', 'Admin')}</option>
           </select>
         </div>
         )}

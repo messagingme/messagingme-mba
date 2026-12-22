@@ -23,6 +23,7 @@ import { useConnexionNumero } from '@/lib/connexion-numero';
 import { FENETRE_BLOQUEE } from '@/lib/fenetre-meta';
 import { erreurDeChargement } from '@/lib/http';
 import { useLocale, useT } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { raisonAttenteOption } from '@/lib/offre';
 import {
   AVERTISSEMENT_APPLICATION, ISSUE_API, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, QUESTION_LIGNE_NUMERO, QUESTION_PAIEMENT,
@@ -518,7 +519,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
               entreprise: offre === 'entreprise',
               numeroConnecte: surLaLigne,
               solde: vueCredit === undefined || vueCredit === null ? null : vueCredit.illimite ? 'illimite' : eurosDepuisMicro(vueCredit.soldeMicroEur),
-              soldeTexte: vueCredit ? new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' }).format(eurosDepuisMicro(vueCredit.soldeMicroEur)) : '',
+              soldeTexte: vueCredit ? new Intl.NumberFormat(balise(locale), { style: 'currency', currency: 'EUR' }).format(eurosDepuisMicro(vueCredit.soldeMicroEur)) : '',
             }}
             detailNumero={(
               <span data-testid="carte-credit-wa-ligne">

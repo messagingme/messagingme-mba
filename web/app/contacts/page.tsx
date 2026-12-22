@@ -836,7 +836,7 @@ function ContactsTable({ contacts, loading, onSelect, isRowChecked, onToggleRow,
             <th className="px-4 py-2.5 font-medium">{t('Téléphone', 'Phone')}</th>
             <th className="px-4 py-2.5 font-medium">BSUID</th>
             <th className="px-4 py-2.5 font-medium">WhatsApp ID</th>
-            <th className="px-4 py-2.5 font-medium">Email</th>
+            <th className="px-4 py-2.5 font-medium">{t('Email', 'Email')}</th>
             <th className="px-4 py-2.5 font-medium">Opt-in</th>
           </tr>
         </thead>

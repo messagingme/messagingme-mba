@@ -103,9 +103,12 @@ export function nomTechniqueDepuisTitre(titre: string): string {
 /** Le trou laissé dans une consigne pré-remplie : tant qu'il est là, la consigne n'est pas écrite. */
 export const PLACEHOLDER = '[décrivez la situation]';
 const PLACEHOLDER_EN = '[describe the situation]';
+/** 🔴 Le même trou dans les consignes traduites (`lib/langues/`) : une marque absente d'ici laisserait enregistrer une consigne
+ * à trous (tenu par `mba-outils.test.ts`, qui lit les dictionnaires). */
+const MARQUES = [PLACEHOLDER, PLACEHOLDER_EN, '[describa la situación]', '[descreva a situação]', '[beschreiben Sie die Situation]', '[descriva la situazione]'];
 
 export function consigneIncomplete(texte: string): boolean {
-  return texte.includes(PLACEHOLDER) || texte.includes(PLACEHOLDER_EN);
+  return MARQUES.some((m) => texte.includes(m));
 }
 
 type Bilingue = readonly [string, string];

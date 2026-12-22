@@ -158,9 +158,10 @@ export function FormulaireOutilAgent({
       await patchOutil(tenantId, agentId, cree.id, mots);
       if (irreversible && autonome) await autonomieOutil(tenantId, agentId, cree.id, true);
     } catch (e) {
+      const motif = e instanceof Error ? e.message : t('erreur', 'error');
       suite = t(
-        `L’outil est ajouté, mais ses réglages n’ont pas tous pu suivre (${e instanceof Error ? e.message : 'erreur'}) : corrigez-les avec « Modifier ».`,
-        `The tool is added, but not all its settings went through (${e instanceof Error ? e.message : 'error'}): fix them with “Edit”.`,
+        `L’outil est ajouté, mais ses réglages n’ont pas tous pu suivre (${motif}) : corrigez-les avec « Modifier ».`,
+        `The tool is added, but not all its settings went through (${motif}): fix them with “Edit”.`,
       );
     }
     setEnvoi(false);

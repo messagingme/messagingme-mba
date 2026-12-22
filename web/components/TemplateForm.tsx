@@ -17,6 +17,7 @@ import { listFlows, createTemplate, updateTemplate, uploadMedia, uploadMediaDepu
 import { resizeToDataUrl, fileToDataUrl } from '@/lib/image';
 import { isSendableButtonUrl } from '@/lib/partage/button-url';
 import { useLocale, useT } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { categorieTemplate } from '@/lib/format';
 import { META_TEMPLATE_LANGUAGES } from '@/lib/partage/langues-modeles';
 import { DUREES_VALIDITE, DUREE_PAR_DEFAUT, dureeAffichee, dureeValide, libelleDuree, type CategorieModele } from '@/lib/partage/duree-validite';
@@ -413,7 +414,7 @@ export function TemplateForm({ tenantId, onCreated, initial, duplique, colonneEt
     ...(body.trim() === '' ? [t('le corps du message', 'the message body')] : []),
     // Meta refuse un corps plus long, mais seulement après l'aller-retour de sa revue : on le dit avant l'envoi.
     ...(caracteresRestants(body, LIMITES_TEMPLATE.corps) < 0
-      ? [t(`un corps de ${enClair(LIMITES_TEMPLATE.corps)} caractères au plus (il en fait ${body.length})`, `a body of ${LIMITES_TEMPLATE.corps.toLocaleString('en-US')} characters at most (it has ${body.length})`)]
+      ? [t(`un corps de ${enClair(LIMITES_TEMPLATE.corps)} caractères au plus (il en fait ${body.length})`, `a body of ${LIMITES_TEMPLATE.corps.toLocaleString(balise('en'))} characters at most (it has ${body.length})`)]
       : []),
     ...(headerUploading ? [t('l’en-tête est encore en cours d’envoi', 'the header is still uploading')] : []),
     ...(!headerReady && !headerUploading
@@ -525,7 +526,7 @@ export function TemplateForm({ tenantId, onCreated, initial, duplique, colonneEt
               <select value={ttl} onChange={(e) => setTtl(Number(e.target.value))} data-testid="template-duree" className={inputCls}>
                 {/* Filet : une durée réglée hors de l'éditeur reste affichée, au lieu d'être remplacée en silence. */}
                 {!DUREES_VALIDITE[categorieTtl].some((d) => d.secondes === ttl) && (
-                  <option value={ttl}>{libelleDuree(ttl, locale)}</option>
+                  <option value={ttl}>{t(libelleDuree(ttl, 'fr'), libelleDuree(ttl, 'en'))}</option>
                 )}
                 {DUREES_VALIDITE[categorieTtl].map((d) => (
                   <option key={d.secondes} value={d.secondes}>{t(d.libelle[0], d.libelle[1])}</option>

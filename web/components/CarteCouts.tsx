@@ -570,6 +570,7 @@ function Ligne({ cle, titre, valeur, vide, etat, depliable = true, ouverte, onBa
   onBascule: () => void;
   children: React.ReactNode;
 }) {
+  const t = useT();
   // Sur un écran qui regroupe ses erreurs, la ligne ne porte plus que « n/d » : la phrase est en haut, une fois.
   const regroupee = useErreurRegroupee(`cout-${cle}`, etat === 'erreur');
   return (
@@ -598,7 +599,7 @@ function Ligne({ cle, titre, valeur, vide, etat, depliable = true, ouverte, onBa
         <p className="mt-1 text-xs text-danger" data-testid={`cout-erreur-${cle}`}>
           {/* Une panne d'UNE ligne ne doit pas faire disparaître les deux autres : c'est la raison d'être
               des trois appels séparés, et cette phrase est ce qui le rend lisible. */}
-          Ce chiffre n’a pas pu être chargé.
+          {t('Ce chiffre n’a pas pu être chargé.', 'This figure could not be loaded.')}
         </p>
       )}
       {etat === 'pret' && valeur === null && <p className="mt-1 text-xs text-ink-500">{vide}</p>}
@@ -653,6 +654,7 @@ function SousLigne({ cle, titre, valeur, erreur = false, ouverte, onBascule, chi
   onBascule: () => void;
   children: React.ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="px-3 py-2" data-testid={`cout-sous-bloc-${cle}`}>
       <button
@@ -675,7 +677,7 @@ function SousLigne({ cle, titre, valeur, erreur = false, ouverte, onBascule, chi
       </button>
       {erreur && (
         <p className="mt-1 text-xs text-danger" data-testid={`cout-sous-erreur-${cle}`}>
-          Ce tableau n’a pas pu être chargé.
+          {t('Ce tableau n’a pas pu être chargé.', 'This table could not be loaded.')}
         </p>
       )}
       {ouverte && !erreur && <div className="mt-2">{children}</div>}

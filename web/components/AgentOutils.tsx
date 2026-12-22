@@ -70,7 +70,7 @@ function libelleCible(o: OutilAgent, noms: Noms, t: Traduire): string {
       const questions = c.etapes.filter((e) => e.type === 'demander').length;
       const dernier = c.etapes[n - 1];
       const fin = dernier?.type === 'scenario'
-        ? t(`, puis scénario ${noms.scenarios.get(dernier.workflowId) ?? '(supprimé ou dépublié)'}`, `, then scenario ${noms.scenarios.get(dernier.workflowId) ?? '(deleted or unpublished)'}`)
+        ? t(`, puis scénario ${noms.scenarios.get(dernier.workflowId) ?? '(supprimé ou dépublié)'}`, `, then scenario ${noms.scenarios.get(dernier.workflowId) ?? t('(supprimé ou dépublié)', '(deleted or unpublished)')}`)
         : dernier?.type === 'transferer' ? t(', puis « À traiter »', ', then “To handle”') : '';
       return t(`${n} étape${n > 1 ? 's' : ''}, dont ${questions} question${questions > 1 ? 's' : ''}${fin}`,
         `${n} step${n > 1 ? 's' : ''}, ${questions} question${questions > 1 ? 's' : ''}${fin}`);

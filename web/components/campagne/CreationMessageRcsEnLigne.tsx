@@ -5,6 +5,7 @@ import { RcsMessageForm } from '@/components/RcsMessageForm';
 import { RcsCarouselForm } from '@/components/RcsCarouselForm';
 import type { RcsMessage, UserFieldDef } from '@/lib/api';
 import { Bouton } from '@/components/Bouton';
+import { useT } from '@/lib/i18n';
 import { Icone } from '@/components/Icone';
 
 /**
@@ -45,6 +46,7 @@ export function CreationMessageRcsEnLigne({ tenantId, champs, rechargerMessagesR
   /** Le message neuf, tel que la bibliothèque le rend. L'hôte décide comment le poser sur l'étage. */
   onCree: (m: RcsMessage) => void;
 }) {
+  const t = useT();
   const [mode, setMode] = useState<null | 'choix' | 'simple' | 'carrousel'>(null);
   /**
    * Les identifiants présents AVANT l'ouverture : c'est eux qui font la différence.
@@ -77,7 +79,7 @@ export function CreationMessageRcsEnLigne({ tenantId, champs, rechargerMessagesR
     if (avant === null) {
       // 🔴 ON NE DEVINE PAS. Sans instantané, « le message absent d'avant » n'a aucun sens : le premier de
       // la liste passerait pour le neuf, et l'étage porterait un message que personne n'a choisi.
-      setSouci('Le message est enregistré. Nous n’avons pas pu lire la bibliothèque à l’ouverture, donc nous ne savons pas lequel est le vôtre : choisissez-le dans « Partir d’un message enregistré » juste au-dessus.');
+      setSouci(t('Le message est enregistré. Nous n’avons pas pu lire la bibliothèque à l’ouverture, donc nous ne savons pas lequel est le vôtre : choisissez-le dans « Partir d’un message enregistré » juste au-dessus.', 'The message is saved. We could not read the library when this opened, so we do not know which one is yours: pick it in “Start from a saved message” just above.'));
       setMode(null);
       return;
     }
@@ -85,9 +87,9 @@ export function CreationMessageRcsEnLigne({ tenantId, champs, rechargerMessagesR
       const apres = await rechargerMessagesRcs();
       const neuf = apres.find((m) => !avant.includes(m.id));
       if (neuf) { onCree(neuf); setMode(null); return; }
-      setSouci('Le message est enregistré, mais nous ne l’avons pas retrouvé pour le poser ici. Choisissez-le dans « Partir d’un message enregistré » juste au-dessus.');
+      setSouci(t('Le message est enregistré, mais nous ne l’avons pas retrouvé pour le poser ici. Choisissez-le dans « Partir d’un message enregistré » juste au-dessus.', 'The message is saved, but we could not find it to place it here. Pick it in “Start from a saved message” just above.'));
     } catch {
-      setSouci('Le message est enregistré. La bibliothèque n’a pas pu être relue : choisissez-le dans « Partir d’un message enregistré » juste au-dessus.');
+      setSouci(t('Le message est enregistré. La bibliothèque n’a pas pu être relue : choisissez-le dans « Partir d’un message enregistré » juste au-dessus.', 'The message is saved. The library could not be read again: pick it in “Start from a saved message” just above.'));
     }
     setMode(null);
   }
@@ -101,7 +103,7 @@ export function CreationMessageRcsEnLigne({ tenantId, champs, rechargerMessagesR
           data-testid="rcs-creer-message"
           className="inline-flex items-center gap-1 self-start text-xs font-medium text-brand-600 hover:underline"
         >
-          <Icone nom="ajouter" taille="petite" />Créer un nouveau message
+          <Icone nom="ajouter" taille="petite" />{t('Créer un nouveau message', 'Create a new message')}
         </button>
         {souci !== null && (
           <p className="text-xs text-alerte-700" data-testid="rcs-creer-souci">{souci}</p>
@@ -113,25 +115,24 @@ export function CreationMessageRcsEnLigne({ tenantId, champs, rechargerMessagesR
   if (mode === 'choix') {
     return (
       <div className="w-full rounded-carte border border-brand-200 bg-brand-50/40 p-3" data-testid="rcs-creer-choix">
-        <p className="text-xs font-medium text-ink-900">Quel genre de message ?</p>
+        <p className="text-xs font-medium text-ink-900">{t('Quel genre de message ?', 'What kind of message?')}</p>
         {/* ⚠️ LE CARROUSEL EST UN CHOIX À PART, PAS UNE CASE DANS LE FORMULAIRE SIMPLE : ce sont deux
             formulaires différents dans l'écran en service (un message a trois champs, un carrousel a de
             deux à dix cartes qui en ont chacune trois). Les fondre ici aurait fabriqué un troisième
             formulaire, c'est-à-dire exactement ce que ce composant existe pour éviter. */}
         <div className="mt-2 flex flex-wrap gap-2">
           <Bouton variante="secondaire" taille="petite" type="button" data-testid="rcs-creer-simple" onClick={() => setMode('simple')}>
-            Message simple
+            {t('Message simple', 'Simple message')}
           </Bouton>
           <Bouton variante="secondaire" taille="petite" type="button" data-testid="rcs-creer-carrousel" onClick={() => setMode('carrousel')}>
-            Carrousel
+            {t('Carrousel', 'Carousel')}
           </Bouton>
           <button type="button" onClick={() => setMode(null)} className="px-2 py-1.5 text-xs text-ink-500 hover:underline">
-            Annuler
+            {t('Annuler', 'Cancel')}
           </button>
         </div>
         <p className="mt-2 text-xs text-ink-500">
-          Un message simple porte un texte, un visuel et des boutons. Un carrousel porte de deux à dix cartes,
-          chacune avec son titre, son texte, son visuel et ses boutons.
+          {t('Un message simple porte un texte, un visuel et des boutons. Un carrousel porte de deux à dix cartes, chacune avec son titre, son texte, son visuel et ses boutons.', 'A simple message carries a text, an image and buttons. A carousel carries two to ten cards, each with its own title, text, image and buttons.')}
         </p>
       </div>
     );
@@ -143,7 +144,7 @@ export function CreationMessageRcsEnLigne({ tenantId, champs, rechargerMessagesR
         ? <RcsMessageForm tenantId={tenantId} fields={champs} onSaved={() => { void apresEnregistrement(); }} />
         : <RcsCarouselForm tenantId={tenantId} fields={champs} onSaved={() => { void apresEnregistrement(); }} />}
       <button type="button" onClick={() => setMode(null)} className="mt-2 text-xs text-ink-500 hover:underline">
-        Annuler
+        {t('Annuler', 'Cancel')}
       </button>
     </div>
   );

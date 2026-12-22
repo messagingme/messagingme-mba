@@ -6,14 +6,16 @@ import { Modale } from '@/components/Modale';
 import { Icone } from '@/components/Icone';
 import { classesBouton } from '@/components/Bouton';
 import { useLocale, useT } from '@/lib/i18n';
-import { getDemarrage, marquerAccueil, type EtatDemarrage } from '@/lib/api';
+import { ecrirePreferencesEmails, getDemarrage, marquerAccueil, type EtatDemarrage } from '@/lib/api';
+import { baseDe } from '@/lib/locale';
+import { ChoixLangue } from '@/components/ChoixLangue';
 import { VISITE_EVENT } from '@/lib/accueil-console';
 import { progression } from '@/lib/bien-demarrer';
 import { lancerParcours } from '@/components/GuideCompagnon';
 
 /**
- * LA FENÊTRE DE BIENVENUE (plan 2026-11-24-guide-demarrage, lot 2, maquette validée par Julien le 2026-11-24) : un
- * bandeau, puis la checklist « Bien démarrer » cochée d'après l'état réel de l'espace (`GET /demarrage`), puis la visite.
+ * LA FENÊTRE DE BIENVENUE (plan 2026-11-24-guide-demarrage, lot 2, maquette validée par Julien le 2026-11-24) : la langue
+ * (plan 2026-12-22-console-six-langues), un bandeau, puis la checklist « Bien démarrer » cochée d'après l'état réel de l'espace (`GET /demarrage`), puis la visite.
  * Montée par la coquille quand `/me` rend `accueilAFaire`, ou rouverte par `BIENVENUE_EVENT` (carte de l'Accueil, aide).
  *
  * 🔴 CHAQUE CHOIX MARQUE LE COMPTE AVANT DE PARTIR (un geste, le tour, « Plus tard »), et la fenêtre ne s'ouvre plus
@@ -40,7 +42,7 @@ export function AccueilBienvenue({ tenantId, admin, fonctionOuverte, onFermer }:
 }) {
   const t = useT();
   const { locale } = useLocale();
-  const film = FILM[locale === 'en' ? 'en' : 'fr'];
+  const film = FILM[locale];
   const [enLecture, setEnLecture] = useState(false);
   const router = useRouter();
   // `undefined` : pas encore lu (rien n'est montré, pour ne pas cocher sous les yeux) ; `null` : état inconnu.
@@ -62,6 +64,9 @@ export function AccueilBienvenue({ tenantId, admin, fonctionOuverte, onFermer }:
 
   return (
     <Modale titre={t('Bienvenue dans votre console', 'Welcome to your console')} testId="accueil-bienvenue" sansEntete onClose={onFermer}>
+      {/* La première question (Julien, 2026-12-22). Les e-mails du produit la suivent, en français ou en anglais ; un
+          enregistrement refusé n'empêche rien, la langue des e-mails se règle aussi dans « Mon compte ». */}
+      <ChoixLangue onChoisir={(l) => { void ecrirePreferencesEmails(tenantId, { langue: baseDe(l) }).catch(() => {}); }} />
       {enLecture ? (
         // Le film à la place du bandeau, le temps de le regarder : la fenêtre ne s'agrandit pas.
         <video data-testid="accueil-film" src={film.src} poster={film.affiche} controls autoPlay playsInline preload="none"
@@ -70,7 +75,7 @@ export function AccueilBienvenue({ tenantId, admin, fonctionOuverte, onFermer }:
       <div className="relative bg-navy-800 px-6 pb-6 pt-7 text-white">
         <p className="text-xs font-semibold uppercase tracking-wide text-brand-200">{t('Messaging Me', 'Messaging Me')}</p>
         <h2 className="mt-2 text-2xl font-bold leading-tight">{t('Bienvenue dans votre console.', 'Welcome to your console.')}</h2>
-        <p className="mt-2 max-w-sm text-sm leading-relaxed text-navy-100">
+        <p className="mt-2 max-w-sm text-sm leading-relaxed text-navy-100 sm:max-w-xs">
           {admin
             ? t('Cinq étapes pour que WhatsApp travaille pour vous. Chaque écran vous dit quoi faire.', 'Five steps to put WhatsApp to work for you. Each screen tells you what to do.')
             : t('Un tour rapide de la console, et vous êtes prêt à répondre à vos clients.', 'A quick tour of the console, and you are ready to answer your customers.')}

@@ -1,4 +1,4 @@
-import type { Locale } from './locale';
+import { dire, type Locale } from './locale';
 import { fmtNum } from './format';
 
 /**
@@ -54,9 +54,7 @@ export function phraseVolume(v: Volume | null, jours: number, locale: Locale): s
   if (v === null) return null;
   const e = fmtNum(v.envoyes, locale);
   const r = fmtNum(v.recus, locale);
-  return locale === 'en'
-    ? `${e} sent · ${r} received (${jours} d)`
-    : `${e} ${accord(v.envoyes, 'envoyé', 'envoyés')} · ${r} ${accord(v.recus, 'reçu', 'reçus')} (${jours} j)`;
+  return dire(locale, `${e} ${accord(v.envoyes, 'envoyé', 'envoyés')} · ${r} ${accord(v.recus, 'reçu', 'reçus')} (${jours} j)`, `${e} sent · ${r} received (${jours} d)`);
 }
 
 /**
@@ -66,9 +64,7 @@ export function phraseVolume(v: Volume | null, jours: number, locale: Locale): s
 export function phrasePublications(n: number | null, locale: Locale): string | null {
   if (n === null) return null;
   const x = fmtNum(n, locale);
-  return locale === 'en'
-    ? `${x} ${n === 1 ? 'post' : 'posts'} in total`
-    : `${x} ${accord(n, 'publication', 'publications')} au total`;
+  return dire(locale, `${x} ${accord(n, 'publication', 'publications')} au total`, `${x} ${n === 1 ? 'post' : 'posts'} in total`);
 }
 
 /**

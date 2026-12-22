@@ -56,9 +56,11 @@ export function dureeAffichee(categorie: CategorieModele, lue: number | null | u
 export function libelleDuree(secondes: number, locale: 'fr' | 'en'): string {
   const i = locale === 'en' ? 1 : 0;
   if (secondes === -1) return ['30 jours', '30 days'][i]!;
-  const [n, unite]: [number, readonly [string, string]] = secondes % 86_400 === 0 ? [secondes / 86_400, ['jour', 'day']]
-    : secondes % 3_600 === 0 ? [secondes / 3_600, ['heure', 'hour']]
-      : secondes % 60 === 0 ? [secondes / 60, ['minute', 'minute']]
-        : [secondes, ['seconde', 'second']];
-  return `${n} ${unite[i]}${n > 1 ? 's' : ''}`;
+  // Chaque libellé est écrit entier, pluriel compris : c'est ainsi que `npm run console:langues` le relève.
+  const n = secondes / (secondes % 86_400 === 0 ? 86_400 : secondes % 3_600 === 0 ? 3_600 : secondes % 60 === 0 ? 60 : 1);
+  const libelle: readonly [string, string] = secondes % 86_400 === 0 ? [`${n} jour${n > 1 ? 's' : ''}`, `${n} day${n > 1 ? 's' : ''}`]
+    : secondes % 3_600 === 0 ? [`${n} heure${n > 1 ? 's' : ''}`, `${n} hour${n > 1 ? 's' : ''}`]
+      : secondes % 60 === 0 ? [`${n} minute${n > 1 ? 's' : ''}`, `${n} minute${n > 1 ? 's' : ''}`]
+        : [`${n} seconde${n > 1 ? 's' : ''}`, `${n} second${n > 1 ? 's' : ''}`];
+  return libelle[i]!;
 }

@@ -17,6 +17,7 @@ import type {
 } from '@/components/campagne/AssistantCampagne';
 import { Bouton } from '@/components/Bouton';
 import { TitrePage } from '@/components/TitrePage';
+import { useT, useLocale } from '@/lib/i18n';
 import { Nd } from '@/components/Nd';
 
 /**
@@ -55,13 +56,13 @@ export function EtapeRecap({
   onChange: (patch: Partial<EtatCampagne>) => void;
   onCree?: (campaignId: string) => void;
 }) {
+  const t = useT();
+  const { locale } = useLocale();
   /** La campagne est-elle alimentée AU FIL DE L'EAU ? Le prédicat partagé, jamais un test de source ici. */
   const fil = auFilDeLEau(etat.audience);
   const mesures = useMesuresAudience(tenantId, etat, chaine, references.userFields);
-  const lignes = useMemo(
-    () => repartitionPrevue(chaine, mesures ?? { retenus: 0, connusInjoignables: null, sansAdresse: null }, (n) => fmtNum(n, 'fr')),
-    [chaine, mesures],
-  );
+  // Sans mémoire : ses phrases suivent la langue affichée, que `locale` ne distingue pas.
+  const lignes = repartitionPrevue(chaine, mesures ?? { retenus: 0, connusInjoignables: null, sansAdresse: null }, (n) => fmtNum(n, locale));
 
   const numero = references.numeros[0]?.id ?? '';
   const agentRcs = references.agentsRcs[0]?.agentId ?? null;
@@ -154,13 +155,13 @@ export function EtapeRecap({
       onCree?.(cree.campaignId);
     } catch (err) {
       setEnvoi('repos');
-      setErreur(err instanceof Error ? err.message : 'Le lancement a échoué.');
+      setErreur(err instanceof Error ? err.message : t('Le lancement a échoué.', 'The launch failed.'));
     }
   };
 
   return (
     <section data-testid="etape-recap" className="w-full">
-      <TitrePage>Récapitulatif</TitrePage>
+      <TitrePage>{t('Récapitulatif', 'Summary')}</TitrePage>
 
       <p className="mt-3 text-sm text-ink-900">
         {/*
@@ -178,8 +179,8 @@ export function EtapeRecap({
               COMME UNE PANNE : c'est l'état normal de départ de ce mode, les destinataires n'existent pas
               encore. On dit donc ce qui se passera, pas un chiffre. */}
           {fil
-            ? 'Aucune liste : les contacts arrivent au fil de l’eau'
-            : `${mesures === null ? '...' : fmtNum(mesures.retenus, 'fr')} contacts retenus`}
+            ? t('Aucune liste : les contacts arrivent au fil de l’eau', 'No list: contacts arrive over time')
+            : `${mesures === null ? '...' : fmtNum(mesures.retenus, locale)} ${t('contacts retenus', 'contacts selected')}`}
         </a>
         {' '}
         <span className="text-ink-500" data-testid="recap-audience-libelle">
@@ -194,10 +195,10 @@ export function EtapeRecap({
         <table className="w-full min-w-[36rem] border-collapse text-sm">
           <thead>
             <tr className="border-b border-ink-100 text-left text-xs text-ink-500">
-              <th className="px-4 py-2 font-medium">Étage</th>
-              <th className="px-4 py-2 font-medium">Canal</th>
-              <th className="px-4 py-2 text-right font-medium">Contacts</th>
-              <th className="px-4 py-2 font-medium">Ce qui est prévu</th>
+              <th className="px-4 py-2 font-medium">{t('Étage', 'Stage')}</th>
+              <th className="px-4 py-2 font-medium">{t('Canal', 'Channel')}</th>
+              <th className="px-4 py-2 text-right font-medium">{t('Contacts', 'Contacts')}</th>
+              <th className="px-4 py-2 font-medium">{t('Ce qui est prévu', 'What is planned')}</th>
             </tr>
           </thead>
           <tbody>
@@ -209,7 +210,7 @@ export function EtapeRecap({
                     en deux lignes ni faire danser la colonne d'un rafraîchissement à l'autre. C'est la
                     cellule dont la largeur est commandée par la donnée, d'où le scroll du conteneur. */}
                 <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums text-ink-900">
-                  {l.nombre === null ? <Nd /> : fmtNum(l.nombre, 'fr')}
+                  {l.nombre === null ? <Nd /> : fmtNum(l.nombre, locale)}
                 </td>
                 <td className="px-4 py-2 text-ink-500">{l.texte}</td>
               </tr>
@@ -236,21 +237,19 @@ export function EtapeRecap({
       {envoi === 'fait' && (
         <p className="mt-4 rounded-controle bg-succes-50 px-3 py-2 text-sm text-succes-800" data-testid="recap-lancee">
           {etat.quand === 'plus_tard'
-            ? 'La campagne est programmée. Vous pouvez annuler la programmation depuis la liste des campagnes.'
-            : 'La campagne est lancée. Suivez-la depuis la liste des campagnes.'}
+            ? t('La campagne est programmée. Vous pouvez annuler la programmation depuis la liste des campagnes.', 'The campaign is scheduled. You can cancel the schedule from the campaign list.')
+            : t('La campagne est lancée. Suivez-la depuis la liste des campagnes.', 'The campaign is launched. Follow it from the campaign list.')}
         </p>
       )}
       {envoi === 'creee' && (
         <p className="mt-4 rounded-controle bg-succes-50 px-3 py-2 text-sm text-succes-800" data-testid="recap-creee">
-          La campagne est créée avec ses destinataires, et n’a rien envoyé. Lancez-la depuis la
-          liste des campagnes quand vous voulez.
+          {t('La campagne est créée avec ses destinataires, et n’a rien envoyé. Lancez-la depuis la liste des campagnes quand vous voulez.', 'The campaign is created with its recipients, and has sent nothing. Launch it from the campaign list whenever you want.')}
           {/* ⚠️ LA DATE N'A PAS ÉTÉ POSÉE, ET IL FAUT LE DIRE. « Créer sans envoyer » s'arrête à la
               création : la programmation, elle, se fait AU LANCEMENT. Se taire laisserait l'opérateur
               croire que sa campagne partira à la date qu'il vient de saisir, et elle ne partirait jamais. */}
           {etat.quand === 'plus_tard' && (
             <span className="mt-0.5 block text-xs text-ink-500">
-              La date que vous avez choisie n’a pas été posée : reprenez-la au lancement, depuis la
-              liste des campagnes.
+              {t('La date que vous avez choisie n’a pas été posée : reprenez-la au lancement, depuis la liste des campagnes.', 'The date you chose was not set: choose it again at launch, from the campaign list.')}
             </span>
           )}
         </p>
@@ -263,7 +262,7 @@ export function EtapeRecap({
           disabled={probleme !== null || envoi !== 'repos'}
           onClick={() => { void creer(true); }}
         >
-          {envoi === 'en_cours' ? 'Lancement...' : etat.quand === 'plus_tard' ? 'Créer et programmer' : 'Lancer la campagne'}
+          {envoi === 'en_cours' ? t('Lancement...', 'Launching...') : etat.quand === 'plus_tard' ? t('Créer et programmer', 'Create and schedule') : t('Lancer la campagne', 'Launch the campaign')}
         </Bouton>
         {/*
           🔴 CRÉER SANS ENVOYER EST UN GESTE À PART, ET IL EXISTE DEPUIS TOUJOURS DANS L'ÉCRAN EN
@@ -285,7 +284,7 @@ export function EtapeRecap({
           disabled={probleme !== null || envoi !== 'repos'}
           onClick={() => { void creer(false); }}
         >
-          Créer sans envoyer
+          {t('Créer sans envoyer', 'Create without sending')}
         </Bouton>
       </div>
     </section>
@@ -309,13 +308,14 @@ export function EtapeRecap({
 function BlocQuand({
   etat, onChange,
 }: { etat: EtatCampagne; onChange: (patch: Partial<EtatCampagne>) => void }) {
+  const t = useT();
   return (
     <div className="mt-4 w-full rounded-carte border border-ink-200 p-4" data-testid="bloc-quand">
-      <h3 className="text-sm font-medium text-ink-900">Quand ?</h3>
+      <h3 className="text-sm font-medium text-ink-900">{t('Quand ?', 'When?')}</h3>
       <div className="mt-3 inline-flex gap-1 rounded-controle bg-ink-100 p-1 text-sm">
         {([
-          ['maintenant', 'Maintenant'],
-          ['plus_tard', 'Plus tard'],
+          ['maintenant', t('Maintenant', 'Now')],
+          ['plus_tard', t('Plus tard', 'Later')],
         ] as const).map(([valeur, libelle]) => (
           <button
             key={valeur}
@@ -331,7 +331,7 @@ function BlocQuand({
       {etat.quand === 'plus_tard' && (
         <div className="mt-3">
           <label className="block text-sm text-ink-900">
-            <span className="block font-medium">Date et heure du départ</span>
+            <span className="block font-medium">{t('Date et heure du départ', 'Start date and time')}</span>
             <input
               type="datetime-local"
               value={etat.dateLocale}
@@ -341,8 +341,7 @@ function BlocQuand({
             />
           </label>
           <p className="mt-1 text-xs text-ink-500">
-            La campagne est créée tout de suite avec ses destinataires, et partira automatiquement à cette
-            date. Vous pouvez annuler la programmation depuis la liste des campagnes.
+            {t('La campagne est créée tout de suite avec ses destinataires, et partira automatiquement à cette date. Vous pouvez annuler la programmation depuis la liste des campagnes.', 'The campaign is created right away with its recipients, and will go out automatically on that date. You can cancel the schedule from the campaign list.')}
           </p>
         </div>
       )}
@@ -372,14 +371,16 @@ function BlocCout({
   fil: boolean;
   onChange: (patch: Partial<EtatCampagne>) => void;
 }) {
+  const t = useT();
+  const { locale } = useLocale();
   const debit = etat.debitParMinute;
   const minutes = fil || retenus === null ? null : Math.max(1, Math.ceil(retenus / debit));
   return (
     <div className="mt-4 w-full rounded-carte border border-ink-200 p-4" data-testid="bloc-cout">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-medium text-ink-900">Débit d’envoi</h3>
+        <h3 className="text-sm font-medium text-ink-900">{t('Débit d’envoi', 'Sending rate')}</h3>
         <span className="shrink-0 text-sm font-semibold text-ink-900" data-testid="debit-valeur">
-          {debit} messages / min
+          {debit} {t('messages / min', 'messages / min')}
         </span>
       </div>
       <input
@@ -390,7 +391,7 @@ function BlocCout({
         value={debit}
         onChange={(e) => onChange({ debitParMinute: Number(e.target.value) })}
         data-testid="campagne-debit"
-        aria-label="Débit d’envoi en messages par minute"
+        aria-label={t('Débit d’envoi en messages par minute', 'Sending rate in messages per minute')}
         className="mt-3 w-full accent-brand-500"
       />
       {/*
@@ -403,9 +404,7 @@ function BlocCout({
         le signale.
       */}
       <p className="mt-2 text-xs text-ink-500">
-        Défaut 60/min. Plafond 80/min (limite WhatsApp) ; baisser le débit protège la réputation du
-        numéro. Sur un étage RCS, le plafond est celui de l’opérateur : un débit plus élevé y est
-        ramené à l’envoi.
+        {t('Défaut 60/min. Plafond 80/min (limite WhatsApp) ; baisser le débit protège la réputation du numéro. Sur un étage RCS, le plafond est celui de l’opérateur : un débit plus élevé y est ramené à l’envoi.', 'Default 60/min. Cap 80/min (WhatsApp limit); a lower rate protects the number’s reputation. On an RCS stage, the cap is the carrier’s: a higher rate is brought down to it when sending.')}
       </p>
 
       <p className="mt-3 border-t border-ink-100 pt-3 text-sm text-ink-500">
@@ -413,30 +412,28 @@ function BlocCout({
             qui arrive, aussi longtemps qu'elle reste ouverte. Afficher « jusqu'à 0 messages » serait faux
             dans le sens rassurant, qui est le pire des deux sur un écran de lancement. */}
         {fil
-          ? <>Un message facturable par contact qui arrive, tant que la campagne reste ouverte. Arrêtez-la depuis la liste des campagnes.</>
+          ? t('Un message facturable par contact qui arrive, tant que la campagne reste ouverte. Arrêtez-la depuis la liste des campagnes.', 'One billable message per contact who arrives, as long as the campaign stays open. Stop it from the campaign list.')
           : retenus === null
-            ? 'Le nombre de contacts retenus n’a pas pu être lu : le volume et la durée restent inconnus.'
-            : <>Jusqu’à <b>{fmtNum(retenus, 'fr')}</b> messages facturables au premier étage, plus un message par bascule.</>}
+            ? t('Le nombre de contacts retenus n’a pas pu être lu : le volume et la durée restent inconnus.', 'The number of selected contacts could not be read: the volume and the duration remain unknown.')
+            : <>{t('Jusqu’à', 'Up to')} <b>{fmtNum(retenus, locale)}</b> {t('messages facturables au premier étage, plus un message par bascule.', 'billable messages at the first stage, plus one message per fallback.')}</>}
       </p>
       <p className="mt-1 text-sm text-ink-500" data-testid="recap-duree">
         {fil
-          ? 'Aucune durée : la campagne reste ouverte jusqu’à ce que vous l’arrêtiez.'
+          ? t('Aucune durée : la campagne reste ouverte jusqu’à ce que vous l’arrêtiez.', 'No duration: the campaign stays open until you stop it.')
           : minutes === null
-            ? 'Durée inconnue.'
-            : <>Environ <b>{fmtNum(minutes, 'fr')}</b> min d’envoi à {fmtNum(debit, 'fr')} messages/min.</>}
+            ? t('Durée inconnue.', 'Unknown duration.')
+            : <>{t('Environ', 'About')} <b>{fmtNum(minutes, locale)}</b> {t(`min d’envoi à ${fmtNum(debit, locale)} messages/min.`, `min of sending at ${fmtNum(debit, locale)} messages/min.`)}</>}
         {/* ⚠️ LA CONTRAINTE D'HORAIRE S'AJOUTE À LA DURÉE, elle ne la remplace pas : la campagne enverra
             bien ce nombre de minutes, mais réparties sur les créneaux ouverts. Annoncer « la durée dépend
             de vos créneaux » SEULE effaçait le seul chiffre que l'écran sait donner. */}
         {etat.heuresOuvrees && (
           <span className="mt-0.5 block text-xs text-ink-500">
-            Envoi limité aux heures d’ouverture de l’espace : ces minutes se répartissent sur vos
-            créneaux, la campagne se clôt donc plus tard.
+            {t('Envoi limité aux heures d’ouverture de l’espace : ces minutes se répartissent sur vos créneaux, la campagne se clôt donc plus tard.', 'Sending is limited to the workspace’s business hours: these minutes are spread over your opening hours, so the campaign ends later.')}
           </span>
         )}
       </p>
       <p className="mt-2 text-xs text-ink-500">
-        Le prix d’un message dépend du pays et de la catégorie, et n’est connu qu’après
-        l’envoi : il est visible dans Analytique.
+        {t('Le prix d’un message dépend du pays et de la catégorie, et n’est connu qu’après l’envoi : il est visible dans Analytique.', 'The price of a message depends on the country and the category, and is only known after sending: you can see it in Analytics.')}
       </p>
     </div>
   );

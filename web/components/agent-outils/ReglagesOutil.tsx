@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useLocale, useT } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
 import { cardCls, inputCls, inputClsAuto } from '@/lib/ui';
 import { ChampSortie } from '@/components/ChampSortie';
 import { MbaNotice } from '@/components/MbaNotice';
@@ -36,8 +36,8 @@ const HANDLERS_DE_TRANSFERT = new Set(['escalader', 'qualifier_transferer']);
 export type PatchReglages = { name?: string; description?: string; nePasUtiliser?: string; gestes?: GesteMoment[]; donneesLues?: string[] };
 
 export function Bilingue({ texte }: { texte: TexteBilingue }) {
-  const { locale } = useLocale();
-  return <>{locale === 'en' ? texte.en : texte.fr}</>;
+  const t = useT();
+  return <>{t(texte.fr, texte.en)}</>;
 }
 
 /**

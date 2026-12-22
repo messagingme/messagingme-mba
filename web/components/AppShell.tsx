@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getSession, clearSession, saveSession, type Session } from '@/lib/session';
-import { countUnreadConversations, getMe, getSettings, SESSION_EXPIRED_EVENT } from '@/lib/api';
+import { countUnreadConversations, ecrirePreferencesEmails, getMe, getSettings, SESSION_EXPIRED_EVENT } from '@/lib/api';
 import { Logo, LogoComplet } from './Logo';
 import { AccountMenu } from './AccountMenu';
+import { LocaleToggle } from './LocaleToggle';
 import { LienCommentFaire } from './LienCommentFaire';
 import { BoutonAide } from './BoutonAide';
 import { PanneauCsm } from './PanneauCsm';
@@ -25,6 +26,7 @@ import { EssaiTermine } from './EssaiTermine';
 import { Icone } from './Icone';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
 import { useT } from '@/lib/i18n';
+import { baseDe } from '@/lib/locale';
 import { repeterAvecGigue } from '@/lib/poll';
 import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navQuantiBoutique, navSansHubspot, navSansKlaviyo, navSansShopify, navSansWoocommerce, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
 import { lireShopify } from '@/lib/api-shopify';
@@ -698,14 +700,20 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
           * `spacing.px` dans le thème (`app/inbox/page.tsx`). Changer cette largeur ici, c'est la changer là-bas ;
           * `inbox-dossiers.spec.ts` mesure les deux.
           */}
-        <div className="flex h-full shrink-0 items-center gap-3 px-4 lg:w-60">
+        {/* Au téléphone, des marges et un logo plus serrés rendent aux onglets la place que prend la planète (relecture du
+            2026-12-22 : « Console » était coupé à 390 px). */}
+        <div className="flex h-full shrink-0 items-center gap-1 px-2 sm:gap-2 sm:px-4 lg:w-60">
           {avecBarreLaterale && (
             <button className="rounded-controle p-1.5 text-ink-500 hover:bg-ink-100 lg:hidden" onClick={() => setDrawerOpen(true)} aria-label={t('Ouvrir le menu', 'Open menu')}>
               <Icone nom="menu" taille="grande" />
             </button>
           )}
+          {/* La langue de l'interface, mémorisée par navigateur (à gauche du logo : demande de Julien, 2026-12-22). Le
+              serveur la retient aussi pour les e-mails du produit : sur ce geste seulement, sans attendre ni rien dire
+              s'il échoue. Pas en observation : cette session n'a pas d'identité à elle. */}
+          <LocaleToggle cote="gauche" onChoisir={(l) => { if (!session.observation) void ecrirePreferencesEmails(session.tenantId, { langue: baseDe(l) }).catch(() => {}); }} />
           <Link href={session.role === 'admin' ? '/accueil' : '/inbox'} className="flex min-w-0 shrink items-center gap-2" title={t('Accueil', 'Home')}>
-            <Logo className="h-6 w-auto shrink-0 sm:hidden" />
+            <Logo className="h-5 w-auto shrink-0 sm:hidden" />
             <LogoComplet className="hidden h-5 w-auto shrink-0 sm:block" />
           </Link>
         </div>
@@ -760,7 +768,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
         </nav>
         {/* `pr-4` rend au menu de compte la marge que l'entête a perdue : le `px-4` est descendu dans la
             zone de gauche, qui porte désormais une largeur propre. Sans lui, l'avatar colle au bord. */}
-        <div className="ml-auto flex shrink-0 items-center gap-1 pr-4">
+        <div className="ml-auto flex shrink-0 items-center gap-1 pr-2 sm:pr-4">
           {csmPossible && (
             <button
               type="button"

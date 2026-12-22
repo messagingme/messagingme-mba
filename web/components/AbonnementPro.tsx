@@ -6,6 +6,7 @@ import { useConfirmation } from '@/components/Confirmation';
 import { DemarrerPro } from '@/components/DemarrerPro';
 import { MbaNotice } from '@/components/MbaNotice';
 import { useT, useLocale } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { erreurDeChargement } from '@/lib/http';
 import { lireTarifPro, portailPro, resilierPro, type TarifPro } from '@/lib/api/offre';
 import { relireOffre } from '@/lib/use-offre';
@@ -43,8 +44,8 @@ export function AbonnementPro({ tenantId, vue }: { tenantId: string; vue: VueOff
   // de l'offre (le statut passe alors à « Actif » et le bouton s'en va).
   const [demarrage, setDemarrage] = useState<'paye' | 'en_attente' | null>(null);
 
-  const date = (iso: string): string => new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-  const euros = (centimes: number): string => `${(centimes / 100).toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR', { maximumFractionDigits: 2 })} €`;
+  const date = (iso: string): string => new Date(iso).toLocaleDateString(balise(locale), { day: 'numeric', month: 'long', year: 'numeric' });
+  const euros = (centimes: number): string => `${(centimes / 100).toLocaleString(balise(locale), { maximumFractionDigits: 2 })} €`;
 
   const STATUTS: Record<StatutAbonnementPro, { libelle: string; classes: string }> = {
     actif: { libelle: t('Actif', 'Active'), classes: 'bg-succes-50 text-succes-700' },

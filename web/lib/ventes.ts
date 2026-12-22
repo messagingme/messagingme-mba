@@ -5,6 +5,7 @@
  * 🔴 LES MONTANTS RESTENT DES DÉCIMAUX EN TEXTE, sommés par la base, par devise : l'écran ne les additionne jamais (un
  * flottant les arrondirait, deux devises ne s'additionnent pas). `Number` ne sert qu'à l'affichage.
  */
+import { balise, type Locale } from './locale';
 
 export const SOURCES_VENTES = ['campagne', 'relance_panier', 'commande_payee', 'commande_expediee', 'scenario', 'agent', 'agent_meta'] as const;
 export type SourceVente = (typeof SOURCES_VENTES)[number];
@@ -62,9 +63,10 @@ export function lireVentes(brut: unknown): ChiffreVentesVue | null {
 }
 
 /** Un montant dans sa devise (`Intl`) ; une devise inconnue du navigateur s'écrit telle quelle, sans lever. */
-export function fmtMontant(montant: string, codeDevise: string, locale: string): string {
+export function fmtMontant(montant: string, codeDevise: string, locale: Locale): string {
   try {
-    return new Intl.NumberFormat(locale, { style: 'currency', currency: codeDevise }).format(Number(montant));
+    // `en`, pas `en-GB` : un dollar s'écrit « $ », jamais « US$ ».
+    return new Intl.NumberFormat(balise(locale).replace('en-GB', 'en'), { style: 'currency', currency: codeDevise }).format(Number(montant));
   } catch {
     return `${montant} ${codeDevise}`;
   }

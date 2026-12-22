@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Bouton } from '@/components/Bouton';
 import { useConfirmation } from '@/components/Confirmation';
 import { useT } from '@/lib/i18n';
+import { balise, dire } from '@/lib/locale';
 import { relireOffre } from '@/lib/use-offre';
 import { demarrerEssai, payerPro } from '@/lib/api/offre';
 import { erreurDeChargement } from '@/lib/http';
@@ -12,7 +13,7 @@ import { essaiOffert, type VueOffre } from '@/lib/offre';
 /** Un prix en euros, sans centimes quand il n'en a pas (« 15 € », « 150 € »). */
 const euros = (centimes: number): string => `${(centimes / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
 const dateLongue = (iso: string, locale: 'fr' | 'en'): string =>
-  new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  new Date(iso).toLocaleDateString(balise(locale), { day: 'numeric', month: 'long', year: 'numeric' });
 
 /**
  * LA FORMULE SOLO SUR LA PAGE OFFRE (spec du 2026-12-16, lot 2). Rien ne s'affiche tant que le Solo n'est pas en vente :
@@ -64,7 +65,7 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
     const ok = await confirmer({
       titre: t('Passer en Pro maintenant', 'Upgrade to Pro now'),
       message: t(`Votre espace passe en formule Pro tout de suite${contactsPro !== null ? `, jusqu’à ${contactsPro.toLocaleString('fr-FR')} contacts` : ''}, avec 3 utilisateurs et le numéro WhatsApp fourni inclus. La différence avec le Solo est facturée au prorata, aujourd’hui, sur la carte de votre abonnement.`,
-        `Your workspace moves to Pro right away${contactsPro !== null ? `, up to ${contactsPro.toLocaleString('en-GB')} contacts` : ''}, with 3 users and the provided WhatsApp number included. The difference from Solo is charged pro rata today, on your subscription card.`),
+        `Your workspace moves to Pro right away${contactsPro !== null ? `, up to ${contactsPro.toLocaleString(balise('en'))} contacts` : ''}, with 3 users and the provided WhatsApp number included. The difference from Solo is charged pro rata today, on your subscription card.`),
       confirmer: t('Passer en Pro', 'Upgrade to Pro'),
     });
     if (!ok) return;
@@ -84,15 +85,15 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
   // 🔴 Le Solo créé à l'échéance garde la périodicité du Pro (`creerSoloApresDescente`) : un Pro annuel passe au Solo
   // annuel. Le prix annoncé est donc celui de SA période, jamais le mensuel par défaut (rouge de la relecture du lot 2).
   const prixDescente = (periodicite: 'mois' | 'an', locale: 'fr' | 'en'): string => periodicite === 'an'
-    ? (locale === 'en' ? `${euros(prix!.anCentimes)} excl. VAT a year` : `${euros(prix!.anCentimes)} HT par an`)
-    : (locale === 'en' ? `${euros(prix!.moisCentimes)} excl. VAT a month` : `${euros(prix!.moisCentimes)} HT par mois`);
+    ? dire(locale, `${euros(prix!.anCentimes)} HT par an`, `${euros(prix!.anCentimes)} excl. VAT a year`)
+    : dire(locale, `${euros(prix!.moisCentimes)} HT par mois`, `${euros(prix!.moisCentimes)} excl. VAT a month`);
 
   async function descendre(finLe: string | null, periodicite: 'mois' | 'an'): Promise<void> {
     const quand = finLe ? t(`le ${dateLongue(finLe, 'fr')}`, `on ${dateLongue(finLe, 'en')}`) : t('à la fin de votre période', 'at the end of your period');
     const ok = await confirmer({
       titre: t('Passer en Solo à l’échéance', 'Move to Solo at renewal'),
       message: t(`Votre formule Pro continue jusqu’à son échéance, puis votre espace passe en Solo ${quand}, à ${prixDescente(periodicite, 'fr')}, sur la même carte. En Solo : un seul utilisateur (les autres seront suspendus)${contactsSolo !== null ? `, ${contactsSolo.toLocaleString('fr-FR')} contacts` : ''}, 30 jours d’historique, et le numéro WhatsApp fourni redevient payant à part.`,
-        `Your Pro plan continues until renewal, then your workspace moves to Solo ${quand}, at ${prixDescente(periodicite, 'en')}, on the same card. On Solo: a single user (the others will be suspended)${contactsSolo !== null ? `, ${contactsSolo.toLocaleString('en-GB')} contacts` : ''}, 30 days of history, and the provided WhatsApp number is paid separately again.`),
+        `Your Pro plan continues until renewal, then your workspace moves to Solo ${quand}, at ${prixDescente(periodicite, 'en')}, on the same card. On Solo: a single user (the others will be suspended)${contactsSolo !== null ? `, ${contactsSolo.toLocaleString(balise('en'))} contacts` : ''}, 30 days of history, and the provided WhatsApp number is paid separately again.`),
       confirmer: t('Passer en Solo à l’échéance', 'Move to Solo at renewal'),
     });
     if (!ok) return;
@@ -111,7 +112,7 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
       <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-solo">
         <p className="min-w-0 flex-1 text-sm text-ink-500">
           {t(`La formule Solo ouvre la console (l’Inbox, les scénarios, les statistiques) pour un seul utilisateur${contactsSolo !== null ? `, jusqu’à ${contactsSolo.toLocaleString('fr-FR')} contacts` : ''}. Essai gratuit de ${jours} jours, sans carte.`,
-            `Solo unlocks the console (the Inbox, scenarios, statistics) for a single user${contactsSolo !== null ? `, up to ${contactsSolo.toLocaleString('en-GB')} contacts` : ''}. ${jours}-day free trial, no card needed.`)}
+            `Solo unlocks the console (the Inbox, scenarios, statistics) for a single user${contactsSolo !== null ? `, up to ${contactsSolo.toLocaleString(balise('en'))} contacts` : ''}. ${jours}-day free trial, no card needed.`)}
         </p>
         <Bouton onClick={() => void essayerSolo()} enCours={enCours === 'essai'} disabled={enCours !== null} data-testid="offre-solo-essayer">
           {t(`Essayer Solo ${jours} jours`, `Try Solo for ${jours} days`)}
@@ -126,7 +127,7 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
       <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-solo">
         <p className="min-w-0 flex-1 text-sm text-ink-500">
           {t(`La formule Solo ouvre la console (l’Inbox, les scénarios, les statistiques) pour un seul utilisateur${contactsSolo !== null ? `, jusqu’à ${contactsSolo.toLocaleString('fr-FR')} contacts` : ''}.`,
-            `Solo unlocks the console (the Inbox, scenarios, statistics) for a single user${contactsSolo !== null ? `, up to ${contactsSolo.toLocaleString('en-GB')} contacts` : ''}.`)}
+            `Solo unlocks the console (the Inbox, scenarios, statistics) for a single user${contactsSolo !== null ? `, up to ${contactsSolo.toLocaleString(balise('en'))} contacts` : ''}.`)}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Bouton onClick={() => void payerSolo('mois')} enCours={enCours === 'mois'} disabled={enCours !== null} data-testid="offre-solo-mois">

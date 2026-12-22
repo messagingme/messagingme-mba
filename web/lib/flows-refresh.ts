@@ -11,7 +11,7 @@ import type { FlowRefreshReport } from './api';
 export function messageRafraichissement(r: FlowRefreshReport, t: (fr: string, en: string) => string): string {
   const s = (n: number) => (n > 1 ? 's' : '');
   const parties: string[] = [];
-  if (r.importes > 0) parties.push(t(`${r.importes} formulaire${s(r.importes)} importé${s(r.importes)}`, `${r.importes} form${s(r.importes)} imported`));
+  if (r.importes > 0) parties.push(t(`${r.importes} formulaire${s(r.importes)} importé${s(r.importes)}`, `${r.importes} form${r.importes > 1 ? 's' : ''} imported`));
   if (r.majs > 0) parties.push(t(`${r.majs} mis à jour`, `${r.majs} updated`));
   if (r.ignores > 0) {
     parties.push(t(`${r.ignores} ignoré${s(r.ignores)} (déprécié ou bloqué chez Meta)`, `${r.ignores} skipped (deprecated or blocked on Meta)`));

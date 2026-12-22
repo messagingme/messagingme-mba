@@ -3,7 +3,7 @@
 // Paris » (offset de l'heure normale, comme les sélecteurs d'OS ; l'offset réel varie avec l'heure d'été, c'est
 // voulu et correct). Un représentant par grand offset ; le serveur, lui, accepte tout IANA valide (via Intl).
 
-import type { Locale } from './locale';
+import { dire, type Locale } from './locale';
 
 export interface TimezoneOption {
   /** Identifiant IANA stocké et utilisé pour tous les calculs (DST-correct). */
@@ -49,7 +49,7 @@ export const TIMEZONES: TimezoneOption[] = [
 
 /** Libellé complet d'une option (« (GMT+1) Paris »), dans la langue de la console. */
 export function timezoneLabel(o: TimezoneOption, locale: Locale): string {
-  const ville = locale === 'en' ? o.city[1] : o.city[0];
+  const ville = dire(locale, o.city[0], o.city[1]);
   return `(${o.gmt}) ${ville}`;
 }
 

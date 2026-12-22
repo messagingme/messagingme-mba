@@ -68,8 +68,7 @@ export function labelForSource(source: ParamSource, fields: UserFieldDef[], t: (
 /** Le libellé d'une donnée de l'événement Shopify (« prénom (Shopify) ») ; une clé inconnue reste telle quelle. */
 export function libelleDonneeShopify(cle: string | undefined, t: (fr: string, en?: string) => string): string {
   if (!estDonneeShopify(cle)) return cle ?? t('Donnée', 'Data');
-  const [fr, en] = LIBELLES_DONNEES[cle];
-  return t(`${fr} (Shopify)`, `${en} (Shopify)`);
+  return `${t(...LIBELLES_DONNEES[cle])} (Shopify)`;
 }
 
 /**

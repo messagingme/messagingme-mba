@@ -11,6 +11,7 @@ import type { EtageAssistant } from './campagne-chaine';
 import { repondeurAEnvoyer, type ChoixRepondeur } from './campagne-repondeur';
 import { RANG_INITIAL, assignationProposable, debitBorne, reessaiProposable } from './campagne-chaine';
 import { problemeDAssociation, versParamMapping, type VarRow } from './variables-template';
+import { ici } from './locale';
 import { varCountOf } from './fields';
 
 /**
@@ -216,10 +217,10 @@ export function momentDuLancement(
   maintenant: number,
 ): MomentDuLancement {
   if (etat.quand !== 'plus_tard') return { maintenant: true };
-  if (etat.dateLocale.trim() === '') return { probleme: 'Choisissez la date et l’heure du départ.' };
+  if (etat.dateLocale.trim() === '') return { probleme: ici('Choisissez la date et l’heure du départ.', 'Choose the start date and time.') };
   const t = new Date(etat.dateLocale).getTime();
-  if (Number.isNaN(t)) return { probleme: 'Cette date n’est pas lisible : choisissez-la dans le sélecteur.' };
-  if (t <= maintenant) return { probleme: 'La date du départ doit être dans le futur.' };
+  if (Number.isNaN(t)) return { probleme: ici('Cette date n’est pas lisible : choisissez-la dans le sélecteur.', 'This date cannot be read: choose it in the picker.') };
+  if (t <= maintenant) return { probleme: ici('La date du départ doit être dans le futur.', 'The start date must be in the future.') };
   return { iso: new Date(t).toISOString() };
 }
 
@@ -237,7 +238,7 @@ export function problemeAvantLancement(
   /** L'horloge, pour la seule garde qui en dépend (la programmation). Cf. `momentDuLancement`. */
   maintenant: number = Date.now(),
 ): string | null {
-  if (etat.nom.trim() === '') return 'Cette campagne n’a pas de nom.';
+  if (etat.nom.trim() === '') return ici('Cette campagne n’a pas de nom.', 'This campaign has no name.');
   // ⚠️ LA PROGRAMMATION EST VÉRIFIÉE PAR LA MÊME FONCTION QUI LA CALCULE : le bouton ne peut pas être
   // actif sur une date que le lancement refuserait ensuite de traduire.
   const moment = momentDuLancement(etat, maintenant);
@@ -259,10 +260,10 @@ export function problemeAvantLancement(
    */
   if (ctx.webhookId !== null) {
     if (ctx.webhookId === '') {
-      return 'Choisissez l’adresse qui amènera les contacts, à l’étape Audience.';
+      return ici('Choisissez l’adresse qui amènera les contacts, à l’étape Audience.', 'Choose the address that will bring in the contacts, at the Audience step.');
     }
   } else if (!ctx.selection.toutFiltre && ctx.selection.selected.size === 0) {
-    return 'Aucun contact n’est sélectionné : cochez au moins une personne à l’étape Audience.';
+    return ici('Aucun contact n’est sélectionné : cochez au moins une personne à l’étape Audience.', 'No contact is selected: tick at least one person at the Audience step.');
   }
   const premier = [...chaine].sort((a, b) => a.rang - b.rang)[0];
   /**
@@ -271,20 +272,20 @@ export function problemeAvantLancement(
    * brouillon abandonné avant le choix du canal arrivent ici avec une chaîne VIDE. « Cette campagne n'a
    * aucun étage » décrivait la structure interne ; ce qui manque, vu de l'opérateur, c'est un canal.
    */
-  if (!premier) return 'Aucun canal n’est choisi : revenez à l’étape Canal.';
+  if (!premier) return ici('Aucun canal n’est choisi : revenez à l’étape Canal.', 'No channel is chosen: go back to the Channel step.');
   if (premier.canal === 'whatsapp' && ctx.phoneNumberId === '') {
-    return 'Aucun numéro WhatsApp n’est disponible sur cet espace.';
+    return ici('Aucun numéro WhatsApp n’est disponible sur cet espace.', 'No WhatsApp number is available in this workspace.');
   }
   if (chaine.some((e) => e.canal === 'rcs') && !ctx.rcsAgentId) {
-    return 'Cette chaîne comporte un étage RCS : il lui faut un agent RCS.';
+    return ici('Cette chaîne comporte un étage RCS : il lui faut un agent RCS.', 'This chain has an RCS stage: it needs an RCS agent.');
   }
   for (const etage of chaine) {
     const c = etat.contenus[etage.rang];
     if (etage.canal === 'whatsapp' && c?.formule !== 'avec_scenario' && !c?.templateName) {
-      return `L’étage ${etage.rang} n’a pas de modèle WhatsApp.`;
+      return ici(`L’étage ${etage.rang} n’a pas de modèle WhatsApp.`, `Stage ${etage.rang} has no WhatsApp template.`);
     }
     if (etage.canal === 'whatsapp' && c?.formule === 'avec_scenario' && !c?.workflowId) {
-      return `L’étage ${etage.rang} n’a pas de scénario.`;
+      return ici(`L’étage ${etage.rang} n’a pas de scénario.`, `Stage ${etage.rang} has no scenario.`);
     }
     /**
      * 🔴 UN SCÉNARIO QUI N'OUVRE PAS PAR UN MODÈLE NE PEUT PAS OUVRIR UNE CAMPAGNE WHATSAPP (2026-09-13).
@@ -307,10 +308,10 @@ export function problemeAvantLancement(
      * ⚠️ ET IL PASSE AVANT la garde du modèle, sinon c'est le message vague qui sortirait le premier.
      */
     if (etage.canal === 'whatsapp' && c?.formule === 'avec_scenario' && c?.canalOuvertureDuScenario === 'rcs') {
-      return `L’étage ${etage.rang} : ce scénario ouvre par un message RCS, il ne peut donc pas ouvrir un étage WhatsApp. Choisissez-en un qui démarre par un modèle approuvé.`;
+      return ici(`L’étage ${etage.rang} : ce scénario ouvre par un message RCS, il ne peut donc pas ouvrir un étage WhatsApp. Choisissez-en un qui démarre par un modèle approuvé.`, `Stage ${etage.rang}: this scenario opens with an RCS message, so it cannot open a WhatsApp stage. Choose one that starts with an approved template.`);
     }
     if (etage.canal === 'whatsapp' && c?.formule === 'avec_scenario' && c?.workflowId && !c?.modeleDuScenario) {
-      return `L’étage ${etage.rang} : ce scénario ne commence pas par un modèle WhatsApp, il ne peut donc pas ouvrir une campagne. Choisissez-en un qui démarre par un modèle approuvé.`;
+      return ici(`L’étage ${etage.rang} : ce scénario ne commence pas par un modèle WhatsApp, il ne peut donc pas ouvrir une campagne. Choisissez-en un qui démarre par un modèle approuvé.`, `Stage ${etage.rang}: this scenario does not start with a WhatsApp template, so it cannot open a campaign. Choose one that starts with an approved template.`);
     }
     /**
      * 🔴 UN ÉTAGE PORTEUR D'UN CARROUSEL N'A PAS DE TEXTE À VÉRIFIER : c'est le carrousel qui part, validé par
@@ -320,7 +321,7 @@ export function problemeAvantLancement(
      */
     const carrousel = etage.canal === 'rcs' ? c?.carrouselRcs : undefined;
     if (etage.canal === 'rcs' && !carrousel && !c?.texteRcs?.trim()) {
-      return `L’étage ${etage.rang} n’a pas de message RCS.`;
+      return ici(`L’étage ${etage.rang} n’a pas de message RCS.`, `Stage ${etage.rang} has no RCS message.`);
     }
     /**
      * 🔴 LE PLAFOND DE TEXTE CHANGE QUAND ON AJOUTE UN VISUEL : 3 072 caractères sur un message nu,
@@ -329,7 +330,7 @@ export function problemeAvantLancement(
      * échouer la création avec un « content invalide » que personne ne saurait relier à ce geste.
      */
     if (etage.canal === 'rcs' && !carrousel && (c?.texteRcs ?? '').length > maxTexteRcs(c?.imageRcs ?? '')) {
-      return `L’étage ${etage.rang} : le message RCS dépasse ${maxTexteRcs(c?.imageRcs ?? '')} caractères (la limite baisse quand il y a un visuel).`;
+      return ici(`L’étage ${etage.rang} : le message RCS dépasse ${maxTexteRcs(c?.imageRcs ?? '')} caractères (la limite baisse quand il y a un visuel).`, `Stage ${etage.rang}: the RCS message is over ${maxTexteRcs(c?.imageRcs ?? '')} characters (the limit is lower when there is an image).`);
     }
     /**
      * ⚠️ UN BOUTON INCOMPLET FAIT REFUSER TOUT LE MESSAGE, pas seulement le bouton : le schéma serveur
@@ -338,15 +339,15 @@ export function problemeAvantLancement(
      * refuser. C'est la même garde que l'écran en service (`contentReady`).
      */
     if (etage.canal === 'rcs' && !carrousel && (c?.suggestions ?? []).some((b) => !boutonPret(b))) {
-      return `L’étage ${etage.rang} : un bouton RCS est incomplet (libellé, lien, numéro ou dates).`;
+      return ici(`L’étage ${etage.rang} : un bouton RCS est incomplet (libellé, lien, numéro ou dates).`, `Stage ${etage.rang}: an RCS button is incomplete (label, link, number or dates).`);
     }
     if (etage.canal === 'email' && !c?.emailTemplateId) {
-      return `L’étage ${etage.rang} n’a pas de modèle d’e-mail.`;
+      return ici(`L’étage ${etage.rang} n’a pas de modèle d’e-mail.`, `Stage ${etage.rang} has no email template.`);
     }
     // 🔴 `contacts` N'A PAS DE COLONNE `email` : l'adresse vit dans le jsonb `fields`, sous un nom que
     // le client choisit. Sans ce nom, l'étage serait enregistré puis SAUTÉ à chaque bascule, en silence.
     if (etage.canal === 'email' && !ctx.champEmail) {
-      return `L’étage ${etage.rang} part en e-mail : choisissez le champ de la fiche qui porte l’adresse.`;
+      return ici(`L’étage ${etage.rang} part en e-mail : choisissez le champ de la fiche qui porte l’adresse.`, `Stage ${etage.rang} goes out by email: choose the contact field that holds the address.`);
     }
     const probleme = problemeDesVariables(etage, etat, ctx);
     if (probleme !== null) return probleme;
@@ -379,10 +380,10 @@ function problemeDesVariables(
   // Modèle inconnu : on ne sait pas combien il en porte, et inventer zéro serait le défaut qu'on ferme.
   if (attendues === undefined || attendues === 0) return null;
   if (etage.rang !== RANG_INITIAL) {
-    return `L’étage ${etage.rang} part sur un modèle à variables : ce n’est pas encore possible sur un repli. Choisissez un modèle sans variable.`;
+    return ici(`L’étage ${etage.rang} part sur un modèle à variables : ce n’est pas encore possible sur un repli. Choisissez un modèle sans variable.`, `Stage ${etage.rang} uses a template with variables: that is not possible yet on a fallback. Choose a template without variables.`);
   }
   const probleme = problemeDAssociation(etat.contenus[etage.rang]?.variables ?? [], attendues);
-  return probleme === null ? null : `L’étage ${etage.rang} : ${probleme}.`;
+  return probleme === null ? null : ici(`L’étage ${etage.rang} : ${probleme}.`, `Stage ${etage.rang}: ${probleme}.`);
 }
 
 /**

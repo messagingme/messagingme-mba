@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getContactHistory, getContactBilan, getContactSendsForExport, type ContactHistory, type BilanContact, type ContactSend, type ContactConversation } from '@/lib/api';
 import { useT, useLocale } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { formatDate, hourMin } from '@/lib/day';
 import { explainMetaError } from '@/lib/meta-errors';
 import { phraseResumeAbsent } from '@/lib/resume-conversation';
@@ -317,9 +318,10 @@ function Bilan({ bilan }: { bilan: BilanContact }) {
   const t = useT();
   const { locale } = useLocale();
   const { cout, entonnoir } = bilan;
+  // `en`, pas `en-GB` : un dollar s'écrit « $ », jamais « US$ » (comme `fmtMontant`).
   const montant = cout.cout === null
     ? <Nd />
-    : new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'fr-FR', cout.currency
+    : new Intl.NumberFormat(balise(locale).replace('en-GB', 'en'), cout.currency
       ? { style: 'currency', currency: cout.currency }
       : { maximumFractionDigits: 2 }).format(cout.cout);
   const max = entonnoir.length > 0 ? entonnoir[0]!.parcours : 0;

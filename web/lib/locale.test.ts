@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { adresseSansLangue, langueDeLAdresse, langueDuNavigateur, langueInitiale } from './locale';
+import {
+  LANGUES, adresseSansLangue, baseDe, langueDeLAdresse, langueDuNavigateur, langueDuPays, langueInitiale, sourcesDeLangue, type SourcesDeLangue,
+} from './locale';
 
 // Le paramètre `?lang=` a servi une fois appliqué et mémorisé : resté dans l'adresse, il contredirait une bascule
 // ultérieure (au rechargement, et dans les messages d'erreur, qui lisent l'adresse avant le stockage). Jaune A2 de la
@@ -18,52 +20,87 @@ describe('adresseSansLangue', () => {
   });
 });
 
-// La langue du navigateur (aide à la connexion, lot 2, décision de Julien du 2026-11-08) : en français si le navigateur
-// est en français, en anglais pour toute autre langue. Une personne qui autorise Claude depuis un poste anglais voyait
-// l'écran d'autorisation en français.
-describe('langueDuNavigateur', () => {
-  it('le français pour toute variante du français, quelle que soit la casse', () => {
-    for (const l of ['fr', 'fr-FR', 'fr-CA', 'fr-BE', 'FR-fr', ' fr-CH ']) expect(langueDuNavigateur(l), l).toBe('fr');
+describe('langueDuNavigateur : l’une des six, sinon rien', () => {
+  it('toute variante de chaque langue, quelle que soit la casse', () => {
+    for (const [l, attendu] of [['fr-CA', 'fr'], [' FR-fr ', 'fr'], ['en-US', 'en'], ['es-MX', 'es'], ['pt-PT', 'pt'], ['pt-BR', 'pt'], ['de-AT', 'de'], ['it', 'it']] as const) {
+      expect(langueDuNavigateur(l), l).toBe(attendu);
+    }
   });
 
-  it('l’anglais pour toute autre langue', () => {
-    for (const l of ['en', 'en-US', 'en-GB', 'de-DE', 'es', 'it-IT', 'nl', 'pt-BR', 'zh-CN']) expect(langueDuNavigateur(l), l).toBe('en');
-  });
-
-  it('le français quand le navigateur ne dit rien', () => {
-    for (const l of [undefined, null, '', '  ']) expect(langueDuNavigateur(l), String(l)).toBe('fr');
+  it('une autre langue, ou un navigateur muet, ne dit rien', () => {
+    for (const l of ['nl', 'zh-CN', 'ar', 'frr', undefined, null, '', '  ']) expect(langueDuNavigateur(l), String(l)).toBeNull();
   });
 });
 
-describe('langueInitiale : l’adresse, puis le choix mémorisé, puis le navigateur', () => {
+describe('langueDuPays', () => {
+  it('le pays donne sa langue', () => {
+    for (const [p, attendu] of [['FR', 'fr'], ['MA', 'fr'], ['MX', 'es'], ['br', 'pt'], ['AT', 'de'], ['IT', 'it']] as const) expect(langueDuPays(p), p).toBe(attendu);
+  });
+
+  it('un pays aux langues qui se discutent, sans l’une des six, ou inconnu ne dit rien', () => {
+    for (const p of ['CH', 'BE', 'CA', 'NL', 'XX', 'F', 'R G', '', null, undefined]) expect(langueDuPays(p), String(p)).toBeNull();
+  });
+});
+
+describe('langueInitiale : l’adresse, le choix mémorisé, le navigateur, le pays, puis l’anglais', () => {
+  const lue = (o: Partial<SourcesDeLangue>) => langueInitiale({ recherche: '', memorisee: null, navigateur: null, pays: null, ...o });
+
   it('l’adresse l’emporte, et devient le choix mémorisé', () => {
-    expect(langueInitiale({ recherche: '?lang=fr', memorisee: 'en', navigateur: 'en-US' })).toEqual({ locale: 'fr', memoriser: true });
-    expect(langueInitiale({ recherche: '?lang=en', memorisee: 'fr', navigateur: 'fr-FR' })).toEqual({ locale: 'en', memoriser: true });
+    expect(lue({ recherche: '?lang=fr', memorisee: 'en', navigateur: 'en-US' })).toEqual({ langue: 'fr', memoriser: true, demanderPays: false });
+    expect(lue({ recherche: '?lang=pt', memorisee: 'fr', navigateur: 'fr-FR' })).toEqual({ langue: 'pt', memoriser: true, demanderPays: false });
   });
 
-  it('sans adresse, le choix mémorisé l’emporte sur le navigateur', () => {
-    expect(langueInitiale({ recherche: '', memorisee: 'fr', navigateur: 'en-US' })).toEqual({ locale: 'fr', memoriser: false });
-    expect(langueInitiale({ recherche: '', memorisee: 'en', navigateur: 'fr-FR' })).toEqual({ locale: 'en', memoriser: false });
+  it('sans adresse, le choix mémorisé l’emporte sur le navigateur et sur le pays', () => {
+    expect(lue({ memorisee: 'de', navigateur: 'en-US', pays: 'FR' })).toEqual({ langue: 'de', memoriser: false, demanderPays: false });
   });
 
-  it('🔴 sans adresse ni choix, la langue du navigateur, JAMAIS mémorisée (changer le navigateur suffit)', () => {
-    expect(langueInitiale({ recherche: '', memorisee: null, navigateur: 'en-US' })).toEqual({ locale: 'en', memoriser: false });
-    expect(langueInitiale({ recherche: '', memorisee: null, navigateur: 'de-DE' })).toEqual({ locale: 'en', memoriser: false });
-    expect(langueInitiale({ recherche: '', memorisee: null, navigateur: 'fr-FR' })).toEqual({ locale: 'fr', memoriser: false });
+  it('🔴 sans adresse ni choix, la langue du navigateur, JAMAIS mémorisée, et sans demander le pays', () => {
+    expect(lue({ navigateur: 'de-DE' })).toEqual({ langue: 'de', memoriser: false, demanderPays: false });
+    expect(lue({ navigateur: 'en-US', pays: 'FR' })).toEqual({ langue: 'en', memoriser: false, demanderPays: false });
   });
 
-  it('un choix mémorisé inconnu ou un paramètre inconnu ne dit rien : on passe au suivant', () => {
-    expect(langueInitiale({ recherche: '?lang=de', memorisee: 'xx', navigateur: 'en-GB' })).toEqual({ locale: 'en', memoriser: false });
-    expect(langueInitiale({ recherche: '', memorisee: null, navigateur: undefined })).toEqual({ locale: 'fr', memoriser: false });
+  it('🔴 un navigateur dans une autre langue : le pays départage, demandé une seule fois', () => {
+    expect(lue({ navigateur: 'nl' })).toEqual({ langue: 'en', memoriser: false, demanderPays: true });
+    expect(lue({ navigateur: 'nl', pays: 'BR' })).toEqual({ langue: 'pt', memoriser: false, demanderPays: false });
+    expect(lue({ navigateur: 'nl', pays: '' })).toEqual({ langue: 'en', memoriser: false, demanderPays: false });
+  });
+
+  it('🔴 quand on ne sait pas, l’anglais : navigateur muet, choix ou paramètre inconnu', () => {
+    expect(lue({ pays: 'NL' }).langue).toBe('en');
+    expect(lue({ recherche: '?lang=nl', memorisee: 'xx' }).langue).toBe('en');
+  });
+
+  it('🔴 le lien de confirmation en anglais ne reprend pas sa langue à une personne inscrite en espagnol', () => {
+    const lien = { chemin: '/signup/confirm/jeton', recherche: '?lang=en' };
+    expect(lue({ ...lien, memorisee: 'es', navigateur: 'en-US' })).toEqual({ langue: 'es', memoriser: false, demanderPays: false });
+    expect(lue({ ...lien, navigateur: 'it-IT' }).langue).toBe('it');
+    // « Pas en français » : un navigateur français n'y reprend pas la main, et le lien français reste français.
+    expect(lue({ ...lien, navigateur: 'fr-FR' })).toEqual({ langue: 'en', memoriser: true, demanderPays: false });
+    expect(lue({ chemin: lien.chemin, recherche: '?lang=fr', memorisee: 'es' }).langue).toBe('fr');
+    // Ailleurs, un lien en anglais dit bien « anglais » : la vitrine anglaise vers l'inscription.
+    expect(lue({ chemin: '/signup', recherche: '?lang=en', memorisee: 'es' }).langue).toBe('en');
+  });
+});
+
+describe('sourcesDeLangue', () => {
+  it('un stockage refusé ne dit rien : le navigateur décide', () => {
+    const refus = { getItem: () => { throw new Error('bloqué'); } };
+    const w = { location: { pathname: '/login', search: '' }, localStorage: refus, sessionStorage: refus, navigator: { language: 'it-IT' } } as unknown as Window;
+    expect(langueInitiale(sourcesDeLangue(w)).langue).toBe('it');
+  });
+});
+
+describe('baseDe', () => {
+  it('🔴 toute langue autre que le français a l’anglais pour base, jamais le français', () => {
+    expect(LANGUES.map((l) => [l, baseDe(l)])).toEqual([['fr', 'fr'], ['en', 'en'], ['es', 'en'], ['pt', 'en'], ['de', 'en'], ['it', 'en']]);
   });
 });
 
 // La langue portée par l'adresse (lot 18) : la page anglaise de la vitrine envoie vers la console avec `?lang=en`,
 // et la console doit s'ouvrir en anglais au lieu du français par défaut.
 describe('langueDeLAdresse', () => {
-  it('lit les deux langues de la console', () => {
-    expect(langueDeLAdresse('?lang=en')).toBe('en');
-    expect(langueDeLAdresse('?lang=fr')).toBe('fr');
+  it('lit les six langues de la console', () => {
+    for (const l of LANGUES) expect(langueDeLAdresse(`?lang=${l}`)).toBe(l);
   });
 
   it('la trouve parmi d’autres paramètres, et sans tenir compte de la casse', () => {
@@ -74,7 +111,7 @@ describe('langueDeLAdresse', () => {
   it('ne dit rien quand l’adresse ne porte pas de langue connue', () => {
     expect(langueDeLAdresse('')).toBeNull();
     expect(langueDeLAdresse('?suite=demarrer')).toBeNull();
-    expect(langueDeLAdresse('?lang=de')).toBeNull();
+    expect(langueDeLAdresse('?lang=nl')).toBeNull();
     expect(langueDeLAdresse('?lang=')).toBeNull();
   });
 });

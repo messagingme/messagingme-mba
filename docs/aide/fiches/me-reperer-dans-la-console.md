@@ -1,7 +1,7 @@
 ---
 description: Console, Inbox et Performance Lab : les trois onglets de la console Messaging Me, ce que chacun range, et où trouver le compte et les paramètres.
 source_section: Navigation (trois onglets en haut, barre latérale par onglet)
-source_empreinte: 762e61
+source_empreinte: 153822
 publique: oui
 rubrique: demarrer-console
 rang: 6
@@ -32,16 +32,16 @@ la manière d'une boîte mail.
 **3. Performance Lab, pour lire les résultats.** Synthèse, Quantitatif (Messages & contacts, Coûts, Funnel),
 Analyse des conversations et Mes tableaux.
 
-**4. Le menu Compte, en haut à droite.** Il porte ce qui vous concerne vous plutôt que votre espace : la bascule
-de langue, Mon compte (pour changer votre mot de passe), Compte & équipe et la déconnexion.
+**4. Le menu Compte, en haut à droite.** Il porte ce qui vous concerne vous plutôt que votre espace : Mon
+compte (pour changer votre mot de passe), Compte & équipe et la déconnexion.
 
 Pour un administrateur, **Abonnement** montre l'offre de l'espace (Free, Pro ou Entreprise) et ouvre la page
 Offre, et **Billing** ouvre le portail de Stripe, où vous retrouvez vos factures.
 
-**La bascule FR/EN change toute l'interface**, y compris les dates, les nombres et les pourcentages. Elle est
-mémorisée par navigateur, elle vaut donc pour vous et pas pour vos collègues, et elle est aussi disponible avant
-de vous connecter. Sans choix, la console s'ouvre dans la langue de votre navigateur : en français s'il est en
-français, en anglais sinon.
+**La planète, en haut à gauche, change la langue de toute l'interface**, y compris les dates, les nombres et les
+pourcentages : français, anglais, espagnol, portugais, allemand ou italien. Votre choix est mémorisé par navigateur, il
+vaut donc pour vous et pas pour vos collègues, et il se fait aussi avant de vous connecter. Sans choix, la console s'ouvre dans la langue de votre
+navigateur si c'est l'une des six, sinon dans celle du pays d'où vous vous connectez, sinon en anglais.
 
 **5. Les Paramètres, en bas de la barre.** Paramètres > Général porte le fuseau horaire de votre espace et vos
 heures d'ouverture ; l'onglet Crédit IA de Paramètres > Offre montre le crédit prépayé de l'espace, permet à un

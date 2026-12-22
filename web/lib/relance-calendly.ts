@@ -1,4 +1,4 @@
-import type { Locale } from './locale';
+import { dire, type Locale } from './locale';
 import type { WorkflowGraph } from './api';
 import { blocsDuScenario } from './mesures-scenario';
 import { RELANCE_DELAI_MAX_MINUTES, RELANCE_DELAI_MIN_MINUTES } from './partage/relance-calendly';
@@ -167,29 +167,26 @@ const CAUSES: Readonly<Record<string, readonly [string, string]>> = {
 export function causeDeRelance(motif: string | null, locale: Locale): string | null {
   if (motif === null || motif === '') return null;
   const c = CAUSES[motif];
-  return c ? c[locale === 'en' ? 1 : 0] : motif;
+  return c ? dire(locale, c[0], c[1]) : motif;
 }
 
 /** Une ligne du résumé : « 2 relancées », « 1 suspendue (Calendly refuse le jeton) » ; `null` pour un état inconnu. */
 export function decisionLisible(l: { etat: string; motif: string | null; nombre: number }, locale: Locale): string | null {
   const e = ETATS[l.etat];
   if (!e) return null;
-  const [un, plusieurs] = locale === 'en' ? e.en : e.fr;
+  const i = l.nombre > 1 ? 1 : 0;
   const cause = causeDeRelance(l.motif, locale);
-  return `${l.nombre} ${l.nombre > 1 ? plusieurs : un}${cause ? ` (${cause})` : ''}`;
+  return `${l.nombre} ${dire(locale, e.fr[i], e.en[i])}${cause ? ` (${cause})` : ''}`;
 }
 
 /** Ce qui arrive à une relance à regarder, en clair : son état et sa cause, ou ce qui manque à une relance sans issue. */
 export function etatARegarder(etat: string, motif: string | null, locale: Locale): string {
   const cause = causeDeRelance(motif, locale);
-  const en = locale === 'en';
-  if (etat === 'suspendue') return en ? `suspended: ${cause ?? 'unknown cause'}` : `suspendue : ${cause ?? 'cause inconnue'}`;
-  if (etat === 'abandonnee') return en ? `abandoned: ${cause ?? 'unknown cause'}` : `abandonnée : ${cause ?? 'cause inconnue'}`;
+  if (etat === 'suspendue') return dire(locale, `suspendue : ${cause ?? 'cause inconnue'}`, `suspended: ${cause ?? dire(locale, 'cause inconnue', 'unknown cause')}`);
+  if (etat === 'abandonnee') return dire(locale, `abandonnée : ${cause ?? 'cause inconnue'}`, `abandoned: ${cause ?? dire(locale, 'cause inconnue', 'unknown cause')}`);
   if (etat === 'non_partie') {
-    return en
-      ? 'not started: the follow-up scenario did not start (for example: automation off or paused, condition not met, hourly cap reached, conversation held by the team or by Meta’s agent, follow-up scenario not published)'
-      : 'non partie : le scénario de relance n’a pas démarré (par exemple : automation éteinte ou en pause, condition non remplie, plafond par heure atteint, conversation tenue par l’équipe ou par l’agent de Meta, scénario de relance non publié)';
+    return dire(locale, 'non partie : le scénario de relance n’a pas démarré (par exemple : automation éteinte ou en pause, condition non remplie, plafond par heure atteint, conversation tenue par l’équipe ou par l’agent de Meta, scénario de relance non publié)', 'not started: the follow-up scenario did not start (for example: automation off or paused, condition not met, hourly cap reached, conversation held by the team or by Meta’s agent, follow-up scenario not published)');
   }
-  if (etat === 'publiee') return en ? 'sent to the queue over fifteen minutes ago, still without an outcome' : 'confiée à la file depuis plus d’un quart d’heure, toujours sans issue';
-  return ETATS[etat] ? (en ? ETATS[etat]!.en[0] : ETATS[etat]!.fr[0]) : etat;
+  if (etat === 'publiee') return dire(locale, 'confiée à la file depuis plus d’un quart d’heure, toujours sans issue', 'sent to the queue over fifteen minutes ago, still without an outcome');
+  return ETATS[etat] ? dire(locale, ETATS[etat]!.fr[0], ETATS[etat]!.en[0]) : etat;
 }

@@ -64,7 +64,7 @@ function delaiParDefaut(kind: AutomationTriggerKind): [string, string] {
 
 function AutomationsInner({ session }: { session: Session }) {
   const t = useT();
-  const { locale } = useLocale();
+  const { locale, langue } = useLocale();
   const [items, setItems] = useState<Automation[]>([]);
   const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -157,7 +157,7 @@ function AutomationsInner({ session }: { session: Session }) {
       })
       .catch(() => { if (vivant) setBlocsInvitation({ etat: 'erreur', blocs: [], ids: [] }); });
     return () => { vivant = false; };
-  }, [triggerKind, relance.invitationWorkflowId, session.tenantId, locale]);
+  }, [triggerKind, relance.invitationWorkflowId, session.tenantId, locale, langue]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -437,10 +437,10 @@ function AutomationsInner({ session }: { session: Session }) {
     if (a.triggerKind === 'calendly_sans_rdv') {
       const c = a.triggerConfig as { invitationWorkflowId?: string; delai?: number; unite?: string };
       const invitation = workflows.find((w) => w.id === c.invitationWorkflowId)?.name;
-      const unite = c.unite === 'minutes' ? ['minutes', 'minutes'] : c.unite === 'jours' ? ['jours', 'days'] : ['heures', 'hours'];
+      const unite = c.unite === 'minutes' ? t('minutes', 'minutes') : c.unite === 'jours' ? t('jours', 'days') : t('heures', 'hours');
       return t(
-        `aucun rendez-vous Calendly ${String(c.delai ?? '')} ${unite[0]} après l’invitation du scénario « ${invitation ?? 'supprimé'} »`,
-        `no Calendly meeting ${String(c.delai ?? '')} ${unite[1]} after the invitation of scenario "${invitation ?? 'deleted'}"`,
+        `aucun rendez-vous Calendly ${String(c.delai ?? '')} ${unite} après l’invitation du scénario « ${invitation ?? t('supprimé', 'deleted')} »`,
+        `no Calendly meeting ${String(c.delai ?? '')} ${unite} after the invitation of scenario "${invitation ?? t('supprimé', 'deleted')}"`,
       );
     }
     if (a.triggerKind === 'agent_action') {
@@ -455,7 +455,7 @@ function AutomationsInner({ session }: { session: Session }) {
       // le dit plutôt que d'afficher un identifiant opaque qui ne parlerait à personne.
       const etape = String(a.triggerConfig.stageLabel ?? '').trim();
       return etape !== ''
-        ? `${t('un deal HubSpot atteint « ', 'a HubSpot deal reaches "')}${etape}${t(' »', '"')}`
+        ? t(`un deal HubSpot atteint « ${etape} »`, `a HubSpot deal reaches "${etape}"`)
         : t('un deal HubSpot atteint l’étape configurée', 'a HubSpot deal reaches the configured stage');
     }
     return a.triggerKind;

@@ -56,6 +56,8 @@ describe('Les icônes de la console', () => {
     const PERMIS = new Set([
       // Logos de marque.
       'components/Logo.tsx', 'components/LogosCanaux.tsx', 'lib/logos-llm.ts',
+      // Les drapeaux des six langues (2026-12-22) : Windows n'affiche pas les emojis drapeaux.
+      'components/Drapeau.tsx',
       // La mascotte : le logo animé (variante A, 2026-12-21).
       'components/Mascotte.tsx',
       // Graphiques de données.

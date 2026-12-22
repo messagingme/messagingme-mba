@@ -55,7 +55,7 @@ export default function MesTableauxPage() {
 
 function TableauxInner({ session }: { session: Session }) {
   const t = useT();
-  const { locale } = useLocale();
+  const { locale, langue } = useLocale();
   const [range, setRange] = useState<StatsRange>(() => presetRange(30));
   const [scenarios, setScenarios] = useState<WorkflowSummary[]>([]);
   const [choisi, setChoisi] = useState('');
@@ -99,7 +99,9 @@ function TableauxInner({ session }: { session: Session }) {
 
   const blocs = useMemo<BlocMesurable[]>(
     () => (graph ? blocsDuScenario(graph as never, locale, handlesMesuresParBloc(counts), handlesClicsLienParBloc(counts)) : []),
-    [graph, counts, locale],
+    // `langue` : l'espagnol et l'allemand ont la même `locale`, et les libellés des blocs changent avec elle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [graph, counts, locale, langue],
   );
   // Le PREMIER bloc de message du parcours : lui seul propose « Échecs » et « Délivrés » (cf. mesuresDisponibles).
   const premierMessage = useMemo(() => blocs.find((b) => b.mesurable)?.id ?? '', [blocs]);
@@ -115,7 +117,8 @@ function TableauxInner({ session }: { session: Session }) {
   }, [retenues]);
 
   /** Les groupes de barres, dans l'ordre du parcours. Recalcules a chaque changement de selection ou de periode. */
-  const groupes = useMemo(() => groupesDuTableau(retenues, counts, blocs, locale), [retenues, counts, blocs, locale]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const groupes = useMemo(() => groupesDuTableau(retenues, counts, blocs, locale), [retenues, counts, blocs, locale, langue]);
 
   const basculer = (m: MesureDispo): void => {
     setEtat(null);

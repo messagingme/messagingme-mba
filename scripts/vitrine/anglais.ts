@@ -131,8 +131,8 @@ export type Entree = EntreeDe<'en'>;
 
 /**
  * Une langue que l'outil produit depuis le français : l'anglais (2026-10-16) et le portugais du Brésil (2026-12-16,
- * `portugais.ts`). Le portugais garde les images, les films et la bulle de l'anglais (la console qu'il montre est en
- * anglais), et un lien vers une page française sans jumelle portugaise mène à sa jumelle anglaise (`repli`).
+ * `portugais.ts`). Le portugais garde les images, les films et la bulle de l'anglais, ouvre la console en portugais
+ * (2026-12-22), et un lien vers une page française sans jumelle portugaise mène à sa jumelle anglaise (`repli`).
  */
 export interface Cible<K extends string> {
   cle: K;
@@ -246,7 +246,7 @@ export function pageTraduite<K extends string>(html: string, fr: string, entrees
   h = h.replace(/href="(\/[^"]*)"/g, (tout, c: string) => { const v = versEn(c); return v ? `href="${v}"` : tout; });
   h = h.replace(new RegExp(`${echapper(ORIGINE)}(\\/[^"\\s<]*)`, 'g'), (tout, c: string) => { const v = versEn(c); return v ? ORIGINE + v : tout; });
   h = h.replace(/https:\/\/console\.messagingme\.app\/[^"\s<]*/g, (u) => (/[?&]lang=/.test(u) ? u
-    : u.replace(/^([^#]*)(#.*)?$/, (_, a: string, b?: string) => `${a}${a.includes('?') ? '&' : '?'}lang=en${b ?? ''}`)));
+    : u.replace(/^([^#]*)(#.*)?$/, (_, a: string, b?: string) => `${a}${a.includes('?') ? '&' : '?'}lang=${cible.cle}${b ?? ''}`)));
   // Un chemin relatif se lit depuis la page : sous /en/, il viserait un fichier qui n'existe pas. On le rend absolu.
   const absolu = (c: string): string => {
     if (!c || /^([a-z][a-z0-9+.-]*:|\/|#|\{)/i.test(c)) return c;

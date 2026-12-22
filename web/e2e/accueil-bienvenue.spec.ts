@@ -27,12 +27,14 @@ async function monter(page: Page, o: {
   role?: 'admin' | 'agent'; aFaire?: boolean; offre?: string; aNumero?: boolean; demarrage?: Record<string, boolean> | 'absente'; fonctions?: string[];
 } = {}) {
   const marques: string[] = [];
+  const emails: unknown[] = [];
   await page.addInitScript((r) => window.localStorage.setItem('mba.session', JSON.stringify({ token: 't', email: 'lea@e2e.test', role: r, tenantId: 't-e2e' })), o.role ?? 'admin');
   await page.route('**/api/backend/**', async (route) => {
     const req = route.request();
     const url = req.url();
     const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
     if (url.endsWith('/moi/accueil') && req.method() === 'POST') { marques.push(url); return route.fulfill({ status: 204, body: '' }); }
+    if (url.endsWith('/moi/emails') && req.method() === 'PUT') { emails.push(req.postDataJSON()); return json({}); }
     if (url.endsWith('/me')) return json({ email: 'lea@e2e.test', name: 'Léa', role: o.role ?? 'admin', ...(o.aFaire === false ? {} : { accueilAFaire: true }) });
     if (url.endsWith('/offre')) return json({ ...OFFRE(o.offre ?? 'pro'), ...(o.fonctions ? { fonctions: o.fonctions } : {}) });
     if (url.endsWith('/demarrage')) return o.demarrage === 'absente' ? json({ error: 'Not Found' }, 404) : json(o.demarrage ?? RIEN);
@@ -40,7 +42,7 @@ async function monter(page: Page, o: {
     if (url.endsWith('/conversations/unread-count')) return json({ count: 0 });
     return json({});
   });
-  return { marques };
+  return { marques, emails };
 }
 
 test.describe(`L’accueil d’un nouveau membre (${AG})`, () => {
@@ -56,6 +58,51 @@ test.describe(`L’accueil d’un nouveau membre (${AG})`, () => {
     await page.getByTestId('accueil-geste-campagne').click();
     await expect(page).toHaveURL(/\/contacts/);
     expect(marques).toHaveLength(1);
+  });
+
+  test('🔴 la première question est la langue : la sienne est déjà choisie, un clic change toute la console et la mémorise', async ({ page }) => {
+    const { marques, emails } = await monter(page);
+    await page.goto('/accueil');
+    const choix = page.getByTestId('choix-langue');
+    await expect(choix).toContainText('Choisissez votre langue');
+    await expect(choix.getByRole('button')).toHaveText(['Français', 'English', 'Español', 'Português', 'Deutsch', 'Italiano']);
+    await expect(page.getByTestId('choix-langue-fr')).toHaveAttribute('aria-pressed', 'true');
+    // Elle passe avant le bandeau et la checklist.
+    const haut = (await choix.boundingBox())!.y;
+    expect(haut).toBeLessThan((await page.getByTestId('accueil-film-lire').boundingBox())!.y);
+
+    await page.getByTestId('choix-langue-de').click();
+    await expect(page.getByTestId('choix-langue-de')).toHaveAttribute('aria-pressed', 'true');
+    await expect(choix).not.toContainText(/Choisissez votre langue|Choose your language/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    // Les e-mails du produit suivent : en anglais, faute de version allemande. La fenêtre reste ouverte, rien n'est marqué.
+    await expect.poll(() => emails).toEqual([{ langue: 'en' }]);
+    await expect(page.getByTestId('accueil-checklist')).toBeVisible();
+    expect(marques).toEqual([]);
+
+    await page.reload();
+    await expect(page.getByTestId('choix-langue-de')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('la planète, à gauche du logo, ouvre les six drapeaux ; le menu du compte ne porte plus la langue', async ({ page }) => {
+    await monter(page, { aFaire: false });
+    await page.goto('/accueil');
+    const planete = page.getByTestId('langue-console');
+    const logo = page.getByRole('img', { name: 'Messaging Me' }).first();
+    expect((await planete.boundingBox())!.x).toBeLessThan((await logo.boundingBox())!.x);
+    await page.getByTestId('menu-compte').click();
+    await expect(page.getByRole('menu')).not.toContainText('Langue');
+    await page.keyboard.press('Escape');
+    await planete.click();
+    await expect(page.getByRole('menuitemradio')).toHaveText(['Français', 'English', 'Español', 'Português', 'Deutsch', 'Italiano']);
+    await expect(page.getByTestId('langue-console-fr')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await planete.click();
+    await page.getByTestId('langue-console-it').click();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+    expect(await page.evaluate(() => window.localStorage.getItem('mba_locale'))).toBe('it');
   });
 
   test('le film de bienvenue se lit dans la fenêtre, à la place du bandeau, servi par la console', async ({ page }) => {

@@ -1,3 +1,4 @@
+import { ici } from './locale';
 import type { CanalEtage } from './campagne-chaine';
 
 /**
@@ -57,10 +58,10 @@ export type OrigineAutomation = 'shopify' | 'hubspot' | 'woocommerce';
 
 /** Le groupe d'un scénario dans la liste d'un étage. */
 export function groupeDuScenario(rayon: string | undefined): string {
-  if (rayon === 'shopify') return 'Automations Shopify';
-  if (rayon === 'hubspot') return 'Automations HubSpot';
-  if (rayon === 'woocommerce') return 'Automations WooCommerce';
-  return 'Scénarios';
+  if (rayon === 'shopify') return ici('Automations Shopify', 'Shopify automations');
+  if (rayon === 'hubspot') return ici('Automations HubSpot', 'HubSpot automations');
+  if (rayon === 'woocommerce') return ici('Automations WooCommerce', 'WooCommerce automations');
+  return ici('Scénarios', 'Scenarios');
 }
 
 /**
@@ -84,5 +85,5 @@ export function origineDesModeles(
 /** Le groupe d'un modèle dans la liste d'un étage. */
 export function groupeDuModele(nom: string, origines: Readonly<Record<string, OrigineAutomation>>): string {
   const o = Object.hasOwn(origines, nom) ? origines[nom] : undefined;
-  return o === 'shopify' ? 'Automations Shopify' : o === 'hubspot' ? 'Automations HubSpot' : o === 'woocommerce' ? 'Automations WooCommerce' : 'Autres modèles';
+  return o === 'shopify' ? ici('Automations Shopify', 'Shopify automations') : o === 'hubspot' ? ici('Automations HubSpot', 'HubSpot automations') : o === 'woocommerce' ? ici('Automations WooCommerce', 'WooCommerce automations') : ici('Autres modèles', 'Other templates');
 }

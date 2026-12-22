@@ -299,7 +299,7 @@ les cas d'usage, « Com a sua IA » et la doc développeurs, Começar, la Centra
 guides, le contact et le livre blanc), générées depuis le français (`npm run vitrine:portugais`). Le même menu et le même
 pied que l'anglais, la planète des langues (Français, English, Português) sur chaque page et ses jumelles, la bannière des
 cookies, la page 404 et les messages du formulaire en portugais. Elles montrent les films et les captures de la vitrine
-anglaise, ouvrent la console en anglais (la console ne parle que français et anglais), gardent les prix en euros, et le
+anglaise, ouvrent la console en portugais (depuis le 2026-12-22), gardent les prix en euros, et le
 simulateur de coûts s'ouvre sur le Brésil. Le formulaire de contact et celui du livre blanc reviennent sur leurs pages
 portugaises, et le courriel reçu dit « portugais du Brésil ». Le centre d'aide aussi, sous `/pt/ajuda/` (lot B, le
 même jour) : les 60 pages, leur recherche en portugais, les captures et les films anglais ; elles citent les libellés
@@ -384,15 +384,22 @@ propre menu de dossiers, façon boîte mail.
   Automation > Shopify). « AI Agent » en a eu un
   troisième (MBA > guide / paramètres) du 2026-09-01 au 2026-09-29 ; il est redevenu plat avec le retrait du guide.
 Les groupes **Scénario**, **AI Agent**, **Contenu**, **Tools**, **Paramètres**, **Sécurité**, **Analytics** et **Developers** sont **repliables** (clic sur l'en-tête, chevron) : ouverts d'office quand on est sur une de leurs pages, sinon repliés.
-Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/EN**, Compte & équipe, **Abonnement** avec l'offre de l'espace
+Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **Abonnement** avec l'offre de l'espace
 (Free, Pro ou Entreprise), qui mène à la page Offre, **Billing**, qui ouvre le portail de Stripe pour les factures
 (un espace qui n'a rien payé par carte le dit), Déconnexion ; depuis le 2026-10-13). RBAC = barrière serveur (preHandler), l'UI ne fait que masquer.
-- ✅ **Interface bilingue FR/EN COMPLÈTE** : un toggle dans le menu Compte bascule TOUTE l'interface en anglais
-  (mémorisé par navigateur ; sans choix, la langue du navigateur depuis le 2026-11-09 : français s'il est en
-  français, anglais pour toute autre langue, jamais mémorisée), **y compris les dates (« Today/Yesterday/12 July 2026 »), les
-  nombres (« 1,000 »), les paliers d'envoi (« 1,000 customers / 24 h », « Unlimited ») et les pourcentages**. Le
-  toggle est aussi disponible **avant connexion** (login, inscription, mot de passe oublié, invitation). Pour
-  les clients internationaux (Dubaï) et le screencast d'App Review Meta.
+- ✅ **La console en SIX LANGUES** (2026-12-22, plan `2026-12-22-console-six-langues` ; français et anglais avant) :
+  français, anglais, espagnol, portugais du Brésil, allemand, italien. Un petit drapeau par langue, un clic, et TOUTE
+  l'interface change, l'assistant de campagne compris (il n'existait qu'en français). Le choix se fait **à la première
+  question de la fenêtre de bienvenue** (« Choisissez votre langue »), puis par **la petite planète à gauche du logo**,
+  qui ouvre les six drapeaux (la même que sur la vitrine), aussi **avant connexion**
+  (connexion, inscription, mot de passe oublié, invitation) ; il est mémorisé par navigateur. **Sans choix, la console
+  s'ouvre dans la bonne langue** : celle du navigateur si c'est l'une des six, sinon celle du pays d'où l'on se connecte
+  (le Brésil et le Portugal en portugais, l'Autriche en allemand…), sinon l'anglais. La documentation des développeurs
+  reste en français et en anglais. Les e-mails suivent en français ou en anglais ; les quatre autres langues les
+  reçoivent en anglais, comme le film de bienvenue et la traduction des messages reçus dans l'Inbox. Un texte pas encore traduit s'affiche en anglais.
+- ✅ **Tout suit la langue**, **y compris les dates (« Today/Yesterday/12 July 2026 »), les
+  nombres (« 1,000 »), les paliers d'envoi (« 1,000 customers / 24 h », « Unlimited ») et les pourcentages**.
+  Né en anglais pour les clients internationaux (Dubaï) et le screencast d'App Review Meta.
 - ✅ **Après connexion, un admin arrive sur l'Accueil (Home)** (numéro + statut du compte), plus sur Analytics.
 - ✅ **HubSpot a son propre bloc sur l'Accueil** (2026-08-23), sous celui du Meta Business Agent. Il était
   imbriqué dans la carte du numéro WhatsApp, où il passait inaperçu alors qu'il gouverne une intégration
@@ -417,7 +424,8 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   Le **journal des actions** n'est plus sur cette page : il est dans **Sécurité** (« Journaux et traces »).
 - ✅ **La fenêtre de bienvenue d'un nouveau membre** (2026-11-19, plan `2026-11-19-accueil-pro` ; refaite le 2026-11-24,
   plan `2026-11-24-guide-demarrage`) : à sa première connexion à la console (Pro, essai compris, et au-delà ; jamais en
-  Free), chaque nouveau membre d'un espace voit « Bienvenue dans votre console », avec **le film de bienvenue**
+  Free), chaque nouveau membre d'un espace voit « Bienvenue dans votre console ». **En haut, la première question :
+  « Choisissez votre langue »**, six drapeaux, celle de l'écran déjà choisie (2026-12-22) ; puis **le film de bienvenue**
   (« Le film, 1 min » : la vraie console en six étapes, sous-titré et muet, en français ou en anglais selon la langue de
   la console, joué dans la fenêtre). Un administrateur y trouve **« Bien
   démarrer »**, cinq étapes cochées d'elles-mêmes d'après ce que l'espace a vraiment fait : relier le numéro WhatsApp,
@@ -2219,7 +2227,7 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 
 - ✅ **LIRE LES MESSAGES REÇUS DANS SA LANGUE** (2026-09-13) : un interrupteur « Traduire les messages
   reçus », dans l'en-tête de la conversation. Allumé, les messages entrants du fil s'affichent dans la
-  langue de votre console (celle du menu compte, français ou anglais), quelle que soit celle du client.
+  langue de votre console (français ou anglais), quelle que soit celle du client.
   - le réglage vit **dans votre navigateur** : deux collègues peuvent lire le même fil, l'un en
     français, l'autre en anglais, sans se marcher dessus ;
   - **l'original n'est jamais remplacé, il est gardé à côté.** C'est ce qui permet de revenir dessus,

@@ -14,6 +14,7 @@ import { fmtCost } from '@/lib/format';
 import type { Locale } from '@/lib/locale';
 import type { Session } from '@/lib/session';
 import { useT, useLocale } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { IntroPage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
 import { Bouton } from '@/components/Bouton';
@@ -360,7 +361,7 @@ function jourCourt(jour: string): string {
 }
 
 function dateCourte(iso: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
+  return new Intl.DateTimeFormat(balise(locale), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { langueSortanteParDefaut, nomDeLangue } from './langue-nom';
+import { poserLangueAffichee } from './locale';
 
 /**
  * LE LIBELLE DU BOUTON DE TRADUCTION, et pourquoi il se teste.
@@ -37,5 +38,11 @@ describe('langueSortanteParDefaut', () => {
     // NOMME, donc il ne ment pas.
     expect(langueSortanteParDefaut('fr')).toBe('en');
     expect(langueSortanteParDefaut('en')).toBe('fr');
+  });
+
+  it('une console espagnole (base anglaise) propose l’anglais, pas le français', () => {
+    poserLangueAffichee('es', null);
+    expect(langueSortanteParDefaut('en')).toBe('en');
+    poserLangueAffichee('fr', null);
   });
 });

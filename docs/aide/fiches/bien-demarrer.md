@@ -2,7 +2,7 @@
 description: Bien démarrer sur Messaging Me : les cinq étapes que la console coche d'elle-même, et la carte qui vous guide écran par écran.
 ecran: accueil
 source_section: Navigation (trois onglets en haut, barre latérale par onglet)
-source_empreinte: 762e61
+source_empreinte: 153822
 publique: oui
 rubrique: demarrer-console
 rang: 2
@@ -13,9 +13,9 @@ video: oui
 À votre première connexion, la console vous montre les cinq étapes qui font travailler WhatsApp pour vous, et vous
 accompagne dans chacune. Vous n'avez rien à cocher : elle voit d'elle-même ce que votre espace a déjà fait.
 
-**1. Cinq étapes pour bien démarrer.** La fenêtre de bienvenue liste les étapes : relier votre numéro WhatsApp,
-brancher votre boutique ou votre CRM, un premier scénario ou une première campagne, un agent IA qui répond, la bulle
-WhatsApp sur votre site. Chaque étape restante a son bouton, et la prochaine est en bleu. Le film de la fenêtre (« Le
+**1. Cinq étapes pour bien démarrer.** La fenêtre de bienvenue vous demande d'abord votre langue : six drapeaux, et un
+clic change toute la console. Puis elle liste les étapes : relier votre numéro WhatsApp, brancher votre boutique ou
+votre CRM, un premier scénario ou une première campagne, un agent IA qui répond, la bulle WhatsApp sur votre site. Chaque étape restante a son bouton, et la prochaine est en bleu. Le film de la fenêtre (« Le
 film, 1 min ») montre tout le chemin.
 
 **2. Brancher votre boutique ou votre CRM.** « Shopify » ouvre les Intégrations, et une carte, en haut à droite, vous

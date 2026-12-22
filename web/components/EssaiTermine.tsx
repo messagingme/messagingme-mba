@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Icone } from './Icone';
 import { Bouton, classesBouton } from './Bouton';
 import { useLocale, useT } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { payerPro } from '@/lib/api/offre';
 import { erreurDeChargement } from '@/lib/http';
 import { essaiTermine, jourDeFin, nomDeLOffre, type VueOffre } from '@/lib/offre';
@@ -57,7 +58,7 @@ export function EssaiTermine({ tenantId, vue, admin }: { tenantId: string; vue: 
       <p className="mt-1 text-sm text-ink-700">
         {contacts > 0
           ? t(`Rien n’est effacé : vos ${contacts.toLocaleString('fr-FR')} contacts, vos scénarios et vos modèles vous attendent.`,
-            `Nothing is deleted: your ${contacts.toLocaleString('en-GB')} contacts, your scenarios and your templates are waiting for you.`)
+            `Nothing is deleted: your ${contacts.toLocaleString(balise('en'))} contacts, your scenarios and your templates are waiting for you.`)
           : t('Rien n’est effacé : vos scénarios et vos modèles vous attendent.', 'Nothing is deleted: your scenarios and your templates are waiting for you.')}
       </p>
       {admin ? (

@@ -9,6 +9,7 @@ import { CarouselPreview } from '@/components/CarouselPreview';
 import { useTemplateBody, TemplateBodyField, TemplateVariableExamples, unmappedVariablesMessage } from '@/components/TemplateBodyField';
 import { isSendableButtonUrl } from '@/lib/partage/button-url';
 import { useT } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { inputClsAuto } from '@/lib/ui';
 import { ListeManques } from '@/components/ListeManques';
 import { Bouton } from '@/components/Bouton';
@@ -127,7 +128,7 @@ export function CarouselForm({ tenantId, onCreated }: { tenantId: string; onCrea
     ...(body.trim() === '' ? [t('le corps du message', 'the message body')] : []),
     // Meta refuse un corps plus long, mais seulement après l'aller-retour de sa revue : on le dit avant l'envoi.
     ...(caracteresRestants(body, LIMITES_TEMPLATE.corps) < 0
-      ? [t(`un corps de ${enClair(LIMITES_TEMPLATE.corps)} caractères au plus (il en fait ${body.length})`, `a body of ${LIMITES_TEMPLATE.corps.toLocaleString('en-US')} characters at most (it has ${body.length})`)]
+      ? [t(`un corps de ${enClair(LIMITES_TEMPLATE.corps)} caractères au plus (il en fait ${body.length})`, `a body of ${LIMITES_TEMPLATE.corps.toLocaleString(balise('en'))} characters at most (it has ${body.length})`)]
       : []),
     ...(cards.length < 2 ? [t('au moins deux cartes', 'at least two cards')] : []),
     ...cards.flatMap((c, i) => {

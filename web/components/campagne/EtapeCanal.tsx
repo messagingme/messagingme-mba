@@ -10,7 +10,9 @@ import {
   type TroisiemeNiveau,
 } from '@/lib/campagne-chaine';
 import { heuresDOuvertureReglees } from '@/lib/campagne-chaine';
+import { LIBELLE_CANAL } from '@/lib/campagne-repartition';
 import type { CapacitesEspace, EtatCampagne } from '@/components/campagne/AssistantCampagne';
+import { useT } from '@/lib/i18n';
 import { TitrePage } from '@/components/TitrePage';
 
 /**
@@ -51,6 +53,7 @@ export function EtapeCanal({
   capacites: CapacitesEspace;
   onChange: (patch: Partial<EtatCampagne>) => void;
 }) {
+  const t = useT();
   const rcsIndisponible = !capacites.rcsEnabled;
   const second: CanalPremier = etat.premier === 'whatsapp' ? 'rcs' : 'whatsapp';
   const canalChoisi = etat.formule !== null;
@@ -65,15 +68,15 @@ export function EtapeCanal({
 
   return (
     <section data-testid="etape-canal" className="w-full">
-      <TitrePage>Par quel canal partent les messages ?</TitrePage>
+      <TitrePage>{t('Par quel canal partent les messages ?', 'Which channel do the messages go through?')}</TitrePage>
 
       <fieldset data-testid="choix-canal" className="mt-4 w-full rounded-carte border border-ink-200 p-4">
-        <legend className="px-1 text-sm font-medium text-ink-900">Canal</legend>
+        <legend className="px-1 text-sm font-medium text-ink-900">{t('Canal', 'Channel')}</legend>
         <div className="space-y-2">
           <Entree
             groupe="formule"
             libelle="WhatsApp"
-            description="Un template approuvé par Meta, envoyé depuis votre numéro."
+            description={t('Un template approuvé par Meta, envoyé depuis votre numéro.', 'A template approved by Meta, sent from your number.')}
             coche={etat.formule === 'whatsapp'}
             onCheck={() => onChange({ formule: 'whatsapp' })}
           />
@@ -84,15 +87,15 @@ export function EtapeCanal({
           <Entree
             groupe="formule"
             libelle="RCS"
-            description="Un message riche, avec ses boutons, depuis votre agent RCS."
+            description={t('Un message riche, avec ses boutons, depuis votre agent RCS.', 'A rich message, with its buttons, from your RCS agent.')}
             coche={etat.formule === 'rcs'}
             desactive={rcsIndisponible}
             onCheck={() => onChange({ formule: 'rcs' })}
           />
           <Entree
             groupe="formule"
-            libelle="WhatsApp et RCS, avec repli"
-            description="Un envoi qui échoue repart aussitôt sur l’autre canal, sans double envoi."
+            libelle={t('WhatsApp et RCS, avec repli', 'WhatsApp and RCS, with fallback')}
+            description={t('Un envoi qui échoue repart aussitôt sur l’autre canal, sans double envoi.', 'A send that fails goes out right away on the other channel, never twice.')}
             coche={etat.formule === 'repli'}
             desactive={rcsIndisponible}
             onCheck={() => onChange({ formule: 'repli' })}
@@ -103,8 +106,7 @@ export function EtapeCanal({
             et où aller la régler. */}
         {rcsIndisponible && (
           <p className="mt-3 rounded-controle bg-ink-50 px-3 py-2 text-xs text-ink-500">
-            Aucun agent RCS n’est relié à cet espace. Reliez-en un dans Paramètres pour ouvrir ce
-            canal et le repli.
+            {t('Aucun agent RCS n’est relié à cet espace. Reliez-en un dans Paramètres pour ouvrir ce canal et le repli.', 'No RCS agent is connected to this workspace. Connect one in Settings to open this channel and the fallback.')}
           </p>
         )}
       </fieldset>
@@ -115,23 +117,23 @@ export function EtapeCanal({
           page à moitié chargée. */}
       {!canalChoisi && (
         <p className="mt-3 text-sm text-ink-500" data-testid="canal-a-choisir">
-          Choisissez un canal : la suite des questions en dépend.
+          {t('Choisissez un canal : la suite des questions en dépend.', 'Choose a channel: the next questions depend on it.')}
         </p>
       )}
 
       {etat.formule === 'repli' && (
         <fieldset data-testid="choix-ordre" className="mt-4 w-full rounded-carte border border-ink-200 p-4">
-          <legend className="px-1 text-sm font-medium text-ink-900">Lequel part en premier ?</legend>
+          <legend className="px-1 text-sm font-medium text-ink-900">{t('Lequel part en premier ?', 'Which one goes first?')}</legend>
           <div className="space-y-2">
             <Entree
               groupe="premier"
-              libelle="WhatsApp en premier"
+              libelle={t('WhatsApp en premier', 'WhatsApp first')}
               coche={etat.premier === 'whatsapp'}
               onCheck={() => onChange({ premier: 'whatsapp' })}
             />
             <Entree
               groupe="premier"
-              libelle="RCS en premier"
+              libelle={t('RCS en premier', 'RCS first')}
               coche={etat.premier === 'rcs'}
               onCheck={() => onChange({ premier: 'rcs' })}
             />
@@ -139,18 +141,18 @@ export function EtapeCanal({
           {/* ⚠️ LE SECOND S'AFFICHE, IL NE SE CHOISIT PAS : le proposer ouvrirait « WhatsApp puis
               WhatsApp », qui n'est pas un repli mais un réessai déguisé. */}
           <p className="mt-3 text-xs text-ink-500">
-            En cas d’échec, le repli part en {second === 'rcs' ? 'RCS' : 'WhatsApp'}.
+            {t(`En cas d’échec, le repli part en ${LIBELLE_CANAL[second]}.`, `If it fails, the fallback goes out over ${LIBELLE_CANAL[second]}.`)}
           </p>
         </fieldset>
       )}
 
       {etat.formule === 'repli' && (
         <fieldset data-testid="choix-troisieme" className="mt-4 w-full rounded-carte border border-ink-200 p-4">
-          <legend className="px-1 text-sm font-medium text-ink-900">Un troisième niveau ?</legend>
+          <legend className="px-1 text-sm font-medium text-ink-900">{t('Un troisième niveau ?', 'A third level?')}</legend>
           <div className="space-y-2">
             <Entree
               groupe="troisieme"
-              libelle="Non"
+              libelle={t('Non', 'No')}
               coche={etat.troisieme === 'aucun'}
               onCheck={() => onChange({ troisieme: 'aucun' })}
             />
@@ -162,8 +164,8 @@ export function EtapeCanal({
                 l'avoir. C'est le même arbitrage que le SMS juste en dessous, et il se règle pareil. */}
             <Entree
               groupe="troisieme"
-              libelle="E-mail"
-              badge="bientôt"
+              libelle={t('E-mail', 'Email')}
+              badge={t('bientôt', 'coming soon')}
               coche={false}
               desactive
               onCheck={() => {}}
@@ -173,7 +175,7 @@ export function EtapeCanal({
             <Entree
               groupe="troisieme"
               libelle="SMS"
-              badge="bientôt"
+              badge={t('bientôt', 'coming soon')}
               coche={false}
               desactive
               onCheck={() => {}}
@@ -181,8 +183,7 @@ export function EtapeCanal({
           </div>
           {etat.troisieme === 'email' && (
             <p className="mt-3 rounded-controle bg-ink-50 px-3 py-2 text-xs text-ink-500">
-              L’e-mail part à l’adresse portée par la fiche du contact. Un contact sans adresse
-              sort de la chaîne avant ce niveau.
+              {t('L’e-mail part à l’adresse portée par la fiche du contact. Un contact sans adresse sort de la chaîne avant ce niveau.', 'The email goes to the address on the contact record. A contact without an address leaves the chain before this level.')}
             </p>
           )}
         </fieldset>
@@ -204,7 +205,7 @@ export function EtapeCanal({
               d'ouverture quand la case voisine est cochée, et, pour un scénario, qu'aucun de ses messages n'est
               réessayé. */}
           <Case
-            libelle="Réessayer les envois qui échouent"
+            libelle={t('Réessayer les envois qui échouent', 'Retry failed sends')}
             description={descriptionDuReessai({
               heuresOuvrees: etat.heuresOuvrees,
               scenario: etat.contenus[RANG_INITIAL]?.formule === 'avec_scenario',
@@ -243,8 +244,8 @@ export function EtapeCanal({
       {canalChoisi && (
         <div data-testid="bloc-horaires" className="mt-4 w-full rounded-carte border border-ink-200 p-4">
           <Case
-            libelle="Envoyer uniquement pendant les heures ouvrées"
-            description="Lancée hors créneau, la campagne attend la prochaine ouverture (onglet Paramètres) au lieu de partir. Un envoi que la fermeture interrompt reprend tout seul au créneau suivant, sans perdre un destinataire."
+            libelle={t('Envoyer uniquement pendant les heures ouvrées', 'Send only during business hours')}
+            description={t('Lancée hors créneau, la campagne attend la prochaine ouverture (onglet Paramètres) au lieu de partir. Un envoi que la fermeture interrompt reprend tout seul au créneau suivant, sans perdre un destinataire.', 'Launched outside those hours, the campaign waits for the next opening (Settings tab) instead of going out. A send interrupted by closing time resumes by itself at the next opening, without losing a recipient.')}
             coche={etat.heuresOuvrees}
             onChange={(v) => onChange({ heuresOuvrees: v })}
           />
@@ -270,8 +271,7 @@ export function EtapeCanal({
           */}
           {etat.heuresOuvrees && !horairesReglees && (
             <p className="mt-3 rounded-controle bg-alerte-50 px-3 py-2 text-xs text-ink-900" data-testid="horaires-absentes">
-              Aucune heure d’ouverture n’est réglée pour cet espace : cochée, cette case mettrait la
-              campagne en pause sans jamais la reprendre. Réglez vos horaires dans Paramètres, ou décochez.
+              {t('Aucune heure d’ouverture n’est réglée pour cet espace : cochée, cette case mettrait la campagne en pause sans jamais la reprendre. Réglez vos horaires dans Paramètres, ou décochez.', 'No business hours are set for this workspace: ticked, this box would pause the campaign and never resume it. Set your hours in Settings, or untick it.')}
             </p>
           )}
         </div>

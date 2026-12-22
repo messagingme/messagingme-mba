@@ -25,6 +25,7 @@ import { formatDate } from '@/lib/day';
 import type { Locale } from '@/lib/locale';
 import type { Session } from '@/lib/session';
 import { useT, useLocale } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { inputClsAuto } from '@/lib/ui';
 import { IntroPage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
@@ -502,7 +503,7 @@ function OptionDuCredit({ tenantId, option, admin, retour, tarde, relire }: {
   const libres = Math.max(0, option.places - option.couverts);
   const placeLibre = t(
     `${libres} numéro${s(libres)} payé${s(libres)} pas encore sur la ligne de crédit`,
-    `${libres} paid number${s(libres)} not yet on the credit line`,
+    `${libres} paid number${libres > 1 ? 's' : ''} not yet on the credit line`,
   );
   const modifiable = admin && option.disponible && option.statut === 'actif' && option.finPrevueLe === null;
   const retraitPossible = option.places - 1 >= Math.max(1, option.couverts);
@@ -640,10 +641,11 @@ function OptionDuCredit({ tenantId, option, admin, retour, tarde, relire }: {
           </ul>
           {enTrop > 0 && (
             <p className="mt-2 text-sm text-danger" data-testid="credit-wa-option-manque">
-              {t(
-                `${enTrop} numéro${s(enTrop)} de votre compte WhatsApp n’envoie${enTrop > 1 ? 'nt' : ''} pas : chaque numéro demande sa place. Ajoutez un numéro à l’option.`,
-                `${enTrop} number${s(enTrop)} of your WhatsApp account ${enTrop > 1 ? 'do' : 'does'} not send: each number needs its own place. Add a number to the option.`,
-              )}
+              {enTrop > 1
+                ? t(`${enTrop} numéros de votre compte WhatsApp n’envoient pas : chaque numéro demande sa place. Ajoutez un numéro à l’option.`,
+                  `${enTrop} numbers of your WhatsApp account do not send: each number needs its own place. Add a number to the option.`)
+                : t('1 numéro de votre compte WhatsApp n’envoie pas : chaque numéro demande sa place. Ajoutez un numéro à l’option.',
+                  '1 number of your WhatsApp account does not send: each number needs its own place. Add a number to the option.')}
             </p>
           )}
           {/* Une place payée et le numéro connecté avec sa carte : il ne passera jamais sur la ligne (2026-11-13). */}
@@ -777,7 +779,7 @@ function PlaceLibre({ tenantId, debut }: {
 
 /** Un solde en euros, au centime : c'est un total, pas un tarif. */
 function euros(microEur: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' }).format(eurosDepuisMicro(microEur));
+  return new Intl.NumberFormat(balise(locale), { style: 'currency', currency: 'EUR' }).format(eurosDepuisMicro(microEur));
 }
 
 /** « 29/10 », depuis `AAAA-MM-JJ` : le jour d'une ligne qui agrège une journée. */
@@ -803,7 +805,7 @@ function libelle(m: LigneCreditWhatsapp, t: (fr: string, en?: string) => string,
       const n = m.messages ?? 0;
       const s = n > 1 ? 's' : '';
       return m.jour
-        ? t(`Envois du ${jourCourt(m.jour)} (${fmtNum(n, locale)} message${s})`, `Messages on ${jourCourt(m.jour)} (${fmtNum(n, locale)} message${s})`)
+        ? t(`Envois du ${jourCourt(m.jour)} (${fmtNum(n, locale)} message${s})`, `Messages on ${jourCourt(m.jour)} (${fmtNum(n, locale)} message${n > 1 ? 's' : ''})`)
         : t('Envois', 'Messages');
     }
     case 'achat': return t('Recharge', 'Top-up');

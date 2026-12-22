@@ -56,7 +56,7 @@ export function DetailCampagneModale({ tenantId, campaignId, nom, onClose }: {
   onClose: () => void;
 }) {
   const t = useT();
-  const { locale } = useLocale();
+  const { locale, langue } = useLocale();
   const [fiche, setFiche] = useState<DetailCoutCampagne | null>(null);
   const [titres, setTitres] = useState<Map<string, string>>(new Map());
   const [erreur, setErreur] = useState(false);
@@ -87,7 +87,7 @@ export function DetailCampagneModale({ tenantId, campaignId, nom, onClose }: {
       })
       .catch(() => { if (vivant) setErreur(true); });
     return () => { vivant = false; };
-  }, [tenantId, campaignId, locale]);
+  }, [tenantId, campaignId, locale, langue]);
 
   return (
     <Modale
@@ -174,7 +174,7 @@ function Contenu({ fiche, titres, locale, t }: {
             />
           )}
         </dl>
-        {phrasesNonChiffrables(l, 'campagne', (n) => fmtNum(n, locale)).map((ph) => (
+        {phrasesNonChiffrables(l, 'campagne', (n) => fmtNum(n, locale), t).map((ph) => (
           <p key={ph.fr} className="mt-2 text-xs text-ink-500" data-testid="detail-non-chiffrables">{t(ph.fr, ph.en)}</p>
         ))}
       </section>

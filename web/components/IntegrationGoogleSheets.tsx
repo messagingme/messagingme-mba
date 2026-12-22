@@ -187,7 +187,7 @@ function GoogleSheetsOuvert({ tenantId }: { tenantId: string }) {
             <p className="text-xs text-ink-500" data-testid="sheets-pas-moi">
               {t(
                 `Seul ${c.connecteParEmail ?? 'le membre qui a connecté le compte'} peut ajouter une Sheet : le sélecteur montre son Drive.`,
-                `Only ${c.connecteParEmail ?? 'the member who connected the account'} can add a Sheet: the picker shows their Drive.`,
+                `Only ${c.connecteParEmail ?? t('le membre qui a connecté le compte', 'the member who connected the account')} can add a Sheet: the picker shows their Drive.`,
               )}
             </p>
           )}

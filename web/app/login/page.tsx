@@ -149,7 +149,7 @@ export default function LoginPage() {
           <div>
             {/* `htmlFor`/`id` : le label n'était relié à rien, donc invisible pour un lecteur d'écran et
                 sans effet au clic. Deux attributs, et le champ devient annonçable. */}
-            <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-ink-900">Email</label>
+            <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-ink-900">{t('Email', 'Email')}</label>
             <input
               id="login-email"
               type="email"

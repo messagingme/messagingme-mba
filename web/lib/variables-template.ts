@@ -1,4 +1,5 @@
 import type { ParamSource, TemplateParam, UserFieldDef } from './api';
+import { ici } from './locale';
 import { SYSTEM_FIELDS, isSystemFieldKey } from './fields';
 
 /**
@@ -138,12 +139,12 @@ export function versParamMapping(vars: readonly VarRow[]): TemplateParam[] {
  */
 export function problemeDAssociation(vars: readonly VarRow[], nbVariables: number): string | null {
   if (vars.length !== nbVariables) {
-    return `ce modèle porte ${nbVariables} variable(s) et ${vars.length} sont associées`;
+    return ici(`ce modèle porte ${nbVariables} variable(s) et ${vars.length} sont associées`, `this template has ${nbVariables} variable(s) and ${vars.length} are mapped`);
   }
   const vide = vars.findIndex((v) => v.sel === 'literal' && v.value.trim() === '');
-  if (vide >= 0) return `la variable {{${vide + 1}}} est un texte fixe laissé vide`;
+  if (vide >= 0) return ici(`la variable {{${vide + 1}}} est un texte fixe laissé vide`, `variable {{${vide + 1}}} is a fixed text left empty`);
   // Une donnée de l'événement (scénario Shopify ou HubSpot) n'existe pas dans une campagne : la création la refuse.
   const duParcours = vars.findIndex((v) => v.sel.startsWith('var:'));
-  if (duParcours >= 0) return `la variable {{${duParcours + 1}}} lit une donnée de la commande, absente d’une campagne : associez-la à un champ de la fiche`;
+  if (duParcours >= 0) return ici(`la variable {{${duParcours + 1}}} lit une donnée de la commande, absente d’une campagne : associez-la à un champ de la fiche`, `variable {{${duParcours + 1}}} reads order data, which a campaign does not have: map it to a contact field`);
   return null;
 }

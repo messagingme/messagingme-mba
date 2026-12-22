@@ -9,7 +9,7 @@
  * `locale` REQUIS (convention du dépôt, cf. `format.ts`) : sans défaut, tsc liste tous les appelants le jour
  * où on en ajoute un. C'est ce qui manquait, et tout cet écran s'affichait en français en mode anglais.
  */
-import type { Locale } from './locale';
+import { dire, type Locale } from './locale';
 import { NODE_META } from './nodeMeta';
 import { sortiesDeCondition } from './condition-familles';
 import { SORTIE_FORMULAIRE_REMPLI } from './partage/sorties-formulaire';
@@ -24,12 +24,12 @@ import type { WorkflowNodeType } from './api';
 function libelleType(type: string, locale: Locale): string {
   const meta = NODE_META[type as WorkflowNodeType];
   if (!meta) return type;
-  return locale === 'en' ? meta.label[1] : meta.label[0];
+  return dire(locale, meta.label[0], meta.label[1]);
 }
 
 /** Guillemets de la langue. Même règle que `format.ts`, pour ne pas écrire « … » dans une phrase anglaise. */
 function guillemets(s: string, locale: Locale): string {
-  return locale === 'en' ? `“${s}”` : `« ${s} »`;
+  return locale === 'fr' ? `« ${s} »` : `“${s}”`;
 }
 
 export interface GraphNode {
@@ -131,9 +131,9 @@ function titreDe(n: GraphNode, locale: Locale): { titre: string; propre: boolean
   if (saisi !== '') return { titre: saisi, propre: true };
   // Repli : le nom du TYPE. `template` et `quick_message` précisent en plus qu'ils sont vides, sinon on ne
   // distinguerait pas un bloc à configurer d'un bloc prêt.
-  if (n.type === 'template') return { titre: locale === 'en' ? 'Template (not chosen)' : 'Template (non choisi)', propre: false };
-  if (n.type === 'quick_message') return { titre: locale === 'en' ? 'Quick message (empty)' : 'Message rapide (vide)', propre: false };
-  if (n.type === 'question') return { titre: locale === 'en' ? 'Question (empty)' : 'Question (vide)', propre: false };
+  if (n.type === 'template') return { titre: dire(locale, 'Template (non choisi)', 'Template (not chosen)'), propre: false };
+  if (n.type === 'quick_message') return { titre: dire(locale, 'Message rapide (vide)', 'Quick message (empty)'), propre: false };
+  if (n.type === 'question') return { titre: dire(locale, 'Question (vide)', 'Question (empty)'), propre: false };
   return { titre: libelleType(n.type, locale), propre: false };
 }
 
@@ -143,21 +143,21 @@ export function libelleHandle(handle: string, boutons: string[], locale: Locale)
   if (carousel) {
     const c = Number(carousel[1]) + 1;
     const b = Number(carousel[2]) + 1;
-    return locale === 'en' ? `Card ${c}, button ${b}` : `Carte ${c}, bouton ${b}`;
+    return dire(locale, `Carte ${c}, bouton ${b}`, `Card ${c}, button ${b}`);
   }
   const ligne = /^row:(\d+)$/.exec(handle);
   if (ligne) {
     const i = Number(ligne[1]);
     const texte = boutons[i]?.trim();
     if (texte) return guillemets(texte, locale);
-    return locale === 'en' ? `Answer ${i + 1}` : `Réponse ${i + 1}`;
+    return dire(locale, `Réponse ${i + 1}`, `Answer ${i + 1}`);
   }
   const simple = /^btn:(\d+)$/.exec(handle);
   if (simple) {
     const i = Number(simple[1]);
     const texte = boutons[i]?.trim();
     if (texte) return guillemets(texte, locale);
-    return locale === 'en' ? `Button ${i + 1}` : `Bouton ${i + 1}`;
+    return dire(locale, `Bouton ${i + 1}`, `Button ${i + 1}`);
   }
   // Bouton LIEN d'un bloc RCS. Espace de noms distinct de `btn:` parce que les sorties d'un bloc RCS ne
   // comptent QUE les boutons réponse : sans cette séparation, « a cliqué sur le lien » et « a cliqué Oui »
@@ -168,9 +168,9 @@ export function libelleHandle(handle: string, boutons: string[], locale: Locale)
     const i = Number(lien[1]);
     const texte = boutons[i]?.trim();
     if (texte) return guillemets(texte, locale);
-    return locale === 'en' ? `Link ${i + 1}` : `Lien ${i + 1}`;
+    return dire(locale, `Lien ${i + 1}`, `Link ${i + 1}`);
   }
-  if (handle === SORTIE_FORMULAIRE_REMPLI) return locale === 'en' ? 'Form submitted' : 'Formulaire rempli';
+  if (handle === SORTIE_FORMULAIRE_REMPLI) return dire(locale, 'Formulaire rempli', 'Form submitted');
   return handle;
 }
 
@@ -337,17 +337,16 @@ const LIBELLES_NATURE: Record<string, [string, string]> = {
 /** Libellé d'une mesure qui porte sur un BOUTON précis. `null` si la nature n'en est pas une. `handle` : la sortie
  *  `rempli` du bloc Formulaire n'est pas un clic, le contact a renvoyé le formulaire. */
 function libelleAvecBouton(kind: string, bouton: string, locale: Locale, handle?: string): string | null {
-  const en = locale === 'en';
-  if (kind === 'reply_button' && handle === SORTIE_FORMULAIRE_REMPLI) return en ? 'Submitted the form' : 'A renvoyé le formulaire';
-  if (kind === 'reply_button') return en ? `Tapped ${bouton}` : `A cliqué ${bouton}`;
-  if (kind === 'url_click') return en ? `Clicked the link ${bouton}` : `A cliqué sur le lien ${bouton}`;
+  if (kind === 'reply_button' && handle === SORTIE_FORMULAIRE_REMPLI) return dire(locale, 'A renvoyé le formulaire', 'Submitted the form');
+  if (kind === 'reply_button') return dire(locale, `A cliqué ${bouton}`, `Tapped ${bouton}`);
+  if (kind === 'url_click') return dire(locale, `A cliqué sur le lien ${bouton}`, `Clicked the link ${bouton}`);
   return null;
 }
 
 /** Le libellé d'une nature sans bouton, dans la langue voulue. */
 function libelleNature(kind: string, locale: Locale): string {
   const paire = LIBELLES_NATURE[kind];
-  return paire ? (locale === 'en' ? paire[1] : paire[0]) : kind;
+  return paire ? dire(locale, paire[0], paire[1]) : kind;
 }
 
 /**
@@ -398,12 +397,12 @@ export function mesuresDisponibles(bloc: BlocMesurable, locale: Locale, estPremi
 
 /** Le libellé du STOP, pour `mesuresDisponibles` comme pour le repli `libelleDeCle`. */
 function libelleStop(locale: Locale): string {
-  return locale === 'en' ? 'Replied STOP' : 'A répondu STOP';
+  return dire(locale, 'A répondu STOP', 'Replied STOP');
 }
 
 /** Le libellé de la pièce reçue par une Question, pour `mesuresDisponibles` comme pour le repli `libelleDeCle`. */
 function libelleFichier(locale: Locale): string {
-  return locale === 'en' ? 'Sent a file' : 'A envoyé un fichier';
+  return dire(locale, 'A envoyé un fichier', 'Sent a file');
 }
 
 /** Une barre du graphe final. */

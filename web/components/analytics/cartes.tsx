@@ -765,7 +765,7 @@ export function CostChartCard({
                 désormais les deux causes : la catégorie absente est un héritage clos, le tarif manquant est
                 une panne du jour. Une seule phrase pour les deux laissait le lecteur sans savoir s'il devait
                 attendre ou aller réparer. */}
-            {cost ? phrasesNonChiffrables(cost, 'periode', (n) => fmtNum(n, locale)).map((ph) => (
+            {cost ? phrasesNonChiffrables(cost, 'periode', (n) => fmtNum(n, locale), t).map((ph) => (
               <span key={ph.fr} className="mt-1 block text-alerte" data-testid="cout-non-chiffrables">{t(ph.fr, ph.en)}</span>
             )) : null}
           </p>

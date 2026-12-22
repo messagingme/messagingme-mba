@@ -4,6 +4,7 @@ import { DailyChart } from '@/components/DailyChart';
 import type { PointCredit } from '@/lib/api-credit';
 import { brand } from '@/lib/couleurs';
 import { useT, useLocale } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 
 /**
  * LA COURBE DE 90 JOURS D'UN CRÉDIT (lot C ; décision de Julien du 2026-11-02 : « un endroit où suivre l'évolution du
@@ -18,7 +19,7 @@ export function CourbeCredit({ serie, illimite, testid }: { serie: readonly Poin
   const { locale } = useLocale();
   if (serie.length === 0) return null;
   const formatEuros = (n: number): string =>
-    n.toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' });
+    n.toLocaleString(balise(locale), { style: 'currency', currency: 'EUR' });
   // En euros EXACTS, arrondis au seul affichage : arrondir chaque jour au centime avant de les sommer ferait dériver le
   // total des 90 jours d'un demi-centime par jour (vu en e2e : 1,27 € pour 1,2765 €).
   const points = serie.map((p) => ({ date: p.jour, count: (illimite ? p.consommationMicroEur : p.soldeMicroEur) / 1_000_000 }));

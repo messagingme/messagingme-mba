@@ -122,6 +122,9 @@ describe('langue() des messages d’erreur', () => {
     expect(langue()).toBe('en');
     vi.stubGlobal('window', fenetre({ navigateur: 'fr-FR' }));
     expect(langue()).toBe('fr');
+    // Une console en espagnol a l'anglais pour base : ses erreurs sont en anglais, jamais en français.
+    vi.stubGlobal('window', fenetre({ navigateur: 'es-ES' }));
+    expect(langue()).toBe('en');
   });
 
   it('le choix mémorisé l’emporte sur le navigateur, et l’adresse sur les deux', () => {
@@ -131,11 +134,11 @@ describe('langue() des messages d’erreur', () => {
     expect(langue()).toBe('en');
   });
 
-  it('une fenêtre sans navigateur, ou sans stockage lisible : le français, jamais une erreur', () => {
+  it('une fenêtre sans navigateur, ou sans stockage lisible : l’anglais, jamais une erreur', () => {
     vi.stubGlobal('window', fenetre({}));
-    expect(langue()).toBe('fr');
+    expect(langue()).toBe('en');
     vi.stubGlobal('window', { localStorage: { getItem: () => { throw new Error('bloqué'); } }, location: { search: '' } });
-    expect(langue()).toBe('fr');
+    expect(langue()).toBe('en');
   });
 });
 

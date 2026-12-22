@@ -1,3 +1,4 @@
+import { ici } from './locale';
 /**
  * LA CHAÎNE ET LA CADENCE DE L'ASSISTANT DE CAMPAGNE, en fonctions PURES.
  *
@@ -116,15 +117,14 @@ export const RELANCE_LIMITE_META = { matinDebut: 8, matinFin: 12, delaiMinHeures
  */
 export function descriptionDuReessai(o: { heuresOuvrees: boolean; scenario: boolean }): string {
   if (o.scenario) {
-    return 'Votre campagne ouvre un scénario : un message du scénario que Meta n’arrive pas à livrer n’est pas réessayé, '
-      + 'son échec arrive au fil de la conversation, pas à la campagne.';
+    return ici('Votre campagne ouvre un scénario : un message du scénario que Meta n’arrive pas à livrer n’est pas réessayé, son échec arrive au fil de la conversation, pas à la campagne.', 'Your campaign opens a scenario: a scenario message that Meta cannot deliver is not retried, its failure shows up in the conversation, not in the campaign.');
   }
   const { matinDebut, matinFin, delaiMinHeures, ageMaxHeures } = RELANCE_LIMITE_META;
-  const horaires = o.heuresOuvrees ? ', pendant vos heures d’ouverture' : '';
-  return `Un envoi bloqué par une limite de Meta est remis en attente une fois, un matin entre ${matinDebut} h et ${matinFin} h `
-    + `(heure de votre espace)${horaires}, au moins ${delaiMinHeures} heures et au plus ${ageMaxHeures} heures après son échec, `
-    + `puis repart au débit de la campagne ; un numéro non délivrable est retenté une fois${horaires}, puis marqué injoignable. `
-    + 'Sans chaîne de repli, c’est le seul rattrapage disponible ; un message d’un scénario, lui, n’est pas réessayé.';
+  const horaires = o.heuresOuvrees ? ici(', pendant vos heures d’ouverture', ', during your business hours') : '';
+  return ici(
+    `Un envoi bloqué par une limite de Meta est remis en attente une fois, un matin entre ${matinDebut} h et ${matinFin} h (heure de votre espace)${horaires}, au moins ${delaiMinHeures} heures et au plus ${ageMaxHeures} heures après son échec, puis repart au débit de la campagne ; un numéro non délivrable est retenté une fois${horaires}, puis marqué injoignable. Sans chaîne de repli, c’est le seul rattrapage disponible ; un message d’un scénario, lui, n’est pas réessayé.`,
+    `A send blocked by a Meta limit is queued again once, one morning between ${matinDebut}:00 and ${matinFin}:00 (your workspace’s time)${horaires}, at least ${delaiMinHeures} hours and at most ${ageMaxHeures} hours after it failed, then goes out at the campaign’s rate; an undeliverable number is tried again once${horaires}, then marked unreachable. Without a fallback chain, this is the only catch-up available; a scenario message is not retried.`,
+  );
 }
 
 /**

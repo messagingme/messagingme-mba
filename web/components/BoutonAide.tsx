@@ -305,7 +305,7 @@ export function BoutonAide({ tenantId, ecranCourant, role, bienDemarrer = false,
                       key={sug.fr}
                       type="button"
                       data-testid="aide-suggestion"
-                      onClick={() => setQuestion(locale === 'en' ? sug.en : sug.fr)}
+                      onClick={() => setQuestion(t(sug.fr, sug.en))}
                       className="rounded-full border border-ink-200 px-2.5 py-1 text-xs text-ink-500 transition-colors duration-150 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
                     >
                       {t(sug.fr, sug.en)}
@@ -341,7 +341,7 @@ export function BoutonAide({ tenantId, ecranCourant, role, bienDemarrer = false,
                             className="block rounded-controle border border-brand-200 bg-brand-50 px-3 py-2 text-sm font-medium text-brand-700 transition-colors duration-150 hover:bg-brand-100"
                           >
                             {t('Ouvrir ', 'Open ')}
-                            {locale === 'en' ? ec.en : ec.fr}
+                            {t(ec.fr, ec.en)}
                             {ec.chemin.length > 0 && (
                               <span className="font-normal text-brand-500"> ({ec.chemin.join(' > ')})</span>
                             )}

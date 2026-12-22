@@ -1,4 +1,4 @@
-import type { Locale } from './locale';
+import { dire, type Locale } from './locale';
 import type { AvertissementPost } from './api-chaine';
 
 /**
@@ -53,7 +53,7 @@ export function etatPublication(statut: string | null | undefined, locale: Local
   const brut = (statut ?? '').trim();
   if (brut === '') {
     const l = LIBELLES.neutre;
-    return { libelle: locale === 'en' ? l.en : l.fr, ton: 'neutre' };
+    return { libelle: dire(locale, l.fr, l.en), ton: 'neutre' };
   }
   const ton = CONNUS[brut.toLowerCase()];
   if (ton === undefined) {
@@ -62,7 +62,7 @@ export function etatPublication(statut: string | null | undefined, locale: Local
     return { libelle: brut, ton: 'neutre' };
   }
   const l = LIBELLES[ton];
-  return { libelle: locale === 'en' ? l.en : l.fr, ton };
+  return { libelle: dire(locale, l.fr, l.en), ton };
 }
 
 /** Les classes de la pastille. Un seul endroit, pour que les quatre tons restent distinguables entre eux. */
@@ -87,27 +87,20 @@ export function classesPastille(ton: TonPublication): string {
  * précisément celui que rien n'affichait : un bouton mort ne se voit que dans les journaux du serveur.
  */
 export function texteAvertissement(a: AvertissementPost, locale: Locale): { texte: string; reparable: boolean } {
-  const en = locale === 'en';
   switch (a) {
     case 'automation_non_allumee':
       return {
-        texte: en
-          ? 'The post went out, but its button starts nothing: the link could not be switched on. Turn it on below.'
-          : 'La publication est partie, mais son bouton ne démarre rien : le lien n’a pas pu être allumé. Allumez-le ci-dessous.',
+        texte: dire(locale, 'La publication est partie, mais son bouton ne démarre rien : le lien n’a pas pu être allumé. Allumez-le ci-dessous.', 'The post went out, but its button starts nothing: the link could not be switched on. Turn it on below.'),
         reparable: true,
       };
     case 'trace_manquante':
       return {
-        texte: en
-          ? 'The post went out but was not recorded: it will not appear in this list.'
-          : 'La publication est partie mais n’a pas été enregistrée : elle n’apparaîtra pas dans cette liste.',
+        texte: dire(locale, 'La publication est partie mais n’a pas été enregistrée : elle n’apparaîtra pas dans cette liste.', 'The post went out but was not recorded: it will not appear in this list.'),
         reparable: false,
       };
     default:
       return {
-        texte: en
-          ? 'The post went out. Channels Me answered something unexpected, so its status cannot be followed here. Do not publish again.'
-          : 'La publication est partie. Channels Me a répondu quelque chose d’inattendu, son statut ne peut pas être suivi ici. Ne republiez pas.',
+        texte: dire(locale, 'La publication est partie. Channels Me a répondu quelque chose d’inattendu, son statut ne peut pas être suivi ici. Ne republiez pas.', 'The post went out. Channels Me answered something unexpected, so its status cannot be followed here. Do not publish again.'),
         reparable: false,
       };
   }

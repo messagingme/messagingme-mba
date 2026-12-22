@@ -6,7 +6,7 @@
  * dans `performance.test.ts`. Toutes les durées sont en millisecondes, et `null` veut dire « on ne sait pas » :
  * l'écran l'écrit « non disponible », jamais 0, qui affirmerait une équipe instantanée.
  */
-import type { Locale } from './locale';
+import { dire, type Locale } from './locale';
 
 export type Qui =
   | { genre: 'collaborateur'; userId: string; nom: string }
@@ -139,8 +139,7 @@ const H = 60 * MIN;
  * ouvrées. `mode` est requis pour qu'aucun appelant ne l'oublie.
  */
 export function fmtDuree(ms: number | null, locale: Locale, mode: Performance['mode']): string {
-  const en = locale === 'en';
-  if (ms === null) return en ? 'not available' : 'non disponible';
+  if (ms === null) return dire(locale, 'non disponible', 'not available');
   const secondes = Math.round(ms / 1000);
   if (secondes < 60) return `${secondes} s`;
   const minutes = Math.round(ms / MIN);
@@ -153,7 +152,7 @@ export function fmtDuree(ms: number | null, locale: Locale, mode: Performance['m
   const heures = Math.round(ms / H);
   const j = Math.floor(heures / 24);
   const h = heures % 24;
-  const jours = en ? `${j} d` : `${j} j`;
+  const jours = dire(locale, `${j} j`, `${j} d`);
   return h === 0 ? jours : `${jours} ${h} h`;
 }
 

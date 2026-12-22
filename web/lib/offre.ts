@@ -1,3 +1,5 @@
+import { balise } from './locale';
+
 /**
  * L'OFFRE DE L'ESPACE, CÔTÉ CONSOLE (lot 6, tâche 7).
  *
@@ -373,7 +375,7 @@ export function essaiTermineRecent(vue: VueOffre | null | undefined, maintenant 
 
 /** Le jour d'une fin d'essai, en clair et sans l'année (un essai dure deux semaines au plus) : « 31 décembre ». */
 export function jourDeFin(iso: string, locale: 'fr' | 'en'): string {
-  return new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' });
+  return new Date(iso).toLocaleDateString(balise(locale), { day: 'numeric', month: 'long' });
 }
 
 /** Une suite absente ou illisible ne rend pas la vue illisible : il n'y a rien à annoncer. */
@@ -426,7 +428,7 @@ export function phraseInclusDans(vue: VueOffre, f: FonctionOffre, t: (fr: string
 export function phraseFormulePro(
   periodicite: 'mois' | 'an', prixHtCentimes: number | null, t: (fr: string, en: string) => string, locale: 'fr' | 'en',
 ): string {
-  const euros = (c: number): string => `${(c / 100).toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR', { maximumFractionDigits: 2 })} €`;
+  const euros = (c: number): string => `${(c / 100).toLocaleString(balise(locale), { maximumFractionDigits: 2 })} €`;
   if (periodicite === 'an') {
     return prixHtCentimes === null ? t('Annuel', 'Yearly') : t(`Annuel, ${euros(prixHtCentimes)} HT par an`, `Yearly, ${euros(prixHtCentimes)} excl. VAT a year`);
   }

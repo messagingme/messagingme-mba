@@ -62,7 +62,7 @@ export function WidgetApercu({ couleur, position, libelle, avatarUrl, badge, gri
             <Icone nom="message" taille="grande" className="text-white" />
           </span>
         </div>
-        {badge && !grisee && <p className="text-xs text-ink-500">Propulsé par Messaging Me</p>}
+        {badge && !grisee && <p className="text-xs text-ink-500">{t('Propulsé par Messaging Me', 'Powered by Messaging Me')}</p>}
       </div>
     </div>
   );

@@ -28,6 +28,7 @@ import type { ChoixRepondeur, SourcesRepondeur } from '@/lib/campagne-repondeur'
 import type { OrigineAutomation } from '@/lib/campagne-scenario';
 import type { CampaignCategory, PhoneNumber, RcsAgent, RcsMessage, RcsSuggestion, TagCount, TemplateSummary, UserFieldDef, WorkflowSummary } from '@/lib/api';
 import { Bouton } from '@/components/Bouton';
+import { useT } from '@/lib/i18n';
 import { TitrePage } from '@/components/TitrePage';
 
 /**
@@ -412,12 +413,12 @@ export interface CapacitesEspace {
 }
 
 const ORDRE: EtapeAssistant[] = ['nom', 'canal', 'contenu', 'audience', 'recap'];
-const TITRES: Record<EtapeAssistant, string> = {
-  nom: 'Nom',
-  canal: 'Canal',
-  contenu: 'Contenu',
-  audience: 'Audience',
-  recap: 'Récapitulatif',
+const TITRES: Record<EtapeAssistant, readonly [string, string]> = {
+  nom: ['Nom', 'Name'],
+  canal: ['Canal', 'Channel'],
+  contenu: ['Contenu', 'Content'],
+  audience: ['Audience', 'Audience'],
+  recap: ['Récapitulatif', 'Summary'],
 };
 
 export function AssistantCampagne({
@@ -466,6 +467,7 @@ export function AssistantCampagne({
   /** Appelé une fois la campagne créée ET lancée. Absent = l'écran se contente de le dire. */
   onCree?: (campaignId: string) => void;
 }) {
+  const t = useT();
   const [etat, setEtat] = useState<EtatCampagne>({
     ...ETAT_INITIAL,
     ...etatInitial,
@@ -687,18 +689,18 @@ export function AssistantCampagne({
         {ORDRE.map((e, i) => (
           <li key={e} className={i === rang ? 'font-semibold text-brand-600' : ''}>
             {i > 0 && <span className="mr-2 text-ink-500">/</span>}
-            {TITRES[e]}
+            {t(...TITRES[e])}
           </li>
         ))}
       </ol>
 
       {etape === 'nom' && (
         <section data-testid="etape-nom">
-          <TitrePage>Nom de la campagne</TitrePage>
+          <TitrePage>{t('Nom de la campagne', 'Campaign name')}</TitrePage>
           {/* ⚠️ Rien d'autre sur cet écran : c'est la décision d'ordre du 2026-09-12, une question par
               écran, et celle-ci est obligatoire avant tout le reste. */}
           <label className="mt-4 block text-sm text-ink-900">
-            <span className="block font-medium">Nom de la campagne</span>
+            <span className="block font-medium">{t('Nom de la campagne', 'Campaign name')}</span>
             <input
               type="text"
               value={etat.nom}
@@ -707,12 +709,12 @@ export function AssistantCampagne({
               className="mt-1 w-full rounded-controle border border-ink-200 px-3 py-2 text-sm outline-none focus:border-brand-400"
             />
           </label>
-          <p className="mt-2 text-xs text-ink-500">Il n’est visible que de votre équipe.</p>
+          <p className="mt-2 text-xs text-ink-500">{t('Il n’est visible que de votre équipe.', 'Only your team sees it.')}</p>
           {/* ⚠️ LE DIRE, ET SEULEMENT UNE FOIS QUE C'EST VRAI : le bandeau n'apparaît qu'après une
               écriture réussie, sinon il promettrait une reprise que l'échec silencieux n'offrirait pas. */}
           {enregistre && (
             <p className="mt-1 text-xs text-ink-500" data-testid="brouillon-enregistre">
-              Brouillon enregistré : vous pouvez quitter cet écran et reprendre plus tard.
+              {t('Brouillon enregistré : vous pouvez quitter cet écran et reprendre plus tard.', 'Draft saved: you can leave this screen and come back later.')}
             </p>
           )}
 
@@ -723,25 +725,25 @@ export function AssistantCampagne({
             l'étape du contenu la ferait passer pour un détail de rédaction.
           */}
           <fieldset className="mt-6 w-full rounded-carte border border-ink-200 p-4" data-testid="choix-categorie">
-            <legend className="px-1 text-sm font-medium text-ink-900">Nature de la campagne</legend>
+            <legend className="px-1 text-sm font-medium text-ink-900">{t('Nature de la campagne', 'Type of campaign')}</legend>
             <div className="space-y-2">
               <RadioSimple
                 groupe="categorie"
-                libelle="Marketing"
+                libelle={t('Marketing', 'Marketing')}
                 coche={etat.category === 'marketing'}
                 onCheck={() => modifier({ category: 'marketing' })}
               />
               <RadioSimple
                 groupe="categorie"
-                libelle="Service (information liée à une commande, un rendez-vous, un compte)"
+                libelle={t('Service (information liée à une commande, un rendez-vous, un compte)', 'Service (information about an order, an appointment, an account)')}
                 coche={etat.category === 'utility'}
                 onCheck={() => modifier({ category: 'utility' })}
               />
             </div>
             <p className="mt-2 text-xs text-ink-500">
               {etat.category === 'marketing'
-                ? 'Seuls les contacts qui ont accepté le marketing seront retenus.'
-                : 'Une campagne de service ne demande pas de consentement marketing : ne l’utilisez pas pour une promotion.'}
+                ? t('Seuls les contacts qui ont accepté le marketing seront retenus.', 'Only contacts who accepted marketing will be included.')
+                : t('Une campagne de service ne demande pas de consentement marketing : ne l’utilisez pas pour une promotion.', 'A service campaign does not require marketing consent: do not use it for a promotion.')}
             </p>
           </fieldset>
         </section>
@@ -823,7 +825,7 @@ export function AssistantCampagne({
             type="button"
             onClick={() => setEtape(ORDRE[rang - 1]!)}
           >
-            Retour
+            {t('Retour', 'Back')}
           </Bouton>
         )}
         {rang < ORDRE.length - 1 && (
@@ -832,7 +834,7 @@ export function AssistantCampagne({
             disabled={!peutAvancer}
             onClick={() => setEtape(ORDRE[rang + 1]!)}
           >
-            Suivant
+            {t('Suivant', 'Next')}
           </Bouton>
         )}
       </div>

@@ -224,7 +224,7 @@ export function ConnecteursBibliotheque({ tenantId }: { tenantId: string }) {
                     ...e,
                     [s.id]: r.ok
                       ? t(`Répond (HTTP ${r.httpStatus})`, `Responds (HTTP ${r.httpStatus})`)
-                      : t(`Échec : ${r.erreur ?? 'inconnu'}`, `Failed: ${r.erreur ?? 'unknown'}`),
+                      : t(`Échec : ${r.erreur ?? 'inconnu'}`, `Failed: ${r.erreur ?? t('inconnu', 'unknown')}`),
                   }));
                 })}
                 onPatch={(patch) => agir(async () => { await patchSource(tenantId, s.id, patch); })}

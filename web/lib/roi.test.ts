@@ -33,8 +33,8 @@ describe('lireRoi', () => {
 
 describe('fmtRoi', () => {
   it('signe le pourcentage', () => {
-    expect(fmtRoi(2200, 'fr-FR').replace(/\s/g, ' ')).toBe('+2 200 %');
-    expect(fmtRoi(-100, 'fr-FR')).toBe('-100 %');
-    expect(fmtRoi(0, 'en-US')).toBe('0 %');
+    expect(fmtRoi(2200, 'fr').replace(/\s/g, ' ')).toBe('+2 200 %');
+    expect(fmtRoi(-100, 'fr')).toBe('-100 %');
+    expect(fmtRoi(0, 'en')).toBe('0 %');
   });
 });

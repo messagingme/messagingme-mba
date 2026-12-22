@@ -70,13 +70,13 @@ const deLaRequete = (r: RequeteApi): Brouillon => ({
 
 /** « utilisé par … » : les outils d'agent et les scénarios qui désignent l'appel, ou ni l'un ni l'autre. */
 function libelleUsage(outils: number, scenarios: number, t: ReturnType<typeof useT>): string {
-  const fr: string[] = [];
-  const en: string[] = [];
-  if (outils > 0) { fr.push(`${outils} outil(s) d’agent`); en.push(`${outils} agent tool(s)`); }
-  if (scenarios > 0) { fr.push(`${scenarios} scénario(s)`); en.push(`${scenarios} scenario(s)`); }
-  return fr.length === 0
+  const par: string[] = [];
+  if (outils > 0) par.push(t(`${outils} outil(s) d’agent`, `${outils} agent tool(s)`));
+  if (scenarios > 0) par.push(t(`${scenarios} scénario(s)`, `${scenarios} scenario(s)`));
+  const liste = par.join(t(' et ', ' and '));
+  return par.length === 0
     ? t('utilisé par aucun agent ni scénario', 'used by no agent or scenario')
-    : t(`utilisé par ${fr.join(' et ')}`, `used by ${en.join(' and ')}`);
+    : t(`utilisé par ${liste}`, `used by ${liste}`);
 }
 
 export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif, appelOuvert }: {

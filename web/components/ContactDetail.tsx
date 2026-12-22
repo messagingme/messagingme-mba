@@ -531,7 +531,7 @@ export function ContactDetail({
   ;
   const blocTags = (
       <div className="mt-5" data-testid="fiche-bloc-tags">
-        <h4 className="mb-2 text-xs font-medium text-ink-500">Tags</h4>
+        <h4 className="mb-2 text-xs font-medium text-ink-500">{t('Tags', 'Tags')}</h4>
         <div className="flex flex-wrap items-center gap-1.5">
           {(contact.tags ?? []).map((tag) => (
             <span key={tag} className="inline-flex items-center gap-1 rounded-controle bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">

@@ -9,7 +9,7 @@
  */
 
 import { getSession, clearSession } from './session';
-import { LOCALE_STORAGE_KEY, langueInitiale, type Locale } from './locale';
+import { baseDe, langueInitiale, sourcesDeLangue, type Locale } from './locale';
 import { estCorpsCodeRefuse } from './second-facteur';
 import { typeDeBlobSur } from './piece-jointe';
 import { CORPS_OPAQUE_5XX } from './partage/textes-serveur';
@@ -34,32 +34,20 @@ import { ACCES_SUSPENDU_EVENT, OFFRE_REFUSEE_EVENT, estAccesSuspendu, lireRefusO
 export const BASE = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '') || '/api/backend';
 
 /**
- * Langue de la console, lue à la SOURCE (l'adresse, le choix mémorisé, le navigateur) plutôt que par le contexte React,
- * par la MÊME règle que `LocaleProvider` (`langueInitiale`). Depuis que la console prend la langue du navigateur sans la
- * mémoriser (aide à la connexion, lot 2), lire le seul choix mémorisé laisserait les erreurs en français sur une console
- * en anglais. `window.navigator`, jamais le `navigator` global : sous Node, ce dernier dit la langue de la machine.
+ * La langue de BASE de la console (français ou anglais, `baseDe`), lue à la SOURCE plutôt que par le contexte React, par la
+ * MÊME règle que `LocaleProvider` (`langueInitiale`) : sans quoi une console en anglais garderait ses erreurs en français.
  *
- * `useT()` est un hook : inappelable ici, et ce module est appelé depuis des fonctions ordinaires. Or les
- * messages jetés ici remontent partout via `err.message` et s'affichaient en français sur une console en
- * anglais. En cas de doute on retombe sur le français, jamais sur une erreur.
+ * `useT()` est un hook : inappelable ici, et ce module est appelé depuis des fonctions ordinaires. Or les messages jetés
+ * ici remontent partout via `err.message`.
  *
- * ⚠️ Ne traduit QUE les replis d'`attempt` (session expirée, « Erreur N », l'incident d'un 5xx) ; ceux de
- * `requestBlob` (« session expirée », « média indisponible ») restent en français. Un message d'erreur venu du
+ * ⚠️ Ne traduit QUE les replis d'`attempt` (session expirée, « Erreur N », l'incident d'un 5xx), en français ou en anglais ;
+ * ceux de `requestBlob` (« session expirée », « média indisponible ») restent en français. Un message d'erreur venu du
  * serveur (`body.error`) passe tel quel, rédigé en français côté API : c'est la limite connue, notée dans
  * `todo.md`. Seule exception, le corps opaque d'une panne (`CORPS_OPAQUE_5XX`), remplacé par la phrase
  * traduite de `messageDErreur`.
  */
 export function langue(): Locale {
-  if (typeof window === 'undefined') return 'fr';
-  try {
-    return langueInitiale({
-      recherche: window.location?.search ?? '',
-      memorisee: window.localStorage.getItem(LOCALE_STORAGE_KEY),
-      navigateur: window.navigator?.language,
-    }).locale;
-  } catch {
-    return 'fr';
-  }
+  return typeof window === 'undefined' ? 'fr' : baseDe(langueInitiale(sourcesDeLangue(window)).langue);
 }
 
 export class ApiError extends Error {

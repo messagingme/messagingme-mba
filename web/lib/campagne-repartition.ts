@@ -1,4 +1,5 @@
 import type { CanalEtage, EtageAssistant } from './campagne-chaine';
+import { ici } from './locale';
 import { RANG_INITIAL } from './campagne-chaine';
 
 /**
@@ -111,17 +112,17 @@ export function repartitionPrevue(
           // l'a déjà choisi l'enverrait corriger un réglage correct ; c'est exactement l'erreur que le
           // motif existe pour fermer.
           texte: m.motifNonPrevisible === 'selection'
-            ? "Les fiches sans adresse e-mail ne se comptent que sur une audience décrite par des filtres, pas sur une sélection."
+            ? ici('Les fiches sans adresse e-mail ne se comptent que sur une audience décrite par des filtres, pas sur une sélection.', 'Records without an email address can only be counted on an audience described by filters, not on a selection.')
             : m.motifNonPrevisible === 'fil_de_l_eau'
-              ? "Les fiches sans adresse e-mail ne se comptent pas au fil de l’eau : les contacts n’existent pas encore."
-              : "Choisissez le champ qui porte l’adresse e-mail pour savoir combien de fiches en ont une.",
+              ? ici('Les fiches sans adresse e-mail ne se comptent pas au fil de l’eau : les contacts n’existent pas encore.', 'Records without an email address cannot be counted when contacts arrive over time: they do not exist yet.')
+              : ici('Choisissez le champ qui porte l’adresse e-mail pour savoir combien de fiches en ont une.', 'Choose the field holding the email address to know how many records have one.'),
         };
       }
       return {
         rang: etage.rang, canal: etage.canal, nombre: m.sansAdresse,
         texte: m.sansAdresse === 0
-          ? 'Toutes les fiches retenues portent une adresse e-mail.'
-          : `${formater(m.sansAdresse)} n’ont pas d’adresse e-mail et sortiront de la chaîne avant cet étage.`,
+          ? ici('Toutes les fiches retenues portent une adresse e-mail.', 'All selected records have an email address.')
+          : ici(`${formater(m.sansAdresse)} n’ont pas d’adresse e-mail et sortiront de la chaîne avant cet étage.`, `${formater(m.sansAdresse)} have no email address and will leave the chain before this stage.`),
       };
     }
     if (m.connusInjoignables === null) {
@@ -132,9 +133,9 @@ export function repartitionPrevue(
           // retenu, il y a des arrivants. La phrase par défaut serait lue comme « la campagne part à tout
           // l'espace », c'est-à-dire l'inverse de ce qui va se passer.
           ? (m.motifNonPrevisible === 'fil_de_l_eau'
-            ? `Chaque contact qui arrive par l’adresse choisie recevra le message en ${libelle}.`
-            : `Tous les contacts retenus partiront en ${libelle}.`)
-          : `Ceux qui échouent en ${LIBELLE_CANAL[tries[0]?.canal ?? 'whatsapp']} basculeront en ${libelle}. ${raisonDuSilence(m.motifNonPrevisible)}`,
+            ? ici(`Chaque contact qui arrive par l’adresse choisie recevra le message en ${libelle}.`, `Every contact who arrives through the chosen address will receive the message over ${libelle}.`)
+            : ici(`Tous les contacts retenus partiront en ${libelle}.`, `All selected contacts will be sent the message over ${libelle}.`))
+          : ici(`Ceux qui échouent en ${LIBELLE_CANAL[tries[0]?.canal ?? 'whatsapp']} basculeront en ${libelle}. ${raisonDuSilence(m.motifNonPrevisible)}`, `Those that fail over ${LIBELLE_CANAL[tries[0]?.canal ?? 'whatsapp']} will fall back to ${libelle}. ${raisonDuSilence(m.motifNonPrevisible)}`),
       };
     }
     if (etage.rang === RANG_INITIAL) {
@@ -142,11 +143,11 @@ export function repartitionPrevue(
       // donc de deux instants. Un import ou une mesure de joignabilité arrivée entre les deux peut rendre
       // le second plus grand que le premier, et « -3 partiront en WhatsApp » serait lu comme un bug.
       const n = Math.max(0, m.retenus - m.connusInjoignables);
-      return { rang: etage.rang, canal: etage.canal, nombre: n, texte: `${formater(n)} partiront en ${libelle}.` };
+      return { rang: etage.rang, canal: etage.canal, nombre: n, texte: ici(`${formater(n)} partiront en ${libelle}.`, `${formater(n)} will go out over ${libelle}.`) };
     }
     return {
       rang: etage.rang, canal: etage.canal, nombre: m.connusInjoignables,
-      texte: `${formater(m.connusInjoignables)} basculeront en ${libelle}.`,
+      texte: ici(`${formater(m.connusInjoignables)} basculeront en ${libelle}.`, `${formater(m.connusInjoignables)} will fall back to ${libelle}.`),
     };
   });
 }
@@ -179,10 +180,10 @@ export function champEmailSuggere(champs: Array<{ key: string; label: string }>)
  * enverrait chercher un problème de configuration là où il y a eu un hoquet réseau.
  */
 function raisonDuSilence(motif: MesuresAudience['motifNonPrevisible']): string {
-  if (motif === 'canal') return "Ce nombre n’est pas prévisible : la joignabilité n’est mémorisée que sur WhatsApp.";
-  if (motif === 'selection') return "Ce nombre n’est pas prévisible : l’audience est une sélection de contacts, et la joignabilité ne se compte que par filtre.";
-  if (motif === 'fil_de_l_eau') return "Ce nombre n’est pas prévisible : les contacts arrivent au fil de l’eau, ils n’existent pas encore.";
-  return "Ce nombre n’a pas pu être lu.";
+  if (motif === 'canal') return ici('Ce nombre n’est pas prévisible : la joignabilité n’est mémorisée que sur WhatsApp.', 'This number cannot be predicted: reachability is only remembered for WhatsApp.');
+  if (motif === 'selection') return ici('Ce nombre n’est pas prévisible : l’audience est une sélection de contacts, et la joignabilité ne se compte que par filtre.', 'This number cannot be predicted: the audience is a selection of contacts, and reachability can only be counted by filter.');
+  if (motif === 'fil_de_l_eau') return ici('Ce nombre n’est pas prévisible : les contacts arrivent au fil de l’eau, ils n’existent pas encore.', 'This number cannot be predicted: contacts arrive over time, they do not exist yet.');
+  return ici('Ce nombre n’a pas pu être lu.', 'This number could not be read.');
 }
 
 /**

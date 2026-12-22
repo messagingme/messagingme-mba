@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { TemplateForm, type CreatedTemplate } from '@/components/TemplateForm';
 import type { TemplateSummary } from '@/lib/api';
 import { Icone } from '@/components/Icone';
+import { useT, useLocale } from '@/lib/i18n';
 import { statutTemplate } from '@/lib/format';
 
 /**
@@ -60,6 +61,8 @@ export function CreationModeleEnLigne({
   /** Le formulaire est rendu dans une COLONNE : son aperçu passe sous les champs au lieu de se mettre à côté. */
   colonneEtroite?: boolean;
 }) {
+  const t = useT();
+  const { locale } = useLocale();
   const [ouvert, setOuvert] = useState(false);
   /** Une vérification est en vol. Sert à ce qu'un clic produise TOUJOURS quelque chose à l'écran. */
   const [verifEnCours, setVerifEnCours] = useState(false);
@@ -125,40 +128,40 @@ export function CreationModeleEnLigne({
   }, [soumis, templates, nomChoisi]);
 
   if (soumis) {
+    const statut = statutTemplate(soumis.status, locale).toLowerCase();
     return (
       <div className="mt-2 w-full rounded-carte border border-brand-200 bg-brand-50/40 p-4" data-testid="template-soumis">
         {soumis.status === 'APPROVED' ? (
           <>
             <p className="flex items-center gap-1.5 text-sm font-medium text-ink-900">
-              <Icone nom="valide" className="text-succes-700" />Modèle « {soumis.name} » approuvé par Meta.
+              <Icone nom="valide" className="text-succes-700" />{t(`Modèle « ${soumis.name} » approuvé par Meta.`, `Template “${soumis.name}” approved by Meta.`)}
             </p>
             {/* ⚠️ LA PHRASE SUIT L'ÉTAT RÉEL, PAS LE STATUT. La sélection automatique s'abstient quand un
                 autre modèle a été choisi pendant l'attente : dire « il est sélectionné » dans ce cas
                 précis, c'est mentir exactement là où la garde a été écrite pour protéger le choix. */}
             <p className="mt-1 text-xs text-ink-500">
               {nomChoisi === soumis.name
-                ? 'Il est sélectionné pour cet envoi, vous pouvez continuer.'
-                : 'Choisissez-le dans la liste ci-dessus pour l’utiliser.'}
+                ? t('Il est sélectionné pour cet envoi, vous pouvez continuer.', 'It is selected for this send, you can continue.')
+                : t('Choisissez-le dans la liste ci-dessus pour l’utiliser.', 'Pick it in the list above to use it.')}
             </p>
           </>
         ) : soumis.status === 'REJECTED' ? (
           <>
             <p className="flex items-center gap-1.5 text-sm font-medium text-ink-900">
-              <Icone nom="refuse" className="text-danger-700" />Modèle « {soumis.name} » refusé par Meta.
+              <Icone nom="refuse" className="text-danger-700" />{t(`Modèle « ${soumis.name} » refusé par Meta.`, `Template “${soumis.name}” rejected by Meta.`)}
             </p>
             {/* Le motif du refus n'est pas récupéré par la liste : ne pas prétendre l'expliquer ici. */}
             <p className="mt-1 text-xs text-ink-500">
-              Le motif est indiqué par Meta dans l’écran Modèles. Corrigez-le là-bas, ou créez-en un autre.
+              {t('Le motif est indiqué par Meta dans l’écran Modèles. Corrigez-le là-bas, ou créez-en un autre.', 'Meta gives the reason on the Templates screen. Fix it there, or create another one.')}
             </p>
           </>
         ) : (
           <>
             <p className="text-sm font-medium text-ink-900">
-              Modèle « {soumis.name} » soumis (statut : {statutTemplate(soumis.status, 'fr').toLowerCase()}).
+              {t(`Modèle « ${soumis.name} » soumis (statut : ${statut}).`, `Template “${soumis.name}” submitted (status: ${statut}).`)}
             </p>
             <p className="mt-1 text-xs text-ink-500">
-              Il passe en revue chez Meta. On vérifie automatiquement et il sera sélectionné dès qu’il est
-              approuvé : rien à faire, vous pouvez préparer le reste de la campagne.
+              {t('Il passe en revue chez Meta. On vérifie automatiquement et il sera sélectionné dès qu’il est approuvé : rien à faire, vous pouvez préparer le reste de la campagne.', 'Meta is reviewing it. We check automatically and it will be selected as soon as it is approved: nothing to do, you can prepare the rest of the campaign.')}
             </p>
           </>
         )}
@@ -171,11 +174,11 @@ export function CreationModeleEnLigne({
               data-testid="verifier-statut"
               className="text-xs text-brand-600 hover:underline disabled:text-ink-400 disabled:no-underline"
             >
-              {verifEnCours ? 'Vérification…' : 'Vérifier maintenant'}
+              {verifEnCours ? t('Vérification…', 'Checking…') : t('Vérifier maintenant', 'Check now')}
             </button>
           )}
           <button type="button" onClick={() => onSoumis(null)} className="text-xs text-ink-500 hover:underline">
-            Fermer
+            {t('Fermer', 'Close')}
           </button>
         </div>
       </div>
@@ -191,7 +194,7 @@ export function CreationModeleEnLigne({
           colonneEtroite={colonneEtroite}
         />
         <button type="button" onClick={() => setOuvert(false)} className="mt-2 text-xs text-ink-500 hover:underline">
-          Annuler
+          {t('Annuler', 'Cancel')}
         </button>
       </div>
     );
@@ -204,7 +207,7 @@ export function CreationModeleEnLigne({
       data-testid="creer-modele"
       className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline"
     >
-      <Icone nom="ajouter" taille="petite" />Créer un nouveau modèle
+      <Icone nom="ajouter" taille="petite" />{t('Créer un nouveau modèle', 'Create a new template')}
     </button>
   );
 }

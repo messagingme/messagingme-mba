@@ -137,7 +137,7 @@ export function ContactFilterPanel({
           </select>
         </label>
         <label className="flex flex-col gap-1 text-xs text-ink-500">
-          Email
+          {t('Email', 'Email')}
           <div className="flex gap-2">
             <select value={emailMode} onChange={(e) => setEmail(e.target.value as typeof emailMode)} className={`${inputClsAuto} bg-white`}>
               <option value="">{t('tous', 'all')}</option>
@@ -201,7 +201,7 @@ export function ContactFilterPanel({
           <div className="inline-flex overflow-hidden rounded-controle border border-ink-200">
             {(['and', 'or'] as const).map((m) => (
               <button key={m} type="button" onClick={() => set({ tagMode: m })} className={`px-2 py-0.5 text-xs ${(filters.tagMode ?? 'and') === m ? 'bg-brand-600 text-white' : 'bg-white text-ink-500 hover:bg-ink-50'}`}>
-                {m === 'and' ? t('tous', 'all') : t('au moins un', 'any')}
+                {m === 'and' ? t('toutes', 'all') : t('au moins une', 'any')}
               </button>
             ))}
           </div>

@@ -431,6 +431,22 @@ de paiement.
 - **Code mort** : la branche `etat === 'free'` de la ligne (`QuiRegleMeta.tsx`) n'est plus atteignable dans la console.
 - **`CarteDeChoix`** : le lien « En savoir plus » s'étire sur toute la largeur (`self-start`).
 
+## La console en six langues : ce qui reste (2026-12-22)
+
+Plan `docs/superpowers/plans/2026-12-22-console-six-langues.md`, lots 1 et 2 livrés.
+- **Le lot 3 : les e-mails dans les six langues**, et « Traduire les messages reçus » vers l'espagnol, le portugais,
+  l'allemand et l'italien. Le serveur n'accepte que `fr` et `en` : les contraintes d'`identities.langue`,
+  `inscriptions_attente.langue` et `emails_produit_textes.langue`, `LangueConsole` (`src/traduction/traduire.ts`), les
+  textes de `src/emails-produit/catalogue.ts` et l'e-mail d'inscription.
+- **Le bot d'aide et le récapitulatif de la veille** répondent en anglais dans les quatre langues neuves (`src/aide/repondre.ts`,
+  `src/aide/recap-rendu.ts` : `'fr' | 'en'`). Le bot peut répondre dans la langue de la question ; ses fiches restent en anglais.
+- **Les refus écrits par l'API en français** s'affichent tels quels dans les cinq autres langues.
+- **Les attestations** Shopify, WooCommerce et Klaviyo restent en français ou en anglais : le texte coché est enregistré,
+  et le serveur ne connaît que ces deux-là.
+- **À l'ouverture dans une langue neuve** (relecture du 2026-12-22) : l'écran s'affiche en français le temps que le
+  dictionnaire arrive (`web/lib/i18n.tsx`, comme l'anglais avant lui, en plus long), et les effets qui dépendent de `t`
+  relisent leurs données une seconde fois. Rien de faux à l'écran ; à reprendre si l'attente se voit chez un client.
+
 ## 🟡 La vitrine portugaise : ce que la relecture du lot A laisse ouvert (2026-12-17, aucun rouge)
 
 - **Des faits propres à la France, traduits tels quels avec « na França »** : la FAQ du simulateur (qui s'ouvre pourtant sur
@@ -445,9 +461,11 @@ de paiement.
   à connaître.
 - **Le bouton « Envoyer à N contacts »** de la console : aucun libellé anglais connu, les pages le citent en français ou
   le décrivent (« o botão de envio »).
-- **L'aide portugaise (lot B)** : la console affiche encore en français l'assistant de campagne (« Quand ? », « Plus
-  tard »), les champs Calendly, la mention « Pièce reçue le … » et les messages du bloc Question (« Choisir »,
-  « Formulaire : ») : l'aide les cite en français, comme l'aide anglaise. « Resume the parcours… » est à moitié traduit
+- **L'aide portugaise (lot B) cite les boutons de la console EN ANGLAIS**, alors que la console existe en portugais depuis
+  le 2026-12-22 (« New template » à l'écran « Novo modelo ») : reprendre chaque libellé cité dans
+  `web/lib/langues/pt.json`, puis refaire les captures. L'aide anglaise, elle, cite encore en français l'assistant de
+  campagne (« Quand ? », « Plus tard »), qui a son anglais depuis le même jour, les champs Calendly, la mention « Pièce
+  reçue le … » et les messages du bloc Question (« Choisir », « Formulaire : »). « Resume the parcours… » est à moitié traduit
   dans la console ; l'aide anglaise dit « My dashboards » là où la console affiche « My reports ». Les dates de la
   console sont à l'heure de Paris ; la page du bloc Condition parle des départements d'outre-mer.
 - **La recherche du menu de l'aide portugaise** ne lit que le titre d'un article (`motsPt` recalcule sur le texte affiché),

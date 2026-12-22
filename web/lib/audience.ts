@@ -1,4 +1,5 @@
 import { filtersActive, type BulkTarget, type ContactFilters } from './contact-filters';
+import { ici } from './locale';
 import { cibleContacts, selectionTout, type SelectionContacts } from './selection-contacts';
 
 /**
@@ -135,12 +136,12 @@ export function libelleAudience(a: AudienceChoix): string {
   // 🔴 AU FIL DE L'EAU, IL N'Y A NI FILTRE NI COCHE À DÉCRIRE, et la valeur RÉSIDUELLE de `selection`
   // dirait « tous les contacts », c'est-à-dire exactement le contraire : cette campagne n'envoie à
   // personne qui soit déjà là. Le mode se lit donc en premier, avant tout le reste.
-  if (auFilDeLEau(a)) return 'au fil de l’eau, par une adresse entrante';
-  if (!a.selection.toutFiltre) return 'contacts choisis un par un';
+  if (auFilDeLEau(a)) return ici('au fil de l’eau, par une adresse entrante', 'over time, through an incoming address');
+  if (!a.selection.toutFiltre) return ici('contacts choisis un par un', 'contacts chosen one by one');
   // ⚠️ `filtersActive` PLUTÔT QU'UN COMPTE DE CLÉS : un objet `{ tags: [] }` porte une clé et ne filtre
   // rien. Le mini-CRM tranche déjà cette question, et s'en donner une seconde réponse ici la ferait
   // dériver de l'autre à la première clé ajoutée.
   const exclus = a.selection.exclus.size;
-  const base = filtersActive(a.filtres) ? 'tous ceux qui correspondent aux filtres' : 'tous les contacts';
-  return exclus === 0 ? base : `${base}, moins ${exclus} décoché(s)`;
+  const base = filtersActive(a.filtres) ? ici('tous ceux qui correspondent aux filtres', 'everyone who matches the filters') : ici('tous les contacts', 'all contacts');
+  return exclus === 0 ? base : ici(`${base}, moins ${exclus} décoché(s)`, `${base}, minus ${exclus} unticked`);
 }

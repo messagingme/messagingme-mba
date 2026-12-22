@@ -20,6 +20,7 @@ import { SoloOffre } from '@/components/SoloOffre';
 import { EssaiOffre } from '@/components/EssaiOffre';
 import type { Session } from '@/lib/session';
 import { useT } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { oublierOffre, relireOffre, useOffre } from '@/lib/use-offre';
 import { changerSieges, demarrerEssai, payerPro, portailPro, rendreNumero } from '@/lib/api/offre';
 import { ApiError, erreurDeChargement } from '@/lib/http';
@@ -296,7 +297,7 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
   const [fr, en, s] = [fmtNum(enTrop, 'fr'), fmtNum(enTrop, 'en'), enTrop > 1 ? 's' : ''];
   const alerteContacts = enTrop === 0 ? undefined
     : t(`Votre espace compte ${fr} contact${s} de trop : tant qu’il est plein, aucun contact ne peut être créé ni importé, et un nouveau client qui vous écrit n’entre pas. Demandez à Claude d’en supprimer au moins ${fr}, et quelques-uns de plus pour laisser entrer de nouveaux clients (par exemple les plus anciens, ou ceux d’une étiquette) : tant que l’espace dépasse sa limite, ces suppressions ne sont pas limitées par jour.`,
-      `Your workspace has ${en} contact${s} too many: as long as it is full, no contact can be created or imported, and a new customer who writes to you does not get in. Ask Claude to delete at least ${en} of them, and a few more to let new customers in (for example the oldest, or those with a tag): as long as the workspace is above its limit, these deletions are not capped per day.`);
+      `Your workspace is ${en} over its contact limit: as long as it is full, no contact can be created or imported, and a new customer who writes to you does not get in. Ask Claude to delete at least ${en} of them, and a few more to let new customers in (for example the oldest, or those with a tag): as long as the workspace is above its limit, these deletions are not capped per day.`);
   const jauges: Array<{ cle: string; libelle: string; utilise: number | null; max: number | null; note?: string; alerte?: string }> = [
     // Tous les contacts comptent, ceux qui écrivent compris, dans toutes les offres (2026-11-25).
     { cle: 'contacts', libelle: t('Contacts', 'Contacts'), utilise: vue.usage.contacts, max: vue.limites.contacts,
@@ -539,7 +540,7 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
           {vue.essai?.finLe && (
             <p className="w-full text-sm text-ink-700" data-testid="offre-essai-fin">
               {t(`Votre essai de la formule Pro se termine le ${new Date(vue.essai.finLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} : sans résiliation, le premier paiement a lieu ce jour-là.`,
-                `Your Pro trial ends on ${new Date(vue.essai.finLe).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}: unless you cancel, the first payment happens that day.`)}
+                `Your Pro trial ends on ${new Date(vue.essai.finLe).toLocaleDateString(balise('en'), { day: 'numeric', month: 'long', year: 'numeric' })}: unless you cancel, the first payment happens that day.`)}
             </p>
           )}
           <p className="min-w-0 flex-1 text-sm text-ink-500">

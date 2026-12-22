@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import type { ContactFieldFilter } from '@/lib/api';
 import { inputClsAuto } from '@/lib/ui';
 import {
@@ -86,7 +87,7 @@ function dateCourte(iso: string, langue: 'fr' | 'en'): string {
   const d = new Date(`${iso}T12:00:00Z`);
   return Number.isNaN(d.getTime())
     ? iso
-    : d.toLocaleDateString(langue === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    : d.toLocaleDateString(balise(langue), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
 /**

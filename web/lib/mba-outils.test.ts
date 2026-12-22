@@ -4,6 +4,12 @@ import {
   chezMetaSansLigne, valeursPermises,
 } from './mba-outils';
 import type { OutilMbaVue } from './partage/outils-mba';
+import { creerTraducteur } from './dictionnaire';
+import { estTitreDeChamp, titreDuChamp } from './agent-outils';
+import es from './langues/es.json';
+import pt from './langues/pt.json';
+import de from './langues/de.json';
+import it_ from './langues/it.json';
 
 /**
  * Les aides pures de l'onglet « Outils » de l'agent de Meta (spec 2026-09-21-outils-maison-mba, § 9).
@@ -118,6 +124,11 @@ describe('le nom technique et les consignes', () => {
     expect(TEXTES_PAR_TYPE.tag.quand[0]).toContain(PLACEHOLDER);
   });
 
+  it.each(Object.entries({ es, pt, de, it: it_ }))('🔴 et dans la consigne traduite (%s) : sa marque est reconnue', (_langue, dico) => {
+    const traduire = creerTraducteur(dico);
+    for (const x of Object.values(TEXTES_PAR_TYPE)) expect(consigneIncomplete(traduire(x.quand[0], x.quand[1]))).toBe(true);
+  });
+
   it('🔴 bloc et scénario : l’agent annonce en une phrase, ne passe pas la main, et peut relancer plus tard (essais du 2026-09-22)', () => {
     for (const type of ['bloc', 'scenario'] as const) {
       const [fr, en] = TEXTES_PAR_TYPE[type].quand;
@@ -129,5 +140,15 @@ describe('le nom technique et les consignes', () => {
       expect(TEXTES_PAR_TYPE[type].pasQuand[0]).toContain('même message du client');
     }
     expect(TEXTES_PAR_TYPE.scenario.quand[0]).toContain('même si tu l’as déjà fait plus tôt');
+  });
+});
+
+describe('le titre proposé d’un outil « Enregistrer une information »', () => {
+  it('🔴 est reconnu dans les six langues, sinon il resterait sur le premier champ choisi', () => {
+    const [fr, en] = titreDuChamp('Ville');
+    const titres = [fr, en, ...[es, pt, de, it_].map((d) => creerTraducteur(d)(fr, en))];
+    expect(new Set(titres).size).toBe(6);
+    expect(titres.filter((x) => !estTitreDeChamp(x))).toEqual([]);
+    expect(estTitreDeChamp('Noter la ville')).toBe(false);
   });
 });

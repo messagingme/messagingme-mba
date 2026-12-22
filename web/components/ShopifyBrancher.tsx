@@ -174,7 +174,7 @@ export function ShopifyBrancher({ tenantId, rebrancher = false, onBranche }: {
           {locale !== 'en' && (
             <>
               {' '}
-              <CaptureAuSurvol src={`${captures}/4-publier.webp`} testid="shopify-capture-publier" alt="La fenêtre « Publication de la version », bouton Publier" />
+              <CaptureAuSurvol src={`${captures}/4-publier.webp`} testid="shopify-capture-publier" alt={t('La fenêtre « Publication de la version », bouton Publier', 'The version release window, Release button')} />
             </>
           )}
         </span>
@@ -187,9 +187,9 @@ export function ShopifyBrancher({ tenantId, rebrancher = false, onBranche }: {
         {locale !== 'en' && (
           <>
             {' '}
-            <CaptureAuSurvol src={`${captures}/5-installer.webp`} testid="shopify-capture-installer" alt="Le menu « ⋮ » de la ligne de l’appli, Installer l’appli" />
+            <CaptureAuSurvol src={`${captures}/5-installer.webp`} testid="shopify-capture-installer" alt={t('Le menu « ⋮ » de la ligne de l’appli, Installer l’appli', 'The “⋮” menu on the app’s row, Install app')} />
             {' · '}
-            <CaptureAuSurvol src={`${captures}/6-installer-confirmer.webp`} testid="shopify-capture-installer-confirmer" alt="L’écran « Installer l’application », l’avertissement et le bouton Installer" />
+            <CaptureAuSurvol src={`${captures}/6-installer-confirmer.webp`} testid="shopify-capture-installer-confirmer" alt={t('L’écran « Installer l’application », l’avertissement et le bouton Installer', 'The app installation screen, the warning and the Install button')} />
           </>
         )}
       </li>

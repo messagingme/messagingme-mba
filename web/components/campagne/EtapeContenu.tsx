@@ -29,6 +29,7 @@ import type { TemplateSummary } from '@/lib/api';
 import type { CapacitesEspace, ContenuEtage, Devenir, EtatCampagne, ReferencesContenu } from '@/components/campagne/AssistantCampagne';
 import { TitrePage } from '@/components/TitrePage';
 import { SourceDeVariable } from '@/components/SourceDeVariable';
+import { useT, useLocale } from '@/lib/i18n';
 import { Icone } from '@/components/Icone';
 
 /**
@@ -150,6 +151,7 @@ export function EtapeContenu({
    */
   onContenu: (rang: number, patch: Partial<ContenuEtage>) => void;
 }) {
+  const t = useT();
   /**
    * Les cadres dépliés. L'état est local, il ne décrit pas la campagne.
    *
@@ -163,9 +165,9 @@ export function EtapeContenu({
 
   return (
     <section data-testid="etape-contenu" className="w-full">
-      <TitrePage>Que reçoivent les contacts ?</TitrePage>
+      <TitrePage>{t('Que reçoivent les contacts ?', 'What do contacts receive?')}</TitrePage>
       <p className="mt-1 text-sm text-ink-500">
-        Un cadre par étage de la chaîne, dans l’ordre d’envoi.
+        {t('Un cadre par étage de la chaîne, dans l’ordre d’envoi.', 'One box per stage of the chain, in sending order.')}
       </p>
 
       {/*
@@ -177,8 +179,7 @@ export function EtapeContenu({
       */}
       {chaine.length === 0 && (
         <p className="mt-4 rounded-controle bg-alerte-50 px-3 py-2 text-sm text-ink-900" data-testid="contenu-sans-canal">
-          Aucun canal n’est choisi : revenez à l’étape Canal pour dire par où partent les
-          messages, et les étages à remplir apparaîtront ici.
+          {t('Aucun canal n’est choisi : revenez à l’étape Canal pour dire par où partent les messages, et les étages à remplir apparaîtront ici.', 'No channel is chosen: go back to the Channel step to say how the messages go out, and the stages to fill in will appear here.')}
         </p>
       )}
 
@@ -232,9 +233,9 @@ export function EtapeContenu({
       {rangsIncomplets.length > 0 && (
         <p className="mt-4 rounded-controle bg-alerte-50 px-3 py-2 text-sm text-ink-900" data-testid="contenu-incomplet">
           {rangsIncomplets.length === 1
-            ? `Le contenu de l’étage ${rangsIncomplets[0]} n’est pas encore choisi.`
-            : `Le contenu des étages ${rangsIncomplets.join(', ')} n’est pas encore choisi.`}
-          {' '}Remplissez-le pour passer à la suite.
+            ? t(`Le contenu de l’étage ${rangsIncomplets[0]} n’est pas encore choisi.`, `The content of stage ${rangsIncomplets[0]} is not chosen yet.`)
+            : t(`Le contenu des étages ${rangsIncomplets.join(', ')} n’est pas encore choisi.`, `The content of stages ${rangsIncomplets.join(', ')} is not chosen yet.`)}
+          {' '}{t('Remplissez-le pour passer à la suite.', 'Fill it in to move on.')}
         </p>
       )}
     </section>
@@ -280,6 +281,7 @@ function CadreEtage({
   onModeleSoumis: (t: CreatedTemplate | null) => void;
   onChange: (patch: Partial<ContenuEtage>) => void;
 }) {
+  const t = useT();
   const titreId = `etage-titre-${etage.rang}`;
   return (
     /**
@@ -301,7 +303,7 @@ function CadreEtage({
         className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left hover:bg-ink-50"
       >
         <span id={titreId} className="min-w-0 break-words text-sm font-medium text-ink-900">
-          Étage {etage.rang} · {LIBELLE_CANAL[etage.canal]}
+          {t(`Étage ${etage.rang}`, `Stage ${etage.rang}`)} · {LIBELLE_CANAL[etage.canal]}
         </span>
         <Icone nom="deplier" taille="petite" className={`text-ink-400 transition-transform duration-150 ${ouvert ? 'rotate-180' : ''}`} />
       </button>
@@ -349,7 +351,7 @@ function CadreEtage({
           <div className="mt-4 border-t border-ink-100 pt-4">
             {contenu.formule === 'avec_scenario' ? (
               <p className="text-sm text-ink-500" data-testid={`devenir-scenario-${etage.rang}`}>
-                Ce qui se passe quand le contact répond à cet étage est réglé dans le scénario.
+                {t('Ce qui se passe quand le contact répond à cet étage est réglé dans le scénario.', 'What happens when the contact replies at this stage is set in the scenario.')}
               </p>
             ) : (
               <BlocDevenirEtage rang={etage.rang} canal={etage.canal} contenu={contenu} capacites={capacites} onChange={onChange} />
@@ -398,6 +400,7 @@ function BlocDevenirEtage({
   capacites: CapacitesEspace;
   onChange: (patch: Partial<ContenuEtage>) => void;
 }) {
+  const t = useT();
   const surWhatsApp = canal === 'whatsapp';
   const options = optionsDuRepondeur(
     surWhatsApp && capacites.repondeurs
@@ -414,17 +417,17 @@ function BlocDevenirEtage({
    */
   const choixConnu = options.some((o) => o.valeur === choix);
   const aide = choix === 'espace'
-    ? 'Le répondeur réglé sur l’Accueil, comme pour tout message que personne ne tient.'
+    ? t('Le répondeur réglé sur l’Accueil, comme pour tout message que personne ne tient.', 'The responder set on Home, as for any message nobody is handling.')
     : choix === 'mba'
-      ? 'Il répond à la première réponse du contact, et garde la conversation jusqu’à ce qu’il la passe à votre équipe.'
-      : 'Il répond à la première réponse du contact. Une fois la conversation close, les messages suivants reviennent au répondeur de l’espace.';
+      ? t('Il répond à la première réponse du contact, et garde la conversation jusqu’à ce qu’il la passe à votre équipe.', 'It answers the contact’s first reply, and keeps the conversation until it hands it to your team.')
+      : t('Il répond à la première réponse du contact. Une fois la conversation close, les messages suivants reviennent au répondeur de l’espace.', 'It answers the contact’s first reply. Once the conversation is closed, later messages go back to the workspace responder.');
   return (
     <div data-testid={`bloc-devenir-${rang}`}>
-      <p className="text-sm font-medium text-ink-900">Que se passe-t-il quand le contact répond ?</p>
+      <p className="text-sm font-medium text-ink-900">{t('Que se passe-t-il quand le contact répond ?', 'What happens when the contact replies?')}</p>
       <div className="mt-3 space-y-2">
         <Radio
           groupe={`devenir-${rang}`}
-          libelle="Le répondeur automatique prend la main"
+          libelle={t('Le répondeur automatique prend la main', 'The automatic responder takes over')}
           coche={contenu.devenir === 'mba'}
           desactive={!possible}
           // 🔴 Le choix par défaut est ÉCRIT dans l'étage au clic (`choixParDefaut`), jamais seulement affiché : en mode
@@ -440,15 +443,15 @@ function BlocDevenirEtage({
         {surWhatsApp && contenu.devenir === 'mba' && (possible || contenu.repondeur !== undefined) && (
           <div className="ml-6" data-testid={`repondeur-bloc-${rang}`}>
             <label className="block w-full text-sm">
-              <span className="block text-xs font-medium text-ink-700">Quel répondeur ?</span>
+              <span className="block text-xs font-medium text-ink-700">{t('Quel répondeur ?', 'Which responder?')}</span>
               <select
                 value={choix}
                 onChange={(e) => { const v = lireChoixRepondeur(e.target.value); if (v) onChange({ repondeur: v }); }}
                 data-testid={`repondeur-${rang}`}
-                aria-label="Quel répondeur ?"
+                aria-label={t('Quel répondeur ?', 'Which responder?')}
                 className="mt-1 w-full rounded-controle border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400"
               >
-                {!choixConnu && <option value={choix} disabled>Le répondeur choisi n’est plus proposé</option>}
+                {!choixConnu && <option value={choix} disabled>{t('Le répondeur choisi n’est plus proposé', 'The chosen responder is no longer offered')}</option>}
                 {options.map((o) => (
                   <option key={o.valeur} value={o.valeur} disabled={o.raison !== null}>{o.libelle}</option>
                 ))}
@@ -456,12 +459,12 @@ function BlocDevenirEtage({
             </label>
             {choixIndisponible(contenu.repondeur, options) && (
               <p className="mt-2 rounded-controle bg-alerte-50 px-3 py-2 text-xs text-ink-900" data-testid={`repondeur-indisponible-${rang}`}>
-                Ce répondeur n’est plus disponible : choisissez-en un autre.
+                {t('Ce répondeur n’est plus disponible : choisissez-en un autre.', 'This responder is no longer available: choose another one.')}
               </p>
             )}
             {indisponibles.length > 0 && (
               <ul className="mt-2 space-y-0.5 text-xs text-ink-500" data-testid={`repondeur-raisons-${rang}`}>
-                {indisponibles.map((o) => <li key={o.valeur}>{o.libelle} : {o.raison}</li>)}
+                {indisponibles.map((o) => <li key={o.valeur}>{t(`${o.libelle} : ${o.raison}`, `${o.libelle}: ${o.raison}`)}</li>)}
               </ul>
             )}
             <p className="mt-2 text-xs text-ink-500" data-testid={`repondeur-aide-${rang}`}>{aide}</p>
@@ -469,7 +472,7 @@ function BlocDevenirEtage({
         )}
         <Radio
           groupe={`devenir-${rang}`}
-          libelle="La conversation arrive dans l’Inbox"
+          libelle={t('La conversation arrive dans l’Inbox', 'The conversation goes to the Inbox')}
           coche={contenu.devenir === 'inbox'}
           onCheck={() => onChange({ devenir: 'inbox' })}
         />
@@ -478,17 +481,19 @@ function BlocDevenirEtage({
           Meta peut être allumé mais hors de l'offre, des agents actifs sans modèle, une liste pas encore lue). */}
       {!possible && (
         <div className="mt-3 rounded-controle bg-ink-50 px-3 py-2 text-xs text-ink-500" data-testid={`repondeur-aucun-${rang}`}>
-          <p>Aucun répondeur automatique n’est disponible{surWhatsApp ? ' :' : ' sur cet étage : le répondeur de l’Accueil ne répond pas automatiquement.'}</p>
+          <p>{surWhatsApp
+            ? t('Aucun répondeur automatique n’est disponible :', 'No automatic responder is available:')
+            : t('Aucun répondeur automatique n’est disponible sur cet étage : le répondeur de l’Accueil ne répond pas automatiquement.', 'No automatic responder is available at this stage: the responder set on Home does not answer automatically.')}</p>
           {surWhatsApp && (
             <ul className="mt-1 space-y-0.5">
-              {indisponibles.map((o) => <li key={o.valeur}>{o.libelle} : {o.raison}</li>)}
+              {indisponibles.map((o) => <li key={o.valeur}>{t(`${o.libelle} : ${o.raison}`, `${o.libelle}: ${o.raison}`)}</li>)}
             </ul>
           )}
         </div>
       )}
       {contenu.devenir === 'inbox' && (
         <p className="mt-3 rounded-controle bg-ink-50 px-3 py-2 text-xs text-ink-500">
-          Le répondeur automatique ne répondra pas : la conversation revient à votre équipe.
+          {t('Le répondeur automatique ne répondra pas : la conversation revient à votre équipe.', 'The automatic responder will not answer: the conversation goes to your team.')}
         </p>
       )}
     </div>
@@ -520,6 +525,7 @@ function CadreWhatsApp({
   onModeleSoumis: (t: CreatedTemplate | null) => void;
   onChange: (patch: Partial<ContenuEtage>) => void;
 }) {
+  const t = useT();
   /**
    * LES INDICES ARRIVENT APRÈS, ET UN SEUL CHOIX COMPTE.
    *
@@ -630,8 +636,8 @@ function CadreWhatsApp({
     <div className="w-full space-y-3">
       <Formule
         groupe="formule-whatsapp"
-        seul="Modèle seul"
-        avecScenario="Modèle et scénario"
+        seul={t('Modèle seul', 'Template only')}
+        avecScenario={t('Modèle et scénario', 'Template and scenario')}
         aides={{ seul: <AideModeleSeul />, avecScenario: <AideModeleEtScenario /> }}
         contenu={contenu}
         onChange={onChange}
@@ -649,15 +655,15 @@ function CadreWhatsApp({
       */}
       {contenu.formule === 'seul' && (
         <Selecteur
-          libelle="Modèle"
+          libelle={t('Modèle', 'Template')}
           testId={`modele-${rang}`}
           valeur={contenu.templateName ?? ''}
           onChange={choisirModele}
           options={references.templates.map((t) => ({
             valeur: t.name, libelle: `${t.name} (${t.language})`, groupe: groupeDuModele(t.name, references.origineDesModeles ?? {}),
           }))}
-          ordreDesGroupes={['Automations Shopify', 'Automations HubSpot', 'Automations WooCommerce', 'Autres modèles']}
-          vide="Aucun modèle approuvé sur cet espace."
+          ordreDesGroupes={[t('Automations Shopify', 'Shopify automations'), t('Automations HubSpot', 'HubSpot automations'), t('Automations WooCommerce', 'WooCommerce automations'), t('Autres modèles', 'Other templates')]}
+          vide={t('Aucun modèle approuvé sur cet espace.', 'No approved template in this workspace.')}
         />
       )}
       {/*
@@ -738,6 +744,7 @@ function ApercuModele({
   tpl: TemplateSummary | undefined;
   references: ReferencesContenu;
 }) {
+  const t = useT();
   // ⚠️ RIEN À MONTRER PLUTÔT QU'UN CADRE VIDE : un modèle sans corps (anciens modèles, `body` absent de la
   // liste) donnerait une bulle « Le message apparaîtra ici… » qui ressemble à une panne.
   if (!tpl?.body) return null;
@@ -746,7 +753,7 @@ function ApercuModele({
     <div className="w-full" data-testid={`apercu-${rang}`}>
       {parScenario && (
         <p className="mb-1 text-xs text-ink-500">
-          1<sup>er</sup> modèle envoyé par le scénario : <b>{tpl.name}</b>
+          {t('1er modèle envoyé par le scénario :', 'First template sent by the scenario:')} <b>{tpl.name}</b>
         </p>
       )}
       <div className="w-full max-w-xs">
@@ -791,12 +798,13 @@ function EditeurVariables({
   champs: UserFieldDef[];
   onChange: (lignes: VarRow[]) => void;
 }) {
+  const t = useT();
   if (nbVariables === 0) return null;
   const majLigne = (i: number, patch: Partial<VarRow>): void =>
     onChange(lignes.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   return (
     <div className="w-full" data-testid={`variables-${rang}`}>
-      <p className="text-sm font-medium text-ink-900">Variables ({nbVariables})</p>
+      <p className="text-sm font-medium text-ink-900">{t('Variables', 'Variables')} ({nbVariables})</p>
       <div className="mt-1 w-full space-y-2">
         {lignes.map((l, i) => (
           <SourceDeVariable
@@ -810,7 +818,7 @@ function EditeurVariables({
         ))}
       </div>
       <p className="mt-1.5 text-xs text-ink-500">
-        Un contact sans la valeur choisie est écarté de la campagne, et le récapitulatif le compte.
+        {t('Un contact sans la valeur choisie est écarté de la campagne, et le récapitulatif le compte.', 'A contact without the chosen value is left out of the campaign, and the summary counts it.')}
       </p>
     </div>
   );
@@ -857,6 +865,7 @@ function CadreRcs({
   rechargerMessagesRcs?: () => Promise<RcsMessage[]>;
   onChange: (patch: Partial<ContenuEtage>) => void;
 }) {
+  const t = useT();
   const image = contenu.imageRcs ?? '';
   // Le carrousel posé sur l'étage, relu en brouillon pour l'aperçu. `null` = l'étage porte un message simple.
   const carrousel = contenu.carrouselRcs ? versBrouillonCarrousel(contenu.carrouselRcs) : null;
@@ -864,8 +873,8 @@ function CadreRcs({
     <div className="w-full space-y-3">
       <Formule
         groupe="formule-rcs"
-        seul="Message seul"
-        avecScenario="Message et scénario"
+        seul={t('Message seul', 'Message only')}
+        avecScenario={t('Message et scénario', 'Message and scenario')}
         contenu={contenu}
         onChange={onChange}
       />
@@ -878,7 +887,7 @@ function CadreRcs({
         l'ouvrir à moitié réenregistrerait un message amputé.
       */}
       <Selecteur
-        libelle="Partir d’un message enregistré"
+        libelle={t('Partir d’un message enregistré', 'Start from a saved message')}
         testId={`rcs-bibliotheque-${rang}`}
         valeur=""
         onChange={(id) => {
@@ -886,8 +895,8 @@ function CadreRcs({
         }}
         options={references.messagesRcs
           .filter((m) => versBrouillonRcs(m.content) !== null || m.content?.kind === 'carousel')
-          .map((m) => ({ valeur: m.id, libelle: m.content?.kind === 'carousel' ? `${m.name} (carrousel)` : m.name }))}
-        vide="Aucun message RCS enregistré sur cet espace."
+          .map((m) => ({ valeur: m.id, libelle: m.content?.kind === 'carousel' ? t(`${m.name} (carrousel)`, `${m.name} (carousel)`) : m.name }))}
+        vide={t('Aucun message RCS enregistré sur cet espace.', 'No RCS message saved in this workspace.')}
       />
       {/*
         🔴 ÉCRIRE UN MESSAGE SANS QUITTER LA CAMPAGNE (Julien, 2026-09-24 : « il faut dire : partir d'un
@@ -932,7 +941,7 @@ function CadreRcs({
             <RcsCarouselPreview brouillon={carrousel} sansFond />
           </RcsPhoneFrame>
           <p className="text-xs text-ink-500">
-            {'Copié depuis la bibliothèque : pour le modifier, modifiez-le dans Contenu > Messages RCS, puis choisissez-le à nouveau ici.'}
+            {t('Copié depuis la bibliothèque : pour le modifier, modifiez-le dans Contenu > Messages RCS, puis choisissez-le à nouveau ici.', 'Copied from the library: to change it, edit it in Content > RCS messages, then choose it again here.')}
           </p>
           <button
             type="button"
@@ -940,7 +949,7 @@ function CadreRcs({
             data-testid={`rcs-carrousel-retirer-${rang}`}
             className="text-xs text-brand-600 hover:underline"
           >
-            Revenir à un message simple
+            {t('Revenir à un message simple', 'Back to a simple message')}
           </button>
         </div>
       ) : (
@@ -953,7 +962,7 @@ function CadreRcs({
         ci-dessous suivent donc le visuel, sans quoi l'écran laisserait saisir ce que l'envoi refuserait.
       */}
       <div>
-        <p className="text-sm font-medium text-ink-900">Visuel</p>
+        <p className="text-sm font-medium text-ink-900">{t('Visuel', 'Image')}</p>
         <div className="mt-1 w-full">
           <ChampImageHebergee
             tenantId={tenantId}
@@ -974,7 +983,7 @@ function CadreRcs({
         valeur={contenu.texteRcs ?? ''}
         onChange={(v) => onChange({ texteRcs: v })}
         fields={references.userFields}
-        label="Message"
+        label={t('Message', 'Message')}
         testId="rcs-texte"
         max={maxTexteRcs(image)}
       />
@@ -998,7 +1007,7 @@ function CadreRcs({
           Il était resté parce que le balayage cherchait le libellé d'un champ, pas le mot. Ne pas écrire
           « le seul » sans avoir balayé le MOT, sans distinction de casse, sur tout ce que le client lit.
         */}
-        <p className="text-sm font-medium text-ink-900">Boutons</p>
+        <p className="text-sm font-medium text-ink-900">{t('Boutons', 'Buttons')}</p>
         <div className="mt-1 w-full">
           <RcsButtonsEditor
             boutons={contenu.suggestions}
@@ -1013,7 +1022,7 @@ function CadreRcs({
       </>
       )}
       <p className="text-xs text-alerte-700">
-        Les contacts non joignables en RCS ne reçoivent rien et sont comptés « ignorés » dans le rapport.
+        {t('Les contacts non joignables en RCS ne reçoivent rien et sont comptés « ignorés » dans le rapport.', 'Contacts who cannot be reached over RCS receive nothing and are counted as “skipped” in the report.')}
       </p>
       {/* ⚠️ Un scénario RCS n'a pas de modèle WhatsApp à paramétrer : on ne pose que son identifiant.
           ⚠️ SON `testId` MANQUAIT (ajouté le 2026-09-14) : l'étage WhatsApp le posait, pas celui-ci, donc
@@ -1044,6 +1053,7 @@ function CadreEmail({
   references: ReferencesContenu;
   onChange: (patch: Partial<ContenuEtage>) => void;
 }) {
+  const t = useT();
   return (
     <div className="w-full space-y-3">
       {/* ⚠️ PAS DE SCÉNARIO À CET ÉTAGE, et ce n'est pas un oubli : un scénario est une CONVERSATION, et
@@ -1052,11 +1062,11 @@ function CadreEmail({
           fois, donc il n'y a jamais deux de ces champs à l'écran. Désigner celui-ci par son libellé
           buterait sur « Modèle » et « Modèle d'e-mail », que les requêtes par étiquette confondent. */}
       <Selecteur
-        libelle="Modèle d’e-mail"
+        libelle={t('Modèle d’e-mail', 'Email template')}
         valeur={contenu.emailTemplateId ?? ''}
         onChange={(v) => onChange({ emailTemplateId: v })}
         options={references.emailTemplates.map((t) => ({ valeur: t.id, libelle: t.name }))}
-        vide="Aucun modèle d’e-mail sur cet espace."
+        vide={t('Aucun modèle d’e-mail sur cet espace.', 'No email template in this workspace.')}
         testId="email-modele"
       />
       {/*
@@ -1073,15 +1083,14 @@ function CadreEmail({
         le récapitulatif le dit au lieu d'inventer un compte.
       */}
       <Selecteur
-        libelle="Champ qui porte l’adresse e-mail"
+        libelle={t('Champ qui porte l’adresse e-mail', 'Field holding the email address')}
         valeur={champEmailEffectif(contenu.emailChamp, references.userFields) ?? ''}
         onChange={(v) => onChange({ emailChamp: v })}
         options={references.userFields.map((f) => ({ valeur: f.key, libelle: `${f.label} (${f.key})` }))}
-        vide="Aucun champ perso sur cet espace : créez-en un dans Contacts > Champs perso."
+        vide={t('Aucun champ perso sur cet espace : créez-en un dans Contacts > Champs perso.', 'No custom field in this workspace: create one in Contacts > Custom fields.')}
       />
       <p className="rounded-controle bg-ink-50 px-3 py-2 text-xs text-ink-500">
-        L’e-mail part à l’adresse portée par ce champ. Un contact dont le champ est vide sort de
-        la chaîne avant cet étage.
+        {t('L’e-mail part à l’adresse portée par ce champ. Un contact dont le champ est vide sort de la chaîne avant cet étage.', 'The email goes to the address in this field. A contact whose field is empty leaves the chain before this stage.')}
       </p>
     </div>
   );
@@ -1174,18 +1183,18 @@ function BoutonDeBulle({ children }: { children: ReactNode }) {
 }
 
 function AideModeleSeul() {
+  const t = useT();
   return (
     <>
       <span className="block">
-        <span className="font-medium text-ink-900">Un modèle, sans suite prévue.</span> Le contact peut quand même
-        cliquer sur ses boutons ou répondre directement.
+        <span className="font-medium text-ink-900">{t('Un modèle, sans suite prévue.', 'A template, with nothing planned after it.')}</span> {t('Le contact peut quand même cliquer sur ses boutons ou répondre directement.', 'The contact can still tap its buttons or reply directly.')}
       </span>
       <span className="mt-2 block rounded-controle bg-[#efeae2] p-2.5">
         <span className="block w-56 max-w-full overflow-hidden rounded-controle rounded-tl-none bg-white shadow-sm">
           <span className="block px-2.5 py-1.5 text-[13px] text-ink-900">
-            Bonjour Camille, nos soldes commencent demain : -30 % sur toute la boutique.
+            {t('Bonjour Camille, nos soldes commencent demain : -30 % sur toute la boutique.', 'Hello Camille, our sale starts tomorrow: 30% off the whole store.')}
           </span>
-          <BoutonDeBulle><Icone nom="lien" taille="mini" className="mr-1 inline align-[-1px]" />Voir les offres</BoutonDeBulle>
+          <BoutonDeBulle><Icone nom="lien" taille="mini" className="mr-1 inline align-[-1px]" />{t('Voir les offres', 'See the offers')}</BoutonDeBulle>
         </span>
       </span>
     </>
@@ -1203,24 +1212,24 @@ function BlocMiniature({ type, children }: { type: string; children: ReactNode }
 }
 
 function AideModeleEtScenario() {
+  const t = useT();
   return (
     <>
       <span className="block">
-        <span className="font-medium text-ink-900">Un modèle qui ouvre un scénario.</span> Les étapes suivantes sont
-        prévues : appuyer sur un bouton peut envoyer un autre message, poser une question, passer à un agent IA…
+        <span className="font-medium text-ink-900">{t('Un modèle qui ouvre un scénario.', 'A template that opens a scenario.')}</span> {t('Les étapes suivantes sont prévues : appuyer sur un bouton peut envoyer un autre message, poser une question, passer à un agent IA…', 'The next steps are planned: tapping a button can send another message, ask a question, hand over to an AI agent…')}
       </span>
       <span className="mt-2 flex items-center gap-1 rounded-controle bg-ink-50 p-2.5">
-        <BlocMiniature type="Modèle">
-          <span className="block px-2 py-1.5 text-[11px] text-ink-900">Votre rendez-vous de jeudi 10 h tient toujours ?</span>
-          <span className="block border-t border-ink-100 px-2 py-1 text-[11px] font-medium text-[#027eb5]">Je confirme</span>
-          <span className="block border-t border-ink-100 px-2 py-1 text-[11px] font-medium text-[#027eb5]">Changer</span>
+        <BlocMiniature type={t('Modèle', 'Template')}>
+          <span className="block px-2 py-1.5 text-[11px] text-ink-900">{t('Votre rendez-vous de jeudi 10 h tient toujours ?', 'Is your appointment on Thursday at 10 still on?')}</span>
+          <span className="block border-t border-ink-100 px-2 py-1 text-[11px] font-medium text-[#027eb5]">{t('Je confirme', 'I confirm')}</span>
+          <span className="block border-t border-ink-100 px-2 py-1 text-[11px] font-medium text-[#027eb5]">{t('Changer', 'Change')}</span>
         </BlocMiniature>
         <span className="flex shrink-0 items-center text-brand-500">
           <span className="block w-3 border-t-2 border-brand-500" />
           <Icone nom="suivant" taille="petite" className="-ml-1" />
         </span>
-        <BlocMiniature type="Message rapide">
-          <span className="block px-2 py-1.5 text-[11px] text-ink-900">Merci, à jeudi 10 h !</span>
+        <BlocMiniature type={t('Message rapide', 'Quick message')}>
+          <span className="block px-2 py-1.5 text-[11px] text-ink-900">{t('Merci, à jeudi 10 h !', 'Thank you, see you Thursday at 10!')}</span>
         </BlocMiniature>
       </span>
     </>
@@ -1259,16 +1268,17 @@ function SelecteurScenario({
   /** Absente = pas de création à la volée. Cf. `EtapeContenu.rechargerScenarios`. */
   rechargerScenarios?: () => Promise<WorkflowSummary[]>;
 }) {
+  const t = useT();
   return (
     <div className="space-y-1">
     <Selecteur
-      libelle="Scénario"
+      libelle={t('Scénario', 'Scenario')}
       {...(testId ? { testId } : {})}
       valeur={contenu.workflowId ?? ''}
       onChange={onChange}
       options={scenariosPourEtage(references.workflows, canal).map((w) => ({ valeur: w.id, libelle: w.name, groupe: groupeDuScenario(w.rayon) }))}
-      ordreDesGroupes={['Scénarios', 'Automations Shopify', 'Automations HubSpot', 'Automations WooCommerce']}
-      vide="Aucun scénario ne peut ouvrir cet étage."
+      ordreDesGroupes={[t('Scénarios', 'Scenarios'), t('Automations Shopify', 'Shopify automations'), t('Automations HubSpot', 'HubSpot automations'), t('Automations WooCommerce', 'WooCommerce automations')]}
+      vide={t('Aucun scénario ne peut ouvrir cet étage.', 'No scenario can open this stage.')}
     />
     {/*
       ⚠️ L'ENTRÉE EST SOUS LE SÉLECTEUR ET NON DEDANS. Une option « Créer un scénario » dans la liste
@@ -1314,26 +1324,28 @@ function BlocAssignation({
   nbDestinataires: number | null;
   onChange: (patch: Partial<EtatCampagne>) => void;
 }) {
+  const t = useT();
+  const { locale } = useLocale();
   return (
     <div data-testid="bloc-assignation" className="mt-6 w-full rounded-carte border border-ink-200 p-4">
         <div className="mt-4 border-t border-ink-100 pt-4">
-          <p className="text-sm font-medium text-ink-900">À qui va la conversation ?</p>
+          <p className="text-sm font-medium text-ink-900">{t('À qui va la conversation ?', 'Who gets the conversation?')}</p>
           <div className="mt-2 space-y-2">
             <Radio
               groupe="assignation"
-              libelle="Sans assignation"
+              libelle={t('Sans assignation', 'Not assigned')}
               coche={etat.assignation === 'aucune'}
               onCheck={() => onChange({ assignation: 'aucune' })}
             />
             <Radio
               groupe="assignation"
-              libelle="Assignée à une personne"
+              libelle={t('Assignée à une personne', 'Assigned to one person')}
               coche={etat.assignation === 'personne'}
               onCheck={() => onChange({ assignation: 'personne' })}
             />
             <Radio
               groupe="assignation"
-              libelle="Répartie à tour de rôle"
+              libelle={t('Répartie à tour de rôle', 'Shared out in turn')}
               coche={etat.assignation === 'tour_de_role'}
               onCheck={() => onChange({ assignation: 'tour_de_role' })}
             />
@@ -1355,21 +1367,20 @@ function BlocAssignation({
                 fermé ne montre rien d'autre que le libellé de la ligne choisie.
               */}
               <Selecteur
-                libelle="Personne"
+                libelle={t('Personne', 'Person')}
                 valeur={etat.assignationUserId ?? ''}
                 onChange={(v) => onChange({ assignationUserId: v })}
                 options={references.membres.map((m) => ({
                   valeur: m.id,
-                  libelle: m.enAttente ? `${m.nom} (invitation en attente)` : m.nom,
+                  libelle: m.enAttente ? t(`${m.nom} (invitation en attente)`, `${m.nom} (invitation pending)`) : m.nom,
                   desactive: m.enAttente,
                 }))}
-                vide="Aucun collaborateur sur cet espace."
+                vide={t('Aucun collaborateur sur cet espace.', 'No team member in this workspace.')}
                 testId="assignation-personne"
               />
               {references.membres.some((m) => m.enAttente) && (
                 <p className="text-xs text-ink-500" data-testid="membres-en-attente">
-                  Les membres dont l’invitation est en attente ne peuvent pas encore recevoir de
-                  conversation : ils apparaissent ici dès qu’ils ont accepté.
+                  {t('Les membres dont l’invitation est en attente ne peuvent pas encore recevoir de conversation : ils apparaissent ici dès qu’ils ont accepté.', 'Members whose invitation is pending cannot receive conversations yet: they become available here as soon as they accept.')}
                 </p>
               )}
               {/* 🔴 LE NOMBRE AVANT DE VALIDER. Assigner cinq mille conversations à quelqu'un doit se voir
@@ -1379,8 +1390,8 @@ function BlocAssignation({
                   inventé serait la seule faute vraiment grave ici. */}
               <p className="text-xs text-ink-500">
                 {nbDestinataires === null
-                  ? 'Toutes les conversations lui seront attribuées ; leur nombre s’affiche au récapitulatif, une fois l’audience choisie.'
-                  : `${fmtNum(nbDestinataires, 'fr')} conversations lui seront attribuées.`}
+                  ? t('Toutes les conversations lui seront attribuées ; leur nombre s’affiche au récapitulatif, une fois l’audience choisie.', 'All conversations will be assigned to them; the number appears in the summary, once the audience is chosen.')
+                  : t(`${fmtNum(nbDestinataires, locale)} conversations lui seront attribuées.`, `${fmtNum(nbDestinataires, locale)} conversations will be assigned to them.`)}
               </p>
             </div>
           )}
@@ -1390,8 +1401,7 @@ function BlocAssignation({
             // conversations d'avance attribuerait des conversations qui n'existeront jamais (la plupart
             // des destinataires ne répondront pas) et fausserait tous les compteurs de charge.
             <p className="mt-3 text-xs text-ink-500">
-              Chaque conversation est attribuée au suivant de l’équipe au moment où elle arrive, jamais
-              d’avance.
+              {t('Chaque conversation est attribuée au suivant de l’équipe au moment où elle arrive, jamais d’avance.', 'Each conversation is assigned to the next person in the team when it arrives, never in advance.')}
             </p>
           )}
         </div>
@@ -1431,6 +1441,7 @@ function Selecteur({
    */
   testId?: string;
 }) {
+  const t = useT();
   return (
     <label className="block w-full text-sm">
       <span className="block font-medium text-ink-900">{libelle}</span>
@@ -1443,7 +1454,7 @@ function Selecteur({
           {...(testId ? { 'data-testid': testId } : {})}
           className="mt-1 w-full rounded-controle border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400"
         >
-          <option value="">Choisir…</option>
+          <option value="">{t('Choisir…', 'Choose…')}</option>
           {(() => {
             const option = (o: (typeof options)[number]) => (
               <option key={o.valeur} value={o.valeur} disabled={o.desactive === true}>{o.libelle}</option>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Squelette } from '@/components/Squelette';
 import { useT, useLocale } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { erreurDeChargement } from '@/lib/http';
 import { lireFactures, portailPro, type FactureEspace, type StatutFacture } from '@/lib/api/offre';
 
@@ -47,7 +48,7 @@ export function FacturesEspace({ tenantId }: { tenantId: string }) {
   // Indisponible (API plus ancienne, Stripe pas configuré) : rien à montrer.
   if (etat === null && erreur === null) return null;
 
-  const fr = locale === 'en' ? 'en-GB' : 'fr-FR';
+  const fr = balise(locale);
   const date = (iso: string): string => new Date(iso).toLocaleDateString(fr, { day: 'numeric', month: 'long', year: 'numeric' });
   const montant = (f: FactureEspace): string => {
     try {

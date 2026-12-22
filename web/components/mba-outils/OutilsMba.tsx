@@ -122,17 +122,13 @@ export function OutilsMba({ tenantId, isAdmin }: { tenantId: string; isAdmin: bo
       const ecritures = ecrituresImprevues(plan, outilsAttendus);
       if (imprevus.length > 0 || ecritures.length > 0) {
         const liste = (gs: readonly GestePublication[]): string => gs.map((g) => `- ${g.nom}`).join('\n');
-        const fr = [
-          ...(ecritures.length > 0 ? [`Cet envoi emporte aussi ce qui attendait d’être envoyé :\n\n${liste(ecritures)}`] : []),
-          ...(imprevus.length > 0 ? [`Cet envoi va aussi supprimer chez Meta :\n\n${liste(imprevus)}`] : []),
-        ];
-        const en = [
-          ...(ecritures.length > 0 ? [`This also sends what was waiting to be sent:\n\n${liste(ecritures)}`] : []),
-          ...(imprevus.length > 0 ? [`This will also delete at Meta:\n\n${liste(imprevus)}`] : []),
+        const dit = [
+          ...(ecritures.length > 0 ? [t(`Cet envoi emporte aussi ce qui attendait d’être envoyé :\n\n${liste(ecritures)}`, `This also sends what was waiting to be sent:\n\n${liste(ecritures)}`)] : []),
+          ...(imprevus.length > 0 ? [t(`Cet envoi va aussi supprimer chez Meta :\n\n${liste(imprevus)}`, `This will also delete at Meta:\n\n${liste(imprevus)}`)] : []),
         ];
         const ok = await confirmer({
           titre: imprevus.length > 0 ? t('Supprimer chez Meta', 'Delete at Meta') : t('Envoyer chez Meta', 'Send to Meta'),
-          message: t(`${fr.join('\n\n')}\n\nContinuer ?`, `${en.join('\n\n')}\n\nContinue?`),
+          message: `${dit.join('\n\n')}\n\n${t('Continuer ?', 'Continue?')}`,
           confirmer: t('Continuer', 'Continue'),
         });
         if (!ok) return false;

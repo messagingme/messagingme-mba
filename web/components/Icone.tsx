@@ -4,7 +4,7 @@ import {
   AddressBookIcon, AppleLogoIcon, ArrowBendDownRightIcon, ArrowLeftIcon, ArrowUpRightIcon, CardsThreeIcon, GpsFixIcon, ListBulletsIcon, ArrowBendUpLeftIcon, BookOpenIcon, BuildingsIcon, CalendarBlankIcon, CaretDownIcon,
   CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatCircleDotsIcon, ChatCircleIcon, CheckCircleIcon,
   ClipboardTextIcon, ClockCounterClockwiseIcon, CodeIcon, CopyIcon, CursorClickIcon, DeviceMobileIcon, EnvelopeSimpleIcon, EyeIcon, FileArrowUpIcon, FlagIcon,
-  FileTextIcon, FlowArrowIcon, FunctionIcon, GearIcon, GitBranchIcon, GooglePlayLogoIcon, HeadsetIcon, HourglassMediumIcon, HouseIcon,
+  FileTextIcon, FlowArrowIcon, FunctionIcon, GearIcon, GitBranchIcon, GlobeSimpleIcon, GooglePlayLogoIcon, HeadsetIcon, HourglassMediumIcon, HouseIcon,
   ImageIcon, LightbulbIcon, LightningIcon, LinkIcon, ListIcon, LockIcon, MagicWandIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, MegaphoneIcon,
   MicrophoneIcon, MinusIcon, PaperPlaneTiltIcon, PaperclipIcon, PencilSimpleIcon, PhoneIcon, PlayIcon, PlugIcon, PlusIcon,
   ProhibitIcon, PuzzlePieceIcon, QuestionIcon, RobotIcon, ShieldCheckIcon, SmileyIcon, SparkleIcon,
@@ -56,6 +56,7 @@ const ICONES = {
   baguette: MagicWandIcon,
   reglages: GearIcon,
   menu: ListIcon,
+  planete: GlobeSimpleIcon,
   // Gestes et repères.
   deplier: CaretDownIcon,
   precedent: CaretLeftIcon,

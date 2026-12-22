@@ -1,4 +1,4 @@
-import type { Locale } from './locale';
+import { balise, dire, type Locale } from './locale';
 import { todayParis, addDays } from './range';
 
 /**
@@ -11,7 +11,7 @@ const TZ = 'Europe/Paris';
 
 /** Tag BCP47 d'affichage : en-GB pour l'anglais (24 h, jour/mois), fr-FR sinon. */
 function tag(locale: Locale): string {
-  return locale === 'en' ? 'en-GB' : 'fr-FR';
+  return balise(locale);
 }
 
 /** Clé de jour Paris (YYYY-MM-DD) d'un instant ISO. CLÉ de tri/groupe, PAS un affichage : indépendante de la
@@ -27,8 +27,8 @@ export function dayLabel(iso: string, locale: Locale): string {
   // civil Paris, puis arithmétique UTC pure, robuste au passage à l'heure d'été) et les teste.
   const todayKey = todayParis();
   const yestKey = addDays(todayKey, -1);
-  if (key === todayKey) return locale === 'en' ? 'Today' : "Aujourd’hui";
-  if (key === yestKey) return locale === 'en' ? 'Yesterday' : 'Hier';
+  if (key === todayKey) return dire(locale, "Aujourd’hui", 'Today');
+  if (key === yestKey) return dire(locale, 'Hier', 'Yesterday');
   return new Date(iso).toLocaleDateString(tag(locale), { timeZone: TZ, day: 'numeric', month: 'long', year: 'numeric' });
 }
 

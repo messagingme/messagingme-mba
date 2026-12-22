@@ -1,4 +1,4 @@
-import type { Locale } from './locale';
+import { balise, type Locale } from './locale';
 
 /**
  * NOMMER UNE LANGUE, dans la langue de la console.
@@ -18,11 +18,11 @@ import type { Locale } from './locale';
  *
  * 🔴 L'AUTRE LANGUE DE LA CONSOLE, jamais l'anglais en dur, et la nuance compte : « Traduire en
  * anglais » proposé à un opérateur qui écrit DÉJÀ en anglais est un bouton qui ne fait rien. Un
- * opérateur français se voit donc proposer l'anglais, un opérateur anglais le français. Ce n'est
+ * opérateur français se voit donc proposer l'anglais (comme un espagnol ou un allemand), un opérateur anglais le français. Ce n'est
  * qu'un défaut proposé, pas une supposition sur le contact : le bouton le NOMME, donc il ne ment pas.
  */
 export function langueSortanteParDefaut(locale: Locale): string {
-  return locale === 'en' ? 'fr' : 'en';
+  return balise(locale).startsWith('en') ? 'fr' : 'en';
 }
 
 /**
@@ -37,7 +37,7 @@ export function nomDeLangue(code: string, locale: Locale): string {
   const brut = code.trim();
   if (brut === '') return '';
   try {
-    const noms = new Intl.DisplayNames([locale], { type: 'language' });
+    const noms = new Intl.DisplayNames([balise(locale)], { type: 'language' });
     // `of` peut aussi rendre `undefined` sur une langue inconnue du navigateur, sans lever.
     return noms.of(brut.replace('_', '-')) ?? brut;
   } catch {

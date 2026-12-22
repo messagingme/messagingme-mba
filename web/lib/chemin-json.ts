@@ -7,6 +7,7 @@
  * Module PUR : aucun React, aucun appel réseau. Testé par la suite unitaire du front.
  */
 
+import { ici } from './locale';
 import { cheminPourCle, cheminPourIndex, estScalaire } from './partage/chemin-json';
 export { estScalaire };
 
@@ -35,10 +36,10 @@ export interface NoeudJson {
 export function apercuValeur(v: unknown): string {
   if (v === null) return 'null';
   if (v === undefined) return '';
-  if (Array.isArray(v)) return `${v.length} élément${v.length > 1 ? 's' : ''}`;
+  if (Array.isArray(v)) return ici(`${v.length} élément${v.length > 1 ? 's' : ''}`, `${v.length} item${v.length > 1 ? 's' : ''}`);
   if (typeof v === 'object') {
     const n = Object.keys(v as object).length;
-    return `${n} champ${n > 1 ? 's' : ''}`;
+    return ici(`${n} champ${n > 1 ? 's' : ''}`, `${n} field${n > 1 ? 's' : ''}`);
   }
   const s = String(v);
   return s.length > 60 ? `${s.slice(0, 57)}…` : s;

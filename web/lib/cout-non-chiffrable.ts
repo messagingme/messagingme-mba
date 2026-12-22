@@ -64,6 +64,8 @@ export function phrasesNonChiffrables(
   causes: CausesNonChiffrable,
   portee: PorteeNonChiffrable,
   fmt: (n: number) => string,
+  /** La portée glissée dans la phrase anglaise, dite dans la langue affichée (`useT`) : une phrase traduite la recopie. */
+  t: (fr: string, en: string) => string = (_fr, en) => en,
 ): PhrasesNonChiffrable[] {
   const entier = (v: unknown): number | null =>
     typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
@@ -71,8 +73,8 @@ export function phrasesNonChiffrables(
   if (total === 0) return [];
   const ouFr = portee === 'campagnes-affichees' ? 'des campagnes affichées'
     : portee === 'campagne' ? 'de cette campagne' : 'de la période';
-  const ouEn = portee === 'campagnes-affichees' ? 'among the campaigns shown'
-    : portee === 'campagne' ? 'in this campaign' : 'over this period';
+  const ouEn = portee === 'campagnes-affichees' ? t('des campagnes affichées', 'among the campaigns shown')
+    : portee === 'campagne' ? t('de cette campagne', 'in this campaign') : t('de la période', 'over this period');
 
   const sc = entier(causes.sansCategorie);
   const st = entier(causes.sansTarif);

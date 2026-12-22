@@ -16,6 +16,7 @@ import { SourceWebhook } from '@/components/campagne/SourceWebhook';
 import type { CapacitesEspace, EtatCampagne, ReferencesContenu } from '@/components/campagne/AssistantCampagne';
 import { TitrePage } from '@/components/TitrePage';
 import { LogoHubSpot, LogoShopify } from '@/components/LogosCanaux';
+import { useT, useLocale } from '@/lib/i18n';
 import { Icone } from '@/components/Icone';
 
 /**
@@ -83,6 +84,8 @@ export function EtapeAudience({
    */
   onAudience: (patch: Partial<AudienceChoix>) => void;
 }) {
+  const t = useT();
+  const { locale } = useLocale();
   const audience = etat.audience;
   const modifier = onAudience;
   /** Un import en vol GÈLE les boutons de source : changer de source démonterait l'import et sa requête. */
@@ -150,10 +153,9 @@ export function EtapeAudience({
 
   return (
     <section data-testid="etape-audience" className="w-full">
-      <TitrePage>Audience</TitrePage>
+      <TitrePage>{t('Audience', 'Audience')}</TitrePage>
       <p className="mt-1 text-sm text-ink-500">
-        Les contacts sans consentement marketing et ceux qui sont bloqués sont écartés à la création, quel
-        que soit ce choix.
+        {t('Les contacts sans consentement marketing et ceux qui sont bloqués sont écartés à la création, quel que soit ce choix.', 'Contacts without marketing consent and blocked contacts are left out at creation, whatever you choose here.')}
       </p>
 
       {/* Sélecteur de SOURCE, mêmes entrées et même geste que l'écran en service. Le webhook est rangé
@@ -164,14 +166,14 @@ export function EtapeAudience({
           actif={audience.source === 'crm'}
           desactive={importEnCours}
           onClick={() => choisirSource('crm')}
-          libelle="Liste de contacts"
+          libelle={t('Liste de contacts', 'Contact list')}
           icone={<Icone nom="carnet" taille="petite" />}
         />
         <BoutonSource
           actif={audience.source === 'fichier'}
           desactive={importEnCours}
           onClick={() => choisirSource('fichier')}
-          libelle="Import fichier"
+          libelle={t('Import fichier', 'File import')}
           icone={<Icone nom="fichier" taille="petite" />}
         />
         {/* ⚠️ HUBSPOT N'APPARAÎT PAS QUAND LE CONNECTEUR EST ÉTEINT (demande de Julien du 2026-08-26) :
@@ -184,7 +186,7 @@ export function EtapeAudience({
             onClick={() => choisirSource('hubspot')}
             libelle="HubSpot"
             icone={<span aria-hidden="true"><LogoHubSpot className="h-3.5 w-3.5" /></span>}
-            aide={capacites.hubspotEnPause ? 'Synchronisation HubSpot en pause. Réactivez-la sur l’accueil.' : undefined}
+            aide={capacites.hubspotEnPause ? t('Synchronisation HubSpot en pause. Réactivez-la sur l’accueil.', 'HubSpot sync is paused. Turn it back on from Home.') : undefined}
             testId="audience-source-hubspot"
           />
         )}
@@ -199,7 +201,7 @@ export function EtapeAudience({
             icone={boutique?.plateforme === 'woocommerce'
               ? <Icone nom="boutique" taille="petite" className="text-ink-500" />
               : <span aria-hidden="true"><LogoShopify className="h-3.5 w-3.5" /></span>}
-            aide={boutique?.coupeeLe ? `Boutique débranchée le ${formatDate(boutique.coupeeLe, 'fr')} : les filtres lisent les commandes déjà enregistrées.` : undefined}
+            aide={boutique?.coupeeLe ? t(`Boutique débranchée le ${formatDate(boutique.coupeeLe, locale)} : les filtres lisent les commandes déjà enregistrées.`, `Store disconnected on ${formatDate(boutique.coupeeLe, locale)}: the filters read the orders already recorded.`) : undefined}
             testId="audience-source-shopify"
           />
         )}
@@ -207,7 +209,7 @@ export function EtapeAudience({
           actif={fil}
           desactive={importEnCours}
           onClick={() => choisirSource('webhook')}
-          libelle="Au fil de l’eau"
+          libelle={t('Au fil de l’eau', 'As they arrive')}
           icone={<Icone nom="webhook" taille="petite" />}
           testId="audience-source-webhook"
         />
@@ -251,13 +253,13 @@ export function EtapeAudience({
                  parce qu'on ne s'en aperçoit pas. */
               <div data-testid="selection-reduite" className="mb-2 flex items-start justify-between gap-2 rounded-controle bg-alerte-50 px-3 py-2 text-xs text-ink-900">
                 <span>
-                  {selectionReduite} contact(s) de votre sélection ne sont plus là (supprimés, ou sortis de
-                  ces filtres depuis). Le reste est bien resté coché.
+                  {t(`${selectionReduite} contact(s) de votre sélection ne sont plus là (supprimés, ou sortis de ces filtres depuis). Le reste est bien resté coché.`,
+                    `${selectionReduite} contact(s) of your selection are gone (deleted, or no longer matching these filters). The rest is still ticked.`)}
                 </span>
                 <button
                   type="button"
                   onClick={() => setSelectionReduite(null)}
-                  aria-label="Fermer"
+                  aria-label={t('Fermer', 'Close')}
                   className="shrink-0 leading-none text-ink-400 hover:text-ink-900"
                 ><Icone nom="fermer" taille="petite" /></button>
               </div>
@@ -274,17 +276,17 @@ export function EtapeAudience({
         {/* 🔴 AU FIL DE L'EAU, IL N'Y A RIEN À COMPTER, ET UN CHIFFRE Y SERAIT UN MENSONGE : la campagne
             n'envoie à personne qui soit déjà là, elle prend les arrivants à partir de son lancement. */}
         {fil
-          ? <span className="text-ink-500">Aucune liste : chaque contact qui arrivera par cette adresse recevra le message.</span>
+          ? <span className="text-ink-500">{t('Aucune liste : chaque contact qui arrivera par cette adresse recevra le message.', 'No list: every contact who arrives through this address will receive the message.')}</span>
           : !audienceParListe(audience)
-          ? <span className="text-ink-500">L’import choisira les contacts : ils seront visés par leur étiquette.</span>
+          ? <span className="text-ink-500">{t('L’import choisira les contacts : ils seront visés par leur étiquette.', 'The import will choose the contacts: they will be targeted by their tag.')}</span>
           : page.enCours
-            ? 'Comptage...'
+            ? t('Comptage...', 'Counting...')
             : page.total === null
               // ⚠️ UNE LECTURE EN ÉCHEC N'AFFICHE PAS ZÉRO. Zéro est une réponse (« personne ne
               // correspond ») ; la confondre avec une panne ferait croire à une audience vide alors que
               // l'écran n'a simplement pas pu compter.
-              ? <span className="text-alerte">Le nombre de contacts n’a pas pu être lu.</span>
-              : <><b>{fmtNum(retenus, 'fr')}</b> contacts retenus</>}
+              ? <span className="text-alerte">{t('Le nombre de contacts n’a pas pu être lu.', 'The number of contacts could not be read.')}</span>
+              : <><b>{fmtNum(retenus, locale)}</b> {t('contacts retenus', 'contacts selected')}</>}
       </p>
     </section>
   );

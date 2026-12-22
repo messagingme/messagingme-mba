@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { listWebhooks, type CampaignCategory, type WebhookEntrant } from '@/lib/api';
+import { useT } from '@/lib/i18n';
 import { inputCls } from '@/lib/ui';
 
 /**
@@ -36,6 +37,7 @@ export function SourceWebhook({
   /** La nature de la campagne : seule une campagne `marketing` exige le consentement des arrivants. */
   category: CampaignCategory;
 }) {
+  const t = useT();
   /** `null` = pas encore chargées, ce qui n'est PAS la même chose que « aucune adresse ». */
   const [webhooks, setWebhooks] = useState<WebhookEntrant[] | null>(null);
   const [erreur, setErreur] = useState(false);
@@ -71,24 +73,22 @@ export function SourceWebhook({
   return (
     <div className="w-full space-y-2" data-testid="source-webhook">
       <p className="text-xs text-ink-500">
-        Aucune liste ici : la campagne reste ouverte, et chaque contact qui arrive par cette adresse
-        reçoit le message dans la foulée. Elle envoie à partir de son lancement, pas aux contacts déjà
-        arrivés avant.
+        {t('Aucune liste ici : la campagne reste ouverte, et chaque contact qui arrive par cette adresse reçoit le message dans la foulée. Elle envoie à partir de son lancement, pas aux contacts déjà arrivés avant.', 'No list here: the campaign stays open, and every contact who arrives through this address receives the message right away. It sends from its launch onwards, not to contacts who arrived before.')}
       </p>
       {webhooks === null ? (
-        <p className="text-xs text-ink-500">Chargement des adresses…</p>
+        <p className="text-xs text-ink-500">{t('Chargement des adresses…', 'Loading addresses…')}</p>
       ) : erreur ? (
         <p className="rounded-controle bg-danger-50 px-3 py-2 text-xs text-danger-700">
-          Impossible de charger les adresses. Réessayez dans un instant.
+          {t('Impossible de charger les adresses. Réessayez dans un instant.', 'Unable to load the addresses. Try again in a moment.')}
         </p>
       ) : webhooks.length === 0 ? (
         <p className="rounded-controle bg-alerte-50 px-3 py-2 text-xs text-alerte-800">
-          Aucune adresse active. Créez-la dans Tools &gt; Webhooks, puis revenez ici.
+          {t('Aucune adresse active. Créez-la dans Tools > Webhooks, puis revenez ici.', 'No active address. Create it in Tools > Webhooks, then come back here.')}
         </p>
       ) : (
         <>
           <label className="block text-xs font-medium text-ink-500" htmlFor="campagne-webhook">
-            Adresse (Tools &gt; Webhooks)
+            {t('Adresse (Tools > Webhooks)', 'Address (Tools > Webhooks)')}
           </label>
           <select
             id="campagne-webhook"
@@ -97,7 +97,7 @@ export function SourceWebhook({
             data-testid="campaign-webhook-select"
             className={inputCls}
           >
-            <option value="">Choisir une adresse…</option>
+            <option value="">{t('Choisir une adresse…', 'Choose an address…')}</option>
             {webhooks.map((w) => (
               <option key={w.id} value={w.id}>{w.name}</option>
             ))}
@@ -108,15 +108,12 @@ export function SourceWebhook({
               mais autant le dire avant de lancer. */}
           {choisi && category === 'marketing' && !choisi.optIn && (
             <p className="rounded-controle bg-alerte-50 px-3 py-2 text-xs text-alerte-800" data-testid="campaign-webhook-optin">
-              Cette adresse n’affirme pas le consentement des contacts qu’elle crée. Sur une
-              campagne marketing, ces contacts seront écartés. Cochez le consentement dans Tools &gt;
-              Webhooks, ou passez la campagne en « Service ».
+              {t('Cette adresse n’affirme pas le consentement des contacts qu’elle crée. Sur une campagne marketing, ces contacts seront écartés. Cochez le consentement dans Tools > Webhooks, ou passez la campagne en « Service ».', 'This address does not state consent for the contacts it creates. In a marketing campaign, these contacts will be left out. Tick consent in Tools > Webhooks, or switch the campaign to “Service”.')}
             </p>
           )}
           {choisi && !choisi.createContact && (
             <p className="rounded-controle bg-alerte-50 px-3 py-2 text-xs text-alerte-800" data-testid="campaign-webhook-creation">
-              Cette adresse ne crée pas les contacts inconnus : seuls ceux qui existent déjà dans le CRM
-              seront touchés.
+              {t('Cette adresse ne crée pas les contacts inconnus : seuls ceux qui existent déjà dans le CRM seront touchés.', 'This address does not create unknown contacts: only those already in the CRM will be reached.')}
             </p>
           )}
         </>

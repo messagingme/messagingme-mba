@@ -69,7 +69,7 @@ export function Modale({
   fermeture?: 'partout' | 'boutons';
   /**
    * Le contenu porte son propre en-tête (un bandeau, la fenêtre de bienvenue) : ni barre de titre ni marges. La croix
-   * reste, posée sur le contenu en haut à droite (claire : elle est sur un bandeau sombre), et `titre` nomme toujours le
+   * reste, posée sur le contenu en haut à droite (sombre : le contenu commence par un fond clair), et `titre` nomme toujours le
    * dialogue pour les lecteurs d'écran.
    */
   sansEntete?: boolean;
@@ -186,7 +186,7 @@ export function Modale({
             onClick={onClose}
             data-testid={testIdFermer}
             aria-label={t('Fermer', 'Close')}
-            className="sans-impression absolute right-3 top-3 z-10 rounded-controle p-1 text-white/70 transition-colors duration-150 hover:bg-white/10 hover:text-white"
+            className="sans-impression absolute right-3 top-3 z-10 rounded-controle p-1 text-ink-400 transition-colors duration-150 hover:bg-ink-50 hover:text-ink-900"
           ><Icone nom="fermer" /></button>
         )}
         <div className={`min-h-0 flex-1 ${taille === 'plein' ? 'overflow-auto p-3' : sansEntete ? 'overflow-y-auto' : 'overflow-y-auto px-5 py-4'}`}>{children}</div>

@@ -1,3 +1,4 @@
+import { balise, type Locale } from './locale';
 import { SOURCES_VENTES, type SourceVente } from './ventes';
 
 /**
@@ -75,6 +76,6 @@ export function lireRoi(brut: unknown): RoiVue | null {
 }
 
 /** Le ROI en pourcentage, signé : « +2 200 % », « -100 % ». */
-export function fmtRoi(p: number, locale: string): string {
-  return `${p > 0 ? '+' : ''}${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(p)} %`;
+export function fmtRoi(p: number, locale: Locale): string {
+  return `${p > 0 ? '+' : ''}${new Intl.NumberFormat(balise(locale), { maximumFractionDigits: 0 }).format(p)} %`;
 }

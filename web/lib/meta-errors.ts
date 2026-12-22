@@ -6,7 +6,7 @@
 // en paires `[fr, en]` (convention du dépôt, cf. `ACTIONS_JOURNAL` dans `journal.ts` et `NODE_META`), et la
 // langue arrive en paramètre REQUIS. Ces textes sortaient en français sur une console en anglais.
 
-import type { Locale } from './locale';
+import { dire, type Locale } from './locale';
 
 const CODES: Record<string, [string, string]> = {
   '131042': [
@@ -117,7 +117,7 @@ export const CODES_CONNUS: readonly string[] = Object.keys(CODES);
 function messageDe(code: string, locale: Locale): string | undefined {
   const paire = CODES[code];
   if (!paire) return undefined;
-  return locale === 'en' ? paire[1] : paire[0];
+  return dire(locale, paire[0], paire[1]);
 }
 
 /**
@@ -134,5 +134,5 @@ export function explainMetaError(raw: string | null | undefined, locale: Locale)
 /** Libellé d'un code d'erreur Meta NUMÉRIQUE (breakdown analytics). Inconnu -> « Erreur Meta ». */
 export function metaCodeLabel(code: number, locale: Locale): string {
   return messageDe(String(code), locale)
-    ?? (locale === 'en' ? 'Meta error (code not listed)' : 'Erreur Meta (code non répertorié)');
+    ?? dire(locale, 'Erreur Meta (code non répertorié)', 'Meta error (code not listed)');
 }

@@ -5,6 +5,28 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : la console en six langues, choisie à la première question de la fenêtre de bienvenue
+
+Plan `docs/superpowers/plans/2026-12-22-console-six-langues.md`. Demande de Julien : « choisissez votre langue » en haut de la
+fenêtre d'un espace neuf, avec de petits drapeaux, et la bonne langue d'emblée. Décidé avec lui : toute la console, le
+portugais du Brésil, l'anglais quand on ne sait pas, les e-mails dans un dernier lot.
+
+- **Un dictionnaire par langue, cherché par l'anglais**, plutôt que des clés : aucun des milliers d'appels `t(fr, en)` n'a
+  changé, et un texte ajouté par un lot voisin s'affiche en anglais en attendant sa traduction. Rien à livrer ensemble.
+- **Le relevé passe par le vérificateur de types**, pas par un motif : la moitié des textes vivent dans des paires
+  `[fr, en]` ou des objets, qu'une recherche de `t(` ne voit pas.
+- **Ce que la traduction a révélé de l'existant** : l'assistant de campagne n'avait jamais eu d'anglais, une vingtaine de
+  phrases anglaises recevaient un mot écrit en dur dans leur trou (`?? 'deleted'`), et des dates se formaient en
+  `en-GB` à la main. Aucun de ces défauts ne se voyait en français.
+- **Une garde a failli s'éteindre en silence** : une consigne d'outil pré-remplie est refusée tant qu'elle contient
+  « [décrivez la situation] ». Traduite, elle serait passée pour terminée. La marque est reconnue dans les six langues, et
+  un test lit les dictionnaires réels.
+- **Les noms d'actions de l'application HubSpot restent en anglais** dans les quatre langues neuves : elle n'existe qu'en
+  français et en anglais, et un nom traduit ne se retrouverait pas à l'écran.
+- **La langue a quitté le menu du compte** (Julien, en cours de lot) : une planète à gauche du logo ouvre les six
+  drapeaux, comme sur la vitrine, et les pages sans session portent la même. La zone de gauche de l'en-tête fait 240 px,
+  la largeur de la barre latérale : la planète, l'écart et le logo la remplissent exactement.
+
 ## 2026-12-22 : la redirection sur téléphone, premier essai réel, et ce qu'il a corrigé
 
 Essai filmé par Julien sur Android, plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`.

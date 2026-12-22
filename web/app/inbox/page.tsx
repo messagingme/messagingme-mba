@@ -1940,7 +1940,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
             )
             : t(
               `Cette conversation est suivie par ${conversation.assignedToName ?? 'un autre membre'}. Un manager peut vous l’affecter.`,
-              `This conversation is handled by ${conversation.assignedToName ?? 'another member'}. A manager can assign it to you.`,
+              `This conversation is handled by ${conversation.assignedToName ?? t('un autre membre', 'another member')}. A manager can assign it to you.`,
             )}
         </div>
       ) : windowOpen ? (

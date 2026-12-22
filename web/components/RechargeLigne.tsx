@@ -9,6 +9,7 @@ import { getCreditWhatsapp, ouvrirAchatWhatsapp, type OffreWhatsapp, type VueCre
 import { fmtNum } from '@/lib/format';
 import { erreurDeChargement } from '@/lib/http';
 import { useLocale, useT } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 
 /**
  * LE NUMÉRO CONNECTÉ SUR LA LIGNE DE CRÉDIT, LA SUITE EST DE LA RECHARGER (essai 263, Julien, 2026-11-16 : « la logique
@@ -54,7 +55,7 @@ export function RechargeLigne({ tenantId, admin, surVue }: {
     </Link>
   );
   if (vue === undefined) return null;
-  const solde = vue ? new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' }).format(eurosDepuisMicro(vue.soldeMicroEur)) : '';
+  const solde = vue ? new Intl.NumberFormat(balise(locale), { style: 'currency', currency: 'EUR' }).format(eurosDepuisMicro(vue.soldeMicroEur)) : '';
   const ouvert = vue !== null && !vue.illimite && vue.achat.disponible && vue.achat.permis === 'ok';
 
   return (

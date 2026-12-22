@@ -254,9 +254,12 @@ export function titreDuChamp(libelle: string): Bilingue {
   return [`Enregistrer : ${libelle}`, `Record: ${libelle}`];
 }
 
+/** Le début de ce titre dans les six langues de la console (tenu par un test, qui lit les dictionnaires). */
+const DEBUTS_TITRE_DE_CHAMP = ['Enregistrer : ', 'Record: ', 'Guardar: ', 'Salvar: ', 'Speichern: ', 'Salva: '];
+
 /** Un titre que l'écran a proposé lui-même (« Enregistrer : … ») : il suit encore le champ choisi. */
 export function estTitreDeChamp(titre: string): boolean {
-  return titre.startsWith('Enregistrer : ') || titre.startsWith('Record: ');
+  return DEBUTS_TITRE_DE_CHAMP.some((d) => titre.startsWith(d));
 }
 
 /** Les mots de la carte « Enchaîner des étapes », propre à l'agent IA. */

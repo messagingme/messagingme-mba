@@ -14,6 +14,7 @@ import { annoncerOuiAuCsm } from '@/lib/api-csm';
 import { REFUS_DU_OUI, type RefusDuOui } from '@/lib/partage/cibles-console';
 import { useArme } from '@/lib/armement';
 import { useLocale, useT } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import type { ResultatAction, VueMiseEnLigne } from '@/lib/partage/mise-en-ligne';
 import type { Session } from '@/lib/session';
 
@@ -143,7 +144,7 @@ function MiseEnLigneInner({ session, id }: { session: Session; id: string | null
     }
   }
 
-  const date = (iso: string): string => new Date(iso).toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR', {
+  const date = (iso: string): string => new Date(iso).toLocaleString(balise(locale), {
     day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
   });
 

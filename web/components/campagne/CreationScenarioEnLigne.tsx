@@ -8,6 +8,7 @@ import type { CanalEtage } from '@/lib/campagne-chaine';
 import { Bouton } from '@/components/Bouton';
 import { Modale } from '@/components/Modale';
 import { Icone } from '@/components/Icone';
+import { useT } from '@/lib/i18n';
 import type { Depart } from '@/lib/partage/fenetre-scenario';
 
 /** Le départ d'un scénario construit pour une campagne : fenêtre fermée, la campagne écrit à froid. */
@@ -52,6 +53,7 @@ export function CreationScenarioEnLigne({
   rcsEnabled?: boolean;
   mbaEnabled?: boolean;
 }) {
+  const t = useT();
   const [etape, setEtape] = useState<'ferme' | 'nom' | 'editeur'>('ferme');
   const [nom, setNom] = useState('');
   const [enCours, setEnCours] = useState(false);
@@ -70,7 +72,7 @@ export function CreationScenarioEnLigne({
       setCree({ id: w.id, name: w.name });
       setEtape('editeur');
     } catch (e) {
-      setErreur(e instanceof Error ? e.message : 'Création impossible.');
+      setErreur(e instanceof Error ? e.message : t('Création impossible.', 'Could not create it.'));
     } finally {
       setEnCours(false);
     }
@@ -97,13 +99,13 @@ export function CreationScenarioEnLigne({
             existait mais ne se voyait pas, entre un menu déroulant et le reste du formulaire. Les deux
             autres portes du même genre (« Créer un nouveau modèle », « Créer un nouveau message ») la
             portent aussi, et trois affordances identiques se repèrent mieux qu'une seule isolée. */}
-        <Icone nom="ajouter" taille="petite" />Créer un scénario
+        <Icone nom="ajouter" taille="petite" />{t('Créer un scénario', 'Create a scenario')}
       </button>
 
       {etape === 'nom' && (
         <div className="mt-2 space-y-2 rounded-carte border border-ink-200 bg-ink-50 p-3" data-testid="creer-scenario-nom">
           <label className="block text-xs font-medium text-ink-900" htmlFor="nouveau-scenario">
-            Nom du scénario
+            {t('Nom du scénario', 'Scenario name')}
           </label>
           <input
             id="nouveau-scenario"
@@ -111,7 +113,7 @@ export function CreationScenarioEnLigne({
             className={inputCls}
             value={nom}
             onChange={(e) => setNom(e.target.value)}
-            placeholder="Relance panier abandonné"
+            placeholder={t('Relance panier abandonné', 'Abandoned cart reminder')}
           />
           <div className="flex gap-2">
             <Bouton taille="petite" enCours={enCours}
@@ -120,10 +122,10 @@ export function CreationScenarioEnLigne({
               onClick={() => { void creer(); }}
               disabled={nom.trim() === '' || enCours}
             >
-              {enCours ? 'Création…' : 'Ouvrir l’éditeur'}
+              {enCours ? t('Création…', 'Creating…') : t('Ouvrir l’éditeur', 'Open the editor')}
             </Bouton>
             <Bouton variante="secondaire" taille="petite" type="button" onClick={fermer}>
-              Annuler
+              {t('Annuler', 'Cancel')}
             </Bouton>
           </div>
           {erreur !== null && <p className="text-xs text-danger-700" data-testid="creer-scenario-erreur">{erreur}</p>}

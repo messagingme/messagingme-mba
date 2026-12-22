@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useLocale, useT } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { lireAbonnementNumero, type EtatAbonnementNumero } from '@/lib/api/abonnement-numero';
 import { apiDeLaSession } from '@/lib/api/connexion-numero';
 
@@ -27,7 +28,7 @@ export function BandeauAbonnement({ tenantId, admin }: { tenantId: string; admin
 
   if (e === null || (e.etat !== 'en_retard' && e.etat !== 'suspendu' && e.etat !== 'fin_prevue')) return null;
   const date = (iso: string | null) => (iso
-    ? new Date(iso).toLocaleDateString(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? new Date(iso).toLocaleDateString(balise(locale), { day: 'numeric', month: 'long', year: 'numeric' })
     : '');
   const api = apiDeLaSession(tenantId);
   const aller = async (ouvrir: () => Promise<{ url: string }>) => {

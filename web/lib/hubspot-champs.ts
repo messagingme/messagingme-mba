@@ -1,4 +1,5 @@
 import type { ChampHubspot, ChampsHubspotDuPortail } from './api';
+import { ici } from './locale';
 
 /**
  * LES CHAMPS HUBSPOT À IMPORTER (lot 2 du 2026-11-02, `components/ChampsHubspot.tsx`) : la logique de l'écran, en
@@ -75,7 +76,7 @@ export function groupesDeChamps(portail: ChampsHubspotDuPortail, recherche: stri
   const connus = new Set([...proprietes('contact'), ...proprietes('deal'), ...calcules].map(idChamp));
   const disparus = (objet: ChampHubspot['objet']): LigneChamp[] => portail.choisis
     .filter((c) => c.objet === objet && !connus.has(idChamp(c)))
-    .map((c) => ({ objet, propriete: c.propriete, nom: c.propriete, libelle: `${c.libelle} (n’existe plus dans HubSpot)`, disponible: false }));
+    .map((c) => ({ objet, propriete: c.propriete, nom: c.propriete, libelle: ici(`${c.libelle} (n’existe plus dans HubSpot)`, `${c.libelle} (no longer in HubSpot)`), disponible: false }));
   return [
     { objet: 'contact' as const, lignes: [...proprietes('contact'), ...disparus('contact')].filter(garde) },
     { objet: 'deal' as const, lignes: [...proprietes('deal'), ...disparus('deal')].filter(garde) },

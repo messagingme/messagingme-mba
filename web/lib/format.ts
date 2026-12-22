@@ -1,4 +1,4 @@
-import type { Locale } from './locale';
+import { balise, dire, type Locale } from './locale';
 
 /** Formatage partagé (dashboard, campagnes, graphes). LOCALE REQUISE sur tout ce qui varie selon la langue
  *  (pas de défaut : tsc force chaque appelant). Les tags BCP47 vivent ICI (et dans day.ts), jamais dans les composants. */
@@ -33,7 +33,7 @@ export function fmtCost(n: number, locale: Locale, devise?: string | null): stri
    * que l'affichage. Trouvé par le test de la correction du 2026-09-17, pas à l'écran.
    */
   const valeur = n === 0 ? 0 : n;
-  const tag = locale === 'en' ? 'en-GB' : 'fr-FR';
+  const tag = balise(locale);
   const options: Intl.NumberFormatOptions = { minimumFractionDigits: decimales, maximumFractionDigits: decimales };
   if (devise && /^[A-Za-z]{3}$/.test(devise)) {
     return new Intl.NumberFormat(tag, { ...options, style: 'currency', currency: devise.toUpperCase() }).format(valeur);
@@ -43,7 +43,7 @@ export function fmtCost(n: number, locale: Locale, devise?: string | null): stri
 
 /** Nombre entier lisible : « 1 000 » (fr) / « 1,000 » (en). */
 export function fmtNum(n: number, locale: Locale): string {
-  return n.toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR');
+  return n.toLocaleString(balise(locale));
 }
 
 /**
@@ -54,14 +54,14 @@ export function fmtNum(n: number, locale: Locale): string {
  * par `fmtNum` : deux conventions dans la meme phrase.
  */
 export function fmtNote(n: number, locale: Locale): string {
-  return n.toLocaleString(locale === 'en' ? 'en-GB' : 'fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return n.toLocaleString(balise(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
 /** Pourcentage borné (num/den) sans décimale : « 42 % » (fr, espace) / « 42% » (en) ; « n/d » si dénominateur nul. */
 export function fmtPct(num: number, den: number, locale: Locale): string {
-  if (den <= 0) return locale === 'en' ? 'n/a' : 'n/d';
+  if (den <= 0) return dire(locale, 'n/d', 'n/a');
   const p = Math.round((num / den) * 100);
-  return locale === 'en' ? `${p}%` : `${p} %`;
+  return locale === 'fr' ? `${p} %` : `${p}%`;
 }
 
 /**
@@ -70,7 +70,7 @@ export function fmtPct(num: number, den: number, locale: Locale): string {
  * le débit brut (80 msg/s, identique pour tous) n'est PLUS affiché. Fonction pure -> testable en isolation.
  */
 export function sendingLimitLabel(tier: string | null | undefined, locale: Locale): string {
-  if (!tier) return locale === 'en' ? 'Not yet evaluated by Meta' : "Pas encore évalué par Meta";
+  if (!tier) return dire(locale, "Pas encore évalué par Meta", 'Not yet evaluated by Meta');
   return tierLabel(tier, locale);
 }
 
@@ -79,26 +79,20 @@ export function sendingLimitLabel(tier: string | null | undefined, locale: Local
  * Fonction pure. Passer par `sendingLimitLabel` pour l'affichage (gère le repli null).
  */
 export function tierLabel(tier: string, locale: Locale): string {
-  const fr: Record<string, string> = {
-    TIER_50: '50 clients / 24 h',
-    TIER_250: '250 clients / 24 h',
-    TIER_1K: '1 000 clients / 24 h',
-    TIER_10K: '10 000 clients / 24 h',
-    TIER_100K: '100 000 clients / 24 h',
-    TIER_UNLIMITED: 'Illimité',
-    UNLIMITED: 'Illimité',
+  const libelles: Record<string, [string, string]> = {
+    TIER_50: ['50 clients / 24 h', '50 customers / 24 h'],
+    TIER_250: ['250 clients / 24 h', '250 customers / 24 h'],
+    TIER_1K: ['1 000 clients / 24 h', '1,000 customers / 24 h'],
+    TIER_10K: ['10 000 clients / 24 h', '10,000 customers / 24 h'],
+    TIER_100K: ['100 000 clients / 24 h', '100,000 customers / 24 h'],
+    TIER_UNLIMITED: ['Illimité', 'Unlimited'],
+    UNLIMITED: ['Illimité', 'Unlimited'],
   };
-  const en: Record<string, string> = {
-    TIER_50: '50 customers / 24 h',
-    TIER_250: '250 customers / 24 h',
-    TIER_1K: '1,000 customers / 24 h',
-    TIER_10K: '10,000 customers / 24 h',
-    TIER_100K: '100,000 customers / 24 h',
-    TIER_UNLIMITED: 'Unlimited',
-    UNLIMITED: 'Unlimited',
-  };
-  return (locale === 'en' ? en : fr)[tier.toUpperCase()] ?? tier;
+  return libelleDe(locale, libelles[tier.toUpperCase()]) ?? tier;
 }
+
+/** Le libellé d'une valeur de Meta, dans la langue de la console ; absent de la table, `undefined`. */
+const libelleDe = (locale: Locale, paire: [string, string] | undefined): string | undefined => paire && dire(locale, ...paire);
 
 /** Statut d'un signal de compte affiché dans le panneau : `tone` pilote la pastille (vert/ambre/gris). */
 export type StatusTone = 'ok' | 'warn' | 'unknown';
@@ -110,22 +104,25 @@ export interface StatusBadge { label: string; tone: StatusTone }
  * n'attend. Absence = inconnu/non communiqué (gris), JAMAIS un faux "Non". Fonction pure -> testable.
  */
 export function mmLiteBadge(status: string | null | undefined, locale: Locale): StatusBadge {
-  if (!status) return { label: locale === 'en' ? 'Not reported' : 'Non communiqué', tone: 'unknown' };
+  if (!status) return { label: dire(locale, 'Non communiqué', 'Not reported'), tone: 'unknown' };
   const up = status.toUpperCase();
-  if (up === 'ONBOARDED') return { label: locale === 'en' ? 'Approved' : 'Approuvé', tone: 'ok' };
-  if (up === 'ELIGIBLE') return { label: locale === 'en' ? 'Eligible, not enabled' : 'Éligible, non activée', tone: 'unknown' };
-  const fr: Record<string, string> = { NOT_ONBOARDED: 'Non activé', IN_REVIEW: 'En revue', ONBOARDING: 'En cours' };
-  const en: Record<string, string> = { NOT_ONBOARDED: 'Not enabled', IN_REVIEW: 'In review', ONBOARDING: 'In progress' };
-  return { label: (locale === 'en' ? en : fr)[up] ?? status, tone: 'warn' };
+  if (up === 'ONBOARDED') return { label: dire(locale, 'Approuvé', 'Approved'), tone: 'ok' };
+  if (up === 'ELIGIBLE') return { label: dire(locale, 'Éligible, non activée', 'Eligible, not enabled'), tone: 'unknown' };
+  const libelles: Record<string, [string, string]> = {
+    NOT_ONBOARDED: ['Non activé', 'Not enabled'],
+    IN_REVIEW: ['En revue', 'In review'],
+    ONBOARDING: ['En cours', 'In progress'],
+  };
+  return { label: libelleDe(locale, libelles[up]) ?? status, tone: 'warn' };
 }
 
 /** Revue du compte WABA (account_review_status : APPROVED / PENDING / REJECTED). Fonction pure. */
 export function accountReviewBadge(status: string | null | undefined, locale: Locale): StatusBadge {
-  if (!status) return { label: locale === 'en' ? 'Not reported' : 'Non communiqué', tone: 'unknown' };
+  if (!status) return { label: dire(locale, 'Non communiqué', 'Not reported'), tone: 'unknown' };
   const up = status.toUpperCase();
-  if (up === 'APPROVED') return { label: locale === 'en' ? 'Approved' : 'Approuvé', tone: 'ok' };
-  if (up === 'PENDING') return { label: locale === 'en' ? 'Pending' : 'En attente', tone: 'warn' };
-  if (up === 'REJECTED') return { label: locale === 'en' ? 'Rejected' : 'Refusé', tone: 'warn' };
+  if (up === 'APPROVED') return { label: dire(locale, 'Approuvé', 'Approved'), tone: 'ok' };
+  if (up === 'PENDING') return { label: dire(locale, 'En attente', 'Pending'), tone: 'warn' };
+  if (up === 'REJECTED') return { label: dire(locale, 'Refusé', 'Rejected'), tone: 'warn' };
   return { label: status, tone: 'warn' };
 }
 
@@ -136,35 +133,40 @@ export function accountReviewBadge(status: string | null | undefined, locale: Lo
  * plutôt que de disparaître.
  */
 export function statutTemplate(status: string | null | undefined, locale: Locale): string {
-  if (!status) return locale === 'en' ? 'Unknown' : 'Inconnu';
-  const fr: Record<string, string> = {
-    APPROVED: 'Approuvé', PENDING: 'En revue', REJECTED: 'Refusé', PAUSED: 'En pause', DISABLED: 'Désactivé',
-    IN_APPEAL: 'En appel', PENDING_DELETION: 'Suppression en cours', DELETED: 'Supprimé', LIMIT_EXCEEDED: 'Limite atteinte',
-    ARCHIVED: 'Archivé',
+  if (!status) return dire(locale, 'Inconnu', 'Unknown');
+  const libelles: Record<string, [string, string]> = {
+    APPROVED: ['Approuvé', 'Approved'],
+    PENDING: ['En revue', 'In review'],
+    REJECTED: ['Refusé', 'Rejected'],
+    PAUSED: ['En pause', 'Paused'],
+    DISABLED: ['Désactivé', 'Disabled'],
+    IN_APPEAL: ['En appel', 'In appeal'],
+    PENDING_DELETION: ['Suppression en cours', 'Pending deletion'],
+    DELETED: ['Supprimé', 'Deleted'],
+    LIMIT_EXCEEDED: ['Limite atteinte', 'Limit exceeded'],
+    ARCHIVED: ['Archivé', 'Archived'],
   };
-  const en: Record<string, string> = {
-    APPROVED: 'Approved', PENDING: 'In review', REJECTED: 'Rejected', PAUSED: 'Paused', DISABLED: 'Disabled',
-    IN_APPEAL: 'In appeal', PENDING_DELETION: 'Pending deletion', DELETED: 'Deleted', LIMIT_EXCEEDED: 'Limit exceeded',
-    ARCHIVED: 'Archived',
-  };
-  return (locale === 'en' ? en : fr)[status.toUpperCase()] ?? status.toLowerCase();
+  return libelleDe(locale, libelles[status.toUpperCase()]) ?? status.toLowerCase();
 }
 
 /** La CATÉGORIE d'un template (MARKETING, UTILITY, AUTHENTICATION), en clair. Même raison que `statutTemplate`. */
 export function categorieTemplate(categorie: string | null | undefined, locale: Locale): string {
   if (!categorie) return '';
-  const fr: Record<string, string> = { MARKETING: 'Marketing', UTILITY: 'Utilitaire', AUTHENTICATION: 'Authentification' };
-  const en: Record<string, string> = { MARKETING: 'Marketing', UTILITY: 'Utility', AUTHENTICATION: 'Authentication' };
-  return (locale === 'en' ? en : fr)[categorie.toUpperCase()] ?? categorie.toLowerCase();
+  const libelles: Record<string, [string, string]> = {
+    MARKETING: ['Marketing', 'Marketing'],
+    UTILITY: ['Utilitaire', 'Utility'],
+    AUTHENTICATION: ['Authentification', 'Authentication'],
+  };
+  return libelleDe(locale, libelles[categorie.toUpperCase()]) ?? categorie.toLowerCase();
 }
 
 /** Vérification d'entreprise (business_verification_status : verified / not_verified / pending). Fonction pure. */
 export function businessVerificationBadge(status: string | null | undefined, locale: Locale): StatusBadge {
-  if (!status) return { label: locale === 'en' ? 'Not reported' : 'Non communiqué', tone: 'unknown' };
+  if (!status) return { label: dire(locale, 'Non communiqué', 'Not reported'), tone: 'unknown' };
   const up = status.toUpperCase();
-  if (up === 'VERIFIED') return { label: locale === 'en' ? 'Verified' : 'Vérifiée', tone: 'ok' };
-  if (up === 'PENDING' || up === 'PENDING_SUBMISSION') return { label: locale === 'en' ? 'Pending' : 'En attente', tone: 'warn' };
-  if (up === 'NOT_VERIFIED') return { label: locale === 'en' ? 'Not verified' : 'Non vérifiée', tone: 'warn' };
+  if (up === 'VERIFIED') return { label: dire(locale, 'Vérifiée', 'Verified'), tone: 'ok' };
+  if (up === 'PENDING' || up === 'PENDING_SUBMISSION') return { label: dire(locale, 'En attente', 'Pending'), tone: 'warn' };
+  if (up === 'NOT_VERIFIED') return { label: dire(locale, 'Non vérifiée', 'Not verified'), tone: 'warn' };
   return { label: status, tone: 'warn' };
 }
 
@@ -177,7 +179,7 @@ export function campaignSendLabel(
   c: { templateName: string | null; templateLanguage: string | null; workflowName: string | null },
   locale: Locale,
 ): string {
-  const q = (s: string): string => (locale === 'en' ? `“${s}”` : `« ${s} »`);
+  const q = (s: string): string => (locale === 'fr' ? `« ${s} »` : `“${s}”`);
   const name = c.templateName?.trim();
   if (name) {
     const lang = c.templateLanguage?.trim();
@@ -185,9 +187,9 @@ export function campaignSendLabel(
     return lang ? `${head} (${lang})` : head;
   }
   const wf = c.workflowName?.trim();
-  if (wf) return `${locale === 'en' ? 'Scenario' : 'Scénario'} ${q(wf)}`;
+  if (wf) return `${dire(locale, 'Scénario', 'Scenario')} ${q(wf)}`;
   // Ni template ni scénario : le scénario a été supprimé (on delete set null sur campaigns.workflow_id).
-  return locale === 'en' ? 'Deleted scenario' : 'Scénario supprimé';
+  return dire(locale, 'Scénario supprimé', 'Deleted scenario');
 }
 
 /**
@@ -201,5 +203,5 @@ export function campaignSendLabel(
  * 2026-09-18, sur une marge decimale que le meme lot venait de rendre possible.
  */
 export function fmtPourcent(valeur: number, locale: Locale): string {
-  return `${new Intl.NumberFormat(locale === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 2 }).format(valeur)} %`;
+  return `${new Intl.NumberFormat(balise(locale), { maximumFractionDigits: 2 }).format(valeur)} %`;
 }

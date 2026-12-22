@@ -33,7 +33,7 @@ const RELECTURE_MS = 10_000;
 function useNombre() {
   const t = useT();
   return (n: number, fr: readonly [string, string], en: readonly [string, string]): string =>
-    t(`${n} ${n > 1 ? fr[1] : fr[0]}`, `${n} ${n === 1 ? en[0] : en[1]}`);
+    `${n} ${t(n > 1 ? fr[1] : fr[0], n === 1 ? en[0] : en[1])}`;
 }
 
 /**
@@ -105,7 +105,7 @@ export function ShopifyRattrapage({ tenantId, onLance, plateforme = 'shopify' }:
               ? `${t(`En cours, lancé le ${date(r.commenceLe)} : `, `Running, started on ${date(r.commenceLe)}: `)}${nombre(comptes.lues, ['commande lue', 'commandes lues'], ['order read', 'orders read'])}, ${nombre(comptes.rattachees, ['rattachée à une fiche', 'rattachées à une fiche'], ['attached to a record', 'attached to a record'])}${creees}.`
               : r.statut === 'termine'
                 ? t(`Dernier rattrapage le ${date(r.finiLe ?? r.commenceLe)}`, `Last catch-up on ${date(r.finiLe ?? r.commenceLe)}`)
-                : t(`Arrêté : ${r.erreur ?? 'raison inconnue'}`, `Stopped: ${r.erreur ?? 'unknown reason'}`)}
+                : t(`Arrêté : ${r.erreur ?? 'raison inconnue'}`, `Stopped: ${r.erreur ?? t('raison inconnue', 'unknown reason')}`)}
           </p>
         )}
       />

@@ -215,7 +215,7 @@ function CarteWidget({ widget: w, scenarios, personnalisable, onModifier, onBasc
     ? t('Le répondeur automatique répond.', 'The automatic responder answers.')
     : w.devenir === 'scenario'
       ? (w.workflowId !== null
-        ? t(`Démarre le scénario « ${scenarios.find((s) => s.id === w.workflowId)?.name ?? 'inconnu'} ».`, `Starts the scenario “${scenarios.find((s) => s.id === w.workflowId)?.name ?? 'unknown'}”.`)
+        ? t(`Démarre le scénario « ${scenarios.find((s) => s.id === w.workflowId)?.name ?? 'inconnu'} ».`, `Starts the scenario “${scenarios.find((s) => s.id === w.workflowId)?.name ?? t('inconnu', 'unknown')}”.`)
         : null)
       : t('Répond comme les autres conversations (le réglage de l’espace).', 'Answered like other conversations (the workspace setting).');
 

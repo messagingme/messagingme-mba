@@ -3,8 +3,8 @@
 // GÉNÉRÉES depuis leur jumelle française, comme la vitrine anglaise (`anglais.ts`, dont il reprend la mécanique).
 //
 // Chaque entrée de `portugais/` est `{ fr, pt }` (un fragment entier) ou `{ contexte, pt }` (un extrait exact). Une page
-// portugaise garde les images, les films et la bulle de la vitrine anglaise (la console qu'elle montre est en anglais),
-// ouvre la console en anglais, et un lien vers une page française sans jumelle portugaise mène à sa jumelle anglaise.
+// portugaise garde les images, les films et la bulle de la vitrine anglaise, ouvre la console en portugais (`?lang=pt`,
+// 2026-12-22), et un lien vers une page française sans jumelle portugaise mène à sa jumelle anglaise.
 // `npm run vitrine:portugais` réécrit les pages et dit ce qui reste de français ; `tests/vitrine-portugais.test.ts`
 // exige que chaque page soit égale à sa génération.
 //

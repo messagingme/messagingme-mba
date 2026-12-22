@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Bouton } from '@/components/Bouton';
 import { useLocale, useT } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { erreurDeChargement } from '@/lib/http';
 import { lireAbonnementNumero, type EtatAbonnementNumero } from '@/lib/api/abonnement-numero';
 import { apiDeLaSession } from '@/lib/api/connexion-numero';
@@ -42,7 +43,7 @@ export function AbonnementNumeroOffre({ tenantId }: { tenantId: string }) {
   }
 
   const fin = e.etat === 'fin_prevue' && e.finPrevueLe
-    ? new Date(e.finPrevueLe).toLocaleDateString(locale === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? new Date(e.finPrevueLe).toLocaleDateString(balise(locale), { day: 'numeric', month: 'long', year: 'numeric' })
     : null;
 
   return (

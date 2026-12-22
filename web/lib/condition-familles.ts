@@ -1,6 +1,6 @@
 // ⚠️ IMPORTS RELATIFS, PAS L'ALIAS `@/` : ce module est chargé par vitest depuis la suite racine (parité avec le
 // serveur), où l'alias de Next n'est pas résolu.
-import type { Locale } from './locale';
+import { dire, type Locale } from './locale';
 
 /**
  * LES FAMILLES D'UN BLOC CONDITION, côté console (RC5). Module PUR : lu par les écrans du constructeur, par les
@@ -79,13 +79,13 @@ export function sortiesDeCondition(node: { data?: Record<string, unknown> }): st
  *  « Famille N » (N = sa place). */
 export function nomDeFamille(f: FamilleLike, index: number, locale: Locale): string {
   if (f.nom.trim() !== '') return f.nom.trim();
-  if (f.code === CODE_PREMIERE_FAMILLE) return locale === 'en' ? 'If met' : 'Si réunie';
-  return locale === 'en' ? `Group ${index + 1}` : `Famille ${index + 1}`;
+  if (f.code === CODE_PREMIERE_FAMILLE) return dire(locale, 'Si réunie', 'If met');
+  return dire(locale, `Famille ${index + 1}`, `Group ${index + 1}`);
 }
 
 /** Le libellé d'une sortie de bloc Condition (flèche du canevas d'Analytics), ou `null` si ce n'en est pas une. */
 export function libelleSortieDeCondition(node: { data?: Record<string, unknown> }, handle: string, locale: Locale): string | null {
-  if (handle === SORTIE_SINON) return locale === 'en' ? 'Otherwise' : 'Sinon';
+  if (handle === SORTIE_SINON) return dire(locale, 'Sinon', 'Otherwise');
   const familles = famillesDeCondition(node.data);
   const i = familles.findIndex((f) => poigneeDeFamille(f.code) === handle);
   return i < 0 ? null : nomDeFamille(familles[i]!, i, locale);

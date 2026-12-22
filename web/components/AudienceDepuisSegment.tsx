@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Bouton } from '@/components/Bouton';
 import { Modale } from '@/components/Modale';
 import { useT } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import {
   creerAudienceDeSegment, listerAudiencesDeSegment, type AudienceDeSegment,
 } from '@/lib/api-pubs';
@@ -84,7 +85,7 @@ export function AudienceDepuisSegment({ tenantId }: { tenantId: string }) {
               </div>
               <p className="mt-0.5 text-xs text-ink-500">
                 {t(`${a.pousses.toLocaleString('fr-FR')} contacts envoyés, ${a.recus.toLocaleString('fr-FR')} reçus par Meta`,
-                   `${a.pousses.toLocaleString('en-US')} contacts sent, ${a.recus.toLocaleString('en-US')} received by Meta`)}
+                   `${a.pousses.toLocaleString(balise('en'))} contacts sent, ${a.recus.toLocaleString(balise('en'))} received by Meta`)}
                 {a.invalides > 0 && t(`, ${a.invalides} refusés`, `, ${a.invalides} refused`)}
               </p>
               {a.erreur !== null && (

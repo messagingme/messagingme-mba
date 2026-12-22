@@ -1,14 +1,26 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test, expect, type Page } from './aide/test';
 
 /**
- * LA CONSOLE DANS LA LANGUE DU NAVIGATEUR (aide à la connexion, lot 2, décision de Julien du 2026-11-08). Une personne
- * qui autorisait Claude depuis un poste anglais voyait l'écran d'autorisation en français : il s'ouvre désormais en
- * français si le navigateur est en français, en anglais pour toute autre langue. Un lien `?lang=` et un choix mémorisé
- * l'emportent sur le navigateur, et la langue du navigateur n'est JAMAIS mémorisée (la règle : `langueInitiale`,
- * `lib/locale.ts`). La page de choix : `/autoriser` sans demande, qui s'affiche sans aucun appel à l'API.
+ * LA LANGUE À L'OUVERTURE DE LA CONSOLE (aide à la connexion, lot 2, puis plan 2026-12-22-console-six-langues) : la langue du
+ * navigateur si c'est l'une des six, sinon celle du pays de l'IP, sinon l'anglais. Un lien `?lang=` et un choix mémorisé
+ * l'emportent, et ni le navigateur ni le pays ne sont JAMAIS mémorisés (la règle : `langueInitiale`, `lib/locale.ts`). La
+ * page de choix : `/autoriser` sans demande, qui s'affiche sans aucun appel à l'API.
  */
 const FR = 'Relancez la connexion depuis votre application';
 const EN = 'Start the connection again from your application';
+
+/** Le texte de la page dans une langue neuve, lu dans son dictionnaire : le test suit une traduction retouchée. */
+function traduit(langue: 'es' | 'pt' | 'de' | 'it'): string {
+  const dico = JSON.parse(readFileSync(join(__dirname, '..', 'lib', 'langues', `${langue}.json`), 'utf8')) as Record<string, string>;
+  const cle = Object.keys(dico).find((k) => k.startsWith(EN));
+  if (!cle) throw new Error(`« ${EN} » n’est pas traduit en ${langue}`);
+  return dico[cle]!;
+}
+async function pays(page: Page, code: string | null): Promise<void> {
+  await page.route('**/pays', (route) => route.fulfill({ json: { pays: code } }));
+}
 
 async function ouvrir(page: Page, adresse = '/autoriser'): Promise<void> {
   await page.route('**/api/backend/**', (route) => route.fulfill({ contentType: 'application/json', body: '{}' }));
@@ -44,12 +56,47 @@ test.describe('un navigateur en anglais', () => {
   });
 });
 
-test.describe('un navigateur dans une autre langue que le français', () => {
+test.describe('un navigateur en allemand', () => {
   test.use({ locale: 'de-DE' });
 
-  test('l’anglais', async ({ page }) => {
+  test('🔴 l’allemand, sans demander le pays, et rien n’est mémorisé', async ({ page }) => {
+    let demandes = 0;
+    await page.route('**/pays', (route) => { demandes += 1; return route.fulfill({ json: { pays: 'FR' } }); });
+    await ouvrir(page);
+    await expect(page.getByTestId('autoriser-absente')).toContainText(traduit('de'));
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    expect(demandes).toBe(0);
+    expect(await memorisee(page)).toBeNull();
+  });
+});
+
+test.describe('un navigateur dans une langue que la console ne parle pas', () => {
+  test.use({ locale: 'nl-NL' });
+
+  test('🔴 au Brésil, le portugais, sans rien mémoriser', async ({ page }) => {
+    await pays(page, 'BR');
+    await ouvrir(page);
+    await expect(page.getByTestId('autoriser-absente')).toContainText(traduit('pt'));
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
+    expect(await memorisee(page)).toBeNull();
+  });
+
+  test('🔴 aux Pays-Bas, l’anglais', async ({ page }) => {
+    await pays(page, 'NL');
     await ouvrir(page);
     await expect(page.getByTestId('autoriser-absente')).toContainText(EN);
+  });
+
+  test('🔴 un pays inconnu ou une route en panne : l’anglais', async ({ page }) => {
+    await page.route('**/pays', (route) => route.abort());
+    await ouvrir(page);
+    await expect(page.getByTestId('autoriser-absente')).toContainText(EN);
+  });
+
+  test('la vraie route du pays, hors de Vercel, ne dit rien, et n’est jamais gardée en cache', async ({ page }) => {
+    const r = await page.request.get('/pays');
+    expect(await r.json()).toEqual({ pays: null });
+    expect(r.headers()['cache-control']).toContain('no-store');
   });
 });
 

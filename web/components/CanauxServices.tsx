@@ -224,7 +224,7 @@ export function CanauxServices(p: {
       const cause = c.coexistenceCoupureCause;
       return t(
         `Meta a coupé la liaison de ${numero} avec l’application WhatsApp Business le ${date(c.coexistenceCoupeeLe)} : aucun message WhatsApp ne part.${cause ? ` ${cause.fr}` : ''} Ouvrez l’application sur votre téléphone, puis rallumez pour la garder de nouveau.`,
-        `Meta cut the link between ${numero} and the WhatsApp Business app on ${date(c.coexistenceCoupeeLe)}: no WhatsApp message goes out.${cause ? ` ${cause.en}` : ''} Open the app on your phone, then turn this on to keep it again.`,
+        `Meta cut the link between ${numero} and the WhatsApp Business app on ${date(c.coexistenceCoupeeLe)}: no WhatsApp message goes out.${cause ? ` ${t(cause.fr, cause.en)}` : ''} Open the app on your phone, then turn this on to keep it again.`,
       );
     }
     if (typeof c.delieLe === 'string') {

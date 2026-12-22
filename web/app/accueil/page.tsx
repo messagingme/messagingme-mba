@@ -14,6 +14,7 @@ import { LogoHubSpot } from '@/components/LogosCanaux';
 import { Toggle } from '@/components/Toggle';
 import type { Session } from '@/lib/session';
 import { useT, useLocale } from '@/lib/i18n';
+import { balise } from '@/lib/locale';
 import { fmtNum, fmtCost, sendingLimitLabel, mmLiteBadge, accountReviewBadge, businessVerificationBadge, type StatusBadge } from '@/lib/format';
 import {
   getMe, getSettings, getAccountStatus, setHubspotConnected, disconnectHubspot, deconnecterHubspotEspace, listPhoneNumbers,
@@ -138,7 +139,7 @@ function MoyenDePaiement({ tenantId, paiementMetaBloque }: { tenantId: string; p
       : { label: t('Ligne de crédit arrêtée', 'Credit line stopped'), tone: 'warn' };
   const solde = credit === null ? null : credit.illimite
     ? t('Illimité', 'Unlimited')
-    : new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: 'EUR' }).format(eurosDepuisMicro(credit.soldeMicroEur));
+    : new Intl.NumberFormat(balise(locale), { style: 'currency', currency: 'EUR' }).format(eurosDepuisMicro(credit.soldeMicroEur));
   return (
     <div data-testid="moyen-de-paiement" className="mt-3 text-xs">
       <div className="flex flex-wrap items-end gap-x-8 gap-y-3">

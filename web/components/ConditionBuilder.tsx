@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useLocale, useT } from '@/lib/i18n';
+import { balise, type Locale } from '@/lib/locale';
 import type { UserFieldDef, UserFieldKind } from '@/lib/api';
 import { SYSTEM_FIELDS } from '@/lib/fields';
 import { Icone } from '@/components/Icone';
@@ -429,9 +430,9 @@ function SaisieLangue({ valeur, onChange, inp }: { valeur: string; onChange: (v:
 }
 
 /** Le nom d'un pays dans la langue de la console, ou son code si le navigateur ne le connaît pas. */
-function nomDePays(code: string, locale: string): string {
+function nomDePays(code: string, locale: Locale): string {
   try {
-    return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code;
+    return new Intl.DisplayNames([balise(locale)], { type: 'region' }).of(code) ?? code;
   } catch {
     return code;
   }

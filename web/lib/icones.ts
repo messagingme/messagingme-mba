@@ -23,6 +23,7 @@ export const NOMS_ICONES = [
   'baguette',
   'reglages',
   'menu',
+  'planete',
   'deplier',
   'precedent',
   'suivant',
