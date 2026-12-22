@@ -463,24 +463,25 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .pied-cookies{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:color .15s}
 .pied-cookies:hover{color:#fff}
 .pied-cookies:focus-visible{outline:2px solid var(--action);outline-offset:3px;border-radius:10px}
-/* La bannière des cookies (la mesure d'audience et le pixel de Meta) : en bas de l'écran, au-dessus du contenu sans le
-   bloquer. « Tout refuser » et « Tout accepter » ont exactement le même poids (même classe, même taille), comme la CNIL
-   le demande ; « Personnaliser » montre une case par usage. Elle passe AU-DESSUS de la bulle WhatsApp
+/* La bannière des cookies (la mesure d'audience et le pixel de Meta) : une barre en bas de l'écran, une phrase et deux
+   boutons, pour ne pas cacher la page (Julien, 2026-12-22) . « Tout refuser » et « Tout accepter » se
+   cliquent au même endroit, l'accord en avant ; « Personnaliser » ouvre le détail, une case par usage. Elle passe AU-DESSUS de la bulle WhatsApp
    (`src/widgets/script.ts`, même coin) : en dessous, la bulle couvrait le bouton d'accord au téléphone. Sa hauteur est
    bornée à l'écran, et elle défile au-delà : dépliée sur un écran bas (téléphone à l'horizontale), ses boutons en
    sortaient. */
-.consentement{position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483001;max-width:720px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;margin:0 auto;padding:18px 20px;display:grid;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px var(--ombre);color:var(--ink);font-size:.9rem;line-height:1.55}
-.consentement p{margin:0;color:var(--muted)}
+.consentement{position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483001;max-width:860px;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;margin:0 auto;padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px var(--ombre);color:var(--ink);font-size:.82rem;line-height:1.4}
+.consentement p{margin:0;flex:99 1 280px;color:var(--muted)}
 .consentement p a{color:var(--action-ink)}
-.consentement-choix{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
-.consentement .bouton{justify-content:center;min-width:8em;color:var(--ink);font-family:inherit;font-weight:600;cursor:pointer}
+.consentement-choix{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 auto}
+.consentement .bouton{flex:1 1 auto;justify-content:center;padding:.5em 1.1em;color:var(--ink);font-family:inherit;font-size:inherit;font-weight:600;cursor:pointer}
+.consentement .bouton-plein{border:1px solid var(--action);color:var(--on-action)}
 /* `.bouton` pose un display : sans cette règle, « Enregistrer mes choix » resterait visible alors que `hidden`. */
 .consentement [hidden]{display:none}
-.consentement-details{display:grid;gap:10px}
+.consentement-details{display:grid;gap:10px;flex:1 1 100%}
 .consentement-details label{display:flex;align-items:flex-start;gap:10px;color:var(--muted);cursor:pointer}
 .consentement-details strong{color:var(--ink);font-weight:600}
 .consentement-details input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--action)}
-.consentement-perso{margin-right:auto;padding:.5em 0;border:0;background:none;color:var(--action-ink);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.consentement-perso{padding:0;border:0;background:none;color:var(--action-ink);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .consentement-perso:focus-visible,.consentement-details input:focus-visible{outline:2px solid var(--action);outline-offset:3px;border-radius:6px}
 .pied address{font-style:normal;font-size:.93rem;display:grid;gap:12px}
 .pied address strong{color:#fff;font-weight:600}

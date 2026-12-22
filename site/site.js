@@ -748,12 +748,16 @@
 //   clic vers la console lui passe `fbc` et `fbp` dans l'adresse, pour que Meta relie une inscription au clic sur sa
 //   publicité. Rien du `fbclid` n'est gardé avant l'accord : un visiteur qui accepte sur sa deuxième page perd
 //   l'attribution de son clic.
-// La bannière propose « Tout refuser » et « Tout accepter », du même poids, et « Personnaliser », qui montre une case par
-// usage : la CNIL exige qu'on puisse accepter l'un et refuser l'autre (choix de Julien du 2026-11-06). Le choix est retenu
+// La bannière propose « Tout refuser » et « Tout accepter », chacun en un clic et au même endroit (c'est ce que la loi demande ;
+// l'accord peut être mis en avant, Julien, 2026-12-22), et « Personnaliser », qui montre une case par usage. Le choix est retenu
 // six mois, puis redemandé ; « Gérer les cookies » du pied rouvre la bannière. Un choix gardé avant la mesure
 // (`{ choix, le }`, le pixel seul) vaut encore pour le pixel, et la bannière revient poser la question de la mesure,
 // usage nouveau. Le stockage peut être refusé (navigation privée) : tout est dans des try, et la bannière revient alors à
 // chaque page. `tests/vitrine-cookies.test.ts` exécute ce bloc sur un faux document.
+// UNE SEULE QUESTION POUR LE SITE ET L'INSCRIPTION (plan docs/superpowers/plans/2026-12-22-mesure-des-inscriptions.md) : le
+// texte couvre aussi les pages d'entrée de la console et le compte créé, et le choix gardé le dit (`v: 2`). Un lien vers la
+// console lui passe ce choix (`accord`) et d'où vient la visite (`src`). Un accord plus ancien vaut encore ici, mais ne
+// couvre pas l'inscription : il ne voyage pas, et la console pose alors sa propre question (`web/components/MesureEntree.tsx`).
 (function () {
   // Les identifiants, publics par nature (la vitrine n'a aucune variable).
   var PIXEL = '430064039366684', GA = 'G-F4KVJ1Z8MR';
@@ -763,43 +767,49 @@
   // Le pilote portugais du Brésil (2026-12-16) : ses pages sous /pt/, en `lang="pt-BR"`, et la politique en anglais.
   var PT = document.documentElement.lang === 'pt-BR' || location.pathname.indexOf('/pt/') === 0;
   var T = PT ? {
-    texte: 'Com o seu consentimento, usamos duas ferramentas que gravam cookies: o Google Analytics, para medir a audiência deste site, e o pixel da Meta (Facebook), que informa à Meta as páginas que você visita aqui, para medir nossos anúncios, mostrá-los a você e a pessoas com perfil parecido. Você pode mudar de ideia a qualquer momento em “Gerenciar cookies”, no rodapé de cada página.',
+    texte: 'Cookies do Google e da Meta: audiência, cadastro e anúncios direcionados.',
+    avis: 'Você pode mudar de ideia a qualquer momento em “Gerenciar cookies”, no rodapé.',
     politique: 'Política de cookies (em inglês)', lien: 'https://www.messagingme.fr/en/politique-de-cookies-ue-messaging-me/',
     refuser: 'Recusar tudo', accepter: 'Aceitar tudo', personnaliser: 'Personalizar', enregistrer: 'Salvar minhas escolhas',
     usages: [
-      ['mesure', 'Medição de audiência:', 'o Google Analytics conta as visitas e as páginas vistas neste site.'],
-      ['pub', 'Publicidade:', 'o pixel da Meta mede nossos anúncios e nos permite mostrá-los a você.']
+      ['mesure', 'Medição de audiência:', 'o Google Analytics conta as visitas, as páginas vistas e as etapas do cadastro.'],
+      ['pub', 'Publicidade:', 'o pixel da Meta informa à Meta as páginas que você visita. Com uma conta, ela também recebe o seu cadastro, a conexão do seu primeiro número de WhatsApp e o seu primeiro pagamento, com o seu e-mail em formato ilegível. Isso serve para medir nossos anúncios, mostrá-los a você e a pessoas com perfil parecido.']
     ]
   } : EN ? {
-    texte: 'With your consent, we use two tools that set cookies: Google Analytics, to measure this site’s audience, and the Meta (Facebook) pixel, which tells Meta which pages you visit here, to measure our ads, show them to you and to people with a similar profile. You can change your mind at any time with “Manage cookies” at the bottom of every page.',
+    texte: 'Google and Meta cookies: audience, sign-up and targeted ads.',
+    avis: 'You can change your mind at any time with “Manage cookies”, at the bottom of the page.',
     politique: 'Cookie policy', lien: 'https://www.messagingme.fr/en/politique-de-cookies-ue-messaging-me/',
     refuser: 'Decline all', accepter: 'Accept all', personnaliser: 'Customize', enregistrer: 'Save my choices',
     usages: [
-      ['mesure', 'Audience measurement:', 'Google Analytics counts the visits and pages viewed on this site.'],
-      ['pub', 'Advertising:', 'the Meta pixel measures our ads and lets us show them to you.']
+      ['mesure', 'Audience measurement:', 'Google Analytics counts the visits, the pages viewed and the sign-up steps.'],
+      ['pub', 'Advertising:', 'the Meta pixel tells Meta which pages you visit. With an account, Meta also receives your sign-up, the connection of your first WhatsApp number and your first payment, with your e-mail address in an unreadable form. This serves to measure our ads, show them to you and to people with a similar profile.']
     ]
   } : {
-    texte: 'Avec votre accord, nous utilisons deux outils qui déposent des cookies : Google Analytics, pour mesurer l’audience de ce site, et le pixel de Meta (Facebook), qui transmet à Meta les pages que vous visitez ici, pour mesurer nos publicités, vous les montrer et les montrer à des personnes au profil proche. Vous pouvez changer d’avis à tout moment par « Gérer les cookies », en bas de chaque page.',
+    texte: 'Cookies de Google et Meta : audience, inscription et publicités ciblées.',
+    avis: 'Vous pouvez changer d’avis à tout moment par « Gérer les cookies », en bas de page.',
     politique: 'Politique de cookies', lien: 'https://www.messagingme.fr/politique-de-cookies-ue-messaging-me/',
     refuser: 'Tout refuser', accepter: 'Tout accepter', personnaliser: 'Personnaliser', enregistrer: 'Enregistrer mes choix',
     usages: [
-      ['mesure', 'Mesure d’audience :', 'Google Analytics compte les visites et les pages vues de ce site.'],
-      ['pub', 'Publicité :', 'le pixel de Meta mesure nos publicités et nous permet de vous les montrer.']
+      ['mesure', 'Mesure d’audience :', 'Google Analytics compte les visites, les pages vues et les étapes de l’inscription.'],
+      ['pub', 'Publicité :', 'le pixel de Meta lui transmet les pages que vous visitez. Avec un compte, Meta reçoit aussi votre inscription, la connexion de votre premier numéro WhatsApp et votre premier paiement, avec votre adresse e-mail sous une forme non lisible. Cela sert à mesurer nos publicités, à vous les montrer et à les montrer à des personnes au profil proche.']
     ]
   };
-  // Le choix gardé : `{ mesure, pub, complet }`, ou null s'il n'y en a pas, s'il a plus de six mois ou s'il est illisible.
+  // Le choix gardé : `{ mesure, pub, complet, v }`, ou null s'il n'y en a pas, s'il a plus de six mois ou s'il est illisible.
   // `complet` faux : un choix d'avant la mesure, qui ne disait rien d'elle.
   var lire = function () {
     try {
       var c = JSON.parse(localStorage.getItem(CLE) || 'null');
       if (!c || !(Date.now() - Date.parse(c.le) < DUREE)) return null;
-      if (typeof c.mesure === 'boolean' && typeof c.pub === 'boolean') return { mesure: c.mesure, pub: c.pub, complet: true };
+      if (typeof c.mesure === 'boolean' && typeof c.pub === 'boolean') return { mesure: c.mesure, pub: c.pub, complet: true, v: c.v };
       if (c.choix === 'accepte' || c.choix === 'refuse') return { mesure: false, pub: c.choix === 'accepte', complet: false };
     } catch (e) {}
     return null;
   };
+  // Le choix fait sur cette page : le stockage peut être refusé.
+  var fait = null;
   var ecrire = function (choix) {
-    try { localStorage.setItem(CLE, JSON.stringify({ mesure: choix.mesure, pub: choix.pub, le: new Date().toISOString() })); } catch (e) {}
+    fait = { mesure: choix.mesure, pub: choix.pub, v: 2 };
+    try { localStorage.setItem(CLE, JSON.stringify({ mesure: choix.mesure, pub: choix.pub, le: new Date().toISOString(), v: 2 })); } catch (e) {}
   };
   var cookie = function (nom) {
     var m = document.cookie.match(new RegExp('(?:^|; )' + nom + '=([^;]*)'));
@@ -817,18 +827,34 @@
   // Ce qui tourne sur cette page.
   var actif = { mesure: false, pub: false };
 
+  // D'où vient la visite : « source | page d'entrée » (une campagne `utm`, sinon le site d'avant). Gardé pour l'onglet
+  // seulement si la mesure est acceptée ; sinon, ce que cette page en sait. Passé à la console, qui le garde avec l'espace.
+  var PROVENANCE = 'mm-provenance';
+  var provenance = function () {
+    try { var g = sessionStorage.getItem(PROVENANCE); if (g) return g; } catch (e) {}
+    var q = new URLSearchParams(location.search), avant = '';
+    try { avant = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
+    var utm = ['utm_source', 'utm_medium', 'utm_campaign'].map(function (n) { return q.get(n); }).filter(Boolean).join('/');
+    var v = ((utm || (q.get('fbclid') ? 'facebook' : '') || (avant === location.hostname ? 'site' : avant) || 'direct') + ' | ' + location.pathname).slice(0, 200);
+    if (actif.mesure) try { sessionStorage.setItem(PROVENANCE, v); } catch (e) {}
+    return v;
+  };
+
   // La mesure. La file de gtag reçoit `arguments` tel quel, la forme que gtag.js lit en arrivant.
   var gtag = function () { (window.dataLayer = window.dataLayer || []).push(arguments); };
   var gaCharge = false;
   var evenement = function (nom, details) { if (actif.mesure) gtag('event', nom, details || {}); };
   var chargerMesure = function () {
     actif.mesure = true;
+    provenance();
     window['ga-disable-' + GA] = false;
     if (gaCharge) { gtag('consent', 'update', { analytics_storage: 'granted' }); return; }
     gaCharge = true;
     // Aucune fonction publicitaire de Google (pas de Google Ads, décision du 2026-11-06) : le jour où il y en a une, la
     // bannière demande d'abord cet accord-là.
     gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+    // La même visite de la vitrine à la console : gtag ajoute `_gl` au lien, que le cadre de la console relit.
+    gtag('set', 'linker', { domains: [CONSOLE] });
     gtag('js', new Date());
     gtag('config', GA, { allow_google_signals: false, allow_ad_personalization_signals: false });
     var s = document.createElement('script');
@@ -843,6 +869,7 @@
     actif.mesure = false;
     window['ga-disable-' + GA] = true;
     if (gaCharge) gtag('consent', 'update', { analytics_storage: 'denied' });
+    try { sessionStorage.removeItem(PROVENANCE); } catch (e) {}
     effacer(function (n) { return n === '_ga' || n.indexOf('_ga_') === 0; });
   };
 
@@ -880,10 +907,13 @@
   // Au moment du clic, pas au chargement : les cookies de Meta n'existent qu'une fois son script arrivé.
   var decorer = function (e) {
     var a = e.target.closest && e.target.closest('a[href]');
-    if (!actif.pub || !a || a.hostname !== CONSOLE) return;
-    var fbc = cookie('_fbc'), fbp = cookie('_fbp');
-    if (!fbc && !fbp) return;
-    var u = new URL(a.href);
+    if (!a || a.hostname !== CONSOLE) return;
+    var u = new URL(a.href), choix = fait || lire();
+    // La documentation est publique et se partage : son adresse reste nue.
+    if (u.pathname.indexOf('/developers') === 0) return;
+    u.searchParams.set('src', provenance());
+    if (choix && choix.v === 2) u.searchParams.set('accord', (choix.mesure ? 'm' : '') + (choix.pub ? 'p' : '') || '0');
+    var fbc = actif.pub ? cookie('_fbc') : '', fbp = actif.pub ? cookie('_fbp') : '';
     if (fbc) u.searchParams.set('fbc', fbc);
     if (fbp) u.searchParams.set('fbp', fbp);
     a.href = u.toString();
@@ -920,9 +950,6 @@
     banniere.setAttribute('aria-label', 'Cookies');
     var p = document.createElement('p');
     p.textContent = T.texte + ' ';
-    var a = document.createElement('a');
-    a.href = T.lien; a.textContent = T.politique;
-    p.appendChild(a);
     banniere.appendChild(p);
 
     var details = document.createElement('div');
@@ -944,25 +971,31 @@
       label.appendChild(texte);
       details.appendChild(label);
     });
+    var avis = document.createElement('p');
+    avis.textContent = T.avis + ' ';
+    var a = document.createElement('a');
+    a.href = T.lien; a.textContent = T.politique;
+    avis.appendChild(a);
+    details.appendChild(avis);
     banniere.appendChild(details);
 
     var choix = document.createElement('div');
     choix.className = 'consentement-choix';
-    var bouton = function (texte, classe, quand) {
+    var bouton = function (texte, classe, quand, ou) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = classe; b.textContent = texte;
       b.addEventListener('click', quand);
-      choix.appendChild(b);
+      (ou || choix).appendChild(b);
       return b;
     };
     var enregistrer;
     var perso = bouton(T.personnaliser, 'consentement-perso', function () {
       details.hidden = false; perso.hidden = true; enregistrer.hidden = false;
       cases.mesure.focus();
-    });
-    // « Tout refuser » et « Tout accepter » ont exactement le même poids : même classe, même taille, côte à côte.
+    }, p);
+    // Refuser reste aussi facile qu'accepter : un clic, au premier niveau, côte à côte. L'accord est mis en avant.
     bouton(T.refuser, 'bouton bouton-trait', function () { decider({ mesure: false, pub: false }); });
-    bouton(T.accepter, 'bouton bouton-trait', function () { decider({ mesure: true, pub: true }); });
+    bouton(T.accepter, 'bouton bouton-plein', function () { decider({ mesure: true, pub: true }); });
     enregistrer = bouton(T.enregistrer, 'bouton bouton-trait', function () {
       decider({ mesure: cases.mesure.checked, pub: cases.pub.checked });
     });

@@ -54,12 +54,13 @@ class El {
 type Garde = Record<string, unknown> | undefined;
 
 /** Exécute le bloc sur un faux document : `garde` est le choix déjà gardé dans le navigateur, s'il y en a un. */
-function monter(options: { garde?: Garde; merci?: boolean; cookies?: string; lang?: string; stockageRefuse?: boolean } = {}) {
+function monter(options: { garde?: Garde; merci?: boolean; cookies?: string; lang?: string; stockageRefuse?: boolean; page?: string; recherche?: string; referent?: string; onglet?: Map<string, string> } = {}) {
   const etat = { actif: null as El | null };
   const tete = new El('head', etat);
   const corps = new El('body', etat);
   const stockage = new Map<string, string>();
   if (options.garde) stockage.set('mm-consentement', JSON.stringify(options.garde));
+  const onglet = options.onglet ?? new Map<string, string>();
   let cookies = options.cookies ?? '';
   const cookiesEcrits: string[] = [];
   const ecouteurs: Array<(e: unknown) => void> = [];
@@ -78,6 +79,7 @@ function monter(options: { garde?: Garde; merci?: boolean; cookies?: string; lan
     querySelector: (sel: string) => (sel === '[data-cookies]' ? pied : sel === '.c-merci' && options.merci ? {} : null),
     querySelectorAll: (sel: string) => (sel.startsWith('a[href^=') ? liens : []),
     addEventListener: (_t: string, f: (e: unknown) => void) => ecouteurs.push(f),
+    referrer: options.referent ?? '',
     get cookie() { return cookies; },
     set cookie(v: string) { cookiesEcrits.push(v); },
   };
@@ -85,7 +87,13 @@ function monter(options: { garde?: Garde; merci?: boolean; cookies?: string; lan
     window: fenetre,
     document,
     URL,
-    location: { pathname: '/', hostname: 'app.messagingme.fr' },
+    URLSearchParams,
+    location: { pathname: options.page ?? '/', hostname: 'app.messagingme.fr', search: options.recherche ?? '' },
+    sessionStorage: {
+      getItem: (k: string) => onglet.get(k) ?? null,
+      setItem: (k: string, v: string) => { onglet.set(k, v); },
+      removeItem: (k: string) => { onglet.delete(k); },
+    },
     // Navigation privée stricte : le stockage lève à la lecture comme à l'écriture.
     localStorage: options.stockageRefuse
       ? { getItem: () => { throw new Error('SecurityError'); }, setItem: () => { throw new Error('SecurityError'); } }
@@ -106,7 +114,7 @@ function monter(options: { garde?: Garde; merci?: boolean; cookies?: string; lan
   const cliquerLien = (lien: { hostname: string; pathname: string; href?: string }) =>
     ecouteurs.forEach((f) => f({ target: { closest: (sel: string) => (sel === 'a[href]' ? lien : null) } }));
   return {
-    banniere, bouton, cases, scripts, google, meta, file, gardeEcrite, cliquerLien, fenetre, cookiesEcrits, gerer, pied, etat, liens,
+    banniere, bouton, cases, scripts, google, meta, file, gardeEcrite, cliquerLien, fenetre, cookiesEcrits, gerer, pied, etat, liens, onglet,
     poserCookies: (c: string) => { cookies = c; },
   };
 }
@@ -132,9 +140,10 @@ describe('le bloc « Les cookies de la vitrine » de site.js', () => {
     expect(v.cases().map((c) => c.checked)).toEqual([false, false]);
   });
 
-  it('« Tout refuser » et « Tout accepter » ont le même poids', () => {
+  it('refuser est aussi facile qu’accepter : deux boutons voisins, visibles d’emblée, un clic chacun', () => {
     const v = monter();
-    expect(v.bouton('Tout refuser').className).toBe(v.bouton('Tout accepter').className);
+    const boutons = v.banniere()!.tous().filter((e) => e.balise === 'button' && e.hidden !== true).map((e) => e.textContent);
+    expect(boutons).toEqual(['Personnaliser', 'Tout refuser', 'Tout accepter']);
   });
 
   it('« Tout accepter » charge les deux outils, GA4 sans fonction publicitaire, et garde le choix', () => {
@@ -300,11 +309,75 @@ describe('le bloc « Les cookies de la vitrine » de site.js', () => {
     const sansPub = monter({ garde: { mesure: true, pub: false, le: recent() }, cookies: '_fbp=fb.1.2.3' });
     const a = lien();
     sansPub.cliquerLien(a);
-    expect(a.href).toBe('https://console.messagingme.app/signup');
+    expect(new URL(a.href).searchParams.has('fbp')).toBe(false);
 
     const avecPub = monter({ garde: { mesure: false, pub: true, le: recent() }, cookies: '_fbp=fb.1.2.3' });
     const b = lien();
     avecPub.cliquerLien(b);
     expect(new URL(b.href).searchParams.get('fbp')).toBe('fb.1.2.3');
+  });
+});
+
+/**
+ * UNE SEULE QUESTION POUR LE SITE ET L'INSCRIPTION (plan docs/superpowers/plans/2026-12-22-mesure-des-inscriptions.md) : le
+ * choix et la provenance voyagent dans le lien vers la console.
+ */
+describe('le lien vers la console', () => {
+  const clic = (v: ReturnType<typeof monter>, pathname = '/signup') => {
+    const lien = { hostname: 'console.messagingme.app', pathname, href: `https://console.messagingme.app${pathname}` };
+    v.cliquerLien(lien);
+    return new URL(lien.href).searchParams;
+  };
+
+  it('🔴 porte le choix fait ici, refus compris ; sans choix, rien', () => {
+    expect(clic(monter()).has('accord')).toBe(false);
+    for (const [texte, attendu] of [['Tout accepter', 'mp'], ['Tout refuser', '0']] as const) {
+      const v = monter();
+      v.bouton(texte).cliquer();
+      expect(clic(v).get('accord'), texte).toBe(attendu);
+    }
+    expect(clic(monter({ garde: { mesure: true, pub: false, le: recent(), v: 2 } })).get('accord')).toBe('m');
+    expect(clic(monter({ garde: { mesure: false, pub: true, le: recent(), v: 2 } })).get('accord')).toBe('p');
+  });
+
+  it('🔴 un accord donné avant que la bannière parle de l’inscription ne la couvre pas : il ne voyage pas', () => {
+    const p = clic(monter({ garde: { mesure: true, pub: true, le: recent() } }));
+    expect(p.has('accord')).toBe(false);
+    expect(p.has('src')).toBe(true);
+  });
+
+  it('même stockage refusé, le choix de cette page voyage', () => {
+    const v = monter({ stockageRefuse: true });
+    v.bouton('Tout accepter').cliquer();
+    expect(clic(v).get('accord')).toBe('mp');
+  });
+
+  it('dit d’où vient la visite : la campagne, sinon le site d’avant, sinon « direct »', () => {
+    expect(clic(monter({ page: '/tarifs/', referent: 'https://www.google.com/search' })).get('src')).toBe('www.google.com | /tarifs/');
+    expect(clic(monter({ recherche: '?utm_source=linkedin&utm_medium=post', referent: 'https://www.google.com/' })).get('src')).toBe('linkedin/post | /');
+    expect(clic(monter({ recherche: '?fbclid=abc' })).get('src')).toBe('facebook | /');
+    expect(clic(monter()).get('src')).toBe('direct | /');
+    expect(clic(monter({ page: '/tarifs/', referent: 'https://app.messagingme.fr/' })).get('src')).toBe('site | /tarifs/');
+  });
+
+  it('🔴 la première page de la visite ne se garde d’une page à l’autre qu’avec la mesure acceptée', () => {
+    const accepte = monter({ garde: { mesure: true, pub: false, le: recent(), v: 2 }, page: '/tarifs/', referent: 'https://www.google.com/' });
+    const suite = monter({ garde: { mesure: true, pub: false, le: recent(), v: 2 }, page: '/contact/', referent: 'https://app.messagingme.fr/tarifs/', onglet: accepte.onglet });
+    expect(clic(suite).get('src')).toBe('www.google.com | /tarifs/');
+    const refuse = monter({ garde: { mesure: false, pub: true, le: recent(), v: 2 }, referent: 'https://www.google.com/' });
+    clic(refuse);
+    expect(refuse.onglet.size).toBe(0);
+  });
+
+  it('la documentation publique garde une adresse nue ; un choix gardé dit la version du texte accepté', () => {
+    const v = monter();
+    v.bouton('Tout accepter').cliquer();
+    expect([...clic(v, '/developers/api').keys()]).toEqual([]);
+    expect(v.gardeEcrite()).toMatchObject({ v: 2 });
+  });
+
+  it('GA4 relie la visite de la vitrine à celle de la console', () => {
+    const v = monter({ garde: { mesure: true, pub: false, le: recent() } });
+    expect(v.file()).toContainEqual(['set', 'linker', { domains: ['console.messagingme.app'] }]);
   });
 });

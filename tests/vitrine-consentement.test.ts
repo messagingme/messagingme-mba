@@ -38,8 +38,10 @@ describe('le pixel de Meta, derrière la bannière', () => {
     }
   });
 
-  it('la bannière nomme Meta dans les deux langues, sans tiret long', () => {
-    expect(js.match(/pixel de Meta \(Facebook\)|Meta \(Facebook\) pixel/g)).toHaveLength(2);
+  it('la phrase de la bannière nomme Google et Meta dans les trois langues, sans tiret long', () => {
+    const phrases = [...js.matchAll(/^ {4}texte: '(.*)',$/gm)].map((m) => m[1]);
+    expect(phrases).toHaveLength(3);
+    for (const p of phrases) expect(p).toMatch(/Google.*Meta/);
     expect(js).not.toMatch(/[–—]/);
   });
 
