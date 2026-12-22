@@ -43,6 +43,17 @@ identifié avant toute écriture, et le test « données oui sans intégration �
 - **La création attend la lecture de la boutique** (jeton puis GraphQL, 10 s chacun au pire) : à mesurer.
 - **Aucun test HTTP propre au module `agent-simple`** (formes de réponse) : l'isolation est tenue par
   `tests/scope-tenant.test.ts`, le câblage de `depsAgentSimple` par le typecheck seul.
+
+Lot 2 (console), un rouge corrigé dans le lot (les horaires illisibles), avec deux jaunes (un espace sans horaires ouvre
+l'éditeur d'office, une saisie n'est vidée que si son ajout a réussi). Restent :
+
+- **« Quitter » puis « Commencer » crée un second brouillon** : le premier reste dans la liste (même sujet que ci-dessus).
+- **Un site lent ramène moins de pages sans le dire** : le chat ignore `tempsAtteint` et `plafondAtteint` de l'aperçu, et
+  « Quitter » est fermé pendant la lecture.
+- **Accessibilité du chat** : les champs d'ajout n'ont qu'un `placeholder`, pas d'`aria-live` sur les questions, pas
+  d'anneau de focus sur « Un document ».
+- **« Recharger le crédit IA » se décide sur le mot « crédit » de l'erreur**, pas sur un code.
+- **`modeleParDefaut` relit `GET /agents/modeles`** à chaque ouverture de l'écran, en plus de l'onglet Modèle.
 ## 🟡 L'historique des séances du CSM : ce que la relecture a laissé (2026-12-21, son rouge corrigé dans le lot)
 
 Plan `docs/superpowers/plans/2026-12-21-csm-historique.md`. Corrigés dans le lot : le rouge (une recherche sur un

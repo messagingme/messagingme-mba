@@ -5535,9 +5535,15 @@ réponse qui part, un outil qui s'exécute, une sortie qui reprend le scénario,
 
 ### Créer un agent, et ce que « activé » veut dire
 
-- ✅ **La liste des agents** (menu AI Agent > Other AI agent) : on crée un agent avec un **nom interne** (celui
-  que vous voyez dans la liste et dans le constructeur, jamais le contact). Chaque ligne porte le petit logo
-  du modèle qui le fait parler, puis sa pastille : **Brouillon**, **Actif** ou **Désactivé**.
+- ✅ **Deux façons de créer un agent** (menu AI Agent > Other AI agent, 2026-12-21) : la carte **Simple**, mise en
+  avant (« Prêt en 2 minutes »), et la carte **Toutes les options**, où l'on tape un **nom interne** (celui que vous
+  voyez dans la liste et dans le constructeur, jamais le contact) pour l'entretien complet et tous les réglages.
+- ✅ **La liste des agents** : chaque ligne porte un petit logo, puis sa pastille : **Brouillon**, **Actif** ou
+  **Désactivé**. Le logo est celui de **Messaging Me** tant que l'agent tourne sur le modèle par défaut, et celui du
+  fournisseur (Anthropic, Google, Mistral, OpenAI…) dès qu'un autre modèle est choisi.
+- ✅ **Une mascotte** accompagne la création : le logo de Messaging Me, avec des yeux, qui salue sur l'écran de
+  choix, écoute et suit le curseur dans les chats, réfléchit pendant une lecture et se réjouit à l'activation. Elle
+  reste immobile si votre ordinateur demande de réduire les animations.
 - ✅ **Un agent naît en brouillon** : il n'apparaît dans le constructeur de scénario qu'une fois **activé**,
   quand vous avez relu ce qu'il dira. Ici, « activé » ne veut pas dire « il répond à tout », mais « il est
   proposable dans un scénario, ou pour répondre au client ». Répondre à tout est un second choix, fait sur
@@ -5553,11 +5559,32 @@ réponse qui part, un outil qui s'exécute, une sortie qui reprend le scénario,
   chaque ligne de la liste** (2026-08-31) autant que dans la fiche : jeter un agent d'essai n'oblige plus à
   entrer dedans d'abord.
 
+### Créer un agent en mode Simple (2026-12-21)
+
+- ✅ **Trois questions, et l'agent est actif.** Un chat guidé, avec des boutons, sans rien à rédiger soi-même :
+  1. **Quelle est votre base de connaissance ?** Avec une boutique Shopify ou WooCommerce reliée, son site est proposé
+     d'office (son adresse publique). Le bouton « + » ajoute un document (PDF, Word), un autre site, un texte, ou une
+     question avec sa réponse. On ne passe pas à la suite tant que la base est vide.
+  2. **Votre agent peut-il utiliser ce que vous savez de chaque client ?** Des cartes montrent ce qu'il lira : la
+     fiche (prénom, nom, e-mail et vos champs), avec une boutique ses commandes récentes, avec Shopify le lien de
+     suivi du dernier colis, et vos champs HubSpot. Oui ou non.
+  3. **Doit-il passer certaines conversations à un humain ?** Oui : vous décrivez lesquelles, puis vous choisissez
+     « Toujours » ou « Pendant nos heures d'ouverture », et les horaires se voient et se modifient sans quitter le
+     chat. Non : vous dites ce qu'il répond à une réclamation ou à une demande de conseiller, et il le recopie mot
+     pour mot.
+- ✅ **Le reste est déduit** : le nom (« Assistant » suivi du nom de l'espace), l'objectif (rédigé d'après votre base
+  et vos réponses), le vouvoiement, et le modèle (Claude Haiku 4.5, le plus sûr pour passer la main). Tout reste
+  modifiable ensuite dans les onglets de la fiche.
+- ✅ **À la fin, l'agent est actif, mais il ne répond encore à personne** : il parle dès que vous l'avez placé dans un
+  scénario ou désigné pour répondre au client (Accueil, « Qui répond au client »). Le message de fin le dit.
+- ✅ **Un parcours abandonné laisse un brouillon** « Assistant … » dans la liste, qui s'ouvre comme tout autre agent.
+- ✅ **Il faut un peu de crédit IA pour commencer** : sans crédit, le premier clic le dit, avec un lien pour recharger.
+
 ### L'en-tête de la fiche : l'agent en un coup d'œil
 
-- ✅ **La fiche s'ouvre sur un en-tête qui identifie l'agent** : le logo du fournisseur de son modèle (une
-  pastille avec ses initiales quand aucun logo ne convient, par exemple un modèle en place mais retiré du
-  catalogue), son nom interne, son modèle, et sa pastille Brouillon / Actif / Désactivé.
+- ✅ **La fiche s'ouvre sur un en-tête qui identifie l'agent** : le logo de Messaging Me tant qu'il tourne sur le
+  modèle par défaut, sinon celui du fournisseur de son modèle (une pastille avec ses initiales quand aucun logo ne
+  convient, par exemple un modèle en place mais retiré du catalogue), son nom interne, son modèle, et sa pastille Brouillon / Actif / Désactivé.
 - ✅ **Ce qu'il reste à régler avant de pouvoir l'activer s'affiche juste en dessous**, sous la forme « n
   étapes à finir » (ou « Tout est réglé »), et chaque étape est un lien direct vers l'onglet où elle se
   corrige. **Sauf sur « Construire en parlant »** (2026-11-25, décision de Julien) : les étapes décrivent l'agent

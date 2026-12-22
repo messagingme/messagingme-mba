@@ -4,7 +4,7 @@ import { NAVIGATEUR, REGLAGES_ACCUEIL, capturer, chiffresAccueil, communs, langu
 import { AG, TEXTES, agentDemo, offreBusiness, outilMaison, simulerAgent, type EtatDemo } from './agent-ia-demo';
 
 /**
- * « Construire un agent IA » : créer l'agent, la voie de l'assistant (décrire, donner le site, garder ou jeter, « Pour
+ * « Construire un agent IA » : créer l'agent, le mode Simple (étapes 13 à 16), la voie de l'assistant (décrire, donner le site, garder ou jeter, « Pour
  * finir »), celle des onglets (identité, objectif, règles d'arrêt), l'en-tête, l'activation, puis « Qui répond au
  * client » sur l'Accueil. Les formes sont celles de `web/e2e/agents-*.spec.ts` et `accueil-qui-repond.spec.ts`.
  */
@@ -91,6 +91,22 @@ const D = {
 } as const;
 
 type Tour = { role: 'user' | 'assistant'; content: string };
+
+/** Le mode Simple (2026-12-21) : une boutique reliée, des champs à soi, et ce que le client décrit. */
+const SIMPLE = {
+  fr: {
+    nom: 'Assistant Votre marque', hubspot: ['Statut client', 'Conseiller attitré'], fiche: 'Livraison et retours',
+    champs: [{ key: 'pointure', label: 'Pointure', type: 'text' }, { key: 'magasin_prefere', label: 'Magasin préféré', type: 'text' }],
+    quand: 'Une réclamation, une demande de remboursement, ou un client qui veut parler à quelqu’un.',
+  },
+  en: {
+    nom: 'Assistant Your brand', hubspot: ['Customer status', 'Dedicated advisor'], fiche: 'Delivery and returns',
+    champs: [{ key: 'shoe_size', label: 'Shoe size', type: 'text' }, { key: 'favourite_store', label: 'Favourite store', type: 'text' }],
+    quand: 'A complaint, a refund request, or a customer who wants to talk to someone.',
+  },
+} as const;
+const OUVERT = { closed: false, open: '09:00', close: '18:00' };
+const FERME = { closed: true, open: '', close: '' };
 
 for (const locale of ['fr', 'en'] as Locale[]) {
   test.describe(locale, () => {
@@ -220,6 +236,57 @@ for (const locale of ['fr', 'en'] as Locale[]) {
       await carte.getByRole('radio', { name: d.radioAgent }).check();
       await page.getByTestId('qui-repond-agent').selectOption(AG);
       await capturer(page, CLE, 12, locale, carte, 'bas', page.getByTestId('qui-repond-enregistrer'));
+    });
+
+    test(`${CLE} (${locale}) : le mode Simple`, async ({ page }) => {
+      const l = TEXTES[locale];
+      const m = SIMPLE[locale];
+      const agent = { ...agentDemo(locale, { vide: true }), label: m.nom, modele: 'anthropic/claude-haiku-4.5' };
+      const etat: EtatDemo = {
+        locale, agent, champs: [...m.champs], fiches: [],
+        liste: [{ id: 'ag-sav', label: l.autre, status: 'active', sorties: [], modele: 'anthropic/claude-haiku-4.5' }],
+        apercu: { url: l.site, portee: 'site', plafondAtteint: false, pages: [{ url: l.site, fiches: 12, caracteres: 9000 }], ecartees: [] },
+      };
+      await langue(page, locale);
+      await simulerAgent(page, etat);
+      await communs(page);
+      await offreBusiness(page);
+      const json = (b: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(b) });
+      await page.route('**/api/backend/tenants/*/agents/simple', (r) => r.fulfill(json({
+        agent, boutique: { plateforme: 'shopify', adresse: l.site }, champsHubspot: [...m.hubspot],
+      }, 201)));
+      await page.route(`**/api/backend/tenants/*/agents/${AG}/knowledge/import`, (r) => {
+        etat.fiches = [{ id: 'f1', titre: m.fiche, corps: '…', source: { type: 'page', url: l.site }, sourceUrl: l.site, derniereLectureAt: null, updatedAt: '2026-12-21T09:00:00.000Z' }];
+        return r.fulfill(json({ url: l.site, retirees: 0, ecrites: 12, plafond: 200 }));
+      });
+      await page.route('**/api/backend/tenants/*/settings', (r) => r.fulfill(json({
+        timezone: 'Europe/Paris', businessHours: { 1: OUVERT, 2: OUVERT, 3: OUVERT, 4: OUVERT, 5: OUVERT, 6: FERME, 0: FERME },
+      })));
+      await page.route(`**/api/backend/tenants/*/agents/${AG}/simple/terminer`, (r) => r.fulfill(json({ agent: { ...agent, status: 'active' } })));
+
+      // 13. La base de connaissance : le site de la boutique coché d'office, et ce qu'on peut ajouter.
+      await page.goto('/agents');
+      await page.getByTestId('agent-simple-commencer').click();
+      await expect(page.getByTestId('simple-boutique')).toBeChecked();
+      const chat = page.getByTestId('agent-simple');
+      await capturer(page, CLE, 13, locale, chat, 'haut', page.getByTestId('simple-continuer'));
+
+      // 14. Les cartes de ce que l'agent lira.
+      await page.getByTestId('simple-continuer').click();
+      await expect(page.getByTestId('simple-cartes-donnees')).toContainText(m.champs[0].label);
+      await capturer(page, CLE, 14, locale, chat, 'haut', page.getByTestId('simple-donnees-oui'));
+
+      // 15. Le transfert : lesquelles, et quand.
+      await page.getByTestId('simple-donnees-oui').click();
+      await page.getByTestId('simple-transfert-oui').click();
+      await page.getByTestId('simple-quand').fill(m.quand);
+      await expect(page.getByTestId('simple-horaires-modifier')).toBeVisible();
+      await capturer(page, CLE, 15, locale, chat, 'bas', page.getByTestId('simple-mode-horaires'));
+
+      // 16. L'agent est actif, et le message dit ce qu'il reste à faire.
+      await page.getByTestId('simple-terminer').click();
+      await expect(page.getByTestId('simple-fin')).toBeVisible();
+      await capturer(page, CLE, 16, locale, chat, 'bas', page.getByTestId('simple-ouvrir'));
     });
   });
 }

@@ -2317,11 +2317,30 @@ imbriquée, tourne rarement) et `AGENT_MODEL` (le runtime, à chaque message). L
 sans les deux : le repli sur `LLM_MODEL` donnerait à un agent l'identifiant de l'ANALYSE de conversation,
 servie en direct par Anthropic, que le Gateway ne connaît pas.
 
+**Le mode Simple** (`src/agent/simple.ts`, plan `docs/superpowers/plans/2026-12-21-agent-ia-mode-simple.md`) : un chat
+SCRIPTÉ de la console, encadré par deux routes du module `agentSimple`. `POST /tenants/:id/agents/simple` crée l'agent en
+brouillon au premier clic (la connaissance s'importe ensuite par les routes de l'onglet Base de connaissance), sur
+`MODELE_AGENT_SIMPLE` (Claude Haiku 4.5, comme `create_agent`) et non sur `AGENT_MODEL`, nommé « Assistant <espace> »
+avec un suffixe si le nom est pris, et rend la boutique proposée d'office (`boutiqueDeLEspace` : l'adresse publique Shopify
+par `lireDomainePublic`, repli sur le domaine myshopify, puis WooCommerce). `POST .../agents/:agentId/simple/terminer`
+rédige l'objectif, écrit la fiche et `transfertMode`, pose et ACTIVE `chercher_connaissance`, `lire_contact` (sur un oui)
+et `escalader` (sur un transfert), puis active l'agent par `changerStatut`. Trois invariants :
+- 🔴 **Le répondeur de l'espace n'est jamais touché** : l'agent actif ne parle à personne tant qu'il n'est pas dans un
+  scénario ou désigné répondeur (décision de Julien du 2026-12-21) ; l'écran de fin le dit.
+- 🔴 **La consigne de réclamation est recopiée par le CODE**, en tête de l'objectif (`assemblerObjectif`) : le modèle
+  n'écrit qu'une présentation de deux à quatre phrases, d'après les seuls TITRES des fiches, sur `gatewayAide` et sous
+  l'enveloppe `ASSISTANT_PLAFOND_EUROS_MOIS` ; toute panne rend le gabarit, l'activation n'en dépend jamais.
+- **Les outils se posent par handler sur la liste relue** : relancer la fin ne pose rien en double ; un agent déjà actif
+  est refusé en 409.
+
+Le logo d'un agent (`logoAffiche`, `web/lib/logos-llm.ts`) est celui de Messaging Me tant que son modèle vaut le défaut du
+serveur, que `GET /agents/modeles` rend dans `parDefaut`.
+
 🔴 **Une sortie structurée passe par UN outil imposé, et il part en `tool_choice: 'required'`**
 (`GatewayChatClient.completer`). Le Gateway choisit lui-même le fournisseur d'un modèle : il sert `zai/glm-4.7`
 depuis Bedrock, qui IGNORE le choix nommé et répond en texte, quand il respecte `required` (mesuré le 2026-10-12).
-Le nom ne part que pour désigner un outil parmi plusieurs. Les quatre appelants (assistant de construction, bot
-d'aide, récap, traduction) déclarent chacun un seul outil et prennent le PREMIER appel de son nom : un fournisseur
+Le nom ne part que pour désigner un outil parmi plusieurs. Les appelants (assistant de construction, bot d'aide,
+récap, traduction, présentation du mode Simple) déclarent chacun un seul outil et prennent le PREMIER appel de son nom : un fournisseur
 peut en rendre plusieurs.
 
 🔴 **Les moments de l'entretien de construction se reprennent aussi depuis `reponses`.** Le serveur prend les moments

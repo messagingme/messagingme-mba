@@ -2,7 +2,7 @@
 description: Créer un agent IA WhatsApp, le régler en parlant à l'assistant ou onglet par onglet, l'activer, puis le faire répondre à vos clients.
 ecran: agents
 source_section: Agent IA (menu « AI Agent » > Other AI agent)
-source_empreinte: bbb933
+source_empreinte: 5d3b5b
 publique: oui
 rubrique: parler-aux-clients
 rang: 10
@@ -17,12 +17,17 @@ Cette page suit la construction pas à pas. Chaque sujet a ensuite sa page : « 
 IA », « Donner des outils à un agent IA », « Tester un agent IA et lire son historique », et « Le modèle, le crédit et
 les garde-fous d'un agent IA ».
 
-**1. Créer l'agent.** Dans AI Agent > Other AI agent, carte « Créer un agent » : tapez un nom interne, puis « Créer ».
+**1. Créer l'agent.** Dans AI Agent > Other AI agent, deux cartes : « Simple » et « Toutes les options ».
 
+- « Simple » : cliquez sur « Commencer », répondez à trois questions, et votre agent est actif. Le détail est plus bas,
+  « Le mode Simple ».
+- « Toutes les options » : tapez un nom interne, puis « Créer ». Vous arrivez sur l'entretien complet et tous les
+  réglages, décrits dans les étapes suivantes.
 - Le nom interne est celui que vous voyez dans la liste et dans le constructeur de scénario. Le contact ne le voit
   jamais.
-- Chaque ligne de la liste porte le logo du modèle qui fait parler l'agent, puis sa pastille : Brouillon, Actif ou
-  Désactivé.
+- Chaque ligne de la liste porte un logo, puis sa pastille : Brouillon, Actif ou Désactivé. Le logo est celui de
+  Messaging Me tant que l'agent tourne sur le modèle par défaut, et celui du fournisseur dès qu'un autre modèle est
+  choisi.
 - « Supprimer », sur la ligne, efface l'agent avec ses conversations, ses outils et sa base de connaissance, et les blocs
   de scénario qui l'utilisent cessent de répondre. La confirmation le dit avant le clic.
 - Sans crédit IA, la création est refusée, avec un message qui dit de recharger.
@@ -120,7 +125,7 @@ s'arrête simplement, par exemple si le client l'insulte.
 - Sans aucune règle, l'agent ne sort que par les cinq sorties automatiques du bloc. Passer la main ou lancer un
   scénario ont leurs propres outils.
 
-**10. Lire l'en-tête et finir les étapes.** En haut de la fiche : le logo du modèle, le nom de l'agent, son modèle, sa
+**10. Lire l'en-tête et finir les étapes.** En haut de la fiche : le logo, le nom de l'agent, son modèle, sa
 pastille, et « n étapes à finir ». Chaque étape mène à l'onglet où elle se règle.
 
 - Une étape, c'est un champ vide qui empêche l'activation : l'objectif, la base de connaissance, et l'outil de
@@ -159,3 +164,36 @@ l'agent parmi vos agents actifs, puis « Enregistrer ». La page des agents y m�
   vous le dit avant, et l'Accueil le signale.
 - Ailleurs, il répond dans un scénario par le bloc Agent IA (voir « Le bloc Agent IA »), ou à la première réponse des
   contacts d'une campagne, si vous le choisissez à l'étape Contenu, dans « Quel répondeur ? ».
+
+## Le mode Simple
+
+Pour un premier agent prêt en deux minutes : carte « Simple », puis « Commencer ». Trois questions, des boutons, rien à
+rédiger vous-même.
+
+**13. Votre base de connaissance.** Votre agent répondra à partir de ce qu'il y trouve, et de rien d'autre.
+
+- Avec une boutique Shopify ou WooCommerce reliée, son site est déjà coché : il sera lu au clic sur « Continuer ».
+- Sans boutique, tapez l'adresse de votre site.
+- « + Ajouter » ajoute un document (PDF, Word), un autre site, un texte, ou une question avec sa réponse.
+- « Continuer » ne passe pas tant que la base est vide.
+
+**14. Ce que votre agent sait de chaque client.** Des cartes montrent ce qu'il lira, pour le seul client qui lui écrit :
+sa fiche (prénom, nom, e-mail et vos champs), avec une boutique ses commandes récentes, avec Shopify le lien de suivi de
+son dernier colis, et vos champs HubSpot. Répondez « Oui » ou « Non ».
+
+- Avec « Oui », un client qui demande « où en est ma commande ? » reçoit le lien de suivi de son dernier colis.
+
+**15. Passer la main à un humain.** Répondez « Oui » ou « Non » à la troisième question.
+
+- « Oui » : décrivez simplement les conversations à transférer (une réclamation, un remboursement…). Puis choisissez
+  « Toujours » ou « Pendant nos heures d'ouverture » ; « Voir et modifier les horaires » les ouvre sans quitter le chat.
+- « Non » : écrivez ce que l'agent dit à un client qui a une réclamation ou qui demande un conseiller (une adresse
+  e-mail, un numéro). Il le recopie mot pour mot.
+
+**16. « Terminer et activer ».** L'agent est actif, mais il ne répond encore à personne : placez-le dans un scénario, ou
+choisissez-le dans Accueil, « Qui répond au client ».
+
+- Le nom (« Assistant » suivi du nom de votre espace), l'objectif, le vouvoiement et le modèle (Claude Haiku 4.5) sont
+  posés pour vous. Tout reste modifiable dans les onglets de la fiche.
+- Si vous quittez en route, l'agent reste en brouillon dans la liste : ouvrez-le pour le finir dans ses onglets.
+- Il faut un peu de crédit IA pour commencer : sans crédit, le premier clic le dit, avec un lien pour recharger.

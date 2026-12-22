@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : créer un agent IA en mode Simple, la mascotte et le logo par défaut
+
+Plan `docs/superpowers/plans/2026-12-21-agent-ia-mode-simple.md`, décisions de Julien au grill du 21. « AI Agent > Créer »
+propose deux cartes : Simple (trois questions, agent actif à la fin) et Toutes les options (le parcours d'avant).
+
+- **L'API** (`13f06a0d4`) est partie en production le 21 au soir avec le déploiement d'une session voisine
+  (`50883027592`, sur `308c2a0c6`) : relue par sonde, les deux routes répondent 401 sans session.
+- **La console** : le chat scripté, la mascotte (variante A des trois maquettes), le logo Messaging Me tant que l'agent est
+  sur le modèle par défaut. L'éditeur des heures d'ouverture est sorti de la page Paramètres pour servir aux deux.
+- **Relectures** : lot 1 sans rouge. Lot 2, un rouge corrigé dans le lot : une lecture RATÉE des horaires ouvrait l'éditeur
+  du chat sur sept jours fermés, et une case cochée aurait écrasé les vrais horaires de l'espace. La page Paramètres tenait
+  cette garde, son extraction ne l'emportait pas. Le chat n'affiche plus d'éditeur, il le dit ; l'e2e a été vu échouer sans
+  le correctif.
+- **Écarts au plan** : un module de routes à part (`agentSimple`) et non `agents.ts` ; le manque de crédit se dit au premier
+  clic, pas à la fin ; un 404 sur la route neuve se lit « arrive dans quelques minutes », la console étant publiée avant
+  l'API.
+
 ## 2026-12-21 : l'historique des séances du CSM de la console, et la recherche dedans
 
 Plan `docs/superpowers/plans/2026-12-21-csm-historique.md`, conception `docs/superpowers/specs/2026-12-21-csm-historique-design.md`.

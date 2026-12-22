@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { MODELES_CHOISIS } from '../src/agent/modeles';
-import { fournisseurDuModele, logoDuModele, pastilleDuModele } from '../web/lib/logos-llm';
+import { fournisseurDuModele, logoAffiche, logoDuModele, pastilleDuModele } from '../web/lib/logos-llm';
 
 /**
  * 🔴 TOUT FOURNISSEUR DU CATALOGUE A UN LOGO, OU DIT POURQUOI IL N'EN A PAS.
@@ -50,5 +50,18 @@ describe('les logos de fournisseurs de modèles', () => {
   it('la pastille de repli rend toujours quelque chose de lisible', () => {
     expect(pastilleDuModele('fournisseur-inconnu/modele-x')).toBe('FO');
     expect(pastilleDuModele('un-modele-sans-slash')).toBe('UN');
+  });
+
+  it('le logo Messaging Me tant que l’agent tourne sur le modèle par défaut du serveur (2026-12-21)', () => {
+    expect(logoAffiche('zai/glm-4.7-flash', 'zai/glm-4.7-flash')).toEqual({ src: '/llm/messagingme.svg', alt: '' });
+    expect(existsSync(join(DOSSIER, 'messagingme.svg'))).toBe(true);
+  });
+
+  it('le logo du fournisseur dès qu’un autre modèle est choisi', () => {
+    expect(logoAffiche('anthropic/claude-haiku-4.5', 'zai/glm-4.7-flash')).toEqual(logoDuModele('anthropic/claude-haiku-4.5'));
+  });
+
+  it('défaut inconnu (API plus ancienne) : le logo du fournisseur, comme avant', () => {
+    expect(logoAffiche('zai/glm-4.7-flash', null)).toEqual(logoDuModele('zai/glm-4.7-flash'));
   });
 });

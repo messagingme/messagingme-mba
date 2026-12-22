@@ -44,6 +44,17 @@ export function logoDuModele(modele: string): { src: string; alt: string } | nul
   return { src: `/llm/${f}.png`, alt: '' };
 }
 
+/**
+ * LE LOGO À AFFICHER POUR UN AGENT (décision de Julien du 2026-12-21) : celui de Messaging Me tant que l'agent tourne sur
+ * le modèle par défaut du serveur (le client n'a rien choisi, et le nom du fournisseur ne lui dit rien), celui du
+ * fournisseur dès qu'un autre modèle est choisi ou assigné. `parDefaut` `null` (API plus ancienne, lecture ratée) : le
+ * logo du fournisseur, comme avant.
+ */
+export function logoAffiche(modele: string, parDefaut: string | null): { src: string; alt: string } | null {
+  if (parDefaut !== null && modele === parDefaut) return { src: '/llm/messagingme.svg', alt: '' };
+  return logoDuModele(modele);
+}
+
 /** Le repli quand aucun logo ne convient : deux ou trois lettres, jamais un nom tronqué au hasard. */
 export function pastilleDuModele(modele: string): string {
   const f = fournisseurDuModele(modele);

@@ -171,6 +171,39 @@ export async function createAgent(tenantId: string, label: string): Promise<Agen
   return r.agent;
 }
 
+/** La boutique proposée d'office au mode Simple (`BoutiqueSimple`, `src/agent/simple.ts`). */
+export interface BoutiqueSimple {
+  plateforme: 'shopify' | 'woocommerce';
+  adresse: string;
+}
+
+/** Ce que le premier clic du mode Simple rend (`POST /agents/simple`). */
+export interface CreationSimple {
+  agent: AgentComplet;
+  boutique: BoutiqueSimple | null;
+  champsHubspot: string[];
+}
+
+/** La fin du mode Simple (`saisieFinSimple`, `src/agent/simple.ts`). */
+export interface SaisieFinSimple {
+  donnees: boolean;
+  transfert: { mode: 'always' | 'business_hours'; quand: string } | { mode: 'never'; reclamation: string };
+}
+
+/** Le mode Simple (2026-12-21) : l'agent naît au premier clic, en brouillon, pour y importer la connaissance. */
+export async function creerAgentSimple(tenantId: string): Promise<CreationSimple> {
+  return request<CreationSimple>(`/tenants/${tenantId}/agents/simple`, { method: 'POST', body: JSON.stringify({}) });
+}
+
+/** La fin du mode Simple : objectif, outils, transfert, puis activation. */
+export async function terminerAgentSimple(tenantId: string, agentId: string, saisie: SaisieFinSimple): Promise<AgentComplet> {
+  const r = await request<{ agent: AgentComplet }>(`/tenants/${tenantId}/agents/${agentId}/simple/terminer`, {
+    method: 'POST',
+    body: JSON.stringify(saisie),
+  });
+  return r.agent;
+}
+
 export async function deleteAgent(tenantId: string, agentId: string): Promise<void> {
   await request<void>(`/tenants/${tenantId}/agents/${agentId}`, { method: 'DELETE' });
 }
@@ -252,6 +285,19 @@ export interface ModeleProposable {
  * ⚠️ Une lecture en échec rend une liste VIDE, jamais une exception : l'onglet Modèle retombe alors sur
  * l'affichage du modèle courant en lecture seule, plutôt que de faire tomber la fiche entière.
  */
+/**
+ * Le modèle par défaut du serveur (2026-12-21), pour le logo : `null` sur une API plus ancienne ou une lecture ratée,
+ * et l'écran garde alors le logo du fournisseur.
+ */
+export async function modeleParDefaut(tenantId: string): Promise<string | null> {
+  try {
+    const r = await request<{ parDefaut?: unknown }>(`/tenants/${tenantId}/agents/modeles`);
+    return typeof r.parDefaut === 'string' && r.parDefaut !== '' ? r.parDefaut : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function listerModeles(tenantId: string): Promise<ModeleProposable[]> {
   const r = await request<{ modeles?: ModeleProposable[] }>(`/tenants/${tenantId}/agents/modeles`);
   return Array.isArray(r.modeles) ? r.modeles : [];

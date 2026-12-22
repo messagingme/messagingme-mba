@@ -12,6 +12,7 @@ import {
 import { TAILLE_DOCUMENT_MAX, TAILLE_IMAGE_MAX } from '@/lib/partage/piece-jointe';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
+import { Mascotte } from '@/components/Mascotte';
 import { useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
 import { HorsOffre } from '@/components/HorsOffre';
@@ -340,7 +341,8 @@ function AgentConstructionOuverte({ tenantId, agentId, onApplique, actif, manque
       <div className={`${cardCls} flex flex-col gap-0 p-0 overflow-hidden`}>
         <div className="flex items-center justify-between gap-3 border-b border-ink-200 px-4 py-3">
           <div className="flex items-center gap-3">
-            <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"><Icone nom="message" /></span>
+            {/* La mascotte (2026-12-21) : elle écoute, réfléchit pendant que l’assistant répond, se réjouit à l’enregistrement. */}
+            <Mascotte etat={busy ? 'reflechit' : enregistre ? 'content' : 'ecoute'} taille={52} suitLeCurseur />
             <div>
               <p className="text-sm font-medium text-ink-900">{t('Assistant de construction', 'Setup assistant')}</p>
               <p className="text-xs text-ink-500">

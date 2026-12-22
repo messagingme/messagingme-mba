@@ -7,7 +7,9 @@ import { AppShell } from '@/components/AppShell';
 import { MbaNotice } from '@/components/MbaNotice';
 import { MbaTabs } from '@/components/MbaTabs';
 import { EnteteAgent } from '@/components/EnteteAgent';
-import { logoDuModele, pastilleDuModele } from '@/lib/logos-llm';
+import { logoAffiche, pastilleDuModele } from '@/lib/logos-llm';
+import { Mascotte } from '@/components/Mascotte';
+import { AgentSimple } from '@/components/AgentSimple';
 import { useT, useLocale } from '@/lib/i18n';
 import { cardCls, inputCls, kickerCls } from '@/lib/ui';
 import { ChampSortie } from '@/components/ChampSortie';
@@ -23,7 +25,7 @@ import { AgentTest } from '@/components/AgentTest';
 import { HistoriquePanel } from '@/components/HistoriquePanel';
 import { appliquerProposition, lireBandeaux, lireSuggestions, manquesDe, type ManqueFiche } from '@/lib/api-agent-setup';
 import { ApiError, erreurDeChargement } from '@/lib/http';
-import { consommationAgent, listerModeles, messagesAgent, type ConsommationAgent, type ModeleProposable } from '@/lib/api-agent';
+import { consommationAgent, listerModeles, messagesAgent, modeleParDefaut, type ConsommationAgent, type ModeleProposable } from '@/lib/api-agent';
 import type { MessagesTenus } from '@/lib/chiffres-canaux';
 import { fmtCost, fmtNum } from '@/lib/format';
 import type { Locale } from '@/lib/locale';
@@ -100,6 +102,15 @@ function Ecran({ tenantId }: { tenantId: string }) {
   const onglet = lireOnglet(params.get('tab'));
   const idOuvert = params.get('id');
   const [nouveau, setNouveau] = useState('');
+  /** Le mode Simple en cours (2026-12-21) : son chat prend la place de l'écran de choix. */
+  const [simple, setSimple] = useState(false);
+  /** Le modèle par défaut du serveur : le logo Messaging Me tant qu'un agent tourne sur lui (2026-12-21). `null` : inconnu. */
+  const [parDefaut, setParDefaut] = useState<string | null>(null);
+  useEffect(() => {
+    let vivant = true;
+    void modeleParDefaut(tenantId).then((m) => { if (vivant) setParDefaut(m); });
+    return () => { vivant = false; };
+  }, [tenantId]);
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   /**
@@ -389,7 +400,7 @@ function Ecran({ tenantId }: { tenantId: string }) {
          * et c'est le `null` qu'il faut laisser passer (« on ne sait pas encore »).
          */}
         <EnteteAgent
-          logo={logoDuModele(ouvert.modele)}
+          logo={logoAffiche(ouvert.modele, parDefaut)}
           pastille={pastilleDuModele(ouvert.modele)}
           nom={ouvert.label}
           precision={ouvert.modele}
@@ -554,41 +565,71 @@ function Ecran({ tenantId }: { tenantId: string }) {
           {t('Accueil, « Qui répond au client »', 'Home, “Who answers the customer”')}
         </Link>.
       </p>
-      <div className={`${cardCls} flex flex-col gap-3`}>
-        <label className="text-sm font-medium text-ink-900">{t('Créer un agent', 'Create an agent')}</label>
-        <div className="flex flex-wrap gap-2">
-          <input
-            data-testid="agent-nouveau-label"
-            className={`${inputCls} max-w-sm`}
-            value={nouveau}
-            onChange={(e) => setNouveau(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void creer(); }}
-            placeholder={t('Nom interne, par exemple « Conseiller séjours »', 'Internal name, e.g. “Stay advisor”')}
-          />
-          <Bouton
-            data-testid="agent-creer"
-            onClick={() => void creer()}
-            disabled={busy || nouveau.trim() === ''}
-          >
-            {t('Créer', 'Create')}
-          </Bouton>
+      {/* 🔴 L'ÉCRAN DE CHOIX (2026-12-21) : « Simple » mis en avant, « Toutes les options » à côté, plus discrète. La seconde
+          garde le champ et le bouton d'avant TELS QUELS : les e2e et le CSM de la console créent un agent par eux. */}
+      {simple ? (
+        <AgentSimple
+          tenantId={tenantId}
+          onOuvrir={(agent) => { setSimple(false); void charger(); setOuvert(agent); aller(agent.id, ONGLET_PAR_DEFAUT); }}
+          onQuitter={() => { setSimple(false); void charger(); }}
+        />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-5" data-testid="agent-choix">
+          <div className={`${cardCls} flex flex-col gap-3 border-brand-600 md:col-span-3`}>
+            <div className="flex items-center gap-3">
+              <Mascotte etat="accueil" taille={72} suitLeCurseur />
+              <div>
+                <p className="text-base font-semibold text-ink-900">{t('Simple', 'Simple')}</p>
+                <p className="text-sm text-ink-700">{t('Prêt en 2 minutes : trois questions, et votre agent est actif.', 'Ready in 2 minutes: three questions, and your agent is active.')}</p>
+              </div>
+            </div>
+            <Bouton data-testid="agent-simple-commencer" className="self-start" onClick={() => setSimple(true)} disabled={busy}>
+              {t('Commencer', 'Start')}
+            </Bouton>
+          </div>
+          <div className={`${cardCls} flex flex-col gap-3 md:col-span-2`}>
+            <label className="text-sm font-medium text-ink-900">{t('Toutes les options', 'All options')}</label>
+            <p className="text-xs text-ink-500">{t('L’entretien complet, les outils, le modèle et tous les réglages.', 'The full interview, tools, model and every setting.')}</p>
+            <div className="flex flex-wrap gap-2">
+              <input
+                data-testid="agent-nouveau-label"
+                className={`${inputCls} max-w-sm`}
+                value={nouveau}
+                onChange={(e) => setNouveau(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') void creer(); }}
+                placeholder={t('Nom interne, par exemple « Conseiller séjours »', 'Internal name, e.g. “Stay advisor”')}
+              />
+              <Bouton
+                data-testid="agent-creer"
+                onClick={() => void creer()}
+                disabled={busy || nouveau.trim() === ''}
+              >
+                {t('Créer', 'Create')}
+              </Bouton>
+            </div>
+            <p className="text-xs text-ink-500">
+              {t(
+                'Un agent est créé en brouillon : il n’apparaît dans le builder qu’une fois activé, quand vous avez relu ce qu’il dira.',
+                'An agent is created as a draft: it only shows up in the builder once activated, when you have reviewed what it will say.',
+              )}
+            </p>
+          </div>
         </div>
-        <p className="text-xs text-ink-500">
-          {t(
-            'Un agent est créé en brouillon : il n’apparaît dans le builder qu’une fois activé, quand vous avez relu ce qu’il dira.',
-            'An agent is created as a draft: it only shows up in the builder once activated, when you have reviewed what it will say.',
-          )}
-        </p>
-      </div>
+      )}
       <div className={`${cardCls} flex flex-col gap-2`}>
         {agents === null && <Squelette forme="lignes" />}
-        {agents?.length === 0 && <p className="text-sm text-ink-500">{t('Aucun agent pour le moment.', 'No agent yet.')}</p>}
+        {agents?.length === 0 && (
+          <div className="flex items-center gap-3">
+            <Mascotte etat="ecoute" taille={64} suitLeCurseur />
+            <p className="text-sm text-ink-500">{t('Aucun agent pour le moment. Créons le premier ensemble.', 'No agent yet. Let’s create the first one together.')}</p>
+          </div>
+        )}
         {/* Une LIGNE, pas un bouton : la suppression vit ici, et un bouton dans un bouton n'est pas du HTML
             valide (le navigateur défait l'imbrication, et le clic devient imprévisible). */}
         {(agents ?? []).map((a) => {
           // Calculé UNE fois par ligne : le logo et son repli se décident sur le même préfixe, et l'appeler
           // deux fois dans le marquage laisserait les deux branches se désaccorder au premier changement.
-          const logo = logoDuModele(a.modele);
+          const logo = logoAffiche(a.modele, parDefaut);
           return (
             <div
               key={a.id}
