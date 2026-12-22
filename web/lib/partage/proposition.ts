@@ -105,7 +105,8 @@ export const BORNES = {
 
 const estObjet = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const objet = (x: unknown): Record<string, unknown> => (estObjet(x) ? x : {});
-const estMois = (x: unknown): x is string => typeof x === 'string' && /^20\d\d-(0[1-9]|1[0-2])$/.test(x);
+/** Un mois écrit `AAAA-MM`. */
+export const estMois = (x: unknown): x is string => typeof x === 'string' && /^20\d\d-(0[1-9]|1[0-2])$/.test(x);
 const arrondir = (n: number, decimales: number) => Math.round(n * 10 ** decimales) / 10 ** decimales;
 
 /** La valeur reçue si c'est un nombre, sinon celle de départ ; arrondie puis ramenée dans ses bornes. */
@@ -340,28 +341,33 @@ const LIBELLES_CAS: Record<keyof HypothesesCas, string> = {
 };
 
 /** Ce qu'il reste à remplir avant de montrer la page à un client, dans l'ordre du formulaire. Vide : rien ne manque. */
-export function manquesAvantMiseEnLigne(reglages: ReglagesPage): string[] {
+export function manquesAvantMiseEnLigne({ siren, reglages }: { siren: string | null; reglages: ReglagesPage }): string[] {
   const manques: string[] = [];
   const exiger = (present: boolean, quoi: string) => { if (!present) manques.push(quoi); };
+  // Et non `!== null` : une page rangée avant qu'un réglage existe ne l'a pas du tout.
+  const chiffre = (valeur: unknown) => Number.isFinite(valeur);
   const tous = <C extends string>(valeurs: Record<C, unknown>, libelles: Record<C, string>, suite = '') => {
-    for (const cle of Object.keys(libelles) as C[]) exiger(valeurs[cle] !== null, `${libelles[cle]}${suite}`);
+    for (const cle of Object.keys(libelles) as C[]) exiger(chiffre(valeurs[cle]), `${libelles[cle]}${suite}`);
   };
   const rempli = (texte: string) => texte.trim() !== '';
   const nomme = (quoi: string, nom: string, i: number) => (rempli(nom) ? `${quoi} « ${nom.trim()} »` : `${quoi} ${i + 1}`);
   const { miseEnPlace, licence } = reglages;
 
+  // Sans lui, aucun devis : l'annuaire des entreprises rend l'adresse légale du client.
+  exiger(siren !== null, 'le SIREN de l’entreprise');
   miseEnPlace.cartes.forEach((c, i) => {
     exiger(rempli(c.titre), `le titre de la carte ${i + 1}`);
-    exiger(c.points.some(rempli), `le texte de ${nomme('la carte', c.titre, i)}`);
+    exiger(c.points.length > 0 && c.points.every(rempli), `le texte de ${nomme('la carte', c.titre, i)}`);
   });
-  exiger(miseEnPlace.prixJourneeMicroEur !== null, 'le prix de la journée');
-  exiger(miseEnPlace.joursParSemaine !== null, 'les jours d’accompagnement par semaine');
+  exiger(chiffre(miseEnPlace.prixJourneeMicroEur), 'le prix de la journée');
+  exiger(chiffre(miseEnPlace.joursParSemaine), 'les jours d’accompagnement par semaine');
   miseEnPlace.options.forEach((o, i) => {
     exiger(rempli(o.nom), `le nom de l’option ${i + 1}`);
-    exiger(o.joursParSemaine !== null, `les jours par semaine de ${nomme('l’option', o.nom, i)}`);
+    exiger(chiffre(o.joursParSemaine), `les jours par semaine de ${nomme('l’option', o.nom, i)}`);
   });
-  if (miseEnPlace.formation) tous(miseEnPlace.formation, LIBELLES_FORMATION);
-  // Une tranche de zéro conversation ne serait jamais due : au-delà des incluses, tout serait gratuit.
+  const { formation } = miseEnPlace;
+  // Une session de zéro heure ou une tranche de zéro conversation ne seraient jamais dues : tout serait gratuit.
+  if (formation) tous({ ...formation, heuresParSession: formation.heuresParSession || null }, LIBELLES_FORMATION);
   tous({ ...licence, tranche: licence.tranche || null }, LIBELLES_LICENCE);
   tous(reglages.messages, LIBELLES_MESSAGES);
   exiger(reglages.cas.length > 0, 'au moins un cas d’usage');
@@ -375,3 +381,17 @@ export function manquesAvantMiseEnLigne(reglages: ReglagesPage): string[] {
 
 /** Le nom de l'entreprise, là où un texte dit `{entreprise}`. Par une fonction : `replace` interprète `$&` dans un nom. */
 export const avecEntreprise = (texte: string, nom: string): string => texte.replace(/\{entreprise\}/gi, () => nom);
+
+/** Un cas d'usage à remplir, avec la seule valeur connue d'avance : 92 % des messages arrivent. */
+export const casNeuf = (id: string): CasUsage => ({
+  id, nom: '', description: '', destinataires: '', categorie: 'marketing', periode: 'an',
+  volumeAnnuel: null, delivrance: 92, reponse: null, echanges: null,
+});
+
+/** L'adresse proposée pour une page, sous `/devis/` : « Société d'Été & Fils » donne `societe-d-ete-fils`. */
+export const adresseProposee = (entreprise: string): string => entreprise
+  .replace(/œ/gi, 'oe').replace(/æ/gi, 'ae').normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-/, '').slice(0, 40).replace(/-$/, '');
+
+/** Lettres sans accent, chiffres et tirets, de 2 à 40 : ce qui se tape et se dicte sans se tromper. */
+export const adresseValide = (nom: string): boolean => nom.length >= 2 && nom.length <= 40 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(nom);

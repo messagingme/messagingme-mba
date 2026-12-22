@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { buildServer } from '../src/server';
 import type { ServerDeps } from '../src/server';
+import { accesOps } from './acces-ops';
 import { FakeQueue } from './fake-queue';
+import { monterPropositions } from './propositions-fausses';
 
 /**
  * LE CORS DE L'API (préparation de la bascule Vercel, 2026-09-03).
@@ -105,5 +107,50 @@ describe('CORS : les en-têtes de plafond doivent être LISIBLES par la console'
       expect(exposes).toContain(h);
     }
     await app.close();
+  });
+});
+
+describe('CORS : la page de proposition, seule adresse que la vitrine appelle en JavaScript', () => {
+  const VITRINE = 'https://app.messagingme.fr';
+  const CONSOLE = 'https://console.messagingme.app';
+  const auth = accesOps().auth;
+  const prealable = (url: string, origin: string) => ({
+    method: 'OPTIONS' as const, url,
+    headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization,content-type' },
+  });
+
+  it.each([['la console inscrite', [CONSOLE]], ['une liste d’origines VIDE', []]])(
+    '🔴 avec %s, la vitrine appelle la page de proposition, et rien d’autre', async (_quoi, corsOrigins) => {
+      const { server } = monterPropositions(auth, { corsOrigins });
+      const accord = await server.inject(prealable('/propositions/exemple/ouvrir', VITRINE));
+      expect([accord.statusCode, accord.headers['access-control-allow-origin']]).toEqual([204, VITRINE]);
+      expect(String(accord.headers['access-control-allow-headers']).toLowerCase()).toContain('authorization');
+      // Le refus aussi doit être lisible : sans l'en-tête, la page ne verrait qu'une panne réseau.
+      const refus = await server.inject({ method: 'GET', url: '/propositions/exemple', headers: { origin: VITRINE } });
+      expect([refus.statusCode, refus.headers['access-control-allow-origin']]).toEqual([401, VITRINE]);
+      expect(String(refus.headers['access-control-expose-headers'])).toContain('retry-after');
+      for (const url of ['/ops/propositions', '/live', '/auth/login', '/propositions', '/propositionsx/y']) {
+        const res = await server.inject(prealable(url, VITRINE));
+        expect(res.headers['access-control-allow-origin'], url).toBeUndefined();
+      }
+      await server.close();
+    });
+
+  it('🔴 la console garde ses droits, et n’en gagne aucun sur la page du client', async () => {
+    const { server } = monterPropositions(auth, { corsOrigins: [CONSOLE] });
+    const ops = await server.inject(prealable('/ops/propositions', CONSOLE));
+    expect([ops.statusCode, ops.headers['access-control-allow-origin']]).toEqual([204, CONSOLE]);
+    expect((await server.inject(prealable('/propositions/exemple/ouvrir', CONSOLE))).headers['access-control-allow-origin']).toBeUndefined();
+    expect((await server.inject(prealable('/propositions/exemple/ouvrir', 'https://site-hostile.test'))).headers['access-control-allow-origin']).toBeUndefined();
+    await server.close();
+  });
+
+  it('🔴 jamais de credentials là non plus, et sans le module rien ne s’ouvre', async () => {
+    const { server } = monterPropositions(auth, { corsOrigins: [] });
+    expect((await server.inject(prealable('/propositions/exemple/ouvrir', VITRINE))).headers['access-control-allow-credentials']).toBeUndefined();
+    await server.close();
+    const nu = buildServer({ ...base, corsOrigins: [CONSOLE] });
+    expect((await nu.inject(prealable('/propositions/exemple/ouvrir', VITRINE))).headers['access-control-allow-origin']).toBeUndefined();
+    await nu.close();
   });
 });

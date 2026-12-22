@@ -60,6 +60,15 @@ describe('le total d’une page de proposition', () => {
     expect(ligne(r, 'option')?.optionId).toBe('renfort');
   });
 
+  it('🔴 neuf mois dont trois de mise en place : les jours suivent la mise en place, la licence et les messages l’exploitation', () => {
+    const r = pour(reglages(), { dureeTotale: 9 });
+    expect(r.lignes.map((l) => [l.poste, l.quantite, l.montantMicroEur / EUR])).toEqual([
+      ['accompagnement', 13, 10_400], ['option', 6.5, 5200], ['formation', 3, 270],
+      ['licence', 6, 1500], ['marketing', 21_600, 1512], ['utility', 11_400, 342], ['service', 10_200, 204],
+    ]);
+    expect(r.totalMicroEur).toBe(19_428 * EUR);
+  });
+
   it('le détail de chaque cas d’usage : envoyés, délivrés, répondants, messages de service', () => {
     const r = pour(reglages());
     expect(r.cas).toEqual([
@@ -170,6 +179,9 @@ describe('la licence', () => {
     // 96 006 par an font 8 000,5 par mois, donc 8 001 : la première tranche. Cas par cas, on lirait 8 000.
     const r = pour(reglages(), { cas: { promo: { volumeAnnuel: 48_004 }, suivi: { volumeAnnuel: 48_002 } } });
     expect(r.licence).toMatchObject({ conversationsParMois: 8001, tranches: 1 });
+    // 96 001 par an font 8 000,08 par mois : toujours 8 000, et rien de dû.
+    const juste = pour(reglages(), { cas: { promo: { volumeAnnuel: 48_001 }, suivi: { volumeAnnuel: 48_000 } } });
+    expect(juste.licence).toMatchObject({ conversationsParMois: 8000, tranches: 0 });
   });
 
   it('une ligne par supplément, au prix du mois, sur les mois d’exploitation', () => {
@@ -319,24 +331,42 @@ function brouillonVide(): ReglagesPage {
 }
 
 describe('ce qui manque avant de mettre une page en ligne', () => {
+  const manques = (r: ReglagesPage) => manquesAvantMiseEnLigne({ siren: '732829320', reglages: r });
+
   it('une page complète : rien', () => {
-    expect(manquesAvantMiseEnLigne(reglages())).toEqual([]);
+    expect(manques(reglages())).toEqual([]);
   });
 
-  it('🔴 un brouillon vide : chaque prix et chaque quantité, et un cas d’usage', () => {
-    const manques = manquesAvantMiseEnLigne(brouillonVide());
-    expect(manques).toHaveLength(17);
-    expect(new Set(manques).size).toBe(17);
-    expect(manques).toEqual(expect.arrayContaining(['le prix de la journée', 'le prix de la licence par mois', 'au moins un cas d’usage']));
+  it('🔴 un brouillon vide : le SIREN, chaque prix et chaque quantité, et un cas d’usage', () => {
+    const liste = manquesAvantMiseEnLigne({ siren: null, reglages: brouillonVide() });
+    expect(liste).toHaveLength(18);
+    expect(new Set(liste).size).toBe(18);
+    expect(liste[0]).toBe('le SIREN de l’entreprise');
+    expect(liste).toEqual(expect.arrayContaining(['le prix de la journée', 'le prix de la licence par mois', 'au moins un cas d’usage']));
+  });
+
+  it('🔴 un prix absent ou illisible manque autant qu’un prix vide : une page d’avant un réglage neuf n’est pas complète', () => {
+    expect(manques(avec((r) => { delete (r.licence as Partial<ReglagesPage['licence']>).prixMensuelMicroEur; }))).toEqual(['le prix de la licence par mois']);
+    expect(manques(avec((r) => { r.miseEnPlace.prixJourneeMicroEur = undefined as unknown as null; }))).toEqual(['le prix de la journée']);
+    expect(manques(avec((r) => { r.messages.prixServiceMicroEur = Number.NaN; }))).toEqual(['le prix d’un message de service']);
   });
 
   it('🔴 zéro est un prix, « pas rempli » n’en est pas un', () => {
-    expect(manquesAvantMiseEnLigne(avec((r) => { r.licence.prixUtilisateurMicroEur = 0; }))).toEqual([]);
-    expect(manquesAvantMiseEnLigne(avec((r) => { r.licence.prixUtilisateurMicroEur = null; }))).toEqual(['le prix d’un utilisateur en plus']);
+    expect(manques(avec((r) => { r.licence.prixUtilisateurMicroEur = 0; }))).toEqual([]);
+    expect(manques(avec((r) => { r.licence.prixUtilisateurMicroEur = null; }))).toEqual(['le prix d’un utilisateur en plus']);
   });
 
   it('🔴 une tranche de zéro conversation rendrait les conversations gratuites : elle est réclamée', () => {
-    expect(manquesAvantMiseEnLigne(avec((r) => { r.licence.tranche = 0; }))).toEqual(['la taille d’une tranche de conversations']);
+    expect(manques(avec((r) => { r.licence.tranche = 0; }))).toEqual(['la taille d’une tranche de conversations']);
+  });
+
+  it('une session de formation de zéro heure rendrait la formation gratuite : sa durée est réclamée', () => {
+    expect(manques(avec((r) => { r.miseEnPlace.formation!.heuresParSession = 0; }))).toEqual(['la durée d’une session de formation']);
+  });
+
+  it('un point laissé vide au milieu d’une carte se réclame aussi', () => {
+    expect(manques(avec((r) => { r.miseEnPlace.cartes[0]!.points.push(' '); }))).toEqual(['le texte de la carte « Cadrage »']);
+    expect(manques(avec((r) => { r.miseEnPlace.cartes[0]!.points = []; }))).toEqual(['le texte de la carte « Cadrage »']);
   });
 
   it('nomme l’option, la carte et le cas d’usage incomplets', () => {
@@ -349,7 +379,7 @@ describe('ce qui manque avant de mettre une page en ligne', () => {
       x.cas[1]!.nom = ' ';
       x.cas[1]!.destinataires = '';
     });
-    expect(manquesAvantMiseEnLigne(r)).toEqual([
+    expect(manques(r)).toEqual([
       'le titre de la carte 2',
       'le texte de la carte « Recette »',
       'les jours par semaine de l’option « Renfort technique »',

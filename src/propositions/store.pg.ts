@@ -1,0 +1,153 @@
+import type { Pool } from 'pg';
+import type { ReglagesPage } from '../../web/lib/partage/proposition';
+
+/**
+ * LES PAGES DE PROPOSITION (migration 0371). Elles n'appartiennent à aucun espace : `/ops` les écrit, et chacune ne s'ouvre
+ * qu'avec son mot de passe. Ici, seulement les écritures et leurs conditions ; les règles sont dans `service.ts`.
+ */
+export type StatutProposition = 'brouillon' | 'en_ligne' | 'archivee';
+
+/** Ce que `/ops` règle : l'identité de la page et ses réglages. */
+export interface ChampsProposition {
+  entreprise: string;
+  /** L'adresse, sous `/devis/`. */
+  nom: string;
+  siren: string | null;
+  site: string | null;
+  reglages: ReglagesPage;
+}
+
+/** Une ligne de la liste : ni réglages, ni secret. */
+export interface EtatProposition extends Omit<ChampsProposition, 'reglages'> {
+  id: string;
+  statut: StatutProposition;
+  /** Monte à chaque écriture de la page : enregistrer exige celle qu'on a lue. */
+  version: number;
+  creePar: string;
+  creeLe: Date;
+  modifiePar: string;
+  modifieLe: Date;
+}
+
+export interface PageProposition extends EtatProposition {
+  reglages: ReglagesPage;
+  /** Ce que le client avait changé au dernier devis généré ; `null` tant qu'aucun ne l'a été. */
+  hypotheses: unknown;
+  /** `null` tant que la page n'a jamais été mise en ligne. */
+  motDePasseChiffre: string | null;
+}
+
+export interface MagasinPropositions {
+  lister(): Promise<EtatProposition[]>;
+  lire(id: string): Promise<PageProposition | null>;
+  /** Ce qui ouvre une page EN LIGNE. Une page absente, en brouillon ou archivée rend la même chose : rien. */
+  accesDe(nom: string): Promise<{ id: string; motDePasseChiffre: string } | null>;
+  creer(champs: ChampsProposition, par: string): Promise<PageProposition | 'adresse_prise'>;
+  enregistrer(id: string, version: number, champs: ChampsProposition, par: string): Promise<PageProposition | 'depassee' | 'adresse_prise'>;
+  /** Le mot de passe proposé ne sert que si la page n'en a pas encore. `null` : la version n'est plus celle-là. */
+  mettreEnLigne(id: string, version: number, motDePasseChiffre: string, par: string): Promise<PageProposition | null>;
+  archiver(id: string, par: string): Promise<PageProposition | null>;
+  /** `false` : page inconnue, ou jamais mise en ligne. */
+  changerMotDePasse(id: string, motDePasseChiffre: string, par: string): Promise<boolean>;
+}
+
+interface LigneEtat {
+  id: string; nom: string; entreprise: string; siren: string | null; site: string | null; statut: StatutProposition; version: number;
+  cree_par: string; cree_le: Date; modifie_par: string; modifie_le: Date;
+}
+interface LignePage extends LigneEtat { reglages: ReglagesPage; hypotheses: unknown; mot_de_passe_chiffre: string | null }
+
+const COLONNES_ETAT = 'id, nom, entreprise, siren, site, statut, version, cree_par, cree_le, modifie_par, modifie_le';
+const COLONNES_PAGE = `${COLONNES_ETAT}, reglages, hypotheses, mot_de_passe_chiffre`;
+
+const etat = (l: LigneEtat): EtatProposition => ({
+  id: l.id, nom: l.nom, entreprise: l.entreprise, siren: l.siren, site: l.site, statut: l.statut, version: l.version,
+  creePar: l.cree_par, creeLe: l.cree_le, modifiePar: l.modifie_par, modifieLe: l.modifie_le,
+});
+const page = (l: LignePage): PageProposition => ({
+  ...etat(l), reglages: l.reglages, hypotheses: l.hypotheses, motDePasseChiffre: l.mot_de_passe_chiffre,
+});
+
+/** L'unicité de l'adresse vit en base : deux créations simultanées ne peuvent pas la prendre toutes les deux. */
+const adressePrise = (err: unknown): 'adresse_prise' => {
+  const e = err as { code?: string; constraint?: string } | null;
+  if (e?.code === '23505' && e.constraint === 'propositions_nom_key') return 'adresse_prise';
+  throw err;
+};
+
+export class PgPropositionsStore implements MagasinPropositions {
+  constructor(private readonly pool: Pool) {}
+
+  async lister(): Promise<EtatProposition[]> {
+    const res = await this.pool.query<LigneEtat>(`select ${COLONNES_ETAT} from propositions order by modifie_le desc, id`);
+    return res.rows.map(etat);
+  }
+
+  async lire(id: string): Promise<PageProposition | null> {
+    const res = await this.pool.query<LignePage>(`select ${COLONNES_PAGE} from propositions where id = $1`, [id]);
+    return res.rows[0] ? page(res.rows[0]) : null;
+  }
+
+  async accesDe(nom: string): Promise<{ id: string; motDePasseChiffre: string } | null> {
+    const res = await this.pool.query<{ id: string; mot_de_passe_chiffre: string }>(
+      `select id, mot_de_passe_chiffre from propositions where nom = $1 and statut = 'en_ligne'`, [nom],
+    );
+    const l = res.rows[0];
+    return l ? { id: l.id, motDePasseChiffre: l.mot_de_passe_chiffre } : null;
+  }
+
+  async creer(c: ChampsProposition, par: string): Promise<PageProposition | 'adresse_prise'> {
+    try {
+      const res = await this.pool.query<LignePage>(
+        `insert into propositions (nom, entreprise, siren, site, reglages, cree_par, modifie_par)
+         values ($1, $2, $3, $4, $5::jsonb, $6, $6) returning ${COLONNES_PAGE}`,
+        [c.nom, c.entreprise, c.siren, c.site, JSON.stringify(c.reglages), par],
+      );
+      return page(res.rows[0]!);
+    } catch (err) {
+      return adressePrise(err);
+    }
+  }
+
+  async enregistrer(id: string, version: number, c: ChampsProposition, par: string): Promise<PageProposition | 'depassee' | 'adresse_prise'> {
+    try {
+      const res = await this.pool.query<LignePage>(
+        `update propositions set nom = $3, entreprise = $4, siren = $5, site = $6, reglages = $7::jsonb,
+                version = version + 1, modifie_par = $8, modifie_le = now()
+          where id = $1 and version = $2 returning ${COLONNES_PAGE}`,
+        [id, version, c.nom, c.entreprise, c.siren, c.site, JSON.stringify(c.reglages), par],
+      );
+      return res.rows[0] ? page(res.rows[0]) : 'depassee';
+    } catch (err) {
+      return adressePrise(err);
+    }
+  }
+
+  async mettreEnLigne(id: string, version: number, motDePasseChiffre: string, par: string): Promise<PageProposition | null> {
+    const res = await this.pool.query<LignePage>(
+      `update propositions set statut = 'en_ligne', mot_de_passe_chiffre = coalesce(mot_de_passe_chiffre, $3),
+              version = version + 1, modifie_par = $4, modifie_le = now()
+        where id = $1 and version = $2 returning ${COLONNES_PAGE}`,
+      [id, version, motDePasseChiffre, par],
+    );
+    return res.rows[0] ? page(res.rows[0]) : null;
+  }
+
+  async archiver(id: string, par: string): Promise<PageProposition | null> {
+    const res = await this.pool.query<LignePage>(
+      `update propositions set statut = 'archivee', version = version + 1, modifie_par = $2, modifie_le = now()
+        where id = $1 returning ${COLONNES_PAGE}`,
+      [id, par],
+    );
+    return res.rows[0] ? page(res.rows[0]) : null;
+  }
+
+  async changerMotDePasse(id: string, motDePasseChiffre: string, par: string): Promise<boolean> {
+    const res = await this.pool.query(
+      `update propositions set mot_de_passe_chiffre = $2, modifie_par = $3, modifie_le = now()
+        where id = $1 and mot_de_passe_chiffre is not null`,
+      [id, motDePasseChiffre, par],
+    );
+    return res.rowCount === 1;
+  }
+}

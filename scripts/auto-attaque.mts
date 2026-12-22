@@ -80,6 +80,9 @@ import type { ContactVitrineDeps } from '../src/http/contact-vitrine';
 import type { LivreBlancVitrineDeps } from '../src/http/livre-blanc-vitrine';
 import type { CspRapportsDeps } from '../src/http/csp-rapports';
 import type { OpenapiRouteDeps } from '../src/http/openapi';
+import type { PropositionsPubliquesDeps } from '../src/http/propositions';
+import { Propositions } from '../src/propositions/service';
+import { decryptSecret, encryptSecret } from '../src/crypto/secretbox';
 import { contratOpenapi } from '../src/api/openapi';
 import type { FastifyInstance } from 'fastify';
 import { plafondCoupe, offresToutOuvert } from '../tests/gardes';
@@ -412,6 +415,18 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   opsEmails: inconnu('opsEmails'),
   // Les pages internes de /ops (2026-12-15) : même session d'exploitation, vérifiée avant toute dépendance.
   opsPages: inconnu('opsPages'),
+  // Les pages de proposition dans /ops (2026-12-22) : même session d'exploitation, vérifiée avant toute dépendance.
+  opsPropositions: inconnu('opsPropositions'),
+  // La page de proposition d'un client : les vraies règles sur un magasin qui n'en connaît aucune, et le VRAI secret, sans quoi
+  // la vérification de son jeton n'est jamais exercée. Aucun mot de passe n'ouvre rien.
+  propositionsPubliques: {
+    propositions: new Propositions({
+      store: inconnu('propositionsPubliques'),
+      chiffrer: (clair) => encryptSecret(clair, SECRET_SERVICE),
+      dechiffrer: (chiffre) => decryptSecret(chiffre, SECRET_SERVICE),
+    }),
+    secret: SECRET,
+  } satisfies PropositionsPubliquesDeps,
   // Le lien de désinscription (lot 7) : la vérification du jeton est la dépendance que la sonde 11 atteint ; elle ne
   // reconnaît aucun code, donc rien ne se désinscrit.
   desinscriptionEmails: inconnu('desinscriptionEmails'),

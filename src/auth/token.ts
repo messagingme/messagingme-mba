@@ -364,3 +364,19 @@ export async function verifyLienNumero(token: string, secret: string): Promise<(
   const { iat, ...lien } = lu;
   return { ...lien, ...(typeof iat === 'number' ? { emisLe: iat } : {}) };
 }
+
+/**
+ * L'ACCÈS À UNE PAGE DE PROPOSITION (2026-12-22) : ce que reçoit le client qui a donné le bon mot de passe. 🔴 Ce n'est pas
+ * une session : son `kind` fait que ni un espace ni `/ops` ne s'ouvrent avec lui, et il n'ouvre qu'UNE page. `empreinte`
+ * change avec le mot de passe (`src/propositions/service.ts`), et la page se relit à chaque appel : changer le mot de passe ou
+ * archiver la page coupe ce jeton. Douze heures, la journée de travail d'une réunion.
+ */
+const accesPage = z.object({ page: z.uuid(), empreinte: z.string().min(1) });
+export type AccesPage = z.infer<typeof accesPage>;
+
+export function signAccesPage(a: AccesPage, secret: string): Promise<string> {
+  return signerKind('proposition', { page: a.page, empreinte: a.empreinte }, secret, '12h');
+}
+export function verifyAccesPage(token: string, secret: string): Promise<AccesPage | null> {
+  return verifierKind('proposition', accesPage, token, secret);
+}

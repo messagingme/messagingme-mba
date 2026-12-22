@@ -1,5 +1,5 @@
 import Fastify from 'fastify';
-import cors from '@fastify/cors';
+import cors, { type FastifyCorsOptions } from '@fastify/cors';
 import type { SurveillanceOps } from './ops/tentatives';
 import { CODE_ABANDON, routeMesuree, type MesureLatenceHttp } from './ops/latence-http';
 import type { MesureHttpEspaces } from './ops/http-espaces';
@@ -67,7 +67,7 @@ import { registerTags } from './http/tags';
 import { registerDossiers, type DossiersRouteDeps } from './http/dossiers';
 import { registerFields } from './http/fields';
 import { registerSupport } from './http/support';
-import { registerContactVitrine } from './http/contact-vitrine';
+import { registerContactVitrine, VITRINE } from './http/contact-vitrine';
 import { registerLivreBlancVitrine } from './http/livre-blanc-vitrine';
 import { registerCspRapports } from './http/csp-rapports';
 import { registerAide, type AideRouteDeps } from './http/aide';
@@ -154,6 +154,9 @@ import { registerOpsActivation, type OpsActivationDeps } from './http/ops-activa
 import { registerOpsParcours, type OpsParcoursDeps } from './http/ops-parcours';
 import { registerOpsEmails, type OpsEmailsDeps } from './http/ops-emails';
 import { registerOpsPages, type OpsPagesDeps } from './http/ops-pages';
+import { registerOpsPropositions } from './http/ops-propositions';
+import { registerPropositions, type PropositionsPubliquesDeps } from './http/propositions';
+import type { Propositions } from './propositions/service';
 import { registerResendWebhook, type ResendWebhookRouteDeps } from './http/webhook-resend';
 import { registerDesinscriptionEmails, type DesinscriptionRouteDeps } from './http/emails-desinscription';
 import { registerEmbeddedSignupRetour, type EmbeddedSignupRetourDeps } from './http/embedded-signup-retour';
@@ -618,6 +621,10 @@ export interface ServerDeps {
   opsEmails?: OpsEmailsDeps;
   /** Les pages internes de `/ops` (2026-12-15, `/ops/pages`) : la ville Scaleway et la poste des e-mails, en base. */
   opsPages?: OpsPagesDeps;
+  /** L'onglet « Pages devis » de `/ops` (2026-12-22, `/ops/propositions`) : les pages de proposition des prospects. */
+  opsPropositions?: Propositions;
+  /** Une page de proposition vue par son client (`/propositions/:nom`), derrière son mot de passe. */
+  propositionsPubliques?: PropositionsPubliquesDeps;
   /** Le webhook signé de Resend (lot 7, `/webhooks/resend`) : livrés, ouverts, cliqués, rebonds, plaintes. */
   resendWebhook?: ResendWebhookRouteDeps;
   /** Le lien de désinscription des e-mails du produit (lot 7, `/e/desinscription/:code`). */
@@ -905,6 +912,8 @@ export function modulesDeRoutes(
     entree('opsEmails', 'session-ops', deps.opsEmails, (app, d, g) => registerOpsEmails(app, d, g.ops)),
     // Les pages internes (2026-12-15) : la ville et la poste, en base parce que le dépôt est public ; même autorité.
     entree('opsPages', 'session-ops', deps.opsPages, (app, d, g) => registerOpsPages(app, d, g.ops)),
+    // Les pages de proposition (2026-12-22) : l'équipe les crée, les règle et les met en ligne ; même autorité.
+    entree('opsPropositions', 'session-ops', deps.opsPropositions, (app, d, g) => registerOpsPropositions(app, d, g.ops)),
     // La suppression définitive d'un espace (RC8) : même autorité que `/ops`, dans un module à part.
     entree('opsSuppression', 'session-ops', deps.opsSuppression, (app, d, g) => registerOpsSuppression(app, d, g.ops)),
     // Les agences et leurs espaces marchands (0367) : même autorité que `/ops`, dans un module à part.
@@ -934,6 +943,8 @@ export function modulesDeRoutes(
     entree('auth', 'anonyme', deps.auth, (app, d, g) => registerAuth(app, d, g.auth, debit)),
     // Le formulaire de contact de la vitrine : public par nature, son plafond et son pot de miel sont dans le module.
     entree('contactVitrine', 'anonyme', deps.contactVitrine, (app, d) => registerContactVitrine(app, d)),
+    // La page de proposition d'un client : son mot de passe, puis le jeton de cette page. Son plafond d'essais est dans le module.
+    entree('propositionsPubliques', 'anonyme', deps.propositionsPubliques, (app, d) => registerPropositions(app, d, debit)),
     // Le formulaire du livre blanc de la vitrine : public par nature, ses plafonds et son pot de miel sont dans le module.
     entree('livreBlancVitrine', 'anonyme', deps.livreBlancVitrine, (app, d) => registerLivreBlancVitrine(app, d)),
     // Les rapports CSP des navigateurs de la console : publics par nature, bornés et sans réponse (le module le dit).
@@ -1326,9 +1337,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
    * voyage dans le même en-tête `Authorization` : aucun en-tête propre à `/ops` n'est autorisé.
    */
   const origines = deps.corsOrigins?.map((o) => o.trim()).filter((o) => o !== '') ?? [];
-  if (origines.length > 0) {
-    void app.register(cors, {
-      origin: origines,
+  const pagesDeProposition = deps.propositionsPubliques !== undefined;
+  if (origines.length > 0 || pagesDeProposition) {
+    const pourLaConsole: FastifyCorsOptions = {
+      origin: origines.length > 0 ? origines : false,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['authorization', 'content-type'],
       // Les en-têtes de plafond de débit : cross-origin, un navigateur ne laisse JavaScript voir qu'une courte
@@ -1337,6 +1349,12 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       exposedHeaders: ['retry-after', 'x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset'],
       credentials: false,
       maxAge: 600,
+    };
+    // 🔴 La vitrine n'entre QUE sous `/propositions/`, et la console n'y entre pas : inscrire la vitrine dans la liste blanche
+    // lui ouvrirait toute l'API. Un seul `register`, qui choisit selon l'adresse : deux répondraient au même préalable.
+    const pourLaPage: FastifyCorsOptions = { ...pourLaConsole, origin: [VITRINE], methods: ['GET', 'POST', 'OPTIONS'] };
+    void app.register(cors, {
+      delegator: (req, fait) => { fait(null, pagesDeProposition && req.url.startsWith('/propositions/') ? pourLaPage : pourLaConsole); },
     });
   }
 
