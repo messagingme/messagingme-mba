@@ -13,9 +13,10 @@ video: oui
 À votre première connexion, la console vous montre les cinq étapes qui font travailler WhatsApp pour vous, et vous
 accompagne dans chacune. Vous n'avez rien à cocher : elle voit d'elle-même ce que votre espace a déjà fait.
 
-**1. Cinq étapes pour bien démarrer.** La fenêtre de bienvenue vous demande d'abord votre langue : six drapeaux, et un
-clic change toute la console. Puis elle liste les étapes : relier votre numéro WhatsApp, brancher votre boutique ou
-votre CRM, un premier scénario ou une première campagne, un agent IA qui répond, la bulle WhatsApp sur votre site. Chaque étape restante a son bouton, et la prochaine est en bleu. Le film de la fenêtre (« Le
+**1. Cinq étapes pour bien démarrer.** La fenêtre de bienvenue vous demande d'abord votre langue, puis liste les
+étapes : relier votre numéro WhatsApp, brancher votre boutique ou votre CRM, un premier scénario ou une première
+campagne, un agent IA qui répond, la bulle WhatsApp sur votre site. Chaque étape restante a son bouton, et la prochaine
+est en bleu. Le film de la fenêtre (« Le
 film, 1 min ») montre tout le chemin.
 
 **2. Brancher votre boutique ou votre CRM.** « Shopify » ouvre les Intégrations, et une carte, en haut à droite, vous

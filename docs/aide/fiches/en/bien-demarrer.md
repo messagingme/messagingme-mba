@@ -1,14 +1,14 @@
 ---
 description: Getting started with Messaging Me: the five steps the console ticks off by itself, and the card that guides you screen by screen.
 slug: getting-started
-traduit_de: 2a663c
+traduit_de: 17f5dc
 ---
 # Getting started
 
 When you first sign in, the console shows you the five steps that put WhatsApp to work for you, and goes with you
 through each one. You have nothing to tick: it sees by itself what your workspace has already done.
 
-**1. Five steps to get started.** The welcome window first asks for your language (six flags, one click), then
+**1. Five steps to get started.** The welcome window first asks for your language, then
 lists the steps: connect your WhatsApp number, connect your store or your CRM, a first scenario or a first campaign,
 an AI agent that answers, the WhatsApp bubble on your website. Each
 remaining step has its button, and the next one is in blue. The window's film (“The film, 1 min”) shows the whole way.
