@@ -3,7 +3,21 @@ import { BORNES, FRAIS_DE_DEPLACEMENT, avecEntreprise, calculer, ecrireCondition
 const API = 'https://api.messagingme.app/propositions/';
 const nom = location.pathname.split('/')[2] ?? '';
 const CLE_JETON = `proposition:${nom}`;
-let jeton = sessionStorage.getItem(CLE_JETON);
+function lireSession(cle) {
+    try {
+        return sessionStorage.getItem(cle);
+    }
+    catch {
+        return null;
+    }
+}
+function rangerSession(cle, valeur) {
+    try {
+        sessionStorage.setItem(cle, valeur);
+    }
+    catch { }
+}
+let jeton = lireSession(CLE_JETON) || null;
 let page = null;
 let touche = {};
 let resultat;
@@ -295,7 +309,7 @@ function recevoir(recue) {
 }
 function fermer(message) {
     jeton = null;
-    sessionStorage.removeItem(CLE_JETON);
+    rangerSession(CLE_JETON, '');
     $('proposition').hidden = true;
     $('porte').hidden = false;
     mettre('refus', message);
@@ -337,7 +351,7 @@ $('porte').onsubmit = async (e) => {
     }
     const ouverte = corps;
     jeton = ouverte.jeton;
-    sessionStorage.setItem(CLE_JETON, jeton);
+    rangerSession(CLE_JETON, jeton);
     champMotDePasse.value = '';
     recevoir(ouverte.page);
 };

@@ -24,7 +24,15 @@ type Touche = Partial<Omit<HypothesesPage, 'options' | 'cas'>> & {
   cas?: Record<string, Partial<HypothesesCas>>;
 };
 
-let jeton = sessionStorage.getItem(CLE_JETON);
+/** Un navigateur qui bloque les cookies LÈVE à la moindre lecture : la page marche alors, sans se souvenir au rechargement. */
+function lireSession(cle: string): string | null {
+  try { return sessionStorage.getItem(cle); } catch { return null; }
+}
+function rangerSession(cle: string, valeur: string) {
+  try { sessionStorage.setItem(cle, valeur); } catch { /* il redemandera, voilà tout */ }
+}
+
+let jeton = lireSession(CLE_JETON) || null;
 let page: Page | null = null;
 let touche: Touche = {};
 let resultat: ResultatPage;
@@ -383,7 +391,7 @@ function recevoir(recue: Page) {
 
 function fermer(message: string) {
   jeton = null;
-  sessionStorage.removeItem(CLE_JETON);
+  rangerSession(CLE_JETON, '');
   $('proposition').hidden = true;
   $('porte').hidden = false;
   mettre('refus', message);
@@ -421,7 +429,7 @@ $('porte').onsubmit = async (e) => {
   if (statut !== 200) { mettre('refus', REFUS[statut] ?? INDISPONIBLE); return; }
   const ouverte = corps as { jeton: string; page: Page };
   jeton = ouverte.jeton;
-  sessionStorage.setItem(CLE_JETON, jeton);
+  rangerSession(CLE_JETON, jeton);
   champMotDePasse.value = '';
   recevoir(ouverte.page);
 };

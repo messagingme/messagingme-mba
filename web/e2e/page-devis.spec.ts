@@ -126,6 +126,17 @@ test('🔴 un accès expiré redemande le mot de passe, sans perdre les réglage
   await expect(page.locator('#utilisateurs')).toHaveValue('6');
 });
 
+test('🔴 un navigateur qui interdit le stockage (cookies bloqués) : la porte s’affiche, et le mot de passe ouvre', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('interdit', 'SecurityError'); } }));
+  const api = await visiter(page);
+  await expect(page.locator('#porte')).toBeVisible();
+  await entrer(page);
+  await expect(total(page)).toHaveText(TOTAL);
+  api.jetons = ['jeton-2'];
+  await relire(page);
+  await expect(page.locator('#porte')).toBeVisible();
+});
+
 test('une coupure de réseau ne ferme pas la page, et la porte le dit au lieu d’accuser le mot de passe', async ({ page }) => {
   await visiter(page);
   await page.route('**/propositions/**', (route) => route.abort());
