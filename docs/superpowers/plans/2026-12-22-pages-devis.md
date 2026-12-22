@@ -76,18 +76,18 @@ Chaque ligne a son test, dans le lot indiqué.
 - **L'adresse** : lettres sans accent, chiffres et tirets, 2 à 40, proposée depuis l'entreprise.
 - **Les identifiants Pennylane** se gardent en texte : ils dépassent l'entier de Postgres.
 
-- [ ] Tests de l'ouverture : adresse inconnue, brouillon, page archivée et mot de passe faux rendent la même réponse, au même
+- [x] Tests de l'ouverture : adresse inconnue, brouillon, page archivée et mot de passe faux rendent la même réponse, au même
       coût ; casse, tirets et accents ignorés ; quinze ouvertures passent, la trente et unième non ; un jeton d'une page n'en
       ouvre pas une autre, ni `/ops`, ni un espace.
-- [ ] Tests de la validation : deux `id` identiques, une valeur de départ hors de `BORNES` ou aux décimales de trop, un prix
+- [x] Tests de la validation : deux `id` identiques, une valeur de départ hors de `BORNES` ou aux décimales de trop, un prix
       négatif, un nombre inclus à virgule, une mise en place aussi longue que le projet, un mois de départ mal écrit ou une clé
       inconnue sont refusés.
-- [ ] Tests de `/ops` : une copie n'emporte ni entreprise, ni logo, ni mot de passe, ni devis, ni réglages du prospect ; une
+- [x] Tests de `/ops` : une copie n'emporte ni entreprise, ni logo, ni mot de passe, ni devis, ni réglages du prospect ; une
       `version` dépassée rend 409 ; une page incomplète ne se met pas en ligne, une page en ligne ne s'enregistre pas
       incomplète, et la réponse dit ce qui manque.
-- [ ] Tests du CORS dans les deux sens, liste d'origines vide comprise.
-- [ ] Intégration : deux créations simultanées de la même adresse, une seule passe.
-- [ ] Inventaires : `tests/parite/hors-espace.ts` (`exploitation`, `adresse-publique`), `FAUSSES_AUTORITES`.
+- [x] Tests du CORS dans les deux sens, liste d'origines vide comprise.
+- [x] Intégration : deux créations simultanées de la même adresse, une seule passe.
+- [x] Inventaires : `tests/parite/hors-espace.ts` (`exploitation`, `adresse-publique`), `FAUSSES_AUTORITES`.
 
 ## Lot 3 : l'onglet « Pages devis »
 
@@ -95,12 +95,12 @@ Chaque ligne a son test, dans le lot indiqué.
 cartes, un éditeur de cas d'usage), `web/lib/api/propositions.ts`, l'onglet `propositions` dans `web/app/ops/page.tsx`,
 `web/e2e/ops-propositions.spec.ts`.
 
-- [ ] L'e2e raconte l'usage : partir d'une page, changer l'entreprise et un prix, voir le total bouger, enregistrer, lire ce qui
+- [x] L'e2e raconte l'usage : partir d'une page, changer l'entreprise et un prix, voir le total bouger, enregistrer, lire ce qui
       manque, mettre en ligne, voir le mot de passe, archiver.
-- [ ] Les montants se tapent en euros et partent en micro-euros. Un cas ou une option ajoutés prennent un `id` tiré au hasard :
+- [x] Les montants se tapent en euros et partent en micro-euros. Un cas ou une option ajoutés prennent un `id` tiré au hasard :
       un `id` qui a déjà servi leur donnerait l'ancien réglage du prospect.
-- [ ] Un 409 garde la saisie à l'écran et propose de recharger.
-- [ ] Le formulaire se lit au téléphone ; ses composants viennent de la console (`Bouton`, `inputCls`, la modale commune).
+- [x] Un 409 garde la saisie à l'écran et propose de recharger.
+- [x] Le formulaire se lit au téléphone ; ses composants viennent de la console (`Bouton`, `inputCls`, la modale commune).
 
 ## Lot 4 : la page du client
 
@@ -108,15 +108,15 @@ cartes, un éditeur de cas d'usage), `web/lib/api/propositions.ts`, l'onglet `pr
 (TypeScript vers JavaScript, par le compilateur déjà présent), la réécriture `/devis/:nom/` dans `site/vercel.json`, `devis/`
 dans `privees.ts`, `tests/vitrine-devis.test.ts`. Le rendu se reprend des pages faites à la main.
 
-- [ ] Tests : `calcul.js` égale sa génération ; la page est `noindex` et citée nulle part ; aucune donnée de l'API n'entre dans
+- [x] Tests : `calcul.js` égale sa génération ; la page est `noindex` et citée nulle part ; aucune donnée de l'API n'entre dans
       la page autrement que comme du texte.
-- [ ] La page garde et envoie seulement ce que le prospect a touché, tel que tapé. Tests : « 12 » se tape « 1 » puis « 12 » sans
+- [x] La page garde et envoie seulement ce que le prospect a touché, tel que tapé. Tests : « 12 » se tape « 1 » puis « 12 » sans
       effacer la mise en place ; des inclus baissés dans `/ops` ne facturent rien à qui n'a rien touché.
-- [ ] La porte ne montre que le logo de Messaging Me, et la même phrase à chaque refus.
-- [ ] `tests/vitrine-privees.test.ts` : l'exigence de chiffrement ne vaut plus que pour les pages faites à la main.
-- [ ] Un jeton expiré redemande le mot de passe sans perdre les réglages en cours. Un prix changé dans `/ops` s'applique à la
+- [x] La porte ne montre que le logo de Messaging Me, et la même phrase à chaque refus.
+- [x] `tests/vitrine-privees.test.ts` : l'exigence de chiffrement ne vaut plus que pour les pages faites à la main.
+- [x] Un jeton expiré redemande le mot de passe sans perdre les réglages en cours. Un prix changé dans `/ops` s'applique à la
       relecture suivante. `/devis/` seul mène à l'accueil.
-- [ ] Au navigateur, sur une API simulée, à 375 et 1 400 pixels, avec « Exemple & Fils <test> ».
+- [x] Au navigateur, sur une API simulée, à 375 et 1 400 pixels, avec « Exemple & Fils <test> ».
 
 ## Lot 5 : le devis Pennylane
 

@@ -78,12 +78,12 @@ lit `site/` (les chiffres de l'offre, la commande Claude Code, les outils du ter
 `ci.yml` n'ignore plus `site/**`. Il s'annonce aux sessions voisines comme un push de code. Seul un push de `.md` ne
 lance rien. ⚠️ Des tests hors `vitrine-*` lisent aussi `site/` (`etapes-meta`) : un lot de vitrine lance la suite racine ENTIÈRE.
 
-⚠️ **La vitrine appelle UNE route de l'API** (2026-09-30) : son formulaire de contact (`site/contact/`) poste
-`POST /vitrine/contact` en formulaire HTML natif, et la route répond par une redirection 303 vers la vitrine, donc
-aucun CORS. Chaque adresse est écrite en dur chez l'autre : `api.messagingme.app` dans `site/contact/index.html` et
-`site/en/contact/index.html`, la vitrine dans `VITRINE` et ses pages de retour, par langue, dans `PAGES`
-(`src/http/contact-vitrine.ts`). Renommer l'une casse le formulaire sans erreur ailleurs, et
-une page qui poste vers une route pas encore déployée aussi : l'API se déploie AVANT la vitrine.
+⚠️ **La vitrine appelle l'API** (2026-09-30) : ses formulaires (`site/contact/`) postent en HTML natif, et la route
+répond par une redirection 303 vers la vitrine, donc sans CORS ; seules les pages `/devis/<nom>/` l'appellent en
+JavaScript, et leur CORS ne vaut que sous `/propositions/`. Chaque adresse est écrite en dur chez l'autre :
+`api.messagingme.app` dans ces pages et dans `scripts/vitrine/devis-page.ts`, la vitrine dans `VITRINE` et ses pages de
+retour, par langue, dans `PAGES` (`src/http/contact-vitrine.ts`). Renommer l'une les casse sans erreur ailleurs, et
+une page qui appelle une route pas encore déployée aussi : l'API se déploie AVANT la vitrine.
 
 ⚠️ **Le référencement de la vitrine tient à des fichiers à tenir à jour** (2026-09-30) : `site/sitemap.xml`
 (l'accueil et chaque page indexable ; une page ajoutée y entre, une page `noindex` non), `site/robots.txt`,
@@ -551,7 +551,7 @@ mutations ont été vérifiées). La `ClasseDAcces` en compte **six**, pas deux 
 🔴 **LE CORS EST EN LISTE BLANCHE ET SANS `credentials`, et les deux comptent.** `CORS_ORIGINS` refuse `*` AU
 CHARGEMENT de la configuration. Et jamais `credentials: true` : la session voyage dans un en-tête
 `Authorization`, jamais dans un cookie, donc **il n'y a aucun CSRF aujourd'hui** ; l'activer en créerait un de
-toutes pièces. Vide = aucun en-tête CORS n'est posé du tout, ce qui est le bon défaut.
+toutes pièces. Vide = aucun en-tête CORS pour la console, le bon défaut. La vitrine n'y entre jamais : elle a le sien, sous `/propositions/` seulement.
 
 🔴 **LES ROUTES AUTHENTIFIÉES ONT UN PLAFOND DE DÉBIT, et 0 le désactive** (2026-09-07). Deux plafonds :
 `RATE_LIMIT_USER_PAR_MINUTE` (défaut 300, clé = utilisateur, posé DANS `makeRequireAuth` donc hérité par les

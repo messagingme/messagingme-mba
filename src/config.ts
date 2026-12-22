@@ -489,7 +489,7 @@ export const schema = z.object({
   /**
    * Origines autorisées à appeler cette API depuis un navigateur, séparées par des virgules.
    * Ex. `https://console.messagingme.app,https://engageme.messagingme.app`.
-   * Vide = aucun en-tête CORS, le défaut voulu : ils n'apparaissent que pour une origine inscrite ici.
+   * Vide = aucun en-tête CORS, le défaut voulu. La vitrine ne s'y inscrit pas : elle a le sien, sous `/propositions/` seulement.
    * 🔴 Jamais `*` (refusé ici, au chargement) : l'étoile laisserait n'importe quel site faire faire des
    * requêtes au navigateur d'un client connecté. Pourquoi jamais `credentials` : `src/server.ts`.
    */

@@ -238,8 +238,8 @@ import { CORPS_OPAQUE_5XX } from '../web/lib/partage/textes-serveur';
 
 export interface ServerDeps {
   /**
-   * Origines autorisées à appeler cette API depuis un navigateur. Vide ou absent -> aucun en-tête CORS, le
-   * bon défaut : le front servi par le même hôte n'en a aucun besoin.
+   * Origines autorisées à appeler cette API depuis un navigateur, hors `/propositions/` (la vitrine, et elle seule). Vide
+   * ou absent -> aucun en-tête CORS, le bon défaut : le front servi par le même hôte n'en a aucun besoin.
    */
   corsOrigins?: readonly string[];
   /**
@@ -1331,8 +1331,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   }
 
   /**
-   * 🔴 Le CORS n'est posé que si une origine est inscrite. Liste blanche, jamais `*` (refusé au chargement
-   * dans `src/config.ts`), et aucun `credentials` : la session voyage dans un en-tête `Authorization`, jamais
+   * 🔴 Le CORS n'est posé que pour les origines inscrites, et pour la vitrine sous `/propositions/`. Jamais `*` (refusé au
+   * chargement dans `src/config.ts`), et aucun `credentials` : la session voyage dans un en-tête `Authorization`, jamais
    * dans un cookie, donc aucun CSRF possible ; les credentials en créeraient un. La session d'exploitation
    * voyage dans le même en-tête `Authorization` : aucun en-tête propre à `/ops` n'est autorisé.
    */
