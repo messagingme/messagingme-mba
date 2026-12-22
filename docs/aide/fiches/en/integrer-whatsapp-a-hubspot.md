@@ -1,6 +1,6 @@
 ---
 slug: integrate-whatsapp-with-hubspot
-traduit_de: 53ad6b
+traduit_de: 8e1a93
 description: WhatsApp in HubSpot: every analyzed conversation becomes an action, your lists become campaigns, you reply without leaving HubSpot.
 ---
 # Integrate WhatsApp with HubSpot, without Sales Hub
@@ -169,7 +169,8 @@ know yet gets a record, within your plan's contact limit, and the HubSpot fields
 first message. Without a line switched on for that stage, no record is created.
 
 A deal without a contact, or a contact without a number, triggers nothing, and a deal that comes back to the same stage
-on the same day only triggers once. Nothing is sent to a contact who said STOP or whom you blocked. The rest of the
+on the same day only triggers once. Nothing is sent to a contact who said STOP or whom you blocked. If a team
+member holds the conversation, the first message still goes out, but the rest of the scenario does not start. The rest of the
 scenario is built like a Shopify automation's: the record's fields are read again at each block, so a second deal of
 the same contact can change them on the way.
 

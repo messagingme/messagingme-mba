@@ -1697,7 +1697,8 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 - ✅ **Le PDF d'un en-tête Document se choisit dans le bloc** (2026-12-21). Sous les variables, « Document envoyé » dit
   quel PDF part : celui déposé à la création du template, le même pour tous (« Voir le PDF du template »), ou un autre,
   déposé depuis l'ordinateur ou pris dans la médiathèque, pour ce bloc seulement et sans nouvelle validation de Meta,
-  y compris quand le scénario part en campagne. Le bloc affiche alors « PDF choisi dans le bloc », et changer de
+  y compris quand le scénario part en campagne ou que le bloc est le premier message d'une automation HubSpot, Shopify ou
+  WooCommerce. Le bloc affiche alors « PDF choisi dans le bloc », et changer de
   template retire le choix. Un PDF choisi qui ne peut pas être préparé fait refuser l'envoi, dit dans le Journal des
   erreurs : jamais le PDF du template à sa place. Un template qui envoie le PDF de la fiche de chaque contact, ou
   marqué « un document par destinataire », le dit à cet endroit, et le bloc n'y change rien. Claude lit ce choix

@@ -71,6 +71,10 @@ template Marketing (`serviceSeulement`), sans rien au Journal des erreurs, et le
   relecture avaient cherché qui APPELLE `sendTemplate`, jamais qui LIT ce bloc pour l'envoyer autrement : le cas demandé
   (une automation HubSpot) était le seul non couvert. Corrigé pour HubSpot, Shopify et WooCommerce, et tenu par un test qui
   joue le vrai circuit sur le vrai cœur (`tests/v1-sends.test.ts`).
+- **Déploiement** `51024866144` (`7abcec004`, avec la migration 0365 d'un autre lot, un seul clic). Essai 403 rejoué par Julien
+  à 13 h 32 sur la SANDBOX : affaire passée à l'étape, template Marketing parti en 26 s avec le PDF du bloc, livré et lu. La
+  suite du scénario n'est pas née, sa conversation étant tenue par un conseiller : la fiche d'aide HubSpot le dit désormais,
+  comme celle de Shopify.
 
 ## 2026-12-22 : le client coche ce que l'agent IA lit de la fiche, et nomme l'agent en premier des deux côtés
 

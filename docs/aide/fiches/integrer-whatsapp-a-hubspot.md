@@ -182,7 +182,8 @@ connaît pas encore reçoit sa fiche, dans la limite de contacts de votre offre,
 choisis s'y écrivent avant le premier message. Sans ligne allumée sur cette étape, aucune fiche n'est créée.
 
 Une transaction sans contact, ou un contact sans numéro, ne déclenche rien, et une transaction qui revient sur la même
-étape le même jour ne déclenche qu'une fois. Rien ne part à un contact qui a dit STOP ou que vous avez bloqué. La suite
+étape le même jour ne déclenche qu'une fois. Rien ne part à un contact qui a dit STOP ou que vous avez bloqué. Si
+un conseiller tient la conversation, le premier message part quand même, mais la suite du scénario ne démarre pas. La suite
 du scénario se construit comme celle d'une automation Shopify : les champs de la fiche se relisent à chaque bloc, donc
 un second deal du même contact peut les changer en chemin.
 
