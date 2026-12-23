@@ -33,7 +33,7 @@ const TYPES: Array<[string, string]> = [
 
 const refs = (over: Partial<ReferencesResolues> = {}): ReferencesResolues => ({
   templates: new Map([[cleTemplateRecette('relance_devis', 'fr'), {
-    etat: 'approuve' as const, variables: 0, indices: [],
+    etat: 'approuve' as const, refusDocument: null, variables: 0, indices: [],
     boutons: [{ type: 'QUICK_REPLY', text: 'Oui' }, { type: 'QUICK_REPLY', text: 'Plus tard' }, { type: 'URL', text: 'Site', url: 'https://exemple.fr' }],
   }]]),
   agents: new Map([

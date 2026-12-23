@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : Claude et le CSM choisissent le PDF qu'un template envoie dans un scénario
+
+Le choix existait dans la console depuis le 2026-12-21 (« Document envoyé » d'un bloc Envoi template). La recette ne savait pas
+le dire : un scénario qui en portait un ne se relisait plus que dans l'éditeur, et Claude ne pouvait pas répondre à « envoie MES
+tarifs, pas le fichier d'exemple ».
+
+- **`template.document.url`** dans la recette (MCP, CSM de la console, `POST /v1/scenarios`), écrit dans le bloc que l'envoi lit déjà
+  (`documentUrl`). Rien n'est changé à l'envoi.
+- **Refusé à l'écriture plutôt que muet à l'envoi** : le moteur ignore ce PDF quand le template n'a pas d'en-tête document, et lui
+  préfère celui de la fiche ou de l'appel. L'écrire quand même aurait promis un fichier que personne ne reçoit.
+- **Le fichier est lu une fois à l'écriture, par le chemin de l'envoi** : une image nommée `.pdf` est refusée, et une adresse qui ne
+  finit pas par `.pdf` aussi, parce que l'envoi la lirait comme une image.
+- **Un rouge trouvé par la relecture, plus ancien que le lot** : la mémoire des fichiers déposés chez Meta coupait l'adresse au `?`.
+  `tarifs.pdf?v=2` renvoyait donc le PDF de `?v=1` pendant sept jours, sans erreur. Seule notre médiathèque se coupe désormais. Les
+  textes disaient aussi « lu à chaque envoi » : faux, le dépôt se réutilise sept jours. Ils disent quoi faire pour changer un fichier.
+- L'entrée `pdf_du_template` quitte `RESTE_A_L_EDITEUR`, et `simulate_scenario` dit quel PDF partirait.
+
 ## 2026-12-24 : le CSM montre où joindre un fichier et où répondre, dans la conversation du contact
 
 Demandé par Julien le 2026-12-09 : « comment envoyer mon devis en PDF à ce contact ? » doit mener au bon endroit. Relevé en

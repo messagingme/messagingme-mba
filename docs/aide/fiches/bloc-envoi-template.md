@@ -2,7 +2,7 @@
 description: Le bloc Envoi template d'un scénario WhatsApp : choisir le template approuvé, relier ses variables, ses boutons et ce qui suit.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow ») | Écrire un template depuis un scénario
-source_empreinte: d11379 | 73aae9
+source_empreinte: d11379 | e839f5
 publique: oui
 rubrique: construire-un-scenario
 rang: 2

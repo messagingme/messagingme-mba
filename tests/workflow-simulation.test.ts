@@ -19,7 +19,7 @@ const humain: Etape = { humain: {} };
 const refs: ReferencesResolues = {
   // Un bouton de lien AVANT les réponses rapides : leurs sorties sont `btn:1` et `btn:2`, l'index dans le template.
   templates: new Map([['relance|fr', {
-    etat: 'approuve' as const, variables: 0, indices: [],
+    etat: 'approuve' as const, refusDocument: null, variables: 0, indices: [],
     boutons: [{ type: 'URL', text: 'Site', url: 'https://exemple.fr' }, { type: 'QUICK_REPLY', text: 'Oui' }, { type: 'QUICK_REPLY', text: 'Plus tard' }],
   }]]),
   agents: new Map(),
@@ -228,6 +228,13 @@ describe('simulerParcours : le parcours du pilote', () => {
       reponse: { sortie: 'row:1', champ_range: { champ: 'budget', valeur: 'Plus de 1 000 €' } },
       effets: [{ etiquette: 'lead-chaud' }, { champ: 'delai', valeur: 'rapide' }, { envoi: 'message', texte: 'Un conseiller vous rappelle.' }],
     });
+  });
+
+  it('le PDF choisi dans un template est dit ; sans lui, rien n’est annoncé', () => {
+    const envoi = (e: Etape) => simulerParcours(compile(e), []).etapes[0]!.effets[0];
+    const url = 'https://exemple.fr/tarifs.pdf';
+    expect(envoi({ ...relance, template: { nom: 'relance', langue: 'fr', document: { url } } })).toMatchObject({ envoi: 'template', nom: 'relance', document: url });
+    expect(envoi(relance)).not.toHaveProperty('document');
   });
 
   it('dit ce qu’elle ne peut pas jouer au lieu d’inventer une branche', () => {

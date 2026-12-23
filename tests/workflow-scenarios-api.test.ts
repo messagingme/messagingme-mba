@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { creerScenario, lireScenario, remplacerScenario, renommerScenario, supprimerScenario } from '../src/workflow/scenarios-api';
 import type { WorkflowGraph } from '../src/workflow/graph';
@@ -54,29 +54,90 @@ describe('creerScenario', () => {
     });
     // Toutes les places de la copie prises : refus lisible, aucun téléchargement.
     let telecharges = 0;
-    const plein = deps({ verifierFichier: async () => { telecharges += 1; return null; }, places: { prendre: () => null } });
+    const plein = deps({ verifierFichier: async () => { telecharges += 1; return { type: 'document' }; }, places: { prendre: () => null } });
     expect(await creerScenario(plein.d, TENANT, deuxFichiers, 'api')).toMatchObject({ ok: false, code: 'file_refused' });
     expect(telecharges).toBe(0);
     // Chaque place prise est rendue, même quand le fichier est refusé.
     let prises = 0;
     let rendues = 0;
     const places = { prendre: () => { prises += 1; return () => { rendues += 1; }; } };
-    const refuse = deps({ verifierFichier: async () => 'HTTP 404', places });
+    const refuse = deps({ verifierFichier: async () => ({ refus: 'HTTP 404' }), places });
     await creerScenario(refuse.d, TENANT, deuxFichiers, 'api');
     expect([prises, rendues]).toEqual([1, 1]);
     // Au-delà du délai total, le fichier suivant n'est plus vérifié : l'appel est refusé au lieu de traîner.
     let t = 0;
-    const lent = deps({ maintenant: () => t, verifierFichier: async () => { t += 70_000; return null; } });
+    const lent = deps({ maintenant: () => t, verifierFichier: async () => { t += 70_000; return { type: 'document' }; } });
     const r = await creerScenario(lent.d, TENANT, deuxFichiers, 'api');
     expect(r).toMatchObject({ ok: false, code: 'file_refused' });
     expect(!r.ok && r.message).toMatch(/trop long/);
   });
 
   it('un fichier refusé : 422 `file_refused`, avec l’adresse et la raison', async () => {
-    const { d, store } = deps({ verifierFichier: async () => 'le serveur du fichier a répondu HTTP 404' });
+    const { d, store } = deps({ verifierFichier: async () => ({ refus: 'le serveur du fichier a répondu HTTP 404' }) });
     const r = await creerScenario(d, TENANT, recette({ message: { texte: 'Bonjour', fichier: { url: 'https://exemple.fr/a.pdf' } } }), 'api');
     expect(r).toMatchObject({ ok: false, statut: 422, code: 'file_refused', details: { url: 'https://exemple.fr/a.pdf' } });
     expect(store.creerPublieParApi).not.toHaveBeenCalled();
+  });
+
+  describe('le PDF choisi dans un bloc template (`document`)', () => {
+    const PDF = 'https://api.messagingme.app/m/01j7zq8h3m4n5p6q7r8s9t0v2x.pdf';
+    const devis = (headerFormat: string | null) =>
+      ({ ...tpl('proposition', 'fr', 'APPROVED'), body: 'Votre proposition', headerFormat, headerMediaUrl: 'https://exemple.fr/exemple' }) as TemplateSummary;
+    const envoi = (url = PDF) => recette({ template: { nom: 'proposition', langue: 'fr', document: { url } } });
+    const avec = (enTete: string | null, over: Parameters<typeof deps>[0] = {}) =>
+      deps({ templates: async () => [devis(enTete)], indices: { listerParEspace: async () => [] }, ...over });
+
+    it('🔴 il s’écrit dans le bloc, celui que l’envoi lit, et la relecture le rend', async () => {
+      const { d, store } = avec('DOCUMENT');
+      const r = await creerScenario(d, TENANT, envoi(), 'api');
+      if (!r.ok) throw new Error(r.message);
+      expect(store.creerPublieParApi.mock.calls[0]![2].nodes[0]!.data).toMatchObject({ templateName: 'proposition', documentUrl: PDF });
+      expect(r.valeur.recette?.entree).toEqual({ template: { nom: 'proposition', langue: 'fr', document: { url: PDF } } });
+    });
+
+    it('🔴 un template qui n’enverrait pas ce PDF le refuse à l’écriture, avec sa raison', async () => {
+      const indice = (source: unknown) => ({ indices: { listerParEspace: async () => [{ name: 'proposition', language: 'fr', position: 0, source }] as never } });
+      const refus: Array<[ReturnType<typeof deps>, RegExp]> = [
+        [avec(null), /en-tête n’est pas un document/],
+        [avec('IMAGE'), /en-tête n’est pas un document/],
+        [avec('DOCUMENT', indice({ type: 'field', key: 'devis_pdf' })), /document de sa fiche \(champ « devis_pdf »\)/],
+        [avec('DOCUMENT', indice({ type: 'variable', key: 'document' })), /document de chaque destinataire/],
+      ];
+      for (const [{ d, store }, raison] of refus) {
+        const r = await creerScenario(d, TENANT, envoi(), 'api');
+        expect(r).toMatchObject({ ok: false, code: 'invalid_body' });
+        expect(!r.ok && r.message).toMatch(raison);
+        expect(store.creerPublieParApi).not.toHaveBeenCalled();
+      }
+    });
+
+    it('🔴 un fichier qui n’est pas un PDF est refusé là, mais reste permis dans un message', async () => {
+      const image = { verifierFichier: async () => ({ type: 'image' as const }) };
+      const { d } = avec('DOCUMENT', image);
+      expect(await creerScenario(d, TENANT, envoi(), 'api')).toMatchObject({ ok: false, code: 'file_refused', details: { url: PDF } });
+      const message = recette({ message: { texte: 'Voici', fichier: { url: PDF } } });
+      expect((await creerScenario(deps(image).d, TENANT, message, 'api')).ok).toBe(true);
+    });
+
+    it('🔴 changer le seul PDF garde le bloc, son id et son code : un parcours en cours l’attend', async () => {
+      const { d, store } = avec('DOCUMENT');
+      const r = await creerScenario(d, TENANT, envoi(), 'api');
+      if (!r.ok) throw new Error(r.message);
+      const bloc = () => { const n = store.lignes.get(r.valeur.id)!.graph.nodes[0]!; return { id: n.id, code: n.data.code, pdf: n.data.documentUrl }; };
+      const avant = bloc();
+      const nouveau = 'https://api.messagingme.app/m/01j7zq8h3m4n5p6q7r8s9t0v3y.pdf';
+      expect((await remplacerScenario(d, TENANT, r.valeur.id, envoi(nouveau), r.valeur.empreinte ?? undefined, 'api')).ok).toBe(true);
+      expect(bloc()).toEqual({ ...avant, pdf: nouveau });
+    });
+
+    it('une adresse sans .pdf est refusée avant tout téléchargement : l’envoi la lirait comme une image', async () => {
+      const verifierFichier = vi.fn(async () => ({ type: 'document' as const }));
+      const { d } = avec('DOCUMENT', { verifierFichier });
+      const r = await creerScenario(d, TENANT, envoi('https://exemple.fr/telecharger?id=12'), 'api');
+      expect(r).toMatchObject({ ok: false, code: 'file_refused' });
+      expect(!r.ok && r.message).toMatch(/\.pdf/);
+      expect(verifierFichier).not.toHaveBeenCalled();
+    });
   });
 
   it('ce que l’envoi refuserait est refusé à l’écriture : une entrée qui n’envoie rien et ne passe pas la main', async () => {

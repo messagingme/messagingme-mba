@@ -19,7 +19,7 @@ const AUTRE_APPEL = '0a0a0a0a-1111-4222-8333-555555555555';
 const INCONNU = '99999999-1111-4222-8333-444444444444';
 
 const refs = (): ReferencesResolues => ({
-  templates: new Map([[cleTemplateRecette('info', 'fr'), { etat: 'approuve' as const, boutons: [], variables: 0, indices: [] }]]),
+  templates: new Map([[cleTemplateRecette('info', 'fr'), { etat: 'approuve' as const, refusDocument: null, boutons: [], variables: 0, indices: [] }]]),
   agents: new Map(),
   champs: new Set(['email', 'email_pro', 'commande', 'reponse_api', 'statut', 'date_iso', 'name', 'wa_id']),
   champsJson: new Set(['reponse_api']),

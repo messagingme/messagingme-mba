@@ -12,14 +12,14 @@ const humain: Etape = { humain: {} };
 const refs = (): ReferencesResolues => ({
   templates: new Map([
     [cleTemplateRecette('relance_devis', 'fr'), {
-      etat: 'approuve' as const,
+      etat: 'approuve' as const, refusDocument: null,
       boutons: [{ type: 'QUICK_REPLY', text: 'Oui' }, { type: 'QUICK_REPLY', text: 'Plus tard' }, { type: 'URL', text: 'Site', url: 'https://exemple.fr' }],
       variables: 1,
       indices: [{ position: 1, source: { type: 'field' as const, key: 'prenom' } }],
     }],
-    [cleTemplateRecette('info', 'fr'), { etat: 'approuve' as const, boutons: [], variables: 0, indices: [] }],
+    [cleTemplateRecette('info', 'fr'), { etat: 'approuve' as const, refusDocument: null, boutons: [], variables: 0, indices: [] }],
     [cleTemplateRecette('deux_vars', 'fr'), {
-      etat: 'approuve' as const, boutons: [], variables: 2, indices: [{ position: 1, source: { type: 'field' as const, key: 'prenom' } }],
+      etat: 'approuve' as const, refusDocument: null, boutons: [], variables: 2, indices: [{ position: 1, source: { type: 'field' as const, key: 'prenom' } }],
     }],
     [cleTemplateRecette('en_revue', 'fr'), { etat: 'non_approuve' as const, statut: 'PENDING' }],
     [cleTemplateRecette('casse', 'fr'), { etat: 'non_envoyable' as const, raison: 'en-tête texte à variable' }],
@@ -199,6 +199,17 @@ describe('decompilerGraphe et l’empreinte', () => {
       const d = decompilerGraphe(compile(r));
       expect(d.ok && d.valeur).toEqual(r);
     }
+  });
+
+  it('🔴 le PDF choisi dans un template fait l’aller-retour ; une adresse que la recette refuserait ne se décrit pas', () => {
+    const r: Etape = { template: { nom: 'info', langue: 'fr', document: { url: 'https://exemple.fr/tarifs.pdf' } } };
+    const g = compile(r);
+    expect(g.nodes[0]!.data.documentUrl).toBe('https://exemple.fr/tarifs.pdf');
+    expect(decompilerGraphe(g)).toEqual({ ok: true, valeur: r });
+    const console_ = (documentUrl: string) => decompilerGraphe({ ...g, nodes: g.nodes.map((n) => ({ ...n, data: { ...n.data, documentUrl } })) });
+    // Un champ vidé dans la console n'est pas un PDF ; une adresse en http ne se tait pas : la recompiler l'effacerait.
+    expect(console_('  ')).toEqual({ ok: true, valeur: { template: { nom: 'info', langue: 'fr' } } });
+    expect(console_('http://exemple.fr/tarifs.pdf')).toMatchObject({ ok: false, code: 'scenario_not_describable' });
   });
 
   it('bouger un bloc ne change pas l’empreinte, changer un texte la change', () => {

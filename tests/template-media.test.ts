@@ -228,6 +228,18 @@ describe('TemplateMediaPreparer.prepareFichier (le fichier du bloc « message ra
     expect(j.telecharges).toEqual([]);
   });
 
+  it('🔴 deux adresses externes qui ne diffèrent qu’après le « ? » sont deux fichiers ; notre médiathèque, elle, se reconnaît à son code', async () => {
+    const { p, j } = preparer();
+    expect(await p.prepareFichier('t1', 'https://exemple.fr/visuel.png?v=1')).toMatchObject({ mediaId: 'MID-1' });
+    expect(await p.prepareFichier('t1', 'https://exemple.fr/visuel.png?v=2')).toMatchObject({ mediaId: 'MID-2' });
+    expect(await p.prepareFichier('t1', 'https://exemple.fr/visuel.png?v=1')).toMatchObject({ mediaId: 'MID-1' });
+    expect(j.gardes).toHaveLength(2);
+    const { p: q, j: k } = preparer({ lireFichier: fiche('application/pdf', 'devis.pdf') });
+    await q.prepareFichier('t1', `https://api.messagingme.app/m/${CODE}.pdf?a=1`);
+    await q.prepareFichier('t1', `https://api.messagingme.app/m/${CODE}.pdf?a=2`);
+    expect(k.televerses).toHaveLength(1);
+  });
+
   it('🔴 une vidéo externe passe aussi la lecture de son encodage : un HEVC n’est pas téléversé (n° 2)', async () => {
     const u32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };
     const boite = (t: string, ...c: Buffer[]) => { const x = Buffer.concat(c); return Buffer.concat([u32(8 + x.length), Buffer.from(t, 'ascii'), x]); };

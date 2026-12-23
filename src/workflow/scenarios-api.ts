@@ -2,6 +2,8 @@ import type { CodeApi } from '../api/erreurs';
 import { STATUT_PAR_CODE } from '../api/erreurs';
 import { EN_VALIDATION_CHEZ_META, modeleLuDe, verdictModele } from '../api/modele-envoi';
 import { parseParamHints } from '../crm/template';
+import { champDEntete, enteteParDestinataire } from '../documents/entete';
+import { genreParAdresse } from '../medias/fichier';
 import type { IndiceDuTemplate } from '../crm/template-hints.pg';
 import type { TemplateSummary } from '../meta/templates';
 import type { Fonction } from '../offres/offres';
@@ -80,8 +82,8 @@ export interface DepsScenariosApi {
   groupes(tenantId: string): Promise<ReadonlyArray<{ id: string; nom: string }>>;
   /** Les Sheets choisies dans l'espace (Tools > Intégrations > Google Sheets), où une Action peut écrire, et leur nom. */
   sheetsGoogle(tenantId: string): Promise<ReadonlyArray<{ spreadsheetId: string; nom: string }>>;
-  /** La raison d'un refus du fichier, ou `null` : `verifierFichierDuBloc`, le chemin de l'envoi. */
-  verifierFichier(tenantId: string, url: string): Promise<string | null>;
+  /** Le type du fichier, ou la raison de son refus : `lireFichierDuBloc`, le chemin de l'envoi. */
+  verifierFichier(tenantId: string, url: string): Promise<{ type: 'image' | 'video' | 'document' } | { refus: string }>;
   /**
    * Les places de téléchargement de la copie (`placesDeTelechargement`, les mêmes que la création d'un modèle) : chaque
    * fichier peut peser 16 Mo en mémoire. Absentes : aucune limite (tests).
@@ -168,6 +170,18 @@ async function horsOffre(deps: DepsScenariosApi, tenantId: string, fonction: Fon
 }
 
 /**
+ * Pourquoi un template n'envoie pas le PDF choisi dans son bloc, ou `null` : l'ordre de l'envoi (`visuelsPourEnvoi`,
+ * `src/workflow/envois-bloc.ts`), où le document propre à chaque contact passe devant, et où un autre en-tête l'ignore.
+ */
+function refusDuDocument(enTete: string | null, indices: readonly IndiceDuTemplate[]): string | null {
+  if (enTete !== 'DOCUMENT') return 'son en-tête n’est pas un document (create_template en fait un avec un en-tête document)';
+  if (!enteteParDestinataire(indices)) return null;
+  const champ = champDEntete(indices);
+  return champ !== null ? `il envoie déjà à chaque contact le document de sa fiche (champ « ${champ} »)`
+    : 'il attend le document de chaque destinataire, donné à l’envoi : un scénario n’en a pas à lui donner';
+}
+
+/**
  * Le template tel que la recette le juge : la lecture partagée de `/v1/sends` (`verdictModele`), jamais une règle voisine.
  * 🔴 EN BROUILLON, UN TEMPLATE EN VALIDATION CHEZ META S'ÉCRIT (décision de Julien du 2026-12-08) : sa forme se juge comme
  * s'il était approuvé, et la mise en ligne au oui attend son approbation (`relever`, `src/mise-en-ligne/mise-en-ligne.ts`).
@@ -182,10 +196,12 @@ function templateResolu(t: TemplateSummary | undefined, indices: readonly Indice
   if (t.isCarousel) return { etat: 'non_envoyable', raison: 'c’est un carrousel, que les scénarios de l’API ne savent pas encore relier' };
   const v = verdictModele(modeleLuDe(enValidation ? { ...t, status: 'APPROVED' } : t), t.language);
   if (v.statut === 'approuve') {
-    const lus = indices
-      .filter((i) => i.name === t.name && i.language === t.language)
-      .flatMap((i) => parseParamHints([{ position: i.position, source: i.source }]) ?? []);
-    return { etat: 'approuve', boutons: (t.buttons ?? []).map((b) => ({ ...b })), variables: v.variables, indices: lus };
+    const siens = indices.filter((i) => i.name === t.name && i.language === t.language);
+    const lus = siens.flatMap((i) => parseParamHints([{ position: i.position, source: i.source }]) ?? []);
+    return {
+      etat: 'approuve', boutons: (t.buttons ?? []).map((b) => ({ ...b })), variables: v.variables, indices: lus,
+      refusDocument: refusDuDocument(t.headerFormat, siens),
+    };
   }
   if (v.statut === 'non_envoyable') return { etat: 'non_envoyable', raison: v.raison };
   if (v.statut === 'categorie_non_admise') return { etat: 'non_envoyable', raison: `sa catégorie (${v.categorie}) ne part pas d’un scénario` };
@@ -282,6 +298,10 @@ async function preparer(
   // Les fichiers en dernier : un téléchargement par adresse, seulement pour une recette qui tient debout.
   const debut = maintenant();
   for (const url of noms.fichiers) {
+    if (noms.documents.includes(url) && genreParAdresse(url) !== 'document') {
+      // L'envoi juge le format attendu sur l'adresse : sans `.pdf`, il lirait une image, et le PDF ne partirait jamais.
+      return echec('file_refused', `le fichier ${url} est refusé : l’en-tête d’un template attend un PDF, dont l’adresse finit par .pdf (la médiathèque en donne une)`, { url });
+    }
     if (maintenant() - debut > DELAI_FICHIERS_MS) {
       return echec('file_refused', `la vérification des fichiers est trop longue : le fichier ${url} n’a pas été lu. Donnez des adresses qui répondent vite`, { url });
     }
@@ -289,13 +309,16 @@ async function preparer(
     if (rendre === null) {
       return echec('file_refused', 'toutes les places de téléchargement sont prises : réessayez dans un instant', { url });
     }
-    let raison: string | null;
+    let lu: Awaited<ReturnType<DepsScenariosApi['verifierFichier']>>;
     try {
-      raison = await deps.verifierFichier(tenantId, url);
+      lu = await deps.verifierFichier(tenantId, url);
     } finally {
       rendre();
     }
-    if (raison !== null) return echec('file_refused', `le fichier ${url} est refusé : ${raison}`, { url });
+    if ('refus' in lu) return echec('file_refused', `le fichier ${url} est refusé : ${lu.refus}`, { url });
+    if (lu.type !== 'document' && noms.documents.includes(url)) {
+      return echec('file_refused', `le fichier ${url} est refusé : l’en-tête d’un template attend un PDF`, { url });
+    }
   }
   const graphe = parseGraph(mintNodeCodes(compile.valeur, await deps.tenantCode(tenantId)));
   if (graphe === null) return echec('invalid_body', 'le scénario compilé est invalide');

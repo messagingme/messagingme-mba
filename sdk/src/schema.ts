@@ -4406,6 +4406,11 @@ export interface operations {
                                     attribut: "name" | "phone";
                                 };
                             };
+                            /** @description Only for a template with a DOCUMENT header: the PDF every contact receives, in place of the sample file of the template. Absent: that sample file is sent. */
+                            document?: {
+                                /** @description A public https address ending in .pdf, read once now to check it (16 MB at most, 5 MB for an image, no redirect), then kept up to 7 days once sent: to change the file, give it a new address, and never a signed link that expires. A PDF of the media library keeps its name on the phone, any other arrives as document.pdf. */
+                                url: string;
+                            };
                         };
                         /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
                         boutons?: {
@@ -4436,7 +4441,7 @@ export interface operations {
                             /** @description 4096 characters; 1024 with a file, quick replies or a link button. */
                             texte: string;
                             fichier?: {
-                                /** @description A public https address, read at each send: JPEG, PNG or GIF image, MP4 video, PDF. */
+                                /** @description A public https address: JPEG, PNG or GIF image, MP4 video, PDF, read once now to check it (16 MB at most, 5 MB for an image, no redirect), then kept up to 7 days once sent: to change the file, give it a new address, and never a signed link that expires. */
                                 url: string;
                             };
                             /** @description ONE link button instead of quick replies (Meta sends one or the other): a message to a contact who has just written, e.g. a booking link, with no template, no Meta review and no consent to attest. The message does not wait: its next step is suite. */
@@ -5120,6 +5125,11 @@ export interface operations {
                                     attribut: "name" | "phone";
                                 };
                             };
+                            /** @description Only for a template with a DOCUMENT header: the PDF every contact receives, in place of the sample file of the template. Absent: that sample file is sent. */
+                            document?: {
+                                /** @description A public https address ending in .pdf, read once now to check it (16 MB at most, 5 MB for an image, no redirect), then kept up to 7 days once sent: to change the file, give it a new address, and never a signed link that expires. A PDF of the media library keeps its name on the phone, any other arrives as document.pdf. */
+                                url: string;
+                            };
                         };
                         /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
                         boutons?: {
@@ -5150,7 +5160,7 @@ export interface operations {
                             /** @description 4096 characters; 1024 with a file, quick replies or a link button. */
                             texte: string;
                             fichier?: {
-                                /** @description A public https address, read at each send: JPEG, PNG or GIF image, MP4 video, PDF. */
+                                /** @description A public https address: JPEG, PNG or GIF image, MP4 video, PDF, read once now to check it (16 MB at most, 5 MB for an image, no redirect), then kept up to 7 days once sent: to change the file, give it a new address, and never a signed link that expires. */
                                 url: string;
                             };
                             /** @description ONE link button instead of quick replies (Meta sends one or the other): a message to a contact who has just written, e.g. a booking link, with no template, no Meta review and no consent to attest. The message does not wait: its next step is suite. */

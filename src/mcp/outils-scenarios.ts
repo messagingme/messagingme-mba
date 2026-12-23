@@ -27,8 +27,8 @@ import { ECRANS, LISTES, lire } from './ecran';
 import {
   ADRESSE_EMAIL_MAX, ATTENTE_MAX_JOURS, BOUTON_FORMULAIRE_MAX, BOUTON_MENU_MAX, CHEMIN_EXTRACTION_MAX, CODE_JS_MAX,
   DESCRIPTION_LIGNE_MAX, DESTINATAIRES_EMAIL_MAX, ECHEANCE_MAX_JOURS, SOURCE_MAINTENANT,
-  ETIQUETTE_MAX, LIGNES_EXTRACTION_MAX, LIGNES_MENU_MAX, LISTE_OPERATION_MAX, LONGUEUR_CHAMP_MAX, LONGUEUR_URL_FICHIER_MAX,
-  MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX, OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE,
+  ETIQUETTE_MAX, GARDE_DU_FICHIER, LIGNES_EXTRACTION_MAX, LIGNES_MENU_MAX, LISTE_OPERATION_MAX, LONGUEUR_CHAMP_MAX,
+  LONGUEUR_URL_FICHIER_MAX, MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX, OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE,
   REMPLIR_AVEC, SECONDES_ATTENTE_MAX, TEXTE_FORMULAIRE_MAX, TEXTE_QUESTION_MAX, TITRE_LIGNE_MAX, UNITES_ATTENTE, UNITES_ECHEANCE,
   VALEUR_CHAMP_RECETTE_MAX,
   AIDE_ANALYSE_CONDITION, CHAMP_DERNIER_MESSAGE, CHAMP_LANGUE, CHAMP_PAYS, CLAUSES_FAMILLE_MAX, DUREE_CONDITION_MAX_JOURS, FAMILLES_CONDITION_MAX,
@@ -129,14 +129,20 @@ function valeurOuRefus<T>(r: ResultatScenario<T>): T {
  * récursion, donc la forme d'une étape est dite ici, et le test `tests/mcp-outils-scenarios.test.ts` exige chaque borne.
  */
 const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
-  + '(1) { "template": { "nom", "langue", "variables"? }, "boutons"?, "autre_reponse"?, "si_echec"?, "si_clic"? }: sends an '
+  + '(1) { "template": { "nom", "langue", "variables"?, "document"? }, "boutons"?, "autre_reponse"?, "si_echec"?, "si_clic"? }: sends an '
   + 'APPROVED template of the '
   + 'workspace (create it first with create_template; get_template_status says when Meta approves it). In a draft '
   + '(brouillon: true), a template still pending at Meta is accepted too, and propose_go_live waits for its approval. '
   + '"variables" maps a '
   + `template position ("1" for {{1}}) to { "champ": a field key (list_fields, ${LONGUEUR_CHAMP_MAX} characters) } or `
   + '{ "texte": fixed text, with no line break, no tab and at most four spaces in a row } or { "attribut": "name" | "phone" }; '
-  + 'absent: the associations set in the console. A carousel template is refused. "boutons": a '
+  + 'absent: the associations set in the console. "document": { "url": a public https address ending in .pdf, '
+  + `${LONGUEUR_URL_FICHIER_MAX} characters }, for a template with a DOCUMENT header only: every contact receives this PDF in place `
+  + `of the sample file the template was created with, with no new review by Meta; ${GARDE_DU_FICHIER} `
+  + '(add_media puts a file in the media library, gives its address, and keeps its name on the phone; any other address arrives '
+  + 'as document.pdf). Absent, the sample file leaves. Refused on a template '
+  + 'whose PDF comes from the contact or from the call (get_template_status, per_recipient_document). '
+  + 'A carousel template is refused. "boutons": a '
   + `list of { "texte", "suite" }, one per QUICK_REPLY button of the template, "texte" being its exact text (${MAX_TEXTE_BOUTON_TEMPLATE} `
   + `characters, ${MAX_BOUTONS_TEMPLATE} buttons at most); EVERY quick reply needs one, if need be { "humain": {} }. A template without `
   + 'any button ends the scenario. "autre_reponse": the step when the contact writes instead of tapping (a template whose '
@@ -150,7 +156,7 @@ const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
   + '(2) { "message": { "texte", "fichier"?, "lien"? }, "reponses"?, "autre_reponse"?, "suite"? }: a free message within the '
   + `24-hour window. "texte": ${TEXTE_MAX_SIMPLE} characters, ${TEXTE_MAX_AVEC_FICHIER_OU_BOUTON} with a file, quick replies or a link button. "fichier": `
   + `{ "url": a public https address (${LONGUEUR_URL_FICHIER_MAX} characters) of a JPEG, PNG or GIF image, an MP4 video or a PDF }, `
-  + `read at each send and checked once now. "reponses": up to ${MAX_REPONSES_RAPIDES} quick replies { "texte", "suite" }, `
+  + `${GARDE_DU_FICHIER}. "reponses": up to ${MAX_REPONSES_RAPIDES} quick replies { "texte", "suite" }, `
   + `${MAX_TEXTE_REPONSE_RAPIDE} characters each, distinct, in the order the contact sees them; with them, "autre_reponse" is `
   + 'the step when the contact writes. Without quick replies the message does not wait: "suite" is the next step. '
   + `"lien": { "texte": the button label (${LIEN_TEXTE_MAX} characters), "url": the http or https address it opens, written in `

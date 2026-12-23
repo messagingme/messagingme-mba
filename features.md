@@ -1735,8 +1735,9 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   WooCommerce. Le bloc affiche alors « PDF choisi dans le bloc », et changer de
   template retire le choix. Un PDF choisi qui ne peut pas être préparé fait refuser l'envoi, dit dans le Journal des
   erreurs : jamais le PDF du template à sa place. Un template qui envoie le PDF de la fiche de chaque contact, ou
-  marqué « un document par destinataire », le dit à cet endroit, et le bloc n'y change rien. Claude lit ce choix
-  (`get_scenario`) sans pouvoir le poser : un scénario qui en porte un se modifie dans la console.
+  marqué « un document par destinataire », le dit à cet endroit, et le bloc n'y change rien. Claude, l'assistant de la
+  console et l'API choisissent ce PDF aussi (2026-12-24, `document` d'une étape template) : le fichier est lu et vérifié
+  à l'écriture, et refusé avec sa raison si ce n'est pas un PDF ou si le template ne l'enverrait pas.
 
 ## Automation (menu « Scénario » > Automation > Autres)
 

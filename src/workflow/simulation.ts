@@ -38,7 +38,7 @@ export type ReponseSimulee =
 
 /** Un effet que le parcours produirait. Ce qui sort de l'espace (e-mail, appel API) et un agent IA sont nommés, jamais joués. */
 export type EffetSimule =
-  | { envoi: 'template'; nom: string; langue: string; boutons: string[] }
+  | { envoi: 'template'; nom: string; langue: string; boutons: string[]; document?: string }
   | { envoi: 'message'; texte: string; reponses: string[]; fichier?: string; lien?: { texte: string; url: string } }
   | { envoi: 'question'; texte: string; lignes: string[] }
   | { envoi: 'formulaire'; nom: string }
@@ -170,7 +170,12 @@ function libelleDe(a: WorkflowAction): string {
  */
 function effetDe(a: WorkflowAction, bloc?: WorkflowNode): EffetSimule {
   switch (a.kind) {
-    case 'sendTemplate': return { envoi: 'template', nom: a.templateName, langue: a.language, boutons: a.buttons.map((b) => b.text) };
+    case 'sendTemplate':
+      return {
+        envoi: 'template', nom: a.templateName, langue: a.language, boutons: a.buttons.map((b) => b.text),
+        // Le PDF choisi dans le bloc, à la place du fichier du template.
+        ...(a.documentUrl !== undefined ? { document: a.documentUrl } : {}),
+      };
     case 'sendQuickMessage':
       return {
         envoi: 'message', texte: a.body, reponses: reponsesRapides(a.buttons.map((b) => b.text)).map((c) => c.texte),

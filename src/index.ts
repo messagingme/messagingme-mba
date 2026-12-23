@@ -128,7 +128,7 @@ import { MesureHttpEspaces } from './ops/http-espaces';
 import { viderEspacesVersLaBase } from './ops/http-espaces.pg';
 import { PgWorkflowReportStore } from './workflow/reports.pg';
 import type { DepsScenariosApi } from './workflow/scenarios-api';
-import { verifierFichierDuBloc } from './meta/template-media';
+import { lireFichierDuBloc } from './meta/template-media';
 import { lienDe, lienTraceAvecJeton } from './links/rewrite';
 import { fabriquerJeton } from './links/jeton-contact';
 import { newTrackingCode } from './ids/code';
@@ -1873,7 +1873,7 @@ async function main(): Promise<void> {
   /**
    * Les scénarios écrits par l'API et le MCP (spec 2026-11-02-scenarios-api) : un seul service, `src/workflow/scenarios-api.ts`.
    * Les templates sont la MÊME liste que le catalogue (une minute de cache) ; le fichier d'un message se vérifie par le
-   * chemin de l'envoi (`verifierFichierDuBloc`, médiathèque de l'espace puis téléchargement gardé).
+   * chemin de l'envoi (`lireFichierDuBloc`, médiathèque de l'espace puis téléchargement gardé).
    */
   const depsScenariosApi: DepsScenariosApi = {
     scenarios: workflowStore,
@@ -1895,7 +1895,7 @@ async function main(): Promise<void> {
     groupes: (tenant) => inboxStore.groupesPourAffectation(tenant),
     // Les Sheets choisies dans l'espace (intégration Google Sheets) : la MÊME lecture que la carte ; une flèche, la méthode lit `this`.
     sheetsGoogle: (tenant) => googleConnexions.sheets(tenant),
-    verifierFichier: (tenant, url) => verifierFichierDuBloc(
+    verifierFichier: (tenant, url) => lireFichierDuBloc(
       { lireFichier: (t, code) => rcsMediaStore.lireDeLEspace(t, code), telecharger: telechargerEnteteProduction }, tenant, url),
     places: placesDeTelechargement,
     tenantCode: (tenant) => resolveTenantCode(pool, tenant),

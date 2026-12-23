@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { empreinteRecette, lireRecette, referencesDe, PROFONDEUR_MAX_RECETTE, type Etape } from '../src/workflow/recette';
+import { PLAFONDS_ENTETE } from '../src/api/entete-par-url';
+import { MEDIA_CACHE_JOURS } from '../src/meta/template-media';
+import { empreinteRecette, GARDE_DU_FICHIER, lireRecette, referencesDe, PROFONDEUR_MAX_RECETTE, type Etape } from '../src/workflow/recette';
 
 const humain: Etape = { humain: {} };
 const AGENT = '7f6b1c2e-1d2a-4b3c-8d4e-5f6a7b8c9d0e';
@@ -116,6 +118,16 @@ describe('lireRecette', () => {
     let dix: Etape = humain;
     for (let i = 0; i < 10; i++) dix = msg(i, dix);
     expect(lireRecette({ nom: 'x', entree: dix }).ok).toBe(true);
+    // Le PDF d'un template compte aussi ; la même adresse à deux endroits ne compte qu'une fois.
+    const devant = (url: string): Etape => ({ template: { nom: 'a', langue: 'fr', document: { url } }, boutons: [{ texte: 'Oui', suite: dix }] });
+    expect(refusDe({ nom: 'x', entree: devant('https://exemple.fr/onzieme.pdf') })).toMatchObject({ code: 'invalid_body', chemin: 'entree' });
+    expect(lireRecette({ nom: 'x', entree: devant('https://exemple.fr/3.pdf') }).ok).toBe(true);
+  });
+
+  it('ce qui est dit de la garde d’un fichier suit les bornes appliquées', () => {
+    expect(GARDE_DU_FICHIER).toContain(`${MEDIA_CACHE_JOURS} days`);
+    expect(GARDE_DU_FICHIER).toContain(`${PLAFONDS_ENTETE.DOCUMENT / 1024 / 1024} MB at most, ${PLAFONDS_ENTETE.IMAGE / 1024 / 1024} MB for an image`);
+    expect(PLAFONDS_ENTETE.VIDEO).toBe(PLAFONDS_ENTETE.DOCUMENT);
   });
 
   it('ne lève jamais, même sur un corps qui n’est pas un objet', () => {
@@ -132,6 +144,8 @@ describe('referencesDe', () => {
       agents: [AGENT],
       champs: ['prenom'],
       fichiers: ['https://exemple.fr/brochure.pdf'],
+      // Le PDF de l'en-tête d'un template : aucun ici.
+      documents: [],
       // Les formulaires WhatsApp qu'un bloc Formulaire envoie (7g-7) : aucun ici.
       formulaires: [],
       // Les boîtes, les modèles d'e-mail et les appels des blocs de la 7g-8 : aucun ici.

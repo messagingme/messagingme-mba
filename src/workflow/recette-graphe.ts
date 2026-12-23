@@ -13,7 +13,7 @@ import {
   type EtapeMessage, type EtapeQuestion, type EtapeRcs, type EtapeTemplate, type LigneMenu, type Lu, type Operation, type RefusRecette,
   lireContenuRcs,
   type SourceRecette, type UniteAttente, ATTENTE_MAX_JOURS, CHAMPS_SANS_ADRESSE, empreinteRecette, lireRecette, OPERATIONS_MAX,
-  SOURCE_MAINTENANT, VALEUR_CHAMP_RECETTE_MAX, LIEN_RECETTE,
+  SOURCE_MAINTENANT, VALEUR_CHAMP_RECETTE_MAX, FICHIER_RECETTE, LIEN_RECETTE,
   type ClauseCondition, type EtapeAgent, type EtapeCondition, type FamilleCondition, ATTRIBUTS_CONDITION, CHAMP_DERNIER_MESSAGE,
   CHAMP_LANGUE, CHAMP_PAYS, CLAUSES_FAMILLE_MAX, OPERATEURS_DATE, OPERATEURS_JSON, OPERATEURS_NOMBRE, OPERATEURS_OUI_NON,
   OPERATEURS_TEXTE, SORTIES_RESERVEES_AGENT,
@@ -63,7 +63,12 @@ import { lignesDuBloc } from '../../web/lib/partage/extraire-json';
  */
 
 export type TemplateResolu =
-  | { etat: 'approuve'; boutons: ReadonlyArray<{ type: string; text: string } & Record<string, unknown>>; variables: number; indices: ReadonlyArray<{ position: number; source: ParamSource }> }
+  | {
+    etat: 'approuve'; boutons: ReadonlyArray<{ type: string; text: string } & Record<string, unknown>>; variables: number;
+    indices: ReadonlyArray<{ position: number; source: ParamSource }>;
+    /** Pourquoi ce template n'envoie pas un PDF choisi dans le bloc (`document`), ou `null` s'il l'envoie. */
+    refusDocument: string | null;
+  }
   | { etat: 'absent' }
   | { etat: 'non_approuve'; statut: string }
   | { etat: 'non_envoyable'; raison: string };
@@ -635,6 +640,9 @@ function compilerTemplate(e: EtapeTemplate, chemin: string, cheminArbre: Chemin,
     return refus(`${chemin}.template.variables`, `la variable {{${manquante}}} n’a pas de source : donnez-la dans « variables »`, 'invalid_body');
   }
 
+  // Un PDF que l'envoi ignorerait ou refuserait (`visuelsPourEnvoi`) se refuse à l'écriture : le contact recevrait autre chose.
+  if (e.template.document && t.refusDocument !== null) return refus(`${chemin}.template.document`, `le template « ${nom} » n’envoie pas ce PDF : ${t.refusDocument}`, 'invalid_body');
+
   const reponses = t.boutons.map((b, index) => ({ texte: b.text.trim(), index, rapide: b.type === 'QUICK_REPLY' })).filter((b) => b.rapide);
   // Les boutons LIEN, à leur rang parmi TOUS les boutons (celui de Meta, donc celui de `tracked_links` et de la poignée
   // `clic:btn:<rang>`, `sortiesDeClicLien` de la console).
@@ -667,6 +675,7 @@ function compilerTemplate(e: EtapeTemplate, chemin: string, cheminArbre: Chemin,
 
   const id = poser(chantier, cheminArbre, 'template', profondeur, {
     templateName: nom, language: langue, templateButtons: t.boutons.map((b) => ({ ...b })), variables: sources,
+    ...(e.template.document ? { documentUrl: e.template.document.url } : {}),
   }, JSON.stringify([nom, langue, t.boutons.map((b) => [b.type, b.text])]));
   const indexDe = (texte: string): number => reponses.find((r) => r.texte === texte)!.index;
   const b = compilerBranches(id, branches, indexDe, 'boutons', chemin, cheminArbre, profondeur, refs, chantier);
@@ -1134,10 +1143,14 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
       // Un délai « pas de réponse » ne se règle que dans la console (menu « Scénario », lot 2, décision 26) : la recette
       // ne sait pas le dire, et la recompiler l'effacerait en silence.
       if (delaiSansReponseMs(n) > 0) return indescriptible('un template qui attend une réponse avec un délai');
-      // Le PDF d'en-tête choisi dans le bloc, de même : la recette ne sait pas le dire, la recompiler l'effacerait et le
-      // fichier d'exemple du template repartirait à sa place.
-      if (typeof n.data.documentUrl === 'string' && n.data.documentUrl.trim() !== '') return indescriptible('un template dont le PDF d’en-tête est choisi dans le bloc');
       const etape: EtapeTemplate = { template: { nom, langue: String(n.data.language ?? 'fr') } };
+      const pdf = typeof n.data.documentUrl === 'string' ? n.data.documentUrl.trim() : '';
+      if (pdf !== '') {
+        // Une adresse que la recette refuserait ne se décrit pas : l'écrire l'effacerait, et le fichier d'exemple partirait.
+        const document = FICHIER_RECETTE.safeParse({ url: pdf });
+        if (!document.success) return indescriptible('un template dont le PDF d’en-tête n’a pas une adresse https');
+        etape.template.document = document.data;
+      }
       if (variables.length > 0) {
         const parPosition: Record<string, SourceRecette> = {};
         for (const v of variables) {

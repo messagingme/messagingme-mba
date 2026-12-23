@@ -122,7 +122,7 @@ export function depsScenarios(over: Partial<DepsScenariosApi> = {}) {
     membres,
     groupes,
     sheetsGoogle,
-    verifierFichier: async () => null,
+    verifierFichier: async () => ({ type: 'document' as const }),
     tenantCode: async () => 't1',
     journal,
     ...over,

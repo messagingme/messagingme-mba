@@ -151,16 +151,6 @@ export async function lireFichierDuBloc(
   }
 }
 
-/** La vérification d'un scénario écrit par l'API : la raison du refus, ou `null` si l'envoi pourra lire ce fichier. */
-export async function verifierFichierDuBloc(
-  deps: Pick<TemplateMediaDeps, 'lireFichier' | 'telecharger'>,
-  tenantId: string,
-  url: string,
-): Promise<string | null> {
-  const r = await lireFichierDuBloc(deps, tenantId, url);
-  return 'refus' in r ? r.refus : null;
-}
-
 export class TemplateMediaPreparer {
   /**
    * Cache par chemin d'image (l'URL porte une signature qui change à chaque lecture du template) : sans lui, une
@@ -300,7 +290,9 @@ export class TemplateMediaPreparer {
       console.error('fichier du bloc : aucun numéro d’envoi pour le tenant, fichier non préparé');
       return null;
     }
-    const adresse = url.split('?')[0]!;
+    // Le chemin seul pour notre médiathèque, dont le code dit tout ; l'URL ENTIÈRE ailleurs : `tarifs.pdf?v=2` n'est pas
+    // `tarifs.pdf?v=1`, et la même clé enverrait l'ancien fichier pendant sept jours.
+    const adresse = codeDeMediatheque(url) ? url.split('?')[0]! : url;
     const cle = `${tenantId}|${pn}|${adresse}`;
     const hit = this.fichiers.get(cle);
     if (hit && this.now() - hit.at < MEDIA_CACHE_MS) return { mediaId: hit.mediaId, type: hit.type, nom: hit.nom };

@@ -42,7 +42,11 @@ import {
 export type SourceRecette = { champ: string } | { texte: string } | { attribut: 'name' | 'phone' };
 export interface Branche { texte: string; suite: Etape }
 export interface EtapeTemplate {
-  template: { nom: string; langue: string; variables?: Record<string, SourceRecette> };
+  /**
+   * `document` : le PDF envoyé dans l'en-tête Document à la place du fichier déposé à la création du template (« Document
+   * envoyé » du bloc, `documentUrl`), le même pour tous les contacts.
+   */
+  template: { nom: string; langue: string; variables?: Record<string, SourceRecette>; document?: { url: string } };
   boutons?: Branche[];
   autre_reponse?: Etape;
   /** Meta n'a pas pu livrer le template : la sortie « En cas d'échec » (poignée `non_livre`, 2026-11-20). */
@@ -372,10 +376,25 @@ const SOURCE = z.union([
   z.object({ texte: z.string().min(1).max(LONGUEUR_TEXTE_VARIABLE_MAX).regex(VALEUR_ACCEPTEE) }).strict(),
   z.object({ attribut: z.enum(ATTRIBUTS_RECETTE) }).strict(),
 ]);
+/**
+ * Ce que l'envoi fait d'un fichier donné par son adresse, dit au modèle et dans le contrat de l'API : lu à l'écriture sous les
+ * gardes de l'envoi (`PLAFONDS_ENTETE`, aucune redirection), puis gardé chez Meta (`MEDIA_CACHE_JOURS`). Tenu par un test.
+ */
+export const GARDE_DU_FICHIER = 'read once now to check it (16 MB at most, 5 MB for an image, no redirect), then kept up to 7 days once sent: '
+  + 'to change the file, give it a new address, and never a signed link that expires';
+
+/**
+ * Un fichier que WhatsApp envoie, par son adresse https. Exporté pour la relecture d'un bloc de la console
+ * (`recette-graphe.ts`) : ce que la recette refuse ne s'y décrit pas.
+ */
+export const FICHIER_RECETTE = z.object({
+  url: z.string().trim().max(LONGUEUR_URL_FICHIER_MAX).regex(/^https:\/\/[^\s/]+\/?\S*$/),
+}).strict();
 const TEMPLATE = z.object({
   nom: z.string().trim().min(1).max(512).regex(/^[a-z0-9_]+$/),
   langue: z.string().trim().regex(/^[a-z]{2,3}(_[A-Z]{2,3})?$/),
   variables: z.record(z.string().regex(/^[1-9][0-9]{0,2}$/), SOURCE).optional(),
+  document: FICHIER_RECETTE.optional(),
 }).strict();
 /**
  * Le bouton de lien d'un message rapide, aux règles du moteur (`problemeLienBouton`) dites à l'écriture : un libellé, une
@@ -391,9 +410,7 @@ export const LIEN_RECETTE = z.object({
 });
 const MESSAGE = z.object({
   texte: z.string(),
-  fichier: z.object({
-    url: z.string().trim().max(LONGUEUR_URL_FICHIER_MAX).regex(/^https:\/\/[^\s/]+\/?\S*$/),
-  }).strict().optional(),
+  fichier: FICHIER_RECETTE.optional(),
   lien: LIEN_RECETTE.optional(),
 }).strict();
 const AGENT = z.object({ agent_id: z.uuid() }).strict();
@@ -1265,6 +1282,9 @@ const etapeDoc = z.union([
         z.strictObject({ texte: z.string().min(1).max(LONGUEUR_TEXTE_VARIABLE_MAX).describe('No line break, no tab, at most four spaces in a row (Meta refuses them at every send).') }),
         z.strictObject({ attribut: z.enum(ATTRIBUTS_RECETTE) }),
       ])).optional().describe('Position ({{1}} is "1") to source. Absent: the field associations set in the console.'),
+      document: z.strictObject({
+        url: z.string().max(LONGUEUR_URL_FICHIER_MAX).describe(`A public https address ending in .pdf, ${GARDE_DU_FICHIER}. A PDF of the media library keeps its name on the phone, any other arrives as document.pdf.`),
+      }).optional().describe('Only for a template with a DOCUMENT header: the PDF every contact receives, in place of the sample file of the template. Absent: that sample file is sent.'),
     }),
     boutons: z.array(brancheDoc.extend({ texte: z.string().min(1).max(MAX_TEXTE_BOUTON_TEMPLATE) })).max(MAX_BOUTONS_TEMPLATE).optional()
       .describe('One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one.'),
@@ -1277,7 +1297,7 @@ const etapeDoc = z.union([
     message: z.strictObject({
       texte: z.string().min(1).max(TEXTE_MAX_SIMPLE).describe(`${TEXTE_MAX_SIMPLE} characters; ${TEXTE_MAX_AVEC_FICHIER_OU_BOUTON} with a file, quick replies or a link button.`),
       fichier: z.strictObject({
-        url: z.string().max(LONGUEUR_URL_FICHIER_MAX).describe('A public https address, read at each send: JPEG, PNG or GIF image, MP4 video, PDF.'),
+        url: z.string().max(LONGUEUR_URL_FICHIER_MAX).describe(`A public https address: JPEG, PNG or GIF image, MP4 video, PDF, ${GARDE_DU_FICHIER}.`),
       }).optional(),
       lien: z.strictObject({
         texte: z.string().min(1).max(LIEN_TEXTE_MAX).describe('The label of the button.'),
@@ -1474,6 +1494,8 @@ export function sousEtapes(e: Etape): Etape[] {
 /** Ce que la recette nomme et que le serveur doit aller lire avant de la compiler. */
 export function referencesDe(entree: Etape): {
   templates: Array<{ nom: string; langue: string }>; agents: string[]; champs: string[]; fichiers: string[]; formulaires: string[];
+  /** Ceux des `fichiers` qu'un en-tête Document envoie : des PDF, et rien d'autre. */
+  documents: string[];
   /** Les boîtes d'envoi, les modèles d'e-mail et les appels déclarés que nomment les blocs de la 7g-8. */
   boites: string[]; modelesEmail: string[]; appels: string[];
   /** Une Attente datée : elle se juge contre l'heure et le fuseau de l'espace (`compilerAttente`). */
@@ -1489,6 +1511,7 @@ export function referencesDe(entree: Etape): {
   const agents = new Set<string>();
   const champs = new Set<string>();
   const fichiers = new Set<string>();
+  const documents = new Set<string>();
   const formulaires = new Set<string>();
   const boites = new Set<string>();
   const modelesEmail = new Set<string>();
@@ -1502,6 +1525,7 @@ export function referencesDe(entree: Etape): {
     if ('template' in e) {
       templates.set(`${e.template.nom}|${e.template.langue}`, { nom: e.template.nom, langue: e.template.langue });
       for (const s of Object.values(e.template.variables ?? {})) if ('champ' in s) champs.add(s.champ);
+      if (e.template.document) { fichiers.add(e.template.document.url); documents.add(e.template.document.url); }
     } else if ('message' in e) {
       if (e.message.fichier) fichiers.add(e.message.fichier.url);
     } else if ('rcs' in e) {
@@ -1548,7 +1572,7 @@ export function referencesDe(entree: Etape): {
     sousEtapes(e).forEach(visiter);
   };
   visiter(entree);
-  return { templates: [...templates.values()], agents: [...agents], champs: [...champs], fichiers: [...fichiers], formulaires: [...formulaires],
+  return { templates: [...templates.values()], agents: [...agents], champs: [...champs], fichiers: [...fichiers], documents: [...documents], formulaires: [...formulaires],
     boites: [...boites], modelesEmail: [...modelesEmail], appels: [...appels], attenteDatee, membres: [...membres], groupes: [...groupes],
     sheets: [...sheets], rcs,
   };

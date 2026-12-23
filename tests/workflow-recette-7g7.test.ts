@@ -26,15 +26,15 @@ const refs = (): ReferencesResolues => ({
   templates: new Map([
     // Les templates des recettes d'avant : la référence porte un bouton lien sans branche, comme avant la livraison.
     [cleTemplateRecette('relance_devis', 'fr'), {
-      etat: 'approuve' as const,
+      etat: 'approuve' as const, refusDocument: null,
       boutons: [{ type: 'QUICK_REPLY', text: 'Oui' }, { type: 'QUICK_REPLY', text: 'Plus tard' }, { type: 'URL', text: 'Site', url: 'https://exemple.fr' }],
       variables: 1,
       indices: [{ position: 1, source: { type: 'field' as const, key: 'prenom' } }],
     }],
-    [cleTemplateRecette('info', 'fr'), { etat: 'approuve' as const, boutons: [], variables: 0, indices: [] }],
+    [cleTemplateRecette('info', 'fr'), { etat: 'approuve' as const, refusDocument: null, boutons: [], variables: 0, indices: [] }],
     // Une réponse rapide AVANT deux boutons lien (rangs 1 et 2), et un template aux seuls boutons lien.
     [cleTemplateRecette('suivi_commande', 'fr'), {
-      etat: 'approuve' as const, variables: 0, indices: [],
+      etat: 'approuve' as const, refusDocument: null, variables: 0, indices: [],
       boutons: [
         { type: 'QUICK_REPLY', text: 'Merci' },
         { type: 'URL', text: 'Suivre mon colis', url: 'https://api.messagingme.app/r/abc' },
@@ -42,7 +42,7 @@ const refs = (): ReferencesResolues => ({
       ],
     }],
     [cleTemplateRecette('lien_seul', 'fr'), {
-      etat: 'approuve' as const, variables: 0, indices: [], boutons: [{ type: 'URL', text: 'Voir le devis', url: 'https://api.messagingme.app/r/ghi' }],
+      etat: 'approuve' as const, refusDocument: null, variables: 0, indices: [], boutons: [{ type: 'URL', text: 'Voir le devis', url: 'https://api.messagingme.app/r/ghi' }],
     }],
   ]),
   agents: new Map([[AGENT, { actif: true, label: 'Conseiller', sorties: [{ code: 'devis', label: 'Veut un devis' }] }]]),

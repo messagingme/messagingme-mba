@@ -166,15 +166,14 @@ Plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`.
 
 Plan `docs/superpowers/plans/2026-12-21-pdf-du-bloc-template.md`.
 
-- **Claude ne sait pas poser ce PDF** : la recette rend `scenario_not_describable` pour un bloc qui en porte un
-  (`RESTE_A_L_EDITEUR`, `pdf_du_template`). L'apprendre à `create_scenario` et `update_scenario` (un `document` dans
-  l'étape template, vérifié par `lireFichierDuBloc`), puis retirer l'entrée.
 - **La carte du bloc peut affirmer un PDF qui ne part pas** (`WorkflowNode.tsx`, « PDF choisi dans le bloc ») : si le
   template a été relié depuis à un champ de la fiche, ou marqué par l'API, le moteur ignore ou refuse ce PDF. La carte ne
-  lit pas la position 0 des indications ; le panneau, lui, le dit.
+  lit pas la position 0 des indications ; le panneau, lui, le dit. `simulate_scenario` a le même angle mort (il recopie
+  l'adresse du bloc).
+- **Un PDF donné par une adresse externe arrive sous le nom « document.pdf »** (`nomDuDocument`, `lireFichierDuBloc` rend
+  `nom: null`) : le dernier segment de l'adresse conviendrait. Dit à Claude, qui passe par la médiathèque.
 - **Indications illisibles : la section « Document envoyé » disparaît**, même si le bloc porte un PDF, qui ne se voit
   plus ni ne se retire. Une ligne de repli avec « Retirer » fermerait cet angle mort.
-- **La simulation ne dit pas le PDF du bloc** (`src/workflow/simulation.ts`, `envoi: 'template'`).
 - **Campagne à scénario, lecture du template en échec** (`explicitParams`, `info` null) : le bloc part sans en-tête et
   Meta refuse en 132012. Un refus nommé quand le bloc porte un PDF serait plus lisible (défaut d'avant le lot).
 

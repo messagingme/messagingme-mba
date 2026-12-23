@@ -1534,9 +1534,11 @@ la route de la console accepte. Le câblage passe au oui les MÊMES objets que l
   arrière) échoue fermée (`action_inconnue`) : prise pour une publication, elle publierait un brouillon sans contrôle
   (le retour arrière vers une image d'avant ce lot : `DEPLOY.md`).
 
-🔴 **Le fichier d'un message se lit à chaque envoi** et se vérifie une fois à l'écriture par le MÊME chemin que l'envoi
+🔴 **Le fichier d'un message ou de l'en-tête d'un template se vérifie une fois à l'écriture** par le MÊME chemin que l'envoi
 (`lireFichierDuBloc`, `src/meta/template-media.ts` : fiche de la médiathèque de l'espace, sinon téléchargement gardé),
-sans être stocké. **Ce qui utilise un scénario** (`utilisationsDuScenario` : automation, campagne qui peut encore
+sans être stocké chez nous. L'envoi le dépose chez Meta et réutilise ce dépôt `MEDIA_CACHE_JOURS` jours : un fichier remplacé
+à la même adresse part encore dans son ancienne version. La clé est l'adresse ENTIÈRE hors de la médiathèque
+(`?v=1` et `?v=2` sont deux fichiers). **Ce qui utilise un scénario** (`utilisationsDuScenario` : automation, campagne qui peut encore
 partir, publicité, widget, lien de chaîne, répondeur, « Aller à » d'un autre scénario) bloque sa suppression, par
 l'API comme par la console.
 
@@ -5653,9 +5655,11 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   modèle d'abord (`enteteDeLaFiche` : le PDF de la fiche, ou le refus de la marque de l'API), puis le PDF du bloc
   (`enteteDuBloc`, par `prepareFichierDuBloc`, le chemin du fichier d'un message rapide), puis le fichier du modèle. Un
   modèle sans en-tête Document l'ignore. 🔴 Un PDF du bloc non préparé, ou qui n'est pas un PDF, fait refuser le bloc
-  en le nommant, jamais le fichier d'exemple à sa place. La recette ne le dit pas : `decompilerGraphe` rend
-  `scenario_not_describable` (`RESTE_A_L_EDITEUR`, `pdf_du_template`), sans quoi `update_scenario` l'effacerait ; la vue
-  de `get_scenario` le montre (`document`). La suppression d'un fichier de la médiathèque le voit déjà (recherche de son
+  en le nommant, jamais le fichier d'exemple à sa place. La recette le dit (`template.document.url`, 2026-12-24) :
+  à l'écriture, `refusDuDocument` (`scenarios-api.ts`) suit l'ordre de l'envoi et refuse le template qui ignorerait ce
+  PDF (autre en-tête, position 0), et un fichier dont le contenu n'est pas un PDF est refusé (`file_refused`) ; une
+  adresse de la console qui n'est pas en https reste `scenario_not_describable`, sinon `update_scenario`
+  l'effacerait. La simulation rend l'adresse (`document`), la vue de `get_scenario` aussi. La suppression d'un fichier de la médiathèque le voit déjà (recherche de son
   adresse dans tout le graphe), la duplication d'espace le compte dans `imagesSource`. 🔴 Le PREMIER bloc d'une automation
   (HubSpot étape et rendez-vous, Shopify, WooCommerce) ne passe pas par l'exécuteur : `premierBloc` le lit et le cœur public
   l'envoie. Le PDF y voyage par `documentDuBloc` (`PremierBloc`, puis `OptionsEnvoiPublic`), se range dans
