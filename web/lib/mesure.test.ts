@@ -122,25 +122,45 @@ describe('accepterEnEntrant : le clic qui crée l’espace vaut accord', () => {
   it('sans réponse, il accepte les deux usages, et l’accord part avec le compte', async () => {
     const n = navigateur();
     const m = await charger();
-    expect(m.aDejaRefuse()).toBe(false);
     m.accepterEnEntrant();
     expect(m.choixCourant()).toEqual({ mesure: true, pub: true });
     expect(n.garde()).toMatchObject({ mesure: true, pub: true });
     expect(m.accordDuCompte()).toEqual({ accord: true, banniere: true });
   });
 
-  it('🔴 une réponse déjà donnée prime : un refus d’ici, un refus de la vitrine ou un accord partiel ne bougent pas', async () => {
+  it('🔴 le dernier geste compte : la création l’emporte sur un refus d’avant, d’ici ou de la vitrine', async () => {
     for (const o of [
       { garde: { mesure: false, pub: false, le: recent() } },
       { recherche: '?accord=0', precedente: VITRINE },
       { recherche: '?accord=m', precedente: VITRINE },
     ]) {
-      navigateur(o);
+      const n = navigateur(o);
       const m = await charger();
-      expect(m.aDejaRefuse(), JSON.stringify(o)).toBe(true);
-      m.accepterEnEntrant();
       expect(m.accordDuCompte(), JSON.stringify(o)).toBeUndefined();
-      expect(m.choixCourant()?.pub ?? false, JSON.stringify(o)).toBe(false);
+      m.accepterEnEntrant();
+      expect(m.accordDuCompte(), JSON.stringify(o)).toEqual({ accord: true, banniere: true });
+      expect(n.garde(), JSON.stringify(o)).toMatchObject({ mesure: true, pub: true });
+    }
+  });
+
+  it('🔴 un retrait fait après la création reste respecté', async () => {
+    navigateur({ recherche: '?accord=0', precedente: VITRINE });
+    const m = await charger();
+    m.accepterEnEntrant();
+    m.ecrireChoix({ mesure: false, pub: false });
+    expect(m.choixCourant()).toEqual({ mesure: false, pub: false });
+    expect(m.accordDuCompte()).toBeUndefined();
+  });
+});
+
+describe('accordSiEspaceNeuf : Google, qui crée un espace ou rouvre le sien', () => {
+  it('🔴 l’accord part avec le jeton, et rien ne s’écrit : un client qui revient garde sa réponse, refus compris', async () => {
+    for (const garde of [undefined, { mesure: false, pub: false, le: recent() }]) {
+      const n = navigateur(garde ? { garde } : {});
+      const m = await charger();
+      expect(m.accordSiEspaceNeuf()).toEqual({ accord: true, banniere: true });
+      expect(m.choixCourant()).toEqual(garde ? { mesure: false, pub: false } : null);
+      expect(n.garde()).toEqual(garde ?? null);
     }
   });
 });

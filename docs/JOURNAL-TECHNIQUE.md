@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : créer son espace vaut accord par toutes les portes, même après un refus sur la vitrine
+
+Relevé par la session de la mesure des inscriptions, en relisant le lot du même jour : `/auth/google` crée un espace pour une
+adresse inconnue quelle que soit la page, et `/login` n'avait ni la ligne ni l'accord. Un espace né par là ne comptait ni chez
+Meta ni dans Google Analytics.
+
+- **La ligne s'y adresse à qui n'a pas encore d'espace**, sous le bouton Google seulement : `/login` sert surtout à rentrer chez soi.
+- **Un client qui revient n'est pas touché** : l'accord part avec le jeton, le serveur ne le retient que pour une identité qui
+  naît, et le navigateur ne le garde qu'au retour, si l'espace vient de naître. Même règle désormais pour Google de `/signup` et
+  de `/autoriser`, qui acceptaient au clic, client de retour compris.
+- **Le dernier geste compte.** Le lot du matin respectait un refus fait sur la vitrine ; Julien : « ils peuvent refuser les cookies
+  du site mais accepter les conditions en créant un espace ». La ligne sous le bouton est donc toujours entière, et la création
+  l'emporte. Un retrait fait ensuite tient. Assumé : la vitrine garde son ancien refus et le renvoie à chaque visite, ce qui
+  éteint la mesure dans ce navigateur sans toucher à l'accord du compte.
+
 ## 2026-12-23 : l'aide WhatsApp à la connexion, écrite partout avant d'être ouverte
 
 L'essai réel fini, Julien demande de l'ouvrir. Ses textes partent d'abord : une fonction que les clients voient sans que l'aide, le

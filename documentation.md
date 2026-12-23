@@ -5794,8 +5794,12 @@ de la vitrine à son premier numéro : `/login`, `/signup`, `/signup/confirm`, `
 - **La console ne pose aucune question** : ni barre de cookies, ni case de partage avec Meta. Le clic qui crée l'espace vaut accord
   aux deux usages (`accepterEnEntrant`, `lib/mesure.ts` : « Créer mon espace » de `/signup` et de `/signup/confirm`, Google de
   `/signup` et de `/autoriser` sans espace ouvert). 🔴 Un bouton qui l'appelle porte TOUJOURS la ligne qui le dit
-  (`web/components/MentionConditions.tsx`) : `/login`, où Google peut aussi créer un compte, n'a pas la ligne, donc n'accorde rien.
-  🔴 Une réponse déjà donnée prime : après un refus sur la vitrine, la ligne ne parle que des conditions et le clic n'accorde rien.
+  (`web/components/MentionConditions.tsx`). Sur `/login`, Google crée aussi un espace à une adresse inconnue, mais on y vient
+  surtout pour rentrer chez soi : l'accord part avec le jeton (`accordSiEspaceNeuf`, que le serveur ne retient que pour une
+  identité qui naît), et `accepterEnEntrant` ne s'appelle qu'au retour, si l'espace est neuf. Même règle pour Google de `/signup` et de `/autoriser`.
+  🔴 Le dernier geste compte (décision de Julien) : créer un espace l'emporte sur un refus d'avant, d'ici ou de la vitrine, donc la
+  ligne est toujours entière. Un retrait fait APRÈS (« Gérer les cookies », « Mon compte ») tient. La vitrine garde son ancien refus
+  et le renvoie à chaque visite : il éteint alors la mesure dans ce navigateur, pas l'accord gardé avec le compte.
   Avant le clic, aucun script ne se charge.
 - 🔴 **« Gérer les cookies » retire aussi l'accord du compte** quand une session est ouverte (`ecrirePartageMeta`) : le choix du
   navigateur seul laisserait le serveur envoyer à Meta le premier numéro et le premier paiement. Un échec se dit à l'écran.

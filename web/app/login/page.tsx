@@ -9,7 +9,7 @@ import { avecDemande, demandeDeLAdresse } from '@/lib/oauth';
 import { LogoComplet } from '@/components/Logo';
 import { GoogleButton, RetourGoogle } from '@/components/GoogleButton';
 import { MesureEntree } from '@/components/MesureEntree';
-import { accordDuCompte } from '@/lib/mesure';
+import { MentionConditions } from '@/components/MentionConditions';
 import { LocaleToggle } from '@/components/LocaleToggle';
 import { useT } from '@/lib/i18n';
 import { inputCls } from '@/lib/ui';
@@ -194,7 +194,7 @@ export default function LoginPage() {
 
           {/* Venu d'une application, Google est sur la page d'autorisation : ici il ouvrirait la console et perdrait la
               demande. On y renvoie. */}
-          {demande === null ? <GoogleButton onError={setError} onChoix={setChoix} pub={accordDuCompte} /> : <RetourGoogle demande={demande} />}
+          {demande === null ? <GoogleButton onError={setError} onChoix={setChoix} mention={<MentionConditions espaceNeuf />} /> : <RetourGoogle demande={demande} />}
         </form>
         )}
       </div>

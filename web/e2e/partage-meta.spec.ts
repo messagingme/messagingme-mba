@@ -6,7 +6,7 @@ import { signupAdresseConnue } from './aide/inscription';
  *
  * 🔴 CE QUE CES TESTS TIENNENT : aucun écran de création de compte ne montre de case (retirée le 2026-12-23) ; le clic vaut
  * accord, écrit sous le bouton, et les trois entrées (e-mail, Google, Google du plugin) le portent, dit `banniere`, avec les
- * identifiants de Meta ; après un refus sur la vitrine, aucun corps ne porte `pub` ; « Mon compte » accorde et retire. Ce que le
+ * identifiants de Meta, même après un refus sur la vitrine (le dernier geste compte) ; « Mon compte » accorde et retire. Ce que le
  * serveur en fait (aucun envoi sans accord, pas de rattrapage) est dans `tests/auth-signup-reset.test.ts`,
  * `tests/auth-google.test.ts`, `tests/http-oauth.test.ts` et `tests/pub-conversions-meta.test.ts`.
  */
@@ -60,7 +60,7 @@ async function remplirInscription(page: Page): Promise<void> {
 }
 
 test.describe('L’accord publicitaire à l’inscription', () => {
-  test('🔴 /signup après un refus sur la vitrine : aucune case, et le corps ne porte aucun accord', async ({ page }) => {
+  test('🔴 /signup après un refus sur la vitrine : aucune case, et créer l’espace vaut accord', async ({ page }) => {
     const signup = signupAdresseConnue({ status: 201, body: SESSION });
     const appels = await monter(page, (chemin) => (chemin === '/auth/signup' ? signup() : undefined));
     await page.goto(`/signup?accord=0&fbc=${FBC}&fbp=${FBP}`, VITRINE);
@@ -68,7 +68,7 @@ test.describe('L’accord publicitaire à l’inscription', () => {
     await expect(cases(page)).toHaveCount(0);
     await page.getByRole('button', { name: /Ajouter l’espace|Add the workspace/ }).click();
     await expect.poll(() => appels.filter((a) => a.chemin === '/auth/signup').length).toBe(2);
-    expect(appels.filter((a) => a.chemin === '/auth/signup')[1]?.corps).not.toHaveProperty('pub');
+    expect(appels.filter((a) => a.chemin === '/auth/signup')[1]?.corps?.pub).toEqual({ accord: true, banniere: true, fbc: FBC, fbp: FBP });
   });
 
   test('🔴 /signup : l’accord du clic part avec les identifiants de Meta, à la création seulement', async ({ page }) => {
@@ -84,14 +84,15 @@ test.describe('L’accord publicitaire à l’inscription', () => {
     expect(appels.filter((a) => a.chemin === '/auth/signup')[0]?.corps).toMatchObject({ fbc: FBC, fbp: FBP });
   });
 
-  for (const [cas, adresse, pub] of [
-    ['le clic vaut accord, il part avec l’entrée Google du plugin', '/autoriser?demande=d-e2e', { accord: true, banniere: true }],
-    ['après un refus sur la vitrine, rien', '/autoriser?demande=d-e2e&accord=0', undefined],
+  for (const [cas, adresse, nouveau] of [
+    ['le clic vaut accord, il part avec l’entrée Google du plugin', '/autoriser?demande=d-e2e', true],
+    ['même après un refus sur la vitrine', '/autoriser?demande=d-e2e&accord=0', true],
+    ['un client qui revient n’accorde rien dans son navigateur', '/autoriser?demande=d-e2e', false],
   ] as const) {
     test(`🔴 /autoriser, aucune case : ${cas}`, async ({ page }) => {
       const appels = await monter(page, (chemin) => {
         if (chemin === '/oauth/consentement/demande') return { body: { client: 'Claude Code', marque: 'epingle', domaine: null, hoteDeRetour: 'localhost', droits: ['mcp:read', 'mcp:write'] } };
-        if (chemin === '/oauth/consentement/google') return { body: { choix: 'preuve', nouveau: true, espaces: [{ tenantId: 't1', nom: 'Espace', admin: true }] } };
+        if (chemin === '/oauth/consentement/google') return { body: { choix: 'preuve', nouveau, espaces: [{ tenantId: 't1', nom: 'Espace', admin: true }] } };
         return undefined;
       });
       await page.goto(adresse, VITRINE);
@@ -99,7 +100,11 @@ test.describe('L’accord publicitaire à l’inscription', () => {
       await expect(cases(page)).toHaveCount(0);
       await page.getByTestId('google-simule').click();
       await expect.poll(() => corpsDe(appels, '/oauth/consentement/google')).not.toBeNull();
-      expect(corpsDe(appels, '/oauth/consentement/google')?.pub).toEqual(pub);
+      // Le serveur ne retient `banniere` que pour une identité qui naît ; le navigateur, seulement si l'espace est neuf.
+      expect(corpsDe(appels, '/oauth/consentement/google')?.pub).toEqual({ accord: true, banniere: true });
+      await expect(page.getByTestId('google-simule')).toHaveCount(0);
+      const garde = await page.evaluate(() => JSON.parse(window.localStorage.getItem('mm-consentement') ?? 'null') as { pub?: boolean } | null);
+      expect(garde?.pub ?? null).toBe(nouveau ? true : null);
     });
   }
 });

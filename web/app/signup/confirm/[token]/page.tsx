@@ -33,8 +33,9 @@ export default function ConfirmerInscriptionPage({ params }: { params: Promise<{
   const [workspaceName, setWorkspaceName] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  /** Dans le navigateur qui a demandé le lien, le premier clic a déjà tout accepté ; ailleurs, c'est ce bouton qui le fait. */
-  const dejaRepondu = useChoixMesure() !== null;
+  /** Dans le navigateur qui a demandé le lien, le premier clic a déjà tout accepté ; ailleurs, ou après un refus, c'est ce bouton qui le fait. */
+  const choix = useChoixMesure();
+  const dejaAccepte = choix === undefined || (choix !== null && choix.mesure && choix.pub);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [refus, setRefus] = useState<string | null>(null);
@@ -127,7 +128,7 @@ export default function ConfirmerInscriptionPage({ params }: { params: Promise<{
           <Bouton enCours={loading} type="submit" disabled={loading} className="w-full">
             {loading ? t('Création…', 'Creating…') : t('Créer mon espace', 'Create my workspace')}
           </Bouton>
-          {!dejaRepondu && <MentionConditions />}
+          {!dejaAccepte && <MentionConditions />}
         </form>
       )}
     </CadreSansCompte>

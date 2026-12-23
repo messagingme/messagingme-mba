@@ -1,7 +1,6 @@
 'use client';
 
 import { useT } from '@/lib/i18n';
-import { aDejaRefuse, useChoixMesure } from '@/lib/mesure';
 
 const LIEN = 'underline underline-offset-2 hover:text-ink-900';
 
@@ -22,23 +21,23 @@ export const POLITIQUE_DE_COOKIES: readonly [string, string] = [
 /**
  * TOUT CE QU'ON DEMANDE À QUI CRÉE SON ESPACE, EN UNE LIGNE SOUS LE BOUTON (Julien, 2026-12-23) : le clic vaut accord, cookies de
  * Google et Meta compris (`accepterEnEntrant`, `lib/mesure.ts`). Ni case, ni barre : elles se répétaient sur trois écrans.
- * 🔴 Un bouton qui appelle `accepterEnEntrant` porte TOUJOURS cette ligne : elle est la seule à dire ce que le clic accepte. À
- * qui a refusé les cookies sur la vitrine, elle ne parle que des conditions, et le clic ne change pas son refus.
+ * 🔴 Un bouton qui appelle `accepterEnEntrant` porte TOUJOURS cette ligne : elle est la seule à dire ce que le clic accepte. Elle
+ * est entière pour tout le monde, d'abord pour qui avait refusé les cookies sur la vitrine : son clic l'emporte sur ce refus.
+ *
+ * `espaceNeuf` (la page de connexion) : on y vient surtout pour entrer chez soi, la ligne ne s'adresse donc qu'à qui n'a pas
+ * encore d'espace.
  */
-export function MentionConditions() {
+export function MentionConditions({ espaceNeuf = false }: { espaceNeuf?: boolean }) {
   const t = useT();
-  // Lu pour suivre un choix fait sur cette page ; le premier rendu, identique au serveur, dit la phrase entière.
-  const sansCookies = useChoixMesure() !== undefined && aDejaRefuse();
   const liens = [
     [CONDITIONS, t('Conditions', 'Terms')],
     [POLITIQUE_DE_CONFIDENTIALITE, t('Confidentialité', 'Privacy')],
-    ...(sansCookies ? [] : [[POLITIQUE_DE_COOKIES, t('Cookies', 'Cookies')] as const]),
+    [POLITIQUE_DE_COOKIES, t('Cookies', 'Cookies')],
   ] as const;
   return (
     <p className="text-center text-xs text-ink-500" data-testid="mention-conditions">
-      {sansCookies
-        ? t('En continuant, vous acceptez nos conditions d’utilisation.', 'By continuing, you agree to our terms of use.')
-        : t('En continuant, vous acceptez nos conditions d’utilisation et les cookies de Google et Meta.', 'By continuing, you agree to our terms of use and to Google and Meta cookies.')}
+      {espaceNeuf && <>{t('Pas encore d’espace ? Ce bouton en crée un.', 'No workspace yet? This button creates one.')}{' '}</>}
+      {t('En continuant, vous acceptez nos conditions d’utilisation et les cookies de Google et Meta.', 'By continuing, you agree to our terms of use and to Google and Meta cookies.')}
       <span className="mt-1 flex justify-center gap-3">
         {liens.map(([adresse, nom]) => (
           <a key={adresse[0]} href={t(...adresse)} target="_blank" rel="noopener noreferrer" className={LIEN}>{nom}</a>

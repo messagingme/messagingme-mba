@@ -4551,6 +4551,9 @@ fait ensuite au passage d'un contact, et si la suppression doit refuser comme po
   rien ne borne l'attente de la réservation dans les chemins qui l'appellent (le même modèle que les e-mails).
 - 🟡 **Ce que la relecture du lot 3 laisse** : la première preuve Google efface un accord donné à l'inscription par e-mail
   sans prévenir la personne (« Mon compte » dit alors « Rien n'est partagé »). Dans le sens prudent (rien ne part).
+- 🟡 **Deux créations d'espace sans accord gardé** (relecture du 2026-12-23, rien ne part à tort) : une personne retirée de son
+  dernier espace qui en recrée un a une identité ancienne, le serveur ne retient donc pas son accord alors que son navigateur
+  l'écrit ; sur `/autoriser` avec un espace ouvert, une AUTRE adresse Google en crée un sans que la ligne s'affiche.
 
 ## 🟡 Les variables du bloc « Envoi template » : ce que la relecture laisse (2026-10-31)
 

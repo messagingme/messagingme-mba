@@ -209,7 +209,7 @@ export default function SignupPage() {
 
         {/* Venu d'une application, Google est sur la page d'autorisation : ici il ouvrirait la console et perdrait la
             demande. On y renvoie, pour une adresse qui est en fait un compte Google. */}
-        {demande === null ? <GoogleButton onError={setError} pro={pro} pub={() => { accepterEnEntrant(); return accordDuCompte(); }} /> : <RetourGoogle demande={demande} />}
+        {demande === null ? <GoogleButton onError={setError} pro={pro} /> : <RetourGoogle demande={demande} />}
         <MentionConditions />
         <p className="text-center text-xs text-ink-500">{t('Déjà un compte ?', 'Already have an account?')} <Link href={connexion} className="font-medium text-brand-600 hover:underline">{t('Se connecter', 'Log in')}</Link></p>
       </form>

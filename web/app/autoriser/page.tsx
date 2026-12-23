@@ -7,7 +7,7 @@ import { LocaleToggle } from '@/components/LocaleToggle';
 import { GoogleButton } from '@/components/GoogleButton';
 import { MentionConditions, POLITIQUE_DE_CONFIDENTIALITE } from '@/components/MentionConditions';
 import { MesureEntree } from '@/components/MesureEntree';
-import { accepterEnEntrant, accordDuCompte, noterEtape } from '@/lib/mesure';
+import { accepterEnEntrant, accordDuCompte, accordSiEspaceNeuf, noterEtape } from '@/lib/mesure';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
@@ -112,10 +112,17 @@ export default function AutoriserPage() {
     if (demande === null) return;
     setErreur(null);
     setEnCours(true);
-    // La ligne qui dit ce que le clic accepte n'est là que sans espace déjà ouvert (`MentionConditions`, plus bas).
-    if (ouverture?.etat === 'prete' && !ouverture.espaceDirect) accepterEnEntrant();
-    continuerAvecGoogle(demande, idToken, accordDuCompte())
-      .then((c) => { if (c.nouveau) noterEtape('inscription', { methode: 'google' }); setChoix(c); })
+    // La ligne qui dit ce que le clic accepte n'est là que sans espace déjà ouvert (`MentionConditions`, plus bas) : sans elle, le
+    // clic n'accorde rien de plus. Et l'accord ne se garde qu'au retour, si l'espace vient de naître (`GoogleButton`).
+    const ditCeQuIlAccepte = ouverture?.etat === 'prete' && !ouverture.espaceDirect;
+    continuerAvecGoogle(demande, idToken, ditCeQuIlAccepte ? accordSiEspaceNeuf() : accordDuCompte())
+      .then((c) => {
+        if (c.nouveau) {
+          if (ditCeQuIlAccepte) accepterEnEntrant();
+          noterEtape('inscription', { methode: 'google' });
+        }
+        setChoix(c);
+      })
       .catch((err: unknown) => {
         if (estDemandeExpiree(err)) setOuverture({ etat: 'expiree' });
         else setErreur(err instanceof Error ? err.message : t('Connexion Google impossible', 'Google sign-in failed'));

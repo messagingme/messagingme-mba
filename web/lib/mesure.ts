@@ -56,7 +56,8 @@ function choixGarde(): ChoixMesure | null {
 /**
  * Le choix fait sur la vitrine, reçu UNE fois. Sans choix ici, un accord se garde ; un refus, non : sans accord, rien ne
  * part, il n'y a rien à retenir. 🔴 Avec un choix ici, il ne peut que le RÉDUIRE : un accord retiré sur la
- * vitrine l'est aussi ici, et un refus fait ici ne se rouvre pas.
+ * vitrine l'est aussi ici, et un refus fait ici ne se rouvre pas. Un refus d'avant la création, que la vitrine garde et renvoie
+ * à chaque visite, éteint donc aussi ce navigateur : assumé, l'accord donné avec le compte tient en base.
  */
 let recu = false;
 function recevoirLeChoixDeLaVitrine(): void {
@@ -81,17 +82,12 @@ export function ecrireChoix(choix: ChoixMesure): void {
 
 /**
  * Le clic qui crée l'espace (« Créer mon espace », ou Google) vaut accord aux deux usages : la ligne sous le bouton le dit
- * (`components/MentionConditions.tsx`, 🔴 toujours à côté d'un bouton qui appelle ceci). Une réponse déjà donnée, ici ou sur la
- * vitrine, prime : un refus reste un refus.
+ * (`components/MentionConditions.tsx`, 🔴 toujours à côté d'un bouton qui appelle ceci). Le dernier geste compte : il l'emporte
+ * sur un refus d'avant, d'ici ou de la vitrine (Julien, 2026-12-23). 🔴 Seulement quand un espace se crée : avec Google, où l'on
+ * peut aussi revenir chez soi, on l'appelle au retour, si l'espace est neuf.
  */
 export function accepterEnEntrant(): void {
-  if (choixCourant() === null && arriveeCourante().accord === null) ecrireChoix({ mesure: true, pub: true });
-}
-
-/** A-t-on déjà refusé l'un des deux usages, ici ou sur la vitrine (dont le refus n'est pas gardé ici) ? Le clic n'y change rien. */
-export function aDejaRefuse(): boolean {
-  const choix = choixCourant() ?? arriveeCourante().accord;
-  return choix !== null && !(choix.mesure && choix.pub);
+  ecrireChoix({ mesure: true, pub: true });
 }
 
 /** Le choix qui vaut ici, `null` sans réponse. */
@@ -119,7 +115,20 @@ function cookie(nom: string): string {
  * que le serveur ne retient que pour un compte qui NAÎT). Les identifiants de Meta viennent de l'arrivée, sinon des cookies posés avec l'accord.
  */
 export function accordDuCompte(): ChampPub | undefined {
-  const champ = champPub(choixCourant()?.pub === true, arriveeCourante().recherche);
+  return champDuCompte(choixCourant()?.pub === true);
+}
+
+/**
+ * Le même champ avec Google, qui crée un espace OU rouvre le sien, sans qu'on sache lequel avant la réponse : la ligne sous le
+ * bouton le dit, et l'accord part « au cas où l'espace naît ». 🔴 Rien ne s'écrit ni ne se charge ici : `accepterEnEntrant` ne
+ * s'appelle qu'au retour, si l'espace est neuf. Un client qui revient n'est pas touché, son refus non plus.
+ */
+export function accordSiEspaceNeuf(): ChampPub | undefined {
+  return champDuCompte(true);
+}
+
+function champDuCompte(accord: boolean): ChampPub | undefined {
+  const champ = champPub(accord, arriveeCourante().recherche);
   if (!champ) return undefined;
   const cookies = champPub(true, `fbc=${encodeURIComponent(cookie('_fbc'))}&fbp=${encodeURIComponent(cookie('_fbp'))}`);
   return { ...cookies, ...champ, banniere: true };

@@ -6,7 +6,7 @@ import { mockAccueil } from './support/accueil';
  *
  * 🔴 CE QUE CES TESTS TIENNENT : la console ne pose AUCUNE question sur les cookies (Julien, 2026-12-23) ; le clic qui crée
  * l'espace vaut accord, et une ligne sous le bouton le dit ; avant ce clic, sans accord de la vitrine, rien ne part chez Google
- * ni chez Meta ; un refus fait sur la vitrine reste un refus ; l'accord se retire au pied de la page ; et le cadre ne reçoit
+ * ni chez Meta ; créer son espace l'emporte sur un refus d'avant ; revenir chez soi n'accorde rien ; l'accord se retire au pied de la page ; et le cadre ne reçoit
  * jamais le secret d'une adresse. Le contenu du cadre : `tests/mesure-entree.test.ts`.
  */
 
@@ -15,7 +15,7 @@ const SESSION = { token: 'jeton-console', email: 'a@b.co', role: 'admin', tenant
 const TIERS = /googletagmanager\.com|google-analytics\.com|connect\.facebook\.net|facebook\.com/;
 
 /** Les tiers simulés, et la liste de ce qui leur est demandé. */
-async function monter(page: Page): Promise<{ tiers: string[]; corps: Array<{ chemin: string; corps: Record<string, unknown> }> }> {
+async function monter(page: Page, espaceNeuf = true): Promise<{ tiers: string[]; corps: Array<{ chemin: string; corps: Record<string, unknown> }> }> {
   const tiers: string[] = [];
   const corps: Array<{ chemin: string; corps: Record<string, unknown> }> = [];
   await page.route(TIERS, (route) => {
@@ -27,7 +27,7 @@ async function monter(page: Page): Promise<{ tiers: string[]; corps: Array<{ che
     const chemin = new URL(req.url()).pathname.replace('/api/backend', '');
     if (req.postData()) corps.push({ chemin, corps: req.postDataJSON() as Record<string, unknown> });
     const reponse = chemin === '/auth/config' ? { googleClientId: 'client-e2e', googleEnabled: true }
-      : chemin === '/auth/google' ? { ...SESSION, user: { email: 'a@b.co', role: 'admin', tenantId: 't1' }, isNew: true } : {};
+      : chemin === '/auth/google' ? { ...SESSION, user: { email: 'a@b.co', role: 'admin', tenantId: 't1' }, isNew: espaceNeuf } : {};
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reponse) });
   });
   await page.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({
@@ -53,6 +53,8 @@ async function ecranVivant(page: Page, chemin: string): Promise<void> {
 const accepterDAvance = (page: Page) => page.addInitScript(() => {
   window.localStorage.setItem('mm-consentement', JSON.stringify({ mesure: true, pub: true, le: new Date().toISOString(), v: 2 }));
 });
+/** Le choix gardé dans ce navigateur, `null` s'il n'y en a pas. */
+const choixGarde = (page: Page) => page.evaluate(() => JSON.parse(window.localStorage.getItem('mm-consentement') ?? 'null') as { mesure: boolean; pub: boolean } | null);
 const cadre = (page: Page) => page.locator('iframe[data-mesure]');
 
 test.describe('La mesure des pages d’entrée', () => {
@@ -104,6 +106,33 @@ test.describe('La mesure des pages d’entrée', () => {
     });
   });
 
+  test('🔴 /login : Google crée aussi un espace, la ligne le dit à qui n’en a pas, et l’accord part et se garde', async ({ page }) => {
+    const { tiers, corps } = await monter(page);
+    await page.goto('/login');
+    await expect(page.getByTestId('mention-conditions')).toContainText('Pas encore d’espace ? Ce bouton en crée un. En continuant, vous acceptez nos conditions d’utilisation et les cookies de Google et Meta.');
+    expect(tiers).toEqual([]);
+    await page.getByTestId('google-simule').click();
+    await expect.poll(() => corps.find((c) => c.chemin === '/auth/google')?.corps.pub).toEqual({ accord: true, banniere: true });
+    await expect.poll(() => choixGarde(page)).toMatchObject({ mesure: true, pub: true });
+  });
+
+  for (const [chemin, refus] of [['/login', false], ['/login', true], ['/signup', true]] as const) {
+    test(`🔴 ${chemin} : un client qui revient par Google n’accorde rien${refus ? ', et son refus tient' : ''}`, async ({ page }) => {
+      const { tiers } = await monter(page, false);
+      await page.goto(chemin);
+      if (refus) {
+        // Posé une seule fois : un script d'arrivée le reposerait à chaque page et cacherait un accord écrit au retour de Google.
+        await page.evaluate(() => window.localStorage.setItem('mm-consentement', JSON.stringify({ mesure: false, pub: false, le: new Date().toISOString(), v: 2 })));
+        await page.reload();
+      }
+      await page.getByTestId('google-simule').click();
+      await expect(page).toHaveURL(/\/accueil/);
+      if (refus) expect(await choixGarde(page)).toMatchObject({ mesure: false, pub: false });
+      else expect(await choixGarde(page)).toBeNull();
+      expect(tiers).toEqual([]);
+    });
+  }
+
   test('🔴 le lien ouvert dans un autre navigateur : la même ligne sous le bouton, et le clic vaut accord ; dans le même, rien de plus', async ({ page }) => {
     const { corps } = await monter(page);
     const remplir = async () => {
@@ -119,16 +148,23 @@ test.describe('La mesure des pages d’entrée', () => {
     await expect(page.getByRole('button', { name: 'Créer mon espace' })).toBeVisible();
     await expect(cadre(page)).toHaveCount(1);
     await expect(page.getByTestId('mention-conditions')).toHaveCount(0);
+    // Un refus gardé dans ce navigateur : le bouton l'emporte, donc la ligne le dit.
+    await page.evaluate(() => window.localStorage.setItem('mm-consentement', JSON.stringify({ mesure: false, pub: false, le: new Date().toISOString(), v: 2 })));
+    await page.reload();
+    await expect(page.getByTestId('mention-conditions')).toContainText('cookies de Google et Meta');
   });
 
-  test('🔴 un refus fait sur la vitrine reste un refus : la ligne ne parle pas de cookies, et le clic n’envoie aucun accord', async ({ page }) => {
+  test('🔴 après un refus sur la vitrine, créer son espace vaut accord : la ligne le dit en entier, et rien ne part avant', async ({ page }) => {
     const { tiers, corps } = await monter(page);
     await page.goto('/signup?accord=0', { referer: VITRINE });
-    await expect(page.getByTestId('mention-conditions')).toContainText('En continuant, vous acceptez nos conditions d’utilisation.');
-    await expect(page.getByTestId('mention-conditions')).not.toContainText(/cookie/i);
-    await page.getByTestId('google-simule').click();
-    await expect.poll(() => corps.find((c) => c.chemin === '/auth/google')?.corps).toEqual({ idToken: 'jeton-google-e2e', langue: 'fr', provenance: 'app.messagingme.fr | /signup' });
+    await expect(page.getByTestId('mention-conditions')).toContainText('En continuant, vous acceptez nos conditions d’utilisation et les cookies de Google et Meta.');
+    await expect(page.getByTestId('google-simule')).toBeVisible();
     expect(tiers).toEqual([]);
+    await page.getByTestId('google-simule').click();
+    await expect.poll(() => corps.find((c) => c.chemin === '/auth/google')?.corps).toEqual({
+      idToken: 'jeton-google-e2e', langue: 'fr', provenance: 'app.messagingme.fr | /signup', pub: { accord: true, banniere: true },
+    });
+    await expect.poll(() => choixGarde(page)).toMatchObject({ mesure: true, pub: true });
   });
 
   test('🔴 l’accord donné sur la vitrine vaut ici : les deux outils se chargent, l’accord part avec le compte, et l’adresse ne le garde pas', async ({ page }) => {
@@ -154,9 +190,9 @@ test.describe('La mesure des pages d’entrée', () => {
     await expect(cadre(page)).toHaveCount(0);
     await expect(page.getByTestId('question-mesure')).toHaveCount(0);
     await page.reload();
-    // Le lien reste : c'est par lui que l'accord se redonne.
+    // Le lien reste : c'est par lui que l'accord se redonne. La ligne aussi, entière : créer son espace le redonnerait.
     await expect(page.getByTestId('gerer-cookies')).toBeVisible();
-    await expect(page.getByTestId('mention-conditions')).not.toContainText(/cookie/i);
+    await expect(page.getByTestId('mention-conditions')).toContainText('cookies de Google et Meta');
     await expect(cadre(page)).toHaveCount(0);
   });
 

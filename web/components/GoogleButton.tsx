@@ -1,14 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getAuthConfig, loginWithGoogle, isLoginChoice, type LoginChoice } from '@/lib/api';
 import { arriveeDUnNouvelEspace, saveSession, pageDArrivee } from '@/lib/session';
 import { avecDemande } from '@/lib/oauth';
 import { useT } from '@/lib/i18n';
-import { noterEtape } from '@/lib/mesure';
-import type { ChampPub } from '@/lib/pub';
+import { accepterEnEntrant, accordSiEspaceNeuf, noterEtape } from '@/lib/mesure';
 
 // GIS (Google Identity Services) : typage minimal du global injecté par le script Google.
 interface GisCredentialResponse {
@@ -65,15 +64,17 @@ function loadGis(): Promise<void> {
  * `pro` (inscription venue du choix du Pro, `?offre=pro`) : un espace que Google vient de créer va souscrire le Pro au
  * lieu du tunnel de la Free (`arriveeDUnNouvelEspace`) ; un compte qui existait déjà arrive comme d'habitude.
  *
- * `pub` (pixel Meta, lot 3) : l'accord publicitaire (`accordDuCompte`), lu AU CLIC, que la page peut y donner (`accepterEnEntrant`) ; `undefined` sans lui. Avec `surJeton`, c'est l'appelant qui le transmet.
+ * L'ACCORD (pixel Meta, lot 3) part avec le jeton (`accordSiEspaceNeuf`) et ne se garde qu'au retour, si l'espace vient de
+ * naître. 🔴 Une page sans `surJeton` porte donc toujours `MentionConditions`, qui le dit : à côté, ou par `mention`, sous le
+ * bouton et seulement s'il s'affiche. Avec `surJeton`, c'est l'appelant qui transmet l'accord.
  */
-export function GoogleButton({ onError, onChoix, surJeton, separateur = true, pro = false, pub }: {
+export function GoogleButton({ onError, onChoix, surJeton, separateur = true, pro = false, mention }: {
   onError?: (msg: string) => void;
   onChoix?: (c: LoginChoice) => void;
   surJeton?: (idToken: string) => void;
   separateur?: boolean;
   pro?: boolean;
-  pub?: () => ChampPub | undefined;
+  mention?: ReactNode;
 }) {
   const router = useRouter();
   const t = useT();
@@ -88,8 +89,6 @@ export function GoogleButton({ onError, onChoix, surJeton, separateur = true, pr
   // Lu par le rappel de Google, installé une fois : la page le pose après son montage, une ref le voit à jour.
   const proRef = useRef(pro);
   proRef.current = pro;
-  const pubRef = useRef(pub);
-  pubRef.current = pub;
   // null = pas encore su ; '' = Google désactivé -> pas de bouton ; sinon le client_id.
   const [clientId, setClientId] = useState<string | null>(null);
 
@@ -127,7 +126,7 @@ export function GoogleButton({ onError, onChoix, surJeton, separateur = true, pr
               surJetonRef.current(idToken);
               return;
             }
-            loginWithGoogle(idToken, pubRef.current?.())
+            loginWithGoogle(idToken, accordSiEspaceNeuf())
               .then((res) => {
                 if (isLoginChoice(res)) {
                   if (onChoixRef.current) onChoixRef.current(res);
@@ -135,7 +134,10 @@ export function GoogleButton({ onError, onChoix, surJeton, separateur = true, pr
                   return;
                 }
                 saveSession({ token: res.token, email: res.user.email, role: res.user.role, tenantId: res.user.tenantId });
-                if (res.isNew) noterEtape('inscription', { methode: 'google' });
+                if (res.isNew) {
+                  accepterEnEntrant();
+                  noterEtape('inscription', { methode: 'google' });
+                }
                 // Nouvel espace -> le tunnel de la Base (lot 19), ou la souscription du Pro s'il l'a choisi, comme le signup
                 // email ; sinon inbox (agent) / accueil (admin).
                 router.replace(res.isNew ? arriveeDUnNouvelEspace(proRef.current) : pageDArrivee(res.user.role));
@@ -163,6 +165,7 @@ export function GoogleButton({ onError, onChoix, surJeton, separateur = true, pr
         </div>
       )}
       <div ref={ref} className="flex justify-center" />
+      {mention}
     </div>
   );
 }

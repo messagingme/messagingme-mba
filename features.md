@@ -465,20 +465,22 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
     (Google Analytics, section suivante) et une pour la publicité, où Meta (Facebook) est nommé. Le choix est retenu six
     mois, et « Gérer les cookies », au pied de chaque page, le rouvre. Sans accord pour la publicité, rien ne part chez
     Meta. Avec, le pixel compte les pages vues, et un clic vers la console lui passe de quoi relier l'inscription à la
-    publicité. Depuis le 2026-12-22, cette réponse vaut aussi pour l'inscription et le compte créé, et la bannière le dit.
+    publicité. Depuis le 2026-12-22, un accord donné là vaut aussi pour l'inscription et le compte créé, et la bannière le dit.
     Allumé depuis le 2026-11-02 (pixel `430064039366684`) ; au téléphone, la bannière passe au-dessus de la bulle WhatsApp, pour que ses boutons restent à portée de doigt.
   - **Sur les pages d'entrée de la console** (2026-12-22, plan `docs/superpowers/plans/2026-12-22-mesure-des-inscriptions.md`) :
     la connexion, l'inscription, la page du lien reçu par e-mail, l'autorisation de Claude, et la page qui relie le numéro
     tant qu'aucun n'est connecté. Aucune question sur les cookies n'y est posée (2026-12-23) : l'accord vient de la
     vitrine, ou du clic qui crée l'espace, et la ligne sous le bouton le dit. Avec lui, le pixel compte ces pages : de quoi
     recibler ceux qui se sont inscrits sans relier de numéro ; « Gérer les cookies », au bas de ces pages, le retire, dans le
-    navigateur et sur le compte. Avant le clic, ou après un refus sur la vitrine, rien ne se charge et rien ne part. Aucun
+    navigateur et sur le compte. Avant le clic, sans accord de la vitrine, rien ne se charge et rien ne part. Aucun
     écran de travail (Inbox, contacts, campagnes…) n'est mesuré.
   - **À la création d'un compte, un seul geste** (2026-12-23) : une adresse e-mail et « Créer mon espace », ou Google. Une
     ligne sous les boutons dit ce que le clic accepte, « nos conditions d'utilisation et les cookies de Google et Meta », et
     renvoie aux trois textes (conditions, confidentialité, cookies). Plus aucune case à cocher : celle du partage avec Meta,
     longue et répétée sur trois écrans, faisait fuir. L'accord part avec le compte qui naît ; se reconnecter ne rouvre pas un
-    partage coupé. Qui a refusé les cookies sur la vitrine voit la ligne sans eux, et rien ne part pour lui.
+    partage coupé. Le dernier geste compte : créer son espace vaut accord même après un refus des cookies sur la vitrine.
+    **Google sur la page de connexion** crée aussi un espace à qui n'en a pas : la même ligne s'y adresse à lui seul (« Pas
+    encore d'espace ? Ce bouton en crée un. »), et un client qui revient chez lui n'accorde rien.
   - **Dans « Mon compte »**, l'interrupteur « Partager avec Meta » accorde comme il retire ; retirer arrête aussitôt ce
     qui attendait d'être envoyé, et le pixel des pages d'entrée dans ce navigateur.
   - **Ce qui part chez Meta**, par notre serveur, une fois chacun : l'inscription, le premier numéro connecté d'un
