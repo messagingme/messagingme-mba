@@ -129,6 +129,17 @@ const NOMS_ACTUELS: Readonly<Record<string, LecteurDeNom>> = {
     const automation = a.automation === 'order_paid' ? 'commande_payee' : a.automation === 'order_completed' ? 'commande_expediee' : null;
     return automation === null ? null : `${LIBELLES_AUTOMATIONS_WOO[automation][0]} (WooCommerce)`;
   },
+  // Lot 11 : la fiche, l'action et l'outil MCP, leur titre ; le serveur, son nom ; un lien de chaîne n'a que sa phrase.
+  update_knowledge: async (d, t, a) => (uuidDe(a.agent_id) === '' ? null
+    : (await d.agentIa.connaissance.connaissance.lister(t, uuidDe(a.agent_id))).find((f) => f.id === uuidDe(a.fiche_id))?.titre),
+  set_agent_action: async (d, t, a) => (uuidDe(a.agent_id) === '' ? null
+    : (await d.agentIa.outils.listToutes(t, uuidDe(a.agent_id))).find((o) => o.id === uuidDe(a.action_id))?.title),
+  update_mcp_tool: async (d, t, a) => (uuidDe(a.server_id) === '' ? null
+    : (await d.serveursMcpApi.mcp.outilsPourEcran(t, uuidDe(a.server_id))).find((o) => o.id === uuidDe(a.tool_id))?.title),
+  import_mcp_tools: async (d, t, a) => (await d.serveursMcpApi.mcp.listerServeurs(t)).find((s) => s.id === uuidDe(a.server_id))?.label,
+  set_channel_link: async (d, t, a) => (await d.chaine.liens.list(t)).find((l) => l.id === uuidDe(a.link_id))?.phrase,
+  update_connector_call: async (d, t, a) => (uuidDe(a.call_id) === '' ? null : (await d.appelsApi.requetes.parId(t, uuidDe(a.call_id)))?.label),
+  update_widget: async (d, t, a) => (await d.widgets.gestion.widgets.lister(t)).find((w) => w.id === uuidDe(a.widget_id))?.nom,
 };
 
 const SCOPES: string[] = ['mcp:read', 'mcp:write'];

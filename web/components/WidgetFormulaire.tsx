@@ -12,6 +12,7 @@ import {
   APPARENCE_STANDARD, COULEUR_PAR_DEFAUT, MAX_LIBELLE_WIDGET, MAX_NOM_WIDGET, MAX_PHRASE_WIDGET, POSITIONS_WIDGET,
   type PositionWidget,
 } from '@/lib/partage/widgets';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
 
 /**
  * Le formulaire d'un widget, à la création comme à la modification, avec l'APERÇU EN DIRECT de la bulle à côté.
@@ -94,7 +95,8 @@ export function WidgetFormulaire({ initial, scenarios, personnalisable, agence =
 }) {
   const t = useT();
   const [b, setB] = useState<Brouillon>(() => brouillonDe(initial, personnalisable));
-  const maj = (p: Partial<Brouillon>): void => setB((courant) => ({ ...courant, ...p }));
+  const [modifie, setModifie] = useState(false);
+  const maj = (p: Partial<Brouillon>): void => { setModifie(true); setB((courant) => ({ ...courant, ...p })); };
 
   const libellesPositions: Record<PositionWidget, string> = {
     bas_droite: t('En bas à droite', 'Bottom right'),
@@ -113,6 +115,7 @@ export function WidgetFormulaire({ initial, scenarios, personnalisable, agence =
       className={`${cardCls} grid gap-6 lg:grid-cols-2`}
       onSubmit={(e) => { e.preventDefault(); if (pret) void onEnregistrer(saisieDe(b)); }}
       data-testid="widget-formulaire"
+      {...(modifie ? { [NON_ENREGISTRE]: 'oui' } : {})}
     >
       <div>
         <h2 className="text-base font-semibold text-ink-900">

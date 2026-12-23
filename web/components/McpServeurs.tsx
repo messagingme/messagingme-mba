@@ -13,6 +13,7 @@ import {
 import { Bouton } from '@/components/Bouton';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { Icone } from '@/components/Icone';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Les serveurs MCP de l'espace, et ce qu'on a importé de chacun.
@@ -229,7 +230,7 @@ export function McpServeurs({ tenantId, isAdmin }: { tenantId: string; isAdmin: 
       ) : (
         <ul className="space-y-3">
           {serveurs.map((s) => (
-            <li key={s.id} className={cardCls} data-testid={`mcp-serveur-${s.id}`}>
+            <li key={s.id} className={cardCls} data-testid={TESTID_CSM.serveurMcp(s.id)}>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className="font-medium text-ink-900">{s.label}</span>
                 <code className="text-xs text-ink-500">{s.baseUrl}</code>
@@ -260,7 +261,7 @@ export function McpServeurs({ tenantId, isAdmin }: { tenantId: string; isAdmin: 
                     onClick={() => void agir(() => connecter(s.id))}>
                     {t('Connecter', 'Connect')}
                   </Bouton>
-                  <button type="button" disabled={busy} data-testid={`mcp-supprimer-${s.id}`}
+                  <button type="button" disabled={busy} data-testid={TESTID_CSM.serveurMcpSupprimer(s.id)}
                     className="rounded-controle border border-ink-300 bg-white px-2 py-0.5 text-xs text-danger transition-colors duration-150 hover:bg-danger-50 disabled:opacity-50"
                     onClick={() => void agir(async () => {
                       await supprimerServeurMcp(tenantId, s.id);
@@ -365,7 +366,7 @@ export function McpServeurs({ tenantId, isAdmin }: { tenantId: string; isAdmin: 
                   {(outils[s.id] ?? []).length === 0
                     ? <li className="text-xs text-ink-500">{t('Aucun outil : cliquez sur « Connecter ».', 'No tool: click “Connect”.')}</li>
                     : (outils[s.id] ?? []).map((o) => (
-                      <li key={o.id}>
+                      <li key={o.id} data-testid={TESTID_CSM.outilMcp(o.id)}>
                         <McpOutilReglage tenantId={tenantId} outil={o} champs={champs.champs}
                           champsContact={champs.champsContact} onChange={() => void chargerOutils(s.id)}
                           selectionne={(selection[s.id] ?? []).includes(o.id)}

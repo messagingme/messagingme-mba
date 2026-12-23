@@ -290,12 +290,12 @@ describe('🔴 appeler un outil sous la politique de la séance (tâche 1.3)', (
 
   it('🔴 dans la console, une écriture qui n’a pas d’écran se fait faire : refusée avec la consigne, jamais exécutée', async () => {
     // `prepare_campaign` l'était jusqu'à la cartographie des campagnes, `set_contact_field` jusqu'au lot 7 de la parité ;
-    // `update_widget` attend le lot de sa famille.
-    expect(ECRITURES_A_CARTOGRAPHIER.has('update_widget')).toBe(true);
+    // `update_widget`, jusqu'au lot 11. La marque « un document par destinataire » n'a pas d'écran qui la montre.
+    expect(ECRITURES_A_CARTOGRAPHIER.has('set_template_per_recipient_document')).toBe(true);
     const m = monter();
-    const qui = await jouer(m, [{ nom: 'appeler_outil', args: { nom: 'update_widget', arguments: {} } }]);
+    const qui = await jouer(m, [{ nom: 'appeler_outil', args: { nom: 'set_template_per_recipient_document', arguments: {} } }]);
     expect((await sorties(m, qui))[0]).toMatchObject({
-      outil: 'update_widget', erreur: true, resultat: expect.stringContaining('La personne le fait elle-même'), emmener: null, montrer: null,
+      outil: 'set_template_per_recipient_document', erreur: true, resultat: expect.stringContaining('La personne le fait elle-même'), emmener: null, montrer: null,
     });
     expect(m.appelsOutils).toEqual([]);
   });

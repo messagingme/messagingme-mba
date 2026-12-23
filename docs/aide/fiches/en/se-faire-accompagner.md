@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: 0aba74
+traduit_de: b73756
 ---
 # Get guided in the console
 
@@ -38,6 +38,10 @@ chosen solution.
   imported fields and the sync, then highlights what it changed. Turning on a message that goes out to your customers
   waits for your consent; for a store, it also counts as your attestation that its customers agreed to receive your
   messages. Connecting or disconnecting a tool remains yours to do; to disconnect, it highlights where to click.
+- The rest of your workspace: an AI agent's actions, limits and knowledge, your connectors and MCP servers, the tests of
+  your outgoing webhooks, the team's groups, your channel and your widgets. Replacing a text, importing an MCP server's
+  tools, turning on a widget or a channel link's button waits for your consent; posting on the channel and unlinking the
+  number wait for your click.
 - Its addresses are clickable: those of the console open the screen next to the panel. A document from your computer (a
   PDF, an image) goes into the media library with the "Add a document to the media library" button, under the
   conversation, and the assistant receives its address.
@@ -54,9 +58,10 @@ automation waits for your click, on the page it opens; a change to an agent alre
 - To publish a scenario, it opens its editor and highlights "Publish", or the go-live page when publishing involves more
   (an e-mail, a call). As soon as you click a button it prepared, it knows and moves on to what follows, without you
   having to prompt it.
-- It removes nothing on its own, empties no value without your consent, connects no account, asks you for no key or password, and writes to no contact without
-  your click. To delete a campaign, segment or tag, or to stop a campaign, it opens the screen and highlights the exact
-  button: you are the one who clicks.
+- It removes nothing on its own, empties no value without your consent, connects no account, asks you for no key or
+  password, and writes to no contact without your click. To delete a campaign, a segment, an AI agent, a group or a
+  widget for example, or to stop a campaign, it opens the screen and highlights the exact button: you are the one who
+  clicks.
 
 **4. Special cases.** Four moments where the assistant works differently:
 

@@ -114,7 +114,7 @@ describe('la liste, le journal et le rejeu depuis Claude (lot 13, domaine 4)', (
     d.evenements.gestion.envois = {
       ...d.evenements.gestion.envois,
       journal: async (t, _id, p) => { vus.push({ tenant: t, avant: p.avant?.toISOString() ?? null, limite: p.limite }); return [ENVOI]; },
-      rejouer: async (t, id) => (t === T && id === ENVOI.id ? { tentative: 2 } : null),
+      rejouer: async (t, id) => (t === T && id === ENVOI.id ? { tentative: 2, adresseId: A } : null),
     };
     d.evenements.gestion.enfiler = async () => {};
     return { d, audit, vus };
@@ -150,7 +150,7 @@ describe('la liste, le journal et le rejeu depuis Claude (lot 13, domaine 4)', (
 
   it('🔴 le rejeu repart, signé de la personne dans l’audit ; un envoi inconnu est un refus lisible', async () => {
     const { d, audit } = avecJournal();
-    expect(await outil('replay_webhook_delivery').executer(d, T, { envoi_id: ENVOI.id }, { userId: 'u1', autorisationId: 'aut-1' })).toEqual({ rejoue: true });
+    expect(await outil('replay_webhook_delivery').executer(d, T, { envoi_id: ENVOI.id }, { userId: 'u1', autorisationId: 'aut-1' })).toEqual({ rejoue: true, endpoint_id: A });
     expect(audit).toEqual([{ action: 'evenements.envoi_rejoue', userId: 'u1', detail: { via: 'mcp' } }]);
     await expect(outil('replay_webhook_delivery').executer(d, T, { envoi_id: 'e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a8b' }, { userId: 'u1', autorisationId: 'aut-1' }))
       .rejects.toThrow(/rien à rejouer/);

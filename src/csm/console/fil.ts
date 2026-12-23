@@ -88,15 +88,22 @@ export const ECRITURES_QUI_COUTENT: ReadonlySet<string> = new Set(['transcribe_m
  * bouton du oui ; `test_meta_agent` rend la réponse que l'agent compose à un message d'essai du CSM, comme `test_agent`.
  * Lot 10, audités : les neuf écritures de HubSpot, Shopify et WooCommerce rendent des réglages, des noms de scénario et de
  * modèle, et l'état de l'attestation.
+ * Lot 11 : `send_test_event` rend la réponse de l'application du client, comme `test_connector_call` ; `preview_mcp_import` et
+ * `import_mcp_tools`, les noms d'outils qu'un serveur tiers annonce, comme `list_mcp_server_tools`. Les autres rendent ce que
+ * l'équipe écrit, des comptes, un état ou leur bouton du oui.
  */
-export const ECRITURES_QUI_RENDENT_DU_TIERS: ReadonlySet<string> = new Set(['transcribe_message', 'update_contact']);
+export const ECRITURES_QUI_RENDENT_DU_TIERS: ReadonlySet<string> = new Set([
+  'transcribe_message', 'update_contact', 'send_test_event', 'preview_mcp_import', 'import_mcp_tools',
+]);
 
 /**
  * 🔴 ALLUMER UN MESSAGE QUI PART TOUT SEUL À DE VRAIS CLIENTS ATTEND TOUJOURS L'ACCORD DE L'ADMIN (parité des deux CSM,
  * lot 10), que le fil porte une lecture de tiers ou non : un message d'une boutique ou d'une automation HubSpot part à chaque
  * événement, facturé par Meta. Allumer une automation passe déjà par le clic de la page du oui (`changementAuOui`) ; ces
  * outils n'en ont pas, l'accord en tient lieu. Éteindre est direct, comme pour une automation. Elle échoue FERMÉE :
- * `set_shopify_message` allume quand `active` est omis, et une valeur illisible compte comme un allumage.
+ * `set_shopify_message` allume quand `active` est omis, et une valeur illisible compte comme un allumage. Le bouton d'un lien
+ * de chaîne et la bulle d'un widget aussi (lot 11) : allumés, ils font répondre un scénario ou un agent à chaque abonné, ou à
+ * chaque visiteur, qui écrit.
  */
 export function allumeUnMessage(outil: string, args: Readonly<Record<string, unknown>>): boolean {
   switch (outil) {
@@ -105,6 +112,8 @@ export function allumeUnMessage(outil: string, args: Readonly<Record<string, unk
     case 'set_woocommerce_automation':
       return args.customers_consent_attested !== false && args.active !== undefined && args.active !== false;
     case 'set_hubspot_line': return args.active !== undefined && args.active !== false;
+    case 'set_channel_link': return args.active !== false;
+    case 'update_widget': return args.actif !== undefined && args.actif !== false;
     default: return false;
   }
 }
@@ -137,12 +146,20 @@ export const ECRITURES_QUI_REMPLACENT_UN_CONTENU: ReadonlySet<string> = new Set(
   // portail HubSpot, donc d'autres espaces), et l'attestation retirée, qui éteint les messages de la boutique.
   'set_hubspot_line', 'set_shopify_message', 'set_hubspot_fields', 'set_hubspot_features', 'set_woocommerce_automation',
   'withdraw_shopify_consent',
+  // Lot 11 : le corps d'une fiche de connaissance, la consigne ou les champs d'une action, « Quand ne pas l'appeler » d'un outil
+  // MCP ; l'import d'un serveur MCP, qui retire aux agents un outil changé ou disparu, ce que la console fait confirmer ; et les
+  // listes ou le corps d'un appel de connecteur : une clé que la personne y a mise à la main se lit masquée, et l'outil refuse
+  // de la réécrire, donc une liste rendue sans elle l'efface (relecture du lot).
+  'update_knowledge', 'set_agent_action', 'update_mcp_tool', 'import_mcp_tools', 'update_connector_call',
 ]);
 
 /**
  * Les arguments qui ne remplacent rien, pour les écritures dont une partie seulement perd un contenu : le nom d'un modèle
  * d'e-mail ou d'un outil, l'activité d'un message interactif, les relances de l'agent, une fonction HubSpot de l'espace,
- * l'interrupteur d'une automation. Tout autre argument, même inconnu, compte comme un contenu remplacé.
+ * l'interrupteur d'une automation, le titre d'une fiche de connaissance, le risque d'un outil MCP (monté à « irréversible », il
+ * retire l'autonomie, le sens prudent) et ses paramètres (refusés dès qu'un agent l'a), et, d'un appel de connecteur, son
+ * nom, sa méthode, son chemin, ses champs lus et ses valeurs d'essai, que sa mise au point change à chaque essai. Tout autre
+ * argument, même inconnu, compte comme un contenu remplacé.
  */
 const NE_REMPLACENT_RIEN: Readonly<Record<string, ReadonlySet<string>>> = {
   update_email_template: new Set(['template_id', 'name']),
@@ -152,6 +169,9 @@ const NE_REMPLACENT_RIEN: Readonly<Record<string, ReadonlySet<string>>> = {
   set_hubspot_line: new Set(['line_id', 'active']),
   set_shopify_message: new Set(['event', 'language', 'active', 'agent_id', 'delay_minutes', 'customers_consent_attested']),
   set_hubspot_features: new Set(['analysis', 'handover', 'unreachable', 'reply', 'templates', 'workflows', 'automations', 'stop', 'lists']),
+  update_knowledge: new Set(['agent_id', 'fiche_id', 'titre']),
+  update_mcp_tool: new Set(['server_id', 'tool_id', 'risk', 'params']),
+  update_connector_call: new Set(['call_id', 'label', 'methode', 'chemin', 'output_paths', 'valeurs_test']),
 };
 
 /** Une valeur qui VIDE un champ d'un brouillon de publicité : `null`, un texte vide ou une liste vide. */
@@ -162,9 +182,13 @@ const vide = (v: unknown): boolean => v === null || (typeof v === 'string' && v.
  * de la console fait cliquer, et la fiche d'aide promet que le CSM « n'efface rien de lui-même » : un champ posé sur une
  * cible qui n'est pas exactement UNE fiche (`contact_ids` d'un seul élément, aucun autre argument que la clé et la
  * valeur), des champs vidés sur une fiche (`clear_fields` non vide), et un contenu remplacé
- * (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`, lots 8 et 9), sauf un tableau seulement renommé, un brouillon de publicité qu'on
- * remplit ou qu'on retouche sans rien vider, et ce que `NE_REMPLACENT_RIEN` excepte. Elle échoue FERMÉE : un argument
- * inconnu, une liste illisible comptent comme une cible plus large.
+ * (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`, lots 8 à 11), sauf un tableau seulement renommé, un brouillon de publicité qu'on
+ * remplit ou qu'on retouche sans rien vider, une action d'agent IA qu'on crée, et ce que `NE_REMPLACENT_RIEN` excepte. Elle
+ * échoue FERMÉE : un argument inconnu, une liste illisible comptent comme une cible plus large.
+ * Direct, par choix (lot 11) : `update_group` et sa liste de membres. Un membre omis quitte le groupe et un poids omis repasse
+ * à 100, mais l'appel ne porte que des identifiants, donc un accord n'apprendrait rien à l'admin ; tout se remet d'un geste,
+ * l'audit le garde, et la ligne entourée dit combien ils sont. Direct aussi, `test_email_account` : un e-mail part, au texte
+ * fixe et plafonné, à l'adresse que la personne donne.
  * ⚠️ Un modèle d'e-mail qu'un scénario envoie ne change qu'au clic de la page du oui : l'accord s'y ajoute (les arguments ne
  * disent pas si un scénario l'envoie), et sa phrase dit ce second clic.
  */
@@ -176,6 +200,8 @@ export function ecraseDesValeurs(outil: string, args: Readonly<Record<string, un
   if (outil === 'update_contact') return args.clear_fields !== undefined && !(Array.isArray(args.clear_fields) && args.clear_fields.length === 0);
   if (Object.hasOwn(NE_REMPLACENT_RIEN, outil)) return Object.keys(args).some((c) => args[c] !== undefined && !NE_REMPLACENT_RIEN[outil]!.has(c));
   if (outil === 'update_ad_draft') return Object.values(args).some(vide);
+  // Une action créée ne remplace rien ; corrigée, sa consigne ou ses champs donnés remplacent ceux qui y sont, pas son nom.
+  if (outil === 'set_agent_action') return !vide(args.action_id ?? null) && (args.consigne !== undefined || args.champs !== undefined);
   if (outil === 'update_scenario_report') return args.measures !== undefined;
   // L'attestation retirée éteint les deux messages ; donnée, elle ne remplace rien (`atteste`).
   if (outil === 'set_woocommerce_automation') return args.customers_consent_attested !== undefined && !atteste(args);

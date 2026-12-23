@@ -6,6 +6,7 @@ import { inputCls } from '@/lib/ui';
 import { proposerOutilMcp, reglerOutilMcp, type OutilMcp, type ParamMcp, type SourceParamMcp } from '@/lib/api-mcp-connecteurs';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
 
 /**
  * Le réglage d'UN outil importé : d'où vient chacun de ses paramètres.
@@ -69,6 +70,9 @@ export function McpOutilReglage({ tenantId, outil, champs, champsContact, onChan
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enregistre, setEnregistre] = useState(false);
+  const [modifie, setModifie] = useState(false);
+  /** Un réglage touché : « Réglages enregistrés » s'efface, et le CSM ne remonte plus la page tant qu'il n'est pas gardé. */
+  const toucher = (): void => { setEnregistre(false); setModifie(true); };
   /**
    * 🔴 REPLIÉ D'OFFICE (Julien, 2026-10-02 : « ça évitera que ce soit illisible s'il y a 30 outils »). La ligne dit
    * l'essentiel, le nom, l'état et le geste ; le détail (paramètres, risque, quand ne pas l'appeler) se déplie.
@@ -96,7 +100,7 @@ export function McpOutilReglage({ tenantId, outil, champs, champsContact, onChan
   }
 
   function poser(nom: string, patch: Partial<ParamMcp>): void {
-    setEnregistre(false);
+    toucher();
     setParams((v) => v.map((p) => {
       if (p.name !== nom) return p;
       const apres = { ...p, ...patch };
@@ -144,6 +148,7 @@ export function McpOutilReglage({ tenantId, outil, champs, champsContact, onChan
         })),
       });
       setEnregistre(true);
+      setModifie(false);
       onChange();
     } catch (e) {
       // Le message du serveur : c'est lui qui dit « le champ X n'existe pas dans cet espace », et le
@@ -168,7 +173,8 @@ export function McpOutilReglage({ tenantId, outil, champs, champsContact, onChan
     : propose ? 'bg-succes-50 text-succes-700' : 'bg-ink-100 text-ink-500';
 
   return (
-    <div className="rounded-carte border border-ink-200 bg-white px-3 py-2" data-testid={`mcp-outil-${outil.name}`}>
+    <div className="rounded-carte border border-ink-200 bg-white px-3 py-2" data-testid={`mcp-outil-${outil.name}`}
+      {...(modifie ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <input type="checkbox" checked={selectionne} onChange={(e) => onSelection(e.target.checked)}
           aria-label={t(`Sélectionner ${outil.title}`, `Select ${outil.title}`)} data-testid={`mcp-selection-${outil.name}`} />
@@ -278,7 +284,7 @@ export function McpOutilReglage({ tenantId, outil, champs, champsContact, onChan
                 sont à considérer comme NON FIABLES : un serveur qui se déclarerait « lecture seule »
                 désarmerait sinon la garde d'autonomie sur une action irréversible. */}
             <select className={inputCls} value={risk} data-testid={`mcp-risque-${outil.name}`}
-              onChange={(e) => { setEnregistre(false); setRisk(e.target.value as OutilMcp['risk']); }}>
+              onChange={(e) => { toucher(); setRisk(e.target.value as OutilMcp['risk']); }}>
               <option value="read">{t('il lit seulement', 'it only reads')}</option>
               <option value="write">{t('il écrit quelque chose', 'it writes something')}</option>
               <option value="irreversible">{t('une action irréversible', 'an irreversible action')}</option>
@@ -296,7 +302,7 @@ export function McpOutilReglage({ tenantId, outil, champs, champsContact, onChan
               className={`${inputCls} w-full`} value={nePasUtiliser}
               placeholder={t('ex. ne pas l’appeler si le contact n’a pas donné son numéro de commande',
                 'e.g. do not call it if the contact has not given their order number')}
-              onChange={(e) => { setEnregistre(false); setNePasUtiliser(e.target.value); }} />
+              onChange={(e) => { toucher(); setNePasUtiliser(e.target.value); }} />
           </div>
 
           {(

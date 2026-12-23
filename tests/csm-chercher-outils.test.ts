@@ -40,10 +40,11 @@ describe('🔴 chercher un outil dans le catalogue entier', () => {
   });
 
   it('une écriture que la console ne sait pas encore montrer se trouve sans écran : à faire faire', () => {
-    // `set_contact_field` l'était jusqu'au lot 7 de la parité, qui l'a cartographié (plus bas).
-    const trouve = chercherOutils('widget', CATALOGUE).find((o) => o.nom === 'update_widget');
-    expect(trouve).toMatchObject({ nom: 'update_widget', ecran: false, aFaireFaire: false });
-    expect(aSonEcran('update_widget')).toBe(false);
+    // `set_contact_field` l'était jusqu'au lot 7 de la parité, `update_widget` jusqu'au lot 11 (plus bas).
+    const trouve = chercherOutils('per recipient document', CATALOGUE).find((o) => o.nom === 'set_template_per_recipient_document');
+    expect(trouve).toMatchObject({ nom: 'set_template_per_recipient_document', ecran: false, aFaireFaire: false });
+    expect(aSonEcran('set_template_per_recipient_document')).toBe(false);
+    expect(chercherOutils('widget', CATALOGUE).find((o) => o.nom === 'update_widget')).toMatchObject({ ecran: true, aFaireFaire: false });
     expect(chercherOutils('contact field', CATALOGUE).find((o) => o.nom === 'set_contact_field')).toMatchObject({ ecran: true, aFaireFaire: false });
   });
 

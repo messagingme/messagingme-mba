@@ -8,6 +8,7 @@ import { cardCls, inputCls, kickerCls } from '@/lib/ui';
 import type { ReponseConnexionChaine } from '@/lib/api-chaine';
 import { Bouton } from '@/components/Bouton';
 import { Squelette } from '@/components/Squelette';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * L'état de la connexion à Channels Me : la chaîne branchée et ses chiffres, ou l'écran vide qui explique
@@ -354,7 +355,7 @@ function EtatVide({
   }
 
   return (
-    <div className={`${cardCls} text-center`} data-testid="chaine-vide">
+    <div className={`${cardCls} text-center`} data-testid={TESTID_CSM.chaineVide}>
       <p className={kickerCls}>{t('Chaîne WhatsApp', 'WhatsApp channel')}</p>
       <h2 className="mt-2 text-lg font-semibold text-ink-900">
         {t('Aucune chaîne branchée', 'No channel connected')}

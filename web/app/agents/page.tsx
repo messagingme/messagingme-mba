@@ -658,7 +658,7 @@ function Ecran({ tenantId }: { tenantId: string }) {
                 <Pastille status={a.status} />
               </button>
               <button
-                data-testid={`agent-supprimer-${a.id}`}
+                data-testid={TESTID_CSM.agentSupprimer(a.id)}
                 disabled={busy}
                 onClick={() => void supprimer({ id: a.id, label: a.label })}
                 title={t('Supprimer cet agent', 'Delete this agent')}

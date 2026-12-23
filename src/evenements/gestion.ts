@@ -190,12 +190,12 @@ export async function lireJournal(
   return { ok: true, valeur: await deps.envois.journal(tenantId, id, { avant, limite }) };
 }
 
-export async function rejouerEnvoi(deps: DepsGestionEvenements, tenantId: string, envoiId: string): Promise<Issue<true>> {
+export async function rejouerEnvoi(deps: DepsGestionEvenements, tenantId: string, envoiId: string): Promise<Issue<{ adresseId: string }>> {
   if (!estUuid(envoiId)) return refus(404, 'Envoi introuvable.');
   const r = await deps.envois.rejouer(tenantId, envoiId);
   if (r === null) return refus(409, 'Cet envoi est introuvable, encore en cours (son prochain essai est programmé), ou c’est un essai : rien à rejouer.');
   await deps.enfiler({ tenantId, envoiId, tentative: r.tentative });
-  return { ok: true, valeur: true };
+  return { ok: true, valeur: { adresseId: r.adresseId } };
 }
 
 export async function rejouerEchecs(deps: DepsGestionEvenements, tenantId: string, id: string, saisie: unknown): Promise<Issue<{ rejoues: number }>> {

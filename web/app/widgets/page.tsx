@@ -253,7 +253,7 @@ function CarteWidget({ widget: w, scenarios, personnalisable, onModifier, onBasc
           <Bouton variante="secondaire" taille="petite" onClick={onModifier}>
             <Icone nom="modifier" taille="petite" />{t('Modifier', 'Edit')}
           </Bouton>
-          <Bouton variante="discret" taille="petite" onClick={onSupprimer} aria-label={t('Supprimer', 'Delete')}>
+          <Bouton variante="discret" taille="petite" onClick={onSupprimer} aria-label={t('Supprimer', 'Delete')} data-testid={TESTID_CSM.widgetSupprimer(w.id)}>
             <Icone nom="supprimer" taille="petite" />
           </Bouton>
         </div>

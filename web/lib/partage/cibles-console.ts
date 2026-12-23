@@ -224,6 +224,37 @@ export const TESTID_CSM = {
   wooDebrancher: 'woocommerce-debrancher',
   klaviyoDebrancher: 'klaviyo-debrancher',
   hubspotDeconnecter: 'hubspot-deconnecter',
+  // L'agent IA, les connecteurs, les webhooks sortants, l'équipe et la chaîne réglés par le CSM (parité des deux CSM, lot 11).
+  /** Une fiche de connaissance d'un agent IA, sa ligne. */
+  connaissanceLigne: (id: string): string => `kb-ligne-${id}`,
+  /** Un serveur MCP, son cadre ; un de ses outils, sa ligne, par son identifiant (deux serveurs ont pu importer le même nom). */
+  serveurMcp: (id: string): string => `mcp-serveur-${id}`,
+  outilMcp: (id: string): string => `mcp-outil-ligne-${id}`,
+  /** L'adresse d'un webhook sortant, sa carte et son journal. */
+  adresseSortante: (id: string): string => `evt-adresse-${id}`,
+  /** Un groupe de l'équipe, sa ligne ; la carte du nom de l'espace ; les e-mails que la personne reçoit, dans Mon compte. */
+  groupe: (id: string): string => `groupe-${id}`,
+  espaceNom: 'espace-carte',
+  emailsDeLaPersonne: 'emails-bloc',
+  /** Une boîte d'envoi, sa ligne : elle dit si elle est vérifiée. */
+  boiteEmail: (id: string): string => `boite-email-${id}`,
+  /** La chaîne : sans chaîne branchée, sa carte (la demande) ; la liste de ses liens ; la publication qui porte UN lien. */
+  chaineVide: 'chaine-vide',
+  chaineLiens: 'chaine-lien',
+  chaineLien: (id: string): string => `chaine-publication-lien-${id}`,
+  /** Les « Supprimer » que la personne clique elle-même, chacun sur la ligne de son objet. */
+  agentSupprimer: (id: string): string => `agent-supprimer-${id}`,
+  outilSupprimer: (id: string): string => `outil-retirer-${id}`,
+  connecteurSupprimer: (id: string): string => `source-supprimer-${id}`,
+  appelSupprimer: (id: string): string => `requete-supprimer-${id}`,
+  serveurMcpSupprimer: (id: string): string => `mcp-supprimer-${id}`,
+  adresseSortanteSupprimer: (id: string): string => `evt-supprimer-${id}`,
+  groupeSupprimer: (id: string): string => `groupe-supprimer-${id}`,
+  boiteEmailSupprimer: (id: string): string => `boite-email-supprimer-${id}`,
+  widgetSupprimer: (id: string): string => `widget-supprimer-${id}`,
+  /** Ce qui déconnecte le numéro, et la chaîne : à une place fixe de l'Accueil. */
+  numeroDeconnecter: 'deconnecter-numero',
+  chaineDeconnecter: 'canal-chaine-toggle',
   /** La carte du numéro WhatsApp de l'Accueil, quand l'espace en a un. */
   carteNumero: 'numero-card',
   /** La carte de l'agent de Meta de l'Accueil, son interrupteur compris. */
@@ -309,6 +340,7 @@ const ETIQUETTES = ecranDeLaCarte('tags');
 const CONTACTS = ecranDeLaCarte('contacts');
 const TABLEAUX = ecranDeLaCarte('dashboard-tableaux');
 const PUBLICITES = ecranDeLaCarte('publicites');
+const ADRESSES_SORTANTES = ecranDeLaCarte('webhooks-sortants');
 /** L'agent de Meta : une seule page, son onglet dans l'adresse, qu'elle relit quand elle change. */
 const agentMeta = (onglet: OngletAgentMeta): string => `${ecranDeLaCarte('mba-settings')}?tab=${onglet}`;
 
@@ -383,6 +415,16 @@ export const CHEMIN_CSM = {
   automationsHubspot: ecranDeLaCarte('automations-hubspot'),
   automationsShopify: ecranDeLaCarte('automations-shopify'),
   automationsWoocommerce: ecranDeLaCarte('automations-woocommerce'),
+  // L'agent IA, les connecteurs, les webhooks sortants, l'équipe et la chaîne (lot 11). Compte et équipe, et Mon compte, ne
+  // sont pas dans la barre.
+  connecteursMcp: ecranDeLaCarte('connecteurs-mcp'),
+  adressesSortantes: ADRESSES_SORTANTES,
+  /** Une adresse de webhook sortant, son journal ouvert (`?adresse=`, que la page relit). */
+  adresseSortante: (id: string): string => `${ADRESSES_SORTANTES}?adresse=${enc(id)}`,
+  equipe: '/admin',
+  compte: '/compte',
+  boitesEmail: ecranDeLaCarte('email-accounts'),
+  chaine: ecranDeLaCarte('chaine'),
 } as const;
 
 /** Où se débranche chaque outil, et sous quel bouton (lot 10) : la clé que le refus d'un `disconnect_*` donne au CSM. */
@@ -391,7 +433,31 @@ const DEBRANCHER: Readonly<Record<string, CibleConsole>> = {
   woocommerce: { chemin: integration('woocommerce'), testid: TESTID_CSM.wooDebrancher },
   klaviyo: { chemin: integration('klaviyo'), testid: TESTID_CSM.klaviyoDebrancher },
   hubspot: { chemin: CHEMIN_CSM.accueil, testid: TESTID_CSM.hubspotDeconnecter },
+  // Lot 11 : le numéro et la chaîne, sur l'Accueil.
+  numero: { chemin: CHEMIN_CSM.accueil, testid: TESTID_CSM.numeroDeconnecter },
+  chaine: { chemin: CHEMIN_CSM.accueil, testid: TESTID_CSM.chaineDeconnecter },
 };
+
+/**
+ * Où se supprime chaque objet que la personne supprime elle-même (lot 11), par son genre : l'écran, et LE bouton sur la ligne.
+ * L'action d'un agent IA vit dans la fiche de son agent, sa clé est la paire (`cleDOutilDAgent`).
+ */
+const SUPPRIMER = {
+  agent: (id) => ({ chemin: CHEMIN_CSM.agents, testid: TESTID_CSM.agentSupprimer(id) }),
+  action: (paire) => {
+    const p = paireDIds(paire);
+    return p === null ? { chemin: CHEMIN_CSM.agents, testid: null } : { chemin: CHEMIN_CSM.agent(p[0], 'outils'), testid: TESTID_CSM.outilSupprimer(p[1]) };
+  },
+  systeme: (id) => ({ chemin: CHEMIN_CSM.connecteur(id), testid: TESTID_CSM.connecteurSupprimer(id) }),
+  appel: (id) => ({ chemin: CHEMIN_CSM.appel(id), testid: TESTID_CSM.appelSupprimer(id) }),
+  serveur: (id) => ({ chemin: CHEMIN_CSM.connecteursMcp, testid: TESTID_CSM.serveurMcpSupprimer(id) }),
+  adresse: (id) => ({ chemin: CHEMIN_CSM.adressesSortantes, testid: TESTID_CSM.adresseSortanteSupprimer(id) }),
+  groupe: (id) => ({ chemin: CHEMIN_CSM.equipe, testid: TESTID_CSM.groupeSupprimer(id) }),
+  boite: (id) => ({ chemin: CHEMIN_CSM.boitesEmail, testid: TESTID_CSM.boiteEmailSupprimer(id) }),
+  widget: (id) => ({ chemin: CHEMIN_CSM.widgets, testid: TESTID_CSM.widgetSupprimer(id) }),
+} as const satisfies Readonly<Record<string, (id: string) => CibleConsole>>;
+export type GenreASupprimer = keyof typeof SUPPRIMER;
+export const cleDObjetASupprimer = (genre: GenreASupprimer, id: string): string => `${genre}_${id}`;
 
 /**
  * Les objets que le CSM nomme dans son texte, `[phrase](objet:type:id)` (un uuid, ou la clé d'un champ), et ce que chacun désigne : la
@@ -544,9 +610,22 @@ export const OBJETS_CSM = {
       + ' personne, jamais le vôtre',
     cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.automationsHubspot, testid: TESTID_CSM.hubspotAutomationSupprimer(id) }),
   },
+  // Un seul type pour les suppressions de l'agent IA, des connecteurs, des webhooks sortants, de l'équipe et des widgets (lot 11).
+  objet_supprimer: {
+    quoi: 'le bouton « Supprimer » d’un agent IA, d’une de ses actions, d’un système ou d’un appel des connecteurs, d’un serveur'
+      + ' MCP, d’une adresse de webhook sortant, d’un groupe, d’une boîte d’envoi ou d’un widget, sur sa ligne, par la clé que le'
+      + ' refus de l’outil `delete_*` vous donne : un geste de la personne, jamais le vôtre',
+    cible: (cle: string): CibleConsole => {
+      const coupe = cle.indexOf('_');
+      const genre = cle.slice(0, Math.max(coupe, 0));
+      const id = cle.slice(coupe + 1);
+      return Object.hasOwn(SUPPRIMER, genre) && id !== '' ? SUPPRIMER[genre as GenreASupprimer](id) : { chemin: CHEMIN_CSM.accueil, testid: null };
+    },
+  },
   integration_debrancher: {
     quoi: 'le bouton qui débranche un outil, par sa clé : « Débrancher » sur la carte de `shopify`, `woocommerce` ou `klaviyo` ;'
-      + ' pour `hubspot`, l’interrupteur de l’Accueil, qui propose « Déconnexion complète » : un geste de la personne, jamais le vôtre',
+      + ' pour `hubspot`, l’interrupteur de l’Accueil, qui propose « Déconnexion complète » ; pour `numero`, « Déconnecter le'
+      + ' numéro », et pour `chaine`, l’interrupteur de la chaîne, sur l’Accueil : un geste de la personne, jamais le vôtre',
     cible: (cle: string): CibleConsole => (Object.hasOwn(DEBRANCHER, cle) ? DEBRANCHER[cle]! : { chemin: ecranDeLaCarte('integrations'), testid: null }),
   },
   tunnel: {
@@ -566,7 +645,7 @@ export type TypeObjetCsm = keyof typeof OBJETS_CSM;
  * genre et l'identifiant de Meta (lot 9 de la parité), un outil à débrancher par son nom (lot 10).
  */
 const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>([
-  'champ', 'tunnel', 'ecran', 'etiquette_supprimer', 'agent_meta_supprimer', 'integration_debrancher',
+  'champ', 'tunnel', 'ecran', 'etiquette_supprimer', 'agent_meta_supprimer', 'integration_debrancher', 'objet_supprimer',
 ]);
 
 /** Les objets nommés par une PAIRE d'uuid (`paireDIds`) : l'outil d'un agent, sa ligne et son bouton (essai 371). */
@@ -587,7 +666,7 @@ const OBJETS_SUR_LE_CHEMIN: ReadonlySet<string> = new Set<TypeObjetCsm>(['tunnel
 const OBJETS_GESTES: ReadonlySet<string> = new Set<TypeObjetCsm>([
   'connecteur_cle', 'connecteur_cle_enregistrer', 'connecteur_activer', 'appel_essayer', 'appel_valeurs', 'appel_enregistrer',
   'agent_outil_activer', 'campagne_supprimer', 'campagne_arreter', 'segment_supprimer', 'etiquette_supprimer',
-  'agent_meta_supprimer', 'hubspot_automation_supprimer', 'integration_debrancher',
+  'agent_meta_supprimer', 'hubspot_automation_supprimer', 'integration_debrancher', 'objet_supprimer',
 ]);
 
 /** Les objets d'un appel : un lien vers l'un d'eux dans le dernier message du CSM lui fait attendre son essai (4.4 f). */

@@ -1196,7 +1196,7 @@ function ConnexionMetaDuNumero({ connexion, tenantId, est360, coexistence, onDec
             {connexion.busy ? t('Connexion en cours…', 'Connecting…') : t('Renouveler la connexion Meta', 'Renew the Meta connection')}
           </Bouton>
         )}
-        <Bouton data-testid="deconnecter-numero" variante="discret" type="button" disabled={connexion.busy} onClick={() => setConfirmer(true)}>
+        <Bouton data-testid={TESTID_CSM.numeroDeconnecter} variante="discret" type="button" disabled={connexion.busy} onClick={() => setConfirmer(true)}>
           {t('Déconnecter le numéro', 'Disconnect the number')}
         </Bouton>
       </div>

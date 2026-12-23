@@ -327,16 +327,16 @@ export class PgEnvoisEvenementsStore {
 
   /**
    * Rejouer un envoi terminé (livré ou en échec) : il repart avec le même corps et le même identifiant, et la fenêtre
-   * des 24 h se rouvre. Rend la tentative à faire, ou `null` si l'envoi est introuvable ou encore en cours.
+   * des 24 h se rouvre. Rend la tentative à faire et son adresse, ou `null` si l'envoi est introuvable ou encore en cours.
    */
-  async rejouer(tenantId: string, envoiId: string): Promise<{ tentative: number } | null> {
-    const res = await this.pool.query<{ tentatives: number }>(
+  async rejouer(tenantId: string, envoiId: string): Promise<{ tentative: number; adresseId: string } | null> {
+    const res = await this.pool.query<{ tentatives: number; adresse_id: string }>(
       `update envois_evenements set statut = 'en_cours', essais_depuis = now(), prochain_essai_le = now()
         where tenant_id = $1 and id = $2 and type <> 'test' and (statut <> 'en_cours' or ${ORPHELIN_SQL})
-        returning tentatives`,
+        returning tentatives, adresse_id`,
       [tenantId, envoiId],
     );
-    return res.rows[0] ? { tentative: res.rows[0].tentatives } : null;
+    return res.rows[0] ? { tentative: res.rows[0].tentatives, adresseId: res.rows[0].adresse_id } : null;
   }
 
   /** Rejouer les échecs d'une adresse depuis une date, au plus `max` (les plus anciens d'abord). */

@@ -16,6 +16,7 @@ import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * L'onglet BASE DE CONNAISSANCE d'un agent IA.
@@ -607,7 +608,7 @@ function LigneFiche({ fiche, busy, coche, ouverte, onCocher, onOuvrir, onSave, o
   const perimee = useMemo(() => sourcePerimee(fiche.updatedAt, Date.now()), [fiche.updatedAt]);
   return (
     <>
-      <tr className={coche ? 'bg-brand-50' : undefined} data-testid={`kb-ligne-${fiche.id}`}>
+      <tr className={coche ? 'bg-brand-50' : undefined} data-testid={TESTID_CSM.connaissanceLigne(fiche.id)}>
         <td className="p-2 align-top">
           <input
             type="checkbox"

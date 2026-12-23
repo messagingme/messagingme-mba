@@ -8853,8 +8853,9 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   (`BOUTONS_DES_EXCLUSIONS`, `src/csm/console/cibles.ts` : l'entrée du fil porte `emmener` et `montrer`, comme une
   action), et donne au CSM le lien du geste à écrire tel quel (les objets `campagne_supprimer`, `campagne_arreter`,
   `segment_supprimer`, `etiquette_supprimer`, `hubspot_automation_supprimer`, `integration_debrancher`, dont la clé est
-  l'outil lui-même, et `agent_meta_supprimer` pour les six suppressions de l'agent de Meta, sa clé portant le genre et
-  l'identifiant de Meta) ; un objet que l'appel ne désigne pas (un segment par son nom) n'ouvre que
+  l'outil lui-même (ou `numero`, `chaine`), `agent_meta_supprimer` pour les six suppressions de l'agent de Meta, sa clé
+  portant le genre et l'identifiant de Meta, et `objet_supprimer` pour celles d'un agent IA, de ses actions, des connecteurs,
+  des serveurs MCP, des webhooks sortants, des groupes, des boîtes d'envoi et des widgets, `<genre>_<uuid>`) ; un objet que l'appel ne désigne pas (un segment par son nom) n'ouvre que
   l'écran, et le refus dit où lire son identifiant. Sans bouton cartographié, le refus garde la consigne de la faire
   faire (`emmener`, le geste dit) ; dans un suivi, où personne ne regarde, il reste nu. `chercher_outils` rend aussi
   l'écran et le bouton d'une exclusion cartographiée (`geste`, avec `si` pour le seul appel exclu d'un outil permis).
@@ -8872,17 +8873,22 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   `ECRITURES_QUI_REMPLACENT_UN_CONTENU` : le brouillon d'un formulaire, un message RCS, un modèle d'e-mail sauf seulement
   renommé, un brouillon de publicité dont un champ est vidé, un tableau dont les mesures sont remplacées, et ce que l'agent
   de Meta sait et fait, dont Meta ne garde aucune version (sauf, par `NE_REMPLACENT_RIEN`, renommer un outil, activer ou
-  arrêter un message interactif, régler les relances), son plafond compris, qui remplace tous ceux du Business Manager ; raison
+  arrêter un message interactif, régler les relances), son plafond compris, qui remplace tous ceux du Business Manager, et,
+  depuis le lot 11, une fiche de connaissance, la consigne ou les champs d'une action d'agent IA, « Quand ne pas l'appeler »
+  d'un outil MCP, l'import d'un serveur MCP, qui désactive chez les agents un outil changé ou disparu, et les listes ou le
+  corps d'un appel de connecteur (une clé saisie à la main s'y lit masquée : une liste rendue sans elle l'efface) ; raison
   `ecrasement`, dont la phrase dépend de l'outil, `ECRASEMENTS` dans `PanneauCsm.tsx`, et dont l'accord nomme l'objet,
   `objet`, que `nomActuel` lit dans l'espace (en base, ou chez Meta pour une question, une consigne ou un message de son
   agent), l'appel n'en portant que l'identifiant). Et
   une écriture dont le RÉSULTAT porte du texte de tiers (`ECRITURES_QUI_RENDENT_DU_TIERS` : la transcription, la fiche
-  que rend `update_contact`) compte comme une lecture de tiers pour l'accord des écritures suivantes : sans quoi la
+  que rend `update_contact`, la réponse d'une application à `send_test_event`, les noms d'outils d'un serveur MCP) compte comme une lecture de tiers pour l'accord des écritures suivantes : sans quoi la
   réduction des anciens résultats laisserait ce texte entier sans plus rien faire attendre. 🔴 **Allumer un message qui
   part tout seul à de vrais clients attend toujours l'accord** (parité des deux CSM, lot 10 : `allumeUnMessage`,
   `src/csm/console/fil.ts`, raison `allumage`, qui passe avant les autres) : `set_shopify_message`, allumé par défaut quand
   `active` manque, `set_woocommerce_automation` et `set_hubspot_line` n'ont pas de page du oui, l'accord en tient lieu ;
-  éteindre est direct. Toute valeur illisible compte comme un allumage. Le remplacement d'un premier message, de la liste
+  éteindre est direct. Toute valeur illisible compte comme un allumage. Le bouton d'un lien de chaîne et la bulle d'un
+  widget suivent la même règle (`set_channel_link`, `update_widget`, lot 11), avec leur phrase (`ALLUMAGES`), rien n'y étant
+  facturé. Le remplacement d'un premier message, de la liste
   des champs HubSpot, de « Créer des tâches » (tout le portail) et le retrait d'une attestation relèvent d'`ecrasement` ; une
   attestation donnée sans rien allumer, de la raison `attestation`. Dès qu'un appel porte `customers_consent_attested: true`
   (`atteste`), l'accord montre l'attestation, et son clic la vaut. La fiche d'un contact

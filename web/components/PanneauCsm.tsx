@@ -174,6 +174,40 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   disconnect_woocommerce: ['Je vous montre le bouton qui débranche votre boutique WooCommerce', 'Showing you the button that disconnects your WooCommerce store'],
   disconnect_klaviyo: ['Je vous montre le bouton qui débranche Klaviyo', 'Showing you the button that disconnects Klaviyo'],
   disconnect_hubspot: ['Je vous montre où déconnecter HubSpot', 'Showing you where to disconnect HubSpot'],
+  // L'agent IA, les connecteurs, les webhooks sortants, l'équipe, la chaîne, le widget et le numéro (lot 11).
+  set_agent_action: ['Je règle une action de l’agent IA', 'Setting an action of the AI agent'],
+  set_agent_limits: ['Je règle les limites de l’agent IA', 'Setting the AI agent’s limits'],
+  update_knowledge: ['Je corrige une fiche de connaissance de l’agent IA', 'Correcting a knowledge entry of the AI agent'],
+  update_connector_call: ['Je règle l’appel du connecteur', 'Adjusting the connector call'],
+  preview_mcp_import: ['Je regarde ce que le serveur MCP propose', 'Checking what the MCP server offers'],
+  import_mcp_tools: ['J’importe les outils du serveur MCP', 'Importing the MCP server’s tools'],
+  set_mcp_tool_proposed: ['Je propose l’outil MCP à vos agents, ou je le retire', 'Offering the MCP tool to your agents, or withdrawing it'],
+  update_mcp_tool: ['Je règle l’outil MCP', 'Adjusting the MCP tool'],
+  send_test_event: ['J’envoie un essai à votre webhook sortant', 'Sending a test to your outgoing webhook'],
+  replay_failed_deliveries: ['Je rejoue les envois en échec de votre webhook sortant', 'Replaying your outgoing webhook’s failed deliveries'],
+  replay_webhook_delivery: ['Je rejoue un envoi de votre webhook sortant', 'Replaying a delivery of your outgoing webhook'],
+  create_group: ['Je crée le groupe', 'Creating the group'],
+  update_group: ['Je règle le groupe', 'Adjusting the group'],
+  rename_workspace: ['Je renomme votre espace', 'Renaming your workspace'],
+  set_email_preferences: ['Je règle les e-mails que vous recevez de Messaging Me', 'Setting the emails you get from Messaging Me'],
+  test_email_account: ['J’envoie un e-mail d’essai depuis la boîte', 'Sending a test email from the mailbox'],
+  create_channel_link: ['Je crée le lien de la chaîne', 'Creating the channel link'],
+  set_channel_link: ['Je règle le bouton du lien de la chaîne', 'Setting the channel link’s button'],
+  prepare_channel_post: ['Je prépare la publication, à valider d’un clic', 'Preparing the post, for you to confirm with a click'],
+  request_channel_activation: ['Je demande votre chaîne WhatsApp', 'Requesting your WhatsApp channel'],
+  update_widget: ['Je règle le widget WhatsApp', 'Adjusting the WhatsApp widget'],
+  set_number_link: ['Je prépare le changement du numéro, à valider d’un clic', 'Preparing the number change, for you to confirm with a click'],
+  delete_agent: ['Je vous montre le bouton qui supprime l’agent IA', 'Showing you the button that deletes the AI agent'],
+  delete_agent_action: ['Je vous montre le bouton qui supprime l’action', 'Showing you the button that deletes the action'],
+  delete_connector_system: ['Je vous montre le bouton qui supprime le connecteur', 'Showing you the button that deletes the connector'],
+  delete_connector_call: ['Je vous montre le bouton qui supprime l’appel', 'Showing you the button that deletes the call'],
+  delete_mcp_server: ['Je vous montre le bouton qui supprime le serveur MCP', 'Showing you the button that deletes the MCP server'],
+  delete_webhook_endpoint: ['Je vous montre le bouton qui supprime le webhook sortant', 'Showing you the button that deletes the outgoing webhook'],
+  delete_group: ['Je vous montre le bouton qui supprime le groupe', 'Showing you the button that deletes the group'],
+  delete_email_account: ['Je vous montre le bouton qui supprime la boîte d’envoi', 'Showing you the button that deletes the mailbox'],
+  delete_widget: ['Je vous montre le bouton qui supprime le widget', 'Showing you the button that deletes the widget'],
+  disconnect_number: ['Je vous montre le bouton qui déconnecte le numéro', 'Showing you the button that disconnects the number'],
+  disconnect_channel: ['Je vous montre où déconnecter la chaîne', 'Showing you where to disconnect the channel'],
 };
 
 /**
@@ -264,9 +298,41 @@ const ECRASEMENTS: Readonly<Record<string, readonly [string, string]>> = {
     'Ce geste retire l’attestation de votre boutique Shopify : ses messages automatiques s’éteignent, un rattrapage de commandes en cours s’arrête, et rien ne se rallume sans une nouvelle attestation. Il attend votre accord :',
     'This withdraws your Shopify store’s attestation: its automatic messages turn off, a running order catch-up stops, and nothing turns on again without a new attestation. It waits for your consent:',
   ],
+  // L'agent IA et les serveurs MCP (lot 11) : la console n'en garde aucune version.
+  update_knowledge: [
+    'Cette modification remplace le texte de cette fiche de connaissance de l’agent IA, sans retour arrière. S’il est actif, il répond aussitôt avec le nouveau. Elle attend votre accord :',
+    'This change replaces the text of this knowledge entry of the AI agent, with no way back. If the agent is active, it answers with the new text at once. It waits for your consent:',
+  ],
+  set_agent_action: [
+    'Cette modification remplace la consigne de cette action de l’agent IA, ou toute la liste des champs qu’elle remplit, sans retour arrière. Elle attend votre accord :',
+    'This change replaces the instruction of this action of the AI agent, or the whole list of fields it fills in, with no way back. It waits for your consent:',
+  ],
+  update_mcp_tool: [
+    'Cette modification remplace le texte « Quand ne pas l’appeler » de cet outil MCP, sans retour arrière, pour tous les agents qui l’ont ; irréversible, il perd aussi l’autonomie que vous lui aviez accordée. Elle attend votre accord :',
+    'This change replaces the “When not to call it” text of this MCP tool, with no way back, for every agent that has it; if irreversible, it also loses the autonomy you had granted it. It waits for your consent:',
+  ],
+  import_mcp_tools: [
+    'Cet import met à jour les outils de ce serveur MCP : un outil qu’il a retiré ne sert plus aux agents qui l’ont, et un outil qu’il a changé non plus, tant que vous ne l’avez pas réactivé. Il attend votre accord :',
+    'This import updates this MCP server’s tools: a tool it removed no longer serves the agents that have it, nor does a tool it changed, until you reactivate it. It waits for your consent:',
+  ],
+  update_connector_call: [
+    'Cette modification remplace en entier les paramètres, les en-têtes, les données ou le corps de cet appel, sans retour arrière : une clé que vous y aviez mise à la main serait perdue. Elle attend votre accord :',
+    'This change replaces the whole parameters, headers, data or body of this call, with no way back: a key you typed there yourself would be lost. It waits for your consent:',
+  ],
 };
 /** Les outils qui règlent une automation d'une boutique ou de HubSpot (lot 10) : leur accord la nomme, elle ne change pas de nom. */
 const MESSAGES_AUTOMATIQUES: ReadonlySet<string> = new Set(['set_shopify_message', 'set_woocommerce_automation', 'set_hubspot_line']);
+/** Allumer autre chose qu'un message automatique : la phrase commune annonce des envois facturés par Meta (lot 11). */
+const ALLUMAGES: Readonly<Record<string, readonly [string, string]>> = {
+  set_channel_link: [
+    'Avec ce réglage, le bouton de ce lien de votre chaîne est allumé : son scénario démarre tout seul pour chaque abonné qui envoie sa phrase. Il attend votre accord :',
+    'With this setting, the button of this channel link is on: its scenario starts by itself for each subscriber who sends its phrase. It waits for your consent:',
+  ],
+  update_widget: [
+    'Avec ce réglage, la bulle de ce widget est allumée sur les sites où elle est posée : chaque visiteur qui écrit reçoit la réponse prévue par le widget. Il attend votre accord :',
+    'With this setting, this widget’s bubble is on, on the sites where it is placed: each visitor who writes gets the answer set for the widget. It waits for your consent:',
+  ],
+};
 /** L'écrasement des valeurs de fiches de contacts (relecture du lot 7), et de toute écriture sans phrase à elle. */
 const ECRASEMENT_DE_FICHES: readonly [string, string] = [
   'Cette écriture remplace ou vide des valeurs sur des fiches de contacts, sans retour arrière. Elle attend votre accord :',
@@ -306,6 +372,7 @@ const ACCORD_APRES_LECTURE: readonly [string, string] = [
 function phraseDAccord({ raison, outil }: { raison?: string; outil: string }): readonly [string, string] {
   // Relecture du lot 7 : l'action en masse de la console fait cliquer ; le CSM n'écrase ni ne vide rien de lui-même.
   if (raison === 'ecrasement') return (Object.hasOwn(ECRASEMENTS, outil) ? ECRASEMENTS[outil] : undefined) ?? ECRASEMENT_DE_FICHES;
+  if (raison === 'allumage' && Object.hasOwn(ALLUMAGES, outil)) return ALLUMAGES[outil]!;
   return (raison !== undefined && Object.hasOwn(PHRASES_DACCORD, raison) ? PHRASES_DACCORD[raison] : undefined) ?? ACCORD_APRES_LECTURE;
 }
 
@@ -1427,7 +1494,10 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
             <p className="mt-1 break-words font-medium text-ink-900" data-testid="csm-accord-objet">
               {MESSAGES_AUTOMATIQUES.has(seance.accord.outil)
                 ? t(`Automation : « ${seance.accord.objet} »`, `Automation: “${seance.accord.objet}”`)
-                : t(`Nom actuel : « ${seance.accord.objet} »`, `Current name: “${seance.accord.objet}”`)}
+                : seance.accord.outil === 'set_channel_link'
+                  // Un lien de chaîne n'a pas de nom : sa phrase le désigne, à l'écran aussi (lot 11).
+                  ? t(`Phrase du lien : « ${seance.accord.objet} »`, `Link phrase: “${seance.accord.objet}”`)
+                  : t(`Nom actuel : « ${seance.accord.objet} »`, `Current name: “${seance.accord.objet}”`)}
             </p>
           )}
           {/* Les deux relances du panier sont exclusives (Julien, 2026-11-20). */}

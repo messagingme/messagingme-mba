@@ -20,6 +20,7 @@ import { useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
 import { DemandeMotDePasse } from '@/components/DemandeMotDePasse';
 import { GroupesCard } from '@/components/GroupesCard';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function AdminPage() {
   return <AppShell active="admin">{(session) => <AdminInner session={session} />}</AppShell>;
@@ -538,7 +539,7 @@ function EspaceCard({ tenantId }: { tenantId: string }) {
   }
 
   return (
-    <form data-testid="espace-carte" onSubmit={enregistrer} className="space-y-3 rounded-carte border border-ink-200 bg-white p-5">
+    <form data-testid={TESTID_CSM.espaceNom} onSubmit={enregistrer} className="space-y-3 rounded-carte border border-ink-200 bg-white p-5">
       <div className="text-sm font-semibold text-ink-900">{t('Espace', 'Workspace')}</div>
       {lecture === 'en_cours' && <Squelette forme="carte" />}
       {lecture === 'ok' && (

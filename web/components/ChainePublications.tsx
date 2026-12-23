@@ -8,6 +8,7 @@ import { corpsDuPost } from '@/lib/chaine-apercu';
 import type { ConversationsDunLien, EtatDistant, LienChaine, PostChaine } from '@/lib/api-chaine';
 import type { WorkflowSummary } from '@/lib/api';
 import { TexteMisEnForme } from '@/components/TexteMisEnForme';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Les publications déjà parties, et l'état de leur bouton.
@@ -124,7 +125,7 @@ export function ChainePublications(props: ChainePublicationsProps) {
             return (
               <li key={p.id} className="py-3" data-testid={`chaine-publication-${p.id}`}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1" data-testid={lien === null ? undefined : TESTID_CSM.chaineLien(lien.id)}>
                     {/* 🔴 LE MÊME RENDU QUE L'APERÇU, juste au-dessus, ET SUR LA MÊME ENTRÉE. Cette liste
                         montrait `*promo*` avec ses étoiles pendant que l'aperçu affichait « promo » en
                         gras. ⚠️ Mais le texte STOCKÉ d'un post vaut corps + adresse wa.me, alors que

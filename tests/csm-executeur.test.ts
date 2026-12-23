@@ -143,6 +143,8 @@ describe('l’adresse d’un essai de connecteur, lue en base', () => {
 describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu en base ou chez Meta (parité des deux CSM, lots 8 et 9)', () => {
   const OBJET = 'aaaaaaaa-1111-4111-8111-111111111111';
   const FLOW = '1234567890';
+  const AGENT = 'bbbbbbbb-1111-4111-8111-111111111111';
+  const SERVEUR = 'cccccccc-1111-4111-8111-111111111111';
   /** Chaque dépôt ne rend l'objet que dans SON espace, comme la requête filtrée ; les espaces lus se notent. */
   const lus: string[] = [];
   const dans = <T,>(t: string, v: T): T[] => { lus.push(t); return t === 'esp' ? [v] : []; };
@@ -167,6 +169,18 @@ describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu 
     publicites: { brouillons: { lister: async (t: string) => dans(t, { id: OBJET, nom: 'Rentrée' }) } },
     tableaux: { list: async (t: string) => dans(t, { id: OBJET, name: 'Entonnoir' }) },
     hubspot: { lignes: { lignes: { lire: async (t: string, id: string) => dans(t, { id: OBJET, nom: 'Devis envoyé' }).find((l) => l.id === id) ?? null } } },
+    // Lot 11 : la connaissance et les actions d'un agent IA, les serveurs MCP et leurs outils, les liens de la chaîne.
+    agentIa: {
+      connaissance: { connaissance: { lister: async (t: string, agent: string) => (agent === AGENT ? dans(t, { id: OBJET, titre: 'Nos horaires' }) : []) } },
+      outils: { listToutes: async (t: string, agent: string) => (agent === AGENT ? dans(t, { id: OBJET, title: 'Demande de devis' }) : []) },
+    },
+    serveursMcpApi: { mcp: {
+      listerServeurs: async (t: string) => dans(t, { id: OBJET, label: 'Notre CRM' }),
+      outilsPourEcran: async (t: string, serveur: string) => (serveur === SERVEUR ? dans(t, { id: OBJET, title: 'Chercher un dossier' }) : []),
+    } },
+    chaine: { liens: { list: async (t: string) => dans(t, { id: OBJET, phrase: 'Je veux un devis' }) } },
+    appelsApi: { requetes: { parId: async (t: string, id: string) => dans(t, { id: OBJET, label: 'Suivi colis' }).find((r) => r.id === id) ?? null } },
+    widgets: { gestion: { widgets: { lister: async (t: string) => dans(t, { id: OBJET, nom: 'Site' }) } } },
     agentMeta: { repo: numero, meta: { mbaClientForTenant: async (t: string) => { expect(t).toBe('esp'); return client; } } },
     mbaOutils: {
       repo: numero,
@@ -183,6 +197,13 @@ describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu 
     update_meta_agent_faq: ['faq_id', META, 'Vos horaires ?'], update_meta_agent_skill: ['skill_id', META, 'accueil'],
     update_meta_agent_interactive_message: ['message_id', META, 'promo'], update_meta_agent_tool: ['tool_id', OBJET, 'Suivi de commande'],
     set_hubspot_line: ['line_id', OBJET, 'Devis envoyé'],
+    update_knowledge: ['fiche_id', OBJET, 'Nos horaires'], set_agent_action: ['action_id', OBJET, 'Demande de devis'],
+    update_mcp_tool: ['tool_id', OBJET, 'Chercher un dossier'], import_mcp_tools: ['server_id', OBJET, 'Notre CRM'],
+    update_connector_call: ['call_id', OBJET, 'Suivi colis'],
+  };
+  /** Ce que l'appel porte en plus : l'agent, ou le serveur, où l'objet se cherche. */
+  const PARENT: Record<string, Record<string, string>> = {
+    update_knowledge: { agent_id: AGENT }, set_agent_action: { agent_id: AGENT }, update_mcp_tool: { server_id: SERVEUR },
   };
   /**
    * Celles qui ne désignent aucun objet : l'agent de Meta n'a qu'une fiche, qu'un réglage et qu'un plafond, la carte HubSpot et
@@ -197,14 +218,23 @@ describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu 
     expect([...Object.keys(CAS), ...SANS_OBJET].sort()).toEqual([...ECRITURES_QUI_REMPLACENT_UN_CONTENU].sort());
     for (const nom of SANS_OBJET) expect(await ex.nomActuel('esp', nom, {}), nom).toBeNull();
     for (const [nom, [cle, id, attendu]] of Object.entries(CAS)) {
-      expect(await ex.nomActuel('esp', nom, { [cle]: id }), nom).toBe(attendu);
+      expect(await ex.nomActuel('esp', nom, { ...PARENT[nom], [cle]: id }), nom).toBe(attendu);
       lus.length = 0;
-      expect(await ex.nomActuel('autre', nom, { [cle]: id }), nom).toBeNull();
+      expect(await ex.nomActuel('autre', nom, { ...PARENT[nom], [cle]: id }), nom).toBeNull();
       expect(lus, nom).toEqual(['autre']);
       for (const illisible of ['pas-un-identifiant', 42, null, undefined]) {
-        expect(await ex.nomActuel('esp', nom, { [cle]: illisible }), `${nom} ${String(illisible)}`).toBeNull();
+        expect(await ex.nomActuel('esp', nom, { ...PARENT[nom], [cle]: illisible }), `${nom} ${String(illisible)}`).toBeNull();
       }
     }
+  });
+
+  it('🔴 lot 11 : le lien d’une chaîne se nomme par sa phrase ; une fiche, une action ou un outil sans son agent ou son serveur, aucun nom', async () => {
+    expect(await ex.nomActuel('esp', 'set_channel_link', { link_id: OBJET.toUpperCase(), active: true })).toBe('Je veux un devis');
+    expect(await ex.nomActuel('autre', 'set_channel_link', { link_id: OBJET })).toBeNull();
+    expect(await ex.nomActuel('esp', 'set_channel_link', {})).toBeNull();
+    expect(await ex.nomActuel('esp', 'update_widget', { widget_id: OBJET.toUpperCase(), actif: true })).toBe('Site');
+    expect(await ex.nomActuel('autre', 'update_widget', { widget_id: OBJET })).toBeNull();
+    for (const nom of Object.keys(PARENT)) expect(await ex.nomActuel('esp', nom, { [CAS[nom]![0]]: OBJET }), nom).toBeNull();
   });
 
   it('🔴 le message d’une boutique : le libellé de l’écran, par la clé de l’appel ; une clé inconnue ou l’attestation retirée, aucun nom', async () => {

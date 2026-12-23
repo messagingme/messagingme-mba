@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
 import type { Session } from '@/lib/session';
@@ -19,6 +20,8 @@ import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
 import { creeeParApplication } from '@/lib/oauth';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * DÉVELOPPEURS > WEBHOOKS SORTANTS (lot 12, livraison A, spec `docs/superpowers/specs/2026-10-08-webhooks-sortants-design.md`) :
@@ -28,7 +31,12 @@ import { creeeParApplication } from '@/lib/oauth';
  * rechargement, et la liste ne le rend jamais. Réservé aux admins (le serveur refuse les autres, lecture comprise).
  */
 export default function WebhooksSortantsPage() {
-  return <AppShell active="webhooks-sortants">{(session) => <WebhooksSortants session={session} />}</AppShell>;
+  // Suspense : useSearchParams (`?adresse=`, l'adresse que le CSM montre) l'exige au build (Next 15).
+  return (
+    <AppShell active="webhooks-sortants">
+      {(session) => <Suspense fallback={null}><WebhooksSortants session={session} /></Suspense>}
+    </AppShell>
+  );
 }
 
 function useLibelles() {
@@ -61,6 +69,9 @@ function WebhooksSortants({ session }: { session: Session }) {
   // Le secret en clair : seulement ici, le temps de la modale.
   const [secret, setSecret] = useState<{ titre: string; valeur: string } | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null);
+  // Le CSM vient d'essayer ou de rejouer un envoi : l'adresse (`?adresse=`) s'ouvre sur son journal, où l'envoi se lit.
+  const adresseDemandee = useSearchParams().get('adresse');
+  useEffect(() => { if (adresseDemandee !== null) setOuvert(adresseDemandee); }, [adresseDemandee]);
 
   const charger = useCallback(async () => {
     try {
@@ -85,6 +96,8 @@ function WebhooksSortants({ session }: { session: Session }) {
       setSecret({ titre: t('Adresse créée', 'Address created'), valeur: r.secret });
       setUrl('');
       setDescription('');
+      // Vidés, ils reprennent les événements par défaut à la relecture.
+      setTypes(new Set());
       await charger();
     } catch (err) {
       setErreur(err instanceof Error ? err.message : t('Création impossible', 'Creation failed'));
@@ -103,8 +116,11 @@ function WebhooksSortants({ session }: { session: Session }) {
     }
   }
 
+  const typesTouches = liste !== null && (types.size !== liste.typesParDefaut.length || liste.typesParDefaut.some((ty) => !types.has(ty)));
+  // 🔴 Le secret à l'écran compte comme une saisie en cours : il n'est montré qu'une fois, et le CSM qui remonterait la page
+  // le ferait disparaître avant qu'il soit copié.
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" {...(typesTouches || secret !== null ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       <div>
         <TitrePage>{t('Webhooks sortants', 'Outgoing webhooks')}</TitrePage>
         <IntroPage>
@@ -160,13 +176,15 @@ function WebhooksSortants({ session }: { session: Session }) {
       ) : (
         <div className="space-y-4">
           {liste.adresses.map((a) => (
-            <CarteAdresse
-              key={a.id} adresse={a} tenantId={session.tenantId} ouvert={ouvert === a.id} libelles={libelles}
-              basculer={() => setOuvert((o) => (o === a.id ? null : a.id))}
-              agir={agir}
-              montrerSecret={(valeur) => setSecret({ titre: t('Nouveau secret', 'New secret'), valeur })}
-              confirmer={confirmer}
-            />
+            <div key={a.id} data-testid={TESTID_CSM.adresseSortante(a.id)}>
+              <CarteAdresse
+                adresse={a} tenantId={session.tenantId} ouvert={ouvert === a.id} libelles={libelles}
+                basculer={() => setOuvert((o) => (o === a.id ? null : a.id))}
+                agir={agir}
+                montrerSecret={(valeur) => setSecret({ titre: t('Nouveau secret', 'New secret'), valeur })}
+                confirmer={confirmer}
+              />
+            </div>
           ))}
         </div>
       )}
@@ -266,7 +284,7 @@ function CarteAdresse({ adresse: a, tenantId, ouvert, libelles, basculer, agir, 
           </Bouton>
           <Bouton variante="secondaire" taille="petite" onClick={() => { void tourner(); }}>{t('Renouveler le secret', 'Rotate secret')}</Bouton>
           <Bouton variante="secondaire" taille="petite" data-testid="evt-journal" onClick={basculer}>{ouvert ? t('Masquer le journal', 'Hide log') : t('Journal', 'Log')}</Bouton>
-          <Bouton variante="discret" taille="petite" onClick={() => { void supprimer(); }}>{t('Supprimer', 'Delete')}</Bouton>
+          <Bouton variante="discret" taille="petite" data-testid={TESTID_CSM.adresseSortanteSupprimer(a.id)} onClick={() => { void supprimer(); }}>{t('Supprimer', 'Delete')}</Bouton>
         </div>
       </div>
       {essai && (

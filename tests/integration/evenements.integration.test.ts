@@ -85,14 +85,14 @@ describe.skipIf(!url)('webhooks sortants : adresses et envois (Postgres)', () =>
     // En cours, essai programmé : pas un orphelin, il ne se rejoue pas ; en retard de plus de 15 minutes, si.
     expect(await envois.rejouer(tenantId, id)).toBeNull();
     await pool.query(`update envois_evenements set prochain_essai_le = now() - interval '20 minutes' where id = $1`, [id]);
-    expect(await envois.rejouer(tenantId, id)).toEqual({ tentative: 1 });
+    expect(await envois.rejouer(tenantId, id)).toEqual({ tentative: 1, adresseId: a.id });
     await envois.noter(tenantId, id, 1, { statut: 'livre', code: 200, extrait: '', prochainEssai: null });
     e = await envois.pourEnvoi(tenantId, id);
     expect(e).toMatchObject({ statut: 'livre', tentatives: 2 });
     expect(await envois.pourEnvoi(autreTenantId, id)).toBeNull();
 
     // Un rejeu rouvre la fenêtre et rend la tentative à faire ; un envoi déjà en cours ne se rejoue pas.
-    expect(await envois.rejouer(tenantId, id)).toEqual({ tentative: 2 });
+    expect(await envois.rejouer(tenantId, id)).toEqual({ tentative: 2, adresseId: a.id });
     expect(await envois.rejouer(tenantId, id)).toBeNull();
     expect(await envois.rejouer(autreTenantId, id)).toBeNull();
     await adresses.supprimer(tenantId, a.id);

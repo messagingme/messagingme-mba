@@ -20,6 +20,7 @@ import { Bouton } from '@/components/Bouton';
 import { TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
 import { Enrolement, CodesSecours } from '@/components/SecondFacteur';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * MON COMPTE, DANS LA COQUILLE DE LA CONSOLE (passe 2, 2026-09-25). La page vivait seule, avec un lien
@@ -125,7 +126,7 @@ function EmailsDuProduit({ tenantId }: { tenantId: string }) {
 
   if (prefs === null) return null;
   return (
-    <section className="mt-6 max-w-md space-y-4 rounded-carte border border-ink-200 bg-white p-6" data-testid="emails-bloc">
+    <section className="mt-6 max-w-md space-y-4 rounded-carte border border-ink-200 bg-white p-6" data-testid={TESTID_CSM.emailsDeLaPersonne}>
       <h2 className="text-sm font-semibold text-ink-900">{t('E-mails de Messaging Me', 'Messaging Me e-mails')}</h2>
       <div>
         <label htmlFor="emails-langue" className="mb-1 block text-sm font-medium text-ink-900">{t('Langue des e-mails', 'E-mail language')}</label>

@@ -25,6 +25,7 @@ import { Bouton } from '@/components/Bouton';
 import { Modale } from '@/components/Modale';
 import { Icone } from '@/components/Icone';
 import { useFermeture } from '@/lib/use-offre';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { phraseInclusDans, type FonctionOffre, type VueOffre } from '@/lib/offre';
 
 /**
@@ -404,7 +405,7 @@ export function CanauxServices(p: {
                 </div>
                 {l.allume !== null && (
                   <Toggle
-                    testid={`canal-${service}-toggle`}
+                    testid={service === 'chaine' ? TESTID_CSM.chaineDeconnecter : `canal-${service}-toggle`}
                     checked={l.allume}
                     onChange={() => actionner(l.geste)}
                     disabled={l.geste === null || occupe(service)}

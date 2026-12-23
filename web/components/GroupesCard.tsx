@@ -12,6 +12,8 @@ import { inputCls } from '@/lib/ui';
 import { routeInconnue } from '@/lib/canaux-services';
 import { nomDeLOffre, offreQuiOuvre } from '@/lib/offre';
 import { useOffre } from '@/lib/use-offre';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { Bouton, classesBouton } from './Bouton';
 import { Icone } from './Icone';
 import { useConfirmation } from './Confirmation';
@@ -152,7 +154,7 @@ export function GroupesCard({ tenantId, membres }: { tenantId: string; membres: 
 
       <ul className="mt-4 divide-y divide-ink-100">
         {(groupes ?? []).map((g) => (
-          <li key={g.id} data-testid={`groupe-${g.id}`} className="py-2">
+          <li key={g.id} data-testid={TESTID_CSM.groupe(g.id)} className="py-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0 text-sm">
                 <span className="font-medium text-ink-900">{g.nom}</span>
@@ -168,15 +170,17 @@ export function GroupesCard({ tenantId, membres }: { tenantId: string; membres: 
                 >
                   {t('Modifier', 'Edit')}
                 </Bouton>
-                <button
-                  type="button"
-                  onClick={() => { void supprimer(g); }}
-                  disabled={busy}
-                  data-testid="groupe-supprimer"
-                  className="text-sm text-danger hover:text-danger-500 disabled:text-ink-400"
-                >
-                  {t('Supprimer', 'Delete')}
-                </button>
+                <span className="inline-flex" data-testid={TESTID_CSM.groupeSupprimer(g.id)}>
+                  <button
+                    type="button"
+                    onClick={() => { void supprimer(g); }}
+                    disabled={busy}
+                    data-testid="groupe-supprimer"
+                    className="text-sm text-danger hover:text-danger-500 disabled:text-ink-400"
+                  >
+                    {t('Supprimer', 'Delete')}
+                  </button>
+                </span>
               </div>
             </div>
             {enEdition === g.id && (
@@ -257,7 +261,7 @@ function EditionGroupe({ tenantId, groupe, candidats, busy, geste, onFini }: {
   }
 
   return (
-    <div className="mt-3 space-y-4 rounded-controle bg-ink-50 p-3" data-testid="groupe-edition">
+    <div className="mt-3 space-y-4 rounded-controle bg-ink-50 p-3" data-testid="groupe-edition" {...(change ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       <label className="block text-xs font-medium text-ink-700">
         {t('Nom', 'Name')}
         <input

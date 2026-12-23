@@ -3035,6 +3035,17 @@ avant d'être mis en ligne.
   qui vaut pour tout votre portail ; retirer une attestation, ce qui éteint les messages de la boutique. Éteindre est
   direct. Brancher un outil, le débrancher ou supprimer une automation HubSpot reste votre geste : pour débrancher (Shopify,
   WooCommerce, Klaviyo, HubSpot) et pour supprimer, il entoure exactement où cliquer.
+- **Le reste de l'espace qui n'engage aucune dépense, il le règle aussi** (2026-12-23) : les actions, les limites et les
+  fiches de connaissance d'un agent IA, les appels de vos connecteurs, les outils de vos serveurs MCP, les essais et les
+  rejeux de vos webhooks sortants, les groupes de l'équipe, le nom de l'espace, les e-mails que vous recevez de nous, l'essai
+  d'une boîte d'envoi, les liens de votre chaîne et vos widgets. Il ouvre l'écran et entoure la ligne ; un webhook essayé ou
+  rejoué s'ouvre sur son journal. Attendent votre accord dans le panneau, qui nomme l'objet : remplacer le texte d'une fiche
+  de connaissance, la consigne ou les champs d'une action, « Quand ne pas l'appeler » d'un outil MCP, les en-têtes, les
+  paramètres, les données ou le corps d'un appel de connecteur ; importer un serveur MCP, ce qui peut retirer un outil à vos
+  agents ; allumer le bouton d'un lien de chaîne ou la bulle d'un widget. Une publication de la chaîne et un numéro délié ou
+  relié attendent votre clic, sur la page qu'il prépare. Supprimer un agent, une action, un connecteur, un
+  serveur MCP, un webhook sortant, un groupe, une boîte d'envoi ou un widget, et déconnecter le numéro ou la chaîne, reste
+  votre geste : il entoure le bouton exact.
 - **Il ne clique jamais à votre place** : ce qui fait répondre un robot, publie un scénario ou allume une automation
   attend votre clic, sur la page qu'il ouvre ; la retouche d'un agent déjà en ligne s'applique dès votre oui dans la
   conversation. Pour publier un scénario qui ne fait rien partir hors de WhatsApp (ni e-mail, ni appel d'API) et ne fait

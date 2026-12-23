@@ -182,11 +182,11 @@ export const OUTILS_EVENEMENTS: OutilMcp[] = [
     ecran: () => LISTES.webhooks,
     async executer(deps: DepsMcp, tenantId, args, personne) {
       const id = typeof args.envoi_id === 'string' ? args.envoi_id : '';
-      valeurOuRefus(await rejouerEnvoi(deps.evenements.gestion, tenantId, id));
+      const { adresseId } = valeurOuRefus(await rejouerEnvoi(deps.evenements.gestion, tenantId, id));
       await deps.evenements.audit(
         tenantId, { userId: personne?.userId ?? null, email: null }, 'evenements.envoi_rejoue', { kind: 'envoi_evenements', id }, { via: 'mcp' },
       );
-      return { rejoue: true };
+      return { rejoue: true, endpoint_id: adresseId };
     },
   },
   /*

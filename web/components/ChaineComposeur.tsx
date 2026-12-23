@@ -17,6 +17,8 @@ import {
 } from '@/lib/chaine-apercu';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** Ce que chaque style MONTRE dans la barre. Le style lui-même vit dans `MARQUEURS`, ici c'est l'habillage. */
 const HABILLAGE: Record<StyleBarre, { fr: string; en: string; lettre: string; classe: string }> = {
@@ -92,7 +94,8 @@ export function ChaineComposeur(props: ChaineComposeurProps) {
   const reste = resteAAfficher(brouillon.texte.trim().length, MAX_TEXTE_POST);
 
   return (
-    <div className="space-y-4" data-testid="chaine-composeur">
+    <div className="space-y-4" data-testid="chaine-composeur"
+      {...(brouillon.texte !== '' || brouillon.imageUrl !== '' || brouillon.linkId !== '' ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       {/* 🔴 UN `div`, PAS UN `label`, ET LE LIBELLÉ POINTE LA ZONE DE TEXTE PAR SON `id`. Un `label` sans
           `for` s'associe à son PREMIER descendant labelable : depuis que la barre d'outils vit à l'intérieur,
           ce n'était plus le `textarea` mais le bouton Gras. Cliquer sur le mot « Message » mettait donc du
@@ -209,7 +212,7 @@ export function ChaineComposeur(props: ChaineComposeurProps) {
               className={`${inputCls} mt-3`}
               value={brouillon.linkId}
               onChange={(e) => onChange({ ...brouillon, linkId: e.target.value })}
-              data-testid="chaine-lien"
+              data-testid={TESTID_CSM.chaineLiens}
             >
               <option value="">{t('Aucun bouton', 'No button')}</option>
               {/* ⚠️ L'état allumé du lien ne s'affiche PAS ici, et c'est délibéré : publier rallume le lien

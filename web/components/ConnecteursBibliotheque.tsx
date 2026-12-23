@@ -391,7 +391,7 @@ function Source({ source, busy, epreuve, onEprouver, onPatch, onModifier, onSupp
             </Bouton>
           )}
           <button
-            data-testid={`source-supprimer-${source.id}`}
+            data-testid={TESTID_CSM.connecteurSupprimer(source.id)}
             disabled={occupe}
             onClick={onSupprimer}
             className="rounded-controle border border-ink-300 px-3 py-1.5 text-sm text-danger hover:bg-danger-50 disabled:opacity-40"

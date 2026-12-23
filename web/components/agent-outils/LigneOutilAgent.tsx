@@ -143,7 +143,7 @@ export function ActionsOutil({ prefixe, cle, nom, pose, actif, activable, busy, 
               className="text-ink-500 hover:underline disabled:opacity-40">
               {ouvert ? t('Fermer', 'Close') : t('Modifier', 'Edit')}
             </button>
-            <button type="button" data-testid={`${prefixe}-retirer-${cle}`} disabled={busy} onClick={onRetirer}
+            <button type="button" data-testid={prefixe === 'outil' ? TESTID_CSM.outilSupprimer(cle) : `${prefixe}-retirer-${cle}`} disabled={busy} onClick={onRetirer}
               title={t('Supprimer', 'Delete')} aria-label={t(`Supprimer « ${nom} »`, `Delete “${nom}”`)}
               className="rounded-controle px-1.5 text-sm text-danger hover:bg-danger-50 disabled:opacity-40">
               <Icone nom="fermer" taille="petite" />

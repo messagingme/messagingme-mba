@@ -1,7 +1,7 @@
 import {
-  CHEMIN_CSM, cleDEtiquette, cleDOutilDAgent, cleDeSuppression, estCleSure, estIdCsm, GENRES_AGENT_META, OBJETS_CSM, TESTID_CSM,
-  TESTID_DES_REPERES, type CibleConsole, type FonctionHubspotCsm, type GenreAgentMeta, type OngletAgentCsm, type OngletAgentMeta,
-  type TypeObjetCsm,
+  CHEMIN_CSM, cleDEtiquette, cleDObjetASupprimer, cleDOutilDAgent, cleDeSuppression, estCleSure, estIdCsm, GENRES_AGENT_META, OBJETS_CSM, TESTID_CSM,
+  TESTID_DES_REPERES, type CibleConsole, type FonctionHubspotCsm, type GenreAgentMeta, type GenreASupprimer, type OngletAgentCsm,
+  type OngletAgentMeta, type TypeObjetCsm,
 } from '../../../web/lib/partage/cibles-console';
 import { SOCLE_FIELDS } from '../../../web/lib/partage/champs';
 
@@ -102,6 +102,10 @@ const ligneDuScenario = (id: string | null): CibleConsole =>
 /** Un tableau enregistré, ouvert dans Mes tableaux (`?tableau=`) et son cadre entouré ; la page seule sinon. */
 const tableau = (id: string | null): CibleConsole =>
   (id === null ? page(CHEMIN_CSM.tableaux) : { chemin: CHEMIN_CSM.tableau(id), testid: TESTID_CSM.tableauOuvert(id) });
+
+/** L'adresse d'un webhook sortant, son journal ouvert (`?adresse=`) et sa carte entourée ; la page seule sinon. */
+const adresseSortante = (id: string | null): CibleConsole =>
+  (id === null ? page(CHEMIN_CSM.adressesSortantes) : { chemin: CHEMIN_CSM.adresseSortante(id), testid: TESTID_CSM.adresseSortante(id) });
 
 /** Une publicité, sa ligne (`?id=`, que la page relit : archivée, elle déplie les archivées). */
 const publicite = (id: string | null): CibleConsole =>
@@ -459,6 +463,43 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   },
   set_meta_agent_budget: () => agentMeta('activation', TESTID_CSM.mbaPlafond),
   test_meta_agent: (args, v) => deLAgentMeta('test', TESTID_CSM.mbaEssai, TESTID_CSM.mbaEssais, cle(lu(v, 'conversation_id'), args.conversation_id)),
+
+  // 🔴 L'AGENT IA, LES CONNECTEURS, LES WEBHOOKS SORTANTS, L'ÉQUIPE, LA CHAÎNE ET LE WIDGET (parité des deux CSM, lot 11),
+  // toujours l'objet dans sa liste. Une action est un outil de l'agent, sa ligne dans l'onglet Outils.
+  set_agent_action: outilDeLAgent((args, v) => uuid(lu(v, 'action', 'action_id'), minuscules(args.action_id))),
+  set_agent_limits: ongletDeLAgent('perimetre'),
+  update_knowledge: (args) => {
+    const [a, f] = [uuid(minuscules(args.agent_id)), uuid(minuscules(args.fiche_id))];
+    if (a === null) return page(CHEMIN_CSM.agents);
+    return { chemin: CHEMIN_CSM.agent(a, 'connaissance'), testid: f === null ? TESTID_CSM.agentContenu(a, 'connaissance') : TESTID_CSM.connaissanceLigne(f) };
+  },
+  // L'appel, sa ligne dans son système déplié : `CHEMIN_CSM.appel` ouvrirait son éditeur, dont une saisie écraserait la suite.
+  update_connector_call: (args, v) => {
+    const appel = uuid(minuscules(args.call_id), lu(v, 'appel', 'id'));
+    const s = uuid(lu(v, 'appel', 'sourceId'));
+    return appel === null || s === null ? systeme(s) : { chemin: CHEMIN_CSM.connecteur(s), testid: TESTID_CSM.appelConnecteur(appel) };
+  },
+  preview_mcp_import: (args) => ligne(CHEMIN_CSM.connecteursMcp, TESTID_CSM.serveurMcp, uuid(minuscules(args.server_id))),
+  import_mcp_tools: (args) => ligne(CHEMIN_CSM.connecteursMcp, TESTID_CSM.serveurMcp, uuid(minuscules(args.server_id))),
+  set_mcp_tool_proposed: (args) => ligne(CHEMIN_CSM.connecteursMcp, TESTID_CSM.outilMcp, uuid(minuscules(args.tool_id))),
+  update_mcp_tool: (args) => ligne(CHEMIN_CSM.connecteursMcp, TESTID_CSM.outilMcp, uuid(minuscules(args.tool_id))),
+  // Un essai ou un rejeu se lit dans le journal de son adresse, que la page ouvre ; un seul envoi, par l'adresse qu'il rend.
+  send_test_event: (args) => adresseSortante(uuid(minuscules(args.adresse_id))),
+  replay_failed_deliveries: (args) => adresseSortante(uuid(minuscules(args.endpoint_id))),
+  replay_webhook_delivery: (_args, v) => adresseSortante(uuid(lu(v, 'endpoint_id'))),
+  create_group: (_args, v) => ligne(CHEMIN_CSM.equipe, TESTID_CSM.groupe, uuid(lu(v, 'id'))),
+  update_group: (args, v) => ligne(CHEMIN_CSM.equipe, TESTID_CSM.groupe, uuid(lu(v, 'id'), minuscules(args.group_id))),
+  rename_workspace: () => ({ chemin: CHEMIN_CSM.equipe, testid: TESTID_CSM.espaceNom }),
+  set_email_preferences: () => ({ chemin: CHEMIN_CSM.compte, testid: TESTID_CSM.emailsDeLaPersonne }),
+  test_email_account: (args) => ligne(CHEMIN_CSM.boitesEmail, TESTID_CSM.boiteEmail, uuid(minuscules(args.account_id))),
+  // Un lien neuf n'est porté par aucune publication : la liste où on le choisit. Allumé ou éteint, la publication qui le porte.
+  create_channel_link: () => ({ chemin: CHEMIN_CSM.chaine, testid: TESTID_CSM.chaineLiens }),
+  set_channel_link: (args) => ligne(CHEMIN_CSM.chaine, TESTID_CSM.chaineLien, uuid(minuscules(args.link_id))),
+  request_channel_activation: () => ({ chemin: CHEMIN_CSM.chaine, testid: TESTID_CSM.chaineVide }),
+  // Ces deux-là rendent leur bouton du oui, que la règle commune ouvre d'abord ; sans lui, leur écran.
+  prepare_channel_post: () => page(CHEMIN_CSM.chaine),
+  set_number_link: () => ({ chemin: CHEMIN_CSM.accueil, testid: TESTID_CSM.carteNumero }),
+  update_widget: (_args, v) => ligne(CHEMIN_CSM.widgets, TESTID_CSM.widgetCarte, cle(lu(v, 'widget', 'code'))),
 };
 
 /** Les écritures qui n'ouvrent rien, chacune avec sa raison (le test l'exige). */
@@ -483,21 +524,12 @@ export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
 export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
   // Les contacts, les champs et l'Inbox en sont sortis au lot 7 de la parité ; les scénarios, les formulaires, les modèles
   // d'e-mail, les messages RCS et les publicités, au lot 8 ; l'agent de Meta, au lot 9 ; HubSpot, Shopify et WooCommerce, au
-  // lot 10.
-  // Le reste du catalogue.
-  'buy_credit', 'change_plan_quantity',
-  'create_channel_link', 'create_group', 'import_mcp_tools',
-  'manage_number_subscription', 'prepare_channel_post', 'preview_mcp_import',
-  'rename_workspace', 'replay_failed_deliveries', 'replay_webhook_delivery',
-  'request_channel_activation', 'resubscribe_number', 'return_number_at_plan_end',
-  'send_test_event', 'set_agent_action', 'set_agent_limits', 'set_channel_link',
-  'set_email_preferences', 'set_mcp_tool_proposed', 'set_number_link', 'set_pro_cancellation',
-  'start_pro_now', 'take_credit_line', 'test_email_account',
-  'update_connector_call', 'update_group',
-  'update_knowledge', 'update_mcp_tool',
+  // lot 10 ; l'agent IA, les connecteurs, les webhooks sortants, l'équipe, la chaîne et le widget, au lot 11.
+  // Ce qui engage une dépense ou l'abonnement.
+  'buy_credit', 'change_plan_quantity', 'manage_number_subscription', 'resubscribe_number', 'return_number_at_plan_end',
+  'set_pro_cancellation', 'start_pro_now', 'take_credit_line',
   // La marque « un document par destinataire » (lot C du plan du 2026-12-18) : l'écran Modèles ne la montre pas.
   'set_template_per_recipient_document',
-  'update_widget',
 ]);
 
 /**
@@ -575,6 +607,15 @@ const suppressionDeLAgentMeta = (
   },
 });
 
+/** La suppression d'un objet de l'espace (lot 11) : son bouton, sur sa ligne, par son genre et son identifiant. */
+const suppression = (genre: GenreASupprimer, argument: string, ecran: string, lecture: string, note: string): BoutonDExclusion => ({
+  libelle: 'Supprimer', objet: 'objet_supprimer', ecran, lecture, note,
+  cle: (args) => {
+    const id = uuid(minuscules(args[argument]));
+    return id === null ? null : cleDObjetASupprimer(genre, id);
+  },
+});
+
 /** Débrancher un outil (lot 10) : son bouton, à une place fixe. L'appel ne porte aucun argument, la clé est l'outil lui-même. */
 const debranchement = (outil: string, libelle: string, lecture: string, note: string): BoutonDExclusion => ({
   libelle, objet: 'integration_debrancher', ecran: OBJETS_CSM.integration_debrancher.cible(outil).chemin, lecture, note, cle: () => outil,
@@ -640,6 +681,38 @@ export const BOUTONS_DES_EXCLUSIONS: Readonly<Record<string, BoutonDExclusion>> 
     'l’interrupteur de la synchro, sur l’Accueil, ouvre la fenêtre qui porte ce bouton (synchro en pause ou espace sans numéro,'
       + ' le bouton est sur la carte) ; tous les numéros de l’espace cessent de se synchroniser. Pour une pause seulement, vous'
       + ' pouvez la mettre vous-même (set_hubspot_sync)'),
+  // L'agent IA, les connecteurs, les webhooks sortants, l'équipe, le widget, le numéro et la chaîne (lot 11). ⚠️
+  // `delete_knowledge` n'y est pas : son « Supprimer » n'existe qu'une fois la fiche ouverte.
+  delete_agent: suppression('agent', 'agent_id', CHEMIN_CSM.agents, 'list_agents',
+    'ses conversations, ses outils et sa connaissance partent avec lui, sans retour, et les blocs de scénario qui s’en servent'
+      + ' ne répondent plus ; pour l’arrêter seulement, vous pouvez le désactiver vous-même (activate_agent)'),
+  delete_agent_action: {
+    libelle: 'Supprimer', objet: 'objet_supprimer', ecran: CHEMIN_CSM.agents, lecture: 'get_agent',
+    note: 'une croix, au bout de la ligne de l’action ; son historique part avec elle, et une automation qui partait d’elle ne part plus',
+    cle: (args) => {
+      const [a, o] = [uuid(minuscules(args.agent_id)), uuid(minuscules(args.action_id))];
+      return a === null || o === null ? null : cleDObjetASupprimer('action', cleDOutilDAgent(a, o));
+    },
+  },
+  delete_connector_system: suppression('systeme', 'system_id', CHEMIN_CSM.connecteurs, 'list_connector_systems',
+    'sa clé part avec lui, sans retour ; refusé tant qu’un outil actif d’un agent ou un appel enregistré en dépend'),
+  delete_connector_call: suppression('appel', 'call_id', CHEMIN_CSM.connecteurs, 'list_connector_calls',
+    'sans retour ; le bouton reste grisé tant qu’un agent ou un scénario s’en sert'),
+  delete_mcp_server: suppression('serveur', 'server_id', CHEMIN_CSM.connecteursMcp, 'list_mcp_servers',
+    'ses outils importés et leurs réglages partent avec lui, sans retour ; refusé tant qu’un agent a un de ses outils actif'),
+  delete_webhook_endpoint: suppression('adresse', 'adresse_id', CHEMIN_CSM.adressesSortantes, 'list_webhook_endpoints',
+    'son journal part avec elle, et plus aucun événement ne lui est envoyé ; le bouton « Mettre en pause », à côté, l’arrête sans la perdre'),
+  delete_group: suppression('groupe', 'group_id', CHEMIN_CSM.equipe, 'list_groups',
+    'ses conversations sans agent reviennent dans les non affectées ; ses membres gardent les leurs'),
+  delete_email_account: suppression('boite', 'account_id', CHEMIN_CSM.boitesEmail, 'list_email_accounts',
+    'les scénarios qui envoient par elle restent enregistrés mais n’envoient plus rien'),
+  delete_widget: suppression('widget', 'widget_id', CHEMIN_CSM.widgets, 'list_widgets',
+    'la bulle disparaît du site, sans retour ; pour l’éteindre seulement, vous pouvez le faire vous-même (update_widget, actif: false)'),
+  disconnect_number: debranchement('numero', 'Déconnecter le numéro', 'get_disconnection_impact',
+    'le numéro quitte l’espace pour de bon et ses conversations s’effacent ; pour couper les messages sans rien perdre, vous'
+      + ' pouvez préparer un numéro délié (set_number_link)'),
+  disconnect_channel: debranchement('chaine', 'Débrancher', 'get_channel_state',
+    'l’interrupteur de la carte de la chaîne, sur l’Accueil, puis « Débrancher » dans la fenêtre qui s’ouvre ; ses identifiants s’oublient ; les liens et les publications déjà parties gardent leurs boutons'),
 };
 
 /**

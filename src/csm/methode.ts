@@ -275,6 +275,10 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
       '  HubSpot, ses fonctions, ses champs, son Inbox et sa synchro. Allumer un message qui part à de vrais clients attend son',
       '  clic dans le panneau. Pour une boutique, ce clic vaut l’attestation du marchand : donnez-la à l’outil',
       '  (`customers_consent_attested`), sans la demander avant dans la conversation, quoi qu’en dise la fiche de l’outil.',
+      // Lot 11 : le dernier morceau de l'espace qui n'engage aucune dépense.
+      '- Les actions et les limites d’un agent IA, ses fiches de connaissance, les appels des connecteurs, les outils des',
+      '  serveurs MCP, les essais et les rejeux des webhooks sortants, les groupes, le nom de l’espace, la chaîne et les widgets',
+      '  se règlent par vous. Une publication de la chaîne et un numéro délié ou relié partent au clic que l’outil prépare.',
     ]),
     '- Un paiement se confirme par le serveur, pas par la parole : relisez `get_plan` ou `get_credit` avant de dire',
     '  « c’est fait ».',

@@ -16,6 +16,7 @@ import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
 import { useChargement } from '@/lib/use-chargement';
 import { Icone } from '@/components/Icone';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Écran « SMTP email » (menu Tools, admin-only ; « Boîtes email » du menu du compte jusqu'au 2026-10-13) : connecte une ou plusieurs boîtes SMTP, utilisées par le
@@ -218,7 +219,7 @@ function EmailAccountsInner({ session }: { session: Session }) {
             </thead>
             <tbody>
               {accounts.map((a) => (
-                <tr key={a.id} className="border-b border-ink-50 last:border-0">
+                <tr key={a.id} data-testid={TESTID_CSM.boiteEmail(a.id)} className="border-b border-ink-50 last:border-0">
                   <td className="px-5 py-3 font-medium text-ink-900">
                     {a.label}
                     {a.fournisseur === 'gmail' && (
@@ -245,7 +246,7 @@ function EmailAccountsInner({ session }: { session: Session }) {
                       )}
                       <button onClick={() => startTest(a.id)} className="text-brand-600 hover:underline">{t('Tester', 'Test')}</button>
                       <button onClick={() => startEdit(a)} className="text-ink-500 hover:text-ink-900">{t('Modifier', 'Edit')}</button>
-                      <button onClick={() => void remove(a)} className="text-danger hover:text-danger-500">{t('Supprimer', 'Delete')}</button>
+                      <button data-testid={TESTID_CSM.boiteEmailSupprimer(a.id)} onClick={() => void remove(a)} className="text-danger hover:text-danger-500">{t('Supprimer', 'Delete')}</button>
                     </div>
                   </td>
                 </tr>

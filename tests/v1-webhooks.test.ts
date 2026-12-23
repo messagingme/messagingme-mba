@@ -72,7 +72,7 @@ function monter(o: { limite?: number | null; couteux?: number } = {}) {
     envois: {
       noterEssai: async () => {},
       journal: async (t, _id, p) => { appels.push({ quoi: `journal:${p.limite}:${p.avant?.toISOString() ?? '-'}`, tenantId: t }); return [ENVOI]; },
-      rejouer: async (t, envoiId) => { appels.push({ quoi: 'rejouer', tenantId: t }); return envoiId === ENVOI.id && t === 't1' ? { tentative: 4 } : null; },
+      rejouer: async (t, envoiId) => { appels.push({ quoi: 'rejouer', tenantId: t }); return envoiId === ENVOI.id && t === 't1' ? { tentative: 4, adresseId: 'a1' } : null; },
       rejouerEchecs: async (t, _id, depuis) => { appels.push({ quoi: `rejouerEchecs:${depuis.toISOString()}`, tenantId: t }); return [{ id: ENVOI.id, tentative: 4 }]; },
     },
     limiteAdresses: async () => (o.limite === undefined ? null : o.limite),

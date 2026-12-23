@@ -236,7 +236,7 @@ export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif, a
                   {libelleUsage(r.outils, r.scenarios?.length ?? 0, t)}
                 </span>
                 <button
-                  data-testid={`requete-supprimer-${r.id}`}
+                  data-testid={TESTID_CSM.appelSupprimer(r.id)}
                   disabled={busy || r.outils > 0 || (r.scenarios?.length ?? 0) > 0}
                   title={r.outils > 0 || (r.scenarios?.length ?? 0) > 0
                     ? t('Retirez-le d’abord des agents et des scénarios qui l’utilisent.', 'Remove it from the agents and scenarios using it first.')

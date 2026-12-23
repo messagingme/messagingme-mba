@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: 052686
+source_empreinte: 3be6e6
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -43,6 +43,10 @@ garde un « voir » pour y revenir. « Votre besoin », en tête du panneau, ré
   automations HubSpot, les champs importés et la synchro, puis entoure ce qu'il a changé. Allumer un message qui part à vos
   clients attend votre accord ; pour une boutique, il vaut aussi votre attestation que ses clients ont accepté vos
   messages. Brancher ou débrancher un outil reste votre geste ; pour débrancher, il entoure où cliquer.
+- Le reste de votre espace : les actions, les limites et la connaissance d'un agent IA, vos connecteurs et serveurs MCP,
+  les essais de vos webhooks sortants, les groupes de l'équipe, votre chaîne et vos widgets. Ce qui remplace un texte,
+  importe les outils d'un serveur MCP, allume un widget ou le bouton d'un lien de chaîne attend votre accord ; publier sur
+  la chaîne et délier le numéro attendent votre clic.
 - Ses adresses se cliquent : celles de la console ouvrent l'écran à côté du panneau. Un document de votre poste (un PDF,
   une image) entre dans la médiathèque par le bouton « Ajouter un document à la médiathèque », sous la conversation, et
   le CSM reçoit son adresse.
@@ -61,8 +65,8 @@ une automation attend votre clic, sur la page qu'il ouvre ; la retouche d'un age
   la publication emporte autre chose (un e-mail, un appel). Dès votre clic sur un bouton qu'il a préparé, il le sait et
   passe à la suite, sans que vous ayez à le relancer.
 - Il ne supprime rien de lui-même, ne vide aucune valeur sans votre accord, ne connecte aucun compte, ne vous demande ni clé ni mot de passe, et n'écrit à aucun
-  contact sans votre clic. Pour supprimer une campagne, un segment ou une étiquette, ou arrêter une campagne, il ouvre
-  l'écran et entoure le bouton exact : c'est vous qui cliquez.
+  contact sans votre clic. Pour supprimer une campagne, un segment, un agent IA, un groupe ou un widget par exemple, ou
+  arrêter une campagne, il ouvre l'écran et entoure le bouton exact : c'est vous qui cliquez.
 
 **4. Les cas particuliers.** Quatre moments où le CSM s'y prend autrement :
 
