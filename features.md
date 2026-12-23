@@ -3689,6 +3689,14 @@ scénario, comment importer des contacts.
   propose d'écrire au support (2026-12-22) ; un navigateur qui bloque Facebook est nommé, avec le geste à faire
   (2026-12-23) ; et une connexion restée en route reçoit un e-mail d'aide (« Les e-mails de Messaging Me aux
   administrateurs »).
+- ✅ **Un assistant IA qui écrit en premier, sur WhatsApp** (2026-12-23) : au-dessus du bouton qui garde l'application, un champ
+  facultatif, « Votre numéro WhatsApp, pour vous aider si ça bloque ». Le laisser vaut accord, et la phrase dessous le dit. Si
+  aucun numéro n'est relié deux minutes après un échec, ou un quart d'heure après une fenêtre restée muette, l'assistant IA de
+  Messaging Me lui écrit, une seule fois par espace, dans la langue de son écran (ou celle du pays de son numéro si l'écran est
+  en anglais), puis répond seul : il guide un geste à la fois, lit les captures d'écran (pas les vocaux, il demande d'écrire) et
+  passe la main à l'équipe de Messaging Me quand il ne sait pas. STOP arrête tout ; vider le champ avant de quitter la page
+  retire le numéro. Il n'écrit qu'à qui garde l'application WhatsApp Business, et ne répond qu'à ceux à qui il a écrit. WhatsApp ou
+  l'e-mail d'aide, jamais les deux : l'e-mail part quand WhatsApp ne peut pas.
 - ⚠️ **La fin du parcours** : à l'essai réel 161, le premier passage (le moyen de paiement ajouté dans la fenêtre, puis
   « Terminer ») n'a pas rattaché le numéro, la page n'ayant reçu aucune réponse de Meta ; le second, avec le
   portefeuille et le compte déjà créés, a abouti. Relancer la connexion termine donc le rattachement.
@@ -5370,7 +5378,8 @@ boîte par sous-menu.
 - ✅ **La connexion du numéro n'a pas abouti** (2026-12-23, un e-mail de service) : dès la première fenêtre de Meta qui ne
   va pas au bout, trois à quatre minutes après l'échec (une vingtaine de minutes si la fenêtre est restée muette ou la page quittée), un
   e-mail aide à reprendre, au texte de ce qui a bloqué : la fenêtre a perdu le lien avec la page, le code à valider, le
-  compte Meta à choisir, ou un texte général. Un seul par espace, jamais à qui s'est relié entre-temps.
+  compte Meta à choisir, ou un texte général. Un seul par espace, jamais à qui s'est relié entre-temps, ni à qui l'assistant IA
+  aide déjà sur WhatsApp (« Garder son application WhatsApp Business »).
 - ✅ **La vidéo du geste, dans l'e-mail** (2026-12-23) : ces e-mails d'aide montrent le film de ce qui a bloqué (valider le code,
   choisir son compte Meta, ou tout le parcours jusqu'au dernier bouton), en version téléphone quand l'essai s'est fait sur un
   téléphone. Ces films montrent l'application WhatsApp Business gardée : qui prend un numéro fourni ou relie le sien par l'API

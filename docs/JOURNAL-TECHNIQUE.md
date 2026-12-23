@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : l'aide WhatsApp à la connexion, écrite partout avant d'être ouverte
+
+L'essai réel fini, Julien demande de l'ouvrir. Ses textes partent d'abord : une fonction que les clients voient sans que l'aide, le
+bot et la page RGPD n'en disent rien est une fonction à moitié livrée.
+
+- **Où** : la fiche « Garder mon application WhatsApp Business », en trois langues ; la fiche des e-mails, qui promettait un
+  e-mail même à qui l'assistant écrit ; `features.md` ; la page RGPD de la vitrine ; le manuel, avec ce que la variable ouvre sur
+  chaque service.
+- **La durée n'était pas celle qu'on croyait** : « les numéros laissés s'effacent à 30 jours » ne vaut que pour leur table. Une
+  aide partie dépose une fiche dans l'espace d'aide, et une fiche ne s'efface que sur demande. La page dit les deux cas.
+
 ## 2026-12-23 : la console au téléphone, un écran à la fois
 
 Demande de Julien : au téléphone, l'en-tête montrait trois sections, l'Inbox s'ouvrait sur son menu de dossiers et repoussait les

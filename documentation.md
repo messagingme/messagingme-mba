@@ -463,7 +463,11 @@ gel tombe. La file se purge à 30 jours, et la purge RGPD d'une fiche efface ses
 
 **L'aide WhatsApp à la connexion du numéro** (`src/application/aide-connexion.ts`, migration 0370) : le seul message qui
 écrive en premier par cette filière, mode `aide_connexion`, et la porte ne l'accepte que de l'espace
-`ESPACE_AIDE_WHATSAPP` (vide = tout éteint ; l'API, elle, porte `espaceAide: null` et n'écrit jamais en premier). Le client
+`ESPACE_AIDE_WHATSAPP` (vide = tout éteint ; l'API, elle, porte `espaceAide: null` et n'écrit jamais en premier). Elle se pose
+sur trois services, et chacun en lit un morceau : l'API, qui montre le champ au client ; les workers, qui écrivent et répondent ;
+`mba-application`, qui joint les captures. Sur la machine des workers seule, l'agent se travaille et s'essaie sans qu'aucun client ne voie
+le champ : 🔴 la poser sur l'API, c'est ouvrir l'aide, et la vider la referme (les numéros déjà laissés gardent leur aide). Sur le
+conteneur, elle est en clair, et un PATCH remplace TOUTE la table des variables (`DEPLOY.md`). Le client
 laisse son numéro s'il le veut (`POST /tenants/:tenantId/embedded-signup/aide`, indicatif exigé ; la configuration de la
 fenêtre dit par `aideWhatsApp` si la page le demande) : une ligne par espace dans `aides_connexion`. Le balayage
 `aide-connexion-whatsapp` (worker, chaque minute) prend celles sans numéro relié dont la dernière étape de fenêtre a plus de deux
@@ -475,6 +479,8 @@ le balayage de l'e-mail se tait tant que WhatsApp tient l'aide (`TIENT_L_AIDE`),
 refuse, que `AIDE_WHATSAPP_PAR_JOUR` est atteint, que ce numéro a déjà été aidé, que la journée est passée, ou que WhatsApp
 refuse le message, même après coup. Un client qui laisse son numéro APRÈS avoir reçu l'e-mail reçoit le message : il le demande. L'état s'écrit après le geste, qui est idempotent : une passe interrompue se reprend sans rien doubler. Les
 numéros laissés s'effacent à 30 jours ; la ligne reste si l'aide est partie (elle dit que l'espace a été aidé), sinon elle part.
+La fiche déposée dans l'espace d'aide, elle, reste avec son numéro (seul son fil suit la conservation de l'espace) : la page RGPD de la
+vitrine (`site/confiance/rgpd/`) dit exactement cela, et change avec l'une ou l'autre.
 
 🔴 **Seulement qui garde l'application WhatsApp Business** : le champ n'apparaît que devant le bouton de la coexistence, et le
 balayage passe à l'e-mail (`hors_coexistence`) quand la dernière fenêtre ouverte n'en était pas une. **Et l'agent ne répond
