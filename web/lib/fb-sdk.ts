@@ -31,6 +31,10 @@ export interface FbLoginResponse {
  * fenêtre de Meta jamais ouverte, et rien au journal pour le dire). `raison` : le script refusé (`sdk_bloque`, un bloqueur
  * de pub ou la protection anti-pistage du navigateur), ou chargé sans `FB` (`sdk_absent`). La page de connexion la signale
  * (`fenetre_non_ouverte`).
+ *
+ * Le même message pour les deux (2026-12-23, cinq clics de suite sur « bloqueur de pub ? ») : un bloqueur refuse le script
+ * ou le remplace par un vide, et la personne a le même geste à faire. Il dit quoi faire, pas ce qui a échoué.
+ * « Depuis le début » : la page du lien de Claude Code efface son jeton de l'adresse, la recopier ailleurs mène à « lien expiré ».
  */
 export class SdkFacebookIndisponible extends Error {
   constructor(message: string, readonly raison: 'sdk_bloque' | 'sdk_absent') {
@@ -38,6 +42,11 @@ export class SdkFacebookIndisponible extends Error {
     this.name = 'SdkFacebookIndisponible';
   }
 }
+
+const messageSdkBloque = (t: (fr: string, en?: string) => string): string => t(
+  'Votre navigateur bloque le script de Facebook qui ouvre la fenêtre de Meta : un bloqueur de publicités, une extension de confidentialité, sa propre protection contre le pistage ou un antivirus. Désactivez ce blocage pour cette page et rechargez-la. Si rien ne change, recommencez depuis le début dans un autre navigateur, ou avec une autre connexion internet.',
+  'Your browser is blocking the Facebook script that opens Meta’s window: an ad blocker, a privacy extension, its own tracking protection or an antivirus. Turn that blocking off for this page and reload it. If nothing changes, start again from the beginning in another browser, or on another internet connection.',
+);
 
 let fbSdkLoading: Promise<void> | null = null;
 
@@ -50,13 +59,13 @@ export function loadFbSdk(appId: string, version: string, t: (fr: string, en?: s
     s.async = true;
     s.defer = true;
     s.onload = () => {
-      if (!window.FB) { fbSdkLoading = null; reject(new SdkFacebookIndisponible(t('SDK Facebook indisponible', 'Facebook SDK unavailable'), 'sdk_absent')); return; }
+      if (!window.FB) { fbSdkLoading = null; reject(new SdkFacebookIndisponible(messageSdkBloque(t), 'sdk_absent')); return; }
       window.FB.init({ appId, autoLogAppEvents: false, xfbml: false, version });
       resolve();
     };
     s.onerror = () => {
       fbSdkLoading = null;
-      reject(new SdkFacebookIndisponible(t('chargement du SDK Facebook impossible (bloqueur de pub ?)', 'could not load the Facebook SDK (ad blocker?)'), 'sdk_bloque'));
+      reject(new SdkFacebookIndisponible(messageSdkBloque(t), 'sdk_bloque'));
     };
     document.head.appendChild(s);
   });

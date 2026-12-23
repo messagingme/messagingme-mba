@@ -100,6 +100,15 @@ Ce que les relectures du devis et des fichiers ont laissé :
 - **Par 360dialog**, le numéro remplacé reste délié : « Relier » à faire ensuite, sans que `/ops` le dise.
 - **Un webhook de l'ancien identifiant arrivé après** échappe à la purge d'un contact, la rétention seule l'efface.
 
+## 🟡 Le script de Facebook bloqué sur ordinateur : ouvrir le secours, ou le retirer (2026-12-23)
+
+Plan `docs/superpowers/plans/2026-12-23-script-facebook-bloque.md`. La redirection est écrite, sous `?essai=redirection`.
+L'essai réel tranche : numéro relié, la marque tombe et le texte de `plusieurs_comptes` (« depuis un ordinateur ») se relit ;
+fini sur le WhatsApp Manager de Meta, `secoursParRedirection` se retire.
+
+Déjà là avant ce lot : le bouton se libère avant que `fenetre_non_ouverte` soit écrite (`web/lib/connexion-numero.ts`). Un second
+clic très rapide peut donc se lire « restée sans issue » et alerter à tort.
+
 ## 🟡 La connexion par redirection sur téléphone : ce que la relecture a laissé (2026-12-21, aucun rouge en production)
 
 Plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`.

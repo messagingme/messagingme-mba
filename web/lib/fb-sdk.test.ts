@@ -33,10 +33,14 @@ describe('ouvrirFenetreMeta', () => {
     scripts[0]!.onerror!();
     await expect(bloque).rejects.toMatchObject({ raison: 'sdk_bloque' });
     await expect(bloque).rejects.toBeInstanceOf(SdkFacebookIndisponible);
+    // Le message dit quoi faire : il est resté « bloqueur de pub ? » devant quelqu'un qui a cliqué cinq fois (2026-12-23).
+    await expect(bloque).rejects.toThrow(/Désactivez ce blocage pour cette page et rechargez-la.*recommencez depuis le début dans un autre navigateur/);
     // Le chargeur est remis à zéro : le clic suivant retente, et un script chargé sans FB se dit autrement.
     const absent = ouvrirNeuf('app', 'v23.0', t, ouvrir);
     scripts[1]!.onload!();
     await expect(absent).rejects.toMatchObject({ raison: 'sdk_absent' });
+    // Un bloqueur remplace aussi le script par un vide : même geste, même message.
+    await expect(absent).rejects.toThrow(/Désactivez ce blocage pour cette page/);
     expect(ouvrir).not.toHaveBeenCalled();
   });
 

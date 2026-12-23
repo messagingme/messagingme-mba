@@ -5,6 +5,20 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : le script de Facebook bloqué par le navigateur, la page dit quoi faire
+
+Plan `docs/superpowers/plans/2026-12-23-script-facebook-bloque.md`, la console seule.
+
+- **Un espace neuf a cliqué cinq fois en un quart d'heure** sur « Ouvrir la fenêtre de Meta », sur ordinateur, sans que rien
+  ne s'ouvre. Le journal du parcours portait la cause (`sdk_bloque`) depuis le 21 ; le client, lui, lisait « bloqueur de
+  pub ? » et recommençait. Contrôlé avant d'accuser son navigateur : la CSP autorise le script, il se charge depuis notre page.
+- **Le message dit maintenant le geste** : désactiver le bloqueur pour la page et recharger, ou changer de navigateur. Le même
+  pour un script refusé et un script remplacé par un vide, dans les sept langues, écran des publicités compris.
+- **La redirection comme secours sur ordinateur reste fermée.** Elle se passe du script, et elle paraissait évidente depuis
+  qu'elle marche sur téléphone. L'essai 378 disait le contraire en pleine page (ouverture ordinaire, compte déjà relié) : tout
+  le parcours, puis le WhatsApp Manager, sans code. Trois choses diffèrent entre les deux essais. Elle est donc écrite et
+  gardée sous `?essai=redirection`, l'essai réel décide.
+
 ## 2026-12-23 : l'aide WhatsApp à la connexion lit les captures et ne répond qu'à ceux à qui elle a écrit
 
 Choix de Julien, après des questions posées trop tard : l'aide n'écrit qu'à qui garde l'application WhatsApp Business (donc

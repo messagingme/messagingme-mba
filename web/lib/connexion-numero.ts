@@ -137,6 +137,8 @@ export function useConnexionNumero(
   /** Une étape au journal du parcours (le parcours disséqué) : rien n'en dépend ici, une route absente ou une panne s'avalent. */
   const envoyer = (signal: SignalEtape): Promise<void> => Promise.resolve().then(() => apiRef.current.signalerEtape(signal)).then(() => {}, () => {});
   const signaler = (signal: SignalEtape) => { void envoyer(signal); };
+  // La marque d'essai se lit dès l'arrivée : une navigation dans la console peut retirer `?essai=` avant le clic.
+  useEffect(() => { secoursParRedirection(); }, []);
 
   useEffect(() => {
     apiRef.current.config().then(setCfg).catch(() => setCfg({ enabled: false, appId: '', configId: '', graphVersion: '' }));
@@ -208,6 +210,26 @@ export function useConnexionNumero(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** L'onglet part chez Meta, qui le renvoie sur notre API avec le code : l'application gardée seulement (`connect`). */
+  async function partirChezMeta() {
+    optionsRef.current = { coexistence: true };
+    setBusy(true);
+    setError(null);
+    await envoyer({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: true, parLaLigne: false, redirection: true });
+    try {
+      const { url } = await apiRef.current.lienRedirection!(true);
+      // Le retour en arrière depuis Meta rend la page telle qu'elle était (mémoire du navigateur) : le bouton doit resservir.
+      window.addEventListener('pageshow', (e) => { if (e.persisted) setBusy(false); }, { once: true });
+      window.location.assign(url);
+    } catch {
+      // Une API sans la route (404) ou sans la configuration (503) : la page revient à la fenêtre pour la suite de l'onglet.
+      couperRedirection();
+      void envoyer({ etape: 'fenetre_non_ouverte', cause: 'autre' });
+      setError(t('La connexion n’a pas pu partir chez Meta : touchez de nouveau le bouton.', 'The connection could not leave for Meta: tap the button again.'));
+      setBusy(false);
+    }
+  }
+
   async function connect(o: { coexistence?: boolean; parLaLigne?: boolean } = {}) {
     if (!cfg?.enabled || busy) return;
     // 🔴 La fenêtre du partenaire, jamais une connexion directe à sa place : le client a choisi de ne pas payer Meta avec
@@ -221,27 +243,10 @@ export function useConnexionNumero(
     // sans le lien entre deux onglets que le passage dans WhatsApp Business cassait. Pour l'application gardée seulement :
     // le code d'un numéro fourni s'affiche sur NOTRE page, que l'onglet quitterait. Pas pour la ligne de crédit (la
     // fenêtre du partenaire), ni pour la page du lien de Claude Code (pas de `lienRedirection`).
-    if (o.coexistence === true && solution === null && apiRef.current.lienRedirection && redirectionPossible()) {
-      optionsRef.current = o;
-      setBusy(true);
-      setError(null);
-      ouvertureRef.current += 1;
-      await envoyer({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: true, parLaLigne: false, redirection: true });
-      try {
-        const { url } = await apiRef.current.lienRedirection(true);
-        // Le retour en arrière depuis Meta rend la page telle qu'elle était (mémoire du navigateur) : le bouton doit resservir.
-        window.addEventListener('pageshow', (e) => { if (e.persisted) setBusy(false); }, { once: true });
-        window.location.assign(url);
-      } catch (err) {
-        // Une API sans la route (404) ou sans la configuration (503) : la page revient à la fenêtre pour la suite de l'onglet.
-        couperRedirection();
-        void envoyer({ etape: 'fenetre_non_ouverte', cause: 'autre' });
-        setError(t('La connexion n’a pas pu partir chez Meta : touchez de nouveau le bouton.', 'The connection could not leave for Meta: tap the button again.'));
-        setBusy(false);
-        void err;
-      }
-      return;
-    }
+    const redirigeable = o.coexistence === true && solution === null && apiRef.current.lienRedirection !== undefined;
+    // Un clic, une ouverture : le secours par redirection après un script bloqué n'est pas une reprise du client.
+    ouvertureRef.current += 1;
+    if (redirigeable && redirectionPossible()) { await partirChezMeta(); return; }
     optionsRef.current = o;
     setBusy(true);
     setError(null);
@@ -251,7 +256,6 @@ export function useConnexionNumero(
     fermetureRef.current = false;
     ecranRef.current = null;
     idsRef.current = undefined;
-    ouvertureRef.current += 1;
     // Gardée : « pas ouverte » ne part qu'après elle, sinon le serveur pourrait écrire l'ouverture en dernier et lire la
     // réouverture suivante comme une fenêtre « restée sans issue » (relecture du 2026-12-21).
     const ouverture = envoyer({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: o.coexistence === true, parLaLigne: solution !== null });
@@ -309,7 +313,13 @@ export function useConnexionNumero(
       // La fenêtre ne s'est pas ouverte (2026-12-21, nbgpp1) : la dire, avec sa cause, clôt l'ouverture signalée plus haut ;
       // sans elle, le serveur lisait la réouverture suivante comme une fenêtre « restée sans issue ».
       const cause = err instanceof SdkFacebookIndisponible ? err.raison : 'autre';
-      void ouverture.then(() => envoyer({ etape: 'fenetre_non_ouverte', cause }));
+      const close = ouverture.then(() => envoyer({ etape: 'fenetre_non_ouverte', cause }));
+      // Le script de Facebook bloqué sur un ordinateur : la redirection s'en passe. Sous la marque d'essai seulement.
+      if (err instanceof SdkFacebookIndisponible && redirigeable && secoursParRedirection()) {
+        await close;
+        await partirChezMeta();
+        return;
+      }
       setError(err instanceof Error ? err.message : t('Connexion impossible', 'Connection failed'));
       setBusy(false);
     }
@@ -334,6 +344,25 @@ export function redirectionPossible(): boolean {
     return window.sessionStorage.getItem(CLE_REDIRECTION_COUPEE) !== '1';
   } catch {
     return true;
+  }
+}
+
+/** La marque d'essai du secours par redirection, gardée pour l'onglet (`?essai=redirection`). */
+const CLE_ESSAI_REDIRECTION = 'mm.essai.redirection';
+
+/**
+ * Quand le navigateur bloque le script de Facebook, l'onglet peut-il partir chez Meta à la place de la fenêtre ?
+ * 🔴 Sous la marque d'essai seulement (2026-12-23) : l'essai 378 a vu Meta finir la redirection d'un ORDINATEUR sur son
+ * WhatsApp Manager, sans rendre le code. Le client aurait tout fait pour rien. Celle du téléphone aboutit (2026-12-22),
+ * et rien ne dit encore de quel côté tombe un ordinateur avec l'application gardée : l'essai réel ouvre, ou retire.
+ */
+export function secoursParRedirection(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (new URLSearchParams(window.location.search).get('essai') === 'redirection') window.sessionStorage.setItem(CLE_ESSAI_REDIRECTION, '1');
+    return window.sessionStorage.getItem(CLE_ESSAI_REDIRECTION) === '1' && window.sessionStorage.getItem(CLE_REDIRECTION_COUPEE) !== '1';
+  } catch {
+    return false;
   }
 }
 

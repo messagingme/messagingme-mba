@@ -1488,6 +1488,81 @@ test('🔴 « Oui » à « ce numéro-là » : la carte qui garde l’applicatio
   await expect(page.getByTestId('ecrire-au-support')).toBeVisible();
 });
 
+test.describe('le script de Facebook bloqué, sur un ordinateur (2026-12-23)', () => {
+  /** L'application gardée, le script refusé par le navigateur : ce que la page signale, et si l'onglet part. */
+  async function preparer(page: Page, lien: { status: number }) {
+    const vu = { signaux: [] as Array<Record<string, unknown>>, departs: 0 };
+    await page.route('https://connect.facebook.net/**', (route) => route.abort('blockedbyclient'));
+    await page.route('https://www.facebook.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Chez Meta</h1>' }));
+    await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+    await simulerNumeroFourni(page, { abonnement: null });
+    await page.route('**/api/backend/tenants/*/embedded-signup/etape', (route) => {
+      const s = route.request().postDataJSON() as Record<string, unknown>;
+      if (s.etape !== 'page_ouverte') vu.signaux.push(s);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
+    await page.route('**/api/backend/tenants/*/embedded-signup/lien**', (route) => {
+      vu.departs += 1;
+      return route.fulfill({ status: lien.status, contentType: 'application/json', body: JSON.stringify(lien.status === 200 ? { url: 'https://www.facebook.com/v25.0/dialog/oauth?state=e2e' } : { error: 'non configuré' }) });
+    });
+    return vu;
+  }
+  const jusquAuBouton = async (page: Page, adresse: string) => {
+    await page.goto(adresse);
+    await page.getByTestId('carte-meta-choisir').click();
+    await page.getByTestId('question-compte-oui').click();
+    await page.getByTestId('question-application-oui').click();
+    await page.getByTestId('question-meme-numero-oui').click();
+    return page.getByTestId('ouvrir-fenetre-coexistence');
+  };
+
+  test('🔴 la page dit quoi faire, et l’onglet ne part pas chez Meta (essai 378 : sans code au bout)', async ({ page }) => {
+    const vu = await preparer(page, { status: 200 });
+    await (await jusquAuBouton(page, '/connecter-whatsapp')).click();
+    await expect(page.getByTestId('erreur-connexion')).toContainText('dans un autre navigateur');
+    await expect.poll(() => vu.signaux.map((s) => s.etape)).toEqual(['fenetre_ouverte', 'fenetre_non_ouverte']);
+    expect(vu.signaux[1]).toMatchObject({ cause: 'sdk_bloque' });
+    expect(vu.departs).toBe(0);
+    await expect(page).toHaveURL(/connecter-whatsapp/);
+  });
+
+  test('🔴 sous la marque d’essai, l’onglet part chez Meta, l’échec de la fenêtre déjà dit', async ({ page }) => {
+    const vu = await preparer(page, { status: 200 });
+    await (await jusquAuBouton(page, '/connecter-whatsapp?essai=redirection')).click();
+    await expect(page).toHaveURL(/facebook\.com\/v25\.0\/dialog\/oauth/);
+    // L'ordre compte : une ouverture suivie d'une ouverture se lirait « restée sans issue », et alerterait.
+    expect(vu.signaux.map((s) => s.etape)).toEqual(['fenetre_ouverte', 'fenetre_non_ouverte', 'fenetre_ouverte']);
+    expect(vu.signaux[2]).toMatchObject({ coexistence: true, redirection: true, reprise: false });
+  });
+
+  test('sous la marque d’essai, un départ refusé ne se rejoue pas : le clic suivant dit quoi faire', async ({ page }) => {
+    const vu = await preparer(page, { status: 503 });
+    const bouton = await jusquAuBouton(page, '/connecter-whatsapp?essai=redirection');
+    await bouton.click();
+    await expect(page.getByTestId('erreur-connexion')).toContainText('touchez de nouveau le bouton');
+    // Le client HTTP rejoue lui-même un GET en 503 : on compare avant et après le second clic, on ne compte pas les requêtes.
+    const demandes = vu.departs;
+    expect(demandes).toBeGreaterThan(0);
+    await bouton.click();
+    await expect(page.getByTestId('erreur-connexion')).toContainText('dans un autre navigateur');
+    expect(vu.departs).toBe(demandes);
+  });
+
+  test('🔴 sous la marque d’essai, un numéro sans application ne part pas : son code s’affiche sur cette page', async ({ page }) => {
+    const vu = await preparer(page, { status: 200 });
+    await page.goto('/connecter-whatsapp?essai=redirection');
+    await page.getByTestId('carte-meta-choisir').click();
+    await page.getByTestId('question-compte-non').click();
+    await page.getByTestId('question-application-non').click();
+    await page.getByTestId('question-deploiement-api').click();
+    await page.getByTestId('question-numero-non').click();
+    await page.getByTestId('question-sert-libre').click();
+    await page.getByTestId('choix-apporte-ouvert').getByTestId('ouvrir-fenetre-meta').click();
+    await expect(page.getByTestId('erreur-connexion')).toContainText('dans un autre navigateur');
+    expect(vu.departs).toBe(0);
+  });
+});
+
 test.describe('sur un téléphone, par la redirection (2026-12-22)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

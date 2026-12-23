@@ -8355,9 +8355,10 @@ touche sert à l'appel de l'application WhatsApp, qui dit « appuyez sur 5 » av
   `FENETRE_SANS_RETOUR_DITE_MS`), tue dès qu'un numéro de Meta est relié et pas coupé ; elle entre dans l'empreinte, et
   `watch_whatsapp_connection` dit à la personne « Reprendre la connexion » (`BOUTON_REPRENDRE`, tenu égal au bouton de
   `ContactPerdu` par `tests/mcp-numero.test.ts`) tant qu'aucun code n'est arrivé après l'échec, avant toute autre suite,
-  coexistence comprise. ⚠️ Aucun contournement par redirection : ouverte en pleine page par l'adresse du
-  dialogue, l'Embedded Signup ignore `redirect_uri` et finit sur le WhatsApp Manager de Meta, sans code (mesuré, plan
-  `docs/superpowers/plans/2026-12-15-fenetre-meta-retour-sur-notre-domaine.md`).
+  coexistence comprise. ⚠️ Pas de contournement par redirection sur ordinateur : ouverte en pleine page par l'adresse
+  du dialogue (ouverture ordinaire, compte déjà relié), l'Embedded Signup a ignoré `redirect_uri` et fini sur le WhatsApp
+  Manager de Meta, sans code (mesuré, plan `docs/superpowers/plans/2026-12-15-fenetre-meta-retour-sur-notre-domaine.md`).
+  Sur téléphone, l'application gardée, elle aboutit (« Sur téléphone, la connexion par redirection »).
 - 🔴 **Le numéro fourni côté client** (lot 3b, `src/http/numero-fourni.ts`, page `/connecter-whatsapp`). En
   Embedded Signup v4, rien ne fait sauter l'écran du numéro de la fenêtre de Meta : le client y TAPE le numéro que la
   page lui attribue, choisit la vérification par SMS (« Text message ») de préférence, et recopie le code que la
@@ -9386,7 +9387,11 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   `pagehide`, pendant qu'une fenêtre de Meta est ouverte sans retour ; toutes les étapes partent en `keepalive`) et
   `numero.fenetre_non_ouverte` (la fenêtre n'a pas pu s'ouvrir, avec sa `cause` en liste fermée `CAUSES_NON_OUVERTE` :
   le SDK de Facebook refusé, `sdk_bloque`, ou chargé sans `FB`, `sdk_absent`, lus sur `SdkFacebookIndisponible`, sinon
-  `autre`). Elle clôt l'ouverture signalée juste avant le clic : sans elle, la réouverture se lisait « sans issue ». ⚠️ Pas de « fenêtre bloquée » :
+  `autre`). Elle clôt l'ouverture signalée juste avant le clic : sans elle, la réouverture se lisait « sans issue ». Le client
+  lit alors le geste à faire (`messageSdkBloque`, `web/lib/fb-sdk.ts`, le même pour les deux raisons, partagé avec l'écran
+  des publicités). Sous la marque d'essai `?essai=redirection`, gardée pour l'onglet (`secoursParRedirection`), l'onglet
+  d'un ordinateur part chez Meta par la redirection du téléphone, l'application gardée seulement ; fermé à tous tant qu'un
+  essai réel n'a pas vu le code revenir (plan `docs/superpowers/plans/2026-12-23-script-facebook-bloque.md`). ⚠️ Pas de « fenêtre bloquée » :
   `peutEtreBloquee` vaut vrai dès que la fenêtre reste ouverte cinq secondes. Le serveur écrit `numero.connexion_echouee`
   quand l'enregistrement après la fenêtre échoue (son statut et la cause du refus en liste fermée, `CAUSES_REFUS_CONNEXION`,
   jamais le message, qui peut reprendre le corps). S'y
