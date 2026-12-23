@@ -597,16 +597,18 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
 
 - ✅ **Inscription libre** (`/signup`) : n'importe qui crée **son propre espace** (nom d'espace + email + mot de
   passe) et en devient l'**admin**. Elle enchaîne sur le **tunnel de l'offre Free** (2026-10-08), sans passer par
-  l'accueil. Son premier écran pose d'abord **la formule** (2026-11-10) : les quatre cartes de la vitrine, aux mêmes
-  mots ; Free continue, « Essayer Pro 14 jours » ouvre l'essai gratuit sans carte ni page de Stripe (2026-12-17) : la
+  l'accueil. Son premier écran souhaite la bienvenue (la mascotte, une main qui salue), propose la langue sous le titre,
+  puis pose **la formule** (2026-11-10, refait le 2026-12-23) : une couleur par carte, les prix sur une même ligne, ce que
+  chaque formule ajoute à la précédente, et ses chiffres au survol ou sous « Le détail » (au doigt) ; Free montre d'où elle se pilote (Claude Code, Codex, un
+  IDE, par notre MCP ou une clé API). Free continue, « Essayer Pro 14 jours » ouvre l'essai gratuit sans carte ni page de Stripe (2026-12-17) : la
   carte choisie devient l'étape 1, « Formule Pro, essai gratuit jusqu'au 31 décembre », et le numéro suit ; sans essai
   à prendre, « Passer en Pro » ouvre la page de Stripe, mensuelle, puis ramène au numéro. Business et Entreprise mènent
   au formulaire de contact, leur sujet prérempli. Le
   **Solo** (2026-12-17) s'y ajoute entre la Free et le Pro quand il est en vente, « Essayer Solo 7 jours » ouvrant son essai sans
   carte (« Passer en Solo » et la page de Stripe sans essai à prendre) ; la vitrine `/demarrer/` le propose aussi, son chemin celui du Pro (la console, ou Claude Code qui le souscrit),
   son numéro payé à part comme en Free, sans ligne de crédit. Les cartes sont **en carrousel** : Free, Solo et Pro dans
-  le cadre, Business et Entreprise à droite, au défilement ; Free choisie, les autres cartes s'effacent, la sienne glisse
-  au milieu, passe au vert et devient « Étape 1 : Formule Free choisie », « Changer de formule » dessous. Puis
+  le cadre, Business et Entreprise à droite, au défilement ou par « Voir Business et Entreprise » ; Free choisie, les autres cartes s'effacent, la sienne glisse
+  au milieu et devient « Étape 1 : Formule Free choisie », « Changer de formule » dessous. Puis
   la page du numéro WhatsApp (le sien ou un numéro fourni, avec « Plus tard » pour la sauter), puis la
   **page finale `/demarrer`**, qui donne tout pour vivre dans Claude Code : le numéro (affiché, ou « Connecter mon
   numéro »), les **deux commandes qui installent le plugin Claude Code** (sans clé : la connexion à l'espace se valide

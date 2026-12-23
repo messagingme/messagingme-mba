@@ -5,6 +5,25 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : le premier écran du tunnel, moins austère, et la formule Solo enfin comparée à la Free
+
+Demande de Julien, capture à l'appui : des cartes plus hautes, au même gabarit, chacune sa couleur, les prix sur une ligne, le
+détail au survol, un bonjour et la langue en tête.
+
+- **Le détail au survol a changé de place après le premier rendu.** Une place réservée sous la liste ne faisait rien bouger, mais
+  laissait un tiers de carte vide et poussait les boutons hors de l'écran : l'inverse du but. La liste et les chiffres partagent
+  désormais la même cellule de grille, et « Le détail » fait le même échange au doigt et au clavier.
+- **Une hauteur de tête fixée à la main n'alignait les prix qu'en français.** L'allemand, l'espagnol, l'italien, le turc et le
+  portugais passaient « Sans carte bancaire » à la ligne sur certaines cartes. Les cartes prennent leurs rangées à la grille du
+  carrousel (`subgrid`) : la plus haute fait la hauteur de toutes, quelle que soit la langue.
+- **Ce que Solo ajoute à Free** se lit dans la grille de l'API, contacts compris ; les autres limites sont les mêmes, donc une
+  comparaison chiffre à chiffre l'aurait desservi. Pas de « Sans carte bancaire » sur Free : ses envois en demandent une chez Meta.
+- **Le téléphone et la tablette, mesurés à part** (six tailles, sept langues) : sur une tablette ou un téléphone couché, trois
+  cartes de 220 px faisaient sortir le texte de la dernière en espagnol, et « Sur devis » passait à deux lignes. Une carte ne
+  descend plus sous 280 px : deux se voient, et le bord de la troisième. Les drapeaux passent à 40 px de haut, pour le doigt.
+- **La règle** : un écran traduit se mesure dans ses sept langues ET à la largeur d'une tablette, là où les cartes sont les
+  plus étroites ; le téléphone, lui, n'en montre qu'une.
+
 ## 2026-12-23 : un nom de colonne démesuré ne bloque plus l'import, et la CI ne rougit plus pour lui
 
 Le test « un fichier lent à lire ne bloque pas la boucle d'événements » (`tests/http-import.test.ts`) a rougi quatre fois en

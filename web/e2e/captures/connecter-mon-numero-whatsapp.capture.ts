@@ -36,12 +36,15 @@ for (const locale of ['fr', 'en'] as Locale[]) {
       // Un espace neuf, en Free, entré par la mise en service : la formule d'abord. Posée après `communs`, elle prime.
       await page.route('**/api/backend/tenants/*/offre', (route) => route.fulfill(json({
         ...OFFRE_PRO, offre: 'free', fonctions: [], prixPro: { moisCentimes: 4900, anCentimes: 49000 },
-        essai: { jours: 14, possible: true, finLe: null }, abonnement: null,
+        // Le Solo en vente et l'essai sans carte, comme en production.
+        prixSolo: { moisCentimes: 1500, anCentimes: 15000 },
+        grille: { ...OFFRE_PRO.grille, solo: { ...OFFRE_PRO.grille.pro, limites: { ...OFFRE_PRO.grille.free.limites, contacts: 250 } } },
+        essai: { jours: 14, joursSolo: 7, possible: true, finLe: null, formule: null }, abonnement: null,
       })));
       await page.goto('/connecter-whatsapp?suite=demarrer');
-      // 1. Choisir sa formule : les quatre cartes, l'essai du Pro en tête de la sienne.
+      // 1. Choisir sa formule : le premier écran en entier, du bonjour aux boutons des cartes.
       await expect(page.getByTestId('choix-offre')).toBeVisible();
-      await capturer(page, CLE, 1, locale, page.getByTestId('choix-offre'), 'haut', page.getByTestId('offre-choisir-pro'));
+      await capturer(page, CLE, 1, locale, page.getByTestId('accueil-tunnel'), 'haut', page.getByTestId('offre-choisir-pro'));
     });
 
     test(`${CLE} (${locale}) : la page Connecter WhatsApp`, async ({ page }) => {

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Link from 'next/link';
 import { Bouton, classesBouton } from '@/components/Bouton';
+import { CarteFormule, TEINTES } from '@/components/CarteFormule';
 import { Icone } from '@/components/Icone';
 import { useT } from '@/lib/i18n';
 import { abandonnerEssai, demarrerEssai, payerPro } from '@/lib/api/offre';
@@ -23,8 +24,8 @@ import { CARTES_OFFRE, QUESTION_OFFRE, type FormuleChoisie } from '@/lib/questio
  *   vente (prix non posé, 404 ou 503) se demande au Support, comme sur la page de l'offre ;
  * - Business et Entreprise : le formulaire de contact de la console, son sujet prérempli.
  *
- * EN CARROUSEL (Julien, 2026-12-17) : Free, Solo et Pro côte à côte, Business et Entreprise à leur droite, hors du cadre ;
- * qui fait défiler sait qu'elles existent. Free choisie, les autres cartes s'effacent, la sienne glisse au milieu et passe
+ * EN CARROUSEL (Julien, 2026-12-17) : Free, Solo et Pro côte à côte, Business et Entreprise à leur droite, hors du cadre ; un
+ * bouton y mène, à la place de la barre de défilement grise du navigateur (2026-12-23). La carte elle-même : `CarteFormule`. Free choisie, les autres cartes s'effacent, la sienne glisse au milieu et passe
  * au vert, puis devient l'étape 1 faite (« Formule Free choisie ») par une transition de vue du navigateur : le même nom
  * de transition (`NOM_TRANSITION`) sur la carte et sur l'étape, « on ne doit pas avoir l'impression de changer d'écran ».
  *
@@ -49,6 +50,8 @@ export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
   /** La formule choisie (Free, ou un essai ouvert), le temps de son effet : les autres cartes s'effacent, la sienne glisse (`decalage`, en px). */
   const [partie, setPartie] = useState<{ offre: FormuleChoisie; decalage: number } | null>(null);
   const rail = useRef<HTMLDivElement>(null);
+  /** Le carrousel a défilé vers Business et Entreprise : le bouton ramène alors aux premières. */
+  const [defile, setDefile] = useState(false);
   const essai = vue.essai?.possible === true;
   const sansCarte = essaiOffert(vue);
   const joursSolo = vue.essai?.joursSolo ?? 7;
@@ -124,93 +127,84 @@ export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
 
   const geste = (offre: FormuleChoisie) => {
     if (offre === 'free') {
-      return <Bouton type="button" variante="secondaire" className="w-full" disabled={enCours || partie !== null} onClick={choisirFree} data-testid="offre-choisir-free">{t('Continuer avec Free', 'Continue with Free')}</Bouton>;
+      return <Bouton type="button" variante="teinte" taille="grande" className={`w-full ${TEINTES.free.bouton}`} disabled={enCours || partie !== null} onClick={choisirFree} data-testid="offre-choisir-free">{t('Continuer avec Free', 'Continue with Free')}</Bouton>;
     }
     if (offre === 'solo') {
       return (
-        <Bouton type="button" variante="secondaire" className="w-full" enCours={enCours} disabled={enCours || partie !== null} onClick={() => { void essayer('solo'); }} data-testid="offre-choisir-solo">
+        <Bouton type="button" variante="teinte" taille="grande" className={`w-full ${TEINTES.solo.bouton}`} enCours={enCours} disabled={enCours || partie !== null} onClick={() => { void essayer('solo'); }} data-testid="offre-choisir-solo">
           {sansCarte ? t(`Essayer Solo ${joursSolo} jours`, `Try Solo for ${joursSolo} days`) : t('Passer en Solo', 'Switch to Solo')}
         </Bouton>
       );
     }
     if (offre === 'pro') {
       return proIndisponible ? (
-        <Link href="/support?sujet=pro" className={classesBouton('principal', 'normale', 'w-full')} data-testid="offre-choisir-pro-support">{t('Passer en Pro', 'Switch to Pro')}</Link>
+        <Link href="/support?sujet=pro" className={classesBouton('teinte', 'grande', `w-full ${TEINTES.pro.bouton}`)} data-testid="offre-choisir-pro-support">{t('Passer en Pro', 'Switch to Pro')}</Link>
       ) : (
-        <Bouton type="button" className="w-full" enCours={enCours} disabled={enCours || partie !== null} onClick={() => { void essayer('pro'); }} data-testid="offre-choisir-pro">
+        <Bouton type="button" variante="teinte" taille="grande" className={`w-full ${TEINTES.pro.bouton}`} enCours={enCours} disabled={enCours || partie !== null} onClick={() => { void essayer('pro'); }} data-testid="offre-choisir-pro">
           {essai ? t('Essayer Pro 14 jours', 'Try Pro for 14 days') : t('Passer en Pro', 'Switch to Pro')}
         </Bouton>
       );
     }
     return (
-      <Link href={`/support?sujet=${offre}`} className={classesBouton('secondaire', 'normale', 'w-full')} data-testid={`offre-choisir-${offre}`}>
+      <Link href={`/support?sujet=${offre}`} className={classesBouton('teinte', 'grande', `w-full ${TEINTES[offre].bouton}`)} data-testid={`offre-choisir-${offre}`}>
         {t('Nous contacter', 'Contact us')}
       </Link>
     );
   };
 
-  const ecart = 12; // gap-3
+  const ecart = 16; // gap-4
+  /** Avance d'autant de cartes qu'il s'en voit d'entières : sauter à la fin passait par-dessus Pro sur une fenêtre moyenne. */
+  const defiler = () => {
+    const r = rail.current;
+    const pas = (r?.querySelector('[data-carte-offre]')?.getBoundingClientRect().width ?? 0) + ecart;
+    if (r) r.scrollTo({ left: defile ? 0 : r.scrollLeft + Math.max(1, Math.floor((r.clientWidth + ecart) / pas)) * pas });
+  };
   return (
-    <section data-testid="choix-offre" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
-      <div className={`transition-opacity duration-300 motion-reduce:transition-none ${partie ? 'opacity-0' : ''}`}>
-        <h2 className="text-base font-semibold text-ink-900">{t(QUESTION_OFFRE.texte.fr, QUESTION_OFFRE.texte.en)}</h2>
-        <p className="mt-1 text-xs"><a href={t(QUESTION_OFFRE.tarifs.fr, QUESTION_OFFRE.tarifs.en)} target="_blank" rel="noopener" className="font-semibold text-ink-900 underline" data-testid="offre-comparer">{t(QUESTION_OFFRE.precision.fr, QUESTION_OFFRE.precision.en)}</a></p>
+    <section data-testid="choix-offre" className="mt-6">
+      <div className={`flex flex-wrap items-baseline gap-x-4 gap-y-1 transition-opacity duration-300 motion-reduce:transition-none ${partie ? 'opacity-0' : ''}`}>
+        <h2 className="text-lg font-semibold text-ink-900">{t(QUESTION_OFFRE.texte.fr, QUESTION_OFFRE.texte.en)}</h2>
+        <p className="text-sm"><a href={t(QUESTION_OFFRE.tarifs.fr, QUESTION_OFFRE.tarifs.en)} target="_blank" rel="noopener" className="font-semibold text-ink-900 underline" data-testid="offre-comparer">{t(QUESTION_OFFRE.precision.fr, QUESTION_OFFRE.precision.en)}</a></p>
+        <button type="button" onClick={defiler} disabled={partie !== null} data-testid="offre-defiler" className="inline-flex items-center gap-1 text-sm font-semibold text-ink-900 underline max-sm:hidden sm:ml-auto">
+          {defile && <Icone nom="precedent" taille="petite" />}
+          {defile ? t('Revenir aux premières formules', 'Back to the first plans') : t('Voir Business et Entreprise', 'See Business and Enterprise')}
+          {!defile && <Icone nom="suivant" taille="petite" />}
+        </button>
       </div>
       {/* Le carrousel : chaque formule en colonne, la carte et son geste dessous ; Business et Entreprise hors du cadre, à
-          droite. Au téléphone, une carte et demie se voit, le reste au doigt. */}
+          droite. Au téléphone, une carte et le bord de la suivante se voient, le reste au doigt ; sur une tablette, deux
+          cartes et le bord de la troisième, jamais trois cartes trop étroites pour leur texte. */}
       <div
         ref={rail}
         data-testid="offre-carrousel"
-        className={`mt-4 flex snap-x snap-mandatory gap-3 pb-2 ${partie ? 'overflow-hidden' : 'overflow-x-auto'}`}
+        onScroll={({ currentTarget: r }) => { setDefile(r.scrollLeft > 0 && r.scrollLeft >= r.scrollWidth - r.clientWidth - 40); }}
+        style={{ ['--largeur' as string]: `calc((100% - ${(visibles - 1) * ecart}px) / ${visibles})` }}
+        className={`-mx-1 mt-3 scroll-px-1 px-1 pb-2 grid auto-cols-[max(var(--largeur),17.5rem)] grid-flow-col grid-rows-[auto_1fr_auto] snap-x snap-mandatory gap-x-4 scroll-smooth max-sm:auto-cols-[86%] motion-reduce:scroll-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${partie ? 'overflow-hidden' : 'overflow-x-auto'}`}
       >
         {cartes.map((c) => {
           const choisie = partie?.offre === c.offre;
           const effacee = partie !== null && !choisie;
+          // L'essai, seulement à un espace qui y a droit (jaune 2 de la relecture) ; celui du Solo et « Sans carte bancaire »
+          // quand l'API ouvre l'essai sans carte (2026-12-17). Jamais sur Free : ses envois demandent une carte chez Meta.
+          const pastille = c.offre === 'solo'
+            ? (sansCarte ? t(`${joursSolo} jours d’essai gratuit`, `${joursSolo}-day free trial`) : null)
+            : c.badge && (c.offre !== 'pro' || essai) ? t(c.badge.fr, c.badge.en) : null;
           return (
             <div
               key={c.offre}
               data-carte-offre={c.offre}
-              className={`grid w-[var(--largeur)] shrink-0 snap-start grid-rows-[1fr_auto] gap-3 transition-all duration-300 ease-out motion-reduce:transition-none max-sm:w-[70%] ${effacee ? 'pointer-events-none scale-95 opacity-0' : ''}`}
-              style={{
-                ['--largeur' as string]: `calc((100% - ${(visibles - 1) * ecart}px) / ${visibles})`,
-                ...(choisie ? { transform: `translateX(${partie.decalage}px)` } : {}),
-              }}
+              className={`row-span-3 grid snap-start grid-rows-subgrid transition-all duration-300 ease-out motion-reduce:transition-none ${effacee ? 'pointer-events-none scale-95 opacity-0' : ''}`}
+              style={choisie ? { transform: `translateX(${partie.decalage}px)` } : undefined}
             >
-              <div
-                data-testid={`carte-offre-${c.offre}`}
-                className={`rounded-carte border p-4 transition-colors duration-300 ${choisie ? 'border-succes-200 bg-succes-50' : c.offre === 'pro' ? 'border-ink-900' : 'border-ink-200'}`}
-                style={choisie ? { viewTransitionName: NOM_TRANSITION } : undefined}
-              >
-                {/* L'essai, seulement à un espace qui y a droit (jaune 2 de la relecture) ; celui du Solo et « Sans carte
-                    bancaire » quand l'API ouvre l'essai sans carte (2026-12-17). */}
-                {(() => {
-                  const badge = c.offre === 'solo'
-                    ? (sansCarte ? t(`${joursSolo} jours d’essai gratuit`, `${joursSolo}-day free trial`) : null)
-                    : c.badge && (c.offre !== 'pro' || essai) ? t(c.badge.fr, c.badge.en) : null;
-                  if (badge === null) return null;
-                  return (
-                    <p className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span data-testid="carte-offre-essai" className="inline-block rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">{badge}</span>
-                      {sansCarte && (c.offre === 'pro' || c.offre === 'solo') && (
-                        <span data-testid="offre-sans-carte" className="text-xs font-semibold text-ink-700">{t('Sans carte bancaire', 'No credit card')}</span>
-                      )}
-                    </p>
-                  );
-                })()}
-                <div className="text-sm font-semibold text-ink-900">{t(c.titre.fr, c.titre.en)}</div>
-                <p className="mt-1 text-2xl font-bold text-ink-900">{t(c.prix.fr, c.prix.en)}</p>
-                {c.unite && <p className="text-xs text-ink-500">{t(c.unite.fr, c.unite.en)}</p>}
-                {c.note && <p className="mt-3 border-t border-ink-100 pt-2 text-xs text-ink-700">{t(c.note.fr, c.note.en)}</p>}
-                <ul className="mt-2 space-y-1 text-sm text-ink-700">
-                  {c.plus.map((p) => (
-                    <li key={p.fr} className="flex gap-2"><Icone nom="valide" taille="ligne" className="mt-0.5 shrink-0 text-succes" titre={t('Pour', 'For')} />{t(p.fr, p.en)}</li>
-                  ))}
-                  {c.moins.map((m) => (
-                    <li key={m.fr} className="flex gap-2"><Icone nom="refuse" taille="ligne" className="mt-0.5 shrink-0 text-ink-500" titre={t('Contre', 'Against')} />{t(m.fr, m.en)}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className={`transition-opacity duration-300 ${choisie ? 'opacity-0' : ''}`}>{geste(c.offre)}</div>
+              <CarteFormule
+                carte={c}
+                ligne={vue.grille[c.offre]}
+                contactsFree={vue.grille.free.limites.contacts}
+                soloEnVente={soloEnVente}
+                pastille={pastille}
+                sansCarte={sansCarte && (c.offre === 'pro' || c.offre === 'solo')}
+                nomTransition={choisie ? NOM_TRANSITION : undefined}
+              />
+              <div className={`mt-3 transition-opacity duration-300 ${choisie ? 'opacity-0' : ''}`}>{geste(c.offre)}</div>
             </div>
           );
         })}

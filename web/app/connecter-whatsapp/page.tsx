@@ -8,13 +8,15 @@ import { TitrePage, IntroPage } from '@/components/TitrePage';
 import { ParcoursNumero, BoutonPortail } from '@/components/ParcoursNumero';
 import { QuiRegleMeta } from '@/components/QuiRegleMeta';
 import { ChoixOffre } from '@/components/ChoixOffre';
+import { ChoixLangue } from '@/components/ChoixLangue';
+import { AccueilTunnel } from '@/components/AccueilTunnel';
 import { MbaNotice } from '@/components/MbaNotice';
 import { MesureEntree } from '@/components/MesureEntree';
 import { noterEtape } from '@/lib/mesure';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import type { Session } from '@/lib/session';
 import { useT } from '@/lib/i18n';
-import { getAccountStatus, type AccountStatusResponse } from '@/lib/api';
+import { ecrirePreferencesEmails, getAccountStatus, type AccountStatusResponse } from '@/lib/api';
 import { apiDeLaSession } from '@/lib/api/connexion-numero';
 import { CLE_FORMULE, CLE_SUITE, enSuiteDeDemarrage, SUITE_DEMARRER } from '@/lib/demarrer';
 import { relireOffre, useOffre } from '@/lib/use-offre';
@@ -180,6 +182,8 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
   const surChangerFormule = vue?.agence != null ? undefined : offreDite === 'free' || essaiEnAttente ? changerFormule : essai ? () => router.push('/offre') : undefined;
   // Le temps de lire le compte et l'offre, rien : ni la question, ni « Qui paie vos messages à Meta ? » qu'elle précède.
   const formuleEnLecture = tunnel && isAdmin && !connecte && ((compte === null && !compteIllisible) || vue === undefined);
+  /** Le premier écran d'un espace neuf : le bonjour et la langue avant la formule ; « Changer de formule » ne les redit pas. */
+  const premierEcran = formuleAChoisir && !choisirFormule;
   /** Après une connexion, par la carte chez Meta comme par la ligne du partenaire : ses avertissements, puis le compte relu. */
   const apresConnexion = (av: string[]) => { setAvertissements(av); chargerCompte(); };
   /** La fenêtre de Meta de la voie de la carte est ouverte : `QuiRegleMeta` ne laisse pas changer de voie (jaune du lot 3v-1). */
@@ -248,16 +252,20 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
   }, [compte, connecte, retourMeta]);
   const messageRetour = retourMeta === null ? null : RETOUR_META[retourMeta as keyof typeof RETOUR_META] ?? RETOUR_META.echec;
   return (
-    <div className="mx-auto max-w-formulaire">
-      <TitrePage>{t('Connecter WhatsApp', 'Connect WhatsApp')}</TitrePage>
+    <div className={`mx-auto ${formuleAChoisir ? 'max-w-liste' : 'max-w-formulaire'}`}>
+      {premierEcran && <AccueilTunnel />}
+      {/* Le temps de lire l'offre, pas de titre : le bonjour viendrait ensuite le pousser vers le bas. */}
+      {!formuleEnLecture && <TitrePage>{t('Connecter WhatsApp', 'Connect WhatsApp')}</TitrePage>}
       {messageRetour && (
         <div className="mt-4"><MbaNotice kind={messageRetour.genre} testid="retour-meta">{t(messageRetour.fr, messageRetour.en)}</MbaNotice></div>
       )}
-      <IntroPage>
+      {/* La langue des e-mails suit celle de la console, comme depuis la planète ; pas pour une session d'observation. */}
+      {premierEcran && <ChoixLangue enLigne onChoisir={(l) => { if (!session.observation) void ecrirePreferencesEmails(tenantId, { langue: l }).catch(() => {}); }} />}
+      {!premierEcran && !formuleEnLecture && <IntroPage>
         {sansNumeroFourni
           ? t('Reliez votre numéro WhatsApp à votre espace.', 'Link your WhatsApp number to your workspace.')
           : t('Un numéro WhatsApp pour votre espace : le vôtre, ou un numéro que nous vous fournissons.', 'A WhatsApp number for your workspace: yours, or one we provide.')}
-      </IntroPage>
+      </IntroPage>}
       {proRetour === 'abandon' && formuleAChoisir && (
         <div className="mt-4"><MbaNotice kind="warning" testid="essai-pro-abandonne">
           {t('Paiement abandonné : rien n’a été prélevé. Choisissez votre formule.', 'Payment cancelled: nothing was charged. Choose your plan.')}
@@ -315,7 +323,7 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
         </QuiRegleMeta>
       )}
 
-      {tunnel && !connecte && (
+      {tunnel && !connecte && !formuleEnLecture && (
         <Link href="/demarrer" className="mt-6 inline-block text-sm font-semibold text-ink-900 underline" data-testid="numero-plus-tard">
           {t('Plus tard', 'Later')}
         </Link>

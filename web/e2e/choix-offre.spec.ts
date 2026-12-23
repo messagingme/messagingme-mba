@@ -99,7 +99,10 @@ test('🔴 un espace neuf en Free voit d’abord la formule ; Free mène au num�
   await expect(page.getByTestId('offre-choisir-pro')).toHaveText('Essayer Pro 14 jours');
   await expect(page.getByTestId('carte-offre-pro')).toContainText('49 €');
   await expect(page.getByTestId('carte-offre-pro')).toContainText('par mois');
-  await expect(page.getByTestId('carte-offre-free')).toContainText('Besoin d’un IDE ou de Claude Code / Codex');
+  // Free : d'où elle se pilote, avec les logos, et sa durée en tête de carte (Julien, 2026-12-23).
+  const free = page.getByTestId('carte-offre-free');
+  for (const x of ['Claude Code', 'Codex', 'Cursor', 'MCP', 'clé API']) await expect(free).toContainText(x);
+  await expect(free.getByTestId('formule-duree')).toHaveText('sans limite de durée');
   // Avant la réponse, rien de la suite.
   await expect(page.getByTestId('qui-regle-meta')).toHaveCount(0);
   await expect(page.getByTestId('question-compte')).toHaveCount(0);
@@ -266,11 +269,130 @@ test('🔴 le Solo en vente : sa carte entre la Free et le Pro, payée sur la pa
   expect(paiements).toEqual([{ periodicite: 'mois', formule: 'solo' }]);
 });
 
+test('🔴 le premier écran accueille et propose la langue, juste sous le titre ; ensuite le tunnel reprend sa place (Julien, 2026-12-23)', async ({ page }) => {
+  await monter(page, { solo: true, sansCarte: true });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  await expect(page.getByTestId('accueil-tunnel')).toContainText('Bienvenue sur Messaging Me');
+  const langues = page.getByTestId('choix-langue');
+  await expect(langues).toBeVisible();
+  // Dans l'ordre : le bonjour, le titre, la langue, les formules.
+  const y = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!.y;
+  const ordre = [await y(page.getByTestId('accueil-tunnel')), await y(page.getByRole('heading', { level: 1 })), await y(langues), await y(page.getByTestId('choix-offre'))];
+  expect(ordre).toEqual([...ordre].sort((a, b) => a - b));
+  await langues.getByRole('button', { name: 'English' }).click();
+  await expect(page.getByTestId('accueil-tunnel')).toContainText('Welcome to Messaging Me');
+  await expect(page.getByTestId('choix-offre')).toContainText('Everything in Free, plus:');
+  await page.getByTestId('offre-choisir-free').click();
+  await expect(page.getByTestId('tunnel-numero-meta')).toBeVisible();
+  await expect(page.getByTestId('accueil-tunnel')).toHaveCount(0);
+});
+
+for (const essaiPossible of [true, false]) {
+  test(`🔴 les prix sur une même ligne et les cartes de la même hauteur, ${essaiPossible ? 'avec' : 'sans'} l’essai (Julien, 2026-12-23)`, async ({ page }) => {
+    await monter(page, { solo: true, sansCarte: true, essaiPossible });
+    await page.goto('/connecter-whatsapp?suite=demarrer');
+    await expect(page.getByTestId('choix-offre')).toBeVisible();
+    const mesures = async (prefixe: string) => page.locator(`[data-testid^="${prefixe}"]`).evaluateAll((els) => els
+      .filter((e) => e.getAttribute('data-testid') !== 'carte-offre-essai')
+      .map((e) => { const r = e.getBoundingClientRect(); return { y: Math.round(r.y), h: Math.round(r.height) }; }));
+    const prix = await mesures('formule-prix-');
+    expect(prix).toHaveLength(5);
+    expect(new Set(prix.map((p) => p.y)).size, JSON.stringify(prix)).toBe(1);
+    const cartes = await mesures('carte-offre-');
+    expect(new Set(cartes.map((c) => c.h)).size, JSON.stringify(cartes)).toBe(1);
+  });
+}
+
+test('🔴 au survol, le détail chiffré de la formule, lu dans la grille de l’API, sans que rien ne bouge (Julien, 2026-12-23)', async ({ page }) => {
+  await monter(page, { solo: true, sansCarte: true });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  const detail = page.getByTestId('formule-detail-solo');
+  await expect(detail).toHaveCSS('opacity', '0');
+  // En vue d'abord : le survol ferait sinon défiler la page, et la mesure dirait un mouvement qui n'est pas celui de la carte.
+  await page.getByTestId('carte-offre-solo').scrollIntoViewIfNeeded();
+  const avant = await page.getByTestId('carte-offre-solo').boundingBox();
+  await page.getByTestId('carte-offre-solo').hover();
+  await expect(detail).toHaveCSS('opacity', '1');
+  await expect(detail).toContainText(/1\s000/);
+  await expect(detail).toContainText('90 jours');
+  await expect(page.getByTestId('formule-detail-pro')).toHaveCSS('opacity', '0');
+  expect(await page.getByTestId('carte-offre-solo').boundingBox()).toEqual(avant);
+  // Sans souris (le clavier, le doigt) : « Le détail » fait le même échange, et le défait.
+  const voir = page.getByTestId('formule-voir-detail-pro');
+  await voir.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('formule-detail-pro')).toHaveCSS('opacity', '1');
+  await expect(voir).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('formule-detail-pro')).toHaveCSS('opacity', '0');
+});
+
+// Deux largeurs qui se cassent autrement : un petit téléphone (une carte et le bord de la suivante), un téléphone couché ou
+// une tablette (deux cartes et le bord de la troisième).
+for (const [nom, viewport] of [['un téléphone', { width: 360, height: 640 }], ['une tablette', { width: 768, height: 1024 }]] as const) {
+  test.describe(nom, () => {
+    test.use({ viewport, isMobile: true, hasTouch: true });
+    test(`🔴 sur ${nom}, dans les sept langues : rien ne déborde, les prix restent alignés, et « Le détail » s’ouvre au doigt (Julien, 2026-12-23)`, async ({ page }) => {
+      await monter(page, { solo: true, sansCarte: true });
+      await page.goto('/connecter-whatsapp?suite=demarrer');
+      const voir = page.getByTestId('formule-voir-detail-free');
+      await voir.tap();
+      await expect(page.getByTestId('formule-detail-free')).toHaveCSS('opacity', '1');
+      await voir.tap();
+      await expect(page.getByTestId('formule-detail-free')).toHaveCSS('opacity', '0');
+      for (const langue of ['en', 'es', 'pt', 'de', 'it', 'tr', 'fr']) {
+        await page.getByTestId(`choix-langue-${langue}`).tap();
+        await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${langue}`));
+        const m = await page.evaluate(() => {
+          const cartes = [...document.querySelectorAll('[data-carte-offre]')];
+          return {
+            deborde: document.documentElement.scrollWidth - window.innerWidth,
+            prix: new Set([...document.querySelectorAll('[data-testid^="formule-prix-"]')].map((e) => Math.round(e.getBoundingClientRect().y))).size,
+            largeur: Math.min(...cartes.map((c) => c.getBoundingClientRect().width)),
+            sortis: cartes.flatMap((c) => [...c.querySelectorAll('p, li, dt, dd, button, a')]
+              .filter((e) => e.getBoundingClientRect().right > c.getBoundingClientRect().right + 1).map((e) => e.textContent)),
+          };
+        });
+        expect(m.deborde, langue).toBe(0);
+        expect(m.prix, langue).toBe(1);
+        expect(m.largeur, langue).toBeGreaterThan(270);
+        expect(m.sortis, langue).toEqual([]);
+      }
+    });
+  });
+}
+
+test('🔴 « Voir Business et Entreprise » amène les deux dernières formules, et le même bouton ramène', async ({ page }) => {
+  await monter(page, { solo: true, sansCarte: true });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  await page.getByTestId('offre-defiler').click();
+  await expect(page.getByTestId('carte-offre-entreprise')).toBeInViewport({ ratio: 0.9 });
+  await expect(page.getByTestId('offre-defiler')).toHaveText('Revenir aux premières formules');
+  await page.getByTestId('offre-defiler').click();
+  await expect(page.getByTestId('carte-offre-free')).toBeInViewport({ ratio: 0.9 });
+});
+
+test('🔴 sur une fenêtre moyenne, le même bouton passe par Pro au lieu de le sauter (relecture du 2026-12-23)', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 1000 });
+  await monter(page, { solo: true, sansCarte: true });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  await page.getByTestId('offre-defiler').click();
+  await expect(page.getByTestId('offre-choisir-pro')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('offre-choisir-business')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('offre-defiler')).toHaveText('Voir Business et Entreprise');
+  await page.getByTestId('offre-defiler').click();
+  await expect(page.getByTestId('offre-choisir-entreprise')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('offre-defiler')).toHaveText('Revenir aux premières formules');
+});
+
 test('le Solo hors vente : pas de carte', async ({ page }) => {
   await monter(page);
   await page.goto('/connecter-whatsapp?suite=demarrer');
   await expect(page.getByTestId('carte-offre-pro')).toBeVisible();
   await expect(page.getByTestId('carte-offre-solo')).toHaveCount(0);
+  // Pro se dit alors par rapport à Free : « Tout Solo » nommerait une formule que l'écran ne montre pas.
+  await expect(page.getByTestId('carte-offre-pro')).toContainText('Tout Free, et en plus :');
+  await expect(page.getByTestId('carte-offre-pro')).toContainText('La console complète');
 });
 
 test('🔴 l’essai sans carte (2026-12-17) : « Essayer Pro 14 jours » n’ouvre aucune page de Stripe, la carte devient l’étape 1, sa fin dite', async ({ page }) => {

@@ -43,6 +43,8 @@ describe('Les icônes de la console', () => {
       // La boutade de la question du paiement (« Eh oui, Meta facture chaque modèle que vous envoyez », Julien,
       // 2026-12-18) : un clin d'œil en fin de phrase, le même que la vitrine, pas une icône.
       'lib/questions-numero.ts',
+      // La main qui salue, au premier écran d'un espace neuf (Julien, 2026-12-23) : un bonjour, pas une icône.
+      'components/AccueilTunnel.tsx',
     ]);
     const fautifs: string[] = [];
     for (const f of SOURCES) {
