@@ -13,10 +13,10 @@ export function signupAdresseConnue<R>(ensuite: R): () => R | typeof REFUS_ADRES
   return () => (appels++ === 0 ? REFUS_ADRESSE_CONNUE : ensuite);
 }
 
-/** L'adresse, « Continuer », puis le nom du nouvel espace, le mot de passe et « Ajouter l'espace ». */
+/** L'adresse, « Créer mon espace », puis le nom du nouvel espace, le mot de passe et « Ajouter l'espace ». */
 export async function inscrireUneAdresseConnue(page: Page, o: { email: string; motDePasse: string; espace: string }): Promise<void> {
   await page.locator('input[type="email"]').fill(o.email);
-  await page.getByRole('button', { name: /^(Continuer|Continue)$/ }).click();
+  await page.getByRole('button', { name: /^(Créer mon espace|Create my workspace)$/ }).click();
   await page.getByPlaceholder(/Mon entreprise|My company/).fill(o.espace);
   await page.locator('input[type="password"]').fill(o.motDePasse);
   await page.getByRole('button', { name: /Ajouter l’espace|Add the workspace/ }).click();

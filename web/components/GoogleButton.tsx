@@ -65,8 +65,7 @@ function loadGis(): Promise<void> {
  * `pro` (inscription venue du choix du Pro, `?offre=pro`) : un espace que Google vient de créer va souscrire le Pro au
  * lieu du tunnel de la Free (`arriveeDUnNouvelEspace`) ; un compte qui existait déjà arrive comme d'habitude.
  *
- * `pub` (pixel Meta, lot 3) : l'accord publicitaire de la case ou de la bannière de la page (`accordDuCompte`), lu AU CLIC
- * (la page le donne à jour à chaque rendu) ; `undefined` sans l'une ni l'autre. Avec `surJeton`, c'est l'appelant qui le transmet.
+ * `pub` (pixel Meta, lot 3) : l'accord publicitaire (`accordDuCompte`), lu AU CLIC, que la page peut y donner (`accepterEnEntrant`) ; `undefined` sans lui. Avec `surJeton`, c'est l'appelant qui le transmet.
  */
 export function GoogleButton({ onError, onChoix, surJeton, separateur = true, pro = false, pub }: {
   onError?: (msg: string) => void;

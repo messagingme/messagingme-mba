@@ -5737,9 +5737,9 @@ console (« La mesure des pages d'entrée », ci-dessous) ; il n'envoie que des 
   déjà là : pas de rattrapage pour les espaces d'avant.
 - **L'accord** vit sur l'identité (`identities.pub_consenti_le`, avec `pub_fbc` et `pub_fbp`, les identifiants de clic et
   de navigateur que la vitrine a passés à la console, et `pub_navigateur`, le navigateur de la requête qui a donné
-  l'accord, que Meta exige pour un événement de site web). Il s'enregistre quand la case de la création de compte est cochée
-  (champ `pub` du corps, validé par `lireChampPub`), quand la bannière a été acceptée (`banniere: true`, 🔴 retenu seulement
-  pour une identité qui NAÎT, `identiteNeuve`, ce qu'un espace neuf ne prouve pas : une personne retirée de son dernier
+  l'accord, que Meta exige pour un événement de site web). Il s'enregistre à la création d'un compte, avec l'accord donné sur
+  la vitrine ou par le clic qui crée l'espace (champ `pub` du corps, validé par `lireChampPub`, avec `banniere: true`, 🔴 retenu
+  seulement pour une identité qui NAÎT, `identiteNeuve`, ce qu'un espace neuf ne prouve pas : une personne retirée de son dernier
   espace garde son identité, et le partage qu'elle a coupé), ou par l'interrupteur de « Mon compte »
   (`/tenants/:tenantId/moi/partage-meta`), qui accorde comme il retire ; retirer efface l'accord et ses identifiants,
   et abandonne dans la même transaction ce qui attendait.
@@ -5748,7 +5748,7 @@ console (« La mesure des pages d'entrée », ci-dessous) ; il n'envoie que des 
   refuse plus de sept jours). L'empreinte SHA-256 de l'adresse ne part que pour une adresse PROUVÉE
   (`identities.adresse_prouvee_le`) : posée par la première entrée Google, ou à la naissance de l'identité par le lien
   d'inscription (§ 7, l'inscription par e-mail). 🔴 Un accord donné avant la première preuve Google n'est pas forcément
-  celui du titulaire : cette preuve l'efface, et l'entrée Google qui coche la case le réenregistre aussitôt.
+  celui du titulaire : cette preuve l'efface, et une identité qui naît par Google avec l'accord le réenregistre.
   L'inscription par lien n'en a pas besoin : son accord se donne au clic. L'IP et le navigateur ne partent que pour l'inscription, et s'effacent de la ligne dès l'envoi fini. Le
   jeton part dans le corps, jamais dans l'adresse. Un 429, un 5xx ou une panne réseau réessaient (5 min, puis 30 min) ;
   un autre 4xx ou le troisième échec passent `echec`. Même prise à bail et même reprise (`conversions-meta-reprise`)
@@ -5771,7 +5771,7 @@ de la vitrine à son premier numéro : `/login`, `/signup`, `/signup/confirm`, `
   domaines ne partagent pas leur stockage, donc la vitrine le met dans le lien vers la console (`accord` : `m`, `p`, `mp` ou
   `0`). 🔴 `web/lib/arrivee.ts` ne le croit que si `document.referrer` est la vitrine : dans une adresse, n'importe qui écrit
   l'accord d'autrui. La vitrine n'envoie que l'accord donné sur le texte qui parle de l'inscription (`v: 2`) ; un plus ancien
-  vaut encore chez elle, et la console pose sa question. Reçu sur un choix déjà gardé, il ne peut que le RÉDUIRE. Le cadre relit le choix dans le stockage, jamais dans son adresse.
+  vaut encore chez elle, et ne passe pas. Reçu sur un choix déjà gardé, il ne peut que le RÉDUIRE. Le cadre relit le choix dans le stockage, jamais dans son adresse.
 - **L'arrivée se lit UNE fois**, au chargement du script (`lib/arrivee.ts`, importé par `components/Confirmation.tsx` que la
   racine monte) : `accord`, `fbc`, `fbp`, `_gl`, `src`. Une navigation interne perdait `fbc` et `fbp`.
 - **Les étapes GA4** (`noterEtape`, `lib/mesure.ts`) : `lien_demande`, `inscription` (`methode`), `numero_connecte`. Elles attendent
@@ -5780,8 +5780,16 @@ de la vitrine à son premier numéro : `/login`, `/signup`, `/signup/confirm`, `
 - **La provenance** : `src`, « source | page d'entrée », composée par la vitrine (ou par `lib/arrivee.ts` sur une arrivée
   directe), passée dans le corps des créations, lue par `lireProvenance` (`src/auth/provenance.ts` : texte non fiable, une valeur
   invalide est ignorée, jamais refusée), gardée dans `tenants.provenance` par `inscriptions_attente.provenance` (0369).
-- En e2e, la question est refusée d'avance (`mesure: 'refusee'`, `web/e2e/aide/test.ts`) ; `e2e/mesure-entree.spec.ts` la laisse se
-  poser.
+- **La console ne pose aucune question** : ni barre de cookies, ni case de partage avec Meta. Le clic qui crée l'espace vaut accord
+  aux deux usages (`accepterEnEntrant`, `lib/mesure.ts` : « Créer mon espace » de `/signup` et de `/signup/confirm`, Google de
+  `/signup` et de `/autoriser` sans espace ouvert). 🔴 Un bouton qui l'appelle porte TOUJOURS la ligne qui le dit
+  (`web/components/MentionConditions.tsx`) : `/login`, où Google peut aussi créer un compte, n'a pas la ligne, donc n'accorde rien.
+  🔴 Une réponse déjà donnée prime : après un refus sur la vitrine, la ligne ne parle que des conditions et le clic n'accorde rien.
+  Avant le clic, aucun script ne se charge.
+- 🔴 **« Gérer les cookies » retire aussi l'accord du compte** quand une session est ouverte (`ecrirePartageMeta`) : le choix du
+  navigateur seul laisserait le serveur envoyer à Meta le premier numéro et le premier paiement. Un échec se dit à l'écran.
+- En e2e, `web/e2e/aide/test.ts` coupe Google Analytics et Meta pour tous les specs : le clic les charge, et la CI compterait de
+  fausses inscriptions sur notre pixel.
 
 ### Les webhooks sortants : une tentative par job, comptée dans la ligne
 

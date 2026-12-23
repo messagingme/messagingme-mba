@@ -4535,11 +4535,8 @@ fait ensuite au passage d'un contact, et si la suppression doit refuser comme po
   comme une activation ; `noterEnvoye` n'a pas de garde `statut = 'a_envoyer'` (un retrait pendant les 10 s d'un appel
   à Meta n'arrête pas l'envoi en vol) ; une devise hors EUR, USD, GBP fait perdre un `Subscribe` sur un simple `warn` ;
   rien ne borne l'attente de la réservation dans les chemins qui l'appellent (le même modèle que les e-mails).
-- 🟡 **Ce que la relecture du lot 3 laisse** : sur `/autoriser`, une case cochée puis « Connectez-vous » (mot de passe)
-  est perdue sans le dire (`/login` n'a pas de case) ; avec une session ouverte, le bouton Google reste mais la case
-  n'est pas montrée, donc une autre adresse Google peut y créer un compte sans pouvoir accorder ; la première preuve
-  Google efface un accord donné à l'inscription par e-mail sans prévenir la personne (« Mon compte » dit alors « Rien
-  n'est partagé »). Les trois vont dans le sens prudent (rien ne part).
+- 🟡 **Ce que la relecture du lot 3 laisse** : la première preuve Google efface un accord donné à l'inscription par e-mail
+  sans prévenir la personne (« Mon compte » dit alors « Rien n'est partagé »). Dans le sens prudent (rien ne part).
 
 ## 🟡 Les variables du bloc « Envoi template » : ce que la relecture laisse (2026-10-31)
 

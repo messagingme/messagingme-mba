@@ -385,7 +385,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     }
     if (entree.statut === 'revoquee') return reply.code(403).send({ error: 'compte révoqué' });
     if (entree.statut !== 'ouverte') throw new Error('entrée Google sans création malgré une origine');
-    // Google a prouvé l'adresse ; la case cochée (`pub`) donne l'accord, et une identité neuve fait une inscription.
+    // Google a prouvé l'adresse ; `pub` porte l'accord, et une identité neuve fait une inscription.
     if (deps.pub) {
       await apresEntree(deps.pub, { adresse: entree.identite.email, corps: req.body, nouvelle: entree.nouveau, identiteNeuve: entree.identiteNeuve, prouvee: true, requete: req });
     }

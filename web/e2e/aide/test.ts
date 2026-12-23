@@ -18,22 +18,13 @@ export * from '@playwright/test';
  * Meta, Google Sign-In), ne se juge que dans un vrai navigateur. Un spec qui importerait `test` de `@playwright/test`,
  * ou qui ouvrirait son propre contexte, y échapperait : `tests/e2e-garde-csp.test.ts` refuse les deux.
  */
-export const test = base.extend<{ gardeCsp: void; mesure: 'refusee' | 'a_poser'; choixDeMesure: void }>({
+export const test = base.extend<{ gardeCsp: void; sansMesure: void }>({
   /**
-   * La question de la mesure (`components/MesureEntree.tsx`) : refusée d'avance, pour que chaque spec juge son écran sans
-   * elle. `test.use({ mesure: 'a_poser' })` la laisse se poser (`e2e/mesure-entree.spec.ts`).
+   * 🔴 Le clic qui crée un espace vaut accord et charge Google Analytics et le pixel de Meta (`components/MesureEntree.tsx`) : sans
+   * ceci, chaque passage de la CI compterait de fausses inscriptions chez nous. Un spec qui veut les voir pose sa propre route.
    */
-  mesure: ['refusee', { option: true }],
-  choixDeMesure: [async ({ context, mesure }, use) => {
-    if (mesure === 'refusee') {
-      await context.addInitScript(() => {
-        try {
-          if (window.localStorage.getItem('mm-consentement') === null) {
-            window.localStorage.setItem('mm-consentement', JSON.stringify({ mesure: false, pub: false, le: new Date().toISOString(), v: 2 }));
-          }
-        } catch { /* page vide, sans stockage */ }
-      });
-    }
+  sansMesure: [async ({ context }, use) => {
+    await context.route(/googletagmanager\.com|google-analytics\.com|connect\.facebook\.net|facebook\.com\/tr/, (route) => route.fulfill({ contentType: 'application/javascript', body: '' }));
     await use();
   }, { auto: true }],
   gardeCsp: [async ({ context }, use) => {

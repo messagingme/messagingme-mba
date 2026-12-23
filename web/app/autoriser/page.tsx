@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { Logo } from '@/components/Logo';
 import { LocaleToggle } from '@/components/LocaleToggle';
 import { GoogleButton } from '@/components/GoogleButton';
-import { CasePartageMeta, POLITIQUE_DE_CONFIDENTIALITE } from '@/components/CasePartageMeta';
+import { MentionConditions, POLITIQUE_DE_CONFIDENTIALITE } from '@/components/MentionConditions';
 import { MesureEntree } from '@/components/MesureEntree';
-import { accordDuCompte, noterEtape, useChoixMesure } from '@/lib/mesure';
+import { accepterEnEntrant, accordDuCompte, noterEtape } from '@/lib/mesure';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
@@ -47,9 +47,6 @@ export default function AutoriserPage() {
   const [choix, setChoix] = useState<ChoixOauth | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
-  /** L'accord publicitaire (pixel Meta, lot 3), NON coché par défaut : il part avec l'entrée par Google. */
-  const [partage, setPartage] = useState(false);
-  const accepte = useChoixMesure()?.pub === true;
   /** L'autorisation est accordée et la page part vers Claude. */
   const [partie, setPartie] = useState(false);
   /** Relancé par « Réessayer » quand la demande n'a pas pu être lue (panne, réseau). */
@@ -115,7 +112,9 @@ export default function AutoriserPage() {
     if (demande === null) return;
     setErreur(null);
     setEnCours(true);
-    continuerAvecGoogle(demande, idToken, accordDuCompte(partage))
+    // La ligne qui dit ce que le clic accepte n'est là que sans espace déjà ouvert (`MentionConditions`, plus bas).
+    if (ouverture?.etat === 'prete' && !ouverture.espaceDirect) accepterEnEntrant();
+    continuerAvecGoogle(demande, idToken, accordDuCompte())
       .then((c) => { if (c.nouveau) noterEtape('inscription', { methode: 'google' }); setChoix(c); })
       .catch((err: unknown) => {
         if (estDemandeExpiree(err)) setOuverture({ etat: 'expiree' });
@@ -227,12 +226,6 @@ export default function AutoriserPage() {
                     )}
                   </div>
                 )}
-                {/* La case avant le bouton, quand Google sert à entrer : c'est là qu'un compte peut naître. */}
-                {!ouverture.espaceDirect && !accepte && (
-                  <div className="mb-3">
-                    <CasePartageMeta coche={partage} onChange={setPartage} />
-                  </div>
-                )}
                 <GoogleButton onError={setErreur} surJeton={parGoogle} separateur={ouverture.espaceDirect !== null} />
                 <p className="mt-3 text-center text-xs text-ink-500">
                   {t('Pas encore de compte ? Il sera créé avec votre adresse Google.', 'No account yet? It will be created with your Google address.')}
@@ -259,6 +252,8 @@ export default function AutoriserPage() {
                         {t('Connectez-vous', 'Sign in')}
                       </Link>
                     </p>
+                    {/* C'est ici qu'un compte peut naître, par l'un ou l'autre bouton. */}
+                    <MentionConditions />
                   </div>
                 )}
               </div>

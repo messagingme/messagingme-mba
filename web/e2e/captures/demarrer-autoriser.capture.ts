@@ -95,8 +95,7 @@ for (const locale of ['fr', 'en'] as Locale[]) {
       await monter(page, locale);
       await page.goto('/autoriser?demande=d-demo');
 
-      // 1. Les portes : Google, l'adresse e-mail, le mot de passe d'un compte existant (depuis le bouton Google, sans la
-      // case du partage avec Meta qui les précède).
+      // 1. Les portes : Google, l'adresse e-mail, le mot de passe d'un compte existant (depuis le bouton Google).
       await expect(page.getByTestId('google-demo')).toBeVisible();
       const portes = page.getByTestId('autoriser-sans-google').locator('xpath=ancestor::div[contains(@class,"rounded-carte")][1]');
       await capturer(page, portes, 1, locale, page.getByTestId('google-demo'));

@@ -194,7 +194,7 @@ export default function LoginPage() {
 
           {/* Venu d'une application, Google est sur la page d'autorisation : ici il ouvrirait la console et perdrait la
               demande. On y renvoie. */}
-          {demande === null ? <GoogleButton onError={setError} onChoix={setChoix} pub={() => accordDuCompte(false)} /> : <RetourGoogle demande={demande} />}
+          {demande === null ? <GoogleButton onError={setError} onChoix={setChoix} pub={accordDuCompte} /> : <RetourGoogle demande={demande} />}
         </form>
         )}
       </div>

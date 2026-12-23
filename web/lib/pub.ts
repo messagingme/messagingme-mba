@@ -1,6 +1,6 @@
 /**
  * L'ACCORD PUBLICITAIRE DONNÉ À LA CRÉATION D'UN COMPTE (pixel Meta, lot 3 du plan
- * docs/superpowers/plans/2026-10-30-pixel-meta.md). La case non cochée de `/signup` et de `/autoriser` ; cochée, le
+ * docs/superpowers/plans/2026-10-30-pixel-meta.md). Avec l'accord (`accordDuCompte`, `lib/mesure.ts`), le
  * corps de la création porte `pub`, que les trois routes du serveur lisent (`lireChampPub`, `src/pub/inscription.ts`).
  *
  * `fbc` et `fbp` arrivent de la vitrine dans l'adresse (le clic sur une publicité, le navigateur), seulement si le
@@ -11,7 +11,7 @@ export interface ChampPub {
   accord: true;
   fbc?: string;
   fbp?: string;
-  /** L'accord vient de la bannière des pages d'entrée (`accordDuCompte`, `lib/mesure.ts`) : il ne vaut que pour un compte qui naît. */
+  /** L'accord vient de la bannière de la vitrine ou du clic qui crée l'espace (`accordDuCompte`, `lib/mesure.ts`) : il ne vaut que pour un compte qui naît. */
   banniere?: true;
 }
 
@@ -33,7 +33,7 @@ export function identifiantsPub(recherche: string): { fbc?: string; fbp?: string
   return { ...(fbc ? { fbc } : {}), ...(fbp ? { fbp } : {}) };
 }
 
-/** Le champ `pub` du corps : `undefined` sans la case cochée, rien ne part alors. */
+/** Le champ `pub` du corps : `undefined` sans accord, rien ne part alors. */
 export function champPub(accord: boolean, recherche: string): ChampPub | undefined {
   if (!accord) return undefined;
   const p = new URLSearchParams(recherche);

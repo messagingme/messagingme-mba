@@ -8,11 +8,11 @@ import type { Fait } from './conversions-meta';
  * L'ACCORD DONNÉ À LA CRÉATION D'UN COMPTE, ET L'INSCRIPTION QUI EN DÉCOULE (lot 2 du plan pixel). Les routes de
  * création (`/auth/signup` pour une adresse connue, `/auth/signup/confirm` au clic sur le lien d'une adresse neuve,
  * `/auth/google`, `/oauth/consentement/google`) appellent `apresEntree` une fois l'entrée réussie. La console envoie
- * `pub: { accord: true, fbc?, fbp? }` quand la case est cochée, rien sinon. `banniere: true` : l'accord vient de la bannière
- * des pages d'entrée, posée à un visiteur ; il ne vaut que pour l'identité qui NAÎT de cette entrée. Sans cette garde, une
+ * `pub: { accord: true, fbc?, fbp? }` avec l'accord, rien sinon. `banniere: true`, toujours posé par la console depuis le
+ * 2026-12-23 : l'accord vient de la bannière de la vitrine, ou du clic qui crée l'espace (écrit sous le bouton) ; il ne vaut que pour l'identité qui NAÎT de cette entrée. Sans cette garde, une
  * personne qui a coupé « Partager avec Meta » le rouvrirait en se connectant par Google depuis un navigateur qui a accepté.
  *
- * 🔴 PAS DE CASE COCHÉE, PAS D'ACCORD : sans `pub.accord === true`, rien ne s'écrit et rien ne part. Une entrée Google
+ * 🔴 PAS D'ACCORD DANS LE CORPS, RIEN NE PART : sans `pub.accord === true`, rien ne s'écrit et rien ne part. Une entrée Google
  * ou un clic sur le lien marquent seulement l'adresse comme prouvée, ce qui ne fait rien partir à lui seul.
  */
 

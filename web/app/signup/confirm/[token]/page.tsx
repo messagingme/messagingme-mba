@@ -16,13 +16,13 @@ import { MIN_MOT_DE_PASSE } from '@/lib/partage/mot-de-passe';
 import { REFUS_INSCRIPTION } from '@/lib/partage/inscription';
 import { Bouton } from '@/components/Bouton';
 import { EtapesSecondFacteur, EtapeInterrompue } from '@/components/SecondFacteur';
-import { CasePartageMeta } from '@/components/CasePartageMeta';
 import { MesureEntree } from '@/components/MesureEntree';
-import { accordDuCompte, noterEtape, useChoixMesure } from '@/lib/mesure';
+import { MentionConditions } from '@/components/MentionConditions';
+import { accepterEnEntrant, accordDuCompte, noterEtape, useChoixMesure } from '@/lib/mesure';
 
 /**
  * LA PAGE DU LIEN D'INSCRIPTION (lot identité B). Le lien vient de l'e-mail ; la personne qui l'ouvre choisit ICI le
- * nom de l'espace, son mot de passe et l'accord publicitaire, jamais celle qui a rempli le formulaire.
+ * nom de l'espace et son mot de passe, jamais celle qui a rempli le formulaire.
  * 🔴 AUCUN APPEL AVANT L'ENVOI DU FORMULAIRE : une messagerie qui ouvre le lien pour l'examiner ne doit rien consommer.
  * Un refus (lien mort, adresse déjà connue) ne vide jamais une autre session du navigateur : l'appel est en mode `etape`.
  */
@@ -33,9 +33,8 @@ export default function ConfirmerInscriptionPage({ params }: { params: Promise<{
   const [workspaceName, setWorkspaceName] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  /** L'accord publicitaire (pixel Meta) : NON coché par défaut, donné ici par qui a reçu le lien. */
-  const [partage, setPartage] = useState(false);
-  const accepte = useChoixMesure()?.pub === true;
+  /** Dans le navigateur qui a demandé le lien, le premier clic a déjà tout accepté ; ailleurs, c'est ce bouton qui le fait. */
+  const dejaRepondu = useChoixMesure() !== null;
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [refus, setRefus] = useState<string | null>(null);
@@ -63,12 +62,13 @@ export default function ConfirmerInscriptionPage({ params }: { params: Promise<{
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    accepterEnEntrant();
     setError(null);
     setLoading(true);
     try {
       const res = await confirmerInscription({
         jeton: token, workspaceName: workspaceName.trim(), name: name.trim() || undefined, password,
-        pub: accordDuCompte(partage),
+        pub: accordDuCompte(),
       });
       noterEtape('inscription', { methode: 'email' });
       setPassword('');
@@ -122,13 +122,12 @@ export default function ConfirmerInscriptionPage({ params }: { params: Promise<{
             <input type="password" required minLength={MIN_MOT_DE_PASSE} value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} placeholder={t(aideMotDePasse().fr, aideMotDePasse().en)} />
           </div>
 
-          {!accepte && <CasePartageMeta coche={partage} onChange={setPartage} />}
-
           {error && <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
 
           <Bouton enCours={loading} type="submit" disabled={loading} className="w-full">
             {loading ? t('Création…', 'Creating…') : t('Créer mon espace', 'Create my workspace')}
           </Bouton>
+          {!dejaRepondu && <MentionConditions />}
         </form>
       )}
     </CadreSansCompte>

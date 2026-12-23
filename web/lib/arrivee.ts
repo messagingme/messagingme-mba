@@ -15,8 +15,6 @@ export interface ChoixMesure { mesure: boolean; pub: boolean }
 export interface Arrivee {
   /** L'adresse d'arrivée, sa partie après `?`. */
   recherche: string;
-  /** La page précédente était l'un de nos sites : un visiteur, pas un client qui ouvre sa console. */
-  depuisNosSites: boolean;
   /** Le choix fait sur la vitrine, `null` sans choix. */
   accord: ChoixMesure | null;
   gl: string | null;
@@ -58,7 +56,6 @@ export function lireArrivee(recherche: string, precedente: string, chemin: strin
   const provenance = [p.get('src') ?? '', `${source} | ${pageSansSecret(chemin)}`.slice(0, 200)].find((v) => PROVENANCE.test(v));
   return {
     recherche,
-    depuisNosSites,
     accord,
     gl: p.get('_gl'),
     provenance: provenance ?? `direct | ${pageSansSecret(chemin)}`,

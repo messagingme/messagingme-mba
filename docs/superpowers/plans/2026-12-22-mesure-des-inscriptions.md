@@ -13,6 +13,9 @@ du sujet (Julien : « on s'en tape »).
 
 ## Les décisions
 
+> 🔴 **Remplacé le 2026-12-23 (Julien)** : la console ne pose plus aucune question et n'a plus de case ; le clic
+> qui crée l'espace vaut accord, et la ligne sous le bouton le dit. Ce qui suit décrit le premier dessin.
+
 - **Périmètre** : `/login`, `/signup`, le lien reçu par e-mail, `/autoriser`, « Connecter WhatsApp » tant qu'aucun numéro
   n'est relié, et `/brancher`, la même étape ouverte depuis Claude Code. Aucun autre écran : ni bannière, ni script.
 - **Une seule question.** La bannière de la vitrine couvre désormais l'inscription (texte élargi, choix gardé avec `v: 2`).

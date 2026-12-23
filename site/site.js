@@ -757,7 +757,7 @@
 // UNE SEULE QUESTION POUR LE SITE ET L'INSCRIPTION (plan docs/superpowers/plans/2026-12-22-mesure-des-inscriptions.md) : le
 // texte couvre aussi les pages d'entrée de la console et le compte créé, et le choix gardé le dit (`v: 2`). Un lien vers la
 // console lui passe ce choix (`accord`) et d'où vient la visite (`src`). Un accord plus ancien vaut encore ici, mais ne
-// couvre pas l'inscription : il ne voyage pas, et la console pose alors sa propre question (`web/components/MesureEntree.tsx`).
+// couvre pas l'inscription : il ne voyage pas, et la console ne pose pas la question : le clic qui crée l'espace y vaut accord (`web/lib/mesure.ts`).
 (function () {
   // Les identifiants, publics par nature (la vitrine n'a aucune variable).
   var PIXEL = '430064039366684', GA = 'G-F4KVJ1Z8MR';

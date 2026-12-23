@@ -4,11 +4,11 @@ import { mockAccueil } from './support/accueil';
 /**
  * LA MESURE DES PAGES D'ENTRÉE DE LA CONSOLE (plan docs/superpowers/plans/2026-12-22-mesure-des-inscriptions.md).
  *
- * 🔴 CE QUE CES TESTS TIENNENT : rien ne part chez Google ni chez Meta avant l'accord ; celui de la vitrine vaut, le même
- * écrit par un autre site non ; un client qui ouvre sa console ne voit rien ; la question ne recouvre pas un bouton au
- * téléphone ; et le cadre ne reçoit jamais le secret d'une adresse. Le contenu du cadre : `tests/mesure-entree.test.ts`.
+ * 🔴 CE QUE CES TESTS TIENNENT : la console ne pose AUCUNE question sur les cookies (Julien, 2026-12-23) ; le clic qui crée
+ * l'espace vaut accord, et une ligne sous le bouton le dit ; avant ce clic, sans accord de la vitrine, rien ne part chez Google
+ * ni chez Meta ; un refus fait sur la vitrine reste un refus ; l'accord se retire au pied de la page ; et le cadre ne reçoit
+ * jamais le secret d'une adresse. Le contenu du cadre : `tests/mesure-entree.test.ts`.
  */
-test.use({ mesure: 'a_poser' });
 
 const VITRINE = 'https://app.messagingme.fr/';
 const SESSION = { token: 'jeton-console', email: 'a@b.co', role: 'admin', tenantId: 't1' };
@@ -39,76 +39,157 @@ async function monter(page: Page): Promise<{ tiers: string[]; corps: Array<{ che
   return { tiers, corps };
 }
 
+/** Un espace qui n'a pas encore de numéro : la page du numéro est la suite de son inscription. */
+const SANS_NUMERO = { account: { hasNumber: false, phoneNumberId: null, number: null, numberStatus: null, codeVerificationStatus: null, status: { dot: 'grey', label: 'Aucun numéro', reason: 'Aucun numéro' } } };
+
+/** L'écran tourne dans le navigateur, et pas seulement tel que le serveur l'a rendu : une ABSENCE lue avant ne prouve rien. */
+async function ecranVivant(page: Page, chemin: string): Promise<void> {
+  if (chemin.startsWith('/signup/confirm')) await expect(page.getByTestId('mention-conditions')).toBeVisible();
+  else if (chemin === '/connecter-whatsapp') await expect(page.getByTestId('menu-aide')).toBeVisible();
+  else await expect(page.getByTestId('google-simule')).toBeVisible();
+}
+
 /** Un accord complet, gardé avant l'arrivée sur la page. */
 const accepterDAvance = (page: Page) => page.addInitScript(() => {
   window.localStorage.setItem('mm-consentement', JSON.stringify({ mesure: true, pub: true, le: new Date().toISOString(), v: 2 }));
 });
-const question = (page: Page) => page.getByTestId('question-mesure');
 const cadre = (page: Page) => page.locator('iframe[data-mesure]');
-const caseMeta = (page: Page) => page.getByTestId('case-partage-meta');
 
 test.describe('La mesure des pages d’entrée', () => {
-  test('🔴 sans réponse : la question se pose, rien ne part ; « Tout refuser » la ferme et rien ne part non plus', async ({ page }) => {
-    const { tiers } = await monter(page);
+  for (const chemin of ['/signup', '/signup?offre=pro', '/signup/confirm/jeton-tres-secret', '/login', '/connecter-whatsapp']) {
+    test(`🔴 ${chemin} : sans accord, aucune question, aucune case, et rien ne part avant le clic`, async ({ page }) => {
+      const { tiers } = await monter(page);
+      if (chemin === '/connecter-whatsapp') await mockAccueil(page, SANS_NUMERO);
+      await page.goto(chemin, { referer: VITRINE });
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await ecranVivant(page, chemin);
+      await expect(page.locator('input[type="checkbox"]')).toHaveCount(0);
+      await expect(page.getByTestId('question-mesure')).toHaveCount(0);
+      await expect(page.getByTestId('gerer-cookies')).toHaveCount(0);
+      await expect(cadre(page)).toHaveCount(0);
+      expect(tiers).toEqual([]);
+    });
+  }
+
+  test('🔴 /signup : une case à remplir, un bouton, et une ligne qui dit tout ce que le clic accepte', async ({ page }) => {
+    await monter(page);
     await page.goto('/signup');
-    await expect(question(page)).toBeVisible();
-    await expect(caseMeta(page)).toBeVisible();
-    await expect(cadre(page)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Tout refuser' }).click();
-    await expect(question(page)).toHaveCount(0);
-    await expect(cadre(page)).toHaveCount(0);
-    await page.reload();
-    await expect(page.getByTestId('gerer-cookies')).toBeVisible();
-    await expect(question(page)).toHaveCount(0);
-    expect(tiers).toEqual([]);
+    await expect(page.locator('form input')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Créer mon espace' })).toBeVisible();
+    const mention = page.getByTestId('mention-conditions');
+    await expect(mention).toContainText('En continuant, vous acceptez nos conditions d’utilisation et les cookies de Google et Meta.');
+    for (const [nom, adresse] of [['Conditions', /conditions-d-utilisation/], ['Confidentialité', /politique-de-confidentialite/], ['Cookies', /politique-de-cookies/]] as const) {
+      await expect(mention.getByRole('link', { name: nom, exact: true })).toHaveAttribute('href', adresse);
+    }
   });
 
-  test('🔴 « Tout accepter » : les deux outils se chargent, la case disparaît, et l’accord part avec le compte, dit « bannière »', async ({ page }) => {
-    const { tiers, corps } = await monter(page);
+  test('🔴 le clic par e-mail vaut accord : les deux outils se chargent à ce moment, et « Gérer les cookies » apparaît', async ({ page }) => {
+    const { tiers } = await monter(page);
+    await page.route('**/api/backend/auth/signup', (route) => route.fulfill({ status: 202, contentType: 'application/json', body: '{"lienEnvoye":true}' }));
     await page.goto('/signup');
-    await page.getByRole('button', { name: 'Tout accepter' }).click();
-    await expect(cadre(page)).toHaveAttribute('src', '/mesure.html?page=%2Fsignup');
+    await page.locator('input[type="email"]').fill('a@b.co');
+    expect(tiers).toEqual([]);
+    await page.getByRole('button', { name: 'Créer mon espace' }).click();
+    await expect(cadre(page)).toHaveCount(1);
     await expect.poll(() => tiers.map((u) => new URL(u).hostname).sort()).toEqual(['connect.facebook.net', 'www.googletagmanager.com']);
-    await expect(caseMeta(page)).toHaveCount(0);
+    await expect(page.getByTestId('gerer-cookies')).toBeVisible();
+  });
+
+  test('🔴 le clic par Google vaut accord : il part avec le compte', async ({ page }) => {
+    const { corps } = await monter(page);
+    await page.goto('/signup');
     await page.getByTestId('google-simule').click();
     await expect.poll(() => corps.find((c) => c.chemin === '/auth/google')?.corps).toEqual({
       idToken: 'jeton-google-e2e', langue: 'fr', provenance: 'direct | /signup', pub: { accord: true, banniere: true },
     });
   });
 
-  test('🔴 l’accord donné sur la vitrine vaut ici : pas de seconde question, et l’adresse ne le garde pas', async ({ page }) => {
-    const { tiers } = await monter(page);
+  test('🔴 le lien ouvert dans un autre navigateur : la même ligne sous le bouton, et le clic vaut accord ; dans le même, rien de plus', async ({ page }) => {
+    const { corps } = await monter(page);
+    const remplir = async () => {
+      await page.getByPlaceholder('Mon entreprise').fill('Mon espace');
+      await page.locator('input[type="password"]').fill('mot-de-passe-du-clic');
+    };
+    await page.goto('/signup/confirm/jeton-tres-secret');
+    await expect(page.getByTestId('mention-conditions')).toContainText('cookies de Google et Meta');
+    await remplir();
+    await page.getByRole('button', { name: 'Créer mon espace' }).click();
+    await expect.poll(() => corps.find((c) => c.chemin === '/auth/signup/confirm')?.corps.pub).toEqual({ accord: true, banniere: true });
+    await page.goto('/signup/confirm/jeton-tres-secret');
+    await expect(page.getByRole('button', { name: 'Créer mon espace' })).toBeVisible();
+    await expect(cadre(page)).toHaveCount(1);
+    await expect(page.getByTestId('mention-conditions')).toHaveCount(0);
+  });
+
+  test('🔴 un refus fait sur la vitrine reste un refus : la ligne ne parle pas de cookies, et le clic n’envoie aucun accord', async ({ page }) => {
+    const { tiers, corps } = await monter(page);
+    await page.goto('/signup?accord=0', { referer: VITRINE });
+    await expect(page.getByTestId('mention-conditions')).toContainText('En continuant, vous acceptez nos conditions d’utilisation.');
+    await expect(page.getByTestId('mention-conditions')).not.toContainText(/cookie/i);
+    await page.getByTestId('google-simule').click();
+    await expect.poll(() => corps.find((c) => c.chemin === '/auth/google')?.corps).toEqual({ idToken: 'jeton-google-e2e', langue: 'fr', provenance: 'app.messagingme.fr | /signup' });
+    expect(tiers).toEqual([]);
+  });
+
+  test('🔴 l’accord donné sur la vitrine vaut ici : les deux outils se chargent, l’accord part avec le compte, et l’adresse ne le garde pas', async ({ page }) => {
+    const { tiers, corps } = await monter(page);
     await page.goto('/signup?offre=pro&accord=mp&src=google.com%20%7C%20%2Ftarifs%2F&fbp=fb.1.1793300000000.42', { referer: VITRINE });
     await expect(cadre(page)).toHaveAttribute('src', /fbp=fb\.1\.1793300000000\.42/);
-    await expect(question(page)).toHaveCount(0);
-    await expect.poll(() => tiers.length).toBe(2);
+    await expect.poll(() => tiers.map((u) => new URL(u).hostname).sort()).toEqual(['connect.facebook.net', 'www.googletagmanager.com']);
     await expect(page).toHaveURL(/\/signup\?offre=pro&fbp=/);
     expect(page.url()).not.toContain('accord=');
+    await page.getByTestId('google-simule').click();
+    await expect.poll(() => corps.find((c) => c.chemin === '/auth/google')?.corps).toMatchObject({
+      provenance: 'google.com | /tarifs/', pub: { accord: true, banniere: true, fbp: 'fb.1.1793300000000.42' },
+    });
   });
 
-  test('🔴 le même accord écrit par un autre site ne vaut rien : la question se pose et rien ne part', async ({ page }) => {
-    const { tiers } = await monter(page);
-    await page.goto('/signup?accord=mp', { referer: 'https://exemple.fr/' });
-    await expect(question(page)).toBeVisible();
-    await expect(cadre(page)).toHaveCount(0);
-    expect(tiers).toEqual([]);
-  });
-
-  test('un refus sur la vitrine vaut ici : pas de question, rien ne part, et la case reste proposée', async ({ page }) => {
-    const { tiers } = await monter(page);
-    await page.goto('/signup?accord=0', { referer: VITRINE });
-    await expect(caseMeta(page)).toBeVisible();
-    await expect(question(page)).toHaveCount(0);
-    expect(tiers).toEqual([]);
-  });
-
-  test('🔴 /login : aucune question à qui ouvre sa console ; un visiteur venu du site, si', async ({ page }) => {
+  test('🔴 qui a accepté retire son accord au pied de la page : le cadre disparaît, et rien ne se redemande', async ({ page }) => {
     await monter(page);
-    await page.goto('/login');
-    await expect(page.locator('input[type="password"]')).toBeVisible();
-    await expect(question(page)).toHaveCount(0);
-    await page.goto('/login', { referer: VITRINE });
-    await expect(question(page)).toBeVisible();
+    await page.goto('/signup?accord=mp', { referer: VITRINE });
+    await expect(cadre(page)).toHaveCount(1);
+    await expect(page.getByTestId('question-mesure')).toHaveCount(0);
+    await page.getByTestId('gerer-cookies').click();
+    await page.getByRole('button', { name: 'Tout refuser' }).click();
+    await expect(cadre(page)).toHaveCount(0);
+    await expect(page.getByTestId('question-mesure')).toHaveCount(0);
+    await page.reload();
+    // Le lien reste : c'est par lui que l'accord se redonne.
+    await expect(page.getByTestId('gerer-cookies')).toBeVisible();
+    await expect(page.getByTestId('mention-conditions')).not.toContainText(/cookie/i);
+    await expect(cadre(page)).toHaveCount(0);
+  });
+
+  test('🔴 « Tout refuser » une fois le compte créé : l’accord gardé avec le compte est retiré aussi ; un échec se dit', async ({ page }) => {
+    await accepterDAvance(page);
+    await monter(page);
+    await mockAccueil(page, SANS_NUMERO);
+    const retraits: unknown[] = [];
+    let panne = true;
+    await page.route('**/api/backend/tenants/*/moi/partage-meta', (route) => {
+      retraits.push(route.request().postDataJSON());
+      return panne ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"panne"}' })
+        : route.fulfill({ status: 200, contentType: 'application/json', body: '{"accord":false,"depuis":null}' });
+    });
+    await page.goto('/connecter-whatsapp');
+    await page.getByTestId('gerer-cookies').click();
+    await page.getByRole('button', { name: 'Tout refuser' }).click();
+    await expect(page.getByTestId('question-mesure').getByRole('alert')).toBeVisible();
+    await expect(cadre(page)).toHaveCount(0);
+    panne = false;
+    await page.getByRole('button', { name: 'Tout refuser' }).click();
+    await expect(page.getByTestId('question-mesure')).toHaveCount(0);
+    expect(retraits).toEqual([{ accord: false }, { accord: false }]);
+  });
+
+  test('🔴 avant le clic, un accord écrit par un autre site ne vaut rien ; un refus de la vitrine non plus', async ({ page }) => {
+    const { tiers } = await monter(page);
+    for (const [adresse, referer] of [['/signup?accord=mp', 'https://exemple.fr/'], ['/signup?accord=0', VITRINE]] as const) {
+      await page.goto(adresse, { referer });
+      await ecranVivant(page, adresse);
+      await expect(cadre(page)).toHaveCount(0);
+    }
+    expect(tiers).toEqual([]);
   });
 
   test('🔴 le jeton d’un lien d’inscription n’entre pas dans le cadre', async ({ page }) => {
@@ -118,15 +199,14 @@ test.describe('La mesure des pages d’entrée', () => {
     await expect(cadre(page)).toHaveAttribute('referrerpolicy', 'no-referrer');
   });
 
-  test('🔴 au téléphone, la question ne prend pas la place du bouton d’inscription', async ({ page }) => {
+  test('🔴 au téléphone, tout tient dans l’écran : l’adresse, le bouton, Google et la ligne des conditions', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await monter(page);
     await page.goto('/signup');
-    await expect(question(page)).toBeVisible();
-    await page.locator('input[type="email"]').fill('a@b.co');
-    // Un clic à blanc échoue si un autre élément recouvre le bouton.
-    await page.getByRole('button', { name: /^Continuer$/ }).click({ trial: true });
-    await page.getByTestId('google-simule').click({ trial: true });
+    await expect(page.getByTestId('google-simule')).toBeInViewport({ ratio: 1 });
+    for (const cible of [page.locator('input[type="email"]'), page.getByRole('button', { name: 'Créer mon espace' }), page.getByTestId('mention-conditions')]) {
+      await expect(cible).toBeInViewport({ ratio: 1 });
+    }
   });
 
   test('🔴 un espace dont le numéro est connecté n’est jamais mesuré, même avec un accord', async ({ page }) => {
@@ -143,7 +223,7 @@ test.describe('La mesure des pages d’entrée', () => {
   test('un espace sans numéro l’est sur la page du numéro, et plus dès qu’il en sort', async ({ page }) => {
     await accepterDAvance(page);
     await monter(page);
-    await mockAccueil(page, { account: { hasNumber: false, phoneNumberId: null, number: null, numberStatus: null, codeVerificationStatus: null, status: { dot: 'grey', label: 'Aucun numéro', reason: 'Aucun numéro' } } });
+    await mockAccueil(page, SANS_NUMERO);
     await page.goto('/connecter-whatsapp');
     await expect(cadre(page)).toHaveAttribute('src', '/mesure.html?page=%2Fconnecter-whatsapp');
     await page.goto('/accueil');

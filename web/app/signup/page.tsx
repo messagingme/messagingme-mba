@@ -20,10 +20,10 @@ import { MIN_MOT_DE_PASSE } from '@/lib/partage/mot-de-passe';
 import { REFUS_INSCRIPTION } from '@/lib/partage/inscription';
 import { Bouton } from '@/components/Bouton';
 import { EtapesSecondFacteur, EtapeInterrompue } from '@/components/SecondFacteur';
-import { CasePartageMeta } from '@/components/CasePartageMeta';
+import { MentionConditions } from '@/components/MentionConditions';
 import { MesureEntree } from '@/components/MesureEntree';
 import { arriveeCourante } from '@/lib/arrivee';
-import { accordDuCompte, noterEtape, useChoixMesure } from '@/lib/mesure';
+import { accepterEnEntrant, accordDuCompte, noterEtape } from '@/lib/mesure';
 import { identifiantsPub } from '@/lib/pub';
 
 /**
@@ -67,13 +67,6 @@ export default function SignupPage() {
   const [demande, setDemande] = useState<string | null>(null);
   /** Venue du choix du Pro (`?offre=pro`, la fin Pro du guide du numéro de la vitrine) : l'espace créé va le souscrire. */
   const [pro, setPro] = useState(false);
-  /**
-   * L'accord publicitaire (pixel Meta) : NON coché par défaut. Il vaut pour Google et pour l'ajout d'un espace à une
-   * adresse connue ; une adresse neuve le donne sur la page du lien, par qui a reçu l'e-mail.
-   */
-  const [partage, setPartage] = useState(false);
-  /** La bannière acceptée (ici ou sur la vitrine) vaut la case : elle ne se demande pas deux fois. */
-  const accepte = useChoixMesure()?.pub === true;
 
   // Lus ici et pas au rendu : l'adresse n'existe pas côté serveur.
   useEffect(() => {
@@ -97,6 +90,7 @@ export default function SignupPage() {
   /** L'étape de l'adresse : un lien pour une adresse inconnue, l'étape du mot de passe pour une adresse connue. */
   async function demanderLeLien(e: React.FormEvent) {
     e.preventDefault();
+    accepterEnEntrant();
     setError(null);
     setLoading(true);
     try {
@@ -129,7 +123,7 @@ export default function SignupPage() {
     try {
       const res = await signup({
         workspaceName: workspaceName.trim(), email: email.trim(), password, name: name.trim() || undefined,
-        pub: accordDuCompte(partage), ...defiConnue.champ,
+        pub: accordDuCompte(), ...defiConnue.champ,
       });
       setPassword('');
       if (estLienEnvoye(res)) setLienPour(email.trim());
@@ -187,8 +181,6 @@ export default function SignupPage() {
           <input type="password" required minLength={MIN_MOT_DE_PASSE} value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} placeholder={t(aideMotDePasse().fr, aideMotDePasse().en)} />
         </div>
 
-        {!accepte && <CasePartageMeta coche={partage} onChange={setPartage} />}
-
         {defiConnue.widget}
 
         {error && <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
@@ -204,7 +196,7 @@ export default function SignupPage() {
           <label className="mb-1 block text-sm font-medium text-ink-900">{t('Email', 'Email')}</label>
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} placeholder={t('vous@entreprise.fr', 'you@company.com')} />
         </div>
-        <p className="text-xs text-ink-500">{t('Un lien vous arrive par e-mail : vous y nommerez votre espace et choisirez votre mot de passe.', 'A link will be sent to you by e-mail: you will name your workspace and choose your password there.')}</p>
+        <p className="text-xs text-ink-500">{t('Vous recevez un lien par e-mail pour entrer.', 'You will receive an email link to get in.')}</p>
 
         <DefiTurnstile onJeton={setJetonDefi} generation={generationDefi} />
 
@@ -212,18 +204,14 @@ export default function SignupPage() {
 
         {/* Avec le défi, l'envoi attend son jeton : sans lui, l'API refuserait. */}
         <Bouton enCours={loading} type="submit" disabled={loading || (CLE_SITE_TURNSTILE !== '' && jetonDefi === null)} className="w-full">
-          {loading ? t('Envoi…', 'Sending…') : t('Continuer', 'Continue')}
+          {loading ? t('Envoi…', 'Sending…') : t('Créer mon espace', 'Create my workspace')}
         </Bouton>
-        <p className="text-center text-xs text-ink-500">{t('Déjà un compte ?', 'Already have an account?')} <Link href={connexion} className="font-medium text-brand-600 hover:underline">{t('Se connecter', 'Log in')}</Link></p>
 
         {/* Venu d'une application, Google est sur la page d'autorisation : ici il ouvrirait la console et perdrait la
             demande. On y renvoie, pour une adresse qui est en fait un compte Google. */}
-        {demande === null ? (
-          <>
-            {!accepte && <CasePartageMeta coche={partage} onChange={setPartage} />}
-            <GoogleButton onError={setError} pro={pro} pub={() => accordDuCompte(partage)} />
-          </>
-        ) : <RetourGoogle demande={demande} />}
+        {demande === null ? <GoogleButton onError={setError} pro={pro} pub={() => { accepterEnEntrant(); return accordDuCompte(); }} /> : <RetourGoogle demande={demande} />}
+        <MentionConditions />
+        <p className="text-center text-xs text-ink-500">{t('Déjà un compte ?', 'Already have an account?')} <Link href={connexion} className="font-medium text-brand-600 hover:underline">{t('Se connecter', 'Log in')}</Link></p>
       </form>
       )}
     </CadreSansCompte>

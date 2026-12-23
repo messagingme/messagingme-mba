@@ -54,8 +54,8 @@ function choixGarde(): ChoixMesure | null {
 }
 
 /**
- * Le choix fait sur la vitrine, reçu UNE fois. Sans choix ici, un accord se garde ; un refus, non : il ferme la question
- * (`MesureEntree`), et la personne peut y revenir. 🔴 Avec un choix ici, il ne peut que le RÉDUIRE : un accord retiré sur la
+ * Le choix fait sur la vitrine, reçu UNE fois. Sans choix ici, un accord se garde ; un refus, non : sans accord, rien ne
+ * part, il n'y a rien à retenir. 🔴 Avec un choix ici, il ne peut que le RÉDUIRE : un accord retiré sur la
  * vitrine l'est aussi ici, et un refus fait ici ne se rouvre pas.
  */
 let recu = false;
@@ -79,6 +79,21 @@ export function ecrireChoix(choix: ChoixMesure): void {
   window.dispatchEvent(new Event(CHANGEMENT));
 }
 
+/**
+ * Le clic qui crée l'espace (« Créer mon espace », ou Google) vaut accord aux deux usages : la ligne sous le bouton le dit
+ * (`components/MentionConditions.tsx`, 🔴 toujours à côté d'un bouton qui appelle ceci). Une réponse déjà donnée, ici ou sur la
+ * vitrine, prime : un refus reste un refus.
+ */
+export function accepterEnEntrant(): void {
+  if (choixCourant() === null && arriveeCourante().accord === null) ecrireChoix({ mesure: true, pub: true });
+}
+
+/** A-t-on déjà refusé l'un des deux usages, ici ou sur la vitrine (dont le refus n'est pas gardé ici) ? Le clic n'y change rien. */
+export function aDejaRefuse(): boolean {
+  const choix = choixCourant() ?? arriveeCourante().accord;
+  return choix !== null && !(choix.mesure && choix.pub);
+}
+
 /** Le choix qui vaut ici, `null` sans réponse. */
 export function choixCourant(): ChoixMesure | null {
   recevoirLeChoixDeLaVitrine();
@@ -100,15 +115,14 @@ function cookie(nom: string): string {
 }
 
 /**
- * Le champ `pub` d'une création de compte : la case cochée, ou la bannière acceptée (`banniere`, que le serveur ne retient
- * que pour un compte qui NAÎT). Les identifiants de Meta viennent de l'arrivée, sinon des cookies posés avec l'accord.
+ * Le champ `pub` d'une création de compte, pour qui a accepté, sur la vitrine ou en cliquant pour créer son espace (`banniere`,
+ * que le serveur ne retient que pour un compte qui NAÎT). Les identifiants de Meta viennent de l'arrivée, sinon des cookies posés avec l'accord.
  */
-export function accordDuCompte(coche: boolean): ChampPub | undefined {
-  const banniere = !coche && choixCourant()?.pub === true;
-  const champ = champPub(coche || banniere, arriveeCourante().recherche);
+export function accordDuCompte(): ChampPub | undefined {
+  const champ = champPub(choixCourant()?.pub === true, arriveeCourante().recherche);
   if (!champ) return undefined;
   const cookies = champPub(true, `fbc=${encodeURIComponent(cookie('_fbc'))}&fbp=${encodeURIComponent(cookie('_fbp'))}`);
-  return { ...cookies, ...champ, ...(banniere ? { banniere: true as const } : {}) };
+  return { ...cookies, ...champ, banniere: true };
 }
 
 export type EtapeMesuree = 'lien_demande' | 'inscription' | 'numero_connecte';

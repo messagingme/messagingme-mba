@@ -5,6 +5,24 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : l'inscription en un geste, sans barre de cookies ni case à cocher
+
+Julien, devant la barre de cookies du tunnel : « les mecs ont déjà appuyé sur un bouton pour rentrer et là on leur redemande un
+truc ? ». Un visiteur venu de la vitrine sans y avoir répondu voyait la barre sur `/signup`, sur la page du lien et encore sur
+« Connecter WhatsApp », plus une case de neuf lignes sur Meta aux deux premiers écrans.
+
+- **Plus aucune question dans la console** : ni barre (`MesureEntree`), ni case (`CasePartageMeta`, supprimée).
+- **`/signup` tient en un geste** : l'adresse, « Créer mon espace » (au lieu de « Continuer »), Google, puis une ligne qui dit ce
+  que le clic accepte, nos conditions et les cookies de Google et Meta, avec les trois textes. Décision de Julien : tout dans ce
+  clic. Le tunnel ne citait jusque-là nos conditions nulle part.
+- **Ce que le clic ne change pas** : un refus fait sur la vitrine. La ligne ne parle alors que des conditions.
+- **Relecture indépendante, un rouge, antérieur au lot** : « Tout refuser » dans la console ne retirait l'accord que du navigateur ;
+  celui gardé avec le compte restait, et le premier numéro comme le premier paiement partaient encore chez Meta. Les deux se
+  retirent ensemble.
+- **Les e2e auraient compté de fausses inscriptions** : le clic charge désormais le vrai pixel. La fixture commune le coupe.
+- **Vu en passant, pas traité** : une adresse laissée sur `/signup` par quelqu'un qui n'ouvre jamais son lien s'efface au bout de
+  24 heures (`purgerInscriptionsEchues`), sans relance ni trace dans `/ops`.
+
 ## 2026-12-23 : la barre du haut de la console, un seul bouton « Aide » et la planète à côté du compte
 
 Demande de Julien, captures à l'appui : posée la veille à gauche du logo, la planète des langues ne se voyait pas (« où est le

@@ -465,16 +465,16 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
     Allumé depuis le 2026-11-02 (pixel `430064039366684`) ; au téléphone, la bannière passe au-dessus de la bulle WhatsApp, pour que ses boutons restent à portée de doigt.
   - **Sur les pages d'entrée de la console** (2026-12-22, plan `docs/superpowers/plans/2026-12-22-mesure-des-inscriptions.md`) :
     la connexion, l'inscription, la page du lien reçu par e-mail, l'autorisation de Claude, et la page qui relie le numéro
-    tant qu'aucun n'est connecté. La même question s'y pose, au bas de la page, à qui n'y a pas déjà répondu sur la vitrine ;
-    la page de connexion ne la pose qu'à un visiteur venu de nos sites, jamais au client qui ouvre sa console. Avec l'accord,
-    le pixel compte ces pages : de quoi recibler ceux qui se sont inscrits sans relier de numéro. « Gérer les cookies », au
-    bas de ces pages, rouvre le choix. Aucun écran de travail (Inbox, contacts, campagnes…) n'est mesuré.
-  - **À la création d'un compte**, pour qui n'a pas accepté la bannière, une case **décochée** : « J'accepte que Messaging Me transmette à Meta (Facebook)
-    mon inscription, la connexion de mon premier numéro WhatsApp et mon premier paiement… ». Par Google, sur `/signup`
-    ou `/autoriser` (le parcours du plugin) ; par e-mail, sur la page du lien reçu dans la boîte (2026-11-05), là où
-    l'on choisit son mot de passe : le formulaire a pu être rempli par quelqu'un d'autre, son accord n'engage personne.
-    Sans l'une ni l'autre, rien ne part pour la personne, jamais. La bannière acceptée ne vaut que pour un compte qui naît :
-    se reconnecter ne rouvre pas un partage coupé.
+    tant qu'aucun n'est connecté. Aucune question sur les cookies n'y est posée (2026-12-23) : l'accord vient de la
+    vitrine, ou du clic qui crée l'espace, et la ligne sous le bouton le dit. Avec lui, le pixel compte ces pages : de quoi
+    recibler ceux qui se sont inscrits sans relier de numéro ; « Gérer les cookies », au bas de ces pages, le retire, dans le
+    navigateur et sur le compte. Avant le clic, ou après un refus sur la vitrine, rien ne se charge et rien ne part. Aucun
+    écran de travail (Inbox, contacts, campagnes…) n'est mesuré.
+  - **À la création d'un compte, un seul geste** (2026-12-23) : une adresse e-mail et « Créer mon espace », ou Google. Une
+    ligne sous les boutons dit ce que le clic accepte, « nos conditions d'utilisation et les cookies de Google et Meta », et
+    renvoie aux trois textes (conditions, confidentialité, cookies). Plus aucune case à cocher : celle du partage avec Meta,
+    longue et répétée sur trois écrans, faisait fuir. L'accord part avec le compte qui naît ; se reconnecter ne rouvre pas un
+    partage coupé. Qui a refusé les cookies sur la vitrine voit la ligne sans eux, et rien ne part pour lui.
   - **Dans « Mon compte »**, l'interrupteur « Partager avec Meta » accorde comme il retire ; retirer arrête aussitôt ce
     qui attendait d'être envoyé, et le pixel des pages d'entrée dans ce navigateur.
   - **Ce qui part chez Meta**, par notre serveur, une fois chacun : l'inscription, le premier numéro connecté d'un
@@ -517,7 +517,7 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
 
 - ✅ **L'inscription par e-mail passe par un lien** (2026-11-05). Une adresse qui n'a pas encore de compte reçoit
   un lien, valable 24 heures et qui ne sert qu'une fois ; rien n'est créé avant le clic. Sur la page du lien, la
-  personne qui l'a reçu nomme son espace, choisit son mot de passe et donne ou non son accord Meta, puis entre dans
+  personne qui l'a reçu nomme son espace et choisit son mot de passe, puis entre dans
   le tunnel de démarrage de Free, dans la souscription Pro (venue de l'offre Pro) ou, venue de Claude Code sans
   Google, retourne à l'onglet de connexion pour cliquer « Continuer ». Un formulaire rempli avec l'adresse d'un autre ne lui crée donc
   rien. Une adresse qui a déjà un compte garde son chemin : la page demande son mot de passe et ajoute l'espace tout de

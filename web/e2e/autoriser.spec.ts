@@ -214,12 +214,12 @@ test.describe('Autoriser Claude : sans compte Google', () => {
     await page.waitForURL('**/signup?demande=d-e2e');
     // Google est resté sur la page d'autorisation : ici, il ouvrirait la console et perdrait la demande. Le lien de
     // retour est rendu À LA PLACE du bouton : sa présence prouve la branche, l'absence du bouton seule dépendrait du délai.
-    await expect(page.getByRole('button', { name: 'Continuer' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Créer mon espace' })).toBeVisible();
     await expect(page.getByTestId('retour-google').getByRole('link')).toHaveAttribute('href', '/autoriser?demande=d-e2e');
     await expect(page.getByTestId('google-simule')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/login?demande=d-e2e');
     await page.locator('input[type="email"]').fill('lea@exemple.fr');
-    await page.getByRole('button', { name: 'Continuer' }).click();
+    await page.getByRole('button', { name: 'Créer mon espace' }).click();
     await expect(page.getByText('Ouvrez le lien sur cet ordinateur', { exact: false })).toBeVisible();
     expect(appels.find((a) => a.chemin === '/auth/signup')?.corps).toMatchObject({ email: 'lea@exemple.fr', application: true });
     // La page du lien, dans un autre onglet du même navigateur, a rangé la session.
@@ -299,7 +299,7 @@ test.describe('Autoriser Claude : avec Google', () => {
     const bouton = page.getByRole('button', { name: 'Autoriser dans Espace de Léa' });
     await expect(bouton).toBeVisible();
     // La langue de la page part avec (aide à la connexion, lot 2b) : le navigateur des e2e est en `fr-FR`.
-    expect(appels.find((a) => a.chemin === '/oauth/consentement/google')?.corps).toEqual({ demande: 'd-e2e', idToken: 'jeton-google-e2e', langue: 'fr', provenance: 'direct | /autoriser' });
+    expect(appels.find((a) => a.chemin === '/oauth/consentement/google')?.corps).toEqual({ demande: 'd-e2e', idToken: 'jeton-google-e2e', langue: 'fr', provenance: 'direct | /autoriser', pub: { accord: true, banniere: true } });
     expect(autorisations(appels)).toEqual([]);
 
     await bouton.click();
@@ -337,7 +337,7 @@ test.describe('Autoriser Claude : avec Google, depuis un navigateur anglais', ()
     await page.goto('/autoriser?demande=d-e2e');
     await page.getByTestId('google-simule').click();
     await expect(page.getByRole('button', { name: /Lea’s workspace/ })).toBeVisible();
-    expect(appels.find((a) => a.chemin === '/oauth/consentement/google')?.corps).toEqual({ demande: 'd-e2e', idToken: 'jeton-google-e2e', langue: 'en', provenance: 'direct | /autoriser' });
+    expect(appels.find((a) => a.chemin === '/oauth/consentement/google')?.corps).toEqual({ demande: 'd-e2e', idToken: 'jeton-google-e2e', langue: 'en', provenance: 'direct | /autoriser', pub: { accord: true, banniere: true } });
   });
 });
 

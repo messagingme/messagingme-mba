@@ -39,7 +39,7 @@ describe('choixCourant', () => {
     navigateur();
     const m = await charger();
     expect(m.choixCourant()).toBeNull();
-    expect(m.accordDuCompte(false)).toBeUndefined();
+    expect(m.accordDuCompte()).toBeUndefined();
   });
 
   it('l’accord reçu de la vitrine vaut ici et se garde', async () => {
@@ -65,7 +65,7 @@ describe('choixCourant', () => {
     const n = navigateur({ recherche: '?accord=0', precedente: VITRINE, garde: { mesure: true, pub: true, le: recent() }, cookies: '_fbp=1; _ga=2' });
     const m = await charger();
     expect(m.choixCourant()).toEqual({ mesure: false, pub: false });
-    expect(m.accordDuCompte(false)).toBeUndefined();
+    expect(m.accordDuCompte()).toBeUndefined();
     expect(n.garde()).toMatchObject({ mesure: false, pub: false });
     expect(n.ecrits).toEqual(expect.arrayContaining(['_fbp=; Max-Age=0; path=/', '_ga=; Max-Age=0; path=/']));
 
@@ -118,22 +118,48 @@ describe('ecrireChoix', () => {
   });
 });
 
+describe('accepterEnEntrant : le clic qui crée l’espace vaut accord', () => {
+  it('sans réponse, il accepte les deux usages, et l’accord part avec le compte', async () => {
+    const n = navigateur();
+    const m = await charger();
+    expect(m.aDejaRefuse()).toBe(false);
+    m.accepterEnEntrant();
+    expect(m.choixCourant()).toEqual({ mesure: true, pub: true });
+    expect(n.garde()).toMatchObject({ mesure: true, pub: true });
+    expect(m.accordDuCompte()).toEqual({ accord: true, banniere: true });
+  });
+
+  it('🔴 une réponse déjà donnée prime : un refus d’ici, un refus de la vitrine ou un accord partiel ne bougent pas', async () => {
+    for (const o of [
+      { garde: { mesure: false, pub: false, le: recent() } },
+      { recherche: '?accord=0', precedente: VITRINE },
+      { recherche: '?accord=m', precedente: VITRINE },
+    ]) {
+      navigateur(o);
+      const m = await charger();
+      expect(m.aDejaRefuse(), JSON.stringify(o)).toBe(true);
+      m.accepterEnEntrant();
+      expect(m.accordDuCompte(), JSON.stringify(o)).toBeUndefined();
+      expect(m.choixCourant()?.pub ?? false, JSON.stringify(o)).toBe(false);
+    }
+  });
+});
+
 describe('accordDuCompte', () => {
-  it('🔴 la bannière acceptée se dit (`banniere`), la case cochée non : le serveur les traite autrement', async () => {
+  it('🔴 l’accord part avec le compte, et se dit `banniere` : le serveur ne le retient que pour un compte qui naît', async () => {
     navigateur({ garde: { mesure: false, pub: true, le: recent() }, recherche: '?fbc=fb.1.1793300000000.essai' });
     const m = await charger();
-    expect(m.accordDuCompte(false)).toEqual({ accord: true, fbc: 'fb.1.1793300000000.essai', banniere: true });
-    expect(m.accordDuCompte(true)).toEqual({ accord: true, fbc: 'fb.1.1793300000000.essai' });
+    expect(m.accordDuCompte()).toEqual({ accord: true, fbc: 'fb.1.1793300000000.essai', banniere: true });
   });
 
   it('🔴 la mesure seule acceptée ne donne pas l’accord publicitaire', async () => {
     navigateur({ garde: { mesure: true, pub: false, le: recent() } });
-    expect((await charger()).accordDuCompte(false)).toBeUndefined();
+    expect((await charger()).accordDuCompte()).toBeUndefined();
   });
 
   it('sans identifiants dans l’arrivée, ceux des cookies du pixel ; l’arrivée prime', async () => {
     navigateur({ garde: { mesure: false, pub: true, le: recent() }, recherche: '?fbc=fb.1.1793300000000.arrivee', cookies: '_fbp=fb.1.1793300000000.42; _fbc=fb.1.1793300000000.cookie' });
-    expect((await charger()).accordDuCompte(false)).toEqual({ accord: true, banniere: true, fbc: 'fb.1.1793300000000.arrivee', fbp: 'fb.1.1793300000000.42' });
+    expect((await charger()).accordDuCompte()).toEqual({ accord: true, banniere: true, fbc: 'fb.1.1793300000000.arrivee', fbp: 'fb.1.1793300000000.42' });
   });
 });
 

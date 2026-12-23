@@ -30,10 +30,10 @@ async function monter(page: Page, repondeur: (chemin: string) => Reponse | undef
   return appels;
 }
 
-/** L'étape de l'adresse (« adresse d'abord ») : l'adresse seule, puis « Continuer ». */
+/** L'étape de l'adresse (« adresse d'abord ») : l'adresse seule, puis « Créer mon espace ». */
 async function remplirLaDemande(page: Page): Promise<void> {
   await page.locator('input[type="email"]').fill('neuve@b.co');
-  await page.getByRole('button', { name: /^(Continuer|Continue)$/ }).click();
+  await page.getByRole('button', { name: /^(Créer mon espace|Create my workspace)$/ }).click();
 }
 
 async function remplirLeLien(page: Page): Promise<void> {
