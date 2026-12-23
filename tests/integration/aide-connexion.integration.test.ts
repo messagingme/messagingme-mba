@@ -25,10 +25,10 @@ describe.skipIf(!url)('l’aide WhatsApp à la connexion (0370)', () => {
   let t2 = '';
   const crees: string[] = [];
 
-  const etape = (tenant: string, action: string, ilYaMs: number, detail: object = {}) => pool.query(
-    `insert into audit_log (tenant_id, action, target_kind, target_id, detail, at)
-     values ($1::uuid, $2, 'tenant', $1::text, $3::jsonb, now() - make_interval(secs => $4::double precision / 1000))`,
-    [tenant, action, JSON.stringify(detail), ilYaMs],
+  const etape = (tenant: string, action: string, ilYaMs: number, detail: object = {}, agent: string | null = null) => pool.query(
+    `insert into audit_log (tenant_id, action, target_kind, target_id, detail, at, agent_utilisateur)
+     values ($1::uuid, $2, 'tenant', $1::text, $3::jsonb, now() - make_interval(secs => $4::double precision / 1000), $5)`,
+    [tenant, action, JSON.stringify(detail), ilYaMs, agent],
   );
   const vieillir = (tenant: string, ms: number) => pool.query(
     `update aides_connexion set laisse_le = now() - make_interval(secs => $2::double precision / 1000) where tenant_id = $1`, [tenant, ms],
@@ -90,6 +90,24 @@ describe.skipIf(!url)('l’aide WhatsApp à la connexion (0370)', () => {
     // Un échec tout frais laisse deux minutes à la personne pour rouvrir d'elle-même.
     await etape(t1, 'numero.fenetre_annulee', MINUTE);
     expect(await echues()).toEqual([]);
+  });
+
+  it('🔴 un échec d’un autre appareil, ou de la veille du numéro laissé, ne presse rien : la connexion en cours peut réussir', async () => {
+    await aides.laisser(t1, '33612345678', 'fr');
+    await aides.laisser(t2, '33612345679', 'fr');
+    await vieillir(t1, 60 * MINUTE);
+    await vieillir(t2, 5 * MINUTE);
+    // t1 : l'ancien onglet de l'ordinateur se ferme pendant que le téléphone avance.
+    await etape(t1, 'numero.fenetre_ouverte', 9 * MINUTE, {}, 'ordinateur');
+    await etape(t1, 'numero.fenetre_ouverte', 6 * MINUTE, {}, 'telephone');
+    await etape(t1, 'numero.fenetre_annulee', 4 * MINUTE, {}, 'ordinateur');
+    // t2 : l'échec d'hier ; la personne vient de laisser son numéro et n'a pas encore rouvert la fenêtre.
+    await etape(t2, 'numero.fenetre_ouverte', 1441 * MINUTE, {}, 'telephone');
+    await etape(t2, 'numero.contact_perdu', 1440 * MINUTE, {}, 'telephone');
+    expect(await echues()).toEqual([]);
+    await etape(t1, 'numero.contact_perdu', 3 * MINUTE, {}, 'telephone');
+    await etape(t2, 'numero.contact_perdu', 20 * MINUTE, {}, 'telephone');
+    expect((await echues()).map((a) => a.tenantId).sort()).toEqual([t1, t2].sort());
   });
 
   it('un numéro laissé après la fenêtre attend aussi son délai ; l’espace d’aide ne s’aide pas lui-même', async () => {

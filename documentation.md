@@ -467,7 +467,8 @@ gel tombe. La file se purge à 30 jours, et la purge RGPD d'une fiche efface ses
 laisse son numéro s'il le veut (`POST /tenants/:tenantId/embedded-signup/aide`, indicatif exigé ; la configuration de la
 fenêtre dit par `aideWhatsApp` si la page le demande) : une ligne par espace dans `aides_connexion`. Le balayage
 `aide-connexion-whatsapp` (worker, chaque minute) prend celles sans numéro relié dont la dernière étape de fenêtre a plus de deux
-minutes si elle dit un échec (`ECHECS_DITS`), d'un quart d'heure sinon, et écrit dans la langue de l'écran, ou celle du pays du
+minutes si elle dit un échec (`ECHECS_DITS`) de la fenêtre en cours (même appareil que la dernière ouverture, pas plus d'une
+demi-heure avant le numéro laissé), d'un quart d'heure sinon, et écrit dans la langue de l'écran, ou celle du pays du
 numéro laissé quand l'écran est en anglais (`langueOuEcrire`). Il dépose la fiche dans l'espace d'aide (où en est l'essai, l'accord et sa source) et met
 le message en file. L'agent IA de cet espace répond ensuite ; quand il passe la main, Julien est prévenu sur Telegram. 🔴 WhatsApp OU l'e-mail d'aide, jamais les deux :
 le balayage de l'e-mail se tait tant que WhatsApp tient l'aide (`TIENT_L_AIDE`), et l'e-mail part à la place quand la porte
@@ -5166,7 +5167,8 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   qu'à l'insertion : une identité existante garde la sienne. Deux choses la changent ensuite : le choix de la personne (menu du
   compte, `/compte`, par `poserLangue`), et la PREMIÈRE liaison d'un numéro (`accorderLaLangue`, dans `linkTenant`), qui remplace
   l'anglais, souvent un simple repli, par la langue du pays du numéro. 🔴 Jamais à une reconnexion, ni pour une adresse qui sert
-  plusieurs espaces. Une identité née d'une invitation naît dans la langue de l'invitant. Le clic d'un lien d'inscription
+  plusieurs espaces, ni pour un numéro fourni par nous (l'indicatif est le nôtre). Un anglais choisi exprès dans la fenêtre de
+  bienvenue ne se distingue pas du repli : il est remplacé aussi, et la personne le remet dans « Mon compte ». Une identité née d'une invitation naît dans la langue de l'invitant. Le clic d'un lien d'inscription
   qui reprend une identité sans mot de passe ni compte ouvert (née d'une invitation, ou dont tous les comptes ont été
   supprimés) lui donne la langue de sa demande ; la même identité qui revient par Google garde la sienne.
 - **La reprise** (`emails-produit-reprise`, toutes les cinq minutes) remet en file les lignes `a_envoyer` créées

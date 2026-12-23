@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { langueOuEcrire } from '../../web/lib/partage/langues';
 import { paysDuNumero } from '../crm/phone';
 import { enTransaction } from '../db/transaction';
+import { journaliser } from '../lib/journal';
 import { oublierAgentDeMeta } from './agent-de-meta-detache.pg';
 import { completerAuPassageBusiness, offrirAuCompteApplication, offrirAuNumeroVerifie } from '../agent/credits.pg';
 import { suivreLeNumero } from '../budget-meta/budget.pg';
@@ -113,17 +114,20 @@ async function changerIdentifiant(
 
 /**
  * LES E-MAILS DANS LA LANGUE DU CLIENT, à la PREMIÈRE liaison de son numéro (Julien, 2026-12-23) : un écran resté en anglais
- * n'est souvent que le repli, l'indicatif du numéro en dit plus (`langueOuEcrire`). 🔴 Jamais à une reconnexion : la personne a
- * pu choisir l'anglais dans « Mon compte » entre-temps. Ni pour une adresse qui sert plusieurs espaces : sa langue vaut pour tous.
+ * n'est souvent que le repli, l'indicatif du numéro en dit plus (`langueOuEcrire`). 🔴 Jamais à une reconnexion, même après une
+ * déconnexion (le journal garde la première) : la personne a pu choisir l'anglais dans « Mon compte » entre-temps. Ni pour une
+ * adresse qui sert plusieurs espaces, sa langue vaut pour tous ; ni pour un numéro fourni par nous, dont l'indicatif est le nôtre.
  */
-async function accorderLaLangue(client: PoolClient, tenantId: string, numero: string | null): Promise<void> {
+async function accorderLaLangue(pool: Pool, tenantId: string, numero: string | null): Promise<void> {
   const langue = langueOuEcrire('en', paysDuNumero(numero));
   if (langue === 'en') return;
-  await client.query(
+  await pool.query(
     `update identities i set langue = $2
        from users u
       where u.tenant_id = $1 and u.identity_id = i.id and u.role = 'admin' and u.disabled_at is null and i.langue = 'en'
-        and not exists (select 1 from users a where a.identity_id = i.id and a.tenant_id <> $1)`,
+        and not exists (select 1 from users a where a.identity_id = i.id and a.tenant_id <> $1)
+        and not exists (select 1 from audit_log j where j.tenant_id = $1 and j.action = 'numero.connecte')
+        and not exists (select 1 from numeros_fournis n where n.tenant_id = $1 and n.statut = 'attribue')`,
     [tenantId, langue],
   );
 }
@@ -177,7 +181,7 @@ export class PgEmbeddedSignupStore {
     verifiedName: string | null;
     coexistence: boolean | null;
   }): Promise<boolean> {
-    return enTransaction(this.pool, async (client) => {
+    const lie = await enTransaction(this.pool, async (client) => {
       // Conflit d'id avec un autre espace : l'update ne s'exécute pas, rowCount 0, refus.
       const wabaRes = await client.query(
         `insert into waba (id, tenant_id) values ($1, $2)
@@ -213,12 +217,17 @@ export class PgEmbeddedSignupStore {
          returning coexistence, (xmax = 0) as neuf`,
         [input.phoneNumberId, input.wabaId, input.tenantId, input.displayPhoneNumber, input.verifiedName, input.coexistence],
       );
-      const lie = phoneRes.rows[0];
-      if (!lie) throw new TenantConflictError('phone_number', input.phoneNumberId);
-      if (lie.neuf) await accorderLaLangue(client, input.tenantId, input.displayPhoneNumber);
+      const ligne = phoneRes.rows[0];
+      if (!ligne) throw new TenantConflictError('phone_number', input.phoneNumberId);
       await client.query(RETIRER_COMPTE_SANS_NUMERO, [input.tenantId, input.wabaId]);
-      return lie.coexistence === true;
+      return ligne;
     });
+    // Hors de la transaction, et sans lever : une langue d'e-mail ne défait jamais une connexion.
+    if (lie.neuf) {
+      await accorderLaLangue(this.pool, input.tenantId, input.displayPhoneNumber)
+        .catch((err: unknown) => journaliser('error', 'langue_du_numero', { tenantId: input.tenantId, err }));
+    }
+    return lie.coexistence === true;
   }
 
   /**

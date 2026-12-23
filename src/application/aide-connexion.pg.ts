@@ -32,6 +32,8 @@ export class PgAidesConnexion implements AidesConnexion {
   async echues(espaceAide: string, echecMs: number, ouverteMs: number): Promise<AideEchue[]> {
     // La dernière ÉTAPE dit l'heure, le délai et où la personne en est ; la dernière OUVERTURE, son chemin. Sans ouverture,
     // aucune aide : elle n'a pas commencé. `greatest` : un numéro laissé après elle attend aussi son délai.
+    // 🔴 Le délai court demande un échec de la connexion EN COURS : dit par l'appareil de la dernière ouverture (un ancien
+    // onglet d'ordinateur se ferme pendant qu'elle réussit au téléphone), et pas la veille du numéro laissé (elle s'y remet).
     const r = await this.pool.query<{
       tenant_id: string; espace: string; wa_id: string; langue: LangueAide; depuis: Date; etape: string | null; ecran: string | null;
       agent: string | null; coexistence: boolean; deja_en_file: boolean; deja_aide: boolean;
@@ -45,12 +47,15 @@ export class PgAidesConnexion implements AidesConnexion {
                          and p.cle <> $5::text || a.tenant_id::text) as deja_aide
          from aides_connexion a
          join tenants t on t.id = a.tenant_id
-         join lateral (select detail->>'coexistence' = 'true' as coexistence from audit_log
+         join lateral (select detail->>'coexistence' = 'true' as coexistence, agent_utilisateur as agent from audit_log
                         where tenant_id = a.tenant_id and action = 'numero.fenetre_ouverte' order by at desc limit 1) o on true
          join lateral (select action, at, detail->>'ecran' as ecran, agent_utilisateur as agent from audit_log
                              where tenant_id = a.tenant_id and action = any($2::text[]) order by at desc limit 1) e on true
         where a.etat = 'attente' and a.wa_id is not null and a.tenant_id <> $1::uuid
-          and greatest(e.at, a.laisse_le) <= now() - make_interval(secs => case when e.action = any($6::text[]) then $3::double precision else $7::double precision end / 1000)
+          and greatest(e.at, a.laisse_le) <= now() - make_interval(secs => case
+                when e.action = any($6::text[]) and coalesce(e.agent, o.agent) is not distinct from o.agent
+                 and e.at >= a.laisse_le - interval '30 minutes' then $3::double precision
+                else $7::double precision end / 1000)
         order by depuis
         limit $4`,
       [espaceAide, [...ETAPES_FENETRE], echecMs, 50, cleAide(''), [...ECHECS_DITS], ouverteMs],

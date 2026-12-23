@@ -467,7 +467,7 @@ de paiement.
 - **`fenetre_quittee` n'est pas éprouvée sur un vrai téléphone** : le `keepalive` cross-origin avec `Authorization`
   demande un préliminaire au déchargement (iOS Safari incertain), et passer dans WhatsApp Business déclenche en général
   `visibilitychange`, pas `pagehide`. À vérifier à l'essai réel du plan ; sans elle, seule la trace manque.
-- **Une fermeture volontaire par la croix déclenche l'e-mail d'aide** une demi-heure après, une fois par espace : voulu
+- **Une fermeture volontaire par la croix déclenche l'e-mail d'aide** trois minutes après, une fois par espace : voulu
   (demande de Julien, 2026-12-22), à revoir si des clients s'en étonnent.
 
 ## 🟡 Le tunnel du numéro, lot 1 : ce que la relecture a laissé (2026-12-17, aucun rouge, à prendre avec le lot 2)

@@ -1124,7 +1124,7 @@ export async function demarrerWorker(): Promise<void> {
 
   const aidesConnexion = new PgAidesConnexion(pool);
   const espaceAide = espaceAideDe(config.ESPACE_AIDE_WHATSAPP);
-  // Par Meta, ou par l'application WhatsApp Business : la demi-heure d'attente laisse le temps de se relier par l'autre voie.
+  // Par Meta, ou par l'application WhatsApp Business : relu juste avant chaque envoi d'aide.
   const numeroRelie = async (t: string) => numeroConnecteDe(await phoneStatusStore.getPhoneNumber(t)) !== null
     || (await comptesApplication.parEspace(t))?.statut === 'relie';
   // Ce que l'espace d'aide fait d'une réponse avant son agent (2026-12-23, `src/application/aide-reponse.ts`).

@@ -57,6 +57,16 @@ describe.skipIf(!url)('les échecs de connexion à aider par e-mail', () => {
     expect(await aAider()).toEqual([]);
   });
 
+  it('🔴 un ancien onglet qui se ferme sur un autre appareil ne presse rien : la connexion en cours peut réussir', async () => {
+    for (const t of [t1, t2]) {
+      await etape(t, 12, 'numero.fenetre_ouverte', {}, 'ordinateur');
+      await etape(t, 9, 'numero.fenetre_ouverte', {}, 'telephone');
+    }
+    await etape(t1, 6, 'numero.fenetre_annulee', {}, 'ordinateur');
+    await etape(t2, 6, 'numero.fenetre_annulee', {}, 'telephone');
+    expect(await aAider()).toEqual([t2]);
+  });
+
   it('🔴 une page ouverte seule et un échec de la veille ne reçoivent rien', async () => {
     await etape(t1, 25 * 60, 'numero.contact_perdu');
     await etape(t2, 45, 'numero.page_ouverte');

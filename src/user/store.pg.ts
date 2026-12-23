@@ -337,7 +337,8 @@ export class PgUserStore {
    * réutilise ainsi le mot de passe existant : une adresse, un mot de passe.
    * `on conflict do nothing` puis relecture : deux inscriptions simultanées convergent vers la même identité.
    * `langue` (aide à la connexion, lot 2b) : celle de l'écran où le compte se crée, donc de ses e-mails ; posée à la
-   * naissance seulement. Une identité qui existe garde la sienne : seul le choix de la personne la change (`/compte`).
+   * naissance seulement. Une identité qui existe garde la sienne : la changent le choix de la personne (`/compte`) et la première
+   * liaison d'un numéro, si elle est en anglais (`accorderLaLangue`).
    */
   private async ensureIdentity(
     client: { query: (sql: string, params?: unknown[]) => Promise<{ rows: Array<{ id: string }>; rowCount: number | null }> },

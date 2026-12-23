@@ -98,15 +98,21 @@ export class PgEchecsConnexion implements EchecsConnexion {
 
   async aAider(apresMs: number, ouverteMs: number, perimeeMs: number): Promise<string[]> {
     // La borne d'une journée se sert de l'index sur `at` (0097).
+    // 🔴 Le délai court demande un échec dit par l'appareil de la dernière ouverture : un ancien onglet d'ordinateur se ferme
+    // pendant que la connexion réussit au téléphone.
     const r = await this.pool.query<{ tenant_id: string }>(
       `select d.tenant_id
-         from (select distinct on (tenant_id) tenant_id, action, at from audit_log
+         from (select distinct on (tenant_id) tenant_id, action, at, agent_utilisateur as agent from audit_log
                 where at > now() - make_interval(secs => $3::double precision / 1000)
                   and action = any($1::text[]) and tenant_id is not null
                 order by tenant_id, at desc) d
          join tenants t on t.id = d.tenant_id and t.status <> 'locked' and t.agence_id is null
+         left join lateral (select agent_utilisateur as agent from audit_log
+                             where tenant_id = d.tenant_id and action = 'numero.fenetre_ouverte' order by at desc limit 1) o on true
         where d.action <> 'numero.connecte'
-          and d.at <= now() - make_interval(secs => case when d.action = any($6::text[]) then $2::double precision else $5::double precision end / 1000)
+          and d.at <= now() - make_interval(secs => case
+                when d.action = any($6::text[]) and (o.agent is null or coalesce(d.agent, o.agent) = o.agent) then $2::double precision
+                else $5::double precision end / 1000)
           and not exists (select 1 from emails_produit_envois e where e.tenant_id = d.tenant_id and e.cle = any($4::text[]))
         order by d.at`,
       [[...ETAPES_FENETRE], apresMs, perimeeMs, [...CLES_AIDE_CONNEXION], ouverteMs, [...ECHECS_DITS]],

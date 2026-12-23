@@ -76,9 +76,32 @@ describe.skipIf(!url)('numéro revenu sous un nouvel identifiant (Postgres réel
       await pool.query(`update identities set langue = 'en' where id = $1`, [ids.admin]);
       await lier(espace, `w-ni-l-${s}`, `pn-ni-l-${s}`, '+49 1512 3456789');
       expect((await langues()).admin).toBe('en');
+      // Même après une déconnexion, qui efface la ligne du numéro : le journal garde la première connexion.
+      await pool.query(`insert into audit_log (tenant_id, action, target_kind, target_id) values ($1::uuid, 'numero.connecte', 'tenant', $1::text)`, [espace]);
+      await pool.query('delete from phone_numbers where tenant_id = $1', [espace]);
+      await lier(espace, `w-ni-l-${s}`, `pn-ni-l-${s}`, '+49 1512 3456789');
+      expect((await langues()).admin).toBe('en');
     } finally {
       await pool.query('delete from users where identity_id = any($1::uuid[])', [Object.values(ids)]);
       await pool.query('delete from identities where id = any($1::uuid[])', [Object.values(ids)]);
+    }
+  });
+
+  it('🔴 un numéro fourni par nous ne dit rien de la langue du client', async () => {
+    const espace = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-ni-fourni') returning id`)).rows[0]!.id;
+    espaces.push(espace);
+    const email = `itest-ni-fourni-${s}@exemple.test`;
+    const id = (await pool.query<{ id: string }>(`insert into identities (email, langue) values ($1, 'en') returning id`, [email])).rows[0]!.id;
+    const numero = `3399${String(Date.now()).slice(-7)}`;
+    try {
+      await pool.query(`insert into users (tenant_id, identity_id, email, role) values ($1, $2, $3, 'admin')`, [espace, id, email]);
+      await pool.query(`insert into numeros_fournis (numero, didww_did_id, statut, tenant_id, attribue_le) values ($1, $2, 'attribue', $3, now())`, [numero, `did-ni-${s}`, espace]);
+      await lier(espace, `w-ni-f-${s}`, `pn-ni-f-${s}`, `+${numero}`);
+      expect((await pool.query<{ langue: string }>('select langue from identities where id = $1', [id])).rows[0]!.langue).toBe('en');
+    } finally {
+      await pool.query('delete from numeros_fournis where numero = $1', [numero]);
+      await pool.query('delete from users where identity_id = $1', [id]);
+      await pool.query('delete from identities where id = $1', [id]);
     }
   });
 

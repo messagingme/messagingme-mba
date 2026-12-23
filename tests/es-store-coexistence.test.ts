@@ -40,7 +40,7 @@ describe('linkTenant et la coexistence', () => {
       expect(sql).toContain('values ($1, $2, $3, $4, $5, coalesce($6::boolean, false))');
       expect(sql).toContain('coexistence = coalesce($6::boolean, phone_numbers.coexistence)');
       // La garde entre espaces ne bouge pas : un numéro d'un autre espace ne se réécrit pas, coexistence comprise.
-      expect(sql).toMatch(/where phone_numbers\.tenant_id = excluded\.tenant_id returning coexistence$/);
+      expect(sql).toMatch(/where phone_numbers\.tenant_id = excluded\.tenant_id returning coexistence, \(xmax = 0\) as neuf$/);
       expect(numero.params).toEqual(['pn-1', 'waba-1', 't1', '+441555479304', 'Maison', coexistence]);
       // La valeur effective est rendue : celle qui décide de `/register`.
       expect(effective).toBe(coexistence ?? true);
