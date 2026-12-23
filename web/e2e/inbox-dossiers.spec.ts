@@ -99,9 +99,10 @@ test.describe('Inbox : le menu de dossiers', () => {
     expect(trait).toBeGreaterThan(100);
     expect(Math.abs(colonne - trait), `colonne ${colonne} px, trait ${trait} px`).toBeLessThanOrEqual(1);
 
-    // Sous `lg`, la colonne s'empile au-dessus de la liste : rien ne doit déborder sur un téléphone.
+    // Sous `lg`, la colonne vit dans un tiroir fermé (`inbox-mobile.spec.ts`) : rien ne doit déborder sur un téléphone.
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByTestId('dossier-n-toutes')).toBeVisible();
+    await expect(page.getByTestId('dossier-n-toutes')).toBeHidden();
+    await expect(page.getByTestId('inbox-ligne-c1')).toBeVisible();
     const debordement = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(debordement, 'la page déborde horizontalement').toBe(0);
   });
@@ -154,18 +155,19 @@ test.describe('Inbox : le menu de dossiers', () => {
   test('🔴 des compteurs qui ne rendent plus le dossier pendant qu’on le lit ramènent à « Tout »', async ({ page }) => {
     // Une API revenue en arrière (ou une copie ancienne pendant un déploiement) ignore le filtre : rester sur le dossier
     // montrerait toutes les conversations sous « Le client a répondu ».
-    let ancienneApi = false;
+    // ⚠️ L'API « revient en arrière » À LA SUITE du clic (la liste du dossier est demandée), jamais avant : l'écran lit ses
+    // compteurs deux fois au chargement, et la seconde lecture ôtait le dossier avant qu'on ait pu cliquer.
     const appels: Appel[] = [];
+    const dossierDemande = (): boolean => appels.some((a) => /\/conversations\?.*repondues=1/.test(a.url));
     await mock(page, ADMIN, appels, { ...COMPTEURS, repondues: 1 });
     await page.route('**/conversations/counts', (route) => route.fulfill({
-      status: 200, contentType: 'application/json', body: JSON.stringify(ancienneApi ? COMPTEURS : { ...COMPTEURS, repondues: 1 }),
+      status: 200, contentType: 'application/json', body: JSON.stringify(dossierDemande() ? COMPTEURS : { ...COMPTEURS, repondues: 1 }),
     }));
     await page.goto('/inbox');
     await expect(page.getByTestId('dossier-n-repondues')).toHaveText('(1)');
-    ancienneApi = true;
     await page.getByTestId('dossier-repondues').click();
     // Le clic a bien ouvert le dossier (sa liste est demandée) : le retour qui suit n'est pas un clic manqué.
-    await expect.poll(() => appels.some((a) => /\/conversations\?.*repondues=1/.test(a.url)), { timeout: 5000 }).toBe(true);
+    await expect.poll(dossierDemande, { timeout: 5000 }).toBe(true);
     await expect(page.getByTestId('dossier-repondues')).toHaveCount(0);
     await expect(page.getByTestId('inbox-titre-dossier')).toHaveText('Tout');
   });

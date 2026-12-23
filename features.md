@@ -380,8 +380,12 @@ l'écran le dit. Le coût des messages ne compte pas ceux que Meta ne facture
 pas : les messages envoyés dans les 72 h qui suivent un clic sur une pub Click-to-WhatsApp, d'après l'accusé
 de Meta.
 
-**Inbox** : **aucune barre de navigation**, ni sur ordinateur ni dans le tiroir mobile. L'écran portera son
-propre menu de dossiers, façon boîte mail.
+**Inbox** : **aucune barre de navigation** ; l'écran porte son propre menu de dossiers, façon boîte mail.
+
+- ✅ **AU TÉLÉPHONE, L'EN-TÊTE NE MONTRE QUE L'INBOX** (2026-12-23, demande de Julien). À droite du logo, une seule
+  section : l'**Inbox**, avec son nombre de non lues. **Console** et **Performance Lab** passent en tête du menu burger, au-dessus
+  des écrans de la section où l'on est ; ce menu existe désormais sur l'Inbox aussi. Un opérateur, qui n'a que l'Inbox, n'a
+  pas de menu : il serait vide. Sur ordinateur (à partir de 1024 px), les trois onglets restent en haut.
 - ✅ **La barre a TROIS niveaux**, portés par Contenu (Contenu > WhatsApp > Templates) et par Scénario (Scénario >
   Automation > Shopify). « AI Agent » en a eu un
   troisième (MBA > guide / paramètres) du 2026-09-01 au 2026-09-29 ; il est redevenu plat avec le retrait du guide.
@@ -2169,6 +2173,17 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 
 ## Inbox
 
+- **L'INBOX AU TÉLÉPHONE : UN ÉCRAN À LA FOIS** (2026-12-23, demande de Julien). Sous 1024 px de large :
+  - **La liste d'abord.** L'Inbox s'ouvre sur les conversations. Le menu de dossiers (« Tout », « À traiter »…), qui
+    les repoussait sous l'écran, s'ouvre par le bouton à gauche du titre, dans un tiroir, et se referme dès qu'on a choisi.
+  - **La conversation en plein écran**, sous une barre fine : une flèche pour revenir à la liste, le nom, et un menu. Ce
+    menu range tout le reste : le statut et l'affectation, la traduction, affecter, « Ranger dans… », rendre la main,
+    effacer, puis le détail (résumé, étiquettes, historique, « Ouvrir la fiche »). La fiche s'ouvre devant la conversation, et son bouton « Ouvrir la conversation » y ramène.
+    « Traduire en… », sous le champ de réponse, n'apparaît qu'avec un texte à traduire.
+  - **Un appui n'importe où sur la ligne ouvre la conversation**, le nom compris (sur ordinateur, le nom ouvre la fiche).
+  - **Le retour du téléphone** (geste ou bouton) ferme la fiche ou le menu, puis la conversation, sans quitter l'Inbox.
+  - Sur ordinateur, rien ne change.
+
 - **LE DOSSIER « LE CLIENT A RÉPONDU »** (2026-12-18, en ligne ; retour d'un client qui envoie des campagnes en
   masse : « Tout » y montrait près d'un millier de conversations pour quelques dizaines de réponses). Dans le menu de dossiers, juste
   sous **Tout** : les conversations non archivées où le client a écrit au moins une fois, qu'il réponde à une campagne
@@ -2376,7 +2391,7 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   il fallait redescendre pour changer de dossier. Signalé par Julien le 2026-09-09. Les deux colonnes sont
   désormais côte à côte, comme dans une boîte mail : le menu reste en place, seule la liste change. Le titre
   de la liste nomme le dossier ouvert, au lieu de répéter le mot « Conversations » déjà présent dans le menu.
-  ⚠️ Sur téléphone, les deux restent empilés : trois colonnes n'y laisseraient rien de lisible.
+  ⚠️ Sur téléphone, le menu vit dans un tiroir qui s'ouvre à la demande (« L'Inbox au téléphone », plus haut).
   ⚠️ **Le nombre est affiché même à zéro.** « Signalé (0) » est une information (« rien à relire ») ; un
   libellé nu laisse croire que le chiffre n'a pas chargé, et on va vérifier pour rien.
   ⚠️ **Les compteurs portent sur TOUT l'espace, pas sur la page affichée** : ils ne descendent pas quand vous

@@ -24,6 +24,7 @@ import { BandeauLigneCredit } from './BandeauLigneCredit';
 import { EncartOffre } from './EncartOffre';
 import { EssaiTermine } from './EssaiTermine';
 import { Icone } from './Icone';
+import { VoileTiroir } from './Flottant';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
 import { useT } from '@/lib/i18n';
 import { repeterAvecGigue } from '@/lib/poll';
@@ -632,6 +633,31 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   const avecBarreLaterale = onglet !== 'inbox';
 
   /**
+   * 🔴 AU TÉLÉPHONE, L'ENTÊTE NE MONTRE QUE L'INBOX (Julien, 2026-12-23) : Console et Performance Lab passent en tête du
+   * tiroir. Le bouton du menu est donc là sur l'Inbox aussi, sauf pour qui n'a que l'Inbox : son tiroir serait vide.
+   */
+  const avecTiroir = avecBarreLaterale || ongletsVisibles.length > 1;
+
+  /** Le libellé d'une section, son cadenas et sa pastille : le même dans l'entête et dans le tiroir. */
+  const contenuOnglet = (o: (typeof ONGLETS_UI)[number], testBadge: string) => (
+    <>
+      {o.label}
+      {o.verrouille && <Icone nom="cadenas" taille="petite" className="ml-1.5 inline" />}
+      {o.badge !== undefined && o.badge > 0 && (
+        <span
+          data-testid={testBadge}
+          // `ml-1.5` et non `ml-auto` : dans un onglet, la pastille se colle au libellé. `ml-auto`
+          // la pousserait au bout d'une largeur que l'onglet n'a pas.
+          className="ml-1.5 inline-block min-w-[20px] rounded-full bg-danger px-1.5 py-0.5 text-center text-xs font-semibold leading-none tabular-nums text-white"
+          aria-label={t(`${o.badge} conversation(s) non lue(s)`, `${o.badge} unread conversation(s)`)}
+        >
+          {o.badge > 99 ? '99+' : o.badge}
+        </span>
+      )}
+    </>
+  );
+
+  /**
    * 🔴 L'ÉCRAN D'UNE FONCTION FERMÉE N'EST PAS MONTÉ (lot 6) : on y arrive par un favori, un lien partagé ou le menu grisé,
    * et chacun de ses appels prendrait un 402. L'encart de l'offre le remplace. Tant que l'offre n'est pas lue, un écran
    * PAYANT attend (un instant, la lecture est gardée une minute) ; un écran ouvert à toutes les offres s'affiche tout de
@@ -707,7 +733,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
         {/* Au téléphone, des marges et un logo plus serrés rendent aux onglets la place que prennent « Aide » et la planète
             (relecture du 2026-12-22 : « Console » était coupé à 390 px). */}
         <div className="flex h-full shrink-0 items-center gap-1 px-2 sm:gap-2 sm:px-4 lg:w-60">
-          {avecBarreLaterale && (
+          {avecTiroir && (
             <button className="rounded-controle p-1.5 text-ink-500 hover:bg-ink-100 lg:hidden" onClick={() => setDrawerOpen(true)} aria-label={t('Ouvrir le menu', 'Open menu')}>
               <Icone nom="menu" taille="grande" />
             </button>
@@ -744,25 +770,13 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
               data-verrouille={o.verrouille ? 'oui' : undefined}
               title={o.verrouille ? raisonVerrou(o.verrouille) : undefined}
               aria-current={onglet === o.cle ? 'page' : undefined}
-              className={`whitespace-nowrap rounded-controle px-2 py-1.5 text-sm font-medium transition-colors duration-150 sm:px-3 ${
+              className={`whitespace-nowrap rounded-controle px-2 py-1.5 text-sm font-medium transition-colors duration-150 sm:px-3 ${o.cle === 'inbox' ? '' : 'max-lg:hidden'} ${
                 onglet === o.cle
                   ? 'bg-brand-50 text-brand-700'
                   : o.verrouille ? 'text-ink-400 hover:bg-ink-100' : 'text-ink-500 hover:bg-ink-100 hover:text-ink-900'
               }`}
             >
-              {o.label}
-              {o.verrouille && <Icone nom="cadenas" taille="petite" className="ml-1.5 inline" />}
-              {o.badge !== undefined && o.badge > 0 && (
-                <span
-                  data-testid={`nav-badge-${o.cle}`}
-                  // `ml-1.5` et non `ml-auto` : dans un onglet, la pastille se colle au libellé. `ml-auto`
-                  // la pousserait au bout d'une largeur que l'onglet n'a pas.
-                  className="ml-1.5 inline-block min-w-[20px] rounded-full bg-danger px-1.5 py-0.5 text-center text-xs font-semibold leading-none tabular-nums text-white"
-                  aria-label={t(`${o.badge} conversation(s) non lue(s)`, `${o.badge} unread conversation(s)`)}
-                >
-                  {o.badge > 99 ? '99+' : o.badge}
-                </span>
-              )}
+              {contenuOnglet(o, `nav-badge-${o.cle}`)}
             </Link>
           ))}
         </nav>
@@ -780,22 +794,42 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
       </header>
 
       <div className={`lg:flex ${fullBleed ? 'min-h-0 flex-1' : 'flex-1'}`}>
+      {/* Sidebar desktop */}
       {avecBarreLaterale && (
-        <>
-          {/* Sidebar desktop */}
-          <aside className="hidden w-60 shrink-0 border-r border-ink-200 bg-white lg:block">
-            {/* Hauteur réelle (et pas seulement collante) : sans elle, la colonne flex ne s'étire pas et le
-                bloc bas se colle sous la dernière entrée au lieu de descendre. */}
-            <div className="sticky top-14 h-[calc(100vh-3.5rem)]">{SidebarInner}</div>
-          </aside>
+        <aside className="hidden w-60 shrink-0 border-r border-ink-200 bg-white lg:block">
+          {/* Hauteur réelle (et pas seulement collante) : sans elle, la colonne flex ne s'étire pas et le
+              bloc bas se colle sous la dernière entrée au lieu de descendre. */}
+          <div className="sticky top-14 h-[calc(100vh-3.5rem)]">{SidebarInner}</div>
+        </aside>
+      )}
 
-          {/* Drawer mobile (z-40, sous les modales z-50) */}
-          {drawerOpen && (
-            <div className="fixed inset-0 z-40 lg:hidden">
-              <button aria-label={t('Fermer le menu', 'Close menu')} className="absolute inset-0 bg-ink-900/30" onClick={() => setDrawerOpen(false)} />
-              <div className="absolute left-0 top-0 h-full w-60 border-r border-ink-200 bg-white">{SidebarInner}</div>
-            </div>
-          )}
+      {/* Tiroir du téléphone (z-40, sous les modales z-50) : les sections, puis le menu de celle où l'on est. */}
+      {drawerOpen && avecTiroir && (
+        <>
+          <VoileTiroir onClose={() => setDrawerOpen(false)} />
+          <div data-testid="tiroir-navigation" className="fixed inset-y-0 left-0 z-40 flex w-60 flex-col overflow-y-auto border-r border-ink-200 bg-white lg:hidden">
+            {ongletsVisibles.length > 1 && (
+              <nav aria-label={t('Sections', 'Sections')} className="shrink-0 space-y-0.5 px-2 py-3">
+                {ongletsVisibles.map((o) => (
+                  <Link
+                    key={o.cle}
+                    href={o.href}
+                    onClick={() => setDrawerOpen(false)}
+                    data-testid={`tiroir-onglet-${o.cle}`}
+                    title={o.verrouille ? raisonVerrou(o.verrouille) : undefined}
+                    aria-current={onglet === o.cle ? 'page' : undefined}
+                    className={`block rounded-controle px-3 py-2 text-sm font-medium transition-colors duration-150 ${
+                      onglet === o.cle ? 'bg-brand-50 text-brand-700' : o.verrouille ? 'text-ink-400 hover:bg-ink-100' : 'text-ink-900 hover:bg-ink-100'
+                    }`}
+                  >
+                    {contenuOnglet(o, `tiroir-badge-${o.cle}`)}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            {/* Une hauteur plancher : en paysage, les sections et le bloc du bas ne laisseraient rien au menu. Le tiroir défile. */}
+            {avecBarreLaterale && <div className="min-h-[28rem] flex-1 border-t border-ink-100">{SidebarInner}</div>}
+          </div>
         </>
       )}
 
@@ -805,7 +839,8 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
             `<main>` : le mode pleine largeur y applique `lg:overflow-hidden`, donc une bannière posée dedans
             aurait pu être coupée. `shrink-0` pour qu'elle ne se fasse pas écraser par le contenu. */}
         {sessionExpiree && (
-          <div className="shrink-0 border-b border-danger-200 bg-danger-50 px-4 py-2 sm:px-6" data-testid="session-expiree">
+          // Au téléphone, collé sous l'entête et au-dessus d'une conversation plein écran, qui le cacherait.
+          <div className="shrink-0 border-b border-danger-200 bg-danger-50 px-4 py-2 max-lg:sticky max-lg:top-14 max-lg:z-[33] sm:px-6" data-testid="session-expiree">
             <div className="mx-auto flex w-full max-w-liste flex-wrap items-center gap-3 text-sm text-danger-700">
               <span>{t('Votre session a expiré. Reconnectez-vous pour continuer : rien n’est perdu, mais vos actions ne sont plus enregistrées.', 'Your session has expired. Sign in again to continue: nothing is lost, but your actions are no longer being saved.')}</span>
               <button

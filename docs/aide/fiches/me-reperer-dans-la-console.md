@@ -1,7 +1,7 @@
 ---
 description: Console, Inbox et Performance Lab : les trois onglets de la console Messaging Me, ce que chacun range, et où trouver le compte et les paramètres.
 source_section: Navigation (trois onglets en haut, barre latérale par onglet)
-source_empreinte: 2d0dbe
+source_empreinte: ac4d4d
 publique: oui
 rubrique: demarrer-console
 rang: 6
@@ -31,6 +31,9 @@ la manière d'une boîte mail.
 
 **3. Performance Lab, pour lire les résultats.** Synthèse, Quantitatif (Messages & contacts, Coûts, Funnel),
 Analyse des conversations et Mes tableaux.
+
+**Sur un téléphone**, l'en-tête ne garde que l'Inbox. Console et Performance Lab sont en haut du menu qui s'ouvre par
+les trois traits, à gauche du logo.
 
 **4. Le menu Compte, en haut à droite.** Il porte ce qui vous concerne vous plutôt que votre espace : Mon
 compte (pour changer votre mot de passe), Compte & équipe et la déconnexion.

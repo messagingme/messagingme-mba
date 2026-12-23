@@ -71,6 +71,9 @@ import {
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { TitrePage } from '@/components/TitrePage';
 import { Icone } from '@/components/Icone';
+import { VoileTiroir } from '@/components/Flottant';
+import { useEcranEtroit } from '@/lib/ecran-etroit';
+import { useFermerDehors } from '@/lib/use-fermer-dehors';
 import { useConfirmation } from '@/components/Confirmation';
 import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
@@ -314,6 +317,15 @@ function InboxInner({ session }: { session: Session }) {
    * prendre, ranger, rendre la main). Un compteur et pas un appel : le panneau est un frère du fil, pas son enfant.
    */
   const [versionDetail, setVersionDetail] = useState(0);
+  /**
+   * 🔴 AU TÉLÉPHONE, UN ÉCRAN À LA FOIS (Julien, 2026-12-23) : la liste, puis la conversation en plein écran. Les dossiers
+   * s'ouvrent à la demande dans un tiroir à gauche ; les gestes et le détail d'une conversation, dans un tiroir à droite.
+   */
+  const etroit = useEcranEtroit();
+  const [dossiersOuverts, setDossiersOuverts] = useState(false);
+  const [menuFil, setMenuFil] = useState(false);
+  const colonneDossiers = useRef<HTMLDivElement>(null);
+  useFermerDehors(colonneDossiers, dossiersOuverts, () => setDossiersOuverts(false));
   /**
    * La loupe (demande de Julien, 2026-11-26). `recherche` est ce qui est tapé, `rechercheAppliquee` ce qui part au
    * serveur, 300 ms après la dernière frappe : une requête par lettre se battrait avec elle-même. Tant que le champ
@@ -571,6 +583,50 @@ function InboxInner({ session }: { session: Session }) {
     return () => { vivant = false; };
   }, [deepLinkId, conversations, loading, session.tenantId]);
 
+  /**
+   * LE RETOUR DU TÉLÉPHONE (geste ou bouton) FERME CE QUI EST DEVANT au lieu de quitter l'Inbox : la fiche ou le menu, puis
+   * la conversation. Chaque couche ouverte pose UNE entrée d'historique, que son retour consomme ; les boutons de fermeture
+   * passent par le même retour, donc aucune entrée ne reste derrière eux.
+   * 🔴 UNE ENTRÉE SE POSE SOUS LE DOIGT, à l'ouverture, jamais dans `popstate` : Chrome sur Android saute celles qu'aucun
+   * geste n'a posées, et un second retour quitterait la console.
+   * ⚠️ Rien n'est posé pour un lien direct (`?c=`) : le retour du navigateur y ramène à la page d'où l'on vient.
+   */
+  const couches = useRef<Array<'fil' | 'dessus'>>([]);
+  const retourEnCours = useRef(false);
+  const poserCouche = (couche: 'fil' | 'dessus'): void => {
+    if (!etroit || couches.current.includes(couche)) return;
+    window.history.pushState(null, '');
+    couches.current.push(couche);
+  };
+  /** Un double appui ne recule qu'une fois : le second quitterait l'Inbox. */
+  const reculer = (): void => {
+    if (retourEnCours.current) return;
+    retourEnCours.current = true;
+    window.history.back();
+  };
+  const ouvrir = (c: Conversation): void => { setSelected(c); poserCouche('fil'); };
+  const ouvrirMenuFil = (): void => { setMenuFil(true); poserCouche('dessus'); };
+  const ouvrirFiche = (waId: string): void => { setMenuFil(false); setFicheWaId(waId); poserCouche('dessus'); };
+  const retirerLeDessus = (): void => { setMenuFil(false); setFicheWaId(null); };
+  const fermerLeDessus = (): void => { if (couches.current.at(-1) === 'dessus') reculer(); else retirerLeDessus(); };
+  const revenirALaListe = (): void => {
+    retirerLeDessus();
+    setSelected(null);
+    void reload(); // la conversation qu'on quitte vient d'être lue : sa ligne le dit tout de suite
+  };
+  const surRetour = useRef<() => void>(() => {});
+  surRetour.current = () => {
+    retourEnCours.current = false;
+    const couche = couches.current.pop();
+    if (couche === 'dessus') retirerLeDessus();
+    else if (couche === 'fil') revenirALaListe();
+  };
+  useEffect(() => {
+    const ecouter = (): void => surRetour.current();
+    window.addEventListener('popstate', ecouter);
+    return () => window.removeEventListener('popstate', ecouter);
+  }, []);
+
   // Auto-refresh de la liste (~15 s), seulement quand l'onglet est visible (pas de martèlement en arrière-plan) ;
   // reload immédiat au retour de focus. Réutilise l'endpoint existant, aucun changement backend.
   useEffect(() => {
@@ -599,6 +655,16 @@ function InboxInner({ session }: { session: Session }) {
   // Et l'inverse, pour « À traiter », qui ne s'applique qu'aux lignes NON traitées.
   const selectionAvecNonTraitee = conversations.some((c) => cochees.has(c.id) && c.traitee !== true);
 
+  /** Le panneau Détail : sous la liste sur ordinateur, dans le menu de la conversation au téléphone. Jamais aux deux endroits. */
+  const detail = selected && (
+    <InboxDetail
+      session={session}
+      conversationId={selected.id}
+      rafraichir={versionDetail}
+      onOuvrirFiche={() => ouvrirFiche(selected.waId)}
+    />
+  );
+
   return (
     // 🔴 LES DOSSIERS ONT LEUR PROPRE COLONNE (2026-09-09, demande de Julien). Le menu vivait AU-DESSUS de
     // la liste, dans la même colonne : cliquer « Tout » ou « À traiter » faisait apparaître les
@@ -611,8 +677,8 @@ function InboxInner({ session }: { session: Session }) {
     // liste, parce qu'on consulte la fiche en lisant le fil, et qu'une liste qui change de largeur perd le
     // repère visuel.
     //
-    // ⚠️ Rien de tout ça en dessous de `lg` : le menu revient AU-DESSUS de la liste, empilé. Trois colonnes
-    // sur un téléphone ne laisseraient rien de lisible à aucune des trois.
+    // ⚠️ Rien de tout ça en dessous de `lg` : un écran à la fois (Julien, 2026-12-23). Le menu, empilé au-dessus de la
+    // liste, repoussait les conversations hors du premier écran : il vit dans un tiroir, et le fil prend tout l'écran.
     //
     // 🔴 LA BORDURE DE LA COLONNE DES DOSSIERS TOMBE SOUS LE TRAIT VERTICAL DE L'ENTÊTE (Julien, 2026-09-25).
     // Ce trait ferme la zone du logo (`lg:w-60`, puis un séparateur `w-px`, `AppShell`) : la colonne part donc du
@@ -625,12 +691,21 @@ function InboxInner({ session }: { session: Session }) {
           pour le même choix, c'est deux états qui divergent : le dépôt l'a déjà payé sur le contrôle du
           fil. Modération comprise : « Signalé » est l'ancien bouton, dans ce menu comme les autres.
           Il défile SÉPARÉMENT : un espace à vingt collaborateurs a un menu plus long que l'écran. */}
-      <div data-testid="inbox-colonne-dossiers" className="lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-ink-200 lg:pl-4 lg:pr-3">
+      {dossiersOuverts && <VoileTiroir onClose={() => setDossiersOuverts(false)} />}
+      <div
+        ref={colonneDossiers}
+        data-testid="inbox-colonne-dossiers"
+        className={`lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-ink-200 lg:pl-4 lg:pr-3 ${
+          dossiersOuverts
+            ? 'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:w-72 max-lg:overflow-y-auto max-lg:border-r max-lg:border-ink-200 max-lg:bg-white max-lg:px-3 max-lg:py-4'
+            : 'max-lg:hidden'
+        }`}
+      >
         <InboxDossiers
           dossier={dossier}
           compteurs={compteurs}
           peutVoirAffectation={peutAffecter}
-          onChange={setDossier}
+          onChange={(d) => { setDossier(d); setDossiersOuverts(false); }}
         />
       </div>
 
@@ -647,7 +722,17 @@ function InboxInner({ session }: { session: Session }) {
             les trois boutons de filtre remplacés par ce menu, « deux endroits pour la même chose sont deux
             états qui divergent ». Le compteur juste, celui de l'espace entier, vit dans le menu.
           */}
-          <TitrePage className="min-w-0 truncate" data-testid="inbox-titre-dossier">
+          <button
+            type="button"
+            data-testid="inbox-ouvrir-dossiers"
+            onClick={() => setDossiersOuverts(true)}
+            aria-label={t('Dossiers', 'Folders')}
+            aria-expanded={dossiersOuverts}
+            className="shrink-0 rounded-controle border border-ink-300 bg-white p-2 text-ink-700 transition-colors duration-150 hover:bg-ink-50 lg:hidden"
+          >
+            <Icone nom="filtre" taille="nav" />
+          </button>
+          <TitrePage className="min-w-0 truncate max-lg:flex-1" data-testid="inbox-titre-dossier">
             {libelleDossier(dossier, compteurs, t)}
           </TitrePage>
           <button onClick={reload} className="shrink-0 text-xs text-brand-600 hover:underline">{t('Rafraîchir', 'Refresh')}</button>
@@ -666,7 +751,8 @@ function InboxInner({ session }: { session: Session }) {
             maxLength={80}
             placeholder={t('Nom, numéro ou message', 'Name, number or message')}
             aria-label={t('Rechercher une conversation', 'Search a conversation')}
-            className={`${inputCls} pl-8 pr-8`}
+            // Sous 16 px, un iPhone agrandit toute la page dès qu'on touche le champ.
+            className={`${inputCls} pl-8 pr-8 max-lg:text-base`}
           />
           {recherche !== '' && (
             <button
@@ -787,13 +873,15 @@ function InboxInner({ session }: { session: Session }) {
                   }`}
                 >
                   <button
-                    onClick={() => setSelected(c)}
+                    onClick={() => ouvrir(c)}
                     aria-label={t('Ouvrir la conversation', 'Open conversation')}
                     className="absolute inset-0 rounded-carte"
                   />
                   {/* `pointer-events-none` sur le contenu, `auto` sur le seul bouton du nom : sans ça le
                       contenu recouvre le bouton de fond, et un clic au milieu de la vignette n'ouvrirait
-                      RIEN. Le geste de tous les jours doit marcher partout sur la ligne. */}
+                      RIEN. Le geste de tous les jours doit marcher partout sur la ligne.
+                      Au téléphone, le nom laisse passer lui aussi : c'est là que le pouce appuie, et la fiche s'ouvre
+                      depuis le menu de la conversation. */}
                   {/*
                     🔴 LA CASE EST HORS DU FLUX, posée en absolu sur le bord gauche, et le contenu prend une
                     marge à gauche. Mise DANS la ligne de contenu, elle décalait le nom du contact jusqu'au
@@ -835,10 +923,10 @@ function InboxInner({ session }: { session: Session }) {
                         </span>
                       )}
                       <button
-                        onClick={() => setFicheWaId(c.waId)}
+                        onClick={() => ouvrirFiche(c.waId)}
                         data-testid={`open-contact-${c.id}`}
                         title={t('Voir la fiche du contact', 'View contact record')}
-                        className="pointer-events-auto truncate text-left hover:underline"
+                        className="truncate text-left hover:underline lg:pointer-events-auto"
                       >
                         {c.profileName ?? `+${c.waId}`}
                       </button>
@@ -887,20 +975,17 @@ function InboxInner({ session }: { session: Session }) {
             conversation est choisie. La liste au-dessus et lui ont chacun `flex-1` : moitié-moitié, et chacun défile
             seul. Replié, il ne garde qu'une barre ; illisible (route absente, conversation d'un collègue), il ne
             prend aucune place. */}
-        {selected && (
-          <InboxDetail
-            session={session}
-            conversationId={selected.id}
-            rafraichir={versionDetail}
-            onOuvrirFiche={() => setFicheWaId(selected.waId)}
-          />
-        )}
+        {!etroit && detail}
       </section>
 
-      <section className="lg:min-h-0">
+      {/* Au téléphone, la conversation couvre tout, l'entête de la console comprise (`z-30`) ; la liste garde sa place dessous. */}
+      <section className={`lg:min-h-0 ${selected ? 'max-lg:fixed max-lg:inset-0 max-lg:z-[31]' : 'max-lg:hidden'}`}>
         {selected ? (
           <Thread
             key={selected.id} session={session} conversation={selected} dossier={dossier} peutPrendre={peutPrendre} onSent={apresGeste}
+            onRetour={() => { if (couches.current.length > 0) reculer(); else revenirALaListe(); }}
+            menuOuvert={menuFil} onMenu={(ouvert) => { if (ouvert) ouvrirMenuFil(); else fermerLeDessus(); }}
+            onFiche={() => ouvrirFiche(selected.waId)} detail={etroit ? detail : null}
             // Le geste réussi pose lui-même le nouvel état : la liste rechargée ne le rendrait pas si la conversation
             // vient de quitter le dossier affiché (`apresRangement`). Sur CETTE conversation seulement : si une autre a été
             // ouverte avant la réponse, le geste ne la touche pas.
@@ -925,8 +1010,9 @@ function InboxInner({ session }: { session: Session }) {
       </section>
 
       {ficheWaId && (
-        <section className="lg:min-h-0 lg:overflow-y-auto" data-testid="inbox-contact-panel">
-          <FicheContact session={session} waId={ficheWaId} onClose={() => setFicheWaId(null)} />
+        // La fiche est une fenêtre ; ce cadre porte son chargement et son absence, posés en bas de l'écran au téléphone.
+        <section className="max-lg:fixed max-lg:inset-x-3 max-lg:bottom-3 max-lg:z-[32] max-lg:rounded-carte max-lg:shadow-mm-lg lg:min-h-0 lg:overflow-y-auto" data-testid="inbox-contact-panel">
+          <FicheContact session={session} waId={ficheWaId} onClose={fermerLeDessus} filOuvert={selected?.waId === ficheWaId} />
         </section>
       )}
     </div>
@@ -942,7 +1028,11 @@ function InboxInner({ session }: { session: Session }) {
  * Le contact est retrouvé par son numéro via la recherche existante : l'Inbox connaît le `waId`, pas
  * l'identifiant de contact, et une route dédiée pour cette seule traduction n'aurait rien apporté.
  */
-function FicheContact({ session, waId, onClose }: { session: Session; waId: string; onClose: () => void }) {
+function FicheContact({ session, waId, onClose, filOuvert }: {
+  session: Session; waId: string; onClose: () => void;
+  /** La conversation de ce contact est déjà ouverte derrière la fiche. */
+  filOuvert: boolean;
+}) {
   const t = useT();
   const [contact, setContact] = useState<Contact | null>(null);
   const [userFields, setUserFields] = useState<UserFieldDef[]>([]);
@@ -998,6 +1088,7 @@ function FicheContact({ session, waId, onClose }: { session: Session; waId: stri
       onUpdated={setContact}
       onFieldCreated={(def) => setUserFields((prev) => [...prev, def])}
       onClose={onClose}
+      onRevenirAuFil={filOuvert ? onClose : undefined}
     />
   );
 }
@@ -1265,7 +1356,7 @@ function VocalMessage({ session, conversationId, message, traduire }: {
   );
 }
 
-function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, onAffecte }: {
+function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, onAffecte, onRetour, menuOuvert, onMenu, onFiche, detail }: {
   session: Session; conversation: Conversation;
   /** Le dossier OUVERT. Sert au menu de rangement : « Désarchiver » ne se propose que depuis Archivé. */
   dossier: DossierInbox;
@@ -1276,9 +1367,20 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
   onRange: (action: ActionRangement) => void;
   /** Une affectation vient de réussir sur cette conversation : la page en pose l'état (`apresAffectation`). */
   onAffecte: (r: AffectationFaite) => void;
+  /** Au téléphone : revenir à la liste. */
+  onRetour: () => void;
+  /** Au téléphone : le tiroir qui range les gestes et le détail. À la page, parce que le retour du téléphone le ferme. */
+  menuOuvert: boolean;
+  onMenu: (ouvert: boolean) => void;
+  /** Au téléphone : ouvrir la fiche depuis le nom, dans ce tiroir. Le lien du Détail n'existe pas quand sa lecture échoue. */
+  onFiche: () => void;
+  /** Le panneau Détail à montrer dans ce tiroir (`null` sur ordinateur, où il vit sous la liste). */
+  detail: React.ReactNode;
 }) {
   const t = useT();
   const confirmer = useConfirmation();
+  const menuRef = useRef<HTMLDivElement>(null);
+  useFermerDehors(menuRef, menuOuvert, () => onMenu(false));
   const { locale, langue } = useLocale();
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   const [windowOpen, setWindowOpen] = useState(true);
@@ -1673,16 +1775,23 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
     }
   }
 
+  const nom = conversation.profileName ?? `+${conversation.waId}`;
   return (
-    <div className="flex h-[540px] flex-col rounded-carte border border-ink-200 bg-white lg:h-full">
+    <div className="flex h-full flex-col bg-white lg:rounded-carte lg:border lg:border-ink-200">
       {/* ⚠️ `flex-wrap` sur l'en-tête et sur son groupe de droite : un 13 pouces laisse environ 700 px à
           cette colonne, et les commandes y sont déjà nombreuses. Sans lui, la dernière arrivée pousse les
           autres hors du cadre au lieu de passer à la ligne, ce qui ne se voit ni comme un débordement de
           page ni comme un chevauchement (les rectangles restent disjoints), donc aucune des deux gardes de
-          largeur ne l'attraperait. */}
-      <div data-testid={TESTID_CSM.conversationEntete(conversation.id)} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-ink-100 px-4 py-2.5">
-        <div className="min-w-0">
-          <span className="text-sm font-semibold">{conversation.profileName ?? `+${conversation.waId}`}</span>
+          largeur ne l'attraperait.
+          🔴 AU TÉLÉPHONE, UNE BARRE FINE : le retour, le nom, le menu (Julien, 2026-12-23). Le numéro, les pastilles et tous
+          les gestes vivent dans le tiroir du menu, pour que la conversation ait l'écran. */}
+      <div data-testid={TESTID_CSM.conversationEntete(conversation.id)} className="flex items-center justify-between gap-x-2 gap-y-1 border-b border-ink-100 max-lg:h-12 max-lg:shrink-0 max-lg:px-1 lg:flex-wrap lg:px-4 lg:py-2.5">
+        <button type="button" onClick={onRetour} data-testid="fil-retour" aria-label={t('Retour aux conversations', 'Back to conversations')}
+          className="shrink-0 rounded-controle p-2.5 text-ink-500 hover:bg-ink-100 lg:hidden">
+          <Icone nom="precedent" taille="nav" />
+        </button>
+        <div className="min-w-0 max-lg:flex-1 max-lg:truncate max-lg:[&>span:not(:first-child)]:hidden">
+          <span className="text-sm font-semibold">{nom}</span>
           <span className="ml-2 font-mono text-xs text-ink-500">+{conversation.waId}</span>
           {/* 🔴 UNE PASTILLE PAR STATUT, DANS L'EN-TÊTE (Julien, 2026-11-10 : « quand on met Traité, il faut qu'on voie
               un badge, sinon on a l'impression qu'il ne s'est rien passé »). Le menu « Ranger dans… » retombe sur son
@@ -1696,7 +1805,40 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
               dossier affiché, ce que le sélecteur d'avant ne savait pas faire. */}
           <BadgeAffectation conversation={conversation} className="ml-2" />
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+        <button type="button" onClick={() => onMenu(true)} data-testid="fil-menu" aria-expanded={menuOuvert}
+          aria-label={t('Actions et détail de la conversation', 'Conversation actions and details')}
+          className="shrink-0 rounded-controle p-2.5 text-ink-500 hover:bg-ink-100 lg:hidden">
+          <Icone nom="menu" taille="nav" />
+        </button>
+        {menuOuvert && <VoileTiroir onClose={() => onMenu(false)} />}
+        {/* UNE SEULE INSTANCE DES GESTES, en ligne sur ordinateur (`lg:contents` efface l'enveloppe), dans le tiroir au
+            téléphone : un refus d'affectation ou un geste en cours ne se perd pas d'un affichage à l'autre. */}
+        <div ref={menuRef} data-testid="fil-tiroir" className={`lg:contents ${menuOuvert
+          ? 'max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:w-80 max-lg:max-w-[88vw] max-lg:space-y-4 max-lg:overflow-y-auto max-lg:border-l max-lg:border-ink-200 max-lg:bg-white max-lg:p-4'
+          : 'max-lg:hidden'}`}>
+        {menuOuvert && (
+          <div className="lg:hidden">
+            <div className="flex items-start justify-between gap-2">
+              <button type="button" onClick={onFiche} data-testid="fil-tiroir-nom" title={t('Voir la fiche du contact', 'View contact record')}
+                className="min-w-0 break-words text-left text-base font-semibold text-ink-900 underline decoration-ink-300 underline-offset-4">
+                {nom}
+              </button>
+              <button type="button" onClick={() => onMenu(false)} data-testid="fil-menu-fermer" aria-label={t('Fermer', 'Close')}
+                className="-mr-1 -mt-1 shrink-0 rounded-controle p-2 text-ink-500 hover:bg-ink-100">
+                <Icone nom="fermer" />
+              </button>
+            </div>
+            <p className="font-mono text-xs text-ink-500">+{conversation.waId}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {pastillesStatut(conversation, dossier).map((p) => (
+                <PastilleDeStatut key={p} statut={p} testId={`fil-tiroir-${p}`} />
+              ))}
+              <BadgeAffectation conversation={conversation} />
+            </div>
+          </div>
+        )}
+        {/* Sous `lg`, un geste par ligne et des cibles pour le pouce ; 16 px dans les menus, sinon un iPhone agrandit la page. */}
+        <div className="flex flex-col items-start gap-2.5 max-lg:[&_button]:py-2 max-lg:[&_label]:py-2 max-lg:[&_select]:w-full max-lg:[&_select]:py-2 max-lg:[&_select]:text-base lg:flex-row lg:flex-wrap lg:items-center lg:justify-end lg:gap-x-2 lg:gap-y-1">
           {/*
             🔴 LIRE LES MESSAGES REÇUS DANS SA LANGUE, ET C'EST LA LANGUE DE LA CONSOLE. Pas une question
             de plus : on sait déjà dans quelle langue la personne lit son produit, et deux réglages pour
@@ -1785,6 +1927,14 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
             </button>
           )}
         </div>
+        {menuOuvert && (
+          <div className="lg:hidden">
+            {/* Le refus d'un geste s'affiche au-dessus de la barre de réponse, donc derrière le tiroir : il se dit ici aussi. */}
+            {error && <p role="alert" className="mb-2 rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
+            {detail}
+          </div>
+        )}
+        </div>
       </div>
 
       {/*
@@ -1852,7 +2002,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
 
       {/* `data-fil-defilant` : c'est ce conteneur, et pas la fenêtre, qui fait défiler le fil. Une photo reçue
           s'y cherche pour se charger quand ELLE y devient visible (`PieceJointeRecue`). */}
-      <div ref={filRef} data-testid="fil-messages" data-fil-defilant="" className="flex-1 space-y-2 overflow-y-auto px-4 py-3">
+      <div ref={filRef} data-testid="fil-messages" data-fil-defilant="" className="flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-3">
         {messages.map((m, i) => {
           // Séparateur de jour (fuseau Paris) quand le jour change vs le message précédent.
           const showSep = i === 0 || dayKey(m.createdAt) !== dayKey(messages[i - 1]!.createdAt);
@@ -1997,7 +2147,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
             onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void send(); }}
             placeholder={t('Répondre (fenêtre de service 24 h)…', 'Reply (24h service window)…')}
             data-testid="zone-saisie"
-            className="order-first min-w-0 flex-1 basis-full rounded-controle sm:order-none sm:basis-auto border border-ink-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            className="order-first min-w-0 flex-1 basis-full rounded-controle sm:order-none sm:basis-auto border border-ink-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 max-lg:text-base"
           />
           {/*
             🔴 LE BOUTON NOMME SA CIBLE, jamais « Traduire » tout court. L'opérateur voit où part sa
@@ -2017,7 +2167,8 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
             disabled={traduisant || busy || text.trim() === ''}
             data-testid="bouton-traduire"
             title={t('Traduire avant d’envoyer, sans envoyer', 'Translate before sending, without sending')}
-            className="shrink-0 whitespace-nowrap rounded-controle border border-ink-300 px-2.5 py-2 text-sm text-ink-500 transition-colors duration-150 hover:bg-ink-50 disabled:opacity-50"
+            // Au téléphone, il n'apparaît qu'avec un brouillon à traduire : inactif, il ne faisait qu'encombrer la conversation.
+            className={`shrink-0 whitespace-nowrap rounded-controle border border-ink-300 px-2.5 py-2 text-sm text-ink-500 transition-colors duration-150 hover:bg-ink-50 disabled:opacity-50 ${text.trim() === '' ? 'max-lg:hidden' : ''}`}
           >
             {traduisant
               ? t('…', '…')
@@ -2027,7 +2178,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
             onClick={send}
             disabled={busy || text.trim() === ''}
             data-testid="bouton-envoyer"
-            className="shrink-0"
+            className="shrink-0 max-lg:ml-auto"
           >
             {busy ? '...' : t('Envoyer', 'Send')}
           </Bouton>

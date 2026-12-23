@@ -186,6 +186,7 @@ export function ContactDetail({
   onUpdated,
   onFieldCreated,
   onClose,
+  onRevenirAuFil,
   ouverteParLeCsm = false,
 }: {
   contact: Contact;
@@ -195,6 +196,11 @@ export function ContactDetail({
   onUpdated: (c: Contact) => void;
   onFieldCreated: (def: UserFieldDef) => void;
   onClose: () => void;
+  /**
+   * La conversation de ce contact est déjà ouverte derrière la fiche (Inbox) : « Ouvrir la conversation » y revient. Aller à
+   * son adresse n'y changerait rien, la page y est déjà, et le bouton restait sur « Ouverture… ».
+   */
+  onRevenirAuFil?: () => void;
   /** La fiche que le CSM de la console vient d'écrire et d'ouvrir (`?contact=`) : son panneau reste au-dessus (`Modale`). */
   ouverteParLeCsm?: boolean;
 }) {
@@ -396,6 +402,7 @@ export function ContactDetail({
   const [ouverture, setOuverture] = useState(false);
   const [erreurOuverture, setErreurOuverture] = useState<string | null>(null);
   async function ouvrirLaConversation() {
+    if (onRevenirAuFil) { onRevenirAuFil(); return; }
     setOuverture(true);
     setErreurOuverture(null);
     try {

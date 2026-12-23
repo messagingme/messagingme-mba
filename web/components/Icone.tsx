@@ -4,7 +4,7 @@ import {
   AddressBookIcon, AppleLogoIcon, ArrowBendDownRightIcon, ArrowLeftIcon, ArrowUpRightIcon, CardsThreeIcon, GpsFixIcon, ListBulletsIcon, ArrowBendUpLeftIcon, BookOpenIcon, BuildingsIcon, CalendarBlankIcon, CaretDownIcon,
   CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatCircleDotsIcon, ChatCircleIcon, CheckCircleIcon,
   ClipboardTextIcon, ClockCounterClockwiseIcon, CodeIcon, CopyIcon, CursorClickIcon, DeviceMobileIcon, EnvelopeSimpleIcon, EyeIcon, FileArrowUpIcon, FlagIcon,
-  FileTextIcon, FlowArrowIcon, FunctionIcon, GearIcon, GitBranchIcon, GlobeSimpleIcon, GooglePlayLogoIcon, HeadsetIcon, HourglassMediumIcon, HouseIcon,
+  FileTextIcon, FlowArrowIcon, FunctionIcon, FunnelIcon, GearIcon, GitBranchIcon, GlobeSimpleIcon, GooglePlayLogoIcon, HeadsetIcon, HourglassMediumIcon, HouseIcon,
   ImageIcon, LifebuoyIcon, LightbulbIcon, LightningIcon, LinkIcon, ListIcon, LockIcon, MagicWandIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, MegaphoneIcon,
   MicrophoneIcon, MinusIcon, PaperPlaneTiltIcon, PaperclipIcon, PencilSimpleIcon, PhoneIcon, PlayIcon, PlugIcon, PlusIcon,
   ProhibitIcon, PuzzlePieceIcon, QuestionIcon, RobotIcon, ShieldCheckIcon, SmileyIcon, SparkleIcon,
@@ -134,6 +134,8 @@ const ICONES = {
   montrer: ArrowUpRightIcon,
   // La flèche posée sur une capture, qui désigne un endroit de l'écran (le menu d'un compte Meta Business, 2026-12-17).
   designer: ArrowLeftIcon,
+  // Le bouton qui ouvre les dossiers de l'Inbox au téléphone.
+  filtre: FunnelIcon,
 } satisfies Record<NomIcone, Icon>;
 
 export type { NomIcone };

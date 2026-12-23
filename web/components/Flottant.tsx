@@ -20,6 +20,15 @@ export function VoileMenu({ onClose, z = 'z-40' }: { onClose: () => void; z?: 'z
   return <button type="button" aria-label={t('Fermer', 'Close')} className={`fixed inset-0 ${z} cursor-default`} onClick={onClose} />;
 }
 
+/**
+ * LE VOILE D'UN TIROIR DE TÉLÉPHONE (sous `lg`) : assombri, il couvre l'écran et ferme le tiroir qu'on pose juste après
+ * lui. Le menu de navigation, les dossiers de l'Inbox et le menu d'une conversation passent tous ici.
+ */
+export function VoileTiroir({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  return <button type="button" aria-label={t('Fermer le menu', 'Close menu')} className="fixed inset-0 z-40 cursor-default bg-ink-900/30 lg:hidden" onClick={onClose} />;
+}
+
 export function Flottant({
   children, onClose, large, ancrage = 'bas', alignement = 'droite', hauteur = 'normale',
 }: {

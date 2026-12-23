@@ -5,6 +5,26 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : la console au téléphone, un écran à la fois
+
+Demande de Julien : au téléphone, l'en-tête montrait trois sections, l'Inbox s'ouvrait sur son menu de dossiers et repoussait les
+conversations sous l'écran, et une conversation ouverte partageait la page avec le résumé de la fiche et une rangée de boutons.
+Sous 1024 px, l'en-tête ne garde que l'Inbox (Console et Performance Lab passent en tête du menu burger), la liste s'ouvre
+seule avec ses dossiers dans un tiroir, et une conversation prend tout l'écran, ses gestes et son détail dans un menu.
+
+- **Le retour du téléphone quittait l'Inbox** dès qu'une conversation couvrait tout : ouvrir une conversation pose donc une
+  entrée d'historique (`pushState`), que le retour consomme, et la fiche ou le menu la leur. Rien n'est posé pour un lien
+  direct (`?c=`) : le retour y ramène à la page d'où l'on vient.
+- **Une entrée d'historique se pose sous le doigt, jamais dans `popstate`** (relecture) : la première version reposait la
+  sienne en fermant le menu, et Chrome sur Android saute les entrées qu'aucun geste n'a posées, donc un second retour aurait
+  quitté la console. `goBack()` de Playwright ne le voit pas : le test lit de quel événement chaque entrée est née.
+- **Téléphone couché, les sections ajoutées au menu écrasaient ses entrées** (relecture) : le tiroir défile désormais.
+- **Une seule instance des gestes** : en ligne sur ordinateur, dans le tiroir au téléphone (`lg:contents` efface l'enveloppe).
+  Deux copies auraient doublé chaque repère de test et perdu un geste en cours au passage de l'une à l'autre.
+- **Un défaut d'avant, corrigé ici** : depuis l'Inbox, « Ouvrir la conversation » sur la fiche d'un contact dont la conversation
+  était déjà ouverte restait sur « Ouverture… », parce que l'adresse demandée était déjà la bonne. Il ferme la fiche.
+- **Un champ de moins de 16 px fait agrandir la page à un iPhone** : la recherche, la réponse et les menus du tiroir y passent.
+
 ## 2026-12-23 : les essais des lots 7 à 12 de la parité joués en vrai, et ce qu'ils corrigent
 
 Les essais 406, 408, 413, 416, 417 et 418 joués par Claude dans la console de la SANDBOX. Les actions passent toutes ; le

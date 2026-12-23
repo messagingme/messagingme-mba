@@ -99,6 +99,19 @@ Ce que les relectures du devis et des fichiers ont laissé :
 - **Un premier import d'un serveur MCP demande un accord alors qu'il ne peut rien retirer** (`import_mcp_tools`) : la console
   ne confirme que si un agent perd un outil. Les arguments ne le disent pas, il faudrait lire l'aperçu.
 
+## 🟡 La console au téléphone : ce que la relecture a laissé (2026-12-23, aucun rouge)
+
+- **À essayer sur de vrais appareils** : sur Android, deux retours de suite depuis le menu d'une conversation ; sur iPhone, le
+  clavier ouvert dans une conversation (la barre du haut peut sortir de l'écran pendant la frappe).
+- **Un brouillon non envoyé est perdu** en revenant à la liste (comme sur ordinateur en changeant de conversation, mais le geste
+  est plus fréquent au téléphone), et une erreur d'envoi arrivée après le retour ne se voit pas.
+- Les bandeaux « observation » et « abonnement du numéro » restent cachés sous une conversation ouverte ; seul « session
+  expirée » passe devant.
+- Tablette ouverte couchée puis redressée sur une conversation : aucune entrée d'historique, donc le retour matériel quitte
+  l'Inbox (la flèche marche). Page rechargée sur une conversation : un retour sans effet visible.
+- Un lien `/inbox?c=` suivi alors qu'on est déjà sur l'Inbox (CSM, « voir le fil ») ne change pas de conversation : défaut
+  d'avant ce lot.
+
 ## 🟡 La barre du haut de la console (2026-12-23, aucun rouge)
 
 - **Les captures du centre d'aide montrent encore l'ancienne barre** (« Me faire accompagner » et « Comment faire » séparés),

@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: 3435e5
+traduit_de: 91ac90
 ---
 # Reply to a customer in the Inbox
 
@@ -12,6 +12,10 @@ day to fold it. Each conversation shows its status next to the name: "To handle"
 "Archived". The magnifying
 glass above it finds a conversation by name, number or a word of the last message; the cross brings the whole list
 back.
+
+**On a phone**, the Inbox opens on the list, and the button to the left of the title opens the folders. A conversation
+takes the whole screen: the arrow goes back to the list, and the menu at the top right brings together translation,
+assignment, “File in…”, the details and the contact’s record.
 
 **1. Open “To handle”.** This is the folder of conversations where the ball is in your court. A conversation leaves
 it as soon as someone on your side, or the bot, has replied: you are then waiting for the customer, there is nothing

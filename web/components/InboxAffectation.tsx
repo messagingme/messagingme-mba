@@ -160,7 +160,7 @@ export function AffectationDuFil({ session, conversation, peutPrendre, onAffecte
     return message;
   }
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex items-center gap-1.5 max-lg:w-full max-lg:flex-wrap">
       <select
         data-testid="assignment-select"
         value=""

@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: c82133
+source_empreinte: 10f6a3
 publique: oui
 rubrique: parler-aux-clients
 rang: 1
@@ -17,6 +17,10 @@ La liste est rangée par jour du dernier message, avec en face le nombre de conv
 un jour le replie. Chaque conversation affiche son statut à côté du nom : « À traiter », « Urgent », « Traité »,
 « Signalé » ou « Archivé ». La
 loupe au-dessus retrouve une conversation par nom, numéro ou mot du dernier message ; la croix rend toute la liste.
+
+**Sur un téléphone**, l'Inbox s'ouvre sur la liste, et le bouton à gauche du titre ouvre les dossiers. Une conversation
+prend tout l'écran : la flèche ramène à la liste, et le menu en haut à droite rassemble la traduction, l'affectation,
+« Ranger dans… », le détail et la fiche.
 
 **1. Ouvrir « À traiter ».** C'est le dossier des conversations où la balle est dans votre camp. Une
 conversation en sort dès que quelqu'un de chez vous, ou le robot, a répondu : on attend alors le client, il n'y

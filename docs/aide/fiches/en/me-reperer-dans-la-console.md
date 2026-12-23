@@ -1,7 +1,7 @@
 ---
 description: Console, Inbox and Performance Lab: the three tabs of the Messaging Me console, what each one holds, and where the account and settings are.
 slug: find-your-way-around-the-console
-traduit_de: 7c58ad
+traduit_de: 0696cf
 ---
 # Find your way around the console
 
@@ -25,6 +25,9 @@ Audit trails, Error log) and **Developers** (API documentation, API keys, MCP se
 
 **3. Performance Lab, for reading results.** Summary, Quantitative (Messages & contacts, Costs, Funnel),
 Conversation analysis and My reports.
+
+**On a phone**, the header only keeps the Inbox. Console and Performance Lab are at the top of the menu that opens with
+the three lines, to the left of the logo.
 
 **4. The Account menu, top right.** It holds what concerns you rather than your workspace: My account (to change your password), Account & team and sign-out.
 
