@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { COUPURE_META_MS, ETAPES_FENETRE, SANS_REPONSE_APRES_MS } from '../../web/lib/partage/parcours-connexion';
 import { journaliser } from '../lib/journal';
 import type { EmetteurEmails } from './emission';
+import { CLE_APPAREIL, CLE_VOIE, estUnTelephone, SANS_APPLICATION, TELEPHONE } from './films';
 
 /**
  * L'E-MAIL D'AIDE À LA CONNEXION DU NUMÉRO, ADAPTÉ À L'ÉCHEC (demande de Julien, 2026-12-22). Dès la première fenêtre de
@@ -43,11 +44,13 @@ export interface EchecsConnexion {
   /** Les espaces dont la dernière étape de fenêtre, autre qu'une connexion, a entre `apresMs` (`ouverteMs` si c'est une ouverture) et `perimeeMs`, sans e-mail d'aide. */
   aAider(apresMs: number, ouverteMs: number, perimeeMs: number): Promise<string[]>;
   cause(tenantId: string, depuisMs: number): Promise<CauseEchec | null>;
+  /** La dernière ouverture de la fenêtre : le navigateur (tel quel) et le chemin choisi. Elle choisit le film. */
+  derniereOuverture(tenantId: string, depuisMs: number): Promise<{ agent: string | null; coexistence: boolean } | null>;
   dejaPartie(tenantId: string): Promise<boolean>;
 }
 
 export interface DepsAideParEmail {
-  echecs: Pick<EchecsConnexion, 'cause' | 'dejaPartie'>;
+  echecs: Pick<EchecsConnexion, 'cause' | 'derniereOuverture' | 'dejaPartie'>;
   emettre: EmetteurEmails['emettre'];
   pages: { numero: string; support: string };
 }
@@ -55,9 +58,14 @@ export interface DepsAideParEmail {
 /** L'e-mail d'aide de l'espace, une seule fois, quel que soit le chemin (ce balayage, ou l'aide WhatsApp qui n'a pas pu partir). */
 export async function emettreAideParEmail(d: DepsAideParEmail, tenantId: string): Promise<boolean> {
   if (await d.echecs.dejaPartie(tenantId)) return false;
+  const ouverture = await d.echecs.derniereOuverture(tenantId, AIDE_EMAIL_PERIMEE_MS);
   const { reserves } = await d.emettre({
     cle: cleAideConnexion(await d.echecs.cause(tenantId, AIDE_EMAIL_PERIMEE_MS)), tenantId, occasion: 'aide_connexion', a: 'admins',
-    valeurs: { lien_numero: d.pages.numero, lien_support: d.pages.support },
+    valeurs: {
+      lien_numero: d.pages.numero, lien_support: d.pages.support,
+      ...(estUnTelephone(ouverture?.agent) ? { [CLE_APPAREIL]: TELEPHONE } : {}),
+      ...(ouverture?.coexistence === false ? { [CLE_VOIE]: SANS_APPLICATION } : {}),
+    },
   });
   return reserves > 0;
 }
@@ -111,6 +119,17 @@ export class PgEchecsConnexion implements EchecsConnexion {
         where tenant_id = $1 and action = any($2::text[]) and at > now() - make_interval(secs => $3::double precision / 1000)
         order by at desc limit 1`,
       [tenantId, ETAPES_FENETRE.filter((e) => !ETAPES_MUETTES.includes(e)), depuisMs],
+    );
+    return r.rows[0] ?? null;
+  }
+
+  async derniereOuverture(tenantId: string, depuisMs: number): Promise<{ agent: string | null; coexistence: boolean } | null> {
+    // L'ouverture seule, jamais une autre étape : un ancien onglet resté sur un autre appareil peut se fermer après elle.
+    const r = await this.pool.query<{ agent: string | null; coexistence: boolean }>(
+      `select agent_utilisateur as agent, coalesce(detail->>'coexistence', 'true') = 'true' as coexistence from audit_log
+        where tenant_id = $1 and action = 'numero.fenetre_ouverte' and at > now() - make_interval(secs => $2::double precision / 1000)
+        order by at desc limit 1`,
+      [tenantId, depuisMs],
     );
     return r.rows[0] ?? null;
   }

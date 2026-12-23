@@ -6,6 +6,7 @@ import {
 } from '../src/emails-produit/aide-connexion';
 import { AIDE_APRES_MS } from '../src/application/aide-connexion';
 import { modeleDe } from '../src/emails-produit/catalogue';
+import { CLE_APPAREIL, CLE_VOIE, SANS_APPLICATION, TELEPHONE } from '../src/emails-produit/films';
 import type { Emission } from '../src/emails-produit/emission';
 
 /**
@@ -16,13 +17,14 @@ const T = 'aaaaaaaa-0000-4000-8000-000000000001';
 const T2 = 'aaaaaaaa-0000-4000-8000-000000000002';
 const QR = 'WHATSAPP_BUSINESS_APP_ONBOARDING_QR_CODE';
 
-function monter(o: { espaces?: string[]; cause?: CauseEchec | null; partie?: boolean; relie?: string; whatsapp?: string; panne?: string } = {}) {
+function monter(o: { espaces?: string[]; cause?: CauseEchec | null; partie?: boolean; relie?: string; whatsapp?: string; panne?: string; ouverture?: { agent: string | null; coexistence: boolean } } = {}) {
   const emis: Emission[] = [];
   const bornes: number[][] = [];
   const d: DepsBalayageEmail = {
     echecs: {
       aAider: async (...b) => { bornes.push(b); return o.espaces ?? [T]; },
       cause: async (t) => { if (o.panne === t) throw new Error('base injoignable'); return o.cause ?? null; },
+      derniereOuverture: async (t) => (t === T ? o.ouverture ?? null : null),
       dejaPartie: async () => o.partie === true,
     },
     emettre: async (e) => { emis.push(e); return { destinataires: 1, reserves: 1 }; },
@@ -61,6 +63,20 @@ describe('le balayage', () => {
     // WhatsApp a le temps de prendre l'aide avant l'e-mail.
     expect(AIDE_EMAIL_APRES_MS).toBeGreaterThan(AIDE_APRES_MS);
     expect(AIDE_EMAIL_PERIMEE_MS).toBeGreaterThan(AIDE_EMAIL_APRES_MS);
+  });
+
+  it('🔴 l’appareil et le chemin de la dernière ouverture, de SON espace, partent avec l’e-mail et choisissent le film', async () => {
+    const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0.0.0 Mobile', WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0';
+    const de = async (agent: string | null, coexistence: boolean, espace = T) => {
+      const m = monter({ espaces: [espace], ouverture: { agent, coexistence } });
+      await balayerAideParEmail(m.d);
+      return [m.emis[0]?.valeurs[CLE_APPAREIL], m.emis[0]?.valeurs[CLE_VOIE]];
+    };
+    expect(await de(ANDROID, true)).toEqual([TELEPHONE, undefined]);
+    expect(await de(WINDOWS, true)).toEqual([undefined, undefined]);
+    expect(await de(ANDROID, false)).toEqual([TELEPHONE, SANS_APPLICATION]);
+    expect(await de(null, false)).toEqual([undefined, SANS_APPLICATION]);
+    expect(await de(ANDROID, false, T2)).toEqual([undefined, undefined]);
   });
 
   it('🔴 rien si un numéro est relié, ni si WhatsApp tient l’aide ; l’espace d’à côté est servi', async () => {

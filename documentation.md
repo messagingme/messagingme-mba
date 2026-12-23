@@ -9450,6 +9450,17 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   texte général (`aide_connexion`). La cause est la dernière étape qui dit quelque chose : ni une
   ouverture, ni une page quittée, ni une fenêtre sans issue. 🔴 Un seul des quatre par espace : l'occasion en base ne dédoublonne que dans une clé, c'est
   `dejaPartie` qui relit les quatre. L'API n'émet rien : elle écrit les étapes, le worker lit.
+- **Le film du blocage, dans l'e-mail** (`src/emails-produit/films.ts`) : `film` sur `ModeleEmail`, à côté de `aide`, vient du
+  code et reste sous un texte réécrit dans `/ops`. L'e-mail montre une affiche cliquable, puis le lien en clair (les images
+  sont souvent masquées). 🔴 L'affiche est un JPG : Gmail retire les autres formats que JPG et PNG. Le film suit l'appareil et
+  le chemin de la dernière OUVERTURE de la fenêtre (`derniereOuverture` ; un ancien onglet peut se fermer après elle), figés
+  avec les valeurs sous `_appareil` et `_voie` ; un Android en « version ordinateur » s'annonce Linux et compte comme un
+  téléphone (`estUnTelephone`) ; l'autre film reste proposé dessous. 🔴 Un film marqué `application` montre l'application
+  gardée : il ne part pas à qui prend un numéro fourni ou relie le sien par l'API, et la relance, qui ignore le chemin, dit
+  à qui il s'adresse (`siApplication`). Deux langues : les cinq autres reçoivent l'anglais, et le lien le dit. 🔴 Un film se publie (`site/films/`, au push)
+  AVANT le worker qui le cite ; `tests/emails-produit-films.test.ts` exige chaque fichier et sa durée. Ils se montent par
+  `~/messagingme-videos/videos/aide-emails-connexion/monter.cjs`. Dans ces textes, le dernier bouton de Meta se nomme, jamais
+  par sa couleur : le bouton bleu est parfois celui qui ajoute une carte.
 - **Pendant la fenêtre et à sa fin** : Meta la coupe au bout d'une heure (`COUPURE_META_MS`), et rien n'arrive d'ici là.
   Le hook rend donc `toujoursLa` après `DELAI_TOUJOURS_LA_MS` (dix minutes, jamais pendant la validation par le serveur),
   et `ModeOperatoire` dit en tête quoi faire au code QR et comment nous écrire. La frise ajoute à chaque fin sa durée, la

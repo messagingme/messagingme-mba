@@ -18,10 +18,10 @@ describe.skipIf(!url)('les échecs de connexion à aider par e-mail', () => {
   let t1 = '';
   let t2 = '';
   const crees: string[] = [];
-  const etape = (tenant: string, minutes: number, action: string, detail: object = {}) => pool.query(
-    `insert into audit_log (tenant_id, action, target_kind, target_id, detail, at)
-     values ($1, $2, 'tenant', $3, $4::jsonb, now() - make_interval(mins => $5))`,
-    [tenant, action, tenant, JSON.stringify(detail), minutes],
+  const etape = (tenant: string, minutes: number, action: string, detail: object = {}, agent: string | null = null) => pool.query(
+    `insert into audit_log (tenant_id, action, target_kind, target_id, detail, at, agent_utilisateur)
+     values ($1, $2, 'tenant', $3, $4::jsonb, now() - make_interval(mins => $5), $6)`,
+    [tenant, action, tenant, JSON.stringify(detail), minutes, agent],
   );
   const aAider = async () => (await echecs.aAider(AIDE_EMAIL_APRES_MS, AIDE_EMAIL_FENETRE_OUVERTE_MS, AIDE_EMAIL_PERIMEE_MS)).filter((t) => [t1, t2].includes(t));
 
@@ -72,6 +72,18 @@ describe.skipIf(!url)('les échecs de connexion à aider par e-mail', () => {
     // Une erreur nommée depuis : le texte du matin serait faux.
     await etape(t1, 34, 'numero.fenetre_erreur', { code: '2388386' });
     expect((await echecs.cause(t1, AIDE_EMAIL_PERIMEE_MS))?.action).toBe('numero.fenetre_erreur');
+  });
+
+  it('🔴 la dernière ouverture, de SON espace : un ancien onglet fermé après elle ne parle ni de l’appareil ni du chemin', async () => {
+    await etape(t1, 60, 'numero.fenetre_ouverte', { coexistence: true }, 'Linux; Android 10');
+    await etape(t1, 50, 'numero.fenetre_ouverte', { coexistence: false }, 'Windows NT 10.0');
+    await etape(t1, 40, 'numero.fenetre_quittee', {}, 'Linux; Android 10');
+    await etape(t2, 1, 'numero.fenetre_ouverte', { coexistence: true }, 'iPhone');
+    expect(await echecs.derniereOuverture(t1, AIDE_EMAIL_PERIMEE_MS)).toEqual({ agent: 'Windows NT 10.0', coexistence: false });
+    expect(await echecs.derniereOuverture(t1, 60_000)).toBeNull();
+    // Une ouverture d'avant `coexistence` : le chemin par défaut, sans agent non plus.
+    await etape(t1, 5, 'numero.fenetre_ouverte');
+    expect(await echecs.derniereOuverture(t1, AIDE_EMAIL_PERIMEE_MS)).toEqual({ agent: null, coexistence: true });
   });
 
   it('un espace verrouillé, ou celui d’un marchand, ne revient pas à chaque passe', async () => {

@@ -64,7 +64,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'A janela da Meta foi fechada ou perdeu o vínculo com a nossa página. Isso acontece com frequência, e você não estragou nada.',
-        'Abra de novo “Conectar o WhatsApp”, mesmo pelo celular: a Meta costuma recuperar o que você já preencheu.',
+        'Abra de novo “Conectar o WhatsApp”: a Meta costuma recuperar o que você já preencheu. Não feche nenhuma página antes de clicar no último botão da Meta: “Finish” ou “Continue to feature setup” (o nome pode variar). Seu número só fica conectado depois desse clique; o cartão bancário pode esperar.',
       ].join('\n\n'),
       bouton: 'Retomar a conexão',
     },
@@ -73,7 +73,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'Você estava quase no fim. No celular, abra no WhatsApp Business a mensagem do “Facebook Business”, toque em “Connect” e depois escaneie ou cole o código.',
-        'Em seguida, volte à Meta e vá até o botão azul. Aberta no celular, a página mostra as etapas em vídeo.',
+        'Em seguida, volte à Meta e vá até o último botão: “Finish” ou “Continue to feature setup” (o nome pode variar). Seu número só fica conectado depois desse clique; o cartão bancário pode esperar.',
       ].join('\n\n'),
       bouton: 'Retomar a conexão',
     },

@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : un film par blocage dans les e-mails d'aide à la connexion
+
+Plan `docs/superpowers/plans/2026-12-23-films-des-emails-d-aide.md`, demande de Julien. Trois films montés avec les rushes déjà
+tournés (le parcours, le code, le compte Meta), et le film vertical de la console pour qui essaie depuis un téléphone. Aucun
+tournage, aucune migration.
+
+Ce que le montage a appris : l'e-mail du code disait « allez jusqu'au bouton bleu ». Au téléphone, c'est juste ; sur
+l'ordinateur filmé, le bouton bleu est « Ajouter un moyen de paiement », et le bon, « Ignorer et terminer la configuration », est
+gris. Une couleur d'écran de Meta ne tient pas d'un appareil à l'autre, un libellé si : les sept langues nomment le bouton. Et
+l'affiche d'un film ne montre pas de code QR entier, quelqu'un le scannerait depuis son e-mail.
+
+La relecture n'a rien trouvé qui casse la production, mais deux cas où le film était faux : montré à qui prend un numéro fourni
+(les films gardent l'application), et choisi d'après un ancien onglet refermé sur un autre appareil. L'appareil et le chemin
+viennent donc tous deux de la dernière ouverture de la fenêtre.
+
 ## 2026-12-23 : le CSM de la console s'occupe de l'argent et de l'abonnement (parité des deux CSM, lot 12, `7efe4dfe7`)
 
 Plan `docs/superpowers/plans/2026-12-23-parite-argent-abonnement.md`. Les neuf dernières écritures du catalogue ont leur écran :

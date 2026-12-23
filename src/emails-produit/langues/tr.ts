@@ -64,7 +64,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         'Meta’nın penceresi kapandı ya da sayfamızla bağlantısını kaybetti. Bu sık görülür ve siz hiçbir şeyi bozmadınız.',
-        '“WhatsApp’ı bağla” sayfasını telefonunuzdan bile olsa yeniden açın: Meta genellikle daha önce doldurduklarınızı hatırlar.',
+        '“WhatsApp’ı bağla” sayfasını yeniden açın: Meta genellikle daha önce doldurduklarınızı hatırlar. Meta’nın son düğmesine basmadan hiçbir sayfayı kapatmayın: “Finish” ya da “Continue to feature setup” (adı değişebilir). Numaranız ancak bu tıklamadan sonra bağlanır; banka kartı bekleyebilir.',
       ].join('\n\n'),
       bouton: 'Bağlantıya devam et',
     },
@@ -73,7 +73,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         'Neredeyse bitirmiştiniz. Telefonunuzda WhatsApp Business uygulamasındaki “Facebook Business” mesajını açın, “Connect” düğmesine dokunun, ardından kodu tarayın ya da yapıştırın.',
-        'Sonra Meta’ya dönün ve mavi düğmeye kadar ilerleyin. Telefonunuzda açtığınızda sayfa size adımları videoyla gösterir.',
+        'Sonra Meta’ya dönün ve son düğmeye kadar ilerleyin: “Finish” ya da “Continue to feature setup” (adı değişebilir). Numaranız ancak bu tıklamadan sonra bağlanır; banka kartı bekleyebilir.',
       ].join('\n\n'),
       bouton: 'Bağlantıya devam et',
     },

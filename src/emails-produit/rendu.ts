@@ -1,9 +1,10 @@
 import { causeDeCoupure } from '../meta/raison-coupure';
 import { escapeHtml } from '../crm/render';
 import { DEFAULT_TIMEZONE } from '../settings/store.pg';
-import { renderBrandedEmail } from '../support/email-templates';
+import { renderBrandedEmail, type FilmDansEmail } from '../support/email-templates';
 import { BALISES, type Langue } from '../../web/lib/partage/langues';
 import { variablesDe, type ModeleEmail, type TexteEmail } from './catalogue';
+import { CLE_APPAREIL, CLE_VOIE, dureeLisible, SANS_APPLICATION, TELEPHONE, type FilmEmail, type FilmsDuModele } from './films';
 import { ligneAide } from './traductions';
 
 /**
@@ -69,6 +70,41 @@ const PHRASES: Record<Langue, { pied: string; desinscription: string; desinscrip
     desinscriptionTexte: 'Bu e-postaları artık almamak için:',
   },
 };
+
+/**
+ * Les mots du film. Il n'existe qu'en français et en anglais : les cinq autres langues reçoivent l'anglais, et le lien le dit.
+ * `autre` mène au même geste, fait depuis l'autre appareil ; `siApplication` s'écrit quand le chemin de la personne n'est pas connu.
+ */
+const MOTS_FILM: Record<Langue, { voir: string; siApplication: string; autre: { telephone: string; ordinateur: string } }> = {
+  fr: { voir: 'Voir la vidéo ({duree})', siApplication: 'Vous gardez votre application WhatsApp Business ? Voir la vidéo ({duree})', autre: { telephone: 'Vous êtes sur un téléphone ? La vidéo pour téléphone', ordinateur: 'Vous êtes sur un ordinateur ? La vidéo pour ordinateur' } },
+  en: { voir: 'Watch the video ({duree})', siApplication: 'Keeping your WhatsApp Business app? Watch the video ({duree})', autre: { telephone: 'On a phone? The video for phones', ordinateur: 'On a computer? The video for computers' } },
+  es: { voir: 'Ver el vídeo (en inglés, {duree})', siApplication: '¿Mantiene su aplicación WhatsApp Business? Ver el vídeo (en inglés, {duree})', autre: { telephone: '¿Está en un teléfono? El vídeo para teléfono', ordinateur: '¿Está en un ordenador? El vídeo para ordenador' } },
+  pt: { voir: 'Ver o vídeo (em inglês, {duree})', siApplication: 'Vai manter o aplicativo WhatsApp Business? Ver o vídeo (em inglês, {duree})', autre: { telephone: 'Está no celular? O vídeo para celular', ordinateur: 'Está no computador? O vídeo para computador' } },
+  de: { voir: 'Video ansehen (auf Englisch, {duree})', siApplication: 'Sie behalten Ihre WhatsApp Business App? Video ansehen (auf Englisch, {duree})', autre: { telephone: 'Sie nutzen ein Telefon? Das Video für Telefone', ordinateur: 'Sie nutzen einen Computer? Das Video für Computer' } },
+  it: { voir: 'Guarda il video (in inglese, {duree})', siApplication: 'Mantiene la sua app WhatsApp Business? Guarda il video (in inglese, {duree})', autre: { telephone: 'È su un telefono? Il video per telefono', ordinateur: 'È su un computer? Il video per computer' } },
+  tr: { voir: 'Videoyu izleyin (İngilizce, {duree})', siApplication: 'WhatsApp Business uygulamanızı kullanmaya devam mı ediyorsunuz? Videoyu izleyin (İngilizce, {duree})', autre: { telephone: 'Telefonda mısınız? Telefon için video', ordinateur: 'Bilgisayarda mısınız? Bilgisayar için video' } },
+};
+
+/**
+ * Le film de l'appareil de la personne d'abord, l'autre en dessous : elle peut avoir changé d'appareil depuis. Celui qui
+ * montre l'application gardée ne va pas à qui a pris un autre chemin ; s'il n'en reste aucun, `null`, et l'e-mail part sans.
+ */
+function filmEcrit(films: FilmsDuModele, langue: Langue, valeurs: Valeurs): FilmDansEmail | null {
+  const l = langue === 'fr' ? 'fr' : 'en';
+  const mots = MOTS_FILM[langue];
+  const juste = (f: FilmEmail | undefined) => (f && !(f.application && valeurs[CLE_VOIE] === SANS_APPLICATION) ? f : undefined);
+  const ordinateur = juste(films.ordinateur), telephone = juste(films.telephone);
+  const surTelephone = telephone !== undefined && (valeurs[CLE_APPAREIL] === TELEPHONE || ordinateur === undefined);
+  const montre = surTelephone ? telephone : ordinateur;
+  if (montre === undefined) return null;
+  const autre = surTelephone ? ordinateur : telephone;
+  return {
+    affiche: montre.affiche[l],
+    libelle: mots[films.siApplication ? 'siApplication' : 'voir'].replace('{duree}', dureeLisible(montre.secondes)),
+    url: montre.video[l],
+    ...(autre ? { autre: { libelle: mots.autre[surTelephone ? 'ordinateur' : 'telephone'], url: autre.video[l] } } : {}),
+  };
+}
 
 /** Une date ISO écrite dans la langue et le fuseau ; une valeur illisible reste telle quelle. */
 export function dateLisible(iso: string, langue: Langue, fuseau: string): string {
@@ -146,9 +182,11 @@ export function rendre(m: ModeleEmail, texte: TexteEmail, valeurs: Valeurs, lang
   const boutonUtile = bouton && bouton.libelle !== '' && /^https?:\/\//i.test(bouton.lien) ? bouton : null;
   // La ligne sous le bouton (lot 5 de l'aide à la connexion) : du modèle, jamais du texte de `/ops`.
   const aide = m.aide ? ligneAide(m.aide, langue) : null;
+  const film = m.film ? filmEcrit(m.film, langue, valeurs) : null;
 
   const text = [
     ...paras,
+    ...(film ? [`${film.libelle} : ${film.url}`, ...(film.autre ? [`${film.autre.libelle} : ${film.autre.url}`] : [])] : []),
     ...(boutonUtile ? [`${boutonUtile.libelle} : ${boutonUtile.lien}`] : []),
     ...(aide ? [`${aide.libelle} : ${aide.url}`] : []),
     ...(options.desinscription ? [`${phrases.desinscriptionTexte} ${options.desinscription}`] : []),
@@ -163,6 +201,7 @@ export function rendre(m: ModeleEmail, texte: TexteEmail, valeurs: Valeurs, lang
     bodyHtml,
     ...(boutonUtile ? { ctaLabel: boutonUtile.libelle, ctaUrl: boutonUtile.lien } : {}),
     ...(aide ? { lienAide: aide } : {}),
+    ...(film ? { film } : {}),
     preheader: paras[1] ?? paras[0] ?? sujet,
     pied: phrases.pied,
     ...(options.desinscription ? { desinscription: { texte: phrases.desinscription, url: options.desinscription } } : {}),

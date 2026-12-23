@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { CATALOGUE, type ModeleEmail } from '../src/emails-produit/catalogue';
 import { PAGES } from '../src/http/contact-vitrine';
 import { JUMELLES as PAIRES } from '../scripts/vitrine/anglais';
 import { ORIGINE_VITRINE, SITE, adresseDe, lire, pagesHtml } from './vitrine-lecture';
@@ -121,8 +122,10 @@ describe('les liens et les fichiers', () => {
     }
   });
 
-  it('chaque image ou film anglais qui a son jumeau français sert sur une page anglaise', () => {
-    const cites = anglaises().map(lire).join('\n');
+  it('chaque image ou film anglais qui a son jumeau français sert sur une page anglaise, ou dans un e-mail', () => {
+    const desEmails = CATALOGUE.flatMap(({ film }: ModeleEmail) => (film ? [film.ordinateur, film.telephone] : []))
+      .flatMap((f) => (f ? [f.video.en, f.affiche.en] : []));
+    const cites = [...anglaises().map(lire), ...desEmails].join('\n');
     const versions = ['films', 'img'].flatMap((d) => readdirSync(join(SITE, d)).map((f) => `${d}/${f}`))
       .filter((f) => /-en(-9x16)?\.\w+$/.test(f) && existsSync(join(SITE, f.replace(/-en(-9x16)?(\.\w+)$/, '$1$2'))));
     expect(versions.length).toBeGreaterThanOrEqual(40);

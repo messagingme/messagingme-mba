@@ -6,6 +6,7 @@ import { ADRESSES_AIDE_CONNEXION, AIDE_DEPANNAGE, AIDE_GUIDE } from '../web/lib/
 import { dateLisible, rendre, valeursExemple } from '../src/emails-produit/rendu';
 import { jetonDesinscription, lienDesinscription, lireJetonDesinscription } from '../src/emails-produit/desinscription';
 import { creerEmetteurEmails, type JobEmail } from '../src/emails-produit/emission';
+import { CLE_APPAREIL, FILMS, TELEPHONE } from '../src/emails-produit/films';
 import { creerTravailEmail, DELAIS_REESSAI_MS, reprendreLesEnvois, type DepsTravailEmail } from '../src/emails-produit/envoi';
 import type { EnvoiAFaire } from '../src/emails-produit/store.pg';
 import { ResendError } from '../src/support/resend';
@@ -129,9 +130,12 @@ describe('le rendu', () => {
       expect(r.text, l).toContain(`${libelle} : ${page}`);
       expect(r.text.indexOf(page), l).toBeGreaterThan(r.text.indexOf(AIDE_GUIDE[l]));
     }
-    // Un texte réécrit dans /ops ne porte que sujet, corps et bouton : la ligne vient du modèle et reste.
+    // Un texte réécrit dans /ops ne porte que sujet, corps et bouton : le film et la ligne viennent du modèle et restent.
     const reecrit = rendre(relance, { sujet: 'Modifié', corps: 'Corps', bouton: null }, v, 'fr');
-    expect(reecrit.text).toBe(`Corps\n\n${relance.aide!.libelle.fr} : ${relance.aide!.page.fr}`);
+    const { ordinateur, telephone } = relance.film!;
+    expect(reecrit.text.split('\n\n').map((p) => p.replace(/^.* : (?=https)/, ''))).toEqual(
+      ['Corps', ordinateur.video.fr, telephone!.video.fr, relance.aide!.page.fr]);
+    expect(reecrit.text.endsWith(`${relance.aide!.libelle.fr} : ${relance.aide!.page.fr}`)).toBe(true);
     expect(reecrit.html).toContain(`href="${relance.aide!.page.fr}"`);
   });
 
@@ -239,6 +243,17 @@ describe('le travail de la file', () => {
     };
     return { travail: creerTravailEmail(d), notes, envois };
   }
+
+  it('🔴 l’appareil figé à l’émission choisit le film de l’e-mail envoyé', async () => {
+    const reservees: Array<Record<string, string>> = [];
+    await creerEmetteurEmails({
+      adminsConnectes: async () => [ID], fuseau: async () => 'Europe/Paris', enfiler: async () => {},
+      reserver: async (r) => { reservees.push(r.valeurs); return ['11111111-1111-4111-8111-111111111111']; },
+    }).emettre({ cle: 'aide_connexion_perdue', tenantId: ID, occasion: 'aide_connexion', a: 'admins', valeurs: { lien_numero: 'https://c/n', [CLE_APPAREIL]: TELEPHONE } });
+    const m = monter({ e: envoi({ cle: 'aide_connexion_perdue', valeurs: reservees[0]! }) });
+    await m.travail(job());
+    expect(m.envois[0]!.html).toContain(`src="${FILMS.telephone.affiche.fr}"`);
+  });
 
   it('🔴 un envoi de service part à son adresse, dans sa langue, sans lien de désinscription, et se note avec l’identifiant Resend', async () => {
     const m = monter();

@@ -64,7 +64,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Das Fenster von Meta wurde geschlossen oder hat die Verbindung zu unserer Seite verloren. Das kommt häufig vor, und Sie haben nichts kaputt gemacht.',
-        'Öffnen Sie „WhatsApp verbinden“ erneut, auch auf Ihrem Telefon: Meta übernimmt in der Regel, was Sie bereits ausgefüllt haben.',
+        'Öffnen Sie „WhatsApp verbinden“ erneut: Meta übernimmt in der Regel, was Sie bereits ausgefüllt haben. Schließen Sie keine Seite, bevor Sie auf den letzten Button von Meta geklickt haben: „Finish“ oder „Continue to feature setup“ (der Name kann abweichen). Ihre Nummer ist erst nach diesem Klick verbunden; die Bankkarte kann warten.',
       ].join('\n\n'),
       bouton: 'Verbindung fortsetzen',
     },
@@ -73,7 +73,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Sie waren fast am Ziel. Öffnen Sie auf Ihrem Telefon in WhatsApp Business die Nachricht von „Facebook Business“, tippen Sie auf „Connect“ und scannen Sie den Code oder fügen Sie ihn ein.',
-        'Kehren Sie dann zu Meta zurück und gehen Sie bis zum blauen Button. Auf Ihrem Telefon geöffnet, zeigt Ihnen die Seite die Schritte im Video.',
+        'Kehren Sie dann zu Meta zurück und gehen Sie bis zum letzten Button: „Finish“ oder „Continue to feature setup“ (der Name kann abweichen). Ihre Nummer ist erst nach diesem Klick verbunden; die Bankkarte kann warten.',
       ].join('\n\n'),
       bouton: 'Verbindung fortsetzen',
     },

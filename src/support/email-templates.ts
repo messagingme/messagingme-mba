@@ -26,6 +26,14 @@ const FONT = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
  */
 const LOGO_URL = 'https://console.messagingme.app/logo.png';
 
+/** Un film dans un e-mail : une affiche JPG ou PNG qui ouvre la vidéo, et le même lien en clair dessous. */
+export interface FilmDansEmail {
+  affiche: string;
+  libelle: string;
+  url: string;
+  autre?: { libelle: string; url: string };
+}
+
 export interface BrandedEmailInput {
   /** Titre affiché en gros dans le corps (déjà lisible en clair, sera échappé). */
   title: string;
@@ -50,6 +58,8 @@ export interface BrandedEmailInput {
    * la connexion). Libellé et adresse échappés. Absente : rien ne change.
    */
   lienAide?: { libelle: string; url: string };
+  /** Le film qui montre le geste, entre le corps et le bouton. Tout est échappé. Absent : rien ne change. */
+  film?: FilmDansEmail;
 }
 
 /** La phrase au-dessus du lien écrit en clair, sous chaque bouton. */
@@ -74,6 +84,7 @@ export function renderBrandedEmail(input: BrandedEmailInput): string {
   const pre = preheader ? escapeHtml(preheader) : '';
   const foot = footnoteBlock(footnote);
   const bouton = ctaLabel && ctaUrl ? blocBouton(escapeHtml(ctaLabel), escapeHtml(ctaUrl), SECOURS[input.langue]) : '';
+  const film = input.film ? blocFilm(input.film) : '';
   const aide = input.lienAide ? blocAide(escapeHtml(input.lienAide.libelle), escapeHtml(input.lienAide.url)) : '';
   const desinscription = input.desinscription
     ? `<p style="margin:8px 0 0 0;font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};"><a href="${escapeHtml(input.desinscription.url)}" target="_blank" style="color:${MUTED};text-decoration:underline;">${escapeHtml(input.desinscription.texte)}</a></p>`
@@ -127,7 +138,7 @@ ${pre ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hid
             <div style="font-family:${FONT};font-size:15px;line-height:23px;color:${INK};">${bodyHtml}</div>
           </td>
         </tr>
-${bouton}${aide}
+${film}${bouton}${aide}
         <!-- Pied -->
         <tr>
           <td style="padding:20px 32px 28px 32px;border-top:1px solid ${BORDER};background-color:${CARD_BG};">
@@ -164,6 +175,24 @@ function blocBouton(safeCtaLabel: string, safeCtaUrl: string, secours: string): 
             <p style="margin:0;font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};">${secours}<br /><a href="${safeCtaUrl}" target="_blank" style="color:${BLUE};text-decoration:underline;word-break:break-all;">${safeCtaUrl}</a></p>
           </td>
         </tr>`;
+}
+
+/**
+ * L'affiche cliquable (le rond de lecture est dans l'image) et ses liens en clair : Gmail et Outlook masquent souvent les
+ * images, et l'e-mail doit alors mener à la vidéo quand même. Finit par un saut de ligne, pour qu'un e-mail sans film reste
+ * identique.
+ */
+function blocFilm(f: FilmDansEmail): string {
+  const lien = (l: { libelle: string; url: string }, style: string) =>
+    `<a href="${escapeHtml(l.url)}" target="_blank" style="color:${BLUE};${style}">${escapeHtml(l.libelle)}</a>`;
+  return `        <!-- Film du geste -->
+        <tr>
+          <td style="padding:4px 32px 8px 32px;">
+            <a href="${escapeHtml(f.url)}" target="_blank" style="text-decoration:none;"><img src="${escapeHtml(f.affiche)}" width="536" alt="${escapeHtml(f.libelle)}" style="display:block;border:0;outline:none;width:100%;max-width:536px;height:auto;border-radius:10px;" /></a>
+            <p style="margin:10px 0 0 0;font-family:${FONT};font-size:15px;line-height:22px;color:${INK};">${lien(f, 'font-weight:700;text-decoration:underline;')}${f.autre ? `<br />${lien(f.autre, 'font-size:13px;text-decoration:underline;')}` : ''}</p>
+          </td>
+        </tr>
+`;
 }
 
 /**

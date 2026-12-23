@@ -15,6 +15,7 @@ import {
   AIDE_AGENT_IA, AIDE_BLOC_TEMPLATE, AIDE_BULLE, AIDE_COMPTE_META_BUSINESS, AIDE_DEPANNAGE, AIDE_GARDER_APPLICATION,
   AIDE_GUIDE, AIDE_INBOX, AIDE_OFFRE, AIDE_PAYER_META, AIDE_SHOPIFY, type AdresseAide,
 } from '../../web/lib/partage/aide-connexion';
+import { FILMS, type FilmsDuModele } from './films';
 
 /**
  * Les deux langues ÉCRITES AU CATALOGUE, que `/ops` réécrit. Une personne en lit sept (`web/lib/partage/langues.ts`) : les
@@ -68,6 +69,8 @@ export interface ModeleEmail {
   readonly textes: Readonly<Record<Langue, TexteEmail>>;
   /** La ligne sous le bouton, vers la page publique qui montre le geste (`LIGNES_AIDE`) ; absente : aucune page ne l'aide. */
   readonly aide?: LigneAide;
+  /** Le film qui montre le geste, entre le corps et le bouton (`films.ts`) ; absent : aucun film ne le montre. */
+  readonly film?: FilmsDuModele;
 }
 
 /**
@@ -96,6 +99,9 @@ export const LIGNES_AIDE = {
   shopify: ligne(AIDE_SHOPIFY, 'Brancher ma boutique Shopify, pas à pas', 'Connect my Shopify store, step by step'),
   blocTemplate: ligne(AIDE_BLOC_TEMPLATE, 'Le bloc « Envoyer un template », pas à pas', 'The “Send a template” block, step by step'),
 } as const satisfies Record<string, LigneAide>;
+
+/** Tout le chemin, jusqu'au dernier bouton de Meta : le lien se perd à n'importe quel écran. */
+const PARCOURS: FilmsDuModele = { ordinateur: FILMS.parcours, telephone: FILMS.telephone };
 
 /** Les variables que tout texte peut citer. */
 export const VARIABLES_COMMUNES: Readonly<Record<string, Variable>> = {
@@ -267,6 +273,7 @@ export const CATALOGUE = [
     cle: 'aide_connexion',
     categorie: 'service',
     aide: LIGNES_AIDE.depannage,
+    film: PARCOURS,
     nom: 'Connexion du numéro : pas encore relié',
     quand: 'La fenêtre de Meta a été quittée, laissée sans réponse, ou fermée sur un autre écran que le code ou le choix du compte ; ou elle ne s’est pas ouverte, a fini sur une erreur, ou a relié le compte sans numéro. Une demi-heure après (un peu plus d’une heure si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié et si l’aide par WhatsApp n’est pas partie. Un seul des quatre e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO, lien_support: LIEN_SUPPORT },
@@ -291,6 +298,7 @@ export const CATALOGUE = [
     cle: 'aide_connexion_perdue',
     categorie: 'service',
     aide: LIGNES_AIDE.depannage,
+    film: PARCOURS,
     nom: 'Connexion du numéro : le lien avec Meta s’est perdu',
     quand: 'La fenêtre de Meta s’est fermée sans rien rendre à la console. Une demi-heure après (un peu plus d’une heure si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié et si l’aide par WhatsApp n’est pas partie. Un seul des quatre e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO },
@@ -298,15 +306,18 @@ export const CATALOGUE = [
       fr: {
         sujet: 'Votre numéro WhatsApp : il reste à finir la connexion',
         corps: 'Bonjour,\n\nLa fenêtre de Meta s’est fermée ou a perdu le lien avec notre page. Ça arrive souvent, et vous '
-          + 'n’avez rien cassé.\n\nRouvrez « Connecter WhatsApp », même depuis votre téléphone : Meta reprend en général '
-          + 'ce que vous avez déjà rempli.',
+          + 'n’avez rien cassé.\n\nRouvrez « Connecter WhatsApp » : Meta reprend en général ce que vous avez déjà rempli. Ne '
+          + 'fermez aucune page avant d’avoir cliqué sur le dernier bouton de Meta : « Terminer », « Ignorer et terminer la '
+          + 'configuration » ou « Continue to feature setup ». Le numéro n’est relié qu’après ce clic ; la carte bancaire '
+          + 'peut attendre.',
         bouton: { libelle: 'Reprendre la connexion', lien: '{{lien_numero}}' },
       },
       en: {
         sujet: 'Your WhatsApp number: the connection still needs finishing',
         corps: 'Hello,\n\nMeta’s window closed or lost its link with our page. It happens often, and you have not broken '
-          + 'anything.\n\nOpen “Connect WhatsApp” again, even from your phone: Meta usually picks up what you have '
-          + 'already filled in.',
+          + 'anything.\n\nOpen “Connect WhatsApp” again: Meta usually picks up what you have already filled in. Do not '
+          + 'close any page before you have clicked Meta’s last button: “Finish” or “Continue to feature setup” (its name can '
+          + 'vary). Your number is connected only after that click; the payment card can wait.',
         bouton: { libelle: 'Resume the connection', lien: '{{lien_numero}}' },
       },
     },
@@ -315,6 +326,7 @@ export const CATALOGUE = [
     cle: 'aide_connexion_code',
     categorie: 'service',
     aide: LIGNES_AIDE.application,
+    film: { ordinateur: FILMS.code, telephone: FILMS.telephone },
     nom: 'Connexion du numéro : arrêt au code de Meta',
     quand: 'La fenêtre de Meta a été fermée sur l’écran du code QR, application WhatsApp Business gardée. Une demi-heure après (un peu plus d’une heure si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié et si l’aide par WhatsApp n’est pas partie. Un seul des quatre e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO },
@@ -322,15 +334,17 @@ export const CATALOGUE = [
       fr: {
         sujet: 'Le code de Meta : comment le valider',
         corps: 'Bonjour,\n\nVous étiez presque au bout. Sur votre téléphone, ouvrez dans WhatsApp Business le message de « '
-          + 'Facebook Business », touchez « Connect », puis scannez ou collez le code.\n\nRevenez ensuite chez Meta et '
-          + 'allez jusqu’au bouton bleu. Ouverte sur votre téléphone, la page vous montre les étapes en vidéo.',
+          + 'Facebook Business », touchez « Connect », puis scannez ou collez le code.\n\nRevenez ensuite chez Meta '
+          + 'et allez jusqu’au dernier bouton : « Terminer », « Ignorer et terminer la configuration » ou « Continue to feature '
+          + 'setup ». Le numéro n’est relié qu’après ce clic ; la carte bancaire peut attendre.',
         bouton: { libelle: 'Reprendre la connexion', lien: '{{lien_numero}}' },
       },
       en: {
         sujet: 'Meta’s code: how to confirm it',
         corps: 'Hello,\n\nYou were almost there. On your phone, open the message from “Facebook Business” in WhatsApp '
-          + 'Business, tap “Connect”, then scan or paste the code.\n\nThen go back to Meta and continue to the blue '
-          + 'button. Opened on your phone, the page shows you the steps on video.',
+          + 'Business, tap “Connect”, then scan or paste the code.\n\nThen go back to Meta and go on to the last '
+          + 'button: “Finish” or “Continue to feature setup” (its name can vary). Your number is connected only after that '
+          + 'click; the payment card can wait.',
         bouton: { libelle: 'Resume the connection', lien: '{{lien_numero}}' },
       },
     },
@@ -339,6 +353,7 @@ export const CATALOGUE = [
     cle: 'aide_connexion_compte',
     categorie: 'service',
     aide: LIGNES_AIDE.chezMeta,
+    film: { ordinateur: FILMS.compte, telephone: FILMS.telephone },
     nom: 'Connexion du numéro : arrêt au choix du compte Meta',
     quand: 'La fenêtre de Meta a été fermée sur le choix ou la création du portefeuille business. Une demi-heure après (un peu plus d’une heure si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié et si l’aide par WhatsApp n’est pas partie. Un seul des quatre e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO },
@@ -364,6 +379,7 @@ export const CATALOGUE = [
     cle: 'coexistence_coupee',
     categorie: 'service',
     aide: LIGNES_AIDE.application,
+    film: PARCOURS,
     nom: 'Application WhatsApp Business : Meta a coupé la liaison',
     quand: 'Meta coupe la liaison d’un numéro gardé dans l’application WhatsApp Business (webhook account_update) : le numéro est délié et ses campagnes WhatsApp mises en pause.',
     variables: {
@@ -1609,6 +1625,7 @@ export const CATALOGUE = [
     cle: 'bienvenue',
     categorie: 'commercial',
     aide: LIGNES_AIDE.guide,
+    film: { ordinateur: FILMS.demarrer },
     nom: 'Bienvenue',
     quand: 'Un espace vient d’être créé : à ses administrateurs connectés, dans les deux jours.',
     variables: { lien_console: LIEN_CONSOLE },
@@ -1635,6 +1652,7 @@ export const CATALOGUE = [
     cle: 'relance_numero',
     categorie: 'commercial',
     aide: LIGNES_AIDE.depannage,
+    film: { ...PARCOURS, siApplication: true },
     nom: 'Relance : numéro pas connecté',
     quand: 'L’espace existe depuis 24 heures sans numéro WhatsApp. Une fois, dans la semaine qui suit.',
     variables: { lien_numero: LIEN_NUMERO },

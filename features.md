@@ -5353,6 +5353,11 @@ boîte par sous-menu.
   va pas au bout, une demi-heure après la dernière étape (un peu plus d'une heure si la fenêtre est restée muette), un
   e-mail aide à reprendre, au texte de ce qui a bloqué : la fenêtre a perdu le lien avec la page, le code à valider, le
   compte Meta à choisir, ou un texte général. Un seul par espace, jamais à qui s'est relié entre-temps.
+- ✅ **La vidéo du geste, dans l'e-mail** (2026-12-23) : ces e-mails d'aide montrent le film de ce qui a bloqué (valider le code,
+  choisir son compte Meta, ou tout le parcours jusqu'au dernier bouton), en version téléphone quand l'essai s'est fait sur un
+  téléphone. Ces films montrent l'application WhatsApp Business gardée : qui prend un numéro fourni ou relie le sien par l'API
+  ne les reçoit pas, sauf celui du compte Meta. La relance du numéro, l'e-mail d'une liaison coupée par Meta et la bienvenue
+  ont aussi le leur. En français et en anglais ; les autres langues reçoivent le film anglais, et l'e-mail le dit.
 - ✅ **L'aide pas à pas sous le bouton** (2026-11-11) : un e-mail qui demande un geste mène aussi, sous son bouton, à la
   page du centre d'aide qui le montre (construire un agent IA, poser une bulle, payer Meta, choisir son offre, garder
   son application...), dans la langue de la personne, même quand son texte a été réécrit dans `/ops`.

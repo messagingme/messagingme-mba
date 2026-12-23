@@ -64,7 +64,7 @@ export const IT: TraductionsEmails = {
       corps: [
         'Buongiorno,',
         'La finestra di Meta si è chiusa o ha perso il collegamento con la nostra pagina. Succede spesso, e lei non ha rotto nulla.',
-        'Riapra «Collega WhatsApp», anche dal telefono: Meta di solito riprende ciò che ha già compilato.',
+        'Riapra «Collega WhatsApp»: Meta di solito riprende ciò che ha già compilato. Non chiuda nessuna pagina prima di aver premuto l’ultimo pulsante di Meta: «Finish» o «Continue to feature setup» (il nome può variare). Il numero è collegato solo dopo questo clic; la carta di credito può aspettare.',
       ].join('\n\n'),
       bouton: 'Riprendere il collegamento',
     },
@@ -73,7 +73,7 @@ export const IT: TraductionsEmails = {
       corps: [
         'Buongiorno,',
         'Era quasi alla fine. Sul telefono, apra in WhatsApp Business il messaggio di «Facebook Business», tocchi «Connect», poi scansioni o incolli il codice.',
-        'Torni quindi su Meta e prosegua fino al pulsante blu. Aperta sul telefono, la pagina le mostra i passaggi in video.',
+        'Torni quindi su Meta e arrivi fino all’ultimo pulsante: «Finish» o «Continue to feature setup» (il nome può variare). Il numero è collegato solo dopo questo clic; la carta di credito può aspettare.',
       ].join('\n\n'),
       bouton: 'Riprendere il collegamento',
     },
