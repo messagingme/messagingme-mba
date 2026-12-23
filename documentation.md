@@ -8900,6 +8900,9 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   l'écran, et le refus dit où lire son identifiant. Sans bouton cartographié, le refus garde la consigne de la faire
   faire (`emmener`, le geste dit) ; dans un suivi, où personne ne regarde, il reste nu. `chercher_outils` rend aussi
   l'écran et le bouton d'une exclusion cartographiée (`geste`, avec `si` pour le seul appel exclu d'un outil permis).
+  🔴 Le CSM l'appelle quand même : c'est l'appel, refusé avant de partir, qui entoure le bon endroit, là où `emmener` n'entoure
+  que l'entrée du menu. La consigne, la description d'`appeler_outil` et la lecture de l'outil le disent
+  (`APPELER_POUR_MONTRER`, `src/csm/console/pas.ts`, tenu par `tests/csm-chercher-outils.test.ts`).
   🔴 **L'univers des écritures est le catalogue entier qu'`appeler_outil`
   permet**, moins les exclusions (une écriture au sens de la politique : `ECRITURES_MCP`, `src/csm/console/pas.ts`).
   Chacune est dans UNE des trois tables de `src/csm/console/cibles.ts` : sa cible (`CIBLES_DES_ECRITURES`), une exclusion

@@ -259,9 +259,10 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
     ...(cc ? [] : [
       '- Un outil absent de votre liste, qu’une recette ou ce texte nomme : cherchez-le (`chercher_outils`, des mots-clés en',
       '  anglais, comme les descriptions des outils), lisez-le (`lire_outil`), puis appelez-le (`appeler_outil`). Un outil',
-      '  « à faire faire », ou une écriture sans écran dans la console, ne se fait pas par vous : ouvrez l’écran où la',
-      '  personne le fait (`emmener`) et dites-lui le geste exact, lu dans sa fiche d’aide quand il y en a une (`lire_fiche`,',
-      '  sans clé pour l’index).',
+      '  « à faire faire », ou une écriture sans écran dans la console, ne se fait pas par vous. S’il porte un `geste`,',
+      '  appelez-le quand même : rien ne part, la console ouvre l’écran et y entoure ce que la personne remplit ou clique.',
+      '  Sans `geste`, ouvrez l’écran où elle le fait (`emmener`) et dites-lui le geste exact, lu dans sa fiche d’aide quand',
+      '  il y en a une (`lire_fiche`, sans clé pour l’index).',
       // Lot 6 (Julien à l'essai 401) : un fichier du poste entre par le panneau, jamais par une adresse à inventer.
       `- Un fichier de son poste (un PDF, une image, une vidéo) entre dans la médiathèque par le bouton « ${LIBELLE_AJOUT_MEDIATHEQUE.fr} »,`,
       '  sous la conversation du panneau : dites-le-lui. Son adresse vous arrive dans son message, à reprendre telle quelle ;',

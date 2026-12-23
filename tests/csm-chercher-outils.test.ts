@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config } from '../src/config';
 import type { OutilExpose } from '../src/agent/llm/chat-client';
-import { aSonEcran, CIBLES_DES_ECRITURES } from '../src/csm/console/cibles';
+import { aSonEcran, BOUTONS_DES_EXCLUSIONS, CIBLES_DES_ECRITURES } from '../src/csm/console/cibles';
 import { creerExecuteurCsm, executeurSansOutils } from '../src/csm/console/executeur';
-import { ARGS_DE_SEANCE, chercherOutils, outilsDeSeanceExposes, outilsDuCsmConsole } from '../src/csm/console/outils';
-import { ecrireMessage, lectureDeLOutil } from '../src/csm/console/pas';
+import { ARGS_DE_SEANCE, chercherOutils, jamaisDansLaConsole, outilsDeSeanceExposes, outilsDuCsmConsole } from '../src/csm/console/outils';
+import { APPELER_POUR_MONTRER, ecrireMessage, lectureDeLOutil } from '../src/csm/console/pas';
+import { methode } from '../src/csm/methode';
 import { borneDuResultat, RESULTAT_LIRE_OUTIL_MAX, RESULTAT_MAX } from '../src/csm/console/fil';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { filDe, monter, ouvrir, reponse, tour } from './csm-fixtures';
@@ -148,6 +149,42 @@ describe('🔴 les outils de séance chercher_outils et lire_outil, dans le pas'
     expect(sorties[0]!.role === 'outil' ? sorties[0]!.resultat : '').toContain(description.slice(0, 80));
     expect(sorties[1]).toMatchObject({ outil: 'lire_outil', erreur: true });
     expect(sorties[1]!.role === 'outil' ? sorties[1]!.resultat : '').toContain('inconnu_du_catalogue');
+  });
+});
+
+/**
+ * Essai 417 rejoué en production : demandé de créer un webhook sortant, le CSM a lu l'outil, vu « à faire faire », ouvert
+ * l'écran par `emmener`, et entouré l'entrée du menu au lieu de l'encadré à remplir. L'appel seul entoure le bon endroit.
+ */
+describe('🔴 un outil à faire faire dont la console sait montrer le bouton s’appelle quand même, et le CSM le lit', () => {
+  it('lire_outil le dit pour chacun d’eux, et pour eux seuls', () => {
+    const dits = CATALOGUE.filter((o) => lectureDeLOutil(o).includes(APPELER_POUR_MONTRER)).map((o) => o.name).sort();
+    const attendus = Object.keys(BOUTONS_DES_EXCLUSIONS).filter((n) => jamaisDansLaConsole(n)).sort();
+    expect(dits).toEqual(attendus);
+    expect(dits).toContain('create_webhook_endpoint');
+    // Sans bouton cartographié, l'appel ne montre rien : `emmener` reste le chemin.
+    expect(dits).not.toContain('delete_contacts');
+  });
+
+  it('la consigne et la description d’appeler_outil disent la même chose', () => {
+    expect(methode('console')).toMatch(/S’il porte un `geste`,\s+appelez-le quand même : rien ne part/);
+    expect(outilsDeSeanceExposes().find((o) => o.name === 'appeler_outil')!.description)
+      .toContain('s’il porte un `geste`, son appel ouvre l’écran');
+  });
+
+  it('appelé, il ne part pas : l’écran s’ouvre, l’encadré à remplir s’entoure, et le lien à écrire est rendu', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(
+      reponse(null, [{ nom: 'appeler_outil', args: { nom: 'create_webhook_endpoint', arguments: { url: 'https://exemple.fr/w' } } }]),
+      reponse('À vous.'),
+    );
+    await ecrireMessage(m.deps, qui, 'Créez mon webhook sortant', null);
+    await tour(m, qui);
+    const e = (await filDe(m, qui)).find((x) => x.role === 'outil');
+    expect(e).toMatchObject({ emmener: '/developers/evenements', montrer: 'evt-nouvelle-adresse' });
+    expect(e?.role === 'outil' ? e.resultat : '').toContain('(objet:creation:webhook_sortant)');
+    expect(m.appelsOutils).toEqual([]);
   });
 });
 

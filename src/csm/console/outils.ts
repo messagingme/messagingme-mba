@@ -169,11 +169,13 @@ const DESCRIPTIONS_DE_SEANCE: Readonly<Record<NomOutilDeSeance, string>> = {
     + ' « delete contacts »). Rend au plus huit outils : le nom, la première phrase, la plus petite offre qui l’ouvre,'
     + ' `ecran` (faux : une écriture que la console ne sait pas encore montrer, à faire faire) et `a_faire_faire` (vrai :'
     + ' jamais par vous, la personne le fait sur son écran). `geste` dit l’écran et le bouton d’un geste que la personne'
-    + ' fait elle-même, quand la console sait les montrer : l’outil entier, ou seulement l’appel que `si` décrit.',
+    + ' fait elle-même, quand la console sait les montrer : l’outil entier, ou seulement l’appel que `si` décrit. Appelez-le'
+    + ' alors quand même : rien ne part, et la console entoure ce bouton.',
   lire_outil: 'Rend la description entière et les paramètres d’un outil, avant de l’appeler par `appeler_outil`.',
   appeler_outil: 'Appelle un outil de Messaging Me absent de votre liste, par son nom exact (trouvé par `chercher_outils`,'
     + ' lu par `lire_outil`), avec ses `arguments` tels que `lire_outil` les décrit. Les mêmes gardes s’appliquent : l’offre'
-    + ' de l’espace, l’accord de la personne, et jamais une écriture que la console ne sait pas montrer ni une exclusion.',
+    + ' de l’espace, l’accord de la personne, et jamais une écriture que la console ne sait pas montrer. Un outil'
+    + ' `a_faire_faire` ne part jamais ; s’il porte un `geste`, son appel ouvre l’écran et entoure le bouton de la personne.',
   lire_faq: 'Rend la FAQ de Messaging Me, en français. Sans `identifiant`, son index : l’identifiant et la question de'
     + ' chaque entrée. Avec l’identifiant d’une entrée (un de ceux que le schéma liste, jamais une question en clair), sa'
     + ' question et sa réponse, telles qu’écrites. Une question sur le produit, un prix, une offre, un numéro, se répond par elle.',

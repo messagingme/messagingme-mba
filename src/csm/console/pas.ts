@@ -662,11 +662,20 @@ function pourLeModele(t: OutilTrouve): Record<string, unknown> {
 }
 
 /**
+ * 🔴 Lu juste avant de décider (essai 417 rejoué en production) : le CSM lisait « à faire faire », ouvrait l'écran par
+ * `emmener` et n'y entourait que l'entrée du menu. C'est l'appel, toujours refusé avant de partir, qui entoure le bon endroit.
+ */
+export const APPELER_POUR_MONTRER = 'Appelez-le quand même (`appeler_outil`) : rien ne part, la console ouvre l’écran, y entoure'
+  + ' ce que la personne remplit ou clique, et vous rend le lien à lui écrire. N’ouvrez pas l’écran par `emmener`.';
+
+/**
  * Ce que `lire_outil` rend d'un outil du catalogue : sa ligne de recherche, sa description entière et ses paramètres. Sa
  * borne est la sienne (`borneDuResultat`), au-dessus du plus gros outil, mesuré : un schéma coupé se lirait de travers.
  */
 export function lectureDeLOutil(o: OutilExpose): string {
-  return JSON.stringify({ ...pourLeModele(decrireOutil(o)), description: o.description, parametres: o.parameters });
+  const t = pourLeModele(decrireOutil(o));
+  const aMontrer = t.a_faire_faire === true && t.geste !== undefined ? { pour_le_montrer: APPELER_POUR_MONTRER } : {};
+  return JSON.stringify({ ...t, ...aMontrer, description: o.description, parametres: o.parameters });
 }
 
 /** L'index des fiches d'aide tel que le modèle le lit (`lire_fiche` sans clé, et le refus d'une clé inconnue). */

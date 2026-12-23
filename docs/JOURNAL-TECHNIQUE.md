@@ -5,6 +5,20 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : les essais de la parité rejoués en production, et le webhook sortant enfin entouré
+
+Le lot des essais (`d92549b9b`, déploiement 51416890718) rejoué dans la SANDBOX, point par point. La ligne du champ écrit est
+entourée et le reste pendant que le CSM nomme un autre écran ; une question de l'agent de Meta s'entoure sur sa ligne, puis
+sur son « Supprimer », sans lien en clair.
+
+- **Un point ne tenait pas** : demandé de créer un webhook sortant, le CSM ouvrait la bonne page et n'entourait que l'entrée
+  du menu. L'encadré à remplir ne s'entoure que si l'outil est appelé (l'appel est refusé, l'écran s'ouvre) ; or la consigne
+  disait d'ouvrir l'écran soi-même pour tout outil « à faire faire ». Les tests appelaient l'outil, le CSM ne l'appelait pas.
+- **Corrigé là où il décide** : la consigne, la description d'`appeler_outil` et la lecture de l'outil disent de l'appeler quand
+  même, puisque rien ne part. Vaut pour chaque geste dont la console sait montrer le bouton, suppressions comprises.
+- **La règle** : une garde qui n'agit que sur un appel ne sert à rien si la consigne détourne de cet appel. L'essai réel est le
+  seul à le montrer.
+
 ## 2026-12-23 : créer son espace vaut accord par toutes les portes, même après un refus sur la vitrine
 
 Relevé par la session de la mesure des inscriptions, en relisant le lot du même jour : `/auth/google` crée un espace pour une
