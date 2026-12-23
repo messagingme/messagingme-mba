@@ -90,6 +90,16 @@ Ce que les relectures du devis et des fichiers ont laissé :
 - **Champs importés et Inbox de HubSpot réglés par le CSM alors que leur bloc ne s'affiche pas** (le choix des fonctions pas
   encore validé, ou ni workflows ni automations allumés) : l'écran s'ouvre, rien n'y est entouré.
 
+## 🟡 La parité des deux CSM, lot 11 : ce qui reste (2026-12-23, aucun rouge)
+
+- **Trois repères de la chaîne peuvent manquer** (`src/csm/console/cibles.ts`) : un lien qu'aucune publication ne porte n'a pas
+  de ligne à entourer ; un lien créé ou une activation demandée alors que l'état de la chaîne ne s'y prête pas n'ouvre que
+  l'écran. Le panneau dit alors qu'il ne trouve pas l'élément.
+- **Une fiche de connaissance se supprime sans que le CSM entoure son bouton** : « Supprimer » n'existe qu'une fois la fiche
+  ouverte (`delete_knowledge`, `BOUTONS_DES_EXCLUSIONS`).
+- **Un premier import d'un serveur MCP demande un accord alors qu'il ne peut rien retirer** (`import_mcp_tools`) : la console
+  ne confirme que si un agent perd un outil. Les arguments ne le disent pas, il faudrait lire l'aperçu.
+
 ## 🟡 Automation HubSpot, Marketing et PDF du bloc : ce que la relecture a laissé (2026-12-22, aucun rouge)
 
 - **Un refus d'une ligne HubSpot ne se voit nulle part** pour le client (l'issue n'est que journalisée) : l'inscrire au

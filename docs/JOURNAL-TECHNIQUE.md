@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : le CSM de la console règle le reste de l'espace qui n'engage aucune dépense (parité des deux CSM, lot 11, `f057bd6f0`)
+
+Plan `docs/superpowers/plans/2026-12-23-parite-agent-connecteurs-equipe.md`. Vingt-deux écritures passent du « je vous dis où
+cliquer » au « je le fais et je vous montre où » : l'agent IA (actions, limites, connaissance), les connecteurs, les serveurs
+MCP, les webhooks sortants, les groupes, le nom de l'espace, les e-mails de la personne, l'essai d'une boîte d'envoi, la chaîne,
+les widgets et le numéro délié. Onze suppressions ou déconnexions restent un geste de la personne, le bouton de la bonne ligne
+entouré (`objet_supprimer`, un seul type dont la clé porte le genre). Ne restent au lot 12 que l'argent et l'abonnement.
+
+- **Un webhook essayé s'ouvre sur son journal** (`?adresse=`). `replay_webhook_delivery` ne reçoit qu'un envoi : il rend
+  désormais l'adresse de cet envoi (`endpoint_id`), sans quoi l'écran ne savait pas quel journal ouvrir.
+- **Cinq saisies que l'écran perdait** : la composition d'un groupe, le réglage d'un outil MCP, les événements cochés d'une
+  adresse, la composition d'une publication, un widget en édition. Et le secret d'un webhook, montré une seule fois : une page
+  remontée par le CSM l'aurait fait disparaître avant qu'il soit copié.
+- **Les accords** : ce qui remplace un texte sans version gardée, l'import d'un serveur MCP (qui retire aux agents un outil
+  changé ou disparu), et allumer ce qui répond à de vrais clients (le bouton d'un lien de chaîne, la bulle d'un widget).
+- **Du texte de tiers de plus** : la réponse d'une application à un essai, et les noms d'outils qu'un serveur MCP annonce, font
+  attendre l'écriture suivante.
+- **Relecture indépendante, un rouge** : corriger un appel de connecteur était direct. Une clé qu'un admin a saisie à la main
+  dans un en-tête se lit masquée, et l'outil refuse de la réécrire : la correction naturelle du modèle, renvoyer la liste sans
+  elle, l'effaçait sans accord. Le test n'y voyait rien, parce qu'il jouait les écritures « directes » avec `{}` : il les joue
+  désormais avec les vrais arguments de chaque outil, que le schéma vérifie.
+- **Déploiement** `51339942733`, sans migration ; pas de publication du plugin, aucun de ses fichiers n'a changé. Essai réel
+  417 (Julien, SANDBOX).
+
 ## 2026-12-23 : le CSM de la console règle lui-même HubSpot, Shopify et WooCommerce (parité des deux CSM, lot 10, `9964229d8`)
 
 Plan `docs/superpowers/plans/2026-12-23-parite-integrations.md`. Neuf écritures passent du « je vous dis où cliquer » au « je
