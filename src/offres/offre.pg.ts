@@ -5,6 +5,8 @@ import { DROITS, droitsDe, ORDRE_DES_OFFRES, type Droits, type Offre } from './o
 import { automationComptee } from './automations';
 import { OCCUPE_UNE_PLACE_SQL } from './membres';
 import { PACKS_BUSINESS_VIVANTS_SQL } from './packs-business.pg';
+import { marquePublique, type MarquePublique } from '../agences/marque.pg';
+import type { MimeLogo } from '../agences/marque';
 import { SOLDE_REPRISE_CREDIT_MICRO_EUR } from '../../web/lib/partage/credit-whatsapp';
 
 /**
@@ -36,7 +38,8 @@ export interface OffreEspace {
   agence: AgenceDeLEspace;
 }
 
-export type AgenceDeLEspace = { role: 'agence' } | { role: 'marchand'; nom: string } | null;
+/** `marque` : celle de l'agence, validée et servie (0377), dont la console d'un marchand s'habille ; `null` sans elle. */
+export type AgenceDeLEspace = { role: 'agence' } | { role: 'marchand'; nom: string; marque?: MarquePublique | null } | null;
 
 export interface SourceOffres {
   offreDe(tenantId: string): Promise<OffreEspace>;
@@ -54,6 +57,7 @@ export class PgOffresStore implements SourceOffres {
       entreprise_commission_pct: number | null; conservation: number | null; dernier_fini: Date | null;
       sieges: number | null; packs_contacts: number | null; periodicite: 'mois' | 'an' | null; business_utilisateurs: number | null;
       business_contacts: number | null; packs_business: number | null; agence_du_marchand: string | null; est_agence: boolean;
+      marque: { nom: string; couleur: string; email_support: string; logo_code: string | null; logo_mime: MimeLogo | null } | null;
     }>(
       `select offre_de_l_espace($1::uuid) as offre,
               ${PACKS_BUSINESS_VIVANTS_SQL('$1::uuid')} as packs_business,
@@ -68,6 +72,9 @@ export class PgOffresStore implements SourceOffres {
               (select a.packs_contacts from abonnements_offre a where a.tenant_id = $1::uuid and a.fini_le is null) as packs_contacts,
               (select a.periodicite from abonnements_offre a where a.tenant_id = $1::uuid and a.fini_le is null) as periodicite,
               (select g.nom from tenants t join agences g on g.id = t.agence_id where t.id = $1::uuid) as agence_du_marchand,
+              (select json_build_object('nom', m.nom, 'couleur', m.couleur, 'email_support', m.email_support, 'logo_code', m.logo_code, 'logo_mime', m.logo_mime)
+                 from tenants t join agences g on g.id = t.agence_id join agences_marques m on m.agence_id = g.id
+                where t.id = $1::uuid and m.etat = 'validee' and g.suspendue_le is null) as marque,
               exists (select 1 from agences g where g.tenant_id = $1::uuid) as est_agence`,
       [tenantId],
     );
@@ -97,7 +104,7 @@ export class PgOffresStore implements SourceOffres {
       retourEnBaseLe: offre === 'base' ? (l?.dernier_fini ?? null) : null,
       pro,
       business,
-      agence: l?.agence_du_marchand != null ? { role: 'marchand', nom: l.agence_du_marchand } : l?.est_agence ? { role: 'agence' } : null,
+      agence: l?.agence_du_marchand != null ? { role: 'marchand', nom: l.agence_du_marchand, marque: l.marque && marquePublique(l.marque) } : l?.est_agence ? { role: 'agence' } : null,
     };
   }
 

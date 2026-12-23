@@ -6,6 +6,7 @@ import { Modale } from '@/components/Modale';
 import { Icone } from '@/components/Icone';
 import { classesBouton } from '@/components/Bouton';
 import { useLocale, useT } from '@/lib/i18n';
+import { useMarque } from '@/lib/marque-contexte';
 import { ecrirePreferencesEmails, getDemarrage, marquerAccueil, type EtatDemarrage } from '@/lib/api';
 import { ChoixLangue } from '@/components/ChoixLangue';
 import { VISITE_EVENT } from '@/lib/accueil-console';
@@ -40,6 +41,7 @@ export function AccueilBienvenue({ tenantId, admin, fonctionOuverte, onFermer }:
   onFermer: () => void;
 }) {
   const t = useT();
+  const { nom } = useMarque();
   const { locale } = useLocale();
   const film = FILM[locale];
   const [enLecture, setEnLecture] = useState(false);
@@ -73,19 +75,19 @@ export function AccueilBienvenue({ tenantId, admin, fonctionOuverte, onFermer }:
       ) : (
       <div className="relative bg-navy-800 px-6 pb-6 pt-7 text-white">
         {/* `lang` : en turc, la mise en majuscules du navigateur écrirait « MESSAGİNG ME ». */}
-        <p lang="en" className="text-xs font-semibold uppercase tracking-wide text-brand-200">Messaging Me</p>
+        <p lang="en" className="text-xs font-semibold uppercase tracking-wide text-brand-200">{nom ?? 'Messaging Me'}</p>
         <h2 className="mt-2 text-2xl font-bold leading-tight">{t('Bienvenue dans votre console.', 'Welcome to your console.')}</h2>
         <p className="mt-2 max-w-sm text-sm leading-relaxed text-navy-100 sm:max-w-xs">
           {admin
             ? t('Cinq étapes pour que WhatsApp travaille pour vous. Chaque écran vous dit quoi faire.', 'Five steps to put WhatsApp to work for you. Each screen tells you what to do.')
             : t('Un tour rapide de la console, et vous êtes prêt à répondre à vos clients.', 'A quick tour of the console, and you are ready to answer your customers.')}
         </p>
-        {/* Dans le flux sur un téléphone (il recouvrirait la fin du texte), à droite du bandeau au-delà. */}
-        <button type="button" data-testid="accueil-film-lire" onClick={() => setEnLecture(true)}
+        {/* Dans le flux sur un téléphone (il recouvrirait la fin du texte), à droite du bandeau au-delà. Notre film montre notre nom : pas chez une agence. */}
+        {nom === null && <button type="button" data-testid="accueil-film-lire" onClick={() => setEnLecture(true)}
           className="mt-4 flex items-center gap-2 rounded-full bg-white py-2 pl-2 pr-4 text-sm font-semibold text-navy-800 shadow-mm-md hover:bg-brand-50 sm:absolute sm:bottom-6 sm:right-6 sm:mt-0">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-white"><Icone nom="ecouter" taille="petite" /></span>
           {t('Le film, 1 min', 'The film, 1 min')}
-        </button>
+        </button>}
       </div>
       )}
 

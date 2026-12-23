@@ -7,6 +7,7 @@ import { getAuthConfig, loginWithGoogle, isLoginChoice, type LoginChoice } from 
 import { arriveeDUnNouvelEspace, saveSession, pageDArrivee } from '@/lib/session';
 import { avecDemande } from '@/lib/oauth';
 import { useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { accepterEnEntrant, accordSiEspaceNeuf, noterEtape } from '@/lib/mesure';
 
 // GIS (Google Identity Services) : typage minimal du global injecté par le script Google.
@@ -68,14 +69,21 @@ function loadGis(): Promise<void> {
  * naître. 🔴 Une page sans `surJeton` porte donc toujours `MentionConditions`, qui le dit : à côté, ou par `mention`, sous le
  * bouton et seulement s'il s'affiche. Avec `surJeton`, c'est l'appelant qui transmet l'accord.
  */
-export function GoogleButton({ onError, onChoix, surJeton, separateur = true, pro = false, mention }: {
+interface PropsGoogle {
   onError?: (msg: string) => void;
   onChoix?: (c: LoginChoice) => void;
   surJeton?: (idToken: string) => void;
   separateur?: boolean;
   pro?: boolean;
   mention?: ReactNode;
-}) {
+}
+
+/** Google n'accepte que les adresses que nous lui avons déclarées : sous celle d'une agence, on entre par e-mail. */
+export function GoogleButton(props: PropsGoogle) {
+  return useChezNous() ? <BoutonGoogle {...props} /> : null;
+}
+
+function BoutonGoogle({ onError, onChoix, surJeton, separateur = true, pro = false, mention }: PropsGoogle) {
   const router = useRouter();
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);

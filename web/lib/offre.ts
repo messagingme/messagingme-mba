@@ -1,4 +1,5 @@
 import { balise } from './locale';
+import { lireMarque, type Marque } from './marque';
 
 /**
  * L'OFFRE DE L'ESPACE, CÔTÉ CONSOLE (lot 6, tâche 7).
@@ -73,13 +74,18 @@ export interface UsageOffre {
   membres: number;
 }
 
+/** L'agence qui tient un espace : son nom, et sa marque validée s'il y en a une. */
+export interface AgenceTenante { nom: string; marque: Marque | null }
+/** L'espace ouvert a dit son agence (`null` : aucune) : la console prend sa marque (`marque-contexte.tsx`). */
+export const MARQUE_ESPACE_EVENT = 'mba:marque-espace';
+
 export interface VueOffre {
   offre: NomOffre;
   /**
    * L'espace d'une agence, ou celui d'un marchand dont son agence tient la formule et les achats (`nom`, 0367). `null` pour
    * un client direct, et sur une API d'avant les agences.
    */
-  agence: { role: 'agence' } | { role: 'marchand'; nom: string } | null;
+  agence: { role: 'agence' } | ({ role: 'marchand' } & AgenceTenante) | null;
   fonctions: ReadonlySet<FonctionOffre>;
   limites: LimitesOffre;
   usage: UsageOffre;
@@ -263,7 +269,7 @@ export function lireVueOffre(brut: unknown): VueOffre | null {
 function lireAgence(v: unknown): VueOffre['agence'] {
   if (!estObjet(v)) return null;
   if (v.role === 'agence') return { role: 'agence' };
-  return v.role === 'marchand' && typeof v.nom === 'string' ? { role: 'marchand', nom: v.nom } : null;
+  return v.role === 'marchand' && typeof v.nom === 'string' ? { role: 'marchand', nom: v.nom, marque: lireMarque(v.marque, '') } : null;
 }
 
 /** Le nom de l'agence qui tient cet espace ; `null` ailleurs, ou tant que l'offre n'est pas lue. */

@@ -3778,6 +3778,7 @@ async function main(): Promise<void> {
       tokens: authTokenStore,
       appUrl: config.APP_URL,
       consoleDeLaPage: (origine) => adresses.consoleDeLaPage(origine),
+      espacesDeLaPage: (origine, espaces) => adresses.espacesDeLaPage(origine, espaces),
       resetTtlMs: config.RESET_TOKEN_TTL_MS,
       // Se connecter avec Google : client public (bouton front) + vérif serveur du jeton ID + liaison par email.
       googleClientId: config.GOOGLE_CLIENT_ID,

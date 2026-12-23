@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { adresseSansArrivee, arriveeCourante } from '@/lib/arrivee';
 import { ecrirePartageMeta } from '@/lib/api';
 import { ecrireChoix, useChoixMesure, type ChoixMesure } from '@/lib/mesure';
@@ -41,7 +42,12 @@ const LIEN = 'font-medium text-brand-600 underline underline-offset-2 hover:text
  * de plus la fait partir. L'accord vient de la vitrine, ou du clic qui crée l'espace (`accepterEnEntrant`) ; avant lui, rien ne se
  * charge et rien ne part. Qui a accepté garde « Gérer les cookies » au pied de ces pages : retirer son accord reste aussi simple que le donner.
  */
-export function MesureEntree({ page }: { page: PageMesuree }) {
+/** Rien ne se mesure sous le nom d'une agence : ces cookies et cette politique sont les nôtres. */
+export function MesureEntree(props: { page: PageMesuree }) {
+  return useChezNous() ? <Mesure {...props} /> : null;
+}
+
+function Mesure({ page }: { page: PageMesuree }) {
   const t = useT();
   const choix = useChoixMesure();
   const [rouverte, setRouverte] = useState(false);

@@ -17,6 +17,8 @@ import {
   type Langue, type Locale, type Traduire,
 } from './locale';
 import { creerTraducteur, type Dictionnaire } from './dictionnaire';
+import { nommer } from './marque';
+import { useMarque } from './marque-contexte';
 export type { Langue, Locale } from './locale';
 
 /** Un fichier par langue, chacun dans son propre morceau : une console en français ou en anglais n'en charge aucun. */
@@ -107,9 +109,19 @@ export function useLocale(): LocaleCtx {
 
 /** Retourne `t(fr, en?)` -> la chaîne dans la langue courante (repli FR si l'anglais n'est pas fourni). */
 export function useT(): (fr: string, en?: string) => string {
+  return useTraduction(useMarque().nom); // chez une agence, notre nom devient le sien dans TOUS les textes, ici et nulle part ailleurs
+}
+
+/**
+ * Un texte qui cite l'écran d'un AUTRE (la fenêtre de Meta, un workflow HubSpot) : notre application y porte notre nom, même
+ * pour le client d'une agence. Remplacé, il enverrait chercher un libellé qui n'existe pas.
+ */
+export const useTEcranTiers = (): ((fr: string, en?: string) => string) => useTraduction(null);
+
+function useTraduction(nom: string | null): (fr: string, en?: string) => string {
   const { locale, traduire } = useContext(Ctx);
   return useCallback((fr: string, en?: string) => {
-    if (locale === 'fr' || en === undefined) return fr;
-    return traduire ? traduire(fr, en) : en;
-  }, [locale, traduire]);
+    if (locale === 'fr' || en === undefined) return nommer(fr, nom);
+    return nommer(traduire ? traduire(fr, en) : en, nom);
+  }, [locale, traduire, nom]);
 }

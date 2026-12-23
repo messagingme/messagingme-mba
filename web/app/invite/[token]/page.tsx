@@ -12,6 +12,7 @@ import { EtapesSecondFacteur, EtapeInterrompue } from '@/components/SecondFacteu
 import { CadreSansCompte } from '@/components/CadreSansCompte';
 import { GoogleButton } from '@/components/GoogleButton';
 import { useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { inputCls } from '@/lib/ui';
 import { aideMotDePasse } from '@/lib/mot-de-passe';
 import { MIN_MOT_DE_PASSE } from '@/lib/partage/mot-de-passe';
@@ -30,6 +31,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   const { token } = use(params);
   const router = useRouter();
   const t = useT();
+  const chezNous = useChezNous();
   /** null : l'aperçu se lit encore. */
   const [lecture, setLecture] = useState<LectureApercuInvitation | null>(null);
   /** L'adresse a reçu un mot de passe entre l'aperçu et l'envoi (409) : la page demande désormais l'actuel. */
@@ -84,10 +86,10 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
         // Un lien copié par l'admin, sur une adresse qui a déjà un compte : il ne choisit pas son mot de passe (garde de la
         // migration 0301). Google à l'adresse invitée, ou l'invitation par e-mail, restent ouverts.
         setPassword('');
-        setError(t(
+        setError(chezNous ? t(
           'Cette adresse a déjà un compte Messaging Me : continuez avec Google, ou demandez à recevoir l’invitation par e-mail.',
           'This address already has a Messaging Me account: continue with Google, or ask to receive the invitation by email.',
-        ));
+        ) : t('Cette adresse a déjà un compte : demandez à recevoir l’invitation par e-mail.', 'This address already has an account: ask to receive the invitation by email.'));
       } else if (code === 'mot_de_passe_incorrect') {
         // Sans aperçu (ancien formulaire, « choisissez »), c'est aussi ce que répond l'API à une adresse qui a déjà un mot
         // de passe : la page demande alors l'actuel, sans minimum de longueur, avec « Mot de passe oublié ? ».
@@ -117,8 +119,12 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       : lecture.statut === 'indisponible'
         ? t('Choisissez votre mot de passe pour activer votre compte.', 'Choose a password to activate your account.')
         : actuel
-          ? t('Saisissez votre mot de passe actuel, ou continuez avec Google.', 'Enter your current password, or continue with Google.')
-          : t('Choisissez votre mot de passe, ou continuez avec Google.', 'Choose a password, or continue with Google.');
+          ? chezNous
+            ? t('Saisissez votre mot de passe actuel, ou continuez avec Google.', 'Enter your current password, or continue with Google.')
+            : t('Saisissez votre mot de passe actuel.', 'Enter your current password.')
+          : chezNous
+            ? t('Choisissez votre mot de passe, ou continuez avec Google.', 'Choose a password, or continue with Google.')
+            : t('Choisissez votre mot de passe pour activer votre compte.', 'Choose a password to activate your account.');
 
   return (
     <CadreSansCompte titre={t("Rejoindre l’espace", 'Join the workspace')} sousTitre={sousTitre}>

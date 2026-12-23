@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Bouton } from '@/components/Bouton';
-import { useT } from '@/lib/i18n';
+import { useT, useTEcranTiers } from '@/lib/i18n';
 import type { ApiConnexionNumero, QrApplication as EtatQr } from '@/lib/api/connexion-numero';
 import { ETAPES_RELIER_APPLICATION } from '@/lib/partage/etapes-application';
 
@@ -14,6 +14,7 @@ import { ETAPES_RELIER_APPLICATION } from '@/lib/partage/etapes-application';
  */
 export function QrApplication({ api }: { api: ApiConnexionNumero }) {
   const t = useT();
+  const tMeta = useTEcranTiers();
   const [etat, setEtat] = useState<EtatQr | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
@@ -51,7 +52,7 @@ export function QrApplication({ api }: { api: ApiConnexionNumero }) {
   return (
     <div data-testid="qr-application" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
       <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-700">
-        {ETAPES_RELIER_APPLICATION.map((e) => <li key={e.fr}>{t(e.fr, e.en)}</li>)}
+        {ETAPES_RELIER_APPLICATION.map((e) => <li key={e.fr}>{tMeta(e.fr, e.en)}</li>)}
       </ol>
       <div className="mt-4 flex flex-col items-center gap-3">
         {etat?.qr ? (

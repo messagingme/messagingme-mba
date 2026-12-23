@@ -2,6 +2,7 @@
 
 import { AppShell } from '@/components/AppShell';
 import { useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { VoletIntegration } from '@/components/VoletIntegration';
 import { ConnecteurSurDemande } from '@/components/ConnecteurSurDemande';
@@ -40,6 +41,7 @@ export default function IntegrationsPage() {
 
 function Integrations({ tenantId }: { tenantId: string }) {
   const t = useT();
+  const chezNous = useChezNous();
   const enTravaux = (
     <p className="text-sm text-ink-500" data-testid="integration-en-travaux">
       {t('En cours de développement.', 'Work in progress.')}
@@ -81,12 +83,13 @@ function Integrations({ tenantId }: { tenantId: string }) {
           resume={t('Les rendez-vous pris sur Calendly remontent sur la fiche et déclenchent vos automations.', 'Meetings booked on Calendly reach the contact record and start your automations.')}>
           <IntegrationCalendly tenantId={tenantId} />
         </VoletIntegration>
-        {/* Google Sheets (2026-12-05) : les scénarios écrivent la ligne d'un contact dans une Sheet choisie du Drive. Pro et
+        {/* Pas chez une agence : Google n'ouvre son sélecteur que sous les adresses que nous lui avons déclarées, à notre nom.
+            Google Sheets (2026-12-05) : les scénarios écrivent la ligne d'un contact dans une Sheet choisie du Drive. Pro et
             au-delà ; un compte Google par espace, le droit `drive.file` (seules les Sheets choisies s'ouvrent). */}
-        <VoletIntegration cle="google-sheets" logo="/logos/google-sheets.svg" nom="Google Sheets"
+        {chezNous && <VoletIntegration cle="google-sheets" logo="/logos/google-sheets.svg" nom="Google Sheets"
           resume={t('Vos scénarios écrivent la ligne d’un contact dans une Sheet de votre Drive.', 'Your scenarios write a contact’s row in a Sheet of your Drive.')}>
           <IntegrationGoogleSheets tenantId={tenantId} />
-        </VoletIntegration>
+        </VoletIntegration>}
         {/* L'outil qui reçoit les signaux (lot 6 de l'API publique). */}
         <VoletIntegration cle="batch" logo="/logos/batch.svg" logoLarge nom="Batch"
           resume={t('Reçoit les signaux de la console sur les profils qu’il connaît.', 'Receives the console’s signals on the profiles it knows.')}>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useLocale, useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { inputCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
 import { BoutonCopier } from '@/components/doc-api/elements';
@@ -89,7 +90,8 @@ export function ShopifyBrancher({ tenantId, rebrancher = false, onBranche }: {
 }) {
   const t = useT();
   const { locale } = useLocale();
-  const adresse = locale === 'en' ? 'https://app.messagingme.fr/en/shopify/console/' : 'https://app.messagingme.fr/shopify/console/';
+  // La page que Shopify ouvre en cliquant l'application installée : la nôtre, ou celle de l'agence, jamais la nôtre chez elle.
+  const adresse = !useChezNous() ? `${typeof window === 'undefined' ? '' : window.location.origin}/integrations` : locale === 'en' ? 'https://app.messagingme.fr/en/shopify/console/' : 'https://app.messagingme.fr/shopify/console/';
   // Les captures montrent l'écran de Shopify dans la langue de la console (Julien, 2026-11-20).
   const captures = locale === 'en' ? '/aide/shopify' : '/aide/shopify/fr';
   const [boutique, setBoutique] = useState('');

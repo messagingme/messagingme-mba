@@ -1,0 +1,78 @@
+'use client';
+
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { BASE } from './http';
+import { DOMAINE_AGENCES, NOM_NEUTRE, echelleDe, estAdresseDAgence, lireMarque, poserNomAffiche, type Marque } from './marque';
+import { MARQUE_ESPACE_EVENT, type AgenceTenante } from './offre';
+
+/**
+ * LA MARQUE DE LA PAGE. `nom` vaut `null` chez nous (nos textes passent tels quels) ; `sue` est faux tant que la page n'a pas lu
+ * sa propre adresse : le HTML est le même pour toutes, donc il ne porte NOTRE marque que si aucune agence n'a d'adresse.
+ */
+export interface MarqueAffichee { nom: string | null; marque: Marque | null; sue: boolean }
+const NOUS: MarqueAffichee = { nom: null, marque: null, sue: true };
+const INCONNUE: MarqueAffichee = { nom: NOM_NEUTRE, marque: null, sue: false };
+const Ctx = createContext<MarqueAffichee>(NOUS);
+export const useMarque = (): MarqueAffichee => useContext(Ctx);
+/** Sûrement chez nous : ce qui ne vaut que sous notre nom (Google, inscription libre, mesure, notre accroche) l'attend. */
+export const useChezNous = (): boolean => { const { nom, sue } = useMarque(); return sue && nom === null; };
+
+export function MarqueProvider({ children }: { children: ReactNode }) {
+  const [page, setPage] = useState<MarqueAffichee>(DOMAINE_AGENCES === '' ? NOUS : INCONNUE);
+  /** L'agence de l'espace ouvert, dite par son offre : elle l'emporte sur l'adresse (un marchand qui garde un ancien lien vers la nôtre). */
+  const [tenante, setTenante] = useState<AgenceTenante | null>(null);
+  const chemin = usePathname();
+
+  useEffect(() => {
+    const changer = (e: Event): void => {
+      const agence = (e as CustomEvent<AgenceTenante | null>).detail;
+      setTenante(agence && { nom: agence.nom, marque: lireMarque(agence.marque, BASE) });
+    };
+    window.addEventListener(MARQUE_ESPACE_EVENT, changer);
+    let vivant = true;
+    if (!estAdresseDAgence(window.location.hostname)) setPage(NOUS);
+    else {
+      const neutre = { ...INCONNUE, sue: true };
+      void fetch(`${BASE}/marque?hote=${encodeURIComponent(window.location.hostname)}`).then((r) => r.json()).then((corps: unknown) => {
+        const marque = lireMarque((corps as { marque?: unknown } | null)?.marque, BASE);
+        if (vivant) setPage(marque ? { nom: marque.nom, marque, sue: true } : neutre);
+      }).catch(() => { if (vivant) setPage(neutre); });
+    }
+    return () => { vivant = false; window.removeEventListener(MARQUE_ESPACE_EVENT, changer); };
+  }, []);
+
+  const vue = useMemo<MarqueAffichee>(() => {
+    const v = tenante === null ? page : { nom: tenante.marque?.nom ?? tenante.nom, marque: tenante.marque, sue: true };
+    poserNomAffiche(v.nom); // avant le rendu des enfants : les textes hors contexte (`dire`, `ici`) le lisent pendant ce rendu
+    return v;
+  }, [page, tenante]);
+
+  useEffect(() => {
+    if (!vue.sue) return;
+    const racine = document.documentElement;
+    if (vue.nom === null) delete racine.dataset.marque; else racine.dataset.marque = 'agence';
+    const echelle = vue.marque ? echelleDe(vue.marque.couleur) : null;
+    for (const n of [50, 100, 200, 300, 400, 500, 600, 700, 800, 900]) {
+      if (echelle) racine.style.setProperty(`--brand-${n}`, echelle[n]!); else racine.style.removeProperty(`--brand-${n}`);
+    }
+  }, [vue]);
+
+  // Le titre et l'icône de l'onglet, à chaque page : Next y remet ceux du HTML, communs à toutes les adresses.
+  useEffect(() => {
+    if (!vue.sue) return;
+    const titre = vue.nom ?? 'Messaging Me';
+    const icone = vue.nom === null ? '/icon.svg' : vue.marque?.logo ?? '/icone-neutre.svg';
+    const poser = (): void => {
+      if (document.title !== titre) document.title = titre;
+      const lien = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+      if (lien && !lien.href.endsWith(icone) && (vue.nom !== null || DOMAINE_AGENCES !== '')) { lien.removeAttribute('type'); lien.href = icone; }
+    };
+    poser();
+    const veille = new MutationObserver(poser);
+    veille.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => veille.disconnect();
+  }, [vue, chemin]);
+
+  return <Ctx.Provider value={vue}>{children}</Ctx.Provider>;
+}

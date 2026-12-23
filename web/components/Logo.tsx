@@ -1,3 +1,7 @@
+'use client';
+
+import { useMarque } from '@/lib/marque-contexte';
+
 /**
  * Logo Messaging Me : la bulle navy aux trois points, suivie de deux chevrons (bleu, vert). Géométrie relevée sur
  * le PNG de la marque (2026-10-06), à 1 % près. Les points sont des trous (`evenodd`), ils laissent voir le fond.
@@ -12,6 +16,9 @@ const LOGO_CHEVRON_BLEU = 'M439 0H550L724 216L550 432H439L613 216Z';
 const LOGO_CHEVRON_VERT = 'M573 0H684L858 216L684 432H573L747 216Z';
 
 export function Logo({ className }: { className?: string }) {
+  const { nom, marque, sue } = useMarque();
+  if (!sue) return <span aria-hidden="true" className={`inline-block ${className ?? ''}`} />;
+  if (nom !== null) return <LogoAgence nom={nom} logo={marque?.logo ?? null} className={className} court />;
   return (
     <svg viewBox="0 0 858 432" className={className} xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Messaging Me">
       <path d={LOGO_BULLE} fill="#212551" fillRule="evenodd" />
@@ -26,6 +33,21 @@ export function Logo({ className }: { className?: string }) {
  * composé dans celle de la console. Un PNG à 120 px de haut, affiché bien plus petit, donc net sur un écran dense.
  */
 export function LogoComplet({ className }: { className?: string }) {
+  const { nom, marque, sue } = useMarque();
+  if (!sue) return <span aria-hidden="true" className={`inline-block ${className ?? ''}`} />;
+  if (nom !== null) return <LogoAgence nom={nom} logo={marque?.logo ?? null} className={className} />;
   // eslint-disable-next-line @next/next/no-img-element -- un fichier de `public/`, sans transformation à faire
   return <img src="/messagingme-logo.png" alt="Messaging Me" width={1007} height={120} className={className} />;
+}
+
+/** Le logo d'une agence, jamais le nôtre : sans image, son nom (ou sa première lettre, là où seule l'icône tient). */
+function LogoAgence({ nom, logo, className = '', court = false }: { nom: string; logo: string | null; className?: string; court?: boolean }) {
+  // eslint-disable-next-line @next/next/no-img-element -- servi par l'API, sans transformation à faire
+  if (logo !== null) return <img src={logo} alt={nom} className={`max-w-[10rem] object-contain ${className}`} />;
+  const forme = court ? 'aspect-square justify-center rounded-controle bg-brand-600 text-white' : 'text-ink-900';
+  return (
+    <span role="img" aria-label={nom} title={nom} className={`inline-flex items-center whitespace-nowrap text-base font-semibold leading-none ${forme} ${className}`}>
+      {court ? nom.slice(0, 1).toUpperCase() : nom}
+    </span>
+  );
 }

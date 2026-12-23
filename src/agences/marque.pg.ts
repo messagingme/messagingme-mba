@@ -28,6 +28,12 @@ const versVersion = (r: Ligne): VersionMarque => ({
 });
 
 const fichierDuLogo = (code: string, mime: MimeLogo): string => `${code}.${mime === 'image/png' ? 'png' : 'jpg'}`;
+/** Ce que la console d'un marchand et la page de connexion d'une agence lisent d'une marque servie. */
+export interface MarquePublique { nom: string; couleur: string; emailSupport: string; logo: string | null }
+export const marquePublique = (m: { nom: string; couleur: string; email_support: string; logo_code: string | null; logo_mime: MimeLogo | null }): MarquePublique => ({
+  nom: m.nom, couleur: m.couleur, emailSupport: m.email_support,
+  logo: m.logo_code === null ? null : `/marque/logo/${fichierDuLogo(m.logo_code, m.logo_mime!)}`,
+});
 export const FICHIER_LOGO = /^([0-9a-f]{32})\.(png|jpg)$/;
 
 /** Combien de temps une copie du serveur sert les marques lues ; la réponse publique se garde une minute de plus. */

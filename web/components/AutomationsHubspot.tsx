@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useT } from '@/lib/i18n';
+import { useT, useTEcranTiers } from '@/lib/i18n';
 import { cardCls, inputCls, inputClsAuto } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
@@ -91,6 +91,7 @@ type ChampsLus = 'lecture' | 'panne' | UserFieldDef[];
 
 export function AutomationsHubspot({ tenantId }: { tenantId: string }) {
   const t = useT();
+  const tHubspot = useTEcranTiers();
   const confirmer = useConfirmation();
   /** `lecture` jusqu'à la première réponse ; `panne` si elle échoue ou ne se lit pas (une API sans la route comprise). */
   const [vue, setVue] = useState<EtatLignesHubspot | 'lecture' | 'panne' | 'absente'>('lecture');
@@ -241,7 +242,7 @@ export function AutomationsHubspot({ tenantId }: { tenantId: string }) {
         return (
           <div key={f.famille} className="mt-5" data-testid={`automations-hubspot-famille-${f.famille}`}>
             <h3 className="text-sm font-medium text-ink-900">{t(...f.titre)}</h3>
-            <p className="mt-0.5 max-w-prose text-xs text-ink-500">{t(...f.explication)}</p>
+            <p className="mt-0.5 max-w-prose text-xs text-ink-500">{tHubspot(...f.explication)}</p>
             {deLaFamille.length === 0 ? (
               <p className="mt-2 text-sm text-ink-500" data-testid={`automations-hubspot-vide-${f.famille}`}>{t(...f.vide)}</p>
             ) : (

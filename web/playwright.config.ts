@@ -46,7 +46,8 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       NEXT_TELEMETRY_DISABLED: '1', BACKEND_URL: 'http://127.0.0.1:9', NODE_ENV: 'production',
-      ...(vercel ? { NEXT_PUBLIC_API_URL: API_VERCEL } : {}),
+      // Un domaine d'agence dans la même jambe : `*.localhost` mène à cette machine dans Chromium (`e2e/marque-console.spec.ts`).
+      ...(vercel ? { NEXT_PUBLIC_API_URL: API_VERCEL, NEXT_PUBLIC_DOMAINE_AGENCES: 'agences.localhost' } : {}),
     },
   },
 });

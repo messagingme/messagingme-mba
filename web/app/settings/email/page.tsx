@@ -8,6 +8,7 @@ import {
   type EmailAccount, type EmailAccountInput,
 } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { inputCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
@@ -44,13 +45,16 @@ function EmailAccountsInner({ session }: { session: Session }) {
   const [testFor, setTestFor] = useState<string | null>(null);
   const [testTo, setTestTo] = useState('');
   const [testMsg, setTestMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const [gmailDisponible, setGmailDisponible] = useState(false);
+  // Google ne ramène que vers les adresses que nous lui avons déclarées : chez une agence, une boîte se branche en SMTP.
+  const chezNous = useChezNous();
+  const [gmailCable, setGmailCable] = useState(false);
+  const gmailDisponible = gmailCable && chezNous;
   const [gmailConnectee, setGmailConnectee] = useState(false);
 
   const charger = useCallback(async () => {
     const r = await listEmailAccounts(session.tenantId);
     setAccounts(r.accounts);
-    setGmailDisponible(r.gmailDisponible === true);
+    setGmailCable(r.gmailDisponible === true);
   }, [session.tenantId]);
   const { chargement: loading, erreur: error, setErreur: setError, recharger: load } = useChargement(charger);
 

@@ -3,6 +3,7 @@
  * le tsc RACINE (qui type-check tests/ sans --jsx : importer un type depuis i18n.tsx y échoue en TS6142).
  * i18n.tsx le ré-exporte pour que les composants continuent d'importer { Locale } depuis '@/lib/i18n'.
  */
+import { nommerIci } from './marque';
 import { BALISES, LANGUES, baseDe, estLangue, langueDuPays, type Langue } from './partage/langues';
 export { LANGUES, baseDe, estLangue, langueDuPays, type Langue };
 
@@ -23,7 +24,7 @@ export type Traduire = (fr: string, en: string) => string;
 export const poserLangueAffichee = (langue: Langue, traduire: Traduire | null): void => { affichee = { langue, traduire }; };
 
 export const balise = (locale: Locale): string => BALISES[locale === 'fr' ? 'fr' : affichee.langue === 'fr' ? 'en' : affichee.langue];
-export const dire = (locale: Locale, fr: string, en: string): string => (locale === 'fr' ? fr : affichee.traduire?.(fr, en) ?? en);
+export const dire = (locale: Locale, fr: string, en: string): string => nommerIci(locale === 'fr' ? fr : affichee.traduire?.(fr, en) ?? en);
 export const ici = (fr: string, en: string): string => dire(baseDe(affichee.langue), fr, en);
 
 /** Chaque langue nommée dans SA langue : c'est ainsi qu'on la reconnaît dans une liste. */

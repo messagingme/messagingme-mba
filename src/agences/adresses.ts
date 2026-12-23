@@ -64,6 +64,24 @@ export class AdressesDesEspaces {
     return ouvertes.has(origine) ? origine : this.notreConsole;
   }
 
+  /**
+   * Parmi ces espaces, ceux qui s'ouvrent sous l'adresse d'où l'on se connecte. Chez nous, tous ; chez une agence, les siens et
+   * ceux de ses marchands ; sous l'adresse neutre, ceux de tous les marchands. ⚠️ Un tri d'affichage, pas une garde : la même
+   * personne ouvre ses autres espaces depuis leur adresse.
+   */
+  async espacesDeLaPage(origine: string | undefined, tenantIds: readonly string[]): Promise<ReadonlySet<string>> {
+    if (this.neutre === null || origine === undefined || !originesDesAgences(this.config.DOMAINE_AGENCES)!.test(origine)) return new Set(tenantIds);
+    const sousDomaine = origine.slice('https://'.length).split('.')[0]!;
+    const { rows } = await this.pool.query<{ id: string }>(
+      `select t.id from tenants t
+         left join agences g on g.tenant_id = t.id
+         left join agences_marques m on m.agence_id = coalesce(t.agence_id, g.id) and m.etat = 'validee'
+        where t.id = any($1::uuid[]) and (m.sous_domaine = $2 or ($2 = $3 and t.agence_id is not null))`,
+      [[...tenantIds], sousDomaine, CONSOLE_NEUTRE],
+    );
+    return new Set(rows.map((r) => r.id));
+  }
+
   private neutreConsole(sousDomaine: string | null): string {
     return `https://${sousDomaine ?? CONSOLE_NEUTRE}.${this.config.DOMAINE_AGENCES}`;
   }

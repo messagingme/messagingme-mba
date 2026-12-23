@@ -85,6 +85,8 @@ export interface AuthRouteDeps extends MfaDeps {
   appUrl?: string;
   /** La console d'où vient la demande (`AdressesDesEspaces.consoleDeLaPage`) : un mot de passe perdu y ramène. Absente : `appUrl`. */
   consoleDeLaPage?(origine: string | undefined): Promise<string>;
+  /** Ceux de ces espaces que la page d'où l'on se connecte ouvre (`AdressesDesEspaces.espacesDeLaPage`). Absente : tous. */
+  espacesDeLaPage?(origine: string | undefined, tenantIds: readonly string[]): Promise<ReadonlySet<string>>;
   /** Durée de validité d'un lien de reset (ms). */
   resetTtlMs?: number;
   /**
@@ -292,10 +294,14 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     // Une adresse peut ouvrir plusieurs espaces : le mot de passe vaut pour l'adresse ; restent le second
     // facteur, puis le choix de l'espace.
     if (identite.comptes.length === 0) return reply.code(401).send({ error: 'identifiants invalides' });
+    const ouvrables = await deps.espacesDeLaPage?.(req.headers.origin, identite.comptes.map((c) => c.tenantId));
+    const comptes = ouvrables ? identite.comptes.filter((c) => ouvrables.has(c.tenantId)) : identite.comptes;
+    // Dit après le mot de passe, donc à la seule personne qui le connaît.
+    if (comptes.length === 0) return reply.code(403).send({ error: 'Votre compte n’a aucun espace à cette adresse.' });
     const etape: EtapeConnexion = {
       identityId: identite.identityId,
       email,
-      comptes: identite.comptes.map((c) => ({ userId: c.id, tenantId: c.tenantId, role: c.role })),
+      comptes: comptes.map((c) => ({ userId: c.id, tenantId: c.tenantId, role: c.role })),
     };
     // `=== true` strict : l'exploitation ne se demande pas par une valeur approximative.
     if (b.ops === true) {

@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import plugin from 'tailwindcss/plugin';
 import { alerte, brand, danger, ink, navy, succes } from './lib/couleurs';
 
 // Design system Messaging Me. Les valeurs vivent dans `lib/couleurs.ts` (le canevas de scénario les lit aussi) :
@@ -32,7 +33,8 @@ const config: Config = {
         formulaire: '48rem',
       },
       colors: {
-        brand,
+        // Par variables : une agence y pose sa couleur (`lib/marque-contexte.tsx`). Sans elle, la nôtre (`:root`, plus bas).
+        brand: Object.fromEntries(Object.keys(brand).map((n) => [n, `rgb(var(--brand-${n}) / <alpha-value>)`])),
         navy,
         ink,
         danger,
@@ -56,7 +58,9 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [plugin(({ addBase }) => addBase({
+    ':root': Object.fromEntries(Object.entries(brand).map(([n, hex]) => [`--brand-${n}`, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(' ')])),
+  }))],
 };
 
 export default config;

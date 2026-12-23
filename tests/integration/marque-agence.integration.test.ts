@@ -5,6 +5,7 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { AdressesDesEspaces } from '../../src/agences/adresses';
 import { PgMarquesStore, FICHIER_LOGO } from '../../src/agences/marque.pg';
+import { PgOffresStore } from '../../src/offres/offre.pg';
 import { PgAgencesStore } from '../../src/agences/store.pg';
 import { PgUserStore } from '../../src/user/store.pg';
 
@@ -139,5 +140,34 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     expect(await lire()).toEqual([`https://adresse-${suffixe}.agences.invalid`, ...NEUTRE]);
     await agences.regler(a.tenantId, { nom: 'Agence', plafondFree: 20, suspendue: true });
     expect(await lire()).toEqual([`https://adresse-${suffixe}.agences.invalid`, ...NEUTRE]);
+  });
+
+  it('🔴 la console d’un marchand prend la marque servie de son agence, et la connexion n’ouvre que les espaces de l’adresse', async () => {
+    const a = await agence();
+    const { tenantId: marchand } = await new PgUserStore(pool).createTenantWithAdmin('itest-0377', { email: `lea.${espaces.length}.${suffixe}@marque.invalid`, name: null, passwordHash: 'scrypt$aa$bb' });
+    espaces.unshift(marchand);
+    const { tenantId: direct } = await new PgUserStore(pool).createTenantWithAdmin('itest-0377', { email: `jean.${espaces.length}.${suffixe}@marque.invalid`, name: null, passwordHash: 'scrypt$aa$bb' });
+    espaces.unshift(direct);
+    await pool.query(`update tenants set agence_id = $2, formule_agence = 'base', formule_agence_le = now() where id = $1`, [marchand, a.id]);
+    const offres = new PgOffresStore(pool);
+    await marques.proposer(a.id, marque('Habillée', 'habille'), PNG);
+    expect((await offres.offreDe(marchand)).agence).toEqual({ role: 'marchand', nom: 'Agence', marque: null });
+    expect(await marques.valider(a.tenantId, (await de(a.id)).proposee!.version, 'ops@itest.invalid')).toBe('ok');
+    expect((await offres.offreDe(marchand)).agence).toEqual({
+      role: 'marchand', nom: 'Agence',
+      marque: { nom: 'Habillée', couleur: '#0066aa', emailSupport: 'aide@agence.invalid', logo: expect.stringMatching(/^\/marque\/logo\/[0-9a-f]{32}\.png$/) },
+    });
+    expect((await offres.offreDe(direct)).agence).toBeNull();
+
+    const adresses = new AdressesDesEspaces(pool, { APP_URL: 'https://console.nous.invalid', PUBLIC_API_URL: 'https://api.nous.invalid', DOMAINE_AGENCES: 'agences.invalid' });
+    const tous = [marchand, direct, a.tenantId];
+    const ouverts = async (o: string | undefined) => [...await adresses.espacesDeLaPage(o, tous)].sort();
+    expect(await ouverts(`https://habille-${suffixe}.agences.invalid`)).toEqual([marchand, a.tenantId].sort());
+    expect(await ouverts('https://connexion.agences.invalid')).toEqual([marchand]);
+    expect(await ouverts('https://autre.agences.invalid')).toEqual([]);
+    for (const o of [undefined, 'https://console.nous.invalid']) expect(await ouverts(o)).toEqual([...tous].sort());
+
+    await agences.regler(a.tenantId, { nom: 'Agence', plafondFree: 20, suspendue: true });
+    expect((await offres.offreDe(marchand)).agence).toEqual({ role: 'marchand', nom: 'Agence', marque: null });
   });
 });

@@ -12,6 +12,7 @@ import { MesureEntree } from '@/components/MesureEntree';
 import { MentionConditions } from '@/components/MentionConditions';
 import { LocaleToggle } from '@/components/LocaleToggle';
 import { useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { inputCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
 import { EtapesSecondFacteur } from '@/components/SecondFacteur';
@@ -20,6 +21,8 @@ import { useDefiALaDemande } from '@/components/DefiTurnstile';
 export default function LoginPage() {
   const router = useRouter();
   const t = useT();
+  // Sous l'adresse d'une agence : ni inscription libre, ni notre accroche (ni Google, ni mesure : leurs composants s'en chargent).
+  const chezNous = useChezNous();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +109,7 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <h1><LogoComplet className="mx-auto mb-4 h-8 w-auto" /></h1>
-          <p className="mt-1 text-balance text-sm text-ink-500">{t('La plateforme conversationnelle qui comprend chaque conversation.', 'The conversational platform that understands every conversation.')}</p>
+          {chezNous && <p className="mt-1 text-balance text-sm text-ink-500">{t('La plateforme conversationnelle qui comprend chaque conversation.', 'The conversational platform that understands every conversation.')}</p>}
         </div>
 
         {etape ? (
@@ -189,7 +192,7 @@ export default function LoginPage() {
           </Bouton>
           <div className="flex items-center justify-between text-xs text-ink-500">
             <Link href="/forgot" className="hover:text-brand-600">{t('Mot de passe oublié ?', 'Forgot password?')}</Link>
-            <Link href={avecDemande('/signup', demande)} className="font-medium text-brand-600 hover:underline">{t('Créer un espace', 'Create a workspace')}</Link>
+            {chezNous && <Link href={avecDemande('/signup', demande)} className="font-medium text-brand-600 hover:underline">{t('Créer un espace', 'Create a workspace')}</Link>}
           </div>
 
           {/* Venu d'une application, Google est sur la page d'autorisation : ici il ouvrirait la console et perdrait la

@@ -167,6 +167,15 @@ describe('POST /auth/forgot-password (anti-énumération)', () => {
     expect(cap.tokens).toEqual([{ p: 'reset', uid: 'u1' }]);
     await server.close();
   });
+  it('🔴 connexion sous l’adresse d’une agence : seuls ses espaces s’ouvrent, et aucun ne se dit qu’après le mot de passe', async () => {
+    const { server } = app({ espacesDeLaPage: async (o, ids) => new Set(o === 'https://paul.agences.exemple' ? [] : ids) });
+    const entrer = (origin: string, password = 'current-pass-123') => server.inject({ method: 'POST', url: '/auth/login', headers: { ...j.headers, origin }, payload: { email: 'known@x.fr', password } });
+    const refus = await entrer('https://paul.agences.exemple');
+    expect([refus.statusCode, refus.json()]).toEqual([403, { error: 'Votre compte n’a aucun espace à cette adresse.' }]);
+    expect((await entrer('https://paul.agences.exemple', 'faux')).statusCode).toBe(401);
+    expect((await entrer('https://mba.messagingme.app')).statusCode).toBe(200);
+  });
+
   it('🔴 demandé depuis la console d’une agence, le lien y ramène ; une origine étrangère ne choisit rien', async () => {
     const { server, cap } = app({ consoleDeLaPage: async (o) => (o === 'https://paul.agences.exemple' ? o : 'https://mba.messagingme.app') });
     for (const origin of ['https://paul.agences.exemple', 'https://hostile.test']) {

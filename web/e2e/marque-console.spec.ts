@@ -1,0 +1,91 @@
+import { test, expect, type Page } from './aide/test';
+
+/**
+ * LA CONSOLE SOUS L'ADRESSE D'UNE AGENCE (marque blanche, lot 2). `*.localhost` mène à cette machine dans Chromium : la page est
+ * vraiment servie sous un autre nom, et c'est le build qui choisit l'API, la politique de sécurité et les redirections.
+ * ⚠️ Seulement avec la topologie `vercel`, dont le build porte `NEXT_PUBLIC_DOMAINE_AGENCES` (`playwright.config.ts`).
+ */
+test.skip(process.env.E2E_TOPOLOGIE !== 'vercel', 'le build de cette topologie n’a pas de domaine d’agence');
+
+const PAUL = 'http://paul.agences.localhost:3000';
+const API = 'https://api.agences.localhost';
+const MARQUE = { nom: 'Agence Paul', couleur: '#8a1c5b', emailSupport: 'aide@paul.test', logo: null };
+const NOTRE_NOM = /messaging ?me/i;
+const LIMITES = { membres: 1, contacts: 500, envoisModelesMois: 1000, automations: 3 };
+const LIGNE = { fonctions: ['console', 'assistants', 'traduction'], limites: LIMITES };
+const offre = (agence: unknown) => ({
+  offre: 'solo', agence, ...LIGNE, usage: { envoisModelesMois: 3, contacts: 10, automations: 1, membres: 1 },
+  grille: { free: LIGNE, solo: LIGNE, pro: LIGNE, entreprise: LIGNE }, upgradeUrl: 'https://console.e2e.test/offre',
+});
+
+async function api(page: Page, base: string, o: { marque?: unknown; agence?: unknown } = {}) {
+  const demandes: string[] = [];
+  await page.route(`${base}/**`, async (route) => {
+    const chemin = new URL(route.request().url()).pathname.replace('/api/backend', '');
+    demandes.push(chemin);
+    const json = (b: unknown) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(b) });
+    if (chemin === '/marque') return json({ marque: o.marque ?? null });
+    if (chemin.endsWith('/offre')) return json(offre(o.agence ?? null));
+    return json({});
+  });
+  return demandes;
+}
+const session = (page: Page, tenantId = 't-marie') => page.addInitScript((t) => window.localStorage.setItem('mba.session', JSON.stringify({ token: 'j', email: 'marie@e2e.test', role: 'admin', tenantId: t })), tenantId);
+const accent = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand-600').trim());
+
+test('🔴 la connexion : la marque de l’agence, ni la nôtre, ni Google, ni inscription ; la page appelle l’API neutre', async ({ page }) => {
+  const demandes = await api(page, API, { marque: MARQUE });
+  const reponse = await page.goto(`${PAUL}/login`);
+  expect(await reponse!.text()).not.toMatch(/Messaging Me/);
+  await expect(page.getByRole('heading', { level: 1 }).getByRole('img', { name: 'Agence Paul' })).toBeVisible();
+  await expect(page).toHaveTitle('Agence Paul');
+  await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible();
+  await expect(page.getByText('Créer un espace')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(NOTRE_NOM);
+  expect(demandes).toEqual(['/marque']);
+  expect(await accent(page)).toBe('138 28 91');
+});
+
+test('🔴 sans marque validée, la page est neutre, jamais la nôtre', async ({ page }) => {
+  await api(page, API);
+  await page.goto(`${PAUL}/login`);
+  await expect(page.getByRole('heading', { level: 1 }).getByRole('img', { name: 'Console' })).toBeVisible();
+  await expect(page).toHaveTitle('Console');
+  await expect(page.locator('body')).not.toContainText(NOTRE_NOM);
+  expect(await accent(page)).toBe('0 102 170');
+});
+
+for (const chemin of ['/accueil', '/inbox', '/contacts', '/campaigns', '/templates', '/automations', '/agents', '/integrations', '/widgets', '/offre', '/admin', '/compte', '/support', '/securite', '/connecter-whatsapp', '/webhooks', '/developers/keys', '/developers/evenements']) {
+  test(`🔴 ${chemin} : un marchand n’y lit jamais notre nom, ni n’y suit un lien vers nos sites`, async ({ page }) => {
+    await session(page);
+    await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
+    await page.goto(`${PAUL}${chemin}`);
+    await expect(page.getByRole('img', { name: 'Agence Paul' }).first()).toBeAttached();
+    await page.waitForLoadState('networkidle');
+    expect(await page.locator('body').innerText()).not.toMatch(NOTRE_NOM);
+    expect(await page.locator('a[href*="messagingme"]:visible').count()).toBe(0);
+    await expect(page).toHaveTitle('Agence Paul');
+  });
+}
+
+test('🔴 nos propres pages ne s’ouvrent pas sous l’adresse d’une agence', async ({ request }) => {
+  for (const chemin of ['/ops', '/signup', '/demarrer', '/developers/api/quickstart', '/developers/mcp', '/tuto-hubspot', '/llms.txt']) {
+    const r = await request.get(`http://127.0.0.1:3000${chemin}`, { headers: { host: 'paul.agences.localhost' }, maxRedirects: 0 });
+    expect([r.status(), r.headers().location], chemin).toEqual([307, '/accueil']);
+  }
+  expect((await request.get('http://127.0.0.1:3000/icon.svg', { headers: { host: 'paul.agences.localhost' }, maxRedirects: 0 })).headers().location).toBe('/icone-neutre.svg');
+});
+
+test('🔴 par notre adresse, un marchand voit la marque de son agence, et un client direct garde la nôtre', async ({ page }) => {
+  await session(page);
+  await api(page, 'http://127.0.0.1:3000/api/backend', { agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
+  await page.goto('/contacts');
+  await expect(page.getByRole('img', { name: 'Agence Paul' }).first()).toBeVisible();
+  await expect(page).toHaveTitle('Agence Paul');
+  await page.unroute('http://127.0.0.1:3000/api/backend/**');
+  await api(page, 'http://127.0.0.1:3000/api/backend');
+  await page.goto('/contacts');
+  await expect(page.getByRole('img', { name: 'Messaging Me' }).first()).toBeVisible();
+  await expect(page).toHaveTitle('Messaging Me');
+  expect(await accent(page)).toBe('0 102 170');
+});

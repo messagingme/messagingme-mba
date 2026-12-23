@@ -42,6 +42,11 @@ body {
   }
 }
 
+/* Chez une agence, aucun lien ne mène à nos sites (aide, tarifs, conditions) : ils portent notre nom. */
+html[data-marque='agence'] a[href*='messagingme'] {
+  display: none;
+}
+
 /*
  * Export PDF : une carte porte la classe `zone-impression` le temps de l'impression (cf. lib/impression.ts),
  * et tout le reste de la page disparaît de la feuille.

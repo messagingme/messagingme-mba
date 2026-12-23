@@ -11,6 +11,7 @@
 import { getSession, clearSession } from './session';
 import { baseDe, langueInitiale, sourcesDeLangue, type Langue, type Locale } from './locale';
 import { estCorpsCodeRefuse } from './second-facteur';
+import { DOMAINE_AGENCES, estAdresseDAgence, nommerIci } from './marque';
 import { typeDeBlobSur } from './piece-jointe';
 import { CORPS_OPAQUE_5XX } from './partage/textes-serveur';
 import { ACCES_SUSPENDU_EVENT, OFFRE_REFUSEE_EVENT, estAccesSuspendu, lireRefusOffre, lireSiegeRequis } from './offre';
@@ -38,10 +39,10 @@ const NOTRE_BASE = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '') |
  * lirait dans chaque requête du navigateur. Choisi d'après la page, un seul build sert toutes les agences.
  */
 export function baseDeLaPage(hote: string, domaine: string, notre: string): string {
-  return domaine !== '' && hote.toLowerCase().endsWith(`.${domaine}`) ? `https://api.${domaine}` : notre;
+  return estAdresseDAgence(hote, domaine) ? `https://api.${domaine}` : notre;
 }
 export const BASE = baseDeLaPage(
-  typeof window === 'undefined' ? '' : window.location.hostname, process.env.NEXT_PUBLIC_DOMAINE_AGENCES ?? '', NOTRE_BASE,
+  typeof window === 'undefined' ? '' : window.location.hostname, DOMAINE_AGENCES, NOTRE_BASE,
 );
 
 /**
@@ -84,7 +85,7 @@ export class ApiError extends Error {
      */
     public readonly attenteMs?: number,
   ) {
-    super(message);
+    super(nommerIci(message));
   }
 }
 

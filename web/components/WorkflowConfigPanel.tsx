@@ -4,6 +4,7 @@ import type { TemplateSummary, FlowSummary, TagCount, UserFieldDef, EmailAccount
 import type { AgentResume } from '@/lib/api-agent';
 import Link from 'next/link';
 import { useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { nomDeLOffre } from '@/lib/offre';
 import { cibleDisparue, groupesProposes, patchDuChoix, PREFIXE_GROUPE, valeurDuSelecteur, type GroupesDuBloc } from '@/lib/cible-du-bloc';
 import { nodeMetaOf } from '@/lib/nodeMeta';
@@ -153,6 +154,7 @@ function EditeurAction({ tenantId, sa, tags, fields, onPatch, onCommitTag }: {
   onCommitTag: (v: string) => void;
 }) {
   const t = useT();
+  const chezNous = useChezNous();
   const kind = (sa.actionKind as string) ?? 'add_tag';
   return (
     <div className="space-y-2">
@@ -167,7 +169,7 @@ function EditeurAction({ tenantId, sa, tags, fields, onPatch, onCommitTag }: {
           <option value="clear_field">{t('Vider des champs', 'Clear fields')}</option>
           <option value="set_optin">{t('Passer en opt-in', 'Mark as opted in')}</option>
           <option value="set_optout">{t('Passer en opt-out', 'Mark as opted out')}</option>
-          <option value="google_sheets">{t('Écrire dans Google Sheets', 'Write to Google Sheets')}</option>
+          {(chezNous || kind === 'google_sheets') && <option value="google_sheets">{t('Écrire dans Google Sheets', 'Write to Google Sheets')}</option>}
         </select>
       </div>
       {kind === 'set_optin' || kind === 'set_optout' ? (

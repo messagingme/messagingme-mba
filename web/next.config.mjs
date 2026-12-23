@@ -161,6 +161,13 @@ const nextConfig = {
       { source: '/parametres/credit', destination: '/offre?tab=credit', permanent: false },
       { source: '/mba', destination: '/mba/parametres', permanent: false },
       { source: '/dashboard/erreurs', destination: '/securite/erreurs', permanent: false },
+      // 🔴 SOUS L'ADRESSE D'UNE AGENCE, les pages qui n'existent qu'à notre nom : l'exploitation, l'inscription libre, la vente,
+      // les documentations publiques. Et notre icône, que chaque page appelle.
+      ...(domaineAgences === '' ? [] : [
+        ...['/ops', '/signup', '/demarrer', '/paiement-recu', '/tuto-hubspot', '/tuto-salesforce', '/developers/api/:reste*', '/developers/mcp', '/llms:reste*']
+          .map((source) => ({ source, has: pageDAgence, destination: '/accueil', permanent: false })),
+        { source: '/icon.svg', has: pageDAgence, destination: '/icone-neutre.svg', permanent: false },
+      ]),
     ];
   },
 
