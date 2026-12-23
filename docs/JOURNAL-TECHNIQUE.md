@@ -5,6 +5,34 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : les pages de proposition se créent dans `/ops`, avec leur devis Pennylane, leur logo et nos documents RSSI
+
+Plan `docs/superpowers/plans/2026-12-22-pages-devis.md`, six lots, une livraison, migration 0371 (`avant`).
+
+- **Pourquoi** : les deux premières pages avaient demandé un dossier, un chiffrement et une fonction Vercel chacune, donc un
+  développeur à chaque prix changé. La troisième se remplit dans un formulaire.
+- **Un seul calcul** (`web/lib/partage/proposition.ts`) sert la page, l'écran et le devis. Vérifié contre l'ancien calcul sur
+  2 000 jeux de réglages tirés au hasard : même total au centime, même devis ligne à ligne.
+- **Ce que la vraie comptabilité a montré, et qu'aucune documentation ne disait** : une ligne à quantité nulle fait refuser le
+  devis entier. Toute page sans message marketing n'aurait jamais eu le sien. Le faux des tests acceptait tout ; il refuse
+  désormais la même chose que la vraie.
+- **Ce que les relectures ont trouvé, corrigé avant la mise en ligne** : une page archivée puis renommée pour un autre client
+  s'ouvrait encore avec le mot de passe du premier ; un navigateur qui interdit le stockage laissait la page blanche ; une
+  session d'exploitation qui finissait pendant la saisie effaçait tout ; « 12 50 » se lisait 1 250.
+- **Un devis accepté puis archivé passait pour mort** (Pennylane garde son état et ajoute une date d'archivage) : un second devis
+  serait né à côté d'un devis signé. Et un devis accepté montrait le montant qu'on lui connaissait, pas celui du PDF.
+- **La réponse à un enregistrement portait la page relue après le devis**, donc parfois la version d'un collègue : l'enregistrement
+  suivant l'effaçait sans 409. Relire une page pour en rendre une partie, c'est en rendre une partie seulement.
+- **L'aperçu d'un logo SVG en `blob:`** vivait dans l'origine de la console : ouvert dans un onglet, un SVG piégé y lisait la session
+  d'exploitation (rejoué dans un navigateur). En `data:`, son origine est opaque.
+- **Un site piégé gelait la recherche du logo dix-neuf secondes** (une expression régulière qui repartait de chaque lettre) :
+  trouvé par l'essai écrit pour ça, pas par la relecture du code.
+- **En production le 2026-12-23** (`47f8e75bd`, run 51217473162 ; 0368, 0370 et 0371 jouées avant le code). Relu en base : les deux tables,
+  leurs contraintes et leurs index, tous valides. Dans un vrai navigateur, la vitrine lit les réponses de `/propositions/` et rien
+  d'autre de l'API ; page inconnue et mauvais mot de passe rendent la même réponse. La recherche du logo, jouée depuis Scaleway sur
+  quatre sites, en trouve un à chaque fois, parfois une simple icône d'onglet : l'écran laisse poser le sien. Reste l'essai réel, une
+  page créée par une personne et menée jusqu'au devis, une fois les deux clés posées dans Scaleway (`DEPLOY.md`).
+
 ## 2026-12-23 : l'aide WhatsApp à la connexion du numéro, le champ de la console
 
 Au-dessus du bouton qui ouvre la fenêtre de Meta, un champ facultatif : « Votre numéro WhatsApp, pour vous aider si ça
