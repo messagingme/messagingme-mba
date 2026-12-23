@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : l'aide WhatsApp à la connexion du numéro, le champ de la console
+
+Au-dessus du bouton qui ouvre la fenêtre de Meta, un champ facultatif : « Votre numéro WhatsApp, pour vous aider si ça
+bloque ». Le laisser vaut accord, et la phrase dessous le dit. Il part en quittant le champ et au toucher du bouton (sur un iPhone,
+toucher un bouton ne fait pas toujours quitter le champ, et l'onglet part chez Meta), sans jamais retenir la fenêtre. L'indicatif du pays est déjà écrit, visible et modifiable ; le serveur refuse un
+numéro sans indicatif. Le champ n'apparaît que si le serveur le demande (`aideWhatsApp` dans la configuration) : tant que
+l'espace d'aide n'est pas branché, l'écran ne change pour personne. Sept langues, console et page du lien de Claude Code.
+
+🔴 La relecture a trouvé un retrait qui se perdait : après un numéro refusé ou une panne, vider le champ n'envoyait plus rien,
+et l'assistant aurait écrit à quelqu'un qui avait retiré son numéro. Un échec veut dire « on ne sait plus ce que le serveur
+garde », jamais « il ne garde rien » : tout repart, et un numéro remplacé par un numéro refusé retire l'ancien.
+
 ## 2026-12-22 : l'aide WhatsApp à la connexion du numéro, le serveur (éteint)
 
 Environ 70 espaces par mois ouvrent la fenêtre de Meta et n'en sortent pas avec un numéro ; 17 connexions réussies sur 19

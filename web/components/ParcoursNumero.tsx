@@ -10,6 +10,7 @@ import { casDuModeOperatoire } from '@/lib/partage/mode-operatoire';
 import { useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Bouton, classesBouton, type TailleBouton } from '@/components/Bouton';
 import { BoutonFenetreMeta } from '@/components/BoutonFenetreMeta';
+import { ChampAideWhatsApp, useNumeroAide } from '@/components/ChampAideWhatsApp';
 import { Icone } from '@/components/Icone';
 import { useLocale, useT } from '@/lib/i18n';
 import { redirectionPossible, useConnexionNumero, useSignalerPageOuverte } from '@/lib/connexion-numero';
@@ -359,7 +360,12 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
     codeAvantOuverture.current = dernierRecuLe.current;
     setCode(null);
   };
+  // Le numéro WhatsApp du client, pour l'aider si ça bloque (2026-12-22) : seulement quand le serveur le demande.
+  const aide = useNumeroAide(api);
+  const demanderNumero = connexion.cfg?.aideWhatsApp === true;
+  const laisserNumero = () => { if (demanderNumero) void aide.laisser(); };
   const ouvrir = () => {
+    laisserNumero();
     oublierCode();
     void connexion.connect(ligne ? { parLaLigne: true } : {});
   };
@@ -407,9 +413,13 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
 
   // Par la ligne (lot 3v), la fenêtre attend la solution du partenaire : sans elle, rien ne s'ouvre par la carte chez Meta.
   const pret = connexion.cfg?.enabled === true && (!ligne || (connexion.cfg.solutionId ?? null) !== null);
+  const champAide = demanderNumero ? <ChampAideWhatsApp aide={aide} /> : null;
   const boutonFenetre = (
-    <BoutonFenetreMeta connexion={connexion} pret={pret} onClick={ouvrir} testid="ouvrir-fenetre-meta"
-      aFaire={{ fr: 'Ouvrir la fenêtre de Meta', en: 'Open the Meta window' }} />
+    <>
+      {champAide}
+      <BoutonFenetreMeta connexion={connexion} pret={pret} onClick={ouvrir} testid="ouvrir-fenetre-meta"
+        aFaire={{ fr: 'Ouvrir la fenêtre de Meta', en: 'Open the Meta window' }} />
+    </>
   );
   // Le numéro fourni par la fenêtre de Meta, en vidéo (lot 6 de l'aide à la connexion) : pas pour l'application, ni pour
   // la ligne, dont la fenêtre n'est pas celle que montre le film.
@@ -431,8 +441,11 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
     : choix === 'coexistence' || choix === 'fourni_application' ? PREREQUIS_META.slice(0, 1)
       : choix === 'fourni' ? PREREQUIS_META.slice(0, 2) : PREREQUIS_META;
   const boutonCoexistence = (taille: TailleBouton = 'normale') => (
-    <BoutonFenetreMeta connexion={connexion} pret={pret} taille={taille} testid="ouvrir-fenetre-coexistence" aFaire={redirection ? REDIRECTION_BOUTON : COEXISTENCE_BOUTON}
-      onClick={() => { void connexion.connect({ coexistence: true }); }} />
+    <>
+      {champAide}
+      <BoutonFenetreMeta connexion={connexion} pret={pret} taille={taille} testid="ouvrir-fenetre-coexistence" aFaire={redirection ? REDIRECTION_BOUTON : COEXISTENCE_BOUTON}
+        onClick={() => { laisserNumero(); void connexion.connect({ coexistence: true }); }} />
+    </>
   );
   /**
    * La carte qui garde l'application WhatsApp Business : ouverte par un lien de Claude, par « Vous pouvez le garder », ou
@@ -803,8 +816,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       <ValidationConnexion visible={connexion.validation} />
       {/* #3441072 : le numéro sert dans l'application ; la sortie rouvre la fenêtre en la gardant (lot D du 2026-12-17). La
           ligne de crédit exclut l'application : pas de bouton par elle. */}
-      <AideErreurMeta code={connexion.erreurMeta} garder={ligne || choix === 'fourni' ? undefined : () => { void connexion.connect({ coexistence: true }); }} />
-      <ContactPerdu connexion={connexion} avantDeReprendre={oublierCode} />
+      <AideErreurMeta code={connexion.erreurMeta} garder={ligne || choix === 'fourni' ? undefined : () => { laisserNumero(); void connexion.connect({ coexistence: true }); }} />
+      <ContactPerdu connexion={connexion} avantDeReprendre={() => { laisserNumero(); oublierCode(); }} />
       {casMeta && !connecte && (panneauMeta ? (
         <ModeOperatoire cas={casMeta} fenetreOuverte={connexion.busy && !redirection} toujoursLa={connexion.toujoursLa} numero={choix === 'fourni' ? numero : null} code={choix === 'fourni' ? code : null}
           onMasquer={() => setPanneauMeta(false)} onEcrire={ecrireAuSupport ? () => setEcrire(true) : undefined} />

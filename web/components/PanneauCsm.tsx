@@ -474,7 +474,7 @@ function pageModifiee(): boolean {
  * Une écriture qui n'enregistre rien de la page : un essai, un aperçu, une route du CSM lui-même, ou un fichier déposé dans
  * la médiathèque (le bouton du panneau, lot 6, ou le champ d'image d'un formulaire, que son « Enregistrer » garde ensuite).
  */
-const ECRITURE_SANS_ENREGISTREMENT = /\/csm\/|\/(?:test|apercu|preview)(?:$|[/?])|\/embedded-signup\/(?:etape|contact-perdu)(?:$|[/?])|\/rcs\/media(?:$|[/?])/;
+const ECRITURE_SANS_ENREGISTREMENT = /\/csm\/|\/(?:test|apercu|preview)(?:$|[/?])|\/embedded-signup\/(?:etape|contact-perdu|aide)(?:$|[/?])|\/rcs\/media(?:$|[/?])/;
 
 /**
  * CE QUE LA CONSOLE A ANNONCÉ ET QUE LE PANNEAU N'A PAS ENCORE TRANSMIS (4.5) : le dernier essai d'un appel, et la dernière

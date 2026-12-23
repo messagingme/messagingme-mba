@@ -109,7 +109,7 @@ export async function mockAccueil(
      * L'inscription par la fenêtre Meta (lot 3b) : la configuration allumée, et la réponse de `POST
      * /embedded-signup/complete`. Absente : `{}`, donc le bouton de connexion reste éteint.
      */
-    inscription?: { complete: unknown; posts?: unknown[] };
+    inscription?: { complete: unknown; posts?: unknown[]; config?: Record<string, unknown> };
   } = {},
 ): Promise<void> {
   await page.addInitScript((s) => {
@@ -267,7 +267,7 @@ export async function mockAccueil(
       return json({ agents: [{ id: r.id, label: r.label, status: 'active', sorties: [], modele: '' }], repondeurAgentId: r.id });
     }
     if (over.inscription && url.endsWith('/embedded-signup/config')) {
-      return json({ enabled: true, appId: 'app-e2e', configId: 'cfg-e2e', graphVersion: 'v25.0' });
+      return json({ enabled: true, appId: 'app-e2e', configId: 'cfg-e2e', graphVersion: 'v25.0', ...over.inscription.config });
     }
     if (over.inscription && url.endsWith('/embedded-signup/complete')) {
       over.inscription.posts?.push(route.request().postDataJSON());
