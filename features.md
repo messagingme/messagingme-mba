@@ -5383,8 +5383,10 @@ boîte par sous-menu.
   le coût Scaleway du mois avec sa projection. **Clients** : la table des espaces et ses fenêtres. **Activation** (lot 0
   du CSM virtuel, 2026-12-04) : jusqu'où vont les espaces créés dans les 30, 90 ou 365 derniers jours (numéro relié,
   agent IA actif, scénario publié, automation allumée, bulle posée, modèle envoyé, conversation entrante), chacun avec
-  ses étapes en J+n depuis l'inscription, l'état de son essai Pro, et le taux de passage de l'essai au payant ; nos
-  propres espaces (une adresse @messagingme.fr) sont masqués par défaut. **Connexions** (2026-12-15) : qui connecte son
+  ses étapes en J+n depuis l'inscription, l'état de son essai Pro, et le taux de passage de l'essai au payant ; vos
+  espaces et ceux de l'équipe (une adresse @messagingme.fr) sont masqués par défaut. Dans ces deux onglets et dans
+  **Connexions**, vos espaces (ceux où votre adresse, ou un de ses alias `+`, a un compte) portent la marque « à moi », et
+  un choix montre tous les espaces, les vôtres ou les autres (2026-12-23). **Connexions** (2026-12-15) : qui connecte son
   numéro, par où (la console, le lien de Claude Code, Claude lui-même) et où il bute, sur 1, 7 ou 30 jours, les espaces
   pas encore connectés en tête avec leurs échecs ; un clic ouvre la frise de l'espace, étape par étape (page ouverte,
   fenêtre de Meta ouverte, fermée avant la fin avec l'écran de Meta, fermée sur une erreur avec son code, sans retour,

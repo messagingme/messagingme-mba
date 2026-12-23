@@ -172,6 +172,24 @@ export class PgActivationStore {
       };
     });
   }
+
+  /**
+   * LES ESPACES D'UNE BOÎTE MAIL (2026-12-23) : ceux où cette adresse a un compte, donc ceux qu'elle a créés ou qu'elle
+   * gère. Un alias (`nom+essai@`) arrive dans la même boîte : il compte pour elle. Un compte désactivé aussi (elle l'a
+   * géré), une invitation jamais acceptée non. Seuls des identifiants d'espace sortent.
+   */
+  async espacesDe(adresse: string): Promise<string[]> {
+    return enTransaction(this.pool, async (client) => {
+      await client.query('set transaction read only');
+      await client.query(`set local statement_timeout = '20s'`);
+      return (await client.query<{ tenant_id: string }>(
+        `select distinct tenant_id from users
+          where not invitation_en_attente
+            and regexp_replace(lower(email), '\\+[^@]*@', '@') = regexp_replace(lower($1::text), '\\+[^@]*@', '@')`,
+        [adresse],
+      )).rows.map((r) => r.tenant_id);
+    });
+  }
 }
 
 export interface LigneAction {

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { buildServer } from '../src/server';
-import { accesOps } from './acces-ops';
+import { ADRESSE_OPS, accesOps } from './acces-ops';
 import { FakeQueue } from './fake-queue';
 import type { OpsActivationDeps } from '../src/http/ops-activation';
 import { PgActivationStore, fusionnerFil, type LigneEmail } from '../src/ops/activation.pg';
@@ -176,7 +176,7 @@ describe('GET /ops/activation', () => {
   function monter(lire: (jours: CohorteJours) => Promise<VueActivation>) {
     const demandes: CohorteJours[] = [];
     const deps: OpsActivationDeps = {
-      lecteur: { lire: async (jours) => { demandes.push(jours); return lire(jours); }, fil: async () => null },
+      lecteur: { lire: async (jours) => { demandes.push(jours); return lire(jours); }, fil: async () => null, espacesDe: async () => [] },
     };
     return { server: buildServer({ queue: new FakeQueue(), auth: acces.auth, opsActivation: deps }), demandes };
   }
@@ -221,6 +221,34 @@ describe('GET /ops/activation', () => {
   it('sans lecteur, la route n’existe pas (l’écran le dit, comme les autres onglets)', async () => {
     const server = buildServer({ queue: new FakeQueue(), auth: acces.auth });
     expect((await server.inject({ method: 'GET', url: '/ops/activation', headers: ops })).statusCode).toBe(404);
+    await server.close();
+  });
+});
+
+describe('GET /ops/mes-espaces', () => {
+  const acces = accesOps();
+  const monter = (espacesDe: (adresse: string) => Promise<string[]>) => buildServer({
+    queue: new FakeQueue(), auth: acces.auth,
+    opsActivation: { lecteur: { lire: async () => { throw new Error('non lu'); }, fil: async () => null, espacesDe } },
+  });
+
+  it('🔴 l’adresse est celle de la session d’exploitation, jamais celle de la requête ; sans session, 401 sans lecture', async () => {
+    const lues: string[] = [];
+    const server = monter(async (adresse) => { lues.push(adresse); return ['t-1', 't-2']; });
+    expect((await server.inject({ method: 'GET', url: '/ops/mes-espaces' })).statusCode).toBe(401);
+    expect(lues).toEqual([]);
+    const r = await server.inject({ method: 'GET', url: '/ops/mes-espaces?adresse=autre@exemple.test', headers: await acces.entetes(server) });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ adresse: ADRESSE_OPS, espaces: ['t-1', 't-2'] });
+    expect(lues).toEqual([ADRESSE_OPS]);
+    await server.close();
+  });
+
+  it('une lecture en échec : 503 sans détail', async () => {
+    const server = monter(async () => { throw new Error('canceling statement'); });
+    const r = await server.inject({ method: 'GET', url: '/ops/mes-espaces', headers: await acces.entetes(server) });
+    expect(r.statusCode).toBe(503);
+    expect(r.body).not.toContain('statement');
     await server.close();
   });
 });
@@ -318,7 +346,7 @@ describe('GET /ops/activation/:code/fil', () => {
   function monter(fil: (code: string) => Promise<VueFil | null>) {
     const demandes: string[] = [];
     const deps: OpsActivationDeps = {
-      lecteur: { lire: async () => { throw new Error('non attendu'); }, fil: async (c) => { demandes.push(c); return fil(c); } },
+      lecteur: { lire: async () => { throw new Error('non attendu'); }, fil: async (c) => { demandes.push(c); return fil(c); }, espacesDe: async () => [] },
     };
     return { server: buildServer({ queue: new FakeQueue(), auth: acces.auth, opsActivation: deps }), demandes };
   }

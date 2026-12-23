@@ -826,6 +826,11 @@ export function getOpsActivation(sessionOps: string, jours: CohorteJours): Promi
   return appelOps(sessionOps, `/ops/activation?jours=${jours}`);
 }
 
+/** Les espaces où l'exploitant connecté a un compte ; 404 sur une API plus ancienne : les onglets cachent alors le choix. */
+export function getMesEspacesOps(sessionOps: string): Promise<{ adresse: string; espaces: string[] }> {
+  return appelOps(sessionOps, '/ops/mes-espaces');
+}
+
 /** Le fil d'un espace (onglet « Activation ») : ses actions et ses e-mails du produit, dans l'ordre. */
 export function getOpsFil(sessionOps: string, code: string): Promise<VueFil> {
   return appelOps(sessionOps, `/ops/activation/${encodeURIComponent(code)}/fil`);

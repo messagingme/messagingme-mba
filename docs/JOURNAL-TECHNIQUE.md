@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : mes espaces et les autres, dans trois onglets de `/ops`
+
+Demande de Julien : distinguer, dans Clients, Activation et Connexions, les espaces créés ou gérés avec sa boîte mail de tous
+les autres. Une route de plus, `GET /ops/mes-espaces`, plutôt qu'un champ dans les trois lectures : une seule définition, lue
+une fois par la page, et une API plus ancienne laisse les onglets comme avant.
+
+- **À moi = un compte à cette adresse dans l'espace**, alias `+` et compte désactivé compris. Rien en base ne garde l'adresse
+  de qui a créé un espace : le compte du créateur en tient lieu, et le supprimer fait passer l'espace chez les autres.
+- **Activation** : la case « Masquer nos espaces » ne disait pas lesquels étaient à lui. Elle ne vise plus que l'équipe, et le
+  choix s'ouvre sur « Les autres ».
+
 ## 2026-12-23 : l'inscription en un geste, sans barre de cookies ni case à cocher
 
 Julien, devant la barre de cookies du tunnel : « les mecs ont déjà appuyé sur un bouton pour rentrer et là on leur redemande un

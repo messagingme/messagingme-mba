@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { PreHandler } from '../auth/middleware';
+import { auteurOps, type PreHandler } from '../auth/middleware';
 import { journaliser } from '../lib/journal';
 import { messageDe } from '../lib/erreur';
 import {
@@ -17,6 +17,8 @@ export interface OpsActivationDeps {
     lire(jours: CohorteJours): Promise<VueActivation>;
     /** Le fil d'un espace (plan 2026-12-18) ; `null` : aucun espace ne porte ce code. */
     fil(code: string): Promise<VueFil | null>;
+    /** Les identifiants des espaces où cette adresse a un compte. */
+    espacesDe(adresse: string): Promise<string[]>;
   };
 }
 
@@ -44,6 +46,18 @@ export function registerOpsActivation(app: FastifyInstance, deps: OpsActivationD
       // Le délai de la lecture (20 s) ou une base qui ne répond pas : l'écran le dit, sans détail de la requête.
       journaliser('error', 'ops_activation_illisible', { err: messageDe(err) });
       return reply.code(503).send({ error: 'activation illisible pour le moment' });
+    }
+  });
+
+  // Les espaces de l'exploitant connecté (son adresse vient de la session, jamais de la requête) : les onglets Clients,
+  // Activation et Connexions les distinguent des autres.
+  app.get('/ops/mes-espaces', { preHandler: garde }, async (req, reply) => {
+    const adresse = auteurOps(req);
+    try {
+      return reply.code(200).send({ adresse, espaces: await deps.lecteur.espacesDe(adresse) });
+    } catch (err) {
+      journaliser('error', 'ops_mes_espaces_illisible', { err: messageDe(err) });
+      return reply.code(503).send({ error: 'espaces illisibles pour le moment' });
     }
   });
 

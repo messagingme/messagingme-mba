@@ -9,7 +9,9 @@ import { Squelette } from '@/components/Squelette';
 import { MbaNotice } from '@/components/MbaNotice';
 import { Bouton } from '@/components/Bouton';
 import { OpsFilEspace } from '@/components/OpsFilEspace';
+import { ChoixDesEspaces, MarqueAMoi } from '@/components/OpsMesEspaces';
 import { inputClsAuto } from '@/lib/ui';
+import { estAMoi, garderEspace, type ChoixEspaces, type MesEspaces } from '@/lib/ops-filtre';
 import {
   CODE_FIL_RE, COHORTE_PAR_DEFAUT, COHORTES_JOURS, DOMAINE_INTERNE, ETAPES_ACTIVATION, LIMITE_ESPACES_ACTIVATION, bilanDesEssais, entonnoir,
   joursEntre, type CohorteJours, type EtatEssai, type LigneActivation, type VueActivation,
@@ -18,16 +20,17 @@ import {
 /**
  * L'ONGLET « ACTIVATION » DE `/ops` (lot 0 du CSM virtuel, plan `docs/superpowers/plans/2026-12-04-csm-lot0-activation.md`) :
  * où les espaces s'arrêtent dans la mise en service, et combien d'essais Pro passent au payant. L'entonnoir et le bilan
- * se calculent sur les espaces affichés : masquer les nôtres (une adresse `@messagingme.fr` parmi les membres actifs,
- * jugée par le serveur, qui ne transmet pas les adresses) les retire des deux. Sa propre route, relue à chaque changement de fenêtre ; un 404 dit que l'API ne l'a pas encore.
+ * se calculent sur les espaces affichés : à l'ouverture, ni les miens (`GET /ops/mes-espaces`) ni ceux de l'équipe (une
+ * adresse `@messagingme.fr` parmi les membres actifs, jugée par le serveur, qui ne transmet pas les adresses). Sa propre route, relue à chaque changement de fenêtre ; un 404 dit que l'API ne l'a pas encore.
  */
-export function OpsActivation({ jeton, onPerdue }: { jeton: string; onPerdue: () => void }) {
+export function OpsActivation({ jeton, miens, onPerdue }: { jeton: string; miens: MesEspaces; onPerdue: () => void }) {
   const t = useT();
   const { locale } = useLocale();
   const [jours, setJours] = useState<CohorteJours>(COHORTE_PAR_DEFAUT);
   const [vue, setVue] = useState<VueActivation | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
-  const [masquerLesNotres, setMasquerLesNotres] = useState(true);
+  const [choix, setChoix] = useState<ChoixEspaces>('autres');
+  const [masquerEquipe, setMasquerEquipe] = useState(true);
   const [essaisSeulement, setEssaisSeulement] = useState(false);
   /** Le fil ouvert (plan 2026-12-18) : par le champ ou par un clic sur le code d'une ligne. */
   const [filCode, setFilCode] = useState<string | null>(null);
@@ -50,7 +53,8 @@ export function OpsActivation({ jeton, onPerdue }: { jeton: string; onPerdue: ()
   }, [jeton, jours, onPerdue, t]);
 
   const affiches = useMemo(() => (vue?.espaces ?? []).filter((l) =>
-    (!masquerLesNotres || !l.notre) && (!essaisSeulement || l.essai.etat !== 'aucun')), [vue, masquerLesNotres, essaisSeulement]);
+    garderEspace(choix, miens, l.id) && (!masquerEquipe || !l.notre || estAMoi(miens, l.id))
+    && (!essaisSeulement || l.essai.etat !== 'aucun')), [vue, choix, miens, masquerEquipe, essaisSeulement]);
   const etapes = useMemo(() => entonnoir(affiches), [affiches]);
   const essais = useMemo(() => bilanDesEssais(affiches), [affiches]);
 
@@ -68,9 +72,10 @@ export function OpsActivation({ jeton, onPerdue }: { jeton: string; onPerdue: ()
             {COHORTES_JOURS.map((j) => <option key={j} value={j}>{t(`${j} jours`, `${j} days`)}</option>)}
           </select>
         </label>
+        <ChoixDesEspaces miens={miens} choix={choix} onChoix={setChoix} />
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={masquerLesNotres} onChange={(e) => setMasquerLesNotres(e.target.checked)} data-testid="ops-activation-masquer" />
-          {t(`Masquer nos espaces (une adresse ${DOMAINE_INTERNE})`, `Hide our workspaces (an ${DOMAINE_INTERNE} address)`)}
+          <input type="checkbox" checked={masquerEquipe} onChange={(e) => setMasquerEquipe(e.target.checked)} data-testid="ops-activation-masquer" />
+          {t(`Masquer ceux de l’équipe (une adresse ${DOMAINE_INTERNE})`, `Hide the team’s (an ${DOMAINE_INTERNE} address)`)}
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={essaisSeulement} onChange={(e) => setEssaisSeulement(e.target.checked)} data-testid="ops-activation-essais-seulement" />
@@ -180,10 +185,12 @@ export function OpsActivation({ jeton, onPerdue }: { jeton: string; onPerdue: ()
               <tbody className="divide-y divide-ink-100">
                 {affiches.length === 0 && (
                   <tr><td colSpan={3 + ETAPES_ACTIVATION.length} className="px-4 py-6 text-center text-xs text-ink-500">
-                    {t('Aucun espace dans cette fenêtre.', 'No workspace in this window.')}
+                    {vue.espaces.length === 0
+                      ? t('Aucun espace dans cette fenêtre.', 'No workspace in this window.')
+                      : t('Aucun espace avec ces choix.', 'No workspace with these choices.')}
                   </td></tr>
                 )}
-                {affiches.map((l) => <Ligne key={l.id} l={l} genereLe={vue.genereLe} onFil={setFilCode} />)}
+                {affiches.map((l) => <Ligne key={l.id} l={l} miens={miens} genereLe={vue.genereLe} onFil={setFilCode} />)}
               </tbody>
             </table>
           </div>
@@ -193,13 +200,13 @@ export function OpsActivation({ jeton, onPerdue }: { jeton: string; onPerdue: ()
   );
 }
 
-function Ligne({ l, genereLe, onFil }: { l: LigneActivation; genereLe: string; onFil: (code: string) => void }) {
+function Ligne({ l, miens, genereLe, onFil }: { l: LigneActivation; miens: MesEspaces; genereLe: string; onFil: (code: string) => void }) {
   const t = useT();
   const { locale } = useLocale();
   return (
     <tr data-testid={`ops-activation-ligne-${l.id}`}>
       <td className="px-4 py-3">
-        <div className="font-medium text-ink-900">{l.nom}</div>
+        <div className="font-medium text-ink-900">{l.nom}<MarqueAMoi miens={miens} id={l.id} /></div>
         <div className="text-xs text-ink-500">
           <button type="button" className="text-brand-600 underline-offset-2 hover:underline" onClick={() => onFil(l.code)}
             title={t('Voir le fil de cet espace', 'Show this workspace’s thread')} data-testid="ops-activation-fil">{l.code}</button>

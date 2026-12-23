@@ -9417,6 +9417,12 @@ espaces s'écrivent une fois, dans `web/lib/partage/activation.ts`, que le serve
   tranchés (convertis sur convertis et perdus).
 - Nos espaces (`notre`) : jugé en base, un membre actif à l'adresse `DOMAINE_INTERNE` ; les adresses ne sortent pas du
   serveur. Aucun drapeau ne distingue en base les autres espaces d'essai.
+- **Mes espaces et les autres** : `GET /ops/mes-espaces`, même module, rend les identifiants des espaces où l'adresse de
+  l'exploitant connecté a un compte (`espacesDe`), alias `+` et compte désactivé compris, invitation en attente exclue.
+  L'adresse vient de la session (`auteurOps`), jamais de la requête. La page la lit une fois pour les onglets Clients,
+  Activation et Connexions (`web/lib/ops-filtre.ts`, `web/components/OpsMesEspaces.tsx`) ; en échec, le choix et la
+  marque disparaissent et les listes restent entières. ⚠️ Un compte SUPPRIMÉ d'un espace ne laisse rien : cet espace
+  passe chez les autres. Activation s'ouvre sur « Les autres », ceux de l'équipe (`notre`) masqués par leur case.
 - **Le fil d'un espace** (plan `docs/superpowers/plans/2026-12-18-fil-d-un-espace-ops.md`) : `GET
   /ops/activation/:code/fil`, même module, même garde, même transaction bornée. L'espace par son code public ou son
   identifiant (deux paramètres de types distincts), puis, fusionnés du plus récent au plus ancien par `fusionnerFil` :
@@ -9429,8 +9435,8 @@ espaces s'écrivent une fois, dans `web/lib/partage/activation.ts`, que le serve
   `links2.resend-dns.com`, en DNS only chez Cloudflare), par lequel passent désormais les liens des e-mails, et le
   webhook écoute `email.opened` et `email.clicked`. Un e-mail parti avant l'allumage garde `ouvert_le` et `clique_le`
   nuls : ce nul ne dit pas « pas lu ».
-Tenu par `tests/ops-activation.test.ts`, `tests/integration/ops-activation.integration.test.ts` et
-`web/e2e/ops-activation.spec.ts`.
+Tenu par `tests/ops-activation.test.ts`, `tests/integration/ops-activation.integration.test.ts`,
+`web/e2e/ops-activation.spec.ts` et `web/e2e/ops-mes-espaces.spec.ts`.
 
 ### Le parcours de connexion du numéro (onglet « Connexions » de `/ops`)
 

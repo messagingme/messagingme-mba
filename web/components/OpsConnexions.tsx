@@ -7,6 +7,8 @@ import { useT, useLocale } from '@/lib/i18n';
 import type { Locale } from '@/lib/locale';
 import { Squelette } from '@/components/Squelette';
 import { MbaNotice } from '@/components/MbaNotice';
+import { ChoixDesEspaces, MarqueAMoi } from '@/components/OpsMesEspaces';
+import { garderEspace, type ChoixEspaces, type MesEspaces } from '@/lib/ops-filtre';
 import { ACTIONS_JOURNAL } from '@/lib/partage/actions-journal';
 import {
   finsDeFenetre, JOURS_PARCOURS, type EspaceParcours, type EtapeParcours, type FinDeFenetre, type JoursParcours, type Passage,
@@ -17,13 +19,15 @@ import {
  * qui connecte son numéro, par où, et où il bute. La liste met en tête les espaces pas encore connectés ; un clic ouvre
  * la frise de l'espace, étape par étape. Sa propre route, comme « Activation » ; un 404 dit que l'API ne l'a pas encore.
  */
-export function OpsConnexions({ jeton, onPerdue }: { jeton: string; onPerdue: () => void }) {
+export function OpsConnexions({ jeton, miens, onPerdue }: { jeton: string; miens: MesEspaces; onPerdue: () => void }) {
   const t = useT();
   const { locale } = useLocale();
   const [jours, setJours] = useState<JoursParcours>(7);
   const [vue, setVue] = useState<{ espaces: EspaceParcours[]; tronquee: boolean } | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null);
+  const [choix, setChoix] = useState<ChoixEspaces>('tous');
+  const affiches = (vue?.espaces ?? []).filter((e) => garderEspace(choix, miens, e.tenantId));
 
   useEffect(() => {
     let vivant = true;
@@ -55,6 +59,7 @@ export function OpsConnexions({ jeton, onPerdue }: { jeton: string; onPerdue: ()
             {JOURS_PARCOURS.map((j) => <option key={j} value={j}>{j === 1 ? t('1 jour', '1 day') : t(`${j} jours`, `${j} days`)}</option>)}
           </select>
         </label>
+        <ChoixDesEspaces miens={miens} choix={choix} onChoix={setChoix} />
       </div>
 
       {erreur && <MbaNotice kind="error" testid="ops-connexions-erreur">{erreur}</MbaNotice>}
@@ -78,13 +83,15 @@ export function OpsConnexions({ jeton, onPerdue }: { jeton: string; onPerdue: ()
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-100">
-                {vue.espaces.length === 0 && (
+                {affiches.length === 0 && (
                   <tr><td colSpan={5} className="px-4 py-6 text-center text-xs text-ink-500">
-                    {t('Aucun parcours dans cette fenêtre.', 'No journey in this window.')}
+                    {vue.espaces.length === 0
+                      ? t('Aucun parcours dans cette fenêtre.', 'No journey in this window.')
+                      : t('Aucun parcours avec ce choix.', 'No journey with this choice.')}
                   </td></tr>
                 )}
-                {vue.espaces.map((e) => (
-                  <LigneEspace key={e.tenantId} e={e} locale={locale} ouvert={ouvert === e.tenantId}
+                {affiches.map((e) => (
+                  <LigneEspace key={e.tenantId} e={e} miens={miens} locale={locale} ouvert={ouvert === e.tenantId}
                     onBasculer={() => setOuvert(ouvert === e.tenantId ? null : e.tenantId)} jeton={jeton} onPerdue={onPerdue} />
                 ))}
               </tbody>
@@ -96,15 +103,15 @@ export function OpsConnexions({ jeton, onPerdue }: { jeton: string; onPerdue: ()
   );
 }
 
-function LigneEspace({ e, locale, ouvert, onBasculer, jeton, onPerdue }: {
-  e: EspaceParcours; locale: Locale; ouvert: boolean; onBasculer: () => void; jeton: string; onPerdue: () => void;
+function LigneEspace({ e, miens, locale, ouvert, onBasculer, jeton, onPerdue }: {
+  e: EspaceParcours; miens: MesEspaces; locale: Locale; ouvert: boolean; onBasculer: () => void; jeton: string; onPerdue: () => void;
 }) {
   const t = useT();
   return (
     <>
       <tr data-testid={`ops-connexions-ligne-${e.tenantId}`} className="cursor-pointer hover:bg-surface-subtle" onClick={onBasculer}>
         <td className="px-4 py-3">
-          <div className="font-medium text-ink-900">{e.nom}</div>
+          <div className="font-medium text-ink-900">{e.nom}<MarqueAMoi miens={miens} id={e.tenantId} /></div>
           <div className="text-xs text-ink-500">{t(`depuis le ${heure(e.debutLe, locale)}`, `since ${heure(e.debutLe, locale)}`)}</div>
         </td>
         <td className="px-3 py-3 text-xs text-ink-700">{e.passages.map((p) => libellePassage(p, t)).join(', ')}</td>

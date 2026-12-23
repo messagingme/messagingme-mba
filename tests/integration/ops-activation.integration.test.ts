@@ -160,6 +160,27 @@ describe.skipIf(!url)('l’activation des espaces (lot 0 du CSM virtuel)', () =>
     expect(JSON.stringify(await lire(t))).not.toContain('@');
   });
 
+  it('🔴 les espaces d’une boîte mail : son adresse et ses alias, un compte désactivé compris ; ni une invitation, ni un voisin', async () => {
+    const marque = randomUUID().slice(0, 8);
+    const ajouter = async (nom: string, email: string, o: { desactive?: boolean; invite?: boolean } = {}): Promise<string> => {
+      const t = await espace(`itest-miens-${nom}`);
+      await pool.query(
+        `insert into users (tenant_id, email, role, password_hash, disabled_at, invitation_en_attente)
+         values ($1, $2, 'admin', 'x', case when $3::boolean then now() end, $4::boolean)`,
+        [t, email, o.desactive ?? false, o.invite ?? false],
+      );
+      return t;
+    };
+    const exact = await ajouter('exact', `Moi-${marque}@Exemple.test`);
+    const alias = await ajouter('alias', `moi-${marque}+essai@exemple.test`);
+    const parti = await ajouter('parti', `moi-${marque}@exemple.test`, { desactive: true });
+    await ajouter('invite', `moi-${marque}@exemple.test`, { invite: true });
+    await ajouter('voisin', `pas-moi-${marque}@exemple.test`);
+    await ajouter('autre-domaine', `moi-${marque}@exemple.test.autre`);
+    const lus = await new PgActivationStore(pool).espacesDe(`moi-${marque}@exemple.test`);
+    expect(lus.sort()).toEqual([exact, alias, parti].sort());
+  });
+
   it('la cohorte : un espace n’y entre que s’il a été créé dans la fenêtre', async () => {
     const recent = await espace('itest-activation-recent', 10);
     const ancien = await espace('itest-activation-ancien', 100);

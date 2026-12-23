@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { DailyChart } from '@/components/DailyChart';
-import { getOpsOverview, getOpsStockage, getOpsVercel, type JaugeVercel, observerTenant, lireGrillePrixOps, ecrireGrillePrixOps, loginOps, loginOpsGoogle, estEtapeSecondFacteur, type OpsOverview,
+import { getOpsOverview, getMesEspacesOps, getOpsStockage, getOpsVercel, type JaugeVercel, observerTenant, lireGrillePrixOps, ecrireGrillePrixOps, loginOps, loginOpsGoogle, estEtapeSecondFacteur, type OpsOverview,
   lireNumerosFournis, declarerNumeroFourni, sortirNumeroDeLaReserve, type ReserveNumerosOps, lirePlafondApiOps, type PlafondApiOps, type FenetrePlafondOps,
   lireOffreOps, ecrireOffreOps, type OffreEntrepriseOps,
   lireSuppressionOps, supprimerEspaceOps, type BilanSuppressionOps, type EtapePrevueOps, type SuppressionEspaceOps, type EtapeSuppressionNom,
@@ -36,7 +36,7 @@ import { lireFinEssaiBusiness, lireUtilisateursBusiness, retraitCoupeLeNumero } 
 import { OpsEmailsCard } from '@/components/OpsEmailsCard';
 import { OpsVillesCard } from '@/components/OpsVillesCard';
 import { lienGmail } from '@/lib/ops-email';
-import { filtrerEspaces } from '@/lib/ops-filtre';
+import { filtrerEspaces, garderEspace, type ChoixEspaces, type MesEspaces } from '@/lib/ops-filtre';
 import { garderSaisie } from '@/lib/saisie-proposition';
 import { MbaTabs } from '@/components/MbaTabs';
 import { OpsSante } from '@/components/OpsSante';
@@ -45,6 +45,7 @@ import { OpsCredits } from '@/components/OpsCredits';
 import { OpsActivation } from '@/components/OpsActivation';
 import { OpsAgences } from '@/components/OpsAgences';
 import { OpsConnexions } from '@/components/OpsConnexions';
+import { ChoixDesEspaces, MarqueAMoi } from '@/components/OpsMesEspaces';
 import { OpsDuplication } from '@/components/OpsDuplication';
 import { OpsPropositions } from '@/components/OpsPropositions';
 import { OpsSeuils } from '@/components/OpsSeuils';
@@ -146,6 +147,21 @@ export default function OpsPage() {
     if (session && besoinVue) void load(session.token);
   }, [session, besoinVue, load]);
 
+  // Les espaces de l'exploitant connecté, pour les trois onglets qui listent des espaces. Une lecture en échec (API
+  // plus ancienne comprise) cache le choix et la marque : l'onglet se lit comme avant.
+  const [miens, setMiens] = useState<MesEspaces>(null);
+  const listeDesEspaces = onglet === 'clients' || onglet === 'activation' || onglet === 'connexions';
+  useEffect(() => {
+    // Session quittée ou perdue : la liste part avec elle, l'exploitant suivant n'est pas forcément le même.
+    if (!session) { setMiens(null); return; }
+    if (!listeDesEspaces) return;
+    let vivant = true;
+    getMesEspacesOps(session.token)
+      .then((r) => { if (vivant) setMiens({ adresse: r.adresse, ids: new Set(r.espaces) }); })
+      .catch(() => { if (vivant) setMiens(null); });
+    return () => { vivant = false; };
+  }, [session, listeDesEspaces]);
+
   /**
    * Ouvre une session d'OBSERVATION dans l'espace d'un client, puis y bascule.
    *
@@ -245,9 +261,9 @@ export default function OpsPage() {
         {onglet === 'credits' && <OpsCredits jeton={session.token} onPerdue={perdue} />}
         {onglet === 'agences' && <OpsAgences jeton={session.token} onPerdue={perdue} />}
         {/* L'activation des espaces (lot 0 du CSM virtuel) : sa propre route, comme Crédits. */}
-        {onglet === 'activation' && <OpsActivation jeton={session.token} onPerdue={perdue} />}
+        {onglet === 'activation' && <OpsActivation jeton={session.token} miens={miens} onPerdue={perdue} />}
         {/* Le parcours de connexion du numéro, espace par espace (le parcours disséqué) : sa propre route. */}
-        {onglet === 'connexions' && <OpsConnexions jeton={session.token} onPerdue={perdue} />}
+        {onglet === 'connexions' && <OpsConnexions jeton={session.token} miens={miens} onPerdue={perdue} />}
         {/* La duplication d'un scénario entre espaces : sa propre route, comme Crédits. */}
         {onglet === 'dupliquer' && <OpsDuplication jeton={session.token} onPerdue={perdue} />}
         {onglet === 'villes' && <OpsVillesCard jeton={session.token} onPerdue={perdue} />}
@@ -295,6 +311,7 @@ export default function OpsPage() {
                   onQuotas={(id, nom) => setQuotasDe({ id, nom })}
                   onOffre={(id, nom, membres) => setOffreDe({ id, nom, membres })}
                   tenants={data.tenants}
+                  miens={miens}
                   expediteur={session.email}
                 />
               </>
@@ -1951,8 +1968,9 @@ function LienEmail({ expediteur, emails }: { expediteur: string; emails: string[
   );
 }
 
-function TenantTable({ tenants, expediteur, onObserver, onSupprimer, onQuotas, onOffre }: {
+function TenantTable({ tenants, miens, expediteur, onObserver, onSupprimer, onQuotas, onOffre }: {
   tenants: TenantOverviewRow[];
+  miens: MesEspaces;
   /** L'adresse de la session d'exploitation : le compte Gmail sur lequel s'ouvre la rédaction. */
   expediteur: string;
   onObserver: (id: string, nom: string) => void;
@@ -1966,17 +1984,21 @@ function TenantTable({ tenants, expediteur, onObserver, onSupprimer, onQuotas, o
   const fmtDate = (iso: string | null) => (iso ? formatDate(iso, locale, { day: '2-digit', month: '2-digit', year: '2-digit' }) : <Nd />);
   // Retrouver un espace par son nom ou son code d'espace, celui que le client donne au support (2026-11-19).
   const [recherche, setRecherche] = useState('');
-  const affiches = filtrerEspaces(tenants, recherche);
+  const [choix, setChoix] = useState<ChoixEspaces>('tous');
+  const affiches = filtrerEspaces(tenants, recherche).filter((tn) => garderEspace(choix, miens, tn.id));
   return (
     <div className="space-y-3">
-    <input
-      className={`${inputCls} max-w-xs`}
-      value={recherche}
-      onChange={(e) => setRecherche(e.target.value)}
-      placeholder={t('Nom ou code d’espace', 'Name or workspace code')}
-      aria-label={t('Chercher un espace', 'Search a workspace')}
-      data-testid="ops-filtre-espaces"
-    />
+    <div className="flex flex-wrap items-center gap-4">
+      <input
+        className={`${inputCls} max-w-xs`}
+        value={recherche}
+        onChange={(e) => setRecherche(e.target.value)}
+        placeholder={t('Nom ou code d’espace', 'Name or workspace code')}
+        aria-label={t('Chercher un espace', 'Search a workspace')}
+        data-testid="ops-filtre-espaces"
+      />
+      <ChoixDesEspaces miens={miens} choix={choix} onChoix={setChoix} />
+    </div>
     <div className="overflow-x-auto rounded-carte border border-ink-200 bg-white">
       <table className="w-full min-w-[820px] text-sm">
         <thead>
@@ -1998,6 +2020,7 @@ function TenantTable({ tenants, expediteur, onObserver, onSupprimer, onQuotas, o
                 <div className="font-medium text-ink-900">
                   {tn.name}
                   {tn.code && <span className="ml-1.5 font-mono text-xs font-normal text-ink-500" data-testid={`code-${tn.id}`}>{tn.code}</span>}
+                  <MarqueAMoi miens={miens} id={tn.id} />
                 </div>
                 <div className="text-xs text-ink-500">{t('créé le', 'created on')} {fmtDate(tn.createdAt)}</div>
                 {/* Entrer dans l'espace pour VOIR ce que le client voit. Session en lecture seule, d'une
