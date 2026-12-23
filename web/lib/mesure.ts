@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { arriveeCourante } from './arrivee';
+import { arriveeCourante, type ChoixMesure } from './arrivee';
 import { champPub, type ChampPub } from './pub';
 
 /**
@@ -12,7 +12,7 @@ import { champPub, type ChampPub } from './pub';
  * l'adresse (`lib/arrivee.ts`). 🔴 Les scripts de Google et de Meta ne tournent JAMAIS dans la console : ils vivent dans un
  * cadre à part (`public/mesure.html`, monté par `components/MesureEntree.tsx`), qui relit ce choix lui-même.
  */
-export interface ChoixMesure { mesure: boolean; pub: boolean }
+export type { ChoixMesure };
 
 export const CLE_CHOIX = 'mm-consentement';
 export const CLE_ETAPES = 'mm-etapes';

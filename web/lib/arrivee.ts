@@ -1,4 +1,5 @@
-import type { ChoixMesure } from './mesure';
+/** Les deux usages, chacun avec son accord. Ici et pas dans `mesure.ts`, qui importe React : la compilation racine lit ce fichier (par `lib/api.ts`), et la CI racine n'a pas les paquets de `web/`. */
+export interface ChoixMesure { mesure: boolean; pub: boolean }
 
 /**
  * CE QUE LE VISITEUR APPORTE EN ARRIVANT SUR LA CONSOLE (plan docs/superpowers/plans/2026-12-22-mesure-des-inscriptions.md),
