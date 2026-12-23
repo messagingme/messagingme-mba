@@ -1,6 +1,6 @@
 ---
 source_section: L'aide de la console (bouton flottant, sur tous les écrans) | Le centre d'aide public et « Comment faire » (vitrine et console)
-source_empreinte: bc971f | ed99d4
+source_empreinte: a434bd | ed99d4
 ---
 # Poser une question à l'aide de la console
 
@@ -16,6 +16,12 @@ voulez.
 **Il cite sa source**, c'est-à-dire le titre de la fiche du mode d'emploi d'où vient sa réponse. Cliquez-la :
 la fiche s'ouvre en entier dans le panneau, et « Retour à la réponse » vous ramène à la conversation. Et **quand
 il ne sait pas, il le dit** et ouvre la page Support, plutôt que d'inventer une réponse plausible.
+
+**Vous préférez WhatsApp ?** Notre numéro est en tête de ce panneau, en Free comme dans les autres offres (si une agence gère
+votre espace, voyez avec elle) : touchez-le, votre message est prêt à partir. Notre assistant IA vous répond, un geste à la fois.
+Envoyez-lui une capture de l'écran où vous êtes : il la lit. Il ne voit pas ce qu'il y a dans votre espace : dites-lui ce que
+vous cherchez à faire. S'il ne trouve pas, il passe la main à
+notre équipe.
 
 **Le fil est gardé tant que vous restez connecté** : il survit au changement d'écran et au rechargement de
 la page, il meurt avec l'onglet, et il part à la déconnexion. Vous pouvez donc enchaîner « et ensuite ? »,

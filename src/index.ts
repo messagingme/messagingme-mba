@@ -110,6 +110,7 @@ import { appliquerConsentement, depsConsentementDe } from './api/consentement';
 import { enfilerPremierMessage, enfileurPremier, type DepsPremierMessage } from './application/premier-message';
 import { PgPremiersMessages } from './application/premier-message.pg';
 import { espaceAideDe, type LangueAide } from './application/aide-connexion';
+import { numeroMontre } from './application/aide-reponse';
 import { PgAidesConnexion } from './application/aide-connexion.pg';
 import { traiterRapportRcs } from './rcs/rapport-livraison';
 import { traiterMessageEntrantRcs } from './rcs/message-entrant';
@@ -3287,6 +3288,7 @@ async function main(): Promise<void> {
       return `${e.at} ${e.action} (${e.passage})${e.repetitions ? ` x${e.repetitions}` : ''}${detail}`;
     }),
     audit: auditSink,
+    numeroWhatsApp: (tenant) => numeroMontre({ espaceAide, agence: async (t) => (await offres.offreDe(t)).agence, comptes: comptesApplication }, tenant),
     // Le support d'un Business est prioritaire (spec Business) : l'offre en cache suffit, le sujet le dit à l'équipe.
     prioritaire: async (tenant) => (await offres.offreDe(tenant)).offre === 'business',
     sendSupport: async ({ tenantId, userId, email, subject, message, piecesJointes }) => {

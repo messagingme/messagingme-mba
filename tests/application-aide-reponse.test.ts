@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAMP_ETAT, creerAideEnReponse, phraseDeConnexion } from '../src/application/aide-reponse';
+import { CHAMP_ETAT, PHRASE_INCONNU, creerAideEnReponse, numeroMontre, phraseDeConnexion } from '../src/application/aide-reponse';
 import type { SuiviAide } from '../src/application/aide-connexion';
 import { avecFichesDAide } from '../src/aide/pour-l-agent';
 import type { DepotAide, FicheAide } from '../src/aide/fiches';
@@ -64,6 +64,47 @@ describe('ce que l’agent sait de la connexion', () => {
     const m = monter();
     await m.aide.preparer(suivi({ tenantId: null, etape: null }), { ...recu, image: null });
     expect(m.gestes).toEqual([['champs', AIDE, '33612345678', { [CHAMP_ETAT]: expect.stringContaining('trop ancienne') }]]);
+  });
+});
+
+describe('qui écrit en premier', () => {
+  it('🔴 rien de son compte n’est lu ni deviné : la fiche dit de lui demander, et sa capture se lit', async () => {
+    const m = monter({ relie: true });
+    await m.aide.preparer(null, recu);
+    expect(m.gestes).toEqual([['champs', AIDE, '33612345678', { [CHAMP_ETAT]: PHRASE_INCONNU }], ['capture', AIDE, 'app:c:WA1', 'ici']]);
+  });
+});
+
+describe('le numéro montré dans le panneau d’aide', () => {
+  class Comptes {
+    lus = 0;
+    constructor(private readonly statut: string | null) {}
+    async parEspace(t: string) {
+      this.lus += 1;
+      expect(t).toBe(AIDE);
+      return this.statut === null ? null : { numero: '33612345678', statut: this.statut } as never;
+    }
+  }
+  const lire = (o: { statut?: string | null; agence?: unknown; espaceAide?: string | null; de?: string } = {}) => {
+    const comptes = new Comptes(o.statut === undefined ? 'relie' : o.statut);
+    return { comptes, numero: numeroMontre({ espaceAide: o.espaceAide === undefined ? AIDE : o.espaceAide, agence: async () => (o.agence ?? null) as never, comptes }, o.de ?? T) };
+  };
+
+  it('le téléphone relié se montre, prêt à lire, y compris à une agence', async () => {
+    expect(await lire().numero).toBe('+33 6 12 34 56 78');
+    expect(await lire({ agence: { role: 'agence' } }).numero).toBe('+33 6 12 34 56 78');
+  });
+
+  it('🔴 un téléphone débranché, ou jamais relié, ne se montre pas : personne n’y répondrait', async () => {
+    for (const statut of ['deconnecte', 'en_attente', null]) expect(await lire({ statut }).numero, String(statut)).toBeNull();
+  });
+
+  it('🔴 rien chez le marchand d’une agence, ni dans l’espace d’aide, ni l’aide éteinte : le compte n’est pas même lu', async () => {
+    for (const o of [{ agence: { role: 'marchand', nom: 'A' } }, { de: AIDE }, { espaceAide: null }]) {
+      const l = lire(o);
+      expect(await l.numero).toBeNull();
+      expect(l.comptes.lus).toBe(0);
+    }
   });
 });
 

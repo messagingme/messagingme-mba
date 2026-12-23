@@ -127,16 +127,14 @@ export async function traiterEntrantApplication(job: JobEntrant, deps: DepsEntra
   // 🔴 Avant l'ingestion commune, comme la réception de Meta : l'inconnu d'un espace plein n'entre pas, et son STOP est
   // retenu par les mêmes écritures (`deps.entrants`). Un message tapé sur le téléphone, plus haut, n'est pas un entrant.
   if ((await messagesEcartes(entrants, deps.espacesPleins, deps.entrants)).has(m.messageId)) return;
-  // 🔴 L'espace d'aide ne répond qu'à ceux à qui il a écrit (Julien, 2026-12-23). Lu AVANT l'enregistrement : une base muette
-  // fait rejouer le job, alors qu'après lui le message serait « déjà reçu » et l'agent ne répondrait jamais.
+  // 🔴 L'espace d'aide lit qui lui écrit AVANT l'enregistrement : une base muette fait rejouer le job, alors qu'après lui le
+  // message serait « déjà reçu » et l'agent ne répondrait jamais.
   const aide = deps.aide !== null && deps.aide.espace === job.tenantId ? deps.aide : null;
   const suivi = aide === null ? null : await aide.suivi(m.waId);
   const rouvertes = await processInbound(entrants, deps.inbox, deps.entrants);
   if (aide !== null) {
-    if (suivi === null) {
-      journaliser('warn', 'aide_reponse_d_un_inconnu', { messageId: m.messageId, masque: m.waId.endsWith('@lid') });
-      return;
-    }
+    // Compté pour savoir combien écrivent en premier ; masqué, c'est peut-être quelqu'un que nous aidons, sous un autre identifiant.
+    if (suivi === null) journaliser('info', 'aide_premier_message_recu', { messageId: m.messageId, masque: m.waId.endsWith('@lid') });
     await aide.preparer(suivi, { waId: m.waId, id: m.messageId, legende: job.message.texte, image: job.message.image ?? null });
   }
   // L'avance avant la remise, comme la réception de Meta (`src/webhooks/handler.ts`) : un message qu'un parcours a reçu

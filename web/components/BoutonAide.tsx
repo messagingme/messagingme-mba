@@ -9,6 +9,7 @@ import { Logo } from '@/components/Logo';
 import { inputCls } from '@/lib/ui';
 import { demanderAide, demanderRecap, lireFicheAide, type FicheAide, type SourceAide } from '@/lib/api-aide';
 import { blocsFiche, segmentsFiche } from '@/lib/aide-fiche';
+import { AideParWhatsApp } from './AideParWhatsApp';
 import { HorsOffre } from './HorsOffre';
 import { useFermeture } from '@/lib/use-offre';
 import { lireFil, ecrireFil, MAX_ECHANGES_GARDES, type EchangeAide } from '@/lib/aide-fil';
@@ -220,6 +221,8 @@ export function BoutonAide({ tenantId, ecranCourant, role, bienDemarrer = false,
             </button>
             <button type="button" onClick={() => setOuvert(false)} className="text-ink-400 hover:text-ink-900" aria-label={t('Fermer', 'Close')}><Icone nom="fermer" taille="petite" /></button>
           </div>
+
+          <AideParWhatsApp tenantId={tenantId} />
 
           {ferme ? (
             <div className="flex-1 space-y-3 px-4 py-6" data-testid="aide-hors-offre">

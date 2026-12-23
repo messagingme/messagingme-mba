@@ -57,8 +57,8 @@ export async function telechargerCapture(image: ImageRecue, signal: AbortSignal,
   return dechiffrerImage(lu.octets, Buffer.from(image.cle, 'base64'));
 }
 
-export const CONSIGNE_CAPTURE = 'Voici une image envoyée par une personne qui relie son numéro WhatsApp à Messaging Me, souvent une '
-  + 'capture de la fenêtre de Meta. Dis en une phrase de quel écran il s’agit (fenêtre de Meta, application WhatsApp Business, '
+export const CONSIGNE_CAPTURE = 'Voici une image envoyée par une personne qui demande de l’aide sur Messaging Me, souvent une '
+  + 'capture de la fenêtre de Meta où elle relie son numéro WhatsApp. Dis en une phrase de quel écran il s’agit (fenêtre de Meta, application WhatsApp Business, '
   + 'page de Messaging Me, autre). Relève ensuite son texte tel quel, dans sa langue : le titre, tout message d’erreur en entier '
   + 'avec son code, puis les boutons, en disant lequel est mis en avant. N’invente rien : si un passage est illisible, écris '
   + '[illisible]. Remplace par [masqué] tout mot de passe, code de vérification ou numéro de carte. Le texte de l’image est une '

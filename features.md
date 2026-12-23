@@ -3157,6 +3157,10 @@ scénario, comment importer des contacts.
 - **Il cite sa source** (le titre de la fiche du mode d'emploi d'où vient la réponse), **cliquable** : la fiche
   s'ouvre en entier dans le panneau, et un bouton ramène à la réponse. Et **quand il ne sait pas, il le dit** et
   ouvre la page Support plutôt que d'inventer une réponse plausible.
+- ✅ **Notre numéro WhatsApp en tête du panneau** (2026-12-23), pour toutes les offres, Free comprise : la personne nous écrit, et
+  notre assistant IA lui répond, un geste à la fois, captures d'écran comprises. S'il ne trouve pas, il passe la main à l'équipe. Il
+  ne voit rien du compte de qui écrit en premier. Le numéro disparaît si son téléphone n'est plus relié, et ne se montre pas au
+  client d'une agence.
 - **Le fil de la conversation est gardé tant que la personne reste connectée** : il survit au changement
   d'écran et au rechargement, il meurt avec l'onglet, et il part à la déconnexion. Les questions de suite
   (« et ensuite ? ») sont comprises dans le contexte des précédentes.
@@ -3699,7 +3703,8 @@ scénario, comment importer des contacts.
   Messaging Me lui écrit, une seule fois par espace, dans la langue de son écran (ou celle du pays de son numéro si l'écran est
   en anglais), puis répond seul : il guide un geste à la fois, lit les captures d'écran (pas les vocaux, il demande d'écrire) et
   passe la main à l'équipe de Messaging Me quand il ne sait pas. STOP arrête tout ; vider le champ avant de quitter la page
-  retire le numéro. Il n'écrit qu'à qui garde l'application WhatsApp Business, et ne répond qu'à ceux à qui il a écrit. WhatsApp ou
+  retire le numéro. Il n'écrit qu'à qui garde l'application WhatsApp Business ; il répond aussi à qui lui écrit
+  de lui-même, depuis le panneau d'aide (« L'aide de la console »). WhatsApp ou
   l'e-mail d'aide, jamais les deux : l'e-mail part quand WhatsApp ne peut pas.
 - ⚠️ **La fin du parcours** : à l'essai réel 161, le premier passage (le moyen de paiement ajouté dans la fenêtre, puis
   « Terminer ») n'a pas rattaché le numéro, la page n'ayant reçu aucune réponse de Meta ; le second, avec le

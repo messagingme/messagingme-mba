@@ -363,6 +363,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
 
   // Le Support (support)
   'POST /support': outil('contact_support'),
+  'GET /support/whatsapp': ecran('notre numéro WhatsApp, en tête du panneau d’aide de la console'),
   'POST /support/connexion': humain('« Écrivez-nous » pendant la connexion du numéro : la personne colle ses captures d’écran dans la console ; '
     + 'par Claude, `contact_support` écrit au support avec l’état de l’espace'),
 

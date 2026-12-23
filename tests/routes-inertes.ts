@@ -550,7 +550,7 @@ export const analysesInertes: Pick<AnalysesDep, 'getNuageQualitatif' | 'joursAna
   joursAnalyse: async () => [],
 };
 
-export const supportInerte: Pick<SupportRouteDeps, 'getUserEmail' | 'prioritaire' | 'nomDeLEspace' | 'etatDeLEspace' | 'historiqueDeConnexion'> = {
+export const supportInerte: Pick<SupportRouteDeps, 'getUserEmail' | 'prioritaire' | 'nomDeLEspace' | 'etatDeLEspace' | 'historiqueDeConnexion' | 'numeroWhatsApp'> = {
   prioritaire: async () => false,
   // Absente : pas de reply-to.
   getUserEmail: async () => null,
@@ -558,6 +558,7 @@ export const supportInerte: Pick<SupportRouteDeps, 'getUserEmail' | 'prioritaire
   nomDeLEspace: async () => null,
   etatDeLEspace: async () => 'indisponible',
   historiqueDeConnexion: async () => [],
+  numeroWhatsApp: async () => null,
 };
 
 export const modelesInertes: Pick<DepsGestionModeles, 'getPublishedFlow' | 'indices' | 'tracking' | 'champsDeclares'> = {

@@ -2983,7 +2983,7 @@ export async function demarrerWorker(): Promise<void> {
         // Sans accolades autour de la flèche : le verdict de la bascule est RENDU (`tests/agent-disponibilite-cablage.test.ts`).
         if (bascule) await prevenirEquipe(t, waId);
         // L'espace d'aide à la connexion : l'assistant n'y arrive pas, Julien est prévenu tout de suite (plan du 2026-12-22).
-        if (bascule && t === espaceAide) alert(`aide-connexion:${waId}`, `aide à la connexion : l’assistant passe la main, un client bloqué attend une réponse. ${consoleEmails}/inbox`);
+        if (bascule && t === espaceAide) alert(`aide-connexion:${waId}`, `aide WhatsApp : l’assistant passe la main, une personne attend une réponse. ${consoleEmails}/inbox`);
         return bascule;
       }),
     });

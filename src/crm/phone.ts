@@ -52,6 +52,12 @@ export function paysDuNumero(numero: string | null | undefined): string | null {
   return parsePhoneNumberFromString(brut.startsWith('+') ? brut : `+${brut}`)?.country ?? null;
 }
 
+/** Un numéro tel qu'on le donne à lire à quelqu'un (`+33 6 12 34 56 78`), depuis les chiffres de WhatsApp ou le E.164. */
+export function numeroLisible(numero: string): string {
+  const e164 = numero.startsWith('+') ? numero : `+${numero}`;
+  return parsePhoneNumberFromString(e164)?.formatInternational() ?? e164;
+}
+
 /**
  * LE DÉBUT D'UN NUMÉRO SAISI (filtre « numéro commence par »), ramené au format stocké (E.164, `+336…`) : `06` cherchait
  * le texte tel quel et ne trouvait personne. `0…` prend l'indicatif français (le pays par défaut de `normalizePhone`),

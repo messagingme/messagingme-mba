@@ -1173,6 +1173,12 @@ export function sendSupportMessage(tenantId: string, input: { subject: string; m
   return request<{ ok: boolean }>(`/tenants/${tenantId}/support`, { method: 'POST', body: JSON.stringify(input) });
 }
 
+/** Le numéro WhatsApp de notre assistant, prêt à lire ; `null` quand il ne se montre pas (ou sur une API d'avant). */
+export async function lireNumeroAssistant(tenantId: string): Promise<string | null> {
+  const { numero } = await request<{ numero?: string | null }>(`/tenants/${tenantId}/support/whatsapp`);
+  return typeof numero === 'string' && numero !== '' ? numero : null;
+}
+
 // --- Admin (gestion des comptes) ---
 
 export type UserRole = 'admin' | 'manager' | 'agent';

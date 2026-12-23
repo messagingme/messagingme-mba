@@ -39,6 +39,8 @@ export interface SupportRouteDeps {
   nomDeLEspace(tenantId: string): Promise<string | null>;
   etatDeLEspace(tenantId: string): Promise<string>;
   historiqueDeConnexion(tenantId: string): Promise<string[]>;
+  /** Le numéro WhatsApp de notre assistant, prêt à lire, à montrer à cet espace ; `null` : rien (`numeroMontre`). */
+  numeroWhatsApp(tenantId: string): Promise<string | null>;
   /** Le journal : `numero.support_ecrit`, pour que la frise de `/ops` montre la demande. Absent, rien ne se trace. */
   audit?: AuditSink;
 }
@@ -62,6 +64,9 @@ export function registerSupport(app: FastifyInstance, deps: SupportRouteDeps, ga
   // Limiteur propre à cet endpoint, cinq demandes par minute. Clé = userId, pas req.ip : sans `trustProxy`, derrière
   // le frontal, `req.ip` est le même pour tous (un plafond global qu'un seul épuiserait).
   const limiter = new RateLimiter(5, 60_000);
+
+  /** Le numéro WhatsApp de notre assistant, montré dans le panneau d'aide. Ici et pas dans `aide`, que l'offre ferme en Free. */
+  app.get('/tenants/:tenantId/support/whatsapp', opts, async (req, reply) => reply.code(200).send({ numero: await deps.numeroWhatsApp(espaceVerifie(req)) }));
 
   app.post('/tenants/:tenantId/support', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);

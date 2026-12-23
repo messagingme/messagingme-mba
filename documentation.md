@@ -483,9 +483,13 @@ La fiche déposée dans l'espace d'aide, elle, reste avec son numéro (seul son 
 vitrine (`site/confiance/rgpd/`) dit exactement cela, et change avec l'une ou l'autre.
 
 🔴 **Seulement qui garde l'application WhatsApp Business** : le champ n'apparaît que devant le bouton de la coexistence, et le
-balayage passe à l'e-mail (`hors_coexistence`) quand la dernière fenêtre ouverte n'en était pas une. **Et l'agent ne répond
-qu'à ceux à qui l'aide a écrit** : `traiterEntrantApplication` lit `suivi` (le tag de la fiche, posé avant le message) AVANT
-d'enregistrer ; un inconnu a son message et son STOP enregistrés, ni avance ni remise (`aide_reponse_d_un_inconnu`). Un
+balayage passe à l'e-mail (`hors_coexistence`) quand la dernière fenêtre ouverte n'en était pas une. **L'agent répond aussi à
+qui écrit en premier** : son numéro est en tête du panneau d'aide de la console (`AideParWhatsApp`), pour toutes les offres.
+`GET /tenants/:tenantId/support/whatsapp` le rend, dans le module `support` et pas dans `aide`, que l'offre ferme en Free. Il est lu
+sur le compte relié de l'espace d'aide (`numeroMontre`), jamais écrit dans le code : téléphone débranché, aide éteinte ou client
+d'une agence (l'assistant lui annoncerait nos prix), rien ne se montre. `traiterEntrantApplication` lit `suivi` (le tag de la
+fiche, posé avant le message) AVANT d'enregistrer ; sans lui, la fiche dit à l'agent qu'il ne voit rien du compte
+(`PHRASE_INCONNU`), 🔴 et aucun espace ne se déduit du numéro qui écrit : il ne prouve pas à qui on parle. Un
 contact masqué (`@lid`) dont WhatsApp ne joint pas le numéro le retrouve par l'identifiant appris à l'envoi
 (`completerNumero`), retenu sous le numéro que WhatsApp confirme ; et `suivi` compare toutes les formes d'un mobile brésilien ou
 mexicain (`formesDuNumero`), que WhatsApp normalise. À chaque message, `src/application/aide-reponse.ts` relit où en est la connexion de l'espace aidé, avec les

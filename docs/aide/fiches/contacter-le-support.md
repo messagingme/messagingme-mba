@@ -15,6 +15,10 @@ reçoive la réponse, c'est donc à lui d'écrire, depuis son propre compte.
 Une fois le message parti, l'écran vous le confirme en nommant l'adresse qui recevra la réponse, et vous
 propose d'en envoyer un autre.
 
+**Vous pouvez aussi nous écrire sur WhatsApp.** Notre numéro est en haut du panneau d'aide (le bouton rond en bas à droite ;
+sur l'Inbox, « Aide » puis « Poser une question ») : notre assistant IA vous y répond, et passe la main à notre équipe s'il ne
+trouve pas.
+
 **Vous pouvez envoyer jusqu'à cinq messages par minute.** Au-delà, un message vous invite à réessayer un peu
 plus tard. C'est une protection contre les envois accidentels en rafale, pas une limite de ce que vous avez
 le droit de nous demander.

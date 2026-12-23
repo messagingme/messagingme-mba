@@ -38,6 +38,17 @@ deux jours, sur des commits sans rapport : 0,33 à 0,41 s perdues pour un quart 
 - **La règle** : un seuil qui flotte autour de sa limite se cherche avant de se relever. Le relever à la moitié aurait fait taire
   un vrai blocage.
 
+## 2026-12-23 : notre numéro WhatsApp dans l'aide de la console, et l'assistant répond à qui écrit en premier
+
+L'aide WhatsApp ouverte, Julien voit son point faible : l'assistant n'écrit qu'à qui a rempli un champ facultatif. Plutôt que de le
+rendre obligatoire, il montre notre numéro dans le bot d'aide : la personne écrit d'elle-même.
+
+- **La décision du matin tombe** : l'assistant se taisait devant un inconnu, son numéro n'étant pas public. Il répond, en sachant
+  qu'il ne voit rien du compte.
+- **Le piège était l'offre** : l'aide par questions est fermée en Free, là où l'on connecte son numéro. Une route rangée dans son
+  module aurait rendu 402 à ceux qu'on veut aider. Elle vit dans le support, ouvert à tous.
+- **Le numéro ne s'écrit nulle part** : lu sur le téléphone relié, il disparaît de lui-même si le téléphone se débranche.
+
 ## 2026-12-23 : les essais de la parité rejoués en production, et le webhook sortant enfin entouré
 
 Le lot des essais (`d92549b9b`, déploiement 51416890718) rejoué dans la SANDBOX, point par point. La ligne du champ écrit est

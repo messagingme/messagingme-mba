@@ -1,19 +1,26 @@
 import { ACTIONS_JOURNAL } from '../../web/lib/partage/actions-journal';
+import { numeroLisible } from '../crm/phone';
 import { journaliser } from '../lib/journal';
+import type { AgenceDeLEspace } from '../offres/offre.pg';
 import type { AidesConnexion, SuiviAide } from './aide-connexion';
+import type { ComptesApplication } from './comptes';
 import type { ImageRecue } from './message';
 
 /**
  * CE QUE L'ESPACE D'AIDE FAIT D'UNE RÉPONSE, avant que son agent la lise (Julien, 2026-12-23) :
- * - il ne répond qu'à ceux à qui il a écrit. Ce numéro n'est publié nulle part, tout part de nous : le message d'un inconnu
- *   s'enregistre, l'agent se tait ;
+ * - il répond à tous : à ceux à qui il a écrit, et à qui écrit en premier (Julien, 2026-12-23), son numéro étant montré dans le
+ *   panneau d'aide de la console (`numeroMontre`) ;
  * - où en est la connexion de la personne se relit À CHAQUE MESSAGE et va sur sa fiche, que l'agent lit : sinon il
- *   raisonnerait sur l'écran d'il y a une heure, et demanderait à quelqu'un de relié où il bloque ;
+ *   raisonnerait sur l'écran d'il y a une heure, et demanderait à quelqu'un de relié où il bloque. 🔴 De qui écrit en premier,
+ *   on ne sait rien, et on ne cherche pas : son numéro ne prouve pas quel espace est le sien ;
  * - la capture d'écran jointe est lue (`src/application/capture.ts`).
  */
 
 /** Le champ de la fiche où l'agent lit l'état, en une phrase. */
 export const CHAMP_ETAT = 'aide_connexion';
+
+/** Qui écrit en premier : aucun espace ne se devine de son numéro, l'agent se présente et demande. */
+export const PHRASE_INCONNU = 'Cette personne vous a écrit la première, depuis l’aide de la console. Vous ne voyez rien de son compte : demandez-lui ce qu’elle cherche à faire.';
 
 /** L'état en une phrase. `etape` porte la dernière étape de la fenêtre de Meta, avec les mots du journal. */
 export function phraseDeConnexion(s: Omit<SuiviAide, 'tenantId'> & { relie: boolean }, maintenant: Date): string {
@@ -27,10 +34,10 @@ export function phraseDeConnexion(s: Omit<SuiviAide, 'tenantId'> & { relie: bool
 
 export interface AideEnReponse {
   espace: string;
-  /** La personne à qui l'aide a écrit, et sa dernière étape ; `null` : un inconnu, l'agent se tait. */
+  /** La personne à qui l'aide a écrit, et sa dernière étape ; `null` : elle écrit en premier. */
   suivi(waId: string): Promise<SuiviAide | null>;
   /** 🔴 Ne lève jamais : le message est déjà enregistré, l'agent doit répondre, avec ce qu'on aura pu lire. */
-  preparer(suivi: SuiviAide, m: { waId: string; id: string; legende: string | null; image: ImageRecue | null }): Promise<void>;
+  preparer(suivi: SuiviAide | null, m: { waId: string; id: string; legende: string | null; image: ImageRecue | null }): Promise<void>;
 }
 
 export function creerAideEnReponse(d: {
@@ -48,7 +55,7 @@ export function creerAideEnReponse(d: {
     preparer: async (suivi, m) => {
       try {
         // Au-delà de trente jours, l'aide n'est plus reliée à son espace (la purge) : on ne sait plus rien de sa connexion.
-        const etat = suivi.tenantId === null ? 'Connexion trop ancienne pour être suivie : demandez-lui où elle en est.'
+        const etat = suivi === null ? PHRASE_INCONNU : suivi.tenantId === null ? 'Connexion trop ancienne pour être suivie : demandez-lui où elle en est.'
           : phraseDeConnexion({ ...suivi, relie: await d.numeroRelie(suivi.tenantId) }, (d.maintenant ?? (() => new Date()))());
         await d.ecrireChamps(d.espace, m.waId, { [CHAMP_ETAT]: etat });
       } catch (err) {
@@ -57,4 +64,20 @@ export function creerAideEnReponse(d: {
       if (m.image !== null && d.lireCapture !== null) await d.lireCapture(d.espace, { id: m.id, legende: m.legende, image: m.image });
     },
   };
+}
+
+/**
+ * Le numéro de l'assistant que le panneau d'aide montre à cet espace, prêt à lire, ou `null`. Lu sur le compte relié : un
+ * téléphone débranché ou une aide éteinte ne se montrent pas. Rien dans l'espace d'aide lui-même, ni chez un marchand : son
+ * agence le suit, et l'assistant lui annoncerait nos prix.
+ */
+export async function numeroMontre(d: {
+  espaceAide: string | null;
+  agence(tenantId: string): Promise<AgenceDeLEspace>;
+  comptes: Pick<ComptesApplication, 'parEspace'>;
+}, tenantId: string): Promise<string | null> {
+  if (d.espaceAide === null || tenantId === d.espaceAide) return null;
+  if ((await d.agence(tenantId))?.role === 'marchand') return null;
+  const compte = await d.comptes.parEspace(d.espaceAide);
+  return compte?.statut === 'relie' ? numeroLisible(compte.numero) : null;
 }

@@ -302,7 +302,7 @@ describe('🔴 une Free pleine, filière application', () => {
   });
 });
 
-/** L'ESPACE D'AIDE (2026-12-23, `src/application/aide-reponse.ts`) : il ne répond qu'à ceux à qui il a écrit. */
+/** L'ESPACE D'AIDE (2026-12-23, `src/application/aide-reponse.ts`) : il répond à qui il a écrit, et à qui écrit en premier. */
 describe('🔴 l’espace d’aide', () => {
   const suivi: SuiviAide = { tenantId: 't-aide', etape: null, ecran: null, code: null, at: null };
   const image = { cle: 'AQID', chemin: '/v/x.enc' };
@@ -315,7 +315,7 @@ describe('🔴 l’espace d’aide', () => {
         traces.push(`suivi:${waId}`);
         return o.connu === false ? null : suivi;
       },
-      preparer: async (_s, m) => { traces.push(`preparer:${m.waId}:${m.id}:${m.legende}:${m.image?.chemin ?? '-'}`); },
+      preparer: async (s, m) => { traces.push(`preparer${s === null ? '-inconnu' : ''}:${m.waId}:${m.id}:${m.legende}:${m.image?.chemin ?? '-'}`); },
     };
     return { traces, deps: { ...deps, aide } };
   }
@@ -329,12 +329,19 @@ describe('🔴 l’espace d’aide', () => {
     ]);
   });
 
-  it('un inconnu : son message s’enregistre, son STOP compte, l’agent se tait', async () => {
+  it('🔴 quelqu’un qui écrit en premier : l’agent répond, et sait qu’il ne le connaît pas', async () => {
+    const { traces, deps } = bancAide({ connu: false });
+    await traiterEntrantApplication(job(), deps);
+    expect(traces).toEqual([
+      'suivi:33612345678', 'contact:33612345678', `in:33612345678:${ID}`, `preparer-inconnu:33612345678:${ID}:Bonjour:-`,
+      `avance:33612345678:${ID}`, `remise:33612345678:Bonjour:${ID}:false`,
+    ]);
+  });
+
+  it('son STOP compte comme celui de tout le monde', async () => {
     const { traces, deps } = bancAide({ connu: false });
     await traiterEntrantApplication(job({ texte: 'STOP' }), deps);
-    expect(traces).toContain(`in:33612345678:${ID}`);
     expect(traces).toContain(`stop:33612345678:${ID}`);
-    expect(traces.filter((t) => /^(preparer|avance|remise):/.test(t))).toEqual([]);
   });
 
   it('la base muette : rien n’est enregistré, le job se rejoue au lieu de laisser le client sans réponse', async () => {

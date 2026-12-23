@@ -229,3 +229,52 @@ test.describe('L’accueil du cadre d’aide', () => {
     await expect(page.getByTestId('aide-question')).toHaveValue(/campagne|campaign/);
   });
 });
+
+/** Notre numéro WhatsApp, en tête du panneau (2026-12-23) : la personne nous écrit, notre assistant IA répond. */
+test.describe('Écrire à l’assistant sur WhatsApp', () => {
+  const LIMITES = {
+    utilisateurs: 1, admins: 1, contacts: 100, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
+    adressesWebhook: 1, journalWebhooksJours: 7, conservationJours: 90, commissionPct: 100, badge: true, numeroInclus: false,
+  };
+  const FREE = {
+    offre: 'free', fonctions: [], limites: LIMITES, upgradeUrl: 'https://console.e2e.test/offre',
+    grille: {
+      free: { fonctions: [], limites: LIMITES }, pro: { fonctions: ['console'], limites: LIMITES },
+      business: { fonctions: ['console', 'aide'], limites: LIMITES }, entreprise: { fonctions: ['console', 'aide'], limites: LIMITES },
+    },
+    usage: { envoisModelesMois: 0, contacts: 0, automations: 0, membres: 1 },
+  };
+  const ouvrir = async (page: import('@playwright/test').Page, numero: unknown, ecran = '/support') => {
+    await mock(page, SAIT, []);
+    await page.route('**/api/backend/tenants/*/offre', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(FREE) }));
+    await page.route('**/api/backend/tenants/*/support/whatsapp', (route) => (numero === 'ancienne'
+      ? route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"x"}' })
+      : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ numero }) })));
+    await page.goto(ecran);
+    await page.getByTestId('aide-bouton').click();
+  };
+
+  test('🔴 en Free, où l’aide par questions est fermée, le numéro s’affiche et ouvre WhatsApp', async ({ page }) => {
+    await ouvrir(page, '+33 6 12 34 56 78');
+    await expect(page.getByTestId('aide-hors-offre')).toBeVisible();
+    const bandeau = page.getByTestId('aide-whatsapp');
+    await expect(bandeau).toContainText('Besoin d’aide ? Écrivez-nous sur WhatsApp : +33 6 12 34 56 78');
+    await expect(bandeau).toContainText('Notre assistant IA vous répond');
+    await expect(bandeau.getByRole('link')).toHaveAttribute('href', /^https:\/\/wa\.me\/33612345678\?text=Bonjour/);
+  });
+
+  test('🔴 il se voit aussi sur la page où l’on connecte son numéro, là où l’on se bloque', async ({ page }) => {
+    await ouvrir(page, '+33 6 12 34 56 78', '/connecter-whatsapp');
+    await expect(page.getByTestId('aide-whatsapp').getByRole('link')).toBeVisible();
+  });
+
+  test('sans numéro, ou sur une API d’avant, rien ne s’affiche et le panneau reste entier', async ({ page }) => {
+    for (const numero of [null, 'ancienne']) {
+      const lu = page.waitForResponse('**/support/whatsapp');
+      await ouvrir(page, numero);
+      await lu;
+      await expect(page.getByTestId('aide-panneau')).toBeVisible();
+      await expect(page.getByTestId('aide-whatsapp')).toHaveCount(0);
+    }
+  });
+});

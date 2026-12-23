@@ -363,3 +363,19 @@ describe('routes support', () => {
     expect(parsed.err).toContain('domaine non vérifié'); // la cause réelle, pas le message client
   });
 });
+
+describe('GET /tenants/:tenantId/support/whatsapp', () => {
+  it('rend le numéro de l’assistant pour l’espace de la session, ou rien', async () => {
+    const lus: string[] = [];
+    const r = await app({ numeroWhatsApp: async (t) => { lus.push(t); return '+33 6 12 34 56 78'; } }).inject({ method: 'GET', url: '/tenants/t1/support/whatsapp', ...h(token) });
+    expect([r.statusCode, r.json(), lus]).toEqual([200, { numero: '+33 6 12 34 56 78' }, ['t1']]);
+    const sans = await app().inject({ method: 'GET', url: '/tenants/t1/support/whatsapp', ...h(token) });
+    expect(sans.json()).toEqual({ numero: null });
+  });
+
+  it('🔴 pas sans session, ni pour l’espace d’un autre', async () => {
+    const numeroWhatsApp = async (): Promise<string> => { throw new Error('ne devrait pas être lu'); };
+    expect((await app({ numeroWhatsApp }).inject({ method: 'GET', url: '/tenants/t1/support/whatsapp' })).statusCode).toBe(401);
+    expect((await app({ numeroWhatsApp }).inject({ method: 'GET', url: '/tenants/t2/support/whatsapp', ...h(token) })).statusCode).toBe(403);
+  });
+});
