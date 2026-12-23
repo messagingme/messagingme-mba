@@ -1,6 +1,6 @@
 ---
 source_section: Les e-mails de Messaging Me aux administrateurs | Le suivi après séance
-source_empreinte: e5eea9 | 8b84d7
+source_empreinte: b03538 | 8b84d7
 ---
 # Les e-mails que Messaging Me vous envoie
 
@@ -43,6 +43,10 @@ bouton mène à l'offre Pro.
 automatiquement 24 heures après sa connexion (ni agent IA, ni agent de Meta, ni scénario), et si votre numéro n'a reçu
 ni envoyé aucun message après une semaine. Chacune mène à la page qui règle la question : la relance du numéro mène au
 guide du numéro, qui trouve votre chemin en quelques questions, et, en dessous, au dépannage de la connexion.
+
+**La connexion de votre numéro n'a pas abouti.** Si la fenêtre de Meta ne va pas au bout, un e-mail vous aide à
+reprendre, environ une demi-heure après, une seule fois. Il répond à ce qui a bloqué : la fenêtre qui a perdu le lien avec
+notre page, le code à valider, ou le compte Meta à choisir. Comme les alertes de service, il ne se coupe pas.
 
 **L'aide pas à pas.** Sous son bouton, la plupart des e-mails qui vous demandent un geste mènent aussi à la page du centre d'aide qui le
 montre pas à pas (construire un agent IA, poser une bulle sur votre site, payer Meta, choisir votre offre...), dans

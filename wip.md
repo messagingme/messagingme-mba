@@ -34,7 +34,6 @@ La page « Connecter WhatsApp » reprise à la demande de Julien (conception
 `docs/superpowers/specs/2026-12-17-tunnel-numero-accompagne-design.md`, quatre lots). Le lot 1 (le tunnel : Free sans
 l'étape du paiement, « Oui » au compte Meta Business vers l'application, les cartes à puces, les réponses gardées dans
 l'onglet, ce qu'il reste à faire une fois connecté) est poussé le 2026-12-17, récit au journal. Reste :
-- **le déploiement de l'API** (la liste fermée du CSM, `src/http/csm.ts`), puis `aide:charger`, puis le plugin 0.3.136 ;
 - **l'essai réel du lot 1** par Julien (un espace Free, puis un Pro, jusqu'à la fenêtre de Meta ; le détour par Support) ;
 - **le lot 2**, les fenêtres d'explication (le compte Meta Business, le moyen de paiement, l'iPhone de l'application,
   le nom affiché, les prix de la grille) : poussé le 2026-12-17, son essai réel par Julien ;

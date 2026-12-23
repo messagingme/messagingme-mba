@@ -3633,6 +3633,15 @@ scénario, comment importer des contacts.
   l'application (un code QR à scanner, ou un code d'accès), confirme le compte WhatsApp Business et le partage avec
   Messaging Me, puis propose d'ajouter un moyen de paiement chez Meta. Messaging Me ne reprend ni les contacts ni les
   anciennes conversations de l'application.
+- ✅ **Tout depuis le téléphone** (2026-12-22, dans la console) : plus besoin d'un ordinateur. Meta s'ouvre dans le même
+  onglet et donne un code d'accès à copier, au lieu d'un code QR ; le client le colle dans WhatsApp Business (le message de
+  « Facebook Business », « Connect »), puis revient dans son navigateur finir chez Meta, jusqu'au bouton bleu. Avant de
+  partir, la page dit les quatre étapes et les montre en vidéo ; au retour, elle se met à jour seule. Le lien donné par
+  Claude et le numéro fourni par Messaging Me gardent la fenêtre de Meta. Éprouvé sur Android, pas encore sur un iPhone.
+- ✅ **Une aide pendant et après** : au bout de dix minutes dans la fenêtre de Meta, la page dit quoi faire au code QR et
+  propose d'écrire au support (2026-12-22) ; un navigateur qui bloque Facebook est nommé, avec le geste à faire
+  (2026-12-23) ; et une connexion restée en route reçoit un e-mail d'aide (« Les e-mails de Messaging Me aux
+  administrateurs »).
 - ⚠️ **La fin du parcours** : à l'essai réel 161, le premier passage (le moyen de paiement ajouté dans la fenêtre, puis
   « Terminer ») n'a pas rattaché le numéro, la page n'ayant reçu aucune réponse de Meta ; le second, avec le
   portefeuille et le compte déjà créés, a abouti. Relancer la connexion termine donc le rattachement.
@@ -3650,8 +3659,6 @@ scénario, comment importer des contacts.
   console ou avec Claude), ce qui fait reprendre les campagnes (2026-12-15), sauf si Meta crée un nouveau compte : le client les relance alors lui-même. Le nom et la photo du numéro se règlent dans l'application, et Meta se paie par
   la carte : pas de ligne de crédit avec l'application. La bulle « Ce que ça change » de la carte de l'application
   (« Comment voulez-vous utiliser WhatsApp ? », 2026-11-17) le résume.
-- ⏳ **À venir (lot 2)** : les messages tapés dans l'application qui apparaissent dans Messaging Me, et la reprise d'une
-  fenêtre de Meta fermée sans réponse.
 - 📖 **Le guide pas à pas**, avec les écrans réels de la fenêtre de Meta (données masquées) : la fiche publique
   « Garder mon application WhatsApp Business » du centre d'aide.
 
@@ -5312,6 +5319,10 @@ boîte par sous-menu.
   24 heures après sa connexion, aucun message reçu ni envoyé après sept jours de service. Chacune pointe vers la page qui
   règle la question, et rappelle que Claude peut le faire : la relance du numéro mène au guide du numéro (depuis le
   2026-11-11), et, en dessous, au dépannage.
+- ✅ **La connexion du numéro n'a pas abouti** (2026-12-23, un e-mail de service) : dès la première fenêtre de Meta qui ne
+  va pas au bout, une demi-heure après la dernière étape (un peu plus d'une heure si la fenêtre est restée muette), un
+  e-mail aide à reprendre, au texte de ce qui a bloqué : la fenêtre a perdu le lien avec la page, le code à valider, le
+  compte Meta à choisir, ou un texte général. Un seul par espace, jamais à qui s'est relié entre-temps.
 - ✅ **L'aide pas à pas sous le bouton** (2026-11-11) : un e-mail qui demande un geste mène aussi, sous son bouton, à la
   page du centre d'aide qui le montre (construire un agent IA, poser une bulle, payer Meta, choisir son offre, garder
   son application...), dans la langue de la personne, même quand son texte a été réécrit dans `/ops`.

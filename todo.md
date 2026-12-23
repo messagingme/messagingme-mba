@@ -116,8 +116,6 @@ Plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`.
 - **Un numéro pas encore listé par Meta** juste après la fin : le retour dit « sans numéro, relancez », et le client
   refait tout. Un ou deux essais espacés de `listPhones` au retour coûteraient peu.
 - **Un durcissement du retour**, noté dans `docs/prive/` (le dépôt est public).
-- **Les fiches d'aide** « Garder mon application » (trois langues) décrivent le QR code ; sur téléphone Meta donne un code à
-  copier.
 - **Un client à plusieurs comptes possibles** est renvoyé vers l'ordinateur : un choix du numéro à l'écran, au retour, le
   ferait finir sur son téléphone.
 - **Essai sur un vrai iPhone** (Safari) : la redirection n'a été éprouvée que sur Android et Chrome. Le menu ⋮ du tutoriel
@@ -211,8 +209,6 @@ Plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`.
 - **Deux ouvertures simultanées** (deux onglets ou appareils) lisent la même ancienne ouverture : deux
   `fenetre_sans_issue` pour un seul abandon, et l'aide peut partir dès lui. Une fenêtre encore vivante sur l'ordinateur
   est déclarée sans issue si le téléphone en ouvre une autre. Borné : un e-mail par espace, une alerte par demi-heure.
-- **L'aide ne compte ni `fenetre_erreur` ni `connexion_echouee`**, plus nets qu'une annulation : deux fenêtres fermées
-  sur une erreur n'amènent jamais l'e-mail. À décider avec le texte de l'e-mail (il renvoie déjà au Support).
 - **`appareilDe`** : Edge sur Android (`EdgA/`) se lit Chrome, un iPad en version ordinateur se lit Mac, un client MCP
   « Appareil inconnu ».
 - **« Restée sans réponse » à 30 minutes** marque aussi une fenêtre de coexistence encore en cours (lecture seule).
@@ -288,14 +284,10 @@ Plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`. Lots A, B 
 Relevé sur quatre espaces Free bloqués à la connexion du numéro (j36tzy, gp25r4, axytq8, 356wn9).
 
 - **Le refus « déjà rattaché à un autre workspace »** (`src/account/connexion-numero.ts`) : un mot anglais dans une
-  console française, et il ne dit ni quel espace ni « connectez-vous avec l'autre adresse ». Ed Smart Home s'était
+  console française, et il ne dit ni quel espace ni « connectez-vous avec l'autre adresse ». Un client s'était
   inscrit une deuxième fois avec une autre adresse ; la cause `rattache_ailleurs` permet désormais de reconnaître ce cas.
-- **Le téléphone convertit mal** : sur 7 jours, 2 espaces sur 8 inscrits au téléphone ont relié un numéro, contre 14 sur
-  22 à l'ordinateur (quelques espaces de test inclus). Çağla Dijital (iPhone) n'a même pas ouvert la fenêtre de Meta.
-  Dire dès la page, au téléphone, de finir sur un ordinateur, et proposer de s'envoyer le lien.
-- **Les ouvertures et les clics des e-mails produit ne remontent pas** : 0 sur 257 e-mails livrés en 30 jours
-  (`emails_produit_envois.ouvert_le`, `clique_le`). Vérifier que Resend suit les ouvertures et les clics et envoie
-  `email.opened` et `email.clicked` au webhook ; sans cela, l'effet des relances ne se mesure pas.
+- **Le téléphone convertissait moins bien que l'ordinateur.** La connexion par redirection est ouverte à tous les
+  téléphones depuis le 2026-12-22 : remesurer en janvier, par appareil, avant d'ajouter autre chose.
 - **La bienvenue arrive après la difficulté** : 4 à 25 minutes après l'inscription (balayage), alors que les quatre
   clients ont buté sur le numéro dans les 2 à 15 premières minutes.
 
@@ -441,12 +433,6 @@ de paiement.
 - **`fenetre_quittee` n'est pas éprouvée sur un vrai téléphone** : le `keepalive` cross-origin avec `Authorization`
   demande un préliminaire au déchargement (iOS Safari incertain), et passer dans WhatsApp Business déclenche en général
   `visibilitychange`, pas `pagehide`. À vérifier à l'essai réel du plan ; sans elle, seule la trace manque.
-- **`features.md` et le centre d'aide ne disent pas encore le tunnel de la fenêtre de Meta** (en production le
-  2026-12-17 : le conseil de l'ordinateur sur téléphone, l'aide et le bouton sous #3441072, l'e-mail d'aide au
-  premier échec). Toute section de `features.md` doit être portée par une fiche (`tests/aide-proposer.test.ts`) :
-  l'ajouter à la section « Garder son application WhatsApp Business » ou à la fiche de dépannage, relire la fiche et son
-  empreinte, puis `vitrine:aide`, `vitrine:anglais`, `vitrine:portugais` et `aide:charger`. Avec la session des fiches
-  de connexion (tunnel du numéro).
 - **Une fermeture volontaire par la croix déclenche l'e-mail d'aide** une demi-heure après, une fois par espace : voulu
   (demande de Julien, 2026-12-22), à revoir si des clients s'en étonnent.
 
