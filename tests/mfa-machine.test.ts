@@ -68,7 +68,7 @@ describe('machine d’état MFA', () => {
     });
 
     expect(resultat).toEqual({ kind: 'succes', corps: { token: 'session' } });
-    expect(suites).toEqual([{ etape: ETAPE, options: { facteur: 'totp' } }]);
+    expect(suites).toEqual([{ etape: { ...ETAPE, emisLe: expect.any(Number) }, options: { facteur: 'totp' } }]);
     expect(mfa.appels).toEqual(['lire', 'marquerPas', 'noterReussite']);
   });
 
