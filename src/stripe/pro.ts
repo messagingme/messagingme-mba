@@ -209,16 +209,27 @@ async function monterAuPro(d: DepsPro, s: StripePro, tenantId: string, periodici
       journaliser('error', 'montee_solo_ligne_introuvable', { tenantId, abonnement: a.abonnementId, prix: lu.lignes.map((l) => l.prix) });
       return refus(409, 'Votre abonnement n’a pas pu être lu pour passer en Pro : contactez-nous, nous le faisons pour vous.', { code: 'montee_impossible' });
     }
+    // Une fin posée hors de la console (`cancel_at` seul) : par nous au tableau de bord, ou par la personne sur la page de
+    // Stripe, dont le portail écrit cette forme. Stripe ne dit pas qu'elle part avec la montée : rien n'est prélevé pour un Pro
+    // qui s'arrêterait quand même, et le refus dit où la retirer.
+    if (lu.finDatee) {
+      journaliser('warn', 'montee_solo_fin_datee', { tenantId, abonnement: a.abonnementId, finPrevueLe: lu.finPrevueLe?.toISOString() ?? null });
+      return refus(409, 'Votre abonnement a été résilié hors de la console : rien n’est prélevé. Retirez d’abord cette résiliation sur la page de Stripe, '
+        + 'qu’ouvre « Changer de carte bancaire » sur la page Offre, ou contactez-nous, puis passez en Pro.', { code: 'fin_datee' });
+    }
+    // 🔴 Un Solo résilié qui passe en Pro CONTINUE (Julien, 2026-12-23) : sa résiliation part avec la montée, sinon il paierait
+    // la différence pour un Pro arrêté à la date prévue. Le webhook, qui relit Stripe, efface la fin en base.
+    const reprise = lu.finPrevueLe !== null;
     const r = await changerLigneAbonnement(s.transport, {
       cle: s.cle, abonnementId: a.abonnementId, ligne: { id: ligne.id, prix: prixPro }, quantite: 1, facturerMaintenant: true,
-      metadonnees: { formule: 'pro' }, idempotence: `montee-${a.abonnementId}-${randomUUID()}`,
+      metadonnees: { formule: 'pro' }, retirerLaFin: reprise, idempotence: `montee-${a.abonnementId}-${randomUUID()}`,
     });
-    journaliser('info', 'montee_solo_pro', { tenantId, abonnement: a.abonnementId, enAttente: r.enAttente });
+    journaliser('info', 'montee_solo_pro', { tenantId, abonnement: a.abonnementId, enAttente: r.enAttente, reprise });
     const recu = retour === 'claude' ? `${page(d, 'claude')}?produit=pro` : `${page(d, 'offre')}?pro=recu`;
     // En attente sans adresse de facture : la page du retour dirait « paiement reçu », pour un paiement qui ne l'est pas.
     if (r.enAttente && r.urlFacture === null) {
       return refus(409, 'Le paiement de la différence attend, et Stripe n’a pas donné l’adresse de sa facture. Rien ne change d’ici là : '
-        + 'réglez-la depuis « Gérer mon abonnement », sur la page Offre de la console.', { code: 'montee_en_attente' });
+        + 'réglez-la dans « Vos factures », sur la page Offre de la console.', { code: 'montee_en_attente' });
     }
     const url = r.enAttente && r.urlFacture ? r.urlFacture : recu;
     return { ok: true, valeur: { url, portail: false, montee: { enAttente: r.enAttente } } };

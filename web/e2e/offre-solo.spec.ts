@@ -93,6 +93,19 @@ test('🔴 un Solo monte au Pro, confirmé : le corps ne porte que la périodici
   expect(m.paiements).toEqual([{ periodicite: 'mois' }]);
 });
 
+test('🔴 un Solo résilié qui passe en Pro : la confirmation dit que sa résiliation est annulée ; un Solo qui court, non', async ({ page }) => {
+  await monter(page, vue('solo', true, { ...abonnement('solo'), statut: 'resiliation_programmee', prochaineEcheanceLe: null, finPrevueLe: FIN }));
+  await page.goto('/offre');
+  await page.getByTestId('offre-solo-passer-pro').click();
+  await expect(page.getByRole('dialog')).toContainText('Votre résiliation programmée est annulée : l’abonnement continue.');
+  const p2 = await page.context().newPage();
+  await monter(p2, vue('solo', true, abonnement('solo')));
+  await p2.goto('/offre');
+  await p2.getByTestId('offre-solo-passer-pro').click();
+  await expect(p2.getByRole('dialog')).toContainText('facturée au prorata');
+  await expect(p2.getByRole('dialog')).not.toContainText('résiliation');
+});
+
 test('🔴 un Pro programme sa descente, confirmée ; la carte dit la descente, et « Garder le Pro » l’annule', async ({ page }) => {
   const m = await monter(page, vue('pro', true, abonnement('pro')));
   await page.goto('/offre');

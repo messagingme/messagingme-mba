@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './aide/test';
-import { CHEMIN_CSM, TESTID_CSM } from '../lib/partage/cibles-console';
+import { CHEMIN_CSM, OBJETS_CSM, TESTID_CSM } from '../lib/partage/cibles-console';
 
 /**
  * LE PANNEAU DU CSM DE LA CONSOLE (lot 4 du CSM virtuel, livraison 4.3), à API simulée. Ce que seul un test de bout en bout
@@ -177,6 +177,8 @@ async function monter(page: Page, o: {
       return json(url.includes('/pubs/brouillons') ? { brouillons: [] } : { publicites: o.publicites(vu.pas) });
     }
     if (url.includes('/integrations/klaviyo')) return json(KLAVIYO_BRANCHE);
+    // Webhooks sortants, sans aucune adresse (essai 417) : l'encadré « Nouvelle adresse » est là.
+    if (url.endsWith('/evenements/adresses')) return json({ adresses: [], limite: null, types: [], typesParDefaut: [], chiffrementPret: true });
     if (url.endsWith('/settings')) return json({ mbaEnabled: false, hubspotListsEnabled: false, campaignsPaused: false, autoRetryEnabled: false, controlHandbackSeconds: null, mbaHandoffMode: null, timezone: 'Europe/Paris', businessHours: {} });
     // La page du oui (4.4 f) : une mise en ligne introuvable, que la page dit sans tomber ; celles du test, lues et cliquées.
     if (url.includes('/mises-en-ligne/')) {
@@ -552,6 +554,8 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
   for (const [cas, outilCsm, args, changement, phrases] of [
     ['passer en Pro, d’un Solo annuel', 'subscribe_pro', '{"formule":"pro"}', { formule: 'pro', periodicite: 'an', prix_ht_centimes: 49000 },
       ['la différence est prélevée maintenant, au prorata', 'Formule Pro annuelle : 490 € HT par an']],
+    ['passer en Pro, d’un Solo résilié', 'subscribe_pro', '{"formule":"pro"}', { formule: 'pro', periodicite: 'mois', prix_ht_centimes: 4900, reprise: true },
+      ['Formule Pro mensuelle : 49 € HT par mois', 'Votre résiliation programmée est annulée : l’abonnement continue.']],
     ['passer en Solo', 'subscribe_pro', '{"formule":"solo"}', { formule: 'solo', periodicite: 'mois', prix_ht_centimes: 1500 },
       ['Rien n’est prélevé maintenant', 'Formule Solo mensuelle : 15 € HT par mois']],
     ['changer un abonnement illisible', 'subscribe_pro', '{"formule":"pro"}', null, ['peut être prélevé aussitôt']],
@@ -843,8 +847,9 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
 
   test('🔴 parité, lot 7 : une fiche écrite s’ouvre par son identifiant, et son cadre passe au-dessus de la fenêtre', async ({ page }) => {
     const c1 = client('c1', 'Mettez Paris dans le champ ville de ma fiche');
-    // Le pas l'a posée telle que la table la cible : la fiche par son identifiant, ses champs créés.
-    const ecrit = outil('o1', 'set_contact_field', { emmener: CHEMIN_CSM.contact(FICHE_CSM.id), montrer: TESTID_CSM.ficheChamps(FICHE_CSM.id) });
+    // Le pas l'a posée telle que la table la cible : la fiche par son identifiant, LA ligne du champ écrit (essai 406).
+    const ligne = TESTID_CSM.ficheChamp(FICHE_CSM.id, 'ville');
+    const ecrit = outil('o1', 'set_contact_field', { emmener: CHEMIN_CSM.contact(FICHE_CSM.id), montrer: ligne });
     // L'écriture suivante attend l'accord (relecture du lot 7) : il se donne fiche ouverte.
     const accord = { appel_id: 'a2', outil: 'block_contact', arguments: `{"contact_id":"${FICHE_CSM.id}","blocked":false}`, destination: null, raison: 'ecriture_apres_lecture' };
     const vu = await monter(page, {
@@ -857,11 +862,11 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect(page).toHaveURL(new RegExp(`/contacts\\?contact=${FICHE_CSM.id}$`));
     // La fiche s'ouvre, lue par son identifiant : la liste, vide, n'en a pas la ligne.
     await expect(page.getByRole('dialog', { name: 'Anna Vip' })).toBeVisible();
-    const section = page.getByTestId(TESTID_CSM.ficheChamps(FICHE_CSM.id));
+    const section = page.getByTestId(ligne);
     await expect(section).toContainText('Paris');
     await expect(page.getByTestId(TESTID_CSM.ficheModeration(FICHE_CSM.id))).toContainText('bloqué');
     const cadre = page.getByTestId('csm-cadre');
-    await expect(cadre).toHaveAttribute('data-cible', TESTID_CSM.ficheChamps(FICHE_CSM.id));
+    await expect(cadre).toHaveAttribute('data-cible', ligne);
     // 🔴 La fenêtre (z-60) couvre la page ET le panneau : le cadre passe au-dessus d'elle, rendu sur le document. Laissé dans
     // le panneau, il serait peint sous elle, invisible.
     expect(await cadre.evaluate((el) => el.parentElement === document.body)).toBe(true);
@@ -994,6 +999,57 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'accueil-sans-numero');
     await expect(page.getByTestId('csm-fleche')).toHaveAttribute('data-cible', 'accueil-sans-numero');
     await expect(page.locator('[data-fleche-source="m1:1"]')).toHaveText('brancher votre numéro');
+  });
+
+  test('🔴 essais 406 et 413 : le résumé d’une action NOMME un écran sans prendre celui de l’action ni son cadre ; son clic l’ouvre', async ({ page }) => {
+    const c1 = client('c1', 'Mettez Paris dans le champ ville de ma fiche');
+    const ligne = TESTID_CSM.ficheChamp(FICHE_CSM.id, 'ville');
+    const ecrit = outil('o1', 'set_contact_field', { emmener: CHEMIN_CSM.contact(FICHE_CSM.id), montrer: ligne });
+    const resume = 'Votre fiche dit Paris. La définition du champ est dans [Champs](objet:ecran:fields).';
+    await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, ecrit], { suite_due: true }), true), ok(seance([c1, ecrit, csm('m1', resume)]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-message-csm')).toContainText('Votre fiche dit Paris', { timeout: 15_000 });
+    // Une navigation d'office, ou un cadre repris par le menu, partirait à l'arrivée du message : une seconde suffit à le voir.
+    await page.waitForTimeout(1000);
+    await expect(page).toHaveURL(new RegExp(`/contacts\\?contact=${FICHE_CSM.id}$`));
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', ligne);
+    // La mention reste un lien : son clic mène où elle dit.
+    await page.locator('[data-fleche-source="m1:0"]').click();
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', TESTID_CSM.entreeDuMenu('fields'));
+  });
+
+  test('🔴 essai 413 : entourer une entrée du menu ne fait pas défiler la page', async ({ page }) => {
+    await monter(page, { depart: seance([client('c1', 'Où sont les intégrations ?'), csm('m1', 'Dans [Intégrations](objet:ecran:integrations).')]) });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    // Une fenêtre basse et une page longue : centrer l'entrée du menu descendait la page.
+    await page.setViewportSize({ width: 1440, height: 520 });
+    await page.goto('/integrations');
+    await expect(page.getByTestId('volet-klaviyo')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeGreaterThan(200);
+    await page.locator('[data-fleche-source="m1:0"]').click();
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', TESTID_CSM.entreeDuMenu('integrations'));
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test('🔴 essai 417 : ce que la personne crée elle-même s’entoure exactement, et sa ligne ne s’affiche pas comme une panne', async ({ page }) => {
+    const c1 = client('c1', 'Créez mon webhook sortant');
+    const cible = OBJETS_CSM.creation.cible('webhook_sortant');
+    const refus = outil('o1', 'create_webhook_endpoint', { erreur: true, resultat: 'Pas par vous…', emmener: cible.chemin, montrer: cible.testid });
+    await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, refus], { suite_due: true }), true), ok(seance([c1, refus, csm('m1', 'Collez l’adresse, puis [« Créer l’adresse »](objet:creation:webhook_sortant).')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page).toHaveURL(/\/developers\/evenements$/);
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', cible.testid!);
+    await expect(page.getByTestId('csm-outil')).toContainText('Je vous montre où créer l’adresse');
+    await expect(page.getByTestId('csm-outil')).not.toHaveClass(/text-danger-700/);
   });
 
   test('🔴 4.4 f : un message qu’un outil suit n’ouvre rien d’office : l’outil ouvre son propre écran', async ({ page }) => {

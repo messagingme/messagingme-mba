@@ -1,7 +1,7 @@
 ---
 description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: df37d2
+traduit_de: 9234df
 ---
 # Choose my plan
 
@@ -36,7 +36,7 @@ year. “Try Solo for 7 days” opens it the same way, with no card, if your wor
 plan; otherwise, on the Plan page of a Free workspace, “Solo monthly” or “Solo yearly” opens Stripe’s secure page, and
 your workspace moves to Solo as soon as the payment is confirmed. During a trial, the Plan page offers to pay for
 either plan. On a paid Solo, “Upgrade to Pro now” opens Pro right away: the difference is charged pro rata, the same
-day, on your subscription card. On Pro, “Move to Solo at renewal”
+day, on your subscription card; if you had cancelled Solo, that cancellation is withdrawn. On Pro, “Move to Solo at renewal”
 cancels Pro at the end of the paid period, then starts Solo, for the same period, on the same card; until then, “Keep
 Pro” undoes it.
 

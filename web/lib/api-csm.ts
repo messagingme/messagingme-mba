@@ -60,8 +60,8 @@ export interface FicheCsm {
   questions_ouvertes?: string[];
 }
 
-/** Le changement de formule qu'un accord ferait à l'abonnement payé, à la période de cet abonnement (lot 12). */
-export interface ChangementDAbonnementCsm { formule: 'pro' | 'solo'; periodicite: 'mois' | 'an'; prix_ht_centimes: number }
+/** Le changement de formule qu'un accord ferait à l'abonnement payé, à sa période (lot 12). `reprise` : sa résiliation est retirée. */
+export interface ChangementDAbonnementCsm { formule: 'pro' | 'solo'; periodicite: 'mois' | 'an'; prix_ht_centimes: number; reprise?: boolean }
 
 export interface SeanceCsm {
   id: string;

@@ -1,7 +1,7 @@
 import { slugify } from './cle-champ';
 import { ECRANS_CONSOLE } from './ecrans-console';
 import { repereCsm } from './reperes-csm';
-import { blocDesAlternatives, depuisLaPersonne, estUnGesteDuTunnel, PAGE_DU_TUNNEL, ZONES_DU_TUNNEL, type EntreeLue } from './tunnel-csm';
+import { aDejaMontre, blocDesAlternatives, depuisLaPersonne, estUnGesteDuTunnel, PAGE_DU_TUNNEL, ZONES_DU_TUNNEL, type EntreeLue } from './tunnel-csm';
 
 /**
  * CE QUE LA CONSOLE ENTOURE QUAND LE CSM A FAIT QUELQUE CHOSE (lot 4 du CSM virtuel, livraison 4.4 c). La règle, de Julien
@@ -22,8 +22,12 @@ export const estIdCsm = (v: unknown): v is string => typeof v === 'string' && UU
 /**
  * Une clé d'objet qui n'est pas un uuid (le code public d'un widget, le nom et la langue d'un modèle, la clé d'un champ,
  * l'identifiant Meta d'un formulaire) : lettres, chiffres, `_` et `-`, rien qui sorte d'un sélecteur ni d'une adresse.
+ * 🔴 200 caractères, pas 80 (essai 413) : les identifiants de l'agent de Meta (`pfbid…`) en font une centaine. Bornés à 80,
+ * la console n'entourait jamais la question écrite, ni son « Supprimer », et le lien s'affichait en clair. Le découpage du
+ * texte (`LIEN_REPERE`, `web/lib/csm-texte.ts`) emploie CE motif, jamais une copie.
  */
-const SURE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
+export const CLE_SURE_MOTIF = '[A-Za-z0-9][A-Za-z0-9_-]{0,199}';
+const SURE = new RegExp(`^${CLE_SURE_MOTIF}$`);
 export const estCleSure = (v: unknown): v is string => typeof v === 'string' && SURE.test(v);
 
 /**
@@ -144,6 +148,8 @@ export const TESTID_CSM = {
    */
   ficheBase: (id: string): string => `fiche-base-${id}`,
   ficheChamps: (id: string): string => `fiche-champs-${id}`,
+  /** UN champ créé de cette fiche, sa ligne (essai 406) : une fiche longue en porte des dizaines, leur bloc ne montre rien. */
+  ficheChamp: (id: string, cle: string): string => `fiche-champ-${id}-${cle}`,
   ficheModeration: (id: string): string => `fiche-moderation-${id}`,
   /** Un système des connecteurs, sa ligne, son détail et ses appels. */
   connecteurSysteme: (id: string): string => `source-cadre-${id}`,
@@ -242,6 +248,11 @@ export const TESTID_CSM = {
   chaineVide: 'chaine-vide',
   chaineLiens: 'chaine-lien',
   chaineLien: (id: string): string => `chaine-publication-lien-${id}`,
+  /** Ce que la personne crée elle-même (un secret, un accès), l'encadré où elle le fait (essai 417). */
+  creerAdresseSortante: 'evt-nouvelle-adresse',
+  creerCleApi: 'cle-api-nouvelle',
+  inviterMembre: 'inviter-membre',
+  declarerServeurMcp: 'mcp-declarer',
   /** Les « Supprimer » que la personne clique elle-même, chacun sur la ligne de son objet. */
   agentSupprimer: (id: string): string => `agent-supprimer-${id}`,
   outilSupprimer: (id: string): string => `outil-retirer-${id}`,
@@ -452,6 +463,18 @@ const DEBRANCHER: Readonly<Record<string, CibleConsole>> = {
 };
 
 /**
+ * Où la personne crée elle-même ce que le CSM ne crée jamais (un secret, un accès), par sa clé : l'encadré à remplir (essai
+ * 417 : « créez votre webhook sortant » n'entourait que l'entrée du menu).
+ */
+const CREER = {
+  webhook_sortant: { chemin: CHEMIN_CSM.adressesSortantes, testid: TESTID_CSM.creerAdresseSortante },
+  cle_api: { chemin: ecranDeLaCarte('api-keys'), testid: TESTID_CSM.creerCleApi },
+  membre: { chemin: CHEMIN_CSM.equipe, testid: TESTID_CSM.inviterMembre },
+  serveur_mcp: { chemin: CHEMIN_CSM.connecteursMcp, testid: TESTID_CSM.declarerServeurMcp },
+} as const satisfies Readonly<Record<string, CibleConsole>>;
+export type CreationDeLaPersonne = keyof typeof CREER;
+
+/**
  * Où se supprime chaque objet que la personne supprime elle-même (lot 11), par son genre : l'écran, et LE bouton sur la ligne.
  * L'action d'un agent IA vit dans la fiche de son agent, sa clé est la paire (`cleDOutilDAgent`).
  */
@@ -579,8 +602,9 @@ export const OBJETS_CSM = {
     cible: (cle: string): CibleConsole => ({ chemin: CHEMIN_CSM.champs, testid: TESTID_CSM.champLigne(cle) }),
   },
   contact: {
-    quoi: 'un contact, sa ligne dans la liste des contacts',
-    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactLigne(id) }),
+    // Essai 406 : la liste n'en montre qu'une page, une fiche ancienne n'y a pas de ligne.
+    quoi: 'un contact, sa fiche ouverte',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.contact(id), testid: TESTID_CSM.ficheBase(id) }),
   },
   // Les boutons des exclusions de la famille des campagnes (`BOUTONS_DES_EXCLUSIONS`, `src/csm/console/cibles.ts`) : des
   // gestes de la personne, que le refus de l'outil donne au CSM, lien compris.
@@ -641,6 +665,12 @@ export const OBJETS_CSM = {
       + ' numéro », et pour `chaine`, l’interrupteur de la chaîne, sur l’Accueil : un geste de la personne, jamais le vôtre',
     cible: (cle: string): CibleConsole => (Object.hasOwn(DEBRANCHER, cle) ? DEBRANCHER[cle]! : { chemin: ecranDeLaCarte('integrations'), testid: null }),
   },
+  creation: {
+    quoi: 'l’encadré où la personne crée elle-même ce que vous ne créez pas, par sa clé : `webhook_sortant` (« Nouvelle adresse »,'
+      + ' Webhooks sortants), `cle_api` (« Nouvelle clé », Clés d’API), `membre` (« Inviter un membre », Compte et équipe),'
+      + ' `serveur_mcp` (« Déclarer un serveur MCP », Connecteurs MCP) : un geste de la personne, jamais le vôtre',
+    cible: (cle: string): CibleConsole => (Object.hasOwn(CREER, cle) ? CREER[cle as CreationDeLaPersonne] : { chemin: CHEMIN_CSM.accueil, testid: null }),
+  },
   tunnel: {
     quoi: 'une question de la page « Connecter WhatsApp », une de ses réponses ou un bouton de sa suite, par sa clé de zone'
       + ' (pas un uuid) : l’étape que la page vous transmet donne les clés de ce qu’elle affiche',
@@ -658,7 +688,7 @@ export type TypeObjetCsm = keyof typeof OBJETS_CSM;
  * genre et l'identifiant de Meta (lot 9 de la parité), un outil à débrancher par son nom (lot 10).
  */
 const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>([
-  'champ', 'tunnel', 'ecran', 'etiquette_supprimer', 'agent_meta_supprimer', 'integration_debrancher', 'objet_supprimer',
+  'champ', 'tunnel', 'ecran', 'etiquette_supprimer', 'agent_meta_supprimer', 'integration_debrancher', 'objet_supprimer', 'creation',
 ]);
 
 /** Les objets nommés par une PAIRE d'uuid (`paireDIds`) : l'outil d'un agent, sa ligne et son bouton (essai 371). */
@@ -679,7 +709,7 @@ const OBJETS_SUR_LE_CHEMIN: ReadonlySet<string> = new Set<TypeObjetCsm>(['tunnel
 const OBJETS_GESTES: ReadonlySet<string> = new Set<TypeObjetCsm>([
   'connecteur_cle', 'connecteur_cle_enregistrer', 'connecteur_activer', 'appel_essayer', 'appel_valeurs', 'appel_enregistrer',
   'agent_outil_activer', 'campagne_supprimer', 'campagne_arreter', 'segment_supprimer', 'etiquette_supprimer',
-  'agent_meta_supprimer', 'hubspot_automation_supprimer', 'integration_debrancher', 'objet_supprimer',
+  'agent_meta_supprimer', 'hubspot_automation_supprimer', 'integration_debrancher', 'objet_supprimer', 'creation',
 ]);
 
 /** Les objets d'un appel : un lien vers l'un d'eux dans le dernier message du CSM lui fait attendre son essai (4.4 f). */
@@ -725,6 +755,19 @@ export function estUnGeste(cle: string): boolean {
   // Une zone de la page du numéro : une réponse ou un bouton est un geste, la question elle-même une mention (4.5).
   if (m[1] === 'tunnel') return estUnGesteDuTunnel(m[2]!);
   return OBJETS_GESTES.has(m[1]!);
+}
+
+/**
+ * 🔴 UNE SIMPLE MENTION QUI NE S'OUVRE PAS D'ELLE-MÊME (essais 406 et 413) : les liens qu'un message neuf ouvrirait d'office
+ * (`liensAOuvrir`), quand aucun n'est un geste. Deux cas, où le lien reste cliquable et l'écran ne bouge pas :
+ * - le CSM a déjà montré ce qu'il a fait depuis la dernière entrée de la personne (`aDejaMontre`) : l'entrée du menu ou la
+ *   définition d'un champ nommée dans son résumé prenait le cadre de la ligne qu'il venait d'écrire, ou changeait d'écran ;
+ * - il en nomme plusieurs contacts (« laquelle est votre fiche ? ») : en ouvrir une choisirait à la place de la personne.
+ * Une zone de la page « Connecter WhatsApp » n'en est jamais une : elle EST l'étape où la personne se trouve (4.5).
+ */
+export function mentionSansOuverture(cles: readonly string[], fil: readonly EntreeLue[], demande: (cle: string) => boolean): boolean {
+  if (cles.length === 0 || cles.some((c) => demande(c) || c.startsWith('objet:tunnel:'))) return false;
+  return aDejaMontre(fil) || new Set(cles.filter((c) => c.startsWith('objet:contact:'))).size > 1;
 }
 
 const ZONE_DU_TUNNEL_LIEE = /^objet:tunnel:(.+)$/;

@@ -2956,7 +2956,8 @@ avant d'être mis en ligne.
 - **Il montre plutôt qu'il ne décrit** : il ouvre l'écran dont il parle, à côté du panneau, et entoure d'un cadre l'endroit
   exact (le champ, le bouton), une flèche tirée de sa phrase. Chacune de ses actions s'ouvre là où elle se fait, et sa
   ligne garde un « voir » qui y ramène. Il ne quitte jamais une page qui porte une saisie non enregistrée : l'écran
-  attend, et le « voir » y mène ensuite.
+  attend, et le « voir » y mène ensuite. Ce qu'il vient de faire reste entouré : un écran seulement nommé dans son résumé
+  s'ouvre à votre clic, jamais de lui-même.
 - **Une question à la fois** : il ne pose qu'une question par message, et attend la réponse.
 - **L'offre d'abord, et rien de poussé** : avant de rien concevoir, il lit ce que l'offre de l'espace permet. Une demande
   qu'elle n'ouvre pas, il vous le dit tout de suite, avec la plus petite offre qui l'ouvre (même deux crans au-dessus) et
@@ -3045,7 +3046,8 @@ avant d'être mis en ligne.
   agents ; allumer le bouton d'un lien de chaîne ou la bulle d'un widget. Une publication de la chaîne et un numéro délié ou
   relié attendent votre clic, sur la page qu'il prépare. Supprimer un agent, une action, un connecteur, un
   serveur MCP, un webhook sortant, un groupe, une boîte d'envoi ou un widget, et déconnecter le numéro ou la chaîne, reste
-  votre geste : il entoure le bouton exact.
+  votre geste : il entoure le bouton exact. Créer un webhook sortant, une clé d'API ou un serveur MCP, et inviter un membre,
+  aussi, parce qu'un secret ou un accès en sort : il entoure l'encadré à remplir.
 - **L'argent et l'abonnement aussi, et c'est toujours vous qui payez** (2026-12-23) : changer de formule, recharger le crédit
   IA ou la ligne de crédit, prendre l'option Ligne de crédit, gérer ou renouveler l'abonnement du numéro fourni. L'action
   montre le bouton « Ouvrir la page de Stripe », qui l'ouvre dans un autre onglet et disparaît quand Stripe ne la sert plus
@@ -6509,7 +6511,8 @@ du 2026-10-27.
   avec les limites de la Free, sauf trois : 250 contacts, une médiathèque, et un widget sans la mention Messaging Me. Le
   numéro fourni n'y est pas inclus (il se paie à part), et il n'a ni essai, ni utilisateur payé en plus, ni pack de
   contacts, ni ligne de crédit. Une Free le paie sur la page Offre (mensuel ou annuel, page de Stripe), ou depuis Claude.
-  Un Solo passe en Pro tout de suite, au prorata, sur la même carte ; un Pro peut choisir de passer en Solo à l'échéance :
+  Un Solo passe en Pro tout de suite, au prorata, sur la même carte (s'il était résilié, la résiliation est annulée, et la
+  confirmation le dit) ; un Pro peut choisir de passer en Solo à l'échéance :
   sa formule Pro est résiliée, puis un Solo de la même période démarre sur sa carte, et « Garder le Pro » l'annule
   jusque-là. Un geste refusé en Free propose le Solo quand il le lève (la console, les contacts au-delà de 100), le Pro
   sinon ; un Solo qui bute sur une limite se voit proposer le Pro.

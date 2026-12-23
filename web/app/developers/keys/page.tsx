@@ -17,6 +17,7 @@ import { erreurDeChargement } from '@/lib/http';
 import {
   creeeParApplication, listerAutorisations, messageRevocation, personneDe, provenanceClient, revoquerAutorisation, type AutorisationOauth,
 } from '@/lib/oauth';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { useOffre } from '@/lib/use-offre';
 import { useChargement } from '@/lib/use-chargement';
 
@@ -131,7 +132,7 @@ function KeysInner({ session }: { session: Session }) {
 
       {error && <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
 
-      <div className="rounded-carte border border-ink-200 bg-white p-4">
+      <div className="rounded-carte border border-ink-200 bg-white p-4" data-testid={TESTID_CSM.creerCleApi}>
         <div className="mb-1 flex items-baseline justify-between gap-3">
           <label className="block text-sm font-medium text-ink-900">{t('Nouvelle clé', 'New key')}</label>
           {/* Le compte que le plafond regarde : la clé « Agent de Meta » n'y entre pas. */}

@@ -385,6 +385,13 @@ describe('🔴 la lecture de tiers, garde FERMÉE sur tout le catalogue (tâche 
     expect(LECTURES_DE_TIERS.has('list_possible_refusals')).toBe(true);
   });
 
+  it('🔴 le contenu d’un formulaire et des chiffres ne sont pas un texte de tiers (essai 408) : l’écriture suivante n’attend rien', () => {
+    // Corrigé juste après sa lecture, un formulaire faisait annoncer « des messages ou des fiches de vos contacts ».
+    for (const nom of ['get_whatsapp_form', 'get_campaign', 'get_error_stats', 'get_ai_stats', 'get_revenue_stats', 'get_roi_stats']) {
+      expect(estLectureDeTiers(nom), nom).toBe(false);
+    }
+  });
+
   it('une lecture que rien ne classe compte comme une lecture de tiers ; une écriture ou un outil de séance, jamais', () => {
     expect(LECTURES_DE_TIERS.has('get_contact_history') || LECTURES_SANS_TIERS.has('get_contact_history')).toBe(false);
     expect(estLectureDeTiers('get_contact_history')).toBe(true);

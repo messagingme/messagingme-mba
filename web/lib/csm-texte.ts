@@ -1,5 +1,5 @@
 import { segmentsFiche } from './aide-fiche';
-import { CHEMIN_CSM, PAGE_DU_OUI } from './partage/cibles-console';
+import { CHEMIN_CSM, CLE_SURE_MOTIF, PAGE_DU_OUI } from './partage/cibles-console';
 import { ECRANS_CONSOLE } from './partage/ecrans-console';
 
 /**
@@ -78,8 +78,13 @@ export type SegmentCsm = { texte: string; gras?: true; code?: true; repere?: str
  * objet se garde entière (`objet:agent:<uuid>`, `objet:champ:<clé>`) : lettres, chiffres, `_` et `-` seuls, rien qui puisse
  * sortir d'un sélecteur ni d'une adresse ; `zoneCsm` exige ensuite un uuid, ou une clé pour les objets qui en ont une.
  */
-// Une adresse sous un libellé, `[libellé](https://…)` ou `[libellé](/chemin)`, est la quatrième forme (lot 6).
-const LIEN_REPERE = /\[([^\]\n]{1,200})\]\((?:repere:([a-z]+(?:_[a-z]+)*)|(objet:[a-z]+(?:_[a-z]+)*:[A-Za-z0-9][A-Za-z0-9_-]{0,79})|(https?:\/\/[^\s()<>]{1,2000}|\/[a-z][^\s()<>]{0,2000}))\)/g;
+// Une adresse sous un libellé, `[libellé](https://…)` ou `[libellé](/chemin)`, est la quatrième forme (lot 6). La cinquième :
+// un repère ou un objet mal formé, dont seul le libellé se lit (essai 413 : la personne lisait `(objet:agent_meta_…:pfbid…)`).
+const LIEN_REPERE = new RegExp(
+  '\\[([^\\]\\n]{1,200})\\]\\((?:repere:([a-z]+(?:_[a-z]+)*)'
+  + `|(objet:[a-z]+(?:_[a-z]+)*:${CLE_SURE_MOTIF})`
+  + '|(https?:\\/\\/[^\\s()<>]{1,2000}|\\/[a-z][^\\s()<>]{0,2000})'
+  + '|(?:repere|objet):[^()\\n]{0,2000})\\)', 'g');
 
 /**
  * Une adresse écrite EN CLAIR dans le texte (parité des deux CSM, lot 6, Julien à l'essai 401 : le lien de la page du oui
@@ -139,8 +144,11 @@ export function segmentsDuCsm(ligne: string): SegmentCsm[] {
     const debut = m.index ?? 0;
     if (debut > dernier) out.push(...enLigne(ligne.slice(dernier, debut)));
     // Un chemin sous un libellé suit la même liste qu'un chemin en clair (relecture du lot 6) : hors d'elle, tout reste du texte.
+    const repere = m[2] ?? m[3];
     if (m[4] !== undefined && m[4].startsWith('/') && !estLiable(m[4])) out.push(...enLigne(m[0]));
-    else out.push(m[4] !== undefined ? { texte: m[1]!, lien: m[4], etiquette: true } : { texte: m[1]!, repere: m[2] ?? m[3]! });
+    else if (m[4] !== undefined) out.push({ texte: m[1]!, lien: m[4], etiquette: true });
+    else if (repere !== undefined) out.push({ texte: m[1]!, repere });
+    else out.push(...enLigne(m[1]!));
     dernier = debut + m[0].length;
   }
   if (dernier < ligne.length) out.push(...enLigne(ligne.slice(dernier)));

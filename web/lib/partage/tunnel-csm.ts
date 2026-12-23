@@ -168,7 +168,7 @@ export function corpsDuTunnel(e: EtapeAffichee) {
 }
 
 /** Une entrée du fil, réduite à ce que les règles ci-dessous lisent (la vue du panneau comme le fil en base). */
-export interface EntreeLue { role: string; texte?: string | null; emmener?: string | null }
+export interface EntreeLue { role: string; texte?: string | null; emmener?: string | null; montrer?: string | null; outil?: string }
 
 /**
  * Les rôles d'entrée qui viennent de la personne : un message, ou ce que la console transmet de son geste (un essai, une
@@ -191,6 +191,23 @@ export function depuisLaPersonne(fil: readonly EntreeLue[]): { textes: string[];
     if (e.role === 'outil' && typeof e.emmener === 'string') ecrans.push(e.emmener);
   }
   return { textes, ecrans };
+}
+
+/**
+ * Le CSM a-t-il MONTRÉ quelque chose de précis depuis la dernière entrée de la personne : un élément entouré, ou l'écran
+ * d'une action ? L'outil `emmener`, qui ouvre un écran sans rien y entourer, n'en est pas : son message peut encore désigner
+ * l'objet dont il parle. Le DERNIER écran tranche : « étiquette Anna, puis montre-moi ma campagne » finit sur l'écran des
+ * campagnes, et la campagne nommée s'y entoure.
+ */
+export function aDejaMontre(fil: readonly EntreeLue[]): boolean {
+  for (let i = fil.length - 1; i >= 0; i--) {
+    const e = fil[i]!;
+    if (DE_LA_PERSONNE.has(e.role)) return false;
+    if (e.role !== 'outil') continue;
+    if (typeof e.montrer === 'string') return true;
+    if (typeof e.emmener === 'string') return e.outil !== 'emmener';
+  }
+  return false;
 }
 
 /** L'adresse de la page « Connecter WhatsApp » (la carte de la console, `src/mcp/ecran.ts`). */

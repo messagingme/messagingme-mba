@@ -136,7 +136,7 @@ function WebhooksSortants({ session }: { session: Session }) {
 
       {erreur && <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700" data-testid="evt-erreur">{erreur}</p>}
 
-      <div className="rounded-carte border border-ink-200 bg-white p-5">
+      <div className="rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.creerAdresseSortante}>
         <div className="mb-3 text-sm font-medium text-ink-900">{t('Nouvelle adresse', 'New address')}</div>
         <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://app.exemple.fr/webhooks/messagingme" className={inputCls} data-testid="evt-url" />
         <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('Description (facultative)', 'Description (optional)')} className={`${inputCls} mt-2`} maxLength={200} />

@@ -109,9 +109,10 @@ Ce que les relectures du devis et des fichiers ont laissé :
 
 ## 🟡 La parité des deux CSM, lot 12 : ce qui reste (2026-12-23, aucun rouge)
 
-- **Un Solo dont la résiliation est programmée garde cette fin en passant en Pro** (`monterAuPro`, `src/stripe/pro.ts`) : la
-  différence est prélevée, et l'abonnement s'arrête quand même à la date prévue. Le bouton de la page Offre fait la même chose.
-  À faire : retirer la fin au passage, ou le dire dans l'accord.
+- **Un Solo résilié sur la page de Stripe ne passe pas en Pro d'ici** (`fin_datee`, `src/stripe/pro.ts`) : cette page écrit
+  `cancel_at` seul, et la documentation de Stripe ne dit ni que `cancel_at_period_end=false` l'efface, ni que `cancel_at` se
+  retire dans une modification en attente de paiement. Refusé sans rien prélever, le refus dit où la retirer. À reprendre au
+  premier abonnement réel résilié de cette façon (aucun Solo payant au 2026-12-23).
 - **L'écran Modèles échoue entier si la lecture de la marque échoue** (`src/http/templates.ts`) : voulu, une marque tue ferait
   envoyer le PDF d'exemple ; à revoir si cette lecture tombe un jour seule.
 - **Le bouton « Ouvrir la page de Stripe » d'une séance laissée ouverte reste cliquable après l'expiration**, jusqu'à la

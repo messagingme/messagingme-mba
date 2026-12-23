@@ -5,6 +5,31 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : les essais des lots 7 à 12 de la parité joués en vrai, et ce qu'ils corrigent
+
+Les essais 406, 408, 413, 416, 417 et 418 joués par Claude dans la console de la SANDBOX. Les actions passent toutes ; le
+guidage, lui, avait des défauts qu'aucun test ne montrait.
+
+- **Le cadre volé** : après une action, le résumé du CSM nommait souvent un écran (« la définition est dans Champs »). Cette
+  simple mention ouvrait l'écran nommé, ou entourait l'entrée du menu, à la place de la ligne qu'il venait d'écrire. Chaque
+  moitié était testée, jamais les deux à la suite. Une mention ne s'ouvre plus d'elle-même après une action montrée.
+- **Des identifiants de Meta trop longs** : une centaine de caractères, pour une borne à 80. La question ajoutée à l'agent de
+  Meta ne s'entourait pas, son « Supprimer » non plus, et le lien s'affichait en clair dans la conversation. Les tests
+  employaient « 123 ».
+- **Le bloc au lieu de la ligne** : un champ posé sur une fiche longue entourait tout le bloc des champs. C'est la ligne du champ.
+- **Un accord annoncé à tort** : lire un formulaire puis le corriger faisait dire « a lu des messages ou des fiches de vos
+  contacts ». Le contenu d'un formulaire et les chiffres d'une campagne ne sont pas un texte de tiers.
+- **« Créez votre webhook sortant »** n'entourait que l'entrée du menu : l'encadré à remplir l'est désormais, comme pour une clé
+  d'API, une invitation et un serveur MCP, et cette ligne ne s'affiche plus en rouge.
+- **Un Solo résilié qui passait en Pro payait la différence et s'arrêtait quand même** à la date prévue (jaune du lot 12) : la
+  résiliation est annulée par la même modification chez Stripe, et la confirmation le dit avant le clic. Une résiliation faite
+  sur la page de Stripe a une autre forme (`cancel_at` seul), que sa documentation ne dit pas comment retirer : refusée sans
+  rien prélever, avec l'endroit où la retirer.
+- **Relecture indépendante** : aucun rouge. Corrigés dans le lot : le dernier écran ouvert tranche (une action, puis un écran
+  demandé), un lien coupé par un espace ne se lit plus en clair, les refus qui nommaient un bouton absent de la page Offre. Une
+  garde ne tenait pas : elle cherchait `ficheChamp` et trouvait `ficheChamps`. La séance de suivi, sans personne devant
+  l'écran, peut désormais lire ces formulaires et ces chiffres, puisqu'ils ne sont plus un texte de tiers.
+
 ## 2026-12-23 : l'aide à la connexion part en quelques minutes, dans la langue du client
 
 Demande de Julien : « il ne faut pas attendre aussi longtemps pour contacter le client », « et dans sa langue à lui ». Mesuré sur

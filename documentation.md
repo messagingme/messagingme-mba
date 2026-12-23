@@ -7419,7 +7419,9 @@ Spec `docs/superpowers/specs/2026-12-16-offre-solo-design.md`. Une cinquième of
   filtre `formule = 'pro'` (le passage en Pro et la fin du Pro dans le webhook, la libération, la suite du numéro,
   son annonce par e-mail, « rendre à la fin », la couverture d'`etatDeLEspace`). Un Solo paie son numéro à part.
 - **La montée** (Solo vers Pro) change le prix de la ligne de l'abonnement, au prorata, facture payée d'abord
-  (`pending_if_incomplete`), le passage en Pro écrit AVANT la formule pour qu'un rejeu le refasse. **La descente** (Pro
+  (`pending_if_incomplete`), le passage en Pro écrit AVANT la formule pour qu'un rejeu le refasse. Une résiliation programmée
+  du Solo est annulée par la MÊME modification (`cancel_at_period_end: false`), et la confirmation le dit ; une fin posée à une
+  date précise (`cancel_at`), hors de nos écrans, refuse la montée avant tout prélèvement (409 `fin_datee`). **La descente** (Pro
   vers Solo) résilie le Pro à l'échéance en posant `descente_solo` (migration 0361), puis la fin du Pro crée un Solo de la
   même période sur la même carte (`src/stripe/descente-solo.ts`, clé d'idempotence `descente-solo-<pro>`) ; annuler la
   résiliation retire la descente.
@@ -8883,7 +8885,8 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   `segment_supprimer`, `etiquette_supprimer`, `hubspot_automation_supprimer`, `integration_debrancher`, dont la clé est
   l'outil lui-même (ou `numero`, `chaine`), `agent_meta_supprimer` pour les six suppressions de l'agent de Meta, sa clé
   portant le genre et l'identifiant de Meta, et `objet_supprimer` pour celles d'un agent IA, de ses actions, des connecteurs,
-  des serveurs MCP, des webhooks sortants, des groupes, des boîtes d'envoi et des widgets, `<genre>_<uuid>`) ; un objet que l'appel ne désigne pas (un segment par son nom) n'ouvre que
+  des serveurs MCP, des webhooks sortants, des groupes, des boîtes d'envoi et des widgets, `<genre>_<uuid>`, et `creation` pour
+  l'encadré où la personne crée elle-même un webhook sortant, une clé d'API, un membre ou un serveur MCP) ; un objet que l'appel ne désigne pas (un segment par son nom) n'ouvre que
   l'écran, et le refus dit où lire son identifiant. Sans bouton cartographié, le refus garde la consigne de la faire
   faire (`emmener`, le geste dit) ; dans un suivi, où personne ne regarde, il reste nu. `chercher_outils` rend aussi
   l'écran et le bouton d'une exclusion cartographiée (`geste`, avec `si` pour le seul appel exclu d'un outil permis).
@@ -9029,7 +9032,8 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   sinon (l'écran de la zone s'ouvre d'abord). Le premier cadre d'un message fait défiler la page jusqu'à sa zone ; le fil du
   panneau, lui, descend par son PROPRE défilement (`scrollTop`), jamais par `scrollIntoView` : sur un élément du panneau
   (fixe), il fait aussi défiler la page et annule celui du cadre (rejeu de l'essai 372 : en 720 px, le geste demandé
-  restait sous la fenêtre, et sa flèche ne se tirait pas). Une clé inconnue reste du texte : le panneau ne vise que la liste. Le
+  restait sous la fenêtre, et sa flèche ne se tirait pas). Une entrée de la barre latérale, qui suit déjà la page, ne la fait
+  défiler que hors de vue (`block: 'nearest'`). Une clé inconnue reste du texte : le panneau ne vise que la liste. Le
   cadre en cours survit au remontage du panneau (une variable du module, rattachée à l'espace, avec son échéance) :
   `montrer` change d'écran. Un outil fait dont l'adresse `ecran` est celle de l'écran affiché remonte le contenu de la
   page (`CSM_ECRAN_A_JOUR_EVENT`, la clé de `<main>` dans `AppShell`), qui relit ses données ; la coquille et le panneau
@@ -9066,8 +9070,9 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   emploient ; une valeur déjà visée par les e2e garde sa valeur. `tests/csm-cibles.test.ts` exige chaque écriture
   permise dans une seule des trois tables (plus haut), le bouton de chaque exclusion des familles cartographiées, que
   chaque clé lue dans les arguments existe dans le schéma de l'outil, que chaque entrée soit portée par la console, et
-  qu'un identifiant mal formé (pas un uuid, ou une clé hors de `[A-Za-z0-9_-]`) n'entre dans aucun sélecteur ni aucune
-  adresse. Le CSM lie aussi dans son texte un objet de l'espace (`objet:<type>:<id>`, les types de `OBJETS_CSM` : un
+  qu'un identifiant mal formé (pas un uuid, ou une clé hors de `CLE_SURE_MOTIF`) n'entre dans aucun sélecteur ni aucune
+  adresse. ⚠️ Cette borne (200 caractères) laisse passer les identifiants de l'agent de Meta, une centaine de caractères ; un
+  lien mal formé ne montre à la personne que son libellé. Le CSM lie aussi dans son texte un objet de l'espace (`objet:<type>:<id>`, les types de `OBJETS_CSM` : un
   uuid, la clé d'un champ, d'un écran ou d'une étiquette, ou la paire `<uuid de l'agent>_<uuid de l'outil>` d'un outil
   d'agent), comme une zone, jusqu'à l'endroit précis d'un cadre (4.4 e) : la clé d'un système, son bouton
   d'enregistrement, son adresse, son authentification, son bouton Activer ; un appel, son « Essayer » et ses valeurs
@@ -9083,7 +9088,10 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   l'enregistrement d'un appel, l'« Activer » d'un outil d'agent, le « Supprimer » ou l'« Arrêter » d'une exclusion
   cartographiée), sinon
   son premier lien, une flèche pour chacun, sur l'écran du premier : un geste d'un autre écran attend son propre
-  message. Quand ce premier vise un AUTRE écran, le
+  message. 🔴 **Une simple mention ne prend ni le cadre ni l'écran de ce que le CSM vient de montrer** (`mentionSansOuverture`,
+  `web/lib/partage/cibles-console.ts`) : après une action montrée depuis la dernière entrée de la personne (`aDejaMontre`), ou
+  quand le message nomme plusieurs contacts, elle reste un lien à cliquer ; un geste demandé et une étape de « Connecter
+  WhatsApp » s'ouvrent toujours. Quand ce premier vise un AUTRE écran, le
   message l'ouvre d'office, avec les gardes d'une écriture ; jamais quand un outil le suit (la séance a sa suite due), ni
   depuis la page du oui. Une zone de l'écran affiché qu'il ne montre pas ne pose toujours rien ; un cadre dont l'élément
   n'arrive pas en dix secondes s'efface, et le panneau le dit quand aucun des cadres du message n'est arrivé. Chaque cadre

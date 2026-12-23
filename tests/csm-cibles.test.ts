@@ -16,9 +16,10 @@ import {
 } from '../src/csm/console/fil';
 import { monter, ouvrir, reponse, tour } from './csm-fixtures';
 import {
-  CHEMIN_CSM, cleDEtiquette, estCleSure, estUnGeste, lieLAppel, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm,
+  CHEMIN_CSM, cleDEtiquette, estCleSure, estUnGeste, lieLAppel, mentionSansOuverture, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm,
 } from '../web/lib/partage/cibles-console';
 import { ECRANS_CONSOLE } from '../web/lib/partage/ecrans-console';
+import type { EntreeLue } from '../web/lib/partage/tunnel-csm';
 import { essayerAppel, type AgentRequetesRouteDeps } from '../src/http/agent-requetes';
 
 /**
@@ -149,7 +150,8 @@ describe('les cibles des écritures du CSM de la console', () => {
   });
 
   it('🔴 chaque `data-testid` de la table est porté par la console, par la même fonction', () => {
-    for (const cle of Object.keys(TESTID_CSM)) expect(CODE.includes(`TESTID_CSM.${cle}`), cle).toBe(true);
+    // Le nom ENTIER : `ficheChamp` se lisait dans `ficheChamps`, et la ligne du champ pouvait disparaître sans rougir.
+    for (const cle of Object.keys(TESTID_CSM)) expect(new RegExp(`TESTID_CSM\\.${cle}(?![A-Za-z])`).test(CODE), cle).toBe(true);
   });
 
   it('🔴 un identifiant qui n’est pas un uuid n’entre dans aucun sélecteur : la page seule s’ouvre', () => {
@@ -506,7 +508,10 @@ describe('🔴 les contacts, les champs et l’Inbox (parité des deux CSM, lot 
     expect(cibleDeLEcriture('update_contact', { contact_id: ID, name: 'Anna' }, { contact_id: ID, name: 'Anna', fields: {} })).toEqual(fiche('base'));
     // Désignée par son numéro : l'identifiant que rend l'outil.
     expect(cibleDeLEcriture('update_contact', { phone: '+33612345678', clear_fields: ['ville'] }, { contact_id: ID })).toEqual(fiche('champs'));
-    expect(cibleDeLEcriture('set_contact_field', { key: 'ville', value: 'Paris', contact_ids: [ID] }, { updated: 1 })).toEqual(fiche('champs'));
+    // Essai 406 : un champ créé POSÉ entoure SA ligne ; une clé que le sélecteur n'accepterait pas, le bloc des champs créés.
+    expect(cibleDeLEcriture('set_contact_field', { key: 'ville', value: 'Paris', contact_ids: [ID] }, { updated: 1 }))
+      .toEqual({ chemin: `/contacts?contact=${ID}`, testid: `fiche-champ-${ID}-ville` });
+    expect(cibleDeLEcriture('set_contact_field', { key: '"]<x>', value: 'x', contact_ids: [ID] }, { updated: 1 })).toEqual(fiche('champs'));
     // Un champ de base (le prénom, le nom, l'e-mail), vidé ou posé : les champs de base, avec le nom WhatsApp.
     for (const cle of ['prenom', 'nom_de_famille', 'email']) {
       expect(cibleDeLEcriture('update_contact', { contact_id: ID, clear_fields: ['ville', cle] }, { contact_id: ID }), cle).toEqual(fiche('base'));
@@ -866,7 +871,7 @@ describe('🔴 l’agent de Meta (parité des deux CSM, lot 9)', () => {
       ['update_meta_agent_interactive_message', { message_id: META }, { message_id: '999' }, 'messages_interactifs', `mba-message-${META}`],
     ] as const) expect(cibleDeLEcriture(nom, args, valeur), nom).toEqual(onglet(tab, ligne));
     // Un identifiant de Meta que le sélecteur n'accepte pas : la liste, jamais la page nue ni un sélecteur cassé.
-    for (const opaque of ['a.b:c', 'x'.repeat(200), '"]<x>', '']) {
+    for (const opaque of ['a.b:c', 'x'.repeat(201), '"]<x>', '']) {
       expect(cibleDeLEcriture('update_meta_agent_faq', { faq_id: opaque }, {}), opaque).toEqual(onglet('faq', 'mba-faq-list'));
       expect(cibleDeLEcriture('add_meta_agent_file', {}, { file: { file_id: opaque } }), opaque).toEqual(onglet('fichiers', 'mba-files-list'));
     }
@@ -1303,7 +1308,7 @@ describe('🔴 l’agent IA, les connecteurs, les webhooks sortants, l’équipe
       expect(m.cible, nom).toEqual({ chemin, testid });
       expect(m.lien, nom).toBe(`objet:objet_supprimer:${genre}_${ID}`);
     }
-    // Une action vit dans son agent : les deux identifiants dans la clé, sous la borne d'une clé sûre (80 caractères).
+    // Une action vit dans son agent : les deux identifiants dans la clé, sous la borne d'une clé sûre.
     const action = boutonDeLExclusion('delete_agent_action', { agent_id: ID, action_id: OUI.toUpperCase() })!;
     expect(action.cible).toEqual({ chemin: `/agents?id=${ID}&tab=outils`, testid: `outil-retirer-${OUI}` });
     expect(action.lien).toBe(`objet:objet_supprimer:action_${ID}_${OUI}`);
@@ -1333,12 +1338,15 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
     delete_agent: { agent_id: ID }, delete_agent_action: { agent_id: ID, action_id: ID }, delete_connector_system: { system_id: ID },
     delete_connector_call: { call_id: ID }, delete_mcp_server: { server_id: ID }, delete_webhook_endpoint: { adresse_id: ID },
     delete_group: { group_id: ID }, delete_email_account: { account_id: ID }, delete_widget: { widget_id: ID }, disconnect_number: {}, disconnect_channel: {},
+    // Ce que la personne crée elle-même (essai 417) : l'encadré, à une place fixe.
+    create_webhook_endpoint: {}, create_api_key: {}, invite_member: {}, create_mcp_server: {},
   };
   /** Le mot du bouton à l'écran, quand ce n'est pas « Supprimer ». */
   const LIBELLES: Record<string, string> = {
     control_campaign: 'Arrêter', delete_meta_agent_website: 'Retirer',
     disconnect_shopify: 'Débrancher', disconnect_woocommerce: 'Débrancher', disconnect_klaviyo: 'Débrancher', disconnect_hubspot: 'Déconnexion complète',
     disconnect_number: 'Déconnecter le numéro', disconnect_channel: 'Débrancher',
+    create_webhook_endpoint: 'Créer l’adresse', create_api_key: 'Créer la clé', invite_member: 'Inviter', create_mcp_server: 'Déclarer un serveur MCP',
   };
 
   it('chaque exclusion de la famille a son bouton ; la table ne parle que d’exclusions, ou d’un geste sans retour qu’un argument désigne', () => {
@@ -1398,11 +1406,17 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
       expect(m.cible, nom).toEqual({ chemin: `/mba/parametres?tab=${tab}`, testid: `mba-${genre}-supprimer-123_45-6` });
       expect(m.lien, nom).toBe(`objet:agent_meta_supprimer:${genre}_123_45-6`);
       // L'écran porte ce bouton, sous le mot que le CSM dit.
+      // 🔴 Un identifiant de Meta tel qu'il est, une centaine de caractères (essai 413) : borné à 80, rien ne s'entourait et le
+      // lien s'affichait en clair dans la conversation.
+      const pfbid = `pfbid0${'2Xk9'.repeat(25)}l`;
+      const long = boutonDeLExclusion(nom, Object.fromEntries(Object.keys(args).map((c) => [c, pfbid])))!;
+      expect(long.cible.testid, nom).toBe(`mba-${genre}-supprimer-${pfbid}`);
+      expect(zoneCsm(long.lien!), nom).toEqual({ ...long.cible, objet: true });
       const i = CODE.indexOf(`TESTID_CSM.mbaSupprimer('${genre}'`);
       expect(i, nom).toBeGreaterThan(0);
       expect(CODE.slice(i, i + 900), nom).toContain(`{t('${m.bouton.libelle}',`);
       // Un identifiant que le sélecteur ou le lien n'accepterait pas : l'onglet seul.
-      for (const opaque of ['a.b', '"]<x>', 'x'.repeat(80)]) {
+      for (const opaque of ['a.b', '"]<x>', 'x'.repeat(200)]) {
         const cles = Object.fromEntries(Object.keys(args).map((c) => [c, opaque]));
         expect(boutonDeLExclusion(nom, cles), `${nom} ${opaque}`).toMatchObject({ cible: { chemin: `/mba/parametres?tab=${tab}`, testid: null }, lien: null });
       }
@@ -1433,10 +1447,50 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
       const lues = new Set<string>();
       b.cle(new Proxy({}, { get: (_c, cle) => { if (typeof cle === 'string') lues.add(cle); return undefined; } }) as Record<string, unknown>);
       // Débrancher ne prend aucun argument : son bouton est à une place fixe.
-      if (proprietes.get(nom)!.size > 0) expect(lues.size, nom).toBeGreaterThan(0);
+      // Créer (essai 417) non plus n'en lit pas : l'objet n'existe pas encore.
+      if (proprietes.get(nom)!.size > 0 && b.objet !== 'creation') expect(lues.size, nom).toBeGreaterThan(0);
       for (const c of lues) if (!proprietes.get(nom)!.has(c)) fautes.push(`${nom} lit ${c}`);
     }
     expect(fautes).toEqual([]);
+  });
+});
+
+describe('🔴 une simple mention ne prend pas l’écran de ce que le CSM vient de faire (essais 406, 413, 416 et 417)', () => {
+  const client: EntreeLue = { role: 'client', texte: 'Mettez Paris dans ma fiche' };
+  const outil = (o: Partial<EntreeLue>): EntreeLue => ({ role: 'outil', emmener: null, montrer: null, outil: 'set_contact_field', ...o });
+  const ecrit = outil({ emmener: `/contacts?contact=${ID}`, montrer: `fiche-champ-${ID}-ville` });
+  const mention = ['objet:champ:ville'];
+  const ouvre = (cles: readonly string[], fil: readonly EntreeLue[]) => !mentionSansOuverture(cles, fil, estUnGeste);
+
+  it('après une action montrée, la mention reste un lien ; le geste demandé, lui, s’ouvre toujours', () => {
+    expect(ouvre(mention, [client, ecrit])).toBe(false);
+    // Une lecture ou un texte du CSM entre les deux n'y change rien.
+    expect(ouvre(mention, [client, ecrit, outil({ outil: 'get_contact' }), { role: 'csm', texte: 'Voilà.' }])).toBe(false);
+    // Un écran ouvert par une action, sans élément précis, compte aussi ; de même le bouton qu'un refus a montré.
+    expect(ouvre(mention, [client, outil({ emmener: '/contacts' })])).toBe(false);
+    expect(ouvre(mention, [client, outil({ outil: 'montrer', montrer: 'param-hours' })])).toBe(false);
+    expect(ouvre([...mention, `objet:appel_essayer:${ID}`], [client, ecrit])).toBe(true);
+    expect(ouvre(['choisir_repondeur'], [client, ecrit])).toBe(true);
+    // Une étape de la page « Connecter WhatsApp » n'est jamais une simple mention : la personne s'y trouve.
+    expect(ouvre(['objet:tunnel:compte'], [client, ecrit])).toBe(true);
+  });
+
+  it('sans action montrée depuis la personne, la mention s’ouvre comme avant ; un écran seulement ouvert (`emmener`) n’y change rien', () => {
+    expect(ouvre(mention, [client])).toBe(true);
+    expect(ouvre(mention, [client, outil({ outil: 'get_contact' })])).toBe(true);
+    expect(ouvre(mention, [client, outil({ outil: 'emmener', emmener: '/fields' })])).toBe(true);
+    // Une action, puis un écran ouvert pour ce que la personne demandait ensuite : le dernier écran tranche, dans les deux sens.
+    expect(ouvre(mention, [client, ecrit, outil({ outil: 'emmener', emmener: '/fields' })])).toBe(true);
+    expect(ouvre(mention, [client, outil({ outil: 'emmener', emmener: '/fields' }), ecrit])).toBe(false);
+    // Une nouvelle entrée de la personne (un message, un essai, un clic transmis) referme la fenêtre.
+    for (const role of ['client', 'essai', 'tunnel', 'oui']) expect(ouvre(mention, [client, ecrit, { role }]), role).toBe(true);
+    expect(ouvre([], [client, ecrit])).toBe(true);
+  });
+
+  it('plusieurs contacts nommés : aucun ne s’ouvre à la place de la personne ; un seul, si', () => {
+    expect(ouvre([`objet:contact:${ID}`, `objet:contact:${OUI}`], [client])).toBe(false);
+    expect(ouvre([`objet:contact:${ID}`, `objet:contact:${ID}`], [client])).toBe(true);
+    expect(ouvre([`objet:contact:${ID}`], [client])).toBe(true);
   });
 });
 
@@ -1492,6 +1546,11 @@ describe('les objets que le CSM nomme dans son texte', () => {
     expect(zoneCsm(`objet:appel:${ID}`)).toEqual({ chemin: `/connecteurs?appel=${ID}`, testid: `requete-${ID}`, objet: true });
     expect(zoneCsm(`objet:appel_essayer:${ID}`)?.testid).toBe(`appel-essayer-${ID}`);
     expect(zoneCsm(`objet:appel_valeurs:${ID}`)?.testid).toBe(`appel-valeurs-${ID}`);
+    // Un contact : sa fiche ouverte (essai 406 : la liste n'en montre qu'une page, la ligne d'une fiche ancienne n'y est pas).
+    expect(zoneCsm(`objet:contact:${ID}`)).toEqual({ chemin: `/contacts?contact=${ID}`, testid: `fiche-base-${ID}`, objet: true });
+    // Ce que la personne crée elle-même (essai 417), par sa clé ; une clé inconnue ne vise rien.
+    expect(zoneCsm('objet:creation:webhook_sortant')).toEqual({ chemin: '/developers/evenements', testid: 'evt-nouvelle-adresse', objet: true });
+    for (const c of ['constructor', 'inconnu']) expect(OBJETS_CSM.creation.cible(c).testid, c).toBeNull();
     // Les onglets d'un agent, et un champ de la fiche par sa CLÉ (pas un uuid), jamais par autre chose.
     expect(zoneCsm(`objet:agent_outils:${ID}`)).toEqual({ chemin: `/agents?id=${ID}&tab=outils`, testid: `agent-contenu-${ID}-outils`, objet: true });
     expect(zoneCsm('objet:champ:delai_de_demarrage')).toEqual({ chemin: '/fields', testid: 'champ-ligne-delai_de_demarrage', objet: true });

@@ -343,6 +343,25 @@ describe('la montée et la descente', () => {
     });
   });
 
+  it('🔴 un Solo résilié qui passe en Pro continue : la résiliation est retirée dans le MÊME appel que le prélèvement', async () => {
+    const resilie = { ...lu('price_solo_mois'), sub_A: { ...lu('price_solo_mois').sub_A, cancel_at_period_end: true, cancel_at: 1798800000 } };
+    const { d, transport } = deps({ prix: resilie, formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [change(false)] });
+    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'pro')).toMatchObject({ ok: true, valeur: { montee: { enAttente: false } } });
+    expect(transport.posts).toHaveLength(1);
+    expect(Object.fromEntries(transport.posts[0]!.corps)).toMatchObject({ 'items[0][price]': 'price_pro_mois', cancel_at_period_end: 'false' });
+    // Sans résiliation, rien n'en est dit à Stripe.
+    const court = deps({ prix: lu('price_solo_mois'), formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [change(false)] });
+    await ouvrirPro(court.d, T1, 'mois', 'u1', 'offre', 'pro');
+    expect(court.transport.posts[0]!.corps.get('cancel_at_period_end')).toBeNull();
+  });
+
+  it('🔴 une fin posée hors de la console (la page de Stripe, notre tableau de bord) : refusé, rien n’est prélevé, et le refus dit où la retirer', async () => {
+    const datee = { ...lu('price_solo_mois'), sub_A: { ...lu('price_solo_mois').sub_A, cancel_at_period_end: false, cancel_at: 1798800000 } };
+    const { d, transport } = deps({ prix: datee, formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [] });
+    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'pro')).toMatchObject({ ok: false, statut: 409, erreur: expect.stringContaining('« Changer de carte bancaire »'), details: { code: 'fin_datee' } });
+    expect(transport.posts).toEqual([]);
+  });
+
   it('🔴 Claude annonce le prix de la période qu’il demande : une autre que celle de l’abonnement est refusée, rien n’est prélevé', async () => {
     const annuel = { ...ABONNEMENT, periodicite: 'an' as const };
     const monte = deps({ prix: lu('price_solo_an'), formuleVivante: 'solo', offre: 'solo', abonnement: annuel, reponses: [] });

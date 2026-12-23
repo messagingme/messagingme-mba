@@ -4,9 +4,9 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useT } from '@/lib/i18n';
-import { blocsDuCsm, destinationDuLien, liensAOuvrir, nomCite, segmentsDuCsm, type SegmentCsm } from '@/lib/csm-texte';
+import { blocsDuCsm, destinationDuLien, liensAOuvrir, liensDuCsm, nomCite, segmentsDuCsm, type SegmentCsm } from '@/lib/csm-texte';
 import {
-  blocDuMessage, CHEMIN_CSM, demandeLEssai, estIdCsm, estUnGeste, LIBELLE_AJOUT_MEDIATHEQUE, ouiAttendu, PAGE_DU_OUI,
+  blocDuMessage, CHEMIN_CSM, demandeLEssai, estIdCsm, estUnGeste, LIBELLE_AJOUT_MEDIATHEQUE, mentionSansOuverture, ouiAttendu, PAGE_DU_OUI,
   zoneCsm, type GesteDeOui,
 } from '@/lib/partage/cibles-console';
 import { accompagneLeTunnel, CSM_TUNNEL_EVENT, PAGE_DU_TUNNEL, type EtapeAffichee } from '@/lib/partage/tunnel-csm';
@@ -435,7 +435,15 @@ function prixDuChangement(c: ChangementDAbonnementCsm, t: (fr: string, en?: stri
  */
 const VERBES_DU_BOUTON_MONTRE: Readonly<Record<string, readonly [string, string]>> = {
   control_campaign: ['Je vous montre le bouton qui arrête la campagne', 'Showing you the button that stops the campaign'],
+  // Ce que la personne crée elle-même (essai 417).
+  create_webhook_endpoint: ['Je vous montre où créer l’adresse', 'Showing you where to create the address'],
+  create_api_key: ['Je vous montre où créer la clé', 'Showing you where to create the key'],
+  invite_member: ['Je vous montre où inviter un membre', 'Showing you where to invite a member'],
+  create_mcp_server: ['Je vous montre où déclarer le serveur MCP', 'Showing you where to declare the MCP server'],
 };
+
+/** Un refus d'exclusion qui ouvre l'écran et y entoure le bouton de la personne : ce que le CSM devait faire, pas un échec. */
+const montreUnBouton = (e: { erreur: boolean; montrer?: string | null }): boolean => e.erreur && typeof e.montrer === 'string';
 
 /** Le libellé d'une ligne d'outil : celui du bouton qu'un refus montre, sinon celui de l'outil. */
 function libelleDeLaLigne(e: { outil: string; erreur: boolean; emmener: string | null }, t: (fr: string, en?: string) => string): string {
@@ -962,7 +970,11 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         // numéro ») : une réponse déjà CHOISIE à l'écran se nomme, elle ne se fait pas. Ni geste à entourer, ni alternative
         // qui pose sa question : nommée avec l'autre réponse, elle faisait entourer la question répondue, pas le geste demandé.
         const choisie = (cle: string) => { const t = zoneCsm(cle)?.testid; return typeof t === 'string' && estChoisieALEcran(t); };
-        const liens = liensAOuvrir(m.texte, (c) => zoneCsm(c) !== undefined, (c) => estUnGeste(c) && !choisie(c),
+        const demande = (c: string): boolean => estUnGeste(c) && !choisie(c);
+        // Essais 406 et 413 : une simple mention ne prend ni le cadre de ce que le CSM vient de faire, ni l'écran.
+        const avant = s.fil.slice(0, s.fil.indexOf(m));
+        if (mentionSansOuverture(liensDuCsm(m.texte ?? '', (c) => zoneCsm(c) !== undefined), avant, demande)) continue;
+        const liens = liensAOuvrir(m.texte, (c) => zoneCsm(c) !== undefined, demande,
           (cles) => blocDuMessage(cles.map((c) => (choisie(c) ? '' : c))))
           .flatMap((l) => { const z = zoneCsm(l.cle); return z === undefined ? [] : [{ rang: l.rang, z }]; });
         const r = liens[0]?.z;
@@ -1498,8 +1510,9 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
           return (
             <Fragment key={e.id}>
               {/* La ligne de l'action : d'elle part la flèche vers ce qu'elle a fait (4.4 c). */}
-              <p className={`flex items-center gap-1.5 text-xs ${e.erreur ? 'text-danger-700' : 'text-ink-500'}`} data-testid="csm-outil" data-fleche-source={`outil:${e.id}`}>
-                <Icone nom={e.erreur ? 'attention' : e.etat === 'fait' ? 'valide' : 'chrono'} taille="petite" />
+              {/* Un refus qui montre à la personne SON bouton n'est pas une panne : ni rouge, ni alerte (essais 413 et 417). */}
+              <p className={`flex items-center gap-1.5 text-xs ${e.erreur && !montreUnBouton(e) ? 'text-danger-700' : 'text-ink-500'}`} data-testid="csm-outil" data-fleche-source={`outil:${e.id}`}>
+                <Icone nom={montreUnBouton(e) ? 'voir' : e.erreur ? 'attention' : e.etat === 'fait' ? 'valide' : 'chrono'} taille="petite" />
                 <span>{libelleDeLaLigne(e, t)}</span>
                 {e.etat === 'refuse' && <span>{t('(refusé)', '(refused)')}</span>}
                 {aJour.has(e.id) && <span data-testid="csm-ecran-a-jour">{t('· écran à jour', '· screen updated')}</span>}
@@ -1553,6 +1566,11 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
           {/* Lot 12 : le prix de la formule qui vient, à la période de l'abonnement en cours, qu'elle garde. */}
           {seance.accord.changement && (
             <p className="mt-1 font-medium text-ink-900" data-testid="csm-accord-prix">{prixDuChangement(seance.accord.changement, t)}</p>
+          )}
+          {seance.accord.changement?.reprise === true && (
+            <p className="mt-1 font-medium text-ink-900" data-testid="csm-accord-reprise">
+              {t('Votre résiliation programmée est annulée : l’abonnement continue.', 'Your scheduled cancellation is withdrawn: the subscription goes on.')}
+            </p>
           )}
           {seance.accord.destination && <p className="mt-1 break-all font-medium text-ink-900" data-testid="csm-accord-destination">{seance.accord.destination}</p>}
           {/* Lot 8 : l'objet dont le contenu serait remplacé, par son nom ; l'appel n'en porte que l'identifiant. Absent d'une API d'avant. */}

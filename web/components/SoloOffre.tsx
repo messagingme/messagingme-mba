@@ -62,11 +62,13 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
   });
 
   /** Le Solo monte au Pro : la différence au prorata, sur la carte de l'abonnement. */
-  async function monter(): Promise<void> {
+  async function monter(resilie: boolean): Promise<void> {
+    // Un Solo résilié qui passe en Pro continue (`monterAuPro`) : la confirmation le dit avant le prélèvement.
+    const reprise = resilie ? ` ${t('Votre résiliation programmée est annulée : l’abonnement continue.', 'Your scheduled cancellation is withdrawn: the subscription goes on.')}` : '';
     const ok = await confirmer({
       titre: t('Passer en Pro maintenant', 'Upgrade to Pro now'),
-      message: t(`Votre espace passe en formule Pro tout de suite${contactsPro !== null ? `, jusqu’à ${contactsPro.toLocaleString('fr-FR')} contacts` : ''}, avec 3 utilisateurs et le numéro WhatsApp fourni inclus. La différence avec le Solo est facturée au prorata, aujourd’hui, sur la carte de votre abonnement.`,
-        `Your workspace moves to Pro right away${contactsPro !== null ? `, up to ${contactsPro.toLocaleString(balise('en'))} contacts` : ''}, with 3 users and the provided WhatsApp number included. The difference from Solo is charged pro rata today, on your subscription card.`),
+      message: `${t(`Votre espace passe en formule Pro tout de suite${contactsPro !== null ? `, jusqu’à ${contactsPro.toLocaleString('fr-FR')} contacts` : ''}, avec 3 utilisateurs et le numéro WhatsApp fourni inclus. La différence avec le Solo est facturée au prorata, aujourd’hui, sur la carte de votre abonnement.`,
+        `Your workspace moves to Pro right away${contactsPro !== null ? `, up to ${contactsPro.toLocaleString(balise('en'))} contacts` : ''}, with 3 users and the provided WhatsApp number included. The difference from Solo is charged pro rata today, on your subscription card.`)}${reprise}`,
       confirmer: t('Passer en Pro', 'Upgrade to Pro'),
     });
     if (!ok) return;
@@ -152,7 +154,7 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
             'Need a teammate or more contacts? Pro opens them right away, pro rata for your current period.')}
         </p>
         {!fait && (
-          <Bouton onClick={() => void monter()} enCours={enCours === 'montee'} disabled={enCours !== null} data-testid="offre-solo-passer-pro">
+          <Bouton onClick={() => void monter(a.finPrevueLe !== null)} enCours={enCours === 'montee'} disabled={enCours !== null} data-testid="offre-solo-passer-pro">
             {t('Passer en Pro maintenant', 'Upgrade to Pro now')}
           </Bouton>
         )}

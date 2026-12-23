@@ -53,7 +53,8 @@ describe('les phrases liées à une zone de la console', () => {
   it('ni une adresse, ni une clé mal formée, ni un lien coupé ne deviennent une phrase liée', () => {
     // Une adresse sous un libellé devient un LIEN (lot 6), jamais une phrase liée à une zone : aucune flèche n'en part.
     expect(segmentsDuCsm('[le site](https://exemple.fr)')).toEqual([{ texte: 'le site', lien: 'https://exemple.fr', etiquette: true }]);
-    expect(segmentsDuCsm('[x](repere:Choisir-Repondeur)')).toEqual([{ texte: '[x](repere:Choisir-Repondeur)' }]);
+    // Mal formée, elle ne lie rien, et la personne ne lit que son libellé, jamais la clé (essai 413).
+    expect(segmentsDuCsm('[x](repere:Choisir-Repondeur)')).toEqual([{ texte: 'x' }]);
     expect(segmentsDuCsm('[x](repere:choisir_repondeur')).toEqual([{ texte: '[x](repere:choisir_repondeur' }]);
   });
 
@@ -64,10 +65,15 @@ describe('les phrases liées à une zone de la console', () => {
     ]);
     // Une clé (le champ d'une fiche) passe le découpage ; `zoneCsm` décide ensuite si le type l'accepte (4.4 e).
     expect(segmentsDuCsm('le champ [budget](objet:champ:budget)')).toEqual([{ texte: 'le champ ' }, { texte: 'budget', repere: 'objet:champ:budget' }]);
-    // Un type en majuscules, un sélecteur glissé, un caractère hors de `[A-Za-z0-9_-]` : du texte.
-    for (const lien of [`[x](objet:Agent:${id})`, `[x](objet:agent:${id}"])`, '[x](objet:champ:a b)', '[x](objet:champ:-x)']) {
-      expect(segmentsDuCsm(lien), lien).toEqual([{ texte: lien }]);
+    // Un type en majuscules, un sélecteur glissé, une clé hors de `[A-Za-z0-9_-]` : son libellé seul, jamais un lien (essai 413).
+    for (const lien of [`[x](objet:Agent:${id})`, `[x](objet:agent:${id}"])`, '[x](objet:champ:-x)', `[x](objet:champ:${'a'.repeat(300)})`]) {
+      expect(segmentsDuCsm(lien), lien).toEqual([{ texte: 'x' }]);
     }
+    // Une clé coupée par un espace ne lie rien, et ne se lit pas non plus.
+    expect(segmentsDuCsm('[x](objet:champ:a b)')).toEqual([{ texte: 'x' }]);
+    // 🔴 L'identifiant d'un objet de l'agent de Meta, une centaine de caractères (essai 413) : un lien comme un autre.
+    const meta = `objet:agent_meta_supprimer:faq_pfbid0${'2Xk9'.repeat(25)}l`;
+    expect(segmentsDuCsm(`[« Supprimer »](${meta})`)).toEqual([{ texte: '« Supprimer »', repere: meta }]);
   });
 });
 

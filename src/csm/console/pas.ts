@@ -453,7 +453,8 @@ function aFaireMontrer(nom: string, pourquoi: string, m: BoutonMontre): string {
   const geste = m.lien === null
     ? ` ; l’appel ne désigne pas l’objet, donc rien n’y est entouré : lisez son identifiant (${m.bouton.lecture}) et dites-lui le`
       + ` geste exact, le bouton « ${m.bouton.libelle} » compris.`
-    : ` et y entoure son bouton « ${m.bouton.libelle} ». Écrivez-lui ce lien tel quel, il désigne CE bouton : `
+    : ` et y entoure ${m.bouton.objet === 'creation' ? 'l’encadré à remplir, dont le' : 'son'} bouton « ${m.bouton.libelle} ».`
+      + ' Écrivez-lui ce lien tel quel, il désigne CE bouton : '
       + `[« ${m.bouton.libelle} »](${m.lien}).`;
   return `${debut}${geste} À lui dire avec le geste : ${m.bouton.note}. Rien ne change avant son clic.`;
 }

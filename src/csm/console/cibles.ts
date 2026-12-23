@@ -1,6 +1,6 @@
 import {
   CHEMIN_CSM, cleDEtiquette, cleDObjetASupprimer, cleDOutilDAgent, cleDeSuppression, estCleSure, estIdCsm, GENRES_AGENT_META, OBJETS_CSM, TESTID_CSM,
-  TESTID_DES_REPERES, type CibleConsole, type FonctionHubspotCsm, type GenreAgentMeta, type GenreASupprimer, type OngletAgentCsm,
+  TESTID_DES_REPERES, type CibleConsole, type CreationDeLaPersonne, type FonctionHubspotCsm, type GenreAgentMeta, type GenreASupprimer, type OngletAgentCsm,
   type OngletAgentMeta, type TypeObjetCsm,
 } from '../../../web/lib/partage/cibles-console';
 import { SOCLE_FIELDS } from '../../../web/lib/partage/champs';
@@ -423,7 +423,10 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
     const ids = Array.isArray(args.contact_ids) ? args.contact_ids : [];
     const id = ids.length === 1 ? uuid(ids[0]) : null;
     if (id === null) return { chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactsListe };
-    return fiche(id, typeof args.key === 'string' && CLES_DE_BASE.has(args.key));
+    // Un champ créé : SA ligne (essai 406 : le bloc d'une fiche longue dépasse l'écran, la ligne écrite ne s'y voyait pas).
+    const champ = cle(args.key);
+    return champ === null || CLES_DE_BASE.has(champ) ? fiche(id, champ !== null)
+      : { chemin: CHEMIN_CSM.contact(id), testid: TESTID_CSM.ficheChamp(id, champ) };
   },
   // Bloqué ou débloqué, la ligne « Modération » de sa fiche le dit (son bouton « débloquer », ou « bloquer ce contact »).
   block_contact: (args, v) => {
@@ -653,6 +656,11 @@ const debranchement = (outil: string, libelle: string, lecture: string, note: st
   libelle, objet: 'integration_debrancher', ecran: OBJETS_CSM.integration_debrancher.cible(outil).chemin, lecture, note, cle: () => outil,
 });
 
+/** Créer ce que la personne crée elle-même (essai 417) : l'encadré à remplir, à une place fixe ; `libelle`, le bouton qui le finit. */
+const creation = (quoi: CreationDeLaPersonne, libelle: string, lecture: string, note: string): BoutonDExclusion => ({
+  libelle, objet: 'creation', ecran: OBJETS_CSM.creation.cible(quoi).chemin, lecture, note, cle: () => quoi,
+});
+
 /**
  * 🔴 LE BOUTON DE CHAQUE EXCLUSION (parité des deux CSM, décision 4 de la spec, décision 3 du plan de la cartographie des
  * campagnes) : un outil que le CSM de la console n'appelle JAMAIS (`jamaisDansLaConsole`) se fait faire, et son refus
@@ -684,6 +692,14 @@ export const BOUTONS_DES_EXCLUSIONS: Readonly<Record<string, BoutonDExclusion>> 
     note: 'seule une campagne au fil de l’eau, en cours ou en pause, porte ce bouton ; l’arrêt est définitif (elle ne prend'
       + ' plus aucun arrivant, son historique reste) ; une autre campagne se met en pause, ce que vous pouvez faire vous-même',
   },
+  // Un secret ou un accès : la personne le crée, dans la console (essai 417).
+  create_webhook_endpoint: creation('webhook_sortant', 'Créer l’adresse', 'list_webhook_endpoints',
+    'une adresse en https, et les événements à lui envoyer ; le secret de signature ne s’affiche qu’une fois, sur cet écran, jamais dans cette conversation'),
+  create_api_key: creation('cle_api', 'Créer la clé', 'list_api_keys',
+    'un nom et des droits ; la clé ne s’affiche qu’une fois, sur cet écran, jamais dans cette conversation'),
+  invite_member: creation('membre', 'Inviter', 'list_members', 'son e-mail et son rôle ; il reçoit un e-mail pour rejoindre l’espace'),
+  create_mcp_server: creation('serveur_mcp', 'Déclarer un serveur MCP', 'list_mcp_servers',
+    'son nom, son adresse et sa clé, qui se colle sur cet écran, jamais dans cette conversation'),
   delete_meta_agent_faq: suppressionDeLAgentMeta('faq', 'faq_id', 'list_meta_agent_faq',
     'la question et sa réponse partent de chez Meta sans retour, et l’agent ne s’en sert plus aussitôt'),
   delete_meta_agent_skill: suppressionDeLAgentMeta('skill', 'skill_id', 'list_meta_agent_skills',

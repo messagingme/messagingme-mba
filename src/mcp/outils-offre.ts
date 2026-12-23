@@ -143,7 +143,8 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       + `formule (optional, default pro): solo opens the Solo plan instead (monthly: €${PRIX_SOLO_HT_CENTIMES.mois / 100}, yearly: `
       + `€${PRIX_SOLO_HT_CENTIMES.an / 100}, excluding tax), ONLY when get_plan gives prixSolo (otherwise it is not on `
       + 'sale and is refused). On a Solo workspace, formule pro upgrades it to Pro right away, the difference charged pro rata '
-      + '(montee; if the charge waits for payment, url is the invoice to pay). On a Pro workspace, formule solo schedules the '
+      + '(montee; if the charge waits for payment, url is the invoice to pay); a cancellation already scheduled is withdrawn '
+      + 'with it, the subscription goes on. On a Pro workspace, formule solo schedules the '
       + 'move down: Pro is cancelled at the end of the paid period (descente_le), then Solo starts on the same card; '
       + 'set_pro_cancellation with cancel false cancels both. Either way the running billing period is kept: periodicite must '
       + 'be the one of the running subscription (get_plan, abonnement.periodicite), any other is refused with the price that '

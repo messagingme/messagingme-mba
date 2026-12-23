@@ -168,7 +168,7 @@ export function McpServeurs({ tenantId, isAdmin }: { tenantId: string; isAdmin: 
       {erreur && <p className="text-xs text-danger" data-testid="mcp-erreur">{erreur}</p>}
 
       {isAdmin && (
-        <div className={cardCls} data-testid="mcp-declarer">
+        <div className={cardCls} data-testid={TESTID_CSM.declarerServeurMcp}>
           {neuf === null ? (
             <button type="button" className="inline-flex items-center gap-1 text-sm text-brand-700 underline hover:text-brand-800" data-testid="mcp-declarer-ouvrir"
               onClick={() => setNeuf({ label: '', baseUrl: '', authKind: 'bearer', authSecret: '', authHeaderName: '' })}>

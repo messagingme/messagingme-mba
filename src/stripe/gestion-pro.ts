@@ -134,10 +134,11 @@ export async function changerResiliationPro(
     const { finPrevueLe, finDatee } = await changerFinAbonnement(s.transport, {
       cle: s.cle, abonnementId: pro.abonnementId, resilier, idempotence: `resiliation-${pro.abonnementId}-${randomUUID()}`,
     });
-    // Une fin datée, posée par nous au tableau de bord : on ne la retire pas d'ici (la facturation en dépend).
+    // Une fin datée, posée par nous au tableau de bord ou par la personne sur la page de Stripe : on ne la retire pas d'ici (la
+    // facturation en dépend).
     if (finDatee) {
       journaliser('warn', 'pro_resiliation_datee_non_retiree', { tenantId, abonnementId: pro.abonnementId, finPrevueLe: finPrevueLe?.toISOString() ?? null });
-      return refus(409, 'Cette résiliation a été posée à une date précise : contactez-nous pour la retirer.', { code: 'fin_datee' });
+      return refus(409, 'Cette résiliation a été posée hors de la console : retirez-la sur la page de Stripe, qu’ouvre « Changer de carte bancaire », ou contactez-nous.', { code: 'fin_datee' });
     }
     // 🔴 Stripe a changé : un échec d'écriture ici ne se dit pas en erreur au client. Le webhook réécrira la même fin.
     try {

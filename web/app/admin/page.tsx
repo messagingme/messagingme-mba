@@ -414,7 +414,7 @@ function InviteCard({ tenantId, onInvited, tousAdmins, sansBusiness }: { tenantI
   const prixSiege = siege ? (siege.prixHtCentimes / 100).toLocaleString(balise(locale)) : '';
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-carte border border-brand-200 bg-brand-50/40 p-5">
+    <form onSubmit={submit} data-testid={TESTID_CSM.inviterMembre} className="space-y-3 rounded-carte border border-brand-200 bg-brand-50/40 p-5">
       <div className="text-sm font-semibold text-ink-900">{t('Inviter un membre', 'Invite a member')}</div>
       <p className="text-xs text-ink-500">{t("Il reçoit un email pour choisir son mot de passe et rejoindre l’espace.", 'They receive an email to choose their password and join the workspace.')}</p>
       <div className="flex flex-wrap items-end gap-3">

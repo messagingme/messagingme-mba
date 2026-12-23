@@ -169,16 +169,19 @@ describe('lot 12 : rien ne se prélève sans un clic', () => {
 
   it('🔴 la lecture de l’abonnement : l’autre formule en cours, et elle seule', async () => {
     const avec = (abonnement: unknown) => creerExecuteurCsm({ offre: { vue: async (t: string) => { expect(t).toBe('esp'); return { abonnement }; } } } as unknown as DepsMcp);
-    const solo = avec({ formule: 'solo', statut: 'actif', periodicite: 'an' });
+    const solo = avec({ formule: 'solo', statut: 'actif', periodicite: 'an', finPrevueLe: null });
     const change = (e: ReturnType<typeof avec>, args: Record<string, unknown>, nom = 'subscribe_pro') => e.changementDAbonnement('esp', nom, args);
     expect(await change(solo, { formule: 'pro', periodicite: 'an' })).toEqual(PRO_ANNUEL);
+    // Résilié, il continue en Pro : l'accord le dit.
+    const resilie = avec({ formule: 'solo', statut: 'resiliation_programmee', periodicite: 'an', finPrevueLe: '2027-01-08T10:00:00.000Z' });
+    expect(await change(resilie, { formule: 'pro', periodicite: 'an' })).toEqual({ ...PRO_ANNUEL, reprise: true });
     // Sans formule, l'outil prend le Pro.
     expect(await change(solo, { periodicite: 'an' })).toEqual(PRO_ANNUEL);
     // Une autre période que celle de l'abonnement : l'outil la refuse sans rien changer (`tests/stripe-pro.test.ts`).
     expect(await change(solo, { formule: 'pro', periodicite: 'mois' })).toBeNull();
     expect(await change(solo, { formule: 'solo', periodicite: 'an' })).toBeNull();
     expect(await change(solo, { periodicite: 'an' }, 'buy_credit')).toBeNull();
-    const pro = avec({ formule: 'pro', statut: 'actif', periodicite: 'mois' });
+    const pro = avec({ formule: 'pro', statut: 'actif', periodicite: 'mois', finPrevueLe: null });
     expect(await change(pro, { formule: 'solo', periodicite: 'mois' })).toEqual({ formule: 'solo', periodicite: 'mois', prix_ht_centimes: 1500 });
     // Un Pro qui rappelle l'outil sans formule n'en change pas : le portail, sans accord.
     expect(await change(pro, { periodicite: 'mois' })).toBeNull();

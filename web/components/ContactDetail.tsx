@@ -566,7 +566,7 @@ export function ContactDetail({
         ) : (
           <div className="overflow-hidden rounded-controle border border-ink-200">
             {fieldEntries.map(([k, v], i) => (
-              <div key={k} className={`grid grid-cols-[130px_1fr] items-center gap-3 px-3 py-1.5 text-sm ${i % 2 ? 'bg-ink-50' : 'bg-white'}`}>
+              <div key={k} data-testid={TESTID_CSM.ficheChamp(contact.id, k)} className={`grid grid-cols-[130px_1fr] items-center gap-3 px-3 py-1.5 text-sm ${i % 2 ? 'bg-ink-50' : 'bg-white'}`}>
                 <span className="truncate text-ink-500">{defByKey.get(k)?.label ?? k}</span>
                 {defByKey.get(k)?.type === 'json' ? (
                   <ValeurJson valeur={String(v)} busy={busy} onDelete={() => apply({ removeFields: [k] })} />

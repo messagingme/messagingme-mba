@@ -2,7 +2,7 @@
 description: Free, Solo, Pro, Business ou Entreprise : ce que chaque offre de Messaging Me ouvre, ses limites, et comment changer d'offre ou gérer l'abonnement.
 ecran: offre
 source_section: Offres (menu « Paramètres » > Offre)
-source_empreinte: f6f292
+source_empreinte: 9b096e
 publique: oui
 rubrique: demarrer-console
 rang: 1
@@ -43,7 +43,8 @@ ou 150 € HT par an. « Essayer Solo 7 jours » l'ouvre de la même façon, san
 ni formule payée ; sinon, sur la page Offre d'un espace en formule Free, « Solo mensuel » ou « Solo annuel » ouvre la page
 sécurisée de Stripe, et votre espace passe en formule Solo dès que le paiement est confirmé. Pendant un essai, la page
 Offre propose de payer l'une ou l'autre formule. En formule Solo payée, « Passer en Pro maintenant » ouvre la formule Pro
-tout de suite : la différence est facturée au prorata, le jour même, sur la carte de votre abonnement. En formule Pro, « Passer en Solo à l'échéance » résilie la formule Pro à la fin
+tout de suite : la différence est facturée au prorata, le jour même, sur la carte de votre abonnement ; si vous aviez
+résilié la formule Solo, cette résiliation est annulée. En formule Pro, « Passer en Solo à l'échéance » résilie la formule Pro à la fin
 de la période payée, puis démarre la formule Solo, pour la même période, sur la même carte ; d'ici là, « Garder le Pro »
 l'annule.
 

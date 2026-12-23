@@ -70,7 +70,9 @@ export function CadreRepere({ testid, jusqua, defiler = true, onFini }: {
       setDansUneFenetre(el !== null && el.closest('[aria-modal="true"]') !== null);
       if (r !== null && !premierVu) {
         premierVu = true;
-        if (defiler) el!.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        // Essai 413 : la barre latérale suit le défilement. Centrer une de ses entrées faisait descendre la PAGE, sans rien
+        // montrer de plus ; elle ne défile que si l'entrée est hors de vue.
+        if (defiler) el!.scrollIntoView({ block: el!.closest('aside') === null ? 'center' : 'nearest', behavior: 'smooth' });
       }
       setBoite((b) => (r === null ? null : b && b.top === r.top && b.left === r.left && b.width === r.width && b.height === r.height ? b : r));
     };

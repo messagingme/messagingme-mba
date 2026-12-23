@@ -85,8 +85,11 @@ export const ECRITURES_DE_L_ABONNEMENT: ReadonlySet<string> = new Set(['return_n
  */
 export const ACCORDS_LUS_EN_BASE: ReadonlySet<string> = new Set(['subscribe_pro']);
 
-/** Le changement de formule qu'un `subscribe_pro` ferait : la formule qui vient, à la période de l'abonnement, et son prix. */
-export interface ChangementDAbonnement { formule: 'pro' | 'solo'; periodicite: 'mois' | 'an'; prix_ht_centimes: number }
+/**
+ * Le changement de formule qu'un `subscribe_pro` ferait : la formule qui vient, à la période de l'abonnement, et son prix.
+ * `reprise` : l'abonnement est résilié, et passer en Pro retire cette résiliation (`monterAuPro`).
+ */
+export interface ChangementDAbonnement { formule: 'pro' | 'solo'; periodicite: 'mois' | 'an'; prix_ht_centimes: number; reprise?: boolean }
 
 /**
  * 🔴 LES ÉCRITURES DONT LE RÉSULTAT PORTE UN TEXTE DE TIERS (relecture du lot 7 de la parité) : comme une lecture de tiers,
@@ -295,10 +298,13 @@ export const LECTURES_SANS_TIERS: ReadonlySet<string> = new Set([
   'get_meta_agent', 'get_meta_agent_budget', 'get_meta_agent_business_info', 'get_meta_agent_publication',
   'list_meta_agent_faq', 'list_meta_agent_files', 'list_meta_agent_interactive_messages', 'list_meta_agent_skills',
   'list_meta_agent_tool_blocks', 'list_meta_agent_tools', 'list_meta_agent_websites',
-  // Des chiffres.
-  'get_agent_usage', 'get_campaign_stats', 'get_message_stats', 'get_meta_agent_stats', 'get_reachability_stats',
-  'get_scenario_stats', 'get_team_performance', 'get_template_stats',
-  // Les objets que l'espace écrit lui-même.
+  // Des chiffres, dont les noms (une campagne, un modèle, une action) sont ceux de l'équipe. Le détail d'une campagne aussi : ses
+  // échecs portent un numéro et l'erreur de Meta, jamais le nom qu'un contact se donne.
+  'get_agent_usage', 'get_ai_stats', 'get_campaign', 'get_campaign_stats', 'get_error_stats', 'get_message_stats',
+  'get_meta_agent_stats', 'get_reachability_stats', 'get_revenue_stats', 'get_roi_stats', 'get_scenario_stats', 'get_team_performance', 'get_template_stats',
+  // Les objets que l'espace écrit lui-même. Le contenu d'un formulaire en est un (essai 408 : ses questions, jamais une réponse) ;
+  // corrigé juste après sa lecture, il annonçait à tort « des messages ou des fiches de vos contacts ».
+  'get_whatsapp_form',
   'get_ad', 'get_ad_draft', 'get_ads_state', 'list_ad_audiences', 'list_ad_drafts', 'list_ads', 'list_agent_tool_library',
   'list_api_keys', 'list_authorized_apps', 'list_campaigns', 'list_channel_links', 'list_channel_posts', 'list_email_accounts',
   'list_email_templates', 'list_groups', 'list_mcp_servers', 'list_media', 'list_members', 'list_rcs_messages', 'list_saved_segments', 'list_scenario_reports', 'list_scenario_versions', 'list_segment_audiences',
@@ -378,7 +384,7 @@ const entreeSchema = z.discriminatedUnion('role', [
     // Pourquoi l'accord est demandé, quand la raison se lit en base (`ACCORDS_LUS_EN_BASE`) : `abonnement`, et ce qui change
     // (`null` : l'abonnement n'a pas pu être lu). Absents sinon.
     raison: z.string().nullable().optional(),
-    changement: z.object({ formule: z.enum(['pro', 'solo']), periodicite: z.enum(['mois', 'an']), prix_ht_centimes: z.number() }).nullable().optional(),
+    changement: z.object({ formule: z.enum(['pro', 'solo']), periodicite: z.enum(['mois', 'an']), prix_ht_centimes: z.number(), reprise: z.boolean().optional() }).nullable().optional(),
     le: z.string(),
   }),
   // L'essai que la personne a fait dans la console (4.4 f) : son clic sur « Essayer », transmis par le panneau. Le texte

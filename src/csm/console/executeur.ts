@@ -270,7 +270,10 @@ export function creerExecuteurCsm(deps: DepsMcp): ExecuteurOutilsCsm {
       // `ouvrirPro` refuse une autre période que celle de l'abonnement, avec le prix qui vaut : aucun accord à demander avant.
       if (args.periodicite !== a.periodicite) return null;
       const formule = a.formule === 'solo' ? 'pro' : 'solo';
-      return { formule, periodicite: a.periodicite, prix_ht_centimes: PRIX_FORMULE_HT_CENTIMES[formule][a.periodicite] };
+      return {
+        formule, periodicite: a.periodicite, prix_ht_centimes: PRIX_FORMULE_HT_CENTIMES[formule][a.periodicite],
+        ...(formule === 'pro' && a.finPrevueLe !== null ? { reprise: true } : {}),
+      };
     },
   };
 }
