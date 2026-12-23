@@ -6483,8 +6483,9 @@ du 2026-10-27.
   dans l'heure. Aucun contact n'est protégé, comme pour le plus ancien ; un contact qui avait dit STOP le reste s'il
   revient. Les deux règles se cumulent : celle-ci fait le ménage en continu, le plus ancien ne joue que si l'espace est
   encore plein. Chaque passage entre au journal des actions de l'espace (le nombre et les identifiants internes, jamais
-  un numéro ni un nom). Un espace redescendu en Pro ou en Free garde son réglage, sans effet. Claude ne la règle pas
-  (comme le plus ancien, elle reste dans Paramètres).
+  un numéro ni un nom). Si la conservation des conversations devient plus courte que X, la règle est suspendue : elle
+  n'efface plus rien, et Paramètres le dit, avec le nombre de jours à régler pour la reprendre. Un espace redescendu en Pro
+  ou en Free garde son réglage, sans effet. Claude ne la règle pas (comme le plus ancien, elle reste dans Paramètres).
 - ✅ **Les widgets WhatsApp suivent l'offre** (décision de Julien, 2026-11-13) : un en formule Free, cinq en formule Pro, sans limite en
   Business et en Entreprise. Un espace qui en a plus que son offre n'en permet garde les siens, qui continuent de marcher ;
   seule la création d'un nouveau est refusée, avec le lien de l'offre qui la lève. La grille de la page Offre le montre.

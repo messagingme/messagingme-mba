@@ -119,8 +119,8 @@ const corpsSchema = z.object({
   // Le plus ancien laisse sa place (lot 2 du 2026-11-24) : absent = inchangé. Cochable en Business et en Entreprise.
   remplacerAnciens: z.boolean().optional(),
   // Les contacts sans message depuis X jours (0352, 2026-12-07) : absent = inchangé, `null` = éteinte, les bornes du CHECK.
-  // Ici sans la borne de la conservation que Paramètres applique : l'exploitation la voit sur la même fiche, et l'effet réel
-  // reste le plus court des deux (la conversation part à la fin de sa conservation).
+  // Ici sans la borne de la conservation que Paramètres applique : l'exploitation la voit sur la même fiche. 🔴 Un X plus long
+  // que la conservation SUSPEND la règle, il ne la raccourcit pas (`PgContactStore.purgerInactifs`).
   contactsInactifsJours: z.number().int().min(1).max(3650).nullable().optional(),
   note: z.string(),
 }).strict();

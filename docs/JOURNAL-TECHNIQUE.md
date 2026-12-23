@@ -5,6 +5,20 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : la règle des contacts sans message, éprouvée en production, et trois textes faux corrigés
+
+- **En production depuis le 2026-12-07** : le code (C1, `49f7fad89`) par le run 47893433035 (`migration=aucune`), relu sur
+  la machine : le worker sur sa révision, la tâche `retention-contacts-inactifs` passée sans erreur, la route en 401 sans
+  session.
+- **L'essai réel, par un vrai usage** : l'espace de test prévu par le plan n'a jamais été créé. Un espace Entreprise a réglé
+  X à 31 jours le 16 décembre, depuis Paramètres. Relevé en lecture seule le 23 : 9 contacts effacés en 9 passages depuis
+  le 21, chacun avec sa trace, et aucun des 3 469 contacts actifs au-delà de X. Ce que cette mesure ne prouve pas : que les
+  9 étaient bien au-delà, leurs messages étant partis avec eux ; c'est le test d'intégration qui le tient.
+- **Trois textes disaient le contraire du code** depuis la livraison : le libellé du champ dans `/ops`, le commentaire de
+  sa route et le manuel annonçaient qu'un X plus long que la conservation « s'arrête à la conservation ». La règle est
+  alors SUSPENDUE. Ces textes dataient d'avant la relecture du lot, dont le correctif avait changé ce comportement, et
+  personne ne les avait repris. Aucun espace n'a été touché.
+
 ## 2026-12-22 : les e-mails et la traduction des messages reçus dans les sept langues
 
 Dernier lot du plan `docs/superpowers/plans/2026-12-22-console-six-langues.md`, migration 0368 jouée AVANT le code (trois

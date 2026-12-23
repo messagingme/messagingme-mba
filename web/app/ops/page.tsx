@@ -1850,8 +1850,8 @@ function OffreEspace({ jeton, tenantId, nom, membres, onFermer }: { jeton: strin
           {(entreprise || business) && (
             <label className="grid gap-1" data-testid="offre-contacts-inactifs-ligne">
               <span className="text-xs font-medium text-ink-500">
-                {t('Effacer les contacts sans message depuis tant de jours (vide = jamais ; purge irréversible, au passage horaire suivant ; l’effet réel s’arrête à la conservation des conversations)',
-                  'Delete contacts without messages for this many days (empty = never; irreversible purge, at the next hourly pass; the real effect stops at the conversation retention)')}
+                {t('Effacer les contacts sans message depuis tant de jours (vide = jamais ; purge irréversible, au passage horaire suivant ; plus long que la conservation des conversations, la règle est suspendue et n’efface rien)',
+                  'Delete contacts without messages for this many days (empty = never; irreversible purge, at the next hourly pass; if longer than the conversation retention, the rule is paused and deletes nothing)')}
               </span>
               <input className={`${inputCls} w-32`} inputMode="numeric" value={inactifs} onChange={(e) => setInactifs(e.target.value)} data-testid="offre-contacts-inactifs" />
               {!inactifsValides && <span className="text-xs text-danger-700">{t('Un entier de 1 à 3 650, ou vide.', 'A whole number from 1 to 3,650, or empty.')}</span>}

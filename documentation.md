@@ -6223,8 +6223,12 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   `PATCH /tenants/:tenantId/settings/contacts-inactifs` (un administrateur, 409 `offre_business_requise` hors Business et
   Entreprise, éteindre passe toujours, 400 `jours_hors_bornes` au-delà de la conservation de l'espace,
   `PgInboxStore.conservationJours` ; `?jours=N` rend `aEffacer`) et par la fiche d'offre de `/ops`
-  (`contactsInactifsJours`, bornée par le CHECK seul : l'effet réel s'arrête à la conservation, puisque la conversation
-  part avant la fiche). Traces `settings.contacts_inactifs` et `ops.offre_posee`. Hors des outils MCP, comme l'option du
+  (`contactsInactifsJours`, bornée par le CHECK seul). 🔴 **Un X plus long que la conservation SUSPEND la règle** : la
+  conversation part avant la fiche, qui passerait pour muette avant X jours ; `purgerInactifs` ne purge alors rien, et
+  Paramètres affiche « Suspendue » (une conservation raccourcie après coup, ou un X posé dans `/ops`). La fiche garde aussi
+  sa propre date (`derniere_activite_le`, dernier message reçu ou clic), qui survit à la purge des conversations : un
+  contact qui a écrit depuis X jours reste, même sans conversation. `CONVERSATION_RETENTION_DAYS` à 0, le levier d'urgence
+  de la purge des conversations, arrête aussi ce balayage. Traces `settings.contacts_inactifs` et `ops.offre_posee`. Hors des outils MCP, comme l'option du
   plus ancien (`lot7`, `tests/parite/adresses.ts`).
 - **Les limites se comptent là où l'on crée** : contacts dans `PgContactStore` (les trois insertions, sur le prédicat de
   l'offre ; `upsertFromInbound` ne vérifie rien, la porte passe avant lui), automations allumées sans propriétaire

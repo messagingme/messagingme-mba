@@ -1193,7 +1193,8 @@ www.messagingme.fr (hors du dépôt) le paragraphe du journal d'audit (adresse I
 - `GET .../settings/contacts-inactifs?jours=N` n'est pas compté parmi les routes coûteuses (33 ms mesurés sur 10 027
   fiches) ; le passer sous `RATE_LIMIT_COUTEUX_PAR_MINUTE` s'il devient lourd.
 - Un X réglé plus long que la conservation suspend la règle sans prévenir l'équipe (seul Paramètres le dit) : un journal
-  ou une alerte au passage du balayage.
+  ou une alerte au passage du balayage. `/ops` accepte même de l'enregistrer (son libellé le dit depuis le 2026-12-23) :
+  le refuser, ou l'afficher à côté du champ, quand il dépasse la conservation de l'espace.
 
 ## 🟡 CSM virtuel, lot 2, les corrections de l'essai 353 (livraisons 1 et 2) : ce qui reste (2026-12-07, aucun rouge)
 
