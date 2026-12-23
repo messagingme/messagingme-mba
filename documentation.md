@@ -474,6 +474,25 @@ refuse, que `AIDE_WHATSAPP_PAR_JOUR` est atteint, que ce numéro a déjà été 
 refuse le message, même après coup. Un client qui laisse son numéro APRÈS avoir reçu l'e-mail reçoit le message : il le demande. L'état s'écrit après le geste, qui est idempotent : une passe interrompue se reprend sans rien doubler. Les
 numéros laissés s'effacent à 30 jours ; la ligne reste si l'aide est partie (elle dit que l'espace a été aidé), sinon elle part.
 
+🔴 **Seulement qui garde l'application WhatsApp Business** : le champ n'apparaît que devant le bouton de la coexistence, et le
+balayage passe à l'e-mail (`hors_coexistence`) quand la dernière fenêtre ouverte n'en était pas une. **Et l'agent ne répond
+qu'à ceux à qui l'aide a écrit** : `traiterEntrantApplication` lit `suivi` (le tag de la fiche, posé avant le message) AVANT
+d'enregistrer ; un inconnu a son message et son STOP enregistrés, ni avance ni remise (`aide_reponse_d_un_inconnu`). Un
+contact masqué (`@lid`) dont WhatsApp ne joint pas le numéro le retrouve par l'identifiant appris à l'envoi
+(`completerNumero`), retenu sous le numéro que WhatsApp confirme ; et `suivi` compare toutes les formes d'un mobile brésilien ou
+mexicain (`formesDuNumero`), que WhatsApp normalise. À chaque message, `src/application/aide-reponse.ts` relit où en est la connexion de l'espace aidé, avec les
+mots du journal, et l'écrit sur la fiche (`aide_connexion`), que l'agent lit par `mba_lire_contact`.
+
+**Les captures d'écran** (`src/application/capture.ts`) ne se lisent que pour l'espace d'aide : le service de connexions ne joint
+la clé et le chemin d'une image au job que pour lui (`espaceAide` du gestionnaire de sessions, donc `ESPACE_AIDE_WHATSAPP` se pose
+AUSSI sur `mba-application`). Le worker télécharge (hôte fixe revérifié, aucune redirection, 5 Mo), déchiffre avec `node:crypto`
+(il ne charge pas Baileys), fait relever le texte par `AGENT_VISION_MODEL` et le range dans `transcription`, que la mémoire de
+l'agent lit déjà à la place de `[image]`. Débité à l'espace comme un vocal. Rien n'y lève : sans texte, l'agent demande de
+recopier l'écran. Les vocaux de cette filière ne se téléchargent pas.
+
+**Ce qu'il sait** : ses propres fiches, plus celles du bot d'aide lues dans leur table (`avecFichesDAide`, branché dans le socle,
+donc en production comme au bac à sable), pour ce seul espace.
+
 
 ```
 Meta -> POST /webhooks/meta (mba-api)

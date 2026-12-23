@@ -79,6 +79,7 @@ describe('le gestionnaire des sessions', () => {
         if (echecsEnfiler > 0) { echecsEnfiler -= 1; throw new Error('pool saturé'); }
         jobs.push(j);
       },
+      espaceAide: espace(1),
       prevenir: async (c, quoi) => { prevenus.push(`${c.id}:${quoi}`); },
       refusTardif: async (c, id, code) => { refuses.push([c.id, id, code]); },
       effacer: async (id) => { effaces.push(id); },
@@ -170,6 +171,16 @@ describe('le gestionnaire des sessions', () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({ tenantId: espace(1), compteId: 'c1', message: { id: 'M1', texte: 'Bonjour', horodatage: '2026-10-22T10:00:00.000Z' } });
     expect(comptes.touches).toEqual(['c1']);
+  });
+
+  it('🔴 la clé d’une image ne part qu’avec les messages de l’espace d’aide : personne d’autre ne lit les images', async () => {
+    const image = { cle: 'AQID', chemin: '/v/x.enc' };
+    await g.reprendre();
+    await transport.derniere('c1').rappels.message({ ...message('Ici'), type: 'image', image });
+    await g.relier('c5');
+    await transport.derniere('c5').rappels.message({ ...message('Ici'), type: 'image', image });
+    expect(jobs.map((j) => [j.tenantId, j.message.image])).toEqual([[espace(1), image], [espace(5), undefined]]);
+    expect(jobs[1]!.message).not.toHaveProperty('image');
   });
 
   it('🔴 une mise en file refusée est retentée : deux échecs, puis le message part (relecture du lot 1)', async () => {

@@ -21,6 +21,8 @@ export const NOTE_ESSAI = {
 } as const;
 
 export const NOTE_TRANSCRIPTION = 'transcription d’un vocal';
+/** Une capture d'écran lue pour l'agent de l'espace d'aide : rangée avec les vocaux, c'est le même geste. */
+export const NOTE_CAPTURE = 'lecture d’une image';
 
 /** Un pas du CSM de la console payé par le crédit de l'espace, son enveloppe offerte épuisée (lot 4 du CSM). */
 export const NOTE_ACCOMPAGNEMENT = 'accompagnement dans la console';
@@ -45,7 +47,7 @@ export function natureDuMouvement(raison: string, note: string | null): NatureIa
   if (note === null || note === '') return 'agent';
   if (NOTES_ESSAI.has(note)) return 'essai';
   if (note.startsWith(PREFIXE_VECTORISATION)) return 'connaissance';
-  if (note === NOTE_TRANSCRIPTION) return 'transcription';
+  if (note === NOTE_TRANSCRIPTION || note === NOTE_CAPTURE) return 'transcription';
   if (note === NOTE_ACCOMPAGNEMENT) return 'accompagnement';
   return 'autre';
 }

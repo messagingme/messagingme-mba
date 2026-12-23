@@ -1,6 +1,8 @@
 import type { Pool } from 'pg';
 import { ETAPES_FENETRE } from '../../web/lib/partage/parcours-connexion';
-import { cleAide, type AideEchue, type AidesConnexion, type EtatAide, type LangueAide } from './aide-connexion';
+import { matchWaIdPredicat } from '../crm/contact-store.pg';
+import { formesDuNumero } from '../mba/liste';
+import { cleAide, TAG_AIDE, type AideEchue, type AidesConnexion, type EtatAide, type LangueAide, type SuiviAide } from './aide-connexion';
 
 /**
  * Les numéros laissés pour l'aide WhatsApp à la connexion (migration 0370). `echues` et `issues` parcourent tous les
@@ -32,10 +34,10 @@ export class PgAidesConnexion implements AidesConnexion {
     // n'a pas commencé. `greatest` : un numéro laissé après la fenêtre attend aussi ses quinze minutes.
     const r = await this.pool.query<{
       tenant_id: string; espace: string; wa_id: string; langue: LangueAide; depuis: Date; etape: string | null; ecran: string | null;
-      agent: string | null; deja_en_file: boolean; deja_aide: boolean;
+      agent: string | null; coexistence: boolean; deja_en_file: boolean; deja_aide: boolean;
     }>(
       `select a.tenant_id, t.name as espace, a.wa_id, a.langue, greatest(o.at, a.laisse_le) as depuis,
-              e.action as etape, e.ecran, e.agent,
+              e.action as etape, e.ecran, e.agent, coalesce(o.coexistence, false) as coexistence,
               exists (select 1 from application_premiers_messages p
                        where p.tenant_id = $1::uuid and p.cle = $5::text || a.tenant_id::text) as deja_en_file,
               exists (select 1 from application_premiers_messages p
@@ -43,7 +45,7 @@ export class PgAidesConnexion implements AidesConnexion {
                          and p.cle <> $5::text || a.tenant_id::text) as deja_aide
          from aides_connexion a
          join tenants t on t.id = a.tenant_id
-         join lateral (select at from audit_log
+         join lateral (select at, detail->>'coexistence' = 'true' as coexistence from audit_log
                         where tenant_id = a.tenant_id and action = 'numero.fenetre_ouverte' order by at desc limit 1) o on true
          left join lateral (select action, detail->>'ecran' as ecran, agent_utilisateur as agent from audit_log
                              where tenant_id = a.tenant_id and action = any($2::text[]) order by at desc limit 1) e on true
@@ -55,8 +57,27 @@ export class PgAidesConnexion implements AidesConnexion {
     );
     return r.rows.map((l) => ({
       tenantId: l.tenant_id, espace: l.espace, waId: l.wa_id, langue: l.langue, depuis: l.depuis, etape: l.etape, ecran: l.ecran,
-      agent: l.agent, dejaEnFile: l.deja_en_file, dejaAide: l.deja_aide,
+      agent: l.agent, coexistence: l.coexistence, dejaEnFile: l.deja_en_file, dejaAide: l.deja_aide,
     }));
+  }
+
+  async suivi(espaceAide: string, waId: string): Promise<SuiviAide | null> {
+    // Le tag de la fiche dit qu'on lui a écrit, et reste ; la file des premiers messages dit pour quel espace, trente jours.
+    // 🔴 Sous toutes les formes du numéro : WhatsApp normalise un mobile brésilien ou mexicain, sa réponse n'arrive pas sous
+    // le numéro qu'il nous a laissé, et l'agent se tairait devant quelqu'un que nous aidons.
+    const r = await this.pool.query<{ reference: string | null; etape: string | null; ecran: string | null; code: string | null; at: Date | null }>(
+      `select p.reference, e.action as etape, e.ecran, e.code, e.at
+         from (select 1 from contacts c
+                where c.tenant_id = $1::uuid and c.deleted_at is null and c.tags @> array[$3::text]
+                  and exists (select 1 from unnest($2::text[]) f where ${matchWaIdPredicat('c.', 'f')}) limit 1) c
+         left join lateral (select reference from application_premiers_messages
+                             where tenant_id = $1::uuid and wa_id = any($2::text[]) and origine = 'aide_connexion' order by cree_le desc limit 1) p on true
+         left join lateral (select action, detail->>'ecran' as ecran, detail->>'code' as code, at from audit_log
+                             where tenant_id = p.reference::uuid and action = any($4::text[]) order by at desc limit 1) e on true`,
+      [espaceAide, formesDuNumero(waId), TAG_AIDE, [...ETAPES_FENETRE]],
+    );
+    const l = r.rows[0];
+    return l === undefined ? null : { tenantId: l.reference, etape: l.etape, ecran: l.ecran, code: l.code, at: l.at };
   }
 
   async issues(espaceAide: string): Promise<Array<{ tenantId: string; partie: boolean; issue: string }>> {

@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : l'aide WhatsApp à la connexion lit les captures et ne répond qu'à ceux à qui elle a écrit
+
+Choix de Julien, après des questions posées trop tard : l'aide n'écrit qu'à qui garde l'application WhatsApp Business (donc
+joignable sur WhatsApp à coup sûr), son agent ne répond à personne d'autre, il lit une capture d'écran, et il en sait autant que
+le bot d'aide de la console. Toujours éteinte (`ESPACE_AIDE_WHATSAPP` vide), aucune migration.
+
+- **« Ne répondre qu'à ceux à qui on a écrit » aurait fait taire l'agent devant ses propres clients** : WhatsApp masque de plus en
+  plus d'identifiants, et une réponse sans numéro joint passait pour celle d'un inconnu. L'identifiant masqué est pourtant appris à
+  l'envoi du premier message ; `completerNumero` ne le relisait que pour nos propres messages. **Et la relecture en a trouvé
+  un second** : un mobile brésilien ou mexicain répond sous une autre forme que celle qu'il a laissée (le 9, le 1), que WhatsApp
+  normalise. Une garde « seulement ceux qu'on connaît » se juge sur toutes les formes sous lesquelles on peut les reconnaître.
+- **La garde se lit avant l'enregistrement** : après lui, une base muette ferait rejouer un message « déjà reçu », jamais répondu.
+- **Le chemin d'une image vient de l'expéditeur.** Baileys le colle à l'hôte de WhatsApp sans regarder : `@adresse` ferait lire une
+  adresse interne. L'hôte se revérifie une fois l'adresse lue, et aucune redirection n'est suivie.
+- **Le worker déchiffre l'image en quinze lignes de `node:crypto`** plutôt que de charger Baileys, tenu contre les clés que Baileys
+  dérive lui-même. Le texte relevé se range là où va celui d'un vocal : la mémoire de l'agent n'a pas changé d'une ligne.
+
 ## 2026-12-22 : la mesure suit l'inscription jusqu'au numéro connecté
 
 Plan `docs/superpowers/plans/2026-12-22-mesure-des-inscriptions.md`, demandé par Julien : « je ne sais pas ce qui manque pour

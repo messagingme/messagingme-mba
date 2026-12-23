@@ -60,6 +60,7 @@ const configuration: ConfigSocle = {
   EUR_PER_USD: 0.92,
   GOOGLE_CLIENT_ID: '',
   GOOGLE_CLIENT_SECRET: '',
+  ESPACE_AIDE_WHATSAPP: '',
 };
 
 /** Un faux pool qui répond aux deux lectures du chemin (la fiche avant l'écriture, les espaces branchés), et une file qui garde ce qu'on lui confie. */

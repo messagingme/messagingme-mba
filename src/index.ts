@@ -105,11 +105,10 @@ import { PgReachabilityStore } from './rcs/reachability.pg';
 import { joignabiliteRcsToutesFormes } from './rcs/reachability';
 import { verdictModele } from './api/modele-envoi';
 import { resoudreFiche } from './api/fiche';
-import { estUuid } from './http/scope';
 import { appliquerConsentement, depsConsentementDe } from './api/consentement';
 import { enfilerPremierMessage, enfileurPremier, type DepsPremierMessage } from './application/premier-message';
 import { PgPremiersMessages } from './application/premier-message.pg';
-import { type LangueAide } from './application/aide-connexion';
+import { espaceAideDe, type LangueAide } from './application/aide-connexion';
 import { PgAidesConnexion } from './application/aide-connexion.pg';
 import { traiterRapportRcs } from './rcs/rapport-livraison';
 import { traiterMessageEntrantRcs } from './rcs/message-entrant';
@@ -468,7 +467,7 @@ async function main(): Promise<void> {
     adressesEvenements, envoisEvenements, espacesEvenements,
     settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages, poolAttentesStore,
     httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore, workflowStore,
-    automationStore, agentStore, knowledgeStore, rechercheSemantique, toolCatalog, journalAppels, credits, reglagesCreditWhatsapp,
+    automationStore, agentStore, knowledgeStore, connaissanceDesAgents, rechercheSemantique, toolCatalog, journalAppels, credits, reglagesCreditWhatsapp,
     reglageBudgetMeta, lignesCreditWhatsapp, optionsCreditWhatsapp, estimerCreditCampagne, creditWhatsapp, conditionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver, wabaDeLEspace,
     numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, gardeCreditWhatsapp, esCredentialsStore, metaCredentials, metaFactory, connexionsPub, connexionPub, publicites,
     clientPubs, clientCreationPubs, workflowRuntime, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, offres, quotaModeles,
@@ -1201,7 +1200,7 @@ async function main(): Promise<void> {
           // complète) : une origine non traitée arrêterait net un essai. Un connecteur qui lit part pour de vrai,
           // par le même résolveur que la production (`creerResolveurHttp`, comme `src/worker.ts`) ; le reste est simulé.
           resolveurs: resolveursSimulation({
-            connaissance: knowledgeStore,
+            connaissance: connaissanceDesAgents,
             ...(rechercheSemantique ? { recherche: rechercheSemantique } : {}),
             connecteurs: {
               requetes: agentRequetes,
@@ -2113,7 +2112,7 @@ async function main(): Promise<void> {
   } satisfies DepsPremierMessage;
 
   /** L'aide WhatsApp à la connexion (2026-12-22) : le numéro que le client laisse. Éteinte sans espace d'aide. */
-  const espaceAide = estUuid(config.ESPACE_AIDE_WHATSAPP) ? config.ESPACE_AIDE_WHATSAPP : null;
+  const espaceAide = espaceAideDe(config.ESPACE_AIDE_WHATSAPP);
   const aidesConnexion = new PgAidesConnexion(pool);
 
   /**

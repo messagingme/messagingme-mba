@@ -25,9 +25,11 @@ function lidValide(v: unknown): string | null {
 /**
  * Le numéro est-il sur WhatsApp ? S'il l'est et que WhatsApp donne son identifiant masqué, il est retenu.
  *
- * 🔴 Seulement sous le numéro que WhatsApp CONFIRME (relecture du lot A). Il normalise certains numéros (Brésil, Mexique) :
- * retenu sous la forme demandée, l'identifiant écraserait la correspondance d'un contact connu sous sa forme canonique, et
- * ses réponses repartiraient à son numéro, donc « En attente » sur son mobile.
+ * 🔴 Sous le numéro que WhatsApp CONFIRME, jamais sous la forme demandée (relecture du lot A). Il normalise certains
+ * numéros (Brésil, Mexique) : retenu sous la forme demandée, l'identifiant écraserait la correspondance d'un contact connu
+ * sous sa forme canonique, et ses réponses repartiraient à son numéro, donc « En attente » sur son mobile. Retenu sous la
+ * forme confirmée, il fait reconnaître sa réponse quand elle arrive masquée (relecture du 2026-12-23). `lid` reste `null`
+ * dans ce cas : l'envoi, lui, part à la forme demandée.
  */
 export async function resoudreDestinataire(
   sock: SocketVerification, c: Pick<Correspondances, 'retenir' | 'lidDe'>, numero: string,
@@ -40,8 +42,8 @@ export async function resoudreDestinataire(
   if (connu) return { present: true, lid: connu };
   const trouve = (await sock.onWhatsApp(`${numero}@s.whatsapp.net`))?.[0];
   if (!trouve) return { present: false };
-  const confirme = trouve.jid.split('@')[0]?.split(':')[0] === numero;
-  const lid = confirme ? lidValide(trouve.lid) : null;
-  if (lid) await c.retenir(lid, numero);
-  return { present: true, lid };
+  const confirme = trouve.jid.split('@')[0]?.split(':')[0] ?? '';
+  const lid = /^[0-9]{8,15}$/.test(confirme) ? lidValide(trouve.lid) : null;
+  if (lid) await c.retenir(lid, confirme);
+  return { present: true, lid: confirme === numero ? lid : null };
 }

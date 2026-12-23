@@ -2,7 +2,7 @@ import '../../src/charger-env';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
-import { AIDE_APRES_MS, cleAide } from '../../src/application/aide-connexion';
+import { AIDE_APRES_MS, cleAide, TAG_AIDE } from '../../src/application/aide-connexion';
 import { PgAidesConnexion } from '../../src/application/aide-connexion.pg';
 import { PgPremiersMessages } from '../../src/application/premier-message.pg';
 
@@ -70,7 +70,7 @@ describe.skipIf(!url)('l’aide WhatsApp à la connexion (0370)', () => {
     expect(reste).toEqual([]);
     expect(a).toMatchObject({
       tenantId: t1, espace: 'itest-aide-1', waId: '33612345678', langue: 'it', etape: 'numero.fenetre_annulee', ecran: 'QR',
-      dejaEnFile: false, dejaAide: false,
+      coexistence: false, dejaEnFile: false, dejaAide: false,
     });
     await etape(t1, 'numero.fenetre_ouverte', 2 * MINUTE);
     expect(await echues()).toEqual([]);
@@ -84,6 +84,45 @@ describe.skipIf(!url)('l’aide WhatsApp à la connexion (0370)', () => {
     await aides.laisser(espaceAide, '33612345679', 'fr');
     await vieillir(espaceAide, 60 * MINUTE);
     expect(await echues()).toEqual([]);
+  });
+
+  it('🔴 la DERNIÈRE fenêtre dit s’il garde l’application : une première sans, la suivante avec', async () => {
+    await aides.laisser(t1, '33612345678', 'fr');
+    await vieillir(t1, 90 * MINUTE);
+    await etape(t1, 'numero.fenetre_ouverte', 80 * MINUTE, { coexistence: false });
+    await etape(t1, 'numero.fenetre_ouverte', 60 * MINUTE, { coexistence: true });
+    expect((await echues()).map((a) => a.coexistence)).toEqual([true]);
+    await etape(t1, 'numero.fenetre_ouverte', 40 * MINUTE, { coexistence: false });
+    expect((await echues()).map((a) => a.coexistence)).toEqual([false]);
+  });
+
+  it('🔴 qui répond à l’espace d’aide : la personne à qui on a écrit, avec sa dernière étape ; un inconnu, rien', async () => {
+    const fiche = (tenant: string, tel: string, tags: string[]) => pool.query('insert into contacts (tenant_id, phone_e164, tags) values ($1, $2, $3)', [tenant, tel, tags]);
+    await fiche(espaceAide, '+33612345678', [TAG_AIDE]);
+    await fiche(espaceAide, '+33612345679', []);
+    await fiche(t2, '+33612345670', [TAG_AIDE]);
+    expect(await aides.suivi(espaceAide, '33612345679')).toBeNull(); // Une fiche sans l'aide : un inconnu.
+    expect(await aides.suivi(espaceAide, '33612345670')).toBeNull(); // La fiche d'un autre espace.
+    expect(await aides.suivi(espaceAide, '33600000000')).toBeNull();
+    // Écrit il y a trop longtemps : la file est purgée, le tag reste.
+    expect(await aides.suivi(espaceAide, '33612345678')).toEqual({ tenantId: null, etape: null, ecran: null, code: null, at: null });
+    await enFile(t1, '33612345678');
+    await etape(t1, 'numero.fenetre_ouverte', 30 * MINUTE, { coexistence: true });
+    await etape(t1, 'numero.fenetre_erreur', 20 * MINUTE, { ecran: 'QR', code: '3441072' });
+    expect(await aides.suivi(espaceAide, '33612345678')).toMatchObject({
+      tenantId: t1, etape: 'numero.fenetre_erreur', ecran: 'QR', code: '3441072', at: expect.any(Date),
+    });
+  });
+
+  it('🔴 WhatsApp normalise un mobile brésilien ou mexicain : la réponse sous l’autre forme est bien celle de la personne aidée', async () => {
+    for (const [laisse, repond, voisin] of [['5531987654321', '553187654321', '553187654322'], ['525512345678', '5215512345678', '5215512345679']] as const) {
+      await pool.query('insert into contacts (tenant_id, phone_e164, tags) values ($1, $2, $3)', [espaceAide, `+${laisse}`, [TAG_AIDE]]);
+      await enFile(t1, laisse);
+      await etape(t1, 'numero.fenetre_ouverte', 30 * MINUTE, { coexistence: true });
+      expect(await aides.suivi(espaceAide, repond)).toMatchObject({ tenantId: t1, etape: 'numero.fenetre_ouverte' });
+      expect(await aides.suivi(espaceAide, voisin)).toBeNull();
+      await pool.query('delete from application_premiers_messages where tenant_id = $1', [espaceAide]);
+    }
   });
 
   it('🔴 une aide par espace : une fois partie, ni une correction ni un retrait ne la rouvrent', async () => {

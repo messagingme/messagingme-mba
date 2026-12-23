@@ -3,6 +3,8 @@ import type { WAMessage } from '@whiskeysockets/baileys';
 import { OPTIONS_SOCKET, completerNumero, envoyeur, memoireDesEnvois, memoiresDesComptes, optionsDuSocket, versMessageApplication, type MessageApplication } from '../src/application/transport/session';
 import { lireJobEntrant, traiterEntrantApplication, versInboundMessage, type DepsEntrantApplication } from '../src/application/entrant';
 import type { JobEntrant } from '../src/application/sessions';
+import type { AideEnReponse } from '../src/application/aide-reponse';
+import type { SuiviAide } from '../src/application/aide-connexion';
 import type { InboundMessage } from '../src/webhooks/inbound';
 import type { EspacesPleins } from '../src/webhooks/espace-plein';
 import { aucunEspacePlein, aucuneCorrectionDuDetenteur } from './webhook-fixtures';
@@ -35,6 +37,15 @@ describe('le message de Baileys, côté service de connexions', () => {
   it('🔴 un message tapé sur le téléphone vers un contact masqué ne prend PAS le numéro joint : c’est le nôtre', () => {
     const m = versMessageApplication(brut({ remoteJid: '123456789012345@lid', fromMe: true, senderPn: '447700900000@s.whatsapp.net' }));
     expect(m).toMatchObject({ deMoi: true, numero: null });
+  });
+
+  it('🔴 une image reçue porte de quoi la lire ; envoyée par nous, ou sans clé, non', () => {
+    const imageMessage = { mediaKey: new Uint8Array([1, 2, 3]), directPath: '/v/x.enc', caption: 'Ici' };
+    expect(versMessageApplication(brut({ remoteJid: '33612345678@s.whatsapp.net' }, { imageMessage }))).toMatchObject({
+      type: 'image', texte: 'Ici', image: { cle: 'AQID', chemin: '/v/x.enc' },
+    });
+    expect(versMessageApplication(brut({ remoteJid: '33612345678@s.whatsapp.net', fromMe: true }, { imageMessage }))).not.toHaveProperty('image');
+    expect(versMessageApplication(brut({ remoteJid: '33612345678@s.whatsapp.net' }, { imageMessage: { caption: 'Ici' } }))).not.toHaveProperty('image');
   });
 
   it('🔴 nos propres envois ne reviennent pas comme des messages : sinon chaque réponse de l’agent vaudrait une prise de main', () => {
@@ -106,6 +117,19 @@ describe('le numéro d’un contact masqué, appris et retrouvé', () => {
     expect(await completerNumero(msg({ deMoi: true }), memoire())).toMatchObject({ numero: null });
   });
 
+  it('🔴 un contact masqué dont WhatsApp ne joint pas le numéro le retrouve : l’aide lui a écrit, il n’est pas un inconnu', async () => {
+    // `verifier` retient l'identifiant masqué à l'envoi du premier message (`resoudreDestinataire`).
+    const c = memoire();
+    c.m.set('123456789012345@lid', '33612345678');
+    expect(await completerNumero(msg({}), c)).toMatchObject({ deMoi: false, numero: '33612345678' });
+  });
+
+  it('🔴 base muette : un message reçu garde son identifiant masqué au lieu de se perdre ; tapé sur le téléphone, il lève', async () => {
+    const muette = { retenir: async () => {}, numeroDe: async () => { throw new Error('base'); } };
+    expect(await completerNumero(msg({}), muette)).toMatchObject({ numero: null, jid: '123456789012345@lid' });
+    await expect(completerNumero(msg({ deMoi: true }), muette)).rejects.toThrow('base');
+  });
+
   it('un contact par son numéro ne touche pas aux correspondances', async () => {
     const c = memoire();
     await completerNumero(msg({ jid: '33612345678@s.whatsapp.net', numero: '33612345678' }), c);
@@ -127,6 +151,10 @@ const job = (p: Partial<JobEntrant['message']> = {}): JobEntrant => ({
 describe('le job de la file, côté worker', () => {
   it('🔴 un job mal formé est refusé, pas deviné', () => {
     expect(lireJobEntrant(job())).toEqual(job());
+    const avecImage = job({ type: 'image', image: { cle: 'AQID', chemin: '/v/x.enc' } });
+    // Une image hors bornes ne perd que l'image, jamais le message.
+    expect(lireJobEntrant(job({ type: 'image', image: { cle: 'x'.repeat(201), chemin: '/v/x.enc' } }))).toMatchObject({ message: { type: 'image', image: undefined } });
+    expect(lireJobEntrant(avecImage)).toEqual(avecImage);
     expect(lireJobEntrant({ tenantId: 't1' })).toBeNull();
     expect(lireJobEntrant({ ...job(), message: { ...job().message, type: 'reaction' } })).toBeNull();
   });
@@ -184,6 +212,7 @@ function banc(o: { enAttente?: boolean; filiere?: 'api' | 'application' | null; 
     remise: { remettre: async (_t, waId, contenu, e) => { traces.push(`remise:${waId}:${contenu}:${e.messageDeclencheur}:${e.redelivre}`); } },
     avance: { advance: async (_t, waId, id) => { traces.push(`avance:${waId}:${id}`); return o.enAttente ?? false; } },
     filiere: async () => (o.filiere === undefined ? 'application' : o.filiere),
+    aide: null,
     priseDeMain: async (_t, waId) => { traces.push(`main:${waId}`); },
   };
   return { traces, deps };
@@ -270,5 +299,54 @@ describe('🔴 une Free pleine, filière application', () => {
     const { traces, deps } = banc({ pleine: true });
     await traiterEntrantApplication(job({ deMoi: true, texte: 'Je m’en occupe' }), deps);
     expect(traces).toEqual([`out:33612345678:${ID}:humain`, 'main:33612345678']);
+  });
+});
+
+/** L'ESPACE D'AIDE (2026-12-23, `src/application/aide-reponse.ts`) : il ne répond qu'à ceux à qui il a écrit. */
+describe('🔴 l’espace d’aide', () => {
+  const suivi: SuiviAide = { tenantId: 't-aide', etape: null, ecran: null, code: null, at: null };
+  const image = { cle: 'AQID', chemin: '/v/x.enc' };
+  function bancAide(o: { connu?: boolean | 'panne'; espace?: string } = {}) {
+    const { traces, deps } = banc();
+    const aide: AideEnReponse = {
+      espace: o.espace ?? job().tenantId,
+      suivi: async (waId) => {
+        if (o.connu === 'panne') throw new Error('base muette');
+        traces.push(`suivi:${waId}`);
+        return o.connu === false ? null : suivi;
+      },
+      preparer: async (_s, m) => { traces.push(`preparer:${m.waId}:${m.id}:${m.legende}:${m.image?.chemin ?? '-'}`); },
+    };
+    return { traces, deps: { ...deps, aide } };
+  }
+
+  it('une personne aidée : son état et sa capture sont prêts AVANT que l’agent lise le message', async () => {
+    const { traces, deps } = bancAide();
+    await traiterEntrantApplication(job({ type: 'image', texte: null, image }), deps);
+    expect(traces).toEqual([
+      'suivi:33612345678', 'contact:33612345678', `in:33612345678:${ID}`, `preparer:33612345678:${ID}:null:/v/x.enc`,
+      `avance:33612345678:${ID}`, `remise:33612345678:[image]:${ID}:false`,
+    ]);
+  });
+
+  it('un inconnu : son message s’enregistre, son STOP compte, l’agent se tait', async () => {
+    const { traces, deps } = bancAide({ connu: false });
+    await traiterEntrantApplication(job({ texte: 'STOP' }), deps);
+    expect(traces).toContain(`in:33612345678:${ID}`);
+    expect(traces).toContain(`stop:33612345678:${ID}`);
+    expect(traces.filter((t) => /^(preparer|avance|remise):/.test(t))).toEqual([]);
+  });
+
+  it('la base muette : rien n’est enregistré, le job se rejoue au lieu de laisser le client sans réponse', async () => {
+    const { traces, deps } = bancAide({ connu: 'panne' });
+    await expect(traiterEntrantApplication(job(), deps)).rejects.toThrow('base muette');
+    expect(traces).toEqual([]);
+  });
+
+  it('un autre espace n’en voit rien', async () => {
+    const { traces, deps } = bancAide({ connu: false, espace: 'un-autre' });
+    await traiterEntrantApplication(job(), deps);
+    expect(traces.at(-1)).toMatch(/^remise:/);
+    expect(traces.some((t) => t.startsWith('suivi:'))).toBe(false);
   });
 });

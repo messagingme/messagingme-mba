@@ -1,4 +1,5 @@
 import { appareilDe } from '../../web/lib/partage/parcours-connexion';
+import { estUuid } from '../http/scope';
 import { appliquerConsentement, depsConsentementDe, type DepsConsentement } from '../api/consentement';
 import type { AuditSink } from '../audit/journal';
 import type { ContactUpsert } from '../crm/import';
@@ -17,6 +18,9 @@ import type { DemandePremierMessage, RefusPremier, ResultatPremier } from './pre
  * 🔴 CHAQUE GESTE SE REJOUE. L'état s'écrit APRÈS le geste, et le geste est idempotent (la clé unique du premier message,
  * l'occasion de l'e-mail) : un arrêt entre les deux laisse l'état d'avant, que la passe suivante reprend sans rien doubler.
  */
+
+/** L'espace d'aide tel que `ESPACE_AIDE_WHATSAPP` le désigne ; vide ou mal formé, `null` : tout est éteint. */
+export const espaceAideDe = (valeur: string): string | null => (estUuid(valeur) ? valeur : null);
 
 export const LANGUES_AIDE = ['fr', 'en', 'es', 'pt', 'de', 'it', 'tr'] as const;
 export type LangueAide = (typeof LANGUES_AIDE)[number];
@@ -65,10 +69,22 @@ export interface AideEchue {
   etape: string | null;
   ecran: string | null;
   agent: string | null;
+  /** Sa dernière fenêtre garde l'application WhatsApp Business : la seule voie qu'on aide par WhatsApp. */
+  coexistence: boolean;
   /** Son message est déjà en file : la passe précédente s'est arrêtée avant de l'écrire. */
   dejaEnFile: boolean;
   /** Ce numéro a déjà reçu l'aide, pour un autre espace. */
   dejaAide: boolean;
+}
+
+/** Où en est la personne qui répond à l'espace d'aide. `tenantId` `null` : on lui a écrit, il y a trop longtemps pour le suivre. */
+export interface SuiviAide {
+  tenantId: string | null;
+  /** Sa dernière étape de fenêtre (`ETAPES_FENETRE`), l'écran où Meta l'a vue fermée, le code d'erreur de Meta. */
+  etape: string | null;
+  ecran: string | null;
+  code: string | null;
+  at: Date | null;
 }
 
 export interface AidesConnexion {
@@ -81,6 +97,8 @@ export interface AidesConnexion {
   /** Les aides dont le message a eu son issue ; une aide `envoyee` revient si WhatsApp l'a refusée après coup. */
   issues(espaceAide: string): Promise<Array<{ tenantId: string; partie: boolean; issue: string }>>;
   marquer(tenantId: string, etat: EtatAide, motif: string | null): Promise<void>;
+  /** La personne qui écrit à l'espace d'aide ; `null` : l'aide ne lui a jamais écrit. */
+  suivi(espaceAide: string, waId: string): Promise<SuiviAide | null>;
   /** Les messages d'aide mis en file depuis `ms`. */
   comptees(espaceAide: string, ms: number): Promise<number>;
   /** Efface les numéros laissés il y a plus de `jours` jours ; rend leur nombre. */
@@ -126,7 +144,7 @@ export interface DepsBalayageAide {
   maintenant?: () => Date;
 }
 
-type MotifEmail = RefusPremier | 'plafond' | 'deja_aide' | 'perimee';
+type MotifEmail = RefusPremier | 'plafond' | 'deja_aide' | 'perimee' | 'hors_coexistence';
 
 /** La passe : les issues d'abord, puis les aides échues. Une aide en échec n'arrête pas les autres, la passe suivante la reprend. */
 export async function balayerAides(d: DepsBalayageAide): Promise<number> {
@@ -162,6 +180,8 @@ export async function balayerAides(d: DepsBalayageAide): Promise<number> {
     let motif: MotifEmail | null = null;
     // Une journée après (le worker arrêté, une fiche qui ne s'écrit pas), « quel écran voyez-vous ? » n'a plus de sens.
     if (maintenant.getTime() - a.depuis.getTime() > AIDE_PERIMEE_MS) motif = 'perimee';
+    // 🔴 Seulement qui garde l'application (Julien, 2026-12-23) : on est sûr qu'il a WhatsApp Business, donc de l'y joindre.
+    else if (!a.dejaEnFile && !a.coexistence) motif = 'hors_coexistence';
     else if (!a.dejaEnFile && (a.dejaAide || servis.has(a.waId))) motif = 'deja_aide';
     else if (!a.dejaEnFile && duJour >= d.parJour) motif = 'plafond';
     else {

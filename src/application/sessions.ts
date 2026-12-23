@@ -29,6 +29,8 @@ export interface DepsSessions {
   comptes: ComptesApplication;
   ouvrir(compte: CompteApplication, rappels: RappelsSession): Promise<Session>;
   enfiler(job: JobEntrant): Promise<void>;
+  /** L'espace d'aide (`espaceAideDe`) : le seul dont les images reçues partent avec le job, leur clé comprise. */
+  espaceAide: string | null;
   /** Dire au développeur que son numéro est coupé (banni) ou que l'appareil a été retiré (déconnecté). */
   prevenir(compte: CompteApplication, quoi: 'banni' | 'deconnecte'): Promise<void>;
   /** WhatsApp a refusé un message après coup (`noterRefusTardif`, `premier-message.ts`). */
@@ -105,7 +107,8 @@ export function creerGestionnaireSessions(d: DepsSessions): GestionnaireSessions
       async message(m) {
         // Trois essais avant d'abandonner : le service n'a que deux connexions, qu'une rafale peut occuper, et un message
         // dont la mise en file échoue est perdu (relecture du lot 1). L'échec final remonte à la session, qui le journalise.
-        const job = { tenantId: compte.tenantId, compteId: compte.id, message: versJson(m) };
+        const { image, ...message } = versJson(m);
+        const job = { tenantId: compte.tenantId, compteId: compte.id, message: { ...message, ...(image && compte.tenantId === d.espaceAide ? { image } : {}) } };
         for (let essai = 0; ; essai += 1) {
           try {
             await d.enfiler(job);

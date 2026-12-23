@@ -102,7 +102,6 @@ import type { DemandeAutomatisme } from './workflow/lancements';
 import { runAutomations, ecrivainDAccord } from './automation/runner';
 import { depsConsentementDe } from './api/consentement';
 import { resoudreFiche } from './api/fiche';
-import { estUuid } from './http/scope';
 import { numeroConnecteDe } from './otp/etat-connexion';
 import { runDateSweep } from './automation/date-sweep';
 import { balayerRisque, jourABalayer } from './engagement/balayage';
@@ -234,7 +233,9 @@ import {
   FILE_PREMIER_MESSAGE, enfilerPremierMessage, enfileurPremier, jobPremierSchema, traiterPremierMessage,
 } from './application/premier-message';
 import { PgPremiersMessages } from './application/premier-message.pg';
-import { balayerAides, deposantDAide, TIENT_L_AIDE } from './application/aide-connexion';
+import { balayerAides, deposantDAide, espaceAideDe, TIENT_L_AIDE } from './application/aide-connexion';
+import { creerAideEnReponse } from './application/aide-reponse';
+import { lireCapture, telechargerCapture } from './application/capture';
 import { balayerAideParEmail, emettreAideParEmail, PgEchecsConnexion } from './emails-produit/aide-connexion';
 import { PgAidesConnexion } from './application/aide-connexion.pg';
 import { PgUserStore } from './user/store.pg';
@@ -316,7 +317,7 @@ export async function demarrerWorker(): Promise<void> {
     adressesEvenements, envoisEvenements,
     inboxStore, settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages,
     poolAttentesStore, httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, numeroDelieStore, opsStore,
-    heartbeatStore, workflowStore, automationStore, agentStore, knowledgeStore, rechercheSemantique, toolCatalog,
+    heartbeatStore, workflowStore, automationStore, agentStore, knowledgeStore, connaissanceDesAgents, rechercheSemantique, toolCatalog,
     journalAppels, credits, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, metaFactory, connexionsPub, connexionPub,
     publicites, clientPubs, clientCreationPubs, workflowRuntime, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, alerteCredit, numeroBloqueDeLEspace, creditWhatsappBloque, ajustementCreditWhatsapp, estimerCreditCampagne, offres,
     reglagesCreditWhatsapp, conditionsCreditWhatsapp, alertesCreditWhatsapp,
@@ -1114,6 +1115,38 @@ export async function demarrerWorker(): Promise<void> {
     // worker, deux jobs du même contact pourraient repartir en parallèle.
   }, { concurrency: config.WEBHOOK_CONCURRENCY, groupConcurrency: 1 });
 
+  // 🔴 Même résolveur de clé par espace que dans l'API (`clesGateway`, construit par le socle) : les tours des
+  // vrais clients (l'essentiel de la dépense) passent ici, et le câbler d'un seul côté laisserait la production
+  // dans le pot commun.
+  const gatewayAgent = config.AI_GATEWAY_API_KEY
+    ? new GatewayChatClient(config.AI_GATEWAY_API_KEY, undefined, async (tenant) => (await clesGateway.lire(tenant))?.cle ?? null)
+    : null;
+
+  const aidesConnexion = new PgAidesConnexion(pool);
+  const espaceAide = espaceAideDe(config.ESPACE_AIDE_WHATSAPP);
+  // Par Meta, ou par l'application WhatsApp Business : la demi-heure d'attente laisse le temps de se relier par l'autre voie.
+  const numeroRelie = async (t: string) => numeroConnecteDe(await phoneStatusStore.getPhoneNumber(t)) !== null
+    || (await comptesApplication.parEspace(t))?.statut === 'relie';
+  // Ce que l'espace d'aide fait d'une réponse avant son agent (2026-12-23, `src/application/aide-reponse.ts`).
+  const aideEnReponse = espaceAide === null ? null : creerAideEnReponse({
+    espace: espaceAide,
+    aides: aidesConnexion,
+    numeroRelie,
+    ecrireChamps: (t, waId, champs) => contactStore.mergeFieldsByPhone(t, waId, champs),
+    lireCapture: gatewayAgent === null || config.AGENT_VISION_MODEL === '' ? null : (t, m) => lireCapture({
+      telecharger: telechargerCapture,
+      completer: (p) => gatewayAgent.completer(p),
+      modele: config.AGENT_VISION_MODEL,
+      ranger: (t2, id, texte, modele) => inboxStore.ecrireLectureImage(t2, id, texte, modele),
+      facturation: {
+        acces: (t2) => accesCreditIa.acces(t2),
+        commissionPour: commissionDeLEspace,
+        tauxEurParDollar: config.EUR_PER_USD,
+        debiter: async (t2, montant, note) => { await credits.debiter(t2, montant, { note }); },
+      },
+    }, t, m),
+  });
+
   /**
    * Les messages de la filière application (2026-10-22), versés par le service de connexions : la même ingestion que
    * les entrants de Meta (fiche, STOP, écriture, détenteur), la même avance du parcours en attente, puis la même remise
@@ -1142,6 +1175,7 @@ export async function demarrerWorker(): Promise<void> {
       remise: { remettre: fil.remettreSiPersonneNeSuit },
       avance: avanceDesParcours,
       filiere: (t) => comptesApplication.filiereDe(t),
+      aide: aideEnReponse,
       priseDeMain: fil.prisEnEcrivant,
     });
   }, { concurrency: config.WEBHOOK_CONCURRENCY, groupConcurrency: 1 });
@@ -1964,11 +1998,6 @@ export async function demarrerWorker(): Promise<void> {
    * qui ont laissé leur numéro et dont la fenêtre de Meta n'a rien relié quinze minutes après. 🔴 Le seul chemin qui écrit
    * en premier par la filière application, et depuis le seul espace d'aide. Éteinte sans lui, et en DRY_RUN.
    */
-  const aidesConnexion = new PgAidesConnexion(pool);
-  const espaceAide = estUuid(config.ESPACE_AIDE_WHATSAPP) ? config.ESPACE_AIDE_WHATSAPP : null;
-  // Par Meta, ou par l'application WhatsApp Business : la demi-heure d'attente laisse le temps de se relier par l'autre voie.
-  const numeroRelie = async (t: string) => numeroConnecteDe(await phoneStatusStore.getPhoneNumber(t)) !== null
-    || (await comptesApplication.parEspace(t))?.statut === 'relie';
   const aideParEmail = {
     echecs: new PgEchecsConnexion(pool),
     emettre: (e: Parameters<typeof emetteurEmails.emettre>[0]) => emetteurEmails.emettre(e),
@@ -2880,13 +2909,6 @@ export async function demarrerWorker(): Promise<void> {
   // Les résolveurs réels sont câblés ici (pas ceux du bac à sable) : poser un tag écrit vraiment, envoyer un
   // bloc part vraiment chez le contact. Sans clé de Gateway, la file n'est pas consommée : un consommateur qui
   // échouerait enverrait les tours en DLQ, alors qu'un job qui attend repart dès que la clé est posée.
-  //
-  // 🔴 Même résolveur de clé par espace que dans l'API (`clesGateway`, construit par le socle) : les tours des
-  // vrais clients (l'essentiel de la dépense) passent ici, et le câbler d'un seul côté laisserait la production
-  // dans le pot commun.
-  const gatewayAgent = config.AI_GATEWAY_API_KEY
-    ? new GatewayChatClient(config.AI_GATEWAY_API_KEY, undefined, async (tenant) => (await clesGateway.lire(tenant))?.cle ?? null)
-    : null;
   if (gatewayAgent) {
     /**
      * Le balayage qui vectorise, seul endroit du dépôt qui calcule un vecteur de fiche : fiches neuves, texte
@@ -3038,7 +3060,7 @@ export async function demarrerWorker(): Promise<void> {
         const fiche = await contactStore.findIdByWaId(t, waId);
         return fiche === null ? null : ventesDeLaFiche.achatsDuContact(t, fiche);
       },
-      connaissance: knowledgeStore,
+      connaissance: connaissanceDesAgents,
       // Le rappel vectoriel et le verdict du reranker. `null` sans clé du Gateway : la recherche retombe sur le
       // plein texte.
       ...(rechercheSemantique ? { recherche: rechercheSemantique } : {}),

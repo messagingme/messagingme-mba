@@ -8,6 +8,8 @@ import type { OrigineMessage } from '../inbox/origine';
 import { TYPES_MESSAGE, estIndividuel, idDuMessage } from './message';
 import type { JobEntrant } from './sessions';
 import type { Filiere } from './comptes';
+import type { AideEnReponse } from './aide-reponse';
+import { journaliser } from '../lib/journal';
 
 /**
  * RECEVOIR, FILIÈRE APPLICATION (plan 2026-10-22, tâche 4) : le job de la file `application-entrant`, traité par le
@@ -32,6 +34,7 @@ const lu = z.object({
     type: z.enum(TYPES_MESSAGE),
     texte: z.string().nullable(),
     numero: z.string().regex(/^[0-9]{8,15}$/).nullable(),
+    image: z.object({ cle: z.string().min(1).max(200), chemin: z.string().min(1).max(2_000) }).optional().catch(undefined),
   }),
 });
 
@@ -90,6 +93,8 @@ export interface DepsEntrantApplication {
    * l'autre numéro, et leurs blocs partiraient par Meta (relecture du 2026-10-22).
    */
   filiere(tenantId: string): Promise<Filiere | null>;
+  /** Les gestes propres à l'espace d'aide (`src/application/aide-reponse.ts`) ; `null` : l'aide est éteinte. Requis. */
+  aide: AideEnReponse | null;
   /** La prise de main humaine, comme une réponse de l'Inbox (`ControleDuFil.prisEnEcrivant`). */
   priseDeMain(tenantId: string, waId: string, par: AuteurDuChangement): Promise<void>;
 }
@@ -122,7 +127,18 @@ export async function traiterEntrantApplication(job: JobEntrant, deps: DepsEntra
   // 🔴 Avant l'ingestion commune, comme la réception de Meta : l'inconnu d'un espace plein n'entre pas, et son STOP est
   // retenu par les mêmes écritures (`deps.entrants`). Un message tapé sur le téléphone, plus haut, n'est pas un entrant.
   if ((await messagesEcartes(entrants, deps.espacesPleins, deps.entrants)).has(m.messageId)) return;
+  // 🔴 L'espace d'aide ne répond qu'à ceux à qui il a écrit (Julien, 2026-12-23). Lu AVANT l'enregistrement : une base muette
+  // fait rejouer le job, alors qu'après lui le message serait « déjà reçu » et l'agent ne répondrait jamais.
+  const aide = deps.aide !== null && deps.aide.espace === job.tenantId ? deps.aide : null;
+  const suivi = aide === null ? null : await aide.suivi(m.waId);
   const rouvertes = await processInbound(entrants, deps.inbox, deps.entrants);
+  if (aide !== null) {
+    if (suivi === null) {
+      journaliser('warn', 'aide_reponse_d_un_inconnu', { messageId: m.messageId, masque: m.waId.endsWith('@lid') });
+      return;
+    }
+    await aide.preparer(suivi, { waId: m.waId, id: m.messageId, legende: job.message.texte, image: job.message.image ?? null });
+  }
   // L'avance avant la remise, comme la réception de Meta (`src/webhooks/handler.ts`) : un message qu'un parcours a reçu
   // est à lui, la remise ne le confie pas une seconde fois à l'agent. Aucune redélivrance ici : un message déjà
   // enregistré est sorti plus haut (`dejaRecu`).

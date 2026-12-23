@@ -2262,6 +2262,21 @@ export class PgInboxStore implements InboxStore {
   }
 
   /**
+   * Le texte relevé sur une image reçue (`src/application/capture.ts`), rangé comme une transcription : la mémoire de
+   * l'agent le lit à sa place. Par l'identifiant WhatsApp du message, seul connu à la réception ; mêmes gardes.
+   */
+  async ecrireLectureImage(tenantId: string, metaMessageId: string, texte: string, modele: string): Promise<boolean> {
+    const res = await this.pool.query(
+      `update conversation_messages m
+          set transcription = $3, transcription_modele = $4
+         from conversations c
+        where m.meta_message_id = $1 and m.type = 'image' and c.id = m.conversation_id and c.tenant_id = $2 and m.transcription is null`,
+      [metaMessageId, tenantId, texte, modele],
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  /**
    * Les messages échangés avec un contact depuis un instant donné, pour la mémoire d'un agent IA. Lue ici plutôt
    * que reçue : `recordInbound` tourne toujours avant `advance`, le fil est donc à jour, et passer le texte
    * changerait la signature du chemin le plus chaud.

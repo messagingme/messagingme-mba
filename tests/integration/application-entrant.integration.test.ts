@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgInboxStore } from '../../src/inbox/store.pg';
 import { creerDejaRecu } from '../../src/application/entrant.pg';
+import { entreeDeMemoire } from '../../src/agent/memoire';
 
 /**
  * RECEVOIR, FILIÈRE APPLICATION (plan 2026-10-22, tâche 4), sur une vraie base : « déjà reçu » lit le message par la
@@ -40,5 +41,22 @@ describe.skipIf(!url)('un message de l’application déjà reçu', () => {
     });
     expect(await dejaRecu(t1, id)).toBe(true);
     expect(await dejaRecu(t2, id)).toBe(false);
+  });
+
+  it('🔴 le texte relevé sur une image se range une fois, dans son espace, et l’agent le lit à la place de [image]', async () => {
+    const inbox = new PgInboxStore(pool);
+    const id = 'app:aaaaaaaa-0000-4000-8000-000000000001:ITEST-IMAGE';
+    const recevoir = (messageId: string, type: string) => inbox.recordInbound(t1, {
+      phoneNumberId: '', waId: '33600000072', messageId, type, body: `[${type}]`, buttonPayload: null, profileName: null, field: 'messages',
+    });
+    await recevoir(id, 'image');
+    await recevoir(`${id}-TEXTE`, 'text');
+    expect(await inbox.ecrireLectureImage(t2, id, 'x', 'm')).toBe(false);
+    expect(await inbox.ecrireLectureImage(t1, `${id}-TEXTE`, 'x', 'm')).toBe(false);
+    expect(await inbox.ecrireLectureImage(t1, id, 'Fenêtre de Meta', 'm')).toBe(true);
+    expect(await inbox.ecrireLectureImage(t1, id, 'Une autre lecture', 'm')).toBe(false);
+    const memoire = (await inbox.messagesDepuis(t1, '33600000072', new Date(0).toISOString(), 10)).map(entreeDeMemoire);
+    expect(JSON.stringify(memoire)).toContain('Fenêtre de Meta');
+    expect(JSON.stringify(memoire)).not.toContain('[image]');
   });
 });

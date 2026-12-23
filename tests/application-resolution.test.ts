@@ -58,11 +58,16 @@ describe('la résolution d’un destinataire avant un premier message', () => {
     }
   });
 
-  it('🔴 un numéro que WhatsApp normalise (Brésil sans le 9) : présent, mais rien n’est retenu sous la forme demandée', async () => {
+  it('🔴 un numéro que WhatsApp normalise (Brésil sans le 9) : son identifiant est retenu sous la forme CONFIRMÉE, l’envoi part à la forme demandée', async () => {
     const c = correspondances();
     const sock = socket([{ jid: '551187654321@s.whatsapp.net', exists: true, lid: LID }]);
     expect(await resoudreDestinataire(sock, c, '5511987654321')).toEqual({ present: true, lid: null });
-    expect(c.retenues).toEqual([]);
+    // Sa réponse, masquée, se reconnaîtra par là ; sous la forme demandée, elle écraserait un contact connu.
+    expect(c.retenues).toEqual([`${LID}:551187654321`]);
+    expect(await adresseDeReponse('5511987654321@s.whatsapp.net', c, MON_LID)).toBe('5511987654321@s.whatsapp.net');
+    const illisible = correspondances();
+    expect(await resoudreDestinataire(socket([{ jid: 'x@s.whatsapp.net', exists: true, lid: LID }]), illisible, NUMERO)).toEqual({ present: true, lid: null });
+    expect(illisible.retenues).toEqual([]);
   });
 
   it('🔴 un identifiant masqué déjà connu : présent, sans rien demander à WhatsApp ni rien réécrire', async () => {

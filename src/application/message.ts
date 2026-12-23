@@ -5,6 +5,12 @@
 export const TYPES_MESSAGE = ['text', 'image', 'audio', 'video', 'document', 'sticker'] as const;
 export type TypeMessageApplication = (typeof TYPES_MESSAGE)[number];
 
+/** De quoi retrouver une image reçue chez WhatsApp : la clé du média (base64) et le chemin du fichier chiffré. */
+export interface ImageRecue {
+  cle: string;
+  chemin: string;
+}
+
 /** Une conversation individuelle : un contact par son numéro, ou masqué. Les groupes et les statuts n'entrent pas. */
 export const estIndividuel = (jid: string): boolean => jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid');
 

@@ -1,0 +1,60 @@
+import { ACTIONS_JOURNAL } from '../../web/lib/partage/actions-journal';
+import { journaliser } from '../lib/journal';
+import type { AidesConnexion, SuiviAide } from './aide-connexion';
+import type { ImageRecue } from './message';
+
+/**
+ * CE QUE L'ESPACE D'AIDE FAIT D'UNE RÉPONSE, avant que son agent la lise (Julien, 2026-12-23) :
+ * - il ne répond qu'à ceux à qui il a écrit. Ce numéro n'est publié nulle part, tout part de nous : le message d'un inconnu
+ *   s'enregistre, l'agent se tait ;
+ * - où en est la connexion de la personne se relit À CHAQUE MESSAGE et va sur sa fiche, que l'agent lit : sinon il
+ *   raisonnerait sur l'écran d'il y a une heure, et demanderait à quelqu'un de relié où il bloque ;
+ * - la capture d'écran jointe est lue (`src/application/capture.ts`).
+ */
+
+/** Le champ de la fiche où l'agent lit l'état, en une phrase. */
+export const CHAMP_ETAT = 'aide_connexion';
+
+/** L'état en une phrase. `etape` porte la dernière étape de la fenêtre de Meta, avec les mots du journal. */
+export function phraseDeConnexion(s: Omit<SuiviAide, 'tenantId'> & { relie: boolean }, maintenant: Date): string {
+  if (s.relie) return 'Son numéro est relié : la connexion est finie.';
+  if (s.etape === null) return 'Son numéro n’est pas relié. Aucune étape récente connue.';
+  const minutes = s.at === null ? null : Math.max(0, Math.round((maintenant.getTime() - s.at.getTime()) / 60_000));
+  const quand = minutes === null ? '' : minutes < 120 ? `, il y a ${minutes} min` : `, il y a ${Math.round(minutes / 60)} h`;
+  const details = [s.ecran ? `écran ${s.ecran}` : null, s.code ? `code d’erreur ${s.code}` : null].filter((x) => x !== null).join(', ');
+  return `Son numéro n’est pas encore relié. Dernière étape${quand} : ${ACTIONS_JOURNAL[s.etape]?.[0] ?? s.etape}${details ? ` (${details})` : ''}.`;
+}
+
+export interface AideEnReponse {
+  espace: string;
+  /** La personne à qui l'aide a écrit, et sa dernière étape ; `null` : un inconnu, l'agent se tait. */
+  suivi(waId: string): Promise<SuiviAide | null>;
+  /** 🔴 Ne lève jamais : le message est déjà enregistré, l'agent doit répondre, avec ce qu'on aura pu lire. */
+  preparer(suivi: SuiviAide, m: { waId: string; id: string; legende: string | null; image: ImageRecue | null }): Promise<void>;
+}
+
+export function creerAideEnReponse(d: {
+  espace: string;
+  aides: Pick<AidesConnexion, 'suivi'>;
+  numeroRelie(tenantId: string): Promise<boolean>;
+  ecrireChamps(tenantId: string, waId: string, champs: Record<string, string>): Promise<unknown>;
+  /** Lire une capture ; `null` : aucun modèle qui lit les images, l'agent demande de recopier l'écran. */
+  lireCapture: ((tenantId: string, m: { id: string; legende: string | null; image: ImageRecue }) => Promise<void>) | null;
+  maintenant?: () => Date;
+}): AideEnReponse {
+  return {
+    espace: d.espace,
+    suivi: (waId) => d.aides.suivi(d.espace, waId),
+    preparer: async (suivi, m) => {
+      try {
+        // Au-delà de trente jours, l'aide n'est plus reliée à son espace (la purge) : on ne sait plus rien de sa connexion.
+        const etat = suivi.tenantId === null ? 'Connexion trop ancienne pour être suivie : demandez-lui où elle en est.'
+          : phraseDeConnexion({ ...suivi, relie: await d.numeroRelie(suivi.tenantId) }, (d.maintenant ?? (() => new Date()))());
+        await d.ecrireChamps(d.espace, m.waId, { [CHAMP_ETAT]: etat });
+      } catch (err) {
+        journaliser('error', 'aide_etat_non_ecrit', { tenantId: d.espace, err });
+      }
+      if (m.image !== null && d.lireCapture !== null) await d.lireCapture(d.espace, { id: m.id, legende: m.legende, image: m.image });
+    },
+  };
+}

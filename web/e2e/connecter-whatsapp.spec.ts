@@ -298,6 +298,21 @@ test('🔴 un numéro retiré l’est vraiment : après un refus comme après un
   expect(laisses.slice(3)).toEqual(['+33 6 12 34 56 78', '', '']);
 });
 
+test('🔴 le numéro ne se demande qu’à qui garde l’application WhatsApp Business (Julien, 2026-12-23)', async ({ page }) => {
+  await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {}, config: { aideWhatsApp: true } } });
+  await simulerNumeroFourni(page, { abonnement: null });
+  await page.goto('/connecter-whatsapp');
+  await page.getByTestId('carte-meta-choisir').click();
+  await page.getByTestId('question-compte-non').click();
+  await page.getByTestId('question-application-non').click();
+  await page.getByTestId('question-deploiement-api').click();
+  await page.getByTestId('question-numero-non').click();
+  await page.getByTestId('question-sert-libre').click();
+  // La fenêtre de Meta par une autre voie : rien ne dit qu'il est joignable sur WhatsApp, l'aide lui viendra par e-mail.
+  await expect(page.getByTestId('ouvrir-fenetre-meta')).toBeVisible();
+  await expect(page.getByTestId('aide-whatsapp')).toHaveCount(0);
+});
+
 test('sans l’aide WhatsApp côté serveur (ou avec une API d’avant), la page ne demande aucun numéro', async ({ page }) => {
   await jusquAuMemeNumero(page, { complete: {} });
   await page.getByTestId('question-meme-numero-oui').click();

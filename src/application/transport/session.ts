@@ -7,7 +7,7 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys';
 import type { Pool } from 'pg';
 import type { Verification } from '../interne';
-import { estIndividuel, type TypeMessageApplication } from '../message';
+import { estIndividuel, type ImageRecue, type TypeMessageApplication } from '../message';
 import { codeDeconnexion } from './connexion';
 import { correspondancesPostgres, effacerEtatAuth, etatAuthPostgres, type Correspondances } from './etat-auth';
 import { resoudreDestinataire } from './resolution';
@@ -34,6 +34,8 @@ export interface MessageApplication {
   texte: string | null;
   /** Les chiffres du numéro du contact quand WhatsApp les donne, même pour un identifiant masqué. */
   numero: string | null;
+  /** Une image reçue : de quoi la lire (`src/application/capture.ts`). Le gestionnaire ne la garde que pour l'espace d'aide. */
+  image?: ImageRecue;
 }
 
 export interface RappelsSession {
@@ -118,10 +120,13 @@ export function versMessageApplication(brut: WAMessage): MessageApplication | nu
   const deMoi = Boolean(brut.key.fromMe);
   const cle: Record<string, unknown> = { ...brut.key };
   const pn = typeof cle.senderPn === 'string' ? cle.senderPn : null;
+  const image = deMoi ? null : normalizeMessageContent(brut.message)?.imageMessage;
   return {
     id, jid, deMoi, nom: brut.pushName ?? null,
     horodatage: new Date(Number(brut.messageTimestamp ?? 0) * 1000), type: c.type, texte: c.texte,
     numero: jid.endsWith('@s.whatsapp.net') ? chiffres(jid) : deMoi ? null : chiffres(pn),
+    ...(image?.mediaKey && image.directPath
+      ? { image: { cle: Buffer.from(image.mediaKey).toString('base64'), chemin: image.directPath } } : {}),
   };
 }
 
@@ -146,17 +151,23 @@ export function traceDuMessageSansContenu(brut: WAMessage, remise: string): stri
 }
 
 /**
- * Le numéro d'un contact masqué : appris de ses messages reçus, retrouvé pour ceux qu'on lui tape depuis le téléphone.
- * Sans lui, la réponse du téléphone tomberait dans une autre conversation que le message auquel elle répond, et la
- * prise de main viserait la mauvaise.
+ * Le numéro d'un contact masqué : appris de ses messages reçus, ou de l'envoi qui lui a écrit en premier (`verifier`),
+ * retrouvé quand WhatsApp ne le joint pas. Sans lui, la réponse du téléphone tomberait dans une autre conversation que le
+ * message auquel elle répond, et la prise de main viserait la mauvaise ; et la première réponse d'une personne à qui l'aide
+ * a écrit passerait pour celle d'un inconnu.
  */
 export async function completerNumero(m: MessageApplication, c: Pick<Correspondances, 'retenir' | 'numeroDe'>): Promise<MessageApplication> {
   if (!m.jid.endsWith('@lid')) return m;
-  if (!m.deMoi && m.numero) {
-    await c.retenir(m.jid, m.numero);
-    return m;
+  if (!m.numero) {
+    // Un message REÇU ne se perd pas sur une base muette : il garde l'identifiant masqué, comme quand rien n'est appris.
+    const numero = await c.numeroDe(m.jid).catch((err: unknown) => {
+      if (m.deMoi) throw err;
+      console.error(`application : numéro d'un contact masqué non relu, message ${m.id} gardé sous son identifiant`, err);
+      return null;
+    });
+    return { ...m, numero };
   }
-  if (m.deMoi && !m.numero) return { ...m, numero: await c.numeroDe(m.jid) };
+  if (!m.deMoi) await c.retenir(m.jid, m.numero);
   return m;
 }
 

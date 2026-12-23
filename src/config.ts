@@ -861,7 +861,7 @@ export const schema = z.object({
   /**
    * L'aide WhatsApp à la connexion du numéro (2026-12-22, `src/application/aide-connexion.ts`) : l'uuid de l'espace d'où
    * elle part, relié par QR code à un numéro qui ne sert qu'à elle. 🔴 Vide (ou mal formé), elle est éteinte partout : la
-   * page ne demande aucun numéro, rien ne part, l'e-mail d'aide garde sa place. À poser sur l'API ET sur les workers.
+   * page ne demande aucun numéro, rien ne part, l'e-mail d'aide garde sa place. À poser sur l'API, les workers ET `mba-application`.
    * `AIDE_WHATSAPP_PAR_JOUR` : les premiers messages au plus sur vingt-quatre heures ; au-delà, l'e-mail part à la place.
    */
   ESPACE_AIDE_WHATSAPP: z.string().default(''),

@@ -11,6 +11,7 @@ import { cleDepuisHex } from './transport/chiffrement';
 import { effacerEtatAuth } from './transport/etat-auth';
 import { memoiresDesComptes, ouvrirSession } from './transport/session';
 import { taireLesClesDeSignal } from './transport/journal-signal';
+import { espaceAideDe } from './aide-connexion';
 import { avisDeCoupure, avisDeGel } from './avis';
 import { noterRefusTardif } from './premier-message';
 import { PgPremiersMessages } from './premier-message.pg';
@@ -64,6 +65,7 @@ async function demarrer(): Promise<void> {
     comptes,
     ouvrir: (compte, rappels) => ouvrirSession(compte, { pool, cle }, rappels, envoisDe(compte.id)),
     enfiler: (job) => queue.enqueue('application-entrant', job, { groupId: job.tenantId }),
+    espaceAide: espaceAideDe(config.ESPACE_AIDE_WHATSAPP),
     prevenir: async (compte, quoi) => {
       journaliser('warn', quoi === 'banni' ? 'application_numero_banni' : 'application_appareil_retire', { compte: compte.id, espace: compte.tenantId });
       // Un courriel qui ne part pas ne retient pas l'arrêt de la session : le statut est déjà écrit, get_setup_state le dit.

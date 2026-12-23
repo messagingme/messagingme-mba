@@ -26,7 +26,7 @@ const MAINTENANT = new Date('2026-12-23T10:00:00Z');
 
 const aide = (o: Partial<AideEchue> = {}): AideEchue => ({
   tenantId: T, espace: 'Boutique', waId: '33612345678', langue: 'fr', depuis: new Date(MAINTENANT.getTime() - AIDE_APRES_MS),
-  etape: 'numero.fenetre_annulee', ecran: 'QR', agent: null, dejaEnFile: false, dejaAide: false, ...o,
+  etape: 'numero.fenetre_annulee', ecran: 'QR', agent: null, coexistence: true, dejaEnFile: false, dejaAide: false, ...o,
 });
 
 function monter(o: {
@@ -85,6 +85,13 @@ describe('balayerAides', () => {
     await balayerAides(deja.d);
     expect(deja.gestes).toEqual(['email', 'etat:par_email']);
     expect(deja.etats[0]![2]).toBe('deja_aide');
+  });
+
+  it('🔴 seulement qui garde l’application WhatsApp Business : par une autre voie, l’e-mail, et tout de suite', async () => {
+    const m = monter({ echues: [aide({ coexistence: false }), aide({ tenantId: T2, waId: '33612345679' })] });
+    await balayerAides(m.d);
+    expect(m.etats).toEqual([[T, 'par_email', 'hors_coexistence'], [T2, 'en_file', null]]);
+    expect(m.gestes.filter((g) => g === 'email')).toHaveLength(1);
   });
 
   it('🔴 le même numéro laissé dans deux espaces ne reçoit qu’UN message, même dans une seule passe', async () => {
@@ -231,5 +238,8 @@ describe('le câblage', () => {
     expect(lire('worker.ts').match(/enfilerPremierMessage\(/g)).toHaveLength(1);
     // L'assistant passe la main : Julien est prévenu sur Telegram, pour ce seul espace.
     expect(lire('worker.ts')).toContain('if (bascule && t === espaceAide) alert(');
+    // La recherche de l'agent passe par le même magasin en production et au bac à sable (`src/aide/pour-l-agent.ts`).
+    expect(lire('worker.ts')).toContain('connaissance: connaissanceDesAgents,');
+    expect(lire('index.ts')).toContain('connaissance: connaissanceDesAgents,');
   });
 });

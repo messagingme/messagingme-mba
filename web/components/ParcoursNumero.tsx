@@ -360,12 +360,12 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
     codeAvantOuverture.current = dernierRecuLe.current;
     setCode(null);
   };
-  // Le numéro WhatsApp du client, pour l'aider si ça bloque (2026-12-22) : seulement quand le serveur le demande.
+  // Le numéro WhatsApp du client, pour l'aider si ça bloque (2026-12-22) : quand le serveur le demande, et seulement à qui
+  // garde l'application WhatsApp Business (Julien, 2026-12-23), donc joignable sur WhatsApp à coup sûr.
   const aide = useNumeroAide(api);
   const demanderNumero = connexion.cfg?.aideWhatsApp === true;
   const laisserNumero = () => { if (demanderNumero) void aide.laisser(); };
   const ouvrir = () => {
-    laisserNumero();
     oublierCode();
     void connexion.connect(ligne ? { parLaLigne: true } : {});
   };
@@ -415,11 +415,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const pret = connexion.cfg?.enabled === true && (!ligne || (connexion.cfg.solutionId ?? null) !== null);
   const champAide = demanderNumero ? <ChampAideWhatsApp aide={aide} /> : null;
   const boutonFenetre = (
-    <>
-      {champAide}
-      <BoutonFenetreMeta connexion={connexion} pret={pret} onClick={ouvrir} testid="ouvrir-fenetre-meta"
-        aFaire={{ fr: 'Ouvrir la fenêtre de Meta', en: 'Open the Meta window' }} />
-    </>
+    <BoutonFenetreMeta connexion={connexion} pret={pret} onClick={ouvrir} testid="ouvrir-fenetre-meta"
+      aFaire={{ fr: 'Ouvrir la fenêtre de Meta', en: 'Open the Meta window' }} />
   );
   // Le numéro fourni par la fenêtre de Meta, en vidéo (lot 6 de l'aide à la connexion) : pas pour l'application, ni pour
   // la ligne, dont la fenêtre n'est pas celle que montre le film.

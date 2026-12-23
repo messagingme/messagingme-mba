@@ -70,6 +70,8 @@ import { PgRequeteStore } from './agent/requetes.pg';
 import { PgTestRunStore } from './agent/test-runs.pg';
 import { PgEssaisMbaStore } from './mba/essais.pg';
 import { PgDepotAide } from './aide/fiches.pg';
+import { avecFichesDAide } from './aide/pour-l-agent';
+import { espaceAideDe } from './application/aide-connexion';
 import { PgEmailAccountStore } from './email/account-store.pg';
 import { PgEmailTemplateStore } from './email/template-store.pg';
 import { EmailAccountResolver } from './email/resolver';
@@ -137,6 +139,7 @@ export type ConfigSocle = Pick<Config,
   | 'APPLICATION_SERVICE_URL' | 'APPLICATION_SERVICE_SECRET' | 'HUBSPOT_SERVICE_URL' | 'HUBSPOT_SERVICE_SECRET'
   | 'OBJETS_POINT_ACCES' | 'OBJETS_REGION' | 'OBJETS_BUCKET' | 'OBJETS_CLE' | 'OBJETS_SECRET'
   | 'ENTREPRISE_PLAFOND_IA_EUROS_MOIS' | 'VERCEL_API_TOKEN' | 'VERCEL_TEAM_ID' | 'EUR_PER_USD' | 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET'
+  | 'ESPACE_AIDE_WHATSAPP'
 >;
 
 export interface DepsSocle {
@@ -453,6 +456,9 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
   const essaisMbaStore = new PgEssaisMbaStore(pool);
   // Les fiches du mode d'emploi de la console : l'API y cherche, le worker les vectorise.
   const depotAide = new PgDepotAide(pool);
+  // Ce que cherche un agent IA, en production comme au bac à sable : ses fiches, plus celles du bot d'aide pour le seul
+  // espace d'aide (2026-12-23, `src/aide/pour-l-agent.ts`).
+  const connaissanceDesAgents = avecFichesDAide(knowledgeStore, depotAide, espaceAideDe(config.ESPACE_AIDE_WHATSAPP));
 
   /**
    * Node « Envoi de mail » : boîtes SMTP et modèles (scopés tenant), envoi préparé avec cache par
@@ -893,7 +899,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     adressesEvenements, envoisEvenements, espacesEvenements,
     inboxStore, settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages,
     poolAttentesStore, httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore,
-    workflowStore, automationStore, agentStore, knowledgeStore, rechercheSemantique, toolCatalog, journalAppels,
+    workflowStore, automationStore, agentStore, knowledgeStore, connaissanceDesAgents, rechercheSemantique, toolCatalog, journalAppels,
     credits, reglagesCreditWhatsapp, creditWhatsapp, lignesCreditWhatsapp, optionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver,
     wabaDeLEspace, numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, numeroBloqueDeLEspace, gardeCreditWhatsapp, creditWhatsappBloque, ajustementCreditWhatsapp, conditionsCreditWhatsapp, alertesCreditWhatsapp, estimerCreditCampagne, esCredentialsStore, metaCredentials, metaFactory, listeDeLAgent,
     connexionsPub, connexionPub, publicites, clientPubs, clientCreationPubs, workflowRuntime, fil, alerteCredit, offres, quotaModeles,
