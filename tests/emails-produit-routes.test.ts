@@ -10,7 +10,8 @@ import { verifierSignatureResend } from '../src/http/webhook-resend';
 import { jetonDesinscription, lireJetonDesinscription } from '../src/emails-produit/desinscription';
 import type { CategorieCoupable, TexteEmail } from '../src/emails-produit/catalogue';
 import { ResendError } from '../src/support/resend';
-import type { Langue } from '../web/lib/partage/langues';
+import { LANGUES, type Langue } from '../web/lib/partage/langues';
+import { TRADUCTIONS } from '../src/emails-produit/traductions';
 
 /**
  * LES ROUTES DES E-MAILS DU PRODUIT (lot 7), montées sur le vrai serveur : la section « E-mails » de `/ops`, le webhook
@@ -82,6 +83,22 @@ describe('/ops/emails', () => {
     await server.close();
   });
 
+  it('🔴 les sept langues se lisent et se voient en aperçu ; `/ops` ne réécrit que le français et l’anglais', async () => {
+    const { server, ecrits } = monterOps();
+    const liste = (await server.inject({ method: 'GET', url: '/ops/emails', headers: ops }))
+      .json<{ modeles: Array<{ cle: string; textes: Record<string, { origine: TexteEmail; modifie: unknown }> }> }>();
+    for (const m of liste.modeles) expect(Object.keys(m.textes), m.cle).toEqual([...LANGUES]);
+    const essai = liste.modeles.find((m) => m.cle === 'aide_connexion_code')!;
+    expect(essai.textes.es!.origine.sujet).toBe(TRADUCTIONS.es.emails.aide_connexion_code!.sujet);
+    const vu = await server.inject({ method: 'POST', url: '/ops/emails/aide_connexion_code/apercu', headers: ops, payload: { langue: 'es' } });
+    expect(vu.statusCode).toBe(200);
+    expect(vu.json<{ text: string }>().text).toContain('en inglés');
+    expect((await server.inject({ method: 'POST', url: '/ops/emails/aide_connexion_code/apercu', headers: ops, payload: { langue: 'nl' } })).statusCode).toBe(400);
+    expect((await server.inject({ method: 'PUT', url: '/ops/emails/aide_connexion_code/es', headers: ops, payload: { ...TEXTE, note: 'un essai de réécriture' } })).statusCode).toBe(404);
+    expect(ecrits).toEqual([]);
+    await server.close();
+  });
+
   it('🔴 un texte : note obligatoire, variable inconnue refusée en 422 et la liste dite, sinon écrit et signé', async () => {
     const { server, ecrits } = monterOps();
     const sansNote = await server.inject({ method: 'PUT', url: '/ops/emails/credit_epuise/fr', headers: ops, payload: TEXTE });
@@ -127,6 +144,10 @@ describe('/ops/emails', () => {
     const res = await server.inject({ method: 'POST', url: '/ops/emails/numero_libere/essai', headers: ops, payload: { langue: 'en' } });
     expect(res.statusCode).toBe(200);
     expect(envois).toEqual([{ to: ADRESSE_OPS, subject: '[Essai] Your WhatsApp number has been released' }]);
+    for (const l of ['es', 'pt', 'de', 'it', 'tr'] as const) {
+      expect((await server.inject({ method: 'POST', url: '/ops/emails/numero_libere/essai', headers: ops, payload: { langue: l } })).statusCode).toBe(200);
+      expect(envois.at(-1)).toEqual({ to: ADRESSE_OPS, subject: `[Essai] ${TRADUCTIONS[l].emails.numero_libere!.sujet}` });
+    }
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const refuse = monterOps({ envoyer: async () => { throw new ResendError(403, 'domaine non vérifié'); } });
     const r2 = await refuse.server.inject({ method: 'POST', url: '/ops/emails/numero_libere/essai', headers: ops, payload: { langue: 'fr' } });

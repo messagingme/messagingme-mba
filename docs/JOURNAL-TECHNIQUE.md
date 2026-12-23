@@ -44,6 +44,16 @@ bot et la page RGPD n'en disent rien est une fonction à moitié livrée.
   chaque service.
 - **La durée n'était pas celle qu'on croyait** : « les numéros laissés s'effacent à 30 jours » ne vaut que pour leur table. Une
   aide partie dépose une fiche dans l'espace d'aide, et une fiche ne s'efface que sur demande. La page dit les deux cas.
+## 2026-12-23 : les e-mails du produit se lisent dans leurs sept langues depuis `/ops`
+
+Essai réel de Julien sur les e-mails d'aide à la connexion : « il ne se passe rien quand je clique sur Modifier », puis « je ne
+vois pas les sélecteurs pour choisir autre que FR et EN ».
+
+- **« Modifier » ouvrait le texte sous les trois listes**, à plusieurs écrans de la ligne cliquée. La page y descend désormais.
+- **Les cinq langues du 22 décembre partaient sans que `/ops` les montre.** Elles s'y lisent et s'y essaient, sans se
+  réécrire. La console ne propose que les langues rendues par l'API : publiée avant elle, elle garde ses deux boutons.
+- Un essai e2e de la console ne se joue pas sur `next dev` : sa politique de sécurité bloque l'évaluation dont ce mode a
+  besoin, la page ne s'anime jamais et l'essai attend pour rien. Il se joue sur une construction.
 
 ## 2026-12-23 : la console au téléphone, un écran à la fois
 

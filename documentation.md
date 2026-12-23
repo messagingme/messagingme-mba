@@ -5161,7 +5161,8 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   garde l'identifiant Resend et vide les valeurs. Un 429, un 5xx ou une panne réseau laissent `a_envoyer` avec l'heure
   du prochain essai (5 min, 15 min, 1 h, 3 h) ; un autre 4xx ou le cinquième échec passent `echec`.
 - **Les langues** (`src/emails-produit/traductions.ts`, celles de `LANGUES`, `langues/<langue>.ts`) : le français et l'anglais vivent au
-  catalogue et sont les seuls que `/ops` réécrit ; les autres viennent de leur fichier. 🔴 Un e-mail sans
+  catalogue et sont les seuls que `/ops` réécrit ; les autres viennent de leur fichier, et `/ops` les montre en lecture
+  seule, avec leur aperçu et leur essai, par le même choix de texte que l'envoi (`texteDOrigine`). 🔴 Un e-mail sans
   traduction part en anglais EN ENTIER (cadre, dates, désinscription), jamais à moitié traduit. L'invitation et le mot de
   passe oublié (`src/auth/emails-compte.ts`) suivent la langue de la personne qui les REÇOIT ; une adresse inconnue
   qu'on invite naît avec la langue de qui l'invite. 🔴 Ajouter une langue : la migration des trois contraintes

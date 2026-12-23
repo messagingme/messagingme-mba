@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   lireEmailsOps, ecrireTexteEmailOps, retablirTexteEmailOps, poserInterrupteurEmailOps, apercuEmailOps, essaiEmailOps,
   type ModeleEmailOps, type TexteEmailOps,
 } from '@/lib/api';
 import { useLocale, useT } from '@/lib/i18n';
+import { LANGUES, NOMS_LANGUES, type Langue } from '@/lib/locale';
 import { inputCls } from '@/lib/ui';
 import { fmtNum } from '@/lib/format';
 import { Bouton } from '@/components/Bouton';
@@ -13,7 +14,7 @@ import { Bouton } from '@/components/Bouton';
 /**
  * LA SECTION « E-MAILS » DE /ops (lot 7, spec `docs/superpowers/specs/2026-10-14-emails-produit-design.md`) : les
  * e-mails que le produit envoie aux clients, leurs chiffres du mois, un interrupteur chacun, leurs textes français et
- * anglais, l'aperçu et l'essai.
+ * anglais, l'aperçu et l'essai. Les cinq autres langues se lisent et s'essaient : `/ops` ne réécrit que les deux premières.
  *
  * L'écran ne décide de rien : le serveur refuse une variable inconnue (et la nomme), exige la note, signe de l'adresse
  * de l'exploitant. Silencieux et masqué si l'API n'a pas encore la route (une console publiée avant l'API).
@@ -45,12 +46,13 @@ export function OpsEmailsCard({ token }: { token: string }) {
   const [essaiPossible, setEssaiPossible] = useState(false);
   const [absente, setAbsente] = useState(false);
   const [ouvert, setOuvert] = useState<string | null>(null);
-  const [langue, setLangue] = useState<'fr' | 'en'>('fr');
+  const [langue, setLangue] = useState<Langue>('fr');
   const [brouillon, setBrouillon] = useState<Brouillon | null>(null);
   const [note, setNote] = useState('');
   const [apercu, setApercu] = useState<{ sujet: string; text: string } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; texte: string } | null>(null);
   const [enCours, setEnCours] = useState(false);
+  const edition = useRef<HTMLDivElement>(null);
 
   const charger = useCallback(() => {
     lireEmailsOps(token)
@@ -67,12 +69,16 @@ export function OpsEmailsCard({ token }: { token: string }) {
   useEffect(() => { charger(); }, [charger]);
 
   const modele = modeles?.find((m) => m.cle === ouvert) ?? null;
+  const reecrite = langue === 'fr' || langue === 'en' ? langue : null;
+  const modifie = modele?.textes[langue]?.modifie ?? null;
 
   /** Ouvrir un modèle dans une langue : le texte en vigueur (modifié, sinon celui d'origine) devient le brouillon. */
-  function ouvrir(m: ModeleEmailOps, l: 'fr' | 'en') {
+  function ouvrir(m: ModeleEmailOps, l: Langue) {
+    const textes = m.textes[l];
+    if (!textes) return;
     setOuvert(m.cle);
     setLangue(l);
-    setBrouillon(versBrouillon(m.textes[l].modifie ?? m.textes[l].origine));
+    setBrouillon(versBrouillon(textes.modifie ?? textes.origine));
     setApercu(null);
     setMsg(null);
   }
@@ -168,7 +174,11 @@ export function OpsEmailsCard({ token }: { token: string }) {
                         >
                           {m.actif ? t('Actif', 'On') : t('Coupé', 'Off')}
                         </Bouton>
-                        <Bouton type="button" variante="discret" taille="petite" onClick={() => ouvrir(m, 'fr')} data-testid={`ops-email-ouvrir-${m.cle}`}>
+                        <Bouton type="button" variante="discret" taille="petite" onClick={() => {
+                            ouvrir(m, 'fr');
+                            // L'édition vit sous toutes les listes : une ligne cliquée plus haut la laisserait hors de vue.
+                            requestAnimationFrame(() => edition.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+                          }} data-testid={`ops-email-ouvrir-${m.cle}`}>
                           {t('Modifier', 'Edit')}
                         </Bouton>
                       </div>
@@ -182,13 +192,13 @@ export function OpsEmailsCard({ token }: { token: string }) {
       })}
 
       {modele && brouillon && (
-        <div className="mt-6 border-t border-ink-100 pt-5" data-testid="ops-email-edition">
+        <div ref={edition} className="mt-6 scroll-mt-20 border-t border-ink-100 pt-5" data-testid="ops-email-edition">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-ink-900">{modele.nom}</h3>
             <div className="inline-flex overflow-hidden rounded-controle border border-ink-200 text-xs">
-              {(['fr', 'en'] as const).map((l) => (
+              {LANGUES.filter((l) => modele.textes[l]).map((l) => (
                 <button
-                  key={l} type="button" aria-pressed={langue === l} onClick={() => ouvrir(modele, l)}
+                  key={l} type="button" aria-pressed={langue === l} title={NOMS_LANGUES[l]} onClick={() => ouvrir(modele, l)} data-testid={`ops-email-langue-${l}`}
                   className={`px-2 py-0.5 font-medium ${langue === l ? 'bg-brand-600 text-white' : 'text-ink-500 hover:bg-ink-50'}`}
                 >
                   {l.toUpperCase()}
@@ -196,26 +206,34 @@ export function OpsEmailsCard({ token }: { token: string }) {
               ))}
             </div>
           </div>
-          {modele.textes[langue].modifie && (
+          {modifie && (
             <p className="mt-1 text-xs text-ink-500">
-              {t('Modifié par', 'Edited by')} {modele.textes[langue].modifie!.par}
+              {t('Modifié par', 'Edited by')} {modifie.par}
+            </p>
+          )}
+          {!reecrite && (
+            <p className="mt-1 text-xs text-ink-500" data-testid="ops-email-lecture-seule">
+              {t(
+                'Cette langue se lit et s’essaie ici, sans se modifier. Réécrire le français ou l’anglais ne la change pas.',
+                'This language can be read and tested here, not edited. Rewriting the French or English text does not change it.',
+              )}
             </p>
           )}
 
           <label className="mt-3 block text-xs font-medium text-ink-900" htmlFor="email-sujet">{t('Sujet', 'Subject')}</label>
-          <input id="email-sujet" className={`mt-1 ${inputCls}`} value={brouillon.sujet} onChange={(e) => setBrouillon({ ...brouillon, sujet: e.target.value })} data-testid="ops-email-sujet" />
+          <input id="email-sujet" readOnly={!reecrite} className={`mt-1 ${inputCls}`} value={brouillon.sujet} onChange={(e) => setBrouillon({ ...brouillon, sujet: e.target.value })} data-testid="ops-email-sujet" />
 
           <label className="mt-3 block text-xs font-medium text-ink-900" htmlFor="email-corps">{t('Texte (une ligne vide sépare deux paragraphes)', 'Text (a blank line separates two paragraphs)')}</label>
-          <textarea id="email-corps" rows={9} className={`mt-1 ${inputCls}`} value={brouillon.corps} onChange={(e) => setBrouillon({ ...brouillon, corps: e.target.value })} data-testid="ops-email-corps" />
+          <textarea id="email-corps" readOnly={!reecrite} rows={9} className={`mt-1 ${inputCls}`} value={brouillon.corps} onChange={(e) => setBrouillon({ ...brouillon, corps: e.target.value })} data-testid="ops-email-corps" />
 
           <div className="mt-3 grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-ink-900" htmlFor="email-bouton">{t('Bouton : libellé', 'Button: label')}</label>
-              <input id="email-bouton" className={`mt-1 ${inputCls}`} value={brouillon.libelle} onChange={(e) => setBrouillon({ ...brouillon, libelle: e.target.value })} />
+              <input id="email-bouton" readOnly={!reecrite} className={`mt-1 ${inputCls}`} value={brouillon.libelle} onChange={(e) => setBrouillon({ ...brouillon, libelle: e.target.value })} />
             </div>
             <div>
               <label className="block text-xs font-medium text-ink-900" htmlFor="email-lien">{t('Bouton : lien (vide = pas de bouton)', 'Button: link (empty = no button)')}</label>
-              <input id="email-lien" className={`mt-1 ${inputCls}`} value={brouillon.lien} onChange={(e) => setBrouillon({ ...brouillon, lien: e.target.value })} />
+              <input id="email-lien" readOnly={!reecrite} className={`mt-1 ${inputCls}`} value={brouillon.lien} onChange={(e) => setBrouillon({ ...brouillon, lien: e.target.value })} />
             </div>
           </div>
 
@@ -229,28 +247,30 @@ export function OpsEmailsCard({ token }: { token: string }) {
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Bouton
-              type="button" disabled={enCours} data-testid="ops-email-enregistrer"
-              onClick={() => { void geste(() => ecrireTexteEmailOps(token, modele.cle, langue, depuisBrouillon(brouillon), note), t('Enregistré', 'Saved')).then((ok) => { if (ok) { setNote(''); charger(); } }); }}
-            >
-              {t('Enregistrer', 'Save')}
-            </Bouton>
+            {reecrite && (
+              <Bouton
+                type="button" disabled={enCours} data-testid="ops-email-enregistrer"
+                onClick={() => { void geste(() => ecrireTexteEmailOps(token, modele.cle, reecrite, depuisBrouillon(brouillon), note), t('Enregistré', 'Saved')).then((ok) => { if (ok) { setNote(''); charger(); } }); }}
+              >
+                {t('Enregistrer', 'Save')}
+              </Bouton>
+            )}
             <Bouton
               type="button" variante="secondaire" disabled={enCours} data-testid="ops-email-apercu"
-              onClick={() => { void geste(async () => { const r = await apercuEmailOps(token, modele.cle, langue, depuisBrouillon(brouillon)); setApercu({ sujet: r.sujet, text: r.text }); }, t('Aperçu à jour', 'Preview updated')); }}
+              onClick={() => { void geste(async () => { const r = await apercuEmailOps(token, modele.cle, langue, reecrite ? depuisBrouillon(brouillon) : undefined); setApercu({ sujet: r.sujet, text: r.text }); }, t('Aperçu à jour', 'Preview updated')); }}
             >
               {t('Aperçu', 'Preview')}
             </Bouton>
             <Bouton
               type="button" variante="secondaire" disabled={enCours || !essaiPossible} data-testid="ops-email-essai"
-              onClick={() => { void geste(() => essaiEmailOps(token, modele.cle, langue, depuisBrouillon(brouillon)), t('Essai envoyé à votre adresse', 'Test sent to your address')); }}
+              onClick={() => { void geste(() => essaiEmailOps(token, modele.cle, langue, reecrite ? depuisBrouillon(brouillon) : undefined), t('Essai envoyé à votre adresse', 'Test sent to your address')); }}
             >
               {t('M’envoyer un essai', 'Send me a test')}
             </Bouton>
-            {modele.textes[langue].modifie && (
+            {reecrite && modifie && (
               <Bouton
                 type="button" variante="discret" disabled={enCours} data-testid="ops-email-retablir"
-                onClick={() => { void geste(() => retablirTexteEmailOps(token, modele.cle, langue, note), t('Texte d’origine rétabli', 'Original text restored')).then((ok) => { if (ok) { setNote(''); setOuvert(null); charger(); } }); }}
+                onClick={() => { void geste(() => retablirTexteEmailOps(token, modele.cle, reecrite, note), t('Texte d’origine rétabli', 'Original text restored')).then((ok) => { if (ok) { setNote(''); setOuvert(null); charger(); } }); }}
               >
                 {t('Rétablir le texte d’origine', 'Restore the original text')}
               </Bouton>

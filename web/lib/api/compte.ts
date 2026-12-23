@@ -1326,6 +1326,8 @@ export interface ChiffresEmailOps {
   plaintes: number;
 }
 
+export interface TextesEmailOps { origine: TexteEmailOps; modifie: (TexteEmailOps & { par: string; le: string }) | null }
+
 /** Un modèle d'e-mail du produit, tel que la section « E-mails » de `/ops` le lit. */
 export interface ModeleEmailOps {
   cle: string;
@@ -1335,7 +1337,8 @@ export interface ModeleEmailOps {
   variables: Array<{ nom: string; description: string; forme: 'texte' | 'date' | 'date_heure' | 'lien' | 'euros' | 'cause_coupure' }>;
   actif: boolean;
   interrupteur: { par: string; le: string } | null;
-  textes: Record<'fr' | 'en', { origine: TexteEmailOps; modifie: (TexteEmailOps & { par: string; le: string }) | null }>;
+  /** Les cinq autres langues se lisent et s'essaient ; absentes tant que l'API ne les rend pas. */
+  textes: Record<'fr' | 'en', TextesEmailOps> & Partial<Record<Langue, TextesEmailOps>>;
   chiffres: ChiffresEmailOps;
 }
 
@@ -1385,11 +1388,11 @@ export function poserInterrupteurEmailOps(sessionOps: string, cle: string, actif
 }
 
 /** L'aperçu d'un brouillon (ou du texte en vigueur sans `texte`), rendu avec les valeurs d'exemple. N'écrit rien. */
-export function apercuEmailOps(sessionOps: string, cle: string, langue: 'fr' | 'en', texte?: TexteEmailOps): Promise<{ sujet: string; text: string; html: string }> {
+export function apercuEmailOps(sessionOps: string, cle: string, langue: Langue, texte?: TexteEmailOps): Promise<{ sujet: string; text: string; html: string }> {
   return appelOps(sessionOps, `/ops/emails/${encodeURIComponent(cle)}/apercu`, { method: 'POST', corps: { langue, ...(texte ? { texte } : {}) } });
 }
 
 /** L'essai, envoyé à l'adresse de l'exploitant connecté et à elle seule. */
-export function essaiEmailOps(sessionOps: string, cle: string, langue: 'fr' | 'en', texte?: TexteEmailOps): Promise<{ ok: true; a: string }> {
+export function essaiEmailOps(sessionOps: string, cle: string, langue: Langue, texte?: TexteEmailOps): Promise<{ ok: true; a: string }> {
   return appelOps(sessionOps, `/ops/emails/${encodeURIComponent(cle)}/essai`, { method: 'POST', corps: { langue, ...(texte ? { texte } : {}) } });
 }
