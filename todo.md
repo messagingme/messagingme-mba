@@ -107,6 +107,8 @@ Ce que les relectures du devis et des fichiers ont laissé :
   est plus fréquent au téléphone), et une erreur d'envoi arrivée après le retour ne se voit pas.
 - Les bandeaux « observation » et « abonnement du numéro » restent cachés sous une conversation ouverte ; seul « session
   expirée » passe devant.
+- **Le menu burger de la console** ne pose pas d'entrée d'historique : le retour du téléphone quitte la page au lieu de le fermer
+  (dans l'Inbox, le menu des dossiers, le menu d'une conversation et la fiche se ferment).
 - Tablette ouverte couchée puis redressée sur une conversation : aucune entrée d'historique, donc le retour matériel quitte
   l'Inbox (la flèche marche). Page rechargée sur une conversation : un retour sans effet visible.
 - Un lien `/inbox?c=` suivi alors qu'on est déjà sur l'Inbox (CSM, « voir le fil ») ne change pas de conversation : défaut

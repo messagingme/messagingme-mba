@@ -97,7 +97,8 @@ seule avec ses dossiers dans un tiroir, et une conversation prend tout l'écran,
 
 - **Le retour du téléphone quittait l'Inbox** dès qu'une conversation couvrait tout : ouvrir une conversation pose donc une
   entrée d'historique (`pushState`), que le retour consomme, et la fiche ou le menu la leur. Rien n'est posé pour un lien
-  direct (`?c=`) : le retour y ramène à la page d'où l'on vient.
+  direct (`?c=`) : le retour y ramène à la page d'où l'on vient. Le menu des dossiers n'en posait pas : vu en essayant la
+  console en ligne, corrigé le soir même par la même entrée que la fiche.
 - **Une entrée d'historique se pose sous le doigt, jamais dans `popstate`** (relecture) : la première version reposait la
   sienne en fermant le menu, et Chrome sur Android saute les entrées qu'aucun geste n'a posées, donc un second retour aurait
   quitté la console. `goBack()` de Playwright ne le voit pas : le test lit de quel événement chaque entrée est née.

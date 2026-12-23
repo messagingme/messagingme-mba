@@ -48,6 +48,20 @@ async function monter(page: Page, session: typeof ADMIN = ADMIN): Promise<string
   return appels;
 }
 
+/**
+ * Chrome sur Android saute les entrées d'historique qu'aucun geste n'a posées : aucune ne doit naître d'un retour. Rend
+ * l'événement sous lequel chacune est née.
+ */
+async function noterLesEntrees(page: Page): Promise<() => Promise<string[]>> {
+  await page.addInitScript(() => {
+    const poser = window.history.pushState;
+    const nees: string[] = [];
+    Object.assign(window, { __nees: nees });
+    window.history.pushState = function (...a) { nees.push(window.event?.type ?? 'sans geste'); return poser.apply(this, a); };
+  });
+  return () => page.evaluate(() => (window as unknown as { __nees: string[] }).__nees);
+}
+
 const ligne = (page: Page, nom: string) => page.getByTestId('inbox-liste').getByText(nom);
 const conversationPleinEcran = async (page: Page): Promise<void> => {
   await expect(page.getByTestId('fil-retour')).toBeVisible();
@@ -153,13 +167,7 @@ test.describe('Au téléphone', () => {
   });
 
   test('🔴 la flèche et le retour du téléphone ramènent à la liste, sans quitter l’Inbox', async ({ page }) => {
-    // Chrome sur Android saute les entrées d'historique qu'aucun geste n'a posées : aucune ne doit naître d'un retour.
-    await page.addInitScript(() => {
-      const poser = window.history.pushState;
-      const nees: string[] = [];
-      Object.assign(window, { __nees: nees });
-      window.history.pushState = function (...a) { nees.push(window.event?.type ?? 'sans geste'); return poser.apply(this, a); };
-    });
+    const entrees = await noterLesEntrees(page);
     await monter(page);
     await page.goto('/compte');
     await page.goto('/inbox');
@@ -181,7 +189,7 @@ test.describe('Au téléphone', () => {
     await expect(page.getByTestId('fil-retour')).toHaveCount(0);
     await expect(ligne(page, 'Léa Durand')).toBeVisible();
     await expect(page).toHaveURL(/\/inbox$/);
-    expect(await page.evaluate(() => (window as unknown as { __nees: string[] }).__nees)).toEqual(['click', 'click', 'click']);
+    expect(await entrees()).toEqual(['click', 'click', 'click']);
 
     // Fermé par sa croix, le menu ne laisse pas d'entrée derrière lui : un seul retour ramène à la liste.
     await ligne(page, 'Bob Laurent').click({ force: true });
@@ -192,6 +200,39 @@ test.describe('Au téléphone', () => {
     await page.goBack();
     await expect(page.getByTestId('fil-retour')).toHaveCount(0);
     // Ni entrée perdue, ni entrée en trop : le retour suivant quitte l'Inbox.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/compte$/);
+  });
+
+  test('🔴 le retour du téléphone ferme le menu des dossiers, sans quitter l’Inbox', async ({ page }) => {
+    const entrees = await noterLesEntrees(page);
+    await monter(page);
+    await page.goto('/compte');
+    await page.goto('/inbox');
+    const ouvrirLesDossiers = async (): Promise<void> => {
+      await page.getByTestId('inbox-ouvrir-dossiers').click();
+      await expect(page.getByTestId('dossier-aTraiter')).toBeInViewport({ ratio: 1 });
+    };
+    const ferme = () => expect(page.getByTestId('dossier-aTraiter')).toBeHidden();
+
+    await ouvrirLesDossiers();
+    await page.goBack();
+    await expect(page, 'le retour a quitté l’Inbox').toHaveURL(/\/inbox$/);
+    await ferme();
+    await expect(ligne(page, 'Léa Durand')).toBeVisible();
+
+    // Fermé autrement (hors du tiroir, Échap, un dossier choisi), il ne laisse aucune entrée derrière lui.
+    await ouvrirLesDossiers();
+    await page.touchscreen.tap(370, 400);
+    await ferme();
+    await ouvrirLesDossiers();
+    await page.keyboard.press('Escape');
+    await ferme();
+    await ouvrirLesDossiers();
+    await page.getByTestId('dossier-aTraiter').click();
+    await ferme();
+    await expect(page.getByTestId('inbox-titre-dossier')).toHaveText('À traiter');
+    expect(await entrees()).toEqual(['click', 'click', 'click', 'click']);
     await page.goBack();
     await expect(page).toHaveURL(/\/compte$/);
   });

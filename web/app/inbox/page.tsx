@@ -325,7 +325,7 @@ function InboxInner({ session }: { session: Session }) {
   const [dossiersOuverts, setDossiersOuverts] = useState(false);
   const [menuFil, setMenuFil] = useState(false);
   const colonneDossiers = useRef<HTMLDivElement>(null);
-  useFermerDehors(colonneDossiers, dossiersOuverts, () => setDossiersOuverts(false));
+  useFermerDehors(colonneDossiers, dossiersOuverts, () => fermerLeDessus());
   /**
    * La loupe (demande de Julien, 2026-11-26). `recherche` est ce qui est tapé, `rechercheAppliquee` ce qui part au
    * serveur, 300 ms après la dernière frappe : une requête par lettre se battrait avec elle-même. Tant que le champ
@@ -584,9 +584,9 @@ function InboxInner({ session }: { session: Session }) {
   }, [deepLinkId, conversations, loading, session.tenantId]);
 
   /**
-   * LE RETOUR DU TÉLÉPHONE (geste ou bouton) FERME CE QUI EST DEVANT au lieu de quitter l'Inbox : la fiche ou le menu, puis
-   * la conversation. Chaque couche ouverte pose UNE entrée d'historique, que son retour consomme ; les boutons de fermeture
-   * passent par le même retour, donc aucune entrée ne reste derrière eux.
+   * LE RETOUR DU TÉLÉPHONE (geste ou bouton) FERME CE QUI EST DEVANT au lieu de quitter l'Inbox : la fiche, le menu ou les
+   * dossiers, puis la conversation. Chaque couche ouverte pose UNE entrée d'historique, que son retour consomme ; les boutons
+   * de fermeture passent par le même retour, donc aucune entrée ne reste derrière eux.
    * 🔴 UNE ENTRÉE SE POSE SOUS LE DOIGT, à l'ouverture, jamais dans `popstate` : Chrome sur Android saute celles qu'aucun
    * geste n'a posées, et un second retour quitterait la console.
    * ⚠️ Rien n'est posé pour un lien direct (`?c=`) : le retour du navigateur y ramène à la page d'où l'on vient.
@@ -605,9 +605,10 @@ function InboxInner({ session }: { session: Session }) {
     window.history.back();
   };
   const ouvrir = (c: Conversation): void => { setSelected(c); poserCouche('fil'); };
+  const ouvrirDossiers = (): void => { setDossiersOuverts(true); poserCouche('dessus'); };
   const ouvrirMenuFil = (): void => { setMenuFil(true); poserCouche('dessus'); };
   const ouvrirFiche = (waId: string): void => { setMenuFil(false); setFicheWaId(waId); poserCouche('dessus'); };
-  const retirerLeDessus = (): void => { setMenuFil(false); setFicheWaId(null); };
+  const retirerLeDessus = (): void => { setDossiersOuverts(false); setMenuFil(false); setFicheWaId(null); };
   const fermerLeDessus = (): void => { if (couches.current.at(-1) === 'dessus') reculer(); else retirerLeDessus(); };
   const revenirALaListe = (): void => {
     retirerLeDessus();
@@ -691,7 +692,7 @@ function InboxInner({ session }: { session: Session }) {
           pour le même choix, c'est deux états qui divergent : le dépôt l'a déjà payé sur le contrôle du
           fil. Modération comprise : « Signalé » est l'ancien bouton, dans ce menu comme les autres.
           Il défile SÉPARÉMENT : un espace à vingt collaborateurs a un menu plus long que l'écran. */}
-      {dossiersOuverts && <VoileTiroir onClose={() => setDossiersOuverts(false)} />}
+      {dossiersOuverts && <VoileTiroir onClose={fermerLeDessus} />}
       <div
         ref={colonneDossiers}
         data-testid="inbox-colonne-dossiers"
@@ -705,7 +706,8 @@ function InboxInner({ session }: { session: Session }) {
           dossier={dossier}
           compteurs={compteurs}
           peutVoirAffectation={peutAffecter}
-          onChange={(d) => { setDossier(d); setDossiersOuverts(false); }}
+          // Tiroir ouvert seulement : sur ordinateur, changer de dossier ne ferme pas la fiche affichée à côté.
+          onChange={(d) => { setDossier(d); if (dossiersOuverts) fermerLeDessus(); }}
         />
       </div>
 
@@ -725,7 +727,7 @@ function InboxInner({ session }: { session: Session }) {
           <button
             type="button"
             data-testid="inbox-ouvrir-dossiers"
-            onClick={() => setDossiersOuverts(true)}
+            onClick={ouvrirDossiers}
             aria-label={t('Dossiers', 'Folders')}
             aria-expanded={dossiersOuverts}
             className="shrink-0 rounded-controle border border-ink-300 bg-white p-2 text-ink-700 transition-colors duration-150 hover:bg-ink-50 lg:hidden"
