@@ -5,6 +5,34 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : le CSM de la console règle lui-même HubSpot, Shopify et WooCommerce (parité des deux CSM, lot 10, `9964229d8`)
+
+Plan `docs/superpowers/plans/2026-12-23-parite-integrations.md`. Neuf écritures passent du « je vous dis où cliquer » au « je
+le fais et je vous montre où » : les automations HubSpot, ses fonctions, ses champs importés, son Inbox et sa synchro, les
+messages automatiques de Shopify et de WooCommerce, et l'attestation retirée. Brancher, débrancher et supprimer une automation
+HubSpot restent un geste de la personne, le bouton entouré, Klaviyo compris.
+
+- **Les écrans** : `set_hubspot_sync` rendait la carte HubSpot alors que la synchro se règle sur l'Accueil, et
+  `set_woocommerce_automation` celle de l'intégration alors que ses messages vivent dans Scénario > Automation : le CSM
+  aurait ouvert un écran qui ne montre pas ce qu'il vient de faire. Corrigés pour Claude Code aussi.
+- **Une raison d'accord neuve, `allumage`** : un message qui part tout seul à de vrais clients n'avait pas de page du oui,
+  contrairement à une automation de scénario. Le clic du panneau en tient lieu, et vaut l'attestation du marchand (décision
+  de Julien : l'attestation suffit). `set_shopify_message` allume quand `active` manque : la règle échoue fermée.
+- **Les autres accords** : un premier message remplacé, la liste entière des champs HubSpot, « Créer des tâches » (tout le
+  portail, donc d'autres espaces), l'attestation retirée ; l'attestation donnée sans rien allumer a sa phrase à elle.
+- **Quatre saisies que l'écran perdait** : les champs HubSpot cochés et pas enregistrés, l'étape de choix des fonctions, la
+  boîte de l'Inbox HubSpot et le formulaire d'une automation ouvert retiennent désormais la relecture de la page.
+- **Une lecture qui se faisait passer pour du texte de tiers** : `list_hubspot_lines`, qui ne rend que des réglages, faisait
+  attendre un accord à l'écriture suivante.
+- **Relecture indépendante** : aucun message ne part sans accord, aucun rouge sur le lot. Son seul rouge (des octets nuls à la
+  fin de `fil.ts`) venait de l'extrait relu, pris pendant qu'un test de garde réécrivait le fichier : geler l'extrait d'un
+  relecteur AVANT de lancer des mutations sur la même copie. Douze jaunes corrigés, dont : deux automations HubSpot portaient
+  le même nom dans l'accord (le nom gardé à la création, pas celui de l'écran), allumer une relance de panier éteint l'autre
+  sans le dire, et, synchro HubSpot en pause, l'interrupteur entouré pour débrancher la relançait (« Déconnexion complète » se
+  clique désormais sur la carte). Écarté : un accord de plus pour changer le délai du panier, qui se défait d'un mot.
+- **Déploiement** `51320555206`, sans migration ; pas de publication du plugin, aucun de ses fichiers n'a changé. Essai réel
+  416 (Julien, SANDBOX).
+
 ## 2026-12-23 : le script de Facebook bloqué par le navigateur, la page dit quoi faire
 
 Plan `docs/superpowers/plans/2026-12-23-script-facebook-bloque.md`, la console seule.

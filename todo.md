@@ -83,6 +83,13 @@ Ce que les relectures du devis et des fichiers ont laissé :
 - **Une FAQ de plus de cinquante questions demande un accord par tranche de cinquante** (`import_meta_agent_faq`, la borne
   d'un appel) : à grouper si un client importe une grande FAQ par le CSM.
 
+## 🟡 La parité des deux CSM, lot 10 : ce qui reste (2026-12-23, aucun rouge)
+
+- **L'accord du panneau nomme une automation en français, quelle que soit la langue de la console** (`NOMS_ACTUELS`,
+  `src/csm/console/executeur.ts`) : l'exécuteur ne connaît pas la langue de la séance.
+- **Champs importés et Inbox de HubSpot réglés par le CSM alors que leur bloc ne s'affiche pas** (le choix des fonctions pas
+  encore validé, ou ni workflows ni automations allumés) : l'écran s'ouvre, rien n'y est entouré.
+
 ## 🟡 Automation HubSpot, Marketing et PDF du bloc : ce que la relecture a laissé (2026-12-22, aucun rouge)
 
 - **Un refus d'une ligne HubSpot ne se voit nulle part** pour le client (l'issue n'est que journalisée) : l'inscrire au

@@ -135,8 +135,8 @@ Julien dans la console. Le lot 7 (contacts, champs et Inbox : onze écritures
 que le CSM de la console fait lui-même, `3d548009c`) est en production depuis le 2026-12-22, essai réel 406. Le lot 8
 (scénarios, formulaires, modèles d'e-mail, messages RCS et publicités : quatorze écritures, `b4ea52440`) l'est le même jour,
 essai réel 408. Le lot 9 (l'agent de Meta : dix-neuf écritures, `ef6f6d88c`) est en production, essai réel 413.
-Reste de la parité : la cartographie des autres familles d'écritures (intégrations restantes, compte et offre), les
-jaunes au backlog.
+Le lot 10 (HubSpot, Shopify et WooCommerce : neuf écritures, `9964229d8`) l'est aussi, essai réel 416. Reste de la
+parité : la cartographie de ce qui reste du catalogue (compte, offre, chaînes, groupes, widgets), les jaunes au backlog.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 
