@@ -1459,6 +1459,24 @@ Suite du correctif BSUID de la veille (ticket p1xel, qui lit ses conversations p
   lot budget d'un pair (son accord écrit), approuvé et réussi. Une relecture indépendante, aucun rouge ; les jaunes
   (événements sortants sans `bsuid`, SDK publié à monter) au `todo.md`.
 
+## 2026-12-16 : drapeaux, dollars et logo dans les outils gratuits de la vitrine
+
+Quatre retouches demandées par Julien sur les outils livrés la veille, en direct, tenues par les tests `vitrine-*` et vues
+au navigateur (bureau et téléphone).
+
+- **Le simulateur parle à tout le monde** (`89fb2bbb7`) : la section « Ce que paie une boutique Shopify » laisse la place à
+  des exemples de chaque catégorie valables pour tout métier (Julien : « tout le monde peut être intéressé »).
+- **Un interrupteur € / $** (`30893dfc9`) : les deux devises affichées ensemble, poussées d'abord, ne sont restées que
+  trois minutes ; Julien voulait choisir. Taux de référence de la BCE du 15 décembre, 1 € = 1,0733 $, figé dans le script.
+- **De vrais drapeaux** (`df397c2cb`) : sous Windows, le sélecteur montrait « FR ». Liste maison et 76 drapeaux de
+  flag-icons 7.8.0, 272 Ko en tout, chargés à l'ouverture. La liste ne s'ouvrait pas au premier essai : la fonction
+  `ouvrir` était écrasée par la variable `ouvrir` (le lien « Tester ») du même script. Tests verts, défaut vu au clic.
+- **La page QR code annonce le logo** (`ceacfc1e0`) : titre, introduction, descriptions et `llms.txt`. « Générateur » a
+  quitté le titre de l'onglet, qui dépassait les 60 caractères tenus par le test.
+
+L'arbre partagé avait 253 fichiers de retard sur la vitrine : pages générées et testées dans une extraction d'origin,
+chaque lot publié en plomberie.
+
 ## 2026-12-15 : la page « Inbox partagée » de la vitrine, ses groupes et ses captures anglaises
 
 - **La page** (`333123326`) : `/fonctionnalites/inbox-partagee/`, jumelle `/en/features/shared-inbox/`, septième entrée du

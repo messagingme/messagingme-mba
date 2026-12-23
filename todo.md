@@ -1,5 +1,11 @@
 # todo.md : backlog
 
+## 🔴 Au 1er janvier 2027 : la grille de Meta et le taux du dollar du simulateur de coûts
+
+La copie de la vitrine date du 2026-10-01 et le taux du 2026-12-15. Rien ne signale qu'ils ont vieilli. Si Meta publie une
+nouvelle grille : la charger dans `/ops`, `npm run vitrine:grille -- <csv> <AAAA-MM-JJ>`, puis reporter à la main le taux
+de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-couts-whatsapp.js`). À refaire chaque trimestre.
+
 ## L'import de l'historique WhatsApp : la suite (spec `docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`)
 
 Le lot 1 est en production et fermé à tous (`HISTORIQUE_WHATSAPP_ESPACES` vide). 🔴 Dans cet ordre :

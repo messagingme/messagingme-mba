@@ -157,19 +157,21 @@ réception y est annoncé avant d'exister (décision de Julien, « on anticipe �
 l'accueil, dont la grille garde six fonctionnalités.
 
 ✅ **La vitrine a ses outils gratuits** (2026-12-15), dans la cascade « Outils gratuits » de Ressources et sur leur page
-`/outils/` (`/en/tools/`, 2026-12-16), en français et en
-anglais, sans inscription et calculés dans le navigateur. Le générateur de lien WhatsApp (`/outils/lien-whatsapp/`) donne
+`/outils/` (`/en/tools/`, `/pt/ferramentas/`), en français, en
+anglais et en portugais du Brésil, sans inscription et calculés dans le navigateur. Le générateur de lien WhatsApp (`/outils/lien-whatsapp/`) donne
 le lien wa.me d'un numéro avec un message déjà écrit, son QR code en PNG ou SVG et le code d'une bulle à coller sur un
 site, au choix de six icônes, avec la mention « Propulsé par Messaging Me » qui ramène à l'outil ; deux pages le
-présentent sous d'autres recherches (QR code WhatsApp, widget WhatsApp). Le numéro se tape derrière un sélecteur
-d'indicatif (76 pays, celui de la langue du navigateur choisi d'office ; un numéro en « + » garde le sien). Le message
+présentent sous d'autres recherches (QR code WhatsApp, widget WhatsApp). Le numéro se tape derrière une
+liste d'indicatifs à drapeaux (76 pays, celui de la langue du navigateur choisi d'office ; un numéro en « + » garde le sien). Le message
 se met en forme comme dans WhatsApp (gras, italique, barré, code, emoji) et s'affiche dans un iPhone à taille réelle,
 tel que le client le trouvera, prêt à envoyer. Le QR code prend une couleur et, au centre, le logo WhatsApp ou une image
 du visiteur, lue dans le navigateur ; avec un logo, il passe en correction haute pour rester lisible (essai réel :
 scanné au téléphone le 2026-12-15). Le simulateur de coûts
 (`/outils/simulateur-couts-whatsapp/`) dit ce que Meta facture par mois selon le pays des clients et le volume de
 messages marketing, utility, d'authentification et de réponses, sur la grille de Meta en euros dont il affiche la date,
-les 1 000 réponses offertes par numéro déduites ; il mentionne la ligne de crédit sans son prix. Chaque outil se
+les 1 000 réponses offertes par numéro déduites ; un interrupteur € / $ bascule tous les montants, l'euro par défaut, le
+dollar étant une indication au taux de la BCE, daté sur la page. Il explique chaque catégorie par des exemples valables
+pour tout métier, et mentionne la ligne de crédit sans son prix. Chaque outil se
 termine sur ce que fait Messaging Me de plus et un bouton Démarrer.
 
 ✅ **La vitrine a sa page Intégrations** (2026-10-24) : `app.messagingme.fr/integrations/`, jumelle `/en/integrations/`,
