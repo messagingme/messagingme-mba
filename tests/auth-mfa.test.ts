@@ -97,8 +97,9 @@ describe('les jetons d’étape ne sont pas des sessions', () => {
     const enrol = await signEnrolement(ETAPE, SECRET);
     const choix = await signChoice({ email: 'admin@x.fr', comptes: [{ userId: 'u-admin', tenantId: 't1', role: 'admin' }] }, SECRET);
     const session = await signSession({ userId: 'u-admin', tenantId: 't1', role: 'admin' }, SECRET);
-    expect(await verifyMfa(mfa, SECRET)).toEqual(ETAPE);
-    expect(await verifyEnrolement(enrol, SECRET)).toEqual(ETAPE);
+    // L'émission revient avec l'étape : c'est elle que l'époque des sessions juge.
+    expect(await verifyMfa(mfa, SECRET)).toEqual({ ...ETAPE, emisLe: expect.any(Number) });
+    expect(await verifyEnrolement(enrol, SECRET)).toEqual({ ...ETAPE, emisLe: expect.any(Number) });
     for (const autre of [enrol, choix, session]) expect(await verifyMfa(autre, SECRET)).toBeNull();
     for (const autre of [mfa, choix, session]) expect(await verifyEnrolement(autre, SECRET)).toBeNull();
     for (const autre of [mfa, enrol]) expect(await verifyChoice(autre, SECRET)).toBeNull();
@@ -429,6 +430,7 @@ describe('/auth/google ne change pas (décision de Julien)', () => {
       users: new UtilisateursFaux([ADMIN], mfa),
       verifyGoogle: async () => ({ email: 'admin@x.fr', emailVerified: true, name: 'Admin', sub: 'g-1' }),
       comptes: {
+        retirerMotDePasseNonProuve: async () => false,
         getByEmail: async () => [{ id: 'u-admin', tenantId: 't1', tenantName: 'Espace 1', role: 'admin', disabled: false }],
         createTenantWithAdmin: async () => ({ tenantId: 'x', userId: 'x' }),
       },

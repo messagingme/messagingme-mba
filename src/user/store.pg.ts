@@ -407,17 +407,44 @@ export class PgUserStore {
    * espaces. `users.password_hash` est mis à jour en miroir, pour qu'un retour arrière ne prive personne du sien.
    * 🔴 Pose aussi l'époque des sessions (migration 0277) : celles de l'identité émises avant sont refusées par la garde.
    * L'heure vient de l'API, qui signe le `iat` des sessions, pas de la base.
+   * `boiteProuvee` : le lien de réinitialisation reçu par e-mail lève la marque d'un mot de passe choisi par un lien copié
+   * (migration 0372) ; un changement depuis une session ne prouve rien et la laisse, et n'écrit (rend faux) que s'il reste
+   * un mot de passe : celui qu'il a vérifié a pu tomber entre-temps.
    */
-  async setPassword(userId: string, passwordHash: string): Promise<boolean> {
+  async setPassword(userId: string, passwordHash: string, boiteProuvee: boolean): Promise<boolean> {
     return enTransaction(this.pool, async (client) => {
       const res = await client.query(
-        `update identities set password_hash = $2, sessions_depuis = $3
-          where id = (select identity_id from users where id = $1)`,
-        [userId, passwordHash, new Date()],
+        `update identities set password_hash = $2, sessions_depuis = $3, mot_de_passe_par_lien = mot_de_passe_par_lien and not $4::boolean
+          where id = (select identity_id from users where id = $1) and ($4::boolean or password_hash is not null)`,
+        [userId, passwordHash, new Date(), boiteProuvee],
       );
-      const miroir = await client.query(`update users set password_hash = $2 where id = $1`, [userId, passwordHash]);
+      const miroir = await client.query(
+        `update users u set password_hash = $2
+          where u.id = $1 and ($3::boolean or coalesce((select i.password_hash from identities i where i.id = u.identity_id), u.password_hash) is not null)`,
+        [userId, passwordHash, boiteProuvee],
+      );
       // L'une ou l'autre écriture suffit : un compte sans identité doit pouvoir poser son mot de passe.
       return (res.rowCount ?? 0) > 0 || (miroir.rowCount ?? 0) > 0;
+    });
+  }
+
+  /**
+   * 🔴 GOOGLE VIENT DE PROUVER L'ADRESSE : un mot de passe choisi sans cette preuve (lien copié, migration 0372) tombe, avec
+   * toutes les sessions de l'identité. Sans marque, rien n'est écrit. Appelée par TOUTE entrée Google, avant sa session.
+   */
+  async retirerMotDePasseNonProuve(adresse: string): Promise<boolean> {
+    return enTransaction(this.pool, async (client) => {
+      const res = await client.query<{ id: string }>(
+        `update identities set password_hash = null, mot_de_passe_par_lien = false, sessions_depuis = $2
+          where lower(email) = lower($1) and mot_de_passe_par_lien
+          returning id`,
+        [adresse.trim(), new Date()],
+      );
+      const id = res.rows[0]?.id;
+      if (id === undefined) return false;
+      // La copie de chaque compte aussi : un retour arrière d'avant les identités la lirait.
+      await client.query(`update users set password_hash = null where identity_id = $1`, [id]);
+      return true;
     });
   }
 
@@ -492,8 +519,8 @@ export class PgUserStore {
           const pose = identityId === null
             ? await client.query(`update users set password_hash = $2 where id = $1 and password_hash is null`, [userId, nouveauHash])
             : await client.query(
-              `update identities set password_hash = $2, sessions_depuis = $3 where id = $1 and password_hash is null`,
-              [identityId, nouveauHash, new Date()],
+              `update identities set password_hash = $2, sessions_depuis = $3, mot_de_passe_par_lien = $4 where id = $1 and password_hash is null`,
+              [identityId, nouveauHash, new Date(), t.rows[0]!.partage],
             );
           if ((pose.rowCount ?? 0) === 0) throw new MotDePasseDejaPose();
           // La copie sur le compte, comme `setPassword` : un retour arrière d'avant les identités ne prive personne du sien.

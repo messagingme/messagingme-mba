@@ -2,11 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import Fastify from 'fastify';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
-import { signSession } from '../src/auth/token';
+import { signChoice, signEnrolement, signMfa, signSession } from '../src/auth/token';
 import { hashPasswordSync, verifyPassword } from '../src/auth/password';
 import { makeRequireOps, sessionAnterieure } from '../src/auth/middleware';
 import type { AuthRouteDeps } from '../src/auth/routes';
-import { MfaEnMemoire, UtilisateursFaux, comptesDe } from './mfa';
+import { MfaEnMemoire, UtilisateursFaux, comptesDe, identiteDe } from './mfa';
 import { accesOps, ADRESSE_OPS } from './acces-ops';
 
 /**
@@ -52,7 +52,7 @@ function app() {
     },
     tokens: { create: async () => 'RAW', consume: async (p, raw) => (p === 'reset' && raw === 'BON' ? USER.id : null) },
   };
-  return { server: buildServer({ queue: new FakeQueue(), auth: deps }), etat };
+  return { server: buildServer({ queue: new FakeQueue(), auth: deps }), etat, mfa, comptes: deps.comptes! };
 }
 
 describe('🔴 une session émise avant un changement de mot de passe est refusée', () => {
@@ -83,6 +83,46 @@ describe('🔴 une session émise avant un changement de mot de passe est refus�
     expect((await server.inject({ method: 'GET', url: '/auth/mfa/moi', headers: bearer(autrePoste) })).statusCode).toBe(401);
     expect((await server.inject({ method: 'GET', url: '/auth/mfa/moi', headers: bearer(courante) })).statusCode).toBe(401);
     expect((await server.inject({ method: 'GET', url: '/auth/mfa/moi', headers: bearer(token!) })).statusCode).toBe(200);
+    await server.close();
+  });
+
+  it('🔴 un mot de passe tombé pendant le changement (Google vient de prouver l’adresse) : 401, aucune session neuve', async () => {
+    const { server, comptes } = app();
+    comptes.setPassword = async () => false;
+    const res = await server.inject({
+      method: 'POST', url: '/auth/change-password', headers: bearer(await sessionDIlYAUneMinute()), payload: { currentPassword: ANCIEN, newPassword: NOUVEAU },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).not.toHaveProperty('token');
+    await server.close();
+  });
+
+  it('🔴 les jetons d’étape signés avant l’époque n’ouvrent plus rien : le choix d’espace, le code, l’enrôlement ; ceux d’après, si', async () => {
+    const { server, etat, mfa } = app();
+    const choix = await signChoice({ email: USER.email, comptes: [{ userId: USER.id, tenantId: USER.tenantId, role: USER.role }] }, SECRET);
+    const etape = { identityId: identiteDe(USER.email), email: USER.email, comptes: [{ userId: USER.id, tenantId: USER.tenantId, role: USER.role }] };
+    const [code, enrolement] = [await signMfa(etape, SECRET), await signEnrolement(etape, SECRET)];
+    /** Le refus d'une étape périmée se distingue d'un code faux par sa phrase : les deux rendent 401. */
+    const statuts = async (): Promise<string[]> => {
+      const r: string[] = [];
+      for (const [url, payload] of [
+        ['/auth/choose-workspace', { choiceToken: choix, tenantId: USER.tenantId }],
+        ['/auth/mfa/verifier', { mfaToken: code, code: '000000' }],
+        ['/auth/mfa/enroler', { enrolToken: enrolement }],
+        ['/auth/mfa/activer', { enrolToken: enrolement, code: '000000' }],
+      ] as const) {
+        const rep = await server.inject({ method: 'POST', url, headers: json, payload });
+        r.push(rep.statusCode === 200 ? 'ouvert' : /^(Cette étape|choix) .*expiré/.test(rep.json<{ error: string }>().error) ? 'périmé' : 'code faux');
+      }
+      return r;
+    };
+    const avant = await statuts();
+    const plusTard = new Date(Date.now() + 60_000);
+    etat.sessionsDepuis = plusTard;
+    mfa.poserEpoque(USER.email, plusTard);
+    expect({ avant, apres: await statuts() }).toEqual({
+      avant: ['ouvert', 'code faux', 'ouvert', 'code faux'], apres: ['périmé', 'périmé', 'périmé', 'périmé'],
+    });
     await server.close();
   });
 

@@ -1,4 +1,4 @@
-import { estAdresseOps } from './middleware';
+import { estAdresseOps, sessionAnterieure } from './middleware';
 import type { EtatMfa, MfaStore } from './mfa-store.pg';
 import { verifyPassword } from './password';
 import { RateLimiter } from './rate-limit';
@@ -120,6 +120,12 @@ export function creerMachineMfa(
     return { kind: 'etape_valide', etape, mfa: deps.mfa };
   }
 
+  /** L'identité d'une étape. 🔴 Un jeton signé avant l'époque des sessions (mot de passe changé ou retiré) est périmé. */
+  async function etatDeLEtape({ mfa, etape }: EtapeValide): Promise<EtatMfa | null> {
+    const etat = await mfa.lire(etape.identityId);
+    return etat && !sessionAnterieure(etape.emisLe, etat.sessionsDepuis) ? etat : null;
+  }
+
   async function etatDeLaSession(userId: string): Promise<EtatValide | ResultatMfa> {
     if (!deps.mfa) return { kind: 'indisponible' };
     const etat = await deps.mfa.lireParCompte(userId);
@@ -201,7 +207,7 @@ export function creerMachineMfa(
       case 'verifier_connexion': {
         const ok = await etapeDe(commande.jeton, verifyMfa, essais);
         if (ok.kind !== 'etape_valide') return ok;
-        const etat = await ok.mfa.lire(ok.etape.identityId);
+        const etat = await etatDeLEtape(ok);
         if (!etat) return { kind: 'etape_expiree' };
         const facteur = await controler(ok.mfa, etat, commande.code, 'connexion');
         if (facteur.kind !== 'facteur_valide') return facteur;
@@ -221,7 +227,7 @@ export function creerMachineMfa(
       case 'commencer_enrolement_connexion': {
         const ok = await etapeDe(commande.jeton, verifyEnrolement, enrolements);
         if (ok.kind !== 'etape_valide') return ok;
-        const etat = await ok.mfa.lire(ok.etape.identityId);
+        const etat = await etatDeLEtape(ok);
         if (!etat) return { kind: 'etape_expiree' };
         if (etat.secret !== null) return { kind: 'deja_active', reconnecter: true };
         // Le libellé reste celui du jeton signé, même si l'adresse stockée a changé entre-temps.
@@ -231,7 +237,7 @@ export function creerMachineMfa(
       case 'activer_connexion': {
         const ok = await etapeDe(commande.jeton, verifyEnrolement, essais);
         if (ok.kind !== 'etape_valide') return ok;
-        const etat = await ok.mfa.lire(ok.etape.identityId);
+        const etat = await etatDeLEtape(ok);
         if (!etat) return { kind: 'etape_expiree' };
         if (etat.secret !== null) return { kind: 'deja_active', reconnecter: true };
         const activation = await activer(ok.mfa, etat, commande.code, 'connexion');

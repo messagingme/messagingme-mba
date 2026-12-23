@@ -8,7 +8,7 @@ import type { CompteurDebit } from '../db/debit';
 import { registerMfa } from './mfa-routes';
 import type { MfaDeps, OptionsSuite } from './mfa';
 import type { UserAuthStore } from './store';
-import { estAdresseOps, type UserStateLoader, type Guard } from './middleware';
+import { estAdresseOps, sessionAnterieure, type UserStateLoader, type Guard } from './middleware';
 import type { GoogleIdentity } from './google';
 import { DuplicateEmailError } from '../user/store.pg';
 import { nomEspace, MESSAGE_NOM_ESPACE_INVALIDE } from '../user/nom-espace';
@@ -322,6 +322,9 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     if (!choix) return reply.code(401).send({ error: 'choix expiré, reconnecte-toi' });
     const compte = choix.comptes.find((c) => c.tenantId === b.tenantId);
     if (!compte) return reply.code(403).send({ error: 'espace non autorisé pour cette adresse' });
+    // 🔴 Un choix signé avant l'époque des sessions (mot de passe changé ou retiré depuis) ne donne pas une session neuve.
+    const etat = await deps.getUserState?.(compte.userId, compte.tenantId);
+    if (etat && sessionAnterieure(choix.emisLe, etat.sessionsDepuis)) return reply.code(401).send({ error: 'choix expiré, reconnecte-toi' });
 
     const token = await signSession({ userId: compte.userId, tenantId: compte.tenantId, role: compte.role }, deps.secret);
     // La méthode et le second facteur viennent du jeton signé ; un jeton d'avant le lot J2 n'en a pas.
@@ -336,7 +339,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
 
   // Se connecter avec Google : vérifie le jeton ID, connecte un compte existant ou crée un espace (inconnu).
   app.post('/auth/google', async (req, reply) => {
-    if (!deps.verifyGoogle || !deps.comptes?.getByEmail || !deps.comptes.createTenantWithAdmin) return reply.code(503).send({ error: 'connexion Google indisponible' });
+    if (!deps.verifyGoogle || !deps.comptes?.getByEmail || !deps.comptes.createTenantWithAdmin || !deps.comptes.retirerMotDePasseNonProuve) return reply.code(503).send({ error: 'connexion Google indisponible' });
     const corps = (req.body ?? {}) as { idToken?: unknown; ops?: unknown; langue?: unknown; provenance?: unknown };
     const idToken = str(corps.idToken);
     if (idToken === '') return reply.code(400).send({ error: 'idToken requis' });
@@ -348,6 +351,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
         // Liées : le store est une classe (`PgUserStore`), une méthode détachée perd son `this` (500 du 2026-10-22).
         comptes: {
           getByEmail: deps.comptes.getByEmail.bind(deps.comptes),
+          retirerMotDePasseNonProuve: deps.comptes.retirerMotDePasseNonProuve.bind(deps.comptes),
           createTenantWithAdmin: deps.comptes.createTenantWithAdmin.bind(deps.comptes),
           touchLastLogin: deps.comptes.touchLastLogin?.bind(deps.comptes),
         },
@@ -591,7 +595,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     if (password.length < MIN_MOT_DE_PASSE) return reply.code(400).send({ error: `mot de passe trop court (min ${MIN_MOT_DE_PASSE})` });
     const userId = await deps.tokens.consume('reset', token);
     if (!userId) return reply.code(400).send({ error: 'lien invalide ou expiré' });
-    await deps.comptes.setPassword(userId, await hashPassword(password));
+    await deps.comptes.setPassword(userId, await hashPassword(password), true);
     journaliserMotDePasse(deps, userId, 'mot_de_passe.reinitialise');
     return reply.code(200).send({ ok: true });
   });
@@ -673,11 +677,12 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
 
   /**
    * L'acceptation par Google : Google prouve l'adresse, qui doit être l'adresse invitée (sinon 403, jeton intact). Rien
-   * n'est écrit sur l'identité, aucun espace ne naît ; une session comme `/auth/google`, avec le même traitement du second
-   * facteur que lui. Jamais 401 : la console viderait une autre session ouverte dans le navigateur.
+   * n'est écrit sur l'identité, sauf le retrait d'un mot de passe choisi par un lien copié (0372) ; aucun espace ne naît ;
+   * une session comme `/auth/google`, avec le même traitement du second facteur que lui. Jamais 401 : la
+   * console viderait une autre session ouverte dans le navigateur.
    */
   app.post('/auth/invitations/google', async (req, reply) => {
-    if (!deps.verifyGoogle || !deps.tokens?.lire || !deps.comptes?.accepterInvitation || !deps.comptes.getSessionUser) {
+    if (!deps.verifyGoogle || !deps.tokens?.lire || !deps.comptes?.accepterInvitation || !deps.comptes.getSessionUser || !deps.comptes.retirerMotDePasseNonProuve) {
       return reply.code(503).send({ error: 'invitations indisponibles' });
     }
     const b = (req.body ?? {}) as { token?: unknown; idToken?: unknown };
@@ -693,6 +698,8 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     if (su.email.trim().toLowerCase() !== google.email.trim().toLowerCase()) {
       return reply.code(403).send({ error: `le compte Google ${google.email} n'est pas l'adresse invitée`, code: 'autre_adresse' });
     }
+    // Avant l'acceptation : l'espace rejoint ne s'ouvre jamais, même un instant, à un mot de passe choisi par un lien copié.
+    await deps.comptes.retirerMotDePasseNonProuve(su.email);
     const r = await deps.comptes.accepterInvitation(token, null);
     if (r.statut !== 'acceptee') return reply.code(400).send(INVITATION_INVALIDE);
     if (deps.pub) await apresEntree(deps.pub, { adresse: su.email, corps: req.body, nouvelle: false, identiteNeuve: false, prouvee: true, requete: req });
@@ -714,7 +721,8 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     const hash = await deps.comptes.getPasswordHash(userId);
     const ok = await verifyPassword(current, hash ?? DUMMY_HASH);
     if (!hash || !ok) return reply.code(401).send({ error: 'mot de passe actuel incorrect' });
-    await deps.comptes.setPassword(userId, await hashPassword(next));
+    // Faux : le mot de passe vérifié vient d'être retiré (Google a prouvé l'adresse) ; aucune session neuve.
+    if (!(await deps.comptes.setPassword(userId, await hashPassword(next), false))) return reply.code(401).send({ error: 'mot de passe actuel incorrect' });
     journaliserMotDePasse(deps, userId, 'mot_de_passe.change');
     // L'écriture a posé l'époque des sessions : toutes celles de l'identité tombent, celle-ci comprise. Une session neuve,
     // signée APRÈS, garde connecté qui vient de changer son mot de passe ; la console la range (`web/app/compte`).

@@ -8,17 +8,37 @@ const identite = { email: 'alice@example.com', name: 'Alice', emailVerified: tru
 function deps(comptes: CompteParAdresse[] = []) {
   const createTenantWithAdmin = vi.fn(async () => ({ tenantId: 'tenant-new', userId: 'user-new' }));
   const touchLastLogin = vi.fn(async () => {});
+  const retirerMotDePasseNonProuve = vi.fn(async (_adresse: string) => false);
   return {
     dependances: {
       verifyGoogle: vi.fn(async (_idToken: string): Promise<GoogleIdentity | null> => identite),
-      comptes: { getByEmail: vi.fn(async () => comptes), createTenantWithAdmin, touchLastLogin },
+      comptes: { getByEmail: vi.fn(async () => comptes), createTenantWithAdmin, touchLastLogin, retirerMotDePasseNonProuve },
     },
+    retirerMotDePasseNonProuve,
     createTenantWithAdmin,
     touchLastLogin,
   };
 }
 
 describe('entrée Google partagée', () => {
+  it('🔴 une adresse connue prouvée par Google perd le mot de passe choisi par un lien copié ; un jeton refusé ne retire rien', async () => {
+    const compte: CompteParAdresse = { id: 'u1', tenantId: 't1', tenantName: 'Un', role: 'admin', disabled: false };
+    const connue = deps([compte]);
+    await entrerParGoogle(connue.dependances, 'jeton', 'console');
+    expect(connue.retirerMotDePasseNonProuve.mock.calls).toEqual([['alice@example.com']]);
+    const refusee = deps([compte]);
+    refusee.dependances.verifyGoogle.mockResolvedValueOnce({ ...identite, emailVerified: false });
+    await entrerParGoogle(refusee.dependances, 'jeton', 'console');
+    expect(refusee.retirerMotDePasseNonProuve).not.toHaveBeenCalled();
+  });
+
+  it('🔴 une adresse sans compte aussi, l’espace créé : un compte supprimé laisse son identité et son mot de passe', async () => {
+    const d = deps();
+    await entrerParGoogle(d.dependances, 'jeton', 'console');
+    expect(d.retirerMotDePasseNonProuve.mock.calls).toEqual([['alice@example.com']]);
+    expect(d.retirerMotDePasseNonProuve.mock.invocationCallOrder[0]!).toBeGreaterThan(d.createTenantWithAdmin.mock.invocationCallOrder[0]!);
+  });
+
   it('refuse un jeton invalide ou une adresse non vérifiée avant de lire les comptes', async () => {
     for (const valeur of [null, { ...identite, emailVerified: false }]) {
       const d = deps();

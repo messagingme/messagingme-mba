@@ -166,6 +166,7 @@ function monter(o: { publicApiUrl?: string; seconde?: boolean; fiches?: Record<s
   const deps: OauthRouteDeps & OauthConsentementRouteDeps = {
     store: magasin,
     comptes: {
+      retirerMotDePasseNonProuve: async () => false,
       getByEmail: async (email) => comptes.get(email) ?? [],
       createTenantWithAdmin: async (nom, admin, origine, provenance) => {
         crees.push({ nom, email: admin.email, passwordHash: admin.passwordHash, origine, langue: admin.langue });

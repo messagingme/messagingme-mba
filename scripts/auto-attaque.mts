@@ -509,6 +509,7 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
       },
     }),
     comptes: {
+      retirerMotDePasseNonProuve: async () => false,
       getByEmail: async () => { interrogations.set('oauth', (interrogations.get('oauth') ?? 0) + 1); return []; },
       createTenantWithAdmin: async () => { throw new Error('auto-attaque : aucun espace ne se crée'); },
     },

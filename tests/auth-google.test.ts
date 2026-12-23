@@ -42,6 +42,7 @@ function app(over: Partial<Omit<AuthRouteDeps, 'comptes'>> & { comptes?: Partial
         cap.created.push({ name, email: admin.email, passwordHash: admin.passwordHash, origine, langue: admin.langue });
         return { tenantId: 'tNew', userId: 'uNew', identiteNeuve: cap.identiteNeuve };
       },
+      retirerMotDePasseNonProuve: async () => false,
       getByEmail: async (email) => {
         if (email === 'known@x.fr') return [{ id: 'u1', tenantId: 't1', tenantName: 'Un', role: 'agent', disabled: false }];
         if (email === 'revoked@x.fr') return [{ id: 'u2', tenantId: 't1', tenantName: 'Un', role: 'admin', disabled: true }];
@@ -106,6 +107,7 @@ describe('POST /auth/google', () => {
       async getByEmail(email: string) { return email === 'known@x.fr' ? this.connus : []; }
       async createTenantWithAdmin() { return { tenantId: `${this.connus[0]!.tenantId}New`, userId: 'uNew' }; }
       async touchLastLogin(userId: string) { this.touches.push(userId); }
+      async retirerMotDePasseNonProuve(adresse: string) { this.touches.push(adresse); return false; }
     }
     const store = new Store();
     const server = buildServer({
@@ -124,7 +126,7 @@ describe('POST /auth/google', () => {
     const nouveau = await server.inject({ method: 'POST', url: '/auth/google', ...j, payload: { idToken: 'NEW' } });
     expect(nouveau.statusCode).toBe(201);
     expect(nouveau.json()).toMatchObject({ user: { tenantId: 't1New' } });
-    expect(store.touches).toEqual(['u1', 'uNew']);
+    expect(store.touches).toEqual(['known@x.fr', 'u1', 'new@x.fr', 'uNew']);
     await server.close();
   });
 

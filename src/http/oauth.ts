@@ -53,7 +53,7 @@ import { LANGUES } from '../../web/lib/partage/langues';
 export interface OauthRouteDeps extends DepsAutoriser {
   store: Pick<PgOauthStore, 'creerAutorisation' | 'consommerCode' | 'poserJetons' | 'renouveler' | 'revoquerParJeton'>;
   /** Lecture des comptes et création éventuelle par l'entrée Google partagée. */
-  comptes: Required<Pick<ComptesAuthDep, 'getByEmail' | 'createTenantWithAdmin'>> & Pick<ComptesAuthDep, 'touchLastLogin'>;
+  comptes: Required<Pick<ComptesAuthDep, 'getByEmail' | 'createTenantWithAdmin' | 'retirerMotDePasseNonProuve'>> & Pick<ComptesAuthDep, 'touchLastLogin'>;
   /** Le même vérificateur que `/auth/google` : signature Google, émetteur, audience. L'appelant exige `emailVerified`. */
   verifyGoogle(idToken: string): Promise<GoogleIdentity | null>;
   /** `AUTH_SECRET` : il signe la demande et la preuve, dont le `kind` les écarte de toute session. */

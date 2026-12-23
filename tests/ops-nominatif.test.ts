@@ -216,6 +216,7 @@ describe('la connexion d’exploitation par Google', () => {
       verifyGoogle: google,
       googleClientId: 'client',
       comptes: {
+        retirerMotDePasseNonProuve: async () => false,
         getByEmail: async (email) => [EXPLOITANT, ADMIN].filter((u) => u.email === email)
           .map((u) => ({ id: u.id, tenantId: u.tenantId, tenantName: 'Espace', role: u.role, disabled: false })),
         createTenantWithAdmin: async (nom) => { crees.push(nom); return { tenantId: 't-neuf', userId: 'u-neuf' }; },

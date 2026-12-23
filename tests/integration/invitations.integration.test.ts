@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgUserStore } from '../../src/user/store.pg';
 import { PgUserAuthStore } from '../../src/auth/store';
+import { entrerParGoogle } from '../../src/auth/entree-google';
 import { PgMfaStore } from '../../src/auth/mfa-store.pg';
 import { PgAuthTokenStore } from '../../src/auth/token-store.pg';
 import { PgOauthStore } from '../../src/oauth/store.pg';
@@ -326,6 +327,89 @@ describe.skipIf(!url)('les invitations en attente, en base', () => {
     // Google (ou le mot de passe actuel, déjà vérifié par la route) n'écrit rien : accepté.
     expect(await users.accepterInvitation(copie, null)).toEqual({ statut: 'acceptee', userId: invite.id });
     expect(await identite(v)).toEqual(avant);
+  });
+
+  it('🔴 le mot de passe choisi par un lien copié tombe quand Google prouve l’adresse, sessions comprises ; jamais celui d’un lien reçu ou réinitialisé (0372)', async () => {
+    const t = await espace('Espace P1', adresse('invitantP1'));
+    const marque = async (email: string): Promise<boolean> => (await pool.query<{ m: boolean }>(
+      'select mot_de_passe_par_lien as m from identities where lower(email) = lower($1)', [email])).rows[0]!.m;
+    /** Une invitation acceptée par un mot de passe choisi, depuis le lien copié ou celui de l'e-mail. */
+    const invitee = async (nom: string, copie: boolean) => {
+      const v = adresse(nom);
+      const u = await users.createPending(t.tenantId, v, 'admin', '', t.userId);
+      const jeton = copie ? (await jetons.remplacerInvitation(t.tenantId, u.id, JOUR)) as string : await jetons.create('invite', u.id, JOUR);
+      expect(await users.accepterInvitation(jeton, `scrypt$${nom}$x`)).toEqual({ statut: 'acceptee', userId: u.id });
+      await pool.query(`update identities set sessions_depuis = '2026-01-01' where lower(email) = lower($1)`, [v]);
+      return { v, id: u.id };
+    };
+
+    const copiee = await invitee('victimeP1', true);
+    expect(await marque(copiee.v)).toBe(true);
+    // Changé depuis une session ouverte avec lui : toujours pas prouvé.
+    expect(await users.setPassword(copiee.id, 'scrypt$P1$change', false)).toBe(true);
+    expect(await marque(copiee.v)).toBe(true);
+    await pool.query(`update identities set sessions_depuis = '2026-01-01' where lower(email) = lower($1)`, [copiee.v]);
+    expect(await users.retirerMotDePasseNonProuve(copiee.v.toUpperCase())).toBe(true);
+    const apres = await identite(copiee.v);
+    expect(apres?.password_hash).toBeNull();
+    expect(apres!.sessions_depuis!.getTime()).toBeGreaterThan(Date.now() - 60_000);
+    expect(await users.getPasswordHash(copiee.id)).toBeNull();
+    expect((await pool.query<{ h: string | null }>('select password_hash as h from users where id = $1', [copiee.id])).rows[0]!.h).toBeNull();
+    expect(await marque(copiee.v)).toBe(false);
+    expect(await users.retirerMotDePasseNonProuve(copiee.v)).toBe(false);
+
+    const parMail = await invitee('victimeP2', false);
+    const reinitialisee = await invitee('victimeP3', true);
+    expect(await users.setPassword(reinitialisee.id, 'scrypt$P3$elle', true)).toBe(true);
+    for (const [qui, hash] of [[parMail, 'scrypt$victimeP2$x'], [reinitialisee, 'scrypt$P3$elle']] as const) {
+      const avant = await identite(qui.v);
+      expect(await marque(qui.v)).toBe(false);
+      expect(await users.retirerMotDePasseNonProuve(qui.v)).toBe(false);
+      expect(await identite(qui.v)).toEqual(avant);
+      expect(avant?.password_hash).toBe(hash);
+    }
+  });
+
+  it('🔴 l’invité supprimé laisse son identité : son mot de passe tombe quand Google ouvre un espace à cette adresse ; et un changement en vol ne le remet pas (0372)', async () => {
+    const t = await espace('Espace P6', adresse('invitantP6'));
+    const v = adresse('victimeP6');
+    const u = await users.createPending(t.tenantId, v, 'admin', '', t.userId);
+    await users.accepterInvitation((await jetons.remplacerInvitation(t.tenantId, u.id, JOUR)) as string, 'scrypt$P6$x');
+    expect(await users.deleteUser(t.tenantId, u.id)).toBe('ok');
+    expect((await identite(v))?.password_hash).toBe('scrypt$P6$x');
+
+    const entree = await entrerParGoogle(
+      { verifyGoogle: async () => ({ email: v, name: 'Marie', emailVerified: true, sub: 'g-P6' }), comptes: users }, 'jeton', 'console',
+    );
+    if (entree.statut === 'ouverte') tenants.push(entree.comptes[0]!.tenantId);
+    expect(entree).toMatchObject({ statut: 'ouverte', nouveau: true });
+    expect((await identite(v))?.password_hash).toBeNull();
+    const [compte] = entree.statut === 'ouverte' ? entree.comptes : [];
+    expect(await users.setPassword(compte!.id, 'scrypt$P6$change', false)).toBe(false);
+    expect((await identite(v))?.password_hash).toBeNull();
+    expect(await users.getPasswordHash(compte!.id)).toBeNull();
+  });
+
+  it('🔴 la reprise de la migration 0372 : la marque va au mot de passe né d’un lien copié, pas à celui réinitialisé depuis', async () => {
+    const t = await espace('Espace P4', adresse('invitantP4'));
+    const ouverte = async (nom: string) => {
+      const v = adresse(nom);
+      const u = await users.createPending(t.tenantId, v, 'admin', '', t.userId);
+      await users.accepterInvitation((await jetons.remplacerInvitation(t.tenantId, u.id, JOUR)) as string, 'scrypt$P4$x');
+      return { v, id: u.id };
+    };
+    const suspecte = await ouverte('victimeP4');
+    const saine = await ouverte('victimeP5');
+    expect(await jetons.consume('reset', await jetons.create('reset', saine.id, JOUR))).toBe(saine.id);
+    const lire = async () => (await pool.query<{ email: string; m: boolean }>(
+      'select email, mot_de_passe_par_lien as m from identities where lower(email) = any($1::text[])', [[suspecte.v, saine.v].map((e) => e.toLowerCase())],
+    )).rows.filter((l) => l.m).map((l) => l.email.toLowerCase());
+    await pool.query('update identities set mot_de_passe_par_lien = false where lower(email) = any($1::text[])', [[suspecte.v, saine.v].map((e) => e.toLowerCase())]);
+    // La reprise telle qu'elle est écrite dans la migration, bornée aux lignes du test (la base est partagée).
+    const reprise = /update identities i set mot_de_passe_par_lien = true[\s\S]*?;/.exec(readFileSync('db/migrations/0372_mot_de_passe_par_lien.sql', 'utf8'))?.[0];
+    expect(reprise).toBeDefined();
+    await pool.query(`${reprise!.replace(/;\s*$/, '')} and lower(i.email) = any($1::text[])`, [[suspecte.v, saine.v].map((e) => e.toLowerCase())]);
+    expect(await lire()).toEqual([suspecte.v.toLowerCase()]);
   });
 
   it('🔴 un compte AILLEURS encore en attente compte aussi ; le lien parti par e-mail, lui, choisit toujours son mot de passe', async () => {

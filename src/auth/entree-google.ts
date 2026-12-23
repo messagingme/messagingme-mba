@@ -4,7 +4,7 @@ import { nomEspace } from '../user/nom-espace';
 import type { OrigineEspace } from '../user/store.pg';
 import type { Langue } from '../../web/lib/partage/langues';
 
-type ComptesGoogle = Required<Pick<ComptesAuthDep, 'getByEmail'>> & Pick<ComptesAuthDep, 'createTenantWithAdmin' | 'touchLastLogin'>;
+type ComptesGoogle = Required<Pick<ComptesAuthDep, 'getByEmail' | 'retirerMotDePasseNonProuve'>> & Pick<ComptesAuthDep, 'createTenantWithAdmin' | 'touchLastLogin'>;
 
 export interface EntreeGoogleDeps {
   verifyGoogle(idToken: string): Promise<GoogleIdentity | null>;
@@ -56,6 +56,7 @@ export async function entrerParGoogle(
 
   const tous = await deps.comptes.getByEmail(identite.email);
   if (tous.length > 0) {
+    await deps.comptes.retirerMotDePasseNonProuve(identite.email);
     const actifs = tous.filter((compte) => !compte.disabled);
     return actifs.length === 0
       ? { statut: 'revoquee', identite }
@@ -72,6 +73,8 @@ export async function entrerParGoogle(
     origine,
     provenance,
   );
+  // L'identité peut précéder l'espace (un compte supprimé la laisse) : son mot de passe tombe aussi, le compte neuf ouvert.
+  await deps.comptes.retirerMotDePasseNonProuve(identite.email);
   marquerConnexion(deps, userId, 'google');
   return {
     statut: 'ouverte',

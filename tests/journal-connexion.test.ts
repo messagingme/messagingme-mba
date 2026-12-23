@@ -100,6 +100,7 @@ describe('la connexion réussie entre au journal, avec son origine', () => {
       googleClientId: 'client',
       verifyGoogle: async () => ({ email: 'a@b.co', name: null, emailVerified: true, sub: 'g1' }),
       comptes: {
+        retirerMotDePasseNonProuve: async () => false,
         getByEmail: async () => [
           { id: 'u1', tenantId: 't-alpha', tenantName: 'Alpha', role: 'agent', disabled: false },
           { id: 'u2', tenantId: 't-beta', tenantName: 'Beta', role: 'agent', disabled: false },
@@ -145,7 +146,7 @@ describe('les gestes sur le mot de passe entrent au journal, dans chaque espace 
   it('🔴 un mot de passe réinitialisé par lien s’écrit', async () => {
     const { app, appels } = serveur([agent], {
       tokens: { consume: async () => 'u1' },
-      comptes: { setPassword: async () => {} },
+      comptes: { setPassword: async () => true },
     });
     const res = await app.inject({ method: 'POST', url: '/auth/reset-password', headers: json, payload: { token: 'jeton', password: 'nouveau-mot-de-passe' } });
     expect(res.statusCode).toBe(200);
@@ -155,7 +156,7 @@ describe('les gestes sur le mot de passe entrent au journal, dans chaque espace 
 
   it('🔴 un mot de passe changé s’écrit ; un mot de passe actuel faux, non', async () => {
     const { app, appels } = serveur([agent], {
-      comptes: { getPasswordHash: async () => hashPasswordSync('pw'), setPassword: async () => {} },
+      comptes: { getPasswordHash: async () => hashPasswordSync('pw'), setPassword: async () => true },
     });
     const login = await app.inject({ method: 'POST', url: '/auth/login', headers: json, payload: { email: 'a@b.co', password: 'pw' } });
     const { token } = login.json<{ token: string }>();

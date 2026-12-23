@@ -464,7 +464,7 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
         `select i.sessions_depuis as s from users u join identities i on i.id = u.identity_id where u.id = $1`, [pending.id],
       )).rows[0]!.s;
       expect(await epoque()).toBeNull();
-      expect(await users.setPassword(pending.id, 'scrypt$cc$dd')).toBe(true);
+      expect(await users.setPassword(pending.id, 'scrypt$cc$dd', true)).toBe(true);
       const pw = (await pool.query<{ password_hash: string | null }>(`select password_hash from users where id = $1`, [pending.id])).rows[0]!;
       expect(pw.password_hash).toBe('scrypt$cc$dd');
       // 🔴 Un mot de passe écrit pose l'époque des sessions (migration 0277), relue par la garde à chaque requête.

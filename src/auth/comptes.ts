@@ -29,8 +29,10 @@ export interface ComptesAuthDep {
     origine: OrigineEspace,
     provenance: string | null,
   ): Promise<{ tenantId: string; userId: string; /** L'identité est née ici ; absent vaut non (`apresEntree`). */ identiteNeuve?: boolean }>;
-  /** Pose (écrase) le hash de mot de passe d'un compte (reset / changement). */
-  setPassword?(userId: string, hash: string): Promise<boolean>;
+  /** Pose (écrase) le hash de mot de passe d'un compte. `boiteProuvee` : par un lien reçu à son adresse (reset), pas un changement. */
+  setPassword?(userId: string, hash: string, boiteProuvee: boolean): Promise<boolean>;
+  /** Google a prouvé l'adresse : retire le mot de passe choisi par un lien d'invitation copié, et coupe les sessions (0372). */
+  retirerMotDePasseNonProuve?(adresse: string): Promise<boolean>;
   /** Hash de mot de passe courant d'un compte (vérification au changement). null si absent/sans mdp. */
   getPasswordHash?(userId: string): Promise<string | null>;
   /** Le mot de passe de l'identité d'une adresse : `undefined` = inconnue, `null` = sans mot de passe. */

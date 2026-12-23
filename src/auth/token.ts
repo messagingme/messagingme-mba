@@ -98,6 +98,8 @@ export interface ChoiceToken {
    */
   methode?: 'mot_de_passe' | 'google';
   secondFacteur?: true;
+  /** L'émission (`iat`), rendue par la vérification : un choix d'avant l'époque des sessions n'ouvre plus rien. */
+  emisLe?: number;
 }
 
 export async function signChoice(c: ChoiceToken, secret: string, expiresIn = '5m'): Promise<string> {
@@ -127,7 +129,7 @@ export async function verifyChoice(token: string, secret: string): Promise<Choic
     if (comptes.length === 0) return null;
     const methode = payload.methode === 'mot_de_passe' || payload.methode === 'google' ? payload.methode : undefined;
     return {
-      email: payload.email, comptes,
+      email: payload.email, comptes, ...(typeof payload.iat === 'number' ? { emisLe: payload.iat } : {}),
       ...(methode ? { methode } : {}), ...(payload.secondFacteur === true ? { secondFacteur: true as const } : {}),
     };
   } catch {
@@ -155,6 +157,8 @@ export interface EtapeConnexion {
    * d'espace. Signé avec le reste : un jeton d'étape ordinaire ne devient pas une entrée dans `/ops`, ni l'inverse.
    */
   ops?: true;
+  /** L'émission (`iat`), rendue par la vérification : une étape d'avant l'époque des sessions n'ouvre plus rien. */
+  emisLe?: number;
 }
 
 type KindEtape = 'mfa' | 'enrolement';
@@ -181,7 +185,10 @@ async function verifyEtape(kind: KindEtape, token: string, secret: string): Prom
         && typeof (c as { role?: unknown }).role === 'string',
     ).map((c) => ({ userId: c.userId, tenantId: c.tenantId, role: c.role }));
     if (comptes.length === 0) return null;
-    return { identityId: payload.identityId, email: payload.email, comptes, ...(payload.ops === true ? { ops: true as const } : {}) };
+    return {
+      identityId: payload.identityId, email: payload.email, comptes,
+      ...(payload.ops === true ? { ops: true as const } : {}), ...(typeof payload.iat === 'number' ? { emisLe: payload.iat } : {}),
+    };
   } catch {
     return null;
   }

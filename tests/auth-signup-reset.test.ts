@@ -51,7 +51,8 @@ function app(over: Partial<Omit<AuthRouteDeps, 'comptes'>> & { comptes?: Partial
         mfa.ajouterCompte({ userId: 'uNew', tenantId: 'tNew', role: 'admin', email: admin.email });
         return { tenantId: 'tNew', userId: 'uNew' };
       },
-      setPassword: async (userId) => { cap.setPass.push(userId); return true; },
+      setPassword: async (userId, _hash, boiteProuvee) => { cap.setPass.push(userId); cap.ordre.push(`mot de passe, boîte prouvée : ${boiteProuvee}`); return true; },
+      retirerMotDePasseNonProuve: async (adresse) => { cap.ordre.push(`retirer ${adresse}`); return false; },
       getPasswordHash: async () => KNOWN_HASH,
       motDePasseDeLAdresse: async (email) => (email === 'deja@x.fr' ? KNOWN_HASH : email === 'sansmdp@x.fr' ? null : undefined),
       getSessionUser: async (uid) => (uid === 'u1' ? { tenantId: 't1', role: 'agent', email: 'invited@x.fr' } : null),
@@ -219,6 +220,7 @@ describe('POST /auth/reset-password', () => {
   it('token valide -> 200 + mot de passe posé', async () => {
     const { server, cap } = app();
     const res = await server.inject({ method: 'POST', url: '/auth/reset-password', ...j, payload: { token: 'GOOD', password: 'nouveaupass1' } });
+    expect(cap.ordre).toContain('mot de passe, boîte prouvée : true');
     expect(res.statusCode).toBe(200);
     expect(cap.setPass).toEqual(['u1']);
     await server.close();
@@ -352,6 +354,8 @@ describe('POST /auth/invitations/google', () => {
     expect(res.json<{ token: string; user: { tenantId: string }; isNew: boolean }>()).toMatchObject({ user: { tenantId: 't1' }, isNew: false });
     expect(cap.acceptations).toEqual([{ jeton: 'GOOD', hash: null }]);
     expect(cap.created).toEqual([]);
+    // 🔴 Le mot de passe choisi par un lien copié tombe AVANT que l'espace s'ouvre (migration 0372).
+    expect(cap.ordre).toEqual(['retirer invited@x.fr', 'accepter']);
     await server.close();
   });
   it('🔴 Google à une AUTRE adresse : 403 `autre_adresse`, l’invitation n’est pas consommée', async () => {
@@ -360,6 +364,7 @@ describe('POST /auth/invitations/google', () => {
     expect(res.statusCode).toBe(403);
     expect(res.json<{ code: string }>().code).toBe('autre_adresse');
     expect(cap.acceptations).toEqual([]);
+    expect(cap.ordre).toEqual([]);
     await server.close();
   });
   it('jeton Google invalide -> 400, jamais 401 (la console viderait une autre session) ; invitation morte -> 400', async () => {
@@ -377,6 +382,7 @@ describe('POST /auth/change-password (connecté)', () => {
     const res = await server.inject({ method: 'POST', url: '/auth/change-password', ...h(tok), payload: { currentPassword: 'current-pass-123', newPassword: 'nouveaupass1' } });
     expect(res.statusCode).toBe(200);
     expect(cap.setPass).toEqual(['u1']);
+    expect(cap.ordre).toContain('mot de passe, boîte prouvée : false');
     await server.close();
   });
   it('mot de passe actuel INCORRECT -> 401, rien posé', async () => {
