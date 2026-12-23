@@ -170,6 +170,13 @@ export const TESTID_CSM = {
   appelEnregistrer: (id: string): string => `appel-enregistrer-${id}`,
   /** L'en-tête d'une conversation ouverte de l'Inbox (qui la tient). */
   conversationEntete: (id: string): string => `conversation-entete-${id}`,
+  /**
+   * Ce que la personne fait elle-même dans une conversation : le trombone « Joindre un fichier » (fenêtre de 24 h ouverte
+   * seulement), et la barre de réponse, qui dit d'envoyer un modèle une fois la fenêtre fermée. 🔴 Ils NOMMENT leur
+   * conversation : une autre, restée ouverte, ne doit jamais être entourée à sa place.
+   */
+  conversationJoindre: (id: string): string => `conversation-joindre-${id}`,
+  conversationRepondre: (id: string): string => `conversation-repondre-${id}`,
   /** Les étiquettes du contact d'une conversation, dans le panneau Détail de l'Inbox. */
   conversationEtiquettes: (id: string): string => `conversation-etiquettes-${id}`,
   /**
@@ -391,6 +398,8 @@ export const CHEMIN_CSM = {
   formulaires: '/flows',
   widgets: '/widgets',
   modeles: '/templates',
+  /** Un modèle de message, sa ligne, par son NOM (`?id=`) : la liste s'ouvre sur « Tous » quand le dossier retenu la cacherait. */
+  modele: (nom: string): string => `/templates?id=${enc(nom)}`,
   champs: '/fields',
   contacts: '/contacts',
   connecteurs: '/connecteurs',
@@ -606,6 +615,15 @@ export const OBJETS_CSM = {
     quoi: 'un contact, sa fiche ouverte',
     cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.contact(id), testid: TESTID_CSM.ficheBase(id) }),
   },
+  conversation_joindre: {
+    quoi: 'le trombone « Joindre un fichier » d’une conversation de l’Inbox (`list_conversations`) : un geste de la personne,'
+      + ' jamais le vôtre',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.conversation(id), testid: TESTID_CSM.conversationJoindre(id) }),
+  },
+  conversation_repondre: {
+    quoi: 'la barre de réponse d’une conversation de l’Inbox : un geste de la personne, jamais le vôtre',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.conversation(id), testid: TESTID_CSM.conversationRepondre(id) }),
+  },
   // Les boutons des exclusions de la famille des campagnes (`BOUTONS_DES_EXCLUSIONS`, `src/csm/console/cibles.ts`) : des
   // gestes de la personne, que le refus de l'outil donne au CSM, lien compris.
   campagne_supprimer: {
@@ -710,6 +728,7 @@ const OBJETS_GESTES: ReadonlySet<string> = new Set<TypeObjetCsm>([
   'connecteur_cle', 'connecteur_cle_enregistrer', 'connecteur_activer', 'appel_essayer', 'appel_valeurs', 'appel_enregistrer',
   'agent_outil_activer', 'campagne_supprimer', 'campagne_arreter', 'segment_supprimer', 'etiquette_supprimer',
   'agent_meta_supprimer', 'hubspot_automation_supprimer', 'integration_debrancher', 'objet_supprimer', 'creation',
+  'conversation_joindre', 'conversation_repondre',
 ]);
 
 /** Les objets d'un appel : un lien vers l'un d'eux dans le dernier message du CSM lui fait attendre son essai (4.4 f). */

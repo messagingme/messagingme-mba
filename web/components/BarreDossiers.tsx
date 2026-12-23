@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import {
   creerDossier, dansLOnglet, listerDossiers, renommerDossier, supprimerDossier, SANS_DOSSIER, SANS_DOSSIERS, TOUS,
@@ -51,6 +51,27 @@ export function useDossiers(tenantId: string, type: TypeDossier) {
   const filtrer = <E,>(elements: E[], cle: (e: E) => string): E[] =>
     elements.filter((e) => dansLOnglet(ongletValide, vue.rangement[cle(e)]));
   return { vue, disponible, onglet: ongletValide, setOnglet, montrerTous, recharger, filtrer };
+}
+
+/**
+ * 🔴 L'ÉLÉMENT QUE L'ADRESSE MONTRE (`?id=`, parité des deux CSM) : le CSM y emmène après l'avoir écrit, et entoure sa ligne.
+ * L'onglet de dossier est retenu d'une visite à l'autre : un scénario ou un modèle rangé ailleurs n'y aurait pas de ligne.
+ * « Tous » s'ouvre alors. Appliqué UNE fois par valeur, dès que l'élément et les dossiers sont lus, même déjà visible : le
+ * ranger ailleurs ensuite ne fait pas sauter la personne sur « Tous ». Un onglet qu'elle choisit retire `?id=` de l'adresse
+ * (à la page de le faire), et le « voir » du CSM le remontre.
+ */
+export function useElementMontre(
+  dossiers: Pick<ReturnType<typeof useDossiers>, 'disponible' | 'montrerTous'>, montre: string | null, present: boolean, visible: boolean,
+): void {
+  const { disponible, montrerTous } = dossiers;
+  const applique = useRef<string | null>(null);
+  const lu = disponible && present;
+  useEffect(() => {
+    if (montre === null) { applique.current = null; return; }
+    if (!lu || applique.current === montre) return;
+    applique.current = montre;
+    if (!visible) montrerTous();
+  }, [montre, lu, visible, montrerTous]);
 }
 
 /**

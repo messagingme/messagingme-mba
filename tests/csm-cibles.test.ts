@@ -227,7 +227,7 @@ describe('les cibles des écritures du CSM de la console', () => {
   it('le scénario se montre dans sa liste, jamais son canevas ouvert d’office ; le modèle, par la forme réelle de l’outil', () => {
     expect(cibleDeLEcriture('update_scenario', { scenario: { id: ID } }, { id: ID })).toEqual({ chemin: `/workflows?id=${ID}`, testid: `scenario-ligne-${ID}` });
     expect(cibleDeLEcriture('create_template', { template: { name: 'relance', language: 'fr' } }, { name: 'relance', language: 'fr' }))
-      .toEqual({ chemin: '/templates', testid: 'modele-ligne-relance-fr' });
+      .toEqual({ chemin: '/templates?id=relance', testid: 'modele-ligne-relance-fr' });
     expect(cibleDeLEcriture('control_conversation', { conversation_id: ID }, {})?.testid).toBe(`conversation-entete-${ID}`);
     // Les essais et l'attente du branchement n'ouvrent rien.
     for (const nom of ['test_agent', 'test_connector_call', 'test_connector_system', 'watch_whatsapp_connection']) expect(cibleDeLEcriture(nom, ARGS, VALEUR), nom).toBeNull();
@@ -312,7 +312,7 @@ describe('🔴 les cinq écritures du chemin de la campagne (parité des deux CS
 
   it('un modèle corrigé : sa ligne, par son nom et sa langue, comme à sa création', () => {
     const args = { template: { name: 'annonce_offre', language: 'fr' } };
-    const attendu = { chemin: '/templates', testid: 'modele-ligne-annonce_offre-fr' };
+    const attendu = { chemin: '/templates?id=annonce_offre', testid: 'modele-ligne-annonce_offre-fr' };
     expect(cibleDeLEcriture('update_template', args, { name: 'annonce_offre', language: 'fr', status: 'pending' })).toEqual(attendu);
     expect(cibleDeLEcriture('update_template', args, {})).toEqual(attendu);
     expect(cibleDeLEcriture('update_template', {}, {})).toEqual({ chemin: '/templates', testid: null });
@@ -1340,6 +1340,8 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
     delete_group: { group_id: ID }, delete_email_account: { account_id: ID }, delete_widget: { widget_id: ID }, disconnect_number: {}, disconnect_channel: {},
     // Ce que la personne crée elle-même (essai 417) : l'encadré, à une place fixe.
     create_webhook_endpoint: {}, create_api_key: {}, invite_member: {}, create_mcp_server: {},
+    // Écrire à un contact : dans sa conversation de l'Inbox.
+    send_message: { conversation_id: ID, message: { type: 'document' } }, reply_in_open_window: { conversation_id: ID, text: 'Bonjour' },
   };
   /** Le mot du bouton à l'écran, quand ce n'est pas « Supprimer ». */
   const LIBELLES: Record<string, string> = {
@@ -1347,6 +1349,7 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
     disconnect_shopify: 'Débrancher', disconnect_woocommerce: 'Débrancher', disconnect_klaviyo: 'Débrancher', disconnect_hubspot: 'Déconnexion complète',
     disconnect_number: 'Déconnecter le numéro', disconnect_channel: 'Débrancher',
     create_webhook_endpoint: 'Créer l’adresse', create_api_key: 'Créer la clé', invite_member: 'Inviter', create_mcp_server: 'Déclarer un serveur MCP',
+    send_message: 'Joindre un fichier', reply_in_open_window: 'Envoyer',
   };
 
   it('chaque exclusion de la famille a son bouton ; la table ne parle que d’exclusions, ou d’un geste sans retour qu’un argument désigne', () => {
@@ -1424,6 +1427,24 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
     // Un genre inventé, une clé sans identifiant : la page de l'agent, sans rien viser.
     for (const cle of ['inconnu_123', 'constructor_123', 'faq', 'faq_']) {
       expect(OBJETS_CSM.agent_meta_supprimer.cible(cle), cle).toEqual({ chemin: '/mba/parametres?tab=apercu', testid: null });
+    }
+  });
+
+  it('🔴 un fichier s’envoie par le trombone, un texte ou des boutons par la barre de réponse, dans CETTE conversation', () => {
+    const chemin = `/inbox?c=${ID}`;
+    const trombone = { chemin, testid: `conversation-joindre-${ID}` };
+    const barre = { chemin, testid: `conversation-repondre-${ID}` };
+    for (const type of ['image', 'video', 'document']) {
+      expect(boutonDeLExclusion('send_message', { conversation_id: ID, message: { type } })?.cible, type).toEqual(trombone);
+    }
+    // Sans son message, l'appel désigne quand même la conversation : c'est pour un fichier que la méthode l'envoie ici.
+    expect(boutonDeLExclusion('send_message', { conversation_id: ID.toUpperCase() })?.cible).toEqual(trombone);
+    for (const type of ['text', 'interactive', 'location', 'audio', 'constructor']) {
+      expect(boutonDeLExclusion('send_message', { conversation_id: ID, message: { type } })?.cible, type).toEqual(barre);
+    }
+    expect(boutonDeLExclusion('reply_in_open_window', { conversation_id: ID })?.lien).toBe(`objet:conversation_repondre:${ID}`);
+    for (const nom of ['send_message', 'reply_in_open_window']) {
+      expect(boutonDeLExclusion(nom, { conversation_id: '"]<x>' }), nom).toMatchObject({ cible: { chemin: '/inbox', testid: null }, lien: null });
     }
   });
 

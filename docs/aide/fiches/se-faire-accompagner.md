@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: eb6237
+source_empreinte: ca2078
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -70,7 +70,8 @@ une automation attend votre clic, sur la page qu'il ouvre ; la retouche d'un age
   passe à la suite, sans que vous ayez à le relancer.
 - Il ne supprime rien de lui-même, ne vide aucune valeur sans votre accord, ne connecte aucun compte, ne vous demande ni clé ni mot de passe, et n'écrit à aucun
   contact sans votre clic. Pour supprimer une campagne, un segment, un agent IA, un groupe ou un widget par exemple, ou
-  arrêter une campagne, il ouvre l'écran et entoure le bouton exact : c'est vous qui cliquez.
+  arrêter une campagne, il ouvre l'écran et entoure le bouton exact : c'est vous qui cliquez. Pour répondre à un contact ou
+  lui envoyer un fichier, il ouvre sa conversation et entoure la barre de réponse ou le trombone.
 
 **4. Les cas particuliers.** Quatre moments où le CSM s'y prend autrement :
 

@@ -188,6 +188,46 @@ describe('🔴 un outil à faire faire dont la console sait montrer le bouton s�
   });
 });
 
+/**
+ * Demandé par Julien le 2026-12-09, relevé en production le 2026-12-23 : à « comment lui envoyer mon devis en PDF ? », le CSM
+ * expliquait le trombone mais ouvrait une Inbox sans conversation, et n'y entourait rien.
+ */
+describe('🔴 écrire à un contact reste le geste de la personne, et le CSM lui montre où', () => {
+  const ID = '0b0e6f3e-7a55-4c57-9d3b-3a5d5c0f8a11';
+  const montre = async (nom: string, args: Record<string, unknown>) => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(null, [{ nom: 'appeler_outil', args: { nom, arguments: args } }]), reponse('À vous.'));
+    await ecrireMessage(m.deps, qui, 'Envoyez-lui mon devis', null);
+    await tour(m, qui);
+    const e = (await filDe(m, qui)).find((x) => x.role === 'outil');
+    return { m, e, resultat: e?.role === 'outil' ? e.resultat ?? '' : '' };
+  };
+
+  it('un fichier : rien ne part, la conversation s’ouvre, le trombone s’entoure, et le CSM lit quand le geste marche', async () => {
+    const { m, e, resultat } = await montre('send_message', { conversation_id: ID, message: { type: 'document', document: { link: 'https://exemple.fr/d.pdf' } } });
+    expect(m.appelsOutils).toEqual([]);
+    expect(e).toMatchObject({ erreur: true, emmener: `/inbox?c=${ID}`, montrer: `conversation-joindre-${ID}` });
+    expect(resultat).toContain(`[« Joindre un fichier »](objet:conversation_joindre:${ID})`);
+    expect(resultat).toContain('écrit à un contact');
+    expect(resultat).toContain('window_open');
+    // Jamais la raison des suppressions et des secrets : elle ferait dire au CSM une chose fausse.
+    expect(resultat).not.toContain('touche un accès ou un secret');
+  });
+
+  it('un texte : la barre de réponse, et rien ne part non plus', async () => {
+    const { m, e, resultat } = await montre('reply_in_open_window', { conversation_id: ID, text: 'Bonjour' });
+    expect(m.appelsOutils).toEqual([]);
+    expect(e).toMatchObject({ emmener: `/inbox?c=${ID}`, montrer: `conversation-repondre-${ID}` });
+    expect(resultat).toContain('la barre de réponse, dont le bouton « Envoyer »');
+  });
+
+  it('la méthode de la console le dit ; Claude Code, qui envoie lui-même, ne le lit pas', () => {
+    expect(methode('console')).toMatch(/`send_message` \(un fichier\) ou `reply_in_open_window` \(un texte\)/);
+    expect(methode('claude_code')).not.toContain('`send_message` (un fichier)');
+  });
+});
+
 describe('🔴 la borne de lire_outil, la sienne (jaune du lot 1, mesuré)', () => {
   /** Le catalogue tel que `tools/list` le rend au CSM : les vraies descriptions et les vrais schémas. */
   const catalogueReel = async (): Promise<OutilExpose[]> => {

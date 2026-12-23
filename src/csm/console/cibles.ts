@@ -136,7 +136,7 @@ const segment = (id: string | null): CibleConsole =>
 const modele: LecteurDeCible = (args, v) => {
   const nom = cle(lu(v, 'name'), lu(args, 'template', 'name'));
   const langue = cle(lu(v, 'language'), lu(args, 'template', 'language'));
-  return nom === null || langue === null ? page(CHEMIN_CSM.modeles) : { chemin: CHEMIN_CSM.modeles, testid: TESTID_CSM.modeleLigne(nom, langue) };
+  return nom === null || langue === null ? page(CHEMIN_CSM.modeles) : { chemin: CHEMIN_CSM.modele(nom), testid: TESTID_CSM.modeleLigne(nom, langue) };
 };
 
 /** Le premier élément d'une liste d'étiquettes, s'il en est une. */
@@ -661,6 +661,14 @@ const creation = (quoi: CreationDeLaPersonne, libelle: string, lecture: string, 
   libelle, objet: 'creation', ecran: OBJETS_CSM.creation.cible(quoi).chemin, lecture, note, cle: () => quoi,
 });
 
+const ECRIT_A_UN_CONTACT = 'écrit à un contact : rien ne lui part sans le clic d’une personne';
+/** Ce que le CSM dit d'une réponse, texte ou fichier : quand elle peut partir, et ce qu'elle change. */
+const FENETRE_DE_LA_REPONSE = 'seulement si le contact a écrit depuis moins de 24 heures (get_conversation, window_open), sinon un modèle, que'
+  + ' vous préparez (send_template_to_contact) ; l’envoi reprend la conversation à l’agent IA ou au scénario qui la tenait';
+
+/** Les messages de `send_message` que le trombone de l'Inbox envoie ; un appel sans type en est un. */
+const TYPES_DU_TROMBONE: ReadonlySet<unknown> = new Set(['image', 'video', 'document', undefined]);
+
 /**
  * 🔴 LE BOUTON DE CHAQUE EXCLUSION (parité des deux CSM, décision 4 de la spec, décision 3 du plan de la cartographie des
  * campagnes) : un outil que le CSM de la console n'appelle JAMAIS (`jamaisDansLaConsole`) se fait faire, et son refus
@@ -700,6 +708,19 @@ export const BOUTONS_DES_EXCLUSIONS: Readonly<Record<string, BoutonDExclusion>> 
   invite_member: creation('membre', 'Inviter', 'list_members', 'son e-mail et son rôle ; il reçoit un e-mail pour rejoindre l’espace'),
   create_mcp_server: creation('serveur_mcp', 'Déclarer un serveur MCP', 'list_mcp_servers',
     'son nom, son adresse et sa clé, qui se colle sur cet écran, jamais dans cette conversation'),
+  // Écrire à un contact (demande de Julien du 2026-12-09) : la personne envoie, dans l'Inbox.
+  send_message: {
+    libelle: 'Joindre un fichier', objet: 'conversation_joindre', ecran: CHEMIN_CSM.inbox, cle: (args) => uuid(minuscules(args.conversation_id)),
+    lecture: 'list_conversations', raison: ECRIT_A_UN_CONTACT,
+    note: `le trombone, à gauche de la barre de réponse : une image JPEG ou PNG, une vidéo MP4 ou un PDF, pris sur l’ordinateur ou dans`
+      + ` la médiathèque, sa légende, puis « Envoyer » ; un numéro de l’application WhatsApp Business n’envoie d’ici que du texte ;`
+      + ` ${FENETRE_DE_LA_REPONSE}`,
+  },
+  reply_in_open_window: {
+    libelle: 'Envoyer', objet: 'conversation_repondre', ecran: CHEMIN_CSM.inbox, cle: (args) => uuid(minuscules(args.conversation_id)),
+    lecture: 'list_conversations', raison: ECRIT_A_UN_CONTACT,
+    note: `le texte à y coller, que vous lui écrivez ici ; un message à boutons part par un scénario (send_scenario_to_contact) ; ${FENETRE_DE_LA_REPONSE}`,
+  },
   delete_meta_agent_faq: suppressionDeLAgentMeta('faq', 'faq_id', 'list_meta_agent_faq',
     'la question et sa réponse partent de chez Meta sans retour, et l’agent ne s’en sert plus aussitôt'),
   delete_meta_agent_skill: suppressionDeLAgentMeta('skill', 'skill_id', 'list_meta_agent_skills',
@@ -784,6 +805,8 @@ export interface BoutonMontre {
  * l'appel d'un outil permis que ses arguments ne rendent pas sans retour (une pause n'a pas de bouton d'exclusion).
  */
 export function boutonDeLExclusion(outil: string, args: Record<string, unknown>): BoutonMontre | null {
+  // `send_message` sans fichier (un texte, des boutons) se fait dans la barre de réponse : le trombone serait le mauvais endroit.
+  if (outil === 'send_message' && !TYPES_DU_TROMBONE.has(lu(args, 'message', 'type'))) return boutonDeLExclusion('reply_in_open_window', args);
   const bouton = Object.hasOwn(BOUTONS_DES_EXCLUSIONS, outil) ? BOUTONS_DES_EXCLUSIONS[outil] : undefined;
   if (bouton === undefined) return null;
   if (bouton.seulement !== undefined && !exclusionParSesArguments(outil, args)) return null;

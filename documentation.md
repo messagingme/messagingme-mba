@@ -8966,7 +8966,10 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   l'outil lui-même (ou `numero`, `chaine`), `agent_meta_supprimer` pour les six suppressions de l'agent de Meta, sa clé
   portant le genre et l'identifiant de Meta, et `objet_supprimer` pour celles d'un agent IA, de ses actions, des connecteurs,
   des serveurs MCP, des webhooks sortants, des groupes, des boîtes d'envoi et des widgets, `<genre>_<uuid>`, et `creation` pour
-  l'encadré où la personne crée elle-même un webhook sortant, une clé d'API, un membre ou un serveur MCP) ; un objet que l'appel ne désigne pas (un segment par son nom) n'ouvre que
+  l'encadré où la personne crée elle-même un webhook sortant, une clé d'API, un membre ou un serveur MCP ; et, pour écrire à
+  un contact, `conversation_joindre`, le trombone de SA conversation, que donne `send_message` pour un fichier, et
+  `conversation_repondre`, sa barre de réponse, que donnent `reply_in_open_window` et un `send_message` sans fichier ; l'Inbox
+  suit chaque lien `?c=` neuf même déjà ouverte, et l'adresse l'oublie dès que la personne choisit une autre conversation) ; un objet que l'appel ne désigne pas (un segment par son nom) n'ouvre que
   l'écran, et le refus dit où lire son identifiant. Sans bouton cartographié, le refus garde la consigne de la faire
   faire (`emmener`, le geste dit) ; dans un suivi, où personne ne regarde, il reste nu. `chercher_outils` rend aussi
   l'écran et le bouton d'une exclusion cartographiée (`geste`, avec `si` pour le seul appel exclu d'un outil permis).

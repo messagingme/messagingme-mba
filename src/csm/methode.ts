@@ -263,6 +263,10 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
       '  appelez-le quand même : rien ne part, la console ouvre l’écran et y entoure ce que la personne remplit ou clique.',
       '  Sans `geste`, ouvrez l’écran où elle le fait (`emmener`) et dites-lui le geste exact, lu dans sa fiche d’aide quand',
       '  il y en a une (`lire_fiche`, sans clé pour l’index).',
+      '- Répondre à un contact, ou lui envoyer un fichier, est le geste de la personne, dans l’Inbox. Trouvez la conversation',
+      '  (`list_conversations`, `q`), demandez de qui il s’agit si rien ne le dit, et vérifiez que sa fenêtre de 24 heures est',
+      '  ouverte (`get_conversation`). Appelez alors `send_message` (un fichier) ou `reply_in_open_window` (un texte) avec son',
+      '  identifiant : rien ne part, la console ouvre la conversation et entoure le trombone ou la barre de réponse.',
       // Lot 6 (Julien à l'essai 401) : un fichier du poste entre par le panneau, jamais par une adresse à inventer.
       `- Un fichier de son poste (un PDF, une image, une vidéo) entre dans la médiathèque par le bouton « ${LIBELLE_AJOUT_MEDIATHEQUE.fr} »,`,
       '  sous la conversation du panneau : dites-le-lui. Son adresse vous arrive dans son message, à reprendre telle quelle ;',

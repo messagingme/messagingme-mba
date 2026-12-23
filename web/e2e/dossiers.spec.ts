@@ -280,4 +280,20 @@ test.describe('Dossiers : la page Templates', () => {
     await expect.poll(() => etat.appels.find((a) => a.method === 'PUT')?.body).toEqual({ type: 'template', cles: ['relance_panier'], dossierId: null });
   });
 
+  test('🔴 CSM : le modèle que l’adresse montre s’affiche même si l’onglet retenu le cache ; l’onglet choisi ensuite reste', async ({ page }) => {
+    await monter(page, ADMIN, { dossiers: [PROMOS], rangement: { scenario: {}, template: { promo_ete: PROMOS.id } } });
+    await page.addInitScript((id) => window.localStorage.setItem('mba.dossier.template', id), PROMOS.id);
+    const cache = page.getByTestId(TESTID_CSM.modeleLigne('relance_panier', 'fr'));
+    await page.goto('/templates');
+    await expect(page.getByTestId(TESTID_CSM.modeleLigne('promo_ete', 'fr'))).toBeVisible();
+    await expect(cache).toHaveCount(0);
+
+    await page.goto(CHEMIN_CSM.modele('relance_panier'));
+    await expect(cache).toBeVisible();
+    expect(await page.evaluate(() => window.localStorage.getItem('mba.dossier.template'))).toBe(PROMOS.id);
+
+    await page.getByTestId(`dossier-onglet-${PROMOS.id}`).click();
+    await expect(page).toHaveURL(/\/templates$/);
+    await expect(cache).toHaveCount(0);
+  });
 });

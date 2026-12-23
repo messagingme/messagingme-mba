@@ -440,6 +440,9 @@ const VERBES_DU_BOUTON_MONTRE: Readonly<Record<string, readonly [string, string]
   create_api_key: ['Je vous montre où créer la clé', 'Showing you where to create the key'],
   invite_member: ['Je vous montre où inviter un membre', 'Showing you where to invite a member'],
   create_mcp_server: ['Je vous montre où déclarer le serveur MCP', 'Showing you where to declare the MCP server'],
+  // Écrire à un contact : la personne envoie, dans l'Inbox.
+  send_message: ['Je vous montre où l’envoyer', 'Showing you where to send it'],
+  reply_in_open_window: ['Je vous montre où répondre', 'Showing you where to reply'],
 };
 
 /** Un refus d'exclusion qui ouvre l'écran et y entoure le bouton de la personne : ce que le CSM devait faire, pas un échec. */
@@ -639,6 +642,10 @@ function estUnChampDeLaPage(el: Element | null): boolean {
   if (!(el instanceof HTMLElement) || el.closest('[data-testid="panneau-csm"]')) return false;
   return el.isContentEditable || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
 }
+
+/** Une recherche ne s'enregistre nulle part : ce qui y est resté tapé ne retient pas l'écran où l'assistant mène. */
+const estUneRecherche = (el: Element | null): boolean =>
+  el instanceof HTMLInputElement && (el.type === 'search' || el.getAttribute('role') === 'searchbox');
 
 const adresseAffichee = (): string => `${window.location.pathname}${window.location.search}`;
 
@@ -889,7 +896,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     if (SAISIE.adresse !== adresseAffichee()) Object.assign(SAISIE, { adresse: null, champs: [] });
     const noter = (e: Event) => {
       const el = e.target as Element | null;
-      if (!estUnChampDeLaPage(el)) return;
+      if (!estUnChampDeLaPage(el) || estUneRecherche(el)) return;
       if (SAISIE.adresse !== adresseAffichee()) Object.assign(SAISIE, { adresse: adresseAffichee(), champs: [] });
       if (!SAISIE.champs.includes(el!)) SAISIE.champs.push(el!);
     };

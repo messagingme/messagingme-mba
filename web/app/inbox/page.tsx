@@ -272,7 +272,8 @@ function InboxInner({ session }: { session: Session }) {
   const { locale } = useLocale();
   const searchParams = useSearchParams();
   const deepLinkId = searchParams.get('c');
-  const deepLinkApplied = useRef(false);
+  /** La conversation du dernier lien suivi : chaque lien s'applique une fois, le suivant aussi. */
+  const lien = useRef<{ id: string; oublie: boolean } | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selected, setSelected] = useState<Conversation | null>(null);
   /**
@@ -542,8 +543,10 @@ function InboxInner({ session }: { session: Session }) {
   }
 
   /**
-   * Deep-link `?c=<id>` : pré-sélectionne la conversation visée, UNE seule fois (pour ne pas ré-écraser un
-   * choix manuel aux rafraîchissements suivants).
+   * Deep-link `?c=<id>` : ouvre la conversation visée, UNE seule fois par lien (pour ne pas ré-écraser un choix manuel aux
+   * rafraîchissements suivants). Un lien suivi alors que l'Inbox est déjà ouverte (l'assistant, « voir le fil ») change bien
+   * de conversation : la garde (`lien`) retient LAQUELLE, et l'adresse l'oublie dès que la personne en choisit une autre
+   * (`oublierLeLien`), donc le même lien, suivi de nouveau, y ramène.
    *
    * 🔴 ET ELLE VA LA CHERCHER QUAND ELLE N'EST PAS DANS LA PAGE (2026-09-23). Ce lien vient désormais du
    * bouton « Ouvrir la conversation » d'une fiche du mini-CRM, et le fil d'un contact peut dater de
@@ -554,34 +557,53 @@ function InboxInner({ session }: { session: Session }) {
    * ⚠️ IL IGNORE LE DOSSIER COURANT, délibérément : on a demandé CE fil-là. Un fil archivé ou déjà traité
    * n'appartient à aucun dossier ordinaire, et ce sont justement les cas où l'on clique pour aller le relire.
    *
-   * ⚠️ ÉCHEC SILENCIEUX : une API plus ancienne que le paramètre `id` rend la liste entière, et le fil visé
+   * ⚠️ ÉCHEC SANS MESSAGE : une API plus ancienne que le paramètre `id` rend la liste entière, et le fil visé
    * s'y trouve ou non, exactement comme avant. On ne montre pas d'erreur pour un lien : l'Inbox reste
-   * utilisable, c'est l'essentiel de l'écran.
+   * utilisable, c'est l'essentiel de l'écran. Mais la conversation qui était ouverte se REFERME : la laisser sous
+   * l'adresse d'une autre ferait répondre au mauvais contact.
    */
   useEffect(() => {
-    if (deepLinkApplied.current || !deepLinkId) return;
+    if (!deepLinkId) lien.current = null;
+    if (!deepLinkId || lien.current?.id === deepLinkId) return;
     const match = conversations.find((c) => c.id === deepLinkId);
     if (match) {
       setSelected(match);
-      deepLinkApplied.current = true;
+      lien.current = { id: deepLinkId, oublie: false };
       return;
     }
     // ⚠️ ON ATTEND LA FIN DU PREMIER CHARGEMENT, PAS UNE LISTE NON VIDE. La liste peut etre legitimement
     // VIDE (un espace neuf, un dossier sans rien), et c'est justement le cas ou le fil visé n'y est pas :
     // se caler sur sa longueur laissait le lien sans effet, exactement le defaut qu'on repare.
     if (loading) return;
-    deepLinkApplied.current = true;
-    let vivant = true;
+    const suivi = { id: deepLinkId, oublie: false };
+    lien.current = suivi;
+    // Un autre lien suivi, ou une conversation choisie à la main depuis : cette réponse arrive trop tard.
+    const perime = (): boolean => suivi.oublie || lien.current !== suivi;
     void listConversations(session.tenantId, { id: deepLinkId, limit: 1 })
       .then((r) => {
-        const conv = (r.conversations ?? []).find((c) => c.id === deepLinkId);
-        if (!vivant || !conv) return;
-        setConversations((prev) => (prev.some((c) => c.id === conv.id) ? prev : [conv, ...prev]));
+        if (perime()) return;
+        const conv = (r.conversations ?? []).find((c) => c.id === deepLinkId) ?? null;
+        if (conv) setConversations((prev) => (prev.some((c) => c.id === conv.id) ? prev : [conv, ...prev]));
         setSelected(conv);
       })
-      .catch(() => { /* un lien qui ne mène nulle part ne doit pas casser l'Inbox */ });
-    return () => { vivant = false; };
+      .catch(() => {
+        if (perime()) return;
+        lien.current = null; // le prochain rafraîchissement de la liste le retente
+        setSelected(null);
+      });
   }, [deepLinkId, conversations, loading, session.tenantId]);
+  /**
+   * Un geste de la personne remplace le lien suivi : l'adresse ne désigne plus sa conversation. ⚠️ La garde se MARQUE, elle ne
+   * se vide pas : l'adresse ne change pour React qu'un rendu plus tard, et une liste rafraîchie entre les deux rouvrirait la
+   * conversation quittée. L'effet la vide quand l'adresse n'a plus de lien.
+   */
+  const oublierLeLien = (): void => {
+    if (deepLinkId) lien.current = { id: deepLinkId, oublie: true };
+    const adresse = new URL(window.location.href);
+    if (!adresse.searchParams.has('c')) return;
+    adresse.searchParams.delete('c');
+    window.history.replaceState(null, '', `${adresse.pathname}${adresse.search}${adresse.hash}`);
+  };
 
   /**
    * LE RETOUR DU TÉLÉPHONE (geste ou bouton) FERME CE QUI EST DEVANT au lieu de quitter l'Inbox : la fiche, le menu ou les
@@ -589,7 +611,8 @@ function InboxInner({ session }: { session: Session }) {
    * de fermeture passent par le même retour, donc aucune entrée ne reste derrière eux.
    * 🔴 UNE ENTRÉE SE POSE SOUS LE DOIGT, à l'ouverture, jamais dans `popstate` : Chrome sur Android saute celles qu'aucun
    * geste n'a posées, et un second retour quitterait la console.
-   * ⚠️ Rien n'est posé pour un lien direct (`?c=`) : le retour du navigateur y ramène à la page d'où l'on vient.
+   * ⚠️ Rien n'est posé pour un lien direct (`?c=`) : le retour du navigateur y ramène à la page d'où l'on vient. Quand
+   * cette page est l'Inbox elle-même (« voir » de l'assistant), l'adresse perd son lien et la liste revient.
    */
   const couches = useRef<Array<'fil' | 'dessus'>>([]);
   const retourEnCours = useRef(false);
@@ -604,13 +627,15 @@ function InboxInner({ session }: { session: Session }) {
     retourEnCours.current = true;
     window.history.back();
   };
-  const ouvrir = (c: Conversation): void => { setSelected(c); poserCouche('fil'); };
+  // Recliquer la conversation du lien garde son adresse : c'est sous elle que l'assistant sait qu'un texte y est commencé.
+  const ouvrir = (c: Conversation): void => { if (c.id !== deepLinkId) oublierLeLien(); setSelected(c); poserCouche('fil'); };
   const ouvrirDossiers = (): void => { setDossiersOuverts(true); poserCouche('dessus'); };
   const ouvrirMenuFil = (): void => { setMenuFil(true); poserCouche('dessus'); };
   const ouvrirFiche = (waId: string): void => { setMenuFil(false); setFicheWaId(waId); poserCouche('dessus'); };
   const retirerLeDessus = (): void => { setDossiersOuverts(false); setMenuFil(false); setFicheWaId(null); };
   const fermerLeDessus = (): void => { if (couches.current.at(-1) === 'dessus') reculer(); else retirerLeDessus(); };
   const revenirALaListe = (): void => {
+    oublierLeLien();
     retirerLeDessus();
     setSelected(null);
     void reload(); // la conversation qu'on quitte vient d'être lue : sa ligne le dit tout de suite
@@ -620,7 +645,7 @@ function InboxInner({ session }: { session: Session }) {
     retourEnCours.current = false;
     const couche = couches.current.pop();
     if (couche === 'dessus') retirerLeDessus();
-    else if (couche === 'fil') revenirALaListe();
+    else if (couche === 'fil' || (etroit && selected && !new URLSearchParams(window.location.search).has('c'))) revenirALaListe();
   };
   useEffect(() => {
     const ecouter = (): void => surRetour.current();
@@ -2105,7 +2130,8 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
       ) : windowOpen ? (
         // `flex-wrap` et le champ en tête sur un téléphone : trois icônes, le champ, « Traduire » et « Envoyer »
         // ne tiennent pas sur 358 px, et la rangée débordait de l'écran.
-        <div key="fenetre-ouverte" className="flex flex-wrap items-center gap-2 border-t border-ink-100 p-3 sm:flex-nowrap">
+        <div key="fenetre-ouverte" data-testid={TESTID_CSM.conversationRepondre(conversation.id)}
+          className="flex flex-wrap items-center gap-2 border-t border-ink-100 p-3 sm:flex-nowrap">
           <button
             onClick={() => setShowTemplate(true)}
             title={t('Envoyer un template', 'Send a template')}
@@ -2123,15 +2149,17 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
           >
             <Icone nom="scenario" />
           </button>
-          <button
-            onClick={() => setShowPieceJointe(true)}
-            title={t('Joindre un fichier', 'Attach a file')}
-            data-testid="inbox-joindre-fichier"
-            aria-label={t('Joindre un fichier', 'Attach a file')}
-            className="shrink-0 rounded-controle border border-ink-300 p-2 text-ink-500 transition-colors duration-150 hover:bg-ink-50"
-          >
-            <Icone nom="piece" />
-          </button>
+          <span data-testid={TESTID_CSM.conversationJoindre(conversation.id)} className="inline-flex shrink-0 rounded-controle">
+            <button
+              onClick={() => setShowPieceJointe(true)}
+              title={t('Joindre un fichier', 'Attach a file')}
+              data-testid="inbox-joindre-fichier"
+              aria-label={t('Joindre un fichier', 'Attach a file')}
+              className="rounded-controle border border-ink-300 p-2 text-ink-500 transition-colors duration-150 hover:bg-ink-50"
+            >
+              <Icone nom="piece" />
+            </button>
+          </span>
           {rcsEnabled && (
             <button
               onClick={() => setShowRcs(true)}
@@ -2186,16 +2214,19 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
           </Bouton>
         </div>
       ) : (
-        <div key="fenetre-fermee" className="border-t border-ink-100 p-3">
-          <p className="mb-2 rounded-controle bg-alerte-50 px-3 py-2 text-xs text-alerte-800">
-            {t('Fenêtre de 24 h fermée : WhatsApp interdit le message libre. Pour reprendre contact, envoyez un ', '24-hour window closed: WhatsApp does not allow free-form messages. To reach out again, send an ')}<b>{t('template approuvé', 'approved template')}</b>.
-          </p>
-          <Bouton
-            onClick={() => setShowTemplate(true)}
-            className="w-full"
-          >
-            {t('Envoyer un template', 'Send a template')}
-          </Bouton>
+        <div key="fenetre-fermee" data-testid={TESTID_CSM.conversationRepondre(conversation.id)} className="border-t border-ink-100 p-3">
+          {/* Pas de trombone hors de la fenêtre : l'assistant qui le montre entoure ce qui dit pourquoi, et quoi faire. */}
+          <div data-testid={TESTID_CSM.conversationJoindre(conversation.id)}>
+            <p className="mb-2 rounded-controle bg-alerte-50 px-3 py-2 text-xs text-alerte-800">
+              {t('Fenêtre de 24 h fermée : WhatsApp interdit le message libre. Pour reprendre contact, envoyez un ', '24-hour window closed: WhatsApp does not allow free-form messages. To reach out again, send an ')}<b>{t('template approuvé', 'approved template')}</b>.
+            </p>
+            <Bouton
+              onClick={() => setShowTemplate(true)}
+              className="w-full"
+            >
+              {t('Envoyer un template', 'Send a template')}
+            </Bouton>
+          </div>
           {rcsEnabled && (
             <button
               onClick={() => setShowRcs(true)}

@@ -22,7 +22,7 @@ import {
 } from './cibles';
 import { OUTILS } from '../../mcp/outils';
 import {
-  demandeLEssai, ouiAttendu, TESTID_CSM, type CibleConsole, type GesteDeOui, type RefusDuOui,
+  demandeLEssai, ouiAttendu, TESTID_CSM, type CibleConsole, type GesteDeOui, type RefusDuOui, type TypeObjetCsm,
 } from '../../../web/lib/partage/cibles-console';
 import { accompagneLeTunnel } from '../../../web/lib/partage/tunnel-csm';
 import { avecLaFiche, ficheJointe, LIGNE_RENDEZ_VOUS, OUTIL_DE_L_ESCALADE } from './escalade';
@@ -442,6 +442,11 @@ function estNomDeSeance(nom: string): nom is NomOutilDeSeance {
 const aFaireFaire = (nom: string, pourquoi: string): string => `Pas par vous : \`${nom}\` ${pourquoi}. La personne le fait`
   + ' elle-même : ouvrez l’écran où il se fait (`emmener`) et dites-lui le geste exact, le bouton compris.';
 
+/** Ce qui s'entoure quand c'est un cadre à remplir plutôt que le bouton seul. */
+const CADRES_A_REMPLIR: Partial<Record<TypeObjetCsm, string>> = {
+  creation: 'l’encadré à remplir, dont le', conversation_repondre: 'la barre de réponse, dont le',
+};
+
 /**
  * Le refus d'une exclusion dont la console sait montrer le bouton (cartographie des campagnes, décision 3) : l'écran
  * s'ouvre et le bouton s'entoure d'eux-mêmes, et le CSM reçoit le lien du geste à écrire tel quel, comme celui d'une
@@ -453,7 +458,7 @@ function aFaireMontrer(nom: string, pourquoi: string, m: BoutonMontre): string {
   const geste = m.lien === null
     ? ` ; l’appel ne désigne pas l’objet, donc rien n’y est entouré : lisez son identifiant (${m.bouton.lecture}) et dites-lui le`
       + ` geste exact, le bouton « ${m.bouton.libelle} » compris.`
-    : ` et y entoure ${m.bouton.objet === 'creation' ? 'l’encadré à remplir, dont le' : 'son'} bouton « ${m.bouton.libelle} ».`
+    : ` et y entoure ${CADRES_A_REMPLIR[m.bouton.objet] ?? 'son'} bouton « ${m.bouton.libelle} ».`
       + ' Écrivez-lui ce lien tel quel, il désigne CE bouton : '
       + `[« ${m.bouton.libelle} »](${m.lien}).`;
   return `${debut}${geste} À lui dire avec le geste : ${m.bouton.note}. Rien ne change avant son clic.`;
@@ -727,7 +732,10 @@ async function outilDeSeance(
       if (chemin === null) {
         return refus('Rien ouvert : seule la console s’ouvre, par la clé d’un écran de la carte ou une adresse de la console.');
       }
-      return { texte: `Écran ouvert à côté du panneau : ${chemin}.`, erreur: false, ecran: null, emmener: chemin };
+      return {
+        texte: `Écran ouvert à côté du panneau : ${chemin}. S'il reste une saisie non enregistrée sur la page, il attend que la personne clique « voir ».`,
+        erreur: false, ecran: null, emmener: chemin,
+      };
     }
     case 'montrer': {
       const lu = ARGS_DE_SEANCE.montrer.safeParse(args);

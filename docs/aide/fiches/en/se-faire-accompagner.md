@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: c6982a
+traduit_de: a05bca
 ---
 # Get guided in the console
 
@@ -65,7 +65,8 @@ automation waits for your click, on the page it opens; a change to an agent alre
 - It removes nothing on its own, empties no value without your consent, connects no account, asks you for no key or
   password, and writes to no contact without your click. To delete a campaign, a segment, an AI agent, a group or a
   widget for example, or to stop a campaign, it opens the screen and highlights the exact button: you are the one who
-  clicks.
+  clicks. To reply to a contact or send them a file, it opens their conversation and highlights the reply bar or the
+  paperclip.
 
 **4. Special cases.** Four moments where the assistant works differently:
 

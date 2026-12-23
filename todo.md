@@ -69,14 +69,6 @@ Ce que les relectures du devis et des fichiers ont laissé :
   modifié désactive les boutons, donc un clic direct se perd ; un PDF de 10 Mo dépasse 60 s sous 1,4 Mbit/s.
 - **Ouvrir une page pendant l'envoi de plusieurs PDF** n'en montre plus l'avancée.
 
-## 🟡 La parité des deux CSM, lot 8 : ce qui reste (2026-12-22, aucun rouge)
-
-- **Un modèle WhatsApp créé ou corrigé par le CSM peut rester caché par son dossier** : `/templates` garde l'onglet de
-  dossier de la dernière visite, sans le `?id=` que `/workflows` a reçu (`montrerTous`, `web/components/BarreDossiers.tsx`).
-- **`tests/http-import.test.ts` est instable en CI** (« un fichier lent à lire ne bloque pas la boucle ») : 328,5 ms contre une
-  borne de 327,1, sur `24b42ff7d`. La borne est le quart de la durée, et la durée a baissé avec papaparse 5.7.2 ; un fil
-  bloqué donnerait un retard proche de la durée entière, donc la moitié distinguerait encore les deux cas.
-
 ## 🟡 La parité des deux CSM, lot 9 : ce qui reste (2026-12-22, aucun rouge)
 
 - **Une FAQ de plus de cinquante questions demande un accord par tranche de cinquante** (`import_meta_agent_faq`, la borne
@@ -111,8 +103,6 @@ Ce que les relectures du devis et des fichiers ont laissé :
   (dans l'Inbox, le menu des dossiers, le menu d'une conversation et la fiche se ferment).
 - Tablette ouverte couchée puis redressée sur une conversation : aucune entrée d'historique, donc le retour matériel quitte
   l'Inbox (la flèche marche). Page rechargée sur une conversation : un retour sans effet visible.
-- Un lien `/inbox?c=` suivi alors qu'on est déjà sur l'Inbox (CSM, « voir le fil ») ne change pas de conversation : défaut
-  d'avant ce lot.
 
 ## 🟡 La barre du haut de la console (2026-12-23, aucun rouge)
 
@@ -817,14 +807,8 @@ l'Inbox. Tant que ce n'est pas fait, une démo ne montre pas l'e-mail dans l'Inb
 
 ## 🟡 La pièce jointe de l'Inbox dans le CSM virtuel (demande de Julien, 2026-12-09)
 
-Le trombone « Joindre un fichier » de l'Inbox est en production (API 3b4ff4d5d, console 31c4dbe91) ; le CSM de la console
-n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
-- **Le CSM sait que le geste existe et y mène** : un client qui demande « comment envoyer mon devis en PDF à ce contact ? »
-  doit recevoir le chemin (Inbox, la conversation, le trombone, « Depuis l'ordinateur » ou « Depuis la médiathèque », la
-  légende, fenêtre de 24 h ouverte) et l'écran où aller, pas « c'est impossible ». Vérifier ce que lit sa consigne
-  (`src/csm/console/`) et sa connaissance : la fiche publique « Répondre dans l'Inbox » porte le geste depuis 31c4dbe91,
-  mais le bot d'aide ne l'a qu'au prochain déploiement de l'API (`aide:charger` sur l'image déployée).
-- **🔴 Le CSM n'envoie rien lui-même** : `send_message` et `reply_in_open_window` lui sont refusés
+Le CSM ouvre la conversation et entoure le trombone ou la barre de réponse (2026-12-24). Restent :
+- **Il n'envoie rien lui-même** : `send_message` et `reply_in_open_window` lui sont refusés
   (`src/csm/console/outils.ts`, un outil qui écrit à un contact sans le clic d'un admin). Si on veut qu'il prépare l'envoi
   d'un fichier, c'est un envoi au oui (le modèle de `send_template_to_contact`), à cadrer avec Julien, pas un retrait de la
   liste des refus.
@@ -839,8 +823,6 @@ n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
   échec passager du dépôt chez Meta) : dire « aucun numéro » (400) et « dépôt chez Meta impossible, réessayez » à part.
 - **La description de `list_media`** dit l'adresse « public for an image only » : un agent qui donne l'adresse d'un PDF à
   un tiers lui donne un 404. La phrase est juste, mais un exemple d'usage (`send_message`) éviterait le piège.
-- **Un fichier déposé depuis l'ordinateur entre toujours dans la médiathèque** (et dans son quota) sans que la fenêtre le
-  dise à l'opérateur : une ligne sous les deux boutons.
 - **La bulle sortante** montre « [document : nom] » et la légende, pas la vignette : les médias sortants ne sont pas gardés
   chez nous.
 
@@ -976,10 +958,6 @@ chemins), et huit des douze de sa propre relecture (voir le journal). Restent :
   l'autre selon l'abonnement, annoncés ensemble), `fenetre-meta` annoncé avant l'attribution du numéro, la ligne et la
   bulle du déploiement. Un geste lié mais non affiché ne s'entoure pas, en silence. Pour fermer : annoncer depuis le
   composant qui rend ces boutons, ou filtrer par ce qui est affiché, et dire au CSM qu'un lien n'a rien entouré.
-- **Une recherche compte comme une saisie non enregistrée** (la loupe de l'Inbox, `role="searchbox"`) : elle retient
-  l'ouverture d'un écran par le CSM. Pour fermer : ne pas noter les champs de recherche dans `SAISIE` (`PanneauCsm`).
-- **Un `emmener` retenu se lit « Écran ouvert à côté du panneau »** (`pas.ts`) : le modèle croit la page ouverte. Pour
-  fermer : lui rendre que l'écran attend la personne.
 - **Pendant la fenêtre de Meta, un lien vers un autre écran quitte la page** (l'auto-guidage ignore la fenêtre ouverte) :
   la connexion aboutit, mais la personne revient sur un autre écran. La consigne rend la main pendant la fenêtre ; pour
   fermer mécaniquement : la page déclare la fenêtre ouverte comme un brouillon (`data-saisie-non-enregistree`).
@@ -1029,8 +1007,6 @@ chemins), et huit des douze de sa propre relecture (voir le journal). Restent :
   le graphe entier sans version (`web/lib/api/scenarios.ts`), et se vide au démontage. La 4.4 c ne l'ouvre plus d'office
   (le scénario se montre dans sa liste) ; pour fermer : passer l'`empreinte` dans le PATCH du builder (un 409 au lieu
   d'écraser).
-- **L'Inbox et les Scénarios n'appliquent leur paramètre d'adresse qu'au montage** (`?c=`, `?open=`) : une conversation
-  ouverte reste affichée quand l'adresse passe à une autre. La cible nommant son objet, rien de faux n'est entouré.
 - **`CHEMIN_CSM` recopie `LISTES` et `ECRANS`** (`src/mcp/ecran.ts`) : deux listes d'adresses à tenir alignées.
 
 ## 🟡 Le CSM de la console, livraison 4.4 : ce que la relecture a laissé (2026-12-09)

@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { WhatsAppPreview } from '@/components/WhatsAppPreview';
 import { CarouselPreview } from '@/components/CarouselPreview';
@@ -17,12 +18,13 @@ import { useConfirmation } from '@/components/Confirmation';
 import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
-import { BarreDossiers, comptesDesOnglets, DeplacerVers, dossierCommun, useDossiers } from '@/components/BarreDossiers';
+import { BarreDossiers, comptesDesOnglets, DeplacerVers, dossierCommun, useDossiers, useElementMontre } from '@/components/BarreDossiers';
 import { ranger, SANS_DOSSIER } from '@/lib/api/dossiers';
-import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { CHEMIN_CSM, TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function TemplatesPage() {
-  return <AppShell active="templates">{(session) => <TemplatesInner session={session} />}</AppShell>;
+  // Suspense : useSearchParams (le modèle montré, ?id=) exige une frontière Suspense au build (Next 15).
+  return <AppShell active="templates">{(session) => <Suspense fallback={null}><TemplatesInner session={session} /></Suspense>}</AppShell>;
 }
 
 const STATUS: Record<string, string> = {
@@ -55,6 +57,10 @@ function TemplatesInner({ session }: { session: Session }) {
   const rangeable = session.role === 'admin' && dossiers.disponible;
   const visibles = dossiers.filtrer(templates, (tpl) => tpl.name);
   const nomsVisibles = [...new Set(visibles.map((tpl) => tpl.name))];
+  /** Le modèle que l'adresse montre (`?id=`, son nom : un dossier range un nom, toutes langues comprises). */
+  const router = useRouter();
+  const modeleMontre = useSearchParams().get('id');
+  useElementMontre(dossiers, modeleMontre, templates.some((tpl) => tpl.name === modeleMontre), nomsVisibles.some((nom) => nom === modeleMontre));
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const [aDeplacer, setADeplacer] = useState<string[] | null>(null);
 
@@ -176,7 +182,11 @@ function TemplatesInner({ session }: { session: Session }) {
               tenantId={session.tenantId} type="template" admin={session.role === 'admin'} vue={dossiers.vue} onglet={dossiers.onglet}
               comptes={comptesDesOnglets(templates, (tpl) => tpl.name, dossiers.vue)}
               // Changer d'onglet vide la sélection : on ne garde pas cochées des lignes qu'on ne voit plus.
-              onChoisir={(o) => { dossiers.setOnglet(o); setSelection(new Set()); }}
+              onChoisir={(o) => {
+                dossiers.setOnglet(o);
+                setSelection(new Set());
+                if (modeleMontre !== null) router.replace(CHEMIN_CSM.modeles, { scroll: false });
+              }}
               onChange={dossiers.recharger}
             />
           </div>

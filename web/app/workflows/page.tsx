@@ -16,7 +16,7 @@ import { useConfirmation } from '@/components/Confirmation';
 import { VoileMenu } from '@/components/Flottant';
 import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
-import { BarreDossiers, comptesDesOnglets, DeplacerVers, dossierCommun, useDossiers } from '@/components/BarreDossiers';
+import { BarreDossiers, comptesDesOnglets, DeplacerVers, dossierCommun, useDossiers, useElementMontre } from '@/components/BarreDossiers';
 import { ranger, SANS_DOSSIER } from '@/lib/api/dossiers';
 import type { Depart } from '@/lib/partage/fenetre-scenario';
 import { CHEMIN_CSM, TESTID_CSM } from '@/lib/partage/cibles-console';
@@ -87,24 +87,11 @@ function WorkflowsInner({ session }: { session: Session }) {
   /** L'identifiant déjà ouvert par l'adresse : un autre (le CSM qui ouvre un second scénario, lot 6) s'ouvre à son tour. */
   const deepLinkApplied = useRef<string | null>(null);
   /**
-   * 🔴 LE SCÉNARIO QUE L'ADRESSE MONTRE (`?id=`, parité des deux CSM, lot 8) : le CSM y emmène après l'avoir écrit, et entoure
-   * sa ligne. L'onglet de dossier est retenu d'une visite à l'autre : un scénario rangé ailleurs n'y aurait pas de ligne.
-   * « Tous » s'ouvre alors. Appliqué UNE fois par valeur, dès que le scénario et les dossiers sont lus, même déjà visible :
-   * le ranger ailleurs ensuite ne fait pas sauter la personne sur « Tous ». Un onglet qu'elle choisit retire `?id=` de
-   * l'adresse, et le « voir » du CSM le remontre. ⚠️ Jamais son éditeur (`?open=`) : son enregistrement automatique
-   * écraserait l'écriture suivante du CSM.
+   * Le scénario que l'adresse montre (`?id=`, `useElementMontre`). ⚠️ Jamais son éditeur (`?open=`) : son enregistrement
+   * automatique écraserait l'écriture suivante du CSM.
    */
   const scenarioMontre = searchParams.get('id');
-  const montreApplique = useRef<string | null>(null);
-  const { montrerTous } = dossiers;
-  const montreLu = dossiers.disponible && workflows.some((w) => w.id === scenarioMontre);
-  const montreCache = montreLu && !visibles.some((w) => w.id === scenarioMontre);
-  useEffect(() => {
-    if (scenarioMontre === null) { montreApplique.current = null; return; }
-    if (!montreLu || montreApplique.current === scenarioMontre) return;
-    montreApplique.current = scenarioMontre;
-    if (montreCache) montrerTous();
-  }, [scenarioMontre, montreLu, montreCache, montrerTous]);
+  useElementMontre(dossiers, scenarioMontre, workflows.some((w) => w.id === scenarioMontre), visibles.some((w) => w.id === scenarioMontre));
   /** Le lien de test d'un scénario de la liste (son menu « Tester le scénario »). */
   const test = useTestDeScenario(session.tenantId);
 

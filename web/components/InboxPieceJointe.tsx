@@ -107,6 +107,9 @@ export function InboxPieceJointe({
           {t('Depuis la médiathèque', 'From the media library')}
         </Bouton>
       </div>
+      <p className="mt-2 text-xs text-ink-500">
+        {t('Un fichier pris sur l’ordinateur reste dans votre médiathèque.', 'A file taken from the computer stays in your media library.')}
+      </p>
       <input
         ref={entree}
         type="file"

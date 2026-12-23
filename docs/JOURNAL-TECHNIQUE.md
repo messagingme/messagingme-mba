@@ -5,6 +5,27 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : le CSM montre où joindre un fichier et où répondre, dans la conversation du contact
+
+Demandé par Julien le 2026-12-09 : « comment envoyer mon devis en PDF à ce contact ? » doit mener au bon endroit. Relevé en
+production le 2026-12-23 : l'explication était juste (la fiche d'aide), mais l'Inbox s'ouvrait sans conversation, et le panneau
+disait « Ce que je voulais vous montrer n'est pas affiché sur cet écran ».
+
+- **Le mécanisme existait** : un outil que le CSM n'appelle jamais ouvre son écran et entoure le bouton de la personne.
+  `send_message` et `reply_in_open_window` n'y étaient pas. Ils y sont, chacun sur SA conversation : le trombone pour un
+  fichier, la barre de réponse pour le reste. Rien ne part, comme avant.
+- **Un défaut plus ancien l'aurait rendu muet** : l'Inbox n'appliquait un lien `?c=` qu'une fois par ouverture de la page. Suivi
+  d'une conversation à l'autre, il ne faisait rien. Elle retient désormais lequel, et l'oublie au premier choix de la personne.
+- **Au passage** : une réponse du serveur arrivée après un rafraîchissement de la liste était jetée, donc une conversation
+  ancienne pouvait ne jamais s'ouvrir par son lien. Elle n'est plus jetée que si la personne a choisi autre chose.
+- **La relecture n'a rien trouvé de bloquant** ; ses six remarques sont corrigées dans le lot. Un lien vers une conversation
+  introuvable referme celle qui était ouverte, au lieu de la laisser sous l'adresse d'une autre. Au téléphone, le retour après un
+  lien suivi depuis la liste y ramène. Fenêtre de 24 heures fermée, le cadre du trombone entoure ce qui le remplace.
+- **Un contact cherché à la loupe ne retient plus l'écran** : le texte resté dans une recherche comptait comme une saisie non
+  enregistrée, donc le CSM n'ouvrait pas la conversation dont on venait de lui parler. Il sait aussi qu'un écran retenu attend.
+- **Un modèle WhatsApp écrit par le CSM ne se cache plus derrière un dossier** : `/templates?id=<nom>` ouvre la liste sur
+  « Tous » quand l'onglet retenu ne le montrerait pas, comme les scénarios (`useElementMontre`, partagé par les deux pages).
+
 ## 2026-12-24 : le chat du site, lot 1, le produit sait parler à un visiteur (migrations 0374 à 0376, 0379)
 
 Demande de Julien : que les conversations puissent aussi vivre sur le site du client, par un widget, dans le même espace et sous
