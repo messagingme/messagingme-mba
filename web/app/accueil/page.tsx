@@ -871,21 +871,8 @@ function AccueilInner({ session }: { session: Session }) {
                   <a href="/tuto-hubspot" target="_blank" rel="noopener noreferrer" data-testid="hubspot-tuto-link" className="mt-1 inline-block text-xs text-brand-600 hover:underline">
                     {t('Comment afficher les analyses dans HubSpot ? (tuto)', 'How to show analyses in HubSpot? (guide)')}
                   </a>
-                  {/* La synchro se règle PAR NUMÉRO : sans numéro, pas de toggle, mais la déconnexion complète
-                      (tenant-wide) reste offerte, sans quoi l'interrupteur de Paramètres ne pourrait jamais s'éteindre. */}
-                  {!account.hasNumber && isAdmin && (
-                    <Bouton variante="secondaire"
-                      type="button"
-                      data-testid="hubspot-deconnexion-espace"
-                      onClick={() => setShowDisconnect(true)}
-                      disabled={savingHubspot}
-                      className="mt-2"
-                    >
-                      {t('Déconnexion complète', 'Full disconnect')}
-                    </Bouton>
-                  )}
                   {account.hasNumber && (
-                  <div className="mt-2 flex items-center justify-between">
+                  <div className="mt-2 flex items-center justify-between" data-testid={account.phoneNumberId ? TESTID_CSM.hubspotSynchro(account.phoneNumberId) : undefined}>
                     <div className="min-w-0">
                       <div data-testid="hubspot-sync-state" className="flex items-center gap-1.5 text-sm font-semibold text-ink-900">
                         <span
@@ -912,24 +899,41 @@ function AccueilInner({ session }: { session: Session }) {
                       )}
                     </div>
                     {isAdmin && account.phoneNumberId && (
-                      <Toggle
-                        testid="hubspot-sync-toggle"
-                        checked={account.hubspotConnected}
-                        onChange={() => (account.hubspotConnected ? setShowDisconnect(true) : void applyHubspotState(true))}
-                        disabled={savingHubspot}
-                        title={t('Activer/couper la synchro HubSpot', 'Enable/disable HubSpot sync')}
-                      />
+                      <span className="inline-flex shrink-0" data-testid={account.hubspotConnected ? TESTID_CSM.hubspotDeconnecter : undefined}>
+                        <Toggle
+                          testid="hubspot-sync-toggle"
+                          checked={account.hubspotConnected}
+                          onChange={() => (account.hubspotConnected ? setShowDisconnect(true) : void applyHubspotState(true))}
+                          disabled={savingHubspot}
+                          title={t('Activer/couper la synchro HubSpot', 'Enable/disable HubSpot sync')}
+                        />
+                      </span>
                     )}
                   </div>
+                  )}
+                  {/* La synchro se règle PAR NUMÉRO : sans numéro, pas de toggle, et en pause il la RELANCE. La déconnexion
+                      complète (tenant-wide) reste offerte dans les deux cas, sans quoi l'interrupteur de Paramètres ne
+                      pourrait jamais s'éteindre, et débrancher demanderait de rallumer d'abord. */}
+                  {isAdmin && (!account.hasNumber || !account.hubspotConnected) && (
+                    <div className="mt-2 w-fit" data-testid={TESTID_CSM.hubspotDeconnecter}>
+                      <Bouton variante="secondaire"
+                        type="button"
+                        data-testid="hubspot-deconnexion-espace"
+                        onClick={() => setShowDisconnect(true)}
+                        disabled={savingHubspot}
+                      >
+                        {t('Déconnexion complète', 'Full disconnect')}
+                      </Bouton>
+                    </div>
                   )}
 
                   {/* Dialogue Pause vs Déconnexion complète (candidat 2), ouvert au clic « couper », dans la `Modale` commune
                       (dialogue, Échap, clic hors carte). Deux issues : pause réversible (F3-a) ou
-                      déconnexion complète (délie le portail + révoque le token côté connecteur). Sans numéro, la pause
-                      (qui se règle par numéro) n'est pas offerte : seule reste la déconnexion. */}
+                      déconnexion complète (délie le portail + révoque le token côté connecteur). Sans numéro, ou déjà en
+                      pause, la pause (qui se règle par numéro) n'est pas offerte : seule reste la déconnexion. */}
                   {showDisconnect && (
                     <Modale
-                      titre={account.phoneNumberId
+                      titre={account.phoneNumberId && account.hubspotConnected
                         ? t('Couper la synchronisation HubSpot', 'Turn off HubSpot sync')
                         : t('Déconnecter HubSpot', 'Disconnect HubSpot')}
                       taille="petite"
@@ -940,7 +944,7 @@ function AccueilInner({ session }: { session: Session }) {
                           <Bouton variante="secondaire" onClick={() => setShowDisconnect(false)}>
                             {t('Annuler', 'Cancel')}
                           </Bouton>
-                          {account.phoneNumberId && (
+                          {account.phoneNumberId && account.hubspotConnected && (
                             <Bouton
                               variante="secondaire"
                               data-testid="hubspot-pause-btn"
@@ -959,7 +963,7 @@ function AccueilInner({ session }: { session: Session }) {
                         </>
                       )}
                     >
-                      {account.phoneNumberId && (
+                      {account.phoneNumberId && account.hubspotConnected && (
                         <p className="text-sm text-ink-500">
                           {t('Mettre en pause : réversible. À la reprise, les analyses produites pendant la pause sont renvoyées à HubSpot.', 'Pause: reversible. On resume, analyses produced during the pause are resent to HubSpot.')}
                         </p>

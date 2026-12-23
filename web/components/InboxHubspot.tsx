@@ -6,6 +6,8 @@ import { useT } from '@/lib/i18n';
 import { inputCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
 import { useInstallationHubspot } from '@/lib/hubspot-installation';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * LE BLOC « CONVERSATIONS DANS L'INBOX HUBSPOT » de Tools > Intégrations > HubSpot (lot 1 de l'Inbox, tâche 6 du plan
@@ -21,6 +23,8 @@ export function InboxHubspot({ tenantId }: { tenantId: string }) {
   const [etat, setEtat] = useState<'lecture' | 'ok' | 'absent' | 'echec'>('lecture');
   const [inbox, setInbox] = useState<EtatInbox | null>(null);
   const [choisie, setChoisie] = useState('');
+  /** La personne a changé de boîte sans l'enregistrer : la relecture de la page l'effacerait. */
+  const [touchee, setTouchee] = useState(false);
   const [statut, setStatut] = useState<'idle' | 'saving' | 'error'>('idle');
   const [erreur, setErreur] = useState<string | null>(null);
   const vivant = useRef(true);
@@ -53,6 +57,7 @@ export function InboxHubspot({ tenantId }: { tenantId: string }) {
       .then((r) => {
         if (!vivant.current) return;
         setInbox((avant) => (avant ? { ...avant, boite: r.boite } : avant));
+        setTouchee(false);
         setStatut('idle');
       })
       .catch((e: unknown) => {
@@ -77,7 +82,8 @@ export function InboxHubspot({ tenantId }: { tenantId: string }) {
   const nomBranchee = inbox?.boites?.find((b) => b.id === branchee)?.nom ?? null;
 
   return (
-    <div className="mt-4 border-t border-ink-50 pt-4" data-testid="integration-hubspot-inbox">
+    <div className="mt-4 border-t border-ink-50 pt-4" data-testid={TESTID_CSM.hubspotInbox}
+      {...(touchee && choisie !== branchee ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       <p className="text-sm font-semibold text-ink-900">{t('Conversations dans l’Inbox HubSpot', 'Conversations in the HubSpot inbox')}</p>
       <p className="mt-1 text-xs text-ink-500">
         {t(
@@ -139,7 +145,7 @@ export function InboxHubspot({ tenantId }: { tenantId: string }) {
             <p className="mt-2 text-sm text-ink-700">{t('Votre portail n’a aucune boîte de réception : créez-en une dans HubSpot, puis rechargez la page.', 'Your portal has no inbox: create one in HubSpot, then reload the page.')}</p>
           ) : (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <select value={choisie} onChange={(e) => setChoisie(e.target.value)} className={`${inputCls} w-auto`} aria-label={t('Boîte de réception HubSpot', 'HubSpot inbox')}>
+              <select value={choisie} onChange={(e) => { setChoisie(e.target.value); setTouchee(true); }} className={`${inputCls} w-auto`} aria-label={t('Boîte de réception HubSpot', 'HubSpot inbox')}>
                 {inbox.boites.map((b) => <option key={b.id} value={b.id}>{b.nom}</option>)}
               </select>
               {choisie !== branchee && (

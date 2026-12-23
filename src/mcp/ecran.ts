@@ -42,6 +42,8 @@ export const LISTES = {
   messagesShopify: '/automations/shopify',
   /** Scénario > Automation > HubSpot : les automations HubSpot (lot 7 du CSM, livraison 7.9). */
   automationsHubspot: '/automations/hubspot',
+  /** Scénario > Automation > WooCommerce : l'attestation et les deux messages de commande. */
+  automationsWoocommerce: '/automations/woocommerce',
   /** La bibliothèque des messages RCS (lot 7 du CSM, livraison 7.6). */
   messagesRcs: '/rcs-messages',
   modeles: '/templates',

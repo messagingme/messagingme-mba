@@ -135,7 +135,7 @@ export function ReglageShopify({ tenantId, siAbsente = null }: { tenantId: strin
               </p>
             )}
             bouton={branche ? (
-              <Bouton type="button" taille="petite" variante="secondaire" className="w-full" onClick={() => void debrancher()} disabled={enCours} enCours={enCours} data-testid="integration-shopify-debrancher">
+              <Bouton type="button" taille="petite" variante="secondaire" className="w-full" onClick={() => void debrancher()} disabled={enCours} enCours={enCours} data-testid={TESTID_CSM.shopifyDebrancher}>
                 {t('Débrancher', 'Disconnect')}
               </Bouton>
             ) : (

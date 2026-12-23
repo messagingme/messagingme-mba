@@ -3,9 +3,9 @@ import { besoinPourLaConsole, consigneDeLaConsole, famillePourLaConsole } from '
 import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudgetCsm } from './budget';
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
 import {
-  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, argumentsLus, borneDuResultat,
+  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, argumentsLus, atteste, borneDuResultat,
   ECRITURES_QUI_REMPLACENT_UN_CONTENU, estLectureDeTiers,
-  filVersMessages, IMPORTS_AU_OUI, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUI_MAX, sortVersUneAdresse,
+  filVersMessages, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUI_MAX, sortVersUneAdresse,
   raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
   type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
   type VueEntree,
@@ -598,7 +598,7 @@ function avecSaCible(outil: string, args: Record<string, unknown>, r0: ResultatO
       + ' l’autre, vous sera transmis.'
     : c.testid === null
       ? `La console ouvre l’écran de cette action à côté du panneau (${c.chemin}) ; la ligne de l’action porte aussi un « voir ».`
-      : `La console ouvre l’écran de cette action à côté du panneau (${c.chemin}) et y entoure ce qui a été fait ; la ligne de l’action porte aussi un « voir ».`;
+      : `La console ouvre l’écran de cette action à côté du panneau (${c.chemin}) et y entoure ce qui a été fait, si l’écran le montre ; la ligne de l’action porte aussi un « voir ».`;
   return { ...avecOui, texte: `${dit}\n${r.texte}`, emmener: c.chemin, ...(c.testid === null ? {} : { montrer: c.testid }) };
 }
 
@@ -881,7 +881,7 @@ export interface VueSeanceCsm {
    */
   accord: {
     appel_id: string; outil: string; arguments: string; destination: string | null; raison: RaisonDAccord; fiche_jointe: string | null;
-    /** Un rattrapage des commandes qui enregistre aussi l'attestation du marchand (`customers_consent_attested: true`). */
+    /** L'appel enregistre l'attestation du marchand, au nom de l'admin (`atteste`). */
     attestation: boolean;
     /** Le nom actuel de l'objet dont le contenu serait remplacé (lot 8), que l'équipe écrit ; `null` s'il ne se lit pas. */
     objet: string | null;
@@ -980,7 +980,7 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
     : ESSAIS_DE_CONNECTEUR.has(nomEffectif(a.appel)) ? await destinationDuConnecteur(deps, seance.tenantId, a.appel)
       : destinationDe(a.appel);
   const raison = a === null ? null : raisonDAccord(nomEffectif(a.appel), seance.fil, argumentsLus(a.appel));
-  const objet = a !== null && raison === 'ecrasement' && ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(nomEffectif(a.appel))
+  const objet = a !== null && (raison === 'allumage' || (raison === 'ecrasement' && ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(nomEffectif(a.appel))))
     ? await nomDeLObjet(deps, seance.tenantId, a.appel) : null;
   return {
     id: seance.id,
@@ -995,8 +995,8 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
       appel_id: a.appel.id, outil: nomEffectif(a.appel), arguments: argumentsMontres(argumentsEffectifs(a.appel)), destination,
       // Un appel en attente d'accord qui ne sort pas et n'importe rien est une écriture après une lecture de tiers.
       raison: raison ?? 'ecriture_apres_lecture', objet,
-      // 🔴 Un rattrapage qui enregistre en plus l'attestation du marchand (`customers_consent_attested`) : l'accord le dit.
-      attestation: IMPORTS_AU_OUI.has(nomEffectif(a.appel)) && argumentsLus(a.appel).customers_consent_attested === true,
+      // 🔴 L'appel enregistre l'attestation du marchand (un rattrapage, un message allumé, elle seule) : l'accord le dit.
+      attestation: atteste(argumentsLus(a.appel)),
       fiche_jointe: nomEffectif(a.appel) === OUTIL_DE_L_ESCALADE ? ficheJointe(argumentsEffectifs(a.appel), seance.fiche) : null,
     },
     budget: await etatDuBudget(deps.budget, seance.tenantId),

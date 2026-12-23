@@ -14,6 +14,7 @@ import { routeInconnue } from '@/lib/canaux-services';
 import { listAgents, type AgentResume } from '@/lib/api-agent';
 import { ScenarioDeLAutomation } from '@/components/ScenarioOuvert';
 import { clicSurPlace } from '@/lib/ouvrir-sur-place';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import {
   attesterShopify, lireShopify, reglerLigneShopify, type ApercuLigneShopify, type AttestationShopify, type AvertissementLigneShopify,
   type EtatShopifyVue, type LigneShopifyVue,
@@ -165,7 +166,7 @@ function BandeauAttestation({ tenantId, attestation, onChange }: {
   return (
     <div
       className={`mb-3 rounded-controle border px-3 py-2 ${attestee ? 'border-ink-200' : 'border-brand-200 bg-brand-50'}`}
-      data-testid="automations-shopify-attestation"
+      data-testid={TESTID_CSM.shopifyAttestation}
     >
       <CaseAttestationShopify
         coche={envoi ?? attestee} disabled={envoi !== null || retrait} testid="automations-shopify-attestation-case"
@@ -299,7 +300,7 @@ export function AutomationsShopify({ tenantId }: { tenantId: string }) {
                 void regler(e, { actif: !allumee });
               };
               return (
-                <li key={e} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid={`automations-shopify-${e}`}>
+                <li key={e} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid={TESTID_CSM.shopifyAutomation(e)}>
                   <Toggle
                     checked={allumee} onChange={basculer} disabled={enCours !== null || sansAgent || (avecAgent && !allumee && agents === null)}
                     libelle={nom} testid={`automations-shopify-interrupteur-${e}`}

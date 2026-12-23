@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: 2a56bc
+source_empreinte: 052686
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -39,6 +39,10 @@ garde un « voir » pour y revenir. « Votre besoin », en tête du panneau, ré
 - L'agent de Meta : il remplit ses informations, sa FAQ, ses consignes, ses messages interactifs et ses outils, règle son
   passage à l'équipe et son plafond, l'essaie, puis entoure ce qu'il a changé. Ce qui remplace un contenu, le plafond et
   la lecture d'une adresse attendent votre accord ; ses outils ne partent chez Meta qu'à votre clic.
+- HubSpot, Shopify et WooCommerce, une fois branchés : il règle les messages automatiques de votre boutique, les
+  automations HubSpot, les champs importés et la synchro, puis entoure ce qu'il a changé. Allumer un message qui part à vos
+  clients attend votre accord ; pour une boutique, il vaut aussi votre attestation que ses clients ont accepté vos
+  messages. Brancher ou débrancher un outil reste votre geste ; pour débrancher, il entoure où cliquer.
 - Ses adresses se cliquent : celles de la console ouvrent l'écran à côté du panneau. Un document de votre poste (un PDF,
   une image) entre dans la médiathèque par le bouton « Ajouter un document à la médiathèque », sous la conversation, et
   le CSM reçoit son adresse.

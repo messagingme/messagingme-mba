@@ -86,8 +86,35 @@ export const ECRITURES_QUI_COUTENT: ReadonlySet<string> = new Set(['transcribe_m
  * questions, un sujet et un corps, un brouillon), des comptes ou un identifiant, comme leurs lectures (`LECTURES_SANS_TIERS`).
  * Lot 9, audités : les dix-neuf écritures de l'agent de Meta rendent ce que l'équipe a écrit, un état, des comptes ou leur
  * bouton du oui ; `test_meta_agent` rend la réponse que l'agent compose à un message d'essai du CSM, comme `test_agent`.
+ * Lot 10, audités : les neuf écritures de HubSpot, Shopify et WooCommerce rendent des réglages, des noms de scénario et de
+ * modèle, et l'état de l'attestation.
  */
 export const ECRITURES_QUI_RENDENT_DU_TIERS: ReadonlySet<string> = new Set(['transcribe_message', 'update_contact']);
+
+/**
+ * 🔴 ALLUMER UN MESSAGE QUI PART TOUT SEUL À DE VRAIS CLIENTS ATTEND TOUJOURS L'ACCORD DE L'ADMIN (parité des deux CSM,
+ * lot 10), que le fil porte une lecture de tiers ou non : un message d'une boutique ou d'une automation HubSpot part à chaque
+ * événement, facturé par Meta. Allumer une automation passe déjà par le clic de la page du oui (`changementAuOui`) ; ces
+ * outils n'en ont pas, l'accord en tient lieu. Éteindre est direct, comme pour une automation. Elle échoue FERMÉE :
+ * `set_shopify_message` allume quand `active` est omis, et une valeur illisible compte comme un allumage.
+ */
+export function allumeUnMessage(outil: string, args: Readonly<Record<string, unknown>>): boolean {
+  switch (outil) {
+    case 'set_shopify_message': return args.active !== false;
+    // Retirer l'attestation éteint les deux messages : jamais un allumage (`ecraseDesValeurs`).
+    case 'set_woocommerce_automation':
+      return args.customers_consent_attested !== false && args.active !== undefined && args.active !== false;
+    case 'set_hubspot_line': return args.active !== undefined && args.active !== false;
+    default: return false;
+  }
+}
+
+/**
+ * Cet appel enregistre-t-il, au nom de l'admin, l'attestation du marchand (`customers_consent_attested: true`) ? L'accord la
+ * lui montre à chaque fois, et son clic la vaut (décision de Julien) : un rattrapage des commandes, un message allumé, ou
+ * l'attestation seule (lot 10).
+ */
+export const atteste = (args: Readonly<Record<string, unknown>>): boolean => args.customers_consent_attested === true;
 
 /** Les arguments de `set_contact_field` qui désignent UNE fiche et rien d'autre : sa valeur, sa clé, la fiche. */
 const UNE_FICHE_SEULE: ReadonlySet<string> = new Set(['key', 'value', 'contact_ids']);
@@ -106,18 +133,25 @@ export const ECRITURES_QUI_REMPLACENT_UN_CONTENU: ReadonlySet<string> = new Set(
   'update_whatsapp_form', 'update_rcs_message', 'update_email_template', 'update_ad_draft', 'update_scenario_report',
   'update_meta_agent_business_info', 'update_meta_agent_faq', 'import_meta_agent_faq', 'update_meta_agent_skill',
   'update_meta_agent_interactive_message', 'update_meta_agent_tool', 'update_meta_agent_settings', 'set_meta_agent_budget',
+  // Lot 10 : le premier message d'une automation éteinte, la liste entière des champs HubSpot, « Créer des tâches » (tout le
+  // portail HubSpot, donc d'autres espaces), et l'attestation retirée, qui éteint les messages de la boutique.
+  'set_hubspot_line', 'set_shopify_message', 'set_hubspot_fields', 'set_hubspot_features', 'set_woocommerce_automation',
+  'withdraw_shopify_consent',
 ]);
 
 /**
  * Les arguments qui ne remplacent rien, pour les écritures dont une partie seulement perd un contenu : le nom d'un modèle
- * d'e-mail ou d'un outil, l'activité d'un message interactif, les relances de l'agent. Tout autre argument, même inconnu,
- * compte comme un contenu remplacé.
+ * d'e-mail ou d'un outil, l'activité d'un message interactif, les relances de l'agent, une fonction HubSpot de l'espace,
+ * l'interrupteur d'une automation. Tout autre argument, même inconnu, compte comme un contenu remplacé.
  */
 const NE_REMPLACENT_RIEN: Readonly<Record<string, ReadonlySet<string>>> = {
   update_email_template: new Set(['template_id', 'name']),
   update_meta_agent_interactive_message: new Set(['message_id', 'active']),
   update_meta_agent_tool: new Set(['tool_id', 'name', 'title']),
   update_meta_agent_settings: new Set(['follow_up']),
+  set_hubspot_line: new Set(['line_id', 'active']),
+  set_shopify_message: new Set(['event', 'language', 'active', 'agent_id', 'delay_minutes', 'customers_consent_attested']),
+  set_hubspot_features: new Set(['analysis', 'handover', 'unreachable', 'reply', 'templates', 'workflows', 'automations', 'stop', 'lists']),
 };
 
 /** Une valeur qui VIDE un champ d'un brouillon de publicité : `null`, un texte vide ou une liste vide. */
@@ -143,6 +177,8 @@ export function ecraseDesValeurs(outil: string, args: Readonly<Record<string, un
   if (Object.hasOwn(NE_REMPLACENT_RIEN, outil)) return Object.keys(args).some((c) => args[c] !== undefined && !NE_REMPLACENT_RIEN[outil]!.has(c));
   if (outil === 'update_ad_draft') return Object.values(args).some(vide);
   if (outil === 'update_scenario_report') return args.measures !== undefined;
+  // L'attestation retirée éteint les deux messages ; donnée, elle ne remplace rien (`atteste`).
+  if (outil === 'set_woocommerce_automation') return args.customers_consent_attested !== undefined && !atteste(args);
   return ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(outil);
 }
 
@@ -207,6 +243,8 @@ export const LECTURES_SANS_TIERS: ReadonlySet<string> = new Set([
   // du lot 1, sur leur nom), ils faisaient attendre un accord à l'écriture suivante pour un texte qu'ils ne rendent pas.
   'preview_shopify_customers', 'preview_shopify_order_history', 'preview_woocommerce_order_history',
   'get_shopify_order_history', 'get_woocommerce_order_history', 'list_hubspot_lists',
+  // Les automations HubSpot (lot 10) : leurs réglages, leur scénario et leur modèle, que l'équipe écrit.
+  'list_hubspot_lines',
   // L'agent de Meta, tel que ses administrateurs le règlent. Sa FAQ, ses documents (leur nom) et ses sites (leur adresse) aussi
   // (lot 9) : l'équipe les y a mis elle-même. Ni les outils d'un serveur MCP tiers, ni ses essais, ni l'aperçu d'un import.
   'get_meta_agent', 'get_meta_agent_budget', 'get_meta_agent_business_info', 'get_meta_agent_publication',
@@ -232,11 +270,12 @@ export function estLectureDeTiers(outil: string): boolean {
 }
 
 /**
- * Pourquoi un appel attend l'accord de l'admin : il sort, il importe des fiches consentantes, il coûte au crédit IA, il
- * remplace ou vide des valeurs sur des fiches ou un contenu (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`), ou il écrit après une
+ * Pourquoi un appel attend l'accord de l'admin : il allume un message qui part à de vrais clients, il sort, il importe des
+ * fiches consentantes, il coûte au crédit IA, il remplace ou vide des valeurs sur des fiches ou un contenu
+ * (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`), il enregistre l'attestation du marchand sans rien allumer, ou il écrit après une
  * lecture de tiers.
  */
-export type RaisonDAccord = 'sortie' | 'import' | 'cout' | 'ecrasement' | 'ecriture_apres_lecture';
+export type RaisonDAccord = 'allumage' | 'sortie' | 'import' | 'cout' | 'ecrasement' | 'attestation' | 'ecriture_apres_lecture';
 
 /** Bornes du fil. Au-delà de `MAX_ENTREES`, la séance se ferme pour en ouvrir une autre (un fil sans fin coûte à chaque pas). */
 export const MAX_ENTREES = 600;
@@ -395,19 +434,22 @@ export function texteDeTiersEnContexte(fil: readonly EntreeFil[]): boolean {
 }
 
 /**
- * Pourquoi cet appel attend l'accord de l'admin, ou `null` : il remplace ou vide des valeurs sans retour arrière
+ * Pourquoi cet appel attend l'accord de l'admin, ou `null` : il allume un message qui part à de vrais clients
+ * (`allumeUnMessage`, sa phrase dit aussi le message qu'il pose), il remplace ou vide des valeurs sans retour arrière
  * (`ecraseDesValeurs`), il sort vers une adresse prise dans la conversation (`sortVersUneAdresse`), il importe des fiches
- * consentantes (`importeDesFiches`), il coûte au crédit IA (`ECRITURES_QUI_COUTENT`), tous fil vide ou non, ou c'est une
- * écriture (un outil MCP de portée `mcp:write`) alors qu'un texte de tiers est encore dans le contexte. Les outils de séance n'écrivent rien chez le client (la fiche de la séance, l'écran à ouvrir) : jamais.
- * Une seule raison par appel, le remplacement d'abord : l'import d'une FAQ par son adresse remplace ET sort, sa phrase dit les
+ * consentantes (`importeDesFiches`), il coûte au crédit IA (`ECRITURES_QUI_COUTENT`), il enregistre l'attestation du
+ * marchand (`atteste`), tous fil vide ou non, ou c'est une écriture (un outil MCP de portée `mcp:write`) alors qu'un texte de tiers est encore dans le contexte. Les outils de séance n'écrivent rien chez le client (la fiche de la séance, l'écran à ouvrir) : jamais.
+ * Une seule raison par appel, dans l'ordre du code : l'allumage, puis le remplacement ; l'import d'une FAQ par son adresse remplace ET sort, sa phrase dit les
  * deux (`ECRASEMENTS`), et l'adresse s'affiche. `args` : ceux qui partiront (`argumentsLus`) ; omis, `{}`, qui fait attendre
  * tout import.
  */
 export function raisonDAccord(outil: string, fil: readonly EntreeFil[], args: Readonly<Record<string, unknown>> = {}): RaisonDAccord | null {
+  if (allumeUnMessage(outil, args)) return 'allumage';
   if (ecraseDesValeurs(outil, args)) return 'ecrasement';
   if (sortVersUneAdresse(outil, args)) return 'sortie';
   if (importeDesFiches(outil, args)) return 'import';
   if (ECRITURES_QUI_COUTENT.has(outil)) return 'cout';
+  if (atteste(args)) return 'attestation';
   const fiche: { scope?: string } | undefined = Object.hasOwn(CATALOGUE_MCP, outil)
     ? (CATALOGUE_MCP as Record<string, { scope?: string }>)[outil] : undefined;
   return fiche?.scope === 'mcp:write' && texteDeTiersEnContexte(fil) ? 'ecriture_apres_lecture' : null;

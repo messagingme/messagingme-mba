@@ -324,7 +324,7 @@ function SegmentsKlaviyo({ tenantId }: { tenantId: string }) {
               {t('Synchroniser maintenant', 'Sync now')}
             </Bouton>
           )}
-          <Bouton type="button" taille="petite" variante="secondaire" disabled={enCours} onClick={() => void debrancher()} data-testid="klaviyo-debrancher">
+          <Bouton type="button" taille="petite" variante="secondaire" disabled={enCours} onClick={() => void debrancher()} data-testid={TESTID_CSM.klaviyoDebrancher}>
             {t('Débrancher', 'Disconnect')}
           </Bouton>
         </div>

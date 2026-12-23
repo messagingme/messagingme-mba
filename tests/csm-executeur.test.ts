@@ -166,6 +166,7 @@ describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu 
     email: { modeles: { getById: async (t: string, id: string) => dans(t, { id: OBJET, name: 'Bienvenue' }).find((m) => m.id === id) ?? null } },
     publicites: { brouillons: { lister: async (t: string) => dans(t, { id: OBJET, nom: 'Rentrée' }) } },
     tableaux: { list: async (t: string) => dans(t, { id: OBJET, name: 'Entonnoir' }) },
+    hubspot: { lignes: { lignes: { lire: async (t: string, id: string) => dans(t, { id: OBJET, nom: 'Devis envoyé' }).find((l) => l.id === id) ?? null } } },
     agentMeta: { repo: numero, meta: { mbaClientForTenant: async (t: string) => { expect(t).toBe('esp'); return client; } } },
     mbaOutils: {
       repo: numero,
@@ -181,9 +182,16 @@ describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu 
     update_scenario_report: ['report', OBJET, 'Entonnoir'],
     update_meta_agent_faq: ['faq_id', META, 'Vos horaires ?'], update_meta_agent_skill: ['skill_id', META, 'accueil'],
     update_meta_agent_interactive_message: ['message_id', META, 'promo'], update_meta_agent_tool: ['tool_id', OBJET, 'Suivi de commande'],
+    set_hubspot_line: ['line_id', OBJET, 'Devis envoyé'],
   };
-  /** Celles qui ne désignent aucun objet : l'agent de Meta n'a qu'une fiche, qu'un réglage et qu'un plafond. */
-  const SANS_OBJET = ['update_meta_agent_business_info', 'import_meta_agent_faq', 'update_meta_agent_settings', 'set_meta_agent_budget'];
+  /**
+   * Celles qui ne désignent aucun objet : l'agent de Meta n'a qu'une fiche, qu'un réglage et qu'un plafond, la carte HubSpot et
+   * l'attestation d'une boutique sont uniques. Celles des boutiques portent la clé d'une automation, au libellé fixe (plus bas).
+   */
+  const SANS_OBJET = [
+    'update_meta_agent_business_info', 'import_meta_agent_faq', 'update_meta_agent_settings', 'set_meta_agent_budget', 'set_hubspot_fields',
+    'set_hubspot_features', 'withdraw_shopify_consent', 'set_shopify_message', 'set_woocommerce_automation',
+  ];
 
   it('🔴 chaque écriture qui remplace un contenu a son nom, dans son espace seulement', async () => {
     expect([...Object.keys(CAS), ...SANS_OBJET].sort()).toEqual([...ECRITURES_QUI_REMPLACENT_UN_CONTENU].sort());
@@ -199,10 +207,44 @@ describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu 
     }
   });
 
+  it('🔴 le message d’une boutique : le libellé de l’écran, par la clé de l’appel ; une clé inconnue ou l’attestation retirée, aucun nom', async () => {
+    for (const [nom, args, attendu] of [
+      ['set_shopify_message', { event: 'order_paid' }, 'Commande payée (Shopify)'],
+      ['set_shopify_message', { event: 'checkout_abandoned_agent' }, 'Panier abandonné avec agent IA (Shopify)'],
+      ['set_shopify_message', { event: 'constructor' }, null],
+      ['set_woocommerce_automation', { automation: 'order_completed', active: true }, 'Commande expédiée (WooCommerce)'],
+      ['set_woocommerce_automation', { automation: 'order_paid', customers_consent_attested: true }, 'Commande payée (WooCommerce)'],
+      // Retirer l'attestation éteint les deux messages : n'en nommer qu'un tromperait.
+      ['set_woocommerce_automation', { automation: 'order_paid', customers_consent_attested: false }, null],
+      ['set_woocommerce_automation', { automation: 'x' }, null],
+    ] as ReadonlyArray<readonly [string, Record<string, unknown>, string | null]>) {
+      expect(await ex.nomActuel('esp', nom, args), `${nom} ${JSON.stringify(args)}`).toBe(attendu);
+    }
+  });
+
   it('une consigne, sans agent de Meta sur le numéro : aucun nom, et aucune consigne lue', async () => {
     agentConnu = null;
     expect(await ex.nomActuel('esp', 'update_meta_agent_skill', { skill_id: META })).toBeNull();
     agentConnu = 'agent-1';
+  });
+
+  it('🔴 une automation HubSpot se nomme comme à l’écran : deux workflows, ou deux délais d’un même rendez-vous, ne se confondent pas', async () => {
+    const nomme = async (ligne: Record<string, unknown>, scenario: string | null = 'Relance devis', rayon = 'hubspot') => {
+      const lignes = {
+        lignes: { lire: async (t: string, id: string) => { expect([t, id]).toEqual(['esp', OBJET]); return { id: OBJET, workflowId: 'wf', ...ligne }; } },
+        workflows: { getById: async (id: string, t: string) => { expect([id, t]).toEqual(['wf', 'esp']); return scenario === null ? null : { name: scenario, rayon }; } },
+      };
+      return creerExecuteurCsm({ hubspot: { lignes } } as unknown as DepsMcp).nomActuel('esp', 'set_hubspot_line', { line_id: OBJET });
+    };
+    const WORKFLOW = { famille: 'workflow', config: {}, nom: 'Lancé par un workflow HubSpot' };
+    expect(await nomme(WORKFLOW)).toBe('Relance devis');
+    expect(await nomme(WORKFLOW, null)).toBe('Lancé par un workflow HubSpot');
+    expect(await nomme(WORKFLOW, 'Un autre scénario', 'builder')).toBe('Lancé par un workflow HubSpot');
+    const rdv = (delaiMinutes: number, sens: string) => nomme({ famille: 'rdv', nom: 'Rendez-vous hs_rdv', config: { fieldKey: 'hs_rdv', delaiMinutes, sens } });
+    expect(await rdv(2880, 'avant')).toBe('Rendez-vous hs_rdv, 2 j avant');
+    expect(await rdv(180, 'avant')).toBe('Rendez-vous hs_rdv, 3 h avant');
+    expect(await rdv(45, 'apres')).toBe('Rendez-vous hs_rdv, 45 min après');
+    expect(await nomme({ famille: 'etape', config: {}, nom: 'Étape Devis envoyé' })).toBe('Étape Devis envoyé');
   });
 
   it('un tableau désigné par son nom, un uuid en majuscules, un autre outil', async () => {

@@ -8845,8 +8845,9 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   la console, son refus ouvre l'écran où la personne la fait et entoure EXACTEMENT son bouton quand il est cartographié
   (`BOUTONS_DES_EXCLUSIONS`, `src/csm/console/cibles.ts` : l'entrée du fil porte `emmener` et `montrer`, comme une
   action), et donne au CSM le lien du geste à écrire tel quel (les objets `campagne_supprimer`, `campagne_arreter`,
-  `segment_supprimer`, `etiquette_supprimer`, et `agent_meta_supprimer` pour les six suppressions de l'agent de Meta, sa
-  clé portant le genre et l'identifiant de Meta) ; un objet que l'appel ne désigne pas (un segment par son nom) n'ouvre que
+  `segment_supprimer`, `etiquette_supprimer`, `hubspot_automation_supprimer`, `integration_debrancher`, dont la clé est
+  l'outil lui-même, et `agent_meta_supprimer` pour les six suppressions de l'agent de Meta, sa clé portant le genre et
+  l'identifiant de Meta) ; un objet que l'appel ne désigne pas (un segment par son nom) n'ouvre que
   l'écran, et le refus dit où lire son identifiant. Sans bouton cartographié, le refus garde la consigne de la faire
   faire (`emmener`, le geste dit) ; dans un suivi, où personne ne regarde, il reste nu. `chercher_outils` rend aussi
   l'écran et le bouton d'une exclusion cartographiée (`geste`, avec `si` pour le seul appel exclu d'un outil permis).
@@ -8870,7 +8871,14 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   agent), l'appel n'en portant que l'identifiant). Et
   une écriture dont le RÉSULTAT porte du texte de tiers (`ECRITURES_QUI_RENDENT_DU_TIERS` : la transcription, la fiche
   que rend `update_contact`) compte comme une lecture de tiers pour l'accord des écritures suivantes : sans quoi la
-  réduction des anciens résultats laisserait ce texte entier sans plus rien faire attendre. La fiche d'un contact
+  réduction des anciens résultats laisserait ce texte entier sans plus rien faire attendre. 🔴 **Allumer un message qui
+  part tout seul à de vrais clients attend toujours l'accord** (parité des deux CSM, lot 10 : `allumeUnMessage`,
+  `src/csm/console/fil.ts`, raison `allumage`, qui passe avant les autres) : `set_shopify_message`, allumé par défaut quand
+  `active` manque, `set_woocommerce_automation` et `set_hubspot_line` n'ont pas de page du oui, l'accord en tient lieu ;
+  éteindre est direct. Toute valeur illisible compte comme un allumage. Le remplacement d'un premier message, de la liste
+  des champs HubSpot, de « Créer des tâches » (tout le portail) et le retrait d'une attestation relèvent d'`ecrasement` ; une
+  attestation donnée sans rien allumer, de la raison `attestation`. Dès qu'un appel porte `customers_consent_attested: true`
+  (`atteste`), l'accord montre l'attestation, et son clic la vaut. La fiche d'un contact
   s'ouvre par `/contacts?contact=<id>` (route `GET /tenants/:t/contacts/:id/fiche`, admin, 404 sans lecture pour un
   identifiant qui n'est pas un uuid), retiré de l'adresse à la fermeture ; ouverte ainsi, la fenêtre (`Modale`,
   `aCoteDuPanneau`) laisse la colonne du CSM au-dessus d'elle dès 1024 px, et le cadre d'un repère dans une fenêtre

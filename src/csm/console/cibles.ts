@@ -1,6 +1,7 @@
 import {
   CHEMIN_CSM, cleDEtiquette, cleDOutilDAgent, cleDeSuppression, estCleSure, estIdCsm, GENRES_AGENT_META, OBJETS_CSM, TESTID_CSM,
-  TESTID_DES_REPERES, type CibleConsole, type GenreAgentMeta, type OngletAgentCsm, type OngletAgentMeta, type TypeObjetCsm,
+  TESTID_DES_REPERES, type CibleConsole, type FonctionHubspotCsm, type GenreAgentMeta, type OngletAgentCsm, type OngletAgentMeta,
+  type TypeObjetCsm,
 } from '../../../web/lib/partage/cibles-console';
 import { SOCLE_FIELDS } from '../../../web/lib/partage/champs';
 
@@ -56,6 +57,18 @@ function ongletDeLaFiche(args: Record<string, unknown>): OngletAgentCsm {
   if (touche('modele')) return 'modele';
   return 'identite';
 }
+
+/** Chaque fonction de `set_hubspot_features`, et le nom de sa ligne à l'écran (lot 10). */
+const FONCTIONS_HUBSPOT: ReadonlyArray<readonly [string, FonctionHubspotCsm]> = [
+  ['analysis', 'analyse'], ['handover', 'passage'], ['unreachable', 'injoignable'], ['reply', 'reponse'], ['templates', 'modeles'],
+  ['workflows', 'workflows'], ['automations', 'automations'], ['stop', 'stop'], ['lists', 'listes'], ['create_tasks', 'taches'],
+];
+/** Les deux automations de `set_woocommerce_automation`, sous le nom de leur ligne à l'écran (une clé héritée n'en est pas une). */
+const AUTOMATIONS_WOO_DE_L_OUTIL: Readonly<Record<string, string | undefined>> = Object.assign(Object.create(null) as Record<string, string>, {
+  order_paid: 'commande_payee', order_completed: 'commande_expediee',
+});
+/** Un uuid reçu en majuscules, que la base rend en minuscules : l'écran porte le second. */
+const minuscules = (v: unknown): unknown => (typeof v === 'string' ? v.toLowerCase() : v);
 
 /** Un onglet de la fiche de l'agent de l'appel (`agent_id`), son contenu entouré ; sans agent lisible, la liste. */
 const ongletDeLAgent = (onglet: OngletAgentCsm | ((args: Record<string, unknown>) => OngletAgentCsm)): LecteurDeCible => (args) => {
@@ -332,6 +345,30 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   // Ils arrivent consentants, le consentement étant géré dans HubSpot (`importerContactsListeHubspot`), comme dans la console.
   import_hubspot_list: () => ({ chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactsListe }),
 
+  // 🔴 HUBSPOT, SHOPIFY ET WOOCOMMERCE (parité des deux CSM, lot 10) : une automation montre sa ligne, dans Scénario >
+  // Automation ; ce qui se règle sur la carte HubSpot, sa ligne ou son bloc, volet déplié ; la synchro d'un numéro, l'Accueil.
+  create_hubspot_line: (_args, v) => ligne(CHEMIN_CSM.automationsHubspot, TESTID_CSM.hubspotAutomation, uuid(lu(v, 'line', 'id'))),
+  set_hubspot_line: (args, v) => ligne(CHEMIN_CSM.automationsHubspot, TESTID_CSM.hubspotAutomation, uuid(minuscules(args.line_id), lu(v, 'line', 'id'))),
+  set_hubspot_features: (args) => {
+    const changees = FONCTIONS_HUBSPOT.filter(([c]) => args[c] !== undefined);
+    return {
+      chemin: CHEMIN_CSM.integration('hubspot'),
+      testid: changees.length === 1 ? TESTID_CSM.hubspotFonction(changees[0]![1]) : TESTID_CSM.hubspotFonctions,
+    };
+  },
+  set_hubspot_fields: () => ({ chemin: CHEMIN_CSM.integration('hubspot'), testid: TESTID_CSM.hubspotChamps }),
+  set_hubspot_inbox: () => ({ chemin: CHEMIN_CSM.integration('hubspot'), testid: TESTID_CSM.hubspotInbox }),
+  set_hubspot_sync: (args, v) => ligne(CHEMIN_CSM.accueil, TESTID_CSM.hubspotSynchro, cle(lu(v, 'phone_number_id'), args.phone_number_id)),
+  set_shopify_message: (args) => ligne(CHEMIN_CSM.automationsShopify, TESTID_CSM.shopifyAutomation, cle(args.event)),
+  // L'attestation seule (cochée ou retirée) montre sa case ; dès qu'un message s'allume ou s'éteint, sa ligne.
+  set_woocommerce_automation: (args) => {
+    const l = AUTOMATIONS_WOO_DE_L_OUTIL[String(args.automation)];
+    return args.active === undefined && args.customers_consent_attested !== undefined
+      ? { chemin: CHEMIN_CSM.automationsWoocommerce, testid: TESTID_CSM.wooAttestation }
+      : ligne(CHEMIN_CSM.automationsWoocommerce, TESTID_CSM.wooAutomation, l ?? null);
+  },
+  withdraw_shopify_consent: () => ({ chemin: CHEMIN_CSM.automationsShopify, testid: TESTID_CSM.shopifyAttestation }),
+
   // 🔴 LES CONTACTS, LES CHAMPS ET L'INBOX (parité des deux CSM, lot 7). Une fiche s'ouvre par son identifiant, la section
   // écrite entourée : le nom et un champ de base, ses champs de base ; un champ créé, ses champs créés ; le blocage, sa
   // modération. 🔴 Ni étiquette ni consentement ne passent par `update_contact` (son outil le refuse) : le consentement
@@ -445,10 +482,8 @@ export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
  */
 export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
   // Les contacts, les champs et l'Inbox en sont sortis au lot 7 de la parité ; les scénarios, les formulaires, les modèles
-  // d'e-mail, les messages RCS et les publicités, au lot 8 ; l'agent de Meta, au lot 9.
-  // HubSpot, Shopify et WooCommerce.
-  'create_hubspot_line', 'set_hubspot_features', 'set_hubspot_fields', 'set_hubspot_inbox', 'set_hubspot_line',
-  'set_hubspot_sync', 'set_shopify_message', 'set_woocommerce_automation', 'withdraw_shopify_consent',
+  // d'e-mail, les messages RCS et les publicités, au lot 8 ; l'agent de Meta, au lot 9 ; HubSpot, Shopify et WooCommerce, au
+  // lot 10.
   // Le reste du catalogue.
   'buy_credit', 'change_plan_quantity',
   'create_channel_link', 'create_group', 'import_mcp_tools',
@@ -540,6 +575,11 @@ const suppressionDeLAgentMeta = (
   },
 });
 
+/** Débrancher un outil (lot 10) : son bouton, à une place fixe. L'appel ne porte aucun argument, la clé est l'outil lui-même. */
+const debranchement = (outil: string, libelle: string, lecture: string, note: string): BoutonDExclusion => ({
+  libelle, objet: 'integration_debrancher', ecran: OBJETS_CSM.integration_debrancher.cible(outil).chemin, lecture, note, cle: () => outil,
+});
+
 /**
  * 🔴 LE BOUTON DE CHAQUE EXCLUSION (parité des deux CSM, décision 4 de la spec, décision 3 du plan de la cartographie des
  * campagnes) : un outil que le CSM de la console n'appelle JAMAIS (`jamaisDansLaConsole`) se fait faire, et son refus
@@ -583,6 +623,23 @@ export const BOUTONS_DES_EXCLUSIONS: Readonly<Record<string, BoutonDExclusion>> 
     'l’agent ne se sert plus de ce document, que Meta ne rend pas'),
   delete_meta_agent_tool: suppressionDeLAgentMeta('outil', 'tool_id', 'list_meta_agent_tools',
     'l’agent ne peut plus s’en servir aussitôt, et Meta le supprime au prochain envoi des outils'),
+  // HubSpot, Shopify, WooCommerce et Klaviyo (lot 10).
+  delete_hubspot_line: {
+    libelle: 'Supprimer', objet: 'hubspot_automation_supprimer', ecran: CHEMIN_CSM.automationsHubspot,
+    cle: (args) => uuid(minuscules(args.line_id)), lecture: 'list_hubspot_lines',
+    note: 'ses parcours en cours s’arrêtent, et son scénario n’est plus proposé nulle part ; pour l’arrêter seulement, vous'
+      + ' pouvez l’éteindre vous-même (set_hubspot_line)',
+  },
+  disconnect_shopify: debranchement('shopify', 'Débrancher', 'get_shopify_state',
+    'plus aucun message de la boutique ne part, et ses parcours en cours s’arrêtent'),
+  disconnect_woocommerce: debranchement('woocommerce', 'Débrancher', 'get_woocommerce_state',
+    'ses messages s’éteignent ; les contacts et les commandes restent'),
+  disconnect_klaviyo: debranchement('klaviyo', 'Débrancher', 'get_klaviyo_state',
+    'sa clé et les segments suivis s’effacent, plus rien ne se synchronise ; les contacts déjà importés restent'),
+  disconnect_hubspot: debranchement('hubspot', 'Déconnexion complète', 'get_hubspot_state',
+    'l’interrupteur de la synchro, sur l’Accueil, ouvre la fenêtre qui porte ce bouton (synchro en pause ou espace sans numéro,'
+      + ' le bouton est sur la carte) ; tous les numéros de l’espace cessent de se synchroniser. Pour une pause seulement, vous'
+      + ' pouvez la mettre vous-même (set_hubspot_sync)'),
 };
 
 /**

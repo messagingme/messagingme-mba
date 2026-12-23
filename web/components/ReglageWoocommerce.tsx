@@ -13,6 +13,7 @@ import { useFermeture } from '@/lib/use-offre';
 import { TEXTE_ATTESTATION_SHOPIFY } from '@/lib/partage/shopify-messages';
 import { attesterWoo, debrancherWoo, demanderBranchementWoo, lireWoo, type EtatWooVue } from '@/lib/api-woocommerce';
 import { ShopifyRattrapage } from '@/components/ShopifyRattrapage';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** Tant qu'une demande est en cours (le marchand chez WordPress, puis la finalisation), la carte se relit à ce rythme. */
 const RELIRE_MS = 3_000;
@@ -140,7 +141,7 @@ function WooOuvert({ tenantId }: { tenantId: string }) {
                 {b.adresse}{b.brancheeLe ? ` · ${t(`branchée le ${formatDate(b.brancheeLe, locale)}`, `connected on ${formatDate(b.brancheeLe, locale)}`)}` : ''}
               </p>
             </div>
-            <Bouton type="button" taille="petite" variante="secondaire" disabled={enCours} onClick={() => void debrancher()} data-testid="woocommerce-debrancher">
+            <Bouton type="button" taille="petite" variante="secondaire" disabled={enCours} onClick={() => void debrancher()} data-testid={TESTID_CSM.wooDebrancher}>
               {t('Débrancher', 'Disconnect')}
             </Bouton>
           </div>

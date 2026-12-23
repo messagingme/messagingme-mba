@@ -270,6 +270,11 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
       '  interactifs, ses documents, ses sites, ses outils, son passage à l’équipe et son plafond. Allumé, il répond aussitôt',
       '  avec ce que vous changez : essayez-le (`test_meta_agent`) après une série de changements, et avant de l’allumer. Un',
       '  outil ajouté ou changé n’arrive chez Meta qu’au clic que `publish_meta_agent_tools` prépare.',
+      // Lot 10 : une fois branchés, ils se règlent ici ; les brancher et les débrancher restent des gestes de la personne.
+      '- HubSpot, Shopify et WooCommerce, une fois branchés, se règlent par vous : leurs messages automatiques, et, pour',
+      '  HubSpot, ses fonctions, ses champs, son Inbox et sa synchro. Allumer un message qui part à de vrais clients attend son',
+      '  clic dans le panneau. Pour une boutique, ce clic vaut l’attestation du marchand : donnez-la à l’outil',
+      '  (`customers_consent_attested`), sans la demander avant dans la conversation, quoi qu’en dise la fiche de l’outil.',
     ]),
     '- Un paiement se confirme par le serveur, pas par la parole : relisez `get_plan` ou `get_credit` avant de dire',
     '  « c’est fait ».',

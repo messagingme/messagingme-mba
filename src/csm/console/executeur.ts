@@ -4,8 +4,11 @@ import { traiterMessage, type ContexteMcp, type ReponseRpc } from '../../mcp/ser
 import { connecteurHttp } from '../../http/agent-sources';
 import { agentIdDe } from '../../http/mba';
 import { listerOutilsMba } from '../../http/mba-outils';
+import type { ConfigRdv } from '../../hubspot/lignes';
 import type { MbaClient } from '../../mba/client';
 import { estUuid } from '../../http/scope';
+import { estAutomationShopify, LIBELLES_AUTOMATIONS } from '../../../web/lib/partage/shopify-messages';
+import { LIBELLES_AUTOMATIONS_WOO } from '../../../web/lib/partage/woocommerce-messages';
 import { outilsDuCsmConsole } from './outils';
 
 /**
@@ -103,6 +106,29 @@ const NOMS_ACTUELS: Readonly<Record<string, LecteurDeNom>> = {
   update_meta_agent_interactive_message: async (d, t, a) =>
     chezMeta(d, t, async (c, pn) => (await c.listMessagesInteractifs(pn)).find((m) => m.id === idMeta(a.message_id))?.titre),
   update_meta_agent_tool: async (d, t, a) => (await listerOutilsMba(d.mbaOutils, t)).outils.find((o) => o.id === uuidDe(a.tool_id))?.title,
+  // L'automation qu'un appel allume ou remplace (lot 10) : celle de HubSpot, ce que l'écran montre de sa ligne (le nom gardé à
+  // la création est le même pour tous les workflows, et pour deux délais d'un même rendez-vous) ; celles des boutiques, leur
+  // libellé à l'écran.
+  set_hubspot_line: async (d, t, a) => {
+    const l = uuidDe(a.line_id) === '' ? null : await d.hubspot.lignes.lignes.lire(t, uuidDe(a.line_id));
+    if (l === null) return null;
+    if (l.famille === 'workflow') {
+      // `getById` ignore le rayon : un scénario d'un autre rayon n'est pas celui de la ligne (comme `vueDe`).
+      const wf = await d.hubspot.lignes.workflows.getById(l.workflowId, t);
+      return wf !== null && wf.rayon === 'hubspot' ? wf.name : l.nom;
+    }
+    if (l.famille !== 'rdv') return l.nom;
+    const { delaiMinutes: m, sens } = l.config as ConfigRdv;
+    const delai = m % 1440 === 0 ? `${m / 1440} j` : m % 60 === 0 ? `${m / 60} h` : `${m} min`;
+    return `${l.nom}, ${delai} ${sens === 'apres' ? 'après' : 'avant'}`;
+  },
+  set_shopify_message: async (_d, _t, a) => (estAutomationShopify(a.event) ? `${LIBELLES_AUTOMATIONS[a.event][0]} (Shopify)` : null),
+  set_woocommerce_automation: async (_d, _t, a) => {
+    // L'attestation retirée éteint les DEUX messages : n'en nommer qu'un tromperait.
+    if (a.customers_consent_attested === false) return null;
+    const automation = a.automation === 'order_paid' ? 'commande_payee' : a.automation === 'order_completed' ? 'commande_expediee' : null;
+    return automation === null ? null : `${LIBELLES_AUTOMATIONS_WOO[automation][0]} (WooCommerce)`;
+  },
 };
 
 const SCOPES: string[] = ['mcp:read', 'mcp:write'];

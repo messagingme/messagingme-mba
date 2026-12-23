@@ -159,6 +159,21 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   delete_meta_agent_website: ['Je vous montre le bouton qui retire le site', 'Showing you the button that removes the website'],
   delete_meta_agent_file: ['Je vous montre le bouton qui supprime le document', 'Showing you the button that deletes the document'],
   delete_meta_agent_tool: ['Je vous montre le bouton qui supprime l’outil', 'Showing you the button that deletes the tool'],
+  // HubSpot, Shopify et WooCommerce (parité des deux CSM, lot 10), débranchements compris : le CSM ne les fait jamais.
+  create_hubspot_line: ['Je prépare une automation HubSpot, éteinte', 'Preparing a HubSpot automation, off'],
+  set_hubspot_line: ['Je règle l’automation HubSpot', 'Adjusting the HubSpot automation'],
+  set_hubspot_features: ['Je règle ce qui est branché entre Messaging Me et HubSpot', 'Setting what is connected between Messaging Me and HubSpot'],
+  set_hubspot_fields: ['Je choisis les champs HubSpot à importer', 'Choosing the HubSpot fields to import'],
+  set_hubspot_inbox: ['Je règle vos conversations dans l’Inbox HubSpot', 'Setting your conversations in the HubSpot inbox'],
+  set_hubspot_sync: ['Je règle la synchronisation HubSpot du numéro', 'Setting the HubSpot sync of the number'],
+  set_shopify_message: ['Je règle le message automatique de votre boutique Shopify', 'Setting your Shopify store’s automatic message'],
+  withdraw_shopify_consent: ['Je retire l’attestation de votre boutique Shopify', 'Withdrawing your Shopify store’s attestation'],
+  set_woocommerce_automation: ['Je règle le message automatique de votre boutique WooCommerce', 'Setting your WooCommerce store’s automatic message'],
+  delete_hubspot_line: ['Je vous montre le bouton qui supprime l’automation HubSpot', 'Showing you the button that deletes the HubSpot automation'],
+  disconnect_shopify: ['Je vous montre le bouton qui débranche votre boutique Shopify', 'Showing you the button that disconnects your Shopify store'],
+  disconnect_woocommerce: ['Je vous montre le bouton qui débranche votre boutique WooCommerce', 'Showing you the button that disconnects your WooCommerce store'],
+  disconnect_klaviyo: ['Je vous montre le bouton qui débranche Klaviyo', 'Showing you the button that disconnects Klaviyo'],
+  disconnect_hubspot: ['Je vous montre où déconnecter HubSpot', 'Showing you where to disconnect HubSpot'],
 };
 
 /**
@@ -223,16 +238,75 @@ const ECRASEMENTS: Readonly<Record<string, readonly [string, string]>> = {
     'Ce réglage remplace d’un coup tous les plafonds de votre Business Manager chez Meta, partagés avec vos autres numéros et espaces ; retirer le plafond laisse la dépense de l’agent sans borne. Il attend votre accord :',
     'This setting replaces at once all the caps of your Business Manager at Meta, shared with your other numbers and workspaces; removing the cap leaves the agent’s spending without a limit. It waits for your consent:',
   ],
+  // HubSpot, Shopify et WooCommerce (lot 10). Allumée ou éteinte, l'automation garde son état : l'appel ne le dit pas.
+  set_hubspot_line: [
+    'Cette modification remplace le premier message de cette automation HubSpot. Si elle reste allumée, le nouveau part dès le prochain envoi. Elle attend votre accord :',
+    'This change replaces the first message of this HubSpot automation. If it stays on, the new one goes out from the next send. It waits for your consent:',
+  ],
+  set_shopify_message: [
+    'Cette modification remplace le premier message de cette automation Shopify et la laisse éteinte. Elle attend votre accord :',
+    'This change replaces the first message of this Shopify automation and leaves it off. It waits for your consent:',
+  ],
+  set_hubspot_fields: [
+    'Cette modification remplace toute la liste des champs HubSpot importés : un champ absent de la nouvelle liste n’est plus mis à jour sur les fiches. Elle attend votre accord :',
+    'This change replaces the whole list of imported HubSpot fields: a field missing from the new list is no longer updated on the records. It waits for your consent:',
+  ],
+  // 🔴 « Créer des tâches » est un réglage du PORTAIL, pas de l'espace.
+  set_hubspot_features: [
+    'Ce réglage change « Créer des tâches dans HubSpot » pour tout le portail HubSpot, donc aussi pour les autres espaces qui y sont reliés ; s’il change d’autres fonctions, elles sont dans le détail. Il attend votre accord :',
+    'This setting changes “Create tasks in HubSpot” for the whole HubSpot portal, so also for the other workspaces linked to it; if it changes other features, they are in the details. It waits for your consent:',
+  ],
+  set_woocommerce_automation: [
+    'Ce geste retire l’attestation de votre boutique WooCommerce : ses deux messages automatiques s’éteignent, un rattrapage de commandes en cours s’arrête, et rien ne se rallume sans une nouvelle attestation. Il attend votre accord :',
+    'This withdraws your WooCommerce store’s attestation: its two automatic messages turn off, a running order catch-up stops, and nothing turns on again without a new attestation. It waits for your consent:',
+  ],
+  withdraw_shopify_consent: [
+    'Ce geste retire l’attestation de votre boutique Shopify : ses messages automatiques s’éteignent, un rattrapage de commandes en cours s’arrête, et rien ne se rallume sans une nouvelle attestation. Il attend votre accord :',
+    'This withdraws your Shopify store’s attestation: its automatic messages turn off, a running order catch-up stops, and nothing turns on again without a new attestation. It waits for your consent:',
+  ],
 };
+/** Les outils qui règlent une automation d'une boutique ou de HubSpot (lot 10) : leur accord la nomme, elle ne change pas de nom. */
+const MESSAGES_AUTOMATIQUES: ReadonlySet<string> = new Set(['set_shopify_message', 'set_woocommerce_automation', 'set_hubspot_line']);
 /** L'écrasement des valeurs de fiches de contacts (relecture du lot 7), et de toute écriture sans phrase à elle. */
 const ECRASEMENT_DE_FICHES: readonly [string, string] = [
   'Cette écriture remplace ou vide des valeurs sur des fiches de contacts, sans retour arrière. Elle attend votre accord :',
   'This change replaces or clears values on contact records, with no way back. It waits for your consent:',
 ];
 
-/** La phrase d'accord d'un écrasement, selon l'outil qui l'attend. */
-function phraseDEcrasement(outil: string): readonly [string, string] {
-  return (Object.hasOwn(ECRASEMENTS, outil) ? ECRASEMENTS[outil] : undefined) ?? ECRASEMENT_DE_FICHES;
+/** Ce que l'admin accorde, par raison ; l'écrasement a une phrase par outil (`ECRASEMENTS`). */
+const PHRASES_DACCORD: Readonly<Record<string, readonly [string, string]>> = {
+  // Parité des deux CSM, lot 10 : ce clic tient lieu de la page du oui des autres automations.
+  allumage: [
+    'Avec ce réglage, ce message automatique est allumé : il part ensuite tout seul à vos clients, à chaque événement, et Meta facture chaque envoi. Un modèle donné remplace son premier message. Il attend votre accord :',
+    'With this setting, this automatic message is on: it then goes out by itself to your customers, at each event, and Meta charges for each send. A template given replaces its first message. It waits for your consent:',
+  ],
+  attestation: [
+    'Ce réglage enregistre, en votre nom, l’attestation que les clients de votre boutique ont accepté vos messages WhatsApp, offres comprises, sans allumer de message. Pour WooCommerce, ses messages standard partent alors en validation chez Meta. Il attend votre accord :',
+    'This setting records, in your name, the attestation that your store’s customers agreed to receive your WhatsApp messages, offers included, without turning any message on. For WooCommerce, its standard messages are then sent to Meta for approval. It waits for your consent:',
+  ],
+  sortie: ['Le CSM veut appeler une adresse hors de Messaging Me :', 'The assistant wants to call an address outside Messaging Me:'],
+  // Parité des deux CSM, lot 5 : l'effet en clair, ce que l'import crée et ce qu'il déclare.
+  import: [
+    'Cet import crée ou complète des fiches de contacts, déclarées consentantes à vos messages WhatsApp sous l’attestation donnée pour votre boutique ou votre outil (pour une liste HubSpot, le consentement géré dans HubSpot) ; les fiches créées prennent des places de votre offre. Il attend votre accord :',
+    'This import creates or updates contact records, declared as consenting to your WhatsApp messages under the attestation given for your store or tool (for a HubSpot list, the consent managed in HubSpot); the records created take places in your plan. It waits for your consent:',
+  ],
+  // Parité des deux CSM, lot 7 : le coût se dit avant de partir, comme le bouton « Transcrire » de l'Inbox.
+  cout: [
+    'Transcrire ce vocal est payé sur le crédit IA de votre espace, sauf s’il est déjà transcrit (une traduction dans une autre langue est payée en plus). Il attend votre accord :',
+    'Transcribing this voice message is paid from your workspace’s AI credit, unless it is already transcribed (a translation into another language is paid on top). It waits for your consent:',
+  ],
+};
+/** Une écriture après une lecture de tiers, et toute raison qu'une API plus récente ajouterait. */
+const ACCORD_APRES_LECTURE: readonly [string, string] = [
+  'Le CSM a lu des messages ou des fiches de vos contacts ; avant de faire ce réglage, il vous demande votre accord :',
+  'The assistant read your contacts’ messages or records; before making this change, it asks for your consent:',
+];
+
+/** La phrase d'un accord. */
+function phraseDAccord({ raison, outil }: { raison?: string; outil: string }): readonly [string, string] {
+  // Relecture du lot 7 : l'action en masse de la console fait cliquer ; le CSM n'écrase ni ne vide rien de lui-même.
+  if (raison === 'ecrasement') return (Object.hasOwn(ECRASEMENTS, outil) ? ECRASEMENTS[outil] : undefined) ?? ECRASEMENT_DE_FICHES;
+  return (raison !== undefined && Object.hasOwn(PHRASES_DACCORD, raison) ? PHRASES_DACCORD[raison] : undefined) ?? ACCORD_APRES_LECTURE;
 }
 
 /**
@@ -1344,32 +1418,26 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
       {seance?.accord && (
         <div className="border-t border-alerte-300 bg-alerte-50 px-4 py-3 text-sm" data-testid="csm-accord">
           <p className="font-medium text-alerte-900">
-            {seance.accord.raison === 'sortie'
-              ? t('Le CSM veut appeler une adresse hors de Messaging Me :', 'The assistant wants to call an address outside Messaging Me:')
-              : seance.accord.raison === 'import'
-                // Parité des deux CSM, lot 5 : l'effet en clair, ce que l'import crée et ce qu'il déclare.
-                ? t('Cet import crée ou complète des fiches de contacts, déclarées consentantes à vos messages WhatsApp sous l’attestation donnée pour votre boutique ou votre outil (pour une liste HubSpot, le consentement géré dans HubSpot) ; les fiches créées prennent des places de votre offre. Il attend votre accord :',
-                  'This import creates or updates contact records, declared as consenting to your WhatsApp messages under the attestation given for your store or tool (for a HubSpot list, the consent managed in HubSpot); the records created take places in your plan. It waits for your consent:')
-                : seance.accord.raison === 'cout'
-                  // Parité des deux CSM, lot 7 : le coût se dit avant de partir, comme le bouton « Transcrire » de l'Inbox.
-                  ? t('Transcrire ce vocal est payé sur le crédit IA de votre espace, sauf s’il est déjà transcrit (une traduction dans une autre langue est payée en plus). Il attend votre accord :',
-                    'Transcribing this voice message is paid from your workspace’s AI credit, unless it is already transcribed (a translation into another language is paid on top). It waits for your consent:')
-                  : seance.accord.raison === 'ecrasement'
-                    // Relecture du lot 7 : l'action en masse de la console fait cliquer ; le CSM n'écrase ni ne vide rien de lui-même.
-                    ? t(...phraseDEcrasement(seance.accord.outil))
-                    : t('Le CSM a lu des messages ou des fiches de vos contacts ; avant de faire ce réglage, il vous demande votre accord :',
-                      'The assistant read your contacts’ messages or records; before making this change, it asks for your consent:')}
+            {t(...phraseDAccord(seance.accord))}
           </p>
           <p className="mt-1 text-ink-900">{libelleOutil(seance.accord.outil, t)}</p>
           {seance.accord.destination && <p className="mt-1 break-all font-medium text-ink-900" data-testid="csm-accord-destination">{seance.accord.destination}</p>}
           {/* Lot 8 : l'objet dont le contenu serait remplacé, par son nom ; l'appel n'en porte que l'identifiant. Absent d'une API d'avant. */}
           {typeof seance.accord.objet === 'string' && (
             <p className="mt-1 break-words font-medium text-ink-900" data-testid="csm-accord-objet">
-              {t(`Nom actuel : « ${seance.accord.objet} »`, `Current name: “${seance.accord.objet}”`)}
+              {MESSAGES_AUTOMATIQUES.has(seance.accord.outil)
+                ? t(`Automation : « ${seance.accord.objet} »`, `Automation: “${seance.accord.objet}”`)
+                : t(`Nom actuel : « ${seance.accord.objet} »`, `Current name: “${seance.accord.objet}”`)}
             </p>
           )}
-          {/* 🔴 L'attestation légale que ce rattrapage enregistre en votre nom : posée seulement si vous l'avez dite au CSM. */}
-          {seance.accord.attestation === true && (
+          {/* Les deux relances du panier sont exclusives (Julien, 2026-11-20). */}
+          {seance.accord.outil === 'set_shopify_message' && seance.accord.raison === 'allumage' && seance.accord.arguments.includes('checkout_abandoned') && (
+            <p className="mt-1 text-ink-900" data-testid="csm-accord-relance">
+              {t('Si l’autre relance de panier est allumée, elle s’éteint.', 'If the other checkout reminder is on, it turns off.')}
+            </p>
+          )}
+          {/* 🔴 L'attestation du marchand que l'appel enregistre EN PLUS de ce qu'il fait ; seule, la phrase d'accord la dit. */}
+          {seance.accord.attestation === true && seance.accord.raison !== 'attestation' && (
             <p className="mt-1 font-medium text-ink-900" data-testid="csm-accord-attestation">
               {t('Il enregistre aussi, en votre nom, l’attestation que les clients de votre boutique ont accepté vos messages WhatsApp, offres comprises.',
                 'It also records, in your name, the attestation that your store’s customers agreed to receive your WhatsApp messages, offers included.')}

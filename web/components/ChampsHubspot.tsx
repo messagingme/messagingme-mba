@@ -7,6 +7,8 @@ import { inputCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 import { useInstallationHubspot } from '@/lib/hubspot-installation';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import {
   CHAMPS_HUBSPOT_MAX, DEBUTS_MAX, ID_DOCUMENT, debutsDe, debutsTropNombreux, accesAAutoriser, basculerChamp, caseGrisee, champsSelectionnes, corpsDesChamps, groupesDeChamps, idChamp, portailLisible, selectionDe, selectionModifiee,
 } from '@/lib/hubspot-champs';
@@ -106,10 +108,11 @@ export function ChampsHubspot({ tenantId }: { tenantId: string }) {
     calcule: t('Calculés', 'Computed'),
   };
   const groupes = portail ? groupesDeChamps(portail, recherche, selection) : [];
+  const modifie = selectionModifiee(selection, enregistree) || debuts !== debutsEnregistres;
   const libelle = statut === 'saving' ? t('enregistrement…', 'saving…') : statut === 'saved' ? t('enregistré', 'saved') : '';
 
   return (
-    <div className="mt-4 border-t border-ink-50 pt-4" data-testid="integration-hubspot-champs">
+    <div className="mt-4 border-t border-ink-50 pt-4" data-testid="integration-hubspot-champs" {...(modifie ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-semibold text-ink-900">{t('Champs HubSpot à importer', 'HubSpot fields to import')}</p>
         <span className="shrink-0 text-xs text-ink-500">{libelle}</span>
@@ -133,7 +136,7 @@ export function ChampsHubspot({ tenantId }: { tenantId: string }) {
       {etat === 'ok' && portail && (
         <>
           {/* Les champs sélectionnés, toujours visibles quelle que soit la recherche, chacun retiré d'une croix. */}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5" data-testid="integration-hubspot-champs-choisis">
+          <div className="mt-3 flex flex-wrap items-center gap-1.5" data-testid={TESTID_CSM.hubspotChamps}>
             {selection.size === 0 && <span className="text-xs text-ink-500">{t('Aucun champ choisi.', 'No field chosen.')}</span>}
             {champsSelectionnes(portail, selection).map((l) => (
               <span key={idChamp(l)} className="inline-flex items-center gap-1 rounded-controle bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">
@@ -244,7 +247,7 @@ export function ChampsHubspot({ tenantId }: { tenantId: string }) {
               type="button"
               data-testid="integration-hubspot-champs-enregistrer"
               onClick={enregistrer}
-              disabled={statut === 'saving' || (!selectionModifiee(selection, enregistree) && debuts === debutsEnregistres)}
+              disabled={statut === 'saving' || !modifie}
             >
               {t('Enregistrer les champs', 'Save the fields')}
             </Bouton>

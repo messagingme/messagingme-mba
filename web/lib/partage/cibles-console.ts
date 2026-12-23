@@ -76,6 +76,10 @@ export const GENRES_AGENT_META = {
 export type GenreAgentMeta = keyof typeof GENRES_AGENT_META;
 export const cleDeSuppression = (genre: GenreAgentMeta, id: string): string => `${genre}_${id}`;
 
+/** Les fonctions HubSpot de sa carte (Tools > Intégrations), telles que l'écran les nomme (parité des deux CSM, lot 10). */
+export type FonctionHubspotCsm =
+  | 'analyse' | 'passage' | 'injoignable' | 'reponse' | 'modeles' | 'workflows' | 'automations' | 'stop' | 'listes' | 'taches';
+
 /** Les `data-testid` que la console porte pour le CSM : une entrée par élément, employée par la page ET par la table. */
 export const TESTID_CSM = {
   /** La ligne d'un agent IA, dans la liste des agents. */
@@ -195,6 +199,31 @@ export const TESTID_CSM = {
   rattrapage: (plateforme: string): string => `integration-${plateforme}-rattrapage`,
   /** Les segments Klaviyo à suivre, et ce que la dernière lecture de chacun a trouvé. */
   klaviyoSegments: 'klaviyo-segments',
+  // HubSpot, Shopify et WooCommerce réglés par le CSM (parité des deux CSM, lot 10).
+  /** La liste des fonctions HubSpot de sa carte, et une fonction. */
+  hubspotFonctions: 'integration-hubspot-fonctions',
+  hubspotFonction: (champ: FonctionHubspotCsm): string => `integration-hubspot-${champ}`,
+  /** Les champs HubSpot choisis, importés sur les fiches ; la boîte de l'Inbox HubSpot. */
+  hubspotChamps: 'integration-hubspot-champs-choisis',
+  hubspotInbox: 'integration-hubspot-inbox',
+  /**
+   * La synchro HubSpot d'UN numéro, sur l'Accueil. 🔴 Elle NOMME son numéro : l'Accueil n'en montre qu'un, et la synchro d'un
+   * autre ne doit jamais être entourée à sa place.
+   */
+  hubspotSynchro: (numero: string): string => `hubspot-synchro-${numero}`,
+  /** Une automation HubSpot, sa ligne et son « Supprimer » ; une automation Shopify ou WooCommerce, sa ligne. */
+  hubspotAutomation: (id: string): string => `automations-hubspot-ligne-${id}`,
+  hubspotAutomationSupprimer: (id: string): string => `automations-hubspot-supprimer-${id}`,
+  shopifyAutomation: (evenement: string): string => `automations-shopify-${evenement}`,
+  wooAutomation: (evenement: string): string => `automations-woocommerce-${evenement}`,
+  /** L'attestation du marchand, sa case. */
+  shopifyAttestation: 'automations-shopify-attestation',
+  wooAttestation: 'automations-woocommerce-attestation',
+  /** Le bouton qui débranche un outil ; pour HubSpot, l'interrupteur de l'Accueil, qui propose « Déconnexion complète ». */
+  shopifyDebrancher: 'integration-shopify-debrancher',
+  wooDebrancher: 'woocommerce-debrancher',
+  klaviyoDebrancher: 'klaviyo-debrancher',
+  hubspotDeconnecter: 'hubspot-deconnecter',
   /** La carte du numéro WhatsApp de l'Accueil, quand l'espace en a un. */
   carteNumero: 'numero-card',
   /** La carte de l'agent de Meta de l'Accueil, son interrupteur compris. */
@@ -283,6 +312,12 @@ const PUBLICITES = ecranDeLaCarte('publicites');
 /** L'agent de Meta : une seule page, son onglet dans l'adresse, qu'elle relit quand elle change. */
 const agentMeta = (onglet: OngletAgentMeta): string => `${ecranDeLaCarte('mba-settings')}?tab=${onglet}`;
 
+/**
+ * La carte d'un outil branché dans Tools > Intégrations (parité des deux CSM, lot 5) : son ancre déplie son volet au
+ * chargement (`VoletIntegration`), celle que l'Accueil, les guides et les repères nomment déjà.
+ */
+const integration = (outil: 'shopify' | 'woocommerce' | 'klaviyo' | 'hubspot'): string => `${ecranDeLaCarte('integrations')}#integration-${outil}`;
+
 /** Les adresses de la console que les cibles ouvrent ; un identifiant y entre encodé. */
 export const CHEMIN_CSM = {
   accueil: '/accueil',
@@ -343,12 +378,20 @@ export const CHEMIN_CSM = {
   publicite: (id: string): string => `${PUBLICITES}?id=${enc(id)}`,
   /** La médiathèque (parité des deux CSM, lot 4) : dérivée de la carte, comme les campagnes. */
   medias: ecranDeLaCarte('parametres-medias'),
-  /**
-   * La carte d'un outil branché dans Tools > Intégrations (parité des deux CSM, lot 5) : son ancre déplie son volet au
-   * chargement (`VoletIntegration`), celle que l'Accueil, les guides et les repères nomment déjà.
-   */
-  integration: (outil: 'shopify' | 'woocommerce' | 'klaviyo'): string => `${ecranDeLaCarte('integrations')}#integration-${outil}`,
+  integration,
+  /** Les automations d'un outil branché, dans Scénario > Automation (lot 10). */
+  automationsHubspot: ecranDeLaCarte('automations-hubspot'),
+  automationsShopify: ecranDeLaCarte('automations-shopify'),
+  automationsWoocommerce: ecranDeLaCarte('automations-woocommerce'),
 } as const;
+
+/** Où se débranche chaque outil, et sous quel bouton (lot 10) : la clé que le refus d'un `disconnect_*` donne au CSM. */
+const DEBRANCHER: Readonly<Record<string, CibleConsole>> = {
+  shopify: { chemin: integration('shopify'), testid: TESTID_CSM.shopifyDebrancher },
+  woocommerce: { chemin: integration('woocommerce'), testid: TESTID_CSM.wooDebrancher },
+  klaviyo: { chemin: integration('klaviyo'), testid: TESTID_CSM.klaviyoDebrancher },
+  hubspot: { chemin: CHEMIN_CSM.accueil, testid: TESTID_CSM.hubspotDeconnecter },
+};
 
 /**
  * Les objets que le CSM nomme dans son texte, `[phrase](objet:type:id)` (un uuid, ou la clé d'un champ), et ce que chacun désigne : la
@@ -496,6 +539,16 @@ export const OBJETS_CSM = {
         : { chemin: agentMeta('apercu'), testid: null };
     },
   },
+  hubspot_automation_supprimer: {
+    quoi: 'le bouton « Supprimer » d’une automation HubSpot, sur sa ligne de Scénario > Automation > HubSpot : un geste de la'
+      + ' personne, jamais le vôtre',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.automationsHubspot, testid: TESTID_CSM.hubspotAutomationSupprimer(id) }),
+  },
+  integration_debrancher: {
+    quoi: 'le bouton qui débranche un outil, par sa clé : « Débrancher » sur la carte de `shopify`, `woocommerce` ou `klaviyo` ;'
+      + ' pour `hubspot`, l’interrupteur de l’Accueil, qui propose « Déconnexion complète » : un geste de la personne, jamais le vôtre',
+    cible: (cle: string): CibleConsole => (Object.hasOwn(DEBRANCHER, cle) ? DEBRANCHER[cle]! : { chemin: ecranDeLaCarte('integrations'), testid: null }),
+  },
   tunnel: {
     quoi: 'une question de la page « Connecter WhatsApp », une de ses réponses ou un bouton de sa suite, par sa clé de zone'
       + ' (pas un uuid) : l’étape que la page vous transmet donne les clés de ce qu’elle affiche',
@@ -510,9 +563,11 @@ export type TypeObjetCsm = keyof typeof OBJETS_CSM;
 /**
  * Les objets désignés par une CLÉ (`[A-Za-z0-9_-]`) plutôt que par un uuid : un champ se nomme par sa clé, une zone de la
  * page « Connecter WhatsApp » aussi (4.5), un écran par sa clé de la carte (essai 371), un objet de l'agent de Meta par son
- * genre et l'identifiant de Meta (lot 9 de la parité).
+ * genre et l'identifiant de Meta (lot 9 de la parité), un outil à débrancher par son nom (lot 10).
  */
-const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>(['champ', 'tunnel', 'ecran', 'etiquette_supprimer', 'agent_meta_supprimer']);
+const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>([
+  'champ', 'tunnel', 'ecran', 'etiquette_supprimer', 'agent_meta_supprimer', 'integration_debrancher',
+]);
 
 /** Les objets nommés par une PAIRE d'uuid (`paireDIds`) : l'outil d'un agent, sa ligne et son bouton (essai 371). */
 const OBJETS_A_PAIRE: ReadonlySet<string> = new Set<TypeObjetCsm>(['agent_outil', 'agent_outil_activer']);
@@ -532,7 +587,7 @@ const OBJETS_SUR_LE_CHEMIN: ReadonlySet<string> = new Set<TypeObjetCsm>(['tunnel
 const OBJETS_GESTES: ReadonlySet<string> = new Set<TypeObjetCsm>([
   'connecteur_cle', 'connecteur_cle_enregistrer', 'connecteur_activer', 'appel_essayer', 'appel_valeurs', 'appel_enregistrer',
   'agent_outil_activer', 'campagne_supprimer', 'campagne_arreter', 'segment_supprimer', 'etiquette_supprimer',
-  'agent_meta_supprimer',
+  'agent_meta_supprimer', 'hubspot_automation_supprimer', 'integration_debrancher',
 ]);
 
 /** Les objets d'un appel : un lien vers l'un d'eux dans le dernier message du CSM lui fait attendre son essai (4.4 f). */

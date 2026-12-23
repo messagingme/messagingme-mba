@@ -11,6 +11,8 @@ import { ChampsHubspot } from '@/components/ChampsHubspot';
 import { InboxHubspot } from '@/components/InboxHubspot';
 import { useInstallationHubspot } from '@/lib/hubspot-installation';
 import { useOffre } from '@/lib/use-offre';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { etapeHubspot, fermeeParLOffre, phraseDeLOffre, choixParDefaut, choixActuel, corpsDuChoix, choixApresBascule, envoyerAutomations, envoyerStop } from '@/lib/hubspot-choix';
 
 /**
@@ -52,6 +54,8 @@ export function ReglageHubspot({ tenantId }: { tenantId: string }) {
   // Même règle pour « Désabonnement WhatsApp » (migration 0292).
   const [stopConnue, setStopConnue] = useState(false);
   const [choix, setChoix] = useState<ChoixHubspot | null>(null);
+  // L'étape de choix a été touchée et pas validée : le CSM qui règle cette carte ne recharge pas la page par-dessus.
+  const [aValider, setAValider] = useState(false);
   const [statut, setStatut] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [erreur, setErreur] = useState<string | null>(null);
   const [tachesNonAppliquees, setTachesNonAppliquees] = useState(false);
@@ -97,6 +101,8 @@ export function ReglageHubspot({ tenantId }: { tenantId: string }) {
           enEtapeDeChoix.current = true;
         } else {
           enEtapeDeChoix.current = false;
+          // Validé ailleurs (le CSM, un autre onglet) : le choix en cours n'attend plus rien, l'écran se relit de nouveau.
+          setAValider(false);
           setChoix(choixActuel(s, portail?.routingMode, fonctionsLues.current));
         }
         setLecture('ok');
@@ -161,6 +167,7 @@ export function ReglageHubspot({ tenantId }: { tenantId: string }) {
         enregistrementEnCours.current = false;
         if (!vivant.current) return;
         enEtapeDeChoix.current = false;
+        setAValider(false);
         setValideLe(r.hubspotChoixValideLe);
         setChoix({
           analyse: r.hubspotAnalyse, passage: r.hubspotPassage, injoignable: r.hubspotInjoignable, reponse: r.hubspotReponse,
@@ -188,7 +195,7 @@ export function ReglageHubspot({ tenantId }: { tenantId: string }) {
   const basculer = (champ: Champ) => {
     if (!choix || statut === 'saving') return;
     const suivant = choixApresBascule(choix, champ);
-    if (etape === 'choisir') { setChoix(suivant); return; }
+    if (etape === 'choisir') { setChoix(suivant); setAValider(true); return; }
     setChoix(suivant);
     enregistrer(suivant, choix, champ === 'taches', envoyerAutomations({ bascule: champ }, fonctions, automationsConnue), envoyerStop({ bascule: champ }, stopConnue));
   };
@@ -249,7 +256,7 @@ export function ReglageHubspot({ tenantId }: { tenantId: string }) {
   const libelle = statut === 'saving' ? t('enregistrement…', 'saving…') : statut === 'saved' ? t('enregistré', 'saved') : '';
 
   return (
-    <section id="integration-hubspot" className={cardCls} data-testid="integration-hubspot">
+    <section id="integration-hubspot" className={cardCls} data-testid="integration-hubspot" {...(aValider ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-ink-900">HubSpot</h3>
@@ -291,11 +298,11 @@ export function ReglageHubspot({ tenantId }: { tenantId: string }) {
               {t('Choisissez ce que vous branchez', 'Choose what you connect')}
             </p>
           )}
-          <ul className="mt-2 divide-y divide-ink-50">
+          <ul className="mt-2 divide-y divide-ink-50" data-testid={TESTID_CSM.hubspotFonctions}>
             {lignes.filter((l) => (l.champ !== 'automations' || automationsConnue) && (l.champ !== 'stop' || stopConnue)).map((l) => {
               const fermee = fermeeParLOffre(l.champ, fonctions);
               return (
-                <li key={l.champ} className="flex items-start justify-between gap-3 py-3" data-testid={`integration-hubspot-${l.champ}`}>
+                <li key={l.champ} className="flex items-start justify-between gap-3 py-3" data-testid={TESTID_CSM.hubspotFonction(l.champ)}>
                   <div className="min-w-0">
                     <div className="text-sm text-ink-900">{l.titre}</div>
                     <p className="mt-0.5 text-xs text-ink-500">{l.detail}</p>

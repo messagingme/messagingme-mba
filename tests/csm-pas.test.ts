@@ -114,7 +114,7 @@ describe('un tour du CSM, à faux modèle', () => {
     expect(cree).toMatchObject({ etat: 'fait', erreur: false, emmener: '/agents', montrer: `agent-ligne-${AGENT_CREE}` });
     // Le modèle lit que la console le montre, et que la ligne porte un « voir » : il n'a pas à rouvrir l'écran.
     expect(cree.resultat?.startsWith(
-      'La console ouvre l’écran de cette action à côté du panneau (/agents) et y entoure ce qui a été fait ; la ligne de l’action porte aussi un « voir ».\n{"agent"',
+      'La console ouvre l’écran de cette action à côté du panneau (/agents) et y entoure ce qui a été fait, si l’écran le montre ; la ligne de l’action porte aussi un « voir ».\n{"agent"',
     )).toBe(true);
     // Refusé : rien ne s'ouvre, rien ne s'entoure, et son texte reste celui de l'outil.
     expect(sorties.find((s) => s.outil === 'update_agent')).toMatchObject({ etat: 'fait', erreur: true, emmener: null, montrer: null, resultat: 'agent introuvable' });

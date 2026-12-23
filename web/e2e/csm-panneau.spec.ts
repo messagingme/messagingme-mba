@@ -386,6 +386,43 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect(page.getByTestId('csm-accord-destination')).toHaveText('https://exemple.fr/faq.csv');
   });
 
+  for (const [nom, args, raison, dit, ligne] of [
+    ['set_shopify_message', '{"event":"order_paid","language":"fr"}', 'allumage', 'il part ensuite tout seul à vos clients, à chaque événement, et Meta facture chaque envoi', 'Je règle le message automatique de votre boutique Shopify'],
+    ['set_shopify_message', '{"event":"checkout_abandoned","language":"fr","customers_consent_attested":true}', 'allumage', 'Si l’autre relance de panier est allumée, elle s’éteint', 'Je règle le message automatique de votre boutique Shopify'],
+    ['set_woocommerce_automation', '{"automation":"order_paid","active":true}', 'allumage', 'il part ensuite tout seul à vos clients', 'Je règle le message automatique de votre boutique WooCommerce'],
+    ['set_hubspot_line', '{"line_id":"x","active":true}', 'allumage', 'il part ensuite tout seul à vos clients', 'Je règle l’automation HubSpot'],
+    ['set_hubspot_line', '{"line_id":"x","template":"relance"}', 'ecrasement', 'remplace le premier message de cette automation HubSpot', 'Je règle l’automation HubSpot'],
+    ['set_shopify_message', '{"event":"order_paid","language":"fr","template":"x","active":false}', 'ecrasement', 'la laisse éteinte', 'Je règle le message automatique de votre boutique Shopify'],
+    ['set_hubspot_fields', '{"fields":[]}', 'ecrasement', 'remplace toute la liste des champs HubSpot importés', 'Je choisis les champs HubSpot à importer'],
+    ['set_hubspot_features', '{"create_tasks":false}', 'ecrasement', 'pour tout le portail HubSpot', 'Je règle ce qui est branché entre Messaging Me et HubSpot'],
+    ['withdraw_shopify_consent', '{}', 'ecrasement', 'retire l’attestation de votre boutique Shopify', 'Je retire l’attestation de votre boutique Shopify'],
+    ['set_woocommerce_automation', '{"customers_consent_attested":false}', 'ecrasement', 'retire l’attestation de votre boutique WooCommerce', 'Je règle le message automatique de votre boutique WooCommerce'],
+    ['set_woocommerce_automation', '{"customers_consent_attested":true}', 'attestation', 'sans allumer de message', 'Je règle le message automatique de votre boutique WooCommerce'],
+  ] as const) {
+    test(`🔴 parité, lot 10 : l’accord de ${nom} ${args} dit son effet, l’automation visée et l’attestation qu’il vaut`, async ({ page }) => {
+      const attestation = args.includes('"customers_consent_attested":true');
+      const message = nom !== 'set_hubspot_fields' && nom !== 'set_hubspot_features' && nom !== 'withdraw_shopify_consent';
+      await monter(page, {
+        depart: seance([client('c1', 'Réglez-le')], { accord: {
+          appel_id: 'a1', outil: nom, arguments: args, destination: null, raison, attestation, ...(message ? { objet: 'Commande payée' } : {}),
+        } }),
+      });
+      await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+      await page.goto('/accueil');
+      const accord = page.getByTestId('csm-accord');
+      await expect(accord).toContainText(dit);
+      await expect(accord).toContainText(ligne);
+      await expect(accord).not.toContainText('fiches de contacts, sans retour');
+      await expect(accord).not.toContainText('a lu des messages');
+      if (message) await expect(accord).toContainText('Automation : « Commande payée »');
+      // L'attestation seule se dit dans la phrase de l'accord, jamais deux fois.
+      await expect(page.getByTestId('csm-accord-attestation')).toHaveCount(attestation && raison !== 'attestation' ? 1 : 0);
+      if (raison === 'attestation') await expect(accord).toContainText('l’attestation que les clients de votre boutique ont accepté vos messages');
+      await expect(page.getByTestId('csm-accord-relance')).toHaveCount(args.includes('checkout_abandoned') ? 1 : 0);
+      await expect(page.getByTestId('csm-accorder')).toBeVisible();
+    });
+  }
+
   test('relecture du lot 8 : sans nom lisible, ou depuis une API d’avant, l’accord s’affiche sans nom', async ({ page }) => {
     const accord = { appel_id: 'a1', outil: 'update_rcs_message', arguments: '{"id":"x"}', destination: null, raison: 'ecrasement' };
     const vu = await monter(page, { depart: seance([client('c1', 'Changez-le')], { accord }), apresAccord: seance([client('c1', 'Changez-le')], { accord: { ...accord, appel_id: 'a2', objet: null } }) });

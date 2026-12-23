@@ -13,6 +13,7 @@ import { TemplateBodyText } from '@/components/WhatsAppPreview';
 import { ScenarioDeLAutomation } from '@/components/ScenarioOuvert';
 import { routeInconnue } from '@/lib/canaux-services';
 import { clicSurPlace } from '@/lib/ouvrir-sur-place';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { attesterWoo, lireWoo, reglerLigneWoo, type EtatWooVue, type LigneWooVue } from '@/lib/api-woocommerce';
 import { etatDeLAutomation, type EtatAutomation } from '@/lib/shopify-lignes';
 import { AUTOMATIONS_WOO, LIBELLES_AUTOMATIONS_WOO, type AutomationWoo } from '@/lib/partage/woocommerce-messages';
@@ -110,7 +111,7 @@ export function AutomationsWoocommerce({ tenantId }: { tenantId: string }) {
   return (
     <section className={cardCls} data-testid="automations-woocommerce">
       <p className="mb-3 text-sm text-ink-500" data-testid="automations-woocommerce-boutique">{b.nom ?? b.adresse}</p>
-      <div className={`mb-3 rounded-controle border px-3 py-2 ${attestee ? 'border-ink-200' : 'border-brand-200 bg-brand-50'}`} data-testid="automations-woocommerce-attestation">
+      <div className={`mb-3 rounded-controle border px-3 py-2 ${attestee ? 'border-ink-200' : 'border-brand-200 bg-brand-50'}`} data-testid={TESTID_CSM.wooAttestation}>
         <CaseAttestationShopify
           coche={attestee} disabled={enCours !== null || retrait} testid="automations-woocommerce-attestation-case"
           onChange={(c) => { if (c) void attester(true); else setRetrait(true); }}
@@ -142,7 +143,7 @@ export function AutomationsWoocommerce({ tenantId }: { tenantId: string }) {
             const allumee = l?.actif === true;
             const nom = t(...LIBELLES_AUTOMATIONS_WOO[e]);
             return (
-              <li key={e} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid={`automations-woocommerce-${e}`}>
+              <li key={e} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid={TESTID_CSM.wooAutomation(e)}>
                 <Toggle checked={allumee} onChange={() => void regler(e, !allumee)} disabled={enCours !== null} libelle={nom} testid={`automations-woocommerce-interrupteur-${e}`} />
                 {l === undefined ? (
                   <>

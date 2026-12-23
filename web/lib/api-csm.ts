@@ -72,12 +72,14 @@ export interface SeanceCsm {
      * d'avant le lot 7 ne rend jamais `cout` ; `ecrasement` : une écriture qui remplace ou vide des valeurs sur des fiches (un
      * champ posé en masse, des champs vidés, lot 7) ou un contenu (un formulaire, un message RCS, un modèle d'e-mail, un
      * brouillon de publicité, un tableau, lot 8), toujours soumise à l'accord, jamais rendue non plus par une API d'avant ; sa
-     * phrase dépend de l'outil.
+     * phrase dépend de l'outil ; `allumage` : un message automatique allumé (ou laissé allumé), qui part ensuite tout seul à de
+     * vrais clients, et `attestation` : l'attestation du marchand donnée sans rien allumer (lot 10), jamais rendues non plus par
+     * une API d'avant.
      */
-    raison: 'sortie' | 'import' | 'cout' | 'ecrasement' | 'ecriture_apres_lecture';
+    raison: 'allumage' | 'sortie' | 'import' | 'cout' | 'ecrasement' | 'attestation' | 'ecriture_apres_lecture';
     /** La fiche de besoin qui part avec une demande au Support (4.6 a), telle qu'elle partira ; absente d'une API d'avant. */
     fiche_jointe?: string | null;
-    /** Un rattrapage des commandes qui enregistre aussi l'attestation du marchand ; absent d'une API d'avant le lot 5. */
+    /** L'appel enregistre l'attestation du marchand (un rattrapage, un message allumé) ; absent d'une API d'avant le lot 5. */
     attestation?: boolean;
     /** Le nom actuel de l'objet dont le contenu serait remplacé (lot 8), que l'équipe écrit ; absent d'une API d'avant. */
     objet?: string | null;

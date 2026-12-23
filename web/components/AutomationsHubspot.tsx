@@ -12,6 +12,8 @@ import { useConfirmation } from '@/components/Confirmation';
 import { ScenarioDeLAutomation } from '@/components/ScenarioOuvert';
 import { clicSurPlace } from '@/lib/ouvrir-sur-place';
 import { routeInconnue } from '@/lib/canaux-services';
+import { NON_ENREGISTRE } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { listHubspotDealStages, listUserFields, updateWorkflow, type HubspotDealPipeline, type UserFieldDef } from '@/lib/api';
 import {
   creerLigneHubspot, lireLignesHubspot, reglerLigneHubspot, scenarioDeLaLigneCreee, supprimerLigneHubspot,
@@ -226,7 +228,7 @@ export function AutomationsHubspot({ tenantId }: { tenantId: string }) {
   const fermer = (): void => setAjout(null);
 
   return (
-    <section className={cardCls} data-testid="automations-hubspot">
+    <section className={cardCls} data-testid="automations-hubspot" {...(ajout !== null ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       <h2 className="text-sm font-semibold text-ink-900">{t('HubSpot', 'HubSpot')}</h2>
       <p className="mt-1 max-w-prose text-sm text-ink-500">
         {t(
@@ -248,7 +250,7 @@ export function AutomationsHubspot({ tenantId }: { tenantId: string }) {
                   const etat = etatDeLaLigne(l);
                   const libelle = libelleDeLaLigne(l, lus, t);
                   return (
-                    <li key={l.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid={`automations-hubspot-ligne-${l.id}`}>
+                    <li key={l.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-testid={TESTID_CSM.hubspotAutomation(l.id)}>
                       <Toggle
                         checked={l.actif} onChange={() => void basculer(l)} disabled={occupe}
                         libelle={libelle} testid={`automations-hubspot-interrupteur-${l.id}`}
@@ -266,7 +268,7 @@ export function AutomationsHubspot({ tenantId }: { tenantId: string }) {
                       </Link>
                       <button
                         type="button" onClick={() => void supprimer(l)} disabled={occupe}
-                        className="text-danger hover:underline disabled:cursor-not-allowed disabled:opacity-50" data-testid={`automations-hubspot-supprimer-${l.id}`}
+                        className="text-danger hover:underline disabled:cursor-not-allowed disabled:opacity-50" data-testid={TESTID_CSM.hubspotAutomationSupprimer(l.id)}
                       >
                         {t('Supprimer', 'Delete')}
                       </button>

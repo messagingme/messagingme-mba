@@ -11,7 +11,7 @@ import {
 } from '../src/csm/console/cibles';
 import { ecrireMessage, vueDeLaSeance } from '../src/csm/console/pas';
 import {
-  ECRITURES_QUI_REMPLACENT_UN_CONTENU, ECRITURES_QUI_RENDENT_DU_TIERS, estLectureDeTiers, importeDesFiches, IMPORTS_AU_OUI, raisonDAccord, RESULTAT_REDUIT, sortVersUneAdresse,
+  allumeUnMessage, ECRITURES_QUI_REMPLACENT_UN_CONTENU, ECRITURES_QUI_RENDENT_DU_TIERS, estLectureDeTiers, importeDesFiches, IMPORTS_AU_OUI, raisonDAccord, RESULTAT_REDUIT, sortVersUneAdresse,
   type EntreeFil, type EntreeOutil,
 } from '../src/csm/console/fil';
 import { monter, ouvrir, reponse, tour } from './csm-fixtures';
@@ -64,13 +64,15 @@ const ARGS = {
   report: ID, template_id: ID, id: ID, draft_id: ID, ad_id: ID,
   // L'agent de Meta : des identifiants de Meta, opaques.
   faq_id: '1234567890', skill_id: '1234567890', message_id: '1234567890', website_id: '1234567890', file_id: '1234567890', tool_id: ID,
+  // HubSpot et les boutiques (lot 10).
+  line_id: ID, phone_number_id: '1234567890', event: 'order_paid', automation: 'order_paid', active: true,
 };
 const VALEUR = {
   id: ID, agent: { id: ID }, systeme: { id: ID }, appel: { sourceId: ID }, contact_id: ID, webhook_id: ID,
   webhook: { id: ID }, formulaire: { id: '1234567890' }, automation: { id: ID }, widget: { code: 'w8k2p' }, key: 'code_postal',
   conversation_id: ID, name: 'relance_devis', language: 'fr', campaign_id: ID, campaignId: ID, tag: 'Clients VIP', scenario: ID,
   modele: { id: ID }, message: { id: ID }, ad_id: ID,
-  message_id: '1234567890', file: { file_id: '1234567890' }, tool: { tool_id: ID, name: 'suivi_commande' },
+  message_id: '1234567890', file: { file_id: '1234567890' }, tool: { tool_id: ID, name: 'suivi_commande' }, line: { id: ID },
 };
 
 /**
@@ -442,7 +444,8 @@ describe('🔴 les outils branchés au service des audiences (parité des deux C
     /**
      * Ce que chacun fait du consentement : un filtre sur les fiches (rien de déclaré) ; une déclaration EXIGÉE par le serveur
      * (`required`, jamais par défaut) ; omis, rien ne change ; au oui (sa page du oui) ; ou sous l'accord d'un import
-     * (`IMPORTS_AU_OUI`) : le consentement de `import_shopify_customers` déclaré par défaut, l'attestation d'un rattrapage.
+     * (`IMPORTS_AU_OUI`) ou d'une attestation : le consentement de `import_shopify_customers` déclaré par défaut, l'attestation
+     * d'un rattrapage ou d'un message allumé.
      */
     const CLASSES: Record<string, 'filtre' | 'requis' | 'inchange_si_omis' | 'au_oui' | 'accord'> = {
       'tag_contacts.opt_in': 'filtre', 'prepare_campaign.opt_in': 'filtre', 'create_saved_segment.opt_in': 'filtre',
@@ -453,6 +456,8 @@ describe('🔴 les outils branchés au service des audiences (parité des deux C
       'import_woocommerce_order_history.customers_consent_attested': 'accord',
       // Lot 7 : un champ posé sur une cible filtrée par son consentement ne déclare rien.
       'set_contact_field.opt_in': 'filtre',
+      // Lot 10 : l'attestation du marchand, donnée en allumant un message ou seule : le clic de l'accord la vaut.
+      'set_shopify_message.customers_consent_attested': 'accord', 'set_woocommerce_automation.customers_consent_attested': 'accord',
     };
     const trouves = Object.keys(CIBLES_DES_ECRITURES).flatMap((nom) => Object.keys(SCHEMAS.get(nom)?.properties ?? {})
       .filter((p) => /consent|opt_?in|attest/i.test(p)).map((p) => `${nom}.${p}`));
@@ -461,7 +466,7 @@ describe('🔴 les outils branchés au service des audiences (parité des deux C
     for (const [cle, classe] of Object.entries(CLASSES)) {
       const [nom, prop] = cle.split('.') as [string, string];
       if (classe === 'requis') expect(SCHEMAS.get(nom)!.required, cle).toContain(prop);
-      if (classe === 'accord') expect(IMPORTS_AU_OUI.has(nom), cle).toBe(true);
+      if (classe === 'accord') expect(raisonDAccord(nom, [], { active: false, [prop]: true }), cle).toBe(IMPORTS_AU_OUI.has(nom) ? 'import' : 'attestation');
       if (classe === 'au_oui') expect(cibleDeLEcriture(nom, {}, { go_live: { go_live_id: OUI } })?.testid, cle).toBe('mise-en-ligne-bouton');
     }
     // HubSpot et Klaviyo n'ont pas d'argument de consentement : géré dans HubSpot, attesté au branchement de Klaviyo. L'accord
@@ -967,6 +972,174 @@ describe('🔴 l’agent de Meta (parité des deux CSM, lot 9)', () => {
   });
 });
 
+describe('🔴 HubSpot, Shopify et WooCommerce (parité des deux CSM, lot 10)', () => {
+  const NEUF = [
+    'create_hubspot_line', 'set_hubspot_line', 'set_hubspot_features', 'set_hubspot_fields', 'set_hubspot_inbox', 'set_hubspot_sync',
+    'set_shopify_message', 'set_woocommerce_automation', 'withdraw_shopify_consent',
+  ];
+  const HUBSPOT = '/integrations#integration-hubspot';
+  const lecture = (outil: string): EntreeOutil => ({
+    id: 'e1', role: 'outil', appel_id: 'a0', outil, etat: 'fait', resultat: '{"messages":[]}', ecran: null,
+    erreur: false, emmener: null, montrer: null, rendez_vous: null, le: '2026-12-23T10:00:00.000Z',
+  });
+
+  it('chacune a sa cible et a quitté ce qui reste à cartographier : le CSM de la console les fait, il ne les fait plus faire', () => {
+    for (const nom of NEUF) {
+      expect(Object.hasOwn(CIBLES_DES_ECRITURES, nom), nom).toBe(true);
+      expect(ECRITURES_A_CARTOGRAPHIER.has(nom), nom).toBe(false);
+      expect(ECRITURES_PERMISES, nom).toContain(nom);
+    }
+    // 🔴 La page ne se relit que si l'outil rend le chemin affiché : l'écran de l'outil est celui de sa cible.
+    const outils = new Map((OUTILS as ReadonlyArray<{ nom: string; ecran?: (a: Record<string, unknown>, v: unknown) => string }>).map((o) => [o.nom, o]));
+    for (const nom of NEUF) {
+      expect(outils.get(nom)!.ecran!(ARGS, VALEUR).split(/[?#]/)[0], nom).toBe(cibleDeLEcriture(nom, ARGS, VALEUR)!.chemin.split(/[?#]/)[0]);
+    }
+  });
+
+  it('🔴 une automation : sa ligne, par l’identifiant que l’outil rend ou reçoit ; illisible, la liste', () => {
+    const l = (id: string) => ({ chemin: '/automations/hubspot', testid: `automations-hubspot-ligne-${id}` });
+    expect(cibleDeLEcriture('create_hubspot_line', { family: 'workflow' }, { line: { id: ID } })).toEqual(l(ID));
+    expect(cibleDeLEcriture('set_hubspot_line', { line_id: ID.toUpperCase(), active: false }, {})).toEqual(l(ID));
+    expect(cibleDeLEcriture('set_hubspot_line', { line_id: 'x' }, {})).toEqual({ chemin: '/automations/hubspot', testid: null });
+    for (const e of ['order_paid', 'order_fulfilled', 'checkout_abandoned', 'checkout_abandoned_agent']) {
+      expect(cibleDeLEcriture('set_shopify_message', { event: e }, {}), e).toEqual({ chemin: '/automations/shopify', testid: `automations-shopify-${e}` });
+    }
+    const woo = (args: Record<string, unknown>) => cibleDeLEcriture('set_woocommerce_automation', args, {});
+    expect(woo({ automation: 'order_paid', active: true })).toEqual({ chemin: '/automations/woocommerce', testid: 'automations-woocommerce-commande_payee' });
+    expect(woo({ automation: 'order_completed', active: true, customers_consent_attested: true })?.testid).toBe('automations-woocommerce-commande_expediee');
+    // L'attestation seule, donnée ou retirée : sa case.
+    for (const v of [true, false]) expect(woo({ automation: 'order_paid', customers_consent_attested: v })?.testid, String(v)).toBe('automations-woocommerce-attestation');
+    for (const a of ['constructor', '__proto__', 'x']) expect(woo({ automation: a, active: true })?.testid, a).toBeNull();
+    expect(cibleDeLEcriture('withdraw_shopify_consent', {}, {})).toEqual({ chemin: '/automations/shopify', testid: 'automations-shopify-attestation' });
+  });
+
+  it('🔴 la carte HubSpot : la fonction changée, seule ; plusieurs, leur liste ; les champs, la boîte ; chaque fonction de l’outil a sa ligne', () => {
+    const f = (args: Record<string, unknown>) => cibleDeLEcriture('set_hubspot_features', args, {});
+    const noms = {
+      analysis: 'analyse', handover: 'passage', unreachable: 'injoignable', reply: 'reponse', templates: 'modeles', workflows: 'workflows',
+      automations: 'automations', stop: 'stop', lists: 'listes', create_tasks: 'taches',
+    };
+    for (const [cle, ligne] of Object.entries(noms)) expect(f({ [cle]: true }), cle).toEqual({ chemin: HUBSPOT, testid: `integration-hubspot-${ligne}` });
+    expect(f({ reply: true, templates: true })).toEqual({ chemin: HUBSPOT, testid: 'integration-hubspot-fonctions' });
+    // Une fonction neuve de l'outil tombe ici : elle doit avoir sa ligne.
+    const schema = (OUTILS as ReadonlyArray<{ nom: string; entree?: { properties?: Record<string, unknown> } }>).find((o) => o.nom === 'set_hubspot_features')!;
+    expect(Object.keys(schema.entree!.properties!).sort()).toEqual(Object.keys(noms).sort());
+    const carte = readFileSync(join(WEB, 'components', 'ReglageHubspot.tsx'), 'utf8');
+    for (const ligne of Object.values(noms)) expect(carte, ligne).toContain(`champ: '${ligne}',`);
+    expect(cibleDeLEcriture('set_hubspot_fields', { fields: [] }, {})).toEqual({ chemin: HUBSPOT, testid: 'integration-hubspot-champs-choisis' });
+    expect(cibleDeLEcriture('set_hubspot_inbox', { inbox_id: null }, {})).toEqual({ chemin: HUBSPOT, testid: 'integration-hubspot-inbox' });
+  });
+
+  it('🔴 la synchro d’un numéro : la ligne de CE numéro, sur l’Accueil ; jamais celle d’un autre', () => {
+    expect(cibleDeLEcriture('set_hubspot_sync', { active: false }, { phone_number_id: '111' })).toEqual({ chemin: '/accueil', testid: 'hubspot-synchro-111' });
+    expect(cibleDeLEcriture('set_hubspot_sync', { active: false, phone_number_id: '222' }, {})?.testid).toBe('hubspot-synchro-222');
+    expect(cibleDeLEcriture('set_hubspot_sync', { active: false }, {})).toEqual({ chemin: '/accueil', testid: null });
+  });
+
+  it('🔴 allumer un message qui part à de vrais clients attend l’accord, fil vide ou non ; l’éteindre, rien', () => {
+    for (const [nom, args] of [
+      // Shopify allume par défaut : `active` omis compte.
+      ['set_shopify_message', { event: 'order_paid', language: 'fr', template: 'x' }], ['set_shopify_message', {}],
+      ['set_shopify_message', { event: 'order_paid', language: 'fr', active: true, customers_consent_attested: true }],
+      ['set_shopify_message', { event: 'checkout_abandoned', language: 'fr', delay_minutes: 60 }],
+      ['set_woocommerce_automation', { automation: 'order_paid', active: true }],
+      ['set_woocommerce_automation', { automation: 'order_paid', active: true, customers_consent_attested: true }],
+      ['set_hubspot_line', { line_id: ID, active: true }], ['set_hubspot_line', { line_id: ID, template: 'x', language: 'fr', active: true }],
+      // Elle échoue fermée : une valeur illisible compte comme un allumage.
+      ['set_shopify_message', { event: 'order_paid', active: null }], ['set_shopify_message', { event: 'order_paid', active: 'false' }],
+      ['set_woocommerce_automation', { automation: 'order_paid', active: 'non' }], ['set_hubspot_line', { line_id: ID, active: null }],
+    ] as ReadonlyArray<readonly [string, Record<string, unknown>]>) {
+      expect(allumeUnMessage(nom, args), `${nom} ${JSON.stringify(args)}`).toBe(true);
+      expect(raisonDAccord(nom, [], args), `${nom} ${JSON.stringify(args)}`).toBe('allumage');
+      expect(raisonDAccord(nom, [lecture('get_messages')], args), nom).toBe('allumage');
+    }
+    for (const [nom, args] of [
+      ['set_shopify_message', { event: 'order_paid', language: 'fr', active: false }],
+      ['set_woocommerce_automation', { automation: 'order_paid', active: false }], ['set_woocommerce_automation', { automation: 'order_paid' }],
+      ['set_hubspot_line', { line_id: ID, active: false }], ['create_hubspot_line', { family: 'workflow' }], ['set_hubspot_inbox', { inbox_id: '12' }],
+      ['set_hubspot_sync', { active: false }], ['set_hubspot_sync', { active: true }],
+      ['set_hubspot_features', { reply: true, templates: true, workflows: false, stop: true }],
+    ] as ReadonlyArray<readonly [string, Record<string, unknown>]>) {
+      expect(raisonDAccord(nom, [], args), `${nom} ${JSON.stringify(args)}`).toBeNull();
+      expect(raisonDAccord(nom, [lecture('get_messages')], args), nom).toBe('ecriture_apres_lecture');
+    }
+    expect(allumeUnMessage('constructor', {})).toBe(false);
+  });
+
+  it('🔴 ce qui remplace ou retire attend l’accord sous sa phrase : le premier message, les champs, « Créer des tâches », l’attestation retirée', () => {
+    for (const [nom, args] of [
+      ['set_shopify_message', { event: 'order_paid', language: 'fr', active: false, template: 'x' }],
+      ['set_hubspot_line', { line_id: ID, template: 'x', language: 'fr' }], ['set_hubspot_line', { line_id: ID, template: 'x', language: 'fr', active: false }],
+      ['set_hubspot_fields', { fields: [] }], ['set_hubspot_fields', {}],
+      // 🔴 « Créer des tâches » vaut pour tout le portail, d'autres espaces compris.
+      ['set_hubspot_features', { create_tasks: false }], ['set_hubspot_features', { reply: true, create_tasks: true }],
+      ['withdraw_shopify_consent', {}], ['set_woocommerce_automation', { automation: 'order_paid', customers_consent_attested: false }],
+      // Le serveur retire d'abord, puis refuse d'allumer : c'est un retrait, jamais un allumage.
+      ['set_woocommerce_automation', { automation: 'order_paid', active: true, customers_consent_attested: false }],
+    ] as ReadonlyArray<readonly [string, Record<string, unknown>]>) {
+      expect(raisonDAccord(nom, [], args), `${nom} ${JSON.stringify(args)}`).toBe('ecrasement');
+    }
+    // L'attestation donnée sans rien allumer a sa phrase à elle : ni un allumage, ni un remplacement.
+    expect(raisonDAccord('set_woocommerce_automation', [], { automation: 'order_paid', customers_consent_attested: true })).toBe('attestation');
+    expect(raisonDAccord('set_shopify_message', [], { event: 'order_paid', language: 'fr', active: false, customers_consent_attested: true })).toBe('attestation');
+  });
+
+  it('🔴 dans le pas : le message allumé d’emblée attend l’accord, qui nomme l’automation et montre l’attestation ; rien ne part avant', async () => {
+    for (const [args, attestation] of [
+      [{ event: 'order_paid', language: 'fr', template: 'commande', customers_consent_attested: true }, true],
+      [{ event: 'order_paid', language: 'fr', template: 'commande' }, false],
+    ] as const) {
+      const m = monter();
+      const qui = await ouvrir(m);
+      m.deps.outils.nomActuel = async (t, nom) => { expect([t, nom]).toEqual([qui.tenantId, 'set_shopify_message']); return 'Commande payée (Shopify)'; };
+      m.reponses.push(reponse(null, [{ nom: 'appeler_outil', args: { nom: 'set_shopify_message', arguments: args } }]));
+      await ecrireMessage(m.deps, qui, 'Allumez la confirmation de commande', null);
+      expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
+      expect(m.appelsOutils).toEqual([]);
+      const v = await vueDeLaSeance(m.deps, (await m.seances.lire(qui.tenantId, qui.userId, qui.seanceId))!);
+      expect(v.accord).toMatchObject({ outil: 'set_shopify_message', raison: 'allumage', attestation, objet: 'Commande payée (Shopify)' });
+    }
+  });
+
+  it('🔴 aucune ne compte comme une lecture de tiers, ne coûte, ne sort ; relire les automations HubSpot ne fait plus attendre l’écriture suivante', () => {
+    for (const nom of NEUF) {
+      expect(ECRITURES_QUI_RENDENT_DU_TIERS.has(nom), nom).toBe(false);
+      expect(sortVersUneAdresse(nom, {}), nom).toBe(false);
+    }
+    expect(estLectureDeTiers('list_hubspot_lines')).toBe(false);
+    expect(raisonDAccord('create_hubspot_line', [lecture('list_hubspot_lines')], {})).toBeNull();
+  });
+
+  it('chaque écriture et chaque débranchement a son libellé au panneau, dans les deux langues ; chaque accord neuf, sa phrase', () => {
+    const panneau = readFileSync(join(WEB, 'components', 'PanneauCsm.tsx'), 'utf8');
+    for (const nom of [...NEUF, 'delete_hubspot_line', 'disconnect_shopify', 'disconnect_woocommerce', 'disconnect_klaviyo', 'disconnect_hubspot']) {
+      expect(panneau, nom).toMatch(new RegExp(`\\n  ${nom}: \\['[^'\\n]+', '[^'\\n]+'\\],`));
+    }
+    // Chaque raison a sa phrase, sauf l'écrasement (une par outil) et l'écriture après une lecture (celle par défaut).
+    const phrases = /\nconst PHRASES_DACCORD: [^=]+= \{\n([\s\S]*?)\n\};/.exec(panneau)?.[1] ?? '';
+    expect([...phrases.matchAll(/^ {2}([a-z_]+): \[/gm)].map((m) => m[1]).sort()).toEqual(['allumage', 'attestation', 'cout', 'import', 'sortie']);
+    // Ce que l'accord doit dire avant un message facturé, et ce que « Créer des tâches » partage.
+    expect(panneau).toMatch(/part ensuite tout seul à vos clients[^\n]*Meta facture chaque envoi/);
+    expect(panneau).toMatch(/set_hubspot_features: \[\n[^\n]*tout le portail HubSpot[^\n]*autres espaces/);
+  });
+
+  it('🔴 débrancher : le bouton de CET outil, à sa place fixe ; une clé inventée n’ouvre que la page', () => {
+    for (const [nom, cible] of [
+      ['disconnect_shopify', { chemin: '/integrations#integration-shopify', testid: 'integration-shopify-debrancher' }],
+      ['disconnect_woocommerce', { chemin: '/integrations#integration-woocommerce', testid: 'woocommerce-debrancher' }],
+      ['disconnect_klaviyo', { chemin: '/integrations#integration-klaviyo', testid: 'klaviyo-debrancher' }],
+      ['disconnect_hubspot', { chemin: '/accueil', testid: 'hubspot-deconnecter' }],
+    ] as const) {
+      const m = boutonDeLExclusion(nom, {})!;
+      expect(m.cible, nom).toEqual(cible);
+      expect(m.lien, nom).toBe(`objet:integration_debrancher:${nom.replace('disconnect_', '')}`);
+    }
+    expect(boutonDeLExclusion('delete_hubspot_line', { line_id: ID })?.cible)
+      .toEqual({ chemin: '/automations/hubspot', testid: `automations-hubspot-supprimer-${ID}` });
+    for (const cle of ['constructor', 'calendly']) expect(OBJETS_CSM.integration_debrancher.cible(cle), cle).toEqual({ chemin: '/integrations', testid: null });
+  });
+});
+
 describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décision 3)', () => {
   /**
    * Les exclusions de la famille cartographiée par ce lot, chacune avec des arguments qui désignent son objet ; l'arrêt
@@ -978,9 +1151,14 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
     // L'agent de Meta (lot 9) : un identifiant de Meta, opaque, sauf l'outil, qui est à nous.
     delete_meta_agent_faq: { faq_id: '123' }, delete_meta_agent_skill: { skill_id: '123' }, delete_meta_agent_interactive_message: { message_id: '123' },
     delete_meta_agent_website: { website_id: '123' }, delete_meta_agent_file: { file_id: '123' }, delete_meta_agent_tool: { tool_id: ID },
+    // HubSpot, Shopify, WooCommerce et Klaviyo (lot 10) : débrancher ne prend aucun argument, le bouton est à une place fixe.
+    delete_hubspot_line: { line_id: ID }, disconnect_shopify: {}, disconnect_woocommerce: {}, disconnect_klaviyo: {}, disconnect_hubspot: {},
   };
   /** Le mot du bouton à l'écran, quand ce n'est pas « Supprimer ». */
-  const LIBELLES: Record<string, string> = { control_campaign: 'Arrêter', delete_meta_agent_website: 'Retirer' };
+  const LIBELLES: Record<string, string> = {
+    control_campaign: 'Arrêter', delete_meta_agent_website: 'Retirer',
+    disconnect_shopify: 'Débrancher', disconnect_woocommerce: 'Débrancher', disconnect_klaviyo: 'Débrancher', disconnect_hubspot: 'Déconnexion complète',
+  };
 
   it('chaque exclusion de la famille a son bouton ; la table ne parle que d’exclusions, ou d’un geste sans retour qu’un argument désigne', () => {
     for (const nom of Object.keys(EXCLUSIONS_DE_LA_FAMILLE)) expect(Object.hasOwn(BOUTONS_DES_EXCLUSIONS, nom), nom).toBe(true);
@@ -1073,7 +1251,8 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
     for (const [nom, b] of Object.entries(BOUTONS_DES_EXCLUSIONS)) {
       const lues = new Set<string>();
       b.cle(new Proxy({}, { get: (_c, cle) => { if (typeof cle === 'string') lues.add(cle); return undefined; } }) as Record<string, unknown>);
-      expect(lues.size, nom).toBeGreaterThan(0);
+      // Débrancher ne prend aucun argument : son bouton est à une place fixe.
+      if (proprietes.get(nom)!.size > 0) expect(lues.size, nom).toBeGreaterThan(0);
       for (const c of lues) if (!proprietes.get(nom)!.has(c)) fautes.push(`${nom} lit ${c}`);
     }
     expect(fautes).toEqual([]);

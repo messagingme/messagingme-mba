@@ -195,7 +195,7 @@ export const OUTILS_WOOCOMMERCE: OutilMcp[] = [
       required: ['automation'],
       additionalProperties: false,
     },
-    ecran: () => LISTES.integrations,
+    ecran: () => LISTES.automationsWoocommerce,
     async executer(deps: DepsMcp, tenantId, args, personne, via) {
       const automation = args.automation === 'order_paid' ? 'commande_payee' : args.automation === 'order_completed' ? 'commande_expediee' : null;
       if (automation === null || !estAutomationWoo(automation)) throw new RefusOutil('paramètre « automation » : order_paid ou order_completed', 'invalid_args');

@@ -343,7 +343,8 @@ export const OUTILS_HUBSPOT: OutilMcp[] = [
       required: ['active'],
       additionalProperties: false,
     },
-    ecran: () => LISTES.integrations,
+    // La synchro d'un numéro se lit et se règle sur l'Accueil, jamais sur la carte HubSpot (lot 10 de la parité).
+    ecran: () => LISTES.accueil,
     async executer(deps: DepsMcp, tenantId, args, personne) {
       const c = connecteurDe(deps);
       if (typeof args.active !== 'boolean') throw new RefusOutil('paramètre « active » requis : true ou false', 'invalid_args');
