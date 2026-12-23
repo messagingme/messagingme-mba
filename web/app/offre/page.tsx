@@ -27,7 +27,7 @@ import { ApiError, erreurDeChargement } from '@/lib/http';
 import { CLE_SUITE, SUITE_DEMARRER, suiteApresPro } from '@/lib/demarrer';
 import { fmtNum } from '@/lib/format';
 import {
-  FONCTIONS_OFFRE, NOMS_OFFRES, essaiEnCours, essaiOffert, libelleFonction, nomDeLOffre, offreQuiOuvre,
+  FONCTIONS_OFFRE, NOMS_OFFRES, agenceDuMarchand, essaiEnCours, essaiOffert, libelleFonction, nomDeLOffre, offreQuiOuvre,
   type FonctionOffre, type LimitesOffre, type NomOffre, type VueOffre,
 } from '@/lib/offre';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
@@ -282,12 +282,14 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
 
   // L'offre suivante (spec Business) : la Free vers le Pro, le Pro vers le Business, le Business vers l'Entreprise. Une API
   // d'avant le Business ne le met pas dans la grille : le Pro mène alors à l'Entreprise, comme avant.
-  const suivante: NomOffre | null = vue.offre === 'free' ? 'pro'
+  // Un marchand n'achète rien ici : son agence tient sa formule (0367). Ni offre suivante, ni factures, ni autres colonnes.
+  const agence = agenceDuMarchand(vue);
+  const suivante: NomOffre | null = agence !== null ? null : vue.offre === 'free' ? 'pro'
     : vue.offre === 'pro' ? (vue.grille.business ? 'business' : 'entreprise')
       : vue.offre === 'business' ? 'entreprise' : null;
   const offreDemandee = demandee ? offreQuiOuvre(vue, demandee) : null;
   /** Les colonnes de la grille : les offres que l'API connaît (le Business manque à une API d'avant lui). */
-  const colonnes = NOMS_OFFRES.filter((o) => vue.grille[o] !== undefined);
+  const colonnes = NOMS_OFFRES.filter((o) => vue.grille[o] !== undefined && (agence === null || o === vue.offre));
   /**
    * Les contacts au-delà de la limite (2026-10-26), comptés par le serveur : la marche à suivre sous la jauge. En Free, par
    * Claude, la seule voie sans console, et sans plafond du jour tant que l'espace dépasse ; ailleurs, la liste des contacts
@@ -327,6 +329,7 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
           {t('Votre espace est en offre', 'Your workspace is on the')}{' '}
           <strong className="font-semibold text-ink-900" data-testid="offre-actuelle">{nomDeLOffre(vue.offre, t)}</strong>
           {t('.', ' plan.')}
+          {agence !== null && <span data-testid="offre-agence">{' '}{t(`Pour en changer, voyez avec ${agence}.`, `To change it, ask ${agence}.`)}</span>}
         </IntroPage>
         {retour === 'recu' && (
           <p className="mt-3 rounded-carte border border-succes-200 bg-succes-50 px-4 py-3 text-sm text-succes-700" data-testid="offre-paiement-recu">
@@ -357,6 +360,13 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
         <p className="rounded-carte border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-700" data-testid="offre-raison">
           {t(`« ${libelleFonction(demandee, t)} » fait partie de l’offre ${nomDeLOffre(offreDemandee, t)}.`,
             `“${libelleFonction(demandee, t)}” is part of the ${nomDeLOffre(offreDemandee, t)} plan.`)}
+        </p>
+      )}
+
+      {demandee && agence !== null && !vue.fonctions.has(demandee) && (
+        <p className="rounded-carte border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-700" data-testid="offre-raison">
+          {t(`« ${libelleFonction(demandee, t)} » ne fait pas partie de votre formule. Voyez avec ${agence}.`,
+            `“${libelleFonction(demandee, t)}” is not in your plan. Ask ${agence}.`)}
         </p>
       )}
 
@@ -463,7 +473,7 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
       )}
 
       {/* Le Solo (spec du 2026-12-16) : rien tant qu'il n'est pas en vente ; la Free l'achète, le Solo monte, le Pro descend. */}
-      <SoloOffre tenantId={session.tenantId} vue={vue} />
+      {agence === null && <SoloOffre tenantId={session.tenantId} vue={vue} />}
 
       {!proVivant && carteAbonnement}
 
@@ -535,7 +545,7 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
       {!essaiCourt && <PacksContactsPro tenantId={session.tenantId} vue={vue} />}
 
       {/* L'ancien bloc, pour une API qui ne rend pas encore l'abonnement (la console part avant l'API). */}
-      {vue.offre === 'pro' && abonnement === null && !essaiCourt && (
+      {vue.offre === 'pro' && vue.agence === null && abonnement === null && !essaiCourt && (
         <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-abonnement">
           {vue.essai?.finLe && (
             <p className="w-full text-sm text-ink-700" data-testid="offre-essai-fin">
@@ -556,9 +566,9 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
 
       {/* Le numéro fourni payé à part (une Free, un Pro EN ESSAI, qui le paie depuis le 2026-11-17, ou un Solo, qui ne
           l'inclut pas) : sa résiliation se cherche ici, avec les factures. */}
-      {(!proVivant || enEssai || abonnement?.formule === 'solo') && <AbonnementNumeroOffre tenantId={session.tenantId} />}
+      {agence === null && (!proVivant || enEssai || abonnement?.formule === 'solo') && <AbonnementNumeroOffre tenantId={session.tenantId} />}
 
-      <FacturesEspace tenantId={session.tenantId} />
+      {agence === null && <FacturesEspace tenantId={session.tenantId} />}
 
       <section className="overflow-x-auto rounded-carte border border-ink-200 bg-white" data-testid="offre-grille">
         <table className="w-full min-w-[34rem] text-sm">

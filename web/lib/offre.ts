@@ -75,6 +75,11 @@ export interface UsageOffre {
 
 export interface VueOffre {
   offre: NomOffre;
+  /**
+   * L'espace d'une agence, ou celui d'un marchand dont son agence tient la formule et les achats (`nom`, 0367). `null` pour
+   * un client direct, et sur une API d'avant les agences.
+   */
+  agence: { role: 'agence' } | { role: 'marchand'; nom: string } | null;
   fonctions: ReadonlySet<FonctionOffre>;
   limites: LimitesOffre;
   usage: UsageOffre;
@@ -229,24 +234,41 @@ export function lireVueOffre(brut: unknown): VueOffre | null {
   const ouvertes: readonly FonctionOffre[] = [...(apiSansConsole ? ['console' as const] : []), ...(apiSansWidget ? ['widget_personnalise' as const] : [])];
   const ouvrir = (f: ReadonlySet<FonctionOffre>): ReadonlySet<FonctionOffre> => (ouvertes.length > 0 ? new Set([...f, ...ouvertes]) : f);
   for (const o of presentes) grille[o] = { ...grille[o]!, fonctions: ouvrir(grille[o]!.fonctions) };
+  const agence = lireAgence(brut.agence);
+  // 🔴 AUCUN PRIX NE SORT D'ICI POUR UNE AGENCE NI SON MARCHAND : ils ne paient pas la grille publique, et tout écran qui
+  // propose un achat se tait sans son prix. Leur page Offre ne lit pas la grille non plus (`OffreMarchand`).
+  const prix = (v: unknown): VueOffre['prixPro'] => (agence === null ? lirePrixPro(v) : null);
   return {
-    offre, fonctions: ouvrir(fonctions), limites,
+    offre, agence, fonctions: ouvrir(fonctions), limites,
     usage: { envoisModelesMois: u.envoisModelesMois, contacts: u.contacts, automations: u.automations, membres: u.membres },
     contactsEnTrop: entier(brut.contactsEnTrop) ? brut.contactsEnTrop : 0,
     grille: grille as VueOffre['grille'],
-    prixPro: lirePrixPro(brut.prixPro),
-    prixSolo: lirePrixPro(brut.prixSolo),
+    prixPro: prix(brut.prixPro),
+    prixSolo: prix(brut.prixSolo),
     suiteDuNumero: lireSuiteDuNumero(brut.suiteDuNumero),
-    essai: lireEssai(brut.essai),
+    // Ni essai ni formule à payer non plus : une agence ouverte pendant un essai lirait la fin d'un Pro qui est compris.
+    essai: agence === null ? lireEssai(brut.essai) : null,
     sieges: lireSieges(brut.sieges),
-    prixSiege: lirePrixPro(brut.prixSiege),
+    prixSiege: prix(brut.prixSiege),
     packsContacts: lirePacksContacts(brut.packsContacts),
-    prixPackContacts: lirePrixPro(brut.prixPackContacts),
-    prixBusiness: lirePrixBusiness(brut.prixBusiness),
+    prixPackContacts: prix(brut.prixPackContacts),
+    prixBusiness: agence?.role === 'marchand' ? null : lirePrixBusiness(brut.prixBusiness),
     abonnement: lireAbonnement(brut.abonnement),
     upgradeUrl: brut.upgradeUrl,
-    ongletCreditWhatsapp: brut.ongletCreditWhatsapp === true,
+    // La ligne de crédit d'un marchand est à son agence : ses prix et ses recharges ne se montrent pas chez lui.
+    ongletCreditWhatsapp: brut.ongletCreditWhatsapp === true && agence?.role !== 'marchand',
   };
+}
+
+function lireAgence(v: unknown): VueOffre['agence'] {
+  if (!estObjet(v)) return null;
+  if (v.role === 'agence') return { role: 'agence' };
+  return v.role === 'marchand' && typeof v.nom === 'string' ? { role: 'marchand', nom: v.nom } : null;
+}
+
+/** Le nom de l'agence qui tient cet espace ; `null` ailleurs, ou tant que l'offre n'est pas lue. */
+export function agenceDuMarchand(vue: VueOffre | null | undefined): string | null {
+  return vue?.agence?.role === 'marchand' ? vue.agence.nom : null;
 }
 
 const estPeriodicite = (v: unknown): v is 'mois' | 'an' => v === 'mois' || v === 'an';
@@ -407,13 +429,16 @@ function lirePrixBusiness(v: unknown): VueOffre['prixBusiness'] {
   return { moisCentimes: v.moisCentimes, siegeMoisCentimes: v.siegeMoisCentimes };
 }
 
-/** L'offre la moins chère de la grille qui ouvre cette fonction (« Pro », « Business »...), `null` si aucune. */
+/** L'offre la moins chère de la grille qui ouvre cette fonction (« Pro », « Business »...), `null` si aucune, ou si c'est l'agence qui vend. */
 export function offreQuiOuvre(vue: VueOffre, f: FonctionOffre): NomOffre | null {
+  if (agenceDuMarchand(vue) !== null) return null;
   return NOMS_OFFRES.find((o) => vue.grille[o]?.fonctions.has(f)) ?? null;
 }
 
 /** La raison d'un écran ou d'une carte fermés : « Inclus dans l'offre Pro. », d'après la grille du serveur. */
 export function phraseInclusDans(vue: VueOffre, f: FonctionOffre, t: (fr: string, en: string) => string): string {
+  const agence = agenceDuMarchand(vue);
+  if (agence !== null) return t(`Pas dans votre formule. Voyez avec ${agence}.`, `Not in your plan. Ask ${agence}.`);
   const o = offreQuiOuvre(vue, f);
   return o
     ? t(`Inclus dans l’offre ${nomDeLOffre(o, t)}.`, `Included in the ${nomDeLOffre(o, t)} plan.`)
@@ -504,6 +529,14 @@ export interface RefusOffre {
  */
 export function phraseSansAdresse(phrase: string): string {
   return phrase.replace(/\s*:\s*https?:\/\/\S+\s*$/, '.');
+}
+
+/**
+ * Le constat seul (« Limite de votre offre atteinte : 100 contacts. »), sans la suite qui vend, prix compris : chez un
+ * marchand, l'écran la remplace par le nom de son agence.
+ */
+export function constatDuRefus(phrase: string): string {
+  return /^.*?\.(?=\s+\p{Lu})/u.exec(phrase)?.[0] ?? phraseSansAdresse(phrase);
 }
 
 /**

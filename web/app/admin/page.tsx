@@ -11,7 +11,7 @@ import { inputCls } from '@/lib/ui';
 import { estAnnulation, ApiError } from '@/lib/http';
 import { routeInconnue } from '@/lib/canaux-services';
 import { Bouton } from '@/components/Bouton';
-import { lireSiegeRequis, type SiegeRequis } from '@/lib/offre';
+import { agenceDuMarchand, lireSiegeRequis, type SiegeRequis } from '@/lib/offre';
 import { changerSieges } from '@/lib/api/offre';
 import { oublierOffre, useOffre } from '@/lib/use-offre';
 import { useChargement } from '@/lib/use-chargement';
@@ -34,7 +34,9 @@ function AdminInner({ session }: { session: Session }) {
    * et refuse un changement de rôle (409 `roles_en_business`). L'écran n'offre donc aucun choix de rôle et dit
    * « Administrateur » pour tous ; le rôle enregistré reprend effet si l'espace monte en Business.
    */
-  const tousAdmins = useOffre(session.tenantId)?.offre === 'pro';
+  const vueOffre = useOffre(session.tenantId);
+  const tousAdmins = vueOffre?.offre === 'pro';
+  const agence = agenceDuMarchand(vueOffre);
   const [users, setUsers] = useState<AdminUser[]>([]);
   /** Le membre dont l'admin s'apprête à réinitialiser le facteur : la fenêtre du mot de passe est ouverte pour lui. */
   const [aReinitialiser, setAReinitialiser] = useState<AdminUser | null>(null);
@@ -186,7 +188,7 @@ function AdminInner({ session }: { session: Session }) {
         />
       )}
 
-      <InviteCard tenantId={session.tenantId} onInvited={load} tousAdmins={tousAdmins} />
+      <InviteCard tenantId={session.tenantId} onInvited={load} tousAdmins={tousAdmins} sansBusiness={agence !== null} />
 
       {/* Au-dessus du tableau, là où l’admin vient de cliquer : en haut de page, il passerait inaperçu. */}
       {lienTire && (
@@ -223,12 +225,19 @@ function AdminInner({ session }: { session: Session }) {
             <tbody>
               {users.map((u) => {
                 const isSelf = u.email.toLowerCase() === session.email.toLowerCase();
+                // Un compte de l'agence qui tient l'espace : il se lit, il se gère chez elle (le serveur refuse tout geste ici).
+                const deLAgence = u.agence === true;
                 return (
                   <tr key={u.id} className="border-b border-ink-50 last:border-0">
                     {/* 🔴 LE NOM EST MODIFIABLE ICI, et c'est tout le sujet : la colonne existait, tous les
                         écrans font déjà `name ?? email`, mais rien ne permettait de l'écrire. L'Inbox
                         affichait donc des adresses e-mail partout. */}
                     <td className="px-5 py-3">
+                      {deLAgence ? (
+                        <span className="px-2 text-sm text-ink-900" data-testid={`membre-agence-${u.id}`}>
+                          {u.name ?? ''} <span className="ml-1 rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-700">{agence ?? t('Agence', 'Agency')}</span>
+                        </span>
+                      ) : (
                       <input
                         data-testid={`membre-nom-${u.id}`}
                         defaultValue={u.name ?? ''}
@@ -238,15 +247,16 @@ function AdminInner({ session }: { session: Session }) {
                         maxLength={60}
                         className={`w-36 rounded-controle border border-transparent px-2 py-1 text-sm hover:border-ink-200 focus:border-brand-500 focus:outline-none ${u.disabled ? 'text-ink-400' : 'text-ink-900'}`}
                       />
+                      )}
                     </td>
                     <td className={`px-5 py-3 ${u.disabled ? 'text-ink-400' : 'text-ink-500'}`}>{u.email}</td>
                     <td className="px-5 py-3">
-                      {tousAdmins ? (
+                      {tousAdmins || (deLAgence && u.role === 'admin') ? (
                         <span className="text-sm text-ink-900" data-testid="role-administrateur">{t('Administrateur', 'Administrator')}</span>
                       ) : (
                       <select
                         value={u.role}
-                        disabled={isSelf}
+                        disabled={isSelf || deLAgence}
                         onChange={(e) => changeRole(u, e.target.value as UserRole)}
                         title={isSelf ? t('Vous ne pouvez pas changer votre propre rôle', 'You cannot change your own role') : ''}
                         className="rounded-controle border border-ink-300 bg-white px-2 py-1 text-sm text-ink-900 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400"
@@ -279,6 +289,7 @@ function AdminInner({ session }: { session: Session }) {
                       )}
                     </td>
                     <td className="px-5 py-3">
+                      {!deLAgence && (
                       <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
                         {/* Pas sur soi (le serveur refuse, et une session volée ne doit pas retirer le facteur de
                             son porteur), ni sur une invitation en attente, qui n'a pas encore de facteur. */}
@@ -318,6 +329,7 @@ function AdminInner({ session }: { session: Session }) {
                           {t('Supprimer', 'Delete')}
                         </button>
                       </div>
+                      )}
                     </td>
                   </tr>
                 );
@@ -333,7 +345,7 @@ function AdminInner({ session }: { session: Session }) {
   );
 }
 
-function InviteCard({ tenantId, onInvited, tousAdmins }: { tenantId: string; onInvited: () => void; tousAdmins: boolean }) {
+function InviteCard({ tenantId, onInvited, tousAdmins, sansBusiness }: { tenantId: string; onInvited: () => void; tousAdmins: boolean; /** Chez un marchand, le Business ne se vend pas. */ sansBusiness: boolean }) {
   const t = useT();
   const { locale } = useLocale();
   const [email, setEmail] = useState('');
@@ -433,7 +445,9 @@ function InviteCard({ tenantId, onInvited, tousAdmins }: { tenantId: string; onI
           l'Inbox, alors que les routes lui ouvrent l'affectation, l'encadrement, les désabonnés et le journal. En Pro, il
           n'y a pas de rôle : tout membre est administrateur (`roleEffectif`). */}
       <p className="text-xs leading-snug text-ink-500" data-testid="roles-explication">
-        {tousAdmins
+        {tousAdmins && sansBusiness
+          ? t('En formule Pro, chaque membre est administrateur.', 'On Pro, every member is an administrator.')
+          : tousAdmins
           ? t(
             'En formule Pro, chaque membre est administrateur. Les rôles (manager, agent) viennent avec l’offre Business.',
             'On Pro, every member is an administrator. Roles (manager, agent) come with the Business plan.',

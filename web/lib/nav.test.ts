@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFile } from 'node:fs/promises';
-import { accesAutorise, arbresNav, cheminDeNav, contientLaCle, fonctionDeLaPage, groupesAOuvrir, navPourOffre, navPourRole, navQuantiBoutique, navSansHubspot, navSansKlaviyo, navSansWoocommerce, navSansShopify, ongletDeLaPage, premiereDestination, ECRANS_FREE, ONGLETS, type NavEntree, type Onglet } from './nav';
+import { accesAutorise, arbresNav, cheminDeNav, contientLaCle, fonctionDeLaPage, groupesAOuvrir, navPourOffre, navPourRole, navQuantiBoutique, navSansClients, navSansFactures, navSansHubspot, navSansKlaviyo, navSansWoocommerce, navSansShopify, ongletDeLaPage, premiereDestination, ECRANS_FREE, ONGLETS, type NavEntree, type Onglet } from './nav';
 
 /**
  * La chaîne d'ancêtres d'une page dans la barre de navigation.
@@ -180,6 +180,24 @@ describe('Quantitatif > Shopify', () => {
     expect(cheminDeNav(arbres.perf, 'quanti-shopify')).toEqual(['quantitatif']);
     expect(accesAutorise('quanti-shopify', 'admin')).toBe(true);
     expect(accesAutorise('quanti-shopify', 'manager')).toBe(false);
+  });
+
+  it('🔴 « Clients » n’est qu’à une agence : ailleurs l’entrée disparaît et rien d’autre ; en Free (agence suspendue), elle reste ouverte', () => {
+    const { console: barre } = arbresNav(t);
+    const cles = (items: NavEntree[]): string[] => items.flatMap((e) => [e.key, ...cles(e.children ?? [])]);
+    expect(navSansClients(barre, true)).toEqual(barre);
+    expect(cles(barre)).toContain('clients');
+    expect(cles(navSansClients(barre, false))).toEqual(cles(barre).filter((k) => k !== 'clients'));
+    expect(ECRANS_FREE).toContain('clients');
+    expect(accesAutorise('clients', 'agent')).toBe(false);
+  });
+
+  it('« Facturation » disparaît chez un marchand, qui ne paie rien chez nous, et nulle part ailleurs', () => {
+    const { adminBas: bas } = arbresNav(t);
+    const cles = (items: NavEntree[]): string[] => items.flatMap((e) => [e.key, ...cles(e.children ?? [])]);
+    expect(navSansFactures(bas, false)).toEqual(bas);
+    expect(cles(bas)).toContain('parametres-factures');
+    expect(cles(navSansFactures(bas, true))).toEqual(cles(bas).filter((k) => k !== 'parametres-factures'));
   });
 
   it('🔴 navSansShopify retire l’entrée sans boutique, à toute profondeur, et ne touche à rien d’autre', () => {
@@ -531,8 +549,8 @@ describe('la barre selon l’offre', () => {
     }
   });
 
-  it('🔴 les écrans d’une Free : l’accueil, les clés, la doc de l’API, le MCP, l’offre, le compte et le support', () => {
-    expect([...ECRANS_FREE].sort()).toEqual(['accueil', 'api-docs', 'api-keys', 'compte', 'mcp', 'offre', 'support']);
+  it('🔴 les écrans d’une Free : l’accueil, les clients d’une agence, les clés, la doc de l’API, le MCP, l’offre, le compte et le support', () => {
+    expect([...ECRANS_FREE].sort()).toEqual(['accueil', 'api-docs', 'api-keys', 'clients', 'compte', 'mcp', 'offre', 'support']);
   });
 
   it('🔴 offre inconnue (null) : rien n’est grisé', () => {

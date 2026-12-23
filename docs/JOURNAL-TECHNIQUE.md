@@ -221,6 +221,27 @@ n'existe tant que l'exploitation n'en ouvre pas une dans `/ops`, et la console a
 - **La relecture a trouvé deux gestes oubliés**, corrigés avant l'envoi : réinitialiser le second facteur d'un collègue, refusé dès le
   premier client ouvert, et « remplacer » un numéro fourni, qui en attribuait un sans abonnement.
 
+## 2026-12-23 : les écrans des agences, « Clients », « Agences » dans `/ops`, et la console d'un marchand
+
+Suite de la livraison ci-dessous : l'agence a sa page, l'exploitation a son onglet, et l'espace d'un marchand ne lui vend plus rien.
+Toujours fermé, aucune agence n'est ouverte.
+
+- **« Clients »** : la liste des espaces, la création sans formule pré-choisie, l'invitation, et « Entrer », qui bascule comme le menu
+  du compte (`web/lib/basculer.ts`, partagé par les deux).
+- **Chez un marchand, aucun prix** : ils sont coupés à la lecture de l'offre, pas écran par écran ; ce que sa formule n'ouvre pas le
+  renvoie à son agence par son nom. Équipe montre les comptes de l'agence sans bouton. Connecter WhatsApp ne propose ni formule ni
+  numéro fourni, que le serveur refuse.
+
+## 2026-12-23 : un mot de passe choisi sans preuve de l'adresse tombe quand Google la prouve (migration 0372)
+
+Trouvé en relisant les invitations des agences : un lien d'invitation copié laisse choisir un mot de passe sans prouver la boîte.
+En production le 23 décembre (`07da7e76e`, run 51307501723, `migration=avant`).
+
+- **Le retrait se fait à toute entrée par Google**, avec les sessions et les jetons d'étape d'avant ; la réinitialisation par e-mail
+  lève la marque. Relevé après la migration : deux identités marquées sur 205, aucune oubliée par la reprise.
+- **La sélection locale de tests avait manqué `mfa-machine`** : la CI l'a dit. Un champ ajouté à un jeton se cherche dans tous les
+  tests qui en comparent le contenu entier, pas seulement dans ceux du module.
+
 ## 2026-12-22 : les écrans de Meta en anglais, pour qui lit la console et l'aide en anglais
 
 Demande de Julien : ses films de l'essai montrent la fenêtre de Meta en anglais, alors que la console anglaise et l'aide

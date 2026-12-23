@@ -48,6 +48,7 @@ import { Squelette } from '@/components/Squelette';
 import { Nd } from '@/components/Nd';
 import { HorsOffre } from '@/components/HorsOffre';
 import { useFermeture } from '@/lib/use-offre';
+import { agenceDuMarchand } from '@/lib/offre';
 import { PiloterDepuisClaude } from '@/components/PiloterDepuisClaude';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
@@ -256,6 +257,7 @@ function AccueilInner({ session }: { session: Session }) {
    */
   const fermeConsole = useFermeture(session.tenantId, 'console');
   const estFree = fermeConsole != null;
+  const agence = agenceDuMarchand(fermeConsole);
   /** La console est-elle ouverte, verdict connu ? Ce qui en dépend ne se monte pas avant, pour ne rien lire de fermé. */
   const consoleOuverte = fermeConsole === null;
 
@@ -1064,6 +1066,12 @@ function AccueilInner({ session }: { session: Session }) {
           </p>
           <PiloterDepuisClaude tenantId={session.tenantId} isAdmin={isAdmin} />
           <section className="mt-4 rounded-carte border border-brand-200 bg-brand-50 p-5" data-testid="accueil-free-pro">
+            {agence !== null ? (
+              <p className="text-sm text-ink-700" data-testid="accueil-free-agence">
+                {t(`Pour ouvrir la console complète (l’Inbox, les campagnes, les scénarios, les statistiques), voyez avec ${agence}.`,
+                  `To open the full console (the Inbox, campaigns, scenarios, statistics), ask ${agence}.`)}
+              </p>
+            ) : (<>
             <h2 className="text-base font-semibold text-ink-900">{t('La console complète, en formule Pro', 'The full console, with Pro')}</h2>
             <p className="mt-1 text-sm text-ink-500">
               {t(
@@ -1074,6 +1082,7 @@ function AccueilInner({ session }: { session: Session }) {
             <Link href="/offre?fonction=console" className="mt-3 inline-block text-sm font-semibold text-brand-700 underline" data-testid="accueil-free-lien-pro">
               {t('Passer en Pro pour la console complète', 'Go Pro for the full console')}
             </Link>
+            </>)}
           </section>
         </div>
       )}

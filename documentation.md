@@ -7436,6 +7436,13 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
 - **Rien ne s'achète chez un marchand** (`src/agences/achats.ts`) : les écritures des modules qui vendent, les outils de vente de Claude
   et du CSM, et les achats d'une mise en ligne rendent `gere_par_agence`. Ni essai, ni crédit offert, ni e-mail du produit.
 - **Une agence qui a des marchands ne se supprime pas** : refusée avant tout geste chez un tiers, ses marchands nommés.
+- **La console** lit le rôle de l'espace dans `VueOffre.agence` (`web/lib/offre.ts`). `lireVueOffre` y coupe les prix d'une agence et
+  d'un marchand, donc un écran de vente se ferme de lui-même ; `offreQuiOuvre` rend `null` chez un marchand, et `agenceDuMarchand`
+  rend le nom vers lequel le renvoyer. L'entrée « Clients » n'existe que chez une agence (`navSansClients`) et reste hors de la carte
+  de l'aide (`HORS_CARTE`, `scripts/carte-console.ts`).
+- **Un mot de passe choisi par un lien d'invitation copié ne prouve pas l'adresse** (`identities.mot_de_passe_par_lien`, 0372) : il
+  tombe, et les sessions avec lui, à la première entrée par Google de cette adresse (`retirerMotDePasseNonProuve`, appelé par toute
+  entrée Google) ; une réinitialisation par e-mail lève la marque. Un jeton d'étape d'avant l'époque des sessions est périmé.
 
 ### Le Crédit WhatsApp : payer ses messages sur un solde chez nous
 

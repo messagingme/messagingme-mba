@@ -15,6 +15,8 @@ import type { Locale } from '@/lib/locale';
 import type { Session } from '@/lib/session';
 import { useT, useLocale } from '@/lib/i18n';
 import { balise } from '@/lib/locale';
+import { agenceDuMarchand } from '@/lib/offre';
+import { useOffre } from '@/lib/use-offre';
 import { IntroPage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
 import { Bouton } from '@/components/Bouton';
@@ -178,6 +180,7 @@ export function OngletCreditIA({ session }: { session: Session }) {
   }
 
   const admin = session.role === 'admin';
+  const agence = agenceDuMarchand(useOffre(session.tenantId));
   const solde = credit?.soldeMicroEur ?? null;
   const illimite = credit?.illimite === true;
 
@@ -266,12 +269,17 @@ export function OngletCreditIA({ session }: { session: Session }) {
       {!illimite && (
       <section className="rounded-carte border border-ink-200 bg-white p-5" data-testid="credit-recharger">
         <h2 className="text-sm font-semibold text-ink-900">{t('Recharger', 'Top up')}</h2>
-        {!admin && (
+        {agence === null && !admin && (
           <p className="mt-1 text-sm text-ink-500" data-testid="credit-non-admin">
             {t('Demandez à un administrateur de votre espace de recharger le crédit.', 'Ask an administrator of your workspace to top up the credit.')}
           </p>
         )}
-        {admin && indisponible && (
+        {agence !== null && (
+          <p className="mt-1 text-sm text-ink-500" data-testid="credit-agence">
+            {t(`C’est ${agence} qui recharge le crédit de votre espace.`, `${agence} tops up your workspace’s credit.`)}
+          </p>
+        )}
+        {agence === null && admin && indisponible && (
           <p className="mt-1 text-sm text-ink-500" data-testid="credit-indisponible">
             {t(
               'La recharge en ligne n’est pas encore disponible. Contactez-nous : le crédit est ajouté à votre espace dans la foulée.',
@@ -279,7 +287,7 @@ export function OngletCreditIA({ session }: { session: Session }) {
             )}
           </p>
         )}
-        {admin && !indisponible && (
+        {agence === null && admin && !indisponible && (
           <>
             <p className="mt-1 text-sm text-ink-500">
               {t(
@@ -304,7 +312,10 @@ export function OngletCreditIA({ session }: { session: Session }) {
         )}
         {erreur && <p className="mt-2 text-sm text-danger" data-testid="credit-erreur">{erreur}</p>}
         <p className="mt-3 text-xs text-ink-500">
-          {t(
+          {agence !== null ? t(
+            'Ce que le crédit paie : chaque échange d’un agent IA avec son modèle et chaque recherche dans sa base de connaissance (en production comme au bac à sable), la préparation des fiches de connaissance, et chaque traduction ou transcription de l’Inbox.',
+            'What the credit pays for: every exchange between an AI agent and its model and every search in its knowledge base (in production as in the sandbox), the preparation of knowledge entries, and every Inbox translation or transcription.',
+          ) : t(
             'Ce que le crédit paie : chaque échange d’un agent IA avec son modèle et chaque recherche dans sa base de connaissance (en production comme au bac à sable), la préparation des fiches de connaissance, et chaque traduction ou transcription de l’Inbox, au tarif de votre offre (celui de l’onglet Modèle). 1 € est offert au premier numéro WhatsApp de l’espace, dès que Meta l’a vérifié.',
             'What the credit pays for: every exchange between an AI agent and its model and every search in its knowledge base (in production as in the sandbox), the preparation of knowledge entries, and every Inbox translation or transcription, at your plan’s rate (the one in the Model tab). €1 is offered for the workspace’s first WhatsApp number, as soon as Meta has verified it.',
           )}

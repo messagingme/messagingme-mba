@@ -16,6 +16,7 @@ import { listWorkflows, type WorkflowSummary } from '@/lib/api';
 import { erreurDeChargement, estAnnulation } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 import { useOffre } from '@/lib/use-offre';
+import { agenceDuMarchand } from '@/lib/offre';
 import { cardCls, kickerCls } from '@/lib/ui';
 import {
   creerWidget, ecartsDeSaisie, listerWidgets, modifierWidget, saisieDuWidget, sansApparence, supprimerWidget,
@@ -147,6 +148,7 @@ function WidgetsInner({ session }: { session: Session }) {
           initial={edition.mode === 'creation' ? null : edition.widget}
           scenarios={scenarios}
           personnalisable={personnalisable}
+          agence={agenceDuMarchand(vueOffre)}
           enCours={enCours}
           onAnnuler={() => { setEdition(null); setErreur(null); }}
           onEnregistrer={enregistrer}

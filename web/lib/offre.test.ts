@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { estAccesSuspendu, lireRefusOffre, lireSiegeRequis, lireVueOffre, offreQuiOuvre, phraseFormulePro, phraseInclusDans, phraseSansAdresse, raisonAttenteOption, FONCTIONS_OFFRE, essaiEnCours, essaiOffert, jourDeFin, essaiTermine, essaiTerminePour, essaiTermineRecent } from './offre';
+import { agenceDuMarchand, constatDuRefus, estAccesSuspendu, lireRefusOffre, lireSiegeRequis, lireVueOffre, offreQuiOuvre, phraseFormulePro, phraseInclusDans, phraseSansAdresse, raisonAttenteOption, FONCTIONS_OFFRE, essaiEnCours, essaiOffert, jourDeFin, essaiTermine, essaiTerminePour, essaiTermineRecent } from './offre';
 
 describe('raisonAttenteOption : pourquoi l’option Ligne de crédit attend, dit pareil par l’onglet et la carte', () => {
   const fr = (f: string): string => f;
@@ -50,6 +50,40 @@ const BASE = {
   },
   upgradeUrl: 'https://console.test/offre',
 };
+
+describe('🔴 l’espace d’un marchand (0367) : aucun prix, aucune offre à vendre, « voyez avec » son agence', () => {
+  const PRIX = {
+    prixPro: { moisCentimes: 4900, anCentimes: 49000 }, prixSolo: { moisCentimes: 1500, anCentimes: 15000 }, prixSiege: { moisCentimes: 1000, anCentimes: 10000 },
+    essai: { jours: 14, possible: true, finLe: null }, prixPackContacts: { moisCentimes: 1000, anCentimes: 10000 }, prixBusiness: { moisCentimes: 14900, siegeMoisCentimes: 1500 }, ongletCreditWhatsapp: true,
+  };
+  const prix = (v: ReturnType<typeof lireVueOffre>) => [v!.prixPro, v!.prixSolo, v!.prixSiege, v!.prixPackContacts, v!.prixBusiness, v!.ongletCreditWhatsapp];
+  const fr = (f: string): string => f;
+
+  it('un client direct garde ses prix : sans eux, le test ne dirait rien', () => {
+    for (const agence of [undefined, null, 'x', { role: 'marchand' }]) {
+      const v = lireVueOffre({ ...BASE, ...PRIX, agence })!;
+      expect(v.agence).toBeNull();
+      expect(prix(v).every((p) => p !== null && p !== false)).toBe(true);
+      expect(phraseInclusDans(v, 'inbox', fr)).toBe('Inclus dans l’offre Pro.');
+    }
+  });
+
+  it('chez un marchand, tous disparaissent, et chaque fonction fermée renvoie à son agence', () => {
+    const v = lireVueOffre({ ...BASE, ...PRIX, agence: { role: 'marchand', nom: 'Agence Paul' } })!;
+    expect(prix(v)).toEqual([null, null, null, null, null, false]);
+    expect(agenceDuMarchand(v)).toBe('Agence Paul');
+    expect(offreQuiOuvre(v, 'inbox')).toBeNull();
+    expect(phraseInclusDans(v, 'inbox', fr)).toBe('Pas dans votre formule. Voyez avec Agence Paul.');
+  });
+
+  it('chez une agence, sa formule est comprise : ni Pro ni Solo à vendre, le Business et sa ligne de crédit restent', () => {
+    const v = lireVueOffre({ ...BASE, ...PRIX, agence: { role: 'agence' } })!;
+    expect(prix(v)).toEqual([null, null, null, null, { moisCentimes: 14900, siegeMoisCentimes: 1500 }, true]);
+    expect(v.essai).toBeNull();
+    expect(lireVueOffre({ ...BASE, ...PRIX })!.essai).not.toBeNull();
+    expect(agenceDuMarchand(v)).toBeNull();
+  });
+});
 
 describe('lireVueOffre', () => {
   it('l’essai du Pro (spec offres v2) : lu quand l’API le porte ; absent ou illisible, null, et la vue reste lisible', () => {
@@ -210,6 +244,17 @@ describe('estAccesSuspendu (lot 6, B2a)', () => {
   it('une invitation au-delà de la limite (même code, sans acces) n’est PAS une suspension', () => {
     expect(estAccesSuspendu({ error: 'Limite', code: 'plan_limit_reached', limite: 'utilisateurs', max: 1, upgradeUrl: 'u' })).toBeNull();
     expect(estAccesSuspendu(null)).toBeNull();
+  });
+});
+
+describe('constatDuRefus', () => {
+  it('🔴 chez un marchand, le refus garde son constat et perd tout ce qui vend', () => {
+    const constat = 'Limite de votre offre atteinte : 5 000 contacts.';
+    for (const suite of ['Passez en Pro pour la lever : https://c.test/offre', 'Ajoutez 1 000 contacts depuis la page Offre (10 € HT par mois), ou passez en Business : https://c.test/offre',
+      'Supprimez des fichiers inutilisés, ou changez d’offre : https://c.test/offre']) {
+      expect(constatDuRefus(`${constat} ${suite}`)).toBe(constat);
+    }
+    expect(constatDuRefus('Une phrase seule : https://c.test/offre')).toBe('Une phrase seule.');
   });
 });
 

@@ -20,8 +20,8 @@ const ESSAI = {
   statut: 'essai', periodicite: 'mois', debutLe: '2026-11-01T09:00:00.000Z', prochaineEcheanceLe: '2099-11-15T09:00:00.000Z',
   finPrevueLe: null, essaiFinLe: '2099-11-15T09:00:00.000Z', finiLe: null, finRaison: null,
 };
-const vueOffre = (offre: string, abonnement: unknown = null) => ({
-  offre, fonctions: PRO, limites: LIMITES, usage: { envoisModelesMois: null, contacts: 12, automations: 1, membres: 2 },
+const vueOffre = (offre: string, abonnement: unknown = null, agence: unknown = null) => ({
+  offre, agence, fonctions: PRO, limites: LIMITES, usage: { envoisModelesMois: null, contacts: 12, automations: 1, membres: 2 },
   grille: { free: { fonctions: [], limites: LIMITES }, pro: { fonctions: PRO, limites: LIMITES }, entreprise: { fonctions: PRO, limites: LIMITES } },
   prixPro: { moisCentimes: 4900, anCentimes: 49000 }, essai: null, sieges: null, suiteDuNumero: null, abonnement,
   upgradeUrl: 'https://console.e2e.test/offre', ongletCreditWhatsapp: false,
@@ -32,7 +32,7 @@ const NUMERO_AVEC_CARTE = 'Votre numéro est connecté avec votre carte chez Met
 const AVERTISSEMENT_CARTE = 'Connecté avec votre carte chez Meta, ce numéro ne pourra plus passer sur la ligne de crédit.';
 
 /** Le serveur des cartes : l'offre, l'état de la ligne (une suite, la dernière répétée), l'option et le démarrage du Pro. */
-async function simuler(page: Page, o: { offre?: string; abonnement?: unknown; etats?: Etat[]; solution?: string; soldeMicroEur?: number } = {}) {
+async function simuler(page: Page, o: { offre?: string; agence?: unknown; abonnement?: unknown; etats?: Etat[]; solution?: string; soldeMicroEur?: number } = {}) {
   const options: unknown[] = [];
   const etats = [...(o.etats ?? [{ etat: 'a_prendre', enVente: false }])];
   let lecturesEtat = 0;
@@ -69,13 +69,26 @@ async function simuler(page: Page, o: { offre?: string; abonnement?: unknown; et
       return json({ enabled: true, appId: 'app-e2e', configId: 'cfg-e2e', graphVersion: 'v25.0', solutionId: o.solution });
     }
     if (chemin.endsWith('/offre/tarif')) return json({ proHtCentimes: 4900, siegeHtCentimes: null, remise: false });
-    if (chemin.endsWith('/offre')) return json(vueOffre(o.offre ?? 'pro', o.abonnement ?? null));
+    if (chemin.endsWith('/offre')) return json(vueOffre(o.offre ?? 'pro', o.abonnement ?? null, o.agence ?? null));
     return route.fallback();
   });
   return { options, lecturesEtat: () => lecturesEtat, demarrages: () => demarrages };
 }
 
 test.describe('Connecter WhatsApp : « Qui paie vos messages à Meta ? »', () => {
+  // Les deux espaces, sinon l'absence ne dirait rien : le même numéro connecté montre la ligne et son prix à un client direct.
+  for (const agence of [null, { role: 'marchand', nom: 'Agence Paul' }]) {
+    test(`🔴 numéro connecté, ${agence === null ? 'un client direct lit la ligne de crédit et son prix' : 'le client d’une agence ne lit ni ligne de crédit ni prix'}`, async ({ page }) => {
+      await mockAccueil(page);
+      await simuler(page, { agence, etats: [{ etat: 'a_prendre', enVente: true }] });
+      await page.goto('/connecter-whatsapp');
+      await expect(page.getByTestId('carte-meta')).toBeVisible();
+      await expect(page.getByTestId('rangee-ligne')).toHaveCount(agence === null ? 1 : 0);
+      if (agence === null) await expect(page.getByTestId('rangee-ligne')).toContainText('€');
+      else await expect(page.getByTestId('qui-regle-meta')).not.toContainText('€');
+    });
+  }
+
   test('🔴 aucune voie choisie d’avance : le clic sur la carte chez Meta ouvre l’étape suivante ; hors vente, la ligne de crédit est grisée, sur demande', async ({ page }) => {
     await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
     await simuler(page, { etats: [{ etat: 'a_prendre', enVente: false }] });

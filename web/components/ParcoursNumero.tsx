@@ -91,7 +91,7 @@ export function EncadreChezMeta({ prerequis }: { prerequis: ReadonlyArray<{ read
  * ⚠️ EN v4, RIEN NE FAIT SAUTER L'ÉCRAN DU NUMÉRO DE LA FENÊTRE DE META (mesuré le 2026-10-06) : le client y tape donc
  * le numéro, d'où les consignes. La fenêtre vérifie le code, puis la suite actuelle relie et active le numéro.
  */
-export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, surConnexion, filiere = 'api', parLaLigne = false, surOccupe }: {
+export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, surConnexion, filiere = 'api', parLaLigne = false, surOccupe, sansNumeroFourni = false }: {
   tenantId: string;
   api: ApiConnexionNumero;
   /**
@@ -99,6 +99,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
    * les gestes qui démonteraient ce parcours, et avec lui la connexion en cours. Un setter d'état, d'identité stable.
    */
   surOccupe?: (occupe: boolean) => void;
+  /** L'espace d'une agence ou de son marchand : aucun numéro ne lui est fourni, la question ne se pose pas (0367). */
+  sansNumeroFourni?: boolean;
   /**
    * Le numéro fourni du Crédit WhatsApp (« J’ai besoin d’un numéro », lot 3v) : la fenêtre de Meta s'ouvre avec la solution du
    * partenaire, que la configuration ne rend qu'à un espace qui a droit à la ligne, et la fin passe par la ligne
@@ -164,6 +166,13 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const {
     compte, application: appli, memeNumero, deploiement, fournir, numero: numeroPerso, sert,
   } = reponsesDesQuestionsNumero(questions);
+  // Sans numéro à fournir, « Souhaitez-vous qu'on vous fournisse un numéro ? » a sa réponse, et ne se pose pas. Un effet :
+  // l'offre peut n'être lue qu'après la réponse d'avant (ou une réponse gardée dans l'onglet), et la suite resterait fermée.
+  useEffect(() => {
+    if (!sansNumeroFourni) return;
+    if (deploiement === 'application' && fournir === null) repondre({ question: 'fournir', reponse: 'non' });
+    if (deploiement === 'api' && numeroPerso === null) repondre({ question: 'numero', reponse: 'non' });
+  }, [sansNumeroFourni, deploiement, fournir, numeroPerso]);
   /**
    * Une réponse, et la suite qu'elle ouvre sous les questions (suivi du lot 1, Julien, 2026-12-17 : « question redondante »,
    * puis « toute l'étape 2 disparaît »). La dernière réponse ouvre l'issue directement, sans carte qui la redemande :
@@ -528,7 +537,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
           {magasins}
         </div>
       )}
-      {deploiement === 'application' && (
+      {deploiement === 'application' && !sansNumeroFourni && (
         <Question
           testid={TESTID_TUNNEL.question('fournir')}
           texte={QUESTION_FOURNIR.texte}
@@ -547,7 +556,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
           {carteCoexistence(false, false)}
         </div>
       )}
-      {deploiement === 'api' && (
+      {deploiement === 'api' && !sansNumeroFourni && (
         <Question
           testid={TESTID_TUNNEL.question('numero')}
           texte={QUESTION_NUMERO.texte}

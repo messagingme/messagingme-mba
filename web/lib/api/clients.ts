@@ -1,0 +1,49 @@
+'use client';
+
+import { request } from '../http';
+import type { NomOffre } from '../offre';
+import { appelOps } from './compte';
+
+/**
+ * LES CLIENTS D'UNE AGENCE (0367) : la page « Clients » de la console, et l'onglet « Agences » de `/ops`. Les formules gardent
+ * le nom de la base (`base`), comme le serveur (`FORMULES_AGENCE`, `src/agences/store.pg.ts`).
+ */
+export const FORMULES_AGENCE = ['base', 'solo', 'pro'] as const;
+export type FormuleAgence = (typeof FORMULES_AGENCE)[number];
+/** La formule telle que l'écran la nomme (`nomDeLOffre`). */
+export const offreDeLaFormule = (f: FormuleAgence): NomOffre => (f === 'base' ? 'free' : f);
+
+export interface ClientAgence {
+  id: string;
+  code: string;
+  nom: string;
+  formule: FormuleAgence;
+  numero: { numero: string | null; etat: 'relie' | 'delie' | 'coupe'; statutMeta: string | null } | null;
+  creditIaMicroEur: number;
+  creditMessagesMicroEur: number;
+  utilisateurs: number;
+}
+export interface ClientsAgence { agence: { nom: string; plafondFree: number; suspendue: boolean }; clients: ClientAgence[] }
+
+const ecrire = <T>(chemin: string, method: 'POST' | 'PATCH', corps: unknown): Promise<T> =>
+  request<T>(chemin, { method, body: JSON.stringify(corps) });
+
+export const lireClients = (tenantId: string): Promise<ClientsAgence> => request<ClientsAgence>(`/tenants/${tenantId}/clients`);
+export const creerClient = (tenantId: string, nom: string, formule: FormuleAgence): Promise<{ id: string }> =>
+  ecrire(`/tenants/${tenantId}/clients`, 'POST', { nom, formule });
+export const changerFormuleClient = (tenantId: string, clientId: string, formule: FormuleAgence): Promise<unknown> =>
+  ecrire(`/tenants/${tenantId}/clients/${clientId}`, 'PATCH', { formule });
+/** Le compte invité administre l'espace du client. `emailSent` faux : l'invitation existe, l'e-mail n'est pas parti. */
+export const inviterChezClient = (tenantId: string, clientId: string, email: string, nom: string): Promise<{ emailSent?: boolean }> =>
+  ecrire(`/tenants/${tenantId}/clients/${clientId}/invitations`, 'POST', { email, ...(nom === '' ? {} : { nom }) });
+
+export interface AgenceOps {
+  id: string; tenantId: string; nom: string; plafondFree: number; suspendueLe: string | null;
+  espace: string; abonnementVivant: boolean; clients: ClientAgence[];
+}
+export interface ReglageAgence { nom: string; plafondFree: number; suspendue: boolean; note: string }
+
+export const lireAgencesOps = (sessionOps: string): Promise<{ agences: AgenceOps[] }> => appelOps(sessionOps, '/ops/agences');
+/** Ouvre l'agence sur l'espace, ou la règle. L'avertissement dit un abonnement resté vivant chez Stripe. */
+export const reglerAgenceOps = (sessionOps: string, tenantId: string, corps: ReglageAgence): Promise<{ avertissement: string | null }> =>
+  appelOps(sessionOps, `/ops/agences/${encodeURIComponent(tenantId)}`, { method: 'PUT', corps });

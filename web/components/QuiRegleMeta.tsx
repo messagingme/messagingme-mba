@@ -24,7 +24,7 @@ import { FENETRE_BLOQUEE } from '@/lib/fenetre-meta';
 import { erreurDeChargement } from '@/lib/http';
 import { useLocale, useT } from '@/lib/i18n';
 import { balise } from '@/lib/locale';
-import { raisonAttenteOption } from '@/lib/offre';
+import { agenceDuMarchand, raisonAttenteOption } from '@/lib/offre';
 import {
   AVERTISSEMENT_APPLICATION, ISSUE_API, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, QUESTION_LIGNE_NUMERO, QUESTION_PAIEMENT,
 } from '@/lib/questions-numero';
@@ -219,6 +219,9 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
   }, [tenantId, vueOffre, offre, relectures]);
 
   const etat = vue?.etat;
+  const agence = agenceDuMarchand(vueOffre);
+  /** Chez un marchand, la ligne de crédit se prend par son agence : tant qu'elle ne paie pas, il n'a que la carte chez Meta. */
+  const ligneParLAgence = agence !== null && (etat === 'free' || etat === 'essai' || etat === 'a_prendre' || etat === 'arretee');
   const lignePayee = etat === 'en_attente' || etat === 'active';
   // Payée, pas encore arrivée : l'écran attend le webhook, la prise reste fermée. Tout état hors d'une ligne payée, une
   // option reprise (`arretee`) comprise, que le webhook relance (jaune 1 de la relecture du lot B).
@@ -260,7 +263,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
    * offre illisible garde la question. Et seulement si la page dit aussi Free : un Pro qui vient de payer se lit encore Free
    * le temps du webhook, et il a, lui, la ligne de crédit à choisir (relecture du lot 1).
    */
-  const sansPaiement = lieu === 'connecter' && !connecte && etat === 'free' && formuleFree;
+  const sansPaiement = lieu === 'connecter' && !connecte && ((etat === 'free' && formuleFree) || ligneParLAgence);
   const carteActive = sansPaiement || (carte ?? (repriseCarte && !fenetrePartenaire));
   /**
    * Le clic sur la carte chez Meta amène l'étape suivante à l'écran, sa première question comprise (Julien, 2026-11-17,
@@ -313,7 +316,9 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
             <p className="text-base font-semibold text-ink-900">{t(ETAPE_NUMERO.fr, ETAPE_NUMERO.en)}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {/* Les deux réponses sont des zones du CSM (`ligne-mien`, `ligne-notre`, essai 372) : leurs valeurs restent écrites ici. */}
-              {([['mien', 'ligne-numero-mien'], ['notre', 'ligne-numero-notre']] as const).map(([r, testid]) => (
+              {([['mien', 'ligne-numero-mien'], ['notre', 'ligne-numero-notre']] as const)
+                // Une agence apporte son numéro : le serveur lui refuse le numéro fourni (0367).
+                .filter(([r]) => r === 'mien' || vueOffre?.agence == null).map(([r, testid]) => (
                 <Bouton key={r} type="button" variante={choisie === r ? 'principal' : 'choix'} aria-pressed={choisie === r} disabled={fenetreOuverte} onClick={() => repondreLigne(r)} data-testid={testid}>
                   {t(QUESTION_LIGNE_NUMERO[r].fr, QUESTION_LIGNE_NUMERO[r].en)}
                 </Bouton>
@@ -374,7 +379,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
     }
   }
   // Au moment de payer : des numéros qui gardent tous l'application ne passeront pas sur le Crédit WhatsApp (décision 8).
-  const avertissement = vue?.avecApplication === true && (etat === 'a_prendre' || etat === 'arretee') && vue.enVente && admin && (
+  const avertissement = !ligneParLAgence && vue?.avecApplication === true && (etat === 'a_prendre' || etat === 'arretee') && vue.enVente && admin && (
     <p className="text-sm text-alerte-700" data-testid="carte-credit-wa-avertissement">
       {t(AVERTISSEMENT_APPLICATION.fr, AVERTISSEMENT_APPLICATION.en)}
     </p>
@@ -533,14 +538,15 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
       ) : (
         <div className="mt-4 space-y-4">
           {rangee(boutonCarte, carteMeta, 'rangee-meta')}
-          {rangee(gesteLigne, carteLigne, 'rangee-ligne')}
+          {/* Chez un marchand, elle se prend par son agence : ni son prix ni son bouton ne se montrent. */}
+          {!ligneParLAgence && rangee(gesteLigne, carteLigne, 'rangee-ligne')}
         </div>
       )}
       {/* Hors de `carte-meta`, que le CSM lit à l'écran : une fenêtre ouverte n'entre pas dans ce que la carte affiche.
           La ligne de crédit n'y est dite que là où elle se prend en ligne (ni en Free, ni hors vente, ni en Entreprise,
           dont le contrat dit autre chose), relecture du lot 2. */}
       {fenetreAide === 'paiement' && (
-        <FenetrePaiement ligneDeCredit={etat !== 'free' && vue?.enVente === true && offre !== 'entreprise'} onClose={() => setFenetreAide(null)} />
+        <FenetrePaiement ligneDeCredit={etat !== 'free' && vue?.enVente === true && offre !== 'entreprise' && agence === null} onClose={() => setFenetreAide(null)} />
       )}
       {fenetreAide === 'compte' && <FenetreCompteMeta onClose={() => setFenetreAide(null)} />}
       {erreur && <p className="mt-3 text-sm text-danger" data-testid="carte-credit-wa-erreur">{erreur}</p>}

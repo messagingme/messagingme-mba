@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { saveSession, pageDArrivee, type Session } from '@/lib/session';
-import { getMe, getEspaces, changerEspace, type EspaceDuCompte } from '@/lib/api';
+import type { Session } from '@/lib/session';
+import { basculerVers } from '@/lib/basculer';
+import { getMe, getEspaces, type EspaceDuCompte } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useFermerDehors } from '@/lib/use-fermer-dehors';
 import { Icone } from '@/components/Icone';
 import { useOffre } from '@/lib/use-offre';
-import { nomDeLOffre } from '@/lib/offre';
+import { agenceDuMarchand, nomDeLOffre } from '@/lib/offre';
 import { portailPro } from '@/lib/api/offre';
 import { ApiError } from '@/lib/http';
 import { BoutonCopier } from '@/components/doc-api/elements';
@@ -91,17 +92,11 @@ export function AccountMenu({ session, onLogout }: { session: Session; onLogout:
   const actuel = espaces.find((e) => e.actuel);
   const autres = espaces.filter((e) => !e.actuel);
 
-  /**
-   * Basculer : la session neuve REMPLACE l'ancienne, puis un rechargement complet vers la page d'arrivée de CE rôle,
-   * pour qu'aucun état de l'ancien espace ne survive en mémoire (listes, compteurs, brouillons).
-   */
   async function basculer(cible: string): Promise<void> {
     setBascule(cible);
     setErreurBascule(null);
     try {
-      const r = await changerEspace(session.tenantId, cible);
-      saveSession({ token: r.token, email: r.user.email, role: r.user.role, tenantId: r.user.tenantId });
-      window.location.assign(pageDArrivee(r.user.role));
+      await basculerVers(session.tenantId, cible);
     } catch (e) {
       setBascule(null);
       setErreurBascule(e instanceof Error ? e.message : t('Changement d’espace impossible.', 'Could not switch workspace.'));
@@ -160,9 +155,12 @@ export function AccountMenu({ session, onLogout }: { session: Session; onLogout:
                   <span data-testid="menu-abonnement-offre" className="rounded-controle bg-brand-50 px-1.5 py-0.5 text-xs font-medium text-brand-700">{nomDeLOffre(vueOffre.offre, t)}</span>
                 )}
               </Link>
+              {/* Les factures d'un marchand sont chez son agence. */}
+              {agenceDuMarchand(vueOffre) === null && (
               <button type="button" onClick={() => { void ouvrirFactures(); }} disabled={factures} data-testid="menu-billing" className="block w-full px-3 py-2 text-left text-sm text-ink-900 hover:bg-ink-50 disabled:text-ink-500">
                 {factures ? t('Ouverture des factures…', 'Opening invoices…') : t('Billing', 'Billing')}
               </button>
+              )}
               {erreurFactures && <p data-testid="menu-billing-erreur" className="px-3 pb-2 text-xs text-danger-700">{erreurFactures}</p>}
             </>
           )}

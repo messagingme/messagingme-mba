@@ -27,14 +27,14 @@ import { Icone } from './Icone';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
 import { useT } from '@/lib/i18n';
 import { repeterAvecGigue } from '@/lib/poll';
-import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navQuantiBoutique, navSansHubspot, navSansKlaviyo, navSansShopify, navSansWoocommerce, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
+import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navQuantiBoutique, navSansClients, navSansFactures, navSansHubspot, navSansKlaviyo, navSansShopify, navSansWoocommerce, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
 import { lireShopify } from '@/lib/api-shopify';
 import { KLAVIYO_BRANCHEMENT_EVENT, lireKlaviyo, type BranchementKlaviyo } from '@/lib/api-klaviyo';
 import { lireWoo } from '@/lib/api-woocommerce';
 import { useOffre } from '@/lib/use-offre';
-import { ACCES_SUSPENDU_EVENT, OFFRE_REFUSEE_EVENT, essaiTerminePour, phraseInclusDans, phraseSansAdresse, type FonctionOffre, type RefusOffre } from '@/lib/offre';
+import { ACCES_SUSPENDU_EVENT, OFFRE_REFUSEE_EVENT, agenceDuMarchand, constatDuRefus, essaiTerminePour, phraseInclusDans, phraseSansAdresse, type FonctionOffre, type RefusOffre } from '@/lib/offre';
 
-type Tab = 'accueil' | 'perf-synthese' | 'quanti-messages' | 'quanti-couts' | 'quanti-funnel' | 'quanti-performance' | 'quanti-shopify' | 'dashboard-quali' | 'dashboard-tableaux' | 'contacts' | 'campagnes' | 'chaine' | 'publicites' | 'widgets' | 'workflows' | 'automations' | 'automations-shopify' | 'automations-hubspot' | 'automations-klaviyo' | 'automations-woocommerce' | 'mba-settings' | 'agents' | 'templates' | 'flows' | 'tags' | 'fields' | 'nodes' | 'email-templates' | 'rcs-messages' | 'inbox' | 'admin' | 'email-accounts' | 'support' | 'api-docs' | 'api-keys' | 'mcp' | 'webhooks-sortants' | 'webhooks' | 'connecteurs' | 'connecteurs-mcp' | 'integrations' | 'parametres' | 'parametres-medias' | 'parametres-factures' | 'securite' | 'securite-consentement' | 'securite-ia' | 'securite-audit' | 'securite-erreurs' | 'compte' | 'offre';
+type Tab = 'accueil' | 'clients' | 'perf-synthese' | 'quanti-messages' | 'quanti-couts' | 'quanti-funnel' | 'quanti-performance' | 'quanti-shopify' | 'dashboard-quali' | 'dashboard-tableaux' | 'contacts' | 'campagnes' | 'chaine' | 'publicites' | 'widgets' | 'workflows' | 'automations' | 'automations-shopify' | 'automations-hubspot' | 'automations-klaviyo' | 'automations-woocommerce' | 'mba-settings' | 'agents' | 'templates' | 'flows' | 'tags' | 'fields' | 'nodes' | 'email-templates' | 'rcs-messages' | 'inbox' | 'admin' | 'email-accounts' | 'support' | 'api-docs' | 'api-keys' | 'mcp' | 'webhooks-sortants' | 'webhooks' | 'connecteurs' | 'connecteurs-mcp' | 'integrations' | 'parametres' | 'parametres-medias' | 'parametres-factures' | 'securite' | 'securite-consentement' | 'securite-ia' | 'securite-audit' | 'securite-erreurs' | 'compte' | 'offre';
 
 // Le modèle d'entrée, le calcul de la chaîne d'ancêtres ET LES QUATRE LISTES vivent dans `lib/nav.ts` : le
 // modèle est récursif depuis que la barre a trois niveaux, et les listes ont suivi le 2026-09-11 parce que
@@ -158,6 +158,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
    * barrière est le 402 du serveur.
    */
   const vueOffre = useOffre(session?.tenantId ?? null);
+  const agenceTenante = agenceDuMarchand(vueOffre);
   const ouvertes: ReadonlySet<FonctionOffre> | null = vueOffre ? vueOffre.fonctions : null;
   const fonctionOuverte = (f: FonctionOffre): boolean => ouvertes === null || ouvertes.has(f);
   /**
@@ -471,7 +472,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   const consoleDuCorps = navSansWoocommerce(
     navSansKlaviyo(
       navSansHubspot(
-        navSansShopify(NAV_CONSOLE, boutique === true || active === 'automations-shopify'),
+        navSansShopify(navSansClients(NAV_CONSOLE, vueOffre?.agence?.role === 'agence' || active === 'clients'), boutique === true || active === 'automations-shopify'),
         portail === true || active === 'automations-hubspot',
       ),
       klaviyo === true || active === 'automations-klaviyo',
@@ -483,7 +484,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   // qui le renverraient tous à l'inbox : une porte annoncée et fermée est pire qu'une porte absente.
   // Puis MARQUÉ PAR L'OFFRE (lot 6) : un écran que l'offre n'ouvre pas reste dans la barre, grisé, et mène à `/offre`.
   const nav = navPourOffre(navPourRole(NAV_DU_CORPS[onglet], session.role), ouvertes);
-  const navBas = navPourOffre(navPourRole(NAV_ADMIN_BAS, session.role), ouvertes);
+  const navBas = navPourOffre(navPourRole(navSansFactures(NAV_ADMIN_BAS, agenceTenante !== null), session.role), ouvertes);
   /** La raison d'un écran grisé : l'offre qui l'ouvre, d'après la grille du serveur. */
   const raisonVerrou = (f: FonctionOffre | undefined): string =>
     vueOffre && f ? phraseInclusDans(vueOffre, f, t) : t('Pas dans votre offre.', 'Not in your plan.');
@@ -836,13 +837,17 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
         {refusOffre && (
           <div role="alert" className="fixed inset-x-4 top-16 z-[70] mx-auto max-w-liste rounded-carte border border-brand-200 bg-brand-50 px-4 py-2 shadow-lg" data-testid="refus-offre">
             <div className="flex flex-wrap items-center gap-3 text-sm text-brand-700">
-              <span data-testid="refus-offre-phrase">{phraseSansAdresse(refusOffre.phrase)}</span>
+              <span data-testid="refus-offre-phrase">
+                {/* Chez un marchand, « Passez en Pro » devient son agence : c'est elle qui tient sa formule. */}
+                {agenceTenante === null ? phraseSansAdresse(refusOffre.phrase)
+                  : `${constatDuRefus(refusOffre.phrase)} ${t(`Voyez avec ${agenceTenante}.`, `Ask ${agenceTenante}.`)}`}
+              </span>
               <Link
                 href="/offre"
                 data-testid="refus-offre-lien"
                 className="ml-auto rounded-controle bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-brand-700"
               >
-                {t('Voir les offres', 'See plans')}
+                {agenceTenante !== null ? t('Voir ma formule', 'See my plan') : t('Voir les offres', 'See plans')}
               </Link>
               <button type="button" onClick={() => setRefusOffre(null)} data-testid="refus-offre-fermer" className="rounded-controle p-1 text-brand-700 hover:bg-brand-100">
                 <Icone nom="fermer" taille="petite" titre={t('Fermer', 'Close')} />
@@ -882,7 +887,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
         {/* La conversion (Crédit WhatsApp, lot C) : un administrateur d'un Pro ou d'un Business qui a l'onglet Crédit
             WhatsApp (l'option en vente, ou une ligne), l'offre déjà lue : hors vente, aucune lecture de plus (jaune 8). */}
         {session.role === 'admin' && (vueOffre?.offre === 'pro' || vueOffre?.offre === 'business') && vueOffre.ongletCreditWhatsapp
-          && <BandeauLigneCredit tenantId={session.tenantId} />}
+          && agenceTenante === null && <BandeauLigneCredit tenantId={session.tenantId} />}
         <main key={versionContenu} className={fullBleed ? 'w-full flex-1 lg:flex lg:min-h-0 lg:flex-col' : `mx-auto w-full ${pleineLargeur ? '' : 'max-w-liste '}flex-1 px-4 py-8 sm:px-6`}>
           {/* La page fermée : après un essai sans carte terminé, l'écran qui le dit et fait payer (2026-12-18) ; sinon le
               verrou ordinaire. */}

@@ -174,15 +174,18 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
     && (choisirFormule
       // « Changer de formule » : les cartes, en Free comme pendant un essai qui attend le numéro.
       ? vue.offre === 'free' || essaiEnAttente
-      : tunnel && vue.offre === 'free' && formuleGardee === null && essaiOuvert === null);
+      // Son agence a déjà choisi la formule d'un marchand ; celle d'une agence est comprise.
+      : tunnel && vue.agence === null && vue.offre === 'free' && formuleGardee === null && essaiOuvert === null);
   // L'essai lancé (le numéro connecté) : « Changer de formule » mène à la page Offre, où la formule se paie.
-  const surChangerFormule = offreDite === 'free' || essaiEnAttente ? changerFormule : essai ? () => router.push('/offre') : undefined;
+  const surChangerFormule = vue?.agence != null ? undefined : offreDite === 'free' || essaiEnAttente ? changerFormule : essai ? () => router.push('/offre') : undefined;
   // Le temps de lire le compte et l'offre, rien : ni la question, ni « Qui paie vos messages à Meta ? » qu'elle précède.
   const formuleEnLecture = tunnel && isAdmin && !connecte && ((compte === null && !compteIllisible) || vue === undefined);
   /** Après une connexion, par la carte chez Meta comme par la ligne du partenaire : ses avertissements, puis le compte relu. */
   const apresConnexion = (av: string[]) => { setAvertissements(av); chargerCompte(); };
   /** La fenêtre de Meta de la voie de la carte est ouverte : `QuiRegleMeta` ne laisse pas changer de voie (jaune du lot 3v-1). */
   const [fenetreCarte, setFenetreCarte] = useState(false);
+  // L'espace d'une agence et celui de son marchand apportent leur numéro : le serveur leur refuse le numéro fourni.
+  const sansNumeroFourni = vue?.agence != null;
   const parcours = (
     <ParcoursNumero
       tenantId={tenantId}
@@ -192,6 +195,7 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
       connecte={false}
       surConnexion={apresConnexion}
       surOccupe={setFenetreCarte}
+      sansNumeroFourni={sansNumeroFourni}
     />
   );
   // Connecté avec un numéro fourni payé : l'abonnement se gère encore d'ici (jaune 1 de la relecture de la livraison B).
@@ -249,7 +253,11 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
       {messageRetour && (
         <div className="mt-4"><MbaNotice kind={messageRetour.genre} testid="retour-meta">{t(messageRetour.fr, messageRetour.en)}</MbaNotice></div>
       )}
-      <IntroPage>{t('Un numéro WhatsApp pour votre espace : le vôtre, ou un numéro que nous vous fournissons.', 'A WhatsApp number for your workspace: yours, or one we provide.')}</IntroPage>
+      <IntroPage>
+        {sansNumeroFourni
+          ? t('Reliez votre numéro WhatsApp à votre espace.', 'Link your WhatsApp number to your workspace.')
+          : t('Un numéro WhatsApp pour votre espace : le vôtre, ou un numéro que nous vous fournissons.', 'A WhatsApp number for your workspace: yours, or one we provide.')}
+      </IntroPage>
       {proRetour === 'abandon' && formuleAChoisir && (
         <div className="mt-4"><MbaNotice kind="warning" testid="essai-pro-abandonne">
           {t('Paiement abandonné : rien n’a été prélevé. Choisissez votre formule.', 'Payment cancelled: nothing was charged. Choose your plan.')}

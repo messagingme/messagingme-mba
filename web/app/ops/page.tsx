@@ -43,6 +43,7 @@ import { OpsSante } from '@/components/OpsSante';
 import { OpsCapacite } from '@/components/OpsCapacite';
 import { OpsCredits } from '@/components/OpsCredits';
 import { OpsActivation } from '@/components/OpsActivation';
+import { OpsAgences } from '@/components/OpsAgences';
 import { OpsConnexions } from '@/components/OpsConnexions';
 import { OpsDuplication } from '@/components/OpsDuplication';
 import { OpsPropositions } from '@/components/OpsPropositions';
@@ -53,7 +54,7 @@ import { OpsSeuils } from '@/components/OpsSeuils';
  * le lot 0 du CSM virtuel). Santé d'abord : c'est l'écran du téléphone. L'onglet vit dans l'adresse (`?tab=`), lu au
  * montage et réécrit sans recharger.
  */
-const ONGLETS = ['sante', 'capacite', 'clients', 'activation', 'connexions', 'credits', 'devis', 'reglages', 'dupliquer', 'villes'] as const;
+const ONGLETS = ['sante', 'capacite', 'clients', 'agences', 'activation', 'connexions', 'credits', 'devis', 'reglages', 'dupliquer', 'villes'] as const;
 type Onglet = (typeof ONGLETS)[number];
 const ongletDe = (valeur: string | null): Onglet => (ONGLETS as readonly string[]).includes(valeur ?? '') ? valeur as Onglet : 'sante';
 
@@ -140,7 +141,7 @@ export default function OpsPage() {
   // La vue d'ensemble est lourde (charge et latence des files, lues dans la table des jobs de pg-boss) : l'onglet Santé,
   // celui du téléphone et de l'incident, n'en a pas besoin. Elle se relit en arrivant sur un autre onglet.
   // Les Crédits non plus (lot C) : leur onglet lit sa propre route. La duplication de scénarios et l'activation non plus.
-  const besoinVue = onglet !== 'sante' && onglet !== 'credits' && onglet !== 'dupliquer' && onglet !== 'activation' && onglet !== 'connexions' && onglet !== 'villes' && onglet !== 'devis';
+  const besoinVue = onglet !== 'sante' && onglet !== 'credits' && onglet !== 'dupliquer' && onglet !== 'activation' && onglet !== 'agences' && onglet !== 'connexions' && onglet !== 'villes' && onglet !== 'devis';
   useEffect(() => {
     if (session && besoinVue) void load(session.token);
   }, [session, besoinVue, load]);
@@ -226,6 +227,7 @@ export default function OpsPage() {
             { key: 'sante', label: t('Santé', 'Health') },
             { key: 'capacite', label: t('Capacité', 'Capacity') },
             { key: 'clients', label: t('Clients', 'Clients') },
+            { key: 'agences', label: t('Agences', 'Agencies') },
             { key: 'activation', label: t('Activation', 'Activation') },
             { key: 'connexions', label: t('Connexions', 'Connections') },
             { key: 'credits', label: t('Crédits', 'Credits') },
@@ -241,6 +243,7 @@ export default function OpsPage() {
         {onglet === 'sante' && <OpsSante jeton={session.token} onPerdue={perdue} onRevision={setRevisionSante} />}
         {onglet === 'capacite' && <OpsCapacite jeton={session.token} onPerdue={perdue} />}
         {onglet === 'credits' && <OpsCredits jeton={session.token} onPerdue={perdue} />}
+        {onglet === 'agences' && <OpsAgences jeton={session.token} onPerdue={perdue} />}
         {/* L'activation des espaces (lot 0 du CSM virtuel) : sa propre route, comme Crédits. */}
         {onglet === 'activation' && <OpsActivation jeton={session.token} onPerdue={perdue} />}
         {/* Le parcours de connexion du numéro, espace par espace (le parcours disséqué) : sa propre route. */}

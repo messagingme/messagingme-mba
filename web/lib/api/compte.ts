@@ -1182,6 +1182,8 @@ export interface AdminUser {
   disabled: boolean;
   /** true = invitation en attente (mot de passe pas encore choisi). */
   pending: boolean;
+  /** true = un compte de l'agence qui tient cet espace (0367) : il se gère chez elle. Absent d'une API plus ancienne. */
+  agence?: boolean;
   createdAt: string;
   /** Dernière connexion réussie (ISO). null = jamais connecté depuis la mise en place du suivi (migration
    *  0037) : on affiche « jamais », on ne retombe PAS sur `createdAt` qui mentirait. */

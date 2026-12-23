@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { agenceDuMarchand } from '@/lib/offre';
+import { useOffre } from '@/lib/use-offre';
 import { Bouton } from '@/components/Bouton';
 import { eurosDepuisMicro } from '@/lib/agent-solde';
 import { estPageDePaiement, retenirDepartPaiement } from '@/lib/api-credit';
@@ -33,6 +35,7 @@ export function RechargeLigne({ tenantId, admin, surVue }: {
     return () => { vivant = false; };
   }, [tenantId]);
   useEffect(() => { if (vue !== undefined) surVue?.(vue); }, [vue, surVue]);
+  const agence = agenceDuMarchand(useOffre(tenantId));
 
   async function payer(offre: OffreWhatsapp): Promise<void> {
     setEnCours(offre);
@@ -61,7 +64,12 @@ export function RechargeLigne({ tenantId, admin, surVue }: {
   return (
     // Dans l'étape 3 du fil (`FilLigne`), qui porte déjà le titre et la règle du solde à zéro : le solde, puis les recharges.
     <div data-testid="recharge-ligne">
-      {vue === null ? (
+      {agence !== null ? (
+        <p className="mt-1 text-sm text-ink-700" data-testid="recharge-ligne-agence">
+          {solde !== '' && t(`Solde : ${solde}. `, `Balance: ${solde}. `)}
+          {t(`C’est ${agence} qui recharge votre ligne de crédit.`, `${agence} tops up your credit line.`)}
+        </p>
+      ) : vue === null ? (
         <p className="mt-1 text-sm text-ink-700">{t('Rechargez-la depuis ', 'Top it up from ')}{onglet}.</p>
       ) : vue.illimite ? (
         <p className="mt-1 text-sm text-ink-700">{t('Illimitée : vos messages sont facturés selon votre contrat, rien à recharger.', 'Unlimited: your messages are billed under your contract, nothing to top up.')}</p>

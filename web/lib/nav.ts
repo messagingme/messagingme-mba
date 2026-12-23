@@ -189,7 +189,7 @@ function entreeDe(items: NavEntree[], key: string): NavEntree | null {
  * exige la fonction `console`, y compris un écran ajouté demain ou une page hors de la barre : il naît fermé à la Free,
  * comme ses routes côté serveur (`MODULES_OUVERTS_AU_FREE`, `src/server.ts`).
  */
-export const ECRANS_FREE: readonly string[] = ['accueil', 'api-keys', 'api-docs', 'mcp', 'offre', 'compte', 'support'];
+export const ECRANS_FREE: readonly string[] = ['accueil', 'clients', 'api-keys', 'api-docs', 'mcp', 'offre', 'compte', 'support'];
 
 /** La fonction qu'exige un écran : la sienne, sinon `console`, sauf pour les écrans d'une Free. */
 function fonctionEffective(key: string, fonction: FonctionOffre | undefined): FonctionOffre | null {
@@ -221,6 +221,20 @@ function sansCles(items: NavEntree[], cles: readonly string[]): NavEntree[] {
   return items
     .filter((item) => !cles.includes(item.key))
     .map((item) => (item.children ? { ...item, children: sansCles(item.children, cles) } : item));
+}
+
+/**
+ * « Clients » n'est qu'à l'espace d'une agence (0367) : ailleurs, l'entrée disparaît. `agence` vient de l'offre de l'espace ;
+ * une offre pas lue, ou une API d'avant les agences, la cache aussi. Une agence suspendue, passée en Free, la garde
+ * (`ECRANS_FREE`) : elle voit encore ses clients.
+ */
+export function navSansClients(items: NavEntree[], agence: boolean): NavEntree[] {
+  return agence ? items : sansCles(items, ['clients']);
+}
+
+/** Un marchand ne paie rien chez nous (0367), donc aucune facture : « Facturation » disparaît de sa barre. */
+export function navSansFactures(items: NavEntree[], marchand: boolean): NavEntree[] {
+  return marchand ? sansCles(items, ['parametres-factures']) : items;
 }
 
 /**
@@ -317,6 +331,7 @@ export interface ListesNav {
  */
 const icons = {
   accueil: 'accueil',
+  clients: 'boutique',
   inbox: 'inbox',
   contacts: 'contacts',
   campaign: 'campagnes',
@@ -374,6 +389,8 @@ export function arbresNav(t: Traducteur, badgeInbox = 0): ListesNav {
     // `pageDArrivee` l'envoie sur l'inbox, et cette page montre le statut du compte et ses réglages, qui ne
     // le concernent pas.
     { key: 'accueil', href: '/accueil', label: t('Accueil', 'Home'), icone: icons.accueil },
+    // Les espaces qu'une agence tient pour ses clients : seulement chez une agence (`navSansClients`).
+    { key: 'clients', href: '/clients', label: t('Clients', 'Clients'), icone: icons.clients },
     // Libellé seulement : l'URL reste `/contacts`, pour ne casser ni les liens existants ni les deep-links.
     { key: 'contacts', href: '/contacts', label: t('mini-CRM', 'mini-CRM'), icone: icons.contacts },
     { key: 'campagnes', href: '/campaigns', label: t('Campagnes', 'Campaigns'), icone: icons.campaign },

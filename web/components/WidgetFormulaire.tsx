@@ -80,11 +80,13 @@ function saisieDe(b: Brouillon): SaisieWidget {
   };
 }
 
-export function WidgetFormulaire({ initial, scenarios, personnalisable, enCours, onAnnuler, onEnregistrer }: {
+export function WidgetFormulaire({ initial, scenarios, personnalisable, agence = null, enCours, onAnnuler, onEnregistrer }: {
   /** null = un widget neuf. */
   initial: Widget | null;
   /** L'offre ouvre-t-elle `widget_personnalise` (Business, Entreprise) ? Sinon l'apparence est grisée, standard. */
   personnalisable: boolean;
+  /** L'agence qui tient la formule de l'espace (0367) : ni offre nommée ni lien vers les offres. */
+  agence?: string | null;
   scenarios: WorkflowSummary[];
   enCours: boolean;
   onAnnuler: () => void;
@@ -186,7 +188,12 @@ export function WidgetFormulaire({ initial, scenarios, personnalisable, enCours,
           </div>
         </fieldset>
 
-        {!personnalisable && (
+        {!personnalisable && agence !== null && (
+          <p className="mt-4 text-xs text-ink-500" data-testid="widget-apparence-agence">
+            {t(`Pas dans votre formule. Voyez avec ${agence}.`, `Not in your plan. Ask ${agence}.`)}
+          </p>
+        )}
+        {!personnalisable && agence === null && (
           <p className="mt-4 text-xs text-ink-500" data-testid="widget-apparence-business">
             {t('Couleur, position, libellé et avatar : personnalisables en Business.', 'Colour, position, label and avatar: customisable with Business.')}{' '}
             <a href="/offre" className="font-medium text-brand-600 underline underline-offset-2">{t('Voir les offres', 'See the plans')}</a>

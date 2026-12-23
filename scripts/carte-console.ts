@@ -49,11 +49,14 @@ function libellesAnglais(): Map<string, string> {
   return out;
 }
 
+/** « Clients » n'existe que chez une agence (`navSansClients`) : la carte vaut pour tout espace, elle ne doit pas y envoyer un autre. */
+const HORS_CARTE: readonly string[] = ['clients'];
+
 function aplatir(entrees: NavEntree[], anglais: Map<string, string>, chemin: string[], out: EcranAide[]): void {
   for (const e of entrees) {
     // Une entrée qui porte une adresse est une DESTINATION. Un groupe n'en est pas une : il ne se clique
     // que pour se déplier, et y envoyer quelqu'un ne l'emmènerait nulle part.
-    if (e.href) {
+    if (e.href && !HORS_CARTE.includes(e.key)) {
       out.push({
         cle: e.key,
         href: e.href,

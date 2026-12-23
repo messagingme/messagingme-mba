@@ -226,7 +226,8 @@ async function attempt<T>(path: string, init: RequestInit, refus401: Refus401): 
     // Un membre en trop (lot 6, B2a) : CHAQUE requête est refusée, lecture comprise ; la coquille remplace la page.
     const suspendu = estAccesSuspendu(body);
     if (suspendu && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(ACCES_SUSPENDU_EVENT, { detail: suspendu }));
-    else if (!RETRYABLE_METHODS.has((init.method ?? 'GET').toUpperCase())) signalerRefusOffre(body);
+    // Un geste d'une agence chez un de ses clients : le refus vise la formule du client, l'écran le dit, pas le bandeau de l'agence.
+    else if (!RETRYABLE_METHODS.has((init.method ?? 'GET').toUpperCase()) && !/^\/tenants\/[^/]+\/clients\//.test(path)) signalerRefusOffre(body);
   }
   if (!res.ok) {
     const attente = res.status === 429 ? attenteDemandee(res.headers.get('retry-after')) : undefined;

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Icone } from './Icone';
 import { classesBouton } from './Bouton';
 import { useLocale, useT } from '@/lib/i18n';
-import { TUTORIEL_DE_LA_FONCTION, libelleFonction, nomDeLOffre, offreQuiOuvre, type FonctionOffre, type VueOffre } from '@/lib/offre';
+import { TUTORIEL_DE_LA_FONCTION, agenceDuMarchand, libelleFonction, nomDeLOffre, offreQuiOuvre, type FonctionOffre, type VueOffre } from '@/lib/offre';
 
 /**
  * L'ÉCRAN D'UNE FONCTION QUE L'OFFRE N'OUVRE PAS (lot 6), à la place de l'écran lui-même : la coquille le pose quand on
@@ -15,13 +15,17 @@ export function EncartOffre({ fonction, vue }: { fonction: FonctionOffre; vue: V
   const t = useT();
   const { locale } = useLocale();
   const offre = offreQuiOuvre(vue, fonction);
+  const agence = agenceDuMarchand(vue);
   const tutoriel = TUTORIEL_DE_LA_FONCTION[fonction];
   return (
     <div className="mx-auto max-w-formulaire px-4 py-12 text-center" data-testid="encart-offre">
       <Icone nom="cadenas" taille="grande" className="mx-auto text-ink-400" />
       <h1 className="mt-3 text-lg font-semibold text-ink-900">{libelleFonction(fonction, t)}</h1>
       <p className="mt-2 text-sm text-ink-500">
-        {offre
+        {agence !== null
+          ? t(`Cet écran ne fait pas partie de votre formule, ${nomDeLOffre(vue.offre, t)}. Voyez avec ${agence}.`,
+            `This screen is not part of your plan, ${nomDeLOffre(vue.offre, t)}. Ask ${agence}.`)
+          : offre
           ? t(`Cet écran fait partie de l’offre ${nomDeLOffre(offre, t)}. Votre espace est en offre ${nomDeLOffre(vue.offre, t)}.`,
             `This screen is part of the ${nomDeLOffre(offre, t)} plan. Your workspace is on the ${nomDeLOffre(vue.offre, t)} plan.`)
           : t('Cet écran ne fait pas partie de votre offre.', 'This screen is not part of your plan.')}
@@ -46,9 +50,11 @@ export function EncartOffre({ fonction, vue }: { fonction: FonctionOffre; vue: V
             {t('Le faire pas à pas', 'Do it step by step')}
           </a>
         )}
-        <Link href={`/offre?fonction=${fonction}`} className={classesBouton('principal', 'normale')} data-testid="encart-offre-lien">
-          {t('Voir les offres', 'See plans')}
-        </Link>
+        {agence === null && (
+          <Link href={`/offre?fonction=${fonction}`} className={classesBouton('principal', 'normale')} data-testid="encart-offre-lien">
+            {t('Voir les offres', 'See plans')}
+          </Link>
+        )}
       </div>
     </div>
   );
