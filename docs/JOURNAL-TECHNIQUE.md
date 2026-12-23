@@ -5,6 +5,31 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : le CSM de la console s'occupe de l'argent et de l'abonnement (parité des deux CSM, lot 12, `7efe4dfe7`)
+
+Plan `docs/superpowers/plans/2026-12-23-parite-argent-abonnement.md`. Les neuf dernières écritures du catalogue ont leur écran :
+huit engagent une dépense ou l'abonnement, la neuvième marque un modèle « un document par destinataire », que l'écran Modèles
+montre désormais à côté du nom. La liste de ce qui restait à cartographier est vide : hors les exclusions, dont il entoure le
+bouton, le CSM de la console fait tout ce que fait Claude Code.
+
+- **Un défaut d'avant, corrigé ici** : `subscribe_pro` était déjà permis dans la console. Un espace qui payait le Solo passait
+  en Pro aussitôt, la différence prélevée au prorata, sans aucun clic : dans Claude Code, l'autorisation de l'outil en tient
+  lieu, et la console n'en a pas. L'accord dépend de l'état de l'espace, pas des arguments : il se lit en base au moment de
+  l'appel, et une lecture en panne le demande.
+- **La page de Stripe s'ouvre par un bouton** : son adresse fait plusieurs centaines de caractères, et le modèle la recopiait
+  dans son message. Elle est prise dans le résultat de l'outil, retirée du texte qu'il lit, et tombe quand Stripe ne la sert
+  plus (vingt-quatre heures pour un paiement, cinq minutes pour le portail). Pas de bouton quand rien n'est à payer : l'adresse rendue est alors celle du retour, qui
+  dirait « paiement reçu ».
+- **Un seul clic par geste** : la page de Stripe, la page du oui ou l'accord du panneau, jamais deux.
+- **Relecture indépendante** : un rouge. Un Solo annuel qui demandait le « Pro mensuel » recevait le Pro annuel, 490 € quand
+  Claude en annonçait 49 : Stripe garde la période de l'abonnement, et l'outil ne le disait pas. Une autre période est désormais
+  refusée, avec le prix qui vaut, et l'accord du panneau dit la formule, sa période et son prix. Les jaunes corrigés dans le
+  lot : un accord donné avant que l'espace ne paie se redemande ; une raison à part, sans quoi une console déjà ouverte parlait
+  de transcrire un vocal ; un Solo se résiliait sous le nom de « formule Pro » ; une facture sans adresse montrait « paiement
+  reçu » ; un choix écrit sur un numéro que l'espace n'a pas ; la page Offre relue après un geste. Trois jaunes au backlog.
+- **Déploiement** `51354136106`, sans migration ; pas de publication du plugin, aucun de ses fichiers n'a changé. Essai réel
+  418 (Julien, SANDBOX).
+
 ## 2026-12-23 : le CSM de la console règle le reste de l'espace qui n'engage aucune dépense (parité des deux CSM, lot 11, `f057bd6f0`)
 
 Plan `docs/superpowers/plans/2026-12-23-parite-agent-connecteurs-equipe.md`. Vingt-deux écritures passent du « je vous dis où

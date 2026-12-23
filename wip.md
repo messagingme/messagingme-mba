@@ -137,7 +137,9 @@ que le CSM de la console fait lui-même, `3d548009c`) est en production depuis l
 essai réel 408. Le lot 9 (l'agent de Meta : dix-neuf écritures, `ef6f6d88c`) est en production, essai réel 413.
 Le lot 10 (HubSpot, Shopify et WooCommerce : neuf écritures, `9964229d8`) l'est aussi, essai réel 416.
 Le lot 11 (agent IA, connecteurs, webhooks sortants, équipe, chaîne et widgets : vingt-deux écritures, `f057bd6f0`) l'est
-aussi, essai réel 417. Reste de la parité : le lot 12 (l'argent et l'abonnement), les jaunes au backlog.
+aussi, essai réel 417.
+Le lot 12 (l'argent, l'abonnement et la marque « un document par destinataire », `7efe4dfe7`) l'est aussi, essai réel 418 :
+le CSM de la console fait tout ce que fait Claude Code, hors les exclusions. Reste de la parité : les jaunes au backlog.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 

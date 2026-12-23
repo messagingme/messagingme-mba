@@ -99,6 +99,16 @@ Ce que les relectures du devis et des fichiers ont laissé :
 - **Un premier import d'un serveur MCP demande un accord alors qu'il ne peut rien retirer** (`import_mcp_tools`) : la console
   ne confirme que si un agent perd un outil. Les arguments ne le disent pas, il faudrait lire l'aperçu.
 
+## 🟡 La parité des deux CSM, lot 12 : ce qui reste (2026-12-23, aucun rouge)
+
+- **Un Solo dont la résiliation est programmée garde cette fin en passant en Pro** (`monterAuPro`, `src/stripe/pro.ts`) : la
+  différence est prélevée, et l'abonnement s'arrête quand même à la date prévue. Le bouton de la page Offre fait la même chose.
+  À faire : retirer la fin au passage, ou le dire dans l'accord.
+- **L'écran Modèles échoue entier si la lecture de la marque échoue** (`src/http/templates.ts`) : voulu, une marque tue ferait
+  envoyer le PDF d'exemple ; à revoir si cette lecture tombe un jour seule.
+- **Le bouton « Ouvrir la page de Stripe » d'une séance laissée ouverte reste cliquable après l'expiration**, jusqu'à la
+  prochaine lecture de la séance : la page de Stripe dit alors qu'elle a expiré.
+
 ## 🟡 Automation HubSpot, Marketing et PDF du bloc : ce que la relecture a laissé (2026-12-22, aucun rouge)
 
 - **Un refus d'une ligne HubSpot ne se voit nulle part** pour le client (l'issue n'est que journalisée) : l'inscrire au
