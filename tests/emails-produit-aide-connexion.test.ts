@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AIDE_EMAIL_APRES_MS, AIDE_EMAIL_PERIMEE_MS, balayerAideParEmail, cleAideConnexion, CLES_AIDE_CONNEXION, emettreAideParEmail,
+  AIDE_EMAIL_APRES_MS, AIDE_EMAIL_FENETRE_OUVERTE_MS, AIDE_EMAIL_PERIMEE_MS, balayerAideParEmail, cleAideConnexion, CLES_AIDE_CONNEXION, emettreAideParEmail,
   type CauseEchec, type DepsBalayageEmail,
 } from '../src/emails-produit/aide-connexion';
-import { AIDE_APRES_MS } from '../src/application/aide-connexion';
+import { AIDE_APRES_ECHEC_MS, AIDE_FENETRE_OUVERTE_MS } from '../src/application/aide-connexion';
 import { modeleDe } from '../src/emails-produit/catalogue';
 import { CLE_APPAREIL, CLE_VOIE, SANS_APPLICATION, TELEPHONE } from '../src/emails-produit/films';
 import type { Emission } from '../src/emails-produit/emission';
 
 /**
- * L'E-MAIL D'AIDE À LA CONNEXION, AU TEXTE DE L'ÉCHEC (2026-12-22), sur des faux. Ce que la base choisit (la demi-heure, la
+ * L'E-MAIL D'AIDE À LA CONNEXION, AU TEXTE DE L'ÉCHEC (2026-12-22), sur des faux. Ce que la base choisit (les deux délais, la
  * dernière étape, un seul par espace) : `tests/integration/aide-connexion-email.integration.test.ts`, en CI.
  */
 const T = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -52,17 +52,18 @@ describe('le texte suit l’échec', () => {
 });
 
 describe('le balayage', () => {
-  it('🔴 dès la première fenêtre manquée, une demi-heure après, aux administrateurs', async () => {
+  it('🔴 dès la première fenêtre manquée, trois minutes après un échec dit et vingt après une fenêtre muette, aux administrateurs', async () => {
     const m = monter({ cause: { action: 'numero.fenetre_annulee', ecran: QR } });
     expect(await balayerAideParEmail(m.d)).toBe(1);
-    expect(m.bornes).toEqual([[30 * 60_000, 65 * 60_000, 24 * 3_600_000]]);
+    expect(m.bornes).toEqual([[3 * 60_000, 20 * 60_000, 24 * 3_600_000]]);
     expect(m.emis).toEqual([{
       cle: 'aide_connexion_code', tenantId: T, occasion: 'aide_connexion', a: 'admins',
       valeurs: { lien_numero: 'https://c/connecter-whatsapp', lien_support: 'https://c/support' },
     }]);
     // WhatsApp a le temps de prendre l'aide avant l'e-mail.
-    expect(AIDE_EMAIL_APRES_MS).toBeGreaterThan(AIDE_APRES_MS);
-    expect(AIDE_EMAIL_PERIMEE_MS).toBeGreaterThan(AIDE_EMAIL_APRES_MS);
+    expect(AIDE_EMAIL_APRES_MS).toBeGreaterThan(AIDE_APRES_ECHEC_MS);
+    expect(AIDE_EMAIL_FENETRE_OUVERTE_MS).toBeGreaterThan(AIDE_FENETRE_OUVERTE_MS);
+    expect(AIDE_EMAIL_PERIMEE_MS).toBeGreaterThan(AIDE_EMAIL_FENETRE_OUVERTE_MS);
   });
 
   it('🔴 l’appareil et le chemin de la dernière ouverture, de SON espace, partent avec l’e-mail et choisissent le film', async () => {
@@ -103,7 +104,8 @@ describe('le balayage', () => {
 
   it('🔴 le worker le programme hors de l’aide WhatsApp, éteinte sans son espace', () => {
     const worker = readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8');
-    const email = worker.indexOf("taches.programmer('aide-connexion-email'");
+    // Chaque minute : un délai de trois minutes relu toutes les cinq en ferait huit.
+    const email = worker.indexOf("taches.programmer('aide-connexion-email', 60_000,");
     expect(email).toBeGreaterThan(0);
     expect(email).toBeLessThan(worker.indexOf('if (espaceAide !== null && !dryRun) {'));
     // Relié par l'application pendant l'attente : « pas encore relié » serait faux.

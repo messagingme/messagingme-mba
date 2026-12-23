@@ -1,4 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
+import { langueOuEcrire } from '../../web/lib/partage/langues';
+import { paysDuNumero } from '../crm/phone';
 import { enTransaction } from '../db/transaction';
 import { oublierAgentDeMeta } from './agent-de-meta-detache.pg';
 import { completerAuPassageBusiness, offrirAuCompteApplication, offrirAuNumeroVerifie } from '../agent/credits.pg';
@@ -110,6 +112,23 @@ async function changerIdentifiant(
 }
 
 /**
+ * LES E-MAILS DANS LA LANGUE DU CLIENT, à la PREMIÈRE liaison de son numéro (Julien, 2026-12-23) : un écran resté en anglais
+ * n'est souvent que le repli, l'indicatif du numéro en dit plus (`langueOuEcrire`). 🔴 Jamais à une reconnexion : la personne a
+ * pu choisir l'anglais dans « Mon compte » entre-temps. Ni pour une adresse qui sert plusieurs espaces : sa langue vaut pour tous.
+ */
+async function accorderLaLangue(client: PoolClient, tenantId: string, numero: string | null): Promise<void> {
+  const langue = langueOuEcrire('en', paysDuNumero(numero));
+  if (langue === 'en') return;
+  await client.query(
+    `update identities i set langue = $2
+       from users u
+      where u.tenant_id = $1 and u.identity_id = i.id and u.role = 'admin' and u.disabled_at is null and i.langue = 'en'
+        and not exists (select 1 from users a where a.identity_id = i.id and a.tenant_id <> $1)`,
+    [tenantId, langue],
+  );
+}
+
+/**
  * Persistance de l'Embedded Signup : rattache le WABA et le numéro à l'espace, et conserve le token business
  * (chiffré en amont par l'appelant) dans `waba_credentials`.
  * 🔴 Chaque upsert porte `where <table>.tenant_id = excluded.tenant_id` : un conflit avec un autre espace ne met
@@ -181,7 +200,7 @@ export class PgEmbeddedSignupStore {
         await changerIdentifiant(client, input, existant.id);
       }
       // display/verified fournis quand le GET du numéro a réussi, sinon on garde l'existant (coalesce).
-      const phoneRes = await client.query<{ coexistence: boolean }>(
+      const phoneRes = await client.query<{ coexistence: boolean; neuf: boolean }>(
         `insert into phone_numbers (id, waba_id, tenant_id, display_phone_number, verified_name, coexistence)
          values ($1, $2, $3, $4, $5, coalesce($6::boolean, false))
          on conflict (id) do update set
@@ -191,11 +210,12 @@ export class PgEmbeddedSignupStore {
            verified_name = coalesce(excluded.verified_name, phone_numbers.verified_name),
            coexistence = coalesce($6::boolean, phone_numbers.coexistence)
          where phone_numbers.tenant_id = excluded.tenant_id
-         returning coexistence`,
+         returning coexistence, (xmax = 0) as neuf`,
         [input.phoneNumberId, input.wabaId, input.tenantId, input.displayPhoneNumber, input.verifiedName, input.coexistence],
       );
       const lie = phoneRes.rows[0];
       if (!lie) throw new TenantConflictError('phone_number', input.phoneNumberId);
+      if (lie.neuf) await accorderLaLangue(client, input.tenantId, input.displayPhoneNumber);
       await client.query(RETIRER_COMPTE_SANS_NUMERO, [input.tenantId, input.wabaId]);
       return lie.coexistence === true;
     });

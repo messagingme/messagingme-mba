@@ -5302,7 +5302,8 @@ boîte par sous-menu.
   se sont déjà connectés (une invitation pas encore acceptée ne reçoit rien), dans la langue de chacun : celle de
   l'écran où il a commencé son inscription, celui où il a continué avec Google ou celui d'où il a demandé le lien par
   e-mail (depuis le 2026-11-09 ; le français pour un compte plus ancien), ou celle de la personne qui l'a invité (depuis
-  le 2026-12-22), puis celle qu'il choisit dans la console. Un e-mail raté chez le prestataire d'envoi est réessayé, et le même e-mail ne part jamais deux fois
+  le 2026-12-22), puis celle qu'il choisit dans la console. Si cette langue est l'anglais, la première connexion du numéro WhatsApp la
+  remplace par celle du pays du numéro (un +49 : l'allemand ; depuis le 2026-12-23). Un e-mail raté chez le prestataire d'envoi est réessayé, et le même e-mail ne part jamais deux fois
   pour la même occasion.
 - ✅ **Les alertes de service** :
   - le crédit IA presque épuisé (sous 0,50 €, une fois par recharge), puis épuisé (une fois par jour au plus) ;
@@ -5350,7 +5351,7 @@ boîte par sous-menu.
   règle la question, et rappelle que Claude peut le faire : la relance du numéro mène au guide du numéro (depuis le
   2026-11-11), et, en dessous, au dépannage.
 - ✅ **La connexion du numéro n'a pas abouti** (2026-12-23, un e-mail de service) : dès la première fenêtre de Meta qui ne
-  va pas au bout, une demi-heure après la dernière étape (un peu plus d'une heure si la fenêtre est restée muette), un
+  va pas au bout, trois à quatre minutes après l'échec (une vingtaine de minutes si la fenêtre est restée muette ou la page quittée), un
   e-mail aide à reprendre, au texte de ce qui a bloqué : la fenêtre a perdu le lien avec la page, le code à valider, le
   compte Meta à choisir, ou un texte général. Un seul par espace, jamais à qui s'est relié entre-temps.
 - ✅ **La vidéo du geste, dans l'e-mail** (2026-12-23) : ces e-mails d'aide montrent le film de ce qui a bloqué (valider le code,

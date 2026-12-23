@@ -1995,7 +1995,7 @@ export async function demarrerWorker(): Promise<void> {
 
   /**
    * L'aide WhatsApp à la connexion du numéro (2026-12-22, `src/application/aide-connexion.ts`) : chaque minute, les clients
-   * qui ont laissé leur numéro et dont la fenêtre de Meta n'a rien relié quinze minutes après. 🔴 Le seul chemin qui écrit
+   * qui ont laissé leur numéro et dont la fenêtre de Meta a échoué, ou ne dit plus rien. 🔴 Le seul chemin qui écrit
    * en premier par la filière application, et depuis le seul espace d'aide. Éteinte sans lui, et en DRY_RUN.
    */
   const aideParEmail = {
@@ -2004,7 +2004,7 @@ export async function demarrerWorker(): Promise<void> {
     pages: { numero: `${consoleEmails}/connecter-whatsapp`, support: `${consoleEmails}/support` },
   };
   // L'e-mail d'aide, au texte de l'échec (2026-12-22, `src/emails-produit/aide-connexion.ts`) : à qui n'a pas laissé son numéro.
-  taches.programmer('aide-connexion-email', 5 * 60_000, () => balayerAideParEmail({
+  taches.programmer('aide-connexion-email', 60_000, () => balayerAideParEmail({
     ...aideParEmail,
     numeroRelie,
     parWhatsApp: async (t) => {

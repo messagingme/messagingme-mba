@@ -1,12 +1,12 @@
 import type { Pool } from 'pg';
-import { COUPURE_META_MS, ETAPES_FENETRE, SANS_REPONSE_APRES_MS } from '../../web/lib/partage/parcours-connexion';
+import { ECHECS_DITS, ETAPES_FENETRE } from '../../web/lib/partage/parcours-connexion';
 import { journaliser } from '../lib/journal';
 import type { EmetteurEmails } from './emission';
 import { CLE_APPAREIL, CLE_VOIE, estUnTelephone, SANS_APPLICATION, TELEPHONE } from './films';
 
 /**
  * L'E-MAIL D'AIDE À LA CONNEXION DU NUMÉRO, ADAPTÉ À L'ÉCHEC (demande de Julien, 2026-12-22). Dès la première fenêtre de
- * Meta qui n'aboutit pas, une demi-heure après la dernière étape et sans numéro relié, le client reçoit le texte de SON
+ * Meta qui n'aboutit pas, trois minutes après l'échec et sans numéro relié, le client reçoit le texte de SON
  * blocage. Avant, il attendait le deuxième échec, et un seul texte valait pour tous.
  *
  * 🔴 UN SEUL E-MAIL PAR ESPACE, QUEL QUE SOIT LE TEXTE : l'occasion en base ne dédoublonne qu'à l'intérieur d'une clé, donc
@@ -15,13 +15,14 @@ import { CLE_APPAREIL, CLE_VOIE, estUnTelephone, SANS_APPLICATION, TELEPHONE } f
 export const CLES_AIDE_CONNEXION = ['aide_connexion', 'aide_connexion_perdue', 'aide_connexion_code', 'aide_connexion_compte'] as const;
 export type CleAideConnexion = (typeof CLES_AIDE_CONNEXION)[number];
 
-/** Le même délai que « restée sans réponse » dans la frise de `/ops`, après les quinze minutes de l'aide WhatsApp. */
-export const AIDE_EMAIL_APRES_MS = SANS_REPONSE_APRES_MS;
+/** Après un échec que la fenêtre a dit (`ECHECS_DITS`) ; juste après l'aide WhatsApp, qui passe devant quand elle le peut. */
+export const AIDE_EMAIL_APRES_MS = 3 * 60_000;
 /**
- * Une fenêtre ouverte sans rien après est peut-être encore ouverte : Meta la coupe au bout d'une heure et dit alors sur quel
- * écran. L'e-mail attend cette annonce, sinon le texte général partirait avant elle et prendrait la place du bon.
+ * Une fenêtre ouverte sans rien après peut encore aboutir : 28 connexions réussies sur 30 finissent en vingt minutes (mesuré le
+ * 2026-12-23). Au-delà, le texte général part. ponytail: Meta ne dit l'écran qu'en fermant, jusqu'à une heure plus tard :
+ * l'attendre donnait le texte exact à quelqu'un qui était parti (Julien : « il ne faut pas attendre aussi longtemps »).
  */
-export const AIDE_EMAIL_FENETRE_OUVERTE_MS = COUPURE_META_MS + 5 * 60_000;
+export const AIDE_EMAIL_FENETRE_OUVERTE_MS = 20 * 60_000;
 /** Au-delà d'une journée, « vous étiez en train de » n'a plus de sens. */
 export const AIDE_EMAIL_PERIMEE_MS = 24 * 3_600_000;
 
@@ -41,7 +42,7 @@ export function cleAideConnexion(cause: CauseEchec | null): CleAideConnexion {
 }
 
 export interface EchecsConnexion {
-  /** Les espaces dont la dernière étape de fenêtre, autre qu'une connexion, a entre `apresMs` (`ouverteMs` si c'est une ouverture) et `perimeeMs`, sans e-mail d'aide. */
+  /** Les espaces dont la dernière étape de fenêtre, autre qu'une connexion, a entre `apresMs` si elle dit un échec (`ouverteMs` sinon) et `perimeeMs`, sans e-mail d'aide. */
   aAider(apresMs: number, ouverteMs: number, perimeeMs: number): Promise<string[]>;
   cause(tenantId: string, depuisMs: number): Promise<CauseEchec | null>;
   /** La dernière ouverture de la fenêtre : le navigateur (tel quel) et le chemin choisi. Elle choisit le film. */
@@ -105,10 +106,10 @@ export class PgEchecsConnexion implements EchecsConnexion {
                 order by tenant_id, at desc) d
          join tenants t on t.id = d.tenant_id and t.status <> 'locked' and t.agence_id is null
         where d.action <> 'numero.connecte'
-          and d.at <= now() - make_interval(secs => case when d.action = 'numero.fenetre_ouverte' then $5::double precision else $2::double precision end / 1000)
+          and d.at <= now() - make_interval(secs => case when d.action = any($6::text[]) then $2::double precision else $5::double precision end / 1000)
           and not exists (select 1 from emails_produit_envois e where e.tenant_id = d.tenant_id and e.cle = any($4::text[]))
         order by d.at`,
-      [[...ETAPES_FENETRE], apresMs, perimeeMs, [...CLES_AIDE_CONNEXION], ouverteMs],
+      [[...ETAPES_FENETRE], apresMs, perimeeMs, [...CLES_AIDE_CONNEXION], ouverteMs, [...ECHECS_DITS]],
     );
     return r.rows.map((l) => l.tenant_id);
   }

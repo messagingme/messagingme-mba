@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : l'aide à la connexion part en quelques minutes, dans la langue du client
+
+Demande de Julien : « il ne faut pas attendre aussi longtemps pour contacter le client », « et dans sa langue à lui ». Mesuré sur
+21 jours : quand la fenêtre de Meta perd le lien, 4 essais sur 31 aboutissent seuls en cinq minutes, 6 en quinze ; une fenêtre
+encore ouverte, elle, aboutit (28 réussites sur 30 en vingt minutes). Un seul délai pour les deux cas faisait donc attendre tout le
+monde au rythme du second. Deux délais désormais, choisis par la dernière étape (`ECHECS_DITS`) : 2 ou 15 minutes par WhatsApp, 3 ou
+20 par e-mail (avant : 15, puis 30 ou 65), et le balayage de l'e-mail passe à la minute. Une page quittée n'est PAS un échec dit :
+sur un téléphone, la fenêtre continue dans un autre onglet, et 3 essais sur 7 ont abouti dans le quart d'heure.
+
+La langue : un client au numéro allemand recevait nos e-mails en anglais, parce que son écran d'inscription l'était. L'anglais est le
+repli de la console autant qu'un choix : le pays du numéro tranche à la première liaison, et pour le message WhatsApp.
+
+Au passage, une coupure sans raison de Meta s'explique parfois par le jeton : `190 / 464` (« not a confirmed user »), le compte
+Facebook de la personne n'est pas confirmé, et Meta a fermé ses accès. Le webhook, lui, ne dit rien.
+
 ## 2026-12-23 : une capture d'écran lue par l'agent d'aide n'est plus coupée
 
 Premier essai réel de l'aide WhatsApp : le message est parti seul, une fois, l'agent a répondu et lu les photos, mais la

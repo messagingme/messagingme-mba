@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  AIDE_APRES_MS, AIDE_PERIMEE_MS, balayerAides, cleAide, deposantDAide, ETATS_AIDE, LANGUES_AIDE, SOURCE_AIDE, TEXTES_AIDE,
+  AIDE_APRES_ECHEC_MS, AIDE_FENETRE_OUVERTE_MS, AIDE_PERIMEE_MS, balayerAides, cleAide, deposantDAide, ETATS_AIDE, LANGUES_AIDE, SOURCE_AIDE, TEXTES_AIDE,
   type AideEchue, type DepsBalayageAide, type EtatAide,
 } from '../src/application/aide-connexion';
 import type { ResultatPremier } from '../src/application/premier-message';
@@ -17,7 +17,7 @@ import { metaInscriptionInerte, signupInerte } from './routes-inertes';
 
 /**
  * L'AIDE WHATSAPP À LA CONNEXION (plan validé le 2026-12-22) : le balayage et les routes, sur des faux. Ce que la base
- * fait vraiment (la fenêtre de quinze minutes, les CHECK) : `tests/integration/aide-connexion.integration.test.ts`, en CI.
+ * fait vraiment (les deux délais, les CHECK) : `tests/integration/aide-connexion.integration.test.ts`, en CI.
  */
 const T = 'aaaaaaaa-0000-4000-8000-000000000001';
 const T2 = 'aaaaaaaa-0000-4000-8000-000000000002';
@@ -25,7 +25,7 @@ const AIDE = 'bbbbbbbb-0000-4000-8000-000000000009';
 const MAINTENANT = new Date('2026-12-23T10:00:00Z');
 
 const aide = (o: Partial<AideEchue> = {}): AideEchue => ({
-  tenantId: T, espace: 'Boutique', waId: '33612345678', langue: 'fr', depuis: new Date(MAINTENANT.getTime() - AIDE_APRES_MS),
+  tenantId: T, espace: 'Boutique', waId: '33612345678', langue: 'fr', depuis: new Date(MAINTENANT.getTime() - AIDE_APRES_ECHEC_MS),
   etape: 'numero.fenetre_annulee', ecran: 'QR', agent: null, coexistence: true, dejaEnFile: false, dejaAide: false, ...o,
 });
 
@@ -36,9 +36,10 @@ function monter(o: {
   const gestes: string[] = [];
   const etats: Array<[string, EtatAide, string | null]> = [];
   const demandes: unknown[] = [];
+  const bornes: unknown[] = [];
   const d: DepsBalayageAide = {
     aides: {
-      echues: async () => o.echues ?? [],
+      echues: async (...b) => { bornes.push(b); return o.echues ?? []; },
       issues: async () => o.issues ?? [],
       marquer: async (t, etat, motif) => { gestes.push(`etat:${etat}`); etats.push([t, etat, motif]); },
       comptees: async () => o.duJour ?? 0,
@@ -52,10 +53,17 @@ function monter(o: {
     },
     parEmail: async (t) => { if (o.emailEnPanne === t) throw new Error('file indisponible'); gestes.push('email'); },
   };
-  return { d, gestes, etats, demandes };
+  return { d, gestes, etats, demandes, bornes };
 }
 
 describe('balayerAides', () => {
+  it('🔴 deux minutes après un échec dit, un quart d’heure après une fenêtre sans nouvelle', async () => {
+    const m = monter();
+    await balayerAides(m.d);
+    expect(m.bornes).toEqual([[AIDE, 2 * 60_000, 15 * 60_000]]);
+    expect([AIDE_APRES_ECHEC_MS, AIDE_FENETRE_OUVERTE_MS]).toEqual([2 * 60_000, 15 * 60_000]);
+  });
+
   it('🔴 sans numéro relié : la fiche, puis LE message, depuis l’espace d’aide, une clé par espace aidé ; aucun e-mail', async () => {
     const m = monter({ echues: [aide({ langue: 'it' })] });
     expect(await balayerAides(m.d)).toBe(1);
@@ -209,6 +217,17 @@ describe('POST /tenants/:tenantId/embedded-signup/aide', () => {
     expect((await s.poster({ numero: ' +33 6 12 34 56 78 ', langue: 'tr' })).statusCode).toBe(204);
     expect((await s.poster({ numero: '', langue: 'fr' })).statusCode).toBe(204);
     expect(s.ecrits).toEqual([['laisser', T, '33612345678', 'tr'], ['retirer', T]]);
+  });
+
+  it('🔴 un écran en anglais n’est qu’un repli : le pays du numéro donne la langue du message ; un choix tient', async () => {
+    const s = serveur('proposee');
+    const langue = async (numero: string, ecran: string) => { await s.poster({ numero, langue: ecran }); return (s.ecrits.at(-1) as unknown[])[3]; };
+    expect(await langue('+49 1512 3456789', 'en')).toBe('de');
+    expect(await langue('+34 612 34 56 78', 'en')).toBe('es');
+    expect(await langue('+49 1512 3456789', 'it')).toBe('it');
+    // Le Royaume-Uni, et la Suisse aux langues qui se discutent : l'anglais reste.
+    expect(await langue('+44 7400 123456', 'en')).toBe('en');
+    expect(await langue('+41 78 123 45 67', 'en')).toBe('en');
   });
 
   it('🔴 sans indicatif, langue inconnue ou champ de trop : 400, rien d’écrit ; un agent : 403', async () => {

@@ -5,7 +5,7 @@ import { pgSsl } from '../../src/db/ssl';
 import { AIDE_EMAIL_APRES_MS, AIDE_EMAIL_FENETRE_OUVERTE_MS, AIDE_EMAIL_PERIMEE_MS, PgEchecsConnexion } from '../../src/emails-produit/aide-connexion';
 
 /**
- * QUI REÇOIT L'E-MAIL D'AIDE À LA CONNEXION, ET POUR QUEL ÉCHEC, sur une vraie base : la demi-heure après la DERNIÈRE étape,
+ * QUI REÇOIT L'E-MAIL D'AIDE À LA CONNEXION, ET POUR QUEL ÉCHEC, sur une vraie base : le délai après la DERNIÈRE étape,
  * jamais après une connexion, un seul des quatre textes par espace.
  *
  * ⚠️ CI SEULEMENT : le `DATABASE_URL` local est l'ancienne production.
@@ -38,21 +38,22 @@ describe.skipIf(!url)('les échecs de connexion à aider par e-mail', () => {
     await pool.end();
   });
 
-  it('🔴 dès le premier échec, une demi-heure après la dernière étape ; une fenêtre rouverte repart de zéro', async () => {
-    await etape(t1, 40, 'numero.fenetre_ouverte');
-    await etape(t1, 35, 'numero.contact_perdu');
-    await etape(t2, 20, 'numero.contact_perdu');
+  it('🔴 dès le premier échec, trois minutes après la dernière étape ; une fenêtre rouverte repart de zéro', async () => {
+    await etape(t1, 10, 'numero.fenetre_ouverte');
+    await etape(t1, 6, 'numero.contact_perdu');
+    await etape(t2, 2, 'numero.contact_perdu');
     expect(await aAider()).toEqual([t1]);
     await etape(t1, 5, 'numero.fenetre_ouverte');
     expect(await aAider()).toEqual([]);
   });
 
-  it('🔴 une fenêtre ouverte sans rien après attend que Meta la coupe ; une connexion en dernier ne reçoit rien', async () => {
-    await etape(t1, 70, 'numero.fenetre_ouverte');
+  it('🔴 une fenêtre ouverte sans rien après, ou une page quittée, attend vingt minutes ; une connexion en dernier ne reçoit rien', async () => {
+    await etape(t1, 25, 'numero.fenetre_ouverte');
     await etape(t1, 5, 'numero.page_ouverte');
-    await etape(t2, 60, 'numero.fenetre_ouverte');
+    await etape(t2, 15, 'numero.fenetre_ouverte');
+    await etape(t2, 12, 'numero.fenetre_quittee');
     expect(await aAider()).toEqual([t1]);
-    await etape(t1, 45, 'numero.connecte');
+    await etape(t1, 22, 'numero.connecte');
     expect(await aAider()).toEqual([]);
   });
 

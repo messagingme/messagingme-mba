@@ -8,8 +8,8 @@ import type { DemandePremierMessage, RefusPremier, ResultatPremier } from './pre
 
 /**
  * L'AIDE WHATSAPP À LA CONNEXION DU NUMÉRO (plan validé par Julien le 2026-12-22). Avant d'ouvrir la fenêtre de Meta, le
- * client peut laisser son numéro WhatsApp « pour l'aider si ça bloque ». Quinze minutes après sa dernière fenêtre, sans
- * numéro relié, un message part de l'espace d'aide, dont l'agent IA répond ensuite seul.
+ * client peut laisser son numéro WhatsApp « pour l'aider si ça bloque ». Deux minutes après un échec, un quart d'heure après
+ * une fenêtre qui ne dit rien, sans numéro relié, un message part de l'espace d'aide, dont l'agent IA répond ensuite seul.
  *
  * 🔴 UNE AIDE PAR ESPACE ET PAR PERSONNE, `parJour` au plus, et WHATSAPP OU E-MAIL, JAMAIS LES DEUX : tant que WhatsApp
  * tient l'aide (`TIENT_L_AIDE`), l'e-mail d'aide (`src/emails-produit/aide-connexion.ts`) se tait ; WhatsApp ne peut pas (refus de la porte, plafond,
@@ -31,8 +31,13 @@ export type EtatAide = (typeof ETATS_AIDE)[number];
 /** WhatsApp tient l'aide de l'espace, ou l'a donnée : l'e-mail se tait. */
 export const TIENT_L_AIDE: ReadonlySet<EtatAide> = new Set(['attente', 'en_file', 'envoyee']);
 
-/** Dix-sept connexions réussies sur dix-neuf finissaient en moins de treize minutes (mesuré le 2026-12-22). */
-export const AIDE_APRES_MS = 15 * 60_000;
+/**
+ * Après un échec que la fenêtre a DIT (`ECHECS_DITS`). Mesuré sur 21 jours le 2026-12-23 : 4 liens perdus sur 31 aboutissent
+ * seuls en cinq minutes, 6 en quinze. Attendre un quart d'heure ne servait qu'à laisser la personne partir.
+ */
+export const AIDE_APRES_ECHEC_MS = 2 * 60_000;
+/** Une fenêtre sans nouvelle est peut-être en train d'aboutir : 25 connexions réussies sur 30 finissent en moins d'un quart d'heure (même mesure). */
+export const AIDE_FENETRE_OUVERTE_MS = 15 * 60_000;
 /** Au-delà, le message n'a plus de sens : les workers étaient arrêtés, ou l'aide éteinte. */
 export const AIDE_PERIMEE_MS = 24 * 3_600_000;
 const JOUR_MS = 24 * 3_600_000;
@@ -56,14 +61,14 @@ export const TEXTES_AIDE: Record<LangueAide, string> = {
     + 'Hangi ekranı görüyorsunuz? Buradan yanıtlayın, size adım adım yol göstereyim. (Başka mesaj almamak için STOP yazın.)',
 };
 
-/** Une aide à donner : le client a laissé son numéro et sa dernière fenêtre de Meta s'est ouverte il y a quinze minutes. */
+/** Une aide à donner : le client a laissé son numéro, et sa dernière fenêtre de Meta a échoué ou ne dit plus rien. */
 export interface AideEchue {
   tenantId: string;
   /** Le nom de l'espace, pour la fiche de l'espace d'aide. */
   espace: string;
   waId: string;
   langue: LangueAide;
-  /** La dernière fenêtre ouverte, ou le numéro laissé après elle. */
+  /** La dernière étape de fenêtre, ou le numéro laissé après elle. */
   depuis: Date;
   /** Ce que l'agent sait de l'essai : la dernière étape de fenêtre, l'écran où Meta l'a vue fermée, l'agent du navigateur. */
   etape: string | null;
@@ -93,7 +98,8 @@ export interface AidesConnexion {
   /** Le client vide le champ : son accord tombe avec la ligne ; sans effet une fois l'aide partie. */
   retirer(tenantId: string): Promise<void>;
   etat(tenantId: string): Promise<EtatAide | null>;
-  echues(espaceAide: string, apresMs: number): Promise<AideEchue[]>;
+  /** Les aides dont la dernière étape a plus de `echecMs` si elle dit un échec, de `ouverteMs` sinon. */
+  echues(espaceAide: string, echecMs: number, ouverteMs: number): Promise<AideEchue[]>;
   /** Les aides dont le message a eu son issue ; une aide `envoyee` revient si WhatsApp l'a refusée après coup. */
   issues(espaceAide: string): Promise<Array<{ tenantId: string; partie: boolean; issue: string }>>;
   marquer(tenantId: string, etat: EtatAide, motif: string | null): Promise<void>;
@@ -171,7 +177,7 @@ export async function balayerAides(d: DepsBalayageAide): Promise<number> {
     return remplacer(i.tenantId, i.issue);
   });
 
-  const echues = await d.aides.echues(d.espaceAide, AIDE_APRES_MS);
+  const echues = await d.aides.echues(d.espaceAide, AIDE_APRES_ECHEC_MS, AIDE_FENETRE_OUVERTE_MS);
   let duJour = echues.length > 0 ? await d.aides.comptees(d.espaceAide, JOUR_MS) : 0;
   // 🔴 `dejaAide` est lu une fois pour toute la liste : le même numéro laissé dans cinq espaces recevrait cinq messages.
   const servis = new Set<string>();

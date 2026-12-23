@@ -2,7 +2,7 @@ import '../../src/charger-env';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
-import { AIDE_APRES_MS, cleAide, TAG_AIDE } from '../../src/application/aide-connexion';
+import { AIDE_APRES_ECHEC_MS, AIDE_FENETRE_OUVERTE_MS, cleAide, TAG_AIDE } from '../../src/application/aide-connexion';
 import { PgAidesConnexion } from '../../src/application/aide-connexion.pg';
 import { PgPremiersMessages } from '../../src/application/premier-message.pg';
 
@@ -33,7 +33,7 @@ describe.skipIf(!url)('l’aide WhatsApp à la connexion (0370)', () => {
   const vieillir = (tenant: string, ms: number) => pool.query(
     `update aides_connexion set laisse_le = now() - make_interval(secs => $2::double precision / 1000) where tenant_id = $1`, [tenant, ms],
   );
-  const echues = async () => (await aides.echues(espaceAide, AIDE_APRES_MS)).filter((a) => [t1, t2, espaceAide].includes(a.tenantId));
+  const echues = async () => (await aides.echues(espaceAide, AIDE_APRES_ECHEC_MS, AIDE_FENETRE_OUVERTE_MS)).filter((a) => [t1, t2, espaceAide].includes(a.tenantId));
   const enFile = async (tenant: string, waId: string) => {
     const { ligne } = await premiers.inserer(
       { tenantId: espaceAide, cle: cleAide(tenant), waId, texte: 'x', origine: 'aide_connexion', reference: tenant }, 0,
@@ -60,7 +60,7 @@ describe.skipIf(!url)('l’aide WhatsApp à la connexion (0370)', () => {
     await pool.end();
   });
 
-  it('🔴 quinze minutes après la DERNIÈRE fenêtre, avec la dernière étape ; une fenêtre rouverte repart de zéro', async () => {
+  it('🔴 après la DERNIÈRE fenêtre, avec la dernière étape ; une fenêtre rouverte repart de zéro', async () => {
     await aides.laisser(t1, '33612345678', 'it');
     await vieillir(t1, 40 * MINUTE);
     expect(await echues()).toEqual([]); // Aucune fenêtre ouverte : rien n'a commencé.
@@ -76,7 +76,23 @@ describe.skipIf(!url)('l’aide WhatsApp à la connexion (0370)', () => {
     expect(await echues()).toEqual([]);
   });
 
-  it('un numéro laissé après la fenêtre attend aussi ses quinze minutes ; l’espace d’aide ne s’aide pas lui-même', async () => {
+  it('🔴 deux minutes après un échec que la fenêtre a dit ; un quart d’heure après une fenêtre, ou une page quittée, qui ne dit rien', async () => {
+    await aides.laisser(t1, '33612345678', 'fr');
+    await aides.laisser(t2, '33612345679', 'fr');
+    await vieillir(t1, 60 * MINUTE);
+    await vieillir(t2, 60 * MINUTE);
+    await etape(t1, 'numero.fenetre_ouverte', 6 * MINUTE);
+    await etape(t2, 'numero.fenetre_ouverte', 6 * MINUTE);
+    expect(await echues()).toEqual([]);
+    await etape(t1, 'numero.contact_perdu', 3 * MINUTE);
+    await etape(t2, 'numero.fenetre_quittee', 3 * MINUTE);
+    expect((await echues()).map((a) => a.tenantId)).toEqual([t1]);
+    // Un échec tout frais laisse deux minutes à la personne pour rouvrir d'elle-même.
+    await etape(t1, 'numero.fenetre_annulee', MINUTE);
+    expect(await echues()).toEqual([]);
+  });
+
+  it('un numéro laissé après la fenêtre attend aussi son délai ; l’espace d’aide ne s’aide pas lui-même', async () => {
     await etape(t1, 'numero.fenetre_ouverte', 60 * MINUTE);
     await aides.laisser(t1, '33612345678', 'fr');
     expect(await echues()).toEqual([]);

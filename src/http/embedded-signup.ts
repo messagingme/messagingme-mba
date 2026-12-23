@@ -4,7 +4,8 @@ import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { espaceVerifie, nonEmpty } from './scope';
 import { LANGUES_AIDE, type LangueAide } from '../application/aide-connexion';
 import { waIdOf } from '../crm/identity';
-import { normalizePhone } from '../crm/phone';
+import { normalizePhone, paysDuNumero } from '../crm/phone';
+import { langueOuEcrire } from '../../web/lib/partage/langues';
 import { objetOuNull } from '../webhooks/json';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import {
@@ -544,7 +545,7 @@ export function registerEmbeddedSignup(
     }
     const waId = numeroDAide(lu.data.numero);
     if (waId === null) return reply.code(400).send({ error: 'numéro invalide : indicatif du pays compris, par exemple +33 6 12 34 56 78' });
-    await deps.aideWhatsApp.laisser(tenant, waId, lu.data.langue);
+    await deps.aideWhatsApp.laisser(tenant, waId, langueOuEcrire(lu.data.langue, paysDuNumero(waId)));
     return reply.code(204).send();
   });
 

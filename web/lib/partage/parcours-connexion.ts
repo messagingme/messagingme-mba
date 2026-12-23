@@ -85,6 +85,15 @@ export const ETAPES_FENETRE = [
   'numero.fenetre_non_ouverte',
 ] as const;
 
+/**
+ * CE QUI DIT, SANS ATTENDRE, QUE LA CONNEXION N'A PAS ABOUTI : l'aide part alors en quelques minutes (Julien, 2026-12-23). Le
+ * reste attend : une fenêtre ouverte peut aboutir, 🔴 une page quittée aussi (sur un téléphone, la fenêtre de Meta continue dans
+ * un autre onglet : 3 sur 7 ont abouti dans le quart d'heure), et un compte relié sans numéro reçoit peut-être le numéro fourni.
+ */
+export const ECHECS_DITS = [
+  'numero.contact_perdu', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_non_ouverte', 'numero.connexion_echouee',
+] as const;
+
 /** Une fenêtre ouverte sans rien après depuis ce délai se lit « restée sans réponse » dans la frise de `/ops`. */
 export const SANS_REPONSE_APRES_MS = 30 * 60_000;
 

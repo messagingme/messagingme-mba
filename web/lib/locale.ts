@@ -3,8 +3,8 @@
  * le tsc RACINE (qui type-check tests/ sans --jsx : importer un type depuis i18n.tsx y échoue en TS6142).
  * i18n.tsx le ré-exporte pour que les composants continuent d'importer { Locale } depuis '@/lib/i18n'.
  */
-import { BALISES, LANGUES, baseDe, estLangue, type Langue } from './partage/langues';
-export { LANGUES, baseDe, estLangue, type Langue };
+import { BALISES, LANGUES, baseDe, estLangue, langueDuPays, type Langue } from './partage/langues';
+export { LANGUES, baseDe, estLangue, langueDuPays, type Langue };
 
 /**
  * LA LANGUE DE BASE : celle dans laquelle chaque texte est écrit dans le code, `t('fr', 'en')`. 🔴 Les autres langues
@@ -54,24 +54,6 @@ export function langueDeLAdresse(recherche: string): Langue | null {
 export function langueDuNavigateur(langue: string | null | undefined): Langue | null {
   const l = langue?.trim().toLowerCase().split('-')[0];
   return estLangue(l) ? l : null;
-}
-
-/**
- * LA LANGUE D'UN PAYS (code ISO à deux lettres), pour un navigateur qui ne parle aucune des nôtres. Un pays à plusieurs
- * langues dont le choix se discute (Suisse, Belgique, Canada) n'y est pas : il ouvre en anglais, comme tout pays absent.
- */
-const PAYS: Readonly<Record<Exclude<Langue, 'en'>, string>> = {
-  fr: 'FR MC LU RE GP MQ GF YT NC PF PM WF BL MF MA DZ TN SN CI ML BF NE TG BJ GA CG CD GN MG CM CF TD DJ KM HT',
-  es: 'ES AD MX AR CO CL PE VE EC GT CU BO DO HN PY SV NI CR PA UY PR GQ',
-  pt: 'BR PT AO MZ CV GW ST TL',
-  de: 'DE AT LI',
-  it: 'IT SM VA',
-  tr: 'TR',
-};
-export function langueDuPays(pays: string | null | undefined): Langue | null {
-  const p = pays?.trim().toUpperCase();
-  if (!p || p.length !== 2) return null;
-  return (Object.keys(PAYS) as Array<keyof typeof PAYS>).find((l) => PAYS[l].split(' ').includes(p)) ?? null;
 }
 
 export interface SourcesDeLangue {

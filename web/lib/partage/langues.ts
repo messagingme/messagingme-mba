@@ -14,3 +14,27 @@ export const baseDe = (l: Langue): 'fr' | 'en' => (l === 'fr' ? 'fr' : 'en');
 
 /** Ce qui règle les dates, les nombres et les montants. */
 export const BALISES: Readonly<Record<Langue, string>> = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', pt: 'pt-BR', de: 'de-DE', it: 'it-IT', tr: 'tr-TR' };
+
+/**
+ * LA LANGUE D'UN PAYS (code ISO à deux lettres), pour un navigateur qui ne parle aucune des nôtres. Un pays à plusieurs
+ * langues dont le choix se discute (Suisse, Belgique, Canada) n'y est pas : il ouvre en anglais, comme tout pays absent.
+ */
+const PAYS: Readonly<Record<Exclude<Langue, 'en'>, string>> = {
+  fr: 'FR MC LU RE GP MQ GF YT NC PF PM WF BL MF MA DZ TN SN CI ML BF NE TG BJ GA CG CD GN MG CM CF TD DJ KM HT',
+  es: 'ES AD MX AR CO CL PE VE EC GT CU BO DO HN PY SV NI CR PA UY PR GQ',
+  pt: 'BR PT AO MZ CV GW ST TL',
+  de: 'DE AT LI',
+  it: 'IT SM VA',
+  tr: 'TR',
+};
+export function langueDuPays(pays: string | null | undefined): Langue | null {
+  const p = pays?.trim().toUpperCase();
+  if (!p || p.length !== 2) return null;
+  return (Object.keys(PAYS) as Array<keyof typeof PAYS>).find((l) => PAYS[l].split(' ').includes(p)) ?? null;
+}
+
+/**
+ * LA LANGUE OÙ ÉCRIRE À UNE PERSONNE dont on connaît l'écran et le pays du numéro (Julien, 2026-12-23 : « le contacter dans
+ * sa langue à lui »). L'anglais est le repli de l'écran autant qu'un choix : le pays tranche alors. Toute autre langue tient.
+ */
+export const langueOuEcrire = (ecran: Langue, pays: string | null): Langue => (ecran === 'en' ? langueDuPays(pays) ?? 'en' : ecran);

@@ -1,6 +1,6 @@
 ---
 source_section: Les e-mails de Messaging Me aux administrateurs | Le suivi après séance
-source_empreinte: ce4dbf | 8b84d7
+source_empreinte: 49b3ef | 8b84d7
 ---
 # Les e-mails que Messaging Me vous envoie
 
@@ -12,7 +12,8 @@ n'a pas encore accepté son invitation ne reçoit rien.
 **Dans quelle langue.** L'une des sept de la console : français, anglais, espagnol, portugais, allemand, italien ou
 turc. Au départ, celle de l'écran où vous avez commencé votre inscription : celui où vous avez continué avec Google, ou
 celui d'où vous avez demandé le lien par e-mail. Si un collègue vous a invité, c'est la sienne ; pour un compte plus
-ancien, le français. Vous la changez dans la console : la planète, en haut à droite, ou « Mon compte », section
+ancien, le français. Si c'est l'anglais, la première connexion de votre numéro WhatsApp la remplace par la langue du pays
+du numéro (un numéro allemand : l'allemand). Vous la changez dans la console : la planète, en haut à droite, ou « Mon compte », section
 « E-mails de Messaging Me ».
 
 **Les alertes de service.** Le crédit IA presque épuisé (sous 0,50 €, une fois par recharge), puis épuisé (vos agents
@@ -45,7 +46,7 @@ ni envoyé aucun message après une semaine. Chacune mène à la page qui règle
 guide du numéro, qui trouve votre chemin en quelques questions, et, en dessous, au dépannage de la connexion.
 
 **La connexion de votre numéro n'a pas abouti.** Si la fenêtre de Meta ne va pas au bout, un e-mail vous aide à
-reprendre, environ une demi-heure après, une seule fois. Il répond à ce qui a bloqué : la fenêtre qui a perdu le lien avec
+reprendre, quelques minutes après, une seule fois. Il répond à ce qui a bloqué : la fenêtre qui a perdu le lien avec
 notre page, le code à valider, ou le compte Meta à choisir. Si vous gardez votre application
 WhatsApp Business, une vidéo y montre le geste, sur ordinateur ou sur téléphone, en français ou en anglais. Comme les alertes de
 service, il ne se coupe pas.

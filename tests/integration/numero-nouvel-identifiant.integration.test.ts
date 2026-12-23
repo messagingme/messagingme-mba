@@ -51,6 +51,37 @@ describe.skipIf(!url)('numéro revenu sous un nouvel identifiant (Postgres réel
     await pool.query(`update phone_numbers set status = 'CONNECTED', hubspot_connected = true where tenant_id = $1`, [t]);
   });
 
+  it('🔴 à la PREMIÈRE liaison, l’anglais cède à la langue du pays du numéro, pour les seuls administrateurs de cet espace', async () => {
+    const espace = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-ni-langue') returning id`)).rows[0]!.id;
+    espaces.push(espace);
+    const personne = async (nom: string, langue: string, role: string, ou: string[]) => {
+      const email = `itest-ni-${nom}-${s}@exemple.test`;
+      const id = (await pool.query<{ id: string }>('insert into identities (email, langue) values ($1, $2) returning id', [email, langue])).rows[0]!.id;
+      for (const e of ou) await pool.query('insert into users (tenant_id, identity_id, email, role) values ($1, $2, $3, $4)', [e, id, email, role]);
+      return id;
+    };
+    const ids = {
+      admin: await personne('admin', 'en', 'admin', [espace]),
+      italien: await personne('italien', 'it', 'admin', [espace]),
+      agent: await personne('agent', 'en', 'agent', [espace]),
+      partage: await personne('partage', 'en', 'admin', [espace, voisin]),
+      voisine: await personne('voisine', 'en', 'admin', [voisin]),
+    };
+    const langues = async () => Object.fromEntries((await pool.query<{ id: string; langue: string }>(
+      'select id, langue from identities where id = any($1::uuid[])', [Object.values(ids)])).rows.map((r) => [Object.entries(ids).find(([, id]) => id === r.id)![0], r.langue]));
+    try {
+      await lier(espace, `w-ni-l-${s}`, `pn-ni-l-${s}`, '+49 1512 3456789');
+      expect(await langues()).toEqual({ admin: 'de', italien: 'it', agent: 'en', partage: 'en', voisine: 'en' });
+      // Revenue à l'anglais dans « Mon compte », la personne y reste : une reconnexion ne repasse pas dessus.
+      await pool.query(`update identities set langue = 'en' where id = $1`, [ids.admin]);
+      await lier(espace, `w-ni-l-${s}`, `pn-ni-l-${s}`, '+49 1512 3456789');
+      expect((await langues()).admin).toBe('en');
+    } finally {
+      await pool.query('delete from users where identity_id = any($1::uuid[])', [Object.values(ids)]);
+      await pool.query('delete from identities where id = any($1::uuid[])', [Object.values(ids)]);
+    }
+  });
+
   it('🔴 coupé puis rendu sous un autre identifiant : la ligne et ce qui la citait suivent, le voisin ne bouge pas', async () => {
     const [ancien, neuf] = [`pn-ni-a-${s}`, `pn-ni-b-${s}`];
     for (const [espace, pn] of [[t, ancien], [voisin, `pn-ni-v-${s}`]] as const) {
