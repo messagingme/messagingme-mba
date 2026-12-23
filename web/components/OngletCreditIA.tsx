@@ -21,6 +21,7 @@ import { IntroPage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
 import { Bouton } from '@/components/Bouton';
 import { MbaNotice } from '@/components/MbaNotice';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * LE CRÉDIT IA DE L'ESPACE : ce qu'il reste, comment recharger, et ce qui l'a fait bouger. Second onglet de Paramètres >
@@ -299,7 +300,7 @@ export function OngletCreditIA({ session }: { session: Session }) {
               {OFFRES.map(({ offre, euros }) => (
                 <Bouton
                   key={offre}
-                  data-testid={`credit-offre-${offre}`}
+                  data-testid={TESTID_CSM.creditOffre(offre)}
                   onClick={() => { void payer(offre); }}
                   disabled={enCours !== null}
                   enCours={enCours === offre}

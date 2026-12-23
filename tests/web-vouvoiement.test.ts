@@ -62,6 +62,8 @@ function textesFrancais(fichier: string): { ligne: number; texte: string }[] {
         // La valeur d'un `data-testid` rangée dans une propriété (les repères du CSM, `lib/partage/reperes-csm.ts`) : technique
         // comme l'attribut lui-même, personne ne la lit (« mise-en-ligne-bouton » n'est pas un impératif).
         if (ts.isPropertyAssignment(p) && p.name.getText(sf) === 'testid') { technique = true; break; }
+        // Leur table entière aussi (« offre-essai-en-cours » n'est pas « essaie-en »).
+        if (ts.isVariableDeclaration(p) && p.name.getText(sf) === 'TESTID_CSM') { technique = true; break; }
         if (ts.isJsxAttribute(p)) {
           const nom = p.name.getText(sf);
           const balise = (p.parent.parent as ts.JsxOpeningLikeElement).tagName.getText(sf);

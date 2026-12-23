@@ -205,6 +205,12 @@ test.describe('payer le Pro (livraison B1)', () => {
     await page.goto('/offre');
     await expect(page.getByTestId('offre-suite-numero')).toContainText('inclus');
     await expect(page.getByTestId('offre-rendre-numero')).toHaveCount(0);
+    // Le choix posé par Claude ou par le CSM, sans fin prévue : il se dit, et se défait (parité des deux CSM, lot 12).
+    await monter(page, { ...vue('pro'), prixPro: PRIX_PRO, suiteDuNumero: { finPrevueLe: null, rendreNumero: true } });
+    await page.goto('/offre');
+    await expect(page.getByTestId('offre-suite-numero')).toContainText('Quand elle se terminera, il sera rendu');
+    await page.getByTestId('offre-garder-numero').click();
+    await expect(page.getByTestId('offre-suite-numero')).not.toContainText('rendu');
     await monter(page, { ...vue('pro'), prixPro: PRIX_PRO });
     await page.goto('/offre');
     await expect(page.getByTestId('offre-suite-numero')).toHaveCount(0);

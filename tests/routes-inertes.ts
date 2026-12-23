@@ -569,6 +569,7 @@ export const modelesInertes: Pick<DepsGestionModeles, 'getPublishedFlow' | 'indi
     save: async () => {},
     get: async () => [],
     removeByName: async () => {},
+    listerParEspace: async () => [],
   },
   /**
    * Absent : le template partait avec les liens SAISIS. Une réservation qui LÈVE produit exactement ce

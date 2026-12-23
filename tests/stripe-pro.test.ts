@@ -343,6 +343,28 @@ describe('la montée et la descente', () => {
     });
   });
 
+  it('🔴 Claude annonce le prix de la période qu’il demande : une autre que celle de l’abonnement est refusée, rien n’est prélevé', async () => {
+    const annuel = { ...ABONNEMENT, periodicite: 'an' as const };
+    const monte = deps({ prix: lu('price_solo_an'), formuleVivante: 'solo', offre: 'solo', abonnement: annuel, reponses: [] });
+    const r = await ouvrirPro(monte.d, T1, 'mois', 'u1', 'claude', 'pro');
+    expect(r).toMatchObject({ ok: false, statut: 409, details: { code: 'periodicite_de_l_abonnement' } });
+    expect(!r.ok && r.erreur).toContain('490 € HT par an');
+    expect(!r.ok && r.erreur).toContain('periodicite = an');
+    expect(monte.transport.posts).toEqual([]);
+    const descend = deps({ formuleVivante: 'pro', offre: 'pro', abonnement: ABONNEMENT, reponses: [] });
+    const s = await ouvrirPro(descend.d, T1, 'an', 'u1', 'claude', 'solo');
+    expect(s).toMatchObject({ ok: false, statut: 409, details: { code: 'periodicite_de_l_abonnement' } });
+    expect(!s.ok && s.erreur).toContain('15 € HT par mois');
+    expect(descend.transport.posts).toEqual([]);
+  });
+
+  it('🔴 la montée attend son paiement et Stripe ne rend pas l’adresse de la facture : un refus clair, jamais « paiement reçu »', async () => {
+    const sans = change(true);
+    sans.json.latest_invoice = { id: 'in_1', hosted_invoice_url: null as unknown as string };
+    const { d } = deps({ prix: lu('price_solo_mois'), formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [sans] });
+    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'claude', 'pro')).toMatchObject({ ok: false, statut: 409, details: { code: 'montee_en_attente' } });
+  });
+
   it('🔴 un abonnement sans ligne au prix du Solo : refusé, rien changé chez Stripe', async () => {
     const { d, transport } = deps({ prix: lu('price_autre'), formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [] });
     expect(await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'pro')).toMatchObject({ ok: false, statut: 409, details: { code: 'montee_impossible' } });

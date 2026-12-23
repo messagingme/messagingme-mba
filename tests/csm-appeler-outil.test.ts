@@ -5,7 +5,7 @@ import {
 } from '../src/csm/console/fil';
 import { jamaisDansLaConsole, outilsDuCsmConsole } from '../src/csm/console/outils';
 import { accorder, ecrireMessage, unPas, vueDeLaSeance } from '../src/csm/console/pas';
-import { ECRITURES_A_CARTOGRAPHIER } from '../src/csm/console/cibles';
+import { CIBLES_DES_ECRITURES } from '../src/csm/console/cibles';
 import { OUTILS } from '../src/mcp/outils';
 import { CHEMIN_CSM, cleDEtiquette } from '../web/lib/partage/cibles-console';
 import { filDe, monter, ouvrir, reponse, tour, type Monte } from './csm-fixtures';
@@ -289,15 +289,20 @@ describe('🔴 appeler un outil sous la politique de la séance (tâche 1.3)', (
   });
 
   it('🔴 dans la console, une écriture qui n’a pas d’écran se fait faire : refusée avec la consigne, jamais exécutée', async () => {
-    // `prepare_campaign` l'était jusqu'à la cartographie des campagnes, `set_contact_field` jusqu'au lot 7 de la parité ;
-    // `update_widget`, jusqu'au lot 11. La marque « un document par destinataire » n'a pas d'écran qui la montre.
-    expect(ECRITURES_A_CARTOGRAPHIER.has('set_template_per_recipient_document')).toBe(true);
-    const m = monter();
-    const qui = await jouer(m, [{ nom: 'appeler_outil', args: { nom: 'set_template_per_recipient_document', arguments: {} } }]);
-    expect((await sorties(m, qui))[0]).toMatchObject({
-      outil: 'set_template_per_recipient_document', erreur: true, resultat: expect.stringContaining('La personne le fait elle-même'), emmener: null, montrer: null,
-    });
-    expect(m.appelsOutils).toEqual([]);
+    // Toutes ont le leur depuis le lot 12 de la parité : une écriture neuve du catalogue y passe, le temps d'avoir le sien.
+    const table = CIBLES_DES_ECRITURES as Record<string, unknown>;
+    const lecteur = table.set_template_per_recipient_document;
+    delete table.set_template_per_recipient_document;
+    try {
+      const m = monter();
+      const qui = await jouer(m, [{ nom: 'appeler_outil', args: { nom: 'set_template_per_recipient_document', arguments: {} } }]);
+      expect((await sorties(m, qui))[0]).toMatchObject({
+        outil: 'set_template_per_recipient_document', erreur: true, resultat: expect.stringContaining('La personne le fait elle-même'), emmener: null, montrer: null,
+      });
+      expect(m.appelsOutils).toEqual([]);
+    } finally {
+      table.set_template_per_recipient_document = lecteur;
+    }
   });
 
   it('🔴 cartographie des campagnes : prepare_campaign passe par l’exécuteur et ouvre la page du oui, son bouton entouré', async () => {

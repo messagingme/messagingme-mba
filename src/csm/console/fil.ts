@@ -70,6 +70,25 @@ export const IMPORTS_AU_OUI: ReadonlySet<string> = new Set([
 export const ECRITURES_QUI_COUTENT: ReadonlySet<string> = new Set(['transcribe_message']);
 
 /**
+ * 🔴 LES ÉCRITURES DE L'ABONNEMENT QUI ATTENDENT TOUJOURS L'ACCORD (`'abonnement'`, parité des deux CSM, lot 12) : le numéro
+ * fourni rendu ou gardé à la fin du Pro. Rendu, il est perdu ; gardé, il est facturé chaque mois. Les autres écritures qui
+ * engagent une dépense ont déjà leur clic : la page de Stripe (`page-stripe.ts`) ou celle du oui, avec son montant. Une raison à
+ * part de `cout` : une console d'avant ce lot dirait d'elle « transcrire ce vocal est payé ».
+ */
+export const ECRITURES_DE_L_ABONNEMENT: ReadonlySet<string> = new Set(['return_number_at_plan_end']);
+
+/**
+ * 🔴 L'ACCORD QUI SE LIT EN BASE (lot 12) : `subscribe_pro` ouvre un essai gratuit ou une page de paiement, sauf sur un espace
+ * qui paie déjà l'autre formule. Là, il change l'abonnement aussitôt, la différence prélevée sur la carte sans aucune page : le
+ * clic du panneau d'abord (`changementDAbonnement`, `executeur.ts`). Le pas garde sur l'entrée la raison, `abonnement`, et ce
+ * qui change (`changement`), que l'accord dit avec son prix.
+ */
+export const ACCORDS_LUS_EN_BASE: ReadonlySet<string> = new Set(['subscribe_pro']);
+
+/** Le changement de formule qu'un `subscribe_pro` ferait : la formule qui vient, à la période de l'abonnement, et son prix. */
+export interface ChangementDAbonnement { formule: 'pro' | 'solo'; periodicite: 'mois' | 'an'; prix_ht_centimes: number }
+
+/**
  * 🔴 LES ÉCRITURES DONT LE RÉSULTAT PORTE UN TEXTE DE TIERS (relecture du lot 7 de la parité) : comme une lecture de tiers,
  * leur résultat resté entier dans le contexte fait attendre l'accord à toute écriture suivante (`texteDeTiersEnContexte`).
  * Sans elles, la lecture qui les précède réduite à une ligne, un texte piégé repartait par l'écriture d'après. À part de
@@ -301,7 +320,7 @@ export function estLectureDeTiers(outil: string): boolean {
  * (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`), il enregistre l'attestation du marchand sans rien allumer, ou il écrit après une
  * lecture de tiers.
  */
-export type RaisonDAccord = 'allumage' | 'sortie' | 'import' | 'cout' | 'ecrasement' | 'attestation' | 'ecriture_apres_lecture';
+export type RaisonDAccord = 'allumage' | 'sortie' | 'import' | 'cout' | 'abonnement' | 'ecrasement' | 'attestation' | 'ecriture_apres_lecture';
 
 /** Bornes du fil. Au-delà de `MAX_ENTREES`, la séance se ferme pour en ouvrir une autre (un fil sans fin coûte à chaque pas). */
 export const MAX_ENTREES = 600;
@@ -353,6 +372,13 @@ const entreeSchema = z.discriminatedUnion('role', [
     // Le bouton du oui que l'outil a préparé (parité des deux CSM, lot 6) : son identifiant, pour que le clic de la
     // personne se transmette au CSM (`ouiAttendu`) et que le panneau grise le bouton du résumé. Absent des fils d'avant.
     go_live: z.string().nullable().optional(),
+    // La page de Stripe que l'outil a rendue (parité des deux CSM, lot 12), ouverte par un bouton du panneau. ⚠️ Aucune règle de
+    // forme, comme `rendez_vous` : le pas et le panneau la vérifient. Absente des fils d'avant.
+    page_stripe: z.string().nullable().optional(),
+    // Pourquoi l'accord est demandé, quand la raison se lit en base (`ACCORDS_LUS_EN_BASE`) : `abonnement`, et ce qui change
+    // (`null` : l'abonnement n'a pas pu être lu). Absents sinon.
+    raison: z.string().nullable().optional(),
+    changement: z.object({ formule: z.enum(['pro', 'solo']), periodicite: z.enum(['mois', 'an']), prix_ht_centimes: z.number() }).nullable().optional(),
     le: z.string(),
   }),
   // L'essai que la personne a fait dans la console (4.4 f) : son clic sur « Essayer », transmis par le panneau. Le texte
@@ -463,7 +489,8 @@ export function texteDeTiersEnContexte(fil: readonly EntreeFil[]): boolean {
  * Pourquoi cet appel attend l'accord de l'admin, ou `null` : il allume un message qui part à de vrais clients
  * (`allumeUnMessage`, sa phrase dit aussi le message qu'il pose), il remplace ou vide des valeurs sans retour arrière
  * (`ecraseDesValeurs`), il sort vers une adresse prise dans la conversation (`sortVersUneAdresse`), il importe des fiches
- * consentantes (`importeDesFiches`), il coûte au crédit IA (`ECRITURES_QUI_COUTENT`), il enregistre l'attestation du
+ * consentantes (`importeDesFiches`), il coûte au crédit IA (`ECRITURES_QUI_COUTENT`), il engage l'abonnement
+ * (`ECRITURES_DE_L_ABONNEMENT`), il enregistre l'attestation du
  * marchand (`atteste`), tous fil vide ou non, ou c'est une écriture (un outil MCP de portée `mcp:write`) alors qu'un texte de tiers est encore dans le contexte. Les outils de séance n'écrivent rien chez le client (la fiche de la séance, l'écran à ouvrir) : jamais.
  * Une seule raison par appel, dans l'ordre du code : l'allumage, puis le remplacement ; l'import d'une FAQ par son adresse remplace ET sort, sa phrase dit les
  * deux (`ECRASEMENTS`), et l'adresse s'affiche. `args` : ceux qui partiront (`argumentsLus`) ; omis, `{}`, qui fait attendre
@@ -475,6 +502,7 @@ export function raisonDAccord(outil: string, fil: readonly EntreeFil[], args: Re
   if (sortVersUneAdresse(outil, args)) return 'sortie';
   if (importeDesFiches(outil, args)) return 'import';
   if (ECRITURES_QUI_COUTENT.has(outil)) return 'cout';
+  if (ECRITURES_DE_L_ABONNEMENT.has(outil)) return 'abonnement';
   if (atteste(args)) return 'attestation';
   const fiche: { scope?: string } | undefined = Object.hasOwn(CATALOGUE_MCP, outil)
     ? (CATALOGUE_MCP as Record<string, { scope?: string }>)[outil] : undefined;
@@ -692,7 +720,7 @@ export type VueEntree =
   | { id: string; role: 'oui'; go_live: string | null; scenario: string | null; bouton: string; etat: string; le: string }
   | {
     id: string; role: 'outil'; outil: string; etat: EtatAppel; erreur: boolean; ecran: string | null; emmener: string | null;
-    montrer: string | null; rendez_vous: string | null; go_live: string | null; le: string;
+    montrer: string | null; rendez_vous: string | null; go_live: string | null; page_stripe: string | null; le: string;
   };
 
 export function vueDuFil(fil: readonly EntreeFil[]): VueEntree[] {
@@ -704,7 +732,7 @@ export function vueDuFil(fil: readonly EntreeFil[]): VueEntree[] {
     if (e.role === 'oui') return [{ id: e.id, role: 'oui', go_live: e.go_live, scenario: e.scenario, bouton: e.bouton, etat: e.etat, le: e.le }];
     return [{
       id: e.id, role: 'outil', outil: e.outil, etat: e.etat, erreur: e.erreur, ecran: e.ecran, emmener: e.emmener, montrer: e.montrer,
-      rendez_vous: e.rendez_vous, go_live: e.go_live ?? null, le: e.le,
+      rendez_vous: e.rendez_vous, go_live: e.go_live ?? null, page_stripe: e.page_stripe ?? null, le: e.le,
     }];
   });
 }

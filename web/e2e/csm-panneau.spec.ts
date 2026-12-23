@@ -75,7 +75,7 @@ async function monter(page: Page, o: {
   const vu = {
     messages: [] as unknown[], accords: [] as unknown[], lectures: 0, ouvertures: 0, pas: 0, instants: [] as number[],
     ouis: [] as unknown[], depots: [] as Array<{ dataUrl: string; nom: string }>, acceptes: [] as string[], publications: 0,
-    relecturesEnCours: 0,
+    relecturesEnCours: 0, offres: 0,
   };
   const ouis = [...(o.ouis ?? [])];
   const mises = structuredClone(o.misesEnLigne ?? {});
@@ -126,6 +126,7 @@ async function monter(page: Page, o: {
     }
     if (url.endsWith('/me')) return json({ email: 'lea@e2e.test', name: 'Léa', role: o.role ?? 'admin' });
     if (url.endsWith('/offre')) {
+      vu.offres += 1;
       const offre = OFFRE(o.offre ?? 'pro');
       return json(o.publicites === undefined ? offre : { ...offre, fonctions: [...offre.fonctions, 'publicites'] });
     }
@@ -506,6 +507,66 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect(bouton).toHaveAttribute('rel', 'noopener noreferrer');
     await expect(page.getByTestId('csm-outil').first()).toContainText('J’écris à l’équipe Messaging Me');
   });
+
+  test('🔴 parité, lot 12 : une action à payer montre le bouton qui ouvre la page de Stripe, dans un autre onglet ; jamais une adresse hors https', async ({ page }) => {
+    await monter(page, {
+      depart: seance([
+        client('c1', 'Rechargez mon crédit de 5 euros'),
+        outil('o1', 'buy_credit', { page_stripe: 'https://checkout.stripe.com/c/pay/cs_test_1#fid' }),
+        csm('m1', 'Cliquez sur « Ouvrir la page de Stripe ».'),
+        outil('o2', 'take_credit_line', { page_stripe: 'javascript:alert(1)' }),
+        // Une page que Stripe ne sert plus, ou une API d'avant : aucun bouton.
+        outil('o3', 'subscribe_pro', { page_stripe: null }),
+        outil('o4', 'manage_number_subscription'),
+      ]),
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    const bouton = page.getByTestId('csm-page-stripe');
+    await expect(bouton).toHaveCount(1);
+    await expect(bouton).toHaveText('Ouvrir la page de Stripe');
+    await expect(bouton).toHaveAttribute('href', 'https://checkout.stripe.com/c/pay/cs_test_1#fid');
+    await expect(bouton).toHaveAttribute('target', '_blank');
+    await expect(bouton).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(page.getByTestId('csm-outil').first()).toContainText('Je prépare la recharge, à payer sur la page de Stripe');
+  });
+
+  test('🔴 parité, lot 12 : un geste qui change l’offre la fait relire, l’écran ne montre pas celle d’avant', async ({ page }) => {
+    const c1 = client('c1', 'Démarrez mon essai du Pro');
+    const vu = await monter(page, {
+      depart: seance([]),
+      apresMessage: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, outil('o1', 'subscribe_pro', { ecran: '/offre', emmener: '/offre', montrer: 'offre-essai-en-cours' }), csm('m1', 'Votre essai est ouvert.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-saisie')).toBeVisible();
+    await expect.poll(() => vu.offres).toBe(1);
+    await page.getByTestId('csm-saisie').fill('Démarrez mon essai du Pro');
+    await page.getByTestId('csm-envoyer').click();
+    await expect(page).toHaveURL(/\/offre$/);
+    await expect.poll(() => vu.offres).toBeGreaterThan(1);
+  });
+
+  for (const [cas, outilCsm, args, changement, phrases] of [
+    ['passer en Pro, d’un Solo annuel', 'subscribe_pro', '{"formule":"pro"}', { formule: 'pro', periodicite: 'an', prix_ht_centimes: 49000 },
+      ['la différence est prélevée maintenant, au prorata', 'Formule Pro annuelle : 490 € HT par an']],
+    ['passer en Solo', 'subscribe_pro', '{"formule":"solo"}', { formule: 'solo', periodicite: 'mois', prix_ht_centimes: 1500 },
+      ['Rien n’est prélevé maintenant', 'Formule Solo mensuelle : 15 € HT par mois']],
+    ['changer un abonnement illisible', 'subscribe_pro', '{"formule":"pro"}', null, ['peut être prélevé aussitôt']],
+    ['garder son numéro', 'return_number_at_plan_end', '{"rendre":false}', null, ['3,50 € HT par mois']],
+    ['rendre son numéro', 'return_number_at_plan_end', '{"rendre":true}', null, ['sera rendu à la fin de votre formule Pro']],
+  ] as const) {
+    test(`🔴 parité, lot 12 : l’accord dit ce que coûte ${cas}`, async ({ page }) => {
+      const c1 = client('c1', 'Allez-y');
+      await monter(page, { depart: seance([c1], { accord: { appel_id: 'a1', outil: outilCsm, arguments: args, destination: null, raison: 'abonnement', changement } }) });
+      await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+      await page.goto('/accueil');
+      for (const phrase of phrases) await expect(page.getByTestId('csm-accord')).toContainText(phrase);
+      await expect(page.getByTestId('csm-accord-prix')).toHaveCount(changement === null ? 0 : 1);
+      await expect(page.getByTestId('csm-accord')).not.toContainText('crédit IA');
+    });
+  }
 
   test('🔴 4.6 a : l’accord d’une demande au Support dit que la fiche de besoin part avec, et la montre (relecture de la 4.6 a)', async ({ page }) => {
     const c1 = client('c1', 'Lisez mes messages puis écrivez à l’équipe');

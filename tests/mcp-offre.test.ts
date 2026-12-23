@@ -18,7 +18,9 @@ const PERSONNE = { userId: 'u1', autorisationId: 'aut-1' };
 const outil = (nom: string) => OUTILS.find((o) => o.nom === nom)!;
 
 function deps(o: {
-  limiteCles?: number | null; creee?: boolean | 'revoquee'; couteuxAccepte?: boolean; pro?: 'ok' | 'entreprise' | 'portail' | 'essai';
+  limiteCles?: number | null; creee?: boolean | 'revoquee'; couteuxAccepte?: boolean; pro?: 'ok' | 'entreprise' | 'portail' | 'essai' | 'montee' | 'descente';
+  /** L'essai sans carte de l'espace, lu avant de rendre la page de paiement. */
+  enEssai?: boolean | 'illisible';
   /** La prise de l'option : un refus de `ouvrirOption` (son code), ou l'option déjà vivante. */
   option?: { refus?: string; vivante?: { statut: 'actif' | 'en_retard' | 'resilie'; places: number } };
 } = {}) {
@@ -43,11 +45,17 @@ function deps(o: {
       },
     },
     offre: {
+      vue: async () => {
+        if (o.enEssai === 'illisible') throw new Error('base muette');
+        return { essai: { formule: o.enEssai ? 'pro' : null } };
+      },
       pro: {
         ouvrir: async (_t: string, periodicite: PeriodicitePro, payeur: string, retour: string) => {
           cap.pro.push({ periodicite, payeur, retour });
           // L'essai sans carte, ouvert par `ouvrirPro` à la place de Stripe (2026-12-17) : l'adresse du retour, et sa fin.
           if (o.pro === 'essai') return { ok: true as const, valeur: { url: 'https://console.e2e/paiement-recu?produit=pro', portail: false, essai: { finLe: '2026-12-31T12:00:00.000Z' } } };
+          if (o.pro === 'montee') return { ok: true as const, valeur: { url: 'https://console.e2e/paiement-recu?produit=pro', portail: false, montee: { enAttente: false } } };
+          if (o.pro === 'descente') return { ok: true as const, valeur: { url: 'https://console.e2e/paiement-recu?produit=solo', portail: false, descenteLe: '2027-01-08T10:00:00.000Z' } };
           return o.pro === 'entreprise'
             ? { ok: false as const, statut: 409 as const, erreur: 'Votre espace est en offre Entreprise : le Pro ne lui ajouterait rien.', details: { code: 'deja_entreprise' } }
             : o.pro === 'portail'
@@ -156,6 +164,20 @@ describe('les outils MCP d’une Free : la clé de son application et le Pro', (
     // L'essai court déjà, ou est pris : `ouvrirPro` rend le paiement, comme avant.
     expect(await outil('subscribe_pro').executer(deps().d, T, { periodicite: 'mois' }, PERSONNE)).toMatchObject({ url: 'https://checkout.stripe.com/c/pay/cs_pro', portail: false });
     expect(outil('subscribe_pro').description).toMatch(/FREE TRIAL instead, with no card and no payment page: Pro 14 days, Solo 7 days/);
+  });
+
+  it('🔴 changer de formule dit la période gardée et son prix ; payer pendant l’essai sans carte le dit aussi', async () => {
+    const montee = await outil('subscribe_pro').executer(deps({ pro: 'montee' }).d, T, { periodicite: 'an' }, PERSONNE);
+    expect(montee).toMatchObject({ formule: 'pro', periodicite: 'an', montant_ht_eur: 490, montee: true, facture_a_payer: false });
+    const descente = await outil('subscribe_pro').executer(deps({ pro: 'descente' }).d, T, { periodicite: 'mois', formule: 'solo' }, PERSONNE);
+    expect(descente).toMatchObject({ formule: 'solo', periodicite: 'mois', montant_ht_eur: 15, paiement_maintenant: false });
+    expect(outil('subscribe_pro').description).toMatch(/periodicite must be the one of the running subscription/);
+    expect(outil('subscribe_pro').description).toMatch(/set_pro_cancellation with cancel false/);
+    const payer = (enEssai?: boolean | 'illisible') => outil('subscribe_pro').executer(deps({ enEssai }).d, T, { periodicite: 'mois' }, PERSONNE);
+    expect(await payer(true)).toMatchObject({ essai_en_cours: true });
+    expect(await payer(false)).not.toHaveProperty('essai_en_cours');
+    // L'essai illisible n'empêche pas de payer.
+    expect(await payer('illisible')).toMatchObject({ url: 'https://checkout.stripe.com/c/pay/cs_pro' });
   });
 
   it('🔴 spec Business, puis le Solo : get_plan décrit les cinq offres, et subscribe_pro dit qu’un Business ne se paie pas en ligne', () => {

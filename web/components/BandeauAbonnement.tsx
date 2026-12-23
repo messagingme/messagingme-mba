@@ -5,6 +5,7 @@ import { useLocale, useT } from '@/lib/i18n';
 import { balise } from '@/lib/locale';
 import { lireAbonnementNumero, type EtatAbonnementNumero } from '@/lib/api/abonnement-numero';
 import { apiDeLaSession } from '@/lib/api/connexion-numero';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * LE BANDEAU DE L'ABONNEMENT DU NUMÉRO (lot 4, spec `docs/superpowers/specs/2026-10-06-numero-impaye-design.md`), sur
@@ -59,7 +60,7 @@ export function BandeauAbonnement({ tenantId, admin }: { tenantId: string; admin
   const bouton = 'ml-auto rounded-controle px-3 py-1.5 text-xs font-semibold transition-colors duration-150 disabled:opacity-60';
 
   return (
-    <div className={`shrink-0 border-b px-4 py-2 sm:px-6 ${ton}`} data-testid="bandeau-abonnement" data-etat={e.etat}>
+    <div className={`shrink-0 border-b px-4 py-2 sm:px-6 ${ton}`} data-testid={TESTID_CSM.bandeauDuNumero} data-etat={e.etat}>
       <div className="mx-auto flex w-full max-w-liste flex-wrap items-center gap-3 text-sm">
         <span>{texte}</span>
         {admin ? (

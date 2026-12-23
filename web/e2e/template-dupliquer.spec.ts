@@ -1,4 +1,5 @@
 import { test, expect } from './aide/test';
+import { TESTID_CSM } from '../lib/partage/cibles-console';
 
 /**
  * Duplication d'un template. Le piège que ce test verrouille : le formulaire s'ouvre PRÉ-REMPLI d'un template
@@ -36,6 +37,15 @@ async function ouvrir(page: import('@playwright/test').Page, appels: { method: s
   });
   await page.goto('/templates');
 }
+
+test('🔴 la marque « un document par destinataire » se lit à côté du nom ; une API d’avant n’en dit rien', async ({ page }) => {
+  await ouvrir(page, [], { ...TEMPLATE, headerFormat: 'DOCUMENT', documentParDestinataire: true });
+  const ligne = page.getByTestId(TESTID_CSM.modeleLigne('promo_ete', 'fr'));
+  await expect(ligne.getByTestId('template-par-destinataire-promo_ete-fr')).toHaveText('Un document par destinataire');
+  await ouvrir(page, [], { ...TEMPLATE, headerFormat: 'DOCUMENT' });
+  await expect(ligne).toBeVisible();
+  await expect(ligne).not.toContainText('Un document par destinataire');
+});
 
 test.describe('dupliquer un template', () => {
   test('ouvre le formulaire PRÉ-REMPLI, avec un nom libre suffixé « _copie »', async ({ page }) => {

@@ -581,7 +581,7 @@ export type EnvoiGarde =
    * l'annulation retire ; `enEssai` et `numero` (le numéro fourni rendu, ou facturé seul) : ce que la confirmation de la
    * console dit aussi. Ils entrent dans l'empreinte.
    */
-  | { type: 'resiliation_pro'; resilier: boolean; nom: string; finLe: string | null; enEssai: boolean; numero: 'rendu' | 'facture' | null }
+  | { type: 'resiliation_pro'; resilier: boolean; nom: string; finLe: string | null; enEssai: boolean; numero: 'rendu' | 'facture' | null; formule?: 'solo' }
   /** `prixHtCentimes` : le prix de la formule pour sa période, dit avant le prélèvement comme dans la console (`null` : inconnu). */
   | { type: 'demarrer_pro'; nom: string; essaiFinLe: string; prixHtCentimes: number | null; periodicite: 'mois' | 'an' }
   /**
@@ -1337,18 +1337,22 @@ async function releverResiliation(deps: DepsEnvoisAuOui, tenant: string, resilie
   const vue = await deps.offre.vue(tenant);
   const a = vue.abonnement;
   if (a === null || a.statut === 'termine') return refus(409, 'Cet espace n’a pas de formule Pro en cours.', { code: 'aucun_pro' });
+  const formule = a.formule === 'solo' ? 'Solo' : 'Pro';
   // La fin posée, et non le statut : un Pro en retard de paiement garde son statut même résilié.
   if (resilier && a.finPrevueLe !== null) {
-    return refus(409, `La formule Pro est déjà résiliée : elle s’arrête le ${dateDeParis(a.finPrevueLe)}.`, { code: 'deja_resiliee' });
+    return refus(409, `La formule ${formule} est déjà résiliée : elle s’arrête le ${dateDeParis(a.finPrevueLe)}.`, { code: 'deja_resiliee' });
   }
-  if (!resilier && a.finPrevueLe === null) return refus(409, 'La formule Pro n’est pas résiliée : il n’y a rien à annuler.', { code: 'aucune_resiliation' });
+  if (!resilier && a.finPrevueLe === null) return refus(409, `La formule ${formule} n’est pas résiliée : il n’y a rien à annuler.`, { code: 'aucune_resiliation' });
   // Ce que la confirmation de la page Offre dit aussi : la fin (celle de l'essai qui court, sinon la prochaine échéance),
   // l'essai (rien n'est prélevé), et ce que devient le numéro fourni.
   const suite = vue.suiteDuNumero;
   return {
     ok: true,
     valeur: {
-      type: 'resiliation_pro', resilier, nom: 'la formule Pro', finLe: resilier ? (a.essaiFinLe ?? a.prochaineEcheanceLe) : a.finPrevueLe,
+      // Un Solo se résilie par le même geste (`proVivant`), et la page le nomme. Le Pro ne porte rien de plus : un bouton préparé
+      // avant garde le même état relu.
+      ...(a.formule === 'solo' ? { formule: 'solo' as const } : {}),
+      type: 'resiliation_pro', resilier, nom: `la formule ${formule}`, finLe: resilier ? (a.essaiFinLe ?? a.prochaineEcheanceLe) : a.finPrevueLe,
       enEssai: a.essaiFinLe !== null, numero: suite === null ? null : suite.rendreNumero ? 'rendu' : 'facture',
     },
   };
@@ -2938,7 +2942,7 @@ export function libelleEnvoi(g: EnvoiGarde): string {
     if (g.paiementAOuvrir) return 'Ouvrir le paiement d’un pack de contacts';
     return `${g.cible > g.depuis ? 'Ajouter' : 'Retirer'} 1 ${QUANTITES[g.objet].une}`;
   }
-  if (g.type === 'resiliation_pro') return g.resilier ? 'Résilier la formule Pro' : 'Garder la formule Pro';
+  if (g.type === 'resiliation_pro') return `${g.resilier ? 'Résilier' : 'Garder'} la formule ${g.formule === 'solo' ? 'Solo' : 'Pro'}`;
   if (g.type === 'demarrer_pro') return 'Démarrer la formule Pro maintenant';
   // Le bouton nomme l'effet, pas la clé ni l'application (leurs noms dépasseraient la borne du libellé) : le récapitulatif
   // les nomme en entier.
@@ -3063,7 +3067,8 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
   }
   if (g.type === 'quantite_offre') return recapitulatifQuantite(g);
   if (g.type === 'resiliation_pro') {
-    if (!g.resilier) return ['La résiliation de la formule Pro est annulée : elle continue, et se renouvelle à son échéance, sur la même carte.'];
+    const formule = g.formule === 'solo' ? 'Solo' : 'Pro';
+    if (!g.resilier) return [`La résiliation de la formule ${formule} est annulée : elle continue, et se renouvelle à son échéance, sur la même carte.`];
     // Les mots de la confirmation de la page Offre (`AbonnementPro.tsx`), l'essai et le numéro fourni compris.
     const quand = g.finLe === null ? 'jusqu’à la fin de la période en cours' : `jusqu’au ${dateDeParis(g.finLe)}`;
     const numero = g.numero === 'rendu'
@@ -3072,7 +3077,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
         ? ['Votre numéro WhatsApp fourni passera alors à 3,50 € HT par mois, sur la même carte. Vous pouvez aussi choisir de le rendre, sur la page Offre de la console.']
         : [];
     return [
-      `Votre formule Pro reste ouverte ${quand} : vous gardez tout jusque-là.${g.enEssai ? ' Vous ne serez pas prélevé.' : ' Rien n’est remboursé.'} Ensuite, votre espace repasse en formule Free.`,
+      `Votre formule ${formule} reste ouverte ${quand} : vous gardez tout jusque-là.${g.enEssai ? ' Vous ne serez pas prélevé.' : ' Rien n’est remboursé.'} Ensuite, votre espace repasse en formule Free.`,
       ...numero,
       'Vous pourrez annuler cette résiliation jusqu’à cette date.',
     ];

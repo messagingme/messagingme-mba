@@ -11,6 +11,7 @@ import { erreurDeChargement } from '@/lib/http';
 import { lireTarifPro, portailPro, resilierPro, type TarifPro } from '@/lib/api/offre';
 import { relireOffre } from '@/lib/use-offre';
 import { phraseFormulePro, type StatutAbonnementPro, type VueOffre } from '@/lib/offre';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * L'ABONNEMENT PRO DIT EN CLAIR (2026-10-26, demande de Julien : « super clair sur quand l'abonnement commence, quand il
@@ -159,7 +160,7 @@ export function AbonnementPro({ tenantId, vue }: { tenantId: string; vue: VueOff
   }
 
   return (
-    <section className="rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-abonnement-pro" data-statut={a.statut}>
+    <section className="rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.abonnementPro} data-statut={a.statut}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-sm font-semibold text-ink-900">
           {vivant ? t(`Votre abonnement ${nom}`, `Your ${nom} subscription`) : t(`Votre ancien abonnement ${nom}`, `Your former ${nom} subscription`)}

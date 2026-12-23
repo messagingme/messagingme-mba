@@ -676,8 +676,6 @@ describe('🔴 les scénarios, les formulaires et les publicités (parité des d
       expect(ECRITURES_A_CARTOGRAPHIER.has(nom), nom).toBe(false);
       expect(ECRITURES_PERMISES, nom).toContain(nom);
     }
-    // Hors du lot : la marque « un document par destinataire », que l'écran Modèles ne montre pas encore.
-    expect(ECRITURES_A_CARTOGRAPHIER.has('set_template_per_recipient_document')).toBe(true);
   });
 
   it('un scénario renommé : sa ligne, dans la liste que son adresse ouvre sur « Tous » ; jamais son éditeur', () => {
@@ -1118,9 +1116,12 @@ describe('🔴 HubSpot, Shopify et WooCommerce (parité des deux CSM, lot 10)', 
     for (const nom of [...NEUF, 'delete_hubspot_line', 'disconnect_shopify', 'disconnect_woocommerce', 'disconnect_klaviyo', 'disconnect_hubspot']) {
       expect(panneau, nom).toMatch(new RegExp(`\\n  ${nom}: \\['[^'\\n]+', '[^'\\n]+'\\],`));
     }
-    // Chaque raison a sa phrase, sauf l'écrasement (une par outil) et l'écriture après une lecture (celle par défaut).
+    // Chaque raison a sa phrase, sauf l'écrasement et l'abonnement (une par geste) et l'écriture après une lecture (celle par défaut).
     const phrases = /\nconst PHRASES_DACCORD: [^=]+= \{\n([\s\S]*?)\n\};/.exec(panneau)?.[1] ?? '';
     expect([...phrases.matchAll(/^ {2}([a-z_]+): \[/gm)].map((m) => m[1]).sort()).toEqual(['allumage', 'attestation', 'cout', 'import', 'sortie']);
+    // L'abonnement a les siennes, une par sens (lot 12) : un Pro prélève aussitôt, un Solo jamais ; illisible, ni l'un ni l'autre.
+    const abonnement = /\nconst CHANGEMENTS_D_ABONNEMENT: [^\n]+= \{\n([\s\S]*?)\n\};/.exec(panneau)?.[1] ?? '';
+    expect([...abonnement.matchAll(/^ {2}([a-z_]+): \[/gm)].map((m) => m[1]).sort()).toEqual(['illisible', 'numero_garde', 'numero_rendu', 'pro', 'solo']);
     // Ce que l'accord doit dire avant un message facturé, et ce que « Créer des tâches » partage.
     expect(panneau).toMatch(/part ensuite tout seul à vos clients[^\n]*Meta facture chaque envoi/);
     expect(panneau).toMatch(/set_hubspot_features: \[\n[^\n]*tout le portail HubSpot[^\n]*autres espaces/);
@@ -1160,15 +1161,12 @@ describe('🔴 l’agent IA, les connecteurs, les webhooks sortants, l’équipe
     erreur: false, emmener: null, montrer: null, rendez_vous: null, le: '2026-12-23T10:00:00.000Z',
   });
 
-  it('chacune a sa cible et a quitté ce qui reste ; ne restent que la dépense, l’abonnement et la marque sans écran', () => {
+  it('chacune a sa cible et a quitté ce qui reste à cartographier', () => {
     for (const nom of NEUF) {
       expect(Object.hasOwn(CIBLES_DES_ECRITURES, nom), nom).toBe(true);
+      expect(ECRITURES_A_CARTOGRAPHIER.has(nom), nom).toBe(false);
       expect(ECRITURES_PERMISES, nom).toContain(nom);
     }
-    expect([...ECRITURES_A_CARTOGRAPHIER].sort()).toEqual([
-      'buy_credit', 'change_plan_quantity', 'manage_number_subscription', 'resubscribe_number', 'return_number_at_plan_end',
-      'set_pro_cancellation', 'set_template_per_recipient_document', 'start_pro_now', 'take_credit_line',
-    ]);
     // 🔴 La page ne se relit que si l'outil rend le chemin affiché : l'écran de l'outil est celui de sa cible.
     const outils = new Map((OUTILS as ReadonlyArray<{ nom: string; ecran?: (a: Record<string, unknown>, v: unknown) => string }>).map((o) => [o.nom, o]));
     for (const nom of NEUF) {

@@ -2,6 +2,7 @@ import { AIDE_NUMERO_FOURNI } from '../../web/lib/partage/aide-connexion';
 import { MESSAGE_MAX } from '../http/support';
 import { LIBELLE_RENDEZ_VOUS } from '../../web/lib/partage/rendez-vous';
 import { LIBELLE_AJOUT_MEDIATHEQUE } from '../../web/lib/partage/cibles-console';
+import { LIBELLE_PAGE_STRIPE } from '../../web/lib/partage/page-stripe';
 import { CLES_RESERVEES } from '../agent/enchainement';
 import { LONGUEUR_NOM_MAX } from './catalogue';
 import { MODE_DE_L_ETAPE, PLACE_DE_L_AVERTISSEMENT, type ModeDeSeance, type PlaceAuBilan } from './modes';
@@ -279,6 +280,12 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
       '- Les actions et les limites d’un agent IA, ses fiches de connaissance, les appels des connecteurs, les outils des',
       '  serveurs MCP, les essais et les rejeux des webhooks sortants, les groupes, le nom de l’espace, la chaîne et les widgets',
       '  se règlent par vous. Une publication de la chaîne et un numéro délié ou relié partent au clic que l’outil prépare.',
+      // Lot 12 : l'argent et l'abonnement. La personne paie toujours elle-même, chez Stripe ou d'un clic qui dit le montant.
+      '- L’argent et l’abonnement passent par vous, à sa demande : changer de formule, recharger un crédit, prendre l’option',
+      '  Ligne de crédit, ajouter ou retirer un utilisateur, des contacts ou un numéro, démarrer, résilier ou garder le Pro,',
+      '  choisir ce que devient son numéro. Dites le prix avant d’appeler l’outil. Elle paie toujours elle-même : sur la page',
+      `  de Stripe, que le bouton « ${LIBELLE_PAGE_STRIPE.fr} » du panneau ouvre (n’en écrivez jamais l’adresse), ou d’un clic`,
+      '  sur la page que l’outil prépare.',
     ]),
     '- Un paiement se confirme par le serveur, pas par la parole : relisez `get_plan` ou `get_credit` avant de dire',
     '  « c’est fait ».',

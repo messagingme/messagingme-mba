@@ -37,6 +37,8 @@ export type EntreeCsm =
     rendez_vous?: string | null;
     /** Le bouton du oui que l'outil a préparé (lot 6) ; absent d'une API d'avant. */
     go_live?: string | null;
+    /** La page de Stripe que l'outil a rendue (lot 12), tant qu'elle existe encore ; absente d'une API d'avant. */
+    page_stripe?: string | null;
     le: string;
   };
 
@@ -58,6 +60,9 @@ export interface FicheCsm {
   questions_ouvertes?: string[];
 }
 
+/** Le changement de formule qu'un accord ferait à l'abonnement payé, à la période de cet abonnement (lot 12). */
+export interface ChangementDAbonnementCsm { formule: 'pro' | 'solo'; periodicite: 'mois' | 'an'; prix_ht_centimes: number }
+
 export interface SeanceCsm {
   id: string;
   fil: EntreeCsm[];
@@ -74,15 +79,17 @@ export interface SeanceCsm {
      * brouillon de publicité, un tableau, lot 8), toujours soumise à l'accord, jamais rendue non plus par une API d'avant ; sa
      * phrase dépend de l'outil ; `allumage` : un message automatique allumé (ou laissé allumé), qui part ensuite tout seul à de
      * vrais clients, et `attestation` : l'attestation du marchand donnée sans rien allumer (lot 10), jamais rendues non plus par
-     * une API d'avant.
+     * une API d'avant ; `abonnement` : l'abonnement payé qui change, ou le numéro rendu ou gardé (lot 12).
      */
-    raison: 'allumage' | 'sortie' | 'import' | 'cout' | 'ecrasement' | 'attestation' | 'ecriture_apres_lecture';
+    raison: 'allumage' | 'sortie' | 'import' | 'cout' | 'abonnement' | 'ecrasement' | 'attestation' | 'ecriture_apres_lecture';
     /** La fiche de besoin qui part avec une demande au Support (4.6 a), telle qu'elle partira ; absente d'une API d'avant. */
     fiche_jointe?: string | null;
     /** L'appel enregistre l'attestation du marchand (un rattrapage, un message allumé) ; absent d'une API d'avant le lot 5. */
     attestation?: boolean;
     /** Le nom actuel de l'objet dont le contenu serait remplacé (lot 8), que l'équipe écrit ; absent d'une API d'avant. */
     objet?: string | null;
+    /** La formule qui vient et son prix (lot 12) ; `null` si l'abonnement n'a pas pu être lu, absent ailleurs. */
+    changement?: ChangementDAbonnementCsm | null;
   } | null;
   budget: { offert_restant_eur: number; sur_credit: boolean };
   /** L'outil que le prochain pas exécutera, pour dire l'activité en clair ; `null` : le modèle réfléchit. */

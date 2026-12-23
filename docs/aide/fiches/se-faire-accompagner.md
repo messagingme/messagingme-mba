@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: 3be6e6
+source_empreinte: e85b23
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -47,6 +47,10 @@ garde un « voir » pour y revenir. « Votre besoin », en tête du panneau, ré
   les essais de vos webhooks sortants, les groupes de l'équipe, votre chaîne et vos widgets. Ce qui remplace un texte,
   importe les outils d'un serveur MCP, allume un widget ou le bouton d'un lien de chaîne attend votre accord ; publier sur
   la chaîne et délier le numéro attendent votre clic.
+- Votre abonnement et vos crédits : il change de formule, recharge un crédit, prend l'option Ligne de crédit, ajoute un
+  utilisateur, prépare la résiliation. C'est toujours vous qui payez : le bouton « Ouvrir la page de Stripe » s'affiche sous
+  son action, ou il ouvre la page qui dit le montant et entoure le bouton. Changer une formule que vous payez déjà attend
+  votre accord, qui dit son prix : passer en formule Pro prélève la différence dès que vous l'autorisez.
 - Ses adresses se cliquent : celles de la console ouvrent l'écran à côté du panneau. Un document de votre poste (un PDF,
   une image) entre dans la médiathèque par le bouton « Ajouter un document à la médiathèque », sous la conversation, et
   le CSM reçoit son adresse.
@@ -73,8 +77,8 @@ une automation attend votre clic, sur la page qu'il ouvre ; la retouche d'un age
 - Un essai : quand il vous fait cliquer « Essayer » sur un appel d'un connecteur, il lit lui-même le résultat.
 - Le numéro WhatsApp : il ouvre « Connecter WhatsApp » et vous accompagne question par question ; c'est vous qui
   répondez.
-- Un réglage qu'il ne sait pas encore faire dans la console : il ouvre l'écran et vous dit le geste exact, d'après la
-  fiche d'aide ; il saura bientôt le faire lui-même.
+- Ce qui reste votre geste (supprimer, brancher un compte, coller une clé, donner un accès) : il ouvre l'écran et vous
+  dit le geste exact, d'après la fiche d'aide.
 - Ce qu'aucun outil ne fait, ou ce que vous lui demandez : avec votre accord, il écrit à l'équipe Messaging Me, votre
   besoin joint ; le bouton « Prendre rendez-vous avec l'équipe » s'affiche quand l'équipe en propose.
 

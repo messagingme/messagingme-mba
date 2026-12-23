@@ -35,7 +35,7 @@ function monter(o: { refuser?: string; mediaIllisible?: boolean } = {}) {
     getPublishedFlow: async (_t, flowId) => publies.has(flowId),
     indices: {
       save: async (t, nom, _l, hints) => { journal.push(`indices:${t}:${nom}:${hints.length}`); },
-      get: async () => [], removeByName: async () => undefined,
+      get: async () => [], removeByName: async () => undefined, listerParEspace: async () => [],
     },
     champsDeclares: async (t) => champs.get(t) ?? [],
     tracking: {

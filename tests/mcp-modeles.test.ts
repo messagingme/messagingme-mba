@@ -56,7 +56,7 @@ function deps(o: {
     meta: { templateClientForTenant: async () => client },
     repo: { getTenantWabaId: async () => 'waba-1', listActiveCampaignsForTemplate: async () => o.campagnes ?? [] },
     getPublishedFlow: async () => true,
-    indices: { save: async () => {}, get: async () => [], removeByName: async () => {} },
+    indices: { save: async () => {}, get: async () => [], removeByName: async () => {}, listerParEspace: async () => [] },
     champsDeclares: async () => [],
     tracking: {
       allocate: async () => { throw new Error('aucun lien tracé dans ces modèles'); },
@@ -286,6 +286,7 @@ describe('set_template_per_recipient_document : la marque depuis Claude (lot C d
       get: async (t: string, nom: string, langue: string) => { lus.push(`${t}/${nom}/${langue}`); return o.initiales ?? []; },
       save: async (t: string, nom: string, langue: string, hints: unknown[]) => { ecrites.push({ t, nom, langue, hints }); },
       removeByName: async () => {},
+      listerParEspace: async () => [],
     };
     return { ...base, ecrites, lus };
   }

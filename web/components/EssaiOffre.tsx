@@ -6,6 +6,7 @@ import { useLocale, useT } from '@/lib/i18n';
 import { payerPro } from '@/lib/api/offre';
 import { erreurDeChargement } from '@/lib/http';
 import { essaiEnCours, jourDeFin, joursDEssai, nomDeLOffre, type VueOffre } from '@/lib/offre';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** Un prix en euros, sans centimes quand il n'en a pas (« 49 € », « 490 € »), comme la page Offre. */
 const euros = (centimes: number): string => `${(centimes / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
@@ -40,7 +41,7 @@ export function EssaiOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre 
   }
 
   return (
-    <section id="payer" className="scroll-mt-24 rounded-carte border border-brand-200 bg-brand-50 p-5" data-testid="offre-essai-en-cours" data-formule={essai.formule}>
+    <section id="payer" className="scroll-mt-24 rounded-carte border border-brand-200 bg-brand-50 p-5" data-testid={TESTID_CSM.essaiEnCours} data-formule={essai.formule}>
       {essai.finLe === null ? (
         <>
           <h2 className="text-sm font-semibold text-ink-900">

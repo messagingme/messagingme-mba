@@ -125,7 +125,7 @@ test('🔴 en retard SANS date de coupure (un autre numéro envoie) : le bandeau
 
 test('la page publique où Stripe renvoie après un réabonnement demandé à Claude, sans session', async ({ page }) => {
   await page.goto('/paiement-recu?abonnement=recu');
-  await expect(page.getByTestId('paiement-recu')).toContainText(/Claude/);
+  await expect(page.getByTestId('paiement-recu')).toContainText(/votre conversation avec l’assistant/);
   await page.goto('/paiement-recu?abonnement=abandon');
   await expect(page.getByTestId('paiement-abandonne')).toBeVisible();
 });

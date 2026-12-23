@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: b73756
+traduit_de: b0f44d
 ---
 # Get guided in the console
 
@@ -42,6 +42,10 @@ chosen solution.
   your outgoing webhooks, the team's groups, your channel and your widgets. Replacing a text, importing an MCP server's
   tools, turning on a widget or a channel link's button waits for your consent; posting on the channel and unlinking the
   number wait for your click.
+- Your subscription and your credits: it changes your plan, tops up a credit, takes the Credit line option, adds a user,
+  prepares the cancellation. You are always the one who pays: the "Open the Stripe page" button shows under its action,
+  or it opens the page that states the amount and highlights the button. Changing a plan you already pay for waits for
+  your consent, which states its price: moving to Pro charges the difference as soon as you allow it.
 - Its addresses are clickable: those of the console open the screen next to the panel. A document from your computer (a
   PDF, an image) goes into the media library with the "Add a document to the media library" button, under the
   conversation, and the assistant receives its address.
@@ -67,8 +71,8 @@ automation waits for your click, on the page it opens; a change to an agent alre
 
 - A test: when it has you click "Try" on a connector call, it reads the result itself.
 - The WhatsApp number: it opens "Connect WhatsApp" and guides you question by question; you are the one who answers.
-- A setting it cannot make yet in the console: it opens the screen and tells you the exact step, from the help article;
-  it will soon be able to do it itself.
+- What remains yours to do (deleting, connecting an account, pasting a key, giving access): it opens the screen and
+  tells you the exact step, from the help article.
 - What no tool does, or what you ask it to: with your consent, it writes to the Messaging Me team, your need attached;
   the "Book a meeting with the team" button shows when the team offers meetings.
 

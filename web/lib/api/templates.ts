@@ -53,6 +53,8 @@ export interface TemplateSummary {
   editable?: boolean;
   /** Durée de validité lue chez Meta, en secondes. Absente : jamais réglée, ou effacée par un reclassement. */
   ttlSecondes?: number;
+  /** Chaque envoi demande le document de son destinataire : le fichier d'exemple ne part jamais. Absent d'une API d'avant. */
+  documentParDestinataire?: boolean;
 }
 export interface TemplateButtonInput {
   type: 'QUICK_REPLY' | 'URL' | 'FLOW';

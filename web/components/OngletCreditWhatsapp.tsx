@@ -32,6 +32,7 @@ import { Squelette } from '@/components/Squelette';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { MbaNotice } from '@/components/MbaNotice';
 import { CourbeCredit } from '@/components/CourbeCredit';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * LE CRÉDIT WHATSAPP DE L'ESPACE (plan du Crédit WhatsApp, tâche 11) : troisième onglet de Paramètres > Offre, ouvert à
@@ -371,7 +372,7 @@ export function OngletCreditWhatsapp({ session }: { session: Session }) {
                 {vue.achat.offres.map(({ offre, htCentimes }) => (
                   <Bouton
                     key={offre}
-                    data-testid={`credit-wa-offre-${offre}`}
+                    data-testid={TESTID_CSM.ligneDeCreditOffre(offre)}
                     onClick={() => { void payer(offre); }}
                     disabled={enCours !== null}
                     enCours={enCours === offre}
@@ -556,7 +557,7 @@ function OptionDuCredit({ tenantId, option, admin, retour, tarde, relire }: {
   }
 
   return (
-    <section id="option-credit-whatsapp" className="scroll-mt-4 rounded-carte border border-ink-200 bg-white p-5" data-testid="credit-wa-option">
+    <section id="option-credit-whatsapp" className="scroll-mt-4 rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.optionLigneDeCredit}>
       <h2 className="text-sm font-semibold text-ink-900">{t('Vos numéros sur la ligne de crédit', 'Your numbers on the credit line')}</h2>
       <p className="mt-1 text-sm text-ink-500">
         {t(

@@ -29,7 +29,7 @@ const outil = (nom: string): OutilMcp => OUTILS.find((o) => o.nom === nom)!;
 
 /** Une horloge simulée : `attendre` avance le temps, et chaque lecture de l'état est comptée avec son heure. */
 function monter(etats: (t: number) => EtatConnexion, o: {
-  portail?: Issue<{ url: string }>; abonnement?: EtatDeLEspace | null; proVivant?: boolean;
+  portail?: Issue<{ url: string }>; abonnement?: EtatDeLEspace | null; proVivant?: boolean; suite?: { finPrevueLe: Date | null; rendreNumero: boolean };
   /** La fenêtre du partenaire ouverte à l'espace (lot 3v-2b). */
   ligne?: boolean | boolean[];
   /** Une ligne du Crédit WhatsApp active sur un numéro qui ne garde pas l'application (lot 3v-2b). */
@@ -105,7 +105,7 @@ function monter(etats: (t: number) => EtatConnexion, o: {
         paiements.push({ tenant, payeur });
         return { ok: true as const, valeur: { url: 'https://checkout.stripe.com/c/pay/cs_reabo' } };
       },
-      suiteDuPro: async () => null,
+      suiteDuPro: async () => o.suite ?? null,
       rendreLeNumero: async (tenant: string, rendre: boolean) => { rendus.push({ tenant, rendre }); return o.proVivant ?? true; },
     },
     // Les lectures de l'état de la ligne (`lireEtatLigne`) : une ligne active, ou aucune (une option jamais prise).
@@ -492,7 +492,12 @@ describe('les outils de l’abonnement du numéro (livraison B)', () => {
 
   it('🔴 manage_number_subscription : le portail de Stripe au nom de la personne, compté dans les opérations lourdes', async () => {
     const { deps, portails, couteux } = monter(() => VIDE);
-    expect(await outil('manage_number_subscription').executer(deps, 't1', {}, PERSONNE)).toEqual({ url: 'https://billing.stripe.com/p/session/x' });
+    expect(await outil('manage_number_subscription').executer(deps, 't1', {}, PERSONNE)).toEqual({ url: 'https://billing.stripe.com/p/session/x', etat: null });
+    // Son état dit à la console où le montrer ; illisible, le portail s'ouvre quand même.
+    const court = monter(() => VIDE, { abonnement: etatAbo({ etat: 'fin_prevue' }) });
+    expect(await outil('manage_number_subscription').executer(court.deps, 't1', {}, PERSONNE)).toMatchObject({ etat: 'fin_prevue' });
+    court.deps.numero = { ...court.deps.numero, abonnement: async () => { throw new Error('pooler injoignable'); } };
+    expect(await outil('manage_number_subscription').executer(court.deps, 't1', {}, PERSONNE)).toEqual({ url: 'https://billing.stripe.com/p/session/x', etat: null });
     expect(portails).toEqual([{ tenant: 't1', payeur: 'u-admin' }]);
     expect(couteux).toEqual(['t1']);
     const refus = monter(() => VIDE, { portail: { ok: false, statut: 409, erreur: 'Cet espace n’a aucun abonnement à gérer.' } }).deps;
@@ -853,14 +858,18 @@ describe('le numéro inclus dans le Pro', () => {
   });
 
   it('🔴 return_number_at_plan_end pose puis retire le choix sur l’espace de la personne', async () => {
-    const { deps, rendus } = monter(() => VIDE);
+    const { deps, rendus } = monter(() => VIDE, { suite: { finPrevueLe: null, rendreNumero: false } });
     expect(await outil('return_number_at_plan_end').executer(deps, 't1', { rendre: true }, PERSONNE)).toMatchObject({ rendre_numero: true });
     expect(await outil('return_number_at_plan_end').executer(deps, 't1', { rendre: false }, PERSONNE)).toMatchObject({ rendre_numero: false });
     expect(rendus).toEqual([{ tenant: 't1', rendre: true }, { tenant: 't1', rendre: false }]);
   });
 
   it('sans Pro en cours, ou sans booléen : un refus qui le dit, rien d’écrit', async () => {
-    const sansPro = monter(() => VIDE, { proVivant: false });
+    // Un Pro sans numéro fourni attribué : la page Offre ne montre pas ce choix, l'outil ne l'écrit pas (relecture du lot 12).
+    const sansNumero = monter(() => VIDE);
+    await expect(outil('return_number_at_plan_end').executer(sansNumero.deps, 't1', { rendre: true }, PERSONNE)).rejects.toThrow(/numéro fourni/);
+    expect(sansNumero.rendus).toEqual([]);
+    const sansPro = monter(() => VIDE, { proVivant: false, suite: { finPrevueLe: null, rendreNumero: false } });
     await expect(outil('return_number_at_plan_end').executer(sansPro.deps, 't1', { rendre: true }, PERSONNE)).rejects.toBeInstanceOf(RefusOutil);
     const m = monter(() => VIDE);
     await expect(outil('return_number_at_plan_end').executer(m.deps, 't1', { rendre: 'oui' }, PERSONNE)).rejects.toBeInstanceOf(RefusOutil);

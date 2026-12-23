@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Guard } from '../auth/middleware';
-import { enteteParDestinataire } from '../documents/entete';
+import { cleDuModele, modelesParDestinataire } from '../documents/entete';
 import type { TemplateSummary } from '../meta/templates';
 import { parseParamHints } from '../crm/template';
 import type { ParamSource } from '../crm/template';
@@ -84,9 +84,6 @@ export interface MessageRcsCatalogue {
   variables: string[];
 }
 
-/** Nom et langue en une clé sans ambiguïté (un nom de template ne peut pas contenir de quoi la casser). */
-const cleTemplate = (name: string, language: string): string => JSON.stringify([name, language]);
-
 /** Le code public d'un bloc, sous la forme que `mintNodeCodes` pose (le seul qu'une cible `node` retrouve). */
 const CODE_DE_BLOC = /^nod_[a-z0-9]+_[0-9A-HJKMNP-TV-Z]{26}$/;
 
@@ -96,13 +93,13 @@ export function catalogueTemplates(
 ): TemplateCatalogue[] {
   const sources = new Map<string, Map<number, ParamSource>>();
   // La marque « un document par destinataire » (la position 0, que `parseParamHints` écarte des variables ci-dessous).
-  const marques = new Set(indices.filter((i) => enteteParDestinataire([i])).map((i) => cleTemplate(i.name, i.language)));
+  const marques = modelesParDestinataire(indices);
   for (const i of indices) {
     // Relu par le même validateur qu'à l'écriture : la colonne est un jsonb, et ce qui en sort part vers un
     // tiers. Un indice illisible devient « aucune source connue », jamais une valeur inventée.
     const [valide] = parseParamHints([{ position: i.position, source: i.source }]) ?? [];
     if (!valide) continue;
-    const cle = cleTemplate(i.name, i.language);
+    const cle = cleDuModele(i.name, i.language);
     const parPosition = sources.get(cle) ?? new Map<number, ParamSource>();
     parPosition.set(valide.position, valide.source);
     sources.set(cle, parPosition);
@@ -119,13 +116,13 @@ export function catalogueTemplates(
     // Garde de type : un format hors de la table est déjà `non_envoyable` (`raisonNonEnvoyable`).
     const header = t.headerFormat === null ? 'none' : ENTETES.get(t.headerFormat);
     if (!header) continue;
-    const parPosition = sources.get(cleTemplate(t.name, t.language));
+    const parPosition = sources.get(cleDuModele(t.name, t.language));
     sortie.push({
       name: t.name,
       language: t.language,
       category: verdict.categorie,
       header,
-      perRecipientDocument: header === 'document' && marques.has(cleTemplate(t.name, t.language)),
+      perRecipientDocument: header === 'document' && marques.has(cleDuModele(t.name, t.language)),
       variables: Array.from({ length: verdict.variables }, (_, k) => ({
         position: k + 1,
         source: parPosition?.get(k + 1) ?? null,

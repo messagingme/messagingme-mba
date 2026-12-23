@@ -484,17 +484,21 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
         const rendre = rendreChoisi ?? vue.suiteDuNumero.rendreNumero;
         const date = fin === null ? '' : new Date(fin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
         return (
-          <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-suite-numero">
+          <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.numeroALaFinDuPro}>
             <p className="min-w-0 flex-1 text-sm text-ink-500">
               {fin === null
-                ? t('Votre numéro WhatsApp fourni est inclus dans votre formule Pro.', 'Your provided WhatsApp number is included in your Pro plan.')
+                // Le choix de le rendre se pose aussi sans fin prévue (`return_number_at_plan_end`) : il se dit, et se défait.
+                ? rendre
+                  ? t('Votre numéro WhatsApp fourni est inclus dans votre formule Pro. Quand elle se terminera, il sera rendu : ses envois seront coupés, puis il sera libéré 7 jours après.',
+                    'Your provided WhatsApp number is included in your Pro plan. When the plan ends, it will be given back: its sending stops, and it is released 7 days later.')
+                  : t('Votre numéro WhatsApp fourni est inclus dans votre formule Pro.', 'Your provided WhatsApp number is included in your Pro plan.')
                 : rendre
                   ? t(`Votre formule Pro se termine le ${date}, et votre numéro WhatsApp fourni sera alors rendu : ses envois seront coupés, puis il sera libéré 7 jours après.`,
                     `Your Pro plan ends on ${date}, and your provided WhatsApp number will then be given back: its sending stops, and it is released 7 days later.`)
                   : t(`Votre formule Pro se termine le ${date}. Votre numéro WhatsApp fourni passera alors à 3,50 € HT par mois, sur la même carte.`,
                     `Your Pro plan ends on ${date}. Your provided WhatsApp number will then cost €3.50 excl. VAT a month, on the same card.`)}
             </p>
-            {fin !== null && (rendre ? (
+            {(fin !== null || rendre) && (rendre ? (
               <Bouton variante="secondaire" onClick={() => void choisirRendre(false)} enCours={rendreEnCours} disabled={rendreEnCours} data-testid="offre-garder-numero">
                 {t('Garder mon numéro', 'Keep my number')}
               </Bouton>

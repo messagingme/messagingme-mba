@@ -59,7 +59,7 @@ function monter(existant: Record<string, unknown> = EXISTANT) {
     meta: { templateClientForTenant: async () => new MetaTemplateClient('tok', 'v23.0', fetchMeta) },
     repo: { getTenantWabaId: async () => 'waba1', listActiveCampaignsForTemplate: aucuneCampagneActive },
     getPublishedFlow: async () => true,
-    indices: { save: async () => {}, get: async () => [], removeByName: async () => {} },
+    indices: { save: async () => {}, get: async () => [], removeByName: async () => {}, listerParEspace: async () => [] },
     champsDeclares: async () => ['ville'],
     tracking: {
       allocate: async () => { codes += 1; return `c${codes}`; },

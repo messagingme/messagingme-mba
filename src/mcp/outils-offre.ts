@@ -145,7 +145,9 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       + 'sale and is refused). On a Solo workspace, formule pro upgrades it to Pro right away, the difference charged pro rata '
       + '(montee; if the charge waits for payment, url is the invoice to pay). On a Pro workspace, formule solo schedules the '
       + 'move down: Pro is cancelled at the end of the paid period (descente_le), then Solo starts on the same card; '
-      + 'set_pro_cancellation with resilier false cancels both. ' + LOURDE,
+      + 'set_pro_cancellation with cancel false cancels both. Either way the running billing period is kept: periodicite must '
+      + 'be the one of the running subscription (get_plan, abonnement.periodicite), any other is refused with the price that '
+      + 'applies, nothing changed. ' + LOURDE,
     // Monde ouvert : elle crée une session chez Stripe. Non idempotente : une session de plus à chaque appel.
     annotations: ecriture('Open the Pro plan payment', false, true),
     entree: {
@@ -172,14 +174,18 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       // Le portail d'un espace déjà Pro n'est pas un paiement : aucun montant que Claude annoncerait « à payer ».
       if (p.portail) return { url: p.url, portail: true };
       // La montée du Solo au Pro (lot 1b) : un prorata, jamais le prix plein ; la descente : aucun paiement maintenant.
-      if (p.montee) return { url: p.url, formule: 'pro', montee: true, facture_a_payer: p.montee.enAttente };
-      if (p.descenteLe) return { url: p.url, formule: 'solo', descente_le: p.descenteLe, paiement_maintenant: false };
+      const montant_ht_eur = PRIX_FORMULE_HT_CENTIMES[formule][periodicite] / 100;
+      if (p.montee) return { url: p.url, formule: 'pro', periodicite, montant_ht_eur, montee: true, facture_a_payer: p.montee.enAttente };
+      if (p.descenteLe) return { url: p.url, formule: 'solo', periodicite, montant_ht_eur, descente_le: p.descenteLe, paiement_maintenant: false };
+      // Payer pendant l'essai sans carte y met fin. Un complément : l'illisible n'empêche pas de payer.
+      const enEssai = await deps.offre.vue(tenantId).then((v) => v.essai.formule !== null, () => false);
       return {
         url: p.url,
         periodicite,
         formule,
         portail: false,
-        montant_ht_eur: PRIX_FORMULE_HT_CENTIMES[formule][periodicite] / 100,
+        ...(enEssai ? { essai_en_cours: true } : {}),
+        montant_ht_eur,
         taxe: 'calculée par Stripe sur la page de paiement, selon le pays et le numéro de TVA saisis',
       };
     },

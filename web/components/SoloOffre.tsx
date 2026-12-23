@@ -9,6 +9,7 @@ import { relireOffre } from '@/lib/use-offre';
 import { demarrerEssai, payerPro } from '@/lib/api/offre';
 import { erreurDeChargement } from '@/lib/http';
 import { essaiOffert, type VueOffre } from '@/lib/offre';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** Un prix en euros, sans centimes quand il n'en a pas (« 15 € », « 150 € »). */
 const euros = (centimes: number): string => `${(centimes / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
@@ -109,7 +110,7 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
   if (vue.offre === 'free' && essaiOffert(vue)) {
     const jours = vue.essai?.joursSolo ?? 7;
     return (
-      <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-solo">
+      <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.prendreLeSolo}>
         <p className="min-w-0 flex-1 text-sm text-ink-500">
           {t(`La formule Solo ouvre la console (l’Inbox, les scénarios, les statistiques) pour un seul utilisateur${contactsSolo !== null ? `, jusqu’à ${contactsSolo.toLocaleString('fr-FR')} contacts` : ''}. Essai gratuit de ${jours} jours, sans carte.`,
             `Solo unlocks the console (the Inbox, scenarios, statistics) for a single user${contactsSolo !== null ? `, up to ${contactsSolo.toLocaleString(balise('en'))} contacts` : ''}. ${jours}-day free trial, no card needed.`)}
@@ -124,7 +125,7 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
 
   if (vue.offre === 'free') {
     return (
-      <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-solo">
+      <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.prendreLeSolo}>
         <p className="min-w-0 flex-1 text-sm text-ink-500">
           {t(`La formule Solo ouvre la console (l’Inbox, les scénarios, les statistiques) pour un seul utilisateur${contactsSolo !== null ? `, jusqu’à ${contactsSolo.toLocaleString('fr-FR')} contacts` : ''}.`,
             `Solo unlocks the console (the Inbox, scenarios, statistics) for a single user${contactsSolo !== null ? `, up to ${contactsSolo.toLocaleString(balise('en'))} contacts` : ''}.`)}

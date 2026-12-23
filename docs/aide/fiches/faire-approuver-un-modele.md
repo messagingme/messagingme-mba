@@ -2,7 +2,7 @@
 description: Créer un modèle de message WhatsApp et le faire approuver par Meta : le texte, les variables, la durée de validité, la langue, puis la soumission.
 ecran: templates
 source_section: Templates WhatsApp (menu Contenu)
-source_empreinte: ac3786
+source_empreinte: b07453
 publique: oui
 rubrique: parler-aux-clients
 rang: 3
@@ -27,8 +27,8 @@ caractères de texte chacune), chacune portant les mêmes boutons.
 
 **Un PDF propre à chaque destinataire** : un bon de réservation, une facture ou un devis, différent pour chacun.
 Créez le modèle avec un en-tête Document et un PDF d'exemple, puis marquez-le « un document par destinataire », par
-l'API (à sa création, ou plus tard) ou en le demandant à Claude. Chaque envoi porte alors le PDF de son destinataire,
-de 5 Mo au plus : votre site le donne par l'API, un destinataire par appel, ou Claude le reçoit par son adresse et le
+l'API (à sa création, ou plus tard) ou en le demandant à Claude ou au CSM de la console ; l'écran Modèles le dit à côté
+du nom. Chaque envoi porte alors le PDF de son destinataire, de 5 Mo au plus : votre site le donne par l'API, un destinataire par appel, ou Claude le reçoit par son adresse et le
 télécharge en préparant l'envoi, qui part au clic d'un administrateur. Le PDF d'exemple ne part plus jamais : un
 envoi sans document est refusé, depuis l'Inbox, une campagne ou un scénario.
 

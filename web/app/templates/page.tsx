@@ -246,6 +246,11 @@ function TemplatesInner({ session }: { session: Session }) {
                     )}
                     <td className="px-4 py-2.5">
                       <button onClick={() => setPreview(tpl)} className="font-mono text-xs font-medium text-brand-600 hover:underline" title={t("Voir l’aperçu", 'View preview')}>{tpl.name}</button>
+                      {tpl.documentParDestinataire === true && (
+                        <span className="ml-2 whitespace-nowrap rounded-full bg-ink-100 px-2 py-0.5 text-xs text-ink-700" data-testid={`template-par-destinataire-${tpl.name}-${tpl.language}`}>
+                          {t('Un document par destinataire', 'One document per recipient')}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-2.5 text-xs text-ink-500">{categorieTemplate(tpl.category, locale)}</td>
                     <td className="px-4 py-2.5 text-xs">{tpl.language}</td>

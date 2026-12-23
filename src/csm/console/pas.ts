@@ -3,11 +3,11 @@ import { besoinPourLaConsole, consigneDeLaConsole, famillePourLaConsole } from '
 import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudgetCsm } from './budget';
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
 import {
-  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, argumentsLus, atteste, borneDuResultat,
+  accordAttendu, ACCORDS_LUS_EN_BASE, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, argumentsLus, atteste, borneDuResultat,
   ECRITURES_QUI_REMPLACENT_UN_CONTENU, estLectureDeTiers,
   filVersMessages, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUI_MAX, sortVersUneAdresse,
   raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
-  type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
+  type AppelDuCsm, type AppelEnAttente, type ChangementDAbonnement, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
   type VueEntree,
 } from './fil';
 import {
@@ -27,6 +27,8 @@ import {
 import { accompagneLeTunnel } from '../../../web/lib/partage/tunnel-csm';
 import { avecLaFiche, ficheJointe, LIGNE_RENDEZ_VOUS, OUTIL_DE_L_ESCALADE } from './escalade';
 import { ficheBesoinSchema } from '../fiche-besoin';
+import { pageStripeDeLEcriture } from './page-stripe';
+import { pageDeStripeServie } from '../../../web/lib/partage/page-stripe';
 import { pageDeRendezVous } from '../../../web/lib/partage/rendez-vous';
 import { NOMS_OFFRES } from '../../offres/offre-des-outils';
 import { entreeDeLaFaq, indexDeLaFaq } from '../../aide/faq';
@@ -357,8 +359,18 @@ async function executerLesAppels(
         await ecrire({ fil });
         return { issue: 'ok', suite: true };
       }
-      if (raisonDAccord(nomEffectif(a.appel), fil, argumentsLus(a.appel)) !== null) {
-        fil = [...fil, entreeOutil(a.appel, 'a_accorder', le)];
+      const change = await changementLu(deps, qui.tenantId, a.appel);
+      if (change !== null || raisonDAccord(nomEffectif(a.appel), fil, argumentsLus(a.appel)) !== null) {
+        fil = [...fil, { ...entreeOutil(a.appel, 'a_accorder', le), ...change }];
+        await ecrire({ fil });
+        return { issue: 'ok', suite: false };
+      }
+    } else if (a.entree.raison !== 'abonnement') {
+      // Accordé pour une autre raison (une lecture de contacts) alors que rien n'était payé : si l'espace paie l'autre formule
+      // depuis, l'accord d'avant ne parlait pas du prélèvement. Il se redemande, avec son prix (relecture du lot 12).
+      const change = await changementLu(deps, qui.tenantId, a.appel);
+      if (change !== null) {
+        fil = remplacer(fil, a.entree.id, { ...a.entree, etat: 'a_accorder', le, ...change });
         await ecrire({ fil });
         return { issue: 'ok', suite: false };
       }
@@ -371,7 +383,7 @@ async function executerLesAppels(
     const fait: EntreeOutil = {
       ...marque, etat: 'fait', resultat: tronquer(r.texte, borneDuResultat(marque.outil)), erreur: r.erreur, ecran: r.ecran,
       emmener: r.emmener ?? null, montrer: r.montrer ?? null, rendez_vous: r.rendezVous ?? null, go_live: r.goLive ?? null,
-      le: maintenantDe(deps).toISOString(),
+      page_stripe: r.pageStripe ?? null, le: maintenantDe(deps).toISOString(),
     };
     fil = remplacer(fil, marque.id, fait);
     await ecrire(r.fiche !== undefined ? { fil, fiche: r.fiche } : { fil });
@@ -379,6 +391,23 @@ async function executerLesAppels(
     return { issue: 'ok', suite: true };
   }
   return { issue: 'ok', suite: true };
+}
+
+/**
+ * 🔴 L'appel changerait-il un abonnement déjà payé (`ACCORDS_LUS_EN_BASE`, parité des deux CSM, lot 12) ? Ce que l'entrée à
+ * accorder en garde, `null` si rien ne change. Lu en base au moment de l'appel ; une lecture en panne demande l'accord, sans
+ * dire quoi : au pire un clic de trop, jamais un prélèvement sans clic.
+ */
+async function changementLu(deps: DepsPasCsm, tenantId: string, appel: AppelDuCsm): Promise<Pick<EntreeOutil, 'raison' | 'changement'> | null> {
+  const nom = nomEffectif(appel);
+  if (!ACCORDS_LUS_EN_BASE.has(nom)) return null;
+  try {
+    const changement = await deps.outils.changementDAbonnement(tenantId, nom, argumentsLus(appel));
+    return changement === null ? null : { raison: 'abonnement', changement };
+  } catch (err) {
+    deps.journaliser('csm_abonnement_illisible', { err, tenantId, outil: nom });
+    return { raison: 'abonnement', changement: null };
+  }
 }
 
 function entreeOutil(appel: AppelDuCsm, etat: EntreeOutil['etat'], le: string): EntreeOutil {
@@ -392,7 +421,11 @@ function entreeOutil(appel: AppelDuCsm, etat: EntreeOutil['etat'], le: string): 
  * Ce qu'un appel rend au pas : le résultat, et pour un outil de séance l'écran à ouvrir ou la fiche notée ; pour une demande
  * au Support partie, la page de réservation que le panneau montre (4.6 a).
  */
-type ResultatDuPas = ResultatOutilCsm & { emmener?: string; montrer?: string; fiche?: unknown; rendezVous?: string; goLive?: string };
+type ResultatDuPas = ResultatOutilCsm & {
+  emmener?: string; montrer?: string; fiche?: unknown; rendezVous?: string; goLive?: string;
+  /** La page de Stripe que le panneau ouvre par un bouton (lot 12). */
+  pageStripe?: string;
+};
 
 const refus = (texte: string): ResultatDuPas => ({ texte, erreur: true, ecran: null });
 
@@ -568,7 +601,7 @@ async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelD
     deps.journaliser('csm_outil_en_panne', { err, tenantId: qui.tenantId, outil: nom });
     return refus('L’outil est en panne : réessayez plus tard, ou continuez sans lui.');
   }
-  const res = avecSaCible(nom, args, r);
+  const res = avecSaPageStripe(nom, avecSaCible(nom, args, r));
   // Partie, et l'équipe propose des rendez-vous : le panneau montre le bouton sous la demande, le modèle le dit sans adresse.
   const rendezVous = escalade && !res.erreur ? pageDeRendezVous(deps.lienRendezVous) : null;
   return rendezVous === null ? res : { ...res, texte: `${LIGNE_RENDEZ_VOUS}\n${res.texte}`, rendezVous };
@@ -600,6 +633,16 @@ function avecSaCible(outil: string, args: Record<string, unknown>, r0: ResultatO
       ? `La console ouvre l’écran de cette action à côté du panneau (${c.chemin}) ; la ligne de l’action porte aussi un « voir ».`
       : `La console ouvre l’écran de cette action à côté du panneau (${c.chemin}) et y entoure ce qui a été fait, si l’écran le montre ; la ligne de l’action porte aussi un « voir ».`;
   return { ...avecOui, texte: `${dit}\n${r.texte}`, emmener: c.chemin, ...(c.testid === null ? {} : { montrer: c.testid }) };
+}
+
+/**
+ * La page de Stripe qu'une écriture a rendue, en bouton sous sa ligne (parité des deux CSM, lot 12) : le modèle lit le nom du
+ * bouton à la place de l'adresse, qu'il n'a pas à recopier. Un refus n'ouvre rien.
+ */
+function avecSaPageStripe(outil: string, r: ResultatDuPas): ResultatDuPas {
+  const p = r.erreur ? null : pageStripeDeLEcriture(outil, r.valeur, r.texte);
+  if (p === null) return r;
+  return { ...r, texte: p.texte, ...(p.page === null ? {} : { pageStripe: p.page }) };
 }
 
 /**
@@ -885,6 +928,8 @@ export interface VueSeanceCsm {
     attestation: boolean;
     /** Le nom actuel de l'objet dont le contenu serait remplacé (lot 8), que l'équipe écrit ; `null` s'il ne se lit pas. */
     objet: string | null;
+    /** Le changement de formule que l'appel ferait à un abonnement payé (lot 12) ; `null` ailleurs, ou s'il n'a pas pu se lire. */
+    changement: ChangementDAbonnement | null;
   } | null;
   budget: EtatBudgetCsm;
   /**
@@ -979,14 +1024,21 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
   const destination = a === null ? null
     : ESSAIS_DE_CONNECTEUR.has(nomEffectif(a.appel)) ? await destinationDuConnecteur(deps, seance.tenantId, a.appel)
       : destinationDe(a.appel);
-  const raison = a === null ? null : raisonDAccord(nomEffectif(a.appel), seance.fil, argumentsLus(a.appel));
+  const raison: RaisonDAccord | null = a === null ? null
+    // La raison lue en base au moment de l'appel (`changementLu`) prime : elle dit le prélèvement.
+    : a.entree?.raison === 'abonnement' ? 'abonnement' : raisonDAccord(nomEffectif(a.appel), seance.fil, argumentsLus(a.appel));
   const objet = a !== null && (raison === 'allumage' || (raison === 'ecrasement' && ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(nomEffectif(a.appel))))
     ? await nomDeLObjet(deps, seance.tenantId, a.appel) : null;
   return {
     id: seance.id,
     // La page de réservation se relit à l'affichage (relecture de la 4.6 a) : changée ou retirée sur le conteneur, les
     // boutons déjà montrés suivent, au lieu de garder l'ancienne adresse pendant la rétention de la séance.
-    fil: vueDuFil(seance.fil).map((e) => (e.role === 'outil' && e.rendez_vous !== null ? { ...e, rendez_vous: pageDeRendezVous(deps.lienRendezVous) } : e)),
+    // La page de Stripe, elle, disparaît quand Stripe ne la sert plus (lot 12).
+    fil: vueDuFil(seance.fil).map((e) => (e.role !== 'outil' ? e : {
+      ...e,
+      rendez_vous: e.rendez_vous === null ? null : pageDeRendezVous(deps.lienRendezVous),
+      page_stripe: pageDeStripeServie(e.page_stripe, maintenantDe(deps).getTime() - Date.parse(e.le)),
+    })),
     fiche: seance.fiche ?? null,
     en_cours: seance.bailJusqua !== null && seance.bailJusqua.getTime() > maintenantDe(deps).getTime(),
     suite_due: suiteDue(seance.fil),
@@ -994,7 +1046,7 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
       // L'administrateur accorde ce qui partira vraiment : sous `appeler_outil`, l'outil appelé et ses arguments (tâche 1.1).
       appel_id: a.appel.id, outil: nomEffectif(a.appel), arguments: argumentsMontres(argumentsEffectifs(a.appel)), destination,
       // Un appel en attente d'accord qui ne sort pas et n'importe rien est une écriture après une lecture de tiers.
-      raison: raison ?? 'ecriture_apres_lecture', objet,
+      raison: raison ?? 'ecriture_apres_lecture', objet, changement: a.entree?.changement ?? null,
       // 🔴 L'appel enregistre l'attestation du marchand (un rattrapage, un message allumé, elle seule) : l'accord le dit.
       attestation: atteste(argumentsLus(a.appel)),
       fiche_jointe: nomEffectif(a.appel) === OUTIL_DE_L_ESCALADE ? ficheJointe(argumentsEffectifs(a.appel), seance.fiche) : null,

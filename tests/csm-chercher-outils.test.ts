@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config } from '../src/config';
 import type { OutilExpose } from '../src/agent/llm/chat-client';
-import { aSonEcran } from '../src/csm/console/cibles';
+import { aSonEcran, CIBLES_DES_ECRITURES } from '../src/csm/console/cibles';
 import { creerExecuteurCsm, executeurSansOutils } from '../src/csm/console/executeur';
 import { ARGS_DE_SEANCE, chercherOutils, outilsDeSeanceExposes, outilsDuCsmConsole } from '../src/csm/console/outils';
 import { ecrireMessage, lectureDeLOutil } from '../src/csm/console/pas';
@@ -40,10 +40,18 @@ describe('🔴 chercher un outil dans le catalogue entier', () => {
   });
 
   it('une écriture que la console ne sait pas encore montrer se trouve sans écran : à faire faire', () => {
-    // `set_contact_field` l'était jusqu'au lot 7 de la parité, `update_widget` jusqu'au lot 11 (plus bas).
-    const trouve = chercherOutils('per recipient document', CATALOGUE).find((o) => o.nom === 'set_template_per_recipient_document');
-    expect(trouve).toMatchObject({ nom: 'set_template_per_recipient_document', ecran: false, aFaireFaire: false });
-    expect(aSonEcran('set_template_per_recipient_document')).toBe(false);
+    // Toutes ont le leur depuis le lot 12 de la parité : une écriture neuve du catalogue y passe, le temps d'avoir le sien.
+    const chercher = () => chercherOutils('per recipient document', CATALOGUE).find((o) => o.nom === 'set_template_per_recipient_document');
+    expect(chercher()).toMatchObject({ ecran: true, aFaireFaire: false });
+    const table = CIBLES_DES_ECRITURES as Record<string, unknown>;
+    const lecteur = table.set_template_per_recipient_document;
+    delete table.set_template_per_recipient_document;
+    try {
+      expect(chercher()).toMatchObject({ ecran: false, aFaireFaire: false });
+      expect(aSonEcran('set_template_per_recipient_document')).toBe(false);
+    } finally {
+      table.set_template_per_recipient_document = lecteur;
+    }
     expect(chercherOutils('widget', CATALOGUE).find((o) => o.nom === 'update_widget')).toMatchObject({ ecran: true, aFaireFaire: false });
     expect(chercherOutils('contact field', CATALOGUE).find((o) => o.nom === 'set_contact_field')).toMatchObject({ ecran: true, aFaireFaire: false });
   });

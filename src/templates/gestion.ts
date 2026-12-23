@@ -29,6 +29,8 @@ export interface DepsGestionModeles {
     save(tenantId: string, name: string, language: string, hints: Array<{ position: number; source: ParamSource }>): Promise<void>;
     get(tenantId: string, name: string, language: string): Promise<Array<{ position: number; source: ParamSource }>>;
     removeByName(tenantId: string, name: string): Promise<void>;
+    /** Les indices de tous les modèles de l'espace : l'écran Modèles y lit la marque « un document par destinataire ». */
+    listerParEspace(tenantId: string): Promise<Array<{ name: string; language: string; position: number; source: ParamSource }>>;
   };
   champsDeclares(tenantId: string): Promise<string[]>;
   tracking: {

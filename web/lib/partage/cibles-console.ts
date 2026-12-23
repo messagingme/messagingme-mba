@@ -307,6 +307,17 @@ export const TESTID_CSM = {
   tunnelNumero: 'tunnel-numero',
   /** Le passage à une offre supérieure, dans l'Offre. */
   passerAuPro: 'offre-passer',
+  prendreLeSolo: 'offre-solo',
+  essaiEnCours: 'offre-essai-en-cours',
+  abonnementPro: 'offre-abonnement-pro',
+  // L'argent et l'abonnement (parité des deux CSM, lot 12). Une recharge, le bouton de son montant ; l'option Ligne de crédit,
+  // son bloc (son bouton prend le nombre de numéros choisi à l'écran) ; un numéro à renouveler, le bandeau de chaque page.
+  creditOffre: (offre: string): string => `credit-offre-${offre}`,
+  ligneDeCreditOffre: (offre: string): string => `credit-wa-offre-${offre}`,
+  optionLigneDeCredit: 'credit-wa-option',
+  numeroALaFinDuPro: 'offre-suite-numero',
+  abonnementDuNumero: 'offre-numero-fourni',
+  bandeauDuNumero: 'bandeau-abonnement',
 } as const;
 
 /** Les `data-testid` des zones de la carte des repères que les cibles reprennent (vérifiés par `csm-reperes.test.ts`). */
@@ -381,6 +392,8 @@ export const CHEMIN_CSM = {
   parametres: '/parametres',
   numero: PAGE_DU_TUNNEL,
   offre: '/offre',
+  creditIa: '/offre?tab=credit',
+  ligneDeCredit: '/offre?tab=whatsapp',
   // Cartographie des campagnes : dérivés de la carte (`ecranDeLaCarte`).
   campagnes: CAMPAGNES,
   /** Une campagne, sa ligne (`?id=`) ; archivée, la liste des archivées ouverte (`&archivee=1`), que la page relit. */

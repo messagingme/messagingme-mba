@@ -1,7 +1,7 @@
 ---
 description: Create a WhatsApp message template and get it approved by Meta: the text, the variables, the validity period, the language, then submission.
 slug: get-a-template-approved
-traduit_de: a6f6cb
+traduit_de: f1930f
 ---
 # Create a template and get it approved
 
@@ -21,7 +21,7 @@ same buttons.
 
 **A PDF specific to each recipient**: a booking form, an invoice or a quote, different for each person. Create the
 template with a Document header and a sample PDF, then mark it “one document per recipient”, through the API (when
-creating it, or later) or by asking Claude. Each send then carries its recipient’s PDF, 5 MB at most: your site
+creating it, or later) or by asking Claude or the console's assistant; the Templates screen shows it next to the name. Each send then carries its recipient’s PDF, 5 MB at most: your site
 gives it through the API, one recipient per call, or Claude receives its address and downloads it while preparing the
 send, which goes out on an administrator’s click. The sample PDF is never sent again: a send without a document is
 refused, from the Inbox, a campaign or a scenario.

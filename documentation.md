@@ -8863,11 +8863,13 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   permet**, moins les exclusions (une écriture au sens de la politique : `ECRITURES_MCP`, `src/csm/console/pas.ts`).
   Chacune est dans UNE des trois tables de `src/csm/console/cibles.ts` : sa cible (`CIBLES_DES_ECRITURES`), une exclusion
   motivée (`ECRITURES_SANS_CIBLE`, chacune sa raison), ou ce qui reste à cartographier (`ECRITURES_A_CARTOGRAPHIER`, que
-  la console fait faire, et qui ne fait que diminuer, lot de famille après lot de famille). 🔴 **Un outil d'écriture
+  la console fait faire : vide depuis le lot 12, une écriture neuve y attend son écran). 🔴 **Un outil d'écriture
   ajouté au catalogue MCP choisit sa table dans le même commit** : sans elle, `tests/csm-cibles.test.ts` échoue en le
   nommant et dit où le ranger. Les écritures que ses textes nomment (`outilsDesTextesConsole`) ont toutes leur écran
   (`tests/csm-console.test.ts`). 🔴 **Deux autres accords ne dépendent pas du fil** (parité des deux CSM, lot 7) : une
-  écriture qui coûte au crédit IA (`ECRITURES_QUI_COUTENT`, la transcription : raison `cout`) et une écriture qui
+  écriture qui coûte au crédit IA (`ECRITURES_QUI_COUTENT`, la transcription : raison `cout`), une écriture qui engage
+  l'abonnement (`ECRITURES_DE_L_ABONNEMENT`, ce que devient le numéro fourni à la fin du Pro : raison `abonnement`) et une
+  écriture qui
   remplace ou vide des valeurs (`ecraseDesValeurs` : `set_contact_field` dont la cible n'est pas exactement une fiche,
   le contrôle échouant fermé sur tout autre argument, `update_contact` avec `clear_fields`, et un contenu remplacé,
   `ECRITURES_QUI_REMPLACENT_UN_CONTENU` : le brouillon d'un formulaire, un message RCS, un modèle d'e-mail sauf seulement
@@ -8890,7 +8892,20 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   widget suivent la même règle (`set_channel_link`, `update_widget`, lot 11), avec leur phrase (`ALLUMAGES`), rien n'y étant
   facturé. Le remplacement d'un premier message, de la liste
   des champs HubSpot, de « Créer des tâches » (tout le portail) et le retrait d'une attestation relèvent d'`ecrasement` ; une
-  attestation donnée sans rien allumer, de la raison `attestation`. Dès qu'un appel porte `customers_consent_attested: true`
+  attestation donnée sans rien allumer, de la raison `attestation`. 🔴 **Rien ne se prélève sans un clic de
+  l'administrateur** (lot 12), et chaque outil d'argent a le sien. Une page de Stripe (`ECRITURES_QUI_OUVRENT_STRIPE`,
+  `src/csm/console/page-stripe.ts`, comparée aux descriptions du catalogue par `tests/csm-paiements.test.ts`) : l'entrée du
+  fil porte `page_stripe`, prise dans le résultat de l'outil, et le panneau en fait un bouton ; l'adresse est retirée du texte
+  que le modèle lit, elle se revérifie à l'affichage et tombe quand Stripe ne la sert plus (`pageDeStripeServie` : le portail
+  bien avant un paiement), et rien ne s'ouvre quand rien n'est
+  à payer (`facture_a_payer: false`, `paiement_maintenant: false`). La page du oui, avec son montant :
+  `change_plan_quantity`, `start_pro_now`, `set_pro_cancellation`. L'accord du panneau : `return_number_at_plan_end`, et
+  `subscribe_pro` quand l'espace paie déjà l'autre formule, que Stripe change sans page. Ce dernier ne se lit pas dans
+  l'appel : `ACCORDS_LUS_EN_BASE` fait lire l'abonnement au moment de l'appel (`changementDAbonnement`), une lecture en panne
+  demande l'accord, et l'entrée garde sa `raison` et le `changement` (la formule qui vient, sa période, son prix), que
+  l'accord affiche ; un accord donné pour une autre raison se redemande s'il change maintenant un abonnement. L'outil refuse
+  une autre période que celle de l'abonnement (`periodicite_de_l_abonnement`, `src/stripe/pro.ts`) : Claude annoncerait un
+  prix mensuel et le client paierait l'année. Dès qu'un appel porte `customers_consent_attested: true`
   (`atteste`), l'accord montre l'attestation, et son clic la vaut. La fiche d'un contact
   s'ouvre par `/contacts?contact=<id>` (route `GET /tenants/:t/contacts/:id/fiche`, admin, 404 sans lecture pour un
   identifiant qui n'est pas un uuid), retiré de l'adresse à la fermeture ; ouverte ainsi, la fenêtre (`Modale`,

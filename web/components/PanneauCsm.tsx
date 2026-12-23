@@ -11,15 +11,17 @@ import {
 } from '@/lib/partage/cibles-console';
 import { accompagneLeTunnel, CSM_TUNNEL_EVENT, PAGE_DU_TUNNEL, type EtapeAffichee } from '@/lib/partage/tunnel-csm';
 import { LIBELLE_RENDEZ_VOUS, pageDeRendezVous } from '@/lib/partage/rendez-vous';
+import { LIBELLE_PAGE_STRIPE, pageDeStripe } from '@/lib/partage/page-stripe';
 import { inputCls } from '@/lib/ui';
 import { ApiError, ECRITURE_REUSSIE_EVENT } from '@/lib/http';
 import { lireMiseEnLigne } from '@/lib/api';
+import { relireOffre } from '@/lib/use-offre';
 import { refusAvantEnvoi, typesAcceptes } from '@/lib/champ-fichier';
 import { deposerDansLaMediatheque } from '@/lib/depot-mediatheque';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
 import {
   accorderAuCsm, CSM_ECRAN_A_JOUR_EVENT, CSM_ESSAI_EVENT, CSM_OUI_EVENT, ecrireAuCsm, essaiAuCsm, fermerSeanceCsm, lireSeanceCsm, NON_ENREGISTRE,
-  ouiAuCsm, ouvrirSeanceCsm, pasDuCsm, rouvrirSeanceCsm, tunnelAuCsm, type EcranCsm, type ElementHistoriqueCsm, type EntreeCsm,
+  ouiAuCsm, ouvrirSeanceCsm, pasDuCsm, rouvrirSeanceCsm, tunnelAuCsm, type ChangementDAbonnementCsm, type EcranCsm, type ElementHistoriqueCsm, type EntreeCsm,
   type EssaiCsm, type EtatActionCsm, type GesteOuiCsm, type SeanceCsm,
 } from '@/lib/api-csm';
 import { Bouton, classesBouton } from '@/components/Bouton';
@@ -197,6 +199,17 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   request_channel_activation: ['Je demande votre chaîne WhatsApp', 'Requesting your WhatsApp channel'],
   update_widget: ['Je règle le widget WhatsApp', 'Adjusting the WhatsApp widget'],
   set_number_link: ['Je prépare le changement du numéro, à valider d’un clic', 'Preparing the number change, for you to confirm with a click'],
+  // L'argent, l'abonnement et la marque d'un modèle (lot 12) : ce qui se paie passe par la page de Stripe ou par un clic.
+  subscribe_pro: ['Je prépare votre changement de formule', 'Preparing your plan change'],
+  buy_credit: ['Je prépare la recharge, à payer sur la page de Stripe', 'Preparing the top-up, to pay on the Stripe page'],
+  take_credit_line: ['Je prépare l’option Ligne de crédit, à payer sur la page de Stripe', 'Preparing the Credit line option, to pay on the Stripe page'],
+  change_plan_quantity: ['Je prépare le changement de votre offre, à valider d’un clic', 'Preparing the change to your plan, for you to confirm with a click'],
+  start_pro_now: ['Je prépare le démarrage de votre formule Pro, à valider d’un clic', 'Preparing the start of your Pro plan, for you to confirm with a click'],
+  set_pro_cancellation: ['Je prépare la résiliation de votre formule Pro, ou son annulation, à valider d’un clic', 'Preparing the cancellation of your Pro plan, or its withdrawal, for you to confirm with a click'],
+  return_number_at_plan_end: ['Je règle ce que devient votre numéro à la fin de la formule Pro', 'Setting what becomes of your number when the Pro plan ends'],
+  manage_number_subscription: ['J’ouvre la gestion de l’abonnement de votre numéro', 'Opening the management of your number subscription'],
+  resubscribe_number: ['Je prépare le renouvellement de l’abonnement de votre numéro', 'Preparing the renewal of your number subscription'],
+  set_template_per_recipient_document: ['Je règle quel document part avec le modèle', 'Setting which document goes with the template'],
   delete_agent: ['Je vous montre le bouton qui supprime l’agent IA', 'Showing you the button that deletes the AI agent'],
   delete_agent_action: ['Je vous montre le bouton qui supprime l’action', 'Showing you the button that deletes the action'],
   delete_connector_system: ['Je vous montre le bouton qui supprime le connecteur', 'Showing you the button that deletes the connector'],
@@ -362,6 +375,34 @@ const PHRASES_DACCORD: Readonly<Record<string, readonly [string, string]>> = {
     'Transcribing this voice message is paid from your workspace’s AI credit, unless it is already transcribed (a translation into another language is paid on top). It waits for your consent:',
   ],
 };
+/**
+ * Ce que chaque changement de l'abonnement dit avant de partir (raison `abonnement`, lot 12). Une formule qui change se dit dans
+ * SON sens, celui que le serveur a lu (`changement`) : le Pro prélève aussitôt, le Solo attend l'échéance ; illisible, la
+ * phrase ne promet ni l'un ni l'autre. Son prix s'affiche à part (`csm-accord-prix`).
+ */
+const CHANGEMENTS_D_ABONNEMENT: Readonly<Record<'pro' | 'solo' | 'illisible' | 'numero_garde' | 'numero_rendu', readonly [string, string]>> = {
+  pro: [
+    'Votre espace passe aussitôt de la formule Solo à la formule Pro : la différence est prélevée maintenant, au prorata, sur la carte de votre abonnement. Ce changement attend votre accord :',
+    'Your workspace moves from Solo to Pro right away: the difference is charged now, pro rata, to your subscription card. This change waits for your consent:',
+  ],
+  solo: [
+    'Votre formule Pro continue jusqu’à la fin de la période déjà payée, puis votre espace passe en formule Solo, sur la même carte. Rien n’est prélevé maintenant. Ce changement attend votre accord :',
+    'Your Pro plan runs until the end of the period already paid, then your workspace moves to Solo, on the same card. Nothing is charged now. This change waits for your consent:',
+  ],
+  illisible: [
+    'Si votre espace paie déjà une formule, ce changement peut être prélevé aussitôt sur la carte de votre abonnement. Il attend votre accord :',
+    'If your workspace already pays for a plan, this change may be charged right away to your subscription card. It waits for your consent:',
+  ],
+  numero_garde: [
+    'Votre numéro fourni sera gardé à la fin de votre formule Pro : il coûtera alors 3,50 € HT par mois, sur la même carte. Ce choix attend votre accord :',
+    'Your provided number will be kept when your Pro plan ends: it will then cost €3.50 excl. VAT a month, on the same card. This choice waits for your consent:',
+  ],
+  numero_rendu: [
+    'Votre numéro fourni sera rendu à la fin de votre formule Pro : ses envois seront coupés, puis il sera libéré 7 jours après. Ce choix se change tant que la formule court. Il attend votre accord :',
+    'Your provided number will be given back when your Pro plan ends: its sending stops, and it is released 7 days later. You can change this choice while the plan runs. It waits for your consent:',
+  ],
+};
+
 /** Une écriture après une lecture de tiers, et toute raison qu'une API plus récente ajouterait. */
 const ACCORD_APRES_LECTURE: readonly [string, string] = [
   'Le CSM a lu des messages ou des fiches de vos contacts ; avant de faire ce réglage, il vous demande votre accord :',
@@ -369,11 +410,23 @@ const ACCORD_APRES_LECTURE: readonly [string, string] = [
 ];
 
 /** La phrase d'un accord. */
-function phraseDAccord({ raison, outil }: { raison?: string; outil: string }): readonly [string, string] {
+function phraseDAccord({ raison, outil, arguments: args, changement }: NonNullable<SeanceCsm['accord']>): readonly [string, string] {
   // Relecture du lot 7 : l'action en masse de la console fait cliquer ; le CSM n'écrase ni ne vide rien de lui-même.
   if (raison === 'ecrasement') return (Object.hasOwn(ECRASEMENTS, outil) ? ECRASEMENTS[outil] : undefined) ?? ECRASEMENT_DE_FICHES;
   if (raison === 'allumage' && Object.hasOwn(ALLUMAGES, outil)) return ALLUMAGES[outil]!;
+  if (raison === 'abonnement') {
+    return CHANGEMENTS_D_ABONNEMENT[outil !== 'return_number_at_plan_end' ? (changement?.formule ?? 'illisible')
+      : args.includes('"rendre":true') ? 'numero_rendu' : 'numero_garde'];
+  }
   return (raison !== undefined && Object.hasOwn(PHRASES_DACCORD, raison) ? PHRASES_DACCORD[raison] : undefined) ?? ACCORD_APRES_LECTURE;
+}
+
+/** Le prix de la formule qui vient (`changement`, lot 12), HT, au mois ou à l'année. */
+function prixDuChangement(c: ChangementDAbonnementCsm, t: (fr: string, en?: string) => string): string {
+  const prix = c.prix_ht_centimes / 100;
+  const nom = c.formule === 'solo' ? 'Solo' : 'Pro';
+  return c.periodicite === 'an' ? t(`Formule ${nom} annuelle : ${prix} € HT par an`, `Yearly ${nom} plan: €${prix} excl. VAT a year`)
+    : t(`Formule ${nom} mensuelle : ${prix} € HT par mois`, `Monthly ${nom} plan: €${prix} excl. VAT a month`);
 }
 
 /**
@@ -944,6 +997,8 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
       // perdait) : l'écran attend, son cadre avec lui, et le « voir » de la ligne y ramène. Entourer un élément de l'écran
       // affiché ne quitte rien : toujours (relecture de la 4.5, « cliquez Enregistrer » sur un formulaire modifié ne
       // s'entourait plus).
+      // La page Offre et la barre gardent l'offre une minute : un essai ouvert ou un numéro rendu s'y lirait tel qu'avant (lot 12).
+      if (!e.erreur && e.emmener?.startsWith(CHEMIN_CSM.offre)) void relireOffre(tenantId);
       const demande = e.outil === 'emmener' || e.outil === 'montrer';
       const large = window.innerWidth >= LARGEUR_GUIDAGE_MIN;
       const montrable = demande || (large && !pageModifiee());
@@ -967,7 +1022,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         }
       }
     }
-  }, [poserCadre, poserCadres, router]);
+  }, [poserCadre, poserCadres, router, tenantId]);
 
   /** Un pas après l'autre tant que la suite est due, et tant que le panneau est monté. */
   const avancer = useCallback(async (id: string) => {
@@ -1439,6 +1494,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
           const lien = e.emmener ?? (e.ecran ? cheminDe(e.ecran) : null);
           const cible = e.montrer ?? null;
           const rendezVous = pageDeRendezVous(e.rendez_vous);
+          const pageStripe = pageDeStripe(e.page_stripe);
           return (
             <Fragment key={e.id}>
               {/* La ligne de l'action : d'elle part la flèche vers ce qu'elle a fait (4.4 c). */}
@@ -1459,6 +1515,12 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
               {rendezVous && (
                 <a href={rendezVous} target="_blank" rel="noopener noreferrer" data-testid="csm-rendez-vous" className={`self-start ${classesBouton('principal', 'petite')}`}>
                   {t(LIBELLE_RENDEZ_VOUS.fr, LIBELLE_RENDEZ_VOUS.en)}
+                </a>
+              )}
+              {/* Lot 12 : la page de Stripe que l'outil a rendue, en bouton : son adresse ne se recopie pas dans le texte. */}
+              {pageStripe && (
+                <a href={pageStripe} target="_blank" rel="noopener noreferrer" data-testid="csm-page-stripe" className={`self-start ${classesBouton('principal', 'petite')}`}>
+                  {t(LIBELLE_PAGE_STRIPE.fr, LIBELLE_PAGE_STRIPE.en)}
                 </a>
               )}
             </Fragment>
@@ -1488,6 +1550,10 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
             {t(...phraseDAccord(seance.accord))}
           </p>
           <p className="mt-1 text-ink-900">{libelleOutil(seance.accord.outil, t)}</p>
+          {/* Lot 12 : le prix de la formule qui vient, à la période de l'abonnement en cours, qu'elle garde. */}
+          {seance.accord.changement && (
+            <p className="mt-1 font-medium text-ink-900" data-testid="csm-accord-prix">{prixDuChangement(seance.accord.changement, t)}</p>
+          )}
           {seance.accord.destination && <p className="mt-1 break-all font-medium text-ink-900" data-testid="csm-accord-destination">{seance.accord.destination}</p>}
           {/* Lot 8 : l'objet dont le contenu serait remplacé, par son nom ; l'appel n'en porte que l'identifiant. Absent d'une API d'avant. */}
           {typeof seance.accord.objet === 'string' && (

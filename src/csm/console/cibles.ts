@@ -285,6 +285,8 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   create_template: modele,
   // Corrigé, un modèle repart en revue chez Meta : sa ligne, comme à sa création (lot 4 de la parité).
   update_template: modele,
+  // La marque « un document par destinataire » (lot 12), à côté du nom.
+  set_template_per_recipient_document: modele,
   create_field: (_args, v) => ligne(CHEMIN_CSM.champs, TESTID_CSM.champLigne, cle(lu(v, 'key'))),
   // Un fichier ajouté à la médiathèque (lot 4 de la parité) : la page seule, où il s'affiche en tête de liste (les plus
   // récents d'abord). Sa ligne n'a pas d'identifiant par fichier : son `medias-ligne`, visé par les e2e, est le même pour toutes.
@@ -300,8 +302,41 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
     const c = uuid(lu(v, 'conversation_id'));
     return c === null ? page(CHEMIN_CSM.inbox) : { chemin: CHEMIN_CSM.conversation(c), testid: TESTID_CSM.conversationEntete(c) };
   },
-  // Le passage au Pro se paie chez Stripe, par le lien rendu : l'Offre montre où il se fait.
-  subscribe_pro: () => ({ chemin: CHEMIN_CSM.offre, testid: TESTID_CSM.passerAuPro }),
+  // Le Pro ou le Solo se paie chez Stripe, par le bouton du panneau : l'Offre montre le bloc de la formule demandée. Quand la
+  // formule a changé, qu'un essai a commencé sans rien à payer ou qu'il court pendant qu'on paie, ce bloc n'y est pas, ou il
+  // propose autre chose : l'essai, dont les boutons paient aussi, ou l'abonnement.
+  subscribe_pro: (args, v) => ({
+    chemin: CHEMIN_CSM.offre,
+    testid: lu(v, 'essai') === true || lu(v, 'essai_en_cours') === true ? TESTID_CSM.essaiEnCours
+      : lu(v, 'montee') === true || lu(v, 'portail') === true || lu(v, 'descente_le') !== undefined ? TESTID_CSM.abonnementPro
+        : args.formule === 'solo' ? TESTID_CSM.prendreLeSolo : TESTID_CSM.passerAuPro,
+  }),
+  // L'argent et l'abonnement (parité des deux CSM, lot 12). Une recharge montre le bouton de son montant, celui que la page de
+  // Stripe ouverte par le panneau fait payer : les deux paient la même chose.
+  buy_credit: (args) => {
+    const offre = cle(args.offre);
+    const ligne = offre !== null && offre.startsWith('wa_');
+    if (offre === null) return page(CHEMIN_CSM.creditIa);
+    return ligne ? { chemin: CHEMIN_CSM.ligneDeCredit, testid: TESTID_CSM.ligneDeCreditOffre(offre) }
+      : { chemin: CHEMIN_CSM.creditIa, testid: TESTID_CSM.creditOffre(offre) };
+  },
+  take_credit_line: () => ({ chemin: CHEMIN_CSM.ligneDeCredit, testid: TESTID_CSM.optionLigneDeCredit }),
+  // Ces trois-là préparent un bouton du oui, qui passe devant (`cibleDeLEcriture`) ; sans lui, la page de l'offre.
+  change_plan_quantity: () => page(CHEMIN_CSM.offre),
+  start_pro_now: () => page(CHEMIN_CSM.offre),
+  set_pro_cancellation: () => page(CHEMIN_CSM.offre),
+  return_number_at_plan_end: () => ({ chemin: CHEMIN_CSM.offre, testid: TESTID_CSM.numeroALaFinDuPro }),
+  // Son bloc n'est sur l'Offre que tant que l'abonnement court ; à régler, c'est le bandeau de chaque page. Inclus dans le Pro,
+  // ou fini : la page seule.
+  manage_number_subscription: (_args, v) => {
+    const etat = lu(v, 'etat');
+    return {
+      chemin: CHEMIN_CSM.offre,
+      testid: etat === 'actif' || etat === 'fin_prevue' ? TESTID_CSM.abonnementDuNumero
+        : etat === 'en_retard' || etat === 'suspendu' ? TESTID_CSM.bandeauDuNumero : null,
+    };
+  },
+  resubscribe_number: () => ({ chemin: CHEMIN_CSM.offre, testid: TESTID_CSM.bandeauDuNumero }),
 
   // 🔴 LES CAMPAGNES (cartographie des campagnes, décision 2). Ce qui prépare un envoi rend un `go_live` : la règle commune
   // (`cibleDeLEcriture`) ouvre la page du oui et entoure « Envoyer à N contacts » AVANT ces lecteurs, qui ne servent que
@@ -524,12 +559,9 @@ export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
 export const ECRITURES_A_CARTOGRAPHIER: ReadonlySet<string> = new Set([
   // Les contacts, les champs et l'Inbox en sont sortis au lot 7 de la parité ; les scénarios, les formulaires, les modèles
   // d'e-mail, les messages RCS et les publicités, au lot 8 ; l'agent de Meta, au lot 9 ; HubSpot, Shopify et WooCommerce, au
-  // lot 10 ; l'agent IA, les connecteurs, les webhooks sortants, l'équipe, la chaîne et le widget, au lot 11.
-  // Ce qui engage une dépense ou l'abonnement.
-  'buy_credit', 'change_plan_quantity', 'manage_number_subscription', 'resubscribe_number', 'return_number_at_plan_end',
-  'set_pro_cancellation', 'start_pro_now', 'take_credit_line',
-  // La marque « un document par destinataire » (lot C du plan du 2026-12-18) : l'écran Modèles ne la montre pas.
-  'set_template_per_recipient_document',
+  // lot 10 ; l'agent IA, les connecteurs, les webhooks sortants, l'équipe, la chaîne et le widget, au lot 11 ; l'argent,
+  // l'abonnement et la marque « un document par destinataire », au lot 12. Vide : le CSM de la console fait tout ce que fait
+  // Claude Code, hors les exclusions. Une écriture neuve du catalogue y attend, le temps d'avoir son écran.
 ]);
 
 /**

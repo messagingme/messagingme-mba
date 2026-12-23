@@ -30,6 +30,17 @@ export function enteteParDestinataire(hints: Indices): boolean {
   return hints.some((h) => h.position === POSITION_ENTETE);
 }
 
+/** Nom et langue en une clé sans ambiguïté (un nom de modèle ne peut pas contenir de quoi la casser). */
+export const cleDuModele = (nom: string, langue: string): string => JSON.stringify([nom, langue]);
+
+/**
+ * Les modèles d'un espace qui exigent un document par destinataire, nom et langue réunis (`cleDuModele`) : la même question
+ * que `enteteParDestinataire`, pour une liste entière (l'écran Modèles, `GET /v1/templates`).
+ */
+export function modelesParDestinataire(indices: ReadonlyArray<{ name: string; language: string; position: number; source: ParamSource }>): ReadonlySet<string> {
+  return new Set(indices.filter((i) => enteteParDestinataire([i])).map((i) => cleDuModele(i.name, i.language)));
+}
+
 /**
  * La clé du champ de fiche qui porte le document de l'en-tête, ou null. Ne sert qu'au SCÉNARIO, qui lit ce champ : null
  * ne veut PAS dire « le fichier du modèle part » (la marque de l'API rend null ici), c'est `enteteParDestinataire` qui le dit.

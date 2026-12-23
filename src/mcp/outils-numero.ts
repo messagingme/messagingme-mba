@@ -115,6 +115,10 @@ export const OUTILS_NUMERO: OutilMcp[] = [
     async executer(deps: DepsMcp, tenantId, args, personne) {
       signataire(personne);
       if (typeof args.rendre !== 'boolean') throw new RefusOutil('paramètre « rendre » requis : true ou false', 'invalid_args');
+      // La même lecture que la page Offre, qui ne montre ce choix qu'à un Pro en cours avec un numéro fourni attribué.
+      if ((await deps.numero.suiteDuPro(tenantId)) === null) {
+        throw new RefusOutil('Cet espace n’a pas de formule Pro en cours avec un numéro fourni : il n’y a pas de numéro à rendre ou à garder.', 'conflict');
+      }
       if (!(await deps.numero.rendreLeNumero(tenantId, args.rendre))) {
         throw new RefusOutil('Cet espace n’a pas de formule Pro en cours : il n’y a pas de fin de formule Pro où rendre le numéro.', 'conflict');
       }
@@ -163,7 +167,10 @@ export const OUTILS_NUMERO: OutilMcp[] = [
       const payeur = signataire(personne);
       const c = await deps.couteux.consommer(tenantId);
       if (!c.accepte) throw refusDuPlafond(c.attenteMs);
-      return valeurOuRefus(await deps.numero.ouvrirPortail(tenantId, payeur));
+      const portail = valeurOuRefus(await deps.numero.ouvrirPortail(tenantId, payeur));
+      // L'état de l'abonnement, un complément : il dit où la console le montre (son bloc, ou le bandeau s'il est à régler).
+      const a = await deps.numero.abonnement(tenantId).catch(() => null);
+      return { ...portail, etat: a?.etat ?? null };
     },
   },
   {
@@ -191,15 +198,15 @@ export const OUTILS_NUMERO: OutilMcp[] = [
       if (a.etat === 'suspendu' && a.finiLe !== null) {
         return {
           ...valeurOuRefus(await deps.numero.ouvrirAbonnement(tenantId, payeur)),
-          consigne: 'Donne ce lien à la personne : le paiement rend le même numéro, et ses envois repartent dès que Stripe '
+          consigne: 'La personne ouvre cette page : le paiement rend le même numéro, et ses envois repartent dès que Stripe '
             + 'l’a confirmé (get_number_subscription le dit).',
         };
       }
       return {
         ...valeurOuRefus(await deps.numero.ouvrirPortail(tenantId, payeur)),
         consigne: a.etat === 'fin_prevue'
-          ? 'Donne ce lien à la personne : dans le portail de Stripe, elle peut annuler la résiliation programmée.'
-          : 'Donne ce lien à la personne : dans le portail de Stripe, elle paie la facture en attente ou change de carte.',
+          ? 'La personne ouvre cette page : dans le portail de Stripe, elle peut annuler la résiliation programmée.'
+          : 'La personne ouvre cette page : dans le portail de Stripe, elle paie la facture en attente ou change de carte.',
       };
     },
   },

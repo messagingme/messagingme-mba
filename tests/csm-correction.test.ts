@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { CIBLES_DES_ECRITURES } from '../src/csm/console/cibles';
 import { schema } from '../src/config';
 import { contexte } from '../src/csm/console/executeur';
 import { MAX_PAS_PAR_MESSAGE, TEXTE_CLIENT_MAX, type EntreeFil, type EntreeOutil } from '../src/csm/console/fil';
@@ -54,8 +55,11 @@ describe('🔴 les refus d’avant l’appel passent avant l’accord (décision
   });
 
   it('console : après une lecture de tiers, une écriture sans écran se fait faire, sans demander l’accord', async () => {
-    // `prepare_campaign` servait d'exemple jusqu'à la cartographie des campagnes, `set_contact_field` jusqu'au lot 7 de la
-    // parité, `update_widget` jusqu'au lot 11.
+    // Toutes ont le leur depuis le lot 12 de la parité : une écriture neuve du catalogue y passe, le temps d'avoir le sien.
+    const table = CIBLES_DES_ECRITURES as Record<string, unknown>;
+    const lecteur = table.set_template_per_recipient_document;
+    onTestFinished(() => { table.set_template_per_recipient_document = lecteur; });
+    delete table.set_template_per_recipient_document;
     const m = monter();
     const qui = await ouvrir(m);
     m.reponses.push(

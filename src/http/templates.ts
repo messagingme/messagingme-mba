@@ -13,6 +13,7 @@ import {
 import {
   corpsCreationModele, corpsModificationModele, enteteDe, indicesDe, lireCreationDeModele, parseTemplateFields, sourcesAEnregistrer,
 } from '../templates/corps';
+import { cleDuModele, modelesParDestinataire } from '../documents/entete';
 import { objetOuNull } from '../webhooks/json';
 
 function corpsRefus(r: RefusGestionModele): { error: string; campaigns?: RefusGestionModele['campaigns'] } {
@@ -25,7 +26,14 @@ export function registerTemplates(app: FastifyInstance, deps: DepsGestionModeles
 
   app.get('/tenants/:tenantId/templates', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    return reply.code(200).send({ templates: await listerModeles(deps, tenant) });
+    const [templates, indices] = await Promise.all([listerModeles(deps, tenant), deps.indices.listerParEspace(tenant)]);
+    // La marque « un document par destinataire » (parité des deux CSM, lot 12), sur un en-tête DOCUMENT seulement, comme
+    // `GET /v1/templates` : l'écran la montre à côté du nom.
+    const marques = modelesParDestinataire(indices);
+    return reply.code(200).send({
+      templates: templates.map((m) => (m.headerFormat === 'DOCUMENT' && marques.has(cleDuModele(m.name, m.language))
+        ? { ...m, documentParDestinataire: true } : m)),
+    });
   });
 
   app.post('/tenants/:tenantId/templates', opts, async (req, reply) => {

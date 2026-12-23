@@ -71,6 +71,7 @@ function monter(o: Options = {}) {
               sauves.push({ tenant, name, language, hints });
             },
             removeByName: async () => {},
+            listerParEspace: async () => [],
           },
           meta: { templateClientForTenant: async () => new MetaTemplateClient('tok', 'v23.0', fetchMeta) },
           repo: { getTenantWabaId: async () => (o.waba === undefined ? 'waba1' : o.waba), listActiveCampaignsForTemplate: aucuneCampagneActive },

@@ -1036,7 +1036,7 @@ En haut de l'onglet **Historique** d'une fiche contact, deux chiffres face à fa
   rien ne part à un contact dont la fiche n'a pas de document.
 - ✅ **En-tête Document : le PDF donné à chaque envoi, par l'API ou par Claude** (2026-12-18). Un modèle à en-tête
   Document se marque « un document par destinataire » (par l'API, à sa création ou plus tard, ou en le demandant à
-  Claude) : son PDF d'exemple ne part plus jamais, et chaque envoi porte le PDF de SON destinataire (un bon de
+  Claude ou au CSM de la console ; l'écran Modèles le dit à côté du nom) : son PDF d'exemple ne part plus jamais, et chaque envoi porte le PDF de SON destinataire (un bon de
   réservation, une facture), 5 Mo au plus, recopié chez nous au moment de l'envoi et gardé 30 jours. Par l'API, un
   destinataire par appel ; par Claude, qui télécharge le PDF en préparant l'envoi, celui-ci part au clic d'un
   administrateur, le document nommé sur la page du clic. Un tel modèle part donc aussi **par l'API et par Claude** ;
@@ -3046,6 +3046,15 @@ avant d'être mis en ligne.
   relié attendent votre clic, sur la page qu'il prépare. Supprimer un agent, une action, un connecteur, un
   serveur MCP, un webhook sortant, un groupe, une boîte d'envoi ou un widget, et déconnecter le numéro ou la chaîne, reste
   votre geste : il entoure le bouton exact.
+- **L'argent et l'abonnement aussi, et c'est toujours vous qui payez** (2026-12-23) : changer de formule, recharger le crédit
+  IA ou la ligne de crédit, prendre l'option Ligne de crédit, gérer ou renouveler l'abonnement du numéro fourni. L'action
+  montre le bouton « Ouvrir la page de Stripe », qui l'ouvre dans un autre onglet et disparaît quand Stripe ne la sert plus
+  (24 heures pour un paiement, 5 minutes pour la gestion d'un abonnement). Ajouter
+  ou retirer un utilisateur, des contacts ou un numéro, démarrer le Pro pendant l'essai, le résilier ou annuler sa
+  résiliation : il prépare la page qui dit le montant, et entoure son bouton. Deux gestes sans page à payer attendent votre
+  accord dans le panneau : changer de formule quand vous en payez déjà une (l'accord dit la formule, sa période et son prix ;
+  vers le Pro, la différence est prélevée aussitôt au prorata), et garder ou rendre votre numéro fourni à la fin du Pro. Il marque aussi un modèle « Un document par
+  destinataire ».
 - **Il ne clique jamais à votre place** : ce qui fait répondre un robot, publie un scénario ou allume une automation
   attend votre clic, sur la page qu'il ouvre ; la retouche d'un agent déjà en ligne s'applique dès votre oui dans la
   conversation. Pour publier un scénario qui ne fait rien partir hors de WhatsApp (ni e-mail, ni appel d'API) et ne fait

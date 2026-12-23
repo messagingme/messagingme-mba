@@ -73,7 +73,6 @@ Ce que les relectures du devis et des fichiers ont laissé :
 
 - **Un modèle WhatsApp créé ou corrigé par le CSM peut rester caché par son dossier** : `/templates` garde l'onglet de
   dossier de la dernière visite, sans le `?id=` que `/workflows` a reçu (`montrerTous`, `web/components/BarreDossiers.tsx`).
-- **`set_template_per_recipient_document` n'a pas encore son écran** (`ECRITURES_A_CARTOGRAPHIER`, `src/csm/console/cibles.ts`).
 - **`tests/http-import.test.ts` est instable en CI** (« un fichier lent à lire ne bloque pas la boucle ») : 328,5 ms contre une
   borne de 327,1, sur `24b42ff7d`. La borne est le quart de la durée, et la durée a baissé avec papaparse 5.7.2 ; un fil
   bloqué donnerait un retard proche de la durée entière, donc la moitié distinguerait encore les deux cas.

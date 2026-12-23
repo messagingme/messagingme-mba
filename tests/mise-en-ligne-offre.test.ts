@@ -21,7 +21,7 @@ const ECHEANCE = '2026-12-28T09:00:00.000Z';
 const ESSAI_FIN = '2026-12-10T09:00:00.000Z';
 const URL_PACK = 'https://checkout.stripe.com/c/pay/cs_pack_1';
 
-interface Abonnement { statut: string; periodicite: 'mois' | 'an'; prochaineEcheanceLe: string | null; finPrevueLe: string | null; essaiFinLe: string | null }
+interface Abonnement { statut: string; formule?: 'pro' | 'solo'; periodicite: 'mois' | 'an'; prochaineEcheanceLe: string | null; finPrevueLe: string | null; essaiFinLe: string | null }
 
 class FausseOffre {
   readonly lus: string[] = [];
@@ -292,6 +292,16 @@ describe('les gestes payants de l’offre au oui (CSM, B10, livraison 6a)', () =
     expect(garder.apres.ok && garder.apres.valeur.actions[0]!.resultat).toEqual({ ok: true, etat: 'resiliation_annulee' });
     expect(f.ecrits).toEqual(['resilie', 'garde']);
     expect(await proposer(m.deps, T, CSM, [{ type: 'resiliation_pro', resilier: false }])).toMatchObject({ ok: false, statut: 409, details: { code: 'aucune_resiliation' } });
+  });
+
+  it('🔴 un Solo se résilie par le même geste, et la page le nomme (relecture du lot 12 de la parité)', async () => {
+    const { m } = monterOffre((x) => { x.abonnement = { statut: 'actif', formule: 'solo', periodicite: 'mois', prochaineEcheanceLe: ECHEANCE, finPrevueLe: null, essaiFinLe: null }; });
+    const { proposee } = await clic(m, { type: 'resiliation_pro', resilier: true });
+    expect(proposee.libelle).toBe('Résilier la formule Solo');
+    expect(proposee.recapitulatif[0]).toMatch(/^Votre formule Solo reste ouverte/);
+    const garder = await clic(m, { type: 'resiliation_pro', resilier: false });
+    expect(garder.proposee.libelle).toBe('Garder la formule Solo');
+    expect(JSON.stringify([proposee, garder.proposee])).not.toContain('formule Pro');
   });
 
   it('🔴 résilier pendant l’essai : rien n’est prélevé ; avec un numéro fourni, la page dit ce qu’il devient, comme la console', async () => {

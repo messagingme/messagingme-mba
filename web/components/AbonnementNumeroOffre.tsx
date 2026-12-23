@@ -7,6 +7,7 @@ import { balise } from '@/lib/locale';
 import { erreurDeChargement } from '@/lib/http';
 import { lireAbonnementNumero, type EtatAbonnementNumero } from '@/lib/api/abonnement-numero';
 import { apiDeLaSession } from '@/lib/api/connexion-numero';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * L'ABONNEMENT DU NUMÉRO FOURNI SUR LA PAGE OFFRE (2026-11-16) : un client Free qui veut résilier son numéro va à la
@@ -47,7 +48,7 @@ export function AbonnementNumeroOffre({ tenantId }: { tenantId: string }) {
     : null;
 
   return (
-    <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-numero-fourni">
+    <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.abonnementDuNumero}>
       <div className="min-w-0 flex-1">
         <h2 className="text-sm font-semibold text-ink-900">{t('Votre numéro WhatsApp fourni', 'Your provided WhatsApp number')}</h2>
         <p className="mt-1 text-sm text-ink-500">

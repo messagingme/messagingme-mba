@@ -8,6 +8,7 @@ import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import { aucuneCampagneActive, modelesInertes } from './routes-inertes';
 import type { CibleLien, LienTrace } from '../src/links/tracked-links.pg';
+import type { DepsGestionModeles } from '../src/templates/gestion';
 
 const SECRET = 'test-secret';
 let token = '';
@@ -653,7 +654,8 @@ describe('routes templates — suppression (DELETE)', () => {
 
 describe('routes templates — indices variable->champ (paramHints)', () => {
   interface HintCap { saved: Array<{ name: string; language: string; hints: unknown }>; removed: string[] }
-  function appHints(fetchImpl: FetchLike, cap: HintCap, getHints?: (t: string, n: string, l: string) => Promise<Array<{ position: number; source: unknown }>>) {
+  function appHints(fetchImpl: FetchLike, cap: HintCap, getHints?: (t: string, n: string, l: string) => Promise<Array<{ position: number; source: unknown }>>,
+    lister: DepsGestionModeles['indices']['listerParEspace'] = async () => []) {
     return buildServer({
       queue: new FakeQueue(),
       auth: { users: noUsers, secret: SECRET },
@@ -666,6 +668,7 @@ describe('routes templates — indices variable->champ (paramHints)', () => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           get: (getHints ?? (async () => [])) as any,
           removeByName: async (_t, name) => { cap.removed.push(name); },
+          listerParEspace: lister,
         },
       },
     });
@@ -695,6 +698,22 @@ describe('routes templates — indices variable->champ (paramHints)', () => {
     expect(res.statusCode).toBe(400);
     expect(calls).toHaveLength(0);
     expect(cap.saved).toHaveLength(0);
+    await server.close();
+  });
+
+  it('🔴 GET /templates -> la marque « un document par destinataire », sur un en-tête DOCUMENT et sa langue seulement', async () => {
+    const modele = (name: string, language: string, format: string) => ({
+      name, language, status: 'APPROVED', category: 'UTILITY', components: [{ type: 'HEADER', format }, { type: 'BODY', text: 'Bonjour' }],
+    });
+    const { fn } = makeFetch([{ ok: true, status: 200, json: { data: [modele('devis', 'fr', 'DOCUMENT'), modele('devis', 'en', 'DOCUMENT'), modele('photo', 'fr', 'IMAGE')] } }]);
+    const lus: string[] = [];
+    const entete = (name: string) => ({ name, language: 'fr', position: 0, source: { type: 'variable' as const, key: 'document' } });
+    const server = appHints(fn, { saved: [], removed: [] }, undefined, async (t) => { lus.push(t); return [entete('devis'), entete('photo')]; });
+    const res = await server.inject({ method: 'GET', url: '/tenants/t1/templates', ...h(token) });
+    expect(res.statusCode).toBe(200);
+    const rendus = (res.json() as { templates: Array<{ name: string; language: string; documentParDestinataire?: boolean }> }).templates;
+    expect(rendus.map((m) => [m.name, m.language, m.documentParDestinataire])).toEqual([['devis', 'fr', true], ['devis', 'en', undefined], ['photo', 'fr', undefined]]);
+    expect(lus).toEqual(['t1']);
     await server.close();
   });
 

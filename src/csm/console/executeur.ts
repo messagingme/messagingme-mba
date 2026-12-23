@@ -9,6 +9,8 @@ import type { MbaClient } from '../../mba/client';
 import { estUuid } from '../../http/scope';
 import { estAutomationShopify, LIBELLES_AUTOMATIONS } from '../../../web/lib/partage/shopify-messages';
 import { LIBELLES_AUTOMATIONS_WOO } from '../../../web/lib/partage/woocommerce-messages';
+import { PRIX_FORMULE_HT_CENTIMES } from '../../offres/offres';
+import type { ChangementDAbonnement } from './fil';
 import { outilsDuCsmConsole } from './outils';
 
 /**
@@ -64,6 +66,12 @@ export interface ExecuteurOutilsCsm {
    * l'identifiant. `null` pour tout autre outil, ou un objet introuvable dans l'espace (l'outil le refusera).
    */
   nomActuel(tenantId: string, nom: string, args: Record<string, unknown>): Promise<string | null>;
+  /**
+   * Ce que cet appel changerait à l'abonnement que l'espace paie déjà (`ACCORDS_LUS_EN_BASE`, parité des deux CSM, lot 12) :
+   * la formule demandée n'est pas celle qui court, et Stripe la changerait aussitôt, à la période de l'abonnement. `null` : rien
+   * (un autre outil, aucun abonnement, la même formule, ou une période que l'outil refusera sans rien changer).
+   */
+  changementDAbonnement(tenantId: string, nom: string, args: Record<string, unknown>): Promise<ChangementDAbonnement | null>;
 }
 
 /** L'adresse d'un système suivie d'un chemin, pour la lire : une seule barre entre les deux. */
@@ -255,6 +263,15 @@ export function creerExecuteurCsm(deps: DepsMcp): ExecuteurOutilsCsm {
       const lire = Object.hasOwn(NOMS_ACTUELS, nom) ? NOMS_ACTUELS[nom] : undefined;
       return lire === undefined ? null : (await lire(deps, tenantId, args)) ?? null;
     },
+    async changementDAbonnement(tenantId, nom, args) {
+      if (nom !== 'subscribe_pro') return null;
+      const { abonnement: a } = await deps.offre.vue(tenantId);
+      if (a === null || a.statut === 'termine' || a.formule === (args.formule ?? 'pro')) return null;
+      // `ouvrirPro` refuse une autre période que celle de l'abonnement, avec le prix qui vaut : aucun accord à demander avant.
+      if (args.periodicite !== a.periodicite) return null;
+      const formule = a.formule === 'solo' ? 'pro' : 'solo';
+      return { formule, periodicite: a.periodicite, prix_ht_centimes: PRIX_FORMULE_HT_CENTIMES[formule][a.periodicite] };
+    },
   };
 }
 
@@ -265,4 +282,5 @@ export const executeurSansOutils: ExecuteurOutilsCsm = {
   appeler: async () => ({ texte: 'Les outils de Messaging Me ne sont pas branchés sur ce serveur.', erreur: true, ecran: null }),
   destination: async () => null,
   nomActuel: async () => null,
+  changementDAbonnement: async () => null,
 };
