@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { ModeIaAgence } from '../agent/acces-credit';
 import { enTransaction } from '../db/transaction';
 import { codeDEspace } from '../ids/code';
 import { OCCUPE_UNE_PLACE_SQL } from '../offres/membres';
@@ -14,6 +15,12 @@ export interface Agence { id: string; tenantId: string; nom: string; plafondFree
 /** L'état du numéro d'un marchand, tel que notre base le connaît (Meta n'est pas appelé). `null` = aucun numéro. */
 export interface NumeroDuMarchand { numero: string | null; etat: 'relie' | 'delie' | 'coupe'; statutMeta: string | null }
 
+/** Ce que l'agence choisit pour l'IA d'un marchand (0373). Le budget est DONNÉ : il s'ajoute à un budget en cours. */
+export type ReglageIa = { mode: 'aucune' | 'illimite' } | { mode: 'budget'; montantMicroEur: number };
+
+/** L'IA d'un marchand, vue par son agence : son réglage, son budget, et ce qu'elle lui a coûté ce mois de Paris. */
+export interface IaDuMarchand { mode: ModeIaAgence; donneMicroEur: number; resteMicroEur: number; coutDuMoisMicroEur: number }
+
 export interface EspaceMarchand {
   id: string;
   code: string;
@@ -21,7 +28,7 @@ export interface EspaceMarchand {
   /** Celle que l'agence a choisie : agence suspendue, l'espace est en Free sans la perdre. */
   formule: FormuleAgence;
   numero: NumeroDuMarchand | null;
-  creditIaMicroEur: number;
+  ia: IaDuMarchand;
   creditMessagesMicroEur: number;
   /** Les utilisateurs du marchand, sans les gens de l'agence : ce que son offre compte. */
   utilisateurs: number;
@@ -62,16 +69,19 @@ export class PgAgencesStore {
   async marchands(agenceIds: readonly string[]): Promise<Map<string, EspaceMarchand[]>> {
     const { rows } = await this.pool.query<{
       agence_id: string; id: string; name: string; public_code: string | null; formule_agence: FormuleAgence;
-      credit_ia: string; credit_messages: string; utilisateurs: number;
+      ia_agence: ModeIaAgence | null; ia_donne: string; ia_reste: string; ia_mois: string; credit_messages: string; utilisateurs: number;
       a_un_numero: boolean; display_phone_number: string | null; status: string | null; delie: boolean; coupe: boolean;
     }>(
       `select t.agence_id, t.id, t.name, t.public_code, t.formule_agence,
-              coalesce(ia.solde_micro_eur, 0) as credit_ia, coalesce(wa.solde_micro_eur, 0) as credit_messages,
+              t.ia_agence, t.ia_agence_donne_micro_eur as ia_donne, t.ia_agence_reste_micro_eur as ia_reste,
+              (select coalesce(-sum(m.delta_micro_eur), 0) from agent_credit_mouvements m
+                where m.tenant_id = t.id and m.payeur_tenant_id is not null
+                  and m.at >= (date_trunc('month', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris')) as ia_mois,
+              coalesce(wa.solde_micro_eur, 0) as credit_messages,
               (select count(*) from users u where u.tenant_id = t.id and ${OCCUPE_UNE_PLACE_SQL('u')})::int as utilisateurs,
               pn.id is not null as a_un_numero, pn.display_phone_number, pn.status, pn.delie_le is not null as delie,
               coalesce(pn.coexistence and pn.coexistence_coupee_le is not null, false) as coupe
          from tenants t
-         left join agent_credits ia on ia.tenant_id = t.id
          left join credits_whatsapp wa on wa.tenant_id = t.id
          left join lateral (select p.id, p.display_phone_number, p.status, p.delie_le, p.coexistence, p.coexistence_coupee_le
                               from phone_numbers p where p.tenant_id = t.id order by p.created_at limit 1) pn on true
@@ -84,7 +94,8 @@ export class PgAgencesStore {
       parAgence.get(r.agence_id)!.push({
         id: r.id, code: codeDEspace(r.id, r.public_code), nom: r.name, formule: r.formule_agence,
         numero: r.a_un_numero ? { numero: r.display_phone_number, etat: r.delie ? 'delie' : r.coupe ? 'coupe' : 'relie', statutMeta: r.status } : null,
-        creditIaMicroEur: Number(r.credit_ia), creditMessagesMicroEur: Number(r.credit_messages), utilisateurs: r.utilisateurs,
+        ia: { mode: r.ia_agence ?? 'aucune', donneMicroEur: Number(r.ia_donne), resteMicroEur: Number(r.ia_reste), coutDuMoisMicroEur: Number(r.ia_mois) },
+        creditMessagesMicroEur: Number(r.credit_messages), utilisateurs: r.utilisateurs,
       });
     }
     return parAgence;
@@ -144,15 +155,45 @@ export class PgAgencesStore {
   }
 
   /** Ouvre l'espace d'un marchand et y met les gens de l'agence, en une transaction. */
-  async creerMarchand(agenceId: string, nom: string, formule: FormuleAgence): Promise<{ id: string } | RefusAgence> {
+  async creerMarchand(agenceId: string, nom: string, formule: FormuleAgence, ia: ReglageIa): Promise<{ id: string } | RefusAgence> {
     return enTransaction(this.pool, async (client) => {
       const g = await this.verrouiller(client, agenceId);
       if (typeof g === 'string') return g;
       if (formule === 'base' && await this.freeAuPlafond(client, g)) return 'plafond_free';
       const { tenantId } = await insererEspace(client, nom, 'console', null);
       await client.query('update tenants set agence_id = $2, formule_agence = $3, formule_agence_le = now() where id = $1', [tenantId, g.id, formule]);
+      await this.ecrireIa(client, g.id, tenantId, ia);
       await alignerMembres(client, g.id);
       return { id: tenantId };
+    });
+  }
+
+  /**
+   * Une instruction, sans lecture préalable : un débit peut faire baisser le reste au même moment. Un budget redonné à qui
+   * en a un S'AJOUTE (le dépassement d'un dernier tour compris) ; donné à qui n'en avait pas, il repart de zéro.
+   */
+  private async ecrireIa(client: PoolClient, agenceId: string, clientId: string, ia: ReglageIa): Promise<void> {
+    await client.query(
+      `update tenants
+          set ia_agence = $3,
+              ia_agence_donne_micro_eur = case when $3 <> 'budget' then 0 when ia_agence = 'budget' then ia_agence_donne_micro_eur + $4::bigint else $4::bigint end,
+              ia_agence_reste_micro_eur = case when $3 <> 'budget' then 0 when ia_agence = 'budget' then ia_agence_reste_micro_eur + $4::bigint else $4::bigint end
+        where id = $1 and agence_id = $2`,
+      [clientId, agenceId, ia.mode, ia.mode === 'budget' ? ia.montantMicroEur : 0],
+    );
+  }
+
+  /** Règle l'IA d'un marchand et rend l'ancien réglage. */
+  async reglerIa(agenceId: string, clientId: string, ia: ReglageIa): Promise<{ avant: ModeIaAgence } | RefusAgence> {
+    return enTransaction(this.pool, async (client) => {
+      const g = await this.verrouiller(client, agenceId);
+      if (typeof g === 'string') return g;
+      const t = (await client.query<{ ia_agence: ModeIaAgence | null }>(
+        'select ia_agence from tenants where id = $1 and agence_id = $2 for no key update', [clientId, g.id],
+      )).rows[0];
+      if (!t) return 'inconnu';
+      await this.ecrireIa(client, g.id, clientId, ia);
+      return { avant: t.ia_agence ?? 'aucune' };
     });
   }
 

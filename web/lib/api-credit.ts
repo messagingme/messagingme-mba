@@ -14,9 +14,12 @@ export type OffreRecharge = 'refill_5' | 'refill_10' | 'refill_50' | 'refill_100
 export interface LigneCredit {
   id: string;
   deltaMicroEur: number;
-  /** `achat`, `offert`, `recharge`, `conso` (agents IA, par jour), `traduction` (par jour), ou une valeur future. */
+  /**
+   * `achat`, `offert`, `recharge`, `conso` (agents IA, par jour), `traduction` (par jour), `client` (l'IA d'un client d'agence,
+   * par mois), ou une valeur future.
+   */
   raison: string;
-  /** AAAA-MM-JJ quand la ligne agrège une journée (agents, traductions). */
+  /** AAAA-MM-JJ quand la ligne agrège une journée (agents, traductions) ; le premier du mois pour une ligne `client`. */
   jour: string | null;
   at: string;
   /**
@@ -26,6 +29,8 @@ export interface LigneCredit {
   paiementId?: string | null;
   /** Ce paiement a une facture chez Stripe : c'est ce qui offre le lien. */
   facture?: boolean;
+  /** Le client dont l'agence a payé l'IA (raison `client`). */
+  client?: string;
 }
 
 /**

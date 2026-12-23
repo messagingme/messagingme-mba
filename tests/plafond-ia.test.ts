@@ -8,7 +8,7 @@ import { balayerPlafondsIa, type DepsPlafondIa } from '../src/agent/plafond-ia';
  */
 type Entreprise = Awaited<ReturnType<DepsPlafondIa['acces']['entreprises']>>[number];
 
-function monter(entreprises: Entreprise[], o: { remonter?: DepsPlafondIa['remonterPlafond']; echoue?: string; telegramRefuse?: boolean } = {}) {
+function monter(entreprises: Entreprise[], o: { remonter?: DepsPlafondIa['remonterPlafond']; echoue?: string; telegramRefuse?: boolean; marchands?: string[] } = {}) {
   const marques = new Set<string>();
   const messages: string[] = [];
   const remontees: string[] = [];
@@ -23,6 +23,7 @@ function monter(entreprises: Entreprise[], o: { remonter?: DepsPlafondIa['remont
         return true;
       },
       oublierAlerte: async (tenantId, seuil) => { marques.delete(`${tenantId}:${seuil}`); },
+      marchandsACle: async () => o.marchands ?? [],
     },
     remonterPlafond: o.remonter === undefined
       ? async (tenantId) => { remontees.push(tenantId); return true; }
@@ -37,6 +38,14 @@ const entreprise = (tenantId: string, consoEuros: number, plafondEuros = 100): E
 });
 
 describe('balayerPlafondsIa', () => {
+  it('🔴 0373 : les clés des clients d’une agence remontent aussi, sans alerte, et un échec n’arrête pas les suivantes', async () => {
+    const vus: string[] = [];
+    const m = monter([], { marchands: ['m1', 'casse', 'm2'], remonter: async (t) => { vus.push(t); if (t === 'casse') throw new Error('vercel'); return true; } });
+    await expect(balayerPlafondsIa(m.deps)).rejects.toThrow('casse');
+    expect(vus).toEqual(['m1', 'casse', 'm2']);
+    expect(m.messages).toEqual([]);
+  });
+
   it('sous 80 % : la clé remonte, aucune alerte', async () => {
     const m = monter([entreprise('a', 79.99)]);
     expect(await balayerPlafondsIa(m.deps)).toEqual({ remontees: 1, alertes: 0 });

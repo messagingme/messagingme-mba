@@ -194,6 +194,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /clients': CLAUDE_LOT_4,
   'POST /clients': CLAUDE_LOT_4,
   'PATCH /clients/:clientId': CLAUDE_LOT_4,
+  'PUT /clients/:clientId/ia': CLAUDE_LOT_4,
   'POST /clients/:clientId/invitations': CLAUDE_LOT_4,
 
   // La séance (me)

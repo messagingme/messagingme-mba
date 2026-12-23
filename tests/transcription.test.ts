@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { transcrire, TranscriptionError } from '../src/agent/llm/transcription';
-import { transcrireMessage, RienATranscrire, CreditEpuise, PlafondIaAtteint, type DepsTranscrire, type MessageATranscrire } from '../src/inbox/transcrire';
+import { transcrireMessage, RienATranscrire, CreditEpuise, IaFermeeParAgence, PlafondIaAtteint, type DepsTranscrire, type MessageATranscrire } from '../src/inbox/transcrire';
 import type { HttpResponse, HttpTransport } from '../src/meta/http';
 import { MediaExpire } from '../src/inbox/media-entrant';
 import { MetaApiError } from '../src/meta/errors';
@@ -128,7 +128,7 @@ describe('Le client de transcription', () => {
 });
 
 /** Faux dépôt de messages, qui note ce qu'on lui écrit. */
-function deps(msg: MessageATranscrire | null, reponses: HttpResponse[] = [OK], o: { solde?: number; acces?: 'ok' | 'epuise' | 'plafond'; debiter?: (t: string, m: number, n: string) => Promise<void>; dejaEcrite?: boolean } = {}) {
+function deps(msg: MessageATranscrire | null, reponses: HttpResponse[] = [OK], o: { solde?: number; acces?: 'ok' | 'epuise' | 'plafond' | 'agence'; debiter?: (t: string, m: number, n: string) => Promise<void>; dejaEcrite?: boolean } = {}) {
   const ecrites: Array<{ texte: string; modele: string }> = [];
   const telechargements: string[] = [];
   const ordre: string[] = [];
@@ -212,6 +212,12 @@ describe('Transcrire le message d’une conversation', () => {
   it('🔴 une Entreprise à son plafond du mois : rien ne part non plus, sous une erreur qui ne parle pas de recharger', async () => {
     const { d, faux, telechargements, debits } = deps({ id: 'm1', mediaId: 'media-1', mediaMime: 'audio/ogg', transcription: null }, [OK], { acces: 'plafond' });
     await expect(transcrireMessage(d, 't1', 'm1')).rejects.toBeInstanceOf(PlafondIaAtteint);
+    expect([telechargements.length, faux.appels.length, debits.length]).toEqual([0, 0, 0]);
+  });
+
+  it('🔴 0373 : l’IA fermée par l’agence du client : rien ne part, et l’erreur nomme cette cause', async () => {
+    const { d, faux, telechargements, debits } = deps({ id: 'm1', mediaId: 'media-1', mediaMime: 'audio/ogg', transcription: null }, [OK], { acces: 'agence' });
+    await expect(transcrireMessage(d, 't1', 'm1')).rejects.toBeInstanceOf(IaFermeeParAgence);
     expect([telechargements.length, faux.appels.length, debits.length]).toEqual([0, 0, 0]);
   });
 

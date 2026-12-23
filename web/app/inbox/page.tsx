@@ -1203,7 +1203,9 @@ function VocalMessage({ session, conversationId, message, traduire }: {
       else if (err instanceof ApiError && err.status === 402) {
         // Une Entreprise à son plafond de sécurité du mois (`cause: 'plafond'`) n'a rien à recharger : c'est nous qui le relevons.
         const cause = (err.corps as { cause?: unknown } | undefined)?.cause;
-        setErreur(cause === 'plafond'
+        setErreur(cause === 'agence'
+          ? t('L’IA de cet espace est gérée par votre agence, et elle est arrêtée : voyez avec elle pour transcrire ce vocal.', 'This workspace’s AI is managed by your agency and is stopped: check with them to transcribe this voice note.')
+          : cause === 'plafond'
           ? t('Le plafond de sécurité de l’IA de ce mois est atteint : contactez-nous depuis le Support pour le relever et transcrire ce vocal.', 'This month’s AI safety cap is reached: contact us from Support to raise it and transcribe this voice note.')
           : t('Crédit IA épuisé : rechargez-le dans Paramètres > Offre, onglet Crédit IA, pour transcrire ce vocal.', 'AI credit used up: top it up in Settings > Plan, AI credit tab, to transcribe this voice note.'));
       } else setErreur(t('La transcription a échoué, réessayez.', 'Transcription failed, try again.'));
@@ -1812,6 +1814,10 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
           {traductionCause === 'plafond' && t(
             'Traduction indisponible : le plafond de sécurité de l’IA de cet espace est atteint ce mois-ci. Les messages restent dans leur langue d’origine ; contactez-nous pour le relever.',
             'Translation unavailable: this workspace has reached its monthly AI safety cap. Messages stay in their original language; contact us to raise it.',
+          )}
+          {traductionCause === 'agence' && t(
+            'Traduction indisponible : l’IA de cet espace est gérée par votre agence, et elle est arrêtée. Les messages restent dans leur langue d’origine ; voyez avec elle.',
+            'Translation unavailable: this workspace’s AI is managed by your agency, and it is stopped. Messages stay in their original language; ask them.',
           )}
           {/* 🔴 LE LIEN NE SORT QUE POUR LE CRÉDIT (décision de Julien du 2026-09-29) : ce sont les seules causes que
               le client règle lui-même. Et seulement pour un ADMIN : la page Crédit IA renvoie un non-admin vers

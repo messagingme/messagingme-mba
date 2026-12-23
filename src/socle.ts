@@ -875,6 +875,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
       cles: clesGateway,
       credits,
       margeDeCle: (tenant) => accesCreditIa.margeDeCle(tenant),
+      marchandsACle: (tenant) => accesCreditIa.marchandsACle(tenant),
       nomEspace: async (tenant) => {
         const r = await pool.query<{ name: string }>('select name from tenants where id = $1', [tenant]);
         return r.rows[0]?.name ?? null;

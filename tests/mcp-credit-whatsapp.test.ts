@@ -124,7 +124,7 @@ describe('get_credit et le Crédit WhatsApp', () => {
   it('🔴 le Crédit IA d’une Entreprise : « illimité », sa consommation du mois et son plafond, JAMAIS un solde', async () => {
     const { d } = deps({ surLaLigne: false });
     const g = (d.agentIa as unknown as { gestion: Record<string, unknown> }).gestion;
-    g.creditIa = { etat: async () => ({ acces: 'plafond', illimite: true, soldeMicroEur: 4_820_000, consommationDuMoisMicroEur: 100_020_000, plafondMicroEur: 100_000_000 }) };
+    g.creditIa = { etat: async () => ({ acces: 'plafond', illimite: true, soldeMicroEur: 4_820_000, consommationDuMoisMicroEur: 100_020_000, plafondMicroEur: 100_000_000, agence: null }) };
     const r = await outil('get_credit').executer(d, T1, {}, PERSONNE) as Record<string, unknown>;
     expect(r).toMatchObject({ illimite: true, consommation_du_mois_eur: 100.02, plafond_atteint: true });
     expect(r).not.toHaveProperty('solde_eur');

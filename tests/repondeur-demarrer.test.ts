@@ -100,6 +100,12 @@ describe('le démarreur : l’agent peut-il répondre ?', () => {
     expect(m.journal).toEqual([`agent:${AGENT}`, 'solde']);
   });
 
+  it('🔴 0373 : l’IA fermée par l’agence du client : RIEN ne démarre, et aucune alerte de crédit', async () => {
+    const m = demarreur({ acces: 'agence' });
+    expect(await m.d.demarrer(ESPACE, WA, { agentId: AGENT, messageDeclencheur: null })).toBe('ia_agence');
+    expect(m.journal).toEqual([`agent:${AGENT}`, 'solde']);
+  });
+
   it('modèle absent sur l’instance : indisponible, sans rien lire', async () => {
     const m = demarreur({ gateway: false });
     expect(await m.d.demarrer(ESPACE, WA, { agentId: AGENT, messageDeclencheur: null })).toBe('indisponible');

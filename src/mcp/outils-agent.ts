@@ -1347,14 +1347,17 @@ export const OUTILS_AGENT: OutilMcp[] = [
         }),
       ]);
       const ia = {
-        // Une Entreprise (illimitée, décision du 2026-11-02) : son solde, figé, ne dit rien ; sa consommation du mois, si.
-        ...(etat.illimite
+        // Un marchand (0373) : son IA vient de son agence, sans aucun montant.
+        ...(etat.agence !== null
+          ? { par_agence: { nom: etat.agence.nom, mode: etat.agence.mode, pourcent_utilise: etat.agence.pourcentUtilise, ouverte: etat.acces === 'ok' } }
+          // Une Entreprise (illimitée, décision du 2026-11-02) : son solde, figé, ne dit rien ; sa consommation du mois, si.
+          : etat.illimite
           ? {
             illimite: true, consommation_du_mois_eur: eurosDepuisMicro(etat.consommationDuMoisMicroEur),
             plafond_atteint: etat.acces === 'plafond',
           }
           : { solde_eur: eurosDepuisMicro(etat.soldeMicroEur) }),
-        mouvements: mouvements.map((m) => ({ at: m.at, jour: m.jour, raison: m.raison, montant_eur: eurosDepuisMicro(m.deltaMicroEur) })),
+        mouvements: mouvements.map((m) => ({ at: m.at, jour: m.jour, raison: m.raison, montant_eur: eurosDepuisMicro(m.deltaMicroEur), ...(m.client === undefined ? {} : { client: m.client }) })),
         ...(ligne === null ? {} : { ligne_de_credit: ligne }),
       };
       if (!avecWa) return ia;

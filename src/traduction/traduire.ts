@@ -25,6 +25,7 @@ import { estLangue, type Langue } from '../../web/lib/partage/langues';
  * Pourquoi un espace ne traduit pas, quand l'instance, elle, le sait (`TRADUCTION_MODELE` posé) :
  *   - `credit` : le crédit est ÉPUISÉ (solde nul ou négatif) ; le recharger règle ;
  *   - `plafond` : une Entreprise (illimitée) a atteint son plafond de sécurité du mois ; nous le relevons, pas elle ;
+ *   - `agence` : un marchand (0373) dont l'agence a fermé l'IA, ou dont le budget est atteint ; il voit avec elle ;
  *   - `credit_insuffisant` : le crédit est POSITIF mais trop bas pour ouvrir la clé de l'espace (Vercel exige un
  *     plafond d'au moins 1 $, environ 0,92 €) ; le recharger règle aussi, mais « épuisé » serait faux ;
  *   - `cle_en_preparation` : la clé de l'espace s'ouvre chez Vercel, en arrière-plan ; quelques secondes, le
@@ -33,7 +34,7 @@ import { estLangue, type Langue } from '../../web/lib/partage/langues';
  * La cause « traduction éteinte sur l'instance » n'est pas ici : il n'y a alors aucun traducteur.
  * ⚠️ L'écran de l'Inbox dit une phrase par cause ; une cause qu'il ne connaît pas retombe sur sa phrase prudente.
  */
-export type CauseSansTraduction = 'credit' | 'plafond' | 'credit_insuffisant' | 'cle_en_preparation' | 'cle';
+export type CauseSansTraduction = 'credit' | 'plafond' | 'agence' | 'credit_insuffisant' | 'cle_en_preparation' | 'cle';
 
 /** Les langues de la console. Ce ne sont pas celles des clients, qui écrivent ce qu'ils veulent. */
 export type LangueConsole = Langue;
@@ -341,7 +342,7 @@ export function creerTraducteur(deps: DepsTraduction): Traducteur {
   async function empechement(tenantId: string): Promise<CauseSansTraduction | null> {
     const acces = await deps.credit.acces(tenantId);
     if (acces === 'epuise') return 'credit';
-    if (acces === 'plafond') return 'plafond';
+    if (acces === 'plafond' || acces === 'agence') return acces;
     const cle = await deps.assurerCle(tenantId);
     switch (cle) {
       case 'prete': return null;

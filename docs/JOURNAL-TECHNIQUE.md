@@ -328,6 +328,23 @@ n'existe tant que l'exploitation n'en ouvre pas une dans `/ops`, et la console a
 - **La relecture a trouvé deux gestes oubliés**, corrigés avant l'envoi : réinitialiser le second facteur d'un collègue, refusé dès le
   premier client ouvert, et « remplacer » un numéro fourni, qui en attribuait un sans abonnement.
 
+## 2026-12-23 : le Crédit IA d'une agence, un seul pot pour elle et ses clients (migration 0373)
+
+Demande de Julien à l'essai des agences : l'agence recharge son Crédit IA, et choisit pour chaque client pas d'IA, un budget, ou
+illimité. Toujours fermé, aucune agence réelle n'est ouverte.
+
+- **Un seul pot** : l'IA d'un client se débite chez son agence (`payeur_ia`). Son crédit vide arrête l'IA de tous, illimités compris.
+  Un budget se donne une fois ; l'agence en rajoute à la main.
+- **Le client ne lit aucun montant** : « gérée par » son agence, et la part de son budget. Les coûts d'IA de la fiche d'un agent, de
+  son bac à sable et de Performance disparaissent chez lui.
+- **`/ops` ne pose plus d'Entreprise ni de Business sur un client d'agence**, et n'y recharge plus de crédit : à l'essai, une
+  Entreprise posée par erreur y passait devant la formule de l'agence, dont l'écran affichait toujours la sienne.
+- **La règle à retenir** : dès qu'un espace peut payer pour un autre, une lecture du journal de crédit doit dire DE QUEL solde elle
+  parle. La courbe de 90 jours se reconstruit à rebours depuis le solde : une ligne payée par un autre la fausse sur toute la période.
+  La relecture en a trouvé une oubliée, le montant à facturer de `/ops` > Crédits, qui comptait encore l'IA chez le client.
+- **La migration** : trois colonnes sur `tenants`, une sur `agent_credit_mouvements` avec son index partiel, trois fonctions. Avant le
+  code, sous un `lock_timeout` de 5 s et les deux verrous pris d'emblée ; tables relevées petites avant de l'écrire.
+
 ## 2026-12-23 : les écrans des agences, « Clients », « Agences » dans `/ops`, et la console d'un marchand
 
 Suite de la livraison ci-dessous : l'agence a sa page, l'exploitation a son onglet, et l'espace d'un marchand ne lui vend plus rien.

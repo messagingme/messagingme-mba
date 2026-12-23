@@ -9,6 +9,8 @@ import {
 import { fmtNum, fmtCost } from '@/lib/format';
 import { formatDate } from '@/lib/day';
 import { eurosDepuisMicro } from '@/lib/agent-solde';
+import { agenceDuMarchand } from '@/lib/offre';
+import { useOffre } from '@/lib/use-offre';
 import { coutMoyenParEngagement, coutToutConfondu } from '@/lib/cout-moyen';
 import { DetailCampagneModale } from '@/components/DetailCampagneModale';
 import { useT, useLocale, type Locale } from '@/lib/i18n';
@@ -72,6 +74,7 @@ function valeurCoutIa(ia: CoutIa, locale: Locale, t: (fr: string, en: string) =>
 export function CarteCouts({ tenantId, range }: { tenantId: string; range: StatsRange }) {
   const t = useT();
   const { locale } = useLocale();
+  const vueOffre = useOffre(tenantId);
   const [campagnes, setCampagnes] = useState<CoutParCampagne | null | 'erreur'>(null);
   // Les publicités Click-to-WhatsApp : un appel à part, dont la panne n'éteint pas le tableau des campagnes.
   const [pubs, setPubs] = useState<CoutParPub | null | 'erreur'>(null);
@@ -432,6 +435,8 @@ export function CarteCouts({ tenantId, range }: { tenantId: string; range: Stats
         </Ligne>
 
         {/* ----------------------------------------------------------------------------- 3. coût de l'IA */}
+        {/* Chez un client d'agence, l'IA est payée par elle (0373) : aucun montant, donc pas de ligne. */}
+        {vueOffre !== undefined && agenceDuMarchand(vueOffre) === null && (
         <Ligne
           cle="ia"
           ouverte={ouverte === 'ia'}
@@ -528,6 +533,7 @@ export function CarteCouts({ tenantId, range }: { tenantId: string; range: Stats
             </>
           )}
         </Ligne>
+        )}
       </div>
 
       {fiche !== null && (

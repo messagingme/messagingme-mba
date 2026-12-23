@@ -30,7 +30,8 @@ import { Bouton } from '@/components/Bouton';
  * ni parcours ici. Le taire ferait croire qu'un tag a été posé, et le client réglerait la suite de sa
  * conversation sur une prémisse fausse.
  */
-export function AgentTest({ tenantId, agentId }: { tenantId: string; agentId: string }) {
+/** `sansMontant` : chez un client d'agence (0373), ce qu'un essai a coûté ne se montre pas. */
+export function AgentTest({ tenantId, agentId, sansMontant = false }: { tenantId: string; agentId: string; sansMontant?: boolean }) {
   const t = useT();
   const [tours, setTours] = useState<TourEssai[]>([]);
   const [appels, setAppels] = useState<AppelTrace[]>([]);
@@ -171,7 +172,7 @@ export function AgentTest({ tenantId, agentId }: { tenantId: string; agentId: st
         </div>
       )}
 
-      <Historique essais={essais} busy={busy} onReprendre={(e) => void jouer(e.messages)} />
+      <Historique sansMontant={sansMontant} essais={essais} busy={busy} onReprendre={(e) => void jouer(e.messages)} />
     </div>
   );
 }
@@ -183,7 +184,8 @@ export function AgentTest({ tenantId, agentId }: { tenantId: string; agentId: st
  * croire à une perte. Elle est écrite en clair plutôt que branchée sur la constante du serveur, que le build
  * du navigateur ne partage pas ; `tests/agent-test-runs.test.ts` ancre la valeur côté serveur.
  */
-function Historique({ essais, busy, onReprendre }: {
+function Historique({ essais, sansMontant, busy, onReprendre }: {
+  sansMontant: boolean;
   essais: EssaiArchive[];
   busy: boolean;
   onReprendre: (essai: EssaiArchive) => void;
@@ -199,12 +201,12 @@ function Historique({ essais, busy, onReprendre }: {
           'Kept for 14 days. “Run again” asks the agent the exact same question with its current settings: that is how you see whether a change helped.',
         )}
       </p>
-      {essais.map((e) => <LigneEssai key={e.id} essai={e} busy={busy} onReprendre={() => onReprendre(e)} />)}
+      {essais.map((e) => <LigneEssai key={e.id} essai={e} sansMontant={sansMontant} busy={busy} onReprendre={() => onReprendre(e)} />)}
     </div>
   );
 }
 
-function LigneEssai({ essai, busy, onReprendre }: { essai: EssaiArchive; busy: boolean; onReprendre: () => void }) {
+function LigneEssai({ essai, sansMontant, busy, onReprendre }: { essai: EssaiArchive; sansMontant: boolean; busy: boolean; onReprendre: () => void }) {
   const t = useT();
   const { locale } = useLocale();
   const [ouvert, setOuvert] = useState(false);
@@ -214,9 +216,11 @@ function LigneEssai({ essai, busy, onReprendre }: { essai: EssaiArchive; busy: b
     <div data-testid={`test-essai-${essai.id}`} className="flex flex-col gap-1 rounded-controle border border-ink-200 px-3 py-2">
       <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
         <span>{`${dayLabel(essai.createdAt, locale)} ${hourMin(essai.createdAt, locale)}`}</span>
-        <span data-testid={`test-essai-cout-${essai.id}`}>
-          {fmtCost(essai.coutMicroEur / 1_000_000, locale, 'EUR')}
-        </span>
+        {!sansMontant && (
+          <span data-testid={`test-essai-cout-${essai.id}`}>
+            {fmtCost(essai.coutMicroEur / 1_000_000, locale, 'EUR')}
+          </span>
+        )}
         <span>{`${fmtNum(essai.tokensEntree + essai.tokensSortie, locale)} ${t('jetons', 'tokens')}`}</span>
         {essai.sortie !== null && (
           <Etiquette classe="bg-brand-50 text-brand-700">{`${t('sortie', 'exit')} : ${essai.sortie}`}</Etiquette>

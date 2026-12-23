@@ -37,7 +37,7 @@ export const RESERVATION_PAS_MICRO_EUR = 500_000;
 export type VoieDuPas =
   | { voie: 'enveloppe'; reserve: number }
   | { voie: 'credit' }
-  | { voie: 'aucune'; cause: 'credit' | 'plafond' };
+  | { voie: 'aucune'; cause: 'credit' | 'plafond' | 'agence' };
 
 export async function voieDuPas(deps: DepsBudgetCsm, tenantId: string): Promise<VoieDuPas> {
   const plafondMicro = Math.round(deps.plafondEuros * 1_000_000);
@@ -46,7 +46,7 @@ export async function voieDuPas(deps: DepsBudgetCsm, tenantId: string): Promise<
   }
   const acces = await deps.facturation.acces(tenantId);
   if (acces === 'ok') return { voie: 'credit' };
-  return { voie: 'aucune', cause: acces === 'plafond' ? 'plafond' : 'credit' };
+  return { voie: 'aucune', cause: acces === 'epuise' ? 'credit' : acces };
 }
 
 /**

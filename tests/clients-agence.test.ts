@@ -22,7 +22,8 @@ function monter(o: { suspendue?: boolean; plafondFree?: number } = {}) {
   }]));
   const ecrits: string[] = [];
   const invites: Array<{ tenant: string; email: string; role: string }> = [];
-  const audit: Array<{ tenantId: string; action: string }> = [];
+  const audit: Array<{ tenantId: string; action: string; detail: Record<string, unknown> | undefined }> = [];
+  const remontees: string[] = [];
   const invalides: string[] = [];
   const formules = new Map<string, 'base' | 'solo' | 'pro'>([[MARCHAND, 'solo'], [MARCHAND_DE_L_AUTRE, 'pro']]);
   const deps: ClientsAgenceRouteDeps = {
@@ -32,9 +33,9 @@ function monter(o: { suspendue?: boolean; plafondFree?: number } = {}) {
         return agence ? { agence, estClient: client !== null && RATTACHES[client] === t } : null;
       },
       marchands: async (ids) => new Map(ids.map((id) => [id, [{ id: MARCHAND, nom: 'Boutique', formule: 'solo' } as EspaceMarchand]])),
-      creerMarchand: async (id, nom, formule) => {
+      creerMarchand: async (id, nom, formule, ia) => {
         if (formule === 'base' && (o.plafondFree ?? 20) === 0) return 'plafond_free';
-        ecrits.push(`creer ${id} ${nom} ${formule}`);
+        ecrits.push(`creer ${id} ${nom} ${formule} ${JSON.stringify(ia)}`);
         return { id: uuid(7) };
       },
       changerFormule: async (id, client, formule) => {
@@ -42,6 +43,7 @@ function monter(o: { suspendue?: boolean; plafondFree?: number } = {}) {
         ecrits.push(`formule ${id} ${client} ${formule}`);
         return { avant };
       },
+      reglerIa: async (id, client, ia) => { ecrits.push(`ia ${id} ${client} ${JSON.stringify(ia)}`); return { avant: 'aucune' }; },
     },
     invitation: {
       users: {
@@ -55,10 +57,11 @@ function monter(o: { suspendue?: boolean; plafondFree?: number } = {}) {
       },
       createInviteToken: async () => 'jeton', appUrl: 'https://console.exemple.test',
     },
-    audit: async (tenantId, _acteur, action) => { audit.push({ tenantId, action }); },
+    audit: async (tenantId, _acteur, action, _cible, detail) => { audit.push({ tenantId, action, detail }); },
     invaliderOffre: (t) => { invalides.push(t); },
+    remonterCle: (t) => { remontees.push(t); },
   };
-  return { deps, ecrits, invites, audit, invalides };
+  return { deps, ecrits, invites, audit, invalides, remontees };
 }
 
 /** Le module, monté PAR LE REGISTRE (étape d'espace comprise), pour la session de l'espace `espace`. */
@@ -74,7 +77,8 @@ async function app(deps: ClientsAgenceRouteDeps, espace: string) {
 }
 /** Un corps juste pour chaque écriture : un refus vient de l'isolation, jamais de la forme. */
 const CORPS: Record<string, unknown> = {
-  'POST /tenants/:tenantId/clients': { nom: 'Boutique', formule: 'solo' },
+  'POST /tenants/:tenantId/clients': { nom: 'Boutique', formule: 'solo', ia: { mode: 'aucune' } },
+  'PUT /tenants/:tenantId/clients/:clientId/ia': { mode: 'budget', euros: 20 },
   'PATCH /tenants/:tenantId/clients/:clientId': { formule: 'pro' },
   'POST /tenants/:tenantId/clients/:clientId/invitations': { email: 'chef@exemple.test' },
 };
@@ -86,6 +90,7 @@ const appeler = async (a: Awaited<ReturnType<typeof app>>, r: { methode: string;
   });
 };
 const FORMULE = { methode: 'PATCH', chemin: '/tenants/:tenantId/clients/:clientId' };
+const REGLER_IA = { methode: 'PUT', chemin: '/tenants/:tenantId/clients/:clientId/ia' };
 const CREER = { methode: 'POST', chemin: '/tenants/:tenantId/clients' };
 const LISTE = { methode: 'GET', chemin: '/tenants/:tenantId/clients' };
 const INVITER = { methode: 'POST', chemin: '/tenants/:tenantId/clients/:clientId/invitations' };
@@ -143,10 +148,10 @@ describe('les clients d’une agence', () => {
   it('ouvrir un client : le nom rogné, la formule choisie, tracé chez l’agence et chez le marchand', async () => {
     const m = monter();
     const a = await app(m.deps, AGENCE);
-    const res = await appeler(a, CREER, AGENCE, '', { nom: '  Boutique  ', formule: 'pro' });
+    const res = await appeler(a, CREER, AGENCE, '', { nom: '  Boutique  ', formule: 'pro', ia: { mode: 'budget', euros: 20 } });
     expect(res.statusCode).toBe(201);
     expect(res.json()).toEqual({ id: uuid(7), nom: 'Boutique', formule: 'pro' });
-    expect(m.ecrits).toEqual([`creer g-${AGENCE} Boutique pro`]);
+    expect(m.ecrits).toEqual([`creer g-${AGENCE} Boutique pro {"mode":"budget","montantMicroEur":20000000}`]);
     expect(m.audit.map((e) => [e.tenantId, e.action])).toEqual([[AGENCE, 'agence.client_cree'], [uuid(7), 'agence.client_cree']]);
     await a.f.close();
   });
@@ -154,8 +159,12 @@ describe('les clients d’une agence', () => {
   it('un corps faux est refusé en 400 : nom vide, formule inconnue ou en trop, champ inconnu', async () => {
     const m = monter();
     const a = await app(m.deps, AGENCE);
-    for (const corps of [{ nom: ' ', formule: 'pro' }, { nom: 'x', formule: 'entreprise' }, { nom: 'x' }, { nom: 'x', formule: 'pro', agenceId: 'g' }]) {
+    const ia = { mode: 'illimite' };
+    for (const corps of [{ nom: ' ', formule: 'pro', ia }, { nom: 'x', formule: 'entreprise', ia }, { nom: 'x', ia }, { nom: 'x', formule: 'pro', ia, agenceId: 'g' }, { nom: 'x', formule: 'pro' }]) {
       expect((await appeler(a, CREER, AGENCE, '', corps)).statusCode).toBe(400);
+    }
+    for (const corps of [{}, { mode: 'budget' }, { mode: 'budget', euros: 0 }, { mode: 'budget', euros: 2.5 }, { mode: 'budget', euros: -5 }, { mode: 'budget', euros: 10_001 }, { mode: 'illimite', euros: 5 }, { mode: 'gratuit' }]) {
+      expect((await appeler(a, REGLER_IA, AGENCE, MARCHAND, corps)).statusCode, JSON.stringify(corps)).toBe(400);
     }
     for (const corps of [{}, { formule: 'business' }, { formule: 'pro', tenantId: DIRECT }]) {
       expect((await appeler(a, FORMULE, AGENCE, MARCHAND, corps)).statusCode).toBe(400);
@@ -169,7 +178,7 @@ describe('les clients d’une agence', () => {
   it('le plafond de Free atteint : 409, le nombre et quoi faire', async () => {
     const m = monter({ plafondFree: 0 });
     const a = await app(m.deps, AGENCE);
-    const res = await appeler(a, CREER, AGENCE, '', { nom: 'Boutique', formule: 'base' });
+    const res = await appeler(a, CREER, AGENCE, '', { nom: 'Boutique', formule: 'base', ia: { mode: 'aucune' } });
     expect(res.statusCode).toBe(409);
     expect(res.json()).toMatchObject({ code: 'plafond_free' });
     await a.f.close();
@@ -183,6 +192,22 @@ describe('les clients d’une agence', () => {
     expect(m.audit.map((e) => e.action)).toEqual(['agence.formule_changee', 'agence.formule_changee']);
     expect((await appeler(a, FORMULE, AGENCE, MARCHAND, { formule: 'solo' })).statusCode).toBe(200);
     expect(m.audit).toHaveLength(2);
+    await a.f.close();
+  });
+
+  it('🔴 régler l’IA d’un client : la clé de modèle suit, et le montant ne s’écrit jamais dans le journal du client', async () => {
+    const m = monter();
+    const a = await app(m.deps, AGENCE);
+    expect((await appeler(a, REGLER_IA, AGENCE, MARCHAND, { mode: 'budget', euros: 20 })).json()).toEqual({ id: MARCHAND, ia: 'budget' });
+    expect(m.ecrits).toEqual([`ia g-${AGENCE} ${MARCHAND} {"mode":"budget","montantMicroEur":20000000}`]);
+    expect(m.audit).toEqual([
+      { tenantId: AGENCE, action: 'agence.ia_reglee', detail: { ia: 'budget', iaAvant: 'aucune', euros: 20 } },
+      { tenantId: MARCHAND, action: 'agence.ia_reglee', detail: { ia: 'budget', iaAvant: 'aucune' } },
+    ]);
+    expect(m.remontees).toEqual([MARCHAND]);
+    // Fermer l'IA n'a aucune clé à remonter.
+    expect((await appeler(a, REGLER_IA, AGENCE, MARCHAND, { mode: 'aucune' })).statusCode).toBe(200);
+    expect(m.remontees).toHaveLength(1);
     await a.f.close();
   });
 

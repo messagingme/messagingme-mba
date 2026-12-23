@@ -499,6 +499,7 @@ const CAUSES = {
   standby: parCause('Meta rend la conversation à son agent'),
   inactivite: parCause('délai de reprise écoulé'),
   creditEpuise: parCause('crédit IA épuisé, le répondeur automatique ne peut pas répondre'),
+  iaAgence: parCause('IA arrêtée par votre agence, le répondeur automatique ne peut pas répondre'),
   plafondIa: parCause('plafond de sécurité de l’IA atteint ce mois-ci, le répondeur automatique ne peut pas répondre'),
   creditWhatsappEpuise: parCause('Ligne de crédit épuisée, le répondeur automatique ne peut pas répondre'),
   repondeurIndisponible: parCause('le répondeur automatique ne peut pas répondre'),
@@ -853,6 +854,7 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
           }
           if (demarrage === 'parti') return;
           await aLEquipe(demarrage === 'credit_epuise' ? CAUSES.creditEpuise
+            : demarrage === 'ia_agence' ? CAUSES.iaAgence
             : demarrage === 'plafond_ia' ? CAUSES.plafondIa
               : demarrage === 'credit_whatsapp_epuise' ? CAUSES.creditWhatsappEpuise : CAUSES.repondeurIndisponible);
           return;

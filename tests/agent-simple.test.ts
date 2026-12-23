@@ -29,6 +29,7 @@ interface Options {
   creditRefuse?: boolean;
   integrations?: IntegrationsFiche;
   boutiqueCasse?: boolean;
+  accesIa?: 'epuise' | 'agence';
   redaction?: DepsRedactionObjectif | null;
 }
 
@@ -66,6 +67,7 @@ function monter(o: Options = {}) {
       outilsMcpDebranches: [],
     }),
     ...(o.creditRefuse ? { assurerCleModele: async () => { throw new CreditInsuffisantPourCle(0); } } : {}),
+    creditIa: { acces: async () => o.accesIa ?? 'epuise' },
     historique: { ecrire: async () => undefined },
     audit: async () => undefined,
     oublierRepondeur: async () => { cap.repondeur++; return false; },
@@ -184,6 +186,12 @@ describe('mode Simple : créer l’agent au premier clic', () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.statut).toBe(422);
     expect(m.cap.creations).toHaveLength(0);
+    // 0373 : chez le client d'une agence, il n'y a rien à recharger, le refus renvoie vers elle.
+    const marchand = await creerAgentSimple(monter({ creditRefuse: true, accesIa: 'agence' }).deps, 't1', AUTEUR);
+    if (marchand.ok || r.ok) throw new Error('les deux refusent');
+    expect(marchand.erreur).toMatch(/votre agence/);
+    expect(marchand.erreur).not.toMatch(/recharge/);
+    expect(r.erreur).not.toMatch(/agence/);
   });
 
   it('rend la boutique et les libellés des champs HubSpot', async () => {

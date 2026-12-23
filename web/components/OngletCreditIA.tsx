@@ -184,6 +184,7 @@ export function OngletCreditIA({ session }: { session: Session }) {
   const agence = agenceDuMarchand(useOffre(session.tenantId));
   const solde = credit?.soldeMicroEur ?? null;
   const illimite = credit?.illimite === true;
+  if (agence !== null || credit?.agence != null) return <IaParAgence nom={credit?.agence?.nom ?? agence ?? ''} ia={credit?.agence ?? null} charge={charge} />;
 
   return (
     <div className="max-w-formulaire space-y-4">
@@ -270,17 +271,12 @@ export function OngletCreditIA({ session }: { session: Session }) {
       {!illimite && (
       <section className="rounded-carte border border-ink-200 bg-white p-5" data-testid="credit-recharger">
         <h2 className="text-sm font-semibold text-ink-900">{t('Recharger', 'Top up')}</h2>
-        {agence === null && !admin && (
+        {!admin && (
           <p className="mt-1 text-sm text-ink-500" data-testid="credit-non-admin">
             {t('Demandez à un administrateur de votre espace de recharger le crédit.', 'Ask an administrator of your workspace to top up the credit.')}
           </p>
         )}
-        {agence !== null && (
-          <p className="mt-1 text-sm text-ink-500" data-testid="credit-agence">
-            {t(`C’est ${agence} qui recharge le crédit de votre espace.`, `${agence} tops up your workspace’s credit.`)}
-          </p>
-        )}
-        {agence === null && admin && indisponible && (
+        {admin && indisponible && (
           <p className="mt-1 text-sm text-ink-500" data-testid="credit-indisponible">
             {t(
               'La recharge en ligne n’est pas encore disponible. Contactez-nous : le crédit est ajouté à votre espace dans la foulée.',
@@ -288,7 +284,7 @@ export function OngletCreditIA({ session }: { session: Session }) {
             )}
           </p>
         )}
-        {agence === null && admin && !indisponible && (
+        {admin && !indisponible && (
           <>
             <p className="mt-1 text-sm text-ink-500">
               {t(
@@ -313,10 +309,7 @@ export function OngletCreditIA({ session }: { session: Session }) {
         )}
         {erreur && <p className="mt-2 text-sm text-danger" data-testid="credit-erreur">{erreur}</p>}
         <p className="mt-3 text-xs text-ink-500">
-          {agence !== null ? t(
-            'Ce que le crédit paie : chaque échange d’un agent IA avec son modèle et chaque recherche dans sa base de connaissance (en production comme au bac à sable), la préparation des fiches de connaissance, et chaque traduction ou transcription de l’Inbox.',
-            'What the credit pays for: every exchange between an AI agent and its model and every search in its knowledge base (in production as in the sandbox), the preparation of knowledge entries, and every Inbox translation or transcription.',
-          ) : t(
+          {t(
             'Ce que le crédit paie : chaque échange d’un agent IA avec son modèle et chaque recherche dans sa base de connaissance (en production comme au bac à sable), la préparation des fiches de connaissance, et chaque traduction ou transcription de l’Inbox, au tarif de votre offre (celui de l’onglet Modèle). 1 € est offert au premier numéro WhatsApp de l’espace, dès que Meta l’a vérifié.',
             'What the credit pays for: every exchange between an AI agent and its model and every search in its knowledge base (in production as in the sandbox), the preparation of knowledge entries, and every Inbox translation or transcription, at your plan’s rate (the one in the Model tab). €1 is offered for the workspace’s first WhatsApp number, as soon as Meta has verified it.',
           )}
@@ -366,11 +359,53 @@ export function OngletCreditIA({ session }: { session: Session }) {
   );
 }
 
+/**
+ * L'IA D'UN CLIENT D'AGENCE (0373) : il ne recharge rien et ne lit AUCUN montant (décision de Julien, 2026-12-23). Avec un
+ * budget, la part consommée ; arrêtée, il voit avec son agence. `ia` nul : le solde n'est pas lu, ou l'API est plus ancienne.
+ */
+function IaParAgence({ nom, ia, charge }: { nom: string; ia: CreditIaConsole['agence']; charge: boolean }) {
+  const t = useT();
+  const pourcent = ia?.pourcentUtilise ?? null;
+  return (
+    <div className="max-w-formulaire space-y-4">
+      <section className="rounded-carte border border-ink-200 bg-white p-5" data-testid="credit-agence">
+        <h2 className="text-sm font-semibold text-ink-900">{t(`L’IA de votre espace est gérée par ${nom}`, `Your workspace’s AI is managed by ${nom}`)}</h2>
+        {!charge && <Squelette forme="carte" className="mt-2" />}
+        {ia !== null && ia.ouverte && pourcent === null && (
+          <p className="mt-2 text-sm text-ink-700" data-testid="credit-agence-comprise">{t('Elle est comprise, vous n’avez rien à recharger.', 'It is included, you have nothing to top up.')}</p>
+        )}
+        {ia !== null && pourcent !== null && (
+          <>
+            <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-ink-900" data-testid="credit-agence-pourcent">{t(`${pourcent} % utilisés`, `${pourcent}% used`)}</div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
+              <div className={`h-full ${pourcent >= 80 ? 'bg-alerte' : 'bg-brand-500'}`} style={{ width: `${pourcent}%` }} />
+            </div>
+          </>
+        )}
+        {ia !== null && !ia.ouverte && (
+          <p className="mt-2 text-sm text-danger" data-testid="credit-agence-arretee">
+            {t(`Elle est arrêtée : vos agents IA ne répondent pas et l’Inbox ne traduit pas. Voyez avec ${nom}.`, `It is stopped: your AI agents do not answer and the Inbox does not translate. Ask ${nom}.`)}
+          </p>
+        )}
+        <p className="mt-3 text-xs text-ink-500">
+          {t(
+            'Ce que l’IA fait dans votre espace : les réponses de vos agents IA et leurs recherches dans la base de connaissance (en production comme au bac à sable), la préparation des fiches de connaissance, et les traductions et transcriptions de l’Inbox.',
+            'What AI does in your workspace: your AI agents’ answers and their searches in the knowledge base (in production as in the sandbox), the preparation of knowledge entries, and Inbox translations and transcriptions.',
+          )}
+        </p>
+      </section>
+    </div>
+  );
+}
+
 /** « 29/09 », depuis `AAAA-MM-JJ` : le jour d'une ligne qui agrège une journée. */
 function jourCourt(jour: string): string {
   const [, mois, j] = jour.split('-');
   return `${j}/${mois}`;
 }
+
+/** « 12/2026 », depuis `AAAA-MM-JJ`. */
+const moisCourt = (jour: string): string => `${jour.slice(5, 7)}/${jour.slice(0, 4)}`;
 
 function dateCourte(iso: string, locale: Locale): string {
   return new Intl.DateTimeFormat(balise(locale), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
@@ -388,6 +423,8 @@ function libelle(m: LigneCredit, t: (fr: string, en?: string) => string): string
     // Les tours d'agent, et depuis le lot 6 (C) la recherche, la préparation des fiches et la transcription : la même ligne du jour.
     case 'conso': return m.jour ? t(`Consommation IA du ${jourCourt(m.jour)}`, `AI usage on ${jourCourt(m.jour)}`) : t('Consommation IA', 'AI usage');
     case 'traduction': return m.jour ? t(`Traductions du ${jourCourt(m.jour)}`, `Translations on ${jourCourt(m.jour)}`) : t('Traductions', 'Translations');
+    // L'IA d'un client d'agence, payée par ce solde : une ligne par client et par mois.
+    case 'client': return m.jour ? t(`IA de ${m.client ?? '?'}, ${moisCourt(m.jour)}`, `AI of ${m.client ?? '?'}, ${moisCourt(m.jour)}`) : t(`IA de ${m.client ?? '?'}`, `AI of ${m.client ?? '?'}`);
     default: return m.raison;
   }
 }

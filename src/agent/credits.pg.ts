@@ -41,9 +41,10 @@ export class PgCreditStore {
     // Un débit nul ou négatif n'est pas écrit : il ne doit pas devenir un rechargement déguisé.
     const montant = Math.max(0, Math.round(montantMicroEur));
     if (montant === 0) return this.solde(tenantId);
-    const { solde: apres, illimite } = await bouger(this.pool, tenantId, -montant, 'conso', contexte ?? {});
-    // Illimité (une Entreprise) : le solde n'a pas bougé, aucune alerte de crédit bas n'a lieu d'être.
-    if (!illimite) await this.apresDebit(tenantId, montant, apres);
+    const { solde: apres, illimite, payeur } = await bouger(this.pool, tenantId, -montant, 'conso', contexte ?? {});
+    // Illimité (une Entreprise) : le solde n'a pas bougé, aucune alerte de crédit bas n'a lieu d'être. Chez un marchand,
+    // c'est le solde de son agence qui a baissé : l'alerte est pour elle.
+    if (!illimite) await this.apresDebit(payeur, montant, apres);
     return apres;
   }
 
@@ -60,31 +61,34 @@ export class PgCreditStore {
    * Illimité (une Entreprise, migration 0268) : la ligne du jour grossit, le solde ne bouge pas. ⚠️ La ligne garde le
    * marquage de son PREMIER débit du jour : un espace qui change d'offre dans la journée y mêle les deux, au centime près
    * (le solde, lui, reste juste débit par débit).
+   *
+   * Un marchand (0373) : la ligne du jour est la sienne, le solde est celui de son agence, comme dans `bouger`.
    */
   async debiterTraduction(tenantId: string, montantMicroEur: number): Promise<number> {
     const montant = Math.max(0, Math.round(montantMicroEur));
     if (montant === 0) return this.solde(tenantId);
-    const res = await this.pool.query<{ solde_micro_eur: string; illimite: boolean }>(
+    const res = await this.pool.query<{ solde_micro_eur: string; illimite: boolean; payeur: string }>(
       `with aujourdhui as (
          -- Le jour de Paris, calculé une fois : la note et la clé de la ligne le lisent tous deux.
          select (now() at time zone 'Europe/Paris')::date as j
        ),
        drapeau as (
-         select offre_de_l_espace($1::uuid) = 'entreprise' as illimite
+         select p.payeur, offre_de_l_espace(p.payeur) = 'entreprise' as illimite from (select payeur_ia($1::uuid) as payeur) p
        ),
        solde as (
          insert into agent_credits (tenant_id, solde_micro_eur, updated_at)
-         select $1, $2, now() from drapeau where not illimite
+         select payeur, $2::bigint, now() from drapeau where not illimite
          on conflict (tenant_id) do update
            set solde_micro_eur = agent_credits.solde_micro_eur + excluded.solde_micro_eur,
                updated_at = now()
          returning solde_micro_eur
        ),
+       ${BUDGET_DU_MARCHAND_SQL},
        trace as (
-         insert into agent_credit_mouvements (tenant_id, delta_micro_eur, raison, note, jour, illimite)
-         select $1, $2, 'traduction',
+         insert into agent_credit_mouvements (tenant_id, delta_micro_eur, raison, note, jour, illimite, payeur_tenant_id)
+         select $1::uuid, $2::bigint, 'traduction',
                 'traductions du ' || to_char((select j from aujourdhui), 'DD/MM'),
-                (select j from aujourdhui), illimite
+                (select j from aujourdhui), illimite, nullif(payeur, $1::uuid)
            from drapeau
          on conflict (tenant_id, jour) where raison = 'traduction' do update
            set delta_micro_eur = agent_credit_mouvements.delta_micro_eur + excluded.delta_micro_eur,
@@ -92,12 +96,12 @@ export class PgCreditStore {
          returning 1
        )
        select coalesce((select solde_micro_eur from solde),
-                       (select solde_micro_eur from agent_credits where tenant_id = $1), 0) as solde_micro_eur,
-              (select illimite from drapeau) as illimite`,
+                       (select solde_micro_eur from agent_credits where tenant_id = (select payeur from drapeau)), 0) as solde_micro_eur,
+              (select illimite from drapeau) as illimite, (select payeur from drapeau) as payeur`,
       [tenantId, -montant],
     );
     const apres = Number(res.rows[0]?.solde_micro_eur ?? 0);
-    if (res.rows[0]?.illimite !== true) await this.apresDebit(tenantId, montant, apres);
+    if (res.rows[0]?.illimite !== true) await this.apresDebit(res.rows[0]?.payeur ?? tenantId, montant, apres);
     return apres;
   }
 
@@ -147,18 +151,29 @@ export class PgCreditStore {
    * `raison <> 'conso'`, sans fenêtre, parcourait TOUS les mouvements de l'espace depuis son ouverture, une ligne par
    * tour d'agent comprise, pour en garder quelques-unes. Les deux branches lisent désormais le même intervalle de
    * l'index. Au-delà, le solde compte tout, l'écran non ; un achat ancien reste sur sa facture Stripe.
+   *
+   * 🔴 UN SOLDE NE MONTRE QUE CE QUI L'A FAIT BOUGER (0373). Une agence y lit aussi ce que l'IA de ses marchands lui a
+   * coûté, une ligne par marchand et par MOIS (par jour, vingt marchands noieraient ses achats) ; un marchand n'y lit
+   * rien, ses débits étant ceux du solde de son agence.
    */
   async historique(tenantId: string, limite: number): Promise<LigneHistorique[]> {
     const res = await this.pool.query<{
       id: string; delta_micro_eur: string; raison: string; jour: string | null; at: Date;
-      paiement_id: string | null; facture: boolean;
+      paiement_id: string | null; facture: boolean; client: string | null;
     }>(
       // Le paiement d'un achat, et s'il a une facture : par la session Stripe du mouvement (migration 0193), relue
       // dans les paiements DE CET ESPACE. Aucune autre ligne n'en a.
       `with fenetre as (
          select id, delta_micro_eur, raison, jour, at, stripe_session_id
            from agent_credit_mouvements
-          where tenant_id = $1 and at >= now() - make_interval(days => $3::int)
+          where tenant_id = $1 and payeur_tenant_id is null and at >= now() - make_interval(days => $3::int)
+       ),
+       clients as (
+         select tenant_id, date_trunc('month', at at time zone 'Europe/Paris')::date as mois,
+                sum(delta_micro_eur) as delta_micro_eur, max(at) as at
+           from agent_credit_mouvements
+          where payeur_tenant_id = $1 and at >= now() - make_interval(days => $3::int)
+          group by 1, 2
        ),
        agents as (
          select (at at time zone 'Europe/Paris')::date as jour, sum(delta_micro_eur) as delta_micro_eur, max(at) as at
@@ -167,14 +182,18 @@ export class PgCreditStore {
           group by 1
        )
        select f.id::text as id, f.delta_micro_eur, f.raison, to_char(f.jour, 'YYYY-MM-DD') as jour, f.at,
-              p.session_id as paiement_id, (p.facture_id is not null) as facture
+              p.session_id as paiement_id, (p.facture_id is not null) as facture, null::text as client
          from fenetre f
          left join stripe_paiements p on p.session_id = f.stripe_session_id and p.tenant_id = $1
         where f.raison <> 'conso'
        union all
        select 'agents-' || to_char(jour, 'YYYY-MM-DD'), delta_micro_eur, 'conso', to_char(jour, 'YYYY-MM-DD'), at,
-              null, false
+              null, false, null
          from agents
+       union all
+       select 'client-' || c.tenant_id || '-' || to_char(c.mois, 'YYYY-MM'), c.delta_micro_eur, 'client', to_char(c.mois, 'YYYY-MM-DD'),
+              c.at, null, false, t.name
+         from clients c join tenants t on t.id = c.tenant_id
         order by at desc
         limit $2::int`,
       [tenantId, Math.max(1, Math.floor(limite)), JOURS_HISTORIQUE],
@@ -187,6 +206,7 @@ export class PgCreditStore {
       at: r.at.toISOString(),
       paiementId: r.paiement_id,
       facture: r.facture === true,
+      ...(r.client === null ? {} : { client: r.client }),
     }));
   }
 
@@ -195,7 +215,7 @@ export class PgCreditStore {
    * chaque jour (les mouvements non illimités) et ce qui a été consommé (tous les débits, illimités compris), avec le
    * solde courant, en UNE instruction : le solde et les mouvements viennent du même instantané, donc la reconstruction
    * à rebours retombe juste. `generate_series` donne chaque jour, mouvement ou pas. L'index `(tenant_id, at desc)` sert
-   * la fenêtre.
+   * la fenêtre. Les débits des marchands d'une agence (0373) y comptent comme les siens, et pas chez eux.
    */
   async serie(tenantId: string, jours = JOURS_SERIE): Promise<PointDeCredit[]> {
     const res = await this.pool.query<{ jour: string; mouvement_solde: string; consommation: string; solde_courant: string }>(
@@ -212,7 +232,8 @@ export class PgCreditStore {
                 coalesce(sum(m.delta_micro_eur) filter (where not m.illimite), 0) as mouvement_solde,
                 coalesce(-sum(m.delta_micro_eur) filter (where m.delta_micro_eur < 0), 0) as consommation
            from agent_credit_mouvements m, bornes b
-          where m.tenant_id = $1 and m.at >= (b.premier::timestamp at time zone 'Europe/Paris')
+          where ((m.tenant_id = $1 and m.payeur_tenant_id is null) or m.payeur_tenant_id = $1)
+            and m.at >= (b.premier::timestamp at time zone 'Europe/Paris')
           group by 1
        )
        select to_char(j.jour, 'YYYY-MM-DD') as jour,
@@ -356,38 +377,55 @@ export async function crediterAchat(
 }
 
 /**
+ * Le budget d'un marchand (0373) baisse de ce qu'il vient de consommer, dans la même instruction que le solde de son agence ;
+ * rien ailleurs. ⚠️ `count(*) from solde` n'est là que pour l'ORDRE des verrous : le solde de l'agence d'abord, la ligne du
+ * marchand ensuite, dans toutes les instructions, sinon deux débits simultanés pourraient se croiser.
+ */
+const BUDGET_DU_MARCHAND_SQL = `budget as (
+         update tenants t set ia_agence_reste_micro_eur = t.ia_agence_reste_micro_eur + $2::bigint
+           from drapeau d
+          where t.id = $1::uuid and d.payeur <> $1::uuid and t.ia_agence = 'budget' and (select count(*) from solde) >= 0
+       )`;
+
+/**
  * Le solde et le journal, en une instruction. Rend le solde après opération, et si le mouvement était illimité.
  *
  * 🔴 UN DÉBIT D'UNE ENTREPRISE EST ILLIMITÉ (décision de Julien du 2026-11-02, migration 0268) : il s'écrit au journal,
  * marqué, pour la facture du mois, et le solde ne bouge pas. Décidé ICI, dans la même instruction, sur la seule
  * définition de l'offre (`offre_de_l_espace`) : aucun appelant n'a à le savoir. Un crédit (achat, recharge, offre)
  * touche toujours le solde, même en Entreprise : un espace qui en sort le retrouve.
+ *
+ * 🔴 L'IA D'UN MARCHAND SE DÉBITE CHEZ SON AGENCE (0373) : `payeur_ia` dit quel solde baisse, la ligne du journal reste au
+ * marchand avec son payeur, et son budget baisse d'autant. Décidé ICI aussi : aucun appelant n'a à le savoir. Rend le solde
+ * du PAYEUR, jamais à montrer au marchand.
  */
 async function bouger(
   q: Pool | PoolClient, tenantId: string, delta: number, raison: RaisonMouvement,
   extra: { sessionId?: string; note?: string; stripeSessionId?: string },
-): Promise<{ solde: number; illimite: boolean }> {
-  const res = await q.query<{ solde_micro_eur: string; illimite: boolean }>(
+): Promise<{ solde: number; illimite: boolean; payeur: string }> {
+  const res = await q.query<{ solde_micro_eur: string; illimite: boolean; payeur: string }>(
     `with drapeau as (
-       select ($2::bigint < 0 and offre_de_l_espace($1::uuid) = 'entreprise') as illimite
+       select p.payeur, ($2::bigint < 0 and offre_de_l_espace(p.payeur) = 'entreprise') as illimite
+         from (select case when $2::bigint < 0 then payeur_ia($1::uuid) else $1::uuid end as payeur) p
      ),
      solde as (
        insert into agent_credits (tenant_id, solde_micro_eur, updated_at)
-       select $1, $2, now() from drapeau where not illimite
+       select payeur, $2::bigint, now() from drapeau where not illimite
        on conflict (tenant_id) do update
          set solde_micro_eur = agent_credits.solde_micro_eur + excluded.solde_micro_eur,
              updated_at = now()
        returning solde_micro_eur
      ),
+     ${BUDGET_DU_MARCHAND_SQL},
      trace as (
-       insert into agent_credit_mouvements (tenant_id, delta_micro_eur, raison, session_id, note, stripe_session_id, illimite)
-       select $1, $2, $3, $4::uuid, $5, $6, illimite from drapeau
+       insert into agent_credit_mouvements (tenant_id, delta_micro_eur, raison, session_id, note, stripe_session_id, illimite, payeur_tenant_id)
+       select $1::uuid, $2::bigint, $3, $4::uuid, $5, $6, illimite, nullif(payeur, $1::uuid) from drapeau
        returning 1
      )
      select coalesce((select solde_micro_eur from solde),
-                     (select solde_micro_eur from agent_credits where tenant_id = $1), 0) as solde_micro_eur,
-            (select illimite from drapeau) as illimite`,
+                     (select solde_micro_eur from agent_credits where tenant_id = (select payeur from drapeau)), 0) as solde_micro_eur,
+            (select illimite from drapeau) as illimite, (select payeur from drapeau) as payeur`,
     [tenantId, delta, raison, extra.sessionId ?? null, extra.note ?? null, extra.stripeSessionId ?? null],
   );
-  return { solde: Number(res.rows[0]?.solde_micro_eur ?? 0), illimite: res.rows[0]?.illimite === true };
+  return { solde: Number(res.rows[0]?.solde_micro_eur ?? 0), illimite: res.rows[0]?.illimite === true, payeur: res.rows[0]?.payeur ?? tenantId };
 }

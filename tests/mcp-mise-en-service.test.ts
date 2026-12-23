@@ -29,7 +29,7 @@ const EQUIPE: ReglageDuRepondeur = {
 };
 /** Le Crédit IA d'un espace prépayé, 0,50 € de solde (`PgAccesCreditIaStore.etat`). */
 const ETAT_PREPAYE: EtatCreditIa = {
-  acces: 'ok', illimite: false, soldeMicroEur: 500_000, consommationDuMoisMicroEur: 0, plafondMicroEur: null,
+  acces: 'ok', illimite: false, soldeMicroEur: 500_000, consommationDuMoisMicroEur: 0, plafondMicroEur: null, agence: null,
 };
 const AGENT_REPOND: ReglageDuRepondeur = { ...EQUIPE, repondeurMode: 'agent', repondeurAgentId: 'a1' };
 /** La checklist « Bien démarrer » d'un espace qui n'a fait que relier son numéro (`PgDemarrageStore.etat`). */
@@ -409,7 +409,7 @@ describe('la lecture, sur des faux', () => {
   });
 
   it('🔴 le Crédit IA d’une Entreprise : illimité, jamais « épuisé » à solde nul, et son plafond du mois atteint le dit', async () => {
-    const entreprise: EtatCreditIa = { acces: 'ok', illimite: true, soldeMicroEur: 0, consommationDuMoisMicroEur: 1_380_000, plafondMicroEur: 100_000_000 };
+    const entreprise: EtatCreditIa = { acces: 'ok', illimite: true, soldeMicroEur: 0, consommationDuMoisMicroEur: 1_380_000, plafondMicroEur: 100_000_000, agence: null };
     const sous = await lireMiseEnService(deps({ creditIa: entreprise }), 't1');
     expect(sous).toMatchObject({ credit_eur: null, credit_illimite: true });
     expect(sous.avertissements).not.toContain('credit_epuise');
@@ -418,9 +418,13 @@ describe('la lecture, sur des faux', () => {
     expect(auPlafond.avertissements).toContain('plafond_ia_atteint');
     expect(auPlafond.avertissements).not.toContain('credit_epuise');
     // La preuve inverse : un prépayé à sec est toujours « épuisé », et ne porte pas la clé de l'illimité.
-    const sec = await lireMiseEnService(deps({ creditIa: { acces: 'epuise', illimite: false, soldeMicroEur: 0, consommationDuMoisMicroEur: 0, plafondMicroEur: null } }), 't1');
+    const sec = await lireMiseEnService(deps({ creditIa: { acces: 'epuise', illimite: false, soldeMicroEur: 0, consommationDuMoisMicroEur: 0, plafondMicroEur: null, agence: null } }), 't1');
     expect(sec.avertissements).toContain('credit_epuise');
     expect(sec).not.toHaveProperty('credit_illimite');
+    // 0373 : un client d'agence n'a pas de solde. Ni montant, ni « épuisé » : il n'a rien à recharger.
+    const marchand = await lireMiseEnService(deps({ creditIa: { ...ETAT_PREPAYE, acces: 'agence', soldeMicroEur: 0, agence: { nom: 'Agence', mode: 'aucune', pourcentUtilise: null } } }), 't1');
+    expect(marchand.credit_eur).toBeNull();
+    expect(marchand.avertissements).not.toContain('credit_epuise');
   });
 });
 

@@ -254,6 +254,14 @@ describe('solde prépayé sur /ops', () => {
     await server.close();
   });
 
+  it('🔴 0373 : le client d’une agence ne se recharge pas, son IA est payée par elle : 409 qui la nomme', async () => {
+    const server = app({ ...deps, rechargerAgent: async () => ({ gereParAgence: 'Agence Paul' }) });
+    const res = await server.inject({ method: 'POST', url: `/ops/credits/${T1}`, ...withTok(OPS), payload: recharge(5_000_000) });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ code: 'gere_par_agence', error: expect.stringContaining('Agence Paul') });
+    await server.close();
+  });
+
   it('🔴 SANS la session d exploitation, rien : ni lecture, ni recharge', async () => {
     // C'est toute la protection. Un client qui atteindrait cette route se créditerait lui-même.
     const server = app(deps);

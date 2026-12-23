@@ -128,6 +128,7 @@ export async function essayerAgent(
   // compte, pas un incident (un 5xx serait remplacé par la page de Cloudflare).
   const acces = await deps.acces.acces(tenantId);
   if (acces === 'epuise') return refus(409, 'solde épuisé : rechargez le compte pour essayer votre agent');
+  if (acces === 'agence') return refus(409, 'l’IA de cet espace est gérée par votre agence, et elle n’est pas ouverte ou son budget est atteint : voyez avec elle');
   if (acces === 'plafond') return refus(409, 'plafond de sécurité de l’IA atteint ce mois-ci : contactez-nous pour le relever');
 
   let decision: DecisionTracee;

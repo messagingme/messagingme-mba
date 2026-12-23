@@ -9,7 +9,7 @@ import { espaceVerifie, estUuid } from './scope';
 import { makeJournal } from '../audit/journal';
 import type { ConsommationAgent } from '../agent/session-store';
 import type { LigneHistorique } from '../agent/credits';
-import type { EtatCreditIa } from '../agent/acces-credit';
+import type { AccesCreditIa, EtatCreditIa } from '../agent/acces-credit';
 import type { PointDeCredit } from '../lib/serie-credit';
 import {
   choisirRepondeur, choixDeLAncienneFormeSousLOffre, lireRepondeur, type ChoixRepondeur, type DepsReglageRepondeur,
@@ -55,7 +55,7 @@ export interface AgentsRouteDeps extends DepsGestionAgents {
    * L'état du Crédit IA de l'espace (`PgAccesCreditIaStore.etat`) : une Entreprise est illimitée (décision du
    * 2026-11-02), son solde ne bouge pas, l'écran lit sa consommation du mois et son plafond de sécurité atteint.
    */
-  creditIa: { etat(tenantId: string): Promise<EtatCreditIa> };
+  creditIa: { etat(tenantId: string): Promise<EtatCreditIa>; acces(tenantId: string): Promise<AccesCreditIa> };
   sessions: {
     /** Ce que cet agent a consommé sur une fenêtre. */
     consommation(tenantId: string, agentId: string, jours: number): Promise<ConsommationAgent>;
@@ -111,7 +111,9 @@ export function registerAgents(app: FastifyInstance, deps: AgentsRouteDeps, gard
     // Une Entreprise (illimitée) : son solde, figé, ne dit rien ; l'écran lit « illimité » et sa consommation du mois.
     const e = await deps.creditIa.etat(tenant);
     return reply.code(200).send({
-      soldeMicroEur: e.soldeMicroEur,
+      // Un marchand ne lit AUCUN montant (0373) : son IA est comprise par son agence, avec une part de son budget au plus.
+      soldeMicroEur: e.agence === null ? e.soldeMicroEur : null,
+      agence: e.agence === null ? null : { ...e.agence, ouverte: e.acces === 'ok' },
       illimite: e.illimite,
       consommationDuMoisMicroEur: e.consommationDuMoisMicroEur,
       plafondAtteint: e.acces === 'plafond',

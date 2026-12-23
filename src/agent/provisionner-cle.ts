@@ -66,6 +66,11 @@ export interface DepsProvisionCle {
    * et sa clé couperait ses agents à ce qu'elle a jadis payé.
    */
   margeDeCle(tenantId: string): Promise<number>;
+  /**
+   * Les marchands de cet espace, s'il est celui d'une agence, qui ont une clé et une IA ouverte (0373,
+   * `PgAccesCreditIaStore.marchandsACle`). Requis : oubliés, leurs clés resteraient au plafond d'avant la recharge de l'agence.
+   */
+  marchandsACle(tenantId: string): Promise<string[]>;
   /** Comment nommer la cle dans le tableau de bord Vercel. */
   nomEspace(tenantId: string): Promise<string | null>;
   transport: HttpTransportPatch & HttpTransportSuppression;
@@ -132,7 +137,7 @@ export async function assurerCleGateway(deps: DepsProvisionCle, tenantId: string
   // à Vercel ; un achat, une offre ou une recharge écrits entre cette lecture et l'enregistrement ont tenté de remonter
   // un plafond qui n'existait pas encore, et n'ont rien fait. On recalcule donc la cible maintenant que la ligne
   // existe : sans crédit entre-temps elle ne dépasse pas le plafond posé, et Vercel n'est pas rappelé.
-  await remonterPlafondApresRecharge(deps, tenantId);
+  await remonterSansLever(deps, tenantId);
   return enregistree;
 }
 
@@ -250,9 +255,21 @@ export function creerAssureurDeCle(deps: {
  * N'appelle Vercel que si la cible dépasse le dernier plafond posé : le solde descend à chaque tour, pas la cible. Ne
  * descend jamais : Vercel mesure ce que la clé a déjà dépensé, notre solde ce qui reste. Ne lève pas : un crédit payé
  * ne doit jamais échouer à cause de Vercel ; l'échec va au journal et la remontée suivante rattrape. Rend `true` si
- * un plafond a été posé chez Vercel.
+ * un plafond a été posé chez Vercel pour l'espace crédité.
+ *
+ * Une agence recharge pour ses marchands (0373) : leurs clés montent ensuite, une par une, chacune sur son propre échec.
  */
 export async function remonterPlafondApresRecharge(deps: DepsProvisionCle, tenantId: string): Promise<boolean> {
+  const pose = await remonterSansLever(deps, tenantId);
+  const marchands = await deps.marchandsACle(tenantId).catch((err: unknown) => {
+    deps.journal('marchands de l agence illisibles, plafonds non remontes', err, tenantId);
+    return [];
+  });
+  for (const m of marchands) await remonterSansLever(deps, m);
+  return pose;
+}
+
+async function remonterSansLever(deps: DepsProvisionCle, tenantId: string): Promise<boolean> {
   try {
     return await remonterPlafondCle(deps, tenantId);
   } catch (err) {

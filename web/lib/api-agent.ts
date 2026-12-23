@@ -147,6 +147,8 @@ export interface CreditIaConsole {
   illimite: boolean;
   consommationDuMoisMicroEur: number;
   plafondAtteint: boolean;
+  /** Un client d'agence (0373) : son IA vient d'elle. Aucun montant ; avec un budget, la part consommée. */
+  agence: { nom: string; mode: 'aucune' | 'budget' | 'illimite'; pourcentUtilise: number | null; ouverte: boolean } | null;
 }
 
 export async function getCreditIa(tenantId: string): Promise<CreditIaConsole> {
@@ -156,6 +158,7 @@ export async function getCreditIa(tenantId: string): Promise<CreditIaConsole> {
     illimite: r?.illimite === true,
     consommationDuMoisMicroEur: typeof r?.consommationDuMoisMicroEur === 'number' ? r.consommationDuMoisMicroEur : 0,
     plafondAtteint: r?.plafondAtteint === true,
+    agence: r?.agence ?? null,
   };
 }
 

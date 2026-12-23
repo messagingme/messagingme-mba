@@ -4255,6 +4255,9 @@ async function main(): Promise<void> {
     clientsAgence: {
       agences: agencesStore, invitation: { users: userStore, ...invitationDeLaConsole }, audit: auditSink,
       invaliderOffre: (tenant) => offres.invalider(tenant),
+      remonterCle: (tenant) => {
+        if (provisionCle) void travauxEnVol.suivre(remonterPlafondApresRecharge(provisionCle, tenant));
+      },
     },
     // Les groupes de l'Inbox : le magasin passé entier, ses méthodes lisent `this`.
     groupes: { groupes: groupesStore, audit: auditSink },
@@ -4846,6 +4849,8 @@ async function main(): Promise<void> {
       ...(provisionCle ? { revoquerCleModele: (tenantId: string) => revoquerCleGateway(provisionCle, tenantId) } : {}),
       rechargerAgent: async (tenantId, montant, note) => {
         if ((await opsStore.getTenantName(tenantId)) === null) return null;
+        const { agence } = await accesCreditIa.etat(tenantId);
+        if (agence !== null) return { gereParAgence: agence.nom };
         const solde = await credits.crediter(tenantId, montant, note);
         // 🔴 Le plafond de la clé suit le rechargement, sinon le client paie et reste bloqué au plafond
         // d'avant. Les deux autres crédits (achat Stripe, crédit de bienvenue) le remontent aussi, par la même

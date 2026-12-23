@@ -108,7 +108,9 @@ export class PgCreditsOpsStore {
                  coalesce(-sum(m.delta_micro_eur) filter (where m.illimite and m.at >= b.debut_mois), 0) as illimite_mois,
                  coalesce(-sum(m.delta_micro_eur) filter (where m.illimite and m.at < b.debut_mois), 0) as illimite_precedent
             from agent_credit_mouvements m
-           where m.tenant_id = t.id and m.delta_micro_eur < 0 and m.at >= b.debut_precedent
+           -- Au compte de qui PAIE (0373) : l'IA d'un client d'agence se lit, et se facture, chez son agence.
+           where ((m.tenant_id = t.id and m.payeur_tenant_id is null) or m.payeur_tenant_id = t.id)
+             and m.delta_micro_eur < 0 and m.at >= b.debut_precedent
         ) ia
         cross join lateral (
           select coalesce(sum(p.montant_micro_eur) filter (where p.cree_le >= b.debut_mois), 0) as mois,

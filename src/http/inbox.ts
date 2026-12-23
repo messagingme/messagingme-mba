@@ -16,7 +16,7 @@ import {
 import { gardeEtendue } from '../auth/middleware';
 import { cacheCourt } from '../lib/cache-court';
 import { journaliser } from '../lib/journal';
-import { CreditEpuise, PlafondIaAtteint, RienATranscrire } from '../inbox/transcrire';
+import { CreditEpuise, IaFermeeParAgence, PlafondIaAtteint, RienATranscrire } from '../inbox/transcrire';
 import { MediaTropGros } from '../meta/media';
 import { MediaExpire, enTetesMedia } from '../inbox/media-entrant';
 import { makeJournal, type AuditSink } from '../audit/journal';
@@ -286,6 +286,9 @@ export async function transcrireVocal(
     // Le crédit IA paie la transcription (lot 6, C) : épuisé, recharger règle le problème, « réessayez » serait faux.
     if (err instanceof CreditEpuise) {
       return { ok: false, statut: 402, corps: { error: 'Le crédit IA de l’espace est épuisé : rechargez-le pour transcrire ce vocal.', cause: 'credit' }, famille: 'credit_required' };
+    }
+    if (err instanceof IaFermeeParAgence) {
+      return { ok: false, statut: 402, corps: { error: 'L’IA de cet espace est gérée par votre agence, et elle est arrêtée : voyez avec elle pour transcrire ce vocal.', cause: 'agence' }, famille: 'quota_exceeded' };
     }
     // Une Entreprise à son plafond de sécurité du mois : rien à recharger, c'est nous qui le relevons.
     if (err instanceof PlafondIaAtteint) {
@@ -779,6 +782,8 @@ export function registerInbox(
         error: empechement === 'credit' || empechement === 'credit_insuffisant'
           ? 'Le crédit de cet espace est épuisé ou insuffisant : la traduction est indisponible. Un administrateur peut le recharger.'
           // Une Entreprise à son plafond de sécurité du mois : rien à recharger, et « réessayez » mentirait jusqu'au mois suivant.
+          : empechement === 'agence'
+            ? 'L’IA de cet espace est gérée par votre agence, et elle est arrêtée : la traduction est indisponible. Voyez avec elle.'
           : empechement === 'plafond'
             ? 'Le plafond de sécurité de l’IA de cet espace est atteint ce mois-ci : la traduction est indisponible. Contactez-nous pour le relever.'
           : empechement === 'cle_en_preparation'

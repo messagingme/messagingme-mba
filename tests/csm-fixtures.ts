@@ -136,12 +136,12 @@ export function appel(nom: string, args: unknown = {}, id?: string): { nom: stri
   return { nom: direct ? nom : 'appeler_outil', args: direct ? args : { nom, arguments: args }, ...(id === undefined ? {} : { id }) };
 }
 
-export function monter(o: { plafondEuros?: number; acces?: 'ok' | 'epuise' | 'plafond' } = {}) {
+export function monter(o: { plafondEuros?: number; acces?: 'ok' | 'epuise' | 'plafond' | 'agence' } = {}) {
   let horloge = new Date('2026-12-09T10:00:00.000Z');
   const seances = new FauxSeances(() => horloge);
   const enveloppes = new FauxEnveloppes();
   const debits: Array<{ t: string; montant: number; note: string }> = [];
-  let acces: 'ok' | 'epuise' | 'plafond' = o.acces ?? 'ok';
+  let acces: 'ok' | 'epuise' | 'plafond' | 'agence' = o.acces ?? 'ok';
   const budget: DepsBudgetCsm = {
     enveloppes,
     plafondEuros: o.plafondEuros ?? 10,
@@ -205,7 +205,7 @@ export function monter(o: { plafondEuros?: number; acces?: 'ok' | 'epuise' | 'pl
   return {
     deps, seances, enveloppes, debits, reponses, appelsModele, appelsOutils, journal,
     avancer: (ms: number) => { horloge = new Date(horloge.getTime() + ms); },
-    poserAcces: (a: 'ok' | 'epuise' | 'plafond') => { acces = a; },
+    poserAcces: (a: 'ok' | 'epuise' | 'plafond' | 'agence') => { acces = a; },
   };
 }
 

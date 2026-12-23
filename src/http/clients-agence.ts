@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { FORMULES_AGENCE, type Agence, type PgAgencesStore, type RefusAgence } from '../agences/store.pg';
+import { FORMULES_AGENCE, type Agence, type PgAgencesStore, type RefusAgence, type ReglageIa } from '../agences/store.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import type { AuditAction } from '../audit/store.pg';
 import type { Guard } from '../auth/middleware';
@@ -14,16 +14,27 @@ import { inviterMembre, lireInvitation, type DepsInvitation } from './users';
  * marchands. Administrateurs seulement.
  */
 export interface ClientsAgenceRouteDeps {
-  agences: Pick<PgAgencesStore, 'contexte' | 'marchands' | 'creerMarchand' | 'changerFormule'>;
+  agences: Pick<PgAgencesStore, 'contexte' | 'marchands' | 'creerMarchand' | 'changerFormule' | 'reglerIa'>;
   /** L'invitation de Compte & équipe, la même : même compte en attente, même lien, même e-mail. */
   invitation: Omit<DepsInvitation, 'audit'>;
   audit: AuditSink;
   /** Le cache de l'offre de CETTE copie : la formule change tout de suite ici, en moins de 30 s ailleurs. */
   invaliderOffre(tenantId: string): void;
+  /** Le plafond de la clé de modèle du marchand suit son IA (`remonterPlafondApresRecharge`), en arrière-plan : Vercel est lent. */
+  remonterCle(tenantId: string): void;
 }
 
 const formule = z.enum(FORMULES_AGENCE);
-const corpsCreation = z.object({ nom: nomEspace, formule }).strict();
+/** Un budget se donne en euros entiers : 1 € au moins, ce qu'il faut pour ouvrir la clé de modèle de l'espace. */
+const BUDGET_IA_MAX_EUROS = 10_000;
+const ia = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('aucune') }).strict(),
+  z.object({ mode: z.literal('illimite') }).strict(),
+  z.object({ mode: z.literal('budget'), euros: z.number().int().min(1).max(BUDGET_IA_MAX_EUROS) }).strict(),
+]);
+const reglageDe = (l: z.infer<typeof ia>): ReglageIa => (l.mode === 'budget' ? { mode: 'budget', montantMicroEur: l.euros * 1_000_000 } : l);
+const ATTENDU_IA = `ia requise : { mode: "aucune" }, { mode: "illimite" } ou { mode: "budget", euros: un nombre entier de 1 à ${BUDGET_IA_MAX_EUROS} }`;
+const corpsCreation = z.object({ nom: nomEspace, formule, ia }).strict();
 const corpsFormule = z.object({ formule }).strict();
 const corpsInvitation = z.object({ email: z.string(), nom: z.string().optional() }).strict();
 const FORMULES_LUES = FORMULES_AGENCE.join(', ');
@@ -49,7 +60,7 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
    * `clientId` que d'ici : il ne peut pas lire celui de l'adresse sans contrôle.
    */
   const poser = (
-    method: 'GET' | 'POST' | 'PATCH', suite: string,
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT', suite: string,
     handler: (c: Contexte, req: FastifyRequest, reply: FastifyReply) => Promise<unknown>,
   ): void => {
     app.route({
@@ -79,12 +90,12 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
   poser('POST', '', async (c, req, reply) => {
     const lu = corpsCreation.safeParse(req.body);
     if (!lu.success) {
-      const surLeNom = lu.error.issues.some((i) => i.path[0] === 'nom');
-      return reply.code(400).send({ error: surLeNom ? MESSAGE_NOM_ESPACE_INVALIDE : `nom et formule requis (${FORMULES_LUES})` });
+      const sur = (champ: string): boolean => lu.error.issues.some((i) => i.path[0] === champ);
+      return reply.code(400).send({ error: sur('nom') ? MESSAGE_NOM_ESPACE_INVALIDE : sur('ia') ? ATTENDU_IA : `nom et formule requis (${FORMULES_LUES})` });
     }
-    const r = await deps.agences.creerMarchand(c.agence.id, lu.data.nom, lu.data.formule);
+    const r = await deps.agences.creerMarchand(c.agence.id, lu.data.nom, lu.data.formule, reglageDe(lu.data.ia));
     if (typeof r === 'string') return refuser(reply, refusDe(r, c.agence.plafondFree));
-    await auxDeux(req, c, r.id, 'agence.client_cree', { formule: lu.data.formule });
+    await auxDeux(req, c, r.id, 'agence.client_cree', { formule: lu.data.formule, ia: lu.data.ia.mode });
     return reply.code(201).send({ id: r.id, nom: lu.data.nom, formule: lu.data.formule });
   });
 
@@ -96,6 +107,20 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     deps.invaliderOffre(c.clientId);
     if (r.avant !== lu.data.formule) await auxDeux(req, c, c.clientId, 'agence.formule_changee', { formule: lu.data.formule, formuleAvant: r.avant });
     return reply.code(200).send({ id: c.clientId, formule: lu.data.formule });
+  });
+
+  poser('PUT', '/:clientId/ia', async (c, req, reply) => {
+    const lu = ia.safeParse(req.body);
+    if (!lu.success) return reply.code(400).send({ error: ATTENDU_IA });
+    const r = await deps.agences.reglerIa(c.agence.id, c.clientId, reglageDe(lu.data));
+    if (typeof r === 'string') return refuser(reply, refusDe(r, c.agence.plafondFree));
+    if (lu.data.mode !== 'aucune') deps.remonterCle(c.clientId);
+    // 🔴 Le montant ne va qu'au journal de l'agence : le marchand ne lit aucun euro (décision du 2026-12-23).
+    const detail = { ia: lu.data.mode, iaAvant: r.avant };
+    const cible = { kind: 'tenant' as const, id: c.clientId };
+    await journal(c.tenant, req, 'agence.ia_reglee', cible, { ...detail, ...(lu.data.mode === 'budget' ? { euros: lu.data.euros } : {}) });
+    await journal(c.clientId, req, 'agence.ia_reglee', cible, detail);
+    return reply.code(200).send({ id: c.clientId, ia: lu.data.mode });
   });
 
   poser('POST', '/:clientId/invitations', async (c, req, reply) => {

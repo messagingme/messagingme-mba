@@ -175,8 +175,14 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'ia.mention_reglee': ['Mention « je suis une IA » réglée', '“I am an AI” disclosure set'],
   'agent.modele_change': ['Modèle d’un agent IA changé', 'AI agent model changed'],
   'agent.mention_modifiee': ['Phrase de mention d’IA d’un agent modifiée', 'AI agent disclosure sentence changed'],
+  // Les gestes d'une agence (0367, 0373), écrits à son journal et à celui de son client ; le montant d'un budget d'IA ne va qu'au sien.
+  'agence.client_cree': ['Espace client créé par l’agence', 'Client workspace created by the agency'],
+  'agence.formule_changee': ['Formule changée par l’agence', 'Plan changed by the agency'],
+  'agence.client_invite': ['Client invité dans son espace', 'Client invited to their workspace'],
+  'agence.ia_reglee': ['IA d’un client réglée par l’agence', 'Client’s AI set by the agency'],
   // Les gestes de Messaging Me dans l'espace : l'acteur est l'adresse de l'exploitant, jamais sa note libre.
   'ops.offre_posee': ['Offre posée par Messaging Me', 'Plan set by Messaging Me'],
+  'ops.agence_reglee': ['Compte agence réglé par Messaging Me', 'Agency account set by Messaging Me'],
   'ops.scenario_duplique': ['Scénario dupliqué depuis un autre espace par Messaging Me', 'Scenario duplicated from another workspace by Messaging Me'],
   'ops.verrou': ['Espace verrouillé ou déverrouillé par Messaging Me', 'Workspace locked or unlocked by Messaging Me'],
   'ops.cle_modele_revoquee': ['Clé du modèle révoquée par Messaging Me', 'Model key revoked by Messaging Me'],

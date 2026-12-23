@@ -7435,6 +7435,21 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   (`OCCUPE_UNE_PLACE_SQL`), ne reçoivent rien du tour de rôle, et le marchand ne peut pas y toucher (`compte_agence`).
 - **Rien ne s'achète chez un marchand** (`src/agences/achats.ts`) : les écritures des modules qui vendent, les outils de vente de Claude
   et du CSM, et les achats d'une mise en ligne rendent `gere_par_agence`. Ni essai, ni crédit offert, ni e-mail du produit.
+- 🔴 **L'IA d'un marchand se débite chez son agence** (0373). `payeur_ia(espace)` dit quel solde baisse, et `bouger` comme
+  `debiterTraduction` l'appliquent : aucun appelant n'a à le savoir. La ligne du journal reste au marchand, avec
+  `payeur_tenant_id` ; toute lecture de `agent_credit_mouvements` qui reconstitue un solde doit donc écarter les lignes payées par
+  un autre et ajouter celles payées pour un autre (`historique`, `serie`).
+- **Ce que l'agence règle** (`tenants.ia_agence`, nul lu comme `aucune`) : `aucune`, `budget` ou `illimite`. Un budget se donne une
+  fois ; redonné, il s'ajoute au reste ; donné à qui n'en avait pas, il repart de zéro. Il baisse dans l'instruction du débit, et
+  finit parfois un peu sous zéro : le dernier tour parti se paie. `acces_credit_ia` ouvre un marchand si son agence n'est pas
+  suspendue, si son réglage est ouvert, et si l'agence a elle-même accès ; le crédit de l'agence vide arrête donc tous ses
+  marchands, illimités compris. La base rend `epuise`, le store TypeScript le nomme `agence` (`src/agent/acces-credit.ts`).
+- 🔴 **Un marchand ne lit aucun montant d'IA** : `EtatCreditIa.agence` porte le nom de l'agence et la part du budget consommée. Un
+  écran qui affiche un coût d'IA le cache chez lui ; le journal de son espace dit que l'IA a été réglée, pas de combien. Les
+  statistiques lues par Claude rendent encore des montants.
+- **Les clés de modèle des marchands** suivent la poche de l'agence (`margeDeCle`, `marchandsACle`) : remontées à sa recharge, au
+  réglage du marchand, et au balayage horaire.
+- **`/ops`** refuse sur un marchand une recharge de Crédit IA et la pose d'une Entreprise ou d'un Business (`gere_par_agence`).
 - **Une agence qui a des marchands ne se supprime pas** : refusée avant tout geste chez un tiers, ses marchands nommés.
 - **La console** lit le rôle de l'espace dans `VueOffre.agence` (`web/lib/offre.ts`). `lireVueOffre` y coupe les prix d'une agence et
   d'un marchand, donc un écran de vente se ferme de lui-même ; `offreQuiOuvre` rend `null` chez un marchand, et `agenceDuMarchand`

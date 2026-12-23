@@ -187,8 +187,9 @@ export const repondeurInerte: DepsReglageRepondeur = {
  */
 export const creditIaPrepaye = (soldeMicroEur: number): AgentsRouteDeps['creditIa'] => ({
   etat: async () => ({
-    acces: soldeMicroEur > 0 ? 'ok' : 'epuise', illimite: false, soldeMicroEur, consommationDuMoisMicroEur: 0, plafondMicroEur: null,
+    acces: soldeMicroEur > 0 ? 'ok' : 'epuise', illimite: false, soldeMicroEur, consommationDuMoisMicroEur: 0, plafondMicroEur: null, agence: null,
   }),
+  acces: async () => (soldeMicroEur > 0 ? 'ok' : 'epuise'),
 });
 
 export const agentsInertes: Pick<AgentsRouteDeps, 'credits' | 'creditIa' | 'sessions' | 'etatPourLint' | 'modelesProposes' | 'historique' | 'oublierRepondeur' | 'repondeur' | 'audit'> = {

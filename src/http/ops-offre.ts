@@ -155,6 +155,11 @@ export function registerOpsOffre(app: FastifyInstance, deps: OpsOffreDeps, garde
 
     const avant = await deps.store.lireEntreprise(tenantId);
     if (avant === null) return reply.code(404).send({ error: 'espace inconnu' });
+    // 🔴 Chez un marchand (0367), c'est son agence qui choisit la formule : une offre posée ici l'emporterait en silence, et
+    // l'écran de l'agence continuerait d'afficher la sienne (vécu à l'essai du 2026-12-23). La retirer passe toujours.
+    if (avant.agenceDuMarchand !== null && (lu.data.entreprise || lu.data.business === true)) {
+      return reply.code(409).send({ error: `cet espace est un client de l’agence « ${avant.agenceDuMarchand} » : c’est elle qui choisit sa formule`, code: 'gere_par_agence' });
+    }
     // La note n'est exigée que pour POSER ou RETIRER une offre (Julien, 2026-11-24 : « hyper chiant » à chaque réglage) ;
     // un réglage de l'offre en place reste tracé avec son auteur, sa note est facultative.
     const offreChange = lu.data.entreprise !== avant.entreprise

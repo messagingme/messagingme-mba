@@ -90,13 +90,14 @@ function fauxCles(initial?: CleGatewayEspace | 'illisible') {
   return f;
 }
 
-function deps(o: { cles: ReturnType<typeof fauxCles>; solde: number; transport: HttpTransportPatch & HttpTransportSuppression; journal?: string[]; verrouille?: boolean; marge?: number }): DepsProvisionCle {
+function deps(o: { cles: ReturnType<typeof fauxCles>; solde: number; transport: HttpTransportPatch & HttpTransportSuppression; journal?: string[]; verrouille?: boolean; marge?: number; marchands?: () => Promise<string[]> }): DepsProvisionCle {
   return {
     cles: o.cles,
     espaceVerrouille: async () => o.verrouille ?? false,
     credits: { solde: async () => o.solde },
     // Un prépayé par défaut : aucune marge. Une Entreprise (illimitée) garde son plafond du mois d'avance.
     margeDeCle: async () => o.marge ?? 0,
+    marchandsACle: o.marchands ?? (async () => []),
     nomEspace: async () => 'Demo',
     transport: o.transport,
     jetonCompte: 'jeton',
@@ -329,6 +330,19 @@ describe('remonterPlafondApresRecharge', () => {
     expect(await remonterPlafondApresRecharge(deps({ cles, solde: 1, transport: t }), 't1')).toBe(false);
     expect(t.appels).toHaveLength(0);
     expect(cles.plafondsNotes).toEqual([]);
+  });
+
+  it('🔴 0373 : la recharge d’une agence remonte la clé de chacun de ses clients, et l’échec de l’un n’arrête pas les autres', async () => {
+    const vus: string[] = [];
+    const journal: string[] = [];
+    const base = deps({ cles: fauxCles(), solde: 0, transport: async () => { throw new Error('jamais appelé'); }, journal, marchands: async () => ['m1', 'casse', 'm2'] } as never);
+    const cles = { ...base.cles, ajusterPlafond: async (t: string) => { vus.push(t); if (t === 'casse') throw new Error('vercel'); return t === 'agence'; } };
+    // Le verdict est celui de l'espace crédité, pas celui d'un client.
+    expect(await remonterPlafondApresRecharge({ ...base, cles } as DepsProvisionCle, 'agence')).toBe(true);
+    expect(vus).toEqual(['agence', 'm1', 'casse', 'm2']);
+    // La liste illisible ne fait pas échouer la recharge.
+    expect(await remonterPlafondApresRecharge({ ...base, cles, marchandsACle: async () => { throw new Error('base'); } } as DepsProvisionCle, 'agence')).toBe(true);
+    expect(journal).toHaveLength(2);
   });
 
   it('un espace SANS clé ne déclenche rien', async () => {

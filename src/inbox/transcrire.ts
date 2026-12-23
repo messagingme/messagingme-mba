@@ -43,6 +43,14 @@ export class PlafondIaAtteint extends Error {
   }
 }
 
+/** L'IA de cet espace vient de son agence, qui ne l'a pas ouverte ou dont le budget est atteint (0373) : rien à recharger ici. */
+export class IaFermeeParAgence extends Error {
+  constructor() {
+    super('IA fermee par l agence');
+    this.name = 'IaFermeeParAgence';
+  }
+}
+
 export interface MessageATranscrire {
   id: string;
   mediaId: string | null;
@@ -150,6 +158,7 @@ export async function transcrireMessage(
   // Le crédit d'abord, avant même de télécharger : sans crédit, rien ne part (lot 6, C), ni au plafond d'une Entreprise.
   const acces = await deps.facturation.acces(tenantId);
   if (acces === 'epuise') throw new CreditEpuise();
+  if (acces === 'agence') throw new IaFermeeParAgence();
   if (acces === 'plafond') throw new PlafondIaAtteint();
 
   const fichier = await deps.media.telechargerEntrant(msg.mediaId, deps.tailleMaxOctets, tenantId).catch((err: unknown) => {

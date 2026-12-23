@@ -46,7 +46,7 @@ describe.skipIf(!url)('l’accès au Crédit IA (Postgres, 0268)', () => {
     expect(await acces().acces(t)).toBe('ok');
     await credits.debiter(t, 1 * MICRO);
     expect(await acces().acces(t)).toBe('epuise');
-    expect(await acces().etat(t)).toEqual({ acces: 'epuise', illimite: false, soldeMicroEur: 0, consommationDuMoisMicroEur: 0, plafondMicroEur: null });
+    expect(await acces().etat(t)).toEqual({ acces: 'epuise', illimite: false, soldeMicroEur: 0, consommationDuMoisMicroEur: 0, plafondMicroEur: null, agence: null });
   });
 
   it('🔴 une Entreprise à solde NUL consomme jusqu’à son plafond du mois, et s’arrête à lui', async () => {
@@ -57,7 +57,7 @@ describe.skipIf(!url)('l’accès au Crédit IA (Postgres, 0268)', () => {
     expect(await acces().acces(t)).toBe('ok');
     await credits.debiterTraduction(t, 40 * MICRO);
     expect(await acces().etat(t)).toEqual({
-      acces: 'plafond', illimite: true, soldeMicroEur: 0, consommationDuMoisMicroEur: 100 * MICRO, plafondMicroEur: 100 * MICRO,
+      acces: 'plafond', illimite: true, soldeMicroEur: 0, consommationDuMoisMicroEur: 100 * MICRO, plafondMicroEur: 100 * MICRO, agence: null,
     });
     expect(await acces().margeDeCle(t)).toBe(100 * MICRO);
   });
@@ -90,7 +90,7 @@ describe.skipIf(!url)('l’accès au Crédit IA (Postgres, 0268)', () => {
     await entreprise();
     await credits.debiter(t, 5 * MICRO);
     expect(await acces().etat(t)).toEqual({
-      acces: 'ok', illimite: true, soldeMicroEur: 20 * MICRO, consommationDuMoisMicroEur: 5 * MICRO, plafondMicroEur: 100 * MICRO,
+      acces: 'ok', illimite: true, soldeMicroEur: 20 * MICRO, consommationDuMoisMicroEur: 5 * MICRO, plafondMicroEur: 100 * MICRO, agence: null,
     });
   });
 

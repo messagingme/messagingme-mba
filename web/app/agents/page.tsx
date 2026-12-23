@@ -136,6 +136,8 @@ function Ecran({ tenantId }: { tenantId: string }) {
   // Le Crédit IA du workspace. Un solde `null` = aucun solde sur cette instance, on n'affiche rien plutôt que
   // d'annoncer « 0 € » à un client dont le compte n'est simplement pas branché. Une Entreprise est illimitée.
   const [credit, setCredit] = useState<CreditIaConsole | null>(null);
+  // Un client d'agence ne lit aucun montant d'IA (0373) ; tant que le crédit n'est pas lu, on n'en montre pas non plus.
+  const sansMontant = credit === null || credit.agence !== null;
   /**
    * Le répondeur de l'espace (lot 5), rendu avec la liste. `undefined` = on ne sait pas (API qui ne le rend pas) :
    * le choix n'est alors pas affiché, plutôt que d'annoncer « Aucun » sur un réglage qu'on n'a pas lu.
@@ -527,15 +529,15 @@ function Ecran({ tenantId }: { tenantId: string }) {
                 }}
               />
             )}
-            {onglet === 'perimetre' && <OngletPerimetre agent={ouvert} busy={busy} onSave={enregistrer} />}
-            {onglet === 'modele' && <OngletModele agent={ouvert} tenantId={tenantId} busy={busy} onSave={enregistrer} />}
+            {onglet === 'perimetre' && <OngletPerimetre sansMontant={sansMontant} agent={ouvert} busy={busy} onSave={enregistrer} />}
+            {onglet === 'modele' && <OngletModele sansMontant={sansMontant} agent={ouvert} tenantId={tenantId} busy={busy} onSave={enregistrer} />}
             {/* Le bac a sable fait tourner le VRAI cerveau, sans session ni run : il n ecrit rien, il ne passe
                 donc pas non plus par `enregistrer`. */}
             {/* 🔴 LE MEME PANNEAU QUE LE MBA, avec la surface `agent` : deux implementations du meme journal
                 auraient diverge, et c est le genre d ecran qu on ne regarde que le jour ou quelque chose a
                 disparu, donc trop tard pour s apercevoir qu il ment. */}
             {onglet === 'historique' && <HistoriquePanel tenantId={tenantId} surface="agent" agentId={ouvert.id} />}
-            {onglet === 'tester' && <AgentTest tenantId={tenantId} agentId={ouvert.id} />}
+            {onglet === 'tester' && <AgentTest sansMontant={sansMontant} tenantId={tenantId} agentId={ouvert.id} />}
           </div>
         </div>
       </div>
@@ -547,6 +549,11 @@ function Ecran({ tenantId }: { tenantId: string }) {
   return (
     <div className="mx-auto flex max-w-liste flex-col gap-4">
       {credit !== null && credit.illimite && <CreditIllimite plafondAtteint={credit.plafondAtteint} />}
+      {credit !== null && credit.agence !== null && !credit.agence.ouverte && (
+        <p className="rounded-controle bg-alerte-50 px-3 py-2 text-sm text-alerte-800" data-testid="agent-ia-agence">
+          {t(`L’IA de cet espace est arrêtée : vos agents ne répondent pas. Voyez avec ${credit.agence.nom}.`, `This workspace’s AI is stopped: your agents do not answer. Ask ${credit.agence.nom}.`)}
+        </p>
+      )}
       {credit !== null && !credit.illimite && credit.soldeMicroEur !== null && <Solde microEur={credit.soldeMicroEur} />}
       <div>
         <p className={kickerCls}>{t('Agent IA', 'AI agent')}</p>
@@ -869,7 +876,7 @@ function OngletObjectif({ agent, busy, onSave }: { agent: AgentComplet; busy: bo
   );
 }
 
-function OngletPerimetre({ agent, busy, onSave }: { agent: AgentComplet; busy: boolean; onSave: (p: PatchAgent) => void }) {
+function OngletPerimetre({ agent, sansMontant, busy, onSave }: { sansMontant: boolean; agent: AgentComplet; busy: boolean; onSave: (p: PatchAgent) => void }) {
   const t = useT();
   return (
     <div className={`${cardCls} flex flex-col gap-4`}>
@@ -879,7 +886,7 @@ function OngletPerimetre({ agent, busy, onSave }: { agent: AgentComplet; busy: b
           'The limits of a conversation: the first one reached makes the agent leave through “Cap reached”. They can also be set from Claude.',
         )}
       </p>
-      <BudgetConversation busy={busy} valeur={agent.budgetMicroEur} onSave={(v) => onSave({ budgetMicroEur: v })} />
+      {!sansMontant && <BudgetConversation busy={busy} valeur={agent.budgetMicroEur} onSave={(v) => onSave({ budgetMicroEur: v })} />}
       <Nombre
         testId="agent-max-tours" busy={busy} label={t('Tours maximum', 'Maximum turns')} min={1} max={20}
         aide={t('Au-delà, l’agent sort par « Plafond atteint ». Un garde-fou, pas un réglage de confort.', 'Beyond this, the agent leaves through “Cap reached”. A guardrail, not a comfort setting.')}
@@ -918,8 +925,8 @@ function OngletPerimetre({ agent, busy, onSave }: { agent: AgentComplet; busy: b
   );
 }
 
-function OngletModele({ agent, tenantId, busy, onSave }: {
-  agent: AgentComplet; tenantId: string; busy: boolean; onSave: (p: PatchAgent) => void;
+function OngletModele({ agent, tenantId, sansMontant, busy, onSave }: {
+  sansMontant: boolean; agent: AgentComplet; tenantId: string; busy: boolean; onSave: (p: PatchAgent) => void;
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -984,12 +991,14 @@ function OngletModele({ agent, tenantId, busy, onSave }: {
               <option value={agent.modele}>{t(`${agent.modele} (en place, hors liste)`, `${agent.modele} (in use, off-list)`)}</option>
             )}
             {modeles.map((m) => (
-              <option key={m.id} value={m.id}>{`${m.nom}${libellePrix(m, locale, t)}`}</option>
+              <option key={m.id} value={m.id}>{`${m.nom}${sansMontant ? '' : libellePrix(m, locale, t)}`}</option>
             ))}
           </select>
         )}
         <p className="text-xs leading-relaxed text-ink-500">
-          {t('Le moteur qui fait parler l’agent. Entre parenthèses, le prix par million de jetons envoyés puis reçus. À changer seulement si vous savez pourquoi : le français et la capacité à chercher dans votre base de connaissance varient beaucoup d’un modèle à l’autre.', 'The engine that makes the agent talk. In brackets, the price per million tokens sent then received. Change it only if you know why: French quality and the ability to search your knowledge base vary a lot between models.')}
+          {sansMontant
+            ? t('Le moteur qui fait parler l’agent. À changer seulement si vous savez pourquoi : le français et la capacité à chercher dans votre base de connaissance varient beaucoup d’un modèle à l’autre.', 'The engine that makes the agent talk. Change it only if you know why: French quality and the ability to search your knowledge base vary a lot between models.')
+            : t('Le moteur qui fait parler l’agent. Entre parenthèses, le prix par million de jetons envoyés puis reçus. À changer seulement si vous savez pourquoi : le français et la capacité à chercher dans votre base de connaissance varient beaucoup d’un modèle à l’autre.', 'The engine that makes the agent talk. In brackets, the price per million tokens sent then received. Change it only if you know why: French quality and the ability to search your knowledge base vary a lot between models.')}
         </p>
       </div>
 
@@ -1011,7 +1020,7 @@ function OngletModele({ agent, tenantId, busy, onSave }: {
               // ⚠️ `fmtCost` et non `toFixed(2)` : ce dernier écrit « 1.37 € » avec un POINT, juste sous un
               // tarif de modèle rendu « 0,0708 € » avec une virgule. Deux séparateurs décimaux dans le même
               // encadré se remarquent tout de suite, et le formateur du dépôt existait déjà.
-              { k: 'cout', v: fmtCost(conso.coutMicroEur / 1_000_000, locale, 'EUR'), l: t('coût estimé', 'estimated cost') },
+              ...(sansMontant ? [] : [{ k: 'cout', v: fmtCost(conso.coutMicroEur / 1_000_000, locale, 'EUR'), l: t('coût estimé', 'estimated cost') }]),
             ].map((x) => (
               <div key={x.k} data-testid={`agent-conso-${x.k}`}>
                 <dd className="text-lg font-semibold tabular-nums text-ink-900">{x.v}</dd>
@@ -1029,12 +1038,14 @@ function OngletModele({ agent, tenantId, busy, onSave }: {
               tarif de la liste, commission comprise (`prixClientMicroEur`). Cette phrase disait l'inverse, et
               c'était vrai tant que le débit était le coût brut. ⚠️ Une conversation d'avant cette date garde
               le coût brut qui lui a été débité : elle sort de la fenêtre de 30 jours d'elle-même. */}
-          <p className="mt-1 text-xs text-ink-500" data-testid="agent-conso-base">
-            {t(
-              'Ce montant est celui qui est décompté de votre crédit, au tarif de la liste ci-dessus (commission comprise).',
-              'This amount is what is deducted from your credit, at the rates in the list above (commission included).',
-            )}
-          </p>
+          {!sansMontant && (
+            <p className="mt-1 text-xs text-ink-500" data-testid="agent-conso-base">
+              {t(
+                'Ce montant est celui qui est décompté de votre crédit, au tarif de la liste ci-dessus (commission comprise).',
+                'This amount is what is deducted from your credit, at the rates in the list above (commission included).',
+              )}
+            </p>
+          )}
         </div>
       )}
     </div>

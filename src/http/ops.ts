@@ -129,10 +129,11 @@ export interface OpsRouteDeps {
    */
   soldeAgent(tenantId: string): Promise<{ soldeMicroEur: number; mouvements: unknown[] } | null>;
   /**
-   * Recharge le solde. Rend le nouveau solde, ou `null` si l'espace est inconnu. `note` est signée
+   * Recharge le solde. Rend le nouveau solde, `null` si l'espace est inconnu, ou l'agence qui paie l'IA de ce marchand
+   * (0373) : rien n'est alors écrit. `note` est signée
    * (`noteSignee`) : le journal des mouvements garde qui a rechargé.
    */
-  rechargerAgent(tenantId: string, montantMicroEur: number, note: string): Promise<number | null>;
+  rechargerAgent(tenantId: string, montantMicroEur: number, note: string): Promise<number | null | { gereParAgence: string }>;
   /**
    * Révoque la clé de modèle d'un espace, chez Vercel puis chez nous. 🔴 À faire avant de supprimer un espace :
    * `agent_gateway_keys.tenant_id` est en `on delete cascade`, et sans révocation la clé survivrait chez Vercel,
@@ -550,6 +551,10 @@ export function registerOps(app: FastifyInstance, deps: OpsRouteDeps, garde: Pre
     // Espace inconnu : sans cette garde, la clé étrangère lèverait et l'identifiant mal tapé rendrait un 500
     // remplacé par la page d'erreur de Cloudflare, sur la seule route qui écrit de l'argent.
     if (solde === null) return reply.code(404).send({ error: 'espace inconnu' });
+    // Un marchand n'a pas de solde (0373) : un crédit posé chez lui ne servirait à rien.
+    if (typeof solde === 'object') {
+      return reply.code(409).send({ error: `l’IA de cet espace est payée par son agence, « ${solde.gereParAgence} » : rechargez l’espace de l’agence`, code: 'gere_par_agence' });
+    }
     // eslint-disable-next-line no-console
     console.log(JSON.stringify({ lvl: 'warn', msg: 'ops_recharge_agent', tenantId, montantMicroEur: montant, soldeMicroEur: solde, par, note, at: new Date().toISOString() }));
     await tracer(tenantId, par, 'ops.credit_ajoute', { montantMicroEur: montant });

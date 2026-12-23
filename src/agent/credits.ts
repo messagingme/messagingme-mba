@@ -46,7 +46,8 @@ export interface MouvementLu extends Omit<MouvementCredit, 'raison'> {
  * 🔴 SANS NOTE, délibérément : celle d'une recharge manuelle porte l'adresse de l'exploitant et sa raison interne
  * (`noteSignee`, `src/http/ops.ts`), qui n'ont rien à faire chez le client. L'écran dit la raison en clair.
  * `jour` (AAAA-MM-JJ, Paris) est posé sur les lignes qui agrègent une journée : les traductions (une ligne par jour
- * en base, migration 0190) et les tours d'agent (agrégés à la lecture, sinon ils noient tout le reste).
+ * en base, migration 0190) et les tours d'agent (agrégés à la lecture, sinon ils noient tout le reste) ; le premier du
+ * mois sur celles d'un marchand (raison `client`, chez son agence seulement, 0373), que `client` nomme.
  */
 export interface LigneHistorique {
   id: string;
@@ -61,5 +62,7 @@ export interface LigneHistorique {
   paiementId: string | null;
   /** Ce paiement a-t-il une facture chez Stripe ? L'écran n'offre le lien « Facture » que dans ce cas. */
   facture: boolean;
+  /** Le marchand dont l'IA a été payée par ce solde ; absent sur toute autre ligne. */
+  client?: string;
 }
 

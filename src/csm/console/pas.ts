@@ -95,7 +95,7 @@ export type IssueCsm =
   | { issue: 'occupee' }
   | { issue: 'introuvable' }
   | { issue: 'pleine' }
-  | { issue: 'budget'; cause: 'credit' | 'plafond' }
+  | { issue: 'budget'; cause: 'credit' | 'plafond' | 'agence' }
   | { issue: 'modele' }
   /**
    * Un geste de la console que le CSM n'attend pas : un essai que son dernier message n'a pas demandé (4.4 f), une étape

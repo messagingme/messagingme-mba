@@ -284,7 +284,7 @@ describe('get_setup_state : « Bien démarrer », par le dépôt de la route (CS
       agentIa: {
         gestion: {
           agents: { listToutes: async () => [] },
-          creditIa: { etat: async () => ({ acces: 'ok', illimite: false, soldeMicroEur: 1_000_000, consommationDuMoisMicroEur: 0, plafondMicroEur: null }) },
+          creditIa: { etat: async () => ({ acces: 'ok', illimite: false, soldeMicroEur: 1_000_000, consommationDuMoisMicroEur: 0, plafondMicroEur: null, agence: null }) },
           etatPourLint: async () => null,
         },
         repondeur: {

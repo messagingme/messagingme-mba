@@ -14,6 +14,7 @@ import { PgUserStore } from '../../src/user/store.pg';
 import { FakeQueue } from '../fake-queue';
 
 const url = process.env.DATABASE_URL ?? '';
+const SANS_IA = { mode: 'aucune' } as const;
 
 /**
  * 0367 : LES ESPACES MARCHANDS D'UNE AGENCE, sur une vraie base. L'isolation, le plafond de Free sous deux créations
@@ -43,7 +44,7 @@ describe.skipIf(!url)('0367 : les clients d’une agence', () => {
     return { ...e, id: r.apres.id };
   }
   async function client(agenceId: string, formule: 'base' | 'solo' | 'pro' = 'solo', nom = 'Boutique'): Promise<string> {
-    const r = await agences.creerMarchand(agenceId, nom, formule);
+    const r = await agences.creerMarchand(agenceId, nom, formule, SANS_IA);
     if (typeof r === 'string') throw new Error(r);
     espaces.push(r.id);
     return r.id;
@@ -85,7 +86,7 @@ describe.skipIf(!url)('0367 : les clients d’une agence', () => {
     expect(await offreDe(m)).toBe('pro');
     const liste = (await agences.marchands([a.id])).get(a.id)!;
     expect(liste.map((c) => [c.nom, c.formule, c.utilisateurs])).toEqual([['alpha', 'base', 0], ['Zeta', 'pro', 1]]);
-    expect(liste[0]).toMatchObject({ numero: null, creditIaMicroEur: 0, creditMessagesMicroEur: 0, code: expect.stringMatching(/.+/) });
+    expect(liste[0]).toMatchObject({ numero: null, ia: { mode: 'aucune', donneMicroEur: 0, resteMicroEur: 0, coutDuMoisMicroEur: 0 }, creditMessagesMicroEur: 0, code: expect.stringMatching(/.+/) });
     expect(liste[1]!.numero).toEqual({ numero: '+33 6 00 00 00 00', etat: 'relie', statutMeta: 'CONNECTED' });
     expect((await users.list(m)).find((u) => u.email === a.email)).toMatchObject({ role: 'admin', agence: true });
   });
@@ -93,7 +94,7 @@ describe.skipIf(!url)('0367 : les clients d’une agence', () => {
   it('🔴 le plafond de Free : la suivante est refusée, à la création comme au changement ; Solo et Pro passent', async () => {
     const a = await agence(1);
     const gratuit = await client(a.id, 'base');
-    expect(await agences.creerMarchand(a.id, 'De trop', 'base')).toBe('plafond_free');
+    expect(await agences.creerMarchand(a.id, 'De trop', 'base', SANS_IA)).toBe('plafond_free');
     const solo = await client(a.id, 'solo');
     expect(await agences.changerFormule(a.id, solo, 'base')).toBe('plafond_free');
     expect(await offreDe(solo)).toBe('solo');
@@ -104,7 +105,7 @@ describe.skipIf(!url)('0367 : les clients d’une agence', () => {
   it('🔴 deux créations simultanées à une place du plafond : une seule passe', async () => {
     const a = await agence(20);
     for (let i = 0; i < 19; i += 1) await client(a.id, 'base');
-    const r = await Promise.all([agences.creerMarchand(a.id, 'Vingtième', 'base'), agences.creerMarchand(a.id, 'De trop', 'base')]);
+    const r = await Promise.all([agences.creerMarchand(a.id, 'Vingtième', 'base', SANS_IA), agences.creerMarchand(a.id, 'De trop', 'base', SANS_IA)]);
     for (const x of r) if (typeof x !== 'string') espaces.push(x.id);
     expect(r.filter((x) => x === 'plafond_free')).toHaveLength(1);
     expect((await agences.marchands([a.id])).get(a.id)).toHaveLength(20);
@@ -128,7 +129,7 @@ describe.skipIf(!url)('0367 : les clients d’une agence', () => {
     const s1 = await agences.regler(a.tenantId, { nom: 'Agence', plafondFree: 20, suspendue: true });
     for (const t of [a.tenantId, m1, m2]) expect(await offreDe(t)).toBe('base');
     expect(await offreDe(autre)).toBe('pro');
-    expect(await agences.creerMarchand(a.id, 'Non', 'pro')).toBe('suspendue');
+    expect(await agences.creerMarchand(a.id, 'Non', 'pro', SANS_IA)).toBe('suspendue');
     expect(await agences.changerFormule(a.id, m1, 'pro')).toBe('suspendue');
     // Un second réglage garde la date de la suspension.
     const s2 = await agences.regler(a.tenantId, { nom: 'Agence renommée', plafondFree: 5, suspendue: true });

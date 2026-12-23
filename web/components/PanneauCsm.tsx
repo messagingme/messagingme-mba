@@ -928,7 +928,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     const code = codeDuRefus(err);
     const message = err instanceof Error && err.message ? err.message : t('Le CSM ne répond pas.', 'The assistant is not responding.');
     if ((statut === 409 && code === 'occupee') || statut === 524) return null;
-    if (statut === 402) return { texte: message, action: 'credit' };
+    if (statut === 402) return { texte: message, action: code === 'agence' ? null : 'credit' };
     if (statut === 409 || (statut === 404 && code === 'introuvable')) return { texte: message, action: 'nouvelle' };
     if (statut === 404 || statut === 503) {
       return { texte: t('L’accompagnement n’est pas encore ouvert sur votre espace.', 'Guidance is not open on your workspace yet.'), action: null };

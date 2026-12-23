@@ -12,6 +12,7 @@ import { journaliser } from '../lib/journal';
  *     n'est pas prévenu : il n'a rien à faire, c'est nous qui relevons son plafond. La marque se pose AVANT l'envoi (deux
  *     copies du balayage n'envoient qu'une fois), et se retire si Telegram n'a pas pris le message : l'heure suivante
  *     la retente, au lieu de la perdre pour le mois.
+ * Les marchands des agences (0373) suivent : leur clé garde d'avance ce qu'ils peuvent encore consommer. Aucune alerte.
  * Un espace qui échoue n'arrête pas les autres ; le balayage lève ensuite, en les nommant, pour que l'alerte parte.
  */
 export interface DepsPlafondIa {
@@ -19,6 +20,7 @@ export interface DepsPlafondIa {
     entreprises(): Promise<Array<{ tenantId: string; nom: string; consommationDuMoisMicroEur: number; plafondMicroEur: number }>>;
     marquerAlerte(tenantId: string, seuil: 80 | 100): Promise<boolean>;
     oublierAlerte(tenantId: string, seuil: 80 | 100): Promise<void>;
+    marchandsACle(espaceAgence: null): Promise<string[]>;
   };
   /**
    * La remontée du plafond de la clé d'un espace (`remonterPlafondCle`, qui LÈVE sur un échec : l'espace compte alors en
@@ -64,6 +66,16 @@ export async function balayerPlafondsIa(deps: DepsPlafondIa): Promise<{ remontee
     } catch (err) {
       journaliser('error', 'plafond_ia_espace_echec', { err, tenantId: e.tenantId });
       echecs.push(e.tenantId);
+    }
+  }
+  if (deps.remonterPlafond !== null) {
+    for (const m of await deps.acces.marchandsACle(null)) {
+      try {
+        if (await deps.remonterPlafond(m)) remontees += 1;
+      } catch (err) {
+        journaliser('error', 'plafond_ia_espace_echec', { err, tenantId: m });
+        echecs.push(m);
+      }
     }
   }
   if (echecs.length > 0) throw new Error(`plafond IA : ${echecs.length} espace(s) en échec : ${echecs.join(', ')}`);

@@ -130,6 +130,8 @@ function refuser(reply: FastifyReply, issue: Exclude<IssueCsm, { issue: 'ok' }>)
       return reply.code(402).send({
         error: issue.cause === 'plafond'
           ? 'le plafond de sécurité de l’IA de l’espace est atteint pour ce mois'
+          : issue.cause === 'agence'
+            ? 'l’accompagnement offert est épuisé et l’IA de cet espace est arrêtée par votre agence : voyez avec elle pour continuer'
           : 'l’accompagnement offert est épuisé et le crédit IA de l’espace est vide : rechargez-le pour continuer',
         code: issue.cause,
       });

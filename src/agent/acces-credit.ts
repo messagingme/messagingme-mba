@@ -11,8 +11,25 @@ import type { Pool } from 'pg';
  * `tests/credit-ia-acces-inventaire.test.ts` refuse une lecture du solde qui décide ailleurs.
  */
 
-/** `ok` ; `epuise` : prépayé, solde nul ou négatif ; `plafond` : Entreprise, plafond de sécurité du mois atteint. */
-export type AccesCreditIa = 'ok' | 'epuise' | 'plafond';
+/**
+ * `ok` ; `epuise` : prépayé, solde nul ou négatif ; `plafond` : Entreprise, plafond de sécurité du mois atteint ; `agence` :
+ * un marchand (0373) dont l'agence n'a pas ouvert l'IA, dont le budget est consommé, ou dont l'agence n'a plus de crédit. Il
+ * n'a rien à recharger et aucun e-mail à recevoir : on lui dit de voir avec elle. La base, elle, rend `epuise`.
+ */
+export type AccesCreditIa = 'ok' | 'epuise' | 'plafond' | 'agence';
+
+/** Ce que l'agence a choisi pour un marchand (0373) ; jamais choisi se lit `aucune`. */
+export const MODES_IA_AGENCE = ['aucune', 'budget', 'illimite'] as const;
+export type ModeIaAgence = (typeof MODES_IA_AGENCE)[number];
+
+/** L'IA d'un marchand telle qu'il la voit : JAMAIS un montant (décision de Julien, 2026-12-23), une part avec un budget. */
+export interface IaParAgence { nom: string; mode: ModeIaAgence; pourcentUtilise: number | null }
+
+/** La part consommée d'un budget, de 0 à 100 ; 100 seulement quand il n'en reste rien, puisqu'à 100 l'IA est arrêtée. */
+export function pourcentDuBudget(donneMicroEur: number, resteMicroEur: number): number {
+  if (resteMicroEur <= 0 || donneMicroEur <= 0) return 100;
+  return Math.min(99, Math.max(0, Math.floor(((donneMicroEur - resteMicroEur) / donneMicroEur) * 100)));
+}
 
 /** Ce que montrent l'onglet Crédit IA, la page des agents et Claude. Montants en micro-euros, au prix client. */
 export interface EtatCreditIa {
@@ -24,6 +41,8 @@ export interface EtatCreditIa {
   consommationDuMoisMicroEur: number;
   /** Le plafond de sécurité du mois, celui de l'espace ou le défaut ; `null` hors Entreprise. */
   plafondMicroEur: number | null;
+  /** Un marchand : son IA vient de son agence. Son solde vaut 0 et ne dit rien. `null` pour tout autre espace. */
+  agence: IaParAgence | null;
 }
 
 /**
@@ -32,6 +51,9 @@ export interface EtatCreditIa {
  * son solde est la limite de ce qu'il a payé, au centime près.
  */
 const CACHE_ENTREPRISE_MS = 10_000;
+
+/** Le refus d'un marchand porte le nom de sa cause : son agence (la base ne rend que `ok` ou `epuise` pour lui). */
+const duMarchand = (acces: AccesCreditIa, marchand: boolean): AccesCreditIa => (marchand && acces !== 'ok' ? 'agence' : acces);
 
 export class PgAccesCreditIaStore {
   private readonly cache = new Map<string, { lu: number; acces: AccesCreditIa }>();
@@ -48,14 +70,15 @@ export class PgAccesCreditIaStore {
     const t = this.maintenant();
     const c = this.cache.get(tenantId);
     if (c !== undefined && t - c.lu < CACHE_ENTREPRISE_MS) return c.acces;
-    const { rows } = await this.pool.query<{ acces: AccesCreditIa; illimite: boolean }>(
-      `select acces_credit_ia($1::uuid, $2::bigint) as acces, offre_de_l_espace($1::uuid) = 'entreprise' as illimite`,
+    const { rows } = await this.pool.query<{ acces: AccesCreditIa; illimite: boolean; marchand: boolean }>(
+      `select acces_credit_ia($1::uuid, $2::bigint) as acces, offre_de_l_espace($1::uuid) = 'entreprise' as illimite,
+              payeur_ia($1::uuid) <> $1::uuid as marchand`,
       [tenantId, this.plafondParDefautMicroEur],
     );
     const l = rows[0];
     // Un espace inconnu n'a rien à dépenser : un accès implicite ferait payer une consommation que personne n'a autorisée.
-    const acces: AccesCreditIa = l?.acces ?? 'epuise';
-    if (l?.illimite === true) this.cache.set(tenantId, { lu: t, acces });
+    const acces: AccesCreditIa = duMarchand(l?.acces ?? 'epuise', l?.marchand === true);
+    if (l?.illimite === true && !l.marchand) this.cache.set(tenantId, { lu: t, acces });
     else this.cache.delete(tenantId);
     return acces;
   }
@@ -63,7 +86,7 @@ export class PgAccesCreditIaStore {
   /** L'espace est-il illimité (une Entreprise) ? Lu sans cache : un écran, un achat, une alerte. */
   async illimite(tenantId: string): Promise<boolean> {
     const { rows } = await this.pool.query<{ illimite: boolean }>(
-      `select offre_de_l_espace($1::uuid) = 'entreprise' as illimite`,
+      `select offre_de_l_espace($1::uuid) = 'entreprise' and payeur_ia($1::uuid) = $1::uuid as illimite`,
       [tenantId],
     );
     return rows[0]?.illimite === true;
@@ -73,6 +96,7 @@ export class PgAccesCreditIaStore {
   async etat(tenantId: string): Promise<EtatCreditIa> {
     const { rows } = await this.pool.query<{
       acces: AccesCreditIa; illimite: boolean; solde: string; conso: string; plafond: string | null;
+      agence_nom: string | null; ia_agence: ModeIaAgence | null; donne: string | null; reste: string | null;
     }>(
       `select acces_credit_ia($1::uuid, $2::bigint) as acces,
               offre_de_l_espace($1::uuid) = 'entreprise' as illimite,
@@ -80,24 +104,49 @@ export class PgAccesCreditIaStore {
               case when offre_de_l_espace($1::uuid) = 'entreprise' then consommation_ia_du_mois($1::uuid) else 0 end as conso,
               case when offre_de_l_espace($1::uuid) = 'entreprise'
                    then coalesce((select t.entreprise_plafond_ia_micro_eur from tenants t where t.id = $1::uuid), $2::bigint)
-              end as plafond`,
+              end as plafond,
+              a.nom as agence_nom, a.ia_agence, a.ia_agence_donne_micro_eur as donne, a.ia_agence_reste_micro_eur as reste
+         from (select 1) un
+         left join (select g.nom, t.ia_agence, t.ia_agence_donne_micro_eur, t.ia_agence_reste_micro_eur
+                      from tenants t join agences g on g.id = t.agence_id where t.id = $1::uuid) a on true`,
       [tenantId, this.plafondParDefautMicroEur],
     );
     const l = rows[0];
+    if (l != null && l.agence_nom !== null) {
+      const mode = l.ia_agence ?? 'aucune';
+      return {
+        acces: duMarchand(l.acces, true), illimite: false, soldeMicroEur: 0, consommationDuMoisMicroEur: 0, plafondMicroEur: null,
+        agence: { nom: l.agence_nom, mode, pourcentUtilise: mode === 'budget' ? pourcentDuBudget(Number(l.donne), Number(l.reste)) : null },
+      };
+    }
     return {
       acces: l?.acces ?? 'epuise',
       illimite: l?.illimite === true,
       soldeMicroEur: Number(l?.solde ?? 0),
       consommationDuMoisMicroEur: Number(l?.conso ?? 0),
       plafondMicroEur: l?.plafond == null ? null : Number(l.plafond),
+      agence: null,
     };
   }
 
   /**
    * La marge que la clé Vercel d'un espace garde au-dessus de ce qu'il a consommé : le plafond du mois pour une
    * Entreprise (sa clé ne doit jamais couper avant notre plafond), zéro pour un prépayé (sa clé suit ce qu'il a payé).
+   * Un marchand (0373) : ce qu'il peut encore consommer, la poche de son agence, bornée par le reste de son budget.
    */
   async margeDeCle(tenantId: string): Promise<number> {
+    const { rows } = await this.pool.query<{ agence: string; a_jour: boolean; mode: ModeIaAgence | null; reste: string }>(
+      `select g.tenant_id as agence, g.suspendue_le is null as a_jour, t.ia_agence as mode, t.ia_agence_reste_micro_eur as reste
+         from tenants t join agences g on g.id = t.agence_id where t.id = $1::uuid`,
+      [tenantId],
+    );
+    const m = rows[0];
+    if (m) {
+      if (!m.a_jour || m.mode === null || m.mode === 'aucune') return 0;
+      const a = await this.etat(m.agence);
+      const poche = Math.max(0, a.illimite ? (a.plafondMicroEur ?? this.plafondParDefautMicroEur) : a.soldeMicroEur);
+      return m.mode === 'illimite' ? poche : Math.min(poche, Math.max(0, Number(m.reste)));
+    }
     const e = await this.etat(tenantId);
     return e.illimite ? (e.plafondMicroEur ?? this.plafondParDefautMicroEur) : 0;
   }
@@ -119,6 +168,20 @@ export class PgAccesCreditIaStore {
     return rows.map((r) => ({
       tenantId: r.id, nom: r.name, consommationDuMoisMicroEur: Number(r.conso), plafondMicroEur: Number(r.plafond), cle: r.cle,
     }));
+  }
+
+  /**
+   * Les marchands qui ont une clé de modèle et une IA ouverte (0373), ceux d'UNE agence (son espace) ou tous : leur plafond
+   * suit le crédit de l'agence, donc se remonte quand elle recharge, et au balayage horaire.
+   */
+  async marchandsACle(espaceAgence: string | null): Promise<string[]> {
+    const { rows } = await this.pool.query<{ id: string }>(
+      `select t.id from tenants t join agences g on g.id = t.agence_id join agent_gateway_keys k on k.tenant_id = t.id
+        where g.suspendue_le is null and t.ia_agence in ('budget', 'illimite') and ($1::uuid is null or g.tenant_id = $1::uuid)
+        order by t.id`,
+      [espaceAgence],
+    );
+    return rows.map((r) => r.id);
   }
 
   /**

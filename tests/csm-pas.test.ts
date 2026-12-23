@@ -472,6 +472,8 @@ describe('qui paie le pas', () => {
     expect(await unPas(m.deps, qui)).toEqual({ issue: 'budget', cause: 'credit' });
     m.poserAcces('plafond');
     expect(await unPas(m.deps, qui)).toEqual({ issue: 'budget', cause: 'plafond' });
+    m.poserAcces('agence');
+    expect(await unPas(m.deps, qui)).toEqual({ issue: 'budget', cause: 'agence' });
     expect(m.appelsModele).toEqual([]);
   });
 

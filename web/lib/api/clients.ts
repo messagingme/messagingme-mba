@@ -13,24 +13,34 @@ export type FormuleAgence = (typeof FORMULES_AGENCE)[number];
 /** La formule telle que l'écran la nomme (`nomDeLOffre`). */
 export const offreDeLaFormule = (f: FormuleAgence): NomOffre => (f === 'base' ? 'free' : f);
 
+/** L'IA d'un client (0373), payée par le Crédit IA de l'agence : fermée, un budget donné une fois, ou illimitée. */
+export const MODES_IA = ['aucune', 'budget', 'illimite'] as const;
+export type ModeIa = (typeof MODES_IA)[number];
+/** Le budget part en euros entiers ; redonné à qui en a déjà un, il s'y ajoute. */
+export type ReglageIa = { mode: 'aucune' | 'illimite' } | { mode: 'budget'; euros: number };
+/** Les bornes du serveur (`src/http/clients-agence.ts`). */
+export const BUDGET_IA_MAX_EUROS = 10_000;
+
 export interface ClientAgence {
   id: string;
   code: string;
   nom: string;
   formule: FormuleAgence;
   numero: { numero: string | null; etat: 'relie' | 'delie' | 'coupe'; statutMeta: string | null } | null;
-  creditIaMicroEur: number;
+  ia: { mode: ModeIa; donneMicroEur: number; resteMicroEur: number; coutDuMoisMicroEur: number };
   creditMessagesMicroEur: number;
   utilisateurs: number;
 }
 export interface ClientsAgence { agence: { nom: string; plafondFree: number; suspendue: boolean }; clients: ClientAgence[] }
 
-const ecrire = <T>(chemin: string, method: 'POST' | 'PATCH', corps: unknown): Promise<T> =>
+const ecrire = <T>(chemin: string, method: 'POST' | 'PATCH' | 'PUT', corps: unknown): Promise<T> =>
   request<T>(chemin, { method, body: JSON.stringify(corps) });
 
 export const lireClients = (tenantId: string): Promise<ClientsAgence> => request<ClientsAgence>(`/tenants/${tenantId}/clients`);
-export const creerClient = (tenantId: string, nom: string, formule: FormuleAgence): Promise<{ id: string }> =>
-  ecrire(`/tenants/${tenantId}/clients`, 'POST', { nom, formule });
+export const creerClient = (tenantId: string, nom: string, formule: FormuleAgence, ia: ReglageIa): Promise<{ id: string }> =>
+  ecrire(`/tenants/${tenantId}/clients`, 'POST', { nom, formule, ia });
+export const reglerIaClient = (tenantId: string, clientId: string, ia: ReglageIa): Promise<unknown> =>
+  ecrire(`/tenants/${tenantId}/clients/${clientId}/ia`, 'PUT', ia);
 export const changerFormuleClient = (tenantId: string, clientId: string, formule: FormuleAgence): Promise<unknown> =>
   ecrire(`/tenants/${tenantId}/clients/${clientId}`, 'PATCH', { formule });
 /** Le compte invité administre l'espace du client. `emailSent` faux : l'invitation existe, l'e-mail n'est pas parti. */

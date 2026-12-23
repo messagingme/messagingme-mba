@@ -372,7 +372,8 @@ export async function lireMiseEnService(deps: DepsMiseEnService, tenantId: strin
   })));
   // 🔴 « Bien démarrer » reste hors d'`etatMiseEnService` : il ne la reçoit pas, l'étape suivante ne peut donc pas en dépendre.
   return { nom_espace: nomEspace, ...etatMiseEnService({
-    offre, soldeMicroEur: creditIa === null ? null : creditIa.soldeMicroEur, numero, agents, reglages, widgets,
+    // Un marchand n'a pas de solde (0373) : son IA vient de son agence, rien à recharger ni aucun montant.
+    offre, soldeMicroEur: creditIa === null || creditIa.agence !== null ? null : creditIa.soldeMicroEur, numero, agents, reglages, widgets,
     ...(soldeWhatsapp !== null ? { soldeWhatsappMicroEur: soldeWhatsapp } : {}),
     ...(creditIa !== null ? { creditIa: { illimite: creditIa.illimite, plafondAtteint: creditIa.acces === 'plafond' } } : {}),
     ...(etatLigne !== null ? { etatLigne } : {}),

@@ -3,6 +3,7 @@ import type { AgentComplet, PatchAgent, StatutAgent } from './agent-store';
 import { CampEnConflit, ContactInconnuChange, FicheAgentPerimee, LabelAgentDejaPris } from './agent-store';
 import { fichePatchSchema, type FicheAgentContenu } from './fiche';
 import { avertissements, manquesAvantActivation, type EtatPourLint, type ManqueFiche } from './setup/lint';
+import type { AccesCreditIa } from './acces-credit';
 import { CreditInsuffisantPourCle, PLAFOND_GATEWAY_MIN_DOLLARS } from './provisionner-cle';
 import { IDS_MODELES_CHOISIS } from './modeles';
 import { estUuid, nonEmpty } from '../http/scope';
@@ -103,6 +104,8 @@ export interface DepsGestionAgents {
    * provisionnement éteint. Câblée, elle est impérative et appelée avant `create` : son échec refuse la création.
    */
   assurerCleModele?(tenantId: string): Promise<unknown>;
+  /** L'accès au Crédit IA (`PgAccesCreditIaStore`) : le refus d'une clé dit à un marchand de voir avec son agence (0373). */
+  creditIa: { acces(tenantId: string): Promise<AccesCreditIa> };
   /**
    * L'historique des réglages (`PgHistoriqueStore`), où chaque modification de la fiche laisse sa ligne
    * `fiche_agent`. Requis : un câblage qui l'oublierait ne compile pas, au lieu de ne rien journaliser en silence.
@@ -133,6 +136,7 @@ export interface AuteurModification {
 
 const CREDIT_INSUFFISANT =
   `crédit insuffisant pour créer un agent : il en faut au moins l'équivalent de ${PLAFOND_GATEWAY_MIN_DOLLARS} $. Rechargez le crédit des agents IA, puis réessayez.`;
+const IA_FERMEE_PAR_AGENCE = 'l’IA de cet espace est gérée par votre agence, et elle n’est pas ouverte ou son budget est atteint : voyez avec elle pour créer un agent.';
 const AGENT_ACTIF_INCOMPLET =
   'agent actif : cette modification le rendrait incomplet. Complétez-la, ou désactivez l’agent avant de le remanier.';
 
@@ -159,7 +163,9 @@ export async function creerAgent(
       // 422, jamais 5xx (Cloudflare en remplacerait le corps). Journalisé côté serveur en plus : ce refus est la
       // seule trace côté client.
       journaliser('error', 'cle_modele_non_provisionnee', { err, tenantId });
-      if (err instanceof CreditInsuffisantPourCle) return refus(422, CREDIT_INSUFFISANT);
+      if (err instanceof CreditInsuffisantPourCle) {
+        return refus(422, await deps.creditIa.acces(tenantId) === 'agence' ? IA_FERMEE_PAR_AGENCE : CREDIT_INSUFFISANT);
+      }
       return refus(422, 'la clé de modèle de cet espace n’a pas pu être créée. Réessayez dans un instant.');
     }
   }
