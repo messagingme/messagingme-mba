@@ -115,7 +115,7 @@ describe('le câblage du bloc', () => {
       // Aucune pièce notée par défaut : un champ ordinaire part tel quel.
       pieces: { liensPossibles: async () => [] },
       secretPiece: SECRET_PIECE,
-      baseApi: 'https://api.messagingme.app',
+      baseApi: async () => 'https://api.messagingme.app',
       ...reste,
     };
   };

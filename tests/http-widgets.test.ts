@@ -129,7 +129,7 @@ function monter(o: {
   const server = buildServer({
     queue: new FakeQueue(),
     auth: { users: noUsers, secret: SECRET },
-    widgets: { gestion, numero: async () => (o.numero === undefined ? NUMERO : o.numero), baseApi: BASE_API },
+    widgets: { gestion, numero: async () => (o.numero === undefined ? NUMERO : o.numero), baseApi: async () => BASE_API },
   });
   return { server, cap, lignes };
 }
@@ -652,7 +652,7 @@ describe('le câblage', () => {
     const b = bloc('\n  const widgetsDeLaConsole: DepsWidgets = {');
     expect(b).toContain('gestion: gestionDesWidgetsEnBase(pool, offres)');
     // La même base que l'adresse d'un webhook entrant : la route vit sur l'API.
-    expect(b).toContain('baseApi: adressesApi.avecPrefixe');
+    expect(b).toContain('baseApi: adresses.api');
     // Le même numéro que le script public, donc le même lien que la bulle ouvrira.
     expect(b).toContain('numero: (tenant) => phoneStatusStore.getPhoneNumber(tenant)');
   });

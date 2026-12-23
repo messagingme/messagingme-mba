@@ -64,7 +64,7 @@ function monter(o: { suspendue?: boolean; plafondFree?: number } = {}) {
         getById: async () => null,
         getTenantName: async () => 'Boutique',
       },
-      createInviteToken: async () => 'jeton', appUrl: 'https://console.exemple.test',
+      createInviteToken: async () => 'jeton', consoleDe: async () => 'https://console.exemple.test',
     },
     audit: async (tenantId, _acteur, action, _cible, detail) => { audit.push({ tenantId, action, detail }); },
     invaliderOffre: (t) => { invalides.push(t); },

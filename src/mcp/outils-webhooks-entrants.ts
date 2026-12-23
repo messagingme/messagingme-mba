@@ -14,6 +14,7 @@ import type { AuditSink } from '../audit/journal';
 import { LimiteOffreError, corpsRefusLimite } from '../offres/refus';
 import type { DepotWebhooksAuOui } from '../mise-en-ligne/envois';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
+import type { AdresseParEspace } from '../agences/adresses';
 import { boutonDuOui } from './outils-mise-en-ligne';
 import { LISTES } from './ecran';
 
@@ -33,7 +34,7 @@ export interface DepsWebhooksEntrantsMcp {
   /** Le MÊME dépôt que l'écran Webhooks (`PgWebhookStore`, passé entier : ses méthodes lisent `this`). */
   depot: DepotWebhooksAuOui;
   /** La MÊME base des adresses publiques que l'écran (`adressesApi.avecPrefixe`). */
-  baseUrl: string;
+  baseUrl: AdresseParEspace;
   /** Le MÊME journal que les routes de l'écran. */
   audit: AuditSink;
 }

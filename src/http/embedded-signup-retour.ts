@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import type { AdresseParEspace } from '../agences/adresses';
 import { journaliser } from '../lib/journal';
 import { messageDe } from '../lib/erreur';
 import type { IssueRetour } from '../../web/lib/partage/parcours-connexion';
@@ -100,6 +101,8 @@ export interface EmbeddedSignupRetourDeps {
   adresseRetour: string;
   /** La console (`APP_URL`), où le client revient. */
   adresseConsole: string;
+  /** La console de l'espace de l'état : celle de son agence pour un marchand. */
+  consoleDe: AdresseParEspace;
   /**
    * Le membre qui est parti chez Meta peut-il encore connecter le numéro de cet espace (membre actif, admin effectif,
    * espace non suspendu) ? Relu au retour : l'état vaut une heure, un rôle retiré entre-temps ne doit pas relier un
@@ -126,13 +129,14 @@ const raisonDe = (v: unknown): string | null => (typeof v === 'string' && /^[a-z
  */
 export function registerEmbeddedSignupRetour(app: FastifyInstance, deps: EmbeddedSignupRetourDeps): void {
   const console_ = deps.adresseConsole.replace(/\/+$/, '');
-  const vers = (issue: IssueRetour, cause?: string | null) =>
-    `${console_}/connecter-whatsapp?connexion=${issue}${cause ? `&cause=${encodeURIComponent(cause)}` : ''}`;
+  const versLa = (laConsole: string) => (issue: IssueRetour, cause?: string | null) =>
+    `${laConsole}/connecter-whatsapp?connexion=${issue}${cause ? `&cause=${encodeURIComponent(cause)}` : ''}`;
 
   app.get('/embedded-signup/retour', async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
     const etat = lireEtat(deps.secret, q['state']);
-    if (!etat) return reply.redirect(vers('lien_invalide'), 303);
+    if (!etat) return reply.redirect(versLa(console_)('lien_invalide'), 303);
+    const vers = versLa(await deps.consoleDe(etat.t).catch(() => console_));
     let autorise = false;
     try {
       autorise = await deps.autorise(etat.t, etat.u);

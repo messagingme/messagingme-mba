@@ -581,7 +581,7 @@ export const modelesInertes: Pick<DepsGestionModeles, 'getPublishedFlow' | 'indi
     allocate: async () => { throw new Error('valeur inerte : traçage des liens éteint'); },
     // Aucun lien en base : rien à remettre en l'état, rien de périmé.
     liens: { getByCode: async () => null, confirm: async () => {}, deconfirmer: async () => {}, listByTemplates: async () => [] },
-    lienDe: (code: string) => code,
+    lienDe: async (_t: string, code: string) => code,
     destinations: async () => new Map(),
   },
 };
@@ -600,13 +600,13 @@ export const documentsInertes: DepsEnvoiPublic['documents'] = {
   places: { prendre: neDevraitPasEtreAppelee('documents.places.prendre') },
 };
 
-export const membresInertes: Pick<UsersRouteDeps, 'audit' | 'createInviteToken' | 'lienInvitation' | 'mfa' | 'appUrl' | 'opsEmails'> = {
+export const membresInertes: Pick<UsersRouteDeps, 'audit' | 'createInviteToken' | 'lienInvitation' | 'mfa' | 'consoleDe' | 'opsEmails'> = {
   audit: journalMuet,
   createInviteToken: neDevraitPasEtreAppelee('createInviteToken'),
   lienInvitation: neDevraitPasEtreAppelee('lienInvitation'),
   mfa: { reinitialiserDansEspace: neDevraitPasEtreAppelee('reinitialiserDansEspace') },
   // Absente : aucun e-mail d'invitation ne partait. Une adresse vide produit le même saut.
-  appUrl: '',
+  consoleDe: async () => '',
   // Personne n'est exploitant : la réinitialisation n'est de toute façon pas appelée ici.
   opsEmails: [],
 };
@@ -783,7 +783,7 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
       setRole: neDevraitPasEtreAppelee('envois.equipe.setRole'), setDisabled: neDevraitPasEtreAppelee('envois.equipe.setDisabled'),
       deleteUser: neDevraitPasEtreAppelee('envois.equipe.deleteUser'), roleDInvitation: neDevraitPasEtreAppelee('envois.equipe.roleDInvitation'),
     },
-    invitation: { createInviteToken: neDevraitPasEtreAppelee('envois.equipe.createInviteToken'), appUrl: 'https://console.example' },
+    invitation: { createInviteToken: neDevraitPasEtreAppelee('envois.equipe.createInviteToken'), consoleDe: async () => 'https://console.example' },
   },
   numero: {
     delierNumero: neDevraitPasEtreAppelee('envois.numero.delierNumero'), relierNumero: neDevraitPasEtreAppelee('envois.numero.relierNumero'),
@@ -792,7 +792,7 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     numeroDeLEspace: neDevraitPasEtreAppelee('envois.numero.numeroDeLEspace'),
   },
   // Les webhooks entrants (B10, livraison 7a).
-  webhooks: { depot: webhooksInertes('envois.webhooks'), baseUrl: 'https://api.example' },
+  webhooks: { depot: webhooksInertes('envois.webhooks'), baseUrl: async () => 'https://api.example' },
   // L'e-mail (B10, livraison 7b).
   email: emailInerteAuOui('envois.email'),
   // Les formulaires WhatsApp (B10, livraison 7c).
@@ -887,7 +887,7 @@ export const mcpWidgetsInertes: Pick<DepsMcp, 'widgets' | 'scenarios'> = {
 offres: offresToutOuvert,
     },
     numero: async () => null,
-    baseApi: 'https://api.inerte.test',
+    baseApi: async () => 'https://api.inerte.test',
   },
   scenarios: { listResume: async () => [] },
 };
@@ -1381,7 +1381,7 @@ export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrant
   // L'e-mail (B10, livraison 7b), étalé avec les webhooks dans les cinq montages.
   email: emailInerte('email'),
   // Les webhooks entrants (B10, livraison 7a), étalés avec les sortants dans les cinq montages.
-  webhooksEntrants: { depot: webhooksInertes('webhooksEntrants'), baseUrl: 'https://api.example', audit: async () => {} },
+  webhooksEntrants: { depot: webhooksInertes('webhooksEntrants'), baseUrl: async () => 'https://api.example', audit: async () => {} },
   evenements: {
     gestion: {
       adresses: {
@@ -1714,7 +1714,7 @@ export const mcpWoocommerceInerte: Pick<DepsMcp, 'woocommerce'> = {
       supprimerWebhook: neDevraitPasEtreAppelee('woocommerce.supprimerWebhook'),
       chiffrementPret: true,
       baseApi: 'https://api.exemple.fr',
-      baseConsole: 'https://console.exemple.fr',
+      baseConsole: async () => 'https://console.exemple.fr',
     },
     lignes: {
       store: {

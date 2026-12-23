@@ -31,7 +31,18 @@ import { ACCES_SUSPENDU_EVENT, OFFRE_REFUSEE_EVENT, estAccesSuspendu, lireRefusO
  * ⚠️ `NEXT_PUBLIC_*` est FIGÉ AU BUILD. Changer cette variable sur Vercel n'a d'effet qu'au déploiement
  * suivant : la modifier sans redéployer ne fait rien du tout, en silence.
  */
-export const BASE = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '') || '/api/backend';
+const NOTRE_BASE = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '') || '/api/backend';
+
+/**
+ * 🔴 SOUS L'ADRESSE D'UNE AGENCE (`<agence>.<NEXT_PUBLIC_DOMAINE_AGENCES>`), l'API s'appelle par son nom neutre : le nôtre se
+ * lirait dans chaque requête du navigateur. Choisi d'après la page, un seul build sert toutes les agences.
+ */
+export function baseDeLaPage(hote: string, domaine: string, notre: string): string {
+  return domaine !== '' && hote.toLowerCase().endsWith(`.${domaine}`) ? `https://api.${domaine}` : notre;
+}
+export const BASE = baseDeLaPage(
+  typeof window === 'undefined' ? '' : window.location.hostname, process.env.NEXT_PUBLIC_DOMAINE_AGENCES ?? '', NOTRE_BASE,
+);
 
 /**
  * La langue de BASE de la console (français ou anglais, `baseDe`), lue à la SOURCE plutôt que par le contexte React, par la

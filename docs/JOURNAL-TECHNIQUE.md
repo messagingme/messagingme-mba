@@ -5,6 +5,20 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : les adresses d'une agence, console et API sous un domaine neutre
+
+Lot 2 de la marque blanche, étape 2. Le client d'une agence entre par l'adresse de son agence, et ce que ses contacts reçoivent
+(liens, fichiers, widgets) part d'une API sans notre nom. Rien ne change tant que `DOMAINE_AGENCES` est vide.
+
+- **Le CORS ne lit pas la base**, contrairement à la conception : le domaine est à nous, donc aucun de ses noms n'est à un tiers, et
+  une liste tirée des marques validées aurait enfermé dehors les clients d'une agence dont la marque est retirée.
+- **Une adresse devient une fonction de l'espace** là où elle était un texte figé au démarrage. Le rappel de smsmode, l'adresse de
+  retour déclarée chez Meta et les pages de paiement gardent la nôtre : aucun marchand ne les lit.
+- **Relecture** : le lien d'un mot de passe perdu acceptait tout nom du domaine, même jamais ouvert ; il ne choisit plus que parmi
+  les adresses en service. Et l'espace d'un client créé à l'instant passait trente secondes pour un client direct.
+- **Deux pièges évités** : valider une marque avant que son adresse réponde aurait envoyé des invitations mortes ; la politique de
+  sécurité des pages, figée au build avec le nom de notre API, aurait bloqué chaque appel d'une page d'agence.
+
 ## 2026-12-24 : le CSM dans l'Inbox, ce que l'essai réel a montré (essai 426)
 
 En direct, sans plan : quatre retouches isolées, trouvées en jouant l'essai dans la console le matin de la mise en production. Aucune

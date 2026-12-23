@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { TEXTE_ATTESTATION_SHOPIFY } from '../../web/lib/partage/shopify-messages';
+import type { AdresseParEspace } from '../agences/adresses';
 import { journaliser } from '../lib/journal';
 import { adresseBoutique } from './adresse';
 import { lienAutorisation, type ClesWoo, type RefusWoo } from './api';
@@ -73,7 +74,8 @@ export interface DepsGestionWoo {
   /** `PUBLIC_API_URL` : le retour de WooCommerce, la page de retour de Claude Code et nos webhooks s'en dérivent. */
   baseApi: string;
   /** `APP_URL` : le retour de la porte console. */
-  baseConsole: string;
+  /** La console de l'espace, où la boutique ramène. */
+  baseConsole: AdresseParEspace;
   now?: () => number;
 }
 
@@ -102,7 +104,7 @@ export async function demanderBranchement(
     adresse,
     nomApp: nomApplicationWoo(await deps.store.nomEspace(tenantId)),
     jeton,
-    retour: origine === 'console' ? adresseRetourConsoleWoo(deps.baseConsole) : adresseRetourWoo(deps.baseApi),
+    retour: origine === 'console' ? adresseRetourConsoleWoo(await deps.baseConsole(tenantId)) : adresseRetourWoo(deps.baseApi),
     rappel: adresseRappelWoo(deps.baseApi),
   });
   journaliser('info', 'woocommerce_branchement_demande', { tenantId, origine });

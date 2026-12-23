@@ -5,6 +5,7 @@ import { preparerConfigurationWebhook } from '../webhook-entrant/configuration';
 import type {
   IssueCreationWebhook, IssueModificationWebhook, IssueSuppressionWebhook, WebhookInput, WebhookRow,
 } from '../webhook-entrant/modele';
+import type { AdresseParEspace } from '../agences/adresses';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 
@@ -38,8 +39,8 @@ export interface WebhooksAdminRouteDeps {
    */
   audit: AuditSink;
   webhooks: WebhooksDep;
-  /** Base publique des URLs (`config.APP_URL`) : l'écran affiche l'URL complète à coller chez le tiers. */
-  baseUrl: string;
+  /** La base publique des adresses de l'espace : l'écran affiche l'URL complète à coller chez le tiers. */
+  baseUrl: AdresseParEspace;
 }
 
 /** Ce que les gestes d'un webhook demandent : le dépôt, le journal et la base des adresses, ceux de la route. */
@@ -72,7 +73,7 @@ export async function creerWebhook(
   const { id, code } = issue;
   // Ni `code` ni l'URL : le code est le secret de cette adresse. L'identifiant interne suffit à la retrouver.
   await makeJournal(deps.audit)(tenant, auteur, 'webhook.cree', { kind: 'webhook', id }, { workflowId: parsed.input.workflowId });
-  return { ok: true, valeur: { id, code, url: urlPublique(deps.baseUrl, code), input: parsed.input } };
+  return { ok: true, valeur: { id, code, url: urlPublique(await deps.baseUrl(tenant), code), input: parsed.input } };
 }
 
 /**
@@ -128,11 +129,11 @@ export async function oublierContenuWebhook(deps: Pick<DepsGestesWebhook, 'webho
 
 export function registerWebhooksAdmin(app: FastifyInstance, deps: WebhooksAdminRouteDeps, garde: Guard): void {
   const opts = { preHandler: garde };
-  const avecUrl = (w: WebhookRow): WebhookRow & { url: string } => ({ ...w, url: urlPublique(deps.baseUrl, w.code) });
+  const avecUrl = (base: string) => (w: WebhookRow): WebhookRow & { url: string } => ({ ...w, url: urlPublique(base, w.code) });
 
   app.get('/tenants/:tenantId/webhooks', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    return reply.code(200).send({ webhooks: (await deps.webhooks.list(tenant)).map(avecUrl) });
+    return reply.code(200).send({ webhooks: (await deps.webhooks.list(tenant)).map(avecUrl(await deps.baseUrl(tenant))) });
   });
 
   app.get('/tenants/:tenantId/webhooks/:id', opts, async (req, reply) => {
@@ -140,7 +141,7 @@ export function registerWebhooksAdmin(app: FastifyInstance, deps: WebhooksAdminR
     const { id } = req.params as { id: string };
     const w = await deps.webhooks.get(tenant, id);
     if (!w) return reply.code(404).send({ error: WEBHOOK_INCONNU });
-    return reply.code(200).send({ webhook: avecUrl(w) });
+    return reply.code(200).send({ webhook: avecUrl(await deps.baseUrl(tenant))(w) });
   });
 
   app.post('/tenants/:tenantId/webhooks', opts, async (req, reply) => {

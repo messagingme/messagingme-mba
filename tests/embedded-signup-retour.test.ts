@@ -62,13 +62,14 @@ describe('l’adresse de Meta', () => {
 });
 
 describe('GET /embedded-signup/retour', () => {
-  function monter(issue: IssueTerminer | Error = { ok: true, connected: true, aActiver: false }, autorise: boolean | Error = true) {
+  function monter(issue: IssueTerminer | Error = { ok: true, connected: true, aActiver: false }, autorise: boolean | Error = true, consoleDe: () => string = () => 'https://console.exemple.test') {
     const terminees: Array<{ tenant: string; userId: string; code: string; adresse: string; coexistence: boolean }> = [];
     const annulees: Array<{ tenant: string; raison: string | null }> = [];
     const deps: EmbeddedSignupRetourDeps = {
       secret: SECRET,
       adresseRetour: 'https://api.exemple.test/embedded-signup/retour',
       adresseConsole: 'https://console.exemple.test/',
+      consoleDe: async () => consoleDe(),
       autorise: async () => { if (autorise instanceof Error) throw autorise; return autorise; },
       terminer: async (tenant, auteur, code, adresse, coexistence) => {
         terminees.push({ tenant, userId: auteur.auth.userId, code, adresse, coexistence });
@@ -102,6 +103,13 @@ describe('GET /embedded-signup/retour', () => {
       expect(m.terminees).toEqual([]);
       expect(m.annulees).toEqual([]);
     }
+  });
+
+  it('🔴 parti de la console d’une agence, le client y revient ; adresse illisible, il revient quand même', async () => {
+    const chez = monter(undefined, true, () => 'https://paul.agences.exemple');
+    expect(lieu(await chez.app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${etat()}` }))).toBe('https://paul.agences.exemple/connecter-whatsapp?connexion=ok');
+    const panne = monter(undefined, true, () => { throw new Error('base muette'); });
+    expect(lieu(await panne.app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${etat()}` }))).toBe('https://console.exemple.test/connecter-whatsapp?connexion=ok');
   });
 
   it('🔴 un état faux ou absent : rien n’est relié, la console dit « lien invalide »', async () => {

@@ -15,6 +15,7 @@ import {
 import { enConflitAvec, phrasesEnConflit } from './phrases';
 import { adresseDEssai, adresseDuScript, baliseDuScript, lienDuWidget, type NumeroDuWidget } from './adresses';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite, refusFonction } from '../offres/refus';
+import type { AdresseParEspace } from '../agences/adresses';
 import type { SourceOffres } from '../offres/offre.pg';
 import type { Offre } from '../offres/offres';
 
@@ -485,7 +486,7 @@ export interface DepsWidgets {
    * La base des routes d'API (`adressesPubliques(...).avecPrefixe`), celle de l'adresse du script. Ni la route ni
    * l'outil ne la recomposent : l'écran et l'assistant reçoivent l'adresse et la balise prêtes à copier.
    */
-  baseApi: string;
+  baseApi: AdresseParEspace;
   /** Le chat du site est-il ouvert à cet espace (`CHAT_SITE_ESPACES`) ? Absent : fermé. */
   chatDuSite?(tenantId: string): boolean;
 }
@@ -497,8 +498,8 @@ export const chatOuvertA = (deps: DepsWidgets, tenantId: string): boolean => dep
  * erreur sur un widget pourtant créé, et celui qui réessaierait se ferait refuser sa propre phrase.
  */
 export async function miseEnVue(deps: DepsWidgets, tenantId: string): Promise<(w: WidgetRow) => VueWidget> {
-  const numero = await deps.numero(tenantId);
-  return (w) => vueDuWidget(w, deps.baseApi, numero, chatOuvertA(deps, tenantId));
+  const [numero, base] = await Promise.all([deps.numero(tenantId), deps.baseApi(tenantId)]);
+  return (w) => vueDuWidget(w, base, numero, chatOuvertA(deps, tenantId));
 }
 
 /** La liste d'un espace telle que la console et le MCP la rendent, avec la limite qui s'applique à la création. */

@@ -76,7 +76,9 @@ import { QuotaSuppressions, creerModelesDuLancement } from './offres/compteurs';
 import { PgOffresStore } from './offres/offre.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { PgEssaisStore } from './offres/essai.pg';
+import { AdressesDesEspaces, originesDesAgences } from './agences/adresses';
 import { PgMarquesStore } from './agences/marque.pg';
+import { ouvrirAdresse } from './agences/vercel';
 import { PgAgencesStore } from './agences/store.pg';
 import { abandonnerEssai, ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
@@ -436,6 +438,9 @@ async function main(): Promise<void> {
    * `APP_URL` rendait : la règle et son cas particulier vivent dans `src/lib/adresses-publiques.ts`.
    */
   const adressesApi = adressesPubliques(config.APP_URL, config.PUBLIC_API_URL);
+  // Et celles d'un espace : le domaine neutre pour le marchand d'une agence, les nôtres pour tous les autres.
+  const adresses = new AdressesDesEspaces(pool, config);
+  const agences = originesDesAgences(config.DOMAINE_AGENCES);
   // Chaque alerte Telegram qui cite un espace par son uuid le cite aussi par « Nom » (code) (2026-11-19).
   brancherLibelleur(creerLibelleurEspaces(pool));
 
@@ -812,7 +817,7 @@ async function main(): Promise<void> {
     }
     const quota = (await offres.offreDe(tenant)).droits.limites.stockageOctets;
     const { media } = await rcsMediaStore.deposer(tenant, { code: newMediaCode(), mime: reel, bytes: octets, nom: 'en-tête de modèle' }, quota);
-    return urlFichier(adressesApi.racine, media.code, media.mime);
+    return urlFichier(await adresses.racine(tenant), media.code, media.mime);
   };
   // Les médias REÇUS, par espace : un numéro 360dialog se lit chez 360dialog avec sa clé, que notre jeton global ne
   // remplace pas ; les autres gardent le jeton global, comme avant.
@@ -872,9 +877,9 @@ async function main(): Promise<void> {
   // d'une invitation préparée par Claude.
   const invitationDeLaConsole = {
     createInviteToken: (userId: string) => authTokenStore.create('invite', userId, config.INVITE_TOKEN_TTL_MS),
-    appUrl: config.APP_URL,
+    consoleDe: adresses.console,
     ...(sendAuthEmail ? { sendEmail: sendAuthEmail } : {}),
-  } satisfies Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'appUrl'>;
+  } satisfies Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe'>;
   // Le défi anti-robot : la demande d'un lien d'inscription (lot identité B) et le filet plein d'un essai de mot de passe
   // (lot E de l'audit). Sans clé secrète, aucun défi, et un filet plein REFUSE la connexion du titulaire.
   const turnstile = config.TURNSTILE_SECRET_KEY ? creerVerificateurTurnstile(config.TURNSTILE_SECRET_KEY) : undefined;
@@ -1033,7 +1038,7 @@ async function main(): Promise<void> {
   const widgetsDeLaConsole: DepsWidgets = {
     gestion: gestionDesWidgetsEnBase(pool, offres),
     numero: (tenant) => phoneStatusStore.getPhoneNumber(tenant),
-    baseApi: adressesApi.avecPrefixe,
+    baseApi: adresses.api,
     chatDuSite: (tenant) => espacesDuChat.has(tenant),
   };
 
@@ -1852,16 +1857,17 @@ async function main(): Promise<void> {
       liens: trackedLinkStore,
       // Le lien soumis porte un suffixe variable, qui fera voyager le jeton du destinataire (qui a cliqué).
       // Les templates déjà approuvés gardent l'ancienne forme, leur URL étant figée chez Meta.
-      lienDe: (code, avecJeton) => (avecJeton ? lienTraceAvecJeton(adressesApi.racine, code) : lienDe(adressesApi.racine, code)),
+      lienDe: async (tenant, code, avecJeton) => (avecJeton ? lienTraceAvecJeton : lienDe)(await adresses.racine(tenant), code),
       // `adresse de redirection -> destination d'origine`, pour remontrer le lien saisi partout où la
       // console liste des templates. Les deux formes sont dans la map : les anciens templates portent
       // l'adresse nue, les récents le suffixe variable ; n'en mettre qu'une ferait réapparaître notre URL
       // de redirection à la place du lien saisi.
       destinations: async (tenant, noms) => new Map(
-        (await trackedLinkStore.listByTemplates(tenant, noms)).flatMap((l) => [
-          [lienDe(adressesApi.racine, l.code), l.destination] as [string, string],
-          [lienTraceAvecJeton(adressesApi.racine, l.code), l.destination] as [string, string],
-        ]),
+        // Toutes nos racines : un modèle garde l'adresse de sa soumission, quoi que devienne l'espace.
+        (await trackedLinkStore.listByTemplates(tenant, noms)).flatMap((l) => adresses.racines.flatMap((racine) => [
+          [lienDe(racine, l.code), l.destination] as [string, string],
+          [lienTraceAvecJeton(racine, l.code), l.destination] as [string, string],
+        ])),
       ),
     },
   };
@@ -2151,7 +2157,7 @@ async function main(): Promise<void> {
     supprimerWebhook: (adresse, cles, id) => supprimerWebhookWoo(adresse, cles, id),
     chiffrementPret,
     baseApi: config.PUBLIC_API_URL,
-    baseConsole: config.APP_URL,
+    baseConsole: adresses.console,
   };
   /**
    * Le rattrapage des commandes WooCommerce passées (lot 3) : le moteur du rattrapage Shopify, par l'adaptateur WooCommerce ;
@@ -2767,12 +2773,14 @@ async function main(): Promise<void> {
     create: async (tenant, input) => {
       const quota = (await offres.offreDe(tenant)).droits.limites.stockageOctets;
       const { media, existant } = await rcsMediaStore.deposer(tenant, { ...input, code: newMediaCode() }, quota);
-      return { media, existant, url: urlFichier(adressesApi.racine, media.code, media.mime) };
+      return { media, existant, url: urlFichier(await adresses.racine(tenant), media.code, media.mime) };
     },
     lister: async (tenant) => {
-      const [fichiers, occupation, offre] = await Promise.all([rcsMediaStore.lister(tenant), rcsMediaStore.occupation(tenant), offres.offreDe(tenant)]);
+      const [fichiers, occupation, offre, racine] = await Promise.all([
+        rcsMediaStore.lister(tenant), rcsMediaStore.occupation(tenant), offres.offreDe(tenant), adresses.racine(tenant),
+      ]);
       return {
-        fichiers: fichiers.map((f) => ({ ...f, url: urlFichier(adressesApi.racine, f.code, f.mime) })),
+        fichiers: fichiers.map((f) => ({ ...f, url: urlFichier(racine, f.code, f.mime) })),
         occupation,
         quota: offre.droits.limites.stockageOctets,
       };
@@ -2911,7 +2919,7 @@ async function main(): Promise<void> {
       // L'équipe (B10, livraison 6c) : le MÊME dépôt que Compte & équipe, passé entier, et la MÊME invitation.
       equipe: { users: userStore, invitation: invitationDeLaConsole },
       // Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt que l'écran Webhooks, passé entier, et la MÊME base des adresses.
-      webhooks: { depot: webhookStore, baseUrl: adressesApi.avecPrefixe },
+      webhooks: { depot: webhookStore, baseUrl: adresses.api },
       // L'e-mail (B10, livraison 7b) : les MÊMES dépôts que les écrans E-mail SMTP et Modèles, passés entiers, et le MÊME résolveur.
       email: { comptes: emailAccounts, modeles: emailTemplates, resolver: emailResolver, revocationGmail },
       // Les formulaires WhatsApp (B10, livraison 7c) : le MÊME câblage que l'écran Formulaires.
@@ -3702,7 +3710,10 @@ async function main(): Promise<void> {
     // La suppression définitive d'un espace (RC8).
     opsSuppression: suppressionEspace,
     // Les agences (0367) : ouvrir, régler, suspendre.
-    opsAgences: { agences: agencesStore, marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES, invaliderOffre: (tenant) => offres.invalider(tenant), audit: auditSink },
+    opsAgences: {
+      agences: agencesStore, marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES,
+      ouvrirAdresse: (nom) => ouvrirAdresse({ jeton: config.VERCEL_JETON, projet: config.VERCEL_PROJET, equipe: config.VERCEL_EQUIPE }, nom),
+      invaliderOffre: (tenant) => offres.invalider(tenant), audit: auditSink },
     // La duplication d'un scénario entre espaces (lot 1).
     opsDuplication: duplicationScenario,
     /**
@@ -3766,6 +3777,7 @@ async function main(): Promise<void> {
       comptes: userStore,
       tokens: authTokenStore,
       appUrl: config.APP_URL,
+      consoleDeLaPage: (origine) => adresses.consoleDeLaPage(origine),
       resetTtlMs: config.RESET_TOKEN_TTL_MS,
       // Se connecter avec Google : client public (bouton front) + vérif serveur du jeton ID + liaison par email.
       googleClientId: config.GOOGLE_CLIENT_ID,
@@ -3896,7 +3908,7 @@ async function main(): Promise<void> {
     webhooksAdmin: {
       audit: auditSink,
       webhooks: webhookStore,
-      baseUrl: adressesApi.avecPrefixe,
+      baseUrl: adresses.api,
     },
     templates: depsModeles,
     inbox: {
@@ -4588,6 +4600,7 @@ async function main(): Promise<void> {
       secret: config.AUTH_SECRET,
       adresseRetour: adresseRetourEs,
       adresseConsole: config.APP_URL,
+      consoleDe: adresses.console,
       terminer: (tenant, auteur, code, adresse, coexistence) => connecterParRedirection(depsEmbeddedSignup, tenant, auteur, code, adresse, coexistence),
       // La même relecture que la garde d'une session ou du lien de Claude Code : membre actif de CET espace, espace non
       // suspendu, dans l'offre, admin effectif (en Pro, tout membre l'est).
@@ -5049,7 +5062,7 @@ async function main(): Promise<void> {
       origines: [...new Set([
         ...config.CORS_ORIGINS.split(',').map((o) => o.trim()).filter((o) => o !== ''),
         ...(URL.canParse(config.APP_URL) ? [new URL(config.APP_URL).origin] : []),
-      ])],
+      ]), ...(agences === null ? [] : [agences])],
       noter: (r) => cspRapports.noter(r),
     },
     apiKeys: {
@@ -5299,7 +5312,7 @@ async function main(): Promise<void> {
         // La création d'une clé d'API (spec offres v2) : la MÊME fonction que la route de la console, pour `create_api_key`.
         cles: { cles: apiKeyStore, limiteCles: limiteClesDeLOffre, audit: auditSink },
         // Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt (passé entier), la MÊME base et le MÊME journal que l'écran Webhooks.
-        webhooksEntrants: { depot: webhookStore, baseUrl: adressesApi.avecPrefixe, audit: auditSink },
+        webhooksEntrants: { depot: webhookStore, baseUrl: adresses.api, audit: auditSink },
         // L'e-mail (B10, livraison 7b) : les MÊMES dépôts (passés entiers), le MÊME résolveur et le MÊME journal que ses écrans.
         email: { comptes: emailAccounts, modeles: emailTemplates, resolver: emailResolver, audit: auditSink },
         // Les formulaires WhatsApp (B10, livraison 7c) : le MÊME câblage que l'écran Formulaires et le oui.

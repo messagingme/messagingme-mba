@@ -87,7 +87,7 @@ export function normaliserBloque(brut: string | undefined): string {
 
 function unRapport(
   document: string | undefined, directive: string | undefined, bloque: string | undefined, disposition: string | undefined,
-  origines: readonly string[],
+  origines: ReadonlyArray<string | RegExp>,
 ): RapportCsp | null {
   let page: URL;
   try {
@@ -95,7 +95,7 @@ function unRapport(
   } catch {
     return null;
   }
-  if (!origines.includes(page.origin)) return null;
+  if (!origines.some((o) => (typeof o === 'string' ? o === page.origin : o.test(page.origin)))) return null;
   const regle = (directive ?? '').trim().split(/\s+/)[0]!.toLowerCase();
   if (!DIRECTIVES_CSP.has(regle)) return null;
   return {
@@ -107,7 +107,7 @@ function unRapport(
 }
 
 /** Les rapports retenus d'un corps reçu, dans l'un ou l'autre format ; un corps illisible n'en donne aucun. */
-export function extraireRapports(corps: unknown, origines: readonly string[]): RapportCsp[] {
+export function extraireRapports(corps: unknown, origines: ReadonlyArray<string | RegExp>): RapportCsp[] {
   const uri = ReportUri.safeParse(corps);
   const bruts = uri.success
     ? [uri.data['csp-report']].map((r) => [r['document-uri'], r['effective-directive'] ?? r['violated-directive'], r['blocked-uri'], r.disposition] as const)

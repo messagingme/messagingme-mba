@@ -9,6 +9,7 @@ import { emailInvitation } from '../auth/emails-compte';
 import { langueOuFrancais, type Langue } from '../../web/lib/partage/langues';
 import { espaceVerifie, estUuid } from './scope';
 import type { IssueReinitialisation } from '../auth/mfa-store.pg';
+import type { AdresseParEspace } from '../agences/adresses';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { nomEspace, MESSAGE_NOM_ESPACE_INVALIDE } from '../user/nom-espace';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
@@ -44,8 +45,8 @@ export interface UsersRouteDeps {
    * chez lui, et l'entrée dans `/ops` retomberait au seul premier facteur (audit du 2026-11-04).
    */
   opsEmails: readonly string[];
-  /** Base URL du front pour le lien d'invitation. */
-  appUrl: string;
+  /** La console de l'espace, où mène le lien d'invitation : la nôtre, ou l'adresse de son agence. `''` : aucun lien. */
+  consoleDe: AdresseParEspace;
 }
 
 /** Ce que les routes lisent et écrivent des membres et de l'espace. */
@@ -107,7 +108,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const nomEspaceSchema = z.object({ nom: nomEspace });
 
 /** Ce qu'une invitation demande : le dépôt des membres, le lien, l'e-mail, l'adresse de la console, le journal. */
-export type DepsInvitation = Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'appUrl'> & {
+export type DepsInvitation = Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe'> & {
   users: Pick<MembresDep, 'createPending' | 'getById' | 'getTenantName'>; audit: AuditSink | undefined;
 };
 /** Un compte tenu par l'agence de l'espace (0367) : le même refus pour chaque geste de Compte & équipe et de Claude. */
@@ -149,7 +150,9 @@ export async function inviterMembre(
     const user = await deps.users.createPending(tenant, email, role, nom, invitePar);
     const raw = await deps.createInviteToken(user.id);
     let emailSent = false;
-    if (deps.sendEmail && deps.appUrl) {
+    // Une adresse illisible n'annule pas l'invitation : le lien se copie ensuite depuis l'écran.
+    const laConsole = await deps.consoleDe(tenant).catch(() => '');
+    if (deps.sendEmail && laConsole) {
       // Personnalisation au mieux : le nom et l'adresse de l'invitant, l'espace, et la langue de la personne invitée. Une
       // panne de lecture ne bloque jamais l'invitation : formulation générique, en français.
       const [inviteur, workspaceName, invite] = await Promise.all([
@@ -158,7 +161,7 @@ export async function inviterMembre(
         deps.users.getById(user.id).catch(() => null),
       ]);
       const mail = emailInvitation(langueOuFrancais(invite?.langue), {
-        inviterName: inviteur?.name, inviterEmail: inviteur?.email, workspaceName, acceptUrl: `${deps.appUrl}/invite/${raw}`,
+        inviterName: inviteur?.name, inviterEmail: inviteur?.email, workspaceName, acceptUrl: `${laConsole}/invite/${raw}`,
         // Le rôle ENREGISTRÉ (`user.role`) : en Pro, le store inscrit un administrateur quel que soit le rôle demandé.
         role: user.role,
       });
@@ -345,14 +348,15 @@ export function registerUsers(app: FastifyInstance, deps: UsersRouteDeps, garde:
   app.post('/tenants/:tenantId/users/:userId/lien-invitation', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { userId } = req.params as { userId: string };
-    if (!deps.appUrl) return reply.code(503).send({ error: 'adresse de la console non configurée' });
+    const laConsole = await deps.consoleDe(tenant);
+    if (!laConsole) return reply.code(503).send({ error: 'adresse de la console non configurée' });
     // Un identifiant mal formé partirait dans un `where id = $1` sur une colonne `uuid` : 22P02, donc un 500.
     if (!estUuid(userId)) return reply.code(404).send({ error: 'invitation introuvable' });
     const raw = await deps.lienInvitation(tenant, userId);
     if (raw === null) return reply.code(404).send({ error: 'invitation introuvable : le membre l’a peut-être déjà acceptée' });
     if (typeof raw === 'object') return reply.code(REFUS_COMPTE_AGENCE.statut).send(corpsDuRefus(REFUS_COMPTE_AGENCE));
     await journal(tenant, req, 'utilisateur.lien_invitation', { kind: 'user', id: userId });
-    return reply.code(200).header('cache-control', 'no-store').send({ lien: `${deps.appUrl}/invite/${raw}` });
+    return reply.code(200).header('cache-control', 'no-store').send({ lien: `${laConsole}/invite/${raw}` });
   });
 
   app.patch('/tenants/:tenantId/users/:userId/name', opts, async (req, reply) => {

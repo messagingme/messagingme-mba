@@ -83,6 +83,8 @@ export interface AuthRouteDeps extends MfaDeps {
   inscriptionPlafondHeure?: number;
   /** Base URL du front pour les liens d'email. */
   appUrl?: string;
+  /** La console d'où vient la demande (`AdressesDesEspaces.consoleDeLaPage`) : un mot de passe perdu y ramène. Absente : `appUrl`. */
+  consoleDeLaPage?(origine: string | undefined): Promise<string>;
   /** Durée de validité d'un lien de reset (ms). */
   resetTtlMs?: number;
   /**
@@ -568,12 +570,13 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
         // l'adresse et n'ouvre aucun compte, et un membre réinvité qui a oublié son mot de passe doit pouvoir le reprendre.
         const compte = await deps.comptes.compteAReinitialiser(email); // null si inconnue, sans mdp ou tout révoqué
         if (compte) {
+          const laConsole = (await deps.consoleDeLaPage?.(req.headers.origin)) ?? deps.appUrl;
           const raw = await deps.tokens.create('reset', compte.id, deps.resetTtlMs ?? 60 * 60 * 1000);
           journaliserMotDePasse(deps, compte.id, 'mot_de_passe.lien_demande');
           // Envoi en fire-and-forget : la réponse ne dépend pas de la latence de Resend, qui trahirait une adresse
           // connue. Son échec s'écrit au journal, comme celui du lien d'inscription (2026-12-15 : il se perdait sans
           // trace) ; la réponse, elle, ne change pas. La ligne porte l'erreur de Resend, jamais le jeton.
-          void deps.sendEmail({ to: email, ...emailReinitialisation(compte.langue, `${deps.appUrl}/reset/${raw}`) })
+          void deps.sendEmail({ to: email, ...emailReinitialisation(compte.langue, `${laConsole}/reset/${raw}`) })
             .catch((err: unknown) => { journaliser('error', 'reinitialisation_envoi_echec', { err }); });
         }
       } catch {

@@ -42,7 +42,8 @@ export interface DepsGestionModeles {
       /** L'espace et la destination d'un code, confirmé ou non (la redirection publique le lit). */
       getByCode(code: string): Promise<DestinationLien | null>;
     };
-    lienDe(code: string, avecJeton: boolean): string;
+    /** L'adresse à soumettre : celle de l'espace, notre domaine ou le neutre d'une agence. */
+    lienDe(tenantId: string, code: string, avecJeton: boolean): Promise<string>;
     destinations(tenantId: string, noms: readonly string[]): Promise<Map<string, string>>;
   };
 }
@@ -113,7 +114,7 @@ async function preparerLiens(
         avecJeton,
       );
       codes.push(code);
-      liens.set(cleBouton(c.cardIndex, c.buttonIndex), deps.tracking.lienDe(code, avecJeton));
+      liens.set(cleBouton(c.cardIndex, c.buttonIndex), await deps.tracking.lienDe(tenant, code, avecJeton));
     }
     return { aSoumettre: appliquerLiens(input, liens), codes };
   } catch (err) {

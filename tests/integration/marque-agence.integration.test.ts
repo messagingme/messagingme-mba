@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
+import { AdressesDesEspaces } from '../../src/agences/adresses';
 import { PgMarquesStore, FICHIER_LOGO } from '../../src/agences/marque.pg';
 import { PgAgencesStore } from '../../src/agences/store.pg';
 import { PgUserStore } from '../../src/user/store.pg';
@@ -117,5 +118,26 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     await marques.proposer(a.id, marque('Partie', 'partie'), PNG);
     await pool.query('delete from tenants where id = $1', [a.tenantId]);
     expect((await pool.query('select 1 from agences_marques where agence_id = $1', [a.id])).rowCount).toBe(0);
+  });
+
+  it('🔴 les adresses : seul le marchand suit son agence, sa marque validée d’abord, et une agence suspendue garde la sienne', async () => {
+    const a = await agence();
+    const { tenantId: marchand } = await new PgUserStore(pool).createTenantWithAdmin('itest-0377', { email: `marie.${espaces.length}.${suffixe}@marque.invalid`, name: null, passwordHash: 'scrypt$aa$bb' });
+    espaces.unshift(marchand); // effacé avant son agence
+    await pool.query(`update tenants set agence_id = $2, formule_agence = 'base', formule_agence_le = now() where id = $1`, [marchand, a.id]);
+    const lire = async () => {
+      const adresses = new AdressesDesEspaces(pool, { APP_URL: 'https://console.nous.invalid', PUBLIC_API_URL: 'https://api.nous.invalid', DOMAINE_AGENCES: 'agences.invalid' });
+      return [await adresses.console(marchand), await adresses.api(marchand), await adresses.console(a.tenantId), await adresses.api(a.tenantId)];
+    };
+    const NEUTRE = ['https://api.agences.invalid', 'https://console.nous.invalid', 'https://api.nous.invalid'];
+    await marques.proposer(a.id, marque('Adresse', 'adresse'), null);
+    expect(await lire()).toEqual(['https://connexion.agences.invalid', ...NEUTRE]);
+    const { version } = (await de(a.id)).proposee!;
+    expect(await marques.sousDomainePropose(a.tenantId, version)).toBe(`adresse-${suffixe}`);
+    expect(await marques.sousDomainePropose(marchand, version)).toBeNull();
+    expect(await marques.valider(a.tenantId, version, 'ops@itest.invalid')).toBe('ok');
+    expect(await lire()).toEqual([`https://adresse-${suffixe}.agences.invalid`, ...NEUTRE]);
+    await agences.regler(a.tenantId, { nom: 'Agence', plafondFree: 20, suspendue: true });
+    expect(await lire()).toEqual([`https://adresse-${suffixe}.agences.invalid`, ...NEUTRE]);
   });
 });

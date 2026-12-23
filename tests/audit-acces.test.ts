@@ -108,7 +108,7 @@ describe('les actions sur les COMPTES laissent une trace', () => {
       ...membresInertes,
       audit: h.audit,
       users: { ...membresDepInertes, list: async () => [], setRole: async () => 'ok', setDisabled: async () => 'ok', deleteUser: async () => 'ok' },
-      appUrl: 'https://console.test',
+      consoleDe: async () => 'https://console.test',
       lienInvitation: async () => 'JETON_SECRET',
     }, gardeQuiPose));
     await app.ready();
@@ -204,7 +204,7 @@ describe('les PORTES vers l’extérieur laissent une trace (lot 2)', () => {
     const app = Fastify();
     monterAvecEtapeEspace(app, () => registerWebhooksAdmin(app, {
       audit: h.audit,
-      baseUrl: 'https://api.exemple.test',
+      baseUrl: async () => 'https://api.exemple.test',
       webhooks: {
         list: async () => [], get: async () => null,
         create: async () => ({ kind: 'cree', id: 'w1', code: 'code-tres-secret' }),
@@ -225,7 +225,7 @@ describe('les PORTES vers l’extérieur laissent une trace (lot 2)', () => {
     const h = harnais();
     const app = Fastify();
     monterAvecEtapeEspace(app, () => registerWebhooksAdmin(app, {
-      audit: h.audit, baseUrl: 'https://api.exemple.test',
+      audit: h.audit, baseUrl: async () => 'https://api.exemple.test',
       webhooks: {
         list: async () => [], get: async () => null,
         create: async () => ({ kind: 'cree', id: 'w1', code: 'c' }),

@@ -379,6 +379,14 @@ describe('les deux chaînes de connexion désignent la MÊME base', () => {
   });
 });
 
+describe('le domaine des agences (DOMAINE_AGENCES)', () => {
+  it('🔴 un nom nu, en minuscules ; le worker le porte sans l’accès Vercel', () => {
+    const lire = (v: string) => schema.safeParse({ DATABASE_URL: 'postgres://user:pass@host:5432/db', DOMAINE_AGENCES: v });
+    expect(lire('Agences.exemple').data?.DOMAINE_AGENCES).toBe('agences.exemple');
+    for (const v of ['https://agences.exemple', 'agences.exemple/', '*.agences.exemple', 'agences']) expect(errPaths(lire(v)), v).toEqual(['DOMAINE_AGENCES']);
+  });
+});
+
 /**
  * LA SECONDE ADRESSE DE L'OAUTH. Vide partout, donc éteinte ; à moitié posée ou mal écrite, Claude y recevrait une
  * ressource ou une page de consentement fausse, sans aucune erreur chez nous : refusée au démarrage.

@@ -1,5 +1,6 @@
 import { PgDocumentsContact } from '../documents/store.pg';
 import type { Pool } from 'pg';
+import { AdressesDesEspaces } from '../agences/adresses';
 import { config } from '../config';
 import type { PgWorkflowRunStore } from './run-store.pg';
 import { creerAppelHttpScenario } from './appel-http';
@@ -195,9 +196,12 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
    * RCS de `src/index.ts`, gardé par `tests/rcs-adresses-cablage.test.ts`.
    */
   const adressesApi = adressesPubliques(config.APP_URL, config.PUBLIC_API_URL);
+  // Ce que le contact d'un marchand reçoit (liens tracés, lien d'une pièce) suit l'adresse de son espace. Le rappel smsmode,
+  // qu'aucun client ne voit, garde la nôtre.
+  const adresses = new AdressesDesEspaces(pool, config);
   // Le traceur des liens par adresse : les boutons RCS (au point d'envoi de `rcsStack`) et le bouton de lien d'un message
   // rapide WhatsApp (`envois`, plus bas). Une seule instance, donc un seul cache, et la même adresse sous le même code.
-  const traceurLiens = new TraceurLiensRcs(trackedLinks, adressesApi.racine, newTrackingCode);
+  const traceurLiens = new TraceurLiensRcs(trackedLinks, adresses, newTrackingCode);
   const rcsStack = buildRcsStack(pool, rcsProvider, dryRun, {
     apiKey: config.SMSMODE_RCS_API_KEY,
     // Clé propre au workspace, déchiffrée à la volée ; la clé d'environnement n'est qu'un repli pour le
@@ -667,7 +671,7 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
       // entier, pour que `liensPossibles` garde son `this` ; le lien vit sous l'API, comme celui de désinscription.
       pieces: piecesQuestion,
       secretPiece: config.AUTH_SECRET,
-      baseApi: adressesApi.avecPrefixe,
+      baseApi: adresses.api,
     }),
     /**
      * L'écriture dans Google Sheets (plan 2026-12-04-integration-google-sheets.md) : l'offre et la Sheet de l'espace

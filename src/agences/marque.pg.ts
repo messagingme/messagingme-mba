@@ -91,6 +91,15 @@ export class PgMarquesStore {
     }
   }
 
+  /** Le sous-domaine de cette version de la proposition, `null` si l'agence l'a changée ou n'existe pas. */
+  async sousDomainePropose(tenantId: string, version: string): Promise<string | null> {
+    const r = await this.pool.query<{ sous_domaine: string }>(
+      `select m.sous_domaine from agences_marques m join agences g on g.id = m.agence_id
+        where g.tenant_id = $1 and m.etat = 'proposee' and m.version = $2`, [tenantId, version],
+    );
+    return r.rows[0]?.sous_domaine ?? null;
+  }
+
   /** Retire la marque servie : les pages de l'agence redeviennent neutres. La proposition reste. */
   async retirer(tenantId: string): Promise<'ok' | 'inconnu'> {
     return this.ecrire(tenantId, async (client, agenceId) => {

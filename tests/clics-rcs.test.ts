@@ -28,6 +28,7 @@ import type { RcsOutbound } from '../src/rcs/types';
 
 const btn = (url: string) => ({ kind: 'openUrl' as const, text: 'Voir', url, postbackData: 'p1' });
 const BASE = 'https://mba.test';
+const ADRESSES = { racines: [BASE], racine: async () => BASE };
 
 describe('quelle adresse d’un message RCS est traçable', () => {
   it('les liens du message, ceux de la carte, et ceux de chaque carte d’un carrousel', () => {
@@ -168,7 +169,7 @@ const codes = (): (() => string) => {
 describe('le traceur de liens RCS', () => {
   it('écrit notre adresse de redirection avec le jeton du destinataire', async () => {
     const depot = new DepotEspion();
-    const traceur = new TraceurLiensRcs(depot, BASE, codes());
+    const traceur = new TraceurLiensRcs(depot, ADRESSES, codes());
     const out = await traceur.tracer('t1', { kind: 'text', text: 'x', suggestions: [btn('https://a.fr/x')] }, 'jetonducontact1');
     expect((out as Extract<RcsOutbound, { kind: 'text' }>).suggestions?.[0])
       .toMatchObject({ url: `${BASE}/r/code14/jetonducontact1` });
@@ -178,14 +179,14 @@ describe('le traceur de liens RCS', () => {
     // Sans le cache, une campagne de 5 000 destinataires ferait 5 000 allocations de la même adresse, sur le
     // chemin le plus chaud du produit.
     const depot = new DepotEspion();
-    const traceur = new TraceurLiensRcs(depot, BASE, codes());
+    const traceur = new TraceurLiensRcs(depot, ADRESSES, codes());
     const msg: RcsOutbound = { kind: 'text', text: 'x', suggestions: [btn('https://a.fr/x')] };
     for (let i = 0; i < 500; i++) await traceur.tracer('t1', msg, `jeton-${i}`);
     expect(depot.appels).toHaveLength(1);
   });
 
   it('le même code pour tous, un jeton DIFFÉRENT par destinataire', async () => {
-    const traceur = new TraceurLiensRcs(new DepotEspion(), BASE, codes());
+    const traceur = new TraceurLiensRcs(new DepotEspion(), ADRESSES, codes());
     const msg: RcsOutbound = { kind: 'text', text: 'x', suggestions: [btn('https://a.fr/x')] };
     const urls = await Promise.all(['jetonA', 'jetonB'].map(async (j) => {
       const o = await traceur.tracer('t1', msg, j) as Extract<RcsOutbound, { kind: 'text' }>;
@@ -197,7 +198,7 @@ describe('le traceur de liens RCS', () => {
   it('🔴 sépare les espaces : le cache est clé par tenant', async () => {
     // Un code partagé entre deux clients ferait compter les clics de l'un chez l'autre.
     const depot = new DepotEspion();
-    const traceur = new TraceurLiensRcs(depot, BASE, codes());
+    const traceur = new TraceurLiensRcs(depot, ADRESSES, codes());
     const msg: RcsOutbound = { kind: 'text', text: 'x', suggestions: [btn('https://a.fr/x')] };
     await traceur.tracer('t1', msg);
     await traceur.tracer('t2', msg);
@@ -205,7 +206,7 @@ describe('le traceur de liens RCS', () => {
   });
 
   it('🔴 une allocation en échec laisse l’adresse D’ORIGINE : mesure perdue, message intact', async () => {
-    const traceur = new TraceurLiensRcs(new DepotEspion(true), BASE, codes());
+    const traceur = new TraceurLiensRcs(new DepotEspion(true), ADRESSES, codes());
     const out = await traceur.tracer('t1', { kind: 'text', text: 'x', suggestions: [btn('https://a.fr/x')] }, 'jeton');
     expect((out as Extract<RcsOutbound, { kind: 'text' }>).suggestions?.[0]).toMatchObject({ url: 'https://a.fr/x' });
   });
@@ -214,14 +215,14 @@ describe('le traceur de liens RCS', () => {
     // Sinon un renvoi fabriquerait un code qui redirige vers un code, et le compteur d'origine cesserait de
     // bouger sans que rien ne le dise.
     const depot = new DepotEspion();
-    const traceur = new TraceurLiensRcs(depot, BASE, codes());
+    const traceur = new TraceurLiensRcs(depot, ADRESSES, codes());
     await traceur.tracer('t1', { kind: 'text', text: 'x', suggestions: [btn(`${BASE}/r/abcdefghjkmn`)] });
     expect(depot.appels).toHaveLength(0);
   });
 
   it('une adresse SEULE (bouton d’un message rapide WhatsApp) prend le MÊME code que la même adresse en RCS', async () => {
     const depot = new DepotEspion();
-    const traceur = new TraceurLiensRcs(depot, BASE, codes());
+    const traceur = new TraceurLiensRcs(depot, ADRESSES, codes());
     await traceur.tracer('t1', { kind: 'text', text: 'x', suggestions: [btn('https://a.fr/x')] }, 'jetonA');
     expect(await traceur.tracerAdresse('t1', ' https://a.fr/x ', 'jetonB')).toBe(`${BASE}/r/code14/jetonB`);
     expect(depot.appels).toHaveLength(1);
@@ -229,16 +230,16 @@ describe('le traceur de liens RCS', () => {
 
   it('une adresse seule non traçable, déjà tracée, ou dont l’allocation échoue, reste telle quelle', async () => {
     const depot = new DepotEspion();
-    const traceur = new TraceurLiensRcs(depot, BASE, codes());
+    const traceur = new TraceurLiensRcs(depot, ADRESSES, codes());
     expect(await traceur.tracerAdresse('t1', 'https://a.fr/{{id}}', 'j')).toBe('https://a.fr/{{id}}');
     expect(await traceur.tracerAdresse('t1', `${BASE}/r/abcdefghjkmn`, 'j')).toBe(`${BASE}/r/abcdefghjkmn`);
     expect(depot.appels).toHaveLength(0);
-    expect(await new TraceurLiensRcs(new DepotEspion(true), BASE, codes()).tracerAdresse('t1', 'https://a.fr/x', 'j')).toBe('https://a.fr/x');
+    expect(await new TraceurLiensRcs(new DepotEspion(true), ADRESSES, codes()).tracerAdresse('t1', 'https://a.fr/x', 'j')).toBe('https://a.fr/x');
   });
 
   it('ne touche pas la base pour un message sans lien', async () => {
     const depot = new DepotEspion();
-    const traceur = new TraceurLiensRcs(depot, BASE, codes());
+    const traceur = new TraceurLiensRcs(depot, ADRESSES, codes());
     const msg: RcsOutbound = { kind: 'text', text: 'Bonjour' };
     expect(await traceur.tracer('t1', msg, 'jeton')).toBe(msg);
     expect(depot.appels).toHaveLength(0);
@@ -260,7 +261,7 @@ describe('le point d’envoi unique trace les liens', () => {
   const msg: RcsOutbound = { kind: 'text', text: 'x', suggestions: [btn('https://a.fr/x')] };
 
   it('ce qui part chez l’opérateur porte l’adresse tracée', async () => {
-    const { provider, sender } = senderAvec(new TraceurLiensRcs(new DepotEspion(), BASE, codes()));
+    const { provider, sender } = senderAvec(new TraceurLiensRcs(new DepotEspion(), ADRESSES, codes()));
     await sender.sendTo('t1', 'agent-1', '+33600000001', msg, 'm1', 'jetondujour');
     const envoye = provider.sent[0]!.msg as Extract<RcsOutbound, { kind: 'text' }>;
     expect(envoye.suggestions?.[0]).toMatchObject({ url: `${BASE}/r/code14/jetondujour` });
@@ -325,7 +326,7 @@ function deps(over: Partial<DepsMoteurDeTest> & { recipients: RecipientStore }):
 
 function campagneRcs(message: RcsOutbound) {
   const depot = new DepotEspion();
-  const { provider, sender } = senderAvec(new TraceurLiensRcs(depot, BASE, codes()));
+  const { provider, sender } = senderAvec(new TraceurLiensRcs(depot, ADRESSES, codes()));
   return {
     depot,
     provider,

@@ -14,8 +14,8 @@ import { extraireRapports, type RapportCsp } from '../csp/rapports';
  * `no-cors` et ignore la réponse : aucune origine à inscrire dans `CORS_ORIGINS`.
  */
 export interface CspRapportsDeps {
-  /** Les origines de la console dont un rapport compte (`CORS_ORIGINS`, `APP_URL` et la console du VPS, `src/index.ts`). */
-  origines: readonly string[];
+  /** Les origines de la console dont un rapport compte (`CORS_ORIGINS`, `APP_URL` et les adresses d'agence, `src/index.ts`). */
+  origines: ReadonlyArray<string | RegExp>;
   noter(r: RapportCsp): Promise<void>;
 }
 

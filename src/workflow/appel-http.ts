@@ -8,6 +8,7 @@ import { MAX_OCTETS_CHAMP_JSON, jsonDeChamp } from '../crm/fields';
 import type { UserFieldType } from '../crm/types';
 import { porteUnFichier } from '../agent/requete-http';
 import type { FichierAEnvoyer, LecteurFichier } from '../agent/corps-formulaire';
+import type { AdresseParEspace } from '../agences/adresses';
 import { lireOctetsBornes } from '../lib/corps-borne';
 import { estUneImage, sansImages } from '../lib/sans-images';
 
@@ -133,7 +134,7 @@ export interface DepsAppelHttpScenario extends DepsResolveurHttp {
   /** Le secret qui signe le lien (`AUTH_SECRET`, dérivé pour cet usage dans `piece-lien.ts`). */
   secretPiece: string;
   /** La base des adresses servies par l'API, où vit `/f/:jeton`. */
-  baseApi: string;
+  baseApi: AdresseParEspace;
   maintenant?(): Date;
   /** Injecté dans les tests. Défaut : `telechargerPieceParLien`. */
   telechargerPiece?: (url: string, signal: AbortSignal) => Promise<FichierAEnvoyer | { refus: string }>;
@@ -158,8 +159,9 @@ async function avecLiensDesPieces(
   const maintenant = deps.maintenant ? deps.maintenant() : new Date();
   const expireLe = new Date(maintenant.getTime() + DUREE_LIEN_PIECE_MS);
   const copie: Record<string, unknown> = { ...valeurs };
+  const base = await deps.baseApi(tenantId);
   for (const p of vivantes) {
-    const lien = lienPiece(deps.baseApi, jetonPiece(tenantId, p.metaMessageId, expireLe, deps.secretPiece));
+    const lien = lienPiece(base, jetonPiece(tenantId, p.metaMessageId, expireLe, deps.secretPiece));
     copie[p.cle] = lien;
     liens.add(lien);
   }

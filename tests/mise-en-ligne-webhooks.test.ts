@@ -13,7 +13,7 @@ import { FauxDepotWebhooks, SCN, SCN2, WH } from './webhooks-entrants-faux';
  */
 function monterWebhooks() {
   const depot = new FauxDepotWebhooks();
-  const envois: DepsEnvoisAuOui = { ...envoisAuOuiInertes, webhooks: { depot, baseUrl: 'https://api.example' } };
+  const envois: DepsEnvoisAuOui = { ...envoisAuOuiInertes, webhooks: { depot, baseUrl: async () => 'https://api.example' } };
   return { m: monter({ envois, offre: 'business' }), depot };
 }
 const brancher = (changements: Record<string, unknown>) => [{ type: 'configuration_webhook' as const, webhook: WH, changements }];
@@ -166,7 +166,7 @@ describe('changer un webhook qui envoie, au oui (CSM, B10, livraison 7a)', () =>
 
   it('🔴 en Free, rien ne se prépare : l’écran Webhooks est de la console', async () => {
     const depot = new FauxDepotWebhooks();
-    const m = monter({ envois: { ...envoisAuOuiInertes, webhooks: { depot, baseUrl: 'https://api.example' } }, offre: 'base' });
+    const m = monter({ envois: { ...envoisAuOuiInertes, webhooks: { depot, baseUrl: async () => 'https://api.example' } }, offre: 'base' });
     for (const demande of [brancher({ workflowId: SCN })[0]!, { type: 'suppression_webhook' as const, webhook: WH }]) {
       expect(await proposer(m.deps, T, CSM, [demande]), demande.type).toMatchObject({ ok: false, details: { code: 'plan_feature_unavailable' } });
     }

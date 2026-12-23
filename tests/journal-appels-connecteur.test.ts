@@ -166,7 +166,7 @@ describe('l’appel de connecteur journalise, et le journal dit QUI appelait', (
 describe('les deux appelants qui ne journalisaient RIEN le font', () => {
   // La pièce d'un bloc Question (2026-11-02) : aucune pièce notée, aucun lien à fabriquer.
   const sansPiece = {
-    pieces: { liensPossibles: async () => [] }, secretPiece: 's'.repeat(40), baseApi: 'https://api.messagingme.app',
+    pieces: { liensPossibles: async () => [] }, secretPiece: 's'.repeat(40), baseApi: async () => 'https://api.messagingme.app',
     typeDuChamp: async () => 'text' as const,
   };
 

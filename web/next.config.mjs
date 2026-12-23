@@ -23,6 +23,17 @@ const origineApi = /^https?:\/\//.test(brute) ? new URL(brute).origin : null;
  */
 const rapportsCsp = `${brute.replace(/\/+$/, '') || '/api/backend'}/csp-rapports`;
 
+/**
+ * LE DOMAINE DES AGENCES (marque blanche), vide sans elles. Sous `<agence>.<domaine>`, la politique nomme l'API neutre à la
+ * place de la nôtre, comme `BASE` (`lib/http.ts`) : sinon chaque appel y serait bloqué.
+ */
+const domaineAgences = process.env.NEXT_PUBLIC_DOMAINE_AGENCES ?? '';
+if (domaineAgences !== '' && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domaineAgences)) {
+  throw new Error('NEXT_PUBLIC_DOMAINE_AGENCES : un nom de domaine nu est attendu');
+}
+const apiNeutre = `https://api.${domaineAgences}`;
+const pageDAgence = [{ type: 'host', value: `(?<agence>[a-z0-9-]+)\\.${domaineAgences.replaceAll('.', '\\.')}` }];
+
 const nextConfig = {
   // Build autonome pour un conteneur léger (server.js + deps minimales).
   output: 'standalone',
@@ -49,7 +60,7 @@ const nextConfig = {
    * 2026-09-10, `max-age=63072000`). Deux sources pour une meme valeur finissent par diverger.
    */
   async headers() {
-    const csp = [
+    const politique = (origineDeLApi, rapports) => [
       "default-src 'self'",
       // Next injecte des scripts en ligne (hydratation, chargeur). `unsafe-inline` reste le premier relachement a
       // retirer, le jour ou on passera aux nonces (ils imposent le rendu a la demande de chaque page sur Vercel).
@@ -73,7 +84,7 @@ const nextConfig = {
       // les appels du SDK Meta pendant la connexion d'un numero (rapports des vrais navigateurs, `/brancher` et
       // `/accueil`, du 2026-10-14 au 2026-10-29 ; les e2e simulent le SDK et ne les voient pas). `e2e/aide/test.ts` fait échouer
       // tout e2e qui la viole, et la CI les joue dans les DEUX topologies.
-      `connect-src 'self'${origineApi ? ` ${origineApi}` : ''} https://graph.facebook.com https://www.facebook.com https://connect.facebook.net https://accounts.google.com`,
+      `connect-src 'self'${origineDeLApi ? ` ${origineDeLApi}` : ''} https://graph.facebook.com https://www.facebook.com https://connect.facebook.net https://accounts.google.com`,
       // Le défi Turnstile de l'inscription (lot identité B) : son script et son cadre, les deux valeurs que Cloudflare
       // documente pour une CSP sans nonce (developers.cloudflare.com/turnstile/reference/content-security-policy).
       // `docs.google.com` : le cadre du sélecteur de fichiers de Google (`docs.google.com/picker`), carte Google Sheets.
@@ -85,14 +96,14 @@ const nextConfig = {
       "frame-ancestors 'none'",
       // `report-uri` et pas `report-to` : compris de tous les navigateurs, sans en-tête `Reporting-Endpoints` ni
       // requête préliminaire CORS. Les rapports se lisent dans `csp_rapports` (documentation.md, la CSP de la console).
-      `report-uri ${rapportsCsp}`,
+      `report-uri ${rapports}`,
     ].join('; ');
     /**
      * LE CADRE DE LA MESURE (`public/mesure.html`, plan 2026-12-22) : Google Analytics et le pixel de Meta n'ont le droit de
      * tourner QUE là, dans une page vide. La politique de la console, elle, n'autorise toujours pas Google Analytics. Posée
      * APRÈS la règle générale : Next garde la dernière valeur d'un même en-tête.
      */
-    const cspMesure = [
+    const politiqueDeMesure = (rapports) => [
       "default-src 'none'",
       "script-src 'self' https://www.googletagmanager.com https://connect.facebook.net",
       "connect-src https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.facebook.com https://connect.facebook.net",
@@ -100,12 +111,12 @@ const nextConfig = {
       "base-uri 'none'",
       "form-action https://www.facebook.com",
       "frame-ancestors 'self'",
-      `report-uri ${rapportsCsp}`,
+      `report-uri ${rapports}`,
     ].join('; ');
     return [{
       source: '/:path*',
       headers: [
-        { key: 'Content-Security-Policy', value: csp },
+        { key: 'Content-Security-Policy', value: politique(origineApi, rapportsCsp) },
         // Ceux-la ont ete ENFORCANTS des le premier jour : ils ne peuvent rien casser dans une application qui n est
         // jamais encadree, ne devine jamais un type MIME et n a besoin d aucune capacite materielle.
         { key: 'X-Frame-Options', value: 'DENY' },
@@ -113,13 +124,22 @@ const nextConfig = {
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
       ],
-    }, {
+    }, ...(domaineAgences === '' ? [] : [{
+      // Après la règle générale : Next garde la dernière valeur d'un même en-tête.
+      source: '/:path*',
+      has: pageDAgence,
+      headers: [{ key: 'Content-Security-Policy', value: politique(apiNeutre, `${apiNeutre}/csp-rapports`) }],
+    }]), {
       source: '/mesure.html',
       headers: [
-        { key: 'Content-Security-Policy', value: cspMesure },
+        { key: 'Content-Security-Policy', value: politiqueDeMesure(rapportsCsp) },
         { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
       ],
-    }];
+    }, ...(domaineAgences === '' ? [] : [{
+      source: '/mesure.html',
+      has: pageDAgence,
+      headers: [{ key: 'Content-Security-Policy', value: politiqueDeMesure(`${apiNeutre}/csp-rapports`) }],
+    }])];
   },
 
   /**

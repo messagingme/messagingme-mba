@@ -167,6 +167,14 @@ describe('POST /auth/forgot-password (anti-énumération)', () => {
     expect(cap.tokens).toEqual([{ p: 'reset', uid: 'u1' }]);
     await server.close();
   });
+  it('🔴 demandé depuis la console d’une agence, le lien y ramène ; une origine étrangère ne choisit rien', async () => {
+    const { server, cap } = app({ consoleDeLaPage: async (o) => (o === 'https://paul.agences.exemple' ? o : 'https://mba.messagingme.app') });
+    for (const origin of ['https://paul.agences.exemple', 'https://hostile.test']) {
+      await server.inject({ method: 'POST', url: '/auth/forgot-password', headers: { ...j.headers, origin }, payload: { email: 'known@x.fr' } });
+    }
+    expect(cap.emails.map((e) => e.text.match(/https:\/\/\S+\/reset\/\w+/)![0])).toEqual(['https://paul.agences.exemple/reset/RAWTOKEN', 'https://mba.messagingme.app/reset/RAWTOKEN']);
+    await server.close();
+  });
   it('email INCONNU -> 200 GÉNÉRIQUE, AUCUN email (pas de fuite d\'existence)', async () => {
     const { server, cap } = app();
     const res = await server.inject({ method: 'POST', url: '/auth/forgot-password', ...j, payload: { email: 'inconnu@x.fr' } });

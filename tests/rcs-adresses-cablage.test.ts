@@ -45,8 +45,8 @@ describe('les adresses que le RCS distribue', () => {
   });
 
   it('🔴 les liens traces des boutons RCS se construisent sur l API', () => {
-    const texte = appel(cablage, 'new TraceurLiensRcs(');
-    expect(texte).not.toContain('APP_URL');
-    expect(texte).toContain('racine');
+    // La base suit l'espace (`AdressesDesEspaces`, dont `racine` vient de `adressesPubliques`).
+    expect(appel(cablage, 'new TraceurLiensRcs(')).toContain('(trackedLinks, adresses, ');
+    expect(cablage).toContain('const adresses = new AdressesDesEspaces(pool, config);');
   });
 });

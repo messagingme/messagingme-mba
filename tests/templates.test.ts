@@ -918,7 +918,7 @@ describe('traçage des liens : la route substitue à la soumission et ré-habill
           deconfirmer: async (_t: string, codes: readonly string[]) => { journal.push(`deconfirmer:${codes.join(',')}`); },
           listByTemplates: async () => [],
         },
-        lienDe: (code: string) => `https://mba.messagingme.app/r/${code}`,
+        lienDe: async (_t: string, code: string) => `https://mba.messagingme.app/r/${code}`,
         destinations: async () => destinations,
       },
     };
@@ -1018,7 +1018,7 @@ describe('traçage des liens : la route substitue à la soumission et ré-habill
         tracking: {
           allocate: async () => { throw new Error('base indisponible'); },
           liens: { getByCode: async () => null, confirm: async () => {}, deconfirmer: async () => {}, listByTemplates: async () => [] },
-          lienDe: (c: string) => `https://mba.messagingme.app/r/${c}`,
+          lienDe: async (_t: string, c: string) => `https://mba.messagingme.app/r/${c}`,
           destinations: async () => new Map(),
         },
       },
@@ -1092,7 +1092,7 @@ function tableDesLiens() {
       listByTemplates: async (_t: string, noms: readonly string[]): Promise<LienTrace[]> =>
         lignes.filter((l) => l.confirme && noms.includes(l.templateName)).map(({ confirme: _c, ...l }) => l),
     },
-    lienDe,
+    lienDe: async (_t: string, code: string, avecJeton: boolean) => lienDe(code, avecJeton),
     destinations: async () => new Map(lignes.flatMap((l) => [[lienDe(l.code, false), l.destination], [lienDe(l.code, true), l.destination]] as Array<[string, string]>)),
   };
   /** Ce que l'envoi lirait pour ce template : les boutons qui attendent le jeton du destinataire. */

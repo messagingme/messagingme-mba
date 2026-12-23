@@ -104,7 +104,7 @@ function app(over: Partial<WebhooksDep> = {}) {
     // La base COMPLÈTE, résolue par le même module que la production : le préfixe `/api/backend` appartient
     // au proxy Next, pas à cette route. Écrire la chaîne en dur ici ferait un test qui continue de passer le
     // jour où la production, elle, change de forme.
-    baseUrl: adressesPubliques('https://mba.messagingme.app', '').avecPrefixe,
+    baseUrl: async () => adressesPubliques('https://mba.messagingme.app', '').avecPrefixe,
   };
   return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, webhooksAdmin: deps }), cap: webhooks.cap };
 }

@@ -137,7 +137,7 @@ function monter(o: { widgets?: WidgetRow[]; liens?: string[]; scenarios?: Array<
     listerMembres: jamais('listerMembres'),
     scenariosApi: scenariosApiInerte,
     etiquettes: { poser: jamais('etiquettes.poser') },
-    widgets: { gestion, numero: async () => NUMERO, baseApi: BASE_API },
+    widgets: { gestion, numero: async () => NUMERO, baseApi: async () => BASE_API },
     scenarios: {
       listResume: async (t) => {
         cap.listesScenarios.push(t);

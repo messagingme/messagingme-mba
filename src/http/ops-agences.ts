@@ -16,9 +16,11 @@ import { estUuid } from './scope';
  */
 export interface OpsAgencesDeps {
   agences: Pick<PgAgencesStore, 'toutes' | 'marchands' | 'regler'>;
-  marques: Pick<PgMarquesStore, 'deAgences' | 'valider' | 'retirer'>;
+  marques: Pick<PgMarquesStore, 'deAgences' | 'sousDomainePropose' | 'valider' | 'retirer'>;
   /** Le domaine des adresses d'agence (`DOMAINE_AGENCES`), `''` : aucun. */
   domaineAgences: string;
+  /** Ouvre `<agence>.<domaine>` sur la console (`src/agences/vercel.ts`). Sans domaine, rien à ouvrir : jamais appelée. */
+  ouvrirAdresse(nom: string): Promise<boolean>;
   /** Le cache de l'offre de CETTE copie : la suspension y vaut tout de suite, en moins de 30 s ailleurs. */
   invaliderOffre(tenantId: string): void;
   audit: AuditSink;
@@ -83,6 +85,11 @@ export function registerOpsAgences(app: FastifyInstance, deps: OpsAgencesDeps, g
     const lu = corpsValidation.safeParse(req.body);
     if (!lu.success) return reply.code(400).send({ error: `version (celle de la marque relue) et note (${MIN_NOTE} caractères au moins) requises` });
     const par = auteurOps(req);
+    // 🔴 L'adresse d'abord : une marque en service envoie les invitations vers elle, une adresse fermée les rendrait mortes.
+    const sousDomaine = await deps.marques.sousDomainePropose(tenantId, lu.data.version);
+    if (sousDomaine !== null && deps.domaineAgences !== '' && !(await deps.ouvrirAdresse(`${sousDomaine}.${deps.domaineAgences}`))) {
+      return reply.code(409).send({ error: 'l’adresse de cette agence n’a pas pu s’ouvrir chez Vercel (accès ou DNS, la raison est au journal) : rien n’est validé', code: 'adresse_non_ouverte' });
+    }
     const r = await deps.marques.valider(tenantId, lu.data.version, par);
     if (r === 'inconnu') return reply.code(404).send(SANS_AGENCE);
     if (r === 'changee') return reply.code(409).send({ error: 'l’agence a modifié sa marque depuis : rechargez et relisez-la', code: 'marque_changee' });

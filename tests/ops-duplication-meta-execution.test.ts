@@ -41,7 +41,7 @@ function monter(o: { refuser?: string; mediaIllisible?: boolean } = {}) {
     tracking: {
       allocate: async (tenant, _cible, destination) => { journal.push(`lien:${tenant}:${destination}`); return 'abcdefghjkmn'; },
       liens: { confirm: async () => undefined, deconfirmer: async () => undefined, listByTemplates: async () => [], getByCode: async () => null },
-      lienDe: (code, avecJeton) => `https://api.test/r/${code}${avecJeton ? '/{{1}}' : ''}`,
+      lienDe: async (_t, code, avecJeton) => `https://api.test/r/${code}${avecJeton ? '/{{1}}' : ''}`,
       destinations: async () => new Map(),
     },
   };

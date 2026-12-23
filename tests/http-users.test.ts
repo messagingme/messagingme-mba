@@ -70,7 +70,7 @@ function app(over: Partial<Omit<UsersRouteDeps, 'users'>> & { users?: Partial<Me
     },
     createInviteToken: async () => 'INVITE_RAW',
     sendEmail: async (e) => { cap.emails.push(e.text); cap.emailObjs.push(e); },
-    appUrl: 'https://mba.messagingme.app',
+    consoleDe: async () => 'https://mba.messagingme.app',
     ...reste,
   };
   return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, admin: deps }), cap };
@@ -442,7 +442,7 @@ describe('users route : copier le lien d’une invitation', () => {
 
   it('sans adresse de console configurée -> 503, aucun jeton fabriqué', async () => {
     const appels: string[] = [];
-    const { server } = app({ appUrl: '', lienInvitation: async (_t, u) => { appels.push(u); return 'X'; } });
+    const { server } = app({ consoleDe: async () => '', lienInvitation: async (_t, u) => { appels.push(u); return 'X'; } });
     const res = await server.inject({ method: 'POST', url: url(INVITE), ...h(adminTok) });
     expect(res.statusCode).toBe(503);
     expect(appels).toEqual([]);

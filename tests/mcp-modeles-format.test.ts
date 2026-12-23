@@ -67,7 +67,7 @@ function monter(existant: Record<string, unknown> = EXISTANT) {
         confirm: async () => {}, deconfirmer: async () => {}, listByTemplates: async () => [],
         getByCode: async () => ({ tenantId: T, destination: 'https://boutique.example' }),
       },
-      lienDe: (code: string, avecJeton: boolean) => (avecJeton ? lienTraceAvecJeton(API, code) : lienDe(API, code)),
+      lienDe: async (_t: string, code: string, avecJeton: boolean) => (avecJeton ? lienTraceAvecJeton(API, code) : lienDe(API, code)),
       destinations: async () => new Map<string, string>(),
     },
   };

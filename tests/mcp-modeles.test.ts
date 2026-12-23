@@ -67,7 +67,7 @@ function deps(o: {
           const espace = o.codes?.[code];
           return espace ? { tenantId: espace, destination: 'https://boutique.example' } : null;
         } },
-      lienDe: (code: string) => `https://api.exemple.test/r/${code}`,
+      lienDe: async (_t: string, code: string) => `https://api.exemple.test/r/${code}`,
       destinations: async () => new Map<string, string>(),
     },
   };

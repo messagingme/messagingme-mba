@@ -83,6 +83,7 @@ import { registerEspaces } from './http/espaces';
 import { registerClientsAgence, type ClientsAgenceRouteDeps } from './http/clients-agence';
 import { registerOpsAgences, type OpsAgencesDeps } from './http/ops-agences';
 import { etapeAchats, type AchatsDuModule } from './agences/achats';
+import { originesDesAgences } from './agences/adresses';
 import { registerOps } from './http/ops';
 import { registerOpsCreditWhatsapp } from './http/ops-credit-whatsapp';
 import { registerWorkflows } from './http/workflows';
@@ -1351,7 +1352,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
    * dans un cookie, donc aucun CSRF possible ; les credentials en créeraient un. La session d'exploitation
    * voyage dans le même en-tête `Authorization` : aucun en-tête propre à `/ops` n'est autorisé.
    */
-  const origines = deps.corsOrigins?.map((o) => o.trim()).filter((o) => o !== '') ?? [];
+  const agences = originesDesAgences(deps.marquePublique?.domaineAgences ?? '');
+  const origines = [...(deps.corsOrigins?.map((o) => o.trim()).filter((o) => o !== '') ?? []), ...(agences === null ? [] : [agences])];
   const pagesDeProposition = deps.propositionsPubliques !== undefined;
   if (origines.length > 0 || pagesDeProposition) {
     const pourLaConsole: FastifyCorsOptions = {

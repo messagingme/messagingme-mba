@@ -18,13 +18,13 @@ const NOMS = [
 
 function monterOutils() {
   const depot = new FauxDepotWebhooks();
-  const envois: DepsEnvoisAuOui = { ...envoisAuOuiInertes, webhooks: { depot, baseUrl: 'https://api.example' } };
+  const envois: DepsEnvoisAuOui = { ...envoisAuOuiInertes, webhooks: { depot, baseUrl: async () => 'https://api.example' } };
   const m = monter({ envois, offre: 'business' });
   const audit: Array<{ action: string; userId: string | null; detail?: Record<string, unknown> }> = [];
   const deps = {
     misesEnLigne: m.deps,
     webhooksEntrants: {
-      depot, baseUrl: 'https://api.example/',
+      depot, baseUrl: async () => 'https://api.example/',
       audit: async (_t: string, acteur: { userId: string | null }, action: string, _c: unknown, detail?: Record<string, unknown>) => {
         audit.push({ action, userId: acteur.userId, ...(detail ? { detail } : {}) });
       },

@@ -94,6 +94,7 @@ import { clientDeLAutorisation } from '../oauth/clients';
 import { provenanceClient, type MarqueClient } from '../../web/lib/partage/provenance-client';
 import { DROIT_RELAIS } from '../../web/lib/partage/droits-api';
 import { nomDuDocumentDonne, recopierDocumentDonne, type DepsRecopie } from '../documents/recopie';
+import type { AdresseParEspace } from '../agences/adresses';
 import { waIdOfTarget } from '../crm/identity';
 import {
   changerEtatMembre, changerRoleMembre, inviterMembre, lireInvitation, retirerMembre, type MembresDep, type UsersRouteDeps,
@@ -217,7 +218,7 @@ export interface DepsEnvoisAuOui {
     users: Pick<MembresDep, 'list' | 'createPending' | 'getById' | 'getTenantName' | 'setRole' | 'setDisabled' | 'deleteUser'> & {
       roleDInvitation(tenantId: string, role: string): Promise<string>;
     };
-    invitation: Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'appUrl'>;
+    invitation: Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe'>;
   };
   /**
    * Les gestes du numéro (B10, livraison 6d) : les MÊMES fonctions que l'Accueil (`depsEmbeddedSignup`, `src/index.ts`),
@@ -231,7 +232,7 @@ export interface DepsEnvoisAuOui {
    * méthodes lisent `this`) et la MÊME base des adresses, pour les MÊMES gestes (`modifierWebhook`, `supprimerWebhook`,
    * `retirerSecretWebhook`).
    */
-  webhooks: { depot: DepotWebhooksAuOui; baseUrl: string };
+  webhooks: { depot: DepotWebhooksAuOui; baseUrl: AdresseParEspace };
   /**
    * L'e-mail (B10, livraison 7b) : les MÊMES dépôts que les écrans E-mail SMTP et Modèles (passés entiers : leurs méthodes
    * lisent `this`), le MÊME résolveur (son cache s'invalide), pour les MÊMES gestes (`supprimerBoite`,

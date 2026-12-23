@@ -59,7 +59,7 @@ function monter(o: { shopify?: boolean; plafond?: boolean } = {}) {
   const woocommerce = {
     gestion: {
       store, shopifyPresente: async () => o.shopify === true, sonder: async (adresse: string) => ({ ok: true as const, adresse, nom: 'Boutique' }),
-      supprimerWebhook: async () => ({ ok: true as const }), chiffrementPret: true, baseApi: 'https://api.exemple.fr', baseConsole: 'https://console.exemple.fr',
+      supprimerWebhook: async () => ({ ok: true as const }), chiffrementPret: true, baseApi: 'https://api.exemple.fr', baseConsole: async () => 'https://console.exemple.fr',
       now: () => Date.parse('2026-12-06T10:00:00Z'),
     },
     lignes: {

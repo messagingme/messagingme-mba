@@ -107,7 +107,7 @@ describe('l’Appel API d’un scénario envoie la pièce', () => {
       }),
       pieces: { liensPossibles: async () => [{ cle: 'piece_identite', metaMessageId: 'wamid.P1', mention: MENTION }] },
       secretPiece: 'p'.repeat(40),
-      baseApi: 'https://api.messagingme.app',
+      baseApi: async () => 'https://api.messagingme.app',
       telechargerPiece: async (url: string, signal: AbortSignal) => { telecharges.push(url); signaux.push(signal); return { octets: new Uint8Array([0xff, 0xd8, 0xff]), mime: 'image/jpeg', nom: 'piece.jpg' }; },
     } as never);
     return { appel, envois, telecharges, signaux };

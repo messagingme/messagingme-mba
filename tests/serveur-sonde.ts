@@ -87,6 +87,8 @@ export async function serveurSonde(): Promise<ServeurSonde> {
     auth: { users: { findIdentity: async () => null }, secret, getUserState: async (userId: string) => (ROLE_DE[userId] ? { role: ROLE_DE[userId]!, disabled: false, horsOffre: null, sessionsDepuis: null } : null) },
     // Des centaines d'appels avec la même session : le plafond par utilisateur rendrait des 429.
     plafonds: { utilisateurParMinute: 0, couteuxParMinute: 0 },
+    // Le CORS compose une expression avec ce domaine : un bouchon n'est pas un texte.
+    marquePublique: { marques: bouchon(), domaineAgences: 'agences.invalid' },
   });
 
   // La classe de chaque route, prise à l'entrée du registre qui la déclare (module monté SEUL).

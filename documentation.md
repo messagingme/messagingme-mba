@@ -6828,7 +6828,7 @@ vraie session charge. La directive `report-uri` de `web/next.config.mjs` les env
 `web/scripts/verifier-base-api.mjs` : le navigateur ne suit aucune redirection ; `/api/backend/csp-rapports` sur le VPS).
 Ils postent à `POST /csp-rapports` (`src/http/csp-rapports.ts`, classe `anonyme`), qui répond 204
 sans corps à tout corps lu (413 au-delà de 32 Ko, 415 pour un autre type) et ne retient (`src/csp/rapports.ts`) que les
-rapports d'une page de nos origines (`CORS_ORIGINS`, `APP_URL` et la console du VPS, `src/index.ts`), d'une règle de la
+rapports d'une page de nos origines (`CORS_ORIGINS`, `APP_URL` et les adresses d'agence, `src/index.ts`), d'une règle de la
 liste fermée `DIRECTIVES_CSP`, réduits à la règle, l'ORIGINE bloquée (ou son mot-clé), le CHEMIN de la page sans
 requête et identifiants masqués, et la disposition : rien de personnel. Une ligne par combinaison, avec un compteur ;
 la table s'arrête à `MAX_LIGNES_CSP` combinaisons (`src/csp/store.pg.ts`), et un plafond de débit global compté par
@@ -7622,6 +7622,20 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   La marque habille, elle n'autorise jamais : aucune garde ne la lit. Le logo est un PNG ou un JPEG jugé sur ses octets, jamais un
   SVG. `GET /marque?hote=` répond pareil à une adresse inventée, à une marque en attente et à une agence suspendue. Les adresses
   d'agence vivent sous `DOMAINE_AGENCES` ; vide, aucune n'existe. Une copie du serveur garde les marques servies une demi-minute.
+- 🔴 **Les adresses d'un espace** se demandent à `AdressesDesEspaces` (`src/agences/adresses.ts`), jamais à `APP_URL` ni à
+  `PUBLIC_API_URL`, dès qu'une personne de l'espace ou un de ses contacts les reçoit : invitation, retour de Meta et de WooCommerce,
+  liens tracés `/r/`, fichiers `/m/`, webhooks `/w/`, widgets, lien d'une pièce. L'espace d'un marchand vit sous `DOMAINE_AGENCES`
+  (`<agence>.` pour la console, `connexion.` sans marque validée, `api.` pour l'API) ; tout autre espace, l'agence comprise, garde
+  les nôtres. `api.<domaine>` ne se retire plus après le premier message envoyé. Le CORS et les rapports CSP acceptent toute page
+  `https://<un nom>.<domaine>` sans lire la base : le domaine est à nous, et un marchand entre encore quand la marque de son agence
+  est retirée. Un mot de passe perdu ramène à la console d'où il a été demandé, si c'est une adresse OUVERTE (`consoleDeLaPage`) :
+  l'origine est écrite par l'appelant, et un nom libre du domaine recevrait un vrai jeton. ⚠️ Portent encore `APP_URL` chez un
+  marchand : le lien d'une conversation (`src/lib/lien-conversation.ts`) et la page de l'offre dans un refus (`adresseOffre`).
+- 🔴 **Valider une marque ouvre d'abord son adresse** dans le projet Vercel de la console (`src/agences/vercel.ts`, DNS compris) ; si
+  elle ne s'ouvre pas, rien n'est validé. `DOMAINE_AGENCES` se pose sur l'API ET le worker ; `VERCEL_JETON`, `VERCEL_PROJET` et
+  `VERCEL_EQUIPE` sur l'API seule. Avant de le poser : le domaine est rattaché à l'équipe Vercel, son joker DNS y mène, et
+  `connexion.<domaine>` est ouverte à la main dans le projet (aucun code ne l'ouvre). Côté console, `NEXT_PUBLIC_DOMAINE_AGENCES`, figée au build, choisit l'API neutre (`baseDeLaPage`,
+  `web/lib/http.ts`) et la politique de sécurité des pages d'agence (`web/next.config.mjs`) : elle porte la même valeur.
 - **Une agence qui a des marchands ne se supprime pas** : refusée avant tout geste chez un tiers, ses marchands nommés.
 - **La console** lit le rôle de l'espace dans `VueOffre.agence` (`web/lib/offre.ts`). `lireVueOffre` y coupe les prix d'une agence et
   d'un marchand, donc un écran de vente se ferme de lui-même ; `offreQuiOuvre` rend `null` chez un marchand, et `agenceDuMarchand`

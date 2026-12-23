@@ -527,6 +527,14 @@ export const schema = z.object({
     (v) => v === '' || /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v), { message: 'DOMAINE_AGENCES : un nom de domaine nu est attendu' },
   ),
   /**
+   * Ce qui ouvre l'adresse d'une agence dans le projet Vercel de la console (`src/agences/vercel.ts`) : un jeton limité à ce
+   * projet, l'identifiant du projet et celui de l'équipe. Sur l'API seule : sans eux, aucune marque ne se valide. Le worker porte
+   * `DOMAINE_AGENCES` sans eux.
+   */
+  VERCEL_JETON: z.string().trim().default(''),
+  VERCEL_PROJET: z.string().trim().default(''),
+  VERCEL_EQUIPE: z.string().trim().default(''),
+  /**
    * Le jeton que le portail des plugins d'OpenAI (ChatGPT, Codex) donne pour prouver que le domaine du serveur MCP est
    * à nous : `GET /.well-known/openai-apps-challenge` le rend seul, en texte brut. Pas un secret, il est fait pour être
    * lu ; propre à la production, il se pose sur le conteneur de l'API, jamais dans `ops/scaleway/conteneur-api.json`.

@@ -52,7 +52,7 @@ function monter(o: {
     supprimerWebhook: async (_a, _c, id) => { journal.suppressions.push(id); return o.suppression ?? { ok: true }; },
     chiffrementPret: o.branchable ?? true,
     baseApi: `${API}/`,
-    baseConsole: CONSOLE,
+    baseConsole: async () => CONSOLE,
     now: () => MAINTENANT,
   };
   return { deps, journal };
