@@ -3050,7 +3050,8 @@ avant d'être mis en ligne.
   d'abord, chacune sous votre premier message. Son champ de recherche trouve un mot dans vos messages et les réponses du
   CSM, accents et majuscules ignorés, et montre la phrase où il apparaît. Un clic rouvre la séance là où vous l'aviez
   laissée, besoin compris, et descend jusqu'au message trouvé : vous pouvez y écrire de nouveau, et la séance en cours
-  passe dans l'historique. Chacun ne voit que ses propres séances.
+  passe dans l'historique. Une séance fermée en plein travail ne reprend pas toute seule : le CSM dit qu'il attend, et
+  repart à votre message. Chacun ne voit que ses propres séances.
 
 ## Le suivi après séance
 
