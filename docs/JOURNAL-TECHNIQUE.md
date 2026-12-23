@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : l'e-mail d'aide à la connexion suit l'échec, dès le premier
+
+Demande de Julien après la lecture d'un parcours bloqué : l'e-mail attendait le deuxième échec, et un seul texte valait pour
+tous, qui renvoyait vers un ordinateur alors que le téléphone aboutit depuis la connexion par redirection.
+
+Quatre textes en sept langues, un par blocage, une demi-heure après la dernière étape (65 minutes pour une fenêtre muette). L'attente impose un balayage : l'envoi
+quitte l'API pour le worker, et l'API n'écrit plus que les étapes. Le piège : quatre clés cassent le « une fois par espace »,
+que la contrainte unique ne tient qu'à l'intérieur d'une clé ; `dejaPartie` relit les quatre. La relecture a trouvé que l'attente créait un
+e-mail faux, à qui se relie entre-temps par l'application : les deux voies se lisent. Aucune migration.
+
 ## 2026-12-23 : le CSM de la console règle lui-même l'agent de Meta (parité des deux CSM, lot 9, `ef6f6d88c`)
 
 Plan `docs/superpowers/plans/2026-12-22-parite-agent-de-meta.md`, famille choisie par Julien la veille. Dix-neuf écritures

@@ -51,15 +51,40 @@ export const DE: TraductionsEmails = {
       bouton: '„WhatsApp verbinden“ öffnen',
     },
     aide_connexion: {
-      sujet: 'Ihre WhatsApp-Nummer ist noch nicht verbunden: So geht es weiter',
+      sujet: 'Ihre WhatsApp-Nummer ist noch nicht verbunden',
       corps: [
         'Guten Tag,',
-        'Sie haben das Fenster von Meta geöffnet, um die Nummer des Arbeitsbereichs {{espace}} zu verbinden, der Vorgang wurde aber nicht abgeschlossen. Das kommt auf einem Telefon häufig vor: Wenn Sie zum Scannen oder Bestätigen zu WhatsApp Business wechseln, reißt die Verbindung zwischen dem Fenster von Meta und der Konsole ab.',
-        'Am sichersten ist es so: Öffnen Sie die Seite „WhatsApp verbinden“ auf einem Computer und nutzen Sie Ihr Telefon nur für das, was Meta dort verlangt (den QR-Code scannen oder den Code empfangen). Geben Sie im Fenster von Meta die Nummer ein, die Sie verbinden möchten, also die Ihrer WhatsApp Business-App, wenn Sie diese behalten (niemals eine virtuelle Nummer), und gehen Sie dann bis zum Button „Finish“. Meta erkennt, was bereits erledigt ist: Sie fangen nicht von vorn an.',
-        'Sie behalten Ihre WhatsApp Business-App? Wenn das Fenster den QR-Code anzeigt, öffnen Sie in der App die Nachricht von „Facebook Business“ und tippen Sie auf „Connect“ (keine Nachricht? „Settings“, „Account“, „Business apps and services“), und scannen Sie den Code, der auf dem Computer angezeigt wird. Wenn das Scannen nicht klappt, wählen Sie stattdessen die Eingabe des Zugangscodes und tippen Sie den Code ein, den das Fenster anzeigt.',
-        'Zeigt Meta einen Fehler an, schreiben Sie uns über die Seite „Support“ ({{lien_support}}), was dort steht: Wir sehen es uns sofort an.',
+        'Sie haben begonnen, die Nummer des Arbeitsbereichs {{espace}} zu verbinden, und es fehlen nur noch wenige Minuten. Öffnen Sie „WhatsApp verbinden“ erneut.',
+        'Sie kommen auf einem Bildschirm nicht weiter? Schicken Sie uns einen Screenshot über die Seite „Support“ ({{lien_support}}), wir antworten Ihnen.',
       ].join('\n\n'),
-      bouton: '„WhatsApp verbinden“ öffnen',
+      bouton: 'Verbindung fortsetzen',
+    },
+    aide_connexion_perdue: {
+      sujet: 'Ihre WhatsApp-Nummer: Die Verbindung ist noch nicht abgeschlossen',
+      corps: [
+        'Guten Tag,',
+        'Das Fenster von Meta wurde geschlossen oder hat die Verbindung zu unserer Seite verloren. Das kommt häufig vor, und Sie haben nichts kaputt gemacht.',
+        'Öffnen Sie „WhatsApp verbinden“ erneut, auch auf Ihrem Telefon: Meta übernimmt in der Regel, was Sie bereits ausgefüllt haben.',
+      ].join('\n\n'),
+      bouton: 'Verbindung fortsetzen',
+    },
+    aide_connexion_code: {
+      sujet: 'Der Code von Meta: So bestätigen Sie ihn',
+      corps: [
+        'Guten Tag,',
+        'Sie waren fast am Ziel. Öffnen Sie auf Ihrem Telefon in WhatsApp Business die Nachricht von „Facebook Business“, tippen Sie auf „Connect“ und scannen Sie den Code oder fügen Sie ihn ein.',
+        'Kehren Sie dann zu Meta zurück und gehen Sie bis zum blauen Button. Auf Ihrem Telefon geöffnet, zeigt Ihnen die Seite die Schritte im Video.',
+      ].join('\n\n'),
+      bouton: 'Verbindung fortsetzen',
+    },
+    aide_connexion_compte: {
+      sujet: 'Welches Meta-Konto sollten Sie wählen?',
+      corps: [
+        'Guten Tag,',
+        'Steht Ihr Unternehmen in der Liste? Wählen Sie es aus. Wenn nicht, wählen Sie „Create a business portfolio“ und geben Sie seinen Namen ein.',
+        'Für diesen Schritt ist keine Bankkarte nötig.',
+      ].join('\n\n'),
+      bouton: 'Verbindung fortsetzen',
     },
     coexistence_coupee: {
       sujet: 'Ihre WhatsApp-Nummer sendet nicht mehr über Messaging Me',
@@ -641,6 +666,7 @@ export const DE: TraductionsEmails = {
     agent: { libelle: 'KI-Agent erstellen, Schritt für Schritt' },
     bulle: { libelle: 'Eine WhatsApp-Blase auf meine Website setzen, Schritt für Schritt' },
     inbox: { libelle: 'Einem Kunden in der Inbox antworten, Schritt für Schritt' },
+    chezMeta: { libelle: 'Was Sie bei Meta brauchen, Schritt für Schritt' },
     payerMeta: { libelle: 'Meta bezahlen: Ihre Karte oder die Kreditlinie' },
     offre: { libelle: 'Meinen Tarif wählen: was jeder Tarif umfasst' },
     shopify: { libelle: 'Meinen Shopify-Shop verbinden, Schritt für Schritt' },

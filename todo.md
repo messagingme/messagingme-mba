@@ -208,8 +208,6 @@ Plan `docs/superpowers/plans/2026-12-21-fenetre-sans-issue.md`.
   « Appareil inconnu ».
 - **« Restée sans réponse » à 30 minutes** marque aussi une fenêtre de coexistence encore en cours (lecture seule).
 - **Le câblage de `derniereEtapeFenetre`** n'est tenu que par un `toContain` sur `src/index.ts`.
-- **Le chemin de l'e-mail d'aide dans l'application** (« Paramètres, Compte, Plateforme Business ») reprend la fiche
-  d'aide ; le revérifier sur un vrai WhatsApp Business à l'essai réel.
 - **iPhone** : un signal quand la page revient au premier plan pendant une fenêtre qui n'a rien rendu (`pagehide` ne part
   pas sur un simple changement d'onglet) dirait l'abandon sans attendre une réouverture.
 - **La fenêtre pas ouverte** (suite du même jour, aucun rouge) : aucun test de bout en bout ne joue « ouverture, pas
@@ -304,8 +302,6 @@ Relevé sur quatre espaces Free bloqués à la connexion du numéro (j36tzy, gp2
 
 - La clé de retenue `numero.contact-perdu:` et les journaux `alerte_contact_perdu_*` servent aux deux causes sous l'ancien
   nom (`src/http/embedded-signup.ts`) : voulu (une seule clé), un renommage casserait les filtres des journaux.
-- Une même fenêtre peut compter deux fois pour l'e-mail d'aide (page quittée, puis contact perdu à la reprise) : l'e-mail
-  part alors au premier incident réel ; une fois par espace et sans numéro relié, sans gravité.
 - Une page fermée APRÈS la fin chez Meta, quand le code arrive quand même, alerte pour rien : borné à une alerte par
   demi-heure et par espace.
 
@@ -437,13 +433,13 @@ de paiement.
   demande un préliminaire au déchargement (iOS Safari incertain), et passer dans WhatsApp Business déclenche en général
   `visibilitychange`, pas `pagehide`. À vérifier à l'essai réel du plan ; sans elle, seule la trace manque.
 - **`features.md` et le centre d'aide ne disent pas encore le tunnel de la fenêtre de Meta** (en production le
-  2026-12-17 : le conseil de l'ordinateur sur téléphone, l'aide et le bouton sous #3441072, l'e-mail d'aide après deux
-  contacts perdus). Toute section de `features.md` doit être portée par une fiche (`tests/aide-proposer.test.ts`) :
+  2026-12-17 : le conseil de l'ordinateur sur téléphone, l'aide et le bouton sous #3441072, l'e-mail d'aide au
+  premier échec). Toute section de `features.md` doit être portée par une fiche (`tests/aide-proposer.test.ts`) :
   l'ajouter à la section « Garder son application WhatsApp Business » ou à la fiche de dépannage, relire la fiche et son
   empreinte, puis `vitrine:aide`, `vitrine:anglais`, `vitrine:portugais` et `aide:charger`. Avec la session des fiches
   de connexion (tunnel du numéro).
-- **Deux fermetures volontaires par la croix en 7 jours déclenchent l'e-mail d'aide** (`FENETRE_AIDE_CONNEXION_MS`,
-  depuis 473f6bad2, au lieu de 30 minutes) : voulu (une fois par espace, texte juste), à revoir si des clients s'en étonnent.
+- **Une fermeture volontaire par la croix déclenche l'e-mail d'aide** une demi-heure après, une fois par espace : voulu
+  (demande de Julien, 2026-12-22), à revoir si des clients s'en étonnent.
 
 ## 🟡 Le tunnel du numéro, lot 1 : ce que la relecture a laissé (2026-12-17, aucun rouge, à prendre avec le lot 2)
 

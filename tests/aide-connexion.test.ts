@@ -227,7 +227,7 @@ describe('le câblage', () => {
   const lire = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
   it('🔴 l’API n’écrit jamais en premier ; seul le balayage du worker nomme l’espace d’aide, et l’e-mail se tait quand WhatsApp tient l’aide', () => {
     expect(lire('index.ts')).toContain('    espaceAide: null,\n  } satisfies DepsPremierMessage;');
-    expect(lire('index.ts')).toContain('TIENT_L_AIDE.has(etat)');
+    expect(lire('worker.ts')).toContain('TIENT_L_AIDE.has(etat)');
     expect(lire('worker.ts').match(/enfilerPremierMessage\(/g)).toHaveLength(1);
     // L'assistant passe la main : Julien est prévenu sur Telegram, pour ce seul espace.
     expect(lire('worker.ts')).toContain('if (bascule && t === espaceAide) alert(');

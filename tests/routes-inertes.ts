@@ -302,7 +302,7 @@ export const historiqueContactInerte: Pick<ContactsRouteDeps['contactHistory'], 
   resumeContact: async () => null,
 };
 
-export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'noterHistorique' | 'numeroCoupe' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre' | 'aideWhatsApp' | 'lienRedirection' | 'comptesDAutresEspaces'> = {
+export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'noterHistorique' | 'numeroCoupe' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee' | 'alerter' | 'derniereEtapeFenetre' | 'aideWhatsApp' | 'lienRedirection' | 'comptesDAutresEspaces'> = {
   audit: journalMuet,
   // « Déconnecter le numéro » a son propre fichier (`tests/numero-deconnexion.test.ts`) : ailleurs, ces deux-là LÈVENT,
   // pour qu'un chemin d'inscription qui se mettrait à les appeler se voie.
@@ -324,8 +324,6 @@ export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconne
   // La fenêtre de Meta sans retour (`signalerContactPerdu`) a ses tests (`tests/embedded-signup-contact-perdu.test.ts`) :
   // ailleurs, une alerte LÈVE, pour qu'un chemin qui se mettrait à alerter se voie.
   alerter: async () => { throw new Error('non attendu dans ce test'); },
-  // Son e-mail d'aide au client aussi (lot C du 2026-12-17), même fichier de tests.
-  aideApresContactsPerdus: async () => { throw new Error('non attendu dans ce test'); },
   // Aucune fenêtre antérieure : l'ouverture ne déduit rien (la fenêtre restée sans issue a ses tests, `tests/parcours-connexion.test.ts`).
   derniereEtapeFenetre: async () => null,
   // L'aide WhatsApp éteinte : la page ne demande aucun numéro (ses tests, `tests/aide-connexion.test.ts`).

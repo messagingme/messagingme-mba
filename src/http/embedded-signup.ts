@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { espaceVerifie, nonEmpty } from './scope';
-import { emettreAideParEmail, LANGUES_AIDE, type LangueAide } from '../application/aide-connexion';
+import { LANGUES_AIDE, type LangueAide } from '../application/aide-connexion';
 import { waIdOf } from '../crm/identity';
 import { normalizePhone } from '../crm/phone';
 import { objetOuNull } from '../webhooks/json';
@@ -15,7 +15,6 @@ import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import { MESSAGE_COEXISTENCE_COUPEE } from '../meta/numero-delie';
 import type { Prise, VerrousCourts } from '../db/verrous-courts';
 import type { IssueTelegram } from '../ops/telegram';
-import type { EmetteurEmails } from '../emails-produit/emission';
 import type { BilanDeconnexion, IssueDeconnexion } from '../account/deconnexion-numero';
 import {
   activerNumero,
@@ -115,12 +114,6 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
    */
   alerter(texte: string): Promise<IssueTelegram>;
   /**
-   * L'e-mail d'aide au client après des fenêtres sans retour (`envoyerAideConnexion`, plan 2026-12-17, lot C), appelé à
-   * chaque fenêtre qui n'a pas abouti (contact perdu, page quittée, restée sans issue, annulée : `ACTIONS_AIDE_CONNEXION`) :
-   * c'est lui qui compte et décide. Au mieux : sa panne ne coûte que lui.
-   */
-  aideApresContactsPerdus(tenantId: string): Promise<void>;
-  /**
    * La dernière étape de fenêtre de l'espace (`ETAPES_FENETRE`) sur `FENETRE_AIDE_CONNEXION_MS`, et son heure ; `null` sans
    * elle. Lue à chaque ouverture de la fenêtre de Meta : une ouverture encore en dernier n'a rien rendu (2026-12-21).
    */
@@ -146,42 +139,8 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
   lienRedirection(e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean }): string | null;
 }
 
-/** Combien de fenêtres qui n'ont pas abouti, dans `FENETRE_AIDE_CONNEXION_MS`, avant l'e-mail d'aide au client. */
-export const CONTACTS_PERDUS_AVANT_AIDE = 2;
-/**
- * Sur combien de temps ces fenêtres se comptent : sept jours, et plus la demi-heure de la retenue de l'alerte. Un client qui
- * revient une heure et demie après son premier essai manqué n'était pas aidé (gp25r4, 2026-12-18 : un contact perdu à
- * 7 h 07, une page quittée à 8 h 37, sur un téléphone). L'e-mail reste unique par espace (son occasion en base).
- */
+/** Sur combien de temps la dernière étape de fenêtre se relit à une ouverture : sept jours. */
 export const FENETRE_AIDE_CONNEXION_MS = 7 * 24 * 60 * 60_000;
-
-export interface DepsAideConnexion {
-  /** Les fenêtres qui n'ont pas abouti (`ACTIONS_AIDE_CONNEXION`) depuis `FENETRE_AIDE_CONNEXION_MS`, celle qui vient d'arriver comprise. */
-  compter(tenantId: string): Promise<number>;
-  /** L'espace a-t-il un numéro relié ? Alors l'aide n'a plus d'objet. */
-  numeroRelie(tenantId: string): Promise<boolean>;
-  /** L'aide WhatsApp tient-elle déjà cet espace (`TIENT_L_AIDE`) ? L'e-mail se tait : jamais les deux. */
-  parWhatsApp(tenantId: string): Promise<boolean>;
-  emettre: EmetteurEmails['emettre'];
-  pages: { numero: string; support: string };
-}
-
-/**
- * L'AIDE AU CLIENT APRÈS DES FENÊTRES DE META SANS RETOUR (plan `2026-12-17-tunnel-fenetre-meta.md`, lot C) : Julien était
- * seul prévenu ; le client, sur son téléphone, recommençait cinq fois (pvksg2, 2026-12-17). À la deuxième fenêtre sans retour
- * en sept jours (`FENETRE_AIDE_CONNEXION_MS`), sans numéro relié, l'e-mail `aide_connexion` part aux admins, une fois par espace : l'occasion est la
- * réservation en base (`creerEmetteurEmails`), quel que soit le nombre de copies de l'API. Ne lève jamais.
- */
-export async function envoyerAideConnexion(d: DepsAideConnexion, tenant: string): Promise<void> {
-  try {
-    if ((await d.compter(tenant)) < CONTACTS_PERDUS_AVANT_AIDE) return;
-    if (await d.numeroRelie(tenant)) return;
-    if (await d.parWhatsApp(tenant)) return;
-    await emettreAideParEmail(d.emettre, d.pages, tenant);
-  } catch (err) {
-    journaliser('error', 'aide_connexion_impossible', { tenantId: tenant, err });
-  }
-}
 
 /**
  * La retenue de l'alerte d'une fenêtre de Meta sans retour : une par espace et par demi-heure. Une fermeture par la croix
@@ -192,18 +151,10 @@ export const RETENUE_ALERTE_CONTACT_PERDU_MS = 30 * 60_000;
 /**
  * LES FENÊTRES DE META SANS RETOUR, au journal de l'espace : le contact perdu (la page a reçu une réponse vide) et la page
  * quittée pendant que la fenêtre était ouverte (le code, s'il vient, n'a plus de page où arriver ; plan
- * `2026-12-17-page-quittee-alerte.md`, l'espace warxg3). Les deux comptent pour l'e-mail d'aide et pour ce que l'attente de
+ * `2026-12-17-page-quittee-alerte.md`, l'espace warxg3). Les deux comptent pour ce que l'attente de
  * Claude dit ; une seule clé de retenue pour l'alerte.
  */
 export const ACTIONS_SANS_RETOUR = ['numero.contact_perdu', 'numero.fenetre_quittee'] as const;
-
-/**
- * CE QUE L'E-MAIL D'AIDE COMPTE (2026-12-21, l'espace azw1y0) : les fenêtres sans retour, plus celle restée sans issue et
- * celle fermée avant la fin. azw1y0 s'est arrêté au code QR de la coexistence après un contact perdu et une fenêtre muette :
- * le compte des seules fenêtres sans retour disait un, et l'aide n'est pas partie. `ACTIONS_SANS_RETOUR` reste à part : il
- * porte l'encadré de la page et ce que dit l'attente de Claude, qu'une annulation ne doit pas allumer.
- */
-export const ACTIONS_AIDE_CONNEXION = [...ACTIONS_SANS_RETOUR, 'numero.fenetre_sans_issue', 'numero.fenetre_annulee'] as const;
 
 /** Ce que l'alerte à Julien dit de la cause, par chemin. */
 const CAUSE_SANS_RETOUR = {
@@ -229,7 +180,7 @@ const SUITE_SANS_RETOUR = {
  * illisible n'éteint pas l'alerte. Ne lève jamais : la console n'attend rien de cette route.
  */
 export async function signalerContactPerdu(
-  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus'>,
+  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter'>,
   tenant: string,
   auteur: { auth?: { userId: string; viaLien?: true } },
 ): Promise<void> {
@@ -239,18 +190,16 @@ export async function signalerContactPerdu(
 }
 
 /**
- * LA SUITE D'UNE FENÊTRE SANS RETOUR, une fois sa trace écrite : l'e-mail d'aide au client, puis l'alerte à Julien retenue
+ * LA SUITE D'UNE FENÊTRE SANS RETOUR, une fois sa trace écrite : l'alerte à Julien retenue
  * une demi-heure par espace, QUELLE QUE SOIT LA CAUSE (contact perdu ou page quittée : une seule clé). Ne lève jamais.
  */
 async function suiteSansRetour(
-  deps: Pick<EmbeddedSignupRouteDeps, 'verrous' | 'alerter' | 'aideApresContactsPerdus'>,
+  deps: Pick<EmbeddedSignupRouteDeps, 'verrous' | 'alerter'>,
   tenant: string,
   auteur: { auth?: { userId: string; viaLien?: true } },
   cause: keyof typeof CAUSE_SANS_RETOUR,
 ): Promise<void> {
   const viaLien = auteur.auth?.viaLien === true;
-  // L'aide au client (lot C du 2026-12-17), APRÈS la trace qu'elle compte, et avant la retenue de l'alerte, qui l'aurait sautée.
-  await aiderSansLever(deps, tenant);
   let prise: Prise | null = null;
   try {
     prise = await deps.verrous.prendre([[`numero.contact-perdu:${tenant}`, RETENUE_ALERTE_CONTACT_PERDU_MS]]);
@@ -313,10 +262,10 @@ export function numeroDAide(saisi: string): string | null {
  * ouverte, annulée ou fermée sur une erreur. La trace dit d'elle-même le lien de Claude Code (`via`). Ne lève jamais (`makeJournal`
  * est au mieux) : la page n'attend rien de cette route.
  * 🔴 La page quittée pendant la fenêtre est une fenêtre sans retour (2026-12-17, warxg3 : trois pages quittées, aucune
- * alerte, le client au support) : elle prend la suite du contact perdu, e-mail d'aide et alerte.
+ * alerte, le client au support) : elle prend la suite du contact perdu, l'alerte.
  */
 export async function journaliserEtape(
-  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre'>,
+  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'derniereEtapeFenetre'>,
   tenant: string,
   auteur: { auth?: { userId: string; viaLien?: true } },
   signal: SignalEtape,
@@ -328,13 +277,11 @@ export async function journaliserEtape(
   if (etape === 'fenetre_ouverte') await fenetreSansIssue(deps, tenant, auteur);
   await makeJournal(deps.audit)(tenant, auteur, `numero.${etape}` as const, { kind: 'tenant', id: tenant }, detail);
   if (etape === 'fenetre_quittee') await suiteSansRetour(deps, tenant, auteur, 'page_quittee');
-  // Fermée avant la fin (le code QR de la coexistence, le plus souvent) : elle compte pour l'aide, sans alerte à Julien.
-  if (etape === 'fenetre_annulee') await aiderSansLever(deps, tenant);
 }
 
-/** La trace de la fenêtre restée sans issue, puis sa suite (aide et alerte). Ne lève jamais : la page n'attend rien. */
+/** La trace de la fenêtre restée sans issue, puis l'alerte. Ne lève jamais : la page n'attend rien. */
 async function fenetreSansIssue(
-  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre'>,
+  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'derniereEtapeFenetre'>,
   tenant: string,
   auteur: { auth?: { userId: string; viaLien?: true } },
 ): Promise<void> {
@@ -352,14 +299,6 @@ async function fenetreSansIssue(
     ouverteLe: derniere.at.toISOString(), ...(appareil !== null ? { appareil } : {}),
   });
   await suiteSansRetour(deps, tenant, auteur, 'sans_issue');
-}
-
-async function aiderSansLever(deps: Pick<EmbeddedSignupRouteDeps, 'aideApresContactsPerdus'>, tenant: string): Promise<void> {
-  try {
-    await deps.aideApresContactsPerdus(tenant);
-  } catch (err) {
-    journaliser('error', 'aide_connexion_impossible', { tenantId: tenant, err });
-  }
 }
 
 /**
@@ -456,15 +395,14 @@ export async function connecterParRedirection(
   return { ok: true, connected: true, aActiver: r.aActiver === true };
 }
 
-/** Le client a quitté le parcours chez Meta, revenu par la redirection : la trace d'une fenêtre fermée, et l'aide. */
+/** Le client a quitté le parcours chez Meta, revenu par la redirection : la trace d'une fenêtre fermée. */
 export async function annuleeParRedirection(
-  deps: Pick<EmbeddedSignupRouteDeps, 'audit' | 'aideApresContactsPerdus'>,
+  deps: Pick<EmbeddedSignupRouteDeps, 'audit'>,
   tenant: string, auteur: { auth: { userId: string; viaLien?: true } }, raison: string | null,
 ): Promise<void> {
   await makeJournal(deps.audit)(tenant, auteur, 'numero.fenetre_annulee', { kind: 'tenant', id: tenant }, {
     redirection: true, ...(raison !== null ? { raison } : {}),
   });
-  await aiderSansLever(deps, tenant);
 }
 
 /** Ce que délier, relier et déconnecter demandent : les fonctions du câblage de l'inscription, et le journal. */

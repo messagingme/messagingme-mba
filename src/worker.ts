@@ -234,7 +234,8 @@ import {
   FILE_PREMIER_MESSAGE, enfilerPremierMessage, enfileurPremier, jobPremierSchema, traiterPremierMessage,
 } from './application/premier-message';
 import { PgPremiersMessages } from './application/premier-message.pg';
-import { balayerAides, deposantDAide, emettreAideParEmail } from './application/aide-connexion';
+import { balayerAides, deposantDAide, TIENT_L_AIDE } from './application/aide-connexion';
+import { balayerAideParEmail, emettreAideParEmail, PgEchecsConnexion } from './emails-produit/aide-connexion';
 import { PgAidesConnexion } from './application/aide-connexion.pg';
 import { PgUserStore } from './user/store.pg';
 import { avisDeGel } from './application/avis';
@@ -1965,13 +1966,30 @@ export async function demarrerWorker(): Promise<void> {
    */
   const aidesConnexion = new PgAidesConnexion(pool);
   const espaceAide = estUuid(config.ESPACE_AIDE_WHATSAPP) ? config.ESPACE_AIDE_WHATSAPP : null;
+  // Par Meta, ou par l'application WhatsApp Business : la demi-heure d'attente laisse le temps de se relier par l'autre voie.
+  const numeroRelie = async (t: string) => numeroConnecteDe(await phoneStatusStore.getPhoneNumber(t)) !== null
+    || (await comptesApplication.parEspace(t))?.statut === 'relie';
+  const aideParEmail = {
+    echecs: new PgEchecsConnexion(pool),
+    emettre: (e: Parameters<typeof emetteurEmails.emettre>[0]) => emetteurEmails.emettre(e),
+    pages: { numero: `${consoleEmails}/connecter-whatsapp`, support: `${consoleEmails}/support` },
+  };
+  // L'e-mail d'aide, au texte de l'échec (2026-12-22, `src/emails-produit/aide-connexion.ts`) : à qui n'a pas laissé son numéro.
+  taches.programmer('aide-connexion-email', 5 * 60_000, () => balayerAideParEmail({
+    ...aideParEmail,
+    numeroRelie,
+    parWhatsApp: async (t) => {
+      const etat = espaceAide === null ? null : await aidesConnexion.etat(t);
+      return etat !== null && TIENT_L_AIDE.has(etat);
+    },
+  }), { enEchec: echecDeBalayage('aide-connexion-email', 'sweeper:aide-connexion-email', 'balayage de l’e-mail d’aide à la connexion') });
   if (espaceAide !== null && !dryRun) {
     const deposerFiche = deposantDAide(contactStore, (tenant, actor, action, target, detail) => auditStore.record(tenant, actor, action, target, detail), espaceAide);
     taches.programmer('aide-connexion-whatsapp', 60_000, () => balayerAides({
       aides: aidesConnexion,
       espaceAide,
       parJour: config.AIDE_WHATSAPP_PAR_JOUR,
-      numeroRelie: async (t) => numeroConnecteDe(await phoneStatusStore.getPhoneNumber(t)) !== null,
+      numeroRelie,
       deposerFiche,
       ecrirePremier: (demande) => enfilerPremierMessage({
         premiers: premiersMessages,
@@ -1985,9 +2003,7 @@ export async function demarrerWorker(): Promise<void> {
         enfiler: enfileurPremier(queue),
         espaceAide,
       }, demande),
-      parEmail: (t) => emettreAideParEmail(
-        (e) => emetteurEmails.emettre(e), { numero: `${consoleEmails}/connecter-whatsapp`, support: `${consoleEmails}/support` }, t,
-      ),
+      parEmail: async (t) => { await emettreAideParEmail(aideParEmail, t); },
     }), { enEchec: echecDeBalayage('aide-connexion-whatsapp', 'sweeper:aide-connexion-whatsapp', 'balayage de l’aide WhatsApp à la connexion') });
   }
 

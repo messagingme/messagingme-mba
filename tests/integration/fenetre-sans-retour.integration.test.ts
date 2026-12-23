@@ -57,9 +57,6 @@ describe.skipIf(!url)('la dernière fenêtre de Meta sans retour', () => {
     expect(le).not.toBeNull();
     expect(Date.now() - le!.getTime()).toBeGreaterThan(9 * 60_000);
     expect(Date.now() - le!.getTime()).toBeLessThan(11 * 60_000);
-    // Le compte de la demi-heure (l'e-mail d'aide, lot C du 2026-12-17) : les deux récentes, pas celle d'il y a 90 minutes,
-    // ni celle de l'autre espace.
-    expect(await audit.compterDepuis(t, 'numero.contact_perdu', 30 * 60_000)).toBe(2);
     // Une autre action de l'espace, plus récente, ne compte pas.
     await ligne(t, 2, 'numero.connecte');
     expect((await audit.derniere(t, 'numero.contact_perdu', FENETRE_SANS_RETOUR_DITE_MS))!.getTime()).toBe(le!.getTime());
@@ -75,9 +72,6 @@ describe.skipIf(!url)('la dernière fenêtre de Meta sans retour', () => {
     expect(le).not.toBeNull();
     expect(Date.now() - le!.getTime()).toBeGreaterThan(4 * 60_000);
     expect(Date.now() - le!.getTime()).toBeLessThan(6 * 60_000);
-    expect(await audit.compterDepuis(t, ACTIONS_SANS_RETOUR, 30 * 60_000)).toBe(2);
-    // Une action seule se lit toujours comme avant.
-    expect(await audit.compterDepuis(t, 'numero.fenetre_quittee', 30 * 60_000)).toBe(1);
   });
 
   it('🔴 la dernière étape de fenêtre, avec son action : la page ouverte n’en est pas une, l’autre espace non plus (2026-12-21)', async () => {

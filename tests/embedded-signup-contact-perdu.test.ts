@@ -5,9 +5,7 @@ import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import {
-  ACTIONS_AIDE_CONNEXION, ACTIONS_SANS_RETOUR, CONTACTS_PERDUS_AVANT_AIDE, FENETRE_AIDE_CONNEXION_MS, RETENUE_ALERTE_CONTACT_PERDU_MS,
-  envoyerAideConnexion, signalerContactPerdu,
-  type DepsAideConnexion, type EmbeddedSignupRouteDeps,
+  RETENUE_ALERTE_CONTACT_PERDU_MS, signalerContactPerdu, type EmbeddedSignupRouteDeps,
 } from '../src/http/embedded-signup';
 import type { IssueTelegram } from '../src/ops/telegram';
 import { metaInscriptionInerte, signupInerte } from './routes-inertes';
@@ -23,12 +21,11 @@ import { capturerJournal } from './journal';
 
 const T = 'aaaaaaaa-0000-4000-8000-000000000001';
 
-interface Cap { audits: Array<{ action: string; detail: unknown }>; alertes: string[]; aides: string[] }
+interface Cap { audits: Array<{ action: string; detail: unknown }>; alertes: string[] }
 
 function deps(issues: IssueTelegram[] = [], maintenant: () => number = Date.now) {
-  const cap: Cap = { audits: [], alertes: [], aides: [] };
-  const d: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus'> = {
-    aideApresContactsPerdus: async (t) => { cap.aides.push(t); },
+  const cap: Cap = { audits: [], alertes: [] };
+  const d: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter'> = {
     audit: async (_t, _acteur, action, _cible, detail) => { cap.audits.push({ action, detail }); },
     verrous: verrousEnMemoire(maintenant),
     alerter: async (texte) => { cap.alertes.push(texte); return issues.shift() ?? 'recue'; },
@@ -177,31 +174,26 @@ describe('POST /tenants/:tenantId/embedded-signup/etape (le parcours disséqué)
     expect(cap.alertes).toEqual([]);
   });
 
-  it('🔴 la page quittée pendant la fenêtre : une fenêtre sans retour, l’aide comptée et l’alerte, retenue avec le contact perdu', async () => {
+  it('🔴 la page quittée pendant la fenêtre : une fenêtre sans retour, et l’alerte, retenue avec le contact perdu', async () => {
     const { server, cap } = serveur();
     expect((await poster(server, admin, { etape: 'fenetre_quittee' })).statusCode).toBe(204);
     expect(cap.audits).toEqual([{ action: 'numero.fenetre_quittee', detail: {} }]);
-    expect(cap.aides).toEqual([T]);
     expect(cap.alertes).toHaveLength(1);
     expect(cap.alertes[0]).toContain('Page de connexion quittée');
     expect(cap.alertes[0]).toContain(T);
-    // La même retenue que le contact perdu : une alerte par espace et par demi-heure, quelle que soit la cause. L'aide,
-    // elle, est appelée à chaque fois (c'est elle qui compte).
+    // La même retenue que le contact perdu : une alerte par espace et par demi-heure, quelle que soit la cause.
     const res = await server.inject({ method: 'POST', url: `/tenants/${T}/embedded-signup/contact-perdu`, headers: { authorization: `Bearer ${admin}` } });
     expect(res.statusCode).toBe(204);
     expect((await poster(server, admin, { etape: 'fenetre_quittee' })).statusCode).toBe(204);
     expect(cap.alertes).toHaveLength(1);
-    expect(cap.aides).toEqual([T, T, T]);
   });
 
-  it('les autres étapes n’alertent pas ; seule la fenêtre fermée avant la fin appelle l’aide (2026-12-21, azw1y0 au code QR)', async () => {
+  it('les autres étapes n’alertent pas, la fenêtre fermée au code QR comprise (2026-12-21, azw1y0)', async () => {
     const { server, cap } = serveur();
     for (const corps of [{ etape: 'page_ouverte' }, { etape: 'fenetre_erreur', code: '2388386' }]) {
       expect((await poster(server, admin, corps)).statusCode).toBe(204);
     }
-    expect(cap.aides).toEqual([]);
     expect((await poster(server, admin, { etape: 'fenetre_annulee', ecran: 'WHATSAPP_BUSINESS_APP_ONBOARDING_QR_CODE' })).statusCode).toBe(204);
-    expect(cap.aides).toEqual([T]);
     expect(cap.alertes).toEqual([]);
   });
 
@@ -210,72 +202,5 @@ describe('POST /tenants/:tenantId/embedded-signup/etape (le parcours disséqué)
     expect((await poster(server, agent, { etape: 'page_ouverte' })).statusCode).toBe(403);
     expect((await poster(server, admin, { etape: 'page_ouverte' }, 'bbbbbbbb-0000-4000-8000-000000000002')).statusCode).toBe(403);
     expect(cap.audits).toEqual([]);
-  });
-});
-
-describe('envoyerAideConnexion : l’e-mail d’aide au client (lot C du 2026-12-17)', () => {
-  function aide(o: { n: number; relie?: boolean; panne?: boolean; parWhatsApp?: boolean }) {
-    const emis: unknown[] = [];
-    const d: DepsAideConnexion = {
-      compter: async () => { if (o.panne) throw new Error('base indisponible'); return o.n; },
-      numeroRelie: async () => o.relie === true,
-      parWhatsApp: async () => o.parWhatsApp === true,
-      emettre: async (e) => { emis.push(e); return { destinataires: 1, reserves: 1 }; },
-      pages: { numero: 'https://console.exemple.test/connecter-whatsapp', support: 'https://console.exemple.test/support' },
-    };
-    return { d, emis };
-  }
-
-  it('🔴 rien au premier contact perdu ; au deuxième, un e-mail aux admins, d’une occasion unique par espace', async () => {
-    expect(CONTACTS_PERDUS_AVANT_AIDE).toBe(2);
-    const un = aide({ n: 1 });
-    await envoyerAideConnexion(un.d, T);
-    expect(un.emis).toEqual([]);
-    const deux = aide({ n: 2 });
-    await envoyerAideConnexion(deux.d, T);
-    expect(deux.emis).toEqual([{
-      cle: 'aide_connexion', tenantId: T, occasion: 'aide_connexion', a: 'admins',
-      valeurs: { lien_numero: 'https://console.exemple.test/connecter-whatsapp', lien_support: 'https://console.exemple.test/support' },
-    }]);
-  });
-
-  it('🔴 les deux fenêtres se comptent sur sept jours, pas sur la demi-heure de l’alerte, et le câblage passe cette durée', () => {
-    // gp25r4, 2026-12-18 : un contact perdu puis une page quittée à une heure et demie d'écart, sur un téléphone, et aucun e-mail.
-    expect(FENETRE_AIDE_CONNEXION_MS).toBe(7 * 24 * 60 * 60_000);
-    expect(FENETRE_AIDE_CONNEXION_MS).toBeGreaterThan(RETENUE_ALERTE_CONTACT_PERDU_MS);
-    const cablage = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
-    // 2026-12-21 (azw1y0) : l'aide compte aussi les fenêtres restées sans issue et celles fermées avant la fin.
-    expect(cablage).toContain('auditStore.compterDepuis(t, ACTIONS_AIDE_CONNEXION, FENETRE_AIDE_CONNEXION_MS)');
-    expect(cablage).toContain('auditStore.derniereParmi(tenant, ETAPES_FENETRE, FENETRE_AIDE_CONNEXION_MS)');
-    expect([...ACTIONS_AIDE_CONNEXION].sort()).toEqual([
-      'numero.contact_perdu', 'numero.fenetre_annulee', 'numero.fenetre_quittee', 'numero.fenetre_sans_issue',
-    ]);
-    // L'encadré de la page et l'attente de Claude ne s'allument pas sur une annulation.
-    expect([...ACTIONS_SANS_RETOUR].sort()).toEqual(['numero.contact_perdu', 'numero.fenetre_quittee']);
-  });
-
-  it('🔴 rien quand l’aide WhatsApp tient l’espace (2026-12-22) : jamais les deux', async () => {
-    const d = aide({ n: 5, parWhatsApp: true });
-    await envoyerAideConnexion(d.d, T);
-    expect(d.emis).toEqual([]);
-  });
-
-  it('🔴 rien si un numéro est relié, et une panne ne lève pas', async () => {
-    const relie = aide({ n: 5, relie: true });
-    await envoyerAideConnexion(relie.d, T);
-    expect(relie.emis).toEqual([]);
-    const panne = aide({ n: 2, panne: true });
-    await expect(envoyerAideConnexion(panne.d, T)).resolves.toBeUndefined();
-    expect(panne.emis).toEqual([]);
-  });
-
-  it('🔴 signalerContactPerdu l’appelle à chaque signalement, APRÈS la trace, même quand l’alerte est retenue ; sa panne ne lève pas', async () => {
-    const { d, cap } = deps();
-    await signalerContactPerdu(d, T, console_);
-    await signalerContactPerdu(d, T, console_);
-    expect(cap.aides).toEqual([T, T]);
-    expect(cap.alertes).toHaveLength(1);
-    const enPanne = { ...d, aideApresContactsPerdus: async () => { throw new Error('file indisponible'); } };
-    await expect(signalerContactPerdu(enPanne, T, console_)).resolves.toBeUndefined();
   });
 });

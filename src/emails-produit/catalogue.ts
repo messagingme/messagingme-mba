@@ -12,8 +12,8 @@
  * contact : seulement l'espace, des dates, des liens de la console et des pages publiques du centre d'aide.
  */
 import {
-  AIDE_AGENT_IA, AIDE_BLOC_TEMPLATE, AIDE_BULLE, AIDE_DEPANNAGE, AIDE_GARDER_APPLICATION, AIDE_GUIDE, AIDE_INBOX, AIDE_OFFRE,
-  AIDE_PAYER_META, AIDE_SHOPIFY, type AdresseAide,
+  AIDE_AGENT_IA, AIDE_BLOC_TEMPLATE, AIDE_BULLE, AIDE_COMPTE_META_BUSINESS, AIDE_DEPANNAGE, AIDE_GARDER_APPLICATION,
+  AIDE_GUIDE, AIDE_INBOX, AIDE_OFFRE, AIDE_PAYER_META, AIDE_SHOPIFY, type AdresseAide,
 } from '../../web/lib/partage/aide-connexion';
 
 /**
@@ -90,6 +90,7 @@ export const LIGNES_AIDE = {
   agent: ligne(AIDE_AGENT_IA, 'Construire un agent IA, pas à pas', 'Build an AI agent, step by step'),
   bulle: ligne(AIDE_BULLE, 'Poser une bulle WhatsApp sur mon site, pas à pas', 'Put a WhatsApp bubble on my site, step by step'),
   inbox: ligne(AIDE_INBOX, 'Répondre à un client dans l’Inbox, pas à pas', 'Reply to a customer in the Inbox, step by step'),
+  chezMeta: ligne(AIDE_COMPTE_META_BUSINESS, 'Ce qu’il faut chez Meta, pas à pas', 'What you need at Meta, step by step'),
   payerMeta: ligne(AIDE_PAYER_META, 'Payer Meta : votre carte, ou la ligne de crédit', 'Pay Meta: your card, or the credit line'),
   offre: ligne(AIDE_OFFRE, 'Choisir mon offre : ce que chacune comprend', 'Choose my plan: what each one includes'),
   shopify: ligne(AIDE_SHOPIFY, 'Brancher ma boutique Shopify, pas à pas', 'Connect my Shopify store, step by step'),
@@ -261,46 +262,98 @@ export const CATALOGUE = [
     },
   },
   {
-    // Aussi quand l'aide WhatsApp demandée par le client n'a pas pu partir (`src/application/aide-connexion.ts`), dès la première fenêtre.
-    // La fenêtre de Meta revenue deux fois sans retour en sept jours, sans numéro relié (plan
-    // `2026-12-17-tunnel-fenetre-meta.md`, lot C) : le lien entre la fenêtre et la console casse, le plus souvent sur un
-    // téléphone, quand la personne passe dans WhatsApp Business. Une fois par espace (occasion `aide_connexion`). Service, et
-    // non commercial (décision de Julien, 2026-12-17) : il aide à finir un geste en cours, il part aussi à qui s'est désinscrit.
+    // LES QUATRE TEXTES DE L'AIDE À LA CONNEXION, un par blocage : `src/emails-produit/aide-connexion.ts` choisit.
+    // Service, et non commercial (sa décision du 2026-12-17) : ils aident à finir un geste en cours.
     cle: 'aide_connexion',
     categorie: 'service',
     aide: LIGNES_AIDE.depannage,
-    nom: 'Connexion du numéro : la fenêtre de Meta n’a pas abouti',
-    quand: 'La fenêtre de Meta n’aboutit pas deux fois en 7 jours (sans réponse, laissée sans issue ou fermée avant la fin), et l’espace n’a toujours pas de numéro ; ou l’aide par WhatsApp, que le client avait demandée, n’a pas pu partir. Une fois par espace.',
+    nom: 'Connexion du numéro : pas encore relié',
+    quand: 'La fenêtre de Meta a été quittée, laissée sans réponse, ou fermée sur un autre écran que le code ou le choix du compte ; ou elle ne s’est pas ouverte, a fini sur une erreur, ou a relié le compte sans numéro. Une demi-heure après (un peu plus d’une heure si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié et si l’aide par WhatsApp n’est pas partie. Un seul des quatre e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO, lien_support: LIEN_SUPPORT },
     textes: {
       fr: {
-        sujet: 'Votre numéro WhatsApp n’est pas encore relié : comment finir',
-        corps: 'Bonjour,\n\nVous avez ouvert la fenêtre de Meta pour relier le numéro de l’espace {{espace}}, '
-          + 'et elle n’est pas allée au bout. C’est fréquent sur un téléphone : quand vous passez dans WhatsApp Business pour '
-          + 'scanner ou confirmer, le lien entre la fenêtre de Meta et la console se coupe.\n\nLe plus sûr : ouvrez la page '
-          + '« Connecter WhatsApp » sur un ordinateur, et gardez votre téléphone seulement pour ce que Meta lui demande (scanner '
-          + 'le code QR, ou recevoir le code). Dans la fenêtre de Meta, saisissez le numéro à relier, celui de votre application '
-          + 'WhatsApp Business si vous la gardez (jamais un numéro virtuel), puis allez jusqu’au bouton « Terminer ». Meta reconnaît ce qui est déjà fait : vous ne recommencez '
-          + 'pas tout.\n\nVous gardez votre application WhatsApp Business ? Quand la fenêtre montre le code QR, ouvrez '
-          + 'dans l’application le message de « Facebook Business » et touchez « Connect » (sans ce message : « Paramètres », '
-          + '« Compte », « Applications et services professionnels »), puis scannez le code affiché sur l’ordinateur. Si le scan ne passe pas, choisissez « Saisir plutôt '
-          + 'le code d’accès » et tapez le code que la fenêtre affiche.\n\nSi Meta affiche une erreur, écrivez-nous depuis la page Support ({{lien_support}}) avec ce qu’elle dit : '
-          + 'nous regardons tout de suite.',
-        bouton: { libelle: 'Ouvrir « Connecter WhatsApp »', lien: '{{lien_numero}}' },
+        sujet: 'Votre numéro WhatsApp n’est pas encore relié',
+        corps: 'Bonjour,\n\nVous avez commencé à relier le numéro de l’espace {{espace}}, et il reste quelques minutes. '
+          + 'Rouvrez « Connecter WhatsApp ».\n\nUn écran vous bloque ? Envoyez-nous une capture depuis la page Support '
+          + '({{lien_support}}), on vous répond.',
+        bouton: { libelle: 'Reprendre la connexion', lien: '{{lien_numero}}' },
       },
       en: {
-        sujet: 'Your WhatsApp number is not connected yet: how to finish',
-        corps: 'Hello,\n\nYou opened Meta’s window to connect the number of the {{espace}} workspace, and it '
-          + 'did not reach the end. It is common on a phone: when you switch to WhatsApp Business to scan or confirm, the link '
-          + 'between Meta’s window and the console breaks.\n\nThe safest way: open the “Connect WhatsApp” page on a computer, '
-          + 'and keep your phone only for what Meta asks of it (scanning the QR code, or receiving the code). In Meta’s window, '
-          + 'enter the number to connect, the one of your WhatsApp Business app if you keep it (never a virtual number), then go all the way to the “Finish” button. Meta recognises what is already '
-          + 'done: you do not start over.\n\nKeeping your WhatsApp Business app? When the window shows the QR code, open the '
-          + 'message from “Facebook Business” in the app and tap “Connect” (no message? “Settings”, “Account”, “Business apps and services”), then scan the '
-          + 'code shown on the computer. If scanning does not work, choose to enter the access code instead and type the code the '
-          + 'window shows.\n\nIf Meta shows an error, write to us from the Support page ({{lien_support}}) with '
-          + 'what it says: we look right away.',
-        bouton: { libelle: 'Open “Connect WhatsApp”', lien: '{{lien_numero}}' },
+        sujet: 'Your WhatsApp number is not connected yet',
+        corps: 'Hello,\n\nYou started connecting the number of the {{espace}} workspace, and only a few minutes are left. '
+          + 'Open “Connect WhatsApp” again.\n\nStuck on a screen? Send us a screenshot from the Support page '
+          + '({{lien_support}}) and we will answer you.',
+        bouton: { libelle: 'Resume the connection', lien: '{{lien_numero}}' },
+      },
+    },
+  },
+  {
+    cle: 'aide_connexion_perdue',
+    categorie: 'service',
+    aide: LIGNES_AIDE.depannage,
+    nom: 'Connexion du numéro : le lien avec Meta s’est perdu',
+    quand: 'La fenêtre de Meta s’est fermée sans rien rendre à la console. Une demi-heure après (un peu plus d’une heure si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié et si l’aide par WhatsApp n’est pas partie. Un seul des quatre e-mails de connexion par espace.',
+    variables: { lien_numero: LIEN_NUMERO },
+    textes: {
+      fr: {
+        sujet: 'Votre numéro WhatsApp : il reste à finir la connexion',
+        corps: 'Bonjour,\n\nLa fenêtre de Meta s’est fermée ou a perdu le lien avec notre page. Ça arrive souvent, et vous '
+          + 'n’avez rien cassé.\n\nRouvrez « Connecter WhatsApp », même depuis votre téléphone : Meta reprend en général '
+          + 'ce que vous avez déjà rempli.',
+        bouton: { libelle: 'Reprendre la connexion', lien: '{{lien_numero}}' },
+      },
+      en: {
+        sujet: 'Your WhatsApp number: the connection still needs finishing',
+        corps: 'Hello,\n\nMeta’s window closed or lost its link with our page. It happens often, and you have not broken '
+          + 'anything.\n\nOpen “Connect WhatsApp” again, even from your phone: Meta usually picks up what you have '
+          + 'already filled in.',
+        bouton: { libelle: 'Resume the connection', lien: '{{lien_numero}}' },
+      },
+    },
+  },
+  {
+    cle: 'aide_connexion_code',
+    categorie: 'service',
+    aide: LIGNES_AIDE.application,
+    nom: 'Connexion du numéro : arrêt au code de Meta',
+    quand: 'La fenêtre de Meta a été fermée sur l’écran du code QR, application WhatsApp Business gardée. Une demi-heure après (un peu plus d’une heure si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié et si l’aide par WhatsApp n’est pas partie. Un seul des quatre e-mails de connexion par espace.',
+    variables: { lien_numero: LIEN_NUMERO },
+    textes: {
+      fr: {
+        sujet: 'Le code de Meta : comment le valider',
+        corps: 'Bonjour,\n\nVous étiez presque au bout. Sur votre téléphone, ouvrez dans WhatsApp Business le message de « '
+          + 'Facebook Business », touchez « Connect », puis scannez ou collez le code.\n\nRevenez ensuite chez Meta et '
+          + 'allez jusqu’au bouton bleu. Ouverte sur votre téléphone, la page vous montre les étapes en vidéo.',
+        bouton: { libelle: 'Reprendre la connexion', lien: '{{lien_numero}}' },
+      },
+      en: {
+        sujet: 'Meta’s code: how to confirm it',
+        corps: 'Hello,\n\nYou were almost there. On your phone, open the message from “Facebook Business” in WhatsApp '
+          + 'Business, tap “Connect”, then scan or paste the code.\n\nThen go back to Meta and continue to the blue '
+          + 'button. Opened on your phone, the page shows you the steps on video.',
+        bouton: { libelle: 'Resume the connection', lien: '{{lien_numero}}' },
+      },
+    },
+  },
+  {
+    cle: 'aide_connexion_compte',
+    categorie: 'service',
+    aide: LIGNES_AIDE.chezMeta,
+    nom: 'Connexion du numéro : arrêt au choix du compte Meta',
+    quand: 'La fenêtre de Meta a été fermée sur le choix ou la création du portefeuille business. Une demi-heure après (un peu plus d’une heure si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié et si l’aide par WhatsApp n’est pas partie. Un seul des quatre e-mails de connexion par espace.',
+    variables: { lien_numero: LIEN_NUMERO },
+    textes: {
+      fr: {
+        sujet: 'Quel compte Meta choisir ?',
+        corps: 'Bonjour,\n\nVotre entreprise est dans la liste ? Choisissez-la. Sinon, choisissez « Créez un portefeuille '
+          + 'business » et donnez son nom.\n\nAucune carte bancaire n’est nécessaire à cette étape.',
+        bouton: { libelle: 'Reprendre la connexion', lien: '{{lien_numero}}' },
+      },
+      en: {
+        sujet: 'Which Meta account should you choose?',
+        corps: 'Hello,\n\nIs your business in the list? Choose it. If not, choose “Create a business portfolio” and enter '
+          + 'its name.\n\nNo bank card is needed at this step.',
+        bouton: { libelle: 'Resume the connection', lien: '{{lien_numero}}' },
       },
     },
   },

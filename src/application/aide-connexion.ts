@@ -2,7 +2,6 @@ import { appareilDe } from '../../web/lib/partage/parcours-connexion';
 import { appliquerConsentement, depsConsentementDe, type DepsConsentement } from '../api/consentement';
 import type { AuditSink } from '../audit/journal';
 import type { ContactUpsert } from '../crm/import';
-import type { EmetteurEmails } from '../emails-produit/emission';
 import { journaliser } from '../lib/journal';
 import type { DemandePremierMessage, RefusPremier, ResultatPremier } from './premier-message';
 
@@ -12,7 +11,7 @@ import type { DemandePremierMessage, RefusPremier, ResultatPremier } from './pre
  * numéro relié, un message part de l'espace d'aide, dont l'agent IA répond ensuite seul.
  *
  * 🔴 UNE AIDE PAR ESPACE ET PAR PERSONNE, `parJour` au plus, et WHATSAPP OU E-MAIL, JAMAIS LES DEUX : tant que WhatsApp
- * tient l'aide (`TIENT_L_AIDE`), l'e-mail `aide_connexion` se tait ; WhatsApp ne peut pas (refus de la porte, plafond,
+ * tient l'aide (`TIENT_L_AIDE`), l'e-mail d'aide (`src/emails-produit/aide-connexion.ts`) se tait ; WhatsApp ne peut pas (refus de la porte, plafond,
  * message refusé), il part à la place, une seule fois (son occasion en base).
  *
  * 🔴 CHAQUE GESTE SE REJOUE. L'état s'écrit APRÈS le geste, et le geste est idempotent (la clé unique du premier message,
@@ -90,16 +89,6 @@ export interface AidesConnexion {
 
 /** La clé du premier message : un espace n'en reçoit jamais deux. */
 export const cleAide = (tenantId: string): string => `aide_connexion:${tenantId}`;
-
-/** L'e-mail `aide_connexion`, une fois par espace, quel que soit le chemin qui le demande (le compte des fenêtres, ou l'aide WhatsApp). */
-export async function emettreAideParEmail(
-  emettre: EmetteurEmails['emettre'], pages: { numero: string; support: string }, tenantId: string,
-): Promise<void> {
-  await emettre({
-    cle: 'aide_connexion', tenantId, occasion: 'aide_connexion', a: 'admins',
-    valeurs: { lien_numero: pages.numero, lien_support: pages.support },
-  });
-}
 
 /** Le tag et la source de l'accord des fiches de l'espace d'aide. */
 export const TAG_AIDE = 'aide-connexion';

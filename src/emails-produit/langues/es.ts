@@ -51,15 +51,40 @@ export const ES: TraductionsEmails = {
       bouton: 'Abrir «Conectar WhatsApp»',
     },
     aide_connexion: {
-      sujet: 'Su número de WhatsApp aún no está conectado: cómo terminar',
+      sujet: 'Su número de WhatsApp aún no está conectado',
       corps: [
         'Hola,',
-        'Ha abierto la ventana de Meta para conectar el número del espacio {{espace}}, pero el proceso no ha llegado al final. Es frecuente en un teléfono: cuando pasa a WhatsApp Business para escanear o confirmar, se pierde el vínculo entre la ventana de Meta y la consola.',
-        'Lo más seguro: abra la página «Conectar WhatsApp» en un ordenador y use el teléfono solo para lo que Meta le pida en él (escanear el código QR o recibir el código). En la ventana de Meta, introduzca el número que quiere conectar, el de su aplicación WhatsApp Business si la conserva (nunca un número virtual), y después llegue hasta el botón «Finish». Meta reconoce lo que ya está hecho: no tiene que empezar de nuevo.',
-        '¿Conserva su aplicación WhatsApp Business? Cuando la ventana muestre el código QR, abra en la aplicación el mensaje de «Facebook Business» y pulse «Connect» (¿no hay mensaje? «Settings», «Account», «Business apps and services»), y escanee el código que aparece en el ordenador. Si el escaneo no funciona, elija introducir el código de acceso en su lugar y escriba el código que muestra la ventana.',
-        'Si Meta muestra un error, escríbanos desde la página Soporte ({{lien_support}}) indicando lo que dice: lo revisamos enseguida.',
+        'Ha empezado a conectar el número del espacio {{espace}} y solo faltan unos minutos. Vuelva a abrir «Conectar WhatsApp».',
+        '¿Una pantalla le bloquea? Envíenos una captura desde la página Soporte ({{lien_support}}) y le respondemos.',
       ].join('\n\n'),
-      bouton: 'Abrir «Conectar WhatsApp»',
+      bouton: 'Retomar la conexión',
+    },
+    aide_connexion_perdue: {
+      sujet: 'Su número de WhatsApp: falta terminar la conexión',
+      corps: [
+        'Hola,',
+        'La ventana de Meta se cerró o perdió el vínculo con nuestra página. Ocurre a menudo, y usted no ha roto nada.',
+        'Vuelva a abrir «Conectar WhatsApp», incluso desde su teléfono: Meta suele recuperar lo que ya ha rellenado.',
+      ].join('\n\n'),
+      bouton: 'Retomar la conexión',
+    },
+    aide_connexion_code: {
+      sujet: 'El código de Meta: cómo validarlo',
+      corps: [
+        'Hola,',
+        'Estaba a punto de terminar. En su teléfono, abra en WhatsApp Business el mensaje de «Facebook Business», pulse «Connect» y después escanee o pegue el código.',
+        'Luego vuelva a Meta y continúe hasta el botón azul. Abierta en su teléfono, la página le muestra los pasos en vídeo.',
+      ].join('\n\n'),
+      bouton: 'Retomar la conexión',
+    },
+    aide_connexion_compte: {
+      sujet: '¿Qué cuenta de Meta elegir?',
+      corps: [
+        'Hola,',
+        '¿Su empresa está en la lista? Elíjala. Si no, elija «Create a business portfolio» y escriba su nombre.',
+        'En este paso no hace falta ninguna tarjeta bancaria.',
+      ].join('\n\n'),
+      bouton: 'Retomar la conexión',
     },
     coexistence_coupee: {
       sujet: 'Su número de WhatsApp ya no envía mensajes desde Messaging Me',
@@ -641,6 +666,7 @@ export const ES: TraductionsEmails = {
     agent: { libelle: 'Construir un agente de IA, paso a paso' },
     bulle: { libelle: 'Poner una burbuja de WhatsApp en mi sitio web, paso a paso' },
     inbox: { libelle: 'Responder a un cliente en la Inbox, paso a paso' },
+    chezMeta: { libelle: 'Lo que necesita en Meta, paso a paso' },
     payerMeta: { libelle: 'Pagar a Meta: su tarjeta o la línea de crédito' },
     offre: { libelle: 'Elegir mi plan: qué incluye cada uno' },
     shopify: { libelle: 'Conectar mi tienda Shopify, paso a paso' },

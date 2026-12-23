@@ -51,15 +51,40 @@ export const PT: TraductionsEmails = {
       bouton: 'Abrir “Conectar o WhatsApp”',
     },
     aide_connexion: {
-      sujet: 'Seu número do WhatsApp ainda não está conectado: como concluir',
+      sujet: 'Seu número do WhatsApp ainda não está conectado',
       corps: [
         'Olá,',
-        'Você abriu a janela da Meta para conectar o número do espaço {{espace}}, mas o processo não chegou ao fim. Isso é comum no celular: quando você passa para o WhatsApp Business para escanear ou confirmar, o vínculo entre a janela da Meta e o console se perde.',
-        'O mais seguro: abra a página “Conectar o WhatsApp” em um computador e use o celular só para o que a Meta pedir nele (escanear o QR code ou receber o código). Na janela da Meta, digite o número a conectar, o do seu app WhatsApp Business se você for mantê-lo (nunca um número virtual), e depois vá até o botão “Finish”. A Meta reconhece o que já foi feito: você não começa tudo de novo.',
-        'Vai manter seu app WhatsApp Business? Quando a janela mostrar o QR code, abra no app a mensagem do “Facebook Business” e toque em “Connect” (não há mensagem? “Settings”, “Account”, “Business apps and services”), e escaneie o código exibido no computador. Se o escaneamento não funcionar, escolha digitar o código de acesso e informe o código que a janela mostra.',
-        'Se a Meta mostrar um erro, escreva para nós pela página Suporte ({{lien_support}}) contando o que ele diz: vamos verificar na hora.',
+        'Você começou a conectar o número do espaço {{espace}}, e faltam só alguns minutos. Abra de novo “Conectar o WhatsApp”.',
+        'Travou em alguma tela? Envie uma captura pela página Suporte ({{lien_support}}) e nós respondemos.',
       ].join('\n\n'),
-      bouton: 'Abrir “Conectar o WhatsApp”',
+      bouton: 'Retomar a conexão',
+    },
+    aide_connexion_perdue: {
+      sujet: 'Seu número do WhatsApp: falta concluir a conexão',
+      corps: [
+        'Olá,',
+        'A janela da Meta foi fechada ou perdeu o vínculo com a nossa página. Isso acontece com frequência, e você não estragou nada.',
+        'Abra de novo “Conectar o WhatsApp”, mesmo pelo celular: a Meta costuma recuperar o que você já preencheu.',
+      ].join('\n\n'),
+      bouton: 'Retomar a conexão',
+    },
+    aide_connexion_code: {
+      sujet: 'O código da Meta: como validar',
+      corps: [
+        'Olá,',
+        'Você estava quase no fim. No celular, abra no WhatsApp Business a mensagem do “Facebook Business”, toque em “Connect” e depois escaneie ou cole o código.',
+        'Em seguida, volte à Meta e vá até o botão azul. Aberta no celular, a página mostra as etapas em vídeo.',
+      ].join('\n\n'),
+      bouton: 'Retomar a conexão',
+    },
+    aide_connexion_compte: {
+      sujet: 'Qual conta da Meta escolher?',
+      corps: [
+        'Olá,',
+        'Sua empresa está na lista? Escolha-a. Se não estiver, escolha “Create a business portfolio” e informe o nome dela.',
+        'Nenhum cartão bancário é necessário nesta etapa.',
+      ].join('\n\n'),
+      bouton: 'Retomar a conexão',
     },
     coexistence_coupee: {
       sujet: 'Seu número do WhatsApp não envia mais mensagens pela Messaging Me',
@@ -641,6 +666,7 @@ export const PT: TraductionsEmails = {
     agent: { libelle: 'Construir um agente de IA, passo a passo', page: 'https://app.messagingme.fr/pt/ajuda/criar-um-agente-de-ia/' },
     bulle: { libelle: 'Colocar um botão do WhatsApp no meu site, passo a passo', page: 'https://app.messagingme.fr/pt/ajuda/colocar-botao-whatsapp-no-meu-site/' },
     inbox: { libelle: 'Responder a um cliente na Inbox, passo a passo', page: 'https://app.messagingme.fr/pt/ajuda/responder-na-inbox/' },
+    chezMeta: { libelle: 'O que é preciso na Meta, passo a passo', page: 'https://app.messagingme.fr/pt/ajuda/o-que-voce-precisa-na-meta/' },
     payerMeta: { libelle: 'Pagar a Meta: seu cartão ou a linha de crédito', page: 'https://app.messagingme.fr/pt/ajuda/pagar-a-meta-cadastrar-seu-cartao/' },
     offre: { libelle: 'Escolher meu plano: o que cada um inclui', page: 'https://app.messagingme.fr/pt/ajuda/escolher-meu-plano/' },
     shopify: { libelle: 'Conectar minha loja Shopify, passo a passo', page: 'https://app.messagingme.fr/pt/ajuda/conectar-minha-loja-shopify/' },

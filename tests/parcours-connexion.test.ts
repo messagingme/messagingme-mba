@@ -55,11 +55,10 @@ describe('les étapes de la page', () => {
   it('chaque étape s’écrit au journal de l’espace, avec son détail et la marque du lien de Claude Code', async () => {
     const lignes: Array<{ action: string; detail: unknown }> = [];
     const alertes: string[] = [];
-    const d: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre'> = {
+    const d: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'derniereEtapeFenetre'> = {
       audit: async (_t, _a, action, _c, detail) => { lignes.push({ action, detail }); },
       verrous: verrousEnMemoire(),
       alerter: async (texte) => { alertes.push(texte); return 'recue'; },
-      aideApresContactsPerdus: async () => {},
       derniereEtapeFenetre: async () => null,
     };
     await journaliserEtape(d, T, { auth: { userId: 'u1' } }, { etape: 'fenetre_erreur', code: '2388386' });
@@ -72,24 +71,22 @@ describe('les étapes de la page', () => {
     expect(alertes).toEqual([]);
   });
 
-  describe('🔴 la fenêtre restée sans issue, et l’aide aux fenêtres qui n’aboutissent pas (2026-12-21, azw1y0)', () => {
+  describe('🔴 la fenêtre restée sans issue (2026-12-21, azw1y0)', () => {
     const OUVERTE_LE = new Date('2026-12-20T14:38:24.046Z');
     function monter(derniere: { action: string; at: Date; agent?: string | null } | null | Error) {
       const lignes: Array<{ action: string; detail: unknown }> = [];
       const alertes: string[] = [];
-      const aides: string[] = [];
-      const d: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'aideApresContactsPerdus' | 'derniereEtapeFenetre'> = {
+      const d: Pick<EmbeddedSignupRouteDeps, 'audit' | 'verrous' | 'alerter' | 'derniereEtapeFenetre'> = {
         audit: async (_t, _a, action, _c, detail) => { lignes.push({ action, detail }); },
         verrous: verrousEnMemoire(),
         alerter: async (texte) => { alertes.push(texte); return 'recue'; },
-        aideApresContactsPerdus: async (t) => { aides.push(t); },
         derniereEtapeFenetre: async () => { if (derniere instanceof Error) throw derniere; return derniere && { agent: null, ...derniere }; },
       };
-      return { d, lignes, alertes, aides };
+      return { d, lignes, alertes };
     }
     const OUVERTURE = { etape: 'fenetre_ouverte', reprise: false, coexistence: true, parLaLigne: false } as const;
 
-    it('une réouverture après une ouverture restée en dernier : la trace AVANT la nouvelle ouverture, l’aide, l’alerte', async () => {
+    it('une réouverture après une ouverture restée en dernier : la trace AVANT la nouvelle ouverture, puis l’alerte', async () => {
       const m = monter({
         action: 'numero.fenetre_ouverte', at: OUVERTE_LE,
         agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1',
@@ -100,12 +97,11 @@ describe('les étapes de la page', () => {
         { action: 'numero.fenetre_sans_issue', detail: { ouverteLe: OUVERTE_LE.toISOString(), appareil: 'iPhone · Safari' } },
         { action: 'numero.fenetre_ouverte', detail: { reprise: false, coexistence: true, parLaLigne: false } },
       ]);
-      expect(m.aides).toEqual([T]);
       expect(m.alertes).toHaveLength(1);
       expect(m.alertes[0]).toContain('restée sans issue');
     });
 
-    it('après une issue, ou sans fenêtre avant, ou une lecture en panne : l’ouverture seule, sans aide ni alerte', async () => {
+    it('après une issue, ou sans fenêtre avant, ou une lecture en panne : l’ouverture seule, sans alerte', async () => {
       for (const derniere of [
         null,
         { action: 'numero.contact_perdu', at: OUVERTE_LE },
@@ -118,7 +114,6 @@ describe('les étapes de la page', () => {
         const m = monter(derniere);
         await journaliserEtape(m.d, T, { auth: { userId: 'u1' } }, OUVERTURE);
         expect(m.lignes.map((l) => l.action), String(derniere)).toEqual(['numero.fenetre_ouverte']);
-        expect(m.aides).toEqual([]);
         expect(m.alertes).toEqual([]);
       }
     });
@@ -129,18 +124,16 @@ describe('les étapes de la page', () => {
       expect(m.lignes.map((l) => l.action)).toEqual(['numero.page_ouverte']);
     });
 
-    it('une fenêtre fermée avant la fin (le code QR) compte pour l’aide, sans alerte à Julien', async () => {
+    it('une fenêtre fermée avant la fin (le code QR) n’alerte pas Julien', async () => {
       const m = monter(null);
       await journaliserEtape(m.d, T, { auth: { userId: 'u1' } }, { etape: 'fenetre_annulee', ecran: 'WHATSAPP_BUSINESS_APP_ONBOARDING_QR_CODE' });
-      expect(m.aides).toEqual([T]);
       expect(m.alertes).toEqual([]);
     });
 
-    it('la fenêtre pas ouverte s’écrit avec sa cause, sans aide ni alerte, et clôt la fenêtre d’avant', async () => {
+    it('la fenêtre pas ouverte s’écrit avec sa cause, sans alerte, et clôt la fenêtre d’avant', async () => {
       const m = monter({ action: 'numero.fenetre_ouverte', at: OUVERTE_LE });
       await journaliserEtape(m.d, T, { auth: { userId: 'u1' } }, { etape: 'fenetre_non_ouverte', cause: 'sdk_bloque' });
       expect(m.lignes).toEqual([{ action: 'numero.fenetre_non_ouverte', detail: { cause: 'sdk_bloque' } }]);
-      expect(m.aides).toEqual([]);
       expect(m.alertes).toEqual([]);
       expect(ACTIONS_PARCOURS).toContain('numero.fenetre_non_ouverte');
       expect(ACTIONS_ECHEC).toContain('numero.fenetre_non_ouverte');

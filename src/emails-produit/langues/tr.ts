@@ -51,15 +51,40 @@ export const TR: TraductionsEmails = {
       bouton: '“WhatsApp’ı bağla” sayfasını aç',
     },
     aide_connexion: {
-      sujet: 'WhatsApp numaranız henüz bağlanmadı: nasıl tamamlanır',
+      sujet: 'WhatsApp numaranız henüz bağlanmadı',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanının numarasını bağlamak için Meta’nın penceresini açtınız, ancak işlem sonuna ulaşmadı. Bu, telefonda sık görülür: kodu taramak ya da onaylamak için WhatsApp Business uygulamasına geçtiğinizde, Meta’nın penceresi ile konsol arasındaki bağlantı kopar.',
-        'En güvenli yol: “WhatsApp’ı bağla” sayfasını bir bilgisayarda açın ve telefonunuzu yalnızca Meta’nın istedikleri için kullanın (QR kodunu taramak ya da kodu almak). Meta’nın penceresinde bağlanacak numarayı girin; WhatsApp Business uygulamanızı koruyorsanız bu, uygulamanın numarasıdır (asla sanal bir numara değil). Ardından “Finish” düğmesine kadar ilerleyin. Meta daha önce yapılanları tanır: baştan başlamazsınız.',
-        'WhatsApp Business uygulamanızı koruyor musunuz? Pencere QR kodunu gösterdiğinde uygulamada “Facebook Business” mesajını açıp “Connect” düğmesine dokunun (mesaj yoksa “Settings”, “Account”, “Business apps and services”) ve bilgisayarda görünen kodu tarayın. Tarama çalışmazsa erişim kodunu girmeyi seçin ve pencerenin gösterdiği kodu yazın.',
-        'Meta bir hata gösterirse, ne yazdığını belirterek Destek sayfasından bize yazın ({{lien_support}}): hemen bakarız.',
+        '{{espace}} çalışma alanının numarasını bağlamaya başladınız ve yalnızca birkaç dakikalık iş kaldı. “WhatsApp’ı bağla” sayfasını yeniden açın.',
+        'Bir ekranda mı takıldınız? Destek sayfasından bize bir ekran görüntüsü gönderin ({{lien_support}}), size yanıt verelim.',
       ].join('\n\n'),
-      bouton: '“WhatsApp’ı bağla” sayfasını aç',
+      bouton: 'Bağlantıya devam et',
+    },
+    aide_connexion_perdue: {
+      sujet: 'WhatsApp numaranız: bağlantının tamamlanması gerekiyor',
+      corps: [
+        'Merhaba,',
+        'Meta’nın penceresi kapandı ya da sayfamızla bağlantısını kaybetti. Bu sık görülür ve siz hiçbir şeyi bozmadınız.',
+        '“WhatsApp’ı bağla” sayfasını telefonunuzdan bile olsa yeniden açın: Meta genellikle daha önce doldurduklarınızı hatırlar.',
+      ].join('\n\n'),
+      bouton: 'Bağlantıya devam et',
+    },
+    aide_connexion_code: {
+      sujet: 'Meta’nın kodu: nasıl onaylanır',
+      corps: [
+        'Merhaba,',
+        'Neredeyse bitirmiştiniz. Telefonunuzda WhatsApp Business uygulamasındaki “Facebook Business” mesajını açın, “Connect” düğmesine dokunun, ardından kodu tarayın ya da yapıştırın.',
+        'Sonra Meta’ya dönün ve mavi düğmeye kadar ilerleyin. Telefonunuzda açtığınızda sayfa size adımları videoyla gösterir.',
+      ].join('\n\n'),
+      bouton: 'Bağlantıya devam et',
+    },
+    aide_connexion_compte: {
+      sujet: 'Hangi Meta hesabını seçmelisiniz?',
+      corps: [
+        'Merhaba,',
+        'İşletmeniz listede mi? Onu seçin. Değilse “Create a business portfolio” seçeneğini seçin ve işletmenizin adını yazın.',
+        'Bu adımda banka kartı gerekmez.',
+      ].join('\n\n'),
+      bouton: 'Bağlantıya devam et',
     },
     coexistence_coupee: {
       sujet: 'WhatsApp numaranız artık Messaging Me üzerinden mesaj göndermiyor',
@@ -641,6 +666,7 @@ export const TR: TraductionsEmails = {
     agent: { libelle: 'Yapay zeka temsilcisi oluştur, adım adım' },
     bulle: { libelle: 'Siteme WhatsApp balonu ekle, adım adım' },
     inbox: { libelle: 'Inbox’ta bir müşteriye yanıt ver, adım adım' },
+    chezMeta: { libelle: 'Meta tarafında gerekenler, adım adım' },
     payerMeta: { libelle: 'Meta’ya ödeme: kartınız ya da kredi hattı' },
     offre: { libelle: 'Planımı seç: her plana neler dahil' },
     shopify: { libelle: 'Shopify mağazamı bağla, adım adım' },

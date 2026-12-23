@@ -468,8 +468,8 @@ laisse son numéro s'il le veut (`POST /tenants/:tenantId/embedded-signup/aide`,
 fenêtre dit par `aideWhatsApp` si la page le demande) : une ligne par espace dans `aides_connexion`. Le balayage
 `aide-connexion-whatsapp` (worker, chaque minute) prend celles dont la dernière fenêtre de Meta s'est ouverte il y a
 quinze minutes sans numéro relié, dépose la fiche dans l'espace d'aide (où en est l'essai, l'accord et sa source) et met
-le message en file. L'agent IA de cet espace répond ensuite ; quand il passe la main, Julien est prévenu sur Telegram. 🔴 WhatsApp OU l'e-mail `aide_connexion`, jamais les deux :
-`envoyerAideConnexion` se tait tant que WhatsApp tient l'aide (`TIENT_L_AIDE`), et l'e-mail part à la place quand la porte
+le message en file. L'agent IA de cet espace répond ensuite ; quand il passe la main, Julien est prévenu sur Telegram. 🔴 WhatsApp OU l'e-mail d'aide, jamais les deux :
+le balayage de l'e-mail se tait tant que WhatsApp tient l'aide (`TIENT_L_AIDE`), et l'e-mail part à la place quand la porte
 refuse, que `AIDE_WHATSAPP_PAR_JOUR` est atteint, que ce numéro a déjà été aidé, que la journée est passée, ou que WhatsApp
 refuse le message, même après coup. Un client qui laisse son numéro APRÈS avoir reçu l'e-mail reçoit le message : il le demande. L'état s'écrit après le geste, qui est idempotent : une passe interrompue se reprend sans rien doubler. Les
 numéros laissés s'effacent à 30 jours ; la ligne reste si l'aide est partie (elle dit que l'espace a été aidé), sinon elle part.
@@ -9340,12 +9340,15 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   (`NUMERO_DE_L_APPLICATION`, `web/lib/partage/erreurs-meta.ts`) ; l'état de la connexion le porte une heure
   (`numeroDeLApplication`, `PgAuditStore.derniereErreurFenetre`), et l'attente de Claude le fait relancer en coexistence,
   sauf si elle attend déjà dans ce mode.
-- **L'aide au client après des fenêtres qui n'aboutissent pas** (même plan, lot C, élargi le 2026-12-21) : à la deuxième
-  fenêtre qui n'aboutit pas en sept jours (`ACTIONS_AIDE_CONNEXION` : sans retour, restée sans issue, ou fermée avant la
-  fin ; `FENETRE_AIDE_CONNEXION_MS`, et non la demi-heure de la retenue de l'alerte) sans numéro relié,
-  `envoyerAideConnexion` émet l'e-mail de service `aide_connexion` aux admins, une fois par espace (occasion en base),
-  après la trace et avant la retenue de l'alerte à Julien. L'e-mail nomme le code QR de l'application gardée (le chemin
-  dans l'application, la saisie du code d'accès). Une fenêtre fermée avant la fin appelle l'aide sans alerter.
+- **L'e-mail d'aide à la connexion, au texte de l'échec** (`src/emails-produit/aide-connexion.ts`) : dès la première fenêtre
+  de Meta qui n'aboutit pas, le balayage `aide-connexion-email` (worker, toutes les cinq minutes) prend les espaces dont la
+  dernière étape de fenêtre (`ETAPES_FENETRE`), autre qu'une connexion, a plus d'une demi-heure (65 minutes si c'est une
+  ouverture : Meta coupe sa fenêtre à une heure et dit alors l'écran) et moins d'une journée, sans numéro relié, par Meta ou par
+  l'application. `cleAideConnexion` choisit parmi quatre e-mails de service : le lien perdu (`aide_connexion_perdue`), l'arrêt
+  au code QR (`aide_connexion_code`), l'arrêt au choix du compte Meta (`aide_connexion_compte`, écrans `ASSET_*`), et le
+  texte général (`aide_connexion`). La cause est la dernière étape qui dit quelque chose : ni une
+  ouverture, ni une page quittée, ni une fenêtre sans issue. 🔴 Un seul des quatre par espace : l'occasion en base ne dédoublonne que dans une clé, c'est
+  `dejaPartie` qui relit les quatre. L'API n'émet rien : elle écrit les étapes, le worker lit.
 - **Pendant la fenêtre et à sa fin** : Meta la coupe au bout d'une heure (`COUPURE_META_MS`), et rien n'arrive d'ici là.
   Le hook rend donc `toujoursLa` après `DELAI_TOUJOURS_LA_MS` (dix minutes, jamais pendant la validation par le serveur),
   et `ModeOperatoire` dit en tête quoi faire au code QR et comment nous écrire. La frise ajoute à chaque fin sa durée, la
@@ -9375,7 +9378,7 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   ne décharge pas la page). À chaque `fenetre_ouverte`, le serveur lit la dernière étape de fenêtre de l'espace
   (`ETAPES_FENETRE`, sans `page_ouverte` ; `PgAuditStore.derniereParmi`) ; si c'est encore une ouverture, il écrit
   `numero.fenetre_sans_issue` (l'heure de cette ouverture en détail) AVANT la nouvelle, puis la suite d'une fenêtre sans
-  retour (aide et alerte). Elle ne nourrit PAS `ACTIONS_SANS_RETOUR` (l'encadré de la page, l'attente de Claude) : elle
+  retour (l'alerte). Elle ne nourrit PAS `ACTIONS_SANS_RETOUR` (l'encadré de la page, l'attente de Claude) : elle
   s'écrit au moment même où une nouvelle fenêtre s'ouvre. La dernière fenêtre sans réouverture se lit « restée sans
   réponse » dans la frise de `/ops` passé `SANS_REPONSE_APRES_MS` (`marquerSansReponse`, déduit à la lecture), et chaque
   étape y dit son appareil (`appareilDe`, sur `audit_log.agent_utilisateur` ; « Linux » peut être un Android en version
@@ -9383,8 +9386,8 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
 - 🔴 **Une fenêtre sans retour, c'est le contact perdu OU la page quittée pendant la fenêtre** (`ACTIONS_SANS_RETOUR`,
   plan `docs/superpowers/plans/2026-12-17-page-quittee-alerte.md`). Une page déchargée fenêtre ouverte ne recevra jamais
   le code de Meta, même si le client va au bout chez Meta (warxg3 : page quittée la minute où Meta annonçait « association
-  réussie »). Les deux prennent la même suite (`suiteSansRetour`) : l'e-mail d'aide, qui les compte ensemble, et l'alerte
-  Telegram, sous UNE clé de retenue par espace (une alerte par demi-heure, quelle que soit la cause, le texte la dit). Les
+  réussie »). Les deux prennent la même suite (`suiteSansRetour`) : l'alerte Telegram, sous UNE clé de retenue par espace
+  (une alerte par demi-heure, quelle que soit la cause, le texte la dit). Les
   deux nourrissent aussi l'état que lit l'attente de Claude (`fenetreSansRetour`) et le bilan d'échecs de `/ops`. Le
   téléphone d'une page quittée se lit sur `audit_log.agent_utilisateur` (0351), pas dans le signal.
 - **La fenêtre de Meta accompagnée** (lot 3 du tunnel, spec § 9). Les trois boutons qui l'ouvrent (son numéro,

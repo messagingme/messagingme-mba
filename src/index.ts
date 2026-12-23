@@ -109,7 +109,7 @@ import { estUuid } from './http/scope';
 import { appliquerConsentement, depsConsentementDe } from './api/consentement';
 import { enfilerPremierMessage, enfileurPremier, type DepsPremierMessage } from './application/premier-message';
 import { PgPremiersMessages } from './application/premier-message.pg';
-import { TIENT_L_AIDE, type LangueAide } from './application/aide-connexion';
+import { type LangueAide } from './application/aide-connexion';
 import { PgAidesConnexion } from './application/aide-connexion.pg';
 import { traiterRapportRcs } from './rcs/rapport-livraison';
 import { traiterMessageEntrantRcs } from './rcs/message-entrant';
@@ -243,7 +243,7 @@ import { MetaEmbeddedSignupClient } from './meta/embedded-signup';
 import { noteurDHistorique } from './historique-whatsapp/passe';
 import { PgHistoriqueWhatsAppStore } from './historique-whatsapp/store.pg';
 import {
-  ACTIONS_AIDE_CONNEXION, ACTIONS_SANS_RETOUR, annuleeParRedirection, connecterParRedirection, envoyerAideConnexion, FENETRE_AIDE_CONNEXION_MS,
+  ACTIONS_SANS_RETOUR, annuleeParRedirection, connecterParRedirection, FENETRE_AIDE_CONNEXION_MS,
 } from './http/embedded-signup';
 import { adresseDeMeta, signerEtat } from './http/embedded-signup-retour';
 import { ETAPES_FENETRE } from '../web/lib/partage/parcours-connexion';
@@ -3055,21 +3055,6 @@ async function main(): Promise<void> {
         fenetreRefuseeParLaLigne(fenetreDuPartenaire, tenant, i),
       // La fenêtre de Meta rendue sans code et sans annonce (`signalerContactPerdu`, 2026-12-15) : Julien est alerté.
       alerter: (texte: string) => envoyerTelegram(`[mba-${NOM_API}] ${texte}`),
-      // Et le client, à la deuxième fenêtre sans retour en sept jours (contact perdu ou page quittée) sans numéro relié
-      // (lot C du 2026-12-17) : l'e-mail `aide_connexion`.
-      aideApresContactsPerdus: (tenant: string) => envoyerAideConnexion({
-        compter: (t) => auditStore.compterDepuis(t, ACTIONS_AIDE_CONNEXION, FENETRE_AIDE_CONNEXION_MS),
-        numeroRelie: async (t) => (await numeroConnecte(t)) !== null,
-        parWhatsApp: async (t) => {
-          const etat = espaceAide === null ? null : await aidesConnexion.etat(t);
-          return etat !== null && TIENT_L_AIDE.has(etat);
-        },
-        emettre: (e) => emetteurEmails.emettre(e),
-        pages: {
-          numero: `${config.APP_URL.trim().replace(/\/+$/, '')}/connecter-whatsapp`,
-          support: `${config.APP_URL.trim().replace(/\/+$/, '')}/support`,
-        },
-      }, tenant),
       // La fenêtre restée sans issue (2026-12-21) : à chaque ouverture, la dernière étape de fenêtre de l'espace.
       derniereEtapeFenetre: (tenant: string) => auditStore.derniereParmi(tenant, ETAPES_FENETRE, FENETRE_AIDE_CONNEXION_MS),
       aideWhatsApp: espaceAide === null ? null : {

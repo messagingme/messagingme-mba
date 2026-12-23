@@ -195,16 +195,6 @@ export class PgAuditStore {
     return res.rows[0] ?? null;
   }
 
-  /** Le nombre de lignes `action` (une ou une liste) de l'espace écrites depuis moins de `dansLesMs` (même index que `derniere`). */
-  async compterDepuis(tenantId: string, action: AuditAction | readonly AuditAction[], dansLesMs: number): Promise<number> {
-    const res = await this.pool.query<{ n: number }>(
-      `select count(*)::int as n from audit_log
-        where tenant_id = $1 and action = any($2::text[]) and at > now() - make_interval(secs => $3::double precision / 1000)`,
-      [tenantId, enListe(action), dansLesMs],
-    );
-    return res.rows[0]?.n ?? 0;
-  }
-
   /**
    * L'heure de la dernière fenêtre de Meta fermée sur l'un de `codes` (`numero.fenetre_erreur`, son `detail.code`) depuis
    * moins de `dansLesMs`, `null` sans elle. Même index que `derniere` : l'attente de Claude la relit aussi.
