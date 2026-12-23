@@ -1,0 +1,121 @@
+import '../../src/charger-env';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { randomBytes } from 'node:crypto';
+import { Pool } from 'pg';
+import { pgSsl } from '../../src/db/ssl';
+import { PgMarquesStore, FICHIER_LOGO } from '../../src/agences/marque.pg';
+import { PgAgencesStore } from '../../src/agences/store.pg';
+import { PgUserStore } from '../../src/user/store.pg';
+
+const url = process.env.DATABASE_URL ?? '';
+
+/**
+ * 0377 : LA MARQUE D'UNE AGENCE, sur une vraie base : ce qui est proposé n'est jamais servi, ce qui est validé le reste.
+ *
+ * ⚠️ Ne PAS le lancer contre une vraie base : la CI monte un Postgres jetable pour ça (job `integration`).
+ */
+describe.skipIf(!url)('0377 : la marque d’une agence', () => {
+  let pool: Pool;
+  let agences: PgAgencesStore;
+  let horloge = 0;
+  let marques: PgMarquesStore;
+  const suffixe = randomBytes(4).toString('hex');
+  const espaces: string[] = [];
+  const PNG = { bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47]), mime: 'image/png' as const };
+  const JPG = { bytes: Buffer.from([0xff, 0xd8, 0xff]), mime: 'image/jpeg' as const };
+  const marque = (nom: string, sousDomaine: string) => ({ nom, couleur: '#0066aa', emailSupport: 'aide@agence.invalid', sousDomaine: `${sousDomaine}-${suffixe}` });
+
+  async function agence(): Promise<{ tenantId: string; id: string }> {
+    const { tenantId } = await new PgUserStore(pool).createTenantWithAdmin('itest-0377', { email: `chef.${espaces.length}.${suffixe}@marque.invalid`, name: null, passwordHash: 'scrypt$aa$bb' });
+    espaces.push(tenantId);
+    const r = await agences.regler(tenantId, { nom: 'Agence', plafondFree: 20, suspendue: false });
+    if (typeof r === 'string') throw new Error(r);
+    return { tenantId, id: r.apres.id };
+  }
+  const de = async (id: string) => (await marques.deAgences([id])).get(id)!;
+  const servie = async (sousDomaine: string) => { horloge += 60_000; return marques.duSousDomaine(`${sousDomaine}-${suffixe}`); };
+
+  beforeAll(() => {
+    pool = new Pool({ connectionString: url, ssl: pgSsl() });
+    agences = new PgAgencesStore(pool);
+    marques = new PgMarquesStore(pool, () => horloge);
+  });
+  afterAll(async () => {
+    await pool.query('delete from tenants where id = any($1::uuid[])', [espaces]);
+    await pool.end();
+  });
+
+  it('🔴 proposée, elle n’est servie nulle part ; validée, elle l’est, et la modifier garde l’ancienne en ligne', async () => {
+    const a = await agence();
+    await marques.proposer(a.id, marque('Paul', 'paul'), PNG);
+    expect(await servie('paul')).toBeNull();
+    const relue = (await de(a.id)).proposee!;
+    expect(relue).toMatchObject({ nom: 'Paul', logo: `data:image/png;base64,${PNG.bytes.toString('base64')}`, par: null });
+    expect(await marques.valider(a.tenantId, relue.version, 'ops@itest.invalid')).toBe('ok');
+    const enLigne = (await servie('paul'))!;
+    expect(enLigne).toMatchObject({ agenceId: a.id, nom: 'Paul' });
+    const code = FICHIER_LOGO.exec(enLigne.logo!)![1]!;
+    expect(await marques.logo(code)).toEqual(PNG);
+
+    await marques.proposer(a.id, marque('Paul neuf', 'paul'), JPG);
+    expect((await servie('paul'))!.nom).toBe('Paul');
+    expect(await marques.logo(code)).toEqual(PNG);
+    expect((await de(a.id)).validee).toMatchObject({ version: relue.version, par: 'ops@itest.invalid' });
+  });
+
+  it('🔴 une version que l’agence a changée depuis la relecture ne se valide pas', async () => {
+    const a = await agence();
+    await marques.proposer(a.id, marque('Avant', 'change'), null);
+    const { version } = (await de(a.id)).proposee!;
+    await marques.proposer(a.id, marque('Après', 'change'), PNG);
+    expect(await marques.valider(a.tenantId, version, 'ops')).toBe('changee');
+    expect((await de(a.id)).validee).toBeNull();
+  });
+
+  it('un logo absent garde le logo proposé ; `null` le retire', async () => {
+    const a = await agence();
+    await marques.proposer(a.id, marque('Logo', 'logo'), PNG);
+    await marques.proposer(a.id, marque('Logo', 'logo'), undefined);
+    expect((await de(a.id)).proposee!.logo).not.toBeNull();
+    await marques.proposer(a.id, marque('Logo', 'logo'), null);
+    expect((await de(a.id)).proposee!.logo).toBeNull();
+    await marques.valider(a.tenantId, (await de(a.id)).proposee!.version, 'ops');
+    expect((await servie('logo'))!.logo).toBeNull();
+  });
+
+  it('🔴 deux agences proposent la même adresse : la première validée la garde, et la seconde garde ce qu’elle avait en ligne', async () => {
+    const [a, b] = [await agence(), await agence()];
+    await marques.proposer(a.id, marque('Une', 'dispute'), null);
+    await marques.valider(a.tenantId, (await de(a.id)).proposee!.version, 'ops');
+    await marques.proposer(b.id, marque('Deux', 'deux'), null);
+    await marques.valider(b.tenantId, (await de(b.id)).proposee!.version, 'ops');
+    await marques.proposer(b.id, marque('Deux', 'dispute'), null);
+    expect(await marques.valider(b.tenantId, (await de(b.id)).proposee!.version, 'ops')).toBe('prise');
+    expect((await servie('dispute'))!.nom).toBe('Une');
+    expect((await servie('deux'))!.nom).toBe('Deux');
+  });
+
+  it('🔴 une agence suspendue n’a plus de marque servie, la reprise la rend ; retirée, elle redevient neutre et la proposition reste', async () => {
+    const a = await agence();
+    await marques.proposer(a.id, marque('Suspendue', 'arret'), PNG);
+    await marques.valider(a.tenantId, (await de(a.id)).proposee!.version, 'ops');
+    const regler = (suspendue: boolean) => agences.regler(a.tenantId, { nom: 'Agence', plafondFree: 20, suspendue });
+    const code = FICHIER_LOGO.exec((await servie('arret'))!.logo!)![1]!;
+    await regler(true);
+    expect(await servie('arret')).toBeNull();
+    expect(await marques.logo(code)).toBeNull();
+    await regler(false);
+    expect((await servie('arret'))!.nom).toBe('Suspendue');
+    expect(await marques.retirer(a.tenantId)).toBe('ok');
+    expect(await marques.duSousDomaine(`arret-${suffixe}`)).toBeNull();
+    expect((await de(a.id)).proposee).not.toBeNull();
+    expect(await marques.valider(espaces[0]!.replace(/^./, (c) => (c === 'a' ? 'b' : 'a')), (await de(a.id)).proposee!.version, 'ops')).toBe('inconnu');
+  });
+
+  it('supprimer l’espace de l’agence emporte sa marque', async () => {
+    const a = await agence();
+    await marques.proposer(a.id, marque('Partie', 'partie'), PNG);
+    await pool.query('delete from tenants where id = $1', [a.tenantId]);
+    expect((await pool.query('select 1 from agences_marques where agence_id = $1', [a.id])).rowCount).toBe(0);
+  });
+});

@@ -62,6 +62,7 @@ import { registerAgentMcp, type AgentMcpRouteDeps } from './http/agent-mcp';
 import { registerAgentRequetes, type AgentRequetesRouteDeps } from './http/agent-requetes';
 import { registerAgentSetup } from './http/agent-setup';
 import { registerAgentTest } from './http/agent-test';
+import { registerMarquePublique, type MarquePubliqueDeps } from './http/marque-publique';
 import { registerMedia } from './http/media';
 import { registerTags } from './http/tags';
 import { registerDossiers, type DossiersRouteDeps } from './http/dossiers';
@@ -623,6 +624,8 @@ export interface ServerDeps {
   opsPages?: OpsPagesDeps;
   /** L'onglet « Pages devis » de `/ops` (2026-12-22, `/ops/propositions`) : les pages de proposition des prospects. */
   opsPropositions?: Propositions;
+  /** La marque d'une adresse d'agence et son logo (0377), `/marque`. */
+  marquePublique?: MarquePubliqueDeps;
   /** Une page de proposition vue par son client (`/propositions/:nom`), derrière son mot de passe. */
   propositionsPubliques?: PropositionsPubliquesDeps;
   /** Le webhook signé de Resend (lot 7, `/webhooks/resend`) : livrés, ouverts, cliqués, rebonds, plaintes. */
@@ -943,6 +946,8 @@ export function modulesDeRoutes(
     entree('auth', 'anonyme', deps.auth, (app, d, g) => registerAuth(app, d, g.auth, debit)),
     // Le formulaire de contact de la vitrine : public par nature, son plafond et son pot de miel sont dans le module.
     entree('contactVitrine', 'anonyme', deps.contactVitrine, (app, d) => registerContactVitrine(app, d)),
+    // La marque d'une adresse d'agence (0377) : la page de connexion la lit avant toute session.
+    entree('marquePublique', 'anonyme', deps.marquePublique, (app, d) => registerMarquePublique(app, d)),
     // La page de proposition d'un client : son mot de passe, puis le jeton de cette page. Son plafond d'essais est dans le module.
     entree('propositionsPubliques', 'anonyme', deps.propositionsPubliques, (app, d) => registerPropositions(app, d, debit)),
     // Le formulaire du livre blanc de la vitrine : public par nature, ses plafonds et son pot de miel sont dans le module.

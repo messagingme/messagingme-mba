@@ -1,13 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { lireAgencesOps, offreDeLaFormule, reglerAgenceOps, type AgenceOps, type ReglageAgence } from '@/lib/api/clients';
+import {
+  lireAgencesOps, offreDeLaFormule, reglerAgenceOps, retirerMarqueOps, validerMarqueOps, type AgenceOps, type ReglageAgence, type VersionMarque,
+} from '@/lib/api/clients';
 import { lireEspacesDuplicationOps, type EspaceDuplicationOps } from '@/lib/api/compte';
 import { ApiError } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 import { nomDeLOffre } from '@/lib/offre';
 import { cardCls, inputCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
+import { ApercuMarque } from '@/components/MarqueAgence';
 import { MbaNotice } from '@/components/MbaNotice';
 import { Squelette } from '@/components/Squelette';
 
@@ -17,11 +20,13 @@ const PLAFOND_FREE = 20;
 /**
  * L'ONGLET « AGENCES » DE `/ops` (0367) : ouvrir une agence sur un espace existant, régler son nom et son plafond de clients
  * en Free, la suspendre (tous ses clients passent en Free) et la reprendre. Chaque écriture porte une note, que le serveur
- * signe de l'adresse de l'exploitant ; la note se vide après chaque geste.
+ * signe de l'adresse de l'exploitant ; la note se vide après chaque geste. La marque qu'une agence propose (0377) s'y relit et
+ * s'y met en ligne : rien n'en est servi avant.
  */
 export function OpsAgences({ jeton, onPerdue }: { jeton: string; onPerdue: () => void }) {
   const t = useT();
   const [agences, setAgences] = useState<AgenceOps[] | null>(null);
+  const [domaine, setDomaine] = useState<string | null>(null);
   const [absente, setAbsente] = useState(false);
   const [espaces, setEspaces] = useState<EspaceDuplicationOps[]>([]);
   const [choisi, setChoisi] = useState('');
@@ -37,7 +42,7 @@ export function OpsAgences({ jeton, onPerdue }: { jeton: string; onPerdue: () =>
   const charger = useCallback(async (): Promise<void> => {
     try {
       const r = await lireAgencesOps(jeton);
-      if (Array.isArray(r?.agences)) setAgences(r.agences); else setAbsente(true);
+      if (Array.isArray(r?.agences)) { setAgences(r.agences); setDomaine(r.domaine ?? null); } else setAbsente(true);
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) setAbsente(true); else { setAgences((a) => a ?? []); echec(e); }
     }
@@ -54,6 +59,20 @@ export function OpsAgences({ jeton, onPerdue }: { jeton: string; onPerdue: () =>
       const r = await reglerAgenceOps(jeton, tenantId, corps);
       setAvertissement(r.avertissement);
       setFait(t(`Agence « ${corps.nom} » enregistrée.`, `Agency “${corps.nom}” saved.`));
+      await charger();
+      return true;
+    } catch (e) {
+      echec(e);
+      return false;
+    }
+  };
+
+  /** Rend vrai si le geste sur la marque est passé. */
+  const surMarque = async (geste: () => Promise<unknown>, dit: string): Promise<boolean> => {
+    setErreur(null); setFait(null); setAvertissement(null);
+    try {
+      await geste();
+      setFait(dit);
       await charger();
       return true;
     } catch (e) {
@@ -124,6 +143,11 @@ export function OpsAgences({ jeton, onPerdue }: { jeton: string; onPerdue: () =>
                 libelle: suspendue ? t('Reprendre', 'Resume') : t('Suspendre', 'Suspend'),
                 onClick: (note) => regler(a.tenantId, { nom: a.nom, plafondFree: a.plafondFree, suspendue: !suspendue, note }),
               }} />
+            {(a.marque?.proposee || a.marque?.validee) && (
+              <MarqueARelire key={`${a.marque.proposee?.version ?? ''}|${a.marque.validee?.version ?? ''}`} proposee={a.marque.proposee} validee={a.marque.validee} domaine={domaine} testid={`ops-marque-${a.tenantId}`}
+                onValider={(version, note) => surMarque(() => validerMarqueOps(jeton, a.tenantId, version, note), t(`Marque de « ${a.nom} » validée.`, `“${a.nom}” brand approved.`))}
+                onRetirer={(note) => surMarque(() => retirerMarqueOps(jeton, a.tenantId, note), t(`Marque de « ${a.nom} » retirée.`, `“${a.nom}” brand withdrawn.`))} />
+            )}
           </section>
         );
       })}
@@ -176,5 +200,56 @@ function Reglage({ nom: nomInitial, plafondFree, bouton, testid, onValider, seco
         </Bouton>
       )}
     </form>
+  );
+}
+
+/** La marque proposée, celle qui est en ligne, et les deux gestes. La version validée est celle affichée ici, jamais une plus récente. */
+function MarqueARelire({ proposee, validee, domaine, testid, onValider, onRetirer }: {
+  proposee: VersionMarque | null; validee: VersionMarque | null; domaine: string | null; testid: string;
+  onValider: (version: string, note: string) => Promise<boolean>; onRetirer: (note: string) => Promise<boolean>;
+}) {
+  const t = useT();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const noteOk = note.trim().length >= 3;
+  const attend = proposee !== null && proposee.version !== validee?.version;
+  const jouer = async (geste: () => Promise<boolean>): Promise<void> => {
+    setBusy(true);
+    if (await geste()) setNote('');
+    setBusy(false);
+  };
+  const vue = (titre: string, m: VersionMarque) => (
+    <div className="w-64 rounded-controle border border-ink-200 p-3">
+      <p className="mb-3 text-xs font-medium text-ink-500">{titre}</p>
+      <div className="text-center"><ApercuMarque nom={m.nom} logo={m.logo} couleur={m.couleur} bouton={t('Se connecter', 'Log in')} /></div>
+      <p className="mt-3 break-words text-sm text-ink-900">{m.nom}</p>
+      <p className="break-words text-xs text-ink-500">{m.sousDomaine}{domaine ? `.${domaine}` : ''}</p>
+      <p className="break-words text-xs text-ink-500">{m.emailSupport}</p>
+    </div>
+  );
+  return (
+    <div className="mt-5 border-t border-ink-100 pt-4" data-testid={testid}>
+      <h3 className="text-sm font-semibold text-ink-900">{t('Marque', 'Brand')}</h3>
+      <div className="mt-2 flex flex-wrap gap-3">
+        {validee && vue(t('Validée', 'Approved'), validee)}
+        {attend && vue(t('À valider', 'To approve'), proposee)}
+      </div>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <label className="min-w-[12rem] flex-1 text-xs font-medium text-ink-500">
+          {t('Note (obligatoire)', 'Note (required)')}
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} className={`${inputCls} mt-1`} data-testid={`${testid}-note`} />
+        </label>
+        {attend && (
+          <Bouton type="button" disabled={!noteOk || busy} enCours={busy} onClick={() => { void jouer(() => onValider(proposee.version, note.trim())); }} data-testid={`${testid}-valider`}>
+            {t('Valider la marque', 'Approve the brand')}
+          </Bouton>
+        )}
+        {validee && (
+          <Bouton type="button" variante="secondaire" disabled={!noteOk || busy} onClick={() => { void jouer(() => onRetirer(note.trim())); }} data-testid={`${testid}-retirer`}>
+            {t('Retirer la marque', 'Withdraw the brand')}
+          </Bouton>
+        )}
+      </div>
+    </div>
   );
 }

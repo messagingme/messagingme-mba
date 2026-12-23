@@ -75,6 +75,7 @@ import { QuotaSuppressions, creerModelesDuLancement } from './offres/compteurs';
 import { PgOffresStore } from './offres/offre.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { PgEssaisStore } from './offres/essai.pg';
+import { PgMarquesStore } from './agences/marque.pg';
 import { PgAgencesStore } from './agences/store.pg';
 import { abandonnerEssai, ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
@@ -591,6 +592,8 @@ async function main(): Promise<void> {
   const demarrageStore = new PgDemarrageStore(pool);
   // Les agences et leurs espaces marchands (0367) : l'onglet « Clients » et `/ops` lisent le MÊME magasin.
   const agencesStore = new PgAgencesStore(pool);
+  // Leur marque (0377) : proposée dans « Clients », validée dans `/ops`, servie à la page de connexion.
+  const marquesStore = new PgMarquesStore(pool);
   // Les groupes de l'Inbox (lot 2, migration 0334) : Compte & équipe et les outils de Claude lisent le MÊME magasin.
   const groupesStore = new PgGroupesStore(pool);
   const userStore = new PgUserStore(pool, async (tenant) => {
@@ -3681,7 +3684,7 @@ async function main(): Promise<void> {
     // La suppression définitive d'un espace (RC8).
     opsSuppression: suppressionEspace,
     // Les agences (0367) : ouvrir, régler, suspendre.
-    opsAgences: { agences: agencesStore, invaliderOffre: (tenant) => offres.invalider(tenant), audit: auditSink },
+    opsAgences: { agences: agencesStore, marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES, invaliderOffre: (tenant) => offres.invalider(tenant), audit: auditSink },
     // La duplication d'un scénario entre espaces (lot 1).
     opsDuplication: duplicationScenario,
     /**
@@ -4253,7 +4256,8 @@ async function main(): Promise<void> {
     },
     // Les espaces marchands d'une agence (0367) : la MÊME invitation que Compte & équipe.
     clientsAgence: {
-      agences: agencesStore, invitation: { users: userStore, ...invitationDeLaConsole }, audit: auditSink,
+      agences: agencesStore, marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES,
+      prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); }, invitation: { users: userStore, ...invitationDeLaConsole }, audit: auditSink,
       invaliderOffre: (tenant) => offres.invalider(tenant),
       remonterCle: (tenant) => {
         if (provisionCle) void travauxEnVol.suivre(remonterPlafondApresRecharge(provisionCle, tenant));
@@ -4939,6 +4943,7 @@ async function main(): Promise<void> {
     opsPages: { store: new PgOpsPagesStore(pool) },
     // Les pages de proposition (2026-12-22) : `/ops` les écrit, la page privée de la vitrine les lit avec son mot de passe.
     opsPropositions: propositions,
+    marquePublique: { marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES },
     propositionsPubliques: { propositions, secret: config.AUTH_SECRET, alerter: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); } },
     resendWebhook: {
       secret: config.RESEND_WEBHOOK_SECRET,

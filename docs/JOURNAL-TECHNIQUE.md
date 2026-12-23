@@ -508,6 +508,16 @@ n'existe tant que l'exploitation n'en ouvre pas une dans `/ops`, et la console a
 - **La relecture a trouvé deux gestes oubliés**, corrigés avant l'envoi : réinitialiser le second facteur d'un collègue, refusé dès le
   premier client ouvert, et « remplacer » un numéro fourni, qui en attribuait un sans abonnement.
 
+## 2026-12-23 : la marque d'une agence, proposée par elle et validée dans `/ops` (migration 0377)
+
+Première étape de la console à la marque des agences : le nom, le logo, la couleur, l'e-mail de support et l'adresse, et leur
+validation. La console de leurs clients ne la montre pas encore.
+
+- **Deux versions par agence** : ce qu'elle a proposé en dernier, et ce qui est servi. Modifier la première ne touche pas la seconde.
+- **La validation nomme la version relue** : sans cela, un logo changé entre la relecture et le clic partait en ligne sans avoir été vu.
+- **Une seule réponse vide** à la lecture publique, pour ne pas dire quelles agences existent.
+- **La migration** : une table neuve et vide, avant le code. Sa clé étrangère verrouille `agences` un instant.
+
 ## 2026-12-23 : le Crédit IA d'une agence, un seul pot pour elle et ses clients (migration 0373)
 
 Demande de Julien à l'essai des agences : l'agence recharge son Crédit IA, et choisit pour chaque client pas d'IA, un budget, ou

@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
 import { Bouton } from '@/components/Bouton';
 import { useConfirmation } from '@/components/Confirmation';
+import { MarqueAgence } from '@/components/MarqueAgence';
 import { MbaNotice } from '@/components/MbaNotice';
+import { MbaTabs } from '@/components/MbaTabs';
 import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
@@ -28,7 +30,8 @@ import { useOffre } from '@/lib/use-offre';
 /**
  * LES CLIENTS D'UNE AGENCE (0367) : l'agence crée l'espace de chacun, choisit sa formule, invite son client et entre dans
  * son espace. Chaque administrateur de l'agence est membre de tous : c'est le serveur qui l'y met, à la création du client
- * comme à l'arrivée d'un collègue. Suspendue, elle lit encore sa liste et rien ne se modifie.
+ * comme à l'arrivée d'un collègue. Suspendue, elle lit encore sa liste et rien ne se modifie. « Ma marque » (0377) propose ce
+ * que ses clients verront à la place de notre nom.
  */
 export default function ClientsPage() {
   return <AppShell active="clients">{(session) => <Clients session={session} />}</AppShell>;
@@ -59,6 +62,7 @@ function Clients({ session }: { session: Session }) {
   const vue = useOffre(session.tenantId);
   const [donnees, setDonnees] = useState<ClientsAgence | null>(null);
   const [reservee, setReservee] = useState(false);
+  const [onglet, setOnglet] = useState<'clients' | 'marque'>('clients');
   const [creer, setCreer] = useState(false);
   const [invite, setInvite] = useState<ClientAgence | null>(null);
   const [regleIa, setRegleIa] = useState<ClientAgence | null>(null);
@@ -136,11 +140,16 @@ function Clients({ session }: { session: Session }) {
             <Link href="/offre?tab=credit" className="ml-1 font-medium text-brand-600 hover:underline">{t('Voir mon Crédit IA', 'See my AI credit')}</Link>
           </p>
         </div>
-        {donnees && !suspendue && (
+        {donnees && !suspendue && onglet === 'clients' && (
           <Bouton onClick={() => { setFait(null); setCreer(true); }} data-testid="clients-creer">{t('Créer un client', 'Create a client')}</Bouton>
         )}
       </div>
 
+      {donnees && !suspendue && (
+        <MbaTabs active={onglet} onSelect={(k) => setOnglet(k === 'marque' ? 'marque' : 'clients')}
+          tabs={[{ key: 'clients', label: t('Clients', 'Clients') }, { key: 'marque', label: t('Ma marque', 'My brand') }]} />
+      )}
+      {onglet === 'marque' && donnees && !suspendue ? <MarqueAgence tenantId={session.tenantId} nomAgence={donnees.agence.nom} /> : <>
       {suspendue && (
         <MbaNotice kind="warning" testid="clients-suspendue">
           {t('Votre compte agence est suspendu : les espaces de vos clients sont en Free, et rien ne se modifie ici. Écrivez-nous depuis le Support.',
@@ -272,6 +281,7 @@ function Clients({ session }: { session: Session }) {
           }}
         />
       )}
+      </>}
     </div>
   );
 }

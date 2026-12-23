@@ -93,6 +93,8 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
 
   // Les formulaires et documents publics
   'POST /vitrine/contact': adressePublique('le formulaire de contact de la vitrine, rempli par un visiteur'),
+  'GET /marque': adressePublique('la marque d’une adresse d’agence, lue par sa page de connexion avant toute session'),
+  'GET /marque/logo/:fichier': adressePublique('le logo validé d’une agence, affiché par sa console et ses e-mails'),
   'POST /vitrine/livre-blanc': adressePublique('le formulaire du livre blanc de la vitrine, rempli par un visiteur'),
   'POST /propositions/:nom/ouvrir': adressePublique('une page de proposition, ouverte par un prospect avec son mot de passe'),
   'GET /propositions/:nom': adressePublique('une page de proposition, relue avec le jeton qu’elle a donné'),
@@ -268,6 +270,8 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   // Les agences et leurs espaces marchands (0367).
   'GET /ops/agences': OPS,
   'PUT /ops/agences/:tenantId': OPS,
+  'POST /ops/agences/:tenantId/marque/validation': OPS,
+  'POST /ops/agences/:tenantId/marque/retrait': OPS,
   'GET /ops/duplication/espaces': OPS,
   'GET /ops/duplication/espaces/:tenantId/scenarios': OPS,
   'POST /ops/duplication/apercu': OPS,

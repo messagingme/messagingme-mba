@@ -487,6 +487,13 @@ export const schema = z.object({
   PUBLIC_API_URL_SECONDE: z.string().trim().default(''),
   APP_URL_SECONDE: z.string().trim().default(''),
   /**
+   * Le domaine sous lequel chaque agence a son adresse (`<agence>.<domaine>`, `src/agences/marque.ts`), sans `https://` ni
+   * point au début. Vide : aucune adresse d'agence, et la marque d'une agence ne s'affiche nulle part.
+   */
+  DOMAINE_AGENCES: z.string().trim().toLowerCase().default('').refine(
+    (v) => v === '' || /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v), { message: 'DOMAINE_AGENCES : un nom de domaine nu est attendu' },
+  ),
+  /**
    * Le jeton que le portail des plugins d'OpenAI (ChatGPT, Codex) donne pour prouver que le domaine du serveur MCP est
    * à nous : `GET /.well-known/openai-apps-challenge` le rend seul, en texte brut. Pas un secret, il est fait pour être
    * lu ; propre à la production, il se pose sur le conteneur de l'API, jamais dans `ops/scaleway/conteneur-api.json`.

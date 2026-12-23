@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * Redimensionne une image côté client (canvas) -> data URL JPEG léger. Pur navigateur, aucune dépendance.
+ * Redimensionne une image côté client (canvas) -> data URL JPEG léger (ou PNG, qui garde la transparence d'un logo). Pur navigateur, aucune dépendance.
  * `max` = plus grand côté (px), `quality` = compression JPEG. Utilisé par le carousel (handle média) et
  * par le FlowBuilder (image embarquée en base64 dans le flow_json — capper plus petit).
  */
-export async function resizeToDataUrl(file: File, max = 1024, quality = 0.82): Promise<string> {
+export async function resizeToDataUrl(file: File, max = 1024, quality = 0.82, type: 'image/jpeg' | 'image/png' = 'image/jpeg'): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => {
@@ -23,7 +23,7 @@ export async function resizeToDataUrl(file: File, max = 1024, quality = 0.82): P
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('canvas indisponible');
     ctx.drawImage(img, 0, 0, w, h);
-    return canvas.toDataURL('image/jpeg', quality);
+    return canvas.toDataURL(type, quality);
   } finally {
     URL.revokeObjectURL(url);
   }

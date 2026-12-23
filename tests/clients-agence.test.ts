@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Fastify, { type FastifyRequest } from 'fastify';
+import type { VersionMarque } from '../src/agences/marque.pg';
 import type { Agence, EspaceMarchand } from '../src/agences/store.pg';
 import type { ClientsAgenceRouteDeps } from '../src/http/clients-agence';
 import { modulesDeRoutes } from '../src/server';
@@ -24,6 +25,8 @@ function monter(o: { suspendue?: boolean; plafondFree?: number } = {}) {
   const invites: Array<{ tenant: string; email: string; role: string }> = [];
   const audit: Array<{ tenantId: string; action: string; detail: Record<string, unknown> | undefined }> = [];
   const remontees: string[] = [];
+  const marques: unknown[] = [];
+  const prevenus: string[] = [];
   const invalides: string[] = [];
   const formules = new Map<string, 'base' | 'solo' | 'pro'>([[MARCHAND, 'solo'], [MARCHAND_DE_L_AUTRE, 'pro']]);
   const deps: ClientsAgenceRouteDeps = {
@@ -45,6 +48,12 @@ function monter(o: { suspendue?: boolean; plafondFree?: number } = {}) {
       },
       reglerIa: async (id, client, ia) => { ecrits.push(`ia ${id} ${client} ${JSON.stringify(ia)}`); return { avant: 'aucune' }; },
     },
+    marques: {
+      deAgences: async (ids) => new Map(ids.map((id) => [id, { proposee: marques.length === 0 ? null : { version: 'v1' } as VersionMarque, validee: null }])),
+      proposer: async (id, m, logo) => { marques.push([id, m, logo]); },
+    },
+    domaineAgences: 'agences.exemple',
+    prevenir: (t) => { prevenus.push(t); },
     invitation: {
       users: {
         createPending: async (tenant: string, email: string, role: string) => {
@@ -61,7 +70,7 @@ function monter(o: { suspendue?: boolean; plafondFree?: number } = {}) {
     invaliderOffre: (t) => { invalides.push(t); },
     remonterCle: (t) => { remontees.push(t); },
   };
-  return { deps, ecrits, invites, audit, invalides, remontees };
+  return { deps, ecrits, invites, audit, invalides, remontees, marques, prevenus };
 }
 
 /** Le module, monté PAR LE REGISTRE (étape d'espace comprise), pour la session de l'espace `espace`. */
@@ -76,7 +85,9 @@ async function app(deps: ClientsAgenceRouteDeps, espace: string) {
   return { f, routes };
 }
 /** Un corps juste pour chaque écriture : un refus vient de l'isolation, jamais de la forme. */
+const MARQUE = { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@agence.test', sousDomaine: 'paul' };
 const CORPS: Record<string, unknown> = {
+  'PUT /tenants/:tenantId/clients/marque': MARQUE,
   'POST /tenants/:tenantId/clients': { nom: 'Boutique', formule: 'solo', ia: { mode: 'aucune' } },
   'PUT /tenants/:tenantId/clients/:clientId/ia': { mode: 'budget', euros: 20 },
   'PATCH /tenants/:tenantId/clients/:clientId': { formule: 'pro' },
@@ -93,6 +104,7 @@ const FORMULE = { methode: 'PATCH', chemin: '/tenants/:tenantId/clients/:clientI
 const REGLER_IA = { methode: 'PUT', chemin: '/tenants/:tenantId/clients/:clientId/ia' };
 const CREER = { methode: 'POST', chemin: '/tenants/:tenantId/clients' };
 const LISTE = { methode: 'GET', chemin: '/tenants/:tenantId/clients' };
+const PROPOSER = { methode: 'PUT', chemin: '/tenants/:tenantId/clients/marque' };
 const INVITER = { methode: 'POST', chemin: '/tenants/:tenantId/clients/:clientId/invitations' };
 
 describe('les clients d’une agence', () => {
@@ -208,6 +220,39 @@ describe('les clients d’une agence', () => {
     // Fermer l'IA n'a aucune clé à remonter.
     expect((await appeler(a, REGLER_IA, AGENCE, MARCHAND, { mode: 'aucune' })).statusCode).toBe(200);
     expect(m.remontees).toHaveLength(1);
+    await a.f.close();
+  });
+
+  it('🔴 proposer sa marque : chez elle seule, l’équipe prévenue une fois tant qu’elle attend, un logo absent gardé et `null` retiré', async () => {
+    const m = monter();
+    const a = await app(m.deps, AGENCE);
+    const png = `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]).toString('base64')}`;
+    for (const logo of [undefined, null, png]) {
+      expect((await appeler(a, PROPOSER, AGENCE, '', { ...MARQUE, nom: ' Agence Paul ', couleur: '#0066AA', ...(logo === undefined ? {} : { logo }) })).statusCode).toBe(200);
+    }
+    expect(m.marques).toEqual([
+      [`g-${AGENCE}`, MARQUE, undefined], [`g-${AGENCE}`, MARQUE, null], [`g-${AGENCE}`, MARQUE, { bytes: expect.any(Buffer), mime: 'image/png' }],
+    ]);
+    expect(m.prevenus).toHaveLength(1);
+    expect(m.audit.map((e) => [e.tenantId, e.action])[0]).toEqual([AGENCE, 'agence.marque_proposee']);
+    await a.f.close();
+  });
+
+  it('🔴 une marque fausse est refusée en 400 avec sa phrase, rien n’est écrit', async () => {
+    const m = monter();
+    const a = await app(m.deps, AGENCE);
+    const svg = `data:image/svg+xml;base64,${Buffer.from('<svg onload="x()"/>').toString('base64')}`;
+    const svgDeguise = `data:image/png;base64,${Buffer.from('<svg onload="x()"/>').toString('base64')}`;
+    for (const [champ, phrase] of [
+      [{ nom: ' ' }, /nom/], [{ nom: '<b>Paul</b>' }, /interdit/], [{ couleur: 'rouge' }, /couleur/], [{ couleur: '#ffd000' }, /trop claire/],
+      [{ emailSupport: 'paul' }, /e-mail/], [{ sousDomaine: 'api' }, /réservée/], [{ sousDomaine: 'WWW' }, /réservée/], [{ sousDomaine: '-paul' }, /tiret/],
+      [{ sousDomaine: 'paul.autre' }, /lettres/], [{ sousDomaine: 'xn--paul' }, /réservée/], [{ logo: svg }, /PNG ou JPEG/], [{ logo: svgDeguise }, /PNG ou JPEG/],
+    ] as const) {
+      const res = await appeler(a, PROPOSER, AGENCE, '', { ...MARQUE, ...champ });
+      expect(res.statusCode, JSON.stringify(champ)).toBe(400);
+      expect(res.json<{ error: string }>().error, JSON.stringify(champ)).toMatch(phrase);
+    }
+    expect([m.marques, m.prevenus, m.audit]).toEqual([[], [], []]);
     await a.f.close();
   });
 

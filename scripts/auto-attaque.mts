@@ -421,6 +421,8 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   opsPropositions: inconnu('opsPropositions'),
   // La page de proposition d'un client : les vraies règles sur un magasin qui n'en connaît aucune, et le VRAI secret, sans quoi
   // la vérification de son jeton n'est jamais exercée. Aucun mot de passe n'ouvre rien.
+  // La marque d'une adresse d'agence : aucune n'est validée, aucun logo n'existe.
+  marquePublique: { marques: { duSousDomaine: async () => null, logo: async () => null }, domaineAgences: 'agences.invalid' },
   propositionsPubliques: {
     propositions: new Propositions({
       store: inconnu('propositionsPubliques'),
@@ -738,6 +740,7 @@ const OUVERTES: ReadonlyArray<{ motif: RegExp; raison: string }> = [
   { motif: /^\/vitrine\/livre-blanc$/, raison: 'formulaire public du livre blanc de la vitrine' },
   // Les rapports CSP : un navigateur les poste sans session ni cookie. La route ne rend jamais rien (204) et ne retient
   // que les pages de nos origines, sans donnée personnelle.
+  { motif: /^\/marque(\/logo\/:fichier)?$/, raison: 'marque et logo validés d’une agence, affichés avant toute session' },
   { motif: /^\/csp-rapports$/, raison: 'rapports CSP des navigateurs de la console, sans réponse ni donnée personnelle' },
   // Le branchement WooCommerce (lot 1, 2026-12-05) : le serveur de la boutique poste les clés après « Approuver », sans
   // session ; rien n'est gardé sans le jeton à usage unique du corps, lié à un espace et à une adresse. La page de retour

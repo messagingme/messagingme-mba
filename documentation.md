@@ -7476,6 +7476,12 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
 - **Les clés de modèle des marchands** suivent la poche de l'agence (`margeDeCle`, `marchandsACle`) : remontées à sa recharge, au
   réglage du marchand, et au balayage horaire.
 - **`/ops`** refuse sur un marchand une recharge de Crédit IA et la pose d'une Entreprise ou d'un Business (`gere_par_agence`).
+- 🔴 **La marque d'une agence** (`agences_marques`, 0377) existe en deux versions : `proposee`, écrite par l'agence dans « Clients »
+  > « Ma marque », et `validee`, que seul `/ops` pose. Rien d'autre que la version validée d'une agence à jour ne sort vers le
+  public (`src/agences/marque.pg.ts`), et la validation NOMME la version relue : une proposition changée entre-temps est refusée.
+  La marque habille, elle n'autorise jamais : aucune garde ne la lit. Le logo est un PNG ou un JPEG jugé sur ses octets, jamais un
+  SVG. `GET /marque?hote=` répond pareil à une adresse inventée, à une marque en attente et à une agence suspendue. Les adresses
+  d'agence vivent sous `DOMAINE_AGENCES` ; vide, aucune n'existe. Une copie du serveur garde les marques servies une demi-minute.
 - **Une agence qui a des marchands ne se supprime pas** : refusée avant tout geste chez un tiers, ses marchands nommés.
 - **La console** lit le rôle de l'espace dans `VueOffre.agence` (`web/lib/offre.ts`). `lireVueOffre` y coupe les prix d'une agence et
   d'un marchand, donc un écran de vente se ferme de lui-même ; `offreQuiOuvre` rend `null` chez un marchand, et `agenceDuMarchand`

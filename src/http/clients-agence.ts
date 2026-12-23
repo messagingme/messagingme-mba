@@ -1,5 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { lireLogo, saisieMarque } from '../agences/marque';
+import type { PgMarquesStore } from '../agences/marque.pg';
 import { FORMULES_AGENCE, type Agence, type PgAgencesStore, type RefusAgence, type ReglageIa } from '../agences/store.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import type { AuditAction } from '../audit/store.pg';
@@ -15,6 +17,12 @@ import { inviterMembre, lireInvitation, type DepsInvitation } from './users';
  */
 export interface ClientsAgenceRouteDeps {
   agences: Pick<PgAgencesStore, 'contexte' | 'marchands' | 'creerMarchand' | 'changerFormule' | 'reglerIa'>;
+  /** La marque de l'agence (0377) : elle la propose, `/ops` la valide. */
+  marques: Pick<PgMarquesStore, 'deAgences' | 'proposer'>;
+  /** Le domaine des adresses d'agence (`DOMAINE_AGENCES`), `''` : aucun. */
+  domaineAgences: string;
+  /** Prévenir l'équipe (Telegram) : une marque attend sa validation. */
+  prevenir(texte: string): void;
   /** L'invitation de Compte & équipe, la même : même compte en attente, même lien, même e-mail. */
   invitation: Omit<DepsInvitation, 'audit'>;
   audit: AuditSink;
@@ -86,6 +94,26 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     agence: { nom: agence.nom, plafondFree: agence.plafondFree, suspendue: agence.suspendueLe !== null },
     clients: (await deps.agences.marchands([agence.id])).get(agence.id) ?? [],
   }));
+
+  /** Ce que l'agence a proposé, et ce qui est en ligne. */
+  poser('GET', '/marque', async ({ agence }, _req, reply) => reply.code(200).send({
+    ...(await deps.marques.deAgences([agence.id])).get(agence.id)!, domaine: deps.domaineAgences || null,
+  }));
+
+  poser('PUT', '/marque', async ({ tenant, agence }, req, reply) => {
+    const lu = saisieMarque.safeParse(req.body);
+    if (!lu.success) return reply.code(400).send({ error: lu.error.issues[0]!.message });
+    const { logo: saisi, ...marque } = lu.data;
+    const logo = typeof saisi === 'string' ? lireLogo(saisi) : saisi;
+    if (typeof logo === 'string') return reply.code(400).send({ error: logo });
+    const lire = async () => (await deps.marques.deAgences([agence.id])).get(agence.id)!;
+    const avant = await lire();
+    await deps.marques.proposer(agence.id, marque, logo);
+    await journal(tenant, req, 'agence.marque_proposee', { kind: 'tenant', id: tenant }, { sousDomaine: marque.sousDomaine, couleur: marque.couleur });
+    // Une marque qui attendait déjà a déjà prévenu : dix envois ne font pas dix alertes.
+    if (avant.proposee === null || avant.proposee.version === avant.validee?.version) deps.prevenir(`L’agence « ${agence.nom} » a déposé sa marque : à valider dans /ops, onglet Agences.`);
+    return reply.code(200).send(await lire());
+  });
 
   poser('POST', '', async (c, req, reply) => {
     const lu = corpsCreation.safeParse(req.body);
