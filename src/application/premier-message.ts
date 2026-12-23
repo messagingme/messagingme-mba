@@ -25,6 +25,10 @@ import { idDuMessage, jidDuWaId } from './message';
  * timelock ») et n'arrive jamais. Seule une réponse différée à un contact qui NOUS A ÉCRIT (mode `conversation`) passe
  * encore ; Shopify, Claude et l'API qui écriraient en premier sont refusés (`premier_contact`), avant toute écriture.
  *
+ * 🔴 UNE SEULE EXCEPTION (décision de Julien, 2026-12-22, après un essai réel réussi depuis un numéro neuf) : l'aide à la
+ * connexion du numéro (mode `aide_connexion`), à qui a laissé son numéro pour l'avoir, et depuis le SEUL espace d'aide
+ * (`espaceAide`). Aucun espace d'un client ne peut la prendre : son numéro n'y est jamais exposé.
+ *
  * 🔴 AU PLUS UNE FOIS. La route d'envoi du service n'a aucune idempotence : ce qui empêche un second envoi, c'est la clé
  * unique de la file (un rejeu ne crée rien) et la RÉCLAMATION de la ligne par le job (`en_file` -> `envoi`, une seule
  * écriture gardée) : un job en double ne trouve rien à réclamer, et un crash après la réclamation laisse `envoi`, que
@@ -37,8 +41,8 @@ export const FILE_PREMIER_MESSAGE = 'application-premier-message';
 /** Le job de la file : la ligne, et rien d'autre (tout le reste se relit en base, à l'heure de l'envoi). */
 export const jobPremierSchema = z.object({ id: z.uuid() });
 
-/** 🔴 Les listes des CHECK de la migration 0252, que `tests/application-premier-message.test.ts` compare. */
-export const ORIGINES_PREMIER = ['shopify_commande', 'shopify_panier', 'mcp', 'api', 'reponse'] as const;
+/** 🔴 Les listes des CHECK des migrations 0370 (les origines) et 0252, que `tests/application-premier-message.test.ts` compare. */
+export const ORIGINES_PREMIER = ['shopify_commande', 'shopify_panier', 'mcp', 'api', 'reponse', 'aide_connexion'] as const;
 export type OriginePremier = (typeof ORIGINES_PREMIER)[number];
 export const STATUTS_PREMIER = ['en_file', 'envoi', 'envoye', 'abandonne'] as const;
 export type StatutPremier = (typeof STATUTS_PREMIER)[number];
@@ -51,19 +55,20 @@ export interface DemandePremierMessage {
   telephone: string;
   texte: string;
   origine: OriginePremier;
-  /** La clé d'événement Shopify ou le jeton du panier : rendue à `noterIssue`. */
+  /** La clé d'événement Shopify ou le jeton du panier, ou l'espace aidé : rendue à `noterIssue`. */
   reference: string | null;
   /**
    * `conversation` : une réponse différée à un contact qui NOUS A ÉCRIT (décision de Julien, 2026-10-24 : il a donné son
-   * accord pour qu'on lui réponde, même plus tard) ; seul un STOP l'arrête, et rien ne s'écrit sur la fiche. C'est le
-   * SEUL mode qui passe : `exige_opt_in` (une fiche consentante), `declare` (Claude, l'API) et `marchand` (Shopify)
-   * écriraient en premier, et la porte les refuse (`premier_contact`). Gardés dans le type pour que chaque appelant dise
-   * encore ce qu'il demande, et reçoive le refus de la porte plutôt qu'une erreur.
+   * accord pour qu'on lui réponde, même plus tard) ; seul un STOP l'arrête, et rien ne s'écrit sur la fiche.
+   * `aide_connexion` : l'aide à la connexion, depuis l'espace d'aide seulement (voir l'en-tête). Aucun autre mode ne
+   * passe : `exige_opt_in` (une fiche consentante), `declare` (Claude, l'API) et `marchand` (Shopify) écriraient en
+   * premier, et la porte les refuse (`premier_contact`). Gardés dans le type pour que chaque appelant dise encore ce
+   * qu'il demande, et reçoive le refus de la porte plutôt qu'une erreur.
    */
-  consentement: { mode: 'exige_opt_in' } | { mode: 'conversation' } | { mode: 'declare'; source: string } | { mode: 'marchand'; source: string };
+  consentement: { mode: 'exige_opt_in' } | { mode: 'conversation' } | { mode: 'aide_connexion' } | { mode: 'declare'; source: string } | { mode: 'marchand'; source: string };
 }
 
-/** `premier_contact` : la demande écrirait en premier à quelqu'un qui ne nous a pas écrit (tout mode sauf `conversation`). */
+/** `premier_contact` : la demande écrirait en premier à quelqu'un qui ne nous a pas écrit (tout mode sauf `conversation`, et l'aide hors de son espace). */
 export type RefusPremier =
   | 'filiere_api' | 'numero_coupe' | 'numero_indisponible' | 'premier_contact' | 'gele' | 'desabonne' | 'bloque'
   | 'limite_modeles' | 'sans_telephone';
@@ -116,6 +121,8 @@ export interface PremiersMessages {
   geleJusqua(compteId: string): Promise<Date | null>;
   /** Gèle le compte jusqu'à `jusqua`, sauf gel déjà actif ; `true` si CET appel l'a posé (un seul e-mail par gel). */
   geler(compteId: string, jusqua: Date): Promise<boolean>;
+  /** Un message parti que WhatsApp refuse après coup (`noterRefusTardif`) : `envoye` -> `abandonne`, `refuse_whatsapp` ; `true` si c'en est un. */
+  refuserEnvoye(tenantId: string, messageId: string): Promise<boolean>;
   /**
    * Efface les lignes créées il y a plus de `jours` jours, quel que soit leur statut : les finies, et celles qu'un job
    * perdu laisse `en_file` ou qu'un crash laisse `envoi` (elles ne partiront plus : `PEREMPTION_MS`). Rend leur nombre.
@@ -143,6 +150,8 @@ export interface DepsPremierMessage {
   /** Les messages du mois de l'offre : un message écrit en premier y compte, comme un modèle sur l'API. */
   quota: Pick<QuotaModeles, 'consommer'>;
   enfiler: EnfilerPremier;
+  /** Le seul espace d'où part l'aide à la connexion (`ESPACE_AIDE_WHATSAPP`) ; `null` : aucun, elle est refusée partout. */
+  espaceAide: string | null;
   /** Pour les tests seulement. */
   maintenant?: () => Date;
   aleatoire?: () => number;
@@ -160,6 +169,7 @@ const schemaDemande = z.object({
   consentement: z.discriminatedUnion('mode', [
     z.object({ mode: z.literal('exige_opt_in') }),
     z.object({ mode: z.literal('conversation') }),
+    z.object({ mode: z.literal('aide_connexion') }),
     z.object({ mode: z.literal('declare'), source: sourceConsentement }),
     z.object({ mode: z.literal('marchand'), source: sourceConsentement }),
   ]),
@@ -200,9 +210,10 @@ export async function enfilerPremierMessage(d: DepsPremierMessage, demande: Dema
   if (compte?.statut === 'banni') return refus('numero_coupe');
   // Relié, ou endormi : le job réveille un compte endormi avant d'envoyer.
   if (compte?.statut !== 'relie' && compte?.statut !== 'sommeil') return refus('numero_indisponible');
-  // 🔴 Réservée aux réponses (2026-10-24, voir l'en-tête). Avant la fiche et les messages du mois, rien n'est touché ; et
-  // avant la clé : aucune demande qui écrirait en premier ne rend une ligne, pas même celle d'avant cette règle.
-  if (m.consentement.mode !== 'conversation') return refus('premier_contact');
+  // 🔴 Réservée aux réponses et à l'aide de l'espace d'aide (voir l'en-tête). Avant la fiche et les messages du mois, rien
+  // n'est touché ; et avant la clé : aucune demande qui écrirait en premier ne rend une ligne, pas même celle d'avant cette règle.
+  const aide = m.consentement.mode === 'aide_connexion' && m.origine === 'aide_connexion' && m.tenantId === d.espaceAide;
+  if (m.consentement.mode !== 'conversation' && !aide) return refus('premier_contact');
 
   const deja = await d.premiers.existant(m.tenantId, m.cle);
   if (deja) return dejaLa(d, deja, maintenant());
@@ -216,8 +227,8 @@ export async function enfilerPremierMessage(d: DepsPremierMessage, demande: Dema
   const e164 = /^[0-9]{8,15}$/.test(m.telephone) ? (normalizePhone(`+${m.telephone}`).e164 ?? null) : null;
   const waId = e164 && e164 === `+${m.telephone}` ? waIdOf(e164, null) : null;
   if (!e164 || !waId || jidDuWaId(waId) === null) return refus('sans_telephone');
-  // Le contact a écrit, sa fiche existe : elle n'est jamais créée ici (une place de l'offre). Aucune fiche à ce numéro,
-  // c'est que personne ne nous a écrit d'ici : ce serait écrire en premier.
+  // Le contact a écrit (ou le balayage de l'aide l'a déposée), sa fiche existe : elle n'est jamais créée ici (une place de
+  // l'offre). Aucune fiche à ce numéro, c'est que personne ne nous a écrit d'ici : ce serait écrire en premier.
   const fiche = await d.fiches.resoudreFiche(m.tenantId, { phone: e164 }, { creer: 'jamais' });
   if (!fiche.ok) return refus(fiche.code === 'unknown_contact' ? 'premier_contact' : 'sans_telephone');
 
@@ -249,8 +260,8 @@ export const GEL_MS = 72 * 3_600_000;
 
 /**
  * L'origine du message dans la conversation : celle que pose déjà chaque chemin d'aujourd'hui. Un message Shopify part
- * de l'envoi public, donc d'une campagne (`src/campaign/engine.ts`) ; Claude est `mcp` ; l'API et la réponse différée
- * sont `api`.
+ * de l'envoi public, donc d'une campagne (`src/campaign/engine.ts`) ; Claude est `mcp` ; l'API, la réponse différée et
+ * l'aide à la connexion sont `api`.
  */
 export const ORIGINE_DU_MESSAGE: Record<OriginePremier, OrigineMessage> = {
   shopify_commande: 'campagne',
@@ -258,6 +269,7 @@ export const ORIGINE_DU_MESSAGE: Record<OriginePremier, OrigineMessage> = {
   mcp: 'mcp',
   api: 'api',
   reponse: 'api',
+  aide_connexion: 'api',
 };
 
 export interface DepsJobPremier {
@@ -387,4 +399,39 @@ export async function traiterPremierMessage(d: DepsJobPremier, data: { id: strin
   if (r.raison === 'service_injoignable') return finir('abandonne', 'envoi_incertain');
   const s = suiteDuRefus(r.raison);
   return s.type === 'reessai' ? reessayer() : finir('abandonne', s.issue);
+}
+
+/** L'erreur « reachout timelock » de WhatsApp : l'appareil lié n'a plus le droit d'écrire à de nouveaux contacts. */
+export const CODE_REACHOUT = 463;
+/** L'accusé peut arriver avant que le job n'ait écrit l'identifiant du message : la ligne se relit deux fois. */
+const RELECTURES_REFUS_MS = [2_000, 10_000];
+
+/**
+ * 🔴 LE REFUS QUI ARRIVE APRÈS L'ENVOI. Baileys rend l'identifiant du message, puis l'accusé de WhatsApp dit l'erreur : le
+ * job a déjà conclu `envoye`, et rien n'arrêtait les suivants (essais d'octobre : le message n'arrive jamais). Le service
+ * de connexions l'apprend ici : la ligne devient `abandonne`, et les premiers messages du compte sont gelés, les
+ * administrateurs prévenus, comme pour un refus à l'envoi. Une erreur 463 gèle tout de suite, quel que soit le message ;
+ * une autre erreur ne gèle que si elle refuse un premier message (une réponse en échec n'est pas une sanction).
+ */
+export async function noterRefusTardif(
+  d: Pick<DepsJobPremier, 'prevenirDuGel' | 'maintenant'> & {
+    premiers: Pick<PremiersMessages, 'refuserEnvoye' | 'geler'>;
+    attendre(ms: number): Promise<void>;
+  },
+  compte: CompteApplication, messageId: string, code: number | null,
+): Promise<void> {
+  const geler = async (): Promise<void> => {
+    const jusqua = new Date((d.maintenant ?? (() => new Date()))().getTime() + GEL_MS);
+    // Un gel déjà actif n'est ni prolongé ni annoncé deux fois.
+    if (await d.premiers.geler(compte.id, jusqua)) await d.prevenirDuGel(compte, jusqua);
+  };
+  if (code === CODE_REACHOUT) await geler();
+  const id = idDuMessage(compte.id, messageId);
+  let premier = await d.premiers.refuserEnvoye(compte.tenantId, id);
+  for (const ms of RELECTURES_REFUS_MS) {
+    if (premier) break;
+    await d.attendre(ms);
+    premier = await d.premiers.refuserEnvoye(compte.tenantId, id);
+  }
+  if (premier) await geler();
 }

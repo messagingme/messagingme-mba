@@ -54,7 +54,7 @@ export const IT: TraductionsEmails = {
       sujet: 'Il suo numero WhatsApp non è ancora collegato: come completare',
       corps: [
         'Buongiorno,',
-        'Ha aperto più volte la finestra di Meta per collegare il numero dello spazio {{espace}}, ma la procedura non è arrivata alla fine. Succede spesso sul telefono: quando passa a WhatsApp Business per scansionare o confermare, il collegamento tra la finestra di Meta e la console si interrompe.',
+        'Ha aperto la finestra di Meta per collegare il numero dello spazio {{espace}}, ma la procedura non è arrivata alla fine. Succede spesso sul telefono: quando passa a WhatsApp Business per scansionare o confermare, il collegamento tra la finestra di Meta e la console si interrompe.',
         'Il modo più sicuro: apra la pagina «Collega WhatsApp» su un computer e usi il telefono solo per ciò che Meta gli richiede (scansionare il QR code o ricevere il codice). Nella finestra di Meta, inserisca il numero da collegare, quello della sua app WhatsApp Business se la mantiene (mai un numero virtuale), poi prosegua fino al pulsante «Finish». Meta riconosce ciò che è già stato fatto: non deve ricominciare da capo.',
         'Mantiene la sua app WhatsApp Business? Quando la finestra mostra il QR code, apra nell’app il messaggio di «Facebook Business» e tocchi «Connect» (nessun messaggio? «Settings», «Account», «Business apps and services»), e scansioni il codice mostrato sul computer. Se la scansione non funziona, scelga invece di inserire il codice di accesso e digiti il codice indicato dalla finestra.',
         'Se Meta mostra un errore, ci scriva dalla pagina Assistenza ({{lien_support}}) indicando cosa dice: lo guardiamo subito.',

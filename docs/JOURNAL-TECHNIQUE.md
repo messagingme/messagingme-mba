@@ -5,6 +5,24 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-22 : l'aide WhatsApp à la connexion du numéro, le serveur (éteint)
+
+Environ 70 espaces par mois ouvrent la fenêtre de Meta et n'en sortent pas avec un numéro ; 17 connexions réussies sur 19
+le sont en moins de 13 minutes. Décision de Julien : le client laisse son numéro WhatsApp s'il le veut, et quinze minutes
+après une fenêtre sans suite, un agent IA lui écrit puis répond seul, par la filière application, sans modèle de Meta.
+
+Le 2026-10-24, deux premiers messages à un inconnu avaient échoué sur cette filière (déconnexion, puis refus 463). Un essai
+du 2026-12-22, avec un autre numéro et la même bibliothèque, est passé : livré en deux secondes, appareil toujours relié cinq
+minutes après. Un seul message, avec une réponse : cela ne prouve pas la tenue dans la durée, d'où le plafond de cinq par
+24 heures, le gel de 72 heures au premier refus, et l'e-mail à la place chaque fois que WhatsApp ne peut pas.
+
+Trouvé en l'écrivant : le refus 463 n'était jamais vu. Baileys 6.7.23 ne lève pas, il émet `messages.update` après l'envoi,
+et personne ne l'écoutait ; le gel n'aurait donc jamais mordu. Le service de connexions l'écoute désormais.
+
+Migration 0370 (`aides_connexion`, et l'origine `aide_connexion` des premiers messages), à jouer AVANT le code : le balayage
+et la purge nomment la table. L'ancien code y survit, il ne lit ni l'une ni l'autre. Reste à venir : le champ dans la console,
+l'espace d'aide et son agent. Tant que `ESPACE_AIDE_WHATSAPP` est vide, rien ne change pour personne.
+
 ## 2026-12-22 : dix minutes dans la fenêtre de Meta, la page le dit enfin
 
 **La question.** Quatre espaces n'ont pas abouti le même jour dans l'onglet « Connexions ». Julien : « vérifie qu'on n'ait

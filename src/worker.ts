@@ -101,6 +101,9 @@ import {
 import type { DemandeAutomatisme } from './workflow/lancements';
 import { runAutomations, ecrivainDAccord } from './automation/runner';
 import { depsConsentementDe } from './api/consentement';
+import { resoudreFiche } from './api/fiche';
+import { estUuid } from './http/scope';
+import { numeroConnecteDe } from './otp/etat-connexion';
 import { runDateSweep } from './automation/date-sweep';
 import { balayerRisque, jourABalayer } from './engagement/balayage';
 import { depsBalayageRisque } from './engagement/cablage';
@@ -227,8 +230,12 @@ import { lireJobEntrant, traiterEntrantApplication } from './application/entrant
 import { avanceDuParcours, type WorkflowAdvanceDeps } from './webhooks/workflow-advance';
 import { creerDejaRecu } from './application/entrant.pg';
 import { endormirLesComptes } from './application/sommeil';
-import { FILE_PREMIER_MESSAGE, enfileurPremier, jobPremierSchema, traiterPremierMessage } from './application/premier-message';
+import {
+  FILE_PREMIER_MESSAGE, enfilerPremierMessage, enfileurPremier, jobPremierSchema, traiterPremierMessage,
+} from './application/premier-message';
 import { PgPremiersMessages } from './application/premier-message.pg';
+import { balayerAides, deposantDAide, emettreAideParEmail } from './application/aide-connexion';
+import { PgAidesConnexion } from './application/aide-connexion.pg';
 import { PgUserStore } from './user/store.pg';
 import { avisDeGel } from './application/avis';
 import { noterIssueShopify } from './shopify/envoi';
@@ -1952,6 +1959,39 @@ export async function demarrerWorker(): Promise<void> {
   }
 
   /**
+   * L'aide WhatsApp à la connexion du numéro (2026-12-22, `src/application/aide-connexion.ts`) : chaque minute, les clients
+   * qui ont laissé leur numéro et dont la fenêtre de Meta n'a rien relié quinze minutes après. 🔴 Le seul chemin qui écrit
+   * en premier par la filière application, et depuis le seul espace d'aide. Éteinte sans lui, et en DRY_RUN.
+   */
+  const aidesConnexion = new PgAidesConnexion(pool);
+  const espaceAide = estUuid(config.ESPACE_AIDE_WHATSAPP) ? config.ESPACE_AIDE_WHATSAPP : null;
+  if (espaceAide !== null && !dryRun) {
+    const deposerFiche = deposantDAide(contactStore, (tenant, actor, action, target, detail) => auditStore.record(tenant, actor, action, target, detail), espaceAide);
+    taches.programmer('aide-connexion-whatsapp', 60_000, () => balayerAides({
+      aides: aidesConnexion,
+      espaceAide,
+      parJour: config.AIDE_WHATSAPP_PAR_JOUR,
+      numeroRelie: async (t) => numeroConnecteDe(await phoneStatusStore.getPhoneNumber(t)) !== null,
+      deposerFiche,
+      ecrirePremier: (demande) => enfilerPremierMessage({
+        premiers: premiersMessages,
+        comptes: comptesApplication,
+        fiches: {
+          resoudreFiche: (t, cles, o) => resoudreFiche(contactStore, t, cles, o),
+          listContactsPourEnvoiApi: (t, ids) => repo.listContactsPourEnvoiApi(t, ids),
+        },
+        contacts: contactStore,
+        quota: quotaModeles,
+        enfiler: enfileurPremier(queue),
+        espaceAide,
+      }, demande),
+      parEmail: (t) => emettreAideParEmail(
+        (e) => emetteurEmails.emettre(e), { numero: `${consoleEmails}/connecter-whatsapp`, support: `${consoleEmails}/support` }, t,
+      ),
+    }), { enEchec: echecDeBalayage('aide-connexion-whatsapp', 'sweeper:aide-connexion-whatsapp', 'balayage de l’aide WhatsApp à la connexion') });
+  }
+
+  /**
    * L'essai gratuit sans carte (2026-12-17, `src/offres/fin-essai.ts`) : chaque minute, les essais échus (l'e-mail du retour
    * en Free, l'alerte) et ceux qui finissent dans deux jours (le rappel). L'offre elle-même suit la fin sans personne
    * (`offre_de_l_espace`) : ce balayage ne fait que prévenir.
@@ -2498,6 +2538,8 @@ export async function demarrerWorker(): Promise<void> {
     // Les premiers messages de la filière application (0252) : le numéro et le texte d'un client, trente jours une fois finis.
     await etape('premiers-messages', 'premier(s) message(s) de l’application fini(s) effacé(s) (au-delà de 30 j)',
       () => premiersMessages.purgerTermines(30));
+    // Les numéros laissés pour l'aide à la connexion (0370) : trente jours. La ligne reste, elle dit que l'espace a été aidé.
+    await etape('aides-connexion', 'numéro(s) laissé(s) pour l’aide à la connexion effacé(s) (au-delà de 30 j)', () => aidesConnexion.effacerNumeros(30));
     // Les demandes d'inscription échues (lot identité B) : une adresse saisie par n'importe qui, gardée 24 h au plus.
     await etape('inscriptions', 'demande(s) d’inscription échue(s) effacée(s)', () => demandesInscription.purgerInscriptionsEchues());
     // Les fichiers supprimés de la médiathèque, au-delà de leur grâce (spec médias, § 2.4) : `/m/` les sert jusque-là, pour un
@@ -2902,6 +2944,8 @@ export async function demarrerWorker(): Promise<void> {
         // L'agent IA qui passe la main prévient les admins par e-mail (lot 7), seulement si le fil a vraiment basculé.
         // Sans accolades autour de la flèche : le verdict de la bascule est RENDU (`tests/agent-disponibilite-cablage.test.ts`).
         if (bascule) await prevenirEquipe(t, waId);
+        // L'espace d'aide à la connexion : l'assistant n'y arrive pas, Julien est prévenu tout de suite (plan du 2026-12-22).
+        if (bascule && t === espaceAide) alert(`aide-connexion:${waId}`, `aide à la connexion : l’assistant passe la main, un client bloqué attend une réponse. ${consoleEmails}/inbox`);
         return bascule;
       }),
     });

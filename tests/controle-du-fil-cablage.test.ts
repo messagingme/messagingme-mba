@@ -262,7 +262,7 @@ describe('l’escalade est posée par les DEUX câblages, pas seulement par l’
     // fonction que l'urgence posée par un agent IA (RC2, migration 0216).
     expect(worker).toMatch(/escalateToHuman: async \(t, waId, agentId\) => fil\.passerAUnHumain\(t, waId, \{\s*escalade: true,\s*cause: await causeAgentIa\(t, agentId\),/);
     // Et seul un vrai passage prévient les admins par e-mail (lot 7), le verdict toujours rendu.
-    expect(worker).toMatch(/cause: await causeAgentIa\(t, agentId\),\s*\}\)\.then\(async \(bascule\) => \{[\s\S]{0,300}?if \(bascule\) await prevenirEquipe\(t, waId\);\s*return bascule;\s*\}\),/);
+    expect(worker).toMatch(/cause: await causeAgentIa\(t, agentId\),\s*\}\)\.then\(async \(bascule\) => \{[\s\S]{0,300}?if \(bascule\) await prevenirEquipe\(t, waId\);\s*\/\/[^\n]*\s*if \(bascule && t === espaceAide\) alert\([^\n]*\);\s*return bascule;\s*\}\),/);
     expect(worker).toMatch(/const causeAgentIa = async \(t: string, agentId: string\): Promise<string> =>\s*automatique\(`agent IA /);
   });
 

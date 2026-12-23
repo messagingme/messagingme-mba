@@ -31,6 +31,8 @@ export interface DepsSessions {
   enfiler(job: JobEntrant): Promise<void>;
   /** Dire au développeur que son numéro est coupé (banni) ou que l'appareil a été retiré (déconnecté). */
   prevenir(compte: CompteApplication, quoi: 'banni' | 'deconnecte'): Promise<void>;
+  /** WhatsApp a refusé un message après coup (`noterRefusTardif`, `premier-message.ts`). */
+  refusTardif(compte: CompteApplication, messageId: string, code: number | null): Promise<void>;
   /** Effacer l'état d'un compte qui n'a pas de session ouverte. */
   effacer(compteId: string): Promise<void>;
   attendre?(ms: number): Promise<void>;
@@ -67,7 +69,7 @@ const versJson = (m: MessageApplication): MessageApplicationJson => ({ ...m, hor
  * porte `output.statusCode` 463, ou une erreur dont le message cite 463.
  * ⚠️ Baileys 6.7.23 ne lève pas sur un accusé en erreur : il émet `messages.update` (statut ERROR, le code dans
  * `messageStubParameters`) après que `sendMessage` a rendu (`handleBadAck`, `Socket/messages-recv.js`). Ce test ne voit
- * donc qu'un refus levé pendant l'envoi.
+ * donc qu'un refus levé pendant l'envoi ; l'accusé, lui, arrive par `RappelsSession.refus`.
  */
 export function estRefus463(err: unknown): boolean {
   if (codeDeconnexion(err) === 463) return true;
@@ -114,6 +116,10 @@ export function creerGestionnaireSessions(d: DepsSessions): GestionnaireSessions
           }
         }
         await d.comptes.toucher(compte.id, m.horodatage);
+      },
+      async refus(messageId, code) {
+        // Sans regarder si la session est encore l'actuelle : un refus suivi d'une déconnexion doit quand même s'inscrire.
+        await d.refusTardif(compte, messageId, code);
       },
       async fermee(cause: CauseFermeture, code) {
         if (!actuelle()) return;

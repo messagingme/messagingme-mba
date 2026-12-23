@@ -3,7 +3,7 @@
 // lecture de la fermeture par la forme de l'erreur), réduite à ce que la filière application fait : le QR code, les
 // conversations individuelles, l'envoi d'un texte. Les types de Baileys ne sortent pas de ce dossier.
 import makeWASocket, {
-  DisconnectReason, WAMessageStubType, fetchLatestBaileysVersion, normalizeMessageContent, type proto, type WAMessage, type WASocket,
+  DisconnectReason, WAMessageStubType, fetchLatestBaileysVersion, normalizeMessageContent, proto, type WAMessage, type WASocket,
 } from '@whiskeysockets/baileys';
 import type { Pool } from 'pg';
 import type { Verification } from '../interne';
@@ -41,6 +41,8 @@ export interface RappelsSession {
   ouverte(jid: string): void | Promise<void>;
   message(m: MessageApplication): void | Promise<void>;
   fermee(cause: CauseFermeture, code: number | undefined): void | Promise<void>;
+  /** WhatsApp refuse, dans son accusé, un message que `envoyer` a rendu parti ; `code` : son erreur, `null` si elle ne se lit pas. */
+  refus(messageId: string, code: number | null): void | Promise<void>;
 }
 
 export interface Session {
@@ -52,6 +54,18 @@ export interface Session {
   fermer(): void;
   /** Retire l'appareil lié côté WhatsApp, puis efface l'état : un nouvel appairage sera nécessaire. */
   retirer(): Promise<void>;
+}
+
+/**
+ * Un message à nous que WhatsApp refuse dans son accusé (`handleBadAck`, Baileys 6.7.23) : le statut ERREUR, le code dans
+ * `messageStubParameters`. `null` pour toute autre mise à jour (livré, lu, un message reçu).
+ */
+export function refusDeLaMiseAJour(
+  m: { key: { id?: string | null; fromMe?: boolean | null }; update: { status?: number | null; messageStubParameters?: string[] | null } },
+): { id: string; code: number | null } | null {
+  if (m.update.status !== proto.WebMessageInfo.Status.ERROR || m.key.fromMe !== true || !m.key.id) return null;
+  const code = Number(m.update.messageStubParameters?.[0]);
+  return { id: m.key.id, code: Number.isInteger(code) && code > 0 ? code : null };
 }
 
 /** Le journal attendu par Baileys : les avertissements et les erreurs vont à la console, le reste se tait. */
@@ -283,6 +297,18 @@ export async function ouvrirSession(
         await rappels.message(m);
       } catch (err) {
         console.error(`application ${compte.id} : message ${brut.key?.id ?? '?'} non traité`, err);
+      }
+    }
+  });
+
+  sock.ev.on('messages.update', async (majs) => {
+    for (const maj of majs) {
+      const refus = refusDeLaMiseAJour(maj);
+      if (!refus) continue;
+      try {
+        await rappels.refus(refus.id, refus.code);
+      } catch (err) {
+        console.error(`application ${compte.id} : refus de WhatsApp (${refus.code ?? 'sans code'}) non traité`, err);
       }
     }
   });

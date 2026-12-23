@@ -100,9 +100,12 @@ import { PgReachabilityStore } from './rcs/reachability.pg';
 import { joignabiliteRcsToutesFormes } from './rcs/reachability';
 import { verdictModele } from './api/modele-envoi';
 import { resoudreFiche } from './api/fiche';
+import { estUuid } from './http/scope';
 import { appliquerConsentement, depsConsentementDe } from './api/consentement';
 import { enfilerPremierMessage, enfileurPremier, type DepsPremierMessage } from './application/premier-message';
 import { PgPremiersMessages } from './application/premier-message.pg';
+import { TIENT_L_AIDE, type LangueAide } from './application/aide-connexion';
+import { PgAidesConnexion } from './application/aide-connexion.pg';
 import { traiterRapportRcs } from './rcs/rapport-livraison';
 import { traiterMessageEntrantRcs } from './rcs/message-entrant';
 import { envoyerRcsLibre, phraseOperateur, type DepsRcsLibre } from './rcs/envoyer-libre';
@@ -2100,7 +2103,13 @@ async function main(): Promise<void> {
     contacts: contactStore,
     quota: quotaModeles,
     enfiler: enfileurPremier(queue),
+    // L'aide à la connexion part du worker seulement (`balayerAides`) : l'API n'écrit jamais en premier.
+    espaceAide: null,
   } satisfies DepsPremierMessage;
+
+  /** L'aide WhatsApp à la connexion (2026-12-22) : le numéro que le client laisse. Éteinte sans espace d'aide. */
+  const espaceAide = estUuid(config.ESPACE_AIDE_WHATSAPP) ? config.ESPACE_AIDE_WHATSAPP : null;
+  const aidesConnexion = new PgAidesConnexion(pool);
 
   /**
    * Les suppressions de contacts du jour de l'offre (lot 6), sur le compteur partagé des copies : le MÊME objet pour la
@@ -3046,6 +3055,10 @@ async function main(): Promise<void> {
       aideApresContactsPerdus: (tenant: string) => envoyerAideConnexion({
         compter: (t) => auditStore.compterDepuis(t, ACTIONS_AIDE_CONNEXION, FENETRE_AIDE_CONNEXION_MS),
         numeroRelie: async (t) => (await numeroConnecte(t)) !== null,
+        parWhatsApp: async (t) => {
+          const etat = espaceAide === null ? null : await aidesConnexion.etat(t);
+          return etat !== null && TIENT_L_AIDE.has(etat);
+        },
         emettre: (e) => emetteurEmails.emettre(e),
         pages: {
           numero: `${config.APP_URL.trim().replace(/\/+$/, '')}/connecter-whatsapp`,
@@ -3054,6 +3067,15 @@ async function main(): Promise<void> {
       }, tenant),
       // La fenêtre restée sans issue (2026-12-21) : à chaque ouverture, la dernière étape de fenêtre de l'espace.
       derniereEtapeFenetre: (tenant: string) => auditStore.derniereParmi(tenant, ETAPES_FENETRE, FENETRE_AIDE_CONNEXION_MS),
+      aideWhatsApp: espaceAide === null ? null : {
+        proposee: async (tenant: string) => {
+          if (tenant === espaceAide) return false;
+          const etat = await aidesConnexion.etat(tenant);
+          return etat === null || etat === 'attente';
+        },
+        laisser: (tenant: string, waId: string, langue: LangueAide) => aidesConnexion.laisser(tenant, waId, langue),
+        retirer: (tenant: string) => aidesConnexion.retirer(tenant),
+      },
       meta: esClient,
       inscriptions: {
         linkTenant: (input) => esCredentialsStore.linkTenant(input),

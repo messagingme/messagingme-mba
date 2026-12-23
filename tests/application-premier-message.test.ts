@@ -2,12 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-  enfilerPremierMessage, enfileurPremier, traiterPremierMessage, FILE_PREMIER_MESSAGE, ORIGINES_PREMIER, STATUTS_PREMIER, GEL_MS, REESSAI_MS,
+  enfilerPremierMessage, enfileurPremier, noterRefusTardif, traiterPremierMessage, FILE_PREMIER_MESSAGE, ORIGINES_PREMIER, STATUTS_PREMIER, GEL_MS, REESSAI_MS,
   PEREMPTION_MS,
   type DemandePremierMessage, type DepsJobPremier, type DepsPremierMessage, type IssueJobPremier, type NouveauPremier,
   type OriginePremier, type PremierMessage, type PremiersMessages, type RefusPremier,
 } from '../src/application/premier-message';
 import { avisDeGel } from '../src/application/avis';
+import { idDuMessage } from '../src/application/message';
+import { refusDeLaMiseAJour } from '../src/application/transport/session';
 import type { ClientApplication, Resultat } from '../src/application/client';
 import type { CompteApplication, StatutCompte } from '../src/application/comptes';
 import type { Verification } from '../src/application/interne';
@@ -74,6 +76,11 @@ function fileEnMemoire(maintenant: () => Date = () => MAINTENANT) {
       gels.set(compteId, jusqua);
       return true;
     },
+    async refuserEnvoye(t, messageId) {
+      const l = [...lignes.values()].find((x) => x.tenantId === t && x.messageId === messageId && x.statut === 'envoye');
+      if (l) lignes.set(l.id, { ...l, statut: 'abandonne', issue: 'refuse_whatsapp' });
+      return l !== undefined;
+    },
     async purgerTermines() { return 0; },
   };
   return store;
@@ -104,6 +111,7 @@ interface Reglages {
   desabonne?: boolean;
   bloque?: boolean;
   quotaOk?: boolean;
+  espaceAide?: string;
 }
 
 /** La porte montée sur des faux ; chaque geste est noté, dans l'ordre. */
@@ -132,6 +140,7 @@ function porte(r: Reglages = {}) {
     },
     quota: { consommer: async (_t, n) => { gestes.push(`quota:${n}`); return r.quotaOk === false ? { ok: false, max: 1000 } : { ok: true }; } },
     enfiler: async (tenantId, id, startAfter) => { enfiles.push({ tenantId, id, startAfter }); },
+    espaceAide: r.espaceAide ?? null,
     maintenant: () => MAINTENANT,
     aleatoire: () => 0.5,
   };
@@ -293,13 +302,34 @@ describe('la porte « écrire en premier »', () => {
     await expect(enfilerPremierMessage(porte().deps, demande({ cle: 'x'.repeat(201) }))).rejects.toThrow(/cle/);
   });
 
-  it('🔴 les origines et les statuts sont ceux des CHECK de la migration 0252', () => {
-    const sql = readFileSync(join(resolve(__dirname, '..'), 'db', 'migrations', '0252_premiers_messages.sql'), 'utf8');
+  it('🔴 l’aide à la connexion écrit en premier depuis le SEUL espace d’aide (2026-12-22)', async () => {
+    const aide = demande({ origine: 'aide_connexion', cle: 'aide_connexion:x', reference: 'x', consentement: { mode: 'aide_connexion' } });
+    const ici = porte({ espaceAide: T });
+    expect(await enfilerPremierMessage(ici.deps, aide)).toMatchObject({ ok: true, dejaEnFile: false });
+    expect(ici.enfiles).toHaveLength(1);
+    // Un autre espace, l'aide éteinte, ou une autre origine sous ce mode : refusés avant toute écriture.
+    for (const [r, d] of [[{ espaceAide: T2 }, aide], [{}, aide], [{ espaceAide: T }, { ...aide, origine: 'api' as const }]] as const) {
+      const p = porte(r);
+      expect(await enfilerPremierMessage(p.deps, d)).toEqual({ ok: false, refus: 'premier_contact' });
+      expect([p.gestes, p.enfiles]).toEqual([[], []]);
+    }
+    // Un STOP l'arrête, comme toute autre demande.
+    expect(await enfilerPremierMessage(porte({ espaceAide: T, desabonne: true }).deps, aide)).toEqual({ ok: false, refus: 'desabonne' });
+    // Et l'espace d'aide n'ouvre rien d'autre : Shopify, Claude et l'API y restent refusés.
+    for (const o of ECRIRE_EN_PREMIER) {
+      expect(await enfilerPremierMessage(porte({ espaceAide: T }).deps, demande(o))).toEqual({ ok: false, refus: 'premier_contact' });
+    }
+  });
+
+  it('🔴 les statuts sont ceux du CHECK de la migration 0252, les origines celles de 0370', () => {
+    const lire = (f: string) => readFileSync(join(resolve(__dirname, '..'), 'db', 'migrations', f), 'utf8');
+    const sql = lire('0252_premiers_messages.sql');
     const liste = (colonne: string) => {
       const m = new RegExp(`${colonne}\\s+text not null[^\\n]*check \\(${colonne} in \\(([^)]*)\\)\\)`).exec(sql);
       return m ? [...m[1]!.matchAll(/'([a-z_]+)'/g)].map((x) => x[1]) : null;
     };
-    expect(liste('origine')).toEqual([...ORIGINES_PREMIER]);
+    const origines = /check \(origine in \(([^)]*)\)\)/.exec(lire('0370_aide_connexion_whatsapp.sql'))![1]!;
+    expect([...origines.matchAll(/'([a-z_]+)'/g)].map((x) => x[1])).toEqual([...ORIGINES_PREMIER]);
     expect(liste('statut')).toEqual([...STATUTS_PREMIER]);
   });
 });
@@ -380,10 +410,10 @@ describe('le job d’un premier message', () => {
     expect(j.issues).toEqual([`shopify_commande:${T}:ref-1:envoye`]);
   });
 
-  it('l’origine du message dans la conversation : `campagne` pour Shopify, `mcp` pour Claude, `api` pour l’API et la réponse', async () => {
+  it('l’origine du message dans la conversation : `campagne` pour Shopify, `mcp` pour Claude, `api` pour l’API, la réponse et l’aide', async () => {
     const j = job();
     for (const origine of ORIGINES_PREMIER) await traiterPremierMessage(j.deps, { id: (await j.poser(origine)).id });
-    expect(j.traces.map((t) => t.split(':').pop())).toEqual(['campagne', 'campagne', 'mcp', 'api', 'api']);
+    expect(j.traces.map((t) => t.split(':').pop())).toEqual(['campagne', 'campagne', 'mcp', 'api', 'api', 'api']);
   });
 
   it('🔴 un STOP posé après l’enfilement : rien ne part', async () => {
@@ -575,5 +605,64 @@ describe('le courriel d’un gel', () => {
     expect(emis.map((e) => [e.cle, e.occasion, e.a, e.valeurs.numero])).toEqual([
       ['application_premiers_geles', `gel:${COMPTE}:2026-10-26T10:00:00.000Z`, 'admins', '+447700900000'],
     ]);
+  });
+});
+
+describe('le refus qui arrive après l’envoi (2026-12-22)', () => {
+  /** Un message déjà conclu `envoye`, ou pas encore écrit (`apresAttentes` : après combien d'attentes il l'est). */
+  async function monter(o: { apresAttentes?: number; premier?: boolean } = {}) {
+    const file = fileEnMemoire();
+    const id = idDuMessage(COMPTE, 'WA1');
+    const poser = async () => {
+      const { ligne } = await file.inserer({ tenantId: T, cle: 'c', waId: '33612345678', texte: 'x', origine: 'aide_connexion', reference: null }, 0);
+      await file.reclamer(ligne.id);
+      await file.terminer(ligne.id, 'envoye', 'envoye', id);
+    };
+    if (o.premier !== false && !o.apresAttentes) await poser();
+    const attentes: number[] = [];
+    const avis: string[] = [];
+    const deps = {
+      premiers: file, maintenant: () => MAINTENANT,
+      prevenirDuGel: async (c: CompteApplication) => { avis.push(c.id); },
+      attendre: async (ms: number) => { attentes.push(ms); if (attentes.length === o.apresAttentes) await poser(); },
+    };
+    return { deps, file, attentes, avis };
+  }
+
+  it('🔴 463 : le compte est gelé 72 heures, un seul avis part, et la ligne n’est plus « envoyée »', async () => {
+    const m = await monter();
+    await noterRefusTardif(m.deps, compte('relie'), 'WA1', 463);
+    expect(m.file.gels.get(COMPTE)).toEqual(new Date(MAINTENANT.getTime() + GEL_MS));
+    expect(m.avis).toEqual([COMPTE]);
+    expect([...m.file.lignes.values()][0]).toMatchObject({ statut: 'abandonne', issue: 'refuse_whatsapp' });
+  });
+
+  it('🔴 l’accusé devance l’écriture du job : la ligne se relit, et le gel n’a pas attendu', async () => {
+    const m = await monter({ apresAttentes: 2 });
+    await noterRefusTardif(m.deps, compte('relie'), 'WA1', 463);
+    expect(m.attentes).toHaveLength(2);
+    expect([...m.file.lignes.values()][0]).toMatchObject({ statut: 'abandonne' });
+    expect(m.avis).toEqual([COMPTE]);
+  });
+
+  it('🔴 le 463 gèle toujours ; une autre erreur, pour un premier message seulement, jamais pour une réponse ordinaire', async () => {
+    const premier = await monter();
+    await noterRefusTardif(premier.deps, compte('relie'), 'WA1', 479);
+    expect(premier.avis).toEqual([COMPTE]);
+    const reponse = await monter({ premier: false });
+    await noterRefusTardif(reponse.deps, compte('relie'), 'WA1', 479);
+    expect([reponse.avis, reponse.file.gels.size]).toEqual([[], 0]);
+    // 🔴 Le 463, lui, dit que l'appareil ne peut plus écrire à de nouveaux contacts, quel que soit le message refusé.
+    const verrou = await monter({ premier: false });
+    await noterRefusTardif(verrou.deps, compte('relie'), 'WA1', 463);
+    expect([verrou.avis, verrou.file.gels.size]).toEqual([[COMPTE], 1]);
+  });
+
+  it('🔴 seule l’erreur d’un message à NOUS est un refus : ni livré, ni lu, ni un message reçu', () => {
+    const cle = { id: 'WA1', fromMe: true };
+    expect(refusDeLaMiseAJour({ key: cle, update: { status: 0, messageStubParameters: ['463'] } })).toEqual({ id: 'WA1', code: 463 });
+    expect(refusDeLaMiseAJour({ key: cle, update: { status: 0 } })).toEqual({ id: 'WA1', code: null });
+    for (const status of [1, 2, 3, 4, null, undefined]) expect(refusDeLaMiseAJour({ key: cle, update: { status } })).toBeNull();
+    expect(refusDeLaMiseAJour({ key: { ...cle, fromMe: false }, update: { status: 0 } })).toBeNull();
   });
 });

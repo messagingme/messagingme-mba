@@ -261,6 +261,7 @@ export const CATALOGUE = [
     },
   },
   {
+    // Aussi quand l'aide WhatsApp demandée par le client n'a pas pu partir (`src/application/aide-connexion.ts`), dès la première fenêtre.
     // La fenêtre de Meta revenue deux fois sans retour en sept jours, sans numéro relié (plan
     // `2026-12-17-tunnel-fenetre-meta.md`, lot C) : le lien entre la fenêtre et la console casse, le plus souvent sur un
     // téléphone, quand la personne passe dans WhatsApp Business. Une fois par espace (occasion `aide_connexion`). Service, et
@@ -269,12 +270,12 @@ export const CATALOGUE = [
     categorie: 'service',
     aide: LIGNES_AIDE.depannage,
     nom: 'Connexion du numéro : la fenêtre de Meta n’a pas abouti',
-    quand: 'La fenêtre de Meta n’aboutit pas deux fois en 7 jours (sans réponse, laissée sans issue ou fermée avant la fin), et l’espace n’a toujours pas de numéro. Une fois par espace.',
+    quand: 'La fenêtre de Meta n’aboutit pas deux fois en 7 jours (sans réponse, laissée sans issue ou fermée avant la fin), et l’espace n’a toujours pas de numéro ; ou l’aide par WhatsApp, que le client avait demandée, n’a pas pu partir. Une fois par espace.',
     variables: { lien_numero: LIEN_NUMERO, lien_support: LIEN_SUPPORT },
     textes: {
       fr: {
         sujet: 'Votre numéro WhatsApp n’est pas encore relié : comment finir',
-        corps: 'Bonjour,\n\nVous avez ouvert plusieurs fois la fenêtre de Meta pour relier le numéro de l’espace {{espace}}, '
+        corps: 'Bonjour,\n\nVous avez ouvert la fenêtre de Meta pour relier le numéro de l’espace {{espace}}, '
           + 'et elle n’est pas allée au bout. C’est fréquent sur un téléphone : quand vous passez dans WhatsApp Business pour '
           + 'scanner ou confirmer, le lien entre la fenêtre de Meta et la console se coupe.\n\nLe plus sûr : ouvrez la page '
           + '« Connecter WhatsApp » sur un ordinateur, et gardez votre téléphone seulement pour ce que Meta lui demande (scanner '
@@ -289,7 +290,7 @@ export const CATALOGUE = [
       },
       en: {
         sujet: 'Your WhatsApp number is not connected yet: how to finish',
-        corps: 'Hello,\n\nYou opened Meta’s window several times to connect the number of the {{espace}} workspace, and it '
+        corps: 'Hello,\n\nYou opened Meta’s window to connect the number of the {{espace}} workspace, and it '
           + 'did not reach the end. It is common on a phone: when you switch to WhatsApp Business to scan or confirm, the link '
           + 'between Meta’s window and the console breaks.\n\nThe safest way: open the “Connect WhatsApp” page on a computer, '
           + 'and keep your phone only for what Meta asks of it (scanning the QR code, or receiving the code). In Meta’s window, '

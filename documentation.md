@@ -440,7 +440,7 @@ message qui ne répond pas à un message reçu du contact dans les 24 heures (m�
 passe par UNE porte, `enfilerPremierMessage` (`src/application/premier-message.ts`, objet `depsPremier` de
 `src/index.ts`) : Shopify en texte, `/v1/messages/whatsapp` sans fil ou hors des 24 heures, et les réponses de Claude ou
 de l'API hors des 24 heures (`repondreAvec` les détourne ; l'opérateur `humain` répond toujours directement). 🔴 **La
-porte n'accepte plus que le mode `conversation`** (décision de Julien du 2026-10-24) : une réponse différée à un contact
+porte n'accepte que le mode `conversation`**, et l'aide à la connexion (plus bas) (décision de Julien du 2026-10-24) : une réponse différée à un contact
 qui a écrit (le fil a un `lastInboundAt`), avec ou sans accord déclaré, rien ne s'écrit sur la fiche. Tout autre mode
 écrirait en premier et rend `premier_contact`, avant la clé, la fiche et le compte des messages du mois : un appareil lié
 qui écrit en premier à un inconnu est sanctionné par WhatsApp (mesuré : déconnecté en 401 2,8 s après, puis message
@@ -456,8 +456,23 @@ réveille un compte en sommeil (trois essais), vérifie le numéro (`verifier`, 
 envoie, trace le message sans prendre le fil, puis inscrit l'issue chez l'appelant (`noterIssueShopify`). Un service
 injoignable PENDANT l'envoi est terminal (`envoi_incertain`) : jamais deux envois. Une ligne plus vieille de 24 heures
 ne part plus (`expire`). Un refus de WhatsApp reconnu (code 463) gèle les premiers messages du compte 72 heures et
-prévient les administrateurs ; Baileys 6.7.23 ne le lève presque jamais (l'accusé arrive après l'envoi, non écouté).
-La file se purge à 30 jours, et la purge RGPD d'une fiche efface ses lignes (`purgeMany`).
+prévient les administrateurs. 🔴 Ce refus arrive presque toujours APRÈS l'envoi, dans l'accusé : Baileys 6.7.23 ne lève
+pas, il émet `messages.update` (statut ERROR). Le service de connexions l'écoute (`refusDeLaMiseAJour`, puis
+`noterRefusTardif`) : la ligne `envoye` devient `abandonne`, relue deux fois si l'accusé devance l'écriture du job, et le
+gel tombe. La file se purge à 30 jours, et la purge RGPD d'une fiche efface ses lignes (`purgeMany`).
+
+**L'aide WhatsApp à la connexion du numéro** (`src/application/aide-connexion.ts`, migration 0370) : le seul message qui
+écrive en premier par cette filière, mode `aide_connexion`, et la porte ne l'accepte que de l'espace
+`ESPACE_AIDE_WHATSAPP` (vide = tout éteint ; l'API, elle, porte `espaceAide: null` et n'écrit jamais en premier). Le client
+laisse son numéro s'il le veut (`POST /tenants/:tenantId/embedded-signup/aide`, indicatif exigé ; la configuration de la
+fenêtre dit par `aideWhatsApp` si la page le demande) : une ligne par espace dans `aides_connexion`. Le balayage
+`aide-connexion-whatsapp` (worker, chaque minute) prend celles dont la dernière fenêtre de Meta s'est ouverte il y a
+quinze minutes sans numéro relié, dépose la fiche dans l'espace d'aide (où en est l'essai, l'accord et sa source) et met
+le message en file. L'agent IA de cet espace répond ensuite ; quand il passe la main, Julien est prévenu sur Telegram. 🔴 WhatsApp OU l'e-mail `aide_connexion`, jamais les deux :
+`envoyerAideConnexion` se tait tant que WhatsApp tient l'aide (`TIENT_L_AIDE`), et l'e-mail part à la place quand la porte
+refuse, que `AIDE_WHATSAPP_PAR_JOUR` est atteint, que ce numéro a déjà été aidé, que la journée est passée, ou que WhatsApp
+refuse le message, même après coup. Un client qui laisse son numéro APRÈS avoir reçu l'e-mail reçoit le message : il le demande. L'état s'écrit après le geste, qui est idempotent : une passe interrompue se reprend sans rien doubler. Les
+numéros laissés s'effacent à 30 jours ; la ligne reste si l'aide est partie (elle dit que l'espace a été aidé), sinon elle part.
 
 
 ```

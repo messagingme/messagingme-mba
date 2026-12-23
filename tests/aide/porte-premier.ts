@@ -65,6 +65,7 @@ export function porteEnMemoire(r: ReglagesPorte = {}) {
     },
     quota: { consommer: async () => { gestes.push('quota'); return r.quotaOk === false ? { ok: false, max: 1000 } : { ok: true }; } },
     enfiler: async (_t, id) => { gestes.push(`file:${id}`); },
+    espaceAide: null,
     maintenant: () => MAINTENANT_PORTE,
     aleatoire: () => 0,
   };

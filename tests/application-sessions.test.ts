@@ -58,6 +58,7 @@ describe('le gestionnaire des sessions', () => {
   let jobs: JobEntrant[];
   let prevenus: string[];
   let effaces: string[];
+  let refuses: Array<[string, string, number | null]>;
   let echecsEnfiler: number;
   let attentes: number[];
   let g: ReturnType<typeof creerGestionnaireSessions>;
@@ -68,6 +69,7 @@ describe('le gestionnaire des sessions', () => {
     jobs = [];
     prevenus = [];
     effaces = [];
+    refuses = [];
     echecsEnfiler = 0;
     attentes = [];
     g = creerGestionnaireSessions({
@@ -78,6 +80,7 @@ describe('le gestionnaire des sessions', () => {
         jobs.push(j);
       },
       prevenir: async (c, quoi) => { prevenus.push(`${c.id}:${quoi}`); },
+      refusTardif: async (c, id, code) => { refuses.push([c.id, id, code]); },
       effacer: async (id) => { effaces.push(id); },
       attendre: async (ms) => { attentes.push(ms); },
     });
@@ -86,6 +89,15 @@ describe('le gestionnaire des sessions', () => {
   it('🔴 au redémarrage, seuls les comptes reliés reprennent : jamais un banni, un déconnecté, un endormi', async () => {
     await g.reprendre();
     expect(transport.ouvertures.map((o) => o.compteId)).toEqual(['c1']);
+  });
+
+  it('🔴 un message refusé après coup remonte avec son compte, même quand WhatsApp a déjà coupé la session', async () => {
+    await g.reprendre();
+    const { rappels } = transport.derniere('c1');
+    await rappels.refus('WA1', 463);
+    await rappels.fermee('deconnecte', DisconnectReason.loggedOut);
+    await rappels.refus('WA2', null);
+    expect(refuses).toEqual([['c1', 'WA1', 463], ['c1', 'WA2', null]]);
   });
 
   it('🔴 un 403 marque le compte banni, prévient, et ne rouvre jamais la session', async () => {

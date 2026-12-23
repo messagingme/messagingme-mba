@@ -134,6 +134,8 @@ export const TACHES_PAR_ROLE: Record<string, Appartenance> = {
   'hubspot-clotures': 'principal',
   // L'Inbox HubSpot : les messages des espaces branchés partent au connecteur (2026-11-06).
   'hubspot-inbox': 'principal',
+  // L'aide WhatsApp à la connexion du numéro (2026-12-22) : un client bloqué attend derrière.
+  'aide-connexion-whatsapp': 'principal',
   // La mise en sommeil des comptes de l'application WhatsApp Business (2026-10-22).
   'application-sommeil': 'principal',
   'agregats-analyse': 'principal',

@@ -279,6 +279,8 @@ const ROUTES_DU_LIEN = new Set([
   'POST /tenants/:tenantId/embedded-signup/contact-perdu',
   // Les étapes de la fenêtre de Meta (le parcours disséqué) : la page du lien les signale aussi.
   'POST /tenants/:tenantId/embedded-signup/etape',
+  // Le numéro laissé pour l'aide WhatsApp (2026-12-22) : la page du lien le demande aussi.
+  'POST /tenants/:tenantId/embedded-signup/aide',
   'POST /tenants/:tenantId/numero/code', 'POST /tenants/:tenantId/numero/activer',
   // La filière application (2026-10-22) : la page du lien ouvre la session du compte et relit son QR code.
   'POST /tenants/:tenantId/application/relier', 'GET /tenants/:tenantId/application/qr',

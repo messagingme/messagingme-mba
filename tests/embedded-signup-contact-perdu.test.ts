@@ -214,11 +214,12 @@ describe('POST /tenants/:tenantId/embedded-signup/etape (le parcours disséqué)
 });
 
 describe('envoyerAideConnexion : l’e-mail d’aide au client (lot C du 2026-12-17)', () => {
-  function aide(o: { n: number; relie?: boolean; panne?: boolean }) {
+  function aide(o: { n: number; relie?: boolean; panne?: boolean; parWhatsApp?: boolean }) {
     const emis: unknown[] = [];
     const d: DepsAideConnexion = {
       compter: async () => { if (o.panne) throw new Error('base indisponible'); return o.n; },
       numeroRelie: async () => o.relie === true,
+      parWhatsApp: async () => o.parWhatsApp === true,
       emettre: async (e) => { emis.push(e); return { destinataires: 1, reserves: 1 }; },
       pages: { numero: 'https://console.exemple.test/connecter-whatsapp', support: 'https://console.exemple.test/support' },
     };
@@ -251,6 +252,12 @@ describe('envoyerAideConnexion : l’e-mail d’aide au client (lot C du 2026-12
     ]);
     // L'encadré de la page et l'attente de Claude ne s'allument pas sur une annulation.
     expect([...ACTIONS_SANS_RETOUR].sort()).toEqual(['numero.contact_perdu', 'numero.fenetre_quittee']);
+  });
+
+  it('🔴 rien quand l’aide WhatsApp tient l’espace (2026-12-22) : jamais les deux', async () => {
+    const d = aide({ n: 5, parWhatsApp: true });
+    await envoyerAideConnexion(d.d, T);
+    expect(d.emis).toEqual([]);
   });
 
   it('🔴 rien si un numéro est relié, et une panne ne lève pas', async () => {

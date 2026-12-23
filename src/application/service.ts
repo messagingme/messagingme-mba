@@ -11,7 +11,9 @@ import { cleDepuisHex } from './transport/chiffrement';
 import { effacerEtatAuth } from './transport/etat-auth';
 import { memoiresDesComptes, ouvrirSession } from './transport/session';
 import { taireLesClesDeSignal } from './transport/journal-signal';
-import { avisDeCoupure } from './avis';
+import { avisDeCoupure, avisDeGel } from './avis';
+import { noterRefusTardif } from './premier-message';
+import { PgPremiersMessages } from './premier-message.pg';
 import { PgEmailsProduitStore } from '../emails-produit/store.pg';
 import { creerEmetteurEmails, FILE_EMAILS_PRODUIT } from '../emails-produit/emission';
 import { PgTenantSettingsStore } from '../settings/store.pg';
@@ -53,6 +55,8 @@ async function demarrer(): Promise<void> {
     enfiler: (job) => queue.enqueue(FILE_EMAILS_PRODUIT, job, { groupId: job.tenantId }),
   });
   const prevenirParCourriel = avisDeCoupure((e) => emetteur.emettre(e));
+  const prevenirDuGel = avisDeGel((e) => emetteur.emettre(e));
+  const premiers = new PgPremiersMessages(pool);
 
   // Les envois gardés pour un renvoi vivent avec le processus, par compte : une session rouverte les retrouve.
   const envoisDe = memoiresDesComptes();
@@ -64,6 +68,10 @@ async function demarrer(): Promise<void> {
       journaliser('warn', quoi === 'banni' ? 'application_numero_banni' : 'application_appareil_retire', { compte: compte.id, espace: compte.tenantId });
       // Un courriel qui ne part pas ne retient pas l'arrêt de la session : le statut est déjà écrit, get_setup_state le dit.
       await prevenirParCourriel(compte, quoi).catch((err: unknown) => journaliser('error', 'application_avis_non_emis', { compte: compte.id, err: String(err) }));
+    },
+    refusTardif: async (compte, messageId, code) => {
+      journaliser('warn', 'application_message_refuse', { compte: compte.id, espace: compte.tenantId, code });
+      await noterRefusTardif({ premiers, prevenirDuGel, attendre: (ms) => new Promise((r) => setTimeout(r, ms)) }, compte, messageId, code);
     },
     effacer: (id) => effacerEtatAuth(pool, id),
   });

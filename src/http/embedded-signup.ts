@@ -2,6 +2,9 @@ import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { espaceVerifie, nonEmpty } from './scope';
+import { emettreAideParEmail, LANGUES_AIDE, type LangueAide } from '../application/aide-connexion';
+import { waIdOf } from '../crm/identity';
+import { normalizePhone } from '../crm/phone';
 import { objetOuNull } from '../webhooks/json';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import {
@@ -122,6 +125,16 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
    * elle. Lue à chaque ouverture de la fenêtre de Meta : une ouverture encore en dernier n'a rien rendu (2026-12-21).
    */
   derniereEtapeFenetre(tenantId: string): Promise<{ action: string; at: Date; agent: string | null } | null>;
+  /**
+   * L'aide WhatsApp à la connexion (2026-12-22, `src/application/aide-connexion.ts`) : `proposee` dit si la page demande
+   * son numéro au client (jamais une fois l'aide partie, ni dans l'espace d'aide), `laisser` et `retirer` écrivent son
+   * choix. `null` : éteinte, la page ne demande rien. Le message, lui, part du worker.
+   */
+  aideWhatsApp: {
+    proposee(tenantId: string): Promise<boolean>;
+    laisser(tenantId: string, waId: string, langue: LangueAide): Promise<void>;
+    retirer(tenantId: string): Promise<void>;
+  } | null;
 
   // ----- La connexion par redirection, sur téléphone (plan 2026-12-21-redirection-mobile) -----
 
@@ -147,6 +160,8 @@ export interface DepsAideConnexion {
   compter(tenantId: string): Promise<number>;
   /** L'espace a-t-il un numéro relié ? Alors l'aide n'a plus d'objet. */
   numeroRelie(tenantId: string): Promise<boolean>;
+  /** L'aide WhatsApp tient-elle déjà cet espace (`TIENT_L_AIDE`) ? L'e-mail se tait : jamais les deux. */
+  parWhatsApp(tenantId: string): Promise<boolean>;
   emettre: EmetteurEmails['emettre'];
   pages: { numero: string; support: string };
 }
@@ -161,10 +176,8 @@ export async function envoyerAideConnexion(d: DepsAideConnexion, tenant: string)
   try {
     if ((await d.compter(tenant)) < CONTACTS_PERDUS_AVANT_AIDE) return;
     if (await d.numeroRelie(tenant)) return;
-    await d.emettre({
-      cle: 'aide_connexion', tenantId: tenant, occasion: 'aide_connexion', a: 'admins',
-      valeurs: { lien_numero: d.pages.numero, lien_support: d.pages.support },
-    });
+    if (await d.parWhatsApp(tenant)) return;
+    await emettreAideParEmail(d.emettre, d.pages, tenant);
   } catch (err) {
     journaliser('error', 'aide_connexion_impossible', { tenantId: tenant, err });
   }
@@ -280,6 +293,20 @@ export const corpsEtape = z.discriminatedUnion('etape', [
   z.object({ etape: z.literal('fenetre_quittee') }).strict(),
   z.object({ etape: z.literal('fenetre_non_ouverte'), cause: z.enum(CAUSES_NON_OUVERTE) }).strict(),
 ]);
+
+/** Le numéro laissé pour l'aide WhatsApp ; vide, le client le retire. */
+export const corpsAide = z.object({ numero: z.string().trim().max(32), langue: z.enum(LANGUES_AIDE) }).strict();
+
+/**
+ * Le numéro du client, en chiffres. 🔴 L'indicatif est exigé (`+` ou `00`) : `612 345 678` saisi par un Espagnol se lirait
+ * comme un mobile français, et le message partirait chez un inconnu.
+ */
+export function numeroDAide(saisi: string): string | null {
+  const international = saisi.replace(/^00/, '+');
+  if (!international.startsWith('+')) return null;
+  const e164 = normalizePhone(international).e164;
+  return e164 ? waIdOf(e164, null) : null;
+}
 
 /**
  * UNE ÉTAPE DE LA PAGE DE CONNEXION, AU JOURNAL DE L'ESPACE (lot 2 du parcours disséqué) : la page montrée, la fenêtre
@@ -556,7 +583,31 @@ export function registerEmbeddedSignup(
     const enabled = deps.configId !== '' && deps.appId !== '';
     // La solution du partenaire : seulement à l'espace que sa règle désigne (lot E du Crédit WhatsApp).
     const solutionId = enabled ? await deps.solutionDuPartenaire(tenant) : null;
-    return reply.code(200).send({ enabled, appId: deps.appId, configId: deps.configId, graphVersion: deps.graphVersion, solutionId });
+    // Facultative : illisible, la page se passe du champ, la connexion n'en dépend jamais.
+    const aideWhatsApp = enabled && deps.aideWhatsApp !== null && await deps.aideWhatsApp.proposee(tenant).catch((err: unknown) => {
+      journaliser('error', 'aide_whatsapp_illisible', { tenantId: tenant, err });
+      return false;
+    });
+    return reply.code(200).send({ enabled, appId: deps.appId, configId: deps.configId, graphVersion: deps.graphVersion, solutionId, aideWhatsApp });
+  });
+
+  /**
+   * Le numéro WhatsApp que le client laisse, s'il le veut, pour être aidé si la connexion bloque (2026-12-22), même garde
+   * que la connexion : la console ou le lien de Claude Code. Vide, il le retire. 400 sans indicatif, 503 aide éteinte.
+   */
+  app.post('/tenants/:tenantId/embedded-signup/aide', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    if (deps.aideWhatsApp === null) return reply.code(503).send({ error: 'aide par WhatsApp non configurée' });
+    const lu = corpsAide.safeParse(req.body);
+    if (!lu.success) return reply.code(400).send({ error: 'numero et langue requis' });
+    if (lu.data.numero === '') {
+      await deps.aideWhatsApp.retirer(tenant);
+      return reply.code(204).send();
+    }
+    const waId = numeroDAide(lu.data.numero);
+    if (waId === null) return reply.code(400).send({ error: 'numéro invalide : indicatif du pays compris, par exemple +33 6 12 34 56 78' });
+    await deps.aideWhatsApp.laisser(tenant, waId, lu.data.langue);
+    return reply.code(204).send();
   });
 
   /**

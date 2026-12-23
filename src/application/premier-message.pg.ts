@@ -109,6 +109,15 @@ export class PgPremiersMessages implements PremiersMessages {
     return (r.rowCount ?? 0) > 0;
   }
 
+  async refuserEnvoye(tenantId: string, messageId: string): Promise<boolean> {
+    const r = await this.pool.query(
+      `update application_premiers_messages set statut = 'abandonne', issue = 'refuse_whatsapp'
+        where tenant_id = $1 and message_id = $2 and statut = 'envoye'`,
+      [tenantId, messageId],
+    );
+    return (r.rowCount ?? 0) > 0;
+  }
+
   async purgerTermines(jours: number): Promise<number> {
     // Tous les statuts : une ligne `en_file` ou `envoi` de cet âge ne partira plus (péremption de 24 h), et elle garde
     // le numéro et le texte d'un client.

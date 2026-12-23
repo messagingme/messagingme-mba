@@ -54,7 +54,7 @@ export const TR: TraductionsEmails = {
       sujet: 'WhatsApp numaranız henüz bağlanmadı: nasıl tamamlanır',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanının numarasını bağlamak için Meta’nın penceresini birkaç kez açtınız, ancak işlem sonuna ulaşmadı. Bu, telefonda sık görülür: kodu taramak ya da onaylamak için WhatsApp Business uygulamasına geçtiğinizde, Meta’nın penceresi ile konsol arasındaki bağlantı kopar.',
+        '{{espace}} çalışma alanının numarasını bağlamak için Meta’nın penceresini açtınız, ancak işlem sonuna ulaşmadı. Bu, telefonda sık görülür: kodu taramak ya da onaylamak için WhatsApp Business uygulamasına geçtiğinizde, Meta’nın penceresi ile konsol arasındaki bağlantı kopar.',
         'En güvenli yol: “WhatsApp’ı bağla” sayfasını bir bilgisayarda açın ve telefonunuzu yalnızca Meta’nın istedikleri için kullanın (QR kodunu taramak ya da kodu almak). Meta’nın penceresinde bağlanacak numarayı girin; WhatsApp Business uygulamanızı koruyorsanız bu, uygulamanın numarasıdır (asla sanal bir numara değil). Ardından “Finish” düğmesine kadar ilerleyin. Meta daha önce yapılanları tanır: baştan başlamazsınız.',
         'WhatsApp Business uygulamanızı koruyor musunuz? Pencere QR kodunu gösterdiğinde uygulamada “Facebook Business” mesajını açıp “Connect” düğmesine dokunun (mesaj yoksa “Settings”, “Account”, “Business apps and services”) ve bilgisayarda görünen kodu tarayın. Tarama çalışmazsa erişim kodunu girmeyi seçin ve pencerenin gösterdiği kodu yazın.',
         'Meta bir hata gösterirse, ne yazdığını belirterek Destek sayfasından bize yazın ({{lien_support}}): hemen bakarız.',
