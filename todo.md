@@ -78,6 +78,11 @@ Ce que les relectures du devis et des fichiers ont laissé :
   borne de 327,1, sur `24b42ff7d`. La borne est le quart de la durée, et la durée a baissé avec papaparse 5.7.2 ; un fil
   bloqué donnerait un retard proche de la durée entière, donc la moitié distinguerait encore les deux cas.
 
+## 🟡 La parité des deux CSM, lot 9 : ce qui reste (2026-12-22, aucun rouge)
+
+- **Une FAQ de plus de cinquante questions demande un accord par tranche de cinquante** (`import_meta_agent_faq`, la borne
+  d'un appel) : à grouper si un client importe une grande FAQ par le CSM.
+
 ## 🟡 Automation HubSpot, Marketing et PDF du bloc : ce que la relecture a laissé (2026-12-22, aucun rouge)
 
 - **Un refus d'une ligne HubSpot ne se voit nulle part** pour le client (l'issue n'est que journalisée) : l'inscrire au

@@ -5,6 +5,32 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : le CSM de la console règle lui-même l'agent de Meta (parité des deux CSM, lot 9, `ef6f6d88c`)
+
+Plan `docs/superpowers/plans/2026-12-22-parite-agent-de-meta.md`, famille choisie par Julien la veille. Dix-neuf écritures
+passent du « je vous dis où cliquer » au « je le fais et je vous montre où » : les informations, la FAQ et son import, les
+sites, les documents, les consignes, les messages interactifs, les outils et leur envoi, les réglages, le passage à l'équipe,
+le plafond, l'essai. Les six suppressions restent un geste de la personne, leur bouton entouré.
+
+- **Les écrans** : une seule page, l'onglet dans l'adresse ; la ligne par l'identifiant de Meta, sinon la liste. Les
+  formulaires de la page déclarent ce qui n'est pas enregistré, un champ vidé compris.
+- **Les accords** : ce qui remplace un contenu, Meta n'en gardant aucune version, et toujours le plafond, qui remplace tous
+  ceux du Business Manager. Une seule raison par appel : l'import d'une FAQ par son adresse dit qu'il remplace et qu'il lit.
+- **Un trou fermé** : l'aperçu d'une FAQ par son adresse partait sans accord dans la console, une lecture n'étant retenue par
+  rien. `sortVersUneAdresse` répond pour l'accord et pour le suivi ; `tests/csm-adresses.test.ts` parcourt les schémas du
+  catalogue et exige que toute entrée qui reçoit une adresse soit dite sortante, ou exemptée avec sa raison.
+- **Essayé puis retiré avant le push** : l'accord sur l'adresse d'un fichier de scénario, d'un modèle ou d'un envoi. Il se
+  redemandait à chaque retouche du scénario, et empêchait le suivi après séance de le corriger ; la règle commune retient déjà
+  ces écritures dès qu'un texte de tiers est en contexte.
+- **Relecture** : un rouge, l'accord ne montrait que ses mille premiers caractères et une adresse poussée plus loin restait
+  invisible ; toutes les adresses de la partie coupée se montrent désormais, quel que soit l'outil. Et le nom de l'objet, lu
+  chez Meta, est attendu trois secondes au plus : un Meta muet rendait le panneau muet aussi, « Refuser » compris.
+- **Les langues** : les trente-quatre textes neufs du panneau traduits en espagnol, portugais, allemand, italien et turc, la
+  console étant passée à sept langues pendant le lot.
+- **Déploiement** `51217473162`, épinglé sur `47f8e75bd` : les langues (0368) et les pages devis (0370, 0371) partent avec, une
+  seule approbation pour trois sessions. Le lot 9 n'a pas de migration. Pas de publication du plugin : aucun de ses fichiers n'a changé.
+  Essai réel 413 (Julien, SANDBOX).
+
 ## 2026-12-23 : les pages de proposition se créent dans `/ops`, avec leur devis Pennylane, leur logo et nos documents RSSI
 
 Plan `docs/superpowers/plans/2026-12-22-pages-devis.md`, six lots, une livraison, migration 0371 (`avant`).
