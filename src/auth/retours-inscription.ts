@@ -17,9 +17,16 @@ export type RetourInscription = 'email.bounced' | 'email.complained';
 export function creerSuiviRetoursInscription(
   compteur: CompteurDebit,
   alerter: (texte: string) => Promise<void>,
-): (type: RetourInscription) => Promise<void> {
-  return async (type) => {
+  /** Une adresse qui rebondit ou se plaint ne reçoit plus rien : ses demandes s'effacent, donc ses relances aussi. */
+  oublierAdresse: (email: string) => Promise<void>,
+): (type: RetourInscription, adresse: string | null) => Promise<void> {
+  return async (type, adresse) => {
     journaliser('warn', 'inscription_email_retour', { type });
+    try {
+      if (adresse !== null) await oublierAdresse(adresse);
+    } catch (err) {
+      journaliser('error', 'inscription_retour_non_efface', { err });
+    }
     try {
       const v = await compteur.compter([{ cle: 'inscription.retours', dureeMs: JOUR_MS, max: null }]);
       if (v.fenetres[0]?.compte === SEUIL_RETOURS_INSCRIPTION_PAR_JOUR) {

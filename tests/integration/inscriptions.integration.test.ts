@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { sha256Hex } from '../../src/lib/signature';
 import { PgUserStore } from '../../src/user/store.pg';
+import { PgInscriptionsSansSuite } from '../../src/user/inscriptions-sans-suite.pg';
 import type { DemandeInscription } from '../../src/user/inscriptions';
 
 /**
@@ -148,7 +149,7 @@ describe.skipIf(!url)('les demandes d’inscription, en base', () => {
     }
   });
 
-  it('un lien échu ne confirme rien, et la purge n’efface que l’échu', async () => {
+  it('un lien échu ne confirme rien, et l’adresse reste, pour la relance', async () => {
     const users = new PgUserStore(pool);
     const email = `insc.echu.${Date.now()}@exemple.fr`;
     try {
@@ -161,9 +162,9 @@ describe.skipIf(!url)('les demandes d’inscription, en base', () => {
       );
       expect(await users.inscriptionVivante(echu)).toBe(false);
       expect(await users.confirmerInscription(echu, { workspaceName: 'Espace', name: null, passwordHash: 'scrypt$e$1' })).toEqual({ statut: 'lien_invalide' });
-      expect(await users.purgerInscriptionsEchues()).toBeGreaterThanOrEqual(1);
-      const restantes = await pool.query<{ jeton_hash: string }>('select jeton_hash from inscriptions_attente where lower(email) = lower($1)', [email]);
-      expect(restantes.rows).toEqual([{ jeton_hash: sha256Hex(vivant) }]);
+      await new PgInscriptionsSansSuite(pool).purger();
+      expect(await demandesDe(email)).toBe(2);
+      expect(await users.inscriptionVivante(vivant)).toBe(true);
     } finally {
       await nettoyer(email);
     }
@@ -179,5 +180,156 @@ describe.skipIf(!url)('les demandes d’inscription, en base', () => {
     } finally {
       await nettoyer(email);
     }
+  });
+
+  describe('les adresses sans suite (0378)', () => {
+    const SEMAINE = 7 * JOUR;
+    let suite: PgInscriptionsSansSuite;
+    beforeAll(() => { suite = new PgInscriptionsSansSuite(pool); });
+    /** Vieillit les lignes d'une adresse : ses demandes, ou une de ses relances. */
+    const vieillir = (email: string, duree: string, relance: number | null = null) => pool.query(
+      `update inscriptions_attente set cree_le = now() - $2::interval, expire_le = now() - $2::interval + interval '1 day'
+        where lower(email) = lower($1) and relance is not distinct from $3::smallint`, [email, duree, relance]);
+    /** Ce qui est dû à cette adresse ; la passe, elle, sert toutes les adresses de la base. */
+    const du = async (email: string, parJour = 1000) => {
+      const ids = new Set((await pool.query<{ id: string }>('select id from inscriptions_attente where lower(email) = lower($1)', [email])).rows.map((l) => l.id));
+      return (await suite.aRelancer(parJour)).filter((r) => ids.has(r.demandeId));
+    };
+
+    it('🔴 deux relances, trois heures puis trois jours après, jamais une troisième, même redemandée', async () => {
+      const users = new PgUserStore(pool);
+      const email = `insc.relance.${Date.now()}@exemple.fr`;
+      try {
+        await users.demanderInscription(demande(email, { langue: 'de', offrePro: true, application: true, pubFbc: 'fb.1.1.abc', provenance: 'google.com | /tarifs/' }), JOUR);
+        await vieillir(email, '2 hours');
+        expect(await du(email)).toEqual([]);
+        await vieillir(email, '4 hours');
+        const [premiere] = await du(email);
+        expect(premiere?.relance).toBe(1);
+        // Le plafond du jour, à zéro : rien.
+        expect(await du(email, 0)).toEqual([]);
+
+        const r = await suite.reserver(premiere!.demandeId, 1, SEMAINE);
+        expect(r).toMatchObject({ email, langue: 'de' });
+        const ligne = await pool.query('select jeton_hash, offre_pro, application, pub_fbc, provenance, relance from inscriptions_attente where id = $1', [r!.id]);
+        // « Venue d'une application » ne se recopie pas : l'onglet qui attendait est fermé.
+        expect(ligne.rows).toEqual([{ jeton_hash: sha256Hex(r!.jeton), offre_pro: true, application: false, pub_fbc: 'fb.1.1.abc', provenance: 'google.com | /tarifs/', relance: 1 }]);
+        // Un second worker qui a lu la même relance due : la base refuse.
+        expect(await suite.reserver(premiere!.demandeId, 1, SEMAINE)).toBeNull();
+        expect(await du(email)).toEqual([]);
+
+        // La première partie en retard : la seconde attend quand même deux jours après elle.
+        await vieillir(email, '4 days');
+        await vieillir(email, '1 day', 1);
+        expect(await du(email)).toEqual([]);
+        await vieillir(email, '3 days', 1);
+        const [seconde] = await du(email);
+        expect(seconde?.relance).toBe(2);
+        await suite.reserver(seconde!.demandeId, 2, SEMAINE);
+        await vieillir(email, '3 days', 2);
+        expect(await du(email)).toEqual([]);
+        await users.demanderInscription(demande(email), JOUR);
+        await pool.query(`update inscriptions_attente set cree_le = now() - interval '5 hours' where lower(email) = lower($1) and relance is null and expire_le > now()`, [email]);
+        expect(await du(email)).toEqual([]);
+      } finally {
+        await nettoyer(email);
+      }
+    });
+
+    it('une demande de plus de dix jours ne se relance plus', async () => {
+      const email = `insc.perimee.${Date.now()}@exemple.fr`;
+      try {
+        await new PgUserStore(pool).demanderInscription(demande(email), JOUR);
+        await vieillir(email, '9 days');
+        expect(await du(email)).toHaveLength(1);
+        await vieillir(email, '11 days');
+        expect(await du(email)).toEqual([]);
+      } finally {
+        await nettoyer(email);
+      }
+    });
+
+    it('🔴 le lien d’une relance crée l’espace, le dit, et efface tout ; une réservation rendue repart', async () => {
+      const users = new PgUserStore(pool);
+      const email = `insc.revenu.${Date.now()}@exemple.fr`;
+      try {
+        await users.demanderInscription(demande(email), JOUR);
+        await vieillir(email, '9 days');
+        const [d] = await du(email);
+        const rendue = await suite.reserver(d!.demandeId, 1, SEMAINE);
+        await suite.liberer(rendue!.id);
+        expect(await du(email)).toEqual([d]);
+        const r = await suite.reserver(d!.demandeId, 1, SEMAINE);
+        expect(await users.confirmerInscription(r!.jeton, { workspaceName: 'Revenu', name: null, passwordHash: 'scrypt$r$1' })).toMatchObject({ statut: 'cree', relance: 1 });
+        expect(await demandesDe(email)).toBe(0);
+      } finally {
+        await nettoyer(email);
+      }
+    });
+
+    it('🔴 une adresse qui a un compte (Google) n’est ni relancée ni listée ; une invitation jamais acceptée n’en est pas un', async () => {
+      const users = new PgUserStore(pool);
+      const email = `insc.google.${Date.now()}@exemple.fr`;
+      const listee = async (): Promise<boolean> => (await suite.lister()).adresses.some((a) => a.email === email);
+      try {
+        await users.demanderInscription(demande(email, { provenance: 'linkedin | /' }), JOUR);
+        await vieillir(email, '9 days');
+        const i = await pool.query<{ id: string }>('insert into identities (email) values ($1) returning id', [email]);
+        expect(await du(email)).toHaveLength(1);
+        expect((await suite.lister()).adresses.find((a) => a.email === email)).toMatchObject({ langue: 'fr', provenance: 'linkedin | /', relances: [] });
+        await pool.query(`update identities set password_hash = 'scrypt$x$1' where id = $1`, [i.rows[0]!.id]);
+        expect(await du(email)).toEqual([]);
+        expect(await listee()).toBe(false);
+        // La rétention l'efface alors, son lien étant échu.
+        await suite.purger();
+        expect(await demandesDe(email)).toBe(0);
+        // Un lien encore valable reste : son clic dit « déjà un compte ».
+        await users.demanderInscription(demande(email), JOUR);
+        await suite.purger();
+        expect(await demandesDe(email)).toBe(1);
+      } finally {
+        await nettoyer(email);
+      }
+    });
+
+    it('🔴 l’arrêt et le rebond effacent toutes les lignes de l’adresse, et seulement elle', async () => {
+      const users = new PgUserStore(pool);
+      const email = `insc.arret.${Date.now()}@exemple.fr`;
+      const autre = `insc.autre.${Date.now()}@exemple.fr`;
+      try {
+        for (const e of [email, autre]) await users.demanderInscription(demande(e), JOUR);
+        await vieillir(email, '9 days');
+        const [d] = await du(email);
+        const r = await suite.reserver(d!.demandeId, 1, SEMAINE);
+        await suite.oublierParDemande(r!.id);
+        await suite.oublierParDemande(r!.id);
+        expect(await demandesDe(email)).toBe(0);
+        expect(await demandesDe(autre)).toBe(1);
+        await suite.oublierAdresse(autre.toUpperCase());
+        expect(await demandesDe(autre)).toBe(0);
+      } finally {
+        await nettoyer(email);
+        await nettoyer(autre);
+      }
+    });
+
+    it('la rétention : trois ans, et les identifiants publicitaires quatre-vingt-dix jours', async () => {
+      const email = `insc.garde.${Date.now()}@exemple.fr`;
+      try {
+        await new PgUserStore(pool).demanderInscription(demande(email, { pubFbc: 'fb.1.1.abc' }), JOUR);
+        const fbc = async () => (await pool.query('select pub_fbc from inscriptions_attente where lower(email) = lower($1)', [email])).rows;
+        await vieillir(email, '80 days');
+        await suite.purger();
+        expect(await fbc()).toEqual([{ pub_fbc: 'fb.1.1.abc' }]);
+        await vieillir(email, '35 months');
+        await suite.purger();
+        expect(await fbc()).toEqual([{ pub_fbc: null }]);
+        await vieillir(email, '37 months');
+        await suite.purger();
+        expect(await fbc()).toEqual([]);
+      } finally {
+        await nettoyer(email);
+      }
+    });
   });
 });

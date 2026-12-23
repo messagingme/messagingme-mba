@@ -78,6 +78,23 @@ describe('le cadre de la mesure', () => {
     expect(monter({ garde, recherche: `?page=/signup&fbc=${encodeURIComponent('fb.1.1.a; domain=x')}` }).cookies).toEqual([]);
   });
 
+  it('🔴 l’adresse laissée part chez Meta (`Lead`), une seule fois, avec ou sans GA4 ; les autres étapes partent du serveur', () => {
+    const lead = (v: ReturnType<typeof monter>) => v.meta().filter((a) => a[1] === 'Lead');
+    const etapes = [{ id: '1', nom: 'lien_demande', details: {} }, { id: '2', nom: 'inscription', details: { methode: 'google' } }];
+    const deux = monter({ garde: { mesure: true, pub: true, le: recent() }, etapes });
+    expect(lead(deux)).toEqual([['track', 'Lead', {}, { eventID: '1' }]]);
+    expect(deux.meta()).toHaveLength(4);
+    // GA4 n'a pas encore pris l'étape : elle attend, marquée. Le cadre de la page suivante ne la redit pas à Meta.
+    const suivant = monter({ garde: { mesure: true, pub: true, le: recent() }, etapes: JSON.parse(deux.session.get('mm-etapes')!) });
+    expect(lead(suivant)).toEqual([]);
+    expect(suivant.file().filter((a) => a[0] === 'event').map((a) => a[1])).toEqual(['lien_demande', 'inscription']);
+    const pub = monter({ garde: { mesure: false, pub: true, le: recent() }, etapes });
+    expect(lead(pub)).toHaveLength(1);
+    expect(pub.file()).toEqual([]);
+    expect(JSON.parse(pub.session.get('mm-etapes')!)).toEqual([]);
+    expect(monter({ garde: { mesure: true, pub: false, le: recent() }, etapes }).meta()).toEqual([]);
+  });
+
   it('une étape part une fois, reste en file tant que GA4 ne l’a pas prise, et un nom inconnu est ignoré', () => {
     const v = monter({ garde: { mesure: true, pub: false, le: recent() }, etapes: [{ id: '1', nom: 'inscription', details: { methode: 'google' } }, { id: '2', nom: 'achat' }] });
     const evenements = () => v.file().filter((a) => a[0] === 'event');

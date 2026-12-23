@@ -449,6 +449,11 @@ export const schema = z.object({
    * d'inscriptions dans l'heure.
    */
   INSCRIPTION_PLAFOND_HEURE: z.coerce.number().int().min(0).default(200),
+  /**
+   * Les relances d'inscriptions sans suite (2026-12-23, `src/auth/relance-inscription.ts`) au plus par vingt-quatre heures :
+   * notre compte Resend, au quota quotidien, porte aussi les mots de passe oubliés. 0 les éteint, sans déployer. Lu par le WORKER.
+   */
+  INSCRIPTION_RELANCES_PAR_JOUR: z.coerce.number().int().min(0).default(20),
   /** Client OAuth Google (public) pour « se connecter avec Google ». Vide -> bouton Google masqué (pas de crash). */
   GOOGLE_CLIENT_ID: z.string().default(''),
   /**

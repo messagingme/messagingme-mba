@@ -483,6 +483,8 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
     encore d'espace ? Ce bouton en crée un. »), et un client qui revient chez lui n'accorde rien.
   - **Dans « Mon compte »**, l'interrupteur « Partager avec Meta » accorde comme il retire ; retirer arrête aussitôt ce
     qui attendait d'être envoyé, et le pixel des pages d'entrée dans ce navigateur.
+  - **L'adresse laissée compte aussi** (2026-12-23) : le pixel dit à Meta (événement `Lead`) qu'une personne vient de demander son
+    lien, sans l'adresse elle-même. De quoi viser ceux qui s'arrêtent là.
   - **Ce qui part chez Meta**, par notre serveur, une fois chacun : l'inscription, le premier numéro connecté d'un
     espace, le premier paiement d'une offre. Un fait antérieur à l'accord ne part jamais. L'adresse e-mail, sous une
     forme non lisible, ne part que si elle est prouvée : par Google, ou par le lien d'inscription reçu dans la boîte.
@@ -529,6 +531,12 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
   rien. Une adresse qui a déjà un compte garde son chemin : la page demande son mot de passe et ajoute l'espace tout de
   suite. Pas plus de trois liens par adresse et par jour, et un défi anti-robot (Cloudflare Turnstile) devant la
   demande dès que sa clé est posée ; Google, qui prouve l'adresse, reste immédiat.
+- ✅ **Une adresse laissée sans créer d'espace n'est plus perdue** (2026-12-23). Qui demande son lien sans l'ouvrir reçoit deux
+  rappels dans sa langue, trois heures puis trois jours après, chacun avec un lien neuf valable sept jours ; jamais un troisième.
+  « Ne plus recevoir ces e-mails », au bas de chacun, efface l'adresse. Rien ne part à qui a créé son espace entre-temps, par
+  le lien ou par Google. Côté exploitation, `/ops` (onglet « Activation ») liste ces adresses : quand, d'où elles venaient, ce
+  qu'elles ont déjà reçu. Elles se gardent trois ans, la durée annoncée pour un prospect dans la politique de
+  confidentialité, et l'annonce Telegram d'un espace né d'un rappel le dit.
 - ✅ **Double authentification** (2026-09-26) : un code d'application d'authentification (six chiffres, renouvelés
   toutes les 30 secondes) en plus du mot de passe. **Au choix de l'espace pour ses administrateurs** depuis le
   2026-10-13 (elle était obligatoire pour eux, et c'était le premier geste demandé à qui venait de créer son espace),

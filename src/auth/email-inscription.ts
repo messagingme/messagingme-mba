@@ -1,6 +1,7 @@
 import { renderBrandedEmail } from '../support/email-templates';
 import { escapeHtml } from '../crm/render';
-import { HEURES_LIEN_INSCRIPTION } from '../../web/lib/partage/inscription';
+import { PHRASES } from '../emails-produit/rendu';
+import { HEURES_LIEN_INSCRIPTION, JOURS_LIEN_RELANCE } from '../../web/lib/partage/inscription';
 import type { Langue } from '../../web/lib/partage/langues';
 
 /**
@@ -110,6 +111,138 @@ export function emailInscription(langue: Langue, lien: string): EmailInscription
       footnote: t.duree,
       pied: t.pied,
     }),
+    tags: [{ ...ETIQUETTE_INSCRIPTION }],
+  };
+}
+
+interface TextesRelance { sujet: string; titre: string; corps: string }
+
+/**
+ * LES DEUX RELANCES D'UNE INSCRIPTION SANS SUITE (2026-12-23, `relance-inscription.ts`). 🔴 La même règle que le premier e-mail :
+ * aucun texte saisi. La seconde dit qu'elle est la dernière, et chacune dit comment faire effacer son adresse.
+ */
+const RELANCES: Readonly<Record<Langue, { 1: TextesRelance; 2: TextesRelance; duree: string; ignorer: string }>> = {
+  fr: {
+    1: {
+      sujet: 'Votre espace Messaging Me vous attend, il reste un clic',
+      titre: 'Il reste un clic',
+      corps: 'Vous avez laissé votre adresse pour créer un espace Messaging Me, mais il n’est pas encore ouvert. Ouvrez ce lien, choisissez son nom et votre mot de passe, et c’est prêt. Commencer est gratuit, sans carte bancaire.',
+    },
+    2: {
+      sujet: 'Dernier rappel : votre espace Messaging Me n’est pas encore ouvert',
+      titre: 'Toujours envie d’essayer ?',
+      corps: 'Votre espace Messaging Me n’est toujours pas ouvert. Pour répondre à vos clients sur WhatsApp, vous-même ou avec un agent IA, il suffit d’ouvrir ce lien. Commencer est gratuit, sans carte bancaire. C’est notre dernier message à ce sujet.',
+    },
+    duree: `Le lien est valable ${JOURS_LIEN_RELANCE} jours et ne sert qu’une fois.`,
+    ignorer: 'Ce n’était pas vous ? Cliquez sur « Ne plus recevoir ces e-mails », en bas de ce message : votre adresse sera effacée.',
+  },
+  en: {
+    1: {
+      sujet: 'Your Messaging Me workspace is waiting, one click to go',
+      titre: 'One click to go',
+      corps: 'You left your address to create a Messaging Me workspace, but it is not open yet. Open this link, choose its name and your password, and you are ready. It is free to start, no credit card needed.',
+    },
+    2: {
+      sujet: 'Last reminder: your Messaging Me workspace is not open yet',
+      titre: 'Still want to try it?',
+      corps: 'Your Messaging Me workspace is still not open. To reply to your customers on WhatsApp, yourself or with an AI agent, just open this link. It is free to start, no credit card needed. This is our last message about it.',
+    },
+    duree: `The link is valid for ${JOURS_LIEN_RELANCE} days and works only once.`,
+    ignorer: 'Not you? Click “Stop receiving these e-mails” at the bottom of this message: your address will be erased.',
+  },
+  es: {
+    1: {
+      sujet: 'Su espacio de Messaging Me le espera, solo falta un clic',
+      titre: 'Solo falta un clic',
+      corps: 'Dejó su dirección para crear un espacio de Messaging Me, pero todavía no está abierto. Abra este enlace, elija su nombre y su contraseña, y listo. Empezar es gratis, sin tarjeta bancaria.',
+    },
+    2: {
+      sujet: 'Último recordatorio: su espacio de Messaging Me aún no está abierto',
+      titre: '¿Todavía quiere probarlo?',
+      corps: 'Su espacio de Messaging Me sigue sin abrirse. Para responder a sus clientes en WhatsApp, usted mismo o con un agente de IA, basta con abrir este enlace. Empezar es gratis, sin tarjeta bancaria. Es nuestro último mensaje sobre este tema.',
+    },
+    duree: `El enlace es válido durante ${JOURS_LIEN_RELANCE} días y solo sirve una vez.`,
+    ignorer: '¿No fue usted? Haga clic en «Dejar de recibir estos correos», al final de este mensaje: su dirección se borrará.',
+  },
+  pt: {
+    1: {
+      sujet: 'Seu espaço no Messaging Me está esperando, falta só um clique',
+      titre: 'Falta só um clique',
+      corps: 'Você deixou seu endereço para criar um espaço no Messaging Me, mas ele ainda não está aberto. Abra este link, escolha o nome do espaço e a sua senha, e pronto. Começar é grátis, sem cartão de crédito.',
+    },
+    2: {
+      sujet: 'Último lembrete: seu espaço no Messaging Me ainda não está aberto',
+      titre: 'Ainda quer experimentar?',
+      corps: 'Seu espaço no Messaging Me continua sem ser aberto. Para responder aos seus clientes no WhatsApp, você mesmo ou com um agente de IA, basta abrir este link. Começar é grátis, sem cartão de crédito. Esta é a nossa última mensagem sobre o assunto.',
+    },
+    duree: `O link é válido por ${JOURS_LIEN_RELANCE} dias e só funciona uma vez.`,
+    ignorer: 'Não foi você? Clique em “Parar de receber estes e-mails”, no fim desta mensagem: seu endereço será apagado.',
+  },
+  de: {
+    1: {
+      sujet: 'Ihr Messaging Me-Arbeitsbereich wartet, nur noch ein Klick',
+      titre: 'Nur noch ein Klick',
+      corps: 'Sie haben Ihre Adresse hinterlassen, um einen Messaging Me-Arbeitsbereich zu erstellen, aber er ist noch nicht geöffnet. Öffnen Sie diesen Link, wählen Sie den Namen und Ihr Passwort, und schon ist alles bereit. Der Start ist kostenlos und ohne Kreditkarte.',
+    },
+    2: {
+      sujet: 'Letzte Erinnerung: Ihr Messaging Me-Arbeitsbereich ist noch nicht geöffnet',
+      titre: 'Möchten Sie es noch ausprobieren?',
+      corps: 'Ihr Messaging Me-Arbeitsbereich ist immer noch nicht geöffnet. Um Ihren Kunden auf WhatsApp zu antworten, selbst oder mit einem KI-Agenten, öffnen Sie einfach diesen Link. Der Start ist kostenlos und ohne Kreditkarte. Dies ist unsere letzte Nachricht dazu.',
+    },
+    duree: `Der Link ist ${JOURS_LIEN_RELANCE} Tage gültig und funktioniert nur einmal.`,
+    ignorer: 'Das waren nicht Sie? Klicken Sie unten in dieser Nachricht auf „Diese E-Mails nicht mehr erhalten“: Ihre Adresse wird gelöscht.',
+  },
+  it: {
+    1: {
+      sujet: 'Il suo spazio Messaging Me la aspetta, manca solo un clic',
+      titre: 'Manca solo un clic',
+      corps: 'Ha lasciato il suo indirizzo per creare uno spazio Messaging Me, ma non è ancora aperto. Apra questo link, scelga il nome dello spazio e la sua password, ed è pronto. Iniziare è gratis, senza carta di credito.',
+    },
+    2: {
+      sujet: 'Ultimo promemoria: il suo spazio Messaging Me non è ancora aperto',
+      titre: 'Vuole ancora provarlo?',
+      corps: 'Il suo spazio Messaging Me non è ancora stato aperto. Per rispondere ai suoi clienti su WhatsApp, di persona o con un agente IA, basta aprire questo link. Iniziare è gratis, senza carta di credito. È il nostro ultimo messaggio in merito.',
+    },
+    duree: `Il link è valido per ${JOURS_LIEN_RELANCE} giorni e funziona una sola volta.`,
+    ignorer: 'Non è stato lei? Clicchi su «Non ricevere più queste e-mail», in fondo a questo messaggio: il suo indirizzo verrà cancellato.',
+  },
+  tr: {
+    1: {
+      sujet: 'Messaging Me çalışma alanınız sizi bekliyor, tek bir tıklama kaldı',
+      titre: 'Tek bir tıklama kaldı',
+      corps: 'Bir Messaging Me çalışma alanı oluşturmak için adresinizi bıraktınız, ancak alanınız henüz açılmadı. Bu bağlantıyı açın, alanın adını ve parolanızı seçin, hepsi bu. Başlamak ücretsizdir, kredi kartı gerekmez.',
+    },
+    2: {
+      sujet: 'Son hatırlatma: Messaging Me çalışma alanınız henüz açılmadı',
+      titre: 'Hâlâ denemek ister misiniz?',
+      corps: 'Messaging Me çalışma alanınız hâlâ açılmadı. Müşterilerinize WhatsApp üzerinden kendiniz ya da bir yapay zekâ temsilcisiyle yanıt vermek için bu bağlantıyı açmanız yeterli. Başlamak ücretsizdir, kredi kartı gerekmez. Bu konudaki son mesajımızdır.',
+    },
+    duree: `Bağlantı ${JOURS_LIEN_RELANCE} gün geçerlidir ve yalnızca bir kez kullanılabilir.`,
+    ignorer: 'Bu siz değil miydiniz? Bu mesajın altındaki “Bu e-postaları artık alma” bağlantısına tıklayın: adresiniz silinir.',
+  },
+};
+
+/** `arret` : l'adresse signée qui arrête les relances et efface l'adresse (`jetonArretRelance`). */
+export function emailRelance(langue: Langue, relance: 1 | 2, lien: string, arret: string): EmailInscription & { headers: Record<string, string> } {
+  const t = RELANCES[langue];
+  const { sujet, titre, corps } = t[relance];
+  const { bouton, pied } = TEXTES[langue];
+  const phrases = PHRASES[langue];
+  return {
+    subject: sujet,
+    text: `${corps}\n\n${lien}\n\n${t.duree}\n${t.ignorer}\n\n${phrases.desinscriptionTexte} ${arret}`,
+    html: renderBrandedEmail({
+      langue,
+      title: titre,
+      bodyHtml: `<p>${escapeHtml(corps)}</p><p>${escapeHtml(t.ignorer)}</p>`,
+      ctaLabel: bouton,
+      ctaUrl: lien,
+      preheader: t.duree,
+      footnote: t.duree,
+      pied,
+      desinscription: { texte: phrases.desinscription, url: arret },
+    }),
+    headers: { 'List-Unsubscribe': `<${arret}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     tags: [{ ...ETIQUETTE_INSCRIPTION }],
   };
 }

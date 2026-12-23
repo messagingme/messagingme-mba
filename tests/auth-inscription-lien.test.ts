@@ -74,7 +74,7 @@ function app(over: Partial<Omit<AuthRouteDeps, 'comptes'>> & { comptes?: Partial
         mfa.ajouterCompte({ userId: 'uNeuf', tenantId: 'tNeuf', role: 'admin', email: d.email });
         return {
           statut: 'cree', tenantId: 'tNeuf', userId: 'uNeuf', email: d.email, langue: d.langue, offrePro: d.offrePro,
-          application: d.application, pubFbc: d.pubFbc, pubFbp: d.pubFbp, provenance: d.provenance, identiteNeuve: cap.identiteNeuve,
+          application: d.application, pubFbc: d.pubFbc, pubFbp: d.pubFbp, provenance: d.provenance, relance: null, identiteNeuve: cap.identiteNeuve,
         };
       },
       ...comptes,

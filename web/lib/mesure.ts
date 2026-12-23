@@ -137,11 +137,13 @@ function champDuCompte(accord: boolean): ChampPub | undefined {
 export type EtapeMesuree = 'lien_demande' | 'inscription' | 'numero_connecte';
 
 /**
- * Note une étape pour GA4, seulement si la mesure est acceptée. Elle attend dans l'onglet que le cadre la prenne : celui de
+ * Note une étape pour GA4, et pour Meta quand elle la concerne (`META`, `public/mesure.js`), seulement si l'un des deux usages
+ * est accepté : le cadre trie. Elle attend dans l'onglet que le cadre la prenne : celui de
  * cette page, ou celui de la suivante si la page change aussitôt (une inscription ouvre l'écran du numéro).
  */
 export function noterEtape(nom: EtapeMesuree, details: Record<string, string> = {}): void {
-  if (choixCourant()?.mesure !== true) return;
+  const choix = choixCourant();
+  if (choix === null || (!choix.mesure && !choix.pub)) return;
   try {
     const file = JSON.parse(window.sessionStorage.getItem(CLE_ETAPES) ?? '[]') as unknown[];
     window.sessionStorage.setItem(CLE_ETAPES, JSON.stringify([...file, { id: `${Date.now()}-${Math.random()}`, nom, details }].slice(-10)));

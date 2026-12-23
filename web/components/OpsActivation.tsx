@@ -9,6 +9,7 @@ import { Squelette } from '@/components/Squelette';
 import { MbaNotice } from '@/components/MbaNotice';
 import { Bouton } from '@/components/Bouton';
 import { OpsFilEspace } from '@/components/OpsFilEspace';
+import { OpsInscriptionsSansSuite } from '@/components/OpsInscriptionsSansSuite';
 import { ChoixDesEspaces, MarqueAMoi } from '@/components/OpsMesEspaces';
 import { inputClsAuto } from '@/lib/ui';
 import { estAMoi, garderEspace, type ChoixEspaces, type MesEspaces } from '@/lib/ops-filtre';
@@ -103,6 +104,8 @@ export function OpsActivation({ jeton, miens, onPerdue }: { jeton: string; miens
       </form>
 
       {filCode && <OpsFilEspace key={filCode} jeton={jeton} code={filCode} onPerdue={onPerdue} onFermer={() => setFilCode(null)} />}
+
+      <OpsInscriptionsSansSuite jeton={jeton} />
 
       {erreur && <MbaNotice kind="error" testid="ops-activation-erreur">{erreur}</MbaNotice>}
       {!erreur && !vue && <Squelette forme="carte" />}

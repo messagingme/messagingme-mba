@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { escapeHtml } from '../crm/render';
 import { journaliser } from '../lib/journal';
 import type { CategorieCoupable } from '../emails-produit/catalogue';
+import type { CibleDesinscription } from '../emails-produit/desinscription';
 
 /**
  * LE LIEN DE DÉSINSCRIPTION DES E-MAILS DU PRODUIT (lot 7), classe `code-url` : le jeton signé de l'adresse autorise, et
@@ -19,9 +20,22 @@ export interface DesinscriptionRouteDeps {
    * Ce qu'un jeton désigne, `null` s'il est mal formé ou mal signé : `lireJetonDesinscription` avec `AUTH_SECRET` en
    * production. Une dépendance et pas un secret : c'est elle que la sonde 11 de l'auto-attaque doit atteindre.
    */
-  lire(jeton: string): { identityId: string; categorie: CategorieCoupable } | null | Promise<{ identityId: string; categorie: CategorieCoupable } | null>;
+  lire(jeton: string): CibleDesinscription | null | Promise<CibleDesinscription | null>;
   desinscrire(identityId: string, categorie: CategorieCoupable): Promise<void>;
+  /** L'arrêt des relances d'une inscription sans suite : l'adresse de cette demande s'efface. */
+  oublierInscription(demandeId: string): Promise<void>;
 }
+
+/** Une inscription sans suite n'a ni compte ni alertes : sa page dit ce qui se passe vraiment, l'adresse s'efface. */
+const INSCRIPTION = {
+  avant: `<h1>Ne plus recevoir ces e-mails ?</h1>
+<p>Votre adresse sera effacée, et nous ne vous écrirons plus au sujet de cette inscription.</p>
+<form method="post" action=""><button type="submit">Effacer mon adresse / Erase my address</button></form>
+<p class="en">Your address will be erased, and we will not write to you about this sign-up again.</p>`,
+  apres: `<h1>C’est fait</h1>
+<p>Votre adresse est effacée. Vous ne recevrez plus d’e-mail au sujet de cette inscription.</p>
+<p class="en">Done: your address has been erased. You will not receive any more e-mails about this sign-up.</p>`,
+};
 
 const QUOI: Record<CategorieCoupable, { fr: string; en: string }> = {
   // Les offres en sont depuis le 2026-11-09 (la proposition du Crédit WhatsApp, `commercial`) : qui se désinscrit le lit.
@@ -52,6 +66,7 @@ export function registerDesinscriptionEmails(app: FastifyInstance, deps: Desinsc
       const lu = await deps.lire(String((req.params as { code?: unknown }).code ?? ''));
       reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex').type('text/html; charset=utf-8');
       if (lu === null) return reply.code(404).send(INVALIDE);
+      if ('demandeId' in lu) return reply.code(200).send(page('Se désinscrire', INSCRIPTION.avant));
       const quoi = QUOI[lu.categorie];
       // Le formulaire POSTe sur la même adresse (action vide) : rien à recalculer, aucune adresse dans la page.
       return reply.code(200).send(page('Se désinscrire', `<h1>Ne plus recevoir ces e-mails ?</h1>
@@ -64,6 +79,11 @@ export function registerDesinscriptionEmails(app: FastifyInstance, deps: Desinsc
       const lu = await deps.lire(String((req.params as { code?: unknown }).code ?? ''));
       reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex').type('text/html; charset=utf-8');
       if (lu === null) return reply.code(404).send(INVALIDE);
+      if ('demandeId' in lu) {
+        await deps.oublierInscription(lu.demandeId);
+        journaliser('info', 'inscription_relance_arretee', {});
+        return reply.code(200).send(page('Adresse effacée', INSCRIPTION.apres));
+      }
       await deps.desinscrire(lu.identityId, lu.categorie);
       journaliser('info', 'email_produit_desinscription', { identityId: lu.identityId, categorie: lu.categorie });
       return reply.code(200).send(page('Désinscription faite', `<h1>C’est fait</h1>

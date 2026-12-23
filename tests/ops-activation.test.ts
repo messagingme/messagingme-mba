@@ -164,6 +164,37 @@ describe('la limite de la lecture', () => {
   });
 });
 
+const AUCUNE_ADRESSE: OpsActivationDeps['inscriptions'] = { lister: async () => ({ adresses: [], tronquee: false }) };
+
+describe('GET /ops/inscriptions-sans-suite', () => {
+  const acces = accesOps();
+  const monter = (lister: OpsActivationDeps['inscriptions']['lister']) => buildServer({
+    queue: new FakeQueue(), auth: acces.auth,
+    opsActivation: { lecteur: { lire: async () => { throw new Error('non lu'); }, fil: async () => null, espacesDe: async () => [] }, inscriptions: { lister } },
+  });
+  const url = '/ops/inscriptions-sans-suite';
+
+  it('🔴 ces adresses ne se lisent qu’avec une session d’exploitation', async () => {
+    let lectures = 0;
+    const vue = { tronquee: false, adresses: [{ email: 'a@b.fr', demandeeLe: MAINTENANT.toISOString(), langue: 'fr', offrePro: false, application: false, provenance: null, relances: [] }] };
+    const server = monter(async () => { lectures += 1; return vue; });
+    expect((await server.inject({ method: 'GET', url })).statusCode).toBe(401);
+    expect(lectures).toBe(0);
+    const r = await server.inject({ method: 'GET', url, headers: { authorization: `Bearer ${await acces.jeton(server)}` } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual(vue);
+    await server.close();
+  });
+
+  it('une lecture en échec : 503, sans détail', async () => {
+    const server = monter(async () => { throw new Error('relation inscriptions_attente'); });
+    const r = await server.inject({ method: 'GET', url, headers: { authorization: `Bearer ${await acces.jeton(server)}` } });
+    expect(r.statusCode).toBe(503);
+    expect(r.body).not.toContain('relation');
+    await server.close();
+  });
+});
+
 describe('GET /ops/activation', () => {
   const acces = accesOps();
   const ops: Record<string, string> = {};
@@ -177,6 +208,7 @@ describe('GET /ops/activation', () => {
     const demandes: CohorteJours[] = [];
     const deps: OpsActivationDeps = {
       lecteur: { lire: async (jours) => { demandes.push(jours); return lire(jours); }, fil: async () => null, espacesDe: async () => [] },
+      inscriptions: AUCUNE_ADRESSE,
     };
     return { server: buildServer({ queue: new FakeQueue(), auth: acces.auth, opsActivation: deps }), demandes };
   }
@@ -229,7 +261,7 @@ describe('GET /ops/mes-espaces', () => {
   const acces = accesOps();
   const monter = (espacesDe: (adresse: string) => Promise<string[]>) => buildServer({
     queue: new FakeQueue(), auth: acces.auth,
-    opsActivation: { lecteur: { lire: async () => { throw new Error('non lu'); }, fil: async () => null, espacesDe } },
+    opsActivation: { lecteur: { lire: async () => { throw new Error('non lu'); }, fil: async () => null, espacesDe }, inscriptions: AUCUNE_ADRESSE },
   });
 
   it('🔴 l’adresse est celle de la session d’exploitation, jamais celle de la requête ; sans session, 401 sans lecture', async () => {
@@ -347,6 +379,7 @@ describe('GET /ops/activation/:code/fil', () => {
     const demandes: string[] = [];
     const deps: OpsActivationDeps = {
       lecteur: { lire: async () => { throw new Error('non attendu'); }, fil: async (c) => { demandes.push(c); return fil(c); }, espacesDe: async () => [] },
+      inscriptions: AUCUNE_ADRESSE,
     };
     return { server: buildServer({ queue: new FakeQueue(), auth: acces.auth, opsActivation: deps }), demandes };
   }

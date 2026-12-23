@@ -43,6 +43,8 @@ export type ConfirmationInscription =
       pubFbc: string | null;
       pubFbp: string | null;
       provenance: string | null;
+      /** Le rang de la relance dont le lien a servi (2026-12-23), `null` pour le lien de la demande. */
+      relance: number | null;
       /** `false` : une identité déjà là, sans mot de passe ni compte ouvert, a été reprise. */
       identiteNeuve: boolean;
     }

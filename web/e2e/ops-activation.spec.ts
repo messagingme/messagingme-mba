@@ -43,7 +43,7 @@ const FIL = {
 };
 const vue = (jours: number) => ({ jours, genereLe: GENERE, tronquee: false, espaces: [CLIENT, PERDU, NOTRE] });
 
-async function ouvrir(page: import('@playwright/test').Page, o: { status?: number; body?: unknown } = {}) {
+async function ouvrir(page: import('@playwright/test').Page, o: { status?: number; body?: unknown; sansSuite?: unknown } = {}) {
   const fenetres: string[] = [];
   await page.addInitScript((s) => window.localStorage.setItem('mba.sessionOps', JSON.stringify(s)), SESSION_OPS);
   await page.route('**/api/backend/**', async (route) => {
@@ -51,6 +51,8 @@ async function ouvrir(page: import('@playwright/test').Page, o: { status?: numbe
     const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
     if (url.pathname.endsWith('/ops/activation/BOUL/fil')) return json(FIL);
     if (url.pathname.endsWith('/fil')) return json({ error: 'aucun espace ne porte ce code' }, 404);
+    // Sans réponse donnée : une API d'avant la relance des inscriptions, qui n'a pas la route.
+    if (url.pathname.endsWith('/ops/inscriptions-sans-suite')) return o.sansSuite === undefined ? json({ message: 'Route not found' }, 404) : json(o.sansSuite);
     if (url.pathname.endsWith('/ops/activation')) {
       const jours = url.searchParams.get('jours') ?? '';
       fenetres.push(jours);
@@ -116,6 +118,26 @@ test.describe('Ops : l’onglet Activation', () => {
     await expect(fil.getByTestId('ops-fil-etat-email')).toContainText('cliqué ·');
     await fil.getByTestId('ops-fil-fermer').click();
     await expect(page.getByTestId('ops-fil')).toHaveCount(0);
+  });
+
+  test('🔴 les adresses laissées sans créer d’espace : à qui écrire, d’où elles venaient, ce qu’elles ont reçu', async ({ page }) => {
+    await ouvrir(page, { sansSuite: { tronquee: false, adresses: [
+      { email: 'lea@exemple.fr', demandeeLe: '2026-12-22T09:00:00.000Z', langue: 'de', offrePro: true, application: false, provenance: 'google.com | /tarifs/', relances: ['2026-12-22T12:05:00.000Z'] },
+      { email: 'max@exemple.fr', demandeeLe: '2026-12-23T09:00:00.000Z', langue: 'fr', offrePro: false, application: false, provenance: null, relances: [] },
+    ] } });
+    const lignes = page.getByTestId('ops-sans-suite-ligne');
+    await expect(lignes).toHaveCount(2);
+    await expect(lignes.first()).toContainText('google.com | /tarifs/');
+    await expect(lignes.first()).toContainText('voulait le Pro');
+    await expect(lignes.first().getByRole('link', { name: 'lea@exemple.fr' })).toHaveAttribute('href', 'mailto:lea%40exemple.fr');
+    await expect(lignes.last()).toContainText('Aucune encore');
+    await expect(page.getByTestId('ops-activation-table')).toBeVisible();
+  });
+
+  test('une API sans cette liste : l’activation s’affiche, la liste non', async ({ page }) => {
+    await ouvrir(page);
+    await expect(page.getByTestId('ops-activation-table')).toBeVisible();
+    await expect(page.getByTestId('ops-sans-suite')).toHaveCount(0);
   });
 
   test('le fil par son code saisi ; un code que personne ne porte : l’écran le dit', async ({ page }) => {

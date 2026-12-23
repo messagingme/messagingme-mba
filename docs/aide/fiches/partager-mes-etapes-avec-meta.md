@@ -1,6 +1,6 @@
 ---
 source_section: Le pixel Meta et l'accord publicitaire
-source_empreinte: 5bf0ca
+source_empreinte: 9dacef
 ---
 # Que partage Messaging Me avec Meta, et comment le retirer ?
 
@@ -16,10 +16,11 @@ accord pour la publicité, rien ne part chez Meta. Un accord donné là vaut aus
 aux cookies de Google et Meta : la ligne sous le bouton le dit et renvoie aux textes. Votre dernier choix compte : créer votre
 espace donne cet accord même si vous aviez refusé les cookies sur le site, et vous pouvez le retirer ensuite. Sur la page de connexion, Google ne donne cet
 accord que s'il crée votre espace : vous reconnecter n'accorde rien. Avec votre accord, les pages d'inscription et
-celle qui relie votre premier numéro sont suivies. « Gérer les cookies », au bas de ces pages, retire votre accord, sur votre
+celle qui relie votre premier numéro sont suivies : Meta y apprend qu'une adresse vient de demander son lien d'inscription, sans
+recevoir cette adresse. « Gérer les cookies », au bas de ces pages, retire votre accord, sur votre
 compte aussi. Une fois votre numéro connecté, aucune page de la console n'est suivie.
 
-**Ce qui part, avec votre accord.** Trois étapes, une seule fois chacune : votre inscription, le premier numéro WhatsApp
+**Ce qui part de votre compte, avec votre accord.** Trois étapes, une seule fois chacune : votre inscription, le premier numéro WhatsApp
 connecté à votre espace et le premier paiement d'une offre. Une étape antérieure à votre accord ne part jamais. Votre
 adresse e-mail, sous une forme non lisible, ne part que si elle est prouvée : vous êtes entré avec Google, ou vous avez
 créé votre compte par le lien reçu dans votre boîte.

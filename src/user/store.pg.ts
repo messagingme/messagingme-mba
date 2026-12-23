@@ -10,9 +10,6 @@ import { OCCUPE_UNE_PLACE_SQL, verifierPlaceMembre, type LimitesMembres, type Ra
 import type { ConfirmationInscription, DemandeInscription, EspaceAConfirmer } from './inscriptions';
 import type { AcceptationInvitation, ApercuInvitation } from './invitations';
 
-/** Une suppression de demandes échues ne touche jamais plus de lignes que ceci par instruction. */
-const PAQUET_PURGE_INSCRIPTIONS = 500;
-
 const estDoublon = (err: unknown): boolean =>
   Boolean(err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === '23505');
 
@@ -72,6 +69,8 @@ export interface EspaceNe {
   parGoogle: boolean;
   /** « source | page d'entrée » (`lireProvenance`), `null` si elle est inconnue. */
   provenance: string | null;
+  /** Né du lien d'une relance (2026-12-23) : son rang. Absent sinon. */
+  relance?: number;
 }
 
 /** Email déjà pris (unicité globale de lower(email)). Traduit en 409 côté route. */
@@ -644,7 +643,7 @@ export class PgUserStore {
     const r = await this.confirmerAvecUneReprise(jeton, espace);
     // L'annonce d'un espace né, APRÈS le commit : une transaction annulée n'annonce rien.
     if (r.statut === 'cree') {
-      this.annoncer({ tenantId: r.tenantId, nom: espace.workspaceName, email: r.email, origine: 'console', parGoogle: false, provenance: r.provenance });
+      this.annoncer({ tenantId: r.tenantId, nom: espace.workspaceName, email: r.email, origine: 'console', parGoogle: false, provenance: r.provenance, ...(r.relance === null ? {} : { relance: r.relance }) });
     }
     return r;
   }
@@ -674,9 +673,9 @@ export class PgUserStore {
       await client.query(`select id from inscriptions_attente where lower(email) = lower($1) order by id for update`, [adresse]);
       const d = await client.query<{
         email: string; langue: Langue; offre_pro: boolean; application: boolean; pub_fbc: string | null; pub_fbp: string | null;
-        provenance: string | null;
+        provenance: string | null; relance: number | null;
       }>(
-        `select email, langue, offre_pro, application, pub_fbc, pub_fbp, provenance from inscriptions_attente
+        `select email, langue, offre_pro, application, pub_fbc, pub_fbp, provenance, relance from inscriptions_attente
           where jeton_hash = $1 and expire_le > now()`,
         [hash],
       );
@@ -720,24 +719,9 @@ export class PgUserStore {
       return {
         statut: 'cree', tenantId, userId, email: demande.email, langue: demande.langue, offrePro: demande.offre_pro,
         application: demande.application, pubFbc: demande.pub_fbc, pubFbp: demande.pub_fbp,
-        provenance: demande.provenance, identiteNeuve,
+        provenance: demande.provenance, relance: demande.relance, identiteNeuve,
       } as const;
     });
-  }
-
-  /** La rétention (worker) : les demandes échues, par paquets bornés. Rend le nombre de lignes effacées. */
-  async purgerInscriptionsEchues(): Promise<number> {
-    let total = 0;
-    for (;;) {
-      const n = (await this.pool.query(
-        `delete from inscriptions_attente where id in (
-           select id from inscriptions_attente where expire_le <= now() limit $1)`,
-        [PAQUET_PURGE_INSCRIPTIONS],
-      )).rowCount ?? 0;
-      total += n;
-      if (n < PAQUET_PURGE_INSCRIPTIONS) break;
-    }
-    return total;
   }
 
   /** Le compte est-il tenu par l'agence de l'espace ? Posé à la création du compte, jamais changé : le lire d'abord suffit. */

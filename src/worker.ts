@@ -237,8 +237,9 @@ import { balayerAides, deposantDAide, espaceAideDe, TIENT_L_AIDE } from './appli
 import { creerAideEnReponse } from './application/aide-reponse';
 import { lireCapture, telechargerCapture } from './application/capture';
 import { balayerAideParEmail, emettreAideParEmail, PgEchecsConnexion } from './emails-produit/aide-connexion';
+import { relancerInscriptions } from './auth/relance-inscription';
+import { PgInscriptionsSansSuite, RETENTION_INSCRIPTIONS_ANS } from './user/inscriptions-sans-suite.pg';
 import { PgAidesConnexion } from './application/aide-connexion.pg';
-import { PgUserStore } from './user/store.pg';
 import { avisDeGel } from './application/avis';
 import { noterIssueShopify } from './shopify/envoi';
 
@@ -1186,8 +1187,8 @@ export async function demarrerWorker(): Promise<void> {
    * envoi à la fois par numéro, deux espaces en parallèle.
    */
   const premiersMessages = new PgPremiersMessages(pool);
-  // Les demandes d'inscription par e-mail (lot identité B, migration 0279) : effacées à l'échéance de leur lien.
-  const demandesInscription = new PgUserStore(pool);
+  // Les demandes d'inscription par e-mail (lot identité B, migration 0279) : gardées, relancées, puis effacées par la rétention.
+  const inscriptionsSansSuite = new PgInscriptionsSansSuite(pool);
   // L'issue finale d'un message Shopify (tâche 5) : sur l'événement ou le panier qui l'a mis en file.
   const issuesShopify = noterIssueShopify(new PgShopifyStore(pool, config.ENCRYPTION_KEY));
   await queue.work(FILE_PREMIER_MESSAGE, async (data) => {
@@ -2012,6 +2013,18 @@ export async function demarrerWorker(): Promise<void> {
       return etat !== null && TIENT_L_AIDE.has(etat);
     },
   }), { enEchec: echecDeBalayage('aide-connexion-email', 'sweeper:aide-connexion-email', 'balayage de l’e-mail d’aide à la connexion') });
+  // Les relances d'une inscription sans suite (2026-12-23, `src/auth/relance-inscription.ts`) : trois heures, puis trois jours après.
+  if (envoisResend !== null && consoleEmails !== '' && config.INSCRIPTION_RELANCES_PAR_JOUR > 0) {
+    const { produit } = envoisResend;
+    taches.programmer('inscription-relance', 10 * 60_000, () => relancerInscriptions({
+      demandes: inscriptionsSansSuite,
+      envoyer: (m) => produit(m),
+      parJour: config.INSCRIPTION_RELANCES_PAR_JOUR,
+      console: consoleEmails,
+      baseApi: adressesPubliques(config.APP_URL, config.PUBLIC_API_URL).avecPrefixe,
+      secret: config.AUTH_SECRET,
+    }), { enEchec: echecDeBalayage('inscription-relance', 'sweeper:inscription-relance', 'relance des inscriptions sans suite') });
+  }
   if (espaceAide !== null && !dryRun) {
     const deposerFiche = deposantDAide(contactStore, (tenant, actor, action, target, detail) => auditStore.record(tenant, actor, action, target, detail), espaceAide);
     taches.programmer('aide-connexion-whatsapp', 60_000, () => balayerAides({
@@ -2585,8 +2598,9 @@ export async function demarrerWorker(): Promise<void> {
       () => premiersMessages.purgerTermines(30));
     // Les numéros laissés pour l'aide à la connexion (0370) : trente jours. La ligne reste, elle dit que l'espace a été aidé.
     await etape('aides-connexion', 'numéro(s) laissé(s) pour l’aide à la connexion effacé(s) (au-delà de 30 j)', () => aidesConnexion.effacerNumeros(30));
-    // Les demandes d'inscription échues (lot identité B) : une adresse saisie par n'importe qui, gardée 24 h au plus.
-    await etape('inscriptions', 'demande(s) d’inscription échue(s) effacée(s)', () => demandesInscription.purgerInscriptionsEchues());
+    // Les adresses laissées à l'inscription (2026-12-23) : la durée annoncée pour un prospect, ou jusqu'à ce qu'elles aient un compte.
+    await etape('inscriptions', `demande(s) d’inscription effacée(s) (au-delà de ${RETENTION_INSCRIPTIONS_ANS} ans, ou l’adresse a un compte)`,
+      () => inscriptionsSansSuite.purger());
     // Les fichiers supprimés de la médiathèque, au-delà de leur grâce (spec médias, § 2.4) : `/m/` les sert jusque-là, pour un
     // visuel RCS que l'opérateur télécharge tard. Par petits lots : une ligne peut porter une vidéo de 16 Mo.
     await etape('medias', `fichier(s) supprimé(s) de la médiathèque effacé(s) (au-delà de ${GRACE_SUPPRESSION_JOURS} j)`,

@@ -47,6 +47,7 @@ async function ouvrir(page: import('@playwright/test').Page, onglet: string, o: 
         })),
       });
     }
+    if (chemin.endsWith('/ops/inscriptions-sans-suite')) return json({ tronquee: false, adresses: [] });
     return json({});
   });
   await page.goto(`/ops?tab=${onglet}`);

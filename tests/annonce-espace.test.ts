@@ -6,7 +6,7 @@ import { DuplicateEmailError, PgUserStore, type EspaceNe } from '../src/user/sto
  * L'annonce d'un espace qui naît (Telegram en production) : après le COMMIT de sa transaction, jamais pour une
  * transaction annulée, et jamais au prix de l'inscription qu'elle suit.
  */
-function fausseBase(o: { doublon?: boolean } = {}) {
+function fausseBase(o: { doublon?: boolean; relance?: number } = {}) {
   const journal: string[] = [];
   const pool = {
     query: async () => ({ rows: [], rowCount: 0 }),
@@ -14,7 +14,7 @@ function fausseBase(o: { doublon?: boolean } = {}) {
       query: async (sql: string) => {
         journal.push(sql.trim().split(/\s+/).slice(0, 3).join(' '));
         if (/from inscriptions_attente/i.test(sql)) {
-          return { rows: [{ email: 'lien@b.fr', langue: 'fr', offre_pro: false, application: false, pub_fbc: null, pub_fbp: null, provenance: 'google.com | /tarifs/' }], rowCount: 1 };
+          return { rows: [{ email: 'lien@b.fr', langue: 'fr', offre_pro: false, application: false, pub_fbc: null, pub_fbp: null, provenance: 'google.com | /tarifs/', relance: o.relance ?? null }], rowCount: 1 };
         }
         // Le clic d'un lien relit, verrouillée, l'identité de l'adresse (lot identité C) : aucune ici, elle y naît.
         if (/from identities[\s\S]*for update/i.test(sql)) return { rows: [], rowCount: 0 };
@@ -59,6 +59,14 @@ describe('l’annonce d’un espace qui naît', () => {
     await apresLInscription();
     expect(r.statut).toBe('cree');
     expect(annonces).toEqual([{ tenantId: 'tenant-neuf', nom: 'Garage', email: 'lien@b.fr', origine: 'console', parGoogle: false, provenance: 'google.com | /tarifs/' }]);
+  });
+
+  it('né du lien d’une relance : l’annonce le dit', async () => {
+    const annonces: EspaceNe[] = [];
+    const store = new PgUserStore(fausseBase({ relance: 2 }).pool, undefined, (espace) => { annonces.push(espace); });
+    await store.confirmerInscription('jeton', { workspaceName: 'Garage', name: null, passwordHash: 'h' });
+    await apresLInscription();
+    expect(annonces).toMatchObject([{ email: 'lien@b.fr', relance: 2 }]);
   });
 
   it('🔴 une transaction annulée (adresse déjà prise) n’annonce rien', async () => {

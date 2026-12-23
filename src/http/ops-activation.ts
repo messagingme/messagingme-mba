@@ -6,6 +6,7 @@ import { messageDe } from '../lib/erreur';
 import {
   CODE_FIL_RE, COHORTE_PAR_DEFAUT, COHORTES_JOURS, estCohorteJours, type CohorteJours, type VueActivation, type VueFil,
 } from '../../web/lib/partage/activation';
+import type { VueAdressesSansSuite } from '../../web/lib/partage/inscription';
 
 /**
  * L'ONGLET « ACTIVATION » DE `/ops` (lot 0 du CSM virtuel) : où les espaces s'arrêtent dans la mise en service, et
@@ -20,6 +21,8 @@ export interface OpsActivationDeps {
     /** Les identifiants des espaces où cette adresse a un compte. */
     espacesDe(adresse: string): Promise<string[]>;
   };
+  /** Les adresses laissées à l'inscription, sans compte (2026-12-23). */
+  inscriptions: { lister(): Promise<VueAdressesSansSuite> };
 }
 
 const Requete = z.object({
@@ -58,6 +61,16 @@ export function registerOpsActivation(app: FastifyInstance, deps: OpsActivationD
     } catch (err) {
       journaliser('error', 'ops_mes_espaces_illisible', { err: messageDe(err) });
       return reply.code(503).send({ error: 'espaces illisibles pour le moment' });
+    }
+  });
+
+  // Ceux qui ont laissé leur e-mail sans créer d'espace, et leurs relances (plan 2026-12-23-relance-des-inscriptions).
+  app.get('/ops/inscriptions-sans-suite', { preHandler: garde }, async (_req, reply) => {
+    try {
+      return reply.code(200).send(await deps.inscriptions.lister());
+    } catch (err) {
+      journaliser('error', 'ops_inscriptions_illisibles', { err: messageDe(err) });
+      return reply.code(503).send({ error: 'adresses illisibles pour le moment' });
     }
   });
 

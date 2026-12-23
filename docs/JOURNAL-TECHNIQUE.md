@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : une adresse laissée à l'inscription est gardée, relancée, et comptée par Meta
+
+Demande de Julien, après l'inscription en un geste du même jour : l'e-mail est « le seul truc qu'on gagne en formule Free ». Une
+adresse dont le lien n'était pas ouvert disparaissait au bout de vingt-quatre heures. Plan :
+`docs/superpowers/plans/2026-12-23-relance-des-inscriptions.md`, migration 0378 en `avant`.
+
+- **Mesuré avant d'écrire** : aucune demande en attente ce soir-là, treize comptes nés dans la journée, vingt à trente-cinq
+  e-mails du produit par jour. Le plafond de vingt relances ne mord donc pas ; il protège les mots de passe oubliés d'une rafale.
+- **La question de Julien, « ils tombent dans le pixel ? »** : Google Analytics comptait déjà ce moment (`lien_demande`), Meta n'en
+  voyait qu'une visite de la page. Le cadre envoie désormais `Lead`.
+- **Le parti pris** : une relance est une ligne de plus dans la même table. L'unicité est donc en base, et le clic, qui efface toutes
+  les lignes de l'adresse, arrête les relances sans une ligne de code. Seul Google ne passe pas par là : la requête le relit.
+
 ## 2026-12-24 : Claude et le CSM choisissent le PDF qu'un template envoie dans un scénario
 
 Le choix existait dans la console depuis le 2026-12-21 (« Document envoyé » d'un bloc Envoi template). La recette ne savait pas

@@ -347,13 +347,15 @@ variables, vérifier que le défi s'affiche sur `/signup`. 🔴 Et RETIRER la cl
 lot E : sans défi, un filet plein refuse le titulaire, et un seul réseau peut le remplir à chaque fenêtre de dix minutes.
 
 **Le levier d'urgence** : `INSCRIPTION_PLAFOND_HEURE` (défaut 200 demandes de lien par heure, au total ; 0 = aucun
-refus global, les trois liens par adresse et par jour et la fenêtre par réseau restent).
+refus global, les trois liens par adresse et par jour et la fenêtre par réseau restent). Les relances des inscriptions sans suite
+ont le leur, sur le WORKER : `INSCRIPTION_RELANCES_PAR_JOUR` (défaut 20 par vingt-quatre heures ; 0 les éteint).
 
-**Retour arrière d'une image d'avant le lot** : l'inscription immédiate revient, et les liens déjà envoyés deviennent
-morts (`/auth/signup/confirm` répond 404, la page du lien affiche une erreur). La table `inscriptions_attente` reste,
-l'ancien code l'ignore, et sa rétention ne la purge pas : si le retour arrière dure plus d'un jour, ses adresses restent
-au-delà de leurs 24 heures, et se vident par un `delete from inscriptions_attente where expire_le <= now()` (une
-écriture en production : un script pour Julien).
+🔴 **Retour arrière d'une image d'avant les relances (migration 0378, 2026-12-23)** : son worker efface toute demande échue dès
+son démarrage, donc les adresses gardées. Les copier d'abord, ou éteindre les relances par la variable plutôt que revenir.
+
+**Retour arrière d'une image d'avant l'inscription par lien** : l'inscription immédiate revient, et les liens déjà envoyés
+deviennent morts (`/auth/signup/confirm` répond 404, la page du lien affiche une erreur). La table `inscriptions_attente` reste,
+l'ancien code l'ignore et ne la purge pas : ses adresses y attendent, ce qui est voulu depuis les relances (trois ans).
 
 ## ⚠️ Une invitation ne s'ouvre que par son lien (migration 0281, lot identité C, 2026-11-06) : l'ordre, le secours
 

@@ -5852,7 +5852,8 @@ de la vitrine à son premier numéro : `/login`, `/signup`, `/signup/confirm`, `
   racine monte) : `accord`, `fbc`, `fbp`, `_gl`, `src`. Une navigation interne perdait `fbc` et `fbp`.
 - **Les étapes GA4** (`noterEtape`, `lib/mesure.ts`) : `lien_demande`, `inscription` (`methode`), `numero_connecte`. Elles attendent
   dans `sessionStorage` que GA4 les prenne : une page qui change aussitôt laisse le cadre suivant les envoyer. Chez Meta, le
-  cadre n'envoie que `PageView` et `InscriptionVue` ou `ConnexionNumeroVue` ; les conversions partent du serveur.
+  cadre envoie `PageView`, `InscriptionVue` ou `ConnexionNumeroVue`, et `Lead` pour `lien_demande` (`META`, une fois par étape :
+  la marque `meta` dans la file) ; les conversions partent du serveur, qui n'a pas de compte à ce moment-là.
 - **La provenance** : `src`, « source | page d'entrée », composée par la vitrine (ou par `lib/arrivee.ts` sur une arrivée
   directe), passée dans le corps des créations, lue par `lireProvenance` (`src/auth/provenance.ts` : texte non fiable, une valeur
   invalide est ignorée, jamais refusée), gardée dans `tenants.provenance` par `inscriptions_attente.provenance` (0369).
@@ -6180,7 +6181,19 @@ son mot de passe, un espace de plus tout de suite ; sans mot de passe, 409 `adre
   existe au clic n'est reprise QUE si elle n'a ni mot de passe ni compte ouvert (née d'une invitation jamais acceptée,
   lot identité C) ; toute autre : tout est annulé, la demande reste, 409 `adresse_connue`. Le jeton
   est relu avant le scrypt du mot de passe choisi. Refus en 400 et 409, jamais 401 (la console viderait une autre
-  session). La rétention générale du worker efface les demandes échues.
+  session).
+- **Les adresses sans suite** (`src/user/inscriptions-sans-suite.pg.ts`, migration 0378) : `expire_le` ne dit que la vie du LIEN, la
+  ligne reste. La rétention générale du worker l'efface au bout de trois ans (`RETENTION_INSCRIPTIONS_ANS`, la durée annoncée
+  pour un prospect), ou dès que l'adresse a un compte et que son lien est échu ; `pub_fbc` et `pub_fbp` partent à 90 jours.
+- **Les relances** (`src/auth/relance-inscription.ts`, tâche `inscription-relance` du worker, toutes les dix minutes) : deux par
+  adresse, trois heures puis trois jours après la dernière demande. Une relance est une LIGNE de plus (`relance` 1 ou 2), copiée
+  de cette demande avec un jeton neuf ; l'index unique partiel `(lower(email), relance)` est sa réservation, prise AVANT
+  l'envoi. 🔴 Elle n'est rendue que sur un refus que Resend a dit (4xx) : après un 5xx ou une panne réseau, l'e-mail est peut-être parti. 🔴 Le
+  premier refus arrête la passe, et `INSCRIPTION_RELANCES_PAR_JOUR` (20 ; 0 = éteint, lu par le worker) borne la journée : le même
+  compte porte les mots de passe oubliés. « A un compte » se juge comme au clic (`aUnCompte`), Google compris.
+- **Leur arrêt** : le lien signé `/e/desinscription/:code` porte un troisième sujet, `inscription`, qui désigne la demande
+  (`jetonArretRelance`) et efface toutes les lignes de l'adresse. Un rebond ou une plainte (webhook de Resend, étiquette
+  `categorie=inscription`) les efface aussi. `GET /ops/inscriptions-sans-suite` les liste, une ligne par adresse.
 - **L'e-mail** (`src/auth/email-inscription.ts`) : au vouvoiement, dans la langue de la demande (l'une des sept), AUCUN texte saisi (un nom
   d'espace d'anonyme y deviendrait un message signé Messaging Me), sans « Business Agent » dans l'en-tête, étiqueté
   `categorie=inscription` chez Resend. Envoi ATTENDU : sans `sendEmail` ou `APP_URL`, 503 sans demande ; un envoi raté

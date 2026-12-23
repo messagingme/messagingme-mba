@@ -52,8 +52,12 @@ const evenementSchema = z.object({
   // `tags` : l'objet clé-valeur des étiquettes de l'envoi, tel que Resend le rend dans ses webhooks (documentation
   // relue le 2026-11-05) ; à l'envoi, c'est une liste de `{ name, value }`. Lu sans schéma strict : une forme
   // inattendue ne doit pas faire perdre l'événement d'un e-mail du produit.
-  data: z.object({ email_id: z.string().min(1).max(100), tags: z.unknown().optional() }),
+  data: z.object({ email_id: z.string().min(1).max(100), tags: z.unknown().optional(), to: z.unknown().optional() }),
 });
+
+/** Le destinataire : Resend rend une liste, et chacun de nos e-mails n'en a qu'un. `null` : illisible, l'événement se compte quand même. */
+const destinataire = z.union([z.tuple([z.string().max(320)]).rest(z.unknown()).transform((l) => l[0]), z.string().max(320)]);
+const adresseDe = (to: unknown): string | null => { const lu = destinataire.safeParse(to); return lu.success ? lu.data : null; };
 
 /** L'envoi porte-t-il l'étiquette des liens d'inscription ? */
 const estLienInscription = (tags: unknown): boolean =>
@@ -67,9 +71,10 @@ export interface ResendWebhookRouteDeps {
   desinscrireDesCommerciaux(identityId: string): Promise<void>;
   /**
    * Un rebond ou une plainte d'un lien d'inscription (étiquette `categorie=inscription`, lot identité B). Ces e-mails ne
-   * sont pas au journal du produit : ils ne passent pas par `noterEvenement`. Absent : rien n'est compté.
+   * sont pas au journal du produit : ils ne passent pas par `noterEvenement`. L'adresse s'efface, donc plus aucune relance
+   * (2026-12-23). Absent : rien n'est compté.
    */
-  noterRetourInscription?(type: 'email.bounced' | 'email.complained'): Promise<void>;
+  noterRetourInscription?(type: 'email.bounced' | 'email.complained', adresse: string | null): Promise<void>;
   now?: () => number;
 }
 
@@ -91,7 +96,7 @@ export function registerResendWebhook(app: FastifyInstance, deps: ResendWebhookR
     const ev = evenementSchema.safeParse(req.body);
     // Un lien d'inscription : seuls ses rebonds et ses plaintes se comptent, et il n'a pas de ligne au journal du produit.
     if (ev.success && estLienInscription(ev.data.data.tags)) {
-      if (ev.data.type === 'email.bounced' || ev.data.type === 'email.complained') await deps.noterRetourInscription?.(ev.data.type);
+      if (ev.data.type === 'email.bounced' || ev.data.type === 'email.complained') await deps.noterRetourInscription?.(ev.data.type, adresseDe(ev.data.data.to));
       return reply.code(200).send({ recu: true });
     }
     // Signé mais illisible, ou un type qu'on ne note pas (envoyé, retardé...) : 200, rien à rejouer.

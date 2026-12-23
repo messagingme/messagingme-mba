@@ -62,6 +62,7 @@ import { PgMfaStore } from './auth/mfa-store.pg';
 import { estAdresseOps } from './auth/middleware';
 import type { ActionMfa } from './auth/mfa';
 import { PgUserStore, type EspaceNe } from './user/store.pg';
+import { PgInscriptionsSansSuite } from './user/inscriptions-sans-suite.pg';
 import { PgGroupesStore } from './inbox/groupes.pg';
 import { PgDemarrageStore } from './demarrage/store.pg';
 import { PgAuthTokenStore } from './auth/token-store.pg';
@@ -588,8 +589,11 @@ async function main(): Promise<void> {
   const annoncerEspace = (e: EspaceNe): Promise<boolean> => sendTelegram(
     `[mba-${NOM_API}] Nouvel espace « ${e.nom} » : ${e.email}, par ${e.parGoogle ? 'Google' : 'e-mail'}`
     + `${e.origine === 'claude_code' ? ', depuis Claude Code' : e.origine === 'client_mcp' ? ', depuis un client MCP' : ''} (${e.tenantId})`
-    + (e.provenance === null ? '' : `\nVenu de : ${e.provenance}`),
+    + (e.provenance === null ? '' : `\nVenu de : ${e.provenance}`)
+    + (e.relance === undefined ? '' : `\nRevenu par la relance n° ${e.relance}`),
   );
+  // Les adresses laissées à l'inscription sans suite (2026-12-23) : `/ops` les liste, un rebond ou un arrêt les efface.
+  const inscriptionsSansSuite = new PgInscriptionsSansSuite(pool);
   const demarrageStore = new PgDemarrageStore(pool);
   // Les agences et leurs espaces marchands (0367) : l'onglet « Clients » et `/ops` lisent le MÊME magasin.
   const agencesStore = new PgAgencesStore(pool);
@@ -4952,11 +4956,12 @@ async function main(): Promise<void> {
       noterEvenement: (resendId, ev, le) => emailsProduit.noterEvenementResend(resendId, ev, le),
       desinscrireDesCommerciaux: (identityId) => emailsProduit.desinscrire(identityId, 'commercial'),
       // Les rebonds et plaintes des liens d'inscription (lot identité B) : comptés par jour, une alerte au seuil.
-      noterRetourInscription: creerSuiviRetoursInscription(compteurDebit, async (texte) => { await sendTelegram(`[mba-${NOM_API}] ${texte}`); }),
+      noterRetourInscription: creerSuiviRetoursInscription(compteurDebit, async (texte) => { await sendTelegram(`[mba-${NOM_API}] ${texte}`); }, (email) => inscriptionsSansSuite.oublierAdresse(email)),
     },
     desinscriptionEmails: {
       lire: (jeton) => lireJetonDesinscription(jeton, config.AUTH_SECRET),
       desinscrire: (identityId, categorie) => emailsProduit.desinscrire(identityId, categorie),
+      oublierInscription: (demandeId) => inscriptionsSansSuite.oublierParDemande(demandeId),
     },
     // La pièce reçue par un bloc Question (2026-11-02) : le lien d'un Appel API de scénario, quinze minutes. Le fichier
     // se relit par la MÊME lecture que l'Inbox et l'API ; chaque téléchargement laisse sa trace à l'admin de l'espace.
@@ -4978,7 +4983,7 @@ async function main(): Promise<void> {
         : null,
     },
     // L'activation des espaces dans `/ops` (lot 0 du CSM virtuel) : une lecture seule, bornée et sous délai.
-    opsActivation: { lecteur: new PgActivationStore(pool) },
+    opsActivation: { lecteur: new PgActivationStore(pool), inscriptions: inscriptionsSansSuite },
     opsParcours: { lecteur: lecteurParcours },
     support: depsSupport,
     // Le contrat OpenAPI (lot 16) : il ne dépend que du code, `GET /openapi.json` le sert tel quel.

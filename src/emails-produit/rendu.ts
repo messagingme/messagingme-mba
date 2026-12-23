@@ -33,7 +33,8 @@ export interface OptionsRendu {
   desinscription?: string;
 }
 
-const PHRASES: Record<Langue, { pied: string; desinscription: string; desinscriptionTexte: string }> = {
+/** La relance d'une inscription (`src/auth/email-inscription.ts`) reprend la phrase de désinscription. */
+export const PHRASES: Record<Langue, { pied: string; desinscription: string; desinscriptionTexte: string }> = {
   fr: {
     pied: 'Messaging Me, la plateforme conversationnelle WhatsApp. Vous recevez cet e-mail en tant qu’administrateur de votre espace.',
     desinscription: 'Ne plus recevoir ces e-mails',

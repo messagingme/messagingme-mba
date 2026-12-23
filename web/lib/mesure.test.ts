@@ -184,11 +184,21 @@ describe('accordDuCompte', () => {
 });
 
 describe('noterEtape', () => {
-  it('🔴 sans accord de mesure, rien ne se note', async () => {
+  it('🔴 sans aucun accord, rien ne se note', async () => {
+    for (const garde of [undefined, { mesure: false, pub: false, le: recent() }]) {
+      const n = navigateur({ garde });
+      (await charger()).noterEtape('lien_demande');
+      expect(n.session.size).toBe(0);
+      expect(n.messages).toEqual([]);
+    }
+  });
+
+  it('la publicité seule acceptée : l’étape attend le cadre, qui la trie (Meta reçoit l’adresse laissée)', async () => {
     const n = navigateur({ garde: { mesure: false, pub: true, le: recent() } });
-    (await charger()).noterEtape('inscription', { methode: 'google' });
-    expect(n.session.size).toBe(0);
-    expect(n.messages).toEqual([]);
+    const m = await charger();
+    m.noterEtape('lien_demande');
+    expect(JSON.parse(n.session.get(m.CLE_ETAPES)!)).toMatchObject([{ nom: 'lien_demande' }]);
+    expect(n.messages).toEqual([m.CLE_ETAPES]);
   });
 
   it('avec lui, l’étape attend dans l’onglet et le cadre est prévenu ; la file reste bornée', async () => {

@@ -14,6 +14,8 @@
     '/brancher': 'ConnexionNumeroVue'
   };
   var NOMS = ['lien_demande', 'inscription', 'numero_connecte'];
+  // L'étape que Meta reçoit d'ici : l'adresse laissée, compte pas encore créé. Les deux autres partent du serveur.
+  var META = { lien_demande: 'Lead' };
   // Ouvert seul, hors de la console : rien.
   if (window.parent === window) return;
   var p = new URLSearchParams(location.search), page = p.get('page');
@@ -47,8 +49,9 @@
     f('trackCustom', PAGES[page], { page: page });
   }
 
+  var gtag = null;
   if (choix.mesure === true) {
-    var gtag = function () { (window.dataLayer = window.dataLayer || []).push(arguments); };
+    gtag = function () { (window.dataLayer = window.dataLayer || []).push(arguments); };
     var campagne = p.get('campagne') || '';
     gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
     // `_gl`, que la vitrine a mis dans le lien : la même visite, d'un domaine à l'autre.
@@ -60,24 +63,32 @@
       page_title: 'Console ' + page, page_referrer: p.get('referent') || ''
     });
     charger('https://www.googletagmanager.com/gtag/js?id=' + GA);
-
-    // Une étape quitte la file quand GA4 l'a prise : si le cadre part avant, celui de la page suivante la renvoie.
-    var parties = {};
-    var lireFile = function () { try { return JSON.parse(sessionStorage.getItem(ETAPES) || '[]'); } catch (e) { return []; } };
-    var vider = function () {
-      lireFile().forEach(function (e) {
-        if (!e || NOMS.indexOf(e.nom) < 0 || parties[e.id]) return;
-        parties[e.id] = true;
-        var details = { event_callback: function () {
-          try { sessionStorage.setItem(ETAPES, JSON.stringify(lireFile().filter(function (x) { return x.id !== e.id; }))); } catch (err) {}
-        } };
-        Object.keys(e.details || {}).forEach(function (k) { details[k] = String(e.details[k]); });
-        gtag('event', e.nom, details);
-      });
-    };
-    vider();
-    window.addEventListener('message', function (m) {
-      if (m.source === window.parent && m.origin === location.origin && m.data === ETAPES) vider();
-    });
   }
+
+  // Chaque étape attend dans l'onglet. Elle part une fois chez Meta (`meta`, noté dans la file ; `eventID` : le même événement s'il
+  // repartait), et quitte la file quand GA4 l'a prise : si le cadre part avant, celui de la page suivante la renvoie.
+  var parties = {};
+  var lireFile = function () { try { return JSON.parse(sessionStorage.getItem(ETAPES) || '[]'); } catch (e) { return []; } };
+  var ecrireFile = function (file) { try { sessionStorage.setItem(ETAPES, JSON.stringify(file)); } catch (e) {} };
+  var vider = function () {
+    var file = lireFile();
+    var neuves = file.filter(function (e) { return e && NOMS.indexOf(e.nom) >= 0 && !parties[e.id]; });
+    neuves.forEach(function (e) {
+      parties[e.id] = true;
+      if (choix.pub !== true || !META[e.nom] || e.meta) return;
+      e.meta = true;
+      window.fbq('track', META[e.nom], {}, { eventID: String(e.id) });
+    });
+    // Sans GA4, rien ne reste à attendre. Écrite AVANT lui : sa réponse retire l'étape de cette file.
+    ecrireFile(gtag ? file : []);
+    if (gtag) neuves.forEach(function (e) {
+      var details = { event_callback: function () { ecrireFile(lireFile().filter(function (x) { return x.id !== e.id; })); } };
+      Object.keys(e.details || {}).forEach(function (k) { details[k] = String(e.details[k]); });
+      gtag('event', e.nom, details);
+    });
+  };
+  vider();
+  window.addEventListener('message', function (m) {
+    if (m.source === window.parent && m.origin === location.origin && m.data === ETAPES) vider();
+  });
 })();

@@ -138,6 +138,8 @@ export const TACHES_PAR_ROLE: Record<string, Appartenance> = {
   'aide-connexion-whatsapp': 'principal',
   // L'e-mail d'aide à la connexion, au texte de l'échec (2026-12-22).
   'aide-connexion-email': 'principal',
+  // Les adresses laissées à l'inscription sans suite : deux rappels (2026-12-23).
+  'inscription-relance': 'principal',
   // La mise en sommeil des comptes de l'application WhatsApp Business (2026-10-22).
   'application-sommeil': 'principal',
   'agregats-analyse': 'principal',

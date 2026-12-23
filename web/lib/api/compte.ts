@@ -18,6 +18,7 @@ import type { ImportReport } from './contacts';
 // La grille de prix : le TYPE vit avec les autres types de stats, les deux appels d'exploitation ici.
 import type { DailyPoint, GrillePrix } from './stats';
 import type { CohorteJours, VueActivation, VueFil } from '../partage/activation';
+import type { VueAdressesSansSuite } from '../partage/inscription';
 
 // --- Accueil : profil courant + statut compte WhatsApp ---
 
@@ -829,6 +830,11 @@ export function getOpsActivation(sessionOps: string, jours: CohorteJours): Promi
 /** Les espaces où l'exploitant connecté a un compte ; 404 sur une API plus ancienne : les onglets cachent alors le choix. */
 export function getMesEspacesOps(sessionOps: string): Promise<{ adresse: string; espaces: string[] }> {
   return appelOps(sessionOps, '/ops/mes-espaces');
+}
+
+/** Les adresses laissées à l'inscription sans suite (onglet « Activation ») ; 404 sur une API plus ancienne. */
+export function getOpsInscriptionsSansSuite(sessionOps: string): Promise<VueAdressesSansSuite> {
+  return appelOps(sessionOps, '/ops/inscriptions-sans-suite');
 }
 
 /** Le fil d'un espace (onglet « Activation ») : ses actions et ses e-mails du produit, dans l'ordre. */

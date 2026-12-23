@@ -40,11 +40,11 @@ describe('les rebonds et plaintes des liens d’inscription', () => {
   it(`une alerte, une seule fois, au ${SEUIL_RETOURS_INSCRIPTION_PAR_JOUR}e retour du jour`, async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const alertes: string[] = [];
-    const noter = creerSuiviRetoursInscription(new CompteurDebitMemoire(), async (t) => { alertes.push(t); });
-    for (let i = 0; i < SEUIL_RETOURS_INSCRIPTION_PAR_JOUR - 1; i++) await noter('email.bounced');
+    const noter = creerSuiviRetoursInscription(new CompteurDebitMemoire(), async (t) => { alertes.push(t); }, async () => {});
+    for (let i = 0; i < SEUIL_RETOURS_INSCRIPTION_PAR_JOUR - 1; i++) await noter('email.bounced', 'a@b.fr');
     expect(alertes).toEqual([]);
-    await noter('email.complained');
-    await noter('email.bounced');
+    await noter('email.complained', 'a@b.fr');
+    await noter('email.bounced', 'a@b.fr');
     expect(alertes).toHaveLength(1);
     expect(alertes[0]).toContain('categorie=inscription');
   });
@@ -53,7 +53,19 @@ describe('les rebonds et plaintes des liens d’inscription', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const enPanne: CompteurDebit = { compter: async () => { throw new Error('base'); }, lister: async () => [] };
-    await expect(creerSuiviRetoursInscription(enPanne, async () => {})('email.bounced')).resolves.toBeUndefined();
+    await expect(creerSuiviRetoursInscription(enPanne, async () => {}, async () => {})('email.bounced', null)).resolves.toBeUndefined();
+  });
+
+  it('🔴 l’adresse qui rebondit s’efface, donc plus aucune relance ; un effacement en panne n’empêche pas le compte', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const effacees: string[] = [];
+    await creerSuiviRetoursInscription(new CompteurDebitMemoire(), async () => {}, async (e) => { effacees.push(e); })('email.bounced', 'morte@x.fr');
+    expect(effacees).toEqual(['morte@x.fr']);
+    const alertes: string[] = [];
+    const enPanne = creerSuiviRetoursInscription(new CompteurDebitMemoire(), async (t) => { alertes.push(t); }, async () => { throw new Error('base'); });
+    for (let i = 0; i < SEUIL_RETOURS_INSCRIPTION_PAR_JOUR; i++) await enPanne('email.bounced', 'morte@x.fr');
+    expect(alertes).toHaveLength(1);
   });
 });
 

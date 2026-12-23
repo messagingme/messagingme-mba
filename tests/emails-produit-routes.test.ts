@@ -7,7 +7,7 @@ import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { OpsEmailsDeps } from '../src/http/ops-emails';
 import { verifierSignatureResend } from '../src/http/webhook-resend';
-import { jetonDesinscription, lireJetonDesinscription } from '../src/emails-produit/desinscription';
+import { jetonArretRelance, jetonDesinscription, lireJetonDesinscription } from '../src/emails-produit/desinscription';
 import type { CategorieCoupable, TexteEmail } from '../src/emails-produit/catalogue';
 import { ResendError } from '../src/support/resend';
 import { LANGUES, type Langue } from '../web/lib/partage/langues';
@@ -183,7 +183,7 @@ function monterWebhook() {
       secret: SECRET_RESEND,
       noterEvenement: async (resendId, ev) => { notes.push(`${resendId}:${ev}`); return resendId === 're_connu' ? { identityId: IDENTITE } : null; },
       desinscrireDesCommerciaux: async (id) => { desinscrits.push(id); },
-      noterRetourInscription: async (type) => { retoursInscription.push(type); },
+      noterRetourInscription: async (type, adresse) => { retoursInscription.push(adresse === null ? type : `${type}:${adresse}`); },
     },
   });
   return { server, notes, desinscrits, retoursInscription };
@@ -241,6 +241,9 @@ describe('le webhook de Resend', () => {
       expect((await envoyer(lien(type))).statusCode).toBe(200);
     }
     expect(retoursInscription).toEqual(['email.bounced', 'email.complained']);
+    // L'adresse, pour l'effacer (Resend rend une liste) ; une forme inattendue ne fait pas perdre le compte.
+    for (const to of [['morte@x.fr'], 'morte@x.fr', { x: 1 }]) await envoyer({ ...lien('email.bounced'), data: { ...lien('email.bounced').data, to } });
+    expect(retoursInscription.slice(2)).toEqual(['email.bounced:morte@x.fr', 'email.bounced:morte@x.fr', 'email.bounced']);
     expect(notes).toEqual([]);
     expect(desinscrits).toEqual([]);
     // Un e-mail du produit étiqueté autrement, ou aux étiquettes d'une forme inattendue, reste noté comme avant.
@@ -257,14 +260,16 @@ describe('le webhook de Resend', () => {
 
 function monterDesinscription() {
   const desinscrits: Array<{ identityId: string; categorie: CategorieCoupable }> = [];
+  const oubliees: string[] = [];
   const server = buildServer({
     queue: new FakeQueue(),
     desinscriptionEmails: {
       lire: (jeton) => lireJetonDesinscription(jeton, SECRET_SESSIONS),
       desinscrire: async (identityId, categorie) => { desinscrits.push({ identityId, categorie }); },
+      oublierInscription: async (demandeId) => { oubliees.push(demandeId); },
     },
   });
-  return { server, desinscrits };
+  return { server, desinscrits, oubliees };
 }
 
 describe('le lien de désinscription', () => {
@@ -299,6 +304,25 @@ describe('le lien de désinscription', () => {
     const page = (await server.inject({ method: 'GET', url })).body;
     expect(page).toContain('(bienvenue, conseils, récapitulatif, offres)');
     expect(page).toContain('(welcome, tips, weekly summary, offers)');
+    await server.close();
+  });
+
+  it('🔴 la relance d’une inscription : le GET montre un bouton, le POST efface l’adresse, sans parler d’un compte qui n’existe pas', async () => {
+    const { server, desinscrits, oubliees } = monterDesinscription();
+    const url = `/e/desinscription/${encodeURIComponent(jetonArretRelance(IDENTITE, SECRET_SESSIONS))}`;
+    const page = await server.inject({ method: 'GET', url });
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain('<form method="post"');
+    expect(oubliees).toEqual([]);
+    const post = await server.inject({ method: 'POST', url });
+    expect(post.statusCode).toBe(200);
+    expect(post.body).not.toContain('Mon compte');
+    expect(oubliees).toEqual([IDENTITE]);
+    expect(desinscrits).toEqual([]);
+    // Un sujet ne se change pas dans le jeton : la signature le couvre.
+    const change = jetonArretRelance(IDENTITE, SECRET_SESSIONS).replace('.inscription.', '.commercial.');
+    expect((await server.inject({ method: 'POST', url: `/e/desinscription/${encodeURIComponent(change)}` })).statusCode).toBe(404);
+    expect(desinscrits).toEqual([]);
     await server.close();
   });
 
