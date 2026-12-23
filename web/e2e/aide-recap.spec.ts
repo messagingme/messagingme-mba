@@ -78,7 +78,9 @@ test.describe('Le récap d’hier', () => {
     // n'aura jamais, ce qui n'est que du bruit. La garde qui compte reste le 403 du serveur.
     await mock(page, 'agent', []);
     await page.goto('/inbox');
-    await page.getByTestId('aide-bouton').click();
+    // Sur l'Inbox, la bulle s'ouvre depuis le menu « Aide » : pas de bouton rond sur « Envoyer ».
+    await page.getByTestId('menu-aide').click();
+    await page.getByTestId('aide-question-menu').click();
     await expect(page.getByTestId('aide-accueil')).toBeVisible();
     await expect(page.getByTestId('aide-recap')).toHaveCount(0);
   });
@@ -86,7 +88,9 @@ test.describe('Le récap d’hier', () => {
   test('un manager le voit : le récap est pour l’encadrement, pas pour les seuls admins', async ({ page }) => {
     await mock(page, 'manager', []);
     await page.goto('/inbox');
-    await page.getByTestId('aide-bouton').click();
+    // Sur l'Inbox, la bulle s'ouvre depuis le menu « Aide » : pas de bouton rond sur « Envoyer ».
+    await page.getByTestId('menu-aide').click();
+    await page.getByTestId('aide-question-menu').click();
     await expect(page.getByTestId('aide-recap')).toBeVisible();
   });
 

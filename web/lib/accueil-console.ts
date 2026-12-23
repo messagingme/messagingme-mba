@@ -51,7 +51,8 @@ export const ETAPES_VISITE: readonly EtapeVisite[] = [
     en: 'Tools: connect your tools (Shopify, HubSpot, your APIs) and put the WhatsApp bubble on your site.',
   },
   {
-    cible: '[data-testid="aide-bouton"]',
+    // La bulle ronde, ou le menu « Aide » là où elle ne flotte pas (l'Inbox, à côté du CSM) : un seul des deux porte la marque.
+    cible: '[data-visite="aide"]',
     fr: 'L’aide : posez une question à tout moment. Elle permet aussi de refaire cette visite.',
     en: 'Help: ask a question at any time. It also lets you take this tour again.',
   },

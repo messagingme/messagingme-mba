@@ -9,10 +9,10 @@ import { Icone } from '@/components/Icone';
 
 /**
  * LA PLANÈTE DES LANGUES (demande de Julien, 2026-12-22) : la même que sur la vitrine, un rond au trait qui ouvre la liste
- * « drapeau + nom », la langue courante cochée. Dans l'en-tête de la console, juste à gauche du logo ; en haut à droite
- * des pages sans session (connexion, inscription, invitation), d'où `cote`.
+ * « drapeau + nom », la langue courante cochée. Toujours en haut à droite : dans l'en-tête de la console, juste à gauche du
+ * menu de compte (demande de Julien, 2026-12-23), et sur les pages sans session (connexion, inscription, invitation).
  */
-export function LocaleToggle({ cote = 'droite', onChoisir }: { cote?: 'gauche' | 'droite'; onChoisir?: (l: Langue) => void }) {
+export function LocaleToggle({ onChoisir }: { onChoisir?: (l: Langue) => void }) {
   const t = useT();
   const { langue, setLangue } = useLocale();
   const [ouvert, setOuvert] = useState(false);
@@ -27,7 +27,7 @@ export function LocaleToggle({ cote = 'droite', onChoisir }: { cote?: 'gauche' |
         <Icone nom="planete" taille="nav" />
       </button>
       {ouvert && (
-        <div role="menu" className={`absolute top-full z-40 mt-2 w-44 rounded-carte border border-ink-200 bg-white p-1 shadow-mm-md ${cote === 'gauche' ? 'left-0' : 'right-0'}`}>
+        <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-44 rounded-carte border border-ink-200 bg-white p-1 shadow-mm-md">
           {LANGUES.map((l) => (
             <button key={l} type="button" role="menuitemradio" aria-checked={langue === l} lang={l} data-testid={`langue-console-${l}`}
               onClick={() => { setLangue(l); setOuvert(false); onChoisir?.(l); }}

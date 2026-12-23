@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: b0f44d
+traduit_de: c6982a
 ---
 # Get guided in the console
 
@@ -9,7 +9,7 @@ The "Messaging Me AI assistant", at the top of the console's panel, is an AI tha
 on WhatsApp: it looks at your workspace, suggests solutions and builds them with you, screen by screen. For
 administrators, with the Pro plan (trial included) and above.
 
-**1. Open it.** Click "Get guided", at the top right of any screen. The panel opens next to the screen, and stays there
+**1. Open it.** Click "Help", at the top right of any screen, then "Get guided". The panel opens next to the screen, and stays there
 when you change page. Say in one sentence what you want: "I would like my customers to book appointments on WhatsApp".
 
 **2. Follow it.** The assistant asks one question at a time. When it talks about a screen, it opens it next to the panel

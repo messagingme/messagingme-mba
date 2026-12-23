@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: e85b23
+source_empreinte: ae7f00
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -13,7 +13,7 @@ Le CSM de la console (l'« Assistant IA de Messaging Me » du panneau) est une I
 voulez faire sur WhatsApp : il regarde votre espace, propose des solutions et les construit avec vous, écran par écran.
 Réservé aux administrateurs, formule Pro (essai compris) et au-dessus.
 
-**1. L'ouvrir.** Cliquez « Me faire accompagner », en haut à droite de n'importe quel écran. Le panneau s'ouvre à côté de
+**1. L'ouvrir.** Cliquez « Aide », en haut à droite de n'importe quel écran, puis « Me faire accompagner ». Le panneau s'ouvre à côté de
 l'écran, et y reste quand vous changez de page. Dites en une phrase ce que vous voulez : « Je voudrais que mes clients
 prennent rendez-vous sur WhatsApp ».
 

@@ -48,15 +48,16 @@ function peutVoirLeRecap(role: string): boolean {
 }
 
 /**
- * `dansEntete` : le bouton se range dans la barre du haut au lieu de flotter en bas à droite. Pour l'Inbox,
- * où le coin bas droit est celui du bouton « Envoyer » : le bouton rond le recouvrait, sur ordinateur comme
- * sur téléphone (mesuré le 2026-09-25).
+ * `dansEntete` : pas de bouton rond, le panneau s'ouvre sous la barre du haut, depuis « Poser une question » du menu
+ * « Aide » (`MenuAide`). Pour l'Inbox, où le coin bas droit est celui du bouton « Envoyer » : le bouton rond le
+ * recouvrait, sur ordinateur comme sur téléphone (mesuré le 2026-09-25). Ouvert ou fermé vit donc dans `AppShell`.
  */
 /** `bienDemarrer` : la coquille ouvre la fenêtre « Bien démarrer » sur cette session (ni Free ni observation). */
-export function BoutonAide({ tenantId, ecranCourant, role, bienDemarrer = false, dansEntete = false }: { tenantId: string; ecranCourant: string; role: string; bienDemarrer?: boolean; dansEntete?: boolean }) {
+export function BoutonAide({ tenantId, ecranCourant, role, bienDemarrer = false, dansEntete = false, ouvert, setOuvert }: {
+  tenantId: string; ecranCourant: string; role: string; bienDemarrer?: boolean; dansEntete?: boolean; ouvert: boolean; setOuvert: (o: boolean) => void;
+}) {
   const t = useT();
   const { locale } = useLocale();
-  const [ouvert, setOuvert] = useState(false);
   const [question, setQuestion] = useState('');
   const [occupe, setOccupe] = useState(false);
   const [fil, setFil] = useState<EchangeAide[]>([]);
@@ -179,19 +180,21 @@ export function BoutonAide({ tenantId, ecranCourant, role, bienDemarrer = false,
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOuvert((o) => !o)}
-        data-testid="aide-bouton"
-        aria-expanded={ouvert}
-        className={dansEntete
-          ? 'flex h-9 w-9 shrink-0 items-center justify-center rounded-controle text-ink-500 transition-colors duration-150 hover:bg-ink-100 hover:text-ink-900'
-          : 'fixed bottom-5 right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-mm-md transition-colors duration-150 hover:bg-brand-700'}
-        title={t('Aide', 'Help')}
-        aria-label={t('Aide', 'Help')}
-      >
-        <Icone nom="aide" taille={dansEntete ? 'nav' : 'grande'} />
-      </button>
+      {/* Son nom n'est pas « Aide » : c'est celui du menu de la barre du haut. */}
+      {!dansEntete && (
+        <button
+          type="button"
+          onClick={() => setOuvert(!ouvert)}
+          data-testid="aide-bouton"
+          data-visite="aide"
+          aria-expanded={ouvert}
+          className="fixed bottom-5 right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-mm-md transition-colors duration-150 hover:bg-brand-700"
+          title={t('Poser une question', 'Ask a question')}
+          aria-label={t('Poser une question', 'Ask a question')}
+        >
+          <Icone nom="aide" taille="grande" />
+        </button>
+      )}
 
       {ouvert && (
         <div
@@ -393,6 +396,8 @@ export function BoutonAide({ tenantId, ecranCourant, role, bienDemarrer = false,
               onChange={(ev) => setQuestion(ev.target.value)}
               maxLength={500}
               data-testid="aide-question"
+              // Ouvert par le menu, qui se referme : sans cela, le clavier repartirait du haut de la page.
+              autoFocus={dansEntete}
               placeholder={t('Votre question…', 'Your question…')}
               className={inputCls}
             />

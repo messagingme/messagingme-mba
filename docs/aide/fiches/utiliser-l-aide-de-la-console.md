@@ -1,10 +1,11 @@
 ---
 source_section: L'aide de la console (bouton flottant, sur tous les écrans) | Le centre d'aide public et « Comment faire » (vitrine et console)
-source_empreinte: c90bae | a67426
+source_empreinte: bc971f | ed99d4
 ---
 # Poser une question à l'aide de la console
 
-Un bouton rond, en bas à droite de chaque écran (dans la barre du haut sur l'Inbox), ouvre un panneau de discussion. Il répond aux questions sur
+Un bouton rond, en bas à droite de chaque écran, ouvre un panneau de discussion. Sur l'Inbox, et quand « Me faire
+accompagner » est ouvert, il s'ouvre par « Aide », en haut à droite, puis « Poser une question ». Il répond aux questions sur
 **l'usage du produit** : comment lancer une campagne, la différence entre un modèle et un scénario, comment
 importer vos contacts.
 
@@ -36,9 +37,9 @@ même jour de la semaine précédente. Trois choses à savoir :
   le même, et il ne bouge plus de la journée.
 
 **Les modes opératoires pas à pas** sont aussi en ligne, dans le centre d'aide (app.messagingme.fr/aide/, en
-anglais app.messagingme.fr/en/help/) : une page par geste, avec les captures de la console. Sur les écrans qui en ont
-une (Accueil, Inbox, Modèles, mini-CRM, Campagnes, Scénario, Offre), le lien « Comment faire » de la barre du haut l'ouvre
-dans un nouvel onglet. Pour connecter votre numéro, il a aussi un guide, qui vous mène à votre cas en quatre
+anglais app.messagingme.fr/en/help/) : une page par geste, avec les captures de la console. Cliquez « Aide », en haut à
+droite de chaque écran, puis « Guide et mode d'emploi » : la page de l'écran où vous êtes s'ouvre dans un nouvel onglet
+(Accueil, Inbox, Modèles, mini-CRM, Campagnes, Scénario, Offre et webhooks), et ailleurs l'accueil du centre d'aide. Pour connecter votre numéro, il a aussi un guide, qui vous mène à votre cas en quatre
 questions, et une page de dépannage, qui dit quoi faire quand ça bloque.
 
 Cette aide est à notre charge : elle ne consomme pas le crédit de votre espace.

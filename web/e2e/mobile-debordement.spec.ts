@@ -150,7 +150,7 @@ test.describe('Mobile : aucune page ne déborde', () => {
   }
 });
 
-test.describe('Le bouton d’aide ne recouvre pas « Envoyer »', () => {
+test.describe('L’aide ne recouvre pas « Envoyer »', () => {
   for (const vue of [{ nom: 'téléphone', taille: TELEPHONE }, { nom: 'ordinateur', taille: { width: 1440, height: 900 } }]) {
     test(`🔴 sur ${vue.nom}`, async ({ page }) => {
       await page.setViewportSize(vue.taille);
@@ -158,13 +158,14 @@ test.describe('Le bouton d’aide ne recouvre pas « Envoyer »', () => {
       await page.goto('/inbox');
       await page.getByRole('button', { name: /Ouvrir la conversation|Open conversation/ }).first().click();
       const envoyer = await page.getByTestId('bouton-envoyer').boundingBox();
-      const aide = await page.getByTestId('aide-bouton').boundingBox();
+      const aide = await page.getByTestId('menu-aide').boundingBox();
+      await expect(page.getByTestId('aide-bouton'), 'la bulle ronde flotte sur l’Inbox').toHaveCount(0);
       expect(envoyer, 'le bouton Envoyer est introuvable').not.toBeNull();
-      expect(aide, 'le bouton d’aide a disparu de l’Inbox').not.toBeNull();
+      expect(aide, 'le menu Aide a disparu de l’Inbox').not.toBeNull();
       const a = aide!;
       const b = envoyer!;
       const recouvre = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-      expect(recouvre, 'le bouton d’aide recouvre « Envoyer »').toBe(false);
+      expect(recouvre, 'le menu Aide recouvre « Envoyer »').toBe(false);
     });
   }
 });

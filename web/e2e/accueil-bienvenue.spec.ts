@@ -84,13 +84,15 @@ test.describe(`L’accueil d’un nouveau membre (${AG})`, () => {
     await expect(page.getByTestId('choix-langue-de')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('la planète, à gauche du logo, ouvre les drapeaux ; le menu du compte ne porte plus la langue', async ({ page }) => {
+  test('la planète, à gauche du menu de compte, ouvre les drapeaux ; ce menu ne porte plus la langue', async ({ page }) => {
     await monter(page, { aFaire: false });
     await page.goto('/accueil');
     const planete = page.getByTestId('langue-console');
+    const compte = page.getByTestId('menu-compte');
     const logo = page.getByRole('img', { name: 'Messaging Me' }).first();
-    expect((await planete.boundingBox())!.x).toBeLessThan((await logo.boundingBox())!.x);
-    await page.getByTestId('menu-compte').click();
+    expect((await planete.boundingBox())!.x).toBeGreaterThan((await logo.boundingBox())!.x);
+    expect((await planete.boundingBox())!.x).toBeLessThan((await compte.boundingBox())!.x);
+    await compte.click();
     await expect(page.getByRole('menu')).not.toContainText('Langue');
     await page.keyboard.press('Escape');
     await planete.click();

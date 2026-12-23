@@ -225,6 +225,7 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
       ],
     });
     await page.goto('/accueil');
+    await page.getByTestId('menu-aide').click();
     await page.getByTestId('bouton-csm').click();
     await expect(page.getByTestId('colonne-csm')).toBeVisible();
     await expect(page.getByTestId('csm-budget')).toHaveText(/10,00 € restants/);
@@ -1136,6 +1137,7 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await monter(page);
     await page.goto('/accueil');
     await expect(page.getByTestId('colonne-csm')).toHaveCount(0);
+    await page.getByTestId('menu-aide').click();
     await page.getByTestId('bouton-csm').click();
     await expect(page.getByTestId('colonne-csm')).toBeVisible();
     await page.reload();
@@ -1143,14 +1145,35 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await page.getByTestId('csm-fermer').click();
     await expect(page.getByTestId('colonne-csm')).toHaveCount(0);
     await page.reload();
-    await expect(page.getByTestId('bouton-csm')).toBeVisible();
+    await page.getByTestId('menu-aide').click();
+    await expect(page.getByTestId('bouton-csm')).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByTestId('colonne-csm')).toHaveCount(0);
+  });
+
+  test('🔴 le panneau ouvert ne cache pas le menu « Aide » : il s’y referme, et la bulle s’y ouvre', async ({ page }) => {
+    await monter(page);
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    for (const largeur of [1100, 1440, 390]) {
+      await page.setViewportSize({ width: largeur, height: 800 });
+      await page.goto('/accueil');
+      await expect(page.getByTestId('colonne-csm')).toBeVisible();
+      await page.getByTestId('menu-aide').click();
+      await expect(page.getByTestId('bouton-csm')).toHaveAttribute('aria-checked', 'true');
+      await page.getByTestId('aide-question-menu').click();
+      await expect(page.getByTestId('aide-panneau')).toBeVisible();
+      await page.getByTestId('aide-panneau').getByRole('button', { name: 'Fermer' }).click();
+      await page.getByTestId('menu-aide').click();
+      await page.getByTestId('bouton-csm').click();
+      await expect(page.getByTestId('colonne-csm')).toHaveCount(0);
+    }
   });
 
   test('un membre qui n’est pas administrateur n’a pas le bouton', async ({ page }) => {
     await monter(page, { role: 'agent' });
     await page.goto('/contacts');
     await expect(page.getByTestId('onglets')).toBeVisible();
+    await page.getByTestId('menu-aide').click();
+    await expect(page.getByTestId('aide-guide')).toBeVisible();
     await expect(page.getByTestId('bouton-csm')).toHaveCount(0);
   });
 
@@ -1158,6 +1181,8 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await monter(page, { offre: 'free' });
     await page.goto('/accueil');
     await expect(page.getByTestId('onglets')).toBeVisible();
+    await page.getByTestId('menu-aide').click();
+    await expect(page.getByTestId('aide-guide')).toBeVisible();
     await expect(page.getByTestId('bouton-csm')).toHaveCount(0);
   });
 });

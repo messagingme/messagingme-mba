@@ -16,6 +16,7 @@ export const NOMS_ICONES = [
   'scenario',
   'automation',
   'aide',
+  'bouee',
   'developpeurs',
   'securite',
   'outils',

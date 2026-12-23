@@ -1,7 +1,7 @@
 ---
 description: Console, Inbox et Performance Lab : les trois onglets de la console Messaging Me, ce que chacun range, et où trouver le compte et les paramètres.
 source_section: Navigation (trois onglets en haut, barre latérale par onglet)
-source_empreinte: 378f94
+source_empreinte: 2d0dbe
 publique: oui
 rubrique: demarrer-console
 rang: 6
@@ -38,7 +38,7 @@ compte (pour changer votre mot de passe), Compte & équipe et la déconnexion.
 Pour un administrateur, **Abonnement** montre l'offre de l'espace (Free, Pro ou Entreprise) et ouvre la page
 Offre, et **Billing** ouvre le portail de Stripe, où vous retrouvez vos factures.
 
-**La planète, en haut à gauche, change la langue de toute l'interface**, y compris les dates, les nombres et les
+**La planète, juste à gauche de ce menu, change la langue de toute l'interface**, y compris les dates, les nombres et les
 pourcentages : français, anglais, espagnol, portugais, allemand, italien ou turc. Votre choix est mémorisé par navigateur, il
 vaut donc pour vous et pas pour vos collègues, et il se fait aussi avant de vous connecter. Sans choix, la console s'ouvre dans la langue de votre
 navigateur si c'est l'une des sept, sinon dans celle du pays d'où vous vous connectez, sinon en anglais.

@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : la barre du haut de la console, un seul bouton « Aide » et la planète à côté du compte
+
+Demande de Julien, captures à l'appui : posée la veille à gauche du logo, la planète des langues ne se voyait pas (« où est le
+sélecteur de langue ? »). Elle passe juste à gauche du menu de compte, et « Comment faire » et « Me faire accompagner » se
+rangent dans un menu « Aide » (`web/components/MenuAide.tsx`, qui remplace `LienCommentFaire`).
+
+- **« Guide et mode d'emploi » est toujours là** : la page de l'écran courant, ou l'accueil du centre d'aide quand l'écran n'a
+  pas la sienne. Avant, le lien disparaissait sur la plupart des écrans.
+- **Un seul « Aide » dans la barre** : sur l'Inbox et à côté du CSM, la bulle d'aide y rangeait son propre bouton, du même nom.
+  Elle s'ouvre désormais par « Poser une question » du menu. Son état ouvert vit donc dans `AppShell`.
+- **Un défaut latent corrigé** : entre 1024 et 1280 px, le volet du CSM (`z-40`) passait devant l'entête (`z-30`), donc devant
+  tout menu qu'elle ouvre. L'entête monte au-dessus de lui tant qu'il est ouvert, jamais au-dessus du tiroir du téléphone.
+- Les e-mails de suivi du CSM disent le nouveau chemin (« Aide », puis « Me faire accompagner »), dans les sept langues : ce
+  texte part avec le prochain déploiement de l'API.
+
 ## 2026-12-23 : un film par blocage dans les e-mails d'aide à la connexion
 
 Plan `docs/superpowers/plans/2026-12-23-films-des-emails-d-aide.md`, demande de Julien. Trois films montés avec les rushes déjà

@@ -12,7 +12,7 @@ n'a pas encore accepté son invitation ne reçoit rien.
 **Dans quelle langue.** L'une des sept de la console : français, anglais, espagnol, portugais, allemand, italien ou
 turc. Au départ, celle de l'écran où vous avez commencé votre inscription : celui où vous avez continué avec Google, ou
 celui d'où vous avez demandé le lien par e-mail. Si un collègue vous a invité, c'est la sienne ; pour un compte plus
-ancien, le français. Vous la changez dans la console : la planète, en haut à gauche, ou « Mon compte », section
+ancien, le français. Vous la changez dans la console : la planète, en haut à droite, ou « Mon compte », section
 « E-mails de Messaging Me ».
 
 **Les alertes de service.** Le crédit IA presque épuisé (sous 0,50 €, une fois par recharge), puis épuisé (vos agents

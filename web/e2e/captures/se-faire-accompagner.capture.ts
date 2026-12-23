@@ -83,7 +83,8 @@ for (const locale of ['fr', 'en'] as Locale[]) {
       await communs(page);
       await page.goto('/accueil');
       await expect(page.getByTestId('csm-message-csm')).toBeVisible();
-      // 1. « Me faire accompagner », en haut à droite : le panneau à côté de l'écran, une question à la fois.
+      // 1. « Aide », en haut à droite, et « Me faire accompagner » coché : le panneau à côté de l'écran, une question à la fois.
+      await page.getByTestId('menu-aide').click();
       await capturer(page, CLE, 1, locale, undefined, 'haut', page.getByTestId('bouton-csm'));
     });
 

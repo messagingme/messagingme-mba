@@ -8,7 +8,7 @@ import { countUnreadConversations, ecrirePreferencesEmails, getMe, getSettings, 
 import { Logo, LogoComplet } from './Logo';
 import { AccountMenu } from './AccountMenu';
 import { LocaleToggle } from './LocaleToggle';
-import { LienCommentFaire } from './LienCommentFaire';
+import { MenuAide } from './MenuAide';
 import { BoutonAide } from './BoutonAide';
 import { PanneauCsm } from './PanneauCsm';
 import { CSM_ECRAN_A_JOUR_EVENT } from '@/lib/api-csm';
@@ -141,7 +141,9 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   /** Le panneau du CSM : fermé au premier rendu (le serveur ne lit pas l'onglet), relu dans l'onglet au montage. */
   const [csmOuvert, setCsmOuvert] = useState(false);
   useEffect(() => { setCsmOuvert(lireCsmOuvert()); }, []);
-  const basculerCsm = (ouvert: boolean): void => { ecrireCsmOuvert(ouvert); setCsmOuvert(ouvert); };
+  /** La bulle d'aide, ouverte par son bouton rond ou par le menu « Aide » ; le panneau du CSM prend sa place. */
+  const [bulleOuverte, setBulleOuverte] = useState(false);
+  const basculerCsm = (ouvert: boolean): void => { ecrireCsmOuvert(ouvert); setCsmOuvert(ouvert); setBulleOuverte(false); };
   /**
    * La version du contenu de la page : le panneau du CSM la fait monter quand il vient d'écrire l'objet que l'écran
    * affiche (4.4), et la page, remontée, relit ses données. La coquille et le panneau, eux, restent.
@@ -407,8 +409,8 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
 
   if (!session) return null;
   if (!autorise(session.role)) return null;
-  // L'écran dont le coin bas droit est pris par une barre d'envoi : le bouton d'aide monte dans l'entête. Le panneau du
-  // CSM ouvert prend ce coin aussi (sa saisie et son bouton « Envoyer »).
+  // L'écran dont le coin bas droit est pris par une barre d'envoi : la bulle d'aide perd son bouton rond et s'ouvre depuis
+  // le menu « Aide » de l'entête. Le panneau du CSM ouvert prend ce coin aussi (sa saisie et son bouton « Envoyer »).
   const panneauCsm = csmPossible && csmOuvert;
   const aideDansEntete = active === 'inbox' || panneauCsm;
 
@@ -679,7 +681,9 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
      * valeurs doivent rester d'accord, 3.5rem ÉTANT h-14.
      */
     <div className={`flex flex-col bg-surface-subtle ${fullBleed ? 'min-h-screen lg:h-screen lg:overflow-hidden' : 'min-h-screen'}`}>
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center border-b border-ink-200 bg-white">
+      {/* À côté du CSM ouvert, l'entête passe au-dessus de son volet (`z-40`) : sinon ses menus (Aide, langue, compte)
+          s'ouvriraient derrière lui sous 1280 px. Pas au-dessus du tiroir du téléphone, qui couvre l'entête. */}
+      <header className={`sticky top-0 ${panneauCsm && !drawerOpen ? 'z-[41]' : 'z-30'} flex h-14 shrink-0 items-center border-b border-ink-200 bg-white`}>
         {/**
           * 🔴 LA ZONE DE GAUCHE FAIT EXACTEMENT LA LARGEUR DE LA COLONNE LATÉRALE (`w-60`, soit 240 px), ET
           * C'EST CE QUI ALIGNE LES ONGLETS SUR SA FIN (2026-09-17, Julien : « console doit demarrer au
@@ -700,18 +704,14 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
           * `spacing.px` dans le thème (`app/inbox/page.tsx`). Changer cette largeur ici, c'est la changer là-bas ;
           * `inbox-dossiers.spec.ts` mesure les deux.
           */}
-        {/* Au téléphone, des marges et un logo plus serrés rendent aux onglets la place que prend la planète (relecture du
-            2026-12-22 : « Console » était coupé à 390 px). */}
+        {/* Au téléphone, des marges et un logo plus serrés rendent aux onglets la place que prennent « Aide » et la planète
+            (relecture du 2026-12-22 : « Console » était coupé à 390 px). */}
         <div className="flex h-full shrink-0 items-center gap-1 px-2 sm:gap-2 sm:px-4 lg:w-60">
           {avecBarreLaterale && (
             <button className="rounded-controle p-1.5 text-ink-500 hover:bg-ink-100 lg:hidden" onClick={() => setDrawerOpen(true)} aria-label={t('Ouvrir le menu', 'Open menu')}>
               <Icone nom="menu" taille="grande" />
             </button>
           )}
-          {/* La langue de l'interface, mémorisée par navigateur (à gauche du logo : demande de Julien, 2026-12-22). Le
-              serveur la retient aussi pour les e-mails du produit : sur ce geste seulement, sans attendre ni rien dire
-              s'il échoue. Pas en observation : cette session n'a pas d'identité à elle. */}
-          <LocaleToggle cote="gauche" onChoisir={(l) => { if (!session.observation) void ecrirePreferencesEmails(session.tenantId, { langue: l }).catch(() => {}); }} />
           <Link href={session.role === 'admin' ? '/accueil' : '/inbox'} className="flex min-w-0 shrink items-center gap-2" title={t('Accueil', 'Home')}>
             <Logo className="h-5 w-auto shrink-0 sm:hidden" />
             <LogoComplet className="hidden h-5 w-auto shrink-0 sm:block" />
@@ -769,23 +769,12 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
         {/* `pr-4` rend au menu de compte la marge que l'entête a perdue : le `px-4` est descendu dans la
             zone de gauche, qui porte désormais une largeur propre. Sans lui, l'avatar colle au bord. */}
         <div className="ml-auto flex shrink-0 items-center gap-1 pr-2 sm:pr-4">
-          {csmPossible && (
-            <button
-              type="button"
-              onClick={() => basculerCsm(!csmOuvert)}
-              aria-pressed={csmOuvert}
-              aria-label={t('Me faire accompagner', 'Get guided')}
-              data-testid="bouton-csm"
-              className={`flex items-center gap-1.5 rounded-controle px-2.5 py-1.5 text-sm font-medium transition-colors duration-150 ${
-                csmOuvert ? 'bg-brand-50 text-brand-700' : 'text-ink-500 hover:bg-ink-100 hover:text-ink-900'
-              }`}
-            >
-              <Icone nom="ia" />
-              <span className="hidden md:inline">{t('Me faire accompagner', 'Get guided')}</span>
-            </button>
-          )}
-          <LienCommentFaire ecran={active} />
-          {aideDansEntete && <BoutonAide tenantId={session.tenantId} ecranCourant={active} role={session.role} bienDemarrer={bienDemarrerOuvert} dansEntete />}
+          <MenuAide ecran={active} csm={csmPossible ? csmOuvert : null} onCsm={() => basculerCsm(!csmOuvert)}
+            onQuestion={aideDansEntete ? () => setBulleOuverte(true) : null} />
+          {/* La langue de l'interface, mémorisée par navigateur (juste à gauche du menu de compte : demande de Julien,
+              2026-12-23). Le serveur la retient aussi pour les e-mails du produit : sur ce geste seulement, sans attendre
+              ni rien dire s'il échoue. Pas en observation : cette session n'a pas d'identité à elle. */}
+          <LocaleToggle onChoisir={(l) => { if (!session.observation) void ecrirePreferencesEmails(session.tenantId, { langue: l }).catch(() => {}); }} />
           <AccountMenu session={session} onLogout={logout} />
         </div>
       </header>
@@ -918,8 +907,9 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
           page par page serait 36 occasions de l'oublier, et le 37e écran ne l'aurait pas. Il n'apparaît pas
           sur les écrans de connexion, qui ne passent pas par cette coquille et où il n'aurait rien à dire.
           `active` est la clé de nav de la page : c'est ce qui rend l'aide contextuelle sans rien demander. */}
-      {/* Sur l'Inbox, il vit dans la barre du haut (`aideDansEntete`) : en bas à droite, il couvrait « Envoyer ». */}
-      {!aideDansEntete && <BoutonAide tenantId={session.tenantId} ecranCourant={active} role={session.role} bienDemarrer={bienDemarrerOuvert} />}
+      {/* Sur l'Inbox et à côté du CSM, sans bouton rond (`aideDansEntete`) : en bas à droite, il couvrait « Envoyer ». */}
+      <BoutonAide tenantId={session.tenantId} ecranCourant={active} role={session.role} bienDemarrer={bienDemarrerOuvert} dansEntete={aideDansEntete}
+        ouvert={bulleOuverte} setOuvert={setBulleOuverte} />
       {/* L'accueil d'un nouveau membre : jamais en Free (sans console) ni pour une session d'observation. */}
       {bienvenue && bienDemarrerOuvert && (
         <AccueilBienvenue tenantId={session.tenantId} admin={session.role === 'admin'} fonctionOuverte={fonctionOuverte}

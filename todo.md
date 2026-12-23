@@ -99,6 +99,14 @@ Ce que les relectures du devis et des fichiers ont laissé :
 - **Un premier import d'un serveur MCP demande un accord alors qu'il ne peut rien retirer** (`import_mcp_tools`) : la console
   ne confirme que si un agent perd un outil. Les arguments ne le disent pas, il faudrait lire l'aperçu.
 
+## 🟡 La barre du haut de la console (2026-12-23, aucun rouge)
+
+- **Les captures du centre d'aide montrent encore l'ancienne barre** (« Me faire accompagner » et « Comment faire » séparés),
+  sauf celle de « Se faire accompagner dans la console ». Aucun geste décrit n'en dépend : à refaire en une fois par
+  `npm run aide:captures`, avec le prochain lot qui touche ces écrans.
+- **En allemand, à 360 px, Performance Lab > Messages & contacts déborde de 28 px** (la carte « Kontakte », ses deux chiffres
+  ne passent pas à la ligne). Déjà vrai avant ce lot, mesuré en production.
+
 ## 🟡 La parité des deux CSM, lot 12 : ce qui reste (2026-12-23, aucun rouge)
 
 - **Un Solo dont la résiliation est programmée garde cette fin en passant en Pro** (`monterAuPro`, `src/stripe/pro.ts`) : la

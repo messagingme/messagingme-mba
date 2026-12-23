@@ -2056,15 +2056,15 @@ export const CATALOGUE = [
         sujet: 'Une correction n’a pas pu être préparée : crédit IA épuisé',
         corps: 'Bonjour,\n\nAprès une mise en ligne dans l’espace {{espace}}, notre suivi a relevé ce qui ne fonctionne pas comme '
           + 'prévu :\n\n{{defauts}}\n\nLe CSM de la console n’a pas pu préparer la correction : le crédit IA de l’espace est '
-          + 'épuisé. Rechargez-le avec « Recharger le crédit IA », puis demandez la correction au CSM de la console (« Me faire '
-          + 'accompagner », en haut à droite de chaque écran).',
+          + 'épuisé. Rechargez-le avec « Recharger le crédit IA », puis demandez la correction au CSM de la console (« Aide », '
+          + 'puis « Me faire accompagner », en haut à droite de chaque écran).',
         bouton: { libelle: 'Recharger le crédit IA', lien: '{{lien_credit}}' },
       },
       en: {
         sujet: 'A fix could not be prepared: AI credit used up',
         corps: 'Hello,\n\nAfter a go-live in the {{espace}} workspace, our follow-up found what does not work as planned:\n\n'
           + '{{defauts}}\n\nThe console’s AI assistant could not prepare the fix: the workspace’s AI credit is used up. Top it '
-          + 'up with “Top up AI credit”, then ask the console’s AI assistant for the fix (“Get guided”, at the top right of '
+          + 'up with “Top up AI credit”, then ask the console’s AI assistant for the fix (“Help”, then “Get guided”, at the top right of '
           + 'every screen).',
         bouton: { libelle: 'Top up AI credit', lien: '{{lien_credit}}' },
       },
@@ -2081,14 +2081,14 @@ export const CATALOGUE = [
         sujet: 'Une correction à reprendre dans l’espace {{espace}}',
         corps: 'Bonjour,\n\nAprès une mise en ligne dans l’espace {{espace}}, notre suivi a relevé ce qui ne fonctionne pas comme '
           + 'prévu :\n\n{{defauts}}\n\nLe CSM de la console n’a pas pu préparer la correction seul. Reprenez-la dans la console '
-          + 'avec lui (« Me faire accompagner », en haut à droite de chaque écran), ou demandez-la à Claude.',
+          + 'avec lui (« Aide », puis « Me faire accompagner », en haut à droite de chaque écran), ou demandez-la à Claude.',
         bouton: { libelle: 'Ouvrir la console', lien: '{{lien_console}}' },
       },
       en: {
         sujet: 'A fix to pick up in the {{espace}} workspace',
         corps: 'Hello,\n\nAfter a go-live in the {{espace}} workspace, our follow-up found what does not work as planned:\n\n'
           + '{{defauts}}\n\nThe console’s AI assistant could not prepare the fix on its own. Pick it up in the console with '
-          + 'the assistant (“Get guided”, at the top right of every screen), or ask Claude.',
+          + 'the assistant (“Help”, then “Get guided”, at the top right of every screen), or ask Claude.',
         bouton: { libelle: 'Open the console', lien: '{{lien_console}}' },
       },
     },

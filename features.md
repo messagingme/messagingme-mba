@@ -392,8 +392,8 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
 - ✅ **La console en SEPT LANGUES** (2026-12-22, plan `2026-12-22-console-six-langues` ; français et anglais avant) :
   français, anglais, espagnol, portugais du Brésil, allemand, italien, turc. Un petit drapeau par langue, un clic, et TOUTE
   l'interface change, l'assistant de campagne compris (il n'existait qu'en français). Le choix se fait **à la première
-  question de la fenêtre de bienvenue** (« Choisissez votre langue »), puis par **la petite planète à gauche du logo**,
-  qui ouvre les drapeaux (la même que sur la vitrine), aussi **avant connexion**
+  question de la fenêtre de bienvenue** (« Choisissez votre langue »), puis par **la petite planète, en haut à droite,
+  juste à gauche du menu de compte**, qui ouvre les drapeaux (la même que sur la vitrine), aussi **avant connexion**
   (connexion, inscription, mot de passe oublié, invitation) ; il est mémorisé par navigateur. **Sans choix, la console
   s'ouvre dans la bonne langue** : celle du navigateur si c'est l'une des sept, sinon celle du pays d'où l'on se connecte
   (le Brésil et le Portugal en portugais, l'Autriche en allemand, la Turquie en turc…), sinon l'anglais. La documentation des développeurs
@@ -2941,7 +2941,7 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 
 ## Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
 
-Le bouton « Me faire accompagner », en haut à droite de chaque écran, ouvre à côté de l'écran le panneau d'un CSM
+« Me faire accompagner », dans le menu « Aide » en haut à droite de chaque écran, ouvre à côté de l'écran le panneau d'un CSM
 virtuel : une IA qui mène la mise en place d'un besoin, du premier mot au bouton de mise en ligne. La personne dit en une
 phrase ce qu'elle veut faire sur WhatsApp ; le CSM regarde l'espace, propose des solutions du catalogue, puis les
 construit avec elle, écran par écran. Il le dit à l'ouverture d'une séance : c'est une IA, et ce qu'il propose se relit
@@ -3126,8 +3126,8 @@ qui répond aux clients, la relance Calendly.
 
 ## L'aide de la console (bouton flottant, sur tous les écrans)
 
-Un bouton rond en bas à droite de chaque écran connecté (sauf l'Inbox, où il est dans la barre du haut : en bas,
-il recouvrait « Envoyer ») ouvre un panneau de discussion. Il répond aux
+Un bouton rond en bas à droite de chaque écran connecté ouvre un panneau de discussion (sur l'Inbox et à côté du CSM, il
+s'ouvre par « Poser une question » du menu « Aide » : en bas, le bouton recouvrait « Envoyer »). Il répond aux
 questions sur **l'usage du produit** : comment lancer une campagne, la différence entre un modèle et un
 scénario, comment importer des contacts.
 
@@ -3213,9 +3213,9 @@ scénario, comment importer des contacts.
   et le mettre à jour ; connecter son numéro, répondre à un client, préparer et lancer une campagne) disent quoi demander à Claude, les outils qu'il
   appelle et ce qu'il répond. La page des campagnes dit que l'offre Pro est demandée ; l'accueil du centre aussi.
 - ✅ **« Aide » dans le menu de la vitrine**, au bureau, dans le menu du téléphone et en pied de page.
-- ✅ **« Comment faire » dans la console** : dans la barre du haut des écrans qui ont leur page (Accueil, Inbox,
-  Modèles, mini-CRM, Campagnes, Scénario, Offre), un lien ouvre la page du centre d'aide, dans la langue de la console, dans
-  un nouvel onglet. Sous 1 024 px de large, l'icône seule.
+- ✅ **Un seul bouton « Aide » dans la barre du haut de la console** (2026-12-23) : il ouvre « Guide et mode d'emploi », la
+  page du centre d'aide de l'écran courant (Accueil, Inbox, Modèles, mini-CRM, Campagnes, Scénario, Offre, webhooks) ou
+  l'accueil du centre, dans un nouvel onglet, et « Me faire accompagner », pour qui y a droit. Au téléphone, l'icône seule.
 - ✅ **Un film court sur les six pages qui montrent un geste dans la console** (connecter son numéro, se repérer,
   répondre dans l'Inbox, faire approuver un modèle, importer ses contacts, lancer une campagne), en français et en
   anglais : la vraie console, étape par étape, le geste pointé et agrandi, sous-titré, sans son, une minute environ.
