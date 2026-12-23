@@ -7,6 +7,14 @@ export interface ColumnSuggestion {
   suggestedKey?: string;
 }
 
+/**
+ * 🔴 Ce qu'on lit d'un nom de colonne, au plus. La reconnaissance tourne dans le fil principal, après la lecture du CSV par
+ * le worker : un fichier piégé (un guillemet jamais fermé) n'a qu'un en-tête, de 660 000 caractères, et chaque alias le
+ * redécoupait en mots. La boucle perdait 0,4 s sur la CI (`tests/http-import.test.ts`, rouge trois fois en deux jours). 255 :
+ * le plus long nom de colonne d'un tableau Excel.
+ */
+const NOM_LU_MAX = 255;
+
 function norm(h: string): string {
   return h
     .normalize('NFD')
@@ -32,28 +40,30 @@ const CUSTOM_KEYS: Record<string, string[]> = {
   email: ['email', 'mail', 'courriel', 'e mail', 'adresse mail'],
 };
 
-function matches(normalized: string, alias: string): boolean {
+function matches(normalized: string, mots: ReadonlySet<string>, alias: string): boolean {
   // alias multi-mots : sous-chaîne ; alias mono-mot : match d'un token entier.
-  if (alias.includes(' ')) return normalized.includes(alias);
-  return normalized.split(' ').includes(alias);
+  return alias.includes(' ') ? normalized.includes(alias) : mots.has(alias);
 }
 
 /** Suggère une cible pour chaque en-tête CSV (alias FR + EN). */
 export function recognizeColumns(headers: string[]): ColumnSuggestion[] {
   return headers.map((header) => {
-    const n = norm(header);
-    if (STANDARD.phone.some((a) => matches(n, a)) || PHONE_EXACT.includes(n)) {
+    const lu = header.slice(0, NOM_LU_MAX);
+    const n = norm(lu);
+    const mots = new Set(n.split(' '));
+    const un = (aliases: readonly string[]): boolean => aliases.some((a) => matches(n, mots, a));
+    if (un(STANDARD.phone) || PHONE_EXACT.includes(n)) {
       return { header, target: 'phone' };
     }
-    if (PRENOM.some((a) => matches(n, a))) {
+    if (un(PRENOM)) {
       return { header, target: 'custom', suggestedKey: 'prenom' };
     }
-    if (STANDARD.name.some((a) => matches(n, a))) {
+    if (un(STANDARD.name)) {
       return { header, target: 'name' };
     }
     for (const [key, aliases] of Object.entries(CUSTOM_KEYS)) {
-      if (aliases.some((a) => matches(n, a))) return { header, target: 'custom', suggestedKey: key };
+      if (un(aliases)) return { header, target: 'custom', suggestedKey: key };
     }
-    return { header, target: 'custom', suggestedKey: slugify(header) };
+    return { header, target: 'custom', suggestedKey: slugify(lu) };
   });
 }

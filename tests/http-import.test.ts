@@ -733,9 +733,10 @@ describe('import : plafond de corps dédié et refus lisible', { timeout: 30_000
     // placés) figeait l'API pour tous les espaces. Il se lit désormais dans un worker.
     const app = inject(new FakeContacts(), new FakeFields());
     await app.ready(); // le démarrage du serveur ne doit pas entrer dans la mesure
+    // Le corps se fabrique AVANT la mesure : c'est le travail du client, et il occupe le même fil que le serveur ici.
+    const payload = JSON.stringify({ csv: csvLent(TRES_LENT), optIn: true });
     for (const url of ['/tenants/t1/contacts/import/preview', '/tenants/t1/contacts/import']) {
-      const { retard, duree, resultat } = await retardPendant(() =>
-        app.inject({ method: 'POST', url, ...auth(), payload: { csv: csvLent(TRES_LENT), optIn: true } }));
+      const { retard, duree, resultat } = await retardPendant(() => app.inject({ method: 'POST', url, ...auth(), payload }));
       expect(resultat.statusCode, url).not.toBe(500);
       expect(duree, url).toBeGreaterThan(500);
       expect(retard, url).toBeLessThan(duree / 4);

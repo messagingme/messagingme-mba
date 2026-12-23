@@ -5,6 +5,20 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : un nom de colonne démesuré ne bloque plus l'import, et la CI ne rougit plus pour lui
+
+Le test « un fichier lent à lire ne bloque pas la boucle d'événements » (`tests/http-import.test.ts`) a rougi quatre fois en
+deux jours, sur des commits sans rapport : 0,33 à 0,41 s perdues pour un quart de 1,3 s permis.
+
+- **Ce n'était pas la malchance** : relancé, il a rougi de nouveau. Le CSV se lit bien dans un worker, mais ses colonnes se
+  reconnaissent ensuite dans le fil principal, et chaque alias (« téléphone », « nom »...) redécoupait l'en-tête entier en mots. Le
+  fichier d'essai n'a qu'un en-tête, de 660 000 caractères. Les 255 premiers se lisent désormais, découpés une fois.
+- **Pourquoi maintenant** : le fichier d'essai d'avant le 22 décembre durait 13 s par une faille de papaparse, corrigée depuis ; ce
+  coût s'y perdait. Raccourci à 1,3 s, il l'a rendu visible.
+- **Le test mesurait aussi le client** : la fabrication du corps de la requête occupait le même fil. Elle se fait avant la mesure.
+- **La règle** : un seuil qui flotte autour de sa limite se cherche avant de se relever. Le relever à la moitié aurait fait taire
+  un vrai blocage.
+
 ## 2026-12-23 : les essais de la parité rejoués en production, et le webhook sortant enfin entouré
 
 Le lot des essais (`d92549b9b`, déploiement 51416890718) rejoué dans la SANDBOX, point par point. La ligne du champ écrit est

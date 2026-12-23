@@ -34,4 +34,13 @@ describe('recognizeColumns', () => {
     expect(cmd?.target).toBe('custom');
     expect(cmd?.suggestedKey).toBe('numero_de_commande');
   });
+
+  it('🔴 d’un en-tête démesuré, seul le début se lit : un fichier piégé n’en a qu’un, de 660 000 caractères', () => {
+    // Lu en entier, le « téléphone » de la fin ferait de cette colonne un numéro, et la boucle paierait sa longueur.
+    const [s] = recognizeColumns([`${'a '.repeat(330_000)}telephone`]);
+    expect(s?.target).toBe('custom');
+    expect(s?.suggestedKey?.length).toBeLessThan(256);
+    // L'en-tête, lui, reste entier : c'est la clé de la colonne dans les rangées.
+    expect(s?.header.length).toBe(660_009);
+  });
 });
