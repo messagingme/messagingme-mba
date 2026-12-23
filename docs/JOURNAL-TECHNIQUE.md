@@ -5,6 +5,14 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-23 : une capture d'écran lue par l'agent d'aide n'est plus coupée
+
+Premier essai réel de l'aide WhatsApp : le message est parti seul, une fois, l'agent a répondu et lu les photos, mais la
+description de la seconde s'arrêtait au milieu d'une phrase, sans erreur. `google/gemini-2.5-flash` réfléchit avant d'écrire, et
+sa réflexion compte dans `max_tokens` : 770 jetons sur 800, quatre lectures sur quatre coupées. Sans elle (`sansReflexion`,
+`GatewayChatClient`), quatre sur quatre complètes, deux fois plus vite, deux à trois fois moins cher. Une lecture coupée se dit
+désormais à l'agent (`[lecture coupée ici]`). Aucun test ne le voyait : le faux modèle rendait toujours une réponse finie.
+
 ## 2026-12-23 : mes espaces et les autres, dans trois onglets de `/ops`
 
 Demande de Julien : distinguer, dans Clients, Activation et Connexions, les espaces créés ou gérés avec sa boîte mail de tous

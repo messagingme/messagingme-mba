@@ -94,7 +94,7 @@ export async function lireCapture(
     const mime = signatureImage(octets);
     if (mime === null) throw new Error('ce fichier n’est pas une image lisible');
     const r = await deps.completer({
-      tenantId, modele: deps.modele, signal, maxTokens: 800,
+      tenantId, modele: deps.modele, signal, maxTokens: 800, sansReflexion: true,
       messages: [{
         role: 'user',
         content: [
@@ -105,7 +105,9 @@ export async function lireCapture(
     });
     const lu = (r.texte ?? '').trim();
     if (lu === '') throw new Error('le modèle n’a rien relevé');
-    const texte = `${message.legende ? `${message.legende}\n` : ''}[Image envoyée par la personne. Ce qu’on y voit :]\n${lu}`;
+    // Une lecture coupée se dit : sans cela, l'agent prend un morceau d'écran pour l'écran entier.
+    const coupee = r.finish === 'length' ? ' [lecture coupée ici]' : '';
+    const texte = `${message.legende ? `${message.legende}\n` : ''}[Image envoyée par la personne. Ce qu’on y voit :]\n${lu}${coupee}`;
     if (!await deps.ranger(tenantId, message.id, Array.from(texte).slice(0, TEXTE_CAPTURE_MAX).join(''), deps.modele)) return;
     const f = deps.facturation;
     const montant = prixClientMicroEur(r.usage.coutDollars, f.tauxEurParDollar, await f.commissionPour(tenantId));

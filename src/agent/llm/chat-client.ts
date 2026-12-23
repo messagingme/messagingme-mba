@@ -151,6 +151,11 @@ export class GatewayChatClient {
     cacheAuto?: boolean;
     /** Le plafond de jetons de la réponse (`max_tokens`) : une réponse qui s'étire ne dépasse pas le délai de l'appelant. */
     maxTokens?: number;
+    /**
+     * Coupe la réflexion d'un modèle qui réfléchit avant d'écrire. 🔴 Elle compte dans `maxTokens` : `google/gemini-2.5-flash`
+     * en dépensait 770 sur 800 et rendait une phrase coupée (mesuré le 2026-12-23). Absent : rien ne change.
+     */
+    sansReflexion?: boolean;
   }): Promise<ReponseChat> {
     // Résolue ici, hors de `withRetry` : pas une lecture de base par rejeu pour une valeur qui ne change pas.
     const cle = await this.cleDe(input.tenantId);
@@ -163,6 +168,7 @@ export class GatewayChatClient {
             messages: input.messages,
             ...(input.cacheAuto === true ? { providerOptions: { gateway: { caching: 'auto' } } } : {}),
             ...(input.maxTokens !== undefined ? { max_tokens: input.maxTokens } : {}),
+            ...(input.sansReflexion === true ? { reasoning: { enabled: false } } : {}),
             // Forme Chat Completions : le schéma vit sous `function.parameters` (la forme Responses le met à la
             // racine) ; se tromper fait refuser le corps en 400.
             ...(input.outils?.length

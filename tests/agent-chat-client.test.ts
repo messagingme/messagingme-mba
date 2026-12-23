@@ -134,6 +134,16 @@ describe('GatewayChatClient (tâche 14)', () => {
     expect(t.appels[0]?.body).not.toHaveProperty('tools');
   });
 
+  it('🔴 `sansReflexion` coupe la réflexion du modèle ; sans lui, la clé est ABSENTE du corps', async () => {
+    const http = new FauxTransport([ok(REPONSE_REELLE)]);
+    const client = new GatewayChatClient('cle', http);
+    const appel = { tenantId: 't1', modele: 'm', messages: [{ role: 'user' as const, content: 'x' }], maxTokens: 800 };
+    await client.completer({ ...appel, sansReflexion: true });
+    await client.completer(appel);
+    expect(http.appels[0]!.body).toMatchObject({ max_tokens: 800, reasoning: { enabled: false } });
+    expect(http.appels[1]!.body).not.toHaveProperty('reasoning');
+  });
+
   it('lit les appels d outils décidés par le modèle', async () => {
     const avecOutil = {
       choices: [{

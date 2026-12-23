@@ -52,12 +52,12 @@ describe('l’image chez WhatsApp', () => {
   });
 });
 
-function monter(o: Partial<DepsCapture> & { acces?: 'ok' | 'epuise'; texte?: string | null; range?: boolean } = {}) {
+function monter(o: Partial<DepsCapture> & { acces?: 'ok' | 'epuise'; texte?: string | null; finish?: string; range?: boolean } = {}) {
   const ranges: unknown[][] = [];
   const debits: unknown[][] = [];
   const completer = vi.fn(async () => ({
     texte: o.texte === undefined ? 'Fenêtre de Meta. « Ce numéro est déjà enregistré ».' : o.texte,
-    appelsOutils: [], finish: 'stop', usage: { tokensIn: 1, tokensOut: 1, tokensCaches: 0, coutDollars: 0.001 },
+    appelsOutils: [], finish: o.finish ?? 'stop', usage: { tokensIn: 1, tokensOut: 1, tokensCaches: 0, coutDollars: 0.001 },
   }));
   const deps: DepsCapture = {
     telecharger: async () => PNG,
@@ -84,6 +84,16 @@ describe('lireCapture', () => {
     expect(natureDuMouvement('conso', NOTE_CAPTURE)).toBe('transcription');
     const { messages } = (m.completer.mock.calls[0] as unknown as [{ messages: Array<{ content: Array<Record<string, unknown>> }> }])[0];
     expect(messages[0]!.content[1]).toEqual({ type: 'image_url', image_url: { url: `data:image/png;base64,${PNG.toString('base64')}` } });
+  });
+
+  it('🔴 lit sans réflexion, qui mangeait la limite de jetons ; une lecture coupée se dit à l’agent', async () => {
+    const entiere = monter();
+    await lireCapture(entiere.deps, 't1', message);
+    expect(entiere.completer).toHaveBeenCalledWith(expect.objectContaining({ sansReflexion: true, maxTokens: 800 }));
+    expect(entiere.ranges[0]![2]).not.toContain('coupée');
+    const coupee = monter({ texte: 'Il s’agit d’une fenêtre de Meta, pour l’ajout d’un numéro', finish: 'length' });
+    await lireCapture(coupee.deps, 't1', message);
+    expect(coupee.ranges[0]![2]).toMatch(/d’un numéro \[lecture coupée ici\]$/);
   });
 
   it('🔴 ne lève jamais : image perdue, fichier qui n’est pas une image, modèle muet, crédit épuisé', async () => {
