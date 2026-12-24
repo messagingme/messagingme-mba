@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { DisconnectReason } from '@whiskeysockets/baileys';
 import type { CompteApplication, ComptesApplication, StatutCompte } from '../src/application/comptes';
 import { creerGestionnaireSessions, ErreurApplication, type JobEntrant } from '../src/application/sessions';
@@ -220,7 +220,22 @@ describe('le gestionnaire des sessions', () => {
     // Une panne ordinaire (un 500, un délai) n'est PAS un refus : on ne gèle jamais sur un doute.
     const panne = new Error('Connection Closed');
     session.envoyer = async () => { throw Object.assign(panne, { output: { statusCode: 428 } }); };
+    const journal = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await g.envoyer('c1', '33612345678@s.whatsapp.net', 'Bonjour').catch((e: unknown) => e)).toBe(panne);
+    // La raison s'écrit, sans le numéro du contact ni le texte : l'appelant, lui, ne lit que « injoignable ».
+    const trace = journal.mock.calls.flat().join(' ');
+    journal.mockRestore();
+    expect(trace).toContain('application_envoi_echoue');
+    expect(trace).toContain('Connection Closed');
+    expect(trace).not.toMatch(/33612345678|Bonjour/);
+    // Le code de WhatsApp (`data`), ou celui de fermeture quand Baileys rejette avec un simple nombre.
+    for (const [rejet, attendu] of [[Object.assign(new Error('bad-request'), { data: 400 }), '"code":400'], [428, '"code":428']] as const) {
+      const lignes = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      session.envoyer = async () => { throw rejet; };
+      expect(await g.envoyer('c1', '33612345678@s.whatsapp.net', 'Bonjour').catch((e: unknown) => e)).toBe(rejet);
+      expect(lignes.mock.calls.flat().join(' ')).toContain(attendu);
+      lignes.mockRestore();
+    }
     session.envoyer = async () => { throw new Error('délai de 4630 ms dépassé'); };
     expect(await g.envoyer('c1', '33612345678@s.whatsapp.net', 'Bonjour').catch((e: unknown) => e)).not.toBeInstanceOf(ErreurApplication);
     expect(comptes.touches).toEqual([]);

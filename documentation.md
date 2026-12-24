@@ -435,6 +435,9 @@ identifiant de contact ni texte : son identifiant, la remise (`notify` ou `appen
 `CIPHERTEXT`, la raison donnée par Baileys (`traceDuMessageSansContenu`) ; la fin de la remise de ce qui attendait
 pendant une coupure se trace aussi (« messages en attente remis »). ⚠️ Mesuré (essai 152) : un message reçu pendant une
 coupure du service n'arrive qu'à la remise en ligne du téléphone de l'entreprise.
+🔴 Notre propre identifiant masqué se lit sur l'état (`state.creds.me`), jamais sur `sock.user` : Baileys fige `user` à
+l'ouverture du socket, et WhatsApp ne donne l'identifiant qu'une fois la connexion faite. Un envoi raté s'écrit dans le
+journal du service (`application_envoi_echoue`) ; l'appelant, lui, ne lit que « injoignable ».
 
 **Écrire en premier sur la filière application** (plan `docs/superpowers/plans/2026-10-23-shopify-numero-qr.md`). Tout
 message qui ne répond pas à un message reçu du contact dans les 24 heures (même règle que l'API, `FENETRE_SERVICE_MS`)

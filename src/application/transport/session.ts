@@ -324,12 +324,18 @@ export async function ouvrirSession(
     }
   });
 
+  // 🔴 Notre identifiant masqué se lit sur l'état, jamais sur `sock.user` : Baileys 6.7.23 recopie son socket d'une couche à
+  // l'autre (`...sock`), ce qui fige `user` à l'ouverture, et WhatsApp ne donne l'identifiant qu'une fois la connexion faite.
+  // Après un QR code, chaque réponse partait donc au numéro, et l'envoi échouait (« bad-request »), jusqu'à la reprise
+  // suivante de la session (vécu le 2026-12-24).
+  const adresser = (destinataire: string) => adresseDeReponse(destinataire, correspondances, state.creds.me?.lid);
+
   return {
-    envoyer: envoyeur(sock, envois, (destinataire) => adresseDeReponse(destinataire, correspondances, sock.user?.lid)),
+    envoyer: envoyeur(sock, envois, adresser),
     async verifier(numero) {
       if (!(await resoudreDestinataire(sock, correspondances, numero)).present) return { present: false, adresse: null };
       // L'adresse que prendra l'envoi qui suit, calculée comme lui : c'est ce qu'un « En attente » sur le mobile interroge.
-      const adresse = await adresseDeReponse(`${numero}@s.whatsapp.net`, correspondances, sock.user?.lid);
+      const adresse = await adresser(`${numero}@s.whatsapp.net`);
       return { present: true, adresse: adresse.endsWith('@lid') ? 'lid' : 'numero' };
     },
     fermer() {

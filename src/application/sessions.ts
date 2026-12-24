@@ -1,4 +1,5 @@
 import { DisconnectReason } from '@whiskeysockets/baileys';
+import { journaliser } from '../lib/journal';
 import type { CompteApplication, ComptesApplication, StatutCompte } from './comptes';
 import { reprendAuDemarrage } from './comptes';
 import { ErreurApplication, type Verification } from './interne';
@@ -195,6 +196,14 @@ export function creerGestionnaireSessions(d: DepsSessions): GestionnaireSessions
         // Un refus de WhatsApp a sa raison (il gèle les premiers messages du compte) ; tout le reste repart tel quel,
         // lu comme une panne : on ne gèle jamais sur un doute.
         if (estRefus463(err)) throw new ErreurApplication('refuse_whatsapp', `compte ${compteId} : WhatsApp a refusé le message (463)`);
+        // Le client du service n'en garde que « injoignable » : la raison ne s'écrit qu'ici, sans le destinataire ni le texte.
+        // Baileys rejette parfois avec un simple nombre (le code de fermeture), et range le code de WhatsApp dans `data`.
+        const code = typeof err === 'number' ? err : (err as { data?: unknown } | null)?.data;
+        journaliser('error', 'application_envoi_echoue', {
+          compte: compteId,
+          err: err instanceof Error ? err.message.slice(0, 200) : 'sans message',
+          ...(typeof code === 'number' ? { code } : {}),
+        });
         throw err;
       }
       // L'activité compte dans les deux sens pour la mise en sommeil. Un échec ici ne fait pas croire à un envoi perdu.

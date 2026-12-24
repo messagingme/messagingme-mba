@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : après un QR code, l'assistant WhatsApp ne pouvait plus répondre
+
+À 11 h 54, première question posée à l'assistant après le QR code de 11 h 36 : la réponse est rédigée, l'envoi échoue en 0,15 s, le
+fil passe à l'équipe et l'alerte Telegram part. Le worker n'écrivait que « service_injoignable », et le service rien du tout.
+
+- **La cause** : pour répondre à l'identifiant masqué d'un contact, il faut connaître le nôtre. Le code le lisait sur `sock.user`,
+  que Baileys 6.7.23 fige à l'ouverture du socket (ses couches se recopient par `...sock`). WhatsApp ne donne cet identifiant
+  qu'une fois la connexion faite : juste après un QR code, il manquait donc jusqu'à la reprise suivante de la session. La réponse
+  partait au numéro, et l'envoi échoue (« bad-request », relu en rejouant l'envoi à la main). Que l'identifiant masqué suffise à
+  le rétablir se prouve par une vraie réponse reçue (essai 428), pas par le test.
+- **Pourquoi personne ne l'avait vu** : le 23, un déploiement avait relancé le service entre le QR code et l'essai.
+- **Le correctif** : l'identifiant se lit sur l'état, que Baileys tient à jour ; et la raison d'un envoi raté s'écrit enfin.
+- **La règle** : après un QR code, l'essai qui compte est une RÉPONSE envoyée, jamais « le compte est relié » ni « le numéro
+  s'affiche ».
+
 ## 2026-12-24 : la console, les e-mails et le support au nom de l'agence
 
 Lot 2 de la marque blanche, étapes 3 et 4. Le client d'une agence ne lit plus notre nom dans la console, dans ses e-mails de
