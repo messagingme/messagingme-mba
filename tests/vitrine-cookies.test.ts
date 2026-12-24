@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { runInNewContext } from 'node:vm';
 import { lire, pagesHtml } from './vitrine-lecture';
+import { lireArrivee } from '../web/lib/arrivee';
 
 /**
  * LES COOKIES DE LA VITRINE NE PARTENT QU'AVEC L'ACCORD, USAGE PAR USAGE (plan docs/superpowers/plans/2026-11-06-ga4-vitrine.md).
@@ -358,6 +359,15 @@ describe('le lien vers la console', () => {
     expect(clic(monter({ recherche: '?fbclid=abc' })).get('src')).toBe('facebook | /');
     expect(clic(monter()).get('src')).toBe('direct | /');
     expect(clic(monter({ page: '/tarifs/', referent: 'https://app.messagingme.fr/' })).get('src')).toBe('site | /tarifs/');
+  });
+
+  it('🔴 chaque lien d’inscription du site nomme sa page pour qui le lit sans cliquer (un assistant IA) ; un vrai clic la remplace', () => {
+    const liens = pagesHtml().flatMap((p) => [...lire(p).matchAll(/https:\/\/console\.messagingme\.app\/signup[^"\s<]*/g)].map((m) => ({ p, u: m[0].replace(/&amp;/g, '&') })));
+    expect(liens.length).toBeGreaterThan(0);
+    for (const { p, u } of liens) expect(lireArrivee(new URL(u).search, '', '/signup').provenance, p).toMatch(/^site-(accueil|demarrer|shopify|saas)$/);
+    const lien = { hostname: 'console.messagingme.app', pathname: '/signup', href: liens[0]!.u };
+    monter({ page: '/tarifs/', referent: 'https://www.google.com/' }).cliquerLien(lien);
+    expect(new URL(lien.href).searchParams.getAll('src')).toEqual(['www.google.com | /tarifs/']);
   });
 
   it('🔴 la première page de la visite ne se garde d’une page à l’autre qu’avec la mesure acceptée', () => {

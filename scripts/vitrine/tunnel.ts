@@ -35,12 +35,20 @@ const logo = (cle: Assistant): string =>
 /** La page qui porte le tunnel seul ; `?offre=` (free, pro, business, entreprise) y répond à la première question (`site.js`). */
 export const DEMARRER: Readonly<Record<Langue, string>> = { fr: '/demarrer/', en: '/en/get-started/' };
 /**
+ * La page où l'adresse d'inscription est LUE sans être cliquée (un assistant IA la donne, quelqu'un la recopie) : `/ops`
+ * dit alors « Venu de site-demarrer ». Un vrai clic la remplace par la vraie origine (`decorer`, `site/site.js`).
+ * L'accueil, écrit à la main, porte `site-accueil`.
+ */
+const PAGE_LUE: Readonly<Record<Origine, string>> = { generique: 'site-demarrer', shopify: 'site-shopify', saas: 'site-saas' };
+/**
  * L'inscription qui mène à la souscription du Pro (`?offre=pro`, `arriveeDUnNouvelEspace`, `web/lib/session.ts`), jamais
  * au tunnel de la Free, qui est le chemin d'une inscription sans ce drapeau.
  */
-export const inscriptionPro = (langue: Langue): string => `${CONSOLE}/signup?offre=pro${langue === 'en' ? '&amp;lang=en' : ''}`;
+export const inscriptionPro = (langue: Langue, origine: Origine): string =>
+  `${CONSOLE}/signup?offre=pro&amp;src=${PAGE_LUE[origine]}${langue === 'en' ? '&amp;lang=en' : ''}`;
 /** Le Solo par la console (2026-12-17) : l'espace créé, la console pose « Quelle formule voulez-vous ? », Solo compris. */
-export const inscription = (langue: Langue): string => `${CONSOLE}/signup${langue === 'en' ? '?lang=en' : ''}`;
+export const inscription = (langue: Langue, origine: Origine): string =>
+  `${CONSOLE}/signup?src=${PAGE_LUE[origine]}${langue === 'en' ? '&amp;lang=en' : ''}`;
 
 const deux = (l: readonly [string, string]) => `${l[0]} <span class="sec-accent">${l[1]}</span>`;
 
@@ -251,11 +259,11 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
         // Le Solo par la console (2026-12-17) : l'espace créé sans formule, la console la fait choisir.
         '          <div class="bt-appels" data-offre="pro">',
         `            <p class="bt-appels-titre">${a.pro}</p>`,
-        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscriptionPro(langue)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
+        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscriptionPro(langue, origine)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
         '          </div>',
         '          <div class="bt-appels" data-offre="solo">',
         `            <p class="bt-appels-titre">${a.solo}</p>`,
-        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscription(langue)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
+        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscription(langue, origine)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
         '          </div>',
       ]
       : [

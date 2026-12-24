@@ -422,6 +422,7 @@ describe('le tunnel du numéro WhatsApp', () => {
     for (const p of PAGES) {
       const html = lire(fichierDe(p.adresse));
       const t = TEXTES_TUNNEL[p.langue];
+      const lue = { generique: 'site-demarrer', shopify: 'site-shopify', saas: 'site-saas' }[p.origine];
       const plugin = p.langue === 'fr' ? '/developpeurs/installer-le-plugin/' : '/en/developers/install-the-plugin/';
       for (const x of t.issues) {
         if (x.contact) continue;
@@ -431,9 +432,9 @@ describe('le tunnel du numéro WhatsApp', () => {
           // console ; pas de demande à coller. Le Solo (2026-12-17) : l'inscription sans formule, la console la fait
           // choisir. Un bloc par offre, chacun marqué.
           expect(article, `${p.adresse} : ${x.id}`).toContain(`<div class="bt-appels" data-offre="pro">`);
-          expect(article, `${p.adresse} : ${x.id}`).toContain(`href="https://console.messagingme.app/signup?offre=pro${p.langue === 'en' ? '&amp;lang=en' : ''}"`);
+          expect(article, `${p.adresse} : ${x.id}`).toContain(`href="https://console.messagingme.app/signup?offre=pro&amp;src=${lue}${p.langue === 'en' ? '&amp;lang=en' : ''}"`);
           expect(article, `${p.adresse} : ${x.id}`).toContain(`<div class="bt-appels" data-offre="solo">`);
-          expect(article, `${p.adresse} : ${x.id}`).toContain(`href="https://console.messagingme.app/signup${p.langue === 'en' ? '?lang=en' : ''}"`);
+          expect(article, `${p.adresse} : ${x.id}`).toContain(`href="https://console.messagingme.app/signup?src=${lue}${p.langue === 'en' ? '&amp;lang=en' : ''}"`);
           expect(article, `${p.adresse} : ${x.id}`).toContain(`href="${x.pasAPas}"`);
           expect(article, `${p.adresse} : ${x.id}`).not.toContain('data-copier');
           expect(existsSync(join(process.cwd(), 'site', x.pasAPas, 'index.html')), x.pasAPas).toBe(true);
