@@ -438,6 +438,13 @@ coupure du service n'arrive qu'à la remise en ligne du téléphone de l'entrepr
 🔴 Notre propre identifiant masqué se lit sur l'état (`state.creds.me`), jamais sur `sock.user` : Baileys fige `user` à
 l'ouverture du socket, et WhatsApp ne donne l'identifiant qu'une fois la connexion faite. Un envoi raté s'écrit dans le
 journal du service (`application_envoi_echoue`) ; l'appelant, lui, ne lit que « injoignable ».
+🔴 **Une réponse porte le JETON du contact** (`src/application/transport/jetons.ts`, rangé sous `jeton-du-contact`) : WhatsApp le
+remet quand le contact nous écrit (notification `privacy_token`). Un numéro sous restriction
+n'écrit qu'avec lui ; sans jeton, même une réponse est refusée après coup (463). Baileys ne le joint qu'à partir de la version 7.
+Le contact ne le redonne que la semaine suivante, et un nouveau QR code EFFACE ceux qu'on a (l'état repart de zéro, et
+l'historique du téléphone n'est pas lu) : on ne rescanne pas un numéro restreint sans raison. La restriction et sa fin
+se lisent au journal du service (`application_restriction`), à chaque connexion et à chaque 463. Une réponse refusée de l'espace
+d'aide prévient Julien sur Telegram : le fil, lui, la montre comme partie.
 
 **Écrire en premier sur la filière application** (plan `docs/superpowers/plans/2026-10-23-shopify-numero-qr.md`). Tout
 message qui ne répond pas à un message reçu du contact dans les 24 heures (même règle que l'API, `FENETRE_SERVICE_MS`)

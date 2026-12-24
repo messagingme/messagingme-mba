@@ -90,11 +90,15 @@ describe('les messages envoyés, gardés pour un renvoi', () => {
   it('🔴 envoyer garde le message que WhatsApp a accepté, sous l’identifiant qu’il rend', async () => {
     const memoire = memoireDesEnvois();
     const telle = async (jid: string) => jid;
-    const envoyer = envoyeur({ sendMessage: async () => ({ key: { id: '3EB0B' }, message: { conversation: 'Réponse' } }) }, memoire, telle);
-    expect(await envoyer('33612345678@s.whatsapp.net', 'Réponse')).toBe('3EB0B');
-    expect(memoire.retrouver('3EB0B')).toEqual({ conversation: 'Réponse' });
-    const muet = envoyeur({ sendMessage: async () => undefined }, memoire, telle);
-    await expect(muet('33612345678@s.whatsapp.net', 'x')).rejects.toThrow('aucun identifiant');
+    const sansJeton = { lire: async () => null };
+    const moi = () => '33600000001:9@s.whatsapp.net';
+    const envoyer = envoyeur({ relayMessage: async () => 'x' }, memoire, telle, sansJeton, moi);
+    const id = await envoyer('33612345678@s.whatsapp.net', 'Réponse');
+    expect(memoire.retrouver(id)).toEqual({ extendedTextMessage: { text: 'Réponse' } });
+    const retenus: string[] = [];
+    const refuse = envoyeur({ relayMessage: async () => { throw new Error('bad-request'); } }, { retenir: (i) => { retenus.push(i); } }, telle, sansJeton, moi);
+    await expect(refuse('33612345678@s.whatsapp.net', 'x')).rejects.toThrow('bad-request');
+    expect(retenus).toEqual([]);
   });
 });
 

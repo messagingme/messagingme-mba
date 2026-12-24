@@ -11,6 +11,7 @@ import { cleDepuisHex } from './transport/chiffrement';
 import { effacerEtatAuth } from './transport/etat-auth';
 import { memoiresDesComptes, ouvrirSession } from './transport/session';
 import { taireLesClesDeSignal } from './transport/journal-signal';
+import { sendTelegram } from '../ops/telegram';
 import { espaceAideDe } from './aide-connexion';
 import { avisDeCoupure, avisDeGel } from './avis';
 import { noterRefusTardif } from './premier-message';
@@ -61,11 +62,12 @@ async function demarrer(): Promise<void> {
 
   // Les envois gardés pour un renvoi vivent avec le processus, par compte : une session rouverte les retrouve.
   const envoisDe = memoiresDesComptes();
+  const espaceAide = espaceAideDe(config.ESPACE_AIDE_WHATSAPP);
   const sessions = creerGestionnaireSessions({
     comptes,
     ouvrir: (compte, rappels) => ouvrirSession(compte, { pool, cle }, rappels, envoisDe(compte.id)),
     enfiler: (job) => queue.enqueue('application-entrant', job, { groupId: job.tenantId }),
-    espaceAide: espaceAideDe(config.ESPACE_AIDE_WHATSAPP),
+    espaceAide,
     prevenir: async (compte, quoi) => {
       journaliser('warn', quoi === 'banni' ? 'application_numero_banni' : 'application_appareil_retire', { compte: compte.id, espace: compte.tenantId });
       // Un courriel qui ne part pas ne retient pas l'arrêt de la session : le statut est déjà écrit, get_setup_state le dit.
@@ -73,6 +75,10 @@ async function demarrer(): Promise<void> {
     },
     refusTardif: async (compte, messageId, code) => {
       journaliser('warn', 'application_message_refuse', { compte: compte.id, espace: compte.tenantId, code });
+      // Le refus arrive après coup : le fil montre une réponse que le client n'a jamais reçue, et rien d'autre ne le dit.
+      if (compte.tenantId === espaceAide) {
+        void sendTelegram(`[mba-application] L’assistant WhatsApp a répondu à quelqu’un, mais WhatsApp a refusé sa réponse (${code ?? 'sans code'}). Répondez-lui depuis le téléphone.`);
+      }
       await noterRefusTardif({ premiers, prevenirDuGel, attendre: (ms) => new Promise((r) => setTimeout(r, ms)) }, compte, messageId, code);
     },
     effacer: (id) => effacerEtatAuth(pool, id),

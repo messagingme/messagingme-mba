@@ -38,12 +38,13 @@ describe('l’adresse d’une réponse', () => {
   it('🔴 l’envoi part à l’adresse choisie, et le message est gardé pour un renvoi', async () => {
     const vers: string[] = [];
     const memoire = memoireDesEnvois();
+    const sansJeton = { lire: async () => null };
     const envoyer = envoyeur({
-      sendMessage: async (jid) => { vers.push(jid); return { key: { id: '3EB0D' }, message: { conversation: 'Réponse' } }; },
-    }, memoire, (jid) => adresseDeReponse(jid, connus, MON_LID));
-    expect(await envoyer(PN, 'Réponse')).toBe('3EB0D');
+      relayMessage: async (jid) => { vers.push(jid); return '3EB0D'; },
+    }, memoire, (jid) => adresseDeReponse(jid, connus, MON_LID), sansJeton, () => '33600000001:9@s.whatsapp.net');
+    const id = await envoyer(PN, 'Réponse');
     expect(vers).toEqual([LID]);
-    expect(memoire.retrouver('3EB0D')).toEqual({ conversation: 'Réponse' });
+    expect(memoire.retrouver(id)).toEqual({ extendedTextMessage: { text: 'Réponse' } });
   });
 });
 

@@ -5,6 +5,7 @@ import { BufferJSON, initAuthCreds, type AuthenticationCreds, type Authenticatio
 import { createHmac } from 'node:crypto';
 import type { Pool } from 'pg';
 import { chiffrer, dechiffrer } from './chiffrement';
+import { jetonPerime, type JetonRecu } from './jetons';
 
 const CATEGORIE_CREDS = 'creds';
 const CLE_CREDS = 'main';
@@ -166,6 +167,39 @@ export function correspondancesPostgres(pool: Pool, compteId: string, cle: Buffe
       return lid;
     },
     numeroDe,
+  };
+}
+
+/** Les jetons des contacts d'un compte (`./jetons.ts`), ranges avec son etat : chiffres, effaces avec lui. */
+export interface Jetons {
+  retenir(recu: JetonRecu): Promise<void>;
+  /** Le jeton encore bon de la premiere adresse qui en a un. */
+  lire(adresses: readonly string[]): Promise<Uint8Array | null>;
+}
+
+const CATEGORIE_JETONS = 'jeton-du-contact';
+
+export function jetonsPostgres(pool: Pool, compteId: string, cle: Buffer): Jetons {
+  // Comme `lid-du-numero` : l'adresse, qui peut etre un numero, n'est jamais en clair dans la cle de ligne.
+  const connu = async (adresse: string): Promise<{ jeton: string; emisLe: number } | null> =>
+    (await lireUne(pool, compteId, cle, CATEGORIE_JETONS, cleDuNumero(cle, adresse))) as { jeton: string; emisLe: number } | null;
+  return {
+    async retenir({ adresses, jeton, emisLe }) {
+      const valeur = { jeton: Buffer.from(jeton).toString('base64'), emisLe };
+      const aEcrire: Ecriture[] = [];
+      for (const a of adresses) {
+        // Une notification remise en retard ne remplace pas un jeton plus recent.
+        if (((await connu(a))?.emisLe ?? 0) <= emisLe) aEcrire.push({ categorie: CATEGORIE_JETONS, cle: cleDuNumero(cle, a), valeur });
+      }
+      await ecrireLot(pool, compteId, cle, aEcrire);
+    },
+    async lire(adresses) {
+      for (const a of adresses) {
+        const c = await connu(a);
+        if (c && !jetonPerime(c.emisLe)) return Buffer.from(c.jeton, 'base64');
+      }
+      return null;
+    },
   };
 }
 

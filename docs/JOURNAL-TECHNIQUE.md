@@ -5,6 +5,20 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : un numéro restreint par WhatsApp ne répond qu'avec le jeton du contact
+
+L'adresse corrigée (l'entrée suivante), la réponse est bien partie à 12 h 36, et WhatsApp l'a refusée dans l'accusé : 463. Le
+numéro est sous restriction depuis la coupure du matin, qui a suivi un premier message à un inconnu.
+
+- **La cause** : pendant une restriction, WhatsApp n'accepte que les conversations existantes, et la preuve en est un jeton que
+  le contact nous donne en écrivant. Baileys 6.7.23 le reçoit et l'oublie ; la version 7 le range et le joint.
+- **Le correctif** : ranger le jeton à son arrivée et le joindre à chaque réponse. Repris des
+  règles de Baileys 7 plutôt que d'y monter : la montée touche les clés, l'historique et les identifiants masqués, elle attend.
+- **Un refus après coup ne se voyait nulle part** : le fil montre la réponse comme partie. Une alerte Telegram le dit maintenant.
+- **Pas encore prouvé en vrai** : l'essai 428 se rejoue après le déploiement, avec un téléphone qui n'a pas écrit cette semaine
+  (le jeton ne se redonne que la semaine suivante). Un nouveau QR code n'y aide pas : il efface les jetons rangés, et la relecture
+  a montré que l'historique du téléphone n'est jamais lu avec nos options. La voie écrite pour lui a été retirée.
+
 ## 2026-12-24 : après un QR code, l'assistant WhatsApp ne pouvait plus répondre
 
 À 11 h 54, première question posée à l'assistant après le QR code de 11 h 36 : la réponse est rédigée, l'envoi échoue en 0,15 s, le

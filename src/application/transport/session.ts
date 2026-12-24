@@ -3,13 +3,16 @@
 // lecture de la fermeture par la forme de l'erreur), réduite à ce que la filière application fait : le QR code, les
 // conversations individuelles, l'envoi d'un texte. Les types de Baileys ne sortent pas de ce dossier.
 import makeWASocket, {
-  DisconnectReason, WAMessageStubType, fetchLatestBaileysVersion, normalizeMessageContent, proto, type WAMessage, type WASocket,
+  DisconnectReason, WAMessageStubType, fetchLatestBaileysVersion, generateMessageIDV2, generateWAMessageFromContent,
+  normalizeMessageContent, proto, type BinaryNode, type WAMessage, type WASocket,
 } from '@whiskeysockets/baileys';
 import type { Pool } from 'pg';
 import type { Verification } from '../interne';
 import { estIndividuel, type ImageRecue, type TypeMessageApplication } from '../message';
 import { codeDeconnexion } from './connexion';
-import { correspondancesPostgres, effacerEtatAuth, etatAuthPostgres, type Correspondances } from './etat-auth';
+import { journaliser } from '../../lib/journal';
+import { correspondancesPostgres, effacerEtatAuth, etatAuthPostgres, jetonsPostgres, type Correspondances, type Jetons } from './etat-auth';
+import { jetonsDeLaNotification, lireRestriction, noeudDuJeton } from './jetons';
 import { resoudreDestinataire } from './resolution';
 
 export type CauseFermeture = 'reprise' | 'banni' | 'deconnecte';
@@ -245,19 +248,29 @@ export async function adresseDeReponse(
 }
 
 /**
- * Envoie un texte à l'adresse que `adresser` choisit, garde le message accepté par WhatsApp sous l'identifiant qu'il
- * rend, et rend cet identifiant.
+ * Envoie un texte à l'adresse que `adresser` choisit, avec le jeton du contact quand on l'a (`./jetons.ts`), garde le message
+ * sous l'identifiant qu'il rend, et rend cet identifiant. `relayMessage` et non `sendMessage` : Baileys 6.7.23 ne laisse
+ * joindre un noeud que par lui, et `sendMessage` ne fait rien d'autre pour un texte sans aperçu de lien.
  */
 export function envoyeur(
-  sock: { sendMessage(jid: string, contenu: { text: string }): Promise<{ key?: { id?: string | null }; message?: proto.IMessage | null } | undefined> },
+  sock: Pick<WASocket, 'relayMessage'>,
   memoire: Pick<MemoireDesEnvois, 'retenir'>,
   adresser: (destinataire: string) => Promise<string>,
+  jetons: Pick<Jetons, 'lire'>,
+  monJid: () => string,
 ): (destinataire: string, texte: string) => Promise<string> {
   return async (destinataire, texte) => {
-    const r = await sock.sendMessage(await adresser(destinataire), { text: texte });
-    const id = r?.key?.id;
-    if (!id) throw new Error('WhatsApp n’a rendu aucun identifiant de message');
-    if (r.message) memoire.retenir(id, r.message);
+    const vers = await adresser(destinataire);
+    // Un jeton illisible n'empêche pas d'écrire : sans restriction, WhatsApp accepte la réponse sans lui.
+    const jeton = await jetons.lire([vers, destinataire]).catch((err: unknown) => {
+      journaliser('error', 'application_jeton_illisible', { err });
+      return null;
+    });
+    const m = generateWAMessageFromContent(vers, { extendedTextMessage: { text: texte } }, { userJid: monJid(), messageId: generateMessageIDV2(monJid()) });
+    const id = m.key.id;
+    if (!id || !m.message) throw new Error('WhatsApp n’a rendu aucun identifiant de message');
+    await sock.relayMessage(vers, m.message, { messageId: id, additionalNodes: jeton ? [noeudDuJeton(jeton)] : [] });
+    memoire.retenir(id, m.message);
     return id;
   };
 }
@@ -268,6 +281,7 @@ export async function ouvrirSession(
 ): Promise<Session> {
   const { state, saveCreds } = await etatAuthPostgres(auth.pool, compte.id, auth.cle);
   const correspondances = correspondancesPostgres(auth.pool, compte.id, auth.cle);
+  const jetons = jetonsPostgres(auth.pool, compte.id, auth.cle);
   const { version } = await fetchLatestBaileysVersion();
   const sock: WASocket = makeWASocket({ version, auth: state, logger: journalBaileys(compte.id), ...optionsDuSocket(envois) });
 
@@ -279,12 +293,35 @@ export async function ouvrirSession(
       console.error(`application ${compte.id} : identifiants NON sauvegardés`, err);
     }
   });
+  // Le contact ne redonne son jeton que la semaine suivante : une base occupée se retente, comme la mise en file d'un message.
+  sock.ws.on('CB:notification,type:privacy_token', async (noeud: BinaryNode) => {
+    for (const recu of jetonsDeLaNotification(noeud)) {
+      for (const attente of [500, 2_000, null]) {
+        try {
+          await jetons.retenir(recu);
+          break;
+        } catch (err) {
+          if (attente === null) console.error(`application ${compte.id} : jeton d’un contact NON gardé`, err);
+          else await new Promise((r) => setTimeout(r, attente));
+        }
+      }
+    }
+  });
+  const tracerLaRestriction = (): void => {
+    lireRestriction(sock).then(
+      (r) => journaliser(r.active ? 'warn' : 'info', 'application_restriction', { compte: compte.id, ...r }),
+      (err: unknown) => journaliser('warn', 'application_restriction_illisible', { compte: compte.id, err }),
+    );
+  };
   sock.ev.on('connection.update', async (u) => {
     // Un rejet ici sortirait du gestionnaire d'événements et ferait tomber tout le service (relecture du lot) : il se
     // journalise, la session suivante reprendra.
     try {
       if (u.qr) await rappels.qr(u.qr);
-      if (u.connection === 'open') await rappels.ouverte(sock.user?.id ?? '');
+      if (u.connection === 'open') {
+        await rappels.ouverte(sock.user?.id ?? '');
+        tracerLaRestriction();
+      }
       // La fin de la remise de ce qui attendait pendant la coupure : l'heure à comparer aux messages tracés sans contenu.
       if (u.receivedPendingNotifications) console.warn(`application ${compte.id} : messages en attente remis`);
       if (u.connection === 'close') {
@@ -316,6 +353,7 @@ export async function ouvrirSession(
     for (const maj of majs) {
       const refus = refusDeLaMiseAJour(maj);
       if (!refus) continue;
+      if (refus.code === 463) tracerLaRestriction();
       try {
         await rappels.refus(refus.id, refus.code);
       } catch (err) {
@@ -331,7 +369,7 @@ export async function ouvrirSession(
   const adresser = (destinataire: string) => adresseDeReponse(destinataire, correspondances, state.creds.me?.lid);
 
   return {
-    envoyer: envoyeur(sock, envois, adresser),
+    envoyer: envoyeur(sock, envois, adresser, jetons, () => state.creds.me?.id ?? ''),
     async verifier(numero) {
       if (!(await resoudreDestinataire(sock, correspondances, numero)).present) return { present: false, adresse: null };
       // L'adresse que prendra l'envoi qui suit, calculée comme lui : c'est ce qu'un « En attente » sur le mobile interroge.
