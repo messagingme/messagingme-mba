@@ -357,7 +357,7 @@ export const COMPTEURS_VIDES = { tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgen
 
 export const inboxInerte: Pick<InboxRouteDeps,
   'audit' | 'ouvrirConversation' | 'agentsPeuventPrendre' | 'takeControl' | 'filTenuParLApplication' | 'application' | 'ecrirePremier' | 'reprendreLaMain' | 'releaseControl'
-  | 'resolveTemplateParams' | 'sendRcsFromInbox' | 'categorieDuModele' | 'prepareCarousel' | 'startWorkflow'
+  | 'resolveTemplateParams' | 'sendRcsFromInbox' | 'categorieDuModele' | 'affichageDuModele' | 'prepareCarousel' | 'startWorkflow'
   | 'envoyerMessage' | 'preparerFichier'> = {
   audit: journalMuet,
   ouvrirConversation: async () => null,
@@ -379,6 +379,8 @@ export const inboxInerte: Pick<InboxRouteDeps,
   sendRcsFromInbox: async () => ({ refus: 'canal RCS non disponible' }),
   // Absente : catégorie inconnue, donc refus par prudence sur un contact désabonné.
   categorieDuModele: async () => null,
+  // Absent : le fil ne garde que le nom du modèle.
+  affichageDuModele: async () => null,
   // Absente : aucun carousel.
   prepareCarousel: async () => null,
   startWorkflow: async () => null,

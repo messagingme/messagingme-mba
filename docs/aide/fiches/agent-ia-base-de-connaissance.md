@@ -2,7 +2,7 @@
 description: Remplir la base de connaissance d'un agent IA : votre site, un document, une fiche écrite à la main ou une pièce jointe, puis la relire.
 ecran: agents
 source_section: Agent IA (menu « AI Agent » > Other AI agent)
-source_empreinte: 6871a5
+source_empreinte: eb4b79
 publique: oui
 rubrique: parler-aux-clients
 rang: 14

@@ -264,6 +264,31 @@ describe('sendTemplate, branche « variables déjà résolues » (campagne de sc
     expect(ligneDuFil(journal)).toMatchObject({ templateCategory: 'marketing', origine: 'scenario', messageId: MESSAGE_ID });
   });
 
+  it('🔴 les deux branches gardent dans le fil ce que le contact a lu, jamais son lien (plan du 2026-12-24)', async () => {
+    const affichage = { body: 'Bonjour {{1}}', footer: 'À bientôt', buttons: [{ type: 'URL' as const, text: 'Voir', url: 'https://x.fr/r/a/{{1}}' }] };
+    const lu = { ...LECTURE, count: 1, affichage };
+    const suivi: LienTrace = { templateName: NOM, templateLanguage: LANGUE, cardIndex: null, buttonIndex: 0, code: 'a', destination: 'https://x.fr', avecJeton: true };
+    const trackedLinks = { listByTemplates: vi.fn(async () => [suivi]), jetonPourE164: vi.fn(async () => 'jeton-abc') };
+    const attendu = { texte: 'Bonjour Camille', pied: 'À bientôt', boutons: ['Voir'] };
+
+    const resolues = monter({ templateVarInfo: vi.fn(async () => lu), trackedLinks });
+    await resolues.envois.sendTemplate(T, W, NOM, LANGUE, [], ['Camille']);
+    expect(ligneDuFil(resolues.journal)).toMatchObject({ body: `Template « ${NOM} »`, contenu: attendu });
+
+    const indications = monter({
+      templateVarInfo: vi.fn(async () => lu), trackedLinks,
+      hintStore: { get: vi.fn(async () => [{ position: 1, source: { type: 'field' as const, key: 'prenom' } }]) },
+      contactStore: { getResolvableByPhone: vi.fn(async () => ({ phone_e164: '+33600000001', bsuid: null, profile_name: null, fields: { prenom: 'Camille' } })) },
+    });
+    await indications.envois.sendTemplate(T, W, NOM, LANGUE, []);
+    expect(ligneDuFil(indications.journal)).toMatchObject({ contenu: attendu });
+
+    // Une lecture retombée sur une autre langue : le fil garde le nom seul.
+    const autre = monter({ templateVarInfo: vi.fn(async () => ({ ...lu, langue: 'en' })) });
+    await autre.envois.sendTemplate(T, W, NOM, LANGUE, [], ['Camille']);
+    expect(ligneDuFil(autre.journal)).not.toHaveProperty('contenu');
+  });
+
   it('une lecture en échec part quand même, sans visuel et sans catégorie (jamais une catégorie inventée)', async () => {
     for (const lecture of [vi.fn(async () => { throw new Error('réseau'); }), vi.fn(async () => null)]) {
       const { envois, appels, journal } = monter({ templateVarInfo: lecture });
@@ -607,8 +632,8 @@ describe('la catégorie d’un template envoyé par un scénario', () => {
     await deps.sendTemplate(T, W, 'promo_marketing', LANGUE, []);
     await deps.sendTemplate(T, W, 'promo_marketing', LANGUE, [], []);
     expect(journal.map((l) => l[2])).toEqual([
-      { body: 'Template « promo_marketing »', messageId: MESSAGE_ID, type: 'template', templateName: 'promo_marketing', origine: 'scenario', templateCategory: 'utility' },
-      { body: 'Template « promo_marketing »', messageId: MESSAGE_ID, type: 'template', templateName: 'promo_marketing', origine: 'scenario', templateCategory: 'utility' },
+      { body: 'Template « promo_marketing »', messageId: MESSAGE_ID, type: 'template', templateName: 'promo_marketing', origine: 'scenario', templateCategory: 'utility', contenu: { texte: 'Bonjour' } },
+      { body: 'Template « promo_marketing »', messageId: MESSAGE_ID, type: 'template', templateName: 'promo_marketing', origine: 'scenario', templateCategory: 'utility', contenu: { texte: 'Bonjour' } },
     ]);
   });
 });

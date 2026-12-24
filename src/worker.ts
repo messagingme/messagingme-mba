@@ -219,6 +219,7 @@ import { creerPierreTombale } from './ops/espaces-supprimes.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { commissionPour } from './offres/commission';
 import { transcrireMessage } from './inbox/transcrire';
+import { affichageDansLaLangue } from './inbox/contenu-modele';
 import { mediasRecusParEspace } from './inbox/media-entrant';
 import { DELAI_TRANSCRIPTION_AGENT_MS, deuxEssaisParVocal, transcrireVocauxPourAgent } from './agent/vocaux';
 import { FetchTransport } from './meta/http';
@@ -1408,6 +1409,8 @@ export async function demarrerWorker(): Promise<void> {
         // La catégorie du template chez Meta, par le même cache : elle choisit `sendMarketing` (plan du 2026-10-14).
         categorieDuModele: async (tenant: string, name: string, language: string) =>
           (await templateVarInfo(tenant, name, language))?.category ?? null,
+        affichageDuModele: async (tenant: string, name: string, language: string) =>
+          affichageDansLaLangue(await templateVarInfo(tenant, name, language), language),
         /**
          * Ce contact est joignable en WhatsApp. Dans le bloc non-DRY_RUN exprès : en DRY_RUN le faux sender réussit
          * toujours, et on écrirait « joignable » sur des numéros jamais sollicités (une mesure inventée est pire

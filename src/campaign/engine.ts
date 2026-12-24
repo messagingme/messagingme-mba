@@ -6,7 +6,10 @@ import { buildTemplateComponents, carouselSendBlocker, headerMediaSendBlocker } 
 import type { OutboundCarouselCard } from '../meta/template-components';
 import { refreshNowParams } from '../crm/template';
 import { messagingTarget } from '../meta/types';
+import { contenuDuModeleEnvoye } from '../inbox/contenu-modele';
 import type { OrigineMessage } from '../inbox/origine';
+import type { ContenuDuModele } from '../../web/lib/partage/contenu-modele';
+import type { AffichageDuModele } from '../workflow/envois-bloc';
 import type { SendResult, TemplateSpec, MarketingParams } from '../meta/types';
 import { MetaApiError, raisonDePause } from '../meta/errors';
 import { NumeroBloqueError, type MotifBlocage } from '../meta/numero-delie';
@@ -232,6 +235,11 @@ export interface EngineDeps {
    */
   categorieDuModele?: (tenantId: string, name: string, language: string) => Promise<string | null>;
   /**
+   * Le texte du template chez Meta, lu une fois par run, pour garder dans le fil ce que chaque contact a lu. Absente ou en
+   * échec : le fil n'en montre que le nom, rien d'autre ne change.
+   */
+  affichageDuModele?: (tenantId: string, name: string, language: string) => Promise<AffichageDuModele | null>;
+  /**
    * Écrit la joignabilité WhatsApp d'un contact, ici toujours `true` : sans elle, personne n'écrirait jamais
    * « oui » (le balayage de relance n'écrit que « non ») et la péremption ne se rafraîchirait pas.
    *
@@ -252,7 +260,7 @@ export interface EngineDeps {
     recordOutboundByWaId(
       tenantId: string,
       waId: string,
-      msg: { body: string; messageId: string | null; type?: string; templateCategory?: string | null; templateName?: string | null; channel?: 'whatsapp' | 'rcs'; origine: OrigineMessage },
+      msg: { body: string; messageId: string | null; type?: string; templateCategory?: string | null; templateName?: string | null; channel?: 'whatsapp' | 'rcs'; origine: OrigineMessage; contenu?: ContenuDuModele },
     ): Promise<void>;
   };
   now?: () => number;
@@ -568,6 +576,9 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
       /* lecture best-effort : illisible, le template part par `sendTemplate`, comme avant la MM API */
     }
   }
+  const affichage = etageWa && !etageWa.workflowId && !sansContenu && deps.affichageDuModele
+    ? await deps.affichageDuModele(campaign.tenantId, etageWa.templateName, etageWa.templateLanguage).catch(() => null)
+    : null;
 
   /**
    * Résoudre un destinataire : le marquer et journaliser la tentative, en un seul geste. Un seul point de
@@ -867,6 +878,8 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
     // Une erreur du sender marque le destinataire `failed`, comme un scénario qui ne démarre pas
     // (`started === false`) : sinon la campagne afficherait « envoyé » sans qu'aucun message soit parti.
     let res: SendResult;
+    /** Ce que le contact a lu du template parti d'ici, pour le fil. */
+    let contenuEnvoye: ContenuDuModele | null = null;
     let notStarted: string | null = null;
     // Écarté par le canal lui-même (non joignable en RCS, opt-out) : ni envoyé ni échoué.
     let skipped: string | null = null;
@@ -992,6 +1005,7 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
           categorieMeta === 'marketing'
             ? await deps.sender.sendMarketing({ ...messagingTarget(r.toE164), template: tpl })
             : await deps.sender.sendTemplate(r.toE164, tpl);
+        contenuEnvoye = contenuDuModeleEnvoye(affichage, tpl.components ?? []);
         // Meta a accepté le template : le parcours d'événement naîtra APRÈS l'écriture du destinataire et du fil (lot 5),
         // plus bas. Avant, un accusé traité pendant la naissance ne trouvait pas son destinataire, et l'Inbox montrait la
         // suite avant le premier template.
@@ -1138,7 +1152,7 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
           type: rcs ? 'rcs' : 'template',
           ...(rcs
             ? { channel: 'rcs' as const }
-            : { templateCategory: campaign.category, templateName: contenu.templateName }),
+            : { templateCategory: campaign.category, templateName: contenu.templateName, ...(contenuEnvoye ? { contenu: contenuEnvoye } : {}) }),
         });
       } catch {
         /* log best-effort : ne casse jamais l'envoi réussi */

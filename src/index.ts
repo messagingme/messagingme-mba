@@ -276,6 +276,7 @@ import { ouvrirAbonnement, ouvrirPortail, programmerFinDuNumero, type DepsAbonne
 import { reglerModeHandoff } from './mba/handoff';
 import { carouselSendBlocker } from './meta/template-components';
 import { creerEnvoiModeleInbox } from './inbox/envoi-modele';
+import { affichageDansLaLangue } from './inbox/contenu-modele';
 import type { DepsEnvoiModeleDansLeFil } from './inbox/envoi-operateur';
 import { PgRcsMessageStore } from './rcs/message-store.pg';
 import { PgDocumentsContact } from './documents/store.pg';
@@ -2589,6 +2590,8 @@ async function main(): Promise<void> {
       const cat = (await workflowRuntime.templateVarInfo(tenant, name, language))?.category;
       return cat === 'utility' ? 'utility' : cat === 'marketing' ? 'marketing' : null;
     },
+    affichageDuModele: async (tenant: string, name: string, language: string) =>
+      affichageDansLaLangue(await workflowRuntime.templateVarInfo(tenant, name, language), language),
     /**
      * Cartes d'un template carousel, relues chez Meta et visuels re-téléversés pour l'envoi. `null` si le
      * template n'est pas un carousel : l'envoi classique reste inchangé.
@@ -2602,7 +2605,7 @@ async function main(): Promise<void> {
       const refus = carouselSendBlocker(cards);
       return refus === null ? { cards } : { refus: `Carousel non envoyable : ${refus}` };
     },
-  } satisfies Pick<DepsEnvoiModeleDansLeFil, 'sendTemplateMessage' | 'categorieDuModele' | 'prepareCarousel'>;
+  } satisfies Pick<DepsEnvoiModeleDansLeFil, 'sendTemplateMessage' | 'categorieDuModele' | 'affichageDuModele' | 'prepareCarousel'>;
 
   // Cycle de publication Channels Me : les routes HTTP ne portent plus les gardes, l'ordre des écritures ni le
   // rattrapage. Les stores restent passés comme objets entiers : aucune méthode de classe n'est détachée de `this`.

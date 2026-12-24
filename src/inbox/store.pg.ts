@@ -21,6 +21,7 @@ import type { EcritureDuFil } from './fil';
 import { canalDuFil, estAdresseDeVisiteur, estVisiteurSql } from '../crm/identity';
 import { debutDAdresseCherche } from '../../web/lib/partage/visiteur';
 import type { ContenuDuSite } from '../chat-site/contenu';
+import type { ContenuDuModele, ModeleRecu } from '../../web/lib/partage/contenu-modele';
 import { canalLu, type Canal } from '../../web/lib/partage/canaux';
 import {
   CAUSE_MESSAGE_DU_CONTACT, HISTORIQUE_MAX, acteurSql, automatique, borner, colonnesAuteur,
@@ -231,6 +232,11 @@ export interface ConversationMessage {
    * tant qu'aucun accusé n'est arrivé et pour un message reçu. Optionnel pour les faux de test.
    */
   statut?: string | null;
+  /**
+   * Ce que le contact a lu d'un modèle WhatsApp envoyé. Nul pour tout autre message, et pour un modèle parti avant le
+   * 2026-12-24 : `body` n'en porte que le nom. Optionnel pour les faux de test.
+   */
+  modele?: ModeleRecu | null;
   /** Auteur d'un message sortant (name sinon partie locale de l'email). null = pas d'auteur (legacy/auto).
    *  Optionnel : les mocks de test qui omettent le champ restent valides. */
   senderName?: string | null;
@@ -329,6 +335,8 @@ const SELECT_MESSAGES_SQL = `select m.id, m.meta_message_id, m.direction, m.type
               -- sans quoi ce select rend 42703 et le fil entier tombe, toutes les 4 s.
               (m.media_id is not null and ${MEDIA_EXPIRE_SQL}) as media_expire, m.media_nom,
               m.traduction, m.traduction_langue, m.redaction_origine,
+              -- Le contenu d'un message du SITE porte des adresses de fichiers : seul celui d'un modèle sort d'ici.
+              case when m.type = 'template' then m.contenu end as modele, m.template_name,
               -- statut (migration 0225, déjà appliquée) : la carte HubSpot dit un modèle non délivré (sous-lot « relancer »).
               m.statut,
               to_char(m.created_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as curseur,
@@ -338,6 +346,7 @@ const SELECT_MESSAGES_SQL = `select m.id, m.meta_message_id, m.direction, m.type
 
 interface LigneMessage {
   id: string; meta_message_id: string | null; direction: 'in' | 'out'; type: string | null; body: string | null; button_payload: string | null; created_at: Date; curseur: string; sender_name: string | null; channel: string | null; a_media: boolean; media_expire: boolean; media_nom: string | null; transcription: string | null; transcription_langue: string | null; traduction: string | null; traduction_langue: string | null; redaction_origine: string | null; statut: string | null;
+  modele: ContenuDuModele | null; template_name: string | null;
 }
 
 function messageDeLigne(r: LigneMessage): ConversationMessage {
@@ -361,6 +370,7 @@ function messageDeLigne(r: LigneMessage): ConversationMessage {
     traductionLangue: r.traduction_langue,
     redactionOrigine: r.redaction_origine,
     statut: r.statut,
+    modele: r.modele ? { nom: r.template_name, ...r.modele } : null,
   };
 }
 
@@ -1086,11 +1096,12 @@ export class PgInboxStore implements InboxStore {
    * conversation et insère le message 'out' avec `sender_user_id = null` (pas de pastille agent). Idempotent
    * sur `meta_message_id`. À appeler en best-effort : un échec de journal ne doit pas casser l'envoi Meta. 🔴 Sauf vers un
    * visiteur du site, où écrire EST envoyer (`src/chat-site/envois.ts`) : `contenu` porte alors ce que son panneau affiche.
+   * D'un modèle WhatsApp, il porte ce que le contact a lu (`contenuDuModeleEnvoye`).
    */
   async recordOutboundByWaId(
     tenantId: string,
     waId: string,
-    msg: { body: string; messageId: string | null; type?: string; templateCategory?: string | null; templateName?: string | null; channel?: Canal; origine: OrigineMessage; contenu?: ContenuDuSite },
+    msg: { body: string; messageId: string | null; type?: string; templateCategory?: string | null; templateName?: string | null; channel?: Canal; origine: OrigineMessage; contenu?: ContenuDuSite | ContenuDuModele },
   ): Promise<void> {
     // Un envoi automatisé ne rouvre rien : une campagne ferait sinon remonter tous les contacts rangés ou traités.
     const { id: conversationId } = await this.upsertConversationByWaId(tenantId, waId, msg.body, { archive: false, traite: false }, 'out');
@@ -2305,14 +2316,16 @@ export class PgInboxStore implements InboxStore {
     tenantId: string, waId: string, depuis: string, limite: number,
   ): Promise<Array<{
     direction: 'in' | 'out'; body: string; at: string; type: string | null; templateName: string | null; transcription: string | null;
+    modele: ContenuDuModele | null;
   }>> {
     const res = await this.pool.query<{
       direction: 'in' | 'out'; body: string | null; created_at: Date; type: string | null; template_name: string | null;
-      transcription: string | null;
+      transcription: string | null; modele: ContenuDuModele | null;
     }>(
       // `transcription` : ce qu'un vocal a dit, que la mémoire de l'agent lit à la place de `[audio]` (`entreeDeMemoire`).
-      `select direction, body, created_at, type, template_name, transcription from (
-         select m.direction, m.body, m.created_at, m.type, m.template_name, m.transcription
+      `select direction, body, created_at, type, template_name, transcription, modele from (
+         select m.direction, m.body, m.created_at, m.type, m.template_name, m.transcription,
+                case when m.type = 'template' then m.contenu end as modele
            from conversation_messages m
            join conversations c on c.id = m.conversation_id
           where c.tenant_id = $1 and c.wa_id = $2 and m.created_at >= $3::timestamptz
@@ -2324,7 +2337,7 @@ export class PgInboxStore implements InboxStore {
     );
     return res.rows.map((r) => ({
       direction: r.direction, body: r.body ?? '', at: r.created_at.toISOString(),
-      type: r.type, templateName: r.template_name, transcription: r.transcription,
+      type: r.type, templateName: r.template_name, transcription: r.transcription, modele: r.modele,
     }));
   }
 
@@ -2564,14 +2577,16 @@ export class PgInboxStore implements InboxStore {
      * trace doit y correspondre) ; `last_preview` aussi, pour que la liste et le fil s'accordent.
      */
     redactionOrigine: string | null = null,
+    /** Ce que le contact a lu d'un modèle (`contenuDuModeleEnvoye`) ; `null` : le fil n'en montre que le nom. */
+    contenu: ContenuDuModele | null = null,
   ): Promise<void> {
     const resultat = await this.pool.query<{ recorded: boolean }>(
       // Une seule instruction : un INSERT refusé annule aussi l'UPDATE du fil. Sur un rejeu après commit incertain,
       // la contrainte unique du message empêche une seconde bulle et `inserted` vide empêche de remonter le fil.
       // `last_direction = 'out'` : on attend le client. Une réponse humaine repousse le dégel ; un automate non.
       `with inserted as (
-         insert into conversation_messages (conversation_id, direction, type, body, meta_message_id, template_category, template_name, sender_user_id, channel, origin, redaction_origine)
-         values ($1, 'out', $4, $2, $3, $5, $6, $7, $8, $9, $10)
+         insert into conversation_messages (conversation_id, direction, type, body, meta_message_id, template_category, template_name, sender_user_id, channel, origin, redaction_origine, contenu)
+         values ($1, 'out', $4, $2, $3, $5, $6, $7, $8, $9, $10, $12::jsonb)
          on conflict (meta_message_id) where meta_message_id is not null do nothing
          returning conversation_id
        ), updated as (
@@ -2589,7 +2604,7 @@ export class PgInboxStore implements InboxStore {
                          where meta_message_id = $3 and conversation_id = $1 and direction = 'out') as recorded`,
       // Une réponse de Claude signée d'une personne compte comme celle de l'Inbox (`vautReponseDeLEquipe`).
       [conversationId, body, messageId, type, templateCategory, templateName, senderUserId, channel, origine, redactionOrigine,
-       vautReponseDeLEquipe(origine, senderUserId, type)],
+       vautReponseDeLEquipe(origine, senderUserId, type), contenu ? JSON.stringify(contenu) : null],
     );
     // Un identifiant déjà porté par un AUTRE fil n'est pas un rejeu réussi.
     if (resultat.rows[0]?.recorded !== true) throw new Error('message sortant non journalisé dans cette conversation');

@@ -23,6 +23,7 @@ import {
   cibleDeLecture, ecrireTraductionActive, lireTraductionActive, marqueTraduction, texteDeBulle, texteDuVocal,
 } from '@/lib/traduction-lecture';
 import { ContactDetail } from '@/components/ContactDetail';
+import { BulleModele } from '@/components/BulleModele';
 import { PieceJointeRecue } from '@/components/PieceJointeRecue';
 import { DUREE_MEDIA_RECU_JOURS_AFFICHEE, legendeDePieceJointe, natureDePieceJointe } from '@/lib/piece-jointe';
 import { InboxRcsPanel } from '@/components/InboxRcsPanel';
@@ -2079,7 +2080,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
                       D'ORIGINE pour un sortant (sur un sortant traduit, `body` porte ce qui est PARTI,
                       donc l'opérateur y verrait sa propre phrase en espagnol). Sans `traduire`, le champ
                       est absent et tout retombe sur `body`, mot pour mot comme avant. */}
-                  {m.type === 'template' ? (
+                  {m.modele ? <BulleModele modele={m.modele} /> : m.type === 'template' ? (
                     <span className="italic opacity-90"><Icone nom="modele" taille="petite" className="mr-1 inline align-[-0.15em]" />{texteDeBulle(m)}</span>
                   ) : m.type === 'audio' && m.aMedia === true && m.direction === 'in' ? (
                     // Le vocal remplace le libellé `[audio]`, qui ne disait rien de ce que le client a dit.

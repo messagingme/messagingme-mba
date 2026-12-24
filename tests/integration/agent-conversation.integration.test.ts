@@ -162,6 +162,7 @@ describe.skipIf(!url)('conversation lue par l agent (Postgres)', () => {
       repo: { getTenantPhoneNumberId: async () => 'pn1' },
       estDesabonne: async () => false,
       categorieDuModele: async () => 'utility',
+      affichageDuModele: async () => ({ body: 'Bonjour {{1}}, voici votre rappel.' }),
       prepareCarousel: async () => null,
       sendTemplateMessage: async () => 'wamid.MEM-O',
       takeControl: async () => {},
@@ -184,7 +185,8 @@ describe.skipIf(!url)('conversation lue par l agent (Postgres)', () => {
     expect(memoire.map(({ role, texte }) => ({ role, texte }))).toEqual([
       { role: 'agent', texte: mentionDuModele(null) },
       { role: 'agent', texte: mentionDuModele('Léa, 12 mai, 10 h') },
-      { role: 'agent', texte: mentionDuModele(null) },
+      // Son texte était lisible à l'envoi : l'agent lit ce que le contact a lu.
+      { role: 'agent', texte: mentionDuModele(null, { texte: 'Bonjour Léa, voici votre rappel.' }) },
       { role: 'contact', texte: 'Oui, je confirme' },
     ]);
     expect(memoire.map((e) => e.at)).toEqual(lus.map((m) => m.at));

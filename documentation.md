@@ -1595,17 +1595,15 @@ datées de l'ouverture de la session ou après (`dejaAnnonce`, `src/agent/brain.
 
 🔴 **UN MODÈLE ENVOYÉ N'ENTRE JAMAIS DANS CETTE MÉMOIRE PAR SON LIBELLÉ** (B10, livraison 9f, essai réel R2 du
 2026-12-03 : la première réponse d'un agent après un modèle de scénario recopiait « Template
-« essai_9a_format_complet » »). Le fil ne garde d'un modèle qu'un libellé d'aperçu : « Template « nom » » pour un
+« essai_9a_format_complet » »). Le CORPS du fil n'est qu'un libellé d'aperçu : « Template « nom » » pour un
 scénario (`logTemplateSent`), « Template « nom » (valeurs) » pour le moteur des campagnes (une campagne, un envoi à une
 personne par Claude ou `POST /v1/sends`, Shopify, HubSpot : `lancerEnvoiPublic` crée une ligne de campagne),
-« [template] nom » pour un opérateur de l'Inbox (`envoyerModeleDansLeFil`). Le texte rendu n'est gardé nulle part : le
-texte du modèle vit chez Meta (`TemplateSummary.body`, jamais copié en base), ses valeurs ne sont gardées que par le
-moteur des campagnes (dans son libellé, celles qui sont parties, et dans `campaign_recipients.resolved_params`, celles
-de la construction) ; celles d'un scénario, résolues à l'envoi, et celles d'un opérateur, nulle part. La mémoire se
-construit donc par `entreeDeMemoire` (`src/agent/memoire.ts`), que le câblage du tour appelle sur `messagesDepuis` (qui
+« [template] nom » pour un opérateur de l'Inbox (`envoyerModeleDansLeFil`). Ce que le contact a lu est à côté, dans
+`conversation_messages.contenu` (« Ce que le contact a lu d'un modèle », plus bas). La mémoire se construit par `entreeDeMemoire` (`src/agent/memoire.ts`), que le câblage du tour appelle sur `messagesDepuis` (qui
 rend aussi `type` et `template_name`) : un message sortant de type `template` devient une note (« [Note, pas un
-message : … N’écris jamais cette note au contact.] »), avec les valeurs du seul libellé du moteur des campagnes, situées
-par le nom de la colonne, jamais découpées, écrites en DONNÉE (bornées à 300 caractères entiers, leurs crochets changés
+message : … N’écris jamais cette note au contact.] »), avec ce que le contact a lu (1 500 caractères au plus), à défaut les
+valeurs du seul libellé du moteur des campagnes, situées
+par le nom de la colonne, jamais découpées, le tout écrit en DONNÉE (les valeurs bornées à 300 caractères entiers, les crochets changés
 en parenthèses, en chaîne JSON, `valeursEnDonnee` : une valeur saisie ailleurs, le prénom d'un client Shopify, ne
 referme jamais la note pour en ouvrir une autre), et sans le nom du modèle (un nom interne que l'agent répéterait au
 contact) ; 🔴 un vocal REÇU et transcrit entre par sa transcription (`messagesDepuis` rend aussi `transcription`), plus
@@ -1621,6 +1619,17 @@ paraphrase ou une traduction lui échappe. ⚠️ Le corps du fil ne change pas 
 (`src/campaign/engine.ts`) est le seul endroit où la mémoire trouve des valeurs : un format changé là ne fait rien
 lever, les valeurs disparaissent de la note, et `tests/agent-memoire.test.ts` le voit (il fait écrire le libellé par le
 vrai moteur).
+
+🔴 **CE QUE LE CONTACT A LU D'UN MODÈLE SE GARDE À L'ENVOI, SANS LIEN NI ADRESSE.** `contenuDuModeleEnvoye`
+(`src/inbox/contenu-modele.ts`) rend le modèle sur les composants mêmes de l'envoi, par le rendu du chat du site
+(`contenuDuModele`), et n'en garde que le texte, l'en-tête, le pied, le genre et le nom du fichier, les libellés des boutons et
+les cartes (`ContenuDuModele`, `web/lib/partage/contenu-modele.ts`). Un bouton tracé porte le jeton du contact : ouvert depuis
+l'Inbox, il compterait un clic qu'il n'a pas fait. Trois écrivains : le bloc d'un scénario (ses deux branches), le moteur des
+campagnes (le texte lu une fois par exécution), l'envoi d'un opérateur. Elle tourne après l'accord de Meta, donc ne lève jamais : `null`
+laisse le nom seul, comme pour un modèle parti avant le 2026-12-24, un texte illisible chez Meta ou lu dans une autre langue que celle
+envoyée. Lu par la bulle (`BulleModele`), la mémoire de l'agent, `get_messages` (`template`) et la carte HubSpot. ⚠️ La
+colonne est aussi celle du chat du site, dont le contenu porte des ADRESSES de fichiers : ces lectures ne la rendent que pour un message de type
+`template`.
 
 🔴 **CE QUI VARIE DANS LE TEMPS SE DIT DANS LES DEUX SENS, À CHAQUE TOUR**, parce que cette mémoire rend au modèle
 ses propres phrases d'hier. La disponibilité de l'équipe (`promptSysteme`, `src/agent/prompt.ts`) est écrite
@@ -2665,7 +2674,7 @@ quelqu'un d'autre : la lecture d'un numéro (`src/crm/phone.ts`), la recherche d
 🔴 **Écrire à un visiteur, c'est écrire dans son fil**, d'où son panneau le relit. Rien ne part chez un tiers : une écriture
 en échec est un envoi en échec, jamais une trace perdue. Un bloc passe par les envois de WhatsApp (`creerEnvoisDeBloc`),
 joués avec un client qui écrit au lieu d'appeler Meta (`src/chat-site/envois.ts`) : mêmes refus, mêmes variables, mêmes
-identifiants de réponse (`btn:`, `row:`, `card:`). `conversation_messages.contenu` (0375, `ContenuDuSite`) porte le
+identifiants de réponse (`btn:`, `row:`, `card:`). `conversation_messages.contenu` (0375, `ContenuDuSite` ; d'un modèle WhatsApp, `ContenuDuModele`) porte le
 message tel qu'il s'affiche ; `body` en garde le texte, que lisent l'Inbox et l'agent IA. Un modèle s'affiche en message
 ordinaire, avec les valeurs de cet envoi ; le nom s'efface chez un visiteur qui ne l'a pas dit (WhatsApp en donne toujours un).
 Refusés par leur nom : un formulaire que notre base ne sait pas dessiner (écrit en

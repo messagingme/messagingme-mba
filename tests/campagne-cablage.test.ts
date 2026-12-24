@@ -106,7 +106,7 @@ describe('câblage des capacités du moteur de campagne', () => {
     expect(fin).toBeGreaterThan(debut);
     const bloc = workerSansCommentaires.slice(debut, fin);
     // Lot 5 : les deux capacités du pont aussi (relecture de 4b) : en DRY_RUN, une mesure « envoyé » inventée s'écrirait.
-    for (const capacite of ['boutonsTraces', 'jetonsPourContacts', 'getTemplateCarousel', 'getTemplateHeaderMedia', 'categorieDuModele', 'mesurerEnvoiDuBloc', 'naitreParcoursEvenement']) {
+    for (const capacite of ['boutonsTraces', 'jetonsPourContacts', 'getTemplateCarousel', 'getTemplateHeaderMedia', 'categorieDuModele', 'affichageDuModele', 'mesurerEnvoiDuBloc', 'naitreParcoursEvenement']) {
       expect(bloc, `${capacite} doit être dans le bloc gardé`).toContain(`${capacite}:`);
     }
     // Le PDF propre à un destinataire (plan du 2026-12-18) : la préparation du bloc de scénario, passée TELLE QUELLE (la

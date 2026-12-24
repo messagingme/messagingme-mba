@@ -137,6 +137,17 @@ describe('get_messages : la traduction de la page, par l’étape de la lecture 
     } as unknown as DepsMcp;
     return { deps, ouvertures, traductions, lectures };
   }
+  it('🔴 un modèle envoyé porte ce que le contact a lu ; un autre message n’a pas de clé `template` (plan du 2026-12-24)', async () => {
+    const lu = { nom: 'guide', texte: 'Bonjour Léa', fichier: { genre: 'document' as const, nom: 'guide.pdf' } };
+    const { deps } = monter(traduits);
+    (deps.inbox as unknown as { getDerniersMessages: unknown }).getDerniersMessages = async () => [
+      { ...message('m1', 'out', 'Template « guide »', '2026-12-24T10:00:00.000Z'), type: 'template', modele: lu },
+      { ...message('m2', 'out', 'Template « ancien »', '2026-12-24T10:01:00.000Z'), type: 'template', modele: null },
+    ];
+    const r = await lire(deps, { conversation_id: CONV });
+    expect(r.messages[0]).toMatchObject({ body: 'Template « guide »', template: lu });
+    expect(r.messages[1]).not.toHaveProperty('template');
+  });
   const traduits = (messages: ConversationMessage[]): MessagesTraduits => ({
     messages: messages.map((m) => (m.direction === 'in'
       ? { ...m, affiche: `[fr] ${m.body}`, traduit: true, traductionEchouee: false }

@@ -1,6 +1,8 @@
 import { estAdresseDeVisiteur } from '../crm/identity';
 import { EnteteDeLaFicheRefusee } from '../documents/entete';
 import type { InboxDep, InboxRouteDeps, OutboundTemplate } from '../http/inbox';
+import { buildTemplateComponents } from '../meta/template-components';
+import { contenuDuModeleEnvoye } from './contenu-modele';
 import type { AuteurDuChangement } from './evenements';
 import { journaliserEnvoiAccepte, type EtatJournalSortant } from './journal-sortant';
 
@@ -42,7 +44,7 @@ export async function prendreLeFilPuisInscrire(
 
 export type DepsEnvoiModeleDansLeFil = Pick<
   InboxRouteDeps,
-  'repo' | 'estDesabonne' | 'categorieDuModele' | 'prepareCarousel' | 'sendTemplateMessage' | 'takeControl'
+  'repo' | 'estDesabonne' | 'categorieDuModele' | 'affichageDuModele' | 'prepareCarousel' | 'sendTemplateMessage' | 'takeControl'
 > & { inbox: Pick<InboxDep, 'recordOutbound'> };
 
 /**
@@ -90,6 +92,9 @@ export async function envoyerModeleDansLeFil(
   const prep = await deps.prepareCarousel(tenantId, modele.name, modele.language);
   if (prep && 'refus' in prep) return { ok: false, statut: 422, error: prep.refus };
 
+  // Lu avant l'envoi, dans le cache que la ligne précédente vient de remplir : rien ne s'attend entre l'accord de Meta et le fil.
+  const affichage = await deps.affichageDuModele(tenantId, modele.name, modele.language).catch(() => null);
+
   let messageId: string;
   try {
     messageId = await deps.sendTemplateMessage(tenantId, phoneNumberId, fil.waId, { ...modele, ...(prep ? { carousel: prep } : {}) });
@@ -98,8 +103,9 @@ export async function envoyerModeleDansLeFil(
     if (err instanceof EnteteDeLaFicheRefusee) return { ok: false, statut: 422, error: err.message, code: 'header_from_contact' };
     throw err;
   }
+  const contenu = contenuDuModeleEnvoye(affichage, buildTemplateComponents(modele));
   const journal = await prendreLeFilPuisInscrire(deps, tenantId, fil, { collaborateur: operateur }, messageId, () =>
-    deps.inbox.recordOutbound(fil.conversationId, `[template] ${modele.name}`, messageId, 'humain', 'template', modele.templateCategory ?? null, modele.name, operateur));
+    deps.inbox.recordOutbound(fil.conversationId, `[template] ${modele.name}`, messageId, 'humain', 'template', modele.templateCategory ?? null, modele.name, operateur, 'whatsapp', null, contenu));
   return { ok: true, messageId, journal };
 }
 

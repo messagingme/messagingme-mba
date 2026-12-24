@@ -1,3 +1,4 @@
+import type { ContenuDuModele } from '../../web/lib/partage/contenu-modele';
 import type { OrigineMessage } from './origine';
 
 /** Ce dont a besoin le log sortant : juste `recordOutboundByWaId` (satisfait par PgInboxStore). */
@@ -5,7 +6,7 @@ export interface OutboundLogger {
   recordOutboundByWaId(
     tenantId: string,
     waId: string,
-    msg: { body: string; messageId: string | null; type?: string; templateCategory?: string | null; templateName?: string | null; origine: OrigineMessage },
+    msg: { body: string; messageId: string | null; type?: string; templateCategory?: string | null; templateName?: string | null; origine: OrigineMessage; contenu?: ContenuDuModele },
   ): Promise<void>;
 }
 
@@ -21,6 +22,8 @@ export interface ContexteTemplateSortant {
    * inventée se facturerait au mauvais tarif.
    */
   templateCategory?: string | null;
+  /** Ce que le contact a lu (`contenuDuModeleEnvoye`) ; `null` : le fil n'en montre que le nom. */
+  contenu?: ContenuDuModele | null;
 }
 
 /**
@@ -41,6 +44,7 @@ export async function logTemplateSent(
     await inbox.recordOutboundByWaId(tenantId, waId, {
       body: `Template « ${templateName} »`, messageId, type: 'template', templateName, origine: 'scenario',
       ...(ctx.templateCategory ? { templateCategory: ctx.templateCategory } : {}),
+      ...(ctx.contenu ? { contenu: ctx.contenu } : {}),
     });
   } catch {
     /* best-effort : ne casse pas l'envoi */

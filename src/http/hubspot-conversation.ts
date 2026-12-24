@@ -459,7 +459,9 @@ export function registerHubspotConversation(app: FastifyInstance, deps: HubspotC
       // Comme l'analyse poussée (`buildEvent`) : seulement une adresse https, celle qu'une carte peut ouvrir.
       lien: lien.startsWith('https://') ? lien : null,
       messages: rendus.map((m) => ({
-        id: m.id, direction: m.direction, type: m.type, texte: m.body, le: m.createdAt, auteur: m.senderName ?? null,
+        id: m.id, direction: m.direction, type: m.type, le: m.createdAt, auteur: m.senderName ?? null,
+        // D'un modèle, ce que le contact a lu ; à défaut son libellé (« Template « nom » »).
+        texte: m.modele?.texte ?? m.body,
         // Le statut de Meta (`failed` : la carte dit un modèle non délivré au lieu de « Modèle envoyé », sous-lot « relancer »).
         statut: m.statut ?? null,
       })),

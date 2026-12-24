@@ -11,6 +11,7 @@
 import { request, requestBlob } from '../http';
 import type { Langue } from '../partage/langues';
 import type { Canal } from '../partage/canaux';
+import type { ModeleRecu } from '../partage/contenu-modele';
 import { lireDetail, type DetailConversation } from '../inbox-detail';
 import type { ReponseEnvoiInteractif } from '../partage/journal-sortant';
 
@@ -147,6 +148,8 @@ export interface InboxMessage {
   mediaExpire?: boolean;
   /** Le nom de fichier d'un document reçu, tel que WhatsApp l'annonce. */
   mediaNom?: string | null;
+  /** Ce que le contact a lu d'un modèle envoyé ; nul ou absent, la bulle n'en montre que le nom (`body`). */
+  modele?: ModeleRecu | null;
   /** La transcription du vocal, quand un operateur l'a demandee. A afficher MARQUEE comme telle : c'est la
    *  lecture d'un modele, pas ce que le client a ecrit. */
   transcription?: string | null;

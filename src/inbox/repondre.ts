@@ -19,6 +19,7 @@ import { estAdresseDeVisiteur } from '../crm/identity';
 import type { OrigineMessage } from './origine';
 import { auteurDeLEnvoi, type AuteurDuChangement } from './evenements';
 import { journaliserEnvoiAccepte, type EtatJournalSortant } from './journal-sortant';
+import type { ContenuDuModele } from '../../web/lib/partage/contenu-modele';
 import type { EnvoiApplication } from '../application/envoi';
 import type { RaisonClient } from '../application/client';
 import type { DemandePremierMessage, OriginePremier, RefusPremier, ResultatPremier } from '../application/premier-message';
@@ -48,6 +49,8 @@ export interface ConversationsRepondre {
      * deux sont la même chose, ce qui est le cas de tout envoi non traduit.
      */
     redactionOrigine?: string | null,
+    /** Ce que le contact a lu d'un modèle (`contenuDuModeleEnvoye`). Absent -> le fil n'en montre que le nom. */
+    contenu?: ContenuDuModele | null,
   ): Promise<void>;
 }
 

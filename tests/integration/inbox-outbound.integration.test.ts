@@ -58,6 +58,33 @@ describe.skipIf(!url)('PgInboxStore : journal sortant', () => {
     expect(await countMessages(convs[0]!)).toBe(1);
   });
 
+  it('🔴 ce que le contact a lu d’un modèle revient dans le fil et la mémoire, par les deux écrivains ; un message du site ne sort pas le sien', async () => {
+    const store = new PgInboxStore(pool);
+    const waId = '33600000790';
+    const lu = { titre: 'Votre document', fichier: { genre: 'document' as const, nom: 'guide.pdf' }, texte: 'Bonjour « Léa »\nà bientôt 😀', boutons: ['Oui'] };
+    await store.recordOutboundByWaId(tenantId, waId, { body: 'Template « guide »', messageId: 'wamid-LU1', type: 'template', templateName: 'guide', origine: 'scenario', contenu: lu });
+    const conv = (await conversationId(waId))[0]!;
+    await store.recordOutbound(conv, '[template] guide', 'wamid-LU2', 'humain', 'template', 'utility', 'guide', null, 'whatsapp', null, { texte: 'À la main' });
+    // Sans contenu lisible, et la réponse d'un opérateur : rien.
+    await store.recordOutbound(conv, '[template] ancien', 'wamid-LU3', 'humain', 'template', 'utility', 'ancien');
+    await store.recordOutbound(conv, 'Bonjour', 'wamid-LU4', 'humain');
+    // Un message du chat du site porte l'adresse de son fichier : elle ne sort pas d'ici.
+    await store.recordOutboundByWaId(tenantId, waId, { body: 'Du site', messageId: 'site-LU5', type: 'text', channel: 'site', origine: 'scenario', contenu: { texte: 'Du site', fichier: { type: 'document', adresse: 'https://secret.exemple.fr/f.pdf' } } });
+
+    const attendu = new Map<string, unknown>([
+      ['Template « guide »', { nom: 'guide', ...lu }], ['[template] guide', { nom: 'guide', texte: 'À la main' }],
+      ['[template] ancien', null], ['Bonjour', null], ['Du site', null],
+    ]);
+    for (const fil of [await store.getMessages(conv), await store.getDerniersMessages(conv, 50)]) {
+      expect(new Map(fil.map((m) => [m.body, m.modele]))).toEqual(attendu);
+      expect(JSON.stringify(fil)).not.toContain('secret.exemple.fr');
+    }
+    const memoire = await store.messagesDepuis(tenantId, waId, new Date(Date.now() - 3_600_000).toISOString(), 50);
+    expect(new Map(memoire.map((m) => [m.body, m.modele]))).toEqual(new Map<string, unknown>([
+      ['Template « guide »', lu], ['[template] guide', { texte: 'À la main' }], ['[template] ancien', null], ['Bonjour', null], ['Du site', null],
+    ]));
+  });
+
   it('réponse interactive : un INSERT refusé ne modifie pas le fil, puis le même identifiant se rejoue une seule fois', async () => {
     const store = new PgInboxStore(pool);
     const id = (await pool.query<{ id: string }>(

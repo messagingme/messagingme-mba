@@ -16,6 +16,7 @@ import type { PgTrackedLinkStore } from '../links/tracked-links.pg';
 import type { PgTemplateHintStore } from '../crm/template-hints.pg';
 import type { PgContactStore } from '../crm/contact-store.pg';
 import { renderText } from '../crm/render';
+import { affichageDansLaLangue, contenuDuModeleEnvoye } from '../inbox/contenu-modele';
 import { logTemplateSent, type OutboundLogger } from '../inbox/outbound-log';
 // La même décision que sur le chemin des campagnes et de l'Inbox : un template tracé exige ses composants de
 // bouton, quel que soit le chemin d'envoi. On importe la règle plutôt que d'en écrire une seconde.
@@ -68,7 +69,7 @@ export type TplInfo = {
    * l'API publique et le chat du site le lisent : le worker juge ses propres visuels à l'envoi.
    */
   nonEnvoyable: string | null;
-  /** Lu par le chat du site seul (`src/chat-site/envois.ts`), qui refuse un modèle sans lui. */
+  /** Le texte du modèle : ce que le chat du site affiche, et ce que le fil garde d'un envoi WhatsApp (`contenuDuModeleEnvoye`). */
   affichage?: AffichageDuModele;
 };
 
@@ -333,7 +334,9 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
         // 🔴 La catégorie vient de `luCampagne`, la lecture de cette branche : les deux branches doivent journaliser
         // la même chose. `luCampagne` null -> pas de catégorie, jamais une catégorie inventée, qui se facturerait au
         // mauvais tarif.
-        await logTemplateSent(inboxStore, tenant, waId, name, res.messageId, { templateCategory: luCampagne?.category ?? null });
+        await logTemplateSent(inboxStore, tenant, waId, name, res.messageId, {
+          templateCategory: luCampagne?.category ?? null, contenu: contenuDuModeleEnvoye(affichageDansLaLangue(luCampagne, language), components),
+        });
         // Remonté pour la mesure par bloc : c'est cet identifiant qui permettra à un accusé de lecture de
         // retrouver le bloc qui a envoyé ce message.
         return { messageId: res.messageId };
@@ -406,7 +409,9 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
       if (typeof res === 'string') return res;
       // Journalise le template dans le fil (best-effort), avec sa catégorie lue dans `info` : sans elle, l'envoi
       // compterait en volume mais pas dans le coût.
-      await logTemplateSent(inboxStore, tenant, waId, name, res.messageId, { templateCategory: info.category ?? null });
+      await logTemplateSent(inboxStore, tenant, waId, name, res.messageId, {
+        templateCategory: info.category ?? null, contenu: contenuDuModeleEnvoye(affichageDansLaLangue(info, language), components),
+      });
       return { messageId: res.messageId };
     },
     // « En train d'écrire… » d'une pause en secondes, sur le message reçu du contact. Best-effort : l'indicateur est un

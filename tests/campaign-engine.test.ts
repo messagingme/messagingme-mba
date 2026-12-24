@@ -673,7 +673,7 @@ describe('runCampaign', () => {
   });
 });
 
-type OutboundCall = { tenantId: string; waId: string; msg: { body: string; messageId: string | null; type?: string; templateCategory?: string | null; templateName?: string | null } };
+type OutboundCall = { tenantId: string; waId: string; msg: { body: string; messageId: string | null; type?: string; templateCategory?: string | null; templateName?: string | null; contenu?: unknown } };
 
 describe('runCampaign — journal du sortant (recordOutbound)', () => {
   function capture(): { calls: OutboundCall[]; recordOutbound: NonNullable<DepsMoteurDeTest['inbox']>['recordOutboundByWaId'] } {
@@ -689,6 +689,29 @@ describe('runCampaign — journal du sortant (recordOutbound)', () => {
     expect(calls[0]).toMatchObject({ tenantId: 't1', waId: '33611' }); // '+33611' -> chiffres nus (aligné avec l'inbound)
     expect(calls[0]!.msg).toMatchObject({ type: 'template', templateName: 'promo', templateCategory: 'marketing', messageId: 'm-+33611' });
     expect(calls[0]!.msg.body).toContain('promo');
+  });
+
+  it('🔴 le fil garde ce que chaque contact a lu, texte lu une fois par campagne (plan du 2026-12-24)', async () => {
+    const { calls, recordOutbound } = capture();
+    const lectures: string[] = [];
+    const recipients = new FakeRecipients([rec('r1', '+33611'), { ...rec('r2', '+33622'), resolvedParams: ['Y'] }]);
+    await lancerCampagne(campaign, deps({
+      recipients, inbox: { recordOutboundByWaId: recordOutbound },
+      affichageDuModele: async (_t, nom, langue) => { lectures.push(`${nom}/${langue}`); return { body: 'Bonjour {{1}}', footer: 'STOP' }; },
+    }));
+    expect(lectures).toEqual(['promo/fr']);
+    expect(calls.map((c) => c.msg.contenu)).toEqual([{ texte: 'Bonjour X', pied: 'STOP' }, { texte: 'Bonjour Y', pied: 'STOP' }]);
+    expect(calls[0]!.msg.body).toBe('Template « promo » (X)');
+  });
+
+  it('🔴 un texte illisible chez Meta n’arrête rien : l’envoi part, la ligne s’écrit sans lui', async () => {
+    for (const affichageDuModele of [async () => { throw new Error('Meta injoignable'); }, async () => null]) {
+      const { calls, recordOutbound } = capture();
+      const report = await lancerCampagne(campaign, deps({ recipients: new FakeRecipients([rec('r1', '+33611')]), inbox: { recordOutboundByWaId: recordOutbound }, affichageDuModele }));
+      expect(report.sent).toBe(1);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.msg).not.toHaveProperty('contenu');
+    }
   });
 
   it('campagne WORKFLOW -> NE logue PAS ici (le vrai template est loggé par le worker)', async () => {

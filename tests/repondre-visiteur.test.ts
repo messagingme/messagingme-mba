@@ -103,7 +103,7 @@ describe('ce que le chat du site n’affiche pas encore est refusé par son nom'
   it('🔴 un modèle envoyé à la main : un refus qui dit de répondre directement', async () => {
     const partis: string[] = [];
     const deps: DepsEnvoiModeleDansLeFil = {
-      repo: { getTenantPhoneNumberId: async () => 'pn1' }, estDesabonne: async () => false, categorieDuModele: async () => 'utility',
+      repo: { getTenantPhoneNumberId: async () => 'pn1' }, estDesabonne: async () => false, categorieDuModele: async () => 'utility', affichageDuModele: async () => null,
       prepareCarousel: async () => null, sendTemplateMessage: async (_t, _pn, to) => { partis.push(to); return 'wamid.T'; },
       takeControl: async () => {}, inbox: { recordOutbound: async () => {} },
     };

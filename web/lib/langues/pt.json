@@ -4493,6 +4493,7 @@
  "Tell me when a conversation is waiting for the team": "Avisar-me quando uma conversa estiver esperando a equipe",
  "Tell us what you see on screen, and what you expected.": "Conte o que você vê na tela e o que esperava.",
  "Template": "Modelo",
+ "Template \"{0}\"": "Modelo “{0}”",
  "Template (not chosen)": "Modelo (não escolhido)",
  "Template / Scenario": "Modelo / Cenário",
  "Template and scenario": "Modelo e cenário",

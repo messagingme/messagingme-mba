@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: 10f6a3
+source_empreinte: a2db2f
 publique: oui
 rubrique: parler-aux-clients
 rang: 1
@@ -40,6 +40,9 @@ conversation, et il se met à jour après chacun d'eux, comme après un rangemen
 contient celle-ci. Le lien « Ouvrir la fiche » affiche la fiche du contact à droite. Le bouton en haut du panneau
 le replie, et votre navigateur s'en souvient. Un agent ne voit ce détail que sur ses conversations et celles que
 personne n'a.
+
+Un template envoyé s'affiche tel que le client l'a reçu : son texte avec ses valeurs, son fichier joint et ses
+boutons. Les plus anciens, envoyés avant janvier 2027, peuvent n'afficher que leur nom.
 
 **3. Répondre.** Écrivez votre réponse et appuyez sur Envoyer. Si le client n'écrit pas dans votre langue,
 l'interrupteur « Traduire les messages reçus » affiche ses messages dans la vôtre, et le bouton qui nomme sa

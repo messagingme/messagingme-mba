@@ -33,6 +33,7 @@ import { messageDe } from '../lib/erreur';
 import type { AuteurDuChangement, DetailConversation } from '../inbox/evenements';
 import { AgentDeMetaGardeLeFil } from '../inbox/fil';
 import type { OuvertureConversationInbox } from '../inbox/ouverture';
+import type { AffichageDuModele } from '../workflow/envois-bloc';
 
 /**
  * Durée de vie du micro-cache des compteurs de l'Inbox : 5 secondes, ce qui mutualise les utilisateurs d'un même
@@ -233,6 +234,8 @@ export interface InboxRouteDeps extends DepsRepondre {
    * à un désabonné. Appelée seulement sur un contact désabonné.
    */
   categorieDuModele(tenantId: string, name: string, language: string): Promise<'marketing' | 'utility' | null>;
+  /** Le texte d'un modèle dans cette langue, pour garder dans le fil ce que le contact a lu ; `null` : illisible. */
+  affichageDuModele(tenantId: string, name: string, language: string): Promise<AffichageDuModele | null>;
   /**
    * Template carousel : relit ses cartes chez Meta et prépare leurs visuels (re-téléversement). `null` = pas un
    * carousel ; `{ refus }` = carousel non envoyable, raison destinée à l'opérateur. Sans re-téléversement, Meta

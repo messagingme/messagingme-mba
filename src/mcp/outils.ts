@@ -893,7 +893,9 @@ export const OUTILS: OutilMcp[] = [
     fonction: null,
     description:
       `The MOST RECENT messages of a conversation, ${MAX_MESSAGES_MCP} at most, returned from oldest to newest, each with `
-      + 'its message_id (the one get_message_status reads). tronque = true: the thread has messages older than those '
+      + 'its message_id (the one get_message_status reads). A template we sent also gives template: its name, and what the '
+      + 'contact read (texte with its values, titre the text header, fichier the kind and name of the header file, pied the footer, '
+      + 'boutons, cartes); absent when that text was not kept (an older template, or unreadable when it was sent): body then only gives the name. tronque = true: the thread has messages older than those '
       + 'returned, and before reads them (the returned before value, passed back, goes up one page). translate_to also '
       + 'gives the received messages of the page in one of the console languages, as the conversation screen does: it SPENDS the '
       + 'workspace AI credit like in the console, so it needs a signed-in person (OAuth, never an API key) and the '
@@ -983,6 +985,7 @@ export const OUTILS: OutilMcp[] = [
           type: m.type,
           body: m.body,
           at: m.createdAt,
+          ...(m.modele ? { template: m.modele } : {}),
           ...(m.traduit === true ? { translation: m.affiche } : {}),
           ...(m.traductionEchouee === true ? { translation_failed: true } : {}),
         })),

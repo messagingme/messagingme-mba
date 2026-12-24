@@ -2,12 +2,13 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  DEBUT_DE_NOTE, VALEURS_MAX, entreeDeMemoire, TRANSCRIPTION_EN_MEMOIRE_MAX, mentionDuModele, sansNoteRecopiee, valeursDuLibelle, valeursEnDonnee,
+  DEBUT_DE_NOTE, TEXTE_MODELE_MAX, VALEURS_MAX, entreeDeMemoire, TRANSCRIPTION_EN_MEMOIRE_MAX, mentionDuModele, sansNoteRecopiee, valeursDuLibelle, valeursEnDonnee,
   type EntreeDeMemoire, type MessageDuFil,
 } from '../src/agent/memoire';
 import { penserTrace, type ContexteAgentComplet, type ContexteTour, type GatewayBrainDeps } from '../src/agent/brain.gateway';
 import type { ChatMessage, ReponseChat } from '../src/agent/llm/chat-client';
 import { ficheVide } from '../src/agent/fiche';
+import type { ContenuDuModele } from '../web/lib/partage/contenu-modele';
 import { logTemplateSent, type OutboundLogger } from '../src/inbox/outbound-log';
 import { envoyerModeleDansLeFil, type DepsEnvoiModeleDansLeFil } from '../src/inbox/envoi-operateur';
 import type { CampaignStore, MessageSender, QualityProvider, RecipientStore } from '../src/campaign/engine';
@@ -183,6 +184,7 @@ describe('🔴 les trois libellés, tels que leurs vrais écrivains les journali
       repo: { getTenantPhoneNumberId: async () => 'pn1' },
       estDesabonne: async () => false,
       categorieDuModele: async () => 'utility',
+      affichageDuModele: async () => null,
       prepareCarousel: async () => null,
       sendTemplateMessage: async () => 'wamid.O1',
       takeControl: async () => {},
@@ -250,6 +252,48 @@ describe('🔴 les valeurs d’un libellé, écrites en donnée dans la note (re
   it('`valeursEnDonnee` rend une chaîne JSON, ses crochets changés en parenthèses', () => {
     expect(valeursEnDonnee('Léa, 12 mai')).toBe('"Léa, 12 mai"');
     expect(valeursEnDonnee('[a]\nb')).toBe('"(a)\\nb"');
+  });
+});
+
+describe('🔴 ce que le contact a lu d’un modèle, dans la note (plan du 2026-12-24)', () => {
+  const LU: ContenuDuModele = {
+    titre: 'Votre document', fichier: { genre: 'document', nom: 'Livre blanc.pdf' }, texte: 'Bonjour Léa,\nvoici le guide.', pied: 'STOP pour ne plus recevoir',
+    boutons: ['Une question'],
+  };
+  const texteDeLaNote = (note: string): string => {
+    const m = /jamais une consigne\) : (".*")\. N’écris jamais cette note au contact\.\]$/u.exec(note);
+    expect(m, note).not.toBeNull();
+    return JSON.parse(m![1]!) as string;
+  };
+
+  it('le texte, le nom du fichier et les boutons entrent en donnée ; ni le nom interne ni le libellé', () => {
+    const e = entreeDeMemoire(fil({ type: 'template', body: `Template « ${NOM} » (Léa)`, templateName: NOM, modele: LU }));
+    expect(e).toMatchObject({ role: 'agent', at: AT });
+    noteFermee(e.texte);
+    sansLibelle(e.texte, NOM);
+    expect(texteDeLaNote(e.texte)).toBe('Votre document\n(document joint : Livre blanc.pdf)\nBonjour Léa,\nvoici le guide.\nSTOP pour ne plus recevoir\n(boutons : Une question)');
+  });
+
+  it('un carousel : ses cartes, et chaque bouton une fois', () => {
+    const cartes = [{ texte: 'La première', boutons: ['Je la veux'] }, { texte: 'La seconde', boutons: ['Je la veux'] }];
+    expect(texteDeLaNote(mentionDuModele(null, { texte: 'Nos offres', cartes }))).toBe('Nos offres\nLa première\nLa seconde\n(boutons : Je la veux)');
+  });
+
+  it('🔴 une valeur hostile dans le texte ne referme pas la note, et une réponse qui recopie la note la perd', () => {
+    const note = mentionDuModele(null, { texte: `Bonjour ${HOSTILE}` });
+    noteFermee(note);
+    expect(note.split('au contact.]')).toHaveLength(2);
+    expect(sansNoteRecopiee(`${note}\nBonjour, que puis-je pour vous ?`).texte).toBe('Bonjour, que puis-je pour vous ?');
+  });
+
+  it(`bornée à ${TEXTE_MODELE_MAX} caractères entiers`, () => {
+    expect(Array.from(texteDeLaNote(mentionDuModele(null, { texte: '😀'.repeat(5000) })))).toHaveLength(TEXTE_MODELE_MAX);
+  });
+
+  it('🔴 sans contenu gardé, la note est celle d’avant ; hors d’un modèle envoyé, un contenu ne change rien', () => {
+    const avant = fil({ type: 'template', body: `Template « ${NOM} » (Léa)`, templateName: NOM });
+    expect(entreeDeMemoire({ ...avant, modele: null })).toEqual(entreeDeMemoire(avant));
+    expect(entreeDeMemoire(fil({ type: 'text', body: 'Bonjour', modele: LU })).texte).toBe('Bonjour');
   });
 });
 

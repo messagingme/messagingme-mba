@@ -12,8 +12,10 @@ afterEach(() => vi.restoreAllMocks());
 
 const FIL = { conversationId: 'c1', waId: '33611' };
 
-function modele(o: { numero?: string | null; desabonne?: boolean; categorie?: 'marketing' | 'utility' | null | 'leve'; carousel?: 'refus' | 'cartes'; envoiLeve?: unknown } = {}) {
+function modele(o: { affichage?: DepsEnvoiModeleDansLeFil['affichageDuModele']; numero?: string | null; desabonne?: boolean; categorie?: 'marketing' | 'utility' | null | 'leve'; carousel?: 'refus' | 'cartes'; envoiLeve?: unknown } = {}) {
   const gestes: string[] = [];
+  /** Ce que la ligne du fil porte au-delà de son libellé. */
+  const gardes: { canal: unknown; redaction: unknown; contenu: unknown }[] = [];
   const deps: DepsEnvoiModeleDansLeFil = {
     repo: { getTenantPhoneNumberId: async () => (o.numero === undefined ? 'pn1' : o.numero) },
     estDesabonne: async () => { gestes.push('desabonne?'); return o.desabonne ?? false; },
@@ -22,6 +24,7 @@ function modele(o: { numero?: string | null; desabonne?: boolean; categorie?: 'm
       if (o.categorie === 'leve') throw new Error('Meta injoignable');
       return o.categorie ?? 'marketing';
     },
+    affichageDuModele: o.affichage ?? (async () => null),
     prepareCarousel: async () => (o.carousel === 'refus' ? { refus: 'carte sans visuel' } : o.carousel === 'cartes' ? { cards: [] } : null),
     sendTemplateMessage: async (_t, _pn, to, tpl) => {
       gestes.push(`envoi:${to}:${tpl.name}${tpl.carousel ? ':carousel' : ''}`);
@@ -29,9 +32,14 @@ function modele(o: { numero?: string | null; desabonne?: boolean; categorie?: 'm
       return 'wamid.TPL';
     },
     takeControl: async (_t, waId, par) => { gestes.push(`prise:${waId}:${JSON.stringify(par)}`); },
-    inbox: { recordOutbound: async (conv, corps, id, origine, type, cat, nom, auteur) => { gestes.push(`inscrit:${conv}:${corps}:${id}:${origine}:${type}:${cat}:${nom}:${auteur}`); } },
+    inbox: {
+      recordOutbound: async (conv, corps, id, origine, type, cat, nom, auteur, canal, redaction, contenu) => {
+        gestes.push(`inscrit:${conv}:${corps}:${id}:${origine}:${type}:${cat}:${nom}:${auteur}`);
+        gardes.push({ canal, redaction, contenu });
+      },
+    },
   };
-  return { deps, gestes };
+  return { deps, gestes, gardes };
 }
 
 const promo = { name: 'promo', language: 'fr', bodyParams: [] };
@@ -52,6 +60,19 @@ describe('envoyerModeleDansLeFil', () => {
     expect(gestes).toEqual([
       'desabonne?', 'envoi:33611:promo', 'prise:33611:{"collaborateur":"u1"}', 'inscrit:c1:[template] promo:wamid.TPL:humain:template:marketing:promo:u1',
     ]);
+  });
+
+  it('🔴 le fil garde ce que le contact a lu : le texte avec ses valeurs, le genre du fichier (cet envoi ne le nomme pas)', async () => {
+    const { deps, gardes } = modele({ affichage: async (_t, nom, langue) => ({ body: `${nom}/${langue} : bonjour {{1}}`, buttons: [{ type: 'QUICK_REPLY', text: 'Oui' }] }) });
+    await envoyerModeleDansLeFil(deps, 't1', FIL, { ...promo, bodyParams: ['Léa'], headerFormat: 'DOCUMENT', headerMediaUrl: 'https://cdn.exemple.fr/devis.pdf' }, 'u1');
+    expect(gardes).toEqual([{ canal: 'whatsapp', redaction: null, contenu: { fichier: { genre: 'document' }, texte: 'promo/fr : bonjour Léa', boutons: ['Oui'] } }]);
+  });
+
+  it('🔴 un texte illisible chez Meta n’arrête ni l’envoi ni l’inscription', async () => {
+    const { deps, gestes, gardes } = modele({ affichage: async () => { throw new Error('Meta injoignable'); } });
+    expect((await envoyerModeleDansLeFil(deps, 't1', FIL, promo, 'u1')).ok).toBe(true);
+    expect(gestes.some((g) => g.startsWith('inscrit:'))).toBe(true);
+    expect(gardes[0]!.contenu).toBeNull();
   });
 
   it('🔴 un désabonné et un modèle marketing : 409 `contact_desabonne`, RIEN ne part ni ne s’inscrit', async () => {

@@ -222,6 +222,7 @@ function app(o: Options = {}) {
         repo: repondre.repo,
         estDesabonne: repondre.estDesabonne,
         categorieDuModele: async () => 'utility',
+        affichageDuModele: async () => null,
         prepareCarousel: async () => null,
         sendTemplateMessage: async (_t, _pn, to, modele) => {
           if (o.envoiModeleLeve) throw o.envoiModeleLeve;
@@ -1022,6 +1023,15 @@ describe('sous-lot « relancer » : les jaunes de la relecture du lot', () => {
     expect(r.envois).toHaveLength(1);
     expect(envois).toHaveLength(0);
     await r.server.close();
+  });
+
+  it('🔴 un modèle se lit tel que le contact l’a reçu ; sans contenu gardé, son libellé (plan du 2026-12-24)', async () => {
+    const modele: ConversationMessage = { ...message(2), type: 'template', body: '[template] suivi_devis' };
+    const { server } = app({ messages: [modele, { ...modele, id: message(4).id, modele: { nom: 'suivi_devis', texte: 'Bonjour Julien, votre devis est prêt.' } }] });
+    const res = await server.inject(envoi('fil', { tenantId: T1, conversationId: C1, auteurEmail: null }));
+    expect(res.json<{ messages: Array<{ type: string; texte: string }> }>().messages.map((m) => [m.type, m.texte]))
+      .toEqual([['template', '[template] suivi_devis'], ['template', 'Bonjour Julien, votre devis est prêt.']]);
+    await server.close();
   });
 
   it('le fil rend le statut de Meta : un modèle non délivré se lit « failed »', async () => {

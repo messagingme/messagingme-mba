@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: 527db7
+traduit_de: c0a8d2
 ---
 # Reply to a customer in the Inbox
 
@@ -34,6 +34,9 @@ panel is read-only: the actions stay at the top of the conversation, and it refr
 filing several conversations that include this one. The “Open the record” link shows the contact’s record on the
 right. The button at the top of the panel folds it, and your browser remembers. An agent only sees these details on
 their own conversations and on those nobody has.
+
+A template you sent shows as the customer received it: its text with its values, its attached file and its
+buttons. Older ones, sent before January 2027, may only show their name.
 
 **3. Reply.** Write your reply and press Send. If the customer does not write in your language, the “Translate
 incoming messages” switch shows their messages in yours, and the button that names their language (“Translate to

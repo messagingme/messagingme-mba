@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : un template se lit dans l'Inbox tel que le client l'a reçu
+
+Trouvé à l'essai 427 : le fil n'affichait que « Template « nom » », même au conseiller à qui le client répond « c'est quoi ce
+document ? ». Plan : `docs/superpowers/plans/2026-12-24-template-lisible-dans-l-inbox.md`. Aucune migration.
+
+- **Le backlog prévoyait une colonne et une migration** ; celle du chat du site (0375) existait déjà, avec le rendu d'un modèle
+  en message ordinaire : relire l'existant a retiré la moitié du lot.
+- **Aucun lien n'est gardé** : un bouton tracé porte le jeton du contact, un clic de conseiller aurait compté pour lui.
+- **L'agent IA lit ce texte dans sa note**, en donnée et borné, jamais comme un message qu'il aurait écrit lui-même.
+- **Laissé au backlog** : l'analyse des conversations, l'Inbox de HubSpot, l'API publique et l'export n'en voient que le nom.
+
 ## 2026-12-24 : un espace né d'un outil d'IA paraît dans l'onglet Connexions de /ops
 
 Un espace créé le matin depuis la page d'autorisation d'une plateforme d'IA tierce ne paraissait pas dans « Connexions » : l'onglet

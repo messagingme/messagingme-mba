@@ -2221,6 +2221,12 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   Claude fait le même geste par `send_message`, avec l'adresse que `list_media` donne désormais pour chaque fichier,
   vidéos et PDF compris.
 
+- **UN TEMPLATE SE LIT COMME LE CLIENT L'A REÇU** (2026-12-24, demande de Julien, en ligne). La bulle montre son texte avec
+  les valeurs de cet envoi, son en-tête, le nom du PDF joint, son pied et ses boutons (qu'on lit, sans pouvoir les cliquer), au lieu du
+  seul nom du template. Vrai pour un scénario, une campagne, Shopify, HubSpot et un envoi à la main. Un template envoyé avant
+  cette date garde son nom seul : son texte n'avait pas été conservé. La carte HubSpot montre aussi ce texte, et Claude le
+  lit avec `get_messages`.
+
 - **LA LOUPE ET LES JOURS DE LA LISTE** (2026-11-26, demande de Julien, en ligne). Au-dessus de la liste des conversations,
   un champ de recherche cherche un nom, un numéro (tapé avec ou sans « + » ni espaces) ou un mot du dernier
   message, dans le dossier ouvert. Tant qu'il n'est pas vidé, la liste ne montre que ce qui correspond,
@@ -5700,9 +5706,9 @@ réponse qui part, un outil qui s'exécute, une sortie qui reprend le scénario,
   un scénario aussi, et le premier tour lit le message qui l'a déclenché.
   Depuis le 2026-12-03 (lot 1 du CSM virtuel, B10, livraison 9f), un modèle WhatsApp envoyé au contact (par un scénario,
   une campagne, un envoi à une personne, Shopify, HubSpot ou votre équipe) y entre par une note qui dit qu'un message
-  pré-enregistré est parti, avec les valeurs de ses variables quand la plateforme les garde (une campagne, un envoi à
-  une personne, Shopify, HubSpot), et plus par son nom technique, que l'agent recopiait parfois dans sa première réponse
-  (« Template « … » »). Le texte exact du modèle, lui, n'est pas connu de l'agent. Le fil de l'Inbox ne change pas.
+  pré-enregistré est parti, et plus par son nom technique, que l'agent recopiait parfois dans sa première réponse
+  (« Template « … » »). Depuis le 2026-12-24, cette note porte ce que le contact a lu : le texte avec ses valeurs, le nom du
+  fichier joint, les boutons. À « c'est quoi ce document ? », l'agent sait de quoi on lui parle.
 - 🔴 **Crédit IA épuisé : la conversation passe à votre équipe**, dans « À traiter », sans réponse automatique, et
   les administrateurs de l'espace reçoivent une alerte par e-mail, une par jour au plus, avec le lien de recharge.
 - ⚠️ **Désactiver ou supprimer l'agent qui répond le retire de ce rôle** : les messages que personne ne tient vont
