@@ -18,7 +18,7 @@ const [AGENCE, AUTRE_AGENCE, MARCHAND, MARCHAND_DE_L_AUTRE, DIRECT, INVENTE] = [
 /** Qui appartient à qui : l'espace marchand et l'espace de son agence. */
 const RATTACHES: Record<string, string> = { [MARCHAND]: AGENCE, [MARCHAND_DE_L_AUTRE]: AUTRE_AGENCE };
 
-function monter(o: { suspendue?: boolean; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise'; dns?: boolean; pris?: boolean } = {}) {
+function monter(o: { suspendue?: boolean; carteRequise?: boolean; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise'; dns?: boolean; pris?: boolean } = {}) {
   const agences = new Map<string, Agence>([AGENCE, AUTRE_AGENCE].map((t) => [t, {
     id: `g-${t}`, tenantId: t, nom: 'Agence', plafondFree: o.plafondFree ?? 20, suspendueLe: o.suspendue ? '2026-12-22T00:00:00.000Z' : null, suspendueParPaiement: false,
   }]));
@@ -38,7 +38,7 @@ function monter(o: { suspendue?: boolean; plafondFree?: number; ouverture?: bool
     agences: {
       contexte: async (t, client) => {
         const agence = agences.get(t);
-        return agence ? { agence, estClient: client !== null && RATTACHES[client] === t } : null;
+        return agence ? { agence, estClient: client !== null && RATTACHES[client] === t, carteRequise: o.carteRequise ?? false } : null;
       },
       marchands: async (ids) => new Map(ids.map((id) => [id, [{ id: MARCHAND, nom: 'Boutique', formule: 'solo' } as EspaceMarchand]])),
       creerMarchand: async (id, nom, formule, ia) => {
@@ -182,6 +182,24 @@ describe('les clients d’une agence', () => {
       expect(res.json()).toMatchObject({ code: 'agence_suspendue' });
     }
     expect([m.ecrits, m.invites, m.audit]).toEqual([[], [], []]);
+    await a.f.close();
+  });
+
+  it('🔴 sans sa carte, une agence règle sa marque et crée des clients en Free : ni Solo, ni Pro, ni invitation', async () => {
+    const m = monter({ carteRequise: true });
+    const a = await app(m.deps, AGENCE);
+    expect((await appeler(a, LISTE, AGENCE)).json()).toMatchObject({ agence: { carteRequise: true } });
+    for (const [r, corps] of [
+      [CREER, { nom: 'Boutique', formule: 'solo', ia: { mode: 'aucune' } }], [CREER, { nom: 'Boutique', formule: 'pro', ia: { mode: 'aucune' } }],
+      [FORMULE, { formule: 'solo' }], [FORMULE, { formule: 'pro' }], [INVITER, { email: 'chef@exemple.test' }],
+    ] as const) {
+      const res = await appeler(a, r, AGENCE, MARCHAND, corps);
+      expect([res.statusCode, res.json().code], `${r.methode} ${r.chemin} ${JSON.stringify(corps)}`).toEqual([409, 'carte_requise']);
+    }
+    expect([m.ecrits, m.invites, m.audit]).toEqual([[], [], []]);
+    expect((await appeler(a, CREER, AGENCE, '', { nom: 'Boutique', formule: 'base', ia: { mode: 'aucune' } })).statusCode).toBe(201);
+    expect((await appeler(a, FORMULE, AGENCE, MARCHAND, { formule: 'base' })).statusCode).toBe(200);
+    expect((await appeler(a, PROPOSER, AGENCE)).statusCode).toBe(200);
     await a.f.close();
   });
 

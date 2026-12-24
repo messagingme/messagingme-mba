@@ -189,11 +189,11 @@ export const PT: TraductionsEmails = {
       bouton: 'Atualizar meu cartão',
     },
     paiement_refuse_agence: {
-      sujet: 'O pagamento da sua assinatura de agência falhou',
+      sujet: 'O pagamento da sua fatura de agência falhou',
       corps: [
         'Olá,',
-        'O pagamento da renovação da assinatura de agência do espaço {{espace}} falhou. Nosso provedor de pagamentos vai tentar de novo nos próximos dias.',
-        'Sem pagamento, os espaços dos seus clientes passarão ao plano Free em {{date_coupure}}. Nada será apagado. Atualize seu cartão na página “Agência” do console.',
+        'O pagamento da fatura do mês da sua agência (espaço {{espace}}) falhou. Nosso provedor de pagamentos vai tentar de novo nos próximos dias.',
+        'Sem pagamento, os espaços dos seus clientes passarão ao plano Free em {{date_coupure}}. Nada será apagado. Atualize seu cartão na aba “Faturamento”.',
       ].join('\n\n'),
       bouton: 'Atualizar meu cartão',
     },
@@ -201,10 +201,10 @@ export const PT: TraductionsEmails = {
       sujet: 'Sua conta de agência está suspensa',
       corps: [
         'Olá,',
-        'A assinatura de agência do espaço {{espace}} não está mais paga: os espaços dos seus clientes estão no plano Free, com os limites dele.',
+        'Sua agência (espaço {{espace}}) não tem mais um pagamento ativo: os espaços dos seus clientes estão no plano Free, com os limites dele.',
         'Nada é apagado. Assim que você pagar de novo, cada cliente recupera o plano dele, sem refazer nada.',
       ].join('\n\n'),
-      bouton: 'Retomar minha assinatura',
+      bouton: 'Recolocar meu cartão',
     },
     paiement_refuse_solo: {
       sujet: 'O pagamento do seu plano Solo falhou',

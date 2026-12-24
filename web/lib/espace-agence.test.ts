@@ -5,7 +5,7 @@ import { clearSession, type Session } from './session';
 
 const session = (o: Partial<Session> = {}): Session => ({ token: 'j', email: 'p@e2e.test', role: 'admin', tenantId: 't-agence', ...o });
 const vue = (agence: VueOffre['agence']): VueOffre => ({ agence }) as VueOffre;
-const AGENCE = vue({ role: 'agence' });
+const AGENCE = vue({ role: 'agence', suspendue: false });
 
 /** Les tests tournent sans navigateur : une boîte de rangement en mémoire, neuve à chaque test. */
 function boite(): Storage {

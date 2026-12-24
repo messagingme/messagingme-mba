@@ -60,7 +60,7 @@ describe('le lien avec une agence dans la vue (0367)', () => {
   const fini = { formule: 'pro' as const, finLe: new Date('2026-01-01T00:00:00Z') };
 
   it('🔴 la vue le rend tel quel, et ne propose aucun essai à un marchand ni à une agence', async () => {
-    for (const agence of [{ role: 'agence' }, { role: 'marchand', nom: 'Agence' }] as const) {
+    for (const agence of [{ role: 'agence', suspendue: false }, { role: 'marchand', nom: 'Agence' }] as const) {
       const v = await avec(agence);
       expect(v.agence).toEqual(agence);
       expect(v.essai.possible, agence.role).toBe(false);

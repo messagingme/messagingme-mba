@@ -25,7 +25,7 @@ const vue = (offre: 'free' | 'solo' | 'pro', agence: unknown) => ({
   prixBusiness: { moisCentimes: 14900, siegeMoisCentimes: 1500 }, ongletCreditWhatsapp: true,
   upgradeUrl: 'https://console.e2e.test/offre',
 });
-const AGENCE = { role: 'agence' };
+const AGENCE = { role: 'agence', suspendue: false };
 const MARCHAND = { role: 'marchand', nom: 'Agence Paul' };
 const boulangerie = {
   id: 't-marie', code: 'mar1e2', nom: 'Boutique Marie', formule: 'solo',
@@ -46,7 +46,8 @@ async function monter(page: Page, o: { agence?: unknown; solde?: number; facture
     const tenant = /^\/tenants\/([^/]+)/.exec(chemin)?.[1] ?? '';
     if (req.method() !== 'GET') ecritures.push({ methode: req.method(), chemin, corps: req.postData() ? req.postDataJSON() : null });
     if (chemin.endsWith('/offre')) {
-      return json(tenant === 't-marie' ? vue('solo', MARCHAND) : vue(o.offre ?? 'pro', o.agence === undefined ? AGENCE : o.agence));
+      // L'espace d'une agence est en Free ; `offre` pose une autre formule.
+      return json(tenant === 't-marie' ? vue('solo', MARCHAND) : vue(o.offre ?? (o.agence === undefined ? 'free' : 'pro'), o.agence === undefined ? { ...AGENCE, suspendue: o.suspendue === true } : o.agence));
     }
     if (chemin === '/tenants/t-agence/clients') {
       if (req.method() === 'GET') return json({ agence: { nom: 'Agence Paul', plafondFree: 20, suspendue: o.suspendue === true }, clients });
@@ -56,8 +57,8 @@ async function monter(page: Page, o: { agence?: unknown; solde?: number; facture
       return json({ id: 't-neuf', nom, formule }, 201);
     }
     if (chemin === '/tenants/t-agence/agence') {
-      return json({ enVente: true, prix: { agence: 15_000, solo: 1_000, pro: 3_000 }, agence: { nom: 'Agence Paul', suspendue: false, parNous: false }, refus: null,
-        abonnement: { statut: 'actif', solo: 2, pro: 1, totalCentimes: o.facture ?? 15_000, periodeFin: null, finPrevueLe: null, coupureLe: null } });
+      return json({ enVente: true, prix: { agence: 0, solo: 1_000, pro: 3_000, premier: { solo: 1_500, pro: 4_900 } }, agence: { nom: 'Agence Paul', suspendue: false, parNous: false, carteRequise: false }, refus: null,
+        abonnement: { statut: 'actif', premier: 'solo', solo: 0, pro: 0, totalCentimes: o.facture ?? 1_500, periodeFin: null, finPrevueLe: null, coupureLe: null } });
     }
     if (chemin.endsWith('/invitations')) return json({ emailSent: true }, 201);
     if (chemin === '/tenants/t-agence/clients/t-marie/ia') {
@@ -138,8 +139,8 @@ test.describe('L’espace d’une agence', () => {
     await expect(page.getByTestId('onglet-agence-facturation')).toHaveAttribute('aria-current', 'page');
   });
 
-  test('🔴 son propre WhatsApp s’ouvre depuis le menu du compte, et un bandeau ramène à ses clients', async ({ page }) => {
-    await monter(page);
+  test('🔴 un espace qui payait déjà sa formule la retrouve dans le menu du compte, et un bandeau ramène à ses clients', async ({ page }) => {
+    await monter(page, { offre: 'pro' });
     await page.goto('/clients');
     await page.getByTestId('menu-compte').click();
     await page.getByTestId('menu-mon-whatsapp').click();
@@ -151,6 +152,28 @@ test.describe('L’espace d’une agence', () => {
     // Revenue chez ses clients, l'accueil ne rouvre plus la console.
     await page.goto('/accueil');
     await page.waitForURL('**/clients');
+  });
+
+  test('🔴 le prix de chaque formule se lit au moment de choisir : normal pour le premier client payant, au tarif agence ensuite', async ({ page }) => {
+    await monter(page, { clients: [{ ...boulangerie, formule: 'base' }] });
+    await page.goto('/clients');
+    await page.getByTestId('clients-creer').click();
+    await expect(page.getByTestId('client-prix-solo')).toContainText(/15\s€/);
+    await expect(page.getByTestId('client-prix-pro')).toContainText(/49\s€/);
+    await expect(page.getByTestId('client-prix-base')).toHaveCount(0);
+    // Une agence neuve n'a pas de console à elle.
+    await page.keyboard.press('Escape');
+    await page.getByTestId('menu-compte').click();
+    await expect(page.getByTestId('menu-support')).toBeVisible();
+    await expect(page.getByTestId('menu-mon-whatsapp')).toHaveCount(0);
+  });
+
+  test('🔴 avec un client qui paie déjà, le suivant est au tarif agence', async ({ page }) => {
+    await monter(page);
+    await page.goto('/clients');
+    await page.getByTestId('clients-creer').click();
+    await expect(page.getByTestId('client-prix-solo')).toContainText(/10\s€/);
+    await expect(page.getByTestId('client-prix-pro')).toContainText(/30\s€/);
   });
 
   test('🔴 une agence crée un client, sans formule ni IA pré-choisie, puis l’invite', async ({ page }) => {
@@ -237,7 +260,7 @@ test.describe('L’espace d’une agence', () => {
   });
 
   test('une agence suspendue lit sa liste et n’y change rien', async ({ page }) => {
-    await monter(page, { offre: 'free', suspendue: true });
+    await monter(page, { suspendue: true });
     await page.goto('/clients');
     await expect(page.getByTestId('clients-suspendue')).toBeVisible();
     await expect(page.getByTestId('client-t-marie')).toBeVisible();

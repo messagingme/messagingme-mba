@@ -34,6 +34,8 @@ export interface LimitesMembres {
   admins: number | null;
   /** L'offre de l'espace, quand l'appelant la connaît : la phrase du refus en dépend (livraison 7). */
   offre?: Offre;
+  /** L'espace d'une agence (0384) : ses invités sont administrateurs, comme en Pro. */
+  agence?: boolean;
   /**
    * Les sièges du Pro vivant (livraison 7) : ceux déjà payés et la formule, qui fixe le prix du suivant. `null` ou absent :
    * pas de siège à vendre (pas de Pro, ou les prix des sièges pas posés), le refus ne propose rien à acheter.

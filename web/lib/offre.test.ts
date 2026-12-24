@@ -76,8 +76,11 @@ describe('🔴 l’espace d’un marchand (0367) : aucun prix, aucune offre à v
     expect(phraseInclusDans(v, 'inbox', fr)).toBe('Pas dans votre formule. Voyez avec Agence Paul.');
   });
 
-  it('chez une agence, sa formule est comprise : ni Pro ni Solo à vendre, le Business et sa ligne de crédit restent', () => {
+  it('l’espace d’une agence n’achète aucune formule : ni Pro ni Solo à vendre, le Business et sa ligne de crédit restent', () => {
     const v = lireVueOffre({ ...BASE, ...PRIX, agence: { role: 'agence' } })!;
+    // Une API plus ancienne ne dit pas la suspension.
+    expect(v.agence).toEqual({ role: 'agence', suspendue: false });
+    expect(lireVueOffre({ ...BASE, agence: { role: 'agence', suspendue: true } })!.agence).toEqual({ role: 'agence', suspendue: true });
     expect(prix(v)).toEqual([null, null, null, null, { moisCentimes: 14900, siegeMoisCentimes: 1500 }, true]);
     expect(v.essai).toBeNull();
     expect(lireVueOffre({ ...BASE, ...PRIX })!.essai).not.toBeNull();

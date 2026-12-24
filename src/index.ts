@@ -83,7 +83,7 @@ import { PgMarquesStore } from './agences/marque.pg';
 import { fermerAdresse, ouvrirAdresse } from './agences/vercel';
 import { PgAgencesStore } from './agences/store.pg';
 import { PgAbonnementsAgenceStore } from './agences/abonnement.pg';
-import { agenceChezStripe, agenceEnVente, ouvrirPaiementAgence, refusDevenirAgence, type DepsPaiementAgence } from './stripe/agence';
+import { agenceChezStripe, agenceEnVente, ouvrirPaiementAgence, prixAgence, refusDevenirAgence, type DepsPaiementAgence } from './stripe/agence';
 import { abandonnerEssai, ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
 import { etatPourLeSupport } from './http/support-connexion';
@@ -620,7 +620,7 @@ async function main(): Promise<void> {
     const o = await offresSansCache.offreDe(tenant);
     const { limites } = o.droits;
     return {
-      utilisateurs: limites.utilisateurs, admins: limites.admins, offre: o.offre,
+      utilisateurs: limites.utilisateurs, admins: limites.admins, offre: o.offre, agence: o.agence?.role === 'agence',
       siege: siegesEnVente && o.pro ? { achetes: o.pro.sieges, periodicite: o.pro.periodicite } : null,
     };
   }, annoncerEspace);
@@ -1588,10 +1588,10 @@ async function main(): Promise<void> {
     clients: paiementDeLaConsole.clients,
     payeurAutorise: (payeur) => paiementDeLaConsole.payeurAutorise(payeur),
     urlConsole: config.APP_URL,
-    prix: { agence: config.STRIPE_PRIX_AGENCE, solo: config.STRIPE_PRIX_AGENCE_SOLO, pro: config.STRIPE_PRIX_AGENCE_PRO },
+    prix: prixAgence(config),
     abonnements: abonnementsAgence,
     offreDe: (tenant) => offresSansCache.offreDe(tenant),
-    formulePayee: (tenant) => abonnementsOffre.vivant(tenant),
+    aUnNumero: async (tenant) => (await comptesApplication.filiereDe(tenant)) !== null,
     suspendueParNous: async (tenant) => {
       const c = await agencesStore.contexte(tenant, null);
       return c !== null && c.agence.suspendueLe !== null && !c.agence.suspendueParPaiement;
@@ -4313,7 +4313,7 @@ async function main(): Promise<void> {
           invalider: (tenant) => offres.invalider(tenant),
           alerter: async (texte) => { await sendTelegram(`[mba-${NOM_API}] ${texte}`); },
         },
-        // L'abonnement d'une agence (0380) : payé, il l'ouvre ; le magasin déduit son état de ses abonnements.
+        // L'abonnement d'une agence (0380) : sa carte et ses clients ; le magasin déduit son état de ses abonnements.
         agence: {
           enregistrer: (a) => abonnementsAgence.enregistrer(a),
           majStatut: (abonnementId, statut, periodeFin, finFactureEchouee) => abonnementsAgence.majStatut(abonnementId, statut, periodeFin, finFactureEchouee),
@@ -4400,13 +4400,18 @@ async function main(): Promise<void> {
       // Un admin d'espace ne réinitialise jamais le facteur d'une adresse d'exploitation (audit du 2026-11-04).
       opsEmails,
     },
-    // Devenir une agence et payer son abonnement (0380) : le webhook de Stripe, seul, l'ouvre.
+    // Devenir une agence, sans payer (0384), puis poser sa carte : elle, seul le webhook de Stripe l'enregistre.
     agence: {
       enVente: async (payeur) => agenceEnVente(agenceDeLaConsole) && await agenceDeLaConsole.payeurAutorise(payeur),
       agence: async (tenant) => {
         const c = await agencesStore.contexte(tenant, null);
-        return c && { nom: c.agence.nom, suspendue: c.agence.suspendueLe !== null, parNous: c.agence.suspendueLe !== null && !c.agence.suspendueParPaiement };
+        return c && {
+          nom: c.agence.nom, suspendue: c.agence.suspendueLe !== null, parNous: c.agence.suspendueLe !== null && !c.agence.suspendueParPaiement,
+          carteRequise: c.carteRequise,
+        };
       },
+      ouvrir: (tenant) => abonnementsAgence.ouvrir(tenant),
+      prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); },
       abonnement: (tenant) => abonnementsAgence.deLEspace(tenant),
       refus: (tenant) => refusDevenirAgence(agenceDeLaConsole, tenant),
       payer: (tenant, payeur) => ouvrirPaiementAgence(agenceDeLaConsole, tenant, payeur),

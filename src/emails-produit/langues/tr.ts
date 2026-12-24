@@ -189,11 +189,11 @@ export const TR: TraductionsEmails = {
       bouton: 'Kartımı güncelle',
     },
     paiement_refuse_agence: {
-      sujet: 'Ajans aboneliğinizin ödemesi başarısız oldu',
+      sujet: 'Ajans faturanızın ödemesi başarısız oldu',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanının ajans aboneliği yenileme ödemesi başarısız oldu. Ödeme sağlayıcımız önümüzdeki günlerde yeniden deneyecek.',
-        'Ödeme yapılmazsa müşterilerinizin çalışma alanları {{date_coupure}} tarihinde Free planına geçer. Hiçbir şey silinmez. Kartınızı konsolun “Ajans” sayfasından güncelleyin.',
+        'Ajansınızın ({{espace}} çalışma alanı) bu ayki faturasının ödemesi başarısız oldu. Ödeme sağlayıcımız önümüzdeki günlerde yeniden deneyecek.',
+        'Ödeme yapılmazsa müşterilerinizin çalışma alanları {{date_coupure}} tarihinde Free planına geçer. Hiçbir şey silinmez. Kartınızı “Faturalandırma” sekmesinden güncelleyin.',
       ].join('\n\n'),
       bouton: 'Kartımı güncelle',
     },
@@ -201,10 +201,10 @@ export const TR: TraductionsEmails = {
       sujet: 'Ajans hesabınız askıya alındı',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanının ajans aboneliği artık ödenmiyor: müşterilerinizin çalışma alanları, sınırlarıyla birlikte Free planında.',
+        'Ajansınızın ({{espace}} çalışma alanı) artık etkin bir ödemesi yok: müşterilerinizin çalışma alanları, sınırlarıyla birlikte Free planında.',
         'Hiçbir şey silinmez. Yeniden ödeme yaptığınız anda her müşteri, hiçbir şeyi yeniden yapmadan planına kavuşur.',
       ].join('\n\n'),
-      bouton: 'Aboneliğimi sürdür',
+      bouton: 'Kartımı yeniden ekle',
     },
     paiement_refuse_solo: {
       sujet: 'Solo planınızın ödemesi başarısız oldu',

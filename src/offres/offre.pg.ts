@@ -38,7 +38,8 @@ export interface OffreEspace {
 }
 
 /** `marque` : celle de l'agence, validée et servie (0377), dont la console d'un marchand s'habille ; `null` sans elle. */
-export type AgenceDeLEspace = { role: 'agence' } | { role: 'marchand'; nom: string; marque?: MarquePublique | null } | null;
+/** `suspendue` : une agence suspendue ne pilote plus rien, son espace n'est plus que celui de sa propre offre. */
+export type AgenceDeLEspace = { role: 'agence'; suspendue: boolean } | { role: 'marchand'; nom: string; marque?: MarquePublique | null } | null;
 
 export interface SourceOffres {
   offreDe(tenantId: string): Promise<OffreEspace>;
@@ -55,7 +56,7 @@ export class PgOffresStore implements SourceOffres {
       offre: string; entreprise_utilisateurs: number | null; entreprise_contacts: number | null;
       entreprise_commission_pct: number | null; conservation: number | null; dernier_fini: Date | null;
       sieges: number | null; packs_contacts: number | null; periodicite: 'mois' | 'an' | null; business_utilisateurs: number | null;
-      business_contacts: number | null; packs_business: number | null; agence_du_marchand: string | null; est_agence: boolean;
+      business_contacts: number | null; packs_business: number | null; agence_du_marchand: string | null; agence_suspendue: boolean | null;
       marque: LignePublique | null;
     }>(
       `select offre_de_l_espace($1::uuid) as offre,
@@ -74,7 +75,7 @@ export class PgOffresStore implements SourceOffres {
               (select json_build_object(${PUBLIQUES.map((c) => `'${c}', m.${c}`).join(', ')})
                  from tenants t join agences g on g.id = t.agence_id join agences_marques m on m.agence_id = g.id
                 where t.id = $1::uuid and m.etat = 'validee' and g.suspendue_le is null) as marque,
-              exists (select 1 from agences g where g.tenant_id = $1::uuid) as est_agence`,
+              (select g.suspendue_le is not null from agences g where g.tenant_id = $1::uuid) as agence_suspendue`,
       [tenantId],
     );
     const l = r.rows[0];
@@ -88,22 +89,28 @@ export class PgOffresStore implements SourceOffres {
     const business = offre === 'business'
       ? { contactsInclus: l?.business_contacts ?? DROITS.business.limites.contacts ?? 0, packsContacts: l?.packs_business ?? 0 }
       : null;
+    const droits = droitsDe(offre, offre === 'entreprise'
+      ? {
+        utilisateurs: l?.entreprise_utilisateurs ?? null, conservationJours: l?.conservation ?? null,
+        contacts: l?.entreprise_contacts ?? null, commissionPct: l?.entreprise_commission_pct ?? null,
+      }
+      // Le Business ne prend de /ops que ses limites d'utilisateurs et de contacts (`droitsDe`) : vides, la grille.
+      : offre === 'business'
+        ? { utilisateurs: l?.business_utilisateurs ?? null, conservationJours: null, contacts: l?.business_contacts ?? null }
+        : null,
+    pro?.sieges ?? 0, pro?.packsContacts ?? business?.packsContacts ?? 0);
+    const agence: AgenceDeLEspace = l?.agence_du_marchand != null
+      ? { role: 'marchand', nom: l.agence_du_marchand, marque: l.marque && marquePublique(l.marque) }
+      : l?.agence_suspendue != null ? { role: 'agence', suspendue: l.agence_suspendue } : null;
+    // L'équipe d'une agence pilote ses clients (0384) : elle ne se compte pas, quelle que soit la formule de son propre espace.
+    if (agence?.role === 'agence' && !agence.suspendue) Object.assign(droits.limites, { utilisateurs: null, admins: null });
     return {
       offre,
-      droits: droitsDe(offre, offre === 'entreprise'
-        ? {
-          utilisateurs: l?.entreprise_utilisateurs ?? null, conservationJours: l?.conservation ?? null,
-          contacts: l?.entreprise_contacts ?? null, commissionPct: l?.entreprise_commission_pct ?? null,
-        }
-        // Le Business ne prend de /ops que ses limites d'utilisateurs et de contacts (`droitsDe`) : vides, la grille.
-        : offre === 'business'
-          ? { utilisateurs: l?.business_utilisateurs ?? null, conservationJours: null, contacts: l?.business_contacts ?? null }
-          : null,
-      pro?.sieges ?? 0, pro?.packsContacts ?? business?.packsContacts ?? 0),
+      droits,
       retourEnBaseLe: offre === 'base' ? (l?.dernier_fini ?? null) : null,
       pro,
       business,
-      agence: l?.agence_du_marchand != null ? { role: 'marchand', nom: l.agence_du_marchand, marque: l.marque && marquePublique(l.marque) } : l?.est_agence ? { role: 'agence' } : null,
+      agence,
     };
   }
 

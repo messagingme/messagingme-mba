@@ -7,7 +7,7 @@ import { pgSsl } from '../../src/db/ssl';
 
 const url = process.env.DATABASE_URL ?? '';
 
-/** 0380 CONTRE UNE VRAIE BASE : l'abonnement ouvre, suspend et rouvre l'agence, et compte ses clients au numéro relié. */
+/** 0380 et 0384 CONTRE UNE VRAIE BASE : l'agence gratuite et sa carte, ce que ses clients au numéro relié lui coûtent, l'impayé qui la suspend. */
 describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
   let pool: Pool;
   let store: PgAbonnementsAgenceStore;
@@ -22,7 +22,7 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
   };
   const payer = async (tenantId: string): Promise<string> => {
     const id = `sub_0380${suffixe}${++n}`;
-    await store.enregistrer({ tenantId, abonnementId: id, livemode: true, solo: 0, pro: 0, periodeFin: null });
+    await store.enregistrer({ tenantId, abonnementId: id, livemode: true, premier: null, solo: 0, pro: 0, periodeFin: null });
     return id;
   };
   const agencePayee = async () => {
@@ -31,13 +31,14 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
     await store.ouvrir(t);
     return { t, sub, agence: (await pool.query<{ id: string }>('select id from agences where tenant_id = $1', [t])).rows[0]!.id };
   };
-  const client = async (agence: string, formule: string, numero: 'relie' | 'delie' | null): Promise<string> => {
+  /** `ilYA` : depuis combien d'heures sa formule est choisie et son numéro relié. */
+  const client = async (agence: string, formule: string, numero: 'relie' | 'delie' | null, ilYA = 0): Promise<string> => {
     const id = await espace('Client');
-    await pool.query('update tenants set agence_id = $2, formule_agence = $3, formule_agence_le = now() where id = $1', [id, agence, formule]);
+    await pool.query('update tenants set agence_id = $2, formule_agence = $3, formule_agence_le = now() - make_interval(hours => $4) where id = $1', [id, agence, formule, ilYA]);
     if (numero) {
       const pn = `pn0380${suffixe}${++n}`;
       await pool.query(`insert into waba (id, tenant_id, name) values ($1, $2, 'itest')`, [pn, id]);
-      await pool.query('insert into phone_numbers (id, tenant_id, waba_id, delie_le) values ($1, $2, $1, $3)', [pn, id, numero === 'delie' ? new Date() : null]);
+      await pool.query('insert into phone_numbers (id, tenant_id, waba_id, delie_le, created_at) values ($1, $2, $1, $3, now() - make_interval(hours => $4))', [pn, id, numero === 'delie' ? new Date() : null, ilYA]);
     }
     return id;
   };
@@ -53,13 +54,27 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
     await pool.end();
   });
 
-  it('🔴 le paiement ouvre l’agence, au nom de l’espace, une seule fois ; son espace passe en Pro', async () => {
+  it('🔴 l’agence s’ouvre sans payer, au nom de l’espace, une seule fois ; son espace reste en Free', async () => {
     const t = await espace('Agence Paul');
-    await payer(t);
     expect(await store.ouvrir(t)).toBe('ouverte');
     expect(await store.ouvrir(t)).toBe('existante');
     expect((await pool.query('select nom from agences where tenant_id = $1', [t])).rows).toEqual([{ nom: 'Agence Paul' }]);
-    expect(await offre(t)).toBe('pro');
+    expect(await offre(t)).toBe('base');
+  });
+
+  it('🔴 la carte est requise tant qu’aucun abonnement ne vit ; une agence ouverte dans /ops n’en a pas besoin', async () => {
+    const agences = new PgAgencesStore(pool);
+    const requise = async (t: string) => (await agences.contexte(t, null))?.carteRequise;
+    const t = await espace('Agence Paul');
+    await store.ouvrir(t);
+    expect(await requise(t)).toBe(true);
+    const sub = await payer(t);
+    expect(await requise(t)).toBe(false);
+    await store.finir(sub, 'resiliation', new Date());
+    expect(await requise(t)).toBe(true);
+    const parNous = await espace('Agence de test');
+    await agences.regler(parNous, { nom: 'Agence de test', plafondFree: 20, suspendue: false });
+    expect(await requise(parNous)).toBe(false);
   });
 
   it('🔴 l’espace d’un client d’agence n’en devient pas une', async () => {
@@ -69,26 +84,37 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
 
   it('🔴 un seul abonnement vivant par espace ; le même, rejoué, passe', async () => {
     const { t, sub } = await agencePayee();
-    const base = { tenantId: t, livemode: true, solo: 0, pro: 0, periodeFin: null };
+    const base = { tenantId: t, livemode: true, premier: null, solo: 0, pro: 0, periodeFin: null };
     expect(await store.enregistrer({ ...base, abonnementId: `${sub}bis` })).toEqual({ etat: 'doublon' });
     expect(await store.enregistrer({ ...base, abonnementId: sub })).toEqual({ etat: 'enregistre', tenantId: t, nouveau: false });
     await store.finir(sub, 'resiliation', new Date());
     expect(await store.enregistrer({ ...base, abonnementId: sub })).toEqual({ etat: 'fini' });
   });
 
-  it('🔴 seuls les clients en Solo ou en Pro au numéro relié se facturent', async () => {
+  it('🔴 seuls les clients en Solo ou en Pro au numéro relié se facturent ; le premier au prix normal, les autres au tarif agence', async () => {
     const { sub, agence } = await agencePayee();
-    await client(agence, 'solo', 'relie');
-    await client(agence, 'solo', null);
-    await client(agence, 'solo', 'delie');
-    await client(agence, 'pro', 'relie');
-    await client(agence, 'pro', 'relie');
-    await client(agence, 'base', 'relie');
-    expect(await aFacturer(sub)).toEqual({ solo: 1, pro: 2 });
-    await store.noter(sub, { solo: 1, pro: 2, finPrevueLe: null });
+    // Jamais vérifié : il passe une fois, sans rien à facturer.
+    expect(await aFacturer(sub)).toEqual({ premier: null, solo: 0, pro: 0 });
+    await client(agence, 'base', 'relie', 9);
+    await client(agence, 'solo', null, 8);
+    await client(agence, 'solo', 'delie', 7);
+    const premier = await client(agence, 'solo', 'relie', 6);
+    expect(await aFacturer(sub)).toEqual({ premier: 'solo', solo: 0, pro: 0 });
+    await client(agence, 'pro', 'relie', 5);
+    await client(agence, 'pro', 'relie', 4);
+    expect(await aFacturer(sub)).toEqual({ premier: 'solo', solo: 0, pro: 2 });
+    await store.noter(sub, { premier: 'solo', solo: 0, pro: 2, finPrevueLe: null });
     expect(await aFacturer(sub)).toBeUndefined();
-    await client(agence, 'pro', 'relie');
-    expect(await aFacturer(sub)).toEqual({ solo: 1, pro: 3 });
+    // Un client de plus passe après les autres.
+    await client(agence, 'solo', 'relie', 3);
+    expect(await aFacturer(sub)).toEqual({ premier: 'solo', solo: 1, pro: 2 });
+    // Le premier part : le suivant prend sa place, au prix normal de SA formule.
+    await pool.query(`update phone_numbers set delie_le = now() where tenant_id = $1`, [premier]);
+    expect(await aFacturer(sub)).toEqual({ premier: 'pro', solo: 1, pro: 1 });
+    // Un client en Free au numéro relié depuis longtemps, passé en Solo aujourd'hui, ne prend pas la première place.
+    const ancien = await client(agence, 'base', 'relie', 100);
+    await pool.query(`update tenants set formule_agence = 'solo', formule_agence_le = now() where id = $1`, [ancien]);
+    expect(await aFacturer(sub)).toEqual({ premier: 'pro', solo: 2, pro: 1 });
     // En retard de paiement, rien ne s'ajoute à sa facture.
     await store.majStatut(sub, 'en_retard', null);
     expect(await aFacturer(sub)).toBeUndefined();

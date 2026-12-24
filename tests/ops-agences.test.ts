@@ -88,7 +88,7 @@ describe('les agences dans /ops', () => {
     const m = monter({ abonnementVivant: true });
     const res = await regler(m, T1, REGLAGE);
     expect(res.statusCode).toBe(200);
-    expect(res.json<{ avertissement: string }>().avertissement).toMatch(/abonnement payé/);
+    expect(res.json<{ avertissement: string }>().avertissement).toMatch(/sa propre formule/);
     expect(m.traces[0]!.detail).toMatchObject({ ouverte: true });
     await m.server.close();
   });

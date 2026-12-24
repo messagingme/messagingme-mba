@@ -7649,14 +7649,16 @@ Spec `docs/superpowers/specs/2026-12-16-offre-solo-design.md`. Une cinquième of
 
 ### Les agences et leurs espaces marchands
 
-Une **agence** est un espace qui paie l'abonnement d'agence (`/agence`), ou que l'exploitation déclare dans `/ops` (`agences`, une
-ligne par espace). Elle ouvre des
+Une **agence** est un espace qui s'est ouvert comme tel, gratuitement (`/agence`), ou que l'exploitation déclare dans `/ops`
+(`agences`, une ligne par espace). Elle ouvre des
 espaces **marchands** (`tenants.agence_id`), chacun avec la formule qu'elle choisit (`formule_agence` : `base`, `solo` ou `pro`).
 Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts` (l'agence) et `src/http/ops-agences.ts`.
 
 - **L'offre** vient toujours de `offre_de_l_espace` : une Entreprise ou un Business posés à la main passent avant, puis la formule de
-  l'agence, et l'espace de l'agence elle-même est en Pro. Agence suspendue : tous ses espaces sont en Free, et chacun retrouve sa
-  formule à la reprise. `OffreEspace.agence` dit le rôle de l'espace, et il est requis.
+  l'agence. L'espace de l'agence elle-même a l'offre qu'il paie, le plus souvent la Free (0384) : `MODULES_OUVERTS_A_UNE_AGENCE`
+  (`src/server.ts`) lui rend son équipe et la lecture de son Crédit IA, et son équipe ne se compte pas. Elle n'achète ni formule ni
+  essai : un espace qui a déjà son numéro ou sa formule ne devient donc pas une agence (`refusDevenirAgence`), rien n'en défaisant une.
+  Agence suspendue : tous ses espaces sont en Free, et chacun retrouve sa formule à la reprise. `OffreEspace.agence` dit le rôle de l'espace, et il est requis.
 - 🔴 **La conservation des messages lit les dates de l'agence** (`DESCENTE_AGENCE_SQL`, `src/inbox/retention.ts`). Une nouvelle façon
   de faire descendre un espace y entre, sinon la purge efface sans grâce. La même formule redemandée n'écrit rien : sa date
   repousserait la grâce.
@@ -7682,17 +7684,23 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
 - **Les clés de modèle des marchands** suivent la poche de l'agence (`margeDeCle`, `marchandsACle`) : remontées à sa recharge, au
   réglage du marchand, et au balayage horaire.
 - **`/ops`** refuse sur un marchand une recharge de Crédit IA et la pose d'une Entreprise ou d'un Business (`gere_par_agence`).
-- 🔴 **L'abonnement d'une agence l'ouvre, la suspend et la rouvre, sans personne** (0380, `src/stripe/agence.ts`). Un abonnement Stripe
-  à part, marqué `produit: agence`, à trois prix mensuels (`STRIPE_PRIX_AGENCE`, `_SOLO`, `_PRO`, posés ensemble dans l'API ET le
-  worker ; vides, l'offre n'est pas en vente). Les montants sont dans `src/agences/prix.ts`, recoupés chez Stripe avant toute écriture.
+- 🔴 **L'abonnement d'une agence porte sa carte et ses clients, la suspend et la rouvre, sans personne** (0380, 0384,
+  `src/stripe/agence.ts`). Un abonnement Stripe à part, marqué `produit: agence` : une ligne à 0 € (`STRIPE_PRIX_AGENCE`), qui prend la
+  carte, puis ses clients : le premier au prix normal (`STRIPE_PRIX_SOLO_MOIS` ou `STRIPE_PRIX_PRO_MOIS`), les suivants au tarif
+  agence (`STRIPE_PRIX_AGENCE_SOLO`, `_PRO`). Les cinq prix sont posés dans l'API ET le worker ; un seul vide, l'offre n'est pas en
+  vente. Les montants sont dans `src/agences/prix.ts`, recoupés chez Stripe avant toute écriture.
   L'état de l'agence ne se décide dans aucun événement : `PgAbonnementsAgenceStore.aligner` le déduit de ses abonnements, après chaque
   écriture du webhook et à chaque passe. Un impayé laisse quatorze jours, même quand Stripe a abandonné ; une résiliation suspend tout
   de suite. `agences.suspendue_par` sépare notre suspension (`ops`), que le paiement ne lève jamais, de celle d'un impayé ; une agence
-  sans aucun abonnement n'est jamais touchée.
+  sans aucun abonnement n'est jamais touchée. Ouverte seule (`agences.libre_service`) et sans abonnement vivant, elle n'invite
+  personne et ne donne ni Solo ni Pro (`carte_requise`) : une invitation porte sa marque à quelqu'un, la carte dit qui l'envoie.
 - 🔴 **Les clients d'une agence se comptent en base, jamais dans un compteur** : ceux en Solo ou en Pro dont le numéro est relié. La
   minuterie `abonnements-agence` du worker porte l'écart sur l'abonnement, après avoir relu Stripe, au prorata sur la facture
-  suivante : relier un numéro n'attend jamais un paiement. Rien ne s'ajoute à un abonnement en retard. `solo` et `pro` de la table
-  sont ce que Stripe a confirmé.
+  suivante (sauf le premier client payant : Stripe facture ce jour-là le passage de 0 € à un prix, et y recale la période) : relier un
+  numéro n'attend jamais un paiement. Rien ne s'ajoute à un abonnement en retard. `premier`, `solo` et `pro`
+  de la table sont ce que Stripe a confirmé. Le premier est celui dont le numéro est relié ET la formule choisie depuis le plus
+  longtemps (`aFacturer`) : un client ajouté ou qui change de formule passe après les autres, et l'écran « Clients » calcule son prix
+  sur cette règle (`prixDuClient`).
 - 🔴 **La marque d'une agence** (`agences_marques`, 0377) se publie par l'agence elle-même dans « Ma marque », sans relecture : sa saisie
   (`proposee`), puis la version en ligne (`validee`) une fois l'adresse ouverte. Seule la version en ligne d'une agence à jour sort
   vers le public (`src/agences/marque.pg.ts`). Les garde-fous sont automatiques (`src/agences/marque.ts` : adresses réservées, noms

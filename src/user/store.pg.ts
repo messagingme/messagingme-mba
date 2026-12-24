@@ -362,8 +362,8 @@ export class PgUserStore {
   async roleDInvitation(tenantId: string, role: string): Promise<string> {
     const limites = this.limitesMembres ? await this.limitesMembres(tenantId) : null;
     // En Pro, tout le monde est administrateur (spec du 2026-10-27) : l'invité l'est aussi en base, quel que soit le rôle
-    // demandé, et le reste s'il remonte en Business.
-    const roleEnregistre = limites?.offre === 'pro' ? 'admin' : role;
+    // demandé, et le reste s'il remonte en Business. Dans une agence aussi : son écran n'est qu'à ses administrateurs.
+    const roleEnregistre = limites?.offre === 'pro' || limites?.agence === true ? 'admin' : role;
     if (limites) await verifierPlaceMembre(this.pool, tenantId, limites, roleEnregistre, null);
     return roleEnregistre;
   }
@@ -755,7 +755,8 @@ export class PgUserStore {
     if (await this.estCompteAgence(tenantId, userId)) return 'compte_agence';
     const limites = this.limitesMembres ? await this.limitesMembres(tenantId) : null;
     // En Pro, tout le monde est administrateur (spec du 2026-10-27, `roleEffectif`) : un rôle n'y changerait rien.
-    if (limites?.offre === 'pro') return 'roles_en_business';
+    // Dans une agence, nul ne redescend : son écran n'est qu'à ses administrateurs.
+    if (limites?.offre === 'pro' || (limites?.agence === true && role !== 'admin')) return 'roles_en_business';
     // Passer administrateur compte dans la limite des administrateurs de l'offre (lot 6) ; le compte ne se compte pas.
     if (role === 'admin' && limites) {
       await verifierPlaceMembre(this.pool, tenantId, { utilisateurs: null, admins: limites.admins }, role, userId);

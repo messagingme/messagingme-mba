@@ -176,7 +176,8 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'agent.modele_change': ['Modèle d’un agent IA changé', 'AI agent model changed'],
   'agent.mention_modifiee': ['Phrase de mention d’IA d’un agent modifiée', 'AI agent disclosure sentence changed'],
   // Les gestes d'une agence (0367, 0373), écrits à son journal et à celui de son client ; le montant d'un budget d'IA ne va qu'au sien.
-  'agence.paiement_ouvert': ['Paiement de l’abonnement agence ouvert chez Stripe', 'Agency subscription payment opened at Stripe'],
+  'agence.ouverte': ['Espace agence ouvert', 'Agency workspace opened'],
+  'agence.paiement_ouvert': ['Page de carte de l’agence ouverte chez Stripe', 'Agency card page opened at Stripe'],
   'agence.portail_ouvert': ['Abonnement agence ouvert chez Stripe', 'Agency subscription opened at Stripe'],
   'agence.client_cree': ['Espace client créé par l’agence', 'Client workspace created by the agency'],
   'agence.formule_changee': ['Formule changée par l’agence', 'Plan changed by the agency'],

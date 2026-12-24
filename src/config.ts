@@ -846,9 +846,11 @@ export const schema = z.object({
   STRIPE_PRIX_SOLO_MOIS: z.string().default(''),
   STRIPE_PRIX_SOLO_AN: z.string().default(''),
   /**
-   * Les trois prix mensuels d'une agence (0380, `PRIX_AGENCE_HT_CENTIMES`) : son abonnement, un client en Solo, un client en
-   * Pro, relus chez Stripe avant chaque écriture. Posés ensemble ou pas du tout (garde plus bas), dans l'API ET le worker, qui
-   * porte les clients sur la facture ; vides : l'offre agence n'est pas en vente.
+   * Les trois prix mensuels d'une agence (0380, `PRIX_AGENCE_HT_CENTIMES`) : son abonnement à 0 €, qui porte sa carte, puis un
+   * client en Solo et un client en Pro au tarif agence. Son premier client paie les prix de nos formules (`STRIPE_PRIX_SOLO_MOIS`,
+   * `STRIPE_PRIX_PRO_MOIS`). Tous relus chez Stripe avant chaque écriture. Les trois se posent ensemble ou pas du tout (garde plus
+   * bas), dans l'API ET le worker, qui porte les clients sur la facture, avec les deux des formules ; un seul vide : l'offre agence
+   * n'est pas en vente.
    */
   STRIPE_PRIX_AGENCE: z.string().default(''),
   STRIPE_PRIX_AGENCE_SOLO: z.string().default(''),

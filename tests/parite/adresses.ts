@@ -188,8 +188,9 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // L'abonnement du numéro fourni (abonnementNumero)
   'GET /abonnement-numero': outil('get_number_subscription'),
 
-  // Devenir une agence et payer son abonnement (agence)
+  // Devenir une agence et poser sa carte (agence)
   'GET /agence': CLAUDE_LOT_4,
+  'POST /agence/ouvrir': CLAUDE_LOT_4,
   'POST /agence/paiement': CLAUDE_LOT_4,
   'POST /agence/portail': CLAUDE_LOT_4,
   // Les clients d'une agence (clientsAgence)

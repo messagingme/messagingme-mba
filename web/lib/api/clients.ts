@@ -31,7 +31,10 @@ export interface ClientAgence {
   creditMessagesMicroEur: number;
   utilisateurs: number;
 }
-export interface ClientsAgence { agence: { nom: string; plafondFree: number; suspendue: boolean }; clients: ClientAgence[] }
+/** `carteRequise` : ni invitation, ni Solo, ni Pro tant que l'agence n'a pas posé sa carte. Absente d'une API plus ancienne. */
+export interface ClientsAgence { agence: { nom: string; plafondFree: number; suspendue: boolean; carteRequise?: boolean }; clients: ClientAgence[] }
+/** Un client que l'agence paie : en Solo ou en Pro, son numéro relié. */
+export const estPayant = (c: ClientAgence): boolean => c.formule !== 'base' && c.numero !== null && c.numero.etat !== 'delie';
 
 const ecrire = <T>(chemin: string, method: 'POST' | 'PATCH' | 'PUT', corps: unknown): Promise<T> =>
   request<T>(chemin, { method, body: JSON.stringify(corps) });

@@ -177,7 +177,7 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
     && (choisirFormule
       // « Changer de formule » : les cartes, en Free comme pendant un essai qui attend le numéro.
       ? vue.offre === 'free' || essaiEnAttente
-      // Son agence a déjà choisi la formule d'un marchand ; celle d'une agence est comprise.
+      // Son agence a déjà choisi la formule d'un marchand ; l'espace d'une agence n'en achète pas.
       : tunnel && vue.agence === null && vue.offre === 'free' && formuleGardee === null && essaiOuvert === null);
   // L'essai lancé (le numéro connecté) : « Changer de formule » mène à la page Offre, où la formule se paie.
   const surChangerFormule = vue?.agence != null ? undefined : offreDite === 'free' || essaiEnAttente ? changerFormule : essai ? () => router.push('/offre') : undefined;

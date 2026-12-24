@@ -3176,21 +3176,26 @@ qui répond aux clients, la relance Calendly.
 
 ## Les agences
 
-Une agence donne à chacun de ses clients un espace WhatsApp à son nom. Elle s'inscrit et paie seule, sans attendre notre accord.
+Une agence donne à chacun de ses clients un espace WhatsApp à son nom. Elle s'inscrit seule, sans attendre notre accord, et son
+espace d'agence est gratuit.
 
-- **L'ouverture** (page « Ouvrir mon agence ») : l'offre et ses prix, le paiement, puis l'agence s'ouvre en quelques secondes. Un
-  espace qui paie déjà une formule garde la sienne, et l'agence s'ouvre dans un nouvel espace.
-- **Les prix** : 150 € HT par mois, avec toute la formule Pro pour l'agence. Par client : 0 € en Free (20 au plus), 10 € en Solo,
-  30 € en Pro. Un client n'est facturé qu'une fois son numéro connecté, au prorata sur la facture suivante.
+- **L'ouverture** (page « Ouvrir mon agence ») : les prix, un clic, et l'agence est ouverte. Un espace qui a déjà son numéro
+  WhatsApp ou sa formule ne devient pas une agence : la page propose d'en créer un nouveau, avec la même adresse e-mail.
+- **Les prix** : 0 € pour l'agence et toute son équipe. Par client et par mois, HT : 0 € en Free (20 au plus) ; le premier client
+  payant au prix normal, 15 € en Solo ou 49 € en Pro ; les suivants à 10 € en Solo et 30 € en Pro. Un client n'est facturé qu'une
+  fois son numéro connecté : le premier ce jour-là, les suivants au prorata sur la facture suivante. Le premier est celui qui paie depuis le plus longtemps ; s'il part, le
+  suivant prend sa place.
+- **La carte** : sans elle, l'agence règle sa marque et crée des clients en Free. Il la faut pour inviter un client ou lui donner Solo
+  ou Pro. Rien n'est débité le jour où elle la pose.
 - **Son espace, « Messaging Me for Agencies »** : quatre onglets (Clients, Ma marque, Facturation, Équipe), et rien de la console d'une
   boutique. L'accueil est la liste de ses clients, avec l'état de chacun (en service, à mettre en service, numéro coupé, IA à l'arrêt),
   trois chiffres (clients, montant du mois, Crédit IA restant) et, s'il y a lieu, ce qui a besoin d'elle.
 - **Un client** : « Gérer » réunit sa formule, son IA et son invitation ; « Ouvrir » mène dans sa console, où un bandeau ramène l'agence
   à ses clients. Lui ne le voit jamais.
-- **Le WhatsApp de l'agence elle-même** s'ouvre depuis le menu de son compte.
-- **La facturation** : l'abonnement, la carte et le Crédit IA qui paie l'IA de tous ses clients.
-- **Les quatre étapes** (onglet « Clients ») : mettre sa marque en ligne, créer son premier client, connecter son numéro, ajouter du
-  Crédit IA. Chacune se coche seule ; une fois tout fait, elles disparaissent.
+- **Le WhatsApp de l'agence elle-même** : elle se crée un client à son nom, à son tarif.
+- **La facturation** : la carte, ce que coûtent ses clients et le Crédit IA qui paie leur IA.
+- **Les cinq étapes** (onglet « Clients ») : mettre sa marque en ligne, créer son premier client, poser sa carte, connecter le numéro
+  de ce client, ajouter du Crédit IA. Chacune se coche seule ; une fois tout fait, elles disparaissent.
 - **Sa marque** (onglet « Ma marque ») : le nom, le logo, l'icône de l'onglet, la couleur des boutons et, au choix, du menu, la phrase
   de la page de connexion, son mot dans l'e-mail d'invitation, sa page d'aide derrière le bouton « Aide », son e-mail de support et
   l'adresse web de ses clients. En ligne dès l'enregistrement.

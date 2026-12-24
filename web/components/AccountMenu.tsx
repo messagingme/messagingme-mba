@@ -147,8 +147,11 @@ export function AccountMenu({ session, onLogout, agence = false }: { session: Se
           )}
           {agence && (
             <>
-              {/* Un lien ordinaire : la console se recharge, sans rien garder de la coquille de l'agence. */}
-              <a href="/accueil" onClick={() => ouvrirMonWhatsApp(session.tenantId)} data-testid="menu-mon-whatsapp" className="block px-3 py-2 text-sm text-ink-900 hover:bg-ink-50">{t('Mon propre WhatsApp', 'My own WhatsApp')}</a>
+              {/* L'espace qui avait déjà sa console la garde ; une agence neuve se crée un client à son nom. Un lien ordinaire : la
+                  console se recharge, sans rien garder de la coquille de l'agence. */}
+              {vueOffre?.fonctions.has('console') && (
+                <a href="/accueil" onClick={() => ouvrirMonWhatsApp(session.tenantId)} data-testid="menu-mon-whatsapp" className="block px-3 py-2 text-sm text-ink-900 hover:bg-ink-50">{t('Mon propre WhatsApp', 'My own WhatsApp')}</a>
+              )}
               <Link href="/support" onClick={() => setOpen(false)} data-testid="menu-support" className="block px-3 py-2 text-sm text-ink-900 hover:bg-ink-50">{t('Support', 'Support')}</Link>
             </>
           )}

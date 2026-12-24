@@ -762,9 +762,9 @@ const fermeAuFree = (): boolean => false;
  * ne sont pas des modules d'espace : ils restent ouverts. La liste se tient aux appels réels des écrans d'une Free
  * (`ECRANS_FREE`, `web/lib/nav.ts`) ; `tests/offres-fonctions.test.ts` la prouve route par route. Elle descend à la route
  * quand un module mêle les deux : de `account`, la Free garde le statut du numéro (l'accueil), pas les écritures HubSpot ;
- * d'`admin`, la seule lecture du nom de l'espace (la page de consentement de Claude), pas Compte et équipe ; de
- * `clientsAgence`, la seule liste. `widgets` et `demarrage` n'y sont pas : ils ne s'ouvrent qu'à une Free à qui le chat du site
- * est permis (2026-12-24), son canal et ce que son Accueil en dit. Cela se lit sur l'espace, pas sur la route (`saufPour`).
+ * d'`admin`, la seule lecture du nom de l'espace (la page de consentement de Claude), pas Compte et équipe. `widgets` et
+ * `demarrage` n'y sont pas : ils ne s'ouvrent qu'à une Free à qui le chat du site est permis (2026-12-24), son canal et ce que
+ * son Accueil en dit. Cela se lit sur l'espace, pas sur la route (`saufPour`).
  */
 export const MODULES_OUVERTS_AU_FREE: Readonly<Record<string, (route: RouteDeModule) => boolean>> = {
   offre: toutLeModule, offrePaiement: toutLeModule, creditPaiement: toutLeModule, embeddedSignup: toutLeModule,
@@ -775,10 +775,20 @@ export const MODULES_OUVERTS_AU_FREE: Readonly<Record<string, (route: RouteDeMod
   misesEnLigne: toutLeModule,
   account: (r) => r.chemin === '/tenants/:tenantId/account-status',
   admin: (r) => r.chemin === '/tenants/:tenantId/nom' && r.methodes.every((m) => m === 'GET' || m === 'HEAD'),
-  // Devenir une agence, ou payer celle que son impayé a suspendue : deux états en Free.
+  // Devenir une agence et piloter ses clients : son espace est en Free (0384). Le module répond 404 à tout autre espace, et
+  // refuse lui-même les écritures d'une agence suspendue.
   agence: toutLeModule,
-  // Une agence suspendue passe en Free : elle voit encore ses clients, elle n'y touche plus (0367).
-  clientsAgence: (r) => r.chemin === '/tenants/:tenantId/clients' && r.methodes.every((m) => m === 'GET' || m === 'HEAD'),
+  clientsAgence: toutLeModule,
+};
+
+/**
+ * Ce qu'une agence garde de la console quand son propre espace est en Free (0384) : son équipe, et la lecture du Crédit IA qui paie
+ * l'IA de ses clients. Suspendue, plus rien.
+ */
+const LECTURES_DU_CREDIT = ['/tenants/:tenantId/agents/solde', '/tenants/:tenantId/agents/mouvements'];
+export const MODULES_OUVERTS_A_UNE_AGENCE: Readonly<Record<string, (route: RouteDeModule) => boolean>> = {
+  admin: toutLeModule,
+  agents: (r) => LECTURES_DU_CREDIT.includes(r.chemin),
 };
 
 /**
@@ -812,6 +822,7 @@ function entree<D>(
   saufPour?: (tenantId: string) => boolean,
 ): ModuleMonte {
   if ((garde !== null || achats !== null) && acces !== 'tenant') throw new Error(`le module ${nom} déclare une garde d'offre sans être « tenant »`);
+  const ouvertAUneAgence = Object.hasOwn(MODULES_OUVERTS_A_UNE_AGENCE, nom) ? MODULES_OUVERTS_A_UNE_AGENCE[nom]! : fermeAuFree;
   const ouvertAuFree = acces === 'tenant' && Object.hasOwn(MODULES_OUVERTS_AU_FREE, nom) ? MODULES_OUVERTS_AU_FREE[nom]! : fermeAuFree;
   return {
     nom,
@@ -825,7 +836,7 @@ function entree<D>(
         // La fonction propre de la route, sinon la console (spec offres v2), sauf pour une route que la Free garde.
         const apres = (r: RouteDeModule) => {
           const f = garde?.(r) ?? (ouvertAuFree(r) ? null : 'console');
-          const offre = f === null ? null : etapeOffre(f, gardes.offres, saufPour);
+          const offre = f === null ? null : etapeOffre(f, gardes.offres, saufPour, f === 'console' && ouvertAUneAgence(r));
           const achat = achats === null ? null : etapeAchats(achats, gardes.offres, r);
           if (achat === null || offre === null) return achat ?? offre;
           // L'achat d'abord : à un marchand en Free, « voyez avec votre agence », jamais « passez en Pro ».
@@ -1039,7 +1050,7 @@ export function modulesDeRoutes(
     entree('incidentsDecision', 'signature-service', deps.incidentsDecision, (app, d) => registerIncidentsDecision(app, d)),
     entree('stats', 'tenant', deps.stats, (app, d, g) => registerStats(app, d, g.admin), fonctionDesStatistiques),
     entree('settings', 'tenant', deps.settings, (app, d, g) => registerSettings(app, d, g.admin, g.encadrement)),
-    entree('admin', 'tenant', deps.admin, (app, d, g) => registerUsers(app, d, g.admin)),
+    entree('admin', 'tenant', deps.admin, (app, d, g) => registerUsers(app, d, g.admin, g.limiteCouteuse)),
     // Un achat : refusé dans l'espace d'un client d'agence, comme les autres.
     entree('agence', 'tenant', deps.agence, (app, d, g) => registerAgence(app, d, g.admin, g.limiteCouteuse), null, {}),
     // Les espaces marchands d'une agence (0367) : ses administrateurs, et 404 pour tout autre espace.

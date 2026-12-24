@@ -152,6 +152,18 @@ describe.skipIf(!url)('0367 : les comptes de l’agence dans ses espaces marchan
     expect(await limites.rangMembre(m, (await compteDe(m, a.chef)).id)).toBeNull();
   });
 
+  it('🔴 l’équipe d’une agence en Free (0384) : autant d’invités qu’elle veut, tous administrateurs ; un espace Free, lui, garde sa limite', async () => {
+    const offres = new PgOffresStore(pool);
+    const store = new PgUserStore(pool, async (t) => {
+      const o = await offres.offreDe(t);
+      return { ...o.droits.limites, offre: o.offre, agence: o.agence?.role === 'agence' };
+    });
+    const a = await agence();
+    for (const nom of ['un', 'deux', 'trois']) expect((await store.createPending(a.tenantId, adresse(nom), 'agent')).role).toBe('admin');
+    const libre = await espace(adresse('libre'));
+    await expect(store.createPending(libre.tenantId, adresse('quatre'), 'admin')).rejects.toBeInstanceOf(LimiteOffreError);
+  });
+
   it('🔴 le marchand ne touche à aucun compte de l’agence : nom, rôle, état, suppression, lien d’invitation, second facteur', async () => {
     const a = await agence();
     const m = await marchand(a.id, 'pro');

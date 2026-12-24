@@ -59,15 +59,19 @@ const versAgence = (r: LigneAgence): Agence => ({
 export class PgAgencesStore {
   constructor(private readonly pool: Pool) {}
 
-  /** L'agence dont `tenantId` est l'espace (`null` : aucune), et si `clientId` est un de ses marchands. */
-  async contexte(tenantId: string, clientId: string | null): Promise<{ agence: Agence; estClient: boolean } | null> {
-    const r = await this.pool.query<LigneAgence & { est_client: boolean }>(
+  /**
+   * L'agence dont `tenantId` est l'espace (`null` : aucune), et si `clientId` est un de ses marchands. `carteRequise` (0384) :
+   * elle s'est ouverte seule et n'a pas encore posé sa carte ; une agence ouverte par nous n'en a pas besoin.
+   */
+  async contexte(tenantId: string, clientId: string | null): Promise<{ agence: Agence; estClient: boolean; carteRequise: boolean } | null> {
+    const r = await this.pool.query<LigneAgence & { est_client: boolean; carte_requise: boolean }>(
       `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, g.suspendue_par,
-              exists (select 1 from tenants t where t.id = $2::uuid and t.agence_id = g.id) as est_client
+              exists (select 1 from tenants t where t.id = $2::uuid and t.agence_id = g.id) as est_client,
+              g.libre_service and not exists (select 1 from abonnements_agence a where a.tenant_id = g.tenant_id and a.fini_le is null) as carte_requise
          from agences g where g.tenant_id = $1`,
       [tenantId, clientId],
     );
-    return r.rows[0] ? { agence: versAgence(r.rows[0]), estClient: r.rows[0].est_client } : null;
+    return r.rows[0] ? { agence: versAgence(r.rows[0]), estClient: r.rows[0].est_client, carteRequise: r.rows[0].carte_requise } : null;
   }
 
   /** Le domaine propre de l'agence (0383), ou `null`. */

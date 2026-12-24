@@ -215,7 +215,7 @@ import { creerClientConversions, creerTravailConversion, reprendreLesConversions
 import { adressesPubliques } from './lib/adresses-publiques';
 import { AdressesDesEspaces } from './agences/adresses';
 import { PgAbonnementsAgenceStore } from './agences/abonnement.pg';
-import { porterLesClients } from './stripe/agence';
+import { porterLesClients, prixAgence } from './stripe/agence';
 import { estCleLive, FetchTransportStripe } from './stripe/client';
 import { poserConsoleDesEspaces } from './lib/lien-conversation';
 import { creerPierreTombale } from './ops/espaces-supprimes.pg';
@@ -2121,7 +2121,7 @@ export async function demarrerWorker(): Promise<void> {
   const abonnementsAgence = new PgAbonnementsAgenceStore(pool);
   taches.programmer('abonnements-agence', 10 * 60_000, () => porterLesClients({
     stripe: config.STRIPE_SECRET_KEY === '' ? null : { cle: config.STRIPE_SECRET_KEY, livemode: estCleLive(config.STRIPE_SECRET_KEY), transport: new FetchTransportStripe() },
-    prix: { agence: config.STRIPE_PRIX_AGENCE, solo: config.STRIPE_PRIX_AGENCE_SOLO, pro: config.STRIPE_PRIX_AGENCE_PRO },
+    prix: prixAgence(config),
     abonnements: abonnementsAgence,
     prevenirSuspension: (tenant, abonnementId) => alertesAgence.suspension(tenant, abonnementId),
     alerter: alert,

@@ -43,6 +43,20 @@ fermé, donc pour personne aujourd'hui.
   le retrait chez Meta et les scénarios concernés quand Claude donnait l'identifiant de là-bas. Un faux de store plus indulgent que la base
   laissait passer le deuxième : c'est l'essai sur la base qui l'a vu échouer.
 
+## 2026-12-24 : l'espace d'une agence devient gratuit, elle ne paie que ses clients
+
+Julien : « pour appâter les agences il faut leur faire gratuit, et juste leur faire payer les espaces de leurs clients », puis « le prix
+normal le 1er compte et moins cher pour le 2e ». L'abonnement à 150 € disparaît avant d'avoir été vendu (migration 0384, avant le code).
+
+- **Gratuit ne veut pas dire Pro gratuit** : l'espace de l'agence était en Pro d'office. À 0 €, une agence sans aucun client aurait eu le
+  Pro pour rien. Il a donc l'offre qu'il paie, et la console de l'agence lui garde son équipe et son Crédit IA, route par route.
+- **La carte reste demandée, avant la première invitation** : une invitation porte la marque de l'agence à un inconnu, et la marque se
+  publie sans relecture. Stripe prend une carte sur un abonnement à 0 €, sans rien débiter.
+- **Qui est « le premier » se choisit une fois pour toutes** : le client qui paie depuis le plus longtemps. Classer par numéro relié
+  seul aurait fait passer un vieux client en Free devenu Solo devant les autres, et changé une facture que personne n'avait touchée.
+- **Ce que l'ancien Pro d'office cachait** : le retour d'une recharge de Crédit IA, que la page Offre ne renvoyait plus à la facturation
+  pour un espace en Free, et les relances « connectez votre numéro », qui seraient parties à chaque agence neuve.
+
 ## 2026-12-24 : l'import des anciennes conversations WhatsApp, ouvert à toutes les offres
 
 Lot 2 de l'import de l'historique (plan `docs/superpowers/plans/2026-12-24-import-historique-whatsapp-lot-2.md`). Julien : « pourquoi on

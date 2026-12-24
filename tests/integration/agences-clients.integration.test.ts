@@ -137,7 +137,7 @@ describe.skipIf(!url)('0367 : les clients d’une agence', () => {
     expect(s2.apres).toMatchObject({ nom: 'Agence renommée', plafondFree: 5, suspendueLe: s1.apres.suspendueLe });
     expect(s2.avant?.suspendueLe).toBe(s1.apres.suspendueLe);
     await agences.regler(a.tenantId, { nom: 'Agence', plafondFree: 20, suspendue: false });
-    expect([await offreDe(a.tenantId), await offreDe(m1), await offreDe(m2)]).toEqual(['pro', 'solo', 'pro']);
+    expect([await offreDe(a.tenantId), await offreDe(m1), await offreDe(m2)]).toEqual(['base', 'solo', 'pro']);
   });
 
   it('🔴 ouvrir une agence : jamais sur l’espace d’un marchand ; un abonnement payé encore vivant est signalé', async () => {

@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgOffresStore } from '../../src/offres/offre.pg';
+import { DROITS } from '../../src/offres/offres';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -95,16 +96,26 @@ describe.skipIf(!url)('0367 : l’offre des agences et de leurs marchands', () =
     expect(await offre(m)).toBe('entreprise');
   });
 
-  it('l’espace de l’agence est en Pro tant qu’elle est à jour, puis suit son propre abonnement', async () => {
+  it('🔴 l’espace d’une agence a l’offre qu’il paie, comme tout espace : être une agence ne donne pas le Pro', async () => {
     const t = await espace();
     const a = await agence(t);
-    expect(await offre(t)).toBe('pro');
-    await suspendre(a, new Date());
     expect(await offre(t)).toBe('base');
     await abonner(t, 'solo');
     expect(await offre(t)).toBe('solo');
-    await suspendre(a, null);
-    expect(await offre(t)).toBe('pro');
+    await suspendre(a, new Date());
+    expect(await offre(t)).toBe('solo');
+  });
+
+  it('🔴 l’équipe d’une agence ne se compte pas, quelle que soit sa formule ; suspendue, elle retrouve les limites de sa formule', async () => {
+    const t = await espace();
+    const a = await agence(t);
+    const store = new PgOffresStore(pool);
+    const limites = async () => (({ utilisateurs, admins }) => ({ utilisateurs, admins }))((await store.offreDe(t)).droits.limites);
+    expect(await limites()).toEqual({ utilisateurs: null, admins: null });
+    await suspendre(a, new Date());
+    expect(await limites()).toEqual({ utilisateurs: DROITS.base.limites.utilisateurs, admins: DROITS.base.limites.admins });
+    // Les droits de la grille, eux, n'ont pas bougé.
+    expect(DROITS.base.limites.utilisateurs).not.toBeNull();
   });
 
   it('🔴 le lien avec l’agence, tel que les gardes des achats le lisent ; un client direct n’en a aucun', async () => {
@@ -112,10 +123,10 @@ describe.skipIf(!url)('0367 : l’offre des agences et de leurs marchands', () =
     const a = await agence(t);
     const m = await marchand(a, 'solo');
     const store = new PgOffresStore(pool);
-    expect(await store.offreDe(t)).toMatchObject({ offre: 'pro', agence: { role: 'agence' } });
+    expect(await store.offreDe(t)).toMatchObject({ offre: 'base', agence: { role: 'agence', suspendue: false } });
     expect(await store.offreDe(m)).toMatchObject({ offre: 'solo', agence: { role: 'marchand', nom: 'Agence' } });
     await suspendre(a, new Date());
-    expect((await store.offreDe(t)).agence).toEqual({ role: 'agence' });
+    expect((await store.offreDe(t)).agence).toEqual({ role: 'agence', suspendue: true });
     expect(await store.offreDe(m)).toMatchObject({ offre: 'base', agence: { role: 'marchand', nom: 'Agence' } });
     expect((await store.offreDe(await espace())).agence).toBeNull();
     expect((await store.offreDe('00000000-0000-4000-8000-000000000000')).agence).toBeNull();

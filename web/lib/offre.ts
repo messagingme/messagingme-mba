@@ -86,7 +86,8 @@ export interface VueOffre {
    * L'espace d'une agence, ou celui d'un marchand dont son agence tient la formule et les achats (`nom`, 0367). `null` pour
    * un client direct, et sur une API d'avant les agences.
    */
-  agence: { role: 'agence' } | ({ role: 'marchand' } & AgenceTenante) | null;
+  /** `suspendue` : elle lit ses clients, elle ne pilote plus rien. */
+  agence: { role: 'agence'; suspendue: boolean } | ({ role: 'marchand' } & AgenceTenante) | null;
   fonctions: ReadonlySet<FonctionOffre>;
   limites: LimitesOffre;
   usage: UsageOffre;
@@ -263,7 +264,7 @@ export function lireVueOffre(brut: unknown): VueOffre | null {
     prixPro: prix(brut.prixPro),
     prixSolo: prix(brut.prixSolo),
     suiteDuNumero: lireSuiteDuNumero(brut.suiteDuNumero),
-    // Ni essai ni formule à payer non plus : une agence ouverte pendant un essai lirait la fin d'un Pro qui est compris.
+    // Ni essai ni formule à payer non plus : l'espace d'une agence pilote ses clients (`REFUS_ESPACE_AGENCE`, src/agences/achats.ts).
     essai: agence === null ? lireEssai(brut.essai) : null,
     sieges: lireSieges(brut.sieges),
     prixSiege: prix(brut.prixSiege),
@@ -279,7 +280,7 @@ export function lireVueOffre(brut: unknown): VueOffre | null {
 
 function lireAgence(v: unknown): VueOffre['agence'] {
   if (!estObjet(v)) return null;
-  if (v.role === 'agence') return { role: 'agence' };
+  if (v.role === 'agence') return { role: 'agence', suspendue: v.suspendue === true };
   return v.role === 'marchand' && typeof v.nom === 'string' ? { role: 'marchand', nom: v.nom, marque: lireMarque(v.marque, '') } : null;
 }
 

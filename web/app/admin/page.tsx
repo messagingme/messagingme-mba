@@ -191,7 +191,7 @@ function AdminInner({ session }: { session: Session }) {
         />
       )}
 
-      <InviteCard tenantId={session.tenantId} onInvited={load} tousAdmins={tousAdmins} sansBusiness={agence !== null} chezUneAgence={chezUneAgence} />
+      <InviteCard tenantId={session.tenantId} onInvited={load} tousAdmins={tousAdmins || chezUneAgence} sansBusiness={agence !== null} chezUneAgence={chezUneAgence} />
 
       {/* Au-dessus du tableau, là où l’admin vient de cliquer : en haut de page, il passerait inaperçu. */}
       {lienTire && (
@@ -254,7 +254,7 @@ function AdminInner({ session }: { session: Session }) {
                     </td>
                     <td className={`px-5 py-3 ${u.disabled ? 'text-ink-400' : 'text-ink-500'}`}>{u.email}</td>
                     <td className="px-5 py-3">
-                      {tousAdmins || (deLAgence && u.role === 'admin') ? (
+                      {tousAdmins || ((deLAgence || chezUneAgence) && u.role === 'admin') ? (
                         <span className="text-sm text-ink-900" data-testid="role-administrateur">{t('Administrateur', 'Administrator')}</span>
                       ) : (
                       <select

@@ -4,25 +4,30 @@ import type { AbonnementAgence } from '../agences/abonnement.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { corpsDuRefus, type Issue, type Refus } from '../lib/issue';
+import { AGENCE_INDISPONIBLE, ESPACE_MARCHAND } from '../stripe/agence';
 import { espaceVerifie } from './scope';
 
 /**
- * DEVENIR UNE AGENCE (0380) : la page `/agence` de la console, où un espace paie son abonnement et devient une agence sans que
- * personne n'intervienne. Administrateurs seulement ; ouverte à la Free, qui est l'état d'un espace neuf et d'une agence
- * suspendue. Ces routes n'ouvrent rien elles-mêmes : seul le webhook signé de Stripe le fait.
+ * DEVENIR UNE AGENCE (0380, gratuit depuis la 0384) : la page `/agence` de la console, où un espace devient une agence d'un clic,
+ * sans payer et sans que personne n'intervienne, puis pose sa carte. Administrateurs seulement ; ouverte à la Free, l'offre d'un
+ * espace neuf et celle de l'espace d'une agence. La carte, elle, n'est enregistrée que par le webhook signé de Stripe.
  */
 export interface AgenceRouteDeps {
   /** L'offre est-elle en vente pour cette personne (en mode test, un exploitant seulement) ? */
   enVente(payeur: string): Promise<boolean>;
   /** L'agence de cet espace, `null` s'il n'en est pas une ; `parNous` : suspendue par nous, pas par son paiement. */
-  agence(tenantId: string): Promise<{ nom: string; suspendue: boolean; parNous: boolean } | null>;
+  agence(tenantId: string): Promise<{ nom: string; suspendue: boolean; parNous: boolean; carteRequise: boolean } | null>;
+  /** Ouvre l'agence de cet espace (`PgAbonnementsAgenceStore.ouvrir`). */
+  ouvrir(tenantId: string): Promise<'ouverte' | 'existante' | 'marchand'>;
+  /** Prévenir l'équipe (Telegram) : une agence vient de s'ouvrir. */
+  prevenir(texte: string): void;
   abonnement(tenantId: string): Promise<AbonnementAgence | null>;
   /** `refusDevenirAgence` (`src/stripe/agence.ts`). */
   refus(tenantId: string): Promise<Refus | null>;
   payer(tenantId: string, payeur: string): Promise<Issue<{ url: string }>>;
   /** Le portail de Stripe : carte, factures, résiliation. */
   portail(tenantId: string, payeur: string): Promise<Issue<{ url: string }>>;
-  /** Le cache de l'offre de CETTE copie : la page qui attend son paiement voit le menu « Clients » dès l'agence ouverte. */
+  /** Le cache de l'offre de CETTE copie : la page voit l'espace d'agence dès qu'il est ouvert. */
   invaliderOffre(tenantId: string): void;
   audit: AuditSink;
 }
@@ -44,13 +49,29 @@ export function registerAgence(app: FastifyInstance, deps: AgenceRouteDeps, gard
       prix: PRIX_AGENCE_HT_CENTIMES,
       agence,
       abonnement: a && {
-        statut: a.statut, solo: a.solo, pro: a.pro, totalCentimes: totalMensuelCentimes(a),
+        statut: a.statut, premier: a.premier, solo: a.solo, pro: a.pro, totalCentimes: totalMensuelCentimes(a),
         periodeFin: jour(a.periodeFin), finPrevueLe: jour(a.finPrevueLe),
         // Le jour de la suspension, tant que l'impayé court.
         coupureLe: a.enRetardLe && a.finRaison !== 'resiliation' ? jour(new Date(a.enRetardLe.getTime() + DELAI_IMPAYE_AGENCE_JOURS * 86_400_000)) : null,
       },
       refus: non && corpsDuRefus(non),
     });
+  });
+
+  app.post('/tenants/:tenantId/agence/ouvrir', lourd, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    if (!(await deps.enVente(req.auth?.userId ?? ''))) return reply.code(AGENCE_INDISPONIBLE.statut).send(corpsDuRefus(AGENCE_INDISPONIBLE));
+    const non = await deps.refus(tenant);
+    if (non !== null) return reply.code(non.statut).send(corpsDuRefus(non));
+    const r = await deps.ouvrir(tenant);
+    deps.invaliderOffre(tenant);
+    // « Existante » est un second clic : rien à redire. « Marchand » : l'espace vient d'être pris par une agence, entre la lecture et ici.
+    if (r === 'marchand') return reply.code(ESPACE_MARCHAND.statut).send(corpsDuRefus(ESPACE_MARCHAND));
+    if (r === 'ouverte') {
+      await journal(tenant, req, 'agence.ouverte', { kind: 'tenant', id: tenant });
+      deps.prevenir(`Nouvelle agence, ouverte seule : espace ${tenant}. À regarder dans /ops, onglet Agences.`);
+    }
+    return reply.code(200).send({ ouverte: true });
   });
 
   for (const geste of ['paiement', 'portail'] as const) {

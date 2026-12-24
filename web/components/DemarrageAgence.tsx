@@ -9,11 +9,11 @@ import { cardCls } from '@/lib/ui';
 const LIEN = 'text-sm font-medium text-brand-600 hover:underline';
 
 /**
- * LES QUATRE ÉTAPES D'UNE AGENCE NEUVE (0380), sur la page « Clients » : sa marque, son premier client, le numéro de ce client,
- * son Crédit IA. Chacune se coche d'après ce que la base dit, jamais d'après un clic ; tout coché, le bloc disparaît.
+ * LES CINQ ÉTAPES D'UNE AGENCE NEUVE (0380), sur la page « Clients » : sa marque, son premier client, sa carte, le numéro de ce
+ * client, son Crédit IA. Chacune se coche d'après ce que la base dit, jamais d'après un clic ; tout coché, le bloc disparaît.
  */
-export function DemarrageAgence({ clients, marque, credit, onCreer, onEntrer }: {
-  clients: ClientAgence[]; marque: boolean; credit: boolean; onCreer: () => void; onEntrer: (c: ClientAgence) => void;
+export function DemarrageAgence({ clients, marque, carte, credit, onCreer, onEntrer }: {
+  clients: ClientAgence[]; marque: boolean; carte: boolean; credit: boolean; onCreer: () => void; onEntrer: (c: ClientAgence) => void;
 }) {
   const t = useT();
   const sansNumero = clients.find((c) => c.numero === null) ?? null;
@@ -27,6 +27,11 @@ export function DemarrageAgence({ clients, marque, credit, onCreer, onEntrer }: 
       cle: 'client', faite: clients.length > 0, titre: t('Créez votre premier client', 'Create your first client'),
       detail: t('Son nom et sa formule : son espace est prêt tout de suite.', 'Their name and plan: their workspace is ready right away.'),
       geste: <Geste onClick={onCreer} testid="demarrage-client">{t('Créer un client', 'Create a client')}</Geste>,
+    },
+    {
+      cle: 'carte', faite: carte, titre: t('Enregistrez votre carte', 'Save your card'),
+      detail: t('Pour inviter votre client et lui donner Solo ou Pro. Rien n’est débité tant que son numéro n’est pas connecté.', 'To invite your client and give them Solo or Pro. Nothing is charged until their number is connected.'),
+      geste: <Link href="/agence" className={LIEN} data-testid="demarrage-carte">{t('Enregistrer ma carte', 'Save my card')}</Link>,
     },
     {
       cle: 'numero', faite: clients.some((c) => c.numero !== null), titre: t('Connectez son numéro WhatsApp', 'Connect their WhatsApp number'),

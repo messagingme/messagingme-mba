@@ -69,7 +69,7 @@ export function registerOpsAgences(app: FastifyInstance, deps: OpsAgencesDeps, g
     });
     return reply.code(200).send({
       ...r.apres, clients,
-      avertissement: r.abonnementVivant ? 'Cet espace a un abonnement payé encore vivant chez Stripe : résiliez-le, sa formule vient maintenant de l’agence.' : null,
+      avertissement: r.abonnementVivant ? 'Cet espace paie aussi sa propre formule : il la garde, à part de son agence.' : null,
     });
   });
 

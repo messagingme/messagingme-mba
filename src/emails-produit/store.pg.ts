@@ -62,6 +62,9 @@ export const EVENEMENTS_RESEND = {
 } as const;
 export type EvenementResend = keyof typeof EVENEMENTS_RESEND;
 
+/** L'espace `t` ne pilote pas des clients (0384) : les e-mails d'une boutique qui démarre ne s'adressent pas à une agence. */
+const PAS_UNE_AGENCE_SQL = 'not exists (select 1 from agences g where g.tenant_id = t.id)';
+
 export class PgEmailsProduitStore {
   constructor(private readonly pool: Pool) {}
 
@@ -252,7 +255,8 @@ export class PgEmailsProduitStore {
 
   /**
    * Les espaces créés depuis moins de `FENETRE_JOURS` jours, et leur premier numéro WhatsApp encore relié (tous espaces :
-   * le balayage les relit). Un espace verrouillé (sa suppression a commencé) n'en est pas : rien ne part vers lui.
+   * le balayage les relit). Un espace verrouillé (sa suppression a commencé) n'en est pas : rien ne part vers lui. Celui d'une
+   * agence non plus (0384) : « connectez votre numéro » et le reste s'adressent à une boutique.
    */
   async espacesRecents(): Promise<Array<{ tenantId: string; creeLe: Date; numeroDepuis: Date | null; chatOuvert: boolean }>> {
     const res = await this.pool.query<{ id: string; created_at: Date; numero_depuis: Date | null; chat_ouvert: boolean }>(
@@ -260,7 +264,7 @@ export class PgEmailsProduitStore {
               (select min(p.created_at) from phone_numbers p where p.tenant_id = t.id and p.delie_le is null) as numero_depuis,
               exists (select 1 from widgets w where w.tenant_id = t.id and w.actif and w.ouvre = 'site') as chat_ouvert
          from tenants t
-        where t.created_at > now() - make_interval(days => $1) and t.status <> 'locked'`,
+        where t.created_at > now() - make_interval(days => $1) and t.status <> 'locked' and ${PAS_UNE_AGENCE_SQL}`,
       [FENETRE_JOURS],
     );
     return res.rows.map((r) => ({ tenantId: r.id, creeLe: r.created_at, numeroDepuis: r.numero_depuis, chatOuvert: r.chat_ouvert }));
@@ -310,9 +314,9 @@ export class PgEmailsProduitStore {
     };
   }
 
-  /** Les espaces qui ne sont pas verrouillés (le récapitulatif : rien ne part vers un espace en cours de suppression). */
+  /** Les espaces ouverts, ceux des agences exclus (le récapitulatif : rien ne part vers un espace en cours de suppression). */
   async espacesOuverts(): Promise<string[]> {
-    const res = await this.pool.query<{ id: string }>(`select id from tenants where status <> 'locked' order by created_at`);
+    const res = await this.pool.query<{ id: string }>(`select t.id from tenants t where t.status <> 'locked' and ${PAS_UNE_AGENCE_SQL} order by t.created_at`);
     return res.rows.map((r) => r.id);
   }
 

@@ -2,7 +2,8 @@ import type { Pool } from 'pg';
 import { DELAI_IMPAYE_AGENCE_JOURS } from './prix';
 
 export type RaisonFinAgence = 'resiliation' | 'impaye';
-export interface Quantites { solo: number; pro: number }
+/** Ce que l'agence paie : la formule de son premier client payant (au prix normal), et combien de suivants dans chacune. */
+export interface Quantites { premier: 'solo' | 'pro' | null; solo: number; pro: number }
 
 export interface AbonnementAgence extends Quantites {
   abonnementId: string;
@@ -25,12 +26,12 @@ export interface AFacturer { abonnementId: string; tenantId: string; livemode: b
 export interface AgenceAlignee { tenantId: string; nom: string; abonnementId: string }
 
 interface Ligne {
-  stripe_subscription_id: string; tenant_id: string; livemode: boolean; statut: AbonnementAgence['statut']; solo: number; pro: number;
+  stripe_subscription_id: string; tenant_id: string; livemode: boolean; statut: AbonnementAgence['statut']; premier: Quantites['premier']; solo: number; pro: number;
   en_retard_le: Date | null; periode_fin: Date | null; fin_prevue_le: Date | null; fini_le: Date | null; fin_raison: RaisonFinAgence | null;
 }
-const COLONNES = 'stripe_subscription_id, tenant_id, livemode, statut, solo, pro, en_retard_le, periode_fin, fin_prevue_le, fini_le, fin_raison';
+const COLONNES = 'stripe_subscription_id, tenant_id, livemode, statut, premier, solo, pro, en_retard_le, periode_fin, fin_prevue_le, fini_le, fin_raison';
 const versAbonnement = (l: Ligne): AbonnementAgence => ({
-  abonnementId: l.stripe_subscription_id, tenantId: l.tenant_id, livemode: l.livemode, statut: l.statut, solo: l.solo, pro: l.pro,
+  abonnementId: l.stripe_subscription_id, tenantId: l.tenant_id, livemode: l.livemode, statut: l.statut, premier: l.premier, solo: l.solo, pro: l.pro,
   enRetardLe: l.en_retard_le, periodeFin: l.periode_fin, finPrevueLe: l.fin_prevue_le, finiLe: l.fini_le, finRaison: l.fin_raison,
 });
 
@@ -56,12 +57,12 @@ export class PgAbonnementsAgenceStore {
     for (let essai = 0; ; essai += 1) {
       try {
         const res = await this.pool.query<{ tenant_id: string; fini_le: Date | null; nouveau: boolean }>(
-          `insert into abonnements_agence as a (stripe_subscription_id, tenant_id, livemode, solo, pro, periode_fin)
-           values ($1, $2, $3, $4, $5, $6)
+          `insert into abonnements_agence as a (stripe_subscription_id, tenant_id, livemode, premier, solo, pro, periode_fin)
+           values ($1, $2, $3, $4, $5, $6, $7)
            on conflict (stripe_subscription_id) do update
              set periode_fin = greatest(a.periode_fin, excluded.periode_fin), maj_le = now()
            returning tenant_id, fini_le, (xmax = 0) as nouveau`,
-          [a.abonnementId, a.tenantId, a.livemode, a.solo, a.pro, a.periodeFin],
+          [a.abonnementId, a.tenantId, a.livemode, a.premier, a.solo, a.pro, a.periodeFin],
         );
         const l = res.rows[0]!;
         // L'espace de la ligne, jamais celui de l'événement rejoué : un abonnement appartient à son premier espace.
@@ -97,10 +98,10 @@ export class PgAbonnementsAgenceStore {
   /** Ce que Stripe a rendu, RELU : les clients facturés et la fin prévue. */
   async noter(abonnementId: string, lu: Quantites & { finPrevueLe: Date | null }): Promise<AbonnementAgence | null> {
     const res = await this.pool.query<Ligne>(
-      `update abonnements_agence set solo = $2, pro = $3, fin_prevue_le = $4, verifie_le = now(), maj_le = now()
+      `update abonnements_agence set premier = $2, solo = $3, pro = $4, fin_prevue_le = $5, verifie_le = now(), maj_le = now()
         where stripe_subscription_id = $1 and fini_le is null
         returning ${COLONNES}`,
-      [abonnementId, lu.solo, lu.pro, lu.finPrevueLe],
+      [abonnementId, lu.premier, lu.solo, lu.pro, lu.finPrevueLe],
     );
     return res.rows[0] ? versAbonnement(res.rows[0]) : null;
   }
@@ -129,11 +130,11 @@ export class PgAbonnementsAgenceStore {
     return res.rows[0] ? versAbonnement(res.rows[0]) : null;
   }
 
-  /** Ouvre l'agence de cet espace, à son nom. L'espace du client d'une agence n'en devient pas une. */
+  /** Ouvre l'agence de cet espace, à son nom, en libre-service. L'espace du client d'une agence n'en devient pas une. */
   async ouvrir(tenantId: string): Promise<'ouverte' | 'existante' | 'marchand'> {
     const res = await this.pool.query<{ marchand: boolean; ouverte: boolean }>(
       `with t as (select id, agence_id, coalesce(nullif(left(btrim(name), 100), ''), 'Agence') as nom from tenants where id = $1 for no key update),
-            neuve as (insert into agences (tenant_id, nom) select id, nom from t where agence_id is null on conflict (tenant_id) do nothing returning 1)
+            neuve as (insert into agences (tenant_id, nom, libre_service) select id, nom, true from t where agence_id is null on conflict (tenant_id) do nothing returning 1)
        select agence_id is not null as marchand, exists (select 1 from neuve) as ouverte from t`,
       [tenantId],
     );
@@ -144,8 +145,8 @@ export class PgAbonnementsAgenceStore {
 
   /**
    * L'état des agences suit leurs paiements : suspendre celles qui n'ont plus rien de payé, rouvrir celles que le paiement avait
-   * suspendues. `null` : toutes. 🔴 Une agence sans aucun abonnement (ouverte dans `/ops`) n'est jamais touchée, ni celle que
-   * nous avons suspendue.
+   * suspendues. `null` : toutes. 🔴 Une agence sans aucun abonnement (ouverte dans `/ops`, ou pas encore de carte) n'est jamais
+   * touchée, ni celle que nous avons suspendue.
    */
   async aligner(tenantId: string | null): Promise<{ suspendues: AgenceAlignee[]; reprises: AgenceAlignee[] }> {
     const lire = async (sql: string): Promise<AgenceAlignee[]> => {
@@ -168,22 +169,27 @@ export class PgAbonnementsAgenceStore {
   /**
    * Les abonnements à porter chez Stripe : les clients en Solo et en Pro dont le numéro est relié, quand ils diffèrent de ce que
    * Stripe a confirmé, et chaque abonnement une fois par jour. Ni en retard, ni d'une agence suspendue : rien ne s'ajoute à une
-   * facture qui ne se paie pas.
+   * facture qui ne se paie pas. Le premier, au prix normal, est celui qui paie depuis le plus longtemps (son numéro relié ET sa
+   * formule choisie) : un client ajouté ou qui change de formule passe donc toujours après les autres, au tarif agence.
    */
   async aFacturer(): Promise<AFacturer[]> {
-    const res = await this.pool.query<{ id: string; tenant_id: string; livemode: boolean; solo: number; pro: number }>(
-      `select a.stripe_subscription_id as id, a.tenant_id, a.livemode, v.solo, v.pro
+    const res = await this.pool.query<{ id: string; tenant_id: string; livemode: boolean } & Quantites>(
+      `select a.stripe_subscription_id as id, a.tenant_id, a.livemode, v.premier, v.solo, v.pro
          from abonnements_agence a
          join agences g on g.tenant_id = a.tenant_id
         cross join lateral (
-          select count(*) filter (where t.formule_agence = 'solo')::int as solo, count(*) filter (where t.formule_agence = 'pro')::int as pro
-            from tenants t
-           where t.agence_id = g.id and exists (select 1 from phone_numbers p where p.tenant_id = t.id and p.delie_le is null)) v
+          select max(c.formule) filter (where c.rang = 1) as premier,
+                 count(*) filter (where c.rang > 1 and c.formule = 'solo')::int as solo,
+                 count(*) filter (where c.rang > 1 and c.formule = 'pro')::int as pro
+            from (select t.formule_agence as formule, row_number() over (order by greatest(min(p.created_at), t.formule_agence_le), t.id) as rang
+                    from tenants t join phone_numbers p on p.tenant_id = t.id and p.delie_le is null
+                   where t.agence_id = g.id and t.formule_agence in ('solo', 'pro')
+                   group by t.id) c) v
         where a.fini_le is null and a.statut = 'actif' and g.suspendue_le is null
-          and (a.solo <> v.solo or a.pro <> v.pro or a.verifie_le is null or a.verifie_le < now() - interval '1 day')
+          and (a.premier is distinct from v.premier or a.solo <> v.solo or a.pro <> v.pro or a.verifie_le is null or a.verifie_le < now() - interval '1 day')
         order by a.verifie_le nulls first
         limit 200`,
     );
-    return res.rows.map((r) => ({ abonnementId: r.id, tenantId: r.tenant_id, livemode: r.livemode, voulu: { solo: r.solo, pro: r.pro } }));
+    return res.rows.map((r) => ({ abonnementId: r.id, tenantId: r.tenant_id, livemode: r.livemode, voulu: { premier: r.premier, solo: r.solo, pro: r.pro } }));
   }
 }

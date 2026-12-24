@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { AFacturer, PgAbonnementsAgenceStore, Quantites } from '../agences/abonnement.pg';
 import { PRIX_AGENCE_HT_CENTIMES } from '../agences/prix';
+import type { Config } from '../config';
 import type { VerrousCourts } from '../db/verrous-courts';
-import { refus, type Issue } from '../lib/issue';
+import { refus, type Issue, type Refus } from '../lib/issue';
 import { journaliser } from '../lib/journal';
 import type { Offre } from '../offres/offres';
 import { clientDeLEspace, page, refusDeStripe, type DepsPortail } from './abonnement';
@@ -14,39 +15,53 @@ import { resilierImpaye } from './packs-business';
 import type { StripeConfigure } from './paiement';
 
 /**
- * L'ABONNEMENT D'UNE AGENCE (0380) : 150 € HT par mois, plus une ligne par client en Solo (10 €) ou en Pro (30 €) dont le
- * numéro est relié. Un abonnement À PART, sur le modèle des packs du Business (`./packs-business`).
+ * L'ABONNEMENT D'UNE AGENCE (0380, gratuit depuis la 0384) : une ligne à 0 €, qui porte sa carte, et une par client en Solo ou en
+ * Pro dont le numéro est relié. Le premier est au prix normal (15 € ou 49 €, les prix de nos formules), les suivants au tarif
+ * agence (10 € ou 30 €). Un abonnement À PART, sur le modèle des packs du Business (`./packs-business`).
  *
- * 🔴 PERSONNE NE VALIDE RIEN : le paiement, confirmé par le webhook signé, ouvre l'agence. 🔴 LES QUANTITÉS SE RECALCULENT
- * depuis la base (`PgAbonnementsAgenceStore.aFacturer`), jamais un compteur : la passe du worker (`porterLesClients`) porte
- * l'écart chez Stripe, au prorata sur la facture suivante. Relier un numéro n'attend donc jamais un paiement.
+ * 🔴 PERSONNE NE VALIDE RIEN : l'agence s'ouvre seule, sans carte ; la carte s'exige avant d'inviter un client ou de lui donner
+ * Solo ou Pro (`carteRequise`, `src/http/clients-agence.ts`). 🔴 LES QUANTITÉS SE RECALCULENT depuis la base
+ * (`PgAbonnementsAgenceStore.aFacturer`), jamais un compteur : la passe du worker (`porterLesClients`) porte l'écart chez Stripe,
+ * au prorata sur la facture suivante. Relier un numéro n'attend donc jamais un paiement.
  */
 
 /** La marque de l'abonnement d'agence sur la session et l'abonnement : le webhook l'aiguille sur elle. */
 export const PRODUIT_AGENCE = 'agence';
 
-export interface PrixAgence { agence: string; solo: string; pro: string }
+/** Les cinq prix : la ligne à 0 €, les deux du tarif agence, et ceux de nos formules pour le premier client. */
+export interface PrixAgence { agence: string; solo: string; pro: string; premier: { solo: string; pro: string } }
+/** Le même câblage pour l'API et le worker : l'un vend, l'autre facture, sur les mêmes prix. */
+export const prixAgence = (c: Pick<Config, 'STRIPE_PRIX_AGENCE' | 'STRIPE_PRIX_AGENCE_SOLO' | 'STRIPE_PRIX_AGENCE_PRO' | 'STRIPE_PRIX_SOLO_MOIS' | 'STRIPE_PRIX_PRO_MOIS'>): PrixAgence => ({
+  agence: c.STRIPE_PRIX_AGENCE, solo: c.STRIPE_PRIX_AGENCE_SOLO, pro: c.STRIPE_PRIX_AGENCE_PRO,
+  premier: { solo: c.STRIPE_PRIX_SOLO_MOIS, pro: c.STRIPE_PRIX_PRO_MOIS },
+});
 type Configure = { cle: string; livemode: boolean; transport: TransportStripe };
 
-/** L'offre est-elle en vente ? Stripe câblé et les trois prix posés (la configuration les refuse l'un sans l'autre). */
-export const agenceEnVente = (d: { stripe: unknown; prix: PrixAgence }): boolean => d.stripe !== null && d.prix.agence !== '';
+/** L'offre est-elle en vente ? Stripe câblé et les cinq prix posés (la configuration refuse les trois premiers l'un sans l'autre). */
+export const agenceEnVente = (d: { stripe: unknown; prix: PrixAgence }): boolean =>
+  d.stripe !== null && [d.prix.agence, d.prix.premier.solo, d.prix.premier.pro].every((p) => p !== '');
 
 export const AGENCE_INDISPONIBLE = refus(503, 'L’offre agence n’est pas encore en vente.', { code: 'agence_indisponible' });
+export const ESPACE_MARCHAND = refus(409, 'Cet espace est celui d’un client d’agence.', { code: 'espace_marchand' });
 const PRIX_INCOHERENT = refus(422, 'L’offre agence est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.', { code: 'prix_incoherent' });
 
-/** 🔴 Les trois prix relus chez Stripe AVANT d'écrire : le bon montant HT, en euros, au mois. Sinon rien n'est créé. */
+/** 🔴 Les cinq prix relus chez Stripe AVANT d'écrire : le bon montant HT, en euros, au mois. Sinon rien n'est créé. */
 async function prixJustes(s: Configure, prix: PrixAgence): Promise<boolean> {
-  const lus = await Promise.all((['agence', 'solo', 'pro'] as const).map(async (quoi) => {
-    const p = await lirePrixStripe(s.transport, { cle: s.cle, prix: prix[quoi] });
-    const juste = p.montantCentimes === PRIX_AGENCE_HT_CENTIMES[quoi] && p.devise === 'eur' && p.recurrence?.intervalle === 'month' && p.recurrence.nombre === 1;
-    if (!juste) journaliser('error', 'stripe_prix_agence_incoherent', { quoi, prix: prix[quoi], attendu: PRIX_AGENCE_HT_CENTIMES[quoi], lu: p.montantCentimes, devise: p.devise, recurrence: p.recurrence });
+  const { premier, ...suivants } = PRIX_AGENCE_HT_CENTIMES;
+  const attendus: Array<[string, number]> = [
+    [prix.agence, suivants.agence], [prix.solo, suivants.solo], [prix.pro, suivants.pro], [prix.premier.solo, premier.solo], [prix.premier.pro, premier.pro],
+  ];
+  const lus = await Promise.all(attendus.map(async ([id, attendu]) => {
+    const p = await lirePrixStripe(s.transport, { cle: s.cle, prix: id });
+    const juste = p.montantCentimes === attendu && p.devise === 'eur' && p.recurrence?.intervalle === 'month' && p.recurrence.nombre === 1;
+    if (!juste) journaliser('error', 'stripe_prix_agence_incoherent', { prix: id, attendu, lu: p.montantCentimes, devise: p.devise, recurrence: p.recurrence });
     return juste;
   }));
   return lus.every(Boolean);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Payer
+// S'ouvrir, et poser sa carte
 // ---------------------------------------------------------------------------------------------------------------
 
 export interface DepsPaiementAgence extends DepsPortail {
@@ -54,25 +69,28 @@ export interface DepsPaiementAgence extends DepsPortail {
   abonnements: Pick<PgAbonnementsAgenceStore, 'deLEspace'>;
   /** L'offre relue SANS cache, et ce que l'espace est pour une agence. */
   offreDe(tenantId: string): Promise<{ offre: Offre; agence: { role: 'agence' | 'marchand' } | null }>;
-  /** L'espace paie-t-il déjà un Solo ou un Pro chez Stripe ? Il paierait les deux. */
-  formulePayee(tenantId: string): Promise<boolean>;
+  /** L'espace a-t-il déjà son WhatsApp à lui, relié à l'API ou à l'application ? */
+  aUnNumero(tenantId: string): Promise<boolean>;
   /** Une agence que NOUS avons suspendue : payer ne la rouvrirait pas. */
   suspendueParNous(tenantId: string): Promise<boolean>;
   verrous: Pick<VerrousCourts, 'prendre' | 'relacher'>;
 }
 
-/** Pourquoi cet espace ne peut pas devenir une agence, ou `null`. La page le dit avant de proposer de payer. */
-export async function refusDevenirAgence(d: Pick<DepsPaiementAgence, 'abonnements' | 'offreDe' | 'formulePayee' | 'suspendueParNous'>, tenantId: string) {
+/**
+ * Pourquoi cet espace ne peut pas être une agence, ou `null` : la page le dit avant de proposer de l'ouvrir. Une offre sur mesure
+ * n'en est jamais une : l'IA de ses clients serait celle de son contrat.
+ * 🔴 Un espace qui a DÉJÀ son numéro ou sa formule ne le devient pas : l'espace d'une agence n'achète aucune formule
+ * (`refusDAchat`), et rien ne défait une agence. Son WhatsApp y resterait bloqué en Free à la fin de son essai.
+ */
+export async function refusDevenirAgence(d: Pick<DepsPaiementAgence, 'offreDe' | 'suspendueParNous' | 'aUnNumero'>, tenantId: string): Promise<Refus | null> {
   const { offre, agence } = await d.offreDe(tenantId);
-  if (agence?.role === 'marchand') return refus(409, 'Cet espace est celui d’un client d’agence.', { code: 'espace_marchand' });
+  if (agence?.role === 'marchand') return ESPACE_MARCHAND;
   if (await d.suspendueParNous(tenantId)) return refus(409, 'Votre compte agence est suspendu : écrivez-nous.', { code: 'agence_suspendue' });
-  const a = await d.abonnements.deLEspace(tenantId);
-  if (a !== null && a.finiLe === null) return refus(409, 'Votre abonnement agence est déjà en cours.', { code: 'deja_agence' });
   if (offre === 'entreprise' || offre === 'business') {
     return refus(409, 'Cet espace a une offre sur mesure. Créez un nouvel espace pour votre agence, avec la même adresse e-mail.', { code: 'offre_manuelle' });
   }
-  if (await d.formulePayee(tenantId)) {
-    return refus(409, 'Cet espace paie déjà une formule. Créez un nouvel espace pour votre agence, avec la même adresse e-mail : vous gardez celui-ci.', { code: 'deja_abonne' });
+  if (agence === null && (offre !== 'base' || await d.aUnNumero(tenantId))) {
+    return refus(409, 'Cet espace a déjà son numéro WhatsApp ou sa formule. Créez un nouvel espace pour votre agence, avec la même adresse e-mail : vous gardez celui-ci.', { code: 'espace_occupe' });
   }
   return null;
 }
@@ -80,12 +98,14 @@ export async function refusDevenirAgence(d: Pick<DepsPaiementAgence, 'abonnement
 /** Le verrou d'un achat : quelques appels à Stripe, largement. */
 const DUREE_VERROU_ACHAT_MS = 60_000;
 
-/** Ouvre la page de paiement de Stripe. `payeur` est l'utilisateur de la session. Le dernier clic gagne : une seule page payable. */
+/** La page de Stripe où l'agence pose sa carte : 0 € ce jour-là. `payeur` est l'utilisateur de la session. Le dernier clic gagne. */
 export async function ouvrirPaiementAgence(d: DepsPaiementAgence, tenantId: string, payeur: string): Promise<Issue<{ url: string }>> {
   const s: StripeConfigure | null = d.stripe;
   if (s === null || !agenceEnVente(d) || !(await d.payeurAutorise(payeur))) return AGENCE_INDISPONIBLE;
   const non = await refusDevenirAgence(d, tenantId);
   if (non !== null) return non;
+  const a = await d.abonnements.deLEspace(tenantId);
+  if (a !== null && a.finiLe === null) return refus(409, 'Votre carte est déjà enregistrée.', { code: 'deja_agence' });
   const prise = await d.verrous.prendre([[`agence.payer:${tenantId}`, DUREE_VERROU_ACHAT_MS]]);
   if (prise === null) return refus(409, 'Un paiement est déjà en cours d’ouverture : réessayez dans quelques secondes.', { code: 'paiement_en_cours' });
   try {
@@ -116,9 +136,13 @@ export interface AgenceChezStripe extends Quantites { statut: string; finPrevueL
 
 const somme = (lignes: readonly LigneAbonnement[], prix: string): number => lignes.filter((l) => l.prix === prix).reduce((n, l) => n + l.quantite, 0);
 
+const quantites = (l: readonly LigneAbonnement[], prix: PrixAgence): Quantites => ({
+  premier: somme(l, prix.premier.pro) > 0 ? 'pro' : somme(l, prix.premier.solo) > 0 ? 'solo' : null, solo: somme(l, prix.solo), pro: somme(l, prix.pro),
+});
+
 async function relire(s: Configure, prix: PrixAgence, abonnementId: string): Promise<AgenceChezStripe> {
   const a = await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId });
-  return { statut: a.statut, finPrevueLe: a.finPrevueLe, lignes: a.lignes, solo: somme(a.lignes, prix.solo), pro: somme(a.lignes, prix.pro) };
+  return { statut: a.statut, finPrevueLe: a.finPrevueLe, lignes: a.lignes, ...quantites(a.lignes, prix) };
 }
 
 /**
@@ -175,10 +199,13 @@ async function porter(d: DepsPasseAgences, s: Configure, a: AFacturer): Promise<
   }
   if (lu.statut !== 'active') return false;
   if (somme(lu.lignes, d.prix.agence) < 1) {
-    d.alerter(`agence-sans-ligne:${a.abonnementId}`, `L'abonnement d'agence ${a.abonnementId} (espace ${a.tenantId}) n'a plus sa ligne à 150 € chez Stripe : à régler à la main.`);
+    d.alerter(`agence-sans-ligne:${a.abonnementId}`, `L'abonnement d'agence ${a.abonnementId} (espace ${a.tenantId}) n'a plus sa ligne à 0 € chez Stripe : à régler à la main.`);
     return false;
   }
-  const lignes = [...lignesPour(lu.lignes, d.prix.solo, a.voulu.solo), ...lignesPour(lu.lignes, d.prix.pro, a.voulu.pro)];
+  const { premier, solo, pro } = a.voulu;
+  const lignes = ([
+    [d.prix.premier.solo, premier === 'solo' ? 1 : 0], [d.prix.premier.pro, premier === 'pro' ? 1 : 0], [d.prix.solo, solo], [d.prix.pro, pro],
+  ] as const).flatMap(([prix, voulu]) => lignesPour(lu.lignes, prix, voulu));
   if (lignes.length === 0) {
     await d.abonnements.noter(a.abonnementId, lu);
     return false;
@@ -188,7 +215,7 @@ async function porter(d: DepsPasseAgences, s: Configure, a: AFacturer): Promise<
     return false;
   }
   const apres = await poserLignesAbonnement(s.transport, { cle: s.cle, abonnementId: a.abonnementId, lignes, idempotence: `agence-lignes-${randomUUID()}` });
-  await d.abonnements.noter(a.abonnementId, { solo: somme(apres, d.prix.solo), pro: somme(apres, d.prix.pro), finPrevueLe: lu.finPrevueLe });
+  await d.abonnements.noter(a.abonnementId, { ...quantites(apres, d.prix), finPrevueLe: lu.finPrevueLe });
   return true;
 }
 
@@ -210,7 +237,7 @@ export async function porterLesClients(d: DepsPasseAgences): Promise<{ portes: n
       }
     }
   } else if ((await d.abonnements.aFacturer()).length > 0) {
-    d.alerter('agence-non-reglee', 'Des agences paient leur abonnement, mais ce worker n’a pas les prix Stripe de l’offre agence (ou la clé) : leurs clients ne sont pas portés sur leur facture.');
+    d.alerter('agence-non-reglee', 'Des agences ont des clients à facturer, mais ce worker n’a pas les prix Stripe de l’offre agence (ou la clé) : leurs clients ne sont pas portés sur leur facture.');
   }
   const r = await d.abonnements.aligner(null);
   for (const g of r.suspendues) {

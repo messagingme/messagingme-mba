@@ -11,11 +11,11 @@ import type { AgenceDeLEspace, SourceOffres } from '../offres/offre.pg';
 const CODE = 'gere_par_agence';
 const refusMarchand = (nom: string): Refus =>
   refus(409, `C’est votre agence qui gère les achats de cet espace. Voyez avec ${nom}.`, { code: CODE });
-const REFUS_ESPACE_AGENCE = refus(409, 'Cet espace est celui d’une agence : sa formule est comprise. Pour un numéro ou une autre formule, contactez-nous.', { code: CODE });
+const REFUS_ESPACE_AGENCE = refus(409, 'Pour votre propre WhatsApp, créez un client à votre nom depuis « Clients » : il aura son numéro et sa formule, à votre tarif.', { code: CODE });
 
 /**
- * Le refus d'un achat, ou `null`. `aussiPourLAgence` : l'espace d'une agence, déjà en Pro, ne prend ni formule, ni essai, ni
- * numéro fourni ; le reste (le crédit, le portail, la résiliation d'un ancien abonnement) lui reste ouvert.
+ * Le refus d'un achat, ou `null`. `aussiPourLAgence` : l'espace d'une agence pilote ses clients, il ne prend ni formule, ni essai,
+ * ni numéro fourni ; le reste (le crédit, le portail, la résiliation d'un ancien abonnement) lui reste ouvert.
  */
 export function refusDAchat(agence: AgenceDeLEspace, aussiPourLAgence: boolean): Refus | null {
   if (agence?.role === 'marchand') return refusMarchand(agence.nom);

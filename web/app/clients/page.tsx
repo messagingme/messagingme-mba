@@ -12,9 +12,9 @@ import { Squelette } from '@/components/Squelette';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { eurosDepuisMicro } from '@/lib/agent-solde';
 import { getCreditIa, type CreditIaConsole } from '@/lib/api-agent';
-import { lireAgence, type VueAgence } from '@/lib/api/agence';
+import { lireAgence, type PrixAgence, type VueAgence } from '@/lib/api/agence';
 import {
-  BUDGET_IA_MAX_EUROS, FORMULES_AGENCE, MODES_IA, changerFormuleClient, creerClient, inviterChezClient, lireClients, lireMarque,
+  BUDGET_IA_MAX_EUROS, FORMULES_AGENCE, MODES_IA, changerFormuleClient, creerClient, estPayant, inviterChezClient, lireClients, lireMarque,
   offreDeLaFormule, reglerIaClient, type ClientAgence, type ClientsAgence, type FormuleAgence, type MarqueAgence, type ModeIa, type ReglageIa,
 } from '@/lib/api/clients';
 import { basculerVers } from '@/lib/basculer';
@@ -57,6 +57,16 @@ function detailFormule(f: FormuleAgence, vue: VueOffre | null | undefined, t: Tr
     : t(`${acces} 1 utilisateur, ${n} contacts.`, `${acces} 1 user, ${en} contacts.`);
 }
 
+/**
+ * Ce que coûte ce client à l'agence : le prix normal s'il est son seul client payant, le tarif agence sinon (un client ajouté, ou
+ * qui change de formule, passe après les autres : `aFacturer`, `src/agences/abonnement.pg.ts`). Vide en Free, ou sans les prix.
+ */
+function prixDuClient(f: FormuleAgence, autres: readonly ClientAgence[], prix: PrixAgence | undefined, euros: (n: number) => string, t: Traduire): string {
+  if (f === 'base' || prix?.premier === undefined) return '';
+  const montant = euros((autres.some(estPayant) ? prix[f] : prix.premier[f]) / 100);
+  return t(`${montant} HT par mois, une fois son numéro connecté.`, `${montant} per month, excl. VAT, once their number is connected.`);
+}
+
 /** Ce que la page lit. Seule la liste est exigée : une autre lecture ratée retire son chiffre, jamais la page. */
 interface Donnees extends ClientsAgence { marque: MarqueAgence | null; credit: CreditIaConsole | null; facture: VueAgence | null }
 
@@ -88,11 +98,13 @@ function Clients({ session }: { session: Session }) {
   }, [tenantId]);
   const { chargement, erreur, setErreur, recharger } = useChargement(charger);
 
+  const clients = donnees?.clients ?? [];
+
   async function changerFormule(c: ClientAgence, formule: FormuleAgence): Promise<void> {
     const nom = nomDeLOffre(offreDeLaFormule(formule), t);
     if (!(await confirmer({
       titre: t(`Passer ${c.nom} en ${nom}`, `Move ${c.nom} to ${nom}`),
-      message: detailFormule(formule, vue, t),
+      message: [detailFormule(formule, vue, t), prixDuClient(formule, clients.filter((x) => x.id !== c.id), donnees?.facture?.prix, euros, t)].filter(Boolean).join(' '),
       confirmer: t('Changer la formule', 'Change the plan'),
     }))) return;
     setEnCours(c.id);
@@ -139,7 +151,7 @@ function Clients({ session }: { session: Session }) {
   }
 
   const suspendue = donnees?.agence.suspendue === true;
-  const clients = donnees?.clients ?? [];
+  const carteRequise = donnees?.agence.carteRequise === true;
   const solde = donnees?.credit?.soldeMicroEur ?? null;
   const creditVide = donnees?.credit?.illimite !== true && solde !== null && solde <= 0;
   const ouvert = clients.find((c) => c.id === fiche) ?? null;
@@ -171,7 +183,7 @@ function Clients({ session }: { session: Session }) {
 
       {chargement && donnees === null && <Squelette forme="carte" />}
       {donnees && !suspendue && donnees.marque && donnees.credit && (
-        <DemarrageAgence clients={clients} marque={donnees.marque.validee !== null} credit={!creditVide && (solde !== null || donnees.credit.illimite)}
+        <DemarrageAgence clients={clients} carte={!carteRequise} marque={donnees.marque.validee !== null} credit={!creditVide && (solde !== null || donnees.credit.illimite)}
           onCreer={ouvrirCreation} onEntrer={(c) => { void entrer(c); }} />
       )}
       {donnees && clients.length > 0 && (
@@ -206,7 +218,7 @@ function Clients({ session }: { session: Session }) {
 
       {ouvert && (
         <FicheClient
-          client={ouvert} euros={eurosMicro} lecture={suspendue} bloque={bloque} etat={etatClient(ouvert, creditVide)} onClose={() => setFiche(null)}
+          client={ouvert} euros={eurosMicro} carteRequise={carteRequise} lecture={suspendue} bloque={bloque} etat={etatClient(ouvert, creditVide)} onClose={() => setFiche(null)}
           onFormule={(f) => { void changerFormule(ouvert, f); }} onEntrer={() => { void entrer(ouvert); }}
           onIa={() => { setFiche(null); setRegleIa(ouvert); }} onInviter={() => { setFiche(null); setInvite(ouvert); }}
         />
@@ -215,6 +227,8 @@ function Clients({ session }: { session: Session }) {
         <CreerClient
           tenantId={tenantId}
           vue={vue}
+          carteRequise={carteRequise}
+          prix={(f) => prixDuClient(f, clients, donnees?.facture?.prix, euros, t)}
           onClose={() => setCreer(false)}
           onCree={async (nom) => {
             setCreer(false);
@@ -240,6 +254,7 @@ function Clients({ session }: { session: Session }) {
         <InviterClient
           tenantId={tenantId}
           client={invite}
+          carteRequise={carteRequise}
           onClose={() => setInvite(null)}
           onInvite={async (email, envoye) => {
             setInvite(null);
@@ -346,8 +361,8 @@ function ARegler({ clients, creditVide, onEntrer, onIa, bloque }: {
 }
 
 /** Tout ce qu'une agence règle chez un client, au même endroit. `lecture` : agence suspendue, rien ne se modifie. */
-function FicheClient({ client: c, euros, lecture, bloque, etat, onClose, onFormule, onEntrer, onIa, onInviter }: {
-  client: ClientAgence; euros: (micro: number) => string; lecture: boolean; bloque: boolean; etat: EtatClient; onClose: () => void;
+function FicheClient({ client: c, euros, carteRequise, lecture, bloque, etat, onClose, onFormule, onEntrer, onIa, onInviter }: {
+  client: ClientAgence; euros: (micro: number) => string; carteRequise: boolean; lecture: boolean; bloque: boolean; etat: EtatClient; onClose: () => void;
   onFormule: (f: FormuleAgence) => void; onEntrer: () => void; onIa: () => void; onInviter: () => void;
 }) {
   const t = useT();
@@ -370,9 +385,10 @@ function FicheClient({ client: c, euros, lecture, bloque, etat, onClose, onFormu
               data-testid={`client-formule-${c.id}`}
               className="rounded-controle border border-ink-300 bg-white px-2 py-1 text-sm text-ink-900 disabled:bg-ink-50 disabled:text-ink-400"
             >
-              {FORMULES_AGENCE.map((f) => <option key={f} value={f}>{nomDeLOffre(offreDeLaFormule(f), t)}</option>)}
+              {FORMULES_AGENCE.map((f) => <option key={f} value={f} disabled={carteRequise && f !== 'base' && f !== c.formule}>{nomDeLOffre(offreDeLaFormule(f), t)}</option>)}
             </select>
           </dd>
+          {carteRequise && !lecture && <SansCarte />}
         </div>
         <div className={ligne} data-testid={`client-ia-${c.id}`}>
           <div>
@@ -394,6 +410,17 @@ function FicheClient({ client: c, euros, lecture, bloque, etat, onClose, onFormu
       </dl>
       <div className="mt-4 flex justify-end"><Bouton enCours={bloque} disabled={bloque} onClick={onEntrer}>{t('Ouvrir son espace', 'Open their workspace')}</Bouton></div>
     </Modale>
+  );
+}
+
+/** Ni Solo, ni Pro, ni invitation avant la carte de l'agence (0384). */
+function SansCarte() {
+  const t = useT();
+  return (
+    <p className="w-full text-sm text-ink-500" data-testid="sans-carte">
+      {t('Pour donner Solo ou Pro et inviter un client, enregistrez d’abord votre carte. Rien n’est débité aujourd’hui.', 'To give Solo or Pro and invite a client, save your card first. Nothing is charged today.')}
+      <Link href="/agence" className="ml-1 font-medium text-brand-600 hover:underline">{t('Enregistrer ma carte', 'Save my card')}</Link>
+    </p>
   );
 }
 
@@ -501,8 +528,8 @@ function ReglerIaClient({ tenantId, client, euros, onClose, onRegle }: {
 }
 
 /** La fenêtre de création : le nom, la formule, puis l'IA. Rien n'y est pré-choisi. */
-function CreerClient({ tenantId, vue, onClose, onCree }: {
-  tenantId: string; vue: VueOffre | null | undefined; onClose: () => void; onCree: (nom: string) => Promise<void>;
+function CreerClient({ tenantId, vue, carteRequise, prix, onClose, onCree }: {
+  tenantId: string; vue: VueOffre | null | undefined; carteRequise: boolean; prix: (f: FormuleAgence) => string; onClose: () => void; onCree: (nom: string) => Promise<void>;
 }) {
   const t = useT();
   const [nom, setNom] = useState('');
@@ -534,18 +561,21 @@ function CreerClient({ tenantId, vue, onClose, onCree }: {
         <div>
           <label htmlFor="client-nom" className="mb-1 block text-xs font-medium text-ink-500">{t('Nom du client', 'Client name')}</label>
           <input id="client-nom" value={nom} onChange={(e) => setNom(e.target.value)} maxLength={80} required className={inputCls} data-testid="client-nom" />
+          <p className="mt-1 text-xs text-ink-500">{t('Pour votre propre WhatsApp, créez un client à votre nom.', 'For your own WhatsApp, create a client under your own name.')}</p>
         </div>
         <fieldset className="space-y-2">
           <legend className="mb-1 text-xs font-medium text-ink-500">{t('Formule', 'Plan type')}</legend>
           {FORMULES_AGENCE.map((f) => (
             <label key={f} className={`flex cursor-pointer gap-3 rounded-carte border p-3 text-sm ${formule === f ? 'border-brand-500 bg-brand-50' : 'border-ink-200 bg-white'}`}>
-              <input type="radio" name="formule" value={f} checked={formule === f} onChange={() => setFormule(f)} className="mt-1" data-testid={`client-choix-${f}`} />
+              <input type="radio" name="formule" value={f} checked={formule === f} disabled={carteRequise && f !== 'base'} onChange={() => setFormule(f)} className="mt-1" data-testid={`client-choix-${f}`} />
               <span>
                 <span className="block font-semibold text-ink-900">{nomDeLOffre(offreDeLaFormule(f), t)}</span>
                 <span className="block text-ink-500">{detailFormule(f, vue, t)}</span>
+                {prix(f) !== '' && <span className="block text-ink-700" data-testid={`client-prix-${f}`}>{prix(f)}</span>}
               </span>
             </label>
           ))}
+          {carteRequise && <SansCarte />}
         </fieldset>
         <ChoixIa mode={mode} setMode={setMode} montant={montant} setMontant={setMontant} />
         {erreur && <p className="text-sm text-danger" data-testid="client-creation-erreur">{erreur}</p>}
@@ -558,8 +588,8 @@ function CreerClient({ tenantId, vue, onClose, onCree }: {
   );
 }
 
-function InviterClient({ tenantId, client, onClose, onInvite }: {
-  tenantId: string; client: ClientAgence; onClose: () => void; onInvite: (email: string, envoye: boolean) => Promise<void>;
+function InviterClient({ tenantId, client, carteRequise, onClose, onInvite }: {
+  tenantId: string; client: ClientAgence; carteRequise: boolean; onClose: () => void; onInvite: (email: string, envoye: boolean) => Promise<void>;
 }) {
   const t = useT();
   const [email, setEmail] = useState('');
@@ -584,8 +614,10 @@ function InviterClient({ tenantId, client, onClose, onInvite }: {
     }
   }
 
+  const titre = t(`Inviter dans l’espace de ${client.nom}`, `Invite to the workspace of ${client.nom}`);
+  if (carteRequise) return <Modale titre={titre} taille="petite" onClose={onClose} testId="clients-invitation"><SansCarte /></Modale>;
   return (
-    <Modale titre={t(`Inviter dans l’espace de ${client.nom}`, `Invite to the workspace of ${client.nom}`)} taille="petite" onClose={onClose} testId="clients-invitation">
+    <Modale titre={titre} taille="petite" onClose={onClose} testId="clients-invitation">
       <form onSubmit={(e) => { void valider(e); }} className="space-y-4">
         <p className="text-sm text-ink-500">
           {t('Votre client reçoit un e-mail pour choisir son mot de passe et entrer dans son espace.', 'Your client receives an email to choose their password and enter their workspace.')}

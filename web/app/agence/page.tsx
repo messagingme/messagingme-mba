@@ -2,13 +2,14 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { CoquilleAgence } from '@/components/CoquilleAgence';
 import { MbaNotice } from '@/components/MbaNotice';
 import { OngletCreditIA } from '@/components/OngletCreditIA';
 import { Squelette } from '@/components/Squelette';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
-import { lireAgence, payerAgence, portailAgence, type AbonnementAgence, type VueAgence } from '@/lib/api/agence';
+import { lireAgence, ouvrirAgence, payerAgence, portailAgence, type AbonnementAgence, type PrixAgence, type VueAgence } from '@/lib/api/agence';
 import { dayLabel } from '@/lib/day';
 import { ApiError, erreurDeChargement } from '@/lib/http';
 import { useLocale, useT } from '@/lib/i18n';
@@ -19,9 +20,9 @@ import { useChargement } from '@/lib/use-chargement';
 import { relireOffre } from '@/lib/use-offre';
 
 /**
- * DEVENIR UNE AGENCE (0380) : l'espace paie son abonnement et ses clients s'ouvrent, sans nous. Trois états : payer, attendre
- * le paiement que Stripe confirme (la page se relit seule), puis l'abonnement en cours. Suspendue par un impayé, l'agence
- * règle ou reprend ici. Ouverte, c'est son onglet « Facturation » : l'abonnement, puis le Crédit IA qui paie l'IA de ses clients.
+ * DEVENIR UNE AGENCE (0380), sans payer (0384) : un clic ouvre l'espace d'agence. Ouvert, c'est son onglet « Facturation » : sa
+ * carte (la page se relit seule le temps que Stripe confirme), ce que coûtent ses clients, puis le Crédit IA qui paie leur IA.
+ * Suspendue par un impayé, l'agence règle ou reprend ici.
  */
 export default function AgencePage() {
   return <CoquilleAgence onglet="facturation">{(session) => <Agence session={session} />}</CoquilleAgence>;
@@ -40,6 +41,7 @@ function retourDuPaiement(): 'recu' | 'abandon' | null {
 function Agence({ session }: { session: Session }) {
   const t = useT();
   const { locale } = useLocale();
+  const router = useRouter();
   const tenantId = session.tenantId;
   const [vue, setVue] = useState<VueAgence | null>(null);
   const [indisponible, setIndisponible] = useState(false);
@@ -59,7 +61,10 @@ function Agence({ session }: { session: Session }) {
   const { erreur, setErreur } = useChargement(charger);
 
   const ouverte = vue !== null && vue.agence !== null && !vue.agence.suspendue;
-  const attend = retour === 'recu' && vue !== null && !ouverte && relectures < RELECTURES_MAX;
+  const carteRequise = vue?.agence?.carteRequise === true;
+  /** Ce que la carte débloque l'est : le webhook de Stripe est passé. */
+  const enRegle = ouverte && !carteRequise;
+  const attend = retour === 'recu' && vue !== null && !enRegle && relectures < RELECTURES_MAX;
   useEffect(() => {
     if (!attend) return;
     const m = setTimeout(() => {
@@ -68,10 +73,23 @@ function Agence({ session }: { session: Session }) {
     }, RELECTURE_MS);
     return () => clearTimeout(m);
   }, [attend, relectures, charger]);
-  // L'agence vient de s'ouvrir : la coquille relit l'offre, ses onglets apparaissent.
+  // Une agence suspendue vient de se rouvrir : la coquille relit l'offre, ses onglets reviennent.
   useEffect(() => {
-    if (retour === 'recu' && ouverte) void relireOffre(tenantId);
-  }, [retour, ouverte, tenantId]);
+    if (retour === 'recu' && enRegle) void relireOffre(tenantId);
+  }, [retour, enRegle, tenantId]);
+
+  async function ouvrir(): Promise<void> {
+    setEnCours(true);
+    setErreur(null);
+    try {
+      await ouvrirAgence(tenantId);
+      await relireOffre(tenantId);
+      router.push('/clients');
+    } catch (err) {
+      setErreur(err instanceof ApiError ? err.message : erreurDeChargement(err, t));
+      setEnCours(false);
+    }
+  }
 
   async function versStripe(ouvrir: (tenantId: string) => Promise<{ url: string }>): Promise<void> {
     setEnCours(true);
@@ -104,17 +122,17 @@ function Agence({ session }: { session: Session }) {
         <>
           {attend && (
             <MbaNotice kind="success" testid="agence-attente">
-              {t('Paiement reçu. Nous ouvrons votre agence, quelques secondes…', 'Payment received. We are opening your agency, a few seconds…')}
+              {t('Nous enregistrons votre carte, quelques secondes…', 'We are saving your card, a few seconds…')}
             </MbaNotice>
           )}
-          {retour === 'recu' && !ouverte && !attend && (
+          {retour === 'recu' && !enRegle && !attend && (
             <MbaNotice kind="warning" testid="agence-attente-longue">
-              {t('L’ouverture prend plus longtemps que prévu. Rechargez cette page dans quelques minutes : votre paiement est enregistré, ne payez pas une seconde fois.',
-                'Opening is taking longer than expected. Reload this page in a few minutes: your payment is recorded, do not pay a second time.')}
+              {t('C’est plus long que prévu. Rechargez cette page dans quelques minutes : votre carte est chez Stripe, ne la donnez pas une seconde fois.',
+                'This is taking longer than expected. Reload this page in a few minutes: Stripe has your card, do not enter it a second time.')}
             </MbaNotice>
           )}
-          {retour === 'abandon' && !ouverte && (
-            <MbaNotice kind="warning" testid="agence-abandon">{t('Le paiement n’a pas été fait. Rien n’a été débité.', 'The payment was not made. Nothing was charged.')}</MbaNotice>
+          {retour === 'abandon' && !enRegle && (
+            <MbaNotice kind="warning" testid="agence-abandon">{t('Votre carte n’est pas enregistrée. Rien n’a été débité.', 'Your card is not saved. Nothing was charged.')}</MbaNotice>
           )}
           {a?.coupureLe && (vivant || ouverte) && (
             <MbaNotice kind="error" testid="agence-impaye">
@@ -127,13 +145,14 @@ function Agence({ session }: { session: Session }) {
           )}
           {ouverte ? (
             <>
-              {retour === 'recu' && <MbaNotice kind="success" testid="agence-ouverte">{t('Votre agence est ouverte.', 'Your agency is open.')}</MbaNotice>}
+              {retour === 'recu' && enRegle && <MbaNotice kind="success" testid="agence-ouverte">{t('Votre carte est enregistrée : vous pouvez inviter vos clients.', 'Your card is saved: you can invite your clients.')}</MbaNotice>}
+              {carteRequise && !attend && retour !== 'recu' && (vue.enVente ? <Carte prix={vue.prix} euros={euros} enCours={enCours} onClick={() => { void versStripe(payerAgence); }} /> : <Bientot />)}
               {a && vivant && <Abonnement a={a} prix={vue.prix} euros={euros} jour={jour} />}
               <div className="flex flex-wrap gap-2">
-                {retour === 'recu' && <Link href="/clients" className={classesBouton('principal')} data-testid="agence-clients">{t('Aller à mes clients', 'Go to my clients')}</Link>}
+                {retour === 'recu' && enRegle && <Link href="/clients" className={classesBouton('principal')} data-testid="agence-clients">{t('Aller à mes clients', 'Go to my clients')}</Link>}
                 {a && vivant && <Portail enCours={enCours} onClick={() => { void versStripe(portailAgence); }} />}
                 {/* Stripe a abandonné avant la date de coupure : l'agence est encore ouverte, elle se reprend tout de suite. */}
-                {a && !vivant && vue.enVente && !vue.refus && (
+                {a && !vivant && !carteRequise && vue.enVente && !vue.refus && (
                   <Bouton enCours={enCours} disabled={enCours} onClick={() => { void versStripe(payerAgence); }} data-testid="agence-payer">
                     {t('Reprendre mon abonnement', 'Resume my subscription')}
                   </Bouton>
@@ -151,9 +170,23 @@ function Agence({ session }: { session: Session }) {
             : !vue.enVente ? <Bientot /> : (
               <>
                 <Offre prix={vue.prix} euros={euros} />
-                {vue.refus ? <MbaNotice kind="warning" testid="agence-refus">{vue.refus.error}</MbaNotice> : (
+                {vue.refus ? (
+                  <>
+                    <MbaNotice kind="warning" testid="agence-refus">{vue.refus.error}</MbaNotice>
+                    {/* Son espace garde son numéro et sa formule : l'agence en a un à elle, avec la même adresse e-mail. */}
+                    {(vue.refus.code === 'espace_occupe' || vue.refus.code === 'offre_manuelle') && (
+                      <Link href="/signup?offre=agence" className={classesBouton('principal', 'grande')} data-testid="agence-nouvel-espace">
+                        {t('Créer l’espace de mon agence', 'Create my agency’s workspace')}
+                      </Link>
+                    )}
+                  </>
+                ) : vue.agence ? (
                   <Bouton taille="grande" enCours={enCours} disabled={enCours} onClick={() => { void versStripe(payerAgence); }} data-testid="agence-payer">
-                    {vue.agence ? t('Reprendre mon abonnement', 'Resume my subscription') : t('Payer et ouvrir mon agence', 'Pay and open my agency')}
+                    {t('Reprendre mon abonnement', 'Resume my subscription')}
+                  </Bouton>
+                ) : (
+                  <Bouton taille="grande" enCours={enCours} disabled={enCours} onClick={() => { void ouvrir(); }} data-testid="agence-ouvrir">
+                    {t('Ouvrir mon agence, c’est gratuit', 'Open my agency, it’s free')}
                   </Bouton>
                 )}
               </>
@@ -178,68 +211,98 @@ function Portail({ enCours, onClick }: { enCours: boolean; onClick: () => void }
   );
 }
 
-function Offre({ prix, euros }: { prix: VueAgence['prix']; euros: (centimes: number) => string }) {
+/** Une agence ouverte, sans carte : ce qu'elle débloque, et ce qui sera débité. */
+function Carte({ prix, euros, enCours, onClick }: { prix: PrixAgence; euros: (centimes: number) => string; enCours: boolean; onClick: () => void }) {
   const t = useT();
-  const clients: Array<[string, string, string]> = [
-    [t('Free', 'Free'), t('0 €', '€0'), t('Il pilote son espace depuis Claude. 20 clients au plus.', 'They run their workspace from Claude. 20 clients at most.')],
-    ['Solo', euros(prix.solo), t('La console, pour une personne.', 'The console, for one person.')],
-    ['Pro', euros(prix.pro), t('La console, pour une équipe.', 'The console, for a team.')],
-  ];
+  return (
+    <div className={`${cardCls} space-y-4`} data-testid="agence-carte">
+      <div>
+        <h2 className="text-base font-semibold text-ink-900">{t('Votre carte', 'Your card')}</h2>
+        <p className="mt-1 text-sm text-ink-700">
+          {t('Elle vous permet d’inviter vos clients et de leur donner Solo ou Pro. Rien n’est débité aujourd’hui : un client compte à partir du jour où son numéro WhatsApp est connecté.',
+            'It lets you invite your clients and give them Solo or Pro. Nothing is charged today: a client counts from the day their WhatsApp number is connected.')}
+        </p>
+      </div>
+      <Grille prix={prix} euros={euros} />
+      <Bouton enCours={enCours} disabled={enCours} onClick={onClick} data-testid="agence-payer">{t('Enregistrer ma carte', 'Save my card')}</Bouton>
+    </div>
+  );
+}
+
+/** Ce que coûte un client, par formule : le premier au prix normal, les suivants moins cher. */
+function Grille({ prix, euros }: { prix: PrixAgence; euros: (centimes: number) => string }) {
+  const t = useT();
+  const lignes: Array<[string, number, number]> = [['Free', 0, 0], ['Solo', prix.premier.solo, prix.solo], ['Pro', prix.premier.pro, prix.pro]];
+  return (
+    <table className="w-full max-w-md text-left text-sm" data-testid="agence-grille">
+      <thead className="text-xs text-ink-500">
+        <tr>
+          <th className="py-2 font-medium">{t('Par client et par mois, HT', 'Per client and per month, excl. VAT')}</th>
+          <th className="py-2 pl-4 text-right font-medium">{t('1er client', '1st client')}</th>
+          <th className="py-2 pl-4 text-right font-medium">{t('Les suivants', 'The next ones')}</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-ink-100 border-t border-ink-100">
+        {lignes.map(([nom, premier, suivant]) => (
+          <tr key={nom}>
+            <th scope="row" className="py-2 font-medium text-ink-900">{nom}</th>
+            <td className="py-2 pl-4 text-right tabular-nums text-ink-900">{euros(premier)}</td>
+            <td className="py-2 pl-4 text-right tabular-nums text-ink-900">{euros(suivant)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Offre({ prix, euros }: { prix: PrixAgence; euros: (centimes: number) => string }) {
+  const t = useT();
   return (
     <div className={`${cardCls} space-y-5`} data-testid="agence-offre">
       <div>
-        <p className="text-2xl font-semibold text-ink-900">
-          {euros(prix.agence)} <span className="text-sm font-normal text-ink-500">{t('HT par mois', 'per month, excl. VAT')}</span>
-        </p>
+        <p className="text-2xl font-semibold text-ink-900">{t('Votre espace d’agence est gratuit', 'Your agency workspace is free')}</p>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-ink-700">
-          <li>{t('Votre propre espace, avec toute la formule Pro.', 'Your own workspace, with the full Pro plan.')}</li>
+          <li>{t('Tous vos clients au même endroit, pour vous et toute votre équipe.', 'All your clients in one place, for you and your whole team.')}</li>
           <li>{t('Votre nom, votre logo et votre couleur dans la console de vos clients.', 'Your name, your logo and your color in your clients’ console.')}</li>
           <li>{t('Vos clients créés en un clic, et vous entrez chez chacun.', 'Your clients created in one click, and you can enter each workspace.')}</li>
         </ul>
       </div>
-      <div>
-        <p className="text-sm font-medium text-ink-900">{t('Puis, par client et par mois, HT :', 'Then, per client and per month, excl. VAT:')}</p>
-        <dl className="mt-2 divide-y divide-ink-100 text-sm">
-          {clients.map(([nom, montant, detail]) => (
-            <div key={nom} className="flex flex-wrap items-baseline gap-x-3 py-2">
-              <dt className="w-14 font-medium text-ink-900">{nom}</dt>
-              <dd className="w-16 tabular-nums text-ink-900">{montant}</dd>
-              <dd className="min-w-[12rem] flex-1 text-ink-500">{detail}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-2 text-sm text-ink-500">
-          {t('Un client n’est facturé qu’une fois son numéro WhatsApp connecté. Vous fixez vous-même vos prix.', 'A client is only billed once their WhatsApp number is connected. You set your own prices.')}
-        </p>
-      </div>
+      <Grille prix={prix} euros={euros} />
+      <p className="text-sm text-ink-500">
+        {t('Un client n’est facturé qu’une fois son numéro WhatsApp connecté. Vous fixez vous-même vos prix. 20 clients en Free au plus.',
+          'A client is only billed once their WhatsApp number is connected. You set your own prices. 20 clients on Free at most.')}
+      </p>
     </div>
   );
 }
 
 function Abonnement({ a, prix, euros, jour }: {
-  a: AbonnementAgence; prix: VueAgence['prix']; euros: (centimes: number) => string; jour: (iso: string) => string;
+  a: AbonnementAgence; prix: PrixAgence; euros: (centimes: number) => string; jour: (iso: string) => string;
 }) {
   const t = useT();
+  const nom = a.premier === 'pro' ? 'Pro' : 'Solo';
   const lignes: Array<[string, number]> = [
-    [t('Abonnement agence', 'Agency subscription'), prix.agence],
-    ...(a.solo > 0 ? [[t(`Clients en Solo : ${a.solo}`, `Clients on Solo: ${a.solo}`), a.solo * prix.solo] as [string, number]] : []),
-    ...(a.pro > 0 ? [[t(`Clients en Pro : ${a.pro}`, `Clients on Pro: ${a.pro}`), a.pro * prix.pro] as [string, number]] : []),
+    ...(a.premier !== null ? [[t(`Votre premier client, en ${nom}`, `Your first client, on ${nom}`), prix.premier[a.premier]] as [string, number]] : []),
+    ...(a.solo > 0 ? [[t(`Clients suivants en Solo : ${a.solo}`, `Next clients on Solo: ${a.solo}`), a.solo * prix.solo] as [string, number]] : []),
+    ...(a.pro > 0 ? [[t(`Clients suivants en Pro : ${a.pro}`, `Next clients on Pro: ${a.pro}`), a.pro * prix.pro] as [string, number]] : []),
   ];
   return (
     <div className={cardCls} data-testid="agence-abonnement">
       <dl className="space-y-1 text-sm text-ink-700">
-        {lignes.map(([nom, montant]) => (
-          <div key={nom} className="flex justify-between gap-4"><dt>{nom}</dt><dd className="tabular-nums">{euros(montant)}</dd></div>
+        {lignes.map(([libelle, montant]) => (
+          <div key={libelle} className="flex justify-between gap-4"><dt>{libelle}</dt><dd className="tabular-nums">{euros(montant)}</dd></div>
         ))}
-        <div className="flex justify-between gap-4 border-t border-ink-100 pt-2 font-semibold text-ink-900">
+        <div className={`flex justify-between gap-4 font-semibold text-ink-900 ${lignes.length > 0 ? 'border-t border-ink-100 pt-2' : ''}`}>
           <dt>{t('Par mois, HT', 'Per month, excl. VAT')}</dt><dd className="tabular-nums" data-testid="agence-total">{euros(a.totalCentimes)}</dd>
         </div>
       </dl>
       <p className="mt-3 text-sm text-ink-500">
         {a.finPrevueLe !== null
-          ? t(`Votre abonnement s’arrête le ${jour(a.finPrevueLe)}.`, `Your subscription ends on ${jour(a.finPrevueLe)}.`)
-          : a.periodeFin !== null && t(`Prochaine facture le ${jour(a.periodeFin)}.`, `Next invoice on ${jour(a.periodeFin)}.`)}
-        {' '}{t('Un client connecté en cours de mois est compté au prorata sur la facture suivante.', 'A client connected during the month is prorated on the next invoice.')}
+          ? t(`Votre abonnement s’arrête le ${jour(a.finPrevueLe)} : vos clients passeront en Free.`, `Your subscription ends on ${jour(a.finPrevueLe)}: your clients will move to Free.`)
+          : lignes.length === 0
+            ? t('Aucun client à payer pour l’instant.', 'No client to pay for yet.')
+            : a.periodeFin !== null && t(`Prochaine facture le ${jour(a.periodeFin)}.`, `Next invoice on ${jour(a.periodeFin)}.`)}
+        {' '}{t('Votre premier client connecté est facturé ce jour-là, chaque mois. Les clients ajoutés ensuite sont comptés au prorata sur la facture suivante.', 'Your first connected client is invoiced that day, every month. Clients added later are prorated on the next invoice.')}
       </p>
     </div>
   );

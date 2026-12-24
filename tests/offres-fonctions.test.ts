@@ -195,7 +195,7 @@ describe('les fonctions gardées par l’offre', () => {
 const OUVERTS_AU_FREE = [
   'offre', 'offrePaiement', 'creditPaiement', 'embeddedSignup', 'numeroFourni', 'abonnementNumero',
   'apiKeys', 'oauthConsentement', 'account', 'admin', 'me', 'emailsMoi', 'support',
-  // La liste des clients d'une agence suspendue, donc en Free (0367) : elle se lit, rien ne s'y modifie.
+  // Les clients d'une agence, dont l'espace est en Free (0384) ; le module répond 404 à tout autre espace.
   'clientsAgence',
   // Devenir une agence se fait depuis un espace neuf, en Free (0380).
   'agence',
@@ -226,7 +226,7 @@ describe('🔴 la console fermée en Free, par le serveur', () => {
     expect(ouvertes).toBeGreaterThan(0);
   });
 
-  it('🔴 la liste descend à la route : de `account`, le statut du numéro et pas HubSpot ; d’`admin`, la lecture du nom ; de `clientsAgence`, la liste', async () => {
+  it('🔴 la liste descend à la route : de `account`, le statut du numéro et pas HubSpot ; d’`admin`, la lecture du nom', async () => {
     const statut = async (nom: string) => new Map((await appeler(modulesDEspace().find((m) => m.nom === nom)!, source('base')))
       .map((r) => [`${r.methode} ${r.chemin}`, r.statut]));
     const account = await statut('account');
@@ -237,8 +237,24 @@ describe('🔴 la console fermée en Free, par le serveur', () => {
     expect(admin.get('GET /tenants/:tenantId/nom')).not.toBe(402);
     expect(admin.get('PATCH /tenants/:tenantId/nom')).toBe(402);
     expect([...admin.values()].filter((s) => s !== 402)).toHaveLength(1);
-    const clients = await statut('clientsAgence');
-    expect([...clients].filter(([, s]) => s !== 402).map(([r]) => r)).toEqual(['GET /tenants/:tenantId/clients']);
+  });
+
+  it('🔴 l’espace d’une agence en Free garde son équipe et la lecture de son Crédit IA, rien d’autre ; suspendue, plus rien', async () => {
+    const chez = (suspendue: boolean): SourceOffres =>
+      ({ offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: { role: 'agence', suspendue } }) });
+    const ouvertes = async (offres: SourceOffres): Promise<string[]> => {
+      const r: string[] = [];
+      for (const m of modulesDEspace()) for (const x of await appeler(m, offres)) if (x.statut !== 402) r.push(`${m.nom} ${x.methode} ${x.chemin}`);
+      return r;
+    };
+    const free = await ouvertes(source('base'));
+    const enPlus = (await ouvertes(chez(false))).filter((r) => !free.includes(r));
+    const admin = (await appeler(modulesDEspace().find((m) => m.nom === 'admin')!, source('base'))).map((r) => `admin ${r.methode} ${r.chemin}`);
+    expect(enPlus.sort()).toEqual([
+      ...admin.filter((r) => !free.includes(r)),
+      'agents GET /tenants/:tenantId/agents/mouvements', 'agents GET /tenants/:tenantId/agents/solde',
+    ].sort());
+    expect(await ouvertes(chez(true))).toEqual(free);
   });
 
   it('🔴 la page des widgets s’ouvre à la Free là où le chat du site est permis, et là seulement : c’est son canal, comme le numéro (2026-12-24)', async () => {

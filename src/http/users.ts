@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { DuplicateEmailError } from '../user/store.pg';
 import type { UserRow, UserMutation } from '../user/store.pg';
 import type { Signature } from '../agences/signature';
-import type { Guard } from '../auth/middleware';
+import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { verifyPassword } from '../auth/password';
 import { RateLimiter } from '../auth/rate-limit';
 import { emailInvitation } from '../auth/emails-compte';
@@ -304,7 +304,7 @@ const secondFacteurSchema = z.object({ exigePourLesAdmins: z.boolean(), motDePas
  * (`[garde, makeRequireRole(['admin'])]`) : pas de garde de rôle en plus ici, la barrière
  * est au preHandler. On ne renvoie jamais le hash ; les mots de passe ne sont jamais journalisés.
  */
-export function registerUsers(app: FastifyInstance, deps: UsersRouteDeps, garde: Guard): void {
+export function registerUsers(app: FastifyInstance, deps: UsersRouteDeps, garde: Guard, limiteCouteuse?: PreHandler): void {
   const journal = makeJournal(deps.audit);
   const opts = { preHandler: garde };
 
@@ -337,7 +337,8 @@ export function registerUsers(app: FastifyInstance, deps: UsersRouteDeps, garde:
   });
 
   // Inviter un membre : crée un compte en attente (sans mot de passe) + envoie un lien pour qu'il choisisse le sien.
-  app.post('/tenants/:tenantId/invitations', opts, async (req, reply) => {
+  // Plafonnée : chaque appel envoie un e-mail de notre domaine, et l'équipe d'une agence n'a pas de limite (0384).
+  app.post('/tenants/:tenantId/invitations', gardeEtendue(garde, limiteCouteuse), async (req, reply) => {
     const tenant = espaceVerifie(req);
     const saisie = lireInvitation(req.body);
     if (!saisie.ok) return reply.code(saisie.statut).send(corpsDuRefus(saisie));

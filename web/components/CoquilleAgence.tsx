@@ -39,8 +39,8 @@ export function CoquilleAgence({ onglet, children }: { onglet: OngletAgence | 'a
   if (!session) return null;
 
   const agence = vue?.agence?.role === 'agence';
-  // Suspendue, l'agence est en Free : elle lit ses clients et règle sa facture, le reste est fermé.
-  const ouverte = agence && vue.fonctions.has('console');
+  // Suspendue, elle lit ses clients et règle sa facture, le reste est fermé.
+  const ouverte = vue?.agence?.role === 'agence' && !vue.agence.suspendue;
   const onglets: Array<{ cle: OngletAgence; href: string; nom: string }> = !agence ? [] : [
     { cle: 'clients', href: '/clients', nom: t('Clients', 'Clients') },
     ...(ouverte ? [{ cle: 'marque' as const, href: '/clients/marque', nom: t('Ma marque', 'My brand') }] : []),

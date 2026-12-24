@@ -271,6 +271,10 @@ describe.skipIf(!url)('le journal des e-mails du produit (Postgres réel)', () =
     const ouverts = await store.espacesOuverts();
     expect(ouverts).toContain(neuf);
     expect(ouverts).not.toContain(verrouille);
+    // Une agence pilote ses clients (0384) : « connectez votre numéro » et le récapitulatif ne sont pas pour elle.
+    await pool.query(`insert into agences (tenant_id, nom) values ($1, 'Agence')`, [neuf]);
+    expect((await store.espacesRecents()).find((r) => r.tenantId === neuf)).toBeUndefined();
+    expect(await store.espacesOuverts()).not.toContain(neuf);
   });
 
   it('🔴 les espaces récents disent si le chat du site est ouvert : une bulle allumée qui l’ouvre, la leur (2026-12-24)', async () => {

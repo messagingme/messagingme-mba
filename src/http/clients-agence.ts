@@ -62,6 +62,7 @@ const DOMAINE_PRIS = refus(409, 'Ce domaine est déjà celui d’une autre agenc
 const DNS_ABSENT = refus(409, 'L’enregistrement n’est pas encore visible. Vérifiez-le chez votre hébergeur de domaine, puis réessayez : il met de quelques minutes à une heure.', { code: 'dns_absent' });
 const DOMAINE_FERME = refus(409, 'L’enregistrement est bon, mais votre domaine ne s’ouvre pas encore. Réessayez dans quelques minutes : si rien ne change, écrivez-nous, nous sommes prévenus.', { code: 'domaine_non_ouvert' });
 const MARQUE_CHANGEE = refus(409, 'Votre marque vient d’être modifiée dans une autre fenêtre : rechargez la page.', { code: 'marque_changee' });
+const CARTE_REQUISE = refus(409, 'Enregistrez d’abord votre carte, dans « Facturation ». Rien n’est débité tant qu’aucun client en Solo ou en Pro n’a connecté son numéro.', { code: 'carte_requise' });
 const refusDe = (r: RefusAgence, plafondFree: number): Refus => {
   if (r === 'suspendue') return refus(409, 'Votre compte agence est suspendu : vos clients se consultent, rien ne se modifie. Écrivez-nous.', { code: 'agence_suspendue' });
   if (r === 'plafond_free') return refus(409, `Vous avez atteint votre limite de ${plafondFree} clients en Free : choisissez une autre formule.`, { code: 'plafond_free', max: plafondFree });
@@ -70,7 +71,7 @@ const refusDe = (r: RefusAgence, plafondFree: number): Refus => {
 const refuser = (reply: FastifyReply, r: Refus) => reply.code(r.statut).send(corpsDuRefus(r));
 
 /** Ce que l'étape a vérifié, et que chaque route reçoit. */
-interface Contexte { tenant: string; agence: Agence; clientId: string }
+interface Contexte { tenant: string; agence: Agence; clientId: string; carteRequise: boolean }
 
 export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceRouteDeps, garde: Guard, limiteCouteuse?: PreHandler): void {
   const journal = makeJournal(deps.audit);
@@ -79,7 +80,8 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
   /**
    * 🔴 LE SEUL POSEUR DES ROUTES DU MODULE. Avant chaque handler : l'espace de la session a une agence, et `:clientId`, s'il
    * est dans l'adresse, est un de ses marchands ; sinon 404, la même réponse pour un espace d'une autre agence, un client
-   * direct, l'espace de l'agence et un identifiant inventé. Une agence suspendue n'écrit rien. Un handler ne reçoit
+   * direct, l'espace de l'agence et un identifiant inventé. Une agence suspendue n'écrit rien. Sans sa carte (0384), une agence
+   * règle sa marque et crée des clients en Free : ni Solo, ni Pro, ni invitation (`CARTE_REQUISE`). Un handler ne reçoit
    * `clientId` que d'ici : il ne peut pas lire celui de l'adresse sans contrôle.
    */
   const poser = (
@@ -96,7 +98,7 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
         const lu = await deps.agences.contexte(tenant, clientId ?? null);
         if (lu === null || (clientId !== undefined && !lu.estClient)) return refuser(reply, INCONNU);
         if (method !== 'GET' && lu.agence.suspendueLe !== null) return refuser(reply, refusDe('suspendue', lu.agence.plafondFree));
-        return handler({ tenant, agence: lu.agence, clientId: clientId ?? '' }, req, reply);
+        return handler({ tenant, agence: lu.agence, clientId: clientId ?? '', carteRequise: lu.carteRequise }, req, reply);
       },
     });
   };
@@ -106,8 +108,8 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     for (const espace of [c.tenant, clientId]) await journal(espace, req, action, { kind: 'tenant', id: clientId }, detail);
   };
 
-  poser('GET', '', async ({ agence }, _req, reply) => reply.code(200).send({
-    agence: { nom: agence.nom, plafondFree: agence.plafondFree, suspendue: agence.suspendueLe !== null },
+  poser('GET', '', async ({ agence, carteRequise }, _req, reply) => reply.code(200).send({
+    agence: { nom: agence.nom, plafondFree: agence.plafondFree, suspendue: agence.suspendueLe !== null, carteRequise },
     clients: (await deps.agences.marchands([agence.id])).get(agence.id) ?? [],
   }));
 
@@ -192,6 +194,7 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
       const sur = (champ: string): boolean => lu.error.issues.some((i) => i.path[0] === champ);
       return reply.code(400).send({ error: sur('nom') ? MESSAGE_NOM_ESPACE_INVALIDE : sur('ia') ? ATTENDU_IA : `nom et formule requis (${FORMULES_LUES})` });
     }
+    if (c.carteRequise && lu.data.formule !== 'base') return refuser(reply, CARTE_REQUISE);
     const r = await deps.agences.creerMarchand(c.agence.id, lu.data.nom, lu.data.formule, reglageDe(lu.data.ia));
     if (typeof r === 'string') return refuser(reply, refusDe(r, c.agence.plafondFree));
     await auxDeux(req, c, r.id, 'agence.client_cree', { formule: lu.data.formule, ia: lu.data.ia.mode });
@@ -201,6 +204,7 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
   poser('PATCH', '/:clientId', async (c, req, reply) => {
     const lu = corpsFormule.safeParse(req.body);
     if (!lu.success) return reply.code(400).send({ error: `formule requise (${FORMULES_LUES})` });
+    if (c.carteRequise && lu.data.formule !== 'base') return refuser(reply, CARTE_REQUISE);
     const r = await deps.agences.changerFormule(c.agence.id, c.clientId, lu.data.formule);
     if (typeof r === 'string') return refuser(reply, refusDe(r, c.agence.plafondFree));
     deps.invaliderOffre(c.clientId);
@@ -225,6 +229,8 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
   poser('POST', '/:clientId/invitations', async (c, req, reply) => {
     const corps = corpsInvitation.safeParse(req.body);
     if (!corps.success) return reply.code(400).send({ error: 'email requis, nom facultatif' });
+    // Une invitation porte la marque de l'agence à quelqu'un : la carte dit au moins qui l'envoie.
+    if (c.carteRequise) return refuser(reply, CARTE_REQUISE);
     // Le marchand administre son espace. Une limite de sa formule lève, et la route la rend comme Compte & équipe.
     const lu = lireInvitation({ email: corps.data.email, role: 'admin', ...(corps.data.nom === undefined ? {} : { name: corps.data.nom }) });
     if (!lu.ok) return refuser(reply, lu);
