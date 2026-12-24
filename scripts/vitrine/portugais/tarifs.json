@@ -176,8 +176,12 @@
     "pt": "A Meta, diretamente da sua empresa, na forma de pagamento do seu Business Manager, conforme a própria tabela de preços por país e por categoria de mensagem, exceto com a linha de crédito (plano Pro ou Business), pré-paga na Messaging Me, sem cartão na Meta."
   },
   {
-    "fr": "Les réponses de vos agents IA, la préparation et la recherche de leur connaissance, la traduction et la transcription des conversations se paient sur un crédit prépayé, à l’usage, comme l’analyse des conversations en formule Business. Vous le rechargez par carte, quand vous voulez.",
-    "pt": "As respostas dos seus agentes de IA, a preparação e a busca no conhecimento deles, a tradução e a transcrição das conversas são pagas com um crédito pré-pago, conforme o uso, assim como a análise das conversas no plano Business. Você recarrega com cartão, quando quiser."
+    "fr": "Pas de crédits maison à convertir : vous choisissez le modèle de votre agent IA (Claude, GPT, Gemini, Mistral ou GLM), son prix par million de tokens s’affiche en euros, et chaque réponse est débitée selon les tokens qu’elle consomme.",
+    "pt": "Nada de créditos próprios para converter: você escolhe o modelo do seu agente de IA (Claude, GPT, Gemini, Mistral ou GLM), o preço por milhão de tokens aparece em euros, e cada resposta é cobrada pelos tokens que consome."
+  },
+  {
+    "fr": "Votre solde est en euros, prépayé par carte et rechargé quand vous voulez. Il paie aussi la préparation et la recherche de la connaissance de vos agents, la traduction et la transcription des conversations, et leur analyse en formule Business.",
+    "pt": "Seu saldo é em euros, pré-pago com cartão e recarregado quando você quiser. Ele também paga a preparação e a busca no conhecimento dos seus agentes, a tradução e a transcrição das conversas, e a análise delas no plano Business."
   },
   {
     "fr": "Non. La formule Free est gratuite et sans limite de durée : vous installez le plugin dans Claude Code, votre espace se crée quand vous l’autorisez, puis vous reliez votre numéro et vous branchez votre application.",
@@ -200,8 +204,8 @@
     "pt": "Para captar, analisar e conectar WhatsApp e RCS às suas ferramentas, com quantos usuários forem necessários."
   },
   {
-    "fr": "Sur un crédit prépayé, à l’usage. Sans crédit, vos agents IA se taisent ; vos envois, eux, continuent.",
-    "pt": "Com um crédito pré-pago, conforme o uso. Sem crédito, seus agentes de IA ficam em silêncio; já os seus envios continuam."
+    "fr": "En vrais tokens, au prix du modèle que vous choisissez pour votre agent, sur un solde prépayé en euros. Sans crédit, vos agents IA se taisent ; vos envois, eux, continuent.",
+    "pt": "Em tokens reais, pelo preço do modelo que você escolhe para o seu agente, com um saldo pré-pago em euros. Sem crédito, seus agentes de IA ficam em silêncio; já os seus envios continuam."
   },
   {
     "fr": "Pour brancher l’API officielle de WhatsApp à votre application, et la piloter depuis Claude Code, Codex, l’API ou le MCP.",
@@ -400,8 +404,8 @@
     "pt": "Assistente de ajuda"
   },
   {
-    "fr": "Le crédit IA.",
-    "pt": "O crédito de IA."
+    "fr": "L’IA se paie en vrais tokens.",
+    "pt": "A IA é paga em tokens reais."
   },
   {
     "fr": "Entreprise",

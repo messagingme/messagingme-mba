@@ -1951,6 +1951,7 @@ h1 > .f-surtitre{display:flex;width:fit-content;line-height:1.6}
 .tarifs-detail{padding:72px 0 24px}
 .tarifs-faq-bloc{padding-top:48px}
 .tarifs-detail-grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px}
+.tarifs-detail .tarifs-detail-suite{margin-top:14px}
 @media (max-width:1240px){.tarifs-grille{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1100px}}
 @media (max-width:960px){.tarifs-grille{grid-template-columns:repeat(2,minmax(0,1fr));max-width:900px}}
 @media (max-width:700px){.tarifs-grille{grid-template-columns:minmax(0,1fr);max-width:560px}}
