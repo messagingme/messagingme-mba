@@ -1,6 +1,6 @@
 import { PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES } from '../offres/offres';
 import { OPTIONS_AGENCE, type OptionAgence } from '../../web/lib/partage/options-agence';
-import type { Quantites } from './abonnement.pg';
+import type { ClientFacture, Quantites } from './abonnement.pg';
 
 /**
  * CE QUE PAIE UNE AGENCE, en centimes HT par mois : son espace est gratuit, elle paie chacun de ses clients en Solo ou en Pro
@@ -36,4 +36,31 @@ export function duCeMois(paye: Quantites, voulu: Quantites): Quantites {
   if (placesPayees) return { premier: paye.premier, solo: paye.solo, pro: paye.pro, options };
   const premier = nPros === n ? 'pro' : paye.premier ?? voulu.premier;
   return { premier, pro: nPros - Number(premier === 'pro'), solo: n - nPros - Number(premier === 'solo'), options };
+}
+
+/** Rien de confirmé par Stripe : pas d'abonnement vivant. */
+export const RIEN_DE_PAYE: Quantites = { premier: null, solo: 0, pro: 0, options: [] };
+
+/**
+ * LE MOIS EN COURS D'UNE AGENCE, tel qu'il se facture (`duCeMois`), détaillé client par client. 🔴 Le prix normal va au premier client de
+ * la formule que Stripe porte à ce prix, pas au plus ancien du jour : quand le premier part, le suivant ne le devient qu'à la prochaine
+ * facture. `libreCentimes` : ce qui est payé et que plus aucun client n'occupe, jamais négatif ; les lignes font donc toujours le total.
+ */
+export function moisDeLAgence(paye: Quantites, clients: readonly ClientFacture[], options: readonly OptionAgence[]): {
+  totalCentimes: number; libreCentimes: number; clients: Array<ClientFacture & { centimes: number }>;
+} {
+  const premier = clients.find((c) => c.premier) ?? null;
+  const suivants = clients.filter((c) => !c.premier);
+  const du = duCeMois(paye, {
+    premier: premier?.formule ?? null, solo: suivants.filter((c) => c.formule === 'solo').length, pro: suivants.filter((c) => c.formule === 'pro').length,
+    options: [...options],
+  });
+  const auPrixNormal = clients.find((c) => c.formule === du.premier)?.id;
+  const lignes = clients.map((c) => {
+    const normal = c.id === auPrixNormal;
+    return { ...c, premier: normal, centimes: normal ? PRIX_AGENCE_HT_CENTIMES.premier[c.formule] : PRIX_AGENCE_HT_CENTIMES[c.formule] };
+  });
+  const totalCentimes = totalMensuelCentimes(du);
+  const libreCentimes = totalCentimes - lignes.reduce((n, c) => n + c.centimes, 0) - du.options.reduce((n, o) => n + PRIX_AGENCE_HT_CENTIMES.options[o], 0);
+  return { totalCentimes, libreCentimes, clients: lignes };
 }

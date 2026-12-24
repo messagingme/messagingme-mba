@@ -50,6 +50,8 @@ export const agenceEnVente = (d: { stripe: unknown; prix: PrixAgence }): boolean
 /** Les options en vente : celles qui ont leur prix. */
 export const optionsEnVente = (prix: PrixAgence): OptionAgence[] => OPTIONS_AGENCE.filter((o) => prix.options[o] !== '');
 
+const prixConnus = (p: PrixAgence): string[] => [p.agence, p.solo, p.pro, p.premier.solo, p.premier.pro, ...Object.values(p.options)].filter((x) => x !== '');
+
 export const AGENCE_INDISPONIBLE = refus(503, 'L’offre agence n’est pas encore en vente.', { code: 'agence_indisponible' });
 export const ESPACE_MARCHAND = refus(409, 'Cet espace est celui d’un client d’agence.', { code: 'espace_marchand' });
 const PRIX_INCOHERENT = refus(422, 'L’offre agence est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.', { code: 'prix_incoherent' });
@@ -216,6 +218,10 @@ async function porter(d: DepsPasseAgences, s: Configure, a: AFacturer): Promise<
     d.alerter(`agence-sans-ligne:${a.abonnementId}`, `L'abonnement d'agence ${a.abonnementId} (espace ${a.tenantId}) n'a plus sa ligne à 0 € chez Stripe : à régler à la main.`);
     return false;
   }
+  // Une ligne à un prix qui n'est plus le nôtre (une option retirée de la vente, une ligne posée à la main) : l'agence la paie, et rien ne
+  // la montre ni ne l'arrête.
+  const inconnues = lu.lignes.filter((l) => l.quantite > 0 && !prixConnus(d.prix).includes(l.prix));
+  if (inconnues.length > 0) d.alerter(`agence-ligne-inconnue:${a.abonnementId}`, `L'abonnement d'agence ${a.abonnementId} (espace ${a.tenantId}) porte chez Stripe une ligne que ce worker ne connaît pas : ${inconnues.map((l) => l.prix).join(', ')}. À retirer ou à remettre en vente.`);
   // Une option prise dont ce worker n'a pas le prix ne se facture pas : il est posé dans l'API seule, ou il a été retiré.
   const vendues = optionsEnVente(d.prix);
   const sansPrix = a.voulu.options.filter((o) => !vendues.includes(o));

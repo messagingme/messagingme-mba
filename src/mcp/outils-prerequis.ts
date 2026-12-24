@@ -183,7 +183,7 @@ export const OUTILS_PREREQUIS: OutilMcp[] = [
       if (!plafondSupport.take(personne.userId)) throw new RefusOutil('trop de demandes au Support : réessaie dans une minute', 'rate_limited');
       // L'adresse de réponse est lue en base depuis la personne, jamais prise des arguments.
       const email = await s.getUserEmail(personne.userId).catch(() => null);
-      const prioritaire = await s.prioritaire(tenantId).catch(() => false);
+      const prioritaire = await s.prioritaire(tenantId).catch(() => null);
       const contexte = await contexteDeLEspace(deps, tenantId);
       // Qui a écrit : sans autorisation OAuth, c'est l'assistant de la console (son CSM), pas Claude (essai 373).
       const auteur = personne.autorisationId === null ? 'l’assistant IA de la console' : 'Claude';
@@ -192,7 +192,7 @@ export const OUTILS_PREREQUIS: OutilMcp[] = [
           tenantId,
           userId: personne.userId,
           email,
-          subject: prioritaire ? `[Prioritaire, Business] ${sujet}` : sujet,
+          subject: prioritaire ? `[Prioritaire, ${prioritaire}] ${sujet}` : sujet,
           message: `${message}\n\n---\nÉcrit par ${auteur} au nom de la personne. Contexte de l’espace, joint par le serveur :\n${contexte}`,
         });
       } catch (err) {

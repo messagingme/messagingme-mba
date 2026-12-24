@@ -48,11 +48,11 @@ export async function presenterWidget(deps: DepsPresentation, widget: WidgetRow)
   const lien = lienDuWidget(numero, widget.phrase);
 
   /**
-   * Une dépendance qui lève garde le badge et l'apparence standard : les afficher à tort coûte moins que les retirer à tort.
+   * Une dépendance qui lève garde l'apparence standard, sans badge : le nôtre s'afficherait aussi chez le client d'une agence.
    * ⚠️ Une panne de la LECTURE de l'offre n'arrive plus jusqu'ici : le cache la rend ouverte (`OffresEnCache`), donc sans
    * badge et avec l'apparence de la ligne le temps de la panne.
    */
-  let offre: { badge: string | null; apparencePersonnalisee: boolean } = { badge: 'Messaging Me', apparencePersonnalisee: false };
+  let offre: { badge: string | null; apparencePersonnalisee: boolean } = { badge: null, apparencePersonnalisee: false };
   try {
     offre = await deps.presentationDeLOffre(tenantId);
   } catch (err) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duCeMois, totalMensuelCentimes } from '../src/agences/prix';
+import { duCeMois, moisDeLAgence, PRIX_AGENCE_HT_CENTIMES, totalMensuelCentimes } from '../src/agences/prix';
 import type { AbonnementAgence, AFacturer } from '../src/agences/abonnement.pg';
 import { ouvrirPaiementAgence, porterLesClients, PRODUIT_AGENCE, refusDevenirAgence, type AgenceChezStripe, type DepsPaiementAgence, type DepsPasseAgences } from '../src/stripe/agence';
 import type { ReponseStripe, TransportStripe } from '../src/stripe/client';
@@ -246,6 +246,32 @@ describe('porter les clients sur la facture', () => {
         expect(duCeMois(du, paye), cas).toBe(du);
       }
     }
+  });
+
+  it('🔴 le mois affiché est celui qui se facture : ses lignes en font toujours le total, sans place libre négative', () => {
+    const client = (id: number, formule: 'solo' | 'pro', premier: boolean) => ({ id: String(id), nom: String(id), formule, premier, depuis: new Date(id) });
+    const listes = [[]] as ReturnType<typeof client>[][];
+    for (const formules of ['s', 'p', 'ss', 'sp', 'ps', 'pp', 'ssp', 'psp', 'ppp']) listes.push([...formules].map((f, i) => client(i, f === 's' ? 'solo' : 'pro', i === 0)));
+    for (const paye of [voulus(null), voulus('solo'), voulus('pro'), voulus('solo', 0, 1), voulus('pro', 2), voulus('solo', 1, 1, ['support'])]) {
+      for (const presents of listes) {
+        for (const options of [[], ['widget']] as AFacturer['voulu']['options'][]) {
+          const m = moisDeLAgence(paye, presents, options);
+          const cas = JSON.stringify({ paye, presents, options, m });
+          expect(m.libreCentimes, cas).toBeGreaterThanOrEqual(0);
+          expect(m.clients.filter((c) => c.premier).length, cas).toBeLessThanOrEqual(1);
+          const dues = new Set([...paye.options, ...options]);
+          expect(m.clients.reduce((n, c) => n + c.centimes, 0) + m.libreCentimes + [...dues].reduce((n, o) => n + PRIX_AGENCE_HT_CENTIMES.options[o], 0), cas).toBe(m.totalCentimes);
+        }
+      }
+    }
+    // Le premier, en Solo, s'arrête : celui en Pro reste à 30 € jusqu'à la prochaine facture, et le mois à 45 €.
+    expect(moisDeLAgence(voulus('solo', 0, 1), [client(2, 'pro', true)], [])).toMatchObject({ totalCentimes: 4_500, libreCentimes: 1_500, clients: [{ premier: false, centimes: 3_000 }] });
+  });
+
+  it('🔴 une ligne que ce worker ne connaît pas se paie sans se voir : l’équipe est prévenue, rien n’y touche', async () => {
+    const { transport, alertes } = await passer([AGENCE, ['si_1', 'price_p1', 1], ['si_v', 'price_retire', 1]], voulus('pro'));
+    expect(transport.posts).toEqual([]);
+    expect(alertes).toEqual(['agence-ligne-inconnue:sub_a']);
   });
 
   it('🔴 une réponse perdue ne facture pas deux fois : ce que Stripe porte déjà se note, sans rien écrire', async () => {

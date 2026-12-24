@@ -7712,6 +7712,9 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   de la table sont ce que Stripe a confirmé. Le premier est celui dont le numéro est relié ET la formule choisie depuis le plus
   longtemps (`aFacturer`) : un client ajouté ou qui change de formule passe après les autres, et l'écran « Clients » calcule son prix
   sur cette règle (`prixDuClient`).
+- 🔴 **Le mois affiché à une agence se calcule au serveur** (`moisDeLAgence`, `src/agences/prix.ts`), sur la même règle que la passe qui
+  facture (`duCeMois`) : le prix normal va au premier client de la formule que Stripe porte à ce prix, et ce que plus aucun client n'occupe
+  se lit à part (`libreCentimes`). L'écran, le CSV et le PDF n'additionnent rien : le rang du jour n'est pas celui de la facture en cours.
 - 🔴 **Une option d'agence vaut dès qu'elle est prise, et finit le mois payé** (0385, `web/lib/partage/options-agence.ts`) : `support` et
   `widget`. `agences.options` dit celles qu'elle a prises, `abonnements_agence.options` celles que Stripe facture ; elle est ACTIVE si l'une
   des deux la porte et que l'agence n'est pas suspendue (`optionActiveSql`, `src/agences/options.ts`, lu par l'offre de l'espace). Elle se

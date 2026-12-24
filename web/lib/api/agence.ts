@@ -11,7 +11,9 @@ export interface AbonnementAgence {
   premier: 'solo' | 'pro' | null;
   solo: number;
   pro: number;
+  /** Le mois en cours tel qu'il se facture ; `libreCentimes`, la part payée que plus aucun client n'occupe. Absente d'une API plus ancienne. */
   totalCentimes: number;
+  libreCentimes?: number;
   periodeFin: string | null;
   finPrevueLe: string | null;
   /** Le jour où ses clients passeront en Free, tant qu'un impayé court. */

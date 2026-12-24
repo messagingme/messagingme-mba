@@ -205,9 +205,9 @@ describe('🔴 des valeurs hostiles ressortent sérialisées et inertes', () => 
     await app.close();
   });
 
-  it('une lecture de l’offre qui lève garde le badge et l’apparence standard', async () => {
+  it('🔴 une lecture de l’offre qui lève garde l’apparence standard, sans badge : le nôtre irait chez le client d’une agence', async () => {
     const { app } = await monter({ presentation: async () => { throw new Error('panne'); } });
-    expect(donnees((await charger(app)).body)).toMatchObject({ badge: true, couleur: '#25d366', position: 'bas_droite' });
+    expect(donnees((await charger(app)).body)).toMatchObject({ badge: false, couleur: '#25d366', position: 'bas_droite' });
     await app.close();
   });
 

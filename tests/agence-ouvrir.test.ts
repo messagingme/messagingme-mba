@@ -79,6 +79,8 @@ describe('la facturation d’une agence', () => {
       { id: 'a', nom: 'Marie', formule: 'pro', premier: true, depuis }, { id: 'b', nom: 'Zoé', formule: 'pro', premier: false, depuis }, { id: 'c', nom: 'Léa', formule: 'solo', premier: false, depuis },
     ] });
     expect((r.corps.clients as Array<{ centimes: number }>).map((c) => c.centimes)).toEqual([4_900, 3_000, 1_000]);
+    expect((await lire('', { abonnement: async () => abonnement({ premier: 'solo', pro: 1 }), clientsFactures: async () => [{ id: 'b', nom: 'Zoé', formule: 'pro', premier: true, depuis }] })).corps)
+      .toMatchObject({ abonnement: { totalCentimes: 4_500, libreCentimes: 1_500 }, clients: [{ id: 'b', premier: false, centimes: 3_000 }] });
   });
 
   it('🔴 l’historique est celui de l’espace de la session, sur la période demandée ; une date illisible est refusée', async () => {
@@ -116,6 +118,7 @@ describe('la facturation d’une agence', () => {
     expect(await code({ option: 'widget', prise: true })).toEqual([503, 'option_indisponible']);
     expect(await code(PRISE, { abonnement: async () => null })).toEqual([409, 'carte_requise']);
     expect(await code(PRISE, { abonnement: async () => abonnement({ finiLe: new Date() }) })).toEqual([409, 'carte_requise']);
+    expect(await code(PRISE, { abonnement: async () => abonnement({ statut: 'en_retard' }) })).toEqual([409, 'paiement_en_retard']);
     expect(await code(PRISE, { agence: async () => null })).toEqual([409, 'agence_fermee']);
     expect(await code(PRISE, { agence: async () => ({ ...AGENCE, suspendue: true }) })).toEqual([409, 'agence_fermee']);
     expect((await code({ option: 'tout', prise: true }))[0]).toBe(400);

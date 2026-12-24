@@ -7,7 +7,7 @@ import { test, expect, type Page } from './aide/test';
 const SESSION = { token: 'jeton-agence', email: 'paul@e2e.test', role: 'admin', tenantId: 't-agence' };
 const PRIX = { agence: 0, solo: 1_000, pro: 3_000, premier: { solo: 1_500, pro: 4_900 } };
 const NEUVE = { enVente: true, prix: PRIX, agence: null, abonnement: null, refus: null };
-const ABONNEMENT = { statut: 'actif', premier: 'solo', solo: 2, pro: 1, totalCentimes: 6_500, periodeFin: '2027-01-24T10:00:00.000Z', finPrevueLe: null, coupureLe: null };
+const ABONNEMENT = { statut: 'actif', premier: 'solo', solo: 2, pro: 1, totalCentimes: 6_500, libreCentimes: 1_000, periodeFin: '2027-01-24T10:00:00.000Z', finPrevueLe: null, coupureLe: null };
 const PAYES = [
   { id: 't-marie', nom: 'Boutique Marie', formule: 'solo', premier: true, depuis: '2026-12-02T10:00:00.000Z', centimes: 1_500 },
   { id: 't-zoe', nom: 'Café Zoé', formule: 'pro', premier: false, depuis: '2026-12-10T10:00:00.000Z', centimes: 3_000 },
@@ -150,7 +150,7 @@ test.describe('La facturation de l’agence', () => {
   };
 
   test('🔴 ce mois-ci : chaque client, son prix, la place déjà payée, et la règle du mois entamé', async ({ page }) => {
-    await monter(page, { vues: [{ ...OUVERTE, clients: PAYES.slice(0, 2) }], role: 'agence' });
+    await monter(page, { vues: [{ ...OUVERTE, clients: PAYES.slice(0, 2), abonnement: { ...ABONNEMENT, libreCentimes: 2_000 } }], role: 'agence' });
     await page.goto('/agence');
     await expect(page.getByTestId('agence-mois').getByRole('row')).toHaveCount(4);
     await expect(page.getByTestId('agence-place-libre')).toHaveText(/déjà payée.*20\s€/);
@@ -163,8 +163,8 @@ test.describe('La facturation de l’agence', () => {
 
   test('🔴 une option : son prix et la règle avant de confirmer, son montant dans le mois, puis sa fin quand elle est arrêtée', async ({ page }) => {
     const option = (o: object) => ({ option: 'support', centimes: 10_000, enVente: true, prise: false, payee: false, ...o });
-    const vue = (o: object) => ({ ...OUVERTE, options: [option(o)] });
-    const { corps } = await monter(page, { vues: [vue({}), vue({ prise: true }), { ...vue({ payee: true }), abonnement: { ...ABONNEMENT, totalCentimes: 16_500 } }], role: 'agence' });
+    const vue = (o: object, totalCentimes = 16_500) => ({ ...OUVERTE, abonnement: { ...ABONNEMENT, totalCentimes }, options: [option(o)] });
+    const { corps } = await monter(page, { vues: [vue({}, 6_500), vue({ prise: true, payee: true }), vue({ payee: true })], role: 'agence' });
     await page.goto('/agence');
     const geste = page.getByTestId('option-support-geste');
     const total = page.getByTestId('agence-total');
@@ -176,7 +176,6 @@ test.describe('La facturation de l’agence', () => {
     expect(corps).toEqual([]);
     await geste.click();
     await page.getByTestId('confirmation-oui').click();
-    // Prise à l'instant, Stripe ne la compte pas encore : le total, si.
     await expect(total).toHaveText(/^165\s€/);
     await expect(page.getByTestId('mois-option-support')).toBeVisible();
     await expect(geste).toHaveText('Arrêter');
@@ -186,6 +185,19 @@ test.describe('La facturation de l’agence', () => {
     await expect(page.getByTestId('option-support-fin')).toContainText('24 janv');
     await expect(total).toHaveText(/^165\s€/);
     expect(corps).toEqual([{ option: 'support', prise: true }, { option: 'support', prise: false }]);
+  });
+
+  test('🔴 la première chose payante est débitée le jour même, et s’arrête sans rien payer tant qu’elle n’est pas facturée', async ({ page }) => {
+    const option = (prise: boolean) => ({ option: 'support', centimes: 10_000, enVente: true, prise, payee: false });
+    const vue = (prise: boolean) => ({ ...OUVERTE, clients: [], abonnement: { ...ABONNEMENT, premier: null, solo: 0, pro: 0, totalCentimes: prise ? 10_000 : 0, libreCentimes: 0 }, options: [option(prise)] });
+    await monter(page, { vues: [vue(false), vue(true)], role: 'agence' });
+    await page.goto('/agence');
+    await page.getByTestId('option-support-geste').click();
+    await expect(page.getByTestId('confirmation-message')).toContainText('débités dès aujourd’hui');
+    await page.getByTestId('confirmation-oui').click();
+    await expect(page.getByTestId('option-support-geste')).toHaveText('Arrêter');
+    await page.getByTestId('option-support-geste').click();
+    await expect(page.getByTestId('confirmation-message')).toContainText('sans rien payer');
   });
 
   test('🔴 ses factures : hors taxe et TTC dans le CSV, chacune avec son PDF', async ({ page }) => {

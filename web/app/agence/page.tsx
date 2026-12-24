@@ -167,7 +167,8 @@ function Agence({ session }: { session: Session }) {
                 )}
               </div>
               {a && vivant && (vue.options ?? []).length > 0 && (
-                <OptionsAgence tenantId={tenantId} options={vue.options ?? []} finDuMois={a.periodeFin === null ? null : jour(a.periodeFin)} euros={euros} relire={charger} />
+                <OptionsAgence tenantId={tenantId} options={vue.options ?? []} finDuMois={a.periodeFin === null ? null : jour(a.periodeFin)}
+                  rienAPayer={a.totalCentimes === 0} euros={euros} relire={charger} />
               )}
               <FacturesEspace tenantId={tenantId} agence />
               <HistoriqueAgence tenantId={tenantId} euros={euros} />
@@ -291,18 +292,15 @@ function Offre({ prix, euros }: { prix: PrixAgence; euros: (centimes: number) =>
 
 /**
  * CE MOIS-CI : ce que chaque client coûte. Une place déjà payée que plus aucun client n'occupe se lit à part : elle sert au prochain,
- * jusqu'à la fin du mois. ⚠️ Le total suit Stripe, porté toutes les dix minutes ; un client qui vient de se connecter compte tout de suite.
+ * jusqu'à la fin du mois. 🔴 Le total et la place libre viennent du serveur (`moisDeLAgence`) : l'écran n'additionne rien.
  */
 function CeMois({ a, clients, options, euros, jour }: {
   a: AbonnementAgence; clients: ClientPaye[] | undefined; options: VueOptionAgence[]; euros: (centimes: number) => string; jour: (iso: string) => string;
 }) {
   const t = useT();
   const lignes = clients ?? [];
-  const somme = (quoi: Array<{ centimes: number }>): number => quoi.reduce((n, l) => n + l.centimes, 0);
   const dues = options.filter((o) => o.prise || o.payee);
-  const du = somme(lignes) + somme(dues);
-  // Une option à peine prise n'est pas encore dans le total de Stripe : elle ne doit pas cacher une place libre.
-  const libre = clients === undefined ? 0 : Math.max(0, a.totalCentimes - somme(lignes) - somme(options.filter((o) => o.payee)));
+  const libre = a.libreCentimes ?? 0;
   const entetes = [t('Client', 'Client'), t('Formule', 'Plan'), t('Facturé depuis le', 'Billed since'), t('Par mois, HT', 'Per month, excl. VAT')];
   const placeLibre = t('Place déjà payée, libre pour un autre client', 'Place already paid, free for another client');
 
@@ -362,12 +360,12 @@ function CeMois({ a, clients, options, euros, jour }: {
       )}
       <p className="mt-3 flex justify-between gap-4 border-t border-ink-100 pt-3 text-sm font-semibold text-ink-900">
         <span>{t('Total du mois, HT', 'Total for the month, excl. VAT')}</span>
-        <span className="tabular-nums" data-testid="agence-total">{euros(clients === undefined ? a.totalCentimes : du + libre)}</span>
+        <span className="tabular-nums" data-testid="agence-total">{euros(a.totalCentimes)}</span>
       </p>
       <p className="mt-3 text-sm text-ink-700">
         {a.finPrevueLe !== null
           ? t(`Votre abonnement s’arrête le ${jour(a.finPrevueLe)} : vos clients passeront en Free.`, `Your subscription ends on ${jour(a.finPrevueLe)}: your clients will move to Free.`)
-          : du + a.totalCentimes === 0
+          : a.totalCentimes === 0
             ? t('Aucun client à payer pour l’instant.', 'No client to pay for yet.')
             : a.periodeFin !== null && t(`Prochaine facture le ${jour(a.periodeFin)}.`, `Next invoice on ${jour(a.periodeFin)}.`)}
       </p>

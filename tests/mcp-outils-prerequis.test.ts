@@ -21,7 +21,7 @@ const NOMS = ['get_account_status', 'request_number_code', 'activate_number', 'c
 const outil = (nom: string) => OUTILS.find((o) => o.nom === nom)!;
 const personne = (userId: string): PersonneMcp => ({ userId, autorisationId: 'aut-1' });
 
-function monter(o: { supportActif?: boolean; prioritaire?: boolean } = {}) {
+function monter(o: { supportActif?: boolean; prioritaire?: 'Business' | 'Agence' } = {}) {
   const journal = vi.fn(async () => {});
   const prerequis = {
     etatDuCompte: vi.fn(async () => ({ hasNumber: true, quality: 'GREEN', status: { dot: 'green', label: 'Opérationnel', reason: '' } })),
@@ -34,7 +34,7 @@ function monter(o: { supportActif?: boolean; prioritaire?: boolean } = {}) {
       enabled: o.supportActif ?? true,
       sendSupport: vi.fn(async (_envoi: unknown) => {}),
       getUserEmail: vi.fn(async (userId: string) => `${userId}@exemple.fr`),
-      prioritaire: vi.fn(async () => o.prioritaire ?? false),
+      prioritaire: vi.fn(async () => o.prioritaire ?? null),
     },
   };
   const couteux = { consommer: vi.fn(async () => ({ accepte: true as const, attenteMs: 0 })) };
@@ -102,13 +102,13 @@ describe('les prérequis d’une mise en service (CSM, B7)', () => {
     await expect(outil('activate_number').executer(deps, TENANT, { code: '123456' }, personne('u2'))).rejects.toMatchObject({ code: 'conflict' });
   });
 
-  it('🔴 le Support : la réponse à l’adresse du compte, le contexte joint par le serveur, le sujet prioritaire d’un Business', async () => {
-    const { deps, prerequis } = monter({ prioritaire: true });
+  it('🔴 le Support : la réponse à l’adresse du compte, le contexte joint par le serveur, le sujet prioritaire, et à quel titre', async () => {
+    const { deps, prerequis } = monter({ prioritaire: 'Agence' });
     const r = await outil('contact_support').executer(deps, TENANT, { sujet: 'Numéro bloqué', message: 'Meta refuse le numéro.' }, personne('u3'));
     expect(r).toEqual({ envoye: true, reponse_a: 'u3@exemple.fr' });
     expect(prerequis.support.getUserEmail).toHaveBeenCalledWith('u3');
     const envoi = prerequis.support.sendSupport.mock.calls[0]![0] as { subject: string; message: string; email: string | null; userId: string };
-    expect(envoi).toMatchObject({ subject: '[Prioritaire, Business] Numéro bloqué', email: 'u3@exemple.fr', userId: 'u3' });
+    expect(envoi).toMatchObject({ subject: '[Prioritaire, Agence] Numéro bloqué', email: 'u3@exemple.fr', userId: 'u3' });
     expect(envoi.message).toContain('Meta refuse le numéro.');
     expect(envoi.message).toContain('"offre": "pro"');
     expect(envoi.message).toContain('Écrit par Claude au nom de la personne.');

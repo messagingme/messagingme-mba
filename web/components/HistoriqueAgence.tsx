@@ -32,6 +32,9 @@ export function HistoriqueAgence({ tenantId, euros }: { tenantId: string; euros:
   const [erreur, setErreur] = useState<string | null>(null);
 
   useEffect(() => {
+    // Une période qui se lit, ou qui ne se lit pas : jamais les lignes de la précédente, qui s'exporteraient sous le nom de la nouvelle.
+    setLignes(null);
+    setTronque(false);
     const bornes = bornesDePeriode(periode.du, periode.au);
     if (bornes === null) {
       setErreur(t('Période illisible : la date de fin doit suivre la date de début.', 'Invalid period: the end date must follow the start date.'));
@@ -62,7 +65,7 @@ export function HistoriqueAgence({ tenantId, euros }: { tenantId: string; euros:
   const choisi = clients.some(([id]) => id === client) ? client : '';
   const vues = (lignes ?? []).filter((l) => choisi === '' || l.client?.id === choisi);
   const phrase = (l: LigneHistoriqueAgence): string => phraseHistorique(l, { t, euros, jour: (iso) => dayLabel(iso, locale) });
-  const entetes = { quand: t('Date', 'Date'), quoi: t('Ce qui s’est passé', 'What happened'), client: t('Client', 'Client'), somme: t('Montant', 'Amount'), par: t('Par', 'By') };
+  const entetes = { quand: t('Date', 'Date'), quoi: t('Ce qui s’est passé', 'What happened'), client: t('Client', 'Client'), somme: t('Montant (factures TTC)', 'Amount (invoices incl. VAT)'), par: t('Par', 'By') };
 
   function exporter(): void {
     const corps = vues.map((l) => [l.at, phrase(l), nom(l.client), sommeHistorique(l)?.toFixed(2) ?? '', l.par ?? '']);
@@ -81,7 +84,7 @@ export function HistoriqueAgence({ tenantId, euros }: { tenantId: string; euros:
         </div>
         <div className="sans-impression flex gap-2">
           <Bouton variante="secondaire" taille="petite" onClick={exporter} disabled={vues.length === 0 || tronque} data-testid="historique-csv">CSV</Bouton>
-          <BoutonPdf zone="historique-agence" />
+          {vues.length > 0 && !tronque && <BoutonPdf zone="historique-agence" />}
         </div>
       </div>
       <div className="sans-impression mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-500">

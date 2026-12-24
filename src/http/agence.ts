@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { PageHistoriqueAgence } from '../../web/lib/partage/historique-agence';
 import { OPTIONS_AGENCE, type OptionAgence } from '../../web/lib/partage/options-agence';
-import { DELAI_IMPAYE_AGENCE_JOURS, PRIX_AGENCE_HT_CENTIMES, totalMensuelCentimes } from '../agences/prix';
+import { DELAI_IMPAYE_AGENCE_JOURS, moisDeLAgence, PRIX_AGENCE_HT_CENTIMES, RIEN_DE_PAYE } from '../agences/prix';
 import type { AbonnementAgence, ClientFacture } from '../agences/abonnement.pg';
 import type { PeriodeHistoriqueAgence } from '../agences/historique.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
@@ -47,6 +47,7 @@ export interface AgenceRouteDeps {
 
 const SANS_CARTE = refus(409, 'Enregistrez d’abord votre carte : une option s’ajoute à votre abonnement.', { code: 'carte_requise' });
 const OPTION_INDISPONIBLE = refus(503, 'Cette option n’est pas encore en vente.', { code: 'option_indisponible' });
+const FACTURE_D_ABORD = refus(409, 'Réglez d’abord votre facture en retard : une option s’ajoute ensuite.', { code: 'paiement_en_retard' });
 const PAS_UNE_AGENCE = refus(409, 'Votre compte agence n’est pas ouvert.', { code: 'agence_fermee' });
 const corpsOption = z.object({ option: z.enum(OPTIONS_AGENCE), prise: z.boolean() });
 
@@ -62,6 +63,7 @@ export function registerAgence(app: FastifyInstance, deps: AgenceRouteDeps, gard
       deps.enVente(req.auth?.userId ?? ''), deps.agence(tenant), deps.abonnement(tenant), deps.refus(tenant), deps.clientsFactures(tenant),
     ]);
     if (agence !== null) deps.invaliderOffre(tenant);
+    const mois = moisDeLAgence(a === null || a.finiLe !== null ? RIEN_DE_PAYE : a, clients, agence?.options ?? []);
     return reply.code(200).send({
       enVente,
       prix: PRIX_AGENCE_HT_CENTIMES,
@@ -72,15 +74,12 @@ export function registerAgence(app: FastifyInstance, deps: AgenceRouteDeps, gard
         prise: agence?.options.includes(option) === true, payee: a !== null && a.finiLe === null && a.options.includes(option),
       })).filter((o) => o.enVente || o.prise || o.payee),
       abonnement: a && {
-        statut: a.statut, premier: a.premier, solo: a.solo, pro: a.pro, totalCentimes: totalMensuelCentimes(a),
+        statut: a.statut, premier: a.premier, solo: a.solo, pro: a.pro, totalCentimes: mois.totalCentimes, libreCentimes: mois.libreCentimes,
         periodeFin: jour(a.periodeFin), finPrevueLe: jour(a.finPrevueLe),
         // Le jour de la suspension, tant que l'impayé court.
         coupureLe: a.enRetardLe && a.finRaison !== 'resiliation' ? jour(new Date(a.enRetardLe.getTime() + DELAI_IMPAYE_AGENCE_JOURS * 86_400_000)) : null,
       },
-      clients: clients.map((c) => ({
-        id: c.id, nom: c.nom, formule: c.formule, premier: c.premier, depuis: c.depuis.toISOString(),
-        centimes: c.premier ? PRIX_AGENCE_HT_CENTIMES.premier[c.formule] : PRIX_AGENCE_HT_CENTIMES[c.formule],
-      })),
+      clients: mois.clients.map((c) => ({ ...c, depuis: c.depuis.toISOString() })),
       refus: non && corpsDuRefus(non),
     });
   });
@@ -118,7 +117,9 @@ export function registerAgence(app: FastifyInstance, deps: AgenceRouteDeps, gard
     const non = agence === null || agence.suspendue ? PAS_UNE_AGENCE
       : !prise ? null
         : !deps.optionsEnVente.includes(option) ? OPTION_INDISPONIBLE
-          : a === null || a.finiLe !== null ? SANS_CARTE : null;
+          : a === null || a.finiLe !== null ? SANS_CARTE
+            // La passe ne porte rien sur un abonnement en retard : l'option serait donnée le temps de l'impayé.
+            : a.statut === 'en_retard' ? FACTURE_D_ABORD : null;
     if (non !== null) return reply.code(non.statut).send(corpsDuRefus(non));
     if (await deps.choisirOption(tenant, option, prise)) {
       deps.invaliderOffre(tenant);
