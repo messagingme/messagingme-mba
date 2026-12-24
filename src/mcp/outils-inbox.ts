@@ -262,7 +262,7 @@ export const OUTILS_INBOX: OutilMcp[] = [
       const lu = await deps.messagesApi.message(tenantId, message);
       if (!lu || lu.conversationId !== id) throw new RefusOutil('message inconnu dans cette conversation, ou d’un contact bloqué (get_messages)', 'not_found');
       if (lu.media === null) throw new RefusOutil('ce message ne porte aucun fichier reçu', 'not_found');
-      if (lu.media.expired) throw new RefusOutil('Meta ne garde un fichier reçu que 7 jours : celui-ci n’existe plus', 'not_found');
+      if (lu.media.expired) throw new RefusOutil('un fichier reçu ne se garde que 7 jours : celui-ci n’existe plus', 'not_found');
       const pageConsole = adresseEcran(ECRANS.conversation(id));
       const dansLaConsole = `ce fichier s’ouvre dans la conversation de la console : ${pageConsole}`;
       // Avant de rien télécharger : un vocal a son outil, et un fichier annoncé autrement qu'en image ne se montre pas ici.
@@ -277,7 +277,7 @@ export const OUTILS_INBOX: OutilMcp[] = [
         if (err instanceof MediaExpire) throw new RefusOutil(err.message, 'not_found');
         if (err instanceof MediaTropGros) throw new RefusOutil(`image trop lourde pour être montrée ici : ${dansLaConsole}`, 'too_large', { action: pageConsole });
         journaliser('error', 'mcp_media_illisible', { err, tenantId, messageId: lu.idInterne });
-        throw new RefusOutil('Meta n’a pas rendu ce fichier : réessayez dans un instant', 'unavailable');
+        throw new RefusOutil('ce fichier n’a pas pu être lu : réessayez dans un instant', 'unavailable');
       }
       if (!f) throw new RefusOutil('ce message ne porte aucun fichier reçu', 'not_found');
       // 🔴 Le type des OCTETS fait foi, jamais celui qu'annonce l'expéditeur (`lireMediaRecu` rend celui du message) : un

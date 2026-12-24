@@ -31,8 +31,8 @@ déployée (étape « Charger les fiches d'aide de cette version »).
   Le dossier : `docs/OPENAI-ANNUAIRE-PLUGINS-2026-12-15.md`.
 - **Le chat du site** (`src/chat-site/`, lot 2) : trois réglages, posés par Julien sur le conteneur `mba-api` SEULEMENT (l'API seule
   les lit), dans cet ordre :
-  1. chez Cloudflare, l'adresse de l'API (`api.messagingme.app`) ajoutée aux noms d'hôte du widget Turnstile qui sert déjà
-     l'inscription ;
+  1. chez Cloudflare (Turnstile, le widget qui sert déjà l'inscription, « Settings », « Hostname Management »), l'adresse de l'API
+     (`api.messagingme.app`) ajoutée. Rien à faire si `messagingme.app` y est : un domaine couvre ses sous-domaines ;
   2. `TURNSTILE_SITE_KEY`, la clé PUBLIQUE de ce widget (la même que `NEXT_PUBLIC_TURNSTILE_SITE_KEY` dans Vercel). 🔴 Posée avant
      le premier geste, le défi échoue chez chaque visiteur : personne n'écrit. Absente alors qu'un espace est ouvert, le démarrage
      écrit `chat_site_sans_defi` et seuls les plafonds tiennent ;
@@ -41,6 +41,8 @@ déployée (étape « Charger les fiches d'aide de cette version »).
   **Refermer** : retirer l'espace de la liste. Sa bulle repasse sur WhatsApp en deux minutes, ses panneaux ouverts disent « indisponible »,
   ses conversations restent dans l'Inbox. **Revenir à une image d'avant** : la même chose pour les bulles ; les messages déjà en file
   attendent (`chat-site-entrant`), le worker d'avant ne les lit pas.
+  **Les fichiers des visiteurs** n'ont rien à poser : ils vivent dans le bucket privé des PDF de HubSpot, sept jours, 500 Mo par espace.
+  `CHAT_SITE_FICHIERS_MO=0` retire le trombone sans fermer le chat.
 - **Les conversions de nos publicités** (pixel, lot 2, `src/pub/`), allumées : `META_PIXEL_ID` (public,
   `430064039366684`) et `META_CAPI_TOKEN` vivent dans `/opt/messagingme/.env.prod` SEULEMENT (seuls les workers
   envoient ; l'API réserve sans elles). Un seul des deux : éteint, sans refus au démarrage. 🔴 `META_CAPI_TOKEN` est une

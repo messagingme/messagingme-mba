@@ -1,3 +1,4 @@
+import { codeDePiece } from '../chat-site/pieces';
 import { MetaApiError } from '../meta/errors';
 
 /**
@@ -8,7 +9,8 @@ import { MetaApiError } from '../meta/errors';
 /**
  * Sept jours : Meta ne garde l'identifiant d'un média reçu par webhook que sept jours (« Media IDs in webhooks
  * expire after 7 days » ; trente jours ne vaut que pour les médias que nous téléversons). Aucune copie chez
- * nous : passé ce délai, l'écran dit « expiré ». Cette constante le décide, en SQL comme en code.
+ * nous : passé ce délai, l'écran dit « expiré ». Cette constante le décide, en SQL comme en code. Ce qu'un visiteur du
+ * site joint, que nous gardons, s'efface au même âge.
  */
 export const DUREE_MEDIA_RECU_JOURS = 7;
 
@@ -18,10 +20,13 @@ export const DUREE_MEDIA_RECU_JOURS = 7;
  */
 export const MEDIA_EXPIRE_SQL = `(m.created_at < now() - make_interval(days => ${DUREE_MEDIA_RECU_JOURS}))`;
 
-/** Le fichier n'existe plus chez Meta. Distinct d'une panne : rien n'est cassé, il est trop tard. */
+/**
+ * Le fichier n'existe plus chez Meta, ou chez nous si un visiteur du site l'avait joint (`mediaId` le dit). Distinct d'une panne :
+ * rien n'est cassé, il est trop tard.
+ */
 export class MediaExpire extends Error {
-  constructor() {
-    super(`ce fichier n'est plus disponible chez WhatsApp (conservation de ${DUREE_MEDIA_RECU_JOURS} jours)`);
+  constructor(mediaId = '') {
+    super(`ce fichier n'est plus disponible${codeDePiece(mediaId) === null ? ' chez WhatsApp' : ''} (conservation de ${DUREE_MEDIA_RECU_JOURS} jours)`);
     this.name = 'MediaExpire';
   }
 }
@@ -110,7 +115,7 @@ export async function lireMediaRecu(
 ): Promise<{ bytes: Buffer; mime: string | null; nom: string | null } | null> {
   const msg = await deps.messages.lireMessagePourTranscription(tenantId, messageId, conversationId);
   if (!msg?.mediaId) return null;
-  if (msg.mediaExpire) throw new MediaExpire();
+  if (msg.mediaExpire) throw new MediaExpire(msg.mediaId);
   const f = await deps.media.telechargerEntrant(msg.mediaId, deps.tailleMaxOctets, tenantId).catch((err: unknown) => {
     throw estMediaExpireChezMeta(err) ? new MediaExpire() : err;
   });
@@ -125,16 +130,25 @@ interface TelechargeurDeMedia {
 
 /**
  * Les médias REÇUS, par espace : un numéro 360dialog se lit chez 360dialog avec SA clé, que notre jeton global ne
- * remplace pas ; les autres gardent le jeton global. UNE définition pour l'API (Inbox, transcription, lecture d'un
- * fichier) et pour le worker (les vocaux transcrits avant un tour d'agent, `src/agent/vocaux.ts`).
+ * remplace pas ; les autres gardent le jeton global. Ce qu'un visiteur du site a joint se lit chez nous, dans l'espace de
+ * son message. UNE définition pour l'API (Inbox, transcription, lecture d'un fichier) et pour le worker (les vocaux
+ * transcrits avant un tour d'agent, `src/agent/vocaux.ts`).
  */
 export function mediasRecusParEspace(deps: {
   cle360dialog(tenantId: string): Promise<string | null>;
   global: TelechargeurDeMedia;
   pour360dialog(cle: string): TelechargeurDeMedia;
+  /** Les pièces du site (`PgDocumentsContact`). */
+  pieces: { lirePiece(tenantId: string, code: string, tailleMaxOctets: number): Promise<Buffer | null> };
 }): DepsLireMediaRecu['media'] {
   return {
     telechargerEntrant: async (mediaId, tailleMaxOctets, tenantId) => {
+      const code = codeDePiece(mediaId);
+      if (code !== null) {
+        const bytes = await deps.pieces.lirePiece(tenantId, code, tailleMaxOctets);
+        if (bytes === null) throw new MediaExpire(mediaId);
+        return { bytes, mime: null };
+      }
       const cle = await deps.cle360dialog(tenantId);
       return (cle ? deps.pour360dialog(cle) : deps.global).telechargerEntrant(mediaId, tailleMaxOctets);
     },

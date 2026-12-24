@@ -22,6 +22,8 @@ export interface ContenuDuSite {
   liste?: { bouton: string; lignes: { id: string; titre: string; description?: string }[] };
   /** Les cartes d'un modèle carousel. */
   cartes?: { texte: string; fichier: FichierDuSite; boutons: BoutonDuSite[] }[];
+  /** Ce que LUI a joint, relu dans son fil : le panneau le nomme, il ne le sert pas. */
+  joint?: { type: string; nom?: string };
 }
 
 /**
@@ -31,8 +33,8 @@ export interface ContenuDuSite {
  */
 export interface FichierDuSite { type: 'image' | 'video' | 'document'; adresse: string; nom?: string }
 
-/** Une réponse (elle porte son identifiant) ou un lien (il s'ouvre, rien ne revient au parcours). */
-export type BoutonDuSite = { texte: string; id: string } | { texte: string; lien: string };
+/** Une réponse (elle porte son identifiant), un lien (il s'ouvre, rien ne revient au parcours) ou un formulaire à remplir (le sien). */
+export type BoutonDuSite = { texte: string; id: string } | { texte: string; lien: string } | { texte: string; formulaire: string };
 
 /** Un message et ses boutons de réponse, coupés et numérotés comme sur WhatsApp. */
 export const contenuAvecReponses = (texte: string, boutons: readonly { text: string }[], fichier?: FichierDuSite): ContenuDuSite => ({
@@ -45,11 +47,16 @@ export function contenuDeQuestion(texte: string, libelle: string, rows: readonly
   return lignes.length === 0 ? { texte } : { texte, liste: { bouton: boutonDeListe(libelle), lignes } };
 }
 
+const tousLesBoutons = (contenu: ContenuDuSite): BoutonDuSite[] => [...(contenu.boutons ?? []), ...(contenu.cartes ?? []).flatMap((c) => c.boutons)];
+
 /** Le texte de la réponse que ce message propose sous cet identifiant (un bouton, une ligne) ; null : il ne la propose pas. */
 export function reponseDe(contenu: ContenuDuSite, id: string): string | null {
-  for (const b of [...(contenu.boutons ?? []), ...(contenu.cartes ?? []).flatMap((c) => c.boutons)]) if ('id' in b && b.id === id) return b.texte;
+  for (const b of tousLesBoutons(contenu)) if ('id' in b && b.id === id) return b.texte;
   return contenu.liste?.lignes.find((l) => l.id === id)?.titre ?? null;
 }
+
+/** Les formulaires que ce message propose de remplir, par leur identifiant. */
+export const formulairesDe = (contenu: ContenuDuSite): string[] => tousLesBoutons(contenu).flatMap((b) => ('formulaire' in b ? [b.formulaire] : []));
 
 /** Un paramètre d'un composant d'envoi, tel que `buildTemplateComponents` (`src/meta/template-components.ts`) le pose. */
 type Media = { id?: string; filename?: string };
@@ -71,13 +78,11 @@ function fichierDuComposant(c: Composant | undefined): FichierDuSite | null {
 /** Le refus d'une réponse qui n'est pas un texte (pièce jointe, message au format de Meta) : le panneau ne l'affiche pas encore. */
 export const PHRASE_FORMAT_DU_SITE = 'dans le chat du site, seul un texte peut partir pour l’instant';
 
-/** Un bloc formulaire, ou un modèle dont un bouton en ouvre un : le panneau ne l'affiche pas encore (lot 3). */
-export const REFUS_FORMULAIRE = 'le chat du site n’affiche pas encore les formulaires';
-
 /**
  * Un modèle WhatsApp rendu en message ordinaire : son texte et ses boutons, avec les valeurs de CET envoi. Elles se lisent
  * dans les composants que le bloc a préparés pour Meta, par le même code : ce que WhatsApp afficherait est ce qui s'affiche,
- * et ce que Meta refuserait (une variable sans valeur) est refusé ici aussi.
+ * et ce que Meta refuserait (une variable sans valeur) est refusé ici aussi. Une valeur blanche s'efface avec l'espace qui la
+ * précède : « Bonjour {{1}}, » se lit « Bonjour, » chez un visiteur qui n'a pas dit son nom.
  */
 export function contenuDuModele(modele: AffichageDuModele, components: readonly unknown[]): ContenuDuSite | { refus: string } {
   // Notre seul constructeur les a écrits (`buildTemplateComponents`) : jamais un contenu venu du dehors.
@@ -87,19 +92,20 @@ export function contenuDuModele(modele: AffichageDuModele, components: readonly 
 
   let manque = false;
   const remplir = (texte: string, valeur: (n: number) => string | undefined): string =>
-    texte.replace(/\{\{\s*(\d+)\s*\}\}/g, (_jeton: string, n: string) => {
+    texte.replace(/( ?)\{\{\s*(\d+)\s*\}\}/g, (_jeton: string, avant: string, n: string) => {
       const v = valeur(Number(n));
       if (v === undefined) manque = true;
-      return v ?? '';
+      return v?.trim() ? avant + v : '';
     });
   const sansValeur = (): undefined => undefined;
-  const boutons = (liste: readonly { type: TemplateButton['type']; text?: string; url?: string }[], id: (i: number) => string, suffixe: (i: number) => string | undefined): BoutonDuSite[] =>
-    liste.map((b, i) => (b.type === 'URL'
-      ? { texte: b.text ?? '', lien: remplir(b.url ?? '', () => suffixe(i)) }
-      : { texte: b.text ?? '', id: id(i) }));
+  const boutons = (liste: readonly Partial<TemplateButton>[], id: (i: number) => string, suffixe: (i: number) => string | undefined): BoutonDuSite[] =>
+    liste.map((b, i) => {
+      const texte = b.text ?? '';
+      if (b.type === 'URL') return { texte, lien: remplir(b.url ?? '', () => suffixe(i)) };
+      return b.type === 'FLOW' ? { texte, formulaire: String(b.flowId ?? '') } : { texte, id: id(i) };
+    });
 
   const cartes = modele.carousel?.cards ?? [];
-  if ([modele, ...cartes].some((m) => m.buttons?.some((b) => b.type === 'FLOW'))) return { refus: REFUS_FORMULAIRE };
   // Lu comme une réponse rapide (`TemplateSummary.boutonsNonRelus`) : l'afficher ainsi ferait répondre au lieu d'appeler.
   if (modele.boutonsNonRelus) return { refus: 'le chat du site n’affiche pas un de ses boutons (appel, code à copier ou catalogue)' };
 

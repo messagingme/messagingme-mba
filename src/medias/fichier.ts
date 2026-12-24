@@ -155,6 +155,15 @@ function lirePiste(b: Buffer, trak: Boite): Piste | null {
   };
 }
 
+const pistesDe = (b: Buffer, traks: readonly Boite[]): Piste[] => traks.map((t) => lirePiste(b, t)).filter((p) => p !== null);
+
+/** Un MP4 ou un 3GP qui ne porte que du son : un vocal d'Android a l'enveloppe et la marque d'une vidéo, seules ses pistes le disent. */
+export function estSonSeul(octets: Buffer): boolean {
+  const moov = boites(octets, 0, octets.length, true)?.find((x) => x.type === 'moov');
+  const genres = pistesDe(octets, (moov && boites(octets, moov.debut, moov.fin)?.filter((x) => x.type === 'trak')) ?? []).map((p) => p.genre);
+  return genres.includes('soun') && !genres.includes('vide');
+}
+
 /**
  * Ce que WhatsApp livre, et ce qu'Android lit : null si la vidéo passe, sinon la raison du refus, qui dit quoi faire.
  * Meta : « Only H.264 video codec and AAC audio codec supported. Single audio stream or no audio stream only », et
@@ -171,11 +180,7 @@ export function verifierVideo(octets: Buffer): string | null {
   // se voient pas ici, donc son profil High est refusé par prudence (relecture du lot C, n° 4).
   const fragmente = (dansMoov ?? []).some((x) => x.type === 'mvex');
   if (!traks) return illisible;
-  const pistes: Piste[] = [];
-  for (const t of traks) {
-    const p = lirePiste(octets, t);
-    if (p) pistes.push(p);
-  }
+  const pistes = pistesDe(octets, traks);
   const videos = pistes.filter((p) => p.genre === 'vide');
   const sons = pistes.filter((p) => p.genre === 'soun');
   if (videos.length === 0) return 'Ce fichier ne contient pas de piste vidéo lisible.';

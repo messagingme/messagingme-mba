@@ -224,6 +224,8 @@ function elementComponent(el: FlowElement): Record<string, unknown> {
 export const libelleFinal = (cta?: string | null): string => couperSansDemi((cta ?? '').trim(), 30) || 'Envoyer';
 /** Le bouton d'un écran qui n'est pas le dernier, tel que Meta l'affiche : « Continuer » sans libellé. */
 export const libelleDEcran = (cta?: string | null): string => couperSansDemi((cta ?? '').trim(), 30) || 'Continuer';
+/** Le titre d'un écran tel que Meta l'affiche : le nom du formulaire sans titre à lui. */
+export const titreDEcran = (nom: string, titre?: string): string => couperSansDemi((titre ?? '').trim(), 30) || couperSansDemi(nom, 30) || 'Formulaire';
 
 export function buildFlowScreens(name: string, screens: FlowScreenDef[], version: string, ref: string, cta?: string): Record<string, unknown> {
   const last = screens.length - 1;
@@ -243,7 +245,7 @@ export function buildFlowScreens(name: string, screens: FlowScreenDef[], version
         : { type: 'Footer', label: libelleDEcran(s.cta), 'on-click-action': { name: 'navigate', next: { type: 'screen', name: screenId(i + 1) }, payload: {} } };
       return {
         id: screenId(i),
-        title: couperSansDemi((s.title ?? '').trim(), 30) || couperSansDemi(name, 30) || 'Formulaire',
+        title: titreDEcran(name, s.title),
         ...(i === last ? { terminal: true, success: true } : {}),
         data: {},
         layout: {

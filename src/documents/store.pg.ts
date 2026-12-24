@@ -1,12 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
+import { identifiantDePiece } from '../chat-site/pieces';
+import { DUREE_MEDIA_RECU_JOURS } from '../inbox/media-entrant';
 import { prefixeEspace, type MagasinObjets } from '../lib/magasin-objets';
 import { texteDe } from '../lib/erreur';
+import { MediaTropGros } from '../meta/media';
 
 /**
  * LES PDF PROPRES À UN CONTACT, recopiés de HubSpot (plan `docs/superpowers/plans/2026-11-12-pdf-par-contact-hubspot.md`,
- * migration 0291). Une ligne par fichier, rangée par numéro, l'objet dans le bucket privé de l'espace. Ce module porte,
- * au lot A, leur fin de vie ; la recopie et la lecture arrivent au lot B.
+ * migration 0291), ET CE QU'UN VISITEUR DU SITE A JOINT à un message (`src/chat-site/pieces.ts`). Une ligne par fichier, rangée
+ * par numéro ou par visiteur, l'objet dans le bucket privé de l'espace, une seule fin de vie : la purge de la personne les marque,
+ * le balayage les efface.
  */
 
 /** 30 jours, décision de Julien du 2026-11-12 : assez pour les relances d'un cycle de vente. */
@@ -64,7 +68,50 @@ export class PgDocumentsContact {
   }
 
   /**
-   * Efface au plus `taille` documents échus : plus vieux que la conservation, ou marqués par la purge RGPD d'un contact.
+   * Range ce qu'un visiteur du site a joint, et rend l'identifiant que porte son message ; `null` : les pièces de cet espace tiennent
+   * déjà toute leur place. Un envoi renvoyé retrouve la sienne ; un autre fichier sous le même numéro ne la remplace pas.
+   *
+   * 🔴 La ligne AVANT l'objet, à l'inverse de `deposer` : c'est elle qui prend la place (deux dépôts au même instant peuvent dépasser le
+   * plafond d'un fichier). Un dépôt interrompu laisse une ligne sans objet : l'envoi renvoyé la complète, sinon la pièce se lit
+   * absente et le balayage l'emporte.
+   */
+  async deposerPiece(e: { tenantId: string; visiteurId: string; messageId: string; nom: string; mime: string; octets: Buffer }, plafondOctets: number): Promise<string | null> {
+    if (this.magasin === null) throw new Error('stockage d’objets non configuré');
+    const { code, mediaId } = identifiantDePiece(e.messageId);
+    const cle = `${prefixeEspace(e.tenantId)}documents/${code}`;
+    const empreinte = createHash('sha256').update(e.octets).digest('hex');
+    const place = await this.pool.query(
+      `insert into documents_contact (tenant_id, code, wa_id, nom, cle_objet, taille, empreinte)
+       select $1::uuid, $2::text, $3::text, $4::text, $5::text, $6::int, $7::text
+        where $6::int + (select coalesce(sum(taille), 0) from documents_contact where tenant_id = $1::uuid and starts_with(code, 'chat_')) <= $8::bigint
+       on conflict (tenant_id, code) do nothing`,
+      [e.tenantId, code, e.visiteurId, e.nom, cle, e.octets.length, empreinte, plafondOctets],
+    );
+    if (place.rowCount === 0) {
+      const { rows: [deja] } = await this.pool.query<{ empreinte: string }>(
+        'select empreinte from documents_contact where tenant_id = $1 and code = $2', [e.tenantId, code],
+      );
+      if (!deja) return null;
+      if (deja.empreinte !== empreinte) return mediaId;
+    }
+    await this.magasin.deposer(cle, e.octets, e.mime);
+    return mediaId;
+  }
+
+  /** Une pièce de CET espace, pour ce qui lit les médias reçus (`mediasRecusParEspace`) ; `null` : effacée, ou jamais arrivée. */
+  async lirePiece(tenantId: string, code: string, tailleMaxOctets: number): Promise<Buffer | null> {
+    if (this.magasin === null) return null;
+    const { rows: [r] } = await this.pool.query<{ cle_objet: string; taille: number }>(
+      'select cle_objet, taille from documents_contact where tenant_id = $1 and code = $2 and a_effacer_le is null', [tenantId, code],
+    );
+    if (!r) return null;
+    if (r.taille > tailleMaxOctets) throw new MediaTropGros(r.taille, tailleMaxOctets);
+    return this.magasin.lireOctets(r.cle_objet);
+  }
+
+  /**
+   * Efface au plus `taille` documents échus : plus vieux que la conservation, ou marqués par la purge RGPD d'un contact. Une pièce
+   * jointe sur le site s'en va avec les médias de WhatsApp, au bout de `DUREE_MEDIA_RECU_JOURS` : l'Inbox la dit alors « expirée ».
    * Dans l'ordre : l'objet, PUIS la ligne, comme la médiathèque (`purgerSupprimes`) : un objet qui ne s'efface pas garde
    * sa ligne, que le passage suivant reprend, et la passe lève pour que l'étape se voie en échec. Le champ de la fiche
    * qui portait ce code est vidé avec la ligne : un code mort ne doit pas faire croire à un document.
@@ -75,6 +122,7 @@ export class PgDocumentsContact {
     const { rows } = await this.pool.query<{ tenant_id: string; code: string; cle_objet: string }>(
       `select tenant_id, code, cle_objet from documents_contact
         where a_effacer_le is not null or cree_le <= now() - make_interval(days => $2::int)
+           or (starts_with(code, 'chat_') and cree_le <= now() - make_interval(days => ${DUREE_MEDIA_RECU_JOURS}))
         order by cree_le limit $1`,
       [taille, CONSERVATION_DOCUMENTS_JOURS],
     );

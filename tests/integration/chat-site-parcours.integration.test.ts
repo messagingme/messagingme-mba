@@ -3,10 +3,14 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import type { JobEntrantDuSite } from '../../src/chat-site/entrant';
+import { formulaireDuSite, validerReponse } from '../../src/chat-site/formulaire';
 import { PgLectureDuSite } from '../../src/chat-site/lecture.pg';
+import type { FlowScreenDef } from '../../src/meta/flow-json';
 import type { MetaTemplateClient, TemplateSummary } from '../../src/meta/templates';
 import { PgWidgetStore } from '../../src/widgets/store.pg';
 import type { WorkflowGraph, WorkflowNodeType } from '../../src/workflow/graph';
+import { SORTIE_FICHIER } from '../../web/lib/partage/question-piece';
+import { SORTIE_FORMULAIRE_REMPLI } from '../../web/lib/partage/sorties-formulaire';
 import { receptionDuSite } from '../aide/reception-du-site';
 
 /**
@@ -31,6 +35,15 @@ const SCENARIO: WorkflowGraph = {
   edges: [e('accueil', 'etiquette', 'btn:0'), e('etiquette', 'tri'), e('tri', 'question', 'true'), e('tri', 'equipe', 'false'), e('question', 'merci', 'row:1'), e('merci', 'equipe')],
 };
 
+/** Une question qui attend un PDF. */
+const AVEC_FICHIER: WorkflowGraph = {
+  nodes: [
+    n('piece', 'question', { body: 'Envoyez-nous votre devis en PDF', attendreFichier: true, genresFichier: ['pdf'] }),
+    n('recu', 'quick_message', { body: 'Bien reçu.' }), n('autre', 'quick_message', { body: 'Il nous faut un PDF.', quickReplies: ['Je recommence'] }),
+  ],
+  edges: [e('piece', 'recu', SORTIE_FICHIER), e('piece', 'autre')],
+};
+
 /** Un modèle Marketing, tel que Meta le rend, et le scénario qui l'envoie. */
 const OFFRE: TemplateSummary = {
   id: '1', name: 'offre_rentree', status: 'APPROVED', category: 'MARKETING', language: 'fr', body: 'Une offre vous attend.', headerFormat: 'TEXT',
@@ -43,6 +56,25 @@ const AVEC_MODELE: WorkflowGraph = {
     n('prise', 'quick_message', { body: 'Elle est à vous.' }), n('relance', 'quick_message', { body: 'Nous vous la redirons.' }),
   ],
   edges: [e('offre', 'prise', 'btn:0'), e('offre', 'relance', 'btn:1')],
+};
+
+/** Un formulaire de deux écrans, et le scénario qui l'envoie : ce bloc range la ville, le réglage du formulaire range le reste. */
+const FORMULAIRE = '7700112233445566';
+const ECRANS: FlowScreenDef[] = [
+  { title: 'Vous', elements: [{ kind: 'field', label: 'Nom', key: 'nom', type: 'text', required: true }, { kind: 'field', label: 'Ville', key: 'ville', type: 'text', required: true }] },
+  { elements: [
+    { kind: 'field', label: 'Quand ?', key: 'moments', type: 'checkbox', required: false, options: ['Matin', 'Soir'] },
+    { kind: 'field', label: 'Nos offres', key: 'offres', type: 'optin', required: false },
+  ] },
+];
+const AVEC_FORMULAIRE: WorkflowGraph = {
+  nodes: [
+    n('devis', 'flow', { flowId: FORMULAIRE, body: 'Votre projet en deux questions', cta: 'Commencer', rangement: { ville: 'itest_ville_du_bloc' } }),
+    n('tri', 'condition', { match: 'all', clauses: [{ kind: 'field', key: 'itest_ville_du_bloc', op: 'eq', value: 'Lyon' }] }),
+    n('proche', 'quick_message', { body: 'Nous passons chez vous.' }), n('loin', 'quick_message', { body: 'Nous vous appelons.' }),
+    n('autre', 'quick_message', { body: 'Écrivez-nous.' }),
+  ],
+  edges: [e('devis', 'tri', SORTIE_FORMULAIRE_REMPLI), e('devis', 'autre'), e('tri', 'proche', 'true'), e('tri', 'loin', 'false')],
 };
 
 describe.skipIf(!url)('un visiteur parle à un scénario (Postgres)', () => {
@@ -133,6 +165,50 @@ describe.skipIf(!url)('un visiteur parle à un scénario (Postgres)', () => {
     expect((await fil(v)).textes.slice(1)).toEqual([
       'Une offre vous attend.', '> Je la prends', 'Elle est à vous.', '> Plus tard', 'Nous vous la redirons.',
     ]);
+  });
+
+  it('🔴 un formulaire rempli range sa fiche comme sur WhatsApp, puis fait avancer le scénario', async () => {
+    const formulaires = banc.socle.flowStore;
+    await formulaires.insert({
+      id: FORMULAIRE, tenantId: t, name: 'Devis', screens: ECRANS, ref: 'itest-chat-site-ref',
+      mapping: { nom: '@profile_name', ville: 'itest_ville', moments: 'itest_moments', offres: 'itest_offres' },
+    });
+    await pool.query(`update flows set status = 'PUBLISHED' where id = $1`, [FORMULAIRE]);
+    const versLeFormulaire = await widgetVers('Devis', AVEC_FORMULAIRE);
+    const v = visiteur();
+    await banc.recevoir(job(v, { code: versLeFormulaire }));
+    const propose = (await fil(v)).dernier!;
+    expect(propose.contenu).toEqual({ texte: 'Votre projet en deux questions', boutons: [{ texte: 'Commencer', formulaire: FORMULAIRE }] });
+    expect(await lecture.proposeFormulaire(t, v, propose.id, FORMULAIRE)).toBe(true);
+
+    // Ce que la porte met dans la file : le formulaire relu, la saisie jugée.
+    const lu = formulaireDuSite(await formulaires.getById(FORMULAIRE, t));
+    if ('refus' in lu) throw new Error(lu.refus);
+    const valeurs = validerReponse(lu.ecrans, { nom: 'Camille', ville: 'Lyon', moments: ['Matin', 'Soir'], offres: true })!;
+    await banc.recevoir(job(v, { code: versLeFormulaire, texte: 'Formulaire envoyé', formulaire: { id: FORMULAIRE, ref: lu.ref, valeurs } }));
+
+    expect((await fil(v)).textes.slice(1)).toEqual(['Votre projet en deux questions', '> Formulaire envoyé', 'Nous passons chez vous.']);
+    const { rows } = await pool.query('select profile_name, opt_in_status, fields from contacts where tenant_id = $1 and visiteur_id = $2', [t, v]);
+    // La ville est au bloc : elle ne s'écrit pas une seconde fois selon le réglage du formulaire.
+    expect(rows).toEqual([{ profile_name: 'Camille', opt_in_status: 'opted_in', fields: { itest_ville_du_bloc: 'Lyon', itest_moments: ['Matin', 'Soir'], itest_offres: 'true' } }]);
+    // L'équipe relit les réponses dans l'Inbox : la réponse structurée est sur le message, comme celle de WhatsApp.
+    const { rows: [recu] } = await pool.query(
+      `select m.type, m.button_payload from conversation_messages m join conversations c on c.id = m.conversation_id
+        where c.tenant_id = $1 and c.wa_id = $2 and m.body = 'Formulaire envoyé'`, [t, v]);
+    expect(recu.type).toBe('interactive');
+    expect(JSON.parse(recu.button_payload)).toMatchObject({ nom: 'Camille', ville: 'Lyon' });
+  });
+
+  it('🔴 une question qui attend un PDF le prend, et refuse une photo, comme sur WhatsApp', async () => {
+    const versLaPiece = await widgetVers('Pièce', AVEC_FICHIER);
+    const joindre = (type: 'image' | 'document', mime: string) => ({ code: versLaPiece, texte: `[${type}]`, piece: { id: `site:chat_${'0a'.repeat(20)}`, type, mime, nom: 'piece.pdf' } });
+    for (const [piece, suite] of [[joindre('document', 'application/pdf'), 'Bien reçu.'], [joindre('image', 'image/jpeg'), 'Il nous faut un PDF.']] as const) {
+      const v = visiteur();
+      await banc.recevoir(job(v, { code: versLaPiece }));
+      await banc.recevoir(job(v, piece));
+      const { textes, dernier } = await fil(v);
+      expect([textes.length, dernier!.contenu.texte]).toEqual([4, suite]);
+    }
   });
 
   it('🔴 un widget éteint, ou d’un autre espace, ne lance rien : le message arrive seul', async () => {

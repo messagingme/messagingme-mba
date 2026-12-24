@@ -7,7 +7,8 @@ import { Bouton } from '@/components/Bouton';
 import { Field } from '@/components/Field';
 import { WidgetApercu } from '@/components/WidgetApercu';
 import { WidgetChat } from '@/components/WidgetChat';
-import { getWorkflow, type WorkflowSummary } from '@/lib/api';
+import { getWorkflow, listFlows, type WorkflowSummary } from '@/lib/api';
+import { formulaireAffichable } from '@/lib/partage/formulaire-du-site';
 import { reglageSaisi, type SaisieWidget, type Widget } from '@/lib/widgets';
 import {
   APPARENCE_STANDARD, COULEUR_PAR_DEFAUT, lireReglageDuChat, MAX_LIBELLE_WIDGET, MAX_NOM_WIDGET, MAX_PHRASE_WIDGET, POSITIONS_WIDGET,
@@ -125,15 +126,18 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
   const pret = b.nom.trim() !== '' && (sansWhatsapp || b.phrase.trim() !== '')
     && (b.devenir !== 'scenario' || b.workflowId !== '' || scenarioSupprime);
 
-  // Le scénario choisi contient-il un formulaire, que le chat n'affiche pas encore ? La liste ne porte pas les blocs.
+  // Le scénario choisi contient-il un formulaire que le chat ne sait pas afficher ? La liste ne porte pas les blocs.
   const [formulaire, setFormulaire] = useState(false);
   const scenario = site && b.devenir === 'scenario' ? b.workflowId : '';
   useEffect(() => {
     let vivant = true;
     setFormulaire(false);
     if (scenario !== '') {
-      getWorkflow(tenantId, scenario).then(
-        ({ workflow }) => { if (vivant) setFormulaire((workflow?.graph?.nodes ?? []).some((n) => n.type === 'flow')); },
+      Promise.all([getWorkflow(tenantId, scenario), listFlows(tenantId)]).then(
+        ([{ workflow }, { flows }]) => {
+          const affiches = new Set((flows ?? []).filter(formulaireAffichable).map((f) => f.id));
+          if (vivant) setFormulaire((workflow?.graph?.nodes ?? []).some((n) => n.type === 'flow' && !affiches.has(String(n.data.flowId))));
+        },
         () => { /* l'avertissement manque, rien d'autre : l'enregistrement est jugé par le serveur */ },
       );
     }
@@ -241,7 +245,7 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
                 )}
                 {formulaire && (
                   <p className="mt-1 text-xs text-alerte-800" data-testid="widget-chat-formulaire">
-                    {t('Ce scénario contient un formulaire : le chat ne l’affiche pas, votre équipe prend alors la conversation.', 'This scenario contains a form: the chat does not show it, and your team then takes over the conversation.')}
+                    {t('Ce scénario contient un formulaire que le chat ne sait pas afficher (écrit en JSON, créé dans WhatsApp Manager ou pas publié) : votre équipe prend alors la conversation.', 'This scenario contains a form the chat cannot show (written in JSON, created in WhatsApp Manager or not published): your team then takes over the conversation.')}
                   </p>
                 )}
               </div>

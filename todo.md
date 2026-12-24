@@ -43,6 +43,10 @@ une erreur par minute ; le passage à plusieurs lots (plus de 500 fils) n'est pa
 - **Un appel API dont la clé vit dans un autre champ** qu'`external_id` ou `email` part sans elle pour un visiteur, comme sur WhatsApp
   (`designeLaPersonne`).
 - **Un jeton venu d'un autre onglet** : un message déjà en route peut arriver deux fois.
+- **Les 500 Mo de fichiers d'un espace pleins** (quatre visiteurs suffisent, dix fichiers de 16 Mo chacun) : l'envoi de fichiers y
+  reste fermé jusqu'à sept jours, et personne dans l'équipe ne l'apprend (`CHAT_SITE_FICHIERS_MO`).
+- **L'avertissement du widget ne voit pas un template dont un bouton ouvre un formulaire** (`web/components/WidgetFormulaire.tsx`) : il
+  ne regarde que les blocs Formulaire.
 - **Au lot 6, avec l'API et Claude** : l'analyse d'une conversation et le clic sur un lien suivi partent vers l'application du client
   sans dire « site » ; un scénario ou un segment qui porte le critère « visiteur du site » ne se relit pas par Claude, et la raison
   donnée trompe ; `list_blocked_contacts` n'y montre ni nom ni numéro ; l'identifiant du visiteur manque à l'export des contacts.

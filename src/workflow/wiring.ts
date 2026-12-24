@@ -12,6 +12,7 @@ import { creerNoteurEchecsGmail } from '../email/gmail';
 import { PgConnexionsGoogle } from '../google/connexions.pg';
 import { FILE_GOOGLE_SHEETS } from '../google/travail';
 import { PgWorkflowStore, designationDuScenario } from './store.pg';
+import { PgFlowStore } from '../flow/store.pg';
 import { PgShopifyStore } from '../shopify/store.pg';
 import { parcoursShopifyEncoreVoulu } from '../shopify/parcours-voulu';
 import { PgLignesHubspot } from '../hubspot/lignes.pg';
@@ -361,11 +362,13 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
     tracerLienDeBouton: async (tenant, waId, url) =>
       traceurLiens.tracerAdresse(tenant, url, (await trackedLinks.jetonPourE164(tenant, waId, fabriquerJeton).catch(() => null)) ?? undefined),
   };
-  // Les mêmes envois vers un visiteur du site : ils écrivent dans son fil, sans rien demander à Meta (`src/chat-site/envois.ts`).
+  // Les mêmes envois vers un visiteur du site : ils écrivent dans son fil, rien ne part chez Meta (`src/chat-site/envois.ts`).
+  const formulaires = new PgFlowStore(pool);
   const ecrireAuVisiteur = creerEcrireAuVisiteur(inboxStore);
   const envois = envoisSelonLAdresse(creerEnvoisDeBloc(depsEnvois), creerEnvoisDuSite(depsEnvois, {
     ecrire: ecrireAuVisiteur,
     ficheDuFichier: (tenant, code) => mediatheque.ficheServie(tenant, code),
+    formulaire: (tenant, flowId) => formulaires.getById(flowId, tenant),
   }));
 
   // Contexte d'évaluation du contact (état CRM + fuseau/horaires du tenant). Partagé par les blocs `condition`

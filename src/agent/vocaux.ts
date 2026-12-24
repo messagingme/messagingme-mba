@@ -1,3 +1,4 @@
+import type { CompteurDebit } from '../db/debit';
 import { journaliser } from '../lib/journal';
 
 /**
@@ -25,12 +26,24 @@ export const MAX_VOCAUX_PAR_TOUR = 3;
 export const BUDGET_VOCAUX_MS = 25_000;
 /** Le délai d'UNE transcription sur le chemin de l'agent (l'Inbox, elle, garde 120 s : un opérateur attend). */
 export const DELAI_TRANSCRIPTION_AGENT_MS = 25_000;
+const ESSAIS_PAR_VOCAL = 2;
 
 export interface DepsVocauxAgent {
   /** Les vocaux reçus sans transcription depuis `depuis` (ISO), les plus récents d'abord (`vocauxSansTranscription`). */
   vocauxSansTranscription(tenantId: string, waId: string, depuis: string, limite: number): Promise<string[]>;
   /** Transcrit un message et range sa transcription (`transcrireMessage`, `src/inbox/transcrire.ts`). */
   transcrire(tenantId: string, messageId: string): Promise<unknown>;
+}
+
+/**
+ * 🔴 Un vocal se tente deux fois, sur le compteur commun aux copies. Un essai coupé à `DELAI_TRANSCRIPTION_AGENT_MS` se paie sur NOTRE
+ * clé et ne laisse rien sur le message : sans borne, chaque message du contact le relancerait pendant `FENETRE_VOCAUX_MS`.
+ */
+export function deuxEssaisParVocal(compteur: Pick<CompteurDebit, 'compter'>, transcrire: DepsVocauxAgent['transcrire']): DepsVocauxAgent['transcrire'] {
+  return async (tenantId, messageId) => {
+    const { accepte } = await compteur.compter([{ cle: `vocal.agent|${messageId}`, dureeMs: FENETRE_VOCAUX_MS, max: ESSAIS_PAR_VOCAL }]);
+    return accepte ? transcrire(tenantId, messageId) : undefined;
+  };
 }
 
 export async function transcrireVocauxPourAgent(

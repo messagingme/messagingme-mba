@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   lireJobEntrantDuSite, SILENCE_D_UNE_VISITE_MS, traiterEntrantDuSite, type DepsEntrantDuSite, type JobEntrantDuSite,
 } from '../src/chat-site/entrant';
+import { extractFlowCompletions, extractInbound, type InboundMessage } from '../src/webhooks/inbound';
 import { etiquetteDuWidget } from '../src/widgets/arrivee';
 import type { WidgetRow } from '../src/widgets/store.pg';
 import type { EntrantAvance } from '../src/workflow/executor';
@@ -41,24 +42,29 @@ interface Monde {
   automation: number;
   /** Le parcours a pris le message. */
   avance: boolean;
+  /** Les éléments d'un formulaire que le bloc en attente range lui-même. */
+  rangesParLeBloc: string[];
 }
 
 function banc(sur: Partial<Monde> = {}) {
   const monde: Monde = {
-    widget: widget(), connu: false, dejaRecu: false, plein: false, dernier: null, enAttente: false, demarre: 1, automation: 0, avance: false, ...sur,
+    widget: widget(), connu: false, dejaRecu: false, plein: false, dernier: null, enAttente: false, demarre: 1, automation: 0, avance: false, rangesParLeBloc: [], ...sur,
   };
   const journal: string[] = [];
   const demarrages: Array<{ widget: string; workflowId: string; messageId: string; body: string | null }> = [];
   const automations: Array<{ body: string | null; isNewContact: boolean; channel: unknown }> = [];
   const avances: Array<{ messageId: string; bouton: string | null; entrant: EntrantAvance }> = [];
   const remises: Array<{ contenu: string; declencheur: string | null }> = [];
+  const ecrits: InboundMessage[] = [];
+  /** Ce que devient un formulaire rempli, dans l'ordre, jusqu'à l'avance du parcours. */
+  const formulaire: unknown[] = [];
   const deps: DepsEntrantDuSite = {
     dejaRecu: async () => monde.dejaRecu,
     espacesPleins: {
       refuses: async (_t, ids) => (monde.plein ? { waIds: new Set(ids), limite: 1 } : null),
       prevenir: async () => { journal.push('équipe prévenue'); },
     },
-    inbox: { recordInbound: async (_t, m) => { journal.push(`écrit ${m.type} ${m.body}`); return { rouverte: false }; } },
+    inbox: { recordInbound: async (_t, m) => { ecrits.push(m); journal.push(`écrit ${m.type} ${m.body}`); return { rouverte: false }; } },
     entrants: {
       upsertContact: async () => { const r = monde.connu ? 'updated' as const : 'created' as const; monde.connu = true; journal.push(`fiche ${r}`); return r; },
       optOut: async () => { journal.push('🔴 désabonné'); return null; },
@@ -78,10 +84,23 @@ function banc(sur: Partial<Monde> = {}) {
       if (ev.kind === 'message') automations.push({ body: ev.body, isNewContact: ev.isNewContact, channel: ev.channel });
       return monde.automation;
     },
-    avance: { advance: async (_t, _w, messageId, bouton, entrant) => { avances.push({ messageId, bouton, entrant }); return monde.avance; } },
+    formulaires: {
+      parcours: { ranger: async (_t, v, reponse) => { formulaire.push(['bloc', v === V, reponse]); return new Set(monde.rangesParLeBloc); } },
+      lookup: { findByRef: async (ref) => (ref === 'ref-1' ? {
+        tenantId: T, mapping: { nom: '@profile_name', ville: 'ville_client', moments: 'moments', accord: 'accord' },
+        fieldTypes: { nom: 'text', ville: 'text', moments: 'checkbox', accord: 'optin' }, optinFieldKeys: ['accord'],
+      } : null) },
+      writer: {
+        mergeFieldsByPhone: async (_t, _v, valeurs) => { formulaire.push(['champs', valeurs]); },
+        setProfileNameByPhone: async (_t, _v, nom) => { formulaire.push(['nom', nom]); },
+        markOptedIn: async (_t, _v, source) => { formulaire.push(['accord', source]); return 'fiche-1'; },
+      },
+      audit: async (_t, _acteur, action) => { formulaire.push(['audit', action]); },
+    },
+    avance: { advance: async (_t, _w, messageId, bouton, entrant) => { formulaire.push(['avance']); avances.push({ messageId, bouton, entrant }); return monde.avance; } },
     remise: { remettre: async (_t, _w, contenu, e) => { remises.push({ contenu, declencheur: e.messageDeclencheur }); } },
   };
-  return { monde, journal, demarrages, automations, avances, remises, recevoir: (j: JobEntrantDuSite = job()) => traiterEntrantDuSite(j, deps) };
+  return { monde, journal, demarrages, automations, avances, remises, ecrits, formulaire, recevoir: (j: JobEntrantDuSite = job()) => traiterEntrantDuSite(j, deps) };
 }
 
 describe('une nouvelle visite, par un widget qui lance un scénario', () => {
@@ -166,6 +185,104 @@ describe('la conversation continue, ou recommence', () => {
     await b.recevoir();
     expect(b.automations).toHaveLength(1);
     expect([b.avances, b.remises]).toEqual([[], []]);
+  });
+});
+
+describe('un formulaire rempli', () => {
+  const VALEURS = { nom: 'Camille', ville: 'Lyon', moments: ['Matin', 'Soir'], accord: true };
+  const rempli = job({ texte: 'Formulaire envoyé', formulaire: { id: '123456', ref: 'ref-1', valeurs: VALEURS } });
+  /** La même réponse, telle que Meta la livre quand le formulaire est rempli dans WhatsApp. */
+  const chezMeta = (reponse: object) => ({ entry: [{ changes: [{ field: 'messages', value: {
+    metadata: { phone_number_id: 'pn' }, contacts: [],
+    messages: [{ id: rempli.messageId, from: V, timestamp: String(Date.parse(rempli.recuLe) / 1000), type: 'interactive', interactive: { type: 'nfm_reply', nfm_reply: { name: 'flow', body: 'Formulaire envoyé', response_json: JSON.stringify(reponse) } } }],
+  } }] }] });
+
+  it('🔴 est, pour la suite, celui que WhatsApp livrerait : même message, même réponse, même jeton du formulaire', async () => {
+    const b = banc({ connu: true, enAttente: true, avance: true });
+    await b.recevoir(rempli);
+    const [m] = b.ecrits;
+    const deMeta = chezMeta({ ...VALEURS, _ref: 'ref-1', flow_token: `${V}-${Date.parse(rempli.recuLe)}~123456` });
+    expect({ ...m, phoneNumberId: 'pn' }).toEqual(extractInbound(deMeta)[0]);
+    expect(extractFlowCompletions(deMeta)[0]!.ref).toBe('ref-1');
+    expect(b.avances).toMatchObject([{ messageId: rempli.messageId, entrant: { formulaire: true, type: 'interactive' } }]);
+  });
+
+  it('🔴 se range AVANT que le parcours ne quitte le bloc : ce que le bloc range, puis le réglage du formulaire, jamais les deux', async () => {
+    const b = banc({ connu: true, enAttente: true, avance: true, rangesParLeBloc: ['ville'] });
+    await b.recevoir(rempli);
+    expect(b.formulaire).toEqual([
+      ['bloc', true, expect.objectContaining(VALEURS)], ['champs', { moments: ['Matin', 'Soir'], accord: 'true' }], ['nom', 'Camille'],
+      ['accord', 'flow'], ['audit', 'contact.optin'], ['avance'],
+    ]);
+  });
+
+  it('rempli le lendemain, il n’ouvre pas une visite : l’accueil ne repart pas par-dessus', async () => {
+    const b = banc({ connu: true, dernier: new Date(Date.now() - 2 * SILENCE_D_UNE_VISITE_MS) });
+    await b.recevoir(rempli);
+    expect(b.demarrages).toEqual([]);
+    expect(b.formulaire.length).toBeGreaterThan(1);
+    expect(b.remises).toHaveLength(1);
+  });
+
+  it('🔴 un ancien formulaire, sans `ref` : le bloc range ce qu’il cite, le réglage n’a rien à lire, et le scénario avance', async () => {
+    const ancien = lireJobEntrantDuSite(JSON.parse(JSON.stringify({ ...rempli, formulaire: { ...rempli.formulaire, ref: null } })))!;
+    const b = banc({ connu: true, enAttente: true });
+    await b.recevoir(ancien);
+    expect(b.formulaire.map((x) => (x as unknown[])[0])).toEqual(['bloc', 'avance']);
+    expect(JSON.parse(b.ecrits[0]!.buttonPayload!)).toEqual({ ...VALEURS, flow_token: `${V}-${Date.parse(rempli.recuLe)}~123456` });
+  });
+
+  it('🔴 rejoué après une coupure, ses réponses se rangent encore, comme sur WhatsApp ; rien d’autre ne se refait', async () => {
+    const b = banc({ connu: true, dejaRecu: true });
+    await b.recevoir(rempli);
+    expect(b.formulaire.map((x) => (x as unknown[])[0])).toEqual(['bloc', 'champs', 'nom', 'accord', 'audit']);
+    expect([b.journal, b.ecrits, b.demarrages, b.automations, b.avances, b.remises]).toEqual([[], [], [], [], [], []]);
+  });
+
+  it('un message ordinaire ne range rien', async () => {
+    const b = banc({ connu: true, enAttente: true });
+    await b.recevoir();
+    expect(b.formulaire).toEqual([['avance']]);
+  });
+
+  it('un job qui porte un formulaire mal formé n’est pas deviné', () => {
+    expect(lireJobEntrantDuSite(JSON.parse(JSON.stringify(rempli)))).toEqual(rempli);
+    for (const faux of [{ id: '1', ref: '', valeurs: {} }, { id: '1', ref: 'r', valeurs: null }, { ref: 'r', valeurs: {} }]) {
+      expect(lireJobEntrantDuSite({ ...rempli, formulaire: faux }), JSON.stringify(faux)).toBeNull();
+    }
+  });
+});
+
+describe('une pièce jointe', () => {
+  const PIECE = { id: `site:chat_${'0a'.repeat(20)}`, type: 'document' as const, mime: 'application/pdf', nom: 'devis.pdf' };
+
+  it('🔴 est, pour la suite, celle que WhatsApp livrerait : son type, son fichier, et son nom si c’est un document', async () => {
+    for (const piece of [PIECE, { ...PIECE, type: 'image' as const, mime: 'image/jpeg', nom: 'photo.jpg' }]) {
+      const b = banc({ widget: null, connu: true });
+      await b.recevoir(job({ texte: `[${piece.type}]`, piece }));
+      const [deMeta] = extractInbound({ entry: [{ changes: [{ field: 'messages', value: {
+        metadata: { phone_number_id: 'pn' }, contacts: [{ wa_id: V }],
+        messages: [{ id: `site:${V}:abcdefgh`, from: V, timestamp: String(Date.parse('2026-12-24T09:00:00.000Z') / 1000), type: piece.type, [piece.type]: { id: piece.id, mime_type: piece.mime, filename: piece.nom } }],
+      } }] }] });
+      expect(b.ecrits).toEqual([{ ...deMeta, phoneNumberId: '' }]);
+      expect(b.avances[0]!.entrant).toMatchObject({ type: piece.type, media: { mime: piece.mime } });
+    }
+  });
+
+  it('en premier message, elle ouvre une visite, et répond à la question déjà montrée', async () => {
+    const b = banc();
+    await b.recevoir(job({ texte: '[document]', piece: PIECE }));
+    expect(b.demarrages).toHaveLength(1);
+    const sur = banc();
+    await sur.recevoir(job({ texte: '[document]', piece: PIECE, ouvertureVue: true }));
+    expect(sur.journal.indexOf('scénario')).toBeLessThan(sur.journal.indexOf('écrit document [document]'));
+    expect(sur.avances).toHaveLength(1);
+  });
+
+  it('un job dont la pièce est mal formée n’est pas deviné', () => {
+    const avec = (piece: unknown) => lireJobEntrantDuSite(JSON.parse(JSON.stringify({ ...job(), piece })));
+    expect(avec(PIECE)?.piece).toEqual(PIECE);
+    for (const faux of [{ ...PIECE, id: '1234567890' }, { ...PIECE, type: 'sticker' }, { ...PIECE, mime: '' }, {}, 'x']) expect(avec(faux), JSON.stringify(faux)).toBeNull();
   });
 });
 

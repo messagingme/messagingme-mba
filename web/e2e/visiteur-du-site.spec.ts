@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './aide/test';
+import { LANGUES } from '../lib/partage/langues';
 
 /**
  * UN VISITEUR DU SITE DANS LA CONSOLE (lot 2 de `docs/superpowers/specs/2026-12-23-live-chat-site-design.md`). Il arrive dans la même
@@ -89,6 +90,23 @@ test.describe('Un visiteur du site', () => {
     await expect(saisie).toHaveAttribute('placeholder', 'Répondre (fenêtre de service 24 h)…');
     for (const present of ['inbox-joindre-fichier', 'inbox-open-rcs', 'inbox-rendre-la-main']) await expect(page.getByTestId(present), present).toBeVisible();
     await expect(page.getByRole('button', { name: 'Envoyer un template' })).toBeVisible();
+  });
+
+  test('🔴 au téléphone, dans les sept langues : la pastille tient sur la ligne et laisse lire le nom, même urgent', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await monter(page, { chat: true });
+    const urgent = { aTraiter: true, urgente: true };
+    await page.route(/\/conversations(\?|$)/, (r) => r.fulfill({ json: { conversations: [{ ...conv('c-site', V), ...urgent }, { ...conv('c-wa', '33600000002'), ...urgent }] } }));
+    for (const langue of LANGUES) {
+      await page.addInitScript((l) => window.localStorage.setItem('mba_locale', l), langue);
+      await page.goto('/inbox');
+      const ligne = page.getByTestId('inbox-ligne-c-site');
+      await expect(ligne.getByTestId('pastille-site')).toBeVisible();
+      if (langue !== 'fr') await expect(ligne).not.toContainText('À traiter'); // le dictionnaire est arrivé
+      const [site, whatsapp, nom] = await Promise.all([ligne, page.getByTestId('inbox-ligne-c-wa'), page.getByTestId('open-contact-c-site')].map((x) => x.boundingBox()));
+      expect(site!.height, `${langue} : une seule ligne`).toBe(whatsapp!.height);
+      expect(nom!.width, `${langue} : le nom se lit`).toBeGreaterThan(45);
+    }
   });
 
   test('sa fiche s’ouvre depuis la conversation, par son identifiant, et le montre en lecture seule', async ({ page }) => {

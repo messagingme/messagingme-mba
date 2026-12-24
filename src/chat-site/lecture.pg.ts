@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { estVisiteurSql } from '../crm/identity';
-import { reponseDe, type ContenuDuSite } from './contenu';
+import { formulairesDe, reponseDe, type ContenuDuSite } from './contenu';
 
 /** Un message tel que le panneau d'un visiteur le montre. */
 export interface MessageDuPanneau {
@@ -32,8 +32,8 @@ export class PgLectureDuSite {
    */
   async fil(tenantId: string, visiteurId: string, depuis: Date | null): Promise<{ messages: MessageDuPanneau[]; robot: boolean; existe: boolean }> {
     const [lignes, detenteur] = await Promise.all([
-      this.pool.query<{ meta_message_id: string; direction: 'in' | 'out'; body: string | null; contenu: ContenuDuSite | null; statut: string | null; created_at: Date }>(
-        `select m.meta_message_id, m.direction, m.body, m.contenu, m.statut, m.created_at
+      this.pool.query<{ meta_message_id: string; direction: 'in' | 'out'; type: string; body: string | null; contenu: ContenuDuSite | null; joint: boolean; media_nom: string | null; statut: string | null; created_at: Date }>(
+        `select m.meta_message_id, m.direction, m.type, m.body, m.contenu, m.media_id is not null as joint, m.media_nom, m.statut, m.created_at
            from conversations c join conversation_messages m on m.conversation_id = c.id
           where ${DU_VISITEUR} and m.meta_message_id is not null and ($3::timestamptz is null or m.created_at > $3::timestamptz)
           order by m.created_at desc, m.id desc limit ${MESSAGES_MAX}`,
@@ -45,7 +45,7 @@ export class PgLectureDuSite {
       messages: lignes.rows.reverse().map((l) => ({
         id: l.meta_message_id,
         de: l.direction === 'in' ? 'visiteur' : 'site',
-        contenu: l.contenu ?? { texte: l.body ?? '' },
+        contenu: l.contenu ?? (l.joint ? { texte: '', joint: { type: l.type, ...(l.media_nom ? { nom: l.media_nom } : {}) } } : { texte: l.body ?? '' }),
         le: l.created_at,
         lu: l.direction === 'in' || l.statut === 'read',
       })),
@@ -71,15 +71,26 @@ export class PgLectureDuSite {
     return r.rows[0]?.last_message_at ?? null;
   }
 
-  /** Le texte de la réponse `id` que CE message, envoyé à CE visiteur, lui propose ; null : il ne la lui propose pas. */
-  async reponseProposee(tenantId: string, visiteurId: string, messageId: string, id: string): Promise<string | null> {
+  /** Ce que montre CE message, envoyé à CE visiteur ; `null` : il n'est pas pour lui. */
+  private async montre(tenantId: string, visiteurId: string, messageId: string): Promise<ContenuDuSite | null> {
     const r = await this.pool.query<{ contenu: ContenuDuSite | null }>(
       `select m.contenu from conversations c join conversation_messages m on m.conversation_id = c.id
         where ${DU_VISITEUR} and m.direction = 'out' and m.meta_message_id = $3`,
       [tenantId, visiteurId, messageId],
     );
-    const contenu = r.rows[0]?.contenu;
-    return contenu ? reponseDe(contenu, id) : null;
+    return r.rows[0]?.contenu ?? null;
+  }
+
+  /** Le texte de la réponse `id` que CE message, envoyé à CE visiteur, lui propose ; null : il ne la lui propose pas. */
+  async reponseProposee(tenantId: string, visiteurId: string, messageId: string, id: string): Promise<string | null> {
+    const contenu = await this.montre(tenantId, visiteurId, messageId);
+    return contenu && reponseDe(contenu, id);
+  }
+
+  /** CE message, envoyé à CE visiteur, lui propose-t-il ce formulaire ? */
+  async proposeFormulaire(tenantId: string, visiteurId: string, messageId: string, flowId: string): Promise<boolean> {
+    const contenu = await this.montre(tenantId, visiteurId, messageId);
+    return contenu !== null && formulairesDe(contenu).includes(flowId);
   }
 
   /** Le visiteur vient de les avoir sous les yeux : l'Inbox les dit « lu ». */

@@ -109,7 +109,7 @@ export function registerV1Conversations(app: FastifyInstance, deps: V1Conversati
     const m = await deps.conversations.message(tenantId, messageId);
     if (!m) return refuser(reply, 404, 'message_not_found', 'message inconnu');
     if (m.media === null) return refuser(reply, 404, 'no_media', 'ce message ne porte aucun fichier reçu');
-    if (m.media.expired) return refuser(reply, 410, 'media_expired', 'Meta ne garde un fichier reçu que 7 jours : celui-ci n’existe plus');
+    if (m.media.expired) return refuser(reply, 410, 'media_expired', 'un fichier reçu ne se garde que 7 jours : celui-ci n’existe plus');
     try {
       const f = await deps.lireMediaMessage(tenantId, m.idInterne, m.conversationId);
       if (!f) return refuser(reply, 404, 'no_media', 'ce message ne porte aucun fichier reçu');
@@ -120,7 +120,7 @@ export function registerV1Conversations(app: FastifyInstance, deps: V1Conversati
         return refuser(reply, 422, 'media_unavailable', `fichier trop lourd (${Math.round(err.octets / 1024 / 1024)} Mo, maximum ${Math.round(err.plafond / 1024 / 1024)} Mo)`);
       }
       journaliser('error', 'v1_media_illisible', { err, tenantId, messageId: m.idInterne });
-      return refuser(reply, 422, 'media_unavailable', 'Meta n’a pas rendu ce fichier : réessayez dans un instant');
+      return refuser(reply, 422, 'media_unavailable', 'ce fichier n’a pas pu être lu : réessayez dans un instant');
     }
   });
 }

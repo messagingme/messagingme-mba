@@ -8,3 +8,6 @@ export function couperSansDemi(texte: string, max: number): string {
   const derniere = texte.charCodeAt(max - 1);
   return texte.slice(0, derniere >= 0xd800 && derniere <= 0xdbff ? max - 1 : max);
 }
+
+/** Un texte venu du dehors que Postgres accepte : ni caractère nul, ni moitié de caractère (un collage coupé à la longueur permise). */
+export const texteSain = (v: string): string => Buffer.from(v, 'utf8').toString('utf8').replaceAll('\u0000', '').trim();

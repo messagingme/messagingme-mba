@@ -6,6 +6,7 @@ import { depsEntrantDuSite, traiterEntrantDuSite, type JobEntrantDuSite } from '
 import { config } from '../../src/config';
 import { canalDuFil } from '../../src/crm/identity';
 import { construireSocle } from '../../src/socle';
+import { creerRangementParLesParcours } from '../../src/webhooks/rangement-par-le-parcours';
 import { avanceDuParcours } from '../../src/webhooks/workflow-advance';
 import { creerBoutonApresParcours } from '../../src/workflow/bouton-apres-parcours';
 import { PgBoutonApresParcours } from '../../src/workflow/bouton-apres-parcours.pg';
@@ -22,8 +23,8 @@ export function receptionDuSite(pool: Pool) {
     pool, queue: { enqueue: async (file, job) => { enfiles.push({ file, job }); } },
     config: { ...config, DRY_RUN: 'false', ENCRYPTION_KEY: config.ENCRYPTION_KEY || 'a'.repeat(64) },
   });
-  const { contactStore, inboxStore, automationStore, offres, fil, auditStore, workflowStore, nodeEventStore } = socle;
-  const { executor, lancements, runStore, buildEvalContext, etiquettes } = socle.workflowRuntime;
+  const { contactStore, inboxStore, automationStore, offres, fil, auditStore, workflowStore, nodeEventStore, flowStore } = socle;
+  const { executor, lancements, runStore, buildEvalContext, etiquettes, ecrituresDeFiche } = socle.workflowRuntime;
   const runner: AutomationRunnerDeps = {
     contacts: contactStore, automations: automationStore, offres,
     maxFiresPerHour: config.AUTOMATION_MAX_FIRES_PER_HOUR, defaultCooldownSeconds: config.AUTOMATION_COOLDOWN_SECONDS,
@@ -43,6 +44,14 @@ export function receptionDuSite(pool: Pool) {
       detenteur: fil,
     },
     parcoursEnAttente: async (t, w) => (await runStore.findWaitingByWaId(t, w)) !== null,
+    formulaires: {
+      lookup: flowStore, writer: contactStore, audit: (t, acteur, action, cible, detail) => auditStore.record(t, acteur, action, cible, detail),
+      parcours: creerRangementParLesParcours({
+        trouverEnAttente: (t, w) => runStore.findWaitingByWaId(t, w),
+        graphe: async (t, id) => (await workflowStore.getById(id, t))?.graph ?? null,
+        ecrire: (t, w, cle, valeur) => ecrituresDeFiche.setField(t, w, cle, valeur),
+      }),
+    },
     avance: {
       advance: avanceDuParcours({
         trouverEnAttente: (t, w) => runStore.findWaitingByWaId(t, w),

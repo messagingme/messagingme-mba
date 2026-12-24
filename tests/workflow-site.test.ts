@@ -225,7 +225,7 @@ describe('ce qui n’existe que sur WhatsApp ne retient pas un visiteur', () => 
       edges: [e('accueil', 'devis', 'btn:0'), e('devis', 'merci')],
     };
     for (const actif of [true, false]) {
-      const p = monter(graphe, { mbaActifPour: async () => actif, sendFlow: async () => 'le chat du site n’affiche pas encore les formulaires' });
+      const p = monter(graphe, { mbaActifPour: async () => actif, sendFlow: async () => 'le chat du site n’affiche pas un formulaire écrit en JSON ou créé dans WhatsApp Manager' });
       await p.demarrer(VISITEUR);
       await p.ex.advance('t1', VISITEUR, 'm1', 'btn:0');
       expect(p.trace.at(-1), String(actif)).toBe('équipe');

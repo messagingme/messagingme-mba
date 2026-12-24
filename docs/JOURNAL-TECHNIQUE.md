@@ -5,6 +5,31 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : le chat du site, lot 3, un visiteur remplit un formulaire et joint un fichier (fermé à tous)
+
+Plan `docs/superpowers/plans/2026-12-24-live-chat-lot-3-formulaires-et-fichiers.md`. Aucune migration : les fichiers se rangent dans
+`documents_contact` (0291), qui savait déjà garder un fichier par personne, l'effacer avec elle et le balayer à échéance.
+
+- **WhatsApp dessinait le formulaire et jugeait la saisie, le site demande les deux.** Le navigateur guide avec ses propres règles, notre
+  serveur décide sur le formulaire qu'il relit. Un test donne les mêmes saisies aux deux : ce que l'un laisse partir, l'autre le garde.
+- **Un formulaire que nous ne savons pas dessiner se refuse à l'envoi**, là où l'équipe prend la suite : montré quand même, il laisserait
+  le visiteur devant un bouton mort.
+- **Le nom et le type d'un fichier sont ce que le navigateur en dit** : ni l'un ni l'autre ne compte. Un script est aussi du texte, et qui
+  l'enregistrerait sous son nom l'exécuterait ; l'extension est donc celle de ce que sont ses octets.
+- **Le corps se lit en dernier** : Fastify l'aurait lu avant la première vérification. Quatre dépôts à la fois par copie, sinon quelques
+  dizaines d'inconnus rempliraient la mémoire de l'API avec des fichiers qu'elle refuserait ensuite.
+- **Trouvé en passant, au lot 2** : le panneau rouvert tout seul à chaque page prenait le clavier à la page du client. La bulle dit
+  maintenant si la personne vient de l'ouvrir.
+- **La relecture** : aucun rouge, douze jaunes, dix levés avant de partir. Le plus coûteux existait déjà sur WhatsApp : un vocal que
+  l'agent IA n'arrive pas à transcrire en 25 secondes se retentait à chaque message, un jour durant, sur notre clé. Il se tente deux fois.
+- **Couper une connexion n'est pas répondre** : un envoi trop lent finissait coupé, le panneau y lisait une panne et recommençait. Quitter
+  la boucle de lecture laisse la connexion ouverte ; détruire le flux la ferme avant la réponse.
+- **Un vocal d'Android est un MP4 comme une vidéo**, jusqu'à la marque de son enveloppe : seules ses pistes disent qu'il n'a pas d'image.
+- **Soixante-seize scénarios réels, joués branche par branche vers un numéro puis vers un visiteur** (658 chemins, chacun par sa
+  réception, attentes, formulaires, fichiers et sorties d'agent compris) : tout modèle qui salue par le nom était refusé au visiteur.
+  WhatsApp donne toujours un nom, le site jamais, et aucun test ne le disait. Le nom s'y efface ; seuls les formulaires écrits en JSON
+  diffèrent encore.
+
 ## 2026-12-24 : le chat du site, lot 2, un visiteur peut discuter (fermé à tous)
 
 La porte et la réception, le panneau et la bulle, puis la console et l'API (plan

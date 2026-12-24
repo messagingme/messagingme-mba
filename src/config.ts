@@ -237,6 +237,10 @@ export const schema = z.object({
   /** Ce qu'un visiteur du site envoie au plus, par minute et par jour (UTC). 0 retire la fenêtre. */
   CHAT_SITE_MESSAGES_PAR_MINUTE: z.coerce.number().int().min(0).default(20),
   CHAT_SITE_MESSAGES_PAR_JOUR: z.coerce.number().int().min(0).default(200),
+  /** Combien de ses messages peuvent être des fichiers, par jour. 0 retire la fenêtre. */
+  CHAT_SITE_FICHIERS_PAR_JOUR: z.coerce.number().int().min(0).default(10),
+  /** La place des fichiers reçus par le chat, en Mo et par espace (chacun est gardé sept jours). 0 ferme l'envoi de fichiers, pas le chat. */
+  CHAT_SITE_FICHIERS_MO: z.coerce.number().int().min(0).default(500),
   /** Combien de nouveaux visiteurs un espace reçoit au plus par heure, depuis un même réseau et en tout. 0 retire la fenêtre. */
   CHAT_SITE_NOUVEAUX_PAR_RESEAU: z.coerce.number().int().min(0).default(20),
   CHAT_SITE_NOUVEAUX_PAR_ESPACE: z.coerce.number().int().min(0).default(200),

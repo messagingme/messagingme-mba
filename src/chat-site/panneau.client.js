@@ -10,6 +10,7 @@
 (function () {
   'use strict';
   const C = JSON.parse(document.getElementById('config').textContent);
+  const MO = C.fichiers ? C.fichiers.max / 1048576 : 0;
   const TEXTES = {
     fr: {
       chat: 'Chat', accueil: 'Bonjour, comment pouvons-nous vous aider ?', fermer: 'Fermer le chat', menu: 'Plus d’options',
@@ -20,6 +21,15 @@
       points: 'Une réponse arrive', choix: 'Réponses proposées', document: 'Ouvrir le document', whatsapp: 'Vous préférez WhatsApp ?',
       qr: 'QR code WhatsApp, à scanner avec votre téléphone', ordinateur: 'Ouvrir WhatsApp sur cet ordinateur',
       confidentialite: 'Confidentialité', badge: 'Propulsé par Messaging Me',
+      rempli: 'Formulaire envoyé', retour: 'Écran précédent', fermer_formulaire: 'Fermer le formulaire', facultatif: 'facultatif', choisir: 'Choisir',
+      une_case: 'Cochez au moins une case.', chiffres: 'Des chiffres', au_telephone: 'Un numéro de téléphone', une_adresse: 'nom@exemple.fr',
+      formulaire: 'Une réponse ne suit pas le formulaire.', corriger: 'Corriger', pas_ouvert: 'Le formulaire ne s’est pas ouvert : réessayez.',
+      plus_propose: 'Ce formulaire n’est plus disponible : écrivez votre message.',
+      joindre: 'Joindre un fichier', image: 'Photo', video: 'Vidéo', audio: 'Audio',
+      fichier_lourd: `Ce fichier est trop lourd : ${MO} Mo au plus.`, fichier_refuse: 'Ce type de fichier n’est pas accepté.',
+      fichier_lent: 'L’envoi de ce fichier a pris trop de temps.',
+      trop_de_fichiers: 'Vous avez envoyé beaucoup de fichiers aujourd’hui : réessayez demain.',
+      fichiers_fermes: 'L’envoi de fichiers est momentanément indisponible.',
     },
     en: {
       chat: 'Chat', accueil: 'Hello, how can we help you?', fermer: 'Close the chat', menu: 'More options',
@@ -30,6 +40,15 @@
       points: 'An answer is coming', choix: 'Suggested answers', document: 'Open the document', whatsapp: 'Prefer WhatsApp?',
       qr: 'WhatsApp QR code, to scan with your phone', ordinateur: 'Open WhatsApp on this computer',
       confidentialite: 'Privacy', badge: 'Powered by Messaging Me',
+      rempli: 'Form sent', retour: 'Previous screen', fermer_formulaire: 'Close the form', facultatif: 'optional', choisir: 'Choose',
+      une_case: 'Tick at least one box.', chiffres: 'Digits', au_telephone: 'A phone number', une_adresse: 'name@example.com',
+      formulaire: 'An answer does not follow the form.', corriger: 'Correct', pas_ouvert: 'The form did not open: try again.',
+      plus_propose: 'This form is no longer available: write your message.',
+      joindre: 'Attach a file', image: 'Photo', video: 'Video', audio: 'Audio',
+      fichier_lourd: `This file is too large: ${MO} MB at most.`, fichier_refuse: 'This type of file is not accepted.',
+      fichier_lent: 'Sending this file took too long.',
+      trop_de_fichiers: 'You have sent many files today: try again tomorrow.',
+      fichiers_fermes: 'File sending is temporarily unavailable.',
     },
   };
   const francais = /^fr([-_]|$)/i.test((navigator.languages && navigator.languages[0]) || navigator.language || 'fr');
@@ -102,6 +121,16 @@
     return b;
   }
 
+  /** Le trombone de la console (Phosphor), dessiné : un caractère changerait d'aspect d'un téléphone à l'autre. */
+  function trombone() {
+    const [dessin, trait] = ['svg', 'path'].map((tag) => document.createElementNS('http://www.w3.org/2000/svg', tag));
+    dessin.setAttribute('viewBox', '0 0 256 256');
+    dessin.setAttribute('aria-hidden', 'true');
+    trait.setAttribute('d', 'M209.66,122.34a8,8,0,0,1,0,11.32l-82.05,82a56,56,0,0,1-79.2-79.21L147.67,35.73a40,40,0,1,1,56.61,56.55L105,193A24,24,0,1,1,71,159L154.3,74.38A8,8,0,1,1,165.7,85.6L82.39,170.31a8,8,0,1,0,11.27,11.36L192.93,81A24,24,0,1,0,159,47L59.76,147.68a40,40,0,1,0,56.53,56.62l82.06-82A8,8,0,0,1,209.66,122.34Z');
+    dessin.appendChild(trait);
+    return dessin;
+  }
+
   document.documentElement.lang = francais ? 'fr' : 'en';
   document.title = C.nom || T.chat;
   const tete = peindre(el('header', 'tete'));
@@ -143,6 +172,20 @@
   champ.setAttribute('aria-label', T.message);
   const envoi = peindre(el('button', '', T.envoyer));
   envoi.type = 'submit';
+  if (C.fichiers) {
+    const choix = Object.assign(el('input'), { type: 'file', accept: C.fichiers.accepte, hidden: true });
+    choix.addEventListener('change', () => {
+      const f = choix.files[0];
+      choix.value = ''; // sinon, le même fichier choisi deux fois ne dirait rien la seconde
+      if (f && f.size > C.fichiers.max) prevenir(T.fichier_lourd);
+      else if (f) envoyer('', { fichier: f });
+    });
+    const joindre = bouton('', 'joindre', () => choix.click());
+    joindre.setAttribute('aria-label', T.joindre);
+    joindre.appendChild(trombone());
+    saisie.appendChild(joindre);
+    saisie.appendChild(choix);
+  }
   saisie.appendChild(champ);
   saisie.appendChild(envoi);
 
@@ -234,18 +277,20 @@
     return m;
   }
   function remplir(n, c, m) {
-    if (c.texte || c.titre || c.fichier || c.pied) {
+    if (c.texte || c.titre || c.fichier || c.pied || c.joint) {
       const bulle = el('div', 'bulle');
       if (m.de === 'visiteur') peindre(bulle);
       if (c.titre) bulle.appendChild(el('p', 'titre', c.titre));
       if (c.fichier) bulle.appendChild(fichier(c.fichier, m));
+      if (c.joint) joindreA(bulle, c.joint);
       poserTexte(bulle, c.texte || '');
       if (c.pied) bulle.appendChild(el('p', 'pied', c.pied));
       n.appendChild(bulle);
     }
     const lignes = c.liste ? c.liste.lignes.map((l) => ({ id: l.id, texte: l.titre, description: l.description })) : [];
     const choix = (c.boutons || []).concat(lignes).filter((b) => b.lien === undefined || estWeb(b.lien));
-    if (choix.length > 0) n.appendChild(groupe(c.liste ? c.liste.bouton : T.choix, choix.map((b) => (b.lien === undefined ? reponse(b, m) : lien(b.texte, b.lien)))));
+    const poserChoix = (b) => (b.lien !== undefined ? lien(b.texte, b.lien) : b.formulaire !== undefined ? versLeFormulaire(b, m) : reponse(b, m));
+    if (choix.length > 0) n.appendChild(groupe(c.liste ? c.liste.bouton : T.choix, choix.map(poserChoix)));
   }
   function groupe(nom, noeuds) {
     const zone = el('div', 'choix');
@@ -254,11 +299,15 @@
     for (const n of noeuds) zone.appendChild(n);
     return zone;
   }
+  /** Tout de suite : un second appui, sur ce bouton ou sur son voisin, ne fait rien. */
+  function bloquer(m, oui) {
+    for (const n of m.boutons) n.disabled = oui;
+  }
   function reponse(b, m) {
     const n = bouton(b.texte, '', () => {
-      for (const autre of m.boutons) autre.disabled = true; // tout de suite : un second appui n'envoie rien
+      bloquer(m, true);
       n.className = 'pris';
-      envoyer(b.texte, { id: b.id, message: m.id });
+      envoyer(b.texte, { appui: { id: b.id, message: m.id } });
     });
     if (b.description) n.appendChild(el('small', '', b.description));
     m.boutons.push(n);
@@ -279,6 +328,19 @@
     m.fichiers.push(n);
     return n;
   }
+  /** Ce que LUI a joint : sa photo tant que la page la tient (`apercu`), sinon ce que c'est, ou le nom d'un document. */
+  function joindreA(bulle, { type, nom, apercu }) {
+    const dit = el('p', 'joint', nom || T[type]);
+    if (!apercu) {
+      bulle.appendChild(dit);
+      return;
+    }
+    const n = Object.assign(el('img', 'joint'), { alt: dit.textContent, src: URL.createObjectURL(apercu) });
+    const rendre = () => URL.revokeObjectURL(n.src);
+    n.addEventListener('load', () => { rendre(); suivre(); });
+    n.addEventListener('error', () => { rendre(); n.remove(); bulle.appendChild(dit); });
+    bulle.appendChild(n);
+  }
   function adresser(n, f) {
     n[f.type === 'document' ? 'href' : 'src'] = `${CHEMIN}/fichiers/${encodeURIComponent(f.adresse)}`;
   }
@@ -296,7 +358,7 @@
   function commencer() {
     if (C.ouverture) ouverture = poser({ id: null, de: 'site', contenu: C.ouverture });
     else if (C.phrases.length > 0) {
-      phrases = groupe(T.choix, C.phrases.map((p) => bouton(p, '', () => { if (phrases) envoyer(p, null); })));
+      phrases = groupe(T.choix, C.phrases.map((p) => bouton(p, '', () => { if (phrases) envoyer(p); })));
       fil.insertBefore(phrases, points);
     }
   }
@@ -312,6 +374,8 @@
     ouverture = phrases = dernierEnvoye = null;
     vu = toutLu = dernierEnvoi = dernierEchange = 0;
     enRoute = enLecture = sansReponse = false;
+    for (const b of boites) b.remove();
+    boites = [];
     fil.textContent = '';
     points.hidden = true;
     fil.appendChild(points);
@@ -340,17 +404,23 @@
 
   // ------------------------------------------------------------------------------------------------ envoyer
 
-  function envoyer(texte, appui) {
+  /** `geste` : ce qu'il a touché (`appui`), rempli (`formulaire`) ou joint (`fichier`), s'il n'a pas écrit. `corriger` : rouvrir ce qu'il a rempli. */
+  function envoyer(texte, geste, corriger) {
     prevenir('');
     retirerLesPhrases();
-    const m = poser({ de: 'visiteur', contenu: { texte } });
+    const m = poser({ de: 'visiteur', contenu: { texte, joint: geste && geste.fichier && jointDe(geste.fichier) } });
     m.numero = alea();
-    m.corps = { numero: m.numero, texte, appui, ouvertureVue: ouverture !== null };
+    m.corps = { numero: m.numero, texte, appui: null, ...geste, ouvertureVue: ouverture !== null };
+    m.corriger = corriger;
     m.suite = el('p', 'suite');
     m.noeud.appendChild(m.suite);
     poses.set(m.numero, m);
     descendre();
     mettreEnAttente(m);
+  }
+  function jointDe(f) {
+    const type = (/^(image|video|audio)\//.exec(f.type) || [])[1];
+    return type ? { type, apercu: type === 'image' && f } : { type: 'document', nom: f.name };
   }
   function mettreEnAttente(m) {
     m.essais = 0;
@@ -375,7 +445,8 @@
         continue; // sous le même numéro : arrivé la première fois, il n'arrive pas deux fois
       }
       if (issue === 'conversation_effacee') {
-        recommencer(T.conversation_effacee, m.corps.appui ? '' : m.corps.texte);
+        // Un appui ou un formulaire n'est pas un texte à lui rendre ; un fichier n'en a pas.
+        recommencer(T.conversation_effacee, m.corps.appui || m.corps.formulaire ? '' : m.corps.texte);
         return;
       }
       attente.shift();
@@ -391,25 +462,32 @@
     }
     enRoute = false;
   }
+  /** Renvoyé tel quel, il serait refusé de même. */
+  const SANS_REPRISE = ['appui', 'indisponible', 'fichier_lourd', 'fichier_refuse', 'trop_de_fichiers', 'fichiers_fermes'];
   function rater(m, issue) {
     m.suite.className = 'suite echec';
     m.suite.textContent = `${T[issue] || T.panne} `;
-    if (issue !== 'appui' && issue !== 'indisponible') {
+    if (issue === 'formulaire') {
+      if (m.corriger) m.suite.appendChild(bouton(T.corriger, '', () => { m.noeud.remove(); poses.delete(m.numero); m.corriger(); }));
+    } else if (!SANS_REPRISE.includes(issue)) {
       m.suite.appendChild(bouton(T.reessayer, '', (b) => { b.disabled = true; mettreEnAttente(m); }));
     }
   }
   /** `ok`, le code du refus, ou `panne` : le réseau, ou une réponse qui ne vient pas de nous. */
-  async function poster(corps) {
+  async function poster({ fichier: octets, ...corps }) {
     const preuve = jeton ? '' : await jetonDuDefi();
     if (preuve === null) return 'defi';
     const naissance = jeton ? null : { cle, defi: preuve };
+    // Un fichier est le corps de sa requête ; ce qui l'accompagne passe dans un en-tête, encodé parce qu'un nom a des accents.
+    const type = octets ? 'application/octet-stream' : 'application/json';
+    const entetes = octets ? { 'x-chat-envoi': encodeURIComponent(JSON.stringify({ ...corps, nom: octets.name, naissance })) } : {};
     let r;
     let lu = null;
     try {
-      r = await fetch(`${CHEMIN}/messages`, {
+      r = await fetch(`${CHEMIN}/${octets ? 'fichiers' : 'messages'}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-chat-jeton': jeton || '' },
-        body: JSON.stringify({ ...corps, naissance }),
+        headers: { 'content-type': type, 'x-chat-jeton': jeton || '', ...entetes },
+        body: octets || JSON.stringify({ ...corps, naissance }),
       });
       lu = await r.json();
     } catch (e) { /* une panne, dite plus bas */ }
@@ -479,7 +557,194 @@
     cadreDuDefi = undefined;
   }
 
+  // ------------------------------------------------------------------------------------------------ remplir un formulaire
+
+  /** Les formulaires déjà ouverts : refermés, ils gardent leur saisie tant que la page est là. */
+  let boites = [];
+  /** Ce qu'une saisie doit être. Le navigateur aide, avec les règles du serveur (`src/chat-site/formulaire.ts`) ; lui seul décide. */
+  const SAISIES = {
+    date: { type: 'date' },
+    email: { type: 'email', autocomplete: 'email', pattern: '[^\\s@]+@[^\\s@]+\\.[^\\s@]+', title: T.une_adresse },
+    phone: { type: 'tel', autocomplete: 'tel', pattern: '(?=(?:\\D*\\d){6})[+\\d\\s\\(\\)\\.\\/\\-]+', title: T.au_telephone },
+    number: { inputMode: 'decimal', pattern: '-?\\d+(?:[.,]\\d+)?', title: T.chiffres },
+    passcode: { type: 'password', autocomplete: 'one-time-code', inputMode: 'numeric', pattern: '\\d+', title: T.chiffres },
+  };
+
+  /** Un élément : son nœud et, pour un champ, sa clé, ses contrôles et ce qu'ils valent. */
+  function element(x) {
+    if (x.kind === 'image') return { noeud: Object.assign(el('img'), { alt: '', src: `data:image/${x.src.startsWith('/9j/') ? 'jpeg' : 'png'};base64,${x.src}` }), controles: [] };
+    if (x.kind !== 'field') return { noeud: el({ heading: 'h3', subheading: 'h4' }[x.kind] || 'p', x.kind, x.text), controles: [] };
+    const libelle = x.required ? x.label : `${x.label} (${T.facultatif})`;
+    const cocher = (type, texte) => {
+      const n = el('label', 'case');
+      const i = Object.assign(el('input'), { type, name: x.key, value: texte, required: x.required && type !== 'checkbox' });
+      n.appendChild(i);
+      n.appendChild(el('span', '', texte));
+      return [n, i];
+    };
+    if (x.type === 'optin') {
+      const [noeud, i] = cocher('checkbox', x.label);
+      i.required = x.required;
+      return { noeud, cle: x.key, controles: [i], lire: () => i.checked === true };
+    }
+    if (x.type === 'radio' || x.type === 'checkbox') {
+      const noeud = el('fieldset');
+      noeud.appendChild(el('legend', '', libelle));
+      const controles = x.options.map((o) => {
+        const [n, i] = cocher(x.type, o);
+        noeud.appendChild(n);
+        return i;
+      });
+      return { noeud, cle: x.key, controles, lire: () => {
+        const pris = controles.filter((i) => i.checked).map((i) => i.value);
+        if (x.type === 'radio') return pris[0];
+        // Le navigateur sait exiger une case, pas « au moins une » d'un groupe.
+        controles[0].setCustomValidity(x.required && pris.length === 0 ? T.une_case : '');
+        return pris;
+      } };
+    }
+    const noeud = el('label', 'champ', libelle);
+    const i = Object.assign(el({ dropdown: 'select', textarea: 'textarea' }[x.type] || 'input'), SAISIES[x.type], { required: x.required });
+    if (x.type === 'dropdown') for (const o of [''].concat(x.options)) i.appendChild(Object.assign(el('option', '', o || T.choisir), { value: o }));
+    else if (x.type !== 'date') i.maxLength = x.type === 'textarea' ? 600 : 80;
+    i.addEventListener('change', () => { i.value = i.value.trim(); }); // des espaces ne répondent à rien
+    noeud.appendChild(i);
+    return { noeud, cle: x.key, controles: [i], lire: () => i.value };
+  }
+
+  /** Un formulaire par-dessus le fil, un écran à la fois. Le navigateur retient ce qui manque ; `finir` reçoit les réponses. */
+  function formulaire(ecrans, depuis, finir) {
+    const boite = el('dialog');
+    let ici = 0;
+    const haut = peindre(el('header', 'tete'));
+    const icone = (signe, nom, faire) => {
+      const n = bouton(signe, 'fermer', faire);
+      n.setAttribute('aria-label', nom);
+      return n;
+    };
+    const retour = icone('‹', T.retour, () => aller(ici - 1));
+    const titre = el('h2');
+    titre.tabIndex = -1;
+    for (const n of [retour, titre, icone('×', T.fermer_formulaire, () => boite.close())]) haut.appendChild(n);
+    const f = el('form');
+    const corps = el('div', 'ecrans');
+    const champs = [];
+    const pages = ecrans.map((e, page) => {
+      const n = el('div');
+      for (const x of e.elements) {
+        champs.push({ ...element(x), si: x.visibleIf, page });
+        n.appendChild(champs[champs.length - 1].noeud);
+      }
+      corps.appendChild(n);
+      return n;
+    });
+    const suite = peindre(el('button', 'suivant'));
+    suite.type = 'submit';
+    f.appendChild(corps);
+    f.appendChild(suite);
+    boite.appendChild(haut);
+    boite.appendChild(f);
+
+    /** Dans l'ordre : un champ que sa condition masque ne montre rien à son tour, ne retient pas l'écran et ne part pas. */
+    function reponses() {
+      const valeurs = Object.create(null);
+      for (const c of champs) {
+        const lue = c.si && (valeurs[c.si.fieldKey] === undefined && typeof c.si.value === 'boolean' ? false : valeurs[c.si.fieldKey]);
+        const montre = !c.si || (lue === c.si.value) === (c.si.op === 'eq');
+        c.noeud.hidden = !montre;
+        for (const n of c.controles) n.disabled = !montre || c.page !== ici;
+        if (montre && c.cle) valeurs[c.cle] = c.lire();
+      }
+      return valeurs;
+    }
+    function aller(vers) {
+      ici = vers;
+      pages.forEach((n, page) => { n.hidden = page !== ici; });
+      retour.hidden = ici === 0;
+      titre.textContent = ecrans[ici].titre;
+      boite.setAttribute('aria-label', ecrans[ici].titre);
+      suite.textContent = ecrans[ici].bouton;
+      reponses();
+      corps.scrollTop = 0;
+      titre.focus();
+    }
+    f.addEventListener('input', reponses);
+    f.addEventListener('change', reponses);
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (ici < ecrans.length - 1) {
+        aller(ici + 1);
+        return;
+      }
+      const valeurs = reponses();
+      boite.close();
+      finir(valeurs);
+    });
+    document.body.appendChild(boite);
+    boites.push(boite);
+    return () => {
+      depuis.focus(); // la boîte lui rendra le clavier en se fermant ; désactivé pendant la lecture, il l'avait perdu
+      boite.showModal();
+      aller(ici);
+    };
+  }
+
+  /** Le bouton d'un message qui ouvre un formulaire. */
+  function versLeFormulaire(b, m) {
+    let ouvrirLe = null;
+    const n = bouton(b.texte, '', async () => {
+      prevenir('');
+      if (!el('dialog').showModal) { // un Safari d'avant 2022
+        prevenir(T.plus_propose);
+        return;
+      }
+      if (ouvrirLe === null) {
+        bloquer(m, true);
+        const debut = epoque;
+        const lu = await demander(`/formulaires/${encodeURIComponent(b.formulaire)}?message=${encodeURIComponent(m.id)}`);
+        if (debut !== epoque) return;
+        bloquer(m, false);
+        if (toutArreter(lu.code)) return;
+        if (lu.code) {
+          prevenir({ appui: T.plus_propose, trop: T.trop }[lu.code] || T.pas_ouvert);
+          return;
+        }
+        ouvrirLe = formulaire(lu.ecrans, n, (valeurs) => {
+          bloquer(m, true);
+          n.className = 'pris';
+          envoyer(T.rempli, { formulaire: { id: b.formulaire, message: m.id, valeurs } }, () => {
+            bloquer(m, false);
+            n.className = '';
+            ouvrirLe();
+          });
+        });
+      }
+      ouvrirLe();
+    });
+    m.boutons.push(n);
+    return n;
+  }
+
   // ------------------------------------------------------------------------------------------------ relire
+
+  /** Ce que rend la porte ; ou `{ code }`, son refus, ou `panne` : le réseau, ou une réponse qui ne vient pas de nous. */
+  async function demander(suite) {
+    try {
+      const r = await fetch(CHEMIN + suite, { headers: { 'x-chat-jeton': jeton || '' } });
+      const lu = await r.json();
+      if (r.ok && lu) return lu;
+      return { code: (lu && lu.code) || 'panne' };
+    } catch (e) {
+      return { code: 'panne' };
+    }
+  }
+  /** Deux refus valent pour tout le panneau, d'où qu'ils viennent. */
+  function toutArreter(code) {
+    if (code === 'conversation_effacee') recommencer(T.conversation_effacee);
+    else if (code === 'indisponible') fermerLaPorte();
+    else return false;
+    return true;
+  }
 
   /** 0,7 s quand une réponse est attendue, 2 s pendant l'échange, 10 s après cinq minutes de silence. */
   function rythme() {
@@ -497,20 +762,12 @@
     const debut = epoque;
     // Tout le fil à l'ouverture, puis de loin en loin : les adresses de ses fichiers se renouvellent.
     const tout = Date.now() - toutLu > 10 * MINUTE;
-    let r;
-    let lu = null;
-    try {
-      r = await fetch(`${CHEMIN}/messages${tout ? '' : `?depuis=${vu}`}`, { headers: { 'x-chat-jeton': jeton } });
-      lu = await r.json();
-    } catch (e) { /* une panne, dite plus bas */ }
+    const lu = await demander(`/messages${tout ? '' : `?depuis=${vu}`}`);
     if (debut !== epoque) return;
     enLecture = false;
-    if (r && r.ok && lu) {
-      recevoir(lu, tout);
-      programmer(rythme());
-    } else if (lu && lu.code === 'conversation_effacee') recommencer(T.conversation_effacee);
-    else if (lu && lu.code === 'indisponible') fermerLaPorte();
-    else programmer(lu && lu.code === 'trop' ? 30000 : 10000);
+    if (toutArreter(lu.code)) return;
+    if (!lu.code) recevoir(lu, tout);
+    programmer(!lu.code ? rythme() : lu.code === 'trop' ? 30000 : 10000);
   }
   function recevoir(lu, tout) {
     const premiere = toutLu === 0;
@@ -547,7 +804,7 @@
     if (!texte) return;
     champ.value = '';
     ajuster();
-    envoyer(texte, null);
+    envoyer(texte);
   }
   function ajuster() {
     champ.style.height = '';
@@ -560,18 +817,22 @@
     e.preventDefault();
     envoyerLaSaisie();
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') dire({ mm: 'fermer' }); });
+  // Un formulaire ouvert se ferme de lui-même : le chat, lui, reste.
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !boites.some((b) => b.open)) dire({ mm: 'fermer' }); });
   document.addEventListener('visibilitychange', () => { void relire(); });
 
-  /** `j` : le jeton que la bulle garde. Un autre que le nôtre vient d'un onglet voisin : c'est la même personne, on le suit. */
-  function ouvrir(j) {
+  /**
+   * `j` : le jeton que la bulle garde. Un autre que le nôtre vient d'un onglet voisin : c'est la même personne, on le suit.
+   * `geste` : la personne vient de l'ouvrir. Rouvert de lui-même à la page suivante, il ne prend pas le clavier à la page du client.
+   */
+  function ouvrir(j, geste) {
     const premiereFois = epoque === 0;
     ouvert = true;
     if (j && j !== jeton) {
       const aEnvoyer = attente;
       vider();
       jeton = j;
-      for (const m of aEnvoyer) envoyer(m.corps.texte, m.corps.appui && m.corps.appui.message ? m.corps.appui : null);
+      for (const { corps: { texte, appui, formulaire, fichier } } of aEnvoyer) envoyer(texte, { appui: appui && appui.message ? appui : null, formulaire, fichier });
     } else if (premiereFois) {
       vider();
       commencer();
@@ -579,14 +840,14 @@
     }
     dernierEchange = Date.now();
     void relire();
-    if (!TACTILE) champ.focus();
+    if (geste && !TACTILE) champ.focus();
   }
 
   window.addEventListener('message', (e) => {
     if (!DANS_UN_CADRE || !C.ouvert || e.source !== window.parent || !e.data) return;
     if (e.data.mm === 'ouvrir') {
       origine = e.origin === 'null' ? '*' : e.origin;
-      ouvrir(typeof e.data.jeton === 'string' ? e.data.jeton : null);
+      ouvrir(typeof e.data.jeton === 'string' ? e.data.jeton : null, e.data.geste === true);
     } else if (e.data.mm === 'fermer') {
       ouvert = false;
       clearTimeout(minuterie);
@@ -594,5 +855,5 @@
   });
   if (!C.ouvert) fermerLaPorte();
   dire({ mm: 'pret' });
-  if (!DANS_UN_CADRE && C.ouvert) ouvrir(null);
+  if (!DANS_UN_CADRE && C.ouvert) ouvrir(null, true);
 })();

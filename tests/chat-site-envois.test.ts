@@ -3,6 +3,8 @@ import { creerEcrireAuVisiteur, creerEnvoisDuSite, envoisSelonLAdresse, type Dep
 import { ouvertureAffichable } from '../src/chat-site/ouverture';
 import { actionOf } from '../src/workflow/engine';
 import type { WorkflowNode } from '../src/workflow/graph';
+import type { ParamSource } from '../src/crm/template';
+import type { FlowRow } from '../src/flow/store.pg';
 import { creerEnvoisDeBloc, type AffichageDuModele, type ClientDesEnvois, type DepsEnvoisDeBloc, type EnvoisDeBloc, type TplInfo } from '../src/workflow/envois-bloc';
 import { buildWorkflowRuntime } from '../src/workflow/wiring';
 import type { WorkflowExecutorDeps } from '../src/workflow/executor';
@@ -22,6 +24,10 @@ const CODE_PDF = 'p'.repeat(26);
 const IMAGE = 'https://api.exemple.fr/m/01234567890123456789abcdef.png';
 const PDF = `https://api.exemple.fr/m/${CODE_PDF}.pdf`;
 
+const FORMULAIRE: FlowRow = {
+  id: 'flow-1', tenantId: T, name: 'Devis', status: 'PUBLISHED', fields: [{ label: 'Nom', key: 'nom', type: 'text', required: true }],
+  screens: [{ elements: [{ kind: 'field', label: 'Nom', key: 'nom', type: 'text', required: true }] }], ref: 'ref-1', mapping: {}, cta: null, createdAt: '', updatedAt: '',
+};
 const LECTURE: TplInfo = { count: 0, statut: 'APPROVED', langue: 'fr', category: 'marketing', nonEnvoyable: null };
 const modele = (affichage: Partial<AffichageDuModele>, over: Partial<TplInfo> = {}): TplInfo => ({ ...LECTURE, affichage: { body: 'Bonjour', ...affichage }, ...over });
 
@@ -57,12 +63,14 @@ function monter(over: Partial<DepsEnvoisDeBloc> = {}, site: Partial<DepsEnvoisDu
   /** Ce qui s'est écrit dans le fil du visiteur. */
   const fil: Array<[string, string, Ligne]> = [];
   const ecrire = creerEcrireAuVisiteur({ recordOutboundByWaId: async (t, w, m) => { fil.push([t, w, m]); } });
+  const lireFormulaire = vi.fn(async (): Promise<FlowRow | null> => FORMULAIRE);
   const envois = envoisSelonLAdresse(creerEnvoisDeBloc(deps), creerEnvoisDuSite(deps, {
     ecrire,
     ficheDuFichier: vi.fn(async (_t: string, code: string) => (code === CODE_PDF ? { mime: 'application/pdf' as const, nom: 'Tarifs' } : { mime: 'image/png' as const, nom: 'photo' })),
+    formulaire: lireFormulaire,
     ...site,
   }));
-  return { envois, deps, meta, fil, contenu: () => fil.at(-1)?.[2].contenu };
+  return { envois, deps, meta, fil, lireFormulaire, contenu: () => fil.at(-1)?.[2].contenu };
 }
 
 beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
@@ -117,6 +125,21 @@ describe('un bloc, joué vers WhatsApp puis vers le site', () => {
     });
   });
 
+  it('un formulaire : son texte et le bouton qui l’ouvre, sans demander à Meta par quel écran il commence', async () => {
+    const m = monter();
+    const r = await jouer(m, (e, w) => e.sendFlow(T, w, 'flow-1', 'Vos coordonnées', 'Remplir'));
+    expect(r.meta).toEqual(['sendFlowMessage', { body: 'Vos coordonnées', flowId: 'flow-1', cta: 'Remplir', flowToken: expect.any(String), screen: 'FORM' }]);
+    expect(r.site).toEqual({ texte: 'Vos coordonnées', boutons: [{ texte: 'Remplir', formulaire: 'flow-1' }] });
+    expect(m.deps.ecranDEntree).toHaveBeenCalledTimes(1); // celui de WhatsApp
+    expect(m.lireFormulaire).toHaveBeenCalledWith(T, 'flow-1');
+  });
+
+  it('un modèle dont un bouton ouvre un formulaire', async () => {
+    const buttons = [{ type: 'FLOW' as const, text: 'Remplir', flowId: 'flow-1' }];
+    const r = await jouer(monter({ templateVarInfo: vi.fn(async () => modele({ buttons })) }), (e, w) => e.sendTemplate(T, w, 'devis', 'fr', buttons));
+    expect(r.site).toEqual({ texte: 'Bonjour', boutons: [{ texte: 'Remplir', formulaire: 'flow-1' }] });
+  });
+
   it('un modèle Marketing : son titre, son texte rempli, son pied et ses boutons, sans passer par l’API marketing', async () => {
     const affichage: Partial<AffichageDuModele> = {
       body: 'Bonjour {{1}}, votre devis {{2}} est prêt.', headerText: 'Votre devis', footer: 'Messaging Me',
@@ -135,6 +158,25 @@ describe('un bloc, joué vers WhatsApp puis vers le site', () => {
       titre: 'Votre devis', texte: 'Bonjour Camille, votre devis n° 12 est prêt.', pied: 'Messaging Me',
       boutons: [{ texte: 'Merci', id: 'btn:0' }, { texte: 'Le lire', lien: 'https://api.exemple.fr/r/abc/anon' }],
     });
+  });
+
+  it('🔴 un modèle qui salue par le nom : un visiteur ne l’a pas dit, le nom s’efface au lieu d’arrêter le scénario', async () => {
+    const saluer = async (waId: string, body: string, profile_name: string | null, source: ParamSource = { type: 'attribute', key: 'name' }) => {
+      const m = monter({
+        templateVarInfo: vi.fn(async () => modele({ body }, { count: 1 })),
+        hintStore: { get: vi.fn(async () => [{ position: 1, source }]) },
+        contactStore: { getResolvableByPhone: vi.fn(async () => ({ phone_e164: null, bsuid: null, profile_name, fields: {} })) },
+      });
+      const r = await m.envois.sendTemplate(T, waId, 'devis', 'fr', []);
+      return typeof r === 'string' ? r : (m.contenu() as { texte: string }).texte;
+    };
+    expect(await saluer(VISITEUR, 'Bonjour {{1}}, un devis ?', null)).toBe('Bonjour, un devis ?');
+    expect(await saluer(VISITEUR, 'Bonjour {{1}} !', '')).toBe('Bonjour !');
+    expect(await saluer(VISITEUR, 'Bonjour {{1}} !', 'Camille')).toBe('Bonjour Camille !');
+    // Le nom seul : WhatsApp refuse toujours un contact sans nom, et une autre donnée absente arrête le scénario des deux côtés.
+    const refus = 'template « devis » : ce contact n\'a pas de valeur pour la ou les variables {{1}}';
+    expect(await saluer(NUMERO, 'Bonjour {{1}} !', null)).toBe(refus);
+    expect(await saluer(VISITEUR, 'Votre rendez-vous : {{1}}.', null, { type: 'field', key: 'date_rdv' })).toBe(refus);
   });
 
   it('un modèle à image, et un carousel : chaque visuel par son adresse', async () => {
@@ -248,14 +290,21 @@ describe('ce que le site refuse de lui-même, là où Meta aurait tranché', () 
     expect(await refus(modele({ buttons: [{ type: 'URL', text: 'Voir', url: 'https://exemple.fr/{{1}}' }] }))).toBe(manque);
   });
 
-  it('un formulaire, par un bloc, un bouton de modèle ou une carte', async () => {
-    const formulaire = 'le chat du site n’affiche pas encore les formulaires';
-    const m = monter();
-    expect(await m.envois.sendFlow(T, VISITEUR, 'flow-1', 'Remplissez', 'Ouvrir')).toBe(formulaire);
-    expect(m.meta).toEqual([]);
-    expect(await refus(modele({ buttons: [{ type: 'FLOW', text: 'Ouvrir' }] }))).toBe(`template « devis » : ${formulaire}`);
-    const cards: OutboundCarouselCard[] = [{ mediaUrl: IMAGE, buttons: [{ type: 'FLOW', text: 'Ouvrir' }] }];
-    expect(await refus(modele({ carousel: { cards } }, { carousel: { cards } }))).toBe(`template « devis » : ${formulaire}`);
+  it('🔴 un formulaire que le panneau n’affiche pas, par un bloc ou par un bouton de modèle : le visiteur aurait un bouton mort', async () => {
+    const cas: Array<[FlowRow | null, string]> = [
+      [null, 'ce formulaire n’existe pas dans cet espace'],
+      [{ ...FORMULAIRE, status: 'DRAFT' }, 'ce formulaire n’est pas publié'],
+      [{ ...FORMULAIRE, screens: null, fields: [] }, 'le chat du site n’affiche pas un formulaire écrit en JSON ou créé dans WhatsApp Manager'],
+    ];
+    const buttons = [{ type: 'FLOW' as const, text: 'Ouvrir', flowId: 'flow-1' }];
+    for (const [formulaire, phrase] of cas) {
+      const m = monter({ templateVarInfo: async () => modele({ buttons }) }, { formulaire: async () => formulaire });
+      expect(await m.envois.sendFlow(T, VISITEUR, 'flow-1', 'Remplissez', 'Ouvrir')).toBe(phrase);
+      expect(await m.envois.sendTemplate(T, VISITEUR, 'devis', 'fr', [])).toBe(`template « devis » : ${phrase}`);
+      expect(m.fil).toEqual([]);
+    }
+    const sansBloc = monter();
+    expect(await sansBloc.envois.sendFlow(T, VISITEUR, ' ', 'Remplissez', 'Ouvrir')).toBe('le bloc « formulaire » ne désigne aucun formulaire');
   });
 
   it('🔴 un bouton d’appel ou un code à copier, que notre lecture rend comme une réponse rapide', async () => {

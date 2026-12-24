@@ -821,6 +821,7 @@ async function main(): Promise<void> {
     cle360dialog: (tenant) => metaCredentials.cle360dialog(tenant),
     global: mediaClient,
     pour360dialog: (cle) => new Media360dialogClient(cle),
+    pieces: documentsContact,
   });
   // La lecture des fils par l'API et par Claude (lot 13) : un magasin en lecture seule, filtré sur l'espace.
   const conversationsV1 = new PgConversationsV1(pool);
@@ -3851,13 +3852,18 @@ async function main(): Promise<void> {
         return etatDuScenario(wf) === 'ok' ? wf!.graph : null;
       },
       lecture: new PgLectureDuSite(pool),
+      formulaire: (tenant, flowId) => flowStore.getById(flowId, tenant),
       contacts: contactStore,
+      rangerPiece: magasinObjets !== null && config.CHAT_SITE_FICHIERS_MO > 0
+        ? (piece) => documentsContact.deposerPiece(piece, config.CHAT_SITE_FICHIERS_MO * 1024 * 1024)
+        : null,
       queue,
       secret: config.AUTH_SECRET,
       defi: turnstile && config.TURNSTILE_SITE_KEY ? { cleDuSite: config.TURNSTILE_SITE_KEY, verificateur: turnstile } : null,
       plafonds: {
         messagesParMinute: config.CHAT_SITE_MESSAGES_PAR_MINUTE,
         messagesParJour: config.CHAT_SITE_MESSAGES_PAR_JOUR,
+        fichiersParJour: config.CHAT_SITE_FICHIERS_PAR_JOUR,
         nouveauxParReseau: config.CHAT_SITE_NOUVEAUX_PAR_RESEAU,
         nouveauxParEspace: config.CHAT_SITE_NOUVEAUX_PAR_ESPACE,
       },

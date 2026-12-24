@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import { BUDGET_VOCAUX_MS, FENETRE_VOCAUX_MS, MAX_VOCAUX_PAR_TOUR, transcrireVocauxPourAgent, type DepsVocauxAgent } from '../src/agent/vocaux';
+import {
+  BUDGET_VOCAUX_MS, deuxEssaisParVocal, FENETRE_VOCAUX_MS, MAX_VOCAUX_PAR_TOUR, transcrireVocauxPourAgent, type DepsVocauxAgent,
+} from '../src/agent/vocaux';
+import { CompteurDebitMemoire } from '../src/db/debit.memoire';
 
 /**
  * La passe qui transcrit les vocaux d'un contact AVANT un tour d'agent (2026-12-10) : bornée (chaque transcription se
@@ -64,5 +68,29 @@ describe('transcrireVocauxPourAgent', () => {
     };
     await expect(transcrireVocauxPourAgent(d, 't1', '33600000000', MAINTENANT)).resolves.toBeUndefined();
     expect(transcrits).toEqual([]);
+  });
+});
+
+describe('deuxEssaisParVocal', () => {
+  it('🔴 un vocal qui n’aboutit jamais se tente deux fois, et non à chaque message : un essai coupé se paie sur notre clé', async () => {
+    const essais: string[] = [];
+    const d: DepsVocauxAgent = {
+      vocauxSansTranscription: async () => ['m2', 'm1'],
+      transcrire: deuxEssaisParVocal(new CompteurDebitMemoire(() => MAINTENANT), async (_t, id) => { essais.push(id); throw new Error('25 s dépassées'); }),
+    };
+    for (let message = 0; message < 5; message += 1) await transcrireVocauxPourAgent(d, 't1', '33600000000', MAINTENANT);
+    expect(essais).toEqual(['m2', 'm1', 'm2', 'm1']);
+  });
+
+  it('un essai qui ne se compte pas ne part pas, et l’agent répond quand même', async () => {
+    const essais: string[] = [];
+    const muet = { compter: async () => { throw new Error('pooler injoignable'); } };
+    const d: DepsVocauxAgent = { vocauxSansTranscription: async () => ['m1'], transcrire: deuxEssaisParVocal(muet, async (_t, id) => { essais.push(id); }) };
+    await expect(transcrireVocauxPourAgent(d, 't1', '33600000000', MAINTENANT)).resolves.toBeUndefined();
+    expect(essais).toEqual([]);
+  });
+
+  it('🔴 le worker y passe, sur le compteur commun aux copies', () => {
+    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/transcrire: deuxEssaisParVocal\(compteurDebit, /);
   });
 });

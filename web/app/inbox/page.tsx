@@ -1343,7 +1343,10 @@ function VocalMessage({ session, conversationId, message, traduire }: {
       {expire && !url && (
         <p className="flex items-center gap-1 text-xs italic opacity-80" data-testid={`vocal-expire-${message.id}`}>
           <Icone nom="micro" taille="petite" />
-          {t(
+          {message.channel === 'site' ? t(
+            `Fichier expiré : les pièces jointes d’un visiteur se gardent ${DUREE_MEDIA_RECU_JOURS_AFFICHEE} jours.`,
+            `File expired: a visitor’s attachments are kept for ${DUREE_MEDIA_RECU_JOURS_AFFICHEE} days.`,
+          ) : t(
             `Vocal expiré : WhatsApp ne garde les pièces jointes que ${DUREE_MEDIA_RECU_JOURS_AFFICHEE} jours.`,
             `Voice note expired: WhatsApp only keeps attachments for ${DUREE_MEDIA_RECU_JOURS_AFFICHEE} days.`,
           )}

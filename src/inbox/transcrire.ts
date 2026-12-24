@@ -154,7 +154,7 @@ export async function transcrireMessage(
   }
   if (!msg.mediaId) throw new RienATranscrire();
   // Après le cas « déjà transcrit » : une transcription faite quand le vocal existait se relit pour toujours.
-  if (msg.mediaExpire === true) throw new MediaExpire();
+  if (msg.mediaExpire === true) throw new MediaExpire(msg.mediaId);
   // Le crédit d'abord, avant même de télécharger : sans crédit, rien ne part (lot 6, C), ni au plafond d'une Entreprise.
   const acces = await deps.facturation.acces(tenantId);
   if (acces === 'epuise') throw new CreditEpuise();

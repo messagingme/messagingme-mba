@@ -13,7 +13,9 @@ const WIDGET = {
   couleur: '#25d366', position: 'bas_droite', libelle: null, avatarUrl: null, badge: true, actif: true, maxParHeure: null, createdAt: LE, updatedAt: LE,
   adresseScript: 'https://api.exemple.fr/widget/w8k2p.js', balise: '<script async></script>', waMeUrl: null, scenarioSupprime: false,
 };
-const noeud = (type: string) => ({ id: 'n1', type, data: {} });
+const noeud = (type: string, data: Record<string, unknown> = {}) => ({ id: 'n1', type, data });
+const champ = { kind: 'field', key: 'ville', label: 'Ville', type: 'text', required: true };
+const formulaire = (id: string, screens: unknown) => ({ id, name: id, status: 'PUBLISHED', fields: [], screens, createdAt: LE });
 
 /** La console d'un espace ; `chat` : ce que le serveur dit du chat. Rend les corps envoyés aux widgets, dans l'ordre. */
 async function monter(page: Page, o: { chat?: true; widgets?: unknown[] } = {}): Promise<unknown[]> {
@@ -28,9 +30,11 @@ async function monter(page: Page, o: { chat?: true; widgets?: unknown[] } = {}):
       envoyes.push(req.postDataJSON());
       return json({ widget: WIDGET }, req.method() === 'POST' ? 201 : 200);
     }
-    if (chemin.endsWith('/workflows')) return json({ workflows: [{ id: 'wf-devis', name: 'Devis', nodeCount: 2 }, { id: 'wf-form', name: 'Dossier', nodeCount: 2 }] });
+    if (chemin.endsWith('/workflows')) return json({ workflows: [{ id: 'wf-devis', name: 'Devis', nodeCount: 2 }, { id: 'wf-form', name: 'Dossier', nodeCount: 2 }, { id: 'wf-json', name: 'Écrit en JSON', nodeCount: 2 }] });
+    if (chemin.endsWith('/flows')) return json({ flows: [formulaire('f-ecrans', [{ elements: [champ] }]), formulaire('f-json', null)] });
     if (chemin.endsWith('/workflows/wf-devis')) return json({ workflow: { id: 'wf-devis', name: 'Devis', graph: { nodes: [noeud('quick_message')], edges: [] }, createdAt: LE, updatedAt: LE } });
-    if (chemin.endsWith('/workflows/wf-form')) return json({ workflow: { id: 'wf-form', name: 'Dossier', graph: { nodes: [noeud('flow')], edges: [] }, createdAt: LE, updatedAt: LE } });
+    if (chemin.endsWith('/workflows/wf-form')) return json({ workflow: { id: 'wf-form', name: 'Dossier', graph: { nodes: [noeud('flow', { flowId: 'f-ecrans' })], edges: [] }, createdAt: LE, updatedAt: LE } });
+    if (chemin.endsWith('/workflows/wf-json')) return json({ workflow: { id: 'wf-json', name: 'Écrit en JSON', graph: { nodes: [noeud('flow', { flowId: 'f-ecrans' }), noeud('flow', { flowId: 'f-json' })], edges: [] }, createdAt: LE, updatedAt: LE } });
     if (chemin.endsWith('/account-status')) return json({ hasNumber: false, phoneNumberId: null });
     if (chemin.endsWith('/unread-count')) return json({ count: 0 });
     if (chemin.endsWith('/me')) return json({ email: 'moi@e2e.test', name: 'Moi', role: 'admin' });
@@ -82,20 +86,22 @@ test.describe('Widgets : le chat sur le site', () => {
     expect((envoyes[0] as { phrase: string }).phrase).toMatch(/^Chat du site, réf\. [0-9a-f]{8}$/);
   });
 
-  test('🔴 un scénario qui contient un formulaire : l’écran prévient, pour lui seul et pour le chat seul', async ({ page }) => {
+  test('🔴 un formulaire que le chat ne sait pas afficher : l’écran prévient, pour lui seul et pour le chat seul', async ({ page }) => {
     await monter(page, { chat: true });
     await page.getByTestId('widget-nouveau').click();
     await page.getByTestId('widget-ouvre-site').check();
     await page.getByTestId('widget-devenir-scenario').check();
-    await page.getByTestId('widget-scenario').selectOption('wf-form');
+    await page.getByTestId('widget-scenario').selectOption('wf-json');
     await expect(page.getByTestId('widget-chat-formulaire')).toBeVisible();
-    // L'avertissement disparaît au changement, puis se décide à la lecture du scénario : c'est après elle qu'on regarde.
-    const lu = page.waitForResponse((r) => r.url().includes('wf-devis'));
-    await page.getByTestId('widget-scenario').selectOption('wf-devis');
-    await (await lu).finished();
-    await page.waitForTimeout(200);
-    await expect(page.getByTestId('widget-chat-formulaire')).toHaveCount(0);
-    await page.getByTestId('widget-scenario').selectOption('wf-form');
+    // L'avertissement disparaît au changement, puis se décide à la lecture du scénario et des formulaires : c'est après elle qu'on regarde.
+    for (const sain of ['wf-devis', 'wf-form']) {
+      const lus = Promise.all([sain, '/flows'].map((bout) => page.waitForResponse((r) => r.url().endsWith(bout)).then((r) => r.finished())));
+      await page.getByTestId('widget-scenario').selectOption(sain);
+      await lus;
+      await page.waitForTimeout(200);
+      await expect(page.getByTestId('widget-chat-formulaire')).toHaveCount(0);
+    }
+    await page.getByTestId('widget-scenario').selectOption('wf-json');
     await expect(page.getByTestId('widget-chat-formulaire')).toBeVisible();
     await page.getByTestId('widget-ouvre-whatsapp').check();
     await expect(page.getByTestId('widget-chat-formulaire')).toHaveCount(0);

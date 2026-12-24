@@ -59,7 +59,7 @@ export async function telechargerPieceParLien(url: string, signal: AbortSignal, 
   } catch {
     return { refus: 'la pièce n’a pas pu être téléchargée' };
   }
-  if (res.status === 410) { await res.body?.cancel().catch(() => {}); return { refus: 'la pièce a expiré chez Meta (plus de 7 jours)' }; }
+  if (res.status === 410) { await res.body?.cancel().catch(() => {}); return { refus: 'la pièce a expiré (plus de 7 jours)' }; }
   if (res.status !== 200) { await res.body?.cancel().catch(() => {}); return { refus: `la pièce n’a pas pu être téléchargée (HTTP ${res.status})` }; }
   const lu = await lireOctetsBornes(res, maxOctets);
   if (lu.trop_gros) return { refus: 'la pièce est trop lourde' };

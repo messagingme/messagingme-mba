@@ -55,7 +55,7 @@ describe('la bulle du chat', () => {
     expect(p.cadres().map((c) => [c.src, c.title, c.hidden])).toEqual([[B.page, 'Chat', false]]);
     expect(panneau.recus).toEqual([]);
     p.panneau({ mm: 'pret' });
-    expect(panneau.recus).toEqual([{ message: { mm: 'ouvrir', jeton: 'jeton-1' }, pour: NOUS }]);
+    expect(panneau.recus).toEqual([{ message: { mm: 'ouvrir', jeton: 'jeton-1', geste: true }, pour: NOUS }]);
     expect(p.bouton().attributs['aria-expanded']).toBe('true');
     // Ouvert, le panneau porte déjà le nom et la mention : la bulle reste seule dessous.
     expect(p.document.body.parClasse('ouverte')).toHaveLength(1);
@@ -75,7 +75,7 @@ describe('la bulle du chat', () => {
     expect([...p.local.contenu, ...p.session.contenu]).toEqual([[B.cle, 'jeton-1'], [B.cle, '1']]);
   });
 
-  it('🔴 la page suivante du site retrouve le chat ouvert ; une nouvelle visite, la bulle seule', () => {
+  it('🔴 la page suivante du site retrouve le chat ouvert, sans lui donner le clavier ; une nouvelle visite, la bulle seule', () => {
     const p = page();
     p.ouvrir();
     p.panneau({ mm: 'pret' });
@@ -86,7 +86,7 @@ describe('la bulle du chat', () => {
     const suivante = page({ local: p.local, session: p.session });
     expect(suivante.cadres()).toHaveLength(1);
     suivante.panneau({ mm: 'pret' });
-    expect(suivante.cadres()[0]!.contentWindow.recus.at(-1)!.message).toEqual({ mm: 'ouvrir', jeton: 'jeton-1' });
+    expect(suivante.cadres()[0]!.contentWindow.recus.at(-1)!.message).toEqual({ mm: 'ouvrir', jeton: 'jeton-1', geste: false });
     expect(page({ local: p.local }).cadres()).toHaveLength(0);
   });
 
@@ -100,7 +100,7 @@ describe('la bulle du chat', () => {
     expect(p.document.body.parClasse('ouverte')).toHaveLength(0);
     expect(panneau.recus.at(-1)!.message).toEqual({ mm: 'fermer' });
     p.bouton().cliquer();
-    expect([p.cadres().length, p.cadres()[0]!.hidden, panneau.recus.at(-1)!.message]).toEqual([1, false, { mm: 'ouvrir', jeton: 'j' }]);
+    expect([p.cadres().length, p.cadres()[0]!.hidden, panneau.recus.at(-1)!.message]).toEqual([1, false, { mm: 'ouvrir', jeton: 'j', geste: true }]);
   });
 
   it('« Nouvelle conversation » : le jeton s’oublie', () => {
@@ -119,7 +119,7 @@ describe('la bulle du chat', () => {
     p.panneau({ mm: 'jeton', jeton: 'j' });
     p.bouton().cliquer();
     p.bouton().cliquer();
-    expect(panneau.recus.at(-1)!.message).toEqual({ mm: 'ouvrir', jeton: 'j' });
+    expect(panneau.recus.at(-1)!.message).toEqual({ mm: 'ouvrir', jeton: 'j', geste: true });
   });
 
   it('un onglet voisin ouvre la conversation : le panneau ouvert la rejoint ; une autre clé ne dit rien', () => {

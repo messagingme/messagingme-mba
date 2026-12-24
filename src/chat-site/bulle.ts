@@ -59,7 +59,7 @@ ${FONCTIONS_BULLE}function monter() {
   var T = TEXTES[langue()];
   var coin = Object.prototype.hasOwnProperty.call(COINS, D.position) ? COINS[D.position] : COINS.bas_droite;
   var ORIGINE = new URL(D.page).origin;
-  var cadre = null, pret = false, ouvert = false, attente = null, memoire = null;
+  var cadre = null, pret = false, ouvert = false, attente = null, memoire = null, geste = false;
   function lire(magasin, cle) { try { return window[magasin].getItem(cle); } catch (e) { return null; } }
   function ranger(magasin, cle, valeur) {
     try { if (valeur === null) window[magasin].removeItem(cle); else window[magasin].setItem(cle, valeur); } catch (e) { /* refusé : la page s'en souvient */ }
@@ -124,7 +124,7 @@ ${FONCTIONS_BULLE}function monter() {
     cadre.hidden = !oui;
     boite.className = oui ? classe + ' ouverte' : classe;
     ligne.setAttribute('aria-expanded', oui ? 'true' : 'false');
-    dire(oui ? { mm: 'ouvrir', jeton: jeton() } : { mm: 'fermer' });
+    dire(oui ? { mm: 'ouvrir', jeton: jeton(), geste: geste } : { mm: 'fermer' });
     if (!oui) ligne.focus();
     ranger('sessionStorage', D.cle, oui && jeton() ? '1' : null);
   }
@@ -156,7 +156,7 @@ ${FONCTIONS_BULLE}function monter() {
   bulle.style.backgroundColor = D.couleur;
   bulle.appendChild(icone());
   ligne.appendChild(bulle);
-  ligne.addEventListener('click', function () { montrer(!ouvert); });
+  ligne.addEventListener('click', function () { geste = true; montrer(!ouvert); });
   boite.appendChild(ligne);
   if (D.badge) {
     var badge = document.createElement('p');
@@ -170,7 +170,7 @@ ${FONCTIONS_BULLE}function monter() {
     if (e.data.mm === 'pret') {
       pret = true;
       window.clearTimeout(attente);
-      if (ouvert) dire({ mm: 'ouvrir', jeton: jeton() });
+      if (ouvert) dire({ mm: 'ouvrir', jeton: jeton(), geste: geste });
     } else if (e.data.mm === 'jeton' && typeof e.data.jeton === 'string') {
       memoire = e.data.jeton;
       ranger('localStorage', D.cle, memoire);

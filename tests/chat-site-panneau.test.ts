@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContenuDuSite } from '../src/chat-site/contenu';
+import { validerReponse, type EcranDuSite } from '../src/chat-site/formulaire';
 import type { ConfigDuPanneau } from '../src/chat-site/page';
+import { ACCEPTE, POIDS_MAX } from '../src/chat-site/pieces';
+import type { FlowElement, FlowFieldEl, FlowFieldType } from '../src/meta/flow-json';
 import { Document, Fenetre, Noeud } from './aide/faux-navigateur';
 
 /**
@@ -13,13 +16,13 @@ const CHEMIN = '/chat/k7m2p3q4r5s6';
 const SITE = 'https://boutique.test';
 const V = `site_${'a'.repeat(32)}`;
 
-type Corps = { numero: string; texte: string; appui: { id: string; message: string | null } | null; ouvertureVue: boolean; naissance: { cle: string; defi: string } | null };
+type Corps = { numero: string; texte: string; appui: { id: string; message: string | null } | null; formulaire?: { id: string; message: string; valeurs: Record<string, unknown> }; ouvertureVue: boolean; naissance: { cle: string; defi: string } | null; nom?: string; fichier?: unknown };
 type Message = { id: string; de: 'site' | 'visiteur'; contenu: ContenuDuSite; le: number };
 type Reponse = { statut?: number; corps: Record<string, unknown> } | 'panne';
 
 const CONFIG: ConfigDuPanneau = {
   ouvert: true, nom: 'Boutique', accueil: 'Que cherchez-vous ?', phrases: ['Un devis', 'Ma commande'], ouverture: null, couleur: '#123abc',
-  badge: true, whatsapp: null, confidentialite: null, defi: null,
+  badge: true, whatsapp: null, confidentialite: null, defi: null, fichiers: { accepte: ACCEPTE, max: POIDS_MAX },
 };
 const OUVERTURE: ContenuDuSite = { texte: 'Quel projet ?', boutons: [{ id: 'btn:0', texte: 'Cuisine' }, { id: 'btn:1', texte: 'Salle de bain' }] };
 
@@ -38,30 +41,36 @@ function panneau(o: { config?: Partial<ConfigDuPanneau>; langues?: string[]; tac
   const serveur = {
     messages: [] as Message[], robot: false,
     /** Ce que rend le prochain envoi, à la place de la règle ordinaire. */
-    envois: [] as Array<Reponse | ((c: Corps) => Reponse)>,
+    envois: [] as Array<Reponse | ((c: Corps) => Reponse | Promise<Reponse>)>,
     relectures: [] as Reponse[],
+    /** Le formulaire que rend la porte, ou ce qu'elle rend à la place, une fois. */
+    ecrans: [] as EcranDuSite[],
+    ouvertures: [] as Reponse[],
     dire: (id: string, contenu: ContenuDuSite) => { serveur.messages.push({ id: `site:${id}`, de: 'site', contenu, le: Date.now() }); },
     recevoir: (c: Corps): Reponse => {
       const id = `site:${V}:${c.numero}`;
-      if (!serveur.messages.some((m) => m.id === id)) serveur.messages.push({ id, de: 'visiteur', contenu: { texte: c.texte }, le: Date.now() });
+      if (!serveur.messages.some((m) => m.id === id)) serveur.messages.push({ id, de: 'visiteur', contenu: c.fichier ? { texte: '', joint: { type: 'image' } } : { texte: c.texte }, le: Date.now() });
       return { corps: { id, ...(c.naissance ? { jeton: `jeton-${c.naissance.cle.slice(0, 4)}` } : {}) } };
     },
   };
   const posts: { corps: Corps; jeton: string }[] = [];
   const gets: { url: string; jeton: string }[] = [];
-  const fetch = async (url: string, options: { method?: string; headers: Record<string, string>; body?: string }) => {
+  const fetch = async (url: string, options: { method?: string; headers: Record<string, string>; body?: unknown }) => {
     const jeton = options.headers['x-chat-jeton']!;
     let r: Reponse;
     if (options.method === 'POST') {
-      expect(url).toBe(`${CHEMIN}/messages`);
-      const corps = JSON.parse(options.body!) as Corps;
+      const envoi = options.headers['x-chat-envoi'];
+      expect([url, options.headers['content-type']]).toEqual(envoi === undefined ? [`${CHEMIN}/messages`, 'application/json'] : [`${CHEMIN}/fichiers`, 'application/octet-stream']);
+      // Un en-tête ne porte que de l'ASCII.
+      if (envoi !== undefined) expect(envoi).toMatch(/^[!-~]+$/);
+      const corps = (envoi === undefined ? JSON.parse(options.body as string) : { ...JSON.parse(decodeURIComponent(envoi)) as object, fichier: options.body }) as Corps;
       posts.push({ corps, jeton });
       const prevu = serveur.envois.shift() ?? serveur.recevoir;
-      r = typeof prevu === 'function' ? prevu(corps) : prevu;
+      r = typeof prevu === 'function' ? await prevu(corps) : prevu;
     } else {
       gets.push({ url, jeton });
       const depuis = /\?depuis=(\d+)$/.exec(url)?.[1];
-      r = serveur.relectures.shift()
+      r = url.includes('/formulaires/') ? serveur.ouvertures.shift() ?? { corps: { ecrans: serveur.ecrans } } : serveur.relectures.shift()
         ?? { corps: { messages: serveur.messages.filter((m) => depuis === undefined || m.le > Number(depuis) - 10_000), robot: serveur.robot } };
     }
     if (r === 'panne') throw new TypeError('Failed to fetch');
@@ -94,6 +103,35 @@ function panneau(o: { config?: Partial<ConfigDuPanneau>; langues?: string[]; tac
       await vi.advanceTimersByTimeAsync(0);
     },
     suites: () => page.body.parClasse('suite').map((n) => n.textContent),
+    trombone: () => page.body.parTag('button').find((b) => b.attributs['aria-label'] === 'Joindre un fichier'),
+    selecteur: () => page.body.parTag('input').find((n) => n.type === 'file')!,
+    /** Il choisit ce fichier dans le sélecteur. */
+    joindre: async (fichier: File) => {
+      Object.assign(p.selecteur(), { files: [fichier], value: `C:\\fakepath\\${fichier.name}` }).recevoir('change');
+      await vi.advanceTimersByTimeAsync(0);
+    },
+    /** Les photos des bulles : ce qu'on en dit, et leur adresse. */
+    photos: () => page.body.parClasse('bulle').flatMap((n) => n.parTag('img')),
+    /** Le formulaire ouvert par-dessus le fil. */
+    formulaire: () => page.body.parTag('dialog').find((d) => d.open === true),
+    /** Ce que ce formulaire montre, dans l'ordre : les textes, les libellés, le bouton. */
+    montre: () => p.formulaire()!.tous().filter((n) => n.seVoit() && ['h2', 'h3', 'h4', 'p', 'label', 'legend'].includes(n.tag)).map((n) => n.textContent),
+    /** Le champ que ce libellé nomme, parmi ceux qui se voient. */
+    controle: (libelle: string) => p.formulaire()!.parTag('label').find((n) => n.seVoit() && n.textContent.startsWith(libelle))!
+      .tous().find((n) => ['input', 'select', 'textarea'].includes(n.tag))!,
+    saisir: (libelle: string, valeur: string | boolean) => {
+      const n = p.controle(libelle);
+      if (typeof valeur === 'boolean') n.checked = valeur;
+      else n.value = valeur;
+      n.remonter('input');
+      n.remonter('change');
+    },
+    /** « Continuer », ou le bouton final ; `false` : le navigateur retient le formulaire. */
+    continuer: async () => {
+      const parti = p.formulaire()!.parTag('form')[0]!.soumettre();
+      await vi.advanceTimersByTimeAsync(0);
+      return parti;
+    },
     etat: () => page.body.parClasse('etat').filter((n) => n.hidden !== true).map((n) => n.textContent).join(),
     points: () => page.body.parClasse('points')[0]!.hidden !== true,
     /** Ce que le panneau a dit à la bulle. */
@@ -138,6 +176,19 @@ describe('à l’ouverture', () => {
     expect(p.boutons()).toEqual([]);
   });
 
+  it('🔴 le clavier va au champ quand la personne ouvre le chat ; rouvert tout seul, il reste à la page du client', async () => {
+    const p = panneau();
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    await p.bulle({ mm: 'ouvrir', jeton: 'voisin' });
+    expect(p.champ.aLeFocus).toBe(false);
+    await p.bulle({ mm: 'ouvrir', jeton: 'voisin', geste: true });
+    expect(p.champ.aLeFocus).toBe(true);
+    // Au téléphone, il couvrirait la moitié de la conversation.
+    const telephone = panneau({ tactile: true });
+    await telephone.bulle({ mm: 'ouvrir', jeton: null, geste: true });
+    expect(telephone.champ.aLeFocus).toBe(false);
+  });
+
   it('🔴 il n’écoute que la page qui l’héberge', async () => {
     const p = panneau();
     await p.bulle({ mm: 'ouvrir', jeton: 'j1' }, { source: new Fenetre() });
@@ -154,7 +205,7 @@ describe('à l’ouverture', () => {
     const p = panneau({ seul: true });
     await p.attendre(0);
     expect(p.fil()).toEqual(['Que cherchez-vous ?']);
-    expect(p.page.body.parClasse('fermer')).toEqual([]);
+    expect([p.page.body.parClasse('fermer'), p.champ.aLeFocus]).toEqual([[], true]);
     await p.ecrire('bonjour');
     expect([p.posts.length, p.fenetre.recus, p.parent.recus]).toEqual([1, [], []]);
   });
@@ -327,6 +378,330 @@ describe('toucher une réponse', () => {
     p.serveur.envois = [{ statut: 409, corps: { code: 'appui' } }];
     await p.toucher('Oui');
     expect(p.suites()).toEqual(['Cette réponse n’est plus disponible : écrivez votre message. ']);
+  });
+});
+
+describe('joindre un fichier', () => {
+  const fichier = (nom: string, type: string, poids = 3): File => new File([new Uint8Array(poids)], nom, { type });
+  const PHOTO = fichier('Été à la mer.jpg', 'image/jpeg');
+
+  it('le trombone ouvre le sélecteur, sur les types que la porte prend ; l’envoi de fichiers fermé, il n’existe pas', async () => {
+    const p = await ouvert();
+    p.trombone()!.cliquer();
+    expect([p.selecteur().ouvertParLeScript, p.selecteur().accept, p.selecteur().hidden]).toEqual([true, ACCEPTE, true]);
+    const ferme = await ouvert({ config: { fichiers: null } });
+    expect([ferme.trombone(), ferme.page.body.parTag('input')]).toEqual([undefined, []]);
+  });
+
+  it('🔴 la photo part telle quelle, sous le jeton du visiteur ; il la voit tout de suite, et relue elle ne se double pas', async () => {
+    const p = await ouvert({}, 'j1');
+    await p.joindre(PHOTO);
+    expect(p.posts).toEqual([{ jeton: 'j1', corps: expect.objectContaining({ numero: expect.stringMatching(/^[0-9a-f]{32}$/), nom: 'Été à la mer.jpg', ouvertureVue: false, naissance: null }) }]);
+    expect(p.posts[0]!.corps.fichier).toBe(PHOTO);
+    const [photo] = p.photos();
+    expect([photo!.alt, String(photo!.src).startsWith('blob:'), p.suites()]).toEqual(['Photo', true, ['Envoyé']]);
+    // Vidé, le sélecteur reprend le même fichier ; affichée, la photo rend sa mémoire.
+    expect(p.selecteur().value).toBe('');
+    const rendue = vi.spyOn(URL, 'revokeObjectURL');
+    photo!.recevoir('load');
+    expect(rendue).toHaveBeenCalledWith(photo!.src);
+    rendue.mockRestore();
+    await p.attendre(3000);
+    expect(p.photos()).toHaveLength(1);
+    expect(p.fil()).toHaveLength(2);
+  });
+
+  it('🔴 en premier message, elle fait naître le visiteur, l’ouverture sous les yeux ; ce qu’il écrit ensuite attend son jeton', async () => {
+    const p = await ouvert({ config: { ouverture: OUVERTURE } });
+    await Promise.all([p.joindre(PHOTO), p.ecrire('la voici')]);
+    await p.attendre(10);
+    expect(p.posts.map(({ corps, jeton }) => [corps.nom ?? corps.texte, corps.ouvertureVue, corps.naissance === null, jeton !== ''])).toEqual([[PHOTO.name, true, false, false], ['la voici', true, true, true]]);
+    expect(p.posts[0]!.corps.naissance).toEqual({ cle: expect.stringMatching(/^[0-9a-f]{32}$/), defi: '' });
+  });
+
+  it('trop lourd : dit tout de suite, et rien ne part', async () => {
+    const p = await ouvert({}, 'j1');
+    await p.joindre(fichier('film.mp4', 'video/mp4', POIDS_MAX + 1));
+    expect([p.posts, p.fil().length, p.etat()]).toEqual([[], 1, 'Ce fichier est trop lourd : 16 Mo au plus.']);
+    await p.joindre(fichier('film.mp4', 'video/mp4', POIDS_MAX));
+    expect([p.posts.length, p.etat(), p.fil().at(-1)]).toEqual([1, '', '> Vidéo']);
+  });
+
+  it('chaque refus sous son texte ; « Réessayer » seulement quand ça peut marcher', async () => {
+    const DITS: [number, string, string][] = [
+      [413, 'fichier_lourd', 'Ce fichier est trop lourd : 16 Mo au plus. '],
+      [415, 'fichier_refuse', 'Ce type de fichier n’est pas accepté. '],
+      [422, 'fichier_lent', 'L’envoi de ce fichier a pris trop de temps. Réessayer'],
+      [429, 'trop_de_fichiers', 'Vous avez envoyé beaucoup de fichiers aujourd’hui : réessayez demain. '],
+      [503, 'fichiers_fermes', 'L’envoi de fichiers est momentanément indisponible. '],
+      [429, 'trop', 'Trop de messages pour l’instant : réessayez dans quelques minutes. Réessayer'],
+      [400, 'requete', 'Message non envoyé. Réessayer'],
+    ];
+    for (const [statut, code, dit] of DITS) {
+      const p = await ouvert({}, 'j1');
+      p.serveur.envois = [{ statut, corps: { code } }];
+      await p.joindre(PHOTO);
+      expect([p.posts.length, p.suites()], code).toEqual([1, [dit]]);
+    }
+  });
+
+  it('🔴 pendant un envoi qui dure, le fil se relit : l’équipe peut lui répondre avant la fin', async () => {
+    const p = await ouvert({}, 'j1');
+    let finir = (): void => {};
+    p.serveur.envois = [(c) => new Promise((rendre) => { finir = () => rendre(p.serveur.recevoir(c)); })];
+    await p.joindre(PHOTO);
+    p.serveur.dire('r', { texte: 'Je regarde' });
+    await p.attendre(10_000);
+    expect([p.fil().at(-1), p.suites()]).toEqual(['Je regarde', ['Envoi en cours']]);
+    finir();
+    await p.attendre(0);
+    expect(p.suites()).toEqual(['Envoyé']);
+  });
+
+  it('une panne, puis « Réessayer » : le même fichier, sous le même numéro', async () => {
+    const p = await ouvert({}, 'j1');
+    p.serveur.envois = ['panne', 'panne'];
+    await p.joindre(PHOTO);
+    await p.attendre(1500);
+    await p.toucher('Réessayer');
+    expect(p.suites()).toEqual(['Envoyé']);
+    expect([p.posts.length, new Set(p.posts.map((x) => x.corps.numero)).size, new Set(p.posts.map((x) => x.corps.fichier)).size]).toEqual([3, 1, 1]);
+  });
+
+  it('🔴 un onglet voisin a ouvert la conversation : le fichier qui attendait y part, et se voit encore', async () => {
+    const p = await ouvert();
+    p.serveur.envois = ['panne'];
+    await p.joindre(PHOTO);
+    await p.bulle({ mm: 'ouvrir', jeton: 'voisin' });
+    await p.attendre(2000);
+    expect([p.posts.at(-1)!.jeton, p.posts.at(-1)!.corps.fichier === PHOTO, p.photos().length, p.suites()]).toEqual(['voisin', true, 1, ['Envoyé']]);
+  });
+
+  it('relu, il se nomme : ce que c’est, ou le nom d’un document, en texte', async () => {
+    const p = panneau();
+    const JOINTS = [{ type: 'image' }, { type: 'video' }, { type: 'audio' }, { type: 'document', nom: '<img src=x>.pdf' }];
+    JOINTS.forEach((joint, i) => p.serveur.messages.push({ id: `site:${V}:relu${i}`, de: 'visiteur', contenu: { texte: '', joint }, le: Date.now() }));
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    expect(p.fil().slice(1)).toEqual(['> Photo', '> Vidéo', '> Audio', '> <img src=x>.pdf']);
+    expect(p.photos()).toEqual([]);
+    await p.joindre(fichier('Devis n°3.pdf', 'application/pdf'));
+    expect(p.fil().at(-1)).toBe('> Devis n°3.pdf');
+  });
+
+  it('une photo que son navigateur ne sait pas montrer : ce que c’est, à sa place', async () => {
+    const p = await ouvert({}, 'j1');
+    await p.joindre(PHOTO);
+    p.photos()[0]!.recevoir('error');
+    expect([p.photos(), p.fil().at(-1)]).toEqual([[], '> Photo']);
+  });
+
+  it('la conversation effacée pendant l’envoi : un visiteur neuf, et rien dans son champ de texte', async () => {
+    const p = await ouvert({}, 'j1');
+    p.serveur.envois = [{ statut: 410, corps: { code: 'conversation_effacee' } }];
+    await p.joindre(PHOTO);
+    expect([p.etat(), p.champ.value, p.photos()]).toEqual(['Votre conversation précédente n’existe plus.', '', []]);
+  });
+});
+
+describe('un formulaire', () => {
+  const champ = (label: string, type: FlowFieldType, sur: Partial<FlowFieldEl> = {}): FlowFieldEl =>
+    ({ kind: 'field', key: label.toLowerCase(), label, type, required: false, ...sur });
+  const ecran = (elements: FlowElement[], titre = 'Devis', bouton = 'Envoyer'): EcranDuSite => ({ titre, bouton, elements });
+  const DEUX = [
+    ecran([{ kind: 'heading', text: 'Votre projet' }, champ('Nom', 'text', { required: true }), champ('Pièce', 'radio', { options: ['Cuisine', 'Bain'], required: true }),
+      champ('Surface', 'number', { required: true, visibleIf: { fieldKey: 'pièce', op: 'eq', value: 'Cuisine' } })], 'Vous', 'Continuer'),
+    ecran([champ('Rappel', 'optin'), champ('Quand', 'dropdown', { options: ['Matin', 'Soir'], required: true, visibleIf: { fieldKey: 'rappel', op: 'eq', value: true } })], 'La suite', 'Recevoir mon devis'),
+  ];
+  const BOUTON = { texte: 'Commencer', formulaire: '123456' };
+  async function propose(ecrans: EcranDuSite[], o: Parameters<typeof panneau>[0] = {}): Promise<Panneau> {
+    const p = panneau(o);
+    p.serveur.ecrans = ecrans;
+    p.serveur.dire('f', { texte: 'Deux questions', boutons: [BOUTON, { id: 'btn:1', texte: 'Plus tard' }] });
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    await p.toucher('Commencer');
+    return p;
+  }
+
+  it('🔴 il s’ouvre par-dessus le fil, sous le jeton du visiteur ; fermé, il garde ce qui est saisi, et Échap ne ferme que lui', async () => {
+    const p = await propose(DEUX);
+    expect(p.gets.at(-1)).toEqual({ url: `${CHEMIN}/formulaires/123456?message=site%3Af`, jeton: 'j1' });
+    expect(p.montre()).toEqual(['Vous', 'Votre projet', 'Nom', 'Pièce', 'Cuisine', 'Bain']);
+    p.saisir('Nom', 'Camille');
+    p.page.recevoir('keydown', { key: 'Escape' });
+    p.formulaire()!.close();
+    expect([p.formulaire(), p.dits(), p.posts]).toEqual([undefined, [{ mm: 'pret' }], []]);
+    expect(p.boutons()[0]!.aLeFocus, 'le clavier revient au bouton').toBe(true);
+    const lectures = p.gets.length;
+    await p.toucher('Commencer');
+    expect([p.controle('Nom').value, p.gets.length]).toEqual(['Camille', lectures]);
+    p.formulaire()!.close();
+    p.page.recevoir('keydown', { key: 'Escape' });
+    expect(p.dits().at(-1)).toEqual({ mm: 'fermer' });
+  });
+
+  it('🔴 deux écrans : on avance, on revient, rien ne se perd ; tout part ensemble, une fois, et le bouton est pris', async () => {
+    const p = await propose(DEUX);
+    p.saisir('Nom', 'Camille');
+    p.saisir('Bain', true);
+    expect(await p.continuer()).toBe(true);
+    expect(p.montre()).toEqual(['La suite', 'Rappel']);
+    p.saisir('Rappel', true);
+    p.saisir('Quand', 'Soir');
+    p.formulaire()!.parTag('button').find((b) => b.attributs['aria-label'] === 'Écran précédent')!.cliquer();
+    expect([p.montre()[0], p.controle('Nom').value]).toEqual(['Vous', 'Camille']);
+    await p.continuer();
+    expect(await p.continuer()).toBe(true);
+    expect(p.posts.map((x) => x.corps)).toMatchObject([{
+      texte: 'Formulaire envoyé', appui: null, formulaire: { id: '123456', message: 'site:f', valeurs: { nom: 'Camille', pièce: 'Bain', rappel: true, quand: 'Soir' } },
+    }]);
+    expect(p.posts[0]!.corps.formulaire!.valeurs).not.toHaveProperty('surface');
+    expect(p.fil().at(-1)).toBe('> Formulaire envoyé');
+    expect([p.formulaire(), p.boutons().map((b) => [b.disabled, b.className])]).toEqual([undefined, [[true, 'pris'], [true, '']]]);
+    p.boutons().forEach((b) => b.cliquer());
+    await p.attendre(5000);
+    expect(p.posts).toHaveLength(1);
+  });
+
+  it('🔴 un champ masqué par sa condition ne retient pas le formulaire et ne part pas, même rempli avant', async () => {
+    const p = await propose(DEUX);
+    p.saisir('Nom', 'Camille');
+    p.saisir('Cuisine', true);
+    expect(p.montre()).toContain('Surface');
+    expect(await p.continuer()).toBe(false);
+    p.saisir('Surface', '12,5');
+    p.saisir('Cuisine', false);
+    p.saisir('Bain', true);
+    expect(p.montre()).not.toContain('Surface');
+    expect(await p.continuer()).toBe(true);
+    expect(await p.continuer()).toBe(true);
+    expect(p.posts[0]!.corps.formulaire!.valeurs).toEqual({ nom: 'Camille', pièce: 'Bain', rappel: false });
+  });
+
+  it('ce qui est demandé retient l’envoi : un texte, une case à cocher, un accord', async () => {
+    const p = await propose([ecran([
+      champ('Nom', 'text', { required: true }), champ('Jours', 'checkbox', { options: ['Lundi', 'Mardi'], required: true }), champ('Accord', 'optin', { required: true }), champ('Note', 'textarea'),
+    ])]);
+    expect(p.montre()).toEqual(['Devis', 'Nom', 'Jours', 'Lundi', 'Mardi', 'Accord', 'Note (facultatif)']);
+    p.saisir('Nom', '   ');
+    p.saisir('Accord', true);
+    p.saisir('Mardi', true);
+    expect([p.controle('Nom').value, await p.continuer()]).toEqual(['', false]);
+    p.saisir('Nom', 'Camille');
+    p.saisir('Mardi', false);
+    expect(await p.continuer()).toBe(false);
+    p.saisir('Lundi', true);
+    p.saisir('Mardi', true);
+    p.saisir('Accord', false);
+    expect(await p.continuer()).toBe(false);
+    p.saisir('Accord', true);
+    expect(await p.continuer()).toBe(true);
+    expect(p.posts[0]!.corps.formulaire!.valeurs).toMatchObject({ nom: 'Camille', jours: ['Lundi', 'Mardi'], accord: true });
+  });
+
+  it('🔴 le navigateur et le serveur jugent pareil : ce que l’un laisse partir, l’autre le garde', async () => {
+    const CAS: [FlowFieldType, string[]][] = [
+      ['email', ['a@b.fr', 'a@b', 'a b@c.fr', 'deux@a.fr@b.fr']], ['phone', ['06 12 34 56 78', '+33 (0)6.12-34/56', '12345', 'appelez-moi', '0612345678 poste 3']],
+      ['number', ['12', '-3', '12,5', '1.25', '12.', 'douze', '1e3']], ['passcode', ['0042', '12a', '-1']], ['date', ['2026-12-24']],
+      ['text', ['x'.repeat(80)]], ['textarea', ['x'.repeat(600)]],
+    ];
+    for (const [type, valeurs] of CAS) {
+      const ecrans = [ecran([champ('Valeur', type)])];
+      const p = await propose(ecrans);
+      for (const valeur of valeurs) {
+        p.saisir('Valeur', valeur);
+        expect(p.controle('Valeur').valide(), `${type} « ${valeur} »`).toBe(validerReponse(ecrans, { valeur }) !== null);
+      }
+      if (type === 'text' || type === 'textarea') expect(p.controle('Valeur').maxLength).toBe(valeurs[0]!.length);
+      expect(validerReponse(ecrans, { valeur: 'x'.repeat(601) })).toBeNull();
+    }
+  });
+
+  it('refusé par le serveur : « Corriger » rouvre le formulaire tel qu’il était, et le message raté s’efface', async () => {
+    const p = await propose([ecran([champ('Nom', 'text', { required: true })])]);
+    p.saisir('Nom', 'Camille');
+    p.serveur.envois = [{ statut: 422, corps: { code: 'formulaire' } }];
+    await p.continuer();
+    expect(p.suites()).toEqual(['Une réponse ne suit pas le formulaire. Corriger']);
+    await p.toucher('Corriger');
+    expect([p.controle('Nom').value, p.fil()]).toEqual(['Camille', ['Que cherchez-vous ?', 'Deux questions']]);
+    await p.continuer();
+    expect([p.posts.length, new Set(p.posts.map((x) => x.corps.numero)).size, p.fil().at(-1)]).toEqual([2, 2, '> Formulaire envoyé']);
+  });
+
+  it('une panne pendant l’envoi : « Réessayer » renvoie les mêmes réponses sous le même numéro', async () => {
+    const p = await propose([ecran([champ('Nom', 'text')])]);
+    p.saisir('Nom', 'Camille');
+    p.serveur.envois = ['panne', 'panne'];
+    await p.continuer();
+    await p.attendre(1500);
+    await p.toucher('Réessayer');
+    expect(p.posts).toHaveLength(3);
+    expect(new Set(p.posts.map((x) => JSON.stringify(x.corps))).size).toBe(1);
+  });
+
+  it('un navigateur sans `dialog` (un iPhone d’avant 2022) : dit quoi faire, au lieu d’un bouton muet', async () => {
+    const { showModal } = Noeud.prototype;
+    (Noeud.prototype as { showModal?: unknown }).showModal = undefined;
+    try {
+      const p = await propose(DEUX);
+      expect([p.etat(), p.page.body.parTag('dialog')]).toEqual(['Ce formulaire n’est plus disponible : écrivez votre message.', []]);
+    } finally {
+      Noeud.prototype.showModal = showModal;
+    }
+  });
+
+  it('il ne s’ouvre pas : dit pourquoi, et le bouton se touche encore si ça peut marcher', async () => {
+    const p = panneau();
+    p.serveur.ecrans = DEUX;
+    p.serveur.dire('f', { texte: 'Deux questions', boutons: [BOUTON] });
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    for (const [reponse, dit] of [
+      ['panne', 'Le formulaire ne s’est pas ouvert : réessayez.'], [{ statut: 429, corps: { code: 'trop' } }, 'Trop de messages pour l’instant : réessayez dans quelques minutes.'],
+      [{ statut: 409, corps: { code: 'appui' } }, 'Ce formulaire n’est plus disponible : écrivez votre message.'],
+    ] as const) {
+      p.serveur.ouvertures = [reponse];
+      await p.toucher('Commencer');
+      expect([p.formulaire(), p.etat(), p.boutons()[0]!.disabled]).toEqual([undefined, dit, false]);
+    }
+    await p.toucher('Commencer');
+    expect([p.montre()[0], p.etat()]).toEqual(['Vous', '']);
+  });
+
+  it('🔴 « Nouvelle conversation » ferme et oublie le formulaire, même en train de s’ouvrir', async () => {
+    const p = await propose(DEUX);
+    p.saisir('Nom', 'Camille');
+    await p.toucher('Nouvelle conversation');
+    expect(p.page.body.parTag('dialog')).toEqual([]);
+    p.page.recevoir('keydown', { key: 'Escape' });
+    expect(p.dits().at(-1)).toEqual({ mm: 'fermer' });
+
+    const lent = panneau();
+    lent.serveur.dire('f', { texte: 'Deux questions', boutons: [BOUTON] });
+    await lent.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    lent.boutons()[0]!.cliquer();
+    lent.page.body.parTag('button').find((b) => b.textContent === 'Nouvelle conversation')!.cliquer();
+    await lent.attendre(0);
+    expect(lent.page.body.parTag('dialog')).toEqual([]);
+  });
+
+  it('🔴 effacée pendant l’envoi : « Formulaire envoyé » n’est pas remis dans son champ de texte', async () => {
+    const p = await propose([ecran([champ('Nom', 'text')])]);
+    p.serveur.envois = [{ statut: 410, corps: { code: 'conversation_effacee' } }];
+    await p.continuer();
+    expect([p.champ.value, p.etat()]).toEqual(['', 'Votre conversation précédente n’existe plus.']);
+  });
+
+  it('🔴 rien n’y est exécuté : titres, textes, libellés, choix en texte ; une image, jamais une adresse', async () => {
+    const H = '<img src=x onerror=alert(1)>';
+    const p = await propose([ecran([
+      { kind: 'heading', text: H }, { kind: 'caption', text: H }, { kind: 'image', src: '/9j/4AAQ' }, { kind: 'image', src: 'iVBORw0KGgo' },
+      champ(H, 'text', { key: 'a' }), champ('Choix', 'radio', { options: [H] }), champ('Liste', 'dropdown', { options: [H] }), champ('Accord', 'optin', { label: H }),
+    ], H, H)]);
+    const d = p.formulaire()!;
+    expect(d.parTag('img').map((n) => n.src)).toEqual(['data:image/jpeg;base64,/9j/4AAQ', 'data:image/png;base64,iVBORw0KGgo']);
+    expect(d.tous().filter((n) => n.tag === 'script')).toEqual([]);
+    expect(d.parTag('option').map((n) => [n.textContent, n.value])).toEqual([['Choisir', ''], [H, H]]);
+    expect(d.textContent).toContain(H);
   });
 });
 

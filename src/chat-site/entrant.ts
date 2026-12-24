@@ -5,24 +5,30 @@ import { estAdresseDeVisiteur } from '../crm/identity';
 import type { PoseEtiquette } from '../crm/poser-etiquette';
 import { horodatageIso } from '../lib/horodatage-iso';
 import { tenter } from '../lib/tenter';
+import { FLOW_REF_KEY } from '../meta/flow-json';
 import { messagesEcartes, type EspacesPleins } from '../webhooks/espace-plein';
-import { processInbound, type DepsEntrants, type InboundContactUpsert, type InboundMessage, type InboxStore } from '../webhooks/inbound';
+import { appliquerFormulaires } from '../webhooks/flow-mapping';
+import type { FlowMappingDeps } from '../webhooks/handler';
+import { contentOf, processInbound, type DepsEntrants, type InboundContactUpsert, type InboundMessage, type InboxStore } from '../webhooks/inbound';
+import { rangerParLesParcours } from '../webhooks/rangement-par-le-parcours';
 import { processRemiseMbaEntrant, type RemiseMbaEntrantDeps } from '../webhooks/remise-mba-entrant';
 import { processTriggers, type TriggerDeps } from '../webhooks/triggers';
 import { processWorkflowAdvance, type WorkflowAdvanceDeps } from '../webhooks/workflow-advance';
 import { demarrageParLeRunner, etiquetteDuWidget, type DepsArriveeParWidget } from '../widgets/arrivee';
 import { PgWidgetStore, type WidgetRow } from '../widgets/store.pg';
 import { PgWidgetTirsStore } from '../widgets/tirs.pg';
+import { jetonDeFormulaire } from '../../web/lib/partage/rangement-formulaire';
 import { PgLectureDuSite } from './lecture.pg';
+import { codeDePiece } from './pieces';
 
 /**
  * CE QU'UN VISITEUR ÉCRIT DANS LE PANNEAU, traité par le worker comme un message WhatsApp : la porte d'un espace plein, la fiche et
- * l'écriture (`processInbound`), les automations, le parcours en attente, la remise à qui répond. Mêmes fonctions, même ordre que
+ * l'écriture (`processInbound`), le formulaire rempli, les automations, le parcours en attente, la remise à qui répond. Mêmes fonctions, même ordre que
  * `handleWebhookJob` ; n'est pas appelé ce qui n'existe pas sur un site (publicités, liens de chaîne, jetons de test).
  *
  * Le widget remplace la phrase de WhatsApp : rien à reconnaître dans le texte, on sait par quelle bulle le visiteur est entré. Son
  * scénario part à chaque VISITE nouvelle : aucun parcours ne l'attend, rien ne s'est écrit depuis `SILENCE_D_UNE_VISITE_MS`, et il
- * ne touche pas un ancien message (un vieux bouton reprend sa branche, comme sur WhatsApp).
+ * ne répond pas à un ancien message (un vieux bouton reprend sa branche, un formulaire se range, comme sur WhatsApp).
  *
  * ⚠️ Aucun signal de réponse (`signalReponse`) : le dictionnaire public des signaux ne connaît que WhatsApp et le RCS (lot 6).
  */
@@ -42,6 +48,12 @@ const forme = z.object({
   texte: z.string().min(1).max(4096),
   /** La réponse touchée, déjà retrouvée par la porte dans ce qu'on a montré. `message` nul : sur l'ouverture, pas encore envoyée. */
   appui: z.object({ id: z.string().min(1).max(300), message: z.string().min(1).max(200).nullable() }).nullable(),
+  /** Le formulaire rempli : ses réponses, déjà jugées par la porte (`validerReponse`), et le `ref` qui dit où les ranger (`null` : un ancien, sans réglage). */
+  formulaire: z.object({ id: z.string().min(1).max(60), ref: z.string().min(1).nullable(), valeurs: z.record(z.string(), z.unknown()) }).optional(),
+  /** Ce qu'il a joint, déjà rangé par la porte (`PgDocumentsContact`) sous le type de ses octets ; `texte` en est le libellé. */
+  piece: z.object({
+    id: z.string().refine((id) => codeDePiece(id) !== null), type: z.enum(['image', 'video', 'document', 'audio']), mime: z.string().min(1).max(100), nom: z.string().min(1).max(200),
+  }).optional(),
   /** Le panneau montrait déjà le premier message du scénario du widget : ce geste y répond. */
   ouvertureVue: z.boolean(),
   recuLe: horodatageIso(),
@@ -56,15 +68,25 @@ export function lireJobEntrantDuSite(data: unknown): JobEntrantDuSite | null {
   return r.success ? r.data : null;
 }
 
-/** Le message du panneau en message entrant. Une réponse touchée est un choix (`interactive`), comme chez Meta, jamais un texte. */
+/**
+ * Le message du panneau en message entrant. Une réponse touchée est un choix (`interactive`), comme chez Meta, jamais un texte. Un
+ * formulaire rempli passe par le lecteur de WhatsApp : sa réponse, son jeton (que lit le bloc qui l'a envoyé) et sa coupe sont les siens.
+ * Une pièce jointe est un média ; comme sur WhatsApp, seul un document garde son nom.
+ */
 function versInboundMessage(j: JobEntrantDuSite): InboundMessage {
+  const { formulaire: f, piece } = j;
+  const contenu = f
+    ? contentOf({ type: 'interactive', interactive: { nfm_reply: { body: j.texte, response_json: JSON.stringify({
+      ...f.valeurs, ...(f.ref === null ? {} : { [FLOW_REF_KEY]: f.ref }), flow_token: jetonDeFormulaire(j.visiteurId, f.id, Date.parse(j.recuLe)),
+    }) } } })
+    : { body: j.texte, buttonPayload: j.appui?.id ?? null };
   return {
     phoneNumberId: '',
     waId: j.visiteurId,
     messageId: j.messageId,
-    type: j.appui ? 'interactive' : 'text',
-    body: j.texte,
-    buttonPayload: j.appui?.id ?? null,
+    type: piece?.type ?? (j.appui || f ? 'interactive' : 'text'),
+    ...contenu,
+    ...(piece ? { media: { id: piece.id, mime: piece.mime, ...(piece.type === 'document' ? { nom: piece.nom } : {}) } } : {}),
     profileName: null,
     field: 'messages',
     envoyeLe: new Date(j.recuLe),
@@ -87,6 +109,8 @@ export interface DepsEntrantDuSite {
   parcoursEnAttente(tenantId: string, visiteurId: string): Promise<boolean>;
   poserEtiquette: DepsArriveeParWidget['poserEtiquette'];
   demarrerScenario: DepsArriveeParWidget['demarrerScenario'];
+  /** Où se range un formulaire rempli : ce que le bloc en attente range lui-même, puis le réglage du formulaire. */
+  formulaires: FlowMappingDeps;
   lancerAutomations: TriggerDeps['run'];
   avance: WorkflowAdvanceDeps;
   remise: RemiseMbaEntrantDeps;
@@ -94,13 +118,25 @@ export interface DepsEntrantDuSite {
 
 /**
  * Un message du panneau. L'enregistrement est la dernière étape qui puisse lever : avant lui, un job rejoué retrouve ce qui est
- * fait (la fiche, le parcours qui attend) ; après lui, tout est isolé, et « déjà reçu » arrête le rejeu.
+ * fait (la fiche, le parcours qui attend) ; après lui, tout est isolé, et « déjà reçu » arrête le rejeu, un formulaire une fois rangé.
  */
 export async function traiterEntrantDuSite(j: JobEntrantDuSite, deps: DepsEntrantDuSite): Promise<void> {
   const { tenantId, visiteurId } = j;
-  if (await deps.dejaRecu(tenantId, j.messageId)) return;
   const m = versInboundMessage(j);
   const entrants = [{ message: m, tenantId }];
+  /** Ses réponses : ce que range le bloc qui l'a envoyé, puis le réglage du formulaire. Aucun des deux ne lève. */
+  const rangerLeFormulaire = async (): Promise<void> => {
+    if (!j.formulaire) return;
+    const { parcours, lookup, writer, audit } = deps.formulaires;
+    const parLeBloc = await rangerParLesParcours(entrants, parcours);
+    const { ref, valeurs: values } = j.formulaire;
+    if (ref !== null) await appliquerFormulaires([{ waId: visiteurId, messageId: m.messageId, ref, values }], lookup, writer, parLeBloc, audit);
+  };
+  if (await deps.dejaRecu(tenantId, j.messageId)) {
+    // Un worker coupé juste après l'écriture du message les aurait perdues ; comme sur WhatsApp, un rejeu range les mêmes au même endroit.
+    await rangerLeFormulaire();
+    return;
+  }
   if ((await messagesEcartes(entrants, deps.espacesPleins, deps.entrants)).has(m.messageId)) return;
 
   // Lu AVANT d'écrire : ensuite, le fil n'est plus jamais muet.
@@ -141,6 +177,9 @@ export async function traiterEntrantDuSite(j: JobEntrantDuSite, deps: DepsEntran
     if (await arriver(m.messageId)) pris = new Set([m.messageId]);
   }
 
+  // AVANT l'avance, qui quitte le bloc.
+  await rangerLeFormulaire();
+
   const parAutomation = await processTriggers(entrants, { isNewContact: async () => nouveau, run: deps.lancerAutomations }, pris);
   pris = new Set([...pris, ...parAutomation]);
   const parParcours = await processWorkflowAdvance(entrants, deps.avance, pris, { rouvertes, dejaVus: new Set() });
@@ -153,7 +192,7 @@ export async function traiterEntrantDuSite(j: JobEntrantDuSite, deps: DepsEntran
  */
 export function depsEntrantDuSite(
   pool: Pool,
-  d: Pick<DepsEntrantDuSite, 'dejaRecu' | 'espacesPleins' | 'inbox' | 'entrants' | 'parcoursEnAttente' | 'avance' | 'remise'>
+  d: Pick<DepsEntrantDuSite, 'dejaRecu' | 'espacesPleins' | 'inbox' | 'entrants' | 'parcoursEnAttente' | 'formulaires' | 'avance' | 'remise'>
     & { etiquettes: Pick<PoseEtiquette, 'poser'>; runner: AutomationRunnerDeps },
 ): DepsEntrantDuSite {
   const { etiquettes, runner, ...communs } = d;
@@ -173,7 +212,7 @@ export function depsEntrantDuSite(
 
 /** Le widget par lequel commence une nouvelle visite ; `null` : la conversation continue, ou le widget n'est plus. */
 async function widgetDeCetteVisite(j: JobEntrantDuSite, deps: DepsEntrantDuSite): Promise<WidgetRow | null> {
-  if (j.appui?.message) return null;
+  if (j.appui?.message || j.formulaire) return null;
   const [enAttente, dernier] = await Promise.all([
     deps.parcoursEnAttente(j.tenantId, j.visiteurId), deps.dernierEchange(j.tenantId, j.visiteurId),
   ]);

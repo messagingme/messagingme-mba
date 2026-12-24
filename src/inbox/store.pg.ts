@@ -2382,10 +2382,13 @@ export class PgInboxStore implements InboxStore {
    */
   async effacerMessages(tenantId: string, conversationId: string): Promise<number | null> {
     // L'appartenance est vérifiée dans la suppression, pas avant : un seul énoncé, pas de fenêtre de course.
-    // Les messages repris de l'historique WhatsApp (0365) partent avec, dans la même instruction, et comptent.
+    // Les messages repris de l'historique WhatsApp (0365) partent avec, dans la même instruction, et comptent. Ce qu'un visiteur du
+    // site a joint aussi : marqué comme par la purge, illisible tout de suite, l'objet part au balayage (`PgDocumentsContact`).
     const res = await this.pool.query<{ n: number }>(
       `with cible as (select id from conversations where id = $1 and tenant_id = $2),
-            recus as (delete from conversation_messages m using cible where m.conversation_id = cible.id returning 1),
+            recus as (delete from conversation_messages m using cible where m.conversation_id = cible.id returning m.media_id),
+            pieces as (update documents_contact d set wa_id = null, nom = null, a_effacer_le = now() from recus
+                        where d.tenant_id = $2 and recus.media_id = 'site:' || d.code),
             repris as (delete from messages_repris r using cible where r.conversation_id = cible.id returning 1)
        select ((select count(*) from recus) + (select count(*) from repris))::int as n`,
       [conversationId, tenantId],

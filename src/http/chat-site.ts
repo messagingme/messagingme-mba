@@ -1,19 +1,25 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { creerPlaces } from '../api/entete-par-url';
 import { ClesResolues, avertissementBorne, type RateLimiter } from '../auth/rate-limit';
 import type { VerificateurAvecPanne } from '../auth/turnstile';
 import { FILE_ENTRANT_SITE, type JobEntrantDuSite } from '../chat-site/entrant';
 import { reponseDe, type ContenuDuSite } from '../chat-site/contenu';
 import { creerOuvreurDeFichiers, fichierDe, lireNomDeFichier, plageDemandee, pourLePanneau, type DepsFichiers } from '../chat-site/fichiers';
+import { formulaireDuSite, validerReponse, type EcranDuSite } from '../chat-site/formulaire';
 import { lireVisiteur, signerVisiteur, visiteurNe } from '../chat-site/jeton';
 import type { PgLectureDuSite } from '../chat-site/lecture.pg';
 import { ouvertureAffichable } from '../chat-site/ouverture';
 import { ENTETES_DE_L_ESSAI, ENTETES_DU_PANNEAU, PAGE_INDISPONIBLE, pageDeLEssai, pageDuPanneau } from '../chat-site/page';
-import { unMessageDePlus, unVisiteurDePlus, type PlafondsDuChat } from '../chat-site/plafonds';
+import { ACCEPTE, identifiantDePiece, lireDepot, nomDePiece, POIDS_MAX, typeDePiece } from '../chat-site/pieces';
+import { unFichierDePlus, unMessageDePlus, unVisiteurDePlus, type PlafondsDuChat } from '../chat-site/plafonds';
 import type { PgContactStore } from '../crm/contact-store.pg';
 import type { CompteurDebit } from '../db/debit';
+import type { PgDocumentsContact } from '../documents/store.pg';
+import type { FlowRow } from '../flow/store.pg';
 import { enTetesMedia } from '../inbox/media-entrant';
 import { cacheCourt } from '../lib/cache-court';
+import { texteSain } from '../lib/couper';
 import { journaliser } from '../lib/journal';
 import { ipIndicative, reseauDuClient } from '../ops/tentatives';
 import type { Queue } from '../queue/queue';
@@ -28,7 +34,8 @@ import { CODE_RE } from './widget-public';
  * LA PORTE DU CHAT DU SITE (`docs/superpowers/plans/2026-12-23-live-chat-lot-2-discuter.md`), classe `code-url`. Appelée par le
  * navigateur de n'importe quel visiteur, d'où quatre règles :
  *  1. 🔴 L'espace vient du WIDGET (le code de l'adresse), le visiteur de son JETON signé (`x-chat-jeton`). Jamais du corps.
- *  2. Rien de ce que dit le navigateur n'est cru : une réponse touchée se retrouve dans ce qu'on lui a montré.
+ *  2. Rien de ce que dit le navigateur n'est cru : une réponse touchée se retrouve dans ce qu'on lui a montré, le type d'un fichier dans
+ *     ses octets.
  *  3. Elle n'écrit rien dans les fiches ni les conversations : un message part dans la file du worker (`src/chat-site/entrant.ts`), qui
  *     le traite comme un message WhatsApp. Elle seule est tenue par des plafonds et le défi de Cloudflare.
  *  4. Un refus porte un code que le panneau traduit, jamais ce qui l'a causé.
@@ -40,8 +47,12 @@ export interface ChatSiteRouteDeps extends DepsPresentation, DepsFichiers {
   ouvre(widget: WidgetRow): boolean;
   /** Le graphe d'un scénario de l'espace, pour montrer son premier message à l'ouverture. */
   scenario(tenantId: string, workflowId: string): Promise<WorkflowGraph | null>;
-  lecture: Pick<PgLectureDuSite, 'fil' | 'reponseProposee' | 'marquerLus' | 'contenuEnvoye'>;
+  lecture: Pick<PgLectureDuSite, 'fil' | 'reponseProposee' | 'proposeFormulaire' | 'marquerLus' | 'contenuEnvoye'>;
+  /** Un formulaire de l'espace (`PgFlowStore.getById`). */
+  formulaire(tenantId: string, flowId: string): Promise<FlowRow | null>;
   contacts: Pick<PgContactStore, 'aUnePlace' | 'findIdByWaId'>;
+  /** Range ce qu'il joint, et rend l'identifiant de son message ; `null` rendu : plus de place. `null` : l'envoi de fichiers est fermé. */
+  rangerPiece: ((piece: Parameters<PgDocumentsContact['deposerPiece']>[0]) => Promise<string | null>) | null;
   queue: Pick<Queue, 'enqueue'>;
   /** Le secret d'où dérivent les signatures du chat (`AUTH_SECRET`). */
   secret: string;
@@ -63,6 +74,14 @@ const DUREE_MS = 30_000;
 const NAISSANCE_MS = 10 * 60_000;
 /** Une relecture revient un peu en arrière : un message écrit avant un autre peut apparaître après lui. */
 const RECOUVREMENT_MS = 10_000;
+/**
+ * Combien de fichiers cette copie reçoit à la fois (16 Mo chacun au plus, en mémoire), et combien pour un même espace : des dépôts qui
+ * traînent sur un site ne ferment pas l'envoi des autres.
+ */
+const DEPOTS = 4;
+const DEPOTS_PAR_ESPACE = 2;
+/** Combien de temps l'un d'eux peut arriver, et rester muet. */
+const DELAIS_D_UN_DEPOT = { totalMs: 2 * 60_000, silenceMs: 30_000 };
 
 const REFUS = {
   requete: [400, 'message illisible'],
@@ -70,28 +89,52 @@ const REFUS = {
   indisponible: [404, 'ce chat n’est pas disponible'],
   appui: [409, 'cette réponse n’est plus proposée'],
   conversation_effacee: [410, 'cette conversation n’existe plus'],
+  fichier_lourd: [413, 'ce fichier dépasse 16 Mo'],
+  fichier_refuse: [415, 'ce type de fichier n’est pas accepté'],
+  // Pas 408 : Chrome rejoue seul une requête qui le reçoit sur une connexion déjà ouverte.
+  fichier_lent: [422, 'ce fichier a mis trop de temps à arriver'],
+  formulaire: [422, 'une réponse ne suit pas le formulaire'],
   trop: [429, 'trop de messages : réessayez plus tard'],
+  trop_de_fichiers: [429, 'trop de fichiers aujourd’hui : réessayez demain'],
+  fichiers_fermes: [503, 'ce chat ne reçoit pas de fichier pour le moment'],
 } as const;
+type Refus = keyof typeof REFUS;
 
-function refuser(reply: FastifyReply, code: keyof typeof REFUS): FastifyReply {
+function refuser(reply: FastifyReply, code: Refus): FastifyReply {
   const [statut, error] = REFUS[code];
   return reply.code(statut).header('cache-control', 'no-store').send({ error, code });
 }
 
-/** Un texte que Postgres accepte : ni caractère nul, ni moitié d'emoji (un collage coupé à la longueur permise). */
-const texteSain = (v: string): string => Buffer.from(v, 'utf8').toString('utf8').replaceAll('\u0000', '').trim();
+const messageMontre = z.string().regex(/^site:[\w:-]{1,100}$/);
+const formulaireDUnMessage = z.object({ id: z.string().regex(/^[\w-]{1,60}$/), message: messageMontre });
 
-const envoi = z.object({
+/** Ce que porte tout envoi, message ou fichier. */
+const enveloppe = {
   /** Le numéro que le navigateur donne à son message : renvoyé, il porte le même. */
   numero: z.string().regex(/^[0-9a-z]{8,40}$/),
-  texte: z.string().max(4096).transform(texteSain).pipe(z.string().min(1).max(4096)),
-  /** La réponse touchée, et le message qui la propose ; `message` nul : le premier du scénario, montré avant d'être envoyé. */
-  appui: z.object({ id: z.string().regex(/^[\w:-]{1,60}$/), message: z.string().regex(/^site:[\w:-]{1,100}$/).nullable() }).nullable(),
   ouvertureVue: z.boolean(),
   /** Au premier message seulement : la clé dont naît ce visiteur (`visiteurNe`), et la preuve de Cloudflare. */
   naissance: z.object({ cle: z.string().regex(/^[0-9a-f]{32}$/), defi: z.string().max(2048) }).nullable(),
-});
+};
+const envoi = z.object({
+  ...enveloppe,
+  texte: z.string().max(4096).transform(texteSain).pipe(z.string().min(1).max(4096)),
+  /** La réponse touchée, et le message qui la propose ; `message` nul : le premier du scénario, montré avant d'être envoyé. */
+  appui: z.object({ id: z.string().regex(/^[\w:-]{1,60}$/), message: messageMontre.nullable() }).nullable(),
+  /** Un formulaire rempli : ce qu'il a saisi, à juger sur le formulaire que ce message propose. Absent d'un panneau déjà ouvert. */
+  formulaire: formulaireDUnMessage.extend({ valeurs: z.record(z.string(), z.unknown()) }).nullish(),
+}).refine((e) => !(e.appui && e.formulaire));
+/** Un fichier : ses octets sont le corps, le reste est dans l'en-tête `x-chat-envoi` (jamais dans l'adresse, que les journaux gardent). */
+const envoiDeFichier = z.object({ ...enveloppe, nom: z.string() });
+function lireEntete(brut: unknown): unknown {
+  try {
+    return JSON.parse(decodeURIComponent(String(brut)));
+  } catch {
+    return null;
+  }
+}
 const parametres = z.object({ code: z.string().regex(CODE_RE) });
+const idDuMessage = (visiteurId: string, numero: string): string => `site:${visiteurId}:${numero}`;
 const depuisLu = z.coerce.number().int().positive().max(8.64e15);
 
 export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, debit: CompteurDebit): void {
@@ -100,6 +143,20 @@ export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, 
   const portes = cacheCourt<Porte | null>(DUREE_MS);
   const pages = cacheCourt<string>(DUREE_MS);
   const ouvrirFichier = creerOuvreurDeFichiers(deps);
+  const depots = creerPlaces(DEPOTS);
+  const depotsDUnEspace = new Map<string, ReturnType<typeof creerPlaces>>();
+  /** Une place pour un dépôt de cet espace, à rendre ; `null` : il n'y en a plus, pour lui ou pour personne. */
+  function placeDeDepot(tenantId: string): (() => void) | null {
+    const siennes = depotsDUnEspace.get(tenantId) ?? creerPlaces(DEPOTS_PAR_ESPACE);
+    depotsDUnEspace.set(tenantId, siennes);
+    const rendreLaSienne = siennes.prendre();
+    const rendre = rendreLaSienne && depots.prendre();
+    if (rendre === null) {
+      rendreLaSienne?.();
+      return null;
+    }
+    return () => { rendre(); rendreLaSienne!(); };
+  }
 
   /** Le chat qu'ouvre ce code, ou `null` : inconnu, éteint, qui ouvre WhatsApp, d'un espace sans chat. Aucune réponse ne dit lequel. */
   async function porteDe(req: FastifyRequest): Promise<Porte | null> {
@@ -131,6 +188,40 @@ export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, 
   const efface = async (tenantId: string, v: { visiteurId: string; le: Date }): Promise<boolean> =>
     Date.now() - v.le.getTime() > NAISSANCE_MS && (await deps.contacts.findIdByWaId(tenantId, v.visiteurId)) === null;
 
+  /** Qui envoie ceci : un visiteur connu, ou celui qui naît à son premier message, une fois le défi et les plafonds passés. */
+  async function entrer(req: FastifyRequest, tenantId: string, naissance: z.infer<typeof envoi>['naissance']): Promise<{ visiteurId: string; nouveau: boolean } | Refus> {
+    const connu = visiteurDe(req, tenantId);
+    if (connu === null) {
+      // Un jeton qui ne se lit plus, sans clé de naissance : le panneau repart comme un visiteur neuf.
+      if (naissance === null) return 'conversation_effacee';
+      if (deps.defi && (await deps.defi.verificateur.verifierAvecPanne(naissance.defi, ipIndicative(req))) === 'refuse') return 'defi';
+      if (!(await unVisiteurDePlus(debit, deps.plafonds, tenantId, reseauDuClient(req)))) return 'trop';
+    }
+    const visiteurId = connu?.visiteurId ?? visiteurNe(tenantId, naissance!.cle, deps.secret);
+    if (!(await unMessageDePlus(debit, deps.plafonds, visiteurId))) return 'trop';
+    if (connu !== null && (await efface(tenantId, connu))) return 'conversation_effacee';
+    return { visiteurId, nouveau: connu === null };
+  }
+
+  /** Remet l'envoi au worker, et rend au panneau son identifiant, avec le jeton d'un nouveau venu. */
+  async function remettre(
+    reply: FastifyReply, { widget: { tenantId, code } }: Porte, { visiteurId, nouveau }: { visiteurId: string; nouveau: boolean }, place: boolean,
+    messageId: string, contenu: Pick<JobEntrantDuSite, 'texte' | 'appui' | 'formulaire' | 'piece' | 'ouvertureVue'>,
+  ): Promise<FastifyReply> {
+    const job: JobEntrantDuSite = { tenantId, code, visiteurId, messageId, ...contenu, recuLe: new Date().toISOString() };
+    // Même sans place : c'est la porte du worker qui prévient l'équipe qu'un inconnu a trouvé l'espace plein, comme sur WhatsApp.
+    await deps.queue.enqueue(FILE_ENTRANT_SITE, job, { groupId: visiteurId });
+    if (!place) return refuser(reply, 'indisponible');
+    return reply.header('cache-control', 'no-store').send({ id: messageId, ...(nouveau ? { jeton: signerVisiteur(tenantId, visiteurId, deps.secret, new Date()) } : {}) });
+  }
+
+  /** Le formulaire que CE message propose à CE visiteur, tel que nous le relisons ; `null` : il ne le lui propose pas, ou plus. */
+  async function formulairePropose(tenantId: string, visiteurId: string, f: z.infer<typeof formulaireDUnMessage>): Promise<{ ref: string | null; ecrans: EcranDuSite[] } | null> {
+    if (!(await deps.lecture.proposeFormulaire(tenantId, visiteurId, f.message, f.id))) return null;
+    const lu = formulaireDuSite(await deps.formulaire(tenantId, f.id));
+    return 'refus' in lu ? null : lu;
+  }
+
   async function rendre(porte: Porte): Promise<string> {
     const { widget, ouverture } = porte;
     const reglage = lireReglageDuChat(widget.chat);
@@ -146,6 +237,7 @@ export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, 
       whatsapp: reglage.whatsapp && p.lien !== null ? { lien: p.lien, qr: p.svgQr } : null,
       confidentialite: reglage.confidentialite,
       defi: deps.defi?.cleDuSite ?? null,
+      fichiers: deps.rangerPiece === null ? null : { accepte: ACCEPTE, max: POIDS_MAX },
     });
   }
 
@@ -163,24 +255,16 @@ export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, 
     return reply.header('content-type', 'text/html; charset=utf-8').header('cache-control', 'no-store').send(pageDeLEssai(porte.widget.code));
   });
 
-  app.post(`${ROUTE_PANNEAU}/messages`, { bodyLimit: 65_536 }, async (req, reply) => {
+  // 128 Ko : un formulaire de quelques dizaines de longs champs, accents compris.
+  app.post(`${ROUTE_PANNEAU}/messages`, { bodyLimit: 131_072 }, async (req, reply) => {
     const porte = await porteDe(req);
     if (porte === null) return refuser(reply, 'indisponible');
     const lu = envoi.safeParse(req.body);
     if (!lu.success) return refuser(reply, 'requete');
-    const { numero, naissance } = lu.data;
-    const { tenantId, code } = porte.widget;
-
-    const connu = visiteurDe(req, tenantId);
-    if (connu === null) {
-      // Un jeton qui ne se lit plus, sans clé de naissance : le panneau repart comme un visiteur neuf.
-      if (naissance === null) return refuser(reply, 'conversation_effacee');
-      if (deps.defi && (await deps.defi.verificateur.verifierAvecPanne(naissance.defi, ipIndicative(req))) === 'refuse') return refuser(reply, 'defi');
-      if (!(await unVisiteurDePlus(debit, deps.plafonds, tenantId, reseauDuClient(req)))) return refuser(reply, 'trop');
-    }
-    const visiteurId = connu?.visiteurId ?? visiteurNe(tenantId, naissance!.cle, deps.secret);
-    if (!(await unMessageDePlus(debit, deps.plafonds, visiteurId))) return refuser(reply, 'trop');
-    if (connu !== null && (await efface(tenantId, connu))) return refuser(reply, 'conversation_effacee');
+    const { tenantId } = porte.widget;
+    const entree = await entrer(req, tenantId, lu.data.naissance);
+    if (typeof entree === 'string') return refuser(reply, entree);
+    const { visiteurId } = entree;
 
     let { texte, appui } = lu.data;
     let ouvertureVue = lu.data.ouvertureVue && porte.ouverture !== null;
@@ -194,13 +278,57 @@ export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, 
       ouvertureVue = false;
     }
 
+    let formulaire: JobEntrantDuSite['formulaire'];
+    if (lu.data.formulaire) {
+      const propose = await formulairePropose(tenantId, visiteurId, lu.data.formulaire);
+      if (propose === null) return refuser(reply, 'appui');
+      const valeurs = validerReponse(propose.ecrans, lu.data.formulaire.valeurs);
+      if (valeurs === null) return refuser(reply, 'formulaire');
+      formulaire = { id: lu.data.formulaire.id, ref: propose.ref, valeurs };
+    }
+
     const place = await deps.contacts.aUnePlace(tenantId, visiteurId);
-    const id = `site:${visiteurId}:${numero}`;
-    const job: JobEntrantDuSite = { tenantId, code, visiteurId, messageId: id, texte, appui, ouvertureVue, recuLe: new Date().toISOString() };
-    // Même sans place : c'est la porte du worker qui prévient l'équipe qu'un inconnu a trouvé l'espace plein, comme sur WhatsApp.
-    await deps.queue.enqueue(FILE_ENTRANT_SITE, job, { groupId: visiteurId });
-    if (!place) return refuser(reply, 'indisponible');
-    return reply.header('cache-control', 'no-store').send({ id, ...(connu === null ? { jeton: signerVisiteur(tenantId, visiteurId, deps.secret, new Date()) } : {}) });
+    return remettre(reply, porte, entree, place, idDuMessage(visiteurId, lu.data.numero), { texte, appui, ...(formulaire ? { formulaire } : {}), ouvertureVue });
+  });
+
+  void app.register(async (portee) => {
+    // 🔴 Les octets ne se lisent qu'une fois vérifiés le widget, le visiteur, ses plafonds et les places, par la route elle-même : un
+    // analyseur, lui, les lirait avant elle.
+    portee.removeContentTypeParser('application/octet-stream');
+    portee.addContentTypeParser('application/octet-stream', (_req, _flux, fait) => { fait(null); });
+    portee.post(`${ROUTE_PANNEAU}/fichiers`, async (req, reply) => {
+      const porte = await porteDe(req);
+      if (porte === null) return refuser(reply, 'indisponible');
+      if (deps.rangerPiece === null) return refuser(reply, 'fichiers_fermes');
+      const lu = envoiDeFichier.safeParse(lireEntete(req.headers['x-chat-envoi']));
+      if (!lu.success) return refuser(reply, 'requete');
+      if (Number(req.headers['content-length']) > POIDS_MAX) return refuser(reply, 'fichier_lourd');
+      const { tenantId } = porte.widget;
+      const entree = await entrer(req, tenantId, lu.data.naissance);
+      if (typeof entree === 'string') return refuser(reply, entree);
+      const { visiteurId } = entree;
+      if (!(await unFichierDePlus(debit, deps.plafonds, visiteurId))) return refuser(reply, 'trop_de_fichiers');
+
+      const rendre = placeDeDepot(tenantId);
+      if (rendre === null) return refuser(reply, 'trop');
+      try {
+        const octets = await lireDepot(req.raw, POIDS_MAX, DELAIS_D_UN_DEPOT);
+        if (typeof octets === 'string') return refuser(reply, octets);
+        const type = typeDePiece(octets);
+        if (type === null) return refuser(reply, 'fichier_refuse');
+        const messageId = idDuMessage(visiteurId, lu.data.numero);
+        const nom = nomDePiece(lu.data.nom, type);
+        const place = await deps.contacts.aUnePlace(tenantId, visiteurId);
+        // Sans place, rien ne se range : le worker n'écrira pas ce message.
+        const id = place ? await deps.rangerPiece({ tenantId, visiteurId, messageId, nom, mime: type.mime, octets }) : identifiantDePiece(messageId).mediaId;
+        if (id === null) return refuser(reply, 'fichiers_fermes');
+        return await remettre(reply, porte, entree, place, messageId, {
+          texte: `[${type.type}]`, appui: null, piece: { id, type: type.type, mime: type.mime, nom }, ouvertureVue: lu.data.ouvertureVue && porte.ouverture !== null,
+        });
+      } finally {
+        rendre();
+      }
+    });
   });
 
   app.get<{ Querystring: { depuis?: unknown } }>(`${ROUTE_PANNEAU}/messages`, { exposeHeadRoute: false }, async (req, reply) => {
@@ -219,6 +347,19 @@ export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, 
       messages: fil.messages.map(({ id, de, contenu, le }) => ({ id, de, contenu: pourLePanneau(contenu, tenantId, id, deps.secret, maintenant), le: le.getTime() })),
       robot: fil.robot,
     });
+  });
+
+  app.get<{ Params: { formulaire: string }; Querystring: { message?: unknown } }>(`${ROUTE_PANNEAU}/formulaires/:formulaire`, { exposeHeadRoute: false }, async (req, reply) => {
+    const porte = await porteDe(req);
+    if (porte === null) return refuser(reply, 'indisponible');
+    const { tenantId } = porte.widget;
+    const connu = visiteurDe(req, tenantId);
+    if (connu === null) return refuser(reply, 'conversation_effacee');
+    if (!deps.lectures.take(connu.visiteurId)) return refuser(reply, 'trop');
+    const lu = formulaireDUnMessage.safeParse({ id: req.params.formulaire, message: req.query.message });
+    const propose = lu.success ? await formulairePropose(tenantId, connu.visiteurId, lu.data) : null;
+    if (propose === null) return refuser(reply, 'appui');
+    return reply.header('cache-control', 'no-store').send({ ecrans: propose.ecrans });
   });
 
   app.get<{ Params: { fichier: string } }>(`${ROUTE_PANNEAU}/fichiers/:fichier`, { exposeHeadRoute: false }, async (req, reply) => {

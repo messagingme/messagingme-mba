@@ -56,8 +56,61 @@ export class Noeud extends Cible {
     this.ombre = { mode: options.mode, racine: new Noeud('#ombre') };
     return this.ombre.racine;
   }
-  focus(): void { this.aLeFocus = true; }
-  cliquer(): void { if (this.disabled !== true) this.recevoir('click'); }
+  /** Un seul nœud a le clavier. Désactivé, il le perd pour de bon ; un `dialog` qui se ferme le rend à qui l'avait en s'ouvrant. */
+  private static clavier: Noeud | null = null;
+  private desactive = false;
+  get aLeFocus(): boolean { return Noeud.clavier === this; }
+  focus(): void { if (!this.desactive) Noeud.clavier = this; }
+  get disabled(): unknown { return this.desactive; }
+  set disabled(oui: unknown) {
+    this.desactive = oui === true;
+    if (this.desactive && this.aLeFocus) Noeud.clavier = null;
+  }
+  cliquer(): void {
+    if (this.desactive) return;
+    if (this.tag === 'button') this.focus();
+    this.recevoir('click');
+  }
+  /** Le clic que le SCRIPT fait : il ouvre le sélecteur d'un champ de fichier. */
+  click(): void { this.ouvertParLeScript = true; }
+  /** Un événement qui remonte, d'un nœud à ses parents. */
+  remonter(type: string): void {
+    for (let n: Noeud | null = this; n !== null; n = n.parent) n.recevoir(type, { target: this });
+  }
+  /** Lui et tout ce qui le contient se voient. */
+  seVoit(): boolean { return this.hidden !== true && (this.tag !== 'dialog' || this.open === true) && (this.parent?.seVoit() ?? true); }
+
+  // Un `dialog` : ouvert et fermé par le script, ou par Échap.
+  showModal(): void { this.open = true; this.avant = Noeud.clavier; }
+  close(): void {
+    if (this.open !== true) return;
+    this.open = false;
+    Noeud.clavier = null;
+    (this.avant as Noeud | null)?.focus();
+    this.recevoir('close');
+  }
+
+  // Un champ de formulaire, jugé comme le navigateur le juge avant de laisser partir.
+  setCustomValidity(reproche: string): void { this.reproche = reproche; }
+  valide(): boolean {
+    if (this.disabled === true || !['input', 'select', 'textarea'].includes(this.tag)) return true;
+    if (this.reproche) return false;
+    const coche = this.type === 'checkbox' || this.type === 'radio';
+    const vide = coche ? !this.groupe().some((n) => n.checked === true) : this.value === '';
+    if (vide) return this.required !== true;
+    return coche || !this.pattern || new RegExp(`^(?:${String(this.pattern)})$`, 'v').test(String(this.value));
+  }
+  private groupe(): Noeud[] {
+    let racine: Noeud = this;
+    while (racine.parent !== null) racine = racine.parent;
+    return this.type === 'radio' ? racine.parTag('input').filter((n) => n.type === 'radio' && n.name === this.name) : [this];
+  }
+  /** Le bouton d'envoi d'un `form` : le navigateur ne laisse partir que si tout champ actif est valide. */
+  soumettre(): boolean {
+    if (!this.tous().every((n) => n.valide())) return false;
+    this.recevoir('submit');
+    return true;
+  }
   /** Ce nœud et tout ce qu'il contient, ombres comprises. */
   tous(): Noeud[] { return [this, ...this.enfants.flatMap((n) => n.tous()), ...(this.ombre?.racine.tous() ?? [])]; }
   /** Les éléments de cette classe, dans l'ordre de la page. */
@@ -93,7 +146,7 @@ export class Document extends Cible {
   title = '';
   /** Les éléments que la page porte déjà, par identifiant. */
   readonly parId = new Map<string, Noeud>();
-  createElement(tag: string): Noeud { return Object.assign(new Noeud(tag), tag === 'textarea' ? { value: '' } : {}); }
+  createElement(tag: string): Noeud { return Object.assign(new Noeud(tag), ['textarea', 'input', 'select'].includes(tag) ? { value: '' } : {}); }
   createElementNS(_ns: string, tag: string): Noeud { return new Noeud(tag); }
   createTextNode(texte: string): Noeud { return new Noeud('#texte', texte); }
   getElementById(id: string): Noeud | null { return this.parId.get(id) ?? null; }

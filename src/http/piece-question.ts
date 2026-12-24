@@ -59,7 +59,7 @@ export function registerPieceQuestion(app: FastifyInstance, deps: PieceQuestionR
       return refuser(reply, 422, 'media_unavailable', 'ce fichier ne peut pas être lu pour l’instant : réessayez dans un instant');
     }
     if (!m || m.media === null) return reply.code(404).header('cache-control', 'no-store').send(INVALIDE);
-    if (m.media.expired) return refuser(reply, 410, 'media_expired', 'Meta ne garde un fichier reçu que 7 jours : celui-ci n’existe plus');
+    if (m.media.expired) return refuser(reply, 410, 'media_expired', 'un fichier reçu ne se garde que 7 jours : celui-ci n’existe plus');
     let fichier: Awaited<ReturnType<PieceQuestionRouteDeps['lireMediaMessage']>>;
     try {
       fichier = await deps.lireMediaMessage(lu.tenantId, m.idInterne, m.conversationId);
@@ -69,7 +69,7 @@ export function registerPieceQuestion(app: FastifyInstance, deps: PieceQuestionR
         return refuser(reply, 422, 'media_unavailable', `fichier trop lourd (${Math.round(err.octets / 1024 / 1024)} Mo, maximum ${Math.round(err.plafond / 1024 / 1024)} Mo)`);
       }
       journaliser('error', 'piece_question_illisible', { err, tenantId: lu.tenantId, messageId: m.idInterne });
-      return refuser(reply, 422, 'media_unavailable', 'Meta n’a pas rendu ce fichier : réessayez dans un instant');
+      return refuser(reply, 422, 'media_unavailable', 'ce fichier n’a pas pu être lu : réessayez dans un instant');
     }
     if (!fichier) return reply.code(404).header('cache-control', 'no-store').send(INVALIDE);
     await deps.tracer(lu.tenantId, m.idInterne).catch((err: unknown) => {

@@ -1,4 +1,4 @@
-import { extractFlowCompletions } from './inbound';
+import { extractFlowCompletions, type FlowCompletion } from './inbound';
 import { canonicalizeFieldValue } from '../crm/fields';
 import type { AuditSink } from '../audit/journal';
 import { flowFieldToUserFieldType } from '../meta/flow-json';
@@ -44,14 +44,14 @@ export interface ContactFieldWriter {
  * (`./rangement-par-le-parcours.ts`, 2026-11-10). Ils sont SAUTÉS ici : un élément ne s'écrit jamais à deux endroits.
  * Le consentement, lui, reste au formulaire : il tient au composant OptIn, pas au champ où la réponse s'écrit.
  */
-export async function processFlowCompletions(
-  payload: unknown,
+export async function appliquerFormulaires(
+  completions: ReadonlyArray<Omit<FlowCompletion, 'phoneNumberId'>>,
   lookup: FlowMappingLookup,
   writer: ContactFieldWriter,
   rangeesParLeParcours: ReadonlyMap<string, ReadonlySet<string>>,
   audit?: AuditSink,
 ): Promise<void> {
-  for (const c of extractFlowCompletions(payload)) {
+  for (const c of completions) {
     try {
       const flow = await lookup.findByRef(c.ref);
       if (!flow) continue;
@@ -91,4 +91,15 @@ export async function processFlowCompletions(
       console.error('flow mapping: complétion ignorée:', messageDe(err));
     }
   }
+}
+
+/** Le même report, sur les formulaires que porte une charge de Meta. Le chat du site, lui, connaît déjà les réponses. */
+export async function processFlowCompletions(
+  payload: unknown,
+  lookup: FlowMappingLookup,
+  writer: ContactFieldWriter,
+  rangeesParLeParcours: ReadonlyMap<string, ReadonlySet<string>>,
+  audit?: AuditSink,
+): Promise<void> {
+  await appliquerFormulaires(extractFlowCompletions(payload), lookup, writer, rangeesParLeParcours, audit);
 }

@@ -7,7 +7,7 @@ import { schema } from '../src/config';
  * LES PLAFONDS DE LA PORTE DU CHAT (lot 2). Le vrai compteur d'une copie, aux mêmes règles que celui de la base : ce qui se vérifie
  * ici, c'est QUI partage un compteur avec qui.
  */
-const P: PlafondsDuChat = { messagesParMinute: 2, messagesParJour: 3, nouveauxParReseau: 2, nouveauxParEspace: 3 };
+const P: PlafondsDuChat = { messagesParMinute: 2, messagesParJour: 3, nouveauxParReseau: 2, nouveauxParEspace: 3, fichiersParJour: 1 };
 const V1 = `site_${'a'.repeat(32)}`;
 const V2 = `site_${'b'.repeat(32)}`;
 

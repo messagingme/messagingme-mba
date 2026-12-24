@@ -1,13 +1,14 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;background:#fff;color:#1f2937;color-scheme:light;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-button,textarea{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button,summary{cursor:pointer}
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
 
 .tete{display:flex;align-items:center;gap:4px;min-height:56px;padding:8px 8px 8px 16px}
-.tete h1{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600}
+.tete h2:focus{outline:0}
+.tete h1,.tete h2{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600}
 .menu{position:relative}
 .menu summary,.fermer{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:8px;background:none;color:inherit;font-size:22px;line-height:1;list-style:none}
 .menu summary::-webkit-details-marker{display:none}
@@ -18,12 +19,13 @@ button,summary{cursor:pointer}
 .moi{margin-left:auto}
 .bulle{padding:9px 13px;border-radius:14px;overflow-wrap:anywhere;white-space:pre-wrap}
 .lui>.bulle{border:1px solid #e5e7eb;border-bottom-left-radius:4px;background:#fff}
-.moi>.bulle{border-bottom-right-radius:4px}
+.moi>.bulle{width:fit-content;margin-left:auto;border-bottom-right-radius:4px}
 .bulle a{color:inherit;text-decoration:underline}
 .titre{margin:0 0 4px;font-weight:600}
 .pied{margin:6px 0 0;color:#6b7280;font-size:13px}
 .bulle img,.bulle video{display:block;max-width:100%;max-height:260px;margin:0 0 8px;border-radius:8px}
 .document{display:block;margin:0 0 8px}
+.bulle .joint{margin:0}
 .choix{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .choix button,.choix a{display:block;padding:9px 13px;border:1px solid #9ca3af;border-radius:12px;background:#fff;color:#1f2937;text-align:center;text-decoration:none;overflow-wrap:anywhere}
 .choix button:hover:enabled,.choix a:hover{background:#f3f4f6}
@@ -42,10 +44,32 @@ button,summary{cursor:pointer}
 @keyframes battre{0%,60%,100%{opacity:.35}30%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.points i{animation:none}}
 
+dialog{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:#fff;color:inherit}
+dialog[open]{display:flex;flex-direction:column}
+dialog .fermer:first-child{margin-left:-8px}
+dialog form{display:flex;flex:1;flex-direction:column;min-height:0}
+.ecrans{flex:1;min-height:0;padding:16px;border-bottom:1px solid #e5e7eb;overflow-y:auto;overscroll-behavior:contain;scroll-padding:12px}
+.ecrans>div>*{margin:0 0 16px}
+.ecrans h3{font-size:18px}
+.ecrans h4{font-size:15px}
+.ecrans p,.ecrans h3,.ecrans h4{overflow-wrap:anywhere;white-space:pre-wrap}
+.ecrans img{display:block;max-width:100%;border-radius:8px}
+.caption{color:#6b7280;font-size:13px}
+.champ,legend{display:block;padding:0;font-weight:600;overflow-wrap:anywhere}
+.champ>*{display:block;width:100%;min-height:42px;margin-top:6px;padding:9px 12px;border:1px solid #9ca3af;border-radius:12px;background:#fff;font-weight:400;font-size:16px}
+.champ textarea{min-height:96px;resize:vertical}
+fieldset{min-width:0;padding:0;border:0}
+.case{display:flex;gap:10px;padding:8px 0;overflow-wrap:anywhere}
+.case input{flex:none;width:20px;height:20px;margin:1px 0 0}
+.suivant{min-height:44px;margin:12px 16px 16px;padding:9px 16px;border:0;border-radius:12px;font-weight:600}
+
 .etat{margin:0;padding:8px 16px;background:#fef3c7;color:#78350f;font-size:14px}
 .saisie{display:flex;align-items:flex-end;gap:8px;padding:10px 12px;border-top:1px solid #e5e7eb}
 .saisie textarea{flex:1;min-width:0;height:42px;max-height:120px;padding:9px 12px;border:1px solid #9ca3af;border-radius:12px;resize:none;background:#fff;font-size:16px}
 .saisie button{min-height:42px;padding:0 16px;border:0;border-radius:12px;font-weight:600}
+.saisie .joindre{flex:none;width:42px;padding:9px;background:none;color:#4b5563}
+.saisie .joindre:hover{background:#f3f4f6}
+.joindre svg{display:block;width:24px;height:24px;fill:currentColor}
 .bas{padding:0 16px 10px;color:#4b5563;font-size:13px;text-align:center}
 .bas a{color:inherit}
 .bas details{margin-bottom:4px}

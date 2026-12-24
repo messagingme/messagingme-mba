@@ -24,6 +24,8 @@ export interface ConfigDuPanneau {
   confidentialite: string | null;
   /** La clé publique de Turnstile, pour le premier message ; `null` : pas de défi. */
   defi: string | null;
+  /** Ce qu'il peut joindre (`src/chat-site/pieces.ts`) ; `null` : l'envoi de fichiers est fermé. */
+  fichiers: { accepte: string; max: number } | null;
 }
 
 /** Le contenu d'un fichier voisin. En LF : une copie de travail Windows changerait l'empreinte sans changer le texte. */
@@ -37,7 +39,7 @@ const CLOUDFLARE = 'https://challenges.cloudflare.com';
 /**
  * Les en-têtes de la page, à la place de ceux de l'API (`config.entetes`, `src/server.ts`). 🔴 La seule réponse de l'API qu'un autre
  * site peut mettre dans un cadre. Aucun script en ligne n'y passe, hors le nôtre, par son empreinte ; les images et les vidéos sont
- * celles de notre porte. Le référent ne porte que notre adresse, sans le chemin : Turnstile demande sur quel site il tourne.
+ * celles de notre porte, plus la photo qu'il vient de choisir (`blob:`). Le référent ne porte que notre adresse, sans le chemin : Turnstile demande sur quel site il tourne.
  */
 export const ENTETES_DU_PANNEAU: Readonly<Record<string, string | null>> = Object.freeze({
   'content-security-policy': [
@@ -45,7 +47,7 @@ export const ENTETES_DU_PANNEAU: Readonly<Record<string, string | null>> = Objec
     `script-src ${empreinte(SCRIPT)} ${CLOUDFLARE}`,
     `style-src ${empreinte(STYLE)}`,
     `frame-src ${CLOUDFLARE}`,
-    "img-src 'self' data:",
+    "img-src 'self' data: blob:",
     "media-src 'self'",
     "connect-src 'self'",
     "base-uri 'none'",
@@ -76,7 +78,7 @@ export function pageDuPanneau(config: ConfigDuPanneau): string {
 
 /** Ce que rend un code sans chat : inconnu, éteint, qui ouvre WhatsApp, ou d'un espace sans chat. La page ne dit pas lequel. */
 export const PAGE_INDISPONIBLE = pageDuPanneau({
-  ouvert: false, nom: null, accueil: null, phrases: [], ouverture: null, couleur: '#1f2937', badge: false, whatsapp: null, confidentialite: null, defi: null,
+  ouvert: false, nom: null, accueil: null, phrases: [], ouverture: null, couleur: '#1f2937', badge: false, whatsapp: null, confidentialite: null, defi: null, fichiers: null,
 });
 
 /**

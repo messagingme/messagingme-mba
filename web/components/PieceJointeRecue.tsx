@@ -20,7 +20,8 @@ import { Icone } from '@/components/Icone';
  * part donc TOUJOURS en `application/octet-stream`, par un lien `download`, jamais par `window.open`.
  *
  * ⚠️ AUCUNE COPIE CHEZ NOUS (arbitrage de Julien) : passé le délai de WhatsApp, le fichier n'existe plus, et
- * l'écran le DIT au lieu d'afficher un bouton qui échouerait à chaque clic.
+ * l'écran le DIT au lieu d'afficher un bouton qui échouerait à chaque clic. Ce qu'un visiteur du site a joint, lui, est
+ * chez nous, le même temps.
  *
  * ⚠️ UNE PHOTO SE CHARGE QUAND ELLE DEVIENT VISIBLE, un document ou une vidéo AU CLIC : on regarde une
  * photo, on ne la « lance » pas, alors qu'un PDF de dix méga ne doit partir que si on le demande. « Visible »
@@ -66,7 +67,10 @@ export function PieceJointeRecue({ tenantId, conversationId, message, nature, le
     return () => obs.disconnect();
   }, [nature, vue]);
 
-  const direExpire = t(
+  const direExpire = message.channel === 'site' ? t(
+    `Fichier expiré : les pièces jointes d’un visiteur se gardent ${DUREE_MEDIA_RECU_JOURS_AFFICHEE} jours.`,
+    `File expired: a visitor’s attachments are kept for ${DUREE_MEDIA_RECU_JOURS_AFFICHEE} days.`,
+  ) : t(
     `Fichier expiré : WhatsApp ne garde les pièces jointes que ${DUREE_MEDIA_RECU_JOURS_AFFICHEE} jours.`,
     `File expired: WhatsApp only keeps attachments for ${DUREE_MEDIA_RECU_JOURS_AFFICHEE} days.`,
   );

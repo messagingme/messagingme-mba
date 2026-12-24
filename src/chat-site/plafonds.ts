@@ -12,6 +12,7 @@ import { sha256Hex } from '../lib/signature';
 export interface PlafondsDuChat {
   messagesParMinute: number;
   messagesParJour: number;
+  fichiersParJour: number;
   nouveauxParReseau: number;
   nouveauxParEspace: number;
 }
@@ -30,6 +31,11 @@ export function unMessageDePlus(compteur: Pick<CompteurDebit, 'compter'>, p: Pla
     { cle: `chat.minute|${visiteurId}`, dureeMs: MINUTE_MS, max: p.messagesParMinute },
     { cle: `chat.jour|${visiteurId}`, dureeMs: 24 * HEURE_MS, max: p.messagesParJour },
   ]);
+}
+
+/** Et un fichier de plus, en plus de compter comme un message ? */
+export function unFichierDePlus(compteur: Pick<CompteurDebit, 'compter'>, p: PlafondsDuChat, visiteurId: string): Promise<boolean> {
+  return tient(compteur, [{ cle: `chat.fichier.jour|${visiteurId}`, dureeMs: 24 * HEURE_MS, max: p.fichiersParJour }]);
 }
 
 /** Cet espace peut-il recevoir un visiteur de plus, depuis ce réseau (`reseauDuClient`) ? Oui : il est compté. */

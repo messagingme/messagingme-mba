@@ -309,7 +309,7 @@ function FicheConversation({ c, onClose }: { c: AnalyzedConversation; onClose: (
   return (
     <Modale
       titre={nomDe(c, t)}
-      sousTitre={`${formatDate(c.analyzedAt, locale, { day: '2-digit', month: '2-digit', year: 'numeric' })} ${hourMin(c.analyzedAt, locale)} · ${estAdresseDeVisiteur(c.waId) ? t('Site', 'Website') : c.waId}`}
+      sousTitre={`${formatDate(c.analyzedAt, locale, { day: '2-digit', month: '2-digit', year: 'numeric' })} ${hourMin(c.analyzedAt, locale)} · ${estAdresseDeVisiteur(c.waId) ? t('Site', 'Site') : c.waId}`}
       onClose={onClose}
     >
       <div className="space-y-4" data-testid="fiche-conversation">

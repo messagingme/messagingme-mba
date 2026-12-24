@@ -2669,8 +2669,9 @@ en échec est un envoi en échec, jamais une trace perdue. Un bloc passe par les
 joués avec un client qui écrit au lieu d'appeler Meta (`src/chat-site/envois.ts`) : mêmes refus, mêmes variables, mêmes
 identifiants de réponse (`btn:`, `row:`, `card:`). `conversation_messages.contenu` (0375, `ContenuDuSite`) porte le
 message tel qu'il s'affiche ; `body` en garde le texte, que lisent l'Inbox et l'agent IA. Un modèle s'affiche en message
-ordinaire, avec les valeurs de cet envoi. Refusés par leur nom : un formulaire, et un modèle qui porte un bouton
-d'appel, un code à copier ou un catalogue. L'équipe, l'API et Claude lui répondent par `repondreAvec`, en texte seulement
+ordinaire, avec les valeurs de cet envoi ; le nom s'efface chez un visiteur qui ne l'a pas dit (WhatsApp en donne toujours un).
+Refusés par leur nom : un formulaire que notre base ne sait pas dessiner (écrit en
+JSON, créé chez Meta, pas publié), et un modèle qui porte un bouton d'appel, un code à copier ou un catalogue. L'équipe, l'API et Claude lui répondent par `repondreAvec`, en texte seulement
 (`format_du_site` sinon).
 
 🔴 **Trois sorties seulement mènent à une personne, et chacune refuse un visiteur à sa racine** : l'API de Meta
@@ -2705,18 +2706,30 @@ de l'API qu'un autre site peut mettre dans un cadre.
 - Un visiteur dont la fiche a été effacée repart à neuf (410) ; une fiche de moins de dix minutes peut n'être pas encore écrite.
 - **Un fichier** s'ouvre par une adresse signée pour lui seul, une demi-heure au plus (`src/chat-site/fichiers.ts`). La médiathèque se
   lit par plages, au bucket ; une adresse du client ou de Meta passe par le téléchargement gardé des en-têtes de modèle.
+- 🔴 **Un formulaire** se juge sur celui que NOUS relisons, jamais sur ce que le navigateur en dit : le message doit le proposer à ce
+  visiteur (`proposeFormulaire`), et chaque réponse suivre son type, ses choix, ses conditions et ce qui est obligatoire
+  (`validerReponse`, `src/chat-site/formulaire.ts`). Il en sort la forme du retour de Meta, un champ masqué ou vide ABSENT : la fiche,
+  les conditions du scénario et l'Inbox n'ont rien de plus à savoir.
+- 🔴 **Un fichier du visiteur** (`src/chat-site/pieces.ts`) a le type de ses OCTETS, et l'extension qui en découle : une page ou un
+  script s'enregistre en `.txt` ; un MP4 sans image est un vocal. Le corps ne se lit qu'une fois vérifiés le widget, le visiteur, ses
+  plafonds et les places : seize mégaoctets et deux minutes au plus, quatre dépôts à la fois par copie, deux pour un même espace. Il se range dans `documents_contact` sous un code qui dérive du message (`chat_…` : renvoyé, il ne se range pas
+  deux fois), hors du stockage de l'offre, et son message le désigne par `site:chat_…` à la place d'un identifiant de Meta.
+  `mediasRecusParEspace` le lit là : l'Inbox, l'API, Claude, la transcription, l'agent IA et le lien donné à un appel API suivent.
 
 **La réception** (`src/chat-site/entrant.ts`, worker) rejoue l'ordre de `handleWebhookJob` avec les MÊMES fonctions : déjà reçu,
 espace plein, `processInbound`, automations, avance, remise. Le widget remplace la phrase de WhatsApp : son scénario part à
 chaque nouvelle VISITE (aucun parcours n'attend, rien d'écrit depuis 24 heures), par le runner des automations et ses gardes. Quand
 le panneau montrait déjà le premier message du scénario (`src/chat-site/ouverture.ts` : des boutons ou une question, sans donnée de
 la fiche ni fichier), le scénario part d'abord et le geste du visiteur en est la réponse. 🔴 L'avance commune du worker
-(`avanceDesParcours`) lit le canal sur l'adresse : `'whatsapp'` écrit en dur y ferait taire chaque réponse d'un visiteur.
+(`avanceDesParcours`) lit le canal sur l'adresse : `'whatsapp'` écrit en dur y ferait taire chaque réponse d'un visiteur. Un
+formulaire rempli y passe par le lecteur de WhatsApp (`contentOf`), puis par `rangerParLesParcours` et `appliquerFormulaires`, les deux
+rangements de la réception WhatsApp, avant l'avance.
 
 **Le panneau et la bulle** sont du JavaScript simple, sans construction, servis par l'API : `src/chat-site/panneau.client.js` et
 `panneau.css` écrits dans la page (leur empreinte est dans sa CSP), `src/chat-site/bulle.ts` servie par la balise du widget.
 🔴 Tout texte y entre par `textContent`, un lien n'est suivi qu'en `http` ou `https`, et ce qui varie passe par `enJson`.
-`tests/chat-site-panneau.test.ts` et `chat-site-bulle.test.ts` les EXÉCUTENT contre un faux navigateur.
+`tests/chat-site-panneau.test.ts` et `chat-site-bulle.test.ts` les EXÉCUTENT contre un faux navigateur. Rouvert de lui-même à la page
+suivante du site, le panneau ne prend pas le clavier à la page du client : la bulle dit si la personne vient de l'ouvrir (`geste`).
 
 **La console** montre le chat à un espace ouvert, et à lui seul. Le réglage est dans le formulaire du widget (`ouvre` et `chat`,
 `CHAMPS_DU_CHAT` de `src/widgets/gestion.ts`), refusé par son nom ailleurs et inconnu des outils de Claude. Le filtre « Visiteurs du
@@ -3178,10 +3191,12 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   fils de la personne, les chiffres de sa fiche, son BSUID ET son identifiant de visiteur, tout ce que `matchWaIdPredicat`
   rattache à une fiche. La rétention efface les fils et garde la fiche : un jeu tiré des seuls fils laissait le numéro, ou le BSUID, à
   une demande d'effacement tardive. Une table ajoutée qui porte un `wa_id` entre dans ce jeu, sous `tenant_id = $1`.
-  🔴 **Les PDF recopiés de HubSpot (`documents_contact`, 0291) sont MARQUÉS, pas effacés, par la purge** : numéro et nom
+  🔴 **Les PDF recopiés de HubSpot et les fichiers des visiteurs du site (`documents_contact`, 0291) sont MARQUÉS, pas effacés, par la
+  purge** (ceux d'un visiteur aussi par « Effacer le contenu », dans l'instruction qui efface ses messages) : numéro et nom
   vidés, `a_effacer_le` posé, dans sa transaction. L'objet au bucket part au balayage suivant de la rétention générale
   (`PgDocumentsContact.purgerEchus`, `src/documents/store.pg.ts`), qui efface aussi tout document de plus de
-  `CONSERVATION_DOCUMENTS_JOURS` (30, décision de Julien du 2026-11-12) : l'objet PUIS la ligne, puis le champ
+  `CONSERVATION_DOCUMENTS_JOURS` (30, décision de Julien du 2026-11-12), un fichier de visiteur au bout de `DUREE_MEDIA_RECU_JOURS` (7,
+  comme un média reçu sur WhatsApp) : l'objet PUIS la ligne, puis le champ
   `hs_calc_document` de la fiche qui portait son code. La transaction de la purge n'appelle jamais le bucket.
   Effacer un parcours (`workflow_runs`) emporte en cascade ses sessions d'agent IA et leurs appels d'outils (0086) :
   les sessions, jetons et tours de « Coût de l'IA » (lus dans `agent_sessions`) et le journal des erreurs système
@@ -7489,8 +7504,9 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   codes réels sont très nombreux et cliqués en rafale par des contacts, un tel budget y refuserait des clics réels
   après un redémarrage.
 - **La porte du chat du site** (`src/chat-site/plafonds.ts`), comptée au total des copies : par visiteur, 20 messages par minute et
-  200 par jour (`CHAT_SITE_MESSAGES_PAR_MINUTE`, `_PAR_JOUR`) ; par heure et par espace, 20 nouveaux visiteurs d'un même réseau et 200
-  en tout (`CHAT_SITE_NOUVEAUX_PAR_RESEAU`, `_PAR_ESPACE`). 0 retire la fenêtre. Au premier message seulement, le défi Turnstile :
+  200 par jour (`CHAT_SITE_MESSAGES_PAR_MINUTE`, `_PAR_JOUR`), dont 10 fichiers (`CHAT_SITE_FICHIERS_PAR_JOUR`) ; par heure et par espace, 20 nouveaux visiteurs d'un même réseau et 200
+  en tout (`CHAT_SITE_NOUVEAUX_PAR_RESEAU`, `_PAR_ESPACE`). 0 retire la fenêtre. Les fichiers gardés tiennent dans 500 Mo par espace
+  (`CHAT_SITE_FICHIERS_MO`), où 0 ferme l'envoi de fichiers, pas le chat. Au premier message seulement, le défi Turnstile :
   🔴 Cloudflare muet, il PASSE (`verifierAvecPanne`), tenu par ces plafonds, là où l'inscription et la connexion refusent. Un navigateur
   qui n'obtient aucune preuve (bloqueur, réseau d'entreprise) ne peut pas envoyer ce premier message : le panneau le dit. Les codes
   jamais vus partagent le budget ci-dessus, et chaque visiteur relit au plus à un rythme local à la copie.
@@ -8375,7 +8391,8 @@ est ouvert : `PgKnowledgeStore.fichesAVectoriser` le filtre en SQL par `acces_cr
 vocal de l'Inbox (`DepsTranscrire.facturation`, refus en 402 : `CreditEpuise` sans solde, `PlafondIaAtteint` pour une
 Entreprise à son plafond), et par le même module celle des vocaux qu'un tour d'agent IA transcrit avant de lire la
 conversation (`transcrireVocauxPourAgent`, `src/agent/vocaux.ts` : les vocaux reçus des 24 dernières heures sans
-transcription, trois au plus ; bornée dans le temps, 25 s par transcription et aucune ne commençant au-delà de 25 s de
+transcription, trois au plus, chacun tenté deux fois au plus (`deuxEssaisParVocal`, compteur commun aux copies : un
+essai coupé se paie sur notre clé) ; bornée dans le temps, 25 s par transcription et aucune ne commençant au-delà de 25 s de
 passe, l'échéance du cerveau comptée APRÈS elle ; une panne laisse `[audio]` sans faire échouer le tour ; un crédit
 épuisé arrête le tour avant la passe, comme avant ; une transcription vide est faite, jamais repayée ; en mémoire, une
 transcription est coupée à 4 096 caractères). La recherche, la vectorisation et la
@@ -11042,6 +11059,7 @@ avec elle) garde son test de parité.
 | `web/lib/partage/contact-filters.ts` -> `horsVisiteurs` | les mêmes filtres sans les visiteurs du site, pour compter ou lister qui une campagne peut joindre |
 | `src/crm/identity.ts` -> `estVisiteurSql` | la même reconnaissance en SQL, pour exclure les visiteurs d'une lecture (HubSpot) ou n'en lire qu'eux |
 | `src/crm/consentement.ts` -> `estUnStop` | 🔴 ce message est-il une demande d'arrêt ? Faux pour un visiteur. La porte d'un espace plein et l'écriture d'un entrant demandent la même chose |
+| `web/lib/partage/formulaire-du-site.ts` -> `formulaireAffichable` | le chat du site sait-il afficher ce formulaire : une règle pour l'envoi et pour l'avertissement d'un widget |
 | `src/chat-site/jeton.ts` -> `signatureDuChat` | signer pour le chat du site : une clé dérivée de `AUTH_SECRET` par usage (jeton, naissance, fichier, stockage) |
 | `src/chat-site/envois.ts` -> `creerEcrireAuVisiteur`, `creerEnvoisDuSite`, `envoisSelonLAdresse` | 🔴 écrire à un visiteur : le seul écrivain de son fil pour un robot, les envois d'un bloc joués pour lui, et l'aiguillage d'un envoi entre WhatsApp et le site |
 | `src/api/fiche.ts` -> `resoudreFiche` | 🔴 trouver la fiche d'une personne à partir des clés reçues par l'API publique. Une seconde résolution divergerait sur la règle multi-clés, et une personne aurait deux fiches |

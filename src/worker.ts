@@ -27,7 +27,7 @@ import { lireMemoireConteneur } from './ops/memoire-worker';
 import { viderMesuresTachesVersLaBase } from './ops/mesure-taches.pg';
 import { PgConversationStatsStore } from './stats/conversation-stats.pg';
 import { todayParis, addDays } from './stats/range';
-import { handleWebhookJob } from './webhooks/handler';
+import { handleWebhookJob, type FlowMappingDeps } from './webhooks/handler';
 import { creerRangementParLesParcours } from './webhooks/rangement-par-le-parcours';
 import { creerApresLAgent } from './mba/lien-de-test';
 import { PgEventStore } from './webhooks/store';
@@ -219,7 +219,7 @@ import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { commissionPour } from './offres/commission';
 import { transcrireMessage } from './inbox/transcrire';
 import { mediasRecusParEspace } from './inbox/media-entrant';
-import { DELAI_TRANSCRIPTION_AGENT_MS, transcrireVocauxPourAgent } from './agent/vocaux';
+import { DELAI_TRANSCRIPTION_AGENT_MS, deuxEssaisParVocal, transcrireVocauxPourAgent } from './agent/vocaux';
 import { FetchTransport } from './meta/http';
 import { MetaMediaClient } from './meta/media';
 import { Media360dialogClient } from './meta/media-360dialog';
@@ -872,6 +872,21 @@ export async function demarrerWorker(): Promise<void> {
   // Un message déjà dans une conversation de l'espace : la filière application et les échos de la coexistence.
   const dejaRecuDansLEspace = creerDejaRecu(pool);
 
+  /**
+   * Où se range un formulaire rempli, pour les deux réceptions (WhatsApp et le chat du site). Acteur `null` du journal : c'est le
+   * contact lui-même qui a coché. Aucun humain de l'équipe n'a agi, et le journal doit le dire plutôt que d'attribuer le geste à
+   * personne en silence.
+   */
+  const formulairesRemplis: FlowMappingDeps = {
+    lookup: flowStore, writer: contactStore, audit: (tenant, actor, action, target, detail) => auditStore.record(tenant, actor, action, target, detail),
+    // Le bloc Formulaire en attente range ce qu'il cite (2026-11-10) : le même graphe que l'exécuteur, la même écriture.
+    parcours: creerRangementParLesParcours({
+      trouverEnAttente: (t, w) => runStore.findWaitingByWaId(t, w),
+      graphe: async (t, id) => (await workflowStore.getById(id, t))?.graph ?? null,
+      ecrire: (t, w, cle, valeur) => ecrituresDeFiche.setField(t, w, cle, valeur),
+    }),
+  };
+
   await queue.work('webhook', async (data) => {
     await handleWebhookJob(data, {
       store: eventStore,
@@ -957,17 +972,7 @@ export async function demarrerWorker(): Promise<void> {
         rendreLeFil: (t, waId, contenu, dernierLead) => fil.remettreSiPersonneNeSuit(t, waId, contenu, { rouverte: false, messageDeclencheur: dernierLead }),
         noterIssue: (t, messageId, v) => arriveesPubStore.noterIssue(t, messageId, v),
       },
-      // Acteur `null` : c'est le contact lui-même qui a coché, via WhatsApp. Aucun humain de l'équipe n'a agi, et
-      // le journal doit le dire plutôt que d'attribuer le geste à personne en silence.
-      flowMapping: {
-        lookup: flowStore, writer: contactStore, audit: (tenant, actor, action, target, detail) => auditStore.record(tenant, actor, action, target, detail),
-        // Le bloc Formulaire en attente range ce qu'il cite (2026-11-10) : le même graphe que l'exécuteur, la même écriture.
-        parcours: creerRangementParLesParcours({
-          trouverEnAttente: (t, w) => runStore.findWaitingByWaId(t, w),
-          graphe: async (t, id) => (await workflowStore.getById(id, t))?.graph ?? null,
-          ecrire: (t, w, cle, valeur) => ecrituresDeFiche.setField(t, w, cle, valeur),
-        }),
-      },
+      flowMapping: formulairesRemplis,
       workflowAdvance: avanceDesParcours,
       // Auto-création de fiche depuis l'inbound (par numéro ou BSUID) : les clients qui écrivent sans partager
       // leur numéro atterrissent dans le CRM. Le résultat ('created') signale le 1er message d'un contact inconnu,
@@ -1198,6 +1203,7 @@ export async function demarrerWorker(): Promise<void> {
       detenteur: fil,
     },
     parcoursEnAttente: async (t, w) => (await runStore.findWaitingByWaId(t, w)) !== null,
+    formulaires: formulairesRemplis,
     avance: avanceDesParcours,
     remise: { remettre: (...entrant) => fil.remettreSiPersonneNeSuit(...entrant) },
     etiquettes,
@@ -3169,6 +3175,7 @@ export async function demarrerWorker(): Promise<void> {
       cle360dialog: (tenant) => metaCredentials.cle360dialog(tenant),
       global: mediaClientAgent,
       pour360dialog: (cle) => new Media360dialogClient(cle),
+      pieces: documentsContact,
     });
 
     const agentTurnDeps: RunTurnDeps = {
@@ -3200,7 +3207,7 @@ export async function demarrerWorker(): Promise<void> {
       ...(config.AI_GATEWAY_API_KEY && config.TRANSCRIPTION_MODELE ? {
         transcrireVocaux: (t: string, waId: string, maintenant: number) => transcrireVocauxPourAgent({
           vocauxSansTranscription: (t2, w, depuis, limite) => inboxStore.vocauxSansTranscription(t2, w, depuis, limite),
-          transcrire: (t2, messageId) => transcrireMessage({
+          transcrire: deuxEssaisParVocal(compteurDebit, (t2, messageId) => transcrireMessage({
             messages: inboxStore,
             media: mediasRecusAgent,
             // 25 s et non les 120 s de l'Inbox : la passe précède la réponse de l'agent (`BUDGET_VOCAUX_MS`).
@@ -3214,7 +3221,7 @@ export async function demarrerWorker(): Promise<void> {
               tauxEurParDollar: config.EUR_PER_USD,
               debiter: async (t3, montant, note) => { await credits.debiter(t3, montant, { note }); },
             },
-          }, t2, messageId),
+          }, t2, messageId)),
         }, t, waId, maintenant),
         // Le contrôle des propriétés en trop ne traverse pas un spread : posé sur l'objet intérieur (CLAUDE.md du dépôt).
       } satisfies Partial<RunTurnDeps> : {}),

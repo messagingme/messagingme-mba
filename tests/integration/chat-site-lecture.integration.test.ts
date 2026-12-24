@@ -75,6 +75,15 @@ describe.skipIf(!url)('ce qu’un visiteur du site peut lire', () => {
     expect(await textes(V)).toEqual(['visiteur:bonjour', 'site:Choisissez']);
   });
 
+  it('ce qu’il a joint se nomme, et ne se sert pas : ni son adresse ni son identifiant ne sortent', async () => {
+    const joint = (type: string, nom: string | null) => ({ ...entrant(V, `site:${V}:${type}`, `[${type}]`), type, media: { id: `site:chat_${'0a'.repeat(20)}`, mime: null, nom } });
+    await inbox.recordInbound(t, joint('image', null));
+    await inbox.recordInbound(t, joint('document', 'devis.pdf'));
+    const { messages } = await site.fil(t, V, null);
+    expect(messages.map((m) => m.contenu)).toEqual([{ texte: '', joint: { type: 'image' } }, { texte: '', joint: { type: 'document', nom: 'devis.pdf' } }]);
+    expect(await site.contenuEnvoye(t, `site:${V}:image`)).toBeNull();
+  });
+
   it('la suite seulement, puis les cent derniers', async () => {
     await inbox.recordInbound(t, entrant(V, `site:${V}:1`, 'un'));
     await pool.query(`update conversation_messages set created_at = now() - interval '1 hour' where meta_message_id = $1`, [`site:${V}:1`]);
@@ -125,6 +134,18 @@ describe.skipIf(!url)('ce qu’un visiteur du site peut lire', () => {
     await inbox.recordInbound(t, entrant(V, `site:${V}:9`, 'x'));
     await pool.query('update conversation_messages set contenu = $2::jsonb where meta_message_id = $1', [`site:${V}:9`, JSON.stringify({ texte: 'x', boutons: [{ id: 'btn:0', texte: 'Oui' }] })]);
     expect(await site.reponseProposee(t, V, `site:${V}:9`, 'btn:0')).toBeNull();
+  });
+
+  it('🔴 un formulaire ne s’ouvre que par un message qui le LUI propose', async () => {
+    const { messageId } = await ecrire(t, V, { texte: '?', boutons: [{ texte: 'Remplir', formulaire: '123' }] }, 'scenario');
+    const carte = await ecrire(t, V, { texte: '', cartes: [{ texte: '', fichier: { type: 'image', adresse: 'https://exemple.fr/a.png' }, boutons: [{ texte: 'Remplir', formulaire: '456' }] }] }, 'scenario');
+    expect(await site.proposeFormulaire(t, V, messageId, '123')).toBe(true);
+    expect(await site.proposeFormulaire(t, V, carte.messageId, '456')).toBe(true);
+    for (const [espace, visiteur, message, id] of [[t, V, messageId, '456'], [t, V, 'site:inconnu', '123'], [t, AUTRE, messageId, '123'], [voisin, V, messageId, '123']] as const) {
+      expect(await site.proposeFormulaire(espace, visiteur, message, id), `${visiteur} ${message} ${id}`).toBe(false);
+    }
+    // Un formulaire n'est pas une réponse : le toucher n'avance pas le parcours.
+    expect(await site.reponseProposee(t, V, messageId, '123')).toBeNull();
   });
 
   it('🔴 « lu » se pose sur les messages qu’on lui a montrés, et sur eux seuls', async () => {
