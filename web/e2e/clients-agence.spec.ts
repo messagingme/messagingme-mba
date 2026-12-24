@@ -320,7 +320,7 @@ test.describe('L’espace d’une agence', () => {
   });
 
   test('un lien de Claude vers la ligne d’un client ouvre sa fiche ; un client inconnu n’ouvre rien', async ({ page }) => {
-    await monter(page, { ligneEnVente: true, clients: [{ ...boulangerie, formule: 'pro' }] });
+    await monter(page, { ligneEnVente: true, clients: [{ ...boulangerie, formule: 'pro', ligne: SANS_LIGNE }] });
     await page.goto('/clients?client=t-marie');
     await expect(page.getByTestId('client-ligne-t-marie')).toBeVisible();
     await page.goto('/clients?client=t-inconnu&formule=pro');
