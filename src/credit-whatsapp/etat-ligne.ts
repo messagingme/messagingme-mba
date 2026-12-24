@@ -25,7 +25,7 @@ export interface DepsEtatLigne {
   optionPrenable(tenantId: string): Promise<boolean>;
   /** Les lignes de l'espace (`lignesDeLEspace`), arrêtées comprises : seul compte que `arreteeLe` soit posé ou non. */
   lignes(tenantId: string): Promise<ReadonlyArray<{ arreteeLe: Date | string | null }>>;
-  /** L'option vivante de l'espace, ses places payées et son statut ; `null` sans option. */
+  /** L'option de l'espace ou la place que son agence paie (`PgOptionsCreditStore.enCours`) ; `null` sans aucune. */
   option(tenantId: string): Promise<{ places: number; statut: StatutOption } | null>;
   /**
    * Un numéro de l'espace est-il arrivé par la fenêtre du partenaire (`phone_numbers.par_la_ligne_le`) ? Lu pour une
@@ -42,7 +42,7 @@ export interface SourcesEtatLigne {
   option: {
     offre(tenantId: string): Promise<Offre>;
     optionPrenable(tenantId: string): Promise<boolean>;
-    options: { vivante(tenantId: string): Promise<{ places: number; statut: StatutOption } | null> };
+    options: { enCours(tenantId: string): Promise<{ places: number; statut: StatutOption } | null> };
   };
   vue: {
     lignes(tenantId: string): Promise<ReadonlyArray<{ arreteeLe: Date | string | null }>>;
@@ -59,7 +59,7 @@ export interface SourcesEtatLigne {
 export function lireEtatLigne(s: SourcesEtatLigne, tenantId: string): Promise<EtatLigne> {
   return etatLigneCredit({
     offre: (t) => s.option.offre(t), optionPrenable: (t) => s.option.optionPrenable(t), lignes: (t) => s.vue.lignes(t),
-    option: (t) => s.option.options.vivante(t),
+    option: (t) => s.option.options.enCours(t),
     numeroAttendSaLigne: async (t) => (await s.vue.numeros(t)).some((n) => n.attendLigne),
   }, tenantId);
 }

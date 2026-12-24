@@ -1,5 +1,6 @@
 'use client';
 
+import type { OffreWhatsapp } from '../api-credit-whatsapp';
 import { request } from '../http';
 import type { NomOffre } from '../offre';
 import type { OptionAgence } from '../partage/options-agence';
@@ -31,9 +32,16 @@ export interface ClientAgence {
   ia: { mode: ModeIa; donneMicroEur: number; resteMicroEur: number; coutDuMoisMicroEur: number };
   creditMessagesMicroEur: number;
   utilisateurs: number;
+  /**
+   * La ligne de crédit que l'agence prend pour lui (0386) : `prise`, ou `arretee` et payée jusqu'à `jusquAu`. `numeroDessus` : son numéro
+   * passe par elle ; vrai sans `etat`, elle est finie et plus rien ne part. Absente d'une API plus ancienne.
+   */
+  ligne?: { etat: 'prise' | 'arretee' | null; jusquAu: string | null; numeroDessus: boolean };
 }
+/** Le prix d'une ligne de crédit au mois, et ses recharges, hors taxe. */
+export interface LigneAVendre { enVente: boolean; prixCentimes: number; recharges: Array<{ offre: OffreWhatsapp; htCentimes: number }> }
 /** `carteRequise` : ni invitation, ni Solo, ni Pro tant que l'agence n'a pas posé sa carte. Absente d'une API plus ancienne. */
-export interface ClientsAgence { agence: { nom: string; plafondFree: number; suspendue: boolean; carteRequise?: boolean }; clients: ClientAgence[] }
+export interface ClientsAgence { agence: { nom: string; plafondFree: number; suspendue: boolean; carteRequise?: boolean }; clients: ClientAgence[]; ligne?: LigneAVendre }
 /** Un client que l'agence paie : en Solo ou en Pro, son numéro relié. */
 export const estPayant = (c: ClientAgence): boolean => c.formule !== 'base' && c.numero !== null && c.numero.etat !== 'delie';
 
@@ -47,6 +55,11 @@ export const reglerIaClient = (tenantId: string, clientId: string, ia: ReglageIa
   ecrire(`/tenants/${tenantId}/clients/${clientId}/ia`, 'PUT', ia);
 export const changerFormuleClient = (tenantId: string, clientId: string, formule: FormuleAgence): Promise<unknown> =>
   ecrire(`/tenants/${tenantId}/clients/${clientId}`, 'PATCH', { formule });
+export const choisirLigneClient = (tenantId: string, clientId: string, prise: boolean): Promise<unknown> =>
+  ecrire(`/tenants/${tenantId}/clients/${clientId}/ligne`, 'PUT', { prise });
+/** La page de Stripe où l'agence recharge la ligne de ce client avec sa carte. Le solde arrive par le webhook. */
+export const rechargerLigneClient = (tenantId: string, clientId: string, offre: OffreWhatsapp): Promise<{ url: string }> =>
+  ecrire(`/tenants/${tenantId}/clients/${clientId}/ligne/recharge`, 'POST', { offre });
 /** Le compte invité administre l'espace du client. `emailSent` faux : l'invitation existe, l'e-mail n'est pas parti. */
 export const inviterChezClient = (tenantId: string, clientId: string, email: string, nom: string): Promise<{ emailSent?: boolean }> =>
   ecrire(`/tenants/${tenantId}/clients/${clientId}/invitations`, 'POST', { email, ...(nom === '' ? {} : { nom }) });

@@ -197,6 +197,25 @@ export const PT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Atualizar meu cartão',
     },
+    credit_whatsapp_bas_client: {
+      sujet: '{{client}}: linha de crédito quase esgotada',
+      corps: [
+        'Olá,',
+        'O saldo da linha de crédito do seu cliente {{client}} ficou abaixo de 10 €: restam {{solde}}. Quando chegar a zero, nenhuma mensagem do WhatsApp sairá mais do número dele, nem mesmo as respostas aos clientes dele, e as campanhas dele entrarão em pausa.',
+        'Recarregue em “Clientes”, “Gerenciar”.',
+      ].join('\n\n'),
+      bouton: 'Recarregar para este cliente',
+    },
+    credit_whatsapp_epuise_client: {
+      sujet: '{{client}}: as mensagens do WhatsApp não saem mais',
+      corps: [
+        'Olá,',
+        'A linha de crédito do seu cliente {{client}} está esgotada. Nenhuma mensagem do WhatsApp sai mais do número dele, nem mesmo as respostas aos clientes dele, e as campanhas dele estão em pausa.',
+        'Recarregue em “Clientes”, “Gerenciar”: as campanhas dele são retomadas sozinhas.',
+        'Este alerta é enviado no máximo uma vez por dia.',
+      ].join('\n\n'),
+      bouton: 'Recarregar para este cliente',
+    },
     agence_suspendue: {
       sujet: 'Sua conta de agência está suspensa',
       corps: [

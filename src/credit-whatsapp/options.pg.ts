@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { LIGNE_PAYEE_SQL } from '../agences/ligne';
 
 /**
  * L'OPTION DU CRÉDIT WHATSAPP D'UN ESPACE (lot 4a du plan `2026-11-03-credit-whatsapp-lot-4.md`, migration 0276) :
@@ -172,8 +173,23 @@ export class PgOptionsCreditStore {
     return res.rows[0] ? versOption(res.rows[0]) : null;
   }
 
-  /** Les places payées de l'espace : celles de son option vivante, en retard comprise (Stripe relance encore) ; 0 sinon. */
+  /**
+   * Ce qui ouvre la ligne à l'espace : son option vivante, en retard comprise (Stripe relance encore), ou la place que son agence paie
+   * pour lui (0386). `vivante` ne parle, elle, que d'un abonnement à LUI : le client d'une agence n'en a jamais.
+   */
+  async enCours(tenantId: string): Promise<{ places: number; statut: StatutOption } | null> {
+    const { rows } = await this.pool.query<{ places: number; statut: StatutOption }>(
+      `select o.places, o.statut from options_credit_whatsapp o where o.tenant_id = $1 and o.fini_le is null
+       union all
+       select 1, 'actif' from tenants t join agences g on g.id = t.agence_id where t.id = $1 and ${LIGNE_PAYEE_SQL('t', 'g')}
+       limit 1`,
+      [tenantId],
+    );
+    return rows[0] ?? null;
+  }
+
+  /** Les places payées de l'espace (`enCours`), 0 sans aucune. */
   async placesPayees(tenantId: string): Promise<number> {
-    return (await this.vivante(tenantId))?.places ?? 0;
+    return (await this.enCours(tenantId))?.places ?? 0;
   }
 }

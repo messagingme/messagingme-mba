@@ -12,15 +12,15 @@ import { stripeAgenceInerte, stripeNumeroInerte, stripeOptionInerte, stripePacks
  * (`tests/integration/agence-abonnement.integration.test.ts`).
  */
 const T1 = '5f0c1e2a-8b7d-4c3e-9a1f-2d6b7e8c9f01';
-const PRIX = { agence: 'price_a', solo: 'price_s', pro: 'price_p', premier: { solo: 'price_s1', pro: 'price_p1' }, options: { support: 'price_sup', widget: '' } };
+const PRIX = { agence: 'price_a', solo: 'price_s', pro: 'price_p', premier: { solo: 'price_s1', pro: 'price_p1' }, ligne: 'price_l', options: { support: 'price_sup', widget: '' } };
 const prixStripe = (id: string, montant: number, o: Record<string, unknown> = {}) =>
   ({ id, unit_amount: montant, currency: 'eur', recurring: { interval: 'month', interval_count: 1 }, ...o });
 const TARIF = {
   price_a: prixStripe('price_a', 0), price_s: prixStripe('price_s', 1_000), price_p: prixStripe('price_p', 3_000),
   price_s1: prixStripe('price_s1', 1_500), price_p1: prixStripe('price_p1', 4_900),
-  price_sup: prixStripe('price_sup', 10_000),
+  price_sup: prixStripe('price_sup', 10_000), price_l: prixStripe('price_l', 2_000),
 };
-const voulus = (premier: AFacturer['voulu']['premier'], solo = 0, pro = 0, options: AFacturer['voulu']['options'] = []): AFacturer['voulu'] => ({ premier, solo, pro, options });
+const voulus = (premier: AFacturer['voulu']['premier'], solo = 0, pro = 0, options: AFacturer['voulu']['options'] = [], lignes = 0): AFacturer['voulu'] => ({ premier, solo, pro, lignes, options });
 type Ligne = [id: string, prix: string, quantite: number];
 /** Le mois payé court jusqu'au 31 janvier ; la passe tourne le 1er, ou le dernier jour. */
 const FIN_DU_MOIS = new Date('2027-01-31T12:00:00Z');
@@ -227,10 +227,20 @@ describe('porter les clients sur la facture', () => {
     expect(alertes).toEqual(['agence-option-sans-prix:sub_a']);
   });
 
+  it('🔴 la ligne de crédit d’un client s’ajoute à 20 €, sans toucher aux clients ; arrêtée, elle reste jusqu’au dernier jour du mois payé', async () => {
+    const clients: Ligne[] = [AGENCE, ['si_1', 'price_p1', 1], ['si_p', 'price_p', 1]];
+    const prise = await passer(clients, voulus('pro', 0, 1, [], 1));
+    expect(prise.transport.posts.map((p) => p.corps)).toEqual([{ proration_behavior: 'create_prorations', 'items[0][price]': 'price_l', 'items[0][quantity]': '1' }]);
+    const payees: Ligne[] = [...clients, ['si_l', 'price_l', 2]];
+    expect((await passer(payees, voulus('pro', 0, 1, [], 1))).transport.posts).toEqual([]);
+    const fin = await passer(payees, voulus('pro', 0, 1, [], 1), { le: DERNIER_JOUR });
+    expect(fin.transport.posts.map((p) => p.corps)).toEqual([{ proration_behavior: 'none', 'items[0][id]': 'si_l', 'items[0][quantity]': '1' }]);
+  });
+
   it('🔴 le mois dû ne baisse jamais, couvre toujours les clients présents, et ne se paie qu’une fois', () => {
     const options = [[], ['support'], ['widget'], ['support', 'widget']] as AFacturer['voulu']['options'][];
-    const etats = options.flatMap((o) => (['solo', 'pro', null] as const).flatMap((premier) => (premier === null ? [voulus(null, 0, 0, o)]
-      : [0, 1, 2].flatMap((solo) => [0, 1, 2].map((pro) => voulus(premier, solo, pro, o))))));
+    const etats = [0, 1].flatMap((lignes) => options.flatMap((o) => (['solo', 'pro', null] as const).flatMap((premier) => (premier === null ? [voulus(null, 0, 0, o, lignes)]
+      : [0, 1, 2].flatMap((solo) => [0, 1].map((pro) => voulus(premier, solo, pro, o, lignes)))))));
     const pros = (q: AFacturer['voulu']) => q.pro + Number(q.premier === 'pro');
     const tous = (q: AFacturer['voulu']) => q.solo + q.pro + Number(q.premier !== null);
     for (const paye of etats) {
@@ -240,6 +250,7 @@ describe('porter les clients sur la facture', () => {
         expect(Math.min(du.solo, du.pro), cas).toBeGreaterThanOrEqual(0);
         expect(pros(du), cas).toBe(Math.max(pros(paye), pros(voulu)));
         expect(tous(du), cas).toBe(Math.max(tous(paye), tous(voulu)));
+        expect(du.lignes, cas).toBe(Math.max(paye.lignes, voulu.lignes));
         expect(new Set(du.options), cas).toEqual(new Set([...paye.options, ...voulu.options]));
         expect(du === paye || totalMensuelCentimes(du) > totalMensuelCentimes(paye), cas).toBe(true);
         expect(duCeMois(du, voulu), cas).toBe(du);
@@ -249,23 +260,25 @@ describe('porter les clients sur la facture', () => {
   });
 
   it('🔴 le mois affiché est celui qui se facture : ses lignes en font toujours le total, sans place libre négative', () => {
-    const client = (id: number, formule: 'solo' | 'pro', premier: boolean) => ({ id: String(id), nom: String(id), formule, premier, depuis: new Date(id) });
+    const client = (id: number, formule: 'solo' | 'pro', premier: boolean) => ({ id: String(id), nom: String(id), formule, premier, depuis: new Date(id), ligne: formule === 'pro' && id % 2 === 0 });
     const listes = [[]] as ReturnType<typeof client>[][];
     for (const formules of ['s', 'p', 'ss', 'sp', 'ps', 'pp', 'ssp', 'psp', 'ppp']) listes.push([...formules].map((f, i) => client(i, f === 's' ? 'solo' : 'pro', i === 0)));
-    for (const paye of [voulus(null), voulus('solo'), voulus('pro'), voulus('solo', 0, 1), voulus('pro', 2), voulus('solo', 1, 1, ['support'])]) {
+    for (const paye of [voulus(null), voulus('solo'), voulus('pro'), voulus('solo', 0, 1), voulus('pro', 2), voulus('solo', 1, 1, ['support']), voulus('pro', 0, 1, [], 2)]) {
       for (const presents of listes) {
         for (const options of [[], ['widget']] as AFacturer['voulu']['options'][]) {
           const m = moisDeLAgence(paye, presents, options);
           const cas = JSON.stringify({ paye, presents, options, m });
           expect(m.libreCentimes, cas).toBeGreaterThanOrEqual(0);
           expect(m.clients.filter((c) => c.premier).length, cas).toBeLessThanOrEqual(1);
+          expect(m.lignesFinies, cas).toBeGreaterThanOrEqual(0);
+          const lignes = (m.lignesFinies + m.clients.filter((c) => c.ligne).length) * PRIX_AGENCE_HT_CENTIMES.ligne;
           const dues = new Set([...paye.options, ...options]);
-          expect(m.clients.reduce((n, c) => n + c.centimes, 0) + m.libreCentimes + [...dues].reduce((n, o) => n + PRIX_AGENCE_HT_CENTIMES.options[o], 0), cas).toBe(m.totalCentimes);
+          expect(m.clients.reduce((n, c) => n + c.centimes, 0) + m.libreCentimes + lignes + [...dues].reduce((n, o) => n + PRIX_AGENCE_HT_CENTIMES.options[o], 0), cas).toBe(m.totalCentimes);
         }
       }
     }
     // Le premier, en Solo, s'arrête : celui en Pro reste à 30 € jusqu'à la prochaine facture, et le mois à 45 €.
-    expect(moisDeLAgence(voulus('solo', 0, 1), [client(2, 'pro', true)], [])).toMatchObject({ totalCentimes: 4_500, libreCentimes: 1_500, clients: [{ premier: false, centimes: 3_000 }] });
+    expect(moisDeLAgence(voulus('solo', 0, 1), [client(3, 'pro', true)], [])).toMatchObject({ totalCentimes: 4_500, libreCentimes: 1_500, clients: [{ premier: false, centimes: 3_000 }] });
   });
 
   it('🔴 une ligne que ce worker ne connaît pas se paie sans se voir : l’équipe est prévenue, rien n’y touche', async () => {
@@ -297,7 +310,7 @@ describe('porter les clients sur la facture', () => {
   it('🔴 un worker sans les prix de l’agence le dit, dès qu’une agence est à facturer', async () => {
     const alertes: string[] = [];
     const passe = (aFacturer: AFacturer[]) => porterLesClients({
-      stripe: null, prix: { agence: '', solo: '', pro: '', premier: { solo: '', pro: '' }, options: { support: '', widget: '' } }, prevenirSuspension: async () => {}, alerter: (cle) => { alertes.push(cle); },
+      stripe: null, prix: { agence: '', solo: '', pro: '', premier: { solo: '', pro: '' }, ligne: '', options: { support: '', widget: '' } }, prevenirSuspension: async () => {}, alerter: (cle) => { alertes.push(cle); },
       abonnements: { aFacturer: async () => aFacturer, noter: async () => null, finir: async () => null, aligner: async () => ({ suspendues: [], reprises: [] }) },
     });
     await passe([]);
@@ -337,14 +350,14 @@ describe('porter les clients sur la facture', () => {
 describe('le webhook', () => {
   const META = { tenant_id: T1, produit: PRODUIT_AGENCE };
   const ligne = (o: Partial<AbonnementAgence> = {}): AbonnementAgence => ({
-    abonnementId: 'sub_a', tenantId: T1, livemode: true, statut: 'actif', premier: null, solo: 0, pro: 0, options: [], enRetardLe: null, periodeFin: null, finPrevueLe: null, finiLe: null, finRaison: null, ...o,
+    abonnementId: 'sub_a', tenantId: T1, livemode: true, statut: 'actif', premier: null, solo: 0, pro: 0, lignes: 0, options: [], enRetardLe: null, periodeFin: null, finPrevueLe: null, finiLe: null, finRaison: null, ...o,
   });
   function monter(o: {
     relu?: AgenceChezStripe | null; connu?: boolean; issue?: 'fini' | 'doublon'; ouverture?: 'ouverte' | 'existante' | 'marchand'; suspend?: boolean;
   } = {}) {
     const journal: string[] = [];
     const alertes: string[] = [];
-    const relu = o.relu === undefined ? { statut: 'active', premier: null, solo: 0, pro: 0, options: [], finPrevueLe: null, periodeFin: null, lignes: [] } : o.relu;
+    const relu = o.relu === undefined ? { statut: 'active', premier: null, solo: 0, pro: 0, lignes: 0, options: [], finPrevueLe: null, periodeFin: null, detail: [] } : o.relu;
     const agence: DepsTraitementAbonnements['agence'] = {
       enregistrer: async (a) => {
         journal.push(`enregistrer ${a.tenantId}`);
@@ -437,7 +450,7 @@ describe('le webhook', () => {
   });
 
   it('🔴 un impayé abandonné par Stripe est résilié chez lui, puis fini chez nous', async () => {
-    const { envoyer, journal } = monter({ connu: true, relu: { statut: 'unpaid', premier: null, solo: 0, pro: 0, options: [], finPrevueLe: null, periodeFin: null, lignes: [] } });
+    const { envoyer, journal } = monter({ connu: true, relu: { statut: 'unpaid', premier: null, solo: 0, pro: 0, lignes: 0, options: [], finPrevueLe: null, periodeFin: null, detail: [] } });
     await envoyer('customer.subscription.updated', ABONNEMENT);
     expect(journal).toEqual(['resilier', 'finir impaye', `aligner ${T1}`, 'invalider']);
   });

@@ -6,8 +6,10 @@ import type { PgMarquesStore } from '../agences/marque.pg';
 import { FORMULES_AGENCE, type Agence, type PgAgencesStore, type RefusAgence, type ReglageIa } from '../agences/store.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import type { AuditAction } from '../audit/store.pg';
+import { PRIX_AGENCE_HT_CENTIMES } from '../agences/prix';
+import { htCentimesWhatsapp, OFFRES_WHATSAPP } from '../stripe/offres-whatsapp';
 import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
-import { corpsDuRefus, refus, type Refus } from '../lib/issue';
+import { corpsDuRefus, refus, type Issue, type Refus } from '../lib/issue';
 import { MESSAGE_NOM_ESPACE_INVALIDE, nomEspace } from '../user/nom-espace';
 import { espaceVerifie, estUuid } from './scope';
 import { inviterMembre, lireInvitation, type DepsInvitation } from './users';
@@ -17,7 +19,7 @@ import { inviterMembre, lireInvitation, type DepsInvitation } from './users';
  * marchands. Administrateurs seulement.
  */
 export interface ClientsAgenceRouteDeps {
-  agences: Pick<PgAgencesStore, 'contexte' | 'marchands' | 'creerMarchand' | 'changerFormule' | 'reglerIa' | 'domainePropre' | 'poserDomainePropre'>;
+  agences: Pick<PgAgencesStore, 'contexte' | 'marchands' | 'creerMarchand' | 'changerFormule' | 'choisirLigne' | 'reglerIa' | 'domainePropre' | 'poserDomainePropre'>;
   /** La marque de l'agence (0377) : elle la publie elle-même, `/ops` peut la retirer. */
   marques: Pick<PgMarquesStore, 'deAgences' | 'proposer' | 'valider'>;
   /** Le domaine des adresses d'agence (`DOMAINE_AGENCES`), `''` : aucun. */
@@ -33,6 +35,15 @@ export interface ClientsAgenceRouteDeps {
   /** L'invitation de Compte & équipe, la même : même compte en attente, même lien, même e-mail. */
   invitation: Omit<DepsInvitation, 'audit'>;
   audit: AuditSink;
+  /** La ligne de crédit d'un client (0386) : ses messages passent par elle, sans carte chez Meta. */
+  ligne: {
+    /** Son prix est posé et la fenêtre du partenaire est ouverte : sans l'une ou l'autre, elle ne se prend pas. */
+    enVente: boolean;
+    /** Son numéro est déjà connecté avec sa carte chez Meta (`numeroAvecCarte`) : Meta refuse de l'y passer. */
+    numeroAvecCarte(clientId: string): Promise<boolean>;
+    /** La page de Stripe où l'agence `tenant` recharge ce client avec SA carte. Le client, déjà vérifié comme le sien. */
+    recharger(tenant: string, clientId: string, corps: unknown, payeur: string): Promise<Issue<{ url: string }>>;
+  };
   /** Le cache de l'offre de CETTE copie : la formule change tout de suite ici, en moins de 30 s ailleurs. */
   invaliderOffre(tenantId: string): void;
   /** Le plafond de la clé de modèle du marchand suit son IA (`remonterPlafondApresRecharge`), en arrière-plan : Vercel est lent. */
@@ -51,6 +62,7 @@ const reglageDe = (l: z.infer<typeof ia>): ReglageIa => (l.mode === 'budget' ? {
 const ATTENDU_IA = `ia requise : { mode: "aucune" }, { mode: "illimite" } ou { mode: "budget", euros: un nombre entier de 1 à ${BUDGET_IA_MAX_EUROS} }`;
 const corpsCreation = z.object({ nom: nomEspace, formule, ia }).strict();
 const corpsFormule = z.object({ formule }).strict();
+const corpsLigne = z.object({ prise: z.boolean() }).strict();
 const corpsInvitation = z.object({ email: z.string(), nom: z.string().optional() }).strict();
 const FORMULES_LUES = FORMULES_AGENCE.join(', ');
 
@@ -63,9 +75,13 @@ const DNS_ABSENT = refus(409, 'L’enregistrement n’est pas encore visible. V�
 const DOMAINE_FERME = refus(409, 'L’enregistrement est bon, mais votre domaine ne s’ouvre pas encore. Réessayez dans quelques minutes : si rien ne change, écrivez-nous, nous sommes prévenus.', { code: 'domaine_non_ouvert' });
 const MARQUE_CHANGEE = refus(409, 'Votre marque vient d’être modifiée dans une autre fenêtre : rechargez la page.', { code: 'marque_changee' });
 const CARTE_REQUISE = refus(409, 'Enregistrez d’abord votre carte, dans « Facturation ». Rien n’est débité tant qu’aucun client en Solo ou en Pro n’a connecté son numéro.', { code: 'carte_requise' });
+const LIGNE_INDISPONIBLE = refus(503, 'La ligne de crédit n’est pas encore disponible pour vos clients.', { code: 'ligne_indisponible' });
+const LIGNE_TROP_TARD = refus(409, 'Le numéro de ce client est déjà connecté avec sa carte chez Meta : il ne peut plus passer sur la ligne de crédit.', { code: 'numero_avec_carte' });
 const refusDe = (r: RefusAgence, plafondFree: number): Refus => {
   if (r === 'suspendue') return refus(409, 'Votre compte agence est suspendu : vos clients se consultent, rien ne se modifie. Écrivez-nous.', { code: 'agence_suspendue' });
   if (r === 'plafond_free') return refus(409, `Vous avez atteint votre limite de ${plafondFree} clients en Free : choisissez une autre formule.`, { code: 'plafond_free', max: plafondFree });
+  if (r === 'ligne') return refus(409, 'Arrêtez d’abord la ligne de crédit de ce client : elle ne va qu’avec la formule Pro, et vous la gardez jusqu’à la fin du mois payé.', { code: 'ligne_en_cours' });
+  if (r === 'pas_pro') return refus(409, 'La ligne de crédit ne va qu’avec la formule Pro : passez d’abord ce client en Pro.', { code: 'ligne_hors_pro' });
   return INCONNU;
 };
 const refuser = (reply: FastifyReply, r: Refus) => reply.code(r.statut).send(corpsDuRefus(r));
@@ -111,6 +127,10 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
   poser('GET', '', async ({ agence, carteRequise }, _req, reply) => reply.code(200).send({
     agence: { nom: agence.nom, plafondFree: agence.plafondFree, suspendue: agence.suspendueLe !== null, carteRequise },
     clients: (await deps.agences.marchands([agence.id])).get(agence.id) ?? [],
+    ligne: {
+      enVente: deps.ligne.enVente, prixCentimes: PRIX_AGENCE_HT_CENTIMES.ligne,
+      recharges: OFFRES_WHATSAPP.map((offre) => ({ offre, htCentimes: htCentimesWhatsapp(offre) })),
+    },
   }));
 
   /** Ce que l'agence a enregistré, et ce qui est en ligne. */
@@ -225,6 +245,30 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     await journal(c.clientId, req, 'agence.ia_reglee', cible, detail);
     return reply.code(200).send({ id: c.clientId, ia: lu.data.mode });
   });
+
+  /** Sa ligne de crédit, au mois. Prise, elle se choisit AVANT de connecter le numéro ; arrêtée, elle finit le mois payé. */
+  poser('PUT', '/:clientId/ligne', async (c, req, reply) => {
+    const lu = corpsLigne.safeParse(req.body);
+    if (!lu.success) return reply.code(400).send({ error: 'prise requise : true ou false' });
+    const { prise } = lu.data;
+    if (prise) {
+      if (!deps.ligne.enVente) return refuser(reply, LIGNE_INDISPONIBLE);
+      if (c.carteRequise) return refuser(reply, CARTE_REQUISE);
+      if (await deps.ligne.numeroAvecCarte(c.clientId)) return refuser(reply, LIGNE_TROP_TARD);
+    }
+    const r = await deps.agences.choisirLigne(c.agence.id, c.clientId, prise);
+    if (typeof r === 'string') return refuser(reply, refusDe(r, c.agence.plafondFree));
+    const jusquAu = r.jusquAu?.toISOString() ?? null;
+    if (r.change) await auxDeux(req, c, c.clientId, prise ? 'agence.ligne_prise' : 'agence.ligne_arretee', prise ? {} : { jusquAu });
+    return reply.code(200).send({ id: c.clientId, prise, jusquAu });
+  });
+
+  /** Recharger sa ligne, avec la carte de l'agence : la page de Stripe, dont la facture est à l'agence. Seul le webhook crédite. */
+  poser('POST', '/:clientId/ligne/recharge', async (c, req, reply) => {
+    const r = await deps.ligne.recharger(c.tenant, c.clientId, req.body, req.auth?.userId ?? '');
+    if (!r.ok) return refuser(reply, r);
+    return reply.code(200).send({ url: r.valeur.url });
+  }, lourd);
 
   poser('POST', '/:clientId/invitations', async (c, req, reply) => {
     const corps = corpsInvitation.safeParse(req.body);

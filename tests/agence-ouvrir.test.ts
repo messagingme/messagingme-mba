@@ -76,10 +76,10 @@ describe('la facturation d’une agence', () => {
   it('🔴 chaque client payé, avec SON prix : le premier au prix normal, les suivants au tarif agence', async () => {
     const depuis = new Date('2026-12-02T10:00:00Z');
     const r = await lire('', { clientsFactures: async () => [
-      { id: 'a', nom: 'Marie', formule: 'pro', premier: true, depuis }, { id: 'b', nom: 'Zoé', formule: 'pro', premier: false, depuis }, { id: 'c', nom: 'Léa', formule: 'solo', premier: false, depuis },
+      { id: 'a', nom: 'Marie', formule: 'pro', premier: true, depuis, ligne: false }, { id: 'b', nom: 'Zoé', formule: 'pro', premier: false, depuis, ligne: false }, { id: 'c', nom: 'Léa', formule: 'solo', premier: false, depuis, ligne: false },
     ] });
     expect((r.corps.clients as Array<{ centimes: number }>).map((c) => c.centimes)).toEqual([4_900, 3_000, 1_000]);
-    expect((await lire('', { abonnement: async () => abonnement({ premier: 'solo', pro: 1 }), clientsFactures: async () => [{ id: 'b', nom: 'Zoé', formule: 'pro', premier: true, depuis }] })).corps)
+    expect((await lire('', { abonnement: async () => abonnement({ premier: 'solo', pro: 1 }), clientsFactures: async () => [{ id: 'b', nom: 'Zoé', formule: 'pro', premier: true, depuis, ligne: false }] })).corps)
       .toMatchObject({ abonnement: { totalCentimes: 4_500, libreCentimes: 1_500 }, clients: [{ id: 'b', premier: false, centimes: 3_000 }] });
   });
 
@@ -94,7 +94,7 @@ describe('la facturation d’une agence', () => {
 
   const AGENCE = { nom: 'Paul', suspendue: false, parNous: false, carteRequise: false, options: [] };
   const abonnement = (o: Partial<AbonnementAgence> = {}): AbonnementAgence => ({
-    abonnementId: 'sub_a', tenantId: T1, livemode: true, statut: 'actif', premier: null, solo: 0, pro: 0, options: [],
+    abonnementId: 'sub_a', tenantId: T1, livemode: true, statut: 'actif', premier: null, solo: 0, pro: 0, lignes: 0, options: [],
     enRetardLe: null, periodeFin: null, finPrevueLe: null, finiLe: null, finRaison: null, ...o,
   });
 

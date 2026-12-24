@@ -276,7 +276,7 @@ describe('la lecture, sur des faux', () => {
           // la donne.
           option: {
             offre: lu('offre_ligne', 'pro' as const), optionPrenable: lu('option_prenable', true),
-            options: { vivante: lu('option_credit', o.option ?? null) },
+            options: { enCours: lu('option_credit', o.option ?? null) },
             numeroAvecCarte: lu('numero_avec_carte', o.numeroAvecCarte ?? false),
           },
         },
@@ -482,7 +482,7 @@ describe('l’outil get_setup_state', () => {
           surLaLigne: async () => false,
           vue: { solde: async () => 0, conditions: async () => ({ openBar: false }), lignes: async () => [], numeros: async () => [] },
           option: {
-            offre: async () => 'base' as const, optionPrenable: async () => false, options: { vivante: async () => null },
+            offre: async () => 'base' as const, optionPrenable: async () => false, options: { enCours: async () => null },
             numeroAvecCarte: async () => false,
           },
         },

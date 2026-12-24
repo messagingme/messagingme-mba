@@ -108,7 +108,7 @@ function achat(o: {
         prix: o.prixVides
           ? { wa_50: '', wa_100: '', wa_250: '', wa_500: '' }
           : { wa_50: 'price_wa_50', wa_100: 'price_wa_100', wa_250: 'price_wa_250', wa_500: 'price_wa_500' },
-        pageOffre: 'https://console.exemple/offre', pageClaude: 'https://console.exemple/paiement-recu',
+        pageOffre: 'https://console.exemple/offre', pageClaude: 'https://console.exemple/paiement-recu', pageClients: 'https://console.exemple/clients',
       },
       clients: { clientDe: async () => null, retenirClient: async (_t, _l, c) => c },
       payeurAutorise: async () => o.payeur ?? true,
@@ -127,6 +127,7 @@ function achat(o: {
           abonnementId: 'sub_opt', tenantId: T1, livemode: true, periodeFin: null, finPrevueLe: null, finiLe: null, finRaison: null,
           ...o.optionVivante,
         } : null),
+        enCours: async () => (o.optionVivante ? { places: o.optionVivante.places, statut: o.optionVivante.statut } : null),
         noterPlaces: async () => null,
       },
       offre: async () => o.offre ?? 'pro',

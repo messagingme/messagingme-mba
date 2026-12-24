@@ -197,6 +197,25 @@ export const IT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Aggiorna la mia carta',
     },
+    credit_whatsapp_bas_client: {
+      sujet: '{{client}}: linea di credito quasi esaurita',
+      corps: [
+        'Buongiorno,',
+        'Il saldo della linea di credito del suo cliente {{client}} scende sotto i 10 €: restano {{solde}}. Quando arriverà a zero, nessun messaggio WhatsApp partirà più dal suo numero, comprese le risposte ai suoi clienti, e le sue campagne si metteranno in pausa.',
+        'La ricarichi in «Clienti», «Gestisci».',
+      ].join('\n\n'),
+      bouton: 'Ricarica per questo cliente',
+    },
+    credit_whatsapp_epuise_client: {
+      sujet: '{{client}}: i messaggi WhatsApp non partono più',
+      corps: [
+        'Buongiorno,',
+        'La linea di credito del suo cliente {{client}} è esaurita. Nessun messaggio WhatsApp parte più dal suo numero, comprese le risposte ai suoi clienti, e le sue campagne sono in pausa.',
+        'La ricarichi in «Clienti», «Gestisci»: le sue campagne riprendono da sole.',
+        'Questo avviso viene inviato al massimo una volta al giorno.',
+      ].join('\n\n'),
+      bouton: 'Ricarica per questo cliente',
+    },
     agence_suspendue: {
       sujet: 'Il suo account agenzia è sospeso',
       corps: [

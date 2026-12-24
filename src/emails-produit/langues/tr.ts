@@ -197,6 +197,25 @@ export const TR: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Kartımı güncelle',
     },
+    credit_whatsapp_bas_client: {
+      sujet: '{{client}}: kredi hattı bitmek üzere',
+      corps: [
+        'Merhaba,',
+        'Müşteriniz {{client}} için kredi hattı bakiyesi 10 €’nun altına düştü: {{solde}} kaldı. Sıfıra ulaştığında, müşterilerine verilen yanıtlar dahil numarasından hiçbir WhatsApp mesajı gitmeyecek ve kampanyaları duraklatılacak.',
+        '“Müşteriler”, “Yönet” bölümünden yükleme yapın.',
+      ].join('\n\n'),
+      bouton: 'Bu müşteri için yükleme yap',
+    },
+    credit_whatsapp_epuise_client: {
+      sujet: '{{client}}: WhatsApp mesajları artık gitmiyor',
+      corps: [
+        'Merhaba,',
+        'Müşteriniz {{client}} için kredi hattı bitti. Müşterilerine verilen yanıtlar dahil numarasından artık hiçbir WhatsApp mesajı gitmiyor ve kampanyaları duraklatıldı.',
+        '“Müşteriler”, “Yönet” bölümünden yükleme yapın: kampanyaları kendiliğinden devam eder.',
+        'Bu uyarı günde en fazla bir kez gönderilir.',
+      ].join('\n\n'),
+      bouton: 'Bu müşteri için yükleme yap',
+    },
     agence_suspendue: {
       sujet: 'Ajans hesabınız askıya alındı',
       corps: [

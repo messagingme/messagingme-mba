@@ -224,6 +224,8 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
   /** Chez un marchand, la ligne de crédit se prend par son agence : tant qu'elle ne paie pas, il n'a que la carte chez Meta. Un état pas encore lu, ou illisible, y compte : jamais notre prix. */
   const ligneParLAgence = agence !== null && (etat === undefined || etat === 'free' || etat === 'essai' || etat === 'a_prendre' || etat === 'arretee');
   const lignePayee = etat === 'en_attente' || etat === 'active';
+  /** La ligne que son agence paie : ni la carte chez Meta, qui la lui ferait perdre, ni nos prix ne se montrent. */
+  const payeParLAgence = agence !== null && lignePayee;
   // Payée, pas encore arrivée : l'écran attend le webhook, la prise reste fermée. Tout état hors d'une ligne payée, une
   // option reprise (`arretee`) comprise, que le webhook relance (jaune 1 de la relecture du lot B).
   const optionPayee = retour === 'recue' && etat !== undefined && !lignePayee;
@@ -291,6 +293,8 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
       .
     </>
   );
+  const parLAgence = (nom: string) => t(`${nom} paie vos messages à Meta : connectez votre numéro, vous n’avez aucune carte à donner. Votre ligne s’ouvre ensuite sous 24 h ouvrées.`,
+    `${nom} pays Meta for your messages: connect your number, you have no card to provide. Your line then opens within 24 business hours.`);
   const ligneOuverte = t('Votre ligne s’ouvre sous 24 h ouvrées.', 'Your line opens within 24 business hours.');
   const nonAdmin = (p: string) => <p className="text-sm text-ink-500" data-testid="carte-credit-wa-non-admin">{p}</p>;
 
@@ -306,7 +310,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
     if (fenetrePartenaire) {
       // La fenêtre du partenaire (lot E) : le serveur l'ouvre à un espace qui a droit à la ligne et n'a encore aucun
       // numéro. Sur Connecter WhatsApp, le bouton ouvre la fenêtre de Meta par la solution ; sur l'Accueil, il y mène.
-      ligne = offre === 'entreprise' ? t(PAR_LA_LIGNE.entreprise.fr, PAR_LA_LIGNE.entreprise.en) : t(PAR_LA_LIGNE.optionPayee.fr, PAR_LA_LIGNE.optionPayee.en);
+      ligne = agence !== null ? parLAgence(agence) : offre === 'entreprise' ? t(PAR_LA_LIGNE.entreprise.fr, PAR_LA_LIGNE.entreprise.en) : t(PAR_LA_LIGNE.optionPayee.fr, PAR_LA_LIGNE.optionPayee.en);
       if (ligneIci) {
         // « Votre numéro, ou le nôtre ? » (lot 3v) : la réponse referme la voie de la carte chez Meta, sa suite vient sous
         // les cartes. Une réponse n'est en avant que tant que la carte chez Meta n'a pas été reprise.
@@ -443,7 +447,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
       {!grisee && <div className="text-sm font-semibold text-ink-900">{t(QUESTION_PAIEMENT.credit.titre.fr, QUESTION_PAIEMENT.credit.titre.en)}</div>}
       <p className={`text-sm text-ink-700 ${grisee ? 'opacity-60' : 'mt-1'}`}>
         {/* Une Entreprise : son contrat, jamais le prix de l'option (jaune 9 du lot B, texte validé par Julien le 2026-11-06). */}
-        {offre === 'entreprise'
+        {agence !== null ? t(`${agence} paie vos messages à Meta, sans carte de votre part.`, `${agence} pays Meta for your messages, with no card from you.`) : offre === 'entreprise'
           ? t('Vous payez vos messages chez Messaging Me, sans carte chez Meta, selon votre contrat Entreprise.', 'You pay for your messages at Messaging Me, with no card at Meta, under your Enterprise contract.')
           : t(QUESTION_PAIEMENT.credit.texte.fr, QUESTION_PAIEMENT.credit.texte.en)}
       </p>
@@ -523,13 +527,14 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
           <FilLigne
             etat={{
               entreprise: offre === 'entreprise',
+              agence,
               numeroConnecte: surLaLigne,
               solde: vueCredit === undefined || vueCredit === null ? null : vueCredit.illimite ? 'illimite' : eurosDepuisMicro(vueCredit.soldeMicroEur),
               soldeTexte: vueCredit ? new Intl.NumberFormat(balise(locale), { style: 'currency', currency: 'EUR' }).format(eurosDepuisMicro(vueCredit.soldeMicroEur)) : '',
             }}
             detailNumero={(
               <span data-testid="carte-credit-wa-ligne">
-                {surLaLigne ? ligne : t(PAR_LA_LIGNE.entreprise.fr, PAR_LA_LIGNE.entreprise.en)}
+                {surLaLigne || agence !== null ? ligne : t(PAR_LA_LIGNE.entreprise.fr, PAR_LA_LIGNE.entreprise.en)}
               </span>
             )}
             contenuNumero={confirmee ? action : null}
@@ -538,7 +543,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
         </div>
       ) : (
         <div className="mt-4 space-y-4">
-          {rangee(boutonCarte, carteMeta, 'rangee-meta')}
+          {!payeParLAgence && rangee(boutonCarte, carteMeta, 'rangee-meta')}
           {/* Chez un marchand, elle se prend par son agence : ni son prix ni son bouton ne se montrent. */}
           {!ligneParLAgence && rangee(gesteLigne, carteLigne, 'rangee-ligne')}
         </div>
@@ -609,6 +614,17 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
    * n'y offrent rien, pas même la ligne de crédit ; ailleurs, au-dessus d'elles.
    */
   const rappelCarte = lieu === 'connecter' && connecte && vue !== undefined && vue !== null && !lignePayee;
+  // Son agence a arrêté la ligne : la carte chez Meta n'y suffirait pas, son numéro passe encore par cette ligne.
+  if (connecte && agence !== null && etat === 'arretee') {
+    return (
+      <div className={lieu === 'accueil' ? 'mb-4' : 'mt-6'}>
+        <MbaNotice kind="error" testid="ligne-arretee-agence">
+          {t(`La ligne de crédit de votre numéro est arrêtée : plus aucun message ne part. Voyez avec ${agence}.`,
+            `Your number’s credit line is stopped: no message goes out. Ask ${agence}.`)}
+        </MbaNotice>
+      </div>
+    );
+  }
   if (rappelCarte && etat === 'free') return <RappelCarteMeta avecApplication={avecApplication} />;
 
   return (

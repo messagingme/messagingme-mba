@@ -298,7 +298,7 @@ describe('get_setup_state : « Bien démarrer », par le dépôt de la route (CS
         creditWhatsapp: {
           surLaLigne: async () => false,
           vue: { solde: async () => 0, conditions: async () => ({ openBar: false }), lignes: async () => [], numeros: async () => [] },
-          option: { offre: async () => 'pro', optionPrenable: async () => false, options: { vivante: async () => null }, numeroAvecCarte: async () => false },
+          option: { offre: async () => 'pro', optionPrenable: async () => false, options: { enCours: async () => null }, numeroAvecCarte: async () => false },
         },
       },
       widgets: { gestion: { widgets: { lister: async () => [] } } },

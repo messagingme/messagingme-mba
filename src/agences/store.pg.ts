@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { OptionAgence } from '../../web/lib/partage/options-agence';
 import type { ModeIaAgence } from '../agent/acces-credit';
 import { enTransaction } from '../db/transaction';
+import { LIGNE_PAYEE_SQL } from './ligne';
 import { codeDEspace } from '../ids/code';
 import { OCCUPE_UNE_PLACE_SQL } from '../offres/membres';
 import { insererEspace } from '../user/store.pg';
@@ -36,6 +37,8 @@ export interface EspaceMarchand {
   numero: NumeroDuMarchand | null;
   ia: IaDuMarchand;
   creditMessagesMicroEur: number;
+  /** Sa ligne de crédit (0386) : prise, ou arrêtée et payée jusqu'à `jusquAu` ; `numeroDessus` : son numéro y est, ou s'y connecte. */
+  ligne: { etat: 'prise' | 'arretee' | null; jusquAu: string | null; numeroDessus: boolean };
   /** Les utilisateurs du marchand, sans les gens de l'agence : ce que son offre compte. */
   utilisateurs: number;
 }
@@ -45,7 +48,8 @@ export interface AgencePourOps extends Agence { espace: string; abonnementVivant
 /** L'espace `t` paie-t-il encore une formule chez Stripe ? */
 const ABONNEMENT_VIVANT_SQL = 'exists (select 1 from abonnements_offre a where a.tenant_id = t.id and a.fini_le is null)';
 
-export type RefusAgence = 'suspendue' | 'plafond_free' | 'inconnu';
+/** `ligne` : une ligne de crédit court encore, la formule ne descend pas sous Pro ; `pas_pro` : elle ne se prend qu'en Pro. */
+export type RefusAgence = 'suspendue' | 'plafond_free' | 'inconnu' | 'ligne' | 'pas_pro';
 
 interface LigneAgence { id: string; tenant_id: string; nom: string; plafond_free: number; suspendue_le: Date | null; suspendue_par: 'ops' | 'paiement' | null; options: OptionAgence[] }
 const LIGNE = 'id, tenant_id, nom, plafond_free, suspendue_le, suspendue_par, options';
@@ -77,6 +81,14 @@ export class PgAgencesStore {
     return r.rows[0] ? { agence: versAgence(r.rows[0]), estClient: r.rows[0].est_client, carteRequise: r.rows[0].carte_requise } : null;
   }
 
+  /** L'agence de cet espace et son nom chez elle ; `null` : un client direct. */
+  async agenceDuClient(clientId: string): Promise<{ tenantId: string; client: string } | null> {
+    const { rows } = await this.pool.query<{ tenant_id: string; client: string }>(
+      'select g.tenant_id, t.name as client from tenants t join agences g on g.id = t.agence_id where t.id = $1', [clientId],
+    );
+    return rows[0] ? { tenantId: rows[0].tenant_id, client: rows[0].client } : null;
+  }
+
   /** Le domaine propre de l'agence (0383), ou `null`. */
   async domainePropre(agenceId: string): Promise<string | null> {
     return (await this.pool.query<{ domaine_propre: string | null }>('select domaine_propre from agences where id = $1', [agenceId])).rows[0]?.domaine_propre ?? null;
@@ -102,6 +114,7 @@ export class PgAgencesStore {
       agence_id: string; id: string; name: string; public_code: string | null; formule_agence: FormuleAgence;
       ia_agence: ModeIaAgence | null; ia_donne: string; ia_reste: string; ia_mois: string; credit_messages: string; utilisateurs: number;
       a_un_numero: boolean; display_phone_number: string | null; status: string | null; delie: boolean; coupe: boolean;
+      ligne: 'prise' | 'arretee' | null; ligne_jusqu_au: Date | null; sur_la_ligne: boolean;
     }>(
       `select t.agence_id, t.id, t.name, t.public_code, t.formule_agence,
               t.ia_agence, t.ia_agence_donne_micro_eur as ia_donne, t.ia_agence_reste_micro_eur as ia_reste,
@@ -111,10 +124,14 @@ export class PgAgencesStore {
               coalesce(wa.solde_micro_eur, 0) as credit_messages,
               (select count(*) from users u where u.tenant_id = t.id and ${OCCUPE_UNE_PLACE_SQL('u')})::int as utilisateurs,
               pn.id is not null as a_un_numero, pn.display_phone_number, pn.status, pn.delie_le is not null as delie,
-              coalesce(pn.coexistence and pn.coexistence_coupee_le is not null, false) as coupe
+              coalesce(pn.coexistence and pn.coexistence_coupee_le is not null, false) as coupe,
+              case when t.agence_ligne_jusqu_au = 'infinity' then 'prise' when t.agence_ligne_jusqu_au > now() then 'arretee' end as ligne,
+              case when isfinite(t.agence_ligne_jusqu_au) and t.agence_ligne_jusqu_au > now() then t.agence_ligne_jusqu_au end as ligne_jusqu_au,
+              coalesce(pn.par_la_ligne_le is not null, false) or exists (
+                select 1 from lignes_credit_whatsapp l where l.tenant_id = t.id and l.retiree_le is null) as sur_la_ligne
          from tenants t
          left join credits_whatsapp wa on wa.tenant_id = t.id
-         left join lateral (select p.id, p.display_phone_number, p.status, p.delie_le, p.coexistence, p.coexistence_coupee_le
+         left join lateral (select p.id, p.display_phone_number, p.status, p.delie_le, p.coexistence, p.coexistence_coupee_le, p.par_la_ligne_le
                               from phone_numbers p where p.tenant_id = t.id order by p.created_at limit 1) pn on true
         where t.agence_id = any($1::uuid[])
         order by lower(t.name), t.id`,
@@ -127,6 +144,7 @@ export class PgAgencesStore {
         numero: r.a_un_numero ? { numero: r.display_phone_number, etat: r.delie ? 'delie' : r.coupe ? 'coupe' : 'relie', statutMeta: r.status } : null,
         ia: { mode: r.ia_agence ?? 'aucune', donneMicroEur: Number(r.ia_donne), resteMicroEur: Number(r.ia_reste), coutDuMoisMicroEur: Number(r.ia_mois) },
         creditMessagesMicroEur: Number(r.credit_messages), utilisateurs: r.utilisateurs,
+        ligne: { etat: r.ligne, jusquAu: r.ligne_jusqu_au?.toISOString() ?? null, numeroDessus: r.sur_la_ligne },
       });
     }
     return parAgence;
@@ -239,14 +257,61 @@ export class PgAgencesStore {
     return enTransaction(this.pool, async (client) => {
       const g = await this.verrouiller(client, agenceId);
       if (typeof g === 'string') return g;
-      const t = (await client.query<{ formule_agence: FormuleAgence }>(
-        'select formule_agence from tenants where id = $1 and agence_id = $2 for update', [clientId, g.id],
+      const t = (await client.query<{ formule_agence: FormuleAgence; ligne: boolean }>(
+        'select formule_agence, coalesce(agence_ligne_jusqu_au > now(), false) as ligne from tenants where id = $1 and agence_id = $2 for update', [clientId, g.id],
       )).rows[0];
       if (!t) return 'inconnu';
       if (t.formule_agence === formule) return { avant: formule };
+      // 🔴 La ligne ne va qu'avec Pro : descendre couperait les envois d'un numéro que Meta ne facture plus par une carte.
+      if (t.ligne && formule !== 'pro') return 'ligne';
       if (formule === 'base' && await this.freeAuPlafond(client, g)) return 'plafond_free';
       await client.query('update tenants set formule_agence = $3, formule_agence_le = now() where id = $1 and agence_id = $2', [clientId, g.id, formule]);
       return { avant: t.formule_agence };
     });
+  }
+
+  /**
+   * Prend ou arrête la ligne de crédit d'un client (0386). Arrêtée, elle court jusqu'à la fin du mois que Stripe a facturé ; sans rien
+   * de facturé (son numéro n'est pas encore relié), elle s'arrête tout de suite. Rend l'échéance (`null` : aucune, prise ou finie).
+   */
+  async choisirLigne(agenceId: string, clientId: string, prise: boolean): Promise<{ change: boolean; jusquAu: Date | null } | RefusAgence> {
+    return enTransaction(this.pool, async (client) => {
+      const g = await this.verrouiller(client, agenceId);
+      if (typeof g === 'string') return g;
+      const t = (await client.query<{ formule_agence: FormuleAgence; prise: boolean; jusqu_au: Date | null; fin_du_mois: Date | null }>(
+        `select t.formule_agence, coalesce(t.agence_ligne_jusqu_au = 'infinity', false) as prise,
+                case when isfinite(t.agence_ligne_jusqu_au) then t.agence_ligne_jusqu_au end as jusqu_au,
+                (select a.periode_fin from abonnements_agence a
+                  where a.tenant_id = $3 and a.fini_le is null and a.lignes > 0 and a.periode_fin > now()
+                    and exists (select 1 from phone_numbers p where p.tenant_id = t.id and p.delie_le is null)) as fin_du_mois
+           from tenants t where t.id = $1 and t.agence_id = $2 for update of t`,
+        [clientId, g.id, g.tenant_id],
+      )).rows[0];
+      if (!t) return 'inconnu';
+      if (t.prise === prise) return { change: false, jusquAu: t.jusqu_au };
+      if (prise && t.formule_agence !== 'pro') return 'pas_pro';
+      const jusquAu = prise ? null : t.fin_du_mois;
+      await client.query(
+        `update tenants set agence_ligne_jusqu_au = case when $3::boolean then 'infinity'::timestamptz else $4::timestamptz end where id = $1 and agence_id = $2`,
+        [clientId, g.id, prise, jusquAu],
+      );
+      return { change: true, jusquAu };
+    });
+  }
+
+  /**
+   * Les clients dont les lignes ne suivent plus ce que leur agence paie : à arrêter (la ligne finie, l'agence suspendue) ou à relancer
+   * (reprise, agence rouverte). Lu par la passe de l'API, qui seule tient l'attache du partenaire.
+   */
+  async lignesAAligner(max: number): Promise<Array<{ tenantId: string; payee: boolean }>> {
+    const { rows } = await this.pool.query<{ id: string; payee: boolean }>(
+      `select x.id, x.payee
+         from (select t.id, ${LIGNE_PAYEE_SQL('t', 'g')} as payee from tenants t join agences g on g.id = t.agence_id) x
+        where exists (select 1 from lignes_credit_whatsapp l
+                       where l.tenant_id = x.id and l.origine = 'option' and l.retiree_le is null and (l.arretee_le is null) <> x.payee)
+        order by x.id limit $1`,
+      [max],
+    );
+    return rows.map((r) => ({ tenantId: r.id, payee: r.payee }));
   }
 }

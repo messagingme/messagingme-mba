@@ -197,6 +197,25 @@ export const DE: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Meine Karte aktualisieren',
     },
+    credit_whatsapp_bas_client: {
+      sujet: '{{client}}: Kreditlinie fast aufgebraucht',
+      corps: [
+        'Guten Tag,',
+        'Das Guthaben der Kreditlinie Ihres Kunden {{client}} ist unter 10 € gefallen: Es bleiben {{solde}}. Bei null geht keine WhatsApp-Nachricht mehr von seiner Nummer hinaus, auch keine Antwort an seine Kunden, und seine Kampagnen werden pausiert.',
+        'Laden Sie sie unter „Kunden“, „Verwalten“ auf.',
+      ].join('\n\n'),
+      bouton: 'Für diesen Kunden aufladen',
+    },
+    credit_whatsapp_epuise_client: {
+      sujet: '{{client}}: WhatsApp-Nachrichten gestoppt',
+      corps: [
+        'Guten Tag,',
+        'Die Kreditlinie Ihres Kunden {{client}} ist aufgebraucht. Es geht keine WhatsApp-Nachricht mehr von seiner Nummer hinaus, auch keine Antwort an seine Kunden, und seine Kampagnen sind pausiert.',
+        'Laden Sie sie unter „Kunden“, „Verwalten“ auf: Seine Kampagnen laufen dann von selbst weiter.',
+        'Diese Benachrichtigung wird höchstens einmal pro Tag versendet.',
+      ].join('\n\n'),
+      bouton: 'Für diesen Kunden aufladen',
+    },
     agence_suspendue: {
       sujet: 'Ihr Agenturkonto ist gesperrt',
       corps: [

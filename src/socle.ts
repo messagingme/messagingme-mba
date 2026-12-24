@@ -108,6 +108,7 @@ import { PgConversionsMetaStore } from './pub/conversions-meta.pg';
 import { FILE_CONVERSIONS_META } from './pub/conversions-meta';
 import { creerEmetteurConversions } from './pub/emission';
 import { creerAlerteCreditBas, creerAlertesAgence, creerAlertesCreditWhatsapp, creerOptionArretee, creerOptionSansDroit, creerPaiementRefuse, creerPrevenirEquipe } from './emails-produit/alertes';
+import { PgAgencesStore } from './agences/store.pg';
 import { PgBudgetMetaStore } from './budget-meta/budget.pg';
 import { creerAlertesBudgetMeta } from './budget-meta/alertes';
 import { creerDernierEntrant } from './budget-meta/fenetre';
@@ -553,8 +554,11 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
    * Les e-mails du Crédit WhatsApp (tâche 11) : le solde passé sous 10 € (une fois par crédit reçu) et un refus faute de
    * solde (une fois par jour, dans le fuseau de l'espace). La garde les lance sans les attendre.
    */
+  const agencesStore = new PgAgencesStore(pool);
   const alertesCreditWhatsapp = creerAlertesCreditWhatsapp({
     emettre: (e) => emetteurEmails.emettre(e),
+    agence: (t) => agencesStore.agenceDuClient(t),
+    pageClients: `${console_}/clients`,
     dernierCreditRecu: (t) => creditWhatsapp.dernierCreditRecu(t),
     fuseau: async (t) => (await settingsStore.horairesEffectifs(t)).timezone,
     pageOnglet: `${console_}/offre?tab=whatsapp`,

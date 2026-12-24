@@ -1173,7 +1173,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
       if (lu.statut !== 'active' && lu.statut !== 'past_due') return aVerifier(`que Stripe dit ${lu.statut}`);
       let issue: Awaited<ReturnType<typeof g.enregistrer>>;
       try {
-        issue = await g.enregistrer({ tenantId, abonnementId, livemode: e.livemode, premier: lu.premier, solo: lu.solo, pro: lu.pro, options: lu.options, periodeFin });
+        issue = await g.enregistrer({ tenantId, abonnementId, livemode: e.livemode, premier: lu.premier, solo: lu.solo, pro: lu.pro, lignes: lu.lignes, options: lu.options, periodeFin });
       } catch (err) {
         // Un espace supprimé peut encore être facturé : la clé étrangère ne guérira pas au rejeu, alerte et acquittement.
         if (!espaceDisparu(err)) throw err;

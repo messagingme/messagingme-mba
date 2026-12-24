@@ -20,6 +20,20 @@ trentaine ouvrait l'écran sans que rien ne soit entouré, et sans que le CSM co
 - **La demande floue** : « ils répondent pas, faut les relancer, pas ceux qui ont dit non » avait rendu « devis ou paniers ? ». La méthode
   demande de redire ce qui est compris, puis une question ouverte. La version de Claude Code est plus courte : sa compétence tient sous
   20 000 caractères, qu'elle frôlait déjà.
+## 2026-12-24 : une agence paie les messages de ses clients par une ligne de crédit (migration 0386)
+
+Julien : « si on vend la ligne de crédit, il faut qu'on envoie le bon lien d'embedding ». Le client d'une agence se connecte donc par la
+fenêtre du partenaire, comme un client direct qui a pris l'option.
+
+- **Une place, pas une option de plus.** Copier l'abonnement « option » d'un client direct chez celui d'une agence aurait fait deux vérités
+  sur qui paie. L'agence pose une échéance sur le client, et la lecture qui ouvre la fenêtre, l'état et la garde des envois rend l'une ou
+  l'autre. Une seule méthode a changé de sens pour ses lecteurs, et elle a reçu un nouveau nom : `vivante` reste celle de l'abonnement.
+- **Prise avant, jamais après.** Meta refuse d'y passer un numéro déjà connecté avec sa carte : l'écran le dit dans « Gérer », et l'invitation
+  le rappelle, dernier moment où le choix est encore ouvert.
+- **Finir se dit avant le clic.** Une ligne finie rend le numéro muet, réponses comprises. C'est la seule option d'agence qui coupe quelque
+  chose chez le client : la confirmation, la fiche et la liste le disent, et la formule ne peut pas la faire tomber par ricochet.
+- **Le solde est au client, la carte à l'agence.** La recharge crédite l'un et se facture à l'autre ; l'historique de l'agence la porte sans dire ce que
+  chaque message coûte.
 
 ## 2026-12-24 : une agence suit ce qu'elle paie, client par client, et tout ce qui s'est passé sur son compte
 

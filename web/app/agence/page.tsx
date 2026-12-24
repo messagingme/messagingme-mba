@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Fragment, Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bouton, classesBouton } from '@/components/Bouton';
@@ -155,7 +155,7 @@ function Agence({ session }: { session: Session }) {
             <>
               {retour === 'recu' && enRegle && <MbaNotice kind="success" testid="agence-ouverte">{t('Votre carte est enregistrée : vous pouvez inviter vos clients.', 'Your card is saved: you can invite your clients.')}</MbaNotice>}
               {carteRequise && !attend && retour !== 'recu' && (vue.enVente ? <Carte prix={vue.prix} euros={euros} enCours={enCours} onClick={() => { void versStripe(payerAgence); }} /> : <Bientot />)}
-              {a && vivant && <CeMois a={a} clients={vue.clients} options={vue.options ?? []} euros={euros} jour={jour} />}
+              {a && vivant && <CeMois a={a} clients={vue.clients} options={vue.options ?? []} prixLigne={vue.prix.ligne} euros={euros} jour={jour} />}
               <div className="flex flex-wrap gap-2">
                 {retour === 'recu' && enRegle && <Link href="/clients" className={classesBouton('principal')} data-testid="agence-clients">{t('Aller à mes clients', 'Go to my clients')}</Link>}
                 {a && vivant && <Portail enCours={enCours} onClick={() => { void versStripe(portailAgence); }} />}
@@ -294,21 +294,28 @@ function Offre({ prix, euros }: { prix: PrixAgence; euros: (centimes: number) =>
  * CE MOIS-CI : ce que chaque client coûte. Une place déjà payée que plus aucun client n'occupe se lit à part : elle sert au prochain,
  * jusqu'à la fin du mois. 🔴 Le total et la place libre viennent du serveur (`moisDeLAgence`) : l'écran n'additionne rien.
  */
-function CeMois({ a, clients, options, euros, jour }: {
-  a: AbonnementAgence; clients: ClientPaye[] | undefined; options: VueOptionAgence[]; euros: (centimes: number) => string; jour: (iso: string) => string;
+function CeMois({ a, clients, options, prixLigne, euros, jour }: {
+  a: AbonnementAgence; clients: ClientPaye[] | undefined; options: VueOptionAgence[]; prixLigne: number | undefined; euros: (centimes: number) => string; jour: (iso: string) => string;
 }) {
   const t = useT();
   const lignes = clients ?? [];
   const dues = options.filter((o) => o.prise || o.payee);
   const libre = a.libreCentimes ?? 0;
+  const finies = a.lignesFiniesCentimes ?? 0;
+  const ligneDe = (c: ClientPaye): string => t(`Ligne de crédit, ${c.nom}`, `Credit line, ${c.nom}`);
+  const lignesArretees = t('Ligne de crédit arrêtée, payée jusqu’à la prochaine facture', 'Credit line stopped, paid until the next invoice');
   const entetes = [t('Client', 'Client'), t('Formule', 'Plan'), t('Facturé depuis le', 'Billed since'), t('Par mois, HT', 'Per month, excl. VAT')];
   const placeLibre = t('Place déjà payée, libre pour un autre client', 'Place already paid, free for another client');
 
   function exporter(): void {
     const corps = [
-      ...lignes.map((c) => [c.nom, nomDeLOffre(c.formule, t), c.depuis.slice(0, 10), (c.centimes / 100).toFixed(2)]),
+      ...lignes.flatMap((c) => [
+        [c.nom, nomDeLOffre(c.formule, t), c.depuis.slice(0, 10), (c.centimes / 100).toFixed(2)],
+        ...(c.ligne && prixLigne !== undefined ? [[ligneDe(c), t('Option', 'Option'), '', (prixLigne / 100).toFixed(2)]] : []),
+      ]),
       ...dues.map((o) => [titreOption(o.option, t), t('Option', 'Option'), '', (o.centimes / 100).toFixed(2)]),
       ...(libre > 0 ? [[placeLibre, '', '', (libre / 100).toFixed(2)]] : []),
+      ...(finies > 0 ? [[lignesArretees, '', '', (finies / 100).toFixed(2)]] : []),
     ];
     downloadCsv(`${t('clients-du-mois', 'clients-this-month')}-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([...entetes.slice(0, 3), `${entetes[3]} (EUR)`], corps));
   }
@@ -324,14 +331,15 @@ function CeMois({ a, clients, options, euros, jour }: {
           </div>
         )}
       </div>
-      {lignes.length + dues.length + libre > 0 && (
+      {lignes.length + dues.length + libre + finies > 0 && (
         <table className="mt-3 w-full text-left text-sm" data-testid="agence-mois">
           <thead className="text-xs text-ink-500">
             <tr>{entetes.map((e, i) => <th key={e} className={`py-2 font-medium ${i === 3 ? 'text-right' : 'pr-4'}`}>{e}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-ink-100 border-t border-ink-100">
             {lignes.map((c) => (
-              <tr key={c.id}>
+              <Fragment key={c.id}>
+              <tr>
                 <th scope="row" className="py-2 pr-4 font-medium text-ink-900">
                   {c.nom}
                   {c.premier && <span className="ml-2 text-xs font-normal text-ink-500">{t('premier client, prix normal', 'first client, normal price')}</span>}
@@ -340,6 +348,15 @@ function CeMois({ a, clients, options, euros, jour }: {
                 <td className="py-2 pr-4 text-ink-700">{jour(c.depuis)}</td>
                 <td className="py-2 text-right tabular-nums text-ink-900">{euros(c.centimes)}</td>
               </tr>
+              {c.ligne && prixLigne !== undefined && (
+                <tr data-testid={`mois-ligne-${c.id}`}>
+                  <th scope="row" className="py-2 pr-4 font-medium text-ink-900">{ligneDe(c)}</th>
+                  <td className="py-2 pr-4 text-ink-700">{t('Option', 'Option')}</td>
+                  <td className="py-2 pr-4 text-ink-700" />
+                  <td className="py-2 text-right tabular-nums text-ink-900">{euros(prixLigne)}</td>
+                </tr>
+              )}
+              </Fragment>
             ))}
             {dues.map((o) => (
               <tr key={o.option} data-testid={`mois-option-${o.option}`}>
@@ -353,6 +370,12 @@ function CeMois({ a, clients, options, euros, jour }: {
               <tr data-testid="agence-place-libre">
                 <th scope="row" colSpan={3} className="py-2 pr-4 font-normal text-ink-500">{placeLibre}</th>
                 <td className="py-2 text-right tabular-nums text-ink-500">{euros(libre)}</td>
+              </tr>
+            )}
+            {finies > 0 && (
+              <tr data-testid="agence-lignes-finies">
+                <th scope="row" colSpan={3} className="py-2 pr-4 font-normal text-ink-500">{lignesArretees}</th>
+                <td className="py-2 text-right tabular-nums text-ink-500">{euros(finies)}</td>
               </tr>
             )}
           </tbody>

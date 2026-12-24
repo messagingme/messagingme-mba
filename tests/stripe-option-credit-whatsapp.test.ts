@@ -91,6 +91,7 @@ function deps(o: {
     prixOption: o.prixOption ?? 'price_opt',
     options: {
       vivante: async () => (o.vivante === undefined ? null : o.vivante),
+      enCours: async () => null,
       noterPlaces: async (id, places, fin) => { notes.push([id, places, fin]); return null; },
     },
     offre: async () => o.offre ?? 'pro',

@@ -18,7 +18,7 @@ const [AGENCE, AUTRE_AGENCE, MARCHAND, MARCHAND_DE_L_AUTRE, DIRECT, INVENTE] = [
 /** Qui appartient à qui : l'espace marchand et l'espace de son agence. */
 const RATTACHES: Record<string, string> = { [MARCHAND]: AGENCE, [MARCHAND_DE_L_AUTRE]: AUTRE_AGENCE };
 
-function monter(o: { suspendue?: boolean; carteRequise?: boolean; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise'; dns?: boolean; pris?: boolean } = {}) {
+function monter(o: { suspendue?: boolean; carteRequise?: boolean; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise'; dns?: boolean; pris?: boolean; sansLigne?: boolean; avecCarte?: boolean; pro?: boolean } = {}) {
   const agences = new Map<string, Agence>([AGENCE, AUTRE_AGENCE].map((t) => [t, {
     id: `g-${t}`, tenantId: t, nom: 'Agence', plafondFree: o.plafondFree ?? 20, suspendueLe: o.suspendue ? '2026-12-22T00:00:00.000Z' : null, suspendueParPaiement: false, options: [],
   }]));
@@ -33,7 +33,7 @@ function monter(o: { suspendue?: boolean; carteRequise?: boolean; plafondFree?: 
   const prevenus: string[] = [];
   let domainePropre: string | null = null;
   const invalides: string[] = [];
-  const formules = new Map<string, 'base' | 'solo' | 'pro'>([[MARCHAND, 'solo'], [MARCHAND_DE_L_AUTRE, 'pro']]);
+  const formules = new Map<string, 'base' | 'solo' | 'pro'>([[MARCHAND, o.pro ? 'pro' : 'solo'], [MARCHAND_DE_L_AUTRE, 'pro']]);
   const deps: ClientsAgenceRouteDeps = {
     agences: {
       contexte: async (t, client) => {
@@ -50,6 +50,11 @@ function monter(o: { suspendue?: boolean; carteRequise?: boolean; plafondFree?: 
         const avant = formules.get(client)!;
         ecrits.push(`formule ${id} ${client} ${formule}`);
         return { avant };
+      },
+      choisirLigne: async (id, client, prise) => {
+        ecrits.push(`ligne ${id} ${client} ${prise}`);
+        if (prise && formules.get(client) !== 'pro') return 'pas_pro';
+        return { change: true, jusquAu: prise ? null : new Date('2027-01-31T12:00:00Z') };
       },
       reglerIa: async (id, client, ia) => { ecrits.push(`ia ${id} ${client} ${JSON.stringify(ia)}`); return { avant: 'aucune' }; },
       domainePropre: async () => domainePropre,
@@ -93,6 +98,13 @@ function monter(o: { suspendue?: boolean; carteRequise?: boolean; plafondFree?: 
       createInviteToken: async () => 'jeton', consoleDe: async () => 'https://console.exemple.test', signatureDe: async () => null,
     },
     audit: async (tenantId, _acteur, action, _cible, detail) => { audit.push({ tenantId, action, detail }); },
+    ligne: {
+      enVente: o.sansLigne !== true, numeroAvecCarte: async () => o.avecCarte === true,
+      recharger: async (t, client, corps, payeur) => {
+        ecrits.push(`recharge ${t} ${client} ${JSON.stringify(corps)} ${payeur}`);
+        return { ok: true, valeur: { url: 'https://checkout.stripe.com/c/1' } };
+      },
+    },
     invaliderOffre: (t) => { invalides.push(t); },
     remonterCle: (t) => { remontees.push(t); },
   };
@@ -119,6 +131,8 @@ const CORPS: Record<string, unknown> = {
   'POST /tenants/:tenantId/clients': { nom: 'Boutique', formule: 'solo', ia: { mode: 'aucune' } },
   'PUT /tenants/:tenantId/clients/:clientId/ia': { mode: 'budget', euros: 20 },
   'PATCH /tenants/:tenantId/clients/:clientId': { formule: 'pro' },
+  'PUT /tenants/:tenantId/clients/:clientId/ligne': { prise: false },
+  'POST /tenants/:tenantId/clients/:clientId/ligne/recharge': { offre: 'wa_50' },
   'POST /tenants/:tenantId/clients/:clientId/invitations': { email: 'chef@exemple.test' },
 };
 const appeler = async (a: Awaited<ReturnType<typeof app>>, r: { methode: string; chemin: string }, espace: string, client = INVENTE, corps?: unknown) => {
@@ -130,6 +144,8 @@ const appeler = async (a: Awaited<ReturnType<typeof app>>, r: { methode: string;
 };
 const FORMULE = { methode: 'PATCH', chemin: '/tenants/:tenantId/clients/:clientId' };
 const REGLER_IA = { methode: 'PUT', chemin: '/tenants/:tenantId/clients/:clientId/ia' };
+const LIGNE = { methode: 'PUT', chemin: '/tenants/:tenantId/clients/:clientId/ligne' };
+const RECHARGER = { methode: 'POST', chemin: '/tenants/:tenantId/clients/:clientId/ligne/recharge' };
 const CREER = { methode: 'POST', chemin: '/tenants/:tenantId/clients' };
 const LISTE = { methode: 'GET', chemin: '/tenants/:tenantId/clients' };
 const PROPOSER = { methode: 'PUT', chemin: '/tenants/:tenantId/clients/marque' };
@@ -266,6 +282,34 @@ describe('les clients d’une agence', () => {
     // Fermer l'IA n'a aucune clé à remonter.
     expect((await appeler(a, REGLER_IA, AGENCE, MARCHAND, { mode: 'aucune' })).statusCode).toBe(200);
     expect(m.remontees).toHaveLength(1);
+    await a.f.close();
+  });
+
+  it('🔴 la ligne de crédit : en Pro, avec une carte, avant que le numéro soit connecté avec la sienne ; elle s’arrête toujours, et se trace des deux côtés', async () => {
+    const code = async (o: Parameters<typeof monter>[0], prise: boolean, pro = true) => {
+      const m = monter({ ...o, pro });
+      const a = await app(m.deps, AGENCE);
+      const res = await appeler(a, LIGNE, AGENCE, MARCHAND, { prise });
+      await a.f.close();
+      return { statut: res.statusCode, corps: res.json(), ecrit: m.ecrits.some((e) => e.startsWith('ligne')), audit: m.audit.filter((e) => e.action.startsWith('agence.ligne')) };
+    };
+    expect(await code({ sansLigne: true }, true)).toMatchObject({ statut: 503, corps: { code: 'ligne_indisponible' }, ecrit: false });
+    expect(await code({ carteRequise: true }, true)).toMatchObject({ statut: 409, corps: { code: 'carte_requise' }, ecrit: false });
+    expect(await code({ avecCarte: true }, true)).toMatchObject({ statut: 409, corps: { code: 'numero_avec_carte' }, ecrit: false });
+    expect(await code({}, true, false)).toMatchObject({ statut: 409, corps: { code: 'ligne_hors_pro' }, audit: [] });
+    expect(await code({}, true)).toMatchObject({ statut: 200, corps: { prise: true, jusquAu: null } });
+    // Arrêter ne dépend ni de la vente, ni de la carte, ni du numéro.
+    const arret = await code({ sansLigne: true, carteRequise: true, avecCarte: true }, false);
+    expect(arret).toMatchObject({ statut: 200, corps: { prise: false, jusquAu: '2027-01-31T12:00:00.000Z' } });
+    expect(arret.audit).toEqual([AGENCE, MARCHAND].map((tenantId) => ({ tenantId, action: 'agence.ligne_arretee', detail: { jusquAu: '2027-01-31T12:00:00.000Z' } })));
+  });
+
+  it('🔴 recharger un client : la page de Stripe pour CE client, payée par l’espace de l’agence de la session', async () => {
+    const m = monter();
+    const a = await app(m.deps, AGENCE);
+    expect((await appeler(a, RECHARGER, AGENCE, MARCHAND, { offre: 'wa_100' })).json()).toEqual({ url: 'https://checkout.stripe.com/c/1' });
+    expect(m.ecrits).toEqual([`recharge ${AGENCE} ${MARCHAND} {"offre":"wa_100"} u1`]);
+    expect((await appeler(a, LISTE, AGENCE)).json()).toMatchObject({ ligne: { enVente: true, prixCentimes: 2_000, recharges: [{ offre: 'wa_50' }, {}, {}, {}] } });
     await a.f.close();
   });
 

@@ -67,10 +67,15 @@ export const ESPACEMENT_ALERTE_EPUISE_MS = 10 * 60_000;
  *    recharge, comme `creerAlerteCreditBas`) ;
  *  - un message refusé faute de solde : une fois par jour dans le fuseau de l'espace (comme `credit_epuise`), parce que tout
  *    s'arrête à zéro, réponses comprises, et que le client ne le verrait qu'en ouvrant la console.
+ * Le client d'une agence ne paie rien : les deux vont à son AGENCE, qui recharge pour lui, et le nomment (`_client`).
  * 🔴 Le partenaire de la ligne n'y est jamais nommé. Aucune ne lève.
  */
 export function creerAlertesCreditWhatsapp(d: {
   emettre: Emettre;
+  /** L'agence de cet espace, et le nom sous lequel elle le connaît ; `null` : un client direct. */
+  agence(tenantId: string): Promise<{ tenantId: string; client: string } | null>;
+  /** L'onglet « Clients », où une agence recharge un client. */
+  pageClients: string;
   dernierCreditRecu(tenantId: string): Promise<string | null>;
   fuseau(tenantId: string): Promise<string>;
   /** L'onglet Crédit WhatsApp de la page Offre, où l'admin recharge. */
@@ -84,10 +89,14 @@ export function creerAlertesCreditWhatsapp(d: {
       if (!(avant >= SEUIL_CREDIT_WHATSAPP_BAS_MICRO_EUR && apres < SEUIL_CREDIT_WHATSAPP_BAS_MICRO_EUR)) return;
       try {
         const dernier = (await d.dernierCreditRecu(tenantId)) ?? 'aucun';
-        await d.emettre({
-          cle: 'credit_whatsapp_bas', tenantId, occasion: `recharge:${dernier}`, a: 'admins',
-          valeurs: { solde: String(Math.max(0, Math.round(apres))), lien_credit_whatsapp: d.pageOnglet },
-        });
+        const solde = String(Math.max(0, Math.round(apres)));
+        const agence = await d.agence(tenantId);
+        await d.emettre(agence === null
+          ? { cle: 'credit_whatsapp_bas', tenantId, occasion: `recharge:${dernier}`, a: 'admins', valeurs: { solde, lien_credit_whatsapp: d.pageOnglet } }
+          : {
+            cle: 'credit_whatsapp_bas_client', tenantId: agence.tenantId, occasion: `client:${tenantId}:recharge:${dernier}`, a: 'admins',
+            valeurs: { solde, client: agence.client, lien_clients: d.pageClients },
+          });
       } catch (err) {
         journaliser('error', 'alerte_credit_whatsapp_bas_impossible', { err, tenantId });
       }
@@ -99,10 +108,13 @@ export function creerAlertesCreditWhatsapp(d: {
       derniereTentative.set(tenantId, maintenant.getTime());
       try {
         const jour = jourDans(await d.fuseau(tenantId), maintenant);
-        await d.emettre({
-          cle: 'credit_whatsapp_epuise', tenantId, occasion: `jour:${jour}`, a: 'admins',
-          valeurs: { lien_credit_whatsapp: d.pageOnglet },
-        });
+        const agence = await d.agence(tenantId);
+        await d.emettre(agence === null
+          ? { cle: 'credit_whatsapp_epuise', tenantId, occasion: `jour:${jour}`, a: 'admins', valeurs: { lien_credit_whatsapp: d.pageOnglet } }
+          : {
+            cle: 'credit_whatsapp_epuise_client', tenantId: agence.tenantId, occasion: `client:${tenantId}:jour:${jour}`, a: 'admins',
+            valeurs: { client: agence.client, lien_clients: d.pageClients },
+          });
       } catch (err) {
         journaliser('error', 'alerte_credit_whatsapp_epuise_impossible', { err, tenantId });
       }

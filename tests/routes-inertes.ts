@@ -1040,7 +1040,7 @@ export const creditWhatsappInerte: DepsMcp['agentIa']['creditWhatsapp'] = {
     payeurAutorise: async () => false,
     urlConsole: 'https://console.exemple',
     prixOption: '',
-    options: { vivante: async () => null, noterPlaces: neDevraitPasEtreAppelee('creditWhatsapp.option.noterPlaces') },
+    options: { vivante: async () => null, enCours: async () => null, noterPlaces: neDevraitPasEtreAppelee('creditWhatsapp.option.noterPlaces') },
     offre: async () => 'base',
     formuleEtPrise: neDevraitPasEtreAppelee('creditWhatsapp.option.formuleEtPrise'),
     optionPrenable: neDevraitPasEtreAppelee('creditWhatsapp.option.optionPrenable'),

@@ -89,6 +89,32 @@ test.describe('Connecter WhatsApp : « Qui paie vos messages à Meta ? »', () =
     });
   }
 
+  const AGENCE = { role: 'marchand', nom: 'Agence Paul' };
+  test('🔴 l’agence paie la ligne : son client connecte son numéro par elle, sans carte, sans prix, sans autre voie', async ({ page }) => {
+    await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
+    await simuler(page, { agence: AGENCE, etats: [{ etat: 'en_attente', enVente: true, fenetrePartenaire: true }] });
+    await page.goto('/connecter-whatsapp');
+    await expect(page.getByTestId('fil-ligne-option')).toContainText('Agence Paul paie vos messages à Meta');
+    await expect(page.getByTestId('ligne-numero-mien')).toBeVisible();
+    await expect(page.getByTestId('ligne-numero-notre')).toHaveCount(0);
+    await expect(page.getByTestId('carte-meta-choisir')).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText('€');
+    await expect(page.locator('main')).not.toContainText('Messaging Me');
+  });
+
+  test('🔴 la ligne posée, il lit son solde et qui le recharge ; arrêtée, il voit avec son agence, et aucune carte ne lui est demandée', async ({ page }) => {
+    await mockAccueil(page);
+    await simuler(page, { agence: AGENCE, etats: [{ etat: 'active', enVente: true }], soldeMicroEur: 12_000_000 });
+    await page.goto('/connecter-whatsapp');
+    await expect(page.getByTestId('recharge-ligne-agence')).toContainText('Agence Paul qui recharge');
+    await expect(page.locator('[data-testid^="recharge-ligne-wa"]')).toHaveCount(0);
+    await simuler(page, { agence: AGENCE, etats: [{ etat: 'arretee', enVente: true }] });
+    await page.goto('/connecter-whatsapp');
+    await expect(page.getByTestId('ligne-arretee-agence')).toContainText('Voyez avec Agence Paul');
+    await expect(page.getByTestId('rappel-carte-meta')).toHaveCount(0);
+    await expect(page.getByTestId('carte-credit-wa-reprendre')).toHaveCount(0);
+  });
+
   test('🔴 aucune voie choisie d’avance : le clic sur la carte chez Meta ouvre l’étape suivante ; hors vente, la ligne de crédit est grisée, sur demande', async ({ page }) => {
     await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {} } });
     await simuler(page, { etats: [{ etat: 'a_prendre', enVente: false }] });

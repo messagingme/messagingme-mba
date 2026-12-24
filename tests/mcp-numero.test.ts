@@ -62,7 +62,7 @@ function monter(etats: (t: number) => EtatConnexion, o: {
   const creditWhatsapp = {
     option: {
       offre: async () => o.offre ?? 'pro', optionPrenable: async () => true,
-      options: { vivante: async () => (o.option ? { places: 1, statut: o.option } : null) },
+      options: { enCours: async () => (o.option ? { places: 1, statut: o.option } : null) },
       numeroAvecCarte: async () => {
         lecturesCarte.push(t);
         return Array.isArray(o.avecCarte) ? (o.avecCarte.length > 1 ? o.avecCarte.shift()! : o.avecCarte[0]!) : o.avecCarte ?? false;

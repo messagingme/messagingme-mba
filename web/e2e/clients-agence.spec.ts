@@ -33,7 +33,7 @@ const boulangerie = {
 };
 
 type Ecriture = { methode: string; chemin: string; corps: unknown };
-async function monter(page: Page, o: { agence?: unknown; solde?: number; facture?: number; offre?: 'free' | 'solo' | 'pro'; clients?: unknown[]; ia?: unknown; suspendue?: boolean; refus?: { status: number; corps: unknown } } = {}) {
+async function monter(page: Page, o: { agence?: unknown; solde?: number; facture?: number; offre?: 'free' | 'solo' | 'pro'; clients?: unknown[]; ligneEnVente?: boolean; etatLigne?: unknown; ia?: unknown; suspendue?: boolean; refus?: { status: number; corps: unknown } } = {}) {
   const ecritures: Ecriture[] = [];
   let clients = o.clients ?? [boulangerie];
   await page.addInitScript((s) => {
@@ -50,7 +50,7 @@ async function monter(page: Page, o: { agence?: unknown; solde?: number; facture
       return json(tenant === 't-marie' ? vue('solo', MARCHAND) : vue(o.offre ?? (o.agence === undefined ? 'free' : 'pro'), o.agence === undefined ? { ...AGENCE, suspendue: o.suspendue === true } : o.agence));
     }
     if (chemin === '/tenants/t-agence/clients') {
-      if (req.method() === 'GET') return json({ agence: { nom: 'Agence Paul', plafondFree: 20, suspendue: o.suspendue === true }, clients });
+      if (req.method() === 'GET') return json({ agence: { nom: 'Agence Paul', plafondFree: 20, suspendue: o.suspendue === true }, clients, ...(o.ligneEnVente === undefined ? {} : { ligne: { enVente: o.ligneEnVente, prixCentimes: 2_000, recharges: [{ offre: 'wa_50', htCentimes: 5_000 }, { offre: 'wa_100', htCentimes: 10_000 }] } }) });
       if (o.refus) return json(o.refus.corps, o.refus.status);
       const { nom, formule, ia } = req.postDataJSON() as { nom: string; formule: string; ia: { mode: string } };
       clients = [...clients, { ...boulangerie, id: 't-neuf', code: 'neuf01', nom, formule, numero: null, ia: { mode: ia.mode, donneMicroEur: 0, resteMicroEur: 0, coutDuMoisMicroEur: 0 }, utilisateurs: 1 }];
@@ -69,6 +69,13 @@ async function monter(page: Page, o: { agence?: unknown; solde?: number; facture
     if (chemin.endsWith('/agents/solde')) {
       return json({ soldeMicroEur: o.solde ?? null, illimite: false, consommationDuMoisMicroEur: 0, plafondAtteint: false, agence: o.ia ?? null });
     }
+    if (chemin === '/tenants/t-agence/clients/t-marie/ligne') {
+      const { prise } = req.postDataJSON() as { prise: boolean };
+      clients = clients.map((c) => ({ ...(c as object), ligne: { etat: prise ? 'prise' : 'arretee', jusquAu: prise ? null : '2027-01-24T10:00:00.000Z', numeroDessus: (c as { numero: unknown }).numero !== null } }));
+      return json({ prise });
+    }
+    if (chemin.endsWith('/ligne/recharge')) return json({ url: 'https://checkout.stripe.com/c/1' });
+    if (chemin.endsWith('/credit-whatsapp/etat')) return json(o.etatLigne ?? { etat: 'a_prendre', enVente: true });
     if (chemin.endsWith('/clients/marque')) return json({ proposee: null, validee: null, domaine: null });
     if (chemin.startsWith('/tenants/t-agence/clients/')) {
       const { formule } = req.postDataJSON() as { formule: string };
@@ -227,6 +234,67 @@ test.describe('L’espace d’une agence', () => {
     await page.getByTestId('client-gerer-t-marie').click();
     await expect(page.getByTestId('client-ia-t-marie')).toContainText(/Reste 7,50\s€ sur 15\s€/);
     expect(ecritures).toEqual([{ methode: 'PUT', chemin: '/tenants/t-agence/clients/t-marie/ia', corps: { mode: 'budget', euros: 5 } }]);
+  });
+
+  const SANS_LIGNE = { etat: null, jusquAu: null, numeroDessus: false };
+  const SUR_LA_LIGNE = { etat: 'prise', jusquAu: null, numeroDessus: true };
+
+  test('🔴 payer les messages d’un client : en Pro, avant son numéro, au prix confirmé ; l’invitation le rappelle tant que c’est possible', async ({ page }) => {
+    const { ecritures } = await monter(page, { ligneEnVente: true, clients: [{ ...boulangerie, formule: 'pro', numero: null, ligne: SANS_LIGNE }] });
+    await page.goto('/clients');
+    await page.getByTestId('client-gerer-t-marie').click();
+    await page.getByTestId('client-inviter-t-marie').click();
+    await expect(page.getByTestId('invite-ligne')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByTestId('client-gerer-t-marie').click();
+    await expect(page.getByTestId('client-ligne-t-marie')).toContainText('Votre client, avec sa carte chez Meta');
+    await page.getByTestId('client-ligne-prendre-t-marie').click();
+    await expect(page.getByTestId('confirmation-message')).toContainText(/20\s€ HT par mois/);
+    await expect(page.getByTestId('confirmation-message')).toContainText('ne pourra pas garder l’application WhatsApp Business');
+    await page.getByTestId('confirmation-oui').click();
+    await expect(page.getByTestId('client-ligne-t-marie')).toContainText('Vous, par la ligne de crédit');
+    await expect(page.getByTestId('client-ligne-suite-t-marie')).toBeVisible();
+    // Sans numéro dessus, rien à recharger.
+    await expect(page.getByTestId('client-recharge-wa_50')).toHaveCount(0);
+    await page.getByTestId('client-inviter-t-marie').click();
+    await expect(page.getByTestId('invite-ligne')).toHaveCount(0);
+    expect(ecritures).toEqual([{ methode: 'PUT', chemin: '/tenants/t-agence/clients/t-marie/ligne', corps: { prise: true } }]);
+  });
+
+  for (const [quoi, client, enVente] of [
+    ['en Solo', { formule: 'solo', numero: null }, true], ['numéro déjà connecté avec sa carte', { formule: 'pro' }, true], ['hors vente', { formule: 'pro', numero: null }, false],
+  ] as const) {
+    test(`🔴 la ligne de crédit ne se propose pas : ${quoi}`, async ({ page }) => {
+      await monter(page, { ligneEnVente: enVente, clients: [{ ...boulangerie, ...client, ligne: SANS_LIGNE }] });
+      await page.goto('/clients');
+      await page.getByTestId('client-gerer-t-marie').click();
+      await expect(page.getByTestId('client-ligne-t-marie')).toContainText('avec sa carte chez Meta');
+      await expect(page.getByTestId('client-ligne-prendre-t-marie')).toHaveCount(0);
+      await expect(page.getByTestId('client-ligne-regle-t-marie')).toHaveCount(enVente ? 1 : 0);
+    });
+  }
+
+  test('🔴 un solde vide se voit dans la liste, et se recharge avec la carte de l’agence', async ({ page }) => {
+    await page.route('https://checkout.stripe.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Stripe</h1>' }));
+    const { ecritures } = await monter(page, { ligneEnVente: true, clients: [{ ...boulangerie, formule: 'pro', ligne: SUR_LA_LIGNE }] });
+    await page.goto('/clients');
+    await expect(page.getByTestId('client-t-marie').locator('[data-etat]')).toHaveText('Messages à l’arrêt');
+    await page.getByTestId('a-regler-ligne-t-marie').getByRole('button').click();
+    await expect(page.getByTestId('client-ligne-solde-t-marie')).toContainText('Solde à zéro');
+    await page.getByTestId('client-recharge-wa_100').click();
+    await page.waitForURL('https://checkout.stripe.com/**');
+    expect(ecritures).toEqual([{ methode: 'POST', chemin: '/tenants/t-agence/clients/t-marie/ligne/recharge', corps: { offre: 'wa_100' } }]);
+  });
+
+  test('🔴 de retour du paiement, la fiche du client s’ouvre et le dit ; la ligne arrêtée annonce son dernier jour', async ({ page }) => {
+    await monter(page, { ligneEnVente: true, clients: [{ ...boulangerie, formule: 'pro', creditMessagesMicroEur: 50_000_000, ligne: SUR_LA_LIGNE }] });
+    await page.goto('/clients?client=t-marie&credit=recu');
+    await expect(page.getByTestId('client-recharge-recue')).toBeVisible();
+    await expect(page.getByTestId('client-ligne-solde-t-marie')).toContainText(/50\s€/);
+    await page.getByTestId('client-ligne-arreter-t-marie').click();
+    await expect(page.getByTestId('confirmation-message')).toContainText('Le mois entamé est dû');
+    await page.getByTestId('confirmation-oui').click();
+    await expect(page.getByTestId('client-ligne-fin-t-marie')).toContainText('24 janv');
   });
 
   test('🔴 « Ouvrir » mène dans l’espace du client, un bandeau le dit et ramène à la liste', async ({ page }) => {

@@ -74,7 +74,8 @@ export function registerAgence(app: FastifyInstance, deps: AgenceRouteDeps, gard
         prise: agence?.options.includes(option) === true, payee: a !== null && a.finiLe === null && a.options.includes(option),
       })).filter((o) => o.enVente || o.prise || o.payee),
       abonnement: a && {
-        statut: a.statut, premier: a.premier, solo: a.solo, pro: a.pro, totalCentimes: mois.totalCentimes, libreCentimes: mois.libreCentimes,
+        statut: a.statut, premier: a.premier, solo: a.solo, pro: a.pro, totalCentimes: mois.totalCentimes, libreCentimes: mois.libreCentimes, 
+        lignesFiniesCentimes: mois.lignesFinies * PRIX_AGENCE_HT_CENTIMES.ligne,
         periodeFin: jour(a.periodeFin), finPrevueLe: jour(a.finPrevueLe),
         // Le jour de la suspension, tant que l'impayé court.
         coupureLe: a.enRetardLe && a.finRaison !== 'resiliation' ? jour(new Date(a.enRetardLe.getTime() + DELAI_IMPAYE_AGENCE_JOURS * 86_400_000)) : null,

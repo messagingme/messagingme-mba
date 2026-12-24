@@ -27,7 +27,7 @@ export interface DepsFenetrePartenaire {
   solutionId: string;
   /** L'offre de l'espace, relue SANS cache. */
   offre(tenantId: string): Promise<Offre>;
-  /** L'option vivante de l'espace et ses places payées ; `null` sans option. */
+  /** Les places payées de l'espace, par son option ou par son agence (`PgOptionsCreditStore.enCours`) ; `null` sans aucune. */
   option(tenantId: string): Promise<{ places: number } | null>;
   /**
    * Les numéros (leurs identifiants) que ses lignes `'option'` couvrent déjà : une place libre se lit contre eux. La

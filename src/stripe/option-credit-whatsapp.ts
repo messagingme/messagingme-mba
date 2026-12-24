@@ -34,7 +34,7 @@ export const PRODUIT_OPTION_WA = 'option_credit_whatsapp';
 export interface DepsOptionCredit extends DepsPortail {
   /** L'identifiant Stripe du prix mensuel de l'option (`STRIPE_PRIX_OPTION_WA`). Vide = pas en vente, rien ne se montre. */
   prixOption: string;
-  options: Pick<PgOptionsCreditStore, 'vivante' | 'noterPlaces'>;
+  options: Pick<PgOptionsCreditStore, 'vivante' | 'enCours' | 'noterPlaces'>;
   offre(tenantId: string): Promise<Offre>;
   /**
    * Ce que l'onglet dit de la formule, en UNE lecture (`formuleEtPrise`, relecture de V1, jaune 5) : payée

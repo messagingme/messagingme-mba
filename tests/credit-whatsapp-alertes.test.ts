@@ -7,19 +7,21 @@ import { CATALOGUE } from '../src/emails-produit/catalogue';
  * un refus faute de solde, une fois par jour dans le fuseau de l'espace. Le dédoublonnage est la réservation de l'occasion
  * en base (`emettre`) : ici, l'occasion choisie.
  */
-type Emis = { cle: string; occasion: string; valeurs: Record<string, string> };
+type Emis = { tenantId?: string; cle: string; occasion: string; valeurs: Record<string, string> };
 
 function monter(o: { dernier?: string | null; echoue?: boolean } = {}) {
   const emis: Emis[] = [];
   const a = creerAlertesCreditWhatsapp({
     emettre: async (e) => {
       if (o.echoue) throw new Error('base indisponible');
-      emis.push({ cle: e.cle, occasion: e.occasion, valeurs: e.valeurs as Record<string, string> });
+      emis.push({ ...(e.tenantId === 't1' ? {} : { tenantId: e.tenantId }), cle: e.cle, occasion: e.occasion, valeurs: e.valeurs as Record<string, string> });
       return 'reserve' as never;
     },
     dernierCreditRecu: async () => (o.dernier === undefined ? 'mvt-42' : o.dernier),
     fuseau: async () => 'Europe/Paris',
     pageOnglet: 'https://console.exemple/offre?tab=whatsapp',
+    agence: async (t) => (t === 'client' ? { tenantId: 'agence', client: 'Boutique Marie' } : null),
+    pageClients: 'https://console.exemple/clients',
     now: () => new Date('2026-10-31T23:30:00Z'),
   });
   return { a, emis };
@@ -50,6 +52,17 @@ describe('les e-mails du Crédit WhatsApp', () => {
     expect(emis).toEqual([{ cle: 'credit_whatsapp_epuise', occasion: 'jour:2026-11-01', valeurs: { lien_credit_whatsapp: 'https://console.exemple/offre?tab=whatsapp' } }]);
   });
 
+  it('🔴 le client d’une agence ne paie rien : c’est son agence qui est prévenue, avec le nom du client et une occasion par client', async () => {
+    const { a, emis } = monter();
+    await a.surDebit('client', 10_500_000, 9_000_000);
+    await a.surEpuise('client');
+    const valeurs = { client: 'Boutique Marie', lien_clients: 'https://console.exemple/clients' };
+    expect(emis).toEqual([
+      { tenantId: 'agence', cle: 'credit_whatsapp_bas_client', occasion: 'client:client:recharge:mvt-42', valeurs: { solde: '9000000', ...valeurs } },
+      { tenantId: 'agence', cle: 'credit_whatsapp_epuise_client', occasion: 'client:client:jour:2026-11-01', valeurs },
+    ]);
+  });
+
   it('🔴 l’alerte « épuisé » ne relit pas la base à chaque refus : une tentative par espace et par dix minutes', async () => {
     // RELECTURE DU LOT 2 : la garde la lance à CHAQUE refus, et chaque tentative coûtait quatre ou cinq requêtes.
     let horloge = new Date('2026-10-31T10:00:00Z');
@@ -60,6 +73,8 @@ describe('les e-mails du Crédit WhatsApp', () => {
       dernierCreditRecu: async () => null,
       fuseau: async () => { fuseaux += 1; return 'Europe/Paris'; },
       pageOnglet: 'https://console.exemple/offre?tab=whatsapp',
+      agence: async () => null,
+      pageClients: '',
       now: () => horloge,
     });
     for (let i = 0; i < 5; i++) await a.surEpuise('t1');

@@ -82,6 +82,7 @@ import { AdressesDesEspaces, originesDesAgences } from './agences/adresses';
 import { PgMarquesStore } from './agences/marque.pg';
 import { fermerAdresse, ouvrirAdresse } from './agences/vercel';
 import { PgAgencesStore } from './agences/store.pg';
+import { alignerLesLignes } from './agences/ligne';
 import { PgAbonnementsAgenceStore } from './agences/abonnement.pg';
 import { historiqueDeLAgence } from './agences/historique.pg';
 import { agenceChezStripe, agenceEnVente, optionsEnVente, ouvrirPaiementAgence, prixAgence, refusDevenirAgence, type DepsPaiementAgence } from './stripe/agence';
@@ -415,7 +416,7 @@ import { messageDe, texteDe } from './lib/erreur';
 import { PgStripeStore } from './stripe/store.pg';
 import { estCleLive, FetchTransportStripe } from './stripe/client';
 import { creerPayeurAutorise, type CreditPaiementRouteDeps } from './http/credit-stripe';
-import type { DepsAchatWhatsapp } from './stripe/achat-whatsapp';
+import { ouvrirAchatCreditWhatsapp, type DepsAchatWhatsapp } from './stripe/achat-whatsapp';
 import type { CreditWhatsappRouteDeps } from './http/credit-whatsapp';
 import { achatPermis, ongletCreditWhatsapp, surLaLigne, type DepsAchatPermis } from './credit-whatsapp/achat-permis';
 import type { AgentsRouteDeps } from './http/agents';
@@ -1333,6 +1334,7 @@ async function main(): Promise<void> {
       transport: paiementDeLaConsole.stripe.transport,
       pageOffre: `${config.APP_URL.trim().replace(/\/+$/, '')}/offre`,
       pageClaude: paiementDeLaConsole.stripe.pageClaude,
+      pageClients: `${config.APP_URL.trim().replace(/\/+$/, '')}/clients`,
     },
     clients: paiementDeLaConsole.clients,
     payeurAutorise: (userId) => paiementDeLaConsole.payeurAutorise(userId),
@@ -1419,7 +1421,7 @@ async function main(): Promise<void> {
   const fenetreDuPartenaire: DepsFenetrePartenaire = {
     solutionId: config.META_ES_CONFIG_ID !== '' && config.META_APP_ID !== '' ? config.META_SOLUTION_ID : '',
     offre: async (tenant) => (await offresSansCache.offreDe(tenant)).offre,
-    option: (tenant) => optionsCreditWhatsapp.vivante(tenant),
+    option: (tenant) => optionsCreditWhatsapp.enCours(tenant),
     numerosCouverts: (tenant) => lignesCreditWhatsapp.numerosCouvertsParOption(tenant),
     numerosRattaches: (tenant) => lignesCreditWhatsapp.numerosDeLEspace(tenant),
     // « Déjà couvert » toute origine, comme la pose de `/ops` (relecture du lot E5, jaune 5).
@@ -4440,6 +4442,11 @@ async function main(): Promise<void> {
       remonterCle: (tenant) => {
         if (provisionCle) void travauxEnVol.suivre(remonterPlafondApresRecharge(provisionCle, tenant));
       },
+      ligne: {
+        enVente: config.STRIPE_PRIX_AGENCE_LIGNE !== '' && fenetreDuPartenaire.solutionId !== '',
+        numeroAvecCarte: (client) => numeroAvecCarte(fenetreDuPartenaire, client),
+        recharger: (tenant, client, corps, payeur) => ouvrirAchatCreditWhatsapp(achatCreditWhatsapp, client, corps, payeur, 'console', tenant),
+      },
     },
     // Les groupes de l'Inbox : le magasin passé entier, ses méthodes lisent `this`.
     groupes: { groupes: groupesStore, audit: auditSink },
@@ -5715,6 +5722,22 @@ async function main(): Promise<void> {
     });
   }, 10 * 60_000);
   minuterieOptionsDesEssais.unref?.();
+  // La ligne de crédit des clients d'agence (0386) : arrêtée quand l'agence ne la paie plus, relancée quand elle la reprend. Aucun
+  // événement ne dit la fin d'un mois payé. Deux copies peuvent passer ensemble : chaque geste relit ses lignes, le second n'en trouve pas.
+  const minuterieLignesDesAgences = setInterval(() => {
+    void alignerLesLignes({
+      lister: (max) => agencesStore.lignesAAligner(max),
+      arreter: (tenant) => arreterLesLignesEtLeursAttaches(cycleDeLAttache, tenant),
+      relancer: async (tenant) => {
+        await relancerLesLignesEtLeursAttaches(cycleDeLAttache, tenant);
+        await numeroDelieStore.leverPausesLigneCredit(tenant);
+      },
+    }).catch((err: unknown) => {
+      // eslint-disable-next-line no-console
+      console.error('lignes-des-agences: passage en échec:', messageDe(err));
+    });
+  }, 10 * 60_000);
+  minuterieLignesDesAgences.unref?.();
   const minuteriePoolAttentes = setInterval(() => {
     void viderVersLaBase(poolAttentesStore, mesureAttentePool, NOM_API, new Date(), (err) => {
       // eslint-disable-next-line no-console
@@ -5806,6 +5829,7 @@ async function main(): Promise<void> {
     clearInterval(minuteriePoolAttentes);
     clearInterval(minuterieVeilleSante);
     clearInterval(minuterieOptionsDesEssais);
+    clearInterval(minuterieLignesDesAgences);
     await arreterApi({
       // Le réveil des pauses en secondes (un scénario lancé depuis l'Inbox s'endort ici) s'arrête une fois le serveur
       // fermé, avant la file et le pool dont ses reprises ont besoin.

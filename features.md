@@ -3207,14 +3207,20 @@ espace d'agence est gratuit.
 - **Son espace, « Messaging Me for Agencies »** : quatre onglets (Clients, Ma marque, Facturation, Équipe), et rien de la console d'une
   boutique. L'accueil est la liste de ses clients, avec l'état de chacun (en service, à mettre en service, numéro coupé, IA à l'arrêt),
   trois chiffres (clients, montant du mois, Crédit IA restant) et, s'il y a lieu, ce qui a besoin d'elle.
-- **Un client** : « Gérer » réunit sa formule, son IA et son invitation ; « Ouvrir » mène dans sa console, où un bandeau ramène l'agence
+- **Qui paie les messages d'un client à Meta** : lui, avec sa carte chez Meta, ou l'agence, par une **ligne de crédit** (20 € HT par mois,
+  avec la formule Pro), à choisir dans « Gérer » avant que le client connecte son numéro. Il le connecte alors sans carte, et ne lit chez lui
+  ni prix ni recharge. L'agence recharge le solde de ce client avec sa propre carte (50, 100, 250 ou 500 € HT) et reçoit l'e-mail quand il
+  est bas ou épuisé ; à zéro, plus aucun message ne part. Facturée une fois le numéro connecté, arrêtée d'un clic, elle marche jusqu'à la
+  fin du mois payé, puis ce numéro n'envoie plus rien : l'écran le dit avant. Un numéro sur la ligne ne garde pas l'application WhatsApp
+  Business. Tant qu'elle court, la formule du client reste en Pro.
+- **Un client** : « Gérer » réunit sa formule, qui paie ses messages, son IA et son invitation ; « Ouvrir » mène dans sa console, où un bandeau ramène l'agence
   à ses clients. Lui ne le voit jamais.
 - **Le WhatsApp de l'agence elle-même** : elle se crée un client à son nom, à son tarif.
 - **La facturation**, sur une seule page :
-  - **Ce mois-ci** : une ligne par client payé, avec sa formule, le jour depuis lequel il est facturé et son prix ; à part, la place déjà
-    payée que plus personne n'occupe ; puis le total.
+  - **Ce mois-ci** : une ligne par client payé, avec sa formule, le jour depuis lequel il est facturé et son prix, et une autre pour sa
+    ligne de crédit ; à part, la place déjà payée que plus personne n'occupe et les lignes arrêtées ; puis le total.
   - **Ses factures**, chacune avec son PDF et son montant hors taxe et TTC.
-  - **L'historique du compte** : clients ajoutés, formules changées, options, numéros connectés ou retirés, abonnement, paiements, refus,
+  - **L'historique du compte** : clients ajoutés, formules changées, options, lignes de crédit et leurs recharges, numéros connectés ou retirés, abonnement, paiements, refus,
     résiliation, Crédit IA. Une phrase, une date, le client, le montant et qui l'a fait, sur la période et le client choisis, deux ans en
     arrière.
   - **Ses options**, au mois, HT : le support prioritaire (100 €), et son nom sous le widget WhatsApp de ses clients (« Propulsé par » et

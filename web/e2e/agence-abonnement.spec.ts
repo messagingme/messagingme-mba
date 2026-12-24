@@ -5,7 +5,7 @@ import { test, expect, type Page } from './aide/test';
  * de Stripe et les cinq étapes de démarrage. Les réponses sont celles de `src/http/agence.ts`, recopiées à la main.
  */
 const SESSION = { token: 'jeton-agence', email: 'paul@e2e.test', role: 'admin', tenantId: 't-agence' };
-const PRIX = { agence: 0, solo: 1_000, pro: 3_000, premier: { solo: 1_500, pro: 4_900 } };
+const PRIX = { agence: 0, solo: 1_000, pro: 3_000, ligne: 2_000, premier: { solo: 1_500, pro: 4_900 } };
 const NEUVE = { enVente: true, prix: PRIX, agence: null, abonnement: null, refus: null };
 const ABONNEMENT = { statut: 'actif', premier: 'solo', solo: 2, pro: 1, totalCentimes: 6_500, libreCentimes: 1_000, periodeFin: '2027-01-24T10:00:00.000Z', finPrevueLe: null, coupureLe: null };
 const PAYES = [
@@ -159,6 +159,18 @@ test.describe('La facturation de l’agence', () => {
     const csv = await telecharger(page, 'mois-csv');
     expect(csv).toContain('Café Zoé,Pro,2026-12-10,30.00');
     expect(csv).toContain('20.00');
+  });
+
+  test('🔴 la ligne de crédit d’un client se lit à part, une ligne arrêtée reste due jusqu’à la facture, au tableau comme au CSV', async ({ page }) => {
+    const clients = [PAYES[0], { ...PAYES[1], ligne: true }];
+    await monter(page, { vues: [{ ...OUVERTE, clients, abonnement: { ...ABONNEMENT, totalCentimes: 8_500, libreCentimes: 0, lignesFiniesCentimes: 2_000 } }], role: 'agence' });
+    await page.goto('/agence');
+    await expect(page.getByTestId('mois-ligne-t-zoe')).toHaveText(/Ligne de crédit, Café Zoé.*20\s€/);
+    await expect(page.getByTestId('mois-ligne-t-marie')).toHaveCount(0);
+    await expect(page.getByTestId('agence-lignes-finies')).toHaveText(/arrêtée.*20\s€/);
+    await expect(page.getByTestId('agence-total')).toHaveText(/85\s€/);
+    const csv = await telecharger(page, 'mois-csv');
+    expect(csv).toContain('"Ligne de crédit, Café Zoé",Option,,20.00');
   });
 
   test('🔴 une option : son prix et la règle avant de confirmer, son montant dans le mois, puis sa fin quand elle est arrêtée', async ({ page }) => {

@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { useConfirmation } from '@/components/Confirmation';
 import { CoquilleAgence } from '@/components/CoquilleAgence';
 import { DemarrageAgence } from '@/components/DemarrageAgence';
+import { LigneDuClient } from '@/components/LigneDuClient';
 import { MbaNotice } from '@/components/MbaNotice';
 import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
@@ -15,11 +16,11 @@ import { getCreditIa, type CreditIaConsole } from '@/lib/api-agent';
 import { lireAgence, type PrixAgence, type VueAgence } from '@/lib/api/agence';
 import {
   BUDGET_IA_MAX_EUROS, FORMULES_AGENCE, MODES_IA, changerFormuleClient, creerClient, estPayant, inviterChezClient, lireClients, lireMarque,
-  offreDeLaFormule, reglerIaClient, type ClientAgence, type ClientsAgence, type FormuleAgence, type MarqueAgence, type ModeIa, type ReglageIa,
+  offreDeLaFormule, reglerIaClient, type ClientAgence, type ClientsAgence, type FormuleAgence, type LigneAVendre, type MarqueAgence, type ModeIa, type ReglageIa,
 } from '@/lib/api/clients';
 import { basculerVers } from '@/lib/basculer';
 import { noterClientOuvert } from '@/lib/espace-agence';
-import { budgetEpuise, etatClient, type EtatClient } from '@/lib/etat-client';
+import { budgetEpuise, etatClient, ligneMuette, type EtatClient } from '@/lib/etat-client';
 import { fmtNum } from '@/lib/format';
 import { ApiError } from '@/lib/http';
 import { useLocale, useT } from '@/lib/i18n';
@@ -67,6 +68,18 @@ function prixDuClient(f: FormuleAgence, autres: readonly ClientAgence[], prix: P
   return t(`${montant} HT par mois, une fois son numéro connecté.`, `${montant} per month, excl. VAT, once their number is connected.`);
 }
 
+/** Dix relectures, toutes les trois secondes. */
+const RELECTURES_DU_SOLDE = 10;
+const RELECTURE_DU_SOLDE_MS = 3_000;
+
+/** De retour de la page de paiement d'une recharge (`ouvrirAchatCreditWhatsapp`) : de quel client, et payée ou non. */
+function retourDeRecharge(): { client: string; issue: 'recu' | 'abandon' } | null {
+  if (typeof window === 'undefined') return null;
+  const p = new URLSearchParams(window.location.search);
+  const [client, issue] = [p.get('client'), p.get('credit')];
+  return client !== null && (issue === 'recu' || issue === 'abandon') ? { client, issue } : null;
+}
+
 /** Ce que la page lit. Seule la liste est exigée : une autre lecture ratée retire son chiffre, jamais la page. */
 interface Donnees extends ClientsAgence { marque: MarqueAgence | null; credit: CreditIaConsole | null; facture: VueAgence | null }
 
@@ -79,7 +92,8 @@ function Clients({ session }: { session: Session }) {
   const [donnees, setDonnees] = useState<Donnees | null>(null);
   const [reservee, setReservee] = useState(false);
   const [creer, setCreer] = useState(false);
-  const [fiche, setFiche] = useState<string | null>(null);
+  const [recharge] = useState(retourDeRecharge);
+  const [fiche, setFiche] = useState<string | null>(recharge?.client ?? null);
   const [invite, setInvite] = useState<ClientAgence | null>(null);
   const [regleIa, setRegleIa] = useState<ClientAgence | null>(null);
   const [enCours, setEnCours] = useState<string | null>(null);
@@ -97,6 +111,18 @@ function Clients({ session }: { session: Session }) {
     }
   }, [tenantId]);
   const { chargement, erreur, setErreur, recharger } = useChargement(charger);
+
+  // Une recharge payée : le webhook de Stripe crédite en quelques secondes, la fiche ouverte se relit le temps qu'il passe.
+  useEffect(() => {
+    if (recharge?.issue !== 'recu') return undefined;
+    let restantes = RELECTURES_DU_SOLDE;
+    const m = setInterval(() => {
+      restantes -= 1;
+      if (restantes <= 0) clearInterval(m);
+      charger().catch(() => {});
+    }, RELECTURE_DU_SOLDE_MS);
+    return () => clearInterval(m);
+  }, [recharge, charger]);
 
   const clients = donnees?.clients ?? [];
 
@@ -189,7 +215,7 @@ function Clients({ session }: { session: Session }) {
       {donnees && clients.length > 0 && (
         <>
           <Chiffres clients={clients} donnees={donnees} euros={euros} eurosMicro={eurosMicro} />
-          {!suspendue && <ARegler clients={clients} creditVide={creditVide} onEntrer={(c) => { void entrer(c); }} onIa={(c) => { setFait(null); setRegleIa(c); }} bloque={bloque} />}
+          {!suspendue && <ARegler clients={clients} creditVide={creditVide} onEntrer={(c) => { void entrer(c); }} onIa={(c) => { setFait(null); setRegleIa(c); }} onGerer={(c) => { setFait(null); setFiche(c.id); }} bloque={bloque} />}
         </>
       )}
 
@@ -218,7 +244,7 @@ function Clients({ session }: { session: Session }) {
 
       {ouvert && (
         <FicheClient
-          client={ouvert} euros={eurosMicro} carteRequise={carteRequise} lecture={suspendue} bloque={bloque} etat={etatClient(ouvert, creditVide)} onClose={() => setFiche(null)}
+          tenantId={tenantId} client={ouvert} ligne={donnees?.ligne} retour={recharge?.client === ouvert.id ? recharge.issue : null} relire={recharger} euros={eurosMicro} carteRequise={carteRequise} lecture={suspendue} bloque={bloque} etat={etatClient(ouvert, creditVide)} onClose={() => setFiche(null)}
           onFormule={(f) => { void changerFormule(ouvert, f); }} onEntrer={() => { void entrer(ouvert); }}
           onIa={() => { setFiche(null); setRegleIa(ouvert); }} onInviter={() => { setFiche(null); setInvite(ouvert); }}
         />
@@ -254,6 +280,7 @@ function Clients({ session }: { session: Session }) {
         <InviterClient
           tenantId={tenantId}
           client={invite}
+          ligneAPrendre={donnees?.ligne?.enVente === true}
           carteRequise={carteRequise}
           onClose={() => setInvite(null)}
           onInvite={async (email, envoye) => {
@@ -271,7 +298,7 @@ function Clients({ session }: { session: Session }) {
 }
 
 const COULEUR_ETAT: Record<EtatClient, string> = {
-  coupe: 'bg-danger-50 text-danger-700', delie: 'bg-alerte-50 text-alerte-700', ia: 'bg-alerte-50 text-alerte-700',
+  coupe: 'bg-danger-50 text-danger-700', messages: 'bg-danger-50 text-danger-700', delie: 'bg-alerte-50 text-alerte-700', ia: 'bg-alerte-50 text-alerte-700',
   a_connecter: 'bg-ink-100 text-ink-700', en_service: 'bg-succes-50 text-succes-800',
 };
 
@@ -281,6 +308,7 @@ function Etat({ etat }: { etat: EtatClient }) {
   const texte: Record<EtatClient, string> = {
     coupe: t('Numéro coupé', 'Number cut'),
     delie: t('Numéro délié', 'Number unlinked'),
+    messages: t('Messages à l’arrêt', 'Messages stopped'),
     ia: t('IA à l’arrêt', 'AI stopped'),
     a_connecter: t('À mettre en service', 'To set up'),
     en_service: t('En service', 'Live'),
@@ -321,8 +349,8 @@ function Chiffres({ clients, donnees, euros, eurosMicro }: {
 }
 
 /** Ce qui attend l'agence, et le geste qui le règle. Rien à régler : rien à l'écran. */
-function ARegler({ clients, creditVide, onEntrer, onIa, bloque }: {
-  clients: ClientAgence[]; creditVide: boolean; onEntrer: (c: ClientAgence) => void; onIa: (c: ClientAgence) => void; bloque: boolean;
+function ARegler({ clients, creditVide, onEntrer, onIa, onGerer, bloque }: {
+  clients: ClientAgence[]; creditVide: boolean; onEntrer: (c: ClientAgence) => void; onIa: (c: ClientAgence) => void; onGerer: (c: ClientAgence) => void; bloque: boolean;
 }) {
   const t = useT();
   const lignes: Array<{ cle: string; texte: string; geste: ReactNode }> = [];
@@ -340,7 +368,18 @@ function ARegler({ clients, creditVide, onEntrer, onIa, bloque }: {
         texte: etat === 'coupe' ? t(`${c.nom} : Meta a coupé son numéro.`, `${c.nom}: Meta cut their number.`) : t(`${c.nom} : son numéro n’est plus relié.`, `${c.nom}: their number is no longer linked.`),
         geste: <Bouton variante="secondaire" taille="petite" disabled={bloque} onClick={() => onEntrer(c)}>{t('Ouvrir', 'Open')}</Bouton>,
       });
-    } else if (budgetEpuise(c)) {
+      continue;
+    }
+    const muette = ligneMuette(c);
+    if (muette !== null) {
+      lignes.push({
+        cle: `ligne-${c.id}`,
+        texte: muette === 'vide' ? t(`${c.nom} : sa ligne de crédit est vide, plus aucun message ne part.`, `${c.nom}: their credit line is empty, no message goes out.`)
+          : t(`${c.nom} : sa ligne de crédit est arrêtée, plus aucun message ne part.`, `${c.nom}: their credit line is stopped, no message goes out.`),
+        geste: <Bouton variante="secondaire" taille="petite" disabled={bloque} onClick={() => onGerer(c)}>{muette === 'vide' ? t('Recharger', 'Top up') : t('Gérer', 'Manage')}</Bouton>,
+      });
+    }
+    if (budgetEpuise(c)) {
       lignes.push({
         cle: `ia-${c.id}`, texte: t(`${c.nom} : son budget IA est épuisé, son IA ne répond plus.`, `${c.nom}: their AI budget is used up, their AI no longer answers.`),
         geste: <Bouton variante="secondaire" taille="petite" disabled={bloque} onClick={() => onIa(c)}>{t('Régler l’IA', 'Set the AI')}</Bouton>,
@@ -361,8 +400,8 @@ function ARegler({ clients, creditVide, onEntrer, onIa, bloque }: {
 }
 
 /** Tout ce qu'une agence règle chez un client, au même endroit. `lecture` : agence suspendue, rien ne se modifie. */
-function FicheClient({ client: c, euros, carteRequise, lecture, bloque, etat, onClose, onFormule, onEntrer, onIa, onInviter }: {
-  client: ClientAgence; euros: (micro: number) => string; carteRequise: boolean; lecture: boolean; bloque: boolean; etat: EtatClient; onClose: () => void;
+function FicheClient({ tenantId, client: c, ligne: ligneAVendre, retour, relire, euros, carteRequise, lecture, bloque, etat, onClose, onFormule, onEntrer, onIa, onInviter }: {
+  tenantId: string; client: ClientAgence; ligne: LigneAVendre | undefined; retour: 'recu' | 'abandon' | null; relire: () => Promise<void>; euros: (micro: number) => string; carteRequise: boolean; lecture: boolean; bloque: boolean; etat: EtatClient; onClose: () => void;
   onFormule: (f: FormuleAgence) => void; onEntrer: () => void; onIa: () => void; onInviter: () => void;
 }) {
   const t = useT();
@@ -390,6 +429,7 @@ function FicheClient({ client: c, euros, carteRequise, lecture, bloque, etat, on
           </dd>
           {carteRequise && !lecture && <SansCarte />}
         </div>
+        {ligneAVendre && <LigneDuClient tenantId={tenantId} client={c} ligne={ligneAVendre} retour={retour} lecture={lecture} bloque={bloque} euros={euros} relire={relire} />}
         <div className={ligne} data-testid={`client-ia-${c.id}`}>
           <div>
             <dt className="text-xs text-ink-500">{t('IA, payée par votre Crédit IA', 'AI, paid from your AI credit')}</dt>
@@ -588,8 +628,8 @@ function CreerClient({ tenantId, vue, carteRequise, prix, onClose, onCree }: {
   );
 }
 
-function InviterClient({ tenantId, client, carteRequise, onClose, onInvite }: {
-  tenantId: string; client: ClientAgence; carteRequise: boolean; onClose: () => void; onInvite: (email: string, envoye: boolean) => Promise<void>;
+function InviterClient({ tenantId, client, ligneAPrendre, carteRequise, onClose, onInvite }: {
+  tenantId: string; client: ClientAgence; ligneAPrendre: boolean; carteRequise: boolean; onClose: () => void; onInvite: (email: string, envoye: boolean) => Promise<void>;
 }) {
   const t = useT();
   const [email, setEmail] = useState('');
@@ -622,6 +662,12 @@ function InviterClient({ tenantId, client, carteRequise, onClose, onInvite }: {
         <p className="text-sm text-ink-500">
           {t('Votre client reçoit un e-mail pour choisir son mot de passe et entrer dans son espace.', 'Your client receives an email to choose their password and enter their workspace.')}
         </p>
+        {ligneAPrendre && client.formule === 'pro' && client.numero === null && client.ligne?.etat === null && (
+          <p className="text-sm text-ink-700" data-testid="invite-ligne">
+            {t('Vous voulez payer ses messages à Meta à sa place ? Fermez, puis choisissez-le dans « Gérer » : ce n’est plus possible une fois son numéro connecté.',
+              'Want to pay Meta for their messages yourself? Close this, then choose it under “Manage”: it is no longer possible once their number is connected.')}
+          </p>
+        )}
         <div>
           <label htmlFor="invite-email" className="mb-1 block text-xs font-medium text-ink-500">{t('Email', 'Email')}</label>
           <input id="invite-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} data-testid="invite-email" />

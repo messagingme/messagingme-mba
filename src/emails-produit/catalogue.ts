@@ -749,6 +749,62 @@ export const CATALOGUE = [
       },
     },
   },
+  // La ligne de crédit d'un client d'agence (0386) : l'agence la recharge, c'est donc elle qui est prévenue.
+  {
+    cle: 'credit_whatsapp_bas_client',
+    categorie: 'service',
+    aide: LIGNES_AIDE.payerMeta,
+    nom: 'Ligne de crédit d’un client d’agence presque épuisée',
+    quand: 'Un message fait passer sous 10 € le solde de la ligne de crédit d’un client d’agence. À l’agence, une fois par recharge.',
+    variables: {
+      client: { description: 'Le nom du client de l’agence', forme: 'texte', exemple: 'Boutique Marie' },
+      solde: { description: 'Le solde restant de sa ligne de crédit', forme: 'euros', exemple: '8420000' },
+      lien_clients: { description: 'L’onglet Clients de l’agence', forme: 'lien', exemple: 'https://console.messagingme.app/clients' },
+    },
+    textes: {
+      fr: {
+        sujet: '{{client}} : ligne de crédit bientôt épuisée',
+        corps: 'Bonjour,\n\nLe solde de la ligne de crédit de votre client {{client}} passe sous 10 € : il reste {{solde}}. Quand il '
+          + 'sera à zéro, plus aucun message WhatsApp ne partira de son numéro, réponses à ses clients comprises, et ses '
+          + 'campagnes se mettront en pause.\n\nRechargez-la dans « Clients », « Gérer ».',
+        bouton: { libelle: 'Recharger pour ce client', lien: '{{lien_clients}}' },
+      },
+      en: {
+        sujet: '{{client}}: credit line running low',
+        corps: 'Hello,\n\nThe credit line balance of your client {{client}} has dropped below €10: {{solde}} left. When it '
+          + 'reaches zero, no WhatsApp message will leave their number any more, replies to their customers included, and their '
+          + 'campaigns will pause.\n\nTop it up in “Clients”, “Manage”.',
+        bouton: { libelle: 'Top up for this client', lien: '{{lien_clients}}' },
+      },
+    },
+  },
+  {
+    cle: 'credit_whatsapp_epuise_client',
+    categorie: 'service',
+    aide: LIGNES_AIDE.payerMeta,
+    nom: 'Ligne de crédit d’un client d’agence épuisée',
+    quand: 'Un message WhatsApp d’un client d’agence est refusé, sa ligne de crédit épuisée. À l’agence, une fois par jour et par client au plus.',
+    variables: {
+      client: { description: 'Le nom du client de l’agence', forme: 'texte', exemple: 'Boutique Marie' },
+      lien_clients: { description: 'L’onglet Clients de l’agence', forme: 'lien', exemple: 'https://console.messagingme.app/clients' },
+    },
+    textes: {
+      fr: {
+        sujet: '{{client}} : ses messages WhatsApp ne partent plus',
+        corps: 'Bonjour,\n\nLa ligne de crédit de votre client {{client}} est épuisée. Plus aucun message WhatsApp ne part de son '
+          + 'numéro, réponses à ses clients comprises, et ses campagnes sont en pause.\n\nRechargez-la dans « Clients », '
+          + '« Gérer » : ses campagnes reprennent d’elles-mêmes.\n\nCette alerte part une fois par jour au plus.',
+        bouton: { libelle: 'Recharger pour ce client', lien: '{{lien_clients}}' },
+      },
+      en: {
+        sujet: '{{client}}: their WhatsApp messages no longer go out',
+        corps: 'Hello,\n\nThe credit line of your client {{client}} is used up. No WhatsApp message leaves their number any '
+          + 'more, replies to their customers included, and their campaigns are paused.\n\nTop it up in “Clients”, “Manage”: '
+          + 'their campaigns resume on their own.\n\nThis alert is sent at most once a day.',
+        bouton: { libelle: 'Top up for this client', lien: '{{lien_clients}}' },
+      },
+    },
+  },
   // Le Solo (spec du 2026-12-16, lot 2) : le texte de son jumeau, au nom de sa formule.
   {
     cle: 'paiement_refuse_solo',

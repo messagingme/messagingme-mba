@@ -28,6 +28,8 @@ export interface StripeWhatsapp {
   pageOffre: string;
   /** La page publique « paiement reçu », où revient un achat ouvert depuis Claude (`buy_credit`). */
   pageClaude: string;
+  /** « Clients » : une agence y revient, elle recharge un client avec SA carte. */
+  pageClients: string;
 }
 
 /** Ce que l'espace peut faire de cet achat. `open_bar` : une Entreprise, illimitée (décision du 2026-11-02). */
@@ -57,11 +59,12 @@ export interface AchatOuvert {
 
 /**
  * Ouvre une session Checkout pour une offre du Crédit WhatsApp. `payeur` est l'utilisateur de la session (console) ou la
- * personne du jeton (MCP), jamais une valeur du corps. Toute erreur de Stripe devient un refus 422 : son message part au
+ * personne du jeton (MCP), jamais une valeur du corps. `parAgence` : l'espace de l'agence qui paie, DÉJÀ vérifiée comme celle de
+ * `tenantId` ; la session porte alors son client Stripe, donc sa carte et ses factures, et crédite `tenantId`. Toute erreur de Stripe devient un refus 422 : son message part au
  * journal, pas à l'appelant.
  */
 export async function ouvrirAchatCreditWhatsapp(
-  deps: DepsAchatWhatsapp, tenantId: string, corps: unknown, payeur: string, retour: RetourPaiement,
+  deps: DepsAchatWhatsapp, tenantId: string, corps: unknown, payeur: string, retour: RetourPaiement, parAgence: string | null = null,
 ): Promise<Issue<AchatOuvert>> {
   const lu = saisieAchatWhatsapp.safeParse(corps ?? {});
   if (!lu.success) return refus(400, `offre inconnue (${OFFRES_WHATSAPP.join(', ')})`);
@@ -86,11 +89,13 @@ export async function ouvrirAchatCreditWhatsapp(
         { code: 'prix_incoherent' });
     }
 
-    let client = await deps.clients.clientDe(tenantId, s.livemode);
+    const titulaire = parAgence ?? tenantId;
+    let client = await deps.clients.clientDe(titulaire, s.livemode);
     if (client === null) {
-      const cree = await creerClientStripe(s.transport, { cle: s.cle, tenantId });
-      client = await deps.clients.retenirClient(tenantId, s.livemode, cree);
+      const cree = await creerClientStripe(s.transport, { cle: s.cle, tenantId: titulaire });
+      client = await deps.clients.retenirClient(titulaire, s.livemode, cree);
     }
+    const versClients = (issue: 'recu' | 'abandon'): string => `${s.pageClients}?client=${tenantId}&credit=${issue}`;
     const session = await creerSessionCheckout(s.transport, {
       cle: s.cle,
       tenantId,
@@ -99,8 +104,8 @@ export async function ouvrirAchatCreditWhatsapp(
       customerId: client,
       produit: PRODUIT_CREDIT_WHATSAPP,
       codesPromo: false,
-      urlSucces: retour === 'claude' ? `${s.pageClaude}?produit=${PRODUIT_CREDIT_WHATSAPP}` : `${s.pageOffre}?tab=whatsapp&paiement=recu`,
-      urlAbandon: retour === 'claude' ? `${s.pageClaude}?produit=${PRODUIT_CREDIT_WHATSAPP}&abonnement=abandon` : `${s.pageOffre}?tab=whatsapp&paiement=abandon`,
+      urlSucces: parAgence !== null ? versClients('recu') : retour === 'claude' ? `${s.pageClaude}?produit=${PRODUIT_CREDIT_WHATSAPP}` : `${s.pageOffre}?tab=whatsapp&paiement=recu`,
+      urlAbandon: parAgence !== null ? versClients('abandon') : retour === 'claude' ? `${s.pageClaude}?produit=${PRODUIT_CREDIT_WHATSAPP}&abonnement=abandon` : `${s.pageOffre}?tab=whatsapp&paiement=abandon`,
       idempotence: `session-wa-${tenantId}-${randomUUID()}`,
     });
     return { ok: true, valeur: { url: session.url, htCentimes: attendu } };

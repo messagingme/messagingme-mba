@@ -855,6 +855,8 @@ export const schema = z.object({
   STRIPE_PRIX_AGENCE: z.string().default(''),
   STRIPE_PRIX_AGENCE_SOLO: z.string().default(''),
   STRIPE_PRIX_AGENCE_PRO: z.string().default(''),
+  /** La ligne de crédit d'un client d'agence, 20 € HT par mois (0386, `PRIX_AGENCE_HT_CENTIMES.ligne`). Vide : pas en vente. Aux mêmes conditions que les options. */
+  STRIPE_PRIX_AGENCE_LIGNE: z.string().default(''),
   /**
    * Les options d'une agence, au mois (0385, `PRIX_AGENCE_HT_CENTIMES.options`) : le support prioritaire, et son nom sous le widget de
    * ses clients. Un prix vide : cette option n'est pas en vente. Chacun dans l'API ET le worker, et jamais sans les trois ci-dessus.
@@ -1132,7 +1134,7 @@ export const schema = z.object({
     if (prixAgenceVides.length > 0 && prixAgenceVides.length < prixAgence.length) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [prixAgenceVides[0]!], message: `${prixAgence.join(', ')} se posent ensemble (ou aucun) : ${prixAgenceVides.join(', ')} manque(nt)` });
     }
-    const optionsAgence = (['STRIPE_PRIX_AGENCE_SUPPORT', 'STRIPE_PRIX_AGENCE_WIDGET'] as const).filter((k) => c[k] !== '');
+    const optionsAgence = (['STRIPE_PRIX_AGENCE_LIGNE', 'STRIPE_PRIX_AGENCE_SUPPORT', 'STRIPE_PRIX_AGENCE_WIDGET'] as const).filter((k) => c[k] !== '');
     if (optionsAgence.length > 0 && c.STRIPE_PRIX_AGENCE === '') {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [optionsAgence[0]!], message: `${optionsAgence.join(', ')} demande(nt) ${prixAgence.join(', ')}` });
     }

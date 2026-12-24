@@ -103,7 +103,12 @@ function LienFacturationMeta() {
  * pas montrer la carte chez Meta une seconde avant la ligne ; illisible, la phrase d'avant. Un crédit illisible tait le
  * montant, jamais un zéro inventé.
  */
-function MoyenDePaiement({ tenantId, paiementMetaBloque }: { tenantId: string; paiementMetaBloque: boolean | null | undefined }) {
+function MoyenDePaiement({ tenantId, agence, paiementMetaBloque }: {
+  tenantId: string;
+  /** Chez le client d'une agence, celle qui paie sa ligne : ni onglet ni recharge chez lui. */
+  agence: string | null;
+  paiementMetaBloque: boolean | null | undefined;
+}) {
   const t = useT();
   const { locale } = useLocale();
   const [moyen, setMoyen] = useState<MoyenDePaiementNumero | null>(null);
@@ -148,14 +153,14 @@ function MoyenDePaiement({ tenantId, paiementMetaBloque }: { tenantId: string; p
         <BadgeField label={t('Moyen de paiement', 'Payment method')} badge={badge} />
         {solde !== null && <Field label={t('Crédit restant', 'Credit left')} value={solde} />}
         {/* L'onglet n'existe qu'avec une ligne posée : une ligne qui s'ouvre n'y mènerait qu'à la page Offre. */}
-        {moyen !== 'ligne_en_attente' && (
+        {moyen !== 'ligne_en_attente' && agence === null && (
           <Link href="/offre?tab=whatsapp" data-testid="moyen-de-paiement-onglet" className="font-medium text-brand-700 underline">
             {t('Voir la ligne de crédit', 'See the credit line')}
           </Link>
         )}
       </div>
       {moyen === 'ligne_arretee' && (
-        <p className="mt-2 text-ink-500">{t('Vos messages ne partent plus, quel que soit le crédit restant.', 'Your messages are no longer sent, whatever the credit left.')}</p>
+        <p className="mt-2 text-ink-500">{t('Vos messages ne partent plus, quel que soit le crédit restant.', 'Your messages are no longer sent, whatever the credit left.')}{agence !== null && t(` Voyez avec ${agence}.`, ` Ask ${agence}.`)}</p>
       )}
       {paiementMetaBloque === true && (
         <p className="mt-2 text-alerte-700">
@@ -830,7 +835,7 @@ function AccueilInner({ session }: { session: Session }) {
                     <BadgeField label={t("Vérification d’entreprise", 'Business verification')} badge={businessVerificationBadge(account.businessVerificationStatus, locale)} />
                     {account.ownerBusinessName && <Field label={t('Business', 'Business')} value={account.ownerBusinessName} />}
                   </div>
-                  <MoyenDePaiement tenantId={session.tenantId} paiementMetaBloque={account.paiementMetaBloque} />
+                  <MoyenDePaiement tenantId={session.tenantId} agence={agence} paiementMetaBloque={account.paiementMetaBloque} />
                 </div>
               )}
               {account?.hasNumber && isAdmin && (

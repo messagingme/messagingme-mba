@@ -72,7 +72,7 @@ describe('le câblage de la fenêtre du partenaire (lot E)', () => {
     // L'inscription éteinte ferme aussi la fenêtre : la carte ne se dit pas ouverte sur un bouton grisé (relecture du lot E, jaune 10).
     expect(fenetre).toMatch(/solutionId: config\.META_ES_CONFIG_ID !== '' && config\.META_APP_ID !== '' \? config\.META_SOLUTION_ID : '',/);
     expect(fenetre).toMatch(/offre: async \(tenant\) => \(await offresSansCache\.offreDe\(tenant\)\)\.offre,/);
-    expect(fenetre).toMatch(/option: \(tenant\) => optionsCreditWhatsapp\.vivante\(tenant\),/);
+    expect(fenetre).toMatch(/option: \(tenant\) => optionsCreditWhatsapp\.enCours\(tenant\),/);
     // Une place libre se compte contre les numéros que les lignes de l'option couvrent (la liste : la fin écarte le numéro
     // qui vient d'arriver, jaune 9) ; un numéro délié reste rattaché, comme pour `hasNumber` et `linkTenant` (jaune 5).
     expect(fenetre).toMatch(/numerosCouverts: \(tenant\) => lignesCreditWhatsapp\.numerosCouvertsParOption\(tenant\),/);

@@ -37,6 +37,10 @@ export function phraseHistorique(l: Pick<LigneHistoriqueAgence, 'action' | 'deta
     'agence.rouverte': () => t('Paiement reçu : vos clients retrouvent leur formule', 'Payment received: your clients get their plans back'),
     'agence.option_prise': () => t(`Option ajoutée : ${option(d.option, t)}`, `Option added: ${option(d.option, t)}`),
     'agence.option_arretee': () => t(`Option arrêtée : ${option(d.option, t)}`, `Option stopped: ${option(d.option, t)}`),
+    'agence.ligne_prise': () => t('Ligne de crédit ajoutée', 'Credit line added'),
+    'agence.ligne_arretee': () => (typeof d.jusquAu === 'string'
+      ? t(`Ligne de crédit arrêtée, elle finit le ${jour(d.jusquAu)}`, `Credit line stopped, it ends on ${jour(d.jusquAu)}`)
+      : t('Ligne de crédit arrêtée', 'Credit line stopped')),
     'agence.client_cree': () => t(`Client ajouté, en ${formule(d.formule, t)}`, `Client added, on ${formule(d.formule, t)}`),
     'agence.formule_changee': () => t(`Formule : ${formule(d.formuleAvant, t)} → ${formule(d.formule, t)}`, `Plan: ${formule(d.formuleAvant, t)} → ${formule(d.formule, t)}`),
     'agence.ia_reglee': () => ia(d, f),
@@ -45,13 +49,15 @@ export function phraseHistorique(l: Pick<LigneHistoriqueAgence, 'action' | 'deta
     'agence.domaine_retire': () => t(`Domaine retiré : ${String(d.domaine)}`, `Domain removed: ${String(d.domaine)}`),
     'credit.achat': () => t(`Crédit IA acheté : ${somme}`, `AI credit bought: ${somme}`),
     'credit.recharge': () => t(`Crédit IA ajouté par Messaging Me : ${somme}`, `AI credit added by Messaging Me: ${somme}`),
+    'ligne.achat': () => t(`Ligne de crédit rechargée : ${somme}`, `Credit line topped up: ${somme}`),
+    'ligne.recharge': () => t(`Ligne de crédit rechargée par Messaging Me : ${somme}`, `Credit line topped up by Messaging Me: ${somme}`),
     'credit.offert': () => t(`Crédit IA offert : ${somme}`, `Free AI credit: ${somme}`),
   };
   const libelle = ACTIONS_JOURNAL[l.action];
   return phrases[l.action as ActionHistoriqueAgence]?.() ?? (libelle ? t(...libelle) : l.action);
 }
 
-/** La somme d'une ligne, en euros : une facture payée (TTC), un Crédit IA. `null` ailleurs. */
+/** La somme d'une ligne, en euros : une facture payée (TTC), un Crédit IA, une recharge de ligne. `null` ailleurs. */
 export function sommeHistorique(l: Pick<LigneHistoriqueAgence, 'action' | 'detail' | 'microEur'>): number | null {
   if (l.microEur !== null) return l.microEur / 1_000_000;
   return l.action === 'agence.facture_payee' ? nombre(l.detail.centimes) / 100 : null;

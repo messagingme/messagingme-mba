@@ -13,6 +13,8 @@ import { useT } from '@/lib/i18n';
 export interface EtatFilLigne {
   /** Une Entreprise : sa ligne comprise dans le contrat, à la place de l'option payée. */
   entreprise: boolean;
+  /** Chez le client d'une agence, le nom de celle qui paie la ligne à sa place ; `null` ailleurs. */
+  agence: string | null;
   /** Le numéro connecté chez Meta. */
   numeroConnecte: boolean;
   /** Le solde en euros, une fois lu ; `null` : pas encore lu (ou illisible) ; `'illimite'` : une Entreprise. */
@@ -89,7 +91,7 @@ export function FilLigne({ etat, detailNumero, contenuNumero, contenuCredit }: {
   const etapes: Array<{ cle: string; titre: string; detail: ReactNode; contenu: ReactNode; statut: Statut }> = [
     {
       cle: 'option',
-      titre: etat.entreprise ? t('Ligne de crédit comprise dans votre contrat', 'Credit line included in your contract') : t('Option ligne de crédit payée', 'Credit line option paid'),
+      titre: etat.agence !== null ? t(`${etat.agence} paie vos messages à Meta`, `${etat.agence} pays Meta for your messages`) : etat.entreprise ? t('Ligne de crédit comprise dans votre contrat', 'Credit line included in your contract') : t('Option ligne de crédit payée', 'Credit line option paid'),
       detail: null,
       contenu: null,
       statut: 'fait',

@@ -5,6 +5,7 @@ import { PgAbonnementsAgenceStore } from '../../src/agences/abonnement.pg';
 import { historiqueDeLAgence } from '../../src/agences/historique.pg';
 import { totalMensuelCentimes } from '../../src/agences/prix';
 import { PgAgencesStore } from '../../src/agences/store.pg';
+import { PgOptionsCreditStore } from '../../src/credit-whatsapp/options.pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgOffresStore } from '../../src/offres/offre.pg';
 
@@ -25,7 +26,7 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
   };
   const payer = async (tenantId: string): Promise<string> => {
     const id = `sub_0380${suffixe}${++n}`;
-    await store.enregistrer({ tenantId, abonnementId: id, livemode: true, premier: null, solo: 0, pro: 0, options: [], periodeFin: null });
+    await store.enregistrer({ tenantId, abonnementId: id, livemode: true, premier: null, solo: 0, pro: 0, lignes: 0, options: [], periodeFin: null });
     return id;
   };
   const agencePayee = async () => {
@@ -87,7 +88,7 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
 
   it('🔴 un seul abonnement vivant par espace ; le même, rejoué, passe', async () => {
     const { t, sub } = await agencePayee();
-    const base = { tenantId: t, livemode: true, premier: null, solo: 0, pro: 0, options: [], periodeFin: null };
+    const base = { tenantId: t, livemode: true, premier: null, solo: 0, pro: 0, lignes: 0, options: [], periodeFin: null };
     expect(await store.enregistrer({ ...base, abonnementId: `${sub}bis` })).toEqual({ etat: 'doublon' });
     expect(await store.enregistrer({ ...base, abonnementId: sub })).toEqual({ etat: 'enregistre', tenantId: t, nouveau: false });
     await store.finir(sub, 'resiliation', new Date());
@@ -97,27 +98,27 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
   it('🔴 seuls les clients en Solo ou en Pro au numéro relié se facturent ; le premier au prix normal, les autres au tarif agence', async () => {
     const { sub, agence } = await agencePayee();
     // Jamais vérifié : il passe une fois, sans rien à facturer.
-    expect(await aFacturer(sub)).toEqual({ premier: null, solo: 0, pro: 0, options: [] });
+    expect(await aFacturer(sub)).toEqual({ premier: null, solo: 0, pro: 0, lignes: 0, options: [] });
     await client(agence, 'base', 'relie', 9);
     await client(agence, 'solo', null, 8);
     await client(agence, 'solo', 'delie', 7);
     const premier = await client(agence, 'solo', 'relie', 6);
-    expect(await aFacturer(sub)).toEqual({ premier: 'solo', solo: 0, pro: 0, options: [] });
+    expect(await aFacturer(sub)).toEqual({ premier: 'solo', solo: 0, pro: 0, lignes: 0, options: [] });
     await client(agence, 'pro', 'relie', 5);
     await client(agence, 'pro', 'relie', 4);
-    expect(await aFacturer(sub)).toEqual({ premier: 'solo', solo: 0, pro: 2, options: [] });
-    await store.noter(sub, { premier: 'solo', solo: 0, pro: 2, options: [], finPrevueLe: null });
+    expect(await aFacturer(sub)).toEqual({ premier: 'solo', solo: 0, pro: 2, lignes: 0, options: [] });
+    await store.noter(sub, { premier: 'solo', solo: 0, pro: 2, lignes: 0, options: [], finPrevueLe: null });
     expect(await aFacturer(sub)).toBeUndefined();
     // Un client de plus passe après les autres.
     await client(agence, 'solo', 'relie', 3);
-    expect(await aFacturer(sub)).toEqual({ premier: 'solo', solo: 1, pro: 2, options: [] });
+    expect(await aFacturer(sub)).toEqual({ premier: 'solo', solo: 1, pro: 2, lignes: 0, options: [] });
     // Le premier part : le suivant prend sa place, au prix normal de SA formule.
     await pool.query(`update phone_numbers set delie_le = now() where tenant_id = $1`, [premier]);
-    expect(await aFacturer(sub)).toEqual({ premier: 'pro', solo: 1, pro: 1, options: [] });
+    expect(await aFacturer(sub)).toEqual({ premier: 'pro', solo: 1, pro: 1, lignes: 0, options: [] });
     // Un client en Free au numéro relié depuis longtemps, passé en Solo aujourd'hui, ne prend pas la première place.
     const ancien = await client(agence, 'base', 'relie', 100);
     await pool.query(`update tenants set formule_agence = 'solo', formule_agence_le = now() where id = $1`, [ancien]);
-    expect(await aFacturer(sub)).toEqual({ premier: 'pro', solo: 2, pro: 1, options: [] });
+    expect(await aFacturer(sub)).toEqual({ premier: 'pro', solo: 2, pro: 1, lignes: 0, options: [] });
     // En retard de paiement, rien ne s'ajoute à sa facture.
     await store.majStatut(sub, 'en_retard', null);
     expect(await aFacturer(sub)).toBeUndefined();
@@ -185,7 +186,7 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
 
   it('🔴 chaque changement laisse UNE ligne à l’historique de l’agence, et un événement rejoué, aucune', async () => {
     const { t, sub } = await agencePayee();
-    const q = { premier: 'solo' as const, solo: 1, pro: 0, options: [], finPrevueLe: null };
+    const q = { premier: 'solo' as const, solo: 1, pro: 0, lignes: 0, options: [], finPrevueLe: null };
     const fin = new Date('2027-02-01T10:00:00Z');
     for (const _ of [1, 2]) {
       await store.noter(sub, q);
@@ -287,10 +288,84 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
     expect((await aFacturer(neuf))!.options).toEqual([]);
   });
 
+  it('🔴 la ligne de crédit : en Pro seulement, facturée une fois le numéro relié, gardée jusqu’à la fin du mois payé, et la formule ne descend pas dessous', async () => {
+    const { t, sub, agence } = await agencePayee();
+    const agences = new PgAgencesStore(pool);
+    const marie = await client(agence, 'solo', null);
+    const solo = await client(agence, 'solo', 'relie', 9);
+    expect(await agences.choisirLigne(agence, marie, true)).toBe('pas_pro');
+    await agences.changerFormule(agence, marie, 'pro');
+    expect(await agences.choisirLigne(agence, marie, true)).toEqual({ change: true, jusquAu: null });
+    expect(await agences.choisirLigne(agence, marie, true)).toEqual({ change: false, jusquAu: null });
+    expect(await agences.changerFormule(agence, marie, 'solo')).toBe('ligne');
+    // Sans numéro, rien ne se facture : elle s'arrête tout de suite.
+    expect((await aFacturer(sub))?.lignes).toBe(0);
+    expect(await agences.choisirLigne(agence, marie, false)).toEqual({ change: true, jusquAu: null });
+    await agences.choisirLigne(agence, marie, true);
+    const pn = `pn0386${suffixe}`;
+    await pool.query(`insert into waba (id, tenant_id, name) values ($1, $2, 'itest')`, [pn, marie]);
+    await pool.query('insert into phone_numbers (id, tenant_id, waba_id) values ($1, $2, $1)', [pn, marie]);
+    expect(await aFacturer(sub)).toMatchObject({ premier: 'solo', pro: 1, lignes: 1 });
+    // Payée par Stripe, puis arrêtée : elle court jusqu'à la fin de ce mois-là, et ne se facture plus.
+    const fin = new Date(Date.now() + 10 * 86_400_000);
+    await store.noter(sub, { premier: 'solo', solo: 0, pro: 1, lignes: 1, options: [], finPrevueLe: null });
+    await store.majStatut(sub, 'actif', fin);
+    expect(await agences.choisirLigne(agence, marie, false)).toEqual({ change: true, jusquAu: fin });
+    expect((await store.clientsFactures(t)).map((c) => [c.id, c.ligne])).toEqual([[solo, false], [marie, false]]);
+    expect(await agences.changerFormule(agence, marie, 'solo')).toBe('ligne');
+    expect(await agences.agenceDuClient(marie)).toEqual({ tenantId: t, client: 'Client' });
+    expect(await agences.agenceDuClient(t)).toBeNull();
+    // Le client d'une autre agence ne se prend pas.
+    const { agence: autre } = await agencePayee();
+    expect(await agences.choisirLigne(autre, marie, true)).toBe('inconnu');
+  });
+
+  it('🔴 la place d’une ligne vaut tant que l’agence la paie : finie ou suspendue, elle s’arrête ; reprise, elle repart', async () => {
+    const { t, agence } = await agencePayee();
+    const agences = new PgAgencesStore(pool);
+    const options = new PgOptionsCreditStore(pool);
+    const marie = await client(agence, 'pro', 'relie');
+    const pn = (await pool.query<{ id: string }>('select id from phone_numbers where tenant_id = $1', [marie])).rows[0]!.id;
+    const aAligner = async () => (await agences.lignesAAligner(1_000)).filter((l) => l.tenantId === marie);
+    expect(await options.enCours(marie)).toBeNull();
+    await agences.choisirLigne(agence, marie, true);
+    expect(await options.enCours(marie)).toEqual({ places: 1, statut: 'actif' });
+    expect(await options.vivante(marie)).toBeNull();
+    const vue = async () => (await agences.marchands([agence])).get(agence)![0]!.ligne;
+    expect(await vue()).toEqual({ etat: 'prise', jusquAu: null, numeroDessus: false });
+    await pool.query(`insert into lignes_credit_whatsapp (tenant_id, phone_number_id, waba_id, origine, note) values ($1, $2, $2, 'option', 'itest')`, [marie, pn]);
+    expect(await vue()).toEqual({ etat: 'prise', jusquAu: null, numeroDessus: true });
+    expect(await aAligner()).toEqual([]);
+    const jusqua = (sql: string) => pool.query(`update tenants set agence_ligne_jusqu_au = ${sql} where id = $1`, [marie]);
+    await jusqua(`now() + interval '2 days'`);
+    expect([(await vue()).etat, await aAligner()]).toEqual(['arretee', []]);
+    await jusqua(`now() - interval '1 minute'`);
+    expect([(await vue()).etat, await aAligner(), await options.enCours(marie)]).toEqual([null, [{ tenantId: marie, payee: false }], null]);
+    await pool.query('update lignes_credit_whatsapp set arretee_le = now() where tenant_id = $1', [marie]);
+    expect(await aAligner()).toEqual([]);
+    await jusqua(`'infinity'`);
+    expect(await aAligner()).toEqual([{ tenantId: marie, payee: true }]);
+    await pool.query('update lignes_credit_whatsapp set arretee_le = null where tenant_id = $1', [marie]);
+    await pool.query(`update agences set suspendue_le = now() where tenant_id = $1`, [t]);
+    expect(await aAligner()).toEqual([{ tenantId: marie, payee: false }]);
+  });
+
+  it('🔴 l’historique porte la ligne d’un client et chacune de ses recharges, jamais ce que ses messages coûtent ni celles d’une autre agence', async () => {
+    const { t, agence } = await agencePayee();
+    const marie = await client(agence, 'pro', 'relie');
+    const ailleurs = await client((await agencePayee()).agence, 'pro', 'relie');
+    await pool.query(
+      `insert into credit_whatsapp_mouvements (tenant_id, raison, delta_micro_eur, reference) values ($1, 'achat', 50000000, $2), ($1, 'regularisation', -90000, null), ($3, 'achat', 70000000, $4)`,
+      [marie, `cs_itest_${suffixe}`, ailleurs, `cs_itest_autre_${suffixe}`],
+    );
+    const { entries } = await historiqueDeLAgence(pool, t, {});
+    expect(entries.filter((l) => l.action.startsWith('ligne.')).map((l) => [l.action, l.client?.id, l.microEur])).toEqual([['ligne.achat', marie, 50_000_000]]);
+  });
+
   it('🔴 le montant tracé compte les options', async () => {
     const { t, sub } = await agencePayee();
-    await store.noter(sub, { premier: 'solo', solo: 0, pro: 0, options: ['support', 'widget'], finPrevueLe: null });
+    await store.noter(sub, { premier: 'solo', solo: 0, pro: 0, lignes: 0, options: ['support', 'widget'], finPrevueLe: null });
     const { entries } = await historiqueDeLAgence(pool, t, {});
-    expect(entries.find((l) => l.action === 'agence.abonnement_change')?.detail).toMatchObject({ centimes: totalMensuelCentimes({ premier: 'solo', solo: 0, pro: 0, options: ['support', 'widget'] }), centimesAvant: 0 });
+    expect(entries.find((l) => l.action === 'agence.abonnement_change')?.detail).toMatchObject({ centimes: totalMensuelCentimes({ premier: 'solo', solo: 0, pro: 0, lignes: 0, options: ['support', 'widget'] }), centimesAvant: 0 });
   });
 });

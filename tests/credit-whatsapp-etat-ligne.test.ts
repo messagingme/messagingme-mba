@@ -121,7 +121,7 @@ describe('etatLigneCredit', () => {
 describe('lireEtatLigne (les sources de la console et de Claude)', () => {
   function sources(numeros: ReadonlyArray<{ attendLigne: boolean }>): SourcesEtatLigne {
     return {
-      option: { offre: async () => 'entreprise', optionPrenable: async () => false, options: { vivante: async () => null } },
+      option: { offre: async () => 'entreprise', optionPrenable: async () => false, options: { enCours: async () => null } },
       vue: { lignes: async () => [], numeros: async () => numeros.map((n) => ({ coexistence: false, delie: false, ...n })) },
     };
   }
@@ -146,7 +146,7 @@ describe('lireEtatLigne (les sources de la console et de Claude)', () => {
     const proEnEssai = (prenable: boolean): SourcesEtatLigne & { option: { formulePayee(t: string): Promise<boolean> } } => ({
       option: {
         offre: async () => 'pro', formulePayee: async () => false, optionPrenable: async () => prenable,
-        options: { vivante: async () => null },
+        options: { enCours: async () => null },
       },
       vue: { lignes: async () => [], numeros: async () => [] },
     });

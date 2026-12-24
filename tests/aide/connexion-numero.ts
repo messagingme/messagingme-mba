@@ -32,7 +32,7 @@ export function connexionNumeroPourTest(options: {
       option: {
         offre: async () => 'pro',
         optionPrenable: async () => true,
-        options: { vivante: async () => null },
+        options: { enCours: async () => null },
         numeroAvecCarte: async () => false,
       },
       vue: {

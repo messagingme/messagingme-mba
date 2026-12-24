@@ -7721,8 +7721,18 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   facture par la même passe et la même règle que les clients, et finit avec l'abonnement (`finir`) : une carte reposée ne la reprend pas. Un prix par option (`STRIPE_PRIX_AGENCE_SUPPORT`, `_WIDGET`), dans l'API ET
   le worker : vide, elle n'est pas en vente ; posé dans l'API seule, elle se prendrait sans se facturer, et le worker alerte. Une option
   de plus : la liste, son prix (`PRIX_AGENCE_HT_CENTIMES.options`), sa variable, son texte (`OptionsAgence`), et qui la lit.
+- 🔴 **La ligne de crédit d'un client d'agence est une PLACE, lue à un seul endroit** (0386, `LIGNE_PAYEE_SQL`, `src/agences/ligne.ts`) : le
+  client est en Pro, son agence n'est pas suspendue, et `tenants.agence_ligne_jusqu_au` est à venir (`infinity` : prise ; une date : arrêtée,
+  payée jusque-là). `PgOptionsCreditStore.enCours` la rend à côté de l'option d'un client direct : la fenêtre du partenaire, l'état de la ligne et la garde
+  des envois ne savent pas qui paie. `vivante` ne parle, elle, que d'un abonnement à l'espace, et ce client n'en a jamais.
+  - Elle se facture comme ses clients (`lignes`, prix `STRIPE_PRIX_AGENCE_LIGNE` dans l'API ET le worker), une fois le numéro relié. Aucun
+    événement ne dit la fin d'un mois payé : une minuterie de l'API, qui seule tient l'attache du partenaire, arrête et relance les
+    lignes toutes les dix minutes (`lignesAAligner`, `alignerLesLignes`).
+  - Elle se prend AVANT de connecter le numéro (`numeroAvecCarte` la refuse ensuite), et la formule ne descend pas sous Pro tant qu'elle court.
+  - Une recharge crédite le client et se paie avec le client Stripe de l'AGENCE (`parAgence`, `src/stripe/achat-whatsapp.ts`) : la facture est
+    la sienne. Les e-mails « solde bas » et « épuisé » vont à elle (`agenceDuClient`), jamais à un client qui n'y peut rien.
 - 🔴 **L'historique du compte d'une agence ne se recopie nulle part** (`historiqueDeLAgence`, `src/agences/historique.pg.ts`) : il se relit au
-  journal de son espace, à celui de ses clients pour leur numéro, et dans les mouvements de Crédit IA. Ce que Stripe décide s'écrit au
+  journal de son espace, à celui de ses clients pour leur numéro, et dans les mouvements de Crédit IA et de leurs lignes de crédit. Ce que Stripe décide s'écrit au
   journal dans la requête qui le range (`tracer`, `src/agences/abonnement.pg.ts`), et seulement quand quelque chose change : un événement
   rejoué ne laisse pas de seconde ligne. Une action de plus s'ajoute à `web/lib/partage/historique-agence.ts`, et sa phrase à
   `web/lib/historique-agence.ts`.
