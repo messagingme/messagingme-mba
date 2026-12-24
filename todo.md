@@ -854,6 +854,9 @@ Le CSM ouvre la conversation et entoure le trombone, la barre de réponse ou « 
   resserrer (`AppShell.tsx`, sous `xl`), et la réponse qu'il demande d'envoyer est dessous. La personne le referme.
 - **La fiche du contact ouverte à côté du CSM** (quatre colonnes) sort de l'écran à 1280 px, à moitié à 1440.
 - **Le cadre du geste précédent reste** quand la personne pose une autre question, jusqu'au suivant (deux minutes au plus).
+- **Le CSM dit à tout le monde qu'« un numéro de l'application WhatsApp Business n'envoie que du texte »** (essai 426) : la
+  note de `send_message` (`src/csm/console/cibles.ts`) ne sait pas comment le numéro est relié. Vrai pour la seule filière
+  application, faux en coexistence, où un PDF part. Ne le dire que si l'espace est dans ce cas.
 
 ## 🟡 La pièce jointe de l'Inbox : ce que la relecture a laissé (2026-12-09, aucun rouge)
 
