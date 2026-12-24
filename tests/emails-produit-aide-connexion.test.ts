@@ -4,9 +4,13 @@ import {
   AIDE_EMAIL_FENETRE_OUVERTE_MS, AIDE_EMAIL_PERIMEE_MS, balayerAideParEmail, cleAideConnexion, CLES_AIDE_CONNEXION, emettreAideParEmail,
   type CauseEchec, type DepsBalayageEmail,
 } from '../src/emails-produit/aide-connexion';
-import { modeleDe } from '../src/emails-produit/catalogue';
+import { CLE_ASSISTANT, MOTS_ASSISTANT, NUMERO_EXEMPLE } from '../src/emails-produit/assistant';
+import { CATALOGUE, modeleDe, type ModeleEmail } from '../src/emails-produit/catalogue';
 import { CLE_APPAREIL, CLE_VOIE, SANS_APPLICATION, TELEPHONE } from '../src/emails-produit/films';
 import type { Emission } from '../src/emails-produit/emission';
+import { rendre, valeursExemple } from '../src/emails-produit/rendu';
+import { texteDOrigine } from '../src/emails-produit/traductions';
+import { LANGUES } from '../web/lib/partage/langues';
 
 /**
  * L'E-MAIL D'AIDE À LA CONNEXION, AU TEXTE DE L'ÉCHEC (2026-12-22), sur des faux. Ce que la base choisit (les deux délais, la
@@ -16,7 +20,7 @@ const T = 'aaaaaaaa-0000-4000-8000-000000000001';
 const T2 = 'aaaaaaaa-0000-4000-8000-000000000002';
 const QR = 'WHATSAPP_BUSINESS_APP_ONBOARDING_QR_CODE';
 
-function monter(o: { espaces?: string[]; cause?: CauseEchec | null; partie?: boolean; relie?: string; panne?: string; ouverture?: { agent: string | null; coexistence: boolean } } = {}) {
+function monter(o: { espaces?: string[]; cause?: CauseEchec | null; partie?: boolean; relie?: string; panne?: string; ouverture?: { agent: string | null; coexistence: boolean }; assistant?: () => Promise<string | null> } = {}) {
   const emis: Emission[] = [];
   const bornes: number[][] = [];
   const d: DepsBalayageEmail = {
@@ -29,6 +33,7 @@ function monter(o: { espaces?: string[]; cause?: CauseEchec | null; partie?: boo
     emettre: async (e) => { emis.push(e); return { destinataires: 1, reserves: 1 }; },
     pages: { numero: 'https://c/connecter-whatsapp', support: 'https://c/support' },
     numeroRelie: async (t) => o.relie === t,
+    numeroAssistant: o.assistant ?? (async () => null),
   };
   return { d, emis, bornes };
 }
@@ -100,5 +105,61 @@ describe('le balayage', () => {
     expect(worker).toMatch(/\n {2}taches\.programmer\('aide-connexion-email', 60_000,/);
     // Relié par l'application pendant l'attente : « pas encore relié » serait faux.
     expect(worker).toMatch(/const numeroRelie = [^;]*comptesApplication\.parEspace\(t\)\)\?\.statut === 'relie';/);
+  });
+});
+
+describe('l’encadré de notre assistant WhatsApp', () => {
+  const NUMERO = '+33 6 12 34 56 78';
+  const ecrit = (cle: string, langue: (typeof LANGUES)[number], valeurs: Record<string, string>) => {
+    const m = modeleDe(cle)!;
+    return rendre(m, texteDOrigine(m, langue).texte, { lien_numero: 'https://c/n', lien_support: 'https://c/s', espace: 'Atelier', ...valeurs }, langue);
+  };
+
+  it('🔴 le numéro relié part avec l’e-mail ; débranché ou illisible, l’e-mail part sans lui', async () => {
+    const de = async (assistant: () => Promise<string | null>) => {
+      const m = monter({ assistant });
+      expect(await balayerAideParEmail(m.d)).toBe(1);
+      return m.emis[0]!.valeurs;
+    };
+    expect((await de(async () => NUMERO))[CLE_ASSISTANT]).toBe(NUMERO);
+    expect(await de(async () => null)).not.toHaveProperty(CLE_ASSISTANT);
+    expect(await de(async () => { throw new Error('base injoignable'); })).not.toHaveProperty(CLE_ASSISTANT);
+  });
+
+  it('🔴 les quatre e-mails le montrent dans les sept langues, sous le bouton, le message déjà écrit', () => {
+    for (const cle of CLES_AIDE_CONNEXION) for (const l of LANGUES) {
+      const { html, text } = ecrit(cle, l, { [CLE_ASSISTANT]: NUMERO });
+      const lien = `https://wa.me/33612345678?text=${encodeURIComponent(MOTS_ASSISTANT[l].message)}`;
+      expect(html, `${cle} ${l}`).toContain(`>${NUMERO}</a>`);
+      expect(html.indexOf('wa.me'), `${cle} ${l}`).toBeGreaterThan(html.indexOf('Bouton CTA'));
+      expect(text, `${cle} ${l}`).toContain(`${MOTS_ASSISTANT[l].invite} ${NUMERO} (${lien})\n${MOTS_ASSISTANT[l].precision}`);
+    }
+  });
+
+  it('🔴 sans numéro, aucun encadré ni phrase orpheline ; et aucun autre e-mail ne le porte', () => {
+    for (const valeurs of [{}, { [CLE_ASSISTANT]: '' }] as Array<Record<string, string>>) {
+      const { html, text } = ecrit('aide_connexion', 'fr', valeurs);
+      expect(html + text).not.toContain('wa.me');
+      expect(html + text).not.toContain(MOTS_ASSISTANT.fr.precision);
+    }
+    expect((CATALOGUE as readonly ModeleEmail[]).filter((m) => m.assistant).map((m) => m.cle).sort()).toEqual([...CLES_AIDE_CONNEXION].sort());
+  });
+
+  it('l’aperçu de /ops le montre, avec un numéro que personne ne porte', () => {
+    expect(valeursExemple(modeleDe('aide_connexion')!)[CLE_ASSISTANT]).toBe(NUMERO_EXEMPLE);
+    expect(valeursExemple(modeleDe('numero_libere')!)).not.toHaveProperty(CLE_ASSISTANT);
+  });
+
+  it('🔴 les mots sont ceux de la console, dans chaque langue', () => {
+    const lire = (p: string) => readFileSync(new URL(`../web/${p}`, import.meta.url), 'utf8');
+    const console = lire('components/AideParWhatsApp.tsx');
+    const { fr, en } = MOTS_ASSISTANT;
+    for (const [f, e, fin] of [[fr.invite, en.invite, ' '], [fr.precision, en.precision, ''], [fr.message, en.message, '']] as const) {
+      expect(console).toContain(`t('${f}${fin}', '${e}${fin}')`);
+      for (const l of LANGUES.filter((x) => x !== 'fr' && x !== 'en')) {
+        const traduits = JSON.parse(lire(`lib/langues/${l}.json`)) as Record<string, string>;
+        expect(Object.values(MOTS_ASSISTANT[l]), `${l} : ${e}`).toContain(traduits[`${e}${fin}`]?.trim());
+      }
+    }
   });
 });

@@ -922,7 +922,7 @@ export const schema = z.object({
   APPLICATION_SOMMEIL_JOURS: z.coerce.number().int().min(0).max(365).default(30),
   /**
    * L'espace de notre assistant WhatsApp (`src/application/aide-connexion.ts`), son uuid : relié par QR code à un numéro qui ne
-   * sert qu'à lui, montré dans le panneau d'aide et sur la page de connexion. 🔴 Vide (ou mal formé), tout est éteint : aucun
+   * sert qu'à lui, montré dans le panneau d'aide, sur la page de connexion et dans l'e-mail d'aide (le worker). 🔴 Vide (ou mal formé), tout est éteint : aucun
    * numéro ne se montre. À poser sur l'API, les workers ET `mba-application`.
    */
   ESPACE_AIDE_WHATSAPP: z.string().default(''),

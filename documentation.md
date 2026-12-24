@@ -486,14 +486,15 @@ gel tombe. La file se purge à 30 jours, et la purge RGPD d'une fiche efface ses
 **Notre assistant WhatsApp** (`src/application/aide-reponse.ts`) : l'espace que désigne `ESPACE_AIDE_WHATSAPP` (vide = tout
 éteint) est relié par QR code à un numéro qui ne sert qu'à lui, et son agent IA répond à qui lui écrit. 🔴 Il n'écrit jamais en
 premier : la porte ci-dessus n'a aucune exception. La variable se pose sur trois services : l'API, qui montre le numéro ; les
-workers, qui répondent ; `mba-application`, qui joint les captures. Sur la machine des workers seule, l'agent se travaille et
-s'essaie sans qu'aucun client ne voie le numéro. Sur le conteneur, elle est en clair, et un PATCH remplace TOUTE la table des
+workers, qui répondent et l'écrivent dans l'e-mail d'aide ; `mba-application`, qui joint les captures. 🔴 Pour cacher le numéro,
+la vider sur l'API ne suffit donc pas : aussi sur la machine des workers. Un e-mail déjà parti le garde. Sur le conteneur, elle est en clair, et un PATCH remplace TOUTE la table des
 variables (`DEPLOY.md`). Quand l'agent passe la main, Julien est prévenu sur Telegram. Une connexion restée en route reçoit
 l'e-mail d'aide, que rien ne fait taire (`src/emails-produit/aide-connexion.ts`). La table `aides_connexion` (migration 0370)
 garde les numéros laissés avant le 2026-12-24, effacés à 30 jours : plus rien n'y écrit.
 
 **Où son numéro se montre** : en tête du panneau d'aide de la console (`AideParWhatsApp`), et sur la page de connexion, sous le
-bouton qui ouvre la fenêtre de Meta et dans le panneau de ses étapes (`EcrireSurWhatsApp`), pour toutes les offres. La page le
+bouton qui ouvre la fenêtre de Meta et dans le panneau de ses étapes (`EcrireSurWhatsApp`), pour toutes les offres ; et dans les
+quatre e-mails d'aide à la connexion, pour qui a fermé la console. La page le
 lit dans la configuration de la fenêtre (`numeroAide`), que la console et le lien de Claude Code demandent tous les deux ; le panneau, par une route à lui.
 `GET /tenants/:tenantId/support/whatsapp` le rend, dans le module `support` et pas dans `aide`, que l'offre ferme en Free. Il est lu
 sur le compte relié de l'espace d'aide (`numeroMontre`), jamais écrit dans le code : téléphone débranché, aide éteinte ou client
@@ -9765,6 +9766,10 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   texte général (`aide_connexion`). La cause est la dernière étape qui dit quelque chose : ni une
   ouverture, ni une page quittée, ni une fenêtre sans issue. 🔴 Un seul des quatre par espace : l'occasion en base ne dédoublonne que dans une clé, c'est
   `dejaPartie` qui relit les quatre. L'API n'émet rien : elle écrit les étapes, le worker lit.
+- **Notre assistant WhatsApp, dans l'e-mail** (`src/emails-produit/assistant.ts`) : `assistant` sur `ModeleEmail`, comme `film`,
+  vient du code et reste sous un texte réécrit dans `/ops`. L'encadré porte le numéro (`numeroMontre`), figé à l'émission sous
+  `_assistant`, et un lien `wa.me` au message déjà écrit ; ses mots sont ceux de la console, un test compare les sept langues. Pas
+  de numéro, ou une lecture en échec : l'e-mail part sans lui.
 - **Le film du blocage, dans l'e-mail** (`src/emails-produit/films.ts`) : `film` sur `ModeleEmail`, à côté de `aide`, vient du
   code et reste sous un texte réécrit dans `/ops`. L'e-mail montre une affiche cliquable, puis le lien en clair (les images
   sont souvent masquées). 🔴 L'affiche est un JPG : Gmail retire les autres formats que JPG et PNG. Le film suit l'appareil et

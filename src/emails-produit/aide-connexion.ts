@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { ECHECS_DITS, ETAPES_FENETRE } from '../../web/lib/partage/parcours-connexion';
 import { journaliser } from '../lib/journal';
+import { CLE_ASSISTANT } from './assistant';
 import type { EmetteurEmails } from './emission';
 import { CLE_APPAREIL, CLE_VOIE, estUnTelephone, SANS_APPLICATION, TELEPHONE } from './films';
 
@@ -55,18 +56,26 @@ export interface DepsAideParEmail {
   echecs: Pick<EchecsConnexion, 'cause' | 'derniereOuverture' | 'dejaPartie'>;
   emettre: EmetteurEmails['emettre'];
   pages: { numero: string; support: string };
+  /** Le numéro de notre assistant à montrer à cet espace (`numeroMontre`) ; `null` : aucun. */
+  numeroAssistant(tenantId: string): Promise<string | null>;
 }
 
 /** L'e-mail d'aide de l'espace, une seule fois. */
 export async function emettreAideParEmail(d: DepsAideParEmail, tenantId: string): Promise<boolean> {
   if (await d.echecs.dejaPartie(tenantId)) return false;
   const ouverture = await d.echecs.derniereOuverture(tenantId, AIDE_EMAIL_PERIMEE_MS);
+  // L'encadré est un plus : sans lui, l'e-mail part quand même.
+  const assistant = await d.numeroAssistant(tenantId).catch((err: unknown) => {
+    journaliser('error', 'aide_connexion_numero_illisible', { tenantId, err });
+    return null;
+  });
   const { reserves } = await d.emettre({
     cle: cleAideConnexion(await d.echecs.cause(tenantId, AIDE_EMAIL_PERIMEE_MS)), tenantId, occasion: 'aide_connexion', a: 'admins',
     valeurs: {
       lien_numero: d.pages.numero, lien_support: d.pages.support,
       ...(estUnTelephone(ouverture?.agent) ? { [CLE_APPAREIL]: TELEPHONE } : {}),
       ...(ouverture?.coexistence === false ? { [CLE_VOIE]: SANS_APPLICATION } : {}),
+      ...(assistant ? { [CLE_ASSISTANT]: assistant } : {}),
     },
   });
   return reserves > 0;

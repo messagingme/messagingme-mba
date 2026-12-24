@@ -241,7 +241,7 @@ import {
 } from './application/premier-message';
 import { PgPremiersMessages } from './application/premier-message.pg';
 import { espaceAideDe } from './application/aide-connexion';
-import { creerAideEnReponse } from './application/aide-reponse';
+import { creerAideEnReponse, numeroMontre } from './application/aide-reponse';
 import { lireCapture, telechargerCapture } from './application/capture';
 import { balayerAideParEmail, PgEchecsConnexion } from './emails-produit/aide-connexion';
 import { relancerInscriptions } from './auth/relance-inscription';
@@ -2055,6 +2055,7 @@ export async function demarrerWorker(): Promise<void> {
     emettre: (e) => emetteurEmails.emettre(e),
     pages: { numero: `${consoleEmails}/connecter-whatsapp`, support: `${consoleEmails}/support` },
     numeroRelie,
+    numeroAssistant: (t) => numeroMontre({ espaceAide, agence: async (u) => (await offres.offreDe(u)).agence, comptes: comptesApplication }, t),
   }), { enEchec: echecDeBalayage('aide-connexion-email', 'sweeper:aide-connexion-email', 'balayage de l’e-mail d’aide à la connexion') });
   // Les relances d'une inscription sans suite (2026-12-23, `src/auth/relance-inscription.ts`) : trois heures, puis trois jours après.
   if (envoisResend !== null && consoleEmails !== '' && config.INSCRIPTION_RELANCES_PAR_JOUR > 0) {

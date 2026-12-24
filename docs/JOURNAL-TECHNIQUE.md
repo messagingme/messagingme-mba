@@ -5,6 +5,12 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : notre numéro WhatsApp dans l'e-mail d'aide à la connexion
+
+Accord de Julien, une fois l'assistant éprouvé en vrai. Le numéro n'était montré que dans la console, et l'e-mail d'aide s'adresse
+justement à qui l'a fermée. Les quatre e-mails portent le même encadré que la console, dans les sept langues, sous le bouton. C'est
+la personne qui écrit en premier, donc sans le risque de la coupure du matin. L'aperçu de `/ops` montre un numéro de la plage que
+l'Ofcom réserve à la fiction. La phrase « si l'aide par WhatsApp n'est pas partie », fausse depuis le matin, quitte `/ops`.
 ## 2026-12-24 : le chat du site sans WhatsApp, le serveur (migration 0381, fermé à tous)
 
 Des clients n'auront que le chat de leur site, sans jamais brancher WhatsApp (Julien, le matin même). Plan

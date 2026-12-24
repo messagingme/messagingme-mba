@@ -7,8 +7,8 @@ import { estUuid } from '../http/scope';
  * 🔴 ELLE N'ÉCRIT PLUS JAMAIS EN PREMIER (Julien, 2026-12-24). Du 23 au 24 décembre, le client laissait son numéro et l'assistant
  * lui écrivait quand sa connexion bloquait. Le premier message à un vrai inconnu a fait retirer l'appareil par WhatsApp 2,8 s
  * après, comme en octobre ; les essais réussis allaient au téléphone de Julien. Depuis, c'est la personne qui écrit, à notre
- * numéro montré dans le panneau d'aide et sur la page de connexion (`numeroMontre`, `src/application/aide-reponse.ts`), et
- * l'e-mail d'aide (`src/emails-produit/aide-connexion.ts`) est le seul message qui part de nous.
+ * numéro montré dans le panneau d'aide, sur la page de connexion et dans l'e-mail d'aide (`numeroMontre`,
+ * `src/application/aide-reponse.ts`). Cet e-mail (`src/emails-produit/aide-connexion.ts`) est le seul message qui part de nous.
  */
 
 /** L'espace d'aide tel que `ESPACE_AIDE_WHATSAPP` le désigne ; vide ou mal formé, `null` : tout est éteint. */

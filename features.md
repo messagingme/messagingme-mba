@@ -3746,7 +3746,7 @@ scénario, comment importer des contacts.
 - ✅ **Notre numéro WhatsApp sous le bouton de Meta** (2026-12-24) : la personne bloquée nous écrit d'un geste, son message déjà
   prêt, et notre assistant IA lui répond, un geste à la fois. Il lit les captures d'écran (pas les vocaux, il demande d'écrire) et
   passe la main à l'équipe de Messaging Me quand il ne sait pas. STOP arrête tout. Le numéro est aussi dans le panneau qui suit la
-  fenêtre de Meta, écran par écran. L'assistant n'écrit jamais en premier : du 23 au 24 décembre il écrivait à qui laissait son
+  fenêtre de Meta, écran par écran, et dans l'e-mail d'aide que reçoit une connexion restée en route. L'assistant n'écrit jamais en premier : du 23 au 24 décembre il écrivait à qui laissait son
   numéro, et WhatsApp a coupé son téléphone.
 - ⚠️ **La fin du parcours** : à l'essai réel 161, le premier passage (le moyen de paiement ajouté dans la fenêtre, puis
   « Terminer ») n'a pas rattaché le numéro, la page n'ayant reçu aucune réponse de Meta ; le second, avec le

@@ -2173,7 +2173,7 @@ async function main(): Promise<void> {
     enfiler: enfileurPremier(queue),
   } satisfies DepsPremierMessage;
 
-  /** L'espace de notre assistant WhatsApp : son numéro se montre dans le panneau d'aide et sur la page de connexion. */
+  /** L'espace de notre assistant WhatsApp : son numéro se montre dans le panneau d'aide et sur la page de connexion ; le worker le met dans l'e-mail d'aide. */
   const espaceAide = espaceAideDe(config.ESPACE_AIDE_WHATSAPP);
   const numeroAide = (tenant: string) => numeroMontre({ espaceAide, agence: async (t) => (await offres.offreDe(t)).agence, comptes: comptesApplication }, tenant);
 

@@ -8,8 +8,8 @@ import type { ImageRecue } from './message';
 
 /**
  * CE QUE L'ESPACE D'AIDE FAIT D'UNE RÉPONSE, avant que son agent la lise (Julien, 2026-12-23) :
- * - il répond à qui lui écrit, son numéro étant montré dans le panneau d'aide de la console et sur la page de connexion
- *   (`numeroMontre`) ; il n'écrit jamais en premier (`src/application/aide-connexion.ts`) ;
+ * - il répond à qui lui écrit, son numéro étant montré dans le panneau d'aide de la console, sur la page de connexion et dans
+ *   l'e-mail d'aide (`numeroMontre`) ; il n'écrit jamais en premier (`src/application/aide-connexion.ts`) ;
  * - où en est la connexion de la personne se relit À CHAQUE MESSAGE et va sur sa fiche, que l'agent lit : sinon il
  *   raisonnerait sur l'écran d'il y a une heure, et demanderait à quelqu'un de relié où il bloque. 🔴 De qui écrit en premier,
  *   on ne sait rien, et on ne cherche pas : son numéro ne prouve pas quel espace est le sien ;
@@ -20,7 +20,7 @@ import type { ImageRecue } from './message';
 export const CHAMP_ETAT = 'aide_connexion';
 
 /** Qui écrit en premier : aucun espace ne se devine de son numéro, l'agent se présente et demande. */
-export const PHRASE_INCONNU = 'Cette personne vous a écrit la première, depuis la console. Vous ne voyez rien de son compte : demandez-lui ce qu’elle cherche à faire.';
+export const PHRASE_INCONNU = 'Cette personne vous a écrit la première, depuis la console ou notre e-mail d’aide. Vous ne voyez rien de son compte : demandez-lui ce qu’elle cherche à faire.';
 
 /** L'état en une phrase. `etape` porte la dernière étape de la fenêtre de Meta, avec les mots du journal. */
 export function phraseDeConnexion(s: Omit<SuiviAide, 'tenantId'> & { relie: boolean }, maintenant: Date): string {
@@ -67,9 +67,9 @@ export function creerAideEnReponse(d: {
 }
 
 /**
- * Le numéro de l'assistant que le panneau d'aide et la page de connexion montrent à cet espace, prêt à lire, ou `null`. Lu
- * sur le compte relié : un téléphone débranché ou une aide éteinte ne se montrent pas. Rien dans l'espace d'aide lui-même, ni
- * chez un marchand : son agence le suit, et l'assistant lui annoncerait nos prix.
+ * Le numéro de l'assistant que le panneau d'aide, la page de connexion et l'e-mail d'aide montrent à cet espace, prêt à lire,
+ * ou `null`. Lu sur le compte relié : un téléphone débranché ou une aide éteinte ne se montrent pas. Rien dans l'espace d'aide
+ * lui-même, ni chez un marchand : son agence le suit, et l'assistant lui annoncerait nos prix.
  */
 export async function numeroMontre(d: {
   espaceAide: string | null;

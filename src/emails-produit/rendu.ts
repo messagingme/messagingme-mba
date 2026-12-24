@@ -3,6 +3,7 @@ import { escapeHtml } from '../crm/render';
 import { DEFAULT_TIMEZONE } from '../settings/store.pg';
 import { renderBrandedEmail, type FilmDansEmail } from '../support/email-templates';
 import { BALISES, type Langue } from '../../web/lib/partage/langues';
+import { assistantEcrit, CLE_ASSISTANT, NUMERO_EXEMPLE } from './assistant';
 import { variablesDe, type ModeleEmail, type TexteEmail } from './catalogue';
 import { CLE_APPAREIL, CLE_VOIE, dureeLisible, SANS_APPLICATION, TELEPHONE, type FilmEmail, type FilmsDuModele } from './films';
 import { ligneAide } from './traductions';
@@ -184,11 +185,13 @@ export function rendre(m: ModeleEmail, texte: TexteEmail, valeurs: Valeurs, lang
   // La ligne sous le bouton (lot 5 de l'aide à la connexion) : du modèle, jamais du texte de `/ops`.
   const aide = m.aide ? ligneAide(m.aide, langue) : null;
   const film = m.film ? filmEcrit(m.film, langue, valeurs) : null;
+  const assistant = m.assistant ? assistantEcrit(valeurs[CLE_ASSISTANT], langue) : null;
 
   const text = [
     ...paras,
     ...(film ? [`${film.libelle} : ${film.url}`, ...(film.autre ? [`${film.autre.libelle} : ${film.autre.url}`] : [])] : []),
     ...(boutonUtile ? [`${boutonUtile.libelle} : ${boutonUtile.lien}`] : []),
+    ...(assistant ? [`${assistant.invite} ${assistant.numero} (${assistant.url})\n${assistant.precision}`] : []),
     ...(aide ? [`${aide.libelle} : ${aide.url}`] : []),
     ...(options.desinscription ? [`${phrases.desinscriptionTexte} ${options.desinscription}`] : []),
   ].join('\n\n');
@@ -201,6 +204,7 @@ export function rendre(m: ModeleEmail, texte: TexteEmail, valeurs: Valeurs, lang
     title: sujet,
     bodyHtml,
     ...(boutonUtile ? { ctaLabel: boutonUtile.libelle, ctaUrl: boutonUtile.lien } : {}),
+    ...(assistant ? { assistant } : {}),
     ...(aide ? { lienAide: aide } : {}),
     ...(film ? { film } : {}),
     preheader: paras[1] ?? paras[0] ?? sujet,
@@ -212,7 +216,7 @@ export function rendre(m: ModeleEmail, texte: TexteEmail, valeurs: Valeurs, lang
 
 /** Les valeurs d'exemple d'un modèle, pour l'aperçu et l'essai de `/ops`. */
 export function valeursExemple(m: ModeleEmail): Record<string, string> {
-  const valeurs: Record<string, string> = { [CLE_FUSEAU]: DEFAULT_TIMEZONE };
+  const valeurs: Record<string, string> = { [CLE_FUSEAU]: DEFAULT_TIMEZONE, ...(m.assistant ? { [CLE_ASSISTANT]: NUMERO_EXEMPLE } : {}) };
   for (const [nom, v] of Object.entries(variablesDe(m))) valeurs[nom] = v.exemple;
   return valeurs;
 }

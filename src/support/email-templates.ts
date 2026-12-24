@@ -1,5 +1,6 @@
 import { couleurDesBoutons, type Signature } from '../agences/signature';
 import { escapeHtml } from '../crm/render';
+import type { AssistantDansEmail } from '../emails-produit/assistant';
 import type { Langue } from '../../web/lib/partage/langues';
 
 /**
@@ -19,6 +20,7 @@ const MUTED = '#6b7280'; // texte secondaire / pied
 const PAGE_BG = '#f4f6fb'; // fond de page
 const CARD_BG = '#ffffff';
 const BORDER = '#e6e9f0';
+const ENCADRE_BG = '#e0f2ff'; // `brand-50`, l'encadré d'aide de la console
 const FONT = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
 /**
@@ -59,6 +61,8 @@ export interface BrandedEmailInput {
    * la connexion). Libellé et adresse échappés. Absente : rien ne change.
    */
   lienAide?: { libelle: string; url: string };
+  /** L'encadré qui mène à notre assistant WhatsApp, sous le bouton. Tout est échappé. Absent : rien ne change. */
+  assistant?: AssistantDansEmail;
   /** Le film qui montre le geste, entre le corps et le bouton. Tout est échappé. Absent : rien ne change. */
   film?: FilmDansEmail;
   /** L'agence qui signe (marque blanche) : sa couleur, son logo et son nom à la place des nôtres. Absente ou `null` : rien ne change. */
@@ -90,6 +94,7 @@ export function renderBrandedEmail(input: BrandedEmailInput): string {
   const [accent1, accent2, accent3] = s === null ? [NAVY, BLUE, GREEN] : Array<string>(3).fill(couleurDesBoutons(s)) as [string, string, string];
   const bouton = ctaLabel && ctaUrl ? blocBouton(escapeHtml(ctaLabel), escapeHtml(ctaUrl), SECOURS[input.langue], s === null ? BLUE : accent1) : '';
   const film = input.film ? blocFilm(input.film) : '';
+  const assistant = input.assistant ? blocAssistant(input.assistant) : '';
   const aide = input.lienAide ? blocAide(escapeHtml(input.lienAide.libelle), escapeHtml(input.lienAide.url)) : '';
   const desinscription = input.desinscription
     ? `<p style="margin:8px 0 0 0;font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};"><a href="${escapeHtml(input.desinscription.url)}" target="_blank" style="color:${MUTED};text-decoration:underline;">${escapeHtml(input.desinscription.texte)}</a></p>`
@@ -137,7 +142,7 @@ ${enTete(s)}              </tr>
             <div style="font-family:${FONT};font-size:15px;line-height:23px;color:${INK};">${bodyHtml}</div>
           </td>
         </tr>
-${film}${bouton}${aide}
+${film}${bouton}${assistant}${aide}
         <!-- Pied -->
         <tr>
           <td style="padding:20px 32px 28px 32px;border-top:1px solid ${BORDER};background-color:${CARD_BG};">
@@ -206,6 +211,24 @@ function blocFilm(f: FilmDansEmail): string {
           </td>
         </tr>
 `;
+}
+
+/** L'encadré de l'assistant WhatsApp : le numéro en gras, cliquable. Commence par un saut de ligne, comme la ligne d'aide. */
+function blocAssistant(a: AssistantDansEmail): string {
+  return `
+        <!-- Assistant WhatsApp -->
+        <tr>
+          <td style="padding:0 32px 20px 32px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="padding:12px 16px;border-radius:10px;background-color:${ENCADRE_BG};">
+                  <p style="margin:0;font-family:${FONT};font-size:15px;line-height:22px;color:${INK};">${escapeHtml(a.invite)} <a href="${escapeHtml(a.url)}" target="_blank" style="color:${NAVY};font-weight:700;text-decoration:underline;white-space:nowrap;">${escapeHtml(a.numero)}</a></p>
+                  <p style="margin:4px 0 0 0;font-family:${FONT};font-size:13px;line-height:18px;color:${INK};">${escapeHtml(a.precision)}</p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>`;
 }
 
 /**

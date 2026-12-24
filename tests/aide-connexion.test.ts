@@ -70,7 +70,8 @@ describe('le câblage', () => {
     expect(lire('index.ts')).toContain('connaissance: connaissanceDesAgents,');
   });
 
-  it('🔴 le panneau d’aide et la page de connexion lisent le même numéro', () => {
+  it('🔴 le panneau d’aide, la page de connexion et l’e-mail d’aide lisent le même numéro', () => {
+    expect(lire('worker.ts')).toMatch(/numeroAssistant: \(t\) => numeroMontre\(\{ espaceAide, .*comptes: comptesApplication \}, t\),/);
     expect(lire('index.ts')).toContain('numeroWhatsApp: numeroAide,');
     expect(lire('index.ts').match(/numeroMontre\(/g)).toHaveLength(1);
   });

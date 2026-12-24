@@ -19,7 +19,6 @@ de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-
 - **À partir du 2027-01-24, quand les derniers numéros laissés sont effacés** : la table `aides_connexion` (migration de retrait, APRÈS le
   code), sa purge (`effacerNumeros`), `suivi` et le tag des fiches à qui l'aide avait écrit (`src/application/aide-connexion.ts`). Garder
   l'origine `aide_connexion` au CHECK tant que la file en porte.
-- **Notre numéro WhatsApp dans l'e-mail d'aide à la connexion** : une idée, pas décidée. Le même `numeroMontre`, sinon rien.
 
 ## Les agences : ce qui reste après la console à leur nom (2026-12-24)
 

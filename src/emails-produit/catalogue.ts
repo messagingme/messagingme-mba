@@ -71,6 +71,8 @@ export interface ModeleEmail {
   readonly aide?: LigneAide;
   /** Le film qui montre le geste, entre le corps et le bouton (`films.ts`) ; absent : aucun film ne le montre. */
   readonly film?: FilmsDuModele;
+  /** L'encadré qui mène à notre assistant WhatsApp, sous le bouton (`assistant.ts`) ; il ne s'écrit qu'avec son numéro. */
+  readonly assistant?: true;
 }
 
 /**
@@ -272,10 +274,11 @@ export const CATALOGUE = [
     // Service, et non commercial (sa décision du 2026-12-17) : ils aident à finir un geste en cours.
     cle: 'aide_connexion',
     categorie: 'service',
+    assistant: true,
     aide: LIGNES_AIDE.depannage,
     film: PARCOURS,
     nom: 'Connexion du numéro : pas encore relié',
-    quand: 'La fenêtre de Meta a été quittée, laissée sans réponse, ou fermée sur un autre écran que le code ou le choix du compte ; ou elle ne s’est pas ouverte, a fini sur une erreur, ou a relié le compte sans numéro. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié et si l’aide par WhatsApp n’est pas partie. Un seul des quatre e-mails de connexion par espace.',
+    quand: 'La fenêtre de Meta a été quittée, laissée sans réponse, ou fermée sur un autre écran que le code ou le choix du compte ; ou elle ne s’est pas ouverte, a fini sur une erreur, ou a relié le compte sans numéro. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié. Un seul des quatre e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO, lien_support: LIEN_SUPPORT },
     textes: {
       fr: {
@@ -297,10 +300,11 @@ export const CATALOGUE = [
   {
     cle: 'aide_connexion_perdue',
     categorie: 'service',
+    assistant: true,
     aide: LIGNES_AIDE.depannage,
     film: PARCOURS,
     nom: 'Connexion du numéro : le lien avec Meta s’est perdu',
-    quand: 'La fenêtre de Meta s’est fermée sans rien rendre à la console. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié et si l’aide par WhatsApp n’est pas partie. Un seul des quatre e-mails de connexion par espace.',
+    quand: 'La fenêtre de Meta s’est fermée sans rien rendre à la console. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié. Un seul des quatre e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO },
     textes: {
       fr: {
@@ -325,10 +329,11 @@ export const CATALOGUE = [
   {
     cle: 'aide_connexion_code',
     categorie: 'service',
+    assistant: true,
     aide: LIGNES_AIDE.application,
     film: { ordinateur: FILMS.code, telephone: FILMS.telephone },
     nom: 'Connexion du numéro : arrêt au code de Meta',
-    quand: 'La fenêtre de Meta a été fermée sur l’écran du code QR, application WhatsApp Business gardée. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié et si l’aide par WhatsApp n’est pas partie. Un seul des quatre e-mails de connexion par espace.',
+    quand: 'La fenêtre de Meta a été fermée sur l’écran du code QR, application WhatsApp Business gardée. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié. Un seul des quatre e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO },
     textes: {
       fr: {
@@ -352,10 +357,11 @@ export const CATALOGUE = [
   {
     cle: 'aide_connexion_compte',
     categorie: 'service',
+    assistant: true,
     aide: LIGNES_AIDE.chezMeta,
     film: { ordinateur: FILMS.compte, telephone: FILMS.telephone },
     nom: 'Connexion du numéro : arrêt au choix du compte Meta',
-    quand: 'La fenêtre de Meta a été fermée sur le choix ou la création du portefeuille business. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié et si l’aide par WhatsApp n’est pas partie. Un seul des quatre e-mails de connexion par espace.',
+    quand: 'La fenêtre de Meta a été fermée sur le choix ou la création du portefeuille business. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié. Un seul des quatre e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO },
     textes: {
       fr: {
