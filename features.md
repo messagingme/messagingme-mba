@@ -221,7 +221,7 @@ boutique : ». Enfin le tunnel du numéro WhatsApp, le même que sur la page « 
 demande à coller parle de la boutique, et une FAQ.
 
 ✅ **La vitrine a sa page « Démarrer » et un tunnel du numéro commun** (2026-10-30, redessiné le 2026-11-16) :
-`app.messagingme.fr/demarrer/`, jumelle `/en/get-started/`, au bouton « Démarrer » de l'en-tête de chaque page. Titre :
+`app.messagingme.fr/demarrer/`, jumelle `/en/get-started/`, au lien « Démarrer » du pied de chaque page (dans l'en-tête, le bouton vert est « Créer mon espace », et « Se connecter » un lien). Titre :
 « Branchez votre WhatsApp, en quelques questions », sans chapeau. Chaque question est une rangée de cartes ; avant le
 choix les cartes sont d'une couleur claire, la carte choisie devient blanche et vient au centre, les autres
 disparaissent, et un fil relie les étapes déjà répondues (un clic sur une étape répondue la rouvre). Pas de jauge ni de

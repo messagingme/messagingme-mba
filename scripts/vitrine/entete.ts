@@ -52,6 +52,12 @@ const lienPortugais = (adresse: string): string =>
   `<li><a class="langue" href="${adresse}" hreflang="pt-BR" lang="pt-BR">${DRAPEAU_BR}Português</a></li>`;
 
 /**
+ * La page où l'adresse d'inscription de l'en-tête est lue (`?src=site-tarifs`) : un assistant IA qui la donne sans clic, ou
+ * quelqu'un qui la recopie, s'affiche « Venu de site-tarifs » dans `/ops`. Un vrai clic l'écrase (`decorer`, `site.js`).
+ */
+const pageLue = (adresse: string): string => `site-${adresse.replace(/(index)?\.html$/, '').split('/').filter(Boolean).join('-') || 'accueil'}`;
+
+/**
  * L'en-tête d'une page : `adresse` est la sienne (`/buildwithyourai/`), `jumelle` celle de sa page dans l'autre langue
  * (l'anglaise pour une page portugaise). `portugaise` est la jumelle portugaise d'une page française ou anglaise du
  * pilote, qui ajoute le drapeau du Brésil à ses langues ; `francaise`, la jumelle française d'une page portugaise.
@@ -61,6 +67,7 @@ export function enteteVitrine(langue: LangueVitrine, adresse: string, jumelle: s
   const secteurs = (r: string): string => (langue === 'pt' ? lignesPt(liensSecteurs('fr', r)) : liensSecteurs(langue, r));
   const integrations = (r: string): string => (langue === 'pt' ? lignesPt(liensIntegrations('fr', r)) : liensIntegrations(langue, r));
   let entete = ENTETES[langue]
+    .replaceAll('{{page}}', () => pageLue(adresse))
     .replaceAll('{{jumelle}}', () => jumelle)
     .replaceAll('{{jumelle-fr}}', () => autres.francaise ?? '')
     .replace('{{secteurs}}', () => secteurs('            '))

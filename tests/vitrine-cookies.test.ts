@@ -364,7 +364,10 @@ describe('le lien vers la console', () => {
   it('🔴 chaque lien d’inscription du site nomme sa page pour qui le lit sans cliquer (un assistant IA) ; un vrai clic la remplace', () => {
     const liens = pagesHtml().flatMap((p) => [...lire(p).matchAll(/https:\/\/console\.messagingme\.app\/signup[^"\s<]*/g)].map((m) => ({ p, u: m[0].replace(/&amp;/g, '&') })));
     expect(liens.length).toBeGreaterThan(0);
-    for (const { p, u } of liens) expect(lireArrivee(new URL(u).search, '', '/signup').provenance, p).toMatch(/^site-(accueil|demarrer|shopify|saas)$/);
+    for (const { p, u } of liens) expect(lireArrivee(new URL(u).search, '', '/signup').provenance, p).toMatch(/^site-[a-z0-9-]+$/);
+    // L'en-tête nomme la page exacte : c'est elle qu'un assistant a lue.
+    const enTete = (p: string) => new URL(liens.find((l) => l.p === p)!.u).searchParams.get('src');
+    expect([enTete('index.html'), enTete('tarifs/index.html'), enTete('en/pricing/index.html')]).toEqual(['site-accueil', 'site-tarifs', 'site-en-pricing']);
     const lien = { hostname: 'console.messagingme.app', pathname: '/signup', href: liens[0]!.u };
     monter({ page: '/tarifs/', referent: 'https://www.google.com/' }).cliquerLien(lien);
     expect(new URL(lien.href).searchParams.getAll('src')).toEqual(['www.google.com | /tarifs/']);

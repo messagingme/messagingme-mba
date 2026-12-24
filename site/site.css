@@ -62,15 +62,14 @@ a:focus-visible{outline:2px solid var(--action);outline-offset:3px;border-radius
 .nav{flex:1;min-width:0;display:flex;align-items:center;gap:22px}
 .nav::before{content:"";flex:none;width:1px;height:30px;background:rgb(255 255 255 / .22)}
 .nav-droite{margin-left:auto;display:flex;align-items:center;gap:20px}
-/* « Démarrer » mène au tunnel du numéro (2026-10-30) : dans la barre à droite sur le bureau, à côté du burger au téléphone,
-   où le menu se replie. */
-.entete .nav-demarrer{padding:.62em 1.3em;font-size:.95rem}
-.entete .entete-demarrer{display:none}
-@media (max-width:1140px){.entete .entete-demarrer{display:inline-flex;margin-left:auto;margin-right:-8px;padding:.55em 1.1em;font-size:.92rem}}
-@media (max-width:400px){.entete .entete-demarrer{padding:.5em .85em;font-size:.86rem}}
-@media (max-width:339px){.entete .entete-demarrer{display:none}}
+/* L'inscription en bouton vert, la connexion en lien à côté (2026-12-24). Au téléphone, où le menu se replie, un bouton
+   court mène à l'inscription à côté du burger, et la connexion est dans le burger. */
+.entete .entete-creer{display:none}
+@media (max-width:1140px){.entete .entete-creer{display:inline-flex;margin-left:auto;margin-right:-8px;padding:.55em 1.1em;font-size:.92rem}}
+@media (max-width:400px){.entete{gap:12px}.entete .entete-creer{padding:.5em .85em;font-size:.86rem;white-space:nowrap}}
+@media (max-width:339px){.entete .entete-creer{display:none}}
 /* Juste au-dessus du burger, la barre du bureau porte un bouton de plus : elle se resserre plutôt que de déborder. */
-@media (min-width:1141px) and (max-width:1300px){.nav{gap:12px}.nav-droite{gap:12px}.entete{gap:18px}.nav .lien{font-size:.88rem}.entete .nav-demarrer{padding:.6em 1em}.nav-droite .bouton-vert{gap:.6em;padding-left:1em}}
+@media (min-width:1141px) and (max-width:1300px){.nav{gap:12px}.nav-droite{gap:12px}.entete{gap:18px}.nav .lien{font-size:.88rem}.nav-droite .bouton-vert{gap:.6em;padding-left:1em}}
 /* La planète des langues (2026-12-17, comme sur messagingme.fr) : un rond au trait, puis une liste « drapeau + nom », la
    langue courante cochée. Le pont (::before de la liste) couvre le vide sous la planète : la souris qui y descend reste
    dans le <details>, qui ne se referme donc pas en chemin (site.js). */
@@ -568,7 +567,7 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
   .burger-langues{padding:12px 10px 8px;border-top:1px solid var(--line)}
   .burger-langues .langues-liste{position:static;margin-top:10px}
   .burger-langues .langues-liste::before{content:none}
-  .burger-connexion{justify-content:center;margin:8px 2px 2px}
+  .burger-creer{justify-content:center;margin:8px 2px 2px}
 }
 @media (prefers-reduced-motion:no-preference){
   .js .menu[open] .menu-panneau,.js .burger[open] .burger-panneau{animation:menu-ouvre .18s cubic-bezier(.16,1,.3,1)}

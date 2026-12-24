@@ -99,7 +99,8 @@ describe('le menu en cascade', () => {
 
     it(`${langue} : le premier niveau est ${L.premier.join(', ')}, sans aucun cas d’usage`, () => {
       const nav = bureau(entete);
-      const premier = [...nav.matchAll(/<span class="menu-bureau">([^<]+)<\/span>|<a class="lien[^"]*" href="[^"]+">([^<]+)<\/a>/g)].map((m) => m[1] ?? m[2]);
+      // Les pages du site seulement : « Se connecter », un lien vers la console à droite, n'est pas une entrée du menu.
+      const premier = [...nav.matchAll(/<span class="menu-bureau">([^<]+)<\/span>|<a class="lien[^"]*" href="\/[^"]*">([^<]+)<\/a>/g)].map((m) => m[1] ?? m[2]);
       expect(premier).toEqual(L.premier);
       expect(nav).toContain(`<a class="lien nav-dev" href="${L.ia}">${L.premier[3]}</a>`);
       expect(entete).not.toContain('/cas-d-usage/');

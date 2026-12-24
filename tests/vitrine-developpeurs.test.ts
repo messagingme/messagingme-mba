@@ -250,7 +250,8 @@ describe('le démarrage passe par le plugin, sans créer d’espace avant (Julie
   // un détour, et le portefeuille Meta n'est demandé qu'au numéro, dans /messagingme:demarrer.
   for (const [langue, html] of Object.entries(PAGES)) {
     it(`page ${langue} : aucun lien vers l’inscription, les appels mènent au plugin et à son dépôt`, () => {
-      expect(html).not.toContain('console.messagingme.app/signup');
+      // Le corps de la page : l'en-tête, commun à tout le site, porte « Créer mon espace » (Julien, 2026-12-24).
+      expect(html.replace(/<header class="cadre entete">[\s\S]*?<\/header>/, '')).not.toContain('console.messagingme.app/signup');
       // Les étapes portent la bande claire de la page (2026-10-20)
       expect(html).toContain('<section class="f-bloc dev-etapes bande-claire" id="demarrer">');
       expect(html.split('href="#demarrer"').length - 1, 'le haut et le bas de la page').toBe(2);

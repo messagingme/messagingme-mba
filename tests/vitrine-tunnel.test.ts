@@ -561,13 +561,18 @@ describe('le tunnel du numéro WhatsApp', () => {
     }
   });
 
-  it('🔴 l’en-tête de chaque page mène à « Démarrer », et les offres de la page Tarifs ouvrent le tunnel, l’offre choisie', () => {
+  it('🔴 l’en-tête de chaque page mène à l’inscription en vert et à la connexion en lien, le pied à « Démarrer », et les offres de la page Tarifs ouvrent le tunnel', () => {
     for (const p of pagesHtml().filter((x) => lire(x).includes('<header class="cadre entete">'))) {
-      const entete = lire(p).match(/<header class="cadre entete">[\s\S]*?<\/header>/)![0];
+      const html = lire(p);
+      const entete = html.match(/<header class="cadre entete">[\s\S]*?<\/header>/)![0];
+      // Julien, 2026-12-24 : le bouton vert était « Se connecter », qui ne sert qu'aux clients déjà inscrits.
+      const verts = [...entete.matchAll(/<a class="bouton bouton-vert[^"]*" href="([^"]+)"/g)].map((m) => m[1]!);
+      expect(verts.length, `${p} : le bouton du téléphone, celui du burger, celui du bureau`).toBe(3);
+      for (const u of verts) expect(u, p).toMatch(/^https:\/\/console\.messagingme\.app\/signup\?src=site-[a-z0-9-]+(&amp;lang=(en|pt))?$/);
+      expect(entete.match(/<a class="(?:lien|burger-ligne)" href="https:\/\/console\.messagingme\.app\/login\?src=site-connexion/g)?.length, p).toBe(2);
       // La vitrine portugaise (sous pt/) a son tunnel depuis le 2026-12-17 : la jumelle de /demarrer/.
       const adresse = p.startsWith('en/') ? DEMARRER.en : p.startsWith('pt/') ? JUMELLES_PT[DEMARRER.fr] : DEMARRER.fr;
-      // Une fois dans la barre du téléphone, une fois à droite sur le bureau.
-      expect(entete.split(`href="${adresse}"`).length - 1, p).toBe(2);
+      expect(html.match(/<footer class="pied">[\s\S]*?<\/footer>/)?.[0], p).toContain(`href="${adresse}"`);
     }
     for (const [fichier, demarrer] of [['tarifs/index.html', DEMARRER.fr], ['en/pricing/index.html', DEMARRER.en]] as const) {
       const html = lire(fichier);

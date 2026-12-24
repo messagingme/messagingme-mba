@@ -5910,6 +5910,8 @@ de la vitrine à son premier numéro : `/login`, `/signup`, `/signup/confirm`, `
   De même dans le HTML de la vitrine : `site-accueil`, `site-demarrer`, `site-shopify`, `site-saas` (`PAGE_LUE`,
   `scripts/vitrine/tunnel.ts`, et l'accueil). Un vrai clic remplace cette valeur par la vraie origine (`decorer`, `site.js`) : elle
   ne reste donc que pour une adresse lue ou recopiée sans clic (`tests/vitrine-cookies.test.ts`).
+  L'en-tête de chaque page (`{{page}}` dans `scripts/vitrine/entete.<langue>.html`, `pageLue`) nomme la page par son adresse,
+  `site-tarifs`, `site-en-pricing` ; « Se connecter » porte partout `site-connexion`.
 - **La console ne pose aucune question** : ni barre de cookies, ni case de partage avec Meta. Le clic qui crée l'espace vaut accord
   aux deux usages (`accepterEnEntrant`, `lib/mesure.ts` : « Créer mon espace » de `/signup` et de `/signup/confirm`, Google de
   `/signup` et de `/autoriser` sans espace ouvert). 🔴 Un bouton qui l'appelle porte TOUJOURS la ligne qui le dit
