@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { OptionAgence } from '../../web/lib/partage/options-agence';
 import type { ModeIaAgence } from '../agent/acces-credit';
 import { enTransaction } from '../db/transaction';
-import { LIGNE_PAYEE_SQL } from './ligne';
+import { LIGNE_PAYEE_SQL, LIGNE_SERVIE_SQL } from './ligne';
 import { codeDEspace } from '../ids/code';
 import { OCCUPE_UNE_PLACE_SQL } from '../offres/membres';
 import { insererEspace } from '../user/store.pg';
@@ -271,8 +271,9 @@ export class PgAgencesStore {
   }
 
   /**
-   * Prend ou arrête la ligne de crédit d'un client (0386). Arrêtée, elle court jusqu'à la fin du mois que Stripe a facturé ; sans rien
-   * de facturé (son numéro n'est pas encore relié), elle s'arrête tout de suite. Rend l'échéance (`null` : aucune, prise ou finie).
+   * Prend ou arrête la ligne de crédit d'un client (0386). Arrêtée alors que son numéro passe par elle, elle court jusqu'à la fin du mois
+   * entamé, qui est dû (l'heure qui suit une fin de mois, la facture n'est pas encore payée : c'est le mois neuf qui court) ; sinon, elle
+   * s'arrête tout de suite. Rend l'échéance (`null` : aucune, prise ou finie).
    */
   async choisirLigne(agenceId: string, clientId: string, prise: boolean): Promise<{ change: boolean; jusquAu: Date | null } | RefusAgence> {
     return enTransaction(this.pool, async (client) => {
@@ -281,9 +282,9 @@ export class PgAgencesStore {
       const t = (await client.query<{ formule_agence: FormuleAgence; prise: boolean; jusqu_au: Date | null; fin_du_mois: Date | null }>(
         `select t.formule_agence, coalesce(t.agence_ligne_jusqu_au = 'infinity', false) as prise,
                 case when isfinite(t.agence_ligne_jusqu_au) then t.agence_ligne_jusqu_au end as jusqu_au,
-                (select a.periode_fin from abonnements_agence a
-                  where a.tenant_id = $3 and a.fini_le is null and a.lignes > 0 and a.periode_fin > now()
-                    and exists (select 1 from phone_numbers p where p.tenant_id = t.id and p.delie_le is null)) as fin_du_mois
+                (select case when a.periode_fin > now() then a.periode_fin else coalesce(a.periode_fin, now()) + interval '1 month' end
+                   from abonnements_agence a where a.tenant_id = $3 and a.fini_le is null
+                    and exists (select 1 from phone_numbers p where p.tenant_id = t.id and p.delie_le is null) and ${LIGNE_SERVIE_SQL('t')}) as fin_du_mois
            from tenants t where t.id = $1 and t.agence_id = $2 for update of t`,
         [clientId, g.id, g.tenant_id],
       )).rows[0];

@@ -51,6 +51,10 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
     pool.query(`update abonnements_agence set en_retard_le = now() - make_interval(days => $2) where stripe_subscription_id = $1`, [sub, jours]);
   const offre = async (id: string) => (await pool.query<{ o: string }>('select offre_de_l_espace($1::uuid) as o', [id])).rows[0]!.o;
   const aFacturer = async (sub: string) => (await store.aFacturer()).find((a) => a.abonnementId === sub)?.voulu;
+  const lignesDuMois = async (sub: string) => (await store.aFacturer()).find((a) => a.abonnementId === sub)?.lignesDuMois;
+  /** Son numéro passe par la ligne de crédit : celle du partenaire est posée sur son compte. */
+  const poserLaLigne = (id: string) => pool.query(
+    `insert into lignes_credit_whatsapp (tenant_id, phone_number_id, waba_id, origine, note) select tenant_id, id, waba_id, 'option', 'itest' from phone_numbers where tenant_id = $1`, [id]);
 
   beforeAll(() => { pool = new Pool({ connectionString: url, ssl: pgSsl() }); store = new PgAbonnementsAgenceStore(pool); });
   afterAll(async () => {
@@ -288,7 +292,7 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
     expect((await aFacturer(neuf))!.options).toEqual([]);
   });
 
-  it('🔴 la ligne de crédit : en Pro seulement, facturée une fois le numéro relié, gardée jusqu’à la fin du mois payé, et la formule ne descend pas dessous', async () => {
+  it('🔴 la ligne de crédit : en Pro seulement, facturée une fois le numéro dessus, gardée jusqu’à la fin du mois payé, et la formule ne descend pas dessous', async () => {
     const { t, sub, agence } = await agencePayee();
     const agences = new PgAgencesStore(pool);
     const marie = await client(agence, 'solo', null);
@@ -305,13 +309,33 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
     const pn = `pn0386${suffixe}`;
     await pool.query(`insert into waba (id, tenant_id, name) values ($1, $2, 'itest')`, [pn, marie]);
     await pool.query('insert into phone_numbers (id, tenant_id, waba_id) values ($1, $2, $1)', [pn, marie]);
+    // Son numéro connecté avec sa carte chez Meta : la ligne ne lui sert pas, elle ne se facture pas et s'arrête sans rien devoir.
+    expect(await aFacturer(sub)).toMatchObject({ premier: 'solo', pro: 1, lignes: 0 });
+    expect(await agences.choisirLigne(agence, marie, false)).toEqual({ change: true, jusquAu: null });
+    await agences.choisirLigne(agence, marie, true);
+    await poserLaLigne(marie);
     expect(await aFacturer(sub)).toMatchObject({ premier: 'solo', pro: 1, lignes: 1 });
     // Payée par Stripe, puis arrêtée : elle court jusqu'à la fin de ce mois-là, et ne se facture plus.
     const fin = new Date(Date.now() + 10 * 86_400_000);
     await store.noter(sub, { premier: 'solo', solo: 0, pro: 1, lignes: 1, options: [], finPrevueLe: null });
     await store.majStatut(sub, 'actif', fin);
     expect(await agences.choisirLigne(agence, marie, false)).toEqual({ change: true, jusquAu: fin });
-    expect((await store.clientsFactures(t)).map((c) => [c.id, c.ligne])).toEqual([[solo, false], [marie, false]]);
+    // Elle sert encore : elle compte dans ce mois-ci, plus dans le prochain, et la ligne d'un autre client s'y ajoute.
+    expect((await store.clientsFactures(t)).map((c) => [c.id, c.ligne])).toEqual([[solo, false], [marie, true]]);
+    expect([(await aFacturer(sub))?.lignes, await lignesDuMois(sub)]).toEqual([0, 1]);
+    const zoe = await client(agence, 'pro', 'relie');
+    await agences.choisirLigne(agence, zoe, true);
+    await poserLaLigne(zoe);
+    expect([(await aFacturer(sub))?.lignes, await lignesDuMois(sub)]).toEqual([1, 2]);
+    // Prise et arrêtée avant même que la passe l'ait facturée : ce mois-ci reste dû.
+    expect(await agences.choisirLigne(agence, zoe, false)).toEqual({ change: true, jusquAu: fin });
+    expect([(await aFacturer(sub))?.lignes, await lignesDuMois(sub)]).toEqual([0, 2]);
+    // Le mois fini chez Stripe, sa facture pas encore payée : le mois neuf est entamé, elle court jusqu'à son terme.
+    await agences.choisirLigne(agence, zoe, true);
+    await pool.query(`update abonnements_agence set periode_fin = now() - interval '20 minutes' where stripe_subscription_id = $1`, [sub]);
+    const apres = (await agences.choisirLigne(agence, zoe, false)) as { jusquAu: Date };
+    expect(apres.jusquAu.getTime()).toBeGreaterThan(Date.now() + 27 * 86_400_000);
+    await pool.query('update abonnements_agence set periode_fin = $2 where stripe_subscription_id = $1', [sub, fin]);
     expect(await agences.changerFormule(agence, marie, 'solo')).toBe('ligne');
     expect(await agences.agenceDuClient(marie)).toEqual({ tenantId: t, client: 'Client' });
     expect(await agences.agenceDuClient(t)).toBeNull();

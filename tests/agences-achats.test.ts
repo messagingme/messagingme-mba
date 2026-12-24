@@ -38,6 +38,8 @@ const MODULES_QUI_VENDENT: Record<string, readonly string[]> = {
   // Relier par QR code son propre numéro ne se paie pas.
   numeroFourni: ['POST /application/relier'],
 };
+/** Les seules lectures qu'un marchand n'a pas : la facture d'une recharge est au nom de son agence. */
+const LECTURES_REFUSEES = ['creditPaiement GET /credit/factures/:sessionId'];
 
 /** Chaque route de chaque module d'espace, et celles que l'étape d'achat refuse à cet espace. */
 async function relever(offres: SourceOffres) {
@@ -76,7 +78,7 @@ describe('les routes', () => {
     // Chaque module est bien monté ; `abonnementNumero` n'a que des lectures aujourd'hui, une écriture ajoutée serait refusée.
     for (const nom of Object.keys(MODULES_QUI_VENDENT)) expect(r.routes.some((e) => e.startsWith(`${nom} `)), nom).toBe(true);
     expect(ecritures.length).toBeGreaterThan(5);
-    expect(r.refusees.sort()).toEqual(ecritures.sort());
+    expect(r.refusees.sort()).toEqual([...ecritures, ...LECTURES_REFUSEES].sort());
     expect(r.phrases).toEqual([PHRASE]);
     // L'exception existe encore dans le registre.
     expect(r.routes).toContain('numeroFourni POST /application/relier');

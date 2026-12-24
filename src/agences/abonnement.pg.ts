@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { OPTIONS_AGENCE, type OptionAgence } from '../../web/lib/partage/options-agence';
 import type { AuditAction } from '../audit/store.pg';
+import { LIGNE_SERVIE_SQL } from './ligne';
 import { DELAI_IMPAYE_AGENCE_JOURS, PRIX_AGENCE_HT_CENTIMES } from './prix';
 
 export type RaisonFinAgence = 'resiliation' | 'impaye';
@@ -26,9 +27,15 @@ export interface AbonnementAgence extends Quantites {
 export type IssueEnregistrementAgence = { etat: 'enregistre'; tenantId: string; nouveau: boolean } | { etat: 'fini' } | { etat: 'doublon' };
 
 /** Un abonnement dont les quantités de Stripe ne sont plus celles de la base, ou à relire. */
-export interface AFacturer { abonnementId: string; tenantId: string; livemode: boolean; voulu: Quantites }
+export interface AFacturer {
+  abonnementId: string; tenantId: string; livemode: boolean;
+  /** Ce que porte la prochaine facture. */
+  voulu: Quantites;
+  /** Les lignes de crédit qui servent encore, celles arrêtées ce mois-ci comprises : chacune doit ce mois. */
+  lignesDuMois: number;
+}
 
-/** Un client payant de l'agence, son numéro relié : `premier` au prix normal, facturé depuis `depuis` ; `ligne` : sa ligne de crédit en plus. */
+/** Un client payant de l'agence, son numéro relié : `premier` au prix normal, facturé depuis `depuis` ; `ligne` : sa ligne de crédit en plus, ce mois-ci, même arrêtée. */
 export interface ClientFacture { id: string; nom: string; formule: 'solo' | 'pro'; premier: boolean; depuis: Date; ligne: boolean }
 
 export interface AgenceAlignee { tenantId: string; nom: string; abonnementId: string }
@@ -56,7 +63,8 @@ const A_JOUR_SQL = `exists (
  */
 const CLIENTS_FACTURES_SQL = `select c.*, row_number() over (order by c.depuis, c.id) as rang
   from (select t.id, t.name as nom, t.formule_agence as formule, greatest(min(p.created_at), t.formule_agence_le) as depuis,
-               t.formule_agence = 'pro' and coalesce(t.agence_ligne_jusqu_au = 'infinity', false) as ligne
+               t.formule_agence = 'pro' and coalesce(t.agence_ligne_jusqu_au > now(), false) and ${LIGNE_SERVIE_SQL('t')} as ligne,
+               coalesce(t.agence_ligne_jusqu_au = 'infinity', false) as ligne_gardee
           from tenants t join phone_numbers p on p.tenant_id = t.id and p.delie_le is null
          where t.agence_id = g.id and t.formule_agence in ('solo', 'pro')
          group by t.id) c`;
@@ -256,21 +264,22 @@ export class PgAbonnementsAgenceStore {
    * facture qui ne se paie pas.
    */
   async aFacturer(): Promise<AFacturer[]> {
-    const res = await this.pool.query<{ id: string; tenant_id: string; livemode: boolean } & Quantites>(
-      `select a.stripe_subscription_id as id, a.tenant_id, a.livemode, v.premier, v.solo, v.pro, v.lignes, g.options
+    const res = await this.pool.query<{ id: string; tenant_id: string; livemode: boolean; lignes_du_mois: number } & Quantites>(
+      `select a.stripe_subscription_id as id, a.tenant_id, a.livemode, v.premier, v.solo, v.pro, v.lignes, v.lignes_du_mois, g.options
          from abonnements_agence a
          join agences g on g.tenant_id = a.tenant_id
         cross join lateral (
           select max(c.formule) filter (where c.rang = 1) as premier,
                  count(*) filter (where c.rang > 1 and c.formule = 'solo')::int as solo,
                  count(*) filter (where c.rang > 1 and c.formule = 'pro')::int as pro,
-                 count(*) filter (where c.ligne)::int as lignes
+                 count(*) filter (where c.ligne and c.ligne_gardee)::int as lignes,
+                 count(*) filter (where c.ligne)::int as lignes_du_mois
             from (${CLIENTS_FACTURES_SQL}) c) v
         where a.fini_le is null and a.statut = 'actif' and g.suspendue_le is null
-          and (a.premier is distinct from v.premier or a.solo <> v.solo or a.pro <> v.pro or a.lignes <> v.lignes or a.options <> g.options or a.verifie_le is null or a.verifie_le < now() - interval '1 day')
+          and (a.premier is distinct from v.premier or a.solo <> v.solo or a.pro <> v.pro or a.lignes <> v.lignes or a.lignes < v.lignes_du_mois or a.options <> g.options or a.verifie_le is null or a.verifie_le < now() - interval '1 day')
         order by a.verifie_le nulls first
         limit 200`,
     );
-    return res.rows.map((r) => ({ abonnementId: r.id, tenantId: r.tenant_id, livemode: r.livemode, voulu: { premier: r.premier, solo: r.solo, pro: r.pro, lignes: r.lignes, options: r.options } }));
+    return res.rows.map((r) => ({ abonnementId: r.id, tenantId: r.tenant_id, livemode: r.livemode, lignesDuMois: r.lignes_du_mois, voulu: { premier: r.premier, solo: r.solo, pro: r.pro, lignes: r.lignes, options: r.options } }));
   }
 }

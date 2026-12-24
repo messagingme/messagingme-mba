@@ -35,6 +35,8 @@ export interface CreditWhatsappRouteDeps {
    * configuration de la connexion, réservée à un administrateur ou au lien de Claude Code.
    */
   fenetrePartenaire(tenantId: string): Promise<boolean>;
+  /** L'espace est celui du client d'une agence : elle recharge sa ligne, il n'en lit que le solde. */
+  chezUneAgence(tenantId: string): Promise<boolean>;
   /**
    * Ce que lit l'onglet : le solde, la consommation du mois, l'historique, la grille en vigueur, les conditions et les
    * lignes de l'espace.
@@ -187,10 +189,10 @@ export function registerCreditWhatsapp(
   /** L'onglet : tout membre le lit (un agent y voit le solde et qui peut recharger), seul un administrateur achète. */
   app.get('/tenants/:tenantId/credit-whatsapp', { preHandler: gardeLecture }, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const [soldeMicroEur, consommationDuMoisMicroEur, historique, grille, conditions, lignes, permis, serie, option] = await Promise.all([
+    const [soldeMicroEur, consommationDuMoisMicroEur, historique, grille, conditions, lignes, permis, serie, option, chezUneAgence] = await Promise.all([
       deps.vue.solde(tenant), deps.vue.consommationDuMois(tenant), deps.vue.historique(tenant), deps.vue.grille(),
       deps.vue.conditions(tenant), deps.vue.lignes(tenant), deps.achat.achatPermis(tenant), deps.vue.serie(tenant),
-      vueDeLOption(deps, tenant),
+      vueDeLOption(deps, tenant), deps.chezUneAgence(tenant),
     ]);
     const prixFrance = grille === null ? null : CATEGORIES_AFFICHEES.flatMap((categorie) => {
       const prix = prixMessage(grille, 'FR', categorie, conditions.commissionPct);
@@ -215,7 +217,8 @@ export function registerCreditWhatsapp(
       serie,
       option,
     };
-    return reply.code(200).send(vue);
+    // 🔴 Ni prix, ni recharges, ni ce que ses messages coûtent : c'est ce que paie son agence, et qu'elle lui revend.
+    return reply.code(200).send(chezUneAgence ? { ...vue, prixFrance: null, historique: [], serie: [] } : vue);
   });
 
   /** Prendre l'option pour `places` numéros : une session Checkout d'abonnement, dont la console suit l'adresse. */

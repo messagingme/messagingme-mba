@@ -1358,7 +1358,8 @@ export const OUTILS_AGENT: OutilMcp[] = [
           }
           : { solde_eur: eurosDepuisMicro(etat.soldeMicroEur) }),
         mouvements: mouvements.map((m) => ({ at: m.at, jour: m.jour, raison: m.raison, montant_eur: eurosDepuisMicro(m.deltaMicroEur), ...(m.client === undefined ? {} : { client: m.client }) })),
-        ...(ligne === null ? {} : { ligne_de_credit: ligne }),
+        // Chez le client d'une agence, la vente de la ligne ne le regarde pas : elle la prend et la recharge pour lui.
+        ...(ligne === null || etat.agence !== null ? {} : { ligne_de_credit: ligne }),
       };
       if (!avecWa) return ia;
       const [soldeWa, consommationWa, historiqueWa, grille, conditions, lignes] = await Promise.all([
@@ -1367,6 +1368,8 @@ export const OUTILS_AGENT: OutilMcp[] = [
       ]);
       // L'arrêt (lot C), la même règle que l'onglet : rien à acheter, la sortie se dit.
       const arret = arretDesLignes(lignes);
+      // 🔴 Ni prix ni recharges : c'est ce que paie son agence, et qu'elle lui revend.
+      if (etat.agence !== null) return { ...ia, credit_whatsapp: { solde_eur: eurosDepuisMicro(soldeWa), ...(arret.toutes ? { envois_arretes: true } : {}) } };
       // Le prix d'un message en France, commission comprise : jamais son taux.
       let prixFrance: Record<string, ReturnType<typeof eurosDepuisMicro>> | null = null;
       if (grille !== null) {

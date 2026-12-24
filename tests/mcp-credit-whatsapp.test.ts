@@ -116,6 +116,15 @@ describe('get_credit et le Crédit WhatsApp', () => {
     expect(wa.mouvements).toEqual([expect.objectContaining({ raison: 'envois', messages: 2 })]);
   });
 
+  it('🔴 chez le client d’une agence : son solde et l’arrêt des envois, ni prix, ni recharges, ni vente de la ligne', async () => {
+    const { d } = deps({ surLaLigne: true, lignes: [{ origine: 'option', arreteeLe: '2026-11-06T09:00:00Z' }] });
+    const g = (d.agentIa as unknown as { gestion: Record<string, unknown> }).gestion;
+    g.creditIa = { etat: async () => ({ acces: 'ok', illimite: false, soldeMicroEur: 0, consommationDuMoisMicroEur: 0, plafondMicroEur: 0, agence: { nom: 'Agence Paul', mode: 'illimite', pourcentUtilise: null } }) };
+    const r = await outil('get_credit').executer(d, T1, {}, PERSONNE) as Record<string, unknown>;
+    expect(r.credit_whatsapp).toEqual({ solde_eur: 12.34, envois_arretes: true });
+    expect(r).not.toHaveProperty('ligne_de_credit');
+  });
+
   it('la description dit l’illimité de l’Entreprise, et son plafond de sécurité de l’IA', () => {
     expect(outil('get_credit').description).toMatch(/Enterprise plan both credits are unlimited/);
     expect(outil('get_credit').description).toMatch(/plafond_atteint/);

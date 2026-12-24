@@ -8,6 +8,13 @@ import { journaliser } from '../lib/journal';
 export const LIGNE_PAYEE_SQL = (t: string, g: string): string =>
   `(${g}.suspendue_le is null and ${t}.formule_agence = 'pro' and coalesce(${t}.agence_ligne_jusqu_au > now(), false))`;
 
+/**
+ * Le numéro du client `t` passe-t-il PAR sa ligne ? C'est ce qui la rend due : prise sans numéro, ou à côté d'un numéro connecté avec la
+ * carte du client, elle ne sert à rien et ne coûte rien.
+ */
+export const LIGNE_SERVIE_SQL = (t: string): string =>
+  `exists (select 1 from lignes_credit_whatsapp l where l.tenant_id = ${t}.id and l.retiree_le is null)`;
+
 /** Un passage : chaque client dont les lignes ne suivent plus ce que son agence paie. L'échec de l'un n'arrête pas les autres, il repasse. */
 export async function alignerLesLignes(d: {
   lister(max: number): Promise<ReadonlyArray<{ tenantId: string; payee: boolean }>>;

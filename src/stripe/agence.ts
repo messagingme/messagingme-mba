@@ -231,12 +231,14 @@ async function porter(d: DepsPasseAgences, s: Configure, a: AFacturer): Promise<
   const sansPrix = a.voulu.options.filter((o) => !vendues.includes(o));
   if (sansPrix.length > 0) d.alerter(`agence-option-sans-prix:${a.abonnementId}`, `L'agence ${a.tenantId} a pris une option que ce worker ne sait pas facturer, son prix Stripe manque : ${sansPrix.join(', ')}.`);
   const sansLigne = d.prix.ligne === '';
-  if (sansLigne && a.voulu.lignes > 0) d.alerter(`agence-ligne-sans-prix:${a.abonnementId}`, `L'agence ${a.tenantId} a pris la ligne de crédit pour ${a.voulu.lignes} client(s), que ce worker ne sait pas facturer : STRIPE_PRIX_AGENCE_LIGNE manque.`);
+  if (sansLigne && a.lignesDuMois > 0) d.alerter(`agence-ligne-sans-prix:${a.abonnementId}`, `L'agence ${a.tenantId} a pris la ligne de crédit pour ${a.lignesDuMois} client(s), que ce worker ne sait pas facturer : STRIPE_PRIX_AGENCE_LIGNE manque.`);
   const voulu: Quantites = { ...a.voulu, lignes: sansLigne ? 0 : a.voulu.lignes, options: a.voulu.options.filter((o) => vendues.includes(o)) };
-  // Un ajout se paie tout de suite, au prorata ; une baisse attend la fin du mois payé, sans avoir. Jamais les deux d'un même geste.
-  const du = duCeMois(lu, voulu);
-  const ajout = du !== lu;
   const finDuMois = lu.periodeFin === null || lu.periodeFin.getTime() - (d.now ?? (() => new Date()))().getTime() <= BAISSE_AVANT_LA_FIN_MS;
+  // Un ajout se paie tout de suite, au prorata ; une baisse attend la fin du mois payé, sans avoir. Jamais les deux d'un même geste.
+  // 🔴 Une ligne de crédit arrêtée sert jusqu'à la fin du mois : elle garde sa place, celle d'un autre client s'y ajoute. Le dernier jour,
+  // la baisse est peut-être déjà portée : la recompter la facturerait une seconde fois.
+  const du = duCeMois(lu, finDuMois || sansLigne ? voulu : { ...voulu, lignes: a.lignesDuMois });
+  const ajout = du !== lu;
   const { premier, solo, pro, lignes: nLignes, options } = ajout || !finDuMois ? du : voulu;
   const lignes = !ajout && !finDuMois ? [] : ([
     [d.prix.premier.solo, premier === 'solo' ? 1 : 0], [d.prix.premier.pro, premier === 'pro' ? 1 : 0], [d.prix.solo, solo], [d.prix.pro, pro],

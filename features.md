@@ -3210,8 +3210,9 @@ espace d'agence est gratuit.
 - **Qui paie les messages d'un client à Meta** : lui, avec sa carte chez Meta, ou l'agence, par une **ligne de crédit** (20 € HT par mois,
   avec la formule Pro), à choisir dans « Gérer » avant que le client connecte son numéro. Il le connecte alors sans carte, et ne lit chez lui
   ni prix ni recharge. L'agence recharge le solde de ce client avec sa propre carte (50, 100, 250 ou 500 € HT) et reçoit l'e-mail quand il
-  est bas ou épuisé ; à zéro, plus aucun message ne part. Facturée une fois le numéro connecté, arrêtée d'un clic, elle marche jusqu'à la
-  fin du mois payé, puis ce numéro n'envoie plus rien : l'écran le dit avant. Un numéro sur la ligne ne garde pas l'application WhatsApp
+  est bas ou épuisé ; à zéro, plus aucun message ne part. Facturée une fois le numéro connecté par elle (jamais pour un numéro connecté avec
+  la carte du client), arrêtée d'un clic, elle marche jusqu'à la fin du mois entamé, qui est dû, puis ce numéro n'envoie plus rien : l'écran
+  le dit avant. Un numéro sur la ligne ne garde pas l'application WhatsApp
   Business. Tant qu'elle court, la formule du client reste en Pro.
 - **Un client** : « Gérer » réunit sa formule, qui paie ses messages, son IA et son invitation ; « Ouvrir » mène dans sa console, où un bandeau ramène l'agence
   à ses clients. Lui ne le voit jamais.

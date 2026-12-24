@@ -22,10 +22,12 @@ export function refusDAchat(agence: AgenceDeLEspace, aussiPourLAgence: boolean):
   return agence?.role === 'agence' && aussiPourLAgence ? REFUS_ESPACE_AGENCE : null;
 }
 
-/** Ce qu'un module de routes vend. Ses écritures sont refusées à un marchand ; ses lectures, à personne. */
+/** Ce qu'un module de routes vend. Ses écritures sont refusées à un marchand ; ses lectures, seulement celles déclarées. */
 export interface AchatsDuModule {
   /** Les écritures qu'un marchand garde, `METHODE /chemin` après `/tenants/:tenantId`, avec leur raison à la déclaration. */
   readonly marchandGarde?: readonly string[];
+  /** Les lectures qui montreraient au marchand ce que son agence paie. */
+  readonly marchandNeLitPas?: readonly string[];
   /** Celles que l'espace d'une agence ne fait pas non plus. */
   readonly agenceRefuse?: readonly string[];
 }
@@ -34,8 +36,8 @@ export interface AchatsDuModule {
 export function etapeAchats(achats: AchatsDuModule, offres: SourceOffres, route: Parameters<EtapeApresEspace>[0]): ReturnType<EtapeApresEspace> {
   const ecritures = route.methodes.filter((m) => m !== 'GET' && m !== 'HEAD');
   const dans = (liste: readonly string[] = []): boolean =>
-    ecritures.some((m) => liste.includes(`${m} ${route.chemin.replace(/^\/tenants\/:tenantId/, '')}`));
-  if (ecritures.length === 0 || dans(achats.marchandGarde)) return null;
+    route.methodes.some((m) => liste.includes(`${m} ${route.chemin.replace(/^\/tenants\/:tenantId/, '')}`));
+  if ((ecritures.length === 0 && !dans(achats.marchandNeLitPas)) || dans(achats.marchandGarde)) return null;
   const aussiPourLAgence = dans(achats.agenceRefuse);
   return async function etapeAchatsDuModule(req: FastifyRequest, reply: FastifyReply) {
     if (reply.sent) return;

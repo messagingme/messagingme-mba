@@ -286,6 +286,16 @@ test.describe('L’espace d’une agence', () => {
     expect(ecritures).toEqual([{ methode: 'POST', chemin: '/tenants/t-agence/clients/t-marie/ligne/recharge', corps: { offre: 'wa_100' } }]);
   });
 
+  test('🔴 prise, mais le numéro connecté avec la carte du client : l’écran dit qu’elle ne paie rien et ne se facture pas', async ({ page }) => {
+    await monter(page, { ligneEnVente: true, clients: [{ ...boulangerie, formule: 'pro', ligne: { etat: 'prise', jusquAu: null, numeroDessus: false } }] });
+    await page.goto('/clients');
+    await page.getByTestId('client-t-marie').getByRole('button').first().click();
+    await expect(page.getByTestId('client-ligne-t-marie')).toContainText('Votre client, avec sa carte chez Meta');
+    await expect(page.getByTestId('client-ligne-a-cote-t-marie')).toBeVisible();
+    await page.getByTestId('client-ligne-arreter-t-marie').click();
+    await expect(page.getByRole('dialog')).toContainText('sans rien payer');
+  });
+
   test('🔴 de retour du paiement, la fiche du client s’ouvre et le dit ; la ligne arrêtée annonce son dernier jour', async ({ page }) => {
     await monter(page, { ligneEnVente: true, clients: [{ ...boulangerie, formule: 'pro', creditMessagesMicroEur: 50_000_000, ligne: SUR_LA_LIGNE }] });
     await page.goto('/clients?client=t-marie&credit=recu');

@@ -1061,7 +1061,10 @@ export function modulesDeRoutes(
     entree('agents', 'tenant', deps.agents, (app, d, g) => registerAgents(app, d, g.admin)),
     entree('agentSimple', 'tenant', deps.agentSimple, (app, d, g) => registerAgentSimple(app, d, g.admin)),
     // Admin comme le solde qu'elle recharge, et plafond coûteux : chaque clic crée des objets chez Stripe.
-    entree('creditPaiement', 'tenant', deps.creditPaiement, (app, d, g) => registerCreditPaiement(app, d, g.admin, g.limiteCouteuse ?? SANS_PLAFOND), null, {}),
+    entree('creditPaiement', 'tenant', deps.creditPaiement, (app, d, g) => registerCreditPaiement(app, d, g.admin, g.limiteCouteuse ?? SANS_PLAFOND), null, {
+      // La recharge d'une ligne de crédit est au nom de l'agence : sa facture ne s'ouvre pas chez son client.
+      marchandNeLitPas: ['GET /credit/factures/:sessionId'],
+    }),
     entree('creditWhatsapp', 'tenant', deps.creditWhatsapp, (app, d, g) => registerCreditWhatsapp(app, d, g.auth, g.admin, g.limiteCouteuse ?? SANS_PLAFOND), null, {}),
     entree('agentKnowledge', 'tenant', deps.agentKnowledge, (app, d, g) => registerAgentKnowledge(app, d, g.admin, g.limiteCouteuse)),
     entree('agentTools', 'tenant', deps.agentTools, (app, d, g) => registerAgentTools(app, d, g.admin)),

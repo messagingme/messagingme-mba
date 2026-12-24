@@ -47,8 +47,8 @@ export const RIEN_DE_PAYE: Quantites = { premier: null, solo: 0, pro: 0, lignes:
 /**
  * LE MOIS EN COURS D'UNE AGENCE, tel qu'il se facture (`duCeMois`), détaillé client par client. 🔴 Le prix normal va au premier client de
  * la formule que Stripe porte à ce prix, pas au plus ancien du jour : quand le premier part, le suivant ne le devient qu'à la prochaine
- * facture. `libreCentimes` : ce qui est payé et que plus aucun client n'occupe, `lignesFinies` les lignes de crédit arrêtées et payées,
- * jamais négatifs ; le détail fait donc toujours le total.
+ * facture. `libreCentimes` : ce qui est payé et que plus aucun client n'occupe, `lignesFinies` les lignes de crédit payées qui
+ * ne servent plus à personne, jamais négatifs ; le détail fait donc toujours le total.
  */
 export function moisDeLAgence(paye: Quantites, clients: readonly ClientFacture[], options: readonly OptionAgence[]): {
   totalCentimes: number; libreCentimes: number; lignesFinies: number; clients: Array<ClientFacture & { centimes: number }>;

@@ -86,11 +86,14 @@ function achat(o: {
   fenetre?: boolean;
   /** Le numéro de l'espace connecté avec sa carte chez Meta (décision de Julien du 2026-11-13) ; non par défaut, ou en panne. */
   numeroAvecCarte?: boolean | 'panne';
+  /** L'espace du client d'une agence (0386) ; non par défaut. */
+  chezUneAgence?: boolean;
 } = {}) {
   const transport = new FauxStripe([CLIENT_OK, SESSION_OK], o.lesPrix ?? PRIX_JUSTES);
   /** Les lectures de la formule (relecture de V1, jaune 5) : la vue la lit en UNE fois. */
   const lectures = { formuleEtPrise: 0, optionPrenable: 0 };
   const deps: CreditWhatsappRouteDeps = {
+    chezUneAgence: async () => o.chezUneAgence === true,
     vue: {
       solde: async () => 12_340_000,
       consommationDuMois: async () => 2_149_520,
@@ -253,6 +256,13 @@ describe('GET /tenants/:tenantId/credit-whatsapp (l’onglet)', () => {
     expect(v.historique).toEqual([expect.objectContaining({ raison: 'envois', messages: 2, deltaMicroEur: -149_520 })]);
     // La courbe de 90 jours (lot C) passe telle que le store la reconstruit.
     expect(v.serie).toEqual([{ jour: '2026-11-02', soldeMicroEur: 12_340_000, consommationMicroEur: 149_520 }]);
+    await a.srv.close();
+  });
+
+  it('🔴 chez le client d’une agence : son solde, sans prix, sans recharge ni consommation', async () => {
+    const a = achat({ chezUneAgence: true });
+    const v = (await lire(a.srv)).json();
+    expect(v).toMatchObject({ soldeMicroEur: 12_340_000, ligneArretee: false, prixFrance: null, historique: [], serie: [] });
     await a.srv.close();
   });
 

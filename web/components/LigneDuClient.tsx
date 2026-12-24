@@ -51,8 +51,9 @@ export function LigneDuClient({ tenantId, client: c, ligne, retour, lecture, blo
     } : {
       titre: t(`Arrêter la ligne de crédit de ${c.nom}`, `Stop the credit line of ${c.nom}`),
       message: numeroDessus
-        ? t('Le mois entamé est dû : elle marche jusqu’à la prochaine facture. Ensuite, ce numéro n’envoie plus aucun message, réponses comprises, tant qu’il n’est pas reconnecté avec une carte chez Meta.',
-          'The month started is due: it works until the next invoice. After that, this number sends no message at all, replies included, until it is reconnected with a card at Meta.')
+        ? t('Le mois entamé est dû : elle marche jusqu’à la prochaine facture. Ensuite, ce numéro n’envoie plus aucun message, réponses comprises, tant que vous ne la reprenez pas.',
+          'The month started is due: it works until the next invoice. After that, this number sends no message at all, replies included, until you take it again.')
+        : connecte ? t('Son numéro ne passe pas par elle : elle s’arrête tout de suite, sans rien payer.', 'Their number does not go through it: it stops right away, with nothing to pay.')
         : t('Son numéro n’est pas encore connecté : elle s’arrête tout de suite, sans rien payer.', 'Their number is not connected yet: it stops right away, with nothing to pay.'),
       confirmer: t('Arrêter la ligne de crédit', 'Stop the credit line'),
     });
@@ -93,13 +94,13 @@ export function LigneDuClient({ tenantId, client: c, ligne, retour, lecture, blo
         <div className="min-w-0 flex-1 basis-56">
           <dt className="text-xs text-ink-500">{t('Qui paie ses messages à Meta', 'Who pays Meta for their messages')}</dt>
           <dd className="text-ink-900">
-            {etat !== null ? t('Vous, par la ligne de crédit', 'You, through the credit line')
+            {etat !== null && !avecSaCarte ? t('Vous, par la ligne de crédit', 'You, through the credit line')
               : numeroDessus ? <span className="text-danger-700">{t('Personne : la ligne de crédit est arrêtée, plus aucun message ne part', 'Nobody: the credit line is stopped, no message goes out')}</span>
               : t('Votre client, avec sa carte chez Meta', 'Your client, with their card at Meta')}
           </dd>
         </div>
         {etat === 'prise' ? bouton(false, t('Arrêter', 'Stop'))
-          : etat === 'arretee' || (numeroDessus && ligne.enVente) ? bouton(true, t('Reprendre', 'Resume'))
+          : (etat === 'arretee' || numeroDessus) && ligne.enVente && c.formule === 'pro' ? bouton(true, t('Reprendre', 'Resume'))
           : ligne.enVente && c.formule === 'pro' && !avecSaCarte && bouton(true, t('Payer à sa place', 'Pay for them'))}
       </div>
       {etat === null && !numeroDessus && ligne.enVente && (
@@ -113,12 +114,22 @@ export function LigneDuClient({ tenantId, client: c, ligne, retour, lecture, blo
                 `On Pro, you can pay for them, through a credit line: ${prix} per month, excl. VAT, to choose before they connect their number.`)}
         </p>
       )}
+      {etat === null && numeroDessus && c.formule !== 'pro' && ligne.enVente && (
+        <p className="text-ink-500" data-testid={`client-ligne-repasser-${c.id}`}>{t('Repassez ce client en Pro pour reprendre la ligne de crédit.', 'Move this client back to Pro to take the credit line again.')}</p>
+      )}
       {etat === 'arretee' && (
         <p className="text-alerte-700" data-testid={`client-ligne-fin-${c.id}`}>
-          {t(`Arrêtée : elle marche jusqu’au ${fin}. Ensuite, ce numéro n’envoie plus aucun message.`, `Stopped: it works until ${fin}. After that, this number sends no message at all.`)}
+          {t(`Arrêtée : elle marche jusqu’au ${fin}. Ensuite, ce numéro n’envoie plus aucun message, et le solde qui reste attend que vous la repreniez.`,
+            `Stopped: it works until ${fin}. After that, this number sends no message at all, and what is left of the balance waits for you to take it again.`)}
         </p>
       )}
-      {etat === 'prise' && !numeroDessus && (
+      {etat === 'prise' && avecSaCarte && (
+        <p className="text-alerte-700" data-testid={`client-ligne-a-cote-${c.id}`}>
+          {t('Son numéro est connecté avec sa propre carte chez Meta : la ligne de crédit ne paie pas ses messages, et elle ne vous est pas facturée. Vous pouvez l’arrêter.',
+            'Their number is connected with their own card at Meta: the credit line does not pay for their messages, and you are not billed for it. You can stop it.')}
+        </p>
+      )}
+      {etat === 'prise' && !connecte && !numeroDessus && (
         <p className="text-ink-700" data-testid={`client-ligne-suite-${c.id}`}>
           {t('Votre client peut connecter son numéro, sans carte chez Meta. Elle est facturée à partir de ce jour-là, et se recharge ensuite ici.',
             'Your client can connect their number, with no card at Meta. It is billed from that day, and is then topped up here.')}

@@ -1448,6 +1448,7 @@ async function main(): Promise<void> {
   const creditWhatsappDeLaConsole: CreditWhatsappRouteDeps = {
     achat: achatCreditWhatsapp,
     fenetrePartenaire: async (tenant) => (await solutionDuPartenaire(fenetreDuPartenaire, tenant)) !== null,
+    chezUneAgence: async (tenant) => (await offresSansCache.offreDe(tenant)).agence?.role === 'marchand',
     vue: {
       solde: (t) => creditWhatsapp.solde(t),
       consommationDuMois: (t) => creditWhatsapp.consommationDuMois(t),

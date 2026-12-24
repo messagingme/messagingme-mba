@@ -1017,6 +1017,7 @@ export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles' | 'compte
 export const creditWhatsappInerte: DepsMcp['agentIa']['creditWhatsapp'] = {
   // La fenêtre du partenaire (lot E) : fermée.
   fenetrePartenaire: async () => false,
+  chezUneAgence: async () => false,
   achat: {
     stripe: null,
     clients: { clientDe: async () => null, retenirClient: async (_t, _l, c) => c },
