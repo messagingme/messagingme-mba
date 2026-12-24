@@ -100,7 +100,8 @@ export interface VueOffre {
     /** La formule de l'essai sans carte qui COURT (2026-12-17), `null` hors essai sans carte ; `finLe` dit alors sa fin. */
     formule: 'solo' | 'pro' | null;
     /**
-     * L'essai choisi attend la connexion du numéro (2026-12-18) : il ne démarre, et `finLe` n'a de date, qu'à ce moment ;
+     * L'essai choisi attend la connexion du numéro (2026-12-18), ou le premier message du chat du site là où il est permis
+     * (`chatDuSite`, 2026-12-24) : il ne démarre, et `finLe` n'a de date, qu'à ce moment ;
      * sa formule se change encore (`possible`). Absent hors attente.
      */
     enAttente?: true;
@@ -139,6 +140,8 @@ export interface VueOffre {
    * « Illimité » et sa consommation du mois, sans rien à acheter. Partout ailleurs, l'onglet ne parlerait de rien.
    */
   ongletCreditWhatsapp: boolean;
+  /** Le chat du site est permis à cet espace : la console lui ouvre sa page des widgets, même en Free. Absent ailleurs. */
+  chatDuSite?: true;
 }
 
 /**
@@ -225,6 +228,8 @@ export interface DepsVueOffre {
   ongletCreditWhatsapp(tenantId: string): Promise<boolean>;
   /** L'essai sans carte de l'espace, en cours ou fini (`PgEssaisStore.essaiDe`, 2026-12-17) ; `null` s'il n'en a jamais eu. */
   essaiSansCarte(tenantId: string): Promise<{ formule: 'solo' | 'pro'; finLe: Date | null } | null>;
+  /** Le chat du site est-il ouvert à cet espace (`CHAT_SITE_ESPACES`) ? Absent : fermé. */
+  chatDuSite?(tenantId: string): boolean;
 }
 
 /**
@@ -291,6 +296,7 @@ export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<Vu
       abonnement: vueAbonnement,
       upgradeUrl: adresseOffre(),
       ongletCreditWhatsapp,
+      ...(d.chatDuSite?.(tenantId) === true ? { chatDuSite: true as const } : {}),
     };
   };
 }

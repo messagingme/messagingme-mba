@@ -12,6 +12,7 @@ import type { ReglageDuRepondeur } from '../src/repondeur/mode';
 import type { EtatCreditIa } from '../src/agent/acces-credit';
 import type { Fonction } from '../src/offres/offres';
 import type { EtatDemarrage } from '../src/demarrage/store.pg';
+import type { WidgetRow } from '../src/widgets/store.pg';
 
 /**
  * OÙ EN EST LA MISE EN SERVICE D'UN ESPACE (lot 10) : l'outil `get_setup_state`, que la skill de mise en service du
@@ -60,6 +61,15 @@ describe('l’étape suivante', () => {
 
   it('sans numéro : connecter_numero, avant tout le reste', () => {
     expect(etatMiseEnService({ ...PRET, numero: SANS_NUMERO, agents: [] }).etape_suivante).toBe('connecter_numero');
+  });
+
+  it('🔴 sans numéro mais le chat du site ouvert : la suite, le numéro n’arrête plus rien ; un numéro à activer passe toujours d’abord (2026-12-24)', () => {
+    const chat: LecturesMiseEnService = { ...PRET, numero: SANS_NUMERO, chatOuvert: true };
+    expect(etatMiseEnService(chat).etape_suivante).toBe('pret');
+    expect(etatMiseEnService({ ...chat, agents: [], reglages: EQUIPE }).etape_suivante).toBe('creer_agent');
+    expect(etatMiseEnService({ ...chat, reglages: EQUIPE }).etape_suivante).toBe('choisir_repondeur');
+    expect(etatMiseEnService({ ...chat, numero: { ...NUMERO_CONNECTE, connecte: { chiffres: '336', aActiver: true } } }).etape_suivante).toBe('activer_numero');
+    expect(etatMiseEnService({ ...chat, chatOuvert: false }).etape_suivante).toBe('connecter_numero');
   });
 
   it('un numéro relié que Meta n’a pas encore activé : activer_numero, par l’état du compte, le code et l’activation (start_whatsapp_connection le refuserait)', () => {
@@ -344,6 +354,21 @@ describe('la lecture, sur des faux', () => {
     expect((await lireMiseEnService(deps(), 't1')).bien_demarrer).toEqual({
       numero: true, outil: false, scenario_ou_campagne: false, agent: false, bulle: false,
     });
+  });
+
+  it('🔴 le chat du site compte comme un canal : une bulle allumée qui l’ouvre, là où il est permis ; la checklist le dit (2026-12-24)', async () => {
+    const bulle = (o: { ouvre: 'site' | 'whatsapp'; actif: boolean }) => ({ id: 'w1', nom: 'Site', ...o }) as WidgetRow;
+    const etat = (w: WidgetRow, permis: boolean) => lireMiseEnService({
+      ...deps({ demarrage: { ...DEMARRAGE_NUMERO, numero: false, ...(permis ? { chat: true as const } : {}) } }),
+      numero: { etat: async () => SANS_NUMERO },
+      widgets: { gestion: { widgets: { lister: async () => [w] } }, ...(permis ? { chatDuSite: (t: string) => t === 't1' } : {}) },
+    }, 't1');
+    const ouvert = await etat(bulle({ ouvre: 'site', actif: true }), true);
+    expect(ouvert.etape_suivante).toBe('completer_agent');
+    expect(ouvert.bien_demarrer).toEqual({ numero: false, outil: false, scenario_ou_campagne: false, agent: false, bulle: false, chat: true });
+    for (const [w, permis] of [
+      [bulle({ ouvre: 'site', actif: false }), true], [bulle({ ouvre: 'whatsapp', actif: true }), true], [bulle({ ouvre: 'site', actif: true }), false],
+    ] as const) expect((await etat(w, permis)).etape_suivante).toBe('connecter_numero');
   });
 
   it('🔴 « Bien démarrer » ne change jamais l’étape suivante, ni les avertissements ; illisible, il vaut null et n’arrête rien', async () => {

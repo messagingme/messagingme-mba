@@ -14,6 +14,7 @@ import { PgConnexionsGoogle } from '../google/connexions.pg';
 import { FILE_GOOGLE_SHEETS } from '../google/travail';
 import { PgWorkflowStore, designationDuScenario } from './store.pg';
 import { PgFlowStore } from '../flow/store.pg';
+import { idChezMeta } from '../../web/lib/partage/formulaire-chez-meta';
 import { PgShopifyStore } from '../shopify/store.pg';
 import { parcoursShopifyEncoreVoulu } from '../shopify/parcours-voulu';
 import { PgLignesHubspot } from '../hubspot/lignes.pg';
@@ -358,16 +359,22 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
     espaceABranchement: (tenant) => calendlyPourMarque.espaceABranchement(tenant),
     ficheDuWaId: (tenant, waId) => contactStore.findIdByWaId(tenant, waId),
   });
+  const formulaires = new PgFlowStore(pool);
   const depsEnvois: DepsEnvoisDeBloc = {
     dryRun, clientWhatsApp, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, prepareFichierDuBloc, preparerDocumentDuContact,
     trackedLinks, hintStore, contactStore, varsDuContact, inboxStore, ecranDEntree,
+    formulaireChezMeta: async (tenant, flowId) => {
+      const f = await formulaires.getById(flowId, tenant);
+      if (f === null) return { refus: 'ce formulaire n’existe plus' };
+      const id = idChezMeta(f);
+      return id === null ? { refus: `le formulaire « ${f.name} » n’est pas sur WhatsApp : ajoutez-le depuis la page Formulaires` } : { id };
+    },
     marquerLienDeBouton: (tenant, waId, url) => marqueurCalendly.parWaId(tenant, waId, url),
     // Le jeton du contact attribue le clic ; sa lecture en échec rend un lien anonyme, jamais un envoi raté.
     tracerLienDeBouton: async (tenant, waId, url) =>
       traceurLiens.tracerAdresse(tenant, url, (await trackedLinks.jetonPourE164(tenant, waId, fabriquerJeton).catch(() => null)) ?? undefined),
   };
   // Les mêmes envois vers un visiteur du site : ils écrivent dans son fil, rien ne part chez Meta (`src/chat-site/envois.ts`).
-  const formulaires = new PgFlowStore(pool);
   const ecrireAuVisiteur = creerEcrireAuVisiteur(inboxStore);
   const envois = envoisSelonLAdresse(creerEnvoisDeBloc(depsEnvois), creerEnvoisDuSite(depsEnvois, {
     ecrire: ecrireAuVisiteur,

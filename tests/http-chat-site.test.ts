@@ -198,6 +198,24 @@ describe('la page du panneau', () => {
     expect(pages.size).toBe(1);
   });
 
+  it('🔴 le client vient de changer son chat : la console, qui demande sa version, le voit tout de suite ; les visiteurs gardent le cache', async () => {
+    const chat = (nom: string, updatedAt: string): WidgetRow => widget({ updatedAt, chat: { ...widget().chat!, nom } });
+    const { parCode } = monter({ widget: chat('Avant', '2026-12-24T10:00:00.000Z'), lectures: new RateLimiter(2, 60_000) });
+    const nom = async (requete = ''): Promise<unknown> => {
+      const { body } = await app!.inject({ method: 'GET', url: `/chat/${CODE}${requete}` });
+      return (JSON.parse(/id="config">(.*)<\/script>/.exec(body)![1]!) as { nom: unknown }).nom;
+    };
+    expect(await nom()).toBe('Avant');
+    parCode.mockResolvedValue(chat('Après', '2026-12-24T10:05:00.000Z'));
+    expect([await nom(), await nom('?v=2026-12-24T10:00:00.000Z')]).toEqual(['Avant', 'Avant']);
+    expect(await nom('?v=2026-12-24T10:05:00.000Z')).toBe('Après');
+    expect(await nom()).toBe('Après');
+    expect(parCode).toHaveBeenCalledTimes(2);
+    // Une version inventée fait relire la base, un nombre borné de fois.
+    for (let i = 0; i < 5; i += 1) await nom('?v=9999');
+    expect(parCode).toHaveBeenCalledTimes(3);
+  });
+
   it('un code mal formé ne touche pas la base, et les codes inventés ont un budget qui ne ferme pas les vrais', async () => {
     const { parCode } = monter({ budget: new RateLimiter(2, 60_000) });
     await lire(connu(), '', 'PAS-UN-CODE');

@@ -607,7 +607,9 @@ async function main(): Promise<void> {
   );
   // Les adresses laissées à l'inscription sans suite (2026-12-23) : `/ops` les liste, un rebond ou un arrêt les efface.
   const inscriptionsSansSuite = new PgInscriptionsSansSuite(pool);
-  const demarrageStore = new PgDemarrageStore(pool);
+  /** Les espaces où le chat du site est ouvert : son réglage dans la console, sa bulle et sa porte. */
+  const espacesDuChat = espacesDe(config.CHAT_SITE_ESPACES);
+  const demarrageStore = new PgDemarrageStore(pool, (tenant) => espacesDuChat.has(tenant));
   // Les agences et leurs espaces marchands (0367) : l'onglet « Clients » et `/ops` lisent le MÊME magasin.
   const agencesStore = new PgAgencesStore(pool);
   // Leur marque (0377) : proposée dans « Clients », validée dans `/ops`, servie à la page de connexion.
@@ -1034,8 +1036,23 @@ async function main(): Promise<void> {
     ecrirePremier: (demande) => enfilerPremierMessage(depsPremier, demande),
   } satisfies DepsRepondre;
 
-  /** Les espaces où le chat du site est ouvert : son réglage dans la console, sa bulle et sa porte. */
-  const espacesDuChat = espacesDe(config.CHAT_SITE_ESPACES);
+  /**
+   * Le crédit de bienvenue à l'ouverture du chat du site (2026-12-24), pour qui n'a pas de numéro : l'offre en base, bornée par jour
+   * pour toute la plateforme, puis la remontée du plafond en arrière-plan. L'alerte part avec la dernière offre du jour.
+   */
+  const offrirCreditDuChat = creerOffreDeBienvenue({
+    offrir: async (tenant) => {
+      const { offert, dernierDuJour } = await esCredentialsStore.offrirCreditDuChat(tenant, config.CREDIT_OFFERT_CHAT_PAR_JOUR);
+      if (dernierDuJour) {
+        void sendTelegram(`[mba-${NOM_API}] Crédit de bienvenue du chat du site : ${config.CREDIT_OFFERT_CHAT_PAR_JOUR} espaces servis aujourd’hui, `
+          + 'la borne du jour est atteinte (CREDIT_OFFERT_CHAT_PAR_JOUR). Si ce ne sont pas de vrais clients, 0 l’éteint.');
+      }
+      return offert;
+    },
+    remonterPlafond: provisionCle ? (tenant: string) => remonterPlafondApresRecharge(provisionCle, tenant) : null,
+    travaux: travauxEnVol,
+    journal: (msg, err, tenant) => { journaliser('error', msg, { err, tenantId: tenant, pour: 'credit_offert_chat' }); },
+  });
   /**
    * Les widgets WhatsApp, pour leurs DEUX portes : l'écran de la console et les outils MCP (lot 5 du widget). Un seul
    * objet, donc un seul numéro (celui du script public : le lien `wa.me` montré est celui que la bulle ouvrira) et une
@@ -1046,6 +1063,7 @@ async function main(): Promise<void> {
     numero: (tenant) => phoneStatusStore.getPhoneNumber(tenant),
     baseApi: adresses.api,
     chatDuSite: (tenant) => espacesDuChat.has(tenant),
+    chatOuvert: (tenant) => offrirCreditDuChat(tenant, ''),
   };
 
   /**
@@ -1529,6 +1547,7 @@ async function main(): Promise<void> {
     invalider: (tenant) => offres.invalider(tenant),
     alerter: async (texte) => { await sendTelegram(`[mba-${NOM_API}] ${texte}`); },
     maintenant: () => Date.now(),
+    chatDuSite: (tenant) => espacesDuChat.has(tenant),
   };
   const proDeLaConsole: DepsPro = {
     stripe: paiementDeLaConsole.stripe,
@@ -1728,6 +1747,7 @@ async function main(): Promise<void> {
     ongletCreditWhatsapp: (tenant) => ongletCreditWhatsapp(portesCreditWhatsapp, tenant),
     // L'essai sans carte (2026-12-17) : la console et Claude disent sa formule et sa fin.
     essaiSansCarte: (tenant) => essais.essaiDe(tenant),
+    chatDuSite: (tenant) => espacesDuChat.has(tenant),
   });
 
   /**
@@ -2744,6 +2764,7 @@ async function main(): Promise<void> {
     // Supprimer un formulaire qu'un message interactif de l'agent de Meta ouvre encore est refusé (lot messages interactifs).
     messagesInteractifsDuFormulaire: (tenant, flowId) => messagesInteractifsDuFormulaire(
       { numero: (x) => repo.getTenantPhoneNumberId(x), client: (x) => metaFactory.mbaClientForTenant(x) }, tenant, flowId),
+    chatDuSite: (tenant) => espacesDuChat.has(tenant),
   } satisfies DepsFormulairesMcp;
 
   /**
@@ -4416,7 +4437,7 @@ async function main(): Promise<void> {
           const phoneNumberId = await repo.getTenantPhoneNumberId(tenant);
           if (!phoneNumberId) return null;
           return lireInventaireMba(await metaFactory.mbaClientForTenant(tenant), phoneNumberId,
-            () => flowStore.listPublies(tenant));
+            () => flowStore.listPubliesChezMeta(tenant));
         },
         entretiens: new PgEntretienMbaStore(pool),
         depenses: new PgDepenseStore(pool),

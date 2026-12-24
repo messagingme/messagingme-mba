@@ -18,7 +18,7 @@ function sansMarge(l: Limites): Omit<Limites, 'commissionPct'> {
 }
 function vue(
   offre: Offre, mois: { max: number; reste: number } | null, proEnVente = true, suite: { finPrevueLe: Date | null; rendreNumero: boolean } | null = null,
-  abonnement: ResumePro | null = null, essai: { formule: 'solo' | 'pro'; finLe: Date | null } | null = null,
+  abonnement: ResumePro | null = null, essai: { formule: 'solo' | 'pro'; finLe: Date | null } | null = null, chat = false,
 ) {
   return creerVueOffre({
     offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
@@ -31,6 +31,7 @@ function vue(
     packsContactsEnVente: true,
     abonnement: async () => abonnement,
     ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => essai,
+    ...(chat ? { chatDuSite: (t: string) => t === 't1' } : {}),
   });
 }
 
@@ -196,6 +197,12 @@ describe('l’essai du Pro dans la vue', () => {
       .toEqual({ jours: 14, possible: true, finLe: null, joursSolo: 7, formule: 'pro', enAttente: true, termine: null });
     // Lancé, il ne se change plus.
     expect((await vue('pro', null, true, null, null, { formule: 'pro', finLe: new Date('2099-01-01T00:00:00Z') })('t1')).essai.possible).toBe(false);
+  });
+
+  it('🔴 2026-12-24 : la vue dit que le chat du site est permis à l’espace, là seulement où il l’est', async () => {
+    expect((await vue('pro', null, true, null, null, null, true)('t1')).chatDuSite).toBe(true);
+    expect(await vue('pro', null, true, null, null, null, true)('t2')).not.toHaveProperty('chatDuSite');
+    expect(await vue('pro', null)('t1')).not.toHaveProperty('chatDuSite');
   });
 
   it('🔴 2026-12-17 : l’essai sans carte qui court dit sa formule et sa fin ; pris, même fini, plus aucun essai possible', async () => {

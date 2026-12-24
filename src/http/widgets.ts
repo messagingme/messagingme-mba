@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Guard } from '../auth/middleware';
 import {
-  chatOuvertA, creerWidget, listerEnVue, miseEnVue, modifierWidget, supprimerWidget, type DepsWidgets,
+  chatOuvertA, creerWidget, listerEnVue, miseEnVue, modifierWidget, signalerLeChat, supprimerWidget, type DepsWidgets,
 } from '../widgets/gestion';
 import { espaceVerifie } from './scope';
 import { corpsDuRefus } from '../lib/issue';
@@ -29,6 +29,7 @@ export function registerWidgets(app: FastifyInstance, deps: WidgetsRouteDeps, ga
     const tenant = espaceVerifie(req);
     const vue = await miseEnVue(deps, tenant);
     const r = await creerWidget(deps.gestion, tenant, req.body, chatOuvertA(deps, tenant));
+    await signalerLeChat(deps, tenant, r);
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     return reply.code(201).send({ widget: vue(r.valeur) });
   });
@@ -37,6 +38,7 @@ export function registerWidgets(app: FastifyInstance, deps: WidgetsRouteDeps, ga
     const tenant = espaceVerifie(req);
     const vue = await miseEnVue(deps, tenant);
     const r = await modifierWidget(deps.gestion, tenant, req.params.id, req.body, chatOuvertA(deps, tenant));
+    await signalerLeChat(deps, tenant, r);
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     return reply.code(200).send({ widget: vue(r.valeur) });
   });

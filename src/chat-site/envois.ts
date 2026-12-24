@@ -113,6 +113,7 @@ export function creerEnvoisDuSite(whatsapp: DepsEnvoisDeBloc, deps: DepsEnvoisDu
     preparerDocumentDuContact: async () => null,
     // Meta doit savoir par quel écran un formulaire s'ouvre ; ici il s'ouvre par le premier.
     ecranDEntree: async () => '',
+    formulaireChezMeta: async (_tenant, id) => ({ id }),
     // Le client vient d'écrire le message dans le fil : l'y écrire encore ferait une seconde bulle.
     inboxStore: { recordOutboundByWaId: async () => {} },
   });

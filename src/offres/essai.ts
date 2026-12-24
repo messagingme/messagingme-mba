@@ -14,7 +14,8 @@ export const JOURS_D_ESSAI: Readonly<Record<FormulePayee, number>> = { solo: ESS
 /**
  * L'essai d'un espace, en base : la formule essayée, son début et sa fin (passée ou à venir). `finLe` nul : l'essai est
  * EN ATTENTE, choisi mais pas encore lancé, faute de numéro rattaché (Julien, 2026-12-18 : « l'essai démarre quand il a
- * branché un numéro, pas avant »). Il compte alors comme en cours, sans échéance ; sa formule se change encore.
+ * branché un numéro, pas avant ») ou de premier visiteur sur son chat (2026-12-24). Il compte alors comme en cours, sans
+ * échéance ; sa formule se change encore.
  */
 export interface EssaiEspace {
   formule: FormulePayee;
@@ -43,7 +44,7 @@ export interface DepsEssai {
   filiereDe(tenantId: string): Promise<Filiere | null>;
   /**
    * `PgEssaisStore.demarrer` : pose l'essai si l'espace n'en a jamais eu, ou change la formule d'un essai EN ATTENTE ;
-   * lancé tout de suite si l'espace a déjà son numéro. Rend l'essai existant sinon.
+   * lancé tout de suite si l'espace a déjà un canal. Rend l'essai existant sinon.
    */
   demarrer(tenantId: string, formule: FormulePayee, jours: number): Promise<{ pose: boolean; essai: EssaiEspace; ligne?: true }>;
   /**
@@ -55,6 +56,8 @@ export interface DepsEssai {
   invalider(tenantId: string): void;
   alerter(texte: string): Promise<void>;
   maintenant(): number;
+  /** Le chat du site est-il ouvert à cet espace (`CHAT_SITE_ESPACES`) ? Absent : fermé, et rien n'en parle. */
+  chatDuSite?(tenantId: string): boolean;
 }
 
 /**
@@ -71,7 +74,8 @@ export function essaiCourt(e: EssaiEspace, maintenant: number): boolean {
 /**
  * Ouvre l'essai d'une formule. Idempotent : le même essai, encore en cours, se rend tel quel (deux clics, deux onglets,
  * Claude et la console), sa fin jamais repoussée. En attente du numéro, une autre formule le remplace (le tunnel laisse
- * changer). Tout autre essai déjà pris (lancé, fini) est refusé. `finLe` nul : l'essai démarrera à la connexion du numéro.
+ * changer). Tout autre essai déjà pris (lancé, fini) est refusé. `finLe` nul : l'essai démarrera à la connexion du numéro, ou
+ * au premier message du chat du site.
  */
 export async function ouvrirEssai(d: DepsEssai, tenantId: string, formule: FormulePayee): Promise<Issue<{ formule: FormulePayee; finLe: string | null; nouveau: boolean }>> {
   if (!d.enVente(formule)) {
@@ -94,7 +98,9 @@ export async function ouvrirEssai(d: DepsEssai, tenantId: string, formule: Formu
   }
   d.invalider(tenantId);
   if (pose) {
-    const quand = essai.finLe === null ? 'il démarrera à la connexion du numéro' : `jusqu'au ${essai.finLe.toISOString().slice(0, 10)}`;
+    const quand = essai.finLe === null
+      ? `il démarrera à la connexion du numéro${d.chatDuSite?.(tenantId) ? ' ou au premier message du chat du site' : ''}`
+      : `jusqu'au ${essai.finLe.toISOString().slice(0, 10)}`;
     await d.alerter(`Nouvel essai ${formule === 'solo' ? 'Solo' : 'Pro'} sans carte : espace ${tenantId}, ${quand}.`);
   }
   // `nouveau` : posé par CET appel. Claude ouvre le paiement quand l'essai court déjà (le client veut payer).
@@ -105,11 +111,11 @@ export async function ouvrirEssai(d: DepsEssai, tenantId: string, formule: Formu
  * Le retour en Free pendant le tunnel : l'essai EN ATTENTE s'efface, sans rien consommer (il n'a pas démarré). Lancé, il
  * est unique et ne s'abandonne pas (sa fin rend la Free d'elle-même). Sans essai, rien à faire.
  */
-export async function abandonnerEssai(d: Pick<DepsEssai, 'abandonner' | 'invalider'>, tenantId: string): Promise<Issue<{ abandonne: boolean }>> {
+export async function abandonnerEssai(d: Pick<DepsEssai, 'abandonner' | 'invalider' | 'chatDuSite'>, tenantId: string): Promise<Issue<{ abandonne: boolean }>> {
   const r = await d.abandonner(tenantId);
   if (r === 'ligne') return REFUS_LIGNE;
   if (r === 'lance') {
-    return refus(409, 'Votre essai a démarré avec la connexion de votre numéro : il va jusqu’à son terme, puis votre espace revient en Free de lui-même.', { code: 'essai_demarre' });
+    return refus(409, `Votre essai a ${d.chatDuSite?.(tenantId) ? 'déjà démarré' : 'démarré avec la connexion de votre numéro'} : il va jusqu’à son terme, puis votre espace revient en Free de lui-même.`, { code: 'essai_demarre' });
   }
   if (r === 'abandonne') d.invalider(tenantId);
   return { ok: true, valeur: { abandonne: r === 'abandonne' } };

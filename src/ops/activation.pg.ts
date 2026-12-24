@@ -37,6 +37,7 @@ interface Ligne {
     fini_le: string | null; statut: AbonnementLu['statut'];
   }[];
   numero_le: Date | null;
+  chat_le: Date | null;
   agent_le: Date | null;
   scenario_le: Date | null;
   automation_le: Date | null;
@@ -59,6 +60,7 @@ const SQL_ACTIVATION = `
                 order by a.cree_le)
               from abonnements_offre a where a.tenant_id = t.id and a.livemode), '[]'::json) as abonnements,
     (select min(p.created_at) from phone_numbers p where p.tenant_id = t.id) as numero_le,
+    (select min(wd.created_at) from widgets wd where wd.tenant_id = t.id and wd.actif and wd.ouvre = 'site') as chat_le,
     (select min(a.created_at) from agents a where a.tenant_id = t.id and a.status = 'active') as agent_le,
     (select min(w.published_at) from workflows w
       where w.tenant_id = t.id and w.published_at is not null and w.systeme is null) as scenario_le,
@@ -120,6 +122,7 @@ export class PgActivationStore {
       })), maintenant),
       etapes: {
         numero: iso(r.numero_le),
+        chat: iso(r.chat_le),
         agent: iso(r.agent_le),
         scenario: iso(r.scenario_le),
         automation: iso(r.automation_le),

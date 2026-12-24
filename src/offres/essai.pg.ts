@@ -13,14 +13,19 @@ const COLONNES = `essai_formule, essai_debut_le, nullif(essai_fin_le, 'infinity'
 /** L'espace a-t-il un numéro rattaché (`phone_numbers`, délié compris, la règle de l'Accueil) ? */
 const A_SON_NUMERO = `exists (select 1 from phone_numbers p where p.tenant_id = tenants.id)`;
 /**
+ * Ce qui lance l'essai (2026-12-24, « des clients n'auront pas branché WhatsApp ») : le numéro, ou un premier visiteur du chat du
+ * site, dont la fiche naît au premier message. Servi par l'index partiel de 0376.
+ */
+const A_UN_CANAL = `(${A_SON_NUMERO} or exists (select 1 from contacts c where c.tenant_id = tenants.id and c.visiteur_id is not null))`;
+/**
  * 🔴 La ligne de crédit vivante de l'espace, prise pendant un essai Pro EN ATTENTE (relecture du 2026-12-18) : elle demande
  * la formule Pro, et `finisAvecOption` ne la retrouve qu'à la fin d'un essai PRO. Changer l'essai de formule ou revenir en
  * Free la laisserait payée sans droit, sans que rien ne la termine : tant qu'elle vit, l'essai en attente ne bouge plus.
  */
 const SANS_LIGNE = `not exists (select 1 from options_credit_whatsapp o where o.tenant_id = tenants.id and o.fini_le is null)`;
 
-/** Un essai échu à traiter, ou proche de sa fin à rappeler, avec ce que l'e-mail dit. */
-export interface EssaiATraiter { tenantId: string; formule: FormulePayee; finLe: Date }
+/** Un essai échu à traiter, ou proche de sa fin à rappeler, avec ce que l'e-mail dit. `parLeChat` : lancé sans aucun numéro, par un visiteur du site. */
+export interface EssaiATraiter { tenantId: string; formule: FormulePayee; finLe: Date; parLeChat?: true }
 
 /**
  * L'ESSAI SANS CARTE EN BASE (migration 0363, `tenants.essai_*`). Les colonnes vivent sur l'espace : `offre_de_l_espace`
@@ -32,15 +37,15 @@ export class PgEssaisStore {
 
   /**
    * Pose l'essai si l'espace n'en a jamais eu, ou change la formule d'un essai EN ATTENTE, en UN `update` : deux clics
-   * simultanés n'en posent qu'un, et un essai lancé n'est jamais repoussé. Lancé tout de suite si l'espace a déjà son
-   * numéro ; sinon en attente (fin `'infinity'`), lancé par le worker à la connexion (`lancerEnAttente`). Rend l'essai de
+   * simultanés n'en posent qu'un, et un essai lancé n'est jamais repoussé. Lancé tout de suite si l'espace a déjà un
+   * canal (`A_UN_CANAL`) ; sinon en attente (fin `'infinity'`), lancé par le worker (`lancerEnAttente`). Rend l'essai de
    * l'espace, posé ou existant ; un espace inconnu lève. 🔴 Jamais dans l'espace d'un marchand, dont l'agence tient la formule
    * (0367) : la route et l'outil l'ont déjà refusé, celui qui arriverait ici lève.
    */
   async demarrer(tenantId: string, formule: FormulePayee, jours: number): Promise<{ pose: boolean; essai: EssaiEspace; ligne?: true }> {
     const pose = await this.pool.query<LigneEssai>(
       `update tenants set essai_formule = $2, essai_debut_le = now(),
-              essai_fin_le = case when ${A_SON_NUMERO} then now() + make_interval(days => $3::int) else 'infinity'::timestamptz end,
+              essai_fin_le = case when ${A_UN_CANAL} then now() + make_interval(days => $3::int) else 'infinity'::timestamptz end,
               essai_rappel_le = null, essai_fin_traitee_le = null
         where id = $1::uuid and agence_id is null
           and (essai_formule is null or (essai_fin_le = 'infinity' and essai_formule <> $2 and ${SANS_LIGNE}))
@@ -82,19 +87,21 @@ export class PgEssaisStore {
   }
 
   /**
-   * Lance les essais EN ATTENTE dont l'espace a désormais son numéro : début maintenant, fin dans les jours de sa formule.
+   * Lance les essais EN ATTENTE dont l'espace a désormais un canal : début maintenant, fin dans les jours de sa formule.
    * Appelé par la tâche du worker chaque minute : un seul endroit pour tous les chemins de connexion (fenêtre de Meta, du
-   * partenaire, rattachement par code). Un `update` : deux workers ne lancent pas deux fois.
+   * partenaire, rattachement par code) et pour le chat du site. Un `update` : deux workers ne lancent pas deux fois.
    */
   async lancerEnAttente(jours: Readonly<Record<FormulePayee, number>>): Promise<EssaiATraiter[]> {
-    const r = await this.pool.query<{ id: string; essai_formule: FormulePayee; essai_fin_le: Date }>(
+    const r = await this.pool.query<{ id: string; essai_formule: FormulePayee; essai_fin_le: Date; a_son_numero: boolean }>(
       `update tenants set essai_debut_le = now(),
               essai_fin_le = now() + make_interval(days => case when essai_formule = 'solo' then $1::int else $2::int end)
-        where essai_fin_le = 'infinity' and agence_id is null and ${A_SON_NUMERO}
-        returning id, essai_formule, essai_fin_le`,
+        where essai_fin_le = 'infinity' and agence_id is null and ${A_UN_CANAL}
+        returning id, essai_formule, essai_fin_le, ${A_SON_NUMERO} as a_son_numero`,
       [jours.solo, jours.pro],
     );
-    return r.rows.map((l) => ({ tenantId: l.id, formule: l.essai_formule, finLe: l.essai_fin_le }));
+    return r.rows.map((l) => ({
+      tenantId: l.id, formule: l.essai_formule, finLe: l.essai_fin_le, ...(l.a_son_numero ? {} : { parLeChat: true as const }),
+    }));
   }
 
   /**

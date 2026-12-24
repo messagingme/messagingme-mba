@@ -790,6 +790,32 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
       expect((await essais.essaiDe(paye))!.finLe!.getTime()).toBeLessThanOrEqual(Date.now() + 2000);
     });
 
+    it('🔴 2026-12-24 : l’essai démarre aussi au premier visiteur du site, sans aucun numéro ; une fiche importée ne le lance pas', async () => {
+      const essais = new PgEssaisStore(pool);
+      const visiteur = (tenant: string, fin: string) =>
+        pool.query('insert into contacts (tenant_id, visiteur_id) values ($1, $2)', [tenant, `site_${fin.padStart(32, '0')}`]);
+      const lancer = async (...ids: string[]) => (await essais.lancerEnAttente({ solo: 7, pro: 14 })).filter((e) => ids.includes(e.tenantId));
+      const t = await espace('itest-essai-chat');
+      expect((await essais.demarrer(t, 'solo', 7)).essai.finLe).toBeNull();
+      await pool.query(`insert into contacts (tenant_id, phone_e164) values ($1, '+33600000003')`, [t]);
+      expect(await lancer(t)).toEqual([]);
+      await visiteur(t, 'a1');
+      expect(await lancer(t)).toEqual([{ tenantId: t, formule: 'solo', finLe: expect.any(Date), parLeChat: true }]);
+      expect(Math.round(((await essais.essaiDe(t))!.finLe!.getTime() - Date.now()) / 86_400_000)).toBe(7);
+      expect(await lancer(t)).toEqual([]);
+      // Choisi APRÈS un premier visiteur, il part tout de suite.
+      const dejaVisite = await espace('itest-essai-chat-deja');
+      await visiteur(dejaVisite, 'a2');
+      expect((await essais.demarrer(dejaVisite, 'pro', 14)).essai.finLe).not.toBeNull();
+      // Un espace qui a les deux : c'est son numéro qui se dit.
+      const lesDeux = await espace('itest-essai-chat-et-numero');
+      await essais.demarrer(lesDeux, 'pro', 14);
+      await visiteur(lesDeux, 'a3');
+      await pool.query(`insert into waba (id, tenant_id, name) values ('itest-essai-chat-waba', $1, 'itest')`, [lesDeux]);
+      await pool.query(`insert into phone_numbers (id, tenant_id, waba_id, display_phone_number, status) values ('itest-essai-chat-pn', $1, 'itest-essai-chat-waba', '+33 6 00 00 00 04', 'CONNECTED')`, [lesDeux]);
+      expect(await lancer(lesDeux)).toEqual([{ tenantId: lesDeux, formule: 'pro', finLe: expect.any(Date) }]);
+    });
+
     it('🔴 2026-12-18 : la ligne de crédit d’un essai PRO terminé sans paiement se retrouve ; jamais pendant l’essai, pour un espace qui paie, ni pour une option née après la fin', async () => {
       const essais = new PgEssaisStore(pool);
       const fini = await espace('itest-essai-option-fini');

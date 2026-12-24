@@ -133,12 +133,13 @@ export interface VolumeCanal {
 }
 
 /**
- * Les volumes des deux canaux de messagerie. Un zéro ici est mesuré ; l'écran n'affiche rien quand il n'a pas
- * de réponse, jamais un zéro.
+ * Les volumes des canaux de messagerie. Un zéro ici est mesuré ; l'écran n'affiche rien quand il n'a pas
+ * de réponse, jamais un zéro. `site`, le chat du site : absent là où il n'a pas servi.
  */
 export interface VolumesParCanal {
   whatsapp: VolumeCanal;
   rcs: VolumeCanal;
+  site?: VolumeCanal;
 }
 
 /**
@@ -707,7 +708,7 @@ export class PgStatsStore {
    * reçus. Tout ce qui part passe par ce fil, envois de campagne compris.
    *
    * Les modèles sont comptés, contrairement à « Messages échangés » : cette carte dit ce qui est passé par le
-   * numéro. Écartés : les fils de test, et les canaux autres que `whatsapp` et `rcs`. Un envoi dont la
+   * numéro. Écartés : les fils de test, et tout canal que `VolumesParCanal` ne connaît pas. Un envoi dont la
    * livraison a échoué reste compté (il est parti).
    *
    * 🔴 `cv.tenant_id = $1` est le seul contrôle d'isolation (la RLS est contournée).
@@ -733,7 +734,7 @@ export class PgStatsStore {
     );
     const volumes: VolumesParCanal = { whatsapp: { envoyes: 0, recus: 0 }, rcs: { envoyes: 0, recus: 0 } };
     for (const r of rows) {
-      if (r.canal === 'whatsapp' || r.canal === 'rcs') volumes[r.canal] = { envoyes: Number(r.envoyes), recus: Number(r.recus) };
+      if (r.canal === 'whatsapp' || r.canal === 'rcs' || r.canal === 'site') volumes[r.canal] = { envoyes: Number(r.envoyes), recus: Number(r.recus) };
     }
     return volumes;
   }

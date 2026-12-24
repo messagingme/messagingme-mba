@@ -89,6 +89,8 @@ export interface LecturesMiseEnService {
    */
   reglages: (ReglageDuRepondeur & { repondeurDelaiScenarioS?: number }) | null;
   widgets: Array<Pick<WidgetRow, 'id' | 'nom' | 'actif'>> | null;
+  /** Une bulle active ouvre le chat du site, permis à l'espace : il a un canal, relier un numéro n'est plus la première étape. Absent : non. */
+  chatOuvert?: boolean;
   /**
    * Le solde du Crédit WhatsApp, pour un espace dont un numéro est sur la ligne (l'onglet s'affiche) ; absent ailleurs, ou
    * quand la lecture a échoué (elle est journalisée) : aucun avertissement n'en sort alors.
@@ -121,6 +123,7 @@ export interface LecturesMiseEnService {
  * Les cinq oui ou non de « Bien démarrer », sous les noms de l'outil : `numero` (un numéro rattaché, délié compris),
  * `outil` (Shopify connecté, ou HubSpot sur un numéro), `scenario_ou_campagne` (un scénario publié ou une campagne lancée),
  * `agent` (un agent IA actif), `bulle` (une bulle active). Leur règle est celle de la checklist, dans `PgDemarrageStore`.
+ * `chat` seulement là où le chat du site est ouvert.
  */
 export interface BienDemarrer {
   numero: boolean;
@@ -128,6 +131,7 @@ export interface BienDemarrer {
   scenario_ou_campagne: boolean;
   agent: boolean;
   bulle: boolean;
+  chat?: true;
 }
 
 /** Combien de pages du oui ouvertes l'outil rend au plus, les plus récentes : la borne est annoncée dans sa description. */
@@ -141,7 +145,7 @@ export type BoutonEnAttente = Pick<ReturnType<typeof boutonDuOui>, 'go_live_id' 
 
 /** La lecture de la checklist, telle quelle, sous les noms de l'outil : rien n'y est recalculé. */
 export function bienDemarrerDe(e: EtatDemarrage): BienDemarrer {
-  return { numero: e.numero, outil: e.outil, scenario_ou_campagne: e.scenarioOuCampagne, agent: e.agent, bulle: e.bulle };
+  return { numero: e.numero, outil: e.outil, scenario_ou_campagne: e.scenarioOuCampagne, agent: e.agent, bulle: e.bulle, ...(e.chat ? { chat: true } : {}) };
 }
 
 export interface EtatMiseEnService {
@@ -265,7 +269,7 @@ export function etatMiseEnService(l: LecturesMiseEnService): EtatMiseEnService {
 
   const etape = ((): EtapeMiseEnService => {
     if (numero !== null && numero.a_activer) return 'activer_numero';
-    if (numero !== null && !numero.connecte) return 'connecter_numero';
+    if (numero !== null && !numero.connecte && l.chatOuvert !== true) return 'connecter_numero';
     if (!repondeurChoisi && agents !== null && agents.actifs.length === 0) {
       // Le brouillon en cours d'abord : c'est lui qu'une session coupée construisait, pas l'agent qu'on avait désactivé.
       if (agents.a_completer.length > 0) return agents.a_completer.some((a) => a.nb_manques === 0) ? 'activer_agent' : 'completer_agent';
@@ -322,7 +326,7 @@ export interface DepsMiseEnService {
       };
     };
   };
-  widgets: { gestion: { widgets: { lister(tenantId: string): Promise<WidgetRow[]> } } };
+  widgets: { gestion: { widgets: { lister(tenantId: string): Promise<WidgetRow[]> } }; chatDuSite?(tenantId: string): boolean };
   /** Le nom de l'espace : le MÊME dépôt que Compte & équipe (`DepsMcp.compte.espace`). */
   compte: { espace: { users: { getTenantName(tenantId: string): Promise<string | null> } } };
   /** La progression « Bien démarrer » : le MÊME dépôt que la route de la checklist (`PgDemarrageStore`, passé entier). */
@@ -374,6 +378,7 @@ export async function lireMiseEnService(deps: DepsMiseEnService, tenantId: strin
   return { nom_espace: nomEspace, ...etatMiseEnService({
     // Un marchand n'a pas de solde (0373) : son IA vient de son agence, rien à recharger ni aucun montant.
     offre, soldeMicroEur: creditIa === null || creditIa.agence !== null ? null : creditIa.soldeMicroEur, numero, agents, reglages, widgets,
+    chatOuvert: deps.widgets.chatDuSite?.(tenantId) === true && (widgets ?? []).some((w) => w.actif && w.ouvre === 'site'),
     ...(soldeWhatsapp !== null ? { soldeWhatsappMicroEur: soldeWhatsapp } : {}),
     ...(creditIa !== null ? { creditIa: { illimite: creditIa.illimite, plafondAtteint: creditIa.acces === 'plafond' } } : {}),
     ...(etatLigne !== null ? { etatLigne } : {}),

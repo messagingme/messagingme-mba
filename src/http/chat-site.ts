@@ -241,11 +241,18 @@ export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, 
     });
   }
 
-  app.get(ROUTE_PANNEAU, { config: { entetes: ENTETES_DU_PANNEAU } }, async (req, reply) => {
+  app.get<{ Querystring: { v?: unknown } }>(ROUTE_PANNEAU, { config: { entetes: ENTETES_DU_PANNEAU } }, async (req, reply) => {
     reply.header('content-type', 'text/html; charset=utf-8');
-    const porte = await porteDe(req);
+    let porte = await porteDe(req);
+    // La console qui vient de changer ce chat en demande la version (`?v=`) : ce process oublie la sienne si elle est plus vieille.
+    const { v } = req.query;
+    if (porte !== null && typeof v === 'string' && v > porte.widget.updatedAt && deps.lectures.take(`version:${porte.widget.code}`)) {
+      portes.invalider(porte.widget.code);
+      porte = await porteDe(req);
+    }
     if (porte === null) return reply.code(404).header('cache-control', 'no-store').send(PAGE_INDISPONIBLE);
-    const page = await pages.lire(porte.widget.code, () => rendre(porte));
+    const servie = porte;
+    const page = await pages.lire(`${servie.widget.code} ${servie.widget.updatedAt}`, () => rendre(servie));
     return reply.header('cache-control', 'public, max-age=60').send(page);
   });
 

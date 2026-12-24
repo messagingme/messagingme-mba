@@ -273,6 +273,17 @@ describe.skipIf(!url)('le journal des e-mails du produit (Postgres réel)', () =
     expect(ouverts).not.toContain(verrouille);
   });
 
+  it('🔴 les espaces récents disent si le chat du site est ouvert : une bulle allumée qui l’ouvre, la leur (2026-12-24)', async () => {
+    const [ouvert, eteint, whatsapp] = [await espaceC('chat'), await espaceC('chat-eteint'), await espaceC('chat-whatsapp')];
+    for (const [t, ouvre, actif] of [[ouvert, 'site', true], [eteint, 'site', false], [whatsapp, 'whatsapp', true]] as const) {
+      await pool.query(
+        `insert into widgets (tenant_id, code, nom, phrase, ouvre, actif) values ($1, gen_random_uuid()::text, 'itest', gen_random_uuid()::text, $2, $3)`, [t, ouvre, actif],
+      );
+    }
+    const recents = await store.espacesRecents();
+    expect([ouvert, eteint, whatsapp].map((t) => recents.find((r) => r.tenantId === t)?.chatOuvert)).toEqual([true, false, false]);
+  });
+
   it('🔴 le récapitulatif : la semaine de PARIS, WhatsApp seul, sans les fils de test, les demandes de Performance, et rien d’un autre espace', async () => {
     const t = await espaceC('recap');
     const voisin = await espaceC('recap-voisin');

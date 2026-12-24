@@ -241,7 +241,7 @@ export function registerStats(app: FastifyInstance, deps: StatsRouteDeps, garde:
   app.get('/tenants/:tenantId/accueil/volumes', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const volumes = await deps.stats.volumesParCanal(tenant, JOURS_VOLUMES);
-    return reply.code(200).send({ jours: JOURS_VOLUMES, whatsapp: volumes.whatsapp, rcs: volumes.rcs });
+    return reply.code(200).send({ jours: JOURS_VOLUMES, whatsapp: volumes.whatsapp, rcs: volumes.rcs, ...(volumes.site ? { site: volumes.site } : {}) });
   });
 
   // Breakdown par template + prix Meta (pricing_analytics). Séparé de /stats : peut appeler Meta

@@ -5,6 +5,26 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : le chat du site sans WhatsApp, le serveur (migration 0381, fermé à tous)
+
+Des clients n'auront que le chat de leur site, sans jamais brancher WhatsApp (Julien, le matin même). Plan
+`docs/superpowers/plans/2026-12-24-live-chat-sans-whatsapp.md`, livraison A ; la console suit. Rien ne change pour un espace dont le chat est
+fermé, donc pour personne aujourd'hui.
+
+- **Le numéro WhatsApp servait de point de départ à quatre endroits** : l'essai gratuit, le crédit offert, les formulaires et la mise en
+  service. Chacun reçoit l'autre canal, et aucun ne change pour qui a un numéro.
+- **Un euro offert sans numéro n'a plus de preuve, il lui faut une borne** : en septembre, offert à la création d'un espace, il se récoltait par
+  script. Vingt par jour pour toute la plateforme, comptés sous un verrou, et l'alerte part avec la vingtième, pas au premier refus :
+  Julien le sait avant qu'un vrai client n'en manque.
+- **Un formulaire a notre identifiant, et celui de Meta à part.** Deux formulaires jumeaux auraient fait changer chaque scénario le jour où
+  WhatsApp arrive. L'identifiant de Meta ne s'écrit qu'après la publication là-bas : rempli, il veut toujours dire « il peut partir ».
+- **Une bulle ouverte ne compte que là où le chat est permis** : lue sans cette condition, elle dirait à un espace refermé qu'il a un canal.
+- **0381 part `avant`** : la liste des formulaires nomme sa colonne. Une table de quelques lignes, un index partiel.
+- **Une relecture indépendante, aucun rouge, neuf jaunes.** Cinq corrigés ici, tous sur « Ajouter à WhatsApp » : un nom déjà pris chez Meta
+  bloquait l'ajout ; la réponse de la base perdue après l'écriture faisait déprécier ce qui venait d'être publié ; la page du oui taisait
+  le retrait chez Meta et les scénarios concernés quand Claude donnait l'identifiant de là-bas. Un faux de store plus indulgent que la base
+  laissait passer le deuxième : c'est l'essai sur la base qui l'a vu échouer.
+
 ## 2026-12-24 : l'import des anciennes conversations WhatsApp, ouvert à toutes les offres
 
 Lot 2 de l'import de l'historique (plan `docs/superpowers/plans/2026-12-24-import-historique-whatsapp-lot-2.md`). Julien : « pourquoi on

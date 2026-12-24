@@ -28,7 +28,7 @@ APRÈS un premier visiteur, il part tout de suite.
 **A3. Le crédit.** `offrirALOuvertureDuChat(client, tenantId, montantMicroEur, parJour): Promise<number>` (`src/agent/credits.pg.ts`), clé
 `chat:<espace>`, verrou consultatif pour la borne du jour, jamais dans l'espace d'une agence. Réglage `CREDIT_OFFERT_CHAT_PAR_JOUR` (20 ;
 0 éteint). Appelé après un `creerWidget` ou un `modifierWidget` réussi qui laisse un chat ouvert ; son échec n'empêche jamais d'enregistrer.
-Alerte Telegram la première fois du jour où la borne refuse. 🔴 Un `$n` ne sert pas de `uuid` ET de texte (42P08).
+Alerte Telegram avec la dernière offre du jour, avant le premier refus. 🔴 Un `$n` ne sert pas de `uuid` ET de texte (42P08).
 Tests (intégration) : une fois par espace, même après le numéro, et l'inverse ; la 21e du jour refusée puis due ; deux ouvertures
 simultanées ; bulle WhatsApp : rien ; chat éteint : rien.
 

@@ -24,7 +24,8 @@ Un visiteur du site d'un client discute par un widget, dans le même espace et s
 `docs/superpowers/specs/2026-12-23-live-chat-site-design.md`). Le lot 1 est le canal, le lot 2 la discussion (le widget, le panneau, la
 porte publique, l'Inbox), le lot 3 les formulaires et les fichiers du visiteur. Tout est fermé hors de `CHAT_SITE_ESPACES`. **En construction :
 le chat pour un client qui n'a pas WhatsApp** (conception et plan `2026-12-24-live-chat-sans-whatsapp`, approuvés par Julien le 2026-12-24) :
-l'inscription, l'essai gratuit, l'euro de crédit, les formulaires et l'Accueil sans numéro. Le serveur d'abord, la console ensuite. Reste
+le serveur est fait (l'essai gratuit, l'euro de crédit, les formulaires et la mise en service sans numéro), reste la console (l'inscription,
+l'Accueil, les formulaires), puis l'essai réel : un espace neuf sans numéro, de l'inscription au premier visiteur répondu par l'agent IA. Reste
 aussi, dans cet ordre :
 - **l'essai réel du lot 1** : un scénario WhatsApp à boutons, liste, attente et agent IA, rejoué en SANDBOX depuis un téléphone,
   sans aucune différence ;

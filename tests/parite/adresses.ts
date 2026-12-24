@@ -360,6 +360,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Le Flow JSON d'un formulaire (2026-12-04) : `get_whatsapp_form` avec `with_flow_json`.
   'GET /flows/:flowId/json': outil('get_whatsapp_form'),
   'POST /flows/:flowId/publish': outil('publish_whatsapp_form'),
+  'POST /flows/:flowId/whatsapp': exclue('porter sur WhatsApp un formulaire né dans un espace qui n’a que le chat de son site : son outil arrive avec la mise en vente du chat'),
   'DELETE /flows/:flowId': outil('delete_whatsapp_form'),
 
   // Le Support (support)

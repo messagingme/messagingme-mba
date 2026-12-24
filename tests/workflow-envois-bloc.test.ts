@@ -74,6 +74,7 @@ function monter(over: Partial<DepsEnvoisDeBloc> = {}) {
     varsDuContact: vi.fn(async () => ({})),
     inboxStore: { recordOutboundByWaId: vi.fn(async (...a: unknown[]) => { journal.push(a); }) },
     ecranDEntree: vi.fn(async () => 'FORM'),
+    formulaireChezMeta: vi.fn(async () => ({ id: '7777777777777777' })),
     marquerLienDeBouton: vi.fn(async (_t: string, _w: string, url: string) => url),
     tracerLienDeBouton: vi.fn(async (_t: string, _w: string, url: string) => url),
     ...over,
@@ -944,6 +945,26 @@ describe('sendFlow', () => {
     expect(erreurs).toHaveBeenCalledWith('workflow sendFlow: écran d\'ouverture du formulaire flow-1 illisible, envoi sur « FORM » :', 'flow_json illisible');
   });
 
+  it('🔴 un formulaire né sans WhatsApp part sous l’identifiant de Meta ; le jeton porte le nôtre, celui que le bloc attend (2026-12-24)', async () => {
+    const SITE = `site_${'a'.repeat(32)}`;
+    const { envois, deps, appels } = monter();
+    expect(await envois.sendFlow(T, W, SITE, 'Remplissez', 'Ouvrir')).toEqual({ messageId: MESSAGE_ID });
+    expect(deps.formulaireChezMeta).toHaveBeenCalledWith(T, SITE);
+    expect(deps.ecranDEntree).toHaveBeenCalledWith(T, '7777777777777777');
+    expect(appels).toEqual([['sendFlowMessage', W, expect.objectContaining({
+      flowId: '7777777777777777', flowToken: expect.stringMatching(new RegExp(`^${W}-\\d+~${SITE}$`)),
+    })]]);
+  });
+
+  it('🔴 absent de Meta, il n’est pas envoyé, et le refus dit pourquoi ; un formulaire de Meta ne coûte aucune lecture', async () => {
+    const { envois, deps, appels, journal } = monter({ formulaireChezMeta: vi.fn(async () => ({ refus: 'le formulaire « Contact » n’est pas sur WhatsApp' })) });
+    expect(await envois.sendFlow(T, W, `site_${'a'.repeat(32)}`, 'Remplissez', 'Ouvrir')).toBe('le formulaire « Contact » n’est pas sur WhatsApp');
+    expect([appels, journal]).toEqual([[], []]);
+    expect(deps.ecranDEntree).not.toHaveBeenCalled();
+    await envois.sendFlow(T, W, '1835918317399586', 'Remplissez', 'Ouvrir');
+    expect(deps.formulaireChezMeta).toHaveBeenCalledTimes(1);
+  });
+
   it('sans numéro, ou en DRY_RUN, l’écran n’est pas lu', async () => {
     for (const over of [{ dryRun: true }, { clientWhatsApp: vi.fn(async () => SANS_NUMERO) }]) {
       const { envois, deps } = monter(over);
@@ -966,7 +987,7 @@ function template(o: Partial<TemplateSummary>): TemplateSummary {
  * les dépendances qu'il a données à l'exécuteur : elles sont celles du module, avec le client de l'espace, le
  * cache des templates et le journal du câblage.
  */
-function cablage(opts: { dryRun?: boolean; numero?: string | null; templates?: TemplateSummary[] } = {}) {
+function cablage(opts: { dryRun?: boolean; numero?: string | null; templates?: TemplateSummary[]; formulaire?: object } = {}) {
   const appels: Appel[] = [];
   const journal: unknown[][] = [];
   const clients: unknown[][] = [];
@@ -974,7 +995,7 @@ function cablage(opts: { dryRun?: boolean; numero?: string | null; templates?: T
   const lecturesEcran: unknown[][] = [];
   const inerte = {} as never;
   const { executor, templateVarInfo } = buildWorkflowRuntime({
-    pool: { query: async () => ({ rows: [], rowCount: 0 }) } as never,
+    pool: { query: async (sql: string) => (opts.formulaire && / from flows\b/.test(sql) ? { rows: [opts.formulaire], rowCount: 1 } : { rows: [], rowCount: 0 }) } as never,
     queue: { enqueue: async () => {} }, dryRun: opts.dryRun ?? false,
     repo: { getTenantWabaId: async () => 'waba-1' } as never,
     contactStore: { getResolvableByPhone: async () => null } as never,
@@ -1021,6 +1042,18 @@ describe('le vrai câblage donne ces envois à l’exécuteur', () => {
     // Un autre espace relit avec SON jeton : le cache ne passe pas d'un espace à l'autre.
     await deps.sendFlow('t2', W, '1835918317399586', 'Bienvenue', 'Ouvrir');
     expect(lecturesEcran).toEqual([[T, '1835918317399586'], ['t2', '1835918317399586']]);
+  });
+
+  it('🔴 un formulaire né sans WhatsApp se lit en base : porté chez Meta il part, sinon le refus le nomme (2026-12-24)', async () => {
+    const SITE = `site_${'a'.repeat(32)}`;
+    const ligne = { id: SITE, tenant_id: T, name: 'Contact', status: 'PUBLISHED', fields: [], elements: null, ref: 'r', mapping: null, cta: null, created_at: new Date(), updated_at: new Date() };
+    const porte = cablage({ formulaire: { ...ligne, meta_id: '7777777777777777' } });
+    expect(await porte.deps.sendFlow(T, W, SITE, 'Bienvenue', 'Ouvrir')).toEqual({ messageId: MESSAGE_ID });
+    expect(porte.appels).toEqual([['sendFlowMessage', W, expect.objectContaining({ flowId: '7777777777777777', screen: 'CIVILITE' })]]);
+    const absent = cablage({ formulaire: { ...ligne, meta_id: null } });
+    expect(await absent.deps.sendFlow(T, W, SITE, 'Bienvenue', 'Ouvrir')).toMatch(/« Contact » n’est pas sur WhatsApp/);
+    expect(await cablage().deps.sendFlow(T, W, SITE, 'Bienvenue', 'Ouvrir')).toMatch(/n’existe plus/);
+    expect(absent.appels).toEqual([]);
   });
 
   it('🔴 DRY_RUN traverse le câblage : aucun des quatre envois ne construit de client', async () => {

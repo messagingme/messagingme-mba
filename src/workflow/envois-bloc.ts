@@ -22,6 +22,7 @@ import { logTemplateSent, type OutboundLogger } from '../inbox/outbound-log';
 // bouton, quel que soit le chemin d'envoi. On importe la règle plutôt que d'en écrire une seconde.
 import { suffixesPourUnEnvoi } from '../links/suffixes-envoi';
 import { messageDe } from '../lib/erreur';
+import { neSansMeta } from '../../web/lib/partage/formulaire-chez-meta';
 import { jetonDeFormulaire } from '../../web/lib/partage/rangement-formulaire';
 
 /**
@@ -142,6 +143,8 @@ export interface DepsEnvoisDeBloc {
    * illisible : l'envoi retombe alors sur `FORM`, l'écran de nos flows.
    */
   ecranDEntree(tenant: string, flowId: string): Promise<string>;
+  /** Un formulaire né sans WhatsApp, tel que Meta le connaît ; ou pourquoi il ne peut pas partir (`chezMetaOuRefus`). Demandé pour ceux-là seulement. */
+  formulaireChezMeta(tenant: string, flowId: string): Promise<{ id: string } | { refus: string }>;
   /**
    * L'adresse du bouton de lien d'un message rapide, marquée pour l'intégration Calendly (`src/calendly/marque.ts`) :
    * l'identifiant de la fiche du contact en `utm_content` quand l'espace a branché Calendly ; toute autre adresse telle
@@ -517,12 +520,14 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
       if (flowId.trim() === '') return 'le bloc « formulaire » ne désigne aucun formulaire'; // défense, actionOf filtre déjà
       const client = await clientWhatsApp(tenant, 'workflow sendFlow', `formulaire non envoyé à ${waId}`);
       if (typeof client === 'string') return client;
+      const chezMeta = neSansMeta(flowId) ? await deps.formulaireChezMeta(tenant, flowId) : { id: flowId };
+      if ('refus' in chezMeta) return chezMeta.refus;
       // 🔴 Le message ouvre le formulaire sur un écran qu'il NOMME, et Meta refuse tout le message (131009) si le flow
       // n'en a pas de ce nom. Un flow construit dans WhatsApp Manager n'ouvre pas sur `FORM` : SMATIS, le 2026-10-12,
       // n'est jamais parti. Illisible -> `FORM`, l'écran de nos flows, qui partent comme avant.
       let screen = FLOW_ENTRY_SCREEN;
       try {
-        screen = await ecranDEntree(tenant, flowId);
+        screen = await ecranDEntree(tenant, chezMeta.id);
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error(`workflow sendFlow: écran d'ouverture du formulaire ${flowId} illisible, envoi sur « ${FLOW_ENTRY_SCREEN} » :`, messageDe(err));
@@ -530,7 +535,7 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
       // flow_token jamais vide (exigence Meta #131009). Le rangement du formulaire passe par le _ref du flow_json ; le
       // jeton, que Meta renvoie avec la réponse, nomme le formulaire envoyé : le bloc ne range que la réponse à CELUI-LÀ
       // (`jetonDeFormulaire`, 2026-11-10).
-      const res = await client.sendFlowMessage(waId, { body, flowId, cta, flowToken: jetonDeFormulaire(waId, flowId, Date.now()), screen });
+      const res = await client.sendFlowMessage(waId, { body, flowId: chezMeta.id, cta, flowToken: jetonDeFormulaire(waId, flowId, Date.now()), screen });
       // Journalise l'envoi dans le fil (best-effort). Le corps = l'accroche visible par le contact.
       try { await inboxStore.recordOutboundByWaId(tenant, waId, { body, messageId: res.messageId, type: 'text', origine: 'scenario' }); } catch { /* best-effort */ }
       return { messageId: res.messageId };

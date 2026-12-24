@@ -43,7 +43,11 @@ export class FauxFormulaires {
   scenarios: string[] = [];
   private espace(t: string): boolean { return t === T; }
   async list(t: string) { return this.espace(t) ? [...this.lignes.values()].map((l) => structuredClone(l)) : []; }
-  async getById(id: string, t: string) { const l = this.espace(t) ? this.lignes.get(id) : undefined; return l ? structuredClone(l) : null; }
+  /** Par notre identifiant, ou par celui de Meta, comme le vrai. */
+  async getById(id: string, t: string) {
+    const l = this.espace(t) ? [...this.lignes.values()].find((x) => x.id === id || x.metaId === id) : undefined;
+    return l ? structuredClone(l) : null;
+  }
   async belongsTo(id: string, t: string) { return this.espace(t) && this.lignes.has(id); }
   async markPublished(id: string, t: string) {
     const l = this.espace(t) ? this.lignes.get(id) : undefined;
@@ -65,6 +69,12 @@ export class FauxFormulaires {
     Object.assign(l, patch);
     return true;
   }
+  async poserMetaId(id: string, t: string, metaId: string) {
+    const l = this.espace(t) ? this.lignes.get(id) : undefined;
+    if (!l || (l.metaId !== undefined && l.metaId !== metaId)) return false;
+    l.metaId = metaId;
+    return true;
+  }
   async scenariosQuiEnvoient(t: string, id: string) { return this.espace(t) && this.lignes.has(id) ? [...this.scenarios] : []; }
 }
 
@@ -74,6 +84,10 @@ export class FauxMetaFormulaires {
   /** Ce que chaque mise à jour d'un brouillon a envoyé chez Meta. */
   readonly envoyes: Array<{ name: string; screens: unknown; ref: string; cta?: string }> = [];
   refus: Error | null = null;
+  /** Le refus de la prochaine publication, le brouillon déjà créé. */
+  refusDePublier: Error | null = null;
+  /** Ce que chaque création a envoyé chez Meta. */
+  readonly crees: Array<{ name: string; screens: Array<{ title?: string }> }> = [];
   /** Ce que Meta liste au rafraîchissement. */
   distants: Array<{ id: string; name: string; status: string }> = [];
   private n = 0;
@@ -81,7 +95,7 @@ export class FauxMetaFormulaires {
     if (this.refus) { const e = this.refus; this.refus = null; throw e; }
     this.appels.push(nom);
   }
-  async create(_waba: string, input: { name: string }) { this.appel(`create ${input.name}`); this.n += 1; return { id: `900000000000000${this.n}`, status: 'DRAFT' }; }
+  async create(_waba: string, input: { name: string; screens: Array<{ title?: string }> }) { this.appel(`create ${input.name}`); this.crees.push(structuredClone(input)); this.n += 1; return { id: `900000000000000${this.n}`, status: 'DRAFT' }; }
   async updateDraft(id: string, input: { name: string; screens: unknown; ref: string; cta?: string }) {
     this.appel(`updateDraft ${id}`);
     this.envoyes.push(structuredClone(input));
@@ -98,7 +112,10 @@ export class FauxMetaFormulaires {
   }
   async updateDraftRaw(id: string, texte: string) { this.appel(`updateDraftRaw ${id}`); this.textes.push({ id, texte }); }
   async flowJson(id: string) { this.appel(`flowJson ${id}`); return structuredClone(this.jsonGarde); }
-  async publish(id: string) { this.appel(`publish ${id}`); }
+  async publish(id: string) {
+    if (this.refusDePublier) { const e = this.refusDePublier; this.refusDePublier = null; throw e; }
+    this.appel(`publish ${id}`);
+  }
   async delete(id: string) { this.appel(`delete ${id}`); }
   async deprecate(id: string) { this.appel(`deprecate ${id}`); }
   async list() { this.appel('list'); return this.distants.map((d) => ({ ...d, categories: [] })); }

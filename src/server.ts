@@ -133,6 +133,7 @@ import type { LinksRouteDeps } from './http/links';
 import { registerChatSite, type ChatSiteRouteDeps } from './http/chat-site';
 import { registerWidgetPublic, type WidgetPublicRouteDeps } from './http/widget-public';
 import { registerWidgets, type WidgetsRouteDeps } from './http/widgets';
+import { chatOuvertA } from './widgets/gestion';
 import { registerMba } from './http/mba';
 import { registerEmailRoutes } from './http/email';
 import { registerAuth } from './auth/routes';
@@ -762,7 +763,8 @@ const fermeAuFree = (): boolean => false;
  * (`ECRANS_FREE`, `web/lib/nav.ts`) ; `tests/offres-fonctions.test.ts` la prouve route par route. Elle descend à la route
  * quand un module mêle les deux : de `account`, la Free garde le statut du numéro (l'accueil), pas les écritures HubSpot ;
  * d'`admin`, la seule lecture du nom de l'espace (la page de consentement de Claude), pas Compte et équipe ; de
- * `clientsAgence`, la seule liste.
+ * `clientsAgence`, la seule liste. `widgets` et `demarrage` n'y sont pas : ils ne s'ouvrent qu'à une Free à qui le chat du site
+ * est permis (2026-12-24), son canal et ce que son Accueil en dit. Cela se lit sur l'espace, pas sur la route (`saufPour`).
  */
 export const MODULES_OUVERTS_AU_FREE: Readonly<Record<string, (route: RouteDeModule) => boolean>> = {
   offre: toutLeModule, offrePaiement: toutLeModule, creditPaiement: toutLeModule, embeddedSignup: toutLeModule,
@@ -806,6 +808,8 @@ function entree<D>(
   garde: FonctionDeRoute | null = null,
   /** 0367 : ce que le module vend, refusé dans l'espace d'un marchand (`src/agences/achats.ts`). Réservé aux modules `tenant`. */
   achats: AchatsDuModule | null = null,
+  /** Les espaces que la garde d'offre laisse passer quelle que soit leur offre (`etapeOffre`). */
+  saufPour?: (tenantId: string) => boolean,
 ): ModuleMonte {
   if ((garde !== null || achats !== null) && acces !== 'tenant') throw new Error(`le module ${nom} déclare une garde d'offre sans être « tenant »`);
   const ouvertAuFree = acces === 'tenant' && Object.hasOwn(MODULES_OUVERTS_AU_FREE, nom) ? MODULES_OUVERTS_AU_FREE[nom]! : fermeAuFree;
@@ -821,7 +825,7 @@ function entree<D>(
         // La fonction propre de la route, sinon la console (spec offres v2), sauf pour une route que la Free garde.
         const apres = (r: RouteDeModule) => {
           const f = garde?.(r) ?? (ouvertAuFree(r) ? null : 'console');
-          const offre = f === null ? null : etapeOffre(f, gardes.offres);
+          const offre = f === null ? null : etapeOffre(f, gardes.offres, saufPour);
           const achat = achats === null ? null : etapeAchats(achats, gardes.offres, r);
           if (achat === null || offre === null) return achat ?? offre;
           // L'achat d'abord : à un marchand en Free, « voyez avec votre agence », jamais « passez en Pro ».
@@ -894,6 +898,8 @@ export function modulesDeRoutes(
   plafond: ReglagesEtDefauts = reglagesEtDefauts(deps),
 ): readonly ModuleMonte[] {
   const { reglages: reglagesPlafond, defauts: defautsPlafond } = plafond;
+  /** Le chat du site est permis à cet espace : sa Free garde la page qui le règle et l'état de sa mise en service. */
+  const chatPermis = (tenant: string): boolean => deps.widgets !== undefined && chatOuvertA(deps.widgets, tenant);
   return [
     // La réception des webhooks Meta : autorité = la signature du corps, vérifiée dans le module.
     entree('receiver', 'signature-meta', deps.queue, (app, queue) => registerReceiver(app, queue, {
@@ -1096,7 +1102,7 @@ export function modulesDeRoutes(
     entree('channelsMe', 'tenant', deps.channelsMe, (app, d, g) => registerChannelsMeRoutes(app, d, g.auth), toutes('chaines')),
     // `admin`, lecture comprise : l'écran n'est ouvert qu'aux administrateurs, et poser une bulle sur le site d'un
     // client décide qui répond à ses visiteurs.
-    entree('widgets', 'tenant', deps.widgets, (app, d, g) => registerWidgets(app, d, g.admin)),
+    entree('widgets', 'tenant', deps.widgets, (app, d, g) => registerWidgets(app, d, g.admin), null, null, chatPermis),
     // La page de connexion du numéro : `adminOuLien`, la session d'admin OU le lien que donne Claude Code (lot 3c).
     entree('embeddedSignup', 'tenant', deps.embeddedSignup, (app, d, g) => registerEmbeddedSignup(app, d, g.adminOuLien, g.admin, g.limiteCouteuse)),
     // Le portail de Stripe, lui, reste à la session d'admin : `g.admin`.
@@ -1219,7 +1225,7 @@ export function modulesDeRoutes(
     // La langue et les abonnements d'e-mails de la personne connectée (lot 7), pour « Mon compte ».
     entree('emailsMoi', 'tenant', deps.emailsMoi, (app, d, g) => registerEmailsMoi(app, d, g.auth)),
     // La checklist « Bien démarrer » (plan 2026-11-24-guide-demarrage) : cinq oui/non, admin comme l'Accueil.
-    entree('demarrage', 'tenant', deps.demarrage, (app, d, g) => registerDemarrage(app, d, g.admin)),
+    entree('demarrage', 'tenant', deps.demarrage, (app, d, g) => registerDemarrage(app, d, g.admin), null, null, chatPermis),
     entree('me', 'tenant', deps.me, (app, d, g) => {
       registerMe(app, d, g.auth);
       if (deps.auth) registerEspaces(app, deps.auth, g.auth);

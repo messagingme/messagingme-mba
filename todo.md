@@ -60,6 +60,15 @@ lots (plus de 500 fils) n'est pas exercé par un test.
   reste fermé jusqu'à sept jours, et personne dans l'équipe ne l'apprend (`CHAT_SITE_FICHIERS_MO`).
 - **L'avertissement du widget ne voit pas un template dont un bouton ouvre un formulaire** (`web/components/WidgetFormulaire.tsx`) : il
   ne regarde que les blocs Formulaire.
+- **Le vingt et unième chat ouvert du jour n'a pas son euro**, et rien ne le lui rend de lui-même : il l'aura au prochain enregistrement de
+  son widget (`CREDIT_OFFERT_CHAT_PAR_JOUR`).
+- **La duplication d'un espace** (`/ops`) ne retrouve pas un formulaire ajouté à WhatsApp quand c'est un bouton de modèle qui le nomme, par son
+  identifiant chez Meta (`src/ops/duplication/dependances.pg.ts`).
+- **« Rafraîchir » cliqué pendant un « Ajouter à WhatsApp »** : si l'import écrit sa ligne dans les millisecondes qui suivent la pose de
+  l'identifiant, le même formulaire apparaît deux fois. À retirer au passage suivant : une ligne sans `ref` dont l'`id` est le `meta_id` d'une autre.
+- **Au lot 6, pour les formulaires et l'essai** : Claude ne voit pas qu'un formulaire n'est que sur le site et n'a pas d'outil pour l'ajouter
+  à WhatsApp ; la doc de l'API dit encore l'identifiant d'un formulaire « chez Meta, des chiffres » ; `subscribe_pro` et le plugin disent
+  l'essai et le crédit liés au seul numéro.
 - **Au lot 6, avec l'API et Claude** : l'analyse d'une conversation et le clic sur un lien suivi partent vers l'application du client
   sans dire « site » ; un scénario ou un segment qui porte le critère « visiteur du site » ne se relit pas par Claude, et la raison
   donnée trompe ; `list_blocked_contacts` n'y montre ni nom ni numéro ; l'identifiant du visiteur manque à l'export des contacts.

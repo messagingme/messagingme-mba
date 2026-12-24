@@ -757,6 +757,11 @@ export const schema = z.object({
    */
   CREDIT_OFFERT_MICRO_EUR: z.coerce.number().int().min(0).default(1_000_000),
   /**
+   * Combien d'espaces reçoivent par jour, toute la plateforme confondue, le même crédit à l'ouverture de leur chat du site
+   * (2026-12-24), sans numéro vérifié. 🔴 C'est sa seule borne contre une récolte par script (`offrirALOuvertureDuChat`). 0 l'éteint.
+   */
+  CREDIT_OFFERT_CHAT_PAR_JOUR: z.coerce.number().int().min(0).default(20),
+  /**
    * Le crédit offert d'un Business (spec du 2026-10-27), en micro-euros : au premier numéro vérifié s'il est relié pendant
    * que l'espace est en Business, sinon en complément jusqu'à ce montant quand Julien pose le Business dans /ops, une fois
    * par espace. Même levier d'urgence que le crédit de toujours : 0 coupe l'offre du Business sans rien marquer.

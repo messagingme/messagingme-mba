@@ -15,6 +15,7 @@ import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import { boutonDuOui } from './outils-mise-en-ligne';
 import { LISTES, adresseEcran } from './ecran';
 import { BASE_SAVE_FIELDS, PROFILE_NAME_SAVE_KEY } from '../../web/lib/partage/cibles-formulaire';
+import { ID_FORMULAIRE } from '../workflow/recette';
 
 /**
  * LES FORMULAIRES WHATSAPP DEPUIS CLAUDE (lot 1 du CSM virtuel, B10, livraison 7c) : les Flows du bloc « Formulaire », par
@@ -30,7 +31,7 @@ export interface DepsFormulairesMcp extends Omit<FlowRouteDeps, 'flows'> {
 }
 
 const FORMULAIRE: ProprieteEntree = {
-  type: 'string', pattern: '^[0-9]{1,40}$', minLength: 1, maxLength: 40, description: 'The form id (list_whatsapp_forms).',
+  type: 'string', pattern: ID_FORMULAIRE.source, minLength: 1, maxLength: 40, description: 'The form id (list_whatsapp_forms).',
 };
 const FORMULAIRE_INCONNU_ICI = 'formulaire introuvable dans cet espace (list_whatsapp_forms)';
 const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
@@ -126,7 +127,7 @@ const CLES_CONDITION = new Set(['field', 'op', 'value']);
 
 function idDuFormulaire(args: Record<string, unknown>): string {
   const v = args.form_id;
-  if (typeof v !== 'string' || !/^[0-9]{1,40}$/.test(v)) throw new RefusOutil('paramètre « form_id » : un identifiant est attendu (list_whatsapp_forms)', 'invalid_args');
+  if (typeof v !== 'string' || !ID_FORMULAIRE.test(v)) throw new RefusOutil('paramètre « form_id » : un identifiant est attendu (list_whatsapp_forms)', 'invalid_args');
   return v;
 }
 
@@ -289,7 +290,7 @@ export const OUTILS_FORMULAIRES: OutilMcp[] = [
       const sorties = valeurOuRefus(lues);
       return {
         formulaire: {
-          ...vueFormulaire(f, await d.flows.scenariosQuiEnvoient(tenantId, id)),
+          ...vueFormulaire(f, await d.flows.scenariosQuiEnvoient(tenantId, f.id)),
           screens: f.screens ? ecransLisibles(f.screens, f.mapping ?? {}) : null,
           outputs: sorties.sorties.map((s) => ({ key: s.cle, label: s.libelle, saved_in: s.cible === '' ? null : s.cible })),
           outputs_read_at: sorties.source === 'meta' ? 'meta' : 'here',

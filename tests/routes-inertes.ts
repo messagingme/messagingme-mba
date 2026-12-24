@@ -1339,6 +1339,7 @@ function formulairesInertes(nom: string): DepsMcp['formulaires'] {
       list: async () => [], getById: async () => null, belongsTo: async () => false, scenariosQuiEnvoient: async () => [],
       markPublished: neDevraitPasEtreAppelee(`${nom}.flows.markPublished`), remove: neDevraitPasEtreAppelee(`${nom}.flows.remove`),
       alignFromMeta: neDevraitPasEtreAppelee(`${nom}.flows.alignFromMeta`),
+      poserMetaId: neDevraitPasEtreAppelee(`${nom}.flows.poserMetaId`),
     },
     persistance: { create: neDevraitPasEtreAppelee(`${nom}.persistance.create`), update: neDevraitPasEtreAppelee(`${nom}.persistance.update`) },
     champs: { list: async () => [] },

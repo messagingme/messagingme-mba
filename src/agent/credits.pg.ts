@@ -260,6 +260,8 @@ export const JOURS_HISTORIQUE = 90;
 
 /** La note du crédit offert, pour le journal d'exploitation (le client lit la raison, pas la note). */
 export const NOTE_CREDIT_OFFERT = 'crédit offert au premier numéro WhatsApp vérifié par Meta';
+/** La note du crédit offert à l'ouverture du chat du site (2026-12-24). */
+export const NOTE_CREDIT_OFFERT_CHAT = 'crédit offert à l’ouverture du chat du site';
 /** La note du complément de crédit offert au passage en Business (spec du 2026-10-27). */
 export const NOTE_COMPLEMENT_BUSINESS = 'complément du crédit offert au passage en Business';
 
@@ -335,6 +337,44 @@ export async function offrirAuCompteApplication(client: PoolClient, tenantId: st
   if ((pris.rowCount ?? 0) === 0) return 0;
   await bouger(client, tenantId, montant, 'offert', { note: NOTE_CREDIT_OFFERT });
   return montant;
+}
+
+/**
+ * Le crédit offert à l'ouverture du chat du site (Julien, 2026-12-24), pour un espace qui n'a pas de numéro à faire vérifier. La
+ * même offre que les deux autres : une par espace, quel que soit le canal (la clé primaire de `credits_offerts`), sous
+ * l'identifiant `chat:` et l'espace.
+ *
+ * 🔴 `parJour` EST LA SEULE BORNE CONTRE UNE RÉCOLTE PAR SCRIPT : rien, ici, ne prouve un vrai client. Elle vaut pour toute la
+ * plateforme, par jour de Paris, comptée sous un verrou commun, pris seulement quand l'offre est due : un widget enregistré de
+ * nouveau n'attend personne. Au-delà, rien n'est marqué, l'offre reste due au prochain enregistrement. `dernierDuJour` : celle-ci
+ * a épuisé la journée.
+ */
+export async function offrirALOuvertureDuChat(
+  client: PoolClient, tenantId: string, montantMicroEur: number, parJour: number,
+): Promise<{ offert: number; dernierDuJour: boolean }> {
+  const montant = Math.max(0, Math.round(montantMicroEur));
+  const due = montant > 0 && parJour > 0 && ((await client.query(
+    `select 1 where ${SANS_AGENCE_SQL} and not exists (select 1 from credits_offerts where tenant_id = $1)
+        and exists (select 1 from widgets w where w.tenant_id = $1 and w.actif and w.ouvre = 'site')`,
+    [tenantId],
+  )).rowCount ?? 0) > 0;
+  if (!due) return { offert: 0, dernierDuJour: false };
+  await client.query(`select pg_advisory_xact_lock(hashtext('credit-offert-chat'))`);
+  const pris = await client.query<{ rang: number }>(
+    `with jour as (
+       select count(*)::int as n from credits_offerts
+        where phone_number_id like 'chat:%' and offert_le >= date_trunc('day', now(), 'Europe/Paris')
+     )
+     insert into credits_offerts (tenant_id, phone_number_id, montant_micro_eur)
+     select $1, $2, $3 from jour where jour.n < $4
+     on conflict do nothing
+     returning (select n + 1 from jour) as rang`,
+    [tenantId, `chat:${tenantId}`, montant, parJour],
+  );
+  const rang = pris.rows[0]?.rang;
+  if (rang === undefined) return { offert: 0, dernierDuJour: false };
+  await bouger(client, tenantId, montant, 'offert', { note: NOTE_CREDIT_OFFERT_CHAT });
+  return { offert: montant, dernierDuJour: rang >= parJour };
 }
 
 /**

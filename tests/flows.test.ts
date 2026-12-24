@@ -191,6 +191,7 @@ function app(
       getById: async () => (opts.flow === undefined ? null : opts.flow),
       remove: async (id) => { cap.removed.push(id); return true; },
       alignFromMeta: async (id, _t, patch) => { cap.aligned.push({ id, ...patch }); return true; },
+      poserMetaId: async () => false,
       ...flows,
     },
     persistance: {

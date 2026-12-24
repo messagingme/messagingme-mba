@@ -5,6 +5,7 @@ import { estDemandeArret } from '../crm/consentement';
 import { lireJetonDeTest } from '../workflow/test-token';
 import { estUuid } from '../http/scope';
 import { refus, type Issue } from '../lib/issue';
+import { journaliser } from '../lib/journal';
 import { PgChannelsMeLinkStore } from '../channels-me/link-store.pg';
 import { PgWorkflowStore, etatDuScenario, type EtatScenario } from '../workflow/store.pg';
 import { PgWidgetStore, type DevenirWidget, type PositionWidget, type WidgetInput, type WidgetRow } from './store.pg';
@@ -489,9 +490,17 @@ export interface DepsWidgets {
   baseApi: AdresseParEspace;
   /** Le chat du site est-il ouvert à cet espace (`CHAT_SITE_ESPACES`) ? Absent : fermé. */
   chatDuSite?(tenantId: string): boolean;
+  /** Un widget vient d'être enregistré, et son chat est ouvert : le crédit de bienvenue de l'espace (`offrirCreditDuChat`). */
+  chatOuvert?(tenantId: string): Promise<void>;
 }
 
 export const chatOuvertA = (deps: DepsWidgets, tenantId: string): boolean => deps.chatDuSite?.(tenantId) === true;
+
+/** Signale un chat ouvert par l'enregistrement `r`. 🔴 Ne lève jamais : le widget est écrit, et son auteur doit le savoir. */
+export async function signalerLeChat(deps: DepsWidgets, tenantId: string, r: Issue<WidgetRow>): Promise<void> {
+  if (!r.ok || !r.valeur.actif || r.valeur.ouvre !== 'site' || !chatOuvertA(deps, tenantId)) return;
+  try { await deps.chatOuvert?.(tenantId); } catch (err) { journaliser('error', 'credit_du_chat_non_offert', { tenantId, err }); }
+}
 
 /**
  * La mise en vue des widgets d'un espace. 🔴 Le numéro est lu AVANT toute écriture : lu après, sa panne rendrait une

@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { scenariosQuiPortent } from '../workflow/scenarios-du-bloc.pg';
 import { fieldsOfScreens, screensOf } from '../meta/flow-json';
 import type { FlowField, FlowFieldType, FlowScreenDef } from '../meta/flow-json';
+import { neSansMeta } from '../../web/lib/partage/formulaire-chez-meta';
 
 export interface FlowRow {
   id: string;
@@ -13,6 +14,8 @@ export interface FlowRow {
    *  plusieurs ; null pour les anciens flows simples). */
   screens: FlowScreenDef[] | null;
   ref: string | null;
+  /** Son identifiant chez Meta, pour un formulaire né sans WhatsApp et ajouté depuis (`idChezMeta`). Absent de tous les autres. */
+  metaId?: string;
   /** Mapping champ -> user field du contact (clé champ -> clé user field). */
   mapping: Record<string, string> | null;
   /** Libellé du bouton final (Footer du dernier écran). null = défaut « Envoyer ». */
@@ -35,8 +38,9 @@ export interface FlowMappingRow {
 interface FlowDbRow {
   id: string; tenant_id: string; name: string; status: 'DRAFT' | 'PUBLISHED';
   fields: FlowField[]; elements: unknown; ref: string | null; mapping: Record<string, string> | null; cta: string | null;
-  created_at: Date; updated_at: Date;
+  meta_id: string | null; created_at: Date; updated_at: Date;
 }
+const COLONNES = 'id, tenant_id, name, status, fields, elements, ref, mapping, cta, meta_id, created_at, updated_at';
 
 /** Ligne brute -> FlowRow, partagé par la liste et la lecture unitaire. */
 function toFlowRow(r: FlowDbRow): FlowRow {
@@ -48,6 +52,7 @@ function toFlowRow(r: FlowDbRow): FlowRow {
     fields: r.fields,
     screens: screensOf(r.elements),
     ref: r.ref,
+    ...(r.meta_id !== null ? { metaId: r.meta_id } : {}),
     mapping: r.mapping,
     cta: r.cta,
     createdAt: r.created_at.toISOString(),
@@ -79,18 +84,19 @@ export class PgFlowStore {
 
   async list(tenantId: string): Promise<FlowRow[]> {
     const res = await this.pool.query<FlowDbRow>(
-      `select id, tenant_id, name, status, fields, elements, ref, mapping, cta, created_at, updated_at from flows
-       where tenant_id = $1 order by created_at desc`,
+      `select ${COLONNES} from flows where tenant_id = $1 order by created_at desc`,
       [tenantId],
     );
     return res.rows.map(toFlowRow);
   }
 
-  /** Un flow par id, filtré sur l'espace. null si absent ou d'un autre espace. */
+  /**
+   * Un flow par id, filtré sur l'espace. null si absent ou d'un autre espace. Par son identifiant chez Meta aussi : le bouton d'un modèle ne
+   * connaît que celui-là, et le chat du site ouvre le même formulaire.
+   */
   async getById(id: string, tenantId: string): Promise<FlowRow | null> {
     const res = await this.pool.query<FlowDbRow>(
-      `select id, tenant_id, name, status, fields, elements, ref, mapping, cta, created_at, updated_at from flows
-       where id = $1 and tenant_id = $2 limit 1`,
+      `select ${COLONNES} from flows where (id = $1 or meta_id = $1) and tenant_id = $2 limit 1`,
       [id, tenantId],
     );
     const r = res.rows[0];
@@ -116,11 +122,13 @@ export class PgFlowStore {
    * restent nuls, Meta ne renvoyant pas la structure : le formulaire est utilisable mais ses réponses n'alimentent
    * aucune fiche, faute de `ref`.
    * `on conflict do nothing` : l'id est une clé primaire globale, et deux espaces qui partagent un WABA voient le même
-   * flow ; le second ne doit ni provoquer un 500 ni voler la ligne du premier.
+   * flow ; le second ne doit ni provoquer un 500 ni voler la ligne du premier. Un formulaire porté chez Meta depuis ici y est
+   * connu par son `meta_id` : il ne s'importe pas non plus.
    */
   async insertExternal(input: { id: string; tenantId: string; name: string; status: 'DRAFT' | 'PUBLISHED' }): Promise<boolean> {
     const res = await this.pool.query(
-      `insert into flows (id, tenant_id, name, status) values ($1, $2, $3, $4) on conflict (id) do nothing`,
+      `insert into flows (id, tenant_id, name, status) select $1, $2, $3, $4
+        where not exists (select 1 from flows where meta_id = $1) on conflict (id) do nothing`,
       [input.id, input.tenantId, input.name, input.status],
     );
     return (res.rowCount ?? 0) > 0;
@@ -166,8 +174,8 @@ export class PgFlowStore {
   }
 
   /**
-   * Les formulaires PUBLIÉS de l'espace, réduits à ce qu'un message interactif désigne (l'assistant de l'agent de Meta
-   * les lit à chaque tour) : `list` ramènerait le contenu entier, images base64 comprises.
+   * Les formulaires PUBLIÉS de l'espace, réduits à ce qu'un bloc Formulaire désigne : `list` ramènerait le contenu entier,
+   * images base64 comprises.
    */
   async listPublies(tenantId: string): Promise<Array<{ id: string; nom: string }>> {
     const res = await this.pool.query<{ id: string; name: string }>(
@@ -177,9 +185,33 @@ export class PgFlowStore {
     return res.rows.map((r) => ({ id: r.id, nom: r.name }));
   }
 
-  /** Le flow est-il publié pour cet espace ? (vérification préalable de la route des templates) */
+  /** Les mêmes, tels que Meta les connaît : ce qu'un message de son agent peut ouvrir. Un formulaire absent de Meta n'y est pas. */
+  async listPubliesChezMeta(tenantId: string): Promise<Array<{ id: string; nom: string }>> {
+    const res = await this.pool.query<{ id: string; name: string; meta_id: string | null }>(
+      `select id, name, meta_id from flows where tenant_id = $1 and status = 'PUBLISHED' order by created_at desc`,
+      [tenantId],
+    );
+    return res.rows.flatMap((r) => (r.meta_id === null && neSansMeta(r.id) ? [] : [{ id: r.meta_id ?? r.id, nom: r.name }]));
+  }
+
+  /** Cet identifiant DE META est-il celui d'un formulaire publié de l'espace ? (bouton d'un modèle, message de l'agent de Meta) */
   async isPublished(flowId: string, tenantId: string): Promise<boolean> {
-    const res = await this.pool.query(`select 1 from flows where id = $1 and tenant_id = $2 and status = 'PUBLISHED'`, [flowId, tenantId]);
+    if (neSansMeta(flowId)) return false;
+    const res = await this.pool.query(`select 1 from flows where (id = $1 or meta_id = $1) and tenant_id = $2 and status = 'PUBLISHED'`, [flowId, tenantId]);
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Un formulaire né sans WhatsApp vient d'être publié chez Meta : son identifiant là-bas, une seule fois. Un « Rafraîchir » passé entre-temps
+   * l'aurait importé à part, sans son réglage : cette ligne-là s'en va. false : inconnu ici, ou déjà porté sous un autre. 🔴 Rejoué avec le
+   * même (la réponse de la base perdue après l'écriture), il rend vrai : sinon `porterFormulaire` déprécierait ce qui vient d'être publié.
+   */
+  async poserMetaId(id: string, tenantId: string, metaId: string): Promise<boolean> {
+    const res = await this.pool.query(
+      `with importe as (delete from flows where id = $3 and tenant_id = $2 and ref is null)
+       update flows set meta_id = $3, updated_at = now() where id = $1 and tenant_id = $2 and (meta_id is null or meta_id = $3)`,
+      [id, tenantId, metaId],
+    );
     return (res.rowCount ?? 0) > 0;
   }
 

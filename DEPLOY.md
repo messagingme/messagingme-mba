@@ -43,6 +43,9 @@ déployée (étape « Charger les fiches d'aide de cette version »).
   attendent (`chat-site-entrant`), le worker d'avant ne les lit pas.
   **Les fichiers des visiteurs** n'ont rien à poser : ils vivent dans le bucket privé des PDF de HubSpot, sept jours, 500 Mo par espace.
   `CHAT_SITE_FICHIERS_MO=0` retire le trombone sans fermer le chat.
+  **L'euro offert à son ouverture** n'a rien à poser non plus : vingt espaces par jour au plus, et une alerte Telegram à la vingtième offre.
+  `CREDIT_OFFERT_CHAT_PAR_JOUR=0` (conteneur) l'éteint sans toucher au crédit du numéro.
+  **Une image d'avant la 0381** enverrait à Meta notre identifiant d'un formulaire né sans WhatsApp : Meta le refuse, celui-là et lui seul.
 - **Les conversions de nos publicités** (pixel, lot 2, `src/pub/`), allumées : `META_PIXEL_ID` (public,
   `430064039366684`) et `META_CAPI_TOKEN` vivent dans `/opt/messagingme/.env.prod` SEULEMENT (seuls les workers
   envoient ; l'API réserve sans elles). Un seul des deux : éteint, sans refus au démarrage. 🔴 `META_CAPI_TOKEN` est une

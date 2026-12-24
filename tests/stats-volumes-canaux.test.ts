@@ -66,4 +66,13 @@ describe('PgStatsStore.volumesParCanal', () => {
       rcs: { envoyes: 0, recus: 0 },
     });
   });
+
+  it('le chat du site a son volume, dit seulement s’il a servi : la plupart des espaces ne l’ont pas (2026-12-24)', async () => {
+    const { pool } = fauxPool([{ canal: 'site', envoyes: '4', recus: '7' }]);
+    expect(await new PgStatsStore(pool).volumesParCanal('espace-a', 30)).toEqual({
+      whatsapp: { envoyes: 0, recus: 0 },
+      rcs: { envoyes: 0, recus: 0 },
+      site: { envoyes: 4, recus: 7 },
+    });
+  });
 });

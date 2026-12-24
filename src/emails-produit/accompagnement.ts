@@ -31,6 +31,8 @@ export interface EspaceAccompagne {
   creeLe: Date;
   /** Le premier numéro WhatsApp connecté de l'espace, `null` s'il n'en a pas. */
   numeroDepuis: Date | null;
+  /** Le chat de son site est ouvert (une bulle active qui l'ouvre) : il a un canal, le numéro ne lui manque pas. Absent : non. */
+  chatOuvert?: boolean;
 }
 
 export interface DepsAccompagnement {
@@ -59,7 +61,7 @@ export async function balayerAccompagnement(d: DepsAccompagnement): Promise<numb
         n += 1;
       }
       if (e.numeroDepuis === null) {
-        if (due(age, JOUR)) {
+        if (e.chatOuvert !== true && due(age, JOUR)) {
           await d.emettre({ cle: 'relance_numero', tenantId: e.tenantId, occasion: 'relance_numero', a: 'admins', valeurs: { lien_numero: d.pages.numero } });
           n += 1;
         }

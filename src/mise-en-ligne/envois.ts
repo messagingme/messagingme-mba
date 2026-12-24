@@ -54,10 +54,12 @@ import { BAIL_PUBLICATION_MS, CAUSES_DE_PANNE, type PublicationMba } from '../mb
 import { NOM_CONNECTEUR_RELAIS, outilsSansRetour, type Geste } from '../mba/publication';
 import type { OutilMbaVue } from '../../web/lib/partage/outils-mba';
 import { refusDeSuppression, supprimerScenarioDeLaConsole, type WorkflowRouteDeps } from '../http/workflows';
+import { ID_FORMULAIRE } from '../workflow/recette';
 import { canalDOuverture, type OutilQuiVise, type PgWorkflowStore } from '../workflow/store.pg';
 import { ecransLisibles, refusDeMetaFormulaire, type ConditionLisible, type EcranLisible } from '../flow/lecture';
 import { WHATSAPP_OPTIN_FIELD_KEY } from '../crm/fields';
 import { libelleDEcran, libelleFinal, type FlowFieldType } from '../meta/flow-json';
+import { idChezMeta, neSansMeta } from '../../web/lib/partage/formulaire-chez-meta';
 import type { FlowRow } from '../flow/store.pg';
 import {
   RAYON_DE_L_ECRAN, avertir, jugerModificationAutomation, lireChangementsAutomation, modifierAutomation, type AutomationRouteDeps,
@@ -682,7 +684,11 @@ export type EnvoiGarde =
     json?: FormulaireJsonLu;
   }
   /** Un formulaire publié retiré (Meta le déprécie), et les scénarios qui l'envoient. */
-  | { type: 'retrait_formulaire'; nom: string; formulaire: string; formulaireNom: string; scenarios: string[] }
+  | {
+    type: 'retrait_formulaire'; nom: string; formulaire: string; formulaireNom: string; scenarios: string[];
+    /** Né sans WhatsApp puis ajouté : le clic le déprécie aussi chez Meta. Absent pour tout autre. */
+    ajouteAWhatsapp?: true;
+  }
   /**
    * Une automation allumée, ou changée en restant allumée (B10, livraison 7d) : le réglage JUGÉ entier (`reglage`, ce que le
    * clic écrit) ; ce que la page en dit (le déclencheur en mots, le scénario lancé, l'anti-rebond et le plafond que le
@@ -1887,8 +1893,8 @@ export interface FormulaireJsonLu {
 }
 
 const FORMULAIRE_INTROUVABLE = 'formulaire introuvable dans cet espace (list_whatsapp_forms)';
-/** L'identifiant d'un formulaire : celui de Meta, des chiffres. */
-const estIdFormulaire = (s: string): boolean => /^[0-9]{1,40}$/.test(s);
+/** L'identifiant d'un formulaire : celui de Meta (des chiffres), ou le nôtre pour un formulaire né sans WhatsApp. */
+const estIdFormulaire = (s: string): boolean => ID_FORMULAIRE.test(s);
 /** L'empreinte du contenu entier d'un formulaire : ses écrans (les images comprises), son rangement, son bouton final. */
 const empreinteDuContenu = (f: FlowRow): string =>
   createHash('sha256').update(canonique({ screens: f.screens, mapping: f.mapping, cta: f.cta })).digest('hex');
@@ -1967,8 +1973,10 @@ async function releverRetraitFormulaire(deps: DepsEnvoisAuOui, tenant: string, f
   return {
     ok: true,
     valeur: {
-      type: 'retrait_formulaire', nom: 'un formulaire retiré', formulaire, formulaireNom: f.name,
-      scenarios: await deps.formulaires.flows.scenariosQuiEnvoient(tenant, formulaire),
+      // Sous notre identifiant, le seul que les scénarios connaissent : Claude a pu donner celui de Meta.
+      type: 'retrait_formulaire', nom: 'un formulaire retiré', formulaire: f.id, formulaireNom: f.name,
+      scenarios: await deps.formulaires.flows.scenariosQuiEnvoient(tenant, f.id),
+      ...(neSansMeta(f.id) && idChezMeta(f) !== null ? { ajouteAWhatsapp: true as const } : {}),
     },
   };
 }
@@ -2004,9 +2012,12 @@ async function executerFormulaire(
       // passe pas), puis publié. Un brouillon retouché dans WhatsApp Manager, ou une mise à jour arrivée chez Meta sans sa
       // copie ici, ne part donc jamais sans avoir été vu.
       if (!f.screens || !f.ref || f.name !== g.formulaireNom || empreinteDuContenu(f) !== g.contenu) return modifiee;
-      await (await deps.formulaires.meta.flowClientForTenant(tenant)).updateDraft(g.formulaire, {
-        name: f.name, screens: f.screens, ref: f.ref, ...(f.cta ? { cta: f.cta } : {}),
-      });
+      // Né sans WhatsApp, il n'a pas de brouillon là-bas : sa ligne est tout ce qui se publie.
+      if (!neSansMeta(f.id)) {
+        await (await deps.formulaires.meta.flowClientForTenant(tenant)).updateDraft(g.formulaire, {
+          name: f.name, screens: f.screens, ref: f.ref, ...(f.cta ? { cta: f.cta } : {}),
+        });
+      }
       const r = await publierFormulaire(deps.formulaires, tenant, g.formulaire);
       return r.ok ? { ok: true, etat: 'formulaire_publie' } : { ok: false, code: 'not_found', message: `${r.erreur} : ${rien}` };
     }
@@ -3244,7 +3255,9 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
   }
   if (g.type === 'publication_formulaire') {
     return [
-      `Le formulaire ${nomSur(g.formulaireNom)} est publié chez Meta dès votre clic : il pourra partir vers vos contacts, et il ne se modifiera plus (pour le changer, on le duplique).`,
+      neSansMeta(g.formulaire)
+        ? `Le formulaire ${nomSur(g.formulaireNom)} est publié dès votre clic : il pourra s’afficher dans le chat de votre site, et il ne se modifiera plus (pour le changer, on le duplique).`
+        : `Le formulaire ${nomSur(g.formulaireNom)} est publié chez Meta dès votre clic : il pourra partir vers vos contacts, et il ne se modifiera plus (pour le changer, on le duplique).`,
       ...(g.scenarios.length > 0
         ? [`Les scénarios ${scenariosNommes(g.scenarios)} l’envoient : chaque contact qu’ils atteignent le recevra tel que décrit ici.`]
         : []),
@@ -3255,7 +3268,9 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
   }
   if (g.type === 'retrait_formulaire') {
     return [
-      `Le formulaire ${nomSur(g.formulaireNom)} est retiré chez Meta dès votre clic : il ne s’envoie plus, et une application qui l’envoie par l’API reçoit une erreur.`,
+      neSansMeta(g.formulaire) && !g.ajouteAWhatsapp
+        ? `Le formulaire ${nomSur(g.formulaireNom)} est retiré dès votre clic : il ne s’envoie plus.`
+        : `Le formulaire ${nomSur(g.formulaireNom)} est retiré chez Meta dès votre clic : il ne s’envoie plus, et une application qui l’envoie par l’API reçoit une erreur.`,
       ...(g.scenarios.length > 0
         ? [`Les scénarios ${scenariosNommes(g.scenarios)} l’envoient : leur bloc « Formulaire » échouera, sans rien envoyer, tant qu’un autre formulaire n’est pas choisi.`]
         : []),

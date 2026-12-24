@@ -42,7 +42,7 @@ describe.skipIf(!url)('l’activation des espaces (lot 0 du CSM virtuel)', () =>
 
   it('🔴 chaque étape, posée une à une, se lit à sa date ; ce qui ne compte pas reste écarté', async () => {
     const t = await espace('itest-activation-etapes');
-    const vide = { numero: null, agent: null, scenario: null, automation: null, bulle: null, modele: null, conversation: null };
+    const vide = { numero: null, chat: null, agent: null, scenario: null, automation: null, bulle: null, modele: null, conversation: null };
     expect((await lire(t))?.etapes).toEqual(vide);
 
     const waba = `itest-act-${randomUUID()}`;
@@ -79,6 +79,16 @@ describe.skipIf(!url)('l’activation des espaces (lot 0 du CSM virtuel)', () =>
 
     await pool.query(`insert into widgets (tenant_id, code, nom, phrase, created_at) values ($1, gen_random_uuid()::text, 'itest', gen_random_uuid()::text, $2)`, [t, D(7)]);
 
+    // Le chat du site (2026-12-24) : une bulle éteinte, ou qui ouvre WhatsApp, ne compte pas ; ouverte, la date de sa création.
+    const chat = (actif: boolean, ouvre: 'site' | 'whatsapp', le: Date) => pool.query(
+      `insert into widgets (tenant_id, code, nom, phrase, actif, ouvre, created_at) values ($1, gen_random_uuid()::text, 'itest', gen_random_uuid()::text, $2, $3, $4)`,
+      [t, actif, ouvre, le],
+    );
+    await chat(false, 'site', D(8));
+    await chat(true, 'whatsapp', D(9));
+    expect((await lire(t))?.etapes.chat).toBeNull();
+    await chat(true, 'site', D(10));
+
     // Une conversation d'essai ne compte ni pour le modèle ni pour l'entrant ; un texte sortant n'est pas un modèle.
     const essai = (await pool.query<{ id: string }>(
       `insert into conversations (tenant_id, wa_id, last_message_at, is_test) values ($1, '33600000001', now(), true) returning id`, [t],
@@ -95,7 +105,7 @@ describe.skipIf(!url)('l’activation des espaces (lot 0 du CSM virtuel)', () =>
 
     const l = (await lire(t))!;
     expect(l.etapes).toEqual({
-      numero: D(2).toISOString(), agent: D(3).toISOString(), scenario: D(5).toISOString(), automation: D(6).toISOString(),
+      numero: D(2).toISOString(), chat: D(10).toISOString(), agent: D(3).toISOString(), scenario: D(5).toISOString(), automation: D(6).toISOString(),
       bulle: D(7).toISOString(), modele: D(8).toISOString(), conversation: D(9).toISOString(),
     });
     expect(l.numeroStatut).toBe('CONNECTED');

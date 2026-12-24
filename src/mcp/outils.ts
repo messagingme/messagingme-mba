@@ -31,7 +31,7 @@ import { LONGUEUR_MAX_ETIQUETTE, nettoyerEtiquettes, type PoseEtiquette } from '
 import {
   DEBUT_AVATAR, MAX_AVATAR_URL, MAX_LIBELLE_WIDGET, MAX_NOM_WIDGET, MAX_PAR_HEURE_WIDGET, MAX_PHRASE_WIDGET,
   MOTIF_COULEUR, POSITIONS_WIDGET,
-  creerWidget, listerEnVue, miseEnVue, modifierWidget,
+  creerWidget, listerEnVue, miseEnVue, modifierWidget, signalerLeChat,
   type ChampWidget, type DepsWidgets,
 } from '../widgets/gestion';
 import type { WorkflowResumeRow } from '../workflow/store.pg';
@@ -1571,7 +1571,10 @@ export const OUTILS: OutilMcp[] = [
       // Le reste est la saisie de la route, telle quelle : une clé inconnue y est refusée, `tenantId` compris.
       const corps = Object.fromEntries(Object.entries(args).filter(([cle]) => cle !== 'widget_id'));
       const vue = await miseEnVue(deps.widgets, tenantId);
-      return { widget: vue(valeurOuRefus(await modifierWidget(deps.widgets.gestion, tenantId, id, corps))) };
+      const r = await modifierWidget(deps.widgets.gestion, tenantId, id, corps);
+      // Claude ne crée pas de chat du site, mais il peut en rallumer un.
+      await signalerLeChat(deps.widgets, tenantId, r);
+      return { widget: vue(valeurOuRefus(r)) };
     },
   },
   /*

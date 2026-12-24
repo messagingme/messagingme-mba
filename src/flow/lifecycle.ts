@@ -89,6 +89,32 @@ export async function creerFormulaire(
 }
 
 /**
+ * Porte chez Meta un formulaire né sans WhatsApp : créé, PUBLIÉ, puis son identifiant là-bas écrit ici par `poser`, dans cet ordre, pour
+ * qu'un identifiant écrit veuille toujours dire « publié chez Meta ». Rend cet identifiant, ou null si `poser` n'a rien écrit (porté
+ * entre-temps, ou supprimé). 🔴 Ce qui n'aboutit pas ne reste pas vivant chez Meta : un brouillon s'efface, un formulaire publié se
+ * déprécie (une publication dont la réponse s'est perdue comprise), sinon « Rafraîchir » l'importerait comme un inconnu.
+ */
+export async function porterFormulaire(
+  meta: Pick<MetaFlowClient, 'create' | 'publish' | 'delete' | 'deprecate'>, wabaId: string, input: CreateFlowInput, poser: (metaId: string) => Promise<boolean>,
+): Promise<string | null> {
+  const { id } = await meta.create(wabaId, input);
+  const oublier = (erreur: unknown): void => { journaliser('error', 'formulaire_porte_non_retire', { flowId: id, err: erreur }); };
+  try {
+    await meta.publish(id);
+  } catch (err) {
+    await meta.delete(id).catch(() => meta.deprecate(id)).catch(oublier);
+    throw err;
+  }
+  let pose = false;
+  try {
+    pose = await confirmerLocalement(() => poser(id));
+  } finally {
+    if (!pose) await meta.deprecate(id).catch(oublier);
+  }
+  return pose ? id : null;
+}
+
+/**
  * Met à jour le brouillon distant, puis sa copie locale. Rejouer la confirmation locale est sûr ; en cas d'échec
  * durable, la même modification peut être renvoyée puisque l'identifiant Meta ne change pas.
  */

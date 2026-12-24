@@ -65,7 +65,7 @@ describe('le régler', () => {
     couleur: '#25d366', position: 'bas_droite', libelle: null, avatarUrl: null, badge: true, actif: true, maxParHeure: null, ouvre: 'whatsapp',
     chat: null, createdAt: '', updatedAt: '', ...sur,
   });
-  function monter(chatDuSite: ((tenantId: string) => boolean) | undefined, widgets: WidgetRow[] = []) {
+  function monter(chatDuSite: ((tenantId: string) => boolean) | undefined, widgets: WidgetRow[] = [], chatOuvert?: (tenantId: string) => Promise<void>) {
     const ecrits: WidgetInput[] = [];
     const ecrire = async (_t: string, w: WidgetInput) => { ecrits.push(w); return ligne({ ...w }); };
     const gestion: DepsGestionWidgets = {
@@ -75,7 +75,7 @@ describe('le régler', () => {
     };
     const server = buildServer({
       queue: new FakeQueue(), auth: { users: { findIdentity: async () => null }, secret: SECRET },
-      widgets: { gestion, numero: async () => null, baseApi: async () => API, ...(chatDuSite ? { chatDuSite } : {}) },
+      widgets: { gestion, numero: async () => null, baseApi: async () => API, ...(chatDuSite ? { chatDuSite } : {}), ...(chatOuvert ? { chatOuvert } : {}) },
     });
     const appeler = async (method: 'GET' | 'POST' | 'PATCH', payload?: Record<string, unknown>) => {
       const r = await server.inject({
@@ -96,6 +96,26 @@ describe('le régler', () => {
     expect(cree.corps.widget).toMatchObject({
       chat: { ouvre: 'site', reglage: { ...REGLAGE, confidentialite: null }, essai: `${API}/chat/k7m2p3q4r5s6/essai` },
     });
+  });
+
+  it('🔴 un chat ouvert se signale (son crédit de bienvenue) ; une bulle WhatsApp, un chat éteint ou un refus, non (2026-12-24)', async () => {
+    const signales: string[] = [];
+    const signaler = async (t: string) => { signales.push(t); };
+    const m = monter(() => true, [ligne()], signaler);
+    await m.appeler('POST', { ...NEUF, phrase: 'Bonjour depuis la vitrine' });
+    await m.appeler('PATCH', { nom: 'Blog' });
+    await m.appeler('PATCH', { ouvre: 'site', actif: false });
+    await m.appeler('PATCH', { ouvre: 'site', phrase: '' });
+    expect(signales).toEqual([]);
+    expect((await m.appeler('PATCH', { ouvre: 'site' })).statut).toBe(200);
+    expect((await m.appeler('POST', { ...NEUF, phrase: 'Bonjour depuis la boutique', ouvre: 'site' })).statut).toBe(201);
+    expect(signales).toEqual(['t1', 't1']);
+  });
+
+  it('🔴 le crédit qui échoue n’empêche jamais d’enregistrer le chat (2026-12-24)', async () => {
+    const m = monter(() => true, [], async () => { throw new Error('base muette'); });
+    expect((await m.appeler('POST', { ...NEUF, ouvre: 'site' })).statut).toBe(201);
+    expect(m.ecrits).toHaveLength(1);
   });
 
   it('🔴 modifier autre chose garde le chat, et le chat se modifie seul', async () => {

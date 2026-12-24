@@ -11,12 +11,14 @@ import { STATUT_REFUS_OFFRE, corpsRefusFonction } from './refus';
  *
  * Elle relit l'espace par `scopeTenant` et non par `espaceVerifie` : si l'étape d'espace a déjà refusé, elle n'a rien à
  * faire, et ne doit surtout pas lever une 500 par-dessus le 403.
+ *
+ * `saufPour` : les espaces qu'elle laisse passer quelle que soit leur offre. Son seul usage est au registre, pour le chat du site.
  */
-export function etapeOffre(fonction: Fonction, offres: SourceOffres) {
+export function etapeOffre(fonction: Fonction, offres: SourceOffres, saufPour: (tenantId: string) => boolean = () => false) {
   return async function etapeOffreDuModule(req: FastifyRequest, reply: FastifyReply): Promise<void> {
     if (reply.sent) return;
     const tenant = scopeTenant(req);
-    if (tenant === null) return;
+    if (tenant === null || saufPour(tenant)) return;
     const { droits } = await offres.offreDe(tenant);
     if (!droits.fonctions.has(fonction)) await reply.code(STATUT_REFUS_OFFRE).send(corpsRefusFonction(fonction));
   };

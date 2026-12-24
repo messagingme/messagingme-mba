@@ -1013,6 +1013,13 @@ describe('GET /tenants/:t/accueil/volumes', () => {
     await a.close();
   });
 
+  it('le volume du chat du site, là où il a servi ; ailleurs, la réponse est celle d’avant (2026-12-24)', async () => {
+    const a = app({ stats: { stats: { volumesParCanal: async (tenant) => ({ ...parEspace[tenant]!, site: { envoyes: 4, recus: 7 } }) } } });
+    const res = await a.inject({ method: 'GET', url: '/tenants/t1/accueil/volumes', ...h(adminTok) });
+    expect(res.json()).toEqual({ jours: 30, ...parEspace.t1, site: { envoyes: 4, recus: 7 } });
+    await a.close();
+  });
+
   it('🔴 isolation : chaque espace lit SES chiffres, et l espace d à côté est refusé sans lecture', async () => {
     const vus: string[] = [];
     const a = app({ stats: { stats: { volumesParCanal: async (tenant) => { vus.push(tenant); return parEspace[tenant]!; } } } });

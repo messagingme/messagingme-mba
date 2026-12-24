@@ -7,11 +7,12 @@
 
 /**
  * Les étapes que la base sait dater, dans l'ordre du parcours. Le « premier modèle approuvé » ne se lit pas en base
- * (les modèles vivent chez Meta) : le premier modèle ENVOYÉ le remplace. L'agent activé et l'automation allumée n'ont
- * pas de date propre : la création de l'objet en tient lieu, une borne basse (`borneBasse`).
+ * (les modèles vivent chez Meta) : le premier modèle ENVOYÉ le remplace. Le chat ouvert, l'agent activé et l'automation
+ * allumée n'ont pas de date propre : la création de l'objet en tient lieu, une borne basse (`borneBasse`).
  */
 export const ETAPES_ACTIVATION = [
   { cle: 'numero', fr: 'Numéro relié', en: 'Number connected', borneBasse: false },
+  { cle: 'chat', fr: 'Chat du site ouvert', en: 'Site chat open', borneBasse: true },
   { cle: 'agent', fr: 'Agent IA actif', en: 'AI agent active', borneBasse: true },
   { cle: 'scenario', fr: 'Scénario publié', en: 'Scenario published', borneBasse: false },
   { cle: 'automation', fr: 'Automation allumée', en: 'Automation on', borneBasse: true },
@@ -106,7 +107,8 @@ export interface LigneActivation {
   /** D'où vient l'inscription (« source | page d'entrée ») ; `null` ou absente (API d'avant) : inconnue. */
   provenance?: string | null;
   essai: { etat: EtatEssai; finLe: string | null };
-  etapes: Record<EtapeActivation, string | null>;
+  /** `chat` manque à une API d'avant le 2026-12-24 : lu comme pas atteint. */
+  etapes: Record<Exclude<EtapeActivation, 'chat'>, string | null> & { chat?: string | null };
 }
 
 export interface VueActivation {
@@ -124,7 +126,7 @@ export const DOMAINE_INTERNE = '@messagingme.fr';
 export function entonnoir(lignes: readonly Pick<LigneActivation, 'etapes'>[]): { cle: 'inscription' | EtapeActivation; nombre: number }[] {
   return [
     { cle: 'inscription', nombre: lignes.length },
-    ...ETAPES_ACTIVATION.map((e) => ({ cle: e.cle, nombre: lignes.filter((l) => l.etapes[e.cle] !== null).length })),
+    ...ETAPES_ACTIVATION.map((e) => ({ cle: e.cle, nombre: lignes.filter((l) => (l.etapes[e.cle] ?? null) !== null).length })),
   ];
 }
 

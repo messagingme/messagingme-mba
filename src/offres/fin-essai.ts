@@ -17,7 +17,7 @@ import type { Offre } from './offres';
 export interface DepsFinEssai {
   /**
    * Lance les essais EN ATTENTE dont l'espace a désormais son numéro (`PgEssaisStore.lancerEnAttente`, 2026-12-18 :
-   * « l'essai démarre quand il a branché un numéro »).
+   * « l'essai démarre quand il a branché un numéro »), ou un premier visiteur sur son chat (2026-12-24).
    */
   lancerEnAttente(): Promise<EssaiATraiter[]>;
   reclamerUneFin(): Promise<EssaiATraiter | null>;
@@ -35,14 +35,15 @@ export interface DepsFinEssai {
 const nom = (f: EssaiATraiter['formule']): string => (f === 'solo' ? 'Solo' : 'Pro');
 
 /**
- * Un passage : les essais en attente lancés (leur numéro connecté), au plus `max` fins traitées, puis au plus `max`
+ * Un passage : les essais en attente lancés (leur numéro connecté, ou leur premier visiteur), au plus `max` fins traitées, puis au plus `max`
  * rappels. Rend ce qui a été fait, pour le journal.
  */
 export async function balayerEssais(d: DepsFinEssai, max = 50): Promise<{ lances: number; fins: number; rappels: number }> {
   const lances = await d.lancerEnAttente();
   for (const e of lances) {
     // L'essai est lancé en base : une alerte qui échoue (Telegram) ne doit ni le défaire ni retenir les fins qui suivent.
-    await d.alerter(`Essai ${nom(e.formule)} lancé : le numéro de l’espace ${e.tenantId} est connecté, essai jusqu’au ${e.finLe.toISOString().slice(0, 10)}.`, e.tenantId)
+    const canal = e.parLeChat ? `un premier message est arrivé sur le chat du site de l’espace ${e.tenantId}` : `le numéro de l’espace ${e.tenantId} est connecté`;
+    await d.alerter(`Essai ${nom(e.formule)} lancé : ${canal}, essai jusqu’au ${e.finLe.toISOString().slice(0, 10)}.`, e.tenantId)
       .catch((err: unknown) => journaliser('warn', 'essai_lance_alerte_perdue', { tenantId: e.tenantId, err: String(err) }));
   }
   let fins = 0;

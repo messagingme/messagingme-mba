@@ -7,7 +7,7 @@ const MAINTENANT = Date.parse('2026-12-17T12:00:00Z');
 const jours = (n: number) => new Date(MAINTENANT + n * 86_400_000);
 
 /** Un faux magasin qui tient UN essai, comme la colonne : posé une fois, jamais repoussé. */
-function monter(o: { offre?: Offre; dejaAbonne?: boolean; essai?: EssaiEspace | null; soloEnVente?: boolean; application?: boolean; numero?: boolean } = {}) {
+function monter(o: { offre?: Offre; dejaAbonne?: boolean; essai?: EssaiEspace | null; soloEnVente?: boolean; application?: boolean; numero?: boolean; chat?: boolean } = {}) {
   let essai = o.essai ?? null;
   // Un numéro rattaché : l'essai part tout de suite ; sans lui, il attend (`finLe` nul) et sa formule se change.
   const numero = o.numero ?? true;
@@ -32,6 +32,7 @@ function monter(o: { offre?: Offre; dejaAbonne?: boolean; essai?: EssaiEspace | 
     invalider: (t) => { cap.invalides.push(t); },
     alerter: async (texte) => { cap.alertes.push(texte); },
     maintenant: () => MAINTENANT,
+    ...(o.chat ? { chatDuSite: (t: string) => t === T } : {}),
   };
   return { d, cap };
 }
@@ -112,5 +113,15 @@ describe('l’essai démarre à la connexion du numéro (Julien, 2026-12-18)', (
     expect(await abandonnerEssai(lance.d, T)).toMatchObject({ ok: false, statut: 409, details: { code: 'essai_demarre' } });
     // Sans essai, revenir en Free ne fait rien, et le dit.
     expect(await abandonnerEssai(monter().d, T)).toEqual({ ok: true, valeur: { abandonne: false } });
+  });
+
+  it('🔴 un espace à qui le chat du site est permis : ni l’alerte ni le refus ne parlent du seul numéro (2026-12-24)', async () => {
+    const attend = monter({ numero: false, chat: true });
+    await ouvrirEssai(attend.d, T, 'solo');
+    expect(attend.cap.alertes).toEqual([expect.stringContaining('démarrera à la connexion du numéro ou au premier message du chat du site')]);
+    const lance = monter({ essai: { formule: 'solo', debutLe: jours(-1), finLe: jours(6) }, chat: true });
+    const refuse = await abandonnerEssai(lance.d, T);
+    expect(refuse).toMatchObject({ ok: false, statut: 409, details: { code: 'essai_demarre' } });
+    expect(refuse.ok ? '' : refuse.erreur).toBe('Votre essai a déjà démarré : il va jusqu’à son terme, puis votre espace revient en Free de lui-même.');
   });
 });

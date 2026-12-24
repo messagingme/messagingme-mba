@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { journaliser } from '../lib/journal';
 import type { FastifyInstance } from 'fastify';
-import { fieldsOfScreens, isFlowFieldType, isChoiceFieldType, MAX_SCREENS } from '../meta/flow-json';
+import { fieldsOfScreens, isFlowFieldType, isChoiceFieldType, MAX_SCREENS, titreDEcran } from '../meta/flow-json';
 import type { FlowElementInput, FlowField, FlowScreenInput, FlowScreenDef, FlowFieldElInput, VisibleIfInput } from '../meta/flow-json';
 import type { MetaFlowClient } from '../meta/flows';
 import { FlowJsonInvalidError, type ErreurDeFlowJson } from '../meta/flows';
@@ -11,12 +11,13 @@ import type { FlowRow } from '../flow/store.pg';
 import type { UserFieldDef } from '../crm/types';
 import { preparerFormulaire } from '../flow/preparation';
 import type { FormulaireALire } from '../flow/preparation';
-import { creerFormulaire, mettreAJourFormulaire } from '../flow/lifecycle';
-import type { PersistanceFormulaire } from '../flow/lifecycle';
+import { creerFormulaire, mettreAJourFormulaire, porterFormulaire } from '../flow/lifecycle';
+import type { FormulaireLocal, PersistanceFormulaire } from '../flow/lifecycle';
 import type { Guard } from '../auth/middleware';
 import { espaceVerifie, nonEmpty } from './scope';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import { couperSansDemi } from '../lib/couper';
+import { idChezMeta, neSansMeta, nouvelIdDeFormulaire } from '../../web/lib/partage/formulaire-chez-meta';
 
 /** Ce que les routes lisent et écrivent des flows enregistrés en local. */
 export interface FlowsDep {
@@ -29,6 +30,8 @@ export interface FlowsDep {
   remove(flowId: string, tenantId: string): Promise<boolean>;
   /** Réconciliation : aligne nom + statut d'un flow local sur Meta. true si la ligne a vraiment changé. */
   alignFromMeta(flowId: string, tenantId: string, patch: { name: string; status: 'DRAFT' | 'PUBLISHED' }): Promise<boolean>;
+  /** Un formulaire né sans WhatsApp est désormais publié chez Meta, sous cet identifiant. false : inconnu, ou déjà porté. */
+  poserMetaId(flowId: string, tenantId: string, metaId: string): Promise<boolean>;
 }
 
 export interface FlowRouteDeps {
@@ -51,6 +54,8 @@ export interface FlowRouteDeps {
    * `src/mba/messages-interactifs.ts`) : `[]` pour un espace sans agent, lève si Meta est en panne.
    */
   messagesInteractifsDuFormulaire(tenantId: string, flowId: string): Promise<string[]>;
+  /** Le chat du site est-il ouvert à cet espace (`CHAT_SITE_ESPACES`) ? Ses formulaires naissent alors sans WhatsApp. Absent : fermé. */
+  chatDuSite?(tenantId: string): boolean;
 }
 
 const IMG_MAX = 400 * 1024; // base64 borné (~300 Ko binaire) : l'image Flow s'embarque dans le flow_json
@@ -153,7 +158,11 @@ export interface FormulaireEcrit { id: string; status: string; name: string; fie
 /** Les éléments qu'un formulaire renvoie et le champ de la fiche où chacun s'écrit (`source` : d'où vient la lecture). */
 export interface SortiesLues { source: 'messagingme' | 'meta'; sorties: Array<{ cle: string; libelle: string; cible: string }> }
 
-type DepsEcriture = Pick<FlowRouteDeps, 'meta' | 'repo' | 'persistance' | 'champs'>;
+type DepsEcriture = Pick<FlowRouteDeps, 'meta' | 'repo' | 'persistance' | 'champs' | 'chatDuSite'>;
+
+/** L'identifiant d'un formulaire qui naît sans WhatsApp, là où le chat du site est ouvert ; ailleurs, null. */
+const idSansWhatsApp = (deps: Pick<FlowRouteDeps, 'chatDuSite'>, tenant: string): string | null =>
+  (deps.chatDuSite?.(tenant) === true ? nouvelIdDeFormulaire(randomUUID().replaceAll('-', '')) : null);
 
 /** Le nom, les écrans lus et le bouton final d'un corps de création ou de modification, ou le refus qui dit ce qui manque. */
 function lireCorps(saisie: unknown): Issue<{ name: string; parsed: FormulaireALire; cta: string | undefined }> {
@@ -172,33 +181,28 @@ function lireCorps(saisie: unknown): Issue<{ name: string; parsed: FormulaireALi
  */
 
 /** Crée un formulaire : un brouillon chez Meta, puis sa ligne et les champs de la fiche qu'il range. Les clés se dérivent,
- *  un `ref` neuf discrimine son retour. */
+ *  un `ref` neuf discrimine son retour. Sans compte WhatsApp, mais avec le chat du site : la ligne seule. */
 export async function creerFormulaireDepuisSaisie(deps: DepsEcriture, tenant: string, saisie: unknown): Promise<Issue<FormulaireEcrit>> {
   const corps = lireCorps(saisie);
   if (!corps.ok) return corps;
   const { name, parsed, cta } = corps.valeur;
 
   const wabaId = await deps.repo.getTenantWabaId(tenant);
-  if (!wabaId) return refus(400, SANS_WABA);
+  const idIci = wabaId ? null : idSansWhatsApp(deps, tenant);
+  if (!wabaId && idIci === null) return refus(400, SANS_WABA);
 
   const prepare = await preparerFormulaire(deps.champs, tenant, parsed); // lecture seule avant tout appel Meta
   if ('error' in prepare) return refus(400, prepare.error);
   const formulaire = prepare.formulaire;
 
   const ref = randomUUID();
-  const meta = await deps.meta.flowClientForTenant(tenant);
-  const metaInput = { name, screens: formulaire.screens, ref, ...(cta ? { cta } : {}) };
-  const { id, status } = await creerFormulaire(
-    { meta, local: deps.persistance },
-    wabaId,
-    { tenantId: tenant, name, screens: formulaire.screens, ref, mapping: formulaire.mapping, ...(cta ? { cta } : {}), champsAAssurer: formulaire.champsAAssurer },
-    metaInput,
-  );
+  const local = { tenantId: tenant, name, screens: formulaire.screens, ref, mapping: formulaire.mapping, ...(cta ? { cta } : {}), champsAAssurer: formulaire.champsAAssurer };
+  const { id, status } = await creerIciOuChezMeta(deps, wabaId, idIci, local);
   return { ok: true, valeur: { id, status, name, fields: formulaire.fields } };
 }
 
 /** Remplace un brouillon : son flow_json chez Meta (/assets) puis sa ligne, sous le même `ref`. Un formulaire publié est
- *  immuable (409). */
+ *  immuable (409). Né sans WhatsApp : sa ligne seule. */
 export async function modifierBrouillon(
   deps: DepsEcriture & { flows: Pick<FlowsDep, 'getById'> }, tenant: string, flowId: string, saisie: unknown,
 ): Promise<Issue<FormulaireEcrit>> {
@@ -213,8 +217,8 @@ export async function modifierBrouillon(
   // Symétrique au garde-fou de la duplication (422).
   if (!existing.screens) return refus(422, 'flow antérieur au modèle riche : à recréer plutôt qu\'à éditer');
 
-  const wabaId = await deps.repo.getTenantWabaId(tenant);
-  if (!wabaId) return refus(400, SANS_WABA);
+  const ici = neSansMeta(existing.id);
+  if (!ici && !(await deps.repo.getTenantWabaId(tenant))) return refus(400, SANS_WABA);
 
   const prepare = await preparerFormulaire(deps.champs, tenant, parsed);
   if ('error' in prepare) return refus(400, prepare.error);
@@ -222,26 +226,28 @@ export async function modifierBrouillon(
 
   // On garde le même ref (le flow Meta est le même id ; findByRef du webhook ne doit pas être orphelin).
   const ref = existing.ref ?? randomUUID();
-  const meta = await deps.meta.flowClientForTenant(tenant);
-  const metaInput = { name, screens: formulaire.screens, ref, ...(cta ? { cta } : {}) };
-  await mettreAJourFormulaire(
-    { meta, local: deps.persistance },
-    { tenantId: tenant, id: flowId, name, screens: formulaire.screens, ref, mapping: formulaire.mapping, ...(cta ? { cta } : {}), champsAAssurer: formulaire.champsAAssurer },
-    metaInput,
-  );
+  const local = { tenantId: tenant, id: flowId, name, screens: formulaire.screens, ref, mapping: formulaire.mapping, ...(cta ? { cta } : {}), champsAAssurer: formulaire.champsAAssurer };
+  if (ici) {
+    if (!(await deps.persistance.update(local))) return refus(409, 'ce formulaire vient d’être publié ou supprimé : rien n’a été modifié');
+  } else {
+    const meta = await deps.meta.flowClientForTenant(tenant);
+    await mettreAJourFormulaire({ meta, local: deps.persistance }, local, { name, screens: formulaire.screens, ref, ...(cta ? { cta } : {}) });
+  }
   return { ok: true, valeur: { id: flowId, status: 'DRAFT', name, fields: formulaire.fields } };
 }
 
 /** « Dupliquer pour modifier » : clone un formulaire en un nouveau brouillon (ref frais). Meta avant le store. */
 export async function dupliquerFormulaire(
-  deps: Pick<FlowRouteDeps, 'meta' | 'repo' | 'persistance' | 'insertExternalFlow'> & { flows: Pick<FlowsDep, 'getById' | 'list'> }, tenant: string, flowId: string,
+  deps: Pick<FlowRouteDeps, 'meta' | 'repo' | 'persistance' | 'insertExternalFlow' | 'chatDuSite'> & { flows: Pick<FlowsDep, 'getById' | 'list'> }, tenant: string, flowId: string,
 ): Promise<Issue<FormulaireEcrit>> {
   const source = await deps.flows.getById(flowId, tenant);
   if (!source) return refus(404, FORMULAIRE_INCONNU);
   if (!source.screens && source.ref !== null) return refus(422, 'flow sans elements : duplication indisponible (flow antérieur au modèle riche)');
 
   const wabaId = await deps.repo.getTenantWabaId(tenant);
-  if (!wabaId) return refus(400, SANS_WABA);
+  // Sans structure ici, il faut Meta pour le lire : la copie ne peut pas naître sans WhatsApp.
+  const idIci = wabaId || !source.screens ? null : idSansWhatsApp(deps, tenant);
+  if (!wabaId && idIci === null) return refus(400, SANS_WABA);
 
   // Nom de flow unique par WABA (Meta l'exige) : « X (copie) », puis « X (copie 2) »... si déjà pris.
   const taken = new Set((await deps.flows.list(tenant)).map((f) => f.name));
@@ -250,7 +256,7 @@ export async function dupliquerFormulaire(
 
   // Sans structure ici (écrit en JSON, ou dans le Business Manager) : la copie est son JSON, lu chez Meta. C'est la
   // seule façon de faire évoluer un formulaire JSON publié.
-  if (!source.screens) {
+  if (wabaId && !source.screens) {
     const meta = await deps.meta.flowClientForTenant(tenant);
     let json: unknown;
     try {
@@ -270,14 +276,23 @@ export async function dupliquerFormulaire(
   const ref = randomUUID(); // index unique sur ref -> jamais réutiliser celui de la source
   const mapping = source.mapping ?? {};
   const cta = source.cta ?? undefined;
-  const meta = await deps.meta.flowClientForTenant(tenant);
-  const { id, status } = await creerFormulaire(
-    { meta, local: deps.persistance },
-    wabaId,
-    { tenantId: tenant, name, screens: source.screens, ref, mapping, ...(cta ? { cta } : {}), champsAAssurer: [] },
-    { name, screens: source.screens, ref, ...(cta ? { cta } : {}) },
-  );
-  return { ok: true, valeur: { id, status, name, fields: fieldsOfScreens(source.screens) } };
+  const screens = source.screens ?? [];
+  const { id, status } = await creerIciOuChezMeta(deps, wabaId, idIci, { tenantId: tenant, name, screens, ref, mapping, ...(cta ? { cta } : {}), champsAAssurer: [] });
+  return { ok: true, valeur: { id, status, name, fields: fieldsOfScreens(screens) } };
+}
+
+/** Le brouillon d'un nouveau formulaire : chez Meta puis ici, ou ici seulement, sous `idIci`, dans un espace sans WhatsApp. */
+async function creerIciOuChezMeta(
+  deps: Pick<FlowRouteDeps, 'meta' | 'persistance'>, wabaId: string | null, idIci: string | null, local: Omit<FormulaireLocal, 'id'>,
+): Promise<{ id: string; status: string }> {
+  if (!wabaId) {
+    if (idIci === null) throw new Error('formulaire sans compte WhatsApp ni chat du site');
+    await deps.persistance.create({ ...local, id: idIci });
+    return { id: idIci, status: 'DRAFT' };
+  }
+  const meta = await deps.meta.flowClientForTenant(local.tenantId);
+  const { name, screens, ref, cta } = local;
+  return creerFormulaire({ meta, local: deps.persistance }, wabaId, local, { name, screens, ref, ...(cta ? { cta } : {}) });
 }
 
 /*
@@ -424,9 +439,11 @@ export async function lireJsonDuFormulaire(
 ): Promise<Issue<{ id: string; name: string; status: FlowRow['status']; flow_json: string; modifiable: boolean }>> {
   const flow = await deps.flows.getById(flowId, tenant);
   if (!flow) return refus(404, FORMULAIRE_INCONNU);
+  const chezMeta = idChezMeta(flow);
+  if (chezMeta === null) return refus(409, 'Ce formulaire n’est que sur votre site : son JSON se lit une fois ajouté à WhatsApp.');
   let json: unknown;
   try {
-    json = await (await deps.meta.flowClientForTenant(tenant)).flowJson(flowId);
+    json = await (await deps.meta.flowClientForTenant(tenant)).flowJson(chezMeta);
   } catch (err) {
     journaliser('warn', 'formulaire_json_illisible', { tenantId: tenant, flowId, err });
     return refus(422, 'Impossible de lire ce formulaire chez Meta. Réessayez dans un instant.');
@@ -458,7 +475,8 @@ export async function rafraichirFormulaires(
   if (!wabaId) return refus(400, SANS_WABA);
 
   const distants = await (await deps.meta.flowClientForTenant(tenant)).list(wabaId);
-  const locaux = new Set((await deps.flows.list(tenant)).map((f) => f.id));
+  // Par leur identifiant chez Meta : un formulaire né sans WhatsApp et jamais ajouté n'a rien à faire dans cette comparaison.
+  const locaux = new Map((await deps.flows.list(tenant)).flatMap((f) => { const la = idChezMeta(f); return la === null ? [] : [[la, f.id] as const]; }));
   const vus = new Set<string>();
   let importes = 0;
   let majs = 0;
@@ -473,8 +491,9 @@ export async function rafraichirFormulaires(
       continue;
     }
     const nom = d.name.trim() || d.id; // un nom vide rendrait la carte inidentifiable
-    if (locaux.has(d.id)) {
-      if (await deps.flows.alignFromMeta(d.id, tenant, { name: nom, status: statut })) majs += 1;
+    const ici = locaux.get(d.id);
+    if (ici !== undefined) {
+      if (await deps.flows.alignFromMeta(ici, tenant, { name: nom, status: statut })) majs += 1;
     } else if (await deps.insertExternalFlow(tenant, { id: d.id, name: nom, status: statut })) {
       importes += 1;
     } else {
@@ -482,7 +501,7 @@ export async function rafraichirFormulaires(
     }
   }
 
-  const absents = [...locaux].filter((id) => !vus.has(id)).length;
+  const absents = [...locaux.keys()].filter((id) => !vus.has(id)).length;
   return { ok: true, valeur: { importes, majs, ignores, absents } };
 }
 
@@ -499,7 +518,7 @@ export async function lireSortiesDuFormulaire(
 ): Promise<Issue<SortiesLues>> {
   const flow = await deps.flows.getById(flowId, tenant);
   if (!flow) return refus(404, FORMULAIRE_INCONNU);
-  if (flow.ref !== null && Array.isArray(flow.fields) && flow.fields.length > 0) {
+  if (flow.ref !== null && Array.isArray(flow.fields) && (flow.fields.length > 0 || neSansMeta(flow.id))) {
     const mapping = flow.mapping ?? {};
     return {
       ok: true,
@@ -515,14 +534,45 @@ export async function lireSortiesDuFormulaire(
   }
 }
 
-/** Publie un formulaire chez Meta (irréversible : un formulaire publié ne se modifie plus), puis le marque publié. */
+/** Publie un formulaire chez Meta (irréversible : un formulaire publié ne se modifie plus), puis le marque publié. Né sans WhatsApp : ici seulement. */
 export async function publierFormulaire(
   deps: Pick<FlowRouteDeps, 'meta'> & { flows: Pick<FlowsDep, 'belongsTo' | 'markPublished'> }, tenant: string, flowId: string,
 ): Promise<Issue<{ id: string; status: 'PUBLISHED' }>> {
   if (!(await deps.flows.belongsTo(flowId, tenant))) return refus(404, FORMULAIRE_INCONNU);
-  await (await deps.meta.flowClientForTenant(tenant)).publish(flowId);
+  if (!neSansMeta(flowId)) await (await deps.meta.flowClientForTenant(tenant)).publish(flowId);
   await deps.flows.markPublished(flowId, tenant);
   return { ok: true, valeur: { id: flowId, status: 'PUBLISHED' } };
+}
+
+/**
+ * « Ajouter à WhatsApp » : un formulaire publié né sans WhatsApp est créé et publié chez Meta sous le MÊME `ref`, donc ses réponses se rangent
+ * au même endroit (`porterFormulaire`). Déjà là-bas : rien à refaire, son identifiant est rendu. Un refus de Meta lève, avec sa raison.
+ * Un nom déjà pris là-bas, qui le veut unique par compte, y prend le suivant, « X (2) » : publié, ce formulaire ne se renomme plus ici.
+ */
+export async function porterChezMeta(
+  deps: Pick<FlowRouteDeps, 'meta' | 'repo'> & { flows: Pick<FlowsDep, 'getById' | 'list' | 'poserMetaId'> }, tenant: string, flowId: string,
+): Promise<Issue<{ id: string; metaId: string }>> {
+  const flow = await deps.flows.getById(flowId, tenant);
+  if (!flow) return refus(404, FORMULAIRE_INCONNU);
+  const deja = idChezMeta(flow);
+  if (deja !== null) return { ok: true, valeur: { id: flow.id, metaId: deja } };
+  if (flow.status !== 'PUBLISHED' || !flow.screens || flow.ref === null) return refus(409, 'Publiez d’abord ce formulaire : un brouillon ne part pas sur WhatsApp.');
+  const wabaId = await deps.repo.getTenantWabaId(tenant);
+  if (!wabaId) return refus(400, SANS_WABA);
+  const { id, ref, cta } = flow;
+  const pris = new Set((await deps.flows.list(tenant)).filter((f) => idChezMeta(f) !== null).map((f) => f.name));
+  let name = flow.name;
+  for (let n = 2; pris.has(name); n += 1) name = `${flow.name} (${n})`;
+  // Un écran sans titre prend le nom du formulaire : il garde celui que les visiteurs du site connaissent.
+  const screens = flow.screens.map((e) => ({ ...e, title: titreDEcran(flow.name, e.title) }));
+  const metaId = await porterFormulaire(
+    await deps.meta.flowClientForTenant(tenant), wabaId, { name, screens, ref, ...(cta ? { cta } : {}) }, (la) => deps.flows.poserMetaId(id, tenant, la),
+  );
+  if (metaId !== null) return { ok: true, valeur: { id, metaId } };
+  // Un autre clic l'a porté entre-temps, ou l'a supprimé.
+  const apres = await deps.flows.getById(id, tenant);
+  const la = apres && idChezMeta(apres);
+  return la ? { ok: true, valeur: { id, metaId: la } } : refus(404, FORMULAIRE_INCONNU);
 }
 
 /**
@@ -545,10 +595,11 @@ export async function supprimerFormulaire(
   }
   // 🔴 Un message interactif de l'agent de Meta qui ouvre ce formulaire l'enverrait encore après sa suppression : on
   // refuse en le nommant. Une panne de Meta refuse aussi, en 422 et pas en 503 : Cloudflare remplace le corps d'un 5xx
-  // par sa propre page, et le message qui dit de réessayer serait perdu.
-  let utilisateurs: string[];
+  // par sa propre page, et le message qui dit de réessayer serait perdu. Absent de Meta, son agent ne peut pas l'ouvrir.
+  const chezMeta = idChezMeta(flow);
+  let utilisateurs: string[] = [];
   try {
-    utilisateurs = await deps.messagesInteractifsDuFormulaire(tenant, flowId);
+    if (chezMeta !== null) utilisateurs = await deps.messagesInteractifsDuFormulaire(tenant, chezMeta);
   } catch (err) {
     journaliser('warn', 'formulaire_suppression_verification_impossible', { tenantId: tenant, flowId, err });
     return refus(422, 'Impossible de vérifier si l’agent de Meta utilise ce formulaire. Réessayez dans un instant.');
@@ -560,9 +611,11 @@ export async function supprimerFormulaire(
       { messages: utilisateurs },
     );
   }
-  if (flow.status === 'PUBLISHED') await (await deps.meta.flowClientForTenant(tenant)).deprecate(flowId);
-  else await (await deps.meta.flowClientForTenant(tenant)).delete(flowId);
-  await deps.flows.remove(flowId, tenant);
+  if (chezMeta !== null) {
+    if (flow.status === 'PUBLISHED') await (await deps.meta.flowClientForTenant(tenant)).deprecate(chezMeta);
+    else await (await deps.meta.flowClientForTenant(tenant)).delete(chezMeta);
+  }
+  await deps.flows.remove(flow.id, tenant);
   return { ok: true, valeur: { id: flowId, deleted: true } };
 }
 
@@ -622,6 +675,12 @@ export function registerFlows(app: FastifyInstance, deps: FlowRouteDeps, garde: 
 
   app.post('/tenants/:tenantId/flows/:flowId/publish', opts, async (req, reply) => {
     const r = await publierFormulaire(deps, espaceVerifie(req), params(req));
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
+  });
+
+  // Porter sur WhatsApp un formulaire né sans lui (un espace qui n'avait que le chat de son site).
+  app.post('/tenants/:tenantId/flows/:flowId/whatsapp', opts, async (req, reply) => {
+    const r = await porterChezMeta(deps, espaceVerifie(req), params(req));
     return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 

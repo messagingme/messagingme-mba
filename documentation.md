@@ -2719,6 +2719,8 @@ de l'API qu'un autre site peut mettre dans un cadre.
   stockage du site du client : `AUTH_SECRET` changé, chaque visiteur redevient un inconnu.
 - 🔴 L'identifiant d'un visiteur DÉRIVE d'une clé tirée par son navigateur (`visiteurNe`) : un premier message renvoyé, sa réponse
   perdue, reste d'une seule personne et n'arrive qu'une fois.
+- Le panneau se garde 30 secondes par copie de l'API et une minute dans le navigateur ; `?v=` (le `updatedAt` du widget), que la console
+  ajoute quand elle l'encadre pour l'essayer, fait relire une copie plus vieille : un réglage s'y voit aussitôt.
 - La porte n'écrit ni fiche ni conversation : elle compte, vérifie, puis enfile dans `chat-site-entrant`. Une réponse touchée se
   retrouve dans le message qu'on a montré (`reponseProposee`), son texte aussi.
 - Un visiteur dont la fiche a été effacée repart à neuf (410) ; une fiche de moins de dix minutes peut n'être pas encore écrite.
@@ -2766,6 +2768,24 @@ lit sur l'adresse :
 programme qui suit `reply_with` et répond par `contact.id` marche sur les deux canaux. Un contact WhatsApp y est refusé. ⚠️ La route est
 montée mais pas annoncée : elle n'entre dans la doc, le contrat OpenAPI et le SDK qu'à la mise en vente (`PAS_ENCORE_ANNONCEES`,
 `tests/api-doc-endpoints.test.ts`).
+
+**Un espace peut n'avoir que lui**, sans aucun numéro WhatsApp. Un chat OUVERT (un widget actif dont `ouvre` vaut `site`, là où il est
+permis) est alors son canal :
+- l'essai sans carte part à son premier visiteur ou à la connexion du numéro, le premier des deux (`A_UN_CANAL`, `src/offres/essai.pg.ts`) ;
+- l'euro de Crédit IA s'offre à son ouverture (`signalerLeChat`, puis `offrirALOuvertureDuChat`, § le crédit offert), donc l'agent IA
+  répond avant même que la balise soit posée ;
+- `get_setup_state` passe à l'étape suivante sans numéro (`chatOuvert`) ; « Bien démarrer » porte `chat`, puis `visiteur` au premier message
+  d'un visiteur, absents ailleurs ; la relance du numéro manquant ne part pas, et « Activation » de `/ops` compte les chats ouverts ;
+- les volumes de l'Accueil portent `site` dès qu'un message y est passé (`VolumesParCanal`) ;
+- une Free y règle son widget dans la console et y lit où elle en est : l'étape d'offre laisse passer cet espace-là sur les modules
+  `widgets` et `demarrage` (`saufPour`), et la vue de l'offre porte `chatDuSite` pour que l'écran suive ;
+- 🔴 **ses formulaires naissent sans Meta**, sous NOTRE identifiant (`site_` et trente-deux caractères), et se créent, se modifient, se
+  dupliquent et se publient ici. `flows.meta_id` (0381) ne se remplit qu'une fois le formulaire publié chez Meta (`porterChezMeta`,
+  `POST /tenants/:t/flows/:flowId/whatsapp`), sous le même `ref` : son identifiant chez nous ne change pas, les scénarios non plus. Meta veut
+  un nom unique par compte : pris là-bas, le formulaire y porte le suivant, « X (2) », et garde le sien ici. Ce qui
+  part chez Meta prend `idChezMeta` (`web/lib/partage/formulaire-chez-meta.ts`), tout le reste garde le nôtre, jeton compris. Un envoi
+  WhatsApp d'un formulaire absent de Meta est refusé en le nommant ; les listes et les contrôles qui servent à Meta l'écartent
+  (`listPubliesChezMeta`, `isPublished`), et « Rafraîchir » ne le compte ni ne l'importe une seconde fois.
 
 Le reste est la règle commune. Un visiteur compte dans la limite de contacts, et l'espace plein suit la même règle quel que
 soit le canal (décision de Julien du 2026-12-23) : le contact créé le premier laisse sa place si l'option est cochée. La purge
@@ -6546,7 +6566,8 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
 - 🔴 **La fonction `console`** (Pro, Business et Entreprise, spec offres v2) dit si l'espace se pilote depuis la console. **Le
   serveur la garde par défaut** : chaque module d'espace l'exige sur ses routes sans fonction propre, sauf
   `MODULES_OUVERTS_AU_FREE` (`src/server.ts` : l'offre et ses paiements, le numéro, les clés d'API, le consentement
-  OAuth, le compte, la session, les e-mails de l'utilisateur, le support). Un module ajouté naît donc fermé à la Free,
+  OAuth, le compte, la session, les e-mails de l'utilisateur, le support), et sauf `widgets` et `demarrage` pour un espace à qui le chat du site est
+  permis (`saufPour`, à son entrée du registre). Un module ajouté naît donc fermé à la Free,
   et une campagne lancée depuis la console ne peut plus échapper au quota de l'API. `/v1` et `/mcp` ne sont pas des
   modules d'espace et restent ouverts. **La console fait de même** : `ECRANS_FREE` (`web/lib/nav.ts` : accueil, clés,
   doc de l'API, MCP, offre, compte, support) est ouvert à toutes les offres, tout autre écran exige `console` (barre
@@ -6607,12 +6628,13 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   l'offre relue est Free, l'e-mail du retour et l'alerte (la ligne de crédit prise pendant l'essai s'y signale, à résilier
   à la main : le worker n'a pas Stripe). La fin de l'essai date le retour en Free pour la grâce de la purge
   (`FIN_ESSAI_SQL`, `src/inbox/retention.ts`).
-  🔴 **L'essai démarre à la connexion du numéro.** Choisi sans numéro rattaché (`phone_numbers`), il attend : sa fin vaut
+  🔴 **L'essai démarre à la connexion du numéro**, ou au premier visiteur du chat du site (`contacts.visiteur_id`), le premier des deux.
+  Choisi sans l'un ni l'autre, il attend : sa fin vaut
   `'infinity'`, que `offre_de_l_espace` voit en cours et que la fin, les rappels, la purge et `finisAvecOption` ne
   touchent jamais ; le magasin la rend en `null` (`nullif`, le pilote `pg` la lirait en nombre). En attente, sa formule
   se change (`demarrer`) ou il s'efface (`DELETE /tenants/:tenantId/offre/essai`, `abandonner`), sauf si une ligne de
   crédit vivante le retient (409 `ligne_de_credit`). La tâche `essais-sans-carte` le lance (`lancerEnAttente`) dès que
-  l'espace a son numéro, par n'importe quel chemin ; choisi numéro déjà là, il part tout de suite. `ouvrirPro` ne passe
+  l'espace a son canal, par n'importe quel chemin ; choisi canal déjà là, il part tout de suite. `ouvrirPro` ne passe
   par l'essai qu'en Free : « Payer » pendant l'attente paie. La vue dit `essai.enAttente`, `finLe` nul.
   **Dans la console** (`web/lib/offre.ts`) : `essaiOffert(vue)` dit que l'espace y a droit ET que l'API sait l'ouvrir (la
   vue porte `joursSolo`) ; `essaiEnCours(vue)` rend la formule et la fin de l'essai sans carte qui court. Sur une API
@@ -8437,7 +8459,7 @@ constantes du bloc `constantes` en fin de `src/config.ts` depuis le 2026-09-25 :
 | **Interrupteurs de fonctionnalité** | `META_ES_CONFIG_ID`, `AI_GATEWAY_API_KEY`, `DRY_RUN`, `CONVERSATION_ANALYSIS_ENABLED`, `OPS_EMAILS`, et `META_MM_LITE` (`false` par défaut, § 12, invariant 54) | vide = la fonctionnalité est OFF, proprement (503 explicite, file non consommée, `/ops` fermé pour tous) |
 | **Capacité** | `DB_POOL_MAX`, `PGBOSS_MAX`, `RATE_LIMIT_*` | latence, saturation muette, ou coupure de service |
 | **Rétention** | `WEBHOOK_EVENTS_RETENTION_DAYS` | une réponse RGPD fausse |
-| **Paramètres commerciaux** | `EUR_PER_USD`, `CREDIT_OFFERT_MICRO_EUR`, `ENTREPRISE_PLAFOND_IA_EUROS_MOIS` (100 par défaut, jamais 0) | ce qu'on facture, ce qu'on offre (la commission vit dans la grille des offres, `src/offres/offres.ts`), et ce qu'une Entreprise peut consommer d'IA par mois avant que son plafond de sécurité ne l'arrête |
+| **Paramètres commerciaux** | `EUR_PER_USD`, `CREDIT_OFFERT_MICRO_EUR`, `CREDIT_OFFERT_CHAT_PAR_JOUR` (20 par défaut, 0 éteint), `ENTREPRISE_PLAFOND_IA_EUROS_MOIS` (100 par défaut, jamais 0) | ce qu'on facture, ce qu'on offre (la commission vit dans la grille des offres, `src/offres/offres.ts`), et ce qu'une Entreprise peut consommer d'IA par mois avant que son plafond de sécurité ne l'arrête |
 | **Provisionnement des clés client** | `VERCEL_API_TOKEN` + `VERCEL_TEAM_ID` | les deux vides = éteint ; une seule moitié = refus au boot (chaque création d'agent échouerait, donc plus aucun client ne pourrait en créer) |
 | **Conversions de nos publicités** | `META_PIXEL_ID` + `META_CAPI_TOKEN` (workers seulement) | les deux vides = éteint ; un seul = éteint et une ligne au démarrage du worker, jamais un refus ; l'API réserve sans elles |
 | **Recharge par Stripe** | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRIX_REFILL_5`, `_10`, `_50`, `_100` | vides = recharge fermée (un prix vide ferme sa seule offre) (la route rend 503, le webhook n'est pas monté) ; une clé sans préfixe `sk_`/`rk_` + `live_`/`test_`, ou la clé sans le secret du webhook (ou l'inverse) = refus au boot |
@@ -8559,6 +8581,10 @@ Un numéro retiré puis rajouté sous un autre identifiant ne repart donc pas av
 zéro les espaces qui avaient déjà un numéro (pas rétroactif). La création d'un espace n'offre rien : sans preuve,
 l'offre s'y récoltait par script. Les raisons de mouvement sont listées par `RaisonMouvement`
 (`src/agent/credits.ts`), et la lecture les rend telles qu'écrites.
+🔴 **Le même euro s'offre à l'ouverture du chat du site** (`offrirALOuvertureDuChat`), pour qui n'a pas de numéro à faire vérifier : une
+offre par espace quel que soit le canal (la clé primaire, sous l'identifiant `chat:` et l'espace), jamais chez le client d'une agence. Rien n'y
+prouve un vrai client : `CREDIT_OFFERT_CHAT_PAR_JOUR`, par jour de Paris et pour toute la plateforme, comptée sous un verrou, est sa seule borne.
+L'alerte Telegram part avec la dernière offre du jour. Refusée par la borne, l'offre reste due au prochain enregistrement du widget.
 ⚠️ **L'historique du client** (`PgCreditStore.historique`) lit les `JOURS_HISTORIQUE` derniers jours, sur ses DEUX
 branches (les tours d'agent agrégés par jour, et le reste tel qu'écrit) : l'index `(tenant_id, at desc)` ne
 connaît pas la raison, donc une branche sans fenêtre parcourait tous les mouvements de l'espace. Une ligne
@@ -11139,6 +11165,7 @@ avec elle) garde son test de parité.
 | `src/crm/identity.ts` -> `estVisiteurSql` | la même reconnaissance en SQL, pour exclure les visiteurs d'une lecture (HubSpot) ou n'en lire qu'eux |
 | `src/crm/consentement.ts` -> `estUnStop` | 🔴 ce message est-il une demande d'arrêt ? Faux pour un visiteur. La porte d'un espace plein et l'écriture d'un entrant demandent la même chose |
 | `web/lib/partage/formulaire-du-site.ts` -> `formulaireAffichable` | le chat du site sait-il afficher ce formulaire : une règle pour l'envoi et pour l'avertissement d'un widget |
+| `web/lib/partage/formulaire-chez-meta.ts` -> `idChezMeta`, `neSansMeta` | 🔴 un formulaire est-il chez Meta, et sous quel identifiant : ce qui part là-bas le demande ici, jamais `flows.id` tel quel |
 | `src/chat-site/jeton.ts` -> `signatureDuChat` | signer pour le chat du site : une clé dérivée de `AUTH_SECRET` par usage (jeton, naissance, fichier, stockage) |
 | `src/chat-site/envois.ts` -> `creerEcrireAuVisiteur`, `creerEnvoisDuSite`, `envoisSelonLAdresse` | 🔴 écrire à un visiteur : le seul écrivain de son fil pour un robot, les envois d'un bloc joués pour lui, et l'aiguillage d'un envoi entre WhatsApp et le site |
 | `src/api/fiche.ts` -> `resoudreFiche` | 🔴 trouver la fiche d'une personne à partir des clés reçues par l'API publique. Une seconde résolution divergerait sur la règle multi-clés, et une personne aurait deux fiches |

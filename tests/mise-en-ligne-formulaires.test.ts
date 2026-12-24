@@ -20,6 +20,55 @@ function monterOui(offre: 'business' | 'base' = 'business') {
 const publier = (formulaire = FD) => [{ type: 'publication_formulaire' as const, formulaire }];
 const retirer = (formulaire = FP) => [{ type: 'retrait_formulaire' as const, formulaire }];
 
+describe('un formulaire né sans WhatsApp, pour le chat du site (2026-12-24)', () => {
+  const SITE = `site_${'a'.repeat(32)}`;
+
+  it('🔴 le clic le publie, puis le retire, sans un appel à Meta, et la page ne parle pas de Meta', async () => {
+    const { m, flows, meta } = monterOui();
+    flows.lignes.set(SITE, brouillon({ id: SITE, ref: 'ref-site' }));
+    const p = await proposer(m.deps, T, CSM, publier(SITE));
+    if (!p.ok) throw new Error(p.erreur);
+    expect(p.valeur.recapitulatif[0]).toBe(
+      'Le formulaire « Inscription » est publié dès votre clic : il pourra s’afficher dans le chat de votre site, et il ne se modifiera plus (pour le changer, on le duplique).',
+    );
+    expect(p.valeur.recapitulatif.join(' ')).not.toContain('Meta');
+    const publie = await accepter(m.deps, T, p.valeur.id, ADMIN);
+    expect(publie.ok && publie.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'formulaire_publie' } }] });
+    expect(flows.lignes.get(SITE)!.status).toBe('PUBLISHED');
+
+    const r = await proposer(m.deps, T, CSM, retirer(SITE));
+    if (!r.ok) throw new Error(r.erreur);
+    expect(r.valeur.recapitulatif[0]).toBe('Le formulaire « Inscription » est retiré dès votre clic : il ne s’envoie plus.');
+    const retire = await accepter(m.deps, T, r.valeur.id, ADMIN);
+    expect(retire.ok && retire.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'formulaire_retire' } }] });
+    expect(flows.lignes.has(SITE)).toBe(false);
+    expect(meta.appels).toEqual([]);
+  });
+});
+
+describe('un formulaire né sans WhatsApp, puis ajouté (2026-12-24)', () => {
+  const SITE = `site_${'a'.repeat(32)}`;
+  const LA_BAS = '7777777777777777';
+
+  it('🔴 son retrait part aussi chez Meta : la page le dit, et nomme ses scénarios même désigné par son identifiant là-bas', async () => {
+    for (const designe of [SITE, LA_BAS]) {
+      const { m, flows, meta } = monterOui();
+      flows.lignes.set(SITE, brouillon({ id: SITE, status: 'PUBLISHED', ref: 'ref-site', metaId: LA_BAS }));
+      flows.scenarios = ['Accueil'];
+      const r = await proposer(m.deps, T, CSM, retirer(designe));
+      if (!r.ok) throw new Error(r.erreur);
+      expect(r.valeur.recapitulatif[0], designe).toBe(
+        'Le formulaire « Inscription » est retiré chez Meta dès votre clic : il ne s’envoie plus, et une application qui l’envoie par l’API reçoit une erreur.',
+      );
+      expect(r.valeur.recapitulatif[1], designe).toContain('« Accueil »');
+      const v = await accepter(m.deps, T, r.valeur.id, ADMIN);
+      expect(v.ok && v.valeur, designe).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'formulaire_retire' } }] });
+      expect(meta.appels, designe).toEqual([`deprecate ${LA_BAS}`]);
+      expect(flows.lignes.has(SITE)).toBe(false);
+    }
+  });
+});
+
 describe('publier un formulaire WhatsApp au oui (CSM, B10, livraison 7c)', () => {
   it('🔴 la page montre chaque écran tel que le contact le remplira, où chaque réponse s’écrit, et les scénarios qui l’envoient ; le clic publie, une fois', async () => {
     const { m, flows, meta } = monterOui();

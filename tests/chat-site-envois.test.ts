@@ -56,6 +56,7 @@ function monter(over: Partial<DepsEnvoisDeBloc> = {}, site: Partial<DepsEnvoisDu
     varsDuContact: vi.fn(async () => ({ prenom: 'Camille' })),
     inboxStore: { recordOutboundByWaId: vi.fn(async () => {}) },
     ecranDEntree: vi.fn(async () => 'FORM'),
+    formulaireChezMeta: vi.fn(async () => ({ refus: 'pas sur WhatsApp' })),
     marquerLienDeBouton: vi.fn(async (_t: string, _w: string, url: string) => url),
     tracerLienDeBouton: vi.fn(async (_t: string, _w: string, url: string) => url),
     ...over,
@@ -132,6 +133,14 @@ describe('un bloc, joué vers WhatsApp puis vers le site', () => {
     expect(r.site).toEqual({ texte: 'Vos coordonnées', boutons: [{ texte: 'Remplir', formulaire: 'flow-1' }] });
     expect(m.deps.ecranDEntree).toHaveBeenCalledTimes(1); // celui de WhatsApp
     expect(m.lireFormulaire).toHaveBeenCalledWith(T, 'flow-1');
+  });
+
+  it('🔴 un formulaire absent de WhatsApp s’ouvre sur le site, et lui seul (2026-12-24)', async () => {
+    const m = monter();
+    const ID = `site_${'a'.repeat(32)}`;
+    expect(await m.envois.sendFlow(T, NUMERO, ID, 'Vos coordonnées', 'Remplir')).toBe('pas sur WhatsApp');
+    expect(await m.envois.sendFlow(T, VISITEUR, ID, 'Vos coordonnées', 'Remplir')).toEqual({ messageId: expect.any(String) });
+    expect([m.meta, m.contenu()]).toEqual([[], { texte: 'Vos coordonnées', boutons: [{ texte: 'Remplir', formulaire: ID }] }]);
   });
 
   it('un modèle dont un bouton ouvre un formulaire', async () => {

@@ -63,6 +63,12 @@ describe('les relances', () => {
     expect(e.emissions.find((x) => x.cle === 'relance_numero')).toMatchObject({ occasion: 'relance_numero', a: 'admins', valeurs: { lien_numero: 'https://c/numero' } });
   });
 
+  it('🔴 le chat de son site est ouvert : le numéro ne lui manque pas, aucune relance (2026-12-24)', async () => {
+    const { run, e } = accompagner([{ tenantId: 't1', creeLe: ilYa(25 * HEURE), numeroDepuis: null, chatOuvert: true }]);
+    await run();
+    expect(cles(e.emissions)).toEqual(['bienvenue']);
+  });
+
   it('pas de relance du numéro avant 24 heures', async () => {
     const { run, e } = accompagner([{ tenantId: 't1', creeLe: ilYa(23 * HEURE), numeroDepuis: null }]);
     await run();

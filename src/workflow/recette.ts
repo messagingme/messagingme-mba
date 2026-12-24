@@ -291,11 +291,11 @@ export const ATTENTE_MAX_JOURS = WAIT_MAX_MS / UNIT_MS.days;
 /** La date d'une Attente : une heure murale `AAAA-MM-JJTHH:MM`, ce que le champ de la console saisit. */
 const DATE_ATTENTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 /**
- * Un Formulaire (7g-7) : l'identifiant d'un formulaire chez Meta (`list_whatsapp_forms`), son texte d'accroche (le corps
- * d'un message interactif, 1 024 caractères chez Meta) et le libellé du bouton qui l'ouvre (30, la borne du panneau et du
- * moteur, `actionOf`).
+ * Un Formulaire (7g-7) : l'identifiant d'un formulaire (`list_whatsapp_forms`), des chiffres chez Meta, ou le nôtre pour celui qui est
+ * né sans WhatsApp (`web/lib/partage/formulaire-chez-meta.ts`), son texte d'accroche (le corps d'un message interactif, 1 024 caractères
+ * chez Meta) et le libellé du bouton qui l'ouvre (30, la borne du panneau et du moteur, `actionOf`).
  */
-export const ID_FORMULAIRE = /^[0-9]{1,40}$/;
+export const ID_FORMULAIRE = /^(?:[0-9]{1,40}|[a-z]+_[0-9a-f]{32})$/;
 export const TEXTE_FORMULAIRE_MAX = TEXTE_MAX_AVEC_FICHIER_OU_BOUTON;
 export const BOUTON_FORMULAIRE_MAX = 30;
 /** « Extraire du JSON » (7g-7) : les lignes du bloc (`MAX_LIGNES_EXTRACTION`) et la longueur d'un chemin (`chemin-json`). */

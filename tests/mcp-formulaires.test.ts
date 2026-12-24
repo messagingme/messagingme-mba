@@ -86,6 +86,17 @@ describe('les outils des formulaires WhatsApp (CSM, B10, livraison 7c)', () => {
     }
   });
 
+  it('ajouté à WhatsApp après coup, il se lit par son identifiant de Meta, celui du bouton d’un modèle, scénarios compris (2026-12-24)', async () => {
+    const { deps, flows } = monterOutils();
+    const SITE = `site_${'a'.repeat(32)}`;
+    flows.lignes.set(SITE, brouillon({ id: SITE, status: 'PUBLISHED', ref: 'ref-site', metaId: '7777777777777777' }));
+    flows.scenarios = ['Accueil'];
+    for (const form_id of [SITE, '7777777777777777']) {
+      const r = await outil('get_whatsapp_form').executer(deps, T, { form_id }, null) as { formulaire: Record<string, unknown> };
+      expect(r.formulaire, form_id).toMatchObject({ id: SITE, scenarios: ['Accueil'] });
+    }
+  });
+
   it('un formulaire construit dans WhatsApp Manager : aucun écran connu, ce qu’il renvoie se lit chez Meta', async () => {
     const { deps, flows, meta } = monterOutils();
     flows.lignes.set('3333333333333333', brouillon({ id: '3333333333333333', ref: null, screens: null, fields: [], mapping: null }));

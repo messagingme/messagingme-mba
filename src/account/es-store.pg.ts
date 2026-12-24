@@ -4,7 +4,7 @@ import { paysDuNumero } from '../crm/phone';
 import { enTransaction } from '../db/transaction';
 import { journaliser } from '../lib/journal';
 import { oublierAgentDeMeta } from './agent-de-meta-detache.pg';
-import { completerAuPassageBusiness, offrirAuCompteApplication, offrirAuNumeroVerifie } from '../agent/credits.pg';
+import { completerAuPassageBusiness, offrirALOuvertureDuChat, offrirAuCompteApplication, offrirAuNumeroVerifie } from '../agent/credits.pg';
 import { suivreLeNumero } from '../budget-meta/budget.pg';
 import type { Fournisseur, WabaCredential } from '../meta/credentials';
 
@@ -278,6 +278,12 @@ export class PgEmbeddedSignupStore {
   async offrirCreditApplication(tenantId: string): Promise<number> {
     return enTransaction(this.pool, async (client) =>
       offrirAuCompteApplication(client, tenantId, await this.montantOffert(client, tenantId)));
+  }
+
+  /** Le même crédit, à l'ouverture du chat du site, `parJour` fois au plus pour toute la plateforme (`offrirALOuvertureDuChat`). */
+  async offrirCreditDuChat(tenantId: string, parJour: number): Promise<{ offert: number; dernierDuJour: boolean }> {
+    return enTransaction(this.pool, async (client) =>
+      offrirALOuvertureDuChat(client, tenantId, await this.montantOffert(client, tenantId), parJour));
   }
 
   /**

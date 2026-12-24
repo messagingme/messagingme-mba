@@ -106,9 +106,15 @@ describe('l’entonnoir et le bilan des essais', () => {
 
   it('l’inscription compte tout le monde, chaque étape ceux qui l’ont atteinte, dans l’ordre du parcours', () => {
     expect(entonnoir(lignes)).toEqual([
-      { cle: 'inscription', nombre: 3 }, { cle: 'numero', nombre: 2 }, { cle: 'agent', nombre: 1 }, { cle: 'scenario', nombre: 0 },
+      { cle: 'inscription', nombre: 3 }, { cle: 'numero', nombre: 2 }, { cle: 'chat', nombre: 0 }, { cle: 'agent', nombre: 1 }, { cle: 'scenario', nombre: 0 },
       { cle: 'automation', nombre: 0 }, { cle: 'bulle', nombre: 0 }, { cle: 'modele', nombre: 1 }, { cle: 'conversation', nombre: 1 },
     ]);
+  });
+
+  it('🔴 le chat du site : compté à sa date, et une API d’avant, qui ne le dit pas, ne le compte pour personne (2026-12-24)', () => {
+    const au = (e: (typeof lignes)[number]['etapes']) => entonnoir([{ etapes: e }]).find((x) => x.cle === 'chat')?.nombre;
+    const { etapes } = ligne({ id: 'd' });
+    expect([au(etapes), au({ ...etapes, chat: null }), au({ ...etapes, chat: ilYa(1) })]).toEqual([0, 0, 1]);
   });
 
   it('le taux de passage : convertis sur essais tranchés ; `null` tant qu’aucun n’est tranché', () => {
