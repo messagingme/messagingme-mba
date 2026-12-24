@@ -17,8 +17,11 @@ const url = process.env.DATABASE_URL ?? '';
 describe.skipIf(!url)('le parcours de connexion du numéro', () => {
   let pool: Pool;
   const crees: string[] = [];
-  const espace = async (nom: string): Promise<string> => {
-    const id = (await pool.query<{ id: string }>(`insert into tenants (name) values ($1) returning id`, [nom])).rows[0]!.id;
+  const espace = async (nom: string, o: { origine?: string; minutes?: number } = {}): Promise<string> => {
+    const id = (await pool.query<{ id: string }>(
+      `insert into tenants (name, origine, created_at) values ($1, $2, now() - make_interval(mins => $3)) returning id`,
+      [nom, o.origine ?? 'console', o.minutes ?? 0],
+    )).rows[0]!.id;
     crees.push(id);
     return id;
   };
@@ -96,5 +99,40 @@ describe.skipIf(!url)('le parcours de connexion du numéro', () => {
     expect(relu?.connecteLe).not.toBeNull();
     // Sur sept jours, l'ancien parcours entre.
     expect((await new PgParcoursConnexionStore(pool).espaces(7)).espaces.some((e) => e.tenantId === ancien)).toBe(true);
+  });
+
+  it('🔴 né d’un outil d’IA (q385vs, 2026-12-24) : il paraît sans numéro commencé, avec le nom de l’outil ; né dans la console, non', async () => {
+    const q385vs = await espace('itest-parcours-outil', { origine: 'client_mcp', minutes: 30 });
+    await ligne(q385vs, 29, 'oauth.autorise', { detail: { client: 'Outil tiers', scopes: ['mcp:read'] } });
+    await ligne(q385vs, 5, 'oauth.autorise', { detail: { client: 'ChatGPT' } });
+    const jamaisAutorise = await espace('itest-parcours-outil-jamais', { origine: 'client_mcp', minutes: 40 });
+    const avance = await espace('itest-parcours-outil-avance', { origine: 'claude_code', minutes: 50 });
+    await ligne(avance, 49, 'oauth.autorise', { detail: { client: 'Claude Code' } });
+    await ligne(avance, 20, 'numero.page_ouverte');
+    const ancien = await espace('itest-parcours-outil-ancien', { origine: 'client_mcp', minutes: 3 * 24 * 60 });
+    const neConsole = await espace('itest-parcours-outil-console', { minutes: 30 });
+    await ligne(neConsole, 10, 'oauth.autorise', { detail: { client: 'Claude' } });
+
+    const store = new PgParcoursConnexionStore(pool);
+    const { espaces } = await store.espaces(1);
+    const miens = espaces.filter((e) => [q385vs, jamaisAutorise, avance, ancien, neConsole].includes(e.tenantId));
+    expect(miens.map((e) => [e.nom, e.derniere, e.outil, e.connecteLe, e.passages])).toEqual([
+      ['itest-parcours-outil-avance', 'numero.page_ouverte', { nom: 'Claude Code' }, null, expect.arrayContaining(['claude', 'console'])],
+      ['itest-parcours-outil', 'espace.ne_d_un_outil', { nom: 'Outil tiers' }, null, ['claude']],
+      ['itest-parcours-outil-jamais', 'espace.ne_d_un_outil', { nom: null }, null, ['claude']],
+    ]);
+    expect((await store.espaces(7)).espaces.some((e) => e.tenantId === ancien)).toBe(true);
+
+    expect((await store.frise(q385vs)).etapes.map((e) => [e.action, e.passage, e.detail.client])).toEqual([
+      ['espace.ne_d_un_outil', 'claude', undefined],
+      ['oauth.autorise', 'claude', 'Outil tiers'],
+      ['oauth.autorise', 'claude', 'ChatGPT'],
+    ]);
+    // Un espace né dans la console n'a pas de naissance dans sa frise, et la liste ne lui prête pas d'outil.
+    expect((await store.frise(neConsole)).etapes.map((e) => e.action)).toEqual(['oauth.autorise']);
+    await ligne(neConsole, 2, 'numero.page_ouverte');
+    const relu = (await store.espaces(1)).espaces.find((e) => e.tenantId === neConsole);
+    expect(relu).toBeDefined();
+    expect(relu).not.toHaveProperty('outil');
   });
 });

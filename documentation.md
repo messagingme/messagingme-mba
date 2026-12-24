@@ -9667,7 +9667,7 @@ Tenu par `tests/ops-activation.test.ts`, `tests/integration/ops-activation.integ
 ### Le parcours de connexion du numéro (onglet « Connexions » de `/ops`)
 
 Plan `docs/superpowers/plans/2026-12-15-parcours-connexion-disseque.md` : par où chaque client connecte son numéro (la
-console, le lien de Claude Code, Claude lui-même) et où il bute, lu au journal des espaces (`audit_log`), sans table à
+console, le lien de Claude Code, l'outil d'IA lui-même) et où il bute, lu au journal des espaces (`audit_log`), sans table à
 lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.ts`, que le serveur et la console importent.
 - **Ce qui s'écrit** : la page de connexion signale ses étapes (`POST /tenants/:tenantId/embedded-signup/etape`, garde
   `adminOuLien`, liste fermée `ETAPES_PAGE` lue par `corpsEtape` en `.strict()`, 400 sinon, erreur avalée par la page) :
@@ -9795,10 +9795,12 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
 - **Ce qui se lit** (`src/ops/parcours-connexion.pg.ts`, module `src/http/ops-parcours.ts`, entrée `opsParcours`,
   `session-ops`) : `GET /ops/parcours-connexion?jours=1|7|30` (7 par défaut), les espaces dont le parcours a bougé, ceux
   qui ne sont pas encore connectés en tête (la date de connexion lue sur TOUT le journal de l'espace), avec leurs échecs
-  (`ACTIONS_ECHEC`) et leurs passages ; `GET /ops/parcours-connexion/:tenantId`, la frise d'un espace sur `JOURS_FRISE`
-  jours, sans les connexions à la console, les appels de l'attente de Claude et les ouvertures de la page qui se suivent
-  regroupés (`regrouper`). Lecture seule sous un délai de 20 s, bornée (`LIMITE_ESPACES_PARCOURS`,
-  `LIMITE_ETAPES_PARCOURS`, `tronquee` le dit).
+  (`ACTIONS_ECHEC`) et leurs passages. Un espace né d'un outil d'IA (`tenants.origine` autre que `console`) y entre dès sa
+  naissance, sans numéro commencé, avec le nom du premier outil autorisé (`outil`) : sa naissance est une étape
+  (`NE_D_UN_OUTIL`) lue dans `tenants`, jamais écrite au journal ; `GET /ops/parcours-connexion/:tenantId`, la frise d'un
+  espace sur `JOURS_FRISE` jours, sans les connexions à la console, les appels de l'attente de l'outil d'IA et les
+  ouvertures de la page qui se suivent regroupés (`regrouper`), les outils autorisés (`oauth.autorise`) en plus. Lecture
+  seule sous un délai de 20 s, bornée (`LIMITE_ESPACES_PARCOURS`, `LIMITE_ETAPES_PARCOURS`, `tronquee` le dit).
 Tenu par `tests/parcours-connexion.test.ts`, `tests/embedded-signup-contact-perdu.test.ts`,
 `tests/integration/parcours-connexion.integration.test.ts`, `web/e2e/brancher.spec.ts` et `web/e2e/ops-connexions.spec.ts`.
 

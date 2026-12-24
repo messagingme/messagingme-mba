@@ -94,6 +94,15 @@ export const ECHECS_DITS = [
   'numero.contact_perdu', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_non_ouverte', 'numero.connexion_echouee',
 ] as const;
 
+/**
+ * L'ENTRÉE PAR UN OUTIL D'IA (2026-12-24, l'espace q385vs) : un espace né sur la page d'autorisation d'un client MCP (Claude
+ * Code, Codex, ChatGPT, une plateforme tierce ; `tenants.origine`) n'a pas forcément commencé son numéro, et n'apparaissait
+ * nulle part dans l'onglet. Sa naissance est une étape, que le lecteur tire de `tenants` : le journal ne l'écrit pas.
+ */
+export const NE_D_UN_OUTIL = 'espace.ne_d_un_outil';
+/** L'outil autorisé dans l'espace : une étape de la frise seulement, son nom au détail (`client`). */
+export const OUTIL_AUTORISE = 'oauth.autorise';
+
 /** Une fenêtre ouverte sans rien après depuis ce délai se lit « restée sans réponse » dans la frise de `/ops`. */
 export const SANS_REPONSE_APRES_MS = 30 * 60_000;
 
@@ -136,7 +145,7 @@ export function finsDeFenetre(etapes: readonly Pick<EtapeParcours, 'at' | 'actio
   });
 }
 
-/** Par où l'étape est passée : la console (session), le lien de Claude Code, Claude lui-même (MCP), ou le serveur seul. */
+/** Par où l'étape est passée : la console (session), le lien de Claude Code, l'outil d'IA lui-même (MCP), ou le serveur seul. */
 export type Passage = 'console' | 'lien' | 'claude' | 'autre';
 
 /** Une étape de la frise d'un espace, dans l'ordre du temps. */
@@ -156,7 +165,7 @@ export interface EtapeParcours {
   sansReponse?: true;
 }
 
-/** Un espace qui a commencé à connecter son numéro dans la fenêtre lue. */
+/** Un espace qui, dans la fenêtre lue, a commencé à connecter son numéro ou est né d'un outil d'IA. */
 export interface EspaceParcours {
   tenantId: string;
   nom: string;
@@ -167,6 +176,8 @@ export interface EspaceParcours {
   connecteLe: string | null;
   echecs: number;
   passages: Passage[];
+  /** Né d'un outil d'IA : le premier autorisé, `null` si la personne n'en a autorisé aucun. Absent : né dans la console. */
+  outil?: { nom: string | null };
 }
 
 /** Les fenêtres de la liste, en jours. */

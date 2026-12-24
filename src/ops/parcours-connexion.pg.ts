@@ -1,14 +1,15 @@
 import type { Pool } from 'pg';
 import { enTransaction } from '../db/transaction';
 import {
-  ACTIONS_ECHEC, ACTIONS_PARCOURS, appareilDe, ETAPES_FENETRE, OUTILS_PARCOURS, passageDe, regrouper, SANS_REPONSE_APRES_MS,
+  ACTIONS_ECHEC, ACTIONS_PARCOURS, appareilDe, ETAPES_FENETRE, NE_D_UN_OUTIL, OUTIL_AUTORISE, OUTILS_PARCOURS, passageDe,
+  regrouper, SANS_REPONSE_APRES_MS,
   type EspaceParcours, type EtapeParcours, type JoursParcours, type Passage,
 } from '../../web/lib/partage/parcours-connexion';
 
 /**
  * LA LECTURE DU PARCOURS DE CONNEXION (lot 2 du plan `docs/superpowers/plans/2026-12-15-parcours-connexion-disseque.md`,
- * onglet « Connexions » de `/ops`) : les espaces qui ont commencé à connecter leur numéro, puis la frise de l'un d'eux,
- * relus au journal des espaces (`audit_log`).
+ * onglet « Connexions » de `/ops`) : les espaces qui ont commencé à connecter leur numéro ou qui sont nés d'un outil d'IA,
+ * puis la frise de l'un d'eux, relus au journal des espaces (`audit_log`) et, pour la naissance, dans `tenants`.
  *
  * 🔴 LECTURE SEULE ET BORNÉE, comme l'activation (`src/ops/activation.pg.ts`) : une transaction en lecture seule, un délai
  * de 20 s en `set local`, au plus `LIMITE_ESPACES_PARCOURS` espaces et `LIMITE_ETAPES_PARCOURS` étapes. La liste balaie
@@ -22,6 +23,11 @@ export const JOURS_FRISE = 30;
 /** Le filtre commun : les actions du parcours, et les outils de Claude qui en font partie. */
 const FILTRE = `(a.action = any($2::text[]) or (a.action = 'mcp.ecriture' and a.target_id = any($3::text[])))`;
 
+/** La naissance d'un espace par un outil d'IA, en ligne de parcours : mêmes colonnes que `audit_log`, sans agent. */
+const NAISSANCES = `select t.id as tenant_id, t.created_at as at, '${NE_D_UN_OUTIL}' as action, null::text as target_id, 'mcp' as canal,
+                           '{}'::jsonb as detail, null::text as agent_utilisateur
+                      from tenants t where t.origine <> 'console'`;
+
 interface LigneEspace {
   tenant_id: string;
   name: string;
@@ -32,6 +38,8 @@ interface LigneEspace {
   connecte_le: Date | null;
   echecs: number;
   passages: Array<{ canal: string | null; via: string | null }>;
+  ne_d_un_outil: boolean;
+  outil: string | null;
 }
 
 interface LigneEtape {
@@ -70,18 +78,28 @@ export class PgParcoursConnexionStore {
    */
   async espaces(jours: JoursParcours): Promise<{ espaces: EspaceParcours[]; tronquee: boolean }> {
     const lignes = await this.lire<LigneEspace>(
-      `with p as (
+      `with a as (
+         select a.tenant_id, a.at, a.action, a.target_id, a.canal, a.detail
+           from audit_log a
+          where a.at > now() - make_interval(days => $1) and ${FILTRE}
+         union all
+         select n.tenant_id, n.at, n.action, n.target_id, n.canal, n.detail
+           from (${NAISSANCES}) n
+          where n.at > now() - make_interval(days => $1)
+       ), p as (
          select a.tenant_id, min(a.at) as debut, max(a.at) as dernier,
                 (array_agg(a.action order by a.at desc))[1] as derniere_action,
                 (array_agg(a.target_id order by a.at desc))[1] as derniere_cible,
                 (count(*) filter (where a.action = any($4::text[])))::int as echecs,
                 jsonb_agg(distinct jsonb_build_object('canal', a.canal, 'via', a.detail->>'via')) as passages
-           from audit_log a
-          where a.at > now() - make_interval(days => $1) and ${FILTRE}
+           from a
           group by a.tenant_id
        )
        select * from (
-         select p.*, t.name,
+         select p.*, t.name, t.origine <> 'console' as ne_d_un_outil,
+                case when t.origine <> 'console' then
+                  (select o.detail->>'client' from audit_log o
+                    where o.tenant_id = p.tenant_id and o.action = '${OUTIL_AUTORISE}' order by o.at limit 1) end as outil,
                 -- Sur TOUT le journal de l'espace (relecture du lot 2) : un numéro connecté avant la fenêtre reste connecté.
                 (select max(c.at) from audit_log c where c.tenant_id = p.tenant_id and c.action = 'numero.connecte') as connecte_le
            from p
@@ -102,6 +120,7 @@ export class PgParcoursConnexionStore {
         connecteLe: l.connecte_le ? l.connecte_le.toISOString() : null,
         echecs: l.echecs,
         passages: [...new Set(l.passages.map((p): Passage => passageDe(p.canal, p.via === null ? {} : { via: p.via })))],
+        ...(l.ne_d_un_outil ? { outil: { nom: l.outil } } : {}),
       })),
     };
   }
@@ -118,8 +137,12 @@ export class PgParcoursConnexionStore {
          select a.at, a.action, a.target_id, a.canal, a.detail, a.agent_utilisateur
            from audit_log a
           where a.tenant_id = $1 and a.at > now() - make_interval(days => $4)
-            and ${FILTRE}
-          order by a.at desc
+            and (${FILTRE} or a.action = '${OUTIL_AUTORISE}')
+         union all
+         select n.at, n.action, n.target_id, n.canal, n.detail, n.agent_utilisateur
+           from (${NAISSANCES}) n
+          where n.tenant_id = $1 and n.at > now() - make_interval(days => $4)
+          order by at desc
           limit $5
        ) d order by d.at asc`,
       [tenantId, [...ACTIONS_PARCOURS], [...OUTILS_PARCOURS], JOURS_FRISE, LIMITE_ETAPES_PARCOURS + 1],
@@ -130,7 +153,9 @@ export class PgParcoursConnexionStore {
       const detail = l.detail ?? {};
       const appareil = appareilDe(l.agent_utilisateur);
       return {
-        at: l.at.toISOString(), action: nomEtape(l.action, l.target_id), passage: passageDe(l.canal, detail), detail,
+        at: l.at.toISOString(), action: nomEtape(l.action, l.target_id), detail,
+        // L'autorisation se clique sur une page du site, que le journal note « console » : la personne vient de son outil.
+        passage: l.action === OUTIL_AUTORISE ? 'claude' : passageDe(l.canal, detail),
         ...(appareil !== null ? { appareil } : {}),
       };
     });

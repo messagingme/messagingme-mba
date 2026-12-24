@@ -5435,10 +5435,11 @@ boîte par sous-menu.
   espaces et ceux de l'équipe (une adresse @messagingme.fr) sont masqués par défaut. Dans ces deux onglets et dans
   **Connexions**, vos espaces (ceux où votre adresse, ou un de ses alias `+`, a un compte) portent la marque « à moi », et
   un choix montre tous les espaces, les vôtres ou les autres (2026-12-23). **Connexions** (2026-12-15) : qui connecte son
-  numéro, par où (la console, le lien de Claude Code, Claude lui-même) et où il bute, sur 1, 7 ou 30 jours, les espaces
-  pas encore connectés en tête avec leurs échecs ; un clic ouvre la frise de l'espace, étape par étape (page ouverte,
+  numéro, par où (la console, le lien de Claude Code, l'outil d'IA lui-même) et où il bute, sur 1, 7 ou 30 jours, les espaces
+  pas encore connectés en tête avec leurs échecs ; un espace né d'un outil d'IA (Claude Code, Codex, ChatGPT, une plateforme
+  tierce) y paraît dès sa création, numéro commencé ou non, avec le nom de l'outil (2026-12-24) ; un clic ouvre la frise de l'espace, étape par étape (page ouverte,
   fenêtre de Meta ouverte, fermée avant la fin avec l'écran de Meta, fermée sur une erreur avec son code, sans retour,
-  enregistrement refusé, numéro connecté, et les appels de Claude). **Crédits** : ce
+  enregistrement refusé, numéro connecté, outil d'IA autorisé, et les appels de cet outil). **Crédits** : ce
   qu'il faut facturer à chaque Entreprise, le mois en cours et le précédent, et la somme de leurs plafonds IA face au
   budget d'équipe de Vercel. **Réglages** : les seuils, la grille de prix, les numéros fournis, les adresses
   d'exploitation. **Dupliquer** : la copie d'un scénario dans un autre espace (ci-dessous). **Villes** (2026-12-15) : la

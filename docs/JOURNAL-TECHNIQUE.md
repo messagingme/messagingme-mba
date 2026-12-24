@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : un espace né d'un outil d'IA paraît dans l'onglet Connexions de /ops
+
+Un espace créé le matin depuis la page d'autorisation d'une plateforme d'IA tierce ne paraissait pas dans « Connexions » : l'onglet
+ne lisait que les étapes du numéro, et la personne n'en avait commencé aucune. Rien n'était cassé, mais rien ne le disait.
+
+- **La naissance est une étape** : tout espace dont `tenants.origine` n'est pas `console` entre dans la liste dès sa création, avec
+  le nom du premier outil autorisé, ou « sans l'autoriser » quand la personne s'est arrêtée avant. Elle se lit dans `tenants`, sans
+  écriture de plus au journal du client, donc les espaces déjà nés ainsi paraissent aussi.
+- **La frise montre les outils autorisés**, pour tous les espaces. Les libellés disent « l'outil d'IA » et non plus « Claude » : ce
+  passage est aussi celui de ChatGPT et de Codex.
+
 ## 2026-12-24 : le Business ouvre HubSpot et l'analyse des conversations, et les outils se comptent par formule
 
 Plan `docs/superpowers/plans/2026-12-24-business-hubspot-analyse-et-outils-par-formule.md`. Aucune migration.

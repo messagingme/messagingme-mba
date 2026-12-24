@@ -11,13 +11,15 @@ import { ChoixDesEspaces, MarqueAMoi } from '@/components/OpsMesEspaces';
 import { garderEspace, type ChoixEspaces, type MesEspaces } from '@/lib/ops-filtre';
 import { ACTIONS_JOURNAL } from '@/lib/partage/actions-journal';
 import {
-  finsDeFenetre, JOURS_PARCOURS, type EspaceParcours, type EtapeParcours, type FinDeFenetre, type JoursParcours, type Passage,
+  finsDeFenetre, JOURS_PARCOURS, NE_D_UN_OUTIL, OUTIL_AUTORISE,
+  type EspaceParcours, type EtapeParcours, type FinDeFenetre, type JoursParcours, type Passage,
 } from '@/lib/partage/parcours-connexion';
 
 /**
  * L'ONGLET « CONNEXIONS » DE `/ops` (lot 2 du plan `docs/superpowers/plans/2026-12-15-parcours-connexion-disseque.md`) :
- * qui connecte son numéro, par où, et où il bute. La liste met en tête les espaces pas encore connectés ; un clic ouvre
- * la frise de l'espace, étape par étape. Sa propre route, comme « Activation » ; un 404 dit que l'API ne l'a pas encore.
+ * qui connecte son numéro, par où, et où il bute. La liste met en tête les espaces pas encore connectés, ceux nés d'un outil
+ * d'IA compris, même sans numéro commencé (2026-12-24) ; un clic ouvre la frise de l'espace, étape par étape. Sa propre
+ * route, comme « Activation » ; un 404 dit que l'API ne l'a pas encore.
  */
 export function OpsConnexions({ jeton, miens, onPerdue }: { jeton: string; miens: MesEspaces; onPerdue: () => void }) {
   const t = useT();
@@ -113,10 +115,17 @@ function LigneEspace({ e, miens, locale, ouvert, onBasculer, jeton, onPerdue }: 
         <td className="px-4 py-3">
           <div className="font-medium text-ink-900">{e.nom}<MarqueAMoi miens={miens} id={e.tenantId} /></div>
           <div className="text-xs text-ink-500">{t(`depuis le ${heure(e.debutLe, locale)}`, `since ${heure(e.debutLe, locale)}`)}</div>
+          {e.outil && (
+            <div className="text-xs text-ink-500" data-testid="ops-connexions-outil">
+              {e.outil.nom
+                ? t(`venu par ${e.outil.nom}`, `came through ${e.outil.nom}`)
+                : t('venu par un outil d’IA, sans l’autoriser', 'came through an AI tool, without authorizing it')}
+            </div>
+          )}
         </td>
         <td className="px-3 py-3 text-xs text-ink-700">{e.passages.map((p) => libellePassage(p, t)).join(', ')}</td>
         <td className="px-3 py-3 text-xs">
-          <div className="text-ink-900">{libelleEtape(e.derniere, t)}</div>
+          <div className="text-ink-900">{e.derniere === NE_D_UN_OUTIL ? t('Numéro pas commencé', 'Number not started') : libelleEtape(e.derniere, t)}</div>
           <div className="text-ink-500">{heure(e.dernierLe, locale)}</div>
         </td>
         <td className={`px-3 py-3 text-center text-xs tabular-nums ${e.echecs > 0 ? 'font-semibold text-danger-700' : 'text-ink-500'}`}>{e.echecs}</td>
@@ -202,10 +211,12 @@ function detailLisible(s: Pick<EtapeParcours, 'action' | 'detail'>): string {
 }
 
 const OUTILS: Record<string, [string, string]> = {
-  'mcp.start_whatsapp_connection': ['Claude donne le lien de connexion', 'Claude gives the connection link'],
-  'mcp.watch_whatsapp_connection': ['Claude attend la connexion', 'Claude waits for the connection'],
-  'mcp.request_number_code': ['Claude demande le code du numéro', 'Claude requests the number code'],
-  'mcp.activate_number': ['Claude active le numéro', 'Claude activates the number'],
+  'mcp.start_whatsapp_connection': ['L’outil d’IA donne le lien de connexion', 'The AI tool gives the connection link'],
+  'mcp.watch_whatsapp_connection': ['L’outil d’IA attend la connexion', 'The AI tool waits for the connection'],
+  'mcp.request_number_code': ['L’outil d’IA demande le code du numéro', 'The AI tool requests the number code'],
+  'mcp.activate_number': ['L’outil d’IA active le numéro', 'The AI tool activates the number'],
+  [NE_D_UN_OUTIL]: ['Espace né d’un outil d’IA', 'Workspace born from an AI tool'],
+  [OUTIL_AUTORISE]: ['Outil d’IA autorisé', 'AI tool authorized'],
 };
 
 function libelleEtape(action: string, t: (fr: string, en: string) => string): string {
@@ -217,7 +228,7 @@ function libellePassage(p: Passage, t: (fr: string, en: string) => string): stri
   switch (p) {
     case 'console': return t('console', 'console');
     case 'lien': return t('lien de Claude Code', 'Claude Code link');
-    case 'claude': return t('Claude (MCP)', 'Claude (MCP)');
+    case 'claude': return t('outil d’IA (MCP)', 'AI tool (MCP)');
     case 'autre': return t('serveur', 'server');
   }
 }

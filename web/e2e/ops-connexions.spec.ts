@@ -14,6 +14,20 @@ const P1XEL = {
   dernierLe: '2026-12-15T18:22:49.000Z', derniere: 'numero.connecte', connecteLe: '2026-12-15T18:22:49.000Z', echecs: 1,
   passages: ['console'],
 };
+/** Né d'un outil d'IA (q385vs, 2026-12-24) : aucun numéro commencé, il paraît quand même. */
+const OUTIL = {
+  tenantId: 'aaaaaaaa-0000-4000-8000-000000000002', nom: 'Espace d’un outil', debutLe: '2026-12-24T10:26:42.000Z',
+  dernierLe: '2026-12-24T10:26:42.000Z', derniere: 'espace.ne_d_un_outil', connecteLe: null, echecs: 0,
+  passages: ['claude'], outil: { nom: 'Outil tiers' },
+};
+const JAMAIS = { ...OUTIL, tenantId: 'aaaaaaaa-0000-4000-8000-000000000003', nom: 'Espace sans accord', outil: { nom: null } };
+const FRISE_OUTIL = {
+  tronquee: false,
+  etapes: [
+    { at: '2026-12-24T10:26:42.000Z', action: 'espace.ne_d_un_outil', passage: 'claude', detail: {} },
+    { at: '2026-12-24T10:26:49.000Z', action: 'oauth.autorise', passage: 'claude', detail: { client: 'Outil tiers', scopes: ['mcp:read'] }, appareil: 'Windows · Edge' },
+  ],
+};
 const FRISE = {
   tronquee: false,
   etapes: [
@@ -33,11 +47,11 @@ async function ouvrir(page: import('@playwright/test').Page, o: { status?: numbe
     const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
     if (url.pathname.endsWith('/ops/parcours-connexion')) {
       demandes.push(`liste ${url.searchParams.get('jours') ?? ''}`);
-      return o.status ? json({ error: 'non' }, o.status) : json({ espaces: [P1XEL], tronquee: false });
+      return o.status ? json({ error: 'non' }, o.status) : json({ espaces: [OUTIL, JAMAIS, P1XEL], tronquee: false });
     }
     if (url.pathname.includes('/ops/parcours-connexion/')) {
       demandes.push('frise');
-      return json(FRISE);
+      return json(url.pathname.endsWith(OUTIL.tenantId) ? FRISE_OUTIL : FRISE);
     }
     return json({});
   });
@@ -58,7 +72,7 @@ test.describe('Ops : l’onglet Connexions', () => {
     await expect(frise.getByTestId('ops-frise-etape')).toHaveCount(5);
     // Une heure et six secondes : Meta a coupé sa fenêtre, le client ne l'a pas fermée (2026-12-22).
     await expect(frise.getByTestId('ops-frise-fin')).toHaveText(['coupée par Meta au bout d’une heure']);
-    await expect(frise).toContainText('Claude attend la connexion × 12');
+    await expect(frise).toContainText('L’outil d’IA attend la connexion × 12');
     await expect(frise).toContainText('Fenêtre de Meta sans retour');
     await expect(frise).toContainText('ecran=PHONE_NUMBER_SETUP');
     // L'appareil de l'étape, quand le journal l'a (2026-12-21) ; aucune étape n'est restée sans réponse ici.
@@ -71,6 +85,25 @@ test.describe('Ops : l’onglet Connexions', () => {
     // La liste rechargée remonte la frise encore ouverte, qui se redemande APRÈS elle : la dernière demande est souvent
     // « frise » (3 échecs sur 5 mesurés le 2026-12-17). Ce qui compte : la liste de 30 jours a été demandée.
     await expect.poll(() => demandes).toContain('liste 30');
+  });
+
+  test('🔴 un espace né d’un outil d’IA paraît sans numéro commencé, avec le nom de l’outil ; sa frise dit l’accord', async ({ page }) => {
+    await ouvrir(page);
+    const ligne = page.getByTestId(`ops-connexions-ligne-${OUTIL.tenantId}`);
+    await expect(ligne.getByTestId('ops-connexions-outil')).toHaveText('venu par Outil tiers');
+    await expect(ligne).toContainText('Numéro pas commencé');
+    await expect(ligne).toContainText('outil d’IA (MCP)');
+    await expect(ligne).toContainText('pas encore');
+    await expect(page.getByTestId(`ops-connexions-ligne-${JAMAIS.tenantId}`).getByTestId('ops-connexions-outil'))
+      .toHaveText('venu par un outil d’IA, sans l’autoriser');
+    // Un espace né dans la console (ou lu par une API plus ancienne) n'a pas cette ligne.
+    await expect(page.getByTestId(`ops-connexions-ligne-${P1XEL.tenantId}`).getByTestId('ops-connexions-outil')).toHaveCount(0);
+    await ligne.click();
+    const frise = page.getByTestId(`ops-frise-${OUTIL.tenantId}`);
+    await expect(frise.getByTestId('ops-frise-etape')).toHaveCount(2);
+    await expect(frise).toContainText('Espace né d’un outil d’IA');
+    await expect(frise).toContainText('Outil d’IA autorisé');
+    await expect(frise).toContainText('client=Outil tiers');
   });
 
   test('une API plus ancienne : l’onglet dit que la vue n’est pas encore là', async ({ page }) => {
