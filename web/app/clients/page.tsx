@@ -1,41 +1,42 @@
 'use client';
 
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { AppShell } from '@/components/AppShell';
-import { Bouton } from '@/components/Bouton';
+import { Bouton, classesBouton } from '@/components/Bouton';
 import { useConfirmation } from '@/components/Confirmation';
+import { CoquilleAgence } from '@/components/CoquilleAgence';
 import { DemarrageAgence } from '@/components/DemarrageAgence';
-import { MarqueAgence } from '@/components/MarqueAgence';
 import { MbaNotice } from '@/components/MbaNotice';
-import { MbaTabs } from '@/components/MbaTabs';
 import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { eurosDepuisMicro } from '@/lib/agent-solde';
+import { getCreditIa, type CreditIaConsole } from '@/lib/api-agent';
+import { lireAgence, type VueAgence } from '@/lib/api/agence';
 import {
-  BUDGET_IA_MAX_EUROS, FORMULES_AGENCE, MODES_IA, changerFormuleClient, creerClient, inviterChezClient, lireClients, offreDeLaFormule,
-  reglerIaClient, type ClientAgence, type ClientsAgence, type FormuleAgence, type ModeIa, type ReglageIa,
+  BUDGET_IA_MAX_EUROS, FORMULES_AGENCE, MODES_IA, changerFormuleClient, creerClient, inviterChezClient, lireClients, lireMarque,
+  offreDeLaFormule, reglerIaClient, type ClientAgence, type ClientsAgence, type FormuleAgence, type MarqueAgence, type ModeIa, type ReglageIa,
 } from '@/lib/api/clients';
 import { basculerVers } from '@/lib/basculer';
+import { noterClientOuvert } from '@/lib/espace-agence';
+import { budgetEpuise, etatClient, type EtatClient } from '@/lib/etat-client';
 import { fmtNum } from '@/lib/format';
 import { ApiError } from '@/lib/http';
 import { useLocale, useT } from '@/lib/i18n';
 import { balise } from '@/lib/locale';
 import { nomDeLOffre, type VueOffre } from '@/lib/offre';
 import type { Session } from '@/lib/session';
-import { inputCls } from '@/lib/ui';
+import { cardCls, inputCls } from '@/lib/ui';
 import { useChargement } from '@/lib/use-chargement';
 import { useOffre } from '@/lib/use-offre';
 
 /**
- * LES CLIENTS D'UNE AGENCE (0367) : l'agence crée l'espace de chacun, choisit sa formule, invite son client et entre dans
- * son espace. Chaque administrateur de l'agence est membre de tous : c'est le serveur qui l'y met, à la création du client
- * comme à l'arrivée d'un collègue. Suspendue, elle lit encore sa liste et rien ne se modifie. « Ma marque » (0377) publie ce
- * que ses clients verront à la place de notre nom.
+ * L'ACCUEIL D'UNE AGENCE : ses clients (0367), ce qui l'attend chez eux, et la porte de chacun. Elle crée l'espace de chacun, choisit
+ * sa formule, l'invite et entre chez lui. Chaque administrateur de l'agence est membre de tous : c'est le serveur qui l'y met, à la
+ * création du client comme à l'arrivée d'un collègue. Suspendue, elle lit encore sa liste et rien ne se modifie.
  */
 export default function ClientsPage() {
-  return <AppShell active="clients">{(session) => <Clients session={session} />}</AppShell>;
+  return <CoquilleAgence onglet="clients">{(session) => <Clients session={session} />}</CoquilleAgence>;
 }
 
 type Traduire = ReturnType<typeof useT>;
@@ -56,15 +57,19 @@ function detailFormule(f: FormuleAgence, vue: VueOffre | null | undefined, t: Tr
     : t(`${acces} 1 utilisateur, ${n} contacts.`, `${acces} 1 user, ${en} contacts.`);
 }
 
+/** Ce que la page lit. Seule la liste est exigée : une autre lecture ratée retire son chiffre, jamais la page. */
+interface Donnees extends ClientsAgence { marque: MarqueAgence | null; credit: CreditIaConsole | null; facture: VueAgence | null }
+
 function Clients({ session }: { session: Session }) {
   const t = useT();
   const { locale } = useLocale();
   const confirmer = useConfirmation();
-  const vue = useOffre(session.tenantId);
-  const [donnees, setDonnees] = useState<ClientsAgence | null>(null);
+  const tenantId = session.tenantId;
+  const vue = useOffre(tenantId);
+  const [donnees, setDonnees] = useState<Donnees | null>(null);
   const [reservee, setReservee] = useState(false);
-  const [onglet, setOnglet] = useState<'clients' | 'marque'>('clients');
   const [creer, setCreer] = useState(false);
+  const [fiche, setFiche] = useState<string | null>(null);
   const [invite, setInvite] = useState<ClientAgence | null>(null);
   const [regleIa, setRegleIa] = useState<ClientAgence | null>(null);
   const [enCours, setEnCours] = useState<string | null>(null);
@@ -72,12 +77,15 @@ function Clients({ session }: { session: Session }) {
 
   const charger = useCallback(async () => {
     try {
-      setDonnees(await lireClients(session.tenantId));
+      const [liste, marque, credit, facture] = await Promise.all([
+        lireClients(tenantId), lireMarque(tenantId).catch(() => null), getCreditIa(tenantId).catch(() => null), lireAgence(tenantId).catch(() => null),
+      ]);
+      setDonnees({ ...liste, marque, credit, facture });
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 404)) throw err;
       setReservee(true);
     }
-  }, [session.tenantId]);
+  }, [tenantId]);
   const { chargement, erreur, setErreur, recharger } = useChargement(charger);
 
   async function changerFormule(c: ClientAgence, formule: FormuleAgence): Promise<void> {
@@ -90,12 +98,13 @@ function Clients({ session }: { session: Session }) {
     setEnCours(c.id);
     setFait(null);
     try {
-      await changerFormuleClient(session.tenantId, c.id, formule);
+      await changerFormuleClient(tenantId, c.id, formule);
       await recharger();
       setFait(t(`${c.nom} est maintenant en ${nom}.`, `${c.nom} is now on ${nom}.`));
     } catch (err) {
       setErreur(messageDe(err, t));
     } finally {
+      setFiche(null);
       setEnCours(null);
     }
   }
@@ -104,55 +113,52 @@ function Clients({ session }: { session: Session }) {
     setEnCours(c.id);
     setErreur(null);
     try {
-      await basculerVers(session.tenantId, c.id);
+      noterClientOuvert({ agence: tenantId, client: c.id, nom: c.nom });
+      await basculerVers(tenantId, c.id);
     } catch (err) {
       setErreur(messageDe(err, t));
+      setFiche(null);
       setEnCours(null);
     }
   }
 
-  const euros = (micro: number): string =>
-    new Intl.NumberFormat(balise(locale), { style: 'currency', currency: 'EUR' }).format(eurosDepuisMicro(micro));
-  const suspendue = donnees?.agence.suspendue === true;
+  const euros = (montant: number): string =>
+    new Intl.NumberFormat(balise(locale), { style: 'currency', currency: 'EUR', maximumFractionDigits: Number.isInteger(montant) ? 0 : 2 }).format(montant);
+  const eurosMicro = (micro: number): string => euros(Math.round(eurosDepuisMicro(micro) * 100) / 100);
 
   if (reservee) {
     return (
-      <div className="mx-auto max-w-liste">
+      <>
         <TitrePage>{t('Clients', 'Clients')}</TitrePage>
         <p className="mt-4 text-sm text-ink-500" data-testid="clients-reserve">
           {t('Cette page est réservée aux agences.', 'This page is for agencies only.')}
           <Link href="/agence" className="ml-1 font-medium text-brand-600 hover:underline">{t('Ouvrir mon agence', 'Open my agency')}</Link>
         </p>
-      </div>
+      </>
     );
   }
 
+  const suspendue = donnees?.agence.suspendue === true;
+  const clients = donnees?.clients ?? [];
+  const solde = donnees?.credit?.soldeMicroEur ?? null;
+  const creditVide = donnees?.credit?.illimite !== true && solde !== null && solde <= 0;
+  const ouvert = clients.find((c) => c.id === fiche) ?? null;
+  const ouvrirCreation = (): void => { setFait(null); setCreer(true); };
+  const bloque = enCours !== null;
+
   return (
-    <div className="mx-auto max-w-liste space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <TitrePage>{t('Clients', 'Clients')}</TitrePage>
           <IntroPage>
-            {t('Un espace par client. Vous y entrez quand vous voulez, et vous invitez votre client dans le sien.',
-              'One workspace per client. You can enter it at any time, and you invite your client into theirs.')}
+            {t('Un espace WhatsApp par client. Vous l’ouvrez quand vous voulez, et votre client a son propre accès.',
+              'One WhatsApp workspace per client. You open it whenever you want, and your client has their own access.')}
           </IntroPage>
-          <p className="mt-1 text-sm text-ink-500" data-testid="clients-credit-ia">
-            {t('L’IA de vos clients est décomptée de votre Crédit IA. S’il est vide, elle s’arrête chez tous.',
-              'Your clients’ AI is deducted from your AI credit. If it runs out, it stops for all of them.')}
-            <Link href="/offre?tab=credit" className="ml-1 font-medium text-brand-600 hover:underline">{t('Voir mon Crédit IA', 'See my AI credit')}</Link>
-          </p>
-          <Link href="/agence" className="text-sm font-medium text-brand-600 hover:underline" data-testid="clients-abonnement">{t('Mon abonnement agence', 'My agency subscription')}</Link>
         </div>
-        {donnees && !suspendue && onglet === 'clients' && (
-          <Bouton onClick={() => { setFait(null); setCreer(true); }} data-testid="clients-creer">{t('Créer un client', 'Create a client')}</Bouton>
-        )}
+        {donnees && !suspendue && <Bouton onClick={ouvrirCreation} data-testid="clients-creer">{t('Créer un client', 'Create a client')}</Bouton>}
       </div>
 
-      {donnees && !suspendue && (
-        <MbaTabs active={onglet} onSelect={(k) => setOnglet(k === 'marque' ? 'marque' : 'clients')}
-          tabs={[{ key: 'clients', label: t('Clients', 'Clients') }, { key: 'marque', label: t('Ma marque', 'My brand') }]} />
-      )}
-      {onglet === 'marque' && donnees && !suspendue ? <MarqueAgence tenantId={session.tenantId} nomAgence={donnees.agence.nom} /> : <>
       {suspendue && (
         <MbaNotice kind="warning" testid="clients-suspendue">
           {t('Votre compte agence est suspendu : les espaces de vos clients sont en Free, et rien ne se modifie ici.',
@@ -163,110 +169,65 @@ function Clients({ session }: { session: Session }) {
       {erreur && <MbaNotice kind="error" testid="clients-erreur">{erreur}</MbaNotice>}
       {fait && <MbaNotice kind="success" testid="clients-fait">{fait}</MbaNotice>}
 
-      {donnees && !suspendue && (
-        <DemarrageAgence tenantId={session.tenantId} clients={donnees.clients} onMarque={() => setOnglet('marque')}
-          onCreer={() => { setFait(null); setCreer(true); }} onEntrer={(c) => { void entrer(c); }} />
+      {chargement && donnees === null && <Squelette forme="carte" />}
+      {donnees && !suspendue && donnees.marque && donnees.credit && (
+        <DemarrageAgence clients={clients} marque={donnees.marque.validee !== null} credit={!creditVide && (solde !== null || donnees.credit.illimite)}
+          onCreer={ouvrirCreation} onEntrer={(c) => { void entrer(c); }} />
+      )}
+      {donnees && clients.length > 0 && (
+        <>
+          <Chiffres clients={clients} donnees={donnees} euros={euros} eurosMicro={eurosMicro} />
+          {!suspendue && <ARegler clients={clients} creditVide={creditVide} onEntrer={(c) => { void entrer(c); }} onIa={(c) => { setFait(null); setRegleIa(c); }} bloque={bloque} />}
+        </>
       )}
 
-      {chargement && donnees === null ? <Squelette forme="carte" /> : donnees && (donnees.clients.length === 0 ? (
-        <p className="rounded-carte border border-ink-200 bg-white p-5 text-sm text-ink-500" data-testid="clients-vide">
+      {donnees && (clients.length === 0 ? (
+        <p className={`${cardCls} text-sm text-ink-500`} data-testid="clients-vide">
           {t('Aucun client pour l’instant. Créez le premier : son espace est prêt tout de suite.', 'No client yet. Create the first one: their workspace is ready right away.')}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-carte border border-ink-200 bg-white">
-          <table className="w-full min-w-[46rem] text-sm">
-            <thead>
-              <tr className="border-b border-ink-100 text-left text-xs text-ink-500">
-                <th className="px-4 py-2 font-medium">{t('Client', 'Client')}</th>
-                <th className="px-4 py-2 font-medium">{t('Formule', 'Plan type')}</th>
-                <th className="px-4 py-2 font-medium">{t('Numéro WhatsApp', 'WhatsApp number')}</th>
-                <th className="px-4 py-2 font-medium">{t('IA', 'AI')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('Utilisateurs', 'Users')}</th>
-                <th className="px-4 py-2 text-right font-medium">{t('Actions', 'Actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {donnees.clients.map((c) => (
-                <tr key={c.id} className="border-b border-ink-50 last:border-0" data-testid={`client-${c.id}`}>
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-ink-900">{c.nom}</div>
-                    <div className="font-mono text-xs text-ink-400">{c.code}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <select
-                      value={c.formule}
-                      disabled={suspendue || enCours !== null}
-                      onChange={(e) => { void changerFormule(c, e.target.value as FormuleAgence); }}
-                      aria-label={t(`Formule de ${c.nom}`, `Plan of ${c.nom}`)}
-                      data-testid={`client-formule-${c.id}`}
-                      className="rounded-controle border border-ink-300 bg-white px-2 py-1 text-sm text-ink-900 disabled:bg-ink-50 disabled:text-ink-400"
-                    >
-                      {FORMULES_AGENCE.map((f) => <option key={f} value={f}>{nomDeLOffre(offreDeLaFormule(f), t)}</option>)}
-                    </select>
-                  </td>
-                  <td className="px-4 py-3 text-ink-700">
-                    {c.numero === null ? <span className="text-ink-400">{t('Pas encore connecté', 'Not connected yet')}</span> : (
-                      <>
-                        {c.numero.numero ?? t('Connecté', 'Connected')}
-                        {c.numero.etat === 'delie' && <span className="ml-2 text-xs text-alerte-700">{t('Délié', 'Unlinked')}</span>}
-                        {c.numero.etat === 'coupe' && <span className="ml-2 text-xs text-danger-700">{t('Coupé par Meta', 'Cut by Meta')}</span>}
-                      </>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-ink-700" data-testid={`client-ia-${c.id}`}>
-                    <div>
-                      {c.ia.mode === 'aucune' && <span className="text-ink-400">{t('Pas d’IA', 'No AI')}</span>}
-                      {c.ia.mode === 'illimite' && t('Illimitée', 'Unlimited')}
-                      {c.ia.mode === 'budget' && (c.ia.resteMicroEur > 0
-                        ? t(`Reste ${euros(c.ia.resteMicroEur)} sur ${euros(c.ia.donneMicroEur)}`, `${euros(c.ia.resteMicroEur)} left of ${euros(c.ia.donneMicroEur)}`)
-                        : <span className="text-danger-700">{t(`Budget de ${euros(c.ia.donneMicroEur)} épuisé`, `Budget of ${euros(c.ia.donneMicroEur)} used up`)}</span>)}
-                    </div>
-                    {c.ia.coutDuMoisMicroEur > 0 && (
-                      <div className="text-xs text-ink-500">{t(`${euros(c.ia.coutDuMoisMicroEur)} ce mois-ci`, `${euros(c.ia.coutDuMoisMicroEur)} this month`)}</div>
-                    )}
-                    {!suspendue && (
-                      <button type="button" disabled={enCours !== null} onClick={() => { setFait(null); setRegleIa(c); }} data-testid={`client-ia-regler-${c.id}`} className="text-xs font-medium text-brand-600 hover:underline disabled:text-ink-400">
-                        {t('Régler l’IA', 'Set the AI')}
-                      </button>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-ink-700">{c.utilisateurs}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
-                      {!suspendue && (
-                        <Bouton variante="secondaire" taille="petite" disabled={enCours !== null} onClick={() => { setFait(null); setInvite(c); }} data-testid={`client-inviter-${c.id}`}>
-                          {t('Inviter', 'Invite')}
-                        </Bouton>
-                      )}
-                      <Bouton taille="petite" disabled={enCours !== null} enCours={enCours === c.id} onClick={() => { void entrer(c); }} data-testid={`client-entrer-${c.id}`}>
-                        {t('Entrer', 'Open workspace')}
-                      </Bouton>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="divide-y divide-ink-100 rounded-carte border border-ink-200 bg-white">
+          {clients.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3" data-testid={`client-${c.id}`}>
+              <div className="min-w-[12rem] flex-1">
+                <div className="font-medium text-ink-900">{c.nom}</div>
+                <div className="text-sm text-ink-500">{c.numero === null ? t('Pas encore connecté', 'Not connected yet') : c.numero.numero ?? t('Connecté', 'Connected')}</div>
+              </div>
+              <div className="w-12 text-sm text-ink-700">{nomDeLOffre(offreDeLaFormule(c.formule), t)}</div>
+              <div className="w-40"><Etat etat={etatClient(c, creditVide)} /></div>
+              <div className="flex gap-2">
+                <Bouton variante="secondaire" taille="petite" disabled={bloque} onClick={() => { setFait(null); setFiche(c.id); }} data-testid={`client-gerer-${c.id}`}>{t('Gérer', 'Manage')}</Bouton>
+                <Bouton taille="petite" disabled={bloque} enCours={enCours === c.id} onClick={() => { void entrer(c); }} data-testid={`client-entrer-${c.id}`}>{t('Ouvrir', 'Open')}</Bouton>
+              </div>
+            </li>
+          ))}
+        </ul>
       ))}
 
+      {ouvert && (
+        <FicheClient
+          client={ouvert} euros={eurosMicro} lecture={suspendue} bloque={bloque} etat={etatClient(ouvert, creditVide)} onClose={() => setFiche(null)}
+          onFormule={(f) => { void changerFormule(ouvert, f); }} onEntrer={() => { void entrer(ouvert); }}
+          onIa={() => { setFiche(null); setRegleIa(ouvert); }} onInviter={() => { setFiche(null); setInvite(ouvert); }}
+        />
+      )}
       {creer && (
         <CreerClient
-          tenantId={session.tenantId}
+          tenantId={tenantId}
           vue={vue}
           onClose={() => setCreer(false)}
           onCree={async (nom) => {
             setCreer(false);
             await recharger();
-            setFait(t(`L’espace de ${nom} est créé. Invitez votre client, ou entrez pour le préparer.`, `The workspace of ${nom} is created. Invite your client, or enter it to set it up.`));
+            setFait(t(`L’espace de ${nom} est créé. Invitez votre client, ou ouvrez son espace pour le préparer.`, `The workspace of ${nom} is created. Invite your client, or open the workspace to set it up.`));
           }}
         />
       )}
       {regleIa && (
         <ReglerIaClient
-          tenantId={session.tenantId}
+          tenantId={tenantId}
           client={regleIa}
-          euros={euros}
+          euros={eurosMicro}
           onClose={() => setRegleIa(null)}
           onRegle={async () => {
             setRegleIa(null);
@@ -277,7 +238,7 @@ function Clients({ session }: { session: Session }) {
       )}
       {invite && (
         <InviterClient
-          tenantId={session.tenantId}
+          tenantId={tenantId}
           client={invite}
           onClose={() => setInvite(null)}
           onInvite={async (email, envoye) => {
@@ -290,8 +251,149 @@ function Clients({ session }: { session: Session }) {
           }}
         />
       )}
-      </>}
     </div>
+  );
+}
+
+const COULEUR_ETAT: Record<EtatClient, string> = {
+  coupe: 'bg-danger-50 text-danger-700', delie: 'bg-alerte-50 text-alerte-700', ia: 'bg-alerte-50 text-alerte-700',
+  a_connecter: 'bg-ink-100 text-ink-700', en_service: 'bg-succes-50 text-succes-800',
+};
+
+/** Où en est un client, en un mot et une couleur. */
+function Etat({ etat }: { etat: EtatClient }) {
+  const t = useT();
+  const texte: Record<EtatClient, string> = {
+    coupe: t('Numéro coupé', 'Number cut'),
+    delie: t('Numéro délié', 'Number unlinked'),
+    ia: t('IA à l’arrêt', 'AI stopped'),
+    a_connecter: t('À mettre en service', 'To set up'),
+    en_service: t('En service', 'Live'),
+  };
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${COULEUR_ETAT[etat]}`} data-etat={etat}>{texte[etat]}</span>;
+}
+
+/** Les trois chiffres d'une agence. L'abonnement et le crédit mènent à la facturation ; illisibles, ils ne s'affichent pas. */
+function Chiffres({ clients, donnees, euros, eurosMicro }: {
+  clients: ClientAgence[]; donnees: Donnees; euros: (n: number) => string; eurosMicro: (micro: number) => string;
+}) {
+  const t = useT();
+  const relies = clients.filter((c) => c.numero?.etat === 'relie').length;
+  const abonnement = donnees.facture?.abonnement;
+  const credit = donnees.credit;
+  const cases: Array<{ cle: string; nom: string; valeur: string; suite: ReactNode }> = [
+    { cle: 'clients', nom: t('Clients', 'Clients'), valeur: String(clients.length), suite: t(`${relies} avec un numéro en service`, `${relies} with a live number`) },
+    ...(abonnement && abonnement.statut !== 'resilie' ? [{
+      cle: 'mois', nom: t('Par mois, HT', 'Per month, excl. VAT'), valeur: euros(abonnement.totalCentimes / 100),
+      suite: <Link href="/agence" className="font-medium text-brand-600 hover:underline">{t('Voir le détail', 'See details')}</Link>,
+    }] : []),
+    ...(credit && (credit.illimite || credit.soldeMicroEur !== null) ? [{
+      cle: 'credit', nom: t('Crédit IA restant', 'AI credit left'), valeur: credit.illimite ? t('Illimité', 'Unlimited') : eurosMicro(Math.max(0, credit.soldeMicroEur ?? 0)),
+      suite: credit.illimite ? null : <Link href="/agence#credit" className="font-medium text-brand-600 hover:underline">{t('Recharger', 'Top up')}</Link>,
+    }] : []),
+  ];
+  return (
+    <dl className="grid gap-3 sm:grid-cols-3" data-testid="clients-chiffres">
+      {cases.map((c) => (
+        <div key={c.cle} className="rounded-carte border border-ink-200 bg-white px-4 py-3" data-testid={`chiffre-${c.cle}`}>
+          <dt className="text-xs font-medium text-ink-500">{c.nom}</dt>
+          <dd className="mt-1 text-2xl font-semibold tabular-nums text-ink-900">{c.valeur}</dd>
+          <dd className="mt-1 text-sm text-ink-500">{c.suite}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Ce qui attend l'agence, et le geste qui le règle. Rien à régler : rien à l'écran. */
+function ARegler({ clients, creditVide, onEntrer, onIa, bloque }: {
+  clients: ClientAgence[]; creditVide: boolean; onEntrer: (c: ClientAgence) => void; onIa: (c: ClientAgence) => void; bloque: boolean;
+}) {
+  const t = useT();
+  const lignes: Array<{ cle: string; texte: string; geste: ReactNode }> = [];
+  if (creditVide && clients.some((c) => c.ia.mode !== 'aucune')) {
+    lignes.push({
+      cle: 'credit', texte: t('Votre Crédit IA est vide : l’IA est arrêtée chez tous vos clients.', 'Your AI credit is empty: AI is stopped for all your clients.'),
+      geste: <Link href="/agence#credit" className={classesBouton('secondaire', 'petite')}>{t('Recharger', 'Top up')}</Link>,
+    });
+  }
+  for (const c of clients) {
+    const etat = c.numero?.etat;
+    if (etat === 'coupe' || etat === 'delie') {
+      lignes.push({
+        cle: `numero-${c.id}`,
+        texte: etat === 'coupe' ? t(`${c.nom} : Meta a coupé son numéro.`, `${c.nom}: Meta cut their number.`) : t(`${c.nom} : son numéro n’est plus relié.`, `${c.nom}: their number is no longer linked.`),
+        geste: <Bouton variante="secondaire" taille="petite" disabled={bloque} onClick={() => onEntrer(c)}>{t('Ouvrir', 'Open')}</Bouton>,
+      });
+    } else if (budgetEpuise(c)) {
+      lignes.push({
+        cle: `ia-${c.id}`, texte: t(`${c.nom} : son budget IA est épuisé, son IA ne répond plus.`, `${c.nom}: their AI budget is used up, their AI no longer answers.`),
+        geste: <Bouton variante="secondaire" taille="petite" disabled={bloque} onClick={() => onIa(c)}>{t('Régler l’IA', 'Set the AI')}</Bouton>,
+      });
+    }
+  }
+  if (lignes.length === 0) return null;
+  return (
+    <section className="rounded-carte border border-alerte-300 bg-alerte-50 px-4 py-3" data-testid="clients-a-regler">
+      <h2 className="text-sm font-semibold text-alerte-900">{t('Besoin de vous', 'Needs your attention')}</h2>
+      <ul className="mt-2 space-y-2">
+        {lignes.map((l) => (
+          <li key={l.cle} className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-900" data-testid={`a-regler-${l.cle}`}><span>{l.texte}</span>{l.geste}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Tout ce qu'une agence règle chez un client, au même endroit. `lecture` : agence suspendue, rien ne se modifie. */
+function FicheClient({ client: c, euros, lecture, bloque, etat, onClose, onFormule, onEntrer, onIa, onInviter }: {
+  client: ClientAgence; euros: (micro: number) => string; lecture: boolean; bloque: boolean; etat: EtatClient; onClose: () => void;
+  onFormule: (f: FormuleAgence) => void; onEntrer: () => void; onIa: () => void; onInviter: () => void;
+}) {
+  const t = useT();
+  const ligne = 'flex flex-wrap items-center justify-between gap-3 py-3';
+  return (
+    <Modale titre={c.nom} onClose={onClose} testId="client-fiche">
+      <dl className="divide-y divide-ink-100 text-sm">
+        <div className={ligne}>
+          <div><dt className="text-xs text-ink-500">{t('Numéro WhatsApp', 'WhatsApp number')}</dt><dd className="text-ink-900">{c.numero === null ? t('Pas encore connecté', 'Not connected yet') : c.numero.numero ?? t('Connecté', 'Connected')}</dd></div>
+          <Etat etat={etat} />
+        </div>
+        <div className={ligne}>
+          <dt className="text-xs text-ink-500">{t('Formule', 'Plan type')}</dt>
+          <dd>
+            <select
+              value={c.formule}
+              disabled={lecture || bloque}
+              onChange={(e) => onFormule(e.target.value as FormuleAgence)}
+              aria-label={t(`Formule de ${c.nom}`, `Plan of ${c.nom}`)}
+              data-testid={`client-formule-${c.id}`}
+              className="rounded-controle border border-ink-300 bg-white px-2 py-1 text-sm text-ink-900 disabled:bg-ink-50 disabled:text-ink-400"
+            >
+              {FORMULES_AGENCE.map((f) => <option key={f} value={f}>{nomDeLOffre(offreDeLaFormule(f), t)}</option>)}
+            </select>
+          </dd>
+        </div>
+        <div className={ligne} data-testid={`client-ia-${c.id}`}>
+          <div>
+            <dt className="text-xs text-ink-500">{t('IA, payée par votre Crédit IA', 'AI, paid from your AI credit')}</dt>
+            <dd className="text-ink-900">
+              {c.ia.mode === 'aucune' ? t('Pas d’IA', 'No AI') : c.ia.mode === 'illimite' ? t('Illimitée', 'Unlimited') : c.ia.resteMicroEur > 0
+                ? t(`Reste ${euros(c.ia.resteMicroEur)} sur ${euros(c.ia.donneMicroEur)}`, `${euros(c.ia.resteMicroEur)} left of ${euros(c.ia.donneMicroEur)}`)
+                : <span className="text-danger-700">{t(`Budget de ${euros(c.ia.donneMicroEur)} épuisé`, `Budget of ${euros(c.ia.donneMicroEur)} used up`)}</span>}
+              {c.ia.coutDuMoisMicroEur > 0 && <span className="ml-2 text-ink-500">{t(`${euros(c.ia.coutDuMoisMicroEur)} ce mois-ci`, `${euros(c.ia.coutDuMoisMicroEur)} this month`)}</span>}
+            </dd>
+          </div>
+          {!lecture && <Bouton variante="secondaire" taille="petite" disabled={bloque} onClick={onIa} data-testid={`client-ia-regler-${c.id}`}>{t('Régler l’IA', 'Set the AI')}</Bouton>}
+        </div>
+        <div className={ligne}>
+          <div><dt className="text-xs text-ink-500">{t('Utilisateurs', 'Users')}</dt><dd className="tabular-nums text-ink-900">{c.utilisateurs}</dd></div>
+          {!lecture && <Bouton variante="secondaire" taille="petite" disabled={bloque} onClick={onInviter} data-testid={`client-inviter-${c.id}`}>{t('Inviter mon client', 'Invite my client')}</Bouton>}
+        </div>
+        <div className={ligne}><dt className="text-xs text-ink-500">{t('Code d’espace', 'Workspace code')}</dt><dd className="font-mono text-ink-700">{c.code}</dd></div>
+      </dl>
+      <div className="mt-4 flex justify-end"><Bouton enCours={bloque} disabled={bloque} onClick={onEntrer}>{t('Ouvrir son espace', 'Open their workspace')}</Bouton></div>
+    </Modale>
   );
 }
 
@@ -475,8 +577,8 @@ function InviterClient({ tenantId, client, onClose, onInvite }: {
       await onInvite(email.trim(), r.emailSent !== false);
     } catch (err) {
       setErreur(err instanceof ApiError && err.status === 402
-        ? t(`La formule de ${client.nom} n’a plus de place pour un utilisateur. Changez-la dans la liste, puis invitez.`,
-          `The plan of ${client.nom} has no seat left for another user. Change it in the list, then invite.`)
+        ? t(`La formule de ${client.nom} n’a plus de place pour un utilisateur. Changez-la dans « Gérer », puis invitez.`,
+          `The plan of ${client.nom} has no seat left for another user. Change it under “Manage”, then invite.`)
         : messageDe(err, t));
       setBusy(false);
     }

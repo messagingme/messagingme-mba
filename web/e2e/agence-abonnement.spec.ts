@@ -16,7 +16,7 @@ const MARIE = {
   ia: { mode: 'aucune', donneMicroEur: 0, resteMicroEur: 0, coutDuMoisMicroEur: 0 }, creditMessagesMicroEur: 0, utilisateurs: 1,
 };
 
-async function monter(page: Page, o: { vues?: unknown[]; clients?: unknown[]; marque?: unknown; solde?: number } = {}) {
+async function monter(page: Page, o: { vues?: unknown[]; clients?: unknown[]; marque?: unknown; solde?: number; role?: 'agence' } = {}) {
   const ecritures: string[] = [];
   const vues = [...(o.vues ?? [NEUVE])];
   await page.addInitScript((s) => { window.localStorage.setItem('mba.session', JSON.stringify(s)); }, SESSION);
@@ -33,7 +33,7 @@ async function monter(page: Page, o: { vues?: unknown[]; clients?: unknown[]; ma
     if (chemin.endsWith('/clients/marque')) return json({ proposee: null, validee: o.marque ?? null, domaine: null });
     if (chemin.endsWith('/agents/solde')) return json({ soldeMicroEur: o.solde ?? 0, illimite: false, consommationDuMoisMicroEur: 0, plafondAtteint: false, agence: null });
     if (chemin.endsWith('/offre')) {
-      return json({ offre: 'free', agence: null, fonctions: [], limites, usage: { envoisModelesMois: 0, contacts: 0, automations: 0, membres: 1 }, grille: GRILLE, prixPro: null, upgradeUrl: 'https://console.e2e.test/offre' });
+      return json({ offre: o.role ? 'pro' : 'free', agence: o.role ? { role: o.role } : null, fonctions: o.role ? ['console'] : [], limites, usage: { envoisModelesMois: 0, contacts: 0, automations: 0, membres: 1 }, grille: GRILLE, prixPro: null, upgradeUrl: 'https://console.e2e.test/offre' });
     }
     if (chemin.endsWith('/me')) return json({ email: SESSION.email, name: 'Paul', role: 'admin' });
     return json({});
@@ -62,6 +62,14 @@ test.describe('Ouvrir son agence', () => {
     await expect(page.getByTestId('agence-ouverte')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('agence-total')).toContainText('200');
     await expect(page.getByTestId('agence-clients')).toBeVisible();
+  });
+
+  test('🔴 le retour d’une recharge du Crédit IA ramène à la facturation de l’agence', async ({ page }) => {
+    await monter(page, { vues: [OUVERTE], solde: 12_000_000, role: 'agence' });
+    await page.goto('/parametres/credit?paiement=recu');
+    await page.waitForURL('**/agence?credit=recu#credit');
+    await expect(page.getByTestId('agence-total')).toContainText('200');
+    await expect(page.getByTestId('credit-recharger')).toBeVisible();
   });
 
   test('un espace qui ne peut pas devenir une agence lit pourquoi', async ({ page }) => {
@@ -96,7 +104,7 @@ test.describe('Les quatre étapes de démarrage', () => {
     for (const cle of ['marque', 'client', 'numero', 'credit']) await expect(faite(page, cle)).toHaveAttribute('data-faite', 'non');
     await expect(page.getByTestId('demarrage-client')).toHaveCount(0);
     await page.getByTestId('demarrage-marque').click();
-    await expect(page.getByTestId('demarrage-agence')).toHaveCount(0);
+    await page.waitForURL('**/clients/marque');
   });
 
   test('un client sans numéro : l’étape suivante mène chez lui', async ({ page }) => {

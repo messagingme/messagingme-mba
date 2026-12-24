@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getSession, clearSession, saveSession, type Session } from '@/lib/session';
-import { countUnreadConversations, ecrirePreferencesEmails, getMe, getSettings, SESSION_EXPIRED_EVENT } from '@/lib/api';
+import { countUnreadConversations, ecrirePreferencesEmails, getMe, getSettings } from '@/lib/api';
 import { Logo, LogoComplet } from './Logo';
 import { AccountMenu } from './AccountMenu';
 import { LocaleToggle } from './LocaleToggle';
@@ -19,8 +19,11 @@ import { GuideCompagnon } from './GuideCompagnon';
 import { BIENVENUE_EVENT, VISITE_EVENT } from '@/lib/accueil-console';
 import { GUIDE_EVENT } from '@/lib/guide/parcours';
 import { BandeauAbonnement } from './BandeauAbonnement';
+import { BandeauAgence } from './BandeauAgence';
 import { BandeauEssai } from './BandeauEssai';
 import { BandeauLigneCredit } from './BandeauLigneCredit';
+import { BandeauSessionExpiree } from './BandeauSessionExpiree';
+import { CoquilleAgence, type OngletAgence } from './CoquilleAgence';
 import { EncartOffre } from './EncartOffre';
 import { EssaiTermine } from './EssaiTermine';
 import { Icone } from './Icone';
@@ -29,14 +32,17 @@ import { useTiroirRetour } from '@/lib/use-tiroir-retour';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
 import { useT } from '@/lib/i18n';
 import { repeterAvecGigue } from '@/lib/poll';
-import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navQuantiBoutique, navSansClients, navSansFactures, navSansHubspot, navSansKlaviyo, navSansShopify, navSansWoocommerce, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
+import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navQuantiBoutique, navSansFactures, navSansHubspot, navSansKlaviyo, navSansShopify, navSansWoocommerce, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
 import { lireShopify } from '@/lib/api-shopify';
 import { KLAVIYO_BRANCHEMENT_EVENT, lireKlaviyo, type BranchementKlaviyo } from '@/lib/api-klaviyo';
 import { lireWoo } from '@/lib/api-woocommerce';
 import { useOffre } from '@/lib/use-offre';
+import { enEspaceAgence } from '@/lib/espace-agence';
 import { ACCES_SUSPENDU_EVENT, MARQUE_ESPACE_EVENT, OFFRE_REFUSEE_EVENT, agenceDuMarchand, constatDuRefus, essaiTerminePour, phraseInclusDans, phraseSansAdresse, type FonctionOffre, type RefusOffre } from '@/lib/offre';
 
-type Tab = 'accueil' | 'clients' | 'perf-synthese' | 'quanti-messages' | 'quanti-couts' | 'quanti-funnel' | 'quanti-performance' | 'quanti-shopify' | 'dashboard-quali' | 'dashboard-tableaux' | 'contacts' | 'campagnes' | 'chaine' | 'publicites' | 'widgets' | 'workflows' | 'automations' | 'automations-shopify' | 'automations-hubspot' | 'automations-klaviyo' | 'automations-woocommerce' | 'mba-settings' | 'agents' | 'templates' | 'flows' | 'tags' | 'fields' | 'nodes' | 'email-templates' | 'rcs-messages' | 'inbox' | 'admin' | 'email-accounts' | 'support' | 'api-docs' | 'api-keys' | 'mcp' | 'webhooks-sortants' | 'webhooks' | 'connecteurs' | 'connecteurs-mcp' | 'integrations' | 'parametres' | 'parametres-medias' | 'parametres-factures' | 'securite' | 'securite-consentement' | 'securite-ia' | 'securite-audit' | 'securite-erreurs' | 'compte' | 'offre';
+/** Les pages de la console qu'une agence lit dans SA coquille, et l'onglet qu'elles y allument. */
+const ONGLET_D_AGENCE: Partial<Record<Tab, OngletAgence | 'aucun'>> = { admin: 'equipe', compte: 'aucun', support: 'aucun' };
+type Tab = 'accueil' | 'perf-synthese' | 'quanti-messages' | 'quanti-couts' | 'quanti-funnel' | 'quanti-performance' | 'quanti-shopify' | 'dashboard-quali' | 'dashboard-tableaux' | 'contacts' | 'campagnes' | 'chaine' | 'publicites' | 'widgets' | 'workflows' | 'automations' | 'automations-shopify' | 'automations-hubspot' | 'automations-klaviyo' | 'automations-woocommerce' | 'mba-settings' | 'agents' | 'templates' | 'flows' | 'tags' | 'fields' | 'nodes' | 'email-templates' | 'rcs-messages' | 'inbox' | 'admin' | 'email-accounts' | 'support' | 'api-docs' | 'api-keys' | 'mcp' | 'webhooks-sortants' | 'webhooks' | 'connecteurs' | 'connecteurs-mcp' | 'integrations' | 'parametres' | 'parametres-medias' | 'parametres-factures' | 'securite' | 'securite-consentement' | 'securite-ia' | 'securite-audit' | 'securite-erreurs' | 'compte' | 'offre';
 
 // Le modèle d'entrée, le calcul de la chaîne d'ancêtres ET LES QUATRE LISTES vivent dans `lib/nav.ts` : le
 // modèle est récursif depuis que la barre a trois niveaux, et les listes ont suivi le 2026-09-11 parce que
@@ -130,8 +136,6 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   const [klaviyo, setKlaviyo] = useState<boolean | null>(null);
   /** Une boutique WooCommerce est-elle branchée ? `null` tant que ce n'est pas lu : l'entrée reste cachée. */
   const [woo, setWoo] = useState<boolean | null>(null);
-  // Session tombée : on l'apprend par l'événement émis au premier 401 (cf. `lib/api.ts`).
-  const [sessionExpiree, setSessionExpiree] = useState(false);
   // Le dernier refus de l'offre (402, lot 6) : la phrase du serveur, affichée en bandeau avec le lien vers `/offre`.
   const [refusOffre, setRefusOffre] = useState<RefusOffre | null>(null);
   /** Un membre en trop (lot 6, B2a) : la garde refuse chacune de ses requêtes ; la page entière le dit. */
@@ -406,14 +410,14 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
     return () => window.removeEventListener(GUIDE_EVENT, fermer);
   }, []);
 
-  useEffect(() => {
-    const tombee = (): void => setSessionExpiree(true);
-    window.addEventListener(SESSION_EXPIRED_EVENT, tombee);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, tombee);
-  }, [session]);
+  // Une agence pilote ses clients depuis sa propre coquille : l'accueil de la console n'est que celui d'un marchand.
+  const espaceAgence = enEspaceAgence(vueOffre, session);
+  useEffect(() => { if (espaceAgence && active === 'accueil') router.replace('/clients'); }, [espaceAgence, active, router]);
 
   if (!session) return null;
   if (!autorise(session.role)) return null;
+  if (espaceAgence && active === 'accueil') return null; // en route vers ses clients
+  if (espaceAgence && Object.hasOwn(ONGLET_D_AGENCE, active)) return <CoquilleAgence onglet={ONGLET_D_AGENCE[active]!}>{children}</CoquilleAgence>;
   // L'écran dont le coin bas droit est pris par une barre d'envoi : la bulle d'aide perd son bouton rond et s'ouvre depuis
   // le menu « Aide » de l'entête. Le panneau du CSM ouvert prend ce coin aussi (sa saisie et son bouton « Envoyer »).
   const panneauCsm = csmPossible && csmOuvert;
@@ -479,7 +483,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   const consoleDuCorps = navSansWoocommerce(
     navSansKlaviyo(
       navSansHubspot(
-        navSansShopify(navSansClients(NAV_CONSOLE, vueOffre?.agence?.role === 'agence' || active === 'clients'), boutique === true || active === 'automations-shopify'),
+        navSansShopify(NAV_CONSOLE, boutique === true || active === 'automations-shopify'),
         portail === true || active === 'automations-hubspot',
       ),
       klaviyo === true || active === 'automations-klaviyo',
@@ -841,26 +845,9 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Session tombée : un message rouge dans un coin d'écran ne suffisait pas, le reste de l'interface
-            restait actif et rien ne disait comment revenir. La bannière vit ICI, sous le header et hors du
-            `<main>` : le mode pleine largeur y applique `lg:overflow-hidden`, donc une bannière posée dedans
-            aurait pu être coupée. `shrink-0` pour qu'elle ne se fasse pas écraser par le contenu. */}
-        {sessionExpiree && (
-          // Au téléphone, collé sous l'entête et au-dessus d'une conversation plein écran, qui le cacherait.
-          <div className="shrink-0 border-b border-danger-200 bg-danger-50 px-4 py-2 max-lg:sticky max-lg:top-14 max-lg:z-[33] sm:px-6" data-testid="session-expiree">
-            <div className="mx-auto flex w-full max-w-liste flex-wrap items-center gap-3 text-sm text-danger-700">
-              <span>{t('Votre session a expiré. Reconnectez-vous pour continuer : rien n’est perdu, mais vos actions ne sont plus enregistrées.', 'Your session has expired. Sign in again to continue: nothing is lost, but your actions are no longer being saved.')}</span>
-              <button
-                type="button"
-                onClick={logout}
-                data-testid="session-expiree-reconnecter"
-                className="ml-auto rounded-controle bg-danger-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-danger-700"
-              >
-                {t('Reconnecter', 'Sign in again')}
-              </button>
-            </div>
-          </div>
-        )}
+        {/* La bannière vit ICI, sous le header et hors du `<main>` : le mode pleine largeur y applique `lg:overflow-hidden`, donc
+            une bannière posée dedans aurait pu être coupée. */}
+        <BandeauSessionExpiree onReconnecter={logout} />
         {/* Un refus de l'offre (402, lot 6) : la phrase du serveur et le chemin vers l'offre.
             🔴 FIXE ET AU-DESSUS DES FENÊTRES (`z-[70]`, les modales sont à `z-[60]`) : la plupart des gestes refusés partent
             d'une fenêtre (ajouter un contact, inviter un membre), et un bandeau dans le flux de la page restait dessous,
@@ -909,6 +896,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
             </div>
           </div>
         )}
+        <BandeauAgence session={session} vue={vueOffre} />
         {/* L'abonnement du numéro fourni (lot 4) : en retard, suspendu ou fin prévue, sur toutes les pages, pour tous les
             membres (la suspension coupe aussi les réponses de l'Inbox). */}
         <BandeauAbonnement tenantId={session.tenantId} admin={session.role === 'admin'} />

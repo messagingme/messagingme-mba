@@ -135,6 +135,17 @@ numéro est sous restriction depuis la coupure du matin, qui a suivi un premier 
   prouve l'adresse corrigée, pas le jeton. Celui-là ne se verra qu'à la première notification, puis à la prochaine restriction.
 - Pendant la restriction, le téléphone lui-même envoyait encore : seuls les appareils reliés étaient bridés.
 
+## 2026-12-24 : une agence a son propre espace, « Messaging Me for Agencies »
+
+Demande de Julien : la console sert un marchand, une agence pilote ses clients. L'onglet « Clients » ajouté à la barre de la console
+devient une coquille à part, à quatre onglets.
+
+- **Une coquille, pas une console aux menus retirés** : cacher des entrées d'`AppShell` laissait le CSM, la bulle, le guide et vingt
+  écrans d'exploitation derrière. Rien n'a changé au serveur, les écrans existants ont changé de cadre.
+- **La liste ne porte plus que ce qui se lit d'un coup d'œil** : la formule, l'IA et l'invitation passent dans « Gérer ».
+- **Le retour de Stripe d'une recharge est le même pour tout espace** : c'est la page Offre qui renvoie une agence à sa facturation,
+  sous un autre paramètre, l'adresse portant déjà le retour de son abonnement.
+
 ## 2026-12-24 : la console des clients d'une agence sous le domaine de l'agence
 
 `app.son-agence.fr` ouvre la console de ses clients (migration 0383, avant le code), sans geste de notre part.

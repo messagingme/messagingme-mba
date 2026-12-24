@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AppShell } from '@/components/AppShell';
 import { Bouton, classesBouton } from '@/components/Bouton';
+import { CoquilleAgence } from '@/components/CoquilleAgence';
 import { MbaNotice } from '@/components/MbaNotice';
+import { OngletCreditIA } from '@/components/OngletCreditIA';
 import { Squelette } from '@/components/Squelette';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { lireAgence, payerAgence, portailAgence, type AbonnementAgence, type VueAgence } from '@/lib/api/agence';
@@ -20,10 +21,10 @@ import { relireOffre } from '@/lib/use-offre';
 /**
  * DEVENIR UNE AGENCE (0380) : l'espace paie son abonnement et ses clients s'ouvrent, sans nous. Trois états : payer, attendre
  * le paiement que Stripe confirme (la page se relit seule), puis l'abonnement en cours. Suspendue par un impayé, l'agence
- * règle ou reprend ici.
+ * règle ou reprend ici. Ouverte, c'est son onglet « Facturation » : l'abonnement, puis le Crédit IA qui paie l'IA de ses clients.
  */
 export default function AgencePage() {
-  return <AppShell active="clients">{(session) => <Agence session={session} />}</AppShell>;
+  return <CoquilleAgence onglet="facturation">{(session) => <Agence session={session} />}</CoquilleAgence>;
 }
 
 /** Le webhook de Stripe arrive en quelques secondes : relu toutes les 3 s pendant deux minutes, puis on le dit. */
@@ -67,7 +68,7 @@ function Agence({ session }: { session: Session }) {
     }, RELECTURE_MS);
     return () => clearTimeout(m);
   }, [attend, relectures, charger]);
-  // L'agence vient de s'ouvrir : la coquille relit l'offre, son menu montre « Clients ».
+  // L'agence vient de s'ouvrir : la coquille relit l'offre, ses onglets apparaissent.
   useEffect(() => {
     if (retour === 'recu' && ouverte) void relireOffre(tenantId);
   }, [retour, ouverte, tenantId]);
@@ -92,11 +93,11 @@ function Agence({ session }: { session: Session }) {
   return (
     <div className="mx-auto max-w-liste space-y-5">
       <div>
-        <TitrePage>{ouverte ? t('Mon agence', 'My agency') : t('Ouvrir mon agence', 'Open my agency')}</TitrePage>
-        <IntroPage>
+        <TitrePage>{vue?.agence ? t('Facturation', 'Billing') : t('Ouvrir mon agence', 'Open my agency')}</TitrePage>
+        {!vue?.agence && <IntroPage>
           {t('Vos clients ont chacun leur espace WhatsApp, à votre nom et à vos couleurs. Vous les créez, vous les gérez, vous leur facturez ce que vous voulez.',
             'Each of your clients has their own WhatsApp workspace, under your name and in your colors. You create them, you manage them, you charge them what you want.')}
-        </IntroPage>
+        </IntroPage>}
       </div>
       {erreur && <MbaNotice kind="error" testid="agence-erreur">{erreur}</MbaNotice>}
       {indisponible ? <Bientot /> : vue === null ? (!erreur && <Squelette forme="carte" />) : (
@@ -129,7 +130,7 @@ function Agence({ session }: { session: Session }) {
               {retour === 'recu' && <MbaNotice kind="success" testid="agence-ouverte">{t('Votre agence est ouverte.', 'Your agency is open.')}</MbaNotice>}
               {a && vivant && <Abonnement a={a} prix={vue.prix} euros={euros} jour={jour} />}
               <div className="flex flex-wrap gap-2">
-                <Link href="/clients" className={classesBouton('principal')} data-testid="agence-clients">{t('Aller à mes clients', 'Go to my clients')}</Link>
+                {retour === 'recu' && <Link href="/clients" className={classesBouton('principal')} data-testid="agence-clients">{t('Aller à mes clients', 'Go to my clients')}</Link>}
                 {a && vivant && <Portail enCours={enCours} onClick={() => { void versStripe(portailAgence); }} />}
                 {/* Stripe a abandonné avant la date de coupure : l'agence est encore ouverte, elle se reprend tout de suite. */}
                 {a && !vivant && vue.enVente && !vue.refus && (
@@ -138,6 +139,11 @@ function Agence({ session }: { session: Session }) {
                   </Bouton>
                 )}
               </div>
+              {/* `useSearchParams` impose une frontière Suspense au build (règle de Next 15). */}
+              <section id="credit" className="space-y-3 pt-2">
+                <h2 className="text-base font-semibold text-ink-900">{t('Crédit IA', 'AI credit')}</h2>
+                <Suspense fallback={null}><OngletCreditIA session={session} agence /></Suspense>
+              </section>
             </>
           ) : attend || (retour === 'recu' && !vivant) ? null : vue.agence?.parNous ? (
             <MbaNotice kind="warning" testid="agence-suspendue">{t('Votre compte agence est suspendu. Écrivez-nous depuis le Support.', 'Your agency account is suspended. Write to us from Support.')}</MbaNotice>

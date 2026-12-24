@@ -1,8 +1,8 @@
 import { test, expect, type Page } from './aide/test';
 
 /**
- * LES CLIENTS D'UNE AGENCE (0367) : l'onglet n'existe que chez une agence ; elle crée un client, l'invite, entre dans son
- * espace et en revient ; son client, lui, ne lit aucun prix nulle part et apprend à qui s'adresser. Les règles (qui tient
+ * L'ESPACE D'UNE AGENCE (0367, coquille du 2026-12-24) : quatre onglets et rien de la console ; elle crée un client, l'invite, ouvre
+ * son espace et en revient ; son client, lui, ne lit aucun prix nulle part et apprend à qui s'adresser. Les règles (qui tient
  * quel espace, la suspension, le plafond de clients en Free) sont au serveur : ici, ses réponses sont recopiées à la main.
  */
 const EMAIL = 'paul@e2e.test';
@@ -33,7 +33,7 @@ const boulangerie = {
 };
 
 type Ecriture = { methode: string; chemin: string; corps: unknown };
-async function monter(page: Page, o: { agence?: unknown; offre?: 'free' | 'solo' | 'pro'; clients?: unknown[]; ia?: unknown; suspendue?: boolean; refus?: { status: number; corps: unknown } } = {}) {
+async function monter(page: Page, o: { agence?: unknown; solde?: number; facture?: number; offre?: 'free' | 'solo' | 'pro'; clients?: unknown[]; ia?: unknown; suspendue?: boolean; refus?: { status: number; corps: unknown } } = {}) {
   const ecritures: Ecriture[] = [];
   let clients = o.clients ?? [boulangerie];
   await page.addInitScript((s) => {
@@ -55,6 +55,10 @@ async function monter(page: Page, o: { agence?: unknown; offre?: 'free' | 'solo'
       clients = [...clients, { ...boulangerie, id: 't-neuf', code: 'neuf01', nom, formule, numero: null, ia: { mode: ia.mode, donneMicroEur: 0, resteMicroEur: 0, coutDuMoisMicroEur: 0 }, utilisateurs: 1 }];
       return json({ id: 't-neuf', nom, formule }, 201);
     }
+    if (chemin === '/tenants/t-agence/agence') {
+      return json({ enVente: true, prix: { agence: 15_000, solo: 1_000, pro: 3_000 }, agence: { nom: 'Agence Paul', suspendue: false, parNous: false }, refus: null,
+        abonnement: { statut: 'actif', solo: 2, pro: 1, totalCentimes: o.facture ?? 15_000, periodeFin: null, finPrevueLe: null, coupureLe: null } });
+    }
     if (chemin.endsWith('/invitations')) return json({ emailSent: true }, 201);
     if (chemin === '/tenants/t-agence/clients/t-marie/ia') {
       const { mode, euros } = req.postDataJSON() as { mode: string; euros?: number };
@@ -62,7 +66,7 @@ async function monter(page: Page, o: { agence?: unknown; offre?: 'free' | 'solo'
       return json({ id: 't-marie', ia: mode });
     }
     if (chemin.endsWith('/agents/solde')) {
-      return json({ soldeMicroEur: null, illimite: false, consommationDuMoisMicroEur: 0, plafondAtteint: false, agence: o.ia ?? null });
+      return json({ soldeMicroEur: o.solde ?? null, illimite: false, consommationDuMoisMicroEur: 0, plafondAtteint: false, agence: o.ia ?? null });
     }
     if (chemin.endsWith('/clients/marque')) return json({ proposee: null, validee: null, domaine: null });
     if (chemin.startsWith('/tenants/t-agence/clients/')) {
@@ -92,13 +96,68 @@ async function monter(page: Page, o: { agence?: unknown; offre?: 'free' | 'solo'
 const espaceActuel = (page: Page): Promise<string | undefined> =>
   page.evaluate(() => (JSON.parse(window.localStorage.getItem('mba.session') ?? '{}') as { tenantId?: string }).tenantId).catch(() => undefined);
 
-test.describe('L’onglet « Clients »', () => {
+test.describe('L’espace d’une agence', () => {
+  test('🔴 quatre onglets, et rien de la console : ni barre latérale, ni bulle d’aide', async ({ page }) => {
+    await monter(page);
+    await page.goto('/accueil');
+    await page.waitForURL('**/clients');
+    await expect(page.getByTestId('coquille-agence')).toContainText('for Agencies');
+    await expect(page.getByTestId('onglets-agence').getByRole('link')).toHaveText(['Clients', 'Ma marque', 'Facturation', 'Équipe']);
+    for (const href of ['/inbox', '/contacts', '/campagnes', '/agents']) await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
+    await expect(page.getByTestId('aide-bouton')).toHaveCount(0);
+    // L'équipe est la page de la console, dans la coquille de l'agence.
+    await page.getByTestId('onglet-agence-equipe').click();
+    await expect(page.getByTestId('onglet-agence-equipe')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('membre-nom-marie')).toBeVisible();
+    await expect(page.locator('a[href="/contacts"]')).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText('Business');
+  });
+
+  test('🔴 ce qui l’attend chez ses clients, et le geste qui le règle', async ({ page }) => {
+    const coupe = { ...boulangerie, id: 't-coupe', nom: 'Boutique Coupée', numero: { numero: '+33 6 00 00 00 02', etat: 'coupe', statutMeta: 'BANNED' } };
+    const epuise = { ...boulangerie, id: 't-epuise', nom: 'Boutique Épuisée', ia: { mode: 'budget', donneMicroEur: 10_000_000, resteMicroEur: 0, coutDuMoisMicroEur: 10_000_000 } };
+    await monter(page, { clients: [boulangerie, coupe, epuise], solde: 4_200_000, facture: 20_000 });
+    await page.goto('/clients');
+    await expect(page.getByTestId('chiffre-clients')).toContainText('2 avec un numéro en service');
+    await expect(page.getByTestId('chiffre-mois')).toContainText(/200\s€/);
+    await expect(page.getByTestId('chiffre-credit')).toContainText(/4,20\s€/);
+    await expect(page.getByTestId('client-t-marie').locator('[data-etat]')).toHaveText('En service');
+    await expect(page.getByTestId('client-t-coupe').locator('[data-etat]')).toHaveText('Numéro coupé');
+    await expect(page.getByTestId('client-t-epuise').locator('[data-etat]')).toHaveText('IA à l’arrêt');
+    await expect(page.getByTestId('clients-a-regler').getByRole('listitem')).toHaveCount(2);
+    await page.getByTestId('a-regler-ia-t-epuise').getByRole('button').click();
+    await expect(page.getByTestId('client-ia-choix-budget')).toBeChecked();
+  });
+
+  test('🔴 un Crédit IA vide arrête l’IA de tous : une ligne le dit, et mène à la recharge', async ({ page }) => {
+    await monter(page, { solde: 0 });
+    await page.goto('/clients');
+    await expect(page.getByTestId('client-t-marie').locator('[data-etat]')).toHaveText('IA à l’arrêt');
+    await page.getByTestId('a-regler-credit').getByRole('link').click();
+    await page.waitForURL('**/agence#credit');
+    await expect(page.getByTestId('onglet-agence-facturation')).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('🔴 son propre WhatsApp s’ouvre depuis le menu du compte, et un bandeau ramène à ses clients', async ({ page }) => {
+    await monter(page);
+    await page.goto('/clients');
+    await page.getByTestId('menu-compte').click();
+    await page.getByTestId('menu-mon-whatsapp').click();
+    await page.waitForURL('**/accueil');
+    await expect(page.locator('a[href="/contacts"]').first()).toBeVisible();
+    await page.getByTestId('bandeau-agence-retour').click();
+    await page.waitForURL('**/clients');
+    await expect(page.getByTestId('client-t-marie')).toBeVisible();
+    // Revenue chez ses clients, l'accueil ne rouvre plus la console.
+    await page.goto('/accueil');
+    await page.waitForURL('**/clients');
+  });
+
   test('🔴 une agence crée un client, sans formule ni IA pré-choisie, puis l’invite', async ({ page }) => {
     const { ecritures } = await monter(page);
     await page.goto('/clients');
     await expect(page.getByTestId('client-t-marie')).toContainText('Boutique Marie');
     await expect(page.getByTestId('client-t-marie')).toContainText('+33 6 00 00 00 01');
-    await expect(page.getByRole('link', { name: 'Clients', exact: true })).toBeVisible();
 
     await page.getByTestId('clients-creer').click();
     await page.getByTestId('client-nom').fill('Boutique Léa');
@@ -115,6 +174,7 @@ test.describe('L’onglet « Clients »', () => {
     await expect(page.getByTestId('clients-fait')).toContainText('Boutique Léa');
     await expect(page.getByTestId('client-t-neuf')).toContainText('Pas encore connecté');
 
+    await page.getByTestId('client-gerer-t-neuf').click();
     await page.getByTestId('client-inviter-t-neuf').click();
     await page.getByTestId('invite-email').fill('lea@e2e.test');
     await page.getByTestId('invite-valider').click();
@@ -128,7 +188,8 @@ test.describe('L’onglet « Clients »', () => {
   test('🔴 l’IA d’un client : ce qui reste de son budget, et de quoi en rajouter', async ({ page }) => {
     const { ecritures } = await monter(page);
     await page.goto('/clients');
-    await expect(page.getByTestId('client-ia-t-marie')).toContainText(/Reste 2,50\s€ sur 10,00\s€/);
+    await page.getByTestId('client-gerer-t-marie').click();
+    await expect(page.getByTestId('client-ia-t-marie')).toContainText(/Reste 2,50\s€ sur 10\s€/);
     await expect(page.getByTestId('client-ia-t-marie')).toContainText(/7,50\s€ ce mois-ci/);
     await page.getByTestId('client-ia-regler-t-marie').click();
     // Le réglage en place est coché, et ne s'enregistre pas tel quel.
@@ -140,26 +201,29 @@ test.describe('L’onglet « Clients »', () => {
     await page.getByTestId('client-ia-montant').fill('5');
     await page.getByTestId('client-ia-valider').click();
     await expect(page.getByTestId('clients-fait')).toContainText('L’IA de Boutique Marie est réglée');
-    await expect(page.getByTestId('client-ia-t-marie')).toContainText(/Reste 7,50\s€ sur 15,00\s€/);
+    await page.getByTestId('client-gerer-t-marie').click();
+    await expect(page.getByTestId('client-ia-t-marie')).toContainText(/Reste 7,50\s€ sur 15\s€/);
     expect(ecritures).toEqual([{ methode: 'PUT', chemin: '/tenants/t-agence/clients/t-marie/ia', corps: { mode: 'budget', euros: 5 } }]);
   });
 
-  test('🔴 « Entrer » ouvre l’espace du client, et le menu du compte en ramène', async ({ page }) => {
+  test('🔴 « Ouvrir » mène dans l’espace du client, un bandeau le dit et ramène à la liste', async ({ page }) => {
     await monter(page);
     await page.goto('/clients');
     await page.getByTestId('client-entrer-t-marie').click();
     await expect.poll(() => espaceActuel(page)).toBe('t-marie');
-    // Chez le client, l'onglet n'existe pas : ce n'est pas une agence.
-    await page.getByTestId('menu-compte').click();
-    await expect(page.getByTestId('menu-espace-actuel')).toHaveText('Boutique Marie');
+    // Chez le client, c'est sa console : aucun onglet d'agence.
+    await expect(page.getByTestId('bandeau-agence')).toContainText('l’espace de Boutique Marie');
     await expect(page.locator('a[href="/clients"]')).toHaveCount(0);
-    await page.getByTestId('menu-espace-t-agence').click();
+    await page.getByTestId('bandeau-agence-retour').click();
+    await page.waitForURL('**/clients');
     await expect.poll(() => espaceActuel(page)).toBe('t-agence');
+    await expect(page.getByTestId('client-t-marie')).toBeVisible();
   });
 
   test('la formule se change après confirmation ; le refus du serveur s’affiche dans la création', async ({ page }) => {
     const { ecritures } = await monter(page, { refus: { status: 409, corps: { error: 'Vous avez atteint votre limite de 20 clients en Free : choisissez une autre formule.', code: 'plafond_free', max: 20 } } });
     await page.goto('/clients');
+    await page.getByTestId('client-gerer-t-marie').click();
     await page.getByTestId('client-formule-t-marie').selectOption('pro');
     await page.getByRole('button', { name: 'Changer la formule' }).click();
     await expect(page.getByTestId('clients-fait')).toContainText('Boutique Marie est maintenant en Pro');
@@ -178,16 +242,19 @@ test.describe('L’onglet « Clients »', () => {
     await expect(page.getByTestId('clients-suspendue')).toBeVisible();
     await expect(page.getByTestId('client-t-marie')).toBeVisible();
     await expect(page.getByTestId('clients-creer')).toHaveCount(0);
+    await expect(page.getByTestId('onglets-agence').getByRole('link')).toHaveText(['Clients', 'Facturation']);
+    await page.getByTestId('client-gerer-t-marie').click();
     await expect(page.getByTestId('client-inviter-t-marie')).toHaveCount(0);
     await expect(page.getByTestId('client-ia-regler-t-marie')).toHaveCount(0);
     await expect(page.getByTestId('client-formule-t-marie')).toBeDisabled();
   });
 
-  test('🔴 un client direct n’a pas l’onglet', async ({ page }) => {
+  test('🔴 un client direct garde sa console, sans rien de l’agence', async ({ page }) => {
     await monter(page, { agence: null });
     await page.goto('/contacts');
     await expect(page.locator('a[href="/contacts"]').first()).toBeVisible();
     await expect(page.locator('a[href="/clients"]')).toHaveCount(0);
+    await expect(page.getByTestId('bandeau-agence')).toHaveCount(0);
   });
 });
 
@@ -234,6 +301,7 @@ test.describe('Chez le client d’une agence', () => {
     await expect(paul).toContainText('Agence Paul');
     await expect(paul.getByRole('button')).toHaveCount(0);
     await expect(page.getByTestId('membre-nom-marie')).toBeVisible();
+    await expect(page.getByTestId('bandeau-agence')).toHaveCount(0);
     await expect(page.getByTestId('roles-explication')).not.toContainText('Business');
   });
 

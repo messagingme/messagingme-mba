@@ -55,10 +55,11 @@ const OFFRES: ReadonlyArray<{ offre: OffreRecharge; euros: number }> = [
   { offre: 'refill_100', euros: 100 },
 ];
 
-export function OngletCreditIA({ session }: { session: Session }) {
+/** `agence` : dans la facturation d'une agence, dont l'adresse porte déjà le retour de son abonnement (`?paiement=`) ; celui-ci y est `?credit=`. */
+export function OngletCreditIA({ session, agence: pourAgence = false }: { session: Session; agence?: boolean }) {
   const t = useT();
   const { locale } = useLocale();
-  const retour = useSearchParams().get('paiement');
+  const retour = useSearchParams().get(pourAgence ? 'credit' : 'paiement');
   const [credit, setCredit] = useState<CreditIaConsole | null>(null);
   const [charge, setCharge] = useState(false);
   const [mouvements, setMouvements] = useState<LigneCredit[] | null>(null);
@@ -189,7 +190,10 @@ export function OngletCreditIA({ session }: { session: Session }) {
   return (
     <div className="max-w-formulaire space-y-4">
       <IntroPage>
-        {illimite
+        {pourAgence ? t(
+          'Il paie l’IA de tous vos clients, et la vôtre. Vide, elle s’arrête chez tous.',
+          'It pays for the AI of all your clients, and yours. Empty, it stops for all of them.',
+        ) : illimite
           ? t(
             'Votre offre Entreprise comprend un Crédit IA illimité : vos agents IA et la traduction des conversations de l’Inbox fonctionnent sans solde à recharger, et nous facturons leur consommation selon votre contrat.',
             'Your Enterprise plan includes unlimited AI credit: your AI agents and Inbox translation run with no balance to top up, and we bill their usage under your contract.',
@@ -309,7 +313,10 @@ export function OngletCreditIA({ session }: { session: Session }) {
         )}
         {erreur && <p className="mt-2 text-sm text-danger" data-testid="credit-erreur">{erreur}</p>}
         <p className="mt-3 text-xs text-ink-500">
-          {t(
+          {pourAgence ? t(
+            'Ce que le crédit paie, chez tous vos clients : les réponses des agents IA et leurs recherches dans la base de connaissance, et chaque traduction ou transcription de l’Inbox. Le tarif suit la formule du client.',
+            'What the credit pays for, for all your clients: the AI agents’ answers and their searches in the knowledge base, and every Inbox translation or transcription. The rate follows the client’s plan.',
+          ) : t(
             'Ce que le crédit paie : chaque échange d’un agent IA avec son modèle et chaque recherche dans sa base de connaissance (en production comme au bac à sable), la préparation des fiches de connaissance, et chaque traduction ou transcription de l’Inbox, au tarif de votre offre (celui de l’onglet Modèle). 1 € est offert au premier numéro WhatsApp de l’espace, dès que Meta l’a vérifié.',
             'What the credit pays for: every exchange between an AI agent and its model and every search in its knowledge base (in production as in the sandbox), the preparation of knowledge entries, and every Inbox translation or transcription, at your plan’s rate (the one in the Model tab). €1 is offered for the workspace’s first WhatsApp number, as soon as Meta has verified it.',
           )}

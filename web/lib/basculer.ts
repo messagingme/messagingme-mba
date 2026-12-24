@@ -8,8 +8,8 @@ import { pageDArrivee, saveSession } from './session';
  * l'ancienne, puis un rechargement complet vers la page d'arrivée de CE rôle, pour qu'aucun état de l'ancien espace ne
  * survive en mémoire (listes, compteurs, brouillons). Un refus lève, et rien ne change.
  */
-export async function basculerVers(tenantId: string, cible: string): Promise<void> {
+export async function basculerVers(tenantId: string, cible: string, page?: '/clients'): Promise<void> {
   const r = await changerEspace(tenantId, cible);
   saveSession({ token: r.token, email: r.user.email, role: r.user.role, tenantId: r.user.tenantId });
-  window.location.assign(pageDArrivee(r.user.role));
+  window.location.assign(page ?? pageDArrivee(r.user.role));
 }

@@ -1,6 +1,6 @@
 import { test, expect } from './aide/test';
 
-/** LA MARQUE D'UNE AGENCE (0377) : elle la publie seule dans « Clients », l'exploitation la regarde et peut la retirer dans `/ops`. Les règles sont au serveur. */
+/** LA MARQUE D'UNE AGENCE (0377) : elle la publie seule dans « Ma marque », l'exploitation la regarde et peut la retirer dans `/ops`. Les règles sont au serveur. */
 const V1 = { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', sousDomaine: 'paul', logo: null, icone: null, accueil: null, invitation: null, menuFonce: false, lienAide: null, version: 'v1', le: '2026-12-23T10:00:00Z', par: null };
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
@@ -21,8 +21,7 @@ test('🔴 l’agence publie sa marque : son logo part en PNG, un refus du serve
     }
     return json({});
   });
-  await page.goto('/clients');
-  await page.getByRole('tab', { name: 'Ma marque' }).click();
+  await page.goto('/clients/marque');
   await expect(page.getByLabel('Nom affiché')).toHaveValue('Agence Paul');
   await expect(page.getByTestId('marque-domaine')).toHaveText('.agences.exemple');
   await expect(page.getByTestId('marque-envoyer')).toBeDisabled();
@@ -64,8 +63,7 @@ test('🔴 son propre domaine : l’enregistrement à copier, un DNS pas encore 
     }
     return json({});
   });
-  await page.goto('/clients');
-  await page.getByRole('tab', { name: 'Ma marque' }).click();
+  await page.goto('/clients/marque');
   const bloc = page.getByTestId('domaine-propre');
   await expect(bloc.getByTestId('domaine-ouvrir')).toBeDisabled();
   await bloc.getByLabel('L’adresse que vos clients ouvriront').fill('App.paul.fr');

@@ -38,6 +38,8 @@ function AdminInner({ session }: { session: Session }) {
   const vueOffre = useOffre(session.tenantId);
   const tousAdmins = vueOffre?.offre === 'pro';
   const agence = agenceDuMarchand(vueOffre);
+  /** L'espace d'une agence : son équipe pilote ses clients, il n'y a ni rôle d'Inbox ni offre Business à y montrer. */
+  const chezUneAgence = vueOffre?.agence?.role === 'agence';
   const [users, setUsers] = useState<AdminUser[]>([]);
   /** Le membre dont l'admin s'apprête à réinitialiser le facteur : la fenêtre du mot de passe est ouverte pour lui. */
   const [aReinitialiser, setAReinitialiser] = useState<AdminUser | null>(null);
@@ -173,7 +175,7 @@ function AdminInner({ session }: { session: Session }) {
 
   return (
     <div className="space-y-6">
-      <TitrePage>{t('Compte', 'Account')}</TitrePage>
+      <TitrePage>{chezUneAgence ? t('Équipe', 'Team') : t('Compte', 'Account')}</TitrePage>
       {error && <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700" data-testid="admin-erreur">{error}</p>}
       {info && <p className="rounded-controle bg-succes-50 px-3 py-2 text-sm text-succes-800" data-testid="admin-info">{info}</p>}
 
@@ -189,7 +191,7 @@ function AdminInner({ session }: { session: Session }) {
         />
       )}
 
-      <InviteCard tenantId={session.tenantId} onInvited={load} tousAdmins={tousAdmins} sansBusiness={agence !== null} />
+      <InviteCard tenantId={session.tenantId} onInvited={load} tousAdmins={tousAdmins} sansBusiness={agence !== null} chezUneAgence={chezUneAgence} />
 
       {/* Au-dessus du tableau, là où l’admin vient de cliquer : en haut de page, il passerait inaperçu. */}
       {lienTire && (
@@ -341,12 +343,12 @@ function AdminInner({ session }: { session: Session }) {
       </div>
 
       {/* Les groupes de l'Inbox (Business et Entreprise), sous les comptes qu'ils réunissent. */}
-      <GroupesCard tenantId={session.tenantId} membres={users} />
+      {!chezUneAgence && <GroupesCard tenantId={session.tenantId} membres={users} />}
     </div>
   );
 }
 
-function InviteCard({ tenantId, onInvited, tousAdmins, sansBusiness }: { tenantId: string; onInvited: () => void; tousAdmins: boolean; /** Chez un marchand, le Business ne se vend pas. */ sansBusiness: boolean }) {
+function InviteCard({ tenantId, onInvited, tousAdmins, sansBusiness, chezUneAgence }: { tenantId: string; onInvited: () => void; tousAdmins: boolean; /** Chez un marchand, le Business ne se vend pas. */ sansBusiness: boolean; chezUneAgence: boolean }) {
   const t = useT();
   const { locale } = useLocale();
   const [email, setEmail] = useState('');
@@ -446,7 +448,9 @@ function InviteCard({ tenantId, onInvited, tousAdmins, sansBusiness }: { tenantI
           l'Inbox, alors que les routes lui ouvrent l'affectation, l'encadrement, les désabonnés et le journal. En Pro, il
           n'y a pas de rôle : tout membre est administrateur (`roleEffectif`). */}
       <p className="text-xs leading-snug text-ink-500" data-testid="roles-explication">
-        {tousAdmins && sansBusiness
+        {chezUneAgence
+          ? t('Chaque membre de votre équipe est administrateur, et ouvre l’espace de tous vos clients.', 'Every member of your team is an administrator, and opens the workspace of all your clients.')
+          : tousAdmins && sansBusiness
           ? t('En formule Pro, chaque membre est administrateur.', 'On Pro, every member is an administrator.')
           : tousAdmins
           ? t(

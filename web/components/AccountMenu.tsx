@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Session } from '@/lib/session';
 import { basculerVers } from '@/lib/basculer';
+import { ouvrirMonWhatsApp } from '@/lib/espace-agence';
 import { getMe, getEspaces, type EspaceDuCompte } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useFermerDehors } from '@/lib/use-fermer-dehors';
@@ -35,8 +36,9 @@ function libelleRole(role: string, t: (fr: string, en: string) => string): strin
  * admin -> Compte (gestion équipe), Abonnement (l'offre de l'espace, vers la page Offre) et Billing (le portail de
  * Stripe, pour les factures), Déconnexion ; agent -> Déconnexion seule. Pour tous, « Changer d'espace » juste au-dessus de Déconnexion quand l'adresse en ouvre
  * plusieurs, et le nom de l'espace actuel en tête. Tailwind pur, aucune dépendance.
+ * `agence` : dans la coquille d'une agence, l'équipe et les factures sont des onglets ; le menu ouvre son propre WhatsApp et le support.
  */
-export function AccountMenu({ session, onLogout }: { session: Session; onLogout: () => void }) {
+export function AccountMenu({ session, onLogout, agence = false }: { session: Session; onLogout: () => void; agence?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const isAdmin = session.role === 'admin';
@@ -143,7 +145,14 @@ export function AccountMenu({ session, onLogout }: { session: Session; onLogout:
           {exploitation && (
             <Link href="/ops" onClick={() => setOpen(false)} data-testid="menu-exploitation" className="block px-3 py-2 text-sm text-ink-900 hover:bg-ink-50">{t('Exploitation', 'Operations')}</Link>
           )}
-          {isAdmin && (
+          {agence && (
+            <>
+              {/* Un lien ordinaire : la console se recharge, sans rien garder de la coquille de l'agence. */}
+              <a href="/accueil" onClick={() => ouvrirMonWhatsApp(session.tenantId)} data-testid="menu-mon-whatsapp" className="block px-3 py-2 text-sm text-ink-900 hover:bg-ink-50">{t('Mon propre WhatsApp', 'My own WhatsApp')}</a>
+              <Link href="/support" onClick={() => setOpen(false)} data-testid="menu-support" className="block px-3 py-2 text-sm text-ink-900 hover:bg-ink-50">{t('Support', 'Support')}</Link>
+            </>
+          )}
+          {isAdmin && !agence && (
             <>
               {/* Compte & équipe est un écran de la console, fermé à la Free (spec offres v2) : pas de lien vers l'encart. */}
               {!(vueOffre && !vueOffre.fonctions.has('console')) && (

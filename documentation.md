@@ -7693,7 +7693,7 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   minuterie `abonnements-agence` du worker porte l'écart sur l'abonnement, après avoir relu Stripe, au prorata sur la facture
   suivante : relier un numéro n'attend jamais un paiement. Rien ne s'ajoute à un abonnement en retard. `solo` et `pro` de la table
   sont ce que Stripe a confirmé.
-- 🔴 **La marque d'une agence** (`agences_marques`, 0377) se publie par l'agence elle-même dans « Clients » > « Ma marque », sans relecture : sa saisie
+- 🔴 **La marque d'une agence** (`agences_marques`, 0377) se publie par l'agence elle-même dans « Ma marque », sans relecture : sa saisie
   (`proposee`), puis la version en ligne (`validee`) une fois l'adresse ouverte. Seule la version en ligne d'une agence à jour sort
   vers le public (`src/agences/marque.pg.ts`). Les garde-fous sont automatiques (`src/agences/marque.ts` : adresses réservées, noms
   de WhatsApp, de Meta et le nôtre refusés), l'équipe est prévenue d'un nom, d'une adresse ou d'un logo neufs, et `/ops` retire
@@ -7745,8 +7745,13 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
 - **Une agence qui a des marchands ne se supprime pas** : refusée avant tout geste chez un tiers, ses marchands nommés.
 - **La console** lit le rôle de l'espace dans `VueOffre.agence` (`web/lib/offre.ts`). `lireVueOffre` y coupe les prix d'une agence et
   d'un marchand, donc un écran de vente se ferme de lui-même ; `offreQuiOuvre` rend `null` chez un marchand, et `agenceDuMarchand`
-  rend le nom vers lequel le renvoyer. L'entrée « Clients » n'existe que chez une agence (`navSansClients`) et reste hors de la carte
-  de l'aide (`HORS_CARTE`, `scripts/carte-console.ts`).
+  rend le nom vers lequel le renvoyer.
+- 🔴 **Une agence a sa propre coquille** (`web/components/CoquilleAgence.tsx`) : quatre onglets (Clients, Ma marque, Facturation, Équipe),
+  sans barre latérale, bulle d'aide, CSM ni guide. Un écran d'agence s'y monte, jamais dans `AppShell`. L'accueil de la console y
+  renvoie, et l'équipe, le compte et le support y prennent cette coquille (`ONGLET_D_AGENCE`, `AppShell`). La console s'ouvre à elle dans
+  deux cas, retenus par l'onglet du navigateur (`web/lib/espace-agence.ts`) : son propre WhatsApp, et l'espace d'un client ouvert depuis
+  sa liste ; `BandeauAgence` l'en ramène. Ces marques ne règlent que l'affichage, le droit est au serveur.
+- **L'état d'un client** dans la liste se calcule par `etatClient` (`web/lib/etat-client.ts`), le plus grave d'abord.
 - **Un mot de passe choisi par un lien d'invitation copié ne prouve pas l'adresse** (`identities.mot_de_passe_par_lien`, 0372) : il
   tombe, et les sessions avec lui, à la première entrée par Google de cette adresse (`retirerMotDePasseNonProuve`, appelé par toute
   entrée Google) ; une réinitialisation par e-mail lève la marque. Un jeton d'étape d'avant l'époque des sessions est périmé.

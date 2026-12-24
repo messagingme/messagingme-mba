@@ -1,5 +1,6 @@
 'use client';
 import { effacerFils } from './aide-fil';
+import { revenueALAgence } from './espace-agence';
 
 export interface Session {
   token: string;
@@ -49,6 +50,7 @@ export function clearSession(): void {
   // derrière elle le mettrait à la disposition du suivant sur le même poste, et un onglet resté ouvert
   // survit très bien à un changement de compte.
   effacerFils();
+  revenueALAgence(); // le suivant sur ce poste ne lit pas le nom du client que l'agence avait ouvert
   // Et la session d'exploitation aussi : la plus puissante ne survit pas à une déconnexion sur un poste partagé.
   clearSessionOps();
 }

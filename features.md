@@ -3182,6 +3182,13 @@ Une agence donne à chacun de ses clients un espace WhatsApp à son nom. Elle s'
   espace qui paie déjà une formule garde la sienne, et l'agence s'ouvre dans un nouvel espace.
 - **Les prix** : 150 € HT par mois, avec toute la formule Pro pour l'agence. Par client : 0 € en Free (20 au plus), 10 € en Solo,
   30 € en Pro. Un client n'est facturé qu'une fois son numéro connecté, au prorata sur la facture suivante.
+- **Son espace, « Messaging Me for Agencies »** : quatre onglets (Clients, Ma marque, Facturation, Équipe), et rien de la console d'une
+  boutique. L'accueil est la liste de ses clients, avec l'état de chacun (en service, à mettre en service, numéro coupé, IA à l'arrêt),
+  trois chiffres (clients, montant du mois, Crédit IA restant) et, s'il y a lieu, ce qui a besoin d'elle.
+- **Un client** : « Gérer » réunit sa formule, son IA et son invitation ; « Ouvrir » mène dans sa console, où un bandeau ramène l'agence
+  à ses clients. Lui ne le voit jamais.
+- **Le WhatsApp de l'agence elle-même** s'ouvre depuis le menu de son compte.
+- **La facturation** : l'abonnement, la carte et le Crédit IA qui paie l'IA de tous ses clients.
 - **Les quatre étapes** (onglet « Clients ») : mettre sa marque en ligne, créer son premier client, connecter son numéro, ajouter du
   Crédit IA. Chacune se coche seule ; une fois tout fait, elles disparaissent.
 - **Sa marque** (onglet « Ma marque ») : le nom, le logo, l'icône de l'onglet, la couleur des boutons et, au choix, du menu, la phrase
