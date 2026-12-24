@@ -22,6 +22,8 @@ Ce que ça change, concrètement :
   le sélecteur d'une campagne s'il ouvre autrement.
 - **Dans une conversation en cours**, tout est permis : le client vient d'écrire, la fenêtre est ouverte,
   vous répondez ce que vous voulez.
+- **Dans l'Inbox, passé ce délai**, la barre de réponse laisse sa place au bouton « Envoyer un template » : vous
+  choisissez un modèle approuvé, et la barre revient dès que le client répond.
 - **Un bloc Attente** ne garde pas la fenêtre ouverte : au réveil, c'est elle qui décide de ce qui peut partir. La
   fiche « Le bloc Attente » le détaille.
 - **Un scénario lancé par un événement** (une automation de date, d'étiquette ou de webhook, une campagne) part

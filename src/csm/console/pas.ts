@@ -801,7 +801,13 @@ async function outilDeSeance(
  * chaque pas au prix fort).
  */
 export function consigneDuPas(maintenant: Date): string {
-  return `${consigneDeLaConsole()}\n\nNous sommes le ${maintenant.toISOString().slice(0, 10)} (UTC).`;
+  const jour = maintenant.toISOString().slice(0, 10);
+  // Essai 426 : « Julien a écrit ce matin (8h12 UTC) », alors qu'il était 9 h 12. L'écart est donné : le modèle ne le devine pas.
+  const aParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', timeZoneName: 'shortOffset' })
+    .formatToParts(new Date(`${jour}T12:00:00Z`)).find((p) => p.type === 'timeZoneName')?.value;
+  return `${consigneDeLaConsole()}\n\nNous sommes le ${jour} (UTC). Les outils rendent les heures en UTC ; aujourd’hui, Paris est à`
+    + ` ${aParis}. Dites toujours l’heure du fuseau de l’espace (Paris, sauf si \`get_business_hours\` en donne un autre), jamais`
+    + ' celle d’UTC.';
 }
 
 /** Un appel au modèle coupé par son délai : il a pu être facturé, on ne sait pas combien. */

@@ -715,7 +715,9 @@ function InboxInner({ session }: { session: Session }) {
     // que sa bordure droite occupe exactement le pixel du trait. `inbox-dossiers.spec.ts` le mesure.
     // `grid-cols-1` sous `lg` : une colonne `minmax(0, 1fr)`. Sans elle, la piste implicite prenait la largeur
     // de son contenu le plus large (la barre d'envoi), et la page débordait de 211 px sur un téléphone.
-    <div className={`grid grid-cols-1 gap-4 p-4 lg:h-full lg:pl-0 ${ficheWaId ? 'lg:grid-cols-[calc(theme(spacing.60)_+_theme(spacing.px))_320px_1fr_340px]' : 'lg:grid-cols-[calc(theme(spacing.60)_+_theme(spacing.px))_320px_1fr]'}`}>
+    // 🔴 Même raison pour `minmax(280px,1fr)` sur ordinateur (essai 426) : à côté du CSM ouvert, la conversation gardait la
+    // largeur de sa barre d'envoi, et « Envoyer » passait sous le panneau qui demandait de le cliquer.
+    <div className={`grid grid-cols-1 gap-4 p-4 lg:h-full lg:pl-0 ${ficheWaId ? 'lg:grid-cols-[calc(theme(spacing.60)_+_theme(spacing.px))_320px_minmax(280px,1fr)_340px]' : 'lg:grid-cols-[calc(theme(spacing.60)_+_theme(spacing.px))_320px_minmax(280px,1fr)]'}`}>
       {/* 🔴 LE MENU DE DOSSIERS REMPLACE LES TROIS BOUTONS DE FILTRE, il ne s'y ajoute pas. Deux endroits
           pour le même choix, c'est deux états qui divergent : le dépôt l'a déjà payé sur le contrôle du
           fil. Modération comprise : « Signalé » est l'ancien bouton, dans ce menu comme les autres.
@@ -2065,7 +2067,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
                     à côté d'une bulle WhatsApp qui ne l'aurait pas été. Canal absent ou inconnu (message
                     d'avant la migration 0056) -> WhatsApp, jamais une couleur muette. */}
                 <div
-                  className={`max-w-[75%] rounded-carte px-3 py-1.5 text-sm ${
+                  className={`max-w-[75%] break-words rounded-carte px-3 py-1.5 text-sm ${
                     m.channel === 'rcs'
                       ? (m.direction === 'out' ? 'bg-navy-600 text-white' : 'bg-navy-50 text-ink-900')
                       : (m.direction === 'out' ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-900')
@@ -2147,12 +2149,14 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
         </div>
       ) : windowOpen ? (
         // `flex-wrap` et le champ en tête sur un téléphone : trois icônes, le champ, « Traduire » et « Envoyer »
-        // ne tiennent pas sur 358 px, et la rangée débordait de l'écran.
+        // ne tiennent pas sur 358 px, et la rangée débordait de l'écran. Sur ordinateur, la rangée passe à la ligne quand la
+        // conversation se resserre à côté du CSM.
         <div key="fenetre-ouverte" data-testid={TESTID_CSM.conversationRepondre(conversation.id)}
-          className="flex flex-wrap items-center gap-2 border-t border-ink-100 p-3 sm:flex-nowrap">
+          className="flex flex-wrap items-center gap-2 border-t border-ink-100 p-3">
           {!visiteur && (
             <button
               onClick={() => setShowTemplate(true)}
+              data-testid={TESTID_CSM.conversationModele(conversation.id)}
               title={t('Envoyer un template', 'Send a template')}
               aria-label={t('Envoyer un template', 'Send a template')}
               className="shrink-0 rounded-controle border border-ink-300 p-2 text-ink-500 transition-colors duration-150 hover:bg-ink-50"
@@ -2199,7 +2203,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
             onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void send(); }}
             placeholder={visiteur ? t('Répondre au visiteur…', 'Reply to the visitor…') : t('Répondre (fenêtre de service 24 h)…', 'Reply (24h service window)…')}
             data-testid="zone-saisie"
-            className="order-first min-w-0 flex-1 basis-full rounded-controle sm:order-none sm:basis-auto border border-ink-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 max-lg:text-base"
+            className="order-first min-w-0 flex-1 basis-full rounded-controle sm:order-none sm:basis-40 border border-ink-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 max-lg:text-base"
           />
           {/*
             🔴 LE BOUTON NOMME SA CIBLE, jamais « Traduire » tout court. L'opérateur voit où part sa
@@ -2230,7 +2234,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
             onClick={send}
             disabled={busy || text.trim() === ''}
             data-testid="bouton-envoyer"
-            className="shrink-0 max-lg:ml-auto"
+            className="ml-auto shrink-0"
           >
             {busy ? '...' : t('Envoyer', 'Send')}
           </Bouton>
@@ -2244,6 +2248,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
             </p>
             <Bouton
               onClick={() => setShowTemplate(true)}
+              data-testid={TESTID_CSM.conversationModele(conversation.id)}
               className="w-full"
             >
               {t('Envoyer un template', 'Send a template')}

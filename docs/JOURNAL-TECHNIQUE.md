@@ -5,6 +5,24 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : le CSM dans l'Inbox, ce que l'essai réel a montré (essai 426)
+
+En direct, sans plan : quatre retouches isolées, trouvées en jouant l'essai dans la console le matin de la mise en production. Aucune
+migration.
+
+- **Le CSM disait « cliquez sur Envoyer », et son propre panneau couvrait « Envoyer ».** Une colonne `1fr` ne descend jamais sous la
+  largeur de son contenu : à côté du panneau, la conversation gardait celle de sa barre de réponse, et le reste passait dessous. Le
+  tour des écrans avait vérifié que le trombone s'entoure, pas que la suite du geste reste visible.
+- **La bulle suit** : dans une conversation qui ne s'élargit plus, une longue adresse sortait de sa bulle (1 012 px, mesurés). Vu à
+  la relecture, pas à l'écran. Le premier test de ce point était vert sans le correctif : son adresse avait des tirets, où le
+  navigateur coupe seul.
+- **« Aucun bouton de l'Inbox n'envoie un modèle »**, répondait-il devant « Envoyer un template », entouré avec tout son bloc. Il ne
+  connaît que les gestes qu'on lui nomme : ce bouton a maintenant son objet (`conversation_modele`), fenêtre ouverte ou fermée. Les
+  deux fiches d'aide de l'Inbox ne le nommaient pas non plus.
+- **« Julien a écrit ce matin (8h12 UTC) »** : les outils rendent des heures UTC, et la consigne ne donnait que le jour. Elle donne
+  l'écart de Paris, une fois par jour, pour ne pas casser le cache.
+- **Laissé tel quel** : entre 1024 et 1280 px, le panneau se pose sur la page au lieu de la resserrer, et couvre la conversation.
+
 ## 2026-12-24 : l'aide WhatsApp n'écrit plus en premier, notre numéro se montre à la place
 
 - **Ce qui s'est passé** : ouverte la veille, l'aide a écrit au premier client inconnu qui avait laissé son numéro. WhatsApp a retiré

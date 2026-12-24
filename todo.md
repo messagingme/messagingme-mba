@@ -830,7 +830,7 @@ l'Inbox. Tant que ce n'est pas fait, une démo ne montre pas l'e-mail dans l'Inb
 
 ## 🟡 La pièce jointe de l'Inbox dans le CSM virtuel (demande de Julien, 2026-12-09)
 
-Le CSM ouvre la conversation et entoure le trombone ou la barre de réponse (2026-12-24). Restent :
+Le CSM ouvre la conversation et entoure le trombone, la barre de réponse ou « Envoyer un template » (2026-12-24). Restent :
 - **Il n'envoie rien lui-même** : `send_message` et `reply_in_open_window` lui sont refusés
   (`src/csm/console/outils.ts`, un outil qui écrit à un contact sans le clic d'un admin). Si on veut qu'il prépare l'envoi
   d'un fichier, c'est un envoi au oui (le modèle de `send_template_to_contact`), à cadrer avec Julien, pas un retrait de la
@@ -839,6 +839,10 @@ Le CSM ouvre la conversation et entoure le trombone ou la barre de réponse (202
   « message rapide » (fichier de la médiathèque) pour un parcours, et le trombone pour un envoi ponctuel. Le dire dans le
   besoin plutôt que de laisser le CSM l'improviser.
 - **Le banc du CSM** (lot 3) : un cas « envoyer une plaquette PDF à un client qui vient d'écrire » qui vérifie le chemin donné.
+- **Entre 1024 et 1280 px, le panneau du CSM couvre la conversation** (essai 426) : il se pose sur la page au lieu de la
+  resserrer (`AppShell.tsx`, sous `xl`), et la réponse qu'il demande d'envoyer est dessous. La personne le referme.
+- **La fiche du contact ouverte à côté du CSM** (quatre colonnes) sort de l'écran à 1280 px, à moitié à 1440.
+- **Le cadre du geste précédent reste** quand la personne pose une autre question, jusqu'au suivant (deux minutes au plus).
 
 ## 🟡 La pièce jointe de l'Inbox : ce que la relecture a laissé (2026-12-09, aucun rouge)
 

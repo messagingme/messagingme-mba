@@ -1443,6 +1443,12 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
       expect(boutonDeLExclusion('send_message', { conversation_id: ID, message: { type } })?.cible, type).toEqual(barre);
     }
     expect(boutonDeLExclusion('reply_in_open_window', { conversation_id: ID })?.lien).toBe(`objet:conversation_repondre:${ID}`);
+    // Essai 426 : la fenêtre fermée, la personne qui veut le faire elle-même a SON bouton, et le CSM le connaît.
+    expect(OBJETS_CSM.conversation_modele.cible(ID)).toEqual({ chemin, testid: `conversation-modele-${ID}` });
+    expect(OBJETS_CSM.conversation_modele.quoi).toContain('« Envoyer un template »');
+    expect(boutonDeLExclusion('send_message', { conversation_id: ID })?.bouton.note).toContain('conversation_modele');
+    // Dans un message à plusieurs liens, c'est le geste qui s'ouvre d'office, pas la mention.
+    expect(estUnGeste(`objet:conversation_modele:${ID}`)).toBe(true);
     for (const nom of ['send_message', 'reply_in_open_window']) {
       expect(boutonDeLExclusion(nom, { conversation_id: '"]<x>' }), nom).toMatchObject({ cible: { chemin: '/inbox', testid: null }, lien: null });
     }

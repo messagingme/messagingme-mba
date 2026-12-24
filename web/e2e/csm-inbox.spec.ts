@@ -36,16 +36,16 @@ const csm = (id: string, texte: string): Entree => ({ id, role: 'csm', texte, le
 /** Une conversation que l'API ne rend pas : contact bloqué, ou conversation que ce membre ne voit pas. */
 const INCONNUE = '2d2a8b5a-9c77-4e79-9f5d-5c7f7e2bac33';
 
-async function monter(page: Page, pas: Entree[][], o: { fenetre?: boolean; attendre?: Promise<void>; pas?: Promise<void> } = {}): Promise<void> {
+async function monter(page: Page, pas: Entree[][], o: { fenetre?: boolean; attendre?: Promise<void>; pas?: Promise<void>; csm?: boolean; message?: string } = {}): Promise<void> {
   let fil: Entree[] = [client];
   const seance = () => ({
     id: 's1', fil, fiche: null, en_cours: false, suite_due: pas.length > 0, accord: null,
     budget: { offert_restant_eur: 10, sur_credit: false }, prochain_outil: null, ouverte: true,
   });
-  await page.addInitScript((s) => {
+  await page.addInitScript(({ s, csm: ouvert }) => {
     window.localStorage.setItem('mba.session', JSON.stringify(s));
-    window.sessionStorage.setItem('mm.csm.ouvert', '1');
-  }, { token: 'e2e-token', email: 'moi@e2e.test', role: 'admin', tenantId: 't-e2e' });
+    if (ouvert) window.sessionStorage.setItem('mm.csm.ouvert', '1');
+  }, { s: { token: 'e2e-token', email: 'moi@e2e.test', role: 'admin', tenantId: 't-e2e' }, csm: o.csm ?? true });
   await page.route('**/api/backend/**', async (route) => {
     const url = new URL(route.request().url());
     const chemin = url.pathname;
@@ -65,13 +65,13 @@ async function monter(page: Page, pas: Entree[][], o: { fenetre?: boolean; atten
     if (chemin.endsWith('/messages')) {
       return json({
         waId: '33600000001', windowOpen: o.fenetre ?? true, lastInboundAt: LE, controlOwner: 'app_human',
-        messages: [{ id: 'm1', direction: 'in', type: 'text', body: 'coucou', buttonPayload: null, createdAt: LE }],
+        messages: [{ id: 'm1', direction: 'in', type: 'text', body: o.message ?? 'coucou', buttonPayload: null, createdAt: LE }],
       });
     }
     if (chemin.endsWith('/offre')) return json(OFFRE);
     if (chemin.endsWith('/demarrage')) return json({ numero: false, outil: false, scenarioOuCampagne: false, agent: false, bulle: false });
     if (chemin.endsWith('/account-status')) return json({ hasNumber: false, number: null });
-    if (chemin.endsWith('/settings')) return json({ mbaEnabled: false, rcsEnabled: false, hubspotListsEnabled: false, campaignsPaused: false });
+    if (chemin.endsWith('/settings')) return json({ mbaEnabled: false, rcsEnabled: true, hubspotListsEnabled: false, campaignsPaused: false });
     if (chemin.endsWith('/me')) return json({ email: 'moi@e2e.test', name: 'Moi', role: 'admin' });
     return json({});
   });
@@ -79,6 +79,7 @@ async function monter(page: Page, pas: Entree[][], o: { fenetre?: boolean; atten
 
 const trombone = OBJETS_CSM.conversation_joindre.cible(ALICE);
 const barre = OBJETS_CSM.conversation_repondre.cible(BRUNO);
+const modele = OBJETS_CSM.conversation_modele.cible(ALICE);
 const entete = (page: Page, id: string) => page.getByTestId(TESTID_CSM.conversationEntete(id));
 const ouvrirAlice = (page: Page) => page.getByTestId('inbox-liste').getByRole('button', { name: /^Ouvrir la conversation/ }).last().click();
 /** Un lien suivi sans quitter l'écran, comme « voir » : le routeur de Next reprend `pushState`. */
@@ -161,6 +162,62 @@ test('fenêtre de 24 heures fermée : le cadre entoure ce qui remplace le trombo
   await page.goto('/inbox');
   await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', trombone.testid!, { timeout: 15_000 });
   await expect(page.getByTestId(trombone.testid!).getByRole('button', { name: 'Envoyer un template' })).toBeVisible();
+});
+
+for (const fenetre of [true, false]) {
+  test(`🔴 « Envoyer un template » s’entoure, seul, fenêtre de 24 heures ${fenetre ? 'ouverte' : 'fermée'} (essai 426)`, async ({ page }) => {
+    await monter(page, [[client, csm('m1', `Cliquez sur [« Envoyer un template »](objet:conversation_modele:${ALICE}).`)]], { fenetre });
+    await page.goto('/inbox');
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', modele.testid!, { timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Envoyer un template', exact: true })).toHaveAttribute('data-testid', modele.testid!);
+  });
+}
+
+/** Le bord droit et le haut d'un élément, à l'écran. */
+const place = async (page: Page, testid: string) => (await page.getByTestId(testid).boundingBox())!;
+
+for (const [width, height] of [[1440, 900], [1280, 800]] as const) {
+  test(`🔴 à côté du CSM, toute la barre de réponse reste visible (${width} px, essai 426)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await monter(page, []);
+    await page.goto(`/inbox?c=${ALICE}`);
+    await expect(page.getByTestId('bouton-envoyer')).toBeVisible({ timeout: 15_000 });
+    const panneau = await place(page, 'colonne-csm');
+    for (const id of ['zone-saisie', 'bouton-traduire', 'bouton-envoyer', trombone.testid!, modele.testid!]) {
+      const b = await place(page, id);
+      expect(b.x + b.width, id).toBeLessThanOrEqual(panneau.x);
+      expect(b.y + b.height, id).toBeLessThanOrEqual(height);
+    }
+    // Le champ garde de quoi écrire, et les gestes de l'en-tête restent à l'écran eux aussi.
+    expect((await place(page, 'zone-saisie')).width).toBeGreaterThanOrEqual(100);
+    const haut = await page.getByTestId(TESTID_CSM.conversationEntete(ALICE)).boundingBox();
+    expect(haut!.x + haut!.width).toBeLessThanOrEqual(panneau.x);
+  });
+}
+
+test('🔴 une longue adresse reste dans sa bulle et ne pousse pas « Envoyer » sous le CSM', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // Sans tiret ni barre : un jeton signé, que le navigateur ne coupe pas de lui-même.
+  const lien = `https://exemple.test/${'a1B2c3D4'.repeat(16)}`;
+  await monter(page, [], { message: lien });
+  await page.goto(`/inbox?c=${ALICE}`);
+  const bulle = page.getByText(lien);
+  await expect(bulle).toBeVisible({ timeout: 15_000 });
+  expect(await bulle.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  // Et elle n'élargit pas la conversation, qui repasserait sous le panneau.
+  const envoyer = await place(page, 'bouton-envoyer');
+  expect(envoyer.x + envoyer.width).toBeLessThanOrEqual((await place(page, 'colonne-csm')).x);
+});
+
+test('sans le CSM, la barre de réponse tient sur une seule ligne', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await monter(page, [], { csm: false });
+  await page.goto(`/inbox?c=${ALICE}`);
+  await expect(page.getByTestId('bouton-envoyer')).toBeVisible({ timeout: 15_000 });
+  const champ = await place(page, 'zone-saisie');
+  const envoyer = await place(page, 'bouton-envoyer');
+  expect(Math.abs(champ.y + champ.height / 2 - (envoyer.y + envoyer.height / 2))).toBeLessThan(4);
+  expect(champ.x + champ.width).toBeLessThan(envoyer.x);
 });
 
 test.describe('au téléphone', () => {

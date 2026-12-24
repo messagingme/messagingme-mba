@@ -3088,7 +3088,8 @@ avant d'être mis en ligne.
 - **Répondre à un contact, ou lui envoyer un fichier, reste votre geste, et il vous montre où** (2026-12-24) : demandez
   « comment envoyer mon devis en PDF à ce client ? » en le nommant, il ouvre sa conversation dans l'Inbox et entoure le
   trombone « Joindre un fichier » ; pour un texte, la barre de réponse, avec le texte qu'il vous propose dans le panneau. Il
-  vérifie d'abord que le client a écrit depuis moins de 24 heures ; sinon, il prépare un modèle. Rien ne part sans votre clic.
+  vérifie d'abord que le client a écrit depuis moins de 24 heures ; sinon, il prépare un modèle, ou vous montre le bouton
+  « Envoyer un template » de la conversation si vous préférez le faire vous-même. Rien ne part sans votre clic.
 - **Il ne clique jamais à votre place** : ce qui fait répondre un robot, publie un scénario ou allume une automation
   attend votre clic, sur la page qu'il ouvre ; la retouche d'un agent déjà en ligne s'applique dès votre oui dans la
   conversation. Pour publier un scénario qui ne fait rien partir hors de WhatsApp (ni e-mail, ni appel d'API) et ne fait

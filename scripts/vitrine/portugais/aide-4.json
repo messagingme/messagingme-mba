@@ -11,6 +11,8 @@
  {"fr":"qui commence par un message libre ne peut partir que si le contact vient d'écrire&nbsp;: un mot-clé, un premier message, un lien de test. C'est pour cette raison qu'un scénario n'apparaît pas dans le sélecteur d'une campagne s'il ouvre autrement.","pt":"que começa com uma mensagem livre só pode ser enviado se o contato acabou de escrever: uma palavra-chave, uma primeira mensagem, um link de teste. É por isso que um cenário não aparece no seletor de uma campanha se começar de outra forma."},
  {"fr":"Dans une conversation en cours","pt":"Em uma conversa em andamento"},
  {"fr":", tout est permis&nbsp;: le client vient d'écrire, la fenêtre est ouverte, vous répondez ce que vous voulez.","pt":", vale tudo: o cliente acabou de escrever, a janela está aberta, você responde o que quiser."},
+ {"fr":"Dans l'Inbox, passé ce délai","pt":"Na Inbox, depois desse prazo"},
+ {"fr":", la barre de réponse laisse sa place au bouton «&nbsp;Envoyer un template&nbsp;»&nbsp;: vous choisissez un modèle approuvé, et la barre revient dès que le client répond.","pt":", a barra de resposta dá lugar ao botão “Send a template”: você escolhe um modelo aprovado, e a barra volta assim que o cliente responde."},
  {"fr":"Un bloc Attente","pt":"Um bloco Wait"},
  {"fr":"ne garde pas la fenêtre ouverte&nbsp;: au réveil, c'est elle qui décide de ce qui peut partir. La fiche «&nbsp;Le bloc Attente&nbsp;» le détaille.","pt":"não mantém a janela aberta: quando a espera termina, é ela que decide o que pode ser enviado. O artigo de ajuda “O bloco Wait” explica isso em detalhes."},
  {"fr":"Un scénario lancé par un événement","pt":"Um cenário iniciado por um evento"},

@@ -1,6 +1,6 @@
 ---
 slug: the-24-hour-window
-traduit_de: 3f5a77
+traduit_de: c76ab0
 ---
 # Why my message does not go out: the 24-hour window
 
@@ -19,6 +19,8 @@ What it changes, in practice:
   other way.
 - **In an ongoing conversation**, anything goes: the customer has just written, the window is open, you reply
   whatever you want.
+- **In the Inbox, after that**, the reply bar gives way to the “Send a template” button: you pick an approved
+  template, and the bar comes back as soon as the customer replies.
 - **A Wait block** does not keep the window open: when it wakes up, the window decides what can go out. The guide
   "The Wait block" explains it.
 - **A scenario started by an event** (a date, tag or webhook automation, a campaign) starts with the conversation

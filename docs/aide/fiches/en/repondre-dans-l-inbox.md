@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: 91ac90
+traduit_de: 527db7
 ---
 # Reply to a customer in the Inbox
 
@@ -45,6 +45,9 @@ file”. Pick the file **from the computer** or **from the media library**: a fi
 the way, so you will find it next time. WhatsApp accepts a JPEG or PNG image up to 2 MB, an MP4 video or a PDF up to
 16 MB. The caption takes what you had started to write; edit it or clear it, then press Send. Like a message, a file
 only goes out if the customer wrote to you less than 24 hours ago.
+
+After that, the “Send a template” button takes the place of the reply bar: pick an approved template, and the bar
+comes back as soon as the customer replies.
 
 The “Translate incoming messages” switch, at the top of the conversation, shows messages in your console’s
 language. The setting applies to your browser only: a colleague can read the same thread in English while you read

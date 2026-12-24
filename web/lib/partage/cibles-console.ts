@@ -177,6 +177,8 @@ export const TESTID_CSM = {
    */
   conversationJoindre: (id: string): string => `conversation-joindre-${id}`,
   conversationRepondre: (id: string): string => `conversation-repondre-${id}`,
+  /** « Envoyer un template », fenêtre ouverte (l'icône de la barre) ou fermée (le grand bouton) : essai 426. */
+  conversationModele: (id: string): string => `conversation-modele-${id}`,
   /** Les étiquettes du contact d'une conversation, dans le panneau Détail de l'Inbox. */
   conversationEtiquettes: (id: string): string => `conversation-etiquettes-${id}`,
   /**
@@ -624,6 +626,12 @@ export const OBJETS_CSM = {
     quoi: 'la barre de réponse d’une conversation de l’Inbox : un geste de la personne, jamais le vôtre',
     cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.conversation(id), testid: TESTID_CSM.conversationRepondre(id) }),
   },
+  // Essai 426 : sans lui, le CSM disait qu'aucun bouton de l'Inbox n'envoie un modèle, ce bouton sous les yeux de la personne.
+  conversation_modele: {
+    quoi: 'le bouton « Envoyer un template » d’une conversation de l’Inbox, qui écrit à un contact muet depuis plus de 24 heures :'
+      + ' un geste de la personne, quand elle veut choisir et envoyer le modèle elle-même',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.conversation(id), testid: TESTID_CSM.conversationModele(id) }),
+  },
   // Les boutons des exclusions de la famille des campagnes (`BOUTONS_DES_EXCLUSIONS`, `src/csm/console/cibles.ts`) : des
   // gestes de la personne, que le refus de l'outil donne au CSM, lien compris.
   campagne_supprimer: {
@@ -728,7 +736,7 @@ const OBJETS_GESTES: ReadonlySet<string> = new Set<TypeObjetCsm>([
   'connecteur_cle', 'connecteur_cle_enregistrer', 'connecteur_activer', 'appel_essayer', 'appel_valeurs', 'appel_enregistrer',
   'agent_outil_activer', 'campagne_supprimer', 'campagne_arreter', 'segment_supprimer', 'etiquette_supprimer',
   'agent_meta_supprimer', 'hubspot_automation_supprimer', 'integration_debrancher', 'objet_supprimer', 'creation',
-  'conversation_joindre', 'conversation_repondre',
+  'conversation_joindre', 'conversation_repondre', 'conversation_modele',
 ]);
 
 /** Les objets d'un appel : un lien vers l'un d'eux dans le dernier message du CSM lui fait attendre son essai (4.4 f). */

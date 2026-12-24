@@ -7,6 +7,7 @@ import {
   ADRESSE_MAX, ARGS_DE_SEANCE, cheminDEmmener, cheminDeLaConsole, jamaisDansLaConsole, outilsDeSeanceExposes,
   outilsDesTextesConsole, outilsDuCsmConsole, SOCLE_CSM, textesDuCsmConsole,
 } from '../src/csm/console/outils';
+import { consigneDuPas } from '../src/csm/console/pas';
 import { methode } from '../src/csm/methode';
 import { LIBELLE_AJOUT_MEDIATHEQUE } from '../web/lib/partage/cibles-console';
 import { REPERES } from '../src/csm/reperes';
@@ -28,6 +29,16 @@ const NOMS_MCP = new Set(OUTILS.map((o) => o.nom));
 
 describe('la consigne de la console', () => {
   const texte = consigneDeLaConsole();
+
+  it('🔴 donne l’heure de Paris, hiver comme été, et interdit de dire celle d’UTC (essai 426)', () => {
+    const hiver = consigneDuPas(new Date('2026-12-24T08:12:00Z'));
+    expect(hiver).toContain('Nous sommes le 2026-12-24 (UTC)');
+    expect(hiver).toContain('Paris est à UTC+1.');
+    expect(hiver).toContain('jamais celle d’UTC');
+    expect(consigneDuPas(new Date('2026-07-01T23:30:00Z'))).toContain('Paris est à UTC+2.');
+    // La même toute la journée : la marque de cache posée sur elle en dépend.
+    expect(consigneDuPas(new Date('2026-12-24T21:40:00Z'))).toBe(hiver);
+  });
 
   it('porte la méthode en variante console, entière', () => {
     expect(texte).toContain(methode('console'));

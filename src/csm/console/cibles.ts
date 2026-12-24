@@ -664,7 +664,8 @@ const creation = (quoi: CreationDeLaPersonne, libelle: string, lecture: string, 
 const ECRIT_A_UN_CONTACT = 'écrit à un contact : rien ne lui part sans le clic d’une personne';
 /** Ce que le CSM dit d'une réponse, texte ou fichier : quand elle peut partir, et ce qu'elle change. */
 const FENETRE_DE_LA_REPONSE = 'seulement si le contact a écrit depuis moins de 24 heures (get_conversation, window_open), sinon un modèle, que'
-  + ' vous préparez (send_template_to_contact) ; l’envoi reprend la conversation à l’agent IA ou au scénario qui la tenait';
+  + ' vous préparez (send_template_to_contact) ou que la personne envoie elle-même par « Envoyer un template », dans la même conversation'
+  + ' (objet conversation_modele) ; l’envoi reprend la conversation à l’agent IA ou au scénario qui la tenait';
 
 /** Les messages de `send_message` que le trombone de l'Inbox envoie ; un appel sans type en est un. */
 const TYPES_DU_TROMBONE: ReadonlySet<unknown> = new Set(['image', 'video', 'document', undefined]);

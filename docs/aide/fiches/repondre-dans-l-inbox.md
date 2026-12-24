@@ -53,6 +53,9 @@ image JPEG ou PNG jusqu'à 2 Mo, une vidéo MP4 ou un PDF jusqu'à 16 Mo. La lé
 à écrire, corrigez-la ou videz-la, puis appuyez sur Envoyer. Comme un message, un fichier ne part que si le client
 vous a écrit il y a moins de 24 h.
 
+Passé ce délai, le bouton « Envoyer un template » prend la place de la barre de réponse : choisissez un modèle
+approuvé, et la barre revient dès que le client répond.
+
 L'interrupteur « Traduire les messages reçus », en haut de la conversation, affiche les messages dans la langue
 de votre console. Le réglage vaut pour votre navigateur seulement : un collègue peut lire le même fil en anglais
 pendant que vous le lisez en français. L'original n'est jamais remplacé, il est gardé à côté, et c'est lui qui
