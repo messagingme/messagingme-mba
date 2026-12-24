@@ -308,7 +308,8 @@ describe.skipIf(!url)('rétention des conversations : la Base (Postgres)', () =>
       ['en Pro, agence à jour', await marchand(aJour.id, 'pro', 300), true],
       ['en Pro, agence suspendue il y a 29 jours', await marchand(suspendue29.id, 'pro', 300), true],
       ['en Pro, agence suspendue il y a 31 jours', await marchand(suspendue31.id, 'pro', 300), false],
-      ['l’espace d’une agence à jour', aJour.conversation, true],
+      // Son propre espace est en Free depuis la 0384, comme un client direct : aucune descente, donc aucune grâce.
+      ['l’espace d’une agence à jour', aJour.conversation, false],
       ['l’espace d’une agence suspendue il y a 29 jours', suspendue29.conversation, true],
       ['l’espace d’une agence suspendue il y a 31 jours', suspendue31.conversation, false],
       ['un client direct en Free depuis 400 jours', await espace('itest-ret-direct', { creeIlYa: 400 }), false],
