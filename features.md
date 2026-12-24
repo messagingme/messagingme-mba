@@ -5445,8 +5445,9 @@ boîte par sous-menu.
   un choix montre tous les espaces, les vôtres ou les autres (2026-12-23). **Connexions** (2026-12-15) : qui connecte son
   numéro, par où (la console, le lien de Claude Code, l'outil d'IA lui-même) et où il bute, sur 1, 7 ou 30 jours, les espaces
   pas encore connectés en tête avec leurs échecs ; un espace né d'un outil d'IA (Claude Code, Codex, ChatGPT, une plateforme
-  tierce) y paraît dès sa création, numéro commencé ou non, avec le nom de l'outil (2026-12-24) ; un clic ouvre la frise de l'espace, étape par étape (page ouverte,
-  fenêtre de Meta ouverte, fermée avant la fin avec l'écran de Meta, fermée sur une erreur avec son code, sans retour,
+  tierce) y paraît dès sa création, numéro commencé ou non, avec le nom de l'outil (2026-12-24), sauf s'il a été créé par
+  e-mail plutôt qu'avec Google sur la page d'autorisation : il n'y entre alors qu'en commençant son numéro ; un clic ouvre
+  la frise de l'espace, étape par étape (page ouverte, fenêtre de Meta ouverte, fermée avant la fin avec l'écran de Meta, fermée sur une erreur avec son code, sans retour,
   enregistrement refusé, numéro connecté, outil d'IA autorisé, et les appels de cet outil). **Crédits** : ce
   qu'il faut facturer à chaque Entreprise, le mois en cours et le précédent, et la somme de leurs plafonds IA face au
   budget d'équipe de Vercel. **Réglages** : les seuils, la grille de prix, les numéros fournis, les adresses

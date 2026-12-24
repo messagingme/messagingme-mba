@@ -5013,6 +5013,9 @@ Lot `b9c0ccd1` et `0a7418cf` (journal du 2026-10-27). Rien ne bloque.
   un avertissement sur `/signup?demande=` quand l'adresse existe, ou la connexion proposée à la place.
 - **L'origine des espaces créés par ce chemin est `console`**, pas `claude_code` ni `client_mcp` comme par Google sur la
   même page. Donnée d'exploitation seulement ; la porter dans `/auth/signup` si on veut compter ces inscriptions.
+  **Conséquence depuis le 2026-12-24** : un tel espace ne paraît dans l'onglet Connexions de `/ops` qu'en commençant son
+  numéro. Aucun cas connu depuis que la page d'arrivée est notée (2026-12-23). Le plus court : que `NAISSANCES`
+  (`src/ops/parcours-connexion.pg.ts`) accepte aussi une `provenance` qui porte `/autoriser`.
 - **Les trois e2e neufs n'ont pas été vérifiés dans les deux sens** (il faut une compilation de la console mutée de plus).
 - **À décider par Julien** : l'inscription qui mène directement au Pro (le bouton « Créer mon compte » du Pro de la page
   Shopify finit en Free, relevé par la session de la vitrine) ; l'e-mail de l'admin rempli d'avance sur la page de

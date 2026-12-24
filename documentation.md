@@ -9806,7 +9806,9 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   qui ne sont pas encore connectés en tête (la date de connexion lue sur TOUT le journal de l'espace), avec leurs échecs
   (`ACTIONS_ECHEC`) et leurs passages. Un espace né d'un outil d'IA (`tenants.origine` autre que `console`) y entre dès sa
   naissance, sans numéro commencé, avec le nom du premier outil autorisé (`outil`) : sa naissance est une étape
-  (`NE_D_UN_OUTIL`) lue dans `tenants`, jamais écrite au journal ; `GET /ops/parcours-connexion/:tenantId`, la frise d'un
+  (`NE_D_UN_OUTIL`) lue dans `tenants`, jamais écrite au journal. ⚠️ Sur `/autoriser`, seule l'entrée par Google écrit cette
+  origine (`src/http/oauth.ts`) : un espace créé par e-mail depuis la même page porte `console`, et n'entre dans la liste
+  qu'à sa première étape de numéro. `GET /ops/parcours-connexion/:tenantId`, la frise d'un
   espace sur `JOURS_FRISE` jours, sans les connexions à la console, les appels de l'attente de l'outil d'IA et les
   ouvertures de la page qui se suivent regroupés (`regrouper`), les outils autorisés (`oauth.autorise`) en plus. Lecture
   seule sous un délai de 20 s, bornée (`LIMITE_ESPACES_PARCOURS`, `LIMITE_ETAPES_PARCOURS`, `tronquee` le dit).
