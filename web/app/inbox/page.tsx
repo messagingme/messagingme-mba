@@ -952,6 +952,7 @@ function InboxInner({ session }: { session: Session }) {
                           <Icone nom="baguette" taille="ligne" className="inline align-[-0.2em]" />
                         </span>
                       )}
+                      <PastilleSite waId={c.waId} signe className="mr-1.5" />
                       <button
                         onClick={() => ouvrirFiche(c.waId)}
                         data-testid={`open-contact-${c.id}`}
@@ -960,7 +961,6 @@ function InboxInner({ session }: { session: Session }) {
                       >
                         {c.profileName ?? t(...nomSansProfil(c.waId))}
                       </button>
-                      <PastilleSite waId={c.waId} className="ml-1.5" />
                       {/* 🔴 LE STATUT DE CHAQUE LIGNE (demande de Julien, 2026-12-01) : « À traiter », « Urgent », « Traité »,
                           « Signalé », « Archivé », tous ceux du menu de dossiers sauf « Tout », qui n'en est pas un. Remplace
                           les deux seules pastilles d'avant (« Traité », 2026-09-19, et « Urgent », 2026-10-06), qui

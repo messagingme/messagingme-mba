@@ -57,7 +57,8 @@ const FORMULAIRE: FlowRow = {
 };
 
 let app: FastifyInstance | undefined;
-afterEach(async () => { await app?.close(); app = undefined; });
+// Un dépôt encore en vol (un test qui échoue au milieu) tiendrait la fermeture : son délai cacherait la vraie erreur.
+afterEach(async () => { app?.server.closeAllConnections(); await app?.close(); app = undefined; });
 
 interface Reglages {
   widget?: WidgetRow | null;
@@ -481,25 +482,30 @@ describe('un fichier', () => {
     expect([ranger.mock.calls.length, queue.enqueued.length]).toEqual([0, 1]);
   });
 
-  /** Un dépôt en cours, sur un vrai serveur : `inject` lit tout le corps avant d'appeler la route. */
+  /** Un dépôt en cours, sur un vrai serveur : `inject` lit tout le corps avant d'appeler la route. Son jeton est ancien, donc la porte relit sa fiche. */
   function deposer(base: string, numero: string, code = CODE, tenantId = T) {
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
     const ecrivain = writable.getWriter();
-    const reponse = fetch(`${base}/chat/${code}/fichiers`, { method: 'POST', body: readable, duplex: 'half', headers: { ...enTetes(enveloppe({ numero })), ...connu(undefined, tenantId) } } as RequestInit)
+    const reponse = fetch(`${base}/chat/${code}/fichiers`, { method: 'POST', body: readable, duplex: 'half', headers: { ...enTetes(enveloppe({ numero })), ...connu(VIEUX, tenantId) } } as RequestInit)
       .then(async (r) => (r.ok ? 'reçu' : `${r.status} ${((await r.json()) as { code: string }).code}`), () => 'coupé');
     const ecrire = (octets: Buffer): void => { void ecrivain.write(octets).catch(() => {}); };
     ecrire(PHOTO);
     return { reponse, ecrire, finir: () => { void ecrivain.close().catch(() => {}); }, couper: () => { void ecrivain.abort().catch(() => {}); } };
   }
 
-  it('🔴 quatre dépôts à la fois, deux par espace, places prises avant de lire : le suivant est refusé tout de suite, et chaque place se rend', async () => {
-    monter({ ailleurs: [widget({ tenantId: VOISIN, code: 'aaaabbbb2222' }), widget({ tenantId: TIERS, code: 'ccccdddd3333' })] });
+  /** Ces dépôts-là ont passé la porte, leur place est prise. 🔴 Le demander par un vrai dépôt en prenait une au passage, et faisait parfois refuser celui qu'on attendait. */
+  const entres = (contacts: ReturnType<typeof monter>['contacts'], n: number) => vi.waitFor(() => expect(contacts.findIdByWaId).toHaveBeenCalledTimes(n), { timeout: 20_000 });
+
+  it('🔴 quatre dépôts à la fois, deux par espace, places prises avant de lire : le suivant est refusé tout de suite, et chaque place se rend', { timeout: 60_000 }, async () => {
+    const { contacts } = monter({ ailleurs: [widget({ tenantId: VOISIN, code: 'aaaabbbb2222' }), widget({ tenantId: TIERS, code: 'ccccdddd3333' })] });
     const base = await app!.listen({ port: 0, host: '127.0.0.1' });
-    const plein = (tenantId: string, code: string) => vi.waitFor(async () => expect(refus(await joindre(PHOTO, enveloppe(), connu(undefined, tenantId), code))).toEqual([429, 'trop']), { timeout: 5_000 });
+    const plein = async (tenantId: string, code: string) => expect(refus(await joindre(PHOTO, enveloppe(), connu(undefined, tenantId), code))).toEqual([429, 'trop']);
     const siens = ['a', 'b'].map((n) => deposer(base, `${NUMERO}${n}`));
+    await entres(contacts, 2);
     await plein(T, CODE);
     expect((await joindre(PHOTO, enveloppe(), connu(undefined, VOISIN), 'aaaabbbb2222')).statusCode, 'un espace plein laisse de la place aux autres').toBe(200);
     const voisins = ['c', 'd'].map((n) => deposer(base, `${NUMERO}${n}`, 'aaaabbbb2222', VOISIN));
+    await entres(contacts, 4);
     await plein(VOISIN, 'aaaabbbb2222');
     for (let i = 0; i < 2; i += 1) expect(refus(await joindre(PHOTO, enveloppe(), connu(undefined, TIERS), 'ccccdddd3333')), 'quatre en tout').toEqual([429, 'trop']);
 
@@ -515,11 +521,12 @@ describe('un fichier', () => {
     }
   });
 
-  it('🔴 un dépôt qui n’en finit pas reçoit sa réponse, au lieu d’une connexion coupée que le panneau prendrait pour une panne', async () => {
-    monter();
+  it('🔴 un dépôt qui n’en finit pas reçoit sa réponse, au lieu d’une connexion coupée que le panneau prendrait pour une panne', { timeout: 60_000 }, async () => {
+    const { contacts } = monter();
     const base = await app!.listen({ port: 0, host: '127.0.0.1' });
     const lents = ['a', 'b'].map((n) => deposer(base, `${NUMERO}${n}`));
-    await vi.waitFor(async () => expect(refus(await joindre(PHOTO))).toEqual([429, 'trop']), { timeout: 5_000 });
+    await entres(contacts, 2);
+    expect(refus(await joindre(PHOTO))).toEqual([429, 'trop']);
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 121_000 });
     try {
       for (const d of lents) d.ecrire(PHOTO);

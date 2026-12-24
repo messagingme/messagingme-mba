@@ -2736,8 +2736,9 @@ suivante du site, le panneau ne prend pas le clavier à la page du client : la b
 site », la condition « est un visiteur du site » et le champ de base suivent un seul drapeau, `visiteurs` de
 `GET /tenants/:t/champs-fiche` (`useVisiteursDuSite`) ; déjà posés dans un segment ou un scénario, ils se voient partout. Le reste se
 lit sur l'adresse :
-- **sans nom, il s'appelle « Visiteur 3f9a »** (`nomSansProfil`, `nomDeLaFiche`), avec une pastille « Site » (`PastilleSite`). 🔴 L'Inbox
-  le cherche par ce que l'écran affiche (`debutDAdresseCherche`), jamais par les chiffres de son code ;
+- **sans nom, il s'appelle « Visiteur 3f9a »** (`nomSansProfil`, `nomDeLaFiche`), avec une pastille « Site » (`PastilleSite`), réduite à son
+  signe dans la liste de l'Inbox, où un mot prendrait sa place au nom. 🔴 L'Inbox le cherche par ce que l'écran affiche
+  (`debutDAdresseCherche`), jamais par les chiffres de son code ;
 - sa conversation n'offre ni modèle, ni fichier, ni RCS, ni l'agent de Meta : le serveur les refuserait ;
 - 🔴 **l'audience d'une campagne se lit sans les visiteurs** (`horsVisiteurs`), la liste comme les comptes du récapitulatif : le
   serveur les écarte à l'envoi, un compte qui les garderait promettrait des messages qui ne partiront pas.
@@ -11058,7 +11059,7 @@ avec elle) garde son test de parité.
 | `src/crm/identity.ts` -> `waIdOfTarget` | la règle wa_id pour une cible d'envoi |
 | `src/crm/identity.ts` -> `estAdresseDeVisiteur`, `canalDuFil` | 🔴 reconnaître un visiteur du site, à son ADRESSE et à elle seule (§ 5) : ni un réglage, ni la fiche, ni le canal d'un message ne le disent |
 | `web/lib/partage/visiteur.ts` -> `nomSansProfil`, `nomDeLaFiche`, `codeDuVisiteur` | comment s'appelle un contact sans nom : son numéro, ou « Visiteur 3f9a » pour qui vient du chat du site ; le code court va aussi dans l'e-mail à l'équipe |
-| `web/components/PastilleSite.tsx` | la pastille « Site » : elle se rend ou non d'après l'adresse, l'appelant n'a rien à tester |
+| `web/components/PastilleSite.tsx` | la pastille « Site » : elle se rend ou non d'après l'adresse, l'appelant n'a rien à tester ; `signe` pour l'icône seule, sur une ligne serrée |
 | `web/lib/partage/contact-filters.ts` -> `horsVisiteurs` | les mêmes filtres sans les visiteurs du site, pour compter ou lister qui une campagne peut joindre |
 | `src/crm/identity.ts` -> `estVisiteurSql` | la même reconnaissance en SQL, pour exclure les visiteurs d'une lecture (HubSpot) ou n'en lire qu'eux |
 | `src/crm/consentement.ts` -> `estUnStop` | 🔴 ce message est-il une demande d'arrêt ? Faux pour un visiteur. La porte d'un espace plein et l'écriture d'un entrant demandent la même chose |

@@ -67,7 +67,7 @@ test.describe('Un visiteur du site', () => {
     await monter(page, { chat: true, envois });
     await page.goto('/inbox');
     await expect(page.getByTestId('open-contact-c-site')).toHaveText('Visiteur 3f9a');
-    await expect(page.getByTestId('inbox-ligne-c-site').getByTestId('pastille-site')).toHaveText('Site');
+    await expect(page.getByTestId('inbox-ligne-c-site').getByRole('img', { name: 'Site' })).toBeVisible();
     await expect(page.getByTestId('open-contact-c-wa')).toHaveText('+33600000002');
     await expect(page.getByTestId('inbox-ligne-c-wa').getByTestId('pastille-site')).toHaveCount(0);
 
@@ -92,20 +92,23 @@ test.describe('Un visiteur du site', () => {
     await expect(page.getByRole('button', { name: 'Envoyer un template' })).toBeVisible();
   });
 
-  test('🔴 au téléphone, dans les sept langues : la pastille tient sur la ligne et laisse lire le nom, même urgent', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+  test('🔴 dans la liste, au téléphone comme sur l’ordinateur et dans les sept langues, le signe ne prend au nom qu’une largeur fixe', async ({ page }) => {
     await monter(page, { chat: true });
-    const urgent = { aTraiter: true, urgente: true };
-    await page.route(/\/conversations(\?|$)/, (r) => r.fulfill({ json: { conversations: [{ ...conv('c-site', V), ...urgent }, { ...conv('c-wa', '33600000002'), ...urgent }] } }));
+    // Le même nom des deux côtés, trop long pour la ligne : l'écart entre les deux est ce que prend le signe, quelle que soit la police.
+    const pareil = { aTraiter: true, urgente: true, profileName: 'Marie-Charlotte de la Tour-Fontaine-Montmorency' };
+    await page.route(/\/conversations(\?|$)/, (r) => r.fulfill({ json: { conversations: [{ ...conv('c-site', V), ...pareil }, { ...conv('c-wa', '33600000002'), ...pareil }] } }));
     for (const langue of LANGUES) {
       await page.addInitScript((l) => window.localStorage.setItem('mba_locale', l), langue);
       await page.goto('/inbox');
       const ligne = page.getByTestId('inbox-ligne-c-site');
       await expect(ligne.getByTestId('pastille-site')).toBeVisible();
       if (langue !== 'fr') await expect(ligne).not.toContainText('À traiter'); // le dictionnaire est arrivé
-      const [site, whatsapp, nom] = await Promise.all([ligne, page.getByTestId('inbox-ligne-c-wa'), page.getByTestId('open-contact-c-site')].map((x) => x.boundingBox()));
-      expect(site!.height, `${langue} : une seule ligne`).toBe(whatsapp!.height);
-      expect(nom!.width, `${langue} : le nom se lit`).toBeGreaterThan(45);
+      for (const width of [375, 1280]) {
+        await page.setViewportSize({ width, height: 812 });
+        const [site, whatsapp, nom, temoin] = await Promise.all([ligne, page.getByTestId('inbox-ligne-c-wa'), page.getByTestId('open-contact-c-site'), page.getByTestId('open-contact-c-wa')].map((x) => x.boundingBox()));
+        expect(site!.height, `${langue}, ${width} px : une seule ligne`).toBe(whatsapp!.height);
+        expect(temoin!.width - nom!.width, `${langue}, ${width} px : ce que le signe prend au nom`).toBeLessThanOrEqual(24);
+      }
     }
   });
 
