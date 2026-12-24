@@ -3052,8 +3052,9 @@ async function main(): Promise<void> {
     numero: (tenant) => phoneStatusStore.getPhoneNumber(tenant),
     qrSvg,
     presentationDeLOffre: async (tenant) => {
-      const { droits } = await offres.offreDe(tenant);
-      return { badge: droits.limites.badge, apparencePersonnalisee: droits.fonctions.has('widget_personnalise') };
+      const { droits, agence } = await offres.offreDe(tenant);
+      // Le badge porte notre nom : jamais chez le client d'une agence, dont les visiteurs ne le connaissent pas.
+      return { badge: droits.limites.badge && agence?.role !== 'marchand', apparencePersonnalisee: droits.fonctions.has('widget_personnalise') };
     },
   };
   // Une seule règle pour la bulle, qui mène au chat, et pour sa porte.
@@ -3859,7 +3860,7 @@ async function main(): Promise<void> {
       ...presentationDesWidgets,
       budgetInconnus: new RateLimiter(config.CODES_INCONNUS_PAR_MINUTE, 60_000),
       chat: async (w) => (ouvreLeChat(w)
-        ? { page: adresseDuPanneau(adressesApi.avecPrefixe, w.code), cle: cleDeStockage(w.tenantId, config.AUTH_SECRET) }
+        ? { page: adresseDuPanneau(await adresses.api(w.tenantId), w.code), cle: cleDeStockage(w.tenantId, config.AUTH_SECRET) }
         : null),
     },
     // Le chat du site (lot 2), que cette bulle ouvre quand le widget le demande. Un message du visiteur part au worker

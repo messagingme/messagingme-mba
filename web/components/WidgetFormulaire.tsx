@@ -357,7 +357,7 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
           position={b.position}
           libelle={b.libelle.trim() === '' ? null : b.libelle.trim()}
           avatarUrl={b.avatarUrl.trim().startsWith('https://') ? b.avatarUrl.trim() : null}
-          badge={initial?.badge ?? true}
+          badge={agence === null && (initial?.badge ?? true)}
           chat={site ? reglageSaisi(b.chat) : null}
         />
         <p className="mt-2 text-xs text-ink-500">

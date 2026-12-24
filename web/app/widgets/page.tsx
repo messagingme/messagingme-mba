@@ -193,6 +193,7 @@ function WidgetsInner({ session }: { session: Session }) {
               widget={w}
               scenarios={scenarios}
               personnalisable={personnalisable}
+              badge={agenceDuMarchand(vueOffre) === null}
               onModifier={() => { setErreur(null); setEdition({ mode: 'modification', widget: w }); }}
               onBasculer={() => { void basculer(w); }}
               onSupprimer={() => { void supprimer(w); }}
@@ -204,11 +205,13 @@ function WidgetsInner({ session }: { session: Session }) {
   );
 }
 
-function CarteWidget({ widget: w, scenarios, personnalisable, onModifier, onBasculer, onSupprimer }: {
+function CarteWidget({ widget: w, scenarios, personnalisable, badge, onModifier, onBasculer, onSupprimer }: {
   widget: Widget;
   scenarios: WorkflowSummary[];
   /** L'offre ouvre-t-elle `widget_personnalise` ? Sinon l'aperçu montre l'apparence standard, celle que le site sert. */
   personnalisable: boolean;
+  /** Faux chez le client d'une agence : le badge porte notre nom, le serveur l'y tait. */
+  badge: boolean;
   onModifier: () => void;
   onBasculer: () => void;
   onSupprimer: () => void;
@@ -304,7 +307,7 @@ function CarteWidget({ widget: w, scenarios, personnalisable, onModifier, onBasc
           position={personnalisable ? w.position : APPARENCE_STANDARD.position}
           libelle={personnalisable ? w.libelle : APPARENCE_STANDARD.libelle}
           avatarUrl={personnalisable ? w.avatarUrl : APPARENCE_STANDARD.avatarUrl}
-          badge={w.badge}
+          badge={badge && w.badge}
           grisee={site === null && w.waMeUrl === null}
         />
       </div>

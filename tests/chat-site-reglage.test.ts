@@ -75,7 +75,7 @@ describe('le régler', () => {
     };
     const server = buildServer({
       queue: new FakeQueue(), auth: { users: { findIdentity: async () => null }, secret: SECRET },
-      widgets: { gestion, numero: async () => null, baseApi: API, ...(chatDuSite ? { chatDuSite } : {}) },
+      widgets: { gestion, numero: async () => null, baseApi: async () => API, ...(chatDuSite ? { chatDuSite } : {}) },
     });
     const appeler = async (method: 'GET' | 'POST' | 'PATCH', payload?: Record<string, unknown>) => {
       const r = await server.inject({
