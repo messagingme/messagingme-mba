@@ -83,8 +83,16 @@ interface LigneMessage {
   id: string; meta_message_id: string | null; conversation_id: string; direction: 'in' | 'out'; channel: string | null;
   type: string | null; body: string | null; button_payload: string | null; transcription: string | null;
   media_id: string | null; media_mime: string | null; media_nom: string | null; created_at: Date; media_expire: boolean;
-  curseur: string; statut: string | null; statut_le: Date | null; echec_code: number | null; echec_motif: string | null;
+  curseur: string; statut: string | null; statut_le: Date | null; echec_code: number | null; echec_motif: string | null; repris?: boolean;
 }
+
+/** Un message repris de WhatsApp (`messages_repris`, 0365) sous la même forme, dans le même espace. */
+const SELECT_REPRIS_SQL = `select r.id, r.meta_message_id, r.conversation_id, r.direction, 'whatsapp' as channel, r.type, r.body,
+       null as button_payload, null as transcription, null as media_id, null as media_mime, null as media_nom, r.envoye_le as created_at,
+       false as media_expire, to_char(r.envoye_le at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as curseur,
+       null as statut, null as statut_le, null as echec_code, null as echec_motif, true as repris
+  from messages_repris r
+  join conversations c on c.id = r.conversation_id`;
 
 const estStatut = (v: string | null): v is StatutMessage => v !== null && (STATUTS_MESSAGE as readonly string[]).includes(v);
 
@@ -104,6 +112,7 @@ function messageDeLigne(r: LigneMessage): MessageV1 {
     status: r.direction === 'out' && estStatut(r.statut) ? r.statut : null,
     statusAt: r.direction === 'out' && r.statut_le !== null ? r.statut_le.toISOString() : null,
     error: r.direction === 'out' && r.statut === 'failed' ? { code: r.echec_code, reason: r.echec_motif } : null,
+    imported: r.repris === true,
     createdAt: r.created_at.toISOString(),
   };
 }
@@ -155,21 +164,21 @@ export class PgConversationsV1 implements DepotConversationsV1 {
 
   async messages(tenantId: string, conversationId: string, o: { limite: number; avant: Reprise | null }): Promise<PageV1<MessageV1> | null> {
     if ((await this.lire(tenantId, conversationId)) === null) return null;
-    const params: unknown[] = [tenantId, conversationId];
-    const where = ['c.tenant_id = $1', 'm.conversation_id = $2::uuid'];
-    if (o.avant) {
-      params.push(o.avant.at, o.avant.id);
-      where.push(`(m.created_at, m.id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`);
-    }
-    params.push(o.limite + 1);
-    const res = await this.pool.query<LigneMessage>(
-      `${SELECT_MESSAGES_SQL}
-        where ${where.join(' and ')}
-        order by m.created_at desc, m.id desc
-        limit $${params.length}`,
+    // Une page de chaque table, puis la plus récente des deux : les mêmes bornes, le même tri, le même curseur.
+    const params = [tenantId, conversationId, o.limite + 1, ...(o.avant ? [o.avant.at, o.avant.id] : [])];
+    const lire = async (select: string, table: string, instant: string): Promise<LigneMessage[]> => (await this.pool.query<LigneMessage>(
+      `${select}
+        where c.tenant_id = $1 and ${table}.conversation_id = $2::uuid
+          ${o.avant ? `and (${instant}, ${table}.id) < ($4::timestamptz, $5::uuid)` : ''}
+        order by ${instant} desc, ${table}.id desc
+        limit $3`,
       params,
-    );
-    return page(res.rows, o.limite, messageDeLigne);
+    )).rows;
+    const [ici, repris] = await Promise.all([
+      lire(SELECT_MESSAGES_SQL, 'm', 'm.created_at'), lire(SELECT_REPRIS_SQL, 'r', 'r.envoye_le'),
+    ]);
+    const cle = (l: LigneMessage): string => `${l.curseur}|${l.id}`;
+    return page([...ici, ...repris].sort((a, b) => (cle(a) < cle(b) ? 1 : -1)), o.limite, messageDeLigne);
   }
 
   async message(tenantId: string, idPublicDuMessage: string): Promise<(MessageV1 & { idInterne: string }) | null> {

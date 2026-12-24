@@ -17,9 +17,14 @@ export interface LectureConversationInbox {
   langueContact: string | null;
   controlOwner: ControlOwner;
   messages: ConversationMessage[];
+  /** Les derniers messages d'avant la connexion, repris de WhatsApp ; seulement quand le fil est lu depuis son début. */
+  repris?: ConversationMessage[];
   traductionIndisponible?: boolean;
   traductionCause?: CauseSansTraduction | 'instance';
 }
+
+/** Combien de messages repris l'écran montre au-dessus du fil : les plus récents. */
+const REPRIS_A_L_ECRAN = 200;
 
 /** Des messages de la conversation dans la langue du lecteur, et ce qui l'en a empêché : l'étape de traduction de `lire`. */
 export interface MessagesTraduits {
@@ -58,6 +63,7 @@ export interface DepsOuvertureConversationInbox {
   conversations: {
     getConversationContext(conversationId: string, tenantId: string): Promise<ContexteConversationInbox | null>;
     getMessages(conversationId: string, apres?: { at: string; id: string }): Promise<ConversationMessage[]>;
+    getDerniersRepris(conversationId: string, n: number): Promise<ConversationMessage[]>;
     getControlOwner(tenantId: string, waId: string): Promise<ControlOwner>;
     markConversationRead(tenantId: string, conversationId: string): Promise<void>;
   };
@@ -105,7 +111,10 @@ export function creerOuvertureConversationInbox(deps: DepsOuvertureConversationI
 
     return {
       async lire(apres, cible = null) {
-        const messages = await deps.conversations.getMessages(conversationId, apres);
+        const [messages, repris] = await Promise.all([
+          deps.conversations.getMessages(conversationId, apres),
+          apres === undefined ? deps.conversations.getDerniersRepris(conversationId, REPRIS_A_L_ECRAN) : [],
+        ]);
         const traduction = cible !== null ? await traduire(messages, cible) : null;
 
         return {
@@ -115,6 +124,7 @@ export function creerOuvertureConversationInbox(deps: DepsOuvertureConversationI
           langueContact: contexte.langueContact ?? null,
           controlOwner: await deps.conversations.getControlOwner(tenantId, contexte.waId),
           messages: traduction?.messages ?? messages,
+          ...(repris.length > 0 ? { repris } : {}),
           ...(traduction !== null ? { traductionIndisponible: traduction.traductionIndisponible } : {}),
           ...(traduction?.traductionCause !== undefined ? { traductionCause: traduction.traductionCause } : {}),
         };

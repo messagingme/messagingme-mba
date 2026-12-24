@@ -19,6 +19,8 @@ export const QUESTIONS_DU_TUNNEL = {
   fournir: ['oui', 'non'],
   numero: ['oui', 'non'],
   sert: ['libre', 'business', 'whatsapp'],
+  // Avant la fenêtre qui garde l'application : reprendre ses anciennes conversations ?
+  historique: ['oui', 'non'],
 } as const;
 export type QuestionDuTunnel = keyof typeof QUESTIONS_DU_TUNNEL;
 

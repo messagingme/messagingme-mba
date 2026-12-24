@@ -142,8 +142,8 @@ describe('connexion en coexistence', () => {
     numeroCoupe: async () => o.coupe ?? null,
     };
     const traces: TraceConnexionNumero[] = [];
-    const connecter = (evenement?: string) => connecterNumero(deps, {
-      tenantId: 't1', code: 'code', wabaId: 'w1', phoneNumberId: 'p1', ...(evenement !== undefined ? { evenement } : {}),
+    const connecter = (evenement?: string, historique?: boolean) => connecterNumero(deps, {
+      tenantId: 't1', code: 'code', wabaId: 'w1', phoneNumberId: 'p1', ...(evenement !== undefined ? { evenement } : {}), historique,
     }, async (trace) => { appels.push('trace'); traces.push(trace); });
     const connecterSansAnnonce = () => connecterNumero(deps, { tenantId: 't1', code: 'code' }, async (trace) => { traces.push(trace); });
     return { connecter, connecterSansAnnonce, appels, lies, pins, traces };
@@ -189,25 +189,41 @@ describe('connexion en coexistence', () => {
     expect(m.traces).toEqual([{ action: 'numero.connecte', wabaId: 'w1', phoneNumberId: 'p1', avertissements: 0, coexistence: true }]);
   });
 
-  it('l’import de l’historique se note après le jeton neuf, sur une vraie connexion en coexistence seulement', async () => {
+  it('🔴 sans le Oui du client, l’import de l’historique n’est jamais noté', async () => {
+    for (const reponse of [undefined, false]) {
+      const m = monter();
+      expect(await m.connecter(EVENEMENT_COEXISTENCE, reponse)).toMatchObject({ ok: true, coexistence: true });
+      expect(m.appels.filter((a) => a.startsWith('historique'))).toEqual([]);
+    }
+  });
+
+  it('🔴 l’import de l’historique se note après le jeton neuf, que la fenêtre ait annoncé la coexistence ou que Meta la dise', async () => {
     const m = monter();
-    await m.connecter(EVENEMENT_COEXISTENCE);
+    await m.connecter(EVENEMENT_COEXISTENCE, true);
     expect(m.appels.filter((a) => a.startsWith('historique'))).toEqual(['historique:t1:p1']);
     expect(m.appels.indexOf('historique:t1:p1')).toBeGreaterThan(m.appels.indexOf('identifiants'));
-    const rejoue = monter({ surApplication: true });
-    await rejoue.connecter('FINISH');
-    expect(rejoue.appels).not.toContain('historique:t1:p1');
+    // Le message de la fenêtre s'est perdu en route : le Oui du client, lui, est arrivé.
+    const muette = monter({ surApplication: true });
+    expect(await muette.connecter(undefined, true)).toMatchObject({ coexistence: true, warnings: [] });
+    expect(muette.appels).toContain('historique:t1:p1');
+    // Hors coexistence, Meta n'a rien à donner : rien n'est noté, et le client le lit.
+    const apiSeule = monter({ surApplication: false });
+    expect(await apiSeule.connecter('FINISH', true)).toMatchObject({ warnings: [expect.stringContaining('ne pourront pas être reprises')] });
+    expect(apiSeule.appels).not.toContain('historique:t1:p1');
   });
 
   it('🔴 abonnement aux webhooks raté : l’import n’est pas noté, la demande unique partirait sans que rien n’arrive', async () => {
     const m = monter({ abonnement: async () => { throw new Error('non'); } });
-    expect(await m.connecter(EVENEMENT_COEXISTENCE)).toMatchObject({ ok: true });
+    expect(await m.connecter(EVENEMENT_COEXISTENCE, true)).toMatchObject({
+      ok: true, warnings: [expect.stringContaining('abonnement webhooks'), expect.stringContaining('ne pourront pas être reprises')],
+    });
     expect(m.appels).not.toContain('historique:t1:p1');
   });
 
-  it('🔴 une panne de l’import ne défait pas la connexion', async () => {
+  it('🔴 une panne de l’import ne défait pas la connexion, et le client le lit', async () => {
     const m = monter({ historique: async () => { throw new Error('base coupée'); } });
-    expect(await m.connecter(EVENEMENT_COEXISTENCE)).toMatchObject({ ok: true, connected: true, warnings: [] });
+    expect(await m.connecter(EVENEMENT_COEXISTENCE, true)).toMatchObject({ ok: true, connected: true, warnings: [expect.stringContaining('ne pourront pas être reprises')] });
+    expect(m.appels).toContain('historique:t1:p1');
     expect(m.appels).toContain('credit');
   });
 

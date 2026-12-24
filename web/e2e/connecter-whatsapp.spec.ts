@@ -1600,3 +1600,92 @@ test.describe('sur un téléphone, par la redirection (2026-12-22)', () => {
     await expect(page).toHaveURL(/connecter-whatsapp$/);
   });
 });
+
+test.describe('reprendre ses anciennes conversations (2026-12-24)', () => {
+  const RELIE = { connected: true, wabaId: 'w-e2e', phoneNumberId: 'pn-e2e', displayPhoneNumber: '+33 6 00 00 00 00' };
+  const SDK_AVEC_CODE = 'window.FB={init:function(){},login:function(cb){setTimeout(function(){cb({authResponse:{code:"code-e2e"}})},10)}};';
+
+  for (const [reponse, attendu] of [['oui', true], ['non', undefined]] as const) {
+    test(`🔴 « ${reponse} » part avec la connexion ; la question vient avant la fenêtre de Meta, sans réponse choisie d’avance`, async ({ page }) => {
+      const posts: unknown[] = [];
+      await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_AVEC_CODE }));
+      await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: RELIE, posts, config: { historique: { places: 80, jours: 30 } } } });
+      await simulerNumeroFourni(page, { abonnement: null });
+      await page.goto('/connecter-whatsapp');
+      await page.getByTestId('carte-meta-choisir').click();
+      await page.getByTestId('question-compte-non').click();
+      await page.getByTestId('question-application-oui').click();
+      await expect(page.getByTestId('question-historique')).toHaveCount(0);
+      await page.getByTestId('question-meme-numero-oui').click();
+      const question = page.getByTestId('question-historique');
+      // Ce qui sera repris, et la place que cela prend dans la formule : dits avant de répondre.
+      await expect(question).toContainText('Jusqu’à 80 clients des 30 derniers jours');
+      await expect(question).toContainText('compte dans votre formule');
+      for (const r of ['oui', 'non']) await expect(page.getByTestId(`question-historique-${r}`)).toHaveAttribute('aria-pressed', 'false');
+      // Une étape à la fois : pas de fenêtre de Meta tant que la réponse n'est pas donnée.
+      await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toHaveCount(0);
+      await page.getByTestId(`question-historique-${reponse}`).click();
+      await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeInViewport();
+      await expect(page.getByTestId('historique-a-accepter')).toHaveCount(reponse === 'oui' ? 1 : 0);
+      await page.getByTestId('ouvrir-fenetre-coexistence').click();
+      await expect.poll(() => posts.length, { timeout: 15_000 }).toBe(1);
+      expect((posts[0] as { historique?: boolean }).historique).toBe(attendu);
+    });
+  }
+
+  test('🔴 un numéro à installer dans l’application n’a rien à reprendre : pas de question', async ({ page }) => {
+    await jusquAuMemeNumero(page, { complete: {}, config: { historique: { places: 80, jours: 30 } } });
+    await page.getByTestId('question-meme-numero-non').click();
+    await page.getByTestId('question-deploiement-application').click();
+    await page.getByTestId('question-fournir-non').click();
+    await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
+    await expect(page.getByTestId('question-historique')).toHaveCount(0);
+  });
+
+  test('plus aucune place, ou une API d’avant : la fenêtre de Meta s’ouvre comme avant', async ({ page }) => {
+    await jusquAuMemeNumero(page, { complete: {}, config: { historique: null } });
+    await page.getByTestId('question-meme-numero-oui').click();
+    await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeEnabled();
+    await expect(page.getByTestId('question-historique')).toHaveCount(0);
+  });
+
+  test.describe('sur un téléphone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('🔴 le « Oui » part avec la redirection', async ({ page }) => {
+      const departs: string[] = [];
+      await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_FENETRE_TENUE }));
+      await page.route('https://www.facebook.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Chez Meta</h1>' }));
+      await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {}, config: { historique: { places: 200, jours: 30 } } } });
+      await simulerNumeroFourni(page, { abonnement: null });
+      await page.route('**/api/backend/tenants/*/embedded-signup/lien**', (route) => {
+        departs.push(new URL(route.request().url()).search);
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url: 'https://www.facebook.com/v25.0/dialog/oauth?state=e2e' }) });
+      });
+      await page.goto('/connecter-whatsapp');
+      await page.getByTestId('carte-meta-choisir').click();
+      await page.getByTestId('question-compte-oui').click();
+      await page.getByTestId('question-application-oui').click();
+      await page.getByTestId('question-meme-numero-oui').click();
+      await page.getByTestId('question-historique-oui').click();
+      await page.getByTestId('ouvrir-fenetre-coexistence').click();
+      await expect(page).toHaveURL(/facebook\.com\/v25\.0\/dialog\/oauth/);
+      expect(departs).toEqual(['?coexistence=1&historique=1']);
+    });
+  });
+
+  const AVEC_NUMERO = { hasNumber: true, phoneNumberId: 'pn1', number: '+33600000000', numberStatus: 'CONNECTED', coexistence: true, status: { dot: 'green', label: 'Actif', reason: 'Actif.' } };
+  for (const [etat, texte] of [
+    [{ etat: 'en_cours', conversations: 0, horsPlace: 0 }, 'en cours'],
+    [{ etat: 'finie', conversations: 80, horsPlace: 12 }, '80 conversations reprises de WhatsApp. 12 autres n’ont pas eu de place dans votre formule. Voir les offres'],
+    [{ etat: 'finie', conversations: 1, horsPlace: 0 }, '1 conversation reprise de WhatsApp.'],
+    [{ etat: 'refusee', conversations: 0, horsPlace: 0 }, 'refusé sur le téléphone'],
+    [{ etat: 'echouee', conversations: 0, horsPlace: 0 }, 'Meta ne les a pas envoyées'],
+  ] as const) {
+    test(`le numéro relié dit où en est la reprise : ${etat.etat}, ${etat.conversations}`, async ({ page }) => {
+      await mockAccueil(page, { account: { ...AVEC_NUMERO, historiqueWhatsapp: etat } });
+      await page.goto('/connecter-whatsapp');
+      await expect(page.getByTestId('numero-connecte').getByTestId('reprise-historique')).toContainText(texte);
+    });
+  }
+});

@@ -12,6 +12,7 @@ import { ChoixLangue } from '@/components/ChoixLangue';
 import { AccueilTunnel } from '@/components/AccueilTunnel';
 import { MbaNotice } from '@/components/MbaNotice';
 import { MesureEntree } from '@/components/MesureEntree';
+import { RepriseHistorique } from '@/components/RepriseHistorique';
 import { noterEtape } from '@/lib/mesure';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import type { Session } from '@/lib/session';
@@ -280,6 +281,7 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
               : t('Votre numéro WhatsApp est connecté', 'Your WhatsApp number is connected')}
           </div>
           <p className="mt-1 text-sm text-ink-500">{compte?.number ?? ''}</p>
+          {!coupee && <RepriseHistorique etat={compte?.historiqueWhatsapp} />}
           {coupee && compte?.coexistenceCoupureCause && (
             <p data-testid="cause-coupure" className="mt-2 text-sm text-ink-700">{t(compte.coexistenceCoupureCause.fr, compte.coexistenceCoupureCause.en)}</p>
           )}

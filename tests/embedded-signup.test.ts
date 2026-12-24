@@ -118,13 +118,16 @@ describe('la connexion par redirection, sur téléphone (2026-12-21)', () => {
     const res = await server.inject({ method: 'GET', url: '/tenants/t1/embedded-signup/lien?coexistence=1', ...h(adminTok) });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ url: 'https://www.facebook.com/v25.0/dialog/oauth?x=1' });
-    expect(demandes).toEqual([{ tenantId: 't1', userId: 'u1', viaLien: false, coexistence: true }]);
+    expect(demandes).toEqual([{ tenantId: 't1', userId: 'u1', viaLien: false, coexistence: true, historique: false }]);
     expect((await server.inject({ method: 'GET', url: '/tenants/t1/embedded-signup/lien', ...h(adminTok) })).statusCode).toBe(200);
     expect(demandes[1]).toMatchObject({ coexistence: false });
+    // Le Oui à « Reprendre vos conversations récentes ? » part avec, et seulement lui.
+    await server.inject({ method: 'GET', url: '/tenants/t1/embedded-signup/lien?coexistence=1&historique=1', ...h(adminTok) });
+    expect(demandes[2]).toMatchObject({ coexistence: true, historique: true });
     // Un agent n'a pas la garde de la connexion ; un autre espace non plus.
     expect((await server.inject({ method: 'GET', url: '/tenants/t1/embedded-signup/lien', ...h(agentTok) })).statusCode).toBe(403);
     expect((await server.inject({ method: 'GET', url: '/tenants/t2/embedded-signup/lien', ...h(adminTok) })).statusCode).toBe(403);
-    expect(demandes).toHaveLength(2);
+    expect(demandes).toHaveLength(3);
     await server.close();
     const sans = app();
     expect((await sans.server.inject({ method: 'GET', url: '/tenants/t1/embedded-signup/lien', ...h(adminTok) })).statusCode).toBe(503);
@@ -153,7 +156,7 @@ describe('la connexion par redirection, sur téléphone (2026-12-21)', () => {
       getPhone: async () => ({ displayPhoneNumber: '+33600000000', verifiedName: 'X', status: 'PENDING', codeVerificationStatus: 'VERIFIED' }),
       surApplication: async () => false,
     });
-    await connecterParRedirection(deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r', true);
+    await connecterParRedirection(deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r', { coexistence: true, historique: false });
     expect(cap.coexistences).toEqual([true]);
     expect(cap.registered).toEqual([]);
     await server.close();
@@ -169,7 +172,7 @@ describe('la connexion par redirection, sur téléphone (2026-12-21)', () => {
       surApplication: async (id) => comptes[id.split('-')[1]!]!.app,
     });
     const aller = async (m: ReturnType<typeof monter>, coexistence: boolean) => {
-      const r = await connecterParRedirection(m.deps, 't1', { auth: { userId: 'u1' } }, 'c', 'https://r', coexistence);
+      const r = await connecterParRedirection(m.deps, 't1', { auth: { userId: 'u1' } }, 'c', 'https://r', { coexistence, historique: false });
       await m.server.close();
       return r;
     };

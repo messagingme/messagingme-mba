@@ -136,3 +136,52 @@ test.describe('Inbox : le fil descend quand il doit, et seulement quand il doit'
     expect((await geometrie(page)).scrollTop).toBeLessThan(80);
   });
 });
+
+test.describe('Inbox : les conversations reprises de WhatsApp (2026-12-24)', () => {
+  const repris = Array.from({ length: 30 }, (_, i) => ({
+    id: `r${i}`, direction: i % 2 === 0 ? 'in' : 'out', type: 'text', body: `Ancien message ${i}, repris du telephone.`, buttonPayload: null,
+    createdAt: new Date(Date.UTC(2026, 6, 1, 10, i)).toISOString(), curseur: new Date(Date.UTC(2026, 6, 1, 10, i)).toISOString(), repris: true,
+  }));
+  /** Le fil, avec ses anciens messages, et `neufs` messages depuis la connexion ; `tours` compte les lectures. */
+  async function monter(page: import('@playwright/test').Page, neufs: number) {
+    await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), SESSION);
+    const vu = { tours: 0 };
+    await page.route('**/api/backend/**', async (route) => {
+      const url = route.request().url();
+      const json = (b: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
+      if (url.includes('/conversations/unread-count')) return json({ count: 0 });
+      if (url.split('?')[0]!.endsWith('/conversations')) return json({ conversations: CONVERSATIONS });
+      if (url.includes('/messages')) {
+        vu.tours += 1;
+        return json({ waId: '33600000001', windowOpen: true, lastInboundAt: null, controlOwner: 'app_human', messages: historique(neufs), repris });
+      }
+      if (url.endsWith('/me')) return json({ email: 'admin@e2e.test', name: 'Jean Test', role: 'admin' });
+      return json({});
+    });
+    await page.goto('/inbox');
+    await page.locator('li', { hasText: 'Fil Long' }).getByRole('button', { name: /Ouvrir la conversation|Open conversation/ }).click();
+    return vu;
+  }
+
+  test('🔴 ils sont au-dessus du fil, chacun sous sa séparation', async ({ page }) => {
+    await monter(page, 2);
+    const fil = page.getByTestId('fil-messages');
+    await expect(fil.getByTestId('fil-repris')).toHaveText('Repris de WhatsApp');
+    await expect(fil.getByTestId('fil-depuis-connexion')).toHaveText('Depuis votre connexion');
+    const texte = (await fil.innerText()).replace(/\s+/g, ' ');
+    const rangs = ['Repris de WhatsApp', 'Ancien message 0,', 'Ancien message 29,', 'Depuis votre connexion', 'Message numero 0,'].map((x) => texte.indexOf(x));
+    expect(rangs.every((r) => r >= 0)).toBe(true);
+    expect([...rangs].sort((a, b) => a - b)).toEqual(rangs);
+  });
+
+  test('🔴 un fil qui n’a que des messages repris s’ouvre en bas, et ne bouge plus quand l’opérateur remonte', async ({ page }) => {
+    const vu = await monter(page, 0);
+    await expect(page.getByText('Ancien message 29,')).toBeInViewport();
+    await expect(page.getByTestId('fil-depuis-connexion')).toHaveCount(0);
+    await page.getByTestId('fil-messages').evaluate((el) => { el.scrollTop = 0; });
+    const avant = vu.tours;
+    await expect.poll(() => vu.tours, { timeout: 15_000 }).toBeGreaterThan(avant + 1);
+    expect((await geometrie(page)).scrollTop).toBeLessThan(80);
+    await expect(page.getByTestId('fil-repris')).toHaveCount(1);
+  });
+});

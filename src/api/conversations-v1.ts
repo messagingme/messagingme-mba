@@ -72,6 +72,11 @@ export interface MessageV1 {
   statusAt: string | null;
   /** L'échec annoncé par Meta (`status: 'failed'`) : son code et son motif, s'ils ont été notés ; `null` sinon. */
   error: { code: number | null; reason: string | null } | null;
+  /**
+   * Un message d'avant la connexion du numéro, repris de l'application WhatsApp Business. Il ne se lit que dans son fil :
+   * ni statut, ni fichier, ni `GET /v1/messages/{id}`.
+   */
+  imported: boolean;
   createdAt: string;
 }
 

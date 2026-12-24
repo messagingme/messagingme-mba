@@ -3074,7 +3074,7 @@ async function main(): Promise<void> {
     contacts: contactStore,
     conservationJours: (tenant) => inboxStore.conservationJours(tenant, config.CONVERSATION_RETENTION_DAYS),
   });
-  const espacesHistorique = espacesDe(config.HISTORIQUE_WHATSAPP_ESPACES);
+  const historiqueOuvert = config.HISTORIQUE_WHATSAPP === 'ouvert';
   const depsEmbeddedSignup: NonNullable<DepsServeur['embeddedSignup']> = (() => {
     const esClient = new MetaEmbeddedSignupClient(
       config.META_APP_ID, config.META_APP_SECRET, config.META_GRAPH_VERSION, config.META_STOCKAGE_LOCAL,
@@ -3084,7 +3084,7 @@ async function main(): Promise<void> {
       configId: config.META_ES_CONFIG_ID,
       appId: config.META_APP_ID,
       graphVersion: config.META_GRAPH_VERSION,
-      lienRedirection: (e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean }) => (
+      lienRedirection: (e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean; historique: boolean }) => (
         config.META_ES_CONFIG_ID === '' || config.AUTH_SECRET === '' ? null : adresseDeMeta({
           appId: config.META_APP_ID, configId: config.META_ES_CONFIG_ID, graphVersion: config.META_GRAPH_VERSION,
           adresseRetour: adresseRetourEs, etat: signerEtat(config.AUTH_SECRET, e), coexistence: e.coexistence,
@@ -3140,7 +3140,8 @@ async function main(): Promise<void> {
         if (leve) gardeNumeroDelie.invaliderTout();
         return leve;
       },
-      noterHistorique: noteurDHistorique(historiques, espacesHistorique),
+      noterHistorique: noteurDHistorique(historiques, historiqueOuvert),
+      propositionHistorique: async (tenant: string) => (historiqueOuvert ? historiques.proposition(tenant) : null),
 
       // ----- « Activer le numéro » -----
       // 🔴 Le jeton ne sort pas d'ici : ces fonctions ne prennent qu'un `tenantId`, la route ne voit jamais
@@ -3254,6 +3255,7 @@ async function main(): Promise<void> {
     audit: auditSink,
     numeros: phoneStatusStore,
     hubspotPortal: lirePortailHubspot,
+    etatHistorique: (tenant) => historiques.etatDe(tenant),
     /**
      * La pastille du numéro, relue et jamais stockée : l'URL que Meta rend est signée et expire. Derrière
      * un micro-cache de dix minutes, très en deçà de sa durée de vie : l'Accueil est la page la plus
@@ -4627,7 +4629,7 @@ async function main(): Promise<void> {
       adresseRetour: adresseRetourEs,
       adresseConsole: config.APP_URL,
       consoleDe: adresses.console,
-      terminer: (tenant, auteur, code, adresse, coexistence) => connecterParRedirection(depsEmbeddedSignup, tenant, auteur, code, adresse, coexistence),
+      terminer: (tenant, auteur, code, adresse, depart) => connecterParRedirection(depsEmbeddedSignup, tenant, auteur, code, adresse, depart),
       // La même relecture que la garde d'une session ou du lien de Claude Code : membre actif de CET espace, espace non
       // suspendu, dans l'offre, admin effectif (en Pro, tout membre l'est).
       autorise: async (tenant, userId) => {

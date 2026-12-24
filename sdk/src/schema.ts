@@ -1762,6 +1762,8 @@ export interface operations {
                                 code: number | null;
                                 reason: string | null;
                             } | null;
+                            /** @description A message from before the number was connected, brought over from the WhatsApp Business app. It is only read in its conversation: no status, no file. */
+                            imported: boolean;
                             /** @description ISO 8601 date-time */
                             createdAt: string;
                         }[];
@@ -1866,6 +1868,8 @@ export interface operations {
                             code: number | null;
                             reason: string | null;
                         } | null;
+                        /** @description A message from before the number was connected, brought over from the WhatsApp Business app. It is only read in its conversation: no status, no file. */
+                        imported: boolean;
                         /** @description ISO 8601 date-time */
                         createdAt: string;
                     };

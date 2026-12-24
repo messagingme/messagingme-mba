@@ -41,6 +41,12 @@ class ConversationsClasse implements ConversationsOuverture {
     return [MESSAGE];
   }
 
+  repris: ConversationMessage[] = [];
+  async getDerniersRepris(conversationId: string, n: number) {
+    this.appels.push(`repris:${conversationId}:${n}`);
+    return this.repris;
+  }
+
   async getControlOwner(tenantId: string, waId: string) {
     this.appels.push(`main:${tenantId}:${waId}`);
     return this.owner;
@@ -115,6 +121,27 @@ describe('ouverture d’une conversation Inbox', () => {
       'main:t1:33611',
     ]);
     expect(traductions).toEqual(['t1:c1:fr:m1']);
+  });
+
+  it('🔴 les messages repris de WhatsApp : avec le fil entier, à part et sans traduction payée ; jamais sur un delta', async () => {
+    const traduits: string[] = [];
+    const { ouvrir, conversations } = monter({
+      traduireFil: async (_tenant, _conversation, messages) => {
+        traduits.push(...messages.map((m) => m.id));
+        return { indisponible: null, messages: messages.map((m) => ({ ...m, affiche: m.body ?? '', traduit: false, traductionEchouee: false })) };
+      },
+    });
+    const ANCIEN: ConversationMessage = { ...MESSAGE, id: 'r1', body: 'Il y a trois semaines', createdAt: '2026-10-01T10:00:00.000Z', repris: true };
+    conversations.repris = [ANCIEN];
+    const conversation = await ouvrir('t1', 'c1');
+
+    const entier = await conversation?.lire(undefined, 'fr');
+    expect(entier?.repris).toEqual([ANCIEN]);
+    expect(entier?.messages.map((m) => m.id)).toEqual(['m1']);
+    expect(traduits).toEqual(['m1']);
+    expect(await conversation?.lire({ at: '2026-10-25T10:00:00.123456Z', id: 'm1' })).not.toHaveProperty('repris');
+    conversations.repris = [];
+    expect(await conversation?.lire()).not.toHaveProperty('repris');
   });
 
   it('sans traducteur, rend le fil original avec la dégradation explicite', async () => {

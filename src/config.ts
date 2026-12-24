@@ -225,11 +225,11 @@ export const schema = z.object({
   PENNYLANE_TOKEN: z.string().default(''),
   PROPOSITIONS_CODE_EQUIPE: z.string().default(''),
   /**
-   * Les espaces d'essai dont les anciennes conversations WhatsApp sont demandées à Meta à la connexion d'un numéro en
-   * coexistence (`src/historique-whatsapp/`, lot 1) : leurs identifiants, séparés par des virgules. Vide : aucun. Lue par
-   * l'API seule. 🔴 Une valeur illisible est refusée au chargement : l'import ne se demande qu'une fois par connexion.
+   * L'import des anciennes conversations WhatsApp à la connexion d'un numéro qui garde son application
+   * (`src/historique-whatsapp/`). `ouvert` : la question est posée au client, et sa réponse décide. `ferme` : le levier
+   * d'urgence, la question disparaît et plus aucun import n'est noté ; ceux déjà notés vont au bout. Lue par l'API seule.
    */
-  HISTORIQUE_WHATSAPP_ESPACES: listeDEspaces('HISTORIQUE_WHATSAPP_ESPACES'),
+  HISTORIQUE_WHATSAPP: z.enum(['ouvert', 'ferme']).default('ouvert'),
   /**
    * Les espaces à qui le chat du site est ouvert (`src/chat-site/`, lot 2) : leurs identifiants, séparés par des virgules. Vide :
    * fermé à tous. Lue par l'API seule.

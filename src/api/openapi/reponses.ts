@@ -46,6 +46,7 @@ export const messageV1 = z.object({
   status: enumDe(STATUTS_MESSAGE).nullable(),
   statusAt: date.nullable(),
   error: z.object({ code: z.number().nullable(), reason: z.string().nullable() }).nullable(),
+  imported: z.boolean().describe('A message from before the number was connected, brought over from the WhatsApp Business app. It is only read in its conversation: no status, no file.'),
   createdAt: date,
 });
 

@@ -80,7 +80,10 @@ export const OUTILS_PREREQUIS: OutilMcp[] = [
       + 'number, its display name (verifiedName) and its review status (nameStatus), the quality (GREEN, YELLOW, RED), the '
       + 'messaging limit tier, the number status, the code verification status (codeVerificationStatus), the business '
       + 'verification (businessVerificationStatus), Marketing Messages (marketingMessagesLiteApiStatus), a payment blocked '
-      + 'by Meta (paiementMetaBloque), and the status dot with its reason (status). hasNumber false: no number yet '
+      + 'by Meta (paiementMetaBloque), the import of past WhatsApp conversations asked for when the number was connected '
+      + '(historiqueWhatsapp: etat en_cours, finie, refusee when the person did not share them on the phone, or echouee, '
+      + 'the number of conversations imported, and horsPlace, those left out by the plan\'s contact limit), and the status '
+      + 'dot with its reason (status). hasNumber false: no number yet '
       + '(start_whatsapp_connection).',
     annotations: { title: 'Read the WhatsApp account status', readOnlyHint: true, openWorldHint: true },
     entree: { type: 'object', properties: {}, additionalProperties: false },

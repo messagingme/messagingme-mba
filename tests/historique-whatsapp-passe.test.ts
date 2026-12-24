@@ -8,7 +8,7 @@ import { noteurDHistorique, passerHistoriques, type DepsPasseHistorique } from '
  * ce que devient chaque réponse. Les délais (23 h, 10 min, 6 h, 48 h) vivent dans les requêtes, tenus par le test
  * d'intégration. 🔴 Meta n'accepte qu'UNE demande par connexion : une issue inconnue ne se redemande jamais.
  */
-const BILAN = { conversations: 3, messages: 40, horsPeriode: 1, horsPlace: 2, sansNumero: 0 };
+const BILAN = { conversations: 3, messages: 40, horsPeriode: 1, horsPlace: 2, sansNumero: 0, effacees: 0 };
 type Demande = { phoneNumberId: string; tenantId: string; wabaId: string };
 const demande = (n: string): Demande => ({ phoneNumberId: n, tenantId: `t-${n}`, wabaId: `w-${n}` });
 
@@ -111,19 +111,18 @@ describe('passerHistoriques', () => {
 });
 
 describe('noteurDHistorique', () => {
-  it('🔴 hors de la liste des espaces d’essai, rien n’est noté', async () => {
+  it('🔴 import coupé (`HISTORIQUE_WHATSAPP=ferme`) : rien n’est noté', async () => {
     const noter = vi.fn(async () => {});
-    const noteur = noteurDHistorique({ noter }, new Set(['t1']));
-    await noteur('t2', 'p2');
+    await noteurDHistorique({ noter }, false)('t1', 'p1');
     expect(noter).not.toHaveBeenCalled();
-    await noteur('t1', 'p1');
+    await noteurDHistorique({ noter }, true)('t1', 'p1');
     expect(noter).toHaveBeenCalledWith('t1', 'p1');
   });
 });
 
-describe('HISTORIQUE_WHATSAPP_ESPACES, au chargement de la configuration', () => {
-  const id = '11111111-1111-4111-8111-111111111111';
-  it.each([['', true], [id, true], [`${id}, ${id}`, true], ['tous', false], [`${id};${id}`, false]])('« %s » : %s', (valeur, attendu) => {
-    expect(schema.safeParse({ HISTORIQUE_WHATSAPP_ESPACES: valeur }).success).toBe(attendu);
+describe('HISTORIQUE_WHATSAPP, au chargement de la configuration', () => {
+  it.each([[undefined, 'ouvert'], ['ouvert', 'ouvert'], ['ferme', 'ferme'], ['non', null]])('« %s » : %s', (valeur, attendu) => {
+    const r = schema.safeParse({ HISTORIQUE_WHATSAPP: valeur });
+    expect(r.success ? r.data.HISTORIQUE_WHATSAPP : null).toBe(attendu);
   });
 });

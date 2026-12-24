@@ -57,10 +57,12 @@ export interface ConnexionNumero {
   /**
    * Ouvre la fenêtre de Meta. `coexistence` : le numéro reste dans l'application WhatsApp Business (plan 2026-10-24,
    * `optionsFenetreMeta`) ; `parLaLigne` : la fenêtre du partenaire (lot E du Crédit WhatsApp), avec l'identifiant de sa
-   * solution que la configuration rend à cet espace ; absents, le parcours d'aujourd'hui.
+   * solution que la configuration rend à cet espace ; absents, le parcours d'aujourd'hui. `historique` : la personne a
+   * demandé la reprise de ses anciennes conversations, que le serveur demande à Meta une fois le numéro relié.
    */
-  connect(o?: { coexistence?: boolean; parLaLigne?: boolean }): Promise<void>;
+  connect(o?: OptionsConnexion): Promise<void>;
 }
+interface OptionsConnexion { coexistence?: boolean; parLaLigne?: boolean; historique?: boolean }
 
 /** Attend qu'une valeur apparaisse (session info postMessage), sinon null au timeout. */
 function waitFor<T>(get: () => T | undefined, timeoutMs: number): Promise<T | null> {
@@ -126,7 +128,7 @@ export function useConnexionNumero(
   const fenetreEnCoursRef = useRef(false);
   const [contactPerdu, setContactPerdu] = useState(false);
   // Les options de la dernière ouverture, que « Reprendre » rejoue.
-  const optionsRef = useRef<{ coexistence?: boolean; parLaLigne?: boolean }>({});
+  const optionsRef = useRef<OptionsConnexion>({});
   // waba_id / phone_number_id arrivent par postMessage, PAS par le callback FB.login -> stash dans une ref. Le
   // compte peut arriver SEUL : la fenêtre finie sans numéro (lot 3b, `lireMessageEs`).
   const idsRef = useRef<MessageEs | undefined>(undefined);
@@ -211,13 +213,13 @@ export function useConnexionNumero(
   }, []);
 
   /** L'onglet part chez Meta, qui le renvoie sur notre API avec le code : l'application gardée seulement (`connect`). */
-  async function partirChezMeta() {
-    optionsRef.current = { coexistence: true };
+  async function partirChezMeta(historique: boolean) {
+    optionsRef.current = { coexistence: true, historique };
     setBusy(true);
     setError(null);
     await envoyer({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: true, parLaLigne: false, redirection: true });
     try {
-      const { url } = await apiRef.current.lienRedirection!(true);
+      const { url } = await apiRef.current.lienRedirection!({ coexistence: true, historique });
       // Le retour en arrière depuis Meta rend la page telle qu'elle était (mémoire du navigateur) : le bouton doit resservir.
       window.addEventListener('pageshow', (e) => { if (e.persisted) setBusy(false); }, { once: true });
       window.location.assign(url);
@@ -230,7 +232,7 @@ export function useConnexionNumero(
     }
   }
 
-  async function connect(o: { coexistence?: boolean; parLaLigne?: boolean } = {}) {
+  async function connect(o: OptionsConnexion = {}) {
     if (!cfg?.enabled || busy) return;
     // 🔴 La fenêtre du partenaire, jamais une connexion directe à sa place : le client a choisi de ne pas payer Meta avec
     // sa carte. Sans identifiant de la solution (une configuration lue avant que l'option soit payée), rien ne s'ouvre.
@@ -246,7 +248,7 @@ export function useConnexionNumero(
     const redirigeable = o.coexistence === true && solution === null && apiRef.current.lienRedirection !== undefined;
     // Un clic, une ouverture : le secours par redirection après un script bloqué n'est pas une reprise du client.
     ouvertureRef.current += 1;
-    if (redirigeable && redirectionPossible()) { await partirChezMeta(); return; }
+    if (redirigeable && redirectionPossible()) { await partirChezMeta(o.historique === true); return; }
     optionsRef.current = o;
     setBusy(true);
     setError(null);
@@ -293,7 +295,7 @@ export function useConnexionNumero(
               // se retrouvait alors bloqué définitivement, sans aucun recours (mesuré le 2026-08-17). On envoie
               // donc le code seul, et le serveur retrouve le compte et le numéro à partir du token.
               const ids = await waitFor(() => idsRef.current, 6000);
-              const res = await apiRef.current.completer({ code, ...(ids ?? {}), ...(solution !== null ? { parLaLigne: true } : {}) });
+              const res = await apiRef.current.completer({ code, ...(ids ?? {}), ...(solution !== null ? { parLaLigne: true } : {}), ...(o.historique === true ? { historique: true } : {}) });
               // Les avertissements REMONTENT : la zone de connexion est démontée dès que l'espace a un numéro,
               // donc les garder ici reviendrait à les effacer au moment de les afficher.
               onConnected(res.warnings ?? []);
@@ -317,7 +319,7 @@ export function useConnexionNumero(
       // Le script de Facebook bloqué sur un ordinateur : la redirection s'en passe. Sous la marque d'essai seulement.
       if (err instanceof SdkFacebookIndisponible && redirigeable && secoursParRedirection()) {
         await close;
-        await partirChezMeta();
+        await partirChezMeta(o.historique === true);
         return;
       }
       setError(err instanceof Error ? err.message : t('Connexion impossible', 'Connection failed'));

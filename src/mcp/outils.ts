@@ -166,7 +166,7 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   inbox: ConversationsRepondre & {
     listConversations(tenantId: string, opts?: ListConversationsOptions): Promise<ConversationSummary[]>;
     /** Les `n` plus récents, dans l'ordre chronologique : le MCP ne lit jamais le DÉBUT d'un fil. */
-    getDerniersMessages(conversationId: string, n: number, avant?: { at: string; id: string }): Promise<ConversationMessage[]>;
+    getDerniersMessages(conversationId: string, n: number, avant?: { at: string; id: string }, o?: { avecRepris: true }): Promise<ConversationMessage[]>;
     getControlOwner(tenantId: string, waId: string): Promise<ControlOwner>;
     getAssignee(tenantId: string, conversationId: string): Promise<string | null | undefined>;
     setAssignee(tenantId: string, conversationId: string, assignee: string | null, par: AuteurDuChangement): Promise<boolean>;
@@ -895,7 +895,9 @@ export const OUTILS: OutilMcp[] = [
       `The MOST RECENT messages of a conversation, ${MAX_MESSAGES_MCP} at most, returned from oldest to newest, each with `
       + 'its message_id (the one get_message_status reads). A template we sent also gives template: its name, and what the '
       + 'contact read (texte with its values, titre the text header, fichier the kind and name of the header file, pied the footer, '
-      + 'boutons, cartes); absent when that text was not kept (an older template, or unreadable when it was sent): body then only gives the name. tronque = true: the thread has messages older than those '
+      + 'boutons, cartes); absent when that text was not kept (an older template, or unreadable when it was sent): body then only gives the name. '
+      + 'imported = true: a message from before the number was connected, brought over from the WhatsApp Business app: read here '
+      + 'only, never translated. tronque = true: the thread has messages older than those '
       + 'returned, and before reads them (the returned before value, passed back, goes up one page). translate_to also '
       + 'gives the received messages of the page in one of the console languages, as the conversation screen does: it SPENDS the '
       + 'workspace AI credit like in the console, so it needs a signed-in person (OAuth, never an API key) and the '
@@ -957,7 +959,7 @@ export const OUTILS: OutilMcp[] = [
         }
       }
       // Un de plus que rendu : c'est lui qui dit s'il en reste avant, sans compter le fil entier.
-      const lus = await deps.inbox.getDerniersMessages(id, limit + 1, avant ?? undefined);
+      const lus = await deps.inbox.getDerniersMessages(id, limit + 1, avant ?? undefined, { avecRepris: true });
       const rendus = lus.slice(-limit);
       const premier = rendus[0];
       const tronque = lus.length > limit;
@@ -973,9 +975,11 @@ export const OUTILS: OutilMcp[] = [
       if (estLangueConsole(cible)) {
         const conversation = await deps.ouvrirConversation(tenantId, id);
         if (!conversation) throw new RefusOutil('conversation inconnue dans cet espace', 'not_found');
-        traduction = await conversation.traduire(rendus, cible);
+        // Les messages repris ne se traduisent pas : la traduction se range sur `conversation_messages`, ils n'y sont pas.
+        traduction = await conversation.traduire(rendus.filter((m) => m.repris !== true), cible);
       }
-      const messages: MessagesTraduits['messages'] = traduction?.messages ?? rendus;
+      const traduits = new Map((traduction?.messages ?? []).map((m) => [m.id, m] as const));
+      const messages: MessagesTraduits['messages'] = rendus.map((m) => traduits.get(m.id) ?? m);
       return {
         conversation_id: id,
         messages: messages.map((m) => ({
@@ -986,6 +990,7 @@ export const OUTILS: OutilMcp[] = [
           body: m.body,
           at: m.createdAt,
           ...(m.modele ? { template: m.modele } : {}),
+          ...(m.repris === true ? { imported: true } : {}),
           ...(m.traduit === true ? { translation: m.affiche } : {}),
           ...(m.traductionEchouee === true ? { translation_failed: true } : {}),
         })),

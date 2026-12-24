@@ -95,6 +95,7 @@ function inbox(o: { affecteA?: string } = {}) {
     listConversations: async () => [],
     getConversationContext: async (id) => (id === CONV ? { waId: '33611', windowOpen: true, lastInboundAt: '2026-12-01T00:00:00.000Z' } : null),
     getMessages: async () => [],
+    getDerniersRepris: async () => [],
     getControlOwner: async () => 'app_workflow',
     markConversationRead: async () => {},
     recordOutbound: async (...args) => { releve.traces.push(args); },

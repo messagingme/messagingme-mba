@@ -63,7 +63,7 @@ describe('l’adresse de Meta', () => {
 
 describe('GET /embedded-signup/retour', () => {
   function monter(issue: IssueTerminer | Error = { ok: true, connected: true, aActiver: false }, autorise: boolean | Error = true, consoleDe: () => string = () => 'https://console.exemple.test') {
-    const terminees: Array<{ tenant: string; userId: string; code: string; adresse: string; coexistence: boolean }> = [];
+    const terminees: Array<{ tenant: string; userId: string; code: string; adresse: string; depart: { coexistence: boolean; historique: boolean } }> = [];
     const annulees: Array<{ tenant: string; raison: string | null }> = [];
     const deps: EmbeddedSignupRetourDeps = {
       secret: SECRET,
@@ -71,8 +71,8 @@ describe('GET /embedded-signup/retour', () => {
       adresseConsole: 'https://console.exemple.test/',
       consoleDe: async () => consoleDe(),
       autorise: async () => { if (autorise instanceof Error) throw autorise; return autorise; },
-      terminer: async (tenant, auteur, code, adresse, coexistence) => {
-        terminees.push({ tenant, userId: auteur.auth.userId, code, adresse, coexistence });
+      terminer: async (tenant, auteur, code, adresse, depart) => {
+        terminees.push({ tenant, userId: auteur.auth.userId, code, adresse, depart });
         if (issue instanceof Error) throw issue;
         return issue;
       },
@@ -90,7 +90,7 @@ describe('GET /embedded-signup/retour', () => {
     const res = await m.app.inject({ method: 'GET', url: `/embedded-signup/retour?code=CODE-1&state=${etat()}` });
     expect(res.statusCode).toBe(303);
     expect(lieu(res)).toBe('https://console.exemple.test/connecter-whatsapp?connexion=ok');
-    expect(m.terminees).toEqual([{ tenant: T, userId: 'u1', code: 'CODE-1', adresse: 'https://api.exemple.test/embedded-signup/retour', coexistence: true }]);
+    expect(m.terminees).toEqual([{ tenant: T, userId: 'u1', code: 'CODE-1', adresse: 'https://api.exemple.test/embedded-signup/retour', depart: { coexistence: true, historique: false } }]);
   });
 
   it('🔴 le membre n’est plus admin de l’espace, ou sa relecture échoue : rien n’est relié ni tracé', async () => {

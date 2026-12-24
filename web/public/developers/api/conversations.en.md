@@ -143,7 +143,8 @@ _JSON_
       "status": null,
       "statusAt": null,
       "error": null,
-      "createdAt": "2026-10-08T09:58:02.123Z"
+      "createdAt": "2026-10-08T09:58:02.123Z",
+      "imported": false
     },
     {
       "id": "wamid.exemple-8412",
@@ -158,7 +159,8 @@ _JSON_
       "status": "read",
       "statusAt": "2026-10-08T09:56:12.000Z",
       "error": null,
-      "createdAt": "2026-10-08T09:55:40.000Z"
+      "createdAt": "2026-10-08T09:55:40.000Z",
+      "imported": false
     }
   ],
   "nextCursor": null
@@ -172,6 +174,7 @@ _JSON_
 | `media` | A received file (image, voice note, document); null otherwise. expired: Meta no longer has it. |
 | `status` | The delivery of a SENT message, from Meta’s receipts: sent, delivered, read or failed; null for a received message, and until a receipt arrives. It never goes back. statusAt: the receipt’s time. error: a failure’s code and reason. |
 | `transcription` | A voice note’s transcription, when made: a model’s reading, not what the customer said. |
+| `imported` | true: a message from before the number was connected, brought over from the WhatsApp Business app. It is only read here, with no delivery status and no file. false for all others. |
 
 A number kept in the WhatsApp Business app (coexistence): what you type there shows here with direction out, with its own id, as soon as Meta sends it to us. A media message reads as its caption, otherwise as its type in brackets ([document]), with no file to download. An edit or a deletion made later in the app does not change the recorded message. This reply hands the conversation to the team (handledBy: team): an AI agent stops answering this contact, as after a reply in the console. The first message typed in the app to an unknown number creates the contact, within your plan’s contact limit. message.received only carries what your contacts write: a message typed in the app is read here.
 
@@ -212,7 +215,8 @@ _JSON_
   "status": null,
   "statusAt": null,
   "error": null,
-  "createdAt": "2026-10-08T09:58:02.123Z"
+  "createdAt": "2026-10-08T09:58:02.123Z",
+  "imported": false
 }
 ```
 

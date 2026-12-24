@@ -62,6 +62,12 @@ describe('les échos de l’application WhatsApp Business', () => {
     ]);
   });
 
+  it('🔴 un client qui masque son numéro : Meta le désigne par `to_user_id`, sans `to`, et la réponse ne se perd plus', async () => {
+    const { deps, vu } = banc();
+    await traiter(payload({ ...texte('wamid.M', 'Bonjour'), to: undefined, to_user_id: 'FR.123' }), deps);
+    expect(vu.slice(0, 2)).toEqual(['fiche:t1:FR.123', 'sortant:t1:FR.123:humain:text:Bonjour']);
+  });
+
   it('un écho redélivré (déjà dans une conversation de l’espace) ne refait rien', async () => {
     const { deps, vu } = banc({ dejaRecus: ['wamid.A'] });
     await traiter(payload(texte('wamid.A', 'déjà là'), texte('wamid.B', 'neuf')), deps);

@@ -495,6 +495,41 @@ export const QUESTION_SERT = {
 } as const satisfies Record<string, Texte>;
 
 /**
+ * REPRENDRE SES ANCIENNES CONVERSATIONS (plan 2026-12-24-import-historique-whatsapp-lot-2) : Meta ne les donne qu'une fois,
+ * dans les 24 heures de la connexion, donc la question se pose AVANT sa fenêtre. Aucune réponse choisie d'avance (Julien,
+ * 2026-12-22), et la place prise dans la formule est dite.
+ */
+export const QUESTION_HISTORIQUE = {
+  texte: { fr: 'Reprendre vos conversations WhatsApp récentes ?', en: 'Bring in your recent WhatsApp conversations?' },
+  oui: { fr: 'Oui, les reprendre', en: 'Yes, bring them in' },
+  non: { fr: 'Non merci', en: 'No thanks' },
+} as const satisfies Record<string, Texte>;
+
+/** Ce que la reprise apporte à cet espace : ses places et leur ancienneté viennent du serveur (`EsConfig.historique`). */
+export function precisionHistorique(p: { places: number | null; jours: number }): Texte {
+  const compte = { fr: 'Chaque client repris devient un contact et compte dans votre formule.', en: 'Each customer brought in becomes a contact and counts in your plan.' };
+  if (p.places === null) {
+    return p.jours === 0 ? compte : {
+      fr: `Les clients des ${p.jours} derniers jours. Chaque client repris devient un contact et compte dans votre formule.`,
+      en: `Customers from the last ${p.jours} days. Each customer brought in becomes a contact and counts in your plan.`,
+    };
+  }
+  return p.jours === 0 ? {
+    fr: `Les plus récentes d’abord, jusqu’à ${p.places} clients. Chaque client repris devient un contact et compte dans votre formule.`,
+    en: `Most recent first, up to ${p.places} customers. Each customer brought in becomes a contact and counts in your plan.`,
+  } : {
+    fr: `Jusqu’à ${p.places} clients des ${p.jours} derniers jours. Chaque client repris devient un contact et compte dans votre formule.`,
+    en: `Up to ${p.places} customers from the last ${p.jours} days. Each customer brought in becomes a contact and counts in your plan.`,
+  };
+}
+
+/** Le geste sans lequel Meta ne donne rien (erreur 2593109) : il se fait sur le téléphone, pendant la connexion. */
+export const HISTORIQUE_A_ACCEPTER: Texte = {
+  fr: 'Sur votre téléphone, WhatsApp vous demandera de partager vos discussions : acceptez, sinon rien ne sera repris.',
+  en: 'On your phone, WhatsApp will ask you to share your chats: accept, otherwise nothing is brought in.',
+};
+
+/**
  * LE NUMÉRO FOURNI MIS DANS L'APPLICATION (mode `fourni_application`, le « parcours C ») : retiré de l'arbre le
  * 2026-11-12, de nouveau proposé le 2026-11-17 (lot 3, `QUESTION_FOURNIR`) ; un numéro déjà attribué ainsi (le lien de
  * Claude, ou la mémoire de l'onglet) reprend là où il en était, avec ce qu'il permet et la suite. Plus aucun chiffre de

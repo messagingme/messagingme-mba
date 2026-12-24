@@ -671,6 +671,10 @@
                               }
                             ]
                           },
+                          "imported": {
+                            "type": "boolean",
+                            "description": "A message from before the number was connected, brought over from the WhatsApp Business app. It is only read in its conversation: no status, no file."
+                          },
                           "createdAt": {
                             "type": "string",
                             "description": "ISO 8601 date-time"
@@ -689,6 +693,7 @@
                           "status",
                           "statusAt",
                           "error",
+                          "imported",
                           "createdAt"
                         ]
                       }
@@ -942,6 +947,10 @@
                         }
                       ]
                     },
+                    "imported": {
+                      "type": "boolean",
+                      "description": "A message from before the number was connected, brought over from the WhatsApp Business app. It is only read in its conversation: no status, no file."
+                    },
                     "createdAt": {
                       "type": "string",
                       "description": "ISO 8601 date-time"
@@ -960,6 +969,7 @@
                     "status",
                     "statusAt",
                     "error",
+                    "imported",
                     "createdAt"
                   ]
                 }

@@ -58,6 +58,12 @@ export interface LotContacts {
    * celle née d'un envoi Shopify. Absente : aucune marque (l'import CSV, HubSpot, les abonnés).
    */
   neeDe?: NeeDe;
+  /**
+   * Une fiche qui existe déjà, même supprimée, n'est pas touchée : ni nom, ni consentement, ni résurrection (l'import de
+   * l'historique WhatsApp, 2026-12-24, où la personne peut écrire pendant l'écriture). Elle est rendue `updated`. Absent :
+   * l'upsert ordinaire.
+   */
+  creerSeulement?: true;
 }
 
 export interface ContactStore {

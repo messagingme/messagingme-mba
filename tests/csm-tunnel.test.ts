@@ -43,6 +43,7 @@ function vuesAnnoncees(): EtapeAffichee[] {
   return [
     ...etats.map((e) => etapeAffichee(e, null, fr)),
     ...MODES_NUMERO.map((m) => etapeAffichee(QUESTIONS_NUMERO_INITIALES, m, fr)),
+    etapeAffichee(QUESTIONS_NUMERO_INITIALES, 'coexistence', fr, { places: 80, jours: 30 }),
     etapeDuPaiement(fr, { carte: 'Je mets un moyen de paiement / Meta vous facture vos modèles.', ligne: 'Ligne de crédit / Sur demande.' }),
     etapeDeLaLigne(fr, { ...ligne, choisie: null }),
     etapeDeLaLigne(fr, { ...ligne, choisie: 'mien' }),
@@ -100,6 +101,19 @@ describe('les zones de la page du numéro', () => {
       { zone: 'ligne-notre', libelle: 'J’ai besoin d’un numéro' },
     ]);
     expect(etapeDeLaLigne(fr, { texte, precision: '', choisie: 'mien' })).toMatchObject({ etape: 'ligne', question: null, boutons: ['ligne-connecter'] });
+  });
+
+  it('🔴 la reprise des anciennes conversations : tant qu’elle attend sa réponse, la question, et pas le bouton de Meta', () => {
+    const e = etapeAffichee(QUESTIONS_NUMERO_INITIALES, 'coexistence', fr, { places: 80, jours: 30 });
+    expect(e).toMatchObject({ etape: 'choix:coexistence', boutons: [] });
+    expect(e.question?.precision).toBe('Jusqu’à 80 clients des 30 derniers jours. Chaque client repris devient un contact et compte dans votre formule.');
+    expect(e.question?.reponses).toEqual([
+      { zone: 'historique-oui', libelle: 'Oui, les reprendre' }, { zone: 'historique-non', libelle: 'Non merci' },
+    ]);
+    expect(etapeAffichee(QUESTIONS_NUMERO_INITIALES, 'coexistence', fr).boutons).toEqual(['fenetre-coexistence']);
+    // Sans limite de contacts, ou sans limite d'ancienneté : aucun nombre inventé.
+    expect(etapeAffichee(QUESTIONS_NUMERO_INITIALES, 'coexistence', fr, { places: null, jours: 0 }).question?.precision)
+      .toBe('Chaque client repris devient un contact et compte dans votre formule.');
   });
 
   it('🔴 la consigne fait nommer un bouton par son libellé exact, ne citer que l’écran, et changer une réponse par l’autre, affichée (essai 372)', () => {

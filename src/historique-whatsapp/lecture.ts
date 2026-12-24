@@ -72,13 +72,21 @@ export interface MediaLu {
 export interface MorceauLu {
   fils: FilLu[];
   medias: MediaLu[];
-  /** L'avancement annoncé par Meta, 0 à 100 ; `null` : pas annoncé. */
+  /** L'avancement annoncé par Meta, 0 à 100 ; `null` : pas annoncé. 100 ne vaut que sur la dernière phase (`PRESQUE_FINI`). */
   progression: number | null;
   /** Le code d'erreur de Meta : `2593109` quand le client a refusé le partage sur son téléphone. */
   refus: number | null;
   /** Les personnes qui cachent leur numéro (nom d'utilisateur WhatsApp), par identifiant : comptées, pas reprises. */
   sansNumero: string[];
 }
+
+/** Les phases de Meta : 0 (le dernier jour), 1 (jusqu'à 90 jours), 2 (jusqu'à 180). */
+const DERNIERE_PHASE = 2;
+/**
+ * 100 % annoncés sur une autre phase que la dernière. Meta ne dit pas si `progress` compte l'import entier ou la phase en
+ * cours : clore dessus jetterait les conversations des phases suivantes, donc l'écriture attend plus longtemps.
+ */
+export const PRESQUE_FINI = 99;
 
 /** Ce qui n'est pas un message à relire dans un fil. */
 const NON_MESSAGES = new Set(['reaction', 'edit', 'revoke']);
@@ -113,8 +121,12 @@ export function lireMorceau(valeur: unknown): MorceauLu {
       const code = Number(asRecord(e)['code']);
       if (Number.isInteger(code)) lu.refus = code;
     }
-    const p = Number(asRecord(h['metadata'])['progress'] ?? NaN);
-    if (p >= 0 && p <= 100) lu.progression = Math.max(lu.progression ?? 0, Math.floor(p));
+    const { progress, phase } = asRecord(h['metadata']);
+    const p = Number(progress ?? NaN);
+    if (p >= 0 && p <= 100) {
+      const avancement = p === 100 && Number(phase ?? NaN) !== DERNIERE_PHASE ? PRESQUE_FINI : Math.floor(p);
+      lu.progression = Math.max(lu.progression ?? 0, avancement);
+    }
 
     for (const brutFil of asArray(h['threads'])) {
       const t = asRecord(brutFil);

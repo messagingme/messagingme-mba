@@ -702,7 +702,7 @@ export class PgContactStore implements ContactStore {
        from jsonb_to_recordset($5::jsonb) as l(phone text, nom text, champs jsonb, empreinte text)
        left join refus_lus f on f.empreinte = l.empreinte
        on conflict (tenant_id, phone_e164) where phone_e164 is not null
-       do update set
+       ${lot.creerSeulement ? 'do nothing' : `do update set
          fields = contacts.fields || excluded.fields,
          profile_name = coalesce(excluded.profile_name, contacts.profile_name),
          -- UN STOP NE SE LEVE PAS PAR IMPORT, SAUF LA CASE COCHEE D UN CSV (autorite du lot, decision de Julien du
@@ -711,7 +711,7 @@ export class PgContactStore implements ContactStore {
          ${affectationsDUpsert(lot.autorite, { voulu: '$2::text', source: '$3::text' })},
          tags = (select coalesce(array_agg(distinct t), '{}') from unnest(contacts.tags || excluded.tags) t),
          deleted_at = null,
-         updated_at = now()
+         updated_at = now()`}
        returning phone_e164, (xmax = 0) as created`,
       // `bsuid` n'est pas écrit : un import n'en porte jamais, et ne pas toucher la colonne préserve l'identifiant d'un
       // contact arrivé sans numéro partagé.
@@ -810,11 +810,14 @@ export class PgContactStore implements ContactStore {
    * 🔴 LA DATE D'EFFACEMENT DE CES NUMÉROS DANS L'ESPACE (`numeros_effaces`, migration 0317, par leur empreinte) : numéro
    * vers la date de la dernière purge d'une fiche qui le portait. Le rattrapage Shopify (lot 5b) ne crée jamais la fiche
    * d'une commande payée avant cette date (décision de Julien du 2026-11-24). Jamais le numéro en clair en base.
+   * `q` : le client de la transaction de l'appelant, quand la réponse doit valoir jusqu'à son écriture.
    */
-  async effacementsDesNumeros(tenantId: string, numeros: readonly string[]): Promise<Map<string, Date>> {
+  async effacementsDesNumeros(
+    tenantId: string, numeros: readonly string[], q: Pick<PoolClient, 'query'> = this.pool,
+  ): Promise<Map<string, Date>> {
     if (numeros.length === 0) return new Map();
     const parEmpreinte = new Map(numeros.map((n) => [empreinteRefus(tenantId, { tel: n }), n] as const));
-    const res = await this.pool.query<{ empreinte: string; efface_le: Date }>(
+    const res = await q.query<{ empreinte: string; efface_le: Date }>(
       `select empreinte, efface_le from numeros_effaces where tenant_id = $1 and empreinte = any($2::text[])`,
       [tenantId, [...parEmpreinte.keys()]],
     );

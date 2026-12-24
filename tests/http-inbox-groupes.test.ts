@@ -41,6 +41,7 @@ function monter(o: { cible?: CibleConversation; regles?: Partial<ReglesAffectati
     ],
     getConversationContext: async () => ({ waId: '33611', windowOpen: true, lastInboundAt: '2026-12-02T00:00:00.000Z' }),
     getMessages: async () => [],
+    getDerniersRepris: async () => [],
     getControlOwner: async () => 'app_human',
     markConversationRead: async () => {},
     recordOutbound: async () => {},

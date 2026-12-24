@@ -246,6 +246,7 @@ const NOUVEAU_COMPTE_META = 'Meta a relié votre numéro sous un nouveau compte 
   + 'l’agent de Meta, s’il était allumé, est à réactiver. Les campagnes que la coupure avait arrêtées restent en pause : relancez-les une fois vos modèles vérifiés.';
 
 /** Ce que dit le rattachement en coexistence quand l'appareil lié par QR code n'a pas pu être retiré. */
+const HISTORIQUE_NON_NOTE = 'Votre numéro est relié, mais vos anciennes conversations ne pourront pas être reprises. Les nouvelles arrivent normalement.';
 const APPAREIL_NON_RETIRE = 'L’appareil lié par QR code n’a pas pu être retiré de notre côté : WhatsApp l’a déjà délié, et l’espace passe par l’API.';
 
 /**
@@ -270,7 +271,11 @@ async function retirerLAppareil(deps: Pick<DepsConnexionNumero, 'retirerCompteAp
  */
 export async function connecterNumero(
   deps: DepsConnexionNumero,
-  input: { tenantId: string; code: string; wabaId?: string; phoneNumberId?: string; evenement?: string; redirectUri?: string },
+  input: {
+    tenantId: string; code: string; wabaId?: string; phoneNumberId?: string; evenement?: string; redirectUri?: string;
+    /** Le client a répondu Oui à « Reprendre vos conversations récentes ? » : sans ce Oui, rien n'est demandé à Meta. */
+    historique?: boolean;
+  },
   tracer: TracerConnexionNumero,
 ): Promise<IssueConnexionNumero> {
   const tenant = input.tenantId;
@@ -488,16 +493,22 @@ export async function connecterNumero(
     console.error(`embedded-signup: coupure de coexistence non levée (tenant ${tenant}, numéro ${phoneNumberId}) : ${texteDe(err)}`);
     warnings.push(COUPURE_NON_LEVEE);
   }
-  // L'import des anciennes conversations, sur une vraie connexion en coexistence (l'événement de la fenêtre), après le
-  // jeton neuf dont il se sert. Une panne ne défait pas la connexion. 🔴 Sans l'abonnement aux webhooks, rien n'est noté :
-  // Meta n'accepte qu'une demande par connexion, et ses conversations n'arriveraient nulle part.
-  if (abonne && coexistence && input.evenement === EVENEMENT_COEXISTENCE) {
-    try {
-      await deps.noterHistorique(tenant, phoneNumberId);
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error(`embedded-signup: import de l'historique non noté (tenant ${tenant}, numéro ${phoneNumberId}) : ${texteDe(err)}`);
+  // L'import des anciennes conversations, sur le Oui du client et un numéro en coexistence, que la fenêtre l'ait annoncée ou que
+  // Meta la dise (son message se perd parfois), après le jeton neuf dont il se sert. Une panne ne défait pas la connexion.
+  // 🔴 Sans l'abonnement aux webhooks, rien n'est noté : Meta n'accepte qu'une demande par connexion, et ses conversations
+  // n'arriveraient nulle part. Un Oui qui n'a pas pu être noté se dit toujours.
+  if (input.historique === true) {
+    let note = false;
+    if (abonne && coexistence) {
+      try {
+        await deps.noterHistorique(tenant, phoneNumberId);
+        note = true;
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error(`embedded-signup: import de l'historique non noté (tenant ${tenant}, numéro ${phoneNumberId}) : ${texteDe(err)}`);
+      }
     }
+    if (!note) warnings.push(HISTORIQUE_NON_NOTE);
   }
   // Un espace relié par QR code passe en coexistence sur le même numéro : son appareil lié se retire, APRÈS le
   // rattachement (l'API prime alors déjà), et avant la trace, qui compte son avertissement.

@@ -24,6 +24,7 @@ import {
 } from '@/lib/api';
 import { DOT_HEX } from '@/lib/ui';
 import { PastilleNumero } from '@/components/PastilleNumero';
+import { RepriseHistorique } from '@/components/RepriseHistorique';
 import { getMbaStatus, getMbaMessages, putMbaActivation, type MbaStatus } from '@/lib/api-mba';
 import { lireQuiRepond } from '@/lib/api-agent';
 import { confirmationEteindreMba } from '@/lib/repondeur';
@@ -768,6 +769,7 @@ function AccueilInner({ session }: { session: Session }) {
                 </div>
               </div>
               {account && <p className="mt-1 text-xs text-ink-500">{t(account.status.reason, account.status.en?.reason)}</p>}
+              <RepriseHistorique etat={account?.historiqueWhatsapp} />
               {/* Les avertissements de la connexion, montrés ICI parce que la zone qui les recevait est
                   démontée au moment où ils arrivent. Sans ça, un enregistrement raté ne laisse aucune trace
                   à l'écran (2026-09-22). */}

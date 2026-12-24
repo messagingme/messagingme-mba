@@ -125,6 +125,8 @@ export interface AccountStatusResponse {
   coexistenceCoupureCause?: { fr: string; en: string } | null;
   /** Le numéro est relié en coexistence. Absent (API plus ancienne) : lu comme non, l'ancien comportement. */
   coexistence?: boolean;
+  /** La reprise des anciennes conversations, demandée à la connexion. `null` ou absent (API plus ancienne) : pas demandée. */
+  historiqueWhatsapp?: EtatHistorique | null;
   /**
    * Par où passe le compte (lot 2, livraison D) : `meta` ou `360dialog`, `null` sans numéro. OPTIONNEL à la lecture :
    * une API plus ancienne ne l'envoie pas, et l'absence veut dire « meta ». Sur `360dialog`, la console masque ce qui ne
@@ -133,6 +135,12 @@ export interface AccountStatusResponse {
   fournisseur?: 'meta' | '360dialog' | null;
   /** `en` : les mêmes textes en anglais. Absent (API plus ancienne) : la console anglaise garde le français. */
   status: { dot: AccountDot; label: string; reason: string; en?: { label: string; reason: string } };
+}
+/** `horsPlace` : les conversations laissées de côté, la limite de contacts de la formule étant presque atteinte. */
+export interface EtatHistorique {
+  etat: 'en_cours' | 'finie' | 'refusee' | 'echouee';
+  conversations: number;
+  horsPlace: number;
 }
 export function getAccountStatus(tenantId: string): Promise<AccountStatusResponse> {
   return request<AccountStatusResponse>(`/tenants/${tenantId}/account-status`);

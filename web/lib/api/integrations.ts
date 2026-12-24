@@ -126,7 +126,13 @@ export interface EsConfig {
   solutionId?: string | null;
   /** Le numéro WhatsApp de notre assistant, à montrer à qui bloque ; `null` ou absent (une API d'avant), rien ne se montre. */
   numeroAide?: string | null;
+  /**
+   * Ce que la reprise des anciennes conversations apporterait à cet espace : ses places (`null`, sans limite) et leur
+   * ancienneté en jours (0, toutes). `null` ou absent (une API d'avant) : la question ne se pose pas.
+   */
+  historique?: PropositionHistorique | null;
 }
+export interface PropositionHistorique { places: number | null; jours: number }
 // --- Le numéro fourni (lot 3b) : un numéro de notre réserve, et le code que l'Asterisk capte quand Meta l'appelle ---
 
 /** L'état du numéro fourni de l'espace : tout est nul tant qu'aucun numéro n'est attribué. */
@@ -179,7 +185,7 @@ export interface EsCompleteResult {
  *  le serveur les retrouve alors depuis le token (sinon le client resterait bloqué sans recours). */
 export function completeEmbeddedSignup(
   tenantId: string,
-  input: { code: string; wabaId?: string; phoneNumberId?: string; evenement?: string; parLaLigne?: boolean },
+  input: { code: string; wabaId?: string; phoneNumberId?: string; evenement?: string; parLaLigne?: boolean; historique?: boolean },
 ): Promise<EsCompleteResult> {
   return request<EsCompleteResult>(`/tenants/${tenantId}/embedded-signup/complete`, { method: 'POST', body: JSON.stringify(input) });
 }

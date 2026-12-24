@@ -4,9 +4,8 @@ import type { TypeSynchronisation } from '../meta/embedded-signup';
 import type { PgHistoriqueWhatsAppStore } from './store.pg';
 
 /**
- * LE PASSAGE DE L'IMPORT DE L'HISTORIQUE WHATSAPP, chaque minute : demander à Meta l'historique des numéros qui y ont droit,
- * puis écrire ce qui est arrivé. L'offre est relue à chaque passage, donc un client Free qui prend le Solo dans les 24
- * heures est servi, quel que soit le chemin qui l'y a mené.
+ * LE PASSAGE DE L'IMPORT DE L'HISTORIQUE WHATSAPP, chaque minute : demander à Meta l'historique des numéros dont le client a
+ * répondu Oui, puis écrire ce qui est arrivé. La limite et la durée de l'offre se lisent à l'écriture, pas à la demande.
  */
 export interface DepsPasseHistorique {
   store: Pick<PgHistoriqueWhatsAppStore,
@@ -18,12 +17,12 @@ export interface DepsPasseHistorique {
   alerter(cle: string, texte: string): void;
 }
 
-/** Note une demande d'import à la connexion d'un numéro, pour les seuls espaces de la liste d'essai (lot 1). */
+/** Note une demande d'import à la connexion d'un numéro ; rien quand l'import est coupé (`HISTORIQUE_WHATSAPP=ferme`). */
 export function noteurDHistorique(
-  store: Pick<PgHistoriqueWhatsAppStore, 'noter'>, espaces: ReadonlySet<string>,
+  store: Pick<PgHistoriqueWhatsAppStore, 'noter'>, ouvert: boolean,
 ): (tenantId: string, phoneNumberId: string) => Promise<void> {
   return async (tenantId, phoneNumberId) => {
-    if (espaces.has(tenantId)) await store.noter(tenantId, phoneNumberId);
+    if (ouvert) await store.noter(tenantId, phoneNumberId);
   };
 }
 
@@ -92,7 +91,7 @@ export async function passerHistoriques(d: DepsPasseHistorique): Promise<{ deman
       const b = await d.store.finaliser(e.phoneNumberId);
       r.finies += 1;
       d.alerter(`historique-whatsapp:${e.phoneNumberId}`, `Historique WhatsApp : ${b.conversations} conversation(s) et ${b.messages} message(s) repris `
-        + `(espace ${e.tenantId}). Laissées : ${b.horsPeriode} trop anciennes, ${b.horsPlace} faute de place, ${b.sansNumero} sans numéro.`);
+        + `(espace ${e.tenantId}). Laissées : ${b.horsPeriode} trop anciennes, ${b.horsPlace} faute de place, ${b.sansNumero} sans numéro, ${b.effacees} effacées par l’espace.`);
     } catch (err) {
       // Le bail la rend au passage suivant une fois échu ; l'écriture est rejouable.
       journaliser('error', 'historique_whatsapp_ecriture', { tenantId: e.tenantId, phoneNumberId: e.phoneNumberId, err });

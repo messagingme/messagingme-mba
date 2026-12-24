@@ -228,6 +228,7 @@ describe('get_messages : la traduction de la page, par l’étape de la lecture 
     const conversations = {
       getConversationContext: async () => ({ waId: '34600000001', lastInboundAt: null, windowOpen: true }),
       getMessages: async () => FIL,
+      getDerniersRepris: async () => [],
       getControlOwner: async () => 'humain' as never,
       markConversationRead: async () => {},
     };
@@ -267,6 +268,7 @@ describe('get_messages et sa traduction par la vraie chaîne : un débit par app
       getConversationContext: async (id: string, tenant: string) => (tenant === T && id === CONV ? { waId: '34600000001', lastInboundAt: null, windowOpen: true } : null),
       getDerniersMessages: async () => lecture(),
       getMessages: async () => lecture(),
+      getDerniersRepris: async () => [],
       getControlOwner: async () => 'humain' as never,
       markConversationRead: async () => {},
     };

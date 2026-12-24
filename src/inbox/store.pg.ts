@@ -222,6 +222,8 @@ export interface ConversationMessage {
    * Optionnel pour les faux de test.
    */
   curseur?: string;
+  /** Un message d'avant la connexion du numéro, repris de l'application WhatsApp Business (`messages_repris`, 0365). */
+  repris?: true;
   /**
    * L'identifiant de Meta (`wamid.…`), `null` pour un message qui n'en a pas : `get_messages` en fait l'identifiant
    * PUBLIC du message (`idPublic`), celui que lit `get_message_status`. Optionnel pour les faux de test.
@@ -372,6 +374,12 @@ function messageDeLigne(r: LigneMessage): ConversationMessage {
     statut: r.statut,
     modele: r.modele ? { nom: r.template_name, ...r.modele } : null,
   };
+}
+
+/** Deux listes du même fil en une, du plus ancien au plus récent, par le tri de leurs requêtes : le curseur, puis l'identifiant. */
+function melerParCurseur(a: ConversationMessage[], b: ConversationMessage[]): ConversationMessage[] {
+  const cle = (m: ConversationMessage): string => `${m.curseur ?? ''}|${m.id}`;
+  return [...a, ...b].sort((x, y) => (cle(x) < cle(y) ? -1 : 1));
 }
 
 /** Voir `PgInboxStore.empreinteDuFil`. */
@@ -2226,8 +2234,18 @@ export class PgInboxStore implements InboxStore {
    * sa fin (le serveur MCP résumait le passé en croyant lire le présent, 2026-10-03). Le tri à rebours porte les
    * deux mêmes colonnes, donc deux messages simultanés tombent du même côté de la coupe que dans `getMessages`.
    * ⚠️ Aucune garde d'espace ici, comme `getMessages` : l'appelant l'a posée avant (`getConversationContext`).
+   * `avecRepris` : mêlés aux messages repris de WhatsApp. Seule la lecture par l'équipe ou son Claude le demande : la carte
+   * HubSpot ne les montre pas (décision du 2026-12-22).
    */
-  async getDerniersMessages(conversationId: string, n: number, avant?: { at: string; id: string }): Promise<ConversationMessage[]> {
+  async getDerniersMessages(
+    conversationId: string, n: number, avant?: { at: string; id: string }, o?: { avecRepris: true },
+  ): Promise<ConversationMessage[]> {
+    if (o?.avecRepris) {
+      const [ici, repris] = await Promise.all([
+        this.getDerniersMessages(conversationId, n, avant), this.getDerniersRepris(conversationId, n, avant),
+      ]);
+      return melerParCurseur(ici, repris).slice(-n);
+    }
     // `avant` (lot 13) : les `n` derniers messages ANTÉRIEURS à ce point, pour remonter un fil long page par page. La
     // comparaison de tuple suit exactement le tri, même à horodatage égal.
     const res = await this.pool.query<LigneMessage>(
@@ -2238,6 +2256,22 @@ export class PgInboxStore implements InboxStore {
       avant ? [conversationId, n, avant.at, avant.id] : [conversationId, n],
     );
     return res.rows.reverse().map(messageDeLigne);
+  }
+
+  /** Les `n` derniers messages repris de WhatsApp dans ce fil, du plus ancien au plus récent (mêmes règles que `getDerniersMessages`). */
+  async getDerniersRepris(conversationId: string, n: number, avant?: { at: string; id: string }): Promise<ConversationMessage[]> {
+    const res = await this.pool.query<{ id: string; meta_message_id: string; direction: 'in' | 'out'; type: string; body: string; envoye_le: Date; curseur: string }>(
+      `select r.id, r.meta_message_id, r.direction, r.type, r.body, r.envoye_le,
+              to_char(r.envoye_le at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as curseur
+         from messages_repris r
+        where r.conversation_id = $1 and ($3::timestamptz is null or (r.envoye_le, r.id) < ($3::timestamptz, $4::uuid))
+        order by r.envoye_le desc, r.id desc limit $2`,
+      [conversationId, n, avant?.at ?? null, avant?.id ?? null],
+    );
+    return res.rows.reverse().map((r) => ({
+      id: r.id, direction: r.direction, type: r.type, body: r.body, buttonPayload: null, createdAt: r.envoye_le.toISOString(),
+      curseur: r.curseur, metaMessageId: r.meta_message_id, channel: 'whatsapp', repris: true,
+    }));
   }
 
   /**

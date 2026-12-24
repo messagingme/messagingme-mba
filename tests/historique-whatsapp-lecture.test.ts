@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  choisirFils, lireMorceau, lireNoms, placesPourImport, separerHistorique, type ResumeFil,
+  choisirFils, lireMorceau, lireNoms, placesPourImport, PRESQUE_FINI, separerHistorique, type ResumeFil,
 } from '../src/historique-whatsapp/lecture';
 
 /**
@@ -57,6 +57,12 @@ describe('lireMorceau', () => {
       { id: 'w2', direction: 'out', type: 'text', corps: 'Oui', envoyeLe: new Date(1766000000 * 1000) },
     ] }]);
     expect(r).toMatchObject({ progression: 40, refus: null, sansNumero: [] });
+  });
+
+  it('🔴 100 % ne disent la fin que sur la dernière phase : avant, des conversations peuvent encore arriver', () => {
+    const annonce = (phase: unknown, progress: number) => lireMorceau({ metadata: META, history: [{ metadata: { phase, chunk_order: 1, progress }, threads: [] }] }).progression;
+    expect([annonce(0, 100), annonce(1, 100), annonce(undefined, 100), annonce(0, 40)]).toEqual([PRESQUE_FINI, PRESQUE_FINI, PRESQUE_FINI, 40]);
+    expect([annonce(2, 100), annonce('2', 100)]).toEqual([100, 100]);
   });
 
   it('un message sans identifiant ou sans date est ignoré, une réaction ou un retrait aussi', () => {

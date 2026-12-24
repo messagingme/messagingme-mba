@@ -5,6 +5,8 @@ import { pgSsl } from '../../src/db/ssl';
 import { PgContactStore } from '../../src/crm/contact-store.pg';
 import { PgInboxStore } from '../../src/inbox/store.pg';
 import { PgHistoriqueWhatsAppStore } from '../../src/historique-whatsapp/store.pg';
+import { PgConversationsV1 } from '../../src/api/conversations-v1.pg';
+import { decoderCurseur } from '../../src/api/conversations-v1';
 
 /**
  * L'IMPORT DE L'HISTORIQUE WHATSAPP EN BASE (plan `2026-12-22-import-historique-whatsapp-lot-1.md`, tâche 4) : le tampon,
@@ -22,9 +24,10 @@ const ilYA = (jours: number): Date => new Date(Math.floor((MAINTENANT - jours * 
 const secondes = (d: Date): string => String(Math.floor(d.getTime() / 1000));
 
 const msg = (id: string, from: string, body: string, d: Date) => ({ id, from, timestamp: secondes(d), type: 'text', text: { body } });
-const morceau = (pn: string, threads: unknown[], progress = 50) => ({
+/** Un morceau de la dernière phase de Meta, sauf `phase` : 100 % y disent la fin. */
+const morceau = (pn: string, threads: unknown[], progress = 50, phase = 2) => ({
   phoneNumberId: pn, champ: 'history' as const,
-  valeur: { metadata: { display_phone_number: ENTREPRISE, phone_number_id: pn }, history: [{ metadata: { phase: 0, chunk_order: 1, progress }, threads }] },
+  valeur: { metadata: { display_phone_number: ENTREPRISE, phone_number_id: pn }, history: [{ metadata: { phase, chunk_order: 1, progress }, threads }] },
 });
 const carnet = (pn: string, noms: Record<string, string>) => ({
   phoneNumberId: pn, champ: 'smb_app_state_sync' as const,
@@ -79,6 +82,7 @@ describe.skipIf(!url)('l’import de l’historique WhatsApp', () => {
     expect(await store.ranger(morceau('pn-inconnu', []))).toBe(false);
     expect(await store.ranger(morceau('pn-histo', [{ id: '33600000022', messages: [msg('n1', '33600000022', 'a\u0000b \\u0000 \ud83d', ilYA(1))] }], 100))).toBe(true);
     expect(await store.ranger(morceau('pn-histo', [], 40))).toBe(true);
+    expect(await store.ranger(morceau('pn-histo', [], 100, 0))).toBe(true);
     const h = (await pool.query('select progression, dernier_morceau_le from whatsapp_historiques where phone_number_id = $1', ['pn-histo'])).rows[0];
     expect(h.progression).toBe(100);
     expect(h.dernier_morceau_le).toBeInstanceOf(Date);
@@ -97,7 +101,7 @@ describe.skipIf(!url)('l’import de l’historique WhatsApp', () => {
     ]);
     for (const m of [media, recent, ancien, recent, ancien, carnet('pn-histo', { '33600000022': 'Marie Dupont' })]) await store.ranger(m);
 
-    expect(await store.finaliser('pn-histo')).toEqual({ conversations: 1, messages: 3, horsPeriode: 1, horsPlace: 0, sansNumero: 1 });
+    expect(await store.finaliser('pn-histo')).toEqual({ conversations: 1, messages: 3, horsPeriode: 1, horsPlace: 0, sansNumero: 1, effacees: 0 });
     expect((await repris(t)).map((r) => [r.meta_message_id, r.direction, r.type, r.body])).toEqual([
       ['m1', 'in', 'text', 'Vous livrez ?'], ['m2', 'out', 'text', 'Oui'], ['m3', 'in', 'image', 'Le colis'],
     ]);
@@ -188,6 +192,122 @@ describe.skipIf(!url)('l’import de l’historique WhatsApp', () => {
     expect(await repris(autre)).toEqual([]);
   });
 
+  it('🔴 une personne effacée ne revient pas, qu’elle ait réécrit ou non ; le bilan la compte', async () => {
+    await contacts.upsertFromInbound(t, '33600000022', 'Effacée');
+    await contacts.upsertFromInbound(t, '33600000033', 'Effacée puis revenue');
+    const ids = (await pool.query<{ id: string }>('select id from contacts where tenant_id = $1', [t])).rows.map((r) => r.id);
+    await contacts.purgeMany(t, ids);
+    await contacts.upsertFromInbound(t, '33600000033', null);
+    const de = (waId: string) => ({ id: waId, messages: [msg(`m-${waId}`, waId, 'ancien', ilYA(2))] });
+    await store.ranger(morceau('pn-histo', ['33600000022', '33600000033', '33600000044'].map(de), 100));
+    expect(await store.finaliser('pn-histo')).toMatchObject({ conversations: 1, messages: 1, effacees: 2 });
+    expect((await repris(t)).map((r) => r.wa_id)).toEqual(['33600000044']);
+    expect((await fiches(t)).map((f) => f.phone_e164)).toEqual(['+33600000033', '+33600000044']);
+  });
+
+  /** Fait arriver quelque chose entre le choix des conversations et leur écriture : l'espace vit pendant l'import. */
+  const pendantLImport = (geste: () => Promise<unknown>) => {
+    const places = contacts.placesContacts.bind(contacts);
+    return vi.spyOn(contacts, 'placesContacts').mockImplementationOnce(async (...a) => {
+      const r = await places(...a);
+      await geste();
+      return r;
+    });
+  };
+
+  it('🔴 elle écrit pendant l’import : sa fiche et son fil restent les siens, et un vieux STOP ne la désabonne pas', async () => {
+    await store.ranger(carnet('pn-histo', { '33600000022': 'Nom du carnet' }));
+    await store.ranger(morceau('pn-histo', [{ id: '33600000022', messages: [msg('m1', '33600000022', 'Stop', ilYA(2))] }], 100));
+    pendantLImport(async () => {
+      await contacts.upsertFromInbound(t, '33600000022', 'Son nom');
+      await inbox.recordInbound(t, { phoneNumberId: 'pn-histo', waId: '33600000022', messageId: 'neuf', type: 'text', body: 'Bonjour', buttonPayload: null, profileName: null, field: 'messages' });
+    });
+    expect(await store.finaliser('pn-histo')).toMatchObject({ conversations: 1, messages: 1 });
+    expect(await fiches(t)).toMatchObject([{ profile_name: 'Son nom', opt_in_status: 'unknown', nee_de: null }]);
+    expect(await fil(t, '33600000022')).toMatchObject({ last_direction: 'in', last_preview: 'Bonjour' });
+  });
+
+  it('🔴 effacée pendant l’import : elle ne revient pas', async () => {
+    await contacts.upsertFromInbound(t, '33600000022', 'Marie');
+    const id = (await pool.query<{ id: string }>('select id from contacts where tenant_id = $1', [t])).rows[0]!.id;
+    await store.ranger(morceau('pn-histo', [{ id: '33600000022', messages: [msg('m1', '33600000022', 'a', ilYA(2))] }], 100));
+    pendantLImport(() => contacts.purgeMany(t, [id]));
+    expect(await store.finaliser('pn-histo')).toMatchObject({ conversations: 0, messages: 0 });
+    expect([await fiches(t), await repris(t), await fil(t, '33600000022')]).toEqual([[], [], undefined]);
+  });
+
+  it('🔴 venue puis effacée pendant l’import : inconnue au moment du choix, elle ne revient pas non plus', async () => {
+    await store.ranger(morceau('pn-histo', [{ id: '33600000022', messages: [msg('m1', '33600000022', 'a', ilYA(2))] }], 100));
+    pendantLImport(async () => {
+      await contacts.upsertFromInbound(t, '33600000022', 'Marie');
+      const { rows } = await pool.query<{ id: string }>('select id from contacts where tenant_id = $1', [t]);
+      await contacts.purgeMany(t, rows.map((r) => r.id));
+    });
+    expect(await store.finaliser('pn-histo')).toMatchObject({ conversations: 0, messages: 0 });
+    expect([await fiches(t), await repris(t), await fil(t, '33600000022')]).toEqual([[], [], undefined]);
+  });
+
+  it('🔴 numéro déconnecté pendant l’import : aucune fiche écrite, et aucun succès annoncé', async () => {
+    await store.ranger(morceau('pn-histo', [{ id: '33600000022', messages: [msg('m1', '33600000022', 'a', ilYA(2))] }], 100));
+    pendantLImport(() => pool.query(`delete from phone_numbers where id = 'pn-histo'`));
+    await expect(store.finaliser('pn-histo')).rejects.toThrow(/a quitté l’espace/);
+    expect([await fiches(t), await fil(t, '33600000022')]).toEqual([[], undefined]);
+  });
+
+  it('🔴 déconnecté puis reconnecté pendant l’import : la demande neuve attend toujours, son tampon intact', async () => {
+    await store.ranger(morceau('pn-histo', [{ id: '33600000022', messages: [msg('m1', '33600000022', 'a', ilYA(2))] }], 100));
+    pendantLImport(async () => {
+      await pool.query(`delete from phone_numbers where id = 'pn-histo'`);
+      await pool.query(`insert into phone_numbers (id, tenant_id, waba_id) values ('pn-histo', $1, 'waba-pn-histo')`, [t]);
+      await store.noter(t, 'pn-histo');
+      await pool.query(`insert into whatsapp_historique_recus (phone_number_id, champ, valeur) values ('pn-histo', 'history', '{}')`);
+    });
+    await expect(store.finaliser('pn-histo')).rejects.toThrow(/a quitté l’espace/);
+    const { rows } = await pool.query(`select h.etat, (select count(*)::int from whatsapp_historique_recus) as recus from whatsapp_historiques h where phone_number_id = 'pn-histo'`);
+    expect(rows).toEqual([{ etat: 'attente', recus: 1 }]);
+  });
+
+  it('🔴 le fil se lit en remontant, les messages repris à leur place, par Claude comme par l’API ; la carte HubSpot ne les voit pas', async () => {
+    await inbox.recordInbound(t, { phoneNumberId: 'pn-histo', waId: '33600000022', messageId: 'neuf', type: 'text', body: 'Bonjour', buttonPayload: null, profileName: null, field: 'messages' });
+    await store.ranger(morceau('pn-histo', [{ id: '33600000022', messages: [msg('m1', '33600000022', 'a', ilYA(3)), msg('m2', ENTREPRISE, 'b', ilYA(2)), msg('m3', ENTREPRISE, 'c', ilYA(2))] }], 100));
+    await store.finaliser('pn-histo');
+    const { id } = (await fil(t, '33600000022'))!;
+    const lire = async (n: number, avant?: { at: string; id: string }) => inbox.getDerniersMessages(id, n, avant, { avecRepris: true });
+    const fin = await lire(2);
+    expect(fin.map((m) => [m.body, m.repris === true])).toEqual([[expect.stringMatching(/^[bc]$/), true], ['Bonjour', false]]);
+    const debut = await lire(5, { at: fin[0]!.curseur!, id: fin[0]!.id });
+    expect([...debut, ...fin].map((m) => m.body).sort()).toEqual(['Bonjour', 'a', 'b', 'c']);
+    expect(debut[0]!.body).toBe('a');
+    expect((await inbox.getDerniersMessages(id, 10)).map((m) => m.body)).toEqual(['Bonjour']);
+
+    const api = new PgConversationsV1(pool);
+    const p1 = (await api.messages(t, id, { limite: 2, avant: null }))!;
+    const p2 = (await api.messages(t, id, { limite: 2, avant: decoderCurseur(p1.nextCursor!) }))!;
+    expect([...p1.data, ...p2.data].map((m) => [m.text, m.imported])).toEqual([
+      ['Bonjour', false], [expect.stringMatching(/^[bc]$/), true], [expect.stringMatching(/^[bc]$/), true], ['a', true]]);
+    expect(new Set([...p1.data, ...p2.data].map((m) => m.id)).size).toBe(4);
+    expect(p2.nextCursor).toBeNull();
+    expect(await api.messages(autre, id, { limite: 2, avant: null })).toBeNull();
+  });
+
+  it('ce que l’espace peut reprendre, dit avant la question ; où en est l’import, dit après', async () => {
+    // Une liaison coupée puis relevée ne rouvre pas un import en cours ou fini : la question ne se repose pas.
+    expect(await store.proposition(t)).toBeNull();
+    await pool.query(`update whatsapp_historiques set etat = 'refusee' where phone_number_id = 'pn-histo'`);
+    expect(await store.proposition(t)).toEqual({ places: 200, jours: 30 });
+    await pool.query(`update whatsapp_historiques set etat = 'demandee' where phone_number_id = 'pn-histo'`);
+    expect(await store.etatDe(t)).toEqual({ etat: 'en_cours', conversations: 0, horsPlace: 0 });
+    await store.ranger(morceau('pn-histo', [{ id: '33600000022', messages: [msg('m1', '33600000022', 'a', ilYA(2))] }], 100));
+    await store.finaliser('pn-histo');
+    expect(await store.etatDe(t)).toEqual({ etat: 'finie', conversations: 1, horsPlace: 0 });
+    for (const [enBase, dit] of [['refusee', 'refusee'], ['echouee', 'echouee'], ['expiree', 'echouee'], ['attente', 'en_cours'], ['ecriture', 'en_cours']]) {
+      await pool.query(`update whatsapp_historiques set etat = $1 where phone_number_id = 'pn-histo'`, [enBase]);
+      expect((await store.etatDe(t))?.etat).toBe(dit);
+    }
+    await pool.query(`delete from whatsapp_historiques where phone_number_id = 'pn-histo'`);
+    expect(await store.etatDe(t)).toBeNull();
+  });
+
   it('🔴 « Effacer le contenu » compte et emporte aussi les messages repris', async () => {
     await inbox.recordInbound(t, { phoneNumberId: 'pn-histo', waId: '33600000022', messageId: 'neuf', type: 'text', body: 'Bonjour', buttonPayload: null, profileName: null, field: 'messages' });
     await store.ranger(morceau('pn-histo', [{ id: '33600000022', messages: [msg('m1', '33600000022', 'a', ilYA(3)), msg('m2', ENTREPRISE, 'b', ilYA(2))] }]));
@@ -206,10 +326,9 @@ describe.skipIf(!url)('l’import de l’historique WhatsApp', () => {
     const etat = async () => (await pool.query<{ etat: string; code_erreur: string | null }>('select etat, code_erreur from whatsapp_historiques where phone_number_id = $1', [PN])).rows[0];
     beforeEach(async () => { await pool.query(`delete from whatsapp_historiques where phone_number_id = 'pn-histo-2'`); });
 
-    it('un Free attend ; une offre qui y donne droit est réclamée une seule fois', async () => {
+    it('🔴 un espace en Free y a droit (Julien, 2026-12-24) ; une demande n’est réclamée qu’une fois', async () => {
       await poser(`etat = 'attente', demandee_le = null`);
-      expect(await store.reclamerUneDemande([])).toBeNull();
-      await enSolo();
+      expect((await pool.query<{ o: string }>('select offre_de_l_espace($1) as o', [t])).rows[0]!.o).toBe('base');
       expect(await store.reclamerUneDemande([PN])).toBeNull();
       const [a, b] = await Promise.all([store.reclamerUneDemande([]), store.reclamerUneDemande([])]);
       expect([a, b].filter((x) => x !== null)).toEqual([{ phoneNumberId: PN, tenantId: t, wabaId: `waba-${PN}` }]);
@@ -235,6 +354,11 @@ describe.skipIf(!url)('l’import de l’historique WhatsApp', () => {
       expect(await store.reclamerUneEcriture()).toEqual(attendu);
       expect(await store.reclamerUneEcriture()).toBeNull();
       await poser(`bail_jusqu_a = now() - interval '1 minute'`);
+      expect(await store.reclamerUneEcriture()).toEqual(attendu);
+      // 100 % d'une phase qui n'est pas la dernière : deux heures de calme, pas dix minutes.
+      await poser(`etat = 'demandee', bail_jusqu_a = null, progression = 99, dernier_morceau_le = now() - interval '110 minutes'`);
+      expect(await store.reclamerUneEcriture()).toBeNull();
+      await poser(`dernier_morceau_le = now() - interval '130 minutes'`);
       expect(await store.reclamerUneEcriture()).toEqual(attendu);
       await poser(`etat = 'demandee', bail_jusqu_a = null, progression = 60, dernier_morceau_le = now() - interval '5 hours'`);
       expect(await store.reclamerUneEcriture()).toBeNull();

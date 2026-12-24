@@ -14,8 +14,11 @@ import {
  */
 export interface ApiConnexionNumero {
   config(): Promise<EsConfig>;
-  /** `parLaLigne` : la fenêtre ouverte avec la solution du partenaire (lot E du Crédit WhatsApp), que le serveur relit. */
-  completer(input: { code: string; wabaId?: string; phoneNumberId?: string; evenement?: string; parLaLigne?: boolean }): Promise<EsCompleteResult>;
+  /**
+   * `parLaLigne` : la fenêtre ouverte avec la solution du partenaire (lot E du Crédit WhatsApp), que le serveur relit.
+   * `historique` : la personne a répondu « Oui » à la reprise de ses anciennes conversations.
+   */
+  completer(input: { code: string; wabaId?: string; phoneNumberId?: string; evenement?: string; parLaLigne?: boolean; historique?: boolean }): Promise<EsCompleteResult>;
   /**
    * La fenêtre de Meta a rendu sans code et sans annonce (`issueSansCode`) : le serveur le journalise et alerte Julien
    * (`POST /embedded-signup/contact-perdu`, 2026-12-15). Rien n'en dépend chez le client : l'appelant avale l'erreur.
@@ -27,7 +30,7 @@ export interface ApiConnexionNumero {
    * L'adresse de Meta pour un départ par redirection (téléphone, 2026-12-21, `GET /embedded-signup/lien`). La console
    * seulement : Meta renvoie le client sur `/connecter-whatsapp`, que la page du lien de Claude Code ne peut pas suivre.
    */
-  lienRedirection?(coexistence: boolean): Promise<{ url: string }>;
+  lienRedirection?(o: { coexistence: boolean; historique: boolean }): Promise<{ url: string }>;
   obtenir(): Promise<{ numero: string }>;
   lire(): Promise<NumeroFourniEtat>;
   remplacer(): Promise<{ numero: string }>;
@@ -74,7 +77,7 @@ export function apiDeLaSession(tenantId: string): ApiConnexionNumero {
     signalerContactPerdu: () => request(`/tenants/${tenantId}/embedded-signup/contact-perdu`, { method: 'POST', body: '{}' }),
     // `keepalive` : la page quittée fenêtre ouverte (`fenetre_quittee`) part au déchargement ; une étape pèse quelques octets.
     signalerEtape: (signal) => request(`/tenants/${tenantId}/embedded-signup/etape`, { method: 'POST', body: JSON.stringify(signal), keepalive: true }),
-    lienRedirection: (coexistence) => request(`/tenants/${tenantId}/embedded-signup/lien?coexistence=${coexistence ? '1' : '0'}`),
+    lienRedirection: (o) => request(`/tenants/${tenantId}/embedded-signup/lien?coexistence=${o.coexistence ? '1' : '0'}${o.historique ? '&historique=1' : ''}`),
     obtenir: () => obtenirNumeroFourni(tenantId),
     lire: () => lireNumeroFourni(tenantId),
     remplacer: () => remplacerNumeroFourni(tenantId),

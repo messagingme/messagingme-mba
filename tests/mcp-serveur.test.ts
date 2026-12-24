@@ -1586,7 +1586,7 @@ describe('serveur MCP : les outils et l’offre (lot 6, B2a)', () => {
           return id !== 'wamid.envoye' ? null : {
             id: 'wamid.envoye', idInterne: 'a1a1a1a1-0000-4000-8000-000000000001', conversationId: 'cv1', direction: 'out', channel: 'whatsapp',
             type: 'text', text: 'Bonjour', buttonPayload: null, transcription: null, media: null,
-            status: 'failed', statusAt: '2026-10-08T10:00:00.000Z', error: { code: 131049, reason: 'bloqué par Meta' }, createdAt: '2026-10-08T09:59:00.000Z',
+            status: 'failed', statusAt: '2026-10-08T10:00:00.000Z', error: { code: 131049, reason: 'bloqué par Meta' }, createdAt: '2026-10-08T09:59:00.000Z', imported: false,
           };
         },
       },

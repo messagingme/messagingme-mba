@@ -14,12 +14,13 @@ import type { IssueRetour } from '../../web/lib/partage/parcours-connexion';
  * L'espace voyage dans `state`, signé et daté : c'est lui qui autorise la route de retour (classe `code-url`), aucune session n'y arrive.
  */
 
-/** Ce que porte `state` : l'espace, le membre, la coexistence, le lien de Claude Code, l'échéance (ms) et un aléa. */
+/** Ce que porte `state` : l'espace, le membre, la coexistence, le lien de Claude Code, le Oui à l'import des anciennes conversations, l'échéance (ms) et un aléa. */
 export interface EtatRedirection {
   t: string;
   u: string;
   c: boolean;
   l?: true;
+  h?: true;
   e: number;
   n: string;
 }
@@ -32,9 +33,11 @@ const enB64 = (b: Buffer | string): string => Buffer.from(b).toString('base64url
 const sceau = (secret: string, charge: string): Buffer => createHmac('sha256', secret).update(PREFIXE + charge).digest();
 
 /** Signe l'état d'un départ vers Meta. `maintenant` est injecté pour les tests. */
-export function signerEtat(secret: string, e: { tenantId: string; userId: string; coexistence: boolean; viaLien: boolean }, maintenant = Date.now()): string {
+export function signerEtat(
+  secret: string, e: { tenantId: string; userId: string; coexistence: boolean; viaLien: boolean; historique?: boolean }, maintenant = Date.now(),
+): string {
   const etat: EtatRedirection = {
-    t: e.tenantId, u: e.userId, c: e.coexistence, ...(e.viaLien ? { l: true as const } : {}),
+    t: e.tenantId, u: e.userId, c: e.coexistence, ...(e.viaLien ? { l: true as const } : {}), ...(e.historique ? { h: true as const } : {}),
     e: maintenant + DUREE_ETAT_REDIRECTION_MS, n: randomBytes(9).toString('base64url'),
   };
   const charge = enB64(JSON.stringify(etat));
@@ -59,7 +62,7 @@ export function lireEtat(secret: string, texte: unknown, maintenant = Date.now()
   }
   const o = e as Partial<EtatRedirection> | null;
   if (!o || typeof o !== 'object' || typeof o.t !== 'string' || !UUID.test(o.t) || typeof o.u !== 'string' || o.u === ''
-    || typeof o.c !== 'boolean' || typeof o.e !== 'number' || typeof o.n !== 'string' || (o.l !== undefined && o.l !== true)) return null;
+    || typeof o.c !== 'boolean' || typeof o.e !== 'number' || typeof o.n !== 'string' || (o.l !== undefined && o.l !== true) || (o.h !== undefined && o.h !== true)) return null;
   if (o.e < maintenant) return null;
   return o as EtatRedirection;
 }
@@ -110,11 +113,12 @@ export interface EmbeddedSignupRetourDeps {
    */
   autorise(tenantId: string, userId: string): Promise<boolean>;
   /**
-   * La connexion avec le code reçu (`connecterParRedirection`, `src/http/embedded-signup.ts`), `coexistence` étant ce que
-   * le départ demandait. Peut lever.
+   * La connexion avec le code reçu (`connecterParRedirection`, `src/http/embedded-signup.ts`), `depart` étant ce que le
+   * départ demandait. Peut lever.
    */
   terminer(
-    tenantId: string, auteur: { auth: { userId: string; viaLien?: true } }, code: string, adresseRetour: string, coexistence: boolean,
+    tenantId: string, auteur: { auth: { userId: string; viaLien?: true } }, code: string, adresseRetour: string,
+    depart: { coexistence: boolean; historique: boolean },
   ): Promise<IssueTerminer>;
   /** Le client a quitté le parcours chez Meta (`error` au retour) : trace et aide, au mieux. */
   annulee(tenantId: string, auteur: { auth: { userId: string; viaLien?: true } }, raison: string | null): Promise<void>;
@@ -155,7 +159,7 @@ export function registerEmbeddedSignupRetour(app: FastifyInstance, deps: Embedde
     }
     let r: IssueTerminer;
     try {
-      r = await deps.terminer(etat.t, auteur, q['code'].trim(), deps.adresseRetour, etat.c);
+      r = await deps.terminer(etat.t, auteur, q['code'].trim(), deps.adresseRetour, { coexistence: etat.c, historique: etat.h === true });
     } catch (err) {
       journaliser('error', 'es_retour_connexion_impossible', { tenantId: etat.t, err: messageDe(err) });
       return reply.redirect(vers('echec'), 303);

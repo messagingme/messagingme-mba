@@ -128,7 +128,15 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
    * `signerEtat`, `src/http/embedded-signup-retour.ts`) ; `null` quand la redirection n'est pas configurée (pas de
    * secret, d'adresse de retour ou de configuration Meta).
    */
-  lienRedirection(e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean }): string | null;
+  lienRedirection(e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean; historique: boolean }): string | null;
+
+  // ----- L'import des anciennes conversations (plan 2026-12-24-import-historique-whatsapp-lot-2) -----
+
+  /**
+   * Ce que l'import apporterait à cet espace (`PgHistoriqueWhatsAppStore.proposition`) : la console le dit en posant la
+   * question. `null` : pas de question (import coupé, ou plus aucune place).
+   */
+  propositionHistorique(tenantId: string): Promise<{ places: number | null; jours: number } | null>;
 }
 
 /** Sur combien de temps la dernière étape de fenêtre se relit à une ouverture : sept jours. */
@@ -343,7 +351,7 @@ function traceurDeConnexion(
  */
 export async function connecterParRedirection(
   deps: EmbeddedSignupRouteDeps, tenant: string, auteur: { auth: { userId: string; viaLien?: true } }, code: string, adresseRetour: string,
-  coexistence = false,
+  depart: { coexistence: boolean; historique: boolean } = { coexistence: false, historique: false },
 ): Promise<IssueTerminer> {
   const journal = makeJournal(deps.audit);
   const echec = (statut: number, cause?: CauseRefusConnexion) =>
@@ -354,7 +362,8 @@ export async function connecterParRedirection(
     // `is_on_biz_app`, que Meta peut rendre faux ou muet juste après l'inscription, et un `/register` interdit serait tenté.
     // Le départ par la carte qui garde l'application ne mène qu'à la fenêtre de la coexistence.
     r = await connecterNumero(deps, {
-      tenantId: tenant, code, redirectUri: adresseRetour, ...(coexistence ? { evenement: EVENEMENT_COEXISTENCE } : {}),
+      tenantId: tenant, code, redirectUri: adresseRetour, ...(depart.coexistence ? { evenement: EVENEMENT_COEXISTENCE } : {}),
+      historique: depart.historique,
     }, traceurDeConnexion(journal, tenant, auteur, false, true));
   } catch (err) {
     await echec(500);
@@ -504,7 +513,11 @@ export function registerEmbeddedSignup(
       journaliser('error', 'aide_whatsapp_illisible', { tenantId: tenant, err });
       return null;
     }) : null;
-    return reply.code(200).send({ enabled, appId: deps.appId, configId: deps.configId, graphVersion: deps.graphVersion, solutionId, numeroAide });
+    const historique = enabled ? await deps.propositionHistorique(tenant).catch((err: unknown) => {
+      journaliser('error', 'historique_whatsapp_proposition_illisible', { tenantId: tenant, err });
+      return null;
+    }) : null;
+    return reply.code(200).send({ enabled, appId: deps.appId, configId: deps.configId, graphVersion: deps.graphVersion, solutionId, numeroAide, historique });
   });
 
   /**
@@ -538,8 +551,10 @@ export function registerEmbeddedSignup(
     const tenant = espaceVerifie(req);
     const userId = req.auth?.userId;
     if (!userId) return reply.code(401).send({ error: 'session requise' });
-    const coexistence = (req.query as { coexistence?: unknown } | undefined)?.coexistence === '1';
-    const url = deps.lienRedirection({ tenantId: tenant, userId, viaLien: req.auth?.viaLien === true, coexistence });
+    const q = (req.query ?? {}) as { coexistence?: unknown; historique?: unknown };
+    const url = deps.lienRedirection({
+      tenantId: tenant, userId, viaLien: req.auth?.viaLien === true, coexistence: q.coexistence === '1', historique: q.historique === '1',
+    });
     if (url === null) return reply.code(503).send({ error: 'connexion par redirection non configurée' });
     return reply.code(200).send({ url });
   });
@@ -547,7 +562,7 @@ export function registerEmbeddedSignup(
   app.post('/tenants/:tenantId/embedded-signup/complete', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     if (deps.configId === '') return reply.code(503).send({ error: 'Embedded Signup non configuré (META_ES_CONFIG_ID)' });
-    const b = (req.body ?? {}) as { code?: unknown; wabaId?: unknown; phoneNumberId?: unknown; evenement?: unknown; parLaLigne?: unknown };
+    const b = (req.body ?? {}) as { code?: unknown; wabaId?: unknown; phoneNumberId?: unknown; evenement?: unknown; parLaLigne?: unknown; historique?: unknown };
     if (!nonEmpty(b.code)) return reply.code(400).send({ error: 'code requis' });
     // Ce que le corps DIT de la fenêtre : la trace d'audit le garde, le droit se relit au serveur (`connexionParLaLigne`).
     const parLaLigne = b.parLaLigne === true;
@@ -563,6 +578,7 @@ export function registerEmbeddedSignup(
         ...(wabaDuCorps !== null ? { wabaId: wabaDuCorps } : {}),
         ...(numeroDuCorps !== null ? { phoneNumberId: numeroDuCorps } : {}),
         ...(typeof b.evenement === 'string' ? { evenement: b.evenement } : {}),
+        historique: b.historique === true,
       }, traceurDeConnexion(journal, tenant, req, parLaLigne));
     } catch (err) {
       // Une erreur en route (le rattachement, le jeton, la trace) : la fenêtre du partenaire a fini chez Meta, le compte est

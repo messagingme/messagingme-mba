@@ -560,7 +560,7 @@ export type EnvoiGarde =
    * comme une reprise refusent si la conversation a reçu ou perdu un message depuis (l'admin n'efface que ce qu'on lui a
    * annoncé, et le même nombre peut être fait d'autres messages).
    */
-  | { type: 'effacement_messages'; conversation: string; messages: number; dernier: string; nom: string }
+  | { type: 'effacement_messages'; conversation: string; messages: number; dernier: string | null; nom: string }
   /**
    * `label` : le nom montré, relu au clic (renommé depuis, le clic est refusé) ; `repondeur` : il répond au client
    * aujourd'hui, ce que le récapitulatif dit (la clé étrangère lui retire ce rôle, ses messages vont à l'équipe).
@@ -1151,7 +1151,8 @@ async function releverEffacement(
   if (!estUuid(conversation)) return refus(404, CONVERSATION_INCONNUE);
   const etat = await deps.effacementMessages.etatDesMessages(tenant, conversation);
   if (etat === null) return refus(404, CONVERSATION_INCONNUE);
-  if (etat.dernier === null) return refus(409, 'cette conversation n’a aucun message : rien à effacer');
+  // Le nombre, pas le dernier : une conversation reprise de WhatsApp n'a que des messages repris, sans « dernier ».
+  if (etat.nombre === 0) return refus(409, 'cette conversation n’a aucun message : rien à effacer');
   return { ok: true, valeur: { type: 'effacement_messages', conversation, messages: etat.nombre, dernier: etat.dernier, nom: 'une conversation' } };
 }
 

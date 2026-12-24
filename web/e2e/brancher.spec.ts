@@ -14,7 +14,7 @@ function jeton(mode: 'fourni' | 'apporte' | 'fourni_application' | 'coexistence'
 }
 
 /** Le serveur de la page : le numéro fourni, la fenêtre de Meta et l'état. Chaque en-tête Authorization est gardé. */
-async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; connecte?: boolean; aActiver?: boolean; lecturesAvantCode?: number; abonnement?: 'actif' | null; solution?: string } = {}) {
+async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; connecte?: boolean; aActiver?: boolean; lecturesAvantCode?: number; abonnement?: 'actif' | null; solution?: string; historique?: { places: number; jours: number } } = {}) {
   const s = {
     numero: null as string | null, lectures: 0, autorisations: [] as string[], connecte: o.connecte === true, retours: [] as string[], fins: [] as unknown[],
     /** Les signalements d'une fenêtre de Meta rendue sans code (`POST /embedded-signup/contact-perdu`), avec leur autorité. */
@@ -33,7 +33,7 @@ async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; 
     if (o.refus401) return route.fulfill(json({ error: 'lien révoqué : redemandez-en un à Claude' }, 401));
     if (o.refus403) return route.fulfill(json({ error: 'réservé aux admins de l’espace' }, 403));
     // La solution du partenaire (lot 3v-2b) : la configuration ne la rend qu'à un espace qui a payé l'option, sans numéro.
-    if (chemin.endsWith('/embedded-signup/config')) return route.fulfill(json({ enabled: true, appId: 'app-e2e', configId: 'cfg-e2e', graphVersion: 'v25.0', ...(o.solution ? { solutionId: o.solution } : {}) }));
+    if (chemin.endsWith('/embedded-signup/config')) return route.fulfill(json({ enabled: true, appId: 'app-e2e', configId: 'cfg-e2e', graphVersion: 'v25.0', ...(o.solution ? { solutionId: o.solution } : {}), ...(o.historique ? { historique: o.historique } : {}) }));
     if (req.method() === 'POST' && chemin.endsWith('/embedded-signup/contact-perdu')) {
       s.sansRetour.push(req.headers().authorization ?? '(aucune)');
       return route.fulfill({ status: 204, body: '' });
@@ -391,6 +391,20 @@ test('🔴 la fenêtre fermée sur #3441072 : la page dit que le numéro sert da
   const options = await page.evaluate(() => (window as unknown as { __options: Array<{ extras?: { featureType?: string } }> }).__options);
   expect(options[0]?.extras?.featureType).toBeUndefined();
   expect(options[1]?.extras?.featureType).toBe('whatsapp_business_app_onboarding');
+});
+
+test('🔴 « Garder mon application » après #3441072 pose d’abord la question de la reprise, et un second clic ne la saute pas', async ({ page }) => {
+  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_NUMERO_DE_L_APPLICATION }));
+  await simuler(page, { historique: { places: 80, jours: 30 } });
+  await page.goto(`/brancher#${jeton('apporte')}`);
+  await page.getByTestId('ouvrir-fenetre-meta').click();
+  await page.getByTestId('garder-application-apres-erreur').click();
+  await expect(page.getByTestId('question-historique')).toBeInViewport();
+  await expect(page.getByTestId('garder-application-apres-erreur')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __options: unknown[] }).__options.length)).toBe(1);
+  await page.getByTestId('question-historique-oui').click();
+  await page.getByTestId('ouvrir-fenetre-coexistence').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __options: Array<{ extras?: { featureType?: string } }> }).__options.at(-1)?.extras?.featureType), { timeout: 10_000 }).toBe('whatsapp_business_app_onboarding');
 });
 
 test.describe('sur un téléphone', () => {

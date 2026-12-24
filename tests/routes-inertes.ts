@@ -91,13 +91,15 @@ export const groupesMcpInertes: GroupesMcpDep = {
   poserReglesAffectation: neDevraitPasEtreAppelee('groupes.poserReglesAffectation'),
 };
 
-export const compteInerte: Pick<AccountRouteDeps, 'photoNumero' | 'hubspotPortal' | 'audit'> = {
+export const compteInerte: Pick<AccountRouteDeps, 'photoNumero' | 'hubspotPortal' | 'etatHistorique' | 'audit'> = {
   // Absente : pas de pastille.
   photoNumero: async () => null,
   // Le journal (lot J2) n'est pas observé par défaut : un test qui le lit passe le sien.
   audit: async () => {},
   // Aucun portail HubSpot relié.
   hubspotPortal: async () => ({ connected: false }),
+  // Aucun import des anciennes conversations demandé.
+  etatHistorique: async () => null,
 };
 
 export const aideInerte: Pick<AideRouteDeps, 'recap' | 'budget'> = {
@@ -303,7 +305,7 @@ export const historiqueContactInerte: Pick<ContactsRouteDeps['contactHistory'], 
   resumeContact: async () => null,
 };
 
-export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'noterHistorique' | 'numeroCoupe' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee' | 'alerter' | 'derniereEtapeFenetre' | 'numeroAide' | 'lienRedirection' | 'comptesDAutresEspaces'> = {
+export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'noterHistorique' | 'numeroCoupe' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee' | 'alerter' | 'derniereEtapeFenetre' | 'numeroAide' | 'lienRedirection' | 'propositionHistorique' | 'comptesDAutresEspaces'> = {
   audit: journalMuet,
   // « Déconnecter le numéro » a son propre fichier (`tests/numero-deconnexion.test.ts`) : ailleurs, ces deux-là LÈVENT,
   // pour qu'un chemin d'inscription qui se mettrait à les appeler se voie.
@@ -331,6 +333,8 @@ export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconne
   numeroAide: async () => null,
   // La redirection non configurée : la route du lien rend 503 (ses tests, `tests/embedded-signup-retour.test.ts`).
   lienRedirection: () => null,
+  // L'import des anciennes conversations : pas de question à poser (ses tests, `tests/embedded-signup.test.ts`).
+  propositionHistorique: async () => null,
   comptesDAutresEspaces: async () => new Set<string>(),
 };
 

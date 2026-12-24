@@ -34,31 +34,18 @@ de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-
 
 ## L'import de l'historique WhatsApp : la suite (spec `docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`)
 
-Le lot 1 est en production et fermé à tous (`HISTORIQUE_WHATSAPP_ESPACES` vide). 🔴 Dans cet ordre :
+Ouvert à toutes les offres, sur le « Oui » du client. Il n'a jamais tourné avec le vrai Meta (essai 405). Restent :
 
-- **L'essai réel** : l'app de Meta est abonnée à `history` et `smb_app_state_sync` depuis le 2026-12-22 ; ajouter un
-  espace d'essai en Solo à la liste, y relier un numéro qui a un vrai passé. Relire d'abord la version 5 de la fenêtre de Meta.
-- **Lot 2** : la question dans le tunnel, l'affichage « Repris de WhatsApp » dans l'Inbox, la carte d'état, l'effacement des
-  fiches importées muettes au retour en Free, l'export de l'historique d'un contact, et les fils qui n'ont que des messages
-  repris hors de l'API publique et de Claude. La liste d'espaces ne s'ouvre qu'après lui : il porte l'accord du client.
-- **Lot 3** : l'aide, la vitrine et la skill disent encore « ne reprend pas vos anciennes conversations » ; pas avant l'essai.
-- **À mesurer à l'essai** : `progress` vaut-il pour l'ensemble ou par phase (un morceau arrivé après 100 % et dix minutes de
-  silence est jeté) ; la forme d'un fil sans numéro ; `threads[].id` face à `context.wa_id` (Brésil, Mexique).
+- **Lot 3, après l'essai** : l'aide, la vitrine et la skill disent encore « ne reprend pas vos anciennes conversations ».
+- **Le retour en Free** : l'effacement des fiches reprises et muettes (décidé le 2026-12-22) n'est pas construit. Depuis que la Free
+  importe, une fin d'essai laisse un espace au-dessus de sa limite, comme n'importe quel espace plein. Julien tranche.
+- **À mesurer à l'essai** : `progress` vaut-il pour l'ensemble ou par phase (un morceau arrivé après la fin est jeté) ; la forme d'un
+  fil sans numéro ; `threads[].id` face à `context.wa_id` (Brésil, Mexique).
 
-🔴 Avant d'ouvrir à un client, laissé par la relecture du 2026-12-22 (sans effet tant que la liste est vide) :
-
-- **Une personne effacée revient** : `finaliser` ne lit pas `numeros_effaces`, une purge pendant l'import ne touche pas le
-  tampon, et une fiche supprimée est ressuscitée sans `nee_de` (le retour en Free ne saurait pas l'effacer).
-- **« Effacer le contenu » par Claude** répond « aucun message » sur un fil qui n'a que des messages repris : tester `nombre`,
-  pas `dernier` (`releverEffacement`, `src/mise-en-ligne/envois.ts`).
-- **L'aperçu d'un fil importé** (`last_preview`) sort par Claude et par l'historique du contact ; le récapitulatif du jour
-  compte les fils importés comme de nouvelles conversations (`src/aide/recap.pg.ts`).
-- **Une personne qui écrit PENDANT l'écriture** : `connus` est lu une fois, son nom et son consentement peuvent être écrasés.
-- **Un numéro déconnecté pendant l'écriture** : l'espace n'est relu qu'au début, et le succès est annoncé quand même.
-
-🟡 Le reste : un fil actif depuis la connexion mais dont l'historique dépasse la conservation est écarté ; le dédoublonnage
-sur `meta_message_id` ne filtre pas l'espace ; le bail n'a pas de jeton de garde ; un compte 360dialog dans la liste écrirait
-une erreur par minute ; le passage à plusieurs lots (plus de 500 fils) n'est pas exercé par un test.
+🟡 Le reste : l'export de l'historique d'un contact n'a pas ses messages repris ; un fil actif depuis la connexion mais dont
+l'historique dépasse la conservation est écarté ; le dédoublonnage sur `meta_message_id` ne filtre pas l'espace ; le bail n'a pas de
+jeton de garde ; l'Inbox relit les 200 messages repris à chaque tour tant que le fil n'a aucun message neuf ; le passage à plusieurs
+lots (plus de 500 fils) n'est pas exercé par un test.
 
 ## 🟡 Le chat du site : ce que les relectures ont laissé (2026-12-24, aucun rouge)
 

@@ -5,6 +5,25 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : l'import des anciennes conversations WhatsApp, ouvert à toutes les offres
+
+Lot 2 de l'import de l'historique (plan `docs/superpowers/plans/2026-12-24-import-historique-whatsapp-lot-2.md`). Julien : « pourquoi on
+n'a pas ouvert ça aux free ? comme ça les gens arrivent plus vite à 100 ». Aucune migration : tout était dans la 0355. Rien n'a encore
+tourné avec le vrai Meta (essai 405).
+
+- **Une question remplace la liste d'espaces** : le client répond Oui avant la fenêtre de Meta, en lisant le nombre de clients et de
+  jours que sa formule permet. `HISTORIQUE_WHATSAPP=ferme` coupe tout.
+- **Sans Inbox, une Free n'aurait rien lu** : les messages repris se lisent aussi par Claude et par l'API, marqués `imported`.
+- **L'espace vit pendant l'import**, ce que le lot 1 ignorait : une personne effacée revenait, celle qui écrivait à ce moment-là voyait
+  sa fiche réécrite par un vieux carnet, et un numéro déconnecté finissait sur un succès annoncé.
+- **100 % n'est pas la fin** : Meta envoie trois phases et ne dit pas si `progress` vaut pour chacune. Sur une autre que la dernière,
+  l'écriture attend deux heures de silence, sinon les vieux messages arrivaient après et se perdaient.
+- **Trouvé à côté** : une réponse tapée dans l'application à un client qui masque son numéro se perdait (`to_user_id`, sans `to`).
+- **À la relecture**, aucun point bloquant, mais trois façons de perdre la reprise sans un mot : le message de la fenêtre de Meta qui
+  n'arrive pas, la question reposée après un import déjà fait, un second clic qui la sautait.
+- **Un test ne prouvait rien** : « effacée pendant l'import » passait sans son correctif, la fiche étant déjà connue au moment du
+  choix. Il en a fallu un second, sur une personne venue puis effacée entre-temps.
+
 ## 2026-12-24 : un template se lit dans l'Inbox tel que le client l'a reçu
 
 Trouvé à l'essai 427 : le fil n'affichait que « Template « nom » », même au conseiller à qui le client répond « c'est quoi ce

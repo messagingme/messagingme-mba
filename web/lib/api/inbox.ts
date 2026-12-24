@@ -567,6 +567,8 @@ export interface ConversationThread {
   traductionCause?: CauseTraduction;
   /** Surcharge de reprise de CE fil (C.4). null = suit le défaut du tenant. */
   messages: InboxMessage[];
+  /** Les messages d'avant la connexion du numéro, repris de WhatsApp : seulement quand le fil est lu depuis son début. */
+  repris?: InboxMessage[];
 }
 /**
  * Le fil d'une conversation. `apres` ne demande QUE les messages postérieurs au couple donné : le fil ouvert

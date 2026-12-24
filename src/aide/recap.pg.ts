@@ -87,7 +87,9 @@ const VOLUME_SQL = `with ${BOUNDS_CTE},
               (select count(*) from msgs where direction = 'out')::int as sortants,
               (select count(*) from conversations c cross join bounds b
                 where c.tenant_id = $1 and not c.is_test
-                  and c.created_at >= b.start_ts and c.created_at < b.end_ts)::int as nouvelles`;
+                  and c.created_at >= b.start_ts and c.created_at < b.end_ts
+                  -- Un fil repris de l historique WhatsApp naît le jour de l import, sans aucun message d ici.
+                  and exists (select 1 from conversation_messages m where m.conversation_id = c.id))::int as nouvelles`;
 
 /**
  * Les thèmes de la journée : ceux des conversations qui ont parlé ce jour-là, quelle que soit la date de leur

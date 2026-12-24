@@ -4,8 +4,8 @@ import {
 import type { ModeNumero } from './partage/parcours-numero';
 import { reponsesDesQuestionsNumero, type EtatQuestionsNumero, type VarianteDeploiementNumero } from './parcours-numero';
 import {
-  CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR,
-  QUESTION_LIGNE_NUMERO, QUESTION_MEME_NUMERO, QUESTION_NUMERO, QUESTION_PAIEMENT, QUESTION_SERT, type CarteChoix,
+  CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, precisionHistorique, QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR,
+  QUESTION_HISTORIQUE, QUESTION_LIGNE_NUMERO, QUESTION_MEME_NUMERO, QUESTION_NUMERO, QUESTION_PAIEMENT, QUESTION_SERT, type CarteChoix,
 } from './questions-numero';
 
 /**
@@ -42,7 +42,21 @@ function avecLesCartes(q: ReturnType<typeof laQuestion>, t: Traduire, cartes: re
   return { ...q, precision: [q.precision, ...cartes.map((c) => carteEnLigne(t, c))].filter((l): l is string => l !== null && l !== '').join('\n') };
 }
 
-export function etapeAffichee(e: EtatQuestionsNumero, choix: ModeNumero | null, t: Traduire): EtapeAffichee {
+/**
+ * `historique` : la carte qui garde l'application demande d'abord s'il faut reprendre les anciennes conversations. Son
+ * bouton n'est pas encore à l'écran, la question l'est.
+ */
+export function etapeAffichee(
+  e: EtatQuestionsNumero, choix: ModeNumero | null, t: Traduire, historique: { places: number | null; jours: number } | null = null,
+): EtapeAffichee {
+  if (historique !== null) {
+    return {
+      ...etapeAffichee(e, choix, t), boutons: [],
+      question: laQuestion(t, { texte: QUESTION_HISTORIQUE.texte, precision: precisionHistorique(historique) }, [
+        ['historique-oui', QUESTION_HISTORIQUE.oui], ['historique-non', QUESTION_HISTORIQUE.non],
+      ]),
+    };
+  }
   const r = reponsesDesQuestionsNumero(e);
   const deja = Object.fromEntries(Object.entries(r).filter((x): x is [string, string] => typeof x[1] === 'string'));
   const etape = (cle: EtapeAffichee['etape'], question: EtapeAffichee['question'], boutons: readonly string[] = []): EtapeAffichee =>

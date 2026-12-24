@@ -447,6 +447,17 @@ describe('route account-status', () => {
     await server.close();
   });
 
+  it('dit où en est l’import des anciennes conversations ; illisible, la page n’en dépend pas', async () => {
+    const lire = async (etatHistorique: AccountRouteDeps['etatHistorique']) => {
+      const { server } = app({ etatHistorique });
+      const res = await server.inject({ method: 'GET', url: '/tenants/t1/account-status', ...h(adminTok) });
+      return { code: res.statusCode, historique: res.json<{ historiqueWhatsapp: unknown }>().historiqueWhatsapp };
+    };
+    const etat = { etat: 'finie' as const, conversations: 80, horsPlace: 320 };
+    expect(await lire(async () => etat)).toEqual({ code: 200, historique: etat });
+    expect(await lire(async () => { throw new Error('base indisponible'); })).toEqual({ code: 200, historique: null });
+  });
+
   it('expose hubspotPortal : portail lié -> connected + hubDomain', async () => {
     const { server } = app({ hubspotPortal: async () => ({ connected: true, hubId: '139615673', hubDomain: 'acme.hubspot.com' }) });
     const res = await server.inject({ method: 'GET', url: '/tenants/t1/account-status', ...h(adminTok) });

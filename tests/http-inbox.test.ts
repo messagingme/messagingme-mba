@@ -47,6 +47,7 @@ function app(over: SurchargeApp = {}) {
     getMessages: async () => [
       { id: 'm1', direction: 'in', type: 'text', body: 'coucou', buttonPayload: null, createdAt: '2026-07-06T00:00:00.000Z' },
     ],
+    getDerniersRepris: async () => [],
     getControlOwner: async () => 'app_workflow',
     markConversationRead: async () => {},
     recordOutbound: async () => {},

@@ -37,10 +37,10 @@ import { TESTID_TUNNEL } from '@/lib/partage/tunnel-csm';
 import { annoncerEtape, etapeAffichee } from '@/lib/tunnel-annonce';
 import { contexteDeclare, ECRIRE_SUPPORT_EVENT } from '@/lib/support-connexion';
 import {
-  BULLE_WHATSAPP_BUSINESS, CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, GARDER_APPLICATION_COURT, NOM_AFFICHE, NUMERO_VU, ETAPES_A_VENIR, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, LOGO_WHATSAPP_BUSINESS, PRIX_NUMERO_FOURNI,
+  BULLE_WHATSAPP_BUSINESS, CARTES_MEME_NUMERO, DEPLOIEMENT_SECOND, GARDER_APPLICATION_COURT, HISTORIQUE_A_ACCEPTER, NOM_AFFICHE, NUMERO_VU, ETAPES_A_VENIR, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, LOGO_WHATSAPP_BUSINESS, PRIX_NUMERO_FOURNI,
   MAGASINS_APPLICATION, META_BUSINESS_URL, NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, QUESTION_APPLICATION,
-  QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO, QUESTION_NUMERO, QUESTION_SERT, SUITE_FOURNI_APPLICATION,
-  WHATSAPP_ORDINAIRE,
+  QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_HISTORIQUE, QUESTION_MEME_NUMERO, QUESTION_NUMERO, QUESTION_SERT, SUITE_FOURNI_APPLICATION,
+  precisionHistorique, WHATSAPP_ORDINAIRE,
 } from '@/lib/questions-numero';
 
 /**
@@ -57,6 +57,12 @@ export function EncadreChezMeta({ prerequis }: { prerequis: ReadonlyArray<{ read
       </ol>
     </div>
   );
+}
+
+/** Amène un bloc à l'écran, sans animation si la personne l'a demandé. */
+function amenerALEcran(bloc: HTMLElement | null): void {
+  const sansAnimation = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  bloc?.scrollIntoView({ behavior: sansAnimation ? 'auto' : 'smooth', block: 'nearest' });
 }
 
 /**
@@ -152,6 +158,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   /** « Écrivez-nous » ouverte (lot 4 du tunnel) : par le lien sous l'issue, ou par celui de la bulle d'aide. */
   const [ecrire, setEcrire] = useState(false);
   const { locale } = useLocale();
+  /** « Reprendre vos conversations récentes ? » : sa réponse, `null` tant qu'elle n'est pas donnée. */
+  const [reprise, setReprise] = useState<'oui' | 'non' | null>(null);
   /**
    * Le questionnaire est un seul état valide. Le réducteur possède l'ordre des questions et retire toute ancienne
    * descendance quand une réponse parente change ; le rendu ne remet plus sept états indépendants à zéro.
@@ -201,7 +209,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const annonce = useRef('');
   useEffect(() => {
     if (enCours || ((choix === 'fourni' || choix === 'fourni_application') && numero === null && abonnement === undefined)) return;
-    annonce.current = annoncerEtape(etapeAffichee(questions, choix, t), annonce.current);
+    annonce.current = annoncerEtape(etapeAffichee(questions, choix, t, reprise === null ? historique : null), annonce.current);
   });
   /**
    * Chaque nouvelle question vient à l'écran (Julien, 2026-11-17, lot 4 : « on est obligé de scroller à la main ») : le
@@ -265,6 +273,19 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
    * (`coexistence`) pour le panneau de Meta et pour « Écrivez-nous ».
    */
   const issue = choix ?? (memeNumero === 'oui' || (deploiement === 'application' && fournir === 'non') ? 'coexistence' : null);
+  /**
+   * La reprise des anciennes conversations, quand la question se pose : un numéro qui sert DÉJÀ dans l'application et la
+   * garde. Un numéro à y installer, ou fourni par nous, n'a rien à reprendre.
+   */
+  const historique = choix === 'coexistence' || (choix === null && memeNumero === 'oui') ? connexion.cfg?.historique ?? null : null;
+  const attendReprise = historique !== null && reprise === null;
+  const questionReprise = useRef<HTMLDivElement>(null);
+  const carteOuverte = useRef<HTMLDivElement>(null);
+  // La réponse donnée, la carte de la fenêtre de Meta vient à l'écran, comme après chaque question.
+  useEffect(() => { if (reprise !== null) amenerALEcran(carteOuverte.current); }, [reprise]);
+  // Posée depuis « Garder mon application », sous l'erreur de Meta en bas de page, la question s'ouvre plus haut.
+  const apresErreurMeta = connexion.erreurMeta !== null;
+  useEffect(() => { if (attendReprise && apresErreurMeta) amenerALEcran(questionReprise.current); }, [attendReprise, apresErreurMeta]);
   // La page de connexion montrée sans numéro relié (le parcours disséqué) : `/brancher`, `/connecter-whatsapp`.
   useSignalerPageOuverte(tenantId, api, !connecte);
   /** La session de la console seule sait écrire au support (`ApiConnexionNumero.ecrireAuSupport`, lot 4 du tunnel). */
@@ -443,10 +464,12 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const prerequis = ligne ? (choix === 'apporte' ? [...PREREQUIS_LIGNE, NUMERO_LIGNE_MIEN] : PREREQUIS_LIGNE)
     : choix === 'coexistence' || choix === 'fourni_application' ? PREREQUIS_META.slice(0, 1)
       : choix === 'fourni' ? PREREQUIS_META.slice(0, 2) : PREREQUIS_META;
+  /** Ouvre la fenêtre qui garde l'application, avec la reprise des conversations si la personne vient de la demander. */
+  const garderLApplication = () => { void connexion.connect({ coexistence: true, historique: historique !== null && reprise === 'oui' }); };
   const boutonCoexistence = (taille: TailleBouton = 'normale') => (
     <>
       <BoutonFenetreMeta connexion={connexion} pret={pret} taille={taille} testid="ouvrir-fenetre-coexistence" aFaire={redirection ? REDIRECTION_BOUTON : COEXISTENCE_BOUTON}
-        onClick={() => { void connexion.connect({ coexistence: true }); }} />
+        onClick={garderLApplication} />
       <AideSousLeBouton numero={connexion.cfg?.numeroAide} />
     </>
   );
@@ -479,7 +502,20 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
    */
   const sansCompte = compte === 'non' || compte === 'nsp';
   const carteCoexistence = (ordinaire: boolean, aPortee = true) => (
-    <div data-testid="choix-coexistence-ouvert" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
+    <>
+    {historique !== null && (
+      <div ref={questionReprise} className="mt-6">
+        <Question
+          testid={TESTID_TUNNEL.question('historique')}
+          texte={QUESTION_HISTORIQUE.texte}
+          precision={precisionHistorique(historique)}
+          choisie={reprise}
+          reponses={(['oui', 'non'] as const).map((r) => ({ cle: r, libelle: QUESTION_HISTORIQUE[r], choisir: () => setReprise(r) }))}
+        />
+      </div>
+    )}
+    {(historique === null || reprise !== null) && (
+    <div ref={carteOuverte} data-testid="choix-coexistence-ouvert" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
       {ordinaire && (
         <div data-testid="whatsapp-ordinaire" className="mb-4">
           <p className="text-sm text-ink-700">{t(WHATSAPP_ORDINAIRE.fr, WHATSAPP_ORDINAIRE.en)}</p>
@@ -490,8 +526,11 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       <ConseilOrdinateur surLeLienDeClaude={surLeLienDeClaude} compteMeta={compte ?? 'nsp'} aPortee={aPortee} />
       {sansCompte && <p data-testid="coexistence-sans-compte" className="text-sm text-ink-700">{t(GARDER_APPLICATION_COURT.sansCompte.fr, GARDER_APPLICATION_COURT.sansCompte.en)}</p>}
       <p data-testid="coexistence-numero" className="mt-2 text-sm font-medium text-ink-900 first:mt-0">{t(GARDER_APPLICATION_COURT.numero.fr, GARDER_APPLICATION_COURT.numero.en)}</p>
+      {historique !== null && reprise === 'oui' && <p data-testid="historique-a-accepter" className="mt-2 text-sm font-semibold text-ink-900">{t(HISTORIQUE_A_ACCEPTER.fr, HISTORIQUE_A_ACCEPTER.en)}</p>}
       <div className="mt-4">{boutonCoexistence('grande')}</div>
     </div>
+    )}
+    </>
   );
   /**
    * Un numéro de chez nous : relié par la fenêtre de Meta (`choisirFourni`), ou mis DANS l'application puis gardée
@@ -818,8 +857,12 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       {(erreur ?? connexion.error) && <p data-testid="erreur-connexion" className="mt-4 rounded-controle bg-danger-50 px-3 py-2 text-xs text-danger-700">{erreur ?? connexion.error}</p>}
       <ValidationConnexion visible={connexion.validation} />
       {/* #3441072 : le numéro sert dans l'application ; la sortie rouvre la fenêtre en la gardant (lot D du 2026-12-17). La
-          ligne de crédit exclut l'application : pas de bouton par elle. */}
-      <AideErreurMeta code={connexion.erreurMeta} garder={ligne || choix === 'fourni' ? undefined : () => { void connexion.connect({ coexistence: true }); }} />
+          ligne de crédit exclut l'application : pas de bouton par elle. Pas de bouton non plus tant que la question de la reprise
+          attend sa réponse, au-dessus : il ouvrirait la fenêtre sans elle. */}
+      <AideErreurMeta code={connexion.erreurMeta} garder={ligne || choix === 'fourni' || attendReprise ? undefined : () => {
+        // La question de la reprise d'abord, si elle se pose : Meta ne la permet qu'à cette connexion.
+        if (choix === 'apporte' && connexion.cfg?.historique) setChoix('coexistence'); else garderLApplication();
+      }} />
       <ContactPerdu connexion={connexion} avantDeReprendre={oublierCode} />
       {casMeta && !connecte && (panneauMeta ? (
         <ModeOperatoire cas={casMeta} fenetreOuverte={connexion.busy && !redirection} toujoursLa={connexion.toujoursLa} numero={choix === 'fourni' ? numero : null} code={choix === 'fourni' ? code : null}

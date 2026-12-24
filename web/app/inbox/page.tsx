@@ -1427,6 +1427,8 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
    */
   const visiteur = estAdresseDeVisiteur(conversation.waId);
   const [messages, setMessages] = useState<InboxMessage[]>([]);
+  /** Les messages d'avant la connexion du numéro, repris de WhatsApp : au-dessus du fil, sous leur séparation. */
+  const [repris, setRepris] = useState<InboxMessage[]>([]);
   const [windowOpen, setWindowOpen] = useState(true);
   // Qui détient le fil. Sans cette information, l'opérateur voit le scénario se taire sans comprendre
   // pourquoi, et ne sait pas s'il doit rendre la main.
@@ -1580,6 +1582,10 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
       const tour = tourDuFil(synchroRef.current, res, { cibleLecture, etaitUnDelta });
       synchroRef.current = tour.etat;
       if (tour.messages) setMessages(tour.messages);
+      // Rendus avec le fil entier seulement. Ils ne changent plus une fois écrits : la même liste garde sa référence, sinon
+      // un fil sans aucun message neuf, relu en entier à chaque tour, ferait défiler l'écran.
+      const anciens = res.repris;
+      if (anciens) setRepris((prev) => (prev.length === anciens.length ? prev : anciens));
       // Le fil est ouvert à l'écran : il est lu. On le dit au serveur à l'ouverture, puis à chaque nouveau
       // message, jamais à chaque tick. Best-effort : la pastille n'est pas une raison de casser le fil.
       if (tour.marquerLu) {
@@ -1677,13 +1683,13 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
   }, []);
 
   useEffect(() => {
-    if (messages.length === 0) return;
+    if (messages.length === 0 && repris.length === 0) return;
     const premierChargement = premierChargementRef.current;
     if (!doitDescendre({ premierChargement, etaitEnBas: etaitEnBasRef.current })) return;
     premierChargementRef.current = false;
     // À l'ouverture on descend SEC : animer la traversée de tout l'historique n'aide personne et se voit.
     bottomRef.current?.scrollIntoView(premierChargement ? undefined : { behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, repris]);
 
   /**
    * La cible d'une traduction sortante : ce qu'on a APPRIS du contact, sinon la langue par défaut.
@@ -1784,6 +1790,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
       // Le fil est vidé côté serveur : on remet l'écran à zéro plutôt que d'attendre le prochain tour, et on
       // relâche le curseur, sinon le delta repartirait d'un message qui n'existe plus.
       setMessages([]);
+      setRepris([]);
       synchroRef.current = apresEffacement(synchroRef.current);
       setWindowOpen(visiteur);
       onSent();
@@ -1823,6 +1830,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
   }
 
   const nom = conversation.profileName ?? t(...nomSansProfil(conversation.waId));
+  const fil = repris.length > 0 ? [...repris, ...messages] : messages;
   return (
     <div className="flex h-full flex-col bg-white lg:rounded-carte lg:border lg:border-ink-200">
       {/* ⚠️ `flex-wrap` sur l'en-tête et sur son groupe de droite : un 13 pouces laisse environ 700 px à
@@ -2051,11 +2059,20 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
       {/* `data-fil-defilant` : c'est ce conteneur, et pas la fenêtre, qui fait défiler le fil. Une photo reçue
           s'y cherche pour se charger quand ELLE y devient visible (`PieceJointeRecue`). */}
       <div ref={filRef} data-testid="fil-messages" data-fil-defilant="" className="flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-3">
-        {messages.map((m, i) => {
+        {fil.map((m, i) => {
           // Séparateur de jour (fuseau Paris) quand le jour change vs le message précédent.
-          const showSep = i === 0 || dayKey(m.createdAt) !== dayKey(messages[i - 1]!.createdAt);
+          const showSep = i === 0 || dayKey(m.createdAt) !== dayKey(fil[i - 1]!.createdAt);
           return (
             <Fragment key={m.id}>
+              {repris.length > 0 && (i === 0 || i === repris.length) && (
+                <div data-testid={i === 0 ? 'fil-repris' : 'fil-depuis-connexion'} className="flex items-center gap-3 py-2">
+                  <span className="h-px flex-1 bg-ink-200" />
+                  <span className="text-xs font-semibold text-ink-700">
+                    {i === 0 ? t('Repris de WhatsApp', 'Brought in from WhatsApp') : t('Depuis votre connexion', 'Since you connected')}
+                  </span>
+                  <span className="h-px flex-1 bg-ink-200" />
+                </div>
+              )}
               {showSep && (
                 <div className="flex justify-center py-1">
                   <span className="text-xs font-medium text-ink-500">{dayLabel(m.createdAt, locale)}</span>

@@ -36,15 +36,14 @@ aussi, dans cet ordre :
 - **les lots suivants**, dans l'ordre donné par Julien le 2026-12-24 : l'équipe en direct, la mise en vente, puis « Continuer sur WhatsApp » pour les
   clients qui ont les deux. Une conception chacun, approuvée par Julien.
 
-## L'IMPORT DE L'HISTORIQUE WHATSAPP (LOT 1 EN PRODUCTION ET FERMÉ À TOUS ; EN ATTENTE D'UN NUMÉRO D'ESSAI)
+## L'IMPORT DE L'HISTORIQUE WHATSAPP (LOT 2 : OUVERT À TOUTES LES OFFRES ; EN ATTENTE DE L'ESSAI RÉEL)
 
-Reprendre, à la connexion en coexistence, les anciennes conversations de l'application, à partir du Solo (conception
-`docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`, trois lots). Le lot 1 (réception, demande à Meta,
-écriture) est en production depuis le 2026-12-22, et l'app de Meta est abonnée aux deux champs. Rien n'a encore tourné avec
-le vrai Meta. Reste, dans cet ordre :
-- **l'essai réel 405** : un numéro de l'application WhatsApp Business avec un vrai passé, et un espace de test en Solo. L'espace
-  entre dans la liste AVANT que le numéro soit relié, Meta n'acceptant qu'une demande par connexion ;
-- **les cinq points à régler avant un client**, puis **les lots 2 et 3** : `todo.md`.
+Reprendre, à la connexion en coexistence, les conversations récentes de l'application (plan
+`docs/superpowers/plans/2026-12-24-import-historique-whatsapp-lot-2.md`). La console pose la question, le client répond Oui, et ses
+conversations entrent dans les limites de sa formule, Free comprise (Julien, 2026-12-24). Rien n'a encore tourné avec le vrai Meta.
+- **l'essai réel 405** : un numéro de l'application WhatsApp Business avec un vrai passé, relié en répondant Oui, le partage accepté
+  sur le téléphone ;
+- **puis le lot 3**, les textes publics, et ce que Julien tranche sur le retour en Free : `todo.md`.
 
 ## LE TUNNEL DU NUMÉRO ACCOMPAGNÉ (LOT 1 EN LIGNE LE 2026-12-17 ; LOTS 2 À 4 À FAIRE)
 

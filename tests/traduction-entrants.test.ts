@@ -302,6 +302,7 @@ function app(over: SurchargeApp = {}) {
     getMessages: async (): Promise<ConversationMessage[]> => [
       { id: 'm1', direction: 'in', type: 'text', body: 'Hola', buttonPayload: null, createdAt: '2026-09-12T00:00:00.000Z' },
     ],
+    getDerniersRepris: async () => [],
     getControlOwner: async () => 'app_workflow',
     markConversationRead: async () => {},
     recordOutbound: async () => {},

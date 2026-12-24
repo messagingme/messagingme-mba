@@ -87,7 +87,8 @@ export async function traiterEchosCoexistence(echos: readonly EchoCoexistence[],
 async function traiterUnEcho({ tenantId, phoneNumberId, echo }: EchoCoexistence, deps: DepsEchosCoexistence): Promise<void> {
   const messageId = texteNonVide(echo['id']) ?? null;
   const type = texteNonVide(echo['type']) ?? 'unknown';
-  const waId = texteNonVide(echo['to']);
+  // Un client qui masque son numéro n'a pas de `to` : son identifiant WhatsApp (BSUID) le désigne, comme à la réception.
+  const waId = texteNonVide(echo['to']) ?? texteNonVide(echo['to_user_id']);
   if (!tenantId || !waId || !messageId) {
     journaliser('info', 'echo_application_inattribuable', { phoneNumberId: phoneNumberId ?? null, tenantId, messageId, aUnDestinataire: waId !== undefined });
     return;

@@ -8,6 +8,8 @@ import type { PhoneNumberRecord, HubspotPortalLink } from '../account/types';
 import { espaceVerifie } from './scope';
 import { ConnecteurEnReveil } from '../crm/hubspot-service';
 import { messageDe } from '../lib/erreur';
+import { journaliser } from '../lib/journal';
+import type { EtatHistorique } from '../historique-whatsapp/store.pg';
 import type { Fournisseur } from '../meta/credentials';
 import { makeJournal, type AuditSink } from '../audit/journal';
 
@@ -31,6 +33,8 @@ export interface AccountRouteDeps {
    * elle le rend avec `reveil`, pour que l'écran dise « connexion en cours » et relise.
    */
   hubspotPortal(tenantId: string): Promise<HubspotPortalLink>;
+  /** L'import des anciennes conversations du numéro (`PgHistoriqueWhatsAppStore.etatDe`) ; `null` : pas demandé. */
+  etatHistorique(tenantId: string): Promise<EtatHistorique | null>;
   /** Déconnexion complète : délie le portail HubSpot côté connecteur (mm-hubspot révoque le token si dernier tenant).
   *  Optionnel : absent si le canal service n'est pas configuré -> la route répond 503. À appeler avant le reset local. */
   disconnectHubspot?(tenantId: string): Promise<{ disconnected: boolean; revoked: boolean }>;
@@ -122,11 +126,16 @@ export interface AccountStatusResponse {
   coexistence: boolean;
   /** Par où passe le compte : `meta` (Embedded Signup) ou `360dialog`. `null` sans numéro. La console masque ce qui ne peut pas marcher. */
   fournisseur: Fournisseur | null;
+  /**
+   * L'import des anciennes conversations WhatsApp, demandé à la connexion du numéro. `null` : pas demandé (ou illisible).
+   * `horsPlace` : les conversations laissées de côté, la limite de contacts de l'offre étant presque atteinte.
+   */
+  historiqueWhatsapp: EtatHistorique | null;
   status: ReturnType<typeof computeAccountStatus>;
 }
 
 /** Ce que lit la lecture de l'Accueil : une partie des dépendances de sa route, les mêmes objets. */
-export type DepsEtatDuCompte = Pick<AccountRouteDeps, 'numeros' | 'photoNumero' | 'pullStatus' | 'hubspotPortal'>;
+export type DepsEtatDuCompte = Pick<AccountRouteDeps, 'numeros' | 'photoNumero' | 'pullStatus' | 'hubspotPortal' | 'etatHistorique'>;
 
 /**
  * Statut du compte WhatsApp (page Accueil) : numéro + pastille vert/ambre/rouge/gris + champs Meta enrichis
@@ -140,10 +149,14 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
   // Portail HubSpot du tenant, lu par le connecteur. Au mieux : un échec (connecteur injoignable) ne fait jamais
   // échouer la route -> on retombe sur « non connecté », comme le pull. Ce n'est qu'un affichage. Lu EN MÊME TEMPS
   // que le numéro : l'attente du connecteur ne s'ajoute pas à celle de la base.
-  const [hubspotPortal, pn] = await Promise.all([
+  const [hubspotPortal, pn, historiqueWhatsapp] = await Promise.all([
     deps.hubspotPortal(tenant).catch((err: unknown): HubspotPortalLink =>
       err instanceof ConnecteurEnReveil ? { connected: false, reveil: true } : { connected: false }),
     deps.numeros.getPhoneNumber(tenant),
+    deps.etatHistorique(tenant).catch((err: unknown) => {
+      journaliser('error', 'historique_whatsapp_etat_illisible', { tenantId: tenant, err });
+      return null;
+    }),
   ]);
   if (!pn) {
     const body: AccountStatusResponse = {
@@ -172,6 +185,7 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
       coexistenceCoupureCause: null,
       coexistence: false,
       fournisseur: null,
+      historiqueWhatsapp: null,
       status: { dot: 'grey', label: 'Aucun numéro', reason: "Aucun numéro WhatsApp n'est rattaché à ce compte.", en: { label: 'No number', reason: 'No WhatsApp number is linked to this account.' } },
     };
     return body;
@@ -233,6 +247,7 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
     coexistenceCoupureCause: pn.coexistenceCoupeeLe ? cause : null,
     coexistence: pn.coexistence === true,
     fournisseur,
+    historiqueWhatsapp,
     // Délié, la pastille le dit, au lieu d'un « opérationnel » vrai chez Meta et faux chez nous : cet espace
     // n'envoie ni ne reçoit plus rien par ce numéro. Coupé par Meta, elle dit pourquoi et ce qui le rétablit.
     status: pn.coexistenceCoupeeLe

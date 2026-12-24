@@ -3,6 +3,11 @@
 > **Décision** = tranché par Julien (2026-12-22, trois rondes de questions) ; **choix de Claude** = un défaut proposé, à
 > relire. Remplace la ligne « L'historique à la connexion : rien » de `2026-10-24-coexistence-design.md`.
 
+> 🔴 **Amendée le 2026-12-24 par Julien** : la Free importe aussi (jusqu'à 80 fiches), « comme ça les gens arrivent plus vite à
+> 100 ». D'où, dans ce qui suit : la question ne propose plus le Solo ; il n'y a plus de liste d'espaces, la réponse du client ouvre
+> l'import ; sans Inbox en Free, les messages repris se lisent aussi par Claude et par l'API, marqués `imported`. L'effacement au
+> retour en Free n'est pas construit, à rejuger par Julien. Le détail : `docs/superpowers/plans/2026-12-24-import-historique-whatsapp-lot-2.md`.
+
 ## Pourquoi
 
 Un client qui garde son application WhatsApp Business et relie son numéro trouve une Inbox vide. Ses conversations

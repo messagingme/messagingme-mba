@@ -304,25 +304,36 @@ message neuf : enfilés, l'agent IA y répondrait. `separerHistorique` les sort 
 mise en file ; celui de Meta les range dans `whatsapp_historique_recus` (`rangerHistorique`, requis ; un échec rend 500, Meta
 réessaie), celui de 360dialog les écarte. `POST /webhooks/meta` accepte 4 Mo (Meta en annonce 3), les autres routes 1 Mo.
 
-- **Qui** : les espaces de `HISTORIQUE_WHATSAPP_ESPACES` (vide : aucun), sur une connexion que la fenêtre annonce en
-  coexistence. `connecterNumero` note la demande (`whatsapp_historiques`, une par numéro), le worker la porte. Seule l'API lit
-  cette variable : elle se pose dans le conteneur `mba-api`, pas sur la machine des workers.
+- **Qui** : toutes les offres, Free comprise, sur une connexion en coexistence (la fenêtre l'annonce, ou Meta la dit) dont le client a répondu
+  « Oui » à « Reprendre vos conversations WhatsApp récentes ? ». La réponse voyage dans `/complete` (`historique`) ou dans l'état
+  signé de la redirection ; sans elle, rien n'est noté. La question se pose quand la configuration de la fenêtre rend `historique`
+  (`proposition` : les places et l'ancienneté), donc jamais sans place, ni après un import déjà fait sur ce numéro, ni pour un numéro à
+  installer ou fourni par nous. Un Oui qui n'a pas pu être noté se dit dans les avertissements de la connexion.
+  `connecterNumero` note la demande (`whatsapp_historiques`, une par numéro), le worker la porte.
+- **Le levier** : `HISTORIQUE_WHATSAPP=ferme`, plus aucun nouvel import ; ceux déjà notés vont au bout. Seule l'API lit cette variable : elle se pose dans le
+  conteneur `mba-api`, pas sur la machine des workers.
 - **Côté Meta** : l'app est abonnée aux champs `history` et `smb_app_state_sync`. Sans eux, la demande part et rien n'arrive.
   Ce qui arrive pour un numéro sans demande en cours est écarté, sans rien enregistrer.
-- **La demande** (minuterie `historique-whatsapp`, chaque minute, `passerHistoriques`) : dès que l'offre n'est plus Free, essai
-  compris, et au plus 23 heures après la connexion ; le carnet d'adresses, puis les conversations. 🔴 Meta n'accepte qu'une
+- **La demande** (minuterie `historique-whatsapp`, chaque minute, `passerHistoriques`) : au plus
+  23 heures après la connexion ; le carnet d'adresses, puis les conversations. 🔴 Meta n'accepte qu'une
   demande par connexion : elle est réclamée avant l'appel, et une issue inconnue (réseau, 5xx) n'est jamais rejouée. Un jeton
   refusé ou un débit dépassé la relâche. Une reconnexion rouvre une demande restée sans import, jamais un import en cours ou fini.
-- **L'écriture** (`PgHistoriqueWhatsAppStore.finaliser`) : à 100 % et dix minutes de calme, ou après six heures de silence, sous un
-  bail de quinze minutes. Les conversations dont le dernier message tient dans la conservation de l'offre, les plus récentes
+- **L'écriture** (`PgHistoriqueWhatsAppStore.finaliser`), sous un bail de quinze minutes : dix minutes de calme après 100 % sur la
+  dernière phase de Meta, deux heures après 100 % sur une autre (Meta ne dit pas si `progress` vaut pour l'ensemble), six heures
+  de silence sinon. Les conversations dont le dernier message tient dans la conservation de l'offre, les plus récentes
   d'abord, jusqu'à 80 % de la limite de contacts : le reste accueille les nouveaux clients. Rejouable du début. Le tampon part
   à la fin, au refus du client (code 2593109), après 48 heures sans rien, ou trois jours d'écriture en échec. Un autre
   code d'erreur de Meta est gardé (`code_erreur`) et ne clôt rien.
+- 🔴 **Pendant l'écriture, l'espace vit** : chaque lot verrouille le numéro (parti, l'écriture échoue sans rien annoncer), relit
+  les personnes effacées (`numeros_effaces`, fiches supprimées : elles ne reviennent pas), et crée une fiche sans jamais modifier
+  celle qui vient de naître (`creerSeulement`).
+- **L'état** : `historiqueWhatsapp` de l'état du compte (`etatDe`), que lisent la console et Claude (`get_account_status`).
 - **Discrète** : la vraie date, aucun sens de dernier message, rien dans `conversation_messages`, donc ni « À traiter », ni
   non lu, ni fenêtre de 24 heures. Fiche et conversation déjà connues ne changent pas. Un STOP en dernier message reçu
   désabonne la fiche créée, sans annonce à HubSpot.
-- 🔴 **`messages_repris` EST UNE TABLE À PART, ET ELLE LE RESTE** : lecture par l'équipe seule (décision de Julien). L'agent IA,
-  l'analyse, les statistiques et les tiers ne la voient pas par construction ; `tests/historique-whatsapp-inventaire.test.ts`
+- 🔴 **`messages_repris` EST UNE TABLE À PART, ET ELLE LE RESTE** : l'agent IA, l'analyse, les statistiques, les automations et
+  HubSpot ne la voient pas par construction (décision de Julien). La lisent l'Inbox (`repris`, avec le fil entier seulement), Claude
+  (`get_messages`) et l'API (`GET /v1/conversations/{id}/messages`), marqués `imported` : une Free n'a pas d'Inbox ; `tests/historique-whatsapp-inventaire.test.ts`
   tient la liste des fichiers qui la nomment. `effacerMessages` et `etatDesMessages` la comptent.
 
 ⚠️ **UNE CONSIGNE PART DANS LA FORME DE META, PAR L'ONGLET COMME PAR L'ASSISTANT** : `title` (slug), `description`

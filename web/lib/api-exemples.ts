@@ -358,6 +358,8 @@ const MESSAGE_LU = {
   statusAt: null,
   error: null,
   createdAt: '2026-10-08T09:58:02.123Z',
+  // `true` : un message d'avant la connexion du numéro, repris de WhatsApp.
+  imported: false,
 } as const;
 
 export const EXEMPLES_REPONSES = {
@@ -490,7 +492,7 @@ export const EXEMPLES_REPONSES = {
     data: [MESSAGE_LU, {
       id: 'wamid.exemple-8412', conversationId: CONVERSATION_ID, direction: 'out', channel: 'whatsapp', type: 'text',
       text: 'Bonjour Claire, elle part demain.', buttonPayload: null, transcription: null, media: null,
-      status: 'read', statusAt: '2026-10-08T09:56:12.000Z', error: null, createdAt: '2026-10-08T09:55:40.000Z',
+      status: 'read', statusAt: '2026-10-08T09:56:12.000Z', error: null, createdAt: '2026-10-08T09:55:40.000Z', imported: false,
     }],
     nextCursor: null,
   },
