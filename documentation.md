@@ -7751,6 +7751,10 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   modèle n'est pas retiré : ceux de Meta et du catalogue du marchand sont légitimes. Les fiches et les questions qui ne parlent que de nos
   offres n'existent pas pour lui (`FICHES_TUES`, `ficheServie`, `entreeServie`), et la méthode du CSM ne vend rien (`vend: false`). Une
   source neuve du CSM ou du bot passe par `source` ; `tests/agences-parole.test.ts` relit toutes celles d'aujourd'hui, dans les deux langues.
+- 🔴 **`/mcp` répond au nom de l'agence** (`src/mcp/marchand.ts`), sur la réponse finie, à deux portes : la route et l'assistant de la
+  console, après `traiterMessage` (l'assistant y lit d'abord l'adresse de l'écran, qu'il compare à `APP_URL`). Les outils de vente ne sont pas
+  listés, un refus d'offre renvoie à l'agence. Seules les réponses faites de NOTRE prose passent par `source` (`NOTRE_PROSE`) : ailleurs un prix
+  peut être celui de la boutique. Un outil neuf dont la réponse cite un prix à nous entre dans cette liste.
 - **Un refus d'offre (402)** chez un marchand se réécrit en un seul point, un crochet `preSerialization` de `src/server.ts` : la phrase
   qui donne notre page de l'offre tombe, « Voyez avec votre agence » la remplace.
 - **Le lien d'une conversation** se compose sans attendre : `AdressesDesEspaces.suivre` charge la console de chaque marchand au

@@ -169,7 +169,7 @@ export const OUTILS_EMAIL: OutilMcp[] = [
     ...ficheOutilMcp('test_email_account'),
     fonction: 'email',
     description:
-      'Sends the test message of a mailbox ("Test MessagingMe", a fixed text) to the address given, as the Test button of the '
+      'Sends the test message of a mailbox ("Test de votre boîte SMTP", a fixed text) to the address given, as the Test button of the '
       + 'console does, and marks the mailbox tested when it goes out. A refusal says why (the server cannot be reached, the '
       + 'login is refused): the mailbox is then fixed in the console. Each call sends an email: it counts toward the '
       + 'workspace\'s heavy operations, capped per minute.',

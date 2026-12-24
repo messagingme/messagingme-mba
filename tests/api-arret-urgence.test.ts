@@ -46,7 +46,7 @@ function monter(statut: string | undefined) {
       apiKeys: new FauxCles(CLE, statut),
       oauth: aucunJetonOauth,
       contacts: contactsV1Muets(),
-      mcp: {} as never,
+      mcp: { paroleDe: async () => null } as never,
     },
   });
 }

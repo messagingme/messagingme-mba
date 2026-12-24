@@ -466,6 +466,7 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
   oui.store.admins.add(PERSONNE);
 
   const mcp: CablageMcp = {
+    paroleDe: async () => null,
     budgetMessages: budgetMessagesMuet,
     ...mcpNumeroInerte,
     ...mcpAgentMetaInerte,

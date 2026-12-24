@@ -298,7 +298,7 @@ describe('🔴 le budget partagé d’un espace, pour les appels MCP (incident 1
         (req as unknown as { auth: { tenantId: string } }).auth = { tenantId: espace };
         (req as unknown as { apiScopes: string[] }).apiScopes = ['mcp:read'];
       };
-      registerMcp(app, deps, [garde], new GardeUsageMemoire(), null);
+      registerMcp(app, deps, [garde], new GardeUsageMemoire(), null, async () => null);
       return { app, reponses: [0, 1].map((i) => app.inject({ method: 'POST', url: '/mcp', payload: { jsonrpc: '2.0', id: i, method: 'tools/call', params: { name: 'list_agents' } } })) };
     };
     const { app, reponses } = await appeler('espace-route');

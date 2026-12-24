@@ -5391,6 +5391,8 @@ async function main(): Promise<void> {
        * pour les deux d'un coup.
        */
       mcp: {
+        // La carte des marchands d'abord : nos propres clients ne coûtent aucune lecture de plus.
+        paroleDe: async (tenant) => ((await adresses.consoleDuMarchand(tenant)) === null ? null : adresses.parole(tenant)),
         // L'offre de l'espace (lot 6) : la même vue que la console, pour l'outil `get_plan`, et le MÊME paiement du Pro que
         // la page de l'offre, pour `subscribe_pro` (spec offres v2), qui revient sur la page publique « paiement reçu ».
         offre: {

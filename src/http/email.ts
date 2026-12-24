@@ -208,7 +208,7 @@ export async function testerBoite(
   const send = await deps.resolver.prepareSend(tenant, id);
   if (!send) return refus(404, BOITE_INCONNUE);
   try {
-    await send({ to: parsed.data.to, subject: 'Test MessagingMe', text: 'Ceci est un test de votre boîte SMTP.' });
+    await send({ to: parsed.data.to, subject: 'Test de votre boîte SMTP', text: 'Ceci est un test de votre boîte SMTP.' });
     await deps.accounts.markVerified(tenant, id);
     return { ok: true, valeur: { ok: true } };
   } catch (err) {

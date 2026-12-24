@@ -87,7 +87,7 @@ function monter(apiParMinute = 2, quotaFichesJour = 300, debit?: CompteurDebit, 
     ...(offre ? { offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) } } : {}),
     plafonds: { apiParMinute, apiParHeure: 1000, quotaEnvoisJour: 30, quotaFichesJour },
     plafondApi: magasin,
-    v1: { apiKeys: new Cles(), oauth: aucunJetonOauth, contacts: contactsV1Muets(), mcp: {} as never, mbaRelais: relaisMuet },
+    v1: { apiKeys: new Cles(), oauth: aucunJetonOauth, contacts: contactsV1Muets(), mcp: { paroleDe: async () => null } as never, mbaRelais: relaisMuet },
   });
   return { server, magasin };
 }
@@ -374,7 +374,7 @@ describe('la route d’exploitation /ops/plafond-api/:tenantId', () => {
   it('⚠️ sans magasin câblé, la route n’existe pas, et le limiteur applique le défaut', async () => {
     const server = buildServer({
       queue: new FakeQueue(), auth: acces.auth, plafonds: { apiParMinute: 1 },
-      v1: { apiKeys: new Cles(), oauth: aucunJetonOauth, contacts: contactsV1Muets(), mcp: {} as never },
+      v1: { apiKeys: new Cles(), oauth: aucunJetonOauth, contacts: contactsV1Muets(), mcp: { paroleDe: async () => null } as never },
     });
     expect((await server.inject({ method: 'GET', url: `/ops/plafond-api/${T1}`, headers: ops })).statusCode).toBe(404);
     expect((await mcp(server, CLE_A)).statusCode).toBe(405);

@@ -1217,7 +1217,7 @@ export function modulesDeRoutes(
       // Son 401 annonce la connexion OAuth (`WWW-Authenticate`) quand `PUBLIC_API_URL` est posée, et sur cet hôte
       // seulement.
       // Son plafond coûteux est celui des routes de la console (`g.plafondCouteux`), posé ici et pas par le câblage.
-      if (v1.mcp) registerMcp(app, { ...v1.mcp, couteux: g.plafondCouteux }, [requireApiKey], usageApi, adresses);
+      if (v1.mcp) registerMcp(app, { ...v1.mcp, couteux: g.plafondCouteux }, [requireApiKey], usageApi, adresses, v1.mcp.paroleDe);
       // Le relais du Meta Business Agent : le même `requireApiKey`, qui reconnaît sa clé à son droit et la
       // compte par clé, hors du plafond de l'espace. Ce droit, seule la publication l'attribue (`DROIT_RELAIS`,
       // absent d'`API_SCOPES`) : la même constante que celle qui crée la clé, un littéral recopié ici

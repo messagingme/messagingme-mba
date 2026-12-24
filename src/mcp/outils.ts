@@ -103,6 +103,7 @@ import type { AchatsShopifyVue } from '../../web/lib/partage/achats-shopify';
 import type { VueOffre } from '../offres/vue';
 import type { SourceOffres } from '../offres/offre.pg';
 import { DROITS, type Fonction } from '../offres/offres';
+import type { Parole } from '../agences/parole';
 import { corpsRefusFonction } from '../offres/refus';
 import { BOUTONS_EN_ATTENTE_MAX, OUTILS_DE_L_ETAPE, lireMiseEnService, type DepsMiseEnService } from './mise-en-service';
 import type { ResumeContact } from '../crm/contact-history.pg';
@@ -356,7 +357,10 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
  * du jour de l'API n'y est plus : depuis B8 (lot 1 du CSM virtuel), un modèle part sur le clic d'un admin, un envoi de la
  * console.
  */
-export type CablageMcp = Omit<DepsMcp, 'couteux'>;
+export type CablageMcp = Omit<DepsMcp, 'couteux'> & {
+  /** Au nom de qui `/mcp` répond à cet espace. `null` : au nôtre. Requis : un oubli montrerait notre nom au client d'une agence. */
+  paroleDe: (tenantId: string) => Promise<Parole | null>;
+};
 
 /**
  * Une propriété d'un schéma d'entrée. 🔴 Toute borne que l'outil applique s'y annonce (longueur, motif, énumération,

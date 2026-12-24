@@ -21,7 +21,7 @@ import {
   ouiDeLEcriture, type BoutonMontre,
 } from './cibles';
 import { OUTILS } from '../../mcp/outils';
-import { achatDeLOutil } from '../../mcp/vente';
+import { outilsDuMarchand, texteDuMarchand } from '../../mcp/marchand';
 import {
   demandeLEssai, ouiAttendu, TESTID_CSM, type CibleConsole, type GesteDeOui, type RefusDuOui, type TypeObjetCsm,
 } from '../../../web/lib/partage/cibles-console';
@@ -582,9 +582,9 @@ export function jugerLAppel(appel: AppelDuCsm, politique: PolitiqueCsm, catalogu
   return politiqueRefuse === null ? { refus: null, nom, args } : { refus: politiqueRefuse };
 }
 
-/** Chez le client d'une agence, un outil qui vend refuserait toujours (`refusDAchat`) : le CSM ne le voit pas. */
-const outilsVus = (outils: readonly OutilExpose[], parole: Parole | null): OutilExpose[] =>
-  outils.filter((o) => parole === null || achatDeLOutil(o.name, {}) === null);
+/** Les outils que le CSM voit : chez le client d'une agence, ceux qui vendent n'y sont pas (`src/mcp/marchand.ts`). */
+const outilsVus = (outils: readonly OutilExpose[], parole: Parole | null): readonly OutilExpose[] =>
+  (parole === null ? outils : outilsDuMarchand(outils, 'parameters', parole));
 
 /** Les noms du catalogue de `tools/list` (gardé par l'exécuteur pour la vie du processus). */
 async function nomsDuCatalogue(deps: DepsPasCsm): Promise<ReadonlySet<string>> {
@@ -606,6 +606,8 @@ async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelD
   if (escalade && fiche !== null && fiche !== undefined && !ficheBesoinSchema.safeParse(fiche).success) {
     deps.journaliser('csm_fiche_non_jointe', { tenantId: qui.tenantId, seanceId: qui.seanceId, raison: 'fiche illisible' });
   }
+  // 🔴 Lue avant l'outil : sa panne ne fait pas croire qu'une écriture faite a échoué.
+  const parole = await deps.paroleDe(qui.tenantId);
   let r: ResultatOutilCsm;
   try {
     // 4.6 a : la demande au Support part avec la fiche de besoin de la séance, jointe ici ; le fil et l'accord gardent les
@@ -615,10 +617,11 @@ async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelD
     deps.journaliser('csm_outil_en_panne', { err, tenantId: qui.tenantId, outil: nom });
     return refus('L’outil est en panne : réessayez plus tard, ou continuez sans lui.');
   }
+  if (parole !== null) r = { ...r, texte: texteDuMarchand(nom, r.texte, parole) };
   const res = avecSaPageStripe(nom, avecSaCible(nom, args, r));
   // Partie, et l'équipe propose des rendez-vous : le panneau montre le bouton sous la demande, le modèle le dit sans adresse.
   // Chez le client d'une agence, la demande est partie à l'agence : notre page de réservation n'y a pas sa place.
-  const rendezVous = escalade && !res.erreur && await deps.paroleDe(qui.tenantId) === null ? pageDeRendezVous(deps.lienRendezVous) : null;
+  const rendezVous = escalade && !res.erreur && parole === null ? pageDeRendezVous(deps.lienRendezVous) : null;
   return rendezVous === null ? res : { ...res, texte: `${LIGNE_RENDEZ_VOUS}\n${res.texte}`, rendezVous };
 }
 

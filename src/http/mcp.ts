@@ -8,6 +8,8 @@ import { adresseDeLHote, enTeteWwwAuthenticate, type AdressesOauth } from '../oa
 import { PREFIXE_ACCES } from '../oauth/jetons';
 import { preciserRoute } from '../ops/latence-http';
 import { rattacherAuBudgetDeLEspace } from '../db/budget-requete';
+import type { Parole } from '../agences/parole';
+import { reponseDuMarchand } from '../mcp/marchand';
 
 /** Les noms du catalogue, figé dans le code : seuls eux deviennent un motif de mesure. */
 const NOMS_OUTILS: ReadonlySet<string> = new Set(OUTILS.map((o) => o.nom));
@@ -31,8 +33,13 @@ export function outilAppele(message: object): string | null {
  * est l'un des leurs, et pour CELUI-LÀ : sur un autre nom (l'ancien `mba.messagingme.app`), la ressource annoncée (`api.`) ne correspondrait pas à
  * l'adresse appelée (RFC 9728, 3.3), et un client à clé révoquée partirait vers une connexion qui ne peut pas
  * aboutir. Jamais sur `/v1`, ni sur un 403 ou un 429 : seul ce 401 ouvre une connexion.
+ *
+ * `paroleDe` : au nom de qui répondre (`null` : au nôtre). 🔴 Lue AVANT l'outil : sa panne ne fait pas échouer une écriture faite.
  */
-export function registerMcp(app: FastifyInstance, deps: DepsMcp, prehandlers: PreHandler[], usage: ApiUsageGuard, adresses: AdressesOauth | null): void {
+export function registerMcp(
+  app: FastifyInstance, deps: DepsMcp, prehandlers: PreHandler[], usage: ApiUsageGuard, adresses: AdressesOauth | null,
+  paroleDe: (tenantId: string) => Promise<Parole | null>,
+): void {
   /**
    * Un crochet de route, et pas la garde : la garde sert aussi `/v1` et le relais. Il voit aussi le 401 rendu par
    * la garde, puisqu'il appartient à la route.
@@ -84,7 +91,9 @@ export function registerMcp(app: FastifyInstance, deps: DepsMcp, prehandlers: Pr
     const outil = outilAppele(corps);
     if (outil !== null) preciserRoute(req, `/mcp tools/call:${outil}`);
 
-    const reponse = await traiterMessage(deps, ctx, corps);
+    const parole = await paroleDe(tenantId);
+    const brute = await traiterMessage(deps, ctx, corps);
+    const reponse = parole === null ? brute : reponseDuMarchand(corps, brute, parole);
     // Notification : rien à répondre. 202 avec un corps vide, pas un 200 avec `null`, qu'un client lirait
     // comme une réponse malformée.
     if (reponse === null) return reply.code(202).send();

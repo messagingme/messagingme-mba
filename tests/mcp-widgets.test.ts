@@ -103,6 +103,7 @@ function monter(o: { widgets?: WidgetRow[]; liens?: string[]; scenarios?: Array<
     },
   };
   const mcp: CablageMcp = {
+    paroleDe: async () => null,
     budgetMessages: budgetMessagesMuet,
     estDesabonne: jamaisDesabonne,
     inbox: {

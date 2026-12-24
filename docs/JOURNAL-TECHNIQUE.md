@@ -55,6 +55,10 @@ et leurs sources citent nos formules, nos prix et notre site.
 - **Vérifié par ses textes entiers** : un test relit toutes les fiches servies, dans les deux langues, la FAQ, les règles, la consigne et chaque
   recette. C'est lui qui a trouvé la commande du plugin, qui porte notre nom sans l'écrire en toutes lettres.
 - **Notre page de rendez-vous** s'affichait sous une demande au Support, alors que cette demande part à l'agence : elle n'y est plus.
+- **Son propre Claude, sur `/mcp`** : même nom, sans outil de vente ni mode de numéro fourni, et le lien de connexion du numéro s'ouvre chez
+  l'agence. 🔴 Sur les données de la boutique, on ne retire que ce qui cite notre page de l'offre : retirer tout prix aurait effacé les siens,
+  et une base de connaissance relue puis réenregistrée les aurait perdus.
+- L'e-mail d'essai d'une boîte s'appelait « Test MessagingMe » : il porte un titre sans nom, pour tout le monde.
 
 ## 2026-12-24 : l'espace d'une agence devient gratuit, elle ne paie que ses clients
 

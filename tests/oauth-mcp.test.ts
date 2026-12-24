@@ -61,6 +61,7 @@ interface Traces {
 function monter(o: { publicApiUrl?: string; secondeApi?: string; apiParMinute?: number } = {}) {
   const traces: Traces = { envois: [], assignations: [], journal: [] };
   const mcp: CablageMcp = {
+    paroleDe: async () => null,
     budgetMessages: budgetMessagesMuet,
     estDesabonne: jamaisDesabonne,
     inbox: {

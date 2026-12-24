@@ -209,6 +209,7 @@ function monter(o: { publicApiUrl?: string; seconde?: boolean; fiches?: Record<s
     },
   };
   const mcp: CablageMcp = {
+    paroleDe: async () => null,
     budgetMessages: budgetMessagesMuet,
     estDesabonne: jamaisDesabonne,
     inbox: {

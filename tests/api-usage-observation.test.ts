@@ -7,7 +7,7 @@ import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
 import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
 import type { PoolClient } from 'pg';
 import type { V1SendsRouteDeps } from '../src/http/v1-sends';
-import type { DepsMcp } from '../src/mcp/outils';
+import type { CablageMcp } from '../src/mcp/outils';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { documentsInertes, exploitationInerte, opsInerte } from './routes-inertes';
 import { accesOps } from './acces-ops';
@@ -89,7 +89,7 @@ function monter() {
       oauth: aucunJetonOauth,
       contacts: contactsV1Muets(),
       sends: sendsMuets,
-      mcp: {} as DepsMcp,
+      mcp: { paroleDe: async () => null } as unknown as CablageMcp,
     },
   });
   return { server, usage };
@@ -253,7 +253,7 @@ describe('le stockage se remplace sans toucher aux routes', () => {
         oauth: aucunJetonOauth,
         contacts: contactsV1Muets(),
         sends: sendsMuets,
-        mcp: {} as DepsMcp,
+        mcp: { paroleDe: async () => null } as unknown as CablageMcp,
       },
     });
     const res = await server.inject({ method: 'POST', url: '/v1/contacts', headers: entetes, payload: { phone: '+33612345678' } });

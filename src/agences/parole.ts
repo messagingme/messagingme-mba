@@ -10,9 +10,9 @@ export interface Parole {
   notreConsole: string;
 }
 
-const NOTRE_NOM = 'Messaging Me';
+const NOTRE_NOM = /Messaging ?Me\b/g;
 /** Une adresse à nous, site ou e-mail, avec ou sans `https://`. */
-const NOTRE_ADRESSE = String.raw`(?:https?:\/\/)?[\w.@-]*messagingme\.[a-z]+[^\s()»"]*`;
+const NOTRE_ADRESSE = String.raw`(?:https?:\/\/)?[\w.@-]*messagingme\.[a-z]+[^\s()»"\\]*`;
 const LIEN_A_NOUS = new RegExp(String.raw`\[([^\]]*)\]\(${NOTRE_ADRESSE}\)`, 'g');
 const ENTRE_PARENTHESES = new RegExp(String.raw`\s*\((?:${NOTRE_ADRESSE}|[^()]*€[^()]*)\)`, 'g');
 /** Ce que l'agence tient à la place de la personne : les numéros que nous fournissons, la ligne de crédit, nos pages de paiement. */
@@ -29,7 +29,7 @@ export function dire(texte: string, p: Parole | null): string {
   return texte.replaceAll(p.notreConsole, () => p.console)
     .replace(LIEN_A_NOUS, '$1')
     .replace(new RegExp(NOTRE_ADRESSE, 'g'), () => p.nom)
-    .replaceAll(NOTRE_NOM, () => p.nom);
+    .replace(NOTRE_NOM, () => p.nom);
 }
 
 /**

@@ -165,7 +165,7 @@ function monter(o: { apiParMinute?: number; usage?: ApiUsageGuard } = {}) {
     queue: new FakeQueue(),
     plafonds: { apiParMinute: o.apiParMinute ?? 1000 },
     ...(o.usage ? { usage: o.usage } : {}),
-    v1: { apiKeys: cles, oauth: jetons, contacts: contactsV1Muets(), mcp: {} as never, mbaRelais: relaisMuet },
+    v1: { apiKeys: cles, oauth: jetons, contacts: contactsV1Muets(), mcp: { paroleDe: async () => null } as never, mbaRelais: relaisMuet },
   });
 }
 const avec = (bearer: string) => ({ authorization: `Bearer ${bearer}`, 'content-type': 'application/json' });

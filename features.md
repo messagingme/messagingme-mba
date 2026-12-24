@@ -3203,7 +3203,8 @@ espace d'agence est gratuit.
   « Vérifier et ouvrir », et ses clients entrent par là. Son adresse de départ marche toujours : les invitations et les mots de
   passe oubliés y passent, et sur ordinateur la connexion d'un numéro aussi, à la marque de l'agence.
 - **L'aide et l'assistant chez ses clients** : ils portent le nom de l'agence et ne parlent ni de nos prix, ni de nos formules à
-  acheter, ni de nos numéros. Une question de prix ou de facture se renvoie à l'agence.
+  acheter, ni de nos numéros. Une question de prix ou de facture se renvoie à l'agence. Son propre Claude, une fois branché, suit la même
+  règle.
 - **Un impayé** : un e-mail dit la date, quatorze jours plus tard, où les clients passeront en Free. Leurs contacts et leurs
   réglages sont gardés, et le paiement remet tout en place.
 - L'offre ne se propose que lorsqu'elle est en vente ; d'ici là, la page l'annonce.

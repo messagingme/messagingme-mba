@@ -76,6 +76,7 @@ function app(
   const { inbox, contacts, membres, ...reste } = over;
   const traces: Traces = { contexte: [], envois: [], listes: [], journal: [], poses: [], declarees: [], publiees: [] };
   const mcp: CablageMcp = {
+    paroleDe: async () => null,
     budgetMessages: budgetMessagesMuet,
     estDesabonne: jamaisDesabonne,
     inbox: {
