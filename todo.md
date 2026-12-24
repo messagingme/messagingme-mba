@@ -6,6 +6,13 @@ La copie de la vitrine date du 2026-10-01 et le taux du 2026-12-15. Rien ne sign
 nouvelle grille : la charger dans `/ops`, `npm run vitrine:grille -- <csv> <AAAA-MM-JJ>`, puis reporter à la main le taux
 de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-couts-whatsapp.js`). À refaire chaque trimestre.
 
+## 🟡 L'aide WhatsApp n'écrit plus en premier : ce qui reste à retirer (2026-12-24)
+
+- **À partir du 2027-01-24, quand les derniers numéros laissés sont effacés** : la table `aides_connexion` (migration de retrait, APRÈS le
+  code), sa purge (`effacerNumeros`), `suivi` et le tag des fiches à qui l'aide avait écrit (`src/application/aide-connexion.ts`). Garder
+  l'origine `aide_connexion` au CHECK tant que la file en porte.
+- **Notre numéro WhatsApp dans l'e-mail d'aide à la connexion** : une idée, pas décidée. Le même `numeroMontre`, sinon rien.
+
 ## L'import de l'historique WhatsApp : la suite (spec `docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`)
 
 Le lot 1 est en production et fermé à tous (`HISTORIQUE_WHATSAPP_ESPACES` vide). 🔴 Dans cet ordre :

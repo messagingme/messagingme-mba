@@ -1,6 +1,6 @@
 ---
 source_section: L'aide de la console (bouton flottant, sur tous les écrans) | Le centre d'aide public et « Comment faire » (vitrine et console)
-source_empreinte: a434bd | ed99d4
+source_empreinte: c730b2 | ed99d4
 ---
 # Poser une question à l'aide de la console
 

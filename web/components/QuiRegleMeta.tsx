@@ -7,6 +7,7 @@ import { FenetreCompteMeta, FenetrePaiement } from '@/components/FenetresExplica
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Bouton, classesBouton } from '@/components/Bouton';
+import { AideSousLeBouton } from '@/components/AideParWhatsApp';
 import { BoutonFenetreMeta } from '@/components/BoutonFenetreMeta';
 import { Icone } from '@/components/Icone';
 import { RechargeLigne } from '@/components/RechargeLigne';
@@ -667,6 +668,7 @@ function BoutonParLaLigne({ tenantId, api, surConnexion, surOccupe }: {
     <div className="space-y-2">
       <BoutonFenetreMeta connexion={connexion} pret={pret} testid="carte-credit-wa-connecter-ligne" aFaire={PAR_LA_LIGNE.bouton}
         onClick={() => { void connexion.connect({ parLaLigne: true }); }} />
+      <AideSousLeBouton numero={connexion.cfg?.numeroAide} />
       <ValidationConnexion visible={connexion.validation} />
       {connexion.peutEtreBloquee && <p className="text-xs text-ink-500">{t(FENETRE_BLOQUEE.fr, FENETRE_BLOQUEE.en)}</p>}
       {connexion.error && <p className="text-sm text-danger" data-testid="carte-credit-wa-connecter-ligne-erreur">{connexion.error}</p>}

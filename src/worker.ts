@@ -103,7 +103,6 @@ import {
 import type { DemandeAutomatisme } from './workflow/lancements';
 import { runAutomations, ecrivainDAccord } from './automation/runner';
 import { depsConsentementDe } from './api/consentement';
-import { resoudreFiche } from './api/fiche';
 import { numeroConnecteDe } from './otp/etat-connexion';
 import { runDateSweep } from './automation/date-sweep';
 import { balayerRisque, jourABalayer } from './engagement/balayage';
@@ -232,13 +231,13 @@ import { avanceDuParcours, type WorkflowAdvanceDeps } from './webhooks/workflow-
 import { creerDejaRecu } from './application/entrant.pg';
 import { endormirLesComptes } from './application/sommeil';
 import {
-  FILE_PREMIER_MESSAGE, enfilerPremierMessage, enfileurPremier, jobPremierSchema, traiterPremierMessage,
+  FILE_PREMIER_MESSAGE, enfileurPremier, jobPremierSchema, traiterPremierMessage,
 } from './application/premier-message';
 import { PgPremiersMessages } from './application/premier-message.pg';
-import { balayerAides, deposantDAide, espaceAideDe, TIENT_L_AIDE } from './application/aide-connexion';
+import { espaceAideDe } from './application/aide-connexion';
 import { creerAideEnReponse } from './application/aide-reponse';
 import { lireCapture, telechargerCapture } from './application/capture';
-import { balayerAideParEmail, emettreAideParEmail, PgEchecsConnexion } from './emails-produit/aide-connexion';
+import { balayerAideParEmail, PgEchecsConnexion } from './emails-produit/aide-connexion';
 import { relancerInscriptions } from './auth/relance-inscription';
 import { PgInscriptionsSansSuite, RETENTION_INSCRIPTIONS_ANS } from './user/inscriptions-sans-suite.pg';
 import { PgAidesConnexion } from './application/aide-connexion.pg';
@@ -2028,24 +2027,13 @@ export async function demarrerWorker(): Promise<void> {
     });
   }
 
-  /**
-   * L'aide WhatsApp à la connexion du numéro (2026-12-22, `src/application/aide-connexion.ts`) : chaque minute, les clients
-   * qui ont laissé leur numéro et dont la fenêtre de Meta a échoué, ou ne dit plus rien. 🔴 Le seul chemin qui écrit
-   * en premier par la filière application, et depuis le seul espace d'aide. Éteinte sans lui, et en DRY_RUN.
-   */
-  const aideParEmail = {
-    echecs: new PgEchecsConnexion(pool),
-    emettre: (e: Parameters<typeof emetteurEmails.emettre>[0]) => emetteurEmails.emettre(e),
-    pages: { numero: `${consoleEmails}/connecter-whatsapp`, support: `${consoleEmails}/support` },
-  };
-  // L'e-mail d'aide, au texte de l'échec (2026-12-22, `src/emails-produit/aide-connexion.ts`) : à qui n'a pas laissé son numéro.
+  // L'e-mail d'aide à la connexion, au texte de l'échec (2026-12-22, `src/emails-produit/aide-connexion.ts`).
+  const echecsConnexion = new PgEchecsConnexion(pool);
   taches.programmer('aide-connexion-email', 60_000, () => balayerAideParEmail({
-    ...aideParEmail,
+    echecs: echecsConnexion,
+    emettre: (e) => emetteurEmails.emettre(e),
+    pages: { numero: `${consoleEmails}/connecter-whatsapp`, support: `${consoleEmails}/support` },
     numeroRelie,
-    parWhatsApp: async (t) => {
-      const etat = espaceAide === null ? null : await aidesConnexion.etat(t);
-      return etat !== null && TIENT_L_AIDE.has(etat);
-    },
   }), { enEchec: echecDeBalayage('aide-connexion-email', 'sweeper:aide-connexion-email', 'balayage de l’e-mail d’aide à la connexion') });
   // Les relances d'une inscription sans suite (2026-12-23, `src/auth/relance-inscription.ts`) : trois heures, puis trois jours après.
   if (envoisResend !== null && consoleEmails !== '' && config.INSCRIPTION_RELANCES_PAR_JOUR > 0) {
@@ -2059,30 +2047,6 @@ export async function demarrerWorker(): Promise<void> {
       secret: config.AUTH_SECRET,
     }), { enEchec: echecDeBalayage('inscription-relance', 'sweeper:inscription-relance', 'relance des inscriptions sans suite') });
   }
-  if (espaceAide !== null && !dryRun) {
-    const deposerFiche = deposantDAide(contactStore, (tenant, actor, action, target, detail) => auditStore.record(tenant, actor, action, target, detail), espaceAide);
-    taches.programmer('aide-connexion-whatsapp', 60_000, () => balayerAides({
-      aides: aidesConnexion,
-      espaceAide,
-      parJour: config.AIDE_WHATSAPP_PAR_JOUR,
-      numeroRelie,
-      deposerFiche,
-      ecrirePremier: (demande) => enfilerPremierMessage({
-        premiers: premiersMessages,
-        comptes: comptesApplication,
-        fiches: {
-          resoudreFiche: (t, cles, o) => resoudreFiche(contactStore, t, cles, o),
-          listContactsPourEnvoiApi: (t, ids) => repo.listContactsPourEnvoiApi(t, ids),
-        },
-        contacts: contactStore,
-        quota: quotaModeles,
-        enfiler: enfileurPremier(queue),
-        espaceAide,
-      }, demande),
-      parEmail: async (t) => { await emettreAideParEmail(aideParEmail, t); },
-    }), { enEchec: echecDeBalayage('aide-connexion-whatsapp', 'sweeper:aide-connexion-whatsapp', 'balayage de l’aide WhatsApp à la connexion') });
-  }
-
   /**
    * L'essai gratuit sans carte (2026-12-17, `src/offres/fin-essai.ts`) : chaque minute, les essais échus (l'e-mail du retour
    * en Free, l'alerte) et ceux qui finissent dans deux jours (le rappel). L'offre elle-même suit la fin sans personne

@@ -110,9 +110,8 @@ import { resoudreFiche } from './api/fiche';
 import { appliquerConsentement, depsConsentementDe } from './api/consentement';
 import { enfilerPremierMessage, enfileurPremier, type DepsPremierMessage } from './application/premier-message';
 import { PgPremiersMessages } from './application/premier-message.pg';
-import { espaceAideDe, type LangueAide } from './application/aide-connexion';
+import { espaceAideDe } from './application/aide-connexion';
 import { numeroMontre } from './application/aide-reponse';
-import { PgAidesConnexion } from './application/aide-connexion.pg';
 import { traiterRapportRcs } from './rcs/rapport-livraison';
 import { traiterMessageEntrantRcs } from './rcs/message-entrant';
 import { envoyerRcsLibre, phraseOperateur, type DepsRcsLibre } from './rcs/envoyer-libre';
@@ -2123,13 +2122,11 @@ async function main(): Promise<void> {
     contacts: contactStore,
     quota: quotaModeles,
     enfiler: enfileurPremier(queue),
-    // L'aide à la connexion part du worker seulement (`balayerAides`) : l'API n'écrit jamais en premier.
-    espaceAide: null,
   } satisfies DepsPremierMessage;
 
-  /** L'aide WhatsApp à la connexion (2026-12-22) : le numéro que le client laisse. Éteinte sans espace d'aide. */
+  /** L'espace de notre assistant WhatsApp : son numéro se montre dans le panneau d'aide et sur la page de connexion. */
   const espaceAide = espaceAideDe(config.ESPACE_AIDE_WHATSAPP);
-  const aidesConnexion = new PgAidesConnexion(pool);
+  const numeroAide = (tenant: string) => numeroMontre({ espaceAide, agence: async (t) => (await offres.offreDe(t)).agence, comptes: comptesApplication }, tenant);
 
   /**
    * Les suppressions de contacts du jour de l'offre (lot 6), sur le compteur partagé des copies : le MÊME objet pour la
@@ -3087,15 +3084,7 @@ async function main(): Promise<void> {
       alerter: (texte: string) => envoyerTelegram(`[mba-${NOM_API}] ${texte}`),
       // La fenêtre restée sans issue (2026-12-21) : à chaque ouverture, la dernière étape de fenêtre de l'espace.
       derniereEtapeFenetre: (tenant: string) => auditStore.derniereParmi(tenant, ETAPES_FENETRE, FENETRE_AIDE_CONNEXION_MS),
-      aideWhatsApp: espaceAide === null ? null : {
-        proposee: async (tenant: string) => {
-          if (tenant === espaceAide) return false;
-          const etat = await aidesConnexion.etat(tenant);
-          return etat === null || etat === 'attente';
-        },
-        laisser: (tenant: string, waId: string, langue: LangueAide) => aidesConnexion.laisser(tenant, waId, langue),
-        retirer: (tenant: string) => aidesConnexion.retirer(tenant),
-      },
+      numeroAide,
       meta: esClient,
       inscriptions: {
         linkTenant: (input) => esCredentialsStore.linkTenant(input),
@@ -3315,7 +3304,7 @@ async function main(): Promise<void> {
       return `${e.at} ${e.action} (${e.passage})${e.repetitions ? ` x${e.repetitions}` : ''}${detail}`;
     }),
     audit: auditSink,
-    numeroWhatsApp: (tenant) => numeroMontre({ espaceAide, agence: async (t) => (await offres.offreDe(t)).agence, comptes: comptesApplication }, tenant),
+    numeroWhatsApp: numeroAide,
     // Le support d'un Business est prioritaire (spec Business) : l'offre en cache suffit, le sujet le dit à l'équipe.
     prioritaire: async (tenant) => (await offres.offreDe(tenant)).offre === 'business',
     sendSupport: async ({ tenantId, userId, email, subject, message, piecesJointes }) => {

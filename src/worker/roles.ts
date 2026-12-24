@@ -136,8 +136,6 @@ export const TACHES_PAR_ROLE: Record<string, Appartenance> = {
   'hubspot-clotures': 'principal',
   // L'Inbox HubSpot : les messages des espaces branchés partent au connecteur (2026-11-06).
   'hubspot-inbox': 'principal',
-  // L'aide WhatsApp à la connexion du numéro (2026-12-22) : un client bloqué attend derrière.
-  'aide-connexion-whatsapp': 'principal',
   // L'e-mail d'aide à la connexion, au texte de l'échec (2026-12-22).
   'aide-connexion-email': 'principal',
   // Les adresses laissées à l'inscription sans suite : deux rappels (2026-12-23).

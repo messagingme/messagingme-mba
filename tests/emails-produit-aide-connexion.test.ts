@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AIDE_EMAIL_APRES_MS, AIDE_EMAIL_FENETRE_OUVERTE_MS, AIDE_EMAIL_PERIMEE_MS, balayerAideParEmail, cleAideConnexion, CLES_AIDE_CONNEXION, emettreAideParEmail,
+  AIDE_EMAIL_FENETRE_OUVERTE_MS, AIDE_EMAIL_PERIMEE_MS, balayerAideParEmail, cleAideConnexion, CLES_AIDE_CONNEXION, emettreAideParEmail,
   type CauseEchec, type DepsBalayageEmail,
 } from '../src/emails-produit/aide-connexion';
-import { AIDE_APRES_ECHEC_MS, AIDE_FENETRE_OUVERTE_MS } from '../src/application/aide-connexion';
 import { modeleDe } from '../src/emails-produit/catalogue';
 import { CLE_APPAREIL, CLE_VOIE, SANS_APPLICATION, TELEPHONE } from '../src/emails-produit/films';
 import type { Emission } from '../src/emails-produit/emission';
@@ -17,7 +16,7 @@ const T = 'aaaaaaaa-0000-4000-8000-000000000001';
 const T2 = 'aaaaaaaa-0000-4000-8000-000000000002';
 const QR = 'WHATSAPP_BUSINESS_APP_ONBOARDING_QR_CODE';
 
-function monter(o: { espaces?: string[]; cause?: CauseEchec | null; partie?: boolean; relie?: string; whatsapp?: string; panne?: string; ouverture?: { agent: string | null; coexistence: boolean } } = {}) {
+function monter(o: { espaces?: string[]; cause?: CauseEchec | null; partie?: boolean; relie?: string; panne?: string; ouverture?: { agent: string | null; coexistence: boolean } } = {}) {
   const emis: Emission[] = [];
   const bornes: number[][] = [];
   const d: DepsBalayageEmail = {
@@ -30,7 +29,6 @@ function monter(o: { espaces?: string[]; cause?: CauseEchec | null; partie?: boo
     emettre: async (e) => { emis.push(e); return { destinataires: 1, reserves: 1 }; },
     pages: { numero: 'https://c/connecter-whatsapp', support: 'https://c/support' },
     numeroRelie: async (t) => o.relie === t,
-    parWhatsApp: async (t) => o.whatsapp === t,
   };
   return { d, emis, bornes };
 }
@@ -60,9 +58,6 @@ describe('le balayage', () => {
       cle: 'aide_connexion_code', tenantId: T, occasion: 'aide_connexion', a: 'admins',
       valeurs: { lien_numero: 'https://c/connecter-whatsapp', lien_support: 'https://c/support' },
     }]);
-    // WhatsApp a le temps de prendre l'aide avant l'e-mail.
-    expect(AIDE_EMAIL_APRES_MS).toBeGreaterThan(AIDE_APRES_ECHEC_MS);
-    expect(AIDE_EMAIL_FENETRE_OUVERTE_MS).toBeGreaterThan(AIDE_FENETRE_OUVERTE_MS);
     expect(AIDE_EMAIL_PERIMEE_MS).toBeGreaterThan(AIDE_EMAIL_FENETRE_OUVERTE_MS);
   });
 
@@ -80,16 +75,13 @@ describe('le balayage', () => {
     expect(await de(ANDROID, false, T2)).toEqual([undefined, undefined]);
   });
 
-  it('🔴 rien si un numéro est relié, ni si WhatsApp tient l’aide ; l’espace d’à côté est servi', async () => {
+  it('🔴 rien si un numéro est relié ; l’espace d’à côté est servi', async () => {
     const relie = monter({ espaces: [T, T2], relie: T });
     expect(await balayerAideParEmail(relie.d)).toBe(1);
     expect(relie.emis.map((e) => e.tenantId)).toEqual([T2]);
-    const tenu = monter({ espaces: [T, T2], whatsapp: T });
-    await balayerAideParEmail(tenu.d);
-    expect(tenu.emis.map((e) => e.tenantId)).toEqual([T2]);
   });
 
-  it('🔴 un seul des quatre par espace, même demandé par l’aide WhatsApp qui n’a pas pu partir', async () => {
+  it('🔴 un seul des quatre par espace', async () => {
     const m = monter({ partie: true, cause: { action: 'numero.contact_perdu', ecran: null } });
     expect(await emettreAideParEmail(m.d, T)).toBe(false);
     expect(await balayerAideParEmail(m.d)).toBe(0);
@@ -102,12 +94,10 @@ describe('le balayage', () => {
     expect(m.emis.map((e) => e.tenantId)).toEqual([T2]);
   });
 
-  it('🔴 le worker le programme hors de l’aide WhatsApp, éteinte sans son espace', () => {
+  it('🔴 le worker le programme sans condition : l’aide WhatsApp éteinte ne l’éteint pas', () => {
     const worker = readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8');
     // Chaque minute : un délai de trois minutes relu toutes les cinq en ferait huit.
-    const email = worker.indexOf("taches.programmer('aide-connexion-email', 60_000,");
-    expect(email).toBeGreaterThan(0);
-    expect(email).toBeLessThan(worker.indexOf('if (espaceAide !== null && !dryRun) {'));
+    expect(worker).toMatch(/\n {2}taches\.programmer\('aide-connexion-email', 60_000,/);
     // Relié par l'application pendant l'attente : « pas encore relié » serait faux.
     expect(worker).toMatch(/const numeroRelie = [^;]*comptesApplication\.parEspace\(t\)\)\?\.statut === 'relie';/);
   });

@@ -228,7 +228,6 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /embedded-signup/lien': humain('connexion à Meta sur téléphone, par redirection : la personne part chez Meta depuis la console, et Meta l’y renvoie'),
   'POST /embedded-signup/contact-perdu': ecran('le signalement d’une fenêtre de Meta rendue sans code, qui alerte Julien'),
   'POST /embedded-signup/etape': ecran('les étapes de la fenêtre de Meta, signalées par la page pour le journal du parcours'),
-  'POST /embedded-signup/aide': ecran('le numéro que la personne laisse sur la page de connexion pour être aidée par WhatsApp si ça bloque'),
   'POST /numero/code': outil('request_number_code'),
   'POST /numero/activer': outil('activate_number'),
   // Le numéro (B10, livraison 6d) : délier, relier et déconnecter, préparés au oui d'un admin.

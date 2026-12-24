@@ -1,7 +1,7 @@
 ---
 description: Keep your WhatsApp Business app and connect the same number to Messaging Me, screen by screen, with the Meta Business account created along the way if needed.
 slug: keep-my-whatsapp-business-app
-traduit_de: f4598e
+traduit_de: 336705
 bouton_claude: Keep my app from Claude Code, for free
 bouton_console: Keep my app in the console
 ---
@@ -76,11 +76,9 @@ from the console.
 Your number’s name and photo are set in the app, on your phone. And you pay Meta with your card: the credit line is not
 possible with the app.
 
-**Good to know.** In the card that keeps your app, you can leave your WhatsApp number above the button: it is optional. If
-the connection does not go through, our AI assistant messages you there, a few minutes after a failure, about a quarter of
-an hour after a window left without news, and guides you one step at a time. Send it a screenshot of the screen you are
-on: it reads it. If it cannot find the answer, it hands over to our team. Reply STOP to receive nothing more, or clear
-the field before you leave the page to remove your number.
+**Good to know.** Stuck? Our WhatsApp number shows below the button that opens Meta’s window: tap it, your message is ready
+to send. Our AI assistant answers and guides you one step at a time. Send it a screenshot of the screen you are on: it
+reads it. If it cannot find the answer, it hands over to our team.
 
 **Good to know.** No number in your WhatsApp Business app yet, or you want to connect another one? Install a number of
 yours in it: a mobile line that receives WhatsApp’s code by text or by call. Another number is added as a 2nd account: a

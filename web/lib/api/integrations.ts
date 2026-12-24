@@ -124,8 +124,8 @@ export interface EsConfig {
    * ligne et n'a encore aucun numéro ; `null` ou absent sinon (une API d'avant ce champ).
    */
   solutionId?: string | null;
-  /** La page demande au client son numéro WhatsApp, pour l'aider si ça bloque (2026-12-22) ; absent d'une API d'avant. */
-  aideWhatsApp?: boolean;
+  /** Le numéro WhatsApp de notre assistant, à montrer à qui bloque ; `null` ou absent (une API d'avant), rien ne se montre. */
+  numeroAide?: string | null;
 }
 // --- Le numéro fourni (lot 3b) : un numéro de notre réserve, et le code que l'Asterisk capte quand Meta l'appelle ---
 

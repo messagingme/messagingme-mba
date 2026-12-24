@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : l'aide WhatsApp n'écrit plus en premier, notre numéro se montre à la place
+
+- **Ce qui s'est passé** : ouverte la veille, l'aide a écrit au premier client inconnu qui avait laissé son numéro. WhatsApp a retiré
+  l'appareil 2,8 s après l'envoi (401), comme en octobre. Tant qu'il était coupé, l'e-mail d'aide a pris le relais.
+- **Pourquoi les essais n'en disaient rien** : ils allaient tous au téléphone de Julien, qui connaît le numéro. Un essai vers un proche ne
+  prouve rien pour un inconnu, et c'est l'inconnu que le produit visait.
+- **Ce qui change** : plus aucune exception à la porte des premiers messages, donc plus de champ « votre numéro », plus de balayage, plus de
+  plafond par jour. La page de connexion montre NOTRE numéro sous le bouton de Meta, sur chaque chemin qui relie un numéro et par le lien de Claude Code ;
+  le message est prêt à partir. L'e-mail d'aide part désormais à chaque connexion restée en route.
+- **Le nom du champ change avec son sens** (`aideWhatsApp` devient `numeroAide`) : l'ancienne console, face à la nouvelle API, cache son
+  champ au lieu de demander un numéro que plus personne ne lit.
+
 ## 2026-12-24 : le chat du site, lot 3, un visiteur remplit un formulaire et joint un fichier (fermé à tous)
 
 Plan `docs/superpowers/plans/2026-12-24-live-chat-lot-3-formulaires-et-fichiers.md`. Aucune migration : les fichiers se rangent dans

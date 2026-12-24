@@ -441,11 +441,11 @@ message qui ne répond pas à un message reçu du contact dans les 24 heures (m�
 passe par UNE porte, `enfilerPremierMessage` (`src/application/premier-message.ts`, objet `depsPremier` de
 `src/index.ts`) : Shopify en texte, `/v1/messages/whatsapp` sans fil ou hors des 24 heures, et les réponses de Claude ou
 de l'API hors des 24 heures (`repondreAvec` les détourne ; l'opérateur `humain` répond toujours directement). 🔴 **La
-porte n'accepte que le mode `conversation`**, et l'aide à la connexion (plus bas) (décision de Julien du 2026-10-24) : une réponse différée à un contact
+porte n'accepte que le mode `conversation`** (décision de Julien du 2026-10-24) : une réponse différée à un contact
 qui a écrit (le fil a un `lastInboundAt`), avec ou sans accord déclaré, rien ne s'écrit sur la fiche. Tout autre mode
 écrirait en premier et rend `premier_contact`, avant la clé, la fiche et le compte des messages du mois : un appareil lié
 qui écrit en premier à un inconnu est sanctionné par WhatsApp (mesuré : déconnecté en 401 2,8 s après, puis message
-refusé dans l'accusé, erreur 463). `brancherMessage` refuse donc tout message Shopify actif sur cette filière, et l'outil
+refusé dans l'accusé, erreur 463 ; de nouveau le 2026-12-24, 401 en 2,8 s, sur un numéro neuf dont les essais vers un proche avaient réussi). `brancherMessage` refuse donc tout message Shopify actif sur cette filière, et l'outil
 `write_first_message` n'existe plus. Ses gardes, dans l'ordre : la filière, le compte (banni = `numero_coupe`), le premier
 contact, une clé déjà vue (idempotence, `application_premiers_messages`, migration 0252), le gel, la fiche (jamais créée ;
 absente = `premier_contact`), STOP puis blocage, puis UNE unité de `envoisModelesMois` (`QuotaModeles`, la même limite
@@ -462,30 +462,18 @@ pas, il émet `messages.update` (statut ERROR). Le service de connexions l'écou
 `noterRefusTardif`) : la ligne `envoye` devient `abandonne`, relue deux fois si l'accusé devance l'écriture du job, et le
 gel tombe. La file se purge à 30 jours, et la purge RGPD d'une fiche efface ses lignes (`purgeMany`).
 
-**L'aide WhatsApp à la connexion du numéro** (`src/application/aide-connexion.ts`, migration 0370) : le seul message qui
-écrive en premier par cette filière, mode `aide_connexion`, et la porte ne l'accepte que de l'espace
-`ESPACE_AIDE_WHATSAPP` (vide = tout éteint ; l'API, elle, porte `espaceAide: null` et n'écrit jamais en premier). Elle se pose
-sur trois services, et chacun en lit un morceau : l'API, qui montre le champ au client ; les workers, qui écrivent et répondent ;
-`mba-application`, qui joint les captures. Sur la machine des workers seule, l'agent se travaille et s'essaie sans qu'aucun client ne voie
-le champ : 🔴 la poser sur l'API, c'est ouvrir l'aide, et la vider la referme (les numéros déjà laissés gardent leur aide). Sur le
-conteneur, elle est en clair, et un PATCH remplace TOUTE la table des variables (`DEPLOY.md`). Le client
-laisse son numéro s'il le veut (`POST /tenants/:tenantId/embedded-signup/aide`, indicatif exigé ; la configuration de la
-fenêtre dit par `aideWhatsApp` si la page le demande) : une ligne par espace dans `aides_connexion`. Le balayage
-`aide-connexion-whatsapp` (worker, chaque minute) prend celles sans numéro relié dont la dernière étape de fenêtre a plus de deux
-minutes si elle dit un échec (`ECHECS_DITS`) de la fenêtre en cours (même appareil que la dernière ouverture, pas plus d'une
-demi-heure avant le numéro laissé), d'un quart d'heure sinon, et écrit dans la langue de l'écran, ou celle du pays du
-numéro laissé quand l'écran est en anglais (`langueOuEcrire`). Il dépose la fiche dans l'espace d'aide (où en est l'essai, l'accord et sa source) et met
-le message en file. L'agent IA de cet espace répond ensuite ; quand il passe la main, Julien est prévenu sur Telegram. 🔴 WhatsApp OU l'e-mail d'aide, jamais les deux :
-le balayage de l'e-mail se tait tant que WhatsApp tient l'aide (`TIENT_L_AIDE`), et l'e-mail part à la place quand la porte
-refuse, que `AIDE_WHATSAPP_PAR_JOUR` est atteint, que ce numéro a déjà été aidé, que la journée est passée, ou que WhatsApp
-refuse le message, même après coup. Un client qui laisse son numéro APRÈS avoir reçu l'e-mail reçoit le message : il le demande. L'état s'écrit après le geste, qui est idempotent : une passe interrompue se reprend sans rien doubler. Les
-numéros laissés s'effacent à 30 jours ; la ligne reste si l'aide est partie (elle dit que l'espace a été aidé), sinon elle part.
-La fiche déposée dans l'espace d'aide, elle, reste avec son numéro (seul son fil suit la conservation de l'espace) : la page RGPD de la
-vitrine (`site/confiance/rgpd/`) dit exactement cela, et change avec l'une ou l'autre.
+**Notre assistant WhatsApp** (`src/application/aide-reponse.ts`) : l'espace que désigne `ESPACE_AIDE_WHATSAPP` (vide = tout
+éteint) est relié par QR code à un numéro qui ne sert qu'à lui, et son agent IA répond à qui lui écrit. 🔴 Il n'écrit jamais en
+premier : la porte ci-dessus n'a aucune exception. La variable se pose sur trois services : l'API, qui montre le numéro ; les
+workers, qui répondent ; `mba-application`, qui joint les captures. Sur la machine des workers seule, l'agent se travaille et
+s'essaie sans qu'aucun client ne voie le numéro. Sur le conteneur, elle est en clair, et un PATCH remplace TOUTE la table des
+variables (`DEPLOY.md`). Quand l'agent passe la main, Julien est prévenu sur Telegram. Une connexion restée en route reçoit
+l'e-mail d'aide, que rien ne fait taire (`src/emails-produit/aide-connexion.ts`). La table `aides_connexion` (migration 0370)
+garde les numéros laissés avant le 2026-12-24, effacés à 30 jours : plus rien n'y écrit.
 
-🔴 **Seulement qui garde l'application WhatsApp Business** : le champ n'apparaît que devant le bouton de la coexistence, et le
-balayage passe à l'e-mail (`hors_coexistence`) quand la dernière fenêtre ouverte n'en était pas une. **L'agent répond aussi à
-qui écrit en premier** : son numéro est en tête du panneau d'aide de la console (`AideParWhatsApp`), pour toutes les offres.
+**Où son numéro se montre** : en tête du panneau d'aide de la console (`AideParWhatsApp`), et sur la page de connexion, sous le
+bouton qui ouvre la fenêtre de Meta et dans le panneau de ses étapes (`EcrireSurWhatsApp`), pour toutes les offres. La page le
+lit dans la configuration de la fenêtre (`numeroAide`), que la console et le lien de Claude Code demandent tous les deux ; le panneau, par une route à lui.
 `GET /tenants/:tenantId/support/whatsapp` le rend, dans le module `support` et pas dans `aide`, que l'offre ferme en Free. Il est lu
 sur le compte relié de l'espace d'aide (`numeroMontre`), jamais écrit dans le code : téléphone débranché, aide éteinte ou client
 d'une agence (l'assistant lui annoncerait nos prix), rien ne se montre. `traiterEntrantApplication` lit `suivi` (le tag de la

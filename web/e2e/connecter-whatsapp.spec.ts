@@ -226,80 +226,21 @@ test('🔴 la fenêtre de Meta rendue sans code : « Reprendre la connexion » v
   await expect(reprendre).toBeInViewport();
 });
 
-test('🔴 « Votre numéro WhatsApp » : facultatif, il part en touchant le bouton et la fenêtre s’ouvre quand même (aide WhatsApp, 2026-12-22)', async ({ page }) => {
-  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_CONTACT_PERDU }));
-  await jusquAuMemeNumero(page, { complete: { connected: true, wabaId: 'w-e2e', phoneNumberId: 'pn-e2e', displayPhoneNumber: '+33 6 00 00 00 00' }, config: { aideWhatsApp: true } });
-  const laisses: unknown[] = [];
-  let reponse = 400;
-  await page.route('**/embedded-signup/aide', (route) => {
-    laisses.push(route.request().postDataJSON());
-    return route.fulfill(reponse === 204 ? { status: 204, body: '' } : { status: reponse, contentType: 'application/json', body: '{"error":"numéro invalide"}' });
-  });
+test('🔴 notre numéro WhatsApp, sous le bouton de Meta : le message est prêt, et rien n’est demandé au client (Julien, 2026-12-24)', async ({ page }) => {
+  await jusquAuMemeNumero(page, { complete: {}, config: { numeroAide: '+33 6 12 34 56 78' } });
+  // Avant le bouton de Meta, que des questions : rien à montrer.
+  await expect(page.getByTestId('aide-whatsapp-connexion')).toHaveCount(0);
   await page.getByTestId('question-meme-numero-oui').click();
-  const champ = page.getByTestId('aide-whatsapp-numero');
-  const etat = page.getByTestId('aide-whatsapp-etat');
-  // L'indicatif du navigateur est déjà là, et le champ touché puis quitté n'envoie rien.
-  await expect(champ).toHaveValue(/^\+\d* ?$/);
-  await champ.focus();
-  await champ.blur();
-  expect(laisses).toEqual([]);
-  // Un numéro refusé se dit sous le champ.
-  await champ.fill('+33 6 12');
-  await champ.blur();
-  await expect(etat).toHaveAttribute('data-etat', 'refuse');
-  // Un numéro juste part au toucher du bouton, sans le retenir.
-  reponse = 204;
-  await champ.fill('+33 6 12 34 56 78');
-  // Sans quitter le champ, comme sur un iPhone : le clic seul doit l'envoyer, et une seule fois.
-  const avant = laisses.length;
-  await page.getByTestId('ouvrir-fenetre-coexistence').dispatchEvent('click');
-  await expect(etat).toHaveAttribute('data-etat', 'note');
-  await champ.blur();
-  expect(laisses.slice(avant)).toEqual([{ numero: '+33 6 12 34 56 78', langue: 'fr' }]);
-  const reprendre = page.getByTestId('reprendre-connexion');
-  await expect(reprendre).toBeVisible({ timeout: 10_000 });
-  // Un numéro corrigé après l'échec part aussi au toucher de « Reprendre la connexion ».
-  await champ.fill('+33 6 98 76 54 32');
-  await reprendre.dispatchEvent('click');
-  await expect.poll(() => laisses.at(-1)).toEqual({ numero: '+33 6 98 76 54 32', langue: 'fr' });
+  const aide = page.getByTestId('aide-whatsapp-connexion');
+  await expect(aide).toContainText('Besoin d’aide ? Écrivez-nous sur WhatsApp : +33 6 12 34 56 78');
+  const lien = aide.getByRole('link');
+  await expect(lien).toHaveAttribute('href', /^https:\/\/wa\.me\/33612345678\?text=/);
+  expect(decodeURIComponent((await lien.getAttribute('href'))!)).toContain('je n’arrive pas à relier mon numéro WhatsApp');
+  await expect(aide.getByRole('textbox')).toHaveCount(0);
 });
 
-test('🔴 un numéro retiré l’est vraiment : après un refus comme après une panne, vider le champ repart (aide WhatsApp, 2026-12-23)', async ({ page }) => {
-  await jusquAuMemeNumero(page, { complete: {}, config: { aideWhatsApp: true } });
-  const laisses: string[] = [];
-  let reponse = 204;
-  await page.route('**/embedded-signup/aide', (route) => {
-    const { numero } = route.request().postDataJSON() as { numero: string };
-    laisses.push(numero);
-    const statut = numero === '+33 6 12' ? 400 : reponse;
-    return route.fulfill(statut === 204 ? { status: 204, body: '' } : { status: statut, contentType: 'application/json', body: '{"error":"refus"}' });
-  });
-  await page.getByTestId('question-meme-numero-oui').click();
-  const champ = page.getByTestId('aide-whatsapp-numero');
-  const etat = page.getByTestId('aide-whatsapp-etat');
-  const quitter = async (numero: string) => { await champ.fill(numero); await champ.blur(); };
-  await quitter('+33 6 12 34 56 78');
-  await expect(etat).toHaveAttribute('data-etat', 'note');
-  await expect(etat).toContainText('Pour retirer votre numéro, videz le champ.');
-  // Remplacé par un numéro refusé : l'ancien est retiré tout de suite, l'assistant n'écrit plus à personne.
-  await quitter('+33 6 12');
-  await expect(etat).toHaveAttribute('data-etat', 'refuse');
-  await expect.poll(() => laisses).toEqual(['+33 6 12 34 56 78', '+33 6 12', '']);
-  // Un retrait qui échoue repart au geste suivant.
-  await quitter('+33 6 12 34 56 78');
-  await expect(etat).toHaveAttribute('data-etat', 'note');
-  reponse = 500;
-  await quitter('');
-  await expect(etat).toHaveAttribute('data-etat', 'panne');
-  reponse = 204;
-  await champ.focus();
-  await champ.blur();
-  await expect(etat).toHaveAttribute('data-etat', 'vide');
-  expect(laisses.slice(3)).toEqual(['+33 6 12 34 56 78', '', '']);
-});
-
-test('🔴 le numéro ne se demande qu’à qui garde l’application WhatsApp Business (Julien, 2026-12-23)', async ({ page }) => {
-  await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {}, config: { aideWhatsApp: true } } });
+test('🔴 il se montre aussi à qui ne garde pas l’application, sous la fenêtre de Meta de son chemin', async ({ page }) => {
+  await mockAccueil(page, { account: SANS_NUMERO, inscription: { complete: {}, config: { numeroAide: '+33 6 12 34 56 78' } } });
   await simulerNumeroFourni(page, { abonnement: null });
   await page.goto('/connecter-whatsapp');
   await page.getByTestId('carte-meta-choisir').click();
@@ -308,16 +249,17 @@ test('🔴 le numéro ne se demande qu’à qui garde l’application WhatsApp B
   await page.getByTestId('question-deploiement-api').click();
   await page.getByTestId('question-numero-non').click();
   await page.getByTestId('question-sert-libre').click();
-  // La fenêtre de Meta par une autre voie : rien ne dit qu'il est joignable sur WhatsApp, l'aide lui viendra par e-mail.
   await expect(page.getByTestId('ouvrir-fenetre-meta')).toBeVisible();
-  await expect(page.getByTestId('aide-whatsapp')).toHaveCount(0);
+  await expect(page.getByTestId('aide-whatsapp-connexion').getByRole('link')).toBeVisible();
 });
 
-test('sans l’aide WhatsApp côté serveur (ou avec une API d’avant), la page ne demande aucun numéro', async ({ page }) => {
-  await jusquAuMemeNumero(page, { complete: {} });
+test('sans numéro relié côté serveur, ou avec une API d’avant, la page se passe de lui', async ({ page }) => {
+  // `aideWhatsApp` : ce que l'API d'avant rend encore, le temps d'un déploiement.
+  await jusquAuMemeNumero(page, { complete: {}, config: { aideWhatsApp: true } });
   await page.getByTestId('question-meme-numero-oui').click();
-  await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
-  await expect(page.getByTestId('aide-whatsapp')).toHaveCount(0);
+  // Actif : la configuration est lue, le numéro n'est donc pas « pas encore arrivé ».
+  await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeEnabled();
+  await expect(page.getByTestId('aide-whatsapp-connexion')).toHaveCount(0);
 });
 
 test('🔴 numéro fourni : il s’affiche, puis le code capté apparaît sans rien recharger', async ({ page }) => {
@@ -1457,12 +1399,14 @@ test('🔴 en anglais, le panneau montre les écrans de Meta en anglais, tous se
 test('🔴 dix minutes dans la fenêtre de Meta : le panneau dit en tête quoi faire au code QR, même masqué (2026-12-22)', async ({ page }) => {
   await page.clock.install();
   await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_FENETRE_TENUE }));
-  await jusquAuMemeNumero(page);
+  await jusquAuMemeNumero(page, { complete: {}, config: { numeroAide: '+33 6 12 34 56 78' } });
   await page.getByTestId('question-meme-numero-oui').click();
   // Sur un ordinateur, ce qu'il faut sous la main se dit AVANT d'ouvrir la fenêtre.
   await expect(page.getByTestId('coexistence-a-portee')).toContainText('votre téléphone avec WhatsApp Business');
   await page.getByTestId('ouvrir-fenetre-coexistence').click();
   await expect(page.getByTestId('mode-operatoire')).toBeVisible();
+  // Le panneau est alors ce que la personne a sous les yeux : notre numéro WhatsApp y est aussi, après les étapes.
+  await expect(page.getByTestId('mode-operatoire-whatsapp').getByRole('link')).toHaveText('+33 6 12 34 56 78');
   await page.clock.fastForward('09:30');
   await expect(page.getByTestId('toujours-la')).toHaveCount(0);
   await page.getByTestId('mode-operatoire-masquer').click();
@@ -1479,6 +1423,8 @@ test('🔴 dix minutes dans la fenêtre de Meta : le panneau dit en tête quoi f
   await page.clock.runFor(2_000);
   await expect(page.getByTestId('reprendre-connexion')).toBeVisible();
   await expect(page.getByTestId('toujours-la')).toHaveCount(0);
+  await expect(page.getByTestId('mode-operatoire-whatsapp')).toHaveCount(0);
+  await expect(page.getByTestId('aide-whatsapp-connexion')).toBeVisible();
 });
 
 test('🔴 « Oui » à « ce numéro-là » : la carte qui garde l’application porte aussi « Écrivez-nous » (lot 4, vu au lot 3)', async ({ page }) => {

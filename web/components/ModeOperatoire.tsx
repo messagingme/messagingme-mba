@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment } from 'react';
+import { EcrireSurWhatsApp } from '@/components/AideParWhatsApp';
 import { Icone } from '@/components/Icone';
 import { TOUJOURS_LA } from '@/lib/fenetre-meta';
 import { useLocale, useT } from '@/lib/i18n';
@@ -15,7 +16,7 @@ import { captureDe, MODE_OPERATOIRE, morceauxDeConsigne, NOM_DU_CAS, type CasMod
  * 🔴 AUCUN CLIC NÉCESSAIRE TANT QUE LA FENÊTRE EST OUVERTE : un clic dans la page la ferait passer derrière. Tous les
  * écrans sont dépliés et se lisent à la molette ; une capture ne s'agrandit (lien vers l'image) que fenêtre fermée.
  */
-export function ModeOperatoire({ cas, fenetreOuverte, toujoursLa = false, numero, code, onMasquer, onEcrire }: {
+export function ModeOperatoire({ cas, fenetreOuverte, toujoursLa = false, numero, code, onMasquer, onEcrire, numeroAide }: {
   cas: CasModeOperatoire;
   fenetreOuverte: boolean;
   /** La fenêtre est ouverte depuis dix minutes (`ConnexionNumero.toujoursLa`) : l'aide passe en tête, sans un clic. */
@@ -27,6 +28,8 @@ export function ModeOperatoire({ cas, fenetreOuverte, toujoursLa = false, numero
   onMasquer(): void;
   /** « Écrivez-nous » (lot 4) ; absent : la session n'écrit pas au support (le lien de Claude). */
   onEcrire?: () => void;
+  /** Notre numéro WhatsApp, après les étapes, fenêtre ouverte seulement : fermée, il est déjà sous le bouton de la page. */
+  numeroAide?: string | null;
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -96,6 +99,11 @@ export function ModeOperatoire({ cas, fenetreOuverte, toujoursLa = false, numero
           </li>
         ))}
       </ol>
+      {fenetreOuverte && numeroAide && (
+        <div data-testid="mode-operatoire-whatsapp" className="border-t border-ink-200 px-4 py-3 text-sm text-ink-700">
+          <EcrireSurWhatsApp numero={numeroAide} connexion />
+        </div>
+      )}
       {onEcrire && (
         <p className="border-t border-ink-200 px-4 py-3 text-xs text-ink-700">
           {t('Bloqué ? ', 'Stuck? ')}

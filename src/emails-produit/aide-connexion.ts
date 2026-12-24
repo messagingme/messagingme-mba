@@ -10,12 +10,13 @@ import { CLE_APPAREIL, CLE_VOIE, estUnTelephone, SANS_APPLICATION, TELEPHONE } f
  * blocage. Avant, il attendait le deuxième échec, et un seul texte valait pour tous.
  *
  * 🔴 UN SEUL E-MAIL PAR ESPACE, QUEL QUE SOIT LE TEXTE : l'occasion en base ne dédoublonne qu'à l'intérieur d'une clé, donc
- * `dejaPartie` relit les quatre. 🔴 WHATSAPP OU E-MAIL, JAMAIS LES DEUX (`TIENT_L_AIDE`, `src/application/aide-connexion.ts`).
+ * `dejaPartie` relit les quatre. Le seul message d'aide qui part de nous : par WhatsApp, c'est la personne qui écrit
+ * (`src/application/aide-connexion.ts`, 2026-12-24).
  */
 export const CLES_AIDE_CONNEXION = ['aide_connexion', 'aide_connexion_perdue', 'aide_connexion_code', 'aide_connexion_compte'] as const;
 export type CleAideConnexion = (typeof CLES_AIDE_CONNEXION)[number];
 
-/** Après un échec que la fenêtre a dit (`ECHECS_DITS`) ; juste après l'aide WhatsApp, qui passe devant quand elle le peut. */
+/** Après un échec que la fenêtre a dit (`ECHECS_DITS`) : le temps de la rouvrir d'elle-même. */
 export const AIDE_EMAIL_APRES_MS = 3 * 60_000;
 /**
  * Une fenêtre ouverte sans rien après peut encore aboutir : 28 connexions réussies sur 30 finissent en vingt minutes (mesuré le
@@ -56,7 +57,7 @@ export interface DepsAideParEmail {
   pages: { numero: string; support: string };
 }
 
-/** L'e-mail d'aide de l'espace, une seule fois, quel que soit le chemin (ce balayage, ou l'aide WhatsApp qui n'a pas pu partir). */
+/** L'e-mail d'aide de l'espace, une seule fois. */
 export async function emettreAideParEmail(d: DepsAideParEmail, tenantId: string): Promise<boolean> {
   if (await d.echecs.dejaPartie(tenantId)) return false;
   const ouverture = await d.echecs.derniereOuverture(tenantId, AIDE_EMAIL_PERIMEE_MS);
@@ -74,8 +75,6 @@ export async function emettreAideParEmail(d: DepsAideParEmail, tenantId: string)
 export interface DepsBalayageEmail extends DepsAideParEmail {
   echecs: EchecsConnexion;
   numeroRelie(tenantId: string): Promise<boolean>;
-  /** L'aide WhatsApp tient-elle cet espace ? L'e-mail se tait. */
-  parWhatsApp(tenantId: string): Promise<boolean>;
 }
 
 /** La passe. Un espace en échec n'arrête pas les autres : la suivante le reprend. Rend le nombre d'e-mails émis. */
@@ -83,7 +82,7 @@ export async function balayerAideParEmail(d: DepsBalayageEmail): Promise<number>
   let n = 0;
   for (const tenantId of await d.echecs.aAider(AIDE_EMAIL_APRES_MS, AIDE_EMAIL_FENETRE_OUVERTE_MS, AIDE_EMAIL_PERIMEE_MS)) {
     try {
-      if (await d.numeroRelie(tenantId) || await d.parWhatsApp(tenantId)) continue;
+      if (await d.numeroRelie(tenantId)) continue;
       if (await emettreAideParEmail(d, tenantId)) n += 1;
     } catch (err) {
       journaliser('error', 'aide_connexion_impossible', { tenantId, err });

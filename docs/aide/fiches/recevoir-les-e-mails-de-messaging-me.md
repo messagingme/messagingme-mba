@@ -1,6 +1,6 @@
 ---
 source_section: Les e-mails de Messaging Me aux administrateurs | Le suivi après séance
-source_empreinte: c7f1c4 | 8b84d7
+source_empreinte: 49b3ef | 8b84d7
 ---
 # Les e-mails que Messaging Me vous envoie
 
@@ -48,9 +48,8 @@ guide du numéro, qui trouve votre chemin en quelques questions, et, en dessous,
 **La connexion de votre numéro n'a pas abouti.** Si la fenêtre de Meta ne va pas au bout, un e-mail vous aide à
 reprendre, quelques minutes après, une seule fois. Il répond à ce qui a bloqué : la fenêtre qui a perdu le lien avec
 notre page, le code à valider, ou le compte Meta à choisir. Si vous gardez votre application
-WhatsApp Business, une vidéo y montre le geste, sur ordinateur ou sur téléphone, en français ou en anglais. Si vous aviez
-laissé votre numéro WhatsApp sur la page de connexion, notre assistant IA vous y écrit à la place, et l'e-mail ne part que s'il
-ne peut pas vous joindre. Comme les alertes de service, il ne se coupe pas.
+WhatsApp Business, une vidéo y montre le geste, sur ordinateur ou sur téléphone, en français ou en anglais.
+Comme les alertes de service, il ne se coupe pas.
 
 **L'aide pas à pas.** Sous son bouton, la plupart des e-mails qui vous demandent un geste mènent aussi à la page du centre d'aide qui le
 montre pas à pas (construire un agent IA, poser une bulle sur votre site, payer Meta, choisir votre offre...), dans

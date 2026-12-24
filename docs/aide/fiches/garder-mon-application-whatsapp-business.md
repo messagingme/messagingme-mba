@@ -1,7 +1,7 @@
 ---
 description: Garder votre application WhatsApp Business et relier le même numéro à Messaging Me, écran par écran, avec le compte Meta Business créé en chemin s'il manque.
 source_section: Garder son application WhatsApp Business (2026-10-25)
-source_empreinte: 668145
+source_empreinte: b4546a
 publique: oui
 video: oui
 video_voie: claude
@@ -86,11 +86,9 @@ quand vous répondez depuis la console.
 Le nom et la photo de votre numéro se règlent dans l'application, sur votre téléphone. Et vous payez Meta avec votre
 carte : la ligne de crédit n'est pas possible avec l'application.
 
-**Bon à savoir.** Dans la carte qui garde votre application, vous pouvez laisser votre numéro WhatsApp au-dessus du
-bouton : c'est facultatif. Si la connexion n'aboutit pas, notre assistant IA vous y écrit, quelques minutes après un échec, un
-quart d'heure environ après une fenêtre restée sans suite, et vous guide un geste à la fois. Envoyez-lui une capture de
-l'écran où vous êtes : il la lit. S'il ne trouve pas, il passe la main à notre équipe. Répondez STOP pour ne plus rien
-recevoir, ou videz le champ avant de quitter la page pour retirer votre numéro.
+**Bon à savoir.** Bloqué ? Notre numéro WhatsApp s'affiche sous le bouton qui ouvre la fenêtre de Meta : touchez-le, votre
+message est prêt à partir. Notre assistant IA vous répond et vous guide un geste à la fois. Envoyez-lui une capture de l'écran
+où vous êtes : il la lit. S'il ne trouve pas, il passe la main à notre équipe.
 
 **Bon à savoir.** Pas encore de numéro dans votre application WhatsApp Business, ou vous voulez en relier un autre ?
 Installez-y un numéro à vous : une ligne mobile, qui reçoit le code de WhatsApp par SMS ou par appel. Un autre numéro

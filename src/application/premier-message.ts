@@ -25,9 +25,10 @@ import { idDuMessage, jidDuWaId } from './message';
  * timelock ») et n'arrive jamais. Seule une réponse différée à un contact qui NOUS A ÉCRIT (mode `conversation`) passe
  * encore ; Shopify, Claude et l'API qui écriraient en premier sont refusés (`premier_contact`), avant toute écriture.
  *
- * 🔴 UNE SEULE EXCEPTION (décision de Julien, 2026-12-22, après un essai réel réussi depuis un numéro neuf) : l'aide à la
- * connexion du numéro (mode `aide_connexion`), à qui a laissé son numéro pour l'avoir, et depuis le SEUL espace d'aide
- * (`espaceAide`). Aucun espace d'un client ne peut la prendre : son numéro n'y est jamais exposé.
+ * 🔴 AUCUNE EXCEPTION, et celle qu'on a ouverte l'a prouvé une troisième fois : l'aide à la connexion du numéro écrivait en
+ * premier depuis le 2026-12-23, après deux essais réussis. Ils allaient au téléphone de Julien. Le premier vrai inconnu, le
+ * 2026-12-24, a fait déconnecter l'appareil (401) 2,8 s après l'envoi. L'exception est retirée ; un essai vers un proche ne
+ * suffit pas à la rouvrir.
  *
  * 🔴 AU PLUS UNE FOIS. La route d'envoi du service n'a aucune idempotence : ce qui empêche un second envoi, c'est la clé
  * unique de la file (un rejeu ne crée rien) et la RÉCLAMATION de la ligne par le job (`en_file` -> `envoi`, une seule
@@ -41,7 +42,10 @@ export const FILE_PREMIER_MESSAGE = 'application-premier-message';
 /** Le job de la file : la ligne, et rien d'autre (tout le reste se relit en base, à l'heure de l'envoi). */
 export const jobPremierSchema = z.object({ id: z.uuid() });
 
-/** 🔴 Les listes des CHECK des migrations 0370 (les origines) et 0252, que `tests/application-premier-message.test.ts` compare. */
+/**
+ * 🔴 Les listes des CHECK des migrations 0370 (les origines) et 0252, que `tests/application-premier-message.test.ts` compare.
+ * `aide_connexion` ne s'écrit plus (voir l'en-tête) : la base en garde des lignes.
+ */
 export const ORIGINES_PREMIER = ['shopify_commande', 'shopify_panier', 'mcp', 'api', 'reponse', 'aide_connexion'] as const;
 export type OriginePremier = (typeof ORIGINES_PREMIER)[number];
 export const STATUTS_PREMIER = ['en_file', 'envoi', 'envoye', 'abandonne'] as const;
@@ -60,15 +64,14 @@ export interface DemandePremierMessage {
   /**
    * `conversation` : une réponse différée à un contact qui NOUS A ÉCRIT (décision de Julien, 2026-10-24 : il a donné son
    * accord pour qu'on lui réponde, même plus tard) ; seul un STOP l'arrête, et rien ne s'écrit sur la fiche.
-   * `aide_connexion` : l'aide à la connexion, depuis l'espace d'aide seulement (voir l'en-tête). Aucun autre mode ne
-   * passe : `exige_opt_in` (une fiche consentante), `declare` (Claude, l'API) et `marchand` (Shopify) écriraient en
-   * premier, et la porte les refuse (`premier_contact`). Gardés dans le type pour que chaque appelant dise encore ce
-   * qu'il demande, et reçoive le refus de la porte plutôt qu'une erreur.
+   * Aucun autre mode ne passe : `exige_opt_in` (une fiche consentante), `declare` (Claude, l'API) et `marchand` (Shopify)
+   * écriraient en premier, et la porte les refuse (`premier_contact`). Gardés dans le type pour que chaque appelant dise
+   * encore ce qu'il demande, et reçoive le refus de la porte plutôt qu'une erreur.
    */
-  consentement: { mode: 'exige_opt_in' } | { mode: 'conversation' } | { mode: 'aide_connexion' } | { mode: 'declare'; source: string } | { mode: 'marchand'; source: string };
+  consentement: { mode: 'exige_opt_in' } | { mode: 'conversation' } | { mode: 'declare'; source: string } | { mode: 'marchand'; source: string };
 }
 
-/** `premier_contact` : la demande écrirait en premier à quelqu'un qui ne nous a pas écrit (tout mode sauf `conversation`, et l'aide hors de son espace). */
+/** `premier_contact` : la demande écrirait en premier à quelqu'un qui ne nous a pas écrit (tout mode sauf `conversation`). */
 export type RefusPremier =
   | 'filiere_api' | 'numero_coupe' | 'numero_indisponible' | 'premier_contact' | 'gele' | 'desabonne' | 'bloque'
   | 'limite_modeles' | 'sans_telephone';
@@ -150,8 +153,6 @@ export interface DepsPremierMessage {
   /** Les messages du mois de l'offre : un message écrit en premier y compte, comme un modèle sur l'API. */
   quota: Pick<QuotaModeles, 'consommer'>;
   enfiler: EnfilerPremier;
-  /** Le seul espace d'où part l'aide à la connexion (`ESPACE_AIDE_WHATSAPP`) ; `null` : aucun, elle est refusée partout. */
-  espaceAide: string | null;
   /** Pour les tests seulement. */
   maintenant?: () => Date;
   aleatoire?: () => number;
@@ -169,7 +170,6 @@ const schemaDemande = z.object({
   consentement: z.discriminatedUnion('mode', [
     z.object({ mode: z.literal('exige_opt_in') }),
     z.object({ mode: z.literal('conversation') }),
-    z.object({ mode: z.literal('aide_connexion') }),
     z.object({ mode: z.literal('declare'), source: sourceConsentement }),
     z.object({ mode: z.literal('marchand'), source: sourceConsentement }),
   ]),
@@ -210,10 +210,9 @@ export async function enfilerPremierMessage(d: DepsPremierMessage, demande: Dema
   if (compte?.statut === 'banni') return refus('numero_coupe');
   // Relié, ou endormi : le job réveille un compte endormi avant d'envoyer.
   if (compte?.statut !== 'relie' && compte?.statut !== 'sommeil') return refus('numero_indisponible');
-  // 🔴 Réservée aux réponses et à l'aide de l'espace d'aide (voir l'en-tête). Avant la fiche et les messages du mois, rien
+  // 🔴 Réservée aux réponses (voir l'en-tête). Avant la fiche et les messages du mois, rien
   // n'est touché ; et avant la clé : aucune demande qui écrirait en premier ne rend une ligne, pas même celle d'avant cette règle.
-  const aide = m.consentement.mode === 'aide_connexion' && m.origine === 'aide_connexion' && m.tenantId === d.espaceAide;
-  if (m.consentement.mode !== 'conversation' && !aide) return refus('premier_contact');
+  if (m.consentement.mode !== 'conversation') return refus('premier_contact');
 
   const deja = await d.premiers.existant(m.tenantId, m.cle);
   if (deja) return dejaLa(d, deja, maintenant());
@@ -227,7 +226,7 @@ export async function enfilerPremierMessage(d: DepsPremierMessage, demande: Dema
   const e164 = /^[0-9]{8,15}$/.test(m.telephone) ? (normalizePhone(`+${m.telephone}`).e164 ?? null) : null;
   const waId = e164 && e164 === `+${m.telephone}` ? waIdOf(e164, null, null) : null;
   if (!e164 || !waId || jidDuWaId(waId) === null) return refus('sans_telephone');
-  // Le contact a écrit (ou le balayage de l'aide l'a déposée), sa fiche existe : elle n'est jamais créée ici (une place de
+  // Le contact a écrit, sa fiche existe : elle n'est jamais créée ici (une place de
   // l'offre). Aucune fiche à ce numéro, c'est que personne ne nous a écrit d'ici : ce serait écrire en premier.
   const fiche = await d.fiches.resoudreFiche(m.tenantId, { phone: e164 }, { creer: 'jamais' });
   if (!fiche.ok) return refus(fiche.code === 'unknown_contact' ? 'premier_contact' : 'sans_telephone');

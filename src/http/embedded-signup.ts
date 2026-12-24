@@ -2,10 +2,6 @@ import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { espaceVerifie, nonEmpty } from './scope';
-import { LANGUES_AIDE, type LangueAide } from '../application/aide-connexion';
-import { waIdOf } from '../crm/identity';
-import { normalizePhone, paysDuNumero } from '../crm/phone';
-import { langueOuEcrire } from '../../web/lib/partage/langues';
 import { objetOuNull } from '../webhooks/json';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import {
@@ -120,15 +116,10 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
    */
   derniereEtapeFenetre(tenantId: string): Promise<{ action: string; at: Date; agent: string | null } | null>;
   /**
-   * L'aide WhatsApp à la connexion (2026-12-22, `src/application/aide-connexion.ts`) : `proposee` dit si la page demande
-   * son numéro au client (jamais une fois l'aide partie, ni dans l'espace d'aide), `laisser` et `retirer` écrivent son
-   * choix. `null` : éteinte, la page ne demande rien. Le message, lui, part du worker.
+   * Le numéro WhatsApp de notre assistant, prêt à lire, que la page montre à qui bloque ; `null` : rien (`numeroMontre`, le
+   * même que le panneau d'aide). Rendu avec la configuration, que la console et le lien de Claude Code lisent tous les deux.
    */
-  aideWhatsApp: {
-    proposee(tenantId: string): Promise<boolean>;
-    laisser(tenantId: string, waId: string, langue: LangueAide): Promise<void>;
-    retirer(tenantId: string): Promise<void>;
-  } | null;
+  numeroAide(tenantId: string): Promise<string | null>;
 
   // ----- La connexion par redirection, sur téléphone (plan 2026-12-21-redirection-mobile) -----
 
@@ -243,20 +234,6 @@ export const corpsEtape = z.discriminatedUnion('etape', [
   z.object({ etape: z.literal('fenetre_quittee') }).strict(),
   z.object({ etape: z.literal('fenetre_non_ouverte'), cause: z.enum(CAUSES_NON_OUVERTE) }).strict(),
 ]);
-
-/** Le numéro laissé pour l'aide WhatsApp ; vide, le client le retire. */
-export const corpsAide = z.object({ numero: z.string().trim().max(32), langue: z.enum(LANGUES_AIDE) }).strict();
-
-/**
- * Le numéro du client, en chiffres. 🔴 L'indicatif est exigé (`+` ou `00`) : `612 345 678` saisi par un Espagnol se lirait
- * comme un mobile français, et le message partirait chez un inconnu.
- */
-export function numeroDAide(saisi: string): string | null {
-  const international = saisi.replace(/^00/, '+');
-  if (!international.startsWith('+')) return null;
-  const e164 = normalizePhone(international).e164;
-  return e164 ? waIdOf(e164, null, null) : null;
-}
 
 /**
  * UNE ÉTAPE DE LA PAGE DE CONNEXION, AU JOURNAL DE L'ESPACE (lot 2 du parcours disséqué) : la page montrée, la fenêtre
@@ -522,31 +499,12 @@ export function registerEmbeddedSignup(
     const enabled = deps.configId !== '' && deps.appId !== '';
     // La solution du partenaire : seulement à l'espace que sa règle désigne (lot E du Crédit WhatsApp).
     const solutionId = enabled ? await deps.solutionDuPartenaire(tenant) : null;
-    // Facultative : illisible, la page se passe du champ, la connexion n'en dépend jamais.
-    const aideWhatsApp = enabled && deps.aideWhatsApp !== null && await deps.aideWhatsApp.proposee(tenant).catch((err: unknown) => {
+    // Facultatif : illisible, la page s'en passe, la connexion n'en dépend jamais.
+    const numeroAide = enabled ? await deps.numeroAide(tenant).catch((err: unknown) => {
       journaliser('error', 'aide_whatsapp_illisible', { tenantId: tenant, err });
-      return false;
-    });
-    return reply.code(200).send({ enabled, appId: deps.appId, configId: deps.configId, graphVersion: deps.graphVersion, solutionId, aideWhatsApp });
-  });
-
-  /**
-   * Le numéro WhatsApp que le client laisse, s'il le veut, pour être aidé si la connexion bloque (2026-12-22), même garde
-   * que la connexion : la console ou le lien de Claude Code. Vide, il le retire. 400 sans indicatif, 503 aide éteinte.
-   */
-  app.post('/tenants/:tenantId/embedded-signup/aide', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    if (deps.aideWhatsApp === null) return reply.code(503).send({ error: 'aide par WhatsApp non configurée' });
-    const lu = corpsAide.safeParse(req.body);
-    if (!lu.success) return reply.code(400).send({ error: 'numero et langue requis' });
-    if (lu.data.numero === '') {
-      await deps.aideWhatsApp.retirer(tenant);
-      return reply.code(204).send();
-    }
-    const waId = numeroDAide(lu.data.numero);
-    if (waId === null) return reply.code(400).send({ error: 'numéro invalide : indicatif du pays compris, par exemple +33 6 12 34 56 78' });
-    await deps.aideWhatsApp.laisser(tenant, waId, langueOuEcrire(lu.data.langue, paysDuNumero(waId)));
-    return reply.code(204).send();
+      return null;
+    }) : null;
+    return reply.code(200).send({ enabled, appId: deps.appId, configId: deps.configId, graphVersion: deps.graphVersion, solutionId, numeroAide });
   });
 
   /**

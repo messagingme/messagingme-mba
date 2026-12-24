@@ -111,7 +111,6 @@ interface Reglages {
   desabonne?: boolean;
   bloque?: boolean;
   quotaOk?: boolean;
-  espaceAide?: string;
 }
 
 /** La porte montée sur des faux ; chaque geste est noté, dans l'ordre. */
@@ -140,7 +139,6 @@ function porte(r: Reglages = {}) {
     },
     quota: { consommer: async (_t, n) => { gestes.push(`quota:${n}`); return r.quotaOk === false ? { ok: false, max: 1000 } : { ok: true }; } },
     enfiler: async (tenantId, id, startAfter) => { enfiles.push({ tenantId, id, startAfter }); },
-    espaceAide: r.espaceAide ?? null,
     maintenant: () => MAINTENANT,
     aleatoire: () => 0.5,
   };
@@ -302,23 +300,14 @@ describe('la porte « écrire en premier »', () => {
     await expect(enfilerPremierMessage(porte().deps, demande({ cle: 'x'.repeat(201) }))).rejects.toThrow(/cle/);
   });
 
-  it('🔴 l’aide à la connexion écrit en premier depuis le SEUL espace d’aide (2026-12-22)', async () => {
-    const aide = demande({ origine: 'aide_connexion', cle: 'aide_connexion:x', reference: 'x', consentement: { mode: 'aide_connexion' } });
-    const ici = porte({ espaceAide: T });
-    expect(await enfilerPremierMessage(ici.deps, aide)).toMatchObject({ ok: true, dejaEnFile: false });
-    expect(ici.enfiles).toHaveLength(1);
-    // Un autre espace, l'aide éteinte, ou une autre origine sous ce mode : refusés avant toute écriture.
-    for (const [r, d] of [[{ espaceAide: T2 }, aide], [{}, aide], [{ espaceAide: T }, { ...aide, origine: 'api' as const }]] as const) {
-      const p = porte(r);
-      expect(await enfilerPremierMessage(p.deps, d)).toEqual({ ok: false, refus: 'premier_contact' });
+  it('🔴 l’aide à la connexion n’est plus une exception (Julien, 2026-12-24) : son origine ne passe sous aucun mode qui écrit en premier', async () => {
+    for (const { consentement } of ECRIRE_EN_PREMIER) {
+      const p = porte();
+      expect(await enfilerPremierMessage(p.deps, demande({ origine: 'aide_connexion', consentement }))).toEqual({ ok: false, refus: 'premier_contact' });
       expect([p.gestes, p.enfiles]).toEqual([[], []]);
     }
-    // Un STOP l'arrête, comme toute autre demande.
-    expect(await enfilerPremierMessage(porte({ espaceAide: T, desabonne: true }).deps, aide)).toEqual({ ok: false, refus: 'desabonne' });
-    // Et l'espace d'aide n'ouvre rien d'autre : Shopify, Claude et l'API y restent refusés.
-    for (const o of ECRIRE_EN_PREMIER) {
-      expect(await enfilerPremierMessage(porte({ espaceAide: T }).deps, demande(o))).toEqual({ ok: false, refus: 'premier_contact' });
-    }
+    // Son ancien mode n'existe plus : la demande est une faute de l'appelant.
+    await expect(enfilerPremierMessage(porte().deps, { ...demande(), consentement: { mode: 'aide_connexion' } } as never)).rejects.toThrow();
   });
 
   it('🔴 les statuts sont ceux du CHECK de la migration 0252, les origines celles de 0370', () => {

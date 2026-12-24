@@ -899,13 +899,11 @@ export const schema = z.object({
    */
   APPLICATION_SOMMEIL_JOURS: z.coerce.number().int().min(0).max(365).default(30),
   /**
-   * L'aide WhatsApp à la connexion du numéro (2026-12-22, `src/application/aide-connexion.ts`) : l'uuid de l'espace d'où
-   * elle part, relié par QR code à un numéro qui ne sert qu'à elle. 🔴 Vide (ou mal formé), elle est éteinte partout : la
-   * page ne demande aucun numéro, rien ne part, l'e-mail d'aide garde sa place. À poser sur l'API, les workers ET `mba-application`.
-   * `AIDE_WHATSAPP_PAR_JOUR` : les premiers messages au plus sur vingt-quatre heures ; au-delà, l'e-mail part à la place.
+   * L'espace de notre assistant WhatsApp (`src/application/aide-connexion.ts`), son uuid : relié par QR code à un numéro qui ne
+   * sert qu'à lui, montré dans le panneau d'aide et sur la page de connexion. 🔴 Vide (ou mal formé), tout est éteint : aucun
+   * numéro ne se montre. À poser sur l'API, les workers ET `mba-application`.
    */
   ESPACE_AIDE_WHATSAPP: z.string().default(''),
-  AIDE_WHATSAPP_PAR_JOUR: z.coerce.number().int().min(0).max(50).default(5),
   /**
    * Le numéro fourni côté client (lot 3b) : sous ce nombre de numéros libres dans la réserve, Julien est prévenu par
    * Telegram, au plus une fois par jour. 0 éteint l'alerte (aucun compte n'est sous zéro).

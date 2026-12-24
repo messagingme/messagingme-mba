@@ -292,6 +292,11 @@ lire `select count(*) from shopify_messages where texte is not null` ; s'il y en
 (`update shopify_messages set actif = false where texte is not null`, puis le dire aux espaces concernés). La file
 `application_premiers_messages` n'a pas besoin d'être vidée : une image ancienne ne la lit pas, ses lignes attendent.
 
+## 🔴 Retour arrière d'une image d'avant le 2026-12-24 (l'aide WhatsApp qui écrivait en premier)
+
+Le worker d'alors se remet à écrire en premier aux numéros laissés, et WhatsApp retire l'appareil. Vider `ESPACE_AIDE_WHATSAPP` sur la
+machine des workers AVANT de la relancer : tout s'éteint, l'e-mail d'aide reste.
+
 ## ⚠️ Retour arrière d'une image d'avant l'essai au numéro (`dbc202f22`, 2026-12-18, sans migration)
 
 Un essai sans carte qui attend la connexion du numéro a pour fin `'infinity'` ; une image d'avant la lit en nombre et
