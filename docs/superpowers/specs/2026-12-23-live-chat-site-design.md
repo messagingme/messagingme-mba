@@ -264,6 +264,10 @@ sans clic.
 Fermé à tous, sauf aux espaces d'une liste (`CHAT_SITE_ESPACES`, comme `HISTORIQUE_WHATSAPP_ESPACES`), SANDBOX d'abord. Un
 premier client peut l'essayer dès la fin du lot 3.
 
+⚠️ **L'ordre a changé le 24 décembre 2026** : des clients auront le chat sans avoir WhatsApp (Julien). Après le lot 3 vient donc
+[le chat pour un client sans WhatsApp](2026-12-24-live-chat-sans-whatsapp-design.md), puis l'équipe en direct, la mise en vente, et « Continuer sur
+WhatsApp » en dernier, pour ceux qui ont les deux.
+
 | Lot | Contenu | Essai réel qui le clôt |
 |---|---|---|
 | 1. Le canal | Liste des canaux, identité, moteur, agent, remise, Google Sheets, `contenu`. Rien à l'écran | Un scénario WhatsApp rejoué en SANDBOX : aucune différence |
